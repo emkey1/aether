@@ -1730,6 +1730,110 @@ def test_failure_histogram_buckets_first_attempts():
         assert "missing: sum" in tags, tags
 
 
+FIRST_ATTEMPT_HISTOGRAM = REPO_ROOT / "tools" / "aether_first_attempt_histogram.py"
+# Strings that may only ever sit inside the fixture: program text, a held-out task id, codes only held-out or
+# unnamed reports carry, and stderr text an uncoded error quotes.
+_SEALED_LEAKS = ("SOURCE_MARKER_ZQ", "HELD_SOURCE_ZQ", "held_secret", "unnamed_task", "TOON-001", "ARR-003",
+                 "zq_board_marker")
+
+
+def _write_packed(path: pathlib.Path, payload) -> pathlib.Path:
+    import gzip
+
+    path.write_bytes(gzip.compress(json.dumps(payload).encode("utf-8")))
+    return path
+
+
+def _aggregate_fixture(tmp: pathlib.Path) -> None:
+    """A board report, a held-out (sealed) report and one naming no tasks file, all packed."""
+    board = write_json(tmp / "tasks_board.json", {"version": "b-1", "tasks": [
+        simple_task(t, expected="x\n") for t in ("b_fx_second", "b_fx_first", "b_unc", "b_ok")]})
+    held = write_json(tmp / "tasks_frontier.json", {"version": "f-1", "tasks": [
+        simple_task(t, expected="x\n") for t in ("held_secret_a", "held_secret_b")]})
+    source = "// SOURCE_MARKER_ZQ\nfn main() -> Void { ret; }\n"
+    err = lambda code, msg: {"severity": "error", "code": code, "message": msg, "line": 1}  # noqa: E731
+    cases = [
+        _hist_case("b_fx_second", 1, "", "p.aether:1: [SCOPE-001] boom\np.aether:2: [FX-001] effect",
+                   [err("SCOPE-001", "boom"), err("FX-001", "effect")], source=source),
+        _hist_case("b_fx_first", 1, "", "p.aether:1: [FX-001] effect", [err("FX-001", "effect")], source=source),
+        _hist_case("b_unc", 1, "", "p.aether:7: Runtime Error: zq_board_marker is undefined", source=source),
+        _hist_case("b_ok", 0, "x\n", exact=True, source=source),
+    ]
+    held_source = "// HELD_SOURCE_ZQ\nfn main() -> Void { ret; }\n"
+    held_cases = [
+        _hist_case("held_secret_a", 1, "", "p.aether:1: [TOON-001] handle", [err("TOON-001", "handle")],
+                   source=held_source),
+        _hist_case("held_secret_b", 0, "x\n", exact=True, source=held_source),
+    ]
+    unnamed = [_hist_case("unnamed_task", 1, "", "p.aether:1: [ARR-003] index", [err("ARR-003", "index")],
+                          source=held_source)]
+
+    def report(tasks_file, results):
+        out = {"aether_version": "2026-11-28-1", "guides": {"medium": {"version": "2026-11-28-1"}},
+               "destinations": [{"destination_id": "d1", "variants": [{"doc_name": "medium", "results": results}]}]}
+        if tasks_file:
+            out["tasks_file"] = str(tasks_file)
+        return out
+
+    _write_packed(tmp / "board.json.gz", report(board, cases))
+    _write_packed(tmp / "held.json.gz", report(held, held_cases))
+    _write_packed(tmp / "unnamed.json.gz", report(None, unnamed))
+
+
+def test_failure_histogram_aggregate_only_totals_held_out_and_prints_no_program_text():
+    with workdir() as tmp:
+        _aggregate_fixture(tmp)
+        out_md, out_json = tmp / "h.md", tmp / "h.json"
+        proc = run_harness([str(tmp), "--aggregate-only", "--out-md", str(out_md), "--out-json", str(out_json)],
+                           script=HISTOGRAM)
+        assert proc.returncode == 0, proc.stderr
+        result = json.loads(out_json.read_text())
+        assert result["aggregate_only"] is True
+        assert [(g["variant"], g["attempts"]) for g in result["groups"]] == [("medium", 4)], result["groups"]
+        held = {h["suite"]: (h["attempts"], h["pass"], h["fail"]) for h in result["held_out"]}
+        assert held == {"tasks_frontier.json": (2, 1, 1), "(no tasks_file)": (1, 0, 1)}, held
+        buckets = {(b["class"], b["bucket"]): b["tasks"] for b in result["groups"][0]["buckets"]}
+        assert buckets[("uncoded_error", "uncoded")] == ["b_unc"], buckets
+        assert buckets[("coded_error", "SCOPE-001")] == ["b_fx_second"]
+        everything = out_md.read_text() + out_json.read_text() + proc.stdout + proc.stderr
+        for leak in _SEALED_LEAKS:
+            assert leak not in everything, leak
+        assert "| tasks_frontier.json | medium |" in out_md.read_text()
+        for extra in (["--examples", "1"], ["--by-construct"]):
+            refused = run_harness([str(tmp), "--aggregate-only", *extra], script=HISTOGRAM)
+            assert refused.returncode != 0 and "no program text" in refused.stderr, (extra, refused.stderr)
+        # Without the mode the held-out suites are still totals only; only the uncoded line comes back.
+        proc = run_harness([str(tmp), "--out-json", str(out_json)], script=HISTOGRAM)
+        assert proc.returncode == 0, proc.stderr
+        everything = proc.stdout + out_json.read_text()
+        for leak in ("HELD_SOURCE_ZQ", "held_secret", "unnamed_task", "TOON-001", "ARR-003"):
+            assert leak not in everything, leak
+        assert "zq_board_marker" in everything
+
+
+def test_first_attempt_histogram_counts_carried_codes_and_totals_held_out():
+    with workdir() as tmp:
+        _aggregate_fixture(tmp)
+        rows_json = tmp / "rows.json"
+        proc = run_harness([str(tmp / "*.json.gz"), "--json", str(rows_json)], script=FIRST_ATTEMPT_HISTOGRAM)
+        assert proc.returncode == 0, proc.stderr
+        out = proc.stdout
+        assert "first attempts: 4 (graded 4)" in out, out
+        assert "FX-001 share of first-attempt failures: 1 / 3 = 33.3%" in out, out
+        assert "first attempts carrying FX-001 anywhere: 2 / 4 = 50.0%; of failing first attempts 2 / 3" in out, out
+        assert "tasks_frontier.json" in out and "attempts    2  pass    1  fail    1" in out, out
+        assert "(no tasks_file)" in out
+        rows = json.loads(rows_json.read_text())
+        assert sorted(r["task"] for r in rows) == ["b_fx_first", "b_fx_second", "b_ok", "b_unc"], rows
+        assert next(r for r in rows if r["task"] == "b_fx_second")["carried"] == ["FX-001", "SCOPE-001"]
+        everything = out + proc.stderr + rows_json.read_text()
+        for leak in _SEALED_LEAKS:
+            assert leak not in everything, leak
+        proc = run_harness([str(tmp / "*.json.gz"), "--carrying", "SCOPE-001"], script=FIRST_ATTEMPT_HISTOGRAM)
+        assert "first attempts carrying SCOPE-001 anywhere: 1 / 4" in proc.stdout, proc.stdout
+        assert "carrying FX-001" not in proc.stdout
+
+
 def test_no_doc_names_the_missing_triage_tool():
     for path in [REPO_ROOT / "training" / "README_corpus_structure.md",
                  BENCH_DIR / "README.md"]:

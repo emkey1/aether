@@ -26,6 +26,14 @@ two guide stamps on one binary, or one stamp on two binaries, never mix.
 it keys each failing `none` first attempt by the idea miner's construct tag
 (the unresolved name a SCOPE-001 names, or the code), the triage entry point
 for what an unguided model reaches for.
+
+Held-out suites (SEALED_MANIFESTS in aether_specialization_corpus_policy.py),
+and any report that names no tasks file, give pass and fail totals per suite
+and nothing else: no bucket, code or task id of theirs reaches the tables, in
+any mode. `--aggregate-only` is the mode for scripted reads of packed held-out
+and fine-tune reports (roadmap Q5): on top of that, it prints no program text,
+so it refuses `--examples` and `--by-construct` (whose keys come from the
+source) and buckets an uncoded error as `uncoded` without its stderr line.
 """
 
 from __future__ import annotations
@@ -41,11 +49,23 @@ from typing import Any, Iterable
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import aether_doc_bench as adb  # noqa: E402
+from aether_specialization_corpus_policy import SEALED_MANIFESTS  # noqa: E402
 
+UNNAMED_SUITE = "(no tasks_file)"
 _CODE_RE = re.compile(r"\[([A-Z]+-\d{3})\]")
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 # Absolute paths, and file names a program or harness run carries.
 _PATH_RE = re.compile(r"(?<![\w.])/(?:[\w.-]+/)*[\w.-]+|\b[\w-]+\.(?:aether|py|json|txt)\b")
+
+
+def held_out_suite(tasks_file: Any) -> str | None:
+    """The suite name when a report's results may only be totalled, else None.
+
+    A report that names no tasks file cannot be shown not to be held out, so it counts as one."""
+    if not tasks_file:
+        return UNNAMED_SUITE
+    name = pathlib.PurePath(str(tasks_file)).name
+    return name if name in SEALED_MANIFESTS else None
 
 
 def read_report(path: pathlib.Path) -> Any:
@@ -194,18 +214,29 @@ def construct_tag(attempt: dict[str, Any]) -> str:
 
 
 def collect(files: list[pathlib.Path], expectations: Expectations, doc: str | None,
-            by_construct: bool, examples: int = 0) -> dict[str, Any]:
+            by_construct: bool, examples: int = 0, aggregate_only: bool = False) -> dict[str, Any]:
+    if aggregate_only and (by_construct or examples):
+        raise ValueError("the aggregate-only mode prints no program text: no examples, no construct tags")
     groups: dict[tuple[str, str, str], dict[str, Any]] = {}
+    held: dict[tuple[str, str, str, str], collections.Counter] = {}
     for path in files:
         report = read_report(path)
         version = str(report.get("aether_version") or "unknown")
         guides = report.get("guides") or {}
+        suite = held_out_suite(report.get("tasks_file"))
         for dest in report["destinations"]:
             for variant in dest.get("variants") or []:
                 name = variant.get("doc_name") or "?"
                 if doc and name != doc:
                     continue
                 stamp = str((guides.get(name) or {}).get("version") or variant.get("doc_version") or "unknown")
+                if suite:
+                    totals = held.setdefault((suite, name, stamp, version), collections.Counter())
+                    for case in variant.get("results") or []:
+                        passed = adb.classify_attempt(adb.first_attempt_of(case)) == "pass"
+                        totals["attempts"] += 1
+                        totals["pass" if passed else "fail"] += 1
+                    continue
                 key = (name, stamp, version)
                 g = groups.setdefault(key, {"attempts": 0, "classes": collections.Counter(),
                                             "buckets": collections.Counter(), "tasks": collections.defaultdict(set),
@@ -218,6 +249,8 @@ def collect(files: list[pathlib.Path], expectations: Expectations, doc: str | No
                     cls, sub = bucket(first, expectations.get(report.get("tasks_file"), case.get("task_id", "")))
                     if by_construct and cls not in ("pass", "infra_failed", "not_sent"):
                         sub = construct_tag(first)
+                    if aggregate_only and sub.startswith("uncoded:"):
+                        sub = "uncoded"
                     g["attempts"] += 1
                     g["classes"][cls] += 1
                     if cls != "pass":
@@ -239,7 +272,11 @@ def collect(files: list[pathlib.Path], expectations: Expectations, doc: str | No
                          "examples": g["examples"].get((cls, sub), [])}
                         for (cls, sub), n in sorted(g["buckets"].items(), key=lambda kv: (-kv[1], kv[0]))],
         })
-    return {"files": [str(adb.display_path(f)) for f in files], "by_construct": by_construct, "groups": rows}
+    held_rows = [{"suite": suite, "variant": name, "guide_stamp": stamp, "aether_version": version,
+                  "attempts": t["attempts"], "pass": t["pass"], "fail": t["fail"]}
+                 for (suite, name, stamp, version), t in sorted(held.items())]
+    return {"files": [str(adb.display_path(f)) for f in files], "by_construct": by_construct,
+            "aggregate_only": aggregate_only, "groups": rows, "held_out": held_rows}
 
 
 def render_markdown(result: dict[str, Any], top: int) -> str:
@@ -262,6 +299,13 @@ def render_markdown(result: dict[str, Any], top: int) -> str:
                 lines += [f"<details><summary>{b['bucket']} -- {ex['task_id']} ({ex['destination']})</summary>", "",
                           "```", ex["stderr"] or "(no stderr)", "```", "", "```aether", ex["source_code"], "```",
                           "", "</details>", ""]
+    if result.get("held_out"):
+        lines += ["## Held-out and unnamed suites: pass and fail totals only", "",
+                  "| suite | variant | guide stamp | aether | attempts | pass | fail |", "|---|---|---|---|---:|---:|---:|"]
+        for h in result["held_out"]:
+            lines.append(f"| {h['suite']} | {h['variant']} | {h['guide_stamp']} | {h['aether_version']} | "
+                         f"{h['attempts']} | {h['pass']} | {h['fail']} |")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -275,14 +319,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--top", type=int, default=25, help="rows per group in the Markdown table")
     ap.add_argument("--examples", type=int, default=0,
                     help="include up to N failing generations (stderr + source) per bucket")
+    ap.add_argument("--aggregate-only", action="store_true",
+                    help="print no program text (for packed held-out and fine-tune reports, Q5)")
     ap.add_argument("--out-md", type=pathlib.Path)
     ap.add_argument("--out-json", type=pathlib.Path)
     args = ap.parse_args(argv)
+    if args.aggregate_only and (args.examples or args.by_construct):
+        ap.error("--aggregate-only prints no program text: drop --examples and --by-construct")
     files = report_files(args.paths)
     if not files:
         print("no aether_doc_bench reports found", file=sys.stderr)
         return 1
-    result = collect(files, Expectations(args.tasks), args.doc, args.by_construct, args.examples)
+    result = collect(files, Expectations(args.tasks), args.doc, args.by_construct, args.examples,
+                     args.aggregate_only)
     markdown = render_markdown(result, args.top)
     if args.out_md:
         args.out_md.write_text(markdown + "\n", encoding="utf-8")

@@ -3205,7 +3205,7 @@ Update a row and the roadmap's "Where we are" together.
 |---|---|---|---|---|
 | B1 | One analysis tool: paired difference, task-clustered interval, the seed check | open | — | |
 | B2 | A serving block in every report | open | nothing: R1 and R2 are scored | |
-| DG1 | Census and failure histogram on today's compiler | open; the unchanged re-run done 2026-11-28 (`tests/diag_census/2026-11-24-2.md`) | Q5 for the aggregate-only mode | |
+| DG1 | Census and failure histogram on today's compiler | open; the unchanged re-run done 2026-11-28 (`tests/diag_census/2026-11-24-2.md`), and step 3(e)'s aggregate-only mode the same day | Q5 for the aggregate-only mode | |
 | T2 | Rebuild the freeze's replay net on a 1.0-or-later export | open | Q5, Q22 | |
 | B3 | The local panel and its noise floor | open | Q14; B1, B2 | |
 | B4 | The reading-protocol row | open | Q15, Q16; B3 | |
@@ -3214,7 +3214,7 @@ Update a row and the roadmap's "Where we are" together.
 | B6 | The first protocol baseline | open | Q19; B1 to B4, L1 | |
 | B7 | Traps v2 and a surface-coverage suite | open | L6 scoped, B3 | |
 | L1 | Cut 1.01 | open | Q6, Q7; Q32 if GD1's count has hits | |
-| L2 | Close D12 | open | Q12; DG1's aggregate-only mode; B6 for the arm | `W1-20` |
+| L2 | Close D12 | open; the carrying-code count (`--carrying`) added 2026-11-28 | Q12; DG1's aggregate-only mode; B6 for the arm | `W1-20` |
 | L3 | Empty the reformat-invariance known list | open | Q5 for step 0 | |
 | L4 | Ship the additive forms accepted on 2026-10-06 | open | Q11, Q20; L3, E1 | `W4-16`; the registry's `pending` entries for `..=`, Text + number and `toon_int` (`W8-11`) |
 | L5 | Spec sections 3 to 5 and a 2.0 ledger | open | Q7 | the spec's leniency list against the surface registry (`W8-11`) |
