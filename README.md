@@ -6,9 +6,12 @@
 written by language models.** It compiles and runs real programs — typed records
 with methods, `@pure` contracts, effect-scoped I/O, integer and real arithmetic,
 and first-class JSON/TOON parsing — through a small, regular grammar. What sets
-it apart is the design goal: a model should be able to produce *valid, correct*
-Aether **with no reference guide in its prompt**, and the language is shaped by
-what capable models actually reach for, not by taste.
+it apart is the design goal: a model should write *valid, correct* Aether **from
+as little in its prompt as possible**, and the language is shaped by what
+capable models actually reach for, not by taste. The primary measure is how
+often local open-weight models get a task right with the medium guide (under
+15,000 tokens) in their prompt; writing Aether with no guide at all, on a
+fine-tuned model, is the long-run test.
 
 ```aether
 @pure
