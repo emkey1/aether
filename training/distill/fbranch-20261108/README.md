@@ -32,14 +32,26 @@ Both branches trained in about 80 minutes each on the training host; the three p
 |---|---:|---|
 | v3 (the trunk, published) | 134 | 43 / 5 / 86 |
 | branch, seed 3407 | 132 | 44 / 6 / 82 |
-| branch, seed 42 | 140 | 48 / 4 / 88 |
+| "branch, seed 42": not the branch (this pass answered with `gemma4-12b-v3-s42`; see the correction below) | 140 | 48 / 4 / 88 |
 | **average of the branches** | **148** | **45 / 5 / 98** |
 
-**The reading: no better than a branch.** Against the better branch, seed 3407, the average fails alone 45 tasks and the branch 29, p=0.08, so the direction is against averaging.
+**The reading: no better than a branch.** Against the better branch, seed 3407 (the only branch read; see the correction below), the average fails alone 45 tasks and the branch 29, p=0.08, so the direction is against averaging.
 
-- **An extra epoch did nothing measurable:** 45 to 47 against v3 for seed 3407 (p=0.92), 64 to 58 for seed 42 (p=0.65).
+- **An extra epoch did nothing measurable:** 45 to 47 against v3 for seed 3407 (p=0.92); the 64 to 58 (p=0.65) once given for seed 42 is v3's other training seed against v3, not the branch (see the correction below).
 - **This was not the late branch it meant to be.** Each branch trained a fresh LoRA, and a fresh LoRA starts from random matrices set by its seed, so the two learned in unrelated directions from their first step: the cosine between their changes to the trunk is 0.002 (`average_stats.json`), against 0.23 between the two full seeds. A true late branch resumes one adapter from a shared checkpoint and changes only the data order. That was not tested.
 
 Nothing follows for publishing.
 
 **Review note (2026-11-17).** The explanation above for the cosine of 0.002 is not established. The two full seeds were also fresh LoRAs from different random starts, and their changes had a cosine of 0.23. The branches' changes are small (norm about 5, against 26), and they are measured between exports already rounded to BF16, where a change that small is mostly zero or one step. Rounding may account for much of the low figure. What stands: this was not a test of resuming one adapter with two data orders.
+
+**Correction (2026-11-28): the seed-42 pass did not answer with the seed-42 branch.** Found by roadmap R3's step 0 (`results/decisions/r3_seed_pairs_step0_2026-11-28.md`, "fbranch") and checked again for this note:
+
+- `report__filter_s42.json.gz` was served as `aether-gemma4-12b-v3-s42-q8-32k`, the model name `../fv3-20261105/report__filter_v3_s42.json.gz` used for `gemma4-12b-v3-s42`, v3's other full training seed. The seed-3407 branch had a name of its own.
+- Its first programs are byte-identical to fv3's v3-s42 pass on 1,008 of 1,026 tasks, and to v3's on 135. The seed-3407 branch matches v3 on 250, and v3's two seeds match each other on 134. A one-epoch branch of v3 cannot answer like v3's other seed on nearly every task.
+- So that pass most likely answered with the v3-s42 model already in the scoring Mac's model store under that name. The scoring script is not committed, so this is inferred from the reports, not confirmed from a log.
+
+What it changes: the seed-42 branch was never read. Its row in the table, and the 64 to 58 above, describe v3-s42 against v3 (886 passes here against 885 in fv3).
+
+What stands:
+- The average itself. `average_stats.json` shows the merged parent's change from the trunk has norm 5.11, a branch-sized change against about 26 for a full seed, so the average holds the real seed-42 branch, and so does the cosine of 0.002.
+- The reading. The average (148 failures) was compared with seed 3407 (132) as the better branch. Had the unread seed-42 branch failed fewer than 132, it would have been the comparison instead, and the average would only look worse. So "no better than a branch" can only move towards "worse than a branch", never towards "helps", and nothing follows for publishing.
