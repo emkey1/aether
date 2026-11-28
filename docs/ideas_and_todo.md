@@ -3245,7 +3245,7 @@ Update a row and the roadmap's "Where we are" together.
 | I3 | Whether a fine-tune uses a guide in its prompt | open | Q27; B2, B5 | |
 | I4 | Guide length and the small tier | open | Q21; B3, B4, Q16 | `W3-15` |
 | I5 | Examples or prose: where guide tokens go | open | B3, B4, Q16 | |
-| I6 | The 32 GB consumer desktop (I6a, I6b) | open | Q28 | |
+| I6 | The 32 GB consumer desktop (I6a, I6b) | open; the machine named and the fit test fixed 2026-11-28 (`results/decisions/q28_fit_test_2026-11-28.md`), no pass run | Q28 | |
 | I7 | Whether contracts turn silent wrong answers into stops | open | B7, DG2 | |
 | I8 | Format cost | open; step 0 tabulated 2026-11-28 (`results/decisions/i8_format_step0_2026-11-28.md`) | B2 | |
 
