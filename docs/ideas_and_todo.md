@@ -3207,14 +3207,14 @@ Update a row and the roadmap's "Where we are" together.
 | B2 | A serving block in every report | open | nothing: R1 and R2 are scored | |
 | DG1 | Census and failure histogram on today's compiler | open; the unchanged re-run done 2026-11-28 (`tests/diag_census/2026-11-24-2.md`), and step 3(e)'s aggregate-only mode the same day | Q5 for the aggregate-only mode | |
 | T2 | Rebuild the freeze's replay net on a 1.0-or-later export | open | Q5, Q22 | |
-| B3 | The local panel and its noise floor | open | Q14; B1, B2 | |
+| B3 | The local panel and its noise floor | open; step 0 tabulated 2026-11-28 (`results/decisions/b3_ab_variance_step0_2026-11-28.md`) | Q14; B1, B2 | |
 | B4 | The reading-protocol row | open | Q15, Q16; B3 | |
 | B5 | A pool-use ledger and a new pool | open | Q17; R3's step 0, B3 | |
 | B8 | A sealed suite of the benchmark's mix | open | Q18 | |
 | B6 | The first protocol baseline | open | Q19; B1 to B4, L1 | |
 | B7 | Traps v2 and a surface-coverage suite | open | L6 scoped, B3 | |
 | L1 | Cut 1.01 | open | Q6, Q7; Q32 if GD1's count has hits | |
-| L2 | Close D12 | open; the carrying-code count (`--carrying`) added 2026-11-28 | Q12; DG1's aggregate-only mode; B6 for the arm | `W1-20` |
+| L2 | Close D12 | open; the carrying-code count (`--carrying`) added and step 0 tabulated 2026-11-28 (`results/decisions/l2_fx_carrying_step0_2026-11-28.md`) | Q12; DG1's aggregate-only mode; B6 for the arm | `W1-20` |
 | L3 | Empty the reformat-invariance known list | open | Q5 for step 0 | |
 | L4 | Ship the additive forms accepted on 2026-10-06 | open | Q11, Q20; L3, E1 | `W4-16`; the registry's `pending` entries for `..=`, Text + number and `toon_int` (`W8-11`) |
 | L5 | Spec sections 3 to 5 and a 2.0 ledger | open | Q7 | the spec's leniency list against the surface registry (`W8-11`) |
@@ -3235,19 +3235,19 @@ Update a row and the roadmap's "Where we are" together.
 | T4 | An agent runner and an install path | open | Q31; DG2 | |
 | R1 | c1-20261118: targeted pairs against the same number of control pairs | done 2026-11-26: not shown, +1.41 points [-0.24, +3.07] | — | |
 | R2 | qwen35-4b-la: LoRA on the linear-attention projections | done 2026-11-27: no readable difference, +0.75 points [-0.30, +1.78] | — | |
-| R3 | Seed noise on the 4B | open | Q25 | |
+| R3 | Seed noise on the 4B | open; step 0 tabulated 2026-11-28 (`results/decisions/r3_seed_pairs_step0_2026-11-28.md`) | Q25 | |
 | R4 | Two epochs or three on the 4B | open | R3, Q15 | |
 | R5 | Learning rate and rank on the 4B | open | R2 to R4, B5, Q15 | |
 | R6 | How much data is enough, on the 4B | open | R1, R3, Q15 | |
 | R7 | What the next dataset changes | open: since R1 read "not shown", only Q24 and the repair arm remain | Q24, Q26; B5 | |
-| I1 | Aether against Python, same model | open | Q29; B1, B4, B5 | |
+| I1 | Aether against Python, same model | open; step 0 tabulated 2026-11-28 (`results/decisions/i1_python_lane_step0_2026-11-28.md`) | Q29; B1, B4, B5 | |
 | I2 | What a repair round should carry | open | B1 | |
 | I3 | Whether a fine-tune uses a guide in its prompt | open | Q27; B2, B5 | |
 | I4 | Guide length and the small tier | open | Q21; B3, B4, Q16 | `W3-15` |
 | I5 | Examples or prose: where guide tokens go | open | B3, B4, Q16 | |
 | I6 | The 32 GB consumer desktop (I6a, I6b) | open | Q28 | |
 | I7 | Whether contracts turn silent wrong answers into stops | open | B7, DG2 | |
-| I8 | Format cost | open | B2 | |
+| I8 | Format cost | open; step 0 tabulated 2026-11-28 (`results/decisions/i8_format_step0_2026-11-28.md`) | B2 | |
 
 Two entries of the review of 2026-11-24 are not items:
 - "PAR-001 reads names, not aliases" is the roadmap's parked row "A fix for the par alias race".
