@@ -1,0 +1,13 @@
+// A comment that mentions `fn has_toon` or `fn toon_get_int` declares nothing
+// (2026-11-29-1). The pre-pass that finds the program's own functions read it
+// as a declaration, so both builtins went unaliased and the calls below were
+// SCOPE-001.
+/* fn toon_root, in a block comment, is no declaration either */
+fn main() -> Void {
+    if !has_toon() { fx { println("no toon"); } ret; }
+    let doc: ToonDoc = toon_parse("{\"k\": 7}");
+    let root: ToonNode = toon_root(doc);   // fn toon_close comes last
+    let v: Int = toon_get_int(root, "k");
+    fx { println("k = ", v); }
+    toon_close(doc);
+}

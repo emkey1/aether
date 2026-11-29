@@ -77,6 +77,30 @@ static void aetherPrepassCollectUserFns(const char *source) {
         }
     }
     while (*c) {
+        /* A comment or a Text literal can say "fn has_toon" without declaring
+         * anything; read as a declaration, the name shadowed its builtin, which
+         * then went unaliased and was SCOPE-001 (2026-11-29-1). Skip `//` to the
+         * line's end, `/ * ... * /` to its close, and "..." with its escapes to
+         * the closing quote or the line's end. */
+        if (c[0] == '/' && c[1] == '/') {
+            while (*c && *c != '\n') c++;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '*') {
+            c += 2;
+            while (*c && !(c[0] == '*' && c[1] == '/')) c++;
+            if (*c) c += 2;
+            continue;
+        }
+        if (*c == '"') {
+            c++;
+            while (*c && *c != '"' && *c != '\n') {
+                if (*c == '\\' && c[1] && c[1] != '\n') c++;
+                c++;
+            }
+            if (*c == '"') c++;
+            continue;
+        }
         /* match `fn` as a standalone keyword, then the identifier after it */
         if (c[0] == 'f' && c[1] == 'n' &&
             (c == source || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&

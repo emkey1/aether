@@ -1,0 +1,12 @@
+// A Text literal that names a builtin after the keyword declares nothing
+// (2026-11-29-1). The pre-pass that finds the program's own functions read
+// the words inside the quotes as a declaration, and has_toon() was SCOPE-001.
+// The escaped quotes check that the skip ends at the closing quote.
+fn main() -> Void {
+    let note: Text = "fn has_toon checks for TOON; fn toon_parse \"reads\" it";
+    if !has_toon() { fx { println("no toon"); } ret; }
+    let doc: ToonDoc = toon_parse("{\"a\": [1, 2, 3]}");
+    let root: ToonNode = toon_root(doc);
+    fx { println(toon_len(toon_key(root, "a")), " ", note); }
+    toon_close(doc);
+}

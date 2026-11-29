@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-11-29-1
+
+A bug fix on `1.02-dev`; not a release.
+
+- **A comment or a Text literal that mentions `fn NAME` no longer hides the
+  builtin `NAME`.** The pre-pass that collects the program's own functions
+  read `// see fn has_toon` or `"fn has_toon ..."` as a declaration. The
+  builtin then went unaliased, so with that comment above it `if has_toon()`
+  was `[SCOPE-001] identifier 'has_toon' not in scope`.
+  - The pre-pass now skips `//` and `/* */` comments, and Text literals with
+    their escapes, so such a program compiles and behaves as it does without
+    the comment or the literal.
+  - The fixtures are `tests/fx/names/fn_named_in_comment_pass` and
+    `fn_named_in_text_pass`.
+  - Found by an outside review: `docs/ideas_and_todo.md`, "The code pass of
+    the same review".
+
 ## 2026-11-28-1
 
 **Release `1.01`** (D75, D97): declared by the owner on 2026-11-28 (the

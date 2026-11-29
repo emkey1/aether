@@ -3375,7 +3375,7 @@ Removing the accepted calls would break the freeze (D75).
 The reviewer then read `src/aether/` and two docs, in six parts. Three of its points reproduced on the 1.01 binary;
 the probes below were run there.
 
-#### `fn NAME` in a comment or a string hides a builtin's alias — *open*
+#### `fn NAME` in a comment or a string hides a builtin's alias — *fixed 2026-11-29-1*
 
 ```aether
 // Note: fn has_toon is a capability check
@@ -3393,6 +3393,9 @@ comments or strings, so it records `has_toon` as a user function. The pre-pass t
 The fix is to skip `//`, `/* */` and string literals in that scan, with a `_pass` fixture for each. A valid program
 that stops compiling is a bug, so D75 allows the fix. It changes what compiles, so it needs `VERSION` and a CHANGELOG
 row.
+
+**Fixed 2026-11-29-1.** The scan skips comments, and Text literals with their escapes. The fixtures are
+`tests/fx/names/fn_named_in_comment_pass` and `fn_named_in_text_pass`.
 
 #### L3's causes: two per-line passes, for 52 of the 62 pairs — *open*
 
