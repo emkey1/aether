@@ -1,6 +1,6 @@
 # I8 step 0: weight format on the archived MoE reports (2026-11-28)
 
-Roadmap item **I8. Format cost**, step 0 (`docs/aether_roadmap.md:250`), listed in step 4 (`docs/aether_roadmap.md:44`) as "the MoE reports sharing 1,776 tasks".
+Roadmap item **I8. Format cost**, step 0 (`docs/aether_roadmap.md`, "Inference"), listed in step 4 ("The first five things to do") as "the MoE reports sharing 1,776 tasks".
 
 **Reported, not deciding (roadmap step 4, class C).** The 1,776 tasks are a drafting set and fine-tune outputs: counts and rates only, no task ids, prompts, programs or stderr. Held-out benchmark suites give per-suite pass and fail totals only.
 

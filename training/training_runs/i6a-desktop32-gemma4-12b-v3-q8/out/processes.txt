@@ -1,0 +1,9 @@
+# baseline 2026-11-28T20:38:50Z
+# r0 start 2026-11-28T20:40:14Z
+12705856 49510 ~/Applications/Ollama.app/Contents/Resources/ollama
+# r0 end 2026-11-28T22:28:36Z
+12731552 49510 ~/Applications/Ollama.app/Contents/Resources/ollama
+# r1 start 2026-11-28T22:28:36Z
+12731552 49510 ~/Applications/Ollama.app/Contents/Resources/ollama
+# r1 end 2026-11-29T00:26:26Z
+12734208 49510 ~/Applications/Ollama.app/Contents/Resources/ollama

@@ -1,0 +1,2 @@
+aether-gemma4-12b-v3-q8-32k: 9.8 tok/s generating (median of 10), 149 tokens median, load 0.0 s
+  aether-gemma4-12b-v3-q8-32k:latest    7d5fcd1f48e4    59 GB    100% GPU     32768      mlx       4 minutes from now    
