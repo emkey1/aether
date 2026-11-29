@@ -3309,3 +3309,127 @@ A key that was cited as pending work and is now closed is also marked closed whe
 | `W8-15` | `aether_architecture_and_rationale.md`; `aether_spec.md`; "Two stale documentation gaps found alongside the range-loop bug" | `println(array)` and `int(Text)` are TYPE-001 | closed: shipped (D14) |
 | `W8-19` | D7, class 4 | the gate before a case/underscore builtin fold | closed: D70 (language 2026-10-20-9) made names case-sensitive, and the fold is class 2 |
 | `W8-26` | D50 | the pre-registered rule for nested `fn` and `match` | open: L7 |
+
+## Left open by an outside review — 2026-11-29
+
+An outside model reviewed a text dump of the 2219b5b tree. It read the root files and part of `bench/`, and none of
+`src/`, `docs/` or `tests/`. Most of its points are already in this ledger or the roadmap:
+- array `+` inside an expression ("Findings of the first 1.0-beta18dev review");
+- Text indexing cost (roadmap E4);
+- TOON type flow through returns, elements and fields (the 1.01 notes).
+
+Two were not, and both reproduced on the 1.01 binary (language `2026-11-28-1`). Both are open, and the owner decides.
+
+### `Int / Int` into an `Int` target truncates with no warning — *open*
+
+```aether
+fn half(n: Int) -> Int { ret n; }
+fn main() -> Void {
+    let a: Int = 7;
+    let b: Int = 2;
+    let q: Int = a / b;                              // no NARROW-001
+    fx { println(q, " ", 7 / 2, " ", half(9 / 2)); }  // 3 3.5 4
+}
+```
+
+The spec says "A `Real` stored into an `Int` truncates, with the NARROW-001 warning" (`docs/aether_spec.md`, example
+`S.narrow.1`), and under D4 (B+) `a / b` is a `Real`. NARROW-001 fires on:
+- a Real literal;
+- an always-Real builtin;
+- a call to a `-> Real` function;
+- arithmetic with a Real operand;
+- zero-argument `random()`.
+
+It does not fire on `/` ("Every implicit `Real` → `Int` narrowing is silent", fixed 2026-07-26-4), because when it was
+built, warning on every integer division was the failure to avoid. So the Real an `Int` target receives most often
+never warns. Truncation is the defined result, so this is not silent-wrong. The gap is between the spec's sentence and
+the compiler, and between `let q = a / b` (3.5) and `let q: Int = a / b` (3).
+
+Options:
+- (a) the spec says that a `/` into an `Int` target truncates, as `div` does, without a warning;
+- (b) NARROW-001 covers `/`: a better diagnostic, which D75 allows, but noisy on code models write
+  (`bench/hard_sources/hard_d.ae` has two such lines);
+- (c) a hint-only form that names `div`.
+
+A board would show whether (b) or (c) costs repairs.
+
+### Method-style builtins: the registry does not list the ones that work — *open*
+
+`s.trim()`, `s.trim().split(",")`, `x.sqrt()` and `n.abs()` work in 1.0 and 1.01, and `s.upper()` is SCOPE-001
+("write `upper(s)`"). This is by design. D71 keeps "UFCS as today", and a builtin known by its own name is reached
+through UFCS. A builtin known only by an Aether alias (`upper`, `round_to`, `index_of`) cannot be reached, so it gets
+the call-form hint (`aetherCheckBuiltinMethod`, `src/aether/ast_checks.c`). `tests/fx/diag/ufcs_builtin_pass` pins the
+accepted calls.
+
+`tests/surface/registry.json` has no entry for them, so the record of what is accepted untaught leaves out a form models
+write. Which builtins resolve this way is not counted.
+
+Options:
+- (a) count them, and add a class-4 entry ("tolerated, not taught") whose fixture is `ufcs_builtin_pass`;
+- (b) also say in the full guide that the form is tolerated and not taught.
+
+Removing the accepted calls would break the freeze (D75).
+
+### The code pass of the same review — 2026-11-29
+
+The reviewer then read `src/aether/` and two docs, in six parts. Three of its points reproduced on the 1.01 binary;
+the probes below were run there.
+
+#### `fn NAME` in a comment or a string hides a builtin's alias — *open*
+
+```aether
+// Note: fn has_toon is a capability check
+fn main() -> Void {
+    if has_toon() { fx { println("ok"); } }
+    ret;
+}
+```
+
+This prints `[SCOPE-001] identifier 'has_toon' not in scope.` A string literal holding the same words does the same.
+
+`aetherPrepassCollectUserFns` (`src/aether/ast_prepasses.c`) scans the raw source for `fn <name>` without skipping
+comments or strings, so it records `has_toon` as a user function. The pre-pass then leaves the builtin unaliased.
+
+The fix is to skip `//`, `/* */` and string literals in that scan, with a `_pass` fixture for each. A valid program
+that stops compiling is a bug, so D75 allows the fix. It changes what compiles, so it needs `VERSION` and a CHANGELOG
+row.
+
+#### L3's causes: two per-line passes, for 52 of the 62 pairs — *open*
+
+- **48 BUILT-002.** Every one is a `toon_get_*` accessor wrapped across lines. `applyJsonAliasesToLine` aliases one
+  physical line at a time, so the call's arguments are not on the line it scans.
+
+  ```aether
+  let v: Int = toon_get_int(
+      root,
+      "k"
+  );
+  ```
+
+  This gives `[BUILT-002] … 'toon_get_int' takes 2 arguments (node, key), but 0 were given`. On one line the same
+  call prints 7.
+- **4 SCOPE-001.** These are `string_eq`, from `aetherAstPrepassInlineEq`, which also stops at the line's end.
+- **10 SYN-001.** These are tuples (`unexpected token ','`). The review does not explain them, and no cause has been
+  found.
+
+The fix the review proposes is to run both passes over the whole source and count lines, instead of slicing at each
+`\n`. It ships with the additive batch, as L3 says.
+
+#### The TOON handle gap: the type node loses the handle's name — *open*
+
+`mapAetherType` (`src/aether/ast_parser.c`) maps `ToonDoc` and `ToonNode` to the Rea type `int`, so a function's
+return type node, an element type and a field type all say `int`. The type oracle (`src/aether/types.c`) therefore
+sees an `Int`. That is why `length(f(doc))` and `length(nodes[0])` stop at run time with the uncoded "len expects a
+string or array argument", while a typed local is TOON-001.
+
+The review proposes a side table from type node to handle name, filled where the type node is built and read first
+in `aetherTypeFromTypeNode`, the pattern of `g_aetherExplicitTypedDecls`. It is additive; it has not been tried.
+
+#### Checked and not taken
+
+- **`Int[] + Text[]`** into an `Int[]` is already TYPE-001.
+- **A wrapped `toon_key(`** compiles and runs.
+- **`internName`'s per-thread table** (`types.c`) is never freed. It is bounded by the distinct type names, so it
+  matters only to a long-running in-process compile host, and there is none today.
+- **`aetherMuteStderr`** redirects descriptor 2 for the whole process. Compiles are single-threaded and finish before
+  the VM's `par` threads start, so the race needs an embedding that does not exist.
