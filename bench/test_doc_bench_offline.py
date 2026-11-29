@@ -1834,6 +1834,220 @@ def test_first_attempt_histogram_counts_carried_codes_and_totals_held_out():
         assert "carrying FX-001" not in proc.stdout
 
 
+# --------------------------------------------------------------------------- #
+# tools/aether_paired.py: the one analysis tool (roadmap B1)
+# --------------------------------------------------------------------------- #
+
+PAIRED = REPO_ROOT / "tools" / "aether_paired.py"
+
+
+def _paired():
+    import aether_paired
+
+    return aether_paired
+
+
+def test_paired_tool_reproduces_the_committed_r1_and_r2_readings():
+    paired = _paired()
+    distill = REPO_ROOT / "training" / "distill"
+    c1, fv3 = distill / "c1-20261118", distill / "fv3-20261105"
+    load = lambda where, tag: paired.load_run(str(where / f"report__filter_{tag}.json.gz"), "filter")  # noqa: E731
+    r1 = paired.compare({"targeted": [load(c1, "v3_c1s"), load(c1, "v3_s42_c1s")],
+                         "control": [load(c1, "c1"), load(c1, "c1_s42")]},
+                        paired.task_keys([str(fv3 / "tasks_frozen.json")]), pairs=False)
+    readme = (c1 / "README.md").read_text(encoding="utf-8")
+    for text in (paired.span(r1["difference"]), paired.span(r1["seed_check"]["seed_only"])):
+        assert text in readme, text
+    assert paired.span(r1["difference"]) == "+1.41 points [-0.24, +3.07]"
+    assert r1["seed_check"]["pair_totals"] == [20, 16, 13, 9] and r1["seed_check"]["met"] is False
+    assert [round(100 * g[0]["total_diff"] / r1["tasks"], 2) for g in r1["seed_gaps"].values()] == [0.68, -0.39]
+
+    la = REPO_ROOT / "training" / "training_runs" / "qwen35-4b-la"
+    run = lambda name: paired.load_run(str(la / f"report__filter_qwen35-4b-la-{name}.json.gz"), "filter")  # noqa: E731
+    batches = ("f1-20261103", "f2-20261103", "f3-20261103", "fv3-20261105")
+    r2 = paired.compare({"la": [run("la-s3407"), run("la-s42")], "base": [run("base-s3407"), run("base-s42")]},
+                        paired.task_keys([str(distill / b / "tasks_frozen.json") for b in batches]), pairs=False)
+    readme = (la / "README.md").read_text(encoding="utf-8")
+    for text in (paired.span(r2["difference"]), paired.span(r2["seed_check"]["seed_only"])):
+        assert text in readme, text
+    assert paired.span(r2["difference"]) == "+0.75 points [-0.30, +1.78]" and r2["tasks"] == 2802
+    assert r2["seed_check"]["pair_totals"] == [-8, 19, 23, 50] and r2["seed_check"]["met"] is False
+
+
+def _filter_report(tasks_file: pathlib.Path, outcomes: dict) -> dict:
+    results = [{"task_id": k, "attempts": [{"run": {"exact_stdout_match": ok, "returncode": 0,
+                                                    "expected_returncode": 0, "stderr": ""}}]}
+               for k, ok in outcomes.items()]
+    return {"tasks_file": str(tasks_file), "destinations": [{"variants": [{"doc_name": "none", "results": results}]}]}
+
+
+def test_paired_tool_recovers_a_planted_difference_and_reads_an_aa_as_null():
+    import random
+
+    rng = random.Random(11)
+    tasks = [f"t{i:04d}" for i in range(1200)]
+    p = {k: rng.uniform(0.2, 0.95) for k in tasks}
+    draw = lambda: {k: rng.random() < p[k] for k in tasks}  # noqa: E731
+    a1, a2, b1, b2 = draw(), draw(), draw(), draw()
+    # Plant +75 tasks (+6.25 points) in arm a: tasks that both of a's runs failed now pass in both.
+    planted = [k for k in tasks if not a1[k] and not a2[k]][:75]
+    assert len(planted) == 75
+    pa1, pa2 = dict(a1), dict(a2)
+    for k in planted:
+        pa1[k] = pa2[k] = True
+    with workdir() as tmp:
+        frozen = write_json(tmp / "tasks_frozen.json", {"tasks": [{"id": k} for k in tasks]})
+        paths = {}
+        for name, outcomes in (("a1", a1), ("a2", a2), ("b1", b1), ("b2", b2), ("pa1", pa1), ("pa2", pa2),
+                               ("pa1_again", pa1), ("b1_again", b1)):
+            paths[name] = _write_packed(tmp / f"report__filter_{name}.json.gz", _filter_report(frozen, outcomes))
+
+        def read(a: tuple, b: tuple) -> dict:
+            proc = run_harness(["--tasks", str(frozen), "--arm", "a=" + ",".join(str(paths[x]) for x in a),
+                                "--arm", "b=" + ",".join(str(paths[x]) for x in b),
+                                "--resamples", "2000", "--json"], script=PAIRED)
+            assert proc.returncode == 0, proc.stderr
+            return json.loads(proc.stdout)
+
+        null = read(("a1", "a2"), ("b1", "b2"))
+        d = null["difference"]
+        assert d["low"] < 0 < d["high"] and d["excludes_zero"] is False, d
+        assert null["seed_check"]["met"] is False
+        res = read(("pa1", "pa2"), ("b1", "b2"))
+        d = res["difference"]
+        assert abs(d["mean"] - null["difference"]["mean"] - 75 / 1200) < 1e-12, d
+        assert 0 < d["low"] < 75 / 1200 < d["high"] and d["excludes_zero"] is True, d
+        assert res["seed_check"]["met"] is True, res["seed_check"]
+        assert res["seed_check"]["matched"] == [["pa1", "b1"], ["pa2", "b2"]]
+        r = res["resolution"]
+        assert r["tasks"] == 1200 and (r["runs_a"], r["runs_b"]) == (2, 2) and 0 < r["aa_half_width"] < 0.03, r
+        # For equal run counts the A/A half-width is B3's 1.96 sqrt(q / (T R)).
+        assert abs(r["aa_half_width"] - 1.96 * math.sqrt(r["within_arm_q"] / (1200 * 2))) < 1e-12
+        # Identical runs within each arm are repeats, not seeds: the check says it does not apply.
+        repeats = read(("pa1", "pa1_again"), ("b1", "b1_again"))
+        assert repeats["seed_check"]["met"] is None and "repeats, not seeds" in repeats["seed_check"]["why"]
+        assert "aa_half_width" not in repeats["resolution"] and repeats["resolution"]["within_arm_q"] == 0
+        # One run a side: the seed check does not run, and there is no within-arm discordance.
+        single = read(("pa1",), ("b1",))
+        assert single["seed_check"]["met"] is None and "not run" in single["seed_check"]["why"]
+        assert single["resolution"]["within_arm_q"] is None
+        # Unequal run counts: (q / 2T)(1/R_a + 1/R_b), from arm a's two runs.
+        uneven = read(("pa1", "pa2"), ("b1",))["resolution"]
+        assert abs(uneven["aa_half_width"] - 1.96 * math.sqrt(uneven["within_arm_q"] / 2400 * 1.5)) < 1e-12
+        # A run that misses a task is refused, naming no task.
+        short = _write_packed(tmp / "report__filter_short.json.gz",
+                              _filter_report(frozen, {k: v for k, v in b1.items() if k != "t0007"}))
+        proc = run_harness(["--tasks", str(frozen), "--arm", f"a={paths['a1']}", "--arm", f"b={short}"], script=PAIRED)
+        assert proc.returncode != 0 and "does not cover the 1200 paired tasks" in (proc.stderr + proc.stdout)
+        assert "t0007" not in proc.stderr + proc.stdout
+
+
+def test_paired_tool_totals_held_out_suites_and_prints_no_task_or_program():
+    with workdir() as tmp:
+        board = write_json(tmp / "tasks_board.json", {"version": "b-1", "tasks": [
+            simple_task(t, expected="x\n") for t in ("b_one", "b_two", "b_three")]})
+        held = write_json(tmp / "tasks_frontier.json", {"version": "f-1", "tasks": [
+            simple_task(t, expected="x\n") for t in ("held_secret_a", "held_secret_b")]})
+        source, held_source = "// SOURCE_MARKER_ZQ\n", "// HELD_SOURCE_ZQ\n"
+
+        def report(tasks_file, results):
+            out = {"destinations": [{"destination_id": "d1", "variants": [{"doc_name": "none", "results": results}]}]}
+            if tasks_file:
+                out["tasks_file"] = str(tasks_file)
+            return out
+
+        for run, oks in (("r0", (True, False, True, False)), ("r1", (True, True, False, True))):
+            d = tmp / "out" / run
+            d.mkdir(parents=True)
+            cases = [_hist_case(t, 0, "x\n" if ok else "y\n", exact=ok, source=source)
+                     for t, ok in zip(("b_one", "b_two", "b_three"), oks)]
+            _write_packed(d / "tuned__board.json.gz", report(board, cases))
+            _write_packed(d / "tuned__frontier.json.gz", report(held, [
+                _hist_case("held_secret_a", 0, "x\n", exact=oks[3], source=held_source),
+                _hist_case("held_secret_b", 1, "", "p.aether:1: [TOON-001] handle", source=held_source)]))
+            _write_packed(d / "tuned__unnamed.json.gz", report(None, [
+                _hist_case("unnamed_task", 1, "", "p.aether:1: [ARR-003] index", source=held_source)]))
+            _write_packed(d / "tuned__smoke.json.gz", report(board, [_hist_case("smoke_only", 0, "x\n", exact=True)]))
+        proc = run_harness(["--pass", "first", "--arm", f"repeat={tmp / 'out' / 'r1'}",
+                            "--arm", f"first={tmp / 'out' / 'r0'}", "--resamples", "200"], script=PAIRED)
+        assert proc.returncode == 0, proc.stderr
+        out = proc.stdout
+        assert "3 paired tasks" in out, out
+        assert "tasks_frontier.json: out/r1 1/2; out/r0 0/2" in out, out
+        assert "(no tasks_file): out/r1 0/1; out/r0 0/1" in out, out
+        assert "out/r1 minus out/r0: +0.00 points" in out and "gained 1, lost 1" in out, out
+        as_json = run_harness(["--pass", "first", "--arm", f"repeat={tmp / 'out' / 'r1'}",
+                               "--arm", f"first={tmp / 'out' / 'r0'}", "--resamples", "200", "--json"], script=PAIRED)
+        assert as_json.returncode == 0, as_json.stderr
+        for leak in _SEALED_LEAKS + ("b_one", "b_two", "b_three", "smoke_only"):
+            assert leak not in out + proc.stderr + as_json.stdout + as_json.stderr, leak
+        # Runs that hold only held-out reports give their totals and no difference.
+        for run in ("r0", "r1"):
+            only = tmp / "held_only" / run
+            only.mkdir(parents=True)
+            shutil.copy(tmp / "out" / run / "tuned__frontier.json.gz", only / "tuned__frontier.json.gz")
+        proc = run_harness(["--pass", "first", "--arm", f"a={tmp / 'held_only' / 'r1'}",
+                            "--arm", f"b={tmp / 'held_only' / 'r0'}"], script=PAIRED)
+        assert proc.returncode == 0, proc.stderr
+        assert "no paired tasks: held-out totals only" in proc.stdout and "held_only/r1 1/2" in proc.stdout
+        for leak in _SEALED_LEAKS:
+            assert leak not in proc.stdout + proc.stderr, leak
+
+
+def test_paired_tool_refuses_unmeasured_variants_and_repeats_and_reads_after_repair():
+    with workdir() as tmp:
+        board = write_json(tmp / "tasks_board.json", {"version": "b-1", "tasks": [
+            simple_task(t, expected="x\n") for t in ("k1", "k2", "k3")]})
+
+        def report(results, variants=None):
+            blocks = variants or [{"doc_name": "none", "results": results}]
+            return {"tasks_file": str(board), "destinations": [{"destination_id": "d1", "variants": blocks}]}
+
+        ok, bad = (lambda t: _hist_case(t, 0, "x\n", exact=True)), (lambda t: _hist_case(t, 0, "y\n"))
+        repaired = bad("k2")
+        repaired["attempts"].append(ok("k2")["attempts"][0])
+        repaired["resolved_after_repair"] = True
+        a = _write_packed(tmp / "tuned__a.json.gz", report([ok("k1"), repaired, bad("k3")]))
+        b = _write_packed(tmp / "tuned__b.json.gz", report([ok("k1"), bad("k2"), bad("k3")]))
+        first = json.loads(run_harness(["--pass", "first", "--arm", f"a={a}", "--arm", f"b={b}", "--resamples", "200",
+                                        "--json"], script=PAIRED).stdout)
+        final = json.loads(run_harness(["--pass", "final", "--arm", f"a={a}", "--arm", f"b={b}", "--resamples", "200",
+                                        "--json"], script=PAIRED).stdout)
+        assert [r["passed"] for r in first["runs"]] == [1, 1] and [r["passed"] for r in final["runs"]] == [2, 1]
+        assert final["pairs"][0]["gained"] == 1 and final["pairs"][0]["lost"] == 0
+        # An infra-failed case is refused, then left out of every run with --drop-infra.
+        infra = bad("k3")
+        infra["infra_failed"] = True
+        infra["attempts"][0]["infra_failed"] = True
+        c = _write_packed(tmp / "tuned__c.json.gz", report([ok("k1"), bad("k2"), infra]))
+        proc = run_harness(["--pass", "first", "--arm", f"a={a}", "--arm", f"c={c}"], script=PAIRED)
+        assert proc.returncode != 0 and "unmeasured (infra-failed)" in proc.stderr + proc.stdout, proc.stderr
+        assert "k3" not in proc.stderr + proc.stdout
+        dropped = json.loads(run_harness(["--pass", "first", "--arm", f"a={a}", "--arm", f"c={c}", "--drop-infra",
+                                          "--resamples", "200", "--json"], script=PAIRED).stdout)
+        assert dropped["tasks"] == 2 and dropped["dropped_unmeasured"] == 1, dropped
+        # Two variants, or repeats, in one report: refused until one is chosen.
+        two = _write_packed(tmp / "tuned__two.json.gz", report(None, [
+            {"doc_name": "medium", "results": [ok("k1"), ok("k2"), bad("k3")]},
+            {"doc_name": "none", "results": [ok("k1"), bad("k2"), bad("k3")]}]))
+        proc = run_harness(["--pass", "first", "--arm", f"a={two}", "--arm", f"b={b}"], script=PAIRED)
+        assert proc.returncode != 0 and "name one as RUN#VARIANT" in proc.stderr + proc.stdout
+        # The two arms of an A/B kept in one report.
+        ab = json.loads(run_harness(["--pass", "first", "--arm", f"medium={two}#medium", "--arm", f"none={two}#none",
+                                     "--resamples", "200", "--json"], script=PAIRED).stdout)
+        assert [r["passed"] for r in ab["runs"]] == [2, 1] and ab["runs"][0]["label"] == "two#medium", ab["runs"]
+        reps = [ok("k1"), bad("k2"), bad("k3")] + [dict(ok(t), repeat_index=1) for t in ("k1", "k2", "k3")]
+        rep = _write_packed(tmp / "tuned__rep.json.gz", report(reps))
+        proc = run_harness(["--pass", "first", "--arm", f"a={rep}", "--arm", f"b={b}"], script=PAIRED)
+        assert proc.returncode != 0 and "name one as RUN@REPEAT" in proc.stderr + proc.stdout
+        repeats = json.loads(run_harness(["--pass", "first", "--arm", f"a={rep}@1,{rep}@0", "--arm", f"b={b}",
+                                          "--resamples", "200", "--json"], script=PAIRED).stdout)
+        assert [r["passed"] for r in repeats["runs"]] == [3, 1, 1], repeats["runs"]
+        # The same file under two spellings is one run given twice.
+        proc = run_harness(["--pass", "first", "--arm", f"a={b}", "--arm", f"b={tmp}/./{b.name}"], script=PAIRED)
+        assert proc.returncode != 0 and "the same run is given twice" in proc.stderr + proc.stdout
+
+
 def test_no_doc_names_the_missing_triage_tool():
     for path in [REPO_ROOT / "training" / "README_corpus_structure.md",
                  BENCH_DIR / "README.md"]:

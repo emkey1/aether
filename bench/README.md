@@ -558,6 +558,39 @@ and `finish_reason` where the provider reported them.
 report's summaries; `summarize_full_vs_medium.py` adds a paired bootstrap
 non-inferiority test (`--margin`, default 3 points).
 
+## Paired readings
+
+`tools/aether_paired.py` (roadmap B1) reads one arm minus another, with tasks as the unit. Each arm is one or more
+runs. A run can be given as:
+- a report file;
+- a directory holding one pass's `tuned__*` reports, as the score scripts write them;
+- a quoted glob of a board's per-suite files.
+
+A run can name a variant and a repeat as `FILE#VARIANT@REPEAT`. Infra-failed cases are refused unless
+`--drop-infra` is given.
+
+It prints:
+- the task-clustered bootstrap interval of the difference;
+- discordant counts and sign tests for every cross-arm run pair;
+- each arm's seed gap, and the two-seed check when each arm has two runs;
+- a resolution row giving B3's A/A half-width.
+
+```bash
+python3 tools/aether_paired.py --tasks training/distill/fv3-20261105/tasks_frozen.json \
+  --arm targeted=training/distill/c1-20261118/report__filter_v3_c1s.json.gz,training/distill/c1-20261118/report__filter_v3_s42_c1s.json.gz \
+  --arm control=training/distill/c1-20261118/report__filter_c1.json.gz,training/distill/c1-20261118/report__filter_c1_s42.json.gz
+python3 tools/aether_paired.py --pass first \
+  --arm new='bench/results/card_ab_20261119/qwen35-9b__tasks_cs.json.gz#card_new' \
+  --arm old='bench/results/card_ab_20261119/qwen35-9b__tasks_cs.json.gz#card_old'
+python3 tools/aether_paired.py --pass first --arm r0='results/<board>/<model>__*__r0.json.gz' \
+  --arm r1='results/<board>/<model>__*__r1.json.gz'
+python3 tools/aether_paired.py --pass final --arm a=training/training_runs/<run>/out/r0 --arm b=training/training_runs/<run>/out/r1
+```
+
+It draws the bootstrap the way R1's and R2's `compare.py` do, so it reproduces both committed readings (a test checks
+this). The seed check matches runs by position, so list both arms' seeds in the same order. Held-out suites give
+per-suite totals only. The tool reports and decides nothing: a study's reading rule stays in its README.
+
 ## Interpreting repeated failures
 
 The failure patterns above describe each case's FINAL state. For the first

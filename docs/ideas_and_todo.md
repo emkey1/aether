@@ -3203,7 +3203,7 @@ Update a row and the roadmap's "Where we are" together.
 
 | Id | Item | Status (2026-11-28) | Waits on | Takes over |
 |---|---|---|---|---|
-| B1 | One analysis tool: paired difference, task-clustered interval, the seed check | open | — | |
+| B1 | One analysis tool: paired difference, task-clustered interval, the seed check | built 2026-11-29 (`tools/aether_paired.py`; reproduces R1's and R2's readings); the second review round open | — | |
 | B2 | A serving block in every report | open | nothing: R1 and R2 are scored | |
 | DG1 | Census and failure histogram on today's compiler | open; the unchanged re-run done 2026-11-28 (`tests/diag_census/2026-11-24-2.md`), and step 3(e)'s aggregate-only mode the same day | Q5 for the aggregate-only mode | |
 | T2 | Rebuild the freeze's replay net on a 1.0-or-later export | open | Q5, Q22 | |

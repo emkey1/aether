@@ -29,7 +29,7 @@ Every pick in this file is a recommendation until a decision row or a dated amen
   - no surviving graft is scored. Deletions had no pick and stay open. Q28's machine was named by the owner on 2026-11-28 (a 32 GB consumer desktop), and its fit test is fixed in `results/decisions/q28_fit_test_2026-11-28.md`.
 - **Next by this plan:**
   - step 5 ran on 2026-11-28 and 29 and does not fit, by the runner's memory growth in the repeat (steps 3 and 4 and T3 done 2026-11-28);
-  - step 7;
+  - step 7 was already done on 2026-11-28 (the MoE cards on the Hub under Q23, and T1); step 8: B1 built 2026-11-29 (`tools/aether_paired.py`), then DG1's pattern fix and both definitions;
   - B2, which waited only on R1 and R2 being scored.
 
 ## Start here
@@ -132,7 +132,13 @@ Standing as written: the ceilings (15,000 medium, 8,000 small, 2,000 card, under
 
 Both the roadmap and the research plan read their results through these items: B1 to B5 fix what a study can resolve, DG1 and T2 are the before-and-after for compiler work, and B6 is the baseline a guide pass must follow.
 
-**B1. One analysis tool.** *Why:* the harness prints only case-level Wilson intervals (`tools/aether_doc_bench.py:4178-4188`); each board has its own interval script. *Work:* paired difference, task-clustered interval, the two-seed check, discordant counts, a resolution table per instrument; Q15's classes and seed rule arrive at B4. Archived scripts stay byte-identical, and the two open `compare.py` files from their Q2 and Q4 amendment commits on. *Done when:* an offline test recovers a planted difference and reproduces two committed readings. *Cost:* C; two review rounds.
+**B1. One analysis tool.** *Why:* the harness prints only case-level Wilson intervals (`tools/aether_doc_bench.py:4178-4188`); each board has its own interval script. *Work:* paired difference, task-clustered interval, the two-seed check, discordant counts, a resolution table per instrument; Q15's classes and seed rule arrive at B4. Archived scripts stay byte-identical, and the two open `compare.py` files from their Q2 and Q4 amendment commits on. *Done when:* an offline test recovers a planted difference and reproduces two committed readings. *Cost:* C; two review rounds. *2026-11-29:* built as `tools/aether_paired.py`, documented in `bench/README.md` ("Paired readings"). Tests: `test_paired_tool_reproduces_the_committed_r1_and_r2_readings` (+1.41 [-0.24, +3.07] and +0.75 [-0.30, +1.78], exactly), `test_paired_tool_recovers_a_planted_difference_and_reads_an_aa_as_null`, `test_paired_tool_totals_held_out_suites_and_prints_no_task_or_program` and `test_paired_tool_refuses_unmeasured_variants_and_repeats_and_reads_after_repair`, all in `bench/test_doc_bench_offline.py`. Both `compare.py` files are untouched. The first review round (2026-11-29) found no wrong reading and no leak. Its fixes:
+  - the seed check's result reads as "met" or "not met", beside whether the interval includes zero, and not as a verdict;
+  - infra-failed cases are refused unless dropped from every run;
+  - runs holding only held-out reports give their totals instead of crashing;
+  - a run names a variant and a repeat (`FILE#VARIANT@REPEAT`);
+  - the A/A formula covers unequal run counts.
+  The second round is open.
 
 **B2. A serving block in every report.** *Work:* add server version, weight digest, quantization, context size and a readable thinking setting, starting from the pin `tools/score_ollama_model.sh` already takes; temperature and a hash of `extra_body` are recorded since 2026-11-24, beside the output cap and seed base already there (`tools/aether_doc_bench.py:4435-4452`). Pairing refuses on a difference in any field, grader and guide hash included, unless the comparison declares it as its factor. *Done when:* an offline test shows old and new reports pair identically. *Cost:* C. *Needs:* R1 and R2 scored first; they record the version by hand.
 
