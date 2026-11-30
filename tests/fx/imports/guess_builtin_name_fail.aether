@@ -1,0 +1,7 @@
+// `clamp` is a shorter guess at the imported `clampScore`, and it is also a
+// builtin, so the call was judged as the builtin's: BUILT-002 "'clamp' takes
+// 3 arguments", with no word of the module or its export (MOD-001).
+use "guess_tools";
+fn main() -> Void {
+    fx { println(clamp(141)); }
+}

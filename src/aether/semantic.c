@@ -3799,6 +3799,24 @@ const char *aetherBuiltinDocumentedReturnType(const char *name) {
     return (sa && sa->ret[0]) ? sa->ret : NULL;
 }
 
+/* BUILT-002 for a builtin called with the wrong number of arguments. When the
+ * name is also a shorter guess at a function the program declares or imports
+ * (`clamp(141)` with `clampScore` exported), the arity was never the point:
+ * the hint names that function. */
+static void aetherReportBuiltinArityError(const char *display, int line, const char *detail) {
+    const char *near = aetherNearFunctionHint(display, 1);
+    if (!near) {
+        reportAetherErrorCoded("BUILT-002", "builtin", line, detail);
+        return;
+    }
+    fprintf(stderr, "%s:%d: [BUILT-002] Aether builtin error: %s\n",
+            g_aether_source_path ? g_aether_source_path : "<aether>", line,
+            detail ? detail : "unknown error");
+    fprintf(stderr, "hint: %s\n", near);
+    aetherReportGuideHelp("BUILT-002");
+    pascal_semantic_error_count++;
+}
+
 static void aetherReportArity(const char *display, int minArgs, int maxArgs, int given, int line) {
     char detail[256];
     if (minArgs == maxArgs) {
@@ -3811,7 +3829,7 @@ static void aetherReportArity(const char *display, int minArgs, int maxArgs, int
         snprintf(detail, sizeof(detail), "'%s' takes %d to %d arguments, but %d %s given.", display,
                  minArgs, maxArgs, given, given == 1 ? "was" : "were");
     }
-    reportAetherErrorCoded("BUILT-002", "builtin", line, detail);
+    aetherReportBuiltinArityError(display, line, detail);
 }
 
 static void aetherCheckBuiltinArity(const AST *node,
@@ -3863,7 +3881,7 @@ static void aetherCheckBuiltinArity(const AST *node,
                      given,
                      given == 1 ? "was" : "were");
         }
-        reportAetherErrorCoded("BUILT-002", "builtin", line, detail);
+        aetherReportBuiltinArityError(display, line, detail);
         return;
     }
     /* Not in the table: the signature builtins_json documents, for a call

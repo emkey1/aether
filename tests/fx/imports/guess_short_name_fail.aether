@@ -1,0 +1,6 @@
+// `label` is a shorter guess at the imported `labelScore`: a bare SCOPE-001,
+// with no pointer to the export (MOD-001).
+use "guess_tools";
+fn main() -> Void {
+    fx { println(label(70)); }
+}

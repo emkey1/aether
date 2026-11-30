@@ -48,4 +48,15 @@ typedef void (*AetherImportTypeSink)(void *ctx, const char *name,
 void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
                                    AetherImportTypeSink sink, void *ctx);
 
+/* Sink for aetherAstCollectImportedFunctionNames: called once per `export fn`
+ * of an imported module, with the function's name and the module's name as the
+ * `use` wrote it. The strings are valid only for the duration of the call. */
+typedef void (*AetherImportFnSink)(void *ctx, const char *fnName, const char *module);
+
+/* Scan `mainSource` for `use` imports and report each imported module's
+ * exported functions via `sink` (for the near-name hints of SCOPE-001 and
+ * BUILT-002). */
+void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *path,
+                                           AetherImportFnSink sink, void *ctx);
+
 #endif

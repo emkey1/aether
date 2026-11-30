@@ -1,0 +1,7 @@
+// The same guess as the initializer of an inferred `let`, which the parser
+// reports itself.
+use "guess_tools";
+fn main() -> Void {
+    let verdict = label(70);
+    fx { println(verdict); }
+}

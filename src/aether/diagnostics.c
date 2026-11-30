@@ -8,6 +8,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
@@ -563,6 +564,91 @@ static int aetherEditDistance(const char *a, const char *b, int limit) {
     return d[n][m];
 }
 
+/* The entry file's imported functions: each `use`d module's `export fn`s,
+ * with the module's name as the `use` wrote it. Recorded by parseAetherAst
+ * for the entry file only, before any module loads. */
+typedef struct {
+    char name[64];
+    char module[64];
+} AetherImportedFn;
+
+static PSCAL_THREAD_LOCAL AetherImportedFn *g_aether_imported_fns = NULL;
+static PSCAL_THREAD_LOCAL size_t g_aether_imported_fn_count = 0;
+static PSCAL_THREAD_LOCAL size_t g_aether_imported_fn_cap = 0;
+
+/* The entry file's own functions. The parser's top-level list gains every
+ * function of a module as it loads, private ones included, so the list is
+ * copied here when the first module starts to parse; until then the live
+ * list is the entry file's. */
+static PSCAL_THREAD_LOCAL char **g_aether_program_fns = NULL;
+static PSCAL_THREAD_LOCAL size_t g_aether_program_fn_count = 0;
+static PSCAL_THREAD_LOCAL bool g_aether_program_fns_taken = false;
+
+void aetherDiagResetImportedFunctions(void) {
+    free(g_aether_imported_fns);
+    g_aether_imported_fns = NULL;
+    g_aether_imported_fn_count = 0;
+    g_aether_imported_fn_cap = 0;
+    for (size_t i = 0; i < g_aether_program_fn_count; i++) free(g_aether_program_fns[i]);
+    free(g_aether_program_fns);
+    g_aether_program_fns = NULL;
+    g_aether_program_fn_count = 0;
+    g_aether_program_fns_taken = false;
+}
+
+void aetherDiagSnapshotProgramFunctions(void) {
+    if (g_aether_program_fns_taken) return;
+    g_aether_program_fns_taken = true;
+    size_t n = aetherAstTopLevelUserFunctionCount();
+    if (n == 0) return;
+    g_aether_program_fns = (char **)calloc(n, sizeof(char *));
+    if (!g_aether_program_fns) return;
+    for (size_t i = 0; i < n; i++) {
+        const char *name = aetherAstTopLevelUserFunctionAt(i);
+        char *copy = name ? strdup(name) : NULL;
+        if (copy) g_aether_program_fns[g_aether_program_fn_count++] = copy;
+    }
+}
+
+/* `fn name` is in the entry file itself. */
+static bool aetherIsProgramFn(const char *name) {
+    if (!name) return false;
+    if (!g_aether_program_fns_taken) return aetherAstIsTopLevelUserFunction(name) != 0;
+    for (size_t i = 0; i < g_aether_program_fn_count; i++) {
+        if (strcmp(g_aether_program_fns[i], name) == 0) return true;
+    }
+    return false;
+}
+
+/* The module, as the entry file's `use` names it, that exports `fn name`;
+ * NULL for the entry file's own functions and for any other name. */
+static const char *aetherImportedModuleOf(const char *name) {
+    if (!name || aetherIsProgramFn(name)) return NULL;
+    for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
+        if (strcmp(g_aether_imported_fns[i].name, name) == 0) return g_aether_imported_fns[i].module;
+    }
+    return NULL;
+}
+
+void aetherDiagNoteImportedFunction(void *ctx, const char *fnName, const char *module) {
+    (void)ctx;
+    if (!fnName || !*fnName || strlen(fnName) >= sizeof(((AetherImportedFn *)0)->name)) return;
+    for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
+        if (strcmp(g_aether_imported_fns[i].name, fnName) == 0) return;
+    }
+    if (g_aether_imported_fn_count == g_aether_imported_fn_cap) {
+        size_t cap = g_aether_imported_fn_cap ? g_aether_imported_fn_cap * 2 : 16;
+        AetherImportedFn *grown =
+            (AetherImportedFn *)realloc(g_aether_imported_fns, cap * sizeof(*grown));
+        if (!grown) return;
+        g_aether_imported_fns = grown;
+        g_aether_imported_fn_cap = cap;
+    }
+    AetherImportedFn *f = &g_aether_imported_fns[g_aether_imported_fn_count++];
+    snprintf(f->name, sizeof(f->name), "%s", fnName);
+    snprintf(f->module, sizeof(f->module), "%s", module ? module : "");
+}
+
 typedef struct {
     char flat[96];
     int limit;
@@ -577,8 +663,13 @@ static void aetherCloseNameVisit(const char *name, const char *signature, bool u
                                  AetherCloseName *c) {
     char flat[96];
     if (!name || !*name || name[0] == '_' || strlen(name) >= sizeof(c->name)) return;
-    for (const char *s = name; *s; s++) {
-        if (isupper((unsigned char)*s)) return; /* an engine spelling, not Aether's (D72) */
+    /* A builtin spelled with a capital is an engine spelling, not Aether's
+     * (D72). The program's own names and its imports are camelCase as often
+     * as not (`clampScore`), so the rule is for builtins only. */
+    if (!userFn) {
+        for (const char *s = name; *s; s++) {
+            if (isupper((unsigned char)*s)) return;
+        }
     }
     aetherFlatName(name, flat, sizeof(flat));
     if (!flat[0] || flat[0] != c->flat[0]) return;
@@ -597,6 +688,71 @@ static void aetherCloseNameVisit(const char *name, const char *signature, bool u
 
 static void aetherCloseBuiltinVisit(const char *name, const char *signature, void *ctx) {
     aetherCloseNameVisit(name, signature, false, (AetherCloseName *)ctx);
+}
+
+/* "did you mean 'f(...)'?", then where `fn f` is: "Module 'm' exports `fn f`."
+ * for an import, "The program declares `fn f`." for the entry file's own. */
+static void aetherFormatFunctionGuess(char *out, size_t outSize, const char *prefix,
+                                      const char *name) {
+    const char *module = aetherImportedModuleOf(name);
+    if (!prefix) prefix = "";
+    if (module && *module) {
+        snprintf(out, outSize, "%sdid you mean '%s(...)'? Module '%s' exports `fn %s`.", prefix,
+                 name, module, name);
+    } else if (aetherIsProgramFn(name)) {
+        snprintf(out, outSize, "%sdid you mean '%s(...)'? The program declares `fn %s`.", prefix,
+                 name, name);
+    } else {
+        snprintf(out, outSize, "%sdid you mean '%s(...)'?", prefix, name);
+    }
+}
+
+/* `ident` starts `name` and ends where a word of it ends: `clamp` for
+ * `clampScore` or `clamp_score`, not for `clamped`. */
+static bool aetherIsWordPrefix(const char *ident, const char *name) {
+    size_t n = strlen(ident);
+    if (strncmp(ident, name, n) != 0 || name[n] == '\0') return false;
+    return isupper((unsigned char)name[n]) || name[n] == '_';
+}
+
+const char *aetherNearFunctionHint(const char *ident, int identIsBuiltin) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    const char *names[4];
+    size_t found = 0;
+
+    if (!ident || strlen(ident) < 3) return NULL;
+    /* The parser's functions (the entry file's, and once modules load, theirs
+     * too, of which only the exports are callable), then the imports not
+     * among them yet (before modules load). */
+    for (size_t i = 0; i < aetherAstTopLevelUserFunctionCount(); i++) {
+        const char *name = aetherAstTopLevelUserFunctionAt(i);
+        if (!name || name[0] == '_' || !aetherIsWordPrefix(ident, name)) continue;
+        if (!aetherIsProgramFn(name) && !aetherImportedModuleOf(name)) continue;
+        if (found < 4) names[found] = name;
+        found++;
+    }
+    for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
+        const char *name = g_aether_imported_fns[i].name;
+        if (!aetherIsWordPrefix(ident, name) || aetherAstIsTopLevelUserFunction(name)) continue;
+        if (found < 4) names[found] = name;
+        found++;
+    }
+    if (found == 0 || found > 3) return NULL;
+    char prefix[96] = "";
+    if (identIsBuiltin) snprintf(prefix, sizeof(prefix), "'%.40s' is a builtin; ", ident);
+    if (found == 1) {
+        aetherFormatFunctionGuess(hint, sizeof(hint), prefix, names[0]);
+        return hint;
+    }
+    int len = snprintf(hint, sizeof(hint), "%sdid you mean ", prefix);
+    for (size_t i = 0; i < found && len > 0 && (size_t)len < sizeof(hint); i++) {
+        len += snprintf(hint + len, sizeof(hint) - (size_t)len, "%s'%s(...)'",
+                        i == 0 ? "" : (i + 1 == found ? " or " : ", "), names[i]);
+    }
+    if (len > 0 && (size_t)len < sizeof(hint)) {
+        snprintf(hint + len, sizeof(hint) - (size_t)len, "?");
+    }
+    return hint;
 }
 
 /* A builtin or a function of this program one or two edits away from a name
@@ -619,7 +775,7 @@ static const char *aetherCloseSpellingHint(const char *ident) {
         aetherCloseNameVisit(aetherSemanticDeclaredValueAt(i), NULL, true, &c);
     }
     if (c.best <= c.limit && c.count == 1 && strcmp(c.name, ident) != 0) {
-        if (aetherAstIsTopLevelUserFunction(c.name)) {
+        if (aetherIsProgramFn(c.name)) {
             snprintf(hint, sizeof(hint), "did you mean '%s(...)'? The program declares `fn %s`.",
                      c.name, c.name);
         } else {
@@ -632,10 +788,13 @@ static const char *aetherCloseSpellingHint(const char *ident) {
     for (size_t i = 0; i < aetherAstTopLevelUserFunctionCount(); i++) {
         aetherCloseNameVisit(aetherAstTopLevelUserFunctionAt(i), NULL, true, &c);
     }
+    for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
+        if (aetherAstIsTopLevelUserFunction(g_aether_imported_fns[i].name)) continue;
+        aetherCloseNameVisit(g_aether_imported_fns[i].name, NULL, true, &c);
+    }
     if (c.best > c.limit || c.count != 1 || strcmp(c.name, ident) == 0) return NULL;
     if (c.userFn) {
-        snprintf(hint, sizeof(hint), "did you mean '%s(...)'? The program declares `fn %s`.",
-                 c.name, c.name);
+        aetherFormatFunctionGuess(hint, sizeof(hint), NULL, c.name);
     } else if (c.signature[0]) {
         snprintf(hint, sizeof(hint), "did you mean '%s'? `%s`.", c.name, c.signature);
     } else {
@@ -670,5 +829,10 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((hint = aetherFlatTableHint(ident)) != NULL) {
         return hint;
     }
-    return aetherCloseSpellingHint(ident);
+    if ((hint = aetherCloseSpellingHint(ident)) != NULL) {
+        return hint;
+    }
+    /* A shorter guess at a declared or imported function (`label` for an
+     * imported `labelScore`): the guides' MOD-001 rule, said at the error. */
+    return aetherNearFunctionHint(ident, 0);
 }

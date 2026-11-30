@@ -1,0 +1,2 @@
+'clamp' takes 3 arguments, but 1 was given.
+hint: 'clamp' is a builtin; did you mean 'clampScore(...)'? Module 'guess_tools' exports `fn clampScore`.

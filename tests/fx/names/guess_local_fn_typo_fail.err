@@ -1,0 +1,2 @@
+identifier 'clampScor' not in scope.
+hint: did you mean 'clampScore(...)'? The program declares `fn clampScore`.

@@ -1,0 +1,11 @@
+// A one-letter slip in the program's own camelCase function: no hint, because
+// the close-spelling pass skipped every name with a capital letter.
+fn clampScore(score: Int) -> Int {
+    if score > 100 {
+        ret 100;
+    }
+    ret score;
+}
+fn main() -> Void {
+    fx { println(clampScor(141)); }
+}

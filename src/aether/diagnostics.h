@@ -5,4 +5,20 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail);
 void aetherReportGuideHelp(const char *code);
 const char *aetherUnknownIdentifierHint(const char *ident);
 
+/* The entry file's imported functions (`export fn` of each `use`d module),
+ * recorded at parse time for the near-name hints below. */
+void aetherDiagResetImportedFunctions(void);
+void aetherDiagNoteImportedFunction(void *ctx, const char *fnName, const char *module);
+/* Keep the entry file's own function names before the first module's parse
+ * adds that module's (private ones too) to the parser's top-level list. */
+void aetherDiagSnapshotProgramFunctions(void);
+
+/* "did you mean 'clampScore(...)'?" when `ident` is a word-boundary prefix of
+ * exactly one function the program declares or imports (`clamp` for
+ * `clampScore`, `label` for `label_score`), with up to three listed when
+ * several fit. `identIsBuiltin` says that `ident` is itself a builtin, called
+ * with the wrong arguments. NULL when none fits; the result lives in a static
+ * buffer. */
+const char *aetherNearFunctionHint(const char *ident, int identIsBuiltin);
+
 #endif

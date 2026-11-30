@@ -3469,6 +3469,85 @@ char *aetherAstPrepassInlineEq(const char *source) {
     return out.data;
 }
 
+/* The source of the module that `use "importPath";` in the file at `path`
+ * names, or NULL. On success *resolvedOut is the file's path (caller frees
+ * both). */
+static char *readUsedModuleSource(const char *path, const char *importPath,
+                                  char **resolvedOut) {
+    char *resolved = resolveRelativePath(path, importPath);
+    if (!resolved) return NULL;
+    char *moduleSource = readTextFile(resolved);
+    /* D91: `use "m_util";`, the canonical spelling, names no
+     * extension, and the file is `m_util.aether`. This read
+     * the bare name only, found nothing, and so no imported
+     * const was ever known to the NAME-001 checks: a program
+     * `const` of an exported name compiled and lost to the
+     * module's value. Ask the loader's own resolver. */
+    if (!moduleSource) {
+        char *found = aetherResolveImportPath(importPath);
+        if (found) {
+            moduleSource = readTextFile(found);
+            if (moduleSource) {
+                free(resolved);
+                resolved = found;
+            } else {
+                free(found);
+            }
+        }
+    }
+    if (!moduleSource) {
+        free(resolved);
+        return NULL;
+    }
+    *resolvedOut = resolved;
+    return moduleSource;
+}
+
+void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *path,
+                                           AetherImportFnSink sink, void *ctx) {
+    if (!mainSource || !sink) {
+        return;
+    }
+    const char *cursor = mainSource;
+    while (*cursor) {
+        const char *lineStart = cursor;
+        const char *lineEnd = cursor;
+        while (*lineEnd && *lineEnd != '\n') lineEnd++;
+        const char *body = skipSpacesInRange(lineStart, lineEnd);
+        if (startsWithWord(body, lineEnd, "use")) {
+            char *importPath = extractUsePathLiteral(body, lineEnd);
+            char *resolved = NULL;
+            char *moduleSource = importPath ? readUsedModuleSource(path, importPath, &resolved) : NULL;
+            if (moduleSource) {
+                const char *m = moduleSource;
+                while (*m) {
+                    const char *mEnd = m;
+                    while (*mEnd && *mEnd != '\n') mEnd++;
+                    const char *mb = skipSpacesInRange(m, mEnd);
+                    if (startsWithWord(mb, mEnd, "export")) {
+                        const char *rest = skipSpacesInRange(mb + 6, mEnd);
+                        if (startsWithWord(rest, mEnd, "fn")) {
+                            const char *ns = skipSpacesInRange(rest + 2, mEnd);
+                            const char *ne = ns;
+                            while (ne < mEnd && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
+                            if (ne > ns) {
+                                char *fnName = trimmedCopy(ns, ne);
+                                if (fnName) sink(ctx, fnName, importPath);
+                                free(fnName);
+                            }
+                        }
+                    }
+                    m = (*mEnd == '\n') ? mEnd + 1 : mEnd;
+                }
+                free(moduleSource);
+                free(resolved);
+            }
+            free(importPath);
+        }
+        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
+    }
+}
+
 void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
                                       AetherImportTypeSink sink, void *ctx) {
     if (!mainSource || !sink) {
@@ -3483,28 +3562,10 @@ void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
         if (startsWithWord(body, lineEnd, "use")) {
             char *importPath = extractUsePathLiteral(body, lineEnd);
             if (importPath) {
-                char *resolved = resolveRelativePath(path, importPath);
-                if (resolved) {
-                    char *moduleSource = readTextFile(resolved);
-                    /* D91: `use "m_util";`, the canonical spelling, names no
-                     * extension, and the file is `m_util.aether`. This read
-                     * the bare name only, found nothing, and so no imported
-                     * const was ever known to the NAME-001 checks: a program
-                     * `const` of an exported name compiled and lost to the
-                     * module's value. Ask the loader's own resolver. */
-                    if (!moduleSource) {
-                        char *found = aetherResolveImportPath(importPath);
-                        if (found) {
-                            moduleSource = readTextFile(found);
-                            if (moduleSource) {
-                                free(resolved);
-                                resolved = found;
-                            } else {
-                                free(found);
-                            }
-                        }
-                    }
-                    if (moduleSource) {
+                char *resolved = NULL;
+                char *moduleSource = readUsedModuleSource(path, importPath, &resolved);
+                if (moduleSource) {
+                    {
                         AetherBindingTable bt = {0};
                         AetherFunctionTable ft = {0};
                         if (collectImportedAetherBindings(&bt, &ft, moduleSource, resolved)) {

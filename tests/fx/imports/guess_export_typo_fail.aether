@@ -1,0 +1,7 @@
+// A one-letter slip in an imported camelCase name: the close-spelling hint
+// skipped every name with a capital letter, a rule meant for engine spellings
+// of builtins.
+use "guess_tools";
+fn main() -> Void {
+    fx { println(clampScor(141)); }
+}

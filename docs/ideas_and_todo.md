@@ -3597,7 +3597,7 @@ The fix is a front-end check before the backend: a Void builtin in a value posit
 The tester's third round found two diagnostics problems, and each was reproduced on the same dev build. Both are open,
 and the owner decides. The fix of the second round's record and tuple entry (`2026-11-30-1`) came after this round.
 
-### A guessed name gets no pointer to the name that exists — *open*
+### A guessed name gets no pointer to the name that exists — *fixed 2026-11-30-1*
 
 `score_utils` exports `clampScore` and `labelScore`, and a program calls a shorter guess after
 `use "score_utils";`:

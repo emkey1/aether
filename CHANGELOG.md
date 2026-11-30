@@ -34,6 +34,26 @@ A bug fix on `1.02-dev`; not a release.
   - Found by a model tester through `try_sqlite_exec`, whose `(Int, Bool)`
     result it printed whole: `docs/ideas_and_todo.md`, "The same tester's
     second round".
+- **Diagnostics, with no change to what compiles: a guessed name now points
+  at the function that exists.**
+  - A shorter guess at a function the program declares or imports, ending
+    where a word of the real name ends, gets a hint. `label(70)` with
+    `labelScore` exported by `score_utils` is still SCOPE-001, now with
+    "did you mean 'labelScore(...)'? Module 'score_utils' exports
+    `fn labelScore`." Up to three fits are listed.
+  - When the guess is itself a builtin, as `clamp(141)` is for an exported
+    `clampScore`, its BUILT-002 arity error gets the same hint, prefixed
+    "'clamp' is a builtin;".
+  - The close-spelling hint (`lenght` for `length`) skipped every name with
+    a capital letter, a rule meant for the engine's spellings of builtins.
+    It now applies only to builtins, so `clampScor` points at `clampScore`.
+    It also searches the imported functions.
+  - The shorter-guess hint never offers a module's private functions, since
+    the entry file cannot call them.
+  - The fixtures are `tests/fx/imports/guess_*_fail` and
+    `tests/fx/names/guess_local_*_fail`.
+  - Found by the same tester: `docs/ideas_and_todo.md`, "The same tester's
+    third round".
 
 ## 2026-11-29-1
 

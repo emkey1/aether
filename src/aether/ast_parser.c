@@ -9842,6 +9842,10 @@ static void aetherParsePreludeDecls(const char *text, AetherBindingTable *bindin
 AST *parseAetherAst(const char *rawSource) {
     if (!rawSource) return NULL;
 
+    /* A module's parse adds its functions, private ones too, to the top-level
+     * list; the near-name hints keep the entry file's own list from before. */
+    if (reaFrontendIsParsingLibraryFile()) aetherDiagSnapshotProgramFunctions();
+
     /* Entry-point rule (D16), empty file: an entry file with nothing but
      * whitespace used to exit 1 with no message at all. A `use`d module file
      * keeps its old handling. */
@@ -9933,6 +9937,14 @@ AST *parseAetherAst(const char *rawSource) {
     {
         AetherImportSinkCtx sinkCtx = { &bindings, &funcReturns };
         aetherAstCollectImportedTypes(rawSource, sourcePath, aetherImportTypeSink, &sinkCtx);
+    }
+    /* The entry file's imported functions, for the near-name hints of
+     * SCOPE-001 and BUILT-002 (`label(...)` with `labelScore` exported). A
+     * module's own parse leaves the entry file's list alone. */
+    if (!reaFrontendIsParsingLibraryFile()) {
+        aetherDiagResetImportedFunctions();
+        aetherAstCollectImportedFunctionNames(rawSource, sourcePath,
+                                              aetherDiagNoteImportedFunction, NULL);
     }
 
     /* Forward-declaration pre-pass: pre-register every top-level function/type so

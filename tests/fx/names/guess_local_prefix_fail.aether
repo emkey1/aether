@@ -1,0 +1,16 @@
+// A shorter guess that fits two of the program's functions lists both.
+fn labelScore(score: Int) -> Text {
+    if score >= 50 {
+        ret "pass";
+    }
+    ret "fail";
+}
+fn label_grade(score: Int) -> Text {
+    if score >= 90 {
+        ret "A";
+    }
+    ret "B";
+}
+fn main() -> Void {
+    fx { println(label(70)); }
+}

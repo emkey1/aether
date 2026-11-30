@@ -1,0 +1,2 @@
+identifier 'label' not in scope.
+hint: did you mean 'labelScore(...)'? Module 'guess_tools' exports `fn labelScore`.
