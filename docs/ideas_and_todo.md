@@ -3735,3 +3735,65 @@ Making `consume: false` a peek was not taken for `task_status`, because a peeked
 - **Its two SCOPE-001s are names that do not exist:** `self` in a top-level function, and `char_to_int`.
 - **The sqlite battery is clean,** with `try_sqlite_exec` on bad SQL returning `(rc, false)`. The TOON-from-file
   failure came from a YAML-shaped payload, which `toon_parse_file` rightly refused at position 0.
+
+## The same tester's sixth round — 2026-11-30
+
+The tester read the guide's Operators table and withdrew the shift finding, and repeated the `task_result` one that
+the fifth round records. Its new finding, the `http_*` task targets, was reproduced on the same dev build, and the
+check found a worse one beside it. Three entries are open, and the owner decides.
+
+### `task_wait` returns 0 for a task that failed — *open*
+
+A task whose builtin fails prints an uncoded engine line on stderr, and `task_wait` still returns 0:
+- `task_spawn("sleep", "s", "abc")` prints `sleep requires an integer argument.` and
+  `[Error Location] Offset: 0, Line: 0`, and `task_wait` returns 0, whether it is called at once or after a delay.
+- `task_spawn("http_request", "hr", 0)` prints `http_request expects (session:int, method:string, url:string,
+  body:string|mstream|nil, out:mstream).`, and `task_wait` returns 0.
+- `task_status(h)` on the same failed task is `false`, which is right. The program exits 0 either way.
+
+The full guide and the manual say that `task_wait` returns 0 when the task succeeded, so a program that tests it for
+a failure is told there was none. In `external/pscal-core/src/vm/vm.c`, `vmJoinThreadById` takes the stored status
+to free the worker before `vmBuiltinWaitForThread` (`external/pscal-core/src/backend_ast/builtin.c`) reads it. That
+read then finds nothing, and its fallback returns 0.
+
+The fix is in pscal-core: the join hands back the status it takes, so `task_wait` returns 1 for a failed task, as
+documented. Programs that see 0 for a failed task today would see 1, so the owner decides whether it ships as a bug
+fix under D75. The worker's error line wants a code and the task's name in place of `Offset: 0, Line: 0`; that is a
+diagnostics change, which D75 allows.
+
+### `http_*` are listed as task targets, but `task_spawn` passes one argument — *open*
+
+The full guide, the manual and both `[AETH-RUNTIME-TASK-TARGET]` messages say that a task runs `sleep`, `dns_lookup`
+or an `http_*` builtin, and the engine's allow-list has `httprequest`, `httpawait` and the other `http*` names. But
+the listed signature is `task_spawn(target: Text, name: Text, arg)`, so a call with the five arguments that
+`http_request` takes is `[BUILT-002] 'task_spawn' takes 3 arguments, but 7 were given.` With one argument it fails on
+the worker, as in the entry above. The engine's spawn wrapper forwards any number of arguments, so the limit is the
+front end's. The `http_*` names that take one argument are getters, with no reason to run on a worker, and concurrent
+HTTP already has `http_request_async` and `http_await`.
+
+There are two fixes:
+- **Narrow the promise (recommended):** the guides, the manual, the two TASK-TARGET messages and the FUNC-001 text
+  in `src/aether/types.c` name `sleep` and `dns_lookup`, and point HTTP at `http_request_async`. It changes wording
+  only, so D75 allows it, and the guide edits are measured.
+- **Let `task_spawn` and `task_queue` take more arguments:** a front-end signature change. A worker gets a copy of
+  each argument, so whether an `MStream` output reaches the caller has to be checked first.
+
+### Rule 8 says "a TOON handle from your own function", which reads as a parameter — *open*
+
+The full guide's rule 8 (LEN-001) says that `length` of a TOON handle from your own function, an array element or a
+record field stops at run time, uncoded. The tester read "from your own function" as a parameter inside it, found
+TOON-001 at compile time there, and called the rule stale. The rule means a handle that a function returns, used
+directly: `length(rootOf(doc))` still stops with `len expects a string or array argument.`, and a variable or
+parameter is TOON-001, as the guide's TOON section says. "Returned by your own function" says it plainly. It is a
+guide edit, measured and paired as `docs/aether_doc_maintenance.md` says.
+
+### Checked and not taken
+
+- **`clamp(141)` with an exported `clampScore` still gets no hint** on the tester's build, which is older than the
+  fix in `2026-11-30-1`. The third round's entry has it.
+- **`try_write_line` does not exist.** The tester's own beta6 note said it did; this repo never named it.
+- **Clean on 1.02-dev:** a two-file `use` through the runner's files, TOON from a JSON file (`try_toon_parse_file`
+  gives `ok = false` on a missing file and on bad JSON), sqlite, `mkdir`, timers and `--diagnostics-json`.
+- **The tester's own slips** drew the right errors: `task_result` before the task finished
+  (`AETH-RUNTIME-TASK-RUNNING`), an out-parameter for a tuple return, a `name: loop` label, and `@pure export fn` on
+  one line inside a `mod`.
