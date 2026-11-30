@@ -3874,3 +3874,40 @@ from, which the updater's pin already records. It needs the owner's word, as any
   - The tester's synchronous and `http_request_async` GETs of a real host returned 200 with the right body.
 - **The tester's own slips** drew the right errors: `fx fn`, `for i from`, a three-argument `mstream_text`, and
   `@pure export fn` on one line (ANN-001).
+
+## The same tester's eighth round — 2026-11-30
+
+The tester's first line on dev `5e14a6f` was `fx main() -> Void { ... }`, and it asked whether that form had been
+tightened. It has not. Every release build from 1.0-beta2 to 1.01, and a build from 2026-10-17, rejects it. The
+message is the problem, and the owner decides.
+
+### `fx main()` without `fn` is told it is missing an operator — *open*
+
+`fx` is a block, not a function modifier. The three ways of writing it as one get different messages:
+- **`fx fn main() -> Void {`** gets the precise one: `[FX-001] ... fx opens a block, it does not mark a function`,
+  with the right shape as the hint.
+- **`fx main() -> Void {`**, the same mistake without `fn`, gets `[SYN-001] ... missing operator or = between ) and
+  ->?`. Its hint is about two expressions on one line, which points away from the mistake. A helper written as
+  `fx helper() -> Int {` gets the same.
+- **`fx println("hi");`**, with no braces, reads `fx` as an empty block. The call then gets
+  `[FX-001] ... call to 'println' requires an fx block.`, which does not say that the braces are missing.
+
+All three are in the `fx` branch of `parseStatementInner` in `src/aether/ast_parser.c`, which handles `fx {` and
+`fx fn` and reads anything else as an empty block. The fix:
+- **`fx` followed by a name, its parentheses and `->`** reports the `fx fn` FX-001.
+- **The braceless call's FX-001** gains a hint to write `fx { ... }`.
+
+Neither form compiles today, so this is a diagnostics change, which D75 allows. Making every `fx` followed by a
+statement an error would be wider, since `fx let x = 1;` compiles, so that is the owner's call. The fixtures go in
+`tests/fx/diag`.
+
+### Checked and not taken
+
+- **The tester's notes on the full guide's Operators section, read but not run, hold.** On the same build:
+  - `1_000` is 1000, `0xFF_FF` is 65535, `3.141_592` is 3.141592 and `true xor false` is `true`.
+  - `6 ^ 3` is 5.
+  - `1 + 2 << 1` is 6, and `1 << 2 < 5` is `true`.
+  - `&` and `|` have no word forms.
+- **A trap the precedence line does not show:** it lists `==` as looser than `<`, but `1 < 2 == true` is PREC-001,
+  "comparison operators do not chain". The guide gives PREC-001 only for `flags & mask != 0`. It is minor, and it
+  is left for the next guide edit near that line.
