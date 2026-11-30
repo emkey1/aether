@@ -3503,3 +3503,91 @@ and code, so it belongs with the owed hints of the diagnostics batch.
   first probe was confounded by the scope failure above.
 - **The guide served with a dev build** is `main`'s, stamped `2026-11-24-2`. Guides are stamped only when edited, and a
   release build reads the guide at its tag.
+
+## The same tester's second round — 2026-11-29
+
+The tester ran a second battery on the same dev build. Each finding below was checked there on 2026-11-30. Four are
+open, and the owner decides.
+
+### `println` of a record or a tuple prints the VM's record dump — *open*
+
+```aether
+type Pt { x: Int; y: Int; }
+fn pair() -> (Int, Bool) { ret (1, false); }
+fn main() -> Void {
+    let t = pair();
+    let p = new Pt();
+    p.x = 3;
+    fx { println(p); println(t); }
+}
+```
+
+This prints the following, with exit status 0:
+
+```text
+POINTER(@0xa24d442d0 -> RECORD{?: POINTER(@0x0 -> NIL_TARGET); x: 3; ?: 0})
+POINTER(@0xa24d44290 -> RECORD{?: POINTER(@0x0 -> NIL_TARGET); item0: 1; item1: false})
+```
+
+The address changes from run to run, and the field `y` prints as `?`. The tester met it as
+`println(try_sqlite_exec(db, sql))`. Destructured, `try_sqlite_exec` gives `0 true` and `1 false` as documented, and
+`sqlite_errmsg` gives SQLite's message.
+
+D14 settled the same case for arrays: `println(xs)` is TYPE-001, "println cannot print an array", from the W8-15
+check in `src/aether/types.c`. That check looks only at `AETHER_T_ARRAY`. Records and tuples are both
+`AETHER_T_RECORD`, so the fix is the same rule for that kind, with a hint to print the fields, or `t.0` and `t.1`.
+
+D14's reasoning carries over: there is no output format to guess, and no program can rely on a heap address. The fix
+makes programs that compile today fail, so the owner decides whether it ships as a bug fix under D75. It would need
+`VERSION`, a `_fail` fixture under `tests/fx/diag`, and the guides' array sentence widened, measured.
+
+### A failed contract names neither its condition nor the values — *open*
+
+`@pre x >= 0` on `fn half`, called with `-5`, stops with `[CON-001] Aether @pre failed in half` and exit status 1.
+`@post` is the same. The lowering in `src/aether/ast_parser.c` builds the message from the kind and the function's name
+only, although it has the predicate in hand.
+
+The ledger's `--diagnostics-json` entry (roadmap DG2) already has CON-001's missing file and line, and its empty JSON.
+This is a third gap.
+
+The fix appends the condition: `[CON-001] Aether @pre failed in half: x >= 0`. Printing the values would need the
+lowering to print each parameter, which is more work. The guides quote `Aether @pre failed in f`, which stays a prefix
+of the new message. The manual's `@trap=CON-001` block shows the whole message, so `aether_manual_snippets` fails until
+it is updated in the same commit. It is a wording change, so it goes with DG2.
+
+### The guides never say that there is no JSON writer — *open*
+
+No builtin has JSON in its name except `builtins_json` and `task_stats_json`, and no TOON builtin writes. `toon_parse`
+and `toon_parse_file` read JSON, and the guides' TOON sections show it, but no guide states it as a rule. None says
+that JSON output is built as `Text`. The medium guide lists `JsonDoc`, `JsonNode` and `json.parseFile(...)` as foreign
+forms, and the tester's battery still reached for `json_encode` twice.
+
+A sentence such as "there is no JSON builtin: `toon_parse` reads JSON, and JSON output is built as `Text`" would go in
+each guide's TOON rules. It is a guide edit, so it is measured against the medium guide's ceiling and paired as
+`docs/aether_doc_maintenance.md` says.
+
+### A builtin with no value, used as a value, stops with an internal name — *open*
+
+- **As an argument:** `println(write_file(path, "x"))` stops with `L<line>: Compiler Error: Built-in procedure
+  'aether_write_file' cannot be used as a function in an expression.`, with no file and no code. `append_file` gives the
+  same with `aether_append_file`. That name is the front end's wrapper, which no program can write.
+- **Inferred:** `let ok = write_file(...)` is TYPE-001, "cannot infer the type of 'ok'", and its hint offers
+  `let ok: Real = ...`.
+- **Declared:** `let n: Int = write_file(...)` is TYPE-001, which says that the value is Void. That one is right.
+
+The `gettime` entry has the same backend line for a documented procedure. This one adds the leaked name.
+
+The fix is a front-end check before the backend: a Void builtin in a value position is TYPE-001, along the lines of
+"write_file returns nothing: call it as a statement". It turns an uncoded failure into a coded one, so D75 allows it.
+
+### Checked and not taken
+
+- **`has_builtin` ignores the category for extended builtins too.** That is the open entry in the section above. The
+  registry already files `sqlite_open` under `sqlite`, and `builtins_json()` shows it, so option (b) there has its data.
+- **`sqrt(-1.0)` stops uncoded,** with "sqrt expects a non-negative argument." The D5 list of uncoded stops already
+  has it (roadmap DG2). `1.0 / 0.0` is `AETH-RUNTIME-DIV-ZERO`, with its hint.
+- **`7 % -2` is `1`, and that is documented:** both guides say that `%` takes the dividend's sign.
+- **`mkdir` works.** It returns 0 on success and when the directory exists, and the errno otherwise (2 for a missing
+  parent), as the full guide's table says. It never stops the program. The tester runs programs through a server that
+  allows writes only in each run's own folder. There, `mkdir("/tmp/...")` returns 1, and a relative path works. The
+  tester did not print the return value. Nothing in this repo changes.
