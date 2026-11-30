@@ -3638,3 +3638,100 @@ being `Map`, which changes only a hint, so D75 allows it, with a `_fail` fixture
 - **`length` of a `ToonNode` from an array element or a record field** compiles and stops at run time, uncoded, with
   `len expects a string or array argument.`. The findings of the first 1.0-beta17 review above already record it,
   and the guides' LEN-001 rule says it is uncoded. It belongs to the uncoded stops of roadmap DG2.
+
+## The same tester's fourth round — 2026-11-30
+
+The tester flagged shift overflow as a question pending the operator docs, and left a contract placement unfiled
+because it could not tell its own error from a parse bug. Both were checked on the same dev build. Neither is a defect
+in the language. One diagnostic and one guide sentence are open, and the owner decides.
+
+### A contract after the signature is told to join clauses with `&&` — *open*
+
+Contracts go on their own lines directly above `fn` (ANN-001 in each guide). Placed there, the tester's `half` and
+`clampIt` run: `half(8)` is 4, `clampIt(141, 0, 100)` is 100, and `half(0)` stops with CON-001. Written after the
+signature, they fail with a message about the wrong thing:
+- **One contract:** `fn half(n: Int) -> Int @pre n > 0 {` is `[ANN-001] Aether contract parser error: unexpected '{'
+  after the @pre expression `n > 0`; join clauses with &&.`, and its hint says that a contract is one Bool expression.
+- **Two, as the tester wrote them:** with `@pre ... @post ...` after the signature, the second `@` gets the same
+  "join clauses with &&".
+- **On their own lines between the signature and `{`:** "@pre must annotate the next function declaration.", which
+  is right but does not say where the contract goes.
+
+The leftover-token check in `src/aether/ast_parser.c` already has a case for an annotation and its `fn` on one line,
+"an annotation takes its whole line" (`tests/fx/diag/contract_same_line_fn_fail.aether`). The fix is one more case:
+when the annotation follows a signature, say that a contract goes on its own line directly above `fn half`. It changes
+only diagnostics, so D75 allows it, with a `_fail` fixture under `tests/fx/diag`. Accepting contracts after the
+signature would be a language change, and nothing asks for one.
+
+### The medium guide says shifts bind looser than the comparisons — *open*
+
+The medium guide's bitwise bullet covers `&`, `|`, `^` and `<<`, `>>`, then says "They bind looser than the
+comparisons". That holds for `& | ^` only: `1 << 2 == 4` is `true`, and the same guide's precedence paragraph puts
+`<< >>` above the comparisons, as the full guide and the manual do. Parentheses are always accepted, so a model that
+follows the bullet loses nothing. The fix names the three operators in that sentence; it is a guide edit, measured
+and paired as `docs/aether_doc_maintenance.md` says.
+
+### Checked and not taken
+
+- **Shifts wrap, by design.** `1 << 63` is the minimum `Int`, `1 << 64` and `1 << 100` are 0, `3 << 62` is negative,
+  and `-1 >> 100` is -1, while `+`, `*` and `abs(MIN)` stop with `AETH-RUNTIME-INT-OVERFLOW`. Language `2026-10-20-2`
+  defined a count of 64 or more, and the full guide's bitwise row (stamp `2026-10-21-8`) and the manual's operator
+  section state the wrap with these examples. The medium and small guides do not, and that guide changelog row gives
+  the reason, which still holds: neither states an `Int` range or an overflow rule, so a shift exception would explain a
+  rule they lack. Making shifts trap would change what programs run.
+- **The rest of the numeric battery matched the guides,** by the tester's report: `/`, `div`, `%`, precedence,
+  `round_to` against `format_float`, `clamp`. `task_wait(h, 5000)` is BUILT-002, and the full guide's signature is
+  `task_wait(handle: Int) -> Int`.
+- **`half(0)` prints `[CON-001] Aether @pre failed in half`,** the open CON-001 entry of the second round.
+
+## The same tester's fifth round — 2026-11-30
+
+The tester closed the contract battery it had left unfinished and the `task_result` item open since 1.0-beta7, and
+found one problem in the engine, reproduced on the same dev build. Its shift paragraph repeats the fourth round's word
+for word; that entry has the answer.
+
+### A second `task_result` read blames `consume = true`, or gets `nil` — *open*
+
+Every `task_result` read takes the task's result. `consume` only decides whether the read also clears the stored
+status, as the full guide's sentence says, but the name reads as if it governed the result. That is the trap
+`task_status` had before its parameter was listed as `drop_result`. With `dns_lookup` of `localhost`:
+- **After `task_wait`:** `task_result(t)` and then `task_result(t, false)` stop with `[AETH-RUNTIME-TASK-NO-RESULT]
+  ... it was already taken (consume = true), or the handle is not a task.`, though no call passed `true`.
+- **Before `task_wait`:** a second read gets `nil`, with no code. `println("second: [", task_result(t), "]")` prints
+  `second: [nil]` and the program carries on, which is wrong output with no error. Bound to `Text` it stops with
+  `Type mismatch: Cannot assign NIL to string.`, and `length(task_result(t))` with `len expects a string or array
+  argument.`.
+
+`vmBuiltinThreadGetResult` in `external/pscal-core/src/backend_ast/builtin.c` passes the flag to the status only and
+always takes the value. Once the status is taken too, the slot is released and a second read is NO-RESULT, worded by
+`aetherCodeTaskError` in `external/pscal-core/src/vm/vm.c`. Before that, `vmThreadTakeResultInPool` hands back `nil`
+for a result already taken, and `threadResultForFrontend` passes it through, since it catches only `VOID`. The
+fixture `tests/fx/builtins/task_result_taken_twice_fail.aether` covers two reads with `true` and nothing else. Neither
+the full guide nor the manual says that a read takes the result, and the medium and small guides do not name
+`task_result`.
+
+The fix is in pscal-core, so it ships with the next pin bump:
+- A read of a result already taken is NO-RESULT, before or after `task_wait`. Programs that print `nil` today stop, so
+  the owner decides whether it ships as a bug fix under D75, as with the `println` entry of the second round.
+- The message says that a task's result can be read once and an earlier `task_result` took it, without naming
+  `consume`.
+- The parameter is listed under a name that says it clears the status, as `task_status`'s was, and the full guide and
+  the manual say that a read takes the result.
+
+Making `consume: false` a peek was not taken for `task_status`, because a peeked task holds its worker until
+`task_wait`, and the same holds here. The fixtures are a default read then a `false` read, and two reads before
+`task_wait`, under `tests/fx/builtins`.
+
+### Checked and not taken
+
+- **Contracts above `fn` run:** `half(10)` is 5, a tuple `@post` through `result.0`, a method's `@pre` on `self.pos`,
+  the guide's `@pre is_digit(raw)`, and a quantifier `@post`. `half(-4)` is CON-001 with exit status 1, and nothing of
+  the failing call reaches stdout. The tester called "@pre must annotate the next function declaration" a good
+  message. That is the message for contracts on their own lines between the signature and `{`; the one-line forms
+  get the misleading one, the fourth round's open entry.
+- **`task_result` on `dns_lookup` of a real host works,** which closes the tester's item from 1.0-beta7. The note in
+  the first 1.0-beta17 review that `task_result(h, true)` is out of the runner's reach under `--deny net` no longer
+  holds for this tester.
+- **Its two SCOPE-001s are names that do not exist:** `self` in a top-level function, and `char_to_int`.
+- **The sqlite battery is clean,** with `try_sqlite_exec` on bad SQL returning `(rc, false)`. The TOON-from-file
+  failure came from a YAML-shaped payload, which `toon_parse_file` rightly refused at position 0.
