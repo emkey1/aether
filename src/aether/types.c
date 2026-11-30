@@ -2279,17 +2279,35 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
         return;
     }
     /* W8-15 (D14): an array printed the VM's `ARRAY(dims:1, ...)` header and
-     * exited 0. There is no array output format for a model to guess. */
+     * exited 0. There is no array output format for a model to guess.
+     * A record or a tuple printed the VM's pointer dump, `POINTER(@0x... ->
+     * RECORD{...})`, with a heap address that changes from run to run and
+     * nameless fields, and exited 0: the same rule, by D14's reasoning. */
     if (isWriteCall(e)) {
+        const char *fn = e->type == AST_WRITELN ? "println" : "print";
         for (int i = 0; i < e->child_count; i++) {
             const AST *a = e->children[i];
             if (a && a->type == AST_FORMATTED_EXPR) a = a->left;
-            if (!a || aetherTypeOf(a, env).kind != AETHER_T_ARRAY) continue;
-            ruleReport(c, e, e->type == AST_WRITELN
-                                 ? "println cannot print an array: loop over it and print each "
-                                   "element (`loop x in xs { ... }`)."
-                                 : "print cannot print an array: loop over it and print each "
-                                   "element (`loop x in xs { ... }`).");
+            if (!a) continue;
+            AetherType t = aetherTypeOf(a, env);
+            char detail[200];
+            if (t.kind == AETHER_T_ARRAY) {
+                snprintf(detail, sizeof detail,
+                         "%s cannot print an array: loop over it and print each "
+                         "element (`loop x in xs { ... }`).", fn);
+            } else if (t.kind == AETHER_T_RECORD && t.name &&
+                       strncmp(t.name, "__AetherTuple", 13) == 0) {
+                snprintf(detail, sizeof detail,
+                         "%s cannot print a tuple: print its elements (`%s(t.0, \" \", t.1)`), "
+                         "or destructure it first.", fn, fn);
+            } else if (t.kind == AETHER_T_RECORD) {
+                snprintf(detail, sizeof detail,
+                         "%s cannot print a record%s%s: print its fields (`%s(p.x, \" \", p.y)`).",
+                         fn, t.name ? " of type " : "", t.name ? t.name : "", fn);
+            } else {
+                continue;
+            }
+            ruleReport(c, e, detail);
             break;
         }
         return;

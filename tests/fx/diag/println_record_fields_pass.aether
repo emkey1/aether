@@ -1,0 +1,15 @@
+// The fields of a record and the elements of a tuple still print.
+type Pt { x: Int; y: Int; }
+fn pair() -> (Int, Bool) { ret (1, false); }
+fn main() -> Void {
+    let p = new Pt();
+    p.x = 3;
+    p.y = 4;
+    let t = pair();
+    let (n, ok) = pair();
+    fx {
+        println(p.x, " ", p.y);
+        println(t.0, " ", t.1);
+        println(n, " ", ok);
+    }
+}

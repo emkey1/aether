@@ -3509,7 +3509,7 @@ and code, so it belongs with the owed hints of the diagnostics batch.
 The tester ran a second battery on the same dev build. Each finding below was checked there on 2026-11-30. Four are
 open, and the owner decides.
 
-### `println` of a record or a tuple prints the VM's record dump — *open*
+### `println` of a record or a tuple prints the VM's record dump — *fixed 2026-11-30-1*
 
 ```aether
 type Pt { x: Int; y: Int; }
@@ -3591,3 +3591,50 @@ The fix is a front-end check before the backend: a Void builtin in a value posit
   parent), as the full guide's table says. It never stops the program. The tester runs programs through a server that
   allows writes only in each run's own folder. There, `mkdir("/tmp/...")` returns 1, and a relative path works. The
   tester did not print the return value. Nothing in this repo changes.
+
+## The same tester's third round — 2026-11-30
+
+The tester's third round found two diagnostics problems, and each was reproduced on the same dev build. Both are open,
+and the owner decides. The fix of the second round's record and tuple entry (`2026-11-30-1`) came after this round.
+
+### A guessed name gets no pointer to the name that exists — *open*
+
+`score_utils` exports `clampScore` and `labelScore`, and a program calls a shorter guess after
+`use "score_utils";`:
+- **The guess is a builtin:** `clamp(141)` binds to the builtin `clamp` and is
+  `[BUILT-002] 'clamp' takes 3 arguments, but 1 was given.`, which names neither the module nor its export.
+- **The guess is free:** `label(141)` is `[SCOPE-001] identifier 'label' not in scope.`, with no hint.
+- **A local typo is the same:** with `fn clampScore` declared in the program itself, `clampScor(141)` is a bare
+  SCOPE-001. Apart from the builtin case hint ("builtins are lowercase: did you mean `sqrt`?"), SCOPE-001 never
+  suggests a name.
+
+MOD-001 is a rule label in the guides only, and no compiler path prints it. The full guide maps "an export called by
+a guessed name" to MOD-001's fix, but the compiler's own message gives no such pointer. The case where the guess is
+a builtin is the worst, because the error is about the builtin's arity.
+
+The fix is a hint on SCOPE-001, and on BUILT-002's arity form when the call's name is a prefix of a declared or
+imported function: "did you mean `clampScore` (exported by `score_utils`)?". A small edit distance would catch
+`clampScor`. It changes only diagnostics, so D75 allows it, with `_fail` fixtures under `tests/fx/imports` and
+`tests/fx/names`.
+
+### `new Map[Text, Int]()` is told to write `[v; n]` — *open*
+
+```text
+[SYN-001] Aether parser error: `new Map[...]`: Aether has no sized array constructor.
+hint: write `[v; n]` for n copies of a value: `let row: Int[] = [0; n];` (for records, grow `[]` in a loop).
+```
+
+The check in `src/aether/ast_parser.c` sees `new T[` and treats it as a sized array whatever `T` is. For a map, the
+hint should be the map literal that the guides show: `let counts: Map[Text, Int] = {};`. The fix is a branch on `T`
+being `Map`, which changes only a hint, so D75 allows it, with a `_fail` fixture under `tests/fx/map`.
+
+### Checked and not taken
+
+- **The four blockers it closed** are on the tester's side, or are behaviour the docs already state:
+  - several files in one run, so that `use` of a second file works;
+  - `--diagnostics-json` passed through its runner;
+  - no warning spam for recursive array appends;
+  - `task_status` readable once, as documented.
+- **`length` of a `ToonNode` from an array element or a record field** compiles and stops at run time, uncoded, with
+  `len expects a string or array argument.`. The findings of the first 1.0-beta17 review above already record it,
+  and the guides' LEN-001 rule says it is uncoded. It belongs to the uncoded stops of roadmap DG2.

@@ -1,0 +1,4 @@
+println cannot print a record of type Pt: print its fields
+print cannot print a record of type Pt
+!POINTER(
+!RECORD{

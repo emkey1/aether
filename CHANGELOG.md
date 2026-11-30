@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-11-30-1
+
+A bug fix on `1.02-dev`; not a release.
+
+- **`println` and `print` of a whole record or tuple is `[TYPE-001]`,** like
+  an array since D14. They printed the VM's pointer dump, such as
+  `POINTER(@0x... -> RECORD{?: POINTER(@0x0 -> NIL_TARGET); x: 3; ?: 0})`,
+  and exited 0. The address changed from run to run, and fields could print
+  without their names.
+  - The hint for a record is to print its fields (`println(p.x, " ", p.y)`).
+    For a tuple, it is to print its elements (`println(t.0, " ", t.1)`) or to
+    destructure it first.
+  - A program that printed a whole record or tuple now fails to compile.
+    Its output could not have been relied on.
+  - The fixtures are `tests/fx/diag/println_record_fail`,
+    `println_tuple_fail` and `println_record_fields_pass`.
+  - Found by a model tester through `try_sqlite_exec`, whose `(Int, Bool)`
+    result it printed whole: `docs/ideas_and_todo.md`, "The same tester's
+    second round".
+
 ## 2026-11-29-1
 
 A bug fix on `1.02-dev`; not a release.

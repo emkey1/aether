@@ -1,0 +1,10 @@
+// A tuple printed the VM's pointer dump, `POINTER(@0x... -> RECORD{?: ...;
+// item0: 1; item1: false})`, and exited 0. It is TYPE-001 now (D14).
+fn pair() -> (Int, Bool) { ret (1, false); }
+fn main() -> Void {
+    let t = pair();
+    fx {
+        println(t);
+        println("t = ", t);
+    }
+}

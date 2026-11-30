@@ -1442,8 +1442,8 @@ sorted: 1 3 4 5 6 9
   `reversed`, `contains`, `index_of` and `count` work on `Int[]`, `Real[]` and
   `Text[]`, and return new values. `sorted_by` sorts records
   ([§8](#8-records-and-methods)).
-- `println` cannot print a whole array (`TYPE-001`); loop over it, or `join` a
-  `Text[]`.
+- `println` cannot print a whole array, record or tuple (`TYPE-001`). Loop over
+  an array, or `join` a `Text[]`; print a record's fields or a tuple's elements.
 
 ### Arrays of arrays
 

@@ -1,0 +1,19 @@
+// A record printed the VM's pointer dump, `POINTER(@0x... -> RECORD{...})`,
+// with a heap address that changed from run to run and nameless fields, and
+// exited 0. It is TYPE-001 now, like an array (D14).
+type Pt { x: Int; y: Int; }
+type Seg { a: Pt; b: Pt; }
+fn origin() -> Pt { let p = new Pt(); ret p; }
+fn main() -> Void {
+    let p = new Pt();
+    p.x = 3;
+    let s = new Seg();
+    s.a = p;
+    let ps: Pt[] = [p];
+    fx {
+        println(p);
+        print("seg: ", s.a, "\n");
+        println(ps[0]);
+        println(origin());
+    }
+}
