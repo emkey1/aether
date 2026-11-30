@@ -3797,3 +3797,80 @@ guide edit, measured and paired as `docs/aether_doc_maintenance.md` says.
 - **The tester's own slips** drew the right errors: `task_result` before the task finished
   (`AETH-RUNTIME-TASK-RUNNING`), an out-parameter for a tuple return, a `name: loop` label, and `@pure export fn` on
   one line inside a `mod`.
+
+## The same tester's seventh round — 2026-11-30
+
+The tester ran on dev `5e14a6f` (`2026-11-30-1`). It repeated the fifth round's `task_result` finding and the sixth
+round's `http_*` task targets, and those entries have the answers. Four points are new. They were checked on the same
+build, and the owner decides.
+
+### `task_stats()` lists only `task_queue`'s workers — *open*
+
+The full guide calls `task_stats()` "worker-pool records" and says to count them with `len(task_stats())`, but it
+does not say which tasks are in the pool. A `task_spawn` task never is:
+- While a 1500 ms `sleep` task runs, `len(task_stats())` is 0 and `task_stats_json()` is `[]`, though
+  `task_lookup("s1")` finds the handle.
+- A `task_queue` task is listed while it runs, with `len` 1 and its record in the JSON.
+
+The tester read the empty result as a dead builtin.
+
+`vmBuiltinThreadStats` in `external/pscal-core/src/backend_ast/builtin.c` lists a thread that is in the pool and not
+ready for reuse, if it is a pool worker or its name contains "pool". So a `task_spawn` task named `mypool` is counted:
+an engine detail that reaches Aether.
+
+The fixes:
+- **The wording:** the full guide and `task_stats`'s description in
+  `external/pscal-core/src/ext_builtins/query_builtin.c` say that it lists `task_queue`'s workers while they run, not
+  `task_spawn`'s tasks. D75 allows this.
+- **The name test:** dropping it for Aether changes a count that programs can see, so the owner decides.
+
+### `http_try_await`'s results are undocumented, and an unknown id is pending forever — *open*
+
+What `http_try_await(id, out)` returns:
+- -2 while the request is pending;
+- the HTTP status once it is done;
+- -1 once the result has been collected, by an earlier `http_try_await` or by `http_await`. `http_await` on a
+  collected id is -1 too.
+
+The full guide lists only the signature. The builtin's description says "returns status if done, else a pending
+indicator", so neither -2 nor -1 is named. The tester took the -1 of a second read for a fault.
+
+The trap beside it: a polling loop on a wrong or stale id never ends.
+- For an id that was never issued (999), `http_try_await` returns -2 and `http_is_done` returns `false`, every time.
+- `http_is_done` is also `false` for an id whose result was collected.
+
+`vmBuiltinHttpTryAwait` in `external/pscal-core/src/backend_ast/builtin_network_api.c` asks `vmTaskIsDone`, which
+says no for a slot that does not hold the task. `tests/fx/builtins/http_async_progress_pass.aether` records the same
+fault, fixed for a cancelled request.
+
+The fixes:
+- **The wording:** the builtin's description and the full guide name -2, the status and -1, and say that a result is
+  collected once. D75 allows this.
+- **The unknown id:** an id that is not a live or finished request stops with a code, or reads as done with -1. Either
+  changes what programs see, so the owner decides under D75.
+
+### The full guide's `aether_version()` example is a 1.0-beta3 version — *open*
+
+`docs/aether_for_llms_and_others.md` gives `"2026-10-20-14 (1.0-beta3)"` as an example of what `aether_version()`
+returns. The shape is right, but it names a beta from before 1.0, where the manual's example is
+`"2026-10-30-1 (1.0)"`. Using the manual's example is a one-line guide edit with a stamp bump. The medium and small
+guides do not name the builtin.
+
+### A dev build's guide is read from `main`, which can run ahead of the build — *open, outside this repo*
+
+The tester's server fetches the guide at the release tag for a release build, and from `main` for a dev build, as the
+first round's checks note. When `main` moves and the tester's build is not updated, the guide describes a newer
+compiler than the one the tester runs. On 2026-11-30 the two agree.
+
+The fix is in the tester's server, not in this repo: for a dev build, fetch the guide at the commit the build was made
+from, which the updater's pin already records. It needs the owner's word, as any change there does.
+
+### Checked and not taken
+
+- **The second `task_result` read and the `http_*` task targets** are the fifth and sixth rounds' open entries.
+  - The tester's split of the status matches the fifth round's cause. A default read leaves the status, so
+    `task_status` is still `true`. `task_result(h, true)` clears it, and the tester reports that a later
+    `task_status` is `[AETH-RUNTIME-TASK-NO-STATUS]`, naming that read.
+  - The tester's synchronous and `http_request_async` GETs of a real host returned 200 with the right body.
+- **The tester's own slips** drew the right errors: `fx fn`, `for i from`, a three-argument `mstream_text`, and
+  `@pure export fn` on one line (ANN-001).
