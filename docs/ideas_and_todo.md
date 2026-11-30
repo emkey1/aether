@@ -3436,3 +3436,70 @@ in `aetherTypeFromTypeNode`, the pattern of `g_aetherExplicitTypedDecls`. It is 
   matters only to a long-running in-process compile host, and there is none today.
 - **`aetherMuteStderr`** redirects descriptor 2 for the whole process. Compiles are single-threaded and finish before
   the VM's `par` threads start, so the race needs an embedding that does not exist.
+
+## Left open by a model tester's pass on 1.02-dev — 2026-11-29
+
+A model tester ran its probe battery on the dev build of a8299fe (language `2026-11-29-1`). Each of its findings was
+reproduced on that build. Three are open, and the owner decides.
+
+### An exported function named like a builtin, up to case, is not in scope after `use` — *open*
+
+```aether
+mod MUtil {                                        // m_util.aether
+    export fn Sqrt(x: Int) -> Int { ret x; }
+    export fn Triple(x: Int) -> Int { ret x * 3; }
+}
+```
+
+After `use "m_util";` in another file:
+- **Fails:** `Sqrt(5)` is `[SCOPE-001] identifier 'Sqrt' not in scope`, with the hint "builtins are lowercase: did you
+  mean `sqrt`?". So is `Double(21)` beside the builtin `double`.
+- **Works:** `Triple(2)` prints 6. So do `twice`, `doubleIt` and an exported `const`.
+- **Declared in the program itself,** `fn Sqrt` and `fn Double` work.
+- **Qualified,** `m_util.Double(21)` works when the module is named `m_util`.
+
+The tester withdrew this in its next round, after `dbl` and `trip` from a canonical module worked directly. Those names
+match no builtin. The module files above are canonical too (`mod NAME { export ... }`), and they still fail.
+
+So the import path still matches names against builtins without case somewhere, although D70 made names
+case-sensitive. The full guide's "after import, exported constants and helpers may be called directly" fails for these
+names, and the hint points at the wrong fix.
+
+The cause is not located; Rea's module loading is the first place to look (CLAUDE.md, "Where a diagnostic comes
+from"). A fix makes valid programs compile, so D75 allows it, with `VERSION` and a fixture under `tests/fx/imports`.
+
+### `has_builtin`'s category has no effect — *open*
+
+`has_builtin("bogus", "http_session")`, `has_builtin("bogus", "sqlite_open")` and `has_builtin("cooking", "sqrt")` are
+all true; only an unknown function name gives false.
+
+The full guide says a core builtin matches "whatever category you pass". Its example,
+`has_builtin("sqlite", "sqlite_open")`, implies that the category counts for the extended builtins, but in this build
+it never does. The result fails safe, since a name must be real.
+
+Options:
+- (a) the guides say the category is ignored;
+- (b) the category counts for the extended registry, and the guides say how.
+
+(b) changes what a valid program prints, which is a freeze question (D75).
+
+### `int(x)` out of `Int`'s range stops with no code — *open*
+
+```aether
+let a: Int = 1e19;        // [AETH-RUNTIME-INT-RANGE] the Real 1e+19 has no Int value: Int is 64-bit. (with a hint)
+let b: Int = int(1e19);   // Runtime Error: int(1e+19) has no 64-bit integer value.
+```
+
+D94 coded the implicit store, which is what the full guide describes. The explicit conversion already stopped before
+D94, and it still stops with the engine's uncoded message.
+
+The fix is to code it as `AETH-RUNTIME-INT-RANGE`, with its hint, in pscal-core. It changes only a diagnostic's wording
+and code, so it belongs with the owed hints of the diagnostics batch.
+
+### Checked and not taken
+
+- **A module file of gibberish is reported.** It gets `[SYN-001]` at its own line, then `[IMP-001] module 'junk' was
+  found but did not compile`. A program that uses none of its names still runs, as IMP-001's design says. The tester's
+  first probe was confounded by the scope failure above.
+- **The guide served with a dev build** is `main`'s, stamped `2026-11-24-2`. Guides are stamped only when edited, and a
+  release build reads the guide at its tag.
