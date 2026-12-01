@@ -4272,3 +4272,90 @@ The full guide's Modules section teaches the bare call and never shows the quali
   - statements other than calls inside `par` (PAR-002);
   - `@pure` on a nested function that assigns an enclosing local (ANN-001, naming both functions);
   - a tuple annotation on a literal (TUP-001).
+
+## The same tester's thirteenth round — 2026-12-01
+
+An adversarial round at the owner's request on dev `a61ca66`, asking for silently wrong results first. The tester
+took five areas, and Claude Code probed others alongside: text builtins, nested arrays, number conversions and
+LOOP-001. The tester's areas held. The findings below are reproduced on the same build. Five entries are open, and
+the owner decides.
+
+### More uncoded stops: text indexing and `sqrt` — *open*
+
+These belong with the twelfth round's family entry, run-time errors with no code:
+
+| Program | Stops with |
+|---|---|
+| `s[5]` on `"abc"` | `Runtime Error: String index 5 out of bounds for UnicodeString length 3.` |
+| `s[0] = "HH"` or `s[1] = ""` | `VM Error: Cannot assign multi-character or empty string to a single ...` |
+| `sqrt(-1.0)` | `sqrt expects a non-negative argument.` |
+| `min_of([])` | `min_of of an empty array.`, documented as a run-time error but uncoded |
+
+The text-index message is the worst of them. It names the engine's own type (`UnicodeString`), while the same mistake
+on an array is a coded ARR-003, and so is a negative `Text` slice bound. The messages come from
+`external/pscal-core/src/vm/vm.c` (the text index near line 13260, the character write near 1156 and 13011) and
+`sqrt` in `external/pscal-core/src/backend_ast/builtin.c`. The fix is ARR-003 for the text index and codes for the
+rest, which D75 allows. The guide does not say that `sqrt` of a negative stops the program.
+
+### LOOP-001 misses a change made through a top-level function or another name — *open*
+
+The guide says that a `loop x in xs` body may not change `xs`, and LOOP-001 catches a direct change, or one made
+through a nested function. It does not catch:
+- a call to a top-level function that appends to the walked field: `loop x in o.items { grow(o); }`, where `grow`
+  does `o.items = o.items + [99]`;
+- an append through another name for the same record: `let alias: Order = o;`, then `alias.items = alias.items +
+  [5];` in the body.
+
+Both compile, and the loop walks the growing array: 52 passes over a 3-element start, with the growth capped at 49
+calls. Without a cap it would not end.
+
+The guide's rule 21 says of PAR-001 that "the check reads names". LOOP-001 has no such caveat. The fixes:
+- **The same caveat for LOOP-001,** in the guide: wording.
+- **Have `loop x in` walk a copy of its collection:** a change to how programs run, so the owner's call under D75.
+
+### Copying an array of records shares the records — *open*
+
+`let qs: P[] = ps; qs[0].x = 5;` changes `ps[0].x` as well. A copied nested array gets its own rows (`b[0][0] = 99`
+leaves `a` alone, as the guide says), but a copied array of records holds the same records. That follows from
+"arrays are value-copied ... records are pointer-backed", but the guide never says it for an array whose elements
+are records, and a model can expect a full copy. The fix is a sentence in the guide's array section.
+
+### A nested function that shadows a top-level one gets a confusing ANN-001 — *open*
+
+With a top-level `@pure fn helper()` and a nested `fn helper()` inside `@pure fn usesHelper()`, the call resolves to
+the nested function. That is right: without `@pure` the program prints 2 for the nested call and 1 for the top-level
+one. But the message is `[ANN-001] ... pure function 'usesHelper' cannot call non-pure function 'helper'.`, with no
+hint, while the reader can see a `helper` marked `@pure`. The fix is a message that says the nested `helper`, with
+its line, shadows the top-level one. It is a diagnostics change, which D75 allows.
+
+### A parameter named `result` is hidden from `@post` — *open, a possible warning*
+
+In `@post result > 7` on `fn double(result: Int) -> Int`, `result` is the return value, as the guide says. The
+parameter of that name cannot be read by the contract, and nothing warns about it. A warning when a function with a
+`@post` has a parameter named `result` is the owner's call.
+
+### Checked and not taken
+
+- **The tester's areas, by its report:**
+  - Types with methods across modules, 8 of 8: an exported type used from another file, a method changing `self`,
+    imported records in arrays and maps, a factory function and an exported `const`.
+  - Contracts, 8 of 8: on methods, on functions returning records and arrays, calling other functions, and
+    quantifiers over an empty array.
+  - Control flow, 10 of 10: nested `break`, `continue` in stepped and foreach loops, an early `ret` from inside `fx`
+    and from a loop, and `if`/`else if` as an expression.
+  - Names, 4 of 4: a local `sum` whose initialiser still reaches the builtin, a parameter `length` that does not
+    block `length(s)`, and a local named like a type.
+  - `par` stress, 8 of 8: eight branches each growing its own record, and `par` inside a loop.
+- **Checked here, as documented:**
+  - `contains`, `starts_with`, `ends_with`, `index_of`, `count` and `replace` with an empty argument;
+  - `repeat` with a count of 0 or less, `reversed` by code point, `split` edges, `trim` of whitespace, and
+    `upper("straße")` leaving the ß;
+  - nested-array copies;
+  - `round` half away from zero, and `div` and `%` truncating toward zero;
+  - `real_to_text(0.1 + 0.2)`, `Text` ordering by code point, and the minimum Int;
+  - an out-of-range Int literal is a clear SYN-001.
+- **Minor, for the next guide edit near them:**
+  - `"a" + chr(0) + "b"` is `"ab"`: the NUL is dropped, though `length(chr(0))` is 1. A literal's `\0` ending the
+    string is documented.
+  - `parse_int("99999999999999999999")` gives the largest Int, and `parse_float("1e999")` gives `inf`. The parse
+    table covers the `try_` forms for out-of-range input, not the plain ones.
