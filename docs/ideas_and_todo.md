@@ -4046,3 +4046,105 @@ list changes what `builtins_json()` returns. Both are the owner's call under D75
   report.
 - **The tester's own slips** drew the right errors: `fx main()`, a tuple annotation (TUP-001), and `socket_poll`'s
   argument count.
+
+## The same tester's eleventh round — 2026-12-01
+
+Two sources, both checked on dev `5e14a6f`:
+- the tester's notebook entry for the tenth round's session, which had two findings its message left out;
+- a round run at the owner's request in a separate conversation, on text and array edges, numbers, failing `par`
+  branches and SQLite handles.
+
+Five entries are open, and the owner decides.
+
+### Under `--diagnostics-json`, a failed slice bound or contract leaves no message — *open*
+
+| Program stops at | Plain command line | `--diagnostics-json` |
+|---|---|---|
+| an array slice out of range (`xs[5..7]`, `xs[2..1]`) | `[ARR-003] slice ...`, exit 1 | exit 1, stderr empty |
+| a failing `@pre` | `[CON-001] Aether @pre failed in half`, exit 1 | exit 1, stderr empty |
+| an index out of range, a `Text` slice, a division by zero | coded, with `file:line` and a hint | a JSON entry |
+
+So an agent that asks for JSON diagnostics sees a failure and no reason, which the comment above
+`g_aetherAstDiagCount` in `src/aether/ast_parser.c` calls the worst case. The tester met it as an array slice that
+"dies silently".
+
+The cause is in two places:
+- **The guards:** array-slice bounds (`buildSliceGuard` in `src/aether/ast_lower.c`) and contracts
+  (`buildContractGuard` in `src/aether/ast_parser.c`) are compiled into the program as a write to `stderr` followed
+  by `halt(1)`.
+- **The capture:** under `--diagnostics-json` or `--diagnostics-toon`, `external/rea/src/rea/main.c` captures the
+  run's stderr and converts it only when `interpretBytecode` returns an error. A `halt` ends the run without one, so
+  the captured message is dropped. On the plain command line the same guards print their message without the
+  `file:line` prefix the other runtime errors have.
+
+The fix raises a coded runtime error from the guards, which also gives them the prefix, or converts the capture when
+the program halts with a nonzero status. It is a diagnostics change, which D75 allows. Fixtures go in
+`tests/fx/diag`, with a `.flags` sidecar for `--diagnostics-json`.
+
+### A negative array index is told it is past the end — *open*
+
+`xs[-1]` on `[10, 20, 30]` is `[ARR-003] array index -1 is out of bounds in dimension 1 of 1: valid indices are
+0..2.`, with the hint "the index is past the end of what has been appended so far -- check the loop bound". So is
+every other out-of-range index. `vmCheckArrayIndexBounds` in `external/pscal-core/src/vm/vm.c` prints one hint
+whatever the index. The fix is a hint for an index below the lower bound, such as "indices count from 0, and the
+last element is `xs[length(xs) - 1]`". It is a diagnostics change in pscal-core, which D75 allows.
+
+### A range loop's counter can be assigned in the body — *open*
+
+`loop p in 0..5 { ...; p = p + 1; }` prints `0,2,4,`. In `loop q in 0..10 step 3`, `q = 100` ends the loop after
+one pass. Both compile and run with no warning: the counter is an ordinary variable, and the loop steps from
+whatever it holds when the body ends. The guide says that the bounds and the step are evaluated once, but not that
+the counter can be written, and a model that adds a manual `i = i + 1` skips every other element. There are two
+fixes:
+- **A note in the guide's Loops section:** wording, measured as any guide edit is.
+- **Reject writes to the counter at compile time:** a change to what compiles, so the owner's call under D75.
+
+### SQLite statement handles are reused, and a stale one stops with no code — *open*
+
+- **Reuse:** a finalized statement's handle (1) is handed out again by the next `sqlite_prepare`. The stale handle
+  then acts on the new statement. Binding parameter 1 through it on a `SELECT` with no parameters stops with
+  `sqlite_bind_int failed (25).`
+- **No reuse:** `sqlite_step` or `sqlite_bind_int` on the finalized handle stops with `SQLite operation received
+  invalid statement handle 1.`
+
+Both stops have no code and end in `[Error Location] Offset: N, Line: N`, and the JSON entry has `"code": null`. The
+guide's SQLite section gives `sqlite_step`'s result codes, but not that a stale handle stops the program, or that a
+handle number comes back. Reuse is how integer handles work, like file descriptors. The fixes are codes and hints for
+the two stops, which D75 allows, and a sentence in the SQLite section.
+
+### A failing `par` branch stops the program, and nothing says so — *open*
+
+In `par { work(c, 10); boom(d); }`, where `boom` reads `xs[7]` of a 2-element array:
+- The program stops with the branch's own `[ARR-003]` at the line inside `boom`, in both output forms.
+- The statement after the block never runs, so the branch that succeeded leaves nothing a program can use.
+- The message does not mention `par`.
+
+The guide does not say what a failing branch does. The fixes are a sentence in the full guide's `par` section, and,
+as an option, a hint naming the branch that failed.
+
+### Checked and not taken
+
+- **`format_float`'s edges:**
+  - `format_float(-0.5, 0)` is `-0`. It rounds exact halves to even (`0.5` gives `0`, `1.5` gives `2`), where
+    `round_to(-0.5, 0)` is `-1.0`.
+  - `format_float(1.0e300, 2)` prints all 304 characters, where `println` gives `1e+300`.
+
+  All of it is `printf` behaviour, and changing it changes output, so it is left as is unless the owner wants a note.
+- **PAR-001 for an array that two branches only read** is intended: the full guide's rule 21 says "even an array both
+  only read, is rejected". Its message gives a record's reason ("share its storage, which races (heap corruption)")
+  for an array. That is a wording point for the next edit there.
+- **Documented, as the tester found once pointed to it:**
+  - a `Real` divided by `0.0` stops with `[AETH-RUNTIME-DIV-ZERO]`, as the Operators table's "a zero divisor (`div`,
+    `/`, `%`)" says;
+  - `upper` and `lower` map ASCII letters only;
+  - `sqlite_exec` stops on a SQL error, with the `try_` forms beside it;
+  - text is indexed by code point. `"e" + chr(769) + "clair"` has length 7, `s[1]` is the accent alone, and
+    `upper` gives `ÉCLAIR`.
+- **By the tester's report, all as documented:**
+  - the `parse_int`, `try_parse_int` and `try_parse_real` batteries;
+  - `split` and `join` on empty input;
+  - `Text` slices cut at the end.
+- **The tester's own slips** drew the right errors:
+  - `sqlite_finalize` with two arguments (BUILT-002);
+  - `same` on two `Text` values (TYPE-001, "Compare values with `==`");
+  - `char_code` and `bool_to_text`, which do not exist (SCOPE-001, rightly with no suggestion).
