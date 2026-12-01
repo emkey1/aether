@@ -7534,6 +7534,38 @@ static void collectPendingAnnotations(AetherParser *p) {
              * pure. (@cost remains presence-only.) */
             p->pending.isPure = 1;
         }
+        /* `@pure fn fb() -> Bool { ret true; }` on one line: the resync below
+         * skipped the rest of the line, so `fb` was never declared and the
+         * @pure fell on the next fn, `main`, which was then faulted for its
+         * println, after two "@pure does not take arguments" (a model tester,
+         * 2026-12-01). @pre/@post have this case in aetherCheckContractClauseEnd. */
+        if (exprText && ((dlen == 4 && strncmp(d, "pure", 4) == 0) ||
+                         (dlen == 4 && strncmp(d, "cost", 4) == 0))) {
+            const char *f = exprText;
+            if (strncmp(f, "export", 6) == 0 && isspace((unsigned char)f[6])) {
+                f += 6;
+                while (*f && isspace((unsigned char)*f)) f++;
+            }
+            if (strncmp(f, "fn", 2) == 0 && isspace((unsigned char)f[2])) {
+                const char *n = f + 2;
+                while (*n && isspace((unsigned char)*n)) n++;
+                int nameLen = 0;
+                while (n[nameLen] && (isalnum((unsigned char)n[nameLen]) || n[nameLen] == '_') &&
+                       nameLen < 60)
+                    nameLen++;
+                char detail[200], hint[160];
+                snprintf(detail, sizeof(detail),
+                         "@%.4s and `fn %.*s` share a line; an annotation takes its whole line.", d,
+                         nameLen, n);
+                snprintf(hint, sizeof(hint),
+                         "put the @%.4s on its own line, directly above the `fn` line.", d);
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "contract",
+                                     detail, hint);
+                p->hadError = true;
+                free(exprText);
+                return;
+            }
+        }
         free(exprText);
         aetherResyncToNextLine(p);
     }

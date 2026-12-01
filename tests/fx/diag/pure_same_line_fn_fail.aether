@@ -1,0 +1,10 @@
+// `@pure fn fb() -> Bool { ret true; }` on one line skipped the rest of the
+// line, so `fb` was never declared and the @pure fell on `main`, which was
+// faulted for its println, after two "@pure does not take arguments" (a model
+// tester, 2026-12-01). One ANN-001 says the annotation takes its whole line.
+@pure fn fb() -> Bool { ret true; }
+
+fn main() -> Void {
+    fx { println(fb()); }
+    ret;
+}

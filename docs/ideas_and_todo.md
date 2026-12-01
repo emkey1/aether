@@ -4784,6 +4784,21 @@ A `mod` written in the program's own file and called as `TupMod.pairIt(7)`, or a
 reports a name once per line, and a `mod` in the entry file gets a hint that a module lives in a file of its own
 (`tests/fx/diag/unknown_qualifier_once_fail`, `tests/fx/imports/mod_in_entry_file_fail`).
 
+### `@pure` on the same line as its `fn` loses the function — *fixed 2026-12-01-10*
+
+On `2026-12-01-7` the tester packed helpers as `@pure fn fb() -> Bool { ret true; }`. The annotation collector skipped
+the rest of the line, so `fb` was never declared, and the `@pure` fell on the next `fn`. The program drew two "@pure
+does not take arguments", a duplicate-`@pure` error, "pure function 'main' contains an fx block calling effectful
+builtin 'println'" for a `main` with no annotation, and later SCOPE-001s and a "cannot infer the type" for the lost
+helpers. It is one ANN-001 now, "an annotation takes its whole line" (`tests/fx/diag/pure_same_line_fn_fail`).
+
+On the same build the guards' new records were checked in both forms: a slice past its end and a failing `@pre` give
+ARR-003 and CON-001 with their lines and hints, as do `AETH-RUNTIME-MSTREAM-FREED` and `AETH-RUNTIME-LEN`. The Text
+escapes all passed: `\t`, `\\`, `\"` and `\n` count as one character, `"\x41"` is `"A"`, a tab or an accented letter
+in a map key is found with `has`, and a TOON key with `\t` reads back; an unknown escape keeps its backslash, as the
+full guide says. Two mixed-type traps over inferred operands were refused correctly (a map read against a record
+field, an if-expression with Text and Int branches); the rest of the battery waits for the next round.
+
 ### Checked and not taken
 
 - **`builtins_json()` went from 476 entries to 458:** expected. `2026-12-01-2` hid the eleven run-together task and

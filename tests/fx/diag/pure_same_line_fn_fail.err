@@ -1,0 +1,4 @@
+:5: [ANN-001]
+@pure and `fn fb` share a line; an annotation takes its whole line.
+!does not take arguments
+!pure function \x27main\x27

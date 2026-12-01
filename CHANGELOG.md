@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-10
+
+Front-end diagnostics on `1.02-dev`; not a release.
+
+- **`@pure` (or `@cost`) on the same line as its `fn` is one ANN-001,** "an
+  annotation takes its whole line". The rest of the line was skipped, so the
+  function was never declared and the `@pure` fell on the next `fn`: the tester
+  got two "@pure does not take arguments", a duplicate-`@pure` error and
+  "pure function 'main' contains an fx block", then SCOPE-001s for the lost
+  functions (`tests/fx/diag/pure_same_line_fn_fail`). `@pre` and `@post` had
+  this case already.
+
 ## 2026-12-01-9
 
 Front-end diagnostics on `1.02-dev`; not a release.
