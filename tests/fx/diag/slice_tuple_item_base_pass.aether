@@ -1,0 +1,14 @@
+// A slice is typed from its base. A tuple item had no type the parser could
+// name, so `t.0[0..2]` failed: first with "[SCOPE-001] identifier
+// __aether_slice_1 not in scope", then with a TYPE-001 asking to bind the base
+// first. The item's type comes from the tuple's signature since 2026-12-01-11.
+fn pair() -> (Int[], Text) {
+    ret ([1, 2, 3], "hello world");
+}
+
+fn main() -> Void {
+    let t = pair();
+    let a: Int[] = t.0[0..2];
+    fx { println(length(a)); }
+    ret;
+}

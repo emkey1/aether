@@ -1,0 +1,15 @@
+// An if-expression with an Int and a Real branch took its type from the first
+// branch, so `let v = if c { 1 } else { 2.5 };` was an Int and the Real branch
+// was truncated to 2 with no warning (a model tester, 2026-12-01). The two
+// join to Real, as `1 + 2.5` does.
+fn no() -> Bool { ret false; }
+fn fi() -> Int { ret 2; }
+fn fr() -> Real { ret 2.5; }
+
+fn main() -> Void {
+    let v = if no() { 1 } else { 2.5 };
+    let w = if no() { fi() } else { fr() };
+    let x = if no() { fr() } else { fi() };
+    fx { println(v, " ", w, " ", x); }
+    ret;
+}

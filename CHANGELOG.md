@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-11
+
+Front-end type inference on `1.02-dev`; not a release. From a mixed-type
+battery over inferred operands (thirty traps over fn results, map reads,
+record fields, module exports and tuple slots; every Bool, Text and Int mix
+was already rejected).
+
+- **What programs see changes: an if-expression with an Int and a Real branch
+  is a Real.** `let v = if c { 1 } else { 2.5 };` took the first branch's type,
+  so when the Real branch ran, `v` was truncated to 2 with no warning. The two
+  join to Real, as `1 + 2.5` does, so the Int branch now prints `1.0`
+  (`tests/fx/diag/if_expr_int_real_pass`; `mixed_types_still_legal_pass`'s
+  output changes from `1` to `1.0`).
+- **A tuple slot's type comes from the tuple's signature.** `let v = tp.0 +
+  tp.1;` (Int + Text) was typed Int and stopped in the backend with the uncoded
+  "Cannot assign UNICODESTRING to integer"; it is TYPE-001 with the "Text + a
+  number builds a Text" hint (`tests/fx/diag/tuple_slot_text_plus_fail`). A
+  slice of a tuple slot, `t.0[0..2]`, now compiles and runs: it was a TYPE-001
+  asking to bind the base first (`slice_untyped_base_fail` becomes
+  `slice_tuple_item_base_pass`).
+
 ## 2026-12-01-10
 
 Front-end diagnostics on `1.02-dev`; not a release.

@@ -316,10 +316,20 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
      * The rewriter infers these from the original `toon_get_*_or` helper; we recover
      * the type from the then-branch getter call (or the else default). */
     if (init->type == AST_TERNARY) {
-        char *t = inferLetTypeName(p, init->right);
-        if (t) return t;
-        t = inferLetTypeName(p, init->extra);
-        if (t) return t;
+        /* Both branches: an Int and a Real branch join to Real. The then-branch
+         * alone typed `let v = if c { 1 } else { 2.5 };` Int, and the Real branch
+         * was truncated to 2 with no warning (a model tester, 2026-12-01). Other
+         * mismatches keep the then type; the typed pass reports them. */
+        char *t = aetherLetOperandTypeName(p, init->right);
+        char *e = aetherLetOperandTypeName(p, init->extra);
+        if (t && e && ((strcmp(t, "Int") == 0 && strcmp(e, "Real") == 0) ||
+                       (strcmp(t, "Real") == 0 && strcmp(e, "Int") == 0))) {
+            free(t);
+            free(e);
+            return strdup("Real");
+        }
+        if (t) { free(e); return t; }
+        if (e) return e;
     }
     /* Array index `arr[i]` -> the array's element type: infer the base array's type
      * name (e.g. "Int[]") and strip one trailing "[]". Works for Int[]/Text[]/Real[]
@@ -444,6 +454,18 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
             return NULL;
         case AST_FIELD_ACCESS: {
             if (!base->left || !base->token || !base->token->value) return NULL;
+            /* A tuple slot, `tp.1`: its type is in the tuple's signature. Unknown,
+             * `let v = tp.0 + tp.1;` (Int + Text) fell to the Int default and
+             * stopped in the backend with the uncoded "Cannot assign
+             * UNICODESTRING to integer" (a model tester, 2026-12-01). */
+            if (strncmp(base->token->value, "item", 4) == 0 && base->token->value[4]) {
+                const AetherTupleSig *sig = aetherTupleSigOfExpr(p, base->left);
+                char *end = NULL;
+                long idx = strtol(base->token->value + 4, &end, 10);
+                if (sig && end && !*end && idx >= 0 && (size_t)idx < sig->itemCount &&
+                    sig->itemTypes && sig->itemTypes[idx])
+                    return strdup(sig->itemTypes[idx]);
+            }
             char *recv = aetherInferSliceBaseTypeName(p, base->left);
             const char *ft = aetherFieldTypeName(p, recv, base->token->value);
             free(recv);

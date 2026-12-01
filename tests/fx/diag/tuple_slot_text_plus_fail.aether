@@ -1,0 +1,14 @@
+// `tp.0 + tp.1`, an Int slot plus a Text slot, was typed Int from the left
+// side and stopped in the backend with the uncoded "Type mismatch: Cannot
+// assign UNICODESTRING to integer." (a model tester, 2026-12-01). A tuple
+// slot's type comes from its signature, so this is the usual TYPE-001.
+fn pr() -> (Int, Text) {
+    ret (1, "a");
+}
+
+fn main() -> Void {
+    let tp = pr();
+    let v = tp.0 + tp.1;
+    fx { println(v); }
+    ret;
+}

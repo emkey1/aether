@@ -1,7 +1,8 @@
 // What the 2026-12-01 type rules leave alone: Int with Real compares and adds
 // as numbers, Text + a number joins text, a Text and a character agree, Int / Int
 // into an Int parameter or return stays quiet (the D4 experiment owns `/`), and
-// && || ! on Bools are what they were.
+// && || ! on Bools are what they were. An if-expression with an Int and a Real
+// branch is a Real (2026-12-01-11), so `v` prints 1.0.
 fn halve(n: Int) -> Int { ret n / 2; }
 fn main() -> Void {
     let n: Int = 7;

@@ -4799,6 +4799,20 @@ in a map key is found with `has`, and a TOON key with `\t` reads back; an unknow
 full guide says. Two mixed-type traps over inferred operands were refused correctly (a map read against a record
 field, an if-expression with Text and Int branches); the rest of the battery waits for the next round.
 
+### An Int/Real if-expression truncates, and a tuple slot has no type in `+` — *fixed 2026-12-01-11*
+
+The battery the tester planned was run here on `2026-12-01-10` (`b21cd49`) while its turns went to its log: thirty
+small programs, each a mixed-type trap over a fn result, a map read, a record field, a module export or a tuple slot
+in `==`, `<`, `&&`, `+`, `!` or an if-expression. Every Bool, Text and Int mix was rejected with TYPE-001; Int with
+Real compares and adds as numbers, as documented. Two leaks:
+- `let v = if c { 1 } else { 2.5 };` took the first branch's type, so when the Real branch ran `v` was 2, with no
+  warning. The branches join to Real now, as `1 + 2.5` does, and the Int branch prints `1.0`: a change a program can
+  see (`tests/fx/diag/if_expr_int_real_pass`).
+- `tp.0 + tp.1` (Int + Text) was typed Int and stopped in the backend with the uncoded "Cannot assign UNICODESTRING
+  to integer". A tuple slot's type now comes from the signature, so it is TYPE-001 with the "Text + a number builds a
+  Text" hint, and a slice of a tuple slot compiles (`tests/fx/diag/tuple_slot_text_plus_fail`,
+  `slice_tuple_item_base_pass`).
+
 ### Checked and not taken
 
 - **`builtins_json()` went from 476 entries to 458:** expected. `2026-12-01-2` hid the eleven run-together task and

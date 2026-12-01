@@ -1,0 +1,4 @@
+:11: [TYPE-001]
+cannot infer the type of 'v'
+Text + a number builds a Text
+!UNICODESTRING
