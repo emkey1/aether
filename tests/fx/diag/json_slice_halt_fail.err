@@ -1,2 +1,4 @@
 "code":"ARR-003"
 slice end 99
+"line":7
+"hint":"`xs[a..b]` needs b <= length(xs)

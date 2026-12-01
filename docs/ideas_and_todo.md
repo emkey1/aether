@@ -3442,7 +3442,11 @@ in `aetherTypeFromTypeNode`, the pattern of `g_aetherExplicitTypedDecls`. It is 
 A model tester ran its probe battery on the dev build of a8299fe (language `2026-11-29-1`). Each of its findings was
 reproduced on that build. Three are open, and the owner decides.
 
-### An exported function named like a builtin, up to case, is not in scope after `use` — *open*
+### An exported function named like a builtin, up to case, is not in scope after `use` — *fixed 2026-12-01-7*
+
+**Fixed:** the cause was D70's case check in `src/aether/ast_parser.c`, which ran while the importer was parsed, before
+any module loaded. In a file with a `use` it now waits until the modules are known and reports only a name no module
+declares (`tests/fx/imports/export_named_like_builtin_case_pass`, `builtin_case_with_use_fail`).
 
 ```aether
 mod MUtil {                                        // m_util.aether
@@ -4125,8 +4129,8 @@ Five entries are open, and the owner decides.
 **Fixed** in rea: the exit handler that prints held warnings now also converts what the run wrote to the captured
 stderr before `halt` left, and a run that ended normally converts any text it captured, such as a task's worker
 failing (`tests/fx/diag/json_slice_halt_fail`, `json_contract_halt_fail`,
-`tests/fx/builtins/json_task_failed_pass`). On the plain command line the guards still print without the
-`file:line` prefix.
+`tests/fx/builtins/json_task_failed_pass`). Since 2026-12-01-7 they stop through a run-time error, with
+`file:line` and a hint.
 
 | Program stops at | Plain command line | `--diagnostics-json` |
 |---|---|---|
@@ -4727,7 +4731,11 @@ Behind the TUP-001 for `let pp = pairIt(7);` across `use`, each `pp.0` and `pp.1
 value that is not a tuple is its own TUP-001 (`tests/fx/imports/tuple_across_use_fail`,
 `tests/fx/diag/tuple_slot_not_tuple_fail`).
 
-### The guards' records have no line and no hint — *open*
+### The guards' records have no line and no hint — *fixed 2026-12-01-7*
+
+**Fixed:** the guards call the engine's new `aether_guard_stop`, which raises their message as a run-time error,
+so the plain output has `file:line` and a hint line and the record has both (`tests/fx/diag/json_slice_halt_fail`,
+`json_contract_halt_fail`).
 
 Under `--diagnostics-json` the slice-bound and contract records now come through, but with `"line":0` and
 `"hint":null`, where a run-time error's record has both. The guards are compiled as a write to stderr and `halt(1)`

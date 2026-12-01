@@ -102,6 +102,12 @@ void aetherAstClearSemanticRegistries(void);
 /* True once a `t.N` was lowered on a tuple type from another module (TUP-001
  * reports it); the field `itemN` it reads is then not reported as a name. */
 bool aetherParserLoweredForeignTupleSlot(void);
+/* Report the deferred D70 case checks whose name no loaded module declares;
+ * returns how many it reported. Called once the modules are loaded. */
+int aetherReplayDeferredCaseChecks(void);
+/* The case hint for a deferred name rea is about to report as not in scope
+ * (and the mark that it was reported), or NULL. */
+const char *aetherDeferredCaseHint(const char *ident);
 
 /* True if `name` is one of Aether's own builtin type spellings (Int, Real,
  * Text, Bool, Void, the accepted Float/String aliases, the opaque handles).

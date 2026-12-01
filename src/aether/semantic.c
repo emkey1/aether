@@ -4309,6 +4309,7 @@ static void aetherValidateModuleEffects(const AST *root) {
         aetherCheckBuiltinArity(d->node, d->canonical, d->display, d->line);
     }
     aetherFreeDeferredArity();
+    aetherReplayDeferredCaseChecks();
 }
 
 /* NARROW-001 (warning): a Real-valued expression stored into an Int target.

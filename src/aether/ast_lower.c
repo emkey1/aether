@@ -700,40 +700,33 @@ AST *buildArrayAppend(AetherParser *p, AST *assign, AST *target, AST **items, in
     return outer;
 }
 
-/* `if (COND) { writeln(stderr, PARTS...); halt(1); }` -- one array-slice bounds
- * guard. A NULL entry in `parts` takes the next of `vals` (only read: copied).
+/* `if (COND) { aether_guard_stop(PARTS...); }` -- one array-slice bounds
+ * guard; the stop is a run-time error, with the file and line (it was
+ * writeln(stderr, ...) and halt(1), which gave neither). A NULL entry in
+ * `parts` takes the next of `vals` (only read: copied).
  * Each guard turns a bad bound into a slice message: the copy loop's own
  * ARR-003 named an element index and hinted at appending rows, which fits a
  * loop, not `xs[1..99]` or `xs[-1..2]`. `cond` is consumed. */
 static AST *buildSliceGuard(AST *cond, const char *const *parts, int nparts,
                             const AST *const *vals, int line) {
-    Token *errTok = newToken(TOKEN_IDENTIFIER, "stderr", line, 0);
-    AST *errNode = newASTNode(AST_VARIABLE, errTok);
-    setTypeAST(errNode, TYPE_FILE);
-    AST *writelnNode = newASTNode(AST_WRITELN, NULL);
-    addChild(writelnNode, errNode);
+    Token *stopTok = newToken(TOKEN_IDENTIFIER, "aether_guard_stop", line, 0);
+    AST *stopCall = newASTNode(AST_PROCEDURE_CALL, stopTok);
     int v = 0;
     for (int i = 0; i < nparts; i++) {
         if (!parts[i]) {
-            addChild(writelnNode, copyAST((AST *)vals[v++]));
+            addChild(stopCall, copyAST((AST *)vals[v++]));
             continue;
         }
         Token *strTok = newToken(TOKEN_STRING_CONST, parts[i], line, 0);
         AST *strNode = newASTNode(AST_STRING, strTok);
         strNode->i_val = (int)strlen(parts[i]);
         setTypeAST(strNode, TYPE_STRING);
-        addChild(writelnNode, strNode);
+        addChild(stopCall, strNode);
     }
-    setTypeAST(writelnNode, TYPE_VOID);
-
-    Token *haltTok = newToken(TOKEN_IDENTIFIER, "halt", line, 0);
-    AST *haltCall = newASTNode(AST_PROCEDURE_CALL, haltTok);
-    addChild(haltCall, buildIntLiteral(1, line));
-    setTypeAST(haltCall, TYPE_VOID);
+    setTypeAST(stopCall, TYPE_VOID);
 
     AST *thenBlock = newASTNode(AST_COMPOUND, NULL);
-    addChild(thenBlock, writelnNode);
-    addChild(thenBlock, haltCall);
+    addChild(thenBlock, stopCall);
     aetherAstRegisterSynthesizedSubtree(thenBlock);
     AST *ifNode = newASTNode(AST_IF, NULL);
     setLeft(ifNode, cond);
@@ -761,14 +754,15 @@ static void addSliceBoundsGuards(AST *outer, const AST *base, const AST *lo, con
                                  int line) {
     static const char *const orderParts[] = {
         "[ARR-003] slice start ", NULL, " is past its end ", NULL,
-        ": `xs[a..b]` needs a <= b, and `xs[a..]` needs a <= length(xs)."};
+        ".\nhint: `xs[a..b]` needs a <= b, and `xs[a..]` needs a <= length(xs)."};
     const AST *orderVals[] = {lo, hi};
     addChild(outer, buildSliceGuard(buildSliceCompare(TOKEN_LESS, "<", hi, lo, line),
                                     orderParts, 5, orderVals, line));
 
     AST *zero = buildIntLiteral(0, line);
     static const char *const negParts[] = {
-        "[ARR-003] slice start ", NULL, " is negative: `xs[a..b]` needs 0 <= a."};
+        "[ARR-003] slice start ", NULL, " is negative.\nhint: `xs[a..b]` needs 0 <= a; "
+        "the last n elements are `xs[length(xs) - n..]`."};
     const AST *negVals[] = {lo};
     addChild(outer, buildSliceGuard(buildSliceCompare(TOKEN_LESS, "<", lo, zero, line),
                                     negParts, 3, negVals, line));
@@ -777,7 +771,7 @@ static void addSliceBoundsGuards(AST *outer, const AST *base, const AST *lo, con
     AST *len = buildLengthCall(base, line);
     static const char *const endParts[] = {
         "[ARR-003] slice end ", NULL, " is past the array's length ", NULL,
-        ": `xs[a..b]` needs b <= length(xs) (a Text slice is cut at its end instead)."};
+        ".\nhint: `xs[a..b]` needs b <= length(xs) (a Text slice is cut at its end instead)."};
     const AST *endVals[] = {hi, len};
     addChild(outer, buildSliceGuard(buildSliceCompare(TOKEN_GREATER, ">", hi, len, line),
                                     endParts, 5, endVals, line));

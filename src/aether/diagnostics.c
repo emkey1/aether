@@ -820,6 +820,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if (aetherAstPrepassReportedArity(ident)) {
         return "";
     }
+    if ((hint = aetherDeferredCaseHint(ident)) != NULL) {
+        return hint;
+    }
     /* `pp.0` on a tuple from another module reads the lowered field `item0`;
      * TUP-001 on `pp`'s declaration follows, so that name is not reported. */
     if (strncmp(ident, "item", 4) == 0 && ident[4] && aetherParserLoweredForeignTupleSlot()) {

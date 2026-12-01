@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-7
+
+Diagnostics on `1.02-dev` (pscal-core `34252f8`); not a release. From the model
+tester's seventeenth round.
+
+- **A failed array-slice bound or contract stops with a run-time error,** so it
+  names its file and line and has a hint:
+  `prog.aether:3: [CON-001] Aether @pre failed in half`, then "hint: a call passed
+  half an argument its @pre rejects: ...", then `[Error Location]`. Under
+  `--diagnostics-json` the record had `"line":0` and `"hint":null`. The guards
+  called `writeln(stderr, ...)` and `halt(1)`; they call the engine's new
+  `aether_guard_stop` now. The slice messages end at the bound
+  (`slice end 99 is past the array's length 3.`), with the rule in the hint
+  line. Exit status 1, as before (`tests/fx/diag/json_slice_halt_fail`,
+  `json_contract_halt_fail`; the manual's CON-001 block shows the new output).
+- **What compiles changes: a module's export named like a builtin up to case
+  can be called.** `export fn Sqrt` or `export fn Double`, called after `use`,
+  was SCOPE-001 ("builtins are lowercase: did you mean `sqrt`?"): D70's case
+  check ran before the modules loaded. In a file with a `use` it now waits for
+  them, and a capitalised builtin that no module exports is still SCOPE-001,
+  once, with the case hint (`tests/fx/imports/export_named_like_builtin_case_pass`,
+  `builtin_case_with_use_fail`).
+
 ## 2026-12-01-6
 
 Engine and front-end diagnostics on `1.02-dev` (pscal-core `35a68c8`); not a

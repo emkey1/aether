@@ -1,0 +1,9 @@
+// In a file with a `use`, a builtin spelled with capitals that no module
+// exports is still SCOPE-001 with the case hint, once each: `Abs` (which the
+// engine would have resolved to abs) and `Println`.
+use "case_named_util";
+
+fn main() -> Void {
+    fx { println(Triple(1)); Println(Abs(-2)); }
+    ret;
+}

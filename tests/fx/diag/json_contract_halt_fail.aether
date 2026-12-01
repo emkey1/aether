@@ -1,6 +1,7 @@
 // A failed @post stops through a compiler-injected halt. Under
 // --diagnostics-json its message was captured and dropped at exit, so the run
-// exited 1 with an empty stderr (a model tester, 2026-12-01).
+// exited 1 with an empty stderr (a model tester, 2026-12-01). Since 2026-12-01-7
+// the guard stops through a run-time error, so the record has its line and hint.
 @post result >= 10
 fn bump(x: Int) -> Int {
     ret x + 1;

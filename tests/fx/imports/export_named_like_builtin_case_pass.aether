@@ -1,0 +1,10 @@
+// A module's `export fn Sqrt` and `export fn Double` were SCOPE-001 after `use`
+// ("builtins are lowercase: did you mean `sqrt`?"): D70's case check ran
+// before the modules loaded (a model tester, 2026-11-30). It waits for them in
+// a file with a `use`.
+use "case_named_util";
+
+fn main() -> Void {
+    fx { println(Sqrt(5), " ", Double(21), " ", Triple(2), " ", CaseNamedUtil.Double(4)); }
+    ret;
+}

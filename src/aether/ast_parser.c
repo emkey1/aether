@@ -83,6 +83,99 @@ static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
  * so the unknown-identifier hint hook silences that SCOPE-001. */
 static PSCAL_THREAD_LOCAL bool g_aetherForeignTupleSlot = false;
 bool aetherParserLoweredForeignTupleSlot(void) { return g_aetherForeignTupleSlot; }
+
+/* D70's case check (`Sqrt(5)` is SCOPE-001, "builtins are lowercase") ran
+ * before any module loaded, so a module's `export fn Sqrt` or `export fn
+ * Double` could not be called after `use` (a model tester, 2026-11-30). In an
+ * entry file with a `use`, the check waits until the modules are known
+ * (aetherReplayDeferredCaseChecks, from semantic analysis) and reports only a
+ * name no module declares. */
+typedef struct {
+    char *name;
+    char *lower;
+    int line;
+    bool reported; /* rea's own SCOPE-001 named it (aetherDeferredCaseHint) */
+} AetherDeferredCaseCheck;
+static PSCAL_THREAD_LOCAL AetherDeferredCaseCheck *g_aetherDeferredCase = NULL;
+static PSCAL_THREAD_LOCAL size_t g_aetherDeferredCaseCount = 0;
+static PSCAL_THREAD_LOCAL size_t g_aetherDeferredCaseCap = 0;
+static PSCAL_THREAD_LOCAL bool g_aetherEntryHasUse = false;
+
+static void aetherFreeDeferredCaseChecks(void) {
+    for (size_t i = 0; i < g_aetherDeferredCaseCount; i++) {
+        free(g_aetherDeferredCase[i].name);
+        free(g_aetherDeferredCase[i].lower);
+    }
+    free(g_aetherDeferredCase);
+    g_aetherDeferredCase = NULL;
+    g_aetherDeferredCaseCount = 0;
+    g_aetherDeferredCaseCap = 0;
+}
+
+static bool aetherDeferCaseCheck(const char *name, const char *lower, int line) {
+    if (g_aetherDeferredCaseCount == g_aetherDeferredCaseCap) {
+        size_t cap = g_aetherDeferredCaseCap ? g_aetherDeferredCaseCap * 2 : 8;
+        AetherDeferredCaseCheck *grown = (AetherDeferredCaseCheck *)realloc(
+            g_aetherDeferredCase, cap * sizeof(*grown));
+        if (!grown) return false;
+        g_aetherDeferredCase = grown;
+        g_aetherDeferredCaseCap = cap;
+    }
+    AetherDeferredCaseCheck *d = &g_aetherDeferredCase[g_aetherDeferredCaseCount];
+    d->name = strdup(name);
+    d->lower = strdup(lower);
+    d->line = line;
+    d->reported = false;
+    if (!d->name || !d->lower) {
+        free(d->name);
+        free(d->lower);
+        return false;
+    }
+    g_aetherDeferredCaseCount++;
+    return true;
+}
+
+/* rea reports a name it cannot resolve itself; its hint hook asks here, so
+ * that SCOPE-001 carries the case hint and the replay does not repeat it. */
+const char *aetherDeferredCaseHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[200];
+    if (!ident) return NULL;
+    for (size_t i = 0; i < g_aetherDeferredCaseCount; i++) {
+        AetherDeferredCaseCheck *d = &g_aetherDeferredCase[i];
+        if (strcmp(d->name, ident) != 0) continue;
+        d->reported = true;
+        snprintf(hint, sizeof(hint),
+                 "names are case-sensitive and builtins are lowercase: did you mean `%s`? (no "
+                 "module this file uses exports '%.64s')", d->lower, d->name);
+        return hint;
+    }
+    return NULL;
+}
+
+int aetherReplayDeferredCaseChecks(void) {
+    int reported = 0;
+    for (size_t i = 0; i < g_aetherDeferredCaseCount; i++) {
+        const AetherDeferredCaseCheck *d = &g_aetherDeferredCase[i];
+        if (d->reported) continue;                                   /* rea named it */
+        if (aetherAstLookupFunctionPurity(d->name, NULL)) continue; /* a module declares it */
+        bool repeat = false;
+        for (size_t j = 0; j < i; j++) {
+            if (strcmp(g_aetherDeferredCase[j].name, d->name) == 0 &&
+                g_aetherDeferredCase[j].line == d->line) { repeat = true; break; }
+        }
+        if (repeat) continue;
+        const char *path = aetherSemanticGetSourcePath();
+        fprintf(stderr, "%s:%d: [SCOPE-001] Aether scope error: identifier '%.64s' not in scope.\n",
+                path && *path ? path : "<aether>", d->line, d->name);
+        fprintf(stderr, "hint: names are case-sensitive and builtins are lowercase: did you mean "
+                        "`%s`? (no module this file uses exports '%.64s')\n", d->lower, d->name);
+        fprintf(stderr, "help: see SCOPE-001 in the Aether guide\n");
+        pascal_semantic_error_count++;
+        reported++;
+    }
+    aetherFreeDeferredCaseChecks();
+    return reported;
+}
 /* W4-15: the `not`/`!` node and the relational node the expression parser
  * built last without parentheses (see parseComparison). Each is either NULL or
  * the node parseComparison just returned, so a stale pointer never matches. */
@@ -4118,7 +4211,11 @@ static AST *parsePrimary(AetherParser *p) {
                     const char *aliased = aliasBuiltinName(lower); /* `lower` itself when no alias */
                     bool isBuiltin = (aliased && aliased != lower) || getVmBuiltinID(lower) >= 0;
                     bool lowerIsUser = aetherAstIsTopLevelUserFunction(lower);
-                    if (isBuiltin && !lowerIsUser) {
+                    if (isBuiltin && !lowerIsUser && g_aetherEntryHasUse &&
+                        !reaFrontendIsParsingLibraryFile() &&
+                        aetherDeferCaseCheck(raw, lower, idLine)) {
+                        /* judged once the modules are loaded */
+                    } else if (isBuiltin && !lowerIsUser) {
                         char detail[200], hint[200];
                         snprintf(detail, sizeof(detail), "identifier '%.64s' not in scope.", raw);
                         snprintf(hint, sizeof(hint),
@@ -5263,12 +5360,24 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     setLeft(notNode, cond);
     setTypeAST(notNode, TYPE_BOOLEAN);
 
-    /* writeln(stderr, "[CON-001] Aether @KIND failed in FN") */
+    /* "[CON-001] Aether @KIND failed in FN", then a hint line saying which side
+     * broke it: a record under --diagnostics-json had none. */
+    const char *fnShown = fnName ? fnName : "";
+    bool isPre = kind && strcmp(kind, "pre") == 0;
+    char hintText[256];
+    if (isPre)
+        snprintf(hintText, sizeof(hintText),
+                 "\nhint: a call passed %s an argument its @pre rejects: check it before the "
+                 "call, or fix the contract.", fnShown);
+    else
+        snprintf(hintText, sizeof(hintText),
+                 "\nhint: %s computed a result its @post rejects: fix the body, or the "
+                 "contract.", fnShown);
     size_t mlen = strlen("[CON-001] Aether @") + strlen(kind ? kind : "") +
-                  strlen(" failed in ") + strlen(fnName ? fnName : "") + 1;
+                  strlen(" failed in ") + strlen(fnShown) + strlen(hintText) + 1;
     char *msg = (char *)malloc(mlen);
     if (!msg) { freeAST(notNode); p->hadError = true; return NULL; }
-    snprintf(msg, mlen, "[CON-001] Aether @%s failed in %s", kind ? kind : "", fnName ? fnName : "");
+    snprintf(msg, mlen, "[CON-001] Aether @%s failed in %s%s", kind ? kind : "", fnShown, hintText);
     Token *strTok = (Token *)malloc(sizeof(Token));
     if (!strTok) { free(msg); freeAST(notNode); p->hadError = true; return NULL; }
     strTok->type = TOKEN_STRING_CONST;
@@ -5281,31 +5390,20 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     AST *strNode = newASTNode(AST_STRING, strTok);
     strNode->i_val = (int)strlen(msg);
     setTypeAST(strNode, TYPE_STRING);
-    /* The VM's global `stderr` file (insertStandardStreamSymbols); a TYPE_FILE
-     * first child makes the write target it. */
-    Token *errTok = newToken(TOKEN_IDENTIFIER, "stderr", line, 0);
-    AST *errNode = newASTNode(AST_VARIABLE, errTok);
-    setTypeAST(errNode, TYPE_FILE);
-    AST *writelnNode = newASTNode(AST_WRITELN, NULL);
-    addChild(writelnNode, errNode);
-    addChild(writelnNode, strNode);
-    setTypeAST(writelnNode, TYPE_VOID);
-
-    /* halt(1) */
-    Token *haltTok = newToken(TOKEN_IDENTIFIER, "halt", line, 0);
-    AST *haltCall = newASTNode(AST_PROCEDURE_CALL, haltTok);
-    Token *oneTok = newToken(TOKEN_INTEGER_CONST, "1", line, 0);
-    AST *oneNode = newASTNode(AST_NUMBER, oneTok);
-    setTypeAST(oneNode, TYPE_INT64);
-    addChild(haltCall, oneNode);
-    setTypeAST(haltCall, TYPE_VOID);
+    /* aether_guard_stop("[CON-001] ...") stops with a run-time error, so the
+     * failure names its file and line, and a --diagnostics-json record has
+     * them. It was a write to stderr and halt(1), which gave neither (a model
+     * tester, 2026-12-01). */
+    Token *stopTok = newToken(TOKEN_IDENTIFIER, "aether_guard_stop", line, 0);
+    AST *stopCall = newASTNode(AST_PROCEDURE_CALL, stopTok);
+    addChild(stopCall, strNode);
+    setTypeAST(stopCall, TYPE_VOID);
 
     AST *thenBlock = newASTNode(AST_COMPOUND, NULL);
-    addChild(thenBlock, writelnNode);
-    addChild(thenBlock, haltCall);
-    /* The guard's failure path calls writeln/halt: compiler machinery, not
-     * user code. Exempt it from the AST effect/purity checks. (Only the
-     * then-block -- the user's contract expression itself stays checked.) */
+    addChild(thenBlock, stopCall);
+    /* The guard's failure path is compiler machinery, not user code. Exempt
+     * it from the AST effect/purity checks. (Only the then-block -- the
+     * user's contract expression itself stays checked.) */
     aetherAstRegisterSynthesizedSubtree(thenBlock);
 
     AST *ifNode = newASTNode(AST_IF, NULL);
@@ -9535,6 +9633,7 @@ static bool aetherIsModKeyword(const AetherParser *p) {
  * for the single-import, no-alias case Aether emits. */
 static AST *parseUse(AetherParser *p) {
     aetherAdvance(p); /* consume 'use' */
+    if (!reaFrontendIsParsingLibraryFile()) g_aetherEntryHasUse = true;
     char *path = NULL;
     int pathLine = p->current.line;
     if (p->current.type == REA_TOKEN_STRING) {
@@ -10121,6 +10220,10 @@ AST *parseAetherAst(const char *rawSource) {
     /* A module's parse adds its functions, private ones too, to the top-level
      * list; the near-name hints keep the entry file's own list from before. */
     if (reaFrontendIsParsingLibraryFile()) aetherDiagSnapshotProgramFunctions();
+    if (!reaFrontendIsParsingLibraryFile()) {
+        g_aetherEntryHasUse = false;
+        aetherFreeDeferredCaseChecks();
+    }
 
     /* Entry-point rule (D16), empty file: an entry file with nothing but
      * whitespace used to exit 1 with no message at all. A `use`d module file
