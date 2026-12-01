@@ -1,0 +1,5 @@
+// `taskspawn` compiled and stopped with the engine's uncoded "TaskSpawn
+// requires a procedure pointer or closure."; D72 rejects it with its name.
+fn main() -> Void {
+    fx { let h: Int = taskspawn("sleep", "s", 1); println(h); }
+}

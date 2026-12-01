@@ -1,0 +1,2 @@
+an array or a map cannot be a const
+!requires '= value'

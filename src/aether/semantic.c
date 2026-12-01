@@ -3832,6 +3832,68 @@ static void aetherReportArity(const char *display, int minArgs, int maxArgs, int
     aetherReportBuiltinArityError(display, line, detail);
 }
 
+/* An imported module's export may share a builtin's name (`export fn
+ * clamp(x: Int)`), and modules load only after the effects walk, so a call
+ * with the export's arity was judged against the builtin's: `clamp(5)` was
+ * "[BUILT-002] 'clamp' takes 3 arguments" (a model tester, 2026-11-30). In a
+ * program that imports, the check waits until the modules are in
+ * (aetherValidateModuleEffects) and skips a name a module declares. */
+typedef struct {
+    const AST *node;
+    char *canonical;
+    char *display;
+    int line;
+} AetherDeferredArity;
+
+static PSCAL_THREAD_LOCAL AetherDeferredArity *g_aether_deferred_arity = NULL;
+static PSCAL_THREAD_LOCAL size_t g_aether_deferred_arity_count = 0;
+static PSCAL_THREAD_LOCAL size_t g_aether_deferred_arity_cap = 0;
+static PSCAL_THREAD_LOCAL int g_aether_root_has_imports = 0;
+static PSCAL_THREAD_LOCAL int g_aether_arity_deferring = 0;
+
+static int aetherSubtreeHasImport(const AST *n, int depth) {
+    if (!n || depth > 4) return 0;
+    if (n->type == AST_USES_CLAUSE || n->type == AST_IMPORT) return 1;
+    if (aetherSubtreeHasImport(n->left, depth + 1) || aetherSubtreeHasImport(n->right, depth + 1))
+        return 1;
+    for (int i = 0; i < n->child_count; i++)
+        if (aetherSubtreeHasImport(n->children[i], depth + 1)) return 1;
+    return 0;
+}
+
+static void aetherFreeDeferredArity(void) {
+    for (size_t i = 0; i < g_aether_deferred_arity_count; i++) {
+        free(g_aether_deferred_arity[i].canonical);
+        free(g_aether_deferred_arity[i].display);
+    }
+    free(g_aether_deferred_arity);
+    g_aether_deferred_arity = NULL;
+    g_aether_deferred_arity_count = 0;
+    g_aether_deferred_arity_cap = 0;
+}
+
+static void aetherDeferArity(const AST *node, const char *canonical, const char *display,
+                             int line) {
+    if (g_aether_deferred_arity_count == g_aether_deferred_arity_cap) {
+        size_t cap = g_aether_deferred_arity_cap ? g_aether_deferred_arity_cap * 2 : 8;
+        AetherDeferredArity *grown = (AetherDeferredArity *)realloc(
+            g_aether_deferred_arity, cap * sizeof(*grown));
+        if (!grown) return;
+        g_aether_deferred_arity = grown;
+        g_aether_deferred_arity_cap = cap;
+    }
+    AetherDeferredArity *d = &g_aether_deferred_arity[g_aether_deferred_arity_count];
+    d->node = node;
+    d->canonical = strdup(canonical);
+    d->display = display ? strdup(display) : NULL;
+    d->line = line;
+    if (!d->canonical) {
+        free(d->display);
+        return;
+    }
+    g_aether_deferred_arity_count++;
+}
+
 static void aetherCheckBuiltinArity(const AST *node,
                                     const char *canonical,
                                     const char *display,
@@ -3847,6 +3909,10 @@ static void aetherCheckBuiltinArity(const AST *node,
      * receiver in ->left and are resolved by the field/method checker, so a
      * `type` with its own `min` method is not our business either. */
     if (node->left || aetherAstIsTopLevelUserFunction(canonical)) {
+        return;
+    }
+    if (g_aether_arity_deferring && g_aether_root_has_imports) {
+        aetherDeferArity(node, canonical, display, line);
         return;
     }
     len = strlen(canonical);
@@ -3958,7 +4024,7 @@ static void aetherCheckCallNode(const AST *node,
                                 const char *canonical,
                                 int fxDepth,
                                 const char *pureFnName) {
-    char detail[256];
+    char detail[448];
     const char *display;
     int isEffectful;
     int line;
@@ -4015,11 +4081,33 @@ static void aetherCheckCallNode(const AST *node,
             int calleePure = 0;
             if (aetherAstLookupFunctionPurity(canonical, &calleePure)) {
                 if (!calleePure) {
-                    snprintf(detail,
-                             sizeof(detail),
-                             "pure function '%s' cannot call non-pure function '%s'.",
-                             pureFnName,
-                             display);
+                    /* A nested fn (lifted as __aether_<host>_<name>) that
+                     * shadows a top-level fn of the same name: the reader sees
+                     * a @pure `helper` and is told `helper` is not pure (a
+                     * model tester, 2026-12-01). Say which one is meant. */
+                    size_t hostLen = 0;
+                    const char *nestedHost = NULL;
+                    if (display && strncmp(canonical, "__aether_", 9) == 0 &&
+                        aetherAstIsTopLevelUserFunction(display)) {
+                        size_t cl = strlen(canonical), dl = strlen(display);
+                        if (cl > 9 + dl + 1 && canonical[cl - dl - 1] == '_' &&
+                            strcmp(canonical + cl - dl, display) == 0) {
+                            nestedHost = canonical + 9;
+                            hostLen = cl - dl - 1 - 9;
+                        }
+                    }
+                    if (nestedHost)
+                        snprintf(detail, sizeof(detail),
+                                 "pure function '%s' cannot call non-pure function '%s': this "
+                                 "'%s' is the nested fn declared inside '%.*s', which shadows the "
+                                 "top-level '%s'. Mark the nested fn @pure, or rename it.",
+                                 pureFnName, display, display, (int)hostLen, nestedHost, display);
+                    else
+                        snprintf(detail,
+                                 sizeof(detail),
+                                 "pure function '%s' cannot call non-pure function '%s'.",
+                                 pureFnName,
+                                 display);
                     reportAetherError("purity", line, detail);
                 }
             } else if (g_aether_defer_unknown_callees) {
@@ -4158,8 +4246,12 @@ static void aetherWalkEffectsAndPurity(const AST *node, int fxDepth, const char 
 
 static void aetherValidateEffectsAndPurity(const AST *root) {
     aetherFreeDeferredPurityCalls();
+    aetherFreeDeferredArity();
+    g_aether_root_has_imports = aetherSubtreeHasImport(root, 0);
     g_aether_defer_unknown_callees = 1;
+    g_aether_arity_deferring = 1;
     aetherWalkEffectsAndPurity(root, 0, NULL);
+    g_aether_arity_deferring = 0;
     g_aether_defer_unknown_callees = 0;
 }
 
@@ -4194,6 +4286,14 @@ static void aetherValidateModuleEffects(const AST *root) {
         }
     }
     aetherFreeDeferredPurityCalls();
+    /* The arity checks that waited for the modules: a name a module declares
+     * is that module's function, judged by rea against its own signature. */
+    for (size_t i = 0; i < g_aether_deferred_arity_count; i++) {
+        const AetherDeferredArity *d = &g_aether_deferred_arity[i];
+        if (aetherAstLookupFunctionPurity(d->canonical, NULL)) continue;
+        aetherCheckBuiltinArity(d->node, d->canonical, d->display, d->line);
+    }
+    aetherFreeDeferredArity();
 }
 
 /* NARROW-001 (warning): a Real-valued expression stored into an Int target.
@@ -5712,6 +5812,18 @@ static void aetherReportUnknownType(const AST *node, const char *ctx) {
     }
     snprintf(key, sizeof(key), "%d|%s|%s", aetherAstNodeLine(node), name, ctx ? ctx : "");
     if (!aetherMarkTypeReported(key)) {
+        return;
+    }
+    /* `let t = pairOf(3);` with pairOf exported from a module: a tuple's
+     * record type is made per file, so the importer met '(Int, Int)' as an
+     * unknown type (a model tester, 2026-11-30). */
+    if (name[0] == '(') {
+        snprintf(detail, sizeof(detail),
+                 "%s takes the tuple type %s from another module, and a tuple does not cross "
+                 "`use`: each file makes its own tuple types. Have the module export a `type` "
+                 "(a record) and return that, or read the tuple inside the module.",
+                 ctx, name);
+        reportAetherErrorCoded("TUP-001", "tuple", aetherAstNodeLine(node), detail);
         return;
     }
     suggestion = aetherSuggestedTypeName(name);

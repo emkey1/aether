@@ -1,0 +1,8 @@
+// A tuple from another module: each file makes its own tuple types, so the
+// importer met '(Int, Int)' as an unknown type (TYPE-002). It is TUP-001 now,
+// with the way round it.
+use "builtin_named_tools";
+fn main() -> Void {
+    let t = pairOf(3);
+    fx { println(t.0); }
+}

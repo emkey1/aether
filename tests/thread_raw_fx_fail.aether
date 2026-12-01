@@ -1,6 +1,7 @@
-// The raw thread builtins are effects like their task_* / thread_* aliases:
-// threadpoolsubmit() outside fx must be FX-001. Regression: only the alias
-// spellings were classified, so the raw name compiled outside fx.
+// The raw thread builtins were effects like their task_* / thread_* aliases:
+// threadpoolsubmit() outside fx was FX-001 (only the alias spellings had been
+// classified, so the raw name compiled outside fx). Since 2026-12-01-2 the
+// run-together spelling is rejected first, by D72: write task_queue(...).
 fn main() -> Void {
     let t: Int = threadpoolsubmit("delay", 1);
     fx { println("job ", t); }

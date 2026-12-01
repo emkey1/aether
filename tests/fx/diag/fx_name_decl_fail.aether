@@ -1,0 +1,5 @@
+// `fx main() -> Void {`, a function written with fx for fn, drew "[SYN-001]
+// missing operator or `=` between `)` and `->`" (a model tester, 2026-11-30).
+fx main() -> Void {
+    println("hi");
+}

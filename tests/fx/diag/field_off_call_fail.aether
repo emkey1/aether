@@ -1,0 +1,12 @@
+// A field read straight off `new T()` drew the backend's uncoded "Unknown
+// field", off a call a false SCOPE-001 (a model tester, 2026-12-01).
+type Counter {
+    n: Int = 0;
+    tag: Text = "none";
+    fn self_() -> Counter { ret self; }
+}
+fn make() -> Counter { ret new Counter(); }
+fn main() -> Void {
+    let c: Counter = new Counter();
+    fx { println(new Counter().tag, make().n, c.self_().tag); }
+}

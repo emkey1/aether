@@ -124,6 +124,21 @@ static const AetherRemovedBuiltin kAetherRemovedBuiltins[] = {
     { "sqlitechanges", "write `sqlite_changes(...)`: builtin names are snake_case (D72)" },
     { "sqlitelastinsertrowid", "write `sqlite_last_insert_rowid(...)`: builtin names are snake_case (D72)" },
     { "sqliteerrmsg", "write `sqlite_errmsg(...)`: builtin names are snake_case (D72)" },
+    /* The task family's engine spellings. builtins_json lists them, and
+     * `taskspawn(...)` compiled and stopped with the engine's uncoded
+     * "TaskSpawn requires a procedure pointer or closure." (a model tester,
+     * 2026-12-01). */
+    { "taskspawn", "write `task_spawn(...)`: builtin names are snake_case (D72)" },
+    { "taskcancel", "write `task_cancel(...)`: builtin names are snake_case (D72)" },
+    { "threadcancel", "write `task_cancel(...)`: builtin names are snake_case (D72)" },
+    { "threadgetresult", "write `task_result(...)`: builtin names are snake_case (D72)" },
+    { "threadgetstatus", "write `task_status(...)`: builtin names are snake_case (D72)" },
+    { "threadlookup", "write `task_lookup(...)`: builtin names are snake_case (D72)" },
+    { "threadpause", "write `task_pause(...)`: builtin names are snake_case (D72)" },
+    { "threadpoolsubmit", "write `task_queue(...)`: builtin names are snake_case (D72)" },
+    { "threadresume", "write `task_resume(...)`: builtin names are snake_case (D72)" },
+    { "threadsetname", "write `task_set_name(...)`: builtin names are snake_case (D72)" },
+    { "threadstats", "write `task_stats()`: builtin names are snake_case (D72)" },
     { "mstreamcreate", "write `mstream_new()`" },
     { "mstreamfromstring", "write `mstream_from_text(t)`" },
     { "mstreambuffer", "write `mstream_text(ms)`" },

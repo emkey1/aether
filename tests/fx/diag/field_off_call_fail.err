@@ -1,0 +1,5 @@
+a field cannot be read straight off `new Counter(...)`
+a field cannot be read straight off a call: `make(...).n`
+`c.self_(...).tag`
+!Unknown field
+!not in scope

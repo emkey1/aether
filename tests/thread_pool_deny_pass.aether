@@ -1,12 +1,14 @@
 // Runs a network builtin on the thread pool. Without a policy it prints the
 // lookup; run.sh runs it only under --deny net, which must stop the job
 // before it is queued. Regression: a builtin handed to a thread skipped the
-// sandbox, so this printed 127.0.0.1 under --deny net,proc.
+// sandbox, so this printed 127.0.0.1 under --deny net,proc. Written with
+// task_queue since 2026-12-01-2, when the raw threadpoolsubmit spelling became
+// a D72 rejection; task_queue reaches the same pool path.
 fn main() -> Void {
     fx {
-        let t: Int = threadpoolsubmit("dnslookup", "localhost");
-        waitforthread(t);
-        let r: Text = threadgetresult(t, true);
+        let t: Int = task_queue("dns_lookup", "pool", "localhost");
+        task_wait(t);
+        let r: Text = task_result(t, true);
         println("pool=", r);
     }
     ret;

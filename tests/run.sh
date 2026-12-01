@@ -2743,16 +2743,18 @@ if ! grep -qF "[AETH-RUNTIME-DENIED] socket_create is denied by --deny net in th
     exit 1
 fi
 
-# A builtin handed to a thread is sandboxed too. The raw thread builtins are
-# effects like their task_*/thread_* aliases (FX-001 outside fx), and --deny
-# net stops a dnslookup queued on the pool or spawned as a task before it
-# runs; both used to print the lookup under --deny net,proc.
+# A builtin handed to a thread is sandboxed too. The raw thread builtins were
+# effects like their task_*/thread_* aliases (FX-001 outside fx); since
+# 2026-12-01-2 the run-together spelling is D72's (`write task_queue(...)`), so
+# it never reaches the effect check. --deny net stops a dnslookup queued on the
+# pool or spawned as a task before it runs; both used to print the lookup
+# under --deny net,proc.
 if "$AETHER_BIN" --no-cache "$THREAD_RAW_FX_FAIL_FIXTURE" >$OUT/aether_thread_raw_fx_fail.out 2>&1; then
-    echo "expected threadpoolsubmit fx failure but program succeeded" >&2
+    echo "expected threadpoolsubmit failure but program succeeded" >&2
     exit 1
 fi
-if ! grep -q "\[FX-001\].*call to 'threadpoolsubmit' requires an fx block" $OUT/aether_thread_raw_fx_fail.out; then
-    echo "missing threadpoolsubmit FX-001 failure message" >&2
+if ! grep -q "write \`task_queue(...)\`: builtin names are snake_case (D72)" $OUT/aether_thread_raw_fx_fail.out; then
+    echo "missing threadpoolsubmit D72 failure message" >&2
     cat $OUT/aether_thread_raw_fx_fail.out >&2
     exit 1
 fi

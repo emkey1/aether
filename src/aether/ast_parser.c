@@ -2534,6 +2534,8 @@ static AST *parseStringLiteral(AetherParser *p) {
     return node;
 }
 
+static bool aetherReportDoubleColon(AetherParser *p);
+
 /* Parse one expression optionally followed by Pascal-style write formatting
  * specifiers `:width[:precision]`, mirroring rea parseWriteArgument: the result
  * is wrapped in AST_FORMATTED_EXPR(token=STRING "width,prec", left=expr). Only
@@ -2544,6 +2546,7 @@ static AST *parseWriteArg(AetherParser *p) {
     AST *expr = parseExpr(p);
     if (!expr) return NULL;
     if (p->current.type != REA_TOKEN_COLON) return expr;
+    if (aetherReportDoubleColon(p)) return expr;
     aetherAdvance(p); /* consume ':' */
     if (p->current.type != REA_TOKEN_NUMBER) {
         /* The ':' has been consumed; silently returning here used to leave the
@@ -3241,6 +3244,50 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             setTypeAST(call, TYPE_UNKNOWN);
             node = call;
         } else {
+            /* A field read straight off `new T()` or a function call: the
+             * backend said "L6: Compiler error: Unknown field 'tag'." for the
+             * first, with no file or code, and rea "[SCOPE-001] identifier
+             * 'tag' not in scope." for the second, though the field exists (a
+             * model tester, 2026-12-01). Bind it first, as for a tuple. */
+            /* An `aether_*` call is the parser's own lowering (`m["k"].f` reads
+             * through aether_map_get), which aetherMapHoistFieldReceivers binds. */
+            bool loweredCall = node->type == AST_PROCEDURE_CALL && node->token &&
+                               node->token->value &&
+                               strncmp(node->token->value, "aether_", 7) == 0;
+            if (!p->detachedText && !loweredCall &&
+                (node->type == AST_NEW || node->type == AST_PROCEDURE_CALL)) {
+                const char *fname = nameTok && nameTok->value ? nameTok->value : "field";
+                char msg[320], hint[320];
+                if (node->type == AST_NEW) {
+                    const char *tname = node->token && node->token->value ? node->token->value : "T";
+                    snprintf(msg, sizeof(msg),
+                             "a field cannot be read straight off `new %s(...)`: `.%s` needs a "
+                             "named record.",
+                             tname, fname);
+                    snprintf(hint, sizeof(hint),
+                             "bind it first: `let r: %s = new %s(); r.%s`.", tname, tname, fname);
+                } else {
+                    const char *cname = node->token && node->token->value ? node->token->value : "f";
+                    char shown[160];
+                    /* A method call carries `Type.method`; show `recv.method`. */
+                    if (node->left && node->left->type == AST_VARIABLE && node->left->token &&
+                        node->left->token->value) {
+                        const char *dot = strrchr(cname, '.');
+                        snprintf(shown, sizeof(shown), "%s.%s", node->left->token->value,
+                                 dot ? dot + 1 : cname);
+                        cname = shown;
+                    }
+                    snprintf(msg, sizeof(msg),
+                             "a field cannot be read straight off a call: `%s(...).%s` needs the "
+                             "record in a variable first.",
+                             cname, fname);
+                    snprintf(hint, sizeof(hint),
+                             "bind it first: `let r = %s(...); r.%s`.", cname, fname);
+                }
+                reportAetherAstErrorWithCode(nameTok ? nameTok->line : p->current.line,
+                                             "FIELD-002", msg, hint);
+                p->hadError = true;
+            }
             /* field access recv.field -> AST_FIELD_ACCESS(token=field, left=base,
              * right=AST_VARIABLE(field)). */
             AST *fieldVar = newASTNode(AST_VARIABLE, nameTok);
@@ -6269,12 +6316,39 @@ static bool aetherCurrentIsStatementWord(const AetherParser *p) {
            p->current.type == REA_TOKEN_CONTINUE;
 }
 
+/* `LinkStore::add(...)`: C++/Rust module qualification. It drew "missing
+ * operator or `=` between `LinkStore` and `:`", or inside println "expected a
+ * number after ':' in print format spec" (a model tester, 2026-12-01).
+ * Called with the first ':' as the current token. */
+static bool aetherReportDoubleColon(AetherParser *p) {
+    if (p->current.type != REA_TOKEN_COLON || p->forwardScan || p->hadError) return false;
+    if (aetherPeekToken(p).type != REA_TOKEN_COLON) return false;
+    char prevText[48];
+    snprintf(prevText, sizeof(prevText), "%.*s", p->prevLength > 40 ? 40 : p->prevLength,
+             p->prevStart ? p->prevStart : "");
+    ReaToken after = aetherPeekTokenAt(p, 2);
+    char member[48];
+    snprintf(member, sizeof(member), "%.*s", after.length > 40 ? 40 : (int)after.length,
+             after.start ? after.start : "name");
+    char detail[256], hint[256];
+    snprintf(detail, sizeof(detail), "`%s::%s` is not Aether syntax: `::` does not qualify a name.",
+             prevText, member);
+    snprintf(hint, sizeof(hint),
+             "call a module's export by its name, `%s(...)`, or qualify it with a dot, "
+             "`%s.%s(...)`.",
+             member, prevText, member);
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+    p->hadError = true;
+    return true;
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
      * not a juxtaposition the author wrote: report nothing more. */
     if (aetherExperiment()->tail != AETHER_TAIL_REJECT || p->forwardScan || p->hadError)
         return false;
+    if (aetherReportDoubleColon(p)) return true;
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
@@ -6591,15 +6665,46 @@ static AST *parseStatementInner(AetherParser *p) {
         }
         /* `fx fn main()`: fx read as a function modifier. As a no-op statement it
          * drew ENTRY-001 ("top-level statements") at the top level, or nothing
-         * inside a body. */
-        if ((isAetherKeyword(&p->current, "fn") || isAetherKeyword(&p->current, "export")) &&
+         * inside a body. `fx main() -> Void {`, the same mistake without `fn`,
+         * read `main()` as a call and drew "[SYN-001] missing operator or `=`
+         * between `)` and `->`" (a model tester, 2026-11-30): a name, its
+         * parenthesised list and then `->` or `{` is a declaration. */
+        bool fxDeclShape = false;
+        if (!p->detachedText && aetherTokenIsIdentifierLike(&p->current) &&
+            aetherPeekToken(p).type == REA_TOKEN_LEFT_PAREN) {
+            AetherParseMark mark = aetherMarkSave(p);
+            aetherAdvance(p); /* the name */
+            int depth = 0;
+            while (p->current.type != REA_TOKEN_EOF) {
+                if (p->current.type == REA_TOKEN_LEFT_PAREN) depth++;
+                else if (p->current.type == REA_TOKEN_RIGHT_PAREN && --depth == 0) break;
+                aetherAdvance(p);
+            }
+            if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
+                aetherAdvance(p);
+                fxDeclShape = p->current.type == REA_TOKEN_ARROW ||
+                              p->current.type == REA_TOKEN_LEFT_BRACE;
+            }
+            aetherMarkRestore(p, &mark);
+        }
+        if ((isAetherKeyword(&p->current, "fn") || isAetherKeyword(&p->current, "export") ||
+             fxDeclShape) &&
             !p->detachedText) {
-            reportAetherAstErrorWithCode(fxLine, "FX-001",
-                                         "`fx` opens a block, it does not mark a function: `fx fn` "
-                                         "is not Aether syntax.",
-                                         "drop `fx` before `fn` and put the effectful calls in an "
-                                         "`fx { ... }` block inside the body: `fn main() -> Void { "
-                                         "fx { println(...); } ret; }`.");
+            if (fxDeclShape)
+                reportAetherAstErrorWithCode(fxLine, "FX-001",
+                                             "`fx` opens a block, it does not mark a function: a "
+                                             "function is declared with `fn`, and `fx NAME(...)` is "
+                                             "not Aether syntax.",
+                                             "write `fn` in place of `fx` and put the effectful "
+                                             "calls in an `fx { ... }` block inside the body: `fn "
+                                             "main() -> Void { fx { println(...); } ret; }`.");
+            else
+                reportAetherAstErrorWithCode(fxLine, "FX-001",
+                                             "`fx` opens a block, it does not mark a function: `fx fn` "
+                                             "is not Aether syntax.",
+                                             "drop `fx` before `fn` and put the effectful calls in an "
+                                             "`fx { ... }` block inside the body: `fn main() -> Void { "
+                                             "fx { println(...); } ret; }`.");
             p->hadError = true;
             return NULL;
         }
@@ -8868,6 +8973,24 @@ static AST *parseConstDecl(AetherParser *p) {
         }
         typeNode = buildTypeNode(p->current.start, p->current.length, p->current.line, &vtype);
         aetherAdvance(p); /* consume type name */
+        /* `const TAGS: Text[] = [...]` and `const M: Map[Text, Int] = {...}`:
+         * a const's type is one word, so the `[` after it drew "const
+         * declaration requires '= value'" although the value was there (a
+         * model tester, 2026-12-01). */
+        if (p->current.type == REA_TOKEN_LEFT_BRACKET ||
+            (declaredTypeName && strcmp(declaredTypeName, "Map") == 0)) {
+            reportAetherAstErrorWithCode(
+                p->current.line, "SYN-001",
+                "a const holds one Int, Real, Text or Bool value: an array or a map cannot be a "
+                "const.",
+                "declare it with a top-level `let`: `let TAGS: Text[] = [\"a\", \"b\"];` or `let "
+                "M: Map[Text, Int] = {\"a\": 1};`.");
+            p->hadError = true;
+            freeToken(nameTok);
+            if (typeNode) freeAST(typeNode);
+            free(declaredTypeName);
+            return NULL;
+        }
     }
 
     if (p->current.type != REA_TOKEN_EQUAL) {
@@ -9577,6 +9700,15 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
             } else {
                 lineStart = lineEnd; /* column 0: the first pass's */
             }
+        }
+        /* An `export fn` line in a `mod` is the same declaration: skipping only
+         * `fn ` lines left an exported tuple-return fn unregistered, so its
+         * `ret (a, b);` parsed as a parenthesised expression and the module
+         * failed with SYN-001 (a model tester, 2026-11-30). */
+        if (lineEnd - lineStart > 7 && strncmp(lineStart, "export", 6) == 0 &&
+            (lineStart[6] == ' ' || lineStart[6] == '\t')) {
+            lineStart += 6;
+            while (lineStart < lineEnd && (*lineStart == ' ' || *lineStart == '\t')) lineStart++;
         }
         /* Only column-0 `fn ` lines (no leading whitespace), or in the second
          * pass the indented ones. */

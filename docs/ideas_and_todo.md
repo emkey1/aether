@@ -3881,7 +3881,10 @@ The tester's first line on dev `5e14a6f` was `fx main() -> Void { ... }`, and it
 tightened. It has not. Every release build from 1.0-beta2 to 1.01, and a build from 2026-10-17, rejects it. The
 message is the problem, and the owner decides.
 
-### `fx main()` without `fn` is told it is missing an operator — *open*
+### `fx main()` without `fn` is told it is missing an operator — *fixed 2026-12-01-2*
+
+**Fixed** (the declaration): `fx NAME(...) ->` or `{` is the FX-001 that `fx fn` gets, with `fn` as the fix
+(`tests/fx/diag/fx_name_decl_fail`). The braceless `fx println(...)` hint is still open.
 
 `fx` is a block, not a function modifier. The three ways of writing it as one get different messages:
 - **`fx fn main() -> Void {`** gets the precise one: `[FX-001] ... fx opens a block, it does not mark a function`,
@@ -3923,7 +3926,11 @@ The tester ran an adversarial pass over modules on dev `5e14a6f`. By its report,
 Three of its four findings were reproduced, two of them wider than reported. The fourth is a limit of the tester's
 runner. The owner decides.
 
-### A module export named like a builtin is checked against the builtin's arguments — *open*
+### A module export named like a builtin is checked against the builtin's arguments — *fixed 2026-12-01-2*
+
+**Fixed:** in a program that imports, the builtin arity check waits until the modules are in and skips a name a module
+declares (`tests/fx/imports/export_named_like_builtin_pass`). The case-only clash of the first round (`Sqrt`,
+SCOPE-001) is a different path and still open.
 
 With `mod Util { export fn clamp(x: Int) -> Int { ... } }` and `use "util";`:
 - **`clamp(5)` fails:** `[BUILT-002] 'clamp' takes 3 arguments, but 1 was given.`
@@ -3936,7 +3943,11 @@ ones. It belongs with the first round's open entry, an export named like a built
 break the guide's "after import, exported constants and helpers may be called directly". The fix makes valid
 programs compile, so D75 allows it, with `VERSION` and fixtures under `tests/fx/imports`.
 
-### An exported tuple-return function does not parse inside `mod`, and tuples do not cross `use` — *open*
+### An exported tuple-return fn does not parse in `mod`; tuples do not cross `use` — *parse fixed 2026-12-01-2*
+
+**Fixed** (the parse): the tuple pre-pass reads `export fn` lines. A tuple from another module is now TUP-001 "a tuple
+does not cross `use`" instead of TYPE-002 (`tests/fx/imports/tuple_across_use_fail`); making tuples cross `use` is
+still the owner's call.
 
 - **Inside `mod`:** `export fn pairOf(n: Int) -> (Int, Int) { ret (n, n); }` is `[SYN-001] expected ')' to close
   parenthesized expression` at the `ret`. The module then fails to compile, so its names are missing in the
@@ -4004,6 +4015,9 @@ the socket family check a code of its own. It changes diagnostics only, so D75 a
 `tests/fx/builtins`. There is no `try_task_wait`, so a program can only validate a handle itself.
 
 ### `builtins_json()` lists names twice, and names that stop when called — *open*
+
+**Partly fixed in 2026-12-01-2:** the eleven run-together task and thread names are D72 rejections now
+(`tests/fx/diag/task_runtogether_fail`). The duplicates and the plumbing names are still open.
 
 The full guide calls `builtins_json()` "a JSON array with one object per Aether-visible builtin". On this build it
 has 476 objects with 469 names:
@@ -4184,7 +4198,10 @@ names are filled in lazily. A fresh `new T()` carries none, and the first method
 named `__vtable` on one side and an unnamed slot on the other and returned unequal. A slot is now hidden when either
 side names it so. Fixture `tests/fx/basic/record_eq_after_method_pass`.
 
-### A field read off `new T()` or off a call fails with the wrong error — *open*
+### A field read off `new T()` or off a call fails with the wrong error — *fixed 2026-12-01-2*
+
+**Fixed** as a diagnostic: FIELD-002 with a bind-first hint, for `new T()`, a call and a method call
+(`tests/fx/diag/field_off_call_fail`). Making the chained read compile is still the owner's call.
 
 With `type Counter { n: Int = 0; tag: Text = "none"; }`:
 - **`println(new Counter().tag)` and `let x: Int = new Counter().n;`:** the backend's own `L6: Compiler error:
@@ -4219,7 +4236,10 @@ Under `--diagnostics-json`, a failed task loses even its uncoded line. `task_spa
 `sleep requires an integer argument.` on the command line, but nothing in JSON mode. The run ends with status 0, so
 the capture that the eleventh round's first entry describes is never converted.
 
-### `Module::name` gets a misleading error, and the guide never shows `Module.name` — *open*
+### `Module::name` gets a misleading error, and the guide never shows `Module.name` — *message fixed 2026-12-01-2*
+
+**Fixed** (the message): SYN-001 naming the dot form and the bare call (`tests/fx/imports/double_colon_fail`). The
+sentence in the Modules section is still open.
 
 From the owner's session with the tester: `LinkStore::add(...)` failed with "missing operator or = between LinkStore
 and :". Inside `println` the same call is `[SYN-001] expected a number after ':' in print format spec.`, with a hint
@@ -4325,7 +4345,10 @@ leaves `a` alone, as the guide says), but a copied array of records holds the sa
 "arrays are value-copied ... records are pointer-backed", but the guide never says it for an array whose elements
 are records, and a model can expect a full copy. The fix is a sentence in the guide's array section.
 
-### A nested function that shadows a top-level one gets a confusing ANN-001 — *open*
+### A nested function that shadows a top-level one gets a confusing ANN-001 — *fixed 2026-12-01-2*
+
+**Fixed:** the ANN-001 says the nested fn declared inside the host shadows the top-level one
+(`tests/fx/names/nested_shadow_pure_fail`).
 
 With a top-level `@pure fn helper()` and a nested `fn helper()` inside `@pure fn usesHelper()`, the call resolves to
 the nested function. That is right: without `@pure` the program prints 2 for the nested call and 1 for the top-level
@@ -4489,3 +4512,90 @@ arithmetic on a Bool (`true + true` printed 2). Fixture `tests/fx/diag/bool_oper
   - `= {}` as a field default (FIELD-003);
   - a parameter named like a top-level `let` (NAME-001, naming both);
   - `toon(...)` for `toon_parse` (SCOPE-001, with no suggestion).
+
+## The same tester's fifteenth round — 2026-12-01
+
+Run on dev `a61ca66`, in the conversation where Claude Code asks the tester for rounds. It covered implicit
+conversions everywhere a value flows, performance cliffs and the time builtins. Its conversion findings were fixed the same day
+in `2026-12-01-1`: a Real stored into a `Map[Text, Int]` (kept unchanged, so Real arithmetic followed), a Real in an
+Int tuple slot or a field initializer, and `1 < true`, `true && 1` and `true + true`. One entry is open.
+
+### Text built by `+` in a loop is quadratic — *open*
+
+| Loop | Time |
+|---|---|
+| `s = s + "x"` 100,000 / 200,000 / 400,000 times | 158 / 590 / 2,446 ms |
+| `xs = xs + [i]` 100,000 / 1,000,000 times | 31 / 312 ms |
+| `join(parts, "")` over 100,000 pieces | 57 ms |
+
+Each doubling of the Text loop costs four times as long, while array append is amortised linear and `join` is
+linear. The guide teaches `xs = xs + [v]` for arrays and says nothing about building a long Text, so a model writes
+the `+` loop. The fix is a guide line, "collect the pieces in an array and `join` them", or an engine change that
+makes `s = s + t` append in place. The guide line is wording; the engine change is the owner's call.
+
+### Checked and not taken
+
+- **As documented, by the tester's report:** a 100,000-key Map in 48 ms; `sorted` and `sorted_desc` on 100,000
+  elements in under 10 ms, reverse-sorted input included; `clock_ms` moves forward across `sleep`; `sleep(0)` is
+  instant; `now_text` is `YYYY-MM-DD HH:MM:SS`.
+- **`sleep(10)` a hundred times took 1,297 ms,** about 3 ms over per call; `sleep(100)` overshot by 6 ms. That is the
+  host's timer granularity, not drift.
+- **The tester's own slip:** `sorted_by_desc` on an `Int[]` drew FIELD-002 with the right fix.
+
+## The same tester's sixteenth round — 2026-12-01
+
+It began on `a61ca66` and moved to `5d23c1b` (`2026-12-01-1`) mid-round, when the first fix batch shipped. On the new
+build the tester re-ran its own cases: all seven fixes behaved as intended, and a regression battery of legal
+programs (map value types, Int/Real arithmetic and comparison, Text branches, tuples of three types, record
+methods) compiled and printed the right values. It then covered SQLite in depth, MStream, globals and consts. The
+const finding below was fixed in `2026-12-01-2`; four entries are open.
+
+### `const` with an array or a map type is told it lacks `= value` — *fixed 2026-12-01-2*
+
+`const TAGS: Text[] = ["a", "b"];` and `const M: Map[Text, Int] = {"a": 1};` both drew `[SYN-001] const declaration
+requires '= value'.` The const parser reads a one-word type, so the `[` after `Text` ended the declaration. A const
+holds one Int, Real, Text or Bool; the message now says so, with a top-level `let` as the fix
+(`tests/fx/diag/const_collection_fail`).
+
+### Only the first three duplicate names in a scope get NAME-001 — *open*
+
+Eight `let _: Int = f();` lines in one scope draw NAME-001 for the second, third and fourth only, in both output
+forms; the other four are not reported. Eight TYPE-001s in one program are all reported. A model fixes three, compiles
+again and meets more. The tester also suggests a guide line: `_` is an ordinary name, not a discard.
+
+### `mstream_text` stops at a NUL byte — *open*
+
+A stream of `a b NUL c d` has `mstream_length` 5, and `mstream_text` returns `"ab"`; a stream starting with a NUL
+gives `""`. The bytes are all there (`mstream_save` and `mstream_load` keep all five), so only the extraction loses
+them, with no message. A Text cannot hold a NUL (a literal's `\0` ends it, as documented), so the fix is a coded stop
+naming the byte's offset, or a documented truncation; the owner decides which. (The tester's first report that
+`mstream_text` misreads UTF-8 came from its own source literal; `mstream_from_text("héllo")` round-trips.)
+
+### A failed `sqlite_bind_*` stops the program, uncoded — *open*
+
+`sqlite_step` returns its code (19 for a constraint) and the program carries on, as the guide's SQLite section
+describes. A bind that fails stops the program instead: `sqlite_bind_int failed (21).` for a bind on an un-reset
+statement, and `sqlite_bind_int failed (25).` for an index the statement does not have, each with no code and no
+chance to read `sqlite_errmsg`. The fix is to return the code like `sqlite_step`, or to keep the stop and give it a
+code and the SQLite message; the first changes what such programs do, so the owner decides.
+
+### Two SQLite and MStream guide gaps — *open*
+
+- **`sqlite_finalize` returns the last error code:** 19 after a step that failed on a UNIQUE or NOT NULL constraint.
+  That is SQLite's own behaviour, but a program that treats a nonzero finalize as a failure is misled.
+- **A freed MStream** used again stops with `mstream_length expects an MStream (from mstream_new()).`; the value is
+  an MStream, freed. Freeing one twice is tolerated silently. The message could say "freed".
+
+### Checked and not taken
+
+- **Globals and consts, 8 of 8:** a top-level `let` written by a function and read back, a function reading a global
+  declared below it, a nested fn reading globals, a top-level array and map written by index, and a `const` read.
+  PAR-001 names a global that two branches write, with no false positive for two different globals.
+- **SQLite, as documented:** NULL columns (`sqlite_column_type` "NULL", read as `0`, `""` or `0.0`), UNIQUE and
+  NOT NULL through `sqlite_step` (19, with the constraint in `sqlite_errmsg`), BEGIN, COMMIT and ROLLBACK, the `try_`
+  forms, Real or Text bound into an Int column (SQLite's affinity), and `sqlite_reset` with `sqlite_clear_bindings`
+  for reuse.
+- **MStream, as documented:** an empty stream, `mstream_write_byte(321)` masked to `A`, an ASCII save and load,
+  `mstream_load` of a missing file stopping (uncoded, with that family).
+- **The tester's own slips** drew the right errors: `let _` twice (NAME-001), `sqlite_*` outside `fx` (all 29 FX-001s
+  listed), `let f: Void = mstream_free(ms)` (SYN-001, though it names the engine's `mstreamfree`).

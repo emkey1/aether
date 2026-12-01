@@ -1,0 +1,6 @@
+// `LinkStore::add` is C++/Rust qualification. It drew "missing operator or `=`"
+// or, inside println, "expected a number after ':' in print format spec".
+use "builtin_named_tools";
+fn main() -> Void {
+    fx { println(BuiltinNamedTools::clamp(1)); }
+}

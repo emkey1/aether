@@ -1,0 +1,12 @@
+// A nested fn named like a top-level @pure fn shadows it; ANN-001 named
+// 'helper' while the reader saw a @pure helper (a model tester, 2026-12-01).
+@pure
+fn helper() -> Int { ret 1; }
+@pure
+fn usesHelper() -> Int {
+    fn helper() -> Int { ret 2; }
+    ret helper();
+}
+fn main() -> Void {
+    fx { println(usesHelper()); }
+}

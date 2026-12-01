@@ -1,0 +1,6 @@
+// A const's type is one word, so `const TAGS: Text[] = [...]` drew "const
+// declaration requires '= value'" although the value was there.
+const TAGS: Text[] = ["a", "b"];
+fn main() -> Void {
+    fx { println(1); }
+}

@@ -1,0 +1,1 @@
+this 'helper' is the nested fn declared inside 'usesHelper', which shadows the top-level 'helper'

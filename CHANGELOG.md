@@ -15,6 +15,49 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-2
+
+Front-end fixes on `1.02-dev`; not a release. More of the model tester's
+findings (`docs/ideas_and_todo.md`, the eighth to thirteenth rounds and the
+ones after them).
+
+- **Now compile, where they failed before:**
+  - **An import's export named like a builtin, with its own arguments.**
+    `export fn clamp(x: Int)` called as `clamp(5)` was judged against the
+    builtin `clamp(x, lo, hi)`: "[BUILT-002] 'clamp' takes 3 arguments". Modules
+    load after the arity check, so in a program that imports, the check now
+    waits for them and skips a name a module declares.
+  - **An exported tuple-return function inside `mod`.** The pre-pass that
+    registers tuple signatures read only lines starting `fn `, so `export fn
+    pairOf(...) -> (Int, Int)` failed at its `ret (a, b)` with SYN-001 and took
+    the module down.
+- **Now rejected, by D72, where they compiled and then stopped:** the
+  run-together task and thread spellings (`taskspawn`, `threadpoolsubmit`,
+  `threadgetresult` and eight more). `taskspawn` stopped with the engine's
+  uncoded "TaskSpawn requires a procedure pointer or closure."; each now gets
+  its snake_case name (`write task_spawn(...)`). The full guide's generated
+  appendix drops them from its name-only list (stamp `2026-12-01-2`).
+  `tests/thread_raw_fx_fail` expects the D72 message.
+- **Diagnostics, with no change to what compiles:**
+  - `fx main() -> Void {` is FX-001 "a function is declared with `fn`", as
+    `fx fn` was; it was "[SYN-001] missing operator or `=` between `)` and `->`".
+  - `const TAGS: Text[] = [...]` and `const M: Map[...]` say that a const holds
+    one Int, Real, Text or Bool, with `let` as the fix; it was "const
+    declaration requires '= value'".
+  - A field read straight off `new T()`, a call or a method call is FIELD-002
+    with a bind-first hint; it was the backend's uncoded "Unknown field", or a
+    false SCOPE-001.
+  - `LinkStore::add(...)` is SYN-001 naming the dot form and the bare call; it
+    was "missing operator", or inside println a print-width error.
+  - A pure fn calling a nested fn that shadows a top-level `@pure` fn of the
+    same name: ANN-001 now says which `helper` it means.
+  - A tuple from another module is TUP-001 "a tuple does not cross `use`",
+    not TYPE-002 "unknown type '(Int, Int)'".
+- The fixtures are `tests/fx/imports/export_named_like_builtin_pass`,
+  `tuple_across_use_fail` and `double_colon_fail`, and `tests/fx/diag/`
+  `fx_name_decl_fail`, `const_collection_fail`, `field_off_call_fail` and
+  `task_runtogether_fail`, and `tests/fx/names/nested_shadow_pure_fail`.
+
 ## 2026-12-01-1
 
 Type-checker fixes on `1.02-dev`; not a release. Each closed a hole through

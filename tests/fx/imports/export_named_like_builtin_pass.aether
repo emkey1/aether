@@ -1,0 +1,9 @@
+// An export named like a builtin, with its own arity: `clamp(5)` was judged
+// against the builtin clamp(x, lo, hi), BUILT-002 "takes 3 arguments", since
+// modules load after the arity check. An exported tuple-return fn in a mod
+// failed to parse (SYN-001 at its ret): the tuple pre-pass skipped
+// `export fn` lines. Both from a model tester, 2026-11-30.
+use "builtin_named_tools";
+fn main() -> Void {
+    fx { println(clamp(5), " ", sumOf(4)); }
+}
