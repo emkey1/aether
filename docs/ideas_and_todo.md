@@ -3558,7 +3558,10 @@ lowering to print each parameter, which is more work. The guides quote `Aether @
 of the new message. The manual's `@trap=CON-001` block shows the whole message, so `aether_manual_snippets` fails until
 it is updated in the same commit. It is a wording change, so it goes with DG2.
 
-### The guides never say that there is no JSON writer — *open*
+### The guides never say that there is no JSON writer — *fixed in the full guide 2026-12-01; medium and small open*
+
+**Fixed** in the full guide `2026-12-01-3`'s TOON section: no builtin writes JSON, and JSON output is built as `Text`. The medium and small
+guides need a paired cut for it.
 
 No builtin has JSON in its name except `builtins_json` and `task_stats_json`, and no TOON builtin writes. `toon_parse`
 and `toon_parse_file` read JSON, and the guides' TOON sections show it, but no guide states it as a rule. None says
@@ -3678,7 +3681,9 @@ when the annotation follows a signature, say that a contract goes on its own lin
 only diagnostics, so D75 allows it, with a `_fail` fixture under `tests/fx/diag`. Accepting contracts after the
 signature would be a language change, and nothing asks for one.
 
-### The medium guide says shifts bind looser than the comparisons — *open*
+### The medium guide says shifts bind looser than the comparisons — *fixed 2026-12-01*
+
+**Fixed** in medium guide `2026-12-01-1`: the sentence names `&`, `|`, `^`, paired with a cut of the `6 << 1` example.
 
 The medium guide's bitwise bullet covers `&`, `|`, `^` and `<<`, `>>`, then says "They bind looser than the
 comparisons". That holds for `& | ^` only: `1 << 2 == 4` is `true`, and the same guide's precedence paragraph puts
@@ -3802,7 +3807,9 @@ There are two fixes:
 - **Let `task_spawn` and `task_queue` take more arguments:** a front-end signature change. A worker gets a copy of
   each argument, so whether an `MStream` output reaches the caller has to be checked first.
 
-### Rule 8 says "a TOON handle from your own function", which reads as a parameter — *open*
+### Rule 8 says "a TOON handle from your own function", which reads as a parameter — *fixed 2026-12-01*
+
+**Fixed** in the full guide `2026-12-01-3`: "a TOON handle returned by a call (`length(rootOf(doc))`)".
 
 The full guide's rule 8 (LEN-001) says that `length` of a TOON handle from your own function, an array element or a
 record field stops at run time, uncoded. The tester read "from your own function" as a parameter inside it, found
@@ -3873,7 +3880,9 @@ The fixes:
 - **The unknown id:** an id that is not a live or finished request stops with a code, or reads as done with -1. Either
   changes what programs see, so the owner decides under D75.
 
-### The full guide's `aether_version()` example is a 1.0-beta3 version — *open*
+### The full guide's `aether_version()` example is a 1.0-beta3 version — *fixed 2026-12-01*
+
+**Fixed** in the full guide `2026-12-01-3`: the example is `"2026-10-30-1 (1.0)"`, as in the manual.
 
 `docs/aether_for_llms_and_others.md` gives `"2026-10-20-14 (1.0-beta3)"` as an example of what `aether_version()`
 returns. The shape is right, but it names a beta from before 1.0, where the manual's example is
@@ -4169,7 +4178,9 @@ guide's SQLite section gives `sqlite_step`'s result codes, but not that a stale 
 handle number comes back. Reuse is how integer handles work, like file descriptors. The fixes are codes and hints for
 the two stops, which D75 allows, and a sentence in the SQLite section.
 
-### A failing `par` branch stops the program, and nothing says so — *open*
+### A failing `par` branch stops the program, and nothing says so — *guide sentence 2026-12-01; hint open*
+
+**Guide sentence** in the full guide `2026-12-01-3`'s `par` section. A hint naming the failed branch is still an option.
 
 In `par { work(c, 10); boom(d); }`, where `boom` reads `xs[7]` of a 2-element array:
 - The program stops with the branch's own `[ARR-003]` at the line inside `boom`, in both output forms.
@@ -4284,10 +4295,10 @@ Under `--diagnostics-json`, a failed task loses even its uncoded line. `task_spa
 `sleep requires an integer argument.` on the command line, but nothing in JSON mode. The run ends with status 0, so
 the capture that the eleventh round's first entry describes is never converted.
 
-### `Module::name` gets a misleading error, and the guide never shows `Module.name` — *message fixed 2026-12-01-2*
+### `Module::name` gets a misleading error, and the guide never shows `Module.name` — *fixed 2026-12-01*
 
 **Fixed** (the message): SYN-001 naming the dot form and the bare call (`tests/fx/imports/double_colon_fail`). The
-sentence in the Modules section is still open.
+full guide `2026-12-01-3`'s Modules section shows `ScoreUtils.clampScore(x)` and says that `::` and the file name are not qualifiers.
 
 From the owner's session with the tester: `LinkStore::add(...)` failed with "missing operator or = between LinkStore
 and :". Inside `println` the same call is `[SYN-001] expected a number after ':' in print format spec.`, with a hint
@@ -4303,7 +4314,11 @@ The full guide's Modules section teaches the bare call and never shows the quali
   change, which D75 allows.
 - **A sentence in the Modules section.** A guide edit.
 
-### Three guide gaps: recursion depth, failed writes, a zero step — *open*
+### Three guide gaps: recursion depth, failed writes, a zero step — *fixed in the guide 2026-12-01; checked writes open*
+
+**Fixed** in the full guide `2026-12-01-3`: the 131,072-call limit and its code, a failed write stopping with `AETH-RUNTIME-FILE` (create
+the directory with `mkdir` first), and a step that is 0 at run time running the body zero times. A checked write form
+is still the owner's call.
 
 - **Recursion depth:** the guide treats recursion as ordinary and never says that the VM stops at 131,072 active
   frames, or what it prints there.
@@ -4508,7 +4523,11 @@ surrogate and `clamp` with reversed bounds are still open.
   0 to 1114111.
 - **`clamp(2, 3, 0)`**, with the bounds reversed, silently returns 3. The guide does not say what reversed bounds do.
 
-### Guide gaps in formatting, Map fields and TOON — *open*
+### Guide gaps in formatting, Map fields and TOON — *fixed in the guide 2026-12-01*
+
+**Fixed** in the full guide `2026-12-01-3`: `format_float`'s six-decimal default and negative precision, the width form on Text, wide
+numbers and `Int` precision, a `Map` field's empty default (and FIELD-003 for `= {}`), duplicate JSON keys and
+`toon_len` counting them.
 
 - **`format_float`:**
   - With one argument it uses six decimals: `format_float(3.14159)` is `3.141590`, where `println` gives `3.14159`.
@@ -4575,7 +4594,9 @@ conversions everywhere a value flows, performance cliffs and the time builtins. 
 in `2026-12-01-1`: a Real stored into a `Map[Text, Int]` (kept unchanged, so Real arithmetic followed), a Real in an
 Int tuple slot or a field initializer, and `1 < true`, `true && 1` and `true + true`. One entry is open.
 
-### Text built by `+` in a loop is quadratic — *open*
+### Text built by `+` in a loop is quadratic — *guide line 2026-12-01; engine change open*
+
+**Guide line** in the full guide `2026-12-01-3`'s Strings section: collect the pieces and `join` them. Appending in place is the owner's call.
 
 | Loop | Time |
 |---|---|
@@ -4612,10 +4633,10 @@ requires '= value'.` The const parser reads a one-word type, so the `[` after `T
 holds one Int, Real, Text or Bool; the message now says so, with a top-level `let` as the fix
 (`tests/fx/diag/const_collection_fail`).
 
-### Only the first three duplicate names in a scope get NAME-001 — *fixed 2026-12-01-5; guide line open*
+### Only the first three duplicate names in a scope get NAME-001 — *fixed 2026-12-01-5*
 
 **Fixed:** up to ten are listed, the first three with their hint and the rest one line each, then a line saying that
-more follow (`tests/fx/names/duplicate_names_many_fail`). The guide line about `_` is still open.
+more follow (`tests/fx/names/duplicate_names_many_fail`). The full guide `2026-12-01-3` says that `_` is an ordinary name, not a discard.
 
 Eight `let _: Int = f();` lines in one scope draw NAME-001 for the second, third and fourth only, in both output
 forms; the other four are not reported. Eight TYPE-001s in one program are all reported. A model fixes three, compiles
@@ -4644,7 +4665,11 @@ statement, and `sqlite_bind_int failed (25).` for an index the statement does no
 chance to read `sqlite_errmsg`. The fix is to return the code like `sqlite_step`, or to keep the stop and give it a
 code and the SQLite message; the first changes what such programs do, so the owner decides.
 
-### Two SQLite and MStream guide gaps — *open*
+### Two SQLite and MStream guide gaps — *fixed in the guide 2026-12-01*
+
+**Fixed** in the full guide `2026-12-01-3`: `sqlite_finalize` returns the last error code (test the step's), a failed bind stops with
+`AETH-RUNTIME-SQLITE-BIND`, and a freed MStream used again stops while a second free does nothing. The message
+still does not say "freed".
 
 - **`sqlite_finalize` returns the last error code:** 19 after a step that failed on a UNIQUE or NOT NULL constraint.
   That is SQLite's own behaviour, but a program that treats a nonzero finalize as a failure is misled.

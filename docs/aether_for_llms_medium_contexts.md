@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-11-24-1*
+*Guide version: 2026-12-01-1*
 
 Everything needed to write correct Aether in one shot.
 
@@ -257,8 +257,8 @@ fn main() -> Void {
   element by element and field by field; `same(a, b)` is record identity.
   `-7 % 2` is `-1` (the dividend's sign): test odd with `n % 2 != 0`.
 - Bitwise / shift, `Int` only: `&`, `|`, `^`/`xor`,
-  `<<`, `>>`. `6 & 3` is `2`; `6 << 1` is `12`. These are not logical operators —
-  use `&&` / `||` for `Bool`. **They bind looser than the comparisons**:
+  `<<`, `>>`. `6 & 3` is `2`. Not logical operators:
+  use `&&` / `||` for `Bool`. **`&`, `|`, `^` bind looser than the comparisons**:
   write `(flags & mask) != 0` (PREC-001).
 - Numeric literals accept `_` separators between digits: `1_000_000`, `0xFF_FF`.
 

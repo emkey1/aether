@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-01-2*
+*Guide version: 2026-12-01-3*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -40,8 +40,8 @@ If you only read one part of this document, read **Highest-Value Rules** and
    `use "helpers";`.
 8. **LEN-001.** `toon_len(node)` for TOON arrays; `length(arrayValue)` for
    dynamic arrays and `Text`. Crossing them is TOON-001 at compile time, except
-   `length` of a TOON handle from your own function, an array element or a
-   record field, which stops at run time, uncoded.
+   `length` of a TOON handle returned by a call (`length(rootOf(doc))`), an
+   array element or a record field, which stops at run time, uncoded.
 9. **TUP-001.** Tuples are narrow: destructure direct top-level helper
    returns (`let (a, b) = pair();`), or bind to one variable and read a
    single field with `.0`/`.1`/`.2` (`let t = pair(); t.0;`) -- but not
@@ -364,6 +364,10 @@ fn add(a: Int, b: Int) -> Int {
 }
 ```
 
+Recursion is ordinary, but at most 131,072 calls can be active at once: deeper,
+the program stops with `[AETH-RUNTIME-STACK-OVERFLOW]`. Recursion as deep as
+the input is long (a 200,000-element list) is written as a loop.
+
 ### Nested functions
 
 A `fn` declared inside the body of a free top-level function is a nested
@@ -536,7 +540,9 @@ NAME-001), so give a constant and a local different words, not just different
 case.
 
 `let` bindings are mutable (MUT-001). `let mut` is accepted, redundant, and
-ignored; never generate it.
+ignored; never generate it. `_` is an ordinary name, not a discard: a second
+`let _` in the same scope is NAME-001. To ignore a result, call the function as
+a statement, or give each binding its own name.
 
 ### Inference policy (TYPE-001)
 
@@ -591,7 +597,8 @@ type JobSummary {
   `= MAX_SCORE + 1` does) (FIELD-003). For anything else, set it at
   construction with `new T { field: value }`. A field with no default
   falls back to the type zero (integers `0`, reals `0.0`, booleans `false`,
-  text empty).
+  text empty, arrays and maps empty). A `Map` field takes no default (`= {}` is
+  FIELD-003): declare it bare, and each new record gets its own empty map.
 - **define methods inside the `type` block; `self` is implicit — never give a
   method a `self` parameter.** Inside a method use lowercase `self`, never `Self`.
   Members are not implicit: write `self.field` and `self.method()`; a bare call
@@ -664,6 +671,10 @@ counter.value = 41;                           // or assign after allocation
 The record-literal set is **partial**: any field you omit keeps its declared
 default (FIELD-003) or, if it has none, the type zero. An explicit
 `new T { field: value }` value always overrides that field's default.
+
+A field is read from a named record: `makePt().x` and `new Pt().x` are
+FIELD-002, so bind the record first (`let p: Pt = makePt(); p.x`). A method
+call on a call's result, `makePt().sum()`, is accepted.
 
 `new Type()` defaults, in order of precedence: a field's declared constant
 default (`count: Int = 0`), else the type zero — integers `0`, reals `0.0`,
@@ -787,7 +798,8 @@ A row of a nested array
 is bound by value, so writing to `item` never changes the collection. `step n`
 takes any `Int` expression: a literal step is inlined and a negative one counts
 down (`i > high`), any other step is evaluated once before the loop and its
-sign checked at run time, and a literal `step 0` is rejected. `break` exits the
+sign checked at run time, and a literal `step 0` is rejected; a step that is 0
+at run time runs the body zero times, with no message. `break` exits the
 nearest loop; `continue` moves to the next element, advancing the counter or
 applying the step. Both bounds and the step are evaluated once, before the first
 pass: changing `n` inside `loop i in 0..n` does not change how many times it
@@ -886,6 +898,8 @@ value, as Python does: `2.5`, `100.0`, `0.30000000000000004`, `1e+20`; so do
 width `0` means "precision only". The `value:width:precision` spec works **only
 inside `print`/`println` arguments**. To capture a formatted Real as `Text` (to
 return from a helper or concatenate), use `format_float(value, precision)`.
+With one argument `format_float` uses six decimals (`format_float(3.14159)` is
+`"3.141590"`), and a negative precision counts as 0.
 
 `println(a, b)` writes its arguments with **nothing between them**, then a
 newline: `println(1, 2)` prints `12`. Put the separators in yourself
@@ -899,8 +913,11 @@ line its own `println`.
 | default | `value` | `3.14159` |
 
 To pad Text, build it: `repeat(" ", w - length(s)) + s` right-aligns `s` in `w`
-columns. There is no `pad_left` or `pad_right`, and a width on a Text value
-(`s:3`) truncates it, so use the width form for numbers only.
+columns. There is no `pad_left` or `pad_right`. A width on a Text value pads it
+on the left when wider (`"hi":5` is `   hi`) and truncates it when narrower
+(`s:3`), so use the width form for numbers. A number wider than its width
+prints whole, and a precision on an `Int` is ignored (`n:0:2` prints `5` for 5;
+write `real(n):0:2` for `5.00`).
 
 Division: `/` on two `Int`s gives a `Real` (`println(7 / 2)` prints
 `3.5`). An `Int` binding, field, array element, parameter or `-> Int`
@@ -1114,6 +1131,10 @@ A method spelling (`s.upper()`, `s.contains(x)`, `s.startsWith(p)`,
 `s.is_digit()`) is `SCOPE-001` with a hint naming the function, and so is
 `isdigit(t)`. `s.trim()` and `s.split(sep)` are
 accepted as calls of `trim(s)` / `split(s, sep)`.
+
+`s = s + piece` copies `s` each time, so a loop that builds a long `Text` that
+way slows quadratically (400,000 appends take seconds). Collect the pieces in a
+`Text[]` (`parts = parts + [piece]`) and `join(parts, "")` once at the end.
 
 ### Parsing text into scalars — `parse_*` fails silently, `try_parse_*` does not
 
@@ -1497,6 +1518,12 @@ expect with `toon_has_key`.
 Prefer `toon_is_*` predicates for control flow instead of depending on exact
 `toon_type(node)` string values. A JSON integer too large for `Int` (2^63 and
 above) is a `"real"`: `toon_get_real` reads it and the `Int` getters fall back.
+A key written twice in one object reads as its first value, at any depth, and
+`toon_len` of an object counts its members with the duplicates.
+
+There is no JSON writer: TOON only reads, and no builtin encodes a value as
+JSON (`json_encode`, `toon_write` and `to_json` do not exist). Build JSON
+output as `Text`, escaping `"` and `\` in each value.
 
 ### Root shape rule (ROOT-001)
 
@@ -1653,6 +1680,11 @@ fn main() -> Void {
 A branch target may be defined anywhere in the file, above or below the function
 holding the `par` block, exactly like an ordinary call.
 
+A branch that stops (an index out of range, a failed contract) stops the whole
+program with that branch's own error and line; the statements after the block
+never run, so the other branches' results are lost. Check inputs before the
+block when a branch can fail.
+
 This is the capture-free alternative to spawning closures (FUNC-001): you
 parallelize ordinary calls and collect results through records, with no
 function values. `par` is the mechanism for user code; the task helpers below
@@ -1696,7 +1728,7 @@ Core signatures:
   fields instead (`"\"temperature\": 0"`) is merged into the request
   object, not sent as a message
 - `aether_version() -> Text`: this compiler's version, as `aether --version`
-  prints it after "Version:", e.g. `"2026-10-20-14 (1.0-beta3)"`: the language
+  prints it after "Version:", e.g. `"2026-10-30-1 (1.0)"`: the language
   version, then the release label. Pure, and fixed for a given compiler.
 - probes: `has_ai() -> Bool`, `has_builtin(category: Text, function: Text) -> Bool`.
   `has_builtin` answers "can I call this?" for the names this guide uses
@@ -1754,7 +1786,10 @@ Hard rules:
   `labelScore(...)` — never a guessed local like `label(...)` unless
   you define the wrapper yourself
 - after import, exported constants and helpers may be called directly; prefer
-  direct calls like `area(3, 4)` and `Sides` over guessed foreign object APIs
+  direct calls like `area(3, 4)` and `Sides` over guessed foreign object APIs.
+  The qualified form uses a dot and the `mod` name, `ScoreUtils.clampScore(x)`;
+  `ScoreUtils::clampScore` is SYN-001, and the file name (`score_utils.`) is not
+  a qualifier
 - file naming: `mod PascalCaseName` lives in a snake_case file consumed as
   `use "pascal_case_name";` (e.g. `mod ModuleConsts` → `use "module_consts";`);
   the file may be named `module_consts` or `module_consts.aether`, and an
@@ -2314,7 +2349,10 @@ inside `fx`.
 | `mkdir(path)` / `rmdir(path)` | `(Text) -> Int` (0 on success, else errno; `mkdir` of a directory that already exists is `0`) |
 
 `write_file` and `append_file` write exactly the text given: end each line with
-`"\n"` yourself. A blank line read from stdin is `""` too, so to process all of
+`"\n"` yourself. A write that fails (a directory that does not exist, no
+permission) stops the program with `[AETH-RUNTIME-FILE]`; there is no checked
+`try_` form for writing, so create the directory with `mkdir` first. A blank
+line read from stdin is `""` too, so to process all of
 stdin, read it at once — `split(read_all_stdin(), "\n")` ends with an empty
 element when the input ends in a line break.
 
@@ -2347,6 +2385,10 @@ program with the SQLite message. To handle one instead, use the checked forms:
 statement handle, or `-1` with `ok` false. Neither ever stops the program.
 `sqlite_step` returns SQLite's result code (`100` a row, `101` done, `19` a
 constraint failure). After any failure `sqlite_errmsg(db)` reads the message.
+`sqlite_finalize` returns the statement's last error code, so it is `19` after a
+step that failed on a constraint: test the step's code, not finalize's. A
+`sqlite_bind_*` that fails (an index the statement does not have) stops the
+program with `[AETH-RUNTIME-SQLITE-BIND]`.
 
 ## HTTP requests and memory streams (MS-001)
 
@@ -2391,6 +2433,9 @@ fn main() -> Void {
 
 - the `out` argument must be an initialized `MStream` (`mstream_new()`);
   `http_request` clears it before writing the response into it
+- free each stream once, after its last use: a freed stream used again stops
+  the program ("mstream_length expects an MStream"), and a second
+  `mstream_free` does nothing
 - `mstream_text(out)` is the way to get the body as `Text` — never
   `print(out)` and never `let body: Int = ...`
 - `body` (arg 4) is the request payload — pass `""` for GET
