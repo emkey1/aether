@@ -1,0 +1,7 @@
+// A qualified call on an unknown name printed the same "identifier 'Nowhere'
+// not in scope." twice for one line, two records under --diagnostics-json (a
+// model tester, 2026-12-01). It is reported once.
+fn main() -> Void {
+    fx { println(Nowhere.f(1)); }
+    ret;
+}

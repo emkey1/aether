@@ -1,0 +1,2 @@
+=1 identifier 'TupMod' not in scope.
+move `mod TupMod { ... }` into tup_mod.aether and write `use "tup_mod";` here

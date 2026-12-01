@@ -2044,11 +2044,12 @@ if ! grep -q '"line":9' $OUT/aether_diagnostic_line_mapping_json.out; then
     cat $OUT/aether_diagnostic_line_mapping_json.out >&2
     exit 1
 fi
+# Two records: line 8's `i` and line 9's (one per name and line since 2026-12-01-8).
 if "$AETHER_BIN" --diagnostics-toon --no-cache "$DIAGNOSTIC_LINE_MAPPING_FAIL_FIXTURE" >$OUT/aether_diagnostic_line_mapping_toon.out 2>&1; then
     echo "expected diagnostic line-mapping failure with diagnostics-toon but program succeeded" >&2
     exit 1
 fi
-if ! grep -q '^diagnostics\[3\]{severity,phase,kind,code,file,line,column,message,hint,raw}:$' $OUT/aether_diagnostic_line_mapping_toon.out; then
+if ! grep -q '^diagnostics\[2\]{severity,phase,kind,code,file,line,column,message,hint,raw}:$' $OUT/aether_diagnostic_line_mapping_toon.out; then
     echo "missing diagnostics-toon header" >&2
     cat $OUT/aether_diagnostic_line_mapping_toon.out >&2
     exit 1

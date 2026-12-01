@@ -108,6 +108,8 @@ int aetherReplayDeferredCaseChecks(void);
 /* The case hint for a deferred name rea is about to report as not in scope
  * (and the mark that it was reported), or NULL. */
 const char *aetherDeferredCaseHint(const char *ident);
+/* The hint for a `mod` written in the entry file and then used by name, or NULL. */
+const char *aetherEntryFileModHint(const char *ident);
 
 /* True if `name` is one of Aether's own builtin type spellings (Int, Real,
  * Text, Bool, Void, the accepted Float/String aliases, the opaque handles).

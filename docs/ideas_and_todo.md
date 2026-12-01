@@ -4754,3 +4754,25 @@ write and the halt. It is a diagnostics change, which D75 allows.
   neither side could reproduce it from its description, on `2026-12-01-4` or here. Withdrawn by the tester.
 - **The type-inference battery's first half:** a tuple slot, a record field, a map read and a module export flowed
   into `==`, `>` and `&&` with the right values and no false rejection.
+
+## The same tester's eighteenth round — 2026-12-01
+
+It began on `923c4e6` (`2026-12-01-6`) and checked the third batch and the sixth: `n.0` on an Int is TUP-001, a
+contract after the signature says where it goes, `println(write_file(...))` is TYPE-001, and a tuple across `use`
+gives its one TUP-001 with no `item0` lines; `builtins_json()` lists 458 names once each, a freed MStream read with
+`mstream_text` is `AETH-RUNTIME-MSTREAM-FREED`, and `length` of a TOON handle returned by a call is
+`AETH-RUNTIME-LEN`, each with the right line. Re-reading the new guide, it closed three of its own older items: a
+failing `par` branch, `task_status`'s `drop_result`, and `sleep` taking an Int.
+
+### An unknown qualifier gets the same SCOPE-001 twice — *fixed 2026-12-01-8*
+
+A `mod` written in the program's own file and called as `TupMod.pairIt(7)`, or any unknown qualifier
+(`Nowhere.f(1)`), printed `identifier 'TupMod' not in scope.` twice for one line, two identical records under
+`--diagnostics-json`. rea's name check visits the receiver twice, and `i = i + 1` with no `i` did the same. rea now
+reports a name once per line, and a `mod` in the entry file gets a hint that a module lives in a file of its own
+(`tests/fx/diag/unknown_qualifier_once_fail`, `tests/fx/imports/mod_in_entry_file_fail`).
+
+### Checked and not taken
+
+- **`builtins_json()` went from 476 entries to 458:** expected. `2026-12-01-2` hid the eleven run-together task and
+  thread names (D72 rejections), and `2026-12-01-6` dropped the seven doubled entries.

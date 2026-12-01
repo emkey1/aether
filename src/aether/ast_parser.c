@@ -152,6 +152,40 @@ const char *aetherDeferredCaseHint(const char *ident) {
     return NULL;
 }
 
+/* `mod TupMod { ... }` written in the entry file, then `TupMod.pairIt(7)`:
+ * a `mod` lives in its own file and comes in through `use`, and the call drew
+ * a bare "identifier 'TupMod' not in scope." (a model tester, 2026-12-01). The
+ * names are kept for the unknown-identifier hint. */
+#define AETHER_ENTRY_MODS_MAX 8
+static PSCAL_THREAD_LOCAL char g_aetherEntryMods[AETHER_ENTRY_MODS_MAX][64];
+static PSCAL_THREAD_LOCAL int g_aetherEntryModCount = 0;
+
+const char *aetherEntryFileModHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[320];
+    if (!ident) return NULL;
+    for (int i = 0; i < g_aetherEntryModCount; i++) {
+        if (strcmp(g_aetherEntryMods[i], ident) != 0) continue;
+        /* PascalCase -> snake_case, as the guide's file-naming rule spells it. */
+        char file[96];
+        size_t n = 0;
+        for (const char *c = ident; *c && n + 2 < sizeof(file); c++) {
+            if (c != ident && isupper((unsigned char)*c) && isalpha((unsigned char)c[-1]) &&
+                c[1] && islower((unsigned char)c[1]))
+                file[n++] = '_';
+            else if (c != ident && isupper((unsigned char)*c) && islower((unsigned char)c[-1]))
+                file[n++] = '_';
+            file[n++] = (char)tolower((unsigned char)*c);
+        }
+        file[n] = '\0';
+        snprintf(hint, sizeof(hint),
+                 "'%s' is a `mod` in this file, but a module lives in a file of its own: move "
+                 "`mod %s { ... }` into %s.aether and write `use \"%s\";` here, then call "
+                 "`%s.f(...)` or `f(...)`.", ident, ident, file, file, ident);
+        return hint;
+    }
+    return NULL;
+}
+
 int aetherReplayDeferredCaseChecks(void) {
     int reported = 0;
     for (size_t i = 0; i < g_aetherDeferredCaseCount; i++) {
@@ -9768,6 +9802,11 @@ static AST *parseModuleDecl(AetherParser *p) {
     }
     aetherAdvance(p); /* consume '{' */
 
+    if (!reaFrontendIsParsingLibraryFile() && !p->forwardScan && nameTok->value &&
+        g_aetherEntryModCount < AETHER_ENTRY_MODS_MAX) {
+        snprintf(g_aetherEntryMods[g_aetherEntryModCount++], sizeof(g_aetherEntryMods[0]), "%s",
+                 nameTok->value);
+    }
     AST *moduleNode = newASTNode(AST_MODULE, nameTok);
     AST *block = newASTNode(AST_BLOCK, NULL);
     AST *decls = newASTNode(AST_COMPOUND, NULL);
@@ -10223,6 +10262,7 @@ AST *parseAetherAst(const char *rawSource) {
     if (!reaFrontendIsParsingLibraryFile()) {
         g_aetherEntryHasUse = false;
         aetherFreeDeferredCaseChecks();
+        g_aetherEntryModCount = 0;
     }
 
     /* Entry-point rule (D16), empty file: an entry file with nothing but

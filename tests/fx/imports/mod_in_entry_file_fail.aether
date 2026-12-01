@@ -1,0 +1,12 @@
+// A `mod` written in the program's own file, then called by its name, drew a
+// bare "identifier 'TupMod' not in scope.", twice (a model tester, 2026-12-01).
+// A module lives in a file of its own; the hint says so, once.
+mod TupMod {
+    export fn pairIt(n: Int) -> Int { ret n * 2; }
+}
+
+fn main() -> Void {
+    let pp: Int = TupMod.pairIt(7);
+    fx { println(pp); }
+    ret;
+}

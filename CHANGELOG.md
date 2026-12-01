@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-8
+
+Diagnostics on `1.02-dev` (rea `1ba90b3`); not a release. From the model
+tester's eighteenth round.
+
+- **One "not in scope" per name and line.** A qualified call on an unknown
+  name (`Nowhere.f(1)`) and `i = i + 1` with no `i` printed the same SCOPE-001
+  twice for one line, two records under `--diagnostics-json`
+  (`tests/fx/diag/unknown_qualifier_once_fail`; `tests/run.sh`'s line-mapping
+  check counts two TOON records, not three).
+- **A `mod` written in the program's own file, then called by name,** gets a
+  hint: a module lives in a file of its own, `tup_mod.aether`, brought in with
+  `use "tup_mod";` (`tests/fx/imports/mod_in_entry_file_fail`).
+
 ## 2026-12-01-7
 
 Diagnostics on `1.02-dev` (pscal-core `34252f8`); not a release. From the model
