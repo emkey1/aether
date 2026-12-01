@@ -15,6 +15,50 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-1
+
+Type-checker fixes on `1.02-dev`; not a release. Each closed a hole through
+which a wrong value passed in silence, found by a model tester's adversarial
+rounds (`docs/ideas_and_todo.md`, the fourteenth round and the one after it).
+
+- **Now `[TYPE-001]`, so programs that compiled before fail to compile.** None
+  of them could run correctly both ways.
+  - **An if-expression whose branches have different types** (`if c { 1 } else
+    { "a" }`). It compiled, and stopped with the uncoded "Type mismatch: Cannot
+    assign STRING to integer." only when the other branch ran. Int with Real,
+    Text with a character and nil with a record still agree.
+  - **A comparison across Text, Bool and numbers** (`"1" == 1`, `s < 3`,
+    `1 < true`). The Text forms stopped at run time with the engine's
+    "Operands not comparable ... UNICODESTRING ... INT64", and Bool against a
+    number was silently false or true. Int with Real still compares as numbers.
+  - **Bool where a number is needed, and a number or Text where a Bool is**
+    (`true + true` printed 2; `x && y` on two Ints, `0 || 3` and `!2` were
+    true, true and false). `if 1 { }` was already TYPE-001; `+` with a Text side
+    still joins text.
+  - **A provably Real value stored into a `Map[Text, Int]`** (`{"b": 2.9}`,
+    `m["c"] = 7.9`). The map kept the Real, so it held a Real under an Int
+    type, and adding two of its values was Real arithmetic.
+- **Now warned, NARROW-001, with no change to what compiles or runs:** a
+  provably Real value passed to an Int parameter, returned from an Int
+  function, given to an Int field (an initializer, a default or an
+  assignment), an Int array element or an Int tuple slot. Each truncated in
+  silence, while `let n: Int = 3.7;` warned. The test is the `let` rule's, so
+  Int / Int stays quiet here too.
+- A mismatched tuple slot's TYPE-001 says "this tuple slot is", not "the
+  assignment target is".
+- **`==` on two records with equal fields is true after a method call**
+  (pscal-core `8535e55`, the pin moves from `27e9a8e`). A fresh record's field
+  names are filled in only when a method first runs, and the equality walk
+  read the named hidden `__vtable` as a data field, so `a == b` turned false
+  once any method, even a read-only one, had run on one side; the same on
+  1.0. Programs that compared such records now print `true` where they
+  printed `false`. Fixture `tests/fx/basic/record_eq_after_method_pass`.
+- The fixtures are `tests/fx/diag/if_expr_branch_types_fail`,
+  `compare_text_int_fail`, `compare_bool_int_fail`, `bool_operands_fail`,
+  `map_real_into_int_fail`, `narrow_sinks_pass` and
+  `mixed_types_still_legal_pass`; `real_arg_to_int_out_of_range_fail` gains
+  NARROW-001.
+
 ## 2026-11-30-1
 
 A bug fix on `1.02-dev`; not a release.

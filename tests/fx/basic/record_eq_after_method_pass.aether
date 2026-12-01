@@ -1,0 +1,30 @@
+// Two records with equal fields compared unequal once a method had run on one
+// of them: a fresh record carries no field names, a method call fills them in,
+// and the equality walk took a named __vtable for a data field (a model tester,
+// 2026-12-01). Expected: equal after a read-only call, equal after a mutating
+// call that leaves the same fields, unequal for different fields.
+type Box {
+    qty: Int = 0;
+    fn bump(n: Int) -> Int { self.qty = self.qty + n; ret self.qty; }
+    fn peek() -> Int { ret self.qty; }
+}
+type Plain {
+    qty: Int = 0;
+}
+fn main() -> Void {
+    let a: Box = new Box();
+    let b: Box = new Box();
+    let r1: Int = a.peek();
+    let c: Box = new Box();
+    let d: Box = new Box();
+    let r2: Int = c.bump(3);
+    d.qty = 3;
+    let e: Box = new Box();
+    let f: Box = new Box();
+    let r3: Int = e.bump(1);
+    f.qty = 2;
+    let p: Plain = new Plain();
+    let q: Plain = new Plain();
+    fx { println(a == b, " ", c == d, " ", e == f, " ", e != f, " ", p == q, " ", a == a); }
+    ret;
+}

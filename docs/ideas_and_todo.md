@@ -4158,7 +4158,7 @@ A second round at the owner's request, run in a separate conversation on dev `a6
 same as `5e14a6f`. It covered records, maps, files, recursion, nested functions and `par`. It adds one item from the
 owner's own session with the tester, and a few checks run beside it. Five entries are open, and the owner decides.
 
-### `==` on two records turns false once a method has been called on one — *open*
+### `==` on two records turns false once a method has been called on one — *fixed 2026-12-01-1*
 
 The full guide says that records compare by value: `a == b` is true when every field is equal. For a type with
 methods, on this build and on 1.0:
@@ -4178,6 +4178,11 @@ It is a silently wrong result: no error, and the program carries on. The tester 
 hidden `__vtable` is stored at construction (`compiler.c`), so the method call must change something else that the
 comparison sees. The cause is not located. A fix changes what such programs print, so the owner decides whether it
 ships as a bug fix under D75, as with the second round's `println` entry. Fixtures go in `tests/fx/basic`.
+
+**Fixed** at the owner's go-ahead ("Ship both", 2026-12-01), in pscal-core `8535e55`. The cause: a record's field
+names are filled in lazily. A fresh `new T()` carries none, and the first method call names them, so the walk saw a
+named `__vtable` on one side and an unnamed slot on the other and returned unequal. A slot is now hidden when either
+side names it so. Fixture `tests/fx/basic/record_eq_after_method_pass`.
 
 ### A field read off `new T()` or off a call fails with the wrong error — *open*
 
