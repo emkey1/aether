@@ -4151,3 +4151,124 @@ as an option, a hint naming the branch that failed.
   - `sqlite_finalize` with two arguments (BUILT-002);
   - `same` on two `Text` values (TYPE-001, "Compare values with `==`");
   - `char_code` and `bool_to_text`, which do not exist (SCOPE-001, rightly with no suggestion).
+
+## The same tester's twelfth round — 2026-12-01
+
+A second round at the owner's request, run in a separate conversation on dev `a61ca66`. The compiler code is the
+same as `5e14a6f`. It covered records, maps, files, recursion, nested functions and `par`. It adds one item from the
+owner's own session with the tester, and a few checks run beside it. Five entries are open, and the owner decides.
+
+### `==` on two records turns false once a method has been called on one — *open*
+
+The full guide says that records compare by value: `a == b` is true when every field is equal. For a type with
+methods, on this build and on 1.0:
+
+| Case | `a == b` |
+|---|---|
+| two fresh records | `true` |
+| a method called on `a` only, even a read-only `fn peek() -> Int { ret self.qty; }`, fields still equal | `false` |
+| the same method called on both | `true` |
+| fields set directly on both, no method call | `true` |
+| a type with no methods, after any field writes | `true` |
+
+It is a silently wrong result: no error, and the program carries on. The tester met it as `eq(a, d)` printing
+`false` for two records with the same fields, where `a` had been through a method.
+
+`pscalRecordFieldsDeepEqual` in `external/pscal-core/src/vm/vm.c` skips hidden fields, those named `__...`. The
+hidden `__vtable` is stored at construction (`compiler.c`), so the method call must change something else that the
+comparison sees. The cause is not located. A fix changes what such programs print, so the owner decides whether it
+ships as a bug fix under D75, as with the second round's `println` entry. Fixtures go in `tests/fx/basic`.
+
+### A field read off `new T()` or off a call fails with the wrong error — *open*
+
+With `type Counter { n: Int = 0; tag: Text = "none"; }`:
+- **`println(new Counter().tag)` and `let x: Int = new Counter().n;`:** the backend's own `L6: Compiler error:
+  Unknown field 'tag'.` and `Compilation failed with errors.`, with no file name, no code and no hint. The JSON
+  output labels it FIELD-002. The line comes from `external/pscal-core/src/compiler/compiler.c`.
+- **`make().tag`, on a function that returns a `Counter`:** `[SCOPE-001] identifier 'tag' not in scope.`
+- **Bound first,** `let c: Counter = new Counter(); c.tag` prints `none`.
+
+The guides document bind-first only for tuples (`pair().0`, TUP-001). There are two fixes:
+- **Make the chained read compile,** which makes valid programs compile.
+- **Give both forms a coded error with a bind-first hint,** a diagnostics change.
+
+D75 allows either, and the owner picks.
+
+### Run-time errors from builtins and the VM carry no code — *open*
+
+Under `--diagnostics-json` each of these is a record with `"code": null` and `"hint": null`. On the command line each
+is a bare message followed by `[Error Location] Offset: N, Line: N`:
+- **Files:**
+  - `read_file` of a missing file: `read_file: cannot open 'missing.txt': no such file or directory.`
+  - `write_file` or `append_file` into a directory that does not exist.
+- **Deep recursion:** `VM Error: Call stack overflow.` The engine's prefix shows, and the message names no depth.
+  `VM_CALL_STACK_MAX` in `external/pscal-core/src/vm/vm.h` is 131,072 frames: 100,000 levels run, 1,000,000 stop.
+- **Earlier rounds:** the task handles and the socket family (the tenth round), and stale SQLite handles (the
+  eleventh).
+
+The compiler's own errors and the `AETH-RUNTIME-*` family are coded, so an agent reading JSON gets a code for some
+run-time stops and `null` for others. The fix is codes and hints for these messages, which D75 allows. A naming
+scheme for the family, such as `AETH-RUNTIME-IO` and `AETH-RUNTIME-STACK`, is the owner's call.
+
+Under `--diagnostics-json`, a failed task loses even its uncoded line. `task_spawn("sleep", "s", "abc")` prints
+`sleep requires an integer argument.` on the command line, but nothing in JSON mode. The run ends with status 0, so
+the capture that the eleventh round's first entry describes is never converted.
+
+### `Module::name` gets a misleading error, and the guide never shows `Module.name` — *open*
+
+From the owner's session with the tester: `LinkStore::add(...)` failed with "missing operator or = between LinkStore
+and :". Inside `println` the same call is `[SYN-001] expected a number after ':' in print format spec.`, with a hint
+about `x:8:2`. Neither says that Aether qualifies with a dot.
+
+With `mod LinkStore { export fn add(...) }` in `link_store.aether`:
+- **These work:** `LinkStore.add(1)`, and the bare `add(2)`.
+- **The file name as qualifier fails:** `link_store.add(1)` is `[SCOPE-001] identifier 'link_store' not in scope.`,
+  printed twice, with no hint.
+
+The full guide's Modules section teaches the bare call and never shows the qualified one. The fixes:
+- **A hint for `Name::` and for a file-name qualifier,** pointing at `Name.add(...)` and the bare call. A diagnostics
+  change, which D75 allows.
+- **A sentence in the Modules section.** A guide edit.
+
+### Three guide gaps: recursion depth, failed writes, a zero step — *open*
+
+- **Recursion depth:** the guide treats recursion as ordinary and never says that the VM stops at 131,072 active
+  frames, or what it prints there.
+- **Failed writes:** the file table says only that "a file that cannot be read is a run-time error". It does not say
+  that a failed write stops the program too. There is no `try_write_file` or `try_append_file`, so a program can
+  learn of a missing directory only by stopping. A checked write form would be a language addition, and the owner's
+  call.
+- **A zero step:** `loop i in 0..10 step s` with `s` 0 at run time runs the body zero times, with no message. The
+  lowering in `src/aether/ast_lower.c` does this to avoid an endless loop. The Loops section says only that a
+  non-literal step's "sign [is] checked at run time".
+
+### Checked and not taken
+
+- **Passing, by the tester's report:**
+  - The Map edges, ten of ten: a missing key with a default, removing an absent key, re-insert order, maps of arrays
+    and of maps, and the empty map.
+  - Records otherwise: defaults, methods that change `self`, `same()`, a record changed inside a function,
+    `sorted_by_desc` ties, and records in arrays and maps.
+  - Files, thirteen of thirteen: the `try_read` forms, `delete_file`, `rename_file`, `mkdir`, `rmdir`, and CRLF and
+    blank lines in `read_lines`.
+  - 100,000-deep recursion.
+  - D64 nested functions, including inside `par`.
+  - PAR-001 seeing through a nested function to the enclosing local it assigns, with no false positive when only one
+    branch uses it.
+- **Checked here:**
+  - `Int` overflow in `+`, `-`, `*`, negation, `abs` and `div` stops with `[AETH-RUNTIME-INT-OVERFLOW]` in both
+    output forms. `small / -1` gives a `Real`, as `/` always does.
+  - The TOON getters return empty values for a missing key or index, as documented, and invalid TOON input is
+    `[AETH-RUNTIME-TOON-PARSE]`.
+  - A literal negative step counts down.
+- **A `par` asymmetry the tester noted:** two branches may read the same enclosing local through nested functions,
+  but two branches reading the same array are PAR-001 (rule 21). Both are safe. It belongs with the eleventh round's
+  PAR-001 wording point.
+- **`read_file` on a directory** reported "no such file or directory" in the tester's runner. On the command line it
+  is `read_file: cannot read 'adir': is a directory.`, whether the directory is empty or not, so it is not taken.
+- **No `now()` and no `sqlite_columns`:** neither is a builtin, and the guide names neither. `now()` is SCOPE-001,
+  with the hint "did you mean 'now_text()' or 'clock_ms()'?".
+- **The tester's own slips** drew the right errors:
+  - statements other than calls inside `par` (PAR-002);
+  - `@pure` on a nested function that assigns an enclosing local (ANN-001, naming both functions);
+  - a tuple annotation on a literal (TUP-001).
