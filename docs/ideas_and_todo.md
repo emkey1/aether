@@ -3911,3 +3911,67 @@ statement an error would be wider, since `fx let x = 1;` compiles, so that is th
 - **A trap the precedence line does not show:** it lists `==` as looser than `<`, but `1 < 2 == true` is PREC-001,
   "comparison operators do not chain". The guide gives PREC-001 only for `flags & mask != 0`. It is minor, and it
   is left for the next guide edit near that line.
+
+## The same tester's ninth round — 2026-11-30
+
+The tester ran an adversarial pass over modules on dev `5e14a6f`. By its report, most of it behaved as documented:
+- a `use` in a module file;
+- unexported helpers, which are SCOPE-001 in the importer;
+- a cycle (IMP-001), and an imported `const` shadowed by a local (NAME-001);
+- contracts, `@pure` and exported types across the boundary.
+
+Three of its four findings were reproduced, two of them wider than reported. The fourth is a limit of the tester's
+runner. The owner decides.
+
+### A module export named like a builtin is checked against the builtin's arguments — *open*
+
+With `mod Util { export fn clamp(x: Int) -> Int { ... } }` and `use "util";`:
+- **`clamp(5)` fails:** `[BUILT-002] 'clamp' takes 3 arguments, but 1 was given.`
+- **With three parameters, the export runs:** `export fn clamp(x: Int, lo: Int, hi: Int) -> Int { ret 42; }` makes
+  `clamp(5, 0, 10)` print 42. So the export is in scope, but the builtin's argument check runs first.
+- **These work:** a `fn clamp(x: Int)` declared in the program itself, and the qualified `Util.clamp(5)`.
+
+The check is `aetherReportArity` in `src/aether/semantic.c`. It knows the program's own functions, but not imported
+ones. It belongs with the first round's open entry, an export named like a builtin up to case (SCOPE-001), and both
+break the guide's "after import, exported constants and helpers may be called directly". The fix makes valid
+programs compile, so D75 allows it, with `VERSION` and fixtures under `tests/fx/imports`.
+
+### An exported tuple-return function does not parse inside `mod`, and tuples do not cross `use` — *open*
+
+- **Inside `mod`:** `export fn pairOf(n: Int) -> (Int, Int) { ret (n, n); }` is `[SYN-001] expected ')' to close
+  parenthesized expression` at the `ret`. The module then fails to compile, so its names are missing in the
+  importer. The same function without `export` parses, and a module function can destructure it.
+- **Outside `mod`, in the module file:** an importer's `let t = pairOf(3)` and `t.0` compile, and the tester ran
+  them. But `let (a, b) = pairOf(4)` is TUP-001 "not a known tuple-return function", with the hint "defined in this
+  module". `let u: (Int, Text) = pairOf(4)` is TUP-001 as well.
+
+The full guide's TUP-001 section says "top-level helper functions only", which does not say "in the same file". The
+parse failure is a bug in the `mod` path: `parseModuleMember` and `parseFnDecl` in `src/aether/ast_parser.c`. Its
+cause is not located. The fixes:
+- **The parse failure:** fixing it makes valid programs compile, so D75 allows it.
+- **Tuples across `use`:** making them work is a language change. Saying in the guide that they do not is wording.
+  The owner decides.
+
+### Two modules exporting one name: an uncoded error, and a warning on a valid program — *open*
+
+Two modules each export `const shared`, and the program uses both:
+- **Unqualified,** `shared` is `ambiguous reference to 'shared'.`, with no code and no hint. The message comes from
+  `external/rea/src/rea/semantic.c`. Every other module error the tester met was coded.
+- **Qualified,** `Left.shared` and `Right.shared` print `1 2`. The program is valid, but stderr also gets
+  `L2: Compiler warning: Constant 'shared' redefined.`, from `external/pscal-core/src/compiler/compiler.c`. Its
+  `L2` is a line in neither file the user wrote.
+
+The fixes are a code and a hint naming the qualified form (`Left.shared`), and no backend warning for constants of
+different modules. Both are diagnostics, so D75 allows them. Fixtures go in `tests/fx/imports`.
+
+### Checked and not taken
+
+- **An exact-name module file wins,** as the guide says. With `pickfile` and `pickfile.aether` beside each other,
+  `use "pickfile";` loads the extensionless one. The tester's runner accepts only `*.aether` extra files, so the
+  tester could not check it. That limit is in the tester's server, outside this repo.
+- **Lenient module names:**
+  - `use "UTIL"` finding `util.aether` is most likely the case-insensitive filesystem of the machine it ran on, not
+    the language. Linux was not checked.
+  - Nothing checks a `mod` name against its file name, and the guide gives the naming as a convention.
+- **The tester's own slips** drew the right errors: `use` inside `mod` (SYN-001 "expected a declaration inside
+  'mod'"), and its usual `fx` habits.
