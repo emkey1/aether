@@ -1,0 +1,12 @@
+// `length` of a TOON handle returned by a call is not caught at compile time
+// (rule 8), and the engine stopped with "len expects a string or array
+// argument.", uncoded and naming `len` (a model tester, 2026-12-01).
+fn rootOf(d: ToonDoc) -> ToonNode {
+    ret toon_root(d);
+}
+
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[1, 2, 3]");
+    fx { println(length(rootOf(doc))); }
+    ret;
+}

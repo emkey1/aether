@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-01-3*
+*Guide version: 2026-12-01-4*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -41,7 +41,8 @@ If you only read one part of this document, read **Highest-Value Rules** and
 8. **LEN-001.** `toon_len(node)` for TOON arrays; `length(arrayValue)` for
    dynamic arrays and `Text`. Crossing them is TOON-001 at compile time, except
    `length` of a TOON handle returned by a call (`length(rootOf(doc))`), an
-   array element or a record field, which stops at run time, uncoded.
+   array element or a record field, which stops at run time with
+   `[AETH-RUNTIME-LEN]`.
 9. **TUP-001.** Tuples are narrow: destructure direct top-level helper
    returns (`let (a, b) = pair();`), or bind to one variable and read a
    single field with `.0`/`.1`/`.2` (`let t = pair(); t.0;`) -- but not
@@ -287,7 +288,8 @@ and `use` declarations are fine beside `main`. To stop early with a status from 
 - **Text literals**: double-quoted. Escapes: `\"`, `\\`, `\n`, `\t`, `\r`,
   `\xNN` and `\uNNNN`; `\0` ends the string, and an unknown escape stays as
   written (`\q` prints `\q`). `\xNN` names the character with that code, as
-  `chr` does: `"\xe9"` is `"\u00e9"`.
+  `chr` does: `"\xe9"` is `"\u00e9"`. `chr` of a surrogate (55296 to 57343) is
+  `"\ufffd"`, the replacement character.
 - **Statements** end with `;`. Blocks use `{ }`. Two expressions on one line
   need an operator or a `;` between them: `a b` is `[SYN-001]`, and so is a
   statement that only computes a value (`x;`).
@@ -803,9 +805,15 @@ at run time runs the body zero times, with no message. `break` exits the
 nearest loop; `continue` moves to the next element, advancing the counter or
 applying the step. Both bounds and the step are evaluated once, before the first
 pass: changing `n` inside `loop i in 0..n` does not change how many times it
-runs. A `loop x in xs` body may not change `xs` (`[LOOP-001]`): to grow a
+runs. The counter is an ordinary variable, and the next pass steps from what
+it holds: `p = p + 1` in the body of `loop p in 0..5` skips every other value,
+so never step a counter by hand. A `loop x in xs` body may not change `xs`
+(`[LOOP-001]`): to grow a
 worklist while walking it, use `loop i < len(xs)`; to walk the old contents,
-copy them first. The loop variable is scoped to its loop, so reusing the name
+copy them first. The check reads names, so a change made through a top-level
+function (`grow(o)` appending to `o.items`) or through another name for the
+same record is not caught, and the loop walks the growing array. The loop
+variable is scoped to its loop, so reusing the name
 in a later loop in the same function is fine.
 
 ### Quantifiers: `all` and `any`
@@ -946,7 +954,7 @@ point when printed directly: `println(pow(2, 10))` prints `1024`, while
 | exp / log | `exp(x)`, `ln(x)` (natural log), `log10(x)` |
 | trig | `sin(x)`, `cos(x)`, `tan(x)`, `arcsin(x)`, `arccos(x)`, `arctan(x)`, `atan2(y, x)`, `cotan(x)` |
 | hyperbolic | `sinh(x)`, `cosh(x)`, `tanh(x)` |
-| compare / clamp | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)`: numbers only; Text compares with `<` |
+| compare / clamp | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)`: numbers only; Text compares with `<`. With `lo > hi`, `clamp` returns `lo` |
 | integer | `odd(n) -> Bool`, `factorial(n) -> Int`, `fibonacci(n) -> Int` |
 | random | `random() -> Real` in `[0, 1)`; `random(n) -> Int` in `[0, n)`; seed with `randomize()` |
 | decimal rounding | `round_to(x, digits) -> Real`, half away from zero: `round_to(2.675, 2)` is `2.68`, `round_to(-2.5, 0)` is `-3.0` |
@@ -1057,7 +1065,8 @@ fn clamp(score: Int) -> Int {
 - `@pure` functions reject effectful builtins and calls to any function that
   is not itself marked `@pure` — mark every helper a pure function calls
 - `@pre` / `@post` take expressions; `@post` may reference `result`, the returned
-  value (anywhere else `result` is an ordinary name)
+  value (anywhere else `result` is an ordinary name). A parameter named
+  `result` cannot be read by the `@post`, so give parameters other names
 - a method's `@pre`/`@post` may reference `self.field`, but only when the method
   is declared inside its `type` block (where `self` is implicit); the same
   contract on a top-level `fn` with an explicit `self` parameter fails
@@ -1296,7 +1305,9 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   the same record. `== nil` works as before
 - copying a nested array (`let b: Int[][] = a;`, passing it, or placing it in a
   literal) copies its rows too, however they were built: `b[0][0] = 99` never
-  changes `a`
+  changes `a`. An array of records copies the references, not the records:
+  after `let qs: P[] = ps;`, `qs[0].x = 5` changes `ps[0].x` too; build new
+  records (`new P { x: p.x }`) for an independent copy
 - never `toon_len(xs)` on a dynamic array, nor `length(node)` on a `ToonNode`
   (LEN-001): on a variable or parameter both are TOON-001 at compile time
 - `println`/`print` cannot print a whole array: `println("data: ", xs)` is a
@@ -1695,8 +1706,8 @@ are a lower-level handle API over runtime builtins.
 Compact aliases over shared runtime helpers; all are effectful — call inside
 `fx` (FX-001) — except the `has_*` probes, which are pure. `task_spawn` /
 `task_queue` run a builtin by its Aether name, and only the builtins that can
-run on a worker: `"sleep"`, `"dns_lookup"` and the `http_*` builtins
-(`"http_request"`, `"http_await"`, ...). Any other literal target, your own
+run on a worker: `"sleep"` and `"dns_lookup"`. A task passes one argument, so
+for concurrent HTTP use `http_request_async` and `http_await` (below). Any other literal target, your own
 function's name included, is `[FUNC-001]`; any other target held in a variable
 stops at run time with `[AETH-RUNTIME-TASK-TARGET]`. To parallelize your own functions, use `par` (above).
 
@@ -1718,9 +1729,11 @@ Core signatures:
   the stored status, as `task_wait` does. A target that returns nothing (`"sleep"`) has no
   result: reading it stops with `[AETH-RUNTIME-TASK-NO-RESULT]`, so wait with
   `task_wait` instead. A run-time error while the task is still running
-- `task_stats()`: worker-pool records with no Aether type, so the result
-  cannot be bound to a variable (there is no `Array` type to declare): count
-  them with `len(task_stats())` and read their fields through `task_stats_json()`
+- `task_stats()`: the running `task_queue` workers, as records with no Aether
+  type, so the result cannot be bound to a variable (there is no `Array` type
+  to declare): count them with `length(task_stats())` and read their fields
+  through `task_stats_json()`. A `task_spawn` task is not listed, so both are
+  empty (`0`, `[]`) while only spawned tasks run
 - `task_stats_json() -> Text`
 - `ai_chat(model: Text, messages: Text, system: Text = "", apiKey: Text = "", endpoint: Text = "") -> Text`:
   `messages` is a JSON array of `{"role": ..., "content": ...}` objects;
@@ -2171,8 +2184,8 @@ does not exist — re-read the message rather than inventing a rule for it.
   → `toon_len(node)` for a TOON array, `len(xs)` for an array, a `Text` or a map,
   and `xs[i]` to index an array. A variable, a parameter or a builtin's result
   is checked when the program compiles; an array element, a record field or
-  your own function's result is not, and stops at run time with `len expects a
-  string or array argument`.
+  your own function's result is not, and stops at run time with
+  `[AETH-RUNTIME-LEN]`.
 - **[ARR-003]** *(runtime)* an index outside the array's valid range. The message
   gives the offending index, which dimension it was in, and the valid range, and
   the `[Error Location]` line that follows gives the source line. Read the range
@@ -2434,8 +2447,14 @@ fn main() -> Void {
 - the `out` argument must be an initialized `MStream` (`mstream_new()`);
   `http_request` clears it before writing the response into it
 - free each stream once, after its last use: a freed stream used again stops
-  the program ("mstream_length expects an MStream"), and a second
-  `mstream_free` does nothing
+  the program (`[AETH-RUNTIME-MSTREAM-FREED]`), and a second `mstream_free`
+  does nothing
+- for concurrent requests, `http_request_async(session, method, url, body)`
+  returns an id; `http_await(id, out)` blocks and returns the status, and
+  `http_try_await(id, out)` returns `-2` while the request is pending, the
+  status once it is done, and `-1` once its result was collected (by an
+  earlier `http_try_await` or by `http_await`). An id that was never issued
+  reads as pending forever, so bound a polling loop
 - `mstream_text(out)` is the way to get the body as `Text` — never
   `print(out)` and never `let body: Int = ...`
 - `body` (arg 4) is the request payload — pass `""` for GET

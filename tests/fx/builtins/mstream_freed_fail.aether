@@ -1,0 +1,13 @@
+// A freed MStream used again was told "mstream_length expects an MStream (from
+// mstream_new())" although it is one (a model tester, 2026-12-01). A second
+// mstream_free does nothing, as before.
+fn main() -> Void {
+    fx {
+        let ms: MStream = mstream_from_text("abc");
+        mstream_free(ms);
+        mstream_free(ms);
+        println("freed twice");
+        println(mstream_length(ms));
+    }
+    ret;
+}

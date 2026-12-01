@@ -1,0 +1,3 @@
+[AETH-RUNTIME-LEN] length takes a Text, an array or a map
+toon_len(node)
+!len expects

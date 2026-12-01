@@ -1,0 +1,10 @@
+// mstream_text of a freed MStream stopped with the engine's "MStreamBuffer:
+// Argument is not a valid MStream.", uncoded (a model tester, 2026-12-01).
+fn main() -> Void {
+    fx {
+        let ms: MStream = mstream_from_text("abc");
+        mstream_free(ms);
+        println(mstream_text(ms));
+    }
+    ret;
+}

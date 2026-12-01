@@ -1,5 +1,5 @@
-// FUNC-001 at compile time: task_spawn and task_queue run sleep, dns_lookup or
-// an http_* builtin. Each of these compiled and stopped at run time with an
+// FUNC-001 at compile time: task_spawn and task_queue run sleep or dns_lookup
+// (HTTP uses http_request_async). Each of these compiled and stopped at run time with an
 // engine line: "Builtin 'aether_read_file' is not approved for threaded
 // execution." or "ThreadSpawnBuiltin received an unknown builtin identifier."
 fn work(n: Int) -> Int {

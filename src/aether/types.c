@@ -1990,6 +1990,40 @@ static int ruleMixedBitwise(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
     return 1;
 }
 
+/* `task_spawn("sleep", "s", "60")` compiled, and the task failed on its worker
+ * with "sleep requires an integer argument." (task_wait returned 0 for it
+ * before 2026-12-01-3; a model tester, 2026-12-01). The two targets a task
+ * runs take one argument of a known type. Only a literal argument is judged:
+ * a value held in a variable keeps the run-time failure (and its fixtures). */
+static int ruleTaskArgType(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    const char *name = callName(e);
+    if (!name || e->type != AST_PROCEDURE_CALL || e->child_count < 3) return 0;
+    const AST *arg = e->children[2];
+    if (!arg || (arg->type != AST_STRING && arg->type != AST_NUMBER && arg->type != AST_BOOLEAN))
+        return 0;
+    int queue = !strcasecmp(name, "thread_pool_submit");
+    if (!queue && strcasecmp(name, "thread_spawn_named") != 0) return 0;
+    const AST *t = e->children[0];
+    if (!t || t->type != AST_STRING || !t->token || !t->token->value) return 0;
+    const char *target = t->token->value;
+    AetherTypeKind want;
+    if (!strcasecmp(target, "sleep")) want = AETHER_T_INT;
+    else if (!strcasecmp(target, "dns_lookup")) want = AETHER_T_TEXT;
+    else return 0;
+    AetherType got = aetherTypeOf(e->children[2], env);
+    if (got.kind == AETHER_T_UNKNOWN || got.kind == want) return 0;
+    char gotText[96], detail[384];
+    aetherTypeFormat(got, gotText, sizeof(gotText));
+    snprintf(detail, sizeof(detail),
+             "`%s(\"%s\", ...)` hands its third argument to %s, which takes %s, but this "
+             "argument is %s%s.",
+             queue ? "task_queue" : "task_spawn", target, target,
+             want == AETHER_T_INT ? "an Int (milliseconds)" : "a Text (a host name)", gotText,
+             want == AETHER_T_INT && got.kind == AETHER_T_TEXT ? ": write 60, not \"60\"" : "");
+    ruleReport(c, e->children[2], detail);
+    return 1;
+}
+
 /* FUNC-001 at compile time: task_spawn and task_queue run an allow-listed
  * builtin by name. A literal target naming the program's own function, a
  * builtin that cannot run on a worker, or no builtin at all compiled and
@@ -2012,13 +2046,14 @@ static int ruleTaskTarget(RuleCtx *c, const AST *e) {
                  "values. To run it concurrently, call it inside `par { ... }`.", op, target);
     else if (kind == 0)
         snprintf(detail, sizeof(detail),
-                 "'%s' cannot run as a task: `%s` runs sleep, dns_lookup or an http_* builtin. "
-                 "Call %s directly, or run your own code concurrently in `par { ... }`.",
+                 "'%s' cannot run as a task: `%s` runs sleep or dns_lookup. Call %s directly, "
+                 "or run your own code concurrently in `par { ... }`; for HTTP, use "
+                 "http_request_async and http_await.",
                  target, op, target);
     else
         snprintf(detail, sizeof(detail),
-                 "'%s' is not a builtin: `%s` runs sleep, dns_lookup or an http_* builtin, by "
-                 "name.", target, op);
+                 "'%s' is not a builtin: `%s` runs sleep or dns_lookup, by name; for HTTP, use "
+                 "http_request_async and http_await.", target, op);
     int line = nodeLine(e);
     aetherSemanticReportCoded("FUNC-001", "type", line > 0 ? line : 1, detail, 1);
     c->reported++;
@@ -2464,6 +2499,7 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
     if (ruleNumericSelection(c, e, env)) return;
     if (ruleMixedBitwise(c, e, env)) return;
     if (ruleTaskTarget(c, e)) return;
+    if (ruleTaskArgType(c, e, env)) return;
     if (ruleArrayPlus(c, e, env)) return;
     /* same(a, b) is identity, which only records have. */
     if (e->type == AST_PROCEDURE_CALL && callName(e) && strcasecmp(callName(e), "aether_same") == 0) {

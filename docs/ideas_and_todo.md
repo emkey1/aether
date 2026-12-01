@@ -3790,7 +3790,10 @@ documented. Programs that see 0 for a failed task today would see 1, so the owne
 fix under D75. The worker's error line wants a code and the task's name in place of `Offset: 0, Line: 0`; that is a
 diagnostics change, which D75 allows.
 
-### `http_*` are listed as task targets, but `task_spawn` passes one argument — *open*
+### `http_*` are listed as task targets, but `task_spawn` passes one argument — *promise narrowed 2026-12-01-6*
+
+**Narrowed** (the recommended fix): the two TASK-TARGET messages, the FUNC-001 text, the full guide `2026-12-01-4` and the manual name
+`sleep` and `dns_lookup`, and point HTTP at `http_request_async` and `http_await`. The engine's allow-list is unchanged.
 
 The full guide, the manual and both `[AETH-RUNTIME-TASK-TARGET]` messages say that a task runs `sleep`, `dns_lookup`
 or an `http_*` builtin, and the engine's allow-list has `httprequest`, `httpawait` and the other `http*` names. But
@@ -3809,7 +3812,8 @@ There are two fixes:
 
 ### Rule 8 says "a TOON handle from your own function", which reads as a parameter — *fixed 2026-12-01*
 
-**Fixed** in the full guide `2026-12-01-3`: "a TOON handle returned by a call (`length(rootOf(doc))`)".
+**Fixed** in the full guide `2026-12-01-3`: "a TOON handle returned by a call (`length(rootOf(doc))`)". Since
+2026-12-01-6 that stop is `[AETH-RUNTIME-LEN]` (`tests/fx/diag/len_toon_from_call_fail`).
 
 The full guide's rule 8 (LEN-001) says that `length` of a TOON handle from your own function, an array element or a
 record field stops at run time, uncoded. The tester read "from your own function" as a parameter inside it, found
@@ -3835,7 +3839,10 @@ The tester ran on dev `5e14a6f` (`2026-11-30-1`). It repeated the fifth round's 
 round's `http_*` task targets, and those entries have the answers. Four points are new. They were checked on the same
 build, and the owner decides.
 
-### `task_stats()` lists only `task_queue`'s workers — *open*
+### `task_stats()` lists only `task_queue`'s workers — *wording fixed 2026-12-01-6; name test open*
+
+**Wording fixed:** the registry's descriptions and the full guide `2026-12-01-4` say that it lists `task_queue`'s running workers, not
+`task_spawn`'s tasks. Dropping the engine's name test is still the owner's call.
 
 The full guide calls `task_stats()` "worker-pool records" and says to count them with `len(task_stats())`, but it
 does not say which tasks are in the pool. A `task_spawn` task never is:
@@ -3855,7 +3862,10 @@ The fixes:
   `task_spawn`'s tasks. D75 allows this.
 - **The name test:** dropping it for Aether changes a count that programs can see, so the owner decides.
 
-### `http_try_await`'s results are undocumented, and an unknown id is pending forever — *open*
+### `http_try_await`'s results are undocumented, and an unknown id is pending forever — *wording fixed 2026-12-01-6; unknown id open*
+
+**Wording fixed:** the registry's description and the full guide `2026-12-01-4`'s HTTP section name -2, the status and -1, and tell a
+polling loop to be bounded. What an unknown id should do is still the owner's call.
 
 What `http_try_await(id, out)` returns:
 - -2 while the request is pending;
@@ -4056,7 +4066,8 @@ the socket family check a code of its own. It changes diagnostics only, so D75 a
 ### `builtins_json()` lists names twice, and names that stop when called — *open*
 
 **Partly fixed in 2026-12-01-2:** the eleven run-together task and thread names are D72 rejections now
-(`tests/fx/diag/task_runtogether_fail`). The duplicates and the plumbing names are still open.
+(`tests/fx/diag/task_runtogether_fail`). **The duplicates, 2026-12-01-6:** each name is listed once, 458 entries for
+458 names (`tests/fx/builtins/builtins_json_unique_pass`). The plumbing names are still open.
 
 The full guide calls `builtins_json()` "a JSON array with one object per Aether-visible builtin". On this build it
 has 476 objects with 469 names:
@@ -4151,7 +4162,9 @@ every other out-of-range index. `vmCheckArrayIndexBounds` in `external/pscal-cor
 whatever the index. The fix is a hint for an index below the lower bound, such as "indices count from 0, and the
 last element is `xs[length(xs) - 1]`". It is a diagnostics change in pscal-core, which D75 allows.
 
-### A range loop's counter can be assigned in the body — *open*
+### A range loop's counter can be assigned in the body — *guide note 2026-12-01; rejection open*
+
+**Guide note** in the full guide `2026-12-01-4`'s Loops section. Rejecting a write to the counter is still the owner's call.
 
 `loop p in 0..5 { ...; p = p + 1; }` prints `0,2,4,`. In `loop q in 0..10 step 3`, `q = 100` ends the loop after
 one pass. Both compile and run with no warning: the counter is an ordinary variable, and the loop steps from
@@ -4389,7 +4402,9 @@ on an array is a coded ARR-003, and so is a negative `Text` slice bound. The mes
 `sqrt` in `external/pscal-core/src/backend_ast/builtin.c`. The fix is ARR-003 for the text index and codes for the
 rest, which D75 allows. The guide does not say that `sqrt` of a negative stops the program.
 
-### LOOP-001 misses a change made through a top-level function or another name — *open*
+### LOOP-001 misses a change made through a top-level function or another name — *caveat in the guide 2026-12-01; copy open*
+
+**Caveat** in the full guide `2026-12-01-4`: the check reads names. Walking a copy is still the owner's call.
 
 The guide says that a `loop x in xs` body may not change `xs`, and LOOP-001 catches a direct change, or one made
 through a nested function. It does not catch:
@@ -4405,7 +4420,9 @@ The guide's rule 21 says of PAR-001 that "the check reads names". LOOP-001 has n
 - **The same caveat for LOOP-001,** in the guide: wording.
 - **Have `loop x in` walk a copy of its collection:** a change to how programs run, so the owner's call under D75.
 
-### Copying an array of records shares the records — *open*
+### Copying an array of records shares the records — *fixed in the guide 2026-12-01*
+
+**Fixed** in the full guide `2026-12-01-4`'s array section, with `new P { x: p.x }` for an independent copy.
 
 `let qs: P[] = ps; qs[0].x = 5;` changes `ps[0].x` as well. A copied nested array gets its own rows (`b[0][0] = 99`
 leaves `a` alone, as the guide says), but a copied array of records holds the same records. That follows from
@@ -4423,7 +4440,9 @@ one. But the message is `[ANN-001] ... pure function 'usesHelper' cannot call no
 hint, while the reader can see a `helper` marked `@pure`. The fix is a message that says the nested `helper`, with
 its line, shadows the top-level one. It is a diagnostics change, which D75 allows.
 
-### A parameter named `result` is hidden from `@post` — *open, a possible warning*
+### A parameter named `result` is hidden from `@post` — *guide note 2026-12-01; warning open*
+
+**Guide note** in the full guide `2026-12-01-4`'s contracts list. A warning is still the owner's call.
 
 In `@post result > 7` on `fn double(result: Int) -> Int`, `result` is the return value, as the guide says. The
 parameter of that name cannot be read by the contract, and nothing warns about it. A warning when a function with a
@@ -4511,10 +4530,10 @@ Int operands changes what compiles, which makes it the owner's call. A warning w
 **Fixed** as TYPE-001 at the owner's go-ahead: `ruleBoolOperands` in `src/aether/types.c`, which also rejects
 arithmetic on a Bool (`true + true` printed 2). Fixture `tests/fx/diag/bool_operands_fail`.
 
-### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *ord fixed 2026-12-01-3*
+### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *ord fixed 2026-12-01-3; chr and clamp in the guide*
 
-**Fixed** (`ord`): `[AETH-RUNTIME-ORD] ord takes a one-character Text.` (`tests/fx/diag/ord_multi_fail`). `chr` of a
-surrogate and `clamp` with reversed bounds are still open.
+**Fixed** (`ord`): `[AETH-RUNTIME-ORD] ord takes a one-character Text.` (`tests/fx/diag/ord_multi_fail`). The full guide `2026-12-01-4` says that `chr` of a surrogate is
+`"\ufffd"` and that `clamp` with `lo > hi` returns `lo`; a coded stop for either is still the owner's call.
 
 - **`ord("")` and `ord("ab")`** stop with the uncoded `ord expects an ordinal type argument.`, Pascal's wording for
   what Aether calls a one-character `Text`. This belongs with the twelfth round's family of uncoded stops.
@@ -4668,13 +4687,14 @@ code and the SQLite message; the first changes what such programs do, so the own
 ### Two SQLite and MStream guide gaps — *fixed in the guide 2026-12-01*
 
 **Fixed** in the full guide `2026-12-01-3`: `sqlite_finalize` returns the last error code (test the step's), a failed bind stops with
-`AETH-RUNTIME-SQLITE-BIND`, and a freed MStream used again stops while a second free does nothing. The message
-still does not say "freed".
+`AETH-RUNTIME-SQLITE-BIND`, and a freed MStream used again stops while a second free does nothing. The message says
+"freed" since 2026-12-01-6.
 
 - **`sqlite_finalize` returns the last error code:** 19 after a step that failed on a UNIQUE or NOT NULL constraint.
   That is SQLite's own behaviour, but a program that treats a nonzero finalize as a failure is misled.
 - **A freed MStream** used again stops with `mstream_length expects an MStream (from mstream_new()).`; the value is
-  an MStream, freed. Freeing one twice is tolerated silently. The message could say "freed".
+  an MStream, freed. Freeing one twice is tolerated silently. The message could say "freed". **Coded 2026-12-01-6:**
+  `[AETH-RUNTIME-MSTREAM-FREED]` (`tests/fx/builtins/mstream_freed_fail`, `mstream_text_freed_fail`).
 
 ### Checked and not taken
 
@@ -4689,3 +4709,40 @@ still does not say "freed".
   `mstream_load` of a missing file stopping (uncoded, with that family).
 - **The tester's own slips** drew the right errors: `let _` twice (NAME-001), `sqlite_*` outside `fx` (all 29 FX-001s
   listed), `let f: Void = mstream_free(ms)` (SYN-001, though it names the engine's `mstreamfree`).
+
+## The same tester's seventeenth round — 2026-12-01
+
+It ran on three dev builds in turn, `5c6bb28` (`2026-12-01-2`), `f87c115` (`2026-12-01-4`) and `bd737e7`
+(`2026-12-01-5`), checking each batch as it landed. Batch 2: six of its seven fixes behaved as intended, and the
+seventh, `makePt().sumXY()` with no FIELD-002, is by design (only a field read needs the record bound first; the full
+guide says so since `2026-12-01-3`). An exported tuple fn used only inside its own module runs. The
+`--diagnostics-json` fix of `2026-12-01-4` gives an ARR-003 record for a slice past its end and a CON-001 record for a
+failing `@pre`, `task_wait` is 1 for a failed task, and a closed SQLite database is `AETH-RUNTIME-SQLITE-HANDLE` with
+the right line. One finding was fixed the same day, one was not a regression, and one is open.
+
+### A tuple from another module adds SCOPE-001s for `item0` and `item1` — *fixed 2026-12-01-5*
+
+Behind the TUP-001 for `let pp = pairIt(7);` across `use`, each `pp.0` and `pp.1` drew `[SCOPE-001] identifier
+'item0' not in scope`, the compiler's name for the slot. They are silenced when that TUP-001 follows, and `x.0` on a
+value that is not a tuple is its own TUP-001 (`tests/fx/imports/tuple_across_use_fail`,
+`tests/fx/diag/tuple_slot_not_tuple_fail`).
+
+### The guards' records have no line and no hint — *open*
+
+Under `--diagnostics-json` the slice-bound and contract records now come through, but with `"line":0` and
+`"hint":null`, where a run-time error's record has both. The guards are compiled as a write to stderr and `halt(1)`
+(`buildSliceGuard` in `src/aether/ast_lower.c`, `buildContractGuard` in `src/aether/ast_parser.c`), so neither the VM's
+location nor a hint line reaches the capture, and the plain command line shows no `file:line` either. The fix is an
+engine builtin that raises a coded run-time error with the guard's message, which the two guards call instead of the
+write and the halt. It is a diagnostics change, which D75 allows.
+
+### Checked and not taken
+
+- **`task_spawn("sleep", "s", "60")` fails, and that is not a regression:** `sleep` takes an Int, and 1.01 stops
+  the task the same way; its `task_wait` returned 0, which the tester remembered as success. Since `2026-12-01-6` a
+  known wrong argument type for `sleep` or `dns_lookup` is TYPE-001 at compile time
+  (`tests/fx/builtins/task_arg_type_fail`).
+- **A local tuple fn called "not in scope" when the file has a `use`:** the tester could not keep the program, and
+  neither side could reproduce it from its description, on `2026-12-01-4` or here. Withdrawn by the tester.
+- **The type-inference battery's first half:** a tuple slot, a record field, a map read and a module export flowed
+  into `==`, `>` and `&&` with the right values and no false rejection.

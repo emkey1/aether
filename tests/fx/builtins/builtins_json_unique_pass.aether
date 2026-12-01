@@ -1,0 +1,19 @@
+// builtins_json() listed seven names twice (trim, random, randomize, mkdir,
+// rmdir, builtins_json, builtin_info): once with a signature and once as a
+// "core" entry with none (a model tester, 2026-11-30). Each name is listed once.
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse(builtins_json());
+    let root: ToonNode = toon_root(doc);
+    let seen: Map[Text, Int] = {};
+    let twice: Int = 0;
+    loop i in 0..toon_len(root) {
+        let name: Text = toon_get_text_or(toon_at(root, i), "name", "");
+        if has(seen, name) {
+            twice = twice + 1;
+        }
+        seen[name] = 1;
+    }
+    fx { println("twice=", twice, " trim=", has(seen, "trim")); }
+    toon_close(doc);
+    ret;
+}

@@ -1,0 +1,5 @@
+:7: [TYPE-001]
+which takes an Int (milliseconds), but this argument is Text: write 60, not "60"
+:8: [TYPE-001]
+which takes a Text (a host name), but this argument is Int
+!:9:

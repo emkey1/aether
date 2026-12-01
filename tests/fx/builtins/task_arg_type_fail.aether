@@ -1,0 +1,13 @@
+// `task_spawn("sleep", "s", "60")` compiled, and the task failed on its worker
+// with "sleep requires an integer argument." (task_wait returned 0 for it
+// before 2026-12-01-3; a model tester, 2026-12-01). sleep takes an Int and
+// dns_lookup a Text, so a known wrong type is TYPE-001 at compile time.
+fn main() -> Void {
+    fx {
+        let a: Int = task_spawn("sleep", "a", "60");
+        let b: Int = task_queue("dns_lookup", "b", 42);
+        let c: Int = task_spawn("sleep", "c", 60);
+        println(task_wait(a) + task_wait(b) + task_wait(c));
+    }
+    ret;
+}

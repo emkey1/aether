@@ -15,6 +15,38 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-6
+
+Engine and front-end diagnostics on `1.02-dev` (pscal-core `35a68c8`); not a
+release. From the model tester's rounds.
+
+- **What programs see changes:**
+  - **`builtins_json()` lists each name once.** Seven names (`trim`,
+    `random`, `randomize`, `mkdir`, `rmdir`, `builtins_json`, `builtin_info`)
+    were listed twice, the second time as a `core` entry with no signature:
+    465 entries for 458 names (`tests/fx/builtins/builtins_json_unique_pass`).
+  - **A task argument of the wrong type is TYPE-001:**
+    `task_spawn("sleep", "s", "60")` compiled, and the task failed on its
+    worker. `sleep` takes an Int and `dns_lookup` a Text
+    (`tests/fx/builtins/task_arg_type_fail`).
+- **Coded where the stop had no code:** `length` of a value that is not a
+  Text, an array or a map (a TOON handle returned by a call) is
+  `AETH-RUNTIME-LEN`, naming `length` and `toon_len`, where it was "len expects
+  a string or array argument." (`tests/fx/diag/len_toon_from_call_fail`,
+  `tests/fx/builtins/runtime_engine_name_fail`); a freed MStream used again is
+  `AETH-RUNTIME-MSTREAM-FREED` in `mstream_length`, `mstream_text`,
+  `mstream_save` and the other verbs, where it was told it was not an MStream
+  (`tests/fx/builtins/mstream_freed_fail`, `mstream_text_freed_fail`).
+- **Task and HTTP wording:** the TASK-TARGET and FUNC-001 messages say that a
+  task runs `sleep` or `dns_lookup` and point HTTP at `http_request_async` and
+  `http_await`; they promised the `http_*` builtins, which `task_spawn` cannot
+  pass five arguments to. The registry's `task_stats`, `task_stats_json` and
+  `http_try_await` descriptions say what they return.
+- The full guide (`2026-12-01-4`) and the manual follow: a writable loop
+  counter, LOOP-001 reading names, arrays of records sharing their records,
+  `chr` of a surrogate, `clamp` with reversed bounds, a parameter named
+  `result`, `task_stats` and `http_try_await`, and the narrowed task targets.
+
 ## 2026-12-01-5
 
 Front-end diagnostics on `1.02-dev`; not a release. Every program that compiled
