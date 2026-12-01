@@ -5407,11 +5407,32 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
         snprintf(hintText, sizeof(hintText),
                  "\nhint: %s computed a result its @post rejects: fix the body, or the "
                  "contract.", fnShown);
+    /* The condition as written, so the message says which test failed (it
+     * named only the function). A @post's text at a `ret` has `result`
+     * rewritten to a temp, so the original is taken from the function's
+     * context; text that still carries a compiler name is left out. */
+    const char *shownExpr = exprText;
+    if (!isPre && p->currentPostExpr) shownExpr = p->currentPostExpr;
+    char condText[100];
+    condText[0] = '\0';
+    if (shownExpr && !strstr(shownExpr, "__aether") && !strstr(shownExpr, "myself")) {
+        size_t n = 0;
+        bool space = false;
+        for (const char *c = shownExpr; *c && n < 80; c++) {
+            if (isspace((unsigned char)*c)) { space = n > 0; continue; }
+            if (space) { condText[n++] = ' '; space = false; if (n >= 80) break; }
+            condText[n++] = *c;
+        }
+        condText[n] = '\0';
+        if (n >= 80) snprintf(condText + 77, sizeof(condText) - 77, "...");
+    }
     size_t mlen = strlen("[CON-001] Aether @") + strlen(kind ? kind : "") +
-                  strlen(" failed in ") + strlen(fnShown) + strlen(hintText) + 1;
+                  strlen(" failed in ") + strlen(fnShown) + strlen(": ") + strlen(condText) +
+                  strlen(hintText) + 1;
     char *msg = (char *)malloc(mlen);
     if (!msg) { freeAST(notNode); p->hadError = true; return NULL; }
-    snprintf(msg, mlen, "[CON-001] Aether @%s failed in %s%s", kind ? kind : "", fnShown, hintText);
+    snprintf(msg, mlen, "[CON-001] Aether @%s failed in %s%s%s%s", kind ? kind : "", fnShown,
+             condText[0] ? ": " : "", condText, hintText);
     Token *strTok = (Token *)malloc(sizeof(Token));
     if (!strTok) { free(msg); freeAST(notNode); p->hadError = true; return NULL; }
     strTok->type = TOKEN_STRING_CONST;

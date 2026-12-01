@@ -1665,13 +1665,13 @@ fn main() -> Void {
 
 ```text
 5
-prog.aether:3: [CON-001] Aether @pre failed in half
+prog.aether:3: [CON-001] Aether @pre failed in half: n >= 0
 hint: a call passed half an argument its @pre rejects: check it before the call, or fix the contract.
 [Error Location] Offset: 39, Line: 3
 ```
 
-The message names the function whose contract broke and the line where the
-check ran. A `@pre` failure means the caller passed a bad argument; a `@post`
+The message names the function whose contract broke, the condition that failed
+and the line where the check ran. A `@pre` failure means the caller passed a bad argument; a `@post`
 failure means the function computed the wrong result. Fix the code, unless it
 is the contract that is wrong.
 

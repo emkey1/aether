@@ -1547,7 +1547,7 @@ if "$AETHER_BIN" --no-cache "$CONTRACT_FAIL_PRE_FIXTURE" >$OUT/aether_contract_f
     echo "expected precondition failure but program succeeded" >&2
     exit 1
 fi
-if ! grep -q ":[0-9]*: \[CON-001\] Aether @pre failed in inc$" $OUT/aether_contract_fail_pre.err; then
+if ! grep -q ":[0-9]*: \[CON-001\] Aether @pre failed in inc: " $OUT/aether_contract_fail_pre.err; then
     echo "missing CON-001 precondition failure message on stderr" >&2
     cat $OUT/aether_contract_fail_pre.err >&2
     exit 1
@@ -1563,7 +1563,7 @@ if "$AETHER_BIN" --no-cache "$CONTRACT_FAIL_POST_FIXTURE" >$OUT/aether_contract_
     echo "expected postcondition failure but program succeeded" >&2
     exit 1
 fi
-if ! grep -q ":[0-9]*: \[CON-001\] Aether @post failed in inc$" $OUT/aether_contract_fail_post.err; then
+if ! grep -q ":[0-9]*: \[CON-001\] Aether @post failed in inc: " $OUT/aether_contract_fail_post.err; then
     echo "missing CON-001 postcondition failure message on stderr" >&2
     cat $OUT/aether_contract_fail_post.err >&2
     exit 1

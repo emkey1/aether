@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-9
+
+Front-end diagnostics on `1.02-dev`; not a release.
+
+- **CON-001 names the condition that failed,** as written:
+  `prog.aether:3: [CON-001] Aether @pre failed in half: n >= 0`. It named only
+  the function. Two `@pre` lines are one guard and show as
+  `(n >= 0) && (n < 100)`; a method's `self.bal` and a tuple `@post`'s
+  `result.0` show as written, and text that would carry a compiler name is
+  left out (`tests/fx/diag/contract_condition_method_fail`,
+  `contract_condition_two_pre_fail`; the manual's CON-001 block, and
+  `tests/run.sh`'s two checks, which anchored the line's end).
+
 ## 2026-12-01-8
 
 Diagnostics on `1.02-dev` (rea `1ba90b3`); not a release. From the model

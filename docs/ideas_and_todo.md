@@ -2891,7 +2891,11 @@ because there the hint is correct. So does an untyped array literal.
   repo and a Reddit post about an actor-based language, neither of which is this
   Aether. It noticed the syntax did not match and proceeded anyway.
 
-### `gettime` has no documented signature — *open*
+### `gettime` has no documented signature — *resolved by D55*
+
+**Resolved (checked 2026-12-01):** `gettime` is a removed Pascal-era spelling (D55). `let t = gettime();` is
+SCOPE-001 with the hint "write `clock_ms()` (milliseconds since 1970) or `now_text()`", and the full guide's table of
+removed spellings maps `gettime(h, m, s, cs)` to `clock_ms()` and `now_text()`.
 
 Both models that reached for a clock wrote `let t = gettime();` and got
 *"Built-in procedure 'gettime' cannot be used as a function in an expression."*
@@ -3009,7 +3013,10 @@ Worth checking whether any other out-parameter builtin mutates in place the same
 way. `readln` is the only one in the Aether surface, but the pattern is in
 pscal-core generally.
 
-### `has_builtin` only sees *extended* builtins — *open*
+### `has_builtin` only sees *extended* builtins — *fixed 2026-07-26-9*
+
+**Fixed** (see "`has_builtin` now sees core builtins" below; checked 2026-12-01: `has_builtin("network",
+"socket_create")` is true). The category question is the separate entry "`has_builtin`'s category has no effect".
 
 The first draft of `examples/base/sockets` guarded with
 `has_builtin("network", "SocketCreate")` and printed "socket support
@@ -3548,7 +3555,12 @@ D14's reasoning carries over: there is no output format to guess, and no program
 makes programs that compile today fail, so the owner decides whether it ships as a bug fix under D75. It would need
 `VERSION`, a `_fail` fixture under `tests/fx/diag`, and the guides' array sentence widened, measured.
 
-### A failed contract names neither its condition nor the values — *open*
+### A failed contract names neither its condition nor the values — *condition named 2026-12-01-9; values open*
+
+**Condition named:** `[CON-001] Aether @pre failed in half: n >= 0`, the text as written, two `@pre` lines as
+`(a) && (b)`; since `2026-12-01-7` the message also has its line and a hint
+(`tests/fx/diag/contract_condition_method_fail`, `contract_condition_two_pre_fail`). Printing the values is still
+open.
 
 `@pre x >= 0` on `fn half`, called with `-5`, stops with `[CON-001] Aether @pre failed in half` and exit status 1.
 `@post` is the same. The lowering in `src/aether/ast_parser.c` builds the message from the kind and the function's name

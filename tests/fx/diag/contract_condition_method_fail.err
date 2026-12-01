@@ -1,0 +1,3 @@
+:6: [CON-001] Aether @pre failed in take: amt > 0 && amt <= self.bal
+hint: a call passed take an argument its @pre rejects
+!myself

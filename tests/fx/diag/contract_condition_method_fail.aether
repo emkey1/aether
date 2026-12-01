@@ -1,0 +1,14 @@
+// CON-001 named only the function ("Aether @pre failed in take"); it names the
+// failed condition as written, `self` included (a model tester, 2026-11-30).
+type Acct {
+    bal: Int;
+    @pre amt > 0 && amt <= self.bal
+    fn take(amt: Int) -> Int {
+        self.bal = self.bal - amt;
+        ret self.bal;
+    }
+}
+fn main() -> Void {
+    let a: Acct = new Acct { bal: 5 };
+    fx { println(a.take(9)); }
+}

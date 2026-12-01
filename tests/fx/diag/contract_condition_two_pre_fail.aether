@@ -1,0 +1,9 @@
+// Two @pre lines are one guard: the message shows both conditions as written.
+@pre n >= 0
+@pre n < 100
+fn half(n: Int) -> Int {
+    ret n div 2;
+}
+fn main() -> Void {
+    fx { println(half(10)); println(half(-4)); }
+}
