@@ -1,0 +1,7 @@
+// A task whose builtin fails on its worker writes to stderr while the program
+// carries on. A run that ended normally dropped what it captured, so under
+// --diagnostics-json the failure left no trace (a model tester, 2026-12-01).
+fn main() -> Void {
+    fx { let h: Int = task_spawn("sleep", "s", "abc"); println("wait=", task_wait(h)); }
+    ret;
+}

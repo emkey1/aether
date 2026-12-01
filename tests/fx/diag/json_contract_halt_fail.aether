@@ -1,0 +1,12 @@
+// A failed @post stops through a compiler-injected halt. Under
+// --diagnostics-json its message was captured and dropped at exit, so the run
+// exited 1 with an empty stderr (a model tester, 2026-12-01).
+@post result >= 10
+fn bump(x: Int) -> Int {
+    ret x + 1;
+}
+
+fn main() -> Void {
+    fx { println(bump(3)); }
+    ret;
+}

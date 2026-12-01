@@ -4088,7 +4088,13 @@ Two sources, both checked on dev `5e14a6f`:
 
 Five entries are open, and the owner decides.
 
-### Under `--diagnostics-json`, a failed slice bound or contract leaves no message — *open*
+### Under `--diagnostics-json`, a failed slice bound or contract leaves no message — *fixed 2026-12-01-4*
+
+**Fixed** in rea: the exit handler that prints held warnings now also converts what the run wrote to the captured
+stderr before `halt` left, and a run that ended normally converts any text it captured, such as a task's worker
+failing (`tests/fx/diag/json_slice_halt_fail`, `json_contract_halt_fail`,
+`tests/fx/builtins/json_task_failed_pass`). On the plain command line the guards still print without the
+`file:line` prefix.
 
 | Program stops at | Plain command line | `--diagnostics-json` |
 |---|---|---|

@@ -1,0 +1,8 @@
+// An array slice past its end stops by writing to stderr and halting. Under
+// --diagnostics-json that write was captured and dropped at exit, so the run
+// exited 1 with an empty stderr (a model tester, 2026-12-01).
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let ys: Int[] = xs[1..99];
+    fx { println(length(ys)); }
+}

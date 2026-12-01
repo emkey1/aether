@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-4
+
+Diagnostics fix on `1.02-dev` (rea `7af3d0a`); not a release. From the model
+tester's runs under `--diagnostics-json`.
+
+- **Under `--diagnostics-json` and `--diagnostics-toon`, a run that halts
+  reports what it wrote.** Array-slice bounds and `@pre`/`@post` guards stop
+  with a write to stderr and `halt(1)`, and the captured text was dropped at
+  exit: the run exited 1 with an empty stderr. It is now an `ARR-003` or
+  `CON-001` record (`tests/fx/diag/json_slice_halt_fail`,
+  `json_contract_halt_fail`).
+- **A run that ends normally reports what it wrote to stderr,** such as a
+  task whose builtin failed on its worker: `AETH-RUNTIME-TASK-FAILED` with its
+  hint, where there was nothing (`tests/fx/builtins/json_task_failed_pass`).
+- The guards' records have line 0, as their plain message has no
+  `file:line`.
+
 ## 2026-12-01-3
 
 Engine fixes on `1.02-dev` (pscal-core `core-2`); not a release. The model
