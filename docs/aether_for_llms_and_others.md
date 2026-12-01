@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-11-24-2*
+*Guide version: 2026-12-01-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -950,8 +950,11 @@ type only when the arguments agree: `let m = min(5, 9.1);` is TYPE-001, so
 write `let m: Real = min(5, 9.1);`.
 
 `format_float(x, d)` and `x:0:d` round the stored binary value, so
-`format_float(2.675, 2)` is `"2.67"` (2.675 is stored as 2.67499...). When a spec
-says amounts round half up, round first: `format_float(round_to(x, 2), 2)`.
+`format_float(2.675, 2)` is `"2.67"` (2.675 is stored as 2.67499...). An exact
+half goes to the even digit (`format_float(2.5, 0)` is `"2"`, `format_float(0.5, 0)`
+is `"0"`), and a negative value that rounds to zero keeps its sign
+(`format_float(-0.4, 0)` is `"-0"`), as C's `printf` and Python's `format` do. When
+a spec says amounts round half up, round first: `format_float(round_to(x, 2), 2)`.
 
 Numeric casts: `int(x)` truncates a `Real` (or `Bool`) to `Int`, `real(n)`
 widens an `Int` to `Real`, `bool(n)` is `n != 0`; the capitalized spellings

@@ -4130,6 +4130,9 @@ as an option, a hint naming the branch that failed.
   - `format_float(1.0e300, 2)` prints all 304 characters, where `println` gives `1e+300`.
 
   All of it is `printf` behaviour, and changing it changes output, so it is left as is unless the owner wants a note.
+  **Owner, 2026-12-01:** change it only if that is more correct. It is not: every case above matches C's `printf`
+  and Python's `format`, and D63 kept `format_float` rounding the stored value, with `round_to` for half away from
+  zero. So the behaviour stays, and the full guide `2026-12-01-1` says how exact halves and `-0` come out.
 - **PAR-001 for an array that two branches only read** is intended: the full guide's rule 21 says "even an array both
   only read, is rejected". Its message gives a record's reason ("share its storage, which races (heap corruption)")
   for an array. That is a wording point for the next edit there.
