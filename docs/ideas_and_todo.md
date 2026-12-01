@@ -3975,3 +3975,74 @@ different modules. Both are diagnostics, so D75 allows them. Fixtures go in `tes
   - Nothing checks a `mod` name against its file name, and the guide gives the naming as a convention.
 - **The tester's own slips** drew the right errors: `use` inside `mod` (SYN-001 "expected a declaration inside
   'mod'"), and its usual `fx` habits.
+
+## The same tester's tenth round — 2026-12-01
+
+The tester spent eleven runs on dev `5e14a6f` in areas it had not covered: task handles, sockets, async HTTP and
+builtin discovery. Two findings were reproduced, and checking a third, which rested on a miscount, found a real
+problem behind it. The owner decides.
+
+### An invalid task handle, or a bad socket family, stops with no code — *open*
+
+| Call | Stops with |
+|---|---|
+| `task_wait(-99)` | `task_wait received invalid thread id -99.` |
+| `task_wait(99)` | the same, with 99 |
+| `task_status(-99)` | `task_status argument must be a valid thread id.` |
+| `task_result(-99)` | `task_result argument must be a valid thread id.` |
+| `socket_create(0, 5)` | `socket_create family must be 4 (IPv4) or 6 (IPv6).` |
+
+Each stop has no code and is followed by `[Error Location] Offset: N, Line: 1`. The guide promises coded stops, and
+`task_status(99)` already has one: `[AETH-RUNTIME-TASK-NO-STATUS]`, under the fixture
+`tests/fx/builtins/task_status_bad_handle_fail.aether`. A negative handle takes another path. The messages come from:
+- `WaitForThread`, `ThreadGetResult` and `ThreadGetStatus` in `external/pscal-core/src/backend_ast/builtin.c`, and
+  `WaitForThread` at `external/pscal-core/src/vm/vm.c` line 7900;
+- `socketCreate` in `external/pscal-core/src/backend_ast/builtin_network_api.c`.
+
+The fix gives the task stops the codes that `aetherCodeTaskError` in `vm.c` already uses for the others, and gives
+the socket family check a code of its own. It changes diagnostics only, so D75 allows it. Fixtures go in
+`tests/fx/builtins`. There is no `try_task_wait`, so a program can only validate a handle itself.
+
+### `builtins_json()` lists names twice, and names that stop when called — *open*
+
+The full guide calls `builtins_json()` "a JSON array with one object per Aether-visible builtin". On this build it
+has 476 objects with 469 names:
+- **Seven names are listed twice:** `trim`, `random`, `randomize`, `mkdir`, `rmdir`, `builtins_json` and
+  `builtin_info`. One entry carries the signature, and the other is a `core` entry with none.
+- **295 entries have no signature and no return type.** They include:
+  - internal lowering names, such as `aether_upper`, which compile and run;
+  - Pascal screen builtins such as `biclrscr`;
+  - run-together engine names: `taskspawn`, `taskcancel`, `threadpoolsubmit`, `threadlookup` and seven more, each a
+    second spelling of a snake_case entry.
+- **`taskspawn` compiles,** then stops at run time with the engine's uncoded `TaskSpawn requires a procedure pointer
+  or closure.` D72's table of run-together names in `src/aether/ast_stdlib.c` covers `httprequest` and its
+  neighbours, but not the task and thread family.
+
+An agent that follows the guide's discovery workflow reads all of it. The missing signatures belong to the older
+entry "Enrich builtin metadata so discovery teaches *how to call*" (in progress since 2026-06-27). The tester's
+`split`, with `usage: "split(...)"` and no signature, is one of the 295. The fixes:
+- **The duplicates:** drop the second entry.
+- **The run-together task and thread names:** add them to D72's table, so they are rejected at compile time with the
+  snake_case spelling.
+- **Plumbing and legacy names:** either leave them out of the list or mark them, as
+  `tools/aether_export_builtins_reference.py` already filters them for the training corpus.
+
+Rejecting `taskspawn` at compile time stops programs that compile today, though none of them can run. Changing the
+list changes what `builtins_json()` returns. Both are the owner's call under D75.
+
+### Checked and not taken
+
+- **The tester's count of 10,100** counted quote marks: each object holds both `name` and `backend_name`. The array
+  has 476 objects, so there is no twenty-fold over-count. The entry above has the real problems.
+- **`builtin_info("sqlite_columns")` is `null`** because there is no such builtin. The SQLite column builtins are
+  `sqlite_column_count`, `sqlite_column_name` and their neighbours.
+- **`socket_create(4)` returning -1** is documented: the guide says any type other than 0 and 1 gives -1. The
+  type-first order is the listed signature, and `(4, 1)` gets the family message because the family is checked
+  first.
+- **A socket cannot bind in the tester's runner,** whose sandbox allows outbound connections only. The denial returns
+  -1 and does not kill the program.
+- **What works:** three 700 ms tasks join in 727 ms, so tasks run in parallel. Async HTTP (session, request, poll,
+  progress, await and cancel) works, and so does `dns_lookup` through `task_result`. All of this is by the tester's
+  report.
+- **The tester's own slips** drew the right errors: `fx main()`, a tuple annotation (TUP-001), and `socket_poll`'s
+  argument count.
