@@ -1,0 +1,5 @@
+// A Text index past the end stopped uncoded and named the engine's UnicodeString.
+fn main() -> Void {
+    let s: Text = "abc"; let i: Int = 5; fx { println(s[i]); }
+    ret;
+}

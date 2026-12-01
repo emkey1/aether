@@ -1,0 +1,5 @@
+// sqrt of a negative stopped uncoded.
+fn main() -> Void {
+    fx { println(sqrt(-1.0)); }
+    ret;
+}

@@ -1,0 +1,5 @@
+// s[i] = "HH" stopped with the engine's "VM Error: Cannot assign multi-character ...".
+fn main() -> Void {
+    let s: Text = "abc"; s[0] = "HH"; fx { println(s); }
+    ret;
+}

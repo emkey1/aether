@@ -1,0 +1,9 @@
+// Deep recursion stopped with the engine's "VM Error: Call stack overflow.".
+fn deep(n: Int) -> Int {
+    if n == 0 { ret 0; }
+    ret 1 + deep(n - 1);
+}
+fn main() -> Void {
+    fx { println(deep(1000000)); }
+    ret;
+}

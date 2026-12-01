@@ -185,6 +185,12 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
     if (strstr(detail, "tuple return types are not supported yet")) {
         return "TUP-001";
     }
+    /* rea's "ambiguous reference to 'shared'." for a name two imported modules
+     * both export was the one uncoded compile-time error a model tester met
+     * (2026-11-30). One name meaning two things is NAME-001's rule. */
+    if (strstr(detail, "ambiguous reference to '")) {
+        return "NAME-001";
+    }
     /* TOON handle-kind / helper-argument misuse. The argument-position patterns
      * are anchored on the toon_ helper name ("call to 'toon_...") so an
      * unrelated message that merely mentions "first argument" is not swallowed

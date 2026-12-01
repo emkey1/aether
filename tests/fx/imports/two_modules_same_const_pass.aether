@@ -1,0 +1,8 @@
+// Two modules exporting one const name, used qualified: valid, and it printed
+// the backend's uncoded "L2: Compiler warning: Constant 'shared' redefined.".
+use "same_left";
+use "same_right";
+fn main() -> Void {
+    fx { println(SameLeft.shared, " ", SameRight.shared); }
+    ret;
+}

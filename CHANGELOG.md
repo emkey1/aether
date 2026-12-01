@@ -15,6 +15,52 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-3
+
+Engine fixes on `1.02-dev` (pscal-core `core-2`); not a release. The model
+tester's run-time findings (`docs/ideas_and_todo.md`, the first, fifth, sixth
+and ninth to sixteenth rounds).
+
+- **What programs see changes:**
+  - **`task_wait` returns 1 for a task whose builtin failed.** The join took
+    the stored status to free the worker and threw it away, so `task_wait`
+    returned 0 ("success") for `task_spawn("sleep", "s", "abc")`, while
+    `task_status` read false. Both the builtin and the VM's own wait use the
+    status now.
+  - **A second `task_result` read before `task_wait` is
+    `[AETH-RUNTIME-TASK-NO-RESULT]`.** It handed back `nil` with no code. The
+    message no longer blames `consume = true`: a result is read once.
+  - **`mstream_text` of a stream holding a NUL byte stops,**
+    `[AETH-RUNTIME-MSTREAM-NUL]`, naming the byte's offset. It returned the
+    text before the NUL and said nothing.
+- **Coded, with a hint, where the stop had no code** (`"code": null` under
+  `--diagnostics-json`): `AETH-RUNTIME-TASK-HANDLE`, `AETH-RUNTIME-TASK-FAILED`
+  (a task's builtin failing on its worker, with no "Offset: 0, Line: 0"),
+  `AETH-RUNTIME-SOCKET-FAMILY`, `AETH-RUNTIME-SQLITE-HANDLE` (a closed or unknown
+  database or statement, `sqlite_errmsg` and `sqlite_close` twice included),
+  `AETH-RUNTIME-SQLITE-COLUMN`, `AETH-RUNTIME-SQLITE-BIND`, `AETH-RUNTIME-FILE`, `AETH-RUNTIME-STACK-OVERFLOW`
+  (naming the 131,072-call limit), `AETH-RUNTIME-TEXT-CHAR`,
+  `AETH-RUNTIME-SQRT-NEGATIVE`, `AETH-RUNTIME-EMPTY`, `AETH-RUNTIME-ORD`,
+  `AETH-RUNTIME-INT-RANGE` for `int()`, and `AETH-RUNTIME-MAP-KEY`. A Text index
+  out of range is `[ARR-003]`, like an array, without the engine's
+  `UnicodeString`.
+- A negative array index gets its own ARR-003 hint, not "past the end".
+- A name two imported modules both export, used bare, is NAME-001: rea's
+  "ambiguous reference to 'shared'." had no code (`tests/fx/imports/ambiguous_export_fail`).
+- Two modules each exporting the same `const` name, used qualified, no longer
+  print the backend's "L2: Compiler warning: Constant 'shared' redefined.".
+- `docs/aether_manual.md` shows the coded missing-key message. The fixtures
+  are nineteen new ones under `tests/fx/builtins`, `diag` and `imports`
+  (`task_wait_failed_pass`, `task_result_read_twice_fail`,
+  `task_handle_invalid_fail`, `mstream_text_nul_fail`, `sqlite_bind_range_fail`,
+  `socket_family_fail`, `read_file_missing_fail`, `text_index_oob_fail`,
+  `text_char_assign_fail`, `sqrt_negative_fail`, `min_of_empty_fail`,
+  `ord_multi_fail`, `array_negative_index_fail`, `stack_overflow_fail`,
+  `int_cast_range_fail`, `two_modules_same_const_pass`, `sqlite_closed_handle_fail`,
+  `sqlite_column_range_fail`, `ambiguous_export_fail`), and
+  `task_result_taken_twice_fail` and `runtime_abs_path_tests_dir_fail` expect
+  the new messages.
+
 ## 2026-12-01-2
 
 Front-end fixes on `1.02-dev`; not a release. More of the model tester's

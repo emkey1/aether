@@ -1,0 +1,2 @@
+[AETH-RUNTIME-SOCKET-FAMILY] socket_create: the family must be 4 (IPv4) or 6 (IPv6).
+the type comes first

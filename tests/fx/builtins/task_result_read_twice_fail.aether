@@ -1,0 +1,5 @@
+// A second task_result before task_wait handed back nil with no code.
+fn main() -> Void {
+    fx { let t: Int = task_spawn("dns_lookup", "d", "localhost"); sleep(200); let a: Text = task_result(t); let b: Text = task_result(t); println(length(a) > 0, b); }
+    ret;
+}

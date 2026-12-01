@@ -1,0 +1,5 @@
+// A negative index got the past-the-end hint.
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3]; let i: Int = -1; fx { println(xs[i]); }
+    ret;
+}

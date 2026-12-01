@@ -1,0 +1,10 @@
+// A column past the statement's last stopped with the uncoded "SQLite column index 9 out of range.".
+fn main() -> Void {
+    fx {
+        let db: Int = sqlite_open(":memory:");
+        let s: Int = sqlite_prepare(db, "SELECT 1");
+        println(sqlite_step(s));
+        println(sqlite_column_int(s, 9));
+    }
+    ret;
+}

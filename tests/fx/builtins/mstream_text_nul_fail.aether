@@ -1,0 +1,5 @@
+// mstream_text stopped at a NUL byte in silence: "ab" for a b NUL c d.
+fn main() -> Void {
+    fx { let ms: MStream = mstream_new(); mstream_write_byte(ms, 65); mstream_write_byte(ms, 0); mstream_write_byte(ms, 66); println(mstream_length(ms)); println(mstream_text(ms)); }
+    ret;
+}

@@ -3483,7 +3483,10 @@ Options:
 
 (b) changes what a valid program prints, which is a freeze question (D75).
 
-### `int(x)` out of `Int`'s range stops with no code — *open*
+### `int(x)` out of `Int`'s range stops with no code — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core: `[AETH-RUNTIME-INT-RANGE] int(1e+30) has no 64-bit integer value.` with a hint
+(`tests/fx/diag/int_cast_range_fail`).
 
 ```aether
 let a: Int = 1e19;        // [AETH-RUNTIME-INT-RANGE] the Real 1e+19 has no Int value: Int is 64-bit. (with a hint)
@@ -3690,7 +3693,11 @@ The tester closed the contract battery it had left unfinished and the `task_resu
 found one problem in the engine, reproduced on the same dev build. Its shift paragraph repeats the fourth round's word
 for word; that entry has the answer.
 
-### A second `task_result` read blames `consume = true`, or gets `nil` — *open*
+### A second `task_result` read blames `consume = true`, or gets `nil` — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core: a read that finds the result already taken is NO-RESULT before `task_wait` too, and the
+message says that a result is read once, without naming `consume` (`tests/fx/builtins/task_result_read_twice_fail`).
+Renaming the parameter in the docs is still open.
 
 Every `task_result` read takes the task's result. `consume` only decides whether the read also clears the stored
 status, as the full guide's sentence says, but the name reads as if it governed the result. That is the trap
@@ -3742,7 +3749,12 @@ The tester read the guide's Operators table and withdrew the shift finding, and 
 the fifth round records. Its new finding, the `http_*` task targets, was reproduced on the same dev build, and the
 check found a worse one beside it. Three entries are open, and the owner decides.
 
-### `task_wait` returns 0 for a task that failed — *open*
+### `task_wait` returns 0 for a task that failed — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core: the join hands back the status it takes (`vmJoinThreadByIdWithStatus`, used by both the
+WaitForThread builtin and the VM's own wait), so `task_wait` returns 1 for a failed task, from `task_spawn` and
+`task_queue`. The worker's line is `[AETH-RUNTIME-TASK-FAILED] a task stopped: ...`, with no "Offset: 0, Line: 0".
+Fixture `tests/fx/builtins/task_wait_failed_pass`.
 
 A task whose builtin fails prints an uncoded engine line on stderr, and `task_wait` still returns 0:
 - `task_spawn("sleep", "s", "abc")` prints `sleep requires an integer argument.` and
@@ -3963,7 +3975,10 @@ cause is not located. The fixes:
 - **Tuples across `use`:** making them work is a language change. Saying in the guide that they do not is wording.
   The owner decides.
 
-### Two modules exporting one name: an uncoded error, and a warning on a valid program — *open*
+### Two modules exporting one name: an uncoded error, and a warning on a valid program — *warning fixed 2026-12-01-3*
+
+**Fixed** (the warning): the backend's "Constant redefined" no longer prints under Aether
+(`tests/fx/imports/two_modules_same_const_pass`). The uncoded "ambiguous reference" from rea is still open.
 
 Two modules each export `const shared`, and the program uses both:
 - **Unqualified,** `shared` is `ambiguous reference to 'shared'.`, with no code and no hint. The message comes from
@@ -3993,7 +4008,10 @@ The tester spent eleven runs on dev `5e14a6f` in areas it had not covered: task 
 builtin discovery. Two findings were reproduced, and checking a third, which rested on a miscount, found a real
 problem behind it. The owner decides.
 
-### An invalid task handle, or a bad socket family, stops with no code — *open*
+### An invalid task handle, or a bad socket family, stops with no code — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core (`aetherCodeRuntimeError` in `vm.c`): `[AETH-RUNTIME-TASK-HANDLE]` and
+`[AETH-RUNTIME-SOCKET-FAMILY]`, each with a hint (`tests/fx/builtins/task_handle_invalid_fail`, `socket_family_fail`).
 
 | Call | Stops with |
 |---|---|
@@ -4095,7 +4113,10 @@ The fix raises a coded runtime error from the guards, which also gives them the 
 the program halts with a nonzero status. It is a diagnostics change, which D75 allows. Fixtures go in
 `tests/fx/diag`, with a `.flags` sidecar for `--diagnostics-json`.
 
-### A negative array index is told it is past the end — *open*
+### A negative array index is told it is past the end — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core: an index below the lower bound gets its own hint, "a negative index does not count from the
+end" (`tests/fx/diag/array_negative_index_fail`).
 
 `xs[-1]` on `[10, 20, 30]` is `[ARR-003] array index -1 is out of bounds in dimension 1 of 1: valid indices are
 0..2.`, with the hint "the index is past the end of what has been appended so far -- check the loop bound". So is
@@ -4113,7 +4134,11 @@ fixes:
 - **A note in the guide's Loops section:** wording, measured as any guide edit is.
 - **Reject writes to the counter at compile time:** a change to what compiles, so the owner's call under D75.
 
-### SQLite statement handles are reused, and a stale one stops with no code — *open*
+### SQLite statement handles are reused, and a stale one stops with no code — *fixed 2026-12-01-3*
+
+**Fixed** (the codes): `[AETH-RUNTIME-SQLITE-HANDLE]` for a finalized or unknown handle, naming the reuse, and
+`[AETH-RUNTIME-SQLITE-BIND]` for a failed bind with the SQLite code's meaning. Handle reuse itself stays, as for file
+descriptors; the guide sentence is still open.
 
 - **Reuse:** a finalized statement's handle (1) is handed out again by the next `sqlite_prepare`. The stale handle
   then acts on the new statement. Binding parameter 1 through it on a `SELECT` with no parameters stops with
@@ -4216,7 +4241,12 @@ The guides document bind-first only for tuples (`pair().0`, TUP-001). There are 
 
 D75 allows either, and the owner picks.
 
-### Run-time errors from builtins and the VM carry no code — *open*
+### Run-time errors from builtins and the VM carry no code — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core (`aetherCodeRuntimeError` in `vm.c`), each with a hint: `AETH-RUNTIME-FILE` (a file that
+cannot be opened or read), `AETH-RUNTIME-STACK-OVERFLOW` (naming the 131,072-call limit), `AETH-RUNTIME-TASK-HANDLE`,
+`AETH-RUNTIME-SOCKET-FAMILY`, `AETH-RUNTIME-SQLITE-HANDLE` and `AETH-RUNTIME-SQLITE-BIND`. The failed task's line is
+`AETH-RUNTIME-TASK-FAILED`, and no longer lost under `--diagnostics-json`.
 
 Under `--diagnostics-json` each of these is a record with `"code": null` and `"hint": null`. On the command line each
 is a bare message followed by `[Error Location] Offset: N, Line: N`:
@@ -4305,7 +4335,11 @@ took five areas, and Claude Code probed others alongside: text builtins, nested 
 LOOP-001. The tester's areas held. The findings below are reproduced on the same build. Five entries are open, and
 the owner decides.
 
-### More uncoded stops: text indexing and `sqrt` — *open*
+### More uncoded stops: text indexing and `sqrt` — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core: a Text index out of range is `[ARR-003]`, like an array, with no engine type name;
+`AETH-RUNTIME-TEXT-CHAR`, `AETH-RUNTIME-SQRT-NEGATIVE` and `AETH-RUNTIME-EMPTY` (for `min_of` and `max_of`), each with
+a hint (fixtures under `tests/fx/diag`).
 
 These belong with the twelfth round's family entry, run-time errors with no code:
 
@@ -4444,7 +4478,10 @@ Int operands changes what compiles, which makes it the owner's call. A warning w
 **Fixed** as TYPE-001 at the owner's go-ahead: `ruleBoolOperands` in `src/aether/types.c`, which also rejects
 arithmetic on a Bool (`true + true` printed 2). Fixture `tests/fx/diag/bool_operands_fail`.
 
-### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *open*
+### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *ord fixed 2026-12-01-3*
+
+**Fixed** (`ord`): `[AETH-RUNTIME-ORD] ord takes a one-character Text.` (`tests/fx/diag/ord_multi_fail`). `chr` of a
+surrogate and `clamp` with reversed bounds are still open.
 
 - **`ord("")` and `ord("ab")`** stop with the uncoded `ord expects an ordinal type argument.`, Pascal's wording for
   what Aether calls a one-character `Text`. This belongs with the twelfth round's family of uncoded stops.
@@ -4563,7 +4600,10 @@ Eight `let _: Int = f();` lines in one scope draw NAME-001 for the second, third
 forms; the other four are not reported. Eight TYPE-001s in one program are all reported. A model fixes three, compiles
 again and meets more. The tester also suggests a guide line: `_` is an ordinary name, not a discard.
 
-### `mstream_text` stops at a NUL byte — *open*
+### `mstream_text` stops at a NUL byte — *fixed 2026-12-01-3*
+
+**Fixed** in pscal-core as a coded stop, `[AETH-RUNTIME-MSTREAM-NUL]` naming the byte's offset
+(`tests/fx/builtins/mstream_text_nul_fail`), at the owner's "carry on".
 
 A stream of `a b NUL c d` has `mstream_length` 5, and `mstream_text` returns `"ab"`; a stream starting with a NUL
 gives `""`. The bytes are all there (`mstream_save` and `mstream_load` keep all five), so only the extraction loses
@@ -4571,7 +4611,11 @@ them, with no message. A Text cannot hold a NUL (a literal's `\0` ends it, as do
 naming the byte's offset, or a documented truncation; the owner decides which. (The tester's first report that
 `mstream_text` misreads UTF-8 came from its own source literal; `mstream_from_text("héllo")` round-trips.)
 
-### A failed `sqlite_bind_*` stops the program, uncoded — *open*
+### A failed `sqlite_bind_*` stops the program, uncoded — *coded 2026-12-01-3*
+
+**Coded** in pscal-core: `[AETH-RUNTIME-SQLITE-BIND]` with the SQLite code's meaning and a hint
+(`tests/fx/builtins/sqlite_bind_range_fail`). Returning the code like `sqlite_step` instead of stopping is still the
+owner's call.
 
 `sqlite_step` returns its code (19 for a constraint) and the program carries on, as the guide's SQLite section
 describes. A bind that fails stops the program instead: `sqlite_bind_int failed (21).` for a bind on an un-reset

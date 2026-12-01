@@ -1,0 +1,5 @@
+// A missing file stopped uncoded ("code": null under --diagnostics-json).
+fn main() -> Void {
+    fx { println(read_file("no-such-file.txt")); }
+    ret;
+}

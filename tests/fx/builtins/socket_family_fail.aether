@@ -1,0 +1,5 @@
+// A bad socket family stopped uncoded, and the type comes first.
+fn main() -> Void {
+    fx { println(socket_create(0, 5)); }
+    ret;
+}

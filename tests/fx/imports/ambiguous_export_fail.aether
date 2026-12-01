@@ -1,0 +1,8 @@
+// A name two imported modules both export, used bare, was rea's uncoded
+// "ambiguous reference to 'shared'." (a model tester, 2026-11-30).
+use "same_left";
+use "same_right";
+fn main() -> Void {
+    fx { println(shared); }
+    ret;
+}

@@ -1,2 +1,3 @@
-[AETH-RUNTIME-TASK-NO-RESULT] task_result: task 1 has no result to read: it was already taken
+[AETH-RUNTIME-TASK-NO-RESULT] task_result: task 1 has no result to read: a task's result can be read once
 !Thread
+!consume

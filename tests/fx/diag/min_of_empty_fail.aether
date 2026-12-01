@@ -1,0 +1,5 @@
+// min_of of an empty array stopped uncoded.
+fn main() -> Void {
+    let e: Int[] = []; fx { println(min_of(e)); }
+    ret;
+}

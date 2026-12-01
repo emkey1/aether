@@ -1,0 +1,7 @@
+// task_wait returned 0 for a task whose builtin failed: the join took the
+// status and threw it away (a model tester, 2026-11-30). It returns 1 now, and
+// the worker's line is coded.
+fn main() -> Void {
+    fx { let h: Int = task_spawn("sleep", "s", "abc"); println("wait=", task_wait(h)); let q: Int = task_queue("sleep", "q", "abc"); println("queue=", task_wait(q)); let g: Int = task_spawn("sleep", "g", 5); println("ok=", task_wait(g)); }
+    ret;
+}

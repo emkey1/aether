@@ -1,0 +1,10 @@
+// sqlite_errmsg on a closed database stopped uncoded (a model tester, 2026-12-01),
+// at the very call the guide gives for reading a failure.
+fn main() -> Void {
+    fx {
+        let db: Int = sqlite_open(":memory:");
+        println(sqlite_close(db));
+        println(sqlite_errmsg(db));
+    }
+    ret;
+}

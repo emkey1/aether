@@ -1,0 +1,5 @@
+// A failed bind stopped with the uncoded "sqlite_bind_int failed (25).".
+fn main() -> Void {
+    fx { let db: Int = sqlite_open(":memory:"); let s: Int = sqlite_prepare(db, "SELECT 1"); println(sqlite_bind_int(s, 3, 7)); }
+    ret;
+}

@@ -1614,7 +1614,7 @@ fn main() -> Void {
 ```
 
 ```text
-prog.aether:3: Runtime Error: key "bob" is not in the map; use has(ages, "bob") or get(ages, "bob", default).
+prog.aether:3: [AETH-RUNTIME-MAP-KEY] key "bob" is not in the map; use has(ages, "bob") or get(ages, "bob", default).
 [Error Location] Offset: 44, Line: 3
 ```
 

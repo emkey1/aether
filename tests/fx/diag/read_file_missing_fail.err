@@ -1,0 +1,2 @@
+[AETH-RUNTIME-FILE] read_file: cannot open 'no-such-file.txt'
+try_read_file(path)

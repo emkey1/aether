@@ -1,0 +1,5 @@
+// An id that is no task stopped uncoded: "task_wait received invalid thread id".
+fn main() -> Void {
+    fx { println(task_wait(99)); }
+    ret;
+}

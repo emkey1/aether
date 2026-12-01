@@ -1,0 +1,5 @@
+// ord of a two-character Text stopped with Pascal's "ordinal type argument".
+fn main() -> Void {
+    let s: Text = "ab"; fx { println(ord(s)); }
+    ret;
+}

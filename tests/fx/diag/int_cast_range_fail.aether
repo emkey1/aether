@@ -1,0 +1,6 @@
+// int() of a Real past Int's range stopped uncoded (a model tester, 2026-11-29).
+fn main() -> Void {
+    let r: Real = 1.0e30;
+    fx { println(int(r)); }
+    ret;
+}
