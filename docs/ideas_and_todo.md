@@ -4359,3 +4359,113 @@ parameter of that name cannot be read by the contract, and nothing warns about i
     string is documented.
   - `parse_int("99999999999999999999")` gives the largest Int, and `parse_float("1e999")` gives `inf`. The parse
     table covers the `try_` forms for out-of-range input, not the plain ones.
+
+## The same tester's fourteenth round — 2026-12-01
+
+The next adversarial round on dev `a61ca66`:
+- **The tester's areas:** Map value semantics, TOON edges, and text output.
+- **Claude Code's probes alongside:** `chr`/`ord`, `clamp`/`min`/`max`, sorting, and the type checker.
+
+Every entry below is reproduced on that build. Six are open, and the owner decides.
+
+### An if-expression whose branches have different types compiles — *open*
+
+`let v = if c { 1 } else { "a" };` compiles, and so does the same line with `v: Int` declared. With `c` true it
+prints `1`. When the `else` branch runs, the program stops with the uncoded `Type mismatch: Cannot assign STRING to
+integer.` The type checker does not compare the two branches of an if-expression, though it rejects a mismatched
+return, argument or field. The fix is a compile-time TYPE-001 naming both branch types. Such a program cannot run
+both ways, so the fix changes only programs that are already wrong, but it does reject code that compiles today,
+which makes it the owner's call under D75.
+
+### A `Real` passed to an `Int` parameter, or returned as an `Int`, is truncated with no warning — *open*
+
+NARROW-001 warns for `let n: Int = 3.7;` and for an assignment. With `fn f(n: Int) -> Int { ret n * 2; }`:
+- `f(2.5)` and `f(r)`, with `r: Real = 2.5`, both pass 2, and print 4;
+- `fn g() -> Int { ret 2.5; }` returns 2.
+
+None of them warns. A silently changed value is what NARROW-001 exists to flag, so the fix is the same warning at a
+call argument and at a `ret`. A warning does not change what runs, so D75 allows it.
+
+### Comparing `Text` with `Int` compiles, then stops with an engine message — *open*
+
+`"1" == 1` and `s < 3`, with `s: Text`, both compile and then stop with `Runtime Error: Operands not comparable for
+operator '='. Left operand: UNICODESTRING, Right operand: INT64.`: uncoded, with the engine's Pascal `=` and its type
+names. Comparing two different record types, by contrast, is a compile-time TYPE-001 ("values of two different types
+are never equal"). The fix is the same compile-time TYPE-001 for scalar types that never compare. It rejects programs
+that compile today but cannot run, so it is the owner's call.
+
+### `&&`, `||` and `!` take Int operands as true or false — *open*
+
+`let b: Bool = x && y;`, with `x` 2 and `y` 4, is `true`. `0 || 3` is `true`, and `!2` is `false`. All compile with
+no message, but `if 1 { }` is TYPE-001 "a condition must be Bool", and the Operators table lists the logical
+operators for `Bool`. So `if count && ready` treats `count` as true when it is nonzero, with no warning. Rejecting
+Int operands changes what compiles, which makes it the owner's call. A warning would not.
+
+### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *open*
+
+- **`ord("")` and `ord("ab")`** stop with the uncoded `ord expects an ordinal type argument.`, Pascal's wording for
+  what Aether calls a one-character `Text`. This belongs with the twelfth round's family of uncoded stops.
+- **`chr(55296)`**, a surrogate code point, silently returns `�` (U+FFFD) of length 1. `chr(-1)` and
+  `chr(1114112)` stop with a coded `[AETH-RUNTIME-CHR-RANGE]` and a hint, and the guide says only that `chr` takes
+  0 to 1114111.
+- **`clamp(2, 3, 0)`**, with the bounds reversed, silently returns 3. The guide does not say what reversed bounds do.
+
+### Guide gaps in formatting, Map fields and TOON — *open*
+
+- **`format_float`:**
+  - With one argument it uses six decimals: `format_float(3.14159)` is `3.141590`, where `println` gives `3.14159`.
+    The guide lists the one-argument form without its default.
+  - A negative precision is silently 0: `format_float(3.7, -1)` is `4`.
+- **The width form:**
+  - Ignores a precision on an `Int`: `5:0:2` prints `5`, not `5.00`.
+  - Pads a `Text` on the left: `"hi":5` is `   hi`.
+  - Lets a value wider than the width overflow it.
+
+  The table shows only right-aligning numbers and cutting a `Text`.
+- **A `Map` field:**
+  - It cannot default to `{}`. That is FIELD-003, and the hint's list of literals has no map.
+  - With no default it starts empty in each new record.
+  - The guide's list of type zeros never mentions `Map`.
+- **TOON:**
+  - A duplicate JSON key resolves to its first value, at the top level, in a nested object and inside an array of
+    objects.
+  - `toon_len` of an object is its member count, duplicates included: 3 for an object with two distinct keys, one of
+    them doubled.
+
+  The guide says neither.
+
+### Checked and not taken
+
+- **Map value semantics are documented.** "A map is a value, like an array" (the full guide's Maps section):
+  - assignment copies;
+  - reading `outer["k"]` into a local copies;
+  - a write through the path, `outer["k"]["y"] = 3`, changes the stored map, as `grid[0][1] = 8` does for arrays;
+  - `==` compares keys and values in any order.
+
+  The tester's suggestion of a warning for a local copied out of a container, written and never stored back, is a
+  lint for the owner to weigh, not a defect.
+- **A loop over an object root does not hand back empty nodes.** `toon_at` on an object stops at once with
+  `[AETH-RUNTIME-TOON-GET-INDEX-ARRAY]`, whose hint names the array field to reach (`toon_key(root, "b")`), in both
+  output forms. Only `toon_at` past the end of a real array gives an empty node, as documented.
+- **The missing-key stop** is the same in both output forms, and names the key and both fixes. It is uncoded, so it
+  sits with that family.
+- **`"a" + 1` is `"a1"`.** The printing section shows `"x=" + r` as valid.
+- **Caught as they should be:**
+  - mixed array literals and an untyped `[]` (TYPE-001 with the fix);
+  - `Real[]` passed for `Int[]`;
+  - `Text` returned from an `Int` function;
+  - a record of the wrong type as an argument;
+  - `Int` passed for `Text`;
+  - `Map[Int, ...]`, with a hint to use `Text` keys;
+  - two different record types compared.
+- **As documented:**
+  - `chr` and `ord` on non-ASCII text;
+  - `min`, `max`, `abs` and `clamp` with mixed `Int` and `Real`;
+  - `sorted`, `sorted_desc`, `sorted_by` and `sorted_by_desc`: stable, ordered by code point, with `-0.0` equal to
+    `0.0`;
+  - `5 / 2` is `2.5`;
+  - NARROW-001 on `let n: Int = 3.7`.
+- **The tester's own slips** drew the right errors:
+  - `= {}` as a field default (FIELD-003);
+  - a parameter named like a top-level `let` (NAME-001, naming both);
+  - `toon(...)` for `toon_parse` (SCOPE-001, with no suggestion).
