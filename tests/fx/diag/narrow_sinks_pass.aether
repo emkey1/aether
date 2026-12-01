@@ -1,0 +1,18 @@
+// NARROW-001 at every sink a Real reaches an Int through: an argument, a return,
+// a field initializer, an element, a field and a tuple slot. Each truncated in
+// silence while `let n: Int = 3.7;` warned (a model tester, 2026-12-01).
+type Pt {
+    x: Int = 0;
+}
+fn twice(n: Int) -> Int { ret n * 2; }
+fn half() -> Int { ret 2.5; }
+fn pair() -> (Int, Text) { ret (3.7, "x"); }
+fn main() -> Void {
+    let r: Real = 2.5;
+    let p: Pt = new Pt { x: 2.5 };
+    let xs: Int[] = [1, 2];
+    xs[0] = 1.5;
+    p.x = 4.5;
+    let t = pair();
+    fx { println(twice(r), " ", half(), " ", p.x, " ", xs[0], " ", t.0); }
+}

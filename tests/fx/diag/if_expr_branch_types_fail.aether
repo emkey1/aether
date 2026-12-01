@@ -1,0 +1,8 @@
+// An if-expression whose branches have different types compiled, and stopped
+// with an uncoded "Type mismatch: Cannot assign STRING to integer." only when
+// the other branch ran (a model tester, 2026-12-01).
+fn main() -> Void {
+    let c: Bool = false;
+    let v = if c { 1 } else { "a" };
+    fx { println(v); }
+}

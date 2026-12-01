@@ -1,0 +1,6 @@
+// `1 < true` was silently false.
+fn main() -> Void {
+    let n: Int = 1;
+    let t: Bool = true;
+    fx { println(n < t); }
+}

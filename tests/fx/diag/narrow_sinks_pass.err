@@ -1,0 +1,5 @@
+this parameter is Int, but the value passed is a Real value
+the function returns Int, but this value is a Real literal
+this field is Int, but its value is a Real literal
+the assignment target is Int, but this value is a Real literal
+this tuple slot is Int, but this value is a Real literal

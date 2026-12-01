@@ -21,6 +21,9 @@ int aetherIsNameTypedBuiltin(const char *name);
  * increments the semantic error count; a warning does not. */
 void aetherSemanticReportCoded(const char *code, const char *kind, int line,
                                const char *detail, int isError);
+/* NARROW-001's test: why `node` is provably Real ("a Real literal", ...), or
+ * NULL when it is not (Int / Int, min/max/clamp/abs and the untyped stay quiet). */
+const char *aetherNarrowingRealReason(const AST *node);
 /* The file name diagnostics are reported under, swapped while a walk visits
  * an imported module (unlike aetherSemanticSetSourcePath, it leaves rea's
  * import state alone). Returns the previous one. */

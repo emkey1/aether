@@ -1,0 +1,7 @@
+// Text compared with Int compiled, then stopped with the engine's "Operands not
+// comparable for operator '='. Left operand: UNICODESTRING, Right operand: INT64."
+fn main() -> Void {
+    let s: Text = "1";
+    let n: Int = 1;
+    fx { println(s == n); println(s < 3); }
+}

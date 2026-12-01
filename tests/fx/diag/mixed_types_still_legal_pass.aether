@@ -1,0 +1,15 @@
+// What the 2026-12-01 type rules leave alone: Int with Real compares and adds
+// as numbers, Text + a number joins text, a Text and a character agree, Int / Int
+// into an Int parameter or return stays quiet (the D4 experiment owns `/`), and
+// && || ! on Bools are what they were.
+fn halve(n: Int) -> Int { ret n / 2; }
+fn main() -> Void {
+    let n: Int = 7;
+    let x: Real = 1.5;
+    let c: Bool = true;
+    let s: Text = "ab";
+    let v = if c { 1 } else { 2.5 };
+    let w = if c { "a" } else { s[0] };
+    let ok: Bool = n == 7 && x > 1.0 || !c;
+    fx { println(v, " ", w, " ", ok, " ", "n=" + n, " ", n < x, " ", 1 == 1.0, " ", halve(n)); }
+}

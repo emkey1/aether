@@ -1003,8 +1003,11 @@ AetherType aetherTypeOf(const AST *e, const AetherTypeEnv *env) {
             return typeOfBinary(e, env);
         case AST_UNARY_OP: {
             AetherType t = aetherTypeOf(e->left, env);
+            /* `!` is logical: `!2` is false. TYPE-001 rejects a non-Bool
+             * operand (ruleBoolOperands), and the result is a Bool either way. */
             if (e->token && e->token->type == TOKEN_NOT)
-                return (t.kind == AETHER_T_BOOL || t.kind == AETHER_T_INT) ? t : mk(AETHER_T_UNKNOWN);
+                return (t.kind == AETHER_T_BOOL || t.kind == AETHER_T_INT) ? mk(AETHER_T_BOOL)
+                                                                           : mk(AETHER_T_UNKNOWN);
             return isNumeric(t) ? t : mk(AETHER_T_UNKNOWN);
         }
         case AST_TERNARY: {
@@ -1624,13 +1627,17 @@ static void fixMapLiteralCode(const AST *value, AetherType want) {
     code->i_val = (int)vt;
 }
 
-static void ruleSinkMismatch(RuleCtx *c, const AST *value, const AetherUse *use,
+static int isTupleSlotAssign(const AST *site);
+
+static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, const AetherUse *use,
                              const AetherTypeEnv *env) {
     fixMapLiteralCode(value, use->want);
     /* A map literal's values are each judged against the value type. */
     if (isMapLiteralCall(value) && use->want.kind == AETHER_T_MAP) return;
     const char *where = sinkWhere(use->sinkLabel);
     if (!where) return;
+    if (use->sinkLabel && !strcmp(use->sinkLabel, "assign") && isTupleSlotAssign(site))
+        where = "this tuple slot is";
     AetherType have = aetherTypeOf(value, env);
     if (aetherTypeAgreement(use->want, have) != AETHER_AGREE_MISMATCH) return;
     char want[160], got[160], detail[640];
@@ -1674,10 +1681,72 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *value, const AetherUse *use,
     ruleReport(c, value, detail);
 }
 
+/* `ret (a, b);` lowers to field stores into a `__aether_retobj_N` temp
+ * (buildTupleReturnFromItems), so a slot's value reaches the sinks as an
+ * assignment to that temp's field. */
+static int isTupleSlotAssign(const AST *site) {
+    if (!site || site->type != AST_ASSIGN || !site->left || site->left->type != AST_FIELD_ACCESS)
+        return 0;
+    const AST *base = site->left->left;
+    return base && base->type == AST_VARIABLE && base->token && base->token->value &&
+           !strncmp(base->token->value, "__aether_retobj_", 16);
+}
+
+/* NARROW-001 (warning) at the sinks semantic.c's walker cannot see: a Real
+ * passed to an Int parameter, returned from an Int function, given to an Int
+ * field, element or map value. Each truncated in silence, while `let n: Int =
+ * 3.7;` and `n = 3.7;` warned (a model tester's fourteenth round, 2026-12-01:
+ * `f(2.5)` passed 2, `ret 2.5` returned 2, `new Pt { x: 2.5 }` stored 2). The
+ * `let` and `const` sinks, and an assignment to a plain variable, stay with
+ * aetherWalkNarrowing; an assignment to an element or a field is judged here. */
+static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
+                              const AetherUse *use, const AetherTypeEnv *env) {
+    const char *label = use->sinkLabel;
+    if (!label || use->want.kind != AETHER_T_INT) return;
+    const char *target;
+    if (!strcmp(label, "arg")) target = "this parameter is Int, but the value passed";
+    else if (!strcmp(label, "ret")) target = "the function returns Int, but this value";
+    else if (!strcmp(label, "field-init") || !strcmp(label, "field-default"))
+        target = "this field is Int, but its value";
+    else if (!strcmp(label, "assign") && isTupleSlotAssign(site))
+        target = "this tuple slot is Int, but this value";
+    else if (!strcmp(label, "assign") && site && site->type == AST_ASSIGN && site->left &&
+             site->left->type != AST_VARIABLE)
+        target = "the assignment target is Int, but this value";
+    else if (!strcmp(label, "element")) target = "the array's elements are Int, but this value";
+    else if (!strcmp(label, "map-value") || !strcmp(label, "map-literal") ||
+             !strcmp(label, "map-default"))
+        target = "the map's values are Int, but this value";
+    else return;
+    (void)env;
+    /* NARROW-001's own test (semantic.c), so Int / Int stays quiet here as it
+     * does in a `let` (the D4 experiment owns `/` in an Int position). */
+    const char *reason = aetherNarrowingRealReason(value);
+    if (!reason) return;
+    char detail[384];
+    if (!strncmp(label, "map-", 4)) {
+        /* A map does not truncate: `m["b"] = 2.9` on a Map[Text, Int] kept 2.9,
+         * and `m["a"] + m["b"]` was Real arithmetic (the fifteenth round). */
+        snprintf(detail, sizeof(detail),
+                 "%s is %s, and a map stores it unchanged, so the map would hold a Real. "
+                 "Convert it, int(x) or round(x), or declare the map Map[Text, Real].",
+                 target, reason);
+        ruleReport(c, value, detail);
+        return;
+    }
+    snprintf(detail, sizeof(detail),
+             "%s is %s; the fractional part is discarded silently. Write int(...) if the "
+             "truncation is intended.",
+             target, reason);
+    int line = nodeLine(value);
+    aetherSemanticReportCoded("NARROW-001", "narrowing", line > 0 ? line : 1, detail, 0);
+}
+
 static void ruleSink(void *vctx, const AST *site, const AST *value, const AetherUse *use,
                      const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
-    ruleSinkMismatch(c, value, use, env);
+    ruleSinkMismatch(c, site, value, use, env);
+    ruleSinkNarrowing(c, site, value, use, env);
     if (!realRulesOn() || !use->sinkLabel || strcmp(use->sinkLabel, "builtin-arg") != 0 ||
         use->want.kind != AETHER_T_INT)
         return;
@@ -2154,10 +2223,166 @@ static int ruleToonCrossing(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
     return 1;
 }
 
+/* An if-expression (`if c { a } else { b }`, `c ? a : b`) whose branches have
+ * two types. resolveConditionalType left it untyped, no rule judged it, and the
+ * program stopped with the uncoded "Type mismatch: Cannot assign STRING to
+ * integer." only when the other branch ran (a model tester's fourteenth round,
+ * 2026-12-01). Int with Real, Text with a character and nil with a record
+ * agree, as at every other sink. */
+static int ruleTernaryBranches(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    if (e->type != AST_TERNARY || !e->right || !e->extra) return 0;
+    AetherType a = aetherTypeOf(e->right, env), b = aetherTypeOf(e->extra, env);
+    if (a.kind == AETHER_T_UNKNOWN || b.kind == AETHER_T_UNKNOWN) return 0;
+    if (a.kind == AETHER_T_NIL || b.kind == AETHER_T_NIL) return 0;
+    if (aetherTypeAgreement(a, b) != AETHER_AGREE_MISMATCH ||
+        aetherTypeAgreement(b, a) != AETHER_AGREE_MISMATCH)
+        return 0;
+    char ta[96], tb[96], detail[448];
+    aetherTypeFormat(a, ta, sizeof(ta));
+    aetherTypeFormat(b, tb, sizeof(tb));
+    snprintf(detail, sizeof(detail),
+             "the two branches of this if-expression have different types, %s and %s, so "
+             "its value has no one type. Give both branches the same type (convert one with "
+             "int_to_text, parse_int, ...), or use an if statement.",
+             ta, tb);
+    ruleReport(c, e, detail);
+    return 1;
+}
+
+static const char *comparisonOp(const AST *e) {
+    if (e->type != AST_BINARY_OP || !e->token) return NULL;
+    switch (e->token->type) {
+        case TOKEN_EQUAL: return "==";
+        case TOKEN_NOT_EQUAL: return "!=";
+        case TOKEN_LESS: return "<";
+        case TOKEN_LESS_EQUAL: return "<=";
+        case TOKEN_GREATER: return ">";
+        case TOKEN_GREATER_EQUAL: return ">=";
+        default: return NULL;
+    }
+}
+
+/* A comparison across Text, Bool and numbers. `"1" == 1` and `s < 3` compiled
+ * and stopped at run time with the engine's "Operands not comparable for
+ * operator '='. Left operand: UNICODESTRING, Right operand: INT64.", and
+ * `1 < true` was silently false (the fourteenth round). Int with Real compares
+ * as numbers, as documented. */
+static int isToonBoolBackendCall(const AST *n) {
+    if (!n || n->type != AST_PROCEDURE_CALL || !n->token || !n->token->value) return 0;
+    const char *v = n->token->value;
+    return !strcasecmp(v, "YyjsonGetBool") || !strcasecmp(v, "YyjsonHasKey") ||
+           !strcasecmp(v, "YyjsonHasIndex") || !strcasecmp(v, "YyjsonIsNull");
+}
+
+static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    const char *op = comparisonOp(e);
+    if (!op) return 0;
+    /* aetherWrapToonBoolSlot's own `(YyjsonGetBool(...) != 0)`: the backend
+     * returns an Int 1/0 that the oracle types as the surface Bool. */
+    if (isToonBoolBackendCall(e->left) || isToonBoolBackendCall(e->right)) return 0;
+    AetherType l = aetherTypeOf(e->left, env), r = aetherTypeOf(e->right, env);
+    int lt = isTextual(l), rt = isTextual(r);
+    int lb = l.kind == AETHER_T_BOOL, rb = r.kind == AETHER_T_BOOL;
+    int ln = isNumeric(l), rn = isNumeric(r);
+    if (!((lt && (rn || rb)) || (rt && (ln || lb)) || (lb && rn) || (rb && ln))) return 0;
+    char tl[96], tr[96], detail[448];
+    aetherTypeFormat(l, tl, sizeof(tl));
+    aetherTypeFormat(r, tr, sizeof(tr));
+    snprintf(detail, sizeof(detail),
+             "`%s` compares %s %s with %s %s, and values of different types never compare. "
+             "Convert one side first: int_to_text(n) or parse_int(t) for a number and a Text; "
+             "for a Bool, compare it with true or false, or the number with 0.",
+             op, strchr("AEIOU", tl[0]) ? "an" : "a", tl, strchr("AEIOU", tr[0]) ? "an" : "a",
+             tr);
+    ruleReport(c, e, detail);
+    return 1;
+}
+
+static int isLogicalOpText(const char *v) {
+    return v && (!strcmp(v, "&&") || !strcmp(v, "||") || !strcasecmp(v, "and") ||
+                 !strcasecmp(v, "or"));
+}
+
+/* Bool where a number is needed, and a number or Text where a Bool is. `true +
+ * true` printed 2, `x && y` on two Ints was true, `0 || 3` true and `!2`
+ * false, all with no message, while `if 1 { }` is TYPE-001 (the fourteenth
+ * round). `+` with a Text side joins text and is left alone. */
+static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    if (!e->token) return 0;
+    char detail[448], ty[96];
+    if (e->type == AST_BINARY_OP) {
+        int logical = (e->token->type == TOKEN_AND || e->token->type == TOKEN_OR) &&
+                      isLogicalOpText(e->token->value);
+        AetherType l = aetherTypeOf(e->left, env), r = aetherTypeOf(e->right, env);
+        if (logical) {
+            const AST *side = NULL;
+            AetherType st = l;
+            if (l.kind != AETHER_T_UNKNOWN && l.kind != AETHER_T_BOOL &&
+                (isNumeric(l) || isTextual(l))) {
+                side = e->left;
+            } else if (r.kind != AETHER_T_UNKNOWN && r.kind != AETHER_T_BOOL &&
+                       (isNumeric(r) || isTextual(r))) {
+                side = e->right;
+                st = r;
+            }
+            if (!side) return 0;
+            aetherTypeFormat(st, ty, sizeof(ty));
+            snprintf(detail, sizeof(detail),
+                     "`%s` joins two Bools, but this side is %s: compare it first, `n != 0` "
+                     "for a number or `t != \"\"` for a Text.",
+                     e->token->value, ty);
+            ruleReport(c, side, detail);
+            return 1;
+        }
+        const char *op = NULL;
+        switch (e->token->type) {
+            case TOKEN_PLUS: op = "+"; break;
+            case TOKEN_MINUS: op = "-"; break;
+            case TOKEN_MUL: op = "*"; break;
+            case TOKEN_SLASH: op = "/"; break;
+            case TOKEN_INT_DIV: op = "div"; break;
+            case TOKEN_MOD: op = "%"; break;
+            default: return 0;
+        }
+        if (e->token->type == TOKEN_PLUS && (isTextual(l) || isTextual(r))) return 0;
+        if (l.kind != AETHER_T_BOOL && r.kind != AETHER_T_BOOL) return 0;
+        snprintf(detail, sizeof(detail),
+                 "`%s` needs numbers, but an operand is Bool: to count a Bool, use "
+                 "`if b { 1 } else { 0 }`.",
+                 op);
+        ruleReport(c, e, detail);
+        return 1;
+    }
+    if (e->type == AST_UNARY_OP && e->token->type == TOKEN_NOT) {
+        AetherType t = aetherTypeOf(e->left, env);
+        if (!isNumeric(t) && !isTextual(t)) return 0;
+        aetherTypeFormat(t, ty, sizeof(ty));
+        snprintf(detail, sizeof(detail),
+                 "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "
+                 "`t == \"\"` for a Text.",
+                 ty);
+        ruleReport(c, e, detail);
+        return 1;
+    }
+    if (e->type == AST_UNARY_OP &&
+        (e->token->type == TOKEN_MINUS || e->token->type == TOKEN_PLUS) &&
+        aetherTypeOf(e->left, env).kind == AETHER_T_BOOL) {
+        snprintf(detail, sizeof(detail),
+                 "unary `%s` needs a number, but this value is Bool.",
+                 e->token->type == TOKEN_MINUS ? "-" : "+");
+        ruleReport(c, e, detail);
+        return 1;
+    }
+    return 0;
+}
+
 static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
     if (ruleToonCrossing(c, e, env)) return;
     if (ruleMapExpr(c, e, env)) return;
+    if (ruleTernaryBranches(c, e, env)) return;
+    if (ruleScalarCompare(c, e, env)) return;
+    if (ruleBoolOperands(c, e, env)) return;
     if (ruleTextArithmetic(c, e, env)) return;
     /* D8 V-strict: a call statement that hands over an array and throws away
      * the array it returns (`sortDesc(xs);`, `sorted(xs);`) leaves xs as it

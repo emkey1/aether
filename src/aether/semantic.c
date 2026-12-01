@@ -4321,6 +4321,12 @@ static const char *aetherRealValuedReason(const AST *node, int depth) {
     }
 }
 
+/* The same test for types.c's sinks (arguments, returns, fields, elements, map
+ * values), so they warn exactly when a `let` would: Int / Int stays quiet. */
+const char *aetherNarrowingRealReason(const AST *node) {
+    return aetherRealValuedReason(node, 0);
+}
+
 static void aetherReportNarrowing(const AST *site, const char *target, const char *reason) {
     char detail[288];
     snprintf(detail, sizeof(detail),

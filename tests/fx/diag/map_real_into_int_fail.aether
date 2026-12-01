@@ -1,0 +1,7 @@
+// A Real into a Map[Text, Int] was stored unchanged: the map held 2.9, and
+// adding two of its values was Real arithmetic (a model tester, 2026-12-01).
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 2.9};
+    m["c"] = 7.9;
+    fx { println(m["b"] + m["c"]); }
+}

@@ -1,0 +1,8 @@
+// Bool where a number is needed, and a number where a Bool is: `true + true`
+// printed 2, `x && y` on two Ints was true and `!2` false, with no message.
+fn main() -> Void {
+    let t: Bool = true;
+    let x: Int = 2;
+    let y: Int = 4;
+    fx { println(t + t); println(x && y); println(!x); }
+}

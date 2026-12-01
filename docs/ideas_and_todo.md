@@ -4368,7 +4368,7 @@ The next adversarial round on dev `a61ca66`:
 
 Every entry below is reproduced on that build. Six are open, and the owner decides.
 
-### An if-expression whose branches have different types compiles — *open*
+### An if-expression whose branches have different types compiles — *fixed 2026-12-01-1*
 
 `let v = if c { 1 } else { "a" };` compiles, and so does the same line with `v: Int` declared. With `c` true it
 prints `1`. When the `else` branch runs, the program stops with the uncoded `Type mismatch: Cannot assign STRING to
@@ -4377,7 +4377,10 @@ return, argument or field. The fix is a compile-time TYPE-001 naming both branch
 both ways, so the fix changes only programs that are already wrong, but it does reject code that compiles today,
 which makes it the owner's call under D75.
 
-### A `Real` passed to an `Int` parameter, or returned as an `Int`, is truncated with no warning — *open*
+**Fixed** at the owner's go-ahead ("Start fixing", 2026-12-01): `ruleTernaryBranches` in `src/aether/types.c`,
+fixture `tests/fx/diag/if_expr_branch_types_fail`.
+
+### A `Real` into an `Int` parameter or return is truncated with no warning — *fixed 2026-12-01-1*
 
 NARROW-001 warns for `let n: Int = 3.7;` and for an assignment. With `fn f(n: Int) -> Int { ret n * 2; }`:
 - `f(2.5)` and `f(r)`, with `r: Real = 2.5`, both pass 2, and print 4;
@@ -4386,7 +4389,12 @@ NARROW-001 warns for `let n: Int = 3.7;` and for an assignment. With `fn f(n: In
 None of them warns. A silently changed value is what NARROW-001 exists to flag, so the fix is the same warning at a
 call argument and at a `ret`. A warning does not change what runs, so D75 allows it.
 
-### Comparing `Text` with `Int` compiles, then stops with an engine message — *open*
+**Fixed:** `ruleSinkNarrowing` in `src/aether/types.c` warns at an argument, a return, a field initializer, default
+or assignment, an element and a tuple slot, using the `let` rule's own test (`aetherNarrowingRealReason`), so
+Int / Int stays quiet. A Real into a `Map[Text, Int]` is TYPE-001 instead, since the map stores it unchanged (the
+next round). Fixtures `tests/fx/diag/narrow_sinks_pass` and `map_real_into_int_fail`.
+
+### Comparing `Text` with `Int` compiles, then stops with an engine message — *fixed 2026-12-01-1*
 
 `"1" == 1` and `s < 3`, with `s: Text`, both compile and then stop with `Runtime Error: Operands not comparable for
 operator '='. Left operand: UNICODESTRING, Right operand: INT64.`: uncoded, with the engine's Pascal `=` and its type
@@ -4394,12 +4402,19 @@ names. Comparing two different record types, by contrast, is a compile-time TYPE
 are never equal"). The fix is the same compile-time TYPE-001 for scalar types that never compare. It rejects programs
 that compile today but cannot run, so it is the owner's call.
 
-### `&&`, `||` and `!` take Int operands as true or false — *open*
+**Fixed:** `ruleScalarCompare` in `src/aether/types.c` rejects a comparison across Text, Bool and numbers, Bool
+against a number included (the next round's `1 < true`). Fixtures `tests/fx/diag/compare_text_int_fail` and
+`compare_bool_int_fail`.
+
+### `&&`, `||` and `!` take Int operands as true or false — *fixed 2026-12-01-1*
 
 `let b: Bool = x && y;`, with `x` 2 and `y` 4, is `true`. `0 || 3` is `true`, and `!2` is `false`. All compile with
 no message, but `if 1 { }` is TYPE-001 "a condition must be Bool", and the Operators table lists the logical
 operators for `Bool`. So `if count && ready` treats `count` as true when it is nonzero, with no warning. Rejecting
 Int operands changes what compiles, which makes it the owner's call. A warning would not.
+
+**Fixed** as TYPE-001 at the owner's go-ahead: `ruleBoolOperands` in `src/aether/types.c`, which also rejects
+arithmetic on a Bool (`true + true` printed 2). Fixture `tests/fx/diag/bool_operands_fail`.
 
 ### Small: `ord`, `chr` on a surrogate, `clamp` with reversed bounds — *open*
 
