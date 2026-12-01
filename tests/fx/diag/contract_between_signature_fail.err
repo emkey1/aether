@@ -1,0 +1,3 @@
+contract_between_signature_fail.aether:4:
+@pre comes after the signature of `fn half`
+!must annotate the next function

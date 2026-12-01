@@ -1,0 +1,3 @@
+a map is not made with `new`
+let counts: Map[Text, Int] = {};
+!`[v; n]`

@@ -1,0 +1,10 @@
+// A contract written after the signature was told to "join clauses with &&"
+// (a model tester, 2026-11-30). It goes on its own line above `fn`.
+fn half(n: Int) -> Int @pre n > 0 {
+    ret n / 2;
+}
+
+fn main() -> Void {
+    fx { println(half(8)); }
+    ret;
+}

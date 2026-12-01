@@ -1,0 +1,5 @@
+`n.0` reads a tuple slot, and 'n' is an Int, not a tuple.
+index it with brackets: `xs[0]`
+index it with brackets: `t[1]`
+read a map by key: `m[key]`
+!item0

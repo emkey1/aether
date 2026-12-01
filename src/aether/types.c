@@ -2376,8 +2376,53 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
     return 0;
 }
 
+/* 1 when `e` calls a fn declared `-> Void` or a builtin the table lists as
+ * returning nothing. Map builtins and unknown names answer 0. */
+static int callIsKnownVoid(const AST *e, const AetherTypeEnv *env) {
+    if (!e || e->type != AST_PROCEDURE_CALL) return 0;
+    const AST *fn = lookupCallee(e, env);
+    if (fn) return fn->type == AST_PROCEDURE_DECL;
+    const char *n = callName(e);
+    if (!n || strncasecmp(n, "aether_map_", 11) == 0) return 0;
+    const BuiltinRet *b = findBuiltin(n);
+    return b && b->ret == AETHER_T_VOID;
+}
+
+int aetherCallIsKnownVoid(const AST *e) {
+    return callIsKnownVoid(e, NULL);
+}
+
+/* A call that returns nothing, used as a value. `println(write_file(p, s))`
+ * stopped in the backend with "Built-in procedure 'aether_write_file' cannot
+ * be used as a function in an expression": no code, no file, and a name no
+ * program can write (a model tester, 2026-11-30). A declared binding already
+ * gets TYPE-001 through the sink rule. Only plain value positions are judged:
+ * `par` lowers its branch statements into calls whose arguments are the
+ * branches' own Void calls, which the walker sees as arguments. */
+static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const AetherTypeEnv *env) {
+    switch (use->kind) {
+        case AETHER_USE_PRINT: case AETHER_USE_COMPARE: case AETHER_USE_MUL:
+        case AETHER_USE_DIV: case AETHER_USE_MOD: case AETHER_USE_INT_DIV:
+        case AETHER_USE_INDEX: case AETHER_USE_RANGE_BOUND: case AETHER_USE_CONDITION:
+            break;
+        default:
+            return 0;
+    }
+    if (!callIsKnownVoid(e, env)) return 0;
+    const char *fname = callName(e);
+    if (fname && strncasecmp(fname, "aether_", 7) == 0) fname += 7;
+    char detail[256];
+    snprintf(detail, sizeof(detail),
+             "%s returns nothing, so it cannot be used as a value: call it as a statement, "
+             "`%s(...);`.",
+             fname ? fname : "this call", fname ? fname : "f");
+    ruleReport(c, e, detail);
+    return 1;
+}
+
 static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
+    if (ruleVoidValue(c, e, use, env)) return;
     if (ruleToonCrossing(c, e, env)) return;
     if (ruleMapExpr(c, e, env)) return;
     if (ruleTernaryBranches(c, e, env)) return;

@@ -15,6 +15,38 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-01-5
+
+Front-end diagnostics on `1.02-dev`; not a release. Every program that compiled
+still compiles; each case below failed before, with a message about the wrong
+thing.
+
+- **A call that returns nothing, printed, used as an operand, an index or a
+  condition, or bound by an inferred `let`, is TYPE-001:**
+  `println(write_file(p, s))` stopped in the backend with "Built-in procedure
+  'aether_write_file' cannot be used as a function in an expression", with no
+  code and the front end's wrapper name, and `let ok = write_file(...)` was
+  asked for a type with `let ok: Real` as the example. Both now say that
+  `write_file` returns nothing and to call it as a statement. A fn declared
+  `-> Void` is the same (`tests/fx/diag/void_call_value_fail`,
+  `void_call_infer_fail`).
+- **`x.0` on a value that is not a tuple is TUP-001,** naming its type and,
+  for an array, a Text or a map, the bracket form. It drew "identifier 'item0'
+  not in scope". A tuple from another module (TUP-001 on its declaration) no
+  longer adds that SCOPE-001 for each slot read
+  (`tests/fx/diag/tuple_slot_not_tuple_fail`, `imports/tuple_across_use_fail`).
+- **A contract after the signature** (`fn half(n: Int) -> Int @pre n > 0 {`,
+  or on a line between the signature and `{`) says that a contract goes on its
+  own line above `fn half`. It was told to "join clauses with &&" or that it
+  "must annotate the next function declaration"
+  (`tests/fx/diag/contract_after_signature_fail`,
+  `contract_between_signature_fail`).
+- **`new Map[Text, Int]()`** says that a map starts from a literal, `{}`,
+  instead of offering `[v; n]` (`tests/fx/map/new_map_fail`).
+- **NAME-001 lists up to ten names declared twice,** the first three with
+  their hint and the rest one line each, then a line saying that more follow.
+  Only the first three were reported (`tests/fx/names/duplicate_names_many_fail`).
+
 ## 2026-12-01-4
 
 Diagnostics fix on `1.02-dev` (rea `7af3d0a`); not a release. From the model

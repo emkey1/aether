@@ -1,0 +1,11 @@
+// `x.0` on a value that is not a tuple lowered to a field `item0` and drew
+// "identifier 'item0' not in scope", a name no program has (a model tester,
+// 2026-12-01). It is TUP-001 now, with the way to read that value.
+fn main() -> Void {
+    let n: Int = 3;
+    let xs: Int[] = [5, 6];
+    let t: Text = "ab";
+    let m: Map[Text, Int] = {"k": 7};
+    fx { println(n.0); println(xs.0); println(t.1); println(m.0); }
+    ret;
+}

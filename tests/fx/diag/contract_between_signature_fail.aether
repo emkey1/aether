@@ -1,0 +1,12 @@
+// A contract between the signature and its `{` line was told that it "must
+// annotate the next function declaration" (a model tester, 2026-11-30).
+fn half(n: Int) -> Int
+@pre n > 0
+{
+    ret n / 2;
+}
+
+fn main() -> Void {
+    fx { println(half(8)); }
+    ret;
+}

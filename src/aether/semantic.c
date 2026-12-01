@@ -2989,20 +2989,35 @@ static int textReadsName(const char *start, const char *end, const char *name) {
 
 static PSCAL_THREAD_LOCAL int g_nameCollisionReports = 0;
 
+/* D5: keep a run's diagnostics short. The first three collisions are reported
+ * in full. The rest used to be dropped, so a model fixed three, compiled again
+ * and met more (eight `let _` lines drew three NAME-001s; a model tester,
+ * 2026-12-01). Up to ten are now one line each, and a last line says that
+ * more follow. */
+#define AETHER_NAME_COLLISION_FULL 3
+#define AETHER_NAME_COLLISION_LINES 10
+
 static void reportNameCollision(int line, const char *detail, const char *hint) {
-    /* D5: keep a run's diagnostics short; the first collisions are enough. */
-    if (g_nameCollisionReports >= 3) {
-        pascal_semantic_error_count++;
+    pascal_semantic_error_count++;
+    g_nameCollisionReports++;
+    if (g_nameCollisionReports == AETHER_NAME_COLLISION_LINES + 1) {
+        fprintf(stderr,
+                "%s:%d: [NAME-001] Aether redeclaration error: more names are declared twice "
+                "from this line on, and they are not listed.\n",
+                g_aether_source_path ? g_aether_source_path : "<aether>", line);
+    }
+    if (g_nameCollisionReports > AETHER_NAME_COLLISION_LINES) {
         return;
     }
-    g_nameCollisionReports++;
     fprintf(stderr, "%s:%d: [NAME-001] Aether redeclaration error: %s\n",
             g_aether_source_path ? g_aether_source_path : "<aether>", line, detail);
+    if (g_nameCollisionReports > AETHER_NAME_COLLISION_FULL) {
+        return;
+    }
     if (hint && *hint) {
         fprintf(stderr, "hint: %s\n", hint);
     }
     aetherReportGuideHelp("NAME-001");
-    pascal_semantic_error_count++;
 }
 
 static void collectImportedValueName(void *ctx, const char *name, const char *aetherType,

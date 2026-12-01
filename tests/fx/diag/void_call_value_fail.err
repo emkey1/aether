@@ -1,0 +1,4 @@
+write_file returns nothing, so it cannot be used as a value
+note returns nothing
+!aether_write_file
+!Compiler Error

@@ -1,0 +1,21 @@
+// Only the first three names declared twice in a scope were reported; a
+// model fixed three, compiled again and met more (a model tester,
+// 2026-12-01). Up to ten are listed now, and a last line says more follow.
+fn f() -> Int { ret 1; }
+fn main() -> Void {
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    let _: Int = f();
+    fx { println("done"); }
+    ret;
+}

@@ -76,6 +76,13 @@
  * silent (exit 1 with empty stderr + empty --diagnostics-json was the worst case
  * for both humans and the LLM repair loop -- nothing to react to). */
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
+/* `t.0` on a variable whose tuple type came from another module lowers to a
+ * field `item0` that no record in this file has, and rea reported
+ * "identifier 'item0' not in scope", the compiler's own name (a model tester,
+ * 2026-12-01). Semantic's TUP-001 on the declaration names the real problem,
+ * so the unknown-identifier hint hook silences that SCOPE-001. */
+static PSCAL_THREAD_LOCAL bool g_aetherForeignTupleSlot = false;
+bool aetherParserLoweredForeignTupleSlot(void) { return g_aetherForeignTupleSlot; }
 /* W4-15: the `not`/`!` node and the relational node the expression parser
  * built last without parentheses (see parseComparison). Each is either NULL or
  * the node parseComparison just returned, so a stale pointer never matches. */
@@ -486,6 +493,7 @@ int aetherAstNodeIsSynthesizedSubtree(const AST *node) {
 }
 
 void aetherAstClearSemanticRegistries(void) {
+    g_aetherForeignTupleSlot = false;
     free((void *)g_aetherFxBlocks.items);
     g_aetherFxBlocks.items = NULL;
     g_aetherFxBlocks.count = 0;
@@ -2836,6 +2844,45 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             if (recvTypeName && aetherParseSyntheticTupleTypeId(recvTypeName, &tupleTypeId)) {
                 sig = tupleTableGetByTypeId(p->tuples, tupleTypeId);
             }
+            if (!sig && recvTypeName && recvTypeName[0] == '(' && !p->forwardScan) {
+                g_aetherForeignTupleSlot = true;
+            }
+            /* `x.0` on an Int, a Text, an array or a map lowered to the field
+             * `item0` and drew "identifier 'item0' not in scope", a name no
+             * program has (a model tester, 2026-12-01). Only these plain types
+             * are judged: a record or an unknown binding keeps the old path. */
+            bool recvArray = recvTypeName && aetherTypeNameIsArray(recvTypeName);
+            bool recvMap = recvTypeName && strncmp(recvTypeName, "Map[", 4) == 0;
+            bool recvText = recvTypeName && strcmp(recvTypeName, "Text") == 0;
+            bool recvScalar = recvTypeName && (strcmp(recvTypeName, "Int") == 0 ||
+                                               strcmp(recvTypeName, "Real") == 0 ||
+                                               strcmp(recvTypeName, "Bool") == 0);
+            if (!sig && (recvArray || recvMap || recvText || recvScalar)) {
+                const char *var = node->token && node->token->value ? node->token->value : "x";
+                char detail[256];
+                char hint[200];
+                char what[24];
+                if (recvArray) snprintf(what, sizeof(what), "an array");
+                else if (recvMap) snprintf(what, sizeof(what), "a map");
+                else snprintf(what, sizeof(what), "%s %s",
+                              strcmp(recvTypeName, "Int") == 0 ? "an" : "a", recvTypeName);
+                snprintf(detail, sizeof(detail),
+                         "`%s.%.*s` reads a tuple slot, and '%s' is %s, not a tuple.",
+                         var, (int)digitLen, digits, var, what);
+                if (recvArray || recvText) {
+                    snprintf(hint, sizeof(hint), "index it with brackets: `%s[%.*s]`.",
+                             var, (int)digitLen, digits);
+                } else if (recvMap) {
+                    snprintf(hint, sizeof(hint), "read a map by key: `%s[key]`.", var);
+                } else {
+                    snprintf(hint, sizeof(hint),
+                             "only a tuple has `.0`, `.1`: a value from a fn that returns `(A, B)`.");
+                }
+                reportAetherAstError(aetherSemanticGetSourcePath(), idxLine, "tuple", detail, hint);
+                p->hadError = true;
+                aetherAdvance(p); /* consume the folded '.N' token so parsing can continue */
+                continue;
+            }
             if (sig && (indexOverflowed || (size_t)index >= sig->itemCount)) {
                 char detail[160];
                 char hint[96];
@@ -3324,12 +3371,23 @@ static AST *parseNew(AetherParser *p) {
      * for element access". */
     if (p->current.type == REA_TOKEN_LEFT_BRACKET) {
         char detail[200];
-        snprintf(detail, sizeof(detail),
-                 "`new %s[...]`: Aether has no sized array constructor.",
-                 clsTok->value ? clsTok->value : "T");
+        /* `new Map[Text, Int]()` was told to write `[v; n]` (a model tester,
+         * 2026-11-30): a map starts from a literal, like an array. */
+        bool isMap = clsTok->value && strcasecmp(clsTok->value, "Map") == 0;
+        if (isMap) {
+            snprintf(detail, sizeof(detail),
+                     "`new %s[...]()`: a map is not made with `new`.", clsTok->value);
+        } else {
+            snprintf(detail, sizeof(detail),
+                     "`new %s[...]`: Aether has no sized array constructor.",
+                     clsTok->value ? clsTok->value : "T");
+        }
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail,
-                                     "write `[v; n]` for n copies of a value: `let row: Int[] = [0; n];` "
-                                     "(for records, grow `[]` in a loop).");
+                                     isMap
+                                         ? "start it empty with a literal: `let counts: Map[Text, Int] = {};`, "
+                                           "or with its pairs: `{\"a\": 1}`."
+                                         : "write `[v; n]` for n copies of a value: `let row: Int[] = [0; n];` "
+                                           "(for records, grow `[]` in a loop).");
         p->hadError = true;
         freeToken(clsTok);
         return NULL;
@@ -5917,6 +5975,29 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                 freeAST(init);
                 return NULL;
             }
+            /* `let ok = write_file(p, s);` was asked for a type, with
+             * `let ok: Real` as the example; the call returns nothing. */
+            if (init->type == AST_PROCEDURE_CALL && !init->left && init->token &&
+                init->token->value) {
+                const char *rt = p->funcReturns
+                                     ? bindingTableGet(p->funcReturns, init->token->value,
+                                                       strlen(init->token->value))
+                                     : NULL;
+                if ((rt && strcmp(rt, "Void") == 0) || aetherCallIsKnownVoid(init)) {
+                    const char *shown = aetherAstCallSurfaceName(init);
+                    if (!shown) shown = init->token->value;
+                    if (strncasecmp(shown, "aether_", 7) == 0) shown += 7;
+                    snprintf(detail, sizeof(detail),
+                             "%s returns nothing, so '%s' has no value to hold.", shown, vn);
+                    snprintf(hint, sizeof(hint),
+                             "call it as a statement, `%s(...);`, without the `let`.", shown);
+                    reportAetherAstErrorWithCode(kwLine, "TYPE-001", detail, hint);
+                    p->hadError = true;
+                    freeToken(nameTok);
+                    freeAST(init);
+                    return NULL;
+                }
+            }
             snprintf(detail, sizeof(detail),
                      "cannot infer the type of '%s' from its initializer.", vn);
             aetherInferHint(p, init, vn, hint, sizeof(hint));
@@ -7174,6 +7255,66 @@ static const char *aetherAnnotationExprEnd(const char *start, const char *lineEn
  * the semantic layer validates them on the source text -- so we just skip them.
  * Detached/empty/misplaced annotations are diagnosed by semantic.c; here we are
  * permissive so the parser produces an AST and the text-based checks fire. */
+/* A contract written after a signature, on its line (`fn half(n: Int) -> Int
+ * @pre n > 0 {`) or between it and the `{` line, was told to "join clauses
+ * with &&" or that it "must annotate the next function declaration" (a model
+ * tester, 2026-11-30): the signature had already parsed as a declaration with
+ * no body. `at` is the annotation's `@`. Returns true when it reported. */
+static bool aetherReportContractAfterSignature(AetherParser *p, const char *at,
+                                               const char *directive, size_t dlen) {
+    const char *src = p->lexer.source;
+    if (!src || !at || at <= src || p->forwardScan) return false;
+    const char *ls = at;
+    while (ls > src && ls[-1] != '\n') ls--;
+    const char *sig = NULL, *sigEnd = NULL;
+    const char *b = ls;
+    while (b < at && (*b == ' ' || *b == '\t')) b++;
+    if (b < at) {
+        sig = b; /* text before the `@` on its own line */
+        sigEnd = at;
+    } else {
+        const char *e = ls; /* one past the previous line's end */
+        while (e > src) {
+            e--; /* at that line's '\n' */
+            const char *s = e;
+            while (s > src && s[-1] != '\n') s--;
+            const char *t = s;
+            while (t < e && (*t == ' ' || *t == '\t' || *t == '\r')) t++;
+            if (t < e) { sig = t; sigEnd = e; break; }
+            e = s;
+        }
+    }
+    if (!sig) return false;
+    const char *f = sig;
+    if (sigEnd - f > 7 && strncmp(f, "export", 6) == 0 && isspace((unsigned char)f[6])) {
+        f += 6;
+        while (f < sigEnd && isspace((unsigned char)*f)) f++;
+    }
+    if (!(sigEnd - f > 3 && strncmp(f, "fn", 2) == 0 && isspace((unsigned char)f[2]))) return false;
+    for (const char *c = f; c < sigEnd; c++) {
+        if (*c == '{' || *c == '}' || *c == ';' || (*c == '/' && c + 1 < sigEnd && c[1] == '/'))
+            return false;
+    }
+    const char *n = f + 2;
+    while (n < sigEnd && isspace((unsigned char)*n)) n++;
+    const char *ne = n;
+    while (ne < sigEnd && (isalnum((unsigned char)*ne) || *ne == '_' || *ne == '.')) ne++;
+    if (ne == n) return false;
+    int nameLen = (int)(ne - n) > 60 ? 60 : (int)(ne - n);
+    int dl = (int)dlen > 8 ? 8 : (int)dlen;
+    char detail[256];
+    char hint[256];
+    snprintf(detail, sizeof(detail),
+             "@%.*s comes after the signature of `fn %.*s`: a contract goes on its own line "
+             "directly above the `fn` line.", dl, directive, nameLen, n);
+    snprintf(hint, sizeof(hint),
+             "move the @%.*s line up, above `fn %.*s(...)`, and end the signature with `{`.",
+             dl, directive, nameLen, n);
+    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "contract", detail, hint);
+    p->hadError = true;
+    return true;
+}
+
 static void collectPendingAnnotations(AetherParser *p) {
     p->pendingAnnotCount = 0;
     while (p->current.type == REA_TOKEN_UNKNOWN &&
@@ -7186,6 +7327,9 @@ static void collectPendingAnnotations(AetherParser *p) {
         const char *dEnd = d;
         while (dEnd < lineEnd && (isalnum((unsigned char)*dEnd) || *dEnd == '_')) dEnd++;
         size_t dlen = (size_t)(dEnd - d);
+        if (p->pendingAnnotCount == 0 && aetherReportContractAfterSignature(p, lineStart, d, dlen)) {
+            return;
+        }
         /* Record the first annotation of this run for a possible detached-annotation
          * diagnostic (ANN-001), emitted by the caller if no `fn` follows. */
         if (p->pendingAnnotCount == 0) {

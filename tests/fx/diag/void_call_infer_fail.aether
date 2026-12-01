@@ -1,0 +1,6 @@
+// `let ok = write_file(...)` was asked for a type, with `let ok: Real` as the
+// example (a model tester, 2026-11-30). The call returns nothing.
+fn main() -> Void {
+    fx { let ok = write_file("out.txt", "x"); println(ok); }
+    ret;
+}

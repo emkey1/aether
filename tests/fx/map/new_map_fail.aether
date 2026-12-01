@@ -1,0 +1,7 @@
+// `new Map[Text, Int]()` was told to write `[v; n]`, the sized-array fix
+// (a model tester, 2026-11-30). A map starts from a literal.
+fn main() -> Void {
+    let m = new Map[Text, Int]();
+    fx { println(length(m)); }
+    ret;
+}

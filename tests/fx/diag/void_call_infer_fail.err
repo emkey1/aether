@@ -1,0 +1,3 @@
+write_file returns nothing, so 'ok' has no value to hold.
+without the `let`
+!let ok: Real

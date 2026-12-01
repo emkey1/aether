@@ -1,0 +1,12 @@
+// A builtin or fn that returns nothing, used as a value, stopped in the
+// backend: "Built-in procedure 'aether_write_file' cannot be used as a
+// function in an expression", uncoded, naming the front end's wrapper (a
+// model tester, 2026-11-30). It is TYPE-001 now.
+fn note(s: Text) -> Void {
+    fx { println(s); }
+}
+
+fn main() -> Void {
+    fx { println(write_file("out.txt", "x")); println(note("a")); }
+    ret;
+}

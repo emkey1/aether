@@ -1,0 +1,4 @@
+duplicate_names_many_fail.aether:15:
+duplicate_names_many_fail.aether:17: [NAME-001]
+more names are declared twice from this line on
+!duplicate_names_many_fail.aether:18:

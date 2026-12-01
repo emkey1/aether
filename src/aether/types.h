@@ -71,6 +71,9 @@ typedef struct {
 typedef struct AetherTypeEnv AetherTypeEnv;
 
 AetherType aetherTypeOf(const AST *expr, const AetherTypeEnv *env);
+/* 1 when `call` names a builtin the type table lists as returning nothing, or
+ * a fn already indexed as `-> Void` (the parser sees builtins only). */
+int aetherCallIsKnownVoid(const AST *call);
 
 /* The Aether type a declaration's type node spells (VAR_DECL->right, a
  * FUNCTION_DECL return type, a record field). */

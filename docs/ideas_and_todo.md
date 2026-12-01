@@ -3569,7 +3569,13 @@ A sentence such as "there is no JSON builtin: `toon_parse` reads JSON, and JSON 
 each guide's TOON rules. It is a guide edit, so it is measured against the medium guide's ceiling and paired as
 `docs/aether_doc_maintenance.md` says.
 
-### A builtin with no value, used as a value, stops with an internal name — *open*
+### A builtin with no value, used as a value, stops with an internal name — *fixed 2026-12-01-5*
+
+**Fixed** in the front end: a call to a builtin the type table lists as Void, or to a fn declared `-> Void`, printed,
+used as an operand, an index or a condition is TYPE-001, "write_file returns nothing, so it cannot be used as a value: call it as a statement";
+an inferred `let` gets "write_file returns nothing, so 'ok' has no value to hold" (`tests/fx/diag/void_call_value_fail`,
+`void_call_infer_fail`). As an argument to another call it still reaches the backend: `par` lowers its branches into
+calls with Void arguments, so those positions are left alone.
 
 - **As an argument:** `println(write_file(path, "x"))` stops with `L<line>: Compiler Error: Built-in procedure
   'aether_write_file' cannot be used as a function in an expression.`, with no file and no code. `append_file` gives the
@@ -3620,7 +3626,9 @@ imported function: "did you mean `clampScore` (exported by `score_utils`)?". A s
 `clampScor`. It changes only diagnostics, so D75 allows it, with `_fail` fixtures under `tests/fx/imports` and
 `tests/fx/names`.
 
-### `new Map[Text, Int]()` is told to write `[v; n]` — *open*
+### `new Map[Text, Int]()` is told to write `[v; n]` — *fixed 2026-12-01-5*
+
+**Fixed:** the hint is the map literal, `let counts: Map[Text, Int] = {};` (`tests/fx/map/new_map_fail`).
 
 ```text
 [SYN-001] Aether parser error: `new Map[...]`: Aether has no sized array constructor.
@@ -3648,7 +3656,11 @@ The tester flagged shift overflow as a question pending the operator docs, and l
 because it could not tell its own error from a parse bug. Both were checked on the same dev build. Neither is a defect
 in the language. One diagnostic and one guide sentence are open, and the owner decides.
 
-### A contract after the signature is told to join clauses with `&&` — *open*
+### A contract after the signature is told to join clauses with `&&` — *fixed 2026-12-01-5*
+
+**Fixed:** a contract on the signature's line, or between the signature and `{`, is ANN-001 "@pre comes after the
+signature of `fn half`: a contract goes on its own line directly above the `fn` line"
+(`tests/fx/diag/contract_after_signature_fail`, `contract_between_signature_fail`).
 
 Contracts go on their own lines directly above `fn` (ANN-001 in each guide). Placed there, the tester's `half` and
 `clampIt` run: `half(8)` is 4, `clampIt(141, 0, 100)` is 100, and `half(0)` stops with CON-001. Written after the
@@ -4600,7 +4612,10 @@ requires '= value'.` The const parser reads a one-word type, so the `[` after `T
 holds one Int, Real, Text or Bool; the message now says so, with a top-level `let` as the fix
 (`tests/fx/diag/const_collection_fail`).
 
-### Only the first three duplicate names in a scope get NAME-001 — *open*
+### Only the first three duplicate names in a scope get NAME-001 — *fixed 2026-12-01-5; guide line open*
+
+**Fixed:** up to ten are listed, the first three with their hint and the rest one line each, then a line saying that
+more follow (`tests/fx/names/duplicate_names_many_fail`). The guide line about `_` is still open.
 
 Eight `let _: Int = f();` lines in one scope draw NAME-001 for the second, third and fourth only, in both output
 forms; the other four are not reported. Eight TYPE-001s in one program are all reported. A model fixes three, compiles

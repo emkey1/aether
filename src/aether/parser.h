@@ -99,6 +99,9 @@ void aetherAstRegisterAliasAtLine(int line, const char *canonical, const char *s
 const char *aetherAstAliasSurfaceAtLine(int line, const char *canonical);
 
 void aetherAstClearSemanticRegistries(void);
+/* True once a `t.N` was lowered on a tuple type from another module (TUP-001
+ * reports it); the field `itemN` it reads is then not reported as a name. */
+bool aetherParserLoweredForeignTupleSlot(void);
 
 /* True if `name` is one of Aether's own builtin type spellings (Int, Real,
  * Text, Bool, Void, the accepted Float/String aliases, the opaque handles).
