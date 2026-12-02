@@ -4853,3 +4853,25 @@ lower to, and `semantic.c` names those itself.
 ### Checked and not taken
 
 - **A bare `@pre` line** drew `[ANN-001] @pre requires an expression`, the right message for the tester's slip.
+
+## The same tester's twentieth round — 2026-12-02
+
+On `0e9c94e` (`2026-12-02-3`), five programs over strings and maps in depth, with no new defect. `split` and `join`
+round-trip with empty pieces and multi-character separators; `trim`, an empty needle in `index_of` and `contains`,
+code-point slices over multi-byte text and ASCII-only `upper`/`lower` behave as documented. Map keys keep insertion
+order (a re-inserted key goes to the end), `has` never stops, a `Map[Text, Int[]]` grows through a read-back, and a
+copied map, an array read out of one and an inner map copied out are each independent. A duplicate key in a map
+literal is NAME-001 and `Map[Int, Text]` is TYPE-001 with the `int_to_text` hint.
+
+### Two guide sentences were stale or missing — *fixed in full guide 2026-12-02-1*
+
+- A reversed `Text` slice, `s[4..2]`, is `""`, where an array slice is ARR-003; the guide said only that the two
+  differ past the end.
+- Checking it here showed the loop paragraph stale: `loop x in t.0` over a tuple item runs since `2026-12-01-11`,
+  which typed tuple slots, but the guide still called it TYPE-001.
+
+### Checked and not taken
+
+- **`split("abc", "")` is one piece, `"abc"`:** the guide says `split` returns at least one piece.
+- **Whether `trim` removes a non-breaking space** was inconclusive: the tester's literal may not have survived
+  transit.

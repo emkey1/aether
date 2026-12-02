@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-01-4*
+*Guide version: 2026-12-02-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -778,9 +778,10 @@ loop {                      // infinite
 character at a time, as a one-character `Text`), or a TOON array node
 (`ToonNode`, giving each element node). The collection may be a variable, a
 field (`o.items`, `self.items` in a method, `rows[i].items`), a call with a
-declared return type, or a slice. A tuple item (`t.0`) or a field of a type
+declared return type, a tuple item (`t.0`), or a slice. A field of a type
 from a `use`d module is `[TYPE-001] cannot infer the type of the collection`:
-bind it to a typed local first (`let items: Int[] = t.0;`) and loop over that.
+bind it to a typed local first (`let items: Int[] = o.items;`) and loop over
+that.
 
 ```aether
 type Order {
@@ -1109,7 +1110,7 @@ Additional verified `Text` builtins (all pure, no `fx` needed). Positions are
 | Builtin | Effect |
 |---|---|
 | `s[i]` | the character at `i`; **0-based**, like arrays (`s[0]` is the first) |
-| `s[a..b]` | substring from `a` up to but not including `b`, like `arr[a..b]`; a `b` past the end is cut at the end (an array slice is an error instead) |
+| `s[a..b]` | substring from `a` up to but not including `b`, like `arr[a..b]`; a `b` past the end is cut at the end, and an `a` after `b` gives `""` (an array slice is an error in both cases) |
 | `s[a..]` / `s[..b]` | from `a` to the end / the first `b` characters; past the end gives `""`. A negative bound is a run-time `ARR-003`, not "from the end": the last `n` characters are `s[length(s) - n..]` |
 | `s[i] = "x"` | replace the character at `i` with a one-character `Text` |
 | `loop ch in s { ... }` | each character in turn, as a one-character `Text` |
@@ -1287,8 +1288,8 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   (half-open, same convention as `loop i in a..b`). Either bound may be left
   out: `xs[a..]` runs to the end (`queue = queue[1..];` drops the head) and
   `xs[..b]` starts at 0. A negative start, a start after the stop, or a stop
-  past `length(xs)` is a run-time `ARR-003` (`Text` slices are cut at the end
-  instead). This is sugar scoped to indexing brackets, not a first-class Range
+  past `length(xs)` is a run-time `ARR-003` (a `Text` slice is cut at the end
+  instead, and one whose start is after its stop is `""`). This is sugar scoped to indexing brackets, not a first-class Range
   value -- `a..b` has no meaning outside `[...]`, and a `loop` range still needs
   both bounds
 - `length(xs)` canonical; `len(xs)` and `xs.len` accepted
