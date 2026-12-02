@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-50
+
+Engine (pscal-core), on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.
+
+- **A Text of one non-ASCII character is taken by every builtin that takes a Text.** Written in place, or read from a
+  list of such Texts, `"é"` stopped the TOON getters, `toon_has_key`, `toon_parse`, `file_exists`,
+  `get_env`, `has_builtin`, `builtin_info` and `mstream_from_text` ("expects a string"); in a variable it worked
+  (`tests/fx/builtins/one_character_*`).
+
 ## 2026-12-02-49
 
 Front end only, on `1.02-dev`; not a release. One message changes.

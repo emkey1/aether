@@ -1,0 +1,13 @@
+// A Text of one non-ASCII character, written in place or read from a list, is taken by every builtin that takes a Text.
+fn main() -> Void {
+  let ks: Text[] = ["é", "😀"];
+  fx {
+    println(file_exists("é"), " ", file_exists(ks[1]), " ", get_env("é") == "", " ", has_builtin("é", "x"), " ", has_builtin("system", ks[0]));
+    let ms: MStream = mstream_from_text("é");
+    let m2: MStream = mstream_from_text(ks[1]);
+    println(mstream_text(ms), mstream_text(m2));
+    mstream_free(ms);
+    mstream_free(m2);
+    println(upper("é") == upper(ks[0]), " ", ord("é"), " ", ord(ks[1]), " ", length("😀"), " ", trim("你"), index_of("aé", "é"));
+  }
+}

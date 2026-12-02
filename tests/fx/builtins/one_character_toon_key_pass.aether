@@ -1,0 +1,13 @@
+// A key of one non-ASCII character, written in place or read from a list, is a Text like any other.
+fn main() -> Void {
+  let doc: ToonDoc = toon_parse("{\"é\": 7, \"😀\": \"x\", \"你\": {\"ü\": true}, \"a\": 1.5}");
+  let root: ToonNode = toon_root(doc);
+  let ks: Text[] = ["é", "😀", "你", "ñ"];
+  let inner: ToonNode = toon_key(root, "你");
+  fx {
+    println(toon_has_key(root, "é"), " ", toon_has_key(root, "ñ"), " ", toon_has_key(root, ks[1]), " ", toon_has_key(root, ks[3]));
+    println(toon_get_int(root, "é"), " ", toon_get_int_or(root, "ñ", -1), " ", toon_get_text(root, "😀"), " ", toon_get_text_or(root, ks[3], "é"));
+    println(toon_get_bool(inner, "ü"), " ", toon_get_bool_or(inner, "é", false), " ", toon_is_obj(toon_key(root, ks[2])), " ", toon_get_real_or(root, "ñ", 0.5));
+  }
+  toon_close(doc);
+}

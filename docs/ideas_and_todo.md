@@ -5817,3 +5817,21 @@ Python on 150 random lists. It moved a method that returned a tuple to the top l
 
 On `8f55818` (`2026-12-02-48`), source only. Caesar and Vigenere with their reverses: the same as Python as sent and on 600 random texts,
 shifts and keys. No finding.
+
+### A one-character non-ASCII Text was refused by some builtins — *fixed 2026-12-02-50*
+
+A random JSON battery here (300 documents, 17,614 reads against Python) found that `toon_has_key(n, "😀")` stopped: one
+non-ASCII character between double quotes is a wide char in the engine, and so is an element of a list of them. Every
+TOON call with a key, `toon_parse`, `file_exists`, `get_env`, `has_builtin`, `builtin_info` and `mstream_from_text` had it, on
+`1.01` too; the same Text in a variable worked. The call now hands builtins a string. The 29 Text parameters of the
+pure builtins that take only plain values give the same answer in place, in a variable and in a list.
+
+## The same tester's hundred and eighth round — 2026-12-02
+
+On `febf766` (`2026-12-02-49`), source only. JSON orders with totals for each name: right as sent, and the same as Python on 150 random
+lists. Two reports:
+
+- It took TUP-001 for a rule that a builtin's tuple cannot be taken apart in a function. It had called `try_toon_parse`, which does not
+  exist; `try_parse_int` and `try_toon_parse_file` work there. The message does not say that the name is unknown. *Open.*
+- A node read after `toon_free` gives 0 and empty Texts with no message (known; the twenty-third round). A stop would change programs
+  that run, so it is the owner's call. It also asks for a `try_toon_parse` of a Text (open, above).
