@@ -1,0 +1,9 @@
+// A module's private function called by its bare name was SCOPE-001 with no
+// hint, while `PrivateTools.helperSecret(4)` said "is not exported" (a model
+// tester, 2026-12-02). The hint now names the module.
+use "private_tools";
+
+fn main() -> Void {
+    fx { println(total(3), " ", helperSecret(4)); }
+    ret;
+}

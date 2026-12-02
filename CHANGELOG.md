@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-17
+
+rea pin on `1.02-dev`; not a release.
+
+- **A module's private function called by its bare name has a hint.** It was
+  SCOPE-001 with nothing more, while the qualified call said "is not
+  exported". The hint names the module and says to write `export fn`
+  (`tests/fx/imports/private_fn_bare_call_fail`).
+
 ## 2026-12-02-16
 
 pscal-core pin on `1.02-dev`; not a release.

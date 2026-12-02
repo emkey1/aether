@@ -1,0 +1,2 @@
+identifier 'helperSecret' not in scope.
+hint: module 'PrivateTools' has a function 'helperSecret' but does not export it

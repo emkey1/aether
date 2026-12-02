@@ -5211,3 +5211,14 @@ is deterministic with no second key. The third program, a TOON aggregation, was 
 wrong-typed fields (`"qty": "3"`) take the `_or` fallbacks, a JSON integer price reads as a Real, dotted paths and a
 missing nested key read right. An algorithm battery here (a grid BFS, an LCS over non-ASCII text, Life with wrap-around,
 coin change, a sieve to 100,000) matched a Python reference in 0.05 s.
+
+## The same tester's thirty-second round — 2026-12-02
+
+On `3df4562` (`2026-12-02-16`). A program across a module and a main file (an exported `const`, a type with a method, a
+`@pure` function with a `@pre`) printed every value as computed by hand, with no wrong value.
+
+### A module's private function called bare is SCOPE-001 with no hint — *fixed 2026-12-02-17*
+
+`helperSecret(4)` from a file that uses the module said only "identifier 'helperSecret' not in scope.", while
+`Sales.helperSecret(4)` said "is not exported" and listed the exports. rea now looks for a loaded module that declares
+the function without exporting it and names it in the hint (`tests/fx/imports/private_fn_bare_call_fail`).
