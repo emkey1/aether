@@ -5355,3 +5355,9 @@ answer is wrong, and an item heavier than the bag. No wrong value.
 On `4cdde5e` (`2026-12-02-22`), ways of writing numbers: Roman numerals both ways for 1 to 3999, bases 2 to 36 both ways
 with the largest and smallest Int, and English words up to 999,999. Every value matched the one worked out first. A draft
 that negated the smallest Int stopped with AETH-RUNTIME-INT-OVERFLOW at the right line. No wrong value.
+
+## The same tester's forty-fifth round — 2026-12-02
+
+On `4cdde5e` (`2026-12-02-22`), an inventory of shelves and items that name their shelf: moves (to the same shelf and of a
+missing item too), shelf renames that every item follows, counts in a map, and a search by first letters with `é` and an
+emoji. Both sides agreed after every change, and twelve lines matched the ones worked out first. No wrong value.
