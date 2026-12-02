@@ -1,0 +1,11 @@
+type P {
+    n: Int;
+    t: Text;
+}
+
+fn main() -> Void {
+    let p: P = new P { n: 3, t: "x" };
+    let k: Int = p->n;
+    fx { println(p.n, " ", p.t); }
+    ret;
+}

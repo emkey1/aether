@@ -1,0 +1,8 @@
+type P = {
+    n: Int;
+};
+
+fn main() -> Void {
+    fx { println(1); }
+    ret;
+}

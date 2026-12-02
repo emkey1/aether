@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-26
+
+Front end only, on `1.02-dev`; not a release. Every program that compiled
+before still compiles and runs the same.
+
+- **Mistakes in a record have plainer errors**, and one error each, not two:
+  `=` for `:`, a missing `,`, `;` for `,`, a field with no value, quotes around
+  a field name, `...p`, `p->n`, `p?.n`, `p.0`, `P(3, "x")` with no `new`,
+  `type P = { ... }` and `Int n;` in a type.
+- **A field declared twice in a type is NAME-001 at its line.** The error had
+  no file, line or code.
+- **New warnings, NAME-001:** a `type` declared twice in one file (the first
+  one is ignored) and a field given twice in `new` (the first value is
+  ignored). Both ran without a word, on 1.0 as well.
+- The fixtures are `tests/fx/diag/record_*` and `type_*`.
+
 ## 2026-12-02-25
 
 Front end only, on `1.02-dev`; not a release.

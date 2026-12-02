@@ -2698,6 +2698,7 @@ static AST *parseStringLiteral(AetherParser *p) {
 }
 
 static bool aetherReportDoubleColon(AetherParser *p);
+static bool aetherReportArrowField(AetherParser *p);
 
 /* Parse one expression optionally followed by Pascal-style write formatting
  * specifiers `:width[:precision]`, mirroring rea parseWriteArgument: the result
@@ -2799,7 +2800,7 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
     }
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
-    } else if (!p->hadError) {
+    } else if (!p->hadError && !aetherReportArrowField(p)) {
         char msg[96];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg, NULL);
@@ -2849,8 +2850,14 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
     AST *inits = newASTNode(AST_COMPOUND, NULL);
     while (p->current.type != closeTok && p->current.type != REA_TOKEN_EOF) {
         if (!aetherTokenIsIdentifierLike(&p->current)) {
+            const char *at = p->current.start;
+            const char *hint = NULL;
+            if (at && strncmp(at, "..", 2) == 0)
+                hint = "Aether has no `...` to copy a record's fields: write each field.";
+            else if (at && *at == '"')
+                hint = "a field name has no quotes: write `name: value`.";
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "Expected field name in record initializer.", NULL);
+                    "Expected field name in record initializer.", hint);
             p->hadError = true;
             break;
         }
@@ -2858,8 +2865,14 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
         if (!fieldTok) break;
         aetherAdvance(p); /* consume field name */
         if (p->current.type != REA_TOKEN_COLON) {
+            char hint[160];
+            const char *fname = fieldTok->value ? fieldTok->value : "name";
+            if (p->current.type == REA_TOKEN_COMMA || p->current.type == closeTok)
+                snprintf(hint, sizeof(hint), "write the field and its value: `%.50s: %.50s`.", fname, fname);
+            else
+                snprintf(hint, sizeof(hint), "write `%.50s: value`, with `:`.", fname);
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "Expected ':' after field name in record initializer.", NULL);
+                    "Expected ':' after field name in record initializer.", hint);
             p->hadError = true;
             freeToken(fieldTok);
             break;
@@ -2885,9 +2898,19 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
     }
     if (p->current.type == closeTok) {
         aetherAdvance(p);
-    } else {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "Expected closing delimiter for record initializer.", NULL);
+    } else if (!p->hadError) {
+        /* A second error after one above said nothing new. */
+        char detail[160];
+        const char *hint = "separate the fields with `,` and end them with `}`.";
+        snprintf(detail, sizeof(detail), "Expected closing delimiter for record initializer.");
+        if (p->current.type == REA_TOKEN_SEMICOLON && closeTok == REA_TOKEN_RIGHT_BRACE)
+            snprintf(detail, sizeof(detail), "the fields of a record are separated by `,`, not `;`.");
+        else if (aetherTokenIsIdentifierLike(&p->current) &&
+                 aetherPeekToken(p).type == REA_TOKEN_COLON)
+            snprintf(detail, sizeof(detail), "a `,` is missing before the field `%.*s`.",
+                     p->current.length > 50 ? 50 : (int)p->current.length,
+                     p->current.start ? p->current.start : "");
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", detail, hint);
         p->hadError = true;
     }
     return inits;
@@ -3023,6 +3046,33 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             bool recvScalar = recvTypeName && (strcmp(recvTypeName, "Int") == 0 ||
                                                strcmp(recvTypeName, "Real") == 0 ||
                                                strcmp(recvTypeName, "Bool") == 0);
+            /* A record (not one with a field really named `item0`). */
+            bool recvRecord = false;
+            if (!sig && recvTypeName && !recvArray && !recvMap && !recvText && !recvScalar &&
+                !tupleTypeId && p->fieldTypes && strlen(recvTypeName) < 80 &&
+                (isalpha((unsigned char)recvTypeName[0]) || recvTypeName[0] == '_')) {
+                char slotKey[128];
+                VarType rvt = TYPE_UNKNOWN;
+                const char *rn = NULL;
+                snprintf(slotKey, sizeof(slotKey), "%s.item%.*s", recvTypeName, (int)digitLen, digits);
+                if (!mapAetherType(recvTypeName, strlen(recvTypeName), &rn, &rvt) &&
+                    !bindingTableGet(p->fieldTypes, slotKey, strlen(slotKey))) {
+                    AST *declared = lookupType(recvTypeName);
+                    recvRecord = declared != NULL;
+                    releaseTransientTypeNode(declared);
+                }
+            }
+            if (!sig && recvRecord) {
+                const char *var = node->token && node->token->value ? node->token->value : "x";
+                char detail[256];
+                snprintf(detail, sizeof(detail), "`%.60s.%.*s` reads a tuple slot, and '%.60s' is a %.60s, "
+                         "not a tuple.", var, (int)digitLen, digits, var, recvTypeName);
+                reportAetherAstError(aetherSemanticGetSourcePath(), idxLine, "tuple", detail,
+                                     "read a record's field by its name.");
+                p->hadError = true;
+                aetherAdvance(p);
+                continue;
+            }
             if (!sig && (recvArray || recvMap || recvText || recvScalar)) {
                 const char *var = node->token && node->token->value ? node->token->value : "x";
                 if (strncmp(var, "__aether_post_", 14) == 0) var = "result";
@@ -5057,6 +5107,14 @@ static AST *parseConditional(AetherParser *p) {
     if (p->current.type != REA_TOKEN_QUESTION) return cond;
     ReaToken question = p->current;
     aetherAdvance(p); /* consume '?' */
+    if (p->current.type == REA_TOKEN_DOT && !p->hadError && !p->forwardScan && !p->detachedText) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), question.line, "parser",
+                "`?.` is not Aether syntax: a field is read with `.`.",
+                "test for `nil` first: `if p != nil { ... p.name ... }`.");
+        p->hadError = true;
+        freeAST(cond);
+        return NULL;
+    }
     aetherNoteOperator(p, &question);
     int thenMark = p->pendingObjLitCount;
     AST *thenBranch = parseExpr(p);
@@ -6682,6 +6740,29 @@ static bool aetherReportDoubleColon(AetherParser *p) {
     return true;
 }
 
+/* `p->n`, C's field read: "expected ')' to close argument list", or "missing
+ * operator or `=` between `p` and `->`" (a model tester, 2026-12-02). */
+static bool aetherReportArrowField(AetherParser *p) {
+    if (p->current.type != REA_TOKEN_ARROW || p->forwardScan || p->hadError) return false;
+    ReaToken after = aetherPeekToken(p);
+    if (!aetherTokenIsIdentifierLike(&after) || p->prevLength <= 0 || !p->prevStart ||
+        !(isalnum((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_' || p->prevStart[0] == ']'))
+        return false;
+    char detail[200], hint[160];
+    int pn = p->prevLength > 40 ? 40 : p->prevLength;
+    int an = after.length > 40 ? 40 : (int)after.length;
+    snprintf(detail, sizeof(detail), "`%.*s->%.*s` is not Aether syntax: a field is read with `.`.",
+             pn, p->prevStart, an, after.start ? after.start : "");
+    snprintf(hint, sizeof(hint), "write `%s.%.*s`.", p->prevStart[0] == ']' ? "xs[i]" : "", an,
+             after.start ? after.start : "");
+    if (p->prevStart[0] != ']')
+        snprintf(hint, sizeof(hint), "write `%.*s.%.*s`.", pn, p->prevStart, an,
+                 after.start ? after.start : "");
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+    p->hadError = true;
+    return true;
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -6689,6 +6770,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (aetherExperiment()->tail != AETHER_TAIL_REJECT || p->forwardScan || p->hadError)
         return false;
     if (aetherReportDoubleColon(p)) return true;
+    if (aetherReportArrowField(p)) return true;
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
@@ -9787,6 +9869,29 @@ static bool aetherFieldDefaultTypeMatches(VarType fieldType, const AST *e) {
  * in an AST_TYPE_DECL and returned in an is_global_scope AST_COMPOUND bundle
  * [ type-decl, method, method, ... ] for top-level flattening -- byte for byte
  * as rea parseStatement's REA_TOKEN_CLASS branch. */
+/* Warn about a second `type P` in one file. The engine keeps the last one, so
+ * the first was dropped without a word (a model tester, 2026-12-02). It ran on
+ * 1.0, so it is a warning (D75). */
+static void aetherNoteTypeDecl(AetherParser *p, const char *name, int line) {
+    if (!name) return;
+    for (int i = 0; i < p->typeDeclCount; i++) {
+        if (strcmp(p->typeDecls[i].name, name) != 0) continue;
+        char detail[220];
+        snprintf(detail, sizeof(detail),
+                 "type '%.60s' is declared twice (first on line %d): the first one is ignored. Rename "
+                 "or delete one of them.", name, p->typeDecls[i].line);
+        aetherSemanticReportCoded("NAME-001", "redeclaration", line > 0 ? line : 1, detail, 0);
+        return;
+    }
+    AetherTypeDeclSeen *grown = (AetherTypeDeclSeen *)realloc(
+        p->typeDecls, (size_t)(p->typeDeclCount + 1) * sizeof(*grown));
+    if (!grown) return;
+    p->typeDecls = grown;
+    snprintf(grown[p->typeDeclCount].name, sizeof(grown[0].name), "%s", name);
+    grown[p->typeDeclCount].line = line;
+    p->typeDeclCount++;
+}
+
 static AST *parseTypeDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'type' */
 
@@ -9799,6 +9904,15 @@ static AST *parseTypeDecl(AetherParser *p) {
     Token *classNameTok = copyNameToken(p);
     if (!classNameTok) return NULL;
     aetherAdvance(p); /* consume type name */
+    if (p->current.type == REA_TOKEN_EQUAL) {
+        char hint[120];
+        snprintf(hint, sizeof(hint), "write `type %.60s { field: Type; }`.", classNameTok->value);
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                "a `type` has no `=` after its name.", hint);
+        p->hadError = true;
+        freeToken(classNameTok);
+        return NULL;
+    }
 
     /* Build the record with the hidden vtable pointer field first. */
     AST *recordAst = newASTNode(AST_RECORD_TYPE, NULL);
@@ -9813,6 +9927,7 @@ static AST *parseTypeDecl(AetherParser *p) {
     setTypeAST(vtDecl, TYPE_POINTER);
     addChild(recordAst, vtDecl);
 
+    if (!p->forwardScan) aetherNoteTypeDecl(p, classNameTok->value, classNameTok->line);
     AST *methods = newASTNode(AST_COMPOUND, NULL);
 
     const char *prevClass = p->currentClassName;
@@ -9846,13 +9961,38 @@ static AST *parseTypeDecl(AetherParser *p) {
                 /* A data field: NAME : Type ; */
                 Token *fieldTok = currentAsIdentifier(p);
                 if (!fieldTok) { p->hadError = true; break; }
+                /* The engine's report had no file, line or code. */
+                for (size_t i = 0; fieldTok->value && i < fields.count; i++) {
+                    if (!fields.names[i] || strcasecmp(fields.names[i], fieldTok->value) != 0) continue;
+                    char detail[200];
+                    if (strcmp(fields.names[i], fieldTok->value) == 0)
+                        snprintf(detail, sizeof(detail), "field '%.60s' is declared twice in type '%.60s'.",
+                                 fieldTok->value, classNameTok->value ? classNameTok->value : "");
+                    else
+                        snprintf(detail, sizeof(detail), "fields '%.60s' and '%.60s' of type '%.60s' differ "
+                                 "only by case.", fields.names[i], fieldTok->value,
+                                 classNameTok->value ? classNameTok->value : "");
+                    reportAetherAstErrorWithCode(p->current.line, "NAME-001", detail, "rename one of them.");
+                    p->hadError = true;
+                    break;
+                }
+                if (p->hadError) { freeToken(fieldTok); break; }
                 if (fieldTok->value) {
                     fieldNameListAdd(&fields, fieldTok->value, strlen(fieldTok->value));
                 }
                 aetherAdvance(p); /* consume field name */
                 if (p->current.type != REA_TOKEN_COLON) {
+                    /* `Int n;`, the type first. */
+                    char typeFirst[160];
+                    const char *hint = NULL;
+                    if (aetherTokenIsIdentifierLike(&p->current) && fieldTok->value) {
+                        snprintf(typeFirst, sizeof(typeFirst), "the name comes first: `%.*s: %.50s;`.",
+                                 p->current.length > 50 ? 50 : (int)p->current.length,
+                                 p->current.start ? p->current.start : "", fieldTok->value);
+                        hint = typeFirst;
+                    }
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                            "expected ':' after field name in type.", NULL);
+                            "expected ':' after field name in type.", hint);
                     p->hadError = true;
                     freeToken(fieldTok);
                     break;

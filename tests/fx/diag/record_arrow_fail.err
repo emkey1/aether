@@ -1,0 +1,4 @@
+[SYN-001]
+`p->n` is not Aether syntax
+write `p.n`
+!close argument list

@@ -1,0 +1,2 @@
+type_field_twice_fail.aether:3: [NAME-001]
+field 'n' is declared twice in type 'P'

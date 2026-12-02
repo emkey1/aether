@@ -5417,3 +5417,17 @@ signature: ANN-001, correct), so 79 wrongly written contracts were run here. Non
 **Open.** `a[0]` on an Int stops at run time with the uncoded "Pointer does not point to an array" (four places in the VM):
 give it a code in the next engine batch. **Open, owner:** whether `@ pre` and `@pre ok = true` should be errors. Both are
 silently wrong on 1.0, so D75 allows it with a decision row.
+
+## The same tester's forty-ninth round — 2026-12-02
+
+On `8be3d0a` (`2026-12-02-25`). The tester was given a small working program with one record and changed one thing at a time:
+19 probes, each with a clear result. 50 such mistakes were then run here on 1.01 and on `8be3d0a`. Nothing was worse than on
+1.01. Fixed in `2026-12-02-26`: the confusing errors, and two silent mistakes that are warnings now (a `type` declared twice,
+a field given twice).
+
+Two findings need no change. `P { ... }` with no `new` is an intended form: a comment in `parsePrimary` describes it. A field
+with no `;` is accepted and works; the guide says to write the `;`, and nothing says whether leaving it out is meant to work.
+
+**Open, engine:** four stops at run time have no code: `a[0]` on a number, `p["n"]` on a record, a Text key on a list or a
+Text, and `new P(3, "x")`. Reading a missing field says "class" and does not list the fields, as `new` does. **Open, owner:**
+`type Text { ... }` is accepted and hides the built-in name; a warning would be additive.

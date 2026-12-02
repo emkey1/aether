@@ -5151,7 +5151,20 @@ static void caseCheckRefs(const CaseDecls *d, const AST *n) {
         case AST_PROCEDURE_CALL:
             if (n->token && n->token->value) {
                 const char *dot = strrchr(n->token->value, '.');
-                caseCheckName(&d->values, n, dot ? dot + 1 : n->token->value);
+                const char *name = dot ? dot + 1 : n->token->value;
+                const char *spelled = NULL;
+                /* `P(3, "x")` with a `p` in the program: not that variable. */
+                if (!caseNameIsInternal(name) && caseLookup(&d->types, name, strlen(name), &spelled) == 1 &&
+                    caseLookup(&d->values, name, strlen(name), &spelled) == 0) {
+                    char detail[256];
+                    snprintf(detail, sizeof(detail),
+                             "identifier '%.60s' not in scope: `%.60s` is a type, and a type is not "
+                             "called. Write `new %.60s { field: value }`.", name, name, name);
+                    reportAetherErrorCoded("SCOPE-001", "scope",
+                                           n->token->line > 0 ? n->token->line : 1, detail);
+                } else {
+                    caseCheckName(&d->values, n, name);
+                }
             }
             break;
         case AST_TYPE_IDENTIFIER:

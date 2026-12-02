@@ -1,0 +1,4 @@
+[SCOPE-001]
+`P` is a type, and a type is not called
+`new P { field: value }`
+!case-sensitive

@@ -119,6 +119,11 @@ typedef struct {
     size_t cap;
 } AetherTupleTable;
 
+typedef struct {
+    char name[80];
+    int line;
+} AetherTypeDeclSeen;
+
 /* Field list of the type currently being parsed, so bare field references inside
  * a method's contract expression lower to `myself.<field>` the way the rewriter's
  * rewriteMethodScopedExpr does. */
@@ -266,6 +271,9 @@ typedef struct {
     /* D68: the declared map type a map literal being parsed is bound to
      * (`let m: Map[Text, Int[]] = {...}`), so `[]` values have a type. */
     const char *expectedMapType;
+    /* The `type` names declared in this file so far (NAME-001 warning). */
+    AetherTypeDeclSeen *typeDecls;
+    int typeDeclCount;
 } AetherParser;
 
 /* One right-hand operand of a left-nested array-`+` chain, in APPLY order.

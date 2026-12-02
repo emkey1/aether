@@ -1,0 +1,3 @@
+warning: [NAME-001]
+type 'Q' is declared twice (first on line 6): the first one is ignored
+field 'n' is given twice in this record: the first value is ignored

@@ -1,0 +1,3 @@
+[SYN-001]
+a `type` has no `=` after its name
+`type P { field: Type; }`

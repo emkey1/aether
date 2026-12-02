@@ -2594,8 +2594,24 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
     if (e->type == AST_NEW && e->extra && e->token && e->token->value) {
         for (int i = 0; i < e->extra->child_count; i++) {
             const AST *fi = e->extra->children[i];
-            if (fi && fi->type == AST_ASSIGN && fi->left && fi->left->token && fi->left->token->value)
+            if (fi && fi->type == AST_ASSIGN && fi->left && fi->left->token && fi->left->token->value) {
                 ruleFieldName(c, fi, e->token->value, fi->left->token->value);
+                /* The last value won without a word; it ran on 1.0 (D75). */
+                for (int k = 0; k < i; k++) {
+                    const AST *fk = e->extra->children[k];
+                    if (!fk || fk->type != AST_ASSIGN || !fk->left || !fk->left->token ||
+                        !fk->left->token->value ||
+                        strcmp(fk->left->token->value, fi->left->token->value) != 0)
+                        continue;
+                    char twice[200];
+                    snprintf(twice, sizeof(twice),
+                             "field '%.60s' is given twice in this record: the first value is ignored. "
+                             "Delete one of them.", fi->left->token->value);
+                    int at = nodeLine(fi);
+                    aetherSemanticReportCoded("NAME-001", "redeclaration", at > 0 ? at : 1, twice, 0);
+                    break;
+                }
+            }
         }
     }
     /* A condition must be a Bool. `if x = 2 { ... }` assigned 2 to x and took

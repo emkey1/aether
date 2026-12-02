@@ -1,0 +1,24 @@
+type P {
+    n: Int;
+    t: Text;
+}
+
+type Q {
+    a: Int;
+}
+
+type Q {
+    b: Real;
+}
+
+type S {
+    item0: Int;
+}
+
+fn main() -> Void {
+    let p: P = new P { n: 3, n: 4, t: "x" };
+    let q: Q = new Q { b: 1.5 };
+    let s: S = new S { item0: 7 };
+    fx { println(p.n, " ", q.b, " ", s.0); }
+    ret;
+}
