@@ -4962,3 +4962,18 @@ field is still FIELD-002, and an unknown receiver SCOPE-001 for the receiver (`t
 The same battery then found `loop r in rs` in a function above the global `rs` rejected as "cannot infer the type of
 the collection" (`2026-12-02-8`): there the parser is the one that needs the type. A pre-pass records each column-0
 `let NAME: Type` before any body is parsed (the same fixture).
+
+## The same tester's twenty-fourth round — 2026-12-02
+
+On `23596c6` (`2026-12-02-7`). Its first battery put `@pure` on functions whose nested helpers write the enclosing
+locals; the ANN-001 records were right and each call site printed once (the repeat fix of `2026-12-02-6` holding
+across distinct lines). Its corrected nested-function battery stopped at parse on its own slip, `fn step(k: Int): Text {`,
+so siblings writing an enclosing local, a nested fn writing the enclosing parameter, the same nested name in two
+functions and recursion through a nested fn were run here instead, with the right values (`outer` 115, `other` 5). Its
+globals battery did not start; the one here ran clean after `2026-12-02-8`.
+
+### A colon return type gets only "functions must declare an explicit return type" — *fixed 2026-12-02-9*
+
+The message is right but does not say what to write. A `:` after the parameter list now gets "a return type follows
+`->`, not `:`." with the type the program wrote in the hint, "write `fn step(...) -> Text { ... }`.", still SYN-001
+(`tests/fx/diag/fn_colon_return_type_fail`).

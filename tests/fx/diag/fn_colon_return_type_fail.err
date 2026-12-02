@@ -1,0 +1,3 @@
+a return type follows `->`, not `:`.
+write `fn step(...) -> Text { ... }`.
+!functions must declare an explicit return type

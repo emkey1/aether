@@ -7924,9 +7924,41 @@ static AST *parseFnDecl(AetherParser *p) {
     size_t tupleItemCount = 0;
     const AetherTupleSig *tupleSig = NULL;
     if (p->current.type != REA_TOKEN_ARROW) {
+        /* `fn step(k: Int): Text {`, another language's colon form (a model
+         * tester, 2026-12-02): name the arrow and the type written. */
+        if (p->current.type == REA_TOKEN_COLON) {
+            AetherParseMark colonMark = aetherMarkSave(p);
+            aetherAdvance(p);
+            char typeText[64] = "T";
+            /* The type as written, `Int[]` or `Map<Text, Int>`, up to the `{`
+             * or the end of the line. */
+            if (p->current.type == REA_TOKEN_IDENTIFIER && p->current.start && p->current.length > 0) {
+                const char *s = p->current.start;
+                size_t n = 0;
+                while (s[n] && s[n] != '{' && s[n] != '\n' && n + 1 < sizeof(typeText))
+                    n++;
+                while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r'))
+                    n--;
+                if (n > 0 && (s[n] == '{' || s[n] == '\n' || s[n] == '\0' || s[n] == ' ' || s[n] == '\t' || s[n] == '\r'))
+                    snprintf(typeText, sizeof(typeText), "%.*s", (int)n, s);
+                else
+                    snprintf(typeText, sizeof(typeText), "%.*s",
+                             (int)(p->current.length < (int)sizeof(typeText) ? p->current.length : 0), s);
+                if (!typeText[0])
+                    snprintf(typeText, sizeof(typeText), "T");
+            }
+            aetherMarkRestore(p, &colonMark);
+            char detail[160], hint[200];
+            snprintf(detail, sizeof(detail),
+                     "a return type follows `->`, not `:`.");
+            snprintf(hint, sizeof(hint), "write `fn %s(...) -> %s { ... }`.",
+                     nameTok && nameTok->value ? nameTok->value : "name", typeText);
+            reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function", detail, hint);
+        } else {
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
                              "functions must declare an explicit return type.",
                              "write `fn name(args) -> Void { ... }` or replace `Void` with the actual return type.");
+        }
         p->hadError = true;
         freeAST(params);
         freeToken(nameTok);

@@ -156,7 +156,7 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
     if (strstr(detail, "Unexpected token")) {
         return "SYN-001";
     }
-    if (strstr(detail, "explicit return type")) {
+    if (strstr(detail, "explicit return type") || strstr(detail, "a return type follows `->`")) {
         return "SYN-001";
     }
     if (strstr(detail, "type fields must end with ';', not ','")) {

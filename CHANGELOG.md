@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-9
+
+Front-end diagnostic on `1.02-dev`; not a release.
+
+- **A colon return type names `->`.** `fn step(k: Int): Text {` was SYN-001
+  "functions must declare an explicit return type". It is still SYN-001, now
+  "a return type follows `->`, not `:`." with the hint "write
+  `fn step(...) -> Text { ... }`." (`tests/fx/diag/fn_colon_return_type_fail`).
+
 ## 2026-12-02-8
 
 Front-end fix on `1.02-dev`; not a release.

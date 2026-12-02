@@ -1,0 +1,7 @@
+// A return type written after a colon, another language's form: the error
+// names `->` and the type the program wrote.
+fn step(k: Int): Text {
+    return to_text(k)
+}
+
+print(step(3))
