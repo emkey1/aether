@@ -453,6 +453,16 @@ const char *aetherAstTopLevelUserFunctionAt(size_t i) {
     return i < g_aetherTopLevelFns.count ? g_aetherTopLevelFns.items[i] : NULL;
 }
 
+/* Has `type` a method? They are registered as "Type.method" (parseFnDecl). */
+int aetherAstTypeHasMethods(const char *type) {
+    size_t len = type ? strlen(type) : 0;
+    for (size_t i = 0; len && i < g_aetherFnPurity.count; i++) {
+        const char *name = g_aetherFnPurity.items[i].name;
+        if (name && strncmp(name, type, len) == 0 && name[len] == '.') return 1;
+    }
+    return 0;
+}
+
 /* Methods are registered as "Type.method" (parseFnDecl). */
 const char *aetherAstSoleMethodOwner(const char *method, char *buf, size_t n) {
     if (!method || !*method || !buf || n == 0 || aetherAstIsTopLevelUserFunction(method))

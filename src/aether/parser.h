@@ -80,6 +80,7 @@ const char *aetherAstTopLevelUserFunctionAt(size_t i);
 /* The record type declaring a method named `method`, copied into `buf`, when
  * exactly one type does and no top-level function has that name; else NULL. */
 const char *aetherAstSoleMethodOwner(const char *method, char *buf, size_t n);
+int aetherAstTypeHasMethods(const char *type);
 
 /* Remember the surface spelling of an aliased builtin call (e.g. the user
  * wrote `println`, the AST node says `writeln`) so diagnostics can quote the

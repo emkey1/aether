@@ -1,0 +1,65 @@
+// D102: sorted_by on a record type with methods sorts by the named field.
+type R {
+    t: Text = "";
+    n: Int = 0;
+    x: Real = 0.0;
+    xs: Int[] = [];
+
+    fn dbl(self) -> Int {
+        ret self.n * 2;
+    }
+
+    fn first_by_name(self, rs: R[]) -> Int {
+        ret sorted_by(rs, "t")[0].n;
+    }
+}
+
+// No method: the same fields as before.
+type Plain {
+    t: Text = "";
+    n: Int = 0;
+}
+
+// A name that begins like another's.
+type Rx {
+    n: Int = 0;
+    t: Text = "";
+}
+
+fn main() -> Void {
+    let rs: R[] = [new R { t: "b", n: 3, x: 2.5 }, new R { t: "c", n: 1, x: 0.5 }, new R { t: "a", n: 2, x: 1.5 }];
+    loop r in sorted_by(rs, "n") {
+        fx { print(r.n, " "); }
+    }
+    loop r in sorted_by(rs, "t") {
+        fx { print(r.n, " "); }
+    }
+    loop r in sorted_by_desc(rs, "x") {
+        fx { print(r.n, " "); }
+    }
+    fx { println(rs[0].first_by_name(rs)); }
+    let ps: Plain[] = [new Plain { t: "b", n: 3 }, new Plain { t: "c", n: 1 }, new Plain { t: "a", n: 2 }];
+    loop p in sorted_by(ps, "t") {
+        fx { print(p.n, " "); }
+    }
+    let qs: Rx[] = [new Rx { t: "b", n: 3 }, new Rx { t: "c", n: 1 }, new Rx { t: "a", n: 2 }];
+    loop q in sorted_by_desc(qs, "t") {
+        fx { print(q.n, " "); }
+    }
+    let ls: Below[] = [new Below { t: "b", n: 3 }, new Below { t: "c", n: 1 }, new Below { t: "a", n: 2 }];
+    loop l in sorted_by(ls, "t") {
+        fx { print(l.n, " "); }
+    }
+    fx { println(""); }
+    ret;
+}
+
+// Declared below its use.
+type Below {
+    n: Int = 0;
+    t: Text = "";
+
+    fn one(self) -> Int {
+        ret 1;
+    }
+}

@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-47
+
+Front end only, on `1.02-dev`; not a release. A D75 silent-wrong fix by the owner's decision; programs that
+ran can print something else. `1.0` and `1.01` have the fault.
+
+- **`sorted_by` and `sorted_by_desc` on a record type with methods sort by the named field** (D102). They
+  took the field before it: another order with no message, or a stop, "the sort field is not an Int, Real
+  or Text" (`tests/fx/basic/sorted_by_method_type_pass`).
+
+Re-grading 30,442 archived attempts changes none of them.
+
 ## 2026-12-02-46
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.

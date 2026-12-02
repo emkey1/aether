@@ -5759,7 +5759,25 @@ sums, products and comparisons. No finding.
 On `9df8724` (`2026-12-02-45`), source only. A shop's stock: the same as Python on 100 random order lists. Its refused draft had
 `get(out, name, missing()).n`, "Unknown field 'n'" with no code or file. Fixed in `2026-12-02-46`, with the like forms.
 
-**Open, owner: `sorted_by` takes the wrong field of a record type with a method.** The front end passes the field's place counted from
+**Closed in `2026-12-02-47` (D102): `sorted_by` took the wrong field of a record type with a method.** The front end passes the field's place counted from
 the first declared field; a type with methods has a hidden field before it, so the field before the named one is used: an error when
 that is not a sort key ("the sort field is not an Int, Real or Text"), and else a silently wrong order, on `1.01` too. Found while the
 forms above were tried (2026-12-02). A D75 silent-wrong fix with a decision row.
+
+## The same tester's ninety-ninth round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source and output. Records with methods, through a list, a map and a variable: the lines it pasted here, and
+the same as Python on 60 random runs. No finding.
+
+**`sorted_by` on a type with methods, a trial fix and its count (2026-12-02, not pushed).** The place of the field counts the hidden field
+when the type has a method. The suite passes; none of the 30,442 archived attempts changes class against `2026-12-02-46`; 150 random
+record types agree with Python. Of 38,113 distinct programs, 9 use it on a list of such a type, and none of them passed.
+
+**Open: the fields of an imported record type are not known to the parser.** `sorted_by(rs, "n")` on a type from `use "lib";` is refused,
+"Unknown field 'n' in type 'R'", though the field exists (`1.01` too): `aetherAstCollectImportedTypes` brings in functions and bindings,
+not record fields. Other lowerings that read a field's type at parse time have the same blind spot for such a type.
+
+## The same tester's hundredth round — 2026-12-02
+
+On `cf88ffb` (`2026-12-02-46`), two files. A module with a record, a method, a const and two functions: its two lines here, and the same as
+Python on 80 random sets of points. No finding.

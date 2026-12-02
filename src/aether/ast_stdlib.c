@@ -270,8 +270,11 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
         free(arrType);
         return false;
     }
+    /* A type with methods has a hidden field before the declared ones; without
+     * this the field before the named one was the sort key. */
+    long place = strtol(slot, NULL, 10) + (aetherAstTypeHasMethods(arrType) ? 1 : 0);
     free(arrType);
-    AST *slotNode = aetherBuildIntConst(strtol(slot, NULL, 10), line);
+    AST *slotNode = aetherBuildIntConst(place, line);
     if (!slotNode) return false;
     call->children[1] = slotNode;
     slotNode->parent = call;
