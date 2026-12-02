@@ -5416,8 +5416,8 @@ signature: ANN-001, correct), so 79 wrongly written contracts were run here. Non
 - `@pre ok = true` sets `ok` and always passes, on 1.0 as well: now a warning;
 - `2026-12-02-24` had refused `@pre {"a": 1} != {"b": 1}`, which runs on 1.0: allowed again.
 
-**Open.** `a[0]` on an Int stops at run time with the uncoded "Pointer does not point to an array" (four places in the VM):
-give it a code in the next engine batch. **Open, owner:** whether `@ pre` and `@pre ok = true` should be errors. Both are
+`a[0]` on an Int stopped at run time with the uncoded "Pointer does not point to an array": **closed** in `2026-12-02-29`.
+**Open, owner:** whether `@ pre` and `@pre ok = true` should be errors. Both are
 silently wrong on 1.0, so D75 allows it with a decision row.
 
 ## The same tester's forty-ninth round — 2026-12-02
@@ -5430,8 +5430,9 @@ a field given twice).
 Two findings need no change. `P { ... }` with no `new` is an intended form: a comment in `parsePrimary` describes it. A field
 with no `;` is accepted and works; the guide says to write the `;`, and nothing says whether leaving it out is meant to work.
 
-**Open, engine:** four stops at run time have no code: `a[0]` on a number, `p["n"]` on a record, a Text key on a list or a
-Text, and `new P(3, "x")`. Reading a missing field says "class" and does not list the fields, as `new` does. **Open, owner:**
+Four stops at run time had no code (`a[0]` on a number, `p["n"]` on a record, a Text key on a list or a Text, and
+`new P(3, "x")`): **closed** in `2026-12-02-29`. **Open, rea:** reading a missing field says "class" and does not list the
+fields, as `new` does. **Open, owner:**
 `type Text { ... }` is accepted and hides the built-in name; a warning would be additive.
 
 ## The same tester's fiftieth round — 2026-12-02
@@ -5443,4 +5444,5 @@ ran 24 probes; 74 were then run here on 1.01 and on `4067088`. Nothing was worse
 Three forms the tester asked about are meant to work: `for` for `loop`, `xs.length` and `len(xs)` (D7 class 1, and the surface
 registry). Not done: `0..=2`, which D7 also accepts and which is still SYN-001, now with a hint.
 
-**Open, engine:** `xs + 4`, `xs - [1]`, `xs * 2` and `t - "b"` stop at run time with the uncoded "Operands must be numbers".
+`xs + 4`, `xs - [1]` and `xs * 2` stopped at run time with the uncoded "Operands must be numbers": **closed** in
+`2026-12-02-29` (pscal-core `acec894`).

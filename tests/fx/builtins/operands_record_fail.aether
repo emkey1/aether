@@ -1,0 +1,12 @@
+type P {
+    n: Int;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let n: Int = 3;
+    let p: P = new P { n: 3 };
+    p = p + p;
+    fx { println(p.n); }
+    ret;
+}

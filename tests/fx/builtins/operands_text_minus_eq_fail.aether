@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let n: Int = 3;
+    let t: Text = "ab";
+    t -= "b";
+    fx { println(t); }
+    ret;
+}

@@ -1,0 +1,3 @@
+[AETH-RUNTIME-OPERANDS]
+`+` does not work between a record and a record
+`p.n + q.n`

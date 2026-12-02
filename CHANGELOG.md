@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-29
+
+pscal-core pin on `1.02-dev`; not a release. The same programs stop in the
+same places; only the message changes.
+
+- **Five stops at run time have a code and say what to write:**
+  - `n[0]` on a number, `p[0]` on a record: AETH-RUNTIME-INDEX-NOT-ARRAY.
+  - `xs["a"]` on a list, `t["a"]` on a Text, `p["n"]` on a record:
+    AETH-RUNTIME-INDEX-KEY.
+  - `xs + 4`, `xs - [1]`, `t -= "b"`, `p + p`: AETH-RUNTIME-OPERANDS, in
+    Aether's own type names.
+  - `new P(3)`: AETH-RUNTIME-NEW-ARGS.
+- The fixtures are `tests/fx/builtins/index_*_fail`, `operands_*_fail` and
+  `new_args_fail`.
+
 ## 2026-12-02-28
 
 Front end only, on `1.02-dev`; not a release. Every program that compiled

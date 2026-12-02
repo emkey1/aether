@@ -1,0 +1,4 @@
+[AETH-RUNTIME-OPERANDS]
+`+` does not work between a list and an Int
+`xs = xs + [v];`
+!ARRAY

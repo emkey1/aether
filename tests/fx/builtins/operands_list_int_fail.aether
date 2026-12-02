@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let n: Int = 3;
+    xs = xs + 4;
+    fx { println(length(xs)); }
+    ret;
+}
