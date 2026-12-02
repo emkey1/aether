@@ -1433,13 +1433,23 @@ AST *buildArrayConcat(AetherParser *p, AST *assign, AST *target, AST *other,
  * consuming it. aetherCollectConcatChain destroys the `+` shells as it peels,
  * so callers that must fall through to another lowering on a short chain need
  * to know the length before committing. */
+/* The type of an operand of an array `+`. A list that is a record's field or an
+ * element (`a.nums`, `rows[i]`) has no type in inferLetTypeName: the sum was left
+ * a raw `+`, TYPE-001 or a stop at run time. */
+char *aetherArrayOperandTypeName(AetherParser *p, AST *e) {
+    char *tn = inferLetTypeName(p, e);
+    if (!tn && e && (e->type == AST_FIELD_ACCESS || e->type == AST_ARRAY_ACCESS))
+        tn = aetherInferSliceBaseTypeName(p, e);
+    return tn;
+}
+
 int aetherConcatChainLength(AetherParser *p, const AST *expr) {
     int n = 0;
     const AST *cur = expr;
     while (cur && cur->type == AST_BINARY_OP && cur->token &&
            cur->token->type == TOKEN_PLUS && cur->left && cur->right) {
         if (cur->right->type != AST_ARRAY_LITERAL) {
-            char *tn = inferLetTypeName((AetherParser *)p, (AST *)cur->right);
+            char *tn = aetherArrayOperandTypeName((AetherParser *)p, (AST *)cur->right);
             bool isArr = tn && aetherTypeNameIsArray(tn);
             free(tn);
             if (!isArr) break;
@@ -1466,7 +1476,7 @@ bool aetherCollectConcatChain(AetherParser *p, AST **initInOut,
         if (!isAppend) {
             /* Only an array-*valued* right operand is a concat; this is what
              * keeps ordinary Text/Int/Real `+` out of the rewrite entirely. */
-            otherTypeName = inferLetTypeName(p, init->right);
+            otherTypeName = aetherArrayOperandTypeName(p, init->right);
             if (!otherTypeName || !aetherTypeNameIsArray(otherTypeName)) {
                 free(otherTypeName);
                 break;
@@ -2215,7 +2225,7 @@ static bool returnArrayConcatNeedsLowering(AetherParser *p, const AST *value) {
         return false;
     }
     if (value->right->type == AST_ARRAY_LITERAL) return true;
-    char *otherTypeName = inferLetTypeName(p, value->right);
+    char *otherTypeName = aetherArrayOperandTypeName(p, value->right);
     bool isArray = otherTypeName && aetherTypeNameIsArray(otherTypeName);
     free(otherTypeName);
     return isArray;

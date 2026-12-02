@@ -5646,6 +5646,16 @@ random lists of 25. It met ARR-001 on `accs[frm].cents = ...` with a map paramet
 the caller does. Fixed in `2026-12-02-42`, with other writes to a record that a map holds. The seventy-ninth, shared records and
 copied lists: the same five lines here. No finding.
 
-**Open: list + list where one side is a record's field** (`a.nums = a.nums + b.nums`, `a.nums = [7] + a.nums`, `q += r.nums`) is
+**Was open, fixed in `2026-12-02-43`: list + list where one side is a record's field** (`a.nums = a.nums + b.nums`, `a.nums = [7] + a.nums`, `q += r.nums`) is
 TYPE-001, "only as the whole value of a `let`, an assignment or a `ret`", which it is, or AETH-RUNTIME-OPERANDS for `+=` (`1.01`
 too). Two list variables work. With a field on the left and a literal on the right it works.
+
+## The same tester's eightieth round — 2026-12-02
+
+On `7c537db` (`2026-12-02-41`), source and output. A to-do list read from one Text: the same four lines here, and the same as Python
+on 150 random texts (`try_parse_int` takes spaces round the number, as documented). No finding.
+
+**Open, owner: a sum stored in an element ignores the index.** `rows[1] = rows[0] + [5]` and `ls[1].n = ls[0].n + x` append to the
+target (`rows[1]`) and never read `rows[0]`: `aetherLValueEqual` compares the two places without their indexes. Silently wrong, on
+`1.01` too; found by random list programs (2026-12-02). Fixing it changes what such programs print, so it is a D75 silent-wrong fix
+with a decision row.

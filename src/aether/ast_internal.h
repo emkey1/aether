@@ -360,6 +360,7 @@ AST *buildVarRef(const char *name, VarType vt, int line);
 AST *buildTypedLetDecl(const char *name, const char *typeName, AST *init, int line);
 AST *buildArrayConcat(AetherParser *p, AST *assign, AST *target, AST *other,
                       char *otherTypeName, int line, AST *src);
+char *aetherArrayOperandTypeName(AetherParser *p, AST *e);
 int aetherConcatChainLength(AetherParser *p, const AST *expr);
 bool aetherCollectConcatChain(AetherParser *p, AST **initInOut,
                               AetherConcatOperand **outOps, int *outCount);

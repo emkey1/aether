@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-43
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **Lists in records and in lists can be added.** `a.nums = a.nums + b.nums`, `a.nums = [7] + a.nums`,
+  `a.nums += b.nums`, `x = rows[0] + rows[i]` and the like were TYPE-001, "only as the whole value of a
+  `let`, an assignment or a `ret`", which they were, or stopped at run time. The sum is a list of its
+  own, also when two names reach one list (`tests/fx/basic/list_field_sums_pass`).
+
 ## 2026-12-02-42
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the faults.

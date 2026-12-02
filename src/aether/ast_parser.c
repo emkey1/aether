@@ -5285,7 +5285,7 @@ AST *parseExpr(AetherParser *p) {
             /* A record's field has no type here: a list on the right says it.
              * A Text on the left is not a list: `t += xs` stays as it was. */
             if (!isList && !leftKnown) {
-                char *rightType = value->type == AST_ARRAY_LITERAL ? NULL : inferLetTypeName(p, value);
+                char *rightType = value->type == AST_ARRAY_LITERAL ? NULL : aetherArrayOperandTypeName(p, value);
                 isList = value->type == AST_ARRAY_LITERAL || (rightType && aetherTypeNameIsArray(rightType));
                 free(rightType);
             }
@@ -7328,6 +7328,32 @@ static int aetherTailRetIn(AetherParser *p, AST *stmt, AST **slot) {
 /* An assignment statement, after parseExpr: the array append/concat
  * lowerings, the un-alias steps, and (D68) a store into a map. Also called by
  * the map store lowering for the write it brackets with take/put. */
+static PSCAL_THREAD_LOCAL int aetherSumDepth = 0;
+
+static AST *aetherBuildAssignStmt(AST *assign) {
+    AST *stmt = newASTNode(AST_EXPR_STMT, assign->token);
+    setLeft(stmt, assign);
+    return stmt;
+}
+
+/* The type of a list `+` in which some operand after the first is a field or an
+ * element whose type inferLetTypeName does not know, or NULL. */
+static char *aetherFieldSumTypeName(AetherParser *p, AST *rhs) {
+    if (aetherSumDepth > 0) return NULL;
+    char *found = NULL;
+    for (AST *cur = rhs; cur && cur->type == AST_BINARY_OP && cur->token && cur->token->type == TOKEN_PLUS;
+         cur = cur->left) {
+        if (!cur->right || cur->right->type == AST_ARRAY_LITERAL) continue;
+        char *known = inferLetTypeName(p, cur->right);
+        bool hadType = known != NULL;
+        free(known);
+        char *tn = hadType ? NULL : aetherArrayOperandTypeName(p, cur->right);
+        if (tn && aetherTypeNameIsArray(tn) && !found) found = tn;
+        else free(tn);
+    }
+    return found;
+}
+
 AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
     if (aetherChainHasMapGet(expr->left)) {
         return aetherLowerMapStore(p, expr);
@@ -7344,6 +7370,48 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
      * lvalue chain; `src` can be any expression of the right array type. */
     AST *target = expr->left;
     AST *rhs = expr->right;
+
+    /* A list that is a field or an element on the right of a `+`: built in a list
+     * of its own first, because the target may be the same list by another name
+     * (`ls[0].nums = b.nums + a.nums`). */
+    if (target && rhs && expr->token && expr->token->type == TOKEN_ASSIGN && aetherIsLValueChain(target)) {
+        char *sumType = aetherFieldSumTypeName(p, rhs);
+        if (sumType) {
+            int line = expr->token->line;
+            static PSCAL_THREAD_LOCAL int sumSerial = 0;
+            char sumName[48];
+            snprintf(sumName, sizeof(sumName), "__aether_sum_%d", ++sumSerial);
+            VarType sumVt = TYPE_UNKNOWN;
+            AST *sumTypeNode = buildTypeNodeFromName(sumType, strlen(sumType), line, &sumVt);
+            AST *sumDecl = sumTypeNode ? newASTNode(AST_VAR_DECL, NULL) : NULL;
+            if (sumDecl) {
+                if (p->bindings) bindingTableSet(p->bindings, sumName, sumType);
+                addChild(sumDecl, buildVarRef(sumName, sumVt, line));
+                setRight(sumDecl, sumTypeNode);
+                setTypeAST(sumDecl, sumVt);
+                free(sumType);
+                AST *outer = newASTNode(AST_COMPOUND, NULL);
+                outer->i_val = 1;
+                addChild(outer, sumDecl);
+                AST *fill = newASTNode(AST_ASSIGN, newToken(TOKEN_ASSIGN, "=", line, 0));
+                setLeft(fill, buildVarRef(sumName, sumVt, line));
+                expr->right = NULL;
+                setRight(fill, rhs);
+                setTypeAST(fill, sumVt);
+                aetherSumDepth++;
+                AST *filled = aetherLowerAssignStatement(p, fill);
+                aetherSumDepth--;
+                if (!filled) { freeAST(outer); freeAST(expr); return NULL; }
+                addChild(outer, filled->type == AST_ASSIGN ? aetherBuildAssignStmt(filled) : filled);
+                setRight(expr, buildVarRef(sumName, sumVt, line));
+                AST *stored = aetherLowerAssignStatement(p, expr);
+                if (!stored) { freeAST(outer); return NULL; }
+                addChild(outer, stored->type == AST_ASSIGN ? aetherBuildAssignStmt(stored) : stored);
+                return outer;
+            }
+            free(sumType);
+        }
+    }
 
     /* Chained concat in assignment position: `d = [0] + d + [3];`. The two
      * single-operand branches below each peel exactly one operand, so a
@@ -7457,7 +7525,7 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
         rhs->token->type == TOKEN_PLUS &&
         rhs->right && rhs->right->type != AST_ARRAY_LITERAL &&
         aetherIsLValueChain(target)) {
-        char *otherTypeName = inferLetTypeName(p, rhs->right);
+        char *otherTypeName = aetherArrayOperandTypeName(p, rhs->right);
         if (otherTypeName && aetherTypeNameIsArray(otherTypeName)) {
             int line = expr->token ? expr->token->line : p->current.line;
             AST *other = rhs->right;

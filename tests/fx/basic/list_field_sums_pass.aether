@@ -1,0 +1,394 @@
+// A list `+` in which some part is a record's field, an element or a map's record: each list is its own.
+type Acc {
+    nums: Int[] = [];
+    kid: Acc = nil;
+}
+
+type Box {
+    rows: Int[][] = [];
+    acc: Acc = nil;
+}
+
+fn mk(n: Int) -> Acc {
+    ret new Acc { nums: [n, n + 1], kid: new Acc { nums: [n * 10] } };
+}
+
+fn two(n: Int) -> Int[] {
+    ret [n, 0 - n];
+}
+
+fn show(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs {
+        t = t + int_to_text(x) + ",";
+    }
+    ret t;
+}
+
+fn case1() -> Void { // self
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = a.nums + a.nums;
+    fx { println("self: ", show(a.nums)); }
+    ret;
+}
+
+fn case2() -> Void { // self plus
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums += a.nums;
+    fx { println("self plus: ", show(a.nums)); }
+    ret;
+}
+
+fn case3() -> Void { // other plus
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums += b.nums;
+    fx { println("other plus: ", show(a.nums)); }
+    ret;
+}
+
+fn case4() -> Void { // other first
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = b.nums + a.nums;
+    fx { println("other first: ", show(a.nums)); }
+    ret;
+}
+
+fn case5() -> Void { // prepend
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = [7] + a.nums;
+    fx { println("prepend: ", show(a.nums)); }
+    ret;
+}
+
+fn case6() -> Void { // three
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = a.nums + [3] + b.nums;
+    fx { println("three: ", show(a.nums)); }
+    ret;
+}
+
+fn case7() -> Void { // inner record
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = a.kid.nums + a.nums;
+    fx { println("inner record: ", show(a.nums)); }
+    ret;
+}
+
+fn case8() -> Void { // element
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    ls[0].nums += ls[1].nums;
+    fx { println("element: ", show(ls[0].nums)); }
+    ret;
+}
+
+fn case9() -> Void { // index
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    ls[i].nums = ls[0].nums + a.nums + a.nums;
+    fx { println("index: ", show(c.nums)); }
+    ret;
+}
+
+fn case10() -> Void { // row
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    x = rows[0] + rows[i];
+    fx { println("row: ", show(x)); }
+    ret;
+}
+
+fn case11() -> Void { // row target
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    rows[i] = rows[0] + a.kid.nums + box.acc.nums;
+    fx { println("row target: ", show(rows[1])); }
+    ret;
+}
+
+fn case12() -> Void { // row plus
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    rows[0] += rows[1];
+    fx { println("row plus: ", show(rows[0])); }
+    ret;
+}
+
+fn case13() -> Void { // two names
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = [6] + a.kid.nums + m["a"].nums;
+    fx { println("two names: ", show(a.nums)); }
+    ret;
+}
+
+fn case14() -> Void { // map plus
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    x += m["a"].nums;
+    fx { println("map plus: ", show(x)); }
+    ret;
+}
+
+fn case15() -> Void { // map first
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    x = m[k].nums + x;
+    fx { println("map first: ", show(x)); }
+    ret;
+}
+
+fn case16() -> Void { // map both
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    m["a"].nums = m[k].nums + m["a"].nums;
+    fx { println("map both: ", show(a.nums)); }
+    ret;
+}
+
+fn case17() -> Void { // let
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    let z: Int[] = b.nums + a.nums;
+    b.nums[0] = 99;
+    x = z;
+    fx { println("let: ", show(x)); }
+    ret;
+}
+
+fn case18() -> Void { // own copy
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    x = y + a.nums;
+    a.nums[0] = 99;
+    fx { println("own copy: ", show(x)); }
+    ret;
+}
+
+fn case19() -> Void { // call
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = two(5) + a.nums;
+    fx { println("call: ", show(a.nums)); }
+    ret;
+}
+
+fn case20() -> Void { // empty
+    let a: Acc = mk(1);
+    let b: Acc = mk(3);
+    let c: Acc = mk(5);
+    let ls: Acc[] = [b, c];
+    let rows: Int[][] = [[7], [8, 9]];
+    let box: Box = new Box { rows: [[11], [12, 13]], acc: c };
+    let m: Map[Text, Acc] = {"a": a, "b": b};
+    let x: Int[] = [14];
+    let y: Int[] = [];
+    let i: Int = 1;
+    let k: Text = "b";
+    a.nums = [] + b.nums;
+    b.nums[0] = 99;
+    fx { println("empty: ", show(a.nums)); }
+    ret;
+}
+
+fn main() -> Void {
+    case1();
+    case2();
+    case3();
+    case4();
+    case5();
+    case6();
+    case7();
+    case8();
+    case9();
+    case10();
+    case11();
+    case12();
+    case13();
+    case14();
+    case15();
+    case16();
+    case17();
+    case18();
+    case19();
+    case20();
+    ret;
+}
