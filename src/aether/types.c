@@ -1707,8 +1707,11 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
         ruleReport(c, value, detail);
         return;
     }
+    /* A tuple's record name is the front end's own. */
+    int tuple = strncmp(got, "__AetherTuple", 13) == 0;
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
-             where, want, got,
+             where, want, tuple ? "a tuple" : got,
+             tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :
              scalars ? "Convert it explicitly (int_to_text, parse_int, int, ...) or fix "
                        "the declaration."
                      : "Use a value of the declared type, or fix the declaration.");

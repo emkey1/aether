@@ -1491,6 +1491,8 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
             hint = "write `==` or `!=`: Aether has one kind of equality.";
         else if (p->exprAfterOpLen == 1 && op0 == '<' && now == '>')
             hint = "not equal is written `!=`.";
+        else if (p->exprAfterOpLen == 1 && op0 == '*' && now == '*')
+            hint = "Aether has no `**`: multiply, or write `pow(x, 3.0)` for a Real.";
         else if (p->exprAfterOpLen == 1 && op0 == '=' && now == '<')
             hint = "less or equal is written `<=`.";
     }
@@ -1514,6 +1516,8 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         hint = "Aether has no `=>`: greater or equal is `>=`, and a function is `fn name(a: Int) -> Int { ... }`.";
     else if (p->current.start && *p->current.start == '`')
         hint = "a text is written in `\"` quotes, on one line.";
+    else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"')
+        hint = "Aether puts no values inside a text: pass them one by one, `println(\"n = \", n)`.";
     else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
              p->exprAfterOpAt == p->current.start && strncmp(p->exprAfterOpText, "..", 2) == 0)
         hint = "`a..b` leaves out b; to include it, write `a..b + 1`.";
@@ -4113,7 +4117,8 @@ static AST *parsePrimary(AetherParser *p) {
             snprintf(msg, sizeof(msg), "expected ')' to close parenthesized expression (opened at line %d).", openLine);
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                                  p->current.type == REA_TOKEN_COMMA
-                                     ? "a list is written with `[ ]`: `[1, 2, 3]`."
+                                     ? "a list is written with `[ ]`: `[1, 2, 3]`; a tuple is made only by a function's "
+                                       "`ret (a, b);`."
                                  : isAetherKeyword(&p->current, "in")
                                      ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
                                  : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
@@ -7095,6 +7100,62 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                                      "imports are written `use \"module_name\";`.");
         p->hadError = true;
         return true;
+    }
+    /* `5L`, `2.5f`, `0b11`, `1,000`: a number in another language's form. */
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength > 0 && p->current.start &&
+        isdigit((unsigned char)p->prevStart[0])) {
+        const char *hint = NULL;
+        if (p->current.start == p->prevStart + p->prevLength && p->current.type == REA_TOKEN_IDENTIFIER)
+            hint = p->prevLength == 1 && p->prevStart[0] == '0' && strchr("bBoO", *p->current.start)
+                       ? "write the number in decimal, or in hexadecimal as `0xFF`."
+                       : "a number has no letter at its end: `5` is an Int and `5.0` is a Real.";
+        else if (p->current.type == REA_TOKEN_COMMA && isdigit((unsigned char)p->current.start[1]))
+            hint = "group a number's digits with `_`: `1_000`.";
+        if (hint) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "this number is not written the Aether way.", hint);
+            p->hadError = true;
+            return true;
+        }
+    }
+    /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
+    if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
+        const char *c = p->prevStart;
+        int blanks = 0;
+        while (blanks < 40 && (c[-1] == ' ' || c[-1] == '\t')) c--, blanks++;
+        if (blanks > 0 && strncmp(c - 3, "let", 3) == 0) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `let` with several names takes parentheses.",
+                                         "to take a tuple apart, write `let (a, b) = f();`.");
+            p->hadError = true;
+            return true;
+        }
+    }
+    /* A word of another language before a value: `assert n > 2;`, `lambda a: ...`. */
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength > 0 &&
+        (p->current.type == REA_TOKEN_IDENTIFIER || p->current.type == REA_TOKEN_NUMBER ||
+         p->current.type == REA_TOKEN_STRING)) {
+        static const struct { const char *word; const char *hint; } kWords[] = {
+            {"assert", "check a function's values with `@pre` above it, or write `if !(...) { ... }`."},
+            {"lambda", "Aether has no function values: write a `fn` and call it by its name."},
+            {"spawn", "work at the same time is written `par { a(); b(); }`."},
+            {"await", "work at the same time is written `par { a(); b(); }`, which waits for all of it."},
+            {"with", "read a whole file with `read_file(path)`, and write one with `write_file(path, text)`."},
+            {"echo", "print with `println(...)` inside `fx { ... }`."},
+            {"println", "a call has parentheses: `println(n)`."},
+            {"print", "a call has parentheses: `print(n)`."},
+        };
+        char word[16] = "";
+        if (p->prevLength < (int)sizeof(word)) snprintf(word, sizeof(word), "%.*s", p->prevLength, p->prevStart);
+        const char *surface = aetherAstAliasSurfaceAtLine(p->prevLine, word);
+        for (size_t i = 0; *word && i < sizeof(kWords) / sizeof(kWords[0]); i++) {
+            if (strcmp(surface ? surface : word, kWords[i].word) != 0) continue;
+            char detail[80];
+            snprintf(detail, sizeof(detail), i < 6 ? "'%s' is not Aether syntax." : "'%s' is called without parentheses.",
+                     kWords[i].word);
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, kWords[i].hint);
+            p->hadError = true;
+            return true;
+        }
     }
     /* `let t: Text = match n { ... };` or `switch`. */
     if (p->current.line == p->prevLine && p->prevStart &&

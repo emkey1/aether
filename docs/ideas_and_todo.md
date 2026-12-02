@@ -5622,3 +5622,19 @@ mistakes print what `2026-12-02-38` and `-39` say. No Aether finding. Quoted out
 On `d2db227` (`2026-12-02-39`). Exact tool output this time: the const and `switch` messages are what the build prints, and the
 kitchen program printed its lines, `1,000.00` in K10 (its own filed line was the typo). The tester said that it had written the two
 messages of the seventy-third round as reconstructions. Its K6 differs from the filed one; the program was asked for.
+
+## The same tester's seventy-fifth and seventy-sixth rounds — 2026-12-02
+
+On `d2db227` (`2026-12-02-39`). The seventy-fifth: the tester no longer had the kitchen program and did not rebuild it. Written here
+from its filed design, it prints the same fourteen lines in Aether and in Python; the K6 line depends only on which list it is given.
+The seventy-sixth, a bus-line program: ten lines that fit each other, the source not in the message, so it was not run again here.
+`bool_to_text` is refused with the hint it quotes. No finding in either.
+
+## The same tester's seventy-seventh round — 2026-12-02
+
+On `9526476` (`2026-12-02-40`). A word counter, source and output in the message. Run again here: the same five lines, and the same
+as Python on 200 made-up texts with `é`, emoji and Chinese (`lower` maps A to Z only, as documented). No finding.
+
+Seventy-three common mistakes were tried here meanwhile (tuples, `par`, numbers, printing, files). About twenty had an unhelpful
+message: `assert`, `lambda`, `spawn`, `with`, `echo`, `println n`, `0b11`, `2.5f`, `1,000`, `2 ** 3`, `$"..."`, `end=`,
+`console.log`, `let a, b = f();`, and three on tuples, two of which named `__AetherTuple1`. Better in `2026-12-02-41`.

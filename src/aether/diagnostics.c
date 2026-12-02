@@ -468,6 +468,13 @@ static const AetherNameHint kAetherNameHints[] = {
                 "`+`: `\"n=\" + n`." },
     { "to_text", "there is no to_text: write `int_to_text(n)` or `real_to_text(r)`, or join with "
                  "`+`: `\"n=\" + n`." },
+    { "assert", "check a function's values with `@pre` above it, or write `if !(...) { ... }`." },
+    { "panic", "Aether has no exceptions; print a message and call `exit(1)` inside fx, or return a status value." },
+    { "console", "print with `println(...)` inside `fx { ... }`." },
+    { "System", "print with `println(...)` inside `fx { ... }`." },
+    { "cout", "print with `println(...)` inside `fx { ... }`." },
+    { "end", "a call has no named values; `print` adds no new line and `println` adds one." },
+    { "sep", "a call has no named values; put the separator between the values, or use `join(xs, \", \")`." },
     { "bool_to_text", "there is no bool_to_text: `\"\" + b` is \"true\" or \"false\"." },
     { "bool_to_string", "there is no bool_to_string: `\"\" + b` is \"true\" or \"false\"." },
     { "int_to_string", "did you mean 'int_to_text(n)'?" },

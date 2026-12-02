@@ -3385,7 +3385,8 @@ AST *parseParBlock(AetherParser *p) {
     aetherAdvance(p); /* consume 'par' */
     if (p->current.type != REA_TOKEN_LEFT_BRACE) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '{' to open par block.", NULL);
+                "expected '{' to open par block.",
+                "a par block has no loop of its own: list the calls, `par { work(0); work(1); }`.");
         p->hadError = true;
         return NULL;
     }

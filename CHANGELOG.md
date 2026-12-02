@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-41
+
+Front end and engine (pscal-core and rea), on `1.02-dev`; not a release. Only messages change.
+
+- **Words and numbers of other languages**: `assert`, `panic`, `lambda`, `spawn`, `await`, `with`,
+  `echo`, `console.log`, `System.out`, `println n`, `end=` and `sep=`, `$"..."`, `2 ** 3`, `0b11`,
+  `5L`, `2.5f` and `1,000` each say what to write, and so does `par i in ...`
+  (`tests/fx/diag/assert_*_fail`, `number_*_fail` and others).
+- **Tuples**: a tuple passed as a plain value, a field or `[0]` read from one, `let a, b = f();` and
+  `let p = (1, 2);` say how a tuple is read and made; two of them named `__AetherTuple1`
+  (`tests/fx/diag/tuple_*_fail`).
+
 ## 2026-12-02-40
 
 Front end only, on `1.02-dev`; not a release. One warning is new.

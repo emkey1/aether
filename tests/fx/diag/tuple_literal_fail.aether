@@ -1,0 +1,14 @@
+fn pair(n: Int) -> (Int, Text) {
+    ret (n, "t");
+}
+
+fn show(n: Int) -> Void {
+    fx { println(n); }
+    ret;
+}
+
+fn main() -> Void {
+    let n: Int = 5;
+    let p = (1, 2);
+    ret;
+}

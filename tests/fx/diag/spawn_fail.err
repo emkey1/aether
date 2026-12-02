@@ -1,0 +1,2 @@
+'spawn' is not Aether syntax
+`par { a(); b(); }`
