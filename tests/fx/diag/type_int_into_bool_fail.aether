@@ -1,0 +1,8 @@
+// The message names the conversion that fits this pair of types.
+fn main() -> Void {
+  let n: Int = 1;
+  let r: Bool = n;
+  fx {
+    println(r);
+  }
+}

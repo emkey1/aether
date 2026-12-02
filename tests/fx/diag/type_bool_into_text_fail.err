@@ -1,0 +1,3 @@
+[TYPE-001]
+Write `if b { "true" } else { "false" }`
+!int_to_text

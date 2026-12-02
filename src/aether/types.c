@@ -1651,6 +1651,35 @@ static void fixMapLiteralCode(const AST *value, AetherType want) {
 
 static int isTupleSlotAssign(const AST *site);
 
+/* The conversion between two scalar types. One list for every pair
+ * ("int_to_text, parse_int, int, ...") left the reader to find the call that
+ * fits, and for a Bool into Text there is none (a model tester's hundred and
+ * twelfth round, 2026-12-02). */
+static const char *scalarConversionAdvice(AetherTypeKind want, AetherTypeKind have) {
+    static const struct {
+        AetherTypeKind want, have;
+        const char *advice;
+    } rows[] = {
+        { AETHER_T_INT, AETHER_T_BOOL, "Write `int(b)` for 1 or 0, or fix the declaration." },
+        { AETHER_T_INT, AETHER_T_TEXT, "Write `parse_int(t)`, or `try_parse_int(t)` to check it, or "
+                                       "fix the declaration." },
+        { AETHER_T_REAL, AETHER_T_BOOL, "Write `real(b)` for 1.0 or 0.0, or fix the declaration." },
+        { AETHER_T_REAL, AETHER_T_TEXT, "Write `parse_float(t)`, or `try_parse_real(t)` to check it, "
+                                        "or fix the declaration." },
+        { AETHER_T_BOOL, AETHER_T_INT, "Compare it, `n != 0`, or fix the declaration." },
+        { AETHER_T_BOOL, AETHER_T_REAL, "Compare it, `x != 0.0`, or fix the declaration." },
+        { AETHER_T_BOOL, AETHER_T_TEXT, "Compare it, `t == \"true\"`, or fix the declaration." },
+        { AETHER_T_TEXT, AETHER_T_INT, "Write `int_to_text(n)`, or fix the declaration." },
+        { AETHER_T_TEXT, AETHER_T_REAL, "Write `real_to_text(x)`, or `format_float(x, 2)` for two "
+                                        "decimals, or fix the declaration." },
+        { AETHER_T_TEXT, AETHER_T_BOOL, "Write `if b { \"true\" } else { \"false\" }`, or fix the "
+                                        "declaration." },
+    };
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+        if (rows[i].want == want && rows[i].have == have) return rows[i].advice;
+    return "Use a value of the declared type, or fix the declaration.";
+}
+
 static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, const AetherUse *use,
                              const AetherTypeEnv *env) {
     fixMapLiteralCode(value, use->want);
@@ -1712,8 +1741,7 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
              where, want, tuple ? "a tuple" : got,
              tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :
-             scalars ? "Convert it explicitly (int_to_text, parse_int, int, ...) or fix "
-                       "the declaration."
+             scalars ? scalarConversionAdvice(use->want.kind, have.kind)
                      : "Use a value of the declared type, or fix the declaration.");
     ruleReport(c, value, detail);
 }

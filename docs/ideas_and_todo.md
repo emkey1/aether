@@ -5846,3 +5846,30 @@ minus zero, values that round at the third decimal, and values up to 3.75e22. No
 On `8512b72` (`2026-12-02-50`), source only, twice. Text wrapped and set in boxes. The first source did not compile (SYN-001, an assignment
 inside an index), though the tester wrote that it had run; it took that back. The second is right as sent, and the same as Python on 300
 random texts and widths with `é`, emoji and Chinese. No finding.
+
+## The same tester's hundred and eleventh round — 2026-12-02
+
+On `8512b72` (`2026-12-02-50`), source only. Permutations, subsets and choices of k, with lists of lists: right as sent, and the same as
+Python on 60 random lists. It met TYPE-001 on `out = out + [h + p]` and did what the message says. No finding.
+
+## The same tester's hundred and twelfth round — 2026-12-02
+
+On `f8f8e78` (`2026-12-02-51`), source and an output it was not asked for. Edit distance and the longest common subsequence. The source does
+not compile (TYPE-001, a Bool returned as Int; `1.01` too), so the five lines it sent are not from a run of it. Written here, the same
+program agrees with Python on 403 pairs of Texts. The message gave one list of
+conversions for every pair of types; better in `2026-12-02-52`.
+
+### `real_to_text` of an Int stopped — *fixed 2026-12-02-52*
+
+Trying every conversion between the simple types here found that `real_to_text(n)` stopped at run time, uncoded, for an Int `n`, on `1.01`
+too. The other 23 Real parameters of the pure builtins and the math calls take an Int.
+
+## The same tester's hundred and thirteenth round — 2026-12-02
+
+On `f8f8e78` (`2026-12-02-51`), source only and at most twelve lines. Runs of equal characters: right as sent, and the same as Python on 500
+random texts. No finding.
+
+## The same tester's hundred and fourteenth round — 2026-12-02
+
+On `f8f8e78` (`2026-12-02-51`), source only and at most twelve lines. A list of records changed through a map into a new list: right as
+sent, and the same as Python on 100 random lists, the old list unchanged. No finding.

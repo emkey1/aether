@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-52
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.
+
+- **`real_to_text` takes an Int**, as the other builtins with a Real parameter do: `real_to_text(2)` is `"2.0"`. It
+  stopped with "real_to_text expects 1 real argument" (`tests/fx/builtins/real_to_text_int_pass`).
+- **TYPE-001 names the conversion for the two types**, `int(b)`, `parse_int(t)`, `n != 0` and so on. It gave one list
+  for every pair, and for a Map too (`tests/fx/diag/type_*_into_*`).
+
 ## 2026-12-02-51
 
 Front end only, on `1.02-dev`; not a release. One hint changes.

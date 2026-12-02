@@ -1,0 +1,8 @@
+// The message names the conversion that fits this pair of types.
+fn main() -> Void {
+  let m: Map[Text, Int] = {"a": 1};
+  let r: Int = m;
+  fx {
+    println(r);
+  }
+}

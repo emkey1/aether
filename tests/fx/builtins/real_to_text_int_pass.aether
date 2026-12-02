@@ -1,0 +1,12 @@
+// An Int where a Real is wanted is the Real of the same value.
+fn two() -> Int {
+  ret 2;
+}
+fn main() -> Void {
+  let n: Int = -7;
+  let x: Real = 2.5;
+  fx {
+    println(real_to_text(3), " ", real_to_text(n), " ", real_to_text(two()), " ", real_to_text(n * 2 + 1), " ", real_to_text(x));
+    println(real_to_text(0) + "|" + real_to_text(9007199254740992) + "|" + real_to_text(n / 2));
+  }
+}
