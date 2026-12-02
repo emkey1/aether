@@ -1,0 +1,55 @@
+// D101: a list `+` stored in an element uses the index: `rows[1]` is not `rows[0]`.
+type A {
+    n: Int[] = [];
+}
+
+fn show(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs {
+        t = t + int_to_text(x) + ",";
+    }
+    ret t;
+}
+
+fn all(rows: Int[][]) -> Text {
+    let t: Text = "";
+    loop r in rows {
+        t = t + "[" + show(r) + "]";
+    }
+    ret t;
+}
+
+fn main() -> Void {
+    let i: Int = 1;
+    let j: Int = 0;
+    let x: Int[] = [14];
+    let rows: Int[][] = [[7], [8, 9]];
+    rows[1] = rows[0] + [5];
+    fx { println(all(rows)); }
+    rows = [[7], [8, 9]];
+    rows[i] = rows[i - 1] + x;
+    fx { println(all(rows)); }
+    rows = [[7], [8, 9]];
+    rows[i] = rows[j] + [5] + x;
+    fx { println(all(rows)); }
+    rows = [[7], [8, 9]];
+    rows[i] = rows[i] + [5];
+    rows[0] += x;
+    rows[i - 1] = rows[i - 1] + [6];
+    fx { println(all(rows)); }
+    rows = [[7], [8, 9]];
+    rows[j] = rows[i] + rows[j];
+    fx { println(all(rows)); }
+    let ls: A[] = [new A { n: [1] }, new A { n: [2] }];
+    ls[1].n = ls[0].n + [5];
+    fx { println(show(ls[0].n), " ", show(ls[1].n)); }
+    ls[j].n = ls[i].n + x;
+    fx { println(show(ls[0].n), " ", show(ls[1].n)); }
+    let tri: Int[][] = [[1]];
+    loop k in 1..4 {
+        tri = tri + [[]];
+        tri[k] = tri[k - 1] + [k];
+    }
+    fx { println(all(tri)); }
+    ret;
+}

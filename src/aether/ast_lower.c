@@ -124,6 +124,41 @@ bool aetherLValueEqual(const AST *a, const AST *b) {
     }
 }
 
+/* Two index expressions that are the same value: the same literal or variable,
+ * and sums and the like of those. A call is not. */
+static bool aetherSameIndex(const AST *a, const AST *b) {
+    if (!a || !b) return a == b;
+    if (a->type != b->type || a->child_count != b->child_count) return false;
+    if (a->type != AST_NUMBER && a->type != AST_STRING && a->type != AST_VARIABLE &&
+        a->type != AST_BINARY_OP && a->type != AST_UNARY_OP && a->type != AST_FIELD_ACCESS &&
+        a->type != AST_ARRAY_ACCESS)
+        return false;
+    if (!a->token != !b->token) return false;
+    if (a->token && (a->token->type != b->token->type || !a->token->value || !b->token->value ||
+                     strcmp(a->token->value, b->token->value) != 0))
+        return false;
+    if (!aetherSameIndex(a->left, b->left) || !aetherSameIndex(a->right, b->right)) return false;
+    for (int i = 0; i < a->child_count; i++)
+        if (!aetherSameIndex(a->children[i], b->children[i])) return false;
+    return true;
+}
+
+/* aetherLValueEqual with the indexes: `rows[1]` is not `rows[0]`. Taken for the
+ * same place, `rows[1] = rows[0] + [5]` appended to `rows[1]`. */
+bool aetherLValueSame(const AST *a, const AST *b) {
+    if (!aetherLValueEqual(a, b)) return false;
+    for (; a && b; a = a->left, b = b->left) {
+        if (a->type == AST_ARRAY_ACCESS) {
+            if (a->child_count != b->child_count) return false;
+            for (int i = 0; i < a->child_count; i++)
+                if (!aetherSameIndex(a->children[i], b->children[i])) return false;
+        } else if (a->type != AST_FIELD_ACCESS) {
+            break;
+        }
+    }
+    return true;
+}
+
 /* Does `expr` read the lvalue `target` anywhere inside it?
  *
  * Matters for self-referencing concat where the destination is on the RIGHT:
@@ -665,7 +700,7 @@ AST *buildArrayAppend(AetherParser *p, AST *assign, AST *target, AST **items, in
                       int line, AST *src) {
     AST *copyStmt = NULL;
     int targetRank = aetherAppendTargetRank(p, target);
-    if (src && !aetherLValueEqual(target, src)) {
+    if (src && !aetherLValueSame(target, src)) {
         Token *aTok = newToken(TOKEN_ASSIGN, "=", line, 0);
         AST *copyAssign = newASTNode(AST_ASSIGN, aTok);
         setLeft(copyAssign, copyAST(target));
@@ -1346,7 +1381,7 @@ static bool buildArrayConcatSteps(AetherParser *p, AST *dest, AST *target, AST *
 AST *buildArrayConcat(AetherParser *p, AST *assign, AST *target, AST *other,
                       char *otherTypeName, int line, AST *src) {
     AST *copyStmt = NULL;
-    if (src && !aetherLValueEqual(target, src)) {
+    if (src && !aetherLValueSame(target, src)) {
         Token *aTok = newToken(TOKEN_ASSIGN, "=", line, 0);
         AST *copyAssign = newASTNode(AST_ASSIGN, aTok);
         setLeft(copyAssign, copyAST(target));

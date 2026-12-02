@@ -28,7 +28,7 @@ stdin_pipe              stdout  pass         read_line keeps leading whitespace 
 width_spec_numeric      stdout  pass         width on a literal, an Int and a Real with precision
 width_spec              stdout  pass         width on a Text local or field, and on a Bool (W5-13, by D33: pscal-core 2026-12-02)
 toon_len_absent         stdout  pass         toon_len of an absent key is 0, as for null (W5-09, pscal-core e48ce37)
-empty_array_eq          stdout  xfail:W5-08  an empty array after setlength is not == []
+empty_array_eq          stdout  pass         an empty array after setlength is == [] (W5-08, by D100: pscal-core 2026-12-02)
 zeroarg_record_call     stdout  pass         a zero-argument record/tuple call assigned to an lvalue is called
 d19/pascal_int_wrap.pas probe   report       D19: Pascal 32-bit wrap, stored and unstored
 d19/clike_int_wrap.cl   probe   report       D19: CLike store truncation (Int64.cl) and wrap

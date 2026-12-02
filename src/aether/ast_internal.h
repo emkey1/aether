@@ -339,6 +339,7 @@ AST *buildObjectInitDecl(AetherParser *p, Token *nameTok, AST *typeNode, VarType
                          const char *typeName, AST *lit, int line);
 bool aetherIsLValueChain(const AST *node);
 bool aetherLValueEqual(const AST *a, const AST *b);
+bool aetherLValueSame(const AST *a, const AST *b);
 bool aetherExprReadsLValue(const AST *expr, const AST *target);
 AST *aetherHoistAppendItem(AetherParser *p, AST *dest, const AST *target, AST *item,
                            int line);

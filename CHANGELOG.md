@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-45
+
+Front end and engine (pscal-core), on `1.02-dev`; not a release. Two D75 silent-wrong fixes by the owner's
+decision; programs that ran can print something else. `1.0` and `1.01` have both faults.
+
+- **Two empty lists are equal** (D100, `W5-08`): an empty list from a slice, a call or a fill was not
+  `== []`. `empty_array_eq` passes now (`tests/fx/basic/empty_list_equal_pass`).
+- **A list `+` stored in an element uses the index** (D101): `rows[1] = rows[0] + [5]` appended to
+  `rows[1]` and never read `rows[0]`; the same for `ls[1].n = ls[0].n + xs`
+  (`tests/fx/basic/element_sum_index_pass`).
+
+Re-grading 30,442 archived attempts changes none of them for either fix.
+
 ## 2026-12-02-44
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.

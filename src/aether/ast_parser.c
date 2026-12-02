@@ -7459,7 +7459,7 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
                 ops[i].other = buildVarRef(preName, preVt, line);
             }
 
-            if (!aetherLValueEqual(target, probe)) {
+            if (!aetherLValueSame(target, probe)) {
                 Token *aTok = newToken(TOKEN_ASSIGN, "=", line, 0);
                 AST *copyAssign = newASTNode(AST_ASSIGN, aTok);
                 setLeft(copyAssign, copyAST(target));

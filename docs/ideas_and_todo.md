@@ -3225,7 +3225,7 @@ Update a row and the roadmap's "Where we are" together.
 | L3 | Empty the reformat-invariance known list | open | Q5 for step 0 | |
 | L4 | Ship the additive forms accepted on 2026-10-06 | open | Q11, Q20; L3, E1 | `W4-16`; the registry's `pending` entries for `..=`, Text + number and `toon_int` (`W8-11`) |
 | L5 | Spec sections 3 to 5 and a 2.0 ledger | open | Q7 | the spec's leniency list against the surface registry (`W8-11`) |
-| L6 | The second silent-wrong batch | open | Q10; L5, T2, E1 | `W5-08`, `W5-13` (closed 2026-12-02-11); the registry's `x:.2` (holds since 2026-12-02-14); the first half of "A program function named like an imported function wins silently" (review of 2026-11-24) |
+| L6 | The second silent-wrong batch | open | Q10; L5, T2, E1 | `W5-08` (closed 2026-12-02-45, D100), `W5-13` (closed 2026-12-02-11); the registry's `x:.2` (holds since 2026-12-02-14); the first half of "A program function named like an imported function wins silently" (review of 2026-11-24) |
 | L7 | Read the reopen gates D48 to D53 | open | Q19; DG2's hints, B3, B6 | `W8-12`, `W8-26` |
 | E1 | Enforce the pin rule | open; step 0 done 2026-11-28: 20 of 84 ungated pin moves are Aether-visible (`results/decisions/pin_moves_since_1.0_2026-11-28.md`) | Q8 | |
 | E2 | Confirm the shared-session HTTP crash is closed | open | — | |
@@ -3296,7 +3296,7 @@ A key that was cited as pending work and is now closed is also marked closed whe
 | `W5-04a` | D38 | an L0 engine fix (core-0) | closed: Release L0; its step 1 changed 0 of 751 corpus outputs |
 | `W5-06` | D38 | an L0 engine fix (core-0) | closed: Release L0 |
 | `W5-07` | D38, "if green" | an optional core-0 fix | closed, untraceable: L0's eight fixes match its eight named keys, and no tracked record says what this one was or whether it shipped |
-| `W5-08` | `docs/releases/1.0.md` | empty-array equality after a resize, an expected engine failure | open: L6 |
+| `W5-08` | `docs/releases/1.0.md` | empty-array equality after a resize, an expected engine failure | closed 2026-12-02-45: D100 |
 | `W5-12a` | D38 | an L0 engine fix (core-0) | closed: Release L0 |
 | `W5-13` | D33; `docs/releases/1.0.md` | width specifiers (`@bug=D33`) | closed: language 2026-12-02-11 |
 | `W5-18` | D85 (evidence) | `chr(n)` above 127 | closed: language 2026-10-24-1 |
@@ -5554,8 +5554,8 @@ The tester asked why `let a: Int = 4 / 2;` has no message: it is the same on 1.0
 
 **`W5-08`, a trial fix and its count (2026-12-02).** A trial engine build in which two empty Aether lists are always equal
 (`pscalArraysDeepEqualD`, ten lines, not pushed): the full suite passes but for `empty_array_eq`, which is an expected failure
-and now passes. Re-grading the 30,442 archived attempts on `c8ec431` and on the trial changes none of them. **Open, owner:** ship
-it as a D75 silent-wrong fix with a decision row (L6, Q10).
+and now passes. Re-grading the 30,442 archived attempts on `c8ec431` and on the trial changes none of them. Shipped in
+`2026-12-02-45` (D100).
 
 ## The same tester's sixty-fourth round — 2026-12-02
 
@@ -5655,7 +5655,7 @@ too). Two list variables work. With a field on the left and a literal on the rig
 On `7c537db` (`2026-12-02-41`), source and output. A to-do list read from one Text: the same four lines here, and the same as Python
 on 150 random texts (`try_parse_int` takes spaces round the number, as documented). No finding.
 
-**Open, owner: a sum stored in an element ignores the index.** `rows[1] = rows[0] + [5]` and `ls[1].n = ls[0].n + x` append to the
+**Closed in `2026-12-02-45` (D101): a sum stored in an element ignored the index.** `rows[1] = rows[0] + [5]` and `ls[1].n = ls[0].n + x` append to the
 target (`rows[1]`) and never read `rows[0]`: `aetherLValueEqual` compares the two places without their indexes. Silently wrong, on
 `1.01` too; found by random list programs (2026-12-02). Fixing it changes what such programs print, so it is a D75 silent-wrong fix
 with a decision row. **A trial fix and its count (2026-12-02, not
@@ -5693,3 +5693,23 @@ the natural way to write it: a list `+` under a map's key was refused in 21 of 2
 
 On `4c3b196` (`2026-12-02-43`), source and output. The shortest way through a maze: the same five lines here. No finding; the one
 message it met on the way (TUP-001 on a list of tuples) told it the fix.
+
+## The same tester's eighty-seventh round — 2026-12-02
+
+On `f4c1cf2` (`2026-12-02-44`), source and output. A bill. Four of the eight lines it sent are not what its source prints: run here on
+the same build and on `1.01`, the source prints the figures that Python gives. No Aether finding; the output was asked for again.
+
+## The same tester's eighty-eighth round — 2026-12-02
+
+On `f4c1cf2` (`2026-12-02-44`). The bill again: the tester wrote that the four figures of the round before had not been computed or
+copied. From the eighty-ninth round on it sends only the source, and every program is run here. No finding.
+
+## The same tester's eighty-ninth round — 2026-12-02
+
+On `f4c1cf2` (`2026-12-02-44`), source only. Run-length coding: true for its five cases here, and the same as Python on 500 random
+texts with `é`, emoji and Chinese. No finding. (Its server answered 500 twice; a shorter request in a new conversation worked.)
+
+## The same tester's ninetieth round — 2026-12-02
+
+On `f4c1cf2` (`2026-12-02-44`), source only. A phone book with names and numbers swapped: as it expected here, and the same as Python
+on 120 random books. No finding.
