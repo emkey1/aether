@@ -5708,7 +5708,13 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     const char *fnShown = fnName ? fnName : "";
     bool isPre = kind && strcmp(kind, "pre") == 0;
     char hintText[256];
-    if (isPre)
+    /* A @pre on self can fail for the record, not the argument. */
+    bool onSelf = isPre && exprText && (strstr(exprText, "self.") || strstr(exprText, "myself."));
+    if (onSelf)
+        snprintf(hintText, sizeof(hintText),
+                 "\nhint: a call passed %s an argument, or used a record, that its @pre rejects: "
+                 "check both before the call, or fix the contract.", fnShown);
+    else if (isPre)
         snprintf(hintText, sizeof(hintText),
                  "\nhint: a call passed %s an argument its @pre rejects: check it before the "
                  "call, or fix the contract.", fnShown);

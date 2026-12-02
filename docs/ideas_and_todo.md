@@ -5786,3 +5786,34 @@ Python on 80 random sets of points. No finding.
 
 On `cf88ffb` (`2026-12-02-46`), source and output. A config reader: the lines it pasted here, and the same as Python on 150 random files,
 its own choices kept. No finding.
+
+## The same tester's hundred and second round — 2026-12-02
+
+On `27965e6` (`2026-12-02-47`), source and output. A league table with `sorted_by` on a type with a method: the table it pasted here, and the
+same as Python on 120 random lists of results. No finding.
+
+## The same tester's hundred and third round — 2026-12-02
+
+On `8f55818` (`2026-12-02-48`), source and output. Three `par` branches, each with its own record: one result in 100 runs, the same as Python
+on 100 random inputs. The message it quoted for a shared record is not the one the build prints (PAR-001 is right, the words were not
+copied). No finding.
+
+## The same tester's hundred and fourth round — 2026-12-02
+
+On `8f55818` (`2026-12-02-48`), source only. Contracts, one with a quantifier over `result` and one on `self`: its three lines here; its
+three broken calls stop with CON-001, the rule, its line and the call's line; 200 random calls behave as they should. No finding.
+
+## The same tester's hundred and fifth round — 2026-12-02
+
+On `8f55818` (`2026-12-02-48`), source only. A text adventure: the same as Python on its own walk and on 120 random worlds. Shown the real
+messages of the round before, it said that the hint for a `@pre` on `self` blames the argument only. Better in `2026-12-02-49`.
+
+## The same tester's hundred and sixth round — 2026-12-02
+
+On `8f55818` (`2026-12-02-48`), source only. A priority queue run by a list of commands: one right line for each command, and the same as
+Python on 150 random lists. It moved a method that returned a tuple to the top level, as the message asks. No finding.
+
+## The same tester's hundred and seventh round — 2026-12-02
+
+On `8f55818` (`2026-12-02-48`), source only. Caesar and Vigenere with their reverses: the same as Python as sent and on 600 random texts,
+shifts and keys. No finding.

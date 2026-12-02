@@ -1,3 +1,3 @@
 :6: [CON-001] Aether @pre failed in take: amt > 0 && amt <= self.bal
-hint: the call on line 13 passed take an argument its @pre rejects
+hint: the call on line 13 passed take an argument, or used a record, that its @pre rejects: check both
 !myself

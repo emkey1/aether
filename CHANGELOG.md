@@ -15,6 +15,13 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-49
+
+Front end only, on `1.02-dev`; not a release. One message changes.
+
+- **CON-001 for a `@pre` that reads `self`** says that the argument or the record is at fault; it named the
+  argument only (a model tester; `tests/fx/diag/contract_condition_method_fail`).
+
 ## 2026-12-02-48
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
