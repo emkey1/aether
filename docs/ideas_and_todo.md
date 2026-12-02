@@ -5551,3 +5551,12 @@ Pictures made of text. The tester compiled its program and did not run it, so on
 those that compare an empty list: `t4 == p` was false for two empty lists. That is `W5-08`, open since 1.0 (an empty list from a
 slice, a call or a fill is not equal to `[]`). It is silently wrong, so it needs the owner's word and a count first (L6, Q10).
 The tester asked why `let a: Int = 4 / 2;` has no message: it is the same on 1.0, documented, and already on the owner's list.
+
+**`W5-08`, a trial fix and its count (2026-12-02).** A trial engine build in which two empty Aether lists are always equal
+(`pscalArraysDeepEqualD`, ten lines, not pushed): the full suite passes but for `empty_array_eq`, which is an expected failure
+and now passes. Re-grading the 30,442 archived attempts on `c8ec431` and on the trial changes none of them. **Open, owner:** ship
+it as a D75 silent-wrong fix with a decision row (L6, Q10).
+
+## The same tester's sixty-fourth round — 2026-12-02
+
+Its turn ended after the version line; nothing ran. No finding.
