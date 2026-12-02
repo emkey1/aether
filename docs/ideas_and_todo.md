@@ -5293,3 +5293,10 @@ for a piece of `split`, and for `length(trim(s))`, the TOON text getters, `mstre
 TYPE_UNICODE_STRING under Aether: the store into a string cell, a split piece, and a builtin's string result
 (`tests/fx/basic/text_list_counts_characters_pass`, `tests/fx/builtins/text_result_counts_characters_pass`). Whether
 the fix goes back to 1.0 and 1.01 is the owner's call.
+
+## The same tester's thirty-seventh round — 2026-12-02
+
+Its program was refused for its own slip (`println` in a plain fn: FX-001, correct), so the to-do list with undo and redo
+it was asked for was run here on `34fe551` (`2026-12-02-21`). Fifty rounds of undoing everything and redoing everything
+matched each saved listing, undoing all gave the empty list, editing the live list changed no saved step, and a new edit
+cleared the redo steps. No wrong value.
