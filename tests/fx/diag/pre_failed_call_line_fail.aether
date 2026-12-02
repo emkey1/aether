@@ -1,0 +1,19 @@
+// A failed @pre names the line of the call that broke it; the error's own line
+// is the function's.
+@pre n >= 0
+fn half(n: Int) -> Int {
+    ret n div 2;
+}
+
+fn middle(n: Int) -> Int {
+    let a: Int = half(n);
+    ret a + 1;
+}
+
+fn main() -> Void {
+    fx {
+        println(middle(8));
+        println(middle(-8));
+    }
+    ret;
+}

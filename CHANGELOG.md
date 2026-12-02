@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-20
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **A failed `@pre` names the line of the call.** CON-001 gives the
+  function's own line, and its hint said only that "a call" passed a bad
+  argument; it now says which, "the call on line 100 passed withdraw an
+  argument its @pre rejects". A `par` branch keeps the old wording
+  (`tests/fx/diag/pre_failed_call_line_fail`).
+
 ## 2026-12-02-19
 
 rea pin on `1.02-dev`; not a release.

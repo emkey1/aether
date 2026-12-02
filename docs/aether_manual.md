@@ -1667,7 +1667,7 @@ fn main() -> Void {
 ```text
 5
 prog.aether:3: [CON-001] Aether @pre failed in half: n >= 0
-hint: a call passed half an argument its @pre rejects: check it before the call, or fix the contract.
+hint: the call on line 10 passed half an argument its @pre rejects: check it before the call, or fix the contract.
 [Error Location] Offset: 39, Line: 3
 ```
 

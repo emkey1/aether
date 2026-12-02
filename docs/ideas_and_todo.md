@@ -5254,3 +5254,17 @@ Both of those errors, and the use above its own `let` of `2026-12-02-18`, had no
 exact name in the function and gives its line: "declared on line 5, after this use: move its `let` above this line", or
 "declared on line 2, inside a block or loop that has ended: declare it before that block to use it here"
 (`tests/fx/diag/local_read_after_if_fail`, `loop_var_read_after_loop_fail`).
+
+## The same tester's thirty-fourth round — 2026-12-02
+
+Its turn ended before a program ran, so the bank simulation it was asked for was run here on `62b2527`
+(`2026-12-02-19`): accounts in a map of records, `deposit` and `withdraw` as methods with `@pre` and `@post`, 3,000
+attempted transfers (2,298 done, 702 refused). The total never changed, no refused transfer moved money, each history
+replays to its balance, and every number matched a Python version.
+
+### A failed `@pre` does not say which call broke it — *fixed 2026-12-02-20*
+
+CON-001 gives the guarded function's own line, and the hint said only "a call passed withdraw an argument its @pre
+rejects". pscal-core reads the caller from the frame's return address, so the hint says "the call on line 100 passed
+...". A task's first frame has no caller, so a `par` branch keeps the old wording
+(`tests/fx/diag/pre_failed_call_line_fail`).
