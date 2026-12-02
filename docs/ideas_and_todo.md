@@ -5343,3 +5343,9 @@ emoji, and a 400-town map. Every line matched Python. No wrong value.
 On `4cdde5e` (`2026-12-02-22`), a tic-tac-toe referee: its eight boards were judged right. None of them was a win for O,
 so a referee was also run here over all 19,683 boards and compared with a Python program that finds the legal boards by
 playing the game: the counts matched. No wrong value.
+
+## The same tester's forty-third round — 2026-12-02
+
+On `4cdde5e` (`2026-12-02-22`), fewest coins, ways to make an amount, and a 0/1 knapsack: thirteen answers matched the
+ones worked out by hand, among them an amount of 0, an amount that cannot be made, coins (1, 3, 4 for 6) where the greedy
+answer is wrong, and an item heavier than the bag. No wrong value.
