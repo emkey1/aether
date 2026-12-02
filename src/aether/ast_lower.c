@@ -10,6 +10,7 @@
 
 #include "aether/ast_internal.h"
 #include "core/globals.h"
+#include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
 
 static void buildArrayAppendSteps(const AST *target, AST *item, int line,
                                   AST **outSetlenStmt, AST **outIdxAssign);
@@ -1854,6 +1855,62 @@ static AST *buildTupleReturnFromItems(AetherParser *p, AST **items, size_t idx, 
                                  fieldNames, items, idx, guard, line, NULL);
 }
 
+/* Why `let (a, b) = name...` cannot be taken apart. The one hint ("a top-level
+ * tuple-return function defined in this module") also answered a name that does
+ * not exist: `let (doc, ok) = try_toon_parse(t);` was read as a rule that a
+ * builtin's tuple cannot be taken apart in a function (a model tester,
+ * 2026-12-02). `p->current` is the token after the name. */
+static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint, size_t size) {
+    if (p->current.type == REA_TOKEN_SEMICOLON &&
+        bindingTableGet(p->bindings, name, strlen(name))) {
+        snprintf(hint, size, "`%s` is a variable, not a call: if it holds a tuple, read its parts as "
+                             "`%s.0` and `%s.1`.", name, name, name);
+        return;
+    }
+    if (p->current.type != REA_TOKEN_LEFT_PAREN) {
+        snprintf(hint, size, "the callee must be a top-level tuple-return function defined in this "
+                             "module; otherwise return a record/object and read its fields.");
+        return;
+    }
+    const char *ret = p->funcReturns ? bindingTableGet(p->funcReturns, name, strlen(name)) : NULL;
+    if (ret || aetherAstIsTopLevelUserFunction(name)) {
+        if (ret && strcmp(ret, "Void") != 0)
+            snprintf(hint, size, "`%s` returns %s, one value: write `let x: %s = %s(...);`, or declare "
+                                 "it with a tuple return type, `-> (A, B)`, or return a record and read "
+                                 "its fields.", name, ret, ret, name);
+        else
+            snprintf(hint, size, "`%s` is not declared with a tuple return type: write `-> (A, B)` in "
+                                 "its declaration and return `(a, b)`, or return a record and read its "
+                                 "fields.", name);
+        return;
+    }
+    /* println and the TOON calls carry their engine names by now. */
+    const char *engine = aetherRuntimeBuiltinAlias(name);
+    const char *shown = strcasecmp(name, "writeln") == 0 ? "println"
+                        : strcasecmp(name, "write") == 0 ? "print"
+                        : strncmp(name, "Yyjson", 6) == 0 ? pscalAetherNameForBuiltin(name) : name;
+    if (!shown) shown = name;
+    ret = aetherBuiltinReturnTypeName(engine ? engine : name);
+    if (ret || engine || shown != name || getVmBuiltinID(name) >= 0) {
+        char checked[160];
+        snprintf(checked, sizeof(checked), "try_%s",
+                 strcmp(shown, "parse_float") == 0 ? "parse_real" : shown);
+        if (aetherStdlibIsPreludeFn(checked))
+            snprintf(hint, size, "`%s` gives one value: `let (value, ok) = %s(...);` is the call that "
+                                 "gives two.", shown, checked);
+        else if (ret && strcmp(ret, "Void") != 0)
+            snprintf(hint, size, "`%s` gives one value, of type %s: write `let x: %s = %s(...);`.", shown,
+                     ret, ret, shown);
+        else
+            snprintf(hint, size, "`%s` is a builtin that does not return a tuple.", shown);
+        return;
+    }
+    const char *known = aetherUnknownIdentifierHint(name);
+    snprintf(hint, size, "there is no builtin and no function of this file named `%s`%s%s", name,
+             known && *known ? ": " : " (a tuple does not cross `use`; return a record there).",
+             known && *known ? known : "");
+}
+
 /* let (a, b, ...) = call();  tuple destructuring.
  *
  * Lowers to the same shape the rewriter (translateTupleDestructureLetLine)
@@ -1946,9 +2003,11 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
     calleeName[cl] = '\0';
     const AetherTupleSig *sig = tupleTableGet(p->tuples, calleeName, strlen(calleeName));
     if (!sig) {
+        char hint[480];
+        aetherAdvance(p); /* the callee's name: what follows tells a call from a variable */
+        aetherTupleCalleeHint(p, calleeName, hint, sizeof(hint));
         reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple",
-                             "tuple destructuring target is not a known tuple-return function.",
-                             "the callee must be a top-level tuple-return function defined in this module; otherwise return a record/object and read its fields.");
+                             "tuple destructuring target is not a known tuple-return function.", hint);
         p->hadError = true;
         for (size_t i = 0; i < nameCount; i++) free(names[i]);
         return NULL;

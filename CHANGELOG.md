@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-51
+
+Front end only, on `1.02-dev`; not a release. One hint changes.
+
+- **TUP-001 for `let (a, b) = f(...)`** says why `f` does not fit: no such name, a builtin or a function that gives one
+  value (with the `try_` form when there is one), or a variable. One hint served them all (a model tester;
+  `tests/fx/diag/tuple_callee_*`).
+
 ## 2026-12-02-50
 
 Engine (pscal-core), on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.

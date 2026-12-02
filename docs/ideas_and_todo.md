@@ -5832,6 +5832,17 @@ On `febf766` (`2026-12-02-49`), source only. JSON orders with totals for each na
 lists. Two reports:
 
 - It took TUP-001 for a rule that a builtin's tuple cannot be taken apart in a function. It had called `try_toon_parse`, which does not
-  exist; `try_parse_int` and `try_toon_parse_file` work there. The message does not say that the name is unknown. *Open.*
+  exist; `try_parse_int` and `try_toon_parse_file` work there. The message did not say that the name is unknown. Better in `2026-12-02-51`.
 - A node read after `toon_free` gives 0 and empty Texts with no message (known; the twenty-third round). A stop would change programs
   that run, so it is the owner's call. It also asks for a `try_toon_parse` of a Text (open, above).
+
+## The same tester's hundred and ninth round — 2026-12-02
+
+On `8512b72` (`2026-12-02-50`), source only. Statistics over lists of Reals: right as sent, and the same as Python on 200 random lists, with
+minus zero, values that round at the third decimal, and values up to 3.75e22. No finding.
+
+## The same tester's hundred and tenth round — 2026-12-02
+
+On `8512b72` (`2026-12-02-50`), source only, twice. Text wrapped and set in boxes. The first source did not compile (SYN-001, an assignment
+inside an index), though the tester wrote that it had run; it took that back. The second is right as sent, and the same as Python on 300
+random texts and widths with `é`, emoji and Chinese. No finding.

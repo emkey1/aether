@@ -390,6 +390,7 @@ VarType promoteIntegralBinaryType(VarType a, VarType b);
 VarType inferStringLiteralType(const char *text, size_t len);
 VarType resolveConditionalType(AST *thenExpr, AST *elseExpr);
 const char *aetherTypeNameForVarType(VarType vt);
+const char *aetherBuiltinReturnTypeName(const char *canonical);
 char *inferLetTypeName(AetherParser *p, AST *init);
 bool aetherReportLoopHeader(AetherParser *p, const char *at);
 void aetherNoteBareMapKey(const char *name, int len);

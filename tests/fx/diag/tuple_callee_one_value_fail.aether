@@ -1,0 +1,10 @@
+// A function of this file that returns one value, declared after its use.
+fn main() -> Void {
+  let (a, b) = name(1);
+  fx {
+    println(a, b);
+  }
+}
+fn name(n: Int) -> Text {
+  ret "x";
+}

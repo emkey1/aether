@@ -126,5 +126,6 @@ const char *aetherRuntimeBuiltinAlias(const char *name);
 /* True for an engine builtin name Aether removed (D55, D72: the table in
  * ast_stdlib.c); builtins_json and builtin_info leave these out. */
 bool aetherBuiltinNameRemoved(const char *name);
+bool aetherStdlibIsPreludeFn(const char *name);
 
 #endif

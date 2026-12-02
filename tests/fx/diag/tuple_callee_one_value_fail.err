@@ -1,0 +1,2 @@
+`name` returns Text, one value: write `let x: Text = name(...);`
+!the callee must be

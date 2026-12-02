@@ -307,6 +307,10 @@ typedef struct {
     "'_value' suffix; a field of an object node is 'toon_get_" kind "(node, key)'."
 
 static const AetherNameHint kAetherNameHints[] = {
+    { "try_toon_parse", "a Text has no checked parse: 'toon_parse(t)' stops the program when the text is not "
+                        "JSON; for a file, 'let (doc, ok) = try_toon_parse_file(path);'." },
+    { "try_toon_parse_text", "a Text has no checked parse: 'toon_parse(t)' stops the program when the text is "
+                             "not JSON; for a file, 'let (doc, ok) = try_toon_parse_file(path);'." },
     { "toon_get_root", "did you mean 'toon_root(doc)'? It returns the document's root ToonNode." },
     { "toon_root_node", "did you mean 'toon_root(doc)'? It returns the document's root ToonNode." },
     { "toon_get_key", "did you mean 'toon_key(node, key)'? It returns the field's ToonNode." },

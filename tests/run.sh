@@ -900,7 +900,7 @@ if ! grep -q '"code":"TUP-001"' $OUT/aether_tuple_bad_destructure_json.out; then
     cat $OUT/aether_tuple_bad_destructure_json.out >&2
     exit 1
 fi
-if ! grep -q '"hint":"the callee must be a top-level tuple-return function' $OUT/aether_tuple_bad_destructure_json.out; then
+if ! grep -q '"hint":"[^"]*return a record and read its fields' $OUT/aether_tuple_bad_destructure_json.out; then
     echo "missing tuple diagnostics-json hint (record alternative)" >&2
     cat $OUT/aether_tuple_bad_destructure_json.out >&2
     exit 1

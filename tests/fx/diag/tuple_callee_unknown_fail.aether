@@ -1,0 +1,10 @@
+// The name does not exist: the hint says so, and what there is instead.
+fn load(t: Text) -> Bool {
+  let (doc, ok) = try_toon_parse(t);
+  ret ok;
+}
+fn main() -> Void {
+  fx {
+    println(load("[]"));
+  }
+}

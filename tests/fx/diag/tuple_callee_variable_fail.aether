@@ -1,0 +1,11 @@
+// A variable is not a call: its parts are read by number.
+fn pair() -> (Int, Int) {
+  ret (1, 2);
+}
+fn main() -> Void {
+  let t = pair();
+  let (a, b) = t;
+  fx {
+    println(a, b);
+  }
+}

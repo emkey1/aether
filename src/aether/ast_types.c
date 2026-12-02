@@ -203,6 +203,10 @@ static const char *inferBuiltinReturnTypeName(const char *name) {
     return aetherBuiltinDocumentedReturnType(name);
 }
 
+const char *aetherBuiltinReturnTypeName(const char *canonical) {
+    return inferBuiltinReturnTypeName(canonical);
+}
+
 /* Infer the Aether type *name* of an initializer expression for an
  * inferred `let`/`const`, mirroring translate.c inferAetherBindingTypeName: a
  * bare name resolves through the in-scope binding table; a `new T`/record

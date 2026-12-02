@@ -1,0 +1,7 @@
+// The builtin gives one value; the one that gives two has another name.
+fn main() -> Void {
+  let (n, ok) = parse_int("7");
+  fx {
+    println(n, " ", ok);
+  }
+}

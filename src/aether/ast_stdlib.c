@@ -1118,6 +1118,13 @@ static const struct {
       "fx { st = aether_try_sqlite_prepare(db, sql); } ret (st, st >= 0); }" },
 };
 
+/* `name` is one of the checked functions above, in use or not. */
+bool aetherStdlibIsPreludeFn(const char *name) {
+    for (size_t i = 0; name && i < sizeof(kAetherPreludeFns) / sizeof(kAetherPreludeFns[0]); i++)
+        if (strcmp(kAetherPreludeFns[i].name, name) == 0) return true;
+    return false;
+}
+
 /* The prelude fns injected into this compile that perform effects (D73). */
 static PSCAL_THREAD_LOCAL const char *g_preludeEffectful[8];
 static PSCAL_THREAD_LOCAL int g_preludeEffectfulCount = 0;

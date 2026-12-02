@@ -1,0 +1,7 @@
+// The hint names the call as it was written, not the engine's name for it.
+fn main() -> Void {
+  let (a, b) = length("x");
+  fx {
+    println(a, b);
+  }
+}
