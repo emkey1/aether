@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-2
+
+Front-end diagnostics on `1.02-dev`; not a release.
+
+- **NARROW-001 names what the program wrote, not a compiler temp.** A `ret` in a
+  function with a `@post` is staged into a temp, and so is an array append, and
+  the warning said "'__aether_post_0' is Int" or "'__aether_app_4_1' is Int". It
+  says "the function's result" and "the array's new element"
+  (`tests/fx/diag/narrow_temp_names_warn_pass`).
+
 ## 2026-12-02-1
 
 Front-end type checks on `1.02-dev`; not a release. A second battery, one level

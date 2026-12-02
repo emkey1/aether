@@ -4819,6 +4819,10 @@ an if-expression. Each gets the warning a Real literal gets (`tests/fx/diag/if_e
 `let a = t.0;`, the form the guide shows, was "cannot infer the type of 'a'"; it takes the slot's type
 (`tests/fx/diag/tuple_slot_let_pass`). A mixed array literal `[1, 2.5]` and `min(1, 2.5)` still ask for a type, as
 documented.
+A third pass (`2026-12-02-2`) found a map value, a map literal and an Int array element given such an if-expression
+already caught, but the warning for a `ret` in a function with a `@post`, and for an array append, named the
+compiler's temp ('__aether_post_0' is Int); it names the function's result and the array's new element now
+(`tests/fx/diag/narrow_temp_names_warn_pass`).
 
 ### Checked and not taken
 

@@ -4452,6 +4452,23 @@ const char *aetherNarrowingRealReason(const AST *node) {
     return aetherRealValuedReason(node, 0);
 }
 
+/* The target as the program wrote it. A `ret` in a function with a @post is
+ * staged into `__aether_post_N`, and `xs = xs + [v]` into `__aether_app_N`, and
+ * the warning named those temps (a mixed-type battery, 2026-12-02). */
+static void aetherNarrowingTargetName(const char *name, char *buf, size_t n) {
+    if (!name) {
+        snprintf(buf, n, "the assignment target");
+    } else if (strncmp(name, "__aether_post", 13) == 0 || strncmp(name, "__aether_ret", 12) == 0) {
+        snprintf(buf, n, "the function's result");
+    } else if (strncmp(name, "__aether_app", 12) == 0) {
+        snprintf(buf, n, "the array's new element");
+    } else if (strncmp(name, "__aether", 8) == 0) {
+        snprintf(buf, n, "the target");
+    } else {
+        snprintf(buf, n, "'%s'", name);
+    }
+}
+
 static void aetherReportNarrowing(const AST *site, const char *target, const char *reason) {
     char detail[288];
     snprintf(detail, sizeof(detail),
@@ -4485,7 +4502,7 @@ static void aetherWalkNarrowing(const AST *node) {
             }
             if (name) {
                 char target[96];
-                snprintf(target, sizeof(target), "'%s'", name);
+                aetherNarrowingTargetName(name, target, sizeof(target));
                 aetherReportNarrowing(node, target, reason);
             } else {
                 aetherReportNarrowing(node, "this binding", reason);
@@ -4500,11 +4517,7 @@ static void aetherWalkNarrowing(const AST *node) {
             char target[96];
             const char *name = (node->left->token && node->left->token->value)
                                    ? node->left->token->value : NULL;
-            if (name) {
-                snprintf(target, sizeof(target), "'%s'", name);
-            } else {
-                snprintf(target, sizeof(target), "the assignment target");
-            }
+            aetherNarrowingTargetName(name, target, sizeof(target));
             aetherReportNarrowing(node, target, reason);
         }
     }

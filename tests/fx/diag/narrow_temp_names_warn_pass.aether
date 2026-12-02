@@ -1,0 +1,17 @@
+// NARROW-001 named the compiler's temps: a `ret` in a function with a @post is
+// staged into `__aether_post_N`, and `xs = xs + [v]` into `__aether_app_N`, so
+// the warning said "'__aether_post_0' is Int" (a mixed-type battery,
+// 2026-12-02). It names the function's result and the array's new element.
+fn no() -> Bool { ret false; }
+
+@post result >= 0
+fn f() -> Int {
+    ret if no() { 1 } else { 2.5 };
+}
+
+fn main() -> Void {
+    let xs: Int[] = [];
+    xs = xs + [if no() { 1 } else { 3.5 }];
+    fx { println(f(), " ", xs[0]); }
+    ret;
+}
