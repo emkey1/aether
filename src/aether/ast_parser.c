@@ -3278,6 +3278,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     freeAST(node);
                     return NULL;
                 }
+                node = aetherHoistCallReceivers(p, node);     /* `get(m, k, d).xs[a..b]` */
                 node = aetherMapHoistFieldReceivers(p, node); /* `m[k].xs[a..b]` */
                 node = buildArraySlice(p, node, index, hi, openLine);
                 if (!node) { p->hadError = true; return NULL; }
@@ -3443,6 +3444,8 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             node = aetherMapHoistRead(p, node, nameTok->line);
             if (!node) { freeToken(nameTok); return NULL; }
         }
+        /* `get(m, k, d).method()`, `values(m)[0].method()`. */
+        if (p->current.type == REA_TOKEN_LEFT_PAREN) node = aetherBindCallRecord(p, node, nameTok->line);
         if (p->current.type == REA_TOKEN_LEFT_PAREN) {
             /* method call recv.method(args). */
             const char *cls = NULL;
@@ -3618,6 +3621,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             node = fa;
         }
     }
+    node = aetherHoistCallReceivers(p, node);
     /* D68: `m[k].f` read (not stored): bind the map read to a temp. */
     if (p->current.type != REA_TOKEN_EQUAL && p->current.type != REA_TOKEN_PLUS_EQUAL &&
         p->current.type != REA_TOKEN_MINUS_EQUAL && p->current.type != REA_TOKEN_STAR_EQUAL &&

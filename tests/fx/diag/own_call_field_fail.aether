@@ -1,0 +1,13 @@
+// `f().x` on the program's own function stays FIELD-002.
+type R {
+    n: Int = 0;
+}
+
+fn mk() -> R {
+    ret new R { n: 1 };
+}
+
+fn main() -> Void {
+    fx { println(mk().n); }
+    ret;
+}

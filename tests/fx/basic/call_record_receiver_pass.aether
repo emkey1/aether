@@ -1,0 +1,374 @@
+// A record that a library call gives, or an element of a list that a call gives, read, written and called on the spot.
+type R {
+    n: Int = 0;
+    xs: Int[] = [];
+    by: Map[Text, Int];
+
+    fn dbl(self) -> Int {
+        ret self.n * 2;
+    }
+}
+
+fn mk(n: Int) -> R {
+    ret new R { n: n, xs: [n, n + 1], by: {"k": n} };
+}
+
+fn mkrs() -> R[] {
+    ret [mk(5), mk(6)];
+}
+
+fn case1() -> Void { // get
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "a", d).n); }
+    ret;
+}
+
+fn case2() -> Void { // get, not there
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "z", d).n); }
+    ret;
+}
+
+fn case3() -> Void { // get list element
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "a", d).xs[0]); }
+    ret;
+}
+
+fn case4() -> Void { // get slice
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    let q: Int[] = get(m, "a", d).xs[1..];
+    fx { println(q[0]); }
+    ret;
+}
+
+fn case5() -> Void { // get inner map
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "a", d).by["k"]); }
+    ret;
+}
+
+fn case6() -> Void { // let
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    let x: Int = get(m, "a", d).n;
+    fx { println(x); }
+    ret;
+}
+
+fn case7() -> Void { // if
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    if get(m, "a", d).n > 0 {
+        fx { println("yes"); }
+    }
+    ret;
+}
+
+fn case8() -> Void { // else if
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    if t == "q" {
+        fx { println("no"); }
+    } else if get(m, "a", d).n == 1 {
+        fx { println("yes"); }
+    }
+    ret;
+}
+
+fn case9() -> Void { // loop condition
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    let c: Int = 0;
+    loop get(m, "a", d).n < 4 {
+        m["a"].n += 1;
+        c += 1;
+    }
+    fx { println(c); }
+    ret;
+}
+
+fn case10() -> Void { // && guard
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(has(m, "z") && get(m, "z", d).n > 0); }
+    ret;
+}
+
+fn case11() -> Void { // || guard
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(true || get(m, "z", d).n > 0); }
+    ret;
+}
+
+fn case12() -> Void { // if value
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    let x: Int = if has(m, "a") { get(m, "a", d).n } else { 0 };
+    fx { println(x); }
+    ret;
+}
+
+fn case13() -> Void { // two in one
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "a", d).n + get(m, "z", d).n); }
+    ret;
+}
+
+fn case14() -> Void { // in a call
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(max(get(m, "a", d).n, 5)); }
+    ret;
+}
+
+fn case15() -> Void { // method
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(m, "a", d).dbl()); }
+    ret;
+}
+
+fn case16() -> Void { // nested get
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(get(mm, "p", m), "a", d).n); }
+    ret;
+}
+
+fn case17() -> Void { // get on map in map
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(get(mm["p"], "a", d).n); }
+    ret;
+}
+
+fn case18() -> Void { // sorted field
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(sorted(get(m, "a", d).xs)[0]); }
+    ret;
+}
+
+fn case19() -> Void { // values
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(values(m)[0].n); }
+    ret;
+}
+
+fn case20() -> Void { // reversed
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(reversed(rs)[0].n); }
+    ret;
+}
+
+fn case21() -> Void { // own fn element
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(mkrs()[1].n); }
+    ret;
+}
+
+fn case22() -> Void { // map read
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(m["a"].n); }
+    ret;
+}
+
+fn case23() -> Void { // keys
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(keys(m)[0]); }
+    ret;
+}
+
+fn case24() -> Void { // split
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println(split(t, ",")[1]); }
+    ret;
+}
+
+fn case25() -> Void { // write field
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    get(m, "a", d).n = 5;
+    fx { println(m["a"].n); }
+    ret;
+}
+
+fn case26() -> Void { // write +=
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    get(m, "a", d).n += 5;
+    fx { println(m["a"].n); }
+    ret;
+}
+
+fn case27() -> Void { // write list +=
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    get(m, "a", d).xs += [5];
+    fx { println(length(m["a"].xs)); }
+    ret;
+}
+
+fn case28() -> Void { // write default
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    get(m, "z", d).n = 7;
+    fx { println(d.n, " ", length(m)); }
+    ret;
+}
+
+fn case29() -> Void { // in a loop body
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    let s: Int = 0;
+    loop k in keys(m) {
+        s += get(m, k, d).n;
+    }
+    fx { println(s); }
+    ret;
+}
+
+fn case30() -> Void { // return in fn
+    let m: Map[Text, R] = {"a": mk(1)};
+    let rs: R[] = [mk(2), mk(3)];
+    let d: R = mk(9);
+    let mm: Map[Text, Map[Text, R]] = {"p": {"a": mk(4)}};
+    let t: Text = "x,y";
+    fx { println("" + get(m, "a", d).n); }
+    ret;
+}
+
+fn main() -> Void {
+    case1();
+    case2();
+    case3();
+    case4();
+    case5();
+    case6();
+    case7();
+    case8();
+    case9();
+    case10();
+    case11();
+    case12();
+    case13();
+    case14();
+    case15();
+    case16();
+    case17();
+    case18();
+    case19();
+    case20();
+    case21();
+    case22();
+    case23();
+    case24();
+    case25();
+    case26();
+    case27();
+    case28();
+    case29();
+    case30();
+    ret;
+}

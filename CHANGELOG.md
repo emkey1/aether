@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-46
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **A field or method of a record that a library call gives**: `get(m, k, d).x`, `values(m)[0].x`,
+  `reversed(rs)[0].x`, `get(m, k, d).method()`, and `rows()[1].x` on an element of a list that the
+  program's own function gives. They were "Unknown field 'x'", with no code or file (found by a model
+  tester). `f().x` on the program's own function stays FIELD-002
+  (`tests/fx/basic/call_record_receiver_pass`, `diag/own_call_field_fail`).
+
 ## 2026-12-02-45
 
 Front end and engine (pscal-core), on `1.02-dev`; not a release. Two D75 silent-wrong fixes by the owner's

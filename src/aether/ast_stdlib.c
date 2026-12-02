@@ -530,6 +530,70 @@ AST *aetherMapHoistFieldReceivers(AetherParser *p, AST *node) {
     return node;
 }
 
+/* A record that a library call gives, used as a receiver: `get(m, k, d).x`,
+ * `values(m)[0].x`. Bound to a temp like a map read; it was "Unknown field 'x'",
+ * with no code or file. `f().x` on the program's own function stays FIELD-002. */
+static bool aetherIsLibraryCall(const AST *n) {
+    return n && n->type == AST_PROCEDURE_CALL && !n->left && n->token && n->token->value &&
+           !aetherIsMapGet(n) && !aetherAstIsTopLevelUserFunction(n->token->value) &&
+           (strncmp(n->token->value, "aether_", 7) == 0 || getVmBuiltinID(n->token->value) >= 0);
+}
+
+/* `node`, if it is a record that a library call gives (or an element of a list
+ * that any call gives), bound to a temp ahead of the statement; else `node`. */
+AST *aetherBindCallRecord(AetherParser *p, AST *node, int line) {
+    if (!p || !node || p->forwardScan || p->detachedText) return node;
+    const AST *root = node;
+    while (root && root->type == AST_ARRAY_ACCESS) root = root->left;
+    bool bind = root == node ? aetherIsLibraryCall(root)
+                             : root && root->type == AST_PROCEDURE_CALL && !aetherIsMapGet(root);
+    if (!bind) return node;
+    char *tn = aetherInferSliceBaseTypeName(p, node);
+    if (!tn || aetherVarTypeForTypeName(tn) != TYPE_POINTER) {
+        free(tn);
+        return node;
+    }
+    static PSCAL_THREAD_LOCAL int callSerial = 0;
+    char name[48];
+    snprintf(name, sizeof(name), "__aether_cr_%d", ++callSerial);
+    AST *decl = buildTypedLetDecl(name, tn, node, line);
+    if (decl) {
+        if (p->bindings) bindingTableSet(p->bindings, name, tn);
+        AST *hoist = newASTNode(AST_COMPOUND, NULL);
+        hoist->i_val = 1;
+        addChild(hoist, decl);
+        pushPendingObjLit(p, hoist);
+        node = buildVarRef(name, TYPE_POINTER, line);
+    }
+    free(tn);
+    return node;
+}
+
+AST *aetherHoistCallReceivers(AetherParser *p, AST *node) {
+    if (!p || !node || p->forwardScan || p->detachedText) return node;
+    if (node->type == AST_FIELD_ACCESS || node->type == AST_ARRAY_ACCESS) {
+        AST *was = node->left;
+        AST *l = aetherHoistCallReceivers(p, was);
+        if (node->type == AST_FIELD_ACCESS) {
+            node->left = NULL; /* the chain moves into the temp's declaration */
+            l = aetherBindCallRecord(p, l, node->token ? node->token->line : 0);
+            setLeft(node, l);
+        } else if (l != was) {
+            node->left = NULL;
+            setLeft(node, l);
+        }
+        return node;
+    }
+    if (aetherIsMapGet(node) && node->child_count >= 1) {
+        AST *b = aetherHoistCallReceivers(p, node->children[0]);
+        if (b != node->children[0]) {
+            node->children[0] = b;
+            if (b) b->parent = node;
+        }
+    }
+    return node;
+}
+
 bool aetherChainHasMapGet(const AST *lv) {
     while (lv) {
         if (aetherIsMapGet(lv)) return true;

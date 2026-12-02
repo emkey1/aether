@@ -5713,3 +5713,53 @@ texts with `é`, emoji and Chinese. No finding. (Its server answered 500 twice; 
 
 On `f4c1cf2` (`2026-12-02-44`), source only. A phone book with names and numbers swapped: as it expected here, and the same as Python
 on 120 random books. No finding.
+
+## The same tester's ninety-first round — 2026-12-02
+
+On `f4c1cf2` (`2026-12-02-44`), source only. Pascal's triangle and a spiral: the two functions agree with Python on five sizes and 60
+random grids; the main was refused for printing outside `fx`, rightly. Its first draft met TYPE-001 on `loop n in [0, 1, 6]`, a
+list literal with no declared type. No finding.
+
+## The same tester's ninety-second round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. Matrices: the source runs as sent and agrees with Python, also on 60 random sets. No finding.
+
+**Open, low: a function holds 128 locals, not 256, and says so without a code.** The engine's table has 256 places, but each local of a
+function's own block takes two: `compileDefinedFunction` adds it, and `registerVarDeclLocals` adds it again because the depth differs.
+Past the limit, "L258: Compiler error: Too many local variables in one function." prints several times for each further local (4,489 lines
+for 1,000), with no code, file or hint. `1.01` too. No attempt in the archives or in the runs of 2026-12-02 ever met it.
+
+## The same tester's ninety-third round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. A calendar with two slips of its own: it stops with ARR-003 and the index its formula gives in
+Python too. Corrected, it agrees with Python on 40 random pairs of dates. No finding.
+
+## The same tester's ninety-fourth round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. A bracket checker: its seven lines here, and the same as Python on 1,000 random texts. No
+finding.
+
+## The same tester's ninety-fifth round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. Time ranges merged, and the gaps: its four lines here, and the same as Python on 150 random
+lists. Its refused first draft met SCOPE-001 for `show`, `find` and `sort`, with a hint for the last two. No finding.
+
+## The same tester's ninety-sixth round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. A tree of records that hold lists of their own type: its lines here, and the same as Python
+on 100 random trees. No finding.
+
+## The same tester's ninety-seventh round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. Big numbers as Texts of digits: its six lines here, and the same as Python on 800 random
+sums, products and comparisons. No finding.
+
+## The same tester's ninety-eighth round — 2026-12-02
+
+On `9df8724` (`2026-12-02-45`), source only. A shop's stock: the same as Python on 100 random order lists. Its refused draft had
+`get(out, name, missing()).n`, "Unknown field 'n'" with no code or file. Fixed in `2026-12-02-46`, with the like forms.
+
+**Open, owner: `sorted_by` takes the wrong field of a record type with a method.** The front end passes the field's place counted from
+the first declared field; a type with methods has a hidden field before it, so the field before the named one is used: an error when
+that is not a sort key ("the sort field is not an Int, Real or Text"), and else a silently wrong order, on `1.01` too. Found while the
+forms above were tried (2026-12-02). A D75 silent-wrong fix with a decision row.
