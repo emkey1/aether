@@ -1,3 +1,3 @@
 [SYN-001]
-Aether has no `in` test
+`in` tests a map's keys only
 `contains(xs, v)`

@@ -1484,7 +1484,22 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         {"xor", "`xor` is an operator, not a function: write `a ^ b` (or `a xor b`)."},
     };
     const char *hint = NULL;
-    if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
+    /* `{"a" = 1}`, `{"a" => 1}`, `{"a", 1}`: a map whose pairs have no `:`. */
+    if (p->current.start && *p->current.start == '{') {
+        const char *c = p->current.start + 1;
+        while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') c++;
+        if (*c == '"') {
+            c++;
+            while (*c && *c != '"' && *c != '\n') c += (*c == '\\' && c[1]) ? 2 : 1;
+            if (*c == '"') c++;
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c == '=' || *c == ',' || *c == '}')
+                hint = "a map pairs a key and a value with `:`: `{\"a\": 1}`; a list is `[\"a\", \"b\"]`.";
+        }
+    }
+    if (hint) {
+        /* found above */
+    } else if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
         p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=')
         hint = "Aether has no `=>` functions: declare one with `fn name(a: Int) -> Int { ... }`.";
     else if (p->current.start && *p->current.start == '`')
@@ -2821,7 +2836,7 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
                              p->current.type == REA_TOKEN_COLON
                                  ? "Aether has no named values in a call: give them in order, without names."
                              : isAetherKeyword(&p->current, "in")
-                                 ? "Aether has no `in` test: write `contains(xs, v)`, or `has(m, key)` for a map."
+                                 ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
                                  : NULL);
         p->hadError = true;
     }
@@ -3654,7 +3669,9 @@ static AST *parseIfExpr(AetherParser *p) {
     if (!cond) { aetherReportMissingExpr(p, "as the if condition"); return NULL; }
     if (p->current.type != REA_TOKEN_LEFT_BRACE) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '{' after if-expression condition.", NULL);
+                "expected '{' after if-expression condition.",
+                isAetherKeyword(&p->current, "in")
+                    ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`." : NULL);
         p->hadError = true;
         freeAST(cond);
         return NULL;
@@ -3814,6 +3831,9 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
     const char *outerExpected = p->expectedMapType;
     while (p->current.type != REA_TOKEN_RIGHT_BRACE && p->current.type != REA_TOKEN_EOF) {
         int keyLine = p->current.line;
+        if (p->current.type == REA_TOKEN_IDENTIFIER && p->current.length < 60 && !p->forwardScan &&
+            aetherPeekToken(p).type == REA_TOKEN_COLON)
+            aetherNoteBareMapKey(p->current.start, (int)p->current.length);
         AST *key = parseExpr(p);
         if (!key) {
             if (!p->hadError) aetherReportMissingExpr(p, "as a map key");
@@ -4071,7 +4091,10 @@ static AST *parsePrimary(AetherParser *p) {
             snprintf(msg, sizeof(msg), "expected ')' to close parenthesized expression (opened at line %d).", openLine);
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                                  p->current.type == REA_TOKEN_COMMA
-                                     ? "a list is written with `[ ]`: `[1, 2, 3]`." : NULL);
+                                     ? "a list is written with `[ ]`: `[1, 2, 3]`."
+                                 : isAetherKeyword(&p->current, "in")
+                                     ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                                     : NULL);
             p->hadError = true;
         }
         return expr;
@@ -4179,6 +4202,8 @@ static AST *parsePrimary(AetherParser *p) {
             aetherAdvance(p);
         } else {
             const char *hint = "separate the values with `,` and end them with `]`.";
+            if (p->current.type == REA_TOKEN_COLON)
+                hint = "a map is written in braces: `{\"a\": 1}`.";
             if (p->current.type == REA_TOKEN_FOR || isAetherKeyword(&p->current, "for"))
                 hint = "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
                        "loop, `ys = ys + [x];`.";
@@ -5144,6 +5169,14 @@ static AST *parseConditional(AetherParser *p) {
     if (p->current.type != REA_TOKEN_QUESTION) return cond;
     ReaToken question = p->current;
     aetherAdvance(p); /* consume '?' */
+    if (p->current.type == REA_TOKEN_QUESTION && !p->hadError && !p->forwardScan && !p->detachedText) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), question.line, "parser",
+                "`??` is not Aether syntax.",
+                "for a map write `get(m, key, default)`; for a record test `p != nil`.");
+        p->hadError = true;
+        freeAST(cond);
+        return NULL;
+    }
     if (p->current.type == REA_TOKEN_DOT && !p->hadError && !p->forwardScan && !p->detachedText) {
         reportAetherAstError(aetherSemanticGetSourcePath(), question.line, "parser",
                 "`?.` is not Aether syntax: a field is read with `.`.",
@@ -5392,7 +5425,7 @@ static bool aetherCheckContractClauseEnd(AetherParser *p, const char *kind,
     const char *afterMark = rest + (restLen == 1 ? 1 : 0);
     while (*afterMark == ' ' || *afterMark == '\t') afterMark++;
     bool isMessage = restLen == 1 && (*rest == ',' || *rest == ':') && *afterMark == '"';
-    const char *why = isIn ? "Aether has no `in` test"
+    const char *why = isIn ? "`in` tests a map's keys only"
                     : isMessage ? "a contract has no message of its own"
                     : isFn ? "an annotation takes its whole line"
                            : "join clauses with &&";
@@ -6634,8 +6667,24 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         snprintf(hint, sizeof(hint), "count with `loop %.*s in 0..n { ... }`; n is left out.", nameLen, name);
     } else if (*c == ',') {
         detail = "a loop has one variable.";
-        snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(xs) { let x = xs[%.*s]; ... }`.",
-                 nameLen, name, nameLen, name);
+        /* What is walked: a map has no positions. */
+        const char *walked = strstr(c, " in ");
+        char coll[48];
+        coll[0] = '\0';
+        if (walked) {
+            walked += 4;
+            while (isspace((unsigned char)*walked)) walked++;
+            size_t k = 0;
+            while ((isalnum((unsigned char)walked[k]) || walked[k] == '_') && k + 1 < sizeof(coll)) k++;
+            snprintf(coll, sizeof(coll), "%.*s", (int)k, walked);
+        }
+        const char *collType = coll[0] ? bindingTableGet(p->bindings, coll, strlen(coll)) : NULL;
+        if (collType && aetherTypeNameIsMap(collType))
+            snprintf(hint, sizeof(hint), "loop over the keys: `loop %.*s in %s { let v = %s[%.*s]; ... }`.",
+                     nameLen, name, coll, coll, nameLen, name);
+        else
+            snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(xs) { let x = xs[%.*s]; ... }`.",
+                     nameLen, name, nameLen, name);
     } else if (AE_WORD("in") && (paren || hasLet)) {
         const char *rest = word + 2;
         while (isspace((unsigned char)*rest)) rest++;
@@ -6806,6 +6855,8 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "def",       "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "func",      "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "function",  "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
+        { "del",       "to take a key out of a map, write `remove(m, key);`.", false },
+        { "delete",    "to take a key out of a map, write `remove(m, key);`.", false },
         { "fun",       "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", false },
         { "pub",       "write `fn` alone; a module shares a function with `export fn`.", false },
         { "public",    "write `fn` alone; a module shares a function with `export fn`.", false },
@@ -6945,6 +6996,14 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         return false;
     if (aetherReportDoubleColon(p)) return true;
     if (aetherReportArrowField(p)) return true;
+    if (p->current.line == p->prevLine &&
+        (isAetherKeyword(&p->current, "in") ||
+         (p->prevLength == 2 && p->prevStart && strncmp(p->prevStart, "in", 2) == 0))) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`in` tests a map's keys only.",
+                                     "for a list or a Text write `contains(xs, v)`.");
+        p->hadError = true;
+        return true;
+    }
     /* Comments and texts in another language's form. */
     if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 1 && p->current.start) {
         const char *detail = NULL, *hint = NULL;

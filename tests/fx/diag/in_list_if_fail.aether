@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 3};
+    let xs: Int[] = [1, 2];
+    let n: Int = 0;
+    if 2 in xs {
+        n = 1;
+    }
+    fx { println(n, " ", length(m)); }
+    ret;
+}

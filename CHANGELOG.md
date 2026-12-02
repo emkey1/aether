@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-32
+
+Front end only, on `1.02-dev`; not a release. Every program that compiled
+before still compiles and runs the same.
+
+- **Two hints of `2026-12-02-28` were wrong.** `loop k, v in m` on a map gave
+  the advice for a list; it says to loop over the keys. "Aether has no `in`
+  test" is false, since `"a" in m` works on a map; the hint says that `in`
+  tests a map's keys only.
+- **Mistakes with a map have plainer errors:** `{a: 1}` with no quotes,
+  `{"a" = 1}`, `{"a" => 1}`, `["a": 1]`, `m["z"] ?? 0`, `del m["a"]`,
+  `delete(m, "a")`, and `2 in xs` on a list.
+- The fixtures are `tests/fx/diag/map_*_fail` and `in_*`.
+
 ## 2026-12-02-31
 
 rea pin on `1.02-dev`; not a release. Every program that compiled before

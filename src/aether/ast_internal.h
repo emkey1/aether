@@ -390,6 +390,7 @@ VarType resolveConditionalType(AST *thenExpr, AST *elseExpr);
 const char *aetherTypeNameForVarType(VarType vt);
 char *inferLetTypeName(AetherParser *p, AST *init);
 bool aetherReportLoopHeader(AetherParser *p, const char *at);
+void aetherNoteBareMapKey(const char *name, int len);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);

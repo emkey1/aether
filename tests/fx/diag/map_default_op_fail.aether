@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 3};
+    let n: Int = m["z"] ?? 0;
+    fx { println(n, " ", length(m)); }
+    ret;
+}

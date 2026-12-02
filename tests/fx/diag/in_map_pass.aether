@@ -1,0 +1,15 @@
+// `in` on a map works wherever a Bool does.
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    let k: Text = "b";
+    let b: Bool = k in m;
+    let n: Int = 0;
+    if "a" in m && k not in m {
+        n = 1;
+    }
+    loop key in m {
+        n = n + m[key];
+    }
+    fx { println(b, " ", "a" in m, " ", n, " ", if k in m { "yes" } else { "no" }); }
+    ret;
+}

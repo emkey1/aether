@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 3};
+    let xs: Int[] = [1, 2];
+    let n: Int = 0;
+    let b: Bool = 2 in xs;
+    fx { println(n, " ", length(m)); }
+    ret;
+}

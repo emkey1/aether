@@ -428,6 +428,8 @@ static const AetherNameHint kAetherNameHints[] = {
     { "new_map", "a map literal is `{\"k\": v}`, and `{}` with a declared type: `let m: Map[Text, Int] = {};`." },
     { "has_key", "did you mean 'has(m, k)'?" },
     { "contains_key", "did you mean 'has(m, k)'?" },
+    { "delete", "to take a key out of a map, write `remove(m, key);`." },
+    { "put", "to store in a map, write `m[key] = value;`." },
     { "haskey", "did you mean 'has(m, k)'?" },
     { "get_or", "did you mean 'get(m, k, default)'?" },
     { "get_or_default", "did you mean 'get(m, k, default)'?" },
@@ -846,6 +848,15 @@ static const char *aetherCloseSpellingHint(const char *ident) {
     return hint;
 }
 
+/* Names written as a map's keys with no quotes, `{a: 1}`. */
+static PSCAL_THREAD_LOCAL char g_bareMapKeys[16][64];
+static PSCAL_THREAD_LOCAL int g_bareMapKeyCount = 0;
+
+void aetherNoteBareMapKey(const char *name, int len) {
+    if (!name || len <= 0 || len >= 64 || g_bareMapKeyCount >= 16) return;
+    snprintf(g_bareMapKeys[g_bareMapKeyCount++], 64, "%.*s", len, name);
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
@@ -869,6 +880,12 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         const char *d = ident + 4;
         while (*d >= '0' && *d <= '9') d++;
         if (!*d) return "";
+    }
+    for (int i = 0; i < g_bareMapKeyCount; i++) {
+        static PSCAL_THREAD_LOCAL char keyHint[160];
+        if (strcmp(g_bareMapKeys[i], ident) != 0) continue;
+        snprintf(keyHint, sizeof(keyHint), "a map's keys are Text: write `{\"%.50s\": ...}`, with quotes.", ident);
+        return keyHint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {
         return hint;

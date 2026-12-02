@@ -5464,3 +5464,14 @@ On `84c194e` (`2026-12-02-30`), functions, one mistake at a time: ten probes, al
 crash, freeze or wrong program that runs. Its finding: a call with the wrong number of values had no code and no hint. 70 such
 mistakes were then run here on 1.01 and on `84c194e`; nothing was worse than on 1.01. Fixed in `2026-12-02-31`: that error, the
 confusing ones beside it, and a warning for two parameters of one name.
+
+## The same tester's fifty-third round — 2026-12-02
+
+On `a742e12` (`2026-12-02-31`), maps: ten probes, all ten run, each refused or stopped at the right line, with no crash, freeze
+or wrong program that runs. 68 map mistakes were then run here on 1.01 and on `a742e12`. Fixed in `2026-12-02-32`: the hint for
+`loop k, v in m`, which gave list advice (the tester's first finding), a false hint about `in`, and the other confusing errors.
+
+**Open, engine:** `contains(m, "a")`, `count(m, "a")`, `sorted(m)` and `sum(m)` stop with no code ("contains expects (Text,
+Text) or (array, value)."), and the hint for `m += {...}` speaks of Text.
+**Open, owner:** `m["a"] = 2.5` on a `Map[Text, Int]` kept 2.5 on 1.01 and is TYPE-001 since `2026-12-01-1`. It belongs with the
+refusals of that version listed above: silently wrong before, and refused with no decision row.
