@@ -1,0 +1,3 @@
+contract_colon_fail.aether:1: [ANN-001]
+this @post is not a condition Aether can read: `: result > 0`
+!unexpected token 'fn'

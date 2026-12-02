@@ -1,0 +1,2 @@
+warning: [ANN-001]
+`@ pre` is ignored, so nothing is checked: write `@pre`

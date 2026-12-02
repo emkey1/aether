@@ -1,0 +1,6 @@
+mod half {
+    @pre { a > 5 }
+    export fn half(a: Int) -> Int {
+        ret a;
+    }
+}

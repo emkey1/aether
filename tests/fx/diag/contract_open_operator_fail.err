@@ -1,0 +1,3 @@
+contract_open_operator_fail.aether:1: [ANN-001]
+a @pre condition is one line, and this one ends with `&&`
+!must annotate

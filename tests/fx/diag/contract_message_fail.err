@@ -1,0 +1,4 @@
+[ANN-001]
+a contract has no message of its own
+`@pre a > 0`
+!join clauses

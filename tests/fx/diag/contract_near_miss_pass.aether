@@ -1,0 +1,22 @@
+// Contracts that look like the refused forms and are fine.
+@pre {"a": 1} != {"b": 1}
+fn maps(a: Int) -> Int {
+    ret a;
+}
+
+@pre "a, b: &&" != "{" && a > 0;
+@post result.0 > 0 && result.1 != "result.5"
+fn pair(a: Int) -> (Int, Text) {
+    ret (a, "x");
+}
+
+@ pre a > 100
+fn spaced(a: Int) -> Int {
+    ret a;
+}
+
+fn main() -> Void {
+    let (n, t) = pair(7);
+    fx { println(maps(3), " ", n, " ", t, " ", spaced(1)); }
+    ret;
+}

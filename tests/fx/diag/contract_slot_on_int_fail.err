@@ -1,0 +1,3 @@
+[TUP-001]
+`result.0` reads a tuple slot, and 'result' is an Int
+!__aether

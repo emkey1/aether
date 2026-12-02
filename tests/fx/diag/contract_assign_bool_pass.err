@@ -1,0 +1,4 @@
+warning: [ANN-001]
+this @pre assigns with `=`
+write `==`
+!this @post

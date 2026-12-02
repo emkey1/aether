@@ -1,0 +1,4 @@
+contract_next_line_fail.aether:1: [ANN-001]
+@pre requires an expression
+write the condition on the same line
+!must annotate

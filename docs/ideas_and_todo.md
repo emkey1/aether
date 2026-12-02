@@ -5402,3 +5402,18 @@ uncoded error that now runs and prints something else, and 1 a wrong output that
   correctly; these did, so under D75 both refusals are freeze breaks that the owner has not ruled on. **Open, owner.**
 
 What a replay cannot show: what a model writes after reading a changed guide or a changed diagnostic. That needs fresh runs.
+
+## The same tester's forty-eighth round — 2026-12-02
+
+On `0479ebb` (`2026-12-02-24`), asked to break contracts. Its probes were refused for its own slip (each contract after the
+signature: ANN-001, correct), so 79 wrongly written contracts were run here. None crashed or froze. Fixed in `2026-12-02-25`:
+
+- five were SYN-001 at the program's last function, not at the contract;
+- `result.5` on a pair and `result.0` on an Int showed names the compiler makes up;
+- `@ pre` with a space checked nothing and said nothing, on 1.0 as well: now a warning;
+- `@pre ok = true` sets `ok` and always passes, on 1.0 as well: now a warning;
+- `2026-12-02-24` had refused `@pre {"a": 1} != {"b": 1}`, which runs on 1.0: allowed again.
+
+**Open.** `a[0]` on an Int stops at run time with the uncoded "Pointer does not point to an array" (four places in the VM):
+give it a code in the next engine batch. **Open, owner:** whether `@ pre` and `@pre ok = true` should be errors. Both are
+silently wrong on 1.0, so D75 allows it with a decision row.

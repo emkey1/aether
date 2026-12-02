@@ -1,0 +1,15 @@
+// `=` in a contract on a Bool: it always ran, so it is a warning.
+@pre ok = true
+fn pre_set(ok: Bool) -> Bool {
+    ret ok;
+}
+
+@post result == ok
+fn fine(ok: Bool) -> Bool {
+    ret ok;
+}
+
+fn main() -> Void {
+    fx { println(pre_set(false), " ", fine(false)); }
+    ret;
+}

@@ -1,0 +1,3 @@
+contract_mod_once_fail.aether:2: [ANN-001]
+a @pre condition is not written in braces
+!to close module body

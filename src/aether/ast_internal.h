@@ -99,6 +99,8 @@ typedef struct {
     char *preExpr;   /* combined @pre expression text, or NULL  */
     char *postExpr;  /* combined @post expression text, or NULL */
     int isPure;      /* a @pure annotation precedes the next fn decl */
+    int preLine;     /* line of the first @pre / @post, 0 for none */
+    int postLine;
 } AetherPendingContracts;
 
 /* A tuple-return function signature: name -> synthetic record-free lowering via
@@ -201,6 +203,9 @@ typedef struct {
      * the ANN-001 "detached annotation" diagnostic when no `fn` follows. */
     int pendingAnnotCount;
     char pendingAnnotName[8];
+    bool pendingAnnotEmpty;    /* that annotation is a @pre/@post with no condition */
+    int contractPreLine;       /* the lines of the current fn's contracts */
+    int contractPostLine;
     int pendingAnnotLine;
     /* Object literals hoisted out of expression position (array elements,
      * call args, etc.) awaiting splice into the enclosing statement -- each

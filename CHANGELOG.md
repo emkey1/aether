@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-25
+
+Front end only, on `1.02-dev`; not a release.
+
+- **A contract that compares map literals compiles again.**
+  `@pre {"a": 1} != {"b": 1}` runs on 1.0 and 1.01, and `2026-12-02-24`
+  refused it as a contract in braces. Only a text that is all inside one pair
+  of braces is refused (`tests/fx/diag/contract_near_miss_pass`).
+- **A contract that cannot be read is an error at its own line.**
+  `@pre a === 3`, `@pre && a > 0` and `@post: result > 0` were SYN-001
+  "unexpected token 'fn'" at the program's last function.
+- **Plainer messages, with no change to what compiles:** a condition that
+  continues on the next line, a condition that is on the next line, a text
+  after the condition (`@pre a > 0, "must be positive"`), `=` for `==`, and
+  `result.5` on a pair, which named a compiler field. An error in a `mod` is
+  reported once.
+- **New warnings, ANN-001, with no change to what compiles or runs:** `@ pre`
+  with a space, which checks nothing, and `@pre ok = true`, which sets `ok`
+  and always passes.
+- The fixtures are `tests/fx/diag/contract_*`.
+
 ## 2026-12-02-24
 
 Front end only, on `1.02-dev`; not a release.

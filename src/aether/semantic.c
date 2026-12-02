@@ -1296,6 +1296,15 @@ static int isUnknownAnnotationLine(const char *body, const char *lineEnd) {
     return 1;
 }
 
+/* `@ pre ...`: one of the four directives with a space after its `@`. */
+static int aetherSpacedAnnotation(const char *body, const char *lineEnd) {
+    const char *name;
+    if (lineEnd - body < 3 || body[0] != '@' || (body[1] != ' ' && body[1] != '\t')) return 0;
+    name = skipInlineSpaces(body + 1, lineEnd);
+    return startsWithWord(name, lineEnd, "pre") || startsWithWord(name, lineEnd, "post") ||
+           startsWithWord(name, lineEnd, "pure") || startsWithWord(name, lineEnd, "cost");
+}
+
 static void reportDetachedAnnotation(const char *directive, int line) {
     char detail[256];
 
@@ -1356,6 +1365,17 @@ static void validateContractAnnotations(const char *source) {
                                       "Write the budget after a space, `@cost 100 steps` (units ns, us, "
                                       "ms, s, op, ops, step, steps), or delete the line.",
                                       0);
+        } else if (aetherSpacedAnnotation(body, lineEnd)) {
+            /* `@ pre a > 5` was dropped without a word, so nothing was checked.
+             * It compiled before 1.0, so it warns (D75). */
+            const char *name = skipInlineSpaces(body + 1, lineEnd);
+            const char *nameEnd = name;
+            while (nameEnd < lineEnd && isalpha((unsigned char)*nameEnd)) nameEnd++;
+            snprintf(detail, sizeof(detail),
+                     "`@ %.*s` is ignored, so nothing is checked: write `@%.*s`, with no space after "
+                     "the `@`.",
+                     (int)(nameEnd - name), name, (int)(nameEnd - name), name);
+            aetherSemanticReportCoded("ANN-001", "contract", line, detail, 0);
         } else if (isUnknownAnnotationLine(body, lineEnd)) {
             /* `@inline`, `@test`: no directive of that name exists, and the parser
              * drops the line. Same history and the same warning as `@cost(...)`. */

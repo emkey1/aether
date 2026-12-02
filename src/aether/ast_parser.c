@@ -3025,6 +3025,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                                                strcmp(recvTypeName, "Bool") == 0);
             if (!sig && (recvArray || recvMap || recvText || recvScalar)) {
                 const char *var = node->token && node->token->value ? node->token->value : "x";
+                if (strncmp(var, "__aether_post_", 14) == 0) var = "result";
                 char detail[256];
                 char hint[200];
                 char what[24];
@@ -5251,7 +5252,12 @@ static bool aetherCheckContractClauseEnd(AetherParser *p, const char *kind,
     if (headLen > 60) headLen = 60;
     bool isIn = restLen == 2 && strncmp(rest, "in", 2) == 0;
     bool isFn = restLen == 2 && strncmp(rest, "fn", 2) == 0;
+    /* `@pre a > 0, "must be positive"`, another language's message. */
+    const char *afterMark = rest + (restLen == 1 ? 1 : 0);
+    while (*afterMark == ' ' || *afterMark == '\t') afterMark++;
+    bool isMessage = restLen == 1 && (*rest == ',' || *rest == ':') && *afterMark == '"';
     const char *why = isIn ? "Aether has no `in` test"
+                    : isMessage ? "a contract has no message of its own"
                     : isFn ? "an annotation takes its whole line"
                            : "join clauses with &&";
     char detail[240];
@@ -5279,6 +5285,9 @@ static bool aetherCheckContractClauseEnd(AetherParser *p, const char *kind,
     } else if (isIn) {
         snprintf(hint, sizeof(hint),
                  "compare each bound: `@%s value >= 0 && value < 100`.", kind);
+    } else if (isMessage) {
+        snprintf(hint, sizeof(hint), "write `@%s %.*s`; the error names the condition that failed.",
+                 kind, (int)headLen, text);
     } else if (isFn) {
         snprintf(hint, sizeof(hint),
                  "put the @%s on its own line, directly above the `fn` line.", kind);
@@ -5441,8 +5450,25 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
                        const char *kind, const char *fnName, int line) {
     if (!exprText || !*exprText) return NULL;
     AST *condHoists = NULL;
+    int diagsBefore = g_aetherAstDiagCount;
     AST *cond = parseExprFromText(p, exprText, line, p->currentFunctionIsMethod, &condHoists);
-    if (!cond) return NULL;
+    if (!cond) {
+        /* `@pre a === 3`, `@pre: a > 0`: the failed parse said nothing, so the
+         * program's last `fn` was "unexpected token 'fn'". */
+        if (g_aetherAstDiagCount == diagsBefore && !p->forwardScan && !p->detachedText) {
+            bool pre = kind && strcmp(kind, "pre") == 0;
+            const char *shown = !pre && p->currentPostExpr ? p->currentPostExpr : exprText;
+            int at = pre ? p->contractPreLine : p->contractPostLine;
+            char detail[200], hint[160];
+            size_t n = strlen(shown);
+            snprintf(detail, sizeof(detail), "this @%s is not a condition Aether can read: `%.*s%s`.",
+                     kind ? kind : "pre", n > 60 ? 57 : (int)n, shown, n > 60 ? "..." : "");
+            snprintf(hint, sizeof(hint), "write one Bool expression after `@%s `, such as `%s > 0 && %s < 10`.",
+                     kind ? kind : "pre", pre ? "n" : "result", pre ? "n" : "result");
+            reportAetherAstError(aetherSemanticGetSourcePath(), at > 0 ? at : line, "contract", detail, hint);
+        }
+        return NULL;
+    }
 
     /* Reject a contract predicate that compares an array to a scalar (e.g.
      * `@post result > 0` on a `T[]` return) at compile time -- otherwise it
@@ -7051,6 +7077,15 @@ static AST *parseStatementInner(AetherParser *p) {
         if (!isAetherKeyword(&p->current, "fn")) {
             const char *path = aetherSemanticGetSourcePath();
             if (path && *path) aetherDiagf("%s:%d: ", path, p->pendingAnnotLine);
+            if (p->pendingAnnotEmpty) {
+                aetherDiagf("[ANN-001] Aether contract error: @%s requires an expression.\n"
+                            "hint: write the condition on the same line: `@%s amount > 0`.\n"
+                            "help: see ANN-001 in the Aether guide\n",
+                            p->pendingAnnotName, p->pendingAnnotName);
+                aetherFreePending(&p->pending);
+                p->hadError = true;
+                return NULL;
+            }
             aetherDiagf("[ANN-001] Aether contract error: @%s must annotate the next function "
                         "declaration.\n", p->pendingAnnotName);
             aetherDiagf("hint: put it on the line directly above the `fn` it annotates (above "
@@ -7599,6 +7634,40 @@ static bool aetherReportContractAfterSignature(AetherParser *p, const char *at,
     return true;
 }
 
+/* Is a contract's text `{ ... }` or an unclosed `{ ...`? A map literal that is
+ * compared, `{"a": 1} != m`, is an expression and stays one. */
+static bool aetherContractAllInBraces(const char *text) {
+    if (text[0] != '{') return false;
+    int depth = 0;
+    bool inText = false;
+    for (const char *c = text; *c; c++) {
+        if (inText) {
+            if (*c == '\\' && c[1]) c++;
+            else if (*c == '"') inText = false;
+        } else if (*c == '"') {
+            inText = true;
+        } else if (*c == '{') {
+            depth++;
+        } else if (*c == '}' && --depth == 0) {
+            c++;
+            while (isspace((unsigned char)*c) || *c == ';') c++;
+            return *c == '\0';
+        }
+    }
+    return true;
+}
+
+/* The operator a contract's text ends with (`@pre a > 0 &&`), or NULL. */
+static const char *aetherContractOpenOperator(const char *text) {
+    static const char *const ops[] = {"&&", "||", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", NULL};
+    size_t n = strlen(text);
+    for (int i = 0; ops[i]; i++) {
+        size_t k = strlen(ops[i]);
+        if (n >= k && strcmp(text + n - k, ops[i]) == 0) return ops[i];
+    }
+    return NULL;
+}
+
 static void collectPendingAnnotations(AetherParser *p) {
     p->pendingAnnotCount = 0;
     while (p->current.type == REA_TOKEN_UNKNOWN &&
@@ -7621,6 +7690,7 @@ static void collectPendingAnnotations(AetherParser *p) {
             memcpy(p->pendingAnnotName, d, n);
             p->pendingAnnotName[n] = '\0';
             p->pendingAnnotLine = p->current.line;
+            p->pendingAnnotEmpty = false;
         }
         p->pendingAnnotCount++;
         /* Raw expression = trimmed remainder of the line after the directive,
@@ -7650,7 +7720,7 @@ static void collectPendingAnnotations(AetherParser *p) {
         /* `@post { result > 0 }`, another language's form (archived model
          * programs, 2026-12-02): the text went to the guard parse as a map
          * literal, and the error landed on the next `fn`. */
-        if (exprText && exprText[0] == '{' &&
+        if (exprText && aetherContractAllInBraces(exprText) &&
             ((dlen == 3 && strncmp(d, "pre", 3) == 0) || (dlen == 4 && strncmp(d, "post", 4) == 0))) {
             const char *in = exprText + 1;
             while (*in && isspace((unsigned char)*in)) in++;
@@ -7671,6 +7741,28 @@ static void collectPendingAnnotations(AetherParser *p) {
             free(exprText);
             return;
         }
+        bool isContract = (dlen == 3 && strncmp(d, "pre", 3) == 0) ||
+                          (dlen == 4 && strncmp(d, "post", 4) == 0);
+        if (isContract && !exprText && p->pendingAnnotCount == 1) p->pendingAnnotEmpty = true;
+        /* `@pre a > 0 &&` with the rest on the next line. */
+        const char *openOp = isContract && exprText ? aetherContractOpenOperator(exprText) : NULL;
+        if (openOp) {
+            char detail[160], hint[160];
+            snprintf(detail, sizeof(detail), "a @%.*s condition is one line, and this one ends with `%s`.",
+                     (int)dlen, d, openOp);
+            snprintf(hint, sizeof(hint), "write the whole condition on the @%.*s line, or use one @%.*s "
+                     "line for each part.", (int)dlen, d, (int)dlen, d);
+            if (!p->forwardScan)
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "contract",
+                                     detail, hint);
+            p->hadError = true;
+            free(exprText);
+            return;
+        }
+        if (dlen == 3 && strncmp(d, "pre", 3) == 0 && p->pending.preLine == 0)
+            p->pending.preLine = p->current.line;
+        if (dlen == 4 && strncmp(d, "post", 4) == 0 && p->pending.postLine == 0)
+            p->pending.postLine = p->current.line;
         if (dlen == 3 && strncmp(d, "pre", 3) == 0) {
             if (aetherCheckContractClauseEnd(p, "pre", exprText, p->current.line)) {
                 free(exprText);
@@ -8202,9 +8294,12 @@ static AST *parseFnDecl(AetherParser *p) {
     char *preExpr = p->pending.preExpr;
     char *postExpr = p->pending.postExpr;
     int fnIsPure = p->pending.isPure;
+    int preLine = p->pending.preLine, postLine = p->pending.postLine;
     p->pending.preExpr = NULL;
     p->pending.postExpr = NULL;
     p->pending.isPure = 0;
+    p->pending.preLine = 0;
+    p->pending.postLine = 0;
 
     /* Register this declaration (and its @pure state) for the AST purity
      * checks. Methods are registered under both the mangled `Type.method`
@@ -8252,6 +8347,42 @@ static AST *parseFnDecl(AetherParser *p) {
             }
             s++;
         }
+        /* `result.5` on a pair named a compiler field, 'item5' on class
+         * '__AetherTuple1', and `result.x` a missing `result`. */
+        bool inText = false;
+        for (const char *c = postExpr; *c && !bareResult; c++) {
+            if (inText) {
+                if (*c == '\\' && c[1]) c++;
+                else if (*c == '"') inText = false;
+                continue;
+            }
+            if (*c == '"') { inText = true; continue; }
+            if (strncmp(c, "result.", 7) != 0 ||
+                (c != postExpr && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')))
+                continue;
+            const char *slot = c + 7;
+            size_t n = 0;
+            while (isalnum((unsigned char)slot[n]) || slot[n] == '_') n++;
+            bool digits = n > 0 && n < 4;
+            for (size_t i = 0; i < n; i++) digits = digits && isdigit((unsigned char)slot[i]);
+            size_t count = tupleSig ? tupleSig->itemCount : tupleItemCount;
+            if (n == 0 || count == 0 || (digits && (size_t)atoi(slot) < count)) continue;
+            char detail[160], hint[120];
+            snprintf(detail, sizeof(detail), "`result.%.*s` is not a slot of the result (tuple has %zu elements).",
+                     (int)(n > 40 ? 40 : n), slot, count);
+            snprintf(hint, sizeof(hint), "valid slots are `result.0` through `result.%zu`.", count - 1);
+            reportAetherAstError(aetherSemanticGetSourcePath(), postLine > 0 ? postLine : fnLine, "tuple",
+                                 detail, hint);
+            p->hadError = true;
+            freeAST(params);
+            if (returnTypeNode) freeAST(returnTypeNode);
+            freeToken(nameTok);
+            free(preExpr);
+            free(postExpr);
+            free(fnReturnTypeName);
+            bindingScopeLeave(p->bindings);
+            return NULL;
+        }
         if (bareResult) {
             reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "contract",
                                  "tuple-return @post checks must reference slots explicitly, for example `result.0` or `result.1`.",
@@ -8291,6 +8422,8 @@ static AST *parseFnDecl(AetherParser *p) {
     p->currentFunctionIsMethod = isMethod;
     p->currentReturnTypeName = fnReturnTypeName;
     p->currentPostExpr = postExpr; /* parseRet consumes it for value/tuple returns */
+    int prevPostLine = p->contractPostLine;
+    p->contractPostLine = postLine;
 
     /* Body. */
     VarType prevType = p->currentFunctionType;
@@ -8425,6 +8558,7 @@ static AST *parseFnDecl(AetherParser *p) {
     /* Inject the @pre guard at the very start of the body, exactly where the
      * rewriter emits it (immediately after the opening brace). */
     if (block && preExpr && !p->hadError) {
+        p->contractPreLine = preLine;
         AST *guard = buildContractGuard(p, preExpr, "pre", guardName, fnLine);
         if (guard) {
             addChild(block, NULL); /* grow capacity by one slot */
@@ -8448,6 +8582,7 @@ static AST *parseFnDecl(AetherParser *p) {
     /* Restore the enclosing function's contract/tuple context. */
     p->currentTupleSig = prevTupleSig;
     p->currentPostExpr = prevPostExpr;
+    p->contractPostLine = prevPostLine;
     p->currentFunctionName = prevFnName;
     p->currentReturnTypeName = prevReturnTypeName;
     p->currentFunctionIsMethod = prevIsMethod;
@@ -10077,8 +10212,9 @@ static AST *parseModuleDecl(AetherParser *p) {
     if (p->current.type == REA_TOKEN_RIGHT_BRACE) {
         aetherAdvance(p);
     } else {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '}' to close module body.", NULL);
+        if (!p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected '}' to close module body.", NULL);
         p->hadError = true;
     }
     if (p->current.type == REA_TOKEN_SEMICOLON) aetherAdvance(p);
@@ -10792,9 +10928,18 @@ AST *parseAetherAst(const char *rawSource) {
         if (p.hadError) break;
         /* An `@`-annotation must be followed by a `fn`; otherwise it is detached.
          * Match the rewriter's ANN-001 diagnostic, pointed at the annotation line. */
-        if (p.pendingAnnotCount > 0 && !isAetherKeyword(&p.current, "fn")) {
+        if (p.pendingAnnotCount > 0 && !isAetherKeyword(&p.current, "fn") &&
+            !isAetherKeyword(&p.current, "export")) {
             const char *path = aetherSemanticGetSourcePath();
             if (path && *path) aetherDiagf( "%s:%d: ", path, p.pendingAnnotLine);
+            if (p.pendingAnnotEmpty) {
+                aetherDiagf("[ANN-001] Aether contract error: @%s requires an expression.\n"
+                            "hint: write the condition on the same line: `@%s amount > 0`.\n"
+                            "help: see ANN-001 in the Aether guide\n",
+                            p.pendingAnnotName, p.pendingAnnotName);
+                p.hadError = true;
+                break;
+            }
             aetherDiagf(
                     "[ANN-001] Aether contract error: @%s must annotate the next function declaration.\n",
                     p.pendingAnnotName);

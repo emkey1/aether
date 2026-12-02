@@ -2425,7 +2425,23 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
         AetherType t = aetherTypeOf(e->left, env);
         /* The `!` of a contract's guard is the compiler's (buildContractGuard). */
         if (e->token->value && e->token->value[0] == '@') {
+            /* `@pre ok = true` sets ok and always passes. It ran on 1.0, so it
+             * warns (D75); on a value that is not a Bool it never ran. */
+            if (t.kind == AETHER_T_BOOL && e->left && e->left->type == AST_ASSIGN) {
+                snprintf(detail, sizeof(detail),
+                         "this %s assigns with `=`, so it changes the value and always passes when it "
+                         "sets true: write `==` to test equality.",
+                         e->token->value);
+                aetherSemanticReportCoded("ANN-001", "contract", e->token->line > 0 ? e->token->line : 1,
+                                          detail, 0);
+                return 0;
+            }
             if (t.kind == AETHER_T_UNKNOWN || t.kind == AETHER_T_BOOL) return 0;
+            if (e->left && e->left->type == AST_ASSIGN) {
+                ruleReport(c, e, "`=` assigns, it does not compare: write `==` to test equality "
+                                 "(an assignment is not a condition).");
+                return 1;
+            }
             aetherTypeFormat(t, ty, sizeof(ty));
             snprintf(detail, sizeof(detail),
                      "a %s condition must be Bool, but this value is %s: compare it "
