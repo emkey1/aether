@@ -5515,3 +5515,8 @@ A bank statement reader in whole cents. The tester's first turn failed on its se
 the expected lines were filed, so nothing of its own ran. The program was run here on `c8ec431` (`2026-12-02-35`): 24 amounts
 (`.5`, `-0.05`, `7.`, `1.234`, `--1`, an Arabic digit, the largest that fits) and 60 made-up statements with blank lines, bad
 lines, quoted commas, and accented, Chinese and emoji names. All 686 lines matched a Python one. No finding.
+
+## The same tester's fifty-eighth round — 2026-12-02
+
+On `c8ec431` (`2026-12-02-35`), its bank statement reader again: it did not compile, for its own slip (`/` where `div` was meant:
+TYPE-001, correct, with the fix in the message). No finding.
