@@ -5337,3 +5337,9 @@ Its program was refused for its own slip (`return`: SYN-001, correct), so the sh
 run here on `4cdde5e` (`2026-12-02-22`): a priority queue in an array of records, a graph in a map of road lists, and
 Dijkstra's algorithm, with unreachable towns, routes of equal length, a road from a town to itself, names with `é` and an
 emoji, and a 400-town map. Every line matched Python. No wrong value.
+
+## The same tester's forty-second round — 2026-12-02
+
+On `4cdde5e` (`2026-12-02-22`), a tic-tac-toe referee: its eight boards were judged right. None of them was a win for O,
+so a referee was also run here over all 19,683 boards and compared with a Python program that finds the legal boards by
+playing the game: the counts matched. No wrong value.
