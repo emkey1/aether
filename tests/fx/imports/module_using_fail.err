@@ -1,0 +1,4 @@
+[SYN-001]
+'using' is not Aether syntax
+`use "module_name";`
+!missing operator

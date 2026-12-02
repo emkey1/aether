@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-34
+
+Front end only, on `1.02-dev`; not a release. Only messages change.
+
+- **A module call with no `use` names the fix.** `shapes.area(5, 1)` with
+  shapes.aether beside the program says to write `use "shapes";`. If the
+  module in that file has another name, the message gives it.
+- **Mistakes with a module have plainer errors:** `using`, `from ... import`,
+  `#include`, `module Name`, and `pub fn` or `let` inside a `mod`.
+- The fixtures are `tests/fx/imports/module_*`.
+
 ## 2026-12-02-33
 
 Front end only, on `1.02-dev`; not a release. Every program that compiled

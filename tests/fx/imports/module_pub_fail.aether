@@ -1,0 +1,6 @@
+use "shape_tools";
+
+fn main() -> Void {
+    fx { println(shape_tools.shape_area(5, 1)); }
+    ret;
+}

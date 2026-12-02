@@ -1,0 +1,9 @@
+use "shape_tools";
+
+fn main() -> Void {
+    let from: Int = 2;
+    let module: Int = 3;
+    from = from + module;
+    fx { println(shape_area(5, 1), " ", shape_tools.shape_area(2, 2), " ", from); }
+    ret;
+}

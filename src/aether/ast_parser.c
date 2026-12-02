@@ -6929,6 +6929,9 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "elif",      "spell it `else if`.", true },
         { "elsif",     "spell it `else if`.", false },
         { "elseif",    "spell it `else if`.", false },
+        { "using",     "imports are written `use \"module_name\";`.", false },
+        { "from",      "imports are written `use \"module_name\";`; then call its exports by name.", false },
+        { "module",    "a module is written `mod Name { ... }`.", false },
         { "unless",    "write the opposite test: `if !(...) { ... }`.", false },
         { "when",      "write `if c { ... }`.", false },
         { "foreach",   "iterate with `loop item in items { ... }`.", true },
@@ -7059,10 +7062,17 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         p->hadError = true;
         return true;
     }
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 8 &&
+        strncmp(p->prevStart, "#include", 8) == 0) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#include` is not Aether syntax.",
+                                     "imports are written `use \"module_name\";`.");
+        p->hadError = true;
+        return true;
+    }
     /* Comments and texts in another language's form. */
     if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 1 && p->current.start) {
         const char *detail = NULL, *hint = NULL;
-        if (*p->prevStart == '#') {
+        if (*p->prevStart == '#' && p->prevLength == 1) {
             detail = "`#` does not start a comment.";
             hint = "write `// ...`.";
         } else if (*p->current.start == '"' && strchr("rRbBuU", *p->prevStart)) {
@@ -10709,7 +10719,12 @@ static AST *parseModuleMember(AetherParser *p) {
         decl = NULL; /* nested modules are not part of Aether's surface syntax */
     } else {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected a declaration inside 'mod'.", NULL);
+                "expected a declaration inside 'mod'.",
+                tokTextIs(&p->current, "pub") || tokTextIs(&p->current, "public")
+                    ? "to share a function, write `export fn`."
+                : isAetherKeyword(&p->current, "let")
+                    ? "a module holds functions, types and consts: put the `let` above the `mod` line."
+                    : "a module holds `fn`, `type` and `const`, each with `export` in front to share it.");
         p->hadError = true;
         return NULL;
     }

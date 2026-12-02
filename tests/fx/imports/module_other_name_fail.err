@@ -1,0 +1,3 @@
+[SCOPE-001]
+the module in shape_tools.aether is named 'OtherName'
+`OtherName.name(...)`

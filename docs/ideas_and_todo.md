@@ -5489,3 +5489,14 @@ statement, on 1.0 as well, but the spec's grammar asks for braces. 69 such mista
 one more of that version's refusals with no decision row.
 **Open, owner:** should the spec allow `if c stmt;` with no braces, or should it have a warning? Only the first statement after it
 is guarded, so a second one on the next line, indented the same, always runs.
+
+## The same tester's fifty-fifth round — 2026-12-02
+
+On `eede055` (`2026-12-02-33`), modules: ten probes, no crash, freeze or wrong line, and one weak message (a module call with no
+`use`). Calling an export by its name alone is meant to work (the guide, the manual). 60 such mistakes were then run here on 1.01
+and on `eede055`; nothing was worse than on 1.01. Fixed in `2026-12-02-34`: that message and the ones beside it.
+
+**Open, engine:** `shapes/area(5, 1)` and `println(shapes)` stop with the uncoded "Undefined global variable", and
+`shapes.SIDES = 5;` is refused with no code.
+**Open, owner:** `use shapes;` with no quotes and `use "shapes.aether";` work, on 1.0 as well, and no document names them; the
+spec's grammar asks for the quotes.

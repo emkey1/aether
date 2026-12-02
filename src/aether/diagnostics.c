@@ -848,6 +848,59 @@ static const char *aetherCloseSpellingHint(const char *ident) {
     return hint;
 }
 
+/* `shapes.area(...)` with no `use`, when shapes.aether is beside the program
+ * (a model tester, 2026-12-02: a bare SCOPE-001). */
+static const char *aetherModuleFileHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[240];
+    const char *src = aetherSemanticGetSourcePath();
+    if (!src || !ident || !*ident || strlen(ident) > 60) return NULL;
+    const char *slash = strrchr(src, '/');
+    char path[1024];
+    int dir = slash ? (int)(slash - src) + 1 : 0;
+    if (dir > 900) return NULL;
+    snprintf(path, sizeof(path), "%.*s%s.aether", dir, src, ident);
+    if (strcmp(path, src) == 0) return NULL;
+    FILE *f = fopen(path, "r");
+    if (!f) return NULL;
+    char line[512];
+    char modName[64];
+    modName[0] = '\0';
+    bool isModule = false;
+    while (!isModule && fgets(line, sizeof(line), f)) {
+        const char *c = line;
+        while (*c == ' ' || *c == '\t') c++;
+        isModule = strncmp(c, "mod ", 4) == 0;
+        if (isModule) {
+            const char *m = c + 4;
+            while (*m == ' ' || *m == '\t') m++;
+            size_t k = 0;
+            while ((isalnum((unsigned char)m[k]) || m[k] == '_') && k + 1 < sizeof(modName)) k++;
+            snprintf(modName, sizeof(modName), "%.*s", (int)k, m);
+        }
+    }
+    fclose(f);
+    if (!isModule) return NULL;
+    /* Already used: the module has another name, and this hint would mislead. */
+    bool used = false;
+    f = fopen(src, "r");
+    if (!f) return NULL;
+    while (!used && fgets(line, sizeof(line), f)) {
+        const char *c = line;
+        while (*c == ' ' || *c == '\t') c++;
+        used = strncmp(c, "use", 3) == 0 && strstr(c, ident) != NULL;
+    }
+    fclose(f);
+    /* A module of that name that is used and still unknown did not compile. */
+    if (used && strcasecmp(modName, ident) == 0) return NULL;
+    if (used)
+        snprintf(hint, sizeof(hint), "the module in %s.aether is named '%s': write `%s.name(...)`, or call its "
+                                     "exports by name alone.", ident, modName, modName);
+    else
+        snprintf(hint, sizeof(hint), "there is a module file %s.aether beside this one: write `use \"%s\";` at "
+                                     "the top.", ident, ident);
+    return hint;
+}
+
 /* Names written as a map's keys with no quotes, `{a: 1}`. */
 static PSCAL_THREAD_LOCAL char g_bareMapKeys[16][64];
 static PSCAL_THREAD_LOCAL int g_bareMapKeyCount = 0;
@@ -888,6 +941,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return keyHint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherModuleFileHint(ident)) != NULL) {
         return hint;
     }
     /* `fn b() -> Int { ret a() + 1; }` inside a type, `a` a sibling method:
