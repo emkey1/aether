@@ -1,0 +1,2 @@
+identifier 'self' not in scope.
+hint: `self` is bound only inside a method declared in its `type` block

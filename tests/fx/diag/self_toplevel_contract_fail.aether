@@ -1,0 +1,14 @@
+// `self` in the contract of a top-level fn with a `self` parameter is
+// SCOPE-001, and the hint says to move the method into its type.
+type C {
+    v: Int;
+}
+
+@pre self.v >= 0
+fn get(self: C) -> Int {
+    ret self.v;
+}
+
+fn main() -> Void {
+    ret;
+}

@@ -1,0 +1,9 @@
+// An unsupported @cost unit: ANN-001 now lists the units the guide names.
+@cost 5 parsecs
+fn f() -> Int {
+    ret 1;
+}
+
+fn main() -> Void {
+    ret;
+}

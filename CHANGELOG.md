@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-15
+
+Front-end diagnostics on `1.02-dev`; not a release.
+
+- **An unsupported `@cost` unit lists the units** (ns, us, ms, s, op, ops,
+  step, steps) in its ANN-001 hint (`tests/fx/diag/cost_unit_hint_fail`).
+- **`self` in a top-level function's contract** is still SCOPE-001; the hint
+  says to move the method into its `type` (`tests/fx/diag/self_toplevel_contract_fail`).
+
 ## 2026-12-02-14
 
 pscal-core pin on `1.02-dev`; not a release.

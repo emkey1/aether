@@ -463,6 +463,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "parse_real", "write `parse_float(t)`, or `try_parse_real(t)` to check it." },
     { "Int", "`Int` is a type, not a value, and has no members such as `Int.MIN`: write the "
              "limit itself, `9223372036854775807`, or `-9223372036854775807 - 1` for the smallest." },
+    /* `@pre self.v >= 0` above `fn get(self: C)`: the guide's rule, said at
+     * the error (an Aether contracts battery, 2026-12-02). */
+    { "self", "`self` is bound only inside a method declared in its `type` block: move the "
+              "function into `type T { ... }` (with no `self` parameter) to use it there, its "
+              "`@pre`/`@post` included." },
 };
 
 static const char *aetherNameHintFor(const char *name) {

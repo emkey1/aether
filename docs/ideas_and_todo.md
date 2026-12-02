@@ -5132,3 +5132,12 @@ a UTF-8 byte-order mark was SYN-001 "unexpected token" quoting the mark's first 
 quotes, `≤`) was split into bytes by the lexer. A scan before parsing names the character with its code point and a
 hint (`tests/fx/diag/non_ascii_name_fail`, `curly_quote_text_fail`). A file with CR-only line endings (classic Mac OS)
 is still one long line, so a `//` comment swallows the rest; nothing writes those now.
+
+Batteries over the guide's Maps, Strings, and Purity and contracts sections the same day matched it line by line: map
+order (an overwrite keeps its place, a remove and re-insert moves to the end), a snapshot `loop k in m`, `==` ignoring
+order, maps as values with ARR-001 for an unreturned write, NAME-001 for a key written twice in a literal; slices by
+code point, ASCII-only case mapping and classes, `count`/`replace` with an empty pattern, `split` keeping empty pieces;
+stacked `@pre` lines joined in the CON-001 text, `@post` over `result.0`/`result.1`, quantifiers in contracts, ANN-001
+for an array compared to a scalar. Two contract diagnostics gained hints (*2026-12-02-15*): an unsupported `@cost`
+unit lists the units, and `self` in a top-level function's contract says to move the method into its type
+(`tests/fx/diag/cost_unit_hint_fail`, `self_toplevel_contract_fail`).

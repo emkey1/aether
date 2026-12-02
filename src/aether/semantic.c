@@ -392,9 +392,12 @@ static int validateCostAnnotationSyntax(const char *body,
         return 0;
     }
     if (!isSupportedCostUnit(unitStart, unitEnd)) {
+        /* The units were only in the guide (an Aether contracts battery,
+         * 2026-12-02). */
         snprintf(detail,
                  detailSize,
-                 "unsupported @cost unit '%.*s'.",
+                 "unsupported @cost unit '%.*s'.\n"
+                 "hint: the units are ns, us, ms, s, op, ops, step and steps, as in `@cost 5ms`.",
                  (int)(unitEnd - unitStart),
                  unitStart);
         return 0;
