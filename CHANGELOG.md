@@ -15,6 +15,13 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-48
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **`sorted_by` and `sorted_by_desc` work on a record type of an imported module.** They were FIELD-002,
+  "Unknown field 'n' in type 'R'", though the field exists (`tests/fx/imports/sorted_by_import_*`).
+
 ## 2026-12-02-47
 
 Front end only, on `1.02-dev`; not a release. A D75 silent-wrong fix by the owner's decision; programs that

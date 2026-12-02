@@ -1,0 +1,7 @@
+use "lib";
+
+fn main() -> Void {
+    let ps: Plain[] = [new Plain { t: "b", n: 3 }];
+    fx { println(length(sorted_by(ps, "q")), length(sorted_by(ps, "xs"))); }
+    ret;
+}

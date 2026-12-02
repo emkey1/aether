@@ -5773,7 +5773,7 @@ the same as Python on 60 random runs. No finding.
 when the type has a method. The suite passes; none of the 30,442 archived attempts changes class against `2026-12-02-46`; 150 random
 record types agree with Python. Of 38,113 distinct programs, 9 use it on a list of such a type, and none of them passed.
 
-**Open: the fields of an imported record type are not known to the parser.** `sorted_by(rs, "n")` on a type from `use "lib";` is refused,
+**Open, but for `sorted_by` (since `2026-12-02-48`): the fields of an imported record type are not known to the parser.** `sorted_by(rs, "n")` on a type from `use "lib";` was refused,
 "Unknown field 'n' in type 'R'", though the field exists (`1.01` too): `aetherAstCollectImportedTypes` brings in functions and bindings,
 not record fields. Other lowerings that read a field's type at parse time have the same blind spot for such a type.
 
@@ -5781,3 +5781,8 @@ not record fields. Other lowerings that read a field's type at parse time have t
 
 On `cf88ffb` (`2026-12-02-46`), two files. A module with a record, a method, a const and two functions: its two lines here, and the same as
 Python on 80 random sets of points. No finding.
+
+## The same tester's hundred and first round — 2026-12-02
+
+On `cf88ffb` (`2026-12-02-46`), source and output. A config reader: the lines it pasted here, and the same as Python on 150 random files,
+its own choices kept. No finding.

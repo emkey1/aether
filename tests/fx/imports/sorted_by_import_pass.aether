@@ -1,0 +1,21 @@
+// sorted_by on a record type of an imported module, without and with a method.
+use "lib";
+
+fn main() -> Void {
+    let ps: Plain[] = [new Plain { t: "b", n: 3 }, new Plain { t: "c", n: 1 }, new Plain { t: "a", n: 2 }];
+    loop p in sorted_by(ps, "n") {
+        fx { print(p.n, " "); }
+    }
+    loop p in sorted_by_desc(ps, "t") {
+        fx { print(p.n, " "); }
+    }
+    let ms: Meth[] = [new Meth { t: "b", n: 3 }, new Meth { t: "c", n: 1 }, new Meth { t: "a", n: 2 }];
+    loop m in sorted_by(ms, "n") {
+        fx { print(m.n, " "); }
+    }
+    loop m in sorted_by(ms, "t") {
+        fx { print(m.n, " "); }
+    }
+    fx { println(""); }
+    ret;
+}

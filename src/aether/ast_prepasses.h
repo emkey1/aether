@@ -48,6 +48,14 @@ typedef void (*AetherImportTypeSink)(void *ctx, const char *name,
 void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
                                    AetherImportTypeSink sink, void *ctx);
 
+/* Sink for aetherAstCollectImportedRecordFields: called once per field of each
+ * `export type` of an imported module, with the field's place counted from 1,
+ * and once with a NULL field for a type that has a method. */
+typedef void (*AetherImportFieldSink)(void *ctx, const char *typeName, const char *field,
+                                      const char *fieldType, int place);
+void aetherAstCollectImportedRecordFields(const char *mainSource, const char *path,
+                                          AetherImportFieldSink sink, void *ctx);
+
 /* Sink for aetherAstCollectImportedFunctionNames: called once per `export fn`
  * of an imported module, with the function's name and the module's name as the
  * `use` wrote it. The strings are valid only for the duration of the call. */

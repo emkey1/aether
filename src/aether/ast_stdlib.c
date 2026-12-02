@@ -246,6 +246,17 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     const char *ftype = p->fieldTypes ? bindingTableGet(p->fieldTypes, key, strlen(key)) : NULL;
     snprintf(key, sizeof(key), "%s.%s#slot", arrType, field);
     const char *slot = p->fieldTypes ? bindingTableGet(p->fieldTypes, key, strlen(key)) : NULL;
+    bool importedMethods = false;
+    if (p->fieldTypes && (!ftype || !slot)) {
+        /* A type of an imported module, `R` or `geo.R`. */
+        const char *bare = strrchr(arrType, '.') ? strrchr(arrType, '.') + 1 : arrType;
+        snprintf(key, sizeof(key), "use:%s.%s", bare, field);
+        ftype = bindingTableGet(p->fieldTypes, key, strlen(key));
+        snprintf(key, sizeof(key), "use:%s.%s#slot", bare, field);
+        slot = bindingTableGet(p->fieldTypes, key, strlen(key));
+        snprintf(key, sizeof(key), "use:%s#methods", bare);
+        importedMethods = bindingTableGet(p->fieldTypes, key, strlen(key)) != NULL;
+    }
     VarType vt = TYPE_UNKNOWN;
     const char *reaName = NULL;
     bool scalarElem = mapAetherType(arrType, strlen(arrType), &reaName, &vt);
@@ -272,7 +283,7 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     }
     /* A type with methods has a hidden field before the declared ones; without
      * this the field before the named one was the sort key. */
-    long place = strtol(slot, NULL, 10) + (aetherAstTypeHasMethods(arrType) ? 1 : 0);
+    long place = strtol(slot, NULL, 10) + (importedMethods || aetherAstTypeHasMethods(arrType) ? 1 : 0);
     free(arrType);
     AST *slotNode = aetherBuildIntConst(place, line);
     if (!slotNode) return false;

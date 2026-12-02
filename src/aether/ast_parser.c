@@ -11372,6 +11372,25 @@ static void aetherImportTypeSink(void *ctxv, const char *name, const char *aethe
     }
 }
 
+/* The fields of an imported record type, under keys of their own ("use:R.f",
+ * "use:R.f#slot", "use:R#methods"): only sorted_by reads them. */
+static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *field,
+                                  const char *fieldType, int place) {
+    AetherBindingTable *fieldTypes = (AetherBindingTable *)ctxv;
+    char key[256], val[16];
+    if (!fieldTypes || !typeName) return;
+    if (!field) {
+        snprintf(key, sizeof(key), "use:%s#methods", typeName);
+        bindingTableSet(fieldTypes, key, "1");
+        return;
+    }
+    snprintf(key, sizeof(key), "use:%s.%s", typeName, field);
+    bindingTableSet(fieldTypes, key, fieldType);
+    snprintf(key, sizeof(key), "use:%s.%s#slot", typeName, field);
+    snprintf(val, sizeof(val), "%d", place);
+    bindingTableSet(fieldTypes, key, val);
+}
+
 /* The TOON Bool accessors (toon_get_bool[_or], toon_bool_value,
  * toon_null_value, toon_has_key, toon_has_at) lower in the builtin pre-pass to
  * Yyjson* backends that return an Int 1/0, so they printed 1/0 when passed to
@@ -11659,6 +11678,7 @@ AST *parseAetherAst(const char *rawSource) {
     {
         AetherImportSinkCtx sinkCtx = { &bindings, &funcReturns };
         aetherAstCollectImportedTypes(rawSource, sourcePath, aetherImportTypeSink, &sinkCtx);
+        aetherAstCollectImportedRecordFields(rawSource, sourcePath, aetherImportFieldSink, &fieldTypes);
     }
     /* The entry file's imported functions, for the near-name hints of
      * SCOPE-001 and BUILT-002 (`label(...)` with `labelScore` exported). A

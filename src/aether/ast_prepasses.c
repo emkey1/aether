@@ -3561,6 +3561,111 @@ void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *p
     }
 }
 
+/* Past a comment or a string literal that starts at `c`, or `c` itself. */
+static const char *skipCommentOrString(const char *c) {
+    if (c[0] == '/' && c[1] == '/') {
+        while (*c && *c != '\n') c++;
+    } else if (c[0] == '/' && c[1] == '*') {
+        c += 2;
+        while (*c && !(c[0] == '*' && c[1] == '/')) c++;
+        if (*c) c += 2;
+    } else if (*c == '"') {
+        c++;
+        while (*c && *c != '"' && *c != '\n') c += (*c == '\\' && c[1]) ? 2 : 1;
+        if (*c == '"') c++;
+    }
+    return c;
+}
+
+/* The fields of one type body, `c` just past its `{`. Returns past its `}`. */
+static const char *collectRecordFields(const char *c, const char *typeName, AetherImportFieldSink sink,
+                                       void *ctx) {
+    int depth = 1, place = 0;
+    bool atStart = true; /* where a field or a method can start */
+    while (*c && depth > 0) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            c = next;
+            continue;
+        }
+        if (*c == '{') depth++;
+        if (*c == '}') depth--;
+        if (depth == 1 && (*c == ';' || *c == '}')) {
+            atStart = true;
+            c++;
+            continue;
+        }
+        if (depth == 1 && atStart && (isalpha((unsigned char)*c) || *c == '_')) {
+            const char *ns = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            size_t len = (size_t)(c - ns);
+            const char *after = c;
+            while (isspace((unsigned char)*after)) after++;
+            if (len == 2 && strncmp(ns, "fn", 2) == 0) {
+                sink(ctx, typeName, NULL, NULL, 0);
+            } else if (*after == ':') {
+                const char *ts = after + 1;
+                while (isspace((unsigned char)*ts)) ts++;
+                const char *te = ts;
+                while (*te && *te != ';' && *te != '=' && *te != '}' && *te != '\n') te++;
+                char *field = trimmedCopy(ns, c);
+                char *type = trimmedCopy(ts, te);
+                place++;
+                if (field && type) sink(ctx, typeName, field, type, place);
+                free(field);
+                free(type);
+            }
+            atStart = false;
+            continue;
+        }
+        c++;
+    }
+    return c;
+}
+
+void aetherAstCollectImportedRecordFields(const char *mainSource, const char *path,
+                                          AetherImportFieldSink sink, void *ctx) {
+    if (!mainSource || !sink) return;
+    const char *cursor = mainSource;
+    while (*cursor) {
+        const char *lineEnd = cursor;
+        while (*lineEnd && *lineEnd != '\n') lineEnd++;
+        const char *body = skipSpacesInRange(cursor, lineEnd);
+        if (startsWithWord(body, lineEnd, "use")) {
+            char *importPath = extractUsePathLiteral(body, lineEnd);
+            char *resolved = NULL;
+            char *moduleSource = importPath ? readUsedModuleSource(path, importPath, &resolved) : NULL;
+            for (const char *c = moduleSource; c && *c;) {
+                const char *next = skipCommentOrString(c);
+                if (next != c) {
+                    c = next;
+                    continue;
+                }
+                bool wordStart = c == moduleSource || !(isalnum((unsigned char)c[-1]) || c[-1] == '_');
+                if (!wordStart || strncmp(c, "export", 6) != 0 || !isspace((unsigned char)c[6])) {
+                    c++;
+                    continue;
+                }
+                c += 6;
+                while (isspace((unsigned char)*c)) c++;
+                if (strncmp(c, "type", 4) != 0 || !isspace((unsigned char)c[4])) continue;
+                c += 4;
+                while (isspace((unsigned char)*c)) c++;
+                const char *ns = c;
+                while (isalnum((unsigned char)*c) || *c == '_') c++;
+                char *typeName = trimmedCopy(ns, c);
+                while (isspace((unsigned char)*c)) c++;
+                if (typeName && *c == '{') c = collectRecordFields(c + 1, typeName, sink, ctx);
+                free(typeName);
+            }
+            free(moduleSource);
+            free(resolved);
+            free(importPath);
+        }
+        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
+    }
+}
+
 void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
                                       AetherImportTypeSink sink, void *ctx) {
     if (!mainSource || !sink) {
