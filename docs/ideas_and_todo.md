@@ -5543,3 +5543,11 @@ words. All 82 lines matched a Python one that builds every edit. No finding.
 On `c8ec431` (`2026-12-02-35`), its spell checker ran after two refusals for its own slips (SYN-001 for a name with `é`, FIELD-003
 for a list as a field's default; both correct). Eight of nine lines matched; the ninth was its own expectation, which had
 missed `catt` to `cats`. No finding.
+
+## The same tester's sixty-third round — 2026-12-02
+
+Pictures made of text. The tester compiled its program and did not run it, so one was run here on `c8ec431` (`2026-12-02-35`):
+150 made-up pictures turned, mirrored, filled and counted, with `é`, emoji and Chinese. Every line matched a Python one except
+those that compare an empty list: `t4 == p` was false for two empty lists. That is `W5-08`, open since 1.0 (an empty list from a
+slice, a call or a fill is not equal to `[]`). It is silently wrong, so it needs the owner's word and a count first (L6, Q10).
+The tester asked why `let a: Int = 4 / 2;` has no message: it is the same on 1.0, documented, and already on the owner's list.
