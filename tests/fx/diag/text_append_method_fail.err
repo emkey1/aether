@@ -1,0 +1,3 @@
+[SCOPE-001]
+join texts with `s = s + t;`
+!Built-in procedure

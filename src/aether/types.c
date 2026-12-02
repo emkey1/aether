@@ -2412,7 +2412,21 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
             case TOKEN_MOD: op = "%"; break;
             default: return 0;
         }
-        if (e->token->type == TOKEN_PLUS && (isTextual(l) || isTextual(r))) return 0;
+        if (e->token->type == TOKEN_PLUS && (isTextual(l) || isTextual(r))) {
+            /* `"xs = " + xs` joined the list's place in memory, "ARRAY(dims:1,
+             * ...)". It ran on 1.0, so it is a warning (D75). */
+            AetherType other = isTextual(l) ? r : l;
+            if (other.kind == AETHER_T_ARRAY || other.kind == AETHER_T_RECORD) {
+                snprintf(detail, sizeof(detail), other.kind == AETHER_T_ARRAY
+                         ? "a list joined to a Text gives its place in memory, not its values: join them "
+                           "with `join(ts, \", \")` (a Text[]) or a loop."
+                         : "a record joined to a Text gives its inside layout: join its fields, "
+                           "`\"n = \" + p.n`.");
+                int at = nodeLine(e);
+                aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1, detail, 0);
+            }
+            return 0;
+        }
         if (l.kind != AETHER_T_BOOL && r.kind != AETHER_T_BOOL) return 0;
         snprintf(detail, sizeof(detail),
                  "`%s` needs numbers, but an operand is Bool: to count a Bool, use "

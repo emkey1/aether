@@ -1,0 +1,3 @@
+warning: [TYPE-001]
+a list joined to a Text gives its place in memory
+a record joined to a Text gives its inside layout

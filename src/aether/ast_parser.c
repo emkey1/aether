@@ -1484,6 +1484,11 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         {"xor", "`xor` is an operator, not a function: write `a ^ b` (or `a xor b`)."},
     };
     const char *hint = NULL;
+    if (p->current.start && *p->current.start == '`')
+        hint = "a text is written in `\"` quotes, on one line.";
+    else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
+             p->exprAfterOpAt == p->current.start && strncmp(p->exprAfterOpText, "..", 2) == 0)
+        hint = "`a..b` leaves out b; to include it, write `a..b + 1`.";
     for (size_t i = 0; p->current.start && i < sizeof(kOperatorWords) / sizeof(kOperatorWords[0]); i++) {
         size_t n = strlen(kOperatorWords[i].word);
         if ((size_t)p->current.length == n && strncmp(p->current.start, kOperatorWords[i].word, n) == 0) {
@@ -5198,9 +5203,11 @@ AST *parseExpr(AetherParser *p) {
         if (op.type == REA_TOKEN_PLUS_EQUAL && aetherPureTarget(left)) {
             char *leftType = inferLetTypeName(p, left);
             bool isList = leftType && aetherTypeNameIsArray(leftType);
+            bool leftKnown = leftType != NULL;
             free(leftType);
-            /* A record's field has no type here: a list on the right says it. */
-            if (!isList) {
+            /* A record's field has no type here: a list on the right says it.
+             * A Text on the left is not a list: `t += xs` stays as it was. */
+            if (!isList && !leftKnown) {
                 char *rightType = value->type == AST_ARRAY_LITERAL ? NULL : inferLetTypeName(p, value);
                 isList = value->type == AST_ARRAY_LITERAL || (rightType && aetherTypeNameIsArray(rightType));
                 free(rightType);
@@ -6914,6 +6921,32 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         return false;
     if (aetherReportDoubleColon(p)) return true;
     if (aetherReportArrowField(p)) return true;
+    /* Comments and texts in another language's form. */
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 1 && p->current.start) {
+        const char *detail = NULL, *hint = NULL;
+        if (*p->prevStart == '#') {
+            detail = "`#` does not start a comment.";
+            hint = "write `// ...`.";
+        } else if (*p->current.start == '"' && strchr("rRbBuU", *p->prevStart)) {
+            detail = "Aether has no letter before a text's quote.";
+            hint = "write the text in plain quotes; `\\\\` is one backslash.";
+        } else if (*p->current.start == '"' && *p->prevStart == '.') {
+            detail = "`.` does not join texts.";
+            hint = "join them with `+`.";
+        }
+        if (detail) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+            p->hadError = true;
+            return true;
+        }
+    }
+    if (p->current.start && strncmp(p->current.start, "..", 2) == 0 && p->current.line == p->prevLine &&
+        p->prevStart && (*p->prevStart == '"' || *p->prevStart == '\'')) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`..` does not join texts.",
+                                     "join them with `+`.");
+        p->hadError = true;
+        return true;
+    }
     if (p->current.start && (strncmp(p->current.start, "++", 2) == 0 || strncmp(p->current.start, "--", 2) == 0) &&
         p->current.line == p->prevLine && p->prevLength > 0 && p->prevLength < 50 && p->prevStart &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_') &&
@@ -7548,8 +7581,14 @@ AST *parseBlock(AetherParser *p) {
              * here used to truncate the rest of the block; make it a hard
              * SYN-001 instead. */
             if (!p->hadError) {
+                const char *at = p->current.start ? p->current.start : "";
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                        "unexpected token in block; expected a statement.", NULL);
+                        "unexpected token in block; expected a statement.",
+                        strncmp(at, "--", 2) == 0 && isspace((unsigned char)at[2])
+                            ? "a comment starts with `//`."
+                        : strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0
+                            ? "Aether has no `++` or `--`: write `x += 1;` or `x -= 1;`."
+                            : NULL);
                 p->hadError = true;
             }
             break;

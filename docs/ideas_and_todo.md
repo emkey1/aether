@@ -5446,3 +5446,14 @@ registry). Not done: `0..=2`, which D7 also accepts and which is still SYN-001, 
 
 `xs + 4`, `xs - [1]` and `xs * 2` stopped at run time with the uncoded "Operands must be numbers": **closed** in
 `2026-12-02-29` (pscal-core `acec894`).
+
+## The same tester's fifty-first round — 2026-12-02
+
+On `569bc54` (`2026-12-02-28`), text, one mistake at a time. The tester ran 11 probes with no crash, freeze or wrong line; 87
+were then run here on 1.01 and on `2e80168` (`2026-12-02-29`). Single quotes are in the spec, and so is `"a" "b"`, which joins
+the two texts; `"""abc"""` is that rule too. Fixed in `2026-12-02-30`: the confusing errors, a warning for a list or a record
+joined to a Text, and a slip of `2026-12-02-28` (`t += xs` refused).
+
+**Open, engine:** `"a" & "b"` stops with the uncoded "IF condition must be a Boolean or numeric value".
+**Open, owner:** `println(p)` of a whole record printed `POINTER(...)` on 1.01 and is TYPE-001 on `1.02-dev`. It was silently
+wrong, so D75 allows the refusal with a decision row, and there is none.

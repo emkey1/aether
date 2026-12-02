@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let s: Text = "abc";
+    let t: Text = s[1..3];
+    -- a comment
+    fx { println(t, " ", length(s)); }
+    ret;
+}

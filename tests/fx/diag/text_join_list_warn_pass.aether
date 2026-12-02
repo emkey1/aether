@@ -1,0 +1,17 @@
+// A list or a record joined to a Text ran on 1.0, so it is a warning. Its
+// output holds a place in memory, so only lengths are printed here.
+type P {
+    n: Int;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let p: P = new P { n: 3 };
+    let s: Text = "s=";
+    s += xs;
+    fx {
+        println(length("xs " + xs) > 3, " ", length("p " + p) > 2, " ", length(s) > 2);
+        println("a" "b", " ", length(["a" "b", "c"]));
+    }
+    ret;
+}

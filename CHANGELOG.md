@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-30
+
+Front end only, on `1.02-dev`; not a release.
+
+- **`t += xs` with a Text on the left and a list on the right compiles
+  again.** It ran on 1.0, and `2026-12-02-28` refused it by mistake.
+- **New warning, TYPE-001:** a list or a record joined to a Text with `+`. It
+  gives a place in memory, such as `ARRAY(dims:1, ...)`, not the values, on
+  1.0 as well. What runs does not change
+  (`tests/fx/diag/text_join_list_warn_pass`).
+- **Mistakes with text have plainer errors:** `# comment`, `-- comment`,
+  `r"abc"`, `"a" . "b"`, `"a" .. "b"`, backticks, `s[0..=1]`, `s.append(t)`,
+  `s.is_empty()`, `s.charAt(1)`, `string(4)` and `sprintf(...)`.
+- The fixtures are `tests/fx/diag/text_*`.
+
 ## 2026-12-02-29
 
 pscal-core pin on `1.02-dev`; not a release. The same programs stop in the

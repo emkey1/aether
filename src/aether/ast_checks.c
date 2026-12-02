@@ -292,8 +292,13 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (isText) {
         if (strstr(" startswith starts_with hasprefix ", key)) return "write `starts_with(s, p)`";
         if (strstr(" endswith ends_with hassuffix ", key)) return "write `ends_with(s, p)`";
-        if (strstr(" lower tolower tolowercase lowercase downcase ", key)) return "write `lower(s)`";
-        if (strstr(" upper toupper touppercase uppercase upcase ", key)) return "write `upper(s)`";
+        if (strstr(" lower tolower to_lower tolowercase lowercase downcase ", key)) return "write `lower(s)`";
+        if (strstr(" upper toupper to_upper touppercase uppercase upcase ", key)) return "write `upper(s)`";
+        if (strstr(" append push add concat insert ", key)) return "join texts with `s = s + t;`";
+        if (strstr(" chars tochararray letters iter ", key))
+            return "loop over it, `loop c in s { ... }`, or read one character, `s[i]`";
+        if (strstr(" charat char_at at get ", key)) return "write `s[i]`; the first character is `s[0]`";
+        if (strstr(" isempty is_empty empty ", key)) return "write `s == \"\"`";
         if (strstr(" capitalize ", key)) return "write `upper(s[..1]) + s[1..]`";
         /* D67: the character classes are functions, as upper(s) is. */
         if (strstr(" isdigit is_digit isnumeric is_numeric isdecimal ", key))
@@ -326,6 +331,8 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (strstr(" tofloat toreal parsefloat todouble ", key)) return "write `parse_float(t)`";
     if (strstr(" size ", key) && (isArray || isText))
         return isText ? "write `length(s)`" : "write `length(xs)`";
+    if (isArray && strstr(" isempty is_empty empty ", key)) return "write `length(xs) == 0`";
+    if (isArray && strstr(" at get ", key)) return "write `xs[i]`; the first one is `xs[0]`";
     if (isArray) {
         for (int i = 0; arrayTable[i].names; i++) {
             if (strstr(arrayTable[i].names, key)) return arrayTable[i].hint;

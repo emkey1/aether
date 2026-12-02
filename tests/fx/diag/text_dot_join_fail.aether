@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let s: Text = "abc";
+    let t: Text = "a" . "b";
+    fx { println(t, " ", length(s)); }
+    ret;
+}
