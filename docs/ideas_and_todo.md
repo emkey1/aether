@@ -5008,6 +5008,10 @@ is outside the supported range." Each now has a code and a hint: INT-RANGE, AETH
 
 - A stepped range loop whose next counter value passes the Int limit stops with INT-OVERFLOW instead of ending:
   `loop i in m - 5..m step 4` with `m` the largest Int runs once and stops (it should run twice). A step of 1 is fine.
+  A guard before the increment (`if i > MAX - STEP { break; }`, which cannot overflow) fixes it, but it made a
+  tight `loop i in 0..n step 2` 25% slower (1.45 s against 1.16 s for 20 million passes), a cost every stepped loop
+  would pay for a case only reachable near 2^63, so it was not shipped. A saturating add for the counter in the
+  engine would fix it at no cost: a counter held at the limit fails the bound test either way.
 - Real edge results follow IEEE except `sqrt` and `ln`, which stop: `log10(0.0)` is `-inf`, `log10(-1.0)` and
   `arcsin(2.0)` are `nan`, `exp(1000.0)`, `pow(10, 400)` and `cotan(0.0)` are `inf`. Whether the rest should stop too
   is the owner's call.
