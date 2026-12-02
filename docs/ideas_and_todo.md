@@ -4908,3 +4908,20 @@ must be a file variable." It is a removed spelling with the hint `length(read_fi
 and compiles with no word; the tester lost two run windows to it. When the condition reads only scalar locals that
 the body never assigns, the loop cannot end, so a warning is safe. It needs a new code in all three guides, with a
 paired cut in the medium guide, so it is the owner's call.
+
+## The same tester's twenty-second round — 2026-12-02
+
+On `13ad120` (`2026-12-02-4`), ten programs over modules and `par` by shape, with no wrong value. A `@pure` export
+calling private helpers works; an exported `const` in another module's `@pre` works, and a failing one quotes it
+(`n >= 0 && n <= Cfg.LIMIT`); a local named like an imported const is NAME-001. A method as a `par` branch target and
+nested `par` through two function levels give exact sums, two branches writing different fields of one record are
+PAR-001, and a record reaching two outer branches through a nested `par` is caught at the outer line. A missing module
+is the IMP-001 warning, and the program still runs, as documented.
+
+### A `use` cycle adds a false "not exported" line — *fixed 2026-12-02-5*
+
+Two modules that use each other and call each other qualified: beside the cycle's IMP-001 came "L6: 'twice' is not
+exported from module 'ModA'.", uncoded and false (a module still loading has no exports registered yet). Checking it
+showed the same line uncoded for a real missing export (`code: null`, no file). rea now prints nothing more for a
+module in a cycle, and under Aether reports a missing export as SCOPE-001 with the module's exports in the hint
+(`tests/fx/imports/use_cycle_qualified_fail`, `not_exported_fail`).

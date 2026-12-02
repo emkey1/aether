@@ -1,0 +1,10 @@
+// `Mod.member` naming nothing the module exports printed a bare
+// "L5: 'nothere' is not exported from module 'ExportsTwice'.", with no file and
+// no code (`code: null` under --diagnostics-json; a model tester, 2026-12-02).
+// It is SCOPE-001 with the module's exports in the hint.
+use "exports_twice";
+
+fn main() -> Void {
+    fx { println(ExportsTwice.twice(2), " ", ExportsTwice.nothere(1)); }
+    ret;
+}

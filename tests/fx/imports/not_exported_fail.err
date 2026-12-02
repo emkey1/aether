@@ -1,0 +1,2 @@
+not_exported_fail.aether:8: [SCOPE-001] 'nothere' is not exported from module 'ExportsTwice'.
+hint: module 'ExportsTwice' exports twice, LIMIT; names must match exactly.

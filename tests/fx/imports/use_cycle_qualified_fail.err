@@ -1,0 +1,2 @@
+[IMP-001] module 'cycle_left' uses itself, directly or through another module
+!is not exported from module

@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-5
+
+Diagnostics on `1.02-dev` (rea `764dd56`); not a release. From the model
+tester's twenty-second round (modules and `par` by shape, with no wrong value).
+
+- **A module member that is not exported is SCOPE-001,** with its file, line
+  and the module's exports in the hint. `ModA.nothere(1)` printed a bare
+  "L3: 'nothere' is not exported from module 'ModA'.", `code: null` under
+  `--diagnostics-json` (`tests/fx/imports/not_exported_fail`).
+- **A `use` cycle reports only its IMP-001.** A qualified call into a module
+  still loading drew a false, uncoded "is not exported" beside it
+  (`tests/fx/imports/use_cycle_qualified_fail`).
+
 ## 2026-12-02-4
 
 Front-end diagnostics on `1.02-dev`; not a release. From the model tester's

@@ -191,6 +191,11 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
     if (strstr(detail, "ambiguous reference to '")) {
         return "NAME-001";
     }
+    /* rea's "'x' is not exported from module 'M'." for `M.x(...)`: a name not
+     * in scope through that module (a model tester, 2026-12-02). */
+    if (strstr(detail, "is not exported from module '")) {
+        return "SCOPE-001";
+    }
     /* TOON handle-kind / helper-argument misuse. The argument-position patterns
      * are anchored on the toon_ helper name ("call to 'toon_...") so an
      * unrelated message that merely mentions "first argument" is not swallowed

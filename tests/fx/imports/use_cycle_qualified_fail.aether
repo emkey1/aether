@@ -1,0 +1,10 @@
+// Two modules that use each other and call each other qualified: the cycle's
+// IMP-001 came with a false, uncoded "'right' is not exported from module
+// 'CycleRight'.", since a module still loading has no exports registered yet
+// (a model tester, 2026-12-02). Only the IMP-001 is printed.
+use "cycle_left";
+
+fn main() -> Void {
+    fx { println(CycleLeft.left(3)); }
+    ret;
+}
