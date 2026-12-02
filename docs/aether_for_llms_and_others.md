@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-02-5*
+*Guide version: 2026-12-02-6*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -1538,9 +1538,10 @@ A key written twice in one object reads as its first value, at any depth, and
 
 There is no JSON writer: TOON only reads, and no builtin encodes a value as
 JSON (`json_encode`, `toon_write` and `to_json` do not exist). Build JSON
-output as `Text`, escaping in each value `\` as `\\` (first), `"` as `\"`, and
-line breaks and tabs as `\n`, `\r`, `\t`: JSON allows no raw control character
-in a string, and `toon_parse` rejects one.
+output as `Text`, escaping in each value `\` as `\\` (first), `"` as `\"`,
+line breaks and tabs as `\n`, `\r`, `\t`, and any other character below a space
+(`ord(c) < 32`) as `\u00` and two hex digits, or dropping it: JSON allows no raw
+control character in a string, and `toon_parse` rejects one.
 
 ### Root shape rule (ROOT-001)
 

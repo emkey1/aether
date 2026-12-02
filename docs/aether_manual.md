@@ -2310,7 +2310,9 @@ true
 ```
 
 Reading your output back with `toon_parse`, as the last lines do, is a cheap
-check that it is valid JSON.
+check that it is valid JSON. Another character below a space (`ord(c) < 32`)
+needs `\u00` and two hex digits, or dropping, if your data can hold one: the
+helper above lets it through, and `toon_parse` would reject the result.
 
 ---
 

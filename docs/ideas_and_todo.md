@@ -5193,3 +5193,9 @@ The full guide said to build JSON output as Text "escaping `"` and `\` in each v
 example did only that, so a value holding a line break or a tab came out as invalid JSON, which `toon_parse` rejects.
 Both now escape `\n`, `\r` and `\t` too, backslash first; the manual's example embeds a line break and reads it back.
 The medium and small guides still have no rule for writing JSON at all (the paired-cut entry above, open).
+
+The tester then predicted the rest: a control character other than a line break or a tab still passes through. A round
+trip here (a payload with `\u0001`, the new helper, `toon_parse` of its output) stopped with "unexpected control
+character in string", so the full guide (`2026-12-02-6`) and the manual add: a character below a space is written as
+`\u00` and two hex digits, or dropped. The same run read `toon_get_text(root, "a.b")` as the path `a` then `b`, never
+the literal key `"a.b"`, which the full guide documents ("A key that itself contains a dot cannot be read").
