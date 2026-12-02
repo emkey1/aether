@@ -5324,3 +5324,9 @@ Its turn ended before a program ran, so the date program it was asked for was ru
 leap years, days in February, days of the week, days between dates, 1,000 days added and taken away, and `h:mm:ss` with
 leading zeros. Every line matched Python, and 100,000 dates turned into day counts and back were unchanged. No wrong
 value.
+
+## The same tester's fortieth round — 2026-12-02
+
+On `4cdde5e` (`2026-12-02-22`), a tokenizer, recursive-descent parser and calculator: five expressions gave the values
+worked out by hand, and four bad inputs (`2 +`, `(1`, `1 / 0`, an empty Text) were reported without stopping. No wrong
+value. Asked to run the program before the version check and the notes, it finished inside its turn.
