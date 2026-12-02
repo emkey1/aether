@@ -5199,3 +5199,15 @@ trip here (a payload with `\u0001`, the new helper, `toon_parse` of its output) 
 character in string", so the full guide (`2026-12-02-6`) and the manual add: a character below a space is written as
 `\u00` and two hex digits, or dropped. The same run read `toon_get_text(root, "a.b")` as the path `a` then `b`, never
 the literal key `"a.b"`, which the full guide documents ("A key that itself contains a dot cannot be read").
+
+## The same tester's thirty-first round — 2026-12-02
+
+On `3df4562` (`2026-12-02-16`, full guide `2026-12-02-6`), realistic programs of the kind a benchmark asks for, one per
+turn, with no wrong value. A CSV of orders held in a Text (quoted fields with commas and doubled quotes, a blank line,
+a malformed row caught by `try_parse_real`) into per-customer totals in a map, a `sorted_by_desc` report as a
+fixed-width table, and a grand total that agrees by two routes. A log summary (counts by level and by hour, the top
+three messages, three tied at the same count): `sorted_by_desc` kept the ties in first-appearance order, so the report
+is deterministic with no second key. The third program, a TOON aggregation, was run here instead: missing, null and
+wrong-typed fields (`"qty": "3"`) take the `_or` fallbacks, a JSON integer price reads as a Real, dotted paths and a
+missing nested key read right. An algorithm battery here (a grid BFS, an LCS over non-ASCII text, Life with wrap-around,
+coin change, a sieve to 100,000) matched a Python reference in 0.05 s.
