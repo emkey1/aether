@@ -1,0 +1,19 @@
+// Two parameters of one name ran on 1.0, so it is a warning. Words of other
+// languages are still good names.
+fn same(a: Int, a: Int) -> Int {
+    ret a;
+}
+
+fn fun(x: Int) -> Int {
+    ret x + 1;
+}
+
+fn main() -> Void {
+    let static: Int = 2;
+    let string: Text = "s";
+    let pub: Int = 5;
+    static = static + fun(3);
+    pub += 1;
+    fx { println(same(3, 4), " ", static, " ", string, " ", pub); }
+    ret;
+}

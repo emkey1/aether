@@ -5431,8 +5431,8 @@ Two findings need no change. `P { ... }` with no `new` is an intended form: a co
 with no `;` is accepted and works; the guide says to write the `;`, and nothing says whether leaving it out is meant to work.
 
 Four stops at run time had no code (`a[0]` on a number, `p["n"]` on a record, a Text key on a list or a Text, and
-`new P(3, "x")`): **closed** in `2026-12-02-29`. **Open, rea:** reading a missing field says "class" and does not list the
-fields, as `new` does. **Open, owner:**
+`new P(3, "x")`): **closed** in `2026-12-02-29`. Reading a missing field said "class" and did not list the fields, as `new`
+does: **closed** in `2026-12-02-31` (rea `abf3eff`). **Open, owner:**
 `type Text { ... }` is accepted and hides the built-in name; a warning would be additive.
 
 ## The same tester's fiftieth round — 2026-12-02
@@ -5457,3 +5457,10 @@ joined to a Text, and a slip of `2026-12-02-28` (`t += xs` refused).
 **Open, engine:** `"a" & "b"` stops with the uncoded "IF condition must be a Boolean or numeric value".
 **Open, owner:** `println(p)` of a whole record printed `POINTER(...)` on 1.01 and is TYPE-001 on `1.02-dev`. It was silently
 wrong, so D75 allows the refusal with a decision row, and there is none.
+
+## The same tester's fifty-second round — 2026-12-02
+
+On `84c194e` (`2026-12-02-30`), functions, one mistake at a time: ten probes, all ten refused at the right line, with no
+crash, freeze or wrong program that runs. Its finding: a call with the wrong number of values had no code and no hint. 70 such
+mistakes were then run here on 1.01 and on `84c194e`; nothing was worse than on 1.01. Fixed in `2026-12-02-31`: that error, the
+confusing ones beside it, and a warning for two parameters of one name.

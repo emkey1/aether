@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-31
+
+rea pin on `1.02-dev`; not a release. Every program that compiled before
+still compiles and runs the same.
+
+- **A call with the wrong number of values is TYPE-001** and says how many the
+  function takes, their names, and how many the call gives. It had no code
+  (`tests/fx/diag/call_few_fail`, `call_many_fail`).
+- **Reading a field that a record does not have lists the fields it has**, and
+  says "type", not "class" (`tests/fx/diag/field_read_unknown_fail`).
+- **Mistakes in a function have plainer errors:** a parameter with no type or
+  with the type first, `mut a`, a default value, `...b`, `<T>`, named values
+  in a call, `=>`, a body after `:` or `=`, `-> Int, Int`, a function written
+  as a value, and `pub`, `static`, `async`, `fun` or `int` in front.
+- **New warning, NAME-001:** two parameters of one name. The last value won
+  without a word, on 1.0 as well (`tests/fx/diag/param_twice_warn_pass`).
+
 ## 2026-12-02-30
 
 Front end only, on `1.02-dev`; not a release.

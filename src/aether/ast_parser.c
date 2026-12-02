@@ -1484,7 +1484,10 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         {"xor", "`xor` is an operator, not a function: write `a ^ b` (or `a xor b`)."},
     };
     const char *hint = NULL;
-    if (p->current.start && *p->current.start == '`')
+    if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
+        p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=')
+        hint = "Aether has no `=>` functions: declare one with `fn name(a: Int) -> Int { ... }`.";
+    else if (p->current.start && *p->current.start == '`')
         hint = "a text is written in `\"` quotes, on one line.";
     else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
              p->exprAfterOpAt == p->current.start && strncmp(p->exprAfterOpText, "..", 2) == 0)
@@ -2815,7 +2818,9 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
         char msg[96];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
-                             isAetherKeyword(&p->current, "in")
+                             p->current.type == REA_TOKEN_COLON
+                                 ? "Aether has no named values in a call: give them in order, without names."
+                             : isAetherKeyword(&p->current, "in")
                                  ? "Aether has no `in` test: write `contains(xs, v)`, or `has(m, key)` for a map."
                                  : NULL);
         p->hadError = true;
@@ -4006,6 +4011,15 @@ static AST *parsePrimary(AetherParser *p) {
     /* new T(...) / new T { ... } object construction. */
     if (p->current.type == REA_TOKEN_NEW || isAetherKeyword(&p->current, "new")) {
         return parseNew(p);
+    }
+    /* `let f = fn(a: Int) -> Int { ... };`: a function written as a value. */
+    if (isAetherKeyword(&p->current, "fn") && !p->hadError && !p->forwardScan &&
+        aetherPeekToken(p).type == REA_TOKEN_LEFT_PAREN) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "nested-fn",
+                "a function cannot be written as a value.",
+                "declare it with a name, `fn name(a: Int) -> Int { ... }`, and call it by that name.");
+        p->hadError = true;
+        return NULL;
     }
     /* Unary minus */
     if (p->current.type == REA_TOKEN_MINUS) {
@@ -6792,6 +6806,16 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "def",       "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "func",      "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "function",  "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
+        { "fun",       "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", false },
+        { "pub",       "write `fn` alone; a module shares a function with `export fn`.", false },
+        { "public",    "write `fn` alone; a module shares a function with `export fn`.", false },
+        { "private",   "write `fn` alone; a module's function is private unless it says `export fn`.", false },
+        { "static",    "write `fn` or `let` alone.", false },
+        { "async",     "write `fn` alone; work at the same time is written `par { ... }`.", false },
+        { "int",       "a variable is `let n: Int = 0;` and a function is `fn name(a: Int) -> Int { ... }`.", false },
+        { "float",     "a variable is `let x: Real = 0.0;` and a function is `fn name(a: Real) -> Real { ... }`.", false },
+        { "string",    "a variable is `let t: Text = \"\";` and a function is `fn name(t: Text) -> Text { ... }`.", false },
+        { "void",      "a function is `fn name() -> Void { ... }`.", false },
         { "class",     "records are `type Name { field: Type; fn method() -> T { ... } }`; there is no class keyword.", true },
         { "struct",    "records are `type Name { field: Type; }`; there is no struct keyword.", true },
         { "interface", "there are no interfaces or traits; use a `type` with methods.", true },
@@ -8258,7 +8282,9 @@ static AST *parseFnDecl(AetherParser *p) {
 
     if (p->current.type != REA_TOKEN_LEFT_PAREN) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '(' after function name.", NULL);
+                "expected '(' after function name.",
+                p->current.start && *p->current.start == '<'
+                    ? "Aether has no `<T>` functions: write one function for each type." : NULL);
         p->hadError = true;
         freeToken(nameTok);
         return NULL;
@@ -8320,7 +8346,9 @@ static AST *parseFnDecl(AetherParser *p) {
         }
         if (!aetherTokenIsIdentifierLike(&p->current)) {
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "expected parameter name.", NULL);
+                    "expected parameter name.",
+                    p->current.start && strncmp(p->current.start, "..", 2) == 0
+                        ? "Aether has no `...` parameters: take a list, `xs: Int[]`." : NULL);
             p->hadError = true;
             break;
         }
@@ -8329,8 +8357,21 @@ static AST *parseFnDecl(AetherParser *p) {
         aetherAdvance(p); /* consume param name */
 
         if (p->current.type != REA_TOKEN_COLON) {
+            char hint[160];
+            const char *pn = paramNameTok->value ? paramNameTok->value : "name";
+            hint[0] = '\0';
+            if (aetherTokenIsIdentifierLike(&p->current)) {
+                int cn = p->current.length > 40 ? 40 : (int)p->current.length;
+                if (strcmp(pn, "let") == 0 || strcmp(pn, "mut") == 0 || strcmp(pn, "var") == 0 ||
+                    strcmp(pn, "const") == 0 || strcmp(pn, "ref") == 0)
+                    snprintf(hint, sizeof(hint), "a parameter has no `%s`: write `%.*s: Type`.", pn, cn, p->current.start);
+                else
+                    snprintf(hint, sizeof(hint), "the name comes first: `%.*s: %.40s`.", cn, p->current.start, pn);
+            } else if (p->current.type == REA_TOKEN_COMMA || p->current.type == REA_TOKEN_RIGHT_PAREN) {
+                snprintf(hint, sizeof(hint), "each parameter has its own type: `%.40s: Int`.", pn);
+            }
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "expected ':' after parameter name.", NULL);
+                    "expected ':' after parameter name.", hint[0] ? hint : NULL);
             p->hadError = true;
             freeToken(paramNameTok);
             break;
@@ -8357,6 +8398,21 @@ static AST *parseFnDecl(AetherParser *p) {
         if (paramNameTok->value && pAetherType) {
             bindingTableSet(p->bindings, paramNameTok->value, pAetherType);
         }
+        /* `fn f(a: Int, a: Int)`: both are the same name, and the last value won
+         * without a word. It ran on 1.0, so it is a warning (D75). */
+        for (int i = 0; !p->forwardScan && paramNameTok->value && i < params->child_count; i++) {
+            AST *seen = params->children[i];
+            if (!seen || seen->child_count < 1 || !seen->children[0] || !seen->children[0]->token ||
+                !seen->children[0]->token->value ||
+                strcmp(seen->children[0]->token->value, paramNameTok->value) != 0)
+                continue;
+            char twice[160];
+            snprintf(twice, sizeof(twice), "two parameters are named '%.60s': rename one of them.",
+                     paramNameTok->value);
+            aetherSemanticReportCoded("NAME-001", "redeclaration", paramNameTok->line > 0 ? paramNameTok->line : fnLine,
+                                      twice, 0);
+            break;
+        }
         if (!sawAnyParam) {
             sawAnyParam = true;
             firstParamName = paramNameTok->value ? strdup(paramNameTok->value) : NULL;
@@ -8382,8 +8438,17 @@ static AST *parseFnDecl(AetherParser *p) {
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
     } else if (!p->hadError) {
+        const char *hint = NULL;
+        if (p->current.type == REA_TOKEN_EQUAL)
+            hint = "Aether has no default values: give every value in the call.";
+        else if (p->current.type == REA_TOKEN_SEMICOLON)
+            hint = "separate parameters with `,`.";
+        else if (p->current.type == REA_TOKEN_QUESTION)
+            hint = "Aether has no optional types: `nil` stands for a record that is not set.";
+        else if (p->current.start && (*p->current.start == '&' || *p->current.start == '*'))
+            hint = "a parameter is a copy of its value: return the new value instead.";
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected ')' to close parameter list.", NULL);
+                "expected ')' to close parameter list.", hint);
         p->hadError = true;
     }
     /* A parameter-list error is the whole story: stop here. Carrying on used to
@@ -8478,6 +8543,9 @@ static AST *parseFnDecl(AetherParser *p) {
             snprintf(hint, sizeof(hint), "write `fn %s(...) -> %s { ... }`.",
                      nameTok && nameTok->value ? nameTok->value : "name", typeText);
             reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function", detail, hint);
+        } else if (p->current.start && strncmp(p->current.start, "=>", 2) == 0) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
+                             "a return type follows `->`, not `=>`.", "write `fn name(...) -> Int { ... }`.");
         } else {
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
                              "functions must declare an explicit return type.",
@@ -8554,6 +8622,18 @@ static AST *parseFnDecl(AetherParser *p) {
         } else {
             returnTypeNode = parseTypeWithArraySuffix(p, &vtype, &retTypeName);
         }
+    }
+    /* The body in another language's form; each was "unexpected token ':'; this
+     * construct could not be parsed". */
+    if (!p->hadError && !p->forwardScan &&
+        (p->current.type == REA_TOKEN_COLON || p->current.type == REA_TOKEN_EQUAL ||
+         p->current.type == REA_TOKEN_COMMA)) {
+        bool comma = p->current.type == REA_TOKEN_COMMA;
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                comma ? "a function returns one value." : "a function's body is written in braces.",
+                comma ? "to return two, write `-> (Int, Int)` and `ret (a, b);`."
+                      : "write `fn name(...) -> Int { ret ...; }`.");
+        p->hadError = true;
     }
 
     /* Record the (possibly-mangled) function/method name -> Aether return type

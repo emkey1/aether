@@ -1,0 +1,8 @@
+pub fn add(a: Int, b: Int) -> Int {
+    ret a + b;
+}
+
+fn main() -> Void {
+    fx { println(add(3, 4)); }
+    ret;
+}

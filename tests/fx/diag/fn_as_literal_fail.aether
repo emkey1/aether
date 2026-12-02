@@ -1,0 +1,8 @@
+fn add(a: Int, b: Int) -> Int {
+    ret a + b;
+}
+
+fn main() -> Void {
+    let f = fn(a: Int) -> Int { ret a; };
+    ret;
+}

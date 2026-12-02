@@ -250,6 +250,10 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
     if (strstr(detail, "Unknown field")) {
         return "FIELD-002";
     }
+    /* A call that does not fit the function it names (rea's report). */
+    if (strstr(detail, "Not enough arguments for '") || strstr(detail, "Too many arguments for '")) {
+        return "TYPE-001";
+    }
     if (strstr(detail, "fallthrough path with no return value")) {
         return "FLOW-001";
     }

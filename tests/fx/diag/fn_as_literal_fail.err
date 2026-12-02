@@ -1,0 +1,4 @@
+[FUNC-001]
+a function cannot be written as a value
+!SCOPE-001
+!close argument list
