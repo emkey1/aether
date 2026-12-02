@@ -5526,3 +5526,8 @@ TYPE-001, correct, with the fix in the message). No finding.
 On `c8ec431` (`2026-12-02-35`), the same program once more: it did not compile, for its own slip (the Bool of `try_parse_int`'s
 `(Int, Bool)` used as the number: TYPE-001 at each of the three lines, correct). It noted that the advice "to count a Bool, use
 `if b { 1 } else { 0 }`" is for another mistake. No finding.
+
+## The same tester's sixtieth round — 2026-12-02
+
+On `c8ec431` (`2026-12-02-35`), its bank statement reader ran: 13 of 15 lines matched the ones filed first, and the other two came
+from one slip in its own parser (a whole number read as cents). No finding. Four rounds in a row (57 to 60) have led to no fix.
