@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-7
+
+Front-end fix on `1.02-dev` (rea `63ed72e`); not a release.
+
+- **What compiles changes: a function may read a field of a record global
+  declared below it.** `fn get() -> Int { ret one.v; }` above `let one: R =
+  ...;` was "[SCOPE-001] identifier 'v' not in scope", while an Int or array
+  global declared below its readers already worked, as the guide says. rea
+  checked the field name as a variable while the global's type was not known
+  yet; the compiler resolves it, and an unknown field is still FIELD-002
+  (`tests/fx/basic/global_below_fn_pass`).
+
 ## 2026-12-02-6
 
 Engine fix and diagnostics on `1.02-dev` (pscal-core `3002b93`); not a release.

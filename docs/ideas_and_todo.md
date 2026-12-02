@@ -4951,9 +4951,11 @@ non-record/non-pointer type.", and `grid[1][0]` of a global `[[1, 2], [3, 4]]` w
 function 'helper'" records for one line. The front end's reporter prints an exact repeat once
 (`tests/fx/diag/pure_call_reported_once_fail`).
 
-### A function reading a field of a record global declared below it is SCOPE-001 — *open*
+### A function reading a field of a record global declared below it is SCOPE-001 — *fixed 2026-12-02-7*
 
-`fn get() -> Int { ret one.v; }` above `let one: R = new R { v: 4 };` is `[SCOPE-001] identifier 'v' not in
-scope`, while an Int array global declared below a function that reads it works, as the guide says. The SCOPE-001
-comes from rea's name check, not the parser: recording the global's type in the parser before the bodies (tried) did
-not change it. Until it is fixed, declare such a global above the functions that use it.
+`fn get() -> Int { ret one.v; }` above `let one: R = new R { v: 4 };` was `[SCOPE-001] identifier 'v' not in
+scope`, while an Int array global declared below a function that reads it worked, as the guide says. The SCOPE-001
+came from rea's name check, not the parser (recording the global's type in the parser first changed nothing): the
+pass had not reached the global, so the receiver's class did not resolve and the field name fell through to the
+identifier check. Under Aether rea leaves such a field name to the compiler, which knows the global's type; a wrong
+field is still FIELD-002, and an unknown receiver SCOPE-001 for the receiver (`tests/fx/basic/global_below_fn_pass`).
