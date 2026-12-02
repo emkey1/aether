@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-21
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **How programs run changes: a Text counts characters wherever it came
+  from.** A value with an accent or an emoji stored into a list of
+  plain-letter Texts (`a[0] = "ébcd";` after `["....", "ab"]`) was measured,
+  indexed and sliced by bytes, with no error: its length was 5 and `a[0][1]`
+  a broken byte. A piece of `split`, and the result of `trim`, a TOON text
+  getter, `mstream_text`, `get_env`, `sqlite_column_text` or
+  `sqlite_column_name` used directly, had the same fault. 1.0 and 1.01 have
+  it too (`tests/fx/basic/text_list_counts_characters_pass`,
+  `tests/fx/builtins/text_result_counts_characters_pass`).
+
 ## 2026-12-02-20
 
 pscal-core pin on `1.02-dev`; not a release.

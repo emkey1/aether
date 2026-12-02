@@ -1,0 +1,40 @@
+// Each built-in's result is measured directly, with no variable in between.
+fn same(label: Text, got: Int, want: Int) -> Int {
+    if got != want {
+        fx { println("WRONG ", label, ": length ", got, ", not ", want); }
+        ret 1;
+    }
+    ret 0;
+}
+
+fn main() -> Void {
+    let v: Text = "ébcd";
+    let bad: Int = 0;
+    let doc: ToonDoc = toon_parse("{\"k\": \"ébcd\", \"a\": [\"ébcd\"], \"é\": 1}");
+    let root: ToonNode = toon_root(doc);
+    bad = bad + same("toon_get_text", length(toon_get_text(root, "k")), 4);
+    bad = bad + same("toon_get_text_or", length(toon_get_text_or(root, "zz", "ébcd")), 4);
+    bad = bad + same("toon_text_value", length(toon_text_value(toon_key(root, "k"))), 4);
+    let ms: MStream = mstream_from_text(v);
+    bad = bad + same("mstream_text", length(mstream_text(ms)), 4);
+    bad = bad + same("upper", length(upper(v)), 4) + same("lower", length(lower(v)), 4);
+    bad = bad + same("trim", length(trim("  ébcd ")), 4) + same("repeat", length(repeat("é", 3)), 3);
+    bad = bad + same("replace", length(replace("xbcd", "x", "é")), 4) + same("reversed", length(reversed(v)), 4);
+    bad = bad + same("join", length(join(["é", "b"], "ü")), 3) + same("chr", length(chr(233)), 1);
+    bad = bad + same("chr plus", length(chr(233) + "bcd"), 4) + same("plain plus", length("bcd" + chr(233)), 4);
+    bad = bad + same("get", length(get({"k": "ébcd"}, "k", "")), 4);
+    bad = bad + same("split", length(split("a,ébcd", ",")[1..][0]), 4);
+    bad = bad + same("slice", length(v[0..2]), 2) + same("if", length(if true { v } else { "x" }), 4);
+    fx {
+        write_file("uni3.tmp", v);
+        bad = bad + same("read_file", length(read_file("uni3.tmp")), 4);
+        let (t, ok) = try_read_file("uni3.tmp");
+        bad = bad + same("try_read_file", length(t), 4);
+        let ls: Text[] = read_lines("uni3.tmp");
+        bad = bad + same("read_lines", length(ls[0]), 4);
+        delete_file("uni3.tmp");
+        println("wrong: ", bad);
+    }
+    toon_close(doc);
+    ret;
+}

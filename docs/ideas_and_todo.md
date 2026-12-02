@@ -5275,3 +5275,21 @@ On `62b2527` (`2026-12-02-19`), text processing, with no wrong value: word wrap 
 is 6), palindromes, a Caesar cipher and a run-length encoder, each with an empty Text, one character, `é` and an emoji.
 The failures it saw were its own helpers' (a cipher that dropped case, an encoder with no separator given digits). The
 cases it left open were run here with those helpers corrected, and every round trip came back equal.
+
+## The same tester's thirty-sixth round — 2026-12-02
+
+Its turn ended before a program ran, so the matrix and grid program it was asked for was run here on `d5f3297`
+(`2026-12-02-20`). The product, transposes, four rotations, diagonals, and the empty and 1x1 grids were right, and a
+copied grid is separate from the original, rows included. The flood fill, with an emoji as its mark, found the next
+entry.
+
+### A Text with an accent is measured by bytes in a list of plain-letter Texts — *fixed 2026-12-02-21*
+
+`let a: Text[] = ["....", "ab"]; a[0] = "ébcd";` gave `length(a[0])` 5 and a broken byte for `a[0][1]`, with no error;
+1.0 and 1.01 do the same. The store kept the cell's TYPE_STRING (byte-counted) type and dropped the value's
+TYPE_UNICODE_STRING. The same held for a list made by `split`, `[v; n]`, a global list, a list field and a nested list,
+for a piece of `split`, and for `length(trim(s))`, the TOON text getters, `mstream_text`, `get_env`,
+`sqlite_column_text` and `sqlite_column_name` used with no variable in between. pscal-core makes all three
+TYPE_UNICODE_STRING under Aether: the store into a string cell, a split piece, and a builtin's string result
+(`tests/fx/basic/text_list_counts_characters_pass`, `tests/fx/builtins/text_result_counts_characters_pass`). Whether
+the fix goes back to 1.0 and 1.01 is the owner's call.
