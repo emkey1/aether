@@ -5304,6 +5304,32 @@ static char *contractOperandTypeName(AetherParser *p, AST *node, bool isPost) {
 static bool checkContractComparisons(AetherParser *p, AST *node,
                                      const char *kind, int line) {
     if (!node || p->forwardScan) return false;
+    /* `@post length(result) >= 0` on an `-> Int` fn compiled and stopped at run
+     * time with AETH-RUNTIME-LEN (a model tester, 2026-12-02): length counts
+     * an array, a Text or a map. */
+    if (node->type == AST_PROCEDURE_CALL && !node->left && node->child_count == 1 &&
+        node->token && node->token->value &&
+        (strcasecmp(node->token->value, "length") == 0 || strcasecmp(node->token->value, "len") == 0)) {
+        bool isPost = (kind && strcmp(kind, "post") == 0);
+        char *at = contractOperandTypeName(p, node->children[0], isPost);
+        if (at && (strcmp(at, "Int") == 0 || strcmp(at, "Real") == 0 || strcmp(at, "Bool") == 0)) {
+            const AST *arg = node->children[0];
+            const char *shown = (arg->type == AST_VARIABLE && arg->token && arg->token->value)
+                                    ? arg->token->value : "its argument";
+            if (strncmp(shown, "__aether_post_", 14) == 0) shown = "result";
+            char detail[256], hint[200];
+            snprintf(detail, sizeof(detail),
+                     "@%s predicate takes `length` of `%s`, which is %s: length counts an array, "
+                     "a Text or a map.", kind ? kind : "post", shown, at);
+            snprintf(hint, sizeof(hint), "compare the value itself, for example `%s >= 0`.",
+                     strcmp(shown, "its argument") ? shown : "x");
+            reportAetherAstError(aetherSemanticGetSourcePath(), line, "contract", detail, hint);
+            p->hadError = true;
+            free(at);
+            return true;
+        }
+        free(at);
+    }
     if (node->type == AST_BINARY_OP && node->token &&
         (node->token->type == TOKEN_GREATER || node->token->type == TOKEN_GREATER_EQUAL ||
          node->token->type == TOKEN_LESS || node->token->type == TOKEN_LESS_EQUAL ||

@@ -1,0 +1,9 @@
+// `length` of an Int literal or arithmetic compiled and stopped at run time
+// with AETH-RUNTIME-LEN. An Int expression cannot be a handle, so it is
+// TYPE-001 at compile time (a model tester, 2026-12-02). A declared Int
+// variable is still judged at run time: handles lower to Int.
+fn main() -> Void {
+    let n: Int = 5;
+    fx { println(length(n + 1)); }
+    ret;
+}

@@ -2217,9 +2217,16 @@ static int ruleToonCrossing(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
             c->reported++;
             return 1;
         }
-        /* Not Int: a handle variable is typed as the Int it lowers to, and
-         * semantic.c names those (validateLengthOfHandle). */
-        if (at.kind == AETHER_T_REAL || at.kind == AETHER_T_BOOL || at.kind == AETHER_T_RECORD) {
+        /* An Int is judged only when it cannot be a handle: a handle variable,
+         * or a call returning a ToonNode, is typed as the Int it lowers to, and
+         * semantic.c names those (validateLengthOfHandle). A literal or
+         * arithmetic, `length(n + 1)`, stopped at run time with
+         * AETH-RUNTIME-LEN (a model tester, 2026-12-02). */
+        bool intValue = at.kind == AETHER_T_INT &&
+                        (arg->type == AST_NUMBER || arg->type == AST_BINARY_OP ||
+                         arg->type == AST_UNARY_OP);
+        if (at.kind == AETHER_T_REAL || at.kind == AETHER_T_BOOL || at.kind == AETHER_T_RECORD ||
+            intValue) {
             snprintf(detail, sizeof(detail),
                      "`%s` counts an array, a Text or a map, and %s is %s.", shown, argText, have);
             ruleReport(c, e, detail);

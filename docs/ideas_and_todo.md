@@ -4828,3 +4828,28 @@ compiler's temp ('__aether_post_0' is Int); it names the function's result and t
 
 - **`builtins_json()` went from 476 entries to 458:** expected. `2026-12-01-2` hid the eleven run-together task and
   thread names (D72 rejections), and `2026-12-01-6` dropped the seven doubled entries.
+
+## The same tester's nineteenth round — 2026-12-02
+
+On `e92fce8` (`2026-12-02-1`), seven programs. Its two leaks of the round before (an if-expression with a Real branch
+into an Int parameter and into an `-> Int` return) give NARROW-001 naming the if-expression. New ground, all behaving:
+a `Map[Text, Int]` value from such an if-expression is TYPE-001 (a map would hold the Real), an Int array element, a
+record field and `total += ...` in a loop are warned, a Real stored through an inferred `let` is caught at its later
+use, and `let a = t.0;` infers. Nothing that should be rejected slipped through, and nothing correct was rejected.
+
+### NARROW-001 named the `@post` temp — *fixed 2026-12-02-2*
+
+`'__aether_post_0' is Int, but the value assigned is ...` for a `ret` in a function with a `@post`, with a Real literal
+too. Found the same day by the mixed-type pass recorded above, and fixed before the tester's report arrived.
+
+### `length(result)` in a contract fails only at run time — *fixed 2026-12-02-3*
+
+`@post length(result) >= 0` on an `-> Int` fn compiled and stopped with `AETH-RUNTIME-LEN` when the check ran. A
+contract knows `result`'s declared type, so it is ANN-001 when the contract is parsed; `length` of an Int literal or
+arithmetic is TYPE-001 (`tests/fx/diag/contract_length_of_int_fail`, `length_of_int_expr_fail`). A declared Int
+variable is still judged at run time: a handle variable, and a call that returns a ToonNode, are typed as the Int they
+lower to, and `semantic.c` names those itself.
+
+### Checked and not taken
+
+- **A bare `@pre` line** drew `[ANN-001] @pre requires an expression`, the right message for the tester's slip.

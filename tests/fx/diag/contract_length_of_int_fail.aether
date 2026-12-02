@@ -1,0 +1,12 @@
+// `@post length(result) >= 0` on an `-> Int` fn compiled and stopped at run
+// time with AETH-RUNTIME-LEN (a model tester, 2026-12-02): `length` counts an
+// array, a Text or a map. It is ANN-001 when the contract is parsed.
+@post length(result) >= 0
+fn f(n: Int) -> Int {
+    ret n + 1;
+}
+
+fn main() -> Void {
+    fx { println(f(2)); }
+    ret;
+}

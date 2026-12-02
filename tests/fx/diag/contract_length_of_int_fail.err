@@ -1,0 +1,4 @@
+:6: [ANN-001]
+@post predicate takes `length` of `result`, which is Int
+compare the value itself, for example `result >= 0`.
+!AETH-RUNTIME-LEN

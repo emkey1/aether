@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-3
+
+Front-end diagnostics on `1.02-dev`; not a release. From the model tester's
+nineteenth round, which confirmed 2026-12-02-1 in seven programs.
+
+- **`length` of an Int is caught at compile time where it can be:** in a
+  contract, `@post length(result) >= 0` on an `-> Int` fn is ANN-001 ("length
+  counts an array, a Text or a map", hint: compare `result` itself); and
+  `length` of an Int literal or arithmetic is TYPE-001. Both compiled and
+  stopped at run time with `AETH-RUNTIME-LEN`
+  (`tests/fx/diag/contract_length_of_int_fail`, `length_of_int_expr_fail`). A
+  declared Int variable is still judged at run time, since handles lower to
+  Int.
+
 ## 2026-12-02-2
 
 Front-end diagnostics on `1.02-dev`; not a release.
