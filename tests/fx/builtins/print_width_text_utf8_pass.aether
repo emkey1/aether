@@ -1,0 +1,27 @@
+// D33: a width is a minimum, counted in characters. A one-character non-ASCII
+// Text printed its code (`"é":3` was `233`), a longer one printed `?`
+// (`"naïve":7` was six spaces and `?`), a Text longer than its width was cut,
+// and a Bool with a width printed `TRUE` (W5-13).
+fn main() -> Void {
+    let s: Text = "naïve";
+    let word: Text = "ab" + "😀";
+    let parts: Text[] = ["é", "über", "x"];
+    let ok: Bool = true;
+    let no: Bool = false;
+    fx {
+        println("[", "é":3, "]");
+        println("[", "éàü":2, "]");
+        println("[", "😀x":1, "]");
+        println("[", word:3, "]");
+        println("[", s:7, "]");
+        println("[", s:0, "]");
+        println("[", s[2]:3, "]");
+        loop p in parts {
+            println("[", p:5, "]");
+        }
+        println("[", "hi":5, "][", "abcdef":3, "]");
+        println("[", ok:6, "][", no:6, "][", ok:0, "]");
+        println(ok, " ", no);
+    }
+    ret;
+}

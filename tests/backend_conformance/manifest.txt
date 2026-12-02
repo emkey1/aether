@@ -26,7 +26,7 @@ leak_guard              rss     pass         no ArrayObj leaked per indexed acce
 stdin_pipe_no_escape    stdout  pass         read_line (readln before D55) writes no cursor escape to a piped stdout
 stdin_pipe              stdout  pass         read_line keeps leading whitespace and a line over 1023 bytes (W5-12, by D60)
 width_spec_numeric      stdout  pass         width on a literal, an Int and a Real with precision
-width_spec              stdout  xfail:W5-13  width on a Text local or field prints ?, a Bool prints TRUE
+width_spec              stdout  pass         width on a Text local or field, and on a Bool (W5-13, by D33: pscal-core 2026-12-02)
 toon_len_absent         stdout  pass         toon_len of an absent key is 0, as for null (W5-09, pscal-core e48ce37)
 empty_array_eq          stdout  xfail:W5-08  an empty array after setlength is not == []
 zeroarg_record_call     stdout  pass         a zero-argument record/tuple call assigned to an lvalue is called

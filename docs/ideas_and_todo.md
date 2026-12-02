@@ -3298,7 +3298,7 @@ A key that was cited as pending work and is now closed is also marked closed whe
 | `W5-07` | D38, "if green" | an optional core-0 fix | closed, untraceable: L0's eight fixes match its eight named keys, and no tracked record says what this one was or whether it shipped |
 | `W5-08` | `docs/releases/1.0.md` | empty-array equality after a resize, an expected engine failure | open: L6 |
 | `W5-12a` | D38 | an L0 engine fix (core-0) | closed: Release L0 |
-| `W5-13` | D33; `docs/releases/1.0.md` | width specifiers (`@bug=D33`) | open: L6 |
+| `W5-13` | D33; `docs/releases/1.0.md` | width specifiers (`@bug=D33`) | closed: language 2026-12-02-11 |
 | `W5-18` | D85 (evidence) | `chr(n)` above 127 | closed: language 2026-10-24-1 |
 | `W5-21` | D38 | L0's Rea fix (r-0): a nested `continue` | closed: Release L0 |
 | `W5-31` | D8 | the deep-copy cost of recursive grid helpers | open: E5 |
@@ -5015,9 +5015,27 @@ is outside the supported range." Each now has a code and a hint: INT-RANGE, AETH
 - Real edge results follow IEEE except `sqrt` and `ln`, which stop: `log10(0.0)` is `-inf`, `log10(-1.0)` and
   `arcsin(2.0)` are `nan`, `exp(1000.0)`, `pow(10, 400)` and `cotan(0.0)` are `inf`. Whether the rest should stop too
   is the owner's call.
-- `parse_int` gives the Int limit for out-of-range text (`parse_int("99999999999999999999999")` is
-  9223372036854775807), and `parse_float` reads hex (`"0x10"` is 16.0), `"inf"` and `"nan"`, while `parse_int("0x10")`
-  is 0. The guide's `parse_*` paragraph does not say so; `try_parse_*` reject all of them, as documented.
+- `parse_float` reads hex (`"0x10"` is 16.0), `"inf"` and `"nan"`, while `parse_int("0x10")` is 0; the guide does
+  not say so (`try_parse_real` rejects all three, as documented). `parse_int` stopping at the Int limit is documented.
 - `==` of an Int and a Real compares in Real, so above 2^53 distinct values are equal:
   `9007199254740993 == 9007199254740992.0` is true.
-- `format_float` with a negative digit count acts as 0.
+
+## The same tester's twenty-sixth round — 2026-12-02
+
+On `c417530` (`2026-12-02-9`), then on `edbe1c6` (`2026-12-02-10`) after its first turn ran out of time, with no
+wrong value. Records behave as references: `let b = a` shares, a function's change reaches the caller, a write through
+an index, a bound name or a map key reaches the stored record, and `same` is identity, while `==` compares by value,
+deep. Tuples are values and compare slot by slot. Files: `é` round-trips, `read_lines` keeps a real empty last line and
+gives 0 lines for an empty file, `try_read_file` of a missing path or a directory returns `ok = false`, and
+`file_exists` of a directory is true. On `2026-12-02-10` it confirmed `round_to` and three of the new coded stops. A
+printing battery here found the entry below.
+
+### A width on a non-ASCII Text prints its code or `?`; a longer Text is cut; a Bool prints `TRUE` — *fixed 2026-12-02-11*
+
+`println("é":3)` printed `233` (a one-character Text is a wide char, which the formatter took for an Int),
+`println(s:7)` with `s = "naïve"` printed six spaces and `?` (a Text holding non-ASCII is the other string type, which
+reached the formatter's fallback), `"abcdef":3` printed `abc`, and `true:6` printed `  TRUE`. Pre-existing in 1.01.
+D33 had decided all of it on 2026-10-06 (W5-13): pscal-core now pads an Aether Text to a minimum width counted in
+characters, prints a longer one whole, and spells a Bool by `gUppercaseBooleans`, which Pascal sets. The full guide's
+sentence that a narrower width cuts a Text is gone, the spec's `@bug=D33` example is `@ok`, and the conformance pack's
+`width_spec` passes (`tests/fx/builtins/print_width_text_utf8_pass`).

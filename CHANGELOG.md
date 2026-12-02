@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-11
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **How programs print changes: a width is a minimum, in characters (D33,
+  W5-13).** Inside `print`/`println`, `"é":3` printed `233`, a Text holding
+  non-ASCII (`"naïve":7`) printed spaces and `?`, and a Text longer than its
+  width was cut (`"abcdef":3` was `abc`). A Text now pads on the left to the
+  width counted in characters and prints whole when longer, as a number
+  does. A Bool with a width prints `true`/`false`, as without one (was
+  `TRUE`/`FALSE`). The full guide's printing section, the spec's example
+  G.Arg.3 and the conformance pack's `width_spec` say so
+  (`tests/fx/builtins/print_width_text_utf8_pass`).
+- **ANN-001 for a `@pure` function calling a non-pure one has a hint**:
+  "remove @pure from 'f', or make the call where effects are allowed."
+
 ## 2026-12-02-10
 
 pscal-core pin on `1.02-dev`; not a release.

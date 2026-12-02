@@ -1,1 +1,2 @@
 =1 cannot call non-pure function 'helper'
+hint: remove @pure from 'pureNested', or make the call where effects are allowed.

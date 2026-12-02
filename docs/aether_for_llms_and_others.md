@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-02-2*
+*Guide version: 2026-12-02-3*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -922,11 +922,10 @@ line its own `println`.
 | default | `value` | `3.14159` |
 
 To pad Text, build it: `repeat(" ", w - length(s)) + s` right-aligns `s` in `w`
-columns. There is no `pad_left` or `pad_right`. A width on a Text value pads it
-on the left when wider (`"hi":5` is `   hi`) and truncates it when narrower
-(`s:3`), so use the width form for numbers. A number wider than its width
-prints whole, and a precision on an `Int` is ignored (`n:0:2` prints `5` for 5;
-write `real(n):0:2` for `5.00`).
+columns. There is no `pad_left` or `pad_right`. Inside `print`, a width is a
+minimum counted in characters: a Text pads on the left (`"hi":5` is `   hi`),
+and a Text or number wider than its width prints whole. A precision on an
+`Int` is ignored (`n:0:2` prints `5` for 5; write `real(n):0:2` for `5.00`).
 
 Division: `/` on two `Int`s gives a `Real` (`println(7 / 2)` prints
 `3.5`). An `Int` binding, field, array element, parameter or `-> Int`

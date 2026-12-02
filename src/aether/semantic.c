@@ -4133,11 +4133,16 @@ static void aetherCheckCallNode(const AST *node,
                                  "top-level '%s'. Mark the nested fn @pure, or rename it.",
                                  pureFnName, display, display, (int)hostLen, nestedHost, display);
                     else
+                        /* The bare rule gave no next step (a model tester,
+                         * 2026-12-02, on a method that changes self). */
                         snprintf(detail,
                                  sizeof(detail),
-                                 "pure function '%s' cannot call non-pure function '%s'.",
+                                 "pure function '%s' cannot call non-pure function '%s'.\n"
+                                 "hint: remove @pure from '%s', or make the call where effects "
+                                 "are allowed.",
                                  pureFnName,
-                                 display);
+                                 display,
+                                 pureFnName);
                     reportAetherError("purity", line, detail);
                 }
             } else if (g_aether_defer_unknown_callees) {
@@ -4310,8 +4315,9 @@ static void aetherValidateModuleEffects(const AST *root) {
         if (aetherAstLookupFunctionPurity(d->canonical, &calleePure) && !calleePure) {
             char detail[256];
             snprintf(detail, sizeof(detail),
-                     "pure function '%s' cannot call non-pure function '%s'.",
-                     d->pureFn, d->display);
+                     "pure function '%s' cannot call non-pure function '%s'.\n"
+                     "hint: remove @pure from '%s', or make the call where effects are allowed.",
+                     d->pureFn, d->display, d->pureFn);
             reportAetherError("purity", d->line, detail);
         }
     }

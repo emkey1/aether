@@ -1800,9 +1800,8 @@ fn main() -> Void {
 
 An argument's `:width` and `:width:precision` suffixes are allowed only in
 `print`/`println`; they right-align in at least `width` columns and give a Real
-`precision` decimals. Decision D33 makes the width a minimum for every type and
-prints Bool in lower case; today a Text wider than its width is cut, and a Bool
-with a width prints in capitals.
+`precision` decimals. Decision D33 makes the width a minimum for every type,
+counted in characters, and prints Bool in lower case with or without a width.
 
 ```aether @ok id=G.Arg.1
 fn main() -> Void {
@@ -1820,14 +1819,14 @@ fn main() -> Void {
 }
 ```
 
-```aether @bug=D33 now=ok id=G.Arg.3
+```aether @ok id=G.Arg.3
 fn main() -> Void {
-    fx { println("abcdef":3, "|", true:6, "|"); }
+    fx { println("abcdef":3, "|", true:6, "|", "é":3, "|"); }
 }
 ```
 
 ```text
-abc|  TRUE|
+abcdef|  true|  é|
 ```
 
 ```aether @ok id=G.ArrayLit.1
