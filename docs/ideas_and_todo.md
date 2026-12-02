@@ -5330,3 +5330,10 @@ value.
 On `4cdde5e` (`2026-12-02-22`), a tokenizer, recursive-descent parser and calculator: five expressions gave the values
 worked out by hand, and four bad inputs (`2 +`, `(1`, `1 / 0`, an empty Text) were reported without stopping. No wrong
 value. Asked to run the program before the version check and the notes, it finished inside its turn.
+
+## The same tester's forty-first round — 2026-12-02
+
+Its program was refused for its own slip (`return`: SYN-001, correct), so the shortest-route program it was asked for was
+run here on `4cdde5e` (`2026-12-02-22`): a priority queue in an array of records, a graph in a map of road lists, and
+Dijkstra's algorithm, with unreachable towns, routes of equal length, a road from a town to itself, names with `é` and an
+emoji, and a 400-town map. Every line matched Python. No wrong value.
