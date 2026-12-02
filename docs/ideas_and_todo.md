@@ -5141,3 +5141,38 @@ stacked `@pre` lines joined in the CON-001 text, `@post` over `result.0`/`result
 for an array compared to a scalar. Two contract diagnostics gained hints (*2026-12-02-15*): an unsupported `@cost`
 unit lists the units, and `self` in a top-level function's contract says to move the method into its type
 (`tests/fx/diag/cost_unit_hint_fail`, `self_toplevel_contract_fail`).
+
+## The same tester's twenty-ninth round — 2026-12-02
+
+On `de90265` (`2026-12-02-14`), with no wrong value. It verified the `-14` fixes (a Real with a width alone keeps its
+form, `:.2`, a Void builtin as a value, a record field never set) and `deep(132000)` stopping with
+AETH-RUNTIME-STACK-OVERFLOW and `[0; 2000001]` with AETH-RUNTIME-TOO-LARGE. Its note that the full guide's type-zero
+list never said a record-typed field starts empty was taken (full guide `2026-12-02-4`). Its scale battery, one program
+per check, measured on the M4 mini and matched by a run here:
+
+| Check | Result | Time |
+|---|---|---|
+| `deep(131000)`, just under 131,072 active calls | 131000 | 6 ms |
+| `xs = xs + [i]` to 1,000,000 | exact length and sum | 298 ms |
+| `[7; 2000000]`, exactly the fill limit | exact | 7 ms |
+| `repeat("ab", 1000000)` | 2,000,000 characters | 2 ms |
+| a 100,000-key map, inserted then walked | exact | 24 ms, 37 ms |
+| `sorted` / `sorted_desc` over a 200,000-element permutation | exact | 14 ms, 13 ms |
+
+The one slow path remains a Text built with `+` in a loop (1,000,000 appends, 14.7 s), which the guide already warns
+about.
+
+### TOON stops print their hint on the message's line — *fixed 2026-12-02-16*
+
+A probe here of TOON reading with nasty values was right throughout (2^53+1 reads back exactly, a number past Int's
+range reads as Real, escapes, a control character and a surrogate pair decode). But `toon_parse` of invalid JSON
+printed "... trailing comma is not allowed. hint: the text must be valid JSON; ..." on one line, so
+`--diagnostics-json` kept the hint inside `message`; three more TOON stops did the same, and a `1e400` in the input was
+told to check for unquoted keys. pscal-core puts each hint on its own line and gives the number case its own hint
+(`tests/fx/builtins/toon_parse_hint_line_fail`).
+
+### There is no checked `toon_parse` for a Text — *open*
+
+`try_toon_parse_file(path)` returns `(doc, ok)` for a file, but text that arrives from HTTP, stdin or a model and is not
+valid JSON can only be parsed with `toon_parse`, which stops the program. A `try_toon_parse(text)` would be a new
+builtin, so it is the owner's call.

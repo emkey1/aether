@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-16
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **TOON stops print their hint on its own line.** AETH-RUNTIME-TOON-PARSE,
+  -TOON-KEY-ARGS, -TOON-GET-INDEX-ARRAY and -TOON-GET-INT-ARITY wrote
+  "hint:" on the message's line, so `--diagnostics-json` kept it inside
+  `message`. A number too large for a Real in `toon_parse`'s input (`1e400`)
+  now gets a hint to send it as a JSON string
+  (`tests/fx/builtins/toon_parse_hint_line_fail`).
+
 ## 2026-12-02-15
 
 Front-end diagnostics on `1.02-dev`; not a release.

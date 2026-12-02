@@ -2271,7 +2271,8 @@ fn main() -> Void {
 ```
 
 ```text
-prog.aether:2: [AETH-RUNTIME-TOON-PARSE] toon_parse could not parse the input at position 1: unexpected character. hint: the text must be valid JSON; check for unquoted keys, trailing commas, or single quotes.
+prog.aether:2: [AETH-RUNTIME-TOON-PARSE] toon_parse could not parse the input at position 1: unexpected character.
+hint: the text must be valid JSON; check for unquoted keys, trailing commas, or single quotes.
 [Error Location] Offset: 27, Line: 2
 ```
 

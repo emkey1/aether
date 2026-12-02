@@ -1,0 +1,12 @@
+// toon_parse of text that is not JSON stops with AETH-RUNTIME-TOON-PARSE. Its
+// hint was on the same line as the message (and stayed inside `message` under
+// --diagnostics-json); it is its own `hint:` line, as for every other stop.
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\": 1,}");
+    let root: ToonNode = toon_root(doc);
+    fx {
+        println(toon_get_int_or(root, "a", -1));
+    }
+    toon_close(doc);
+    ret;
+}
