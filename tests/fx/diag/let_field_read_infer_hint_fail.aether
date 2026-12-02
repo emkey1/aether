@@ -1,0 +1,16 @@
+// A field read is not inferred (the inference policy); the hint names the
+// field's declared type instead of the generic `let x: Real` example.
+type Box {
+    n: Int;
+    label: Text;
+    rows: Real[];
+}
+
+fn main() -> Void {
+    let b: Box = new Box { n: 3, label: "b" };
+    let count = b.n;
+    fx {
+        println(count);
+    }
+    ret;
+}

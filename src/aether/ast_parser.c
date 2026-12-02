@@ -5666,6 +5666,15 @@ static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hi
         snprintf(hint, n, "add an explicit type: `let %s: %s = ...;`.", vn, t);
         return;
     }
+    /* `let v = r.n;` is not inferred (the inference policy), but the field's
+     * declared type is known: name it rather than the `Real` example (a model
+     * tester, 2026-12-02). */
+    char *field = init ? aetherInferSliceBaseTypeName(p, init) : NULL;
+    if (field) {
+        snprintf(hint, n, "add an explicit type: `let %s: %s = ...;`.", vn, field);
+        free(field);
+        return;
+    }
     snprintf(hint, n, "add the value's type, for example `let %s: Real = ...;` (or Int, Text, "
              "Bool, Int[]).", vn);
 }

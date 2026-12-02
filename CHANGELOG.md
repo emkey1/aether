@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-12
+
+Front-end diagnostic on `1.02-dev`; not a release.
+
+- **An uninferred field read's hint names the field's type.** `let n = r.n;`
+  is still TYPE-001 (a field read is not inferred), but its hint said
+  `let n: Real = ...;` whatever the field was; it now gives the declared
+  type, `let n: Int = ...;` (`tests/fx/diag/let_field_read_infer_hint_fail`).
+
 ## 2026-12-02-11
 
 pscal-core pin on `1.02-dev`; not a release.

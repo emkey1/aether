@@ -5039,3 +5039,21 @@ D33 had decided all of it on 2026-10-06 (W5-13): pscal-core now pads an Aether T
 characters, prints a longer one whole, and spells a Bool by `gUppercaseBooleans`, which Pascal sets. The full guide's
 sentence that a narrower width cuts a Text is gone, the spec's `@bug=D33` example is `@ok`, and the conformance pack's
 `width_spec` passes (`tests/fx/builtins/print_width_text_utf8_pass`).
+
+## The same tester's twenty-seventh round — 2026-12-02
+
+On `edbe1c6` (`2026-12-02-10`), over three turns, with no wrong value. Methods: one that changes `self` and returns a
+value, one calling another, one on a record in an array or a map (the stored element changes, its sibling does not),
+one with `fx` inside, one reading a `const` or a global array and one writing a top-level `let`, the same method name
+on two types, and a record passed to a function and changed by its method. Names: a `const` and a `type` used above
+their declarations work; its own slips were NAME-001 with the right hints (`let x2: Int = x2 + 100;` in an inner block
+names "the new, still-empty 'x2'", and `total`/`Total`/`TOTAL` differ only by case). Inference: `let t = if true { 1 }
+else { 2.5 };` is Real, and a method call infers. Its first turn's own `@pure` on a function calling a mutating method
+gave a correct ANN-001 with no next step; the hint was added in `2026-12-02-11`
+(`tests/fx/diag/pure_call_reported_once_fail`).
+
+### The hint for an uninferred field read offers `Real` — *fixed 2026-12-02-12*
+
+`let n = r.n;` is TYPE-001 "cannot infer the type of 'n' from its initializer", as the inference policy says (only
+literals and calls may omit a type), but the hint read "for example `let n: Real = ...;`" for an Int field. It now names
+the field's declared type, `let n: Int = ...;` (`tests/fx/diag/let_field_read_infer_hint_fail`).
