@@ -5349,3 +5349,9 @@ playing the game: the counts matched. No wrong value.
 On `4cdde5e` (`2026-12-02-22`), fewest coins, ways to make an amount, and a 0/1 knapsack: thirteen answers matched the
 ones worked out by hand, among them an amount of 0, an amount that cannot be made, coins (1, 3, 4 for 6) where the greedy
 answer is wrong, and an item heavier than the bag. No wrong value.
+
+## The same tester's forty-fourth round — 2026-12-02
+
+On `4cdde5e` (`2026-12-02-22`), ways of writing numbers: Roman numerals both ways for 1 to 3999, bases 2 to 36 both ways
+with the largest and smallest Int, and English words up to 999,999. Every value matched the one worked out first. A draft
+that negated the smallest Int stopped with AETH-RUNTIME-INT-OVERFLOW at the right line. No wrong value.
