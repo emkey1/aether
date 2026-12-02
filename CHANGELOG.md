@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-8
+
+Front-end fix on `1.02-dev`; not a release.
+
+- **What compiles changes: a loop over a global declared below its function
+  works.** `loop r in rs` in a function above `let rs: R[] = ...;` was TYPE-001
+  "cannot infer the type of the collection": the parser read bodies before it
+  met the global's declaration. Each column-0 `let NAME: Type` is recorded
+  first, so the parser knows a typed global's type wherever it is read
+  (`tests/fx/basic/global_below_fn_pass`).
+
 ## 2026-12-02-7
 
 Front-end fix on `1.02-dev` (rea `63ed72e`); not a release.

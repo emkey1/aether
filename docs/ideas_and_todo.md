@@ -4959,3 +4959,6 @@ came from rea's name check, not the parser (recording the global's type in the p
 pass had not reached the global, so the receiver's class did not resolve and the field name fell through to the
 identifier check. Under Aether rea leaves such a field name to the compiler, which knows the global's type; a wrong
 field is still FIELD-002, and an unknown receiver SCOPE-001 for the receiver (`tests/fx/basic/global_below_fn_pass`).
+The same battery then found `loop r in rs` in a function above the global `rs` rejected as "cannot infer the type of
+the collection" (`2026-12-02-8`): there the parser is the one that needs the type. A pre-pass records each column-0
+`let NAME: Type` before any body is parsed (the same fixture).

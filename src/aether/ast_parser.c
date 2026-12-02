@@ -10161,6 +10161,59 @@ static bool aetherRegisterTupleGlobals(const char *source, AetherTupleTable *tup
            aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, true);
 }
 
+/* Typed top-level `let`s, by name, before any body is parsed. A function
+ * above `let one: R = new R { v: 4 };` that reads `one.v` saw no binding for
+ * `one`, and the field read came out as "[SCOPE-001] identifier 'v' not in
+ * scope" (a model tester's battery, 2026-12-02); the guide says a function may
+ * read a global declared below it, which held for Int and array globals. Like
+ * the tuple pre-pass, a column-0 `let NAME: Type` line is a top-level one. A
+ * tuple type is left to the real pass, which maps it to its synthetic record,
+ * and a name already bound (an import) is left alone. */
+static void aetherRegisterTypedGlobals(const char *source, AetherBindingTable *bindings) {
+    const char *cursor = source;
+    while (cursor && *cursor) {
+        const char *lineStart = cursor;
+        const char *lineEnd = cursor;
+        while (*lineEnd && *lineEnd != '\n') lineEnd++;
+        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
+        if (lineEnd - lineStart < 6 || strncmp(lineStart, "let", 3) != 0 ||
+            !(lineStart[3] == ' ' || lineStart[3] == '\t'))
+            continue;
+        const char *c = lineStart + 3;
+        while (c < lineEnd && (*c == ' ' || *c == '\t')) c++;
+        if (lineEnd - c > 4 && strncmp(c, "mut", 3) == 0 && (c[3] == ' ' || c[3] == '\t')) {
+            c += 3;
+            while (c < lineEnd && (*c == ' ' || *c == '\t')) c++;
+        }
+        const char *nameStart = c;
+        while (c < lineEnd && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        const char *nameEnd = c;
+        if (nameEnd == nameStart || nameEnd - nameStart >= 128) continue;
+        while (c < lineEnd && (*c == ' ' || *c == '\t')) c++;
+        if (c >= lineEnd || *c != ':') continue;
+        c++;
+        while (c < lineEnd && (*c == ' ' || *c == '\t')) c++;
+        const char *typeStart = c;
+        int depth = 0;
+        while (c < lineEnd) {
+            if (*c == '[' || *c == '(') depth++;
+            else if (*c == ']' || *c == ')') depth--;
+            else if (depth == 0 && (*c == '=' || *c == ';')) break;
+            c++;
+        }
+        const char *typeEnd = c;
+        while (typeEnd > typeStart && (typeEnd[-1] == ' ' || typeEnd[-1] == '\t')) typeEnd--;
+        if (typeEnd == typeStart || *typeStart == '(' || typeEnd - typeStart >= 128) continue;
+        char name[128], type[128];
+        memcpy(name, nameStart, (size_t)(nameEnd - nameStart));
+        name[nameEnd - nameStart] = '\0';
+        memcpy(type, typeStart, (size_t)(typeEnd - typeStart));
+        type[typeEnd - typeStart] = '\0';
+        if (bindingTableGet(bindings, name, strlen(name))) continue;
+        bindingTableSet(bindings, name, type);
+    }
+}
+
 /* Forward-declaration pre-pass: parse every top-level declaration once with the
  * `forwardScan` flag set so a top-level function call that textually precedes its
  * `fn` definition resolves. The rewriter achieves this by emitting an explicit
@@ -10451,6 +10504,7 @@ AST *parseAetherAst(const char *rawSource) {
      * output; shares the tuple table (already populated above). Muted: its
      * diagnostics are redundant with (and less precise than) the real pass below,
      * so emitting them here would double-report every signature-level error. */
+    aetherRegisterTypedGlobals(source, &bindings);
     int savedStderr = aetherMuteStderr();
     aetherRunForwardScan(source, &bindings, &funcReturns, &fieldTypes, &tuples,
                          &nextTupleTypeId, decls);

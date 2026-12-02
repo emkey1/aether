@@ -1,18 +1,25 @@
 // A function may read a global declared below it. For a record global the field
 // read `one.v` was "[SCOPE-001] identifier 'v' not in scope": rea checked the
-// field name as a variable while the global's type was not known yet (a model
+// field name as a variable while the global's type was not known yet; and
+// `loop r in rs` over a global declared below was "cannot infer the type of the
+// collection", since the parser had not seen the global's type (a model
 // tester's battery, 2026-12-02).
 type R { v: Int; }
 
 fn get() -> Int { ret one.v; }
 fn first() -> Int { ret rs[0].v; }
 fn bump() -> Void { one.v = one.v + 1; }
+fn total() -> Int {
+    let s: Int = 0;
+    loop r in rs { s = s + r.v; }
+    ret s;
+}
 
 let one: R = new R { v: 4 };
-let rs: R[] = [new R { v: 7 }];
+let rs: R[] = [new R { v: 7 }, new R { v: 2 }];
 
 fn main() -> Void {
     bump();
-    fx { println(get(), " ", first()); }
+    fx { println(get(), " ", first(), " ", total()); }
     ret;
 }
