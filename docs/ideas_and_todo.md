@@ -5500,3 +5500,11 @@ and on `eede055`; nothing was worse than on 1.01. Fixed in `2026-12-02-34`: that
 `shapes.SIDES = 5;` is refused with no code.
 **Open, owner:** `use shapes;` with no quotes and `use "shapes.aether";` work, on 1.0 as well, and no document names them; the
 spec's grammar asks for the quotes.
+
+## The same tester's fifty-sixth round — 2026-12-02
+
+On `ee1941d` (`2026-12-02-34`), one whole program: a booking system for a room. It ran with no error, and all five lines that
+differed from the ones worked out first were the tester's own slips (a cancelled list not kept, an unguarded append, three
+wrong sums). No language finding. A booking program was also run here for 4,000 random steps, with accented, Chinese and emoji
+names, and compared with a Python one: all 23 lines matched. Writing it showed one poor message (a compiler name in the error
+for joining lists inside a tuple), fixed in `2026-12-02-35`.

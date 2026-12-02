@@ -2089,7 +2089,8 @@ static int ruleArrayPlus(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
     if (strchr(ty, '?') || !strcmp(ty, "[]")) aetherTypeFormat(rt, ty, sizeof(ty));
     if (strchr(ty, '?') || !strcmp(ty, "[]")) snprintf(ty, sizeof(ty), "T[]");
     const char *lhs = (e->left->type == AST_VARIABLE && e->left->token && e->left->token->value &&
-                       strlen(e->left->token->value) < 48)
+                       strlen(e->left->token->value) < 48 &&
+                       strncmp(e->left->token->value, "__aether_", 9) != 0) /* a slice's temp */
                           ? e->left->token->value
                           : "xs";
     char detail[448];

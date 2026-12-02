@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-35
+
+Front end only, on `1.02-dev`; not a release. One message changes.
+
+- The error for joining two lists inside another expression showed a name the
+  compiler makes up, `__aether_slice_0`, when the left side was a part of a
+  list (`tests/fx/diag/list_plus_in_tuple_fail`).
+
 ## 2026-12-02-34
 
 Front end only, on `1.02-dev`; not a release. Only messages change.

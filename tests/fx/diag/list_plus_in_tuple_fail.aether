@@ -1,0 +1,9 @@
+fn cut(xs: Int[], i: Int) -> (Bool, Int[]) {
+    ret (true, xs[0..i] + xs[i + 1..]);
+}
+
+fn main() -> Void {
+    let (ok, ys) = cut([1, 2, 3], 1);
+    fx { println(ok, " ", length(ys)); }
+    ret;
+}
