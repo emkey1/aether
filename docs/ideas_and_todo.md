@@ -5537,3 +5537,9 @@ from one slip in its own parser (a whole number read as cents). No finding. Four
 A spell checker. The tester filed its plan and its turn ended before the program ran, so one was run here on `c8ec431`
 (`2026-12-02-35`): 22 words worked out first (each kind of step, an empty word, accents, emoji and Chinese) and 3,000 made-up
 words. All 82 lines matched a Python one that builds every edit. No finding.
+
+## The same tester's sixty-second round — 2026-12-02
+
+On `c8ec431` (`2026-12-02-35`), its spell checker ran after two refusals for its own slips (SYN-001 for a name with `é`, FIELD-003
+for a list as a field's default; both correct). Eight of nine lines matched; the ninth was its own expectation, which had
+missed `catt` to `cats`. No finding.
