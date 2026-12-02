@@ -1,0 +1,23 @@
+// `let b: Int[] = a;` then a and b in two branches: the message called the
+// array a record and did not show the copy that is accepted.
+type Part {
+    total: Int;
+}
+
+fn work(xs: Int[], out: Part) -> Void {
+    out.total = sum(xs);
+    ret;
+}
+
+fn main() -> Void {
+    let a: Int[] = [1, 2];
+    let b: Int[] = a;
+    let p: Part = new Part();
+    let q: Part = new Part();
+    par {
+        work(a, p);
+        work(b, q);
+    }
+    fx { println(p.total, q.total); }
+    ret;
+}

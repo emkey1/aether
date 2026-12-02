@@ -1,0 +1,9 @@
+// Only assigned in the loop: it ran, and the value was lost without a word.
+fn main() -> Void {
+    loop i in 0..2 {
+        y = i;
+    }
+    let y: Int = 2;
+    fx { println(y); }
+    ret;
+}

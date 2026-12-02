@@ -1,0 +1,12 @@
+// The same in an `if`.
+fn f() -> Int {
+    if true {
+        ret t;
+    }
+    let t: Int = 3;
+    ret t;
+}
+fn main() -> Void {
+    fx { println(f()); }
+    ret;
+}

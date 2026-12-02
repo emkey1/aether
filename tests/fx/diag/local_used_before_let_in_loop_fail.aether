@@ -1,0 +1,10 @@
+// A local used inside a loop above its `let` compiled, and stopped at run time
+// with the uncoded "Undefined global variable 'b'".
+fn main() -> Void {
+    loop i in 0..2 {
+        b = b + [i];
+    }
+    let b: Int[] = [];
+    fx { println(length(b)); }
+    ret;
+}

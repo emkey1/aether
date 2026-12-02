@@ -4926,6 +4926,18 @@ static void parCheckBlock(const ParIndex *ix, ParAliases *al, const AST *block) 
                                  parAliasFind(al, tx) == parAliasFind(al, ty);
                     if (!same && !whole && !alias) continue;
                     char detail[320];
+                    if (alias && x->var_type == TYPE_ARRAY && y->var_type == TYPE_ARRAY) {
+                        /* Called a record, with no way out, for an array
+                         * (2026-12-02). A slice is the accepted copy. */
+                        char msg[640];
+                        snprintf(msg, sizeof(msg),
+                                 "'%s' (branch %d) and '%s' (branch %d) are the same array: one was "
+                                 "assigned from the other, and par branches may not share an array. "
+                                 "Copy it with a slice, `%s = %s[0..];`, before the `par { ... }` block.",
+                                 tx, b + 1, ty, o + 1, ty, tx);
+                        aetherSemanticReportCoded("PAR-001", "par", line > 0 ? line : 1, msg, 1);
+                        return;
+                    }
                     if (alias)
                         snprintf(detail, sizeof(detail),
                                  "'%s' (branch %d) and '%s' (branch %d) are the same record: "

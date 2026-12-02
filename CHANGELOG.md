@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-18
+
+rea pin on `1.02-dev`; not a release.
+
+- **What compiles changes: a local used above its `let` from inside a loop or
+  an `if` is SCOPE-001.** It compiled: a read stopped at run time with the
+  uncoded "Undefined global variable 'b'", and a plain assignment was lost
+  without a word. A use in the same block was already SCOPE-001, and a
+  function may still read a global declared below it
+  (`tests/fx/diag/local_used_before_let_in_loop_fail`,
+  `local_used_before_let_in_if_fail`, `local_assigned_before_let_in_loop_fail`,
+  `tests/fx/basic/local_order_legal_pass`).
+- **PAR-001 for an array assigned from another** (`let b: Int[] = a;`) calls
+  it an array, not a record, and shows the accepted copy, `b = a[0..];`
+  (`tests/fx/par/par_aliased_array_fail`).
+
 ## 2026-12-02-17
 
 rea pin on `1.02-dev`; not a release.

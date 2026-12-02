@@ -5222,3 +5222,21 @@ On `3df4562` (`2026-12-02-16`). A program across a module and a main file (an ex
 `helperSecret(4)` from a file that uses the module said only "identifier 'helperSecret' not in scope.", while
 `Sales.helperSecret(4)` said "is not exported" and listed the exports. rea now looks for a loaded module that declares
 the function without exporting it and names it in the hint (`tests/fx/imports/private_fn_bare_call_fail`).
+
+The round's second program, a `par` map-reduce over 100,000 numbers in four branches, was run here: 50 rounds all matched
+the sequential answer and Python. Writing it found the next two entries.
+
+### A local used above its `let` from a nested block compiles — *fixed 2026-12-02-18*
+
+`b = b + [i];` in a loop above `let b: Int[] = [];` compiled and stopped with the uncoded "Undefined global variable
+'b'"; `ret t;` in an `if` above `let t` did the same when reached; and `y = i;` in a loop above `let y` ran, its value
+lost without a word. A use in the same block was SCOPE-001 already. rea's lookup walks up through the enclosing blocks,
+and a block has no line of its own, so any declaration in the function matched. Under Aether a local declared later in
+an enclosing block no longer resolves; a global below its reader still does
+(`tests/fx/diag/local_used_before_let_in_loop_fail` and its neighbours, `tests/fx/basic/local_order_legal_pass`).
+
+### PAR-001 calls an array a record — *message fixed 2026-12-02-18; the rule is open*
+
+`let b: Int[] = a;`, then `a` and `b` in two branches, was PAR-001 "are the same record". It now says array and shows
+the accepted copy, `b = a[0..];` (`tests/fx/par/par_aliased_array_fail`). An array assignment already copies (a write to
+`b` leaves `a` alone), so whether the plain assignment should be accepted here is the owner's call.
