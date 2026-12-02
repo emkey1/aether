@@ -5560,3 +5560,9 @@ it as a D75 silent-wrong fix with a decision row (L6, Q10).
 ## The same tester's sixty-fourth round — 2026-12-02
 
 Its turn ended after the version line; nothing ran. No finding.
+
+## The same tester's sixty-fifth and sixty-sixth rounds — 2026-12-02
+
+On `c8ec431` (`2026-12-02-35`). The sixty-fifth filed the expected pictures and ran nothing. The sixty-sixth's program was refused
+for its own slip, a variable named `nil`; the message had the right line and did not say why. Fixed in `2026-12-02-36` for every
+kind of name.

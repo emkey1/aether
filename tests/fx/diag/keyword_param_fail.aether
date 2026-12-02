@@ -1,0 +1,7 @@
+fn f(type: Int) -> Int {
+    ret 1;
+}
+
+fn main() -> Void {
+    ret;
+}

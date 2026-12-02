@@ -1672,8 +1672,7 @@ static bool reportReservedMemberName(const ReaToken *t, const char *member) {
                  "'%s' is a %s and cannot be used as a %s name.", name, cat, member);
         snprintf(hint, sizeof(hint),
                  "rename it (e.g. `%sValue`); Aether keywords (new/for/if/loop/ret/...) "
-                 "and operator words (div/mod/xor/and/or/not) are not valid field or "
-                 "method names.", name);
+                 "and operator words (div/mod/xor/and/or/not) are not valid names here.", name);
     }
     reportAetherAstError(aetherSemanticGetSourcePath(), t->line, "declaration", detail, hint);
     return true;
@@ -5939,8 +5938,9 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
         aetherAdvance(p); /* consume 'mut' */
     }
     if (!aetherTokenIsIdentifierLike(&p->current)) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected name after 'let'.", NULL);
+        if (!reportReservedMemberName(&p->current, "variable"))
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected name after 'let'.", NULL);
         p->hadError = true;
         return NULL;
     }
@@ -6744,6 +6744,10 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         detail = hasLet ? "a loop variable is written without `let`." : "a loop header has no parentheses.";
         snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
                  restLen > 60 ? 60 : restLen, rest);
+    } else if (AE_WORD("in") && !aetherTokenIsIdentifierLike(&p->current) &&
+               reportReservedMemberName(&p->current, "loop variable")) {
+        p->hadError = true; /* `loop nil in 0..3` */
+        return true;
     } else if (AE_WORD("in")) {
         detail = "a `while` takes a condition, not `in`."; /* `loop NAME in` never gets here */
         snprintf(hint, sizeof(hint), "write `loop %.*s in ... { ... }`.", nameLen, name);
@@ -8476,7 +8480,8 @@ static AST *parseFnDecl(AetherParser *p) {
             continue; /* myself is the receiver; do not add `self` as a param */
         }
         if (!aetherTokenIsIdentifierLike(&p->current)) {
-            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+            if (!reportReservedMemberName(&p->current, "parameter"))
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "expected parameter name.",
                     p->current.start && strncmp(p->current.start, "..", 2) == 0
                         ? "Aether has no `...` parameters: take a list, `xs: Int[]`." : NULL);
@@ -10111,8 +10116,9 @@ static AST *parseConstDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'const' */
 
     if (!aetherTokenIsIdentifierLike(&p->current)) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected name after 'const'.", NULL);
+        if (!reportReservedMemberName(&p->current, "const"))
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected name after 'const'.", NULL);
         p->hadError = true;
         return NULL;
     }
@@ -10327,8 +10333,9 @@ static AST *parseTypeDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'type' */
 
     if (p->current.type != REA_TOKEN_IDENTIFIER) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected a type name after 'type'.", NULL);
+        if (!reportReservedMemberName(&p->current, "type"))
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected a type name after 'type'.", NULL);
         p->hadError = true;
         return NULL;
     }

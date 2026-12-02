@@ -1,0 +1,7 @@
+type new {
+    n: Int;
+}
+
+fn main() -> Void {
+    ret;
+}

@@ -1,0 +1,2 @@
+[SYN-001]
+'new' is a reserved keyword (the object allocator) and cannot be used as a type name

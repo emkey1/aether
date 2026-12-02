@@ -1,0 +1,2 @@
+[SYN-001]
+'div' is a reserved operator word and cannot be used as a const name

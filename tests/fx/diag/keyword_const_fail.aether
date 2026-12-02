@@ -1,0 +1,5 @@
+const div: Int = 1;
+
+fn main() -> Void {
+    ret;
+}

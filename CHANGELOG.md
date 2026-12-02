@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-36
+
+Front end only, on `1.02-dev`; not a release. Only messages change.
+
+- **A keyword used as a name says so.** `let nil: Text[] = [];` was "expected
+  name after 'let'". The same for a parameter, a const, a type and a loop
+  variable (`tests/fx/diag/keyword_*_fail`). `loop nil in 0..3` spoke of
+  `while`, a mistake of `2026-12-02-28`.
+
 ## 2026-12-02-35
 
 Front end only, on `1.02-dev`; not a release. One message changes.

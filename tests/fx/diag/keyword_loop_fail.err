@@ -1,0 +1,3 @@
+[SYN-001]
+'nil' is a reserved keyword and cannot be used as a loop variable name
+!while
