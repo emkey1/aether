@@ -5591,7 +5591,8 @@ three calls, the fault of round 67, now fine. It was not the program whose lines
 
 ## The same tester's seventieth round — 2026-12-02
 
-On `f76218f` (`2026-12-02-37`). The kitchen-order program as filed: thirteen lines, all as expected, on the first compile. No finding.
+On `f76218f` (`2026-12-02-37`). The kitchen-order program as filed: the tester reported thirteen lines, all as expected, on the first
+compile (not confirmed: see round 73). No finding.
 
 Forty-one common mistakes were tried here meanwhile (if-expressions, `match` and `switch`, methods, indexes, `new`). Eight had an
 unhelpful message or no code; all are better in `2026-12-02-39`. Two things stay open:
@@ -5601,9 +5602,23 @@ unhelpful message or no code; all are better in `2026-12-02-39`. Two things stay
   it). FUNC-001 warns since `2026-12-02-39`. Stopping always is a D75 silent-wrong fix and needs a decision row.
 - **A variable hides an imported function called by its short name**: `let scale: Int = 7; scale(scale)` with `use "tools";` stops at
   run time (`1.01` too), where a function of the same file is reached. `tools.scale(...)` works. Pinned by
-  `tests/fx/diag/variable_hides_import_fail`; it has no warning yet.
+  `tests/fx/diag/variable_hides_import_fail`; it has a warning since `2026-12-02-40`.
 
 ## The same tester's seventy-first round — 2026-12-02
 
-On `98e9ccb` (`2026-12-02-38`). Six mistakes were to be made one at a time in the kitchen program; the program was rebuilt and its
-thirteen lines matched again, and none of the six was run. No finding.
+On `98e9ccb` (`2026-12-02-38`). Six mistakes were to be made one at a time in the kitchen program; the program was rebuilt, the
+tester reported that its thirteen lines matched (see round 73), and none of the six was run. No finding.
+
+## The same tester's seventy-second and seventy-third rounds — 2026-12-02
+
+On `98e9ccb` (`2026-12-02-38`) and `d2db227` (`2026-12-02-39`). In the seventy-second none of the mistakes was run. In the
+seventy-third the tester, asked about two lines that differed between rounds 70 and 72, said that one came from another program and
+that the other may have been read off its own sheet instead of the screen, so "all thirteen match" of rounds 70 to 72 is not
+confirmed. The two messages it then quoted are not the compiler's (`ASSIGN-001` is in no build): run here on the same build, both
+mistakes print what `2026-12-02-38` and `-39` say. No Aether finding. Quoted output counts here only when it was run again.
+
+## The same tester's seventy-fourth round — 2026-12-02
+
+On `d2db227` (`2026-12-02-39`). Exact tool output this time: the const and `switch` messages are what the build prints, and the
+kitchen program printed its lines, `1,000.00` in K10 (its own filed line was the typo). The tester said that it had written the two
+messages of the seventy-third round as reconstructions. Its K6 differs from the filed one; the program was asked for.

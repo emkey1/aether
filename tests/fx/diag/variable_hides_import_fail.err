@@ -1,2 +1,3 @@
+variable_hides_import_fail.aether:8: warning: [FUNC-001] Aether type warning: 'scale' is a variable here, and it hides the imported function 'scale'
 [AETH-RUNTIME-NOT-FUNCTION]
 !address

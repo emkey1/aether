@@ -395,6 +395,22 @@ static void indexFree(Index *ix) {
     memset(ix, 0, sizeof(*ix));
 }
 
+/* The program or module being walked, and whether it declares a function. */
+static PSCAL_THREAD_LOCAL const AST *g_walkedUnit;
+
+static int unitDeclaresFunction(const AST *n, const char *name) {
+    if (!n) return 0;
+    if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token && n->token->value &&
+        strcmp(n->token->value, name) == 0)
+        return 1;
+    if (unitDeclaresFunction(n->left, name) || unitDeclaresFunction(n->right, name) ||
+        unitDeclaresFunction(n->extra, name))
+        return 1;
+    for (int i = 0; i < n->child_count; i++)
+        if (unitDeclaresFunction(n->children[i], name)) return 1;
+    return 0;
+}
+
 static void indexProgram(const AST *n, int topLevel) {
     if (!n) return;
     switch (n->type) {
@@ -1500,10 +1516,13 @@ void aetherTypedWalk(AST *root, const AetherTypedVisitor *visitor) {
         /* A rule's diagnostic names the module's file, not the importer's. */
         const char *path = aetherGetModulePath(i);
         const char *saved = path ? aetherSemanticSwapReportPath(path) : NULL;
+        g_walkedUnit = m;
         walkStmt(&w, m);
         if (path) aetherSemanticSwapReportPath(saved);
     }
+    g_walkedUnit = root;
     walkStmt(&w, root);
+    g_walkedUnit = NULL;
     free(w.env.items);
     free(w.env.marks);
     indexFree(&g_records);
@@ -2082,11 +2101,20 @@ static void ruleCalledValue(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
     (void)c;
     const char *name = callName(e);
     AetherType t;
-    if (e->type != AST_PROCEDURE_CALL || !name || e->left || !env || lookupCallee(e, env) ||
-        !envFind(env, name, &t) || getVmBuiltinID(name) >= 0 || aetherAstIsTopLevelUserFunction(name))
+    if (e->type != AST_PROCEDURE_CALL || !name || e->left || !env || !envFind(env, name, &t) ||
+        getVmBuiltinID(name) >= 0 || unitDeclaresFunction(g_walkedUnit, name))
         return;
     if (t.kind == AETHER_T_UNKNOWN || t.kind == AETHER_T_NIL) return;
     char ty[96], detail[320];
+    if (lookupCallee(e, env)) {
+        /* An imported function called by its short name: the variable wins. */
+        snprintf(detail, sizeof(detail),
+                 "'%.60s' is a variable here, and it hides the imported function '%.60s', so it cannot be called. "
+                 "Rename the variable, or call the function with its module's name.", name, name);
+        int callLine = nodeLine(e);
+        aetherSemanticReportCoded("FUNC-001", "type", callLine > 0 ? callLine : 1, detail, 0);
+        return;
+    }
     aetherTypeFormat(t, ty, sizeof(ty));
     const char *fix = t.kind == AETHER_T_ARRAY ? " A list's element is read with brackets, `xs[0]`."
                     : t.kind == AETHER_T_MAP   ? " A map's value is read with brackets, `m[key]`."

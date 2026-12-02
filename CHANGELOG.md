@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-40
+
+Front end only, on `1.02-dev`; not a release. One warning is new.
+
+- **A variable that hides an imported function has a warning** (FUNC-001): `let scale: Int = 7;`
+  and then `scale(3)`, with `scale` from `use "tools";`, stops at run time, and nothing said why.
+  A built-in or a function of the same file is never hidden (`tests/fx/diag/variable_hides_import_fail`).
+
 ## 2026-12-02-39
 
 Front end and engine (pscal-core and rea), on `1.02-dev`; not a release. Only messages change, and
