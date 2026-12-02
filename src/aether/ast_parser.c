@@ -2040,6 +2040,7 @@ AST *buildTypeNodeFromName(const char *name, size_t len, int line, VarType *outT
  * inference resolve. Returns NULL on allocation failure. */
 static AST *parseTypeWithArraySuffix(AetherParser *p, VarType *outType,
                                      char **outAetherName);
+static bool aetherRejectFunctionTypeHere(AetherParser *p, const char *what);
 
 /* A rewind point for a speculative look ahead (D68's `{` and `in`). */
 typedef struct {
@@ -5748,6 +5749,10 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             freeToken(nameTok);
             return NULL;
         }
+        if (aetherRejectFunctionTypeHere(p, "a variable cannot have a function type")) {
+            freeToken(nameTok);
+            return NULL;
+        }
         if (p->current.type == REA_TOKEN_LEFT_PAREN) {
             /* W4-25 (D53): `let t: (A, B) = f();`. Accepted when it matches the
              * tuple fn's return type item by item (checked once the initializer
@@ -7425,6 +7430,57 @@ static bool aetherRejectTupleTypeHere(AetherParser *p, const char *where) {
     return true;
 }
 
+/* Does the source text at `c`, where a type belongs, spell a function type?
+ * `fn (Int) -> Bool`, `(Int) -> Bool`, `Int -> Bool`, `Fn(Int)`, a bare `fn`.
+ * Reads the rest of the physical line only. */
+static bool aetherTextIsFunctionType(const char *c) {
+    static const char *const names[] = {"fn", "Fn", "func", "Func", "function", "Function",
+                                        "Callable", "lambda", NULL};
+    const char *start = c;
+    if (*c == '(') {
+        int depth = 0;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '(') depth++;
+            else if (*c == ')' && --depth == 0) { c++; break; }
+        }
+        if (depth != 0) return false;
+    } else if (isalpha((unsigned char)*c) || *c == '_') {
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        size_t len = (size_t)(c - start);
+        const char *next = c;
+        while (*next == ' ' || *next == '\t') next++;
+        for (int i = 0; names[i]; i++) {
+            if (strlen(names[i]) != len || strncmp(names[i], start, len) != 0) continue;
+            if (i == 0 || *next == '(' || (*next == '[' && next[1] != ']')) return true;
+        }
+        /* `Int[] -> Bool`, `Map[Text, Int] -> Bool`. */
+        while (*c == '[') {
+            while (*c && *c != '\n' && *c != ']') c++;
+            if (*c != ']') return false;
+            c++;
+        }
+    } else {
+        return false;
+    }
+    while (*c == ' ' || *c == '\t') c++;
+    return c[0] == '-' && c[1] == '>';
+}
+
+/* FUNC-001 for a function type in a declaration (a model tester, 2026-12-02):
+ * `less: fn (Rec, Rec) -> Bool` was "expected ')' to close parameter list" and
+ * `less: (Rec, Rec) -> Bool` advice to make the tuple a record. `what` is the
+ * rest of "a function is not a value: ". */
+static bool aetherRejectFunctionTypeHere(AetherParser *p, const char *what) {
+    if (!p->current.start || !aetherTextIsFunctionType(p->current.start)) return false;
+    char detail[200];
+    snprintf(detail, sizeof(detail), "a function is not a value: %s.", what);
+    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "nested-fn", detail,
+                         "pass a value that says which one to use, such as a `Bool` or a "
+                         "`Text`, and branch with `if` to call each by its name.");
+    p->hadError = true;
+    return true;
+}
+
 /* Advance the lexer past the remainder of the physical line that contains
  * `p->current` (used after capturing an `@`-annotation's raw expression text).
  * Resets the token FIFO and re-primes `current` on the next line. */
@@ -7868,7 +7924,8 @@ static AST *parseFnDecl(AetherParser *p) {
         }
         VarType pvtype = TYPE_UNKNOWN;
         char *pAetherType = NULL;
-        if (aetherRejectTupleTypeHere(p, "parameter")) { freeToken(paramNameTok); break; }
+        if (aetherRejectFunctionTypeHere(p, "a parameter cannot have a function type") ||
+            aetherRejectTupleTypeHere(p, "parameter")) { freeToken(paramNameTok); break; }
         AST *ptypeNode = parseTypeWithArraySuffix(p, &pvtype, &pAetherType);
         if (!ptypeNode) { freeToken(paramNameTok); free(pAetherType); p->hadError = true; break; }
         /* Bind the param's name -> its Aether type name so body inference resolves it
@@ -8016,6 +8073,8 @@ static AST *parseFnDecl(AetherParser *p) {
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "expected return type after '->'.", NULL);
             p->hadError = true;
+        } else if (aetherRejectFunctionTypeHere(p, "a function cannot return one")) {
+            /* reported */
         } else if (p->current.type == REA_TOKEN_LEFT_PAREN) {
             /* Tuple return type `-> (T, U, ...)`. Capture the raw `(...)` text
              * from the source and split it. Tuple returns are only supported on
@@ -9636,7 +9695,8 @@ static AST *parseTypeDecl(AetherParser *p) {
                 }
                 aetherAdvance(p); /* consume ':' */
                 VarType fvtype = TYPE_UNKNOWN;
-                if (aetherRejectTupleTypeHere(p, "record field")) { freeToken(fieldTok); break; }
+                if (aetherRejectFunctionTypeHere(p, "a record field cannot have a function type") ||
+                    aetherRejectTupleTypeHere(p, "record field")) { freeToken(fieldTok); break; }
                 char *fieldTypeName = NULL;
                 AST *ftypeNode = parseTypeWithArraySuffix(p, &fvtype, &fieldTypeName);
                 if (!ftypeNode) { free(fieldTypeName); freeToken(fieldTok); p->hadError = true; break; }

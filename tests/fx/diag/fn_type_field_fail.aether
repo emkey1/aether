@@ -1,0 +1,8 @@
+type Handler {
+    name: Text;
+    run: fn(Int) -> Int;
+}
+
+fn main() -> Void {
+    ret;
+}

@@ -1,0 +1,5 @@
+[FUNC-001]
+a parameter cannot have a function type
+branch with `if`
+!expected ')'
+!SYN-001

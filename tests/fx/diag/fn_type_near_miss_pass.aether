@@ -1,0 +1,20 @@
+// Spellings close to a function type that are not one.
+type Function {
+    name: Text;
+}
+
+@pure
+fn pair(x: Int) -> (Int, Text) { ret (x, "p"); } // -> a comment with an arrow
+
+fn named(f: Function, all: Function[]) -> Int { // -> Int
+    ret length(all) + length(f.name);
+}
+
+fn main() -> Void {
+    let t: (Int, Text) = pair(4); // (Int) -> Int
+    let f: Function = new Function { name: "sq" };
+    fx {
+        println(t.0, " ", t.1, " ", named(f, [f, f]));
+    }
+    ret;
+}

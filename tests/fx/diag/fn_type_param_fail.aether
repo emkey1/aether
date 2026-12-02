@@ -1,0 +1,11 @@
+type Rec {
+    key: Int;
+}
+
+fn pick(a: Rec, b: Rec, less: fn (Rec, Rec) -> Bool) -> Rec {
+    ret a;
+}
+
+fn main() -> Void {
+    ret;
+}

@@ -1,0 +1,3 @@
+[FUNC-001]
+a variable cannot have a function type
+!TUP-001

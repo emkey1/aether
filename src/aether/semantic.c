@@ -5840,6 +5840,7 @@ static const char *aetherSuggestedTypeName(const char *name) {
 static const char *aetherCollectionTypeAdvice(const char *name) {
     static const char *arrayNames[] = { "List", "Array", "Vec", "Vector", "Seq", "Slice" };
     static const char *mapNames[]   = { "Map", "Dict", "Dictionary", "HashMap", "Set" };
+    static const char *fnNames[]    = { "Func", "Function", "Callable", "Lambda", "Closure" };
     size_t i;
     for (i = 0; i < sizeof(arrayNames) / sizeof(arrayNames[0]); i++) {
         if (strcasecmp(name, arrayNames[i]) == 0) {
@@ -5852,6 +5853,13 @@ static const char *aetherCollectionTypeAdvice(const char *name) {
         return "Aether has no file handles: read a whole file with `read_file(path)` (Text) "
                "or `read_lines(path)` (Text[]); write with `write_file(path, text)` or "
                "`append_file(path, text)`.";
+    }
+    for (i = 0; i < sizeof(fnNames) / sizeof(fnNames[0]); i++) {
+        if (strcasecmp(name, fnNames[i]) == 0) {
+            return "a function is not a value (FUNC-001): pass a value that says which one to "
+                   "use, such as a `Bool` or a `Text`, and branch with `if` to call each by its "
+                   "name.";
+        }
     }
     for (i = 0; i < sizeof(mapNames) / sizeof(mapNames[0]); i++) {
         if (strcasecmp(name, mapNames[i]) == 0) {

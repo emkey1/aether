@@ -1,0 +1,4 @@
+[FUNC-001]
+a parameter cannot have a function type
+!TUP-001
+!use a record

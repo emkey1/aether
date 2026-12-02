@@ -1,0 +1,7 @@
+fn adder(x: Int) -> fn(Int) -> Int {
+    ret x;
+}
+
+fn main() -> Void {
+    ret;
+}

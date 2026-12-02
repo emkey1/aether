@@ -1,0 +1,3 @@
+[FUNC-001]
+a record field cannot have a function type
+!unexpected token

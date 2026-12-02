@@ -1,0 +1,7 @@
+fn twice(x: Int, f: (Int) -> Int) -> Int {
+    ret x;
+}
+
+fn main() -> Void {
+    ret;
+}

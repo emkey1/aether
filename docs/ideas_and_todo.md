@@ -5361,3 +5361,14 @@ that negated the smallest Int stopped with AETH-RUNTIME-INT-OVERFLOW at the righ
 On `4cdde5e` (`2026-12-02-22`), an inventory of shelves and items that name their shelf: moves (to the same shelf and of a
 missing item too), shelf renames that every item follows, counts in a map, and a search by first letters with `é` and an
 emoji. Both sides agreed after every change, and twelve lines matched the ones worked out first. No wrong value.
+
+## The same tester's forty-sixth round — 2026-12-02
+
+Its three drafts were refused for its own slips (a function-typed parameter twice, then `/` in an index), so the sorting
+and searching program it was asked for was run here on `4cdde5e` (`2026-12-02-22`): insertion sort, merge sort and
+quicksort over an empty array, one element, all equal, sorted, reversed and 2,000 scrambled numbers; merge sort on 1,500
+records by one field and by two; and a binary search for the first and last place of 710 values, compared with `sorted`,
+`sorted_by`, `index_of` and `count`. No difference, no wrong value.
+
+Fixed in `2026-12-02-23`: the message for a function type. The tester asked for a plainer one than "expected ')' to close
+parameter list"; it is FUNC-001 wherever a type is declared, with what to do instead.

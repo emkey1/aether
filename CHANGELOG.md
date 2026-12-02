@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-23
+
+Front end only, on `1.02-dev`; not a release.
+
+- **A function type has its own message.** `less: fn (Rec, Rec) -> Bool` was
+  SYN-001 "expected ')' to close parameter list", and
+  `less: (Rec, Rec) -> Bool` was TUP-001 with advice to make a record. Both
+  are FUNC-001: a function is not a value, so pass one that says which to use
+  and branch with `if`. The same in a record field, a `let` and a return
+  type. A parameter typed `Function` or `Callable` stays TYPE-002 and says
+  the same (`tests/fx/diag/fn_type_*`).
+
 ## 2026-12-02-22
 
 pscal-core pin on `1.02-dev`; not a release.
