@@ -1,0 +1,3 @@
+const_write_fail.aether:4: [SYN-001] cannot assign to constant 'SIDES'.
+const_write_fail.aether:5: [SYN-001]
+declare it with `let` if it must

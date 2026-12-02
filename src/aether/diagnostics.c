@@ -193,8 +193,13 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
     }
     /* rea's "'x' is not exported from module 'M'." for `M.x(...)`: a name not
      * in scope through that module (a model tester, 2026-12-02). */
-    if (strstr(detail, "is not exported from module '")) {
+    if (strstr(detail, "is not exported from module '") ||
+        strstr(detail, "is not a value exported from module '")) {
         return "SCOPE-001";
+    }
+    /* `K = 5;` on a const: the code the nested-function check gives it. */
+    if (strstr(detail, "cannot assign to constant '")) {
+        return "SYN-001";
     }
     /* TOON handle-kind / helper-argument misuse. The argument-position patterns
      * are anchored on the toon_ helper name ("call to 'toon_...") so an

@@ -763,8 +763,8 @@ Found and reproduced on language `2026-11-24-2`; none is new since `1.0`.
   to `writeln(stderr, ...); halt(1);`, so the message carries no file or line
   and the JSON stream is empty with exit status 1. Roadmap DG2.
 - **Uncoded stops remain** (D5): a call to the program's own function with
-  the wrong argument count (`Not enough arguments for 'add'.`), assigning to
-  a `const` (`L2: cannot assign to constant 'K'.`, no file), `a < b` on two
+  the wrong argument count (`Not enough arguments for 'add'.`; coded since
+  `2026-12-02-31`), assigning to a `const` (coded since `2026-12-02-38`), `a < b` on two
   records, a nil field read, `sqrt(-1.0)`, `s[1] = "xy"`, `toon_parse_file` of
   a missing file, a call-stack overflow. Each prints `code: null` in JSON. Roadmap DG2.
 - **A program function named like an imported function wins silently**, and
@@ -5573,4 +5573,18 @@ On `c8ec431` (`2026-12-02-35`). The picture program ran; every line matched the 
 `show(quarter(p));` was refused, "expects type ARRAY but got ARRAY": a list from a call could not be passed straight to a `Void`
 function. `1.01` has the fault too. Fixed in `2026-12-02-37` (18 forms tried, aliasing and `par` checked, wrong types still
 refused), with the uncoded stops left open by rounds 51, 53, 54 and 55 (`contains` on a map, `"a" & "b"`, `[1] < [2]`,
-`m += {...}`, a module's name as a value). Still uncoded: `shapes.SIDES = 5;`.
+`m += {...}`, a module's name as a value). `shapes.SIDES = 5;` had no code
+either; it has one since `2026-12-02-38`.
+
+## The same tester's sixty-eighth round — 2026-12-02
+
+On `f76218f` (`2026-12-02-37`). It filed the expected lines of a kitchen-order program and ran nothing. No finding.
+
+Meanwhile every kind of value was passed from call to call here (records, lists, maps, tuples, fields, slices, `par`). Two faults,
+both fixed in `2026-12-02-38`: a list picked by an if-expression whose branch is a call or a literal was refused, "expects type
+ARRAY but got ARRAY", and `shapes.SIDES = 5;` was "Undefined variable".
+
+## The same tester's sixty-ninth round — 2026-12-02
+
+On `f76218f` (`2026-12-02-37`). A kitchen-order program of its own ran: a list from a call into a `Void` function, and a chain of
+three calls, the fault of round 67, now fine. It was not the program whose lines it had filed, and the tester said so. No finding.

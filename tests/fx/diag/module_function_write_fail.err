@@ -1,0 +1,4 @@
+module_function_write_fail.aether:4: [SCOPE-001] member 'area' is not a value
+`shapes.area(...)`
+`shapes.show(...)`
+!Undefined variable

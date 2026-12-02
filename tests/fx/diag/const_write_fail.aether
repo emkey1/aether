@@ -1,0 +1,7 @@
+const SIDES: Int = 4;
+
+fn main() -> Void {
+    SIDES = 5;
+    SIDES += 1;
+    ret;
+}

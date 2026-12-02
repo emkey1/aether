@@ -9615,7 +9615,8 @@ static void nestedCollectWrites(AetherNestedWalk *w, AetherNestedFn *f, const AS
     if (v && v->decl && v->decl->type == AST_CONST_DECL) {
         char detail[200];
         snprintf(detail, sizeof(detail), "cannot assign to constant '%s'.", v->name);
-        nestedReport(w, nestedNodeLine(n), "parser", detail, NULL);
+        nestedReport(w, nestedNodeLine(n), "parser", detail,
+                     "a `const` never changes: declare it with `let` if it must.");
         return;
     }
     if (v) nestedWritesAdd(f, v, nestedNodeLine(n));

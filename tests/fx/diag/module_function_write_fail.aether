@@ -1,0 +1,7 @@
+use "shapes";
+
+fn main() -> Void {
+    shapes.area = 1;
+    shapes.show = 1;
+    ret;
+}

@@ -1,0 +1,38 @@
+// A list picked by an if-expression, handed straight to a function.
+type P {
+    xs: Text[] = [];
+}
+
+fn mk(n: Int) -> Text[] {
+    ret ["a", "b"];
+}
+
+fn show(p: Text[]) -> Void {
+    fx { println(length(p), " ", join(p, "|")); }
+    ret;
+}
+
+// A copy: the caller's list must not change.
+fn spoil(p: Text[]) -> Void {
+    let q: Text[] = p;
+    q[0] = "z";
+    fx { println(q[0], " ", p[0]); }
+    ret;
+}
+
+fn main() -> Void {
+    let p: Text[] = ["q"];
+    let r: Text[] = ["r", "s"];
+    let b: Bool = length(p) > 0;
+    let x: P = new P { xs: ["1", "2"] };
+    show(if b { mk(1) } else { mk(2) });
+    show(if !b { mk(1) } else { p });
+    show(if b { ["k"] } else { r });
+    show(if b { [] } else { r });
+    show(if b { r } else { [] });
+    show(if b { x.xs } else { split("m n", " ") });
+    show(if b { if !b { mk(1) } else { r[0..1] } } else { r });
+    spoil(if b { p } else { mk(1) });
+    fx { println(p[0], " ", r[0], " ", x.xs[0]); }
+    ret;
+}

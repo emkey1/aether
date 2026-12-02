@@ -1,0 +1,7 @@
+use "shapes";
+
+fn main() -> Void {
+    shapes.SIDES = 5;
+    shapes.SIDES += 1;
+    ret;
+}

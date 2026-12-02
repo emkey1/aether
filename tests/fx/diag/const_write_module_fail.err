@@ -1,0 +1,4 @@
+const_write_module_fail.aether:4: [SYN-001] cannot assign to constant 'shapes.SIDES'.
+const_write_module_fail.aether:5: [SYN-001]
+`let v = shapes.SIDES;`
+!Undefined variable

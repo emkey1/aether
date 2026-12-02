@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-38
+
+Engine (pscal-core and rea), on `1.02-dev`; not a release.
+
+- **A list picked by an if-expression can go straight to a function.**
+  `show(if b { mk(1) } else { mk(2) });` was refused, "expects type ARRAY but got ARRAY", when a
+  branch is a call or a list literal (`1.01` has the fault). Branches of another type are still
+  TYPE-001 (`tests/fx/basic/if_list_argument_pass`).
+- **Changing a constant has a code, a file and a hint.** `K = 5;` printed no file and no code,
+  and `shapes.SIDES = 5;` was "Undefined variable"; both are SYN-001, the code a nested
+  function's write already had. `shapes.area = 1;` on a module's function is SCOPE-001 and says
+  that it is a function (`tests/fx/diag/const_write_*`, `module_function_write_fail`). The same
+  programs are refused.
+
 ## 2026-12-02-37
 
 Engine (pscal-core), on `1.02-dev`; not a release. Found by a model tester; `1.01` has the same fault.
