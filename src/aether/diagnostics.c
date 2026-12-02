@@ -438,6 +438,20 @@ static const AetherNameHint kAetherNameHints[] = {
     { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "range", "Aether has no range(): write `loop i in 0..n { ... }` (n is excluded)." },
+    /* Another language's to-string call (a model tester, 2026-12-02: a bare
+     * SCOPE-001 with no hint). */
+    { "to_string", "there is no to_string: write `int_to_text(n)` or `real_to_text(r)`, or "
+                   "join with `+`: `\"n=\" + n` (a Bool joins as \"true\"/\"false\")." },
+    { "tostring", "there is no tostring: write `int_to_text(n)` or `real_to_text(r)`, or join "
+                  "with `+`: `\"n=\" + n`." },
+    { "to_str", "there is no to_str: write `int_to_text(n)` or `real_to_text(r)`, or join with "
+                "`+`: `\"n=\" + n`." },
+    { "to_text", "there is no to_text: write `int_to_text(n)` or `real_to_text(r)`, or join with "
+                 "`+`: `\"n=\" + n`." },
+    { "bool_to_text", "there is no bool_to_text: `\"\" + b` is \"true\" or \"false\"." },
+    { "bool_to_string", "there is no bool_to_string: `\"\" + b` is \"true\" or \"false\"." },
+    { "int_to_string", "did you mean 'int_to_text(n)'?" },
+    { "real_to_string", "did you mean 'real_to_text(r)'?" },
 };
 
 static const char *aetherNameHintFor(const char *name) {

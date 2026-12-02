@@ -4875,3 +4875,36 @@ literal is NAME-001 and `Map[Int, Text]` is TYPE-001 with the `int_to_text` hint
 - **`split("abc", "")` is one piece, `"abc"`:** the guide says `split` returns at least one piece.
 - **Whether `trim` removes a non-breaking space** was inconclusive: the tester's literal may not have survived
   transit.
+
+## The same tester's twenty-first round — 2026-12-02
+
+On `78c1d50` (`2026-12-02-3`). Its first turn hung twice at the run limit on its own `loop i < n { }` with no
+increment (the while form never advances). The second covered records, files and checked parsing in six programs,
+with no wrong value: records written through a loop variable, a method on an element and a three-level graph all
+change the shared records, `same` and `==` agree, and an array built from records shares them; `read_lines` strips
+`\r\n` and keeps a last line with no newline, `append_file` creates a missing file, `try_read_file` and
+`try_read_lines` of a directory return `ok = false`, `rename_file` replaces an existing target, a second
+`delete_file` is false; `try_parse_int`/`try_parse_real` and `parse_int` agree with the guide's table.
+
+### `filesize` compiles and always stops, uncoded — *fixed 2026-12-02-4*
+
+`filesize(p)` takes a file variable, which Aether has none of, so it compiled and stopped with "FileSize argument
+must be a file variable." It is a removed spelling with the hint `length(read_file(path))`
+(`tests/fx/diag/filesize_removed_fail`).
+
+### A guessed to-string call gets no hint — *fixed 2026-12-02-4*
+
+`bool_to_text(b)` and `to_string(n)` were a bare SCOPE-001. Those and six neighbours name `int_to_text`,
+`real_to_text` or joining with `+` (`"" + b` is `"true"`) (`tests/fx/names/to_string_guess_fail`).
+
+### `parse_int` stops at `Int`'s limit, unsaid — *fixed in full guide 2026-12-02-2*
+
+`parse_int("99999999999999999999")` is `9223372036854775807` (and the negative one `Int`'s minimum), while
+`try_parse_int` gives `(0, false)`. The parsing table says so now.
+
+### A `loop` whose condition never changes compiles silently — *open, a possible warning*
+
+`loop i < n { fx { println(i); } }`, with neither name assigned in the body and no `break` or `ret`, can never end,
+and compiles with no word; the tester lost two run windows to it. When the condition reads only scalar locals that
+the body never assigns, the loop cannot end, so a warning is safe. It needs a new code in all three guides, with a
+paired cut in the medium guide, so it is the owner's call.

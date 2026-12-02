@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-4
+
+Front-end diagnostics on `1.02-dev`; not a release. From the model tester's
+twenty-first round (files, checked parsing and records, all as documented).
+
+- **`filesize` is a removed spelling:** it takes a file variable, which Aether
+  has none of, so it compiled and always stopped with the uncoded "FileSize
+  argument must be a file variable." It is SCOPE-001 with the hint
+  `length(read_file(path))` (`tests/fx/diag/filesize_removed_fail`).
+- **Another language's to-string calls get a hint:** `to_string`, `tostring`,
+  `to_str`, `to_text`, `bool_to_text`, `bool_to_string`, `int_to_string` and
+  `real_to_string` name `int_to_text`, `real_to_text` or joining with `+`; they
+  were a bare SCOPE-001 (`tests/fx/names/to_string_guess_fail`).
+- The full guide (`2026-12-02-2`) says that `parse_int` stops at `Int`'s limit
+  past its range, where `try_parse_int` fails.
+
 ## 2026-12-02-3
 
 Front-end diagnostics on `1.02-dev`; not a release. From the model tester's

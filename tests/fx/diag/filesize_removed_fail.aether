@@ -1,0 +1,7 @@
+// `filesize(f)` takes a file variable, which Aether has none of: it compiled
+// and always stopped with the uncoded "FileSize argument must be a file
+// variable." (a model tester, 2026-12-02). It is a removed spelling.
+fn main() -> Void {
+    fx { println(filesize("notes.txt")); }
+    ret;
+}

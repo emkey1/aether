@@ -1,0 +1,3 @@
+:5: [SCOPE-001]
+Aether has no file handles: the length of a file's text is `length(read_file(path))`
+!FileSize argument

@@ -54,6 +54,11 @@ static const AetherRemovedBuiltin kAetherRemovedBuiltins[] = {
     { "readln", AETHER_STDIN_HINT },
     { "read", AETHER_STDIN_HINT },
     { "erase", "write `delete_file(path)` (true when it was deleted)" },
+    /* filesize(f) takes a file variable, which Aether has none of: it compiled
+     * and always stopped with "FileSize argument must be a file variable."
+     * (a model tester, 2026-12-02). */
+    { "filesize", "Aether has no file handles: the length of a file's text is "
+                  "`length(read_file(path))`" },
     { "rename", "write `rename_file(from, to)` (true when it was renamed)" },
     { "paramcount", "write `length(args())`: `args()` is a Text[] of the arguments after the program" },
     { "paramstr", "write `args()[i]`: `args()` is a Text[] of the arguments after the program, "

@@ -1,0 +1,7 @@
+// Another language's to-string calls drew a bare SCOPE-001 with no hint (a
+// model tester, 2026-12-02). Each names the Aether form.
+fn main() -> Void {
+    let b: Bool = true;
+    fx { println(bool_to_text(b)); println(to_string(3)); println(int_to_string(4)); }
+    ret;
+}
