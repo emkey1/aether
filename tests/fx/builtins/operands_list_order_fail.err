@@ -1,0 +1,3 @@
+[AETH-RUNTIME-OPERANDS]
+two lists are compared with `==` and `!=` only
+!opcode

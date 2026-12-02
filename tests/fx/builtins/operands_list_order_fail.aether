@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    fx { println([1, 2] < [1, 3]); }
+    ret;
+}

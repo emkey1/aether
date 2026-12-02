@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-37
+
+Engine (pscal-core), on `1.02-dev`; not a release. Found by a model tester; `1.01` has the same fault.
+
+- **A list from one call can go straight to a `Void` function.** `show(quarter(p));` and
+  `show(split(t, ","));` were refused, "expects type ARRAY but got ARRAY" (or VOID), when
+  `show` returns nothing. They now run. A list of another type, a Text or an Int is still
+  TYPE-001, and the callee's copy is its own (`tests/fx/basic/list_call_argument_pass`).
+- **Codes and plain words for more stops at run time.** `contains`, `sorted`, `sum` and the
+  like on a map (AETH-RUNTIME-ARG-TYPE); `"a" & "b"` and `[1] < [2]` (AETH-RUNTIME-OPERANDS);
+  a name with no value, such as a module's (AETH-RUNTIME-NO-VALUE). `m += {...}` has a
+  map's hint. The same programs stop in the same places (`tests/fx/builtins/*_map_fail`,
+  `operands_*_fail`).
+
 ## 2026-12-02-36
 
 Front end only, on `1.02-dev`; not a release. Only messages change.

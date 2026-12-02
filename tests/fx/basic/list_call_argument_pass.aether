@@ -1,0 +1,55 @@
+// A list made by one call, handed straight to a function that returns nothing.
+type P {
+    xs: Int[] = [];
+}
+
+let g: Int[] = [1, 2, 3];
+
+fn whole() -> Int[] {
+    ret g;
+}
+
+fn part(p: P) -> Int[] {
+    ret p.xs;
+}
+
+// A copy: the caller's list must not change.
+fn spoil(xs: Int[]) -> Void {
+    let ys: Int[] = xs;
+    ys[0] = 99;
+    fx { println("in ", ys[0], " ", length(ys), " ", xs[0]); }
+    ret;
+}
+
+fn two(a: Int[], b: Text[], n: Int) -> Void {
+    fx { println(sum(a), " ", join(b, "-"), " ", n); }
+    ret;
+}
+
+fn deep(xs: Int[][]) -> Void {
+    fx { println(length(xs), " ", sum(xs[1])); }
+    ret;
+}
+
+fn rows() -> Int[][] {
+    ret [[1], [2, 3]];
+}
+
+fn names(ts: Text[]) -> Void {
+    fx { println(join(ts, "|")); }
+    ret;
+}
+
+fn main() -> Void {
+    let p: P = new P { xs: [7, 8] };
+    spoil(whole());
+    spoil(part(p));
+    spoil(sorted_desc(g));
+    two(whole(), split("a,é,😀", ","), length(whole()));
+    deep(rows());
+    names(sorted(split("pear apple fig", " ")));
+    names(keys({"k": 1, "j": 2}));
+    names(reversed(split("x y", " ")));
+    fx { println(g[0], " ", p.xs[0], " ", length(g)); }
+    ret;
+}

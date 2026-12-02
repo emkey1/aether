@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    m += {"c": 4};
+    fx { println(length(m)); }
+    ret;
+}

@@ -5566,3 +5566,11 @@ Its turn ended after the version line; nothing ran. No finding.
 On `c8ec431` (`2026-12-02-35`). The sixty-fifth filed the expected pictures and ran nothing. The sixty-sixth's program was refused
 for its own slip, a variable named `nil`; the message had the right line and did not say why. Fixed in `2026-12-02-36` for every
 kind of name.
+
+## The same tester's sixty-seventh round — 2026-12-02
+
+On `c8ec431` (`2026-12-02-35`). The picture program ran; every line matched the tester's and a Python one. On the way its
+`show(quarter(p));` was refused, "expects type ARRAY but got ARRAY": a list from a call could not be passed straight to a `Void`
+function. `1.01` has the fault too. Fixed in `2026-12-02-37` (18 forms tried, aliasing and `par` checked, wrong types still
+refused), with the uncoded stops left open by rounds 51, 53, 54 and 55 (`contains` on a map, `"a" & "b"`, `[1] < [2]`,
+`m += {...}`, a module's name as a value). Still uncoded: `shapes.SIDES = 5;`.

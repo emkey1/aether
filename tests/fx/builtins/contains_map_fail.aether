@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    fx { println(contains(m, "a")); }
+    ret;
+}
