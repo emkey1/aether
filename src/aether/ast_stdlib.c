@@ -621,7 +621,7 @@ static bool aetherSimpleEqual(const AST *a, const AST *b) {
 
 /* Two lvalue chains that name the same place: variables, fields, simple
  * indexes and simple map keys. */
-static bool aetherChainEqual(const AST *a, const AST *b) {
+bool aetherChainEqual(const AST *a, const AST *b) {
     if (!a || !b) return false;
     if (aetherIsMapGet(a) || aetherIsMapGet(b)) {
         return aetherIsMapGet(a) && aetherIsMapGet(b) &&
@@ -729,8 +729,21 @@ static AST *aetherMapTakePut(AetherParser *p, AST *g, AetherMapInnerFn buildInne
     }
     char tname[48];
     snprintf(tname, sizeof(tname), "__aether_mt_%d", serial);
-    AST *tdecl = aetherMapTempDecl(p, tname, valueType, NULL, line);
     VarType tvt = aetherVarTypeForTypeName(valueType);
+    /* A record is shared, not copied: `m[k].f = v` writes it where it is, and the
+     * caller of a function that does so sees the change. Taken out, `m[k].xs +=
+     * [total(m)]` met a nil record. */
+    if (tvt == TYPE_POINTER) {
+        AST *rdecl = aetherMapTempDecl(p, tname, valueType, g, line);
+        free(valueType);
+        if (!rdecl) return NULL;
+        addChild(outer, rdecl);
+        AST *write = buildInner(p, buildVarRef(tname, tvt, line), ctx);
+        if (!write) return NULL;
+        addChild(outer, write);
+        return outer;
+    }
+    AST *tdecl = aetherMapTempDecl(p, tname, valueType, NULL, line);
     free(valueType);
     if (!tdecl) return NULL;
     addChild(outer, tdecl);
@@ -780,6 +793,14 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
     /* A compound store into the stored value (`m[k].f += 1`, `m[k][i] += 1`)
      * stays compound: the write after the take is an ordinary one. */
     if (op != TOKEN_ASSIGN && !aetherIsMapGet(assign->left)) op = TOKEN_ASSIGN;
+    /* `m[k].by[q] += v`: the record is taken first, and the write to its own map
+     * is then an ordinary one. */
+    if (op != TOKEN_ASSIGN) {
+        AST **deepSlot = NULL;
+        AST *deep = aetherDeepestMapGet(&assign->left, &deepSlot);
+        if (deep && deep != assign->left && deep->parent && deep->parent->type == AST_FIELD_ACCESS)
+            op = TOKEN_ASSIGN;
+    }
     if (op != TOKEN_ASSIGN) {
         /* `x OP= v` -> `x = x OP v`. */
         Token *opTok = newToken(op, assign->token->value ? assign->token->value : "+", line, 0);
@@ -811,7 +832,10 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
         while (lm->left && lm->left->type == AST_BINARY_OP && lm->left->token &&
                lm->left->token->type == TOKEN_PLUS)
             lm = lm->left;
-        char *tt = (g == assign->left) ? NULL : inferLetTypeName(p, assign->left);
+        /* The type of `m[k].f` is the record field's; unknown, `m[k].f = m[k].f + [v]`
+         * was not an append, and its value fell to the Int default. */
+        char *tt = (g == assign->left) ? NULL : aetherInferSliceBaseTypeName(p, assign->left);
+        if (!tt && g != assign->left) tt = inferLetTypeName(p, assign->left);
         bool arrayTarget = (g == assign->left) ? g->var_type == TYPE_ARRAY
                                                : aetherTypeNameIsArray(tt);
         free(tt);
@@ -858,18 +882,38 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
     /* A write into the stored value. A computed right side (it may read the
      * map) is evaluated before the take. */
     if (!ctx.lmSlot && rhs && !aetherIsSimpleOperand(rhs)) {
-        char *rtype = inferLetTypeName(p, rhs);
+        char *rtype = aetherInferSliceBaseTypeName(p, assign->left);
+        if (rtype && !aetherTypeNameIsArray(rtype)) {
+            free(rtype);
+            rtype = NULL;
+        }
+        if (!rtype) rtype = inferLetTypeName(p, rhs);
         if (!rtype) rtype = inferLetTypeName(p, assign->left);
         if (rtype) {
             static PSCAL_THREAD_LOCAL int valSerial = 0;
             char vname[48];
             snprintf(vname, sizeof(vname), "__aether_mv_%d", ++valSerial);
             assign->right = NULL;
-            AST *vdecl = aetherMapTempDecl(p, vname, rtype, rhs, line);
+            /* `m[k].f = xs + [v]`: an array `+` is built only as the whole value
+             * of an assignment. */
+            bool arrayPlus = aetherTypeNameIsArray(rtype) && rhs->type == AST_BINARY_OP && rhs->token &&
+                             rhs->token->type == TOKEN_PLUS;
+            AST *vdecl = aetherMapTempDecl(p, vname, rtype, arrayPlus ? NULL : rhs, line);
             VarType vvt = aetherVarTypeForTypeName(rtype);
             free(rtype);
             if (!vdecl) { freeAST(outer); return NULL; }
             addChild(outer, vdecl);
+            if (arrayPlus) {
+                Token *setTok = newToken(TOKEN_ASSIGN, "=", line, 0);
+                AST *fill = newASTNode(AST_ASSIGN, setTok);
+                freeToken(setTok);
+                setLeft(fill, buildVarRef(vname, vvt, line));
+                setRight(fill, rhs);
+                setTypeAST(fill, vvt);
+                AST *lowered = aetherLowerAssignStatement(p, fill);
+                if (!lowered) { freeAST(outer); return NULL; }
+                addChild(outer, lowered);
+            }
             setRight(assign, buildVarRef(vname, vvt, line));
         }
     }

@@ -3278,6 +3278,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     freeAST(node);
                     return NULL;
                 }
+                node = aetherMapHoistFieldReceivers(p, node); /* `m[k].xs[a..b]` */
                 node = buildArraySlice(p, node, index, hi, openLine);
                 if (!node) { p->hadError = true; return NULL; }
                 continue;
@@ -5290,7 +5291,10 @@ AST *parseExpr(AetherParser *p) {
             }
             if (isList) {
                 AST *sum = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
-                setLeft(sum, copyAST(left));
+                /* A chain that is not equal to itself has a computed map key. */
+                AST *was = copyAST(left);
+                if (!aetherChainEqual(left, left)) was = aetherMapHoistFieldReceivers(p, was);
+                setLeft(sum, was);
                 setRight(sum, value);
                 setTypeAST(sum, promoteIntegralBinaryType(left->var_type, value->var_type));
                 AST *set = newASTNode(AST_ASSIGN, newToken(TOKEN_ASSIGN, "=", op.line, 0));

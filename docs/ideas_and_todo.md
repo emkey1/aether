@@ -5638,3 +5638,14 @@ as Python on 200 made-up texts with `é`, emoji and Chinese (`lower` maps A to Z
 Seventy-three common mistakes were tried here meanwhile (tuples, `par`, numbers, printing, files). About twenty had an unhelpful
 message: `assert`, `lambda`, `spawn`, `with`, `echo`, `println n`, `0b11`, `2.5f`, `1,000`, `2 ** 3`, `$"..."`, `end=`,
 `console.log`, `let a, b = f();`, and three on tuples, two of which named `__AetherTuple1`. Better in `2026-12-02-41`.
+
+## The same tester's seventy-eighth and seventy-ninth rounds — 2026-12-02
+
+On `9526476` (`2026-12-02-40`), source and output in both. The seventy-eighth, a bank: the same as Python on its own moves and on 60
+random lists of 25. It met ARR-001 on `accs[frm].cents = ...` with a map parameter, which says that the caller never sees the change;
+the caller does. Fixed in `2026-12-02-42`, with other writes to a record that a map holds. The seventy-ninth, shared records and
+copied lists: the same five lines here. No finding.
+
+**Open: list + list where one side is a record's field** (`a.nums = a.nums + b.nums`, `a.nums = [7] + a.nums`, `q += r.nums`) is
+TYPE-001, "only as the whole value of a `let`, an assignment or a `ret`", which it is, or AETH-RUNTIME-OPERANDS for `+=` (`1.01`
+too). Two list variables work. With a field on the left and a literal on the right it works.

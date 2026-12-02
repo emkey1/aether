@@ -392,6 +392,7 @@ char *inferLetTypeName(AetherParser *p, AST *init);
 bool aetherReportLoopHeader(AetherParser *p, const char *at);
 void aetherNoteBareMapKey(const char *name, int len);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
+bool aetherChainEqual(const AST *a, const AST *b);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);
 char *aetherSliceBaseMissingFieldOwner(AetherParser *p, AST *base);

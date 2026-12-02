@@ -1,0 +1,269 @@
+// Writes to a record that a map holds, the right side reading the same place or another.
+type Acc {
+    cents: Int = 0;
+    nums: Int[] = [];
+    names: Text[] = [];
+    by: Map[Text, Int];
+    kids: Acc[] = [];
+}
+
+fn mk(n: Int) -> Acc {
+    ret new Acc { cents: n, nums: [n], names: [], by: {} };
+}
+
+fn total(m: Map[Text, Acc]) -> Int {
+    let s: Int = 0;
+    loop k in sorted(keys(m)) {
+        s += sum(m[k].nums);
+    }
+    ret s;
+}
+
+fn nums_of(a: Acc) -> Int[] {
+    ret a.nums;
+}
+
+fn show(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs {
+        t = t + int_to_text(x) + ",";
+    }
+    ret t;
+}
+
+fn case1() -> Void { // self length +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [length(m["a"].nums)];
+    fx { println("self length +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case2() -> Void { // self elem +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [m["a"].nums[0] + 5];
+    fx { println("self elem +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case3() -> Void { // self field +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [m["a"].cents];
+    fx { println("self field +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case4() -> Void { // self long
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = m["a"].nums + [length(m["a"].nums), m["a"].cents];
+    fx { println("self long: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case5() -> Void { // self call
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [total(m)];
+    fx { println("self call: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case6() -> Void { // other
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = m["b"].nums + [9];
+    fx { println("other: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case7() -> Void { // call value
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = nums_of(m["b"]) + [4];
+    fx { println("call value: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case8() -> Void { // call plain
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = nums_of(m["b"]);
+    fx { println("call plain: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case9() -> Void { // local list
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    let xs: Int[] = [8];
+    m["a"].nums = xs + [9];
+    xs[0] = 0;
+    fx { println("local list: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case10() -> Void { // local list +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    let xs: Int[] = [8];
+    m["a"].nums += xs;
+    xs[0] = 0;
+    fx { println("local list +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case11() -> Void { // copy is own
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = m["b"].nums;
+    m["b"].nums[0] = 50;
+    fx { println("copy is own: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case12() -> Void { // bound record
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    let r: Acc = m["a"];
+    m["a"].nums += [5];
+    r.nums += [6];
+    fx { println("bound record: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case13() -> Void { // loop +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    loop i in 0..4 {
+        m["a"].nums += [i];
+    }
+    fx { println("loop +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case14() -> Void { // key changes
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    let k: Text = "b";
+    k = "a";
+    m[k].nums += [3];
+    fx { println("key changes: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case15() -> Void { // computed key
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["" + "a"].nums += [3];
+    fx { println("computed key: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case16() -> Void { // empty
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [];
+    fx { println("empty: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case17() -> Void { // set empty
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = [];
+    fx { println("set empty: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case18() -> Void { // if value
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums = if length(m) > 1 { [4] } else { [5] };
+    fx { println("if value: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case19() -> Void { // slice
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [4, 5];
+    m["a"].nums = m["a"].nums[1..];
+    fx { println("slice: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case20() -> Void { // sorted
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].nums += [0];
+    m["a"].nums = sorted(m["a"].nums);
+    fx { println("sorted: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case21() -> Void { // inner map +=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].by["q"] = 3;
+    m["a"].by["q"] += 4;
+    m["a"].nums += [m["a"].by["q"]];
+    fx { println("inner map +=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case22() -> Void { // inner map self
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].by["q"] = 3;
+    m["a"].by["q"] += m["a"].by["q"];
+    m["a"].nums += [m["a"].by["q"]];
+    fx { println("inner map self: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case23() -> Void { // inner map -=
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].by["q"] = 3;
+    m["a"].by["q"] -= 1;
+    m["a"].nums += [m["a"].by["q"]];
+    fx { println("inner map -=: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case24() -> Void { // inner map call
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].by["q"] = 3;
+    m["a"].by["q"] += total(m);
+    m["a"].nums += [m["a"].by["q"]];
+    fx { println("inner map call: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case25() -> Void { // kids
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].kids += [mk(6)];
+    m["a"].kids[0].nums += [7];
+    m["a"].nums = m["a"].kids[0].nums;
+    fx { println("kids: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn case26() -> Void { // kids long
+    let m: Map[Text, Acc] = {"a": mk(1), "b": mk(2)};
+    m["a"].kids = m["a"].kids + [mk(6), m["b"]];
+    m["a"].kids[1].nums += [7];
+    m["a"].nums = m["b"].nums;
+    fx { println("kids long: ", show(m["a"].nums)); }
+    ret;
+}
+
+fn main() -> Void {
+    case1();
+    case2();
+    case3();
+    case4();
+    case5();
+    case6();
+    case7();
+    case8();
+    case9();
+    case10();
+    case11();
+    case12();
+    case13();
+    case14();
+    case15();
+    case16();
+    case17();
+    case18();
+    case19();
+    case20();
+    case21();
+    case22();
+    case23();
+    case24();
+    case25();
+    case26();
+    ret;
+}

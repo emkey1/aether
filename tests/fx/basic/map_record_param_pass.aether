@@ -1,0 +1,29 @@
+// A record in a map parameter is shared with the caller: `m[k].f = v` is seen there.
+type Acc {
+    cents: Int = 0;
+    tags: Text[] = [];
+}
+
+fn pay(m: Map[Text, Acc], k: Text, n: Int) -> Void {
+    m[k].cents += n;
+    m[k].tags += ["paid"];
+    ret;
+}
+
+fn reset(m: Map[Text, Acc]) -> Void {
+    loop k in keys(m) {
+        m[k].cents = 0;
+    }
+    ret;
+}
+
+fn main() -> Void {
+    let a: Acc = new Acc { cents: 1 };
+    let m: Map[Text, Acc] = {"a": a, "b": new Acc { cents: 5 }};
+    pay(m, "a", 4);
+    pay(m, "a", 2);
+    fx { println(m["a"].cents, " ", a.cents, " ", join(a.tags, "+"), " ", m["b"].cents); }
+    reset(m);
+    fx { println(m["a"].cents, " ", a.cents, " ", m["b"].cents); }
+    ret;
+}

@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-42
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the faults.
+
+- **A record in a map parameter can be changed.** `m[k].cents = 5;` was ARR-001, "the caller never
+  sees this change". Records are shared, so the caller does, as it does through a list parameter
+  (`tests/fx/basic/map_record_param_pass`). A map's own values (`m[k] = v`, `remove`, a list or a
+  map in it) are still the caller's copy, and ARR-001.
+- **More writes to a record that a map holds**: `m[k].xs += [v]`, `m[k].xs = m[k].xs + [v]`,
+  `m[k].xs = ys + [v]`, `m[k].by[q] += v`, a computed key, and the slice `m[k].xs[a..b]`
+  (`tests/fx/basic/map_record_writes_pass`).
+
 ## 2026-12-02-41
 
 Front end and engine (pscal-core and rea), on `1.02-dev`; not a release. Only messages change.
