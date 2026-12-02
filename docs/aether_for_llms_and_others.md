@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-02-3*
+*Guide version: 2026-12-02-4*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -680,10 +680,13 @@ call on a call's result, `makePt().sum()`, is accepted.
 
 `new Type()` defaults, in order of precedence: a field's declared constant
 default (`count: Int = 0`), else the type zero — integers `0`, reals `0.0`,
-booleans `false`, text empty, pointers `nil`, arrays empty-initialized. The
-bare `T { ... }` and `Type(x: 3, y: 4)` forms are also accepted but
-non-canonical; prefer `new T { ... }`. Generated code should not otherwise use
-pointers or `nil`; they are backend details. Want a constructor with logic?
+booleans `false`, text empty, arrays and maps empty. A field whose type is a
+record starts empty, not as a new record: reading or writing through it
+(`o.inner.v`) stops with `[AETH-RUNTIME-NIL-RECORD]`, so set it first
+(`o.inner = new Inner();`) or in the literal (`new Outer { inner: new Inner() }`).
+The bare `T { ... }` and `Type(x: 3, y: 4)` forms are also accepted but
+non-canonical; prefer `new T { ... }`. Generated code should not use pointers
+or `nil`; they are backend details. Want a constructor with logic?
 Write a top-level factory `fn` with a non-reserved name
 (`fn makePoint(x: Int, y: Int) -> Point { ... }`).
 
