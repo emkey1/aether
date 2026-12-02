@@ -5531,3 +5531,9 @@ On `c8ec431` (`2026-12-02-35`), the same program once more: it did not compile, 
 
 On `c8ec431` (`2026-12-02-35`), its bank statement reader ran: 13 of 15 lines matched the ones filed first, and the other two came
 from one slip in its own parser (a whole number read as cents). No finding. Four rounds in a row (57 to 60) have led to no fix.
+
+## The same tester's sixty-first round — 2026-12-02
+
+A spell checker. The tester filed its plan and its turn ended before the program ran, so one was run here on `c8ec431`
+(`2026-12-02-35`): 22 words worked out first (each kind of step, an empty word, accents, emoji and Chinese) and 3,000 made-up
+words. All 82 lines matched a Python one that builds every edit. No finding.
