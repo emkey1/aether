@@ -5291,8 +5291,8 @@ TYPE_UNICODE_STRING. The same held for a list made by `split`, `[v; n]`, a globa
 for a piece of `split`, and for `length(trim(s))`, the TOON text getters, `mstream_text`, `get_env`,
 `sqlite_column_text` and `sqlite_column_name` used with no variable in between. pscal-core makes all three
 TYPE_UNICODE_STRING under Aether: the store into a string cell, a split piece, and a builtin's string result
-(`tests/fx/basic/text_list_counts_characters_pass`, `tests/fx/builtins/text_result_counts_characters_pass`). Whether
-the fix goes back to 1.0 and 1.01 is the owner's call.
+(`tests/fx/basic/text_list_counts_characters_pass`, `tests/fx/builtins/text_result_counts_characters_pass`). **Owner,
+2026-12-02:** 1.02 only; 1.0 and 1.01 are not changed.
 
 ## The same tester's thirty-seventh round — 2026-12-02
 
@@ -5311,7 +5311,7 @@ routes it did not reach (files, JSON, `ü`, `+`, `s[i] = "é"`) were run here an
 After `let xs: Text[] = ["abcde", "x"];`, `xs[0][1] = "😀";` stopped with the uncoded "Cannot assign multi-byte character
 (codepoint 128512)", and `xs[0][1] = "é";` stored `Θ` with no error; 1.0 and 1.01 do the same. The cell was still
 TYPE_STRING when the character's address was taken. pscal-core makes an Aether cell TYPE_UNICODE_STRING first
-(`tests/fx/basic/text_character_set_pass`). The fix for 1.0 and 1.01 is the same open question as `2026-12-02-21`'s.
+(`tests/fx/basic/text_character_set_pass`). As for `2026-12-02-21`, the owner keeps the fix to 1.02 only.
 
 ### `let (text: Text, ok: Bool) = f();` reads as a missing bracket — *fixed 2026-12-02-22*
 
