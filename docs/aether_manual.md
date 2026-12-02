@@ -2281,17 +2281,20 @@ returns `(doc, ok)` instead of stopping.
 
 ### Writing JSON
 
-There is no JSON writer; build the text. Escape the backslashes and quotes in
-any text value you embed:
+There is no JSON writer; build the text. Escape the backslashes (first), the
+quotes, and the line breaks and tabs in any text value you embed: JSON allows
+no raw control character inside a string, and `toon_parse` rejects one.
 
 ```aether
 @pure
 fn jsonText(s: Text) -> Text {
-    ret "\"" + replace(replace(s, "\\", "\\\\"), "\"", "\\\"") + "\"";
+    let e: Text = replace(replace(s, "\\", "\\\\"), "\"", "\\\"");
+    e = replace(replace(replace(e, "\n", "\\n"), "\r", "\\r"), "\t", "\\t");
+    ret "\"" + e + "\"";
 }
 
 fn main() -> Void {
-    let name: Text = "say \"hi\"";
+    let name: Text = "say \"hi\"\non two lines";
     let count: Int = 3;
     let json: Text = "{\"name\": " + jsonText(name) + ", \"count\": " + count + "}";
     let doc: ToonDoc = toon_parse(json);
@@ -2302,7 +2305,7 @@ fn main() -> Void {
 ```
 
 ```text
-{"name": "say \"hi\"", "count": 3}
+{"name": "say \"hi\"\non two lines", "count": 3}
 true
 ```
 

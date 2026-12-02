@@ -5176,3 +5176,20 @@ told to check for unquoted keys. pscal-core puts each hint on its own line and g
 `try_toon_parse_file(path)` returns `(doc, ok)` for a file, but text that arrives from HTTP, stdin or a model and is not
 valid JSON can only be parsed with `toon_parse`, which stops the program. A `try_toon_parse(text)` would be a new
 builtin, so it is the owner's call.
+
+## The same tester's thirtieth round — 2026-12-02
+
+On `f0e19b6` (`2026-12-02-16`). Its first two turns ran out before a program ran. Its JSON round-trip then stopped at
+its own payload: it wrote a control character into the Aether Text as `\x01`, which decodes to a raw U+0001, and
+`toon_parse` rejected the raw control character, correctly. The second half (async HTTP over `data:` URLs, socket edges)
+was run here and matched the guide: `http_await` then `http_try_await` give 200 and -1, a cancel after completion is 0
+and before it 1 (an `http_await` then gives -1), an unknown id reads as pending (-2), a refused connection is -6, and a
+connect to a dead port, a poll with nothing waiting, a send on a closed socket and a bogus `dns_lookup` fail as
+documented.
+
+### The rule for writing JSON as Text escapes only `\` and `"` — *fixed in the full guide 2026-12-02-5*
+
+The full guide said to build JSON output as Text "escaping `"` and `\` in each value", and the manual's `jsonText`
+example did only that, so a value holding a line break or a tab came out as invalid JSON, which `toon_parse` rejects.
+Both now escape `\n`, `\r` and `\t` too, backslash first; the manual's example embeds a line break and reads it back.
+The medium and small guides still have no rule for writing JSON at all (the paired-cut entry above, open).
