@@ -1,0 +1,8 @@
+// `let (text: Text, ok: Bool) = f();` read as a missing bracket.
+fn main() -> Void {
+    fx {
+        let (text: Text, ok: Bool) = try_read_file("nothing.txt");
+        println(ok);
+    }
+    ret;
+}

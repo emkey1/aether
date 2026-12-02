@@ -1,0 +1,91 @@
+// `xs[0][3] = "😀";` in a list of plain-letter Texts stopped with "Cannot assign
+// multi-byte character", and an accent became one raw byte. Accents and emoji
+// through a character set, JSON, files and `+`.
+type R {
+    t: Text = "plain";
+    xs: Text[] = [];
+}
+
+fn check(label: Text, s: Text, want: Text) -> Int {
+    let ok: Bool = s == want && length(s) == length(want) && s[0] == want[0]
+        && s[..2] == want[..2] && index_of(s, "ü") == index_of(want, "ü");
+    if !ok {
+        fx { println("WRONG ", label, ": ", s, " ", length(s), " not ", want, " ", length(want)); }
+        ret 1;
+    }
+    ret 0;
+}
+
+fn main() -> Void {
+    let bad: Int = 0;
+    let want: Text = "aéü😀z";
+
+    // s[i] = "é" in every kind of place.
+    let s: Text = "abü😀z";
+    s[1] = "é";
+    bad = bad + check("local set", s, want);
+    let plain: Text = "abcde";
+    plain[1] = "é";
+    plain[2] = "ü";
+    plain[3] = "😀";
+    plain[4] = "z";
+    bad = bad + check("plain local set", plain, want);
+    let xs: Text[] = ["abcde", "x"];
+    xs[0][1] = "é";
+    xs[0][2] = "ü";
+    xs[0][3] = "😀";
+    xs[0][4] = "z";
+    bad = bad + check("list set", xs[0], want);
+    let r: R = new R { t: "abcde", xs: ["abcde"] };
+    r.t[1] = "é";
+    r.t[2] = "ü";
+    r.t[3] = "😀";
+    r.t[4] = "z";
+    bad = bad + check("field set", r.t, want);
+    r.xs[0][1] = "é";
+    r.xs[0][2] = "ü";
+    r.xs[0][3] = "😀";
+    r.xs[0][4] = "z";
+    bad = bad + check("field list set", r.xs[0], want);
+    let back: Text = want;
+    back[3] = "q";
+    back[1] = "e";
+    bad = bad + check("set back to plain", back, "aeüqz");
+
+    // JSON: a pair of \u escapes, and the characters themselves.
+    let doc: ToonDoc = toon_parse("{\"u\": \"a\\u00e9\\u00fc\\ud83d\\ude00z\", \"n\": \"aéü😀z\", \"l\": [\"plain\", \"aéü😀z\"]}");
+    let root: ToonNode = toon_root(doc);
+    bad = bad + check("json escapes", toon_get_text(root, "u"), want);
+    bad = bad + check("json native", toon_get_text(root, "n"), want);
+    bad = bad + check("json list", toon_text_value(toon_at(toon_key(root, "l"), 1)), want);
+    let fromJson: Text[] = ["plain"];
+    fromJson[0] = toon_get_text(root, "u");
+    bad = bad + check("json into list", fromJson[0], want);
+    toon_close(doc);
+
+    // Joined with +.
+    let p: Text = "a" + "é";
+    p = p + "ü" + chr(128512) + "z";
+    bad = bad + check("joined", p, want);
+    let grown: Text = "";
+    loop c in want {
+        grown = grown + c;
+    }
+    bad = bad + check("grown", grown, want);
+
+    fx {
+        write_file("uni4.tmp", "plain\naéü😀z\n");
+        append_file("uni4.tmp", want);
+        let (text, ok) = try_read_file("uni4.tmp");
+        bad = bad + check("try_read_file", split(text, "\n")[1..][0], want);
+        let whole: Text = read_file("uni4.tmp");
+        bad = bad + check("read_file", whole[6..11], want);
+        let lines: Text[] = read_lines("uni4.tmp");
+        bad = bad + check("read_lines", lines[1], want) + check("read_lines end", lines[2], want);
+        let (more, ok2) = try_read_lines("uni4.tmp");
+        bad = bad + check("try_read_lines", more[1], want);
+        delete_file("uni4.tmp");
+        println("wrong: ", bad, " read ok: ", ok && ok2);
+    }
+    ret;
+}

@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-22
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **How programs run changes: one character of a plain-letter Text in a list
+  can be set to any character.** `xs[0][1] = "😀";` after `["abcde", "x"]`
+  stopped with the uncoded "Cannot assign multi-byte character", and `"é"`
+  was stored as another letter, `Θ`, with no error. 1.0 and 1.01 do the same
+  (`tests/fx/basic/text_character_set_pass`).
+- **A type inside `let (a, b) = ...` has its own message.**
+  `let (text: Text, ok: Bool) = f();` was SYN-001 "expected ')'"; it says the
+  names take no types and shows what to write
+  (`tests/fx/diag/tuple_names_typed_fail`).
+
 ## 2026-12-02-21
 
 pscal-core pin on `1.02-dev`; not a release.

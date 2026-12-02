@@ -1845,8 +1845,19 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
     } else if (!p->hadError) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected ')' to close tuple destructuring pattern.", NULL);
+        /* `let (text: Text, ok: Bool) = f();` read as a missing bracket (a model
+         * tester, 2026-12-02): the names take no types. */
+        if (p->current.type == REA_TOKEN_COLON && nameCount > 0) {
+            char hint[200];
+            snprintf(hint, sizeof(hint),
+                     "write only the names, `let (%s%s) = ...;`: the function's return type gives "
+                     "each one its type.", names[0], ", ...");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                    "a name in `let (a, b) = ...` takes no type.", hint);
+        } else {
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected ')' to close tuple destructuring pattern.", NULL);
+        }
         p->hadError = true;
         for (size_t i = 0; i < nameCount; i++) free(names[i]);
         return NULL;

@@ -5300,3 +5300,20 @@ Its program was refused for its own slip (`println` in a plain fn: FX-001, corre
 it was asked for was run here on `34fe551` (`2026-12-02-21`). Fifty rounds of undoing everything and redoing everything
 matched each saved listing, undoing all gave the empty list, editing the live list changed no saved step, and a new edit
 cleared the redo steps. No wrong value.
+
+## The same tester's thirty-eighth round — 2026-12-02
+
+On `34fe551` (`2026-12-02-21`), asked to break the character-count fix: fifteen checks by as many routes, none failed. The
+routes it did not reach (files, JSON, `ü`, `+`, `s[i] = "é"`) were run here and found the next entry.
+
+### Setting a character of a plain-letter Text in a list — *fixed 2026-12-02-22*
+
+After `let xs: Text[] = ["abcde", "x"];`, `xs[0][1] = "😀";` stopped with the uncoded "Cannot assign multi-byte character
+(codepoint 128512)", and `xs[0][1] = "é";` stored `Θ` with no error; 1.0 and 1.01 do the same. The cell was still
+TYPE_STRING when the character's address was taken. pscal-core makes an Aether cell TYPE_UNICODE_STRING first
+(`tests/fx/basic/text_character_set_pass`). The fix for 1.0 and 1.01 is the same open question as `2026-12-02-21`'s.
+
+### `let (text: Text, ok: Bool) = f();` reads as a missing bracket — *fixed 2026-12-02-22*
+
+It was SYN-001 "expected ')' to close tuple destructuring pattern". It now says a name there takes no type, and to write
+only the names (`tests/fx/diag/tuple_names_typed_fail`).
