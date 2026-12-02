@@ -5240,3 +5240,17 @@ an enclosing block no longer resolves; a global below its reader still does
 `let b: Int[] = a;`, then `a` and `b` in two branches, was PAR-001 "are the same record". It now says array and shows
 the accepted copy, `b = a[0..];` (`tests/fx/par/par_aliased_array_fail`). An array assignment already copies (a write to
 `b` leaves `a` alone), so whether the plain assignment should be accepted here is the owner's call.
+
+## The same tester's thirty-third round — 2026-12-02
+
+On `37d4203` (`2026-12-02-17`), scopes and shadowing in nested blocks, with no wrong value: the same name in two sibling
+blocks, a `let` in a loop body starting fresh on each pass, an inner block shadowing an outer local and leaving it
+alone, and a nested fn with a local named like its host's. A local read after its `if` and a loop variable read after
+its loop are SCOPE-001.
+
+### SCOPE-001 for a local does not say where it was declared — *fixed 2026-12-02-19*
+
+Both of those errors, and the use above its own `let` of `2026-12-02-18`, had no hint. rea looks for a local of that
+exact name in the function and gives its line: "declared on line 5, after this use: move its `let` above this line", or
+"declared on line 2, inside a block or loop that has ended: declare it before that block to use it here"
+(`tests/fx/diag/local_read_after_if_fail`, `loop_var_read_after_loop_fail`).

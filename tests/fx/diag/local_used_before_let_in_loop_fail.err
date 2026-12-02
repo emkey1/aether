@@ -1,2 +1,3 @@
 identifier 'b' not in scope.
 !Undefined global variable
+hint: 'b' is declared on line 7, after this use: move its `let` above this line.

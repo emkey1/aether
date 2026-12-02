@@ -1,0 +1,2 @@
+identifier 'j' not in scope.
+hint: 'j' is declared on line 3, inside a block or loop that has ended

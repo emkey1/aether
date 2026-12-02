@@ -1,0 +1,8 @@
+// The same for a loop variable.
+fn main() -> Void {
+    loop j in 0..4 {
+        fx { print(j); }
+    }
+    fx { println(j); }
+    ret;
+}

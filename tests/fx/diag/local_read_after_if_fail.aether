@@ -1,0 +1,8 @@
+// A `let` inside an `if`, read after it: SCOPE-001 now says where it was declared.
+fn main() -> Void {
+    if true {
+        let inside: Int = 3;
+    }
+    fx { println(inside); }
+    ret;
+}

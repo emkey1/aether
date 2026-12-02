@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-19
+
+rea pin on `1.02-dev`; not a release.
+
+- **SCOPE-001 for a local says where it was declared.** A local read after
+  its `if` or loop, or above its own `let`, had no hint; the hint gives the
+  line of the declaration and says to move it above the use or before the
+  block (`tests/fx/diag/local_read_after_if_fail`,
+  `loop_var_read_after_loop_fail`, `local_used_before_let_in_loop_fail`).
+
 ## 2026-12-02-18
 
 rea pin on `1.02-dev`; not a release.

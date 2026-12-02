@@ -1,0 +1,2 @@
+identifier 'inside' not in scope.
+hint: 'inside' is declared on line 4, inside a block or loop that has ended
