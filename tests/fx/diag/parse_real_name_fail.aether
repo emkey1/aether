@@ -1,0 +1,9 @@
+// parse_real is another language's name: the hint names parse_float and
+// try_parse_real (the medium guide's canonical table).
+fn main() -> Void {
+    fx {
+        let r: Real = parse_real("1.5");
+        println(r);
+    }
+    ret;
+}

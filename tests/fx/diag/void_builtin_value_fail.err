@@ -1,0 +1,4 @@
+:9: [TYPE-001] Aether type error: mstream_write_byte returns nothing, so it cannot be used as a value
+:10: [TYPE-001] Aether type error: mstream_write_byte returns nothing, so there is no value to store here
+!mstreamappendbyte
+!VOID_TYPE

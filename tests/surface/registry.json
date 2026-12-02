@@ -155,10 +155,9 @@
    "fixture": "fixtures/colon_precision.aether",
    "twin": "fixtures/colon_precision.canon.aether",
    "decided": "D7",
-   "status": "pending",
-   "today": "differs",
+   "status": "holds",
    "owner": "W8-17",
-   "note": "today prints exponent form, 3.141590E+00"
+   "note": "shipped in language 2026-12-02-14 (it printed exponent form, 3.141590E+00)"
   },
   {
    "id": "cast_spellings",

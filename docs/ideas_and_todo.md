@@ -3225,7 +3225,7 @@ Update a row and the roadmap's "Where we are" together.
 | L3 | Empty the reformat-invariance known list | open | Q5 for step 0 | |
 | L4 | Ship the additive forms accepted on 2026-10-06 | open | Q11, Q20; L3, E1 | `W4-16`; the registry's `pending` entries for `..=`, Text + number and `toon_int` (`W8-11`) |
 | L5 | Spec sections 3 to 5 and a 2.0 ledger | open | Q7 | the spec's leniency list against the surface registry (`W8-11`) |
-| L6 | The second silent-wrong batch | open | Q10; L5, T2, E1 | `W5-08`, `W5-13`; the registry's `pending` `x:.2`; the first half of "A program function named like an imported function wins silently" (review of 2026-11-24) |
+| L6 | The second silent-wrong batch | open | Q10; L5, T2, E1 | `W5-08`, `W5-13` (closed 2026-12-02-11); the registry's `x:.2` (holds since 2026-12-02-14); the first half of "A program function named like an imported function wins silently" (review of 2026-11-24) |
 | L7 | Read the reopen gates D48 to D53 | open | Q19; DG2's hints, B3, B6 | `W8-12`, `W8-26` |
 | E1 | Enforce the pin rule | open; step 0 done 2026-11-28: 20 of 84 ungated pin moves are Aether-visible (`results/decisions/pin_moves_since_1.0_2026-11-28.md`) | Q8 | |
 | E2 | Confirm the shared-session HTTP crash is closed | open | — | |
@@ -5078,3 +5078,57 @@ evaluated, if-expressions as an index, an array element, a loop bound and in a `
   with the engine's uncoded "has_builtin expects exactly 2 arguments.": a prepass renames it to `hasextbuiltin` as text,
   and the arity check judges only a call written with the Aether name. That call is judged as `has_builtin` now,
   BUILT-002 at compile time (`tests/fx/diag/has_builtin_arity_fail`).
+
+## The same tester's twenty-eighth round — 2026-12-02
+
+On `b76b599` (`2026-12-02-11`). The width change verified: `"é":3`, `"naïve":10` and `s[1]:4` pad by characters, a
+longer Text prints whole, a Bool prints `true`. Files and environment ran 20/20 as documented: `mkdir` of an existing
+directory is 0 and of a nested path with a missing parent is 2 (ENOENT: it makes one level), `rmdir` of a non-empty
+directory is 66, `rename_file` over an existing target replaces it and from a missing source is `false`,
+`get_env_int` of junk gives the fallback. MStream: `mstream_from_text("héllo")` round-trips, a use after free is
+AETH-RUNTIME-MSTREAM-FREED, a second free is harmless. Its two flags were real; a battery here over the medium guide's
+"Never Generate" list found two more hints to add.
+
+### A Real with a width alone prints in exponent form; `x:.2` too — *fixed 2026-12-02-14*
+
+`println(1.5:8)` printed `1.500000E+00` while `println(1.5)` prints `1.5`: with no precision the engine took Pascal's
+`E` format. Under Aether a Real with a width alone now prints its shortest form, padded (D33: a width is a minimum and
+changes no value's form). `r:.2` printed `3.141590E+00` for the same reason, as the spec pinned under `@bug=D7`: the
+lexer reads `.2` as one number, which the parser took for a width of 0. It is two decimals now, as `r:0:2`
+(`tests/fx/builtins/print_width_real_pass`; the registry's `colon_precision` holds).
+
+### A Void builtin used as a value prints `<VOID_TYPE>` — *fixed 2026-12-02-14*
+
+`println("ok=", mstream_write_byte(ms, 68))` printed `<VOID_TYPE>` and ran on, and `let n: Int =
+mstream_write_byte(ms, 69);` stopped with the backend's uncoded "Cannot assign VOID to integer", where `write_file` in
+the same places is TYPE-001: the front end's table of builtin returns lacked the engine's `mstreamappendbyte`. The
+documented signature now decides for a builtin outside the table, and a Void call stored in a binding says it "returns
+nothing" (`tests/fx/diag/void_builtin_value_fail`).
+
+### `http_cancel`, `socket_close` and `socket_set_blocking` are documented Void but return an Int — *open*
+
+The engine returns 1/0 or 0/-1, and `tests/fx/builtins/http_async_progress_pass` stores `http_cancel`'s result; the
+medium guide says `socket_close` "returns nothing". The Void rule leaves the three out so that such programs keep
+compiling. The owner's call: document the Int (registry, appendix, guides), or make them Void and reject the stored
+value.
+
+### The rest of the medium guide's lists held
+
+`Int("12")`, `Real("1.5")` and `int(s[0])` are TYPE-001 naming `parse_int`/`parse_float`/`ord`; `copy`, `pos`, `val`,
+`itoa`, `paramstr`, `gettime`, `setlength`, `formatfloat`, `mstreamcreate`, `readln`, `substring`, `to_upper`,
+`strlen`, `s.upper()`, `t.toInt()` and `n.toString()` are SCOPE-001 naming the replacement; `toon_parse_string` is the
+documented compatibility alias. Two had no hint and have one now (*2026-12-02-14*): `parse_real` names
+`parse_float`/`try_parse_real`, and `Int.MIN` says `Int` is a type with no members and gives the limits
+(`tests/fx/diag/parse_real_name_fail`, `int_min_member_fail`).
+
+### A lexical battery here, 2026-12-02
+
+The guide's lexical basics held: the escapes (`\"`, `\\`, `\t`, `\xNN`, `\uNNNN`, `\0` ending the Text, `\q` kept),
+`_` separators in decimal, hex and real literals, `/* */` and `//` (not inside a Text), tabs, CRLF line endings with
+the right error lines, and a file with no final newline. Block comments do not nest, as in C, and a Text cannot span
+lines (SYN-001 says so). Two inputs printed a broken byte in the error, both *fixed 2026-12-02-14*: a file starting with
+a UTF-8 byte-order mark was SYN-001 "unexpected token" quoting the mark's first byte (the mark is skipped now:
+`tests/fx/basic/bom_source_pass`), and a non-ASCII character outside a Text or a comment (`let café: Int`, curly
+quotes, `≤`) was split into bytes by the lexer. A scan before parsing names the character with its code point and a
+hint (`tests/fx/diag/non_ascii_name_fail`, `curly_quote_text_fail`). A file with CR-only line endings (classic Mac OS)
+is still one long line, so a `//` comment swallows the rest; nothing writes those now.

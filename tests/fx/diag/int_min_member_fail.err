@@ -1,0 +1,2 @@
+identifier 'Int' not in scope.
+hint: `Int` is a type, not a value, and has no members such as `Int.MIN`

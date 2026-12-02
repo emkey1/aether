@@ -2721,10 +2721,21 @@ static AST *parseWriteArg(AetherParser *p) {
     memcpy(wlex, p->current.start, p->current.length);
     wlex[p->current.length] = '\0';
     int width = atoi(wlex);
+    int prec = -1;
+    /* D7: `x:.2` means two decimals, as `x:0:2` does. The lexer reads `.2` as
+     * one number, which atoi took for a width of 0, and with no precision a
+     * Real printed in exponent form, 3.141590E+00. */
+    if (wlex[0] == '.' && wlex[1] >= '0' && wlex[1] <= '9') {
+        const char *d = wlex + 1;
+        while (*d >= '0' && *d <= '9') d++;
+        if (*d == '\0') {
+            width = 0;
+            prec = atoi(wlex + 1);
+        }
+    }
     free(wlex);
     aetherAdvance(p);
-    int prec = -1;
-    if (p->current.type == REA_TOKEN_COLON) {
+    if (prec < 0 && p->current.type == REA_TOKEN_COLON) {
         aetherAdvance(p);
         if (p->current.type == REA_TOKEN_NUMBER) {
             char *plex = (char *)malloc(p->current.length + 1);
@@ -10450,8 +10461,95 @@ static void aetherParsePreludeDecls(const char *text, AetherBindingTable *bindin
 #define AETHER_ENTRY_NOTHING_HINT \
     "add `fn main() -> Void { ... }`: a file run as a program needs an entry point."
 
+/* The first character outside the ASCII range that is not inside a Text
+ * literal or a comment, reported as SYN-001 by name. The lexer split such a
+ * character into bytes, and the parse error quoted the first one alone, which a
+ * terminal shows as garbage: `let café: Int` was "missing operator or `=`
+ * between `caf` and `\xC3`?" (an Aether lexical battery, 2026-12-02). */
+static bool aetherReportNonAsciiOutsideText(const char *s) {
+    int line = 1;
+    for (size_t i = 0; s[i]; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c == '\n') { line++; continue; }
+        if (c == '/' && s[i + 1] == '/') {
+            while (s[i] && s[i] != '\n') i++;
+            if (!s[i]) break;
+            line++;
+            continue;
+        }
+        if (c == '/' && s[i + 1] == '*') {
+            i += 2;
+            while (s[i] && !(s[i] == '*' && s[i + 1] == '/')) {
+                if (s[i] == '\n') line++;
+                i++;
+            }
+            if (!s[i]) break;
+            i++;
+            continue;
+        }
+        if (c == '"') {
+            i++;
+            while (s[i] && s[i] != '"' && s[i] != '\n') {
+                if (s[i] == '\\' && s[i + 1] && s[i + 1] != '\n') i++;
+                i++;
+            }
+            if (!s[i]) break;
+            if (s[i] == '\n') line++;
+            continue;
+        }
+        if (c < 0x80) continue;
+        /* Decode one UTF-8 character for the message. */
+        uint32_t cp = 0;
+        size_t n = (c >= 0xF0) ? 4 : (c >= 0xE0) ? 3 : (c >= 0xC0) ? 2 : 1;
+        for (size_t k = 1; k < n; k++) {
+            if (((unsigned char)s[i + k] & 0xC0) != 0x80) { n = 1; break; }
+        }
+        if (n == 1) cp = c;
+        else {
+            cp = c & (0xFF >> (n + 1));
+            for (size_t k = 1; k < n; k++) cp = (cp << 6) | ((unsigned char)s[i + k] & 0x3F);
+        }
+        const char *hint;
+        switch (cp) {
+            case 0x201C: case 0x201D: case 0x201E: case 0x00AB: case 0x00BB:
+                hint = "a curly quote: Text literals use straight double quotes, `\"...\"`.";
+                break;
+            case 0x2018: case 0x2019:
+                hint = "a curly apostrophe: Text literals use straight double quotes, `\"...\"`.";
+                break;
+            case 0x00A0: case 0x2007: case 0x202F: case 0x200B: case 0xFEFF:
+                hint = "an invisible space character: replace it with a plain space, or delete it.";
+                break;
+            case 0x2212: case 0x2013: case 0x2014: hint = "a dash: write `-`."; break;
+            case 0x2264: hint = "write `<=`."; break;
+            case 0x2265: hint = "write `>=`."; break;
+            case 0x2260: hint = "write `!=`."; break;
+            case 0x2192: hint = "write `->`."; break;
+            case 0x00D7: case 0x22C5: hint = "write `*`."; break;
+            case 0x00F7: hint = "write `/`, or `div` for an integer quotient."; break;
+            default:
+                hint = "names use ASCII letters, digits and `_` (`cafe`, not `café`); other "
+                       "characters belong in a Text literal (`\"é\"`, or `\"\\u00e9\"`) or a comment.";
+                break;
+        }
+        char detail[160];
+        snprintf(detail, sizeof(detail),
+                 "'%.*s' (U+%04X) is not allowed outside a Text literal or a comment.",
+                 (int)n, s + i, (unsigned)cp);
+        reportAetherAstErrorWithCode(line, "SYN-001", detail, hint);
+        return true;
+    }
+    return false;
+}
+
 AST *parseAetherAst(const char *rawSource) {
     if (!rawSource) return NULL;
+    /* A UTF-8 byte-order mark at the very start is an editor's, not the
+     * program's: skip it. It was SYN-001 "unexpected token" quoting its first
+     * byte (an Aether lexical battery, 2026-12-02). */
+    if ((unsigned char)rawSource[0] == 0xEF && (unsigned char)rawSource[1] == 0xBB &&
+        (unsigned char)rawSource[2] == 0xBF)
+        rawSource += 3;
 
     /* A module's parse adds its functions, private ones too, to the top-level
      * list; the near-name hints keep the entry file's own list from before. */
@@ -10495,6 +10593,10 @@ AST *parseAetherAst(const char *rawSource) {
     char *source = aetherAstPrepassInlineEq(builtinSource);
     free(builtinSource);
     if (!source) return NULL;
+    if (aetherReportNonAsciiOutsideText(source)) {
+        free(source);
+        return NULL;
+    }
     /* try_parse_int / try_parse_real are declared fns (ast_stdlib.c, D59),
      * parsed from their own text below when the source calls them. */
     char *prelude = aetherStdlibPrelude(source);

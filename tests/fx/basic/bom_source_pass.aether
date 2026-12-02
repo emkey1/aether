@@ -1,0 +1,9 @@
+﻿// A UTF-8 byte-order mark before the first line is skipped. It was SYN-001
+// "unexpected token" quoting the mark's first byte.
+fn main() -> Void {
+    let s: Text = "café"; // non-ASCII in a Text literal and here: ≤
+    fx {
+        println(s, " ", length(s));
+    }
+    ret;
+}

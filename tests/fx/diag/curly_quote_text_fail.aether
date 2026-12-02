@@ -1,0 +1,9 @@
+// Curly quotes around a Text, as a word processor or a chat window writes
+// them: SYN-001 says to use straight quotes.
+fn main() -> Void {
+    let s: Text = “hello”;
+    fx {
+        println(s);
+    }
+    ret;
+}

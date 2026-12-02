@@ -1,0 +1,15 @@
+// D33: a width is a minimum and changes no value's form, so a Real with a
+// width alone prints as println prints it, padded (`1.5:8` was
+// `1.500000E+00`). D7: `x:.2` means two decimals, as `x:0:2` (it printed
+// `3.141590E+00`).
+fn main() -> Void {
+    let r: Real = 3.14159;
+    let price: Real = 9.99;
+    fx {
+        println("[", 1.5:8, "][", 100.0:8, "][", price:10, "]");
+        println("[", 1e20:4, "][", 0.1:0, "][", -2.5:6, "]");
+        println("[", r:.2, "][", r:8:2, "][", r:.0, "][", -2.5:.1, "]");
+        println("[", 7:4, "][", r:0:3, "]");
+    }
+    ret;
+}

@@ -34,6 +34,8 @@ const char *aetherSemanticSwapReportPath(const char *path);
  * `let` can carry it (a scalar, a handle, an array of those); NULL otherwise.
  * `name` is the engine or the Aether name. */
 const char *aetherBuiltinDocumentedReturnType(const char *name);
+/* 1 when every documented signature of the builtin returns Void. */
+int aetherBuiltinDocumentedVoid(const char *name);
 size_t aetherSemanticDeclaredValueCount(void);
 const char *aetherSemanticDeclaredValueAt(size_t i);
 

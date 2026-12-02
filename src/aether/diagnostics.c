@@ -457,6 +457,12 @@ static const AetherNameHint kAetherNameHints[] = {
     { "bool_to_string", "there is no bool_to_string: `\"\" + b` is \"true\" or \"false\"." },
     { "int_to_string", "did you mean 'int_to_text(n)'?" },
     { "real_to_string", "did you mean 'real_to_text(r)'?" },
+    /* The medium guide's canonical table names both, and SCOPE-001 alone did
+     * not (an Aether battery over the guide's "Never Generate" list,
+     * 2026-12-02). */
+    { "parse_real", "write `parse_float(t)`, or `try_parse_real(t)` to check it." },
+    { "Int", "`Int` is a type, not a value, and has no members such as `Int.MIN`: write the "
+             "limit itself, `9223372036854775807`, or `-9223372036854775807 - 1` for the smallest." },
 };
 
 static const char *aetherNameHintFor(const char *name) {

@@ -1,0 +1,2 @@
+:4: [SYN-001] Aether parser error: 'é' (U+00E9) is not allowed outside a Text literal or a comment.
+hint: names use ASCII letters, digits and `_`

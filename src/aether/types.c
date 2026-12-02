@@ -929,7 +929,10 @@ static AetherType typeOfCall(const AST *e, const AetherTypeEnv *env) {
         if (handled) return mt;
     }
     const BuiltinRet *b = findBuiltin(callName(e));
-    if (!b) return mk(AETHER_T_UNKNOWN);
+    /* A builtin outside the table whose signature is documented `-> Void`
+     * (mstream_write_byte, mstream_save) is Void, so a binding of one is the
+     * sink rule's TYPE-001, not the backend's uncoded "Cannot assign VOID". */
+    if (!b) return aetherBuiltinDocumentedVoid(callName(e)) ? mk(AETHER_T_VOID) : mk(AETHER_T_UNKNOWN);
     if (b->ret == RET_TEXT_ARRAY) {
         AetherType t = mk(AETHER_T_ARRAY);
         t.rank = 1;
@@ -1671,6 +1674,18 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
         int line = nodeLine(value);
         aetherSemanticReportCoded("TOON-001", "type", line > 0 ? line : 1, detail, 1);
         c->reported++;
+        return;
+    }
+    /* `let n: Int = write_file(p, s);`: there is nothing to convert. */
+    if (have.kind == AETHER_T_VOID && value && value->type == AST_PROCEDURE_CALL) {
+        const char *shown = vn ? pscalAetherNameForBuiltin(vn) : NULL;
+        if (!shown) shown = vn;
+        if (shown && strncasecmp(shown, "aether_", 7) == 0) shown += 7;
+        snprintf(detail, sizeof(detail),
+                 "%s returns nothing, so there is no value to store here: call it as a "
+                 "statement, `%s(...);`.",
+                 shown ? shown : "this call", shown ? shown : "f");
+        ruleReport(c, value, detail);
         return;
     }
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
@@ -2427,7 +2442,12 @@ static int callIsKnownVoid(const AST *e, const AetherTypeEnv *env) {
     const char *n = callName(e);
     if (!n || strncasecmp(n, "aether_map_", 11) == 0) return 0;
     const BuiltinRet *b = findBuiltin(n);
-    return b && b->ret == AETHER_T_VOID;
+    if (b) return b->ret == AETHER_T_VOID;
+    /* Not in the table: the return type its builtins_json signature documents.
+     * `println("ok=", mstream_write_byte(ms, 68))` (the engine's
+     * mstreamappendbyte, missing above) printed `<VOID_TYPE>` and ran on, where
+     * write_file in the same place is TYPE-001 (a model tester, 2026-12-02). */
+    return aetherBuiltinDocumentedVoid(n);
 }
 
 int aetherCallIsKnownVoid(const AST *e) {
@@ -2452,7 +2472,10 @@ static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const A
     }
     if (!callIsKnownVoid(e, env)) return 0;
     const char *fname = callName(e);
-    if (fname && strncasecmp(fname, "aether_", 7) == 0) fname += 7;
+    /* The name the program wrote, not the engine's (mstreamappendbyte). */
+    const char *written = fname ? pscalAetherNameForBuiltin(fname) : NULL;
+    if (written) fname = written;
+    else if (fname && strncasecmp(fname, "aether_", 7) == 0) fname += 7;
     char detail[256];
     snprintf(detail, sizeof(detail),
              "%s returns nothing, so it cannot be used as a value: call it as a statement, "

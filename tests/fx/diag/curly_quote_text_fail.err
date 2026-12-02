@@ -1,0 +1,2 @@
+:4: [SYN-001] Aether parser error: '“' (U+201C) is not allowed outside a Text literal or a comment.
+hint: a curly quote: Text literals use straight double quotes

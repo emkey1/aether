@@ -1,0 +1,9 @@
+// `Int.MIN` reads Int as a value: the hint says Int is a type with no
+// members and gives the limit to write instead.
+fn main() -> Void {
+    let n: Int = Int.MIN;
+    fx {
+        println(n);
+    }
+    ret;
+}

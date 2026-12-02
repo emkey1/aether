@@ -1,0 +1,14 @@
+// A builtin documented `-> Void` but missing from the front end's table of
+// returns (mstream_write_byte is the engine's mstreamappendbyte) used as a
+// value printed `<VOID_TYPE>` and ran on; stored in an Int it stopped with
+// the backend's uncoded "Cannot assign VOID to integer". Both are TYPE-001
+// with the name the program wrote.
+fn main() -> Void {
+    let ms: MStream = mstream_new();
+    fx {
+        println("ok=", mstream_write_byte(ms, 68));
+        let n: Int = mstream_write_byte(ms, 69);
+        println(n);
+    }
+    ret;
+}

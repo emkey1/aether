@@ -3701,6 +3701,8 @@ typedef struct {
     int maxArgs;
     char ret[32]; /* the documented return type when every overload names the same
                    * concrete one (Int, Text[], ToonNode, ...); "" otherwise */
+    bool isVoid;  /* every overload is documented `-> Void` (kept out of `ret`, which
+                   * let-inference reads) */
 } AetherSigArity;
 
 /* Made once from the builtin table and only read after that, so every run shares it. */
@@ -3770,6 +3772,7 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
     int minArgs = 255, maxArgs = -1;
     char ret[32] = "";
     bool retAgreed = true;
+    bool allVoid = true;
     const char *seg = signature;
     while (*seg) {
         const char *end = strchr(seg, ';');
@@ -3779,6 +3782,15 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
         if (req < minArgs) minArgs = req;
         if (tot > maxArgs) maxArgs = tot;
         char r[32];
+        {
+            const char *arrow = NULL;
+            for (const char *s = seg; s + 1 < end; s++)
+                if (s[0] == '-' && s[1] == '>') arrow = s + 2;
+            while (arrow && arrow < end && isspace((unsigned char)*arrow)) arrow++;
+            const char *stop = end;
+            while (arrow && stop > arrow && isspace((unsigned char)stop[-1])) stop--;
+            if (!arrow || stop - arrow != 4 || strncmp(arrow, "Void", 4) != 0) allVoid = false;
+        }
         if (!signatureReturnType(seg, end, r, sizeof(r))) retAgreed = false;
         else if (!ret[0]) snprintf(ret, sizeof(ret), "%s", r);
         else if (strcmp(ret, r) != 0) retAgreed = false;
@@ -3792,6 +3804,7 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
             if (minArgs < g_sigArity[i].minArgs) g_sigArity[i].minArgs = minArgs;
             if (maxArgs > g_sigArity[i].maxArgs) g_sigArity[i].maxArgs = maxArgs;
             if (strcmp(g_sigArity[i].ret, ret) != 0) g_sigArity[i].ret[0] = '\0';
+            if (!allVoid) g_sigArity[i].isVoid = false;
             return;
         }
     }
@@ -3807,6 +3820,7 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
     e->minArgs = minArgs;
     e->maxArgs = maxArgs;
     snprintf(e->ret, sizeof(e->ret), "%s", ret);
+    e->isVoid = allVoid;
 }
 
 static void aetherSigArityLoad(void) {
@@ -3820,6 +3834,22 @@ static const AetherSigArity *aetherSignatureArity(const char *aetherName) {
         if (strcmp(g_sigArity[i].name, aetherName) == 0) return &g_sigArity[i];
     }
     return NULL;
+}
+
+int aetherBuiltinDocumentedVoid(const char *name) {
+    if (!name) return 0;
+    const char *aetherName = pscalAetherNameForBuiltin(name);
+    /* Documented `-> Void`, but the engine returns an Int (1/0 or 0/-1), and a
+     * program that stores it has always run (tests/fx/builtins/
+     * http_async_progress_pass): leave them out until the documentation and
+     * the engine agree (an owner question, 2026-12-02). */
+    static const char *const kValuedDespiteDoc[] = {"http_cancel", "socket_close",
+                                                    "socket_set_blocking"};
+    for (size_t i = 0; i < sizeof(kValuedDespiteDoc) / sizeof(kValuedDespiteDoc[0]); i++) {
+        if (strcmp(aetherName ? aetherName : name, kValuedDespiteDoc[i]) == 0) return 0;
+    }
+    const AetherSigArity *sa = aetherSignatureArity(aetherName ? aetherName : name);
+    return sa && sa->isVoid;
 }
 
 const char *aetherBuiltinDocumentedReturnType(const char *name) {

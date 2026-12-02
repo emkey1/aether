@@ -1,0 +1,9 @@
+// A non-ASCII letter in a name: SYN-001 names the character; the parse error
+// quoted its first byte alone.
+fn main() -> Void {
+    let café: Int = 3;
+    fx {
+        println(café);
+    }
+    ret;
+}

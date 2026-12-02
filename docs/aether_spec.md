@@ -2219,18 +2219,18 @@ fn main() -> Void {
 }
 ```
 
-`x:.2` is accepted by D7 with its exact meaning (two decimals); today it prints
-in exponent form:
+`x:.2` is accepted by D7 with its exact meaning, two decimals, as `x:0:2`; a
+Real with a width alone prints as `println` prints it, padded (D33):
 
-```aether @bug=D7 now=ok id=D.colonfmt.1
+```aether @ok id=D.colonfmt.1
 fn main() -> Void {
     let r: Real = 3.14159;
-    fx { println(r:.2); }
+    fx { println(r:.2, "|", r:9, "|"); }
 }
 ```
 
 ```text
-3.141590E+00
+3.14|  3.14159|
 ```
 
 `exit(n)` ends the program with status `n`, from inside an `fx` block; a `main`

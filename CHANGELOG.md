@@ -15,6 +15,38 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-14
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **How programs print changes: a Real with a width alone keeps its form
+  (D33).** `println(1.5:8)` printed `1.500000E+00`; it prints `     1.5`,
+  the shortest form `println(1.5)` gives, padded. A precision still fixes the
+  decimals (`1.5:8:2` is `    1.50`).
+- **`x:.2` means two decimals (D7, class 1).** It printed `3.141590E+00`;
+  it now prints as `x:0:2` does. The spec's D.colonfmt.1 and the surface
+  registry's `colon_precision` say so (`tests/fx/builtins/print_width_real_pass`).
+- **What compiles changes: a builtin documented `-> Void` used as a value is
+  TYPE-001.** `println("ok=", mstream_write_byte(ms, 68))` printed
+  `<VOID_TYPE>`, and `let n: Int = mstream_write_byte(ms, 69);` stopped with
+  the backend's uncoded "Cannot assign VOID to integer"; the front end's table
+  of returns lacked those builtins, so the documented signature now decides.
+  `http_cancel`, `socket_close` and `socket_set_blocking` are left out: they
+  are documented `-> Void` but return an Int that programs may have stored
+  (`tests/fx/diag/void_builtin_value_fail`). A binding of any Void call says
+  the call "returns nothing" instead of asking for a conversion.
+- **Hints for `parse_real` and `Int.MIN`**: SCOPE-001 now names
+  `parse_float`/`try_parse_real`, and says `Int` is a type with no members
+  (`tests/fx/diag/parse_real_name_fail`, `int_min_member_fail`).
+- **What compiles changes: a leading UTF-8 byte-order mark is skipped.** A
+  file saved with one was SYN-001 "unexpected token" quoting the mark's first
+  byte (`tests/fx/basic/bom_source_pass`).
+- **A non-ASCII character outside a Text literal or a comment is named.**
+  `let café: Int` was "missing operator or `=` between `caf` and" a broken
+  byte; it is SYN-001 "'é' (U+00E9) is not allowed outside a Text literal or
+  a comment.", with hints for curly quotes, invisible spaces, `≤`, `≥`, `≠`,
+  `→` and dashes (`tests/fx/diag/non_ascii_name_fail`, `curly_quote_text_fail`).
+
 ## 2026-12-02-13
 
 pscal-core pin on `1.02-dev`; not a release.
