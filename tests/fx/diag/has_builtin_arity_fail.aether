@@ -1,0 +1,9 @@
+// has_builtin takes (category, function). Called with one argument it passed
+// the compiler (a prepass renames it to the engine's hasextbuiltin) and
+// stopped at run time with the engine's uncoded sentence; it is BUILT-002.
+fn main() -> Void {
+    fx {
+        println(has_builtin("println"));
+    }
+    ret;
+}

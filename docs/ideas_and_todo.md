@@ -5057,3 +5057,24 @@ gave a correct ANN-001 with no next step; the hint was added in `2026-12-02-11`
 `let n = r.n;` is TYPE-001 "cannot infer the type of 'n' from its initializer", as the inference policy says (only
 literals and calls may omit a type), but the hint read "for example `let n: Real = ...;`" for an Int field. It now names
 the field's declared type, `let n: Int = ...;` (`tests/fx/diag/let_field_read_infer_hint_fail`).
+
+### Records, conditionals and discovery batteries here, 2026-12-02
+
+The guide's Records section held: literal field defaults (a negative and an exponent literal too), each new record its
+own default array and map, a named `const` as a default refused with FIELD-003, keyword-like field names (`match`,
+`class`, `int`) working and a reserved one (`loop`) refused, an extension-style `fn bump(self: C, ...)` called as
+`c.bump(...)`, a parameter shadowing a field, `makePt().x` refused with FIELD-002 while `makePt().sum()` works, and the
+bare `T { ... }` and `T(x: 3)` forms. The conditionals section held as well (FLOW-001 for a fall-through, one branch
+evaluated, if-expressions as an index, an array element, a loop bound and in a `@pre`). Two diagnostics were short:
+
+- *fixed 2026-12-02-13*: a record-typed field never set (`o.inner.v` after `new Outer()`) stopped with the engine's
+  "VM Error: Cannot access field on a nil pointer.", uncoded and about pointers. It is AETH-RUNTIME-NIL-RECORD with a
+  hint to assign the field or build it in the literal (`tests/fx/builtins/nil_record_field_fail`).
+- *fixed 2026-12-02-13*: a sibling method called bare (`base()` in another method) was SCOPE-001 with no hint, where
+  the guide's rule is `self.base()`. When one type declares the method, the hint says so
+  (`tests/fx/diag/method_bare_sibling_call_fail`).
+- *fixed 2026-12-02-13*: the discovery section held (`builtins_json()` lists 458 builtins with their metadata,
+  `builtin_info` gives one or `null`), but `has_builtin("println")` with one argument compiled and stopped at run time
+  with the engine's uncoded "has_builtin expects exactly 2 arguments.": a prepass renames it to `hasextbuiltin` as text,
+  and the arity check judges only a call written with the Aether name. That call is judged as `has_builtin` now,
+  BUILT-002 at compile time (`tests/fx/diag/has_builtin_arity_fail`).

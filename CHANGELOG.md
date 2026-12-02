@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-13
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **A record field never set stops with a code.** After `new Outer()`, a
+  field whose type is a record is empty; `o.inner.v` stopped with the
+  engine's "Cannot access field on a nil pointer." It is
+  `[AETH-RUNTIME-NIL-RECORD]` with a hint to assign the field or build it in
+  the literal (`tests/fx/builtins/nil_record_field_fail`).
+- **A sibling method called bare gets a hint.** `base()` inside another
+  method of the same type is still SCOPE-001; the hint now says to call it
+  through `self.base(...)` (`tests/fx/diag/method_bare_sibling_call_fail`).
+- **What compiles changes: `has_builtin` with the wrong number of arguments
+  is BUILT-002.** `has_builtin("println")` compiled and stopped at run time
+  with the engine's uncoded "has_builtin expects exactly 2 arguments."; it is
+  now rejected at compile time like every other arity slip
+  (`tests/fx/diag/has_builtin_arity_fail`).
+
 ## 2026-12-02-12
 
 Front-end diagnostic on `1.02-dev`; not a release.

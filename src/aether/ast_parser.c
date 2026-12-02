@@ -453,6 +453,30 @@ const char *aetherAstTopLevelUserFunctionAt(size_t i) {
     return i < g_aetherTopLevelFns.count ? g_aetherTopLevelFns.items[i] : NULL;
 }
 
+/* Methods are registered as "Type.method" (parseFnDecl). */
+const char *aetherAstSoleMethodOwner(const char *method, char *buf, size_t n) {
+    if (!method || !*method || !buf || n == 0 || aetherAstIsTopLevelUserFunction(method))
+        return NULL;
+    size_t mlen = strlen(method);
+    const char *owner = NULL;
+    size_t ownerLen = 0;
+    for (size_t i = 0; i < g_aetherFnPurity.count; i++) {
+        const char *name = g_aetherFnPurity.items[i].name;
+        const char *dot = name ? strrchr(name, '.') : NULL;
+        if (!dot || dot == name || strcmp(dot + 1, method) != 0 || strlen(dot + 1) != mlen)
+            continue;
+        size_t len = (size_t)(dot - name);
+        if (owner && (len != ownerLen || strncmp(owner, name, len) != 0))
+            return NULL; /* two types declare it */
+        owner = name;
+        ownerLen = len;
+    }
+    if (!owner || ownerLen + 1 > n) return NULL;
+    memcpy(buf, owner, ownerLen);
+    buf[ownerLen] = '\0';
+    return buf;
+}
+
 void aetherAstRegisterCallSurfaceName(const AST *call, const char *surfaceName) {
     if (!call || !surfaceName || !*surfaceName) return;
     if (g_aetherCallSurfaces.count == g_aetherCallSurfaces.cap) {

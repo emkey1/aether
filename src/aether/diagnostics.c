@@ -855,6 +855,20 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((hint = aetherNameHintFor(ident)) != NULL) {
         return hint;
     }
+    /* `fn b() -> Int { ret a() + 1; }` inside a type, `a` a sibling method:
+     * members are not implicit (the guide), and SCOPE-001 alone did not say
+     * so (an Aether records battery, 2026-12-02). */
+    {
+        char owner[96];
+        if (aetherAstSoleMethodOwner(ident, owner, sizeof(owner))) {
+            static char methodHint[320];
+            snprintf(methodHint, sizeof(methodHint),
+                     "'%s' is a method of %s: inside %s's methods call it through self, "
+                     "`self.%s(...)`; elsewhere call it on a %s value, `x.%s(...)`.",
+                     ident, owner, owner, ident, owner, ident);
+            return methodHint;
+        }
+    }
     /* The checked SQL fns are prelude fns over engine builtins a build
      * without SQLite does not have (aetherStdlibPrelude leaves them out). */
     if (strncmp(ident, "try_sqlite_", 11) == 0 && getVmBuiltinID("aether_try_sqlite_exec") < 0) {

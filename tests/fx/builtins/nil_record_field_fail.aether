@@ -1,0 +1,21 @@
+// A field whose type is a record starts empty after `new Outer()`. Using it
+// stopped with the engine's "Cannot access field on a nil pointer.", which
+// named pointers and had no code; it is AETH-RUNTIME-NIL-RECORD with the fix.
+type Inner {
+    v: Int;
+}
+
+type Outer {
+    name: Text;
+    inner: Inner;
+}
+
+fn main() -> Void {
+    let o: Outer = new Outer { name: "o" };
+    fx {
+        println(o.name);
+        o.inner.v = 3;
+        println(o.inner.v);
+    }
+    ret;
+}

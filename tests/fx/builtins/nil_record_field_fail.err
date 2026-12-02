@@ -1,0 +1,3 @@
+[AETH-RUNTIME-NIL-RECORD] this record was never set
+hint: set it before using it, `o.inner = new Inner();`
+!nil pointer

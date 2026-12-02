@@ -1,0 +1,2 @@
+identifier 'base' not in scope.
+hint: 'base' is a method of Score: inside Score's methods call it through self, `self.base(...)`

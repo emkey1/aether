@@ -1,0 +1,21 @@
+// Members are not implicit: a sibling method called bare is SCOPE-001, and
+// the hint says to call it through self.
+type Score {
+    v: Int;
+
+    fn base() -> Int {
+        ret self.v * 2;
+    }
+
+    fn bonus() -> Int {
+        ret base() + 1;
+    }
+}
+
+fn main() -> Void {
+    let s: Score = new Score { v: 3 };
+    fx {
+        println(s.bonus());
+    }
+    ret;
+}

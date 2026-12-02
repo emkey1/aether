@@ -3986,6 +3986,15 @@ static void aetherCheckBuiltinArity(const AST *node,
      * judged (the TOON getters). */
     const char *aetherName = pscalAetherNameForBuiltin(canonical);
     if (!aetherName) aetherName = canonical;
+    /* `has_builtin(...)` arrives as the engine's hasextbuiltin (a prepass
+     * rewrites the name as text), so the check below skipped it and
+     * `has_builtin("println")` stopped at run time with the engine's uncoded
+     * "has_builtin expects exactly 2 arguments." (an Aether battery,
+     * 2026-12-02). Aether source reaches that name only through the rewrite. */
+    if (strcasecmp(canonical, "hasextbuiltin") == 0) {
+        aetherName = "has_builtin";
+        display = "has_builtin";
+    }
     if (!display || strcmp(display, aetherName) != 0 || aetherAstPrepassReportedArity(aetherName)) {
         return;
     }
