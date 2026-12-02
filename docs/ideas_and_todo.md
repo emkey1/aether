@@ -5475,3 +5475,17 @@ or wrong program that runs. 68 map mistakes were then run here on 1.01 and on `a
 Text) or (array, value)."), and the hint for `m += {...}` speaks of Text.
 **Open, owner:** `m["a"] = 2.5` on a `Map[Text, Int]` kept 2.5 on 1.01 and is TYPE-001 since `2026-12-01-1`. It belongs with the
 refusals of that version listed above: silently wrong before, and refused with no decision row.
+
+## The same tester's fifty-fourth round — 2026-12-02
+
+On `e010444` (`2026-12-02-32`), conditions: ten probes, no crash, freeze or wrong line. Its finding was the message for `elif`
+in an if used as a value. `and` and `c ? a : b` are meant to work (the guide, the spec). An `if` with no braces runs one
+statement, on 1.0 as well, but the spec's grammar asks for braces. 69 such mistakes were then run here on 1.01 and on
+`e010444`. Fixed in `2026-12-02-33`: the confusing errors, and warnings for three silent traps that 1.0 has too
+(`if c; { ... }`, `else; { ... }` and `x = v if c;`).
+
+**Open, engine:** `[1, 2] < [1, 3]` stops with no code ("Invalid operator for array comparison").
+**Open, owner:** an if-expression with a Text and an Int branch printed its Text on 1.01 and is TYPE-001 since `2026-12-01-1`,
+one more of that version's refusals with no decision row.
+**Open, owner:** should the spec allow `if c stmt;` with no braces, or should it have a warning? Only the first statement after it
+is guarded, so a second one on the next line, indented the same, always runs.

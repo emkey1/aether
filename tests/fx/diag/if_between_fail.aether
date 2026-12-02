@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = "none";
+    if n between 5 and 9 {
+        word = "b";
+    }
+    fx { println(word); }
+    ret;
+}

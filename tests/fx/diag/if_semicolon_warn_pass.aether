@@ -1,0 +1,26 @@
+// Each of these ran on 1.0, so it is a warning: what follows always runs.
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = "none";
+    if n > 9; {
+        word = "always";
+    }
+    fx { println(word); }
+    if n > 5 {
+        word = "then";
+    } else; {
+        word = "both";
+    }
+    fx { println(word); }
+    n = n + 1 if n > 100;
+    fx { println(n); }
+    // These are fine and have no warning.
+    if n > 100
+        word = "one statement";
+    let then: Int = 2;
+    let is: Int = 3;
+    if n > 100 then = 4;
+    if n > 5 is = 5;
+    fx { println(word, " ", then, " ", is, " ", if n > 5 { "yes" } else { "no" }); }
+    ret;
+}

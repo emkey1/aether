@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = if n > 9 { "a" } elif n > 5 { "b" } else { "c" };
+    fx { println(word); }
+    ret;
+}

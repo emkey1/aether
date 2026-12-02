@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = if n is 7 { "big" } else { "small" };
+    fx { println(word); }
+    ret;
+}

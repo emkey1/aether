@@ -1,0 +1,3 @@
+[SYN-001]
+`n >= 5 && n <= 9`
+!missing operator

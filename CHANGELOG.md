@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-33
+
+Front end only, on `1.02-dev`; not a release. Every program that compiled
+before still compiles and runs the same.
+
+- **New warnings, SYN-001, for three mistakes that ran without a word**, on
+  1.0 as well (`tests/fx/diag/if_semicolon_warn_pass`):
+  - `if n > 9; { ... }`: the `;` is the whole body, so the block always runs.
+  - `else; { ... }`: the same.
+  - `word = "b" if n > 9;`: the `if` does not guard the statement before it.
+- **Mistakes in a condition have plainer errors:** `===`, `<>`, `=<`, `is`,
+  `then`, `between`, `elsif`, `unless`, `elif` in an if used as a value, a
+  `:` for the braces, an extra `)`, two conditions with a comma, and a second
+  `else`.
+- The hint for `=>` in a condition spoke of functions only.
+- The fixtures are `tests/fx/diag/if_*`.
+
 ## 2026-12-02-32
 
 Front end only, on `1.02-dev`; not a release. Every program that compiled

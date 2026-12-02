@@ -1,0 +1,13 @@
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = "none";
+    if n > 9 {
+        word = "b";
+    } else {
+        word = "b";
+    } else {
+        word = "b";
+    }
+    fx { println(word); }
+    ret;
+}

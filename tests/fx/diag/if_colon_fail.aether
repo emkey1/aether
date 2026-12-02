@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let n: Int = 7;
+    let word: Text = "none";
+    if n > 5:
+        word = "b";
+    fx { println(word); }
+    ret;
+}

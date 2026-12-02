@@ -1,0 +1,6 @@
+if_semicolon_warn_pass.aether:5: warning: [SYN-001]
+this `;` is the whole body of the `if`
+if_semicolon_warn_pass.aether:11: warning: [SYN-001]
+this `;` is the whole body of the `else`
+if_semicolon_warn_pass.aether:15: warning: [SYN-001]
+an `if` after a statement on the same line

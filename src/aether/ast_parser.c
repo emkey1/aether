@@ -1484,6 +1484,16 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         {"xor", "`xor` is an operator, not a function: write `a ^ b` (or `a xor b`)."},
     };
     const char *hint = NULL;
+    /* `n === 7`, `n <> 7`, `n => 7`. */
+    if (p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start) {
+        char op0 = *p->exprAfterOpText, now = *p->current.start;
+        if ((p->exprAfterOpLen == 2 && now == '=' && p->exprAfterOpText[1] == '=') && (op0 == '=' || op0 == '!'))
+            hint = "write `==` or `!=`: Aether has one kind of equality.";
+        else if (p->exprAfterOpLen == 1 && op0 == '<' && now == '>')
+            hint = "not equal is written `!=`.";
+        else if (p->exprAfterOpLen == 1 && op0 == '=' && now == '<')
+            hint = "less or equal is written `<=`.";
+    }
     /* `{"a" = 1}`, `{"a" => 1}`, `{"a", 1}`: a map whose pairs have no `:`. */
     if (p->current.start && *p->current.start == '{') {
         const char *c = p->current.start + 1;
@@ -1501,7 +1511,7 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         /* found above */
     } else if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
         p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=')
-        hint = "Aether has no `=>` functions: declare one with `fn name(a: Int) -> Int { ... }`.";
+        hint = "Aether has no `=>`: greater or equal is `>=`, and a function is `fn name(a: Int) -> Int { ... }`.";
     else if (p->current.start && *p->current.start == '`')
         hint = "a text is written in `\"` quotes, on one line.";
     else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
@@ -2067,6 +2077,7 @@ AST *buildTypeNodeFromName(const char *name, size_t len, int line, VarType *outT
 static AST *parseTypeWithArraySuffix(AetherParser *p, VarType *outType,
                                      char **outAetherName);
 static bool aetherRejectForeignListType(AetherParser *p);
+static const char *aetherIfBodyHint(AetherParser *p);
 static bool aetherRejectFunctionTypeHere(AetherParser *p, const char *what);
 
 /* A rewind point for a speculative look ahead (D68's `{` and `in`). */
@@ -3671,7 +3682,9 @@ static AST *parseIfExpr(AetherParser *p) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected '{' after if-expression condition.",
                 isAetherKeyword(&p->current, "in")
-                    ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`." : NULL);
+                    ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                    : aetherIfBodyHint(p) ? aetherIfBodyHint(p)
+                    : "write `if c { a } else { b }`.");
         p->hadError = true;
         freeAST(cond);
         return NULL;
@@ -3684,7 +3697,8 @@ static AST *parseIfExpr(AetherParser *p) {
         aetherAdvance(p);
     } else if (!p->hadError) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '}' to close if-expression branch.", NULL);
+                "expected '}' to close if-expression branch.",
+                "each branch is one value: `if c { a } else { b }`.");
         p->hadError = true;
         freeAST(cond);
         if (thenExpr) freeAST(thenExpr);
@@ -3693,7 +3707,9 @@ static AST *parseIfExpr(AetherParser *p) {
     if (!thenExpr) { aetherReportMissingExpr(p, "in the if branch"); freeAST(cond); return NULL; }
     if (p->current.type != REA_TOKEN_ELSE) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "if-expression requires an 'else' branch.", NULL);
+                "if-expression requires an 'else' branch.",
+                tokTextIs(&p->current, "elif") || tokTextIs(&p->current, "elsif") || tokTextIs(&p->current, "elseif")
+                    ? "spell it `else if`." : NULL);
         p->hadError = true;
         freeAST(cond); freeAST(thenExpr);
         return NULL;
@@ -6573,6 +6589,25 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
 
 /* if cond { then } [else { else }]  ->  AST_IF (mirrors rea parseIf). The
  * effect wrapper rules don't apply here; this is the statement form. */
+/* A word after an if condition that belongs to another language, or NULL. A
+ * statement may follow there with no braces, so only what cannot start one
+ * is named. */
+static const char *aetherIfBodyHint(AetherParser *p) {
+    const ReaToken *t = &p->current;
+    if (t->type == REA_TOKEN_COLON) return "an `if` body is written in braces: `if c { ... }`.";
+    if (t->type == REA_TOKEN_RIGHT_PAREN) return "this `)` has no `(`: delete it.";
+    if (t->type == REA_TOKEN_COMMA) return "join two conditions with `&&`.";
+    if (t->type != REA_TOKEN_IDENTIFIER) return NULL;
+    ReaToken next = aetherPeekToken(p);
+    bool call = next.type == REA_TOKEN_LEFT_PAREN || next.type == REA_TOKEN_EQUAL || next.type == REA_TOKEN_DOT ||
+                next.type == REA_TOKEN_LEFT_BRACKET || next.type == REA_TOKEN_SEMICOLON;
+    if (call) return NULL;
+    if (tokTextIs(t, "then")) return "Aether has no `then`: write `if c { ... }`.";
+    if (tokTextIs(t, "between")) return "write both bounds: `n >= 5 && n <= 9`.";
+    if (tokTextIs(t, "is")) return "compare with `==` or `!=`.";
+    return NULL;
+}
+
 static AST *parseIfStmt(AetherParser *p) {
     aetherAdvance(p); /* consume 'if' */
     /* Parens around the condition are optional -- a redundant C-style
@@ -6593,11 +6628,27 @@ static AST *parseIfStmt(AetherParser *p) {
     if (p->current.type == REA_TOKEN_LEFT_BRACE) {
         thenBranch = parseBlock(p);
     } else {
+        const char *hint = aetherIfBodyHint(p);
+        if (hint && !p->hadError && !p->forwardScan) {
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected '{' after the if condition.", hint);
+            p->hadError = true;
+            freeAST(condition);
+            return NULL;
+        }
+        /* `if n > 9; { ... }`: the `;` is the whole body, and the block after it
+         * always ran, on 1.0 too (a model tester's round, 2026-12-02). */
+        if (p->current.type == REA_TOKEN_SEMICOLON && !p->forwardScan && !p->hadError)
+            aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
+                    "this `;` is the whole body of the `if`, so what follows always runs: delete the `;`.", 0);
         thenBranch = parseStatement(p);
     }
     AST *elseBranch = NULL;
     if (p->current.type == REA_TOKEN_ELSE) {
         aetherAdvance(p);
+        if (p->current.type == REA_TOKEN_SEMICOLON && !p->forwardScan && !p->hadError)
+            aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
+                    "this `;` is the whole body of the `else`, so what follows always runs: delete the `;`.", 0);
         if (p->current.type == REA_TOKEN_IF) {
             /* An `else if` condition is tested only when the conditions before
              * it were false, so its hoists (aetherTakePendingHoists) open the
@@ -6876,6 +6927,10 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "include",   "imports are written `use \"module_name\";`.", true },
         { "require",   "imports are written `use \"module_name\";`.", true },
         { "elif",      "spell it `else if`.", true },
+        { "elsif",     "spell it `else if`.", false },
+        { "elseif",    "spell it `else if`.", false },
+        { "unless",    "write the opposite test: `if !(...) { ... }`.", false },
+        { "when",      "write `if c { ... }`.", false },
         { "foreach",   "iterate with `loop item in items { ... }`.", true },
         { "match",     "there is no match or switch statement; use an `if ... else if ... else` chain.", false },
         { "switch",    "there is no match or switch statement; use an `if ... else if ... else` chain.", false },
@@ -7045,6 +7100,11 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
+    /* `word = "b" if n > 9;` is two statements, and the first always ran. */
+    if (p->current.type == REA_TOKEN_IF)
+        aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
+                "an `if` after a statement on the same line does not guard it, so the statement always runs: "
+                "write `if c { ... }` around it.", 0);
     if (aetherCurrentIsStatementWord(p)) return false;
     /* Quote each token as written: the alias prepass rewrote `println` to
      * `writeln` before lexing (aetherAstAliasSurfaceAtLine). */
@@ -7669,6 +7729,8 @@ AST *parseBlock(AetherParser *p) {
                         "unexpected token in block; expected a statement.",
                         strncmp(at, "--", 2) == 0 && isspace((unsigned char)at[2])
                             ? "a comment starts with `//`."
+                        : p->current.type == REA_TOKEN_ELSE
+                            ? "this `else` has no `if` before it: an `if` takes one `else`, the last."
                         : strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0
                             ? "Aether has no `++` or `--`: write `x += 1;` or `x -= 1;`."
                             : NULL);
