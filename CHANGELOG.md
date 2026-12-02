@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-24
+
+Front end only, on `1.02-dev`; not a release.
+
+- **A contract written in braces no longer crashes the compiler.** The parser
+  of a contract's text started with one field unset, so
+  `@post { result.0 >= result.1 }` read whatever the stack held: a wrong
+  SYN-001 at the next `fn` on 1.0 and 1.01, and a crash every time on
+  `2026-12-02-23`. It is ANN-001 at the contract, with the condition to write
+  (`tests/fx/diag/contract_braces_*`).
+- **A contract that is not a Bool has its own message again.** Since
+  `2026-12-01-1` `@pre a` on an Int said "`!` negates a Bool", for a `!` the
+  compiler added. A list as a contract was an uncoded stop at run time; it is
+  TYPE-001 (`tests/fx/diag/contract_not_bool_fail`, `contract_array_fail`).
+- **`toon_key_or(node, key, [])` names the fallback**, not "the two branches
+  of this if-expression" in a program with none
+  (`tests/fx/diag/toon_fallback_array_fail`).
+
 ## 2026-12-02-23
 
 Front end only, on `1.02-dev`; not a release.

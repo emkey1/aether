@@ -1379,6 +1379,9 @@ void aetherAdvance(AetherParser *p) {
  * Does NOT prime `current` -- callers invoke aetherAdvance() once afterward. */
 static void aetherParserInit(AetherParser *p, const char *source,
                              AetherBindingTable *bindings) {
+    /* Every field, so a new one cannot start as whatever the stack held: the
+     * sub-parser of a `@post { ... }` read an unset prevStart and crashed. */
+    memset(p, 0, sizeof(*p));
     reaInitLexer(&p->lexer, source);
     p->queueHead = 0;
     p->queueCount = 0;
@@ -5451,7 +5454,9 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     }
 
     /* NOT(cond) */
-    Token *notTok = newToken(TOKEN_NOT, "!", line, 0);
+    char notText[16];
+    snprintf(notText, sizeof(notText), "@%.8s", kind ? kind : "contract"); /* names it in TYPE-001 */
+    Token *notTok = newToken(TOKEN_NOT, notText, line, 0);
     AST *notNode = newASTNode(AST_UNARY_OP, notTok);
     setLeft(notNode, cond);
     setTypeAST(notNode, TYPE_BOOLEAN);
@@ -7641,6 +7646,30 @@ static void collectPendingAnnotations(AetherParser *p) {
                 memcpy(exprText, exprStart, (size_t)(exprEnd - exprStart));
                 exprText[exprEnd - exprStart] = '\0';
             }
+        }
+        /* `@post { result > 0 }`, another language's form (archived model
+         * programs, 2026-12-02): the text went to the guard parse as a map
+         * literal, and the error landed on the next `fn`. */
+        if (exprText && exprText[0] == '{' &&
+            ((dlen == 3 && strncmp(d, "pre", 3) == 0) || (dlen == 4 && strncmp(d, "post", 4) == 0))) {
+            const char *in = exprText + 1;
+            while (*in && isspace((unsigned char)*in)) in++;
+            size_t n = strlen(in);
+            while (n > 0 && (isspace((unsigned char)in[n - 1]) || in[n - 1] == ';')) n--;
+            if (n > 0 && in[n - 1] == '}') n--;
+            while (n > 0 && (isspace((unsigned char)in[n - 1]) || in[n - 1] == ';')) n--;
+            if (n > 60) n = 0;
+            char detail[120], hint[160];
+            snprintf(detail, sizeof(detail), "a @%.*s condition is not written in braces.", (int)dlen, d);
+            snprintf(hint, sizeof(hint), "write the condition after @%.*s on its own line: `@%.*s %.*s`.",
+                     (int)dlen, d, (int)dlen, d, n > 0 ? (int)n : 10,
+                     n > 0 ? in : dlen == 3 ? "amount > 0" : "result > 0");
+            if (!p->forwardScan)
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "contract",
+                                     detail, hint);
+            p->hadError = true;
+            free(exprText);
+            return;
         }
         if (dlen == 3 && strncmp(d, "pre", 3) == 0) {
             if (aetherCheckContractClauseEnd(p, "pre", exprText, p->current.line)) {

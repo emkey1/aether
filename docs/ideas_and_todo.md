@@ -5372,3 +5372,33 @@ records by one field and by two; and a binary search for the first and last plac
 
 Fixed in `2026-12-02-23`: the message for a function type. The tester asked for a plainer one than "expected ')' to close
 parameter list"; it is FUNC-001 wherever a type is declared, with what to do instead.
+
+## The same tester's forty-seventh round — 2026-12-02
+
+On `3c3ff42` (`2026-12-02-23`). Both spellings of a function type gave FUNC-001, and the tester said the message would have
+saved the two drafts of the round before. Its spreadsheet had bugs of its own (a literal looked up as a cell, then `=` for
+`:` in a record), so one was run here: a chain of five cells, a cell used twice, rings of one and of three, a cell that
+points at an error, empty cells, spaces, the largest Int, and a change that shows in every cell that uses it. Every line
+matched the one worked out first. No wrong value.
+
+## Archived model programs, 1.01 against `2026-12-02-23` — 2026-12-02
+
+The owner asked whether the fixes since 1.01 change benchmark results, guided and trained. The part that needs no model:
+`tools/replay_bench.py` over every packed report in `bench/results` and `training/training_runs`, once on the 1.01 release
+binary and once on `3c3ff42`, compared attempt by attempt (936 reports, 30,442 attempts).
+
+| archived first attempts | passes on 1.01 | passes on `2026-12-02-23` |
+|---|---|---|
+| guided and base models (7,113) | 3,896 | 3,897 |
+| trained models (15,169) | 12,070 | 12,066 |
+
+58 attempts of 30,442 change. 30 are an uncoded error that now has a code, 14 a wrong output that is now a coded error, 2 an
+uncoded error that now runs and prints something else, and 1 a wrong output that now passes. The other 11:
+
+- **6 crash** (3 programs), `@post { ... }` on a tuple-returning function. A bug: fixed in `2026-12-02-24`.
+- **5 passed and are now TYPE-001** (4 programs), from `2026-12-01-1`. Three of the trained 12B's programs write
+  `toon_key_or(node, "items", [])`: on 1.01 that ran when the key was there and stopped with an uncoded error when it was
+  not. One writes `!visited[i]` on an `Int[]`, which 1.01 read as "is zero". `2026-12-01-1` said no such program could run
+  correctly; these did, so under D75 both refusals are freeze breaks that the owner has not ruled on. **Open, owner.**
+
+What a replay cannot show: what a model writes after reading a changed guide or a changed diagnostic. That needs fresh runs.

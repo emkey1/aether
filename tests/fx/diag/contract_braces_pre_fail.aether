@@ -1,0 +1,9 @@
+@pre { a > 0; }
+fn half(a: Int) -> Int {
+    ret a div 2;
+}
+
+fn main() -> Void {
+    fx { println(half(4)); }
+    ret;
+}

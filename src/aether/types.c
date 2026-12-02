@@ -2297,6 +2297,17 @@ static int ruleTernaryBranches(RuleCtx *c, const AST *e, const AetherTypeEnv *en
     char ta[96], tb[96], detail[448];
     aetherTypeFormat(a, ta, sizeof(ta));
     aetherTypeFormat(b, tb, sizeof(tb));
+    /* `toon_key_or(node, "items", [])` lowers to a conditional, so a program
+     * with no if-expression was told about its branches (an archived model
+     * program, 2026-12-02). */
+    if (a.kind == AETHER_T_HANDLE && b.kind != AETHER_T_HANDLE && !strcmp(ta, "ToonNode")) {
+        snprintf(detail, sizeof(detail),
+                 "the fallback for a ToonNode must be a ToonNode, but this one is %s: use "
+                 "`toon_null()`, an empty node (its `toon_len` is 0).",
+                 b.kind == AETHER_T_ARRAY && tb[0] == '?' ? "an array" : tb);
+        ruleReport(c, e, detail);
+        return 1;
+    }
     snprintf(detail, sizeof(detail),
              "the two branches of this if-expression have different types, %s and %s, so "
              "its value has no one type. Give both branches the same type (convert one with "
@@ -2412,6 +2423,17 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
     }
     if (e->type == AST_UNARY_OP && e->token->type == TOKEN_NOT) {
         AetherType t = aetherTypeOf(e->left, env);
+        /* The `!` of a contract's guard is the compiler's (buildContractGuard). */
+        if (e->token->value && e->token->value[0] == '@') {
+            if (t.kind == AETHER_T_UNKNOWN || t.kind == AETHER_T_BOOL) return 0;
+            aetherTypeFormat(t, ty, sizeof(ty));
+            snprintf(detail, sizeof(detail),
+                     "a %s condition must be Bool, but this value is %s: compare it "
+                     "explicitly (`n != 0`, `s != \"\"`, `length(xs) > 0`).",
+                     e->token->value, ty);
+            ruleReport(c, e, detail);
+            return 1;
+        }
         if (!isNumeric(t) && !isTextual(t)) return 0;
         aetherTypeFormat(t, ty, sizeof(ty));
         snprintf(detail, sizeof(detail),

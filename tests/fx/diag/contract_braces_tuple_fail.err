@@ -1,0 +1,5 @@
+[ANN-001]
+contract_braces_tuple_fail.aether:1:
+a @post condition is not written in braces
+`@post result.0 >= result.1`
+!unexpected token 'fn'
