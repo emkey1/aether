@@ -4925,3 +4925,35 @@ exported from module 'ModA'.", uncoded and false (a module still loading has no 
 showed the same line uncoded for a real missing export (`code: null`, no file). rea now prints nothing more for a
 module in a cycle, and under Aether reports a missing export as SCOPE-001 with the module's exports in the hint
 (`tests/fx/imports/use_cycle_qualified_fail`, `not_exported_fail`).
+
+## The same tester's twenty-third round — 2026-12-02
+
+On `7665aef` (`2026-12-02-5`). Its collection and TOON batteries were stopped by its own slips (`join` of an `Int[]`,
+`toon_get_int(node)` with one argument, each caught at compile time with the right hint), and were run here instead:
+`sorted_by` is stable on ties, Text sorts by byte order, `sum` of an empty array is 0, nested TOON arrays read back,
+`"café 😀"` has length 6, a dotted key stops at an array, and a read after `toon_free` gives the
+fallback. The next turn passed quantifiers (`all`/`any` over empty arrays, a map's keys and in a `@pre`) and effects
+(`println` outside `fx` is FX-001; a `@pure` fn calling a printing nested fn gets FX-001 and ANN-001; `ret` inside
+`fx` returns from the function). Running its globals battery here found the first entry below.
+
+### A top-level array literal of records, arrays or calls is VOID — *fixed 2026-12-02-6*
+
+`let rs: R[] = [new R { v: 1 }];` at the top level: a global's initializer compiles with no function compiler, so the
+array literal took the constant path and each element that could not be folded (a `new`, a variable, a call, a
+nested literal) became VOID. `rs[0].v` stopped with the uncoded "VM Error: Cannot access field on a
+non-record/non-pointer type.", and `grid[1][0]` of a global `[[1, 2], [3, 4]]` with INDEX-NOT-ARRAY. Pre-existing in
+1.01. pscal-core builds such a literal at program start through the global's own slot
+(`tests/fx/basic/global_array_literal_pass`).
+
+### A repeated ANN-001 is printed twice — *fixed 2026-12-02-6*
+
+`helper(3) + helper(4)` in a `@pure` fn gave two identical "pure function 'pureNested' cannot call non-pure
+function 'helper'" records for one line. The front end's reporter prints an exact repeat once
+(`tests/fx/diag/pure_call_reported_once_fail`).
+
+### A function reading a field of a record global declared below it is SCOPE-001 — *open*
+
+`fn get() -> Int { ret one.v; }` above `let one: R = new R { v: 4 };` is `[SCOPE-001] identifier 'v' not in
+scope`, while an Int array global declared below a function that reads it works, as the guide says. The SCOPE-001
+comes from rea's name check, not the parser: recording the global's type in the parser before the bodies (tried) did
+not change it. Until it is fixed, declare such a global above the functions that use it.

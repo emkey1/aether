@@ -1,0 +1,29 @@
+// A top-level array literal whose elements are not all constants was folded
+// into a constant at compile time, with each such element VOID: `rs[0].v`
+// stopped with "Cannot access field on a non-record/non-pointer type", and
+// `grid[1][0]` with INDEX-NOT-ARRAY (a model tester, 2026-12-02). It is built
+// when the program starts, as a local literal always was.
+type R { v: Int; }
+
+let rs: R[] = [new R { v: 1 }, new R { v: 2 }];
+let r0: R = new R { v: 5 };
+let fromVar: R[] = [r0];
+let grid: Int[][] = [[1, 2], [3, 4]];
+let names: Text[] = ["a", "b"];
+let calc: Int[] = [two(), 3];
+
+fn two() -> Int { ret 2; }
+
+fn bump() -> Void {
+    rs[0].v = rs[0].v + 10;
+    rs = rs + [new R { v: 9 }];
+}
+
+fn main() -> Void {
+    bump();
+    fx {
+        println(rs[0].v, " ", rs[1].v, " ", length(rs), " ", rs[2].v);
+        println(fromVar[0].v, " ", grid[1][0], " ", names[1], " ", calc[0]);
+    }
+    ret;
+}

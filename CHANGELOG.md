@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-6
+
+Engine fix and diagnostics on `1.02-dev` (pscal-core `3002b93`); not a release.
+
+- **What programs see changes: a top-level array literal with non-constant
+  elements works.** `let rs: R[] = [new R { v: 1 }];`, `let grid: Int[][] =
+  [[1, 2], [3, 4]];` or `let calc: Int[] = [two(), 3];` at the top level was
+  folded into a constant at compile time, with each such element VOID: `rs[0].v`
+  stopped with the uncoded "VM Error: Cannot access field on a
+  non-record/non-pointer type." and `grid[1][0]` with INDEX-NOT-ARRAY. Such a
+  literal is built when the program starts, as a local one always was
+  (`tests/fx/basic/global_array_literal_pass`). Pre-existing in 1.01.
+- **A front-end error repeated exactly is printed once:** `helper(3) +
+  helper(4)` in a `@pure` fn gave two identical ANN-001s for one line
+  (`tests/fx/diag/pure_call_reported_once_fail`).
+
 ## 2026-12-02-5
 
 Diagnostics on `1.02-dev` (rea `764dd56`); not a release. From the model

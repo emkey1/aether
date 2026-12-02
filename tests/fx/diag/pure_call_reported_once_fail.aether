@@ -1,0 +1,10 @@
+// `helper(3) + helper(4)` in a @pure fn printed the same ANN-001 twice for one
+// line (a model tester, 2026-12-02). A repeated report is printed once.
+fn helper(n: Int) -> Int { ret n + 1; }
+@pure
+fn pureNested(n: Int) -> Int {
+    ret helper(3) + helper(4);
+}
+fn main() -> Void {
+    fx { println(pureNested(1)); }
+}

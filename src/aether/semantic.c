@@ -1643,6 +1643,21 @@ static const char *expectedTertiaryArgTypeName(const char *name, size_t len) {
  * only narrow backstop patterns for them). */
 static void reportAetherErrorCoded(const char *code, const char *kind, int line,
                                    const char *detail) {
+    /* `helper(3) + helper(4)` in a @pure fn printed the same "pure function
+     * cannot call non-pure function 'helper'" twice for one line, two records
+     * under --diagnostics-json (a model tester, 2026-12-02). A report that
+     * repeats the last one exactly is counted, not printed again. */
+    static PSCAL_THREAD_LOCAL char lastReport[512];
+    static PSCAL_THREAD_LOCAL int lastLine = -1;
+    char thisReport[512];
+    snprintf(thisReport, sizeof(thisReport), "%s|%s|%s|%s", code ? code : "", kind ? kind : "",
+             detail ? detail : "", g_aether_source_path ? g_aether_source_path : "");
+    if (line == lastLine && strcmp(thisReport, lastReport) == 0) {
+        pascal_semantic_error_count++;
+        return;
+    }
+    lastLine = line;
+    snprintf(lastReport, sizeof(lastReport), "%s", thisReport);
     if (code) {
         fprintf(stderr,
                 "%s:%d: [%s] Aether %s error: %s\n",
