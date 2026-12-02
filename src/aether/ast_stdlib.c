@@ -866,15 +866,48 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
         addChild(set, g->children[1]);
         g->children[1] = NULL;
         assign->right = NULL;
+        AST *before = NULL;
         {
             char *mt = aetherMapTypeNameOfExpr(p, base);
             char *vt = aetherMapValueTypeName(mt);
-            addChild(set, aetherMapHoistComposite(p, rhs, vt, line));
+            if (vt && aetherTypeNameIsArray(vt) && rhs && rhs->type == AST_BINARY_OP && rhs->token &&
+                rhs->token->type == TOKEN_PLUS) {
+                /* `m[k] = xs + [v]`: an array `+` is built only as the whole value
+                 * of an assignment, so it is the temp's. */
+                static PSCAL_THREAD_LOCAL int setSerial = 0;
+                char sname[48];
+                snprintf(sname, sizeof(sname), "__aether_ms_%d", ++setSerial);
+                AST *sdecl = aetherMapTempDecl(p, sname, vt, NULL, line);
+                VarType svt = aetherVarTypeForTypeName(vt);
+                AST *fill = newASTNode(AST_ASSIGN, newToken(TOKEN_ASSIGN, "=", line, 0));
+                setLeft(fill, buildVarRef(sname, svt, line));
+                setRight(fill, rhs);
+                setTypeAST(fill, svt);
+                AST *lowered = sdecl ? aetherLowerAssignStatement(p, fill) : NULL;
+                if (!lowered) {
+                    free(mt);
+                    free(vt);
+                    freeAST(set);
+                    freeAST(assign);
+                    return NULL;
+                }
+                before = newASTNode(AST_COMPOUND, NULL);
+                before->i_val = 1;
+                addChild(before, sdecl);
+                addChild(before, lowered);
+                addChild(set, buildVarRef(sname, svt, line));
+            } else {
+                addChild(set, aetherMapHoistComposite(p, rhs, vt, line));
+            }
             free(mt);
             free(vt);
         }
         setTypeAST(set, TYPE_VOID);
         freeAST(assign); /* frees g too */
+        if (before) {
+            addChild(before, aetherBuildCallStmt(set));
+            return before;
+        }
         return aetherBuildCallStmt(set);
     }
     AST *outer = newASTNode(AST_COMPOUND, NULL);

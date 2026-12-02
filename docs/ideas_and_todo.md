@@ -5658,4 +5658,38 @@ on 150 random texts (`try_parse_int` takes spaces round the number, as documente
 **Open, owner: a sum stored in an element ignores the index.** `rows[1] = rows[0] + [5]` and `ls[1].n = ls[0].n + x` append to the
 target (`rows[1]`) and never read `rows[0]`: `aetherLValueEqual` compares the two places without their indexes. Silently wrong, on
 `1.01` too; found by random list programs (2026-12-02). Fixing it changes what such programs print, so it is a D75 silent-wrong fix
-with a decision row.
+with a decision row. **A trial fix and its count (2026-12-02, not
+pushed):** `aetherLValueSame` compares the indexes too. The suite passes; none of the 30,442 archived attempts changes class against
+`2026-12-02-43`; of 3,245 archived programs with a sum stored in an element, all print the same; 1,500 random list programs agree with
+Python.
+
+## The same tester's eighty-first round — 2026-12-02
+
+On `d713e2a` (`2026-12-02-42`), source and output. Teams in a map, changed through `m[k].field` only: the same three lines here, and
+the same as Python on 120 random lists of matches. No finding. (Its server answered 500 on the first try; the request was sent again.)
+
+## The same tester's eighty-second round — 2026-12-02
+
+On `4c3b196` (`2026-12-02-43`), source and output. A stack machine: the same six lines here, and the same as Python on 1,500 random
+programs, 352 of them with a negative result. No finding.
+
+## The same tester's eighty-third round — 2026-12-02
+
+On `4c3b196` (`2026-12-02-43`), source and output. A seat plan: the same six lines here, and the same as Python on 80 random plans
+with six bookings each. No finding. (Its server answered 500 on the first try; the request was sent again.)
+
+## The same tester's eighty-fourth round — 2026-12-02
+
+On `4c3b196` (`2026-12-02-43`). Its source was cut off on the way and did not compile; nothing ran. The word index it was asked for,
+written here, agrees with Python on 100 random sets of lines and queries. Eight hundred random programs over lists of lists, maps of
+lists, maps of maps and shared records agree with Python too. No finding.
+
+## The same tester's eighty-fifth round — 2026-12-02
+
+On `4c3b196` (`2026-12-02-43`), source and output. A word index: the same eleven lines here. It met TYPE-001 on `ix[w] = ns + [ln];`,
+the natural way to write it: a list `+` under a map's key was refused in 21 of 27 forms (`1.01` too). Fixed in `2026-12-02-44`.
+
+## The same tester's eighty-sixth round — 2026-12-02
+
+On `4c3b196` (`2026-12-02-43`), source and output. The shortest way through a maze: the same five lines here. No finding; the one
+message it met on the way (TUP-001 on a list of tuples) told it the fix.

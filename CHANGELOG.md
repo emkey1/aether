@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-44
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **A list `+` can be stored under a map's key.** `m[k] = xs + [v];` was TYPE-001, "only as the whole
+  value of a `let`, an assignment or a `ret`", which it was; only `m[k] = m[k] + ...` worked. Found by a
+  model tester (`tests/fx/basic/map_list_sum_pass`).
+
 ## 2026-12-02-43
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.

@@ -1,0 +1,403 @@
+// A list `+` stored under a map's key.
+type A {
+    xs: Int[] = [];
+    m: Map[Text, Int[]];
+}
+
+fn two(n: Int) -> Int[] {
+    ret [n, 0 - n];
+}
+
+fn show(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs {
+        t = t + int_to_text(x) + ",";
+    }
+    ret t;
+}
+
+fn case1() -> Void { // var + lit
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + [1];
+    fx { println("var + lit: ", show(m["a"])); }
+    ret;
+}
+
+fn case2() -> Void { // var + var
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + ys;
+    fx { println("var + var: ", show(m["a"])); }
+    ret;
+}
+
+fn case3() -> Void { // lit + var
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = [1] + xs;
+    fx { println("lit + var: ", show(m["a"])); }
+    ret;
+}
+
+fn case4() -> Void { // self + lit
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = m["a"] + [5];
+    fx { println("self + lit: ", show(m["a"])); }
+    ret;
+}
+
+fn case5() -> Void { // self + var
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = m["a"] + xs;
+    fx { println("self + var: ", show(m["a"])); }
+    ret;
+}
+
+fn case6() -> Void { // var + self
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + m["a"];
+    fx { println("var + self: ", show(m["a"])); }
+    ret;
+}
+
+fn case7() -> Void { // other key
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = m["b"] + [5];
+    fx { println("other key: ", show(m["a"])); }
+    ret;
+}
+
+fn case8() -> Void { // other keys
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = m["b"] + m["a"];
+    fx { println("other keys: ", show(m["a"])); }
+    ret;
+}
+
+fn case9() -> Void { // three
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + [0] + ys;
+    fx { println("three: ", show(m["a"])); }
+    ret;
+}
+
+fn case10() -> Void { // call
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = two(3) + [1];
+    fx { println("call: ", show(m["a"])); }
+    ret;
+}
+
+fn case11() -> Void { // call right
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + two(3);
+    fx { println("call right: ", show(m["a"])); }
+    ret;
+}
+
+fn case12() -> Void { // field
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = a.xs + [1];
+    fx { println("field: ", show(m["a"])); }
+    ret;
+}
+
+fn case13() -> Void { // field right
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + a.xs;
+    fx { println("field right: ", show(m["a"])); }
+    ret;
+}
+
+fn case14() -> Void { // row
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = rows[1] + [1];
+    fx { println("row: ", show(m["a"])); }
+    ret;
+}
+
+fn case15() -> Void { // var key
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m[k] = xs + [1];
+    fx { println("var key: ", show(m["a"])); }
+    ret;
+}
+
+fn case16() -> Void { // made key
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["" + "a"] = xs + [1];
+    fx { println("made key: ", show(m["a"])); }
+    ret;
+}
+
+fn case17() -> Void { // new key
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["z"] = xs + [1];
+    m["a"] = m["z"];
+    fx { println("new key: ", show(m["a"])); }
+    ret;
+}
+
+fn case18() -> Void { // own copy
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + [1];
+    xs[0] = 99;
+    fx { println("own copy: ", show(m["a"])); }
+    ret;
+}
+
+fn case19() -> Void { // inner map
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    mm["p"]["a"] = xs + [1];
+    m["a"] = mm["p"]["a"];
+    fx { println("inner map: ", show(m["a"])); }
+    ret;
+}
+
+fn case20() -> Void { // map in record
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    a.m["k"] = xs + [1];
+    m["a"] = a.m["k"];
+    fx { println("map in record: ", show(m["a"])); }
+    ret;
+}
+
+fn case21() -> Void { // reads itself
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = xs + [length(m["a"])];
+    fx { println("reads itself: ", show(m["a"])); }
+    ret;
+}
+
+fn case22() -> Void { // += var
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] += xs;
+    fx { println("+= var: ", show(m["a"])); }
+    ret;
+}
+
+fn case23() -> Void { // += lit
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] += [5];
+    fx { println("+= lit: ", show(m["a"])); }
+    ret;
+}
+
+fn case24() -> Void { // get + lit
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = get(m, "q", []) + [5];
+    fx { println("get + lit: ", show(m["a"])); }
+    ret;
+}
+
+fn case25() -> Void { // if
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = if true { xs } else { ys };
+    fx { println("if: ", show(m["a"])); }
+    ret;
+}
+
+fn case26() -> Void { // in fx
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    fx { m["a"] = xs + [1]; }
+    fx { println("in fx: ", show(m["a"])); }
+    ret;
+}
+
+fn case27() -> Void { // slice
+    let m: Map[Text, Int[]] = {"a": [1], "b": [2, 3]};
+    let xs: Int[] = [7];
+    let ys: Int[] = [8, 9];
+    let a: A = new A { xs: [4], m: {"k": [5]} };
+    let mm: Map[Text, Map[Text, Int[]]] = {"p": {"a": [6]}};
+    let rows: Int[][] = [[10], [11]];
+    let k: Text = "a";
+    m["a"] = ys[1..] + [1];
+    fx { println("slice: ", show(m["a"])); }
+    ret;
+}
+
+fn main() -> Void {
+    case1();
+    case2();
+    case3();
+    case4();
+    case5();
+    case6();
+    case7();
+    case8();
+    case9();
+    case10();
+    case11();
+    case12();
+    case13();
+    case14();
+    case15();
+    case16();
+    case17();
+    case18();
+    case19();
+    case20();
+    case21();
+    case22();
+    case23();
+    case24();
+    case25();
+    case26();
+    case27();
+    ret;
+}
