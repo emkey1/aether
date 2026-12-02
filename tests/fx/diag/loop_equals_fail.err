@@ -1,0 +1,3 @@
+[SYN-001]
+the `in` of this loop is missing
+`loop i in 0..3 { ... }`

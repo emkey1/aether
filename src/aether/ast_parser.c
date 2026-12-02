@@ -2043,6 +2043,7 @@ AST *buildTypeNodeFromName(const char *name, size_t len, int line, VarType *outT
  * inference resolve. Returns NULL on allocation failure. */
 static AST *parseTypeWithArraySuffix(AetherParser *p, VarType *outType,
                                      char **outAetherName);
+static bool aetherRejectForeignListType(AetherParser *p);
 static bool aetherRejectFunctionTypeHere(AetherParser *p, const char *what);
 
 /* A rewind point for a speculative look ahead (D68's `{` and `in`). */
@@ -2244,6 +2245,11 @@ static AST *parseTypeWithArraySuffix(AetherParser *p, VarType *outType,
 
     VarType vt = TYPE_UNKNOWN;
     AST *typeNode = NULL;
+    if (aetherRejectForeignListType(p)) {
+        free(aetherName);
+        if (outAetherName) *outAetherName = NULL;
+        return NULL;
+    }
     if (aetherAtMapTypeName(p)) {
         /* `Map[Text, T]` (D68), with its own trailing `[]` suffixes below. */
         free(aetherName);
@@ -2803,7 +2809,10 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
     } else if (!p->hadError && !aetherReportArrowField(p)) {
         char msg[96];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg, NULL);
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
+                             isAetherKeyword(&p->current, "in")
+                                 ? "Aether has no `in` test: write `contains(xs, v)`, or `has(m, key)` for a map."
+                                 : NULL);
         p->hadError = true;
     }
     return args;
@@ -3235,7 +3244,9 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             } else if (!p->hadError) {
                 char msg[96];
                 snprintf(msg, sizeof(msg), "expected ']' to close index expression (opened at line %d).", openLine);
-                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg, NULL);
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
+                                     p->current.type == REA_TOKEN_COLON
+                                         ? "a part of a list or a Text is written `xs[a..b]`." : NULL);
                 p->hadError = true;
             }
             /* D68: `m[k]` on a map reads through aether_map_get. */
@@ -4039,7 +4050,9 @@ static AST *parsePrimary(AetherParser *p) {
         } else if (!p->hadError) {
             char msg[104];
             snprintf(msg, sizeof(msg), "expected ')' to close parenthesized expression (opened at line %d).", openLine);
-            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg, NULL);
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
+                                 p->current.type == REA_TOKEN_COMMA
+                                     ? "a list is written with `[ ]`: `[1, 2, 3]`." : NULL);
             p->hadError = true;
         }
         return expr;
@@ -4146,8 +4159,13 @@ static AST *parsePrimary(AetherParser *p) {
         if (p->current.type == REA_TOKEN_RIGHT_BRACKET) {
             aetherAdvance(p);
         } else {
-            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "Expected ']' to close array literal.", NULL);
+            const char *hint = "separate the values with `,` and end them with `]`.";
+            if (p->current.type == REA_TOKEN_FOR || isAetherKeyword(&p->current, "for"))
+                hint = "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
+                       "loop, `ys = ys + [x];`.";
+            if (!p->hadError)
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                        "Expected ']' to close array literal.", hint);
             p->hadError = true;
         }
         return parsePostfix(p, literal);
@@ -5144,6 +5162,20 @@ static AST *parseConditional(AetherParser *p) {
 
 /* Assignment is right-associative and only valid with an lvalue on the left
  * (mirrors rea parseAssignment). Produces AST_ASSIGN. */
+/* A target that can be read twice: names, fields, places and map keys with no
+ * call in them. */
+static bool aetherPureTarget(AST *n) {
+    if (!n) return true;
+    if (n->type != AST_VARIABLE && n->type != AST_FIELD_ACCESS && n->type != AST_ARRAY_ACCESS &&
+        n->type != AST_NUMBER && n->type != AST_STRING && n->type != AST_BINARY_OP && !aetherIsMapGet(n))
+        return false;
+    if (!aetherPureTarget(n->left) || !aetherPureTarget(n->right) || !aetherPureTarget(n->extra))
+        return false;
+    for (int i = 0; i < n->child_count; i++)
+        if (!aetherPureTarget(n->children[i])) return false;
+    return true;
+}
+
 AST *parseExpr(AetherParser *p) {
     AST *left = parseConditional(p);
     if (!left) return NULL;
@@ -5160,6 +5192,31 @@ AST *parseExpr(AetherParser *p) {
         aetherNoteOperator(p, &op);
         AST *value = parseExpr(p);
         if (!value) { aetherReportMissingExpr(p, NULL); return NULL; }
+        /* `xs += [4]` is `xs = xs + [4]` (D7); it stopped at run time with
+         * "Operands must be numbers" (a model tester, 2026-12-02). Only when
+         * reading the target twice changes nothing. */
+        if (op.type == REA_TOKEN_PLUS_EQUAL && aetherPureTarget(left)) {
+            char *leftType = inferLetTypeName(p, left);
+            bool isList = leftType && aetherTypeNameIsArray(leftType);
+            free(leftType);
+            /* A record's field has no type here: a list on the right says it. */
+            if (!isList) {
+                char *rightType = value->type == AST_ARRAY_LITERAL ? NULL : inferLetTypeName(p, value);
+                isList = value->type == AST_ARRAY_LITERAL || (rightType && aetherTypeNameIsArray(rightType));
+                free(rightType);
+            }
+            if (isList) {
+                AST *sum = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
+                setLeft(sum, copyAST(left));
+                setRight(sum, value);
+                setTypeAST(sum, promoteIntegralBinaryType(left->var_type, value->var_type));
+                AST *set = newASTNode(AST_ASSIGN, newToken(TOKEN_ASSIGN, "=", op.line, 0));
+                setLeft(set, left);
+                setRight(set, sum);
+                setTypeAST(set, left->var_type);
+                return set;
+            }
+        }
         /* Mirror rea parseAssignment: a compound assignment `x OP= v` lowers to an
          * AST_ASSIGN whose token carries the arithmetic op (TOKEN_PLUS/...); the
          * backend reads the lvalue, applies OP with the value, and stores -- so the
@@ -6512,6 +6569,90 @@ static AST *parseIfStmt(AetherParser *p) {
     return node;
 }
 
+/* A loop header in another language's form, judged from its source line up to
+ * the `{`: every one was "expected '{' to open loop body" (a model tester,
+ * 2026-12-02). Only shapes that can never be a condition are reported, so a
+ * condition is parsed as before. Returns true when it reported. */
+bool aetherReportLoopHeader(AetherParser *p, const char *at) {
+    if (!at || p->hadError || p->forwardScan || p->detachedText) return false;
+    char line[200];
+    size_t n = 0;
+    bool inText = false;
+    for (const char *c = at; *c && *c != '\n' && n + 1 < sizeof(line); c++) {
+        if (*c == '"') inText = true; /* a Text in the header: leave it alone */
+        if (*c == '{' || (*c == '/' && c[1] == '/')) break;
+        line[n++] = *c;
+    }
+    line[n] = '\0';
+    if (inText) return false;
+    while (n > 0 && isspace((unsigned char)line[n - 1])) line[--n] = '\0';
+    bool paren = line[0] == '(';
+    const char *c = line;
+    while (*c == '(' || isspace((unsigned char)*c)) c++;
+    const char *detail = NULL;
+    char hint[200];
+    hint[0] = '\0';
+    bool hasLet = strncmp(c, "let", 3) == 0 && isspace((unsigned char)c[3]);
+    if (hasLet) {
+        c += 3;
+        while (isspace((unsigned char)*c)) c++;
+    }
+    const char *name = c;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    int nameLen = (int)(c - name);
+    if (nameLen == 0 || nameLen > 40 || isdigit((unsigned char)name[0])) return false;
+    while (isspace((unsigned char)*c)) c++;
+    bool hasSemi = strchr(line, ';') != NULL;
+    /* the word after the name */
+    const char *word = c;
+    int wordLen = 0;
+    while (isalpha((unsigned char)word[wordLen])) wordLen++;
+#define AE_WORD(w) (wordLen == (int)strlen(w) && strncmp(word, w, (size_t)wordLen) == 0)
+    if (hasSemi && (hasLet || *c == '=' || *c == ':')) {
+        detail = "Aether has no `for (start; test; step)` loop.";
+        snprintf(hint, sizeof(hint), "count with `loop %.*s in 0..n { ... }`; n is left out.", nameLen, name);
+    } else if (*c == ',') {
+        detail = "a loop has one variable.";
+        snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(xs) { let x = xs[%.*s]; ... }`.",
+                 nameLen, name, nameLen, name);
+    } else if (AE_WORD("in") && (paren || hasLet)) {
+        const char *rest = word + 2;
+        while (isspace((unsigned char)*rest)) rest++;
+        int restLen = (int)strlen(rest);
+        while (restLen > 0 && (rest[restLen - 1] == ')' || isspace((unsigned char)rest[restLen - 1])) && paren) restLen--;
+        detail = hasLet ? "a loop variable is written without `let`." : "a loop header has no parentheses.";
+        snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
+                 restLen > 60 ? 60 : restLen, rest);
+    } else if (AE_WORD("in")) {
+        detail = "a `while` takes a condition, not `in`."; /* `loop NAME in` never gets here */
+        snprintf(hint, sizeof(hint), "write `loop %.*s in ... { ... }`.", nameLen, name);
+    } else if (AE_WORD("of") || AE_WORD("from")) {
+        detail = "a loop names what it walks with `in`.";
+        snprintf(hint, sizeof(hint), "write `loop %.*s in 0..n { ... }` or `loop %.*s in xs { ... }`.", nameLen, name,
+                 nameLen, name);
+    } else if (nameLen == 5 && strncmp(name, "until", 5) == 0 && isalnum((unsigned char)*c)) {
+        detail = "Aether has no `until`.";
+        snprintf(hint, sizeof(hint), "write the opposite test: `loop !(...) { ... }`.");
+    } else {
+        /* `i = 0..3`, `i: 0..3`, `i 0..3`: a range with no `in` */
+        const char *r = c;
+        if ((*r == '=' && r[1] != '=') || *r == ':') r++;
+        else if (!isdigit((unsigned char)*r)) r = NULL;
+        if (r) {
+            while (isspace((unsigned char)*r)) r++;
+            if (strstr(r, "..")) {
+                detail = "the `in` of this loop is missing.";
+                snprintf(hint, sizeof(hint), "write `loop %.*s in %.60s { ... }`.", nameLen, name, r);
+            }
+        }
+    }
+#undef AE_WORD
+    if (!detail) return false;
+    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", detail, hint);
+    p->hadError = true;
+    return true;
+}
+
 /* `loop` dispatcher. The rewriter recognizes three `loop` shapes and lowers them
  * to (translate.c):
  *   - `loop NAME in LOW..HIGH { }` -> C-for -> while  (parseLoopRange)
@@ -6563,6 +6704,7 @@ static AST *parseLoop(AetherParser *p) {
      * hoists run before every test (buildWhileWithHoists), not once. */
     int condLine = p->current.line;
     int mark = p->pendingObjLitCount;
+    if (aetherReportLoopHeader(p, p->current.start)) return NULL;
     AST *cond = parseExpr(p);
     if (!cond) { p->hadError = true; return NULL; }
     AST *condHoists = p->detachedText ? NULL : aetherTakePendingHoists(p, mark);
@@ -6589,6 +6731,7 @@ static AST *parseForLoop(AetherParser *p) {
  * `while (EXPR) { }`, identical to `loop EXPR`. */
 static AST *parseWhileLoop(AetherParser *p) {
     aetherAdvance(p); /* consume 'while' */
+    if (aetherReportLoopHeader(p, p->current.start)) return NULL;
     int condLine = p->current.line;
     int mark = p->pendingObjLitCount;
     AST *cond = parseExpr(p);
@@ -6771,6 +6914,18 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         return false;
     if (aetherReportDoubleColon(p)) return true;
     if (aetherReportArrowField(p)) return true;
+    if (p->current.start && (strncmp(p->current.start, "++", 2) == 0 || strncmp(p->current.start, "--", 2) == 0) &&
+        p->current.line == p->prevLine && p->prevLength > 0 && p->prevLength < 50 && p->prevStart &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_') &&
+        (p->current.start[2] == ';' || p->current.start[2] == ' ' || p->current.start[2] == '\n' ||
+         p->current.start[2] == '\r' || p->current.start[2] == '}' || p->current.start[2] == '\0')) {
+        char detail[120], hint[120];
+        snprintf(detail, sizeof(detail), "`%.2s` is not Aether syntax.", p->current.start);
+        snprintf(hint, sizeof(hint), "write `%.*s %c= 1;`.", p->prevLength, p->prevStart, p->current.start[0]);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
@@ -7586,6 +7741,32 @@ static bool aetherTextIsFunctionType(const char *c) {
     }
     while (*c == ' ' || *c == '\t') c++;
     return c[0] == '-' && c[1] == '>';
+}
+
+/* `[]Int`, `List<Int>`, `Array[Int]`: another language's list type. */
+static bool aetherRejectForeignListType(AetherParser *p) {
+    static const char *const names[] = {"List", "Array", "Vec", "Vector", "Seq", "Slice", "list", "array", NULL};
+    const char *at = p->current.start;
+    if (!at || p->forwardScan) return false;
+    const char *inner = NULL;
+    if (at[0] == '[' && at[1] == ']') {
+        inner = at + 2;
+    } else {
+        for (int i = 0; names[i] && !inner; i++) {
+            size_t len = strlen(names[i]);
+            if (strncmp(at, names[i], len) != 0) continue;
+            if (at[len] == '<' || (at[len] == '[' && isalpha((unsigned char)at[len + 1]))) inner = at + len + 1;
+        }
+    }
+    if (!inner || !isalpha((unsigned char)*inner)) return false;
+    int n = 0;
+    while (isalnum((unsigned char)inner[n]) || inner[n] == '_') n++;
+    char hint[120];
+    snprintf(hint, sizeof(hint), "write `%.*s[]`.", n > 50 ? 50 : n, inner);
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                 "the type of a list is the type of its values and then `[]`.", hint);
+    p->hadError = true;
+    return true;
 }
 
 /* FUNC-001 for a function type in a declaration (a model tester, 2026-12-02):

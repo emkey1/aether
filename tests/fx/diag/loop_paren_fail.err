@@ -1,0 +1,4 @@
+[SYN-001]
+a loop header has no parentheses
+`loop i in 0..3 { ... }`
+!to close parenthesized

@@ -2721,7 +2721,10 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                      "cannot iterate over a value of type %s with `loop %s in ...`; the "
                      "collection must be an array (`T[]`), a `Text`, or a `ToonNode` array.",
                      collType, name);
-            reportAetherAstError(aetherSemanticGetSourcePath(), line, "parser", detail, NULL);
+            char countHint[120];
+            snprintf(countHint, sizeof(countHint), "to count, write `loop %.40s in 0..n { ... }`.", name);
+            reportAetherAstError(aetherSemanticGetSourcePath(), line, "parser", detail,
+                                 strcmp(collType, "Int") == 0 ? countHint : NULL);
         } else {
             /* The two untyped bases a slice also names (buildArraySlice): a
              * field the record type does not declare, and a bare field name
@@ -2910,6 +2913,9 @@ AST *parseLoopRange(AetherParser *p) {
  * follows into the loop body (aetherParseQuantifier). */
 AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx) {
     const ReaTokenType opener = bodyFn ? REA_TOKEN_COLON : REA_TOKEN_LEFT_BRACE;
+    if (!bodyFn && aetherReportLoopHeader(p, p->current.start && p->current.type == REA_TOKEN_LEFT_PAREN
+                                                 ? p->current.start : NULL))
+        return NULL;
     if (!aetherTokenIsIdentifierLike(&p->current)) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected loop variable name.", NULL);
@@ -2969,7 +2975,7 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
         return loop;
     }
     if (p->current.type != AE_TOKEN_DOTDOT) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
+        if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                 bodyFn ? "expected ':' after the collection or `<low>..<high>` of `all`/`any`."
                        : "expected '<low>..<high>' in loop range.", NULL);
         p->hadError = true;
@@ -2993,6 +2999,20 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
     ReaToken dots = p->current;
     aetherAdvance(p); /* consume '..' */
     aetherNoteOperator(p, &dots);
+    /* `0..=2`, `0...3`, `0..<3`: the last was "this value is Real", from `.3`. */
+    if (dots.start && p->current.start == dots.start + 2 && !p->hadError &&
+        (*p->current.start == '=' || *p->current.start == '<' || *p->current.start == '.')) {
+        char detail[120];
+        char mark = *p->current.start;
+        snprintf(detail, sizeof(detail), "`..%c` is not Aether syntax: a range is `a..b`, and b is left out.", mark);
+        reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser", detail,
+                             mark == '=' ? "to include the last number, add 1 to it: `0..n + 1`."
+                                         : "write `0..n`: it counts 0, 1, ... up to n - 1.");
+        p->hadError = true;
+        freeAST(low);
+        free(nameBuf);
+        return NULL;
+    }
     /* Both bounds and the step are evaluated once, before the first pass
      * (D83): a non-literal upper bound is read into a hidden counter, so
      * changing `n` in `loop i in 0..n` does not change the trip count. Its
@@ -3091,7 +3111,8 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
         body = parseBlock(p);
     } else {
         reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
-                "expected '{' to open loop body.", NULL);
+                "expected '{' to open loop body.",
+                isAetherKeyword(&p->current, "by") ? "the step is written `step`: `0..n step 2`." : NULL);
         p->hadError = true;
         if (step) freeAST(step);
         freeAST(low);

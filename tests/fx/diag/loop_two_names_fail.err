@@ -1,0 +1,3 @@
+[SYN-001]
+a loop has one variable
+`loop i in 0..length(xs)

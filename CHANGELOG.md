@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-28
+
+Front end only, on `1.02-dev`; not a release. Every program that compiled
+before still compiles and runs the same.
+
+- **`xs += [4]` works on a list**: it is `xs = xs + [4]`, as D7 says. It
+  compiled and then stopped with the uncoded "Operands must be numbers"
+  (`tests/fx/basic/list_plus_equals_pass`).
+- **Mistakes in a loop header have plainer errors.** `while i in 0..3`,
+  `loop (i in 0..3)`, `loop i = 0..3`, `loop i 0..3`, `loop x of xs`,
+  `loop i, x in xs`, `for (...; ...; ...)`, `loop until ...`, `0..=2` and
+  `0...3` say what to write; most were "expected '{' to open loop body".
+- **So do mistakes with a list:** a missing `,`, `[... for x in xs]`,
+  `(1, 2, 3)`, `xs[0:2]`, `[]Int`, `List<Int>`, `sum++` and `2 in xs`.
+- The fixtures are `tests/fx/diag/loop_*`, `list_*`, `plus_plus_fail` and
+  `in_test_fail`.
+
 ## 2026-12-02-27
 
 Front end only, on `1.02-dev`; not a release. Two refusals of `2026-12-01-1`

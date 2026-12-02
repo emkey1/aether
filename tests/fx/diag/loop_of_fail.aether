@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let sum: Int = 0;
+    loop x of xs {
+        sum = sum + x;
+    }
+    fx { println(sum); }
+    ret;
+}

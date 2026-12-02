@@ -1,0 +1,3 @@
+[SYN-001]
+Aether has no `[... for x in xs]`
+!<low>..<high>

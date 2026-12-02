@@ -1,0 +1,64 @@
+// `xs += [4]` is `xs = xs + [4]` (D7).
+type P {
+    xs: Int[] = [];
+    names: Text[] = [];
+}
+
+fn tail() -> Int[] {
+    ret [8, 9];
+}
+
+fn grow(xs: Int[]) -> Int[] {
+    xs += [7];
+    ret xs;
+}
+
+fn show(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs {
+        t += "" + x + " ";
+    }
+    ret t;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let before: Int[] = xs;
+    xs += [3];
+    xs += [4, 5];
+    xs += [];
+    xs += tail();
+    let p: P = new P {};
+    p.xs += [4];
+    p.xs += xs[0..2];
+    p.names += ["a", "é", "😀"];
+    let g: Int[][] = [[1], [2]];
+    g[0] += [9];
+    g += [[5, 6]];
+    let i: Int = 1;
+    g[i] += [i];
+    let m: Map[Text, Int[]] = {"a": [1]};
+    m["a"] += [2, 3];
+    g[i + 1] += [7];
+    let n: Int = 3;
+    n += 2;
+    xs += xs[1..3];
+    fx {
+        println(show(xs), "| ", show(before), "| ", show(grow(before)), "| ", length(before));
+        println(show(p.xs), "| ", join(p.names, ","), " | ", show(g[0]), show(g[1]), show(g[2]), length(g));
+        println(n, " ", length(m["a"]));
+        // Conditions that only look like the refused loop headers.
+        let until: Int = 0;
+        loop until < 2 {
+            until += 1;
+        }
+        loop (until) < 4 {
+            until += 1;
+        }
+        loop (until + 1) * 2 < 14 && length(xs[0..2]) == 2 {
+            until += 1;
+        }
+        println(until);
+    }
+    ret;
+}

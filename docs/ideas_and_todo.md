@@ -5433,3 +5433,14 @@ with no `;` is accepted and works; the guide says to write the `;`, and nothing 
 **Open, engine:** four stops at run time have no code: `a[0]` on a number, `p["n"]` on a record, a Text key on a list or a
 Text, and `new P(3, "x")`. Reading a missing field says "class" and does not list the fields, as `new` does. **Open, owner:**
 `type Text { ... }` is accepted and hides the built-in name; a warning would be additive.
+
+## The same tester's fiftieth round — 2026-12-02
+
+On `4067088` (`2026-12-02-27`), loops and lists, by the same method: a working program with one mistake at a time. The tester
+ran 24 probes; 74 were then run here on 1.01 and on `4067088`. Nothing was worse than on 1.01. Fixed in `2026-12-02-28`:
+`xs += [4]` on a list, which compiled and then stopped, and the confusing errors for loop headers and lists.
+
+Three forms the tester asked about are meant to work: `for` for `loop`, `xs.length` and `len(xs)` (D7 class 1, and the surface
+registry). Not done: `0..=2`, which D7 also accepts and which is still SYN-001, now with a hint.
+
+**Open, engine:** `xs + 4`, `xs - [1]`, `xs * 2` and `t - "b"` stop at run time with the uncoded "Operands must be numbers".

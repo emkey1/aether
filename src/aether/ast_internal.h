@@ -389,6 +389,7 @@ VarType inferStringLiteralType(const char *text, size_t len);
 VarType resolveConditionalType(AST *thenExpr, AST *elseExpr);
 const char *aetherTypeNameForVarType(VarType vt);
 char *inferLetTypeName(AetherParser *p, AST *init);
+bool aetherReportLoopHeader(AetherParser *p, const char *at);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);

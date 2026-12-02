@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let sum: Int = 0;
+    loop until sum > 3 {
+        sum = sum + 1;
+    }
+    fx { println(sum); }
+    ret;
+}
