@@ -4813,6 +4813,13 @@ Real compares and adds as numbers, as documented. Two leaks:
   Text" hint, and a slice of a tuple slot compiles (`tests/fx/diag/tuple_slot_text_plus_fail`,
   `slice_tuple_item_base_pass`).
 
+A second battery one level deeper (`2026-12-02-1`) found the same if-expression truncated silently on its way into an
+Int parameter, an `-> Int` return, an Int field, an Int variable and an Int tuple slot: NARROW-001 did not look inside
+an if-expression. Each gets the warning a Real literal gets (`tests/fx/diag/if_expr_real_into_int_warn_pass`). And
+`let a = t.0;`, the form the guide shows, was "cannot infer the type of 'a'"; it takes the slot's type
+(`tests/fx/diag/tuple_slot_let_pass`). A mixed array literal `[1, 2.5]` and `min(1, 2.5)` still ask for a type, as
+documented.
+
 ### Checked and not taken
 
 - **`builtins_json()` went from 476 entries to 458:** expected. `2026-12-01-2` hid the eleven run-together task and

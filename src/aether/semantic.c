@@ -4432,6 +4432,15 @@ static const char *aetherRealValuedReason(const AST *node, int depth) {
         }
         case AST_UNARY_OP:
             return aetherRealValuedReason(node->left, depth + 1);
+        case AST_TERNARY:
+            /* `takeInt(if c { 1 } else { 2.5 })`: the if-expression is a Real when
+             * either branch is, and an Int parameter, return, field or variable
+             * truncated it to 2 with no warning (a mixed-type battery,
+             * 2026-12-01). */
+            if (aetherRealValuedReason(node->right, depth + 1) ||
+                aetherRealValuedReason(node->extra, depth + 1))
+                return "an if-expression with a Real branch";
+            return NULL;
         default:
             return NULL;
     }

@@ -215,6 +215,17 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
     if (init->type == AST_NEW && init->token && init->token->value) {
         return strdup(init->token->value);
     }
+    /* A tuple slot, `let a = t.0;` (the form the guide shows): its type is in
+     * the tuple's signature. It was "cannot infer the type of 'a'". */
+    if (init->type == AST_FIELD_ACCESS && init->left && init->token && init->token->value &&
+        strncmp(init->token->value, "item", 4) == 0 && init->token->value[4]) {
+        const AetherTupleSig *sig = aetherTupleSigOfExpr(p, init->left);
+        char *end = NULL;
+        long idx = strtol(init->token->value + 4, &end, 10);
+        if (sig && end && !*end && idx >= 0 && (size_t)idx < sig->itemCount &&
+            sig->itemTypes && sig->itemTypes[idx])
+            return strdup(sig->itemTypes[idx]);
+    }
     /* bare identifier -> its recorded binding type. */
     if (init->type == AST_VARIABLE && init->token && init->token->value) {
         const char *bt = bindingTableGet(p->bindings, init->token->value,

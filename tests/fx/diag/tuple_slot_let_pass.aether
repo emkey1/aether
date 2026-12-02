@@ -1,0 +1,15 @@
+// `let a = t.0;`, the form the guide shows for reading one tuple slot, was
+// "cannot infer the type of 'a'" (a mixed-type battery, 2026-12-01). A slot's
+// type comes from the tuple's signature.
+fn pr() -> (Int, Real, Text) {
+    ret (1, 2.5, "c");
+}
+
+fn main() -> Void {
+    let t = pr();
+    let a = t.0;
+    let b = t.1;
+    let c = t.2;
+    fx { println(a + 1, " ", b * 2.0, " ", c + "d"); }
+    ret;
+}

@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-1
+
+Front-end type checks on `1.02-dev`; not a release. A second battery, one level
+deeper (if-expressions in calls, returns, fields, assignments and tuples; arrays
+and maps of mixed literals; loops over records).
+
+- **An if-expression with a Real branch, stored in an Int, is NARROW-001:** an
+  Int parameter, an `-> Int` return, an Int field, an Int variable or an Int
+  tuple slot truncated `if c { 1 } else { 2.5 }` to 2 with no warning; they get
+  the warning a Real literal gets (`tests/fx/diag/if_expr_real_into_int_warn_pass`).
+- **`let a = t.0;` infers the slot's type,** the form the guide shows; it was
+  "cannot infer the type of 'a'" (`tests/fx/diag/tuple_slot_let_pass`).
+
 ## 2026-12-01-11
 
 Front-end type inference on `1.02-dev`; not a release. From a mixed-type

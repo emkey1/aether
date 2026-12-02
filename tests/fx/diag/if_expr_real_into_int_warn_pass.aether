@@ -1,0 +1,16 @@
+// An if-expression with a Real branch, handed to an Int parameter, returned
+// from an `-> Int` fn or stored in an Int field, was truncated to 2 with no
+// warning: NARROW-001 did not look inside an if-expression (a mixed-type
+// battery, 2026-12-01). Each gets the warning a Real literal gets.
+type R { v: Int; }
+fn no() -> Bool { ret false; }
+fn takeInt(n: Int) -> Int { ret n; }
+fn f() -> Int {
+    ret if no() { 1 } else { 2.5 };
+}
+
+fn main() -> Void {
+    let r: R = new R { v: if no() { 1 } else { 2.5 } };
+    fx { println(takeInt(if no() { 1 } else { 2.5 }), " ", f(), " ", r.v); }
+    ret;
+}
