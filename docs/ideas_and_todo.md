@@ -5317,3 +5317,10 @@ TYPE_STRING when the character's address was taken. pscal-core makes an Aether c
 
 It was SYN-001 "expected ')' to close tuple destructuring pattern". It now says a name there takes no type, and to write
 only the names (`tests/fx/diag/tuple_names_typed_fail`).
+
+## The same tester's thirty-ninth round — 2026-12-02
+
+Its turn ended before a program ran, so the date program it was asked for was run here on `4cdde5e` (`2026-12-02-22`):
+leap years, days in February, days of the week, days between dates, 1,000 days added and taken away, and `h:mm:ss` with
+leading zeros. Every line matched Python, and 100,000 dates turned into day counts and back were unchanged. No wrong
+value.
