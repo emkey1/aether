@@ -5268,3 +5268,10 @@ CON-001 gives the guarded function's own line, and the hint said only "a call pa
 rejects". pscal-core reads the caller from the frame's return address, so the hint says "the call on line 100 passed
 ...". A task's first frame has no caller, so a `par` branch keeps the old wording
 (`tests/fx/diag/pre_failed_call_line_fail`).
+
+## The same tester's thirty-fifth round — 2026-12-02
+
+On `62b2527` (`2026-12-02-19`), text processing, with no wrong value: word wrap at width 20 counting characters (`résumé`
+is 6), palindromes, a Caesar cipher and a run-length encoder, each with an empty Text, one character, `é` and an emoji.
+The failures it saw were its own helpers' (a cipher that dropped case, an encoder with no separator given digits). The
+cases it left open were run here with those helpers corrected, and every round trip came back equal.
