@@ -5508,3 +5508,10 @@ differed from the ones worked out first were the tester's own slips (a cancelled
 wrong sums). No language finding. A booking program was also run here for 4,000 random steps, with accented, Chinese and emoji
 names, and compared with a Python one: all 23 lines matched. Writing it showed one poor message (a compiler name in the error
 for joining lists inside a tuple), fixed in `2026-12-02-35`.
+
+## The same tester's fifty-seventh round — 2026-12-02
+
+A bank statement reader in whole cents. The tester's first turn failed on its server, and its second ended after the plan and
+the expected lines were filed, so nothing of its own ran. The program was run here on `c8ec431` (`2026-12-02-35`): 24 amounts
+(`.5`, `-0.05`, `7.`, `1.234`, `--1`, an Arabic digit, the largest that fits) and 60 made-up statements with blank lines, bad
+lines, quoted commas, and accented, Chinese and emoji names. All 686 lines matched a Python one. No finding.
