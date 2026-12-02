@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-39
+
+Front end and engine (pscal-core and rea), on `1.02-dev`; not a release. Only messages change, and
+one warning is new.
+
+- **A called variable has a warning** (FUNC-001): `xs(0)`, `m("a")` and `n(0)` where no function has
+  the name. They compile and stop at run time, now as AETH-RUNTIME-NOT-FUNCTION in plain words
+  (`tests/fx/diag/*_called_fail`, `variable_shares_name_pass`).
+- **Mistakes from other languages**: `switch (n) { ... }`, `let t: Text = match n { ... };`, and
+  `1 if b else 2` in a call, parentheses, a list or a `let` name the Aether form; `xs[0, 1]` says
+  `xs[i][j]`; an if-expression without `else` says why it needs one.
+- **Types and methods**: `Dish("a")` and `Dish.label(d)` say that `Dish` is a type; `d.label` says
+  that it is a method; a method called with too many values has a code and counts them without its
+  record (AETH-RUNTIME-ARG-COUNT).
+
 ## 2026-12-02-38
 
 Engine (pscal-core and rea), on `1.02-dev`; not a release.

@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let b: Bool = true;
+    let n: Int = 5;
+    let xs: Int[] = [1, 2];
+    switch (n) {
+        case 1: break;
+    }
+    ret;
+}

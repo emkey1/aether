@@ -1,0 +1,3 @@
+warning: [FUNC-001] Aether type warning: 'xs' is a variable (Int[])
+[AETH-RUNTIME-NOT-FUNCTION]
+!procedure pointer

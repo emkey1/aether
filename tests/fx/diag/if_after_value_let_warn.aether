@@ -1,0 +1,10 @@
+fn other() -> Int {
+    ret 2;
+}
+
+fn main() -> Void {
+    let b: Bool = true;
+    let k: Int = 1 if b else other();
+    fx { println(k); }
+    ret;
+}

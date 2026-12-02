@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let b: Bool = true;
+    let n: Int = 5;
+    let xs: Int[] = [1, 2];
+    let ys: Int[] = [1 if b else 2];
+    ret;
+}

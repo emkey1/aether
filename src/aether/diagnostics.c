@@ -1,5 +1,6 @@
 #include "aether/diagnostics.h"
 #include "core/globals.h"
+#include "core/type_registry.h"
 #include "aether/ast_prepasses.h"
 #include "aether/parser.h"
 #include "aether/semantic.h"
@@ -963,6 +964,19 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
                      "`self.%s(...)`; elsewhere call it on a %s value, `x.%s(...)`.",
                      ident, owner, owner, ident, owner, ident);
             return methodHint;
+        }
+    }
+    /* `Dish("a", 5)` and `Dish.label(d)`: a record type used as a value. */
+    {
+        AST *type = lookupType(ident);
+        for (int i = 0; type && type->type != AST_RECORD_TYPE && i < 8; i++)
+            type = type->right != type ? type->right : NULL;
+        if (type) {
+            static char typeHint[240];
+            snprintf(typeHint, sizeof(typeHint),
+                     "'%.60s' is a type: make one with `new %.60s { field: value }`; a method is called on a "
+                     "value, `x.method(...)`.", ident, ident);
+            return typeHint;
         }
     }
     /* The checked SQL fns are prelude fns over engine builtins a build

@@ -2823,6 +2823,9 @@ static void aetherVersionText(char *out, size_t n) {
 #endif
 }
 
+/* `a if c else b`, Python's conditional, after a value. */
+#define AETHER_IF_VALUE_HINT "a value picked by a test is written `if c { a } else { b }`."
+
 static AST *parseArgListEx(AetherParser *p, bool isWrite) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -2847,6 +2850,7 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
                                  ? "Aether has no named values in a call: give them in order, without names."
                              : isAetherKeyword(&p->current, "in")
                                  ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                             : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
                                  : NULL);
         p->hadError = true;
     }
@@ -3281,7 +3285,9 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 snprintf(msg, sizeof(msg), "expected ']' to close index expression (opened at line %d).", openLine);
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                                      p->current.type == REA_TOKEN_COLON
-                                         ? "a part of a list or a Text is written `xs[a..b]`." : NULL);
+                                         ? "a part of a list or a Text is written `xs[a..b]`."
+                                     : p->current.type == REA_TOKEN_COMMA
+                                         ? "a list in a list is read with two pairs of brackets: `xs[i][j]`." : NULL);
                 p->hadError = true;
             }
             /* D68: `m[k]` on a map reads through aether_map_get. */
@@ -3708,7 +3714,8 @@ static AST *parseIfExpr(AetherParser *p) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "if-expression requires an 'else' branch.",
                 tokTextIs(&p->current, "elif") || tokTextIs(&p->current, "elsif") || tokTextIs(&p->current, "elseif")
-                    ? "spell it `else if`." : NULL);
+                    ? "spell it `else if`."
+                    : "it must give a value either way: `if c { a } else { b }`.");
         p->hadError = true;
         freeAST(cond); freeAST(thenExpr);
         return NULL;
@@ -4109,6 +4116,7 @@ static AST *parsePrimary(AetherParser *p) {
                                      ? "a list is written with `[ ]`: `[1, 2, 3]`."
                                  : isAetherKeyword(&p->current, "in")
                                      ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                                 : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
                                      : NULL);
             p->hadError = true;
         }
@@ -4219,6 +4227,7 @@ static AST *parsePrimary(AetherParser *p) {
             const char *hint = "separate the values with `,` and end them with `]`.";
             if (p->current.type == REA_TOKEN_COLON)
                 hint = "a map is written in braces: `{\"a\": 1}`.";
+            if (p->current.type == REA_TOKEN_IF) hint = AETHER_IF_VALUE_HINT;
             if (p->current.type == REA_TOKEN_FOR || isAetherKeyword(&p->current, "for"))
                 hint = "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
                        "loop, `ys = ys + [x];`.";
@@ -6975,6 +6984,20 @@ static bool aetherNextContinuesIdentifierStatement(ReaTokenType next) {
     }
 }
 
+/* `switch (x) {`: a call is never followed by `{`, so the word is syntax. */
+static bool aetherWordParenBlock(AetherParser *p) {
+    if (aetherPeekTokenAt(p, 1).type != REA_TOKEN_LEFT_PAREN) return false;
+    int depth = 0;
+    for (int i = 1; i < 64; i++) {
+        ReaToken t = aetherPeekTokenAt(p, i);
+        if (t.type == REA_TOKEN_EOF || t.type == REA_TOKEN_SEMICOLON) return false;
+        if (t.type == REA_TOKEN_LEFT_PAREN) depth++;
+        if (t.type == REA_TOKEN_RIGHT_PAREN && --depth == 0)
+            return aetherPeekTokenAt(p, i + 1).type == REA_TOKEN_LEFT_BRACE;
+    }
+    return false;
+}
+
 /* D39: discarded values and juxtaposed expressions (src/aether/experiment.h). */
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
@@ -7073,6 +7096,19 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         p->hadError = true;
         return true;
     }
+    /* `let t: Text = match n { ... };` or `switch`. */
+    if (p->current.line == p->prevLine && p->prevStart &&
+        (p->current.type == REA_TOKEN_IDENTIFIER || p->current.type == REA_TOKEN_NUMBER ||
+         p->current.type == REA_TOKEN_STRING) &&
+        ((p->prevLength == 5 && strncmp(p->prevStart, "match", 5) == 0) ||
+         (p->prevLength == 6 && strncmp(p->prevStart, "switch", 6) == 0))) {
+        char detail[80];
+        snprintf(detail, sizeof(detail), "'%.*s' is not Aether syntax.", p->prevLength, p->prevStart);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail,
+                                     "pick a value with `if c { a } else if d { b } else { e }`.");
+        p->hadError = true;
+        return true;
+    }
     /* Comments and texts in another language's form. */
     if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 1 && p->current.start) {
         const char *detail = NULL, *hint = NULL;
@@ -7115,10 +7151,22 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
     /* `word = "b" if n > 9;` is two statements, and the first always ran. */
-    if (p->current.type == REA_TOKEN_IF)
+    if (p->current.type == REA_TOKEN_IF) {
+        /* `x = 1 if b else 2;`: Python's value, not a guard. */
+        bool hasElse = false;
+        for (int i = 1; i < 24 && !hasElse; i++) {
+            ReaToken t = aetherPeekTokenAt(p, i);
+            if (t.type == REA_TOKEN_EOF || t.type == REA_TOKEN_LEFT_BRACE ||
+                t.type == REA_TOKEN_SEMICOLON || t.line != p->current.line) break;
+            hasElse = t.type == REA_TOKEN_ELSE;
+        }
         aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
-                "an `if` after a statement on the same line does not guard it, so the statement always runs: "
-                "write `if c { ... }` around it.", 0);
+                hasElse
+                    ? "an `if` after a statement on the same line does not guard it, so the statement always runs: "
+                      "a value picked by a test is written `if c { a } else { b }`."
+                    : "an `if` after a statement on the same line does not guard it, so the statement always runs: "
+                      "write `if c { ... }` around it.", 0);
+    }
     if (aetherCurrentIsStatementWord(p)) return false;
     /* Quote each token as written: the alias prepass rewrote `println` to
      * `writeln` before lexing (aetherAstAliasSurfaceAtLine). */
@@ -7637,7 +7685,7 @@ static AST *parseStatementInner(AetherParser *p) {
     /* Foreign-language statement keywords: name the Aether form (SYN-001). */
     if (p->current.type == REA_TOKEN_IDENTIFIER) {
         const AetherForeignKeyword *fk = aetherForeignStatementKeyword(&p->current);
-        if (fk && (fk->always ||
+        if (fk && (fk->always || aetherWordParenBlock(p) ||
                    !aetherNextContinuesIdentifierStatement(aetherPeekNextTokenType(p)))) {
             if (p->foreignReportedAt != p->current.start) {
                 char detail[128];

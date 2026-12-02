@@ -1,0 +1,15 @@
+type Dish {
+    name: Text = "";
+
+    fn label(self) -> Text {
+        ret self.name + "!";
+    }
+}
+
+fn main() -> Void {
+    let b: Bool = true;
+    let n: Int = 5;
+    let xs: Int[] = [1, 2];
+    let d: Dish = Dish("a");
+    ret;
+}

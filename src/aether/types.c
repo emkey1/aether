@@ -2075,6 +2075,29 @@ static int ruleTaskTarget(RuleCtx *c, const AST *e) {
     return 1;
 }
 
+/* FUNC-001, a warning: `xs(0)` and `n(0)` on a variable, where no function has
+ * the name. It compiles and stops at run time, but for a number equal to a
+ * function's place in the bytecode, which calls that function. */
+static void ruleCalledValue(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    (void)c;
+    const char *name = callName(e);
+    AetherType t;
+    if (e->type != AST_PROCEDURE_CALL || !name || e->left || !env || lookupCallee(e, env) ||
+        !envFind(env, name, &t) || getVmBuiltinID(name) >= 0 || aetherAstIsTopLevelUserFunction(name))
+        return;
+    if (t.kind == AETHER_T_UNKNOWN || t.kind == AETHER_T_NIL) return;
+    char ty[96], detail[320];
+    aetherTypeFormat(t, ty, sizeof(ty));
+    const char *fix = t.kind == AETHER_T_ARRAY ? " A list's element is read with brackets, `xs[0]`."
+                    : t.kind == AETHER_T_MAP   ? " A map's value is read with brackets, `m[key]`."
+                    : t.kind == AETHER_T_TEXT  ? " A character is read with brackets, `t[0]`."
+                                               : "";
+    snprintf(detail, sizeof(detail), "'%.60s' is a variable (%s), not a function, so it cannot be called.%s",
+             name, ty, fix);
+    int line = nodeLine(e);
+    aetherSemanticReportCoded("FUNC-001", "type", line > 0 ? line : 1, detail, 0);
+}
+
 /* Array `+` builds a new array only where the front end lowers it into append
  * steps: the whole value of a `let`, an assignment or a `ret`. Inside another
  * expression (a call argument, `len(xs + ys)`) it compiled and stopped at run
@@ -2584,6 +2607,7 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
     if (ruleNumericSelection(c, e, env)) return;
     if (ruleMixedBitwise(c, e, env)) return;
     if (ruleTaskTarget(c, e)) return;
+    ruleCalledValue(c, e, env);
     if (ruleTaskArgType(c, e, env)) return;
     if (ruleArrayPlus(c, e, env)) return;
     /* same(a, b) is identity, which only records have. */

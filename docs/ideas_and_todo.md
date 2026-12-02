@@ -5588,3 +5588,22 @@ ARRAY but got ARRAY", and `shapes.SIDES = 5;` was "Undefined variable".
 
 On `f76218f` (`2026-12-02-37`). A kitchen-order program of its own ran: a list from a call into a `Void` function, and a chain of
 three calls, the fault of round 67, now fine. It was not the program whose lines it had filed, and the tester said so. No finding.
+
+## The same tester's seventieth round — 2026-12-02
+
+On `f76218f` (`2026-12-02-37`). The kitchen-order program as filed: thirteen lines, all as expected, on the first compile. No finding.
+
+Forty-one common mistakes were tried here meanwhile (if-expressions, `match` and `switch`, methods, indexes, `new`). Eight had an
+unhelpful message or no code; all are better in `2026-12-02-39`. Two things stay open:
+
+- **Owner: calling a number can run a function.** `n(0)` on an Int variable is an indirect call to the bytecode offset `n`. It stops
+  unless `n` is exactly a function's offset; then that function runs (1 of 401 values tried, `n = 27` on a small program; `1.01` has
+  it). FUNC-001 warns since `2026-12-02-39`. Stopping always is a D75 silent-wrong fix and needs a decision row.
+- **A variable hides an imported function called by its short name**: `let scale: Int = 7; scale(scale)` with `use "tools";` stops at
+  run time (`1.01` too), where a function of the same file is reached. `tools.scale(...)` works. Pinned by
+  `tests/fx/diag/variable_hides_import_fail`; it has no warning yet.
+
+## The same tester's seventy-first round — 2026-12-02
+
+On `98e9ccb` (`2026-12-02-38`). Six mistakes were to be made one at a time in the kitchen program; the program was rebuilt and its
+thirteen lines matched again, and none of the six was run. No finding.

@@ -1,0 +1,10 @@
+// A variable hides an imported function called by its short name: the call
+// stops at run time. `tools.scale(scale)` reaches the function.
+use "tools";
+
+fn main() -> Void {
+    let scale: Int = 7;
+    fx { println(tools.scale(scale)); }
+    fx { println(scale(scale)); }
+    ret;
+}

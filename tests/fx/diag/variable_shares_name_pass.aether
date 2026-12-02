@@ -1,0 +1,31 @@
+// A variable with a function's name: the call reaches the function, with no
+// warning (FUNC-001 for a called variable needs that no function has the name).
+use "tools";
+
+fn foo(k: Int) -> Int {
+    ret k + 1;
+}
+
+fn f2(foo: Int) -> Int {
+    ret foo(foo);
+}
+
+type P {
+    n: Int = 0;
+
+    fn go(self, go: Int) -> Int {
+        ret go + self.n;
+    }
+}
+
+fn main() -> Void {
+    let foo: Int = 4;
+    let length: Int = 3;
+    let scale: Int = 7;
+    let xs: Int[] = [1, 2];
+    let p: P = new P { n: 1 };
+    let go: Int = 5;
+    fx { println(f2(3), " ", foo(foo), " ", length(xs), " ", length); }
+    fx { println(tools.scale(scale), " ", tools.twice(2), " ", p.go(go)); }
+    ret;
+}
