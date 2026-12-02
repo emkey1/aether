@@ -1,0 +1,11 @@
+// An index past 32 bits is out of bounds like any other (ARR-003), read or
+// written, not the engine's "outside the supported range".
+fn main() -> Void {
+    fx {
+        let xs: Int[] = [1, 2, 3];
+        let i: Int = 4294967296;
+        xs[i] = 5;
+        println(xs[0]);
+    }
+    ret;
+}

@@ -1,0 +1,8 @@
+// random(n) with n <= 0 stops with a code that names the Real form.
+fn main() -> Void {
+    fx {
+        let n: Int = 0;
+        println(random(n));
+    }
+    ret;
+}

@@ -1,0 +1,10 @@
+// round, trunc, floor and ceil of a Real with no Int value stop with the
+// same code as int(...), not a bare engine line.
+fn main() -> Void {
+    fx {
+        let r: Real = -1e300;
+        let n: Int = floor(r);
+        println(n);
+    }
+    ret;
+}

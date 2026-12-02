@@ -1,0 +1,8 @@
+// factorial of a negative number stops with a code.
+fn main() -> Void {
+    fx {
+        let n: Int = -1;
+        println(factorial(n));
+    }
+    ret;
+}

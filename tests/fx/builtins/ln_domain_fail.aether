@@ -1,0 +1,8 @@
+// ln of zero stops with a code and a hint.
+fn main() -> Void {
+    fx {
+        let x: Real = 0.0;
+        println(ln(x));
+    }
+    ret;
+}

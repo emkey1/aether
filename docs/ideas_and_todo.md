@@ -4977,3 +4977,43 @@ globals battery did not start; the one here ran clean after `2026-12-02-8`.
 The message is right but does not say what to write. A `:` after the parameter list now gets "a return type follows
 `->`, not `:`." with the type the program wrote in the hint, "write `fn step(...) -> Text { ... }`.", still SYN-001
 (`tests/fx/diag/fn_colon_return_type_fail`).
+
+## The same tester's twenty-fifth round — 2026-12-02
+
+On `c417530` (`2026-12-02-9`), with no wrong value. Its globals battery ran 10/10: top-level literals of records,
+nested arrays and calls read back right, a function above a global reads and writes it, a global map of arrays and a
+global record array grow through functions, and a global initialised from another is right. Its numbers battery matched
+the guide: `div` of the smallest Int by -1 is INT-OVERFLOW while `/` gives a Real, `%` takes the dividend's sign,
+`int(inf)` is INT-RANGE, `try_parse_int` follows its table, and NaN and infinity print by name. The same ground run here
+found the entries below.
+
+### `round_to` adds a unit to an exact value — *fixed 2026-12-02-10*
+
+`round_to(7000000000000.0, 2)` was `7000000000000.01` and `round_to(1.0, 15)` `1.000000000000001`. Its tolerance for a
+decimal half stored just below .5 was four ulps of the scaled value, which past 2^49 reached the half itself, so every
+value rounded up; past 2^43 it already reached grid steps below the half. pscal-core now allows two ulps there while
+that is at most 1/16, and none beyond. Over 200,000 simulated cases against a decimal reference the wrong results fell
+from 8,239 to 1,217, with no whole number wrong (`tests/fx/builtins/round_to_exact_pass`).
+
+### Math and size stops print a bare engine line — *fixed 2026-12-02-10*
+
+`round`, `trunc`, `floor` and `ceil` of a Real with no Int value printed "Runtime Error: floor(-1e+300) has no 64-bit
+integer value." with no code, where `int` gives AETH-RUNTIME-INT-RANGE; `ln(0.0)` "ln expects a positive argument.";
+`factorial(-1)`, `fibonacci(-1)` and `random(0)` the engine's own sentences; `[v; n]` past the array limit a line whose
+own `[v; n]` was taken for a code; `repeat` past its limit; and an index past 32 bits "VM Error: Array index 4294967296
+is outside the supported range." Each now has a code and a hint: INT-RANGE, AETH-RUNTIME-LN-DOMAIN, -ARG-NEGATIVE,
+-RANDOM-BOUND, -TOO-LARGE and ARR-003 (`tests/fx/builtins/*_fail` of the same date).
+
+### Open from the same battery
+
+- A stepped range loop whose next counter value passes the Int limit stops with INT-OVERFLOW instead of ending:
+  `loop i in m - 5..m step 4` with `m` the largest Int runs once and stops (it should run twice). A step of 1 is fine.
+- Real edge results follow IEEE except `sqrt` and `ln`, which stop: `log10(0.0)` is `-inf`, `log10(-1.0)` and
+  `arcsin(2.0)` are `nan`, `exp(1000.0)`, `pow(10, 400)` and `cotan(0.0)` are `inf`. Whether the rest should stop too
+  is the owner's call.
+- `parse_int` gives the Int limit for out-of-range text (`parse_int("99999999999999999999999")` is
+  9223372036854775807), and `parse_float` reads hex (`"0x10"` is 16.0), `"inf"` and `"nan"`, while `parse_int("0x10")`
+  is 0. The guide's `parse_*` paragraph does not say so; `try_parse_*` reject all of them, as documented.
+- `==` of an Int and a Real compares in Real, so above 2^53 distinct values are equal:
+  `9007199254740993 == 9007199254740992.0` is true.
+- `format_float` with a negative digit count acts as 0.

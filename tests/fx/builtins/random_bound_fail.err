@@ -1,0 +1,2 @@
+[AETH-RUNTIME-RANDOM-BOUND] random(n) needs n > 0
+random() with no argument is a Real in [0, 1)

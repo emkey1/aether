@@ -1,0 +1,10 @@
+// [v; n] past the array limit stops with a code; its own bracket used to be
+// taken for one.
+fn main() -> Void {
+    fx {
+        let n: Int = 4294967296;
+        let xs: Int[] = [0; n];
+        println(length(xs));
+    }
+    ret;
+}

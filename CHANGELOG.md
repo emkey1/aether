@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-10
+
+pscal-core pin on `1.02-dev`; not a release.
+
+- **How programs run changes: `round_to` keeps an exact value.**
+  `round_to(7000000000000.0, 2)` was `7000000000000.01` and
+  `round_to(1.0, 15)` `1.000000000000001`: the tolerance that lets a decimal
+  half stored just below .5 round up grew with the scaled value until it
+  reached the half. Decimal halves such as `round_to(2.675, 2)` still round
+  away from zero (`tests/fx/builtins/round_to_exact_pass`).
+- **Stops that printed a bare engine line are coded.** `round`, `trunc`,
+  `floor` and `ceil` of a Real with no Int value are
+  `[AETH-RUNTIME-INT-RANGE]`, as `int` was; `ln` of zero or a negative is
+  `[AETH-RUNTIME-LN-DOMAIN]`; `factorial`/`fibonacci` of a negative
+  `[AETH-RUNTIME-ARG-NEGATIVE]`; `random(n)` with `n <= 0`
+  `[AETH-RUNTIME-RANDOM-BOUND]`; `[v; n]`, `repeat`, `replace` and `join`
+  past their limits `[AETH-RUNTIME-TOO-LARGE]`; an array index past 32 bits
+  `[ARR-003]`. Each has a hint (`tests/fx/builtins/*_fail`).
+
 ## 2026-12-02-9
 
 Front-end diagnostic on `1.02-dev`; not a release.

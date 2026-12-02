@@ -1,0 +1,18 @@
+// round_to gives an exact value back: its half tolerance no longer reaches
+// the half once the scaled value is large (7000000000000.0 at 2 digits was
+// 7000000000000.01), and decimal halves still round away from zero.
+fn main() -> Void {
+    fx {
+        println(round_to(7000000000000.0, 2));
+        println(round_to(-7000000000000.0, 2));
+        println(round_to(1.0, 15));
+        println(round_to(123456.0, 10));
+        println(round_to(8020260657551.11, 2));
+        println(round_to(664815495727.455, 2));
+        println(round_to(2.675, 2));
+        println(round_to(0.125, 2));
+        println(round_to(-2.5, 0));
+        println(round_to(1250.0, -2));
+    }
+    ret;
+}

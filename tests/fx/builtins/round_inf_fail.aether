@@ -1,0 +1,9 @@
+// round of an infinity has no Int value.
+fn main() -> Void {
+    fx {
+        let r: Real = exp(1000.0);
+        let n: Int = round(r);
+        println(n);
+    }
+    ret;
+}

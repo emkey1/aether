@@ -1,0 +1,3 @@
+[AETH-RUNTIME-INT-RANGE] floor(-1e+300) has no 64-bit integer value.
+hint: test the Real against Int's range first
+!Runtime Error
