@@ -1,3 +1,3 @@
 `+` needs numbers, but an operand is Bool
 `&&` joins two Bools, but this side is Int
-`!` negates a Bool, but this value is Int
+`!` negates a Bool, but this value is Real

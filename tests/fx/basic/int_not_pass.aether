@@ -1,0 +1,21 @@
+// D99: `!n` on an Int asks whether it is zero, as on 1.0.
+fn zero(n: Int) -> Bool {
+    ret !n;
+}
+
+fn main() -> Void {
+    let visited: Int[] = [0, 1, 0, 2];
+    let best: Int = -1;
+    let m: Map[Text, Int] = {"a": 0, "b": 5};
+    fx {
+        loop i in 0..length(visited) {
+            if !visited[i] && (best == -1 || i > best) {
+                best = i;
+            }
+        }
+        println(best, " ", !2, " ", !0, " ", !-1, " ", !9223372036854775807, " ", !4294967296);
+        println(zero(0), " ", zero(7), " ", !m["a"], " ", not m["b"], " ", !!5, " t=" + !0);
+        println(!0 && !1, " ", !0 || !1, " ", if !length(visited) { "empty" } else { "some" });
+    }
+    ret;
+}

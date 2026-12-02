@@ -2451,6 +2451,8 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
             return 1;
         }
         if (!isNumeric(t) && !isTextual(t)) return 0;
+        /* D99: `!n` on an Int asks whether it is zero, as on 1.0. */
+        if (t.kind == AETHER_T_INT) return 0;
         aetherTypeFormat(t, ty, sizeof(ty));
         snprintf(detail, sizeof(detail),
                  "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "

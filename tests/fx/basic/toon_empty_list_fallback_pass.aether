@@ -1,0 +1,24 @@
+// D99: `[]` as the fallback of toon_key_or is an empty node.
+fn items(n: ToonNode) -> ToonNode {
+    ret toon_key_or(n, "items", [ ]);
+}
+
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\":[1,2],\"d\":[]}");
+    let root: ToonNode = toon_root(doc);
+    let a: ToonNode = toon_key_or(root, "a", []);
+    let x: ToonNode = toon_key_or(root, "zz", []);
+    let y: ToonNode = toon_key_or(toon_key_or(root, "zz", []), "yy", []);
+    fx {
+        println(toon_len(a), " ", toon_len(toon_key_or(root, "d", [])), " ", toon_len(x), " ", toon_len(y), " ", toon_len(items(root)));
+        loop j in 0..toon_len(a) {
+            println(toon_int_value(toon_at(a, j)));
+        }
+        loop j in 0..toon_len(x) {
+            println("never ", j);
+        }
+        println("[], done");
+    }
+    toon_close(doc);
+    ret;
+}

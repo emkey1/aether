@@ -1,7 +1,7 @@
 fn main() -> Void {
     let doc: ToonDoc = toon_parse("{\"a\":[1,2]}");
     let root: ToonNode = toon_root(doc);
-    let items: ToonNode = toon_key_or(root, "a", []);
+    let items: ToonNode = toon_key_or(root, "a", [1]);
     fx { println(toon_len(items)); }
     ret;
 }

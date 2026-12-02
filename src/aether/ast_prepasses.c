@@ -2822,6 +2822,16 @@ static int appendToonNullAlias(Buffer *out,
     return 1;
 }
 
+/* Is the text exactly `[]`, spaces aside? */
+static int toonFallbackIsEmptyList(const char *start, const char *end) {
+    while (start < end && isspace((unsigned char)*start)) start++;
+    while (end > start && isspace((unsigned char)end[-1])) end--;
+    if (end - start < 2 || *start != '[' || end[-1] != ']') return 0;
+    for (const char *c = start + 1; c < end - 1; c++)
+        if (!isspace((unsigned char)*c)) return 0;
+    return 1;
+}
+
 static int appendToonQueryAlias(Buffer *out,
                                 const char *nameStart,
                                 size_t nameLen,
@@ -2928,7 +2938,10 @@ static int appendToonQueryAlias(Buffer *out,
             !bufferAppend(out, ", ") ||
             !appendToonTextKeyArg(out, arg2Start, arg2End, jsonState) ||
             !bufferAppend(out, ") : ") ||
-            !appendAliasedTrimmedRange(out, arg3Start, arg3End, jsonState) ||
+            /* D99: `[]` as the fallback is an empty node, toon_null(). */
+            !(toonFallbackIsEmptyList(arg3Start, arg3End)
+                  ? bufferAppend(out, "YyjsonGetRoot(YyjsonRead(\"null\"))")
+                  : appendAliasedTrimmedRange(out, arg3Start, arg3End, jsonState)) ||
             !bufferAppend(out, ")")) {
             return 0;
         }

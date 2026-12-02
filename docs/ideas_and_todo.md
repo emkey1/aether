@@ -5399,7 +5399,9 @@ uncoded error that now runs and prints something else, and 1 a wrong output that
 - **5 passed and are now TYPE-001** (4 programs), from `2026-12-01-1`. Three of the trained 12B's programs write
   `toon_key_or(node, "items", [])`: on 1.01 that ran when the key was there and stopped with an uncoded error when it was
   not. One writes `!visited[i]` on an `Int[]`, which 1.01 read as "is zero". `2026-12-01-1` said no such program could run
-  correctly; these did, so under D75 both refusals are freeze breaks that the owner has not ruled on. **Open, owner.**
+  correctly; these did, so under D75 both refusals are freeze breaks. **Closed by D99** (owner, the same day): both forms are
+  allowed again in `2026-12-02-27`. **Open, owner:** the same change still refuses forms that ran on 1.0 and that no archived
+  attempt uses: `!` on a Real, `x && y` on two Ints, `true + true`, and a Bool compared with an Int.
 
 What a replay cannot show: what a model writes after reading a changed guide or a changed diagnostic. That needs fresh runs.
 

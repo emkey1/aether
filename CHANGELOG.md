@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-02-27
+
+Front end only, on `1.02-dev`; not a release. Two refusals of `2026-12-01-1`
+are undone (D99): both forms ran correctly on 1.0 and 1.01.
+
+- **`!n` on an Int asks whether it is zero again**, and its value is a Bool
+  everywhere: `if !n` and `let b: Bool = !n` compile too, which 1.01 refused
+  (`tests/fx/basic/int_not_pass`).
+- **`toon_key_or(node, key, [])` compiles again.** A missing key now gives an
+  empty node, as `toon_null()` does; 1.01 stopped with "Cannot assign ARRAY to
+  integer" (`tests/fx/basic/toon_empty_list_fallback_pass`).
+
 ## 2026-12-02-26
 
 Front end only, on `1.02-dev`; not a release. Every program that compiled
