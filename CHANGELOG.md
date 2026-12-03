@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-25
+
+The front end only, on `1.02-dev`; not a release. Programs that were refused now run.
+
+- **A loop, a quantifier and a slice over a field of another file's record type** were TYPE-001 "cannot infer the type of the collection"
+  (`tests/fx/imports/loop_over_imported_field_pass`).
+- `loop x in sorted(o.items)`, and the same with `sorted_desc`, `sorted_by`, `sorted_by_desc` and `reversed`, of any record's field.
+
+Re-grading 44,217 archived attempts moves one: a program with `loop op in reversed(script.ops)` was refused and now runs; it numbers its
+steps from the wrong end, so it is a wrong answer. The rest grade as on `2026-12-03-24`.
+
 ## 2026-12-03-24
 
 pscal-core, on `1.02-dev`; not a release.

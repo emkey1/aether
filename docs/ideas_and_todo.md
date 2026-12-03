@@ -7001,7 +7001,7 @@ On `2eb6bc4` (`2026-12-03-21`), in a fresh conversation. Three files; lists, map
   cross `use` (`tests/fx/imports/tuple_across_use_destructured_fail`).
 - **A run-time stop in a module named the main file** with the module's line (seen in round 261 too); it names the module's file since `2026-12-03-24`.
 - A file that is only a `mod` compiles and prints nothing when it is run; that is meant (ENTRY-001 is for a file with neither).
-- **Open:** `loop x in b.items` of a record of another file is "cannot infer the type of the collection"; the hint to bind it first is right.
+- `loop x in b.items` of a record of another file was "cannot infer the type of the collection"; it runs since `2026-12-03-25`.
 
 Met beside the work on D109:
 
@@ -7078,3 +7078,31 @@ On `07196f9` (`2026-12-03-23`). A map key that is not there, read with `m[k]` an
 ## The same tester's two hundred and seventy-ninth round — 2026-12-03
 
 On `07196f9` (`2026-12-03-23`). Records in lists in records, changed through a variable, a slice and a function: both pasted outputs are the programs'. No finding.
+
+## The same tester's two hundred and eightieth round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). `try_parse_int` in one module, used by a second and by the main file: both pasted answers are the build's. The stop in the second module names the main
+file, as the tester says; it names `adder.aether:4` since `2026-12-03-24`.
+
+## The same tester's two hundred and eighty-first round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). A Text cut into keys and values with `split`, `index_of`, slices and a map: the pasted output is the program's and what the tester expected. No finding.
+
+## The same tester's two hundred and eighty-second round — 2026-12-03
+
+On `5c592e8` (`2026-12-03-24`). A stop in a second module and one in a method of a module's type: both name the file that holds the statement, as pasted. No finding.
+
+Met beside that work:
+
+- **Open, the owner's decision (D75): an inferred `let` from a field of another file's record.** With `price: Real` in a module's type, `let a = it.price * 3;` is an Int and cuts 7.5 to 7,
+  with no message; `it.price + 1` is 3 and `2 * it.price` is 5. With the type in the main file, or with `let a: Real`, all three are right. The same on 1.0 and 1.01. Recommended: the
+  field's type, as for a type of the main file.
+
+## The same tester's two hundred and eighty-third round — 2026-12-03
+
+On `5c592e8` (`2026-12-03-24`). Bits, and numbers in base 2 and 16 and back: the pasted output is the program's and the same as Python's. No finding.
+
+## The same tester's two hundred and eighty-fourth round — 2026-12-03
+
+On `5c592e8` (`2026-12-03-24`). Inferred values from a module's record beside typed ones: the pasted output is the program's. Its Real field meets a Real number (`* 2.0`), which is
+right; the Int case is the entry above. No new finding.

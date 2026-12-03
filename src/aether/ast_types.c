@@ -435,6 +435,41 @@ static const char *aetherFieldTypeName(const AetherParser *p, const char *recTyp
     return NULL;
 }
 
+/* The same of a field of a type from a `use`d module ("use:Type.field"), which
+ * a collection to loop over or to slice may be. Not for an operand of an
+ * inferred `let`: it keeps its default type there (the owner's decision). */
+static PSCAL_THREAD_LOCAL int g_importedFields = 0;
+
+static const char *aetherImportedFieldTypeName(const AetherParser *p, const char *recType,
+                                               const char *field) {
+    char key[256];
+    const char *bare = strrchr(recType, '.') ? strrchr(recType, '.') + 1 : recType;
+    if (!p || !p->fieldTypes) return NULL;
+    snprintf(key, sizeof(key), "use:%s.%s", bare, field);
+    return bindingTableGet(p->fieldTypes, key, strlen(key));
+}
+
+char *aetherCollectionTypeName(AetherParser *p, AST *e) {
+    g_importedFields++;
+    char *t = aetherInferSliceBaseTypeName(p, e);
+    g_importedFields--;
+    if (!t && e && e->type == AST_PROCEDURE_CALL && !e->left && e->child_count > 0 && e->token &&
+        e->token->value && !aetherAstIsTopLevelUserFunction(e->token->value)) {
+        /* `loop x in sorted(b.nums)`: a list like the one it is given. */
+        const char *fn = e->token->value;
+        if (strcmp(fn, "aether_sorted") == 0 || strcmp(fn, "aether_sorted_desc") == 0 ||
+            strcmp(fn, "aether_sorted_by") == 0 || strcmp(fn, "aether_sorted_by_desc") == 0 ||
+            strcmp(fn, "aether_reversed") == 0) {
+            t = aetherCollectionTypeName(p, e->children[0]);
+            if (t && !aetherTypeNameIsArray(t)) {
+                free(t);
+                t = NULL;
+            }
+        }
+    }
+    return t;
+}
+
 /* The Aether type name of a slice's base (`base[lo..hi]`), or NULL.
  *
  * inferLetTypeName names a local, a parameter, a global and a call result, and
@@ -483,6 +518,8 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
             }
             char *recv = aetherInferSliceBaseTypeName(p, base->left);
             const char *ft = aetherFieldTypeName(p, recv, base->token->value);
+            if (!ft && g_importedFields && recv && !aetherFieldTypeName(p, recv, NULL))
+                ft = aetherImportedFieldTypeName(p, recv, base->token->value);
             free(recv);
             return ft ? strdup(ft) : NULL;
         }

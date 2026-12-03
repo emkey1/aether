@@ -857,7 +857,7 @@ AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line) {
      * the author never wrote. */
     VarType sliceVtype = TYPE_ARRAY;
     AST *sliceTypeNode = NULL;
-    char *inferredName = aetherInferSliceBaseTypeName(p, base);
+    char *inferredName = aetherCollectionTypeName(p, base);
     bool sliceIsText = inferredName && (strcmp(inferredName, "Text") == 0 ||
                                         strcmp(inferredName, "str") == 0 ||
                                         strcmp(inferredName, "String") == 0);
@@ -2793,7 +2793,7 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
      * keeps its type, then a field reached through a record. A field used to
      * have no name here, so `loop x in o.items` was "cannot infer the type of
      * the collection" while the same field bound to a typed local looped. */
-    char *collType = aetherInferSliceBaseTypeName(p, coll);
+    char *collType = aetherCollectionTypeName(p, coll);
     /* D68: `loop k in m` visits a snapshot of the keys, in insertion order. */
     if (collType && aetherTypeNameIsMap(collType)) {
         Token *kt = newToken(TOKEN_IDENTIFIER, "aether_map_keys", line, 0);

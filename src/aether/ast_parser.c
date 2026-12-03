@@ -11692,7 +11692,8 @@ static void aetherImportTypeSink(void *ctxv, const char *name, const char *aethe
 }
 
 /* The fields of an imported record type, under keys of their own ("use:R.f",
- * "use:R.f#slot", "use:R#methods"): only sorted_by reads them. */
+ * "use:R.f#slot", "use:R#methods"): sorted_by and aetherCollectionTypeName read
+ * them. */
 static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *field,
                                   const char *fieldType, int place) {
     AetherBindingTable *fieldTypes = (AetherBindingTable *)ctxv;

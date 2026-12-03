@@ -395,6 +395,8 @@ char *inferLetTypeName(AetherParser *p, AST *init);
 bool aetherReportLoopHeader(AetherParser *p, const char *at);
 void aetherNoteBareMapKey(const char *name, int len);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
+/* The same, and a field of an imported type: for a loop, a quantifier, a slice. */
+char *aetherCollectionTypeName(AetherParser *p, AST *e);
 bool aetherChainEqual(const AST *a, const AST *b);
 AST *aetherHoistCallReceivers(AetherParser *p, AST *node);
 AST *aetherBindCallRecord(AetherParser *p, AST *node, int line);

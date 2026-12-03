@@ -1,0 +1,23 @@
+// A loop, a quantifier and a slice over a field of another file's record type: "cannot
+// infer the type of the collection". Also a loop over a sorted field.
+use "bag_of_items";
+type Own { items: Text[]; }
+fn sum(b: Bag) -> Int {
+    let s: Int = 0;
+    loop it in b.items { s = s + it.v; }
+    ret s;
+}
+fx {
+    let b: Bag = mk();
+    let o: Own = new Own { items: ["own"] };
+    loop it in b.items { print(it.v, " "); loop t in it.tags { print(t, " "); } }
+    loop row in b.grid { loop x in row { print(x); } }
+    loop c in b.name { print(" ", c); }
+    println(" ", sum(b));
+    loop it in sorted_by(b.items, "v") { print(it.v, " "); }
+    loop x in reversed(b.grid[0]) { print(x); }
+    loop it in b.items[1..] { print(" ", it.v); }
+    let t: Text = b.name[1..];
+    let ok: Bool = all it in b.items: it.v > 0;
+    loop w in o.items { println(" ", t, " ", ok, " ", w); }
+}

@@ -237,7 +237,7 @@ static char *aetherSortedListTypeName(AetherParser *p, AST *e) {
         free(l);
         return NULL;
     }
-    return aetherInferSliceBaseTypeName(p, e);
+    return aetherCollectionTypeName(p, e);
 }
 
 /* sorted_by(xs, "field") / sorted_by_desc(xs, "field"): `xs` is an array of a
