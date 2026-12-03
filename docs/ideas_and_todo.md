@@ -6648,3 +6648,29 @@ Python on 300 random puzzles and 60 tables. The first answer held no source; the
 
 `fn f() -> (Int, Text)[]` was SYN-001, "missing operator or `=` between `]` and `{`?", where a `let`, a parameter and a field of that type are TUP-001 with the
 hint to use a record (`tests/fx/diag/tuple_list_return_fail`).
+
+## The same tester's two hundred and twentieth round — 2026-12-03
+
+On `7c95cf4` (`2026-12-03-14`), source only. An auction: first and second price, rising bids and each person's best. Right as sent, and the same as Python on 600
+random texts (427 bad parts). No finding.
+
+## The same tester's two hundred and twenty-first round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`), source only. Types named like builtins (`Round`, `Count`, `Max`, `Split`), reported as run to the end: it stops at
+`count("a", split(t, " "))` with AETH-RUNTIME-ARG-TYPE and the hint of `2026-12-03-12` on the order. With the list first it runs and is right. The report that a
+type `Count` hides `count` is wrong (it works as a call, on a list and in a method), and so are the figures in the message. No Aether finding.
+
+## The same tester's two hundred and twenty-second round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). The types named like builtins again, with the tool's output pasted: the output is the program's, line for line, and the program is
+the same as Python on 100 random programs (300 score lists, 300 texts). The tester withdraws the claims of round 221. No finding.
+
+## The same tester's two hundred and twenty-third round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Card numbers by the Luhn rule and Adler-32 checksums: the output pasted is the program's, and the program is the same as Python on
+800 numbers, 300 fixes and 400 checksums in 100 random programs. No finding.
+
+## The same tester's two hundred and twenty-fourth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A traffic light with a queue of cars: the output pasted is the program's, and the program is the same as Python on 600 random texts
+(2,583 cars). No finding.
