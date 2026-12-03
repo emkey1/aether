@@ -2892,13 +2892,31 @@ static AST *parseArgList(AetherParser *p) {
     return parseArgListOf(p, false, NULL);
 }
 
+/* Is a type declared with exactly this name? lookupType ignores case. */
+static bool aetherTypeNameIsExact(const char *name) {
+    for (const TypeEntry *e = type_table; e && name; e = e->next)
+        if (e->name && strcmp(e->name, name) == 0) return true;
+    return false;
+}
+
+/* Does the `{` at the cursor open the fields of a record named `name`? `loop s in sh {`
+ * and `if sh {` beside a type Sh were read as `Sh { ... }`, "Expected ':' after field
+ * name" (a model tester's hundred and ninety-fifth round, 2026-12-03): names are
+ * case-sensitive. A name that differs in case is still read as one when a field
+ * follows, so that the wrong spelling is named (SCOPE-001). */
+static bool aetherBraceOpensRecord(AetherParser *p, const char *name) {
+    if (aetherTypeNameIsExact(name)) return true;
+    ReaToken first = aetherPeekTokenAt(p, 1);
+    return aetherTokenIsIdentifierLike(&first) && aetherPeekTokenAt(p, 2).type == REA_TOKEN_COLON;
+}
+
 /* The name, when it is a record's. */
 static const char *aetherRecordNameOrNull(const char *name) {
     const char *rea = NULL;
     VarType vt = TYPE_UNKNOWN;
     if (!name || mapAetherType(name, strlen(name), &rea, &vt)) return NULL;
     AST *type = lookupType(name);
-    bool known = type != NULL;
+    bool known = type != NULL && aetherTypeNameIsExact(name);
     releaseTransientTypeNode(type);
     return known ? name : NULL;
 }
@@ -4405,16 +4423,15 @@ static AST *parsePrimary(AetherParser *p) {
          * directly after `let x: T =` (that position is handled earlier, in
          * the let-declaration parser, and never reaches parsePrimary). Only
          * treated as a literal when the identifier actually resolves to a
-         * record type -- this can't be confused with e.g. a bare variable
-         * immediately followed by an unrelated `{` because that shape isn't
-         * legal Aether anywhere else. Desugars via the same
+         * record type, by its exact name or with a field in the braces
+         * (aetherBraceOpensRecord). Desugars via the same
          * new T() + field-assignment lowering the let-position form already
          * uses, but since there's no enclosing `let` to hang the field
          * assignments on here, they're hoisted onto a synthesized temp and
          * queued for splice into the statement currently being parsed (see
          * the parseStatement wrapper) -- this expression position then just
          * becomes a reference to that temp. */
-        if (p->current.type == REA_TOKEN_LEFT_BRACE) {
+        if (p->current.type == REA_TOKEN_LEFT_BRACE && aetherBraceOpensRecord(p, tok->value)) {
             VarType litVarType = TYPE_VOID;
             AST *litTypeNode = buildTypeNode(tok->value ? tok->value : "",
                                               tok->value ? strlen(tok->value) : 0,

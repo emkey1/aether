@@ -6397,3 +6397,43 @@ variable there (7 for 3) and was caught by its own fixture (`tests/fx/lower/nest
 
 On `73674ea` (`2026-12-03-4`), source only. Sums with brackets and names read into a tree, worked out, printed with few brackets and made simpler: right as
 sent, and the same as Python on 600 random Texts, 503 of them sums. Every printed tree reads back as the same tree. No finding.
+
+## The same tester's hundred and ninety-third round — 2026-12-03
+
+On `db55504` (`2026-12-03-5`), source only. A bank whose work is done by nested functions that read and change the host's map, list and counts: right as sent,
+and Aether gives what the source says on 500 random days with 6,573 commands. The source adds `no ann` for the first payment to a name, where the
+request has no message. No finding. A survey of 2,006 programs (13 kinds of host variable, 59 uses, 17 places of a nested function) found no fault
+of nested functions; 34 of them stopped on a list of Texts with `"é"` in it (fixed in `2026-12-03-6`).
+
+## The same tester's hundred and ninety-fourth round — 2026-12-03
+
+On `37d0837` (`2026-12-03-6`), source only. An alphabet with non-ASCII letters, shifts with a number and a key, and counts. The source does not compile
+(`return`, a one-type tuple annotation, and a call of `cnt_i`, which it does not have), and each is refused with its own code and a hint; the tester
+reported a run to the end. With the three repaired Aether gives what the source says on 400 random calls. Its sort by counts is not stable (121 of
+the 400). No Aether finding.
+
+## The same tester's hundred and ninety-fifth round — 2026-12-03
+
+On `37d0837` (`2026-12-03-6`), source only. Boxes on shelves. The source was refused, and it was Aether's fault:
+
+### A variable named like a type, but for a capital letter, before a `{` — *fixed 2026-12-03-7*
+
+With a type `Sh`, `loop s in sh { t = t + s; }` was SYN-001, "Expected ':' after field name in record initializer": the name was looked up as a type
+without regard to case. So was `if ok {` beside a type `Ok`, `while q {`, `0..size {`, `a && b {` and `step s {`, and an if-expression; `1.01` too. The
+name opens a record's fields now when it is the type's exact name, or when a field follows the brace (so that `box { n: 1 }` keeps its SCOPE-001)
+(`tests/fx/lower/variable_named_like_type_pass`, `diag/record_wrong_case_fail`).
+
+The source is right with the fix: the same as Python on 200 random lists of boxes. Of the archived attempts four that were refused pass now (`cs_bfs`
+and three of one algorithm set), and three attempts of one program, refused for `if regions[j].name == region {`, run and print a total that the
+program itself adds up wrongly.
+
+### Names that differ only by case — *two silent ones open, the owner decides*
+
+Two names of one kind may not differ only by case (NAME-001). Two pairs are not seen, and each gives a wrong value with no message, on `1.0` and `1.01`:
+
+- two parameters, `fn f(a: Int, A: Int) -> Int { ret a * 10 + A; }`: `f(1, 2)` is 22;
+- a variable in an inner block, `let n: Int = 1; if n > 0 { let N: Int = 9; n = n + N; }`: n stays 1.
+
+NAME-001 for them would refuse programs that run (the D75 exception, a decision row each). Four more get a message that names something else: two
+types (FIELD-002), a field and a method (SCOPE-001), the parts of a tuple ("Duplicate variable", no code), and a nested function and a variable of
+its host (FUNC-001).

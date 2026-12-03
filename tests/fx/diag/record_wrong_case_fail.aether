@@ -1,0 +1,7 @@
+// A record's name in another case, with a field in the braces, is still named.
+type Box { n: Int; }
+
+fn main() -> Void {
+    let b: Box = box { n: 1 };
+    fx { println(b.n); }
+}

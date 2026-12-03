@@ -1,0 +1,30 @@
+// A variable whose name differs from a type's only by a capital letter, right before
+// a `{`: `loop b in box {` and `if ok {` were read as the fields of a record Box or
+// Ok, "Expected ':' after field name" (a tester, 2026-12-03). Names are
+// case-sensitive.
+type Box { n: Int; t: Int; }
+type Ok { n: Int; }
+type Size { n: Int; }
+
+fn total(box: Box[]) -> Int {
+    let t: Int = 0;
+    loop b in box { t = t + b.n; }
+    ret t;
+}
+
+fn main() -> Void {
+    let box: Box[] = [new Box { n: 1, t: 2 }, Box { n: 4, t: 5 }];
+    let size: Int = 3;
+    let sum: Int = 0;
+    loop i in 0..size { sum = sum + i; }
+    let (v, ok) = try_parse_int("12");
+    let t: Int = 0;
+    if ok { t = v; }
+    if t < size { t = 0; } else if ok { t = t + 1; }
+    let done: Bool = false;
+    while ok { ok = false; done = true; }
+    let pick: Int = if done { t } else { 0 };
+    loop b in box { b.t += 1; }
+    loop b in box { }
+    fx { println(total(box), " ", sum, " ", t, " ", done, " ", pick, " ", box[0].t, " ", box[1].t); }
+}

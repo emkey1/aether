@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-7
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **A variable named like a type but for a capital letter may stand before a `{`**: with a type `Grid`, `loop row in grid { ... }` was
+  SYN-001, "Expected ':' after field name in record initializer"; so were `if`, `while`, a range and an if-expression (a model
+  tester; `tests/fx/lower/variable_named_like_type_pass`).
+
+Re-grading 30,442 archived attempts: four that were refused pass, and three attempts of one program run and print its own wrong total.
+
 ## 2026-12-03-6
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.
