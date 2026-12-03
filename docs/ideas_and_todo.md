@@ -6815,3 +6815,8 @@ kept as unknown; only a whole value ended by `;` gives a type (language 2026-12-
 In the replay 51 archived attempts (17 programs) that were TOON-001 for this reason compile: 6 pass, and 45 fail by faults of their own. 34 of those end in an
 uncoded line, "join expects a Text[]; convert numbers first with int_to_text or format_float." (`join` of an Int[]) or "int_to_text requires an integer-compatible
 argument." (of an Int[]): open, a code for both, or a compile-time TYPE-001 where the type is known.
+
+## The same tester's two hundred and forty-seventh round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). A small table: the program compiles as sent and is the same as Python on 600 random texts. The output pasted with it is not its output
+(all six lines differ), and the refused draft in the notes cannot be of this file (the message names an assignment that no line makes). No Aether finding.
