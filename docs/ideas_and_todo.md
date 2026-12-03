@@ -6722,3 +6722,29 @@ Aether finding.
 
 On `828136d` (`2026-12-03-15`). Text statistics and word wrap: the output pasted is the program's, and the program is the same as Python on 480 random texts. No
 finding.
+
+## The same tester's two hundred and thirty-fourth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Primes and words counted in `par`, one record for each branch: 40 runs give the same output, the one pasted, and the program is the
+same as Python on 480 random ranges and 320 texts. No finding.
+
+## The same tester's two hundred and thirty-fifth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A library with waiting lists: the output pasted is the program's. On 600 random texts 3 differ from the wording, all from one rule of
+the program (a person who waits already is told how often the name stands in the queue, not the place); with that in the Python model none differ. No Aether finding.
+
+## The same tester's two hundred and thirty-sixth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A calendar, reported as compiled and run. The text in the message does not compile on that build, because of the tester's own finding
+below; with the fix it runs, gives the output pasted, and is the same as Python on 900 dates and 800 sums.
+
+### A function that returns a tuple, behind something else on its line — *fixed 2026-12-03-16*
+
+```aether
+fn a() -> Int { ret 1; } fn b() -> (Int, Bool) { ret (2, true); }   // SYN-001, "expected ')' to close parenthesized expression"
+```
+
+`1.01` too. The compiler looked for such functions only at the start of a line, so `ret (2, true);` was read as an expression in parentheses. Behind a function, a
+type, a constant, a `let`, a comment or a statement (a nested `fn`) they are found now (`tests/fx/lower/tuple_fn_mid_line_pass`). The tester's rule, that nothing may
+follow such a function on its line, was not the cause: what stands before it was. Still refused, as before: two nested functions of one name in two functions, one
+line each, with different tuples; a nested tuple function named like a top-level one at the start of a line; a header that is broken over lines inside its tuple.

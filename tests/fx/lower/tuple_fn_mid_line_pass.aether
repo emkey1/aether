@@ -1,0 +1,17 @@
+// A fn that returns a tuple, behind something else on its line: `ret (a, b);` was SYN-001,
+// "expected ')'" (a model tester, 2026-12-03; 1.01 too).
+fn a(t: Text) -> Text { ret "x"; } fn b(t: Text) -> (Int, Bool) { if t == "p" { ret (-1, false); } ret (1, true); }
+type K { n: Int; fn m() -> Int { ret self.n; } } fn c(k: K) -> (Text, Int) { ret ("k", k.m()); }
+const S: Text = "fn q() -> (Int, Int) {"; fn d() -> (Text, Int) { ret (S[0..2], length(S)); }
+/* fn z() -> (Int, Int) { } */ fn e(x: Real, y: Real) -> (Real, Real) { ret (y, x); } fn g(n: Int) -> Int { ret n + 1; }
+// fn d() -> (Int, Int, Int) { ret (1, 2, 3); }
+fn h(n: Int) -> Int { let m: Int = n * 2; fn part(k: Int) -> (Int, Int) { ret (k + m, k); } let (x, y) = part(3); ret x * 10 + y; }
+fn i() -> Int { fn g2() -> (Int, Text) { ret (4, "s"); } let (x, t) = g2(); ret x + length(t); } fn part(t: Text) -> Text { ret t + "!"; }
+fn main() -> Void {
+    let u = b("q"); let (v, w) = c(new K { n: 7 });
+    let (s, n) = d(); let (p, q) = e(0.5, 2.5);
+    fx {
+        println(a("z"), " ", u.0, u.1, " ", v, w, " ", s, n, " ", p, " ", q);
+        println(g(1), " ", h(5), " ", i(), " ", part("t"));
+    }
+}

@@ -11351,6 +11351,87 @@ static bool aetherSourceHasTopLevelFn(const char *source, const char *name, size
     return false;
 }
 
+/* Registers the tuple return of the `fn` at `fnAt`, if it has one. `guarded`: not for a
+ * name that a top-level fn took. False on allocation failure. */
+static bool aetherRegisterTupleFnAt(const char *source, const char *fnAt, int lineNumber,
+                                    AetherTupleTable *tuples, int *nextTupleTypeId, AST *decls,
+                                    bool guarded) {
+    const char *c = fnAt + 2;
+    while (*c == ' ' || *c == '\t') c++;
+    const char *nameStart = c;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    const char *nameEnd = c;
+    /* The parameter list (and the `-> RetType` that follows it) may be
+     * wrapped across multiple lines for readability; a long signature
+     * like
+     *     fn t1(x: Real,
+     *         y: Real) -> (Real, Real) {
+     * has no `->` on the `fn` line itself. Scan from the opening '('
+     * over the FULL source (not bounded to this line's lineEnd),
+     * depth-counting parens to find where the parameter list actually
+     * closes, then look for the arrow after that -- rather than only
+     * ever considering text up to the first '\n'. Bail out on '{' or
+     * ';' before an arrow is found so a malformed/bodyless line can't
+     * run this scan away into unrelated code. */
+    const char *paren = nameEnd;
+    while (*paren && *paren != '(' && *paren != '{' && *paren != ';') paren++;
+    const char *arrow = NULL;
+    if (*paren == '(') {
+        const char *scan = paren;
+        int pdepth = 0;
+        const char *paramsEnd = NULL;
+        while (*scan) {
+            if (*scan == '(') pdepth++;
+            else if (*scan == ')') { pdepth--; if (pdepth == 0) { paramsEnd = scan + 1; break; } }
+            scan++;
+        }
+        if (paramsEnd) {
+            for (const char *q = paramsEnd; q[0] && q[1]; q++) {
+                if (q[0] == '-' && q[1] == '>') { arrow = q + 2; break; }
+                if (q[0] == '{' || q[0] == ';') break;
+            }
+        }
+    }
+    if (nameEnd > nameStart && arrow) {
+        const char *rt = arrow;
+        while (*rt && isspace((unsigned char)*rt)) rt++;
+        if (*rt == '(') {
+            /* Capture the `(...)` return-type span (also not bounded
+             * to lineEnd, in case the tuple return type itself wraps). */
+            const char *rtEnd = rt;
+            int depth = 0;
+            while (*rtEnd) {
+                if (*rtEnd == '(') depth++;
+                else if (*rtEnd == ')') { depth--; if (depth == 0) { rtEnd++; break; } }
+                rtEnd++;
+            }
+            char **items = NULL;
+            size_t itemCount = 0;
+            if (guarded && (tupleTableGet(tuples, nameStart, (size_t)(nameEnd - nameStart)) ||
+                            aetherSourceHasTopLevelFn(source, nameStart,
+                                                      (size_t)(nameEnd - nameStart)))) {
+                /* a top-level fn of that name keeps it */
+            } else if (parseTupleTypeList(rt, rtEnd, &items, &itemCount)) {
+                char *fnName = (char *)malloc((size_t)(nameEnd - nameStart) + 1);
+                if (!fnName) { for (size_t i = 0; i < itemCount; i++) free(items[i]); free(items); return false; }
+                memcpy(fnName, nameStart, (size_t)(nameEnd - nameStart));
+                fnName[nameEnd - nameStart] = '\0';
+                (*nextTupleTypeId)++;
+                int typeId = *nextTupleTypeId;
+                if (!tupleTableSet(tuples, fnName, typeId, items, itemCount)) {
+                    free(fnName); for (size_t i = 0; i < itemCount; i++) free(items[i]); free(items); return false;
+                }
+                AST *typeDecl = buildSyntheticTupleRecordType(typeId, items, itemCount, lineNumber);
+                if (typeDecl) addChild(decls, typeDecl);
+                free(fnName);
+                for (size_t i = 0; i < itemCount; i++) free(items[i]);
+                free(items);
+            }
+        }
+    }
+    return true;
+}
+
 /* `indented`: the second pass, over indented `fn` lines (a nested fn, D62, or
  * a method, which parseFnDecl rejects), for names no top-level fn took. */
 static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable *tuples,
@@ -11382,78 +11463,8 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
         if (lineStart < lineEnd && (lineStart[0] == 'f' && lineStart[1] == 'n') &&
             (lineStart + 2 < lineEnd) &&
             (lineStart[2] == ' ' || lineStart[2] == '\t')) {
-            const char *c = lineStart + 2;
-            while (c < lineEnd && (*c == ' ' || *c == '\t')) c++;
-            const char *nameStart = c;
-            while (c < lineEnd && (isalnum((unsigned char)*c) || *c == '_')) c++;
-            const char *nameEnd = c;
-            /* The parameter list (and the `-> RetType` that follows it) may be
-             * wrapped across multiple lines for readability; a long signature
-             * like
-             *     fn t1(x: Real,
-             *         y: Real) -> (Real, Real) {
-             * has no `->` on the `fn` line itself. Scan from the opening '('
-             * over the FULL source (not bounded to this line's lineEnd),
-             * depth-counting parens to find where the parameter list actually
-             * closes, then look for the arrow after that -- rather than only
-             * ever considering text up to the first '\n'. Bail out on '{' or
-             * ';' before an arrow is found so a malformed/bodyless line can't
-             * run this scan away into unrelated code. */
-            const char *paren = nameEnd;
-            while (*paren && *paren != '(' && *paren != '{' && *paren != ';') paren++;
-            const char *arrow = NULL;
-            if (*paren == '(') {
-                const char *scan = paren;
-                int pdepth = 0;
-                const char *paramsEnd = NULL;
-                while (*scan) {
-                    if (*scan == '(') pdepth++;
-                    else if (*scan == ')') { pdepth--; if (pdepth == 0) { paramsEnd = scan + 1; break; } }
-                    scan++;
-                }
-                if (paramsEnd) {
-                    for (const char *q = paramsEnd; q[0] && q[1]; q++) {
-                        if (q[0] == '-' && q[1] == '>') { arrow = q + 2; break; }
-                        if (q[0] == '{' || q[0] == ';') break;
-                    }
-                }
-            }
-            if (nameEnd > nameStart && arrow) {
-                const char *rt = arrow;
-                while (*rt && isspace((unsigned char)*rt)) rt++;
-                if (*rt == '(') {
-                    /* Capture the `(...)` return-type span (also not bounded
-                     * to lineEnd, in case the tuple return type itself wraps). */
-                    const char *rtEnd = rt;
-                    int depth = 0;
-                    while (*rtEnd) {
-                        if (*rtEnd == '(') depth++;
-                        else if (*rtEnd == ')') { depth--; if (depth == 0) { rtEnd++; break; } }
-                        rtEnd++;
-                    }
-                    char **items = NULL;
-                    size_t itemCount = 0;
-                    if (indented && aetherSourceHasTopLevelFn(source, nameStart,
-                                                              (size_t)(nameEnd - nameStart))) {
-                        /* a top-level fn of that name keeps it */
-                    } else if (parseTupleTypeList(rt, rtEnd, &items, &itemCount)) {
-                        char *fnName = (char *)malloc((size_t)(nameEnd - nameStart) + 1);
-                        if (!fnName) { for (size_t i = 0; i < itemCount; i++) free(items[i]); free(items); return false; }
-                        memcpy(fnName, nameStart, (size_t)(nameEnd - nameStart));
-                        fnName[nameEnd - nameStart] = '\0';
-                        (*nextTupleTypeId)++;
-                        int typeId = *nextTupleTypeId;
-                        if (!tupleTableSet(tuples, fnName, typeId, items, itemCount)) {
-                            free(fnName); for (size_t i = 0; i < itemCount; i++) free(items[i]); free(items); return false;
-                        }
-                        AST *typeDecl = buildSyntheticTupleRecordType(typeId, items, itemCount, lineNumber);
-                        if (typeDecl) addChild(decls, typeDecl);
-                        free(fnName);
-                        for (size_t i = 0; i < itemCount; i++) free(items[i]);
-                        free(items);
-                    }
-                }
-            }
+            if (!aetherRegisterTupleFnAt(source, lineStart, lineNumber, tuples, nextTupleTypeId, decls,
+                                         indented)) return false;
         }
         cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
         if (*lineEnd == '\n') lineNumber++;
@@ -11461,10 +11472,61 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
     return true;
 }
 
+/* The `fn`s that stand behind something else on their line (`fn a() ... fn b() -> (Int,
+ * Bool) { ... }`, `type K { ... } fn b()`, a nested fn behind a statement): the line passes
+ * above never saw them, so `ret (a, b);` was a parenthesised expression and SYN-001 (a
+ * model tester, 2026-12-03). Text literals and comments are skipped. `topLevel`: those
+ * outside every brace; else the ones inside, for names no other fn took. */
+static bool aetherRegisterTupleMidLinePass(const char *source, AetherTupleTable *tuples,
+                                           int *nextTupleTypeId, AST *decls, bool topLevel) {
+    int lineNumber = 1, depth = 0;
+    bool lineHasCode = false;
+    for (const char *c = source; *c; c++) {
+        if (*c == '\n') { lineNumber++; lineHasCode = false; continue; }
+        if (*c == ' ' || *c == '\t' || *c == '\r') continue;
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '*') {
+            c += 2;
+            while (*c && !(c[0] == '*' && c[1] == '/')) { if (*c == '\n') lineNumber++; c++; }
+            if (!*c) break;
+            c++;
+            lineHasCode = true; /* a comment before the `fn` hides it from the line passes */
+            continue;
+        }
+        if (*c == '"') {
+            c++;
+            while (*c && *c != '"' && *c != '\n') { if (*c == '\\' && c[1]) c++; c++; }
+            if (!*c) break;
+            if (*c == '\n') { lineNumber++; lineHasCode = false; continue; }
+            lineHasCode = true;
+            continue;
+        }
+        if (*c == '{') depth++;
+        else if (*c == '}' && depth > 0) depth--;
+        else if (isalpha((unsigned char)*c) || *c == '_') {
+            const char *w = c;
+            while (isalnum((unsigned char)w[1]) || w[1] == '_') w++;
+            if (lineHasCode && w - c == 1 && c[0] == 'f' && c[1] == 'n' && (w[1] == ' ' || w[1] == '\t') &&
+                (depth == 0) == topLevel &&
+                !aetherRegisterTupleFnAt(source, c, lineNumber, tuples, nextTupleTypeId, decls, true)) {
+                return false;
+            }
+            c = w;
+        }
+        lineHasCode = true;
+    }
+    return true;
+}
+
 static bool aetherRegisterTupleGlobals(const char *source, AetherTupleTable *tuples,
                                        int *nextTupleTypeId, AST *decls) {
     return aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, false) &&
-           aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, true);
+           aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, true) &&
+           aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, true) &&
+           aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, false);
 }
 
 /* Typed top-level `let`s, by name, before any body is parsed. A function

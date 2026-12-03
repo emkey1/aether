@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-16
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.
+
+- **A function that returns a tuple may stand behind something else on its line**: `fn a() -> Int { ret 1; } fn b() -> (Int, Bool) {
+  ret (2, true); }` was SYN-001, "expected ')' to close parenthesized expression" (a model tester;
+  `tests/fx/lower/tuple_fn_mid_line_pass`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-15`.
+
 ## 2026-12-03-15
 
 Front end only, on `1.02-dev`; not a release. One message changes.
