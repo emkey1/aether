@@ -1,0 +1,6 @@
+// The third byte of the file is not UTF-8. t[2] stopped with no code.
+fx {
+  let t: Text = read_file("text_not_utf8.txt");
+  println(length(t), " ", t[0], t[4]);
+  println(t[2]);
+}

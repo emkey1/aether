@@ -1,0 +1,4 @@
+=1 Too many variables in one function: it can hold about 128.
+=1 hint: move a part of its work into a function of its own, or keep the values in a list
+!duplicate variable
+!not found in scope

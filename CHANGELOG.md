@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-10
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. Lists hold other values than before where they held wrong ones
+(D103), and two messages change.
+
+- **The elements of a list literal have the list's own type** (D103): `let w: Real[] = [0, 0]; w[0] = 0.5;` stored 0,
+  `let z: Real[] = [x * 3];` kept 7 of 7.5, an `Int[]` of `max(n, 1)` held 3.0, `[t[0] + t[1], t[0]]` gave `104` for `h`, and
+  `[chr(65), "é"]` gave `Θ`. A whole number in a `Real[]` literal is a Real, so `let z: Real[] = [1, 2]; println(z[0]);` prints `1.0`
+  and not `1` (`tests/fx/lower/list_literal_element_type_pass`).
+- **A function with too many variables** says so once, with a hint. The message came once for each further variable, with "duplicate
+  variable" and "not found in scope" lines after it (`tests/fx/diag/too_many_variables_fail`).
+- **`t[i]` where the bytes of a Text are not UTF-8** stops with AETH-RUNTIME-NOT-UTF8 and a hint. It was "VM Error: Failed to decode
+  UnicodeString character.", with no code (`tests/fx/diag/text_not_utf8_fail`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-9`.
+
 ## 2026-12-03-9
 
 Engine (pscal-core), on `1.02-dev`; not a release. One message changes.

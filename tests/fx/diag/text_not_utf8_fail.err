@@ -1,0 +1,3 @@
+[AETH-RUNTIME-NOT-UTF8] there is no character to read at this index: the Text holds bytes that are not UTF-8.
+hint: save the file it was read from as UTF-8 and read it again.
+!VM Error

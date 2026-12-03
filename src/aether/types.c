@@ -1924,25 +1924,64 @@ static void wrapElement(AST *value, TokenType op, const char *opText, TokenType 
     freeAST(node);
 }
 
-/* The elements of a Text[] built in place. The engine types a literal by its first
- * element's annotation, and a character of a call's Text has none, so a longer Text
- * stored later stopped the program, "Cannot assign multi-character string to
- * WIDECHAR" (2026-12-03). */
-static void realizeElement(AST *value, const AetherTypeEnv *env, int depth) {
+/* The elements of a list built in place, made the list's own element type. The
+ * engine types a literal by its first element's annotation, which says INT64 for
+ * `x * 3` and REAL for `max(n, 1)`: `let z: Real[] = [x * 3];` kept 7 of 7.5,
+ * `let z: Real[] = [0, 0]; z[0] = 0.5;` kept 0, and an Int[] of `max(n, 1)` held 3.0
+ * (2026-12-03). An Int in a Real[] becomes a Real here, and a value the typed pass
+ * knows gets its annotation. */
+static void realizeElement(AST *value, AetherTypeKind want, const AetherTypeEnv *env, int depth) {
     if (!value || depth > 8) return;
+    if (value->type == AST_UNARY_OP && value->left && value->left->type == AST_NUMBER)
+        realizeElement(value->left, want, env, depth + 1);
     if (value->type == AST_TERNARY) {
-        realizeElement(value->right, env, depth + 1);
-        realizeElement(value->extra, env, depth + 1);
+        realizeElement(value->right, want, env, depth + 1);
+        realizeElement(value->extra, want, env, depth + 1);
     }
     AetherTypeKind have = aetherTypeOf(value, env).kind;
-    /* A character of a call's, a literal's or an element's Text has no annotation. */
-    if (value->type == AST_ARRAY_ACCESS && have == AETHER_T_CHAR && value->left &&
-        value->left->type != AST_VARIABLE && value->left->type != AST_FIELD_ACCESS)
-        wrapElement(value, TOKEN_PLUS, "+", TOKEN_STRING_CONST, "", TYPE_UNICODE_STRING);
+    if (want == AETHER_T_INT) {
+        const char *n = callName(value);
+        if (have == AETHER_T_INT && value->type == AST_PROCEDURE_CALL && !value->left && n && !lookupCallee(value, env) &&
+            (!strcasecmp(n, "min") || !strcasecmp(n, "max") || !strcasecmp(n, "clamp")))
+            wrapElement(value, TOKEN_INT_DIV, "div", TOKEN_INTEGER_CONST, "1", TYPE_INT64);
+        return;
+    }
+    if (want == AETHER_T_TEXT) {
+        /* Two characters joined are annotated INTEGER; one character is the engine's. */
+        if (value->type == AST_BINARY_OP && (have == AETHER_T_TEXT || have == AETHER_T_CHAR))
+            value->var_type = TYPE_UNICODE_STRING;
+        /* A character of a call's, a literal's or an element's Text has no annotation. */
+        if (value->type == AST_ARRAY_ACCESS && have == AETHER_T_CHAR && value->left &&
+            value->left->type != AST_VARIABLE && value->left->type != AST_FIELD_ACCESS)
+            wrapElement(value, TOKEN_PLUS, "+", TOKEN_STRING_CONST, "", TYPE_UNICODE_STRING);
+        return;
+    }
+    if (want != AETHER_T_REAL || (have != AETHER_T_INT && have != AETHER_T_REAL)) return;
+    if (value->type == AST_NUMBER && value->token && value->token->type != TOKEN_REAL_CONST) {
+        size_t n = value->token->value ? strlen(value->token->value) : 0;
+        char *text = n ? (char *)malloc(n + 3) : NULL;
+        if (text) {
+            memcpy(text, value->token->value, n);
+            memcpy(text + n, ".0", 3);
+            free(value->token->value);
+            value->token->value = text;
+            value->token->length = n + 2;
+            value->token->type = TOKEN_REAL_CONST;
+            value->var_type = TYPE_REAL;
+        }
+        return;
+    }
+    if (have == AETHER_T_INT) {
+        wrapElement(value, TOKEN_PLUS, "+", TOKEN_REAL_CONST, "0.0", TYPE_REAL);
+        return;
+    }
+    value->var_type = TYPE_REAL;
 }
 
 static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, int depth) {
-    if (!value || depth > 16 || want.kind != AETHER_T_ARRAY || want.elem != AETHER_T_TEXT) return;
+    if (!value || depth > 16 || want.kind != AETHER_T_ARRAY ||
+        (want.elem != AETHER_T_REAL && want.elem != AETHER_T_INT && want.elem != AETHER_T_TEXT))
+        return;
     const char *n = callName(value);
     if (value->type == AST_ARRAY_LITERAL) {
         for (int i = 0; i < value->child_count; i++) {
@@ -1951,7 +1990,7 @@ static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, 
                 row.rank--;
                 realizeArray(value->children[i], row, env, depth + 1);
             } else {
-                if (i == 0) realizeElement(value->children[i], env, 0); /* the one the engine looks at */
+                realizeElement(value->children[i], want.elem, env, 0);
             }
         }
     } else if (value->type == AST_TERNARY) {
@@ -1967,9 +2006,27 @@ static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, 
             row.rank--;
             realizeArray(value->children[0], row, env, depth + 1);
         } else {
-            realizeElement(value->children[0], env, 0);
+            realizeElement(value->children[0], want.elem, env, 0);
         }
     }
+}
+
+/* A list built where nothing declares its type (`sum([x * 3, 1])`, `zs == [x * 3]`): its
+ * elements are Reals when one of them is. */
+static void realizeLooseLiteral(AST *e, const AetherTypeEnv *env) {
+    if (!e || e->type != AST_ARRAY_LITERAL || e->child_count == 0) return;
+    int real = 0, text = 0;
+    for (int i = 0; i < e->child_count; i++) {
+        AetherTypeKind k = aetherTypeOf(e->children[i], env).kind;
+        if (k == AETHER_T_TEXT || k == AETHER_T_CHAR) text++;
+        else if (k != AETHER_T_INT && k != AETHER_T_REAL) return;
+        if (k == AETHER_T_REAL) real = 1;
+    }
+    if (text && text != e->child_count) return;
+    AetherType want = mk(AETHER_T_ARRAY);
+    want.elem = text ? AETHER_T_TEXT : real ? AETHER_T_REAL : AETHER_T_INT;
+    want.rank = 1;
+    realizeArray(e, want, env, 0);
 }
 
 static void ruleSink(void *vctx, const AST *site, const AST *value, const AetherUse *use,
@@ -2790,6 +2847,7 @@ static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const A
 
 static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
+    realizeLooseLiteral(e, env);
     if (ruleVoidValue(c, e, use, env)) return;
     if (ruleToonCrossing(c, e, env)) return;
     if (ruleMapExpr(c, e, env)) return;

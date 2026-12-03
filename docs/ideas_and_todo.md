@@ -5728,6 +5728,7 @@ On `9df8724` (`2026-12-02-45`), source only. Matrices: the source runs as sent a
 function's own block takes two: `compileDefinedFunction` adds it, and `registerVarDeclLocals` adds it again because the depth differs.
 Past the limit, "L258: Compiler error: Too many local variables in one function." prints several times for each further local (4,489 lines
 for 1,000), with no code, file or hint. `1.01` too. No attempt in the archives or in the runs of 2026-12-02 ever met it.
+Since `2026-12-03-10` the message comes once, with a hint and without the duplicate and not found lines after it. The limit and the missing code stay.
 
 ## The same tester's ninety-third round — 2026-12-02
 
@@ -5926,8 +5927,8 @@ back loses the rest of the file. `1.01` does the same. `mstream_text` had this f
 ### A file with bytes that are not UTF-8 prints other characters — *open, an owner question*
 
 `read_file` keeps the bytes (written back, the file is the same), but `println` shows them as characters of an old code page: `0xE9` prints as
-a Greek capital theta and `0xFF` as a no-break space. `t[i]` at such a byte stops with "Failed to decode UnicodeString character", which has no
-code and no hint. `1.01` does the same. The message can be coded at any time; what `println` should show needs a decision.
+a Greek capital theta and `0xFF` as a no-break space. `t[i]` at such a byte stopped with "Failed to decode UnicodeString character", with no
+code and no hint, as `1.01` does. It has `AETH-RUNTIME-NOT-UTF8` and a hint since `2026-12-03-10`; what `println` should show needs a decision.
 
 ## The same tester's hundred and twenty-third round — 2026-12-02
 
@@ -6306,7 +6307,7 @@ as Python on 200 random families (391 people, 2,509 lines passed over). On the w
 block", which does not say that the name is a word of the language: a `let` takes such a name (`par`, `fx`, `ret`, `let`, `loop`, `use`), and a
 statement that starts with it does not. *Fixed 2026-12-03-4*: SYN-001 names the word (`tests/fx/diag/word_assignment_fail`).
 
-### A list literal takes its type from its first element's annotation — *open, the owner decides*
+### A list literal takes its type from its first element's annotation — *fixed 2026-12-03-10 (D103)*
 
 Found by a survey of 170 values in 30 places, beside round 184; on `1.0` and `1.01` too, silent:
 
@@ -6325,7 +6326,7 @@ fn main() -> Void {
 The engine types a literal by the annotation of its first element, and `x * 3` is annotated INT64 (`max(n, 1)`, an Int, is annotated REAL: an Int[] of
 it holds 3.0). Every later element, and every later store, is then cut. Of 8,138 small programs with a Real[] literal 3,017 are wrong. A fix is
 written (the typed pass makes the elements the list's own type, front end only): all 8,138 are right, 42 test groups pass and the 30,442 archived
-attempts grade the same. It is not shipped: `let z: Real[] = [1, 2]; println(z[0])` prints `1.0` and not `1`, so it needs a decision row.
+attempts grade the same. `let z: Real[] = [1, 2]; println(z[0])` prints `1.0` and not `1`, so it waited for the owner's decision: "Yes, release it".
 
 Lists of Texts have the same weakness. A list that starts with one character (`["é"]`, `[chr(65)]`, `[t[0] + t[1]]`) is a list of characters: a longer
 Text stored in it stops the program with no code ("Cannot assign multi-character string to WIDECHAR"). *Shipped in 2026-12-03-6*, since it only makes
@@ -6333,7 +6334,7 @@ stopped programs run: a list that starts with or holds one non-ASCII character, 
 programs with lists of Texts, Bools, records, lists and maps 715 stopped; 446 of them run, and the 8,318 that ran give the same
 (`tests/fx/lower/text_list_one_character_pass`).
 
-Three forms with Texts stay in the unshipped fix, because it changes what a running program prints: after a `chr` another character is held
+Three forms with Texts waited for the same decision (D103), because the fix changes what a running program prints: after a `chr` another character is held
 (`[chr(65), "é"]` gives `Θ`), after two characters joined a character is a number (`[t[0] + t[1], t[0]]` gives `104` for `h`), and a list that
 starts with a `chr` stops on a longer Text.
 
@@ -6508,3 +6509,28 @@ random Texts, 304 of the 1,492 nodes in a circle.
 Found by the tester on the way. It stopped with `VM Error: Stack overflow.`, no code, printed twice (seven times for a function with five variables):
 the calls' variables fill the stack's values before the limit of calls, which has had its code and hint. Both ceilings give
 AETH-RUNTIME-STACK-OVERFLOW now, once (`tests/fx/diag/stack_values_overflow_fail`).
+
+## The same tester's two hundred and seventh round — 2026-12-03
+
+On `b496400` (`2026-12-03-8`), source only. A tax table with bands, the tax on an amount and the amount from which another is left: right as sent, and the
+same as Python, double for double, on 360 random tables (`round_to` with its documented grace at the half). No finding.
+
+## The same tester's two hundred and eighth round — 2026-12-03
+
+On `c725035` (`2026-12-03-9`), source only. A ring of people who hand coins on, with people who leave and join: its own four cases are right as sent. On 480
+random command texts 22 differ from the wording, all in the program: when the last name of the list leaves on its own turn, the program gives the turn to
+the one before (`u = q - 1`) and not to the next in the ring. With that rule in the Python model none differ. A method named `join` beside the builtin
+`join` in one program works, as the tester says. No Aether finding.
+
+## The same tester's two hundred and ninth round — 2026-12-03
+
+On `c725035` (`2026-12-03-9`), source only. A Huffman code, reported as compiled and run, with output: it does not compile. The text stops at TUP-001 (`e.0`
+on a map's key), then SCOPE-001 (`ord_at`), then TYPE-001 twice (array `+` inside a record literal), all rightly, and its `unpack` reads the map the wrong way
+round. The report that FX-001's hint leaves out the limit of a block around a call is wrong too: the hint names it. No Aether finding.
+
+## The same tester's two hundred and tenth round — 2026-12-03
+
+On `c725035` (`2026-12-03-9`), source only. The Huffman code again, corrected: it runs as sent, and `unpack` is the same as Python on 160 random runs of bits.
+Two rules are the program's own: 8 for each character where the wording says byte, and ties by a group's first character where it says smallest (78 of 400
+random texts differ; with the first character in the model none do). A report that a call of a function with an `fx` block, as a statement, gives "Cannot
+assign VOID to string" does not reproduce in eight small programs; the failing text is asked for. No Aether finding.

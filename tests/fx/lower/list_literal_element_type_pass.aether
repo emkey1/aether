@@ -1,0 +1,47 @@
+// A list built in place has its own element type, not its first element's
+// annotation. `[x * 3]` in a Real[] kept 7 of 7.5, a later 0.5 in `[0, 0]` was
+// stored as 0, an Int[] of max(n, 1) held 3.0, and a Text[] that starts with
+// one character stopped on a longer Text or held another character
+// (found by a survey, 2026-12-03; 1.0 and 1.01 too).
+type H { vs: Real[]; ts: Text[]; }
+fn scaled(x: Real) -> Real[] { ret [x * x, x * 3, 1]; }
+fn first(v: Real[]) -> Real { ret v[0]; }
+fn pair(x: Real) -> (Real[], Int) { ret ([x * 3, 1], 2); }
+fn real(n: Int) -> Int { ret n * 100; }
+
+fn main() -> Void {
+    let x: Real = 2.5;
+    let n: Int = 3;
+    let b: Bool = n > 1;
+    let t: Text = "héz";
+    let a: Real[] = [x * 3, n, -1, x];
+    let zeros: Real[] = [0, 0];
+    zeros[1] = 0.5;
+    let grid: Real[][] = [[0; 3]; 2];
+    grid[1][2] = 0.5;
+    let deep: Real[][][] = [[[1, x * 3], [n]], [[x * x]]];
+    let h: H = new H { vs: [n, x * 2], ts: [t[1], t] };
+    h.vs[0] = 0.25;
+    let m: Map[Text, Real[]] = {"k": [x * 3, 1]};
+    let pick: Real[] = if b { [n, x * 3] } else { [0] };
+    let joined: Real[] = [n] + [x * 3];
+    let (q, k) = pair(0.5);
+    let s: Real[] = scaled(2.5);
+    let ints: Int[] = [max(n, 1), min(n, 2), clamp(n, 0, 1), n * 2];
+    let texts: Text[] = ["é", "long", t[0]];
+    texts[0] = "longer";
+    let chars: Text[] = [chr(65), t[1], split("ab-c", "-")[0][1]];
+    chars[2] = t + "!";
+    let sums: Text[] = [t[0] + t[1], t[2]];
+    fx {
+        println(a[0], " ", a[1], " ", a[2], " ", a[3]);
+        println(zeros[0], " ", zeros[1], " ", grid[0][0], " ", grid[1][2]);
+        println(deep[0][0][0], " ", deep[0][0][1], " ", deep[0][1][0], " ", deep[1][0][0]);
+        println(h.vs[0], " ", h.vs[1], " ", h.ts[0], " ", h.ts[1]);
+        println(m["k"][0], " ", pick[0], " ", pick[1], " ", joined[0], " ", joined[1], " ", q[0], " ", k);
+        println(s[0], " ", s[1], " ", s[2], " ", first([x * 3]), " ", sum([x * 3, x]), " ", a == [7.5, 3, -1, x]);
+        println(ints[0], " ", ints[1], " ", ints[2], " ", ints[0] div 2, " ", ints[3] % 4);
+        println(texts[0], " ", texts[1], " ", texts[2], " ", chars[0], chars[1], chars[2], " ", sums[0], sums[1]);
+        println(real(n));
+    }
+}
