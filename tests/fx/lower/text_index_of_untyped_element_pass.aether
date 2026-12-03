@@ -1,0 +1,24 @@
+// A character of an element the engine has no type for: an element of a call,
+// of a literal or of a map value. Each stopped with INDEX-NOT-ARRAY, "indexing
+// a 1-D array two-dimensionally", while `let ts = texts(); ts[0][0]` ran
+// (found by a survey, 2026-12-03).
+fn texts() -> Text[] { ret ["qé", "w"]; }
+fn rows() -> Text[][] { ret [["ab", "c"], ["dé"]]; }
+fn lists() -> Map[Text, Text[]] { ret {"a": ["zé", "p"]}; }
+fn say(t: Text) -> Void { fx { println("say ", t); } }
+
+fn main() -> Void {
+    let t: Text = "hé-zé";
+    let m: Map[Text, Int] = {"key": 1};
+    let ts: Text[] = ["ub", "ac"];
+    let k: Int = 1;
+    let c: Text = split(t, "-")[1][k];
+    fx {
+        println(texts()[0][0], texts()[0][1], texts()[k][0], texts()[0][k]);
+        println(split(t, "-")[0][1], split(t, "-")[1][0], c, keys(m)[0][2], sorted(ts)[0][1]);
+        println(rows()[0][0][1], rows()[1][0][k], ["ab"][0][1], [["xy"]][0][0][1], lists()["a"][0][1]);
+        println(split(t, "-")[0][1] == "é", " ", length(texts()[0][1]), " ", texts()[0][0] + "!", " ", ord(rows()[0][1][0]));
+        say(texts()[0][1]);
+        loop i in 0..2 { println(i, " ", rows()[0][0][i]); }
+    }
+}

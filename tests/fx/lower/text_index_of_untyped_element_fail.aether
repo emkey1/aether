@@ -1,0 +1,7 @@
+// Past the end of such an element: ARR-003, as for `ts[0][2]`.
+fn texts() -> Text[] { ret ["qé", "w"]; }
+
+fn main() -> Void {
+    let k: Int = 2;
+    fx { println(texts()[0][k]); }
+}

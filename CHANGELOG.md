@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-2
+
+Engine (pscal-core), on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.
+
+- **A character of an element the engine has no type for is read**: `split(t, ",")[0][0]`, `["ab"][0][1]`,
+  `rows()[0][0][1]` and `m["a"][0][1]` on a `Map[Text, Text[]]`. They stopped with INDEX-NOT-ARRAY
+  (`tests/fx/lower/text_index_of_untyped_element_*`).
+
 ## 2026-12-03-1
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that were refused now run, and a warning comes in more places; `1.01`

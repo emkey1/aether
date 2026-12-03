@@ -6257,7 +6257,14 @@ division that compile, none gets a new warning (`tests/fx/diag/narrow_typed_valu
   literal or variable there is TYPE-001. Refusing the rest would refuse programs that run on `1.0` (D75).
 - `par { f(r.x); g(); }`: an Int parameter of a `par` branch holds 2.5, with the warning or without it, where every other call cuts it to 2.
 
-### Two more, not taken
+### Two more
 
-- `texts()[0][0]`, a character of an element of a call's result, stops with INDEX-NOT-ARRAY; `let ts = texts(); ts[0][0]` is right.
-- `par { f(xs[0..1]); g(); }` is PAR-002, "only direct call statements", for the slice; a name for the slice is right.
+- `texts()[0][0]`, a character of an element of a call's result, stopped with INDEX-NOT-ARRAY, and so did one of an element of a literal or
+  a map value; `let ts = texts(); ts[0][0]` was right. *Fixed 2026-12-03-2*: the element read takes a Text
+  (`tests/fx/lower/text_index_of_untyped_element_*`).
+- `par { f(xs[0..1]); g(); }` is PAR-002, "only direct call statements", for the slice; a name for the slice is right. Not taken.
+
+## The same tester's hundred and seventy-ninth round — 2026-12-03
+
+On `c3bc01d` (`2026-12-03-1`), source only. A line editor as a record with methods, each called as a statement: right as sent, and Aether gives what the
+source says on 600 random command texts. The source passes over an empty command where the request counts it. No finding.
