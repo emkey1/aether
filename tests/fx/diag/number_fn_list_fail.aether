@@ -1,0 +1,2 @@
+// D106: pow and floor read a list as 0.
+fx { let xs: Int[] = [9, 4]; println(floor(xs)); println(pow(2, xs)); }

@@ -1,0 +1,2 @@
+// D106: bool of every Text was false, "true" too.
+fx { println(bool("true")); }

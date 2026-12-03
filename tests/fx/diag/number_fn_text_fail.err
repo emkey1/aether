@@ -1,0 +1,1 @@
+sqrt() works on numbers, and this value is Text: turn it into a number first with parse_int(t) or parse_float(t).

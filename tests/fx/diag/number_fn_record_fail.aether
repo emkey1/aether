@@ -1,0 +1,4 @@
+// D106: a record, a map and a tuple were 0 too.
+type P { x: Int; }
+fn two() -> (Int, Int) { ret (4, 2); }
+fx { let p: P = new P { x: 9 }; let m: Map[Text, Int] = {"a": 1}; println(exp(p)); println(int(m)); println(sin(two())); }

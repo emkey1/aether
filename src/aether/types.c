@@ -2272,6 +2272,54 @@ static int ruleNumericSelection(RuleCtx *c, const AST *e, const AetherTypeEnv *e
     return 0;
 }
 
+/* D106: the number functions read any other value as 0 and went on:
+ * `sqrt("9")` was 0.0, `pow(2, "9")` 1.0, `floor([9, 4])` 0 and `bool("false")`
+ * false. A handle is an Int here and an unknown type passes, as before. */
+static int ruleNumberFunction(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    static const char *const names[] = {
+        "sqrt", "pow", "power", "floor", "ceil", "exp", "ln", "log10", "sin", "cos", "tan",
+        "cotan", "arcsin", "arccos", "arctan", "atan2", "sinh", "cosh", "tanh", "int", "bool",
+    };
+    const char *name = callName(e);
+    const char *fn = NULL;
+    if (!name || e->type != AST_PROCEDURE_CALL) return 0;
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+        if (!strcasecmp(name, names[i])) fn = names[i];
+    if (!fn || lookupCallee(e, env)) return 0;
+    int cast = !strcmp(fn, "int") || !strcmp(fn, "bool");
+    for (int i = 0; i < e->child_count; i++) {
+        AetherType at = aetherTypeOf(e->children[i], env);
+        int text = isTextual(at);
+        if (!text && at.kind != AETHER_T_ARRAY && at.kind != AETHER_T_MAP &&
+            at.kind != AETHER_T_RECORD)
+            continue;
+        if (text && !strcmp(fn, "int")) continue; /* its own message below */
+        char got[96], fix[160], detail[448];
+        int tuple = at.kind == AETHER_T_RECORD && at.name &&
+                    !strncmp(at.name, "__AetherTuple", 13);
+        if (tuple) snprintf(got, sizeof(got), "a tuple");
+        else aetherTypeFormat(at, got, sizeof(got));
+        if (text && !strcmp(fn, "bool"))
+            snprintf(fix, sizeof(fix), "compare it, `t == \"true\"`, or read it with parse_bool(t).");
+        else if (text)
+            snprintf(fix, sizeof(fix), "turn it into a number first with parse_int(t) or parse_float(t).");
+        else if (at.kind == AETHER_T_ARRAY)
+            snprintf(fix, sizeof(fix), "call it on each element, `loop x in xs { let y = %s(x%s); }`.", fn,
+                     !strcmp(fn, "pow") || !strcmp(fn, "power") ? ", 2" : !strcmp(fn, "atan2") ? ", 1.0" : "");
+        else if (tuple)
+            snprintf(fix, sizeof(fix), "call it on one part, `%s(t.0)`.", fn);
+        else if (at.kind == AETHER_T_RECORD)
+            snprintf(fix, sizeof(fix), "call it on a field, `%s(p.x)`.", fn);
+        else
+            snprintf(fix, sizeof(fix), "call it on one value, `%s(m[key])`.", fn);
+        snprintf(detail, sizeof(detail), "%s() %s, and this value is %s: %s", fn,
+                 cast ? "converts a number" : "works on numbers", got, fix);
+        ruleReport(c, e->children[i], detail);
+        return 1;
+    }
+    return 0;
+}
+
 /* D88: `&`, `|` and `^` combine two Ints bit by bit, or two Bools. An Int with
  * a Bool had no type here, so it passed every sink check and the VM read the
  * Int as a Bool: `let b: Bool = 7 & (3 != 0)` printed true while
@@ -2958,6 +3006,7 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
         ruleRecordCompare(c, e, env);
     }
     if (ruleNumericSelection(c, e, env)) return;
+    if (ruleNumberFunction(c, e, env)) return;
     if (ruleMixedBitwise(c, e, env)) return;
     if (ruleTaskTarget(c, e)) return;
     ruleCalledValue(c, e, env);
@@ -3099,7 +3148,7 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
     /* W8-15 (D14): int(Text) was 0, int(s[i]) the code point ("7" -> 55),
      * real(Text) an uncoded VM error. */
     const char *cast = numberCastName(e);
-    if (cast && isTextual(aetherTypeOf(e->children[0], env))) {
+    if (cast && !lookupCallee(e, env) && isTextual(aetherTypeOf(e->children[0], env))) {
         char detail[256];
         snprintf(detail, sizeof(detail),
                  "%s() converts numbers, not Text: for the number in a Text use %s, for a "

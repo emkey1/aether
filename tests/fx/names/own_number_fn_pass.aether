@@ -1,0 +1,13 @@
+// A program's own function of one of these names takes what it likes. Its own
+// `double(t: Text)` and `real(t: Text)` were TYPE-001 ("real() converts numbers").
+type P { x: Int; fn floor(t: Text) -> Int { ret length(t); } }
+fn sqrt(t: Text) -> Text { ret t + "!"; }
+fn pow(a: Text, n: Int) -> Text { ret repeat(a, n); }
+fn double(t: Text) -> Text { ret t + t; }
+fn real(t: Text) -> Int { ret length(t); }
+fn int(xs: Int[]) -> Int { ret length(xs); }
+fx {
+    let p: P = new P { x: 1 };
+    println(sqrt("9"), " ", pow("ab", 2), " ", double("c"), " ", real("abc"), " ", int([4, 5]), " ", p.floor("abcd"));
+    println(floor(2.5), " ", ceil(2.5), " ", bool(1), " ", exp(0), " ", atan2(0, 1));
+}

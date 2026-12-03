@@ -1,0 +1,3 @@
+exp() works on numbers, and this value is P: call it on a field
+int() converts a number, and this value is Map[Text, Int]
+sin() works on numbers, and this value is a tuple

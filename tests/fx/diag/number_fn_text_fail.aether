@@ -1,0 +1,2 @@
+// D106: sqrt read a Text as 0 and gave 0.0.
+fx { let t: Text = "9"; println(sqrt(t)); }

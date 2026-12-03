@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-19
+
+Front end only, on `1.02-dev`; not a release.
+
+- **The number functions refuse a value that is not a number** (D106): `sqrt("9")` was 0.0, `pow(2, "9")` 1.0, `floor([9, 4])` 0 and
+  `bool("true")` false, with no word. A Text, a list, a map, a record or a tuple where the type is known is TYPE-001, with what to
+  write instead (`tests/fx/diag/number_fn_text_fail` and three more). Programs that ran with such a call are refused.
+- **A program's own `double(t: Text)`, `real(t: Text)` or `float(t: Text)` runs**: it was TYPE-001, "real() converts numbers, not Text"
+  (`tests/fx/names/own_number_fn_pass`). `1.01` has the fault.
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-18`.
+
 ## 2026-12-03-18
 
 pscal-core, on `1.02-dev`; not a release. Error messages only: what programs print and how they end does not change.

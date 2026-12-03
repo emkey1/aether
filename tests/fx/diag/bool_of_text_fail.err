@@ -1,0 +1,1 @@
+bool() converts a number, and this value is Text: compare it, `t == "true"`, or read it with parse_bool(t).

@@ -6832,13 +6832,18 @@ The open item of round 246 (`join` of an Int[] stops with no code) led to a scan
   All but one (an internal name) now have one: AETH-RUNTIME-ARG-TYPE, AETH-RUNTIME-ARG-COUNT, AETH-RUNTIME-TOON-HANDLE, AETH-RUNTIME-FILE or
   AETH-RUNTIME-SQLITE-HANDLE, with a hint where there is a fix to name (pscal-core `aetherCodeArgumentError`, language 2026-12-03-18). No exit status and no
   standard output of the 10,701 differs.
-- **Open, the owner's decision (D75): number functions that take anything.** `sqrt`, `pow`/`power`, `floor`, `ceil`, `exp`, `log10`, `sin`, `cos`, `tan`, `cotan`,
+- **Number functions that take anything: refused since `2026-12-03-19` (D106).** `sqrt`, `pow`/`power`, `floor`, `ceil`, `exp`, `log10`, `sin`, `cos`, `tan`, `cotan`,
   `arcsin`, `arccos`, `arctan`, `atan2`, `sinh`, `cosh` and `tanh` read a Text, a list, a map or a record as 0 and go on: `sqrt("9")` is 0.0, `pow(2, "9")` is 1.0,
   `floor([9, 4])` is 0, `log10("100")` is -inf. `int([9, 4])` is 0 and `bool("false")`, `bool("9")` and `bool([1])` are false. `ln("5")` stops with the message for
-  zero. The same on 1.01. `abs`, `round`, `trunc` and `sqr` stop, and `int("5")` and `min("5", 3)` are TYPE-001. Recommended: TYPE-001 where the type is known.
+  zero. The same on 1.01. `abs`, `round`, `trunc` and `sqr` stop, and `int("5")` and `min("5", 3)` are TYPE-001. Open beside it: `split(3, ",")` takes anything too.
   `keys(3)` and `keys([1])` are an empty list (with `keys("a")`, listed before).
 
 ## The same tester's two hundred and forty-ninth round — 2026-12-03
 
 On `bfb3ec3` (`2026-12-03-17`). A calendar without a date library: the eleven lines of the pasted output are right against Python, but the source is not in the
 message, so the program could not be run here. It is asked for in round 250.
+
+## The same tester's two hundred and fiftieth round — 2026-12-03
+
+On `bfb3ec3` (`2026-12-03-17`). The calendar of round 249 written again (the first file was lost) and a program with its expressions broken over lines: both are the
+same as Python on 1,400 random texts, and both pasted outputs are their outputs. No Aether finding.

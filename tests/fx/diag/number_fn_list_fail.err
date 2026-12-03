@@ -1,0 +1,2 @@
+floor() works on numbers, and this value is Int[]: call it on each element
+pow() works on numbers, and this value is Int[]
