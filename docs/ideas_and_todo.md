@@ -6748,3 +6748,70 @@ fn a() -> Int { ret 1; } fn b() -> (Int, Bool) { ret (2, true); }   // SYN-001, 
 type, a constant, a `let`, a comment or a statement (a nested `fn`) they are found now (`tests/fx/lower/tuple_fn_mid_line_pass`). The tester's rule, that nothing may
 follow such a function on its line, was not the cause: what stands before it was. Still refused, as before: two nested functions of one name in two functions, one
 line each, with different tuples; a nested tuple function named like a top-level one at the start of a line; a header that is broken over lines inside its tuple.
+
+## The same tester's two hundred and thirty-seventh round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Bits, Gray codes and subsets: the output pasted is the program's, and the program is the same as Python on 700 numbers, 400 turns and
+300 subsets in 100 random programs. The tester also sent the calendar file of round 236 that its tool ran: it compiles on that build and gives the output pasted then.
+No finding.
+
+## The same tester's two hundred and thirty-eighth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). Fractions in lowest terms: the output pasted is the program's, and the program is the same as Python on 1,080 sums, 120 totals and 360
+comparisons in 120 random programs. No finding. (It was meant to show the change of `2026-12-03-16`, but its functions that return tuples all begin their lines.)
+
+## The same tester's two hundred and thirty-ninth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). Five functions that return tuples, each behind something else on its line: `1.01` and `2026-12-03-15` refuse the file, this build runs
+it with the output pasted, and it is the same as Python on 100 random programs. No finding.
+
+## The same tester's two hundred and fortieth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). A phone book, reported as compiled and run, with output: it does not compile (TYPE-001, an Int where an Entry is wanted, rightly), and
+the output is not that of the file without that line either (its tags lose their first character by an index of the program's own). The report that a field and a
+function cannot share a name does not hold. No Aether finding.
+
+## The same tester's two hundred and forty-first round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). The phone book of round 240, corrected: the output pasted is the program's, and the program is the same as Python on 360 random books
+(280 bad lines). No finding.
+
+## The same tester's two hundred and forty-second round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). Paint by numbers, not finished, and reported as not compiling. The file gives FLOW-001 (a function without `ret`) here and on `1.01`,
+rightly; the SYN-001 that the tester pasted is of another file. No Aether finding.
+
+## The same tester's two hundred and forty-third round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). Paint by numbers: the output pasted is the program's, and the program is the same as Python on 300 random grids, 240 lists of lines
+and 120 square puzzles. 50 of 60 puzzles that are not square differ, by the program's own width (it takes the number of rows). No Aether finding.
+
+## The same tester's two hundred and forty-fourth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). A bank with interest: the program compiles as sent and is the same as Python on 600 random texts. The output pasted with it is not its
+output (four of five lines differ). No Aether finding.
+
+## The same tester's two hundred and forty-fifth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). The bank of round 244 run by the tester's tool, as asked: the output is the program's, line for line. The tester says that its tool
+gives back the whole output and that the false outputs of rounds 209, 221, 240, 242 and 244 were written and not collected. No finding.
+
+## The same tester's two hundred and forty-sixth round — 2026-12-03
+
+On `00b93dd` (`2026-12-03-16`). Text with markers: the program as sent is the same as Python (with the tester's own rule, a marker's partner is the last same
+character) on 720 random texts, and the pasted output is its output. A refused draft that the tester mentions was a fault of Aether:
+
+- **A name with two types in two blocks was TYPE-001.** The statement scan in `semantic.c` kept one type for a name in all of a function, the last `let`'s:
+  `loop k in 0..n { j = k; }` and later `let k: Text = "bold";` in another block was "cannot assign Text binding 'k' to Int binding 'j'". So was a parameter beside
+  an inner `let`, two sibling blocks, an inner name that hides an outer one, two functions on one line, and `let (k, m) = ...`.
+- **A `let` of the top-level `fx` block typed the same name in every function.** `fn f(d: Int) -> Int { ret d + 1; }` beside `fx { let d: ToonDoc = ...; }` was
+  TOON-001, and a `let k: Text` there made `j = k;` in a function with an Int `k` TYPE-001.
+- **An expression over two lines.** `flag = a` with `== b;` on the next line, and `let ok: Bool = toon_len(r)` with `== 1;` there, were TYPE-001.
+- **A type taken from the start of a value.** After `let same = "a" == "b";` or `let big = toon_int_value(n) > 3;` the assignment `flag = same;` was TYPE-001.
+
+The scan now walks the source once with the brace depth: a name is declared at its statement, hides an outer one and goes with its block; a name it cannot type is
+kept as unknown; only a whole value ended by `;` gives a type (language 2026-12-03-17). Its message ends with the conversion to write, as the AST checks' do. Of
+75 small programs 18 of the right ones ran before and 51 now, and 352 programs that assign one type to another are accepted and refused as before.
+In the replay 51 archived attempts (17 programs) that were TOON-001 for this reason compile: 6 pass, and 45 fail by faults of their own. 34 of those end in an
+uncoded line, "join expects a Text[]; convert numbers first with int_to_text or format_float." (`join` of an Int[]) or "int_to_text requires an integer-compatible
+argument." (of an Int[]): open, a code for both, or a compile-time TYPE-001 where the type is known.

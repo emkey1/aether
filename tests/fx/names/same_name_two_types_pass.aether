@@ -1,0 +1,55 @@
+// One name with two types in two blocks, as a loop variable, a parameter and
+// a name of the top-level fx block: each block reads its own. All were
+// TYPE-001, "cannot assign Text binding 'k' to Int binding 'j'".
+type P { n: Int; fn go(k: Int) -> Int { let j: Int = 0; j = k; if j > 9 { let k: Text = "x"; j = length(k); } ret j; } }
+
+fn two() -> (Int, Text) { ret (4, "a"); }
+
+fn last_at(t: Text, c: Text) -> Text {
+    let j: Int = -1;
+    loop k in 0..length(t) { if t[k..k+1] == c { j = k; } }
+    if j > 1 {
+        let k: Text = "at ";
+        ret k + int_to_text(j);
+    }
+    ret "none";
+}
+
+fn param(k: Int) -> Int {
+    let j: Int = 0;
+    j = k;
+    if j > 1 { let k: Text = "bb"; j = j + length(k); }
+    ret j;
+}
+
+fn over_lines(
+    d: Int,
+    k: Int
+) -> Int {
+    let j: Int = 0;
+    j = k;
+    ret j + d * 2;
+}
+
+fn one() -> Int { let j: Int = 0; let k: Int = 2; j = k; ret j; } fn other() -> Text { let k: Text = "q"; let j: Text = ""; j = k; ret j; }
+
+fx {
+    println(last_at("*ab*", "*"), " ", last_at("ab", "*"), " ", param(3), " ", over_lines(1, 2));
+    println(one(), " ", other(), " ", new P { n: 1 }.go(5));
+    let j: Int = 0;
+    let s: Text = "";
+    if true { let k: Int = 4; j = k; }
+    if true { let k: Text = "x"; s = k; }
+    if true { let k = 5; j = k; }
+    if true { let k = "y"; s = s + k; }
+    if j > 9 { let k: Int = 1; j = k; } else if j > 7 { let k: Text = "z"; s = k; } else { let k: Int = 6; j = k; }
+    println(j, " ", s);
+    if true { let (k, m) = two(); j = k; s = m; }
+    println(j, " ", s);
+    let q: Int = 1;
+    if true { let q: Text = "in"; s = q; }
+    j = q;
+    println(j, " ", s);
+    let k: Text = "outer";
+    println(k);
+}

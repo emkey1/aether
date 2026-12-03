@@ -1,0 +1,21 @@
+// An expression that goes on on the next line, and a type that only a whole
+// first value tells: `flag = a` and `== b;` on the next line was TYPE-001
+// ("cannot assign Int binding 'a' to Bool binding 'flag'"), and so was
+// `flag = same;` after `let same = "a" == "b";`.
+fx {
+    let a: Int = 1;
+    let b: Int = 1;
+    let flag: Bool = false;
+    flag = a
+        == b;
+    println(flag);
+    flag = a + 1
+        > b;
+    println(flag);
+    let same = "a" == "b";
+    flag = same;
+    println(flag);
+    let joined = "a" + "b" == "ab";
+    flag = joined;
+    println(flag);
+}

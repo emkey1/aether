@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-17
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the faults.
+
+- **One name may have two types in two blocks**: a loop variable, a parameter or a block's `let` beside a `let` of the same name and
+  another type elsewhere in the function was TYPE-001, "cannot assign Text binding 'k' to Int binding 'j'" (found by a model tester;
+  `tests/fx/names/same_name_two_types_pass`). A name that is really of the wrong type is refused as before
+  (`tests/fx/names/same_name_two_types_fail`).
+- **The names of the top-level `fx` block stay in it**: `fn f(d: Int) -> Int { ret d + 1; }` beside `fx { let d: ToonDoc = ...; }` was
+  TOON-001 (`tests/fx/names/toon_name_two_types_pass`).
+- **A value that goes on on the next line, or that only starts with a Text or a TOON getter**: `flag = a` and `== b;` on the next line,
+  `let ok: Bool = toon_len(r)` and `== 1;` there, and `flag = same;` after `let same = "a" == "b";` were TYPE-001
+  (`tests/fx/diag/scalar_flow_two_lines_pass`, `tests/fx/diag/toon_call_two_lines_pass`).
+- "cannot assign Text binding 'k' to Int binding 'j'." also says what to write (`parse_int(t)`, `int_to_text(n)`, ...).
+
+Re-grading 30,442 archived attempts: 51 attempts (17 programs) that were refused with TOON-001, a `loop v in values` or `let v: Int`
+after a block with a ToonNode `v`, now compile. 6 pass, and 45 fail by faults of their own (34 `join` or `int_to_text` of an Int[]). No
+attempt that passed on `2026-12-03-16` fails.
+
 ## 2026-12-03-16
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.

@@ -75,6 +75,8 @@ AetherType aetherTypeOf(const AST *expr, const AetherTypeEnv *env);
 /* 1 when `call` names a builtin the type table lists as returning nothing, or
  * a fn already indexed as `-> Void` (the parser sees builtins only). */
 int aetherCallIsKnownVoid(const AST *call);
+/* What to write to turn a `have` scalar into a `want` one, or NULL. */
+const char *aetherScalarConversionAdvice(const char *want, const char *have);
 
 /* The Aether type a declaration's type node spells (VAR_DECL->right, a
  * FUNCTION_DECL return type, a record field). */

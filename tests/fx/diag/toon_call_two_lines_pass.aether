@@ -1,0 +1,17 @@
+// A TOON getter that is only the start of the value: `let ok: Bool =
+// toon_len(r)` and `== 2;` on the next line was TYPE-001 ("binding for 'ok'
+// must use Int"), and so was `flag = big;` after `let big = toon_int_value(n) > 3;`.
+fx {
+    let d: ToonDoc = toon_parse("[4, 5]");
+    let r: ToonNode = toon_root(d);
+    let ok: Bool = toon_len(r)
+        == 2;
+    println(ok);
+    ok = toon_len(r)
+        == 3;
+    println(ok);
+    let big = toon_int_value(toon_at(r, 0)) > 3;
+    ok = big;
+    println(ok);
+    toon_close(d);
+}

@@ -1,0 +1,22 @@
+// A TOON handle's name in one place and an Int or Text of that name in
+// another: a function's parameter beside the top-level fx block's handle, a
+// loop variable, two blocks. All were TOON-001.
+fn twice(d: Int) -> Int { ret d * 2; }
+fn count(node: Text) -> Int { ret length(node); }
+fn field(r: ToonNode, k: Text) -> Int { ret toon_int_value(toon_key(r, k)); }
+
+fx {
+    if true { let d: Int = 3; println(d + 1); }
+    loop d in 0..2 { println(d + 1); }
+    let names: Text[] = ["ab"];
+    loop node in names { println(length(node)); }
+    let d: ToonDoc = toon_parse("{\"a\": 5, \"b\": [7, 8]}");
+    let node: ToonNode = toon_root(d);
+    let k: Int = 1;
+    println(twice(4), " ", count("abc"), " ", field(node, "a"), " ", k);
+    if true { let b: ToonNode = toon_key(node, "b"); println(toon_int_value(toon_at(b, k))); }
+    if true { let b: Int = 2; println(b * 3); }
+    if true { let m: Int = 0; m = toon_int_value(toon_key(node, "a")); println(m); }
+    if true { let m: Text = "t"; println(m); }
+    toon_close(d);
+}

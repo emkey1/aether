@@ -1,0 +1,7 @@
+// The other side: in each block the name has its own type, and a wrong one is
+// still refused, also where a later block would have made it right.
+fx {
+    let j: Int = 0;
+    if true { let k: Text = "x"; j = k; }
+    if true { let k: Int = 3; println(k, j); }
+}

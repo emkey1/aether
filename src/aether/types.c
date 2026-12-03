@@ -1685,6 +1685,21 @@ static const char *scalarConversionAdvice(AetherTypeKind want, AetherTypeKind ha
     return "Use a value of the declared type, or fix the declaration.";
 }
 
+/* The same by the types' names, for the statement scan in semantic.c, or NULL
+ * when there is no conversion to name. */
+const char *aetherScalarConversionAdvice(const char *want, const char *have) {
+    static const struct { const char *name; AetherTypeKind kind; } names[] = {
+        { "Int", AETHER_T_INT }, { "Real", AETHER_T_REAL }, { "Bool", AETHER_T_BOOL },
+        { "Text", AETHER_T_TEXT },
+    };
+    const AetherTypeKind *w = NULL, *h = NULL;
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (want && !strcmp(names[i].name, want)) w = &names[i].kind;
+        if (have && !strcmp(names[i].name, have)) h = &names[i].kind;
+    }
+    return w && h && *w != *h ? scalarConversionAdvice(*w, *h) : NULL;
+}
+
 static int callIsKnownVoid(const AST *e, const AetherTypeEnv *env);
 static int refusedVoidCall(const AST *e, const AetherTypeEnv *env);
 

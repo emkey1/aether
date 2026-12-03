@@ -1,0 +1,2 @@
+same_name_two_types_fail.aether:5: [TYPE-001]
+cannot assign Text binding 'k' to Int binding 'j'. Write `parse_int(t)`, or `try_parse_int(t)` to check it

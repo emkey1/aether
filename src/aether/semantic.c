@@ -19,13 +19,15 @@
 
 /* Opaque handle kinds tracked by the textual type-flow pass. The TOON pair
  * predates MStream; `kind` was formerly a boolean named isDoc. */
+#define AETHER_HANDLE_NONE (-1)
 #define AETHER_HANDLE_NODE 0
 #define AETHER_HANDLE_DOC 1
 #define AETHER_HANDLE_MSTREAM 2
 
 typedef struct AetherOpaqueBinding {
     char *name;
-    int kind;
+    int kind;  /* an AETHER_HANDLE_* kind, or AETHER_HANDLE_NONE: not a handle here */
+    int depth; /* the brace depth it is declared at */
 } AetherOpaqueBinding;
 
 typedef struct AetherOpaqueBindingTable {
@@ -36,7 +38,8 @@ typedef struct AetherOpaqueBindingTable {
 
 typedef struct AetherScalarBinding {
     char *name;
-    const char *typeName;
+    const char *typeName; /* NULL: not a scalar the scan knows, here */
+    int depth;
 } AetherScalarBinding;
 
 typedef struct AetherScalarBindingTable {
@@ -65,6 +68,7 @@ static const char *opaqueHandleCode(int kind) {
     return kind == AETHER_HANDLE_MSTREAM ? "MS-001" : "TOON-001";
 }
 static const char *expectedScalarReturnTypeName(const char *name, size_t len);
+static int scalarCallIsWholeRhs(const char *nameEnd, const char *lineEnd);
 static const char *skipQuotedString(const char *cursor, int *line);
 static int isArithmeticChar(char ch);
 
@@ -295,16 +299,6 @@ static const char *statementEndInLine(const char *cursor) {
     return cursor;
 }
 
-/* The 0-based line `cursor` is on, counted on from a position already
- * counted (the scans below move forward only). */
-static size_t lineIndexAt(const char *cursor, const char **counted, size_t *index) {
-    while (*counted < cursor) {
-        if (**counted == '\n') (*index)++;
-        (*counted)++;
-    }
-    return *index;
-}
-
 static int startsWithWord(const char *body, const char *lineEnd, const char *word) {
     size_t len = word ? strlen(word) : 0;
 
@@ -466,16 +460,21 @@ static int validatePureAnnotationSyntax(const char *body,
     return 1;
 }
 
-static int addOpaqueBinding(AetherOpaqueBindingTable *table, const char *name, int kind) {
+/* A name declared again at the depth it already has is the same entry (two
+ * parameter lists, a top-level name seen by the first pass); one declared
+ * deeper is an entry of its own, and is the one found until its block ends. */
+static int addOpaqueBinding(AetherOpaqueBindingTable *table, const char *name, int kind,
+                            int depth) {
     size_t i;
     char *copy;
 
     if (!table || !name) {
         return 0;
     }
-    for (i = 0; i < table->count; i++) {
-        if (strcmp(table->items[i].name, name) == 0) {
-            table->items[i].kind = kind;
+    for (i = table->count; i > 0; i--) {
+        AetherOpaqueBinding *seen = &table->items[i - 1];
+        if (seen->depth == depth && strcmp(seen->name, name) == 0) {
+            seen->kind = kind;
             return 1;
         }
     }
@@ -488,22 +487,25 @@ static int addOpaqueBinding(AetherOpaqueBindingTable *table, const char *name, i
     }
     table->items[table->count].name = copy;
     table->items[table->count].kind = kind;
+    table->items[table->count].depth = depth;
     table->count++;
     return 1;
 }
 
 static int addScalarBinding(AetherScalarBindingTable *table,
                             const char *name,
-                            const char *typeName) {
+                            const char *typeName,
+                            int depth) {
     size_t i;
     char *copy;
 
-    if (!table || !name || !typeName) {
+    if (!table || !name) {
         return 0;
     }
-    for (i = 0; i < table->count; i++) {
-        if (strcmp(table->items[i].name, name) == 0) {
-            table->items[i].typeName = typeName;
+    for (i = table->count; i > 0; i--) {
+        AetherScalarBinding *seen = &table->items[i - 1];
+        if (seen->depth == depth && strcmp(seen->name, name) == 0) {
+            seen->typeName = typeName;
             return 1;
         }
     }
@@ -516,6 +518,7 @@ static int addScalarBinding(AetherScalarBindingTable *table,
     }
     table->items[table->count].name = copy;
     table->items[table->count].typeName = typeName;
+    table->items[table->count].depth = depth;
     table->count++;
     return 1;
 }
@@ -528,10 +531,10 @@ static const AetherOpaqueBinding *findOpaqueBinding(const AetherOpaqueBindingTab
     if (!table || !name) {
         return NULL;
     }
-    for (i = 0; i < table->count; i++) {
-        if (strlen(table->items[i].name) == len &&
-            strncmp(table->items[i].name, name, len) == 0) {
-            return &table->items[i];
+    for (i = table->count; i > 0; i--) {
+        const AetherOpaqueBinding *seen = &table->items[i - 1];
+        if (strlen(seen->name) == len && strncmp(seen->name, name, len) == 0) {
+            return seen->kind == AETHER_HANDLE_NONE ? NULL : seen;
         }
     }
     return NULL;
@@ -545,187 +548,59 @@ static const AetherScalarBinding *findScalarBinding(const AetherScalarBindingTab
     if (!table || !name) {
         return NULL;
     }
-    for (i = 0; i < table->count; i++) {
-        if (strlen(table->items[i].name) == len &&
-            strncmp(table->items[i].name, name, len) == 0) {
-            return &table->items[i];
+    for (i = table->count; i > 0; i--) {
+        const AetherScalarBinding *seen = &table->items[i - 1];
+        if (strlen(seen->name) == len && strncmp(seen->name, name, len) == 0) {
+            return seen->typeName ? seen : NULL;
         }
     }
     return NULL;
 }
 
+/* A block of depth `depth + 1` has ended: its names go. */
+static void dropBindingsAbove(AetherOpaqueBindingTable *opaque, AetherScalarBindingTable *scalar,
+                              int depth) {
+    size_t i;
+    size_t kept = 0;
+
+    for (i = 0; i < opaque->count; i++) {
+        if (opaque->items[i].depth > depth) {
+            free(opaque->items[i].name);
+        } else {
+            opaque->items[kept++] = opaque->items[i];
+        }
+    }
+    opaque->count = kept;
+    kept = 0;
+    for (i = 0; i < scalar->count; i++) {
+        if (scalar->items[i].depth > depth) {
+            free(scalar->items[i].name);
+        } else {
+            scalar->items[kept++] = scalar->items[i];
+        }
+    }
+    scalar->count = kept;
+}
+
 /* --------------------------------------------------------------------------
- * Function-scoped textual type-flow.
+ * Block-scoped textual type-flow.
  *
- * The TOON-handle and scalar tables used to be collected once over the WHOLE
- * source, so `let v: Int` in one function clobbered `let v: Text` in another
- * (last-write-wins), yielding both false TYPE-001/TOON-001 positives and
- * missed negatives. The passes now run per function: each physical line is
- * mapped to the function whose body contains it (0 = top level), the global
- * (top-level) tables are collected first and stay visible program-wide, and
- * every function gets a fresh copy of the globals plus only its own locals.
- * A local that shadows a global simply overwrites the entry in that
- * function's COPY, so the global is intact again for the next function.
+ * The TOON-handle and scalar tables were first collected once over the whole
+ * source, then (W4) once per function, so one function's `let v: Int` no
+ * longer typed another's `v`. Both still had one type for a name in all of a
+ * function: `if a { let k: Int = 4; j = k; } if b { let k: Text = "x"; }` was
+ * TYPE-001 ("cannot assign Text binding 'k' to Int binding 'j'"), a loop
+ * variable or parameter took the type of a later `let` of its name, and a
+ * `let` inside the top-level `fx` block typed the same name in every function
+ * (`fn f(d: Int) -> Int { ret d + 1; }` beside `fx { let d: ToonDoc = ...; }`
+ * was TOON-001). The scan now walks the source once, statement by statement,
+ * with the brace depth: a name is declared at its statement, hides an outer
+ * one of its name, and goes when its block ends. Top-level names are declared
+ * first, because a function may stand before them. A name the scan cannot
+ * type (a loop variable, a record, a scalar parameter) is declared too, as
+ * unknown, so that an outer name's type is not taken for it: the AST checks
+ * own it.
  * -------------------------------------------------------------------------- */
-
-/* Map each physical source line to the function whose signature/body contains
- * it: 0 = top level (including `type` field lines and `mod`-level consts),
- * 1..N = the N `fn` declarations (methods and module fns included) in source
- * order. Lines between a `fn` keyword and its opening brace belong to that
- * function. Returns a malloc'd array of *lineCountOut entries (caller frees),
- * or NULL on allocation failure (callers fall back to the flat scan). The
- * source is the sanitized scan source (comments blanked; strings present). */
-static int *computeLineFunctionIds(const char *source, size_t *lineCountOut,
-                                   int *fnCountOut) {
-    size_t lineCount = 1;
-    size_t lineIdx = 0;
-    const char *s;
-    const char *cursor = source;
-    int *ids;
-    int depth = 0;
-    int inFn = 0;
-    int pendingFn = 0;
-    int fnBodyDepth = 0;
-    int curId = 0;
-    int nextId = 1;
-
-    if (!source) {
-        return NULL;
-    }
-    for (s = source; *s; s++) {
-        if (*s == '\n') {
-            lineCount++;
-        }
-    }
-    ids = (int *)calloc(lineCount, sizeof(int));
-    if (!ids) {
-        return NULL;
-    }
-
-    while (*cursor) {
-        const char *lineStart = cursor;
-        const char *lineEnd = cursor;
-        const char *body;
-        const char *scan;
-
-        while (*lineEnd && *lineEnd != '\n') {
-            lineEnd++;
-        }
-        body = skipInlineSpaces(lineStart, lineEnd);
-        if (!inFn && !pendingFn && startsWithWord(body, lineEnd, "fn")) {
-            pendingFn = 1;
-            curId = nextId++;
-        }
-        if (lineIdx < lineCount) {
-            ids[lineIdx] = (inFn || pendingFn) ? curId : 0;
-        }
-        for (scan = lineStart; scan < lineEnd;) {
-            if (*scan == '"' || *scan == '\'') {
-                const char *after = skipQuotedString(scan, NULL);
-                scan = (after > scan) ? after : scan + 1;
-                if (scan > lineEnd) {
-                    scan = lineEnd; /* unterminated on this line: clamp */
-                }
-                continue;
-            }
-            if (*scan == '{') {
-                depth++;
-                if (pendingFn) {
-                    pendingFn = 0;
-                    inFn = 1;
-                    fnBodyDepth = depth;
-                }
-            } else if (*scan == '}') {
-                if (depth > 0) {
-                    depth--;
-                }
-                if (inFn && depth < fnBodyDepth) {
-                    inFn = 0;
-                    curId = 0;
-                }
-            }
-            scan++;
-        }
-        lineIdx++;
-        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
-    }
-
-    if (lineCountOut) {
-        *lineCountOut = lineCount;
-    }
-    if (fnCountOut) {
-        *fnCountOut = nextId - 1;
-    }
-    return ids;
-}
-
-/* True when line `lineIdx` (0-based) should be skipped by a pass that is
- * scoped to function `fnId`. A NULL id array disables filtering (legacy
- * whole-source behavior, used only on allocation failure). */
-static int lineOutsideScope(const int *lineFnIds, size_t lineCount,
-                            size_t lineIdx, int fnId) {
-    if (!lineFnIds) {
-        return 0;
-    }
-    if (lineIdx >= lineCount) {
-        return fnId != 0;
-    }
-    return lineFnIds[lineIdx] != fnId;
-}
-
-/* Seed a function's working table with the program-wide (top-level) bindings.
- * Returns 0 on allocation failure; dst stays freeable either way. */
-static int copyOpaqueBindingTable(AetherOpaqueBindingTable *dst,
-                                  const AetherOpaqueBindingTable *src) {
-    size_t i;
-
-    dst->items = NULL;
-    dst->count = 0;
-    dst->cap = 0;
-    if (!src || src->count == 0) {
-        return 1;
-    }
-    if (!ensureOpaqueBindingTable(dst, src->count)) {
-        return 0;
-    }
-    for (i = 0; i < src->count; i++) {
-        char *name = dupRange(src->items[i].name,
-                              src->items[i].name + strlen(src->items[i].name));
-        if (!name) {
-            return 0;
-        }
-        dst->items[dst->count].name = name;
-        dst->items[dst->count].kind = src->items[i].kind;
-        dst->count++;
-    }
-    return 1;
-}
-
-static int copyScalarBindingTable(AetherScalarBindingTable *dst,
-                                  const AetherScalarBindingTable *src) {
-    size_t i;
-
-    dst->items = NULL;
-    dst->count = 0;
-    dst->cap = 0;
-    if (!src || src->count == 0) {
-        return 1;
-    }
-    if (!ensureScalarBindingTable(dst, src->count)) {
-        return 0;
-    }
-    for (i = 0; i < src->count; i++) {
-        char *name = dupRange(src->items[i].name,
-                              src->items[i].name + strlen(src->items[i].name));
-        if (!name) {
-            return 0;
-        }
-        dst->items[dst->count].name = name;
-        dst->items[dst->count].typeName = src->items[i].typeName;
-        dst->count++;
-    }
-    return 1;
-}
 
 static int isBoolLiteralRange(const char *start, const char *end) {
     size_t len;
@@ -1007,270 +882,299 @@ static const char *inferInitializerTypeName(const char *start,
     return expectedScalarReturnTypeName(trimmedStart, (size_t)(nameEnd - trimmedStart));
 }
 
-/* A function's handle parameters (`fn f(node: ToonNode)`) are handles as much
- * as a `let node: ToonNode` is, but only `let` lines were read, so `len(node)`
- * on a parameter compiled and stopped at run time uncoded. Reads a header
- * written on one line, the way computeLineFunctionIds finds it. */
-static void collectOpaqueParams(const char *body, const char *lineEnd,
-                                AetherOpaqueBindingTable *table) {
-    const char *scan = body;
+/* A function's parameters, declared at its body's depth. A handle parameter
+ * (`fn f(node: ToonNode)`) is a handle as much as a `let node: ToonNode` is,
+ * but only `let` lines were read, so `len(node)` on a parameter compiled and
+ * stopped at run time uncoded. The handles are read from a header written on
+ * one line; the names alone (unknown) from one broken over lines too. */
+static void declareParams(const char *fnWord, const char *lineEnd, int bodyDepth,
+                          AetherOpaqueBindingTable *opaque, AetherScalarBindingTable *scalar) {
+    const char *scan = fnWord;
+    int parens = 0;
 
-    while (scan < lineEnd && *scan != '(') {
+    while (*scan && *scan != '(' && *scan != '{' && *scan != ';') {
         scan++;
     }
-    while (scan < lineEnd && *scan != ')') {
-        const char *nameStart;
-        const char *nameEnd;
-        const char *typeStart;
-        const char *typeEnd;
-        int kind = -1;
-        int depth = 0;
-
-        scan = skipInlineSpaces(scan + 1, lineEnd);
-        nameStart = scan;
-        while (scan < lineEnd && (isalnum((unsigned char)*scan) || *scan == '_')) {
-            scan++;
-        }
-        nameEnd = scan;
-        scan = skipInlineSpaces(scan, lineEnd);
-        if (nameEnd == nameStart || scan >= lineEnd || *scan != ':') {
-            return;
-        }
-        typeStart = skipInlineSpaces(scan + 1, lineEnd);
-        typeEnd = typeStart;
-        while (typeEnd < lineEnd && (isalnum((unsigned char)*typeEnd) || *typeEnd == '_')) {
-            typeEnd++;
-        }
-        if (typeEnd < lineEnd && *typeEnd != '[') {
-            if ((size_t)(typeEnd - typeStart) == 7 && strncmp(typeStart, "ToonDoc", 7) == 0) {
-                kind = AETHER_HANDLE_DOC;
-            } else if ((size_t)(typeEnd - typeStart) == 8 &&
-                       strncmp(typeStart, "ToonNode", 8) == 0) {
-                kind = AETHER_HANDLE_NODE;
-            } else if ((size_t)(typeEnd - typeStart) == 7 &&
-                       strncmp(typeStart, "MStream", 7) == 0) {
-                kind = AETHER_HANDLE_MSTREAM;
-            }
-        }
-        if (kind >= 0) {
-            char *name = dupRange(nameStart, nameEnd);
-            if (name) {
-                addOpaqueBinding(table, name, kind);
-                free(name);
-            }
-        }
-        /* On to this parameter's closing `,` or the list's `)`, past any
-         * default value. */
-        for (scan = typeEnd; scan < lineEnd; scan++) {
-            if (*scan == '"' || *scan == '\'') {
-                const char *after = skipQuotedString(scan, NULL);
-                scan = (after > scan && after <= lineEnd) ? after - 1 : lineEnd - 1;
-            } else if (*scan == '(' || *scan == '[') {
-                depth++;
-            } else if (*scan == ')' || *scan == ']') {
-                if (depth == 0) {
-                    break;
-                }
-                depth--;
-            } else if (*scan == ',' && depth == 0) {
-                break;
-            }
-        }
+    if (*scan != '(') {
+        return;
     }
-}
-
-static void collectOpaqueBindings(const char *source, AetherOpaqueBindingTable *table,
-                                  const int *lineFnIds, size_t lineCount, int fnId) {
-    const char *cursor = source;
-    const char *counted = source;
-    size_t lineIdx = 0;
-
-    while (cursor && *cursor) {
-        const char *lineStart = cursor;
-        const char *lineEnd = statementEndInLine(cursor);
-        const char *body;
-        size_t thisLine = lineIndexAt(cursor, &counted, &lineIdx);
-
-        if (lineOutsideScope(lineFnIds, lineCount, thisLine, fnId)) {
-            cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
+    while (*scan) {
+        if (*scan == '"' || *scan == '\'') {
+            const char *after = skipQuotedString(scan, NULL);
+            scan = after > scan ? after : scan + 1;
             continue;
         }
-        body = skipInlineSpaces(lineStart, lineEnd);
-        if (fnId != 0 && startsWithWord(body, lineEnd, "fn")) {
-            collectOpaqueParams(body, lineEnd, table);
-        }
-        if (startsWithWord(body, lineEnd, "let") || startsWithWord(body, lineEnd, "const")) {
-            const char *scan = body + (startsWithWord(body, lineEnd, "const") ? 5 : 3);
-            const char *nameStart;
+        if (*scan == '(' || *scan == '[') {
+            parens++;
+        } else if (*scan == ')' || *scan == ']') {
+            if (--parens == 0) {
+                return;
+            }
+        } else if (parens == 1 && (isalpha((unsigned char)*scan) || *scan == '_')) {
+            const char *nameStart = scan;
             const char *nameEnd;
             const char *colon;
-            const char *typeStart = NULL;
-            const char *typeEnd = NULL;
-            const char *equals;
-            int isDoc = 0;
+            int kind = AETHER_HANDLE_NONE;
 
-            scan = skipInlineSpaces(scan, lineEnd);
-            nameStart = scan;
-            while (scan < lineEnd && (isalnum((unsigned char)*scan) || *scan == '_')) {
+            while (isalnum((unsigned char)*scan) || *scan == '_') {
                 scan++;
             }
             nameEnd = scan;
-            colon = skipInlineSpaces(scan, lineEnd);
-            if (nameEnd > nameStart && colon < lineEnd && *colon == ':') {
-                typeStart = skipInlineSpaces(colon + 1, lineEnd);
-                typeEnd = typeStart;
-                while (typeEnd < lineEnd && *typeEnd != '=' && *typeEnd != ';' &&
-                       !isspace((unsigned char)*typeEnd)) {
+            colon = nameEnd;
+            while (isspace((unsigned char)*colon)) {
+                colon++;
+            }
+            if (*colon != ':') {
+                continue;
+            }
+            if (colon < lineEnd) {
+                const char *typeStart = skipInlineSpaces(colon + 1, lineEnd);
+                const char *typeEnd = typeStart;
+                size_t len;
+                while (typeEnd < lineEnd && (isalnum((unsigned char)*typeEnd) || *typeEnd == '_')) {
                     typeEnd++;
                 }
-                if ((size_t)(typeEnd - typeStart) == 7 &&
-                    strncmp(typeStart, "ToonDoc", 7) == 0) {
-                    isDoc = AETHER_HANDLE_DOC;
-                } else if ((size_t)(typeEnd - typeStart) == 8 &&
-                           strncmp(typeStart, "ToonNode", 8) == 0) {
-                    isDoc = AETHER_HANDLE_NODE;
-                } else if ((size_t)(typeEnd - typeStart) == 7 &&
-                           strncmp(typeStart, "MStream", 7) == 0) {
-                    isDoc = AETHER_HANDLE_MSTREAM;
-                } else {
-                    cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                    continue;
-                }
-            } else {
-                equals = colon;
-                while (equals < lineEnd && *equals != '=') {
-                    equals++;
-                }
-                if (equals >= lineEnd || *equals != '=') {
-                    cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                    continue;
-                }
-                if (!inferInitializerTypeName(skipInlineSpaces(equals + 1, lineEnd),
-                                             lineEnd,
-                                             table,
-                                             NULL,
-                                             &isDoc)) {
-                    cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                    continue;
-                }
-                {
-                    const char *typeName = inferInitializerTypeName(skipInlineSpaces(equals + 1, lineEnd),
-                                                                    lineEnd,
-                                                                    table,
-                                                                    NULL,
-                                                                    &isDoc);
-                    if (!typeName ||
-                        !(strcmp(typeName, "ToonDoc") == 0 ||
-                          strcmp(typeName, "ToonNode") == 0 ||
-                          strcmp(typeName, "MStream") == 0)) {
-                        cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                        continue;
+                len = (size_t)(typeEnd - typeStart);
+                if (typeEnd < lineEnd && *typeEnd != '[') {
+                    if (len == 7 && strncmp(typeStart, "ToonDoc", 7) == 0) {
+                        kind = AETHER_HANDLE_DOC;
+                    } else if (len == 8 && strncmp(typeStart, "ToonNode", 8) == 0) {
+                        kind = AETHER_HANDLE_NODE;
+                    } else if (len == 7 && strncmp(typeStart, "MStream", 7) == 0) {
+                        kind = AETHER_HANDLE_MSTREAM;
                     }
                 }
             }
             {
                 char *name = dupRange(nameStart, nameEnd);
                 if (name) {
-                    addOpaqueBinding(table, name, isDoc);
+                    addOpaqueBinding(opaque, name, kind, bodyDepth);
+                    addScalarBinding(scalar, name, NULL, bodyDepth);
                     free(name);
                 }
             }
+            /* Past the type and any default value, to the next parameter. */
+            scan = colon + 1;
+            {
+                int depth = 0;
+                while (*scan) {
+                    if (*scan == '"' || *scan == '\'') {
+                        const char *after = skipQuotedString(scan, NULL);
+                        scan = after > scan ? after : scan + 1;
+                        continue;
+                    }
+                    if (*scan == '(' || *scan == '[') {
+                        depth++;
+                    } else if (*scan == ')' || *scan == ']') {
+                        if (depth == 0) {
+                            break;
+                        }
+                        depth--;
+                    } else if (*scan == ',' && depth == 0) {
+                        break;
+                    }
+                    scan++;
+                }
+            }
+            continue;
         }
-        cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
+        scan++;
     }
 }
 
-static void collectScalarBindings(const char *source, AetherScalarBindingTable *table,
-                                  const int *lineFnIds, size_t lineCount, int fnId) {
-    const char *cursor = source;
-    const char *counted = source;
-    size_t lineIdx = 0;
+/* `let name ...` / `const name ...`, `let (a, b) = ...`: each name with the
+ * type the statement gives it, or as unknown. */
+static void declareLet(const char *body, const char *lineEnd, int depth,
+                       AetherOpaqueBindingTable *opaque, AetherScalarBindingTable *scalar) {
+    const char *scan = skipInlineSpaces(body + (startsWithWord(body, lineEnd, "const") ? 5 : 3),
+                                        lineEnd);
+    const char *nameStart;
+    const char *nameEnd;
+    const char *after;
+    const char *scalarType = NULL;
+    int kind = AETHER_HANDLE_NONE;
+    char *name;
 
-    while (cursor && *cursor) {
-        const char *lineStart = cursor;
-        const char *lineEnd = statementEndInLine(cursor);
-        const char *body;
-        size_t thisLine = lineIndexAt(cursor, &counted, &lineIdx);
+    if (startsWithWord(scan, lineEnd, "mut")) {
+        scan = skipInlineSpaces(scan + 3, lineEnd);
+    }
+    if (scan < lineEnd && *scan == '(') {
+        for (scan++; scan < lineEnd && *scan != ')'; scan++) {
+            if (isalpha((unsigned char)*scan) || *scan == '_') {
+                nameStart = scan;
+                while (scan < lineEnd && (isalnum((unsigned char)*scan) || *scan == '_')) {
+                    scan++;
+                }
+                name = dupRange(nameStart, scan);
+                if (name) {
+                    addOpaqueBinding(opaque, name, AETHER_HANDLE_NONE, depth);
+                    addScalarBinding(scalar, name, NULL, depth);
+                    free(name);
+                }
+                scan--;
+            }
+        }
+        return;
+    }
+    nameStart = scan;
+    while (scan < lineEnd && (isalnum((unsigned char)*scan) || *scan == '_')) {
+        scan++;
+    }
+    nameEnd = scan;
+    if (nameEnd == nameStart) {
+        return;
+    }
+    after = skipInlineSpaces(scan, lineEnd);
+    if (after < lineEnd && *after == ':') {
+        static const char *const scalars[] = {"Text", "TOON", "Int", "Real", "Bool"};
+        const char *typeStart = skipInlineSpaces(after + 1, lineEnd);
+        const char *typeEnd = typeStart;
+        size_t len;
+        size_t i;
 
-        if (lineOutsideScope(lineFnIds, lineCount, thisLine, fnId)) {
-            cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
+        while (typeEnd < lineEnd && *typeEnd != '=' && *typeEnd != ';' &&
+               !isspace((unsigned char)*typeEnd)) {
+            typeEnd++;
+        }
+        len = (size_t)(typeEnd - typeStart);
+        for (i = 0; i < sizeof(scalars) / sizeof(scalars[0]); i++) {
+            if (len == strlen(scalars[i]) && strncmp(typeStart, scalars[i], len) == 0) {
+                scalarType = scalars[i];
+            }
+        }
+        if (len == 7 && strncmp(typeStart, "ToonDoc", 7) == 0) {
+            kind = AETHER_HANDLE_DOC;
+        } else if (len == 8 && strncmp(typeStart, "ToonNode", 8) == 0) {
+            kind = AETHER_HANDLE_NODE;
+        } else if (len == 7 && strncmp(typeStart, "MStream", 7) == 0) {
+            kind = AETHER_HANDLE_MSTREAM;
+        }
+    } else if (after < lineEnd && *after == '=' && lineEnd[-1] == ';') {
+        /* Only a whole initializer tells the type: `"a" == b` is not a Text
+         * and `toon_int_value(n) > 3` is not an Int. */
+        const char *init = skipInlineSpaces(after + 1, lineEnd);
+        const char *word = init;
+        int whole = 1;
+
+        while (word < lineEnd && (isalnum((unsigned char)*word) || *word == '_')) {
+            word++;
+        }
+        if (init < lineEnd && (*init == '"' || *init == '\'')) {
+            const char *past = skipQuotedString(init, NULL);
+            whole = past <= lineEnd && *skipInlineSpaces(past, lineEnd) == ';';
+        } else if (word > init && *skipInlineSpaces(word, lineEnd) == '(') {
+            whole = scalarCallIsWholeRhs(word, lineEnd);
+        }
+        if (whole) {
+            int isDoc = 0;
+            const char *typeName = inferInitializerTypeName(init, lineEnd, opaque, scalar, &isDoc);
+            if (typeName && (strcmp(typeName, "ToonDoc") == 0 ||
+                             strcmp(typeName, "ToonNode") == 0 ||
+                             strcmp(typeName, "MStream") == 0)) {
+                kind = isDoc;
+            } else if (typeName && (strcmp(typeName, "Text") == 0 ||
+                                    strcmp(typeName, "TOON") == 0 ||
+                                    strcmp(typeName, "Int") == 0 ||
+                                    strcmp(typeName, "Real") == 0 ||
+                                    strcmp(typeName, "Bool") == 0)) {
+                scalarType = typeName;
+            }
+        }
+    }
+    name = dupRange(nameStart, nameEnd);
+    if (name) {
+        addOpaqueBinding(opaque, name, kind, depth);
+        addScalarBinding(scalar, name, scalarType, depth);
+        free(name);
+    }
+}
+
+/* `loop name in ...`: its variable, unknown, at the body's depth. */
+static void declareLoopVariable(const char *body, const char *lineEnd, int bodyDepth,
+                                AetherOpaqueBindingTable *opaque,
+                                AetherScalarBindingTable *scalar) {
+    const char *nameStart = skipInlineSpaces(body + 4, lineEnd);
+    const char *nameEnd = nameStart;
+    char *name;
+
+    while (nameEnd < lineEnd && (isalnum((unsigned char)*nameEnd) || *nameEnd == '_')) {
+        nameEnd++;
+    }
+    if (nameEnd == nameStart ||
+        !startsWithWord(skipInlineSpaces(nameEnd, lineEnd), lineEnd, "in")) {
+        return;
+    }
+    name = dupRange(nameStart, nameEnd);
+    if (name) {
+        addOpaqueBinding(opaque, name, AETHER_HANDLE_NONE, bodyDepth);
+        addScalarBinding(scalar, name, NULL, bodyDepth);
+        free(name);
+    }
+}
+
+/* The brace depth after [start, end), strings aside. */
+static int braceDepthAfter(const char *start, const char *end, int depth, int *lowest) {
+    *lowest = depth;
+    while (start < end) {
+        if (*start == '"' || *start == '\'') {
+            const char *after = skipQuotedString(start, NULL);
+            start = after > start ? after : start + 1;
             continue;
         }
-        body = skipInlineSpaces(lineStart, lineEnd);
-        if (startsWithWord(body, lineEnd, "let") || startsWithWord(body, lineEnd, "const")) {
-            const char *scan = body + (startsWithWord(body, lineEnd, "const") ? 5 : 3);
-            const char *nameStart;
-            const char *nameEnd;
-            const char *colon;
-            const char *typeStart = NULL;
-            const char *typeEnd = NULL;
-            const char *equals;
-            char *name;
-            const char *inferredType = NULL;
-
-            scan = skipInlineSpaces(scan, lineEnd);
-            nameStart = scan;
-            while (scan < lineEnd && (isalnum((unsigned char)*scan) || *scan == '_')) {
-                scan++;
-            }
-            nameEnd = scan;
-            colon = skipInlineSpaces(scan, lineEnd);
-            if (nameEnd == nameStart) {
-                cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                continue;
-            }
-            if (colon < lineEnd && *colon == ':') {
-                typeStart = skipInlineSpaces(colon + 1, lineEnd);
-                typeEnd = typeStart;
-                while (typeEnd < lineEnd && *typeEnd != '=' && *typeEnd != ';' &&
-                       !isspace((unsigned char)*typeEnd)) {
-                    typeEnd++;
-                }
-            } else {
-                equals = colon;
-                while (equals < lineEnd && *equals != '=') {
-                    equals++;
-                }
-                if (equals >= lineEnd || *equals != '=') {
-                    cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                    continue;
-                }
-                inferredType = inferInitializerTypeName(skipInlineSpaces(equals + 1, lineEnd),
-                                                        lineEnd,
-                                                        NULL,
-                                                        table,
-                                                        NULL);
-            }
-
-            name = dupRange(nameStart, nameEnd);
-            if (!name) {
-                cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
-                continue;
-            }
-            if (typeStart && (size_t)(typeEnd - typeStart) == 4 && strncmp(typeStart, "Text", 4) == 0) {
-                addScalarBinding(table, name, "Text");
-            } else if (typeStart && (size_t)(typeEnd - typeStart) == 4 &&
-                       strncmp(typeStart, "TOON", 4) == 0) {
-                addScalarBinding(table, name, "TOON");
-            } else if (typeStart && (size_t)(typeEnd - typeStart) == 3 &&
-                       strncmp(typeStart, "Int", 3) == 0) {
-                addScalarBinding(table, name, "Int");
-            } else if (typeStart && (size_t)(typeEnd - typeStart) == 4 &&
-                       strncmp(typeStart, "Real", 4) == 0) {
-                addScalarBinding(table, name, "Real");
-            } else if (typeStart && (size_t)(typeEnd - typeStart) == 4 &&
-                       strncmp(typeStart, "Bool", 4) == 0) {
-                addScalarBinding(table, name, "Bool");
-            } else if (inferredType &&
-                       (strcmp(inferredType, "Text") == 0 ||
-                        strcmp(inferredType, "TOON") == 0 ||
-                        strcmp(inferredType, "Int") == 0 ||
-                        strcmp(inferredType, "Real") == 0 ||
-                        strcmp(inferredType, "Bool") == 0)) {
-                addScalarBinding(table, name, inferredType);
-            }
-            free(name);
+        if (*start == '{') {
+            depth++;
+        } else if (*start == '}') {
+            if (depth > 0) depth--;
+            if (depth < *lowest) *lowest = depth;
         }
+        start++;
+    }
+    return depth;
+}
+
+/* The names a statement declares, then the depth it leaves: called after the
+ * statement itself has been checked. Returns the new depth. */
+static int declareStatement(const char *body, const char *lineEnd, int depth,
+                            AetherOpaqueBindingTable *opaque, AetherScalarBindingTable *scalar) {
+    const char *word = body;
+    int lowest = depth;
+    int newDepth;
+
+    if (startsWithWord(word, lineEnd, "export")) {
+        word = skipInlineSpaces(word + 6, lineEnd);
+    }
+    if (startsWithWord(word, lineEnd, "let") || startsWithWord(word, lineEnd, "const")) {
+        declareLet(word, lineEnd, depth, opaque, scalar);
+    }
+    newDepth = braceDepthAfter(body, lineEnd, depth, &lowest);
+    if (lowest < depth) {
+        dropBindingsAbove(opaque, scalar, lowest);
+    }
+    if (startsWithWord(word, lineEnd, "fn")) {
+        declareParams(word + 2, lineEnd, depth + 1, opaque, scalar);
+    } else if (startsWithWord(word, lineEnd, "loop")) {
+        declareLoopVariable(word, lineEnd, depth + 1, opaque, scalar);
+    }
+    return newDepth;
+}
+
+/* The top-level `let`s and `const`s, which every function can read, also one
+ * that stands before them. */
+static void declareTopLevelNames(const char *source, AetherOpaqueBindingTable *opaque,
+                                 AetherScalarBindingTable *scalar) {
+    const char *cursor = source;
+    int depth = 0;
+
+    while (cursor && *cursor) {
+        const char *lineEnd = statementEndInLine(cursor);
+        const char *body = skipInlineSpaces(cursor, lineEnd);
+        int lowest;
+
+        if (depth == 0 &&
+            (startsWithWord(body, lineEnd, "let") || startsWithWord(body, lineEnd, "const"))) {
+            declareLet(body, lineEnd, 0, opaque, scalar);
+        }
+        depth = braceDepthAfter(body, lineEnd, depth, &lowest);
         cursor = *lineEnd == '\n' ? lineEnd + 1 : lineEnd;
     }
 }
@@ -1955,9 +1859,10 @@ static void validateOpaqueReturnBindingLine(const char *body, const char *lineEn
 }
 
 /* True when the call that starts at `nameEnd` (a callee name, then its
- * argument list) is the whole right-hand side: only `;`, a `//` comment or the
- * end of the line follows it. `toon_int_value(c) * 1.0` is not, so its type is
- * the expression's, which this line scan cannot know; the AST checks own it. */
+ * argument list) is the whole right-hand side: a `;` follows it.
+ * `toon_int_value(c) * 1.0` is not, and neither is a call at the end of its
+ * line (`toon_len(r)`, and `== 1;` on the next one): the type is the
+ * expression's, which this scan cannot know; the AST checks own it. */
 static int scalarCallIsWholeRhs(const char *nameEnd, const char *lineEnd) {
     const char *scan = skipInlineSpaces(nameEnd, lineEnd);
     int depth = 0;
@@ -1985,8 +1890,7 @@ static int scalarCallIsWholeRhs(const char *nameEnd, const char *lineEnd) {
         }
         scan = skipInlineSpaces(scan, lineEnd);
     }
-    return scan >= lineEnd || *scan == ';' ||
-           (*scan == '/' && scan + 1 < lineEnd && scan[1] == '/');
+    return scan < lineEnd && *scan == ';';
 }
 
 static void validateScalarReturnBindingLine(const char *body,
@@ -2113,7 +2017,8 @@ static void validateScalarAssignmentLine(const char *body,
     const AetherScalarBinding *lhsBinding;
     const AetherScalarBinding *rhsBinding;
     const char *rhsExprType;
-    char detail[256];
+    const char *advice;
+    char detail[400];
 
     if (!body || !lineEnd || !scalarBindings) {
         return;
@@ -2147,6 +2052,10 @@ static void validateScalarAssignmentLine(const char *body,
         return;
     }
 
+    /* `flag = a` at the end of its line goes on with `== b;` on the next. */
+    if (lineEnd[-1] != ';') {
+        return;
+    }
     rhsTail = skipInlineSpaces(rhsEnd, lineEnd);
     if (rhsTail < lineEnd && *rhsTail != ';') {
         rhsExprType = inferScalarExpressionTypeName(rhsStart, lineEnd, scalarBindings);
@@ -2158,13 +2067,15 @@ static void validateScalarAssignmentLine(const char *body,
             return;
         }
 
+        advice = aetherScalarConversionAdvice(lhsBinding->typeName, rhsExprType);
         snprintf(detail,
                  sizeof(detail),
-                 "cannot assign %s expression to %s binding '%.*s'.",
+                 "cannot assign %s expression to %s binding '%.*s'.%s%s",
                  rhsExprType,
                  lhsBinding->typeName,
                  (int)(lhsEnd - lhsStart),
-                 lhsStart);
+                 lhsStart,
+                 advice ? " " : "", advice ? advice : "");
         reportAetherErrorCoded("TYPE-001", "type", line, detail);
         return;
     }
@@ -2180,13 +2091,15 @@ static void validateScalarAssignmentLine(const char *body,
             return;
         }
 
+        advice = aetherScalarConversionAdvice(lhsBinding->typeName, rhsExprType);
         snprintf(detail,
                  sizeof(detail),
-                 "cannot assign %s expression to %s binding '%.*s'.",
+                 "cannot assign %s expression to %s binding '%.*s'.%s%s",
                  rhsExprType,
                  lhsBinding->typeName,
                  (int)(lhsEnd - lhsStart),
-                 lhsStart);
+                 lhsStart,
+                 advice ? " " : "", advice ? advice : "");
         reportAetherErrorCoded("TYPE-001", "type", line, detail);
         return;
     }
@@ -2195,15 +2108,17 @@ static void validateScalarAssignmentLine(const char *body,
         return;
     }
 
+    advice = aetherScalarConversionAdvice(lhsBinding->typeName, rhsBinding->typeName);
     snprintf(detail,
              sizeof(detail),
-             "cannot assign %s binding '%.*s' to %s binding '%.*s'.",
+             "cannot assign %s binding '%.*s' to %s binding '%.*s'.%s%s",
              rhsBinding->typeName,
              (int)(rhsEnd - rhsStart),
              rhsStart,
              lhsBinding->typeName,
              (int)(lhsEnd - lhsStart),
-             lhsStart);
+             lhsStart,
+             advice ? " " : "", advice ? advice : "");
     reportAetherErrorCoded("TYPE-001", "type", line, detail);
 }
 
@@ -2730,18 +2645,17 @@ static void validatePrimaryHelperArgType(const char *callName,
 }
 
 static void validateAetherSource(const char *source,
-                                 const AetherOpaqueBindingTable *opaqueBindings,
-                                 const AetherScalarBindingTable *scalarBindings,
-                                 const AetherFnHandleSigTable *fnHandleSigs,
-                                 const int *lineFnIds, size_t lineCount, int fnId) {
+                                 AetherOpaqueBindingTable *opaqueBindings,
+                                 AetherScalarBindingTable *scalarBindings,
+                                 const AetherFnHandleSigTable *fnHandleSigs) {
     /* Textual TOON handle-typing / scalar-flow pass. The fx effect fence and
      * @pure purity checks that used to live in this line scan moved to the AST
      * walk (aetherValidateEffectsAndPurity); this scan keeps only the checks
-     * that are still line-oriented by design. Runs once per scope (top level +
-     * each function) against that scope's tables; lines belonging to other
-     * scopes are skipped (they get their own pass). */
+     * that are still line-oriented by design. The tables hold the top-level
+     * names when it starts, and the names in scope as it goes. */
     const char *cursor = source;
     int line = 1;
+    int depth = 0;
 
     while (*cursor) {
         const char *lineStart = cursor;
@@ -2752,15 +2666,6 @@ static void validateAetherSource(const char *source,
         const char *lastWord = NULL;
         size_t lastWordLen = 0;
 
-        if (lineOutsideScope(lineFnIds, lineCount, (size_t)(line - 1), fnId)) {
-            if (*lineEnd == '\n') {
-                line++;
-                cursor = lineEnd + 1;
-            } else {
-                cursor = lineEnd;
-            }
-            continue;
-        }
         body = skipInlineSpaces(lineStart, lineEnd);
         validateOpaqueAssignmentLine(body, lineEnd, line, opaqueBindings);
         validateOpaqueReturnBindingLine(body, lineEnd, line);
@@ -2875,6 +2780,7 @@ static void validateAetherSource(const char *source,
             scan++;
         }
 
+        depth = declareStatement(body, lineEnd, depth, opaqueBindings, scalarBindings);
         if (*lineEnd == '\n') {
             line++;
             cursor = lineEnd + 1;
@@ -6242,41 +6148,11 @@ void aetherPerformSemanticAnalysis(AST *root) {
         const char *scanSource = sanitized ? sanitized : source;
         AetherOpaqueBindingTable opaqueBindings = {0};
         AetherScalarBindingTable scalarBindings = {0};
-        size_t lineCount = 0;
-        int fnCount = 0;
-        int *lineFnIds;
-        validateContractAnnotations(scanSource);
-        /* Function-scoped type flow: collect + validate the top level first
-         * (its const/let bindings are visible program-wide), then re-run per
-         * function against a fresh copy of the top-level tables plus only
-         * that function's own locals -- so one function's `let v: Int` can
-         * neither type another function's `v` nor clobber a global it merely
-         * shadows. On allocation failure lineFnIds is NULL and the passes
-         * degrade to the old whole-source flat scan. */
-        lineFnIds = computeLineFunctionIds(scanSource, &lineCount, &fnCount);
-        collectOpaqueBindings(scanSource, &opaqueBindings, lineFnIds, lineCount, 0);
-        collectScalarBindings(scanSource, &scalarBindings, lineFnIds, lineCount, 0);
         AetherFnHandleSigTable fnHandleSigs = {0};
+        validateContractAnnotations(scanSource);
+        declareTopLevelNames(scanSource, &opaqueBindings, &scalarBindings);
         collectFnHandleSigs(scanSource, &fnHandleSigs);
-        validateAetherSource(scanSource, &opaqueBindings, &scalarBindings, &fnHandleSigs,
-                             lineFnIds, lineCount, 0);
-        if (lineFnIds) {
-            int fid;
-            for (fid = 1; fid <= fnCount; fid++) {
-                AetherOpaqueBindingTable fnOpaque = {0};
-                AetherScalarBindingTable fnScalar = {0};
-                if (copyOpaqueBindingTable(&fnOpaque, &opaqueBindings) &&
-                    copyScalarBindingTable(&fnScalar, &scalarBindings)) {
-                    collectOpaqueBindings(scanSource, &fnOpaque, lineFnIds, lineCount, fid);
-                    collectScalarBindings(scanSource, &fnScalar, lineFnIds, lineCount, fid);
-                    validateAetherSource(scanSource, &fnOpaque, &fnScalar, &fnHandleSigs,
-                                         lineFnIds, lineCount, fid);
-                }
-                freeScalarBindingTable(&fnScalar);
-                freeOpaqueBindingTable(&fnOpaque);
-            }
-            free(lineFnIds);
-        }
+        validateAetherSource(scanSource, &opaqueBindings, &scalarBindings, &fnHandleSigs);
         validateNoDuplicateLocals(scanSource);
         freeFnHandleSigTable(&fnHandleSigs);
         freeScalarBindingTable(&scalarBindings);
