@@ -1,0 +1,22 @@
+narrow_typed_values_warn_pass.aether:11: warning: [NARROW-001] Aether narrowing warning: the function returns Int, but this value is a Real field
+narrow_typed_values_warn_pass.aether:20: warning: [NARROW-001] Aether narrowing warning: 'a' is Int, but the value assigned is an element of a Real array
+narrow_typed_values_warn_pass.aether:21: warning: [NARROW-001] Aether narrowing warning: 'b' is Int, but the value assigned is a Real field
+narrow_typed_values_warn_pass.aether:22: warning: [NARROW-001] Aether narrowing warning: 'c' is Int, but the value assigned is a Real tuple slot
+narrow_typed_values_warn_pass.aether:23: warning: [NARROW-001] Aether narrowing warning: 'd' is Int, but the value assigned is a Real map value
+narrow_typed_values_warn_pass.aether:24: warning: [NARROW-001] Aether narrowing warning: 'e' is Int, but the value assigned is a Real map value
+narrow_typed_values_warn_pass.aether:25: warning: [NARROW-001] Aether narrowing warning: 'f' is Int, but the value assigned is a Real value
+narrow_typed_values_warn_pass.aether:26: warning: [NARROW-001] Aether narrowing warning: 'g' is Int, but the value assigned is a Real-returning builtin
+narrow_typed_values_warn_pass.aether:27: warning: [NARROW-001] Aether narrowing warning: 'h' is Int, but the value assigned is a Real-returning builtin
+narrow_typed_values_warn_pass.aether:28: warning: [NARROW-001] Aether narrowing warning: 'i' is Int, but the value assigned is an if-expression with a Real branch
+narrow_typed_values_warn_pass.aether:29: warning: [NARROW-001] Aether narrowing warning: 'a' is Int, but the value assigned is an element of a Real array
+narrow_typed_values_warn_pass.aether:30: warning: [NARROW-001] Aether narrowing warning: 'a' is Int, but the value assigned is a Real field
+narrow_typed_values_warn_pass.aether:31: warning: [NARROW-001] Aether narrowing warning: the assignment target is Int, but this value is an element of a Real array
+narrow_typed_values_warn_pass.aether:32: warning: [NARROW-001] Aether narrowing warning: the assignment target is Int, but this value is an element of a Real array
+narrow_typed_values_warn_pass.aether:34: warning: [NARROW-001] Aether narrowing warning: the assignment target is Int, but this value is an element of a Real array
+narrow_typed_values_warn_pass.aether:35: warning: [NARROW-001]
+narrow_typed_values_warn_pass.aether:42: warning: [NARROW-001] Aether narrowing warning: this parameter is Int, but the value passed is an element of a Real array
+narrow_typed_values_warn_pass.aether:42: warning: [NARROW-001] Aether narrowing warning: this parameter is Int, but the value passed is a Real field
+narrow_typed_values_warn_pass.aether:43: warning: [NARROW-001] Aether narrowing warning: this parameter is Int, but the value passed is an element of a Real array
+!_warn_pass.aether:36:
+!_warn_pass.aether:37:
+!_warn_pass.aether:38:

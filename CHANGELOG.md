@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-1
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that were refused now run, and a warning comes in more places; `1.01`
+has the fault.
+
+- **A call that stands alone takes every argument the same call takes where its value is used.** `put(t[i]);`,
+  `put(split(t, ",")[0]);`, `num(max(n, 1));` and `dec(parse_float(t));` were refused with no code ("expects type UNICODESTRING but
+  got POINTER"), and a Real for an Int parameter got the NARROW-001 warning and was refused as well (a model tester;
+  `tests/fx/lower/call_statement_arguments_pass`).
+- **NARROW-001 sees the types of elements, fields, tuple slots, map values and builtins**: `let n: Int = ys[0];` on a
+  `Real[]` was cut with no warning. `Int / Int` stays quiet (`tests/fx/diag/narrow_typed_values_warn_pass`).
+
 ## 2026-12-02-52
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.

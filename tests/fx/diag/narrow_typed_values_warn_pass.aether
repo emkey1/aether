@@ -1,0 +1,45 @@
+// A Real whose type only the typed pass knows, cut to an Int with no warning
+// until 2026-12-03: an element of a Real[], a Real field, a Real tuple slot, a
+// Real map value, and builtins of them. Int / Int stays quiet, as documented,
+// and so do the conversions.
+type P { w: Real; n: Int; }
+fn pair() -> (Real, Int) { ret (2.5, 1); }
+fn reals() -> Real[] { ret [1.5, 2.5]; }
+fn take(n: Int) -> Int { ret n; }
+fn say(n: Int) -> Void { fx { println(n); } }
+fn size(p: P) -> Int {
+    ret p.w;                                      // field
+}
+
+fn main() -> Void {
+    let ys: Real[] = [0.5, 3.75];
+    let m: Map[Text, Real] = {"a": 1.5};
+    let p: P = new P { w: 6.5, n: 1 };
+    let q: (Real, Int) = pair();
+    let x: Real = 2.5;
+    let a: Int = ys[1];                           // element
+    let b: Int = p.w;                             // field
+    let c: Int = q.0;                             // tuple slot
+    let d: Int = m["a"];                          // map value
+    let e: Int = get(m, "z", 4.5);                // map value
+    let f: Int = max(x, 1.0);                     // Real value inside max
+    let g: Int = round_to(x, 1);                  // builtin
+    let h: Int = sum(ys) + 1;                     // builtin in a sum
+    let i: Int = if b > 1 { p.w } else { 1.0 };   // if-expression
+    a = -ys[1];                                   // element
+    a += p.w;                                     // field
+    p.n = abs(ys[0]);                             // element, into a field
+    p.n += ys[1];                                 // element, into a field
+    let xs: Int[] = [1];
+    xs[0] = reals()[1];                           // element of a call
+    xs = xs + [p.w];                              // the new element
+    let quiet: Int = 7 / 2 + int(p.w) + round(ys[1]) + trunc(x) + floor(ys[1]) + max(b, 1);
+    quiet = p.n / 2;
+    quiet = abs(b / 2);
+    fx {
+        println(a, " ", b, " ", c, " ", d, " ", e, " ", f, " ", g, " ", h, " ", i);
+        println(p.n, " ", xs[0], " ", xs[1], " ", quiet, " ", size(p));
+        println(take(ys[1]), " ", take(p.w));     // element and field, as arguments
+        say(reals()[1]);                          // element of a call
+    }
+}

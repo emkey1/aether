@@ -24,6 +24,8 @@ void aetherSemanticReportCoded(const char *code, const char *kind, int line,
 /* NARROW-001's test: why `node` is provably Real ("a Real literal", ...), or
  * NULL when it is not (Int / Int, min/max/clamp/abs and the untyped stay quiet). */
 const char *aetherNarrowingRealReason(const AST *node);
+/* The target of a narrowing as the program wrote it (a compiler temp by its role). */
+void aetherNarrowingTargetName(const char *name, char *buf, size_t n);
 /* The file name diagnostics are reported under, swapped while a walk visits
  * an imported module (unlike aetherSemanticSetSourcePath, it leaves rea's
  * import state alone). Returns the previous one. */

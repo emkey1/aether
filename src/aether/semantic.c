@@ -4424,8 +4424,8 @@ static void aetherValidateModuleEffects(const AST *root) {
  *     annotation is reliable here -- it comes from the signature),
  *   - a variable declared Real,
  *   - an arithmetic expression with a Real operand by these same rules.
- * Anything else is left alone, which is why Int / Int and min/max/clamp/abs
- * stay quiet.
+ * Anything else is left alone here, which is why Int / Int and min/max/clamp/abs
+ * stay quiet; types.c (typedRealReason) adds the values only the typed pass knows.
  */
 static const char *const kAetherAlwaysRealBuiltins[] = {
     "sqrt", "pow", "power", "exp", "ln", "log10",
@@ -4538,7 +4538,7 @@ const char *aetherNarrowingRealReason(const AST *node) {
 /* The target as the program wrote it. A `ret` in a function with a @post is
  * staged into `__aether_post_N`, and `xs = xs + [v]` into `__aether_app_N`, and
  * the warning named those temps (a mixed-type battery, 2026-12-02). */
-static void aetherNarrowingTargetName(const char *name, char *buf, size_t n) {
+void aetherNarrowingTargetName(const char *name, char *buf, size_t n) {
     if (!name) {
         snprintf(buf, n, "the assignment target");
     } else if (strncmp(name, "__aether_post", 13) == 0 || strncmp(name, "__aether_ret", 12) == 0) {

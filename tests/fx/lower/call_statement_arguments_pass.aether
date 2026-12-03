@@ -1,0 +1,65 @@
+// A call that stands alone as a statement takes every argument the same call
+// takes where its value is used. A character of a Text ("expects type
+// UNICODESTRING but got POINTER"), an element of a call or a literal, a max,
+// min or clamp of Ints ("expects type INT64 but got REAL") and parse_float
+// ("expects type REAL but got VOID") were refused there (found by a tester,
+// 2026-12-03).
+type At {
+    x: Int;
+    name: Text;
+    fn go(c: Text, n: Int) -> Void { self.x = self.x + n; self.name = self.name + c; }
+}
+fn put(t: Text) -> Void { fx { println("text ", t); } }
+fn num(n: Int) -> Int { fx { println("int ", n); } ret n; }
+fn dec(x: Real) -> Void { fx { println("real ", x); } }
+fn yes(b: Bool) -> Void { fx { println("bool ", b); } }
+fn row(xs: Int[]) -> Void { fx { println("row ", length(xs)); } }
+fn mv(a: At, c: Text, n: Int) -> Void { a.x = a.x + n; a.name = a.name + c; }
+fn texts() -> Text[] { ret ["té", "u"]; }
+fn ints() -> Int[] { ret [4, 5]; }
+fn reals() -> Real[] { ret [1.5]; }
+fn bools() -> Bool[] { ret [true]; }
+fn pair() -> (Int, Text) { ret (7, "xy"); }
+fn rows() -> Int[][] { ret [[1, 2], [3]]; }
+
+fn main() -> Void {
+    let t: Text = "héz";
+    let ts: Text[] = ["ab", "cd"];
+    let n: Int = 3;
+    let b: Bool = n > 2;
+    let p: (Int, Text) = pair();
+    let a: At = new At { x: 0, name: "é" };
+    fx {
+        let i: Int = 0;
+        while i < length(t) {
+            put(t[i]);
+            mv(a, t[i], max(i, 1));
+            a.go(t[i], min(i, 1));
+            i = i + 1;
+        }
+        println(a.x, " ", a.name);
+        put((t[0]));
+        put(ts[1][0]);
+        put(a.name[0]);
+        put(p.1[1]);
+        put(texts()[0]);
+        put(upper(t)[1]);
+        put("abc"[2]);
+        put(split("a-b", "-")[1]);
+        put(if b { t[0] } else { t[1] });
+        put(if b { "q" } else { t[1] });
+        num(max(n, 5));
+        num(min(max(n, 5), length(t)));
+        num(clamp(n, 0, 2));
+        num(max(ints()[1], 1));
+        num(ints()[0]);
+        num([8, 9][1]);
+        num(if b { max(n, 9) } else { 1 });
+        dec(parse_float("2.25"));
+        dec(reals()[0]);
+        dec(max(n, 1));
+        yes(bools()[0]);
+        row(rows()[1]);
+        row([[1, 2, 3]][0]);
+    }
+}

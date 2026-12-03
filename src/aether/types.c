@@ -1440,6 +1440,9 @@ static void walkStmt(Walker *w, AST *s) {
                 }
                 walkExpr(w, s->left->left, useOf(AETHER_USE_OTHER));
             }
+            /* `n += x`: the value is a sink too (NARROW-001 judges it). */
+            if (op != TOKEN_ASSIGN && lt.kind != AETHER_T_UNKNOWN)
+                emitSink(w, s, s->right, sinkUse(lt, "compound"));
             if (op == TOKEN_ASSIGN && lt.kind != AETHER_T_UNKNOWN)
                 walkValue(w, s, s->right, sinkUse(lt, "assign"));
             else if (op == TOKEN_ASSIGN)
@@ -1757,36 +1760,121 @@ static int isTupleSlotAssign(const AST *site) {
            !strncmp(base->token->value, "__aether_retobj_", 16);
 }
 
+/* NARROW-001's test with the typed pass behind it: an element of a Real[], a Real
+ * field or tuple slot, a Real map value, round_to(x, 1), sum(reals) and
+ * max(x, y) of Reals were truncated in an Int place with no warning, because
+ * aetherNarrowingRealReason reads no types (the tester's round 178, 2026-12-03). A
+ * division of two Ints stays quiet, alone and inside a sum, as it does there. */
+static const char *typedRealReason(const AST *e, const AetherTypeEnv *env, int depth) {
+    if (!e || depth > 6) return NULL;
+    const char *r = aetherNarrowingRealReason(e);
+    if (r) return r;
+    int real = aetherTypeOf(e, env).kind == AETHER_T_REAL;
+    switch (e->type) {
+        case AST_VARIABLE:
+            return real ? "a Real value" : NULL;
+        case AST_ARRAY_ACCESS:
+            return real ? "an element of a Real array" : NULL;
+        case AST_FIELD_ACCESS: {
+            if (!real) return NULL;
+            const char *f = e->token ? e->token->value : NULL;
+            return f && strncmp(f, "item", 4) == 0 && f[4] >= '0' && f[4] <= '9'
+                       ? "a Real tuple slot" : "a Real field";
+        }
+        case AST_UNARY_OP:
+            return typedRealReason(e->left, env, depth + 1);
+        case AST_BINARY_OP: {
+            TokenType tt = e->token ? e->token->type : TOKEN_UNKNOWN;
+            if (!real || (tt != TOKEN_PLUS && tt != TOKEN_MINUS && tt != TOKEN_MUL && tt != TOKEN_SLASH))
+                return NULL;
+            r = typedRealReason(e->left, env, depth + 1);
+            return r ? r : typedRealReason(e->right, env, depth + 1);
+        }
+        case AST_TERNARY:
+            return typedRealReason(e->right, env, depth + 1) || typedRealReason(e->extra, env, depth + 1)
+                       ? "an if-expression with a Real branch" : NULL;
+        case AST_PROCEDURE_CALL: {
+            const char *name = callName(e);
+            if (!name) return NULL;
+            if (!lookupCallee(e, env) &&
+                (!strcasecmp(name, "min") || !strcasecmp(name, "max") || !strcasecmp(name, "clamp") ||
+                 !strcasecmp(name, "abs") || !strcasecmp(name, "sqr"))) {
+                for (int i = 0; i < e->child_count; i++)
+                    if ((r = typedRealReason(e->children[i], env, depth + 1))) return r;
+                return NULL;
+            }
+            if (!real) return NULL;
+            if (!strncmp(name, "aether_map_get", 14)) return "a Real map value";
+            return lookupCallee(e, env) ? "a function declared to return Real" : "a Real-returning builtin";
+        }
+        default:
+            return NULL;
+    }
+}
+
+/* The declared name a `let`, a `const` or an assignment to a variable writes. */
+static const char *sinkVariableName(const AST *site) {
+    if (!site) return NULL;
+    if (site->type == AST_CONST_DECL) return site->token ? site->token->value : NULL;
+    if (site->type == AST_ASSIGN)
+        return site->left && site->left->type == AST_VARIABLE && site->left->token ? site->left->token->value
+                                                                                   : NULL;
+    if (site->type == AST_VAR_DECL)
+        for (int i = 0; i < site->child_count; i++) {
+            const AST *v = site->children[i];
+            if (v && v->type == AST_VARIABLE && v->token && v->token->value) return v->token->value;
+        }
+    return NULL;
+}
+
 /* NARROW-001 (warning) at the sinks semantic.c's walker cannot see: a Real
  * passed to an Int parameter, returned from an Int function, given to an Int
  * field, element or map value. Each truncated in silence, while `let n: Int =
  * 3.7;` and `n = 3.7;` warned (a model tester's fourteenth round, 2026-12-01:
  * `f(2.5)` passed 2, `ret 2.5` returned 2, `new Pt { x: 2.5 }` stored 2). The
- * `let` and `const` sinks, and an assignment to a plain variable, stay with
- * aetherWalkNarrowing; an assignment to an element or a field is judged here. */
+ * `let` and `const` sinks, and an assignment to a plain variable, are
+ * aetherWalkNarrowing's where the value needs no types; the rest is judged here. */
 static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
                               const AetherUse *use, const AetherTypeEnv *env) {
     const char *label = use->sinkLabel;
     if (!label || use->want.kind != AETHER_T_INT) return;
     const char *target;
+    if (!strcmp(label, "let") || !strcmp(label, "const") ||
+        ((!strcmp(label, "assign") || !strcmp(label, "compound")) && site &&
+         site->type == AST_ASSIGN && site->left && site->left->type == AST_VARIABLE)) {
+        /* aetherWalkNarrowing has warned where it needs no types. */
+        if (aetherNarrowingRealReason(value)) return;
+        const char *why = typedRealReason(value, env, 0);
+        if (!why) return;
+        char name[96], text[288];
+        aetherNarrowingTargetName(sinkVariableName(site), name, sizeof(name));
+        snprintf(text, sizeof(text),
+                 "%s is Int, but the value assigned is %s; the fractional part is discarded "
+                 "silently. Write int(...) if the truncation is intended.",
+                 name, why);
+        int at = nodeLine(value);
+        aetherSemanticReportCoded("NARROW-001", "narrowing", at > 0 ? at : 1, text, 0);
+        return;
+    }
     if (!strcmp(label, "arg")) target = "this parameter is Int, but the value passed";
     else if (!strcmp(label, "ret")) target = "the function returns Int, but this value";
     else if (!strcmp(label, "field-init") || !strcmp(label, "field-default"))
         target = "this field is Int, but its value";
     else if (!strcmp(label, "assign") && isTupleSlotAssign(site))
         target = "this tuple slot is Int, but this value";
-    else if (!strcmp(label, "assign") && site && site->type == AST_ASSIGN && site->left &&
-             site->left->type != AST_VARIABLE)
+    else if ((!strcmp(label, "assign") || !strcmp(label, "compound")) && site &&
+             site->type == AST_ASSIGN && site->left && site->left->type != AST_VARIABLE)
         target = "the assignment target is Int, but this value";
     else if (!strcmp(label, "element")) target = "the array's elements are Int, but this value";
     else if (!strcmp(label, "map-value") || !strcmp(label, "map-literal") ||
              !strcmp(label, "map-default"))
         target = "the map's values are Int, but this value";
     else return;
-    (void)env;
-    /* NARROW-001's own test (semantic.c), so Int / Int stays quiet here as it
-     * does in a `let` (the D4 experiment owns `/` in an Int position). */
-    const char *reason = aetherNarrowingRealReason(value);
+    /* Int / Int stays quiet here as it does in a `let` (the D4 experiment owns
+     * `/` in an Int position). A map is judged by the untyped test only: there it
+     * is an error, and a program that ran keeps running (D75). */
+    const char *reason = strncmp(label, "map-", 4) ? typedRealReason(value, env, 0)
+                                                   : aetherNarrowingRealReason(value);
     if (!reason) return;
     char detail[384];
     if (!strncmp(label, "map-", 4)) {

@@ -5873,3 +5873,391 @@ random texts. No finding.
 
 On `f8f8e78` (`2026-12-02-51`), source only and at most twelve lines. A list of records changed through a map into a new list: right as
 sent, and the same as Python on 100 random lists, the old list unchanged. No finding.
+
+## The same tester's hundred and fifteenth round — 2026-12-02
+
+On `f8f8e78` (`2026-12-02-51`), source only. Game of Life on a grid that wraps round. The tester reported its own program as wrong from the
+second step on; it is right as sent, and the same as Python on 121 grids over one to four steps. What it expected was wrong: a blinker on a
+wrapped 3 by 3 grid fills every cell, in Python too. No finding.
+
+## The same tester's hundred and sixteenth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only and at most twelve lines. Times of day read, written and subtracted: right as sent, and the same
+as Python on 600 random texts, half of them with one character changed, and 600 random numbers. No finding.
+
+## The same tester's hundred and seventeenth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A shopping list in a Map, changed by lines of Text: right as sent, and the same as Python on
+150 random lists of lines. The request asked for a Map parameter whose changes the caller sees; the tester returned the Map instead, since
+a Map is a value (ARR-001). The request was wrong, not the language. No finding.
+
+## The same tester's hundred and eighteenth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Roman numerals written and read: the source runs, and it agrees with Python on every number from
+-5 to 4005 and on 1,500 random texts, 666 of them right numerals. No finding.
+
+## The same tester's hundred and nineteenth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Four jobs in a `par` block, each with its own record, one of them with an empty list: one result
+in 60 runs, and the same as Python on 60 random lists and cuts. No finding.
+
+## The same tester's hundred and twentieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A table with columns as wide as their widest cell. Aether prints what the source says on 120
+random tables. The source itself leaves out missing cells, which were to count as empty: 77 of the 120 differ from what was asked. No Aether
+finding.
+
+## The same tester's hundred and twenty-first round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Sparse polynomials in a `Map[Text, Int]`, added, multiplied, evaluated and written as Text: right as
+sent, and the same as Python on 200 random pairs, the inputs unchanged. No finding.
+
+## The same tester's hundred and twenty-second round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Lines written to a file, read back with `try_read_lines` and counted: right as sent, and the same
+as Python on 150 random lists, the files byte for byte. No finding in it. Files that are not clean UTF-8 text, tried here, gave the next two.
+
+### Reading a file that holds a NUL byte cuts the text there — *open, an owner question*
+
+`read_file` and `try_read_file` of `a NUL b` give `"a"`, and `read_lines` cuts that line; the checked forms say `true`. Writing the text
+back loses the rest of the file. `1.01` does the same. `mstream_text` had this fault and became a coded stop in `2026-12-01-3`. A stop here
+(`false` from the checked forms) would change programs that run, so it needs a decision row.
+
+### A file with bytes that are not UTF-8 prints other characters — *open, an owner question*
+
+`read_file` keeps the bytes (written back, the file is the same), but `println` shows them as characters of an old code page: `0xE9` prints as
+a Greek capital theta and `0xFF` as a no-break space. `t[i]` at such a byte stops with "Failed to decode UnicodeString character", which has no
+code and no hint. `1.01` does the same. The message can be coded at any time; what `println` should show needs a decision.
+
+## The same tester's hundred and twenty-third round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A bowling score with checks. Aether gives what the source says on 600 random games. The source
+does not check the pins of the tenth frame, so it accepts 17 of the 600 that the rules refuse. No Aether finding.
+
+## The same tester's hundred and twenty-fourth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Numbers written and read in bases 2 to 36: right as sent, and the same as Python on 600 numbers,
+the largest Ints among them, and 600 random texts. On the way it met TUP-001 twice (a list of tuples, `.0` on a call) and did what the
+messages say. No finding.
+
+## The same tester's hundred and twenty-fifth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A graph in a `Map[Text, Text[]]`: what can be reached, whether there is a cycle, and an order.
+Right as sent, and the same as Python on 200 random graphs, 37 of them with a cycle, the graphs unchanged. No finding.
+
+## The same tester's hundred and twenty-sixth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Records inside records in a list, copied in full, changed and compared: right as sent, and the same
+as Python on 150 random shops, the first shop unchanged each time. No finding.
+
+## The same tester's hundred and twenty-seventh round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. CSV lines with quotes, read, written and read again: right as sent, and the same as Python on 1,000
+random lines, 639 of them good. No finding.
+
+## The same tester's hundred and twenty-eighth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Nested functions: one that reads the outer parameters, one that calls itself, and two with the same
+name in different functions. Right as sent. Of 200 random programs here, whose nested functions read outer parameters, variables that change
+later and lists, 127 ran, all the same as Python; FUNC-001 refused the 73 that nest two deep, with a clear hint. No finding.
+
+## The same tester's hundred and twenty-ninth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A match with `?` and `*`, and every place of one Text in another: right as sent, and the same as
+Python on 1,000 random patterns, 381 of them matching, and 1,000 random searches with `é` and emoji. No finding.
+
+## The same tester's hundred and thirtieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Fractions in lowest terms, with the four operations, a comparison and a Text form: right as sent, and
+the same as Python on 1,000 random pairs. No finding.
+
+## The same tester's hundred and thirty-first round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A Sudoku checker, and the digits that may still go in a cell: right as sent, and the same as Python
+on 300 grids (34 solved, 110 with a clash, 112 open, 44 of a bad form). No finding.
+
+## The same tester's hundred and thirty-second round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A machine with four registers, jumps, bad lines and a step limit: right as sent, and the same as
+Python on 400 random machine programs (182 stopped at the limit, 144 done, 74 with a bad line). No finding.
+
+## The same tester's hundred and thirty-third round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Cents shared by weights so that the parts add up exactly: right as sent, and the same as Python on
+1,000 random splits, 229 of them with no parts. No finding.
+
+## The same tester's hundred and thirty-fourth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Texts written to a memory stream with their lengths, and read back. Aether gives what the source says
+on 500 random lists and 1,000 random texts. The source takes an empty length as 0, so it accepts 20 texts that were to be refused. No Aether
+finding.
+
+## The same tester's hundred and thirty-fifth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. The fewest coins for an amount, and the number of ways to make it: right as sent, and the same as
+Python on 500 random amounts and coin lists, 315 of which cannot be made. No finding.
+
+## The same tester's hundred and thirty-sixth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Dates as day numbers. The source does not compile (TYPE-001 on `loop i in [0,1,2,3,5,6,8,9]`), though
+the tester wrote that it had run. With that line bound to a typed `let`, Aether gives what the source says, and the source's arithmetic is
+wrong (it leaves out the 365 days of a year). A right version, written here, agrees with Python on 3,000 dates and broken dates. No Aether
+finding. How often models loop over a list literal: 64 of 56,366 archived attempts (48 programs), 36 of them stopped by this message. The
+refusal follows the inference policy, so accepting it would be the owner's call.
+
+## The same tester's hundred and thirty-seventh round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only and at most ten lines. The second largest value of a list, and its zeros moved to the end: right as
+sent, and the same as Python on 1,000 random lists, 188 of them with fewer than two values. No finding.
+
+## The same tester's hundred and thirty-eighth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Anagrams, Texts that read the same both ways, and groups of anagrams: right as sent, and the same as
+Python on 1,000 random pairs, 1,000 random texts and 200 lists, with `é`, `É`, emoji and Chinese. No finding.
+
+## The same tester's hundred and thirty-ninth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Primes by a sieve, and prime factors with a Text form: right as sent, and the same as Python on every
+limit from -3 to 300, a limit of 5,000, and 600 numbers factored. No finding.
+
+## The same tester's hundred and fortieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A ring buffer as a record with methods, its list never longer than the capacity: right as sent, and
+the same as Python on 300 random runs of adds and takes with capacities 1 to 6. No finding.
+
+## The same tester's hundred and forty-first round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A template filled from a Map, with `{{` and `}}`: right as sent, and the same as Python on 1,000
+random texts, 665 of them good. No finding.
+
+## The same tester's hundred and forty-second round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Intervals: the shared part, whether two touch, and what is left when one is taken away. Right as sent,
+and Aether gives what the source says on 1,000 random pairs. The source lets an empty interval touch another (72 pairs); the request did not say
+what an empty one does. No Aether finding.
+
+## The same tester's hundred and forty-third round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A calculator as a record with methods that call each other: right as sent, and the same as Python on
+1,500 random expressions (1,065 right, 388 bad, 47 with a divide by zero). No finding.
+
+## The same tester's hundred and forty-fourth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A merge sort of records by two fields, a check of the order, and a search by halving: right as sent, and
+the same as Python on 300 random lists, the lists unchanged. The source's own `fn ord` hides the builtin with no trouble. No finding.
+
+## The same tester's hundred and forty-fifth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A guessing game by halving, and the most guesses any secret needs: right as sent, and the same as
+Python on 600 random games, 358 of them refused for their bounds. No finding.
+
+## The same tester's hundred and forty-sixth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Words split out of a Text, counted and sorted, and the longest one: right as sent, and the same as Python
+on 500 random texts with 1,749 words. No finding.
+
+## The same tester's hundred and forty-seventh round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Bits written, counted, turned off and read back with `&`, `|`, `<<` and `>>`: right as sent, and the same
+as Python on 1,000 numbers, the largest Ints among them, and 1,000 random texts, 495 of them good. No finding.
+
+## The same tester's hundred and forty-eighth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Contracts on two functions and on a method, with a quantifier and `self`: right as sent; its three broken
+calls stop with CON-001, the method's hint naming the record too; seven bodies broken on purpose all fail their `@post`; 400 random calls,
+133 of them against a rule, behave as they should. No finding.
+
+## The same tester's hundred and forty-ninth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Matrices of Reals: products, transposes and determinants. Right as sent, and the same as Python, to the
+last bit of each determinant, on 300 random matrices; the inputs unchanged. No finding.
+
+## The same tester's hundred and fiftieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A Text with undo and redo, as a record with methods: right as sent, and the same as Python on 300 random
+editing sessions. No finding.
+
+## The same tester's hundred and fifty-first round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Seats booked and freed in a hall with rows of different lengths, as a record with methods: right as sent,
+and the same as Python on 300 random halls. No finding.
+
+## The same tester's hundred and fifty-second round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Texts set in columns that run down first: right as sent, and the same as Python on 300 random lists with
+`é`, emoji and Chinese. The source has `else { ""; }` in an if-expression, which is accepted and gives the same lines as without the `;`. No
+finding.
+
+## The same tester's hundred and fifty-third round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Moving averages, the largest drop and the longest rise in a list of Reals: right as sent, and the same
+as Python on 300 random lists, 158 of them with no averages, the lists unchanged. No finding.
+
+## The same tester's hundred and fifty-fourth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. An instant run-off count. Right on its own ballots, and Aether gives what the source says on 400 random
+elections, 157 of which need more than one round. The source counts by all names and races by the names still in, so after the first name is
+out the votes go to the wrong names: 82 of the 400 are decided otherwise than asked. No Aether finding.
+
+## The same tester's hundred and fifty-fifth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Version Texts read, compared and sorted: right as sent, and the same as Python on 1,000 random pairs, 268 of
+them with a bad Text, and 200 random lists, the lists unchanged. No finding.
+
+## The same tester's hundred and fifty-sixth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Paths cleaned and joined, and the extension of the last part: right as sent, and the same as Python on 500
+random paths, 500 joins and 500 names. No finding.
+
+## The same tester's hundred and fifty-seventh round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Sets of Texts in a record with a `Map[Text, Bool]`: right as sent, and the same as Python on 300 random pairs,
+76 of them equal, both sets unchanged by every operation. No finding.
+
+## The same tester's hundred and fifty-eighth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A lift that keeps its direction while there is a stop further that way: right as sent, and the same as
+Python on 300 random trips. No finding.
+
+## The same tester's hundred and fifty-ninth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A spreadsheet of Ints with sums, missing cells, Texts and cells that need each other. Right on its own
+sheet, and Aether gives what the source says on 300 random sheets (1,506 cells). The source works a sum out from the left, so a bad sum whose
+first cell is a loop is `loop` and not `text` (13 cells). No Aether finding.
+
+## The same tester's hundred and sixtieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Morse code written and read back: right as sent, and the same as Python on 500 random texts, 408 of which
+can be written, and 500 random messages, 417 of which can be read. No finding.
+
+## The same tester's hundred and sixty-first round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Tic-tac-toe. Its judge of a board is right on all 19,683 boards. Aether gives the best square that the
+source says on 400 open boards. The source passes the opponent's best value up without changing its sign, so 167 of the 400 squares (and
+one of its own ten) are not the best. The search from the empty board takes 13 seconds. No Aether finding.
+
+## The same tester's hundred and sixty-second round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A till with free items and a discount: right as sent, and the same as Python on 400 random lists, 206 of them
+with a discount, the lists unchanged. The request did not say which items are free when one name has several prices; the source takes the
+lowest price for each (another reading gives another total on 80 lists). No finding.
+
+## The same tester's hundred and sixty-third round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Numbers written as English words and read back: right as sent, and the same as Python on every number
+from -2 to 20,000, 3,000 larger ones and 1,000 texts, 534 of them right. Its `main` does not print the reading of the numbers. No finding.
+
+## The same tester's hundred and sixty-fourth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A maze checked, its unreachable squares counted and the reachable ones marked: right as sent, and the same
+as Python on 300 random mazes (174 open, 66 closed, 60 bad), the mazes unchanged. No finding.
+
+## The same tester's hundred and sixty-fifth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Tasks with needs, and the day each can start. The source stops on its own seventh list with
+AETH-RUNTIME-MAP-KEY, which names the key and says `has` or `get`; the tester wrote that it had run to the end. Its start days are also never
+brought up to date after the first pass. A right version, written here, agrees with Python on 400 random plans (72 with a loop). No Aether
+finding.
+
+## The same tester's hundred and sixty-sixth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only and at most ten lines. A list turned round by k places, and the place of its smallest value: right as sent,
+and the same as Python on 1,000 random lists, with k up to 2^62 either way, the lists unchanged. No finding.
+
+## The same tester's hundred and sixty-seventh round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. Colours read, written, mixed and judged light or not: right as sent, and the same as Python on 1,000 random
+texts, 382 of them good, and 1,000 random mixes. No finding.
+
+## The same tester's hundred and sixty-eighth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A library that lends books and takes them back, as records with methods: right as sent, and the same as
+Python on 300 random libraries. No finding.
+
+## The same tester's hundred and sixty-ninth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A histogram with text bars, negative bins and empty ones: right as sent, and the same as Python on 300
+random lists, the lists unchanged. It reported SYN-001 "Expected ':' after field name" on `new B { s: b, c: c }`. Seven forms of a field set
+from a variable of the same name run here; the message comes for the short form `{ s, c }` and for `c = c`, with a hint that gives the fix. No
+finding.
+
+## The same tester's hundred and seventieth round — 2026-12-02
+
+On `22cfd12` (`2026-12-02-52`), source only. A gift exchange made as a `Map[Text, Text]` and checked: right as sent, and the same as Python on 300 random
+lists, 43 of them with a name twice, and 600 random plans, 280 of them right. No finding.
+
+## The same tester's hundred and seventy-first round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. Texts set in a frame and read back: right as sent, and the same as Python on 400 random lists and 600 random
+frames, 277 of them right. The source's own `fn trim` hides the builtin with no trouble. No finding.
+
+## The same tester's hundred and seventy-second round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. A traffic light moved on by seconds, large numbers too: right as sent, and the same as Python on 300
+random lights, with steps up to 10^15. No finding.
+
+## The same tester's hundred and seventy-third round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. Poker hands: right as sent, and the same as Python on 2,000 random hands of all ten kinds. The source reads
+`ds[2]` or `ds[3]` past the end for a hand of 2s, 3s and 4s only (`2 2 3 3 3`): Aether stops there with ARR-003 and the valid indices, on 680 of the
+2,598,960 hands. No Aether finding.
+
+## The same tester's hundred and seventy-fourth round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. Temperatures converted, read and averaged: right as sent, and the same as Python on 500 conversions (the
+Reals exactly), 500 readings and 200 averages. No finding.
+
+## The same tester's hundred and seventy-fifth round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. A playlist split into parts of at most a given length: right as sent, and the same as Python on 400 random
+playlists, 226 of them with more than one part, the lists unchanged. No finding.
+
+## The same tester's hundred and seventy-sixth round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. Words one step away from a word, the best of them, and a Text put right: right as sent, and the same as
+Python on 600 random words, 419 of them with one near, and 300 random texts, the lists unchanged. No finding.
+
+## The same tester's hundred and seventy-seventh round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. A parking garage as a record with methods: right as sent, and Aether gives what the source says on 300 random
+garages (2,754 calls). The source's printing drops free places at the start of the line (397 lines); the calls themselves are right. On the way it
+met NAME-001 for a method `park` on a type `Park` and did what the message says. No Aether finding.
+
+## The same tester's hundred and seventy-eighth round — 2026-12-03
+
+On `22cfd12` (`2026-12-02-52`), source only. Steps on a map read from a Text: right as sent, and the same as Python on 1,000 random texts, 435 of them
+right. The tester's first draft was refused, and it was Aether's fault:
+
+### A call that stands alone refused arguments it takes elsewhere — *fixed 2026-12-03-1*
+
+`mv(a, t[i], n);` was "Compiler Error: argument 2 to 'mv' expects type UNICODESTRING but got POINTER", with no code, and the whole program did
+not compile; `let ok = mv(a, t[i], n);` and `if mv(a, t[i], n) { ... }` ran. A survey of 148 arguments and 12 places found a family, on `1.01` too:
+
+- a character of a Text, `t[i]`, `(t[0])`, `r.name[0]`, `ts[0][0]`, or an if-expression of them;
+- an element of a call's result or a literal, `split(t, ",")[0]`, `[4, 5][1]`, `rows()[0]`;
+- `max`, `min` and `clamp` of Ints ("expects type INT64 but got REAL");
+- `parse_float(t)` ("expects type REAL but got VOID");
+- a Real for an Int parameter, which the spec says is a warning and never an error: the program got the NARROW-001 warning and was refused
+  with no code.
+
+The engine checks a statement call's arguments against annotations that say nothing about these. The front end has judged them already, and it
+judges all 993 wrong arguments tried (TYPE-001, NARROW-001) in both places. All 1,776 calls now do what the same call does where its value is
+used (`tests/fx/lower/call_statement_arguments_pass`).
+
+### NARROW-001 missed the values only the typed pass knows — *fixed 2026-12-03-1*
+
+Found beside it. `let n: Int = ys[0];` (a `Real[]`), a Real field, a Real tuple slot, a Real map value, `round_to(x, 1)`, `sum(ys)`, `max(x, y)`,
+`abs(x)` and sums of these were cut to an Int with no warning, in a `let`, an assignment, an argument, a `ret`, a field and an element. Each gets
+the warning a Real literal gets. `Int / Int` stays quiet, as before (an open decision). Of the 886 archived model programs with a Real or a
+division that compile, none gets a new warning (`tests/fx/diag/narrow_typed_values_warn_pass`).
+
+### Two Real-into-Int places keep the Real — *open, the owner decides*
+
+- A `Map[Text, Int]` given one of those values holds it: `m["a"] = r.x;` stores 2.5, as a value, in a map literal and as a default. A Real
+  literal or variable there is TYPE-001. Refusing the rest would refuse programs that run on `1.0` (D75).
+- `par { f(r.x); g(); }`: an Int parameter of a `par` branch holds 2.5, with the warning or without it, where every other call cuts it to 2.
+
+### Two more, not taken
+
+- `texts()[0][0]`, a character of an element of a call's result, stops with INDEX-NOT-ARRAY; `let ts = texts(); ts[0][0]` is right.
+- `par { f(xs[0..1]); g(); }` is PAR-002, "only direct call statements", for the slice; a name for the slice is right.
