@@ -1,0 +1,17 @@
+// `const MAX` made max(a, b) "identifier 'max' not in scope" (names that differ by
+// case only, a survey beside a model tester's round, 2026-12-03).
+const MAX: Int = 5;
+const LENGTH: Int = 2;
+type Rec { SUM: Int; }
+fn clip(MIN: Int, v: Int) -> Int { ret max(MIN, min(v, MAX)); }
+fn main() -> Void {
+    let ABS: Int = -4;
+    let Round: Real = 2.6;
+    let r: Rec = new Rec { SUM: 9 };
+    let xs: Int[] = [3, 1];
+    fx {
+        println(max(MAX, 7), " ", min(MAX, 7), " ", clip(1, 9), " ", abs(ABS), " ", round(Round));
+        println(length(xs) + LENGTH, " ", sum(xs) + r.SUM, " ", sorted(xs)[0]);
+        loop COUNT in 0..2 { println(count("banana", "a") + COUNT); }
+    }
+}

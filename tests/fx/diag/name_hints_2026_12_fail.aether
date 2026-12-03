@@ -1,0 +1,9 @@
+// Names that archived model programs use and that had no hint (2026-12-03).
+fn main() -> Void {
+    let s: Text = "abc";
+    let a: Int = ord_at(s, 0);
+    let b: Text = pad_right(s, 9);
+    let c: Bool = toon_has(s, "k");
+    let d: Int[] = unique([1, 1]);
+    fx { println(a, b, c, d[0]); }
+}

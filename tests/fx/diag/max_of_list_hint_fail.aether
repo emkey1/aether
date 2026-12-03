@@ -1,0 +1,5 @@
+// max(xs) and max(a, b, c) had no hint (a count over archived programs, 2026-12-03).
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    fx { println(max(xs)); println(min(1, 2, 3)); }
+}

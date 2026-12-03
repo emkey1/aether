@@ -1463,7 +1463,8 @@ static void walkStmt(Walker *w, AST *s) {
                 if (w->env.ret.kind != AETHER_T_UNKNOWN && w->env.ret.kind != AETHER_T_VOID)
                     walkValue(w, s, s->left, sinkUse(w->env.ret, "ret"));
                 else
-                    walkExpr(w, s->left, useOf(AETHER_USE_OTHER));
+                    walkExpr(w, s->left, useOf(w->env.ret.kind == AETHER_T_VOID ? AETHER_USE_VOID_RET
+                                                                                : AETHER_USE_OTHER));
             }
             return;
         case AST_IF:
@@ -1545,6 +1546,7 @@ typedef struct {
     int reported;
     int fileLines[32]; /* W4-32: a forward declaration repeats its params */
     int fileLineCount;
+    const AST *voidSaid; /* the last call reported as a value that returns nothing */
 } RuleCtx;
 
 static int nodeLine(const AST *n);
@@ -1683,6 +1685,9 @@ static const char *scalarConversionAdvice(AetherTypeKind want, AetherTypeKind ha
     return "Use a value of the declared type, or fix the declaration.";
 }
 
+static int callIsKnownVoid(const AST *e, const AetherTypeEnv *env);
+static int refusedVoidCall(const AST *e, const AetherTypeEnv *env);
+
 static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, const AetherUse *use,
                              const AetherTypeEnv *env) {
     fixMapLiteralCode(value, use->want);
@@ -1729,6 +1734,11 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
     }
     /* `let n: Int = write_file(p, s);`: there is nothing to convert. */
     if (have.kind == AETHER_T_VOID && value && value->type == AST_PROCEDURE_CALL) {
+        if (c->voidSaid == value) return;
+        /* `sorted(show())`: the argument returns nothing, and the call's own rule says so. */
+        if (!callIsKnownVoid(value, env))
+            for (int i = 0; i < value->child_count; i++)
+                if (refusedVoidCall(value->children[i], env)) return;
         const char *shown = vn ? pscalAetherNameForBuiltin(vn) : NULL;
         if (!shown) shown = vn;
         if (shown && strncasecmp(shown, "aether_", 7) == 0) shown += 7;
@@ -2821,20 +2831,14 @@ int aetherCallIsKnownVoid(const AST *e) {
  * gets TYPE-001 through the sink rule. Only plain value positions are judged:
  * `par` lowers its branch statements into calls whose arguments are the
  * branches' own Void calls, which the walker sees as arguments. */
-static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const AetherTypeEnv *env) {
-    switch (use->kind) {
-        case AETHER_USE_PRINT: case AETHER_USE_COMPARE: case AETHER_USE_MUL:
-        case AETHER_USE_DIV: case AETHER_USE_MOD: case AETHER_USE_INT_DIV:
-        case AETHER_USE_INDEX: case AETHER_USE_RANGE_BOUND: case AETHER_USE_CONDITION:
-            break;
-        default:
-            return 0;
-    }
-    if (!callIsKnownVoid(e, env)) return 0;
+static void reportVoidValue(RuleCtx *c, const AST *e) {
+    if (c->voidSaid == e) return;
+    c->voidSaid = e;
     const char *fname = callName(e);
     /* The name the program wrote, not the engine's (mstreamappendbyte). */
     const char *written = fname ? pscalAetherNameForBuiltin(fname) : NULL;
     if (written) fname = written;
+    else if (fname && strcasecmp(fname, "halt") == 0) fname = "exit";
     else if (fname && strncasecmp(fname, "aether_", 7) == 0) fname += 7;
     char detail[256];
     snprintf(detail, sizeof(detail),
@@ -2842,13 +2846,60 @@ static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const A
              "`%s(...);`.",
              fname ? fname : "this call", fname ? fname : "f");
     ruleReport(c, e, detail);
+}
+
+/* The uses of a value that ruleVoidValue judges by itself. */
+static int voidUseJudged(AetherUseKind k) {
+    switch (k) {
+        case AETHER_USE_PRINT: case AETHER_USE_COMPARE: case AETHER_USE_MUL:
+        case AETHER_USE_DIV: case AETHER_USE_MOD: case AETHER_USE_INT_DIV:
+        case AETHER_USE_INDEX: case AETHER_USE_RANGE_BOUND: case AETHER_USE_CONDITION:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+/* The engine refuses a routine that returns nothing as a value wherever it stands,
+ * but not a method: some programs run with one. */
+static int refusedVoidCall(const AST *e, const AetherTypeEnv *env) {
+    return e && e->type == AST_PROCEDURE_CALL && !e->left && callIsKnownVoid(e, env);
+}
+
+static int ruleVoidValue(RuleCtx *c, const AST *e, const AetherUse *use, const AetherTypeEnv *env) {
+    if (voidUseJudged(use->kind)) {
+        if (!callIsKnownVoid(e, env)) return 0;
+    } else if (use->kind == AETHER_USE_INFERRED || use->kind == AETHER_USE_VOID_RET) {
+        if (!refusedVoidCall(e, env)) return 0;
+    } else {
+        return 0;
+    }
+    reportVoidValue(c, e);
     return 1;
+}
+
+/* The same call as an operand or as a builtin's argument: `1 + show()`, `!show()`,
+ * `abs(show())`, `t[0..show()]` stopped in the backend with "Procedure 'show' cannot
+ * be used as a function.", no code and no hint (a model tester, 2026-12-03). A
+ * thread's call is the child of its own node, so it is never an operand here. */
+static int ruleVoidOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    int said = 0;
+    if (e->type == AST_BINARY_OP || e->type == AST_UNARY_OP) {
+        const AST *side[2] = {e->left, e->type == AST_BINARY_OP ? e->right : NULL};
+        for (int i = 0; i < 2; i++)
+            if (refusedVoidCall(side[i], env)) { reportVoidValue(c, side[i]); said = 1; }
+    } else if (e->type == AST_PROCEDURE_CALL && !e->left && !lookupCallee(e, env)) {
+        for (int i = 0; i < e->child_count; i++)
+            if (refusedVoidCall(e->children[i], env)) { reportVoidValue(c, e->children[i]); said = 1; }
+    }
+    return said;
 }
 
 static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
     realizeLooseLiteral(e, env);
     if (ruleVoidValue(c, e, use, env)) return;
+    if (ruleVoidOperands(c, e, env)) return;
     if (ruleToonCrossing(c, e, env)) return;
     if (ruleMapExpr(c, e, env)) return;
     if (ruleTernaryBranches(c, e, env)) return;

@@ -1,0 +1,11 @@
+:4: [TYPE-001] Aether type error: show returns nothing, so it cannot be used as a value: call it as a statement, `show(...);`.
+:7: [TYPE-001] Aether type error: show returns nothing
+:8: [TYPE-001] Aether type error: show returns nothing
+:9: [TYPE-001] Aether type error: show returns nothing
+:10: [TYPE-001] Aether type error: show returns nothing
+:11: [TYPE-001] Aether type error: show returns nothing
+:12: [TYPE-001] Aether type error: show returns nothing
+=1 :13: [TYPE-001] Aether type error: 
+:14: [TYPE-001] Aether type error: sleep returns nothing
+!sorted returns nothing
+!cannot be used as a function

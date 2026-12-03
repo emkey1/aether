@@ -3889,6 +3889,15 @@ const char *aetherBuiltinDocumentedReturnType(const char *name) {
  * the hint names that function. */
 static void aetherReportBuiltinArityError(const char *display, int line, const char *detail) {
     const char *near = aetherNearFunctionHint(display, 1);
+    if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
+        int isMax = display[1] == 'a';
+        if (strstr(detail, "but 1 was"))
+            near = isMax ? "for the largest value of a list, write `max_of(xs)`."
+                         : "for the smallest value of a list, write `min_of(xs)`.";
+        else if (!strstr(detail, "but 0 were"))
+            near = isMax ? "for three values write `max(max(a, b), c)`, or `max_of(xs)` for a list."
+                         : "for three values write `min(min(a, b), c)`, or `min_of(xs)` for a list.";
+    }
     if (!near) {
         reportAetherErrorCoded("BUILT-002", "builtin", line, detail);
         return;
@@ -5083,6 +5092,7 @@ static bool caseNameIsInternal(const char *name) {
  * fields are neither: FIELD-002 checks them. */
 typedef struct {
     CaseNameSet values; /* lets, params, consts, functions, methods */
+    CaseNameSet funcs;  /* the functions and methods of those */
     CaseNameSet types;
 } CaseDecls;
 
@@ -5113,6 +5123,7 @@ static void caseCollect(CaseDecls *d, const AST *n) {
             if (n->token && n->token->value) {
                 const char *dot = strrchr(n->token->value, '.');
                 caseSetAdd(&d->values, dot ? dot + 1 : n->token->value);
+                caseSetAdd(&d->funcs, dot ? dot + 1 : n->token->value);
             }
             break;
         default:
@@ -5139,6 +5150,17 @@ static void caseCheckName(const CaseNameSet *s, const AST *at, const char *name)
     const char *declared = NULL;
     size_t len = strlen(name);
     if (caseLookup(s, name, len, &declared) == 0) caseReport(at, name, len, declared);
+}
+
+/* `max(a, b)` beside a `const MAX`: a builtin's call, and a variable is not called. A
+ * function that differs by case stays refused, since the engine folds case. */
+static bool caseIsBuiltinCall(const CaseDecls *d, const char *name) {
+    const char *spelled = NULL;
+    for (const char *c = name; *c; c++)
+        if (isupper((unsigned char)*c)) return false;
+    if (caseLookup(&d->funcs, name, strlen(name), &spelled) >= 0) return false;
+    return !aetherBuiltinNameRemoved(name) &&
+           (aetherRuntimeBuiltinAlias(name) != NULL || getVmBuiltinID(name) >= 0);
 }
 
 static void caseCheckRefs(const CaseDecls *d, const AST *n) {
@@ -5170,7 +5192,7 @@ static void caseCheckRefs(const CaseDecls *d, const AST *n) {
                              "called. Write `new %.60s { field: value }`.", name, name, name);
                     reportAetherErrorCoded("SCOPE-001", "scope",
                                            n->token->line > 0 ? n->token->line : 1, detail);
-                } else {
+                } else if (dot || !caseIsBuiltinCall(d, name)) {
                     caseCheckName(&d->values, n, name);
                 }
             }
@@ -5209,6 +5231,7 @@ static void aetherValidateNameCase(const AST *root) {
     free(g_declaredValues.names);
     g_declaredValues = d.values;
     free(d.types.names);
+    free(d.funcs.names);
 }
 
 /* --------------------------------------------------------------------------

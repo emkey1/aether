@@ -59,6 +59,7 @@ typedef enum {
     AETHER_USE_CONDITION,    /* if/while condition                            */
     AETHER_USE_BUILTIN_ARG,  /* argument of a builtin with no known parameter */
     AETHER_USE_CALL_ARG,     /* argument of a user call with unknown params   */
+    AETHER_USE_VOID_RET,     /* `ret e;` in a function that returns nothing   */
     AETHER_USE_OTHER
 } AetherUseKind;
 

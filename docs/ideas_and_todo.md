@@ -6534,3 +6534,50 @@ On `c725035` (`2026-12-03-9`), source only. The Huffman code again, corrected: i
 Two rules are the program's own: 8 for each character where the wording says byte, and ties by a group's first character where it says smallest (78 of 400
 random texts differ; with the first character in the model none do). A report that a call of a function with an `fx` block, as a statement, gives "Cannot
 assign VOID to string" does not reproduce in eight small programs; the failing text is asked for. No Aether finding.
+
+## The same tester's two hundred and eleventh round — 2026-12-03
+
+On `c725035` (`2026-12-03-9`). The message "Cannot assign VOID to string" of round 210 is withdrawn by the tester: it was written from memory. In the search
+for it the tester met a real one: a call that returns nothing, as a value, stops with "Compiler Error: Procedure 'show' cannot be used as a function.", with no
+code and no hint, where other places give TYPE-001.
+
+### A call that returns nothing, used as a value, has no code in many places — *fixed 2026-12-03-11*
+
+Tried in 55 places. A function of the program's own: 24 had no code (`abs(show())`, `1 + show()`, `!show()`, a slice bound, `let a = show();`,
+`ret show();` in a Void function).
+Each gives TYPE-001, once, and so does a builtin that returns nothing; `sleep` and `exit` are named as the program writes them, where the message for a
+`let` said `delay` (`tests/fx/diag/void_call_operand_fail`).
+
+**Open, not changed, since programs run with them:** a method that returns nothing, as a value, runs in 11 of the places, and stops in others with messages
+that name nothing true ("Local slot index 2 out of range" in `split(r.mv(3), ",")`); and `println(...)` as a value prints "Compiler warning: Unhandled AST
+node type WRITELN" and is 0. **Open, low:** a builtin as a branch, `par { sleep(1); f(); }`, stops with "VM Error: CreateThread requires a procedure pointer
+or closure.", with no code.
+
+### A builtin beside a variable that differs by capitals — *fixed 2026-12-03-11*
+
+With a `const MAX`, `max(a, b)` was SCOPE-001, "identifier 'max' not in scope ... Did you mean `MAX`?"; so was every builtin called by its own name beside a
+`let`, a constant, a parameter or a loop variable in capitals. A variable is not called, so the call is the builtin's. 70 builtins beside each kind of
+variable are right (`tests/fx/lower/builtin_beside_capital_name_pass`). A function that differs by capitals stays refused: the engine folds case.
+
+### A type named like a builtin but for capitals changes the builtin — *open, the owner decides*
+
+```aether
+type Round { n: Int; }
+fx { println(round(2.6)); }   // 2.6, not 3
+```
+
+Silent, on `1.0` and `1.01` too. The engine takes the call for a cast to the type, and a cast to a record gives its argument back: `abs(-4)` is -4 beside a
+`type Abs`, `length("abc")` is `abc` beside a `type Length`, and `floor`, `ceil`, `trunc`, `sqrt`, `trim`, `ord`, `chr`, `ln`, `exp` and `cos` do the same.
+With two arguments the program is refused, "Type cast 'max' expects exactly 1 argument (got 2)." (`type Max`). A fix of one line is written and tried (the
+27 wrong answers of the survey are right and ten refused programs run). It changes what running programs print, so it needs a decision row.
+
+### Made-up names with no hint — *146 hints added in 2026-12-03-11*
+
+Of 33,027 distinct archived programs, SCOPE-001 named a made-up name with a hint 2,220 times and with none 770 times (347 names). The commonest now have one
+(`toon_key_name`, `file_delete`, `toon_has`, `ord_at`, `pad_right`, `unique`, ...): 412 stay, mostly names that one program uses. `max(xs)` and
+`min(a, b, c)` name `max_of` and the nested call (`tests/fx/diag/name_hints_2026_12_fail`, `max_of_list_hint_fail`).
+
+## The same tester's two hundred and twelfth round — 2026-12-03
+
+On `93e8301` (`2026-12-03-10`), source only. Decimal lists: means, scaled and smoothed lists, differences and tables. Right as sent, and the same as Python on
+600 random texts and 120 random tables. No finding.

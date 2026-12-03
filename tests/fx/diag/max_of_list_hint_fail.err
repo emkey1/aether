@@ -1,0 +1,4 @@
+'max' takes 2 arguments, but 1 was given.
+hint: for the largest value of a list, write `max_of(xs)`.
+'min' takes 2 arguments, but 3 were given.
+hint: for three values write `min(min(a, b), c)`, or `min_of(xs)` for a list.

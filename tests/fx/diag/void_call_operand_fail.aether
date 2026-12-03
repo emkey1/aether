@@ -1,0 +1,15 @@
+// A call that returns nothing, as a value: "Procedure 'show' cannot be used as a function.",
+// with no code (a model tester, 2026-12-03). Each line gives its message once.
+fn show() -> Void { fx { println("s"); } }
+fn again() -> Void { ret show(); }
+fn main() -> Void {
+    let t: Text = "abc";
+    let a: Int = abs(show());
+    let b: Text = int_to_text(show());
+    let c: Int = 1 + show();
+    let d: Bool = !show();
+    let e: Text = t[0..show()];
+    let f = show();
+    let g: Int[] = sorted(show());
+    fx { let h: Int = abs(sleep(1)); println(a, b, c, d, e, g[0], h); }
+}

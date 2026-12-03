@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-11
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused now run, and messages change; `1.01` has the faults.
+
+- **A builtin may be called beside a variable that differs by capitals**: with a `const MAX`, `max(a, b)` was SCOPE-001, "identifier
+  'max' not in scope"; so was every builtin beside such a `let`, constant, parameter or loop variable
+  (`tests/fx/lower/builtin_beside_capital_name_pass`).
+- **TYPE-001 for a call that returns nothing** as an operand, a builtin's argument, a slice bound, the value of a `let` without a type
+  or of a `ret` in a Void function. It was "Procedure 'show' cannot be used as a function.", with no code (a model tester;
+  `tests/fx/diag/void_call_operand_fail`).
+- **146 made-up names have a hint**, and `max(xs)` and `min(a, b, c)` name `max_of` and the nested call
+  (`tests/fx/diag/name_hints_2026_12_fail`, `max_of_list_hint_fail`).
+
+Re-grading 30,442 archived attempts: one that was refused passes; six attempts of one task run and give the right numbers in a layout the
+task does not accept. No other attempt grades otherwise than on `2026-12-03-10`.
+
 ## 2026-12-03-10
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. Lists hold other values than before where they held wrong ones

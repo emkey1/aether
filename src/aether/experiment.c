@@ -130,6 +130,7 @@ static const char *useName(AetherUseKind k) {
         case AETHER_USE_CONDITION: return "condition";
         case AETHER_USE_BUILTIN_ARG: return "builtin-arg";
         case AETHER_USE_CALL_ARG: return "call-arg";
+        case AETHER_USE_VOID_RET:
         case AETHER_USE_OTHER: return "other";
         default: return "none";
     }

@@ -65,6 +65,7 @@
 #include "aether/experiment.h"
 #include "aether/ast_internal.h"
 #include "core/build_info.h"
+#include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
 
 /* Count of user-facing diagnostics written to stderr during the current parse.
  * Every parser diagnostic funnels through aetherDiagf (all `fprintf(stderr, ...)`
@@ -6516,6 +6517,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                                      : NULL;
                 if ((rt && strcmp(rt, "Void") == 0) || aetherCallIsKnownVoid(init)) {
                     const char *shown = aetherAstCallSurfaceName(init);
+                    if (!shown) shown = pscalAetherNameForBuiltin(init->token->value);
                     if (!shown) shown = init->token->value;
                     if (strncasecmp(shown, "aether_", 7) == 0) shown += 7;
                     snprintf(detail, sizeof(detail),
