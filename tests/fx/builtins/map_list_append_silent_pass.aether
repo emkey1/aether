@@ -1,0 +1,14 @@
+// An empty list from a map, outside a function: each element printed "Warning:
+// makeValueForType called with unhandled type 0 (UNKNOWN_VAR_TYPE)".
+fx {
+    let m: Map[Text, Int[]] = {};
+    let z: Int[] = [];
+    loop n in 1..5 {
+        let k: Text = "g" + int_to_text(n % 2);
+        let xs: Int[] = get(m, k, z);
+        xs = xs + [n];
+        m[k] = xs;
+    }
+    loop x in m["g1"] { print(x, " "); }
+    println(length(m["g0"]));
+}

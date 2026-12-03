@@ -1,0 +1,13 @@
+// D107: each file keeps its own constants. Two modules, or a module and the
+// main file, with a constant of one name shared one value: `left(1)` was 1z,
+// and the main file's K was the last module's.
+use "k_left";
+use "k_right";
+const K: Real = 2.5;
+const D: Int = 3;
+fx {
+    println(left(1), " ", right("x"), " ", K, " ", D, " ", both(1));
+    println(left_twice(), " ", right_twice(), " ", left_unit(), " ", right_unit(), " ", k_left.U, " ", k_right.U);
+    let p: P = new P { n: 5 };
+    println(p.plus(), " ", left_list());
+}

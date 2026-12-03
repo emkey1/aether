@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-21
+
+pscal-core, rea and the front end, on `1.02-dev`; not a release.
+
+- **Each file keeps its own constants** (D107): two modules, or a module and the main file, with a constant of one name shared one
+  value, so `K + 1` in one file could read the other's K. What such programs print changes (`tests/fx/imports/const_per_file_pass`).
+- No more "Warning: makeValueForType called with unhandled type 0" for a list that was empty when it was read from a map outside a
+  function (`tests/fx/builtins/map_list_append_silent_pass`).
+- `toon_close` of what is not a ToonDoc is AETH-RUNTIME-TOON-HANDLE with a hint; it had no code.
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-20`.
+
 ## 2026-12-03-20
 
 pscal-core, rea and the front end, on `1.02-dev`; not a release. Programs of several files that stopped now run; `1.01` has the faults.

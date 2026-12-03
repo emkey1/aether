@@ -808,7 +808,8 @@ static int envFind(const AetherTypeEnv *env, const char *name, AetherType *out) 
         }
     }
     {
-        const AST *g = indexGet(&g_globals, name);
+        const AST *g = indexGetIn(&g_globals, g_walkedUnit, name);
+        if (!g) g = indexGet(&g_globals, name);
         if (g) {
             if (out) {
                 if (g->type == AST_CONST_DECL && !g->right && g->left)

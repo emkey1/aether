@@ -6859,7 +6859,7 @@ from `toon_get_text(toon_parse(t), "b")`, is a fault, though not for the reason 
   for the result of the program's own function that returns a ToonDoc, for a field, for a list's element, for a `ret` of a ToonDoc in a function that returns a
   ToonNode, and for an argument of the program's own function. With `let d: ToonDoc = ...;` it is TOON-001. The same on 1.01. None of 110,444 archived sources makes
   the mistake in a call, a function's result or a field. Recommended: TOON-001 for all of them.
-- **Open:** `toon_close` of a ToonNode stops with no code ("toon_close received an invalid document handle (1).").
+- `toon_close` of a ToonNode stopped with no code; AETH-RUNTIME-TOON-HANDLE since `2026-12-03-21`.
 - `split("", ",")` is one empty field, `index_of(t, "")` 0 and `repeat("x", -2)` the empty Text: as in Python, no finding. `toon_len` of an object is its number of keys.
 
 ## The same tester's two hundred and fifty-second round — 2026-12-03
@@ -6881,9 +6881,9 @@ private name in two files led to four faults, all on 1.01 too:
   (pscal-core `compiler.c`, the lookup of a call; the type check's index of functions does the same). `fn help(x: Int) -> Text` in both files stops with the
   uncoded "Function 'help' expects 0 arguments, got 1."; with another parameter or result type it is TYPE-001 in the module. Exported functions too (`twice` calls
   its own `show`). The tester's report that the main file's function can be called silently was not reproduced: each of 12 forms stops.
-- **Open, the owner's decision (D75): private constants of one name are one constant.** Two modules with `const K: Int = 100;` and `const K: Int = 7;` both read 7,
+- **Private constants of one name were one constant: each file keeps its own since `2026-12-03-21` (D107).** Two modules with `const K: Int = 100;` and `const K: Int = 7;` both read 7,
   and a main file's `const K: Int = 5;` beside a module's private one prints 100. With an Int and a Text, `x + K` in the first module gives `1z`. `1.01` says
-  "Compiler warning: Constant 'K' redefined." on stderr; `1.02-dev` says nothing. The owner's answer of 2026-12-03: each file keeps its own (D107, to be built).
+  "Compiler warning: Constant 'K' redefined." on stderr; `1.02-dev` says nothing. The owner's answer of 2026-12-03: each file keeps its own.
 - **Open: private types of one name** in two files: FIELD-002 in the module.
 - **A value given to an imported const** (`UNIT = "px";`; SYN-001 with a hint since `2026-12-03-20`) stopped uncoded with "Undefined variable 'shapes.UNIT'."; `shapes.UNIT = "px";` is SYN-001 with a hint.
 - A main file that uses only `stock` can write `new Rect {...}` of `shapes`, which `stock` uses. `new stock.Item {...}` and `let a: stock.Item` are SYN-001.
@@ -6925,7 +6925,22 @@ On `76943d1` (`2026-12-03-19`). Three short programs without modules: all three 
 On `76943d1` (`2026-12-03-19`). Lists in maps and maps in lists: seven programs, and all seven answers are the build's. The tester's controls narrow the warning of round
 256 down:
 
-- **Open, small: an empty list from a map has no element type at top level.** `let z: Int[] = []; let xs: Int[] = get(m, "g", z); xs = xs + [1]; m["g"] = xs;` in the top-level
+- **An empty list from a map has no element type at top level (silent since `2026-12-03-21`).** `let z: Int[] = []; let xs: Int[] = get(m, "g", z); xs = xs + [1]; m["g"] = xs;` in the top-level
   `fx` block prints "Warning: makeValueForType called with unhandled type 0 (UNKNOWN_VAR_TYPE)" once for each element that is copied; in `main` it does not, with `z = [5]` it
   does not, and the values are right. Text, Real and Bool lists too.
 - `ms[0]["i"] = 10` and `ms[1] = f(ms[1])` change the list; `loop m in ms { m["L"] = 20; }` changes a copy, as the full guide says of a loop variable.
+
+## The same tester's two hundred and fifty-eighth round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Three programs, each in the top-level `fx` block and in `main`: all six answers are the build's, and the pairs are the same. No finding.
+
+Met beside the work on D107:
+
+- **Open, the owner's decision (D75): a field named like a constant is the constant.** After `const n: Int = 5;`, `p.n` of a record whose field `n` holds 7 is 5, and still 5 after
+  `p.n = 9;`. A constant of a module does it to a field of the main file too. With `const N` beside the field `n` it is SCOPE-001. The same on 1.01 (pscal-core
+  `compiler.c`, "If this field is a compile-time constant, embed its value directly"). Recommended: a field is a field.
+
+## The same tester's two hundred and fifty-ninth round — 2026-12-03
+
+On `95647a3` (`2026-12-03-20`). The tester reports that the module fixes of `2026-12-03-20` held in three-file and four-file programs, but no source and no output is in the
+message, so nothing of it could be checked here. The files are asked for in round 260.
