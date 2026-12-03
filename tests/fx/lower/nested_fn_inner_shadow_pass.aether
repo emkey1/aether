@@ -1,0 +1,56 @@
+// A nested fn that uses a local of its host and hides it in an inner block. The
+// inner let made the name the nested fn's own everywhere: "identifier not in
+// scope", or a stop at run time, AETH-RUNTIME-NO-VALUE (a survey, 2026-12-03).
+fn outer(n: Int) -> Int {
+    let total: Int = 0;
+    let xs: Int[] = [1, 2];
+    fn show(k: Int) -> Void {
+        if n > 0 {
+            let n: Int = 40 + k;
+            n = n + 1;
+            fx { println("inner ", n); }
+        }
+        fx { println("outer ", n); }
+    }
+    fn count(k: Int) -> Void {
+        total = total + k;
+        loop i in 0..2 {
+            let total: Int = i * 10;
+            total = total + 1;
+            fx { println("loop ", total); }
+        }
+        total = total + n;
+    }
+    fn sum(k: Int) -> Int {
+        let s: Int = 0;
+        loop x in xs { s = s + x; }
+        if k > 0 {
+            let xs: Text[] = ["a", "b", "c"];
+            xs = xs + ["d"];
+            s = s + length(xs);
+        }
+        xs = xs + [k];
+        ret s + length(xs);
+    }
+    fn both(k: Int) -> Int {
+        let a: Int = n;
+        if k > 0 { let n: Int = 7; n = n + k; a = a * 100 + n; }
+        show(k);
+        ret a + n;
+    }
+    @pure
+    fn clean(k: Int) -> Int {
+        if n > 0 { let n: Int = 7; n = n + k; ret n; }
+        ret n;
+    }
+    show(2);
+    count(5);
+    let a: Int = sum(1);
+    let b: Int = both(2);
+    fx { println(n, " ", total, " ", length(xs), " ", a, " ", b, " ", clean(1)); }
+    ret total;
+}
+
+fn main() -> Void {
+    fx { println(outer(3)); }
+}

@@ -1,0 +1,2 @@
+:7: [SCOPE-001] Aether scope parser error: the nested function 'f' calls 'f', which reads 'n' of 'outer', but 'n' is another variable where it calls it.
+hint: give the inner variable another name.

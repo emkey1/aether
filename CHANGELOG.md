@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-5
+
+Front end only, on `1.02-dev`; not a release. Programs that were refused or stopped now run; `1.01` has the fault.
+
+- **A nested fn can use a variable of its host and hide it in an inner block**: `if n > 0 { let n: Int = 7; ... }` was
+  "identifier 'n' not in scope", or stopped with AETH-RUNTIME-NO-VALUE. A call to a nested fn that reads the name, made from inside
+  that block, is SCOPE-001 (`tests/fx/lower/nested_fn_inner_shadow_pass`, `tests/fx/diag/nested_fn_inner_shadow_call_fail`).
+
 ## 2026-12-03-4
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. A program that was refused now runs, and one message changes.

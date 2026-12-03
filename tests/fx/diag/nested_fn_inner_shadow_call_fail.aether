@@ -1,0 +1,16 @@
+// A call hands the host's variable over by name: from a block that hides the name the
+// callee would get the inner one.
+fn outer(n: Int) -> Int {
+    fn f(k: Int) -> Int {
+        if k > 0 {
+            let n: Int = 7;
+            ret n + f(k - 1);
+        }
+        ret n;
+    }
+    ret f(2);
+}
+
+fn main() -> Void {
+    fx { println(outer(3)); }
+}

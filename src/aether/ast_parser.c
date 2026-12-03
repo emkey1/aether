@@ -9795,6 +9795,100 @@ static void nestedCollectReads(const AST *n, AetherNameSet *out) {
     for (int i = 0; i < n->child_count; i++) nestedCollectReads(n->children[i], out);
 }
 
+static void nestedPushDecl(const AST *n, AetherNestedVisStack *scopes) {
+    if (n->type == AST_CONST_DECL && n->token && n->token->value) {
+        AetherNestedVis e = { n->token->value, (AST *)n, NULL, n->var_type, NULL };
+        nestedVisPush(scopes, e);
+    }
+    for (int i = 0; n->type == AST_VAR_DECL && i < n->child_count; i++) {
+        const AST *v = n->children[i];
+        if (!v || v->type != AST_VARIABLE || !v->token || !v->token->value) continue;
+        AetherNestedVis e = { v->token->value, (AST *)n, NULL, n->var_type, NULL };
+        nestedVisPush(scopes, e);
+    }
+}
+
+/* The names a nested fn uses where none of its own declarations is in scope: `scopes`
+ * holds the declarations in scope, innermost last. */
+static void nestedCollectFree(const AST *n, AetherNestedVisStack *scopes, AetherNameSet *out) {
+    if (!n) return;
+    if (n->type == AST_VARIABLE) {
+        if (n->token && n->token->value &&
+            !nestedVisFind(scopes->items, scopes->count, n->token->value))
+            nameSetAdd(out, n->token->value);
+        return;
+    }
+    if (n->type == AST_FIELD_ACCESS) { nestedCollectFree(n->left, scopes, out); return; }
+    if (nestedIsFieldInit(n)) { nestedCollectFree(n->right, scopes, out); return; }
+    if (n->type == AST_VAR_DECL || n->type == AST_CONST_DECL) {
+        nestedPushDecl(n, scopes);
+        nestedCollectFree(n->left, scopes, out);
+        return;
+    }
+    int mark = scopes->count;
+    nestedCollectFree(n->left, scopes, out);
+    nestedCollectFree(n->right, scopes, out);
+    nestedCollectFree(n->extra, scopes, out);
+    for (int i = 0; i < n->child_count; i++) nestedCollectFree(n->children[i], scopes, out);
+    if (n->type == AST_COMPOUND) scopes->count = mark;
+}
+
+/* Is `name` one of the nested fn's own declarations where it makes `call`? */
+static bool nestedCallIsShadowed(const AST *n, const AST *call, const char *name,
+                                 AetherNestedVisStack *scopes, bool *found) {
+    if (!n || *found) return false;
+    if (n == call) {
+        *found = true;
+        return nestedVisFind(scopes->items, scopes->count, name) != NULL;
+    }
+    int mark = scopes->count;
+    /* A declaration's own initializer already sees the new name. */
+    nestedPushDecl(n, scopes);
+    bool hit = nestedCallIsShadowed(n->left, call, name, scopes, found) ||
+               nestedCallIsShadowed(n->right, call, name, scopes, found) ||
+               nestedCallIsShadowed(n->extra, call, name, scopes, found);
+    for (int i = 0; i < n->child_count && !*found; i++)
+        hit = nestedCallIsShadowed(n->children[i], call, name, scopes, found);
+    if (*found) return hit;
+    if (n->type == AST_COMPOUND) scopes->count = mark;
+    return false;
+}
+
+/* Takes a name out of the nested fn's own names when one of its inner blocks declares
+ * it and the fn uses the host's variable of that name elsewhere: `if n > 0 { let n: Int
+ * = 40; ... }` read no `n` at all and was "identifier 'n' not in scope" (2026-12-03).
+ * The capture is a parameter, and the inner `let` hides it in its block. A name the
+ * fn's own top block or its parameters declare stays its own. */
+static void nestedDropInnerShadows(const AetherNestedFn *f, const AST *body, AetherNameSet *own) {
+    AetherNameSet top = {0}, freeNames = {0};
+    for (int i = 0; i < f->func->child_count; i++) nestedCollectDecls(f->func->children[i], &top);
+    for (const AST *b = body; b; b = b->type == AST_COMPOUND && b->child_count == 1 && b->children[0] &&
+                                          b->children[0]->type == AST_COMPOUND ? b->children[0] : NULL) {
+        for (int i = 0; i < b->child_count; i++) {
+            const AST *d = b->children[i];
+            if (d && (d->type == AST_VAR_DECL || d->type == AST_CONST_DECL)) {
+                if (d->type == AST_CONST_DECL && d->token) nameSetAdd(&top, d->token->value);
+                for (int j = 0; d->type == AST_VAR_DECL && j < d->child_count; j++)
+                    if (d->children[j] && d->children[j]->token) nameSetAdd(&top, d->children[j]->token->value);
+            }
+        }
+    }
+    AetherNestedVisStack scopes = {0};
+    nestedCollectFree(body, &scopes, &freeNames);
+    free(scopes.items);
+    int kept = 0;
+    for (int i = 0; i < own->count; i++) {
+        const char *name = own->items[i];
+        if (!nameSetHas(&top, name) && nameSetHas(&freeNames, name) &&
+            nestedVisFind(f->vis, f->visCount, name))
+            continue;
+        own->items[kept++] = name;
+    }
+    own->count = kept;
+    free(top.items);
+    free(freeNames.items);
+}
+
 /* The variable an assignment target writes when it names the whole value or
  * an element of it (`x`, `xs[i]`, `g[i][j]`); NULL when the write goes
  * through a field (`st.count`, `ps[i].age`): records are shared, so that is
@@ -9871,6 +9965,14 @@ static void nestedCollectWrites(AetherNestedWalk *w, AetherNestedFn *f, const AS
     }
     AetherNestedVis *v = (root && !nameSetHas(own, root)) ? nestedVisFind(f->vis, f->visCount, root)
                                                           : NULL;
+    if (v) {
+        /* A write to an inner variable that hides the name is not one to the host's. */
+        const AST *body = f->func->type == AST_PROCEDURE_DECL ? f->func->right : f->func->extra;
+        AetherNestedVisStack scopes = {0};
+        bool found = false;
+        if (nestedCallIsShadowed(body, n, root, &scopes, &found)) v = NULL;
+        free(scopes.items);
+    }
     if (v && v->decl && v->decl->type == AST_CONST_DECL) {
         char detail[200];
         snprintf(detail, sizeof(detail), "cannot assign to constant '%s'.", v->name);
@@ -10016,6 +10118,7 @@ static bool aetherLiftNestedFns(AetherParser *p, AST *params, AST *block, const 
         AST *body = f->func->type == AST_PROCEDURE_DECL ? f->func->right : f->func->extra;
         for (int i = 0; i < f->func->child_count; i++) nestedCollectDecls(f->func->children[i], &own[k]);
         nestedCollectDecls(body, &own[k]);
+        nestedDropInnerShadows(f, body, &own[k]);
         AetherNameSet reads = {0};
         nestedCollectReads(body, &reads);
         /* Direct captures: what it reads that the host has visible at its
@@ -10068,6 +10171,30 @@ static bool aetherLiftNestedFns(AetherParser *p, AST *params, AST *block, const 
                     nestedVisFind(caller->vis, caller->visCount, callee->writes[i]->name);
                 if (seen && nestedWritesAdd(caller, seen, nestedNodeLine(call->call))) changed = true;
             }
+        }
+    }
+
+    /* A call hands the captures over by name: from a block of the caller that hides the
+     * name, the callee would get the inner variable. */
+    for (int c = 0; c < w.callCount && !w.failed; c++) {
+        AetherNestedCall *call = &w.calls[c];
+        if (call->from < 0) continue;
+        AetherNestedFn *caller = &p->nestedFns[call->from];
+        AetherNestedFn *callee = &p->nestedFns[call->fn];
+        const AST *body = caller->func->type == AST_PROCEDURE_DECL ? caller->func->right : caller->func->extra;
+        for (int i = 0; i < callee->capCount && !w.failed; i++) {
+            const char *name = callee->caps[i]->name;
+            AetherNestedVisStack scopes = {0};
+            bool found = false;
+            bool hidden = nestedCallIsShadowed(body, call->call, name, &scopes, &found);
+            free(scopes.items);
+            if (!hidden) continue;
+            char detail[320];
+            snprintf(detail, sizeof(detail),
+                     "the nested function '%s' calls '%s', which reads '%s' of '%s', but '%s' is another "
+                     "variable where it calls it.",
+                     caller->name, callee->name, name, hostName, name);
+            nestedReport(&w, nestedNodeLine(call->call), "scope", detail, "give the inner variable another name.");
         }
     }
 

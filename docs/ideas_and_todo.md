@@ -6327,6 +6327,11 @@ it holds 3.0). Every later element, and every later store, is then cut. Of 8,138
 written (the typed pass makes the elements the list's own type, front end only): all 8,138 are right, 42 test groups pass and the 30,442 archived
 attempts grade the same. It is not shipped: `let z: Real[] = [1, 2]; println(z[0])` prints `1.0` and not `1`, so it needs a decision row.
 
+Lists of Texts have the same weakness. A list that starts with one character (`["é"]`, `[chr(65)]`, `[t[0] + t[1]]`) is a list of characters: a longer
+Text stored in it stops the program with no code ("Cannot assign multi-character string to WIDECHAR"), and after a `chr` it holds another character
+(`[chr(65), "é"[0]]` gives `Θ`). Of 9,033 small programs with lists of Texts, Bools, records, lists and maps 788 differ, all of them with Texts. The same
+unshipped fix makes them right.
+
 ### A joined pair of characters as a statement call's argument — *fixed 2026-12-03-4*
 
 `put(t[0] + t[1]);` was still refused, "expects type UNICODESTRING but got INTEGER" (`tests/fx/lower/call_statement_arguments_pass`).
@@ -6335,3 +6340,50 @@ attempts grade the same. It is not shipped: `let z: Real[] = [1, 2]; println(z[0
 
 On `4277ce1` (`2026-12-03-3`), source only. Straight lines through points by least squares, the farthest point and running means: right as sent, and the
 same as Python on 400 random texts, 328 of them with a line and 388 bad points. No finding.
+
+## The same tester's hundred and eighty-seventh round — 2026-12-03
+
+On `4277ce1` (`2026-12-03-3`), source only. A store of keys with undo levels, as a record with methods, a map and a list of lists of records: right as
+sent, and Aether gives what the source says on 500 random command texts. On 183 of them the source stops with ARR-003: it starts with one open level,
+and a `set` after that level is closed has none (the request starts with none). No Aether finding.
+
+## The same tester's hundred and eighty-eighth round — 2026-12-03
+
+On `4277ce1` (`2026-12-03-3`), source only. A school timetable: lessons read, clashes, free time and minutes taught: right as sent, and the same as Python on
+300 random timetables with 148 clashes. No finding.
+
+## The same tester's hundred and eighty-ninth round — 2026-12-03
+
+On `73674ea` (`2026-12-03-4`), source only. Pictures of letters turned, mirrored, made larger, cut, laid over each other, counted and filled: right as sent,
+and the same as Python on 300 random pairs of pictures, none of them changed by a call. No finding. A survey of 644 small programs put an Int in 29
+places that want a Real (lists built in place left out): every one gives a Real.
+
+## The same tester's hundred and ninetieth round — 2026-12-03
+
+On `73674ea` (`2026-12-03-4`), source only. A mail box as a record with methods, searched by words with prefixes and a `-`: right as sent, and the same as
+Python on 120 random boxes with 3,000 steps. No finding.
+
+## The same tester's hundred and ninety-first round — 2026-12-03
+
+On `73674ea` (`2026-12-03-4`), source only. Settings in layers with sections and `${name}` worked out: right as sent, and the same as Python on 250 random
+pairs of layers, 17 of them with a name that leads back to itself. No finding.
+
+### A nested fn that uses and hides a name of its host — *fixed 2026-12-03-5*
+
+Found by a survey of 46 statements in 9 kinds of block and 6 kinds of function (5,500 programs, every other one right; `1.01` too):
+
+```aether
+fn main() -> Void {
+    let n: Int = 3;
+    fn f(k: Int) -> Int {
+        if n > 0 { let n: Int = 7; ret n + k; }   // "identifier 'n' not in scope"
+        ret n;                                    // or AETH-RUNTIME-NO-VALUE
+    }
+    fx { println(f(1)); }
+}
+```
+
+A declaration in any block of the nested fn made the name its own everywhere, so the host's `n` was not handed over. The names a nested fn uses are
+now gathered by scope. A call to a nested fn hands the host's variable over by name, so from inside the block that hides it the call is SCOPE-001
+("'n' is another variable where it calls it"), as a call from such a block of the host already was. The first version of the fix passed the inner
+variable there (7 for 3) and was caught by its own fixture (`tests/fx/lower/nested_fn_inner_shadow_pass`, `diag/nested_fn_inner_shadow_call_fail`).
