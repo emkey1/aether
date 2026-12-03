@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-14
+
+Engine (pscal-core), on `1.02-dev`; not a release. Programs that printed `<VOID_TYPE>` print the value, and some that stopped or were
+refused run.
+
+- **A list literal as a value at top level keeps its elements** (D105): outside every function, `first([n])` printed `<VOID_TYPE>`, and
+  `sum([n, 1])`, `[n] == [4]` and `f([k])` stopped (`tests/fx/lower/top_level_list_literal_pass`).
+- **A list literal in a call that stands alone**: `show([t[0], t]);` and `nums([length(t)]);` were refused, "expects type ARRAY but got
+  ARRAY" (`tests/fx/lower/list_literal_statement_argument_pass`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-13`.
 ## 2026-12-03-13
 
 Engine (pscal-core), on `1.02-dev`; not a release. Programs that printed a wrong value print the right one, and some that were refused

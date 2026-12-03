@@ -1,0 +1,26 @@
+// A list literal as a value at top level: its elements that are not constants were lost, so
+// first([n]) printed <VOID_TYPE> and kn([k]) stopped (2026-12-03; 1.01 too).
+type K { n: Int; fn add(xs: Int[]) -> Int { self.n = self.n + sum(xs); ret self.n; } }
+fn first(q: Int[]) -> Int { ret q[0]; }
+fn kn(q: K[]) -> Int { ret q[0].n; }
+fn cell(q: Int[][]) -> Int { ret q[0][0]; }
+fn grow(q: Int[]) -> Int[] { q[0] = 99; ret q; }
+fn keep(a: Int[][], r: Int[]) -> Int[][] { let q: Int[][] = a + [r]; ret q; }
+fn three(a: Int[], b: Int[], c: Int[]) -> Int { ret a[0] * 100 + b[0] * 10 + c[0]; }
+fn show(q: Int[]) -> Void { fx { println(join_all(q)); } }
+fn join_all(q: Int[]) -> Text { let p: Text[] = []; loop e in q { p = p + [int_to_text(e)]; } ret join(p, " "); }
+let g: Int = 4;
+fx {
+    let k: K = new K { n: 4 };
+    let t: Text = "ab";
+    println(first([g]), " ", first([g + 1]), " ", kn([k]), " ", kn([new K { n: 7 }]), " ", cell([[g]]));
+    println(sum([g, 1]), " ", max_of([g, 9]), " ", join([t, "c"], "-"), " ", contains([g], 4), " ", [g] == [4]);
+    println(three([g], [g + 1], [first([g + 2])]));
+    let rows: Int[][] = [];
+    loop i in 0..3 { rows = keep(rows, [i, i * i]); }
+    println(rows[0][1], " ", rows[1][1], " ", rows[2][1]);
+    show(grow([g, g]));
+    show([g, g]);
+    loop i in 0..2 { k.add([i, 1]); }
+    println(k.n);
+}

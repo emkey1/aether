@@ -6572,10 +6572,24 @@ With two arguments the program is refused, "Type cast 'max' expects exactly 1 ar
 27 wrong answers of the survey are right and ten refused programs run). It changes what running programs print, so it waited for the owner's decision:
 "Yes, fix it" (`tests/fx/lower/builtin_beside_type_name_pass`).
 
-### A list of one record, written as an argument, stops the program — *open*
+### A list literal as a value at top level loses its elements — *fixed 2026-12-03-14 (D105)*
 
-`f([new K { n: 4 }])` and `f([k])` stop with "VM Error: Cannot access field on a non-record/non-pointer type.", with no code, where `f` reads a field of the
-element; a list of two records works, and so does a list bound to a `let`. `1.01` has it. Met beside the fix above.
+```aether
+fn first(q: Int[]) -> Int { ret q[0]; }
+fx { let n: Int = 4; println(first([n])); }   // <VOID_TYPE>, not 4
+```
+
+Outside every function a list literal that is not the value of a `let` was folded into a constant, and each element that is not a constant was lost:
+`first([n])` printed `<VOID_TYPE>`, `sum([n, 1])` stopped with "sum expects an Int[] or Real[].", `[n] == [4]` with "Operands not comparable", and `f([k])` or
+`f([new K { n: 4 }])` with "Cannot access field on a non-record/non-pointer type.". `1.01` has it; inside a function the same calls are right. (The first note
+here blamed a list of one record; the place of the call decides, not the length.) The literal is built in a hidden global, as the value of a top-level `let` is.
+Of 30 harder shapes 26 differed from the same text inside `main` or stopped; every one that runs inside `main` is the same at top level, from the cache too
+(`tests/fx/lower/top_level_list_literal_pass`). It changes what running programs print, so it waited for the owner's decision: "Yes, release it".
+
+### A list literal in a call that stands alone, "expects type ARRAY but got ARRAY" — *fixed 2026-12-03-14*
+
+`show([t[0], t]);`, `show([t[0] + t[1]]);` and `nums([length(t)]);` were refused in a call that stands alone, and not in one whose value is used; `1.01` too. Of 104
+right lists 8 were refused and none is; 308 wrong ones are refused as before (`tests/fx/lower/list_literal_statement_argument_pass`).
 
 ### Made-up names with no hint — *146 hints added in 2026-12-03-11*
 
@@ -6614,3 +6628,8 @@ by hand and in Python. Its earlier drafts met SYN-001 (a list as a `const`), SCO
 
 On `777d086` (`2026-12-03-12`), source only. The tennis scores of round 215, rebuilt by the tester from its notes: right as sent, and the same as Python on 720
 random texts (338 finished matches, 346 with a tie-break). No finding.
+
+## The same tester's two hundred and seventeenth round — 2026-12-03
+
+On `777d086` (`2026-12-03-12`), source only. Dominoes by recursion: the longest chain, the closed chains and the odd ends. Right as sent, and the same as Python
+on 600 random texts (93 with a closed chain). No finding.

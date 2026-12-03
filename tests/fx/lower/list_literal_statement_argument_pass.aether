@@ -1,0 +1,15 @@
+// A list literal whose first element has no declared type, as the argument of a call that
+// stands alone: "argument 1 to 'show' expects type ARRAY but got ARRAY" (2026-12-03; 1.01 too).
+fn show(q: Text[]) -> Void { fx { println(join(q, "|")); } }
+fn nums(q: Int[]) -> Void { fx { println(sum(q)); } }
+fn main() -> Void {
+    let t: Text = "abc";
+    let n: Int = 4;
+    fx {
+        show([t[0], t]);
+        show([t, t[0]]);
+        show([t[0] + t[1], t[2]]);
+        nums([length(t), n]);
+        nums([max(n, 1), 2]);
+    }
+}
