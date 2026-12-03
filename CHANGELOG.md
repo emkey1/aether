@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-15
+
+Front end only, on `1.02-dev`; not a release. One message changes.
+
+- **TUP-001 for a list of tuples as a return type**: `fn f() -> (Int, Text)[]` was SYN-001, "missing operator or `=`" (a model tester;
+  `tests/fx/diag/tuple_list_return_fail`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-14`.
+
 ## 2026-12-03-14
 
 Engine (pscal-core), on `1.02-dev`; not a release. Programs that printed `<VOID_TYPE>` print the value, and some that stopped or were

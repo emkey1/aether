@@ -9029,6 +9029,22 @@ static AST *parseFnDecl(AetherParser *p) {
                 p->lexer.pos = (size_t)(tupleEnd - p->lexer.source);
                 p->queueHead = 0; p->queueCount = 0;
                 aetherAdvance(p);
+                /* `-> (Int, Text)[]`: the `[]` was read as an expression beside the body
+                 * ("missing operator or `=` between `]` and `{`", a model tester,
+                 * 2026-12-03). */
+                if (p->current.type == REA_TOKEN_LEFT_BRACKET && !p->hadError) {
+                    if (!p->forwardScan)
+                        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
+                                             "tuple types are return types only; an array element "
+                                             "cannot be a tuple.",
+                                             "use a record: `type Pair { a: Int; b: Int; }`, then `Pair[]`");
+                    p->hadError = true;
+                    freeAST(params);
+                    freeToken(nameTok);
+                    aetherFreePending(&p->pending);
+                    bindingScopeLeave(p->bindings);
+                    return NULL;
+                }
             } else {
                 /* Not a tuple type after all: fall through to scalar parsing. */
                 returnTypeNode = parseTypeWithArraySuffix(p, &vtype, &retTypeName);

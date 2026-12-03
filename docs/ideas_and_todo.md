@@ -6633,3 +6633,18 @@ random texts (338 finished matches, 346 with a tie-break). No finding.
 
 On `777d086` (`2026-12-03-12`), source only. Dominoes by recursion: the longest chain, the closed chains and the odd ends. Right as sent, and the same as Python
 on 600 random texts (93 with a closed chain). No finding.
+
+## The same tester's two hundred and eighteenth round — 2026-12-03
+
+On `629a52f` (`2026-12-03-13`), source only. A lift with a list of command Texts written straight into a top-level call: right as sent, and the same as Python on
+600 random command texts. No finding.
+
+## The same tester's two hundred and nineteenth round — 2026-12-03
+
+On `7c95cf4` (`2026-12-03-14`), source only. Water jugs by breadth-first search, with lists written straight into top-level calls: right as sent, and the same as
+Python on 300 random puzzles and 60 tables. The first answer held no source; the second did.
+
+### A list of tuples as a return type — *fixed 2026-12-03-15*
+
+`fn f() -> (Int, Text)[]` was SYN-001, "missing operator or `=` between `]` and `{`?", where a `let`, a parameter and a field of that type are TUP-001 with the
+hint to use a record (`tests/fx/diag/tuple_list_return_fail`).

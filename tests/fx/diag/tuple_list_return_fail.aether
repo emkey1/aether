@@ -1,0 +1,8 @@
+// A list of tuples as a return type was SYN-001, "missing operator or `=`" (a model tester, 2026-12-03).
+fn f() -> (Int, Text)[] {
+    let o: Int[] = [];
+    ret o;
+}
+fn main() -> Void {
+    fx { println(length(f())); }
+}
