@@ -1,0 +1,16 @@
+// A recursion without end whose calls hold many variables fills the stack's values
+// before the limit of calls. It stopped with "VM Error: Stack overflow.", no code, and
+// the line was printed seven times (a tester, 2026-12-03).
+fn f(n: Int) -> Int {
+    let a: Int = n;
+    let b: Int = a;
+    let c: Int = b;
+    let d: Text = int_to_text(c);
+    let e: Int[] = [a, b, c];
+    ret f(n + 1) + a + b + c + length(d) + e[0];
+}
+
+fn main() -> Void {
+    let z: Int = f(0);
+    fx { println(z); }
+}

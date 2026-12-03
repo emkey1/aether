@@ -6499,3 +6499,12 @@ random Texts, 300 sums and 100 sorted lists. No finding.
 On `c387adf` (`2026-12-03-7`). No source: the tester ran out of turns and said so. One message had stopped it: a helper that prints, called inside an
 `fx` block, is "call to 'print' requires an fx block", and it could not tell where the block goes. FX-001, the message a model sees most, had no
 hint. *Added 2026-12-03-8*, once per program: the block goes in the function's own body (`tests/fx/diag/fx_in_helper_fail`).
+
+With that answered the tester sent the source: linked nodes, what can be reached, circles and the best way. Right as sent, and the same as Python on 400
+random Texts, 304 of the 1,492 nodes in a circle.
+
+### A recursion without end whose calls hold many variables — *fixed 2026-12-03-9*
+
+Found by the tester on the way. It stopped with `VM Error: Stack overflow.`, no code, printed twice (seven times for a function with five variables):
+the calls' variables fill the stack's values before the limit of calls, which has had its code and hint. Both ceilings give
+AETH-RUNTIME-STACK-OVERFLOW now, once (`tests/fx/diag/stack_values_overflow_fail`).

@@ -1,0 +1,3 @@
+[AETH-RUNTIME-STACK-OVERFLOW] the stack overflowed: a recursion went too deep or never stops (the variables of its calls fill the limit of 1048576 values).
+hint: check the recursion's base case, or rewrite it as a loop.
+!VM Error

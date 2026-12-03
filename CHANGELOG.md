@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-9
+
+Engine (pscal-core), on `1.02-dev`; not a release. One message changes.
+
+- **A recursion without end whose calls hold many variables** stops with AETH-RUNTIME-STACK-OVERFLOW and its hint, once. It was
+  "VM Error: Stack overflow.", with no code and printed several times (a model tester;
+  `tests/fx/diag/stack_values_overflow_fail`).
+
+Re-grading 30,442 archived attempts: 19 that stopped with no code have one, and none passes or fails otherwise.
+
 ## 2026-12-03-8
 
 Front end only, on `1.02-dev`; not a release. One hint is new.
