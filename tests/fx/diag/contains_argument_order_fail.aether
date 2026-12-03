@@ -1,0 +1,6 @@
+// The value before the list: the hint spoke only of maps.
+fx {
+    let xs: Text[] = ["a", "b"];
+    println(contains(xs, "b"), " ", index_of(xs, "b"));
+    println(index_of("b", xs));
+}

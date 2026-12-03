@@ -1,0 +1,7 @@
+// A builtin as a branch was "VM Error: CreateThread requires a procedure pointer or closure.", with no code.
+fn f() -> Void { fx { println("f"); } }
+fx {
+    println("start");
+    par { sleep(1); sleep(1); }
+    f();
+}

@@ -6550,8 +6550,8 @@ Each gives TYPE-001, once, and so does a builtin that returns nothing; `sleep` a
 
 **Open, not changed, since programs run with them:** a method that returns nothing, as a value, runs in 11 of the places, and stops in others with messages
 that name nothing true ("Local slot index 2 out of range" in `split(r.mv(3), ",")`); and `println(...)` as a value prints "Compiler warning: Unhandled AST
-node type WRITELN" and is 0. **Open, low:** a builtin as a branch, `par { sleep(1); f(); }`, stops with "VM Error: CreateThread requires a procedure pointer
-or closure.", with no code.
+node type WRITELN" and is 0. A builtin as a branch, `par { sleep(1); f(); }`, stopped with "VM Error: CreateThread requires a procedure pointer
+or closure.", with no code; it has one since `2026-12-03-12`.
 
 ### A builtin beside a variable that differs by capitals — *fixed 2026-12-03-11*
 
@@ -6581,3 +6581,20 @@ Of 33,027 distinct archived programs, SCOPE-001 named a made-up name with a hint
 
 On `93e8301` (`2026-12-03-10`), source only. Decimal lists: means, scaled and smoothed lists, differences and tables. Right as sent, and the same as Python on
 600 random texts and 120 random tables. No finding.
+
+## The same tester's two hundred and thirteenth round — 2026-12-03
+
+On `93e8301` (`2026-12-03-10`), source only. Base64 and UTF-8 by hand: its fourteen cases are right as sent. On 1,920 random Texts in 120 programs one rule of
+the program differs from Python (`x < 4096` for a three-byte form, where 2048 is the least); with 2048 none differ. A zero byte is dropped by `chr(0)` in a
+joined Text, as recorded before. No Aether finding.
+
+## The same tester's two hundred and fourteenth round — 2026-12-03
+
+On `4200cc2` (`2026-12-03-11`), source only. A cache that forgets the entry used longest ago, with contracts and a field `MAX` beside `max`: right as sent, and
+the same as Python on 480 random command texts. One finding: `remove(key, map)` gives TYPE-001 with no hint on the order.
+
+### Arguments in the wrong order — *fixed 2026-12-03-12*
+
+`remove("a", m)`, `has("a", m)` and `get("a", m, 0)` did not say that the map comes first. `join(",", xs)` stopped with "join expects a Text separator.", with
+no code, and the message of `contains("b", xs)` sent the reader to a map's builtins (`tests/fx/diag/map_argument_order_fail`, `join_argument_order_fail`,
+`contains_argument_order_fail`). A builtin as a branch, `par { sleep(1); f(); }`, has a code too (`tests/fx/diag/par_builtin_branch_fail`).

@@ -1,0 +1,3 @@
+remove works on a map (`Map[Text, T]`), but this value is Text. The map comes first: `remove(m, key)`.
+The map comes first: `has(m, key)`.
+The map comes first: `get(m, key, default)`.

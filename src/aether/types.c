@@ -2121,13 +2121,17 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
         AetherType m = aetherTypeOf(e->children[0], env);
         AetherType k = aetherTypeOf(e->children[1], env);
         if (m.kind != AETHER_T_MAP && m.kind != AETHER_T_UNKNOWN) {
-            char got[160], detail[320];
+            char got[160], detail[400];
             aetherTypeFormat(m, got, sizeof(got));
+            const char *shown = !strcmp(n, "aether_map_has") ? "has" : !strcmp(n, "aether_map_remove")
+                                    ? "remove" : !strcmp(n, "aether_map_get_or") ? "get" : "this";
+            /* `remove(key, m)`: the key first (a model tester, 2026-12-03). */
+            int swapped = k.kind == AETHER_T_MAP;
             snprintf(detail, sizeof(detail),
-                     "%s works on a map (`Map[Text, T]`), but this value is %s.",
-                     !strcmp(n, "aether_map_has") ? "has" : !strcmp(n, "aether_map_remove")
-                         ? "remove" : !strcmp(n, "aether_map_get_or") ? "get" : "this",
-                     got);
+                     "%s works on a map (`Map[Text, T]`), but this value is %s.%s%s%s",
+                     shown, got, swapped ? " The map comes first: `" : "",
+                     swapped ? shown : "",
+                     !swapped ? "" : !strcmp(shown, "get") ? "(m, key, default)`." : "(m, key)`.");
             ruleReport(c, e->children[0], detail);
             return 1;
         }

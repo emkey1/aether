@@ -1,0 +1,2 @@
+[AETH-RUNTIME-ARG-TYPE] join needs a Text separator as its second value.
+hint: the list comes first: `join(xs, ", ")`.

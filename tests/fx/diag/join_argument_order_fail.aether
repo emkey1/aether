@@ -1,0 +1,6 @@
+// The separator before the list was "join expects a Text separator.", with no code.
+fx {
+    let xs: Text[] = ["a", "b"];
+    println(join(xs, "-"));
+    println(join(",", xs));
+}

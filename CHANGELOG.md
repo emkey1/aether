@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-12
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. Four messages change.
+
+- **Arguments in the wrong order**: TYPE-001 for `remove(key, m)`, `has(key, m)` and `get(key, m, d)` says that the map comes first (a
+  model tester). `join(",", xs)` stops with AETH-RUNTIME-ARG-TYPE, where it had no code, and the hint for `contains(v, xs)`,
+  `index_of(v, xs)` and `count(v, xs)` says what comes first (`tests/fx/diag/*_argument_order_fail`).
+- **A builtin as a branch of `par`** stops with AETH-RUNTIME-NOT-FUNCTION and a hint. It was "VM Error: CreateThread requires a
+  procedure pointer or closure.", with no code (`tests/fx/diag/par_builtin_branch_fail`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-11`.
+
 ## 2026-12-03-11
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run, and messages change; `1.01` has the faults.

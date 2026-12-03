@@ -1,0 +1,2 @@
+[AETH-RUNTIME-ARG-TYPE] index_of works on a list or a Text, and this value is something else.
+hint: the list or Text to search comes first, `index_of(xs, v)`; for a map,

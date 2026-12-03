@@ -1,0 +1,3 @@
+[AETH-RUNTIME-NOT-FUNCTION] a branch of `par` calls a function of the program, and this one is a builtin.
+hint: put the builtin's call in a `fn` and call that.
+!CreateThread

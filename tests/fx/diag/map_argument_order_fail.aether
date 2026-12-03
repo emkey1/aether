@@ -1,0 +1,8 @@
+// The key before the map: the message did not say which comes first (a model tester, 2026-12-03).
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    remove("a", m);
+    let b: Bool = has("a", m);
+    let n: Int = get("a", m, 0);
+    fx { println(b, n); }
+}
