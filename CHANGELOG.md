@@ -15,6 +15,13 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-8
+
+Front end only, on `1.02-dev`; not a release. One hint is new.
+
+- **FX-001 says where the `fx` block goes**: in the function's own body, since a block around a call of the function does not
+  count. It had no hint (a model tester; `tests/fx/diag/fx_in_helper_fail`).
+
 ## 2026-12-03-7
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the fault.

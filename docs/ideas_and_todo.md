@@ -6437,3 +6437,65 @@ Two names of one kind may not differ only by case (NAME-001). Two pairs are not 
 NAME-001 for them would refuse programs that run (the D75 exception, a decision row each). Four more get a message that names something else: two
 types (FIELD-002), a field and a method (SCOPE-001), the parts of a tuple ("Duplicate variable", no code), and a nested function and a variable of
 its host (FUNC-001).
+
+## The same tester's hundred and ninety-sixth round — 2026-12-03
+
+On `37d0837` (`2026-12-03-6`), source only. Alarms with days and ranges of days, the next one, and the rings of a stretch of time: right as sent, and Aether
+gives what the source says on 200 random runs with 912 alarms and 374 bad ones. Its search for the next alarm stops after six days, so one that rings
+only on the same day a week later is missed. No Aether finding.
+
+## The same tester's hundred and ninety-seventh round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. A card game for one, with piles as records in a record's list: right as sent, and Aether gives what the source
+says on 150 random games with 6,000 moves, 619 of which go. The source reads "one higher" the other way round, and has functions where the request has
+methods. No finding.
+
+## The same tester's hundred and ninety-eighth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. A text with notes that get numbers, and lines broken at spaces and set to the right: right as sent, and the same
+as Python on 300 random Texts with 339 notes used. No finding.
+
+## The same tester's hundred and ninety-ninth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. A queue at counters, minute by minute: it runs to the end as sent, and Aether gives what the source says on 200
+random days with 1,089 guests. A guest late in the minutes holds up those after it in the Text (151 of the 200 days differ from the request), and two
+figures the tester names are not those the source prints. No Aether finding.
+
+## The same tester's two hundredth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only: the program the tester thought most likely to find a fault, which checks itself in 12 ways (records shared
+through lists and slices, nested functions that change what they share, non-ASCII Texts, contracts, maps of records). Reported as refused, and it is:
+two `@pre` call a method without `self` (SCOPE-001, with the hint). With the two repaired every check prints `ok`. No Aether finding.
+
+## The same tester's two hundred and first round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. Tanks whose methods carry `@pre` and `@post`: right as sent, and it stops on its last line with CON-001, as asked.
+The same as Python on 300 random Texts of commands, and 69 direct calls are each accepted or refused as the contract says. No finding.
+
+## The same tester's two hundred and second round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. A list cut into parts that are worked out two at a time with `par`, and the same without: right as sent, the
+same output in 200 runs, and Aether gives what the source says on 400 random lists. The source gives 0 as the largest of negative numbers (70 of the
+400). No finding.
+
+## The same tester's two hundred and third round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only, in a new conversation (two tries in the old one ended in an error of the tester's model). A shopping list read,
+added up and printed: right as sent, and the same as Python on 600 random lists with 322 bad parts. No finding.
+
+## The same tester's two hundred and fourth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. A print queue whose nested functions change the host's list, counts and a Bool, with an inner variable that hides
+one of them: right as sent, and Aether gives what the source says on 500 random Texts with 6,321 commands. The source numbers the commands that do
+nothing, where the request numbers all. No finding.
+
+## The same tester's two hundred and fifth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`), source only. Roman numbers written, read, added and sorted: right as sent, and the same as Python on 4,106 numbers, 1,000
+random Texts, 300 sums and 100 sorted lists. No finding.
+
+## The same tester's two hundred and sixth round — 2026-12-03
+
+On `c387adf` (`2026-12-03-7`). No source: the tester ran out of turns and said so. One message had stopped it: a helper that prints, called inside an
+`fx` block, is "call to 'print' requires an fx block", and it could not tell where the block goes. FX-001, the message a model sees most, had no
+hint. *Added 2026-12-03-8*, once per program: the block goes in the function's own body (`tests/fx/diag/fx_in_helper_fail`).

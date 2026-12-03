@@ -47,6 +47,7 @@ typedef struct AetherScalarBindingTable {
 
 static PSCAL_THREAD_LOCAL const char *g_aether_source_path = NULL;
 static void reportAetherError(const char *kind, int line, const char *detail);
+static PSCAL_THREAD_LOCAL int g_fxHintGiven = 0;
 static int expectedOpaqueReturnKind(const char *name, size_t len, int *returnsKind);
 
 /* Aether source-level type name of an opaque handle kind. */
@@ -4156,7 +4157,14 @@ static void aetherCheckCallNode(const AST *node,
      * not FX-001 too, whose `fx` repair is itself an ANN-001, and inside an
      * fx block not again per call (the block's ANN-001 names the first). */
     if (isEffectful && fxDepth == 0 && !pureFnName) {
-        snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.", display);
+        /* A printing helper called inside `fx { show(); }` got the bare message, and a
+         * model tester could not tell where the block goes (its two hundred and
+         * sixth round, 2026-12-03). Once per program: the next ones are the same. */
+        snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
+                 g_fxHintGiven ? ""
+                               : "\nhint: put it in an `fx { ... }` block in this function's own body: "
+                                 "an `fx` block around a call of this function does not count");
+        g_fxHintGiven = 1;
         reportAetherError("effect", line, detail);
     }
     if (pureFnName) {
@@ -6358,6 +6366,7 @@ char *aetherResolveImportPath(const char *path) {
 
 void aetherSemanticResetState(void) {
     g_aether_source_path = NULL;
+    g_fxHintGiven = 0;
     free(g_declaredValues.names);
     memset(&g_declaredValues, 0, sizeof(g_declaredValues));
     reaSemanticResetState();

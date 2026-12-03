@@ -1,0 +1,10 @@
+// A printing helper called inside an fx block: the block belongs in the helper's own
+// body, and the hint says so once (a tester could not tell, 2026-12-03).
+fn show(n: Int) -> Void {
+    print(n);
+    println("");
+}
+
+fn main() -> Void {
+    fx { show(1); }
+}

@@ -1204,6 +1204,7 @@ fn main() -> Void {
 
 ```text
 prog.aether:3: [FX-001] Aether effect error: call to 'println' requires an fx block.
+hint: put it in an `fx { ... }` block in this function's own body: an `fx` block around a call of this function does not count
 help: see FX-001 in the Aether guide
 ```
 
@@ -1850,7 +1851,7 @@ fn main() -> Void {
 
 ```text
 [
-  {"severity":"error","phase":"semantic","kind":"effect","code":"FX-001","file":"prog.aether","line":2,"column":null,"message":"Aether effect error: call to 'println' requires an fx block.","hint":"see FX-001 in the Aether guide","raw":"prog.aether:2: [FX-001] Aether effect error: call to 'println' requires an fx block."}
+  {"severity":"error","phase":"semantic","kind":"effect","code":"FX-001","file":"prog.aether","line":2,"column":null,"message":"Aether effect error: call to 'println' requires an fx block.","hint":"put it in an `fx { ... }` block in this function's own body: an `fx` block around a call of this function does not count; see FX-001 in the Aether guide","raw":"prog.aether:2: [FX-001] Aether effect error: call to 'println' requires an fx block."}
 ]
 ```
 

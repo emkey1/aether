@@ -1,0 +1,3 @@
+:4: [FX-001] Aether effect error: call to 'print' requires an fx block.
+hint: put it in an `fx { ... }` block in this function's own body: an `fx` block around a call of this function does not count
+:5: [FX-001] Aether effect error: call to 'println' requires an fx block.
