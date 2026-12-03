@@ -1,0 +1,9 @@
+// A method of another module's type, called as a statement in a module that
+// was compiled before it: AETH-RUNTIME-NOT-FUNCTION.
+use "bank_tools";
+use "ledger_tools";
+fx {
+    let lg: Log = new Log { n: 1 };
+    let a: Acc = new Acc { bal: 2 };
+    println(pay(a, 5, lg), " ", lg.n, " ", a.bal);
+}

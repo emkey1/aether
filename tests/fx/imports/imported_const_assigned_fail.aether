@@ -1,0 +1,3 @@
+// A const of another module is given a value: "Undefined variable" with no code.
+use "own_tools";
+fx { UNIT = "px"; println(UNIT); }

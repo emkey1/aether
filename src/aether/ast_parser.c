@@ -11152,7 +11152,7 @@ static AST *parseModuleMember(AetherParser *p) {
                 tokTextIs(&p->current, "pub") || tokTextIs(&p->current, "public")
                     ? "to share a function, write `export fn`."
                 : isAetherKeyword(&p->current, "let")
-                    ? "a module holds functions, types and consts: put the `let` above the `mod` line."
+                    ? "a module holds functions, types and consts, and no `let`: use `const`, or keep the value in a record that the main file makes and passes in."
                     : "a module holds `fn`, `type` and `const`, each with `export` in front to share it.");
         p->hadError = true;
         return NULL;

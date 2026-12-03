@@ -1,0 +1,3 @@
+// A `let` in a module: the hint said to put it above the `mod` line, where it cannot be read.
+use "let_tools";
+fx { println(bump()); }

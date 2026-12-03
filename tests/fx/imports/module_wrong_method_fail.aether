@@ -1,0 +1,4 @@
+// A method that a module loaded before does not have.
+use "ledger_tools";
+use "wrong_tools";
+fx { println(go(new Log { n: 1 })); }

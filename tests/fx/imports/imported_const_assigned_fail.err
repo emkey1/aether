@@ -1,0 +1,2 @@
+imported_const_assigned_fail.aether:3: [SYN-001] cannot assign to constant 'own_tools.UNIT'.
+hint: copy it into a variable first

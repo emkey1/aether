@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-20
+
+pscal-core, rea and the front end, on `1.02-dev`; not a release. Programs of several files that stopped now run; `1.01` has the faults.
+
+- **A module calls its own function beside a main-file function of its name**: `fn help` in both was the uncoded "Function 'help' expects
+  0 arguments, got 1.", or TYPE-001 in the module (`tests/fx/imports/same_fn_in_module_pass`).
+- **A module may be named like its type**: `mod stack { type Stack { fn push ... } }` stopped with "Global 'stack_vtable' not found"
+  (`tests/fx/imports/module_named_like_type_pass`).
+- **A method of another module's type**: as a statement it was AETH-RUNTIME-NOT-FUNCTION when that module was compiled later, and
+  SCOPE-001 "method 'say' is not defined on type 'Log'" with the two `use` lines swapped (`method_across_modules_pass`,
+  `use_order_methods_pass`). A module is compiled after those it uses.
+- A module may call its own private function in full (`own_tools.help(x)`); it was refused with no message.
+- Messages: `UNIT = "px";` on an imported const is SYN-001 with a hint (it was "Undefined variable"), too few values for a method of
+  an imported type TYPE-001 (it had no code), and the hint for a `let` in a module no longer sends it above the `mod` line.
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-19`.
+
 ## 2026-12-03-19
 
 Front end only, on `1.02-dev`; not a release.

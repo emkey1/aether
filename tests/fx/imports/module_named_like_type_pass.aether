@@ -1,0 +1,9 @@
+// A module named like its type: "Global 'stack_vtable' not found in symbol table."
+use "stack";
+fx {
+    let s: Stack = stack.make();
+    s.push(4);
+    s.push(5);
+    let t: Stack = new Stack { xs: [1] };
+    println(s.pop(), " ", s.size(), " ", t.size());
+}

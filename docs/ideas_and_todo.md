@@ -6847,3 +6847,85 @@ message, so the program could not be run here. It is asked for in round 250.
 
 On `bfb3ec3` (`2026-12-03-17`). The calendar of round 249 written again (the first file was lost) and a program with its expressions broken over lines: both are the
 same as Python on 1,400 random texts, and both pasted outputs are their outputs. No Aether finding.
+
+## The same tester's two hundred and fifty-first round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Twelve one-line calls with a wrong argument. Ten answers are as pasted; two are not what the build prints (`contains("a", xs)` is
+AETH-RUNTIME-ARG-TYPE when it runs, not a compile-time TYPE-001, and the hint pasted for `get("x", m, 0)` is not its text). The tester's candidate, an empty Text
+from `toon_get_text(toon_parse(t), "b")`, is a fault, though not for the reason given:
+
+- **Open, the owner's decision (D75): a ToonDoc where a ToonNode is needed is checked for a variable only.** `toon_get_int(toon_parse(t), "a")` is 0, `toon_len(
+  toon_parse("[1, 2, 3]"))` is 0, `toon_get_int_or(toon_parse(t), "a", -1)` is -1 and `toon_type(toon_parse(t))` is empty, where `toon_root(...)` is missing. The same
+  for the result of the program's own function that returns a ToonDoc, for a field, for a list's element, for a `ret` of a ToonDoc in a function that returns a
+  ToonNode, and for an argument of the program's own function. With `let d: ToonDoc = ...;` it is TOON-001. The same on 1.01. None of 110,444 archived sources makes
+  the mistake in a call, a function's result or a field. Recommended: TOON-001 for all of them.
+- **Open:** `toon_close` of a ToonNode stops with no code ("toon_close received an invalid document handle (1).").
+- `split("", ",")` is one empty field, `index_of(t, "")` 0 and `repeat("x", -2)` the empty Text: as in Python, no finding. `toon_len` of an object is its number of keys.
+
+## The same tester's two hundred and fifty-second round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Twelve one-line programs about values that are copied or shared; all answers are as pasted. Lists, slices, maps and Texts are copied,
+records are shared, as the guides say.
+
+- **Open, the owner's decision (D77): a Text parameter changed by index.** `fn f(t: Text) -> Void { t[0] = "x"; }` changes its own copy and nothing is said; so do `t = "x";`
+  and `n = 1;` on an Int. A list or a map parameter is ARR-001. PARAM-001 (a warning) covers a parameter used as a cursor only.
+- **Open, small:** `same(r, r)` of two ToonNodes is refused with "this value is Int" (a handle is an Int to the type check). `same(p, q)` of two tuples compiles and is
+  false. The full guide says that a list placed in a literal is copied where it speaks of nested lists; the medium and small guides speak of calls only.
+
+## The same tester's two hundred and fifty-third round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Two modules and a main file: the program as sent prints what was pasted, and the refusals are as pasted. The tester's draft with one
+private name in two files led to four faults, all on 1.01 too:
+
+- **A module's function was not found beside a main-file function of its name: fixed in `2026-12-03-20`.** Inside a module a call looks among the main file's functions first
+  (pscal-core `compiler.c`, the lookup of a call; the type check's index of functions does the same). `fn help(x: Int) -> Text` in both files stops with the
+  uncoded "Function 'help' expects 0 arguments, got 1."; with another parameter or result type it is TYPE-001 in the module. Exported functions too (`twice` calls
+  its own `show`). The tester's report that the main file's function can be called silently was not reproduced: each of 12 forms stops.
+- **Open, the owner's decision (D75): private constants of one name are one constant.** Two modules with `const K: Int = 100;` and `const K: Int = 7;` both read 7,
+  and a main file's `const K: Int = 5;` beside a module's private one prints 100. With an Int and a Text, `x + K` in the first module gives `1z`. `1.01` says
+  "Compiler warning: Constant 'K' redefined." on stderr; `1.02-dev` says nothing. The owner's answer of 2026-12-03: each file keeps its own (D107, to be built).
+- **Open: private types of one name** in two files: FIELD-002 in the module.
+- **A value given to an imported const** (`UNIT = "px";`; SYN-001 with a hint since `2026-12-03-20`) stopped uncoded with "Undefined variable 'shapes.UNIT'."; `shapes.UNIT = "px";` is SYN-001 with a hint.
+- A main file that uses only `stock` can write `new Rect {...}` of `shapes`, which `stock` uses. `new stock.Item {...}` and `let a: stock.Item` are SYN-001.
+
+## The same tester's two hundred and fifty-fourth round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Three files with types and state across the border. The program stopped, as reported, and the tester took back the silent call of round
+253. Both stops are faults, on 1.01 too, and led to more:
+
+- **A module named like its type** (`mod stack { type Stack { fn push ... } }`) stopped with "Global 'stack_vtable' not found in symbol table." as soon as the type had a method.
+- **A method of a module's type, called as a statement in another module** stopped with AETH-RUNTIME-NOT-FUNCTION when the module that has the type was compiled later.
+- **The order of two `use` lines** decided whether a module may call a method of another module's type: "method 'area' is not defined on type 'Rect'".
+- **Open:** an imported function named like a builtin is not called by its bare name: with `export fn upper` in a module, `upper("a")` is the builtin's (`m.upper("a")` is
+  right, and so is the main file's own). The owner's decision (D75), because such programs run.
+- Inside a module `m.help(x)` of its own private function was refused with no message at all; it runs since `2026-12-03-20`.
+- **Open:** a `let` above the `mod` line cannot be read in the module ("Undefined variable 'ctr'."). The hint for a `let` inside the module said to put it there (mended).
+
+## The same tester's two hundred and fifty-fifth round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Twelve probes at the border of modules; three answers were pasted, and none of the three is what the build prints (the first source does
+not parse). All twelve were run here instead:
+
+- A method of an imported type called as a statement with too few values (TYPE-001 since `2026-12-03-20`): "L3: Compiler Error: 'acc.add' expects 2 argument(s) but 1 were provided.", with no code, the engine's
+  name and the receiver counted.
+- **Open:** `let (p1, p2, p3) = take(li);` of an imported function that returns a tuple of two: TUP-001, but the hint tells to write what is not supported or is there.
+- **Open, the owner's decision (D75):** a function written twice in one module runs, and the last one is called (in the main file it is NAME-001).
+- A type that a module does not export can be used by the main file. A module that uses itself, two that use each other, a missing file and a file with no `mod` are
+  IMP-001 or SYN-001 with a hint. `use "bank" as b;` is SYN-001 (there is no such form). A `use` written twice is harmless.
+
+## The same tester's two hundred and fifty-sixth round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Three short programs without modules: all three answers are as pasted.
+
+- **Open, small:** the second program prints the right lines and 21 times "Warning: makeValueForType called with unhandled type 0 (UNKNOWN_VAR_TYPE)" on stderr, on 1.01
+  too: a Map[Text, Int[]] filled through `let xs: Int[] = get(m, k, d); xs = xs + [n]; m[k] = xs;` and read with `loop x in m[k]`.
+
+## The same tester's two hundred and fifty-seventh round — 2026-12-03
+
+On `76943d1` (`2026-12-03-19`). Lists in maps and maps in lists: seven programs, and all seven answers are the build's. The tester's controls narrow the warning of round
+256 down:
+
+- **Open, small: an empty list from a map has no element type at top level.** `let z: Int[] = []; let xs: Int[] = get(m, "g", z); xs = xs + [1]; m["g"] = xs;` in the top-level
+  `fx` block prints "Warning: makeValueForType called with unhandled type 0 (UNKNOWN_VAR_TYPE)" once for each element that is copied; in `main` it does not, with `z = [5]` it
+  does not, and the values are right. Text, Real and Bool lists too.
+- `ms[0]["i"] = 10` and `ms[1] = f(ms[1])` change the list; `loop m in ms { m["L"] = 20; }` changes a copy, as the full guide says of a loop variable.

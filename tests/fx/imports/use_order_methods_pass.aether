@@ -1,0 +1,9 @@
+// The same with the two `use` lines swapped: "method 'say' is not defined on
+// type 'Log'" in the module.
+use "ledger_tools";
+use "bank_tools";
+fx {
+    let lg: Log = new Log { n: 1 };
+    let a: Acc = new Acc { bal: 2 };
+    println(pay(a, 5, lg), " ", lg.n, " ", a.bal);
+}

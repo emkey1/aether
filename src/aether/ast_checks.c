@@ -546,6 +546,33 @@ static bool aetherProcDefined(AST *node, const char *mangled) {
     return false;
 }
 
+/* True if `node`'s subtree declares the type `name`: a type that the file being
+ * parsed only uses comes from a module parsed before it, and that module's
+ * methods are not in this file's tree. */
+static bool aetherTypeDeclaredHere(const AST *node, const char *name) {
+    if (!node || !name) return false;
+    if (node->type == AST_TYPE_DECL && node->token && node->token->value &&
+        strcasecmp(node->token->value, name) == 0) {
+        return true;
+    }
+    const AST *c0 = node->child_count > 0 ? node->children[0] : NULL;
+    if (node->left && node->left != c0 && aetherTypeDeclaredHere(node->left, name)) return true;
+    if (node->right && aetherTypeDeclaredHere(node->right, name)) return true;
+    if (node->extra && aetherTypeDeclaredHere(node->extra, name)) return true;
+    for (int i = 0; i < node->child_count; i++) {
+        if (aetherTypeDeclaredHere(node->children[i], name)) return true;
+    }
+    return false;
+}
+
+/* True if a module loaded before this file has the method `Type.member`. */
+static bool aetherMethodRegistered(const char *name) {
+    char lower[MAX_SYMBOL_LENGTH];
+    snprintf(lower, sizeof(lower), "%s", name);
+    toLowerString(lower);
+    return lookupProcedure(lower) != NULL;
+}
+
 /* True if the AST_RECORD_TYPE `recordAst` declares a field named `field`
  * (case-insensitive). Only immediate fields -- callers that reach here have already
  * excluded types with a parent, so inherited fields cannot matter. */
@@ -596,7 +623,10 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                  * UFCS. Checking the un-mangled `member` decl covers that without a
                  * false positive; missing an unrelated same-named fn only *under*-
                  * reports, which is the safe direction. */
+                /* `use "shapes"; use "stock";`: stock's `r.area()` on shapes' Rect was
+                 * "not defined on type 'Rect'", and ran with the two `use`s swapped. */
                 if (rec && rec->type == AST_RECORD_TYPE && rec->extra == NULL &&
+                    (aetherTypeDeclaredHere(decls, typeName) || !aetherMethodRegistered(name)) &&
                     !aetherProcDefined(decls, name) &&
                     !aetherProcDefined(decls, member) &&
                     !aetherRecordHasField(rec, member)) {

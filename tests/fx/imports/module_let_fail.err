@@ -1,0 +1,1 @@
+hint: a module holds functions, types and consts, and no `let`: use `const`

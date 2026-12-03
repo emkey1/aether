@@ -360,12 +360,14 @@ const char *aetherAgreementName(AetherAgreement a) {
 /* Program index: records and function signatures                      */
 /* ------------------------------------------------------------------ */
 
-typedef struct { const char *name; const AST *node; } IndexEntry;
+typedef struct { const char *name; const AST *node; const AST *unit; } IndexEntry;
 typedef struct { IndexEntry *items; int count, cap; } Index;
 
 static PSCAL_THREAD_LOCAL Index g_records;   /* name -> RECORD_TYPE */
 static PSCAL_THREAD_LOCAL Index g_functions; /* name -> FUNCTION_DECL / PROCEDURE_DECL */
 static PSCAL_THREAD_LOCAL Index g_globals;   /* name -> VAR_DECL / CONST_DECL (type via declTypeOf) */
+
+static PSCAL_THREAD_LOCAL const AST *g_indexedUnit; /* the file being indexed */
 
 static void indexAdd(Index *ix, const char *name, const AST *node) {
     if (!name) return;
@@ -378,6 +380,7 @@ static void indexAdd(Index *ix, const char *name, const AST *node) {
     }
     ix->items[ix->count].name = name;
     ix->items[ix->count].node = node;
+    ix->items[ix->count].unit = g_indexedUnit;
     ix->count++;
 }
 
@@ -386,6 +389,15 @@ static const AST *indexGet(const Index *ix, const char *name) {
     /* Later entries win: a definition follows its forward declaration. */
     for (int i = ix->count - 1; i >= 0; i--) {
         if (strcasecmp(ix->items[i].name, name) == 0) return ix->items[i].node;
+    }
+    return NULL;
+}
+
+/* The one that `unit` declares. Two files may each have a function of one name. */
+static const AST *indexGetIn(const Index *ix, const AST *unit, const char *name) {
+    if (!name || !unit) return NULL;
+    for (int i = ix->count - 1; i >= 0; i--) {
+        if (ix->items[i].unit == unit && strcasecmp(ix->items[i].name, name) == 0) return ix->items[i].node;
     }
     return NULL;
 }
@@ -836,9 +848,22 @@ static const char *callName(const AST *call) {
 static const AST *lookupCallee(const AST *call, const AetherTypeEnv *env) {
     const char *name = callName(call);
     if (!name) return NULL;
-    const AST *fn = indexGet(&g_functions, name);
+    const AST *fn = indexGetIn(&g_functions, g_walkedUnit, name);
     if (fn) return fn;
     const char *dot = strrchr(name, '.');
+    if (dot && dot[1]) {
+        /* `shapes.make`: the function of that module, whatever else is called `make`. */
+        for (int i = 0; i < aetherGetLoadedModuleCount(); i++) {
+            const char *module = aetherGetModuleName(i);
+            if (module && strlen(module) == (size_t)(dot - name) &&
+                strncasecmp(module, name, (size_t)(dot - name)) == 0) {
+                fn = indexGetIn(&g_functions, aetherGetModuleAST(i), dot + 1);
+                if (fn) return fn;
+            }
+        }
+    }
+    fn = indexGet(&g_functions, name);
+    if (fn) return fn;
     if (call->left) {
         AetherType rt = aetherTypeOf(call->left, env);
         if (rt.kind == AETHER_T_RECORD && rt.name) {
@@ -1512,8 +1537,13 @@ void aetherTypedWalk(AST *root, const AetherTypedVisitor *visitor) {
     indexFree(&g_functions);
     indexFree(&g_globals);
     int modules = aetherGetLoadedModuleCount();
-    for (int i = 0; i < modules; i++) indexProgram(aetherGetModuleAST(i), 1);
+    for (int i = 0; i < modules; i++) {
+        g_indexedUnit = aetherGetModuleAST(i);
+        indexProgram(g_indexedUnit, 1);
+    }
+    g_indexedUnit = root;
     indexProgram(root, 1);
+    g_indexedUnit = NULL;
     for (int i = 0; i < modules; i++) {
         AST *m = aetherGetModuleAST(i);
         if (!m || m == root) continue;

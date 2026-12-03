@@ -1,0 +1,4 @@
+// Too few values for a method of an imported type: the compiler counted the record
+// too and gave no code.
+use "ledger_tools";
+fx { let lg: Log = new Log { n: 1 }; lg.say(); println(lg.n); }

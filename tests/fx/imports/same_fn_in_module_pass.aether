@@ -1,0 +1,12 @@
+// A module's own function beside a main-file function of its name: each file
+// calls its own. It was "Function 'help' expects 0 arguments, got 1" with no
+// code, or TYPE-001 in the module when the types differed.
+use "own_tools";
+fn help(x: Text) -> Text { ret "main " + x; }
+fn show(x: Text) -> Text { ret "main show " + x; }
+fn down(a: Int, b: Int) -> Int { ret a - b; }
+fx {
+    println(own_tools.show(1), " ", help("a"), " ", show("b"));
+    println(twice(1), " ", full(3));
+    println(own_tools.down(2), " ", down(5, 3), " ", UNIT);
+}
