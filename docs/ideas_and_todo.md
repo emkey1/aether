@@ -6820,3 +6820,25 @@ argument." (of an Int[]): open, a code for both, or a compile-time TYPE-001 wher
 
 On `00b93dd` (`2026-12-03-16`). A small table: the program compiles as sent and is the same as Python on 600 random texts. The output pasted with it is not its output
 (all six lines differ), and the refused draft in the notes cannot be of this file (the message names an assignment that no line makes). No Aether finding.
+
+## The same tester's two hundred and forty-eighth round, and a scan of the builtins — 2026-12-03
+
+On `bfb3ec3` (`2026-12-03-17`). Items from JSON, with one-letter names used again in other blocks with other types: the program is the same as Python on 600 random
+texts, the pasted output is its output, and the five refused drafts in the notes are as reported. The rule of `2026-12-03-17` held. No Aether finding.
+
+The open item of round 246 (`join` of an Int[] stops with no code) led to a scan: each of 369 builtins called with wrong values, 10,701 programs.
+
+- **92 error lines had no code**, nearly all of the shape "X expects ...", some in the engine's words ("Trim expects 1 string argument.", "a single value handle").
+  All but one (an internal name) now have one: AETH-RUNTIME-ARG-TYPE, AETH-RUNTIME-ARG-COUNT, AETH-RUNTIME-TOON-HANDLE, AETH-RUNTIME-FILE or
+  AETH-RUNTIME-SQLITE-HANDLE, with a hint where there is a fix to name (pscal-core `aetherCodeArgumentError`, language 2026-12-03-18). No exit status and no
+  standard output of the 10,701 differs.
+- **Open, the owner's decision (D75): number functions that take anything.** `sqrt`, `pow`/`power`, `floor`, `ceil`, `exp`, `log10`, `sin`, `cos`, `tan`, `cotan`,
+  `arcsin`, `arccos`, `arctan`, `atan2`, `sinh`, `cosh` and `tanh` read a Text, a list, a map or a record as 0 and go on: `sqrt("9")` is 0.0, `pow(2, "9")` is 1.0,
+  `floor([9, 4])` is 0, `log10("100")` is -inf. `int([9, 4])` is 0 and `bool("false")`, `bool("9")` and `bool([1])` are false. `ln("5")` stops with the message for
+  zero. The same on 1.01. `abs`, `round`, `trunc` and `sqr` stop, and `int("5")` and `min("5", 3)` are TYPE-001. Recommended: TYPE-001 where the type is known.
+  `keys(3)` and `keys([1])` are an empty list (with `keys("a")`, listed before).
+
+## The same tester's two hundred and forty-ninth round — 2026-12-03
+
+On `bfb3ec3` (`2026-12-03-17`). A calendar without a date library: the eleven lines of the pasted output are right against Python, but the source is not in the
+message, so the program could not be run here. It is asked for in round 250.

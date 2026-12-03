@@ -1,0 +1,2 @@
+// A builtin refused its value with no code and the words of the engine.
+fx { println(parse_int(3)); }

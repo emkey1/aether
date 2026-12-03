@@ -1,0 +1,2 @@
+// A builtin refused its value with no code and the words of the engine.
+fx { let xs: Int[] = [1, 2]; println(int_to_text(xs)); }

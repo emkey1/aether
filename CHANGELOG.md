@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-18
+
+pscal-core, on `1.02-dev`; not a release. Error messages only: what programs print and how they end does not change.
+
+- **A builtin that refuses its value says so with a code**: "upper expects a Text argument.", "join expects a Text[]; ...", "Trim expects
+  1 string argument.", "int_to_text requires an integer-compatible argument." and 88 more had none. They are AETH-RUNTIME-ARG-TYPE,
+  AETH-RUNTIME-ARG-COUNT, AETH-RUNTIME-TOON-HANDLE, AETH-RUNTIME-FILE or AETH-RUNTIME-SQLITE-HANDLE, in Aether's words and with a hint
+  (`tests/fx/diag/join_int_list_fail` and seven more).
+
+Re-grading 30,442 archived attempts: 119 that ended in an error with no code on `2026-12-03-17` have one, and nothing else changes.
+
 ## 2026-12-03-17
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused now run; `1.01` has the faults.

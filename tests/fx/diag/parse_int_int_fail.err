@@ -1,0 +1,2 @@
+[AETH-RUNTIME-ARG-TYPE] parse_int argument must be a Text.
+hint: parse_int reads a Text
