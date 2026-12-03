@@ -39,6 +39,8 @@ fn main() -> Void {
         }
         println(a.x, " ", a.name);
         put((t[0]));
+        put(t[0] + t[1]);
+        put(t[2] + ts[0][0] + t[1]);
         put(ts[1][0]);
         put(a.name[0]);
         put(p.1[1]);

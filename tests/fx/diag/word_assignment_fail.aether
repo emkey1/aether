@@ -1,0 +1,7 @@
+// A variable named like a word that opens a statement: its assignment was read as that
+// statement, "expected { to open par block" (a tester, 2026-12-03).
+fn main() -> Void {
+    let par: Int[] = [1];
+    par[0] = 4;
+    fx { println(par[0]); }
+}

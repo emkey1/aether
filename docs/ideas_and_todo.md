@@ -6288,3 +6288,50 @@ typed `let` ("give them in order, without names", and `new G(1)` is an error as 
 
 On `816c88f` (`2026-12-03-2`), source only. A tape machine with loops, input and a step limit: right as sent, and Aether gives what the source says on
 400 random programs, 64 of them stopped by the limit. The source counts a passed-over character as a step (10 of the 400 differ). No finding.
+
+## The same tester's hundred and eighty-third round — 2026-12-03
+
+On `816c88f` (`2026-12-03-2`), source only. Fractions as records with methods that make new ones: right as sent, and Aether gives what the source says on
+600 random sums, 319 of them with a value, and 12 sorted lists. The source reads `1/2 +` as `1/2` and ` 4 / 6 ` as none. No finding.
+
+## The same tester's hundred and eighty-fourth round — 2026-12-03
+
+On `4277ce1` (`2026-12-03-3`), source only. A cafe's day with prices in a `Map[Text, Real]`, discounts and bad orders, and two days joined: right as sent,
+and the same as Python on 300 random days with 807 bad orders, the first day unchanged by a join. No finding.
+
+## The same tester's hundred and eighty-fifth round — 2026-12-03
+
+On `4277ce1` (`2026-12-03-3`), source only. A family tree read from lines, with records in a map and in their parents' lists: right as sent, and the same
+as Python on 200 random families (391 people, 2,509 lines passed over). On the way the tester's variable `par` got "expected '{' to open par
+block", which does not say that the name is a word of the language: a `let` takes such a name (`par`, `fx`, `ret`, `let`, `loop`, `use`), and a
+statement that starts with it does not. *Fixed 2026-12-03-4*: SYN-001 names the word (`tests/fx/diag/word_assignment_fail`).
+
+### A list literal takes its type from its first element's annotation — *open, the owner decides*
+
+Found by a survey of 170 values in 30 places, beside round 184; on `1.0` and `1.01` too, silent:
+
+```aether
+fn main() -> Void {
+    let x: Real = 2.5;
+    let z: Real[] = [x * 3];      // 7, not 7.5
+    let w: Real[] = [0, 0];
+    w[0] = 0.5;                   // 0, not 0.5
+    let g: Real[][] = [[0; 3]; 2];
+    g[1][2] = 0.5;                // 0, not 0.5
+    fx { println(z[0], " ", w[0], " ", g[1][2], " ", sum([x * 3, x])); }   // ... 9, not 10.0
+}
+```
+
+The engine types a literal by the annotation of its first element, and `x * 3` is annotated INT64 (`max(n, 1)`, an Int, is annotated REAL: an Int[] of
+it holds 3.0). Every later element, and every later store, is then cut. Of 8,138 small programs with a Real[] literal 3,017 are wrong. A fix is
+written (the typed pass makes the elements the list's own type, front end only): all 8,138 are right, 42 test groups pass and the 30,442 archived
+attempts grade the same. It is not shipped: `let z: Real[] = [1, 2]; println(z[0])` prints `1.0` and not `1`, so it needs a decision row.
+
+### A joined pair of characters as a statement call's argument — *fixed 2026-12-03-4*
+
+`put(t[0] + t[1]);` was still refused, "expects type UNICODESTRING but got INTEGER" (`tests/fx/lower/call_statement_arguments_pass`).
+
+## The same tester's hundred and eighty-sixth round — 2026-12-03
+
+On `4277ce1` (`2026-12-03-3`), source only. Straight lines through points by least squares, the farthest point and running means: right as sent, and the
+same as Python on 400 random texts, 328 of them with a line and 388 bad points. No finding.

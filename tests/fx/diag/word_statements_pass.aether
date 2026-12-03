@@ -1,0 +1,16 @@
+// The statements those words open, with a list or a bracket right after them.
+fn pair(n: Int) -> Int[] {
+    ret [n, n + 1];
+}
+
+fn say(n: Int) -> Void { fx { println(n); } }
+
+fn main() -> Void {
+    let xs: Int[] = pair(1);
+    loop x in pair(3) { say(x + xs[0]); }
+    let (a, b) = two();
+    par { say(5); say(5); }
+    fx { println(a, b); }
+}
+
+fn two() -> (Int, Int) { ret (7, 8); }

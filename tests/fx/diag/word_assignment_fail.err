@@ -1,0 +1,3 @@
+:5: [SYN-001] Aether parser error: `par` is a word of the language: a statement that starts with it is not an assignment to a variable.
+hint: give the variable another name.
+!par block

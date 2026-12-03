@@ -7642,6 +7642,31 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
     return expr; /* assignments act as statements directly */
 }
 
+/* `par[k] = v;`, `fx = 4;`: a `let` takes a word that only opens a statement as a name,
+ * and an assignment to it is read as that statement ("expected '{' to open par block",
+ * a model tester's hundred and eighty-fifth round, 2026-12-03). Says so, and returns
+ * true. */
+static bool aetherRejectWordAssignment(AetherParser *p) {
+    static const char *const words[] = { "par", "fx", "let", "use", "loop", "ret", "fn" };
+    const char *word = NULL;
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]) && !word; i++)
+        if (isAetherKeyword(&p->current, words[i])) word = words[i];
+    if (!word) return false;
+    ReaTokenType next = aetherPeekToken(p).type;
+    bool assigns = next == REA_TOKEN_EQUAL || next == REA_TOKEN_PLUS_EQUAL || next == REA_TOKEN_MINUS_EQUAL ||
+                   next == REA_TOKEN_STAR_EQUAL || next == REA_TOKEN_SLASH_EQUAL || next == REA_TOKEN_PERCENT_EQUAL;
+    /* `ret [1, 2];` and `loop [a, b] ...` are statements of their own. */
+    if (next == REA_TOKEN_LEFT_BRACKET) assigns = strcmp(word, "ret") != 0 && strcmp(word, "loop") != 0;
+    if (next == REA_TOKEN_DOT) assigns = true;
+    if (!assigns) return false;
+    char detail[160];
+    snprintf(detail, sizeof(detail), "`%s` is a word of the language: a statement that starts with it is not an "
+                                     "assignment to a variable.", word);
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, "give the variable another name.");
+    p->hadError = true;
+    return true;
+}
+
 static AST *parseStatementInner(AetherParser *p) {
     /* Empty statement `;` -- consume it and return a no-op block. Without this, a
      * stray/trailing `;` (e.g. `fx {…};`, or a bare `;`) would fall to the
@@ -7651,6 +7676,7 @@ static AST *parseStatementInner(AetherParser *p) {
         aetherAdvance(p);
         return newASTNode(AST_COMPOUND, NULL);
     }
+    if (aetherRejectWordAssignment(p)) return NULL;
     /* fx { ... } -- effect wrapper. The marker is erased from the AST shape
      * (we return the inner block directly, an AST_COMPOUND), but the block is
      * REGISTERED as an effect region so the semantic pass can enforce the

@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-4
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. A program that was refused now runs, and one message changes.
+
+- **A call that stands alone takes two characters joined**: `put(t[0] + t[1]);` was "expects type UNICODESTRING but got INTEGER"
+  (`tests/fx/lower/call_statement_arguments_pass`).
+- **SYN-001 for an assignment to a variable named `par`, `fx`, `loop`, `ret`, `let`, `use` or `fn`** names the word: `par[k] = v;` was
+  "expected '{' to open par block" (a model tester; `tests/fx/diag/word_assignment_fail`).
+
 ## 2026-12-03-3
 
 Front end only, on `1.02-dev`; not a release. Four hints change.
