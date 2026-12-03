@@ -15,6 +15,13 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-3
+
+Front end only, on `1.02-dev`; not a release. Four hints change.
+
+- **SYN-001 for a record written another way** names the braces: `new G(m: 1)` and `G(m: 1)` were told to give the values in order, and
+  `(m: 1)` and `new G { .m = 1 }` got no hint (a model tester; `tests/fx/diag/record_*`).
+
 ## 2026-12-03-2
 
 Engine (pscal-core), on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.

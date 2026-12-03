@@ -2840,7 +2840,18 @@ static void aetherVersionText(char *out, size_t n) {
 /* `a if c else b`, Python's conditional, after a value. */
 #define AETHER_IF_VALUE_HINT "a value picked by a test is written `if c { a } else { b }`."
 
-static AST *parseArgListEx(AetherParser *p, bool isWrite) {
+/* The hint for `f(a: 3)`. With a record's name in front, `new G(m: 1)` or `G(m: 1)`,
+ * "give them in order, without names" led to a second error (a model tester's hundred
+ * and eighty-first round, 2026-12-03): a record is made with braces. */
+static const char *aetherNamedValueHint(const char *record, const AST *lastArg, char *buf, size_t n) {
+    if (!record) return "Aether has no named values in a call: give them in order, without names.";
+    bool named = lastArg && lastArg->type == AST_VARIABLE && lastArg->token && lastArg->token->value;
+    snprintf(buf, n, "a record is made with braces: `new %.60s { %.60s: value }`.", record,
+             named ? lastArg->token->value : "field");
+    return buf;
+}
+
+static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
     AST *args = newASTNode(AST_COMPOUND, NULL);
@@ -2857,11 +2868,13 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
     } else if (!p->hadError && !aetherReportArrowField(p)) {
-        char msg[96];
+        char msg[96], hint[256];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                              p->current.type == REA_TOKEN_COLON
-                                 ? "Aether has no named values in a call: give them in order, without names."
+                                 ? aetherNamedValueHint(record, args->child_count > 0
+                                                                    ? args->children[args->child_count - 1] : NULL,
+                                                        hint, sizeof(hint))
                              : isAetherKeyword(&p->current, "in")
                                  ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
                              : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
@@ -2871,8 +2884,23 @@ static AST *parseArgListEx(AetherParser *p, bool isWrite) {
     return args;
 }
 
+static AST *parseArgListEx(AetherParser *p, bool isWrite) {
+    return parseArgListOf(p, isWrite, NULL);
+}
+
 static AST *parseArgList(AetherParser *p) {
-    return parseArgListEx(p, false);
+    return parseArgListOf(p, false, NULL);
+}
+
+/* The name, when it is a record's. */
+static const char *aetherRecordNameOrNull(const char *name) {
+    const char *rea = NULL;
+    VarType vt = TYPE_UNKNOWN;
+    if (!name || mapAetherType(name, strlen(name), &rea, &vt)) return NULL;
+    AST *type = lookupType(name);
+    bool known = type != NULL;
+    releaseTransientTypeNode(type);
+    return known ? name : NULL;
 }
 
 static void moveArgsOntoCall(AST *call, AST *args) {
@@ -2918,6 +2946,8 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
                 hint = "Aether has no `...` to copy a record's fields: write each field.";
             else if (at && *at == '"')
                 hint = "a field name has no quotes: write `name: value`.";
+            else if (at && *at == '.')
+                hint = "a field name has no dot in front: write `name: value`.";
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "Expected field name in record initializer.", hint);
             p->hadError = true;
@@ -3682,7 +3712,7 @@ static AST *parseNew(AetherParser *p) {
     }
     AST *node = newASTNode(AST_NEW, clsTok);
     if (p->current.type == REA_TOKEN_LEFT_PAREN) {
-        AST *args = parseArgList(p);
+        AST *args = parseArgListOf(p, false, clsTok->value);
         moveArgsOntoCall(node, args);
     }
     setTypeAST(node, TYPE_POINTER);
@@ -4134,6 +4164,8 @@ static AST *parsePrimary(AetherParser *p) {
                                  p->current.type == REA_TOKEN_COMMA
                                      ? "a list is written with `[ ]`: `[1, 2, 3]`; a tuple is made only by a function's "
                                        "`ret (a, b);`."
+                                 : p->current.type == REA_TOKEN_COLON && expr && expr->type == AST_VARIABLE
+                                     ? "a record is made with its type's name and braces: `new T { field: value }`."
                                  : isAetherKeyword(&p->current, "in")
                                      ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
                                  : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
@@ -4538,7 +4570,7 @@ static AST *parsePrimary(AetherParser *p) {
             const char *tokValue = tok->value ? tok->value : "";
             bool isWrite = (strcasecmp(tokValue, "writeln") == 0 ||
                             strcasecmp(tokValue, "write") == 0);
-            AST *args = parseArgListEx(p, isWrite);
+            AST *args = parseArgListOf(p, isWrite, aetherRecordNameOrNull(tokValue));
 
             /* Extension-method call rewrite: `f(recv, rest...)` -> `recv.f(rest...)`
              * (the rewriter's appendAetherExtensionCallRewrite / UFCS) when the

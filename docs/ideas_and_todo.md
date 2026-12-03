@@ -6268,3 +6268,23 @@ division that compile, none gets a new warning (`tests/fx/diag/narrow_typed_valu
 
 On `c3bc01d` (`2026-12-03-1`), source only. A line editor as a record with methods, each called as a statement: right as sent, and Aether gives what the
 source says on 600 random command texts. The source passes over an empty command where the request counts it. No finding.
+
+## The same tester's hundred and eightieth round — 2026-12-03
+
+On `c3bc01d` (`2026-12-03-1`), source only. A turtle that draws on a board. The source stops with ARR-003 at its first step (`ds[u.d + 4]` on a list
+of 4), as it must; the tester reported a run to the end. With the list made whole Aether gives what the source says on 500 random boards. The
+source draws one mark at the end of an `F` where the request wants each square. No Aether finding.
+
+## The same tester's hundred and eighty-first round — 2026-12-03
+
+On `816c88f` (`2026-12-03-2`), source only. Names put in groups by the surname's first letter in a `Map[Text, Text[]]`: right as sent, and Aether gives
+what the source says on 300 random lists. The source writes surnames in upper case where the request keeps them. No finding.
+
+The tester met SYN-001 for a record written another way. Of eight wrong ways four were told too little: `new G(m: 1)` and `G(m: 1)` outside a
+typed `let` ("give them in order, without names", and `new G(1)` is an error as well), `(m: 1)` and `new G { .m = 1 }`. *Fixed 2026-12-03-3*
+(`tests/fx/diag/record_named_parens_*`, `record_bare_parens_fail`, `record_dotted_field_fail`).
+
+## The same tester's hundred and eighty-second round — 2026-12-03
+
+On `816c88f` (`2026-12-03-2`), source only. A tape machine with loops, input and a step limit: right as sent, and Aether gives what the source says on
+400 random programs, 64 of them stopped by the limit. The source counts a passed-over character as a step (10 of the 400 differ). No finding.

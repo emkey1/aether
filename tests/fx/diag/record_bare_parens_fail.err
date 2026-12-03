@@ -1,0 +1,1 @@
+hint: a record is made with its type's name and braces: `new T { field: value }`.

@@ -1,0 +1,10 @@
+type G { m: Int; sk: Int; }
+
+fn f() -> G {
+    ret G(m: 1, sk: 2);
+}
+
+fn main() -> Void {
+    let g: G = f();
+    fx { println(g.sk); }
+}
