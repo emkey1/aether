@@ -10,6 +10,8 @@ Run them from the repository root with:
 ./build/aether examples/showcase/gradebook
 ./build/aether examples/showcase/release_board
 ./build/aether examples/showcase/grade_report
+./build/aether examples/showcase/aether_flow
+./build/aether examples/showcase/aether_sat_judge
 ```
 
 `agent_report` exercises the current Aether surface in combination:
@@ -69,3 +71,16 @@ dataset:
 - grade bands as explicit constants rather than `PASS_MARK + 10` / `+ 5`
   arithmetic, which reads as principled but yields a 20-point B against a
   5-point C
+
+`aether_flow` was written by a language model, Google's Carbon. It computes
+maximum flows (Dinic) and cheapest flows (SPFA), checks each answer with a
+separate test (the minimum cut, or the absence of a negative cycle), and uses
+contracts, TOON, tuples, `all`, and two `par` branches with a record each. It
+exits 1 when an answer is wrong. With `--stdin` it reads problems from standard
+input; a problem with a negative-cost cycle does not end.
+
+`aether_sat_judge`, by the same model, is a SAT solver that learns from its
+conflicts (CDCL), with two `par` branches, TOON input and an SQLite scoreboard in
+memory. A model it finds is checked against every clause; "unsatisfiable" is the
+solver's word. It exits 1 when an answer is wrong. With `--dimacs` it reads a CNF
+problem from standard input. It needs a build with SQLite.

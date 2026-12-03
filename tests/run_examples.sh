@@ -10,7 +10,7 @@
 # "best example files to copy from" (docs/aether_doc_maintenance.md) must also
 # print exactly tests/example_goldens/<dir>/<name>.out. Module files (`mod`)
 # are not programs and are skipped. Capability gates: ai_helpers needs the
-# OpenAI ext builtin, sockets needs the curl build (its port is rewritten to a
+# OpenAI ext builtin, aether_sat_judge the SQLite ones, sockets needs the curl build (its port is rewritten to a
 # free one in the copy), http_weather needs curl and live network, so it runs
 # only with AETHER_EXAMPLES_NETWORK=1. --update rewrites the goldens.
 set -uo pipefail
@@ -39,6 +39,11 @@ fi
 HAS_OPENAI=0
 if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -qi 'OpenAIChatCompletions'; then
     HAS_OPENAI=1
+fi
+
+HAS_SQLITE=0
+if "$AETHER_BIN" --dump-ext-builtins 2>/dev/null | grep -qi 'sqlite'; then
+    HAS_SQLITE=1
 fi
 
 pass=0
@@ -129,6 +134,11 @@ run_one() {
 check_one() {
     local src="$1"
     local name="$2"
+    if [ "$name" = showcase/aether_sat_judge ] && [ "$HAS_SQLITE" != 1 ]; then
+        echo "[skip] $name (SQLite builtins not present)"
+        skip=$((skip + 1))
+        return
+    fi
     if [ "$MODE" = run ]; then
         run_one "$src" "$name"
         return

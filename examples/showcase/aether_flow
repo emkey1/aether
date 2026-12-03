@@ -1,0 +1,769 @@
+// ============================================================================
+// AetherFlow v2: Parallel Dinic's Max-Flow & Min-Cost Max-Flow (SPFA) Engine
+// ============================================================================
+// Collegiate Programming Contest & Formal Verification Showcase in Aether:
+//   1. Exact Dinic's Max-Flow (BFS level graphs + DFS current-arc pruning)
+//   2. Exact Min-Cost Max-Flow (SPFA potentials + shortest augmenting paths)
+//   3. Dual-mode CLI:
+//      - Contest Pipe Mode (`aether aether_flow --stdin < input.txt`)
+//      - Automated Showcase Mode: TOON JSON Regional Judge Suite + Parallel
+//        (`par`) Duality & Optimality Stress Prover:
+//          * Branch 1 proves Ford-Fulkerson Max-Flow == Min-Cut Theorem
+//          * Branch 2 proves Flow Conservation + Bellman-Ford Residual
+//            Negative-Cycle Absence (Global Cost Optimality)
+//   4. Runtime-checked contracts (@pure, @pre, @post) & `all` quantifiers
+//
+// Written by Google's Carbon model (2026-12-03) and kept as written, apart from the file's name.
+// ============================================================================
+
+const INF_VAL: Int = 1_000_000_000_000_000;
+
+type Edge {
+    to: Int = 0;
+    rev: Int = 0;
+    cap: Int = 0;
+    flow: Int = 0;
+    cost: Int = 0;
+}
+
+type FlowNetwork {
+    nodeCount: Int = 0;
+    adj: Edge[][] = [];
+
+    @pre u >= 0 && u < self.nodeCount && v >= 0 && v < self.nodeCount
+    @pre cap >= 0
+    fn addEdge(u: Int, v: Int, cap: Int, cost: Int) -> Void {
+        let uIdx: Int = length(self.adj[u]);
+        let vIdx: Int = length(self.adj[v]);
+        let fwd: Edge = new Edge();
+        fwd.to = v;
+        fwd.rev = vIdx;
+        fwd.cap = cap;
+        fwd.flow = 0;
+        fwd.cost = cost;
+
+        let bwd: Edge = new Edge();
+        bwd.to = u;
+        bwd.rev = uIdx;
+        bwd.cap = 0;
+        bwd.flow = 0;
+        bwd.cost = -cost;
+
+        self.adj[u] = self.adj[u] + [fwd];
+        self.adj[v] = self.adj[v] + [bwd];
+        ret;
+    }
+
+    @pre s >= 0 && s < self.nodeCount
+    @post length(result) == self.nodeCount
+    fn reachableFromSource(s: Int) -> Bool[] {
+        let vis: Bool[] = [false; self.nodeCount];
+        let queue: Int[] = [s];
+        let head: Int = 0;
+        let u: Int = 0;
+        let deg: Int = 0;
+        let e: Edge = new Edge();
+
+        vis[s] = true;
+        loop head < length(queue) {
+            u = queue[head];
+            head = head + 1;
+            deg = length(self.adj[u]);
+            loop i in 0..deg {
+                e = self.adj[u][i];
+                if e.cap - e.flow > 0 && !vis[e.to] {
+                    vis[e.to] = true;
+                    queue = queue + [e.to];
+                }
+            }
+        }
+        ret vis;
+    }
+
+    @pre length(vis) == self.nodeCount
+    @post result >= 0
+    fn cutCapacity(vis: Bool[]) -> Int {
+        let cutSum: Int = 0;
+        let deg: Int = 0;
+        let e: Edge = new Edge();
+
+        loop u in 0..self.nodeCount {
+            if vis[u] {
+                deg = length(self.adj[u]);
+                loop i in 0..deg {
+                    e = self.adj[u][i];
+                    if e.cap > 0 && !vis[e.to] {
+                        cutSum = cutSum + e.cap;
+                    }
+                }
+            }
+        }
+        ret cutSum;
+    }
+}
+
+type DinicState {
+    net: FlowNetwork;
+    level: Int[] = [];
+    ptr: Int[] = [];
+    sink: Int = 0;
+}
+
+type TrialBox {
+    ok: Bool = false;
+    flowVal: Int = 0;
+    costVal: Int = 0;
+}
+
+type BenchOutcome {
+    suiteName: Text = "";
+    instancesSolved: Int = 0;
+    theoremsVerified: Int = 0;
+    totalFlowAccum: Int = 0;
+    totalCostAccum: Int = 0;
+    allPassed: Bool = false;
+}
+
+@pre vCount > 0
+@post result.nodeCount == vCount && length(result.adj) == vCount
+fn makeNetwork(vCount: Int) -> FlowNetwork {
+    let net: FlowNetwork = new FlowNetwork();
+    let emptyAdj: Edge[][] = [];
+    let emptyRow: Edge[] = [];
+    net.nodeCount = vCount;
+    loop i in 0..vCount {
+        emptyRow = [];
+        emptyAdj = emptyAdj + [emptyRow];
+    }
+    net.adj = emptyAdj;
+    ret net;
+}
+
+// ----------------------------------------------------------------------------
+// Dinic's Maximum Flow: O(V^2 E) general, O(E sqrt(V)) unit networks
+// All locals declared at function scope for clean static concurrency analysis.
+// ----------------------------------------------------------------------------
+fn dinicBfs(st: DinicState, s: Int) -> Bool {
+    let vTotal: Int = st.net.nodeCount;
+    let q: Int[] = [s];
+    let qHead: Int = 0;
+    let u: Int = 0;
+    let deg: Int = 0;
+    let e: Edge = new Edge();
+
+    st.level = [-1; vTotal];
+    st.level[s] = 0;
+    loop qHead < length(q) {
+        u = q[qHead];
+        qHead = qHead + 1;
+        deg = length(st.net.adj[u]);
+        loop i in 0..deg {
+            e = st.net.adj[u][i];
+            if e.cap - e.flow > 0 && st.level[e.to] == -1 {
+                st.level[e.to] = st.level[u] + 1;
+                q = q + [e.to];
+            }
+        }
+    }
+    ret st.level[st.sink] != -1;
+}
+
+fn dinicDfs(st: DinicState, u: Int, pushed: Int) -> Int {
+    let deg: Int = 0;
+    let cid: Int = 0;
+    let e: Edge = new Edge();
+    let residual: Int = 0;
+    let tr: Int = 0;
+    let back: Edge = new Edge();
+
+    if pushed == 0 || u == st.sink {
+        ret pushed;
+    }
+    deg = length(st.net.adj[u]);
+    loop st.ptr[u] < deg {
+        cid = st.ptr[u];
+        e = st.net.adj[u][cid];
+        residual = e.cap - e.flow;
+        if st.level[u] + 1 == st.level[e.to] && residual > 0 {
+            tr = dinicDfs(st, e.to, min(pushed, residual));
+            if tr > 0 {
+                e.flow = e.flow + tr;
+                back = st.net.adj[e.to][e.rev];
+                back.flow = back.flow - tr;
+                ret tr;
+            }
+        }
+        st.ptr[u] = cid + 1;
+    }
+    ret 0;
+}
+
+@pre s >= 0 && s < net.nodeCount && t >= 0 && t < net.nodeCount && s != t
+@post result >= 0
+fn dinicMaxFlow(net: FlowNetwork, s: Int, t: Int) -> Int {
+    let st: DinicState = new DinicState();
+    let totalFlow: Int = 0;
+    let pushed: Int = 0;
+
+    st.net = net;
+    st.level = [-1; net.nodeCount];
+    st.ptr = [0; net.nodeCount];
+    st.sink = t;
+
+    loop dinicBfs(st, s) {
+        st.ptr = [0; net.nodeCount];
+        loop {
+            pushed = dinicDfs(st, s, INF_VAL);
+            if pushed == 0 {
+                break;
+            }
+            totalFlow = totalFlow + pushed;
+        }
+    }
+    ret totalFlow;
+}
+
+// ----------------------------------------------------------------------------
+// Minimum-Cost Maximum-Flow (Successive Shortest Augmenting Path with SPFA)
+// Returns (maxFlow, minCost) via Aether verified tuple return
+// ----------------------------------------------------------------------------
+@pre s >= 0 && s < net.nodeCount && t >= 0 && t < net.nodeCount && s != t
+@post result.0 >= 0
+fn minCostMaxFlow(net: FlowNetwork, s: Int, t: Int) -> (Int, Int) {
+    let vTotal: Int = net.nodeCount;
+    let totalFlow: Int = 0;
+    let totalCost: Int = 0;
+    let dist: Int[] = [];
+    let inQueue: Bool[] = [];
+    let parentNode: Int[] = [];
+    let parentEdge: Int[] = [];
+    let q: Int[] = [];
+    let head: Int = 0;
+    let u: Int = 0;
+    let deg: Int = 0;
+    let e: Edge = new Edge();
+    let cand: Int = 0;
+    let push: Int = 0;
+    let curr: Int = 0;
+    let p: Int = 0;
+    let idx: Int = 0;
+    let edgeRef: Edge = new Edge();
+    let rem: Int = 0;
+    let fwd: Edge = new Edge();
+    let bwd: Edge = new Edge();
+
+    loop {
+        dist = [INF_VAL; vTotal];
+        inQueue = [false; vTotal];
+        parentNode = [-1; vTotal];
+        parentEdge = [-1; vTotal];
+
+        dist[s] = 0;
+        inQueue[s] = true;
+        q = [s];
+        head = 0;
+
+        loop head < length(q) {
+            u = q[head];
+            head = head + 1;
+            inQueue[u] = false;
+
+            deg = length(net.adj[u]);
+            loop i in 0..deg {
+                e = net.adj[u][i];
+                if e.cap - e.flow > 0 {
+                    cand = dist[u] + e.cost;
+                    if cand < dist[e.to] {
+                        dist[e.to] = cand;
+                        parentNode[e.to] = u;
+                        parentEdge[e.to] = i;
+                        if !inQueue[e.to] {
+                            inQueue[e.to] = true;
+                            q = q + [e.to];
+                        }
+                    }
+                }
+            }
+        }
+
+        if dist[t] == INF_VAL {
+            break;
+        }
+
+        push = INF_VAL;
+        curr = t;
+        loop curr != s {
+            p = parentNode[curr];
+            idx = parentEdge[curr];
+            edgeRef = net.adj[p][idx];
+            rem = edgeRef.cap - edgeRef.flow;
+            push = min(push, rem);
+            curr = p;
+        }
+
+        curr = t;
+        loop curr != s {
+            p = parentNode[curr];
+            idx = parentEdge[curr];
+            fwd = net.adj[p][idx];
+            bwd = net.adj[curr][fwd.rev];
+            fwd.flow = fwd.flow + push;
+            bwd.flow = bwd.flow - push;
+            totalCost = totalCost + push * fwd.cost;
+            curr = p;
+        }
+
+        totalFlow = totalFlow + push;
+    }
+
+    ret (totalFlow, totalCost);
+}
+
+// ----------------------------------------------------------------------------
+// Pure Mathematical Certificate Checkers (Conservation & Cost Optimality)
+// ----------------------------------------------------------------------------
+@pure
+fn checkConservation(net: FlowNetwork, s: Int, t: Int) -> Bool {
+    let netBalance: Int = 0;
+    let deg: Int = 0;
+    loop u in 0..net.nodeCount {
+        if u != s && u != t {
+            netBalance = 0;
+            deg = length(net.adj[u]);
+            loop i in 0..deg {
+                netBalance = netBalance + net.adj[u][i].flow;
+            }
+            if netBalance != 0 {
+                ret false;
+            }
+        }
+    }
+    ret true;
+}
+
+@pure
+fn hasNoNegativeResidualCycle(net: FlowNetwork) -> Bool {
+    let vTotal: Int = net.nodeCount;
+    let dist: Int[] = [0; vTotal];
+    let updated: Bool = false;
+    let deg: Int = 0;
+    let e: Edge = new Edge();
+
+    loop iter in 0..vTotal - 1 {
+        updated = false;
+        loop u1 in 0..vTotal {
+            deg = length(net.adj[u1]);
+            loop i1 in 0..deg {
+                e = net.adj[u1][i1];
+                if e.cap - e.flow > 0 && dist[u1] + e.cost < dist[e.to] {
+                    dist[e.to] = dist[u1] + e.cost;
+                    updated = true;
+                }
+            }
+        }
+        if !updated {
+            ret true;
+        }
+    }
+
+    loop u2 in 0..vTotal {
+        deg = length(net.adj[u2]);
+        loop i2 in 0..deg {
+            e = net.adj[u2][i2];
+            if e.cap - e.flow > 0 && dist[u2] + e.cost < dist[e.to] {
+                ret false;
+            }
+        }
+    }
+    ret true;
+}
+
+// ----------------------------------------------------------------------------
+// Fast Pure Whitespace-Tokenizer for Standard Contest Input (ICPC / Codeforces)
+// ----------------------------------------------------------------------------
+@pure
+fn tokenize(raw: Text) -> Text[] {
+    let tokens: Text[] = [];
+    let lenRaw: Int = string_len(raw);
+    let pos: Int = 0;
+    let startPos: Int = 0;
+    let piece: Text = "";
+
+    loop pos < lenRaw {
+        loop pos < lenRaw && is_space(raw[pos]) {
+            pos = pos + 1;
+        }
+        if pos >= lenRaw {
+            break;
+        }
+        startPos = pos;
+        loop pos < lenRaw && !is_space(raw[pos]) {
+            pos = pos + 1;
+        }
+        piece = raw[startPos..pos];
+        tokens = tokens + [piece];
+    }
+    ret tokens;
+}
+
+// ----------------------------------------------------------------------------
+// Parallel Worker 1: Max-Flow / Min-Cut Duality Stress Verifier
+// ----------------------------------------------------------------------------
+fn verifyMaxFlowMinCutWorker(out: BenchOutcome, seedStart: Int, trials: Int) -> Void {
+    let state: Int = seedStart;
+    let passedCount: Int = 0;
+    let flowSum: Int = 0;
+    let vNum: Int = 0;
+    let src: Int = 0;
+    let snk: Int = 0;
+    let net: FlowNetwork = new FlowNetwork();
+    let edgeBudget: Int = 0;
+    let uNode: Int = 0;
+    let vNode: Int = 0;
+    let capVal: Int = 0;
+    let maxF: Int = 0;
+    let vis: Bool[] = [];
+    let minCutCap: Int = 0;
+
+    loop trial in 0..trials {
+        vNum = 14 + (trial % 8);
+        src = 0;
+        snk = vNum - 1;
+        net = makeNetwork(vNum);
+
+        edgeBudget = vNum * 4;
+        loop eIdx in 0..edgeBudget {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            uNode = state % vNum;
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            vNode = state % vNum;
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            capVal = 1 + (state % 45);
+            if uNode != vNode {
+                net.addEdge(uNode, vNode, capVal, 0);
+            }
+        }
+
+        maxF = dinicMaxFlow(net, src, snk);
+        vis = net.reachableFromSource(src);
+        minCutCap = net.cutCapacity(vis);
+
+        if maxF == minCutCap && !vis[snk] {
+            passedCount = passedCount + 1;
+        }
+        flowSum = flowSum + maxF;
+    }
+
+    out.suiteName = "Dinic Max-Flow == Min-Cut Duality Stress";
+    out.instancesSolved = trials;
+    out.theoremsVerified = passedCount;
+    out.totalFlowAccum = flowSum;
+    out.totalCostAccum = 0;
+    out.allPassed = passedCount == trials;
+    ret;
+}
+
+// ----------------------------------------------------------------------------
+// Parallel Worker 2: Min-Cost Assignment & Negative-Cycle Optimality Verifier
+// ----------------------------------------------------------------------------
+fn evaluateAssignmentTrial(net: FlowNetwork, s: Int, t: Int, expectedFlow: Int, box: TrialBox) -> Void {
+    let (flowRes, costRes) = minCostMaxFlow(net, s, t);
+    let conserved: Bool = checkConservation(net, s, t);
+    let optimal: Bool = hasNoNegativeResidualCycle(net);
+    box.flowVal = flowRes;
+    box.costVal = costRes;
+    box.ok = (flowRes == expectedFlow) && conserved && optimal;
+    ret;
+}
+
+fn verifyMinCostWorker(out: BenchOutcome, seedStart: Int, trials: Int) -> Void {
+    let state: Int = seedStart;
+    let passedCount: Int = 0;
+    let flowSum: Int = 0;
+    let costSum: Int = 0;
+    let workers: Int = 0;
+    let src: Int = 0;
+    let snk: Int = 0;
+    let net: FlowNetwork = new FlowNetwork();
+    let assignCost: Int = 0;
+    let box: TrialBox = new TrialBox();
+
+    loop trial in 0..trials {
+        workers = 6 + (trial % 5);
+        src = 0;
+        snk = 2 * workers + 1;
+        net = makeNetwork(snk + 1);
+
+        loop w in 1..workers + 1 {
+            net.addEdge(src, w, 1, 0);
+            net.addEdge(workers + w, snk, 1, 0);
+            loop job in 1..workers + 1 {
+                state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+                assignCost = 1 + (state % 50);
+                net.addEdge(w, workers + job, 1, assignCost);
+            }
+        }
+
+        evaluateAssignmentTrial(net, src, snk, workers, box);
+        if box.ok {
+            passedCount = passedCount + 1;
+        }
+        flowSum = flowSum + box.flowVal;
+        costSum = costSum + box.costVal;
+    }
+
+    out.suiteName = "SPFA Min-Cost Assignment & Residual Optimality";
+    out.instancesSolved = trials;
+    out.theoremsVerified = passedCount;
+    out.totalFlowAccum = flowSum;
+    out.totalCostAccum = costSum;
+    out.allPassed = passedCount == trials;
+    ret;
+}
+
+// ----------------------------------------------------------------------------
+// TOON JSON Regional Contest Problem Judge
+// ----------------------------------------------------------------------------
+fn runToonContestJudge() -> Bool {
+    if !has_toon() {
+        fx {
+            println("[WARN] TOON structured parser unavailable; skipping JSON judge suite.");
+        }
+        ret true;
+    }
+
+    let payload: Text = "{\"contest\":\"ICPC Regional Finals\",\"problems\":[" +
+        "{\"id\":\"A-Bandwidth\",\"mode\":\"maxflow\",\"nodes\":6,\"source\":0,\"sink\":5,\"expected_flow\":23,\"expected_cost\":0," +
+        "\"edges\":[[0,1,16,0],[0,2,13,0],[1,2,10,0],[2,1,4,0],[1,3,12,0],[3,2,9,0],[2,4,14,0],[4,3,7,0],[3,5,20,0],[4,5,4,0]]}," +
+        "{\"id\":\"B-SupplyChain\",\"mode\":\"mcmf\",\"nodes\":5,\"source\":0,\"sink\":4,\"expected_flow\":11,\"expected_cost\":106," +
+        "\"edges\":[[0,1,6,2],[0,2,6,5],[1,2,4,1],[1,3,5,4],[2,3,6,2],[1,4,3,8],[3,4,8,3]]}," +
+        "{\"id\":\"C-ProjectSelection\",\"mode\":\"maxflow\",\"nodes\":6,\"source\":0,\"sink\":5,\"expected_flow\":17,\"expected_cost\":0," +
+        "\"edges\":[[0,1,10,0],[0,2,12,0],[1,3,INF_CAP,0],[1,4,INF_CAP,0],[2,4,INF_CAP,0],[3,5,8,0],[4,5,9,0]]}" +
+        "]}";
+
+    let resolvedPayload: Text = replace(payload, "INF_CAP", "1000");
+    let doc: ToonDoc = toon_parse(resolvedPayload);
+    let root: ToonNode = toon_root(doc);
+    let contestTitle: Text = toon_get_text_or(root, "contest", "Unknown Contest");
+    let problems: ToonNode = toon_key(root, "problems");
+    let probCount: Int = toon_len(problems);
+
+    fx {
+        println("=== ", contestTitle, " - Automated Judge Suite (", probCount, " problems) ===");
+    }
+
+    let verdicts: Bool[] = [];
+
+    loop i in 0..probCount {
+        let prob: ToonNode = toon_at(problems, i);
+        let pid: Text = toon_get_text_or(prob, "id", "unnamed");
+        let mode: Text = toon_get_text_or(prob, "mode", "maxflow");
+        let numV: Int = toon_get_int_or(prob, "nodes", 2);
+        let s: Int = toon_get_int_or(prob, "source", 0);
+        let t: Int = toon_get_int_or(prob, "sink", 1);
+        let expFlow: Int = toon_get_int_or(prob, "expected_flow", 0);
+        let expCost: Int = toon_get_int_or(prob, "expected_cost", 0);
+
+        let net: FlowNetwork = makeNetwork(numV);
+        let edgesNode: ToonNode = toon_key_or(prob, "edges", toon_null());
+        let edgeLen: Int = toon_len(edgesNode);
+
+        loop eIdx in 0..edgeLen {
+            let tup: ToonNode = toon_at(edgesNode, eIdx);
+            let uNode: ToonNode = toon_at(tup, 0);
+            let vNode: ToonNode = toon_at(tup, 1);
+            let cNode: ToonNode = toon_at(tup, 2);
+            let wNode: ToonNode = toon_at(tup, 3);
+
+            let u: Int = toon_int_value(uNode);
+            let v: Int = toon_int_value(vNode);
+            let cap: Int = toon_int_value(cNode);
+            let cost: Int = toon_int_value(wNode);
+            net.addEdge(u, v, cap, cost);
+
+            toon_free(wNode);
+            toon_free(cNode);
+            toon_free(vNode);
+            toon_free(uNode);
+            toon_free(tup);
+        }
+
+        let gotFlow: Int = 0;
+        let gotCost: Int = 0;
+        let certOk: Bool = false;
+
+        if mode == "mcmf" {
+            let (f, c) = minCostMaxFlow(net, s, t);
+            gotFlow = f;
+            gotCost = c;
+            certOk = checkConservation(net, s, t) && hasNoNegativeResidualCycle(net);
+        } else {
+            gotFlow = dinicMaxFlow(net, s, t);
+            let vis: Bool[] = net.reachableFromSource(s);
+            let cutCap: Int = net.cutCapacity(vis);
+            certOk = (cutCap == gotFlow) && !vis[t];
+        }
+
+        let verdictOk: Bool = (gotFlow == expFlow) && (gotCost == expCost) && certOk;
+        verdicts = verdicts + [verdictOk];
+
+        let badge: Text = if verdictOk { "ACCEPTED" } else { "WRONG ANSWER" };
+        fx {
+            println("  [", badge, "] ", pid, " | mode=", mode,
+                    " | flow=", gotFlow, "/", expFlow,
+                    " | cost=", gotCost, "/", expCost);
+        }
+
+        toon_free(edgesNode);
+        toon_free(prob);
+    }
+
+    toon_free(problems);
+    toon_close(doc);
+
+    let allCorrect: Bool = all v in verdicts: v == true;
+    ret allCorrect;
+}
+
+// ----------------------------------------------------------------------------
+// Standard Contest Stdin Mode (`aether aether_flow --stdin < in.txt`)
+// Format:
+//   MODE N M S T     (where MODE is "MAXFLOW" or "MCMF")
+//   u_1 v_1 cap_1 [cost_1]
+//   ...
+// ----------------------------------------------------------------------------
+fn solveStdinContestInput(tokens: Text[]) -> Int {
+    let idx: Int = 0;
+    let totalTokens: Int = length(tokens);
+    let caseNum: Int = 1;
+
+    loop idx + 4 < totalTokens {
+        let mode: Text = upper(tokens[idx]);
+        let (numV, okN) = try_parse_int(tokens[idx + 1]);
+        let (numE, okM) = try_parse_int(tokens[idx + 2]);
+        let (s, okS) = try_parse_int(tokens[idx + 3]);
+        let (t, okT) = try_parse_int(tokens[idx + 4]);
+        idx = idx + 5;
+
+        if !(okN && okM && okS && okT) || numV <= 1 || s < 0 || s >= numV || t < 0 || t >= numV || s == t {
+            fx {
+                println("Case #", caseNum, ": INVALID_HEADER");
+            }
+            ret 1;
+        }
+
+        let net: FlowNetwork = makeNetwork(numV);
+        let isMcmf: Bool = (mode == "MCMF");
+
+        loop e in 0..numE {
+            if idx + 2 >= totalTokens {
+                break;
+            }
+            let (u, okU) = try_parse_int(tokens[idx]);
+            let (v, okV) = try_parse_int(tokens[idx + 1]);
+            let (cap, okC) = try_parse_int(tokens[idx + 2]);
+            idx = idx + 3;
+
+            let cost: Int = 0;
+            if isMcmf && idx < totalTokens {
+                let (parsedCost, okW) = try_parse_int(tokens[idx]);
+                if okW {
+                    cost = parsedCost;
+                }
+                idx = idx + 1;
+            }
+
+            if okU && okV && okC && u >= 0 && u < numV && v >= 0 && v < numV && cap >= 0 {
+                net.addEdge(u, v, cap, cost);
+            }
+        }
+
+        if isMcmf {
+            let (maxF, minC) = minCostMaxFlow(net, s, t);
+            fx {
+                println("Case #", caseNum, ": max_flow=", maxF, " min_cost=", minC);
+            }
+        } else {
+            let maxF: Int = dinicMaxFlow(net, s, t);
+            let vis: Bool[] = net.reachableFromSource(s);
+            let cutCap: Int = net.cutCapacity(vis);
+            fx {
+                println("Case #", caseNum, ": max_flow=", maxF, " min_cut_cap=", cutCap);
+            }
+        }
+        caseNum = caseNum + 1;
+    }
+    ret 0;
+}
+
+fn main() -> Int {
+    let cliArgs: Text[] = [];
+    let rawStdin: Text = "";
+    let startMs: Int = 0;
+
+    fx {
+        cliArgs = args();
+        startMs = clock_ms();
+        if length(cliArgs) > 0 && cliArgs[0] == "--stdin" {
+            rawStdin = read_all_stdin();
+        }
+    }
+
+    if string_len(trim(rawStdin)) > 0 {
+        let tokens: Text[] = tokenize(rawStdin);
+        ret solveStdinContestInput(tokens);
+    }
+
+    let ver: Text = aether_version();
+    fx {
+        println("==================================================================");
+        println(" AetherFlow - Network Optimization & Parallel Verification Engine ");
+        println(" Compiler: Aether ", ver);
+        println("==================================================================");
+    }
+
+    let judgePassed: Bool = runToonContestJudge();
+
+    let branchFlow: BenchOutcome = new BenchOutcome();
+    let branchMcmf: BenchOutcome = new BenchOutcome();
+
+    par {
+        verifyMaxFlowMinCutWorker(branchFlow, 1337, 40);
+        verifyMinCostWorker(branchMcmf, 9001, 40);
+    }
+
+    let outcomes: BenchOutcome[] = [branchFlow, branchMcmf];
+    let ranked: BenchOutcome[] = sorted_by_desc(outcomes, "totalFlowAccum");
+    let suitesOk: Bool = all item in ranked: item.allPassed == true;
+
+    let endMs: Int = 0;
+    fx {
+        endMs = clock_ms();
+        let elapsedMs: Int = max(0, endMs - startMs);
+
+        println("");
+        println("=== Parallel Stress & Duality Theorem Verification (par) ===");
+        loop item in ranked {
+            let statusText: Text = if item.allPassed { "PASS" } else { "FAIL" };
+            println("  [", statusText, "] ", item.suiteName);
+            println("         solved=", item.instancesSolved,
+                    " | verified=", item.theoremsVerified,
+                    " | sum_flow=", item.totalFlowAccum,
+                    " | sum_cost=", item.totalCostAccum);
+        }
+
+        let totalChecked: Int = branchFlow.instancesSolved + branchMcmf.instancesSolved;
+        let totalPassed: Int = branchFlow.theoremsVerified + branchMcmf.theoremsVerified;
+        let passRate: Real = totalPassed * 100.0 / totalChecked;
+
+        println("");
+        println("Verification Rate: ", totalPassed, "/", totalChecked,
+                " randomized duality & optimality proofs (",
+                passRate:0:2, "%) in ", elapsedMs, " ms.");
+    }
+
+    if judgePassed && suitesOk {
+        ret 0;
+    }
+    ret 1;
+}
