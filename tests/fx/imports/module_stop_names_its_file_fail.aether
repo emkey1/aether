@@ -1,0 +1,7 @@
+// A stop inside a module named the main file, with the line of the module.
+use "stops_inside";
+fx {
+    let xs: Int[] = [1, 2];
+    println(far(xs, 1));
+    println(far(xs, 9));
+}

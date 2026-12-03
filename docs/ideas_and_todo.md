@@ -6955,7 +6955,7 @@ build's. On `2026-12-03-19` every one of them is refused; on `2026-12-03-21` the
 On `2eb6bc4` (`2026-12-03-21`). Four constants of one name and four types in three files: the program as sent is right, and the pasted output is its output.
 
 - **An error in a module's body named the main file** with the module's line ("program.aether:3" for `m.aether:3`): it names the module's file since
-  `2026-12-03-22` (rea `semantic.c`; `tests/fx/imports/module_error_path_fail`). **Open:** a run-time stop in a module (CON-001 and the rest) still names the main file.
+  `2026-12-03-22` (rea `semantic.c`; `tests/fx/imports/module_error_path_fail`). A run-time stop in a module (CON-001 and the rest) named the main file until `2026-12-03-24`.
 - Not reproduced: a `@post` on a method of a module is checked, also in the second `mod` of a file (14 forms, on 1.01 too).
 - A file may hold a second `mod`: its types can be used after a `use` of the file, its functions cannot. Not documented.
 
@@ -6999,7 +6999,7 @@ On `2eb6bc4` (`2026-12-03-21`), in a fresh conversation. Three files; lists, map
 
 - **The hint for `let (a, b) = f();` of another file's `f`** was to write `let x: (A, B) = f();`, which is refused too. It says since `2026-12-03-22` that a tuple does not
   cross `use` (`tests/fx/imports/tuple_across_use_destructured_fail`).
-- **Open (seen in round 261 too):** a run-time stop in a module names the main file with the module's line.
+- **A run-time stop in a module named the main file** with the module's line (seen in round 261 too); it names the module's file since `2026-12-03-24`.
 - A file that is only a `mod` compiles and prints nothing when it is run; that is meant (ENTRY-001 is for a file with neither).
 - **Open:** `loop x in b.items` of a record of another file is "cannot infer the type of the collection"; the hint to bind it first is right.
 
@@ -7057,3 +7057,24 @@ fields on the next line, reported as refused, runs. No finding.
 ## The same tester's two hundred and seventy-fourth round — 2026-12-03
 
 On `8b08897` (`2026-12-03-22`). The tester takes round 273 back. `all`, a slice and a record literal with a field on each line: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and seventy-fifth round — 2026-12-03
+
+On `8b08897` (`2026-12-03-22`). Records grouped by name into a Map[Text, Int[]]: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and seventy-sixth round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). The `par` program of round 270, unchanged and in two other forms. All three answers are pasted as FIELD-002 "cannot read field 's' off the parameter `t`",
+a message that the compiler does not have. All three programs run: the first two print `r:2=6|r:3=8` twice and `true`, the third `r:2`. No finding.
+
+## The same tester's two hundred and seventy-seventh round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). The tester takes round 276 back. A record parameter's field: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and seventy-eighth round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). A map key that is not there, read with `m[k]` and with `get`: both pasted answers are the build's. No finding.
+
+## The same tester's two hundred and seventy-ninth round — 2026-12-03
+
+On `07196f9` (`2026-12-03-23`). Records in lists in records, changed through a variable, a slice and a function: both pasted outputs are the programs'. No finding.

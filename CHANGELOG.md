@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-24
+
+pscal-core, on `1.02-dev`; not a release.
+
+- **A stop inside a module names the module's file**, not the main file with the module's line: a map key, an index, a division, a contract, in a function
+  or a method, also from the cache and in a `par` branch (`tests/fx/imports/module_stop_names_its_file_fail`, `module_method_stop_names_its_file_fail`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-23`.
+
 ## 2026-12-03-23
 
 The front end only, on `1.02-dev`; not a release. Programs that were refused or stopped now run; `1.01` has all these faults. The first

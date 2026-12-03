@@ -1,0 +1,7 @@
+// A stop in the main file, after calls into a module, is the main file's.
+use "stops_inside";
+fx {
+    let m: Map[Text, Int] = {"a": 1};
+    println(at(m, "a"));
+    println(m["b"]);
+}

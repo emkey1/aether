@@ -1,0 +1,7 @@
+// The same in a method of a module that a type of it has.
+use "stops_inside";
+fx {
+    let c: Cell = new Cell { v: 4 };
+    println(c.cut(2));
+    println(c.cut(0));
+}
