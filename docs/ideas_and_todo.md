@@ -6674,3 +6674,51 @@ On `828136d` (`2026-12-03-15`). Card numbers by the Luhn rule and Adler-32 check
 
 On `828136d` (`2026-12-03-15`). A traffic light with a queue of cars: the output pasted is the program's, and the program is the same as Python on 600 random texts
 (2,583 cars). No finding.
+
+## The same tester's two hundred and twenty-fifth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A small text editor with undo and redo: the output pasted is the program's, and the program is the same as Python on 600 random
+command texts. No finding.
+
+## The same tester's two hundred and twenty-sixth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A knight's moves, distances, shortest ways and numbers of ways: the output pasted is the program's, and the program is the same as
+Python on 180 boards, 540 routes and 360 squares in 60 random programs. No finding.
+
+## The same tester's two hundred and twenty-seventh round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Tasks that wait for each other: an order, the times they end and a longest chain. The first answer held no source; the second did.
+The output pasted is the program's, and the program is the same as Python on 600 random texts (230 with a circle). No finding.
+
+## The same tester's two hundred and twenty-eighth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A vending machine that gives change: the output pasted is the program's, and the program is the same as Python on 600 random texts,
+with the fewest coins and with the largest coin first alike. No finding.
+
+## The same tester's two hundred and twenty-ninth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Change with limited coins, the number of ways and the gaps: the output pasted is the program's, and the program is the same as
+Python on 480 random coin sets. The report that a recursive function cannot keep a map as a memory does not hold: a map in a record works (fib(60) in 61 calls), and
+so does a map returned in a tuple. No finding.
+
+## The same tester's two hundred and thirtieth round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Memories in records: a longest common Text, an edit distance and the sums of a number, with the count of real workings. The output
+pasted is the program's, and the program is the same as Python on 480 random pairs and 400 sums. No finding.
+
+## The same tester's two hundred and thirty-first round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). A small calculator language with loops: the output pasted is the program's. On 600 random texts 128 differ from the wording, all from
+the program's own readings (an empty line is an error, `x = y` with `y` never set is an error, any loop count is taken, the first loop is named as the open one); with
+those in the Python model none differ. No Aether finding.
+
+## The same tester's two hundred and thirty-second round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). The calculator language of round 231, corrected: the output pasted is the program's. On 600 random texts 78 differ from the wording,
+all from two things in the program (an `end` is not counted towards the limit, and a number may not have a sign); with both in the Python model none differ. No
+Aether finding.
+
+## The same tester's two hundred and thirty-third round — 2026-12-03
+
+On `828136d` (`2026-12-03-15`). Text statistics and word wrap: the output pasted is the program's, and the program is the same as Python on 480 random texts. No
+finding.
