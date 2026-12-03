@@ -1176,7 +1176,7 @@ bool aetherStdlibIsPreludeFn(const char *name) {
 }
 
 /* The prelude fns injected into this compile that perform effects (D73). */
-static PSCAL_THREAD_LOCAL const char *g_preludeEffectful[8];
+static PSCAL_THREAD_LOCAL const char *g_preludeEffectful[16];
 static PSCAL_THREAD_LOCAL int g_preludeEffectfulCount = 0;
 
 bool aetherStdlibPreludeIsEffectful(const char *name) {
@@ -1237,7 +1237,8 @@ static void aetherScanPreludeUse(const char *source, const char *name, bool *cal
 }
 
 char *aetherStdlibPrelude(const char *source) {
-    g_preludeEffectfulCount = 0;
+    /* A module adds to what the program uses. */
+    if (!reaFrontendIsParsingLibraryFile()) g_preludeEffectfulCount = 0;
     if (!source) return NULL;
     char prelude[2048];
     size_t used = 0;
@@ -1258,7 +1259,8 @@ char *aetherStdlibPrelude(const char *source) {
         if (strncmp(kAetherPreludeFns[i].name, "try_read_", 9) == 0 ||
             strncmp(kAetherPreludeFns[i].name, "try_sqlite_", 11) == 0 ||
             strcmp(kAetherPreludeFns[i].name, "try_toon_parse_file") == 0) {
-            if (g_preludeEffectfulCount < 8)
+            if (g_preludeEffectfulCount < 16 &&
+                !aetherStdlibPreludeIsEffectful(kAetherPreludeFns[i].name))
                 g_preludeEffectful[g_preludeEffectfulCount++] = kAetherPreludeFns[i].name;
         }
     }

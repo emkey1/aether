@@ -1,0 +1,973 @@
+// ============================================================================
+// AetherArena v2: Live TCP Contest Server + 64-Bit Pollard-Rho & Geometry Bot
+// ============================================================================
+// Showcase #3 for Aether (emkey1/aether):
+//   Exercises the full Aether systems + algorithmic stack in one self-contained
+//   executable:
+//     1. Live Loopback TCP Contest Protocol (`socket_*` + `MStream` + `par`):
+//          * Judge Server binds an ephemeral localhost TCP port BEFORE `par`,
+//            streams newline-delimited JSON problem packets over raw TCP,
+//            validates Bot solutions in real time, and returns verdicts.
+//     2. Exact 64-Bit Number Theory Engine (`@pure` + overflow-safe):
+//          * Binary Russian-Peasant `mulMod` (prevents 64-bit signed overflow
+//            `[AETH-RUNTIME-INT-OVERFLOW]` on 10^18 semiprimes!)
+//          * Deterministic 64-bit Miller-Rabin primality test (7 witnesses)
+//          * Pollard's Rho prime factorization + Euler's Totient phi(N)
+//     3. Exact 64-Bit Computational Geometry Engine (`@pure`):
+//          * Lexicographic `sorted_by` + Andrew's Monotone Chain Convex Hull
+//          * Exact Shoelace Twice-Area (2*Area) & Strict CCW Convexity check
+//          * O(H) Rotating Calipers Exact Squared Diameter (verified against
+//            O(N^2) all-pairs brute force in parallel stress mode!)
+//     4. Telemetry & Audit (`Map[Text, Int]` + `ToonDoc` + `@pre`/`@post`)
+//
+// Written by Google's Carbon model (2026-12-03) and kept as written.
+// ============================================================================
+
+type Point2D {
+    x: Int = 0;
+    y: Int = 0;
+}
+
+type HullSummary {
+    hullPts: Point2D[] = [];
+    hullSize: Int = 0;
+    twiceArea: Int = 0;
+    diamSq: Int = 0;
+}
+
+type LineReader {
+    carry: Text = "";
+    lineText: Text = "";
+}
+
+type ArenaTranscript {
+    roleName: Text = "";
+    roundsCompleted: Int = 0;
+    acceptedCount: Int = 0;
+    bytesTransferred: Int = 0;
+    transcriptLines: Text[] = [];
+    allAccepted: Bool = false;
+}
+
+type StressReport {
+    engineName: Text = "";
+    trialsRun: Int = 0;
+    trialsVerified: Int = 0;
+    checksum: Int = 0;
+    allOk: Bool = false;
+}
+
+// ============================================================================
+// PART 1: Exact 64-Bit Number Theory (Overflow-Safe Miller-Rabin & Pollard-Rho)
+// ============================================================================
+
+@pre modVal > 0 && modVal <= 3_000_000_000_000_000_000
+@post result >= 0 && result < modVal
+@pure
+fn mulMod(aIn: Int, bIn: Int, modVal: Int) -> Int {
+    let a: Int = ((aIn % modVal) + modVal) % modVal;
+    let b: Int = ((bIn % modVal) + modVal) % modVal;
+    let res: Int = 0;
+
+    loop b > 0 {
+        if (b & 1) == 1 {
+            res = res + a;
+            if res >= modVal {
+                res = res - modVal;
+            }
+        }
+        a = a + a;
+        if a >= modVal {
+            a = a - modVal;
+        }
+        b = b >> 1;
+    }
+    ret res;
+}
+
+@pre expVal >= 0 && modVal > 0 && modVal <= 3_000_000_000_000_000_000
+@post result >= 0 && result < modVal
+@pure
+fn powMod(baseIn: Int, expVal: Int, modVal: Int) -> Int {
+    let res: Int = 1 % modVal;
+    let b: Int = ((baseIn % modVal) + modVal) % modVal;
+    let e: Int = expVal;
+
+    loop e > 0 {
+        if (e & 1) == 1 {
+            res = mulMod(res, b, modVal);
+        }
+        b = mulMod(b, b, modVal);
+        e = e >> 1;
+    }
+    ret res;
+}
+
+@pure
+fn gcdInt(aIn: Int, bIn: Int) -> Int {
+    let a: Int = abs(aIn);
+    let b: Int = abs(bIn);
+    let tmp: Int = 0;
+    loop b != 0 {
+        tmp = a % b;
+        a = b;
+        b = tmp;
+    }
+    ret a;
+}
+
+// Deterministic 64-bit Miller-Rabin using the 7 Sinckov/Jimenez witnesses
+@pure
+fn isPrime64(n: Int) -> Bool {
+    let smallPrimes: Int[] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
+    let witnesses: Int[] = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
+    let sp: Int = 0;
+    let d: Int = 0;
+    let s: Int = 0;
+    let w: Int = 0;
+    let x: Int = 0;
+    let compositeFlag: Bool = false;
+
+    if n < 2 {
+        ret false;
+    }
+    loop i in 0..length(smallPrimes) {
+        sp = smallPrimes[i];
+        if n == sp {
+            ret true;
+        }
+        if n % sp == 0 {
+            ret false;
+        }
+    }
+
+    d = n - 1;
+    s = 0;
+    loop (d & 1) == 0 {
+        d = d >> 1;
+        s = s + 1;
+    }
+
+    loop wi in 0..length(witnesses) {
+        w = witnesses[wi];
+        if w % n != 0 {
+            x = powMod(w, d, n);
+            if x != 1 && x != n - 1 {
+                compositeFlag = true;
+                loop r in 0..s - 1 {
+                    x = mulMod(x, x, n);
+                    if x == n - 1 {
+                        compositeFlag = false;
+                        break;
+                    }
+                }
+                if compositeFlag {
+                    ret false;
+                }
+            }
+        }
+    }
+    ret true;
+}
+
+@pre n > 1 && n <= 3_000_000_000_000_000_000
+@pure
+fn pollardRhoStep(n: Int, seedC: Int) -> Int {
+    let x: Int = 2;
+    let y: Int = 2;
+    let d: Int = 1;
+    let diff: Int = 0;
+    let guardSteps: Int = 0;
+
+    if n % 2 == 0 {
+        ret 2;
+    }
+    loop d == 1 {
+        x = (mulMod(x, x, n) + seedC) % n;
+        y = (mulMod(y, y, n) + seedC) % n;
+        y = (mulMod(y, y, n) + seedC) % n;
+        diff = abs(x - y);
+        d = gcdInt(diff, n);
+        guardSteps = guardSteps + 1;
+        if guardSteps > 200_000 {
+            ret 0;
+        }
+    }
+    if d == n {
+        ret 0;
+    }
+    ret d;
+}
+
+@pre target > 1 && target <= 3_000_000_000_000_000_000
+@post length(result) >= 1
+@pure
+fn factorize64(target: Int) -> Int[] {
+    let stack: Int[] = [target];
+    let factors: Int[] = [];
+    let topIdx: Int = 0;
+    let cur: Int = 0;
+    let divFound: Int = 0;
+    let cParam: Int = 1;
+
+    loop length(stack) > 0 {
+        topIdx = length(stack) - 1;
+        cur = stack[topIdx];
+        stack = stack[..topIdx];
+
+        if cur > 1 {
+            if isPrime64(cur) {
+                factors = factors + [cur];
+            } else {
+                divFound = 0;
+                cParam = 1;
+                loop divFound == 0 {
+                    divFound = pollardRhoStep(cur, cParam);
+                    cParam = cParam + 1;
+                }
+                stack = stack + [divFound, cur div divFound];
+            }
+        }
+    }
+    ret sorted(factors);
+}
+
+// Computes Euler's Totient phi(n) from sorted prime factorization
+@pre target > 1 && length(primeFactors) >= 1
+@post result >= 1
+@pure
+fn eulerTotientFromFactors(target: Int, primeFactors: Int[]) -> Int {
+    let phi: Int = target;
+    let prevP: Int = -1;
+    let p: Int = 0;
+
+    loop i in 0..length(primeFactors) {
+        p = primeFactors[i];
+        if p != prevP {
+            phi = (phi div p) * (p - 1);
+            prevP = p;
+        }
+    }
+    ret phi;
+}
+
+@pure
+fn verifyFactorization(target: Int, factors: Int[]) -> Bool {
+    let prod: Int = 1;
+    let f: Int = 0;
+
+    if length(factors) == 0 {
+        ret false;
+    }
+    loop i in 0..length(factors) {
+        f = factors[i];
+        if !isPrime64(f) {
+            ret false;
+        }
+        if i > 0 && factors[i - 1] > f {
+            ret false;
+        }
+        prod = prod * f;
+    }
+    ret prod == target;
+}
+
+// ============================================================================
+// PART 2: Exact 64-Bit Computational Geometry (Convex Hull + Rotating Calipers)
+// ============================================================================
+
+@pure
+fn crossProd(o: Point2D, a: Point2D, b: Point2D) -> Int {
+    ret (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+
+@pure
+fn distSq(a: Point2D, b: Point2D) -> Int {
+    let dx: Int = a.x - b.x;
+    let dy: Int = a.y - b.y;
+    ret dx * dx + dy * dy;
+}
+
+@pre length(rawPts) >= 1
+fn computeConvexHullAndCalipers(rawPts: Point2D[]) -> HullSummary {
+    let out: HullSummary = new HullSummary();
+    let byY: Point2D[] = sorted_by(rawPts, "y");
+    let ordPts: Point2D[] = sorted_by(byY, "x");
+    let uniq: Point2D[] = [];
+    let pt: Point2D = new Point2D();
+    let lastPt: Point2D = new Point2D();
+    let uLen: Int = 0;
+    let lower: Point2D[] = [];
+    let upper: Point2D[] = [];
+    let lLen: Int = 0;
+    let upLen: Int = 0;
+    let hull: Point2D[] = [];
+    let h: Int = 0;
+    let areaAcc: Int = 0;
+    let ni: Int = 0;
+    let bestD2: Int = 0;
+    let k: Int = 1;
+    let nk: Int = 0;
+    let curCross: Int = 0;
+    let nxtCross: Int = 0;
+    let cand1: Int = 0;
+    let cand2: Int = 0;
+
+    loop i in 0..length(ordPts) {
+        pt = ordPts[i];
+        uLen = length(uniq);
+        if uLen == 0 {
+            uniq = uniq + [pt];
+        } else {
+            lastPt = uniq[uLen - 1];
+            if pt.x != lastPt.x || pt.y != lastPt.y {
+                uniq = uniq + [pt];
+            }
+        }
+    }
+
+    uLen = length(uniq);
+    if uLen == 1 {
+        out.hullPts = uniq;
+        out.hullSize = 1;
+        out.twiceArea = 0;
+        out.diamSq = 0;
+        ret out;
+    }
+
+    // Build Lower Hull
+    loop idx1 in 0..uLen {
+        pt = uniq[idx1];
+        loop length(lower) >= 2 {
+            lLen = length(lower);
+            if crossProd(lower[lLen - 2], lower[lLen - 1], pt) <= 0 {
+                lower = lower[..lLen - 1];
+            } else {
+                break;
+            }
+        }
+        lower = lower + [pt];
+    }
+
+    // Build Upper Hull
+    loop idx2 in uLen - 1..-1 step -1 {
+        pt = uniq[idx2];
+        loop length(upper) >= 2 {
+            upLen = length(upper);
+            if crossProd(upper[upLen - 2], upper[upLen - 1], pt) <= 0 {
+                upper = upper[..upLen - 1];
+            } else {
+                break;
+            }
+        }
+        upper = upper + [pt];
+    }
+
+    hull = lower[..length(lower) - 1] + upper[..length(upper) - 1];
+    h = length(hull);
+
+    // Exact Shoelace Twice-Area (2 * Area)
+    areaAcc = 0;
+    loop hi in 0..h {
+        ni = (hi + 1) % h;
+        areaAcc = areaAcc + (hull[hi].x * hull[ni].y - hull[ni].x * hull[hi].y);
+    }
+    areaAcc = abs(areaAcc);
+
+    // Exact Squared Diameter via O(H) Rotating Calipers
+    if h == 2 {
+        bestD2 = distSq(hull[0], hull[1]);
+    } else {
+        bestD2 = 0;
+        k = 1;
+        loop ei in 0..h {
+            ni = (ei + 1) % h;
+            loop {
+                nk = (k + 1) % h;
+                curCross = abs(crossProd(hull[ei], hull[ni], hull[k]));
+                nxtCross = abs(crossProd(hull[ei], hull[ni], hull[nk]));
+                if nxtCross > curCross {
+                    k = nk;
+                } else {
+                    break;
+                }
+            }
+            cand1 = k;
+            cand2 = (k + 1) % h;
+            bestD2 = max(bestD2, distSq(hull[ei], hull[cand1]));
+            bestD2 = max(bestD2, distSq(hull[ni], hull[cand1]));
+            bestD2 = max(bestD2, distSq(hull[ei], hull[cand2]));
+            bestD2 = max(bestD2, distSq(hull[ni], hull[cand2]));
+        }
+    }
+
+    out.hullPts = hull;
+    out.hullSize = h;
+    out.twiceArea = areaAcc;
+    out.diamSq = bestD2;
+    ret out;
+}
+
+@pure
+fn bruteForceDiamSq(pts: Point2D[]) -> Int {
+    let n: Int = length(pts);
+    let best: Int = 0;
+    let d2: Int = 0;
+    loop i in 0..n {
+        loop j in i + 1..n {
+            d2 = distSq(pts[i], pts[j]);
+            if d2 > best {
+                best = d2;
+            }
+        }
+    }
+    ret best;
+}
+
+@pure
+fn isStrictlyConvexCcw(hull: Point2D[]) -> Bool {
+    let h: Int = length(hull);
+    let i1: Int = 0;
+    let i2: Int = 0;
+    if h <= 2 {
+        ret true;
+    }
+    loop i0 in 0..h {
+        i1 = (i0 + 1) % h;
+        i2 = (i0 + 2) % h;
+        if crossProd(hull[i0], hull[i1], hull[i2]) <= 0 {
+            ret false;
+        }
+    }
+    ret true;
+}
+
+// ============================================================================
+// PART 3: Parallel Theorem & Brute-Force Equivalence Stress Workers (`par`)
+// ============================================================================
+
+fn stressNumberTheoryWorker(rep: StressReport, seedStart: Int, count: Int) -> Void {
+    let specials: Int[] = [
+        561,
+        1729,
+        41041,
+        1_000_036_000_099,
+        10_000_004_400_000_259,
+        999_999_943_999_999_559
+    ];
+    let state: Int = seedStart;
+    let okCnt: Int = 0;
+    let totalCnt: Int = 0;
+    let csum: Int = 0;
+    let target: Int = 0;
+    let facs: Int[] = [];
+    let phiVal: Int = 0;
+    let witnessTest: Int = 0;
+
+    loop i in 0..length(specials) {
+        target = specials[i];
+        facs = factorize64(target);
+        phiVal = eulerTotientFromFactors(target, facs);
+        witnessTest = if target % 2 != 0 { powMod(2, phiVal, target) } else { 1 };
+        totalCnt = totalCnt + 1;
+        if verifyFactorization(target, facs) && witnessTest == 1 {
+            okCnt = okCnt + 1;
+        }
+        csum = csum + length(facs) + (phiVal % 10007);
+    }
+
+    loop t in 0..count {
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        target = 100_000_000_000 + state * 97 + t * 31;
+        facs = factorize64(target);
+        phiVal = eulerTotientFromFactors(target, facs);
+        witnessTest = if target % 2 != 0 { powMod(2, phiVal, target) } else { 1 };
+        totalCnt = totalCnt + 1;
+        if verifyFactorization(target, facs) && witnessTest == 1 {
+            okCnt = okCnt + 1;
+        }
+        csum = csum + length(facs);
+    }
+
+    rep.engineName = "Pollard-Rho 64-Bit Factorizer + Euler's Totient Theorem (2^phi = 1 mod N)";
+    rep.trialsRun = totalCnt;
+    rep.trialsVerified = okCnt;
+    rep.checksum = csum;
+    rep.allOk = (okCnt == totalCnt);
+    ret;
+}
+
+fn stressGeometryWorker(rep: StressReport, seedStart: Int, count: Int) -> Void {
+    let state: Int = seedStart;
+    let okCnt: Int = 0;
+    let csum: Int = 0;
+    let pts: Point2D[] = [];
+    let p: Point2D = new Point2D();
+    let summary: HullSummary = new HullSummary();
+    let bruteD2: Int = 0;
+    let ccwOk: Bool = false;
+
+    loop t in 0..count {
+        pts = [];
+        loop k in 0..45 {
+            p = new Point2D();
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            p.x = (state % 4001) - 2000;
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            p.y = (state % 4001) - 2000;
+            pts = pts + [p];
+        }
+
+        summary = computeConvexHullAndCalipers(pts);
+        bruteD2 = bruteForceDiamSq(pts);
+        ccwOk = isStrictlyConvexCcw(summary.hullPts);
+
+        if summary.diamSq == bruteD2 && ccwOk && summary.twiceArea > 0 {
+            okCnt = okCnt + 1;
+        }
+        csum = csum + summary.hullSize + (summary.diamSq % 10007);
+    }
+
+    rep.engineName = "Monotone-Chain Hull + Rotating Calipers == O(N^2) Brute Diameter";
+    rep.trialsRun = count;
+    rep.trialsVerified = okCnt;
+    rep.checksum = csum;
+    rep.allOk = (okCnt == count);
+    ret;
+}
+
+// ============================================================================
+// PART 4: Live Loopback TCP Contest Arena (`socket_*` + `MStream` + `ToonDoc`)
+// ============================================================================
+
+fn recvLineIntoReader(sock: Int, reader: LineReader) -> Void {
+    let buf: Text = reader.carry;
+    let nlPos: Int = index_of(buf, "\n");
+    let chunkStream: MStream = mstream_new();
+    let chunkText: Text = "";
+    let chunkLen: Int = 0;
+
+    mstream_free(chunkStream);
+
+    loop nlPos < 0 {
+        fx {
+            chunkStream = socket_receive(sock, 1024);
+        }
+        chunkLen = mstream_length(chunkStream);
+        if chunkLen <= 0 {
+            mstream_free(chunkStream);
+            reader.lineText = buf;
+            reader.carry = "";
+            ret;
+        }
+        chunkText = mstream_text(chunkStream);
+        mstream_free(chunkStream);
+        buf = buf + chunkText;
+        nlPos = index_of(buf, "\n");
+    }
+
+    reader.lineText = buf[..nlPos];
+    reader.carry = buf[nlPos + 1..];
+    ret;
+}
+
+fn sendLineViaMStream(sock: Int, jsonLine: Text) -> Int {
+    let ms: MStream = mstream_new();
+    let sent: Int = 0;
+    mstream_write_text(ms, jsonLine);
+    mstream_write_byte(ms, 10);
+    fx {
+        sent = socket_send(sock, ms);
+    }
+    mstream_free(ms);
+    ret max(0, sent);
+}
+
+fn formatIntArrayJson(xs: Int[]) -> Text {
+    let parts: Text[] = [];
+    let itemText: Text = "";
+    loop i in 0..length(xs) {
+        itemText = int_to_text(xs[i]);
+        parts = parts + [itemText];
+    }
+    ret "[" + join(parts, ",") + "]";
+}
+
+fn runArenaJudgeServer(listenSock: Int, out: ArenaTranscript) -> Void {
+    let challenges: Text[] = [
+        "{\"cmd\":\"CHALLENGE\",\"round\":1,\"kind\":\"FACTOR\",\"title\":\"RSA-60 Semiprime Totient\",\"n\":999999943999999559,\"exp_factors\":2,\"exp_min_p\":999999937,\"exp_phi\":999999941999999616}",
+        "{\"cmd\":\"CHALLENGE\",\"round\":2,\"kind\":\"FACTOR\",\"title\":\"Hardy-Ramanujan x Carmichael\",\"n\":70959889,\"exp_factors\":7,\"exp_min_p\":7,\"exp_phi\":47174400}",
+        "{\"cmd\":\"CHALLENGE\",\"round\":3,\"kind\":\"HULL\",\"title\":\"Radar Perimeter & Calipers\",\"pts\":[[0,0],[10,0],[10,10],[0,10],[5,5],[3,7],[14,5],[-4,5]],\"exp_h\":6,\"exp_area2\":280,\"exp_diam2\":324}",
+        "{\"cmd\":\"CHALLENGE\",\"round\":4,\"kind\":\"HULL\",\"title\":\"Collinear StarPolygon Filter\",\"pts\":[[0,0],[2,2],[4,4],[6,0],[3,0],[6,6],[0,6],[0,3],[3,6]],\"exp_h\":4,\"exp_area2\":72,\"exp_diam2\":72}"
+    ];
+    let conn: Int = -1;
+    let reader: LineReader = new LineReader();
+    let sentBytes: Int = 0;
+    let acCount: Int = 0;
+    let logs: Text[] = [];
+    let qJson: Text = "";
+    let qDoc: ToonDoc = toon_parse("null");
+    let qRoot: ToonNode = toon_null();
+    let kind: Text = "";
+    let title: Text = "";
+    let aDoc: ToonDoc = toon_parse("null");
+    let aRoot: ToonNode = toon_null();
+    let passRound: Bool = false;
+    let verdictJson: Text = "";
+    let peerIp: Text = "";
+    let exp1: Int = 0;
+    let exp2: Int = 0;
+    let exp3: Int = 0;
+    let got1: Int = 0;
+    let got2: Int = 0;
+    let got3: Int = 0;
+    let statusTag: Text = "";
+    let verdictSuffix: Text = "";
+    let logEntry: Text = "";
+
+    toon_close(qDoc);
+    toon_close(aDoc);
+
+    fx {
+        conn = socket_accept(listenSock);
+        peerIp = socket_peer_addr(conn);
+    }
+
+    loop r in 0..length(challenges) {
+        qJson = challenges[r];
+        sentBytes = sentBytes + sendLineViaMStream(conn, qJson);
+
+        recvLineIntoReader(conn, reader);
+
+        qDoc = toon_parse(qJson);
+        qRoot = toon_root(qDoc);
+        kind = toon_get_text_or(qRoot, "kind", "");
+        title = toon_get_text_or(qRoot, "title", "");
+
+        aDoc = toon_parse(reader.lineText);
+        aRoot = toon_root(aDoc);
+
+        passRound = false;
+        if kind == "FACTOR" {
+            exp1 = toon_get_int_or(qRoot, "exp_factors", -1);
+            exp2 = toon_get_int_or(qRoot, "exp_min_p", -1);
+            exp3 = toon_get_int_or(qRoot, "exp_phi", -1);
+            got1 = toon_get_int_or(aRoot, "num_factors", -2);
+            got2 = toon_get_int_or(aRoot, "min_prime", -2);
+            got3 = toon_get_int_or(aRoot, "phi", -2);
+            passRound = (got1 == exp1) && (got2 == exp2) && (got3 == exp3);
+            if passRound {
+                statusTag = "AC";
+                verdictSuffix = " => AC";
+            } else {
+                statusTag = "WA";
+                verdictSuffix = " => WA";
+            }
+            logEntry = "Round #" + int_to_text(r + 1) + " [" + kind + "] " + title +
+                       " -> factors=" + int_to_text(got1) + ", min_p=" + int_to_text(got2) +
+                       ", phi=" + int_to_text(got3) + verdictSuffix;
+            logs = logs + [logEntry];
+        } else {
+            exp1 = toon_get_int_or(qRoot, "exp_h", -1);
+            exp2 = toon_get_int_or(qRoot, "exp_area2", -1);
+            exp3 = toon_get_int_or(qRoot, "exp_diam2", -1);
+            got1 = toon_get_int_or(aRoot, "hull_size", -2);
+            got2 = toon_get_int_or(aRoot, "twice_area", -2);
+            got3 = toon_get_int_or(aRoot, "diam_sq", -2);
+            passRound = (got1 == exp1) && (got2 == exp2) && (got3 == exp3);
+            if passRound {
+                statusTag = "AC";
+                verdictSuffix = " => AC";
+            } else {
+                statusTag = "WA";
+                verdictSuffix = " => WA";
+            }
+            logEntry = "Round #" + int_to_text(r + 1) + " [" + kind + "] " + title +
+                       " -> hull=" + int_to_text(got1) + ", 2*Area=" + int_to_text(got2) +
+                       ", diam^2=" + int_to_text(got3) + verdictSuffix;
+            logs = logs + [logEntry];
+        }
+
+        if passRound {
+            acCount = acCount + 1;
+        }
+        verdictJson = "{\"cmd\":\"VERDICT\",\"round\":" + int_to_text(r + 1) +
+                      ",\"status\":\"" + statusTag + "\"}";
+        sentBytes = sentBytes + sendLineViaMStream(conn, verdictJson);
+
+        toon_close(aDoc);
+        toon_close(qDoc);
+    }
+
+    sentBytes = sentBytes + sendLineViaMStream(conn, "{\"cmd\":\"BYE\"}");
+
+    fx {
+        socket_close(conn);
+        socket_close(listenSock);
+    }
+
+    out.roleName = "TCP Judge Server (peer " + peerIp + ")";
+    out.roundsCompleted = length(challenges);
+    out.acceptedCount = acCount;
+    out.bytesTransferred = sentBytes;
+    out.transcriptLines = logs;
+    out.allAccepted = (acCount == length(challenges));
+    ret;
+}
+
+fn runArenaContestantBot(port: Int, out: ArenaTranscript) -> Void {
+    let sock: Int = -1;
+    let rc: Int = -1;
+    let reader: LineReader = new LineReader();
+    let rounds: Int = 0;
+    let acs: Int = 0;
+    let sentBytes: Int = 0;
+    let msgDoc: ToonDoc = toon_parse("null");
+    let msgRoot: ToonNode = toon_null();
+    let cmd: Text = "";
+    let kind: Text = "";
+    let rnd: Int = 0;
+    let targetN: Int = 0;
+    let pFactors: Int[] = [];
+    let phiVal: Int = 0;
+    let replyJson: Text = "";
+    let ptsArr: ToonNode = toon_null();
+    let pCount: Int = 0;
+    let ptsList: Point2D[] = [];
+    let pairNode: ToonNode = toon_null();
+    let xNode: ToonNode = toon_null();
+    let yNode: ToonNode = toon_null();
+    let ptObj: Point2D = new Point2D();
+    let hSum: HullSummary = new HullSummary();
+    let vDoc: ToonDoc = toon_parse("null");
+    let vRoot: ToonNode = toon_null();
+    let vStatus: Text = "";
+    let botLogItem: Text = "";
+    let botLogs: Text[] = [];
+
+    toon_close(msgDoc);
+    toon_close(vDoc);
+
+    fx {
+        sock = socket_create(0);
+        rc = socket_connect(sock, "127.0.0.1", port);
+    }
+
+    if rc != 0 {
+        fx { socket_close(sock); }
+        out.roleName = "TCP Contestant Bot (connect failed)";
+        out.allAccepted = false;
+        ret;
+    }
+
+    loop {
+        recvLineIntoReader(sock, reader);
+        if string_len(trim(reader.lineText)) == 0 {
+            break;
+        }
+
+        msgDoc = toon_parse(reader.lineText);
+        msgRoot = toon_root(msgDoc);
+        cmd = toon_get_text_or(msgRoot, "cmd", "");
+
+        if cmd == "BYE" {
+            toon_close(msgDoc);
+            break;
+        }
+
+        if cmd == "CHALLENGE" {
+            rounds = rounds + 1;
+            rnd = toon_get_int_or(msgRoot, "round", rounds);
+            kind = toon_get_text_or(msgRoot, "kind", "");
+
+            if kind == "FACTOR" {
+                targetN = toon_get_int_or(msgRoot, "n", 2);
+                pFactors = factorize64(targetN);
+                phiVal = eulerTotientFromFactors(targetN, pFactors);
+                replyJson = "{\"round\":" + int_to_text(rnd) +
+                            ",\"num_factors\":" + int_to_text(length(pFactors)) +
+                            ",\"min_prime\":" + int_to_text(pFactors[0]) +
+                            ",\"phi\":" + int_to_text(phiVal) +
+                            ",\"factors\":" + formatIntArrayJson(pFactors) + "}";
+            } else {
+                ptsArr = toon_key(msgRoot, "pts");
+                pCount = toon_len(ptsArr);
+                ptsList = [];
+                loop pi in 0..pCount {
+                    pairNode = toon_at(ptsArr, pi);
+                    xNode = toon_at(pairNode, 0);
+                    yNode = toon_at(pairNode, 1);
+                    ptObj = new Point2D();
+                    ptObj.x = toon_int_value(xNode);
+                    ptObj.y = toon_int_value(yNode);
+                    ptsList = ptsList + [ptObj];
+                    toon_free(yNode);
+                    toon_free(xNode);
+                    toon_free(pairNode);
+                }
+                toon_free(ptsArr);
+                hSum = computeConvexHullAndCalipers(ptsList);
+                replyJson = "{\"round\":" + int_to_text(rnd) +
+                            ",\"hull_size\":" + int_to_text(hSum.hullSize) +
+                            ",\"twice_area\":" + int_to_text(hSum.twiceArea) +
+                            ",\"diam_sq\":" + int_to_text(hSum.diamSq) + "}";
+            }
+
+            sentBytes = sentBytes + sendLineViaMStream(sock, replyJson);
+            toon_close(msgDoc);
+
+            recvLineIntoReader(sock, reader);
+            vDoc = toon_parse(reader.lineText);
+            vRoot = toon_root(vDoc);
+            vStatus = toon_get_text_or(vRoot, "status", "ERR");
+            if vStatus == "AC" {
+                acs = acs + 1;
+            }
+            botLogItem = "Bot Round #" + int_to_text(rnd) + " verdict=" + vStatus;
+            botLogs = botLogs + [botLogItem];
+            toon_close(vDoc);
+        } else {
+            toon_close(msgDoc);
+        }
+    }
+
+    fx {
+        socket_close(sock);
+    }
+
+    out.roleName = "TCP Contestant Bot (127.0.0.1:" + int_to_text(port) + ")";
+    out.roundsCompleted = rounds;
+    out.acceptedCount = acs;
+    out.bytesTransferred = sentBytes;
+    out.transcriptLines = botLogs;
+    out.allAccepted = (rounds == 4 && acs == 4);
+    ret;
+}
+
+// ============================================================================
+// Main Orchestrator: Telemetry Map + Parallel Proof Suite + Live TCP Arena
+// ============================================================================
+
+fn bindAvailableLoopbackPort() -> (Int, Int) {
+    let sock: Int = -1;
+    let chosenPort: Int = -1;
+    let bindRc: Int = -1;
+    let listenRc: Int = -1;
+
+    fx {
+        loop candidate in 24680..24720 {
+            sock = socket_create(0);
+            bindRc = socket_bind_addr(sock, "127.0.0.1", candidate);
+            if bindRc == 0 {
+                listenRc = socket_listen(sock, 2);
+                if listenRc == 0 {
+                    chosenPort = candidate;
+                    break;
+                }
+            }
+            socket_close(sock);
+            sock = -1;
+        }
+    }
+    ret (sock, chosenPort);
+}
+
+fn main() -> Int {
+    let tStart: Int = 0;
+    let ver: Text = aether_version();
+    let metrics: Map[Text, Int] = {};
+
+    fx {
+        tStart = clock_ms();
+        println("========================================================================");
+        println(" AetherArena - Live TCP Contest Protocol + 64-Bit Pollard-Rho & Geometry");
+        println(" Compiler: Aether ", ver);
+        println("========================================================================");
+    }
+
+    // Stage 1: Parallel Mathematical Proof Stress Suite
+    let ntStress: StressReport = new StressReport();
+    let geoStress: StressReport = new StressReport();
+
+    par {
+        stressNumberTheoryWorker(ntStress, 4242, 30);
+        stressGeometryWorker(geoStress, 7777, 35);
+    }
+
+    let reports: StressReport[] = [ntStress, geoStress];
+    let stressOk: Bool = all r in reports: r.allOk == true;
+
+    metrics["stress_trials"] = ntStress.trialsRun + geoStress.trialsRun;
+    metrics["stress_verified"] = ntStress.trialsVerified + geoStress.trialsVerified;
+
+    fx {
+        println("");
+        println("=== Stage 1: Parallel Number-Theory & Geometry Proof Suite (par) ===");
+        loop r in reports {
+            let badge: Text = if r.allOk { "PASS" } else { "FAIL" };
+            println("  [", badge, "] ", r.engineName);
+            println("         verified=", r.trialsVerified, "/", r.trialsRun,
+                    " | invariant_checksum=", r.checksum);
+        }
+    }
+
+    // Stage 2: Live Same-Process Loopback TCP Contest Arena (`socket_*` + `MStream`)
+    let arenaOk: Bool = true;
+    let serverOut: ArenaTranscript = new ArenaTranscript();
+    let botOut: ArenaTranscript = new ArenaTranscript();
+
+    if has_toon() && has_builtin("net", "socket_create") {
+        let (listenSock, port) = bindAvailableLoopbackPort();
+        if listenSock >= 0 && port > 0 {
+            par {
+                runArenaJudgeServer(listenSock, serverOut);
+                runArenaContestantBot(port, botOut);
+            }
+            arenaOk = serverOut.allAccepted && botOut.allAccepted;
+            metrics["tcp_rounds"] = serverOut.roundsCompleted;
+            metrics["tcp_ac"] = serverOut.acceptedCount;
+            metrics["tcp_bytes"] = serverOut.bytesTransferred + botOut.bytesTransferred;
+
+            fx {
+                println("");
+                println("=== Stage 2: Live Loopback TCP Contest Wire Session (127.0.0.1:", port, ") ===");
+                println("  Judge : ", serverOut.roleName, " | tx=", serverOut.bytesTransferred, " B");
+                println("  Client: ", botOut.roleName, " | tx=", botOut.bytesTransferred, " B");
+                loop line in serverOut.transcriptLines {
+                    println("    * ", line);
+                }
+            }
+        } else {
+            arenaOk = false;
+            fx {
+                println("[ERROR] Could not bind local loopback TCP port in 24680..24720.");
+            }
+        }
+    } else {
+        fx {
+            println("[INFO] Networking or TOON disabled; skipping TCP Arena stage.");
+        }
+    }
+
+    let tEnd: Int = 0;
+    fx {
+        tEnd = clock_ms();
+        metrics["elapsed_ms"] = max(0, tEnd - tStart);
+
+        println("");
+        println("=== Telemetry Summary (Map[Text, Int]) ===");
+        loop k in sorted(keys(metrics)) {
+            let padKey: Text = k + repeat(" ", max(0, 16 - string_len(k)));
+            println("  ", padKey, " : ", metrics[k]);
+        }
+
+        let overallTag: Text = if stressOk && arenaOk { "ALL VERIFIED (100.00%)" } else { "FAILED" };
+        println("");
+        println("Arena Verdict: ", overallTag, " in ", metrics["elapsed_ms"], " ms.");
+    }
+
+    if stressOk && arenaOk {
+        ret 0;
+    }
+    ret 1;
+}

@@ -81,7 +81,7 @@ run_one() {
             if [ "$HAS_OPENAI" != "1" ]; then
                 echo "[skip] $name (OpenAI ext-builtin not present)"; skip=$((skip + 1)); return
             fi ;;
-        base/sockets)
+        base/sockets|showcase/aether_arena)
             if ! has_cap curl; then
                 echo "[skip] $name (needs the curl build)"; skip=$((skip + 1)); return
             fi ;;

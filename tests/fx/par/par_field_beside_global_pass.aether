@@ -1,0 +1,12 @@
+// The same beside a global of the field's name that no branch writes.
+type Net { n: Int; }
+let n: Int = 1;
+fn mk(count: Int) -> Net { ret new Net { n: count + n }; }
+fn w1(out: Net) -> Void { let x: Net = mk(5); out.n = x.n; }
+fn w2(out: Net) -> Void { let x: Net = mk(3); out.n = x.n; }
+fn main() -> Void {
+    let a: Net = new Net { n: 0 };
+    let b: Net = new Net { n: 0 };
+    par { w1(a); w2(b); }
+    fx { println(a.n, " ", b.n, " ", n); }
+}

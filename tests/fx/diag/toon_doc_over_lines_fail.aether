@@ -1,0 +1,19 @@
+// D109 in calls that are written over several lines, each error at its call's line.
+fn show(
+    n: ToonNode,
+    k: Text
+) -> Int {
+    ret toon_get_int(n, k);
+}
+fx {
+    let d: ToonDoc = toon_parse("{}");
+    let a: Int = toon_get_int(
+        d,
+        "a"
+    );
+    let b: Int = show(
+        toon_parse("{}"),
+        "a"
+    );
+    println(a, b);
+}

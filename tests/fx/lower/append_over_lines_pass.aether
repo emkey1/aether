@@ -1,0 +1,52 @@
+// A list that is added over several lines, with a call in its item: "'__aether_app_3_1'
+// is a name with no value of its own". Also a slice's bounds, a list in front, and a loop
+// whose range starts on the next line (met in a program by Google's Carbon model).
+type H { xs: Text[]; }
+fn rep(
+    t: Text,
+    n: Int
+) -> Text[] {
+    let o: Text[] = [];
+    loop i in 0..n { o = o + [t]; }
+    ret o;
+}
+fn add(ok: Bool, n: Int) -> Text[] {
+    let xs: Text[] = [];
+    loop r in 0..2 {
+        if r == 0 {
+            xs = xs + [
+                "R" + int_to_text(r) +
+                (if ok { " yes" } else { " no" })
+            ];
+        } else {
+            xs = xs + [
+                int_to_text(length(xs)),
+                int_to_text(n)
+            ];
+        }
+    }
+    ret xs;
+}
+fx {
+    let a: Text[] = add(true, 7);
+    println(join(a, "|"));
+    let h: H = new H { xs: [] };
+    h.xs = h.xs + [
+        int_to_text(5)
+    ];
+    let m: Map[Text, Text[]] = {"k": []};
+    m["k"] = m["k"] + [
+        int_to_text(6)
+    ];
+    let s: Text[] = a[length(h.xs)..
+        length(a)];
+    a = [
+        int_to_text(9)
+    ] + a;
+    let t: Int = 0;
+    loop i in
+        0..
+        length(rep("a",
+            3)) { t = t + i; }
+    println(h.xs[0], m["k"][0], " ", join(s, "|"), " ", a[0], " ", t);
+}

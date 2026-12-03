@@ -1,0 +1,31 @@
+// toon_get_int(...) over several lines: BUILT-002 "takes 2 arguments, but 1 was given". And
+// a function's header over several lines that returns a tuple.
+fn both(
+    r: ToonNode,
+    k: Text
+) -> (
+    Int,
+    Text
+) {
+    ret (toon_get_int(
+        r,
+        k
+    ), toon_get_text_or(r, // the node
+        "zz",
+        "none, (yet)"));
+}
+fx {
+    let d: ToonDoc = toon_parse("{\"a\": 5, \"c\": {\"a\": 6}}");
+    let r: ToonNode = toon_root(d);
+    let (n, t) = both(r, "a");
+    let c: Int = toon_get_int(toon_key_or(
+        r,
+        "c",
+        toon_null()
+    ), "a");
+    println(n, " ", t, " ", c);
+    if string_eq(
+        t,
+        "none, (yet)"
+    ) { println("same"); }
+}

@@ -1,0 +1,20 @@
+// A record literal's field and `x.n` are not a global `n`: two par branches that
+// make a record were PAR-001 "the global 'n' is written by par branch 1" (found
+// by a max-flow program that Google's Carbon model wrote).
+type In { n: Int; }
+type Net { n: Int = 3; i: In; }
+fn mk(count: Int) -> Net { ret new Net { n: count, i: new In { n: count + 1 } }; }
+fn total(k: Int) -> Int {
+    let t: Int = 0;
+    let xs: In[] = [new In { n: k }, new In { n: 2 }];
+    loop i in 0..k { let n: Int = i * 2; t = t + n; }
+    ret t + xs[0].n + xs[1].n;
+}
+fn w1(out: Net) -> Void { let x: Net = mk(5); out.n = x.n + x.i.n + total(3); }
+fn w2(out: Net) -> Void { let x: Net = new Net(); out.n = x.n + total(4); }
+fn main() -> Void {
+    let a: Net = mk(0);
+    let b: Net = mk(0);
+    par { w1(a); w2(b); }
+    fx { println(a.n, " ", b.n); }
+}

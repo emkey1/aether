@@ -1,0 +1,11 @@
+// A field of a global record, written in one branch and read in the other.
+type Net { v: Int; }
+let g: Net = new Net { v: 1 };
+fn w1(out: Net) -> Void { g.v = g.v + 1; out.v = 1; }
+fn w2(out: Net) -> Void { out.v = g.v; }
+fn main() -> Void {
+    let a: Net = new Net { v: 0 };
+    let b: Net = new Net { v: 0 };
+    par { w1(a); w2(b); }
+    fx { println(a.v); }
+}

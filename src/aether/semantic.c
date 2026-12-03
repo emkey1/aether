@@ -3123,19 +3123,23 @@ static void validatePrimaryHelperArgType(const char *callName,
     reportAetherErrorCoded("TOON-001", "type", line, detail);
 }
 
+typedef enum { AETHER_SCAN_HANDLES, AETHER_SCAN_REST } AetherScanWhat;
+
 static void validateAetherSource(const char *source,
                                  AetherOpaqueBindingTable *opaqueBindings,
                                  AetherScalarBindingTable *scalarBindings,
                                  const AetherFnHandleSigTable *fnHandleSigs,
                                  const AetherHandleFieldTable *handleFields,
-                                 const AetherImportedHandles *imports, int handlesOnly) {
+                                 const AetherImportedHandles *imports, AetherScanWhat what) {
     /* Textual TOON handle-typing / scalar-flow pass. The fx effect fence and
      * @pure purity checks that used to live in this line scan moved to the AST
      * walk (aetherValidateEffectsAndPurity); this scan keeps only the checks
      * that are still line-oriented by design. The tables hold the top-level
-     * names when it starts, and the names in scope as it goes. With
-     * `handlesOnly`, which is for a module, it reports a handle of the wrong
-     * kind and nothing else. */
+     * names when it starts, and the names in scope as it goes. A handle of the
+     * wrong kind is looked for in the text whose split calls are joined, the
+     * rest in the text as it is written, and not in a module. */
+    const bool handlesOnly = what == AETHER_SCAN_HANDLES;
+    const bool noHandles = what == AETHER_SCAN_REST;
     const char *cursor = source;
     int line = 1;
     int depth = 0;
@@ -3154,13 +3158,16 @@ static void validateAetherSource(const char *source,
         size_t lastWordLen = 0;
 
         body = skipInlineSpaces(lineStart, lineEnd);
-        validateOpaqueAssignmentLine(body, lineEnd, line, opaqueBindings);
-        validateOpaqueReturnBindingLine(body, lineEnd, line);
+        if (!noHandles) {
+            validateOpaqueAssignmentLine(body, lineEnd, line, opaqueBindings);
+            validateOpaqueReturnBindingLine(body, lineEnd, line);
+        }
         if (!handlesOnly) {
             validateScalarReturnBindingLine(body, lineEnd, line, scalarBindings);
             validateScalarAssignmentLine(body, lineEnd, line, scalarBindings);
         }
-        validateHandleStatement(body, lineEnd, line, &handles,
+        if (!noHandles)
+            validateHandleStatement(body, lineEnd, line, &handles,
                                 returnsCount > 0 ? returns[returnsCount - 1].kind : AETHER_HANDLE_NONE);
 
         scan = lineStart;
@@ -3194,7 +3201,7 @@ static void validateAetherSource(const char *source,
                 if (*afterName == '(' &&
                     !(lastWordLen == 2 && strncmp(lastWord, "fn", 2) == 0)) {
                     /* The program's own `fn toon_len(...)` is not the builtin. */
-                    if (!calledFnSig(&handles, start, nameLen))
+                    if (!noHandles && !calledFnSig(&handles, start, nameLen))
                         validateOpaqueCallKind(start,
                                                nameLen,
                                                afterName,
@@ -3219,8 +3226,9 @@ static void validateAetherSource(const char *source,
                                 !findOpaqueEntry(opaqueBindings, ms, (size_t)(me - ms)))
                                 sig = findFnHandleSig(&imports->fns, start, nameLen);
                         }
-                        validateUserCallHandleArgs(start, nameLen, afterName, lineEnd, line,
-                                                   opaqueBindings, sig, &handles);
+                        if (!noHandles)
+                            validateUserCallHandleArgs(start, nameLen, afterName, lineEnd, line,
+                                                       opaqueBindings, sig, &handles);
                     }
                     if (!handlesOnly) {
                     validateLengthOfHandle(start,
@@ -3337,10 +3345,19 @@ typedef struct {
     AetherHandleFieldTable *fields;
 } AetherImportedHandlesSink;
 
+/* The text that handles are looked for in: no comments, no split calls. */
+static char *scanTextOf(const char *source) {
+    char *sanitized = sanitizeAetherSourceForSemanticScan(source);
+    char *joined = aetherAstJoinSplitCalls(sanitized ? sanitized : source, true);
+    if (!joined) return sanitized;
+    free(sanitized);
+    return joined;
+}
+
 static void importedHandlesSink(void *ctx, const char *importPath, const char *filePath,
                                 const char *moduleSource) {
     AetherImportedHandlesSink *into = (AetherImportedHandlesSink *)ctx;
-    char *sanitized = sanitizeAetherSourceForSemanticScan(moduleSource);
+    char *sanitized = scanTextOf(moduleSource);
     const char *text = sanitized ? sanitized : moduleSource;
     (void)importPath;
     (void)filePath;
@@ -3380,7 +3397,7 @@ static void validateModuleHandles(void *ctx, const char *importPath, const char 
     const char *here = seen->paths[seen->count++];
     const char *waiting = g_aether_source_path;
     g_aether_source_path = here;
-    char *sanitized = sanitizeAetherSourceForSemanticScan(moduleSource);
+    char *sanitized = scanTextOf(moduleSource);
     const char *text = sanitized ? sanitized : moduleSource;
     AetherOpaqueBindingTable opaque = {0};
     AetherScalarBindingTable scalar = {0};
@@ -3391,7 +3408,7 @@ static void validateModuleHandles(void *ctx, const char *importPath, const char 
     collectFnHandleSigs(text, &sigs, 0);
     collectHandleFields(text, &fields, 0);
     collectImportedHandles(moduleSource, &imports, &fields);
-    validateAetherSource(text, &opaque, &scalar, &sigs, &fields, &imports, 1);
+    validateAetherSource(text, &opaque, &scalar, &sigs, &fields, &imports, AETHER_SCAN_HANDLES);
     freeImportedHandles(&imports);
     free(fields.items);
     freeFnHandleSigTable(&sigs);
@@ -5219,6 +5236,8 @@ static void parIndexProgram(ParIndex *ix, const AST *n, bool topLevel) {
             }
         }
         return;
+    } else if (n->type == AST_TYPE_DECL) {
+        topLevel = false; /* a record's field is not a global */
     }
     parIndexProgram(ix, n->left, topLevel);
     parIndexProgram(ix, n->right, topLevel);
@@ -5283,6 +5302,28 @@ static void parScan(ParAccess *a, const AST *n) {
         case AST_VARIABLE:
             if (n->token && parIsGlobal(a, n->token->value)) parSetAdd(&a->used, n->token->value);
             return;
+        case AST_FIELD_ACCESS:
+            /* `x.n` uses `x`: `n` is a field, whatever a global is called. */
+            parScan(a, n->left);
+            if (n->right && n->right->type != AST_VARIABLE) parScan(a, n->right);
+            return;
+        case AST_NEW:
+            /* `new Net { n: count }` sets a field of the new record; it was taken
+             * for a write of a global `n` (Carbon's max-flow program, 2026-12-03). */
+            if (n->extra && n->extra->type == AST_COMPOUND) {
+                for (int i = 0; i < n->extra->child_count; i++) {
+                    const AST *set = n->extra->children[i];
+                    if (set && set->type == AST_ASSIGN && set->left && set->left->type == AST_VARIABLE)
+                        parScan(a, set->right);
+                    else
+                        parScan(a, set);
+                }
+                parScan(a, n->left);
+                parScan(a, n->right);
+                for (int i = 0; i < n->child_count; i++) parScan(a, n->children[i]);
+                return;
+            }
+            break;
         case AST_PROCEDURE_CALL:
             if (n->token && n->token->value) {
                 for (int i = 0; i < a->ix->fnCount; i++)
@@ -6775,18 +6816,26 @@ void aetherPerformSemanticAnalysis(AST *root) {
     if (source) {
         char *sanitized = sanitizeAetherSourceForSemanticScan(source);
         const char *scanSource = sanitized ? sanitized : source;
+        char *joinedScan = scanTextOf(source);
+        const char *handleSource = joinedScan ? joinedScan : scanSource;
         AetherOpaqueBindingTable opaqueBindings = {0};
         AetherScalarBindingTable scalarBindings = {0};
         AetherFnHandleSigTable fnHandleSigs = {0};
         validateContractAnnotations(scanSource);
         declareTopLevelNames(scanSource, &opaqueBindings, &scalarBindings);
-        collectFnHandleSigs(scanSource, &fnHandleSigs, 0);
+        collectFnHandleSigs(handleSource, &fnHandleSigs, 0);
         AetherHandleFieldTable handleFields = {0};
         AetherImportedHandles imports;
-        collectHandleFields(scanSource, &handleFields, 0);
+        collectHandleFields(handleSource, &handleFields, 0);
         collectImportedHandles(source, &imports, &handleFields);
+        validateAetherSource(handleSource, &opaqueBindings, &scalarBindings, &fnHandleSigs,
+                             &handleFields, &imports, AETHER_SCAN_HANDLES);
+        freeOpaqueBindingTable(&opaqueBindings);
+        freeScalarBindingTable(&scalarBindings);
+        declareTopLevelNames(scanSource, &opaqueBindings, &scalarBindings);
         validateAetherSource(scanSource, &opaqueBindings, &scalarBindings, &fnHandleSigs,
-                             &handleFields, &imports, 0);
+                             &handleFields, &imports, AETHER_SCAN_REST);
+        free(joinedScan);
         freeImportedHandles(&imports);
         free(handleFields.items);
         {

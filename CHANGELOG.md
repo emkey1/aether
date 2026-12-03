@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-23
+
+The front end only, on `1.02-dev`; not a release. Programs that were refused or stopped now run; `1.01` has all these faults. The first
+two, and the third example, come from programs that Google's Carbon model wrote.
+
+- **PAR-001 no longer takes a record's field for a global**: two `par` branches that make a record, `new Net { n: count }`, were "the global 'n' is
+  written by par branch 1" (`tests/fx/par/par_field_named_like_local_pass`). A global that a branch changes is refused as before
+  (`par_global_in_literal_value_fail`, `par_global_record_field_fail`).
+- **A list that is added over several lines**, with a call in its item, stopped with "'__aether_app_3_1' is a name with no value of its own"; so did
+  a slice's bounds, a list in front of another, and a loop whose range starts on the next line (`tests/fx/lower/append_over_lines_pass`).
+- **A TOON call over several lines** was BUILT-002 "takes 2 arguments, but 1 was given", and a header over several lines that returns a tuple was
+  SYN-001 (`tests/fx/lower/toon_call_over_lines_pass`). `tests/reformat_invariance.known` is empty: 62 pairs, now 0.
+- TOON-001 also sees a call that is written over several lines (`tests/fx/diag/toon_doc_over_lines_fail`).
+- **`try_parse_int` and the other `try_` functions work inside a module**; they were the uncoded "Function 'try_parse_int' expects 0 arguments,
+  got 1." (`tests/fx/imports/checked_parse_in_module_pass`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-22`.
+
 ## 2026-12-03-22
 
 pscal-core, rea and the front end, on `1.02-dev`; not a release. The first three change what programs with the fault print; `1.01` has all of them.

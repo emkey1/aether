@@ -12,6 +12,7 @@ Run them from the repository root with:
 ./build/aether examples/showcase/grade_report
 ./build/aether examples/showcase/aether_flow
 ./build/aether examples/showcase/aether_sat_judge
+./build/aether examples/showcase/aether_arena
 ```
 
 `agent_report` exercises the current Aether surface in combination:
@@ -84,3 +85,9 @@ conflicts (CDCL), with two `par` branches, TOON input and an SQLite scoreboard i
 memory. A model it finds is checked against every clause; "unsatisfiable" is the
 solver's word. It exits 1 when an answer is wrong. With `--dimacs` it reads a CNF
 problem from standard input. It needs a build with SQLite.
+
+`aether_arena`, by the same model, factors large numbers (Miller-Rabin and
+Pollard's rho), finds convex hulls and their widest points, and then runs a judge
+and a contestant that talk over a local TCP connection (127.0.0.1), each in its own
+`par` branch. It needs a build with networking for the last part and exits 1 when
+an answer is wrong.

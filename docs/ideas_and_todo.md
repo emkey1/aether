@@ -7005,8 +7005,8 @@ On `2eb6bc4` (`2026-12-03-21`), in a fresh conversation. Three files; lists, map
 
 Met beside the work on D109:
 
-- **Open: the checked functions inside a module.** `try_parse_int`, `try_parse_real`, `try_read_file` and the other `try_` functions, called in a module, are the uncoded
-  "Function 'try_parse_int' expects 0 arguments, got 1.", whether the main file calls them or not. The same on 1.0 and 1.01. A fix is in work.
+- **The checked functions inside a module** (they work since `2026-12-03-23`). `try_parse_int`, `try_parse_real`, `try_read_file` and the other `try_` functions, called in a module, are the uncoded
+  "Function 'try_parse_int' expects 0 arguments, got 1.", whether the main file calls them or not. The same on 1.0 and 1.01. `tests/fx/imports/checked_parse_in_module_pass`.
 - **Open:** a type `M` with a method `load` in the main file beside a module `m` with a function `load` stops with AETH-RUNTIME-NOT-FUNCTION (the names differ in case only). The
   same on 1.01.
 
@@ -7017,3 +7017,43 @@ On `2eb6bc4` (`2026-12-03-21`). Sorting. No source and no output is in the messa
 ## The same tester's two hundred and sixty-ninth round — 2026-12-03
 
 On `2eb6bc4` (`2026-12-03-21`). `sorted_by` and `sorted_by_desc` on records with equal keys: the pasted output is the program's. Both keep the order of equal elements. No finding.
+
+## The same tester's two hundred and seventieth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). `par`. Both programs are refused as pasted, and both are right:
+
+- **PAR-001 took a record literal's field for a global**: `new T { n: k }` in a function that two branches call was "the global 'n' is written by par branch 1", with no `n` outside
+  a type. A program by Google's Carbon model met it an hour before. Mended in `2026-12-03-23`: the fields of a type are not globals, and neither a literal's field names nor the
+  name after a dot is a use of one (`tests/fx/par/par_field_named_like_local_pass`, `par_field_beside_global_pass`; what is a race is still refused,
+  `par_global_in_literal_value_fail`, `par_global_record_field_fail`). The same on 1.0 and 1.01.
+
+## The same tester's two hundred and seventy-first round — 2026-12-03
+
+On `8b08897` (`2026-12-03-22`). Fields beside constants of their names, and imported `upper` and `sum`: both pasted outputs are the programs'. The tester's question, a bare `n` in a
+method where `n` is a field and a top-level name, is meant as it is (SCOPE-001 with both ways out). No finding.
+
+## The same tester's two hundred and seventy-second round — 2026-12-03
+
+On `8b08897` (`2026-12-03-22`). Words, counts, reversed texts and vowels, with é and 日: the pasted output is the program's and the same as Python's. No finding.
+
+## Three programs by Google's Carbon model — 2026-12-03
+
+Sent by the owner; kept in `examples/showcase/` (`aether_flow`, `aether_sat_judge`, `aether_arena`). Their answers are the same as separate computations in Python. Two first versions
+met faults of Aether, both on 1.0 and 1.01, both mended in `2026-12-03-23`:
+
+- **PAR-001 for a record literal's field** (round 270 above).
+- **`logs = logs + [` with a call in the item on the next line** stopped at run time: the item's temporary had the item's line, and the compiler does not see a name on a line before its
+  declaration's. Every declaration now has its name's line. Carbon's own reading, an `if` expression in an inner block, is not the cause: `xs = xs + [` and `int_to_text(5)` on the next
+  line are enough.
+- Their addition to the examples showed the pre-passes that read a call one line at a time (L3 of the roadmap). Split calls are joined before those passes, so the list of known
+  reformat divergences is empty (62 before).
+- A negative-cost cycle makes `aether_flow --stdin` run for ever; that is the program's own.
+
+## The same tester's two hundred and seventy-third round — 2026-12-03
+
+On `8b08897` (`2026-12-03-22`). Line breaks. None of the pasted answers is the build's: the first program is FUNC-001 (a function written as a value), and a record literal with its
+fields on the next line, reported as refused, runs. No finding.
+
+## The same tester's two hundred and seventy-fourth round — 2026-12-03
+
+On `8b08897` (`2026-12-03-22`). The tester takes round 273 back. `all`, a slice and a record literal with a field on each line: the pasted output is the program's. No finding.

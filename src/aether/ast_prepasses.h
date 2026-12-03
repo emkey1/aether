@@ -1,6 +1,8 @@
 #ifndef PSCAL_AETHER_AST_PREPASSES_H
 #define PSCAL_AETHER_AST_PREPASSES_H
 
+#include <stdbool.h>
+
 /*
  * Source pre-passes for the Aether AST frontend, implemented in
  * ast_prepasses.c. They are Aether-owned: they started as ports of the retired
@@ -18,6 +20,13 @@ char *aetherAstPrepassToonBlocks(const char *source, const char *path);
  * as a pure text transform. Returns a malloc'd copy (caller frees) or NULL.
  * Line structure preserved. */
 char *aetherAstPrepassBuiltins(const char *source);
+
+/* `source` with each call that is written over several lines on one, and as many
+ * newlines as it had at the end of that line, so that line numbers stay. With
+ * `all` every call and function header, else only the calls that the next
+ * passes read a line at a time. Comments inside such a call become spaces. The
+ * caller frees the result; NULL when memory is out. */
+char *aetherAstJoinSplitCalls(const char *source, bool all);
 
 /* 1 when the builtin pre-pass has already reported a wrong argument count
  * (BUILT-002) for a call to `name`, so the not-in-scope error the engine would

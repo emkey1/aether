@@ -11800,6 +11800,86 @@ static void aetherParsePreludeDecls(const char *text, AetherBindingTable *bindin
     aetherFreePending(&pp.pending);
 }
 
+/* The name after the file's first `mod`, or NULL. */
+static char *aetherFirstModName(const char *source) {
+    const char *prev = NULL;
+    size_t prevLen = 0;
+    for (const char *c = source; c && *c;) {
+        if (c[0] == '/' && c[1] == '/') {
+            while (*c && *c != '\n') c++;
+        } else if (c[0] == '/' && c[1] == '*') {
+            c += 2;
+            while (*c && !(c[0] == '*' && c[1] == '/')) c++;
+            if (*c) c += 2;
+        } else if (*c == '"') {
+            c++;
+            while (*c && *c != '"' && *c != '\n') c += (*c == '\\' && c[1]) ? 2 : 1;
+            if (*c) c++;
+            prev = NULL;
+        } else if (isalpha((unsigned char)*c) || *c == '_') {
+            const char *w = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            if (prev && prevLen == 3 && strncmp(prev, "mod", 3) == 0) {
+                const char *a = c;
+                while (isspace((unsigned char)*a)) a++;
+                if (*a == '{') return strndup(w, (size_t)(c - w));
+            }
+            prev = w;
+            prevLen = (size_t)(c - w);
+        } else {
+            if (!isspace((unsigned char)*c)) prev = NULL;
+            c++;
+        }
+    }
+    return NULL;
+}
+
+/* A module calls only the functions of its own block, so the checked functions
+ * (try_parse_int, ...) that it uses are private functions of it. Beside the
+ * `mod`, as in a program, they were "Function 'try_parse_int' expects 0
+ * arguments, got 1.". Returns the text as a block of that module; frees the
+ * text it was given. */
+static char *aetherPreludeOfModule(char *prelude, const char *source) {
+    char *name = prelude ? aetherFirstModName(source) : NULL;
+    if (!name) return prelude;
+    size_t size = strlen(prelude) + strlen(name) + 16;
+    char *block = (char *)malloc(size);
+    if (block) {
+        snprintf(block, size, "mod %s {\n%s}\n", name, prelude);
+        free(prelude);
+        prelude = block;
+    }
+    free(name);
+    return prelude;
+}
+
+/* That block, parsed, joins the module's own. */
+static void aetherParseModulePrelude(const char *text, AetherBindingTable *bindings,
+                                     AetherBindingTable *funcReturns, AetherBindingTable *fieldTypes,
+                                     AetherTupleTable *tuples, int *nextTupleTypeId, AST *decls) {
+    AetherParser pp;
+    aetherParserInit(&pp, text, bindings);
+    pp.funcReturns = funcReturns;
+    pp.fieldTypes = fieldTypes;
+    pp.tuples = tuples;
+    pp.nextTupleTypeId = nextTupleTypeId;
+    aetherAdvance(&pp);
+    AST *extra = aetherIsModKeyword(&pp) ? parseModuleDecl(&pp) : NULL;
+    aetherFreePending(&pp.pending);
+    if (!extra) return;
+    AST *from = extra->right && extra->right->child_count > 0 ? extra->right->children[0] : NULL;
+    for (int i = 0; from && i < decls->child_count; i++) {
+        AST *own = decls->children[i];
+        if (!own || own->type != AST_MODULE || !own->right || own->right->child_count == 0) continue;
+        for (int j = 0; j < from->child_count; j++) {
+            if (from->children[j]) addChild(own->right->children[0], from->children[j]);
+            from->children[j] = NULL;
+        }
+        break;
+    }
+    freeAST(extra);
+}
+
 #define AETHER_ENTRY_NOTHING_HINT \
     "add `fn main() -> Void { ... }`: a file run as a program needs an entry point."
 
@@ -11884,6 +11964,23 @@ static bool aetherReportNonAsciiOutsideText(const char *s) {
     return false;
 }
 
+/* A declaration's line is its name's, not its initializer's when that starts
+ * lower down: the compiler does not see a name on a line before its
+ * declaration's, so `xs = xs + [` with `int_to_text(5)` on the next line stopped
+ * with "'__aether_app_3_1' is a name with no value of its own" (a program by
+ * Google's Carbon model, 2026-12-03). */
+static void aetherSetDeclLines(AST *n) {
+    if (!n) return;
+    if (n->type == AST_VAR_DECL && !n->token && n->child_count > 0 && n->children[0] &&
+        n->children[0]->token && n->children[0]->token->line > 0 && n->left && n->left->token &&
+        n->left->token->line > n->children[0]->token->line)
+        n->token = copyToken(n->children[0]->token);
+    aetherSetDeclLines(n->left);
+    aetherSetDeclLines(n->right);
+    aetherSetDeclLines(n->extra);
+    for (int i = 0; i < n->child_count; i++) aetherSetDeclLines(n->children[i]);
+}
+
 static AST *parseAetherAstFile(const char *rawSource) {
     if (!rawSource) return NULL;
     /* A UTF-8 byte-order mark at the very start is an editor's, not the
@@ -11928,8 +12025,11 @@ static AST *parseAetherAstFile(const char *rawSource) {
      * canonical pscal builtins (toon_*->Yyjson*, has_toon/string_eq/...). Runs
      * after TOON-block extraction, so a `toon:` block's `toon_parse(d)` call is
      * lowered too. toon_parse(d) always reads the variable d at run time. */
-    char *builtinSource = aetherAstPrepassBuiltins(toonSource);
+    char *joined = aetherAstJoinSplitCalls(toonSource, false);
     free(toonSource);
+    if (!joined) return NULL;
+    char *builtinSource = aetherAstPrepassBuiltins(joined);
+    free(joined);
     if (!builtinSource) return NULL;
     /* string_eq(a, b) -> (a == b): a context-free inline-call alias. Run it as a
      * pre-pass so the AST path lowers it identically to the rewriter. */
@@ -11943,6 +12043,8 @@ static AST *parseAetherAstFile(const char *rawSource) {
     /* try_parse_int / try_parse_real are declared fns (ast_stdlib.c, D59),
      * parsed from their own text below when the source calls them. */
     char *prelude = aetherStdlibPrelude(source);
+    if (reaFrontendIsParsingLibraryFile()) prelude = aetherPreludeOfModule(prelude, source);
+    const bool modulePrelude = prelude && strncmp(prelude, "mod ", 4) == 0;
 
     AetherBindingTable bindings;
     bindingTableInit(&bindings);
@@ -12024,7 +12126,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
                              &nextTupleTypeId, decls);
     }
     aetherUnmuteStderr(savedStderr);
-    if (prelude) {
+    if (prelude && !modulePrelude) {
         aetherParsePreludeDecls(prelude, &bindings, &funcReturns, &fieldTypes, &tuples,
                                 &nextTupleTypeId, decls, stmts);
         free(prelude);
@@ -12117,6 +12219,12 @@ static AST *parseAetherAstFile(const char *rawSource) {
 
     aetherFreePending(&p.pending);
 
+    if (modulePrelude && !p.hadError)
+        aetherParseModulePrelude(prelude, &bindings, &funcReturns, &fieldTypes, &tuples,
+                                 &nextTupleTypeId, decls);
+    free(prelude);
+    prelude = NULL;
+
     /* Undefined method on a record -> SCOPE-001 at compile time. The parser lowers
      * `recv.method()` on a user record to a call to the mangled global `Type.method`
      * (parsePostfix); with no such method it would otherwise degrade to an
@@ -12174,6 +12282,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
     free(source);
 
     aetherWrapToonBoolCalls(program);
+    aetherSetDeclLines(program);
 
     /* A `use`d dependency file is not the program, so it has no entry point to
      * invoke (see the registration guard in parseFnDecl: only the entry file's

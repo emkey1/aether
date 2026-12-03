@@ -1,0 +1,9 @@
+// try_parse_int and its like inside a module: "Function 'try_parse_int' expects 0
+// arguments, got 1." Also beside the main file's use and a module's own function.
+use "checked_parse";
+use "own_checked";
+fx {
+    let r: Reading = new Reading { text: "2.5" };
+    let (n, ok) = try_parse_int("8");
+    println(whole("7"), " ", whole("x"), " ", both("9"), " ", r.value(), " ", there("no such file"), " ", mine("a"), " ", n, " ", ok);
+}

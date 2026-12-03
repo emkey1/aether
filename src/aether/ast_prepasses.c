@@ -3580,6 +3580,113 @@ static void collectExportedFunctions(const char *source, const char *importPath,
     }
 }
 
+/* Past the `)` that closes the call at `open`, or NULL: not closed, or a
+ * statement's end before that. `*lines` counts the newlines inside. */
+static const char *pastSplitCall(const char *open, int *lines) {
+    int depth = 0;
+    int square = 0;
+    *lines = 0;
+    for (const char *c = open; *c;) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            for (; c < next; c++)
+                if (*c == '\n') (*lines)++;
+            continue;
+        }
+        if (*c == '\n') (*lines)++;
+        if (*c == '[') square++;
+        if (*c == ']') square--;
+        if (*c == ';' && square <= 0) return NULL; /* `[0; n]` is a list */
+        if (*c == '(' || *c == '[' || *c == '{') depth++;
+        if (*c == ')' || *c == ']' || *c == '}') {
+            if (--depth == 0) return *c == ')' ? c + 1 : NULL;
+        }
+        c++;
+    }
+    return NULL;
+}
+
+/* The calls that aetherAstPrepassBuiltins and aetherAstPrepassInlineEq take
+ * apart by their arguments. */
+static bool isLineRewrittenCall(const char *name, size_t len) {
+    return (len > 5 && strncmp(name, "toon_", 5) == 0) ||
+           (len == 13 && strncmp(name, "lookup_string", 13) == 0) ||
+           (len == 10 && strncmp(name, "lookup_int", 10) == 0) ||
+           (len == 9 && strncmp(name, "string_eq", 9) == 0);
+}
+
+/* Past the `(A, B)` of a header `fn f(...) -> (A, B)`, `c` just after its `fn`;
+ * NULL when it returns no tuple. */
+static const char *pastTupleHeader(const char *c, int *lines) {
+    int inName = 0, inParams = 0, inTuple = 0;
+    while (isspace((unsigned char)*c)) if (*c++ == '\n') inName++;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    while (*c == ' ' || *c == '\t') c++;
+    if (*c != '(' || !(c = pastSplitCall(c, &inParams))) return NULL;
+    while (isspace((unsigned char)*c)) if (*c++ == '\n') inName++;
+    if (c[0] != '-' || c[1] != '>') return NULL;
+    c += 2;
+    while (isspace((unsigned char)*c)) if (*c++ == '\n') inName++;
+    if (*c != '(' || !(c = pastSplitCall(c, &inTuple))) return NULL;
+    *lines = inName + inParams + inTuple;
+    return c;
+}
+
+char *aetherAstJoinSplitCalls(const char *source, bool all) {
+    size_t size = strlen(source);
+    char *out = (char *)malloc(size * 2 + 1); /* a newline becomes a space, and comes back */
+    if (!out) return NULL;
+    size_t n = 0;
+    int owed = 0; /* newlines taken out of this line's calls */
+    const char *c = source;
+    while (*c) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            memcpy(out + n, c, (size_t)(next - c));
+            n += (size_t)(next - c);
+            c = next;
+            continue;
+        }
+        if (isalpha((unsigned char)*c) || *c == '_') {
+            const char *w = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            memcpy(out + n, w, (size_t)(c - w));
+            n += (size_t)(c - w);
+            const char *open = c;
+            while (*open == ' ' || *open == '\t') open++;
+            int lines = 0;
+            const char *past = *open == '(' && (all || isLineRewrittenCall(w, (size_t)(c - w)))
+                                   ? pastSplitCall(open, &lines) : NULL;
+            if (c - w == 2 && strncmp(w, "fn", 2) == 0 && (w == source || w[-1] != '.'))
+                past = pastTupleHeader(c, &lines);
+            if (!past || lines == 0) continue;
+            owed += lines;
+            while (c < past) {
+                next = skipCommentOrString(c);
+                if (next != c && *c == '/') {
+                    out[n++] = ' ';
+                    c = next;
+                } else if (next != c) {
+                    memcpy(out + n, c, (size_t)(next - c));
+                    n += (size_t)(next - c);
+                    c = next;
+                } else {
+                    out[n++] = *c == '\n' || *c == '\r' ? ' ' : *c;
+                    c++;
+                }
+            }
+            continue;
+        }
+        if (*c == '\n') {
+            for (; owed > 0; owed--) out[n++] = '\n';
+        }
+        out[n++] = *c++;
+    }
+    for (; owed > 0; owed--) out[n++] = '\n';
+    out[n] = '\0';
+    return out;
+}
+
 void aetherAstForEachUsedModule(const char *mainSource, const char *path,
                                 AetherUsedModuleSink sink, void *ctx) {
     if (!mainSource || !sink) {
