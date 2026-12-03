@@ -1,0 +1,10 @@
+// The right handles across files, and a method and a module function of one name.
+use "toon_tools";
+type Reader { d: ToonDoc; fn load() -> ToonNode { ret top(self.d); } }
+fx {
+    let d: ToonDoc = load("{\"a\": 5}");
+    let h: Holder = hold("{\"a\": 7}");
+    let r: Reader = new Reader { d: d };
+    println(toon_get_int(r.load(), "a"), " ", toon_get_int(toon_tools.top(h.doc), "a"), " ", toon_get_int(toon_root(toon_tools.load("{\"a\": 8}")), "a"));
+    toon_close(h.doc);
+}

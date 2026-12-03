@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-22
+
+pscal-core, rea and the front end, on `1.02-dev`; not a release. The first three change what programs with the fault print; `1.01` has all of them.
+
+- **A record's field wins over a constant of its name** (D108): after `const n: Int = 5;`, `p.n` was 5 whatever the record held
+  (`tests/fx/names/field_named_like_const_pass`).
+- **A ToonDoc where a ToonNode is needed, or the reverse, is TOON-001 everywhere** (D109): in a call, a field, a list, a map, an
+  assignment and a `ret`, also with another file's functions and types and inside a module. Only a variable of the main file was
+  checked; the rest read 0 or an empty Text (`tests/fx/diag/toon_doc_for_node_fail`, `imports/toon_doc_across_files_fail`).
+- **An imported function named like a builtin is called by its bare name** (D110): `upper`, `sum` and `join` of a module were the
+  builtin's (`tests/fx/imports/import_named_like_builtin_pass`).
+- A builtin in one file beside another file's own function of its name was SCOPE-001 (`builtin_beside_other_files_fn_pass`).
+- `sorted_by` of a record's field or of a list literal stopped with "element 0 has no field 'n'"
+  (`tests/fx/builtins/sorted_by_field_and_literal_pass`).
+- `let (a, b) = f();` of another file's `f`: the hint was to write what is refused too (`imports/tuple_across_use_destructured_fail`).
+- An error in the body of a module's function names the module's file, not the main one (`tests/fx/imports/module_error_path_fail`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-21`.
+
 ## 2026-12-03-21
 
 pscal-core, rea and the front end, on `1.02-dev`; not a release.

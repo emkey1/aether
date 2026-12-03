@@ -1,0 +1,10 @@
+// A field `n` beside a constant and a function `N`: "identifier 'n' not in
+// scope: names are case-sensitive, and the one declared is 'N'".
+const N: Int = 5;
+type P { n: Int; max_n: Int; }
+fn MAX_N() -> Int { ret 8; }
+fx {
+    let p: P = new P { n: 7, max_n: N };
+    p.n = p.n + 1;
+    println(p.n, " ", p.max_n, " ", N, " ", MAX_N());
+}

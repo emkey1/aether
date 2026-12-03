@@ -209,6 +209,37 @@ static void reportSortedByField(AetherParser *p, int line, const char *detail, c
     p->hadError = true;
 }
 
+/* The type of a list that inferLetTypeName does not name: a field (`h.ps`,
+ * `self.ps`, `hs[0].ps`), a list literal, or a sum of lists. NULL when it is
+ * none of these. */
+static char *aetherSortedListTypeName(AetherParser *p, AST *e) {
+    if (!e) return NULL;
+    if (e->type == AST_ARRAY_LITERAL) {
+        AST *first = e->child_count > 0 ? e->children[0] : NULL;
+        if (!first) return NULL;
+        char *elem = first->type == AST_NEW
+                         ? (first->token && first->token->value ? strdup(first->token->value) : NULL)
+                         : aetherInferSliceBaseTypeName(p, first);
+        if (!elem) return NULL;
+        size_t n = strlen(elem);
+        char *out = (char *)malloc(n + 3);
+        if (out) { memcpy(out, elem, n); memcpy(out + n, "[]", 3); }
+        free(elem);
+        return out;
+    }
+    if (e->type == AST_BINARY_OP) {
+        if (!e->token || !e->token->value || strcmp(e->token->value, "+") != 0) return NULL;
+        char *l = aetherSortedListTypeName(p, e->left);
+        char *r = aetherSortedListTypeName(p, e->right);
+        bool same = l && r && strcmp(l, r) == 0;
+        free(r);
+        if (same) return l;
+        free(l);
+        return NULL;
+    }
+    return aetherInferSliceBaseTypeName(p, e);
+}
+
 /* sorted_by(xs, "field") / sorted_by_desc(xs, "field"): `xs` is an array of a
  * record type and the second argument a string literal naming one of its
  * Int, Real or Text fields. The literal becomes that field's slot. Returns
@@ -225,7 +256,18 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
         return false;
     }
     const char *field = fieldArg->token->value;
-    char *arrType = inferLetTypeName(p, call->children[0]);
+    AST *list = call->children[0];
+    /* A sum of lists is an Int to inferLetTypeName. */
+    char *arrType = list && list->type == AST_BINARY_OP ? aetherSortedListTypeName(p, list) : NULL;
+    if (!arrType) arrType = inferLetTypeName(p, list);
+    /* A field or a list literal stopped at run time, "element 0 has no field
+     * 'n'". Only a key that is right is lowered: one that is wrong, in code
+     * that never runs, stopped nothing. */
+    bool guessed = false;
+    if (!arrType) {
+        guessed = true;
+        arrType = aetherSortedListTypeName(p, list);
+    }
     if (!arrType) {
         /* The element type is not known here (an imported value, say); the
          * engine still sorts by name where it can, and fails at run time with
@@ -234,6 +276,10 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     }
     size_t n = strlen(arrType);
     if (n < 3 || strcmp(arrType + n - 2, "[]") != 0 || aetherTypeNameRank(arrType) != 1) {
+        if (guessed) {
+            free(arrType);
+            return true;
+        }
         snprintf(detail, sizeof(detail), "%s sorts an array of records; this is a %s.", fn, arrType);
         reportSortedByField(p, line, detail,
                             "for an Int[], Real[] or Text[] write `sorted(xs)` or `sorted_desc(xs)`");
@@ -260,6 +306,10 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     VarType vt = TYPE_UNKNOWN;
     const char *reaName = NULL;
     bool scalarElem = mapAetherType(arrType, strlen(arrType), &reaName, &vt);
+    if (guessed && (scalarElem || !ftype || !slot || !aetherSortKeyTypeName(ftype))) {
+        free(arrType);
+        return true;
+    }
     if (scalarElem) {
         snprintf(detail, sizeof(detail), "%s sorts an array of records; this is a %s[].", fn, arrType);
         reportSortedByField(p, line, detail, "write `sorted(xs)` or `sorted_desc(xs)`");

@@ -1,2 +1,2 @@
-// toon_close of a node, written as a call: it stopped with no code.
-fx { let d: ToonDoc = toon_parse("{\"a\": 5}"); toon_close(toon_root(d)); println("x"); }
+// toon_close of a document that is already closed: it stopped with no code.
+fx { let d: ToonDoc = toon_parse("{}"); toon_close(d); toon_close(d); println("x"); }

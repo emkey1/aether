@@ -429,6 +429,7 @@ static void indexProgram(const AST *n, int topLevel) {
         case AST_TYPE_DECL:
             if (n->token && n->token->value && n->left && n->left->type == AST_RECORD_TYPE)
                 indexAdd(&g_records, n->token->value, n->left);
+            topLevel = 0; /* a field is not a global: `xs: Int[]` gave a `const xs: Int` its type */
             break;
         case AST_FUNCTION_DECL:
         case AST_PROCEDURE_DECL:

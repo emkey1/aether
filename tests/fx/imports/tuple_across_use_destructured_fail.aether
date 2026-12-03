@@ -1,0 +1,7 @@
+// A tuple of another file, taken apart: the hint was to write `let x: (Int, Int)
+// = pairOf(...)`, which is refused too.
+use "builtin_named_tools";
+fn main() -> Void {
+    let (a, b) = pairOf(3);
+    fx { println(a, b); }
+}

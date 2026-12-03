@@ -28,6 +28,7 @@ typedef struct AetherOpaqueBinding {
     char *name;
     int kind;  /* an AETHER_HANDLE_* kind, or AETHER_HANDLE_NONE: not a handle here */
     int depth; /* the brace depth it is declared at */
+    int elem;  /* of a list or a map: the kind of its values, or AETHER_HANDLE_NONE */
 } AetherOpaqueBinding;
 
 typedef struct AetherOpaqueBindingTable {
@@ -71,6 +72,8 @@ static const char *expectedScalarReturnTypeName(const char *name, size_t len);
 static int scalarCallIsWholeRhs(const char *nameEnd, const char *lineEnd);
 static const char *skipQuotedString(const char *cursor, int *line);
 static int isArithmeticChar(char ch);
+static const char *previousSignificantChar(const char *lineStart, const char *cursor);
+static const char *pastMatchingBracket(const char *open, const char *end);
 
 static void freeOpaqueBindingTable(AetherOpaqueBindingTable *table) {
     size_t i;
@@ -475,6 +478,7 @@ static int addOpaqueBinding(AetherOpaqueBindingTable *table, const char *name, i
         AetherOpaqueBinding *seen = &table->items[i - 1];
         if (seen->depth == depth && strcmp(seen->name, name) == 0) {
             seen->kind = kind;
+            seen->elem = AETHER_HANDLE_NONE;
             return 1;
         }
     }
@@ -488,6 +492,7 @@ static int addOpaqueBinding(AetherOpaqueBindingTable *table, const char *name, i
     table->items[table->count].name = copy;
     table->items[table->count].kind = kind;
     table->items[table->count].depth = depth;
+    table->items[table->count].elem = AETHER_HANDLE_NONE;
     table->count++;
     return 1;
 }
@@ -538,6 +543,41 @@ static const AetherOpaqueBinding *findOpaqueBinding(const AetherOpaqueBindingTab
         }
     }
     return NULL;
+}
+
+/* The entry itself, also of a name that is not a handle: a list of handles. */
+static AetherOpaqueBinding *findOpaqueEntry(const AetherOpaqueBindingTable *table,
+                                            const char *name, size_t len) {
+    if (!table || !name) return NULL;
+    for (size_t i = table->count; i > 0; i--) {
+        AetherOpaqueBinding *seen = &table->items[i - 1];
+        if (strlen(seen->name) == len && strncmp(seen->name, name, len) == 0) return seen;
+    }
+    return NULL;
+}
+
+/* The handle kind that the type text [start, end) holds as its values:
+ * `ToonNode[]`, `Map[Text, ToonDoc]`. */
+static int opaqueElementKind(const char *start, const char *end) {
+    while (end > start && isspace((unsigned char)end[-1])) end--;
+    size_t len = (size_t)(end - start);
+    const char *tail = NULL;
+    size_t tailLen = 0;
+    if (len > 2 && end[-1] == ']' && end[-2] == '[') {
+        tail = start;
+        tailLen = len - 2;
+    } else if (len > 5 && strncmp(start, "Map[", 4) == 0 && end[-1] == ']') {
+        const char *comma = end;
+        while (comma > start && *comma != ',') comma--;
+        if (comma == start) return AETHER_HANDLE_NONE;
+        tail = comma + 1;
+        while (tail < end && isspace((unsigned char)*tail)) tail++;
+        tailLen = (size_t)(end - 1 - tail);
+    }
+    if (tail && tailLen == 7 && strncmp(tail, "ToonDoc", 7) == 0) return AETHER_HANDLE_DOC;
+    if (tail && tailLen == 8 && strncmp(tail, "ToonNode", 8) == 0) return AETHER_HANDLE_NODE;
+    if (tail && tailLen == 7 && strncmp(tail, "MStream", 7) == 0) return AETHER_HANDLE_MSTREAM;
+    return AETHER_HANDLE_NONE;
 }
 
 static const AetherScalarBinding *findScalarBinding(const AetherScalarBindingTable *table,
@@ -950,6 +990,18 @@ static void declareParams(const char *fnWord, const char *lineEnd, int bodyDepth
                 if (name) {
                     addOpaqueBinding(opaque, name, kind, bodyDepth);
                     addScalarBinding(scalar, name, NULL, bodyDepth);
+                    if (colon < lineEnd) {
+                        const char *ts = skipInlineSpaces(colon + 1, lineEnd);
+                        const char *te = ts;
+                        int square = 0;
+                        while (te < lineEnd && (square > 0 || (*te != ',' && *te != ')' && *te != '='))) {
+                            if (*te == '[') square++;
+                            if (*te == ']') square--;
+                            te++;
+                        }
+                        AetherOpaqueBinding *entry = findOpaqueEntry(opaque, name, strlen(name));
+                        if (entry) entry->elem = opaqueElementKind(ts, te);
+                    }
                     free(name);
                 }
             }
@@ -1085,6 +1137,13 @@ static void declareLet(const char *body, const char *lineEnd, int depth,
     if (name) {
         addOpaqueBinding(opaque, name, kind, depth);
         addScalarBinding(scalar, name, scalarType, depth);
+        if (after < lineEnd && *after == ':') {
+            const char *ts = skipInlineSpaces(after + 1, lineEnd);
+            const char *te = ts;
+            while (te < lineEnd && *te != '=' && *te != ';') te++;
+            AetherOpaqueBinding *entry = findOpaqueEntry(opaque, name, strlen(name));
+            if (entry) entry->elem = opaqueElementKind(ts, te);
+        }
         free(name);
     }
 }
@@ -1106,7 +1165,13 @@ static void declareLoopVariable(const char *body, const char *lineEnd, int bodyD
     }
     name = dupRange(nameStart, nameEnd);
     if (name) {
-        addOpaqueBinding(opaque, name, AETHER_HANDLE_NONE, bodyDepth);
+        const char *in = skipInlineSpaces(skipInlineSpaces(nameEnd, lineEnd) + 2, lineEnd);
+        const char *inEnd = in;
+        while (inEnd < lineEnd && (isalnum((unsigned char)*inEnd) || *inEnd == '_')) inEnd++;
+        const AetherOpaqueBinding *list = findOpaqueEntry(opaque, in, (size_t)(inEnd - in));
+        const char *tail = skipInlineSpaces(inEnd, lineEnd);
+        int kind = list && tail < lineEnd && *tail == '{' ? list->elem : AETHER_HANDLE_NONE;
+        addOpaqueBinding(opaque, name, kind, bodyDepth);
         addScalarBinding(scalar, name, NULL, bodyDepth);
         free(name);
     }
@@ -2158,6 +2223,7 @@ typedef struct {
     char *name;
     int kinds[AETHER_FN_HANDLE_PARAMS_MAX]; /* an AETHER_HANDLE_* kind, or -1 */
     int count;
+    int ret;       /* the handle kind it returns, or AETHER_HANDLE_NONE */
     int ambiguous; /* two functions of this name (a method, a nested fn) disagree */
 } AetherFnHandleSig;
 
@@ -2198,6 +2264,29 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
     scan = skipInlineSpaces(scan, end);
     if (scan >= end || *scan != '(') return;
     memset(&sig, 0, sizeof(sig));
+    sig.ret = AETHER_HANDLE_NONE;
+    {
+        /* `) -> ToonDoc {` on the header's line. */
+        const char *c = scan;
+        int parens = 0;
+        while (c < end) {
+            if (*c == '"' || *c == '\'') {
+                const char *after = skipQuotedString(c, NULL);
+                c = after > c ? after : c + 1;
+                continue;
+            }
+            if (*c == '(' || *c == '[') parens++;
+            if ((*c == ')' || *c == ']') && --parens == 0) break;
+            c++;
+        }
+        c = c < end ? skipInlineSpaces(c + 1, end) : end;
+        if (c + 1 < end && c[0] == '-' && c[1] == '>') {
+            const char *ts = skipInlineSpaces(c + 2, end);
+            const char *te = ts;
+            while (te < end && (isalnum((unsigned char)*te) || *te == '_')) te++;
+            if (te >= end || *te != '[') parseOpaqueTypeName(ts, te, &sig.ret);
+        }
+    }
     while (scan < end && *scan != ')') {
         int kind = -1;
         int depth = 0;
@@ -2233,7 +2322,7 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
     }
     AetherFnHandleSig *seen = findFnHandleSig(table, nameStart, (size_t)(nameEnd - nameStart));
     if (seen) {
-        if (seen->count != sig.count ||
+        if (seen->count != sig.count || seen->ret != sig.ret ||
             memcmp(seen->kinds, sig.kinds, sizeof(int) * (size_t)sig.count) != 0)
             seen->ambiguous = 1;
         return;
@@ -2254,13 +2343,379 @@ static void collectFnHandleSig(const char *body, const char *end, AetherFnHandle
     table->items[table->count++] = sig;
 }
 
-static void collectFnHandleSigs(const char *source, AetherFnHandleSigTable *table) {
+/* The `fn` of a statement that declares a function (`export fn f(`,
+ * `@pure fn f(`), or NULL. */
+static const char *functionWord(const char *body, const char *end, int *exported) {
+    *exported = 0;
+    while (body < end && *body == '@') {
+        body++;
+        while (body < end && (isalnum((unsigned char)*body) || *body == '_')) body++;
+        if (body < end && *body == '(') {
+            const char *past = pastMatchingBracket(body, end);
+            if (!past) return NULL;
+            body = past;
+        }
+        body = skipInlineSpaces(body, end);
+    }
+    if (startsWithWord(body, end, "export")) {
+        *exported = 1;
+        body = skipInlineSpaces(body + 6, end);
+    }
+    return startsWithWord(body, end, "fn") ? body : NULL;
+}
+
+/* The functions of a file, or only those it exports. A type's methods are not
+ * called by a bare name, so they are not among them. */
+static void collectFnHandleSigs(const char *source, AetherFnHandleSigTable *table, int exportedOnly) {
     const char *cursor = source;
+    int depth = 0;
+    int typeDepth = -1; /* the depth of the type body being read */
     while (cursor && *cursor) {
         const char *end = statementEndInLine(cursor);
         const char *body = skipInlineSpaces(cursor, end);
-        if (startsWithWord(body, end, "fn")) collectFnHandleSig(body, end, table);
+        const char *typeWord = startsWithWord(body, end, "export") ? skipInlineSpaces(body + 6, end) : body;
+        int exported;
+        const char *word = functionWord(body, end, &exported);
+        int before = depth;
+        int lowest = depth;
+        depth = braceDepthAfter(cursor, end, depth, &lowest);
+        if (typeDepth >= 0 && lowest < typeDepth) typeDepth = -1;
+        if (startsWithWord(typeWord, end, "type") && depth > before) typeDepth = depth;
+        if (word && typeDepth < 0 && (exported || !exportedOnly)) collectFnHandleSig(word, end, table);
         cursor = *end == '\n' ? end + 1 : end;
+    }
+}
+
+/* The handle fields of the file's record types. A field name that two types
+ * give different kinds is not judged. */
+typedef struct {
+    char name[64];
+    int kind;
+    int ambiguous;
+} AetherHandleField;
+
+typedef struct {
+    AetherHandleField *items;
+    size_t count, cap;
+} AetherHandleFieldTable;
+
+static void addHandleField(AetherHandleFieldTable *table, const char *name, size_t len, int kind) {
+    if (len == 0 || len >= sizeof(table->items[0].name)) return;
+    for (size_t i = 0; i < table->count; i++) {
+        if (strlen(table->items[i].name) == len && strncmp(table->items[i].name, name, len) == 0) {
+            if (table->items[i].kind != kind) table->items[i].ambiguous = 1;
+            return;
+        }
+    }
+    if (table->count == table->cap) {
+        size_t cap = table->cap ? table->cap * 2 : 16;
+        AetherHandleField *grown = (AetherHandleField *)realloc(table->items, cap * sizeof(*grown));
+        if (!grown) return;
+        table->items = grown;
+        table->cap = cap;
+    }
+    memcpy(table->items[table->count].name, name, len);
+    table->items[table->count].name[len] = '\0';
+    table->items[table->count].kind = kind;
+    table->items[table->count].ambiguous = 0;
+    table->count++;
+}
+
+static int handleFieldKind(const AetherHandleFieldTable *table, const char *name, size_t len) {
+    for (size_t i = 0; table && i < table->count; i++) {
+        if (strlen(table->items[i].name) == len && strncmp(table->items[i].name, name, len) == 0) {
+            return table->items[i].ambiguous ? AETHER_HANDLE_NONE : table->items[i].kind;
+        }
+    }
+    return AETHER_HANDLE_NONE;
+}
+
+static void collectHandleFields(const char *source, AetherHandleFieldTable *table, int exportedOnly) {
+    const char *cursor = source;
+    int depth = 0;
+    int typeDepth = -1; /* the depth of the type body being read */
+    while (cursor && *cursor) {
+        const char *end = statementEndInLine(cursor);
+        const char *body = skipInlineSpaces(cursor, end);
+        const char *word = startsWithWord(body, end, "export") ? skipInlineSpaces(body + 6, end) : body;
+        int lowest = depth;
+        int before = depth;
+        depth = braceDepthAfter(cursor, end, depth, &lowest);
+        if (typeDepth >= 0 && lowest < typeDepth) typeDepth = -1;
+        if (startsWithWord(word, end, "type") && depth > before) {
+            typeDepth = exportedOnly && word == body ? -1 : depth;
+        } else if (typeDepth >= 0 && before == typeDepth) {
+            const char *ne = body;
+            while (ne < end && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
+            const char *colon = skipInlineSpaces(ne, end);
+            if (ne > body && colon < end && *colon == ':') {
+                const char *ts = skipInlineSpaces(colon + 1, end);
+                const char *te = ts;
+                int kind = AETHER_HANDLE_NONE;
+                while (te < end && (isalnum((unsigned char)*te) || *te == '_')) te++;
+                if (te >= end || *te != '[') {
+                    if (!parseOpaqueTypeName(ts, te, &kind)) kind = AETHER_HANDLE_NONE;
+                }
+                addHandleField(table, body, (size_t)(ne - body), kind);
+            }
+        }
+        cursor = *end == '\n' ? end + 1 : end;
+    }
+}
+
+/* Past the bracket that closes the one at `open`, or NULL before `end`. */
+static const char *pastMatchingBracket(const char *open, const char *end) {
+    int depth = 0;
+    for (const char *c = open; c < end;) {
+        if (*c == '"' || *c == '\'') {
+            const char *after = skipQuotedString(c, NULL);
+            c = after > c ? after : c + 1;
+            continue;
+        }
+        if (*c == '(' || *c == '[' || *c == '{') depth++;
+        if ((*c == ')' || *c == ']' || *c == '}') && --depth == 0) return c + 1;
+        c++;
+    }
+    return NULL;
+}
+
+/* What the file's `use` lines bring: functions, and the modules' names. */
+typedef struct {
+    AetherFnHandleSigTable fns;
+    char *mods[64];
+    int modCount;
+} AetherImportedHandles;
+
+typedef struct {
+    const AetherOpaqueBindingTable *names;
+    const AetherFnHandleSigTable *sigs;
+    const AetherHandleFieldTable *fields;
+    const AetherImportedHandles *imports;
+} AetherHandleScope;
+
+static int isImportedModuleName(const AetherImportedHandles *imports, const char *name, size_t len) {
+    for (int i = 0; imports && i < imports->modCount; i++) {
+        if (strlen(imports->mods[i]) == len && strncmp(imports->mods[i], name, len) == 0) return 1;
+    }
+    return 0;
+}
+
+/* The function that a call by its bare name reaches: the file's own, or an
+ * imported one. */
+static const AetherFnHandleSig *calledFnSig(const AetherHandleScope *scope, const char *name,
+                                            size_t len) {
+    const AetherFnHandleSig *sig = findFnHandleSig(scope->sigs, name, len);
+    return sig || !scope->imports ? sig : findFnHandleSig(&scope->imports->fns, name, len);
+}
+
+/* The handle kind of the expression at `start`, and where it ends, when the
+ * scan knows it: a variable, a call of a builtin or of the program's own
+ * function, a record's field, a list's or a map's value. `*after` is the first
+ * character past it; a caller checks that nothing is joined to it. */
+static int opaqueExprKind(const char *start, const char *end, const AetherHandleScope *scope,
+                          const char **after) {
+    const char *c = start;
+    int kind = AETHER_HANDLE_NONE;
+    *after = start;
+    while (c < end && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    if (c == start || isdigit((unsigned char)*start)) return AETHER_HANDLE_NONE;
+    size_t len = (size_t)(c - start);
+    const char *next = skipInlineSpaces(c, end);
+    const AetherOpaqueBinding *entry = findOpaqueEntry(scope->names, start, len);
+    int elem = entry ? entry->elem : AETHER_HANDLE_NONE;
+    if (next < end && *next == '(') {
+        const char *past = pastMatchingBracket(next, end);
+        const AetherFnHandleSig *sig = calledFnSig(scope, start, len);
+        if (!past) return AETHER_HANDLE_NONE;
+        if (sig) kind = sig->ambiguous ? AETHER_HANDLE_NONE : sig->ret;
+        else if (!expectedOpaqueReturnKind(start, len, &kind)) kind = AETHER_HANDLE_NONE;
+        elem = AETHER_HANDLE_NONE;
+        c = past;
+    } else {
+        kind = entry ? entry->kind : AETHER_HANDLE_NONE;
+    }
+    for (;;) {
+        next = skipInlineSpaces(c, end);
+        if (next < end && *next == '[') {
+            const char *past = pastMatchingBracket(next, end);
+            if (!past) return AETHER_HANDLE_NONE;
+            kind = elem;
+            elem = AETHER_HANDLE_NONE;
+            c = past;
+        } else if (next + 1 < end && *next == '.' && (isalpha((unsigned char)next[1]) || next[1] == '_')) {
+            const char *fs = next + 1;
+            const char *fe = fs;
+            while (fe < end && (isalnum((unsigned char)*fe) || *fe == '_')) fe++;
+            const char *call = skipInlineSpaces(fe, end);
+            if (call < end && *call == '(') {
+                /* `geo.load()` is a module's function; else it is a method. */
+                const char *past = pastMatchingBracket(call, end);
+                if (!past || entry || c != start + len || !isImportedModuleName(scope->imports, start, len))
+                    return AETHER_HANDLE_NONE;
+                const AetherFnHandleSig *sig =
+                    findFnHandleSig(&scope->imports->fns, fs, (size_t)(fe - fs));
+                kind = sig && !sig->ambiguous ? sig->ret : AETHER_HANDLE_NONE;
+                elem = AETHER_HANDLE_NONE;
+                c = past;
+                continue;
+            }
+            kind = handleFieldKind(scope->fields, fs, (size_t)(fe - fs));
+            elem = AETHER_HANDLE_NONE;
+            c = fe;
+        } else {
+            break;
+        }
+    }
+    *after = c;
+    return kind;
+}
+
+/* `what` says where `[start, end)` goes ("call to 'toon_len' expects"). */
+static void reportHandleMixup(const char *what, int want, int have, const char *start,
+                              const char *end, int line) {
+    char shown[40];
+    char detail[320];
+    size_t len = (size_t)(end - start);
+    if (len < sizeof(shown)) {
+        memcpy(shown, start, len);
+        shown[len] = '\0';
+    } else {
+        const char *e = start;
+        while (e < end && (isalnum((unsigned char)*e) || *e == '_' || *e == '.')) e++;
+        snprintf(shown, sizeof(shown), "%.*s%s", (int)(e - start > 30 ? 30 : e - start), start,
+                 e < end && *e == '(' ? "(...)" : "[...]");
+    }
+    if (want == AETHER_HANDLE_NODE && have == AETHER_HANDLE_DOC)
+        snprintf(detail, sizeof(detail),
+                 "%s a ToonNode handle, but `%s` is ToonDoc: take its root first, `toon_root(%s)`.",
+                 what, shown, shown);
+    else
+        snprintf(detail, sizeof(detail), "%s a %s handle, but `%s` is %s.", what,
+                 opaqueHandleTypeName(want), shown, opaqueHandleTypeName(have));
+    reportAetherErrorCoded(opaqueHandleCode(want), "type", line, detail);
+}
+
+/* Is the expression that ends at `after` whole: a separator follows it? */
+static bool handleExprIsWhole(const char *after, const char *end) {
+    const char *c = skipInlineSpaces(after, end);
+    return c < end && (*c == ',' || *c == ')' || *c == ']' || *c == '}' || *c == ';');
+}
+
+static bool isBareName(const char *start, const char *end) {
+    for (const char *c = start; c < end; c++)
+        if (!(isalnum((unsigned char)*c) || *c == '_')) return false;
+    return end > start;
+}
+
+/* D109: a handle of the wrong kind, where the older checks read a variable
+ * only: `n: toon_parse(t)` in a record, `h.n = ...`, `xs[0] = ...`, a list's
+ * elements, `let n: ToonNode = h.d;` and `ret`. */
+static void validateHandleStatement(const char *body, const char *end, int line,
+                                    const AetherHandleScope *scope, int returns) {
+    const char *after;
+    const char *value;
+    char what[160];
+
+    if (startsWithWord(body, end, "ret")) {
+        value = skipInlineSpaces(body + 3, end);
+        int kind = returns == AETHER_HANDLE_NONE ? AETHER_HANDLE_NONE
+                                                 : opaqueExprKind(value, end, scope, &after);
+        if (kind != AETHER_HANDLE_NONE && kind != returns && handleExprIsWhole(after, end))
+            reportHandleMixup("this function returns", returns, kind, value, after, line);
+        return;
+    }
+    if (startsWithWord(body, end, "let") || startsWithWord(body, end, "const")) {
+        const char *c = skipInlineSpaces(body + (startsWithWord(body, end, "const") ? 5 : 3), end);
+        const char *ns = c;
+        while (c < end && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        const char *ne = c;
+        c = skipInlineSpaces(c, end);
+        if (ne == ns || c >= end || *c != ':') return;
+        const char *ts = skipInlineSpaces(c + 1, end);
+        const char *te = ts;
+        while (te < end && *te != '=' && *te != ';') te++;
+        if (te >= end || *te != '=') return;
+        value = skipInlineSpaces(te + 1, end);
+        int want = AETHER_HANDLE_NONE;
+        const char *typeEnd = te;
+        while (typeEnd > ts && isspace((unsigned char)typeEnd[-1])) typeEnd--;
+        snprintf(what, sizeof(what), "'%.*s' is declared as", (int)(ne - ns > 60 ? 60 : ne - ns), ns);
+        if (parseOpaqueTypeName(ts, typeEnd, &want)) {
+            int kind = opaqueExprKind(value, end, scope, &after);
+            /* a variable and a builtin's call have their own checks above */
+            int builtin = 0;
+            const char *we = value;
+            while (we < end && (isalnum((unsigned char)*we) || *we == '_')) we++;
+            if (we == after || expectedOpaqueReturnKind(value, (size_t)(we - value), &builtin)) return;
+            if (kind != AETHER_HANDLE_NONE && kind != want && handleExprIsWhole(after, end))
+                reportHandleMixup(what, want, kind, value, after, line);
+            return;
+        }
+        want = opaqueElementKind(ts, typeEnd);
+        if (want != AETHER_HANDLE_NONE && value < end && *value == '[') {
+            const char *past = pastMatchingBracket(value, end);
+            snprintf(what, sizeof(what), "a value of '%.*s' is", (int)(ne - ns > 60 ? 60 : ne - ns), ns);
+            for (c = value + 1; past && c < past;) {
+                const char *es = skipInlineSpaces(c, past);
+                int kind = opaqueExprKind(es, past, scope, &after);
+                if (kind != AETHER_HANDLE_NONE && kind != want && handleExprIsWhole(after, past))
+                    reportHandleMixup(what, want, kind, es, after, line);
+                int depth = 0;
+                for (c = es; c < past; c++) {
+                    if (*c == '"' || *c == '\'') {
+                        const char *q = skipQuotedString(c, NULL);
+                        c = q > c ? q - 1 : c;
+                    } else if (*c == '(' || *c == '[' || *c == '{') {
+                        depth++;
+                    } else if (*c == ')' || *c == ']' || *c == '}') {
+                        if (depth-- == 0) break;
+                    } else if (*c == ',' && depth == 0) {
+                        break;
+                    }
+                }
+                c++;
+            }
+        }
+        return;
+    }
+    /* `h.n = value;`, `xs[0] = value;`, `m["a"] = value;` */
+    {
+        int want;
+        const char *lhs = body;
+        want = opaqueExprKind(lhs, end, scope, &after);
+        const char *eq = skipInlineSpaces(after, end);
+        if (after > lhs && eq < end && *eq == '=' && eq + 1 < end && eq[1] != '=' &&
+            want != AETHER_HANDLE_NONE && !isBareName(lhs, after)) {
+            value = skipInlineSpaces(eq + 1, end);
+            const char *past;
+            int kind = opaqueExprKind(value, end, scope, &past);
+            snprintf(what, sizeof(what), "`%.*s` is", (int)(after - lhs > 60 ? 60 : after - lhs), lhs);
+            if (kind != AETHER_HANDLE_NONE && kind != want && handleExprIsWhole(past, end))
+                reportHandleMixup(what, want, kind, value, past, line);
+        }
+    }
+    /* `n: value` in a record literal, split at its brace or inside a call. */
+    for (const char *c = body; c < end; c++) {
+        if (*c == '"' || *c == '\'') {
+            const char *q = skipQuotedString(c, NULL);
+            c = q > c ? q - 1 : c;
+            continue;
+        }
+        if (!(isalpha((unsigned char)*c) || *c == '_')) continue;
+        const char *ns = c;
+        while (c < end && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        const char *colon = skipInlineSpaces(c, end);
+        const char *prev = previousSignificantChar(body, ns);
+        if (colon < end && *colon == ':' && (!prev || *prev == '{' || *prev == ',')) {
+            int want = handleFieldKind(scope->fields, ns, (size_t)(c - ns));
+            value = skipInlineSpaces(colon + 1, end);
+            int kind = want == AETHER_HANDLE_NONE ? AETHER_HANDLE_NONE
+                                                  : opaqueExprKind(value, end, scope, &after);
+            snprintf(what, sizeof(what), "the field '%.*s' is", (int)(c - ns > 60 ? 60 : c - ns), ns);
+            if (kind != AETHER_HANDLE_NONE && kind != want && handleExprIsWhole(after, end))
+                reportHandleMixup(what, want, kind, value, after, line);
+        }
+        c--;
     }
 }
 
@@ -2269,8 +2724,8 @@ static void collectFnHandleSigs(const char *source, AetherFnHandleSigTable *tabl
 static void validateUserCallHandleArgs(const char *callName, size_t callNameLen,
                                        const char *openParen, const char *lineEnd, int line,
                                        const AetherOpaqueBindingTable *opaqueBindings,
-                                       const AetherFnHandleSigTable *sigs) {
-    const AetherFnHandleSig *sig = findFnHandleSig(sigs, callName, callNameLen);
+                                       const AetherFnHandleSig *sig,
+                                       const AetherHandleScope *scope) {
     char detail[256];
     const char *scan;
     int index = 0;
@@ -2293,6 +2748,15 @@ static void validateUserCallHandleArgs(const char *callName, size_t callNameLen,
                          (int)callNameLen, callName, opaqueHandleTypeName(sig->kinds[index]),
                          (int)(argEnd - argStart), argStart, opaqueHandleTypeName(binding->kind));
                 reportAetherErrorCoded(opaqueHandleCode(sig->kinds[index]), "type", line, detail);
+            }
+        } else if (sig->kinds[index] >= 0) {
+            const char *past;
+            int kind = opaqueExprKind(argStart, lineEnd, scope, &past);
+            if (kind != AETHER_HANDLE_NONE && kind != sig->kinds[index] &&
+                handleExprIsWhole(past, lineEnd)) {
+                snprintf(detail, sizeof(detail), "call to '%.*s' expects",
+                         (int)(callNameLen > 60 ? 60 : callNameLen), callName);
+                reportHandleMixup(detail, sig->kinds[index], kind, argStart, past, line);
             }
         }
         /* On to the `,` that ends this argument, or the call's `)`. */
@@ -2319,7 +2783,8 @@ static void validateOpaqueCallKind(const char *callName,
                                    const char *openParen,
                                    const char *lineEnd,
                                    int line,
-                                   const AetherOpaqueBindingTable *opaqueBindings) {
+                                   const AetherOpaqueBindingTable *opaqueBindings,
+                                   const AetherHandleScope *scope) {
     const char *argStart;
     const char *argEnd;
     const AetherOpaqueBinding *binding;
@@ -2339,6 +2804,20 @@ static void validateOpaqueCallKind(const char *callName,
     }
     if (argEnd == argStart) {
         return;
+    }
+    {
+        /* Not a bare variable: a call, a field, a value of a list or a map (D109). */
+        const char *next = skipInlineSpaces(argEnd, lineEnd);
+        if (next < lineEnd && (*next == '(' || *next == '.' || *next == '[')) {
+            const char *past;
+            int kind = opaqueExprKind(argStart, lineEnd, scope, &past);
+            if (kind != AETHER_HANDLE_NONE && kind != expectsDoc && handleExprIsWhole(past, lineEnd)) {
+                snprintf(detail, sizeof(detail), "call to '%.*s' expects",
+                         (int)(callNameLen > 60 ? 60 : callNameLen), callName);
+                reportHandleMixup(detail, expectsDoc, kind, argStart, past, line);
+            }
+            return;
+        }
     }
     binding = findOpaqueBinding(opaqueBindings, argStart, (size_t)(argEnd - argStart));
     if (!binding) {
@@ -2647,15 +3126,23 @@ static void validatePrimaryHelperArgType(const char *callName,
 static void validateAetherSource(const char *source,
                                  AetherOpaqueBindingTable *opaqueBindings,
                                  AetherScalarBindingTable *scalarBindings,
-                                 const AetherFnHandleSigTable *fnHandleSigs) {
+                                 const AetherFnHandleSigTable *fnHandleSigs,
+                                 const AetherHandleFieldTable *handleFields,
+                                 const AetherImportedHandles *imports, int handlesOnly) {
     /* Textual TOON handle-typing / scalar-flow pass. The fx effect fence and
      * @pure purity checks that used to live in this line scan moved to the AST
      * walk (aetherValidateEffectsAndPurity); this scan keeps only the checks
      * that are still line-oriented by design. The tables hold the top-level
-     * names when it starts, and the names in scope as it goes. */
+     * names when it starts, and the names in scope as it goes. With
+     * `handlesOnly`, which is for a module, it reports a handle of the wrong
+     * kind and nothing else. */
     const char *cursor = source;
     int line = 1;
     int depth = 0;
+    const AetherHandleScope handles = { opaqueBindings, fnHandleSigs, handleFields, imports };
+    /* What the functions around the statement return, by their bodies' depth. */
+    struct { int depth, kind; } returns[32];
+    int returnsCount = 0;
 
     while (*cursor) {
         const char *lineStart = cursor;
@@ -2669,8 +3156,12 @@ static void validateAetherSource(const char *source,
         body = skipInlineSpaces(lineStart, lineEnd);
         validateOpaqueAssignmentLine(body, lineEnd, line, opaqueBindings);
         validateOpaqueReturnBindingLine(body, lineEnd, line);
-        validateScalarReturnBindingLine(body, lineEnd, line, scalarBindings);
-        validateScalarAssignmentLine(body, lineEnd, line, scalarBindings);
+        if (!handlesOnly) {
+            validateScalarReturnBindingLine(body, lineEnd, line, scalarBindings);
+            validateScalarAssignmentLine(body, lineEnd, line, scalarBindings);
+        }
+        validateHandleStatement(body, lineEnd, line, &handles,
+                                returnsCount > 0 ? returns[returnsCount - 1].kind : AETHER_HANDLE_NONE);
 
         scan = lineStart;
         while (scan < lineEnd) {
@@ -2702,19 +3193,36 @@ static void validateAetherSource(const char *source,
 
                 if (*afterName == '(' &&
                     !(lastWordLen == 2 && strncmp(lastWord, "fn", 2) == 0)) {
-                    validateOpaqueCallKind(start,
-                                           nameLen,
-                                           afterName,
-                                           lineEnd,
-                                           line,
-                                           opaqueBindings);
+                    /* The program's own `fn toon_len(...)` is not the builtin. */
+                    if (!calledFnSig(&handles, start, nameLen))
+                        validateOpaqueCallKind(start,
+                                               nameLen,
+                                               afterName,
+                                               lineEnd,
+                                               line,
+                                               opaqueBindings,
+                                               &handles);
                     {
                         /* `p.count(doc)` is a method, not the free fn `count`. */
                         const char *before = previousSignificantChar(lineStart, start);
-                        if (!(before && *before == '.'))
-                            validateUserCallHandleArgs(start, nameLen, afterName, lineEnd, line,
-                                                       opaqueBindings, fnHandleSigs);
+                        const AetherFnHandleSig *sig = NULL;
+                        if (!(before && *before == '.')) {
+                            sig = calledFnSig(&handles, start, nameLen);
+                        } else if (imports) {
+                            /* `geo.load(doc)`: a module's function. */
+                            const char *me = before;
+                            while (me > lineStart && isspace((unsigned char)me[-1])) me--;
+                            const char *ms = me;
+                            while (ms > lineStart && (isalnum((unsigned char)ms[-1]) || ms[-1] == '_')) ms--;
+                            if (ms < me && !(ms > lineStart && ms[-1] == '.') &&
+                                isImportedModuleName(imports, ms, (size_t)(me - ms)) &&
+                                !findOpaqueEntry(opaqueBindings, ms, (size_t)(me - ms)))
+                                sig = findFnHandleSig(&imports->fns, start, nameLen);
+                        }
+                        validateUserCallHandleArgs(start, nameLen, afterName, lineEnd, line,
+                                                   opaqueBindings, sig, &handles);
                     }
+                    if (!handlesOnly) {
                     validateLengthOfHandle(start,
                                            nameLen,
                                            afterName,
@@ -2739,6 +3247,7 @@ static void validateAetherSource(const char *source,
                                                   lineEnd,
                                                   line,
                                                   scalarBindings);
+                    }
                 }
 
                 /* `b.orders` names a field, not the local handle `orders`;
@@ -2747,7 +3256,8 @@ static void validateAetherSource(const char *source,
                 int isFieldName = prevSig && *prevSig == '.' &&
                                   !(prevSig > lineStart && prevSig[-1] == '.');
 
-                if (!isFieldName && findOpaqueBinding(opaqueBindings, start, nameLen) != NULL) {
+                if (!handlesOnly && !isFieldName &&
+                    findOpaqueBinding(opaqueBindings, start, nameLen) != NULL) {
                     const char *nextSig = nextSignificantChar(scan, lineEnd);
                     char detail[256];
 
@@ -2780,7 +3290,23 @@ static void validateAetherSource(const char *source,
             scan++;
         }
 
-        depth = declareStatement(body, lineEnd, depth, opaqueBindings, scalarBindings);
+        {
+            int exported;
+            const char *word = functionWord(body, lineEnd, &exported);
+            int newDepth = declareStatement(body, lineEnd, depth, opaqueBindings, scalarBindings);
+            while (returnsCount > 0 && newDepth < returns[returnsCount - 1].depth) returnsCount--;
+            if (word && returnsCount < 32) {
+                if (newDepth > depth) {
+                    AetherFnHandleSigTable one = {0};
+                    collectFnHandleSig(word, lineEnd, &one);
+                    returns[returnsCount].depth = newDepth;
+                    returns[returnsCount].kind = one.count == 1 ? one.items[0].ret : AETHER_HANDLE_NONE;
+                    returnsCount++;
+                    freeFnHandleSigTable(&one);
+                }
+            }
+            depth = newDepth;
+        }
         if (*lineEnd == '\n') {
             line++;
             cursor = lineEnd + 1;
@@ -2788,6 +3314,92 @@ static void validateAetherSource(const char *source,
             cursor = lineEnd;
         }
     }
+}
+
+static void noteImportedModule(AetherImportedHandles *imports, const char *source) {
+    const char *cursor = source;
+    while (cursor && *cursor) {
+        const char *end = statementEndInLine(cursor);
+        const char *body = skipInlineSpaces(cursor, end);
+        if (startsWithWord(body, end, "mod") && imports->modCount < 64) {
+            const char *ns = skipInlineSpaces(body + 3, end);
+            const char *ne = ns;
+            while (ne < end && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
+            char *name = ne > ns ? dupRange(ns, ne) : NULL;
+            if (name) imports->mods[imports->modCount++] = name;
+        }
+        cursor = *end == '\n' ? end + 1 : end;
+    }
+}
+
+typedef struct {
+    AetherImportedHandles *imports;
+    AetherHandleFieldTable *fields;
+} AetherImportedHandlesSink;
+
+static void importedHandlesSink(void *ctx, const char *importPath, const char *filePath,
+                                const char *moduleSource) {
+    AetherImportedHandlesSink *into = (AetherImportedHandlesSink *)ctx;
+    char *sanitized = sanitizeAetherSourceForSemanticScan(moduleSource);
+    const char *text = sanitized ? sanitized : moduleSource;
+    (void)importPath;
+    (void)filePath;
+    collectFnHandleSigs(text, &into->imports->fns, 1);
+    collectHandleFields(text, into->fields, 1);
+    noteImportedModule(into->imports, text);
+    free(sanitized);
+}
+
+static void collectImportedHandles(const char *source, AetherImportedHandles *imports,
+                                   AetherHandleFieldTable *fields) {
+    AetherImportedHandlesSink into = { imports, fields };
+    memset(imports, 0, sizeof(*imports));
+    aetherAstForEachUsedModule(source, aetherSemanticGetSourcePath(), importedHandlesSink, &into);
+}
+
+static void freeImportedHandles(AetherImportedHandles *imports) {
+    freeFnHandleSigTable(&imports->fns);
+    for (int i = 0; i < imports->modCount; i++) free(imports->mods[i]);
+    imports->modCount = 0;
+}
+
+typedef struct {
+    char *paths[128];
+    int count;
+} AetherModulesSeen;
+
+/* D109 in a module's own body, and in the modules it uses. */
+static void validateModuleHandles(void *ctx, const char *importPath, const char *filePath,
+                                  const char *moduleSource) {
+    AetherModulesSeen *seen = (AetherModulesSeen *)ctx;
+    (void)importPath;
+    if (!filePath) return;
+    for (int i = 0; i < seen->count; i++)
+        if (strcmp(seen->paths[i], filePath) == 0) return;
+    if (seen->count == 128 || !(seen->paths[seen->count] = strdup(filePath))) return;
+    const char *here = seen->paths[seen->count++];
+    const char *waiting = g_aether_source_path;
+    g_aether_source_path = here;
+    char *sanitized = sanitizeAetherSourceForSemanticScan(moduleSource);
+    const char *text = sanitized ? sanitized : moduleSource;
+    AetherOpaqueBindingTable opaque = {0};
+    AetherScalarBindingTable scalar = {0};
+    AetherFnHandleSigTable sigs = {0};
+    AetherHandleFieldTable fields = {0};
+    AetherImportedHandles imports;
+    declareTopLevelNames(text, &opaque, &scalar);
+    collectFnHandleSigs(text, &sigs, 0);
+    collectHandleFields(text, &fields, 0);
+    collectImportedHandles(moduleSource, &imports, &fields);
+    validateAetherSource(text, &opaque, &scalar, &sigs, &fields, &imports, 1);
+    freeImportedHandles(&imports);
+    free(fields.items);
+    freeFnHandleSigTable(&sigs);
+    freeScalarBindingTable(&scalar);
+    freeOpaqueBindingTable(&opaque);
+    free(sanitized);
+    aetherAstForEachUsedModule(moduleSource, here, validateModuleHandles, seen);
+    g_aether_source_path = waiting;
 }
 
 /* NAME-001 value-binding checks (W4-22, decision D17).
@@ -5103,9 +5715,26 @@ static void caseCheckRefs(const CaseDecls *d, const AST *n) {
                 }
             }
             break;
+        case AST_NEW:
+            if (n->token) caseCheckName(&d->types, n, n->token->value);
+            /* `new P { n: 7 }` beside a `const N`: `n` is a field, not a name that is
+             * spelled wrongly. The values are references. */
+            if (n->extra && n->extra->type == AST_COMPOUND) {
+                for (int i = 0; i < n->extra->child_count; i++) {
+                    const AST *set = n->extra->children[i];
+                    if (set && set->type == AST_ASSIGN && set->left && set->left->type == AST_VARIABLE)
+                        caseCheckRefs(d, set->right);
+                    else
+                        caseCheckRefs(d, set);
+                }
+                caseCheckRefs(d, n->left);
+                caseCheckRefs(d, n->right);
+                for (int i = 0; i < n->child_count; i++) caseCheckRefs(d, n->children[i]);
+                return;
+            }
+            break;
         case AST_TYPE_IDENTIFIER:
         case AST_TYPE_REFERENCE:
-        case AST_NEW:
             if (n->token) caseCheckName(&d->types, n, n->token->value);
             break;
         default:
@@ -6151,8 +6780,20 @@ void aetherPerformSemanticAnalysis(AST *root) {
         AetherFnHandleSigTable fnHandleSigs = {0};
         validateContractAnnotations(scanSource);
         declareTopLevelNames(scanSource, &opaqueBindings, &scalarBindings);
-        collectFnHandleSigs(scanSource, &fnHandleSigs);
-        validateAetherSource(scanSource, &opaqueBindings, &scalarBindings, &fnHandleSigs);
+        collectFnHandleSigs(scanSource, &fnHandleSigs, 0);
+        AetherHandleFieldTable handleFields = {0};
+        AetherImportedHandles imports;
+        collectHandleFields(scanSource, &handleFields, 0);
+        collectImportedHandles(source, &imports, &handleFields);
+        validateAetherSource(scanSource, &opaqueBindings, &scalarBindings, &fnHandleSigs,
+                             &handleFields, &imports, 0);
+        freeImportedHandles(&imports);
+        free(handleFields.items);
+        {
+            AetherModulesSeen seen = {0};
+            aetherAstForEachUsedModule(source, aetherSemanticGetSourcePath(), validateModuleHandles, &seen);
+            for (int i = 0; i < seen.count; i++) free(seen.paths[i]);
+        }
         validateNoDuplicateLocals(scanSource);
         freeFnHandleSigTable(&fnHandleSigs);
         freeScalarBindingTable(&scalarBindings);

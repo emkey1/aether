@@ -1,0 +1,10 @@
+:5: [TOON-001] Aether type error: this function returns a ToonNode handle, but `toon_parse(t)` is ToonDoc: take its root first, `toon_root(toon_parse(t))`.
+:8: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but `toon_parse("{}")` is ToonDoc
+:9: [TOON-001] Aether type error: call to 'toon_len' expects a ToonNode handle, but `load("[]")` is ToonDoc
+:10: [TOON-001] Aether type error: call to 'show' expects a ToonNode handle
+:11: [TOON-001] Aether type error: the field 'n' is a ToonNode handle
+:12: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but `h.d` is ToonDoc
+:14: [TOON-001] Aether type error: call to 'toon_type' expects a ToonNode handle, but `ds[0]` is ToonDoc
+:15: [TOON-001] Aether type error: `h.n` is a ToonNode handle
+:17: [TOON-001] Aether type error: `m["k"]` is a ToonNode handle
+:18: [TOON-001] Aether type error: call to 'toon_close' expects a ToonDoc handle, but `toon_root(load("{}"))` is ToonNode.

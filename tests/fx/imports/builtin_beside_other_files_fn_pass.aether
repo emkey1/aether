@@ -1,0 +1,6 @@
+// A builtin in one file beside another file's own function of its name: it was
+// SCOPE-001 "identifier 'upper' not in scope" in the module.
+use "own_private";
+use "plain_text";
+fn sum(x: Text) -> Text { ret "main " + x; }
+fx { println(mine("a"), " ", shout("b"), " ", plain_text.all([1, 2]), " ", sum("c"), " ", upper("d")); }

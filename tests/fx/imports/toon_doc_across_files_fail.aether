@@ -1,0 +1,12 @@
+// D109 in programs of several files: a ToonDoc from another file's function or
+// type, and a mix-up inside the other file.
+use "toon_tools";
+use "toon_tools_wrong";
+fx {
+    println(toon_get_int(load("{}"), "a"));
+    println(toon_get_int(toon_tools.load("{}"), "a"));
+    println(top(toon_root(load("{}"))));
+    let h: Holder = hold("{}");
+    println(toon_get_int(h.doc, "a"));
+    println(first("{}"));
+}

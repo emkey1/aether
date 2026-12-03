@@ -1,0 +1,9 @@
+// D110: an imported function named like a builtin is the one that is called by
+// its bare name. `abs` and `max` were; `upper`, `sum` and `join` were the builtin's.
+use "own_text";
+type P { t: Text; fn up() -> Text { ret upper(self.t); } }
+fn f(t: Text) -> Text { ret upper(t); }
+fx {
+    let p: P = new P { t: "p" };
+    println(upper("a"), " ", sum(3), " ", join(["a", "b"], ","), " ", f("f"), " ", p.up(), " ", lower("B"), " ", own_text.upper("q"));
+}

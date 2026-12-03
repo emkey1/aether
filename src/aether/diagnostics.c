@@ -822,7 +822,7 @@ void aetherDiagSnapshotProgramFunctions(void) {
 /* `fn name` is in the entry file itself. */
 static bool aetherIsProgramFn(const char *name) {
     if (!name) return false;
-    if (!g_aether_program_fns_taken) return aetherAstIsTopLevelUserFunction(name) != 0;
+    if (!g_aether_program_fns_taken) return aetherAstIsOwnTopLevelFunction(name) != 0;
     for (size_t i = 0; i < g_aether_program_fn_count; i++) {
         if (strcmp(g_aether_program_fns[i], name) == 0) return true;
     }
@@ -942,7 +942,7 @@ const char *aetherNearFunctionHint(const char *ident, int identIsBuiltin) {
     }
     for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
         const char *name = g_aether_imported_fns[i].name;
-        if (!aetherIsWordPrefix(ident, name) || aetherAstIsTopLevelUserFunction(name)) continue;
+        if (!aetherIsWordPrefix(ident, name) || aetherAstIsOwnTopLevelFunction(name)) continue;
         if (found < 4) names[found] = name;
         found++;
     }
@@ -998,7 +998,7 @@ static const char *aetherCloseSpellingHint(const char *ident) {
         aetherCloseNameVisit(aetherAstTopLevelUserFunctionAt(i), NULL, true, &c);
     }
     for (size_t i = 0; i < g_aether_imported_fn_count; i++) {
-        if (aetherAstIsTopLevelUserFunction(g_aether_imported_fns[i].name)) continue;
+        if (aetherAstIsOwnTopLevelFunction(g_aether_imported_fns[i].name)) continue;
         aetherCloseNameVisit(g_aether_imported_fns[i].name, NULL, true, &c);
     }
     if (c.best > c.limit || c.count != 1 || strcmp(c.name, ident) == 0) return NULL;

@@ -277,7 +277,13 @@ typedef struct {
 
 static PSCAL_THREAD_LOCAL AetherNodePtrSet g_aetherFxBlocks;
 static PSCAL_THREAD_LOCAL struct { AetherFnPurityEntry *items; size_t count; size_t cap; } g_aetherFnPurity;
-static PSCAL_THREAD_LOCAL struct { char **items; size_t count; size_t cap; } g_aetherTopLevelFns;
+typedef struct { char **items; size_t count; size_t cap; } AetherNameList;
+static PSCAL_THREAD_LOCAL AetherNameList g_aetherTopLevelFns; /* of every file parsed */
+/* Those of the file being parsed, and the functions it imports (D110). Another
+ * file's `fn upper` does not take the builtin away from this one. */
+static PSCAL_THREAD_LOCAL AetherNameList g_aetherFileFns;
+static PSCAL_THREAD_LOCAL AetherNameList g_aetherFileImports;
+static PSCAL_THREAD_LOCAL int g_aetherParsingFile = 0;
 static PSCAL_THREAD_LOCAL struct { AetherCallSurfaceEntry *items; size_t count; size_t cap; } g_aetherCallSurfaces;
 static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherSynthesized;
 /* AST_VAR_DECL nodes whose type the author actually wrote (`let x: Int = ...`),
@@ -419,31 +425,59 @@ int aetherAstLookupFunctionPurity(const char *name, int *isPure) {
     return 0;
 }
 
-void aetherAstRegisterTopLevelFunction(const char *name) {
-    if (!name || !*name) return;
-    for (size_t i = 0; i < g_aetherTopLevelFns.count; i++) {
-        if (strcmp(g_aetherTopLevelFns.items[i], name) == 0) return;
+static int nameListHas(const AetherNameList *list, const char *name) {
+    for (size_t i = 0; i < list->count; i++) {
+        if (strcmp(list->items[i], name) == 0) return 1;
     }
-    if (g_aetherTopLevelFns.count == g_aetherTopLevelFns.cap) {
-        size_t newCap = g_aetherTopLevelFns.cap ? g_aetherTopLevelFns.cap * 2 : 16;
-        char **grown = (char **)realloc(g_aetherTopLevelFns.items, newCap * sizeof(*grown));
+    return 0;
+}
+
+static void nameListAdd(AetherNameList *list, const char *name) {
+    if (nameListHas(list, name)) return;
+    if (list->count == list->cap) {
+        size_t newCap = list->cap ? list->cap * 2 : 16;
+        char **grown = (char **)realloc(list->items, newCap * sizeof(*grown));
         if (!grown) return;
-        g_aetherTopLevelFns.items = grown;
-        g_aetherTopLevelFns.cap = newCap;
+        list->items = grown;
+        list->cap = newCap;
     }
     {
         char *copy = strdup(name);
         if (!copy) return;
-        g_aetherTopLevelFns.items[g_aetherTopLevelFns.count++] = copy;
+        list->items[list->count++] = copy;
     }
+}
+
+static void nameListFree(AetherNameList *list) {
+    for (size_t i = 0; i < list->count; i++) free(list->items[i]);
+    free(list->items);
+    list->items = NULL;
+    list->count = list->cap = 0;
+}
+
+void aetherAstRegisterTopLevelFunction(const char *name) {
+    if (!name || !*name) return;
+    nameListAdd(&g_aetherTopLevelFns, name);
+    if (g_aetherParsingFile) nameListAdd(&g_aetherFileFns, name);
 }
 
 int aetherAstIsTopLevelUserFunction(const char *name) {
     if (!name) return 0;
-    for (size_t i = 0; i < g_aetherTopLevelFns.count; i++) {
-        if (strcmp(g_aetherTopLevelFns.items[i], name) == 0) return 1;
-    }
-    return 0;
+    if (!g_aetherParsingFile) return nameListHas(&g_aetherTopLevelFns, name);
+    return nameListHas(&g_aetherFileFns, name) || nameListHas(&g_aetherFileImports, name);
+}
+
+/* Declared in the file itself, not imported. */
+int aetherAstIsOwnTopLevelFunction(const char *name) {
+    if (!name) return 0;
+    return nameListHas(g_aetherParsingFile ? &g_aetherFileFns : &g_aetherTopLevelFns, name);
+}
+
+/* A function that this file imports: it stands before a builtin of its name. */
+static void aetherNoteImportedFileFn(void *ctx, const char *name, const char *module) {
+    (void)ctx;
+    (void)module;
+    if (name && *name && g_aetherParsingFile) nameListAdd(&g_aetherFileImports, name);
 }
 
 size_t aetherAstTopLevelUserFunctionCount(void) {
@@ -670,13 +704,10 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherFnPurity.count = 0;
     g_aetherFnPurity.cap = 0;
 
-    for (size_t i = 0; i < g_aetherTopLevelFns.count; i++) {
-        free(g_aetherTopLevelFns.items[i]);
-    }
-    free(g_aetherTopLevelFns.items);
-    g_aetherTopLevelFns.items = NULL;
-    g_aetherTopLevelFns.count = 0;
-    g_aetherTopLevelFns.cap = 0;
+    nameListFree(&g_aetherTopLevelFns);
+    nameListFree(&g_aetherFileFns);
+    nameListFree(&g_aetherFileImports);
+    g_aetherParsingFile = 0;
 
     for (size_t i = 0; i < g_aetherCallSurfaces.count; i++) {
         free(g_aetherCallSurfaces.items[i].surface);
@@ -11853,7 +11884,7 @@ static bool aetherReportNonAsciiOutsideText(const char *s) {
     return false;
 }
 
-AST *parseAetherAst(const char *rawSource) {
+static AST *parseAetherAstFile(const char *rawSource) {
     if (!rawSource) return NULL;
     /* A UTF-8 byte-order mark at the very start is an editor's, not the
      * program's: skip it. It was SYN-001 "unexpected token" quoting its first
@@ -11890,6 +11921,7 @@ AST *parseAetherAst(const char *rawSource) {
      * (translate.c) is never called from here, so its fragility cannot leak into
      * AST parsing. On failure a diagnostic is already reported. */
     const char *sourcePath = aetherSemanticGetSourcePath();
+    aetherAstCollectImportedFunctionNames(rawSource, sourcePath, aetherNoteImportedFileFn, NULL);
     char *toonSource = aetherAstPrepassToonBlocks(rawSource, sourcePath);
     if (!toonSource) return NULL;
     /* Builtin-alias pre-pass: lower stdlib/TOON/capability call spellings to the
@@ -12263,5 +12295,21 @@ AST *parseAetherAst(const char *rawSource) {
         addChild(stmts, stmt);
     }
 
+    return program;
+}
+
+AST *parseAetherAst(const char *rawSource) {
+    /* A module is parsed while the file that uses it waits. */
+    AetherNameList waiting = g_aetherFileFns;
+    AetherNameList waitingImports = g_aetherFileImports;
+    memset(&g_aetherFileFns, 0, sizeof(g_aetherFileFns));
+    memset(&g_aetherFileImports, 0, sizeof(g_aetherFileImports));
+    g_aetherParsingFile++;
+    AST *program = parseAetherAstFile(rawSource);
+    g_aetherParsingFile--;
+    nameListFree(&g_aetherFileFns);
+    nameListFree(&g_aetherFileImports);
+    g_aetherFileFns = waiting;
+    g_aetherFileImports = waitingImports;
     return program;
 }

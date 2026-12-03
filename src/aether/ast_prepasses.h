@@ -67,4 +67,11 @@ typedef void (*AetherImportFnSink)(void *ctx, const char *fnName, const char *mo
 void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *path,
                                            AetherImportFnSink sink, void *ctx);
 
+/* Sink for aetherAstForEachUsedModule: the module as its `use` names it, its
+ * file and its text. Valid only for the duration of the call. */
+typedef void (*AetherUsedModuleSink)(void *ctx, const char *importPath, const char *filePath,
+                                     const char *moduleSource);
+void aetherAstForEachUsedModule(const char *mainSource, const char *path,
+                                AetherUsedModuleSink sink, void *ctx);
+
 #endif

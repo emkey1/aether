@@ -1,0 +1,4 @@
+// A name that a module does not have: the error gave the main file with the
+// module's line.
+use "name_tools";
+fx { println(f(5)); }

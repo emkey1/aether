@@ -6854,11 +6854,11 @@ On `76943d1` (`2026-12-03-19`). Twelve one-line calls with a wrong argument. Ten
 AETH-RUNTIME-ARG-TYPE when it runs, not a compile-time TYPE-001, and the hint pasted for `get("x", m, 0)` is not its text). The tester's candidate, an empty Text
 from `toon_get_text(toon_parse(t), "b")`, is a fault, though not for the reason given:
 
-- **Open, the owner's decision (D75): a ToonDoc where a ToonNode is needed is checked for a variable only.** `toon_get_int(toon_parse(t), "a")` is 0, `toon_len(
+- **A ToonDoc where a ToonNode is needed was checked for a variable only** (TOON-001 everywhere since `2026-12-03-22`, D109). `toon_get_int(toon_parse(t), "a")` is 0, `toon_len(
   toon_parse("[1, 2, 3]"))` is 0, `toon_get_int_or(toon_parse(t), "a", -1)` is -1 and `toon_type(toon_parse(t))` is empty, where `toon_root(...)` is missing. The same
   for the result of the program's own function that returns a ToonDoc, for a field, for a list's element, for a `ret` of a ToonDoc in a function that returns a
   ToonNode, and for an argument of the program's own function. With `let d: ToonDoc = ...;` it is TOON-001. The same on 1.01. None of 110,444 archived sources makes
-  the mistake in a call, a function's result or a field. Recommended: TOON-001 for all of them.
+  the mistake in a call, a function's result or a field.
 - `toon_close` of a ToonNode stopped with no code; AETH-RUNTIME-TOON-HANDLE since `2026-12-03-21`.
 - `split("", ",")` is one empty field, `index_of(t, "")` 0 and `repeat("x", -2)` the empty Text: as in Python, no finding. `toon_len` of an object is its number of keys.
 
@@ -6896,8 +6896,8 @@ On `76943d1` (`2026-12-03-19`). Three files with types and state across the bord
 - **A module named like its type** (`mod stack { type Stack { fn push ... } }`) stopped with "Global 'stack_vtable' not found in symbol table." as soon as the type had a method.
 - **A method of a module's type, called as a statement in another module** stopped with AETH-RUNTIME-NOT-FUNCTION when the module that has the type was compiled later.
 - **The order of two `use` lines** decided whether a module may call a method of another module's type: "method 'area' is not defined on type 'Rect'".
-- **Open:** an imported function named like a builtin is not called by its bare name: with `export fn upper` in a module, `upper("a")` is the builtin's (`m.upper("a")` is
-  right, and so is the main file's own). The owner's decision (D75), because such programs run.
+- **An imported function named like a builtin was not called by its bare name** (it is since `2026-12-03-22`, D110): with `export fn upper` in a module, `upper("a")` is the builtin's (`m.upper("a")` is
+  right, and so is the main file's own).
 - Inside a module `m.help(x)` of its own private function was refused with no message at all; it runs since `2026-12-03-20`.
 - **Open:** a `let` above the `mod` line cannot be read in the module ("Undefined variable 'ctr'."). The hint for a `let` inside the module said to put it there (mended).
 
@@ -6936,11 +6936,84 @@ On `76943d1` (`2026-12-03-19`). Three programs, each in the top-level `fx` block
 
 Met beside the work on D107:
 
-- **Open, the owner's decision (D75): a field named like a constant is the constant.** After `const n: Int = 5;`, `p.n` of a record whose field `n` holds 7 is 5, and still 5 after
+- **A field named like a constant was the constant** (a field is a field since `2026-12-03-22`, D108). After `const n: Int = 5;`, `p.n` of a record whose field `n` holds 7 is 5, and still 5 after
   `p.n = 9;`. A constant of a module does it to a field of the main file too. With `const N` beside the field `n` it is SCOPE-001. The same on 1.01 (pscal-core
-  `compiler.c`, "If this field is a compile-time constant, embed its value directly"). Recommended: a field is a field.
+  `compiler.c`, "If this field is a compile-time constant, embed its value directly").
 
 ## The same tester's two hundred and fifty-ninth round — 2026-12-03
 
 On `95647a3` (`2026-12-03-20`). The tester reports that the module fixes of `2026-12-03-20` held in three-file and four-file programs, but no source and no output is in the
 message, so nothing of it could be checked here. The files are asked for in round 260.
+
+## The same tester's two hundred and sixtieth round — 2026-12-03
+
+On `95647a3` (`2026-12-03-20`). The files of round 259, sent whole: a three-file set with the `use` lines in both orders and a four-file chain. All three answers are the
+build's. On `2026-12-03-19` every one of them is refused; on `2026-12-03-21` they run, the four-file set in all six orders of its `use` lines. No finding.
+
+## The same tester's two hundred and sixty-first round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). Four constants of one name and four types in three files: the program as sent is right, and the pasted output is its output.
+
+- **An error in a module's body named the main file** with the module's line ("program.aether:3" for `m.aether:3`): it names the module's file since
+  `2026-12-03-22` (rea `semantic.c`; `tests/fx/imports/module_error_path_fail`). **Open:** a run-time stop in a module (CON-001 and the rest) still names the main file.
+- Not reproduced: a `@post` on a method of a module is checked, also in the second `mod` of a file (14 forms, on 1.01 too).
+- A file may hold a second `mod`: its types can be used after a `use` of the file, its functions cannot. Not documented.
+
+## The same tester's two hundred and sixty-second round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). Contracts. The tester took back the silent `@post` of round 261. Of the six pasted answers one is the build's: the first program stops with
+CON-001, two use a name `old` that a contract does not have (SCOPE-001), and the two `@pre` stops have another hint and another line than pasted.
+
+- **Open, small, the owner's decision (D75):** a function's own name is accepted as a value in its contract (`@post(f > 0)`, `@post(length(words) == k)`), where it is FUNC-001 in
+  every other place. It reads nothing useful: `f > 0` stops with the uncoded "Operands not comparable for operator '>'". The name for the result is `result`.
+
+## The same tester's two hundred and sixty-third round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). A calculator for Texts: the program compiles as sent and does what its source says (the same as Python on 720 random texts), but it does not
+skip a space before an operator, so `3 + 4 * (2 - 1)` is `?`. The pasted output (7, 10) is not its output. No Aether finding.
+
+## The same tester's two hundred and sixty-fourth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). The calculator of round 263, mended: the same as Python on 720 random texts, and the pasted output is its output. No finding.
+
+## The same tester's two hundred and sixty-fifth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). Files written, appended to, read, renamed and deleted: the pasted output is the program's and the same as Python's. An empty file has no
+lines, and a last line counts with and without its newline. No finding.
+
+## The same tester's two hundred and sixty-sixth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). Texts to numbers and back: both pasted outputs are the programs', and the tester finds nothing that contradicts the guide. `format_float` and
+`real_to_text` are the same as Python on 131 more values. No finding.
+
+Met beside the work on D108 to D110:
+
+- **`sorted_by` of a record's field or of a list literal** (`sorted_by(h.ps, "n")`, `sorted_by(self.ps, "n")`, `sorted_by([new P { ... }], "n")`) stopped with "element 0
+  has no field 'n'", with no code. It sorts since `2026-12-03-22`. The same on 1.01. `tests/fx/builtins/sorted_by_field_and_literal_pass`.
+- **A builtin in a module beside another file's own function of that name** was SCOPE-001 in the module; it is the builtin since `2026-12-03-22`.
+- **Open:** `loop p in sorted_by([new P { ... }], "n")` is "cannot infer the type of the collection", with a hint to bind it first.
+
+## The same tester's two hundred and sixty-seventh round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`), in a fresh conversation. Three files; lists, maps and errors cross the border. The good run and the three stops are the build's, word for word.
+
+- **The hint for `let (a, b) = f();` of another file's `f`** was to write `let x: (A, B) = f();`, which is refused too. It says since `2026-12-03-22` that a tuple does not
+  cross `use` (`tests/fx/imports/tuple_across_use_destructured_fail`).
+- **Open (seen in round 261 too):** a run-time stop in a module names the main file with the module's line.
+- A file that is only a `mod` compiles and prints nothing when it is run; that is meant (ENTRY-001 is for a file with neither).
+- **Open:** `loop x in b.items` of a record of another file is "cannot infer the type of the collection"; the hint to bind it first is right.
+
+Met beside the work on D109:
+
+- **Open: the checked functions inside a module.** `try_parse_int`, `try_parse_real`, `try_read_file` and the other `try_` functions, called in a module, are the uncoded
+  "Function 'try_parse_int' expects 0 arguments, got 1.", whether the main file calls them or not. The same on 1.0 and 1.01. A fix is in work.
+- **Open:** a type `M` with a method `load` in the main file beside a module `m` with a function `load` stops with AETH-RUNTIME-NOT-FUNCTION (the names differ in case only). The
+  same on 1.01.
+
+## The same tester's two hundred and sixty-eighth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). Sorting. No source and no output is in the message, so nothing of it could be checked here; they are asked for in round 269.
+
+## The same tester's two hundred and sixty-ninth round — 2026-12-03
+
+On `2eb6bc4` (`2026-12-03-21`). `sorted_by` and `sorted_by_desc` on records with equal keys: the pasted output is the program's. Both keep the order of equal elements. No finding.

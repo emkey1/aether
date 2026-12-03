@@ -74,6 +74,7 @@ const AetherForeachSite *aetherAstForeachSiteFor(const AST *body);
 void aetherAstRegisterTopLevelFunction(const char *name);
 /* Returns 1 if `name` names a top-level user-declared function. */
 int aetherAstIsTopLevelUserFunction(const char *name);
+int aetherAstIsOwnTopLevelFunction(const char *name);
 /* The registered top-level functions, in order (for a close-spelling hint). */
 size_t aetherAstTopLevelUserFunctionCount(void);
 const char *aetherAstTopLevelUserFunctionAt(size_t i);

@@ -1,0 +1,17 @@
+// D108: a field of a constant's name is the field. `const n = 5;` made every
+// `p.n` 5, read and after `p.n = 9;`, also where the field is a list or a map.
+const n: Int = 5;
+const xs: Int = 3;
+type P { n: Int; xs: Int[]; }
+fn get(p: P) -> Int { ret p.n; }
+fx {
+    let p: P = new P { n: 7, xs: [8, 9] };
+    println(p.n, " ", get(p), " ", n, " ", xs);
+    p.n = p.n + n;
+    p.xs[1] = 4;
+    println(p.n, " ", p.xs[1], " ", length(p.xs));
+    let ps: P[] = sorted_by_desc([p], "n");
+    let qs: P[] = [new P { n: 1, xs: [] }, p];
+    loop q in sorted_by(qs, "n") { print(q.n, " "); }
+    println(qs[1].n, " ", length(ps));
+}

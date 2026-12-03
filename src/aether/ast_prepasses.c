@@ -140,6 +140,15 @@ static int aetherPrepassIsUserFn(const char *nameStart, size_t nameLen) {
     if (!nameStart || nameLen == 0 || nameLen >= AETHER_PREPASS_MAX_FN_NAME) {
         return 0;
     }
+    {
+        /* A function that the file imports (D110). */
+        char name[AETHER_PREPASS_MAX_FN_NAME];
+        memcpy(name, nameStart, nameLen);
+        name[nameLen] = '\0';
+        if (aetherAstIsTopLevelUserFunction(name)) {
+            return 1;
+        }
+    }
     for (i = 0; i < g_aetherPrepassUserFnCount; i++) {
         if (strlen(g_aetherPrepassUserFns[i]) == nameLen &&
             strncmp(g_aetherPrepassUserFns[i], nameStart, nameLen) == 0) {
@@ -3516,51 +3525,6 @@ static char *readUsedModuleSource(const char *path, const char *importPath,
     return moduleSource;
 }
 
-void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *path,
-                                           AetherImportFnSink sink, void *ctx) {
-    if (!mainSource || !sink) {
-        return;
-    }
-    const char *cursor = mainSource;
-    while (*cursor) {
-        const char *lineStart = cursor;
-        const char *lineEnd = cursor;
-        while (*lineEnd && *lineEnd != '\n') lineEnd++;
-        const char *body = skipSpacesInRange(lineStart, lineEnd);
-        if (startsWithWord(body, lineEnd, "use")) {
-            char *importPath = extractUsePathLiteral(body, lineEnd);
-            char *resolved = NULL;
-            char *moduleSource = importPath ? readUsedModuleSource(path, importPath, &resolved) : NULL;
-            if (moduleSource) {
-                const char *m = moduleSource;
-                while (*m) {
-                    const char *mEnd = m;
-                    while (*mEnd && *mEnd != '\n') mEnd++;
-                    const char *mb = skipSpacesInRange(m, mEnd);
-                    if (startsWithWord(mb, mEnd, "export")) {
-                        const char *rest = skipSpacesInRange(mb + 6, mEnd);
-                        if (startsWithWord(rest, mEnd, "fn")) {
-                            const char *ns = skipSpacesInRange(rest + 2, mEnd);
-                            const char *ne = ns;
-                            while (ne < mEnd && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
-                            if (ne > ns) {
-                                char *fnName = trimmedCopy(ns, ne);
-                                if (fnName) sink(ctx, fnName, importPath);
-                                free(fnName);
-                            }
-                        }
-                    }
-                    m = (*mEnd == '\n') ? mEnd + 1 : mEnd;
-                }
-                free(moduleSource);
-                free(resolved);
-            }
-            free(importPath);
-        }
-        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
-    }
-}
-
 /* Past a comment or a string literal that starts at `c`, or `c` itself. */
 static const char *skipCommentOrString(const char *c) {
     if (c[0] == '/' && c[1] == '/') {
@@ -3575,6 +3539,92 @@ static const char *skipCommentOrString(const char *c) {
         if (*c == '"') c++;
     }
     return c;
+}
+
+/* Is the word that starts at `c` in `source` this one, whole? */
+static bool wordAt(const char *source, const char *c, const char *word) {
+    size_t len = strlen(word);
+    if (strncmp(c, word, len) != 0) return false;
+    if (c > source && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) return false;
+    return !(isalnum((unsigned char)c[len]) || c[len] == '_');
+}
+
+/* `export fn name`, several on a line or the whole module on one. */
+static void collectExportedFunctions(const char *source, const char *importPath,
+                                     AetherImportFnSink sink, void *ctx) {
+    const char *c = source;
+    while (*c) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            c = next;
+            continue;
+        }
+        if (*c == 'e' && wordAt(source, c, "export")) {
+            const char *n = c + 6;
+            while (isspace((unsigned char)*n)) n++;
+            if (wordAt(source, n, "fn")) {
+                n += 2;
+                while (isspace((unsigned char)*n)) n++;
+                const char *e = n;
+                while (isalnum((unsigned char)*e) || *e == '_') e++;
+                if (e > n) {
+                    char *fnName = trimmedCopy(n, e);
+                    if (fnName) sink(ctx, fnName, importPath);
+                    free(fnName);
+                }
+                c = e > c ? e : c + 1;
+                continue;
+            }
+        }
+        c++;
+    }
+}
+
+void aetherAstForEachUsedModule(const char *mainSource, const char *path,
+                                AetherUsedModuleSink sink, void *ctx) {
+    if (!mainSource || !sink) {
+        return;
+    }
+    const char *c = mainSource;
+    while (*c) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            c = next;
+            continue;
+        }
+        if (*c == 'u' && wordAt(mainSource, c, "use")) {
+            const char *lineEnd = c;
+            while (*lineEnd && *lineEnd != '\n') lineEnd++;
+            char *importPath = extractUsePathLiteral(c, lineEnd);
+            char *resolved = NULL;
+            char *moduleSource = importPath ? readUsedModuleSource(path, importPath, &resolved) : NULL;
+            if (moduleSource) {
+                sink(ctx, importPath, resolved, moduleSource);
+                free(moduleSource);
+                free(resolved);
+            }
+            free(importPath);
+        }
+        c++;
+    }
+}
+
+typedef struct {
+    AetherImportFnSink sink;
+    void *ctx;
+} AetherFnNameSink;
+
+static void exportedFunctionNames(void *ctx, const char *importPath, const char *filePath,
+                                  const char *moduleSource) {
+    AetherFnNameSink *names = (AetherFnNameSink *)ctx;
+    (void)filePath;
+    collectExportedFunctions(moduleSource, importPath, names->sink, names->ctx);
+}
+
+void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *path,
+                                           AetherImportFnSink sink, void *ctx) {
+    AetherFnNameSink names = { sink, ctx };
+    if (sink) aetherAstForEachUsedModule(mainSource, path, exportedFunctionNames, &names);
 }
 
 /* The fields of one type body, `c` just past its `{`. Returns past its `}`. */

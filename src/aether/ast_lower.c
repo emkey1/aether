@@ -1873,6 +1873,11 @@ static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint,
         return;
     }
     const char *ret = p->funcReturns ? bindingTableGet(p->funcReturns, name, strlen(name)) : NULL;
+    if (aetherAstIsTopLevelUserFunction(name) && !aetherAstIsOwnTopLevelFunction(name)) {
+        snprintf(hint, size, "`%s` is another file's function, and a tuple does not cross `use`: let it "
+                             "return a record there, and read its fields.", name);
+        return;
+    }
     if (ret || aetherAstIsTopLevelUserFunction(name)) {
         if (ret && strcmp(ret, "Void") != 0)
             snprintf(hint, size, "`%s` returns %s, one value: write `let x: %s = %s(...);`, or declare "

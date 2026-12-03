@@ -1,0 +1,16 @@
+// A sort by a field of a list that is a record's field or a list literal: it
+// stopped with "element 0 has no field 'n'". A key that is wrong stays a stop.
+type P { n: Int; t: Text; }
+type H { ps: P[]; fn first() -> Text { let s: P[] = sorted_by(self.ps, "n"); ret s[0].t; } }
+type M { n: Int; fn k() -> Int { ret self.n; } }
+fx {
+    let p: P = new P { n: 2, t: "b" };
+    let h: H = new H { ps: [p, new P { n: 1, t: "a" }] };
+    let hs: H[] = [h];
+    let s: P[] = sorted_by(h.ps, "n");
+    let u: P[] = sorted_by_desc(hs[0].ps, "t");
+    let v: P[] = sorted_by([p, s[0]], "n");
+    let w: M[] = sorted_by([new M { n: 4 }, new M { n: 3 }], "n");
+    println(s[0].t, u[0].t, v[0].t, h.first(), " ", w[0].k(), " ", h.ps[0].t);
+    if length(h.ps) == 9 { let z: P[] = sorted_by(h.ps, "zzz"); }
+}

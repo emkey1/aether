@@ -1,0 +1,19 @@
+// D109: a ToonDoc where a ToonNode is needed. Only a variable was checked: a
+// call, a field, a list's value and a `ret` gave 0 or an empty Text.
+type H { d: ToonDoc; n: ToonNode; }
+fn load(t: Text) -> ToonDoc { ret toon_parse(t); }
+fn first(t: Text) -> ToonNode { ret toon_parse(t); }
+fn show(n: ToonNode) -> Int { ret toon_get_int(n, "a"); }
+fx {
+    println(toon_get_int(toon_parse("{}"), "a"));
+    println(toon_len(load("[]")));
+    println(show(load("{}")));
+    let h: H = new H { d: load("{}"), n: toon_parse("{}") };
+    println(toon_get_int(h.d, "a"));
+    let ds: ToonDoc[] = [load("{}")];
+    println(toon_type(ds[0]));
+    h.n = load("{}");
+    let m: Map[Text, ToonNode] = {};
+    m["k"] = load("{}");
+    toon_close(toon_root(load("{}")));
+}

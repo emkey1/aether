@@ -1,0 +1,3 @@
+[TUP-001]
+`pairOf` is another file's function, and a tuple does not cross `use`: let it return a record there
+!one value

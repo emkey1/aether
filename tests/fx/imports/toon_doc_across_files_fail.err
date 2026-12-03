@@ -1,0 +1,6 @@
+:6: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but `load("{}")` is ToonDoc
+:7: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but `toon_tools.load("{}")` is ToonDoc
+:8: [TOON-001] Aether type error: call to 'top' expects a ToonDoc handle
+:10: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but `h.doc` is ToonDoc
+toon_tools_wrong.aether:3: [TOON-001] Aether type error: call to 'show' expects a ToonNode handle
+toon_tools_wrong.aether:6: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but 'd' is ToonDoc

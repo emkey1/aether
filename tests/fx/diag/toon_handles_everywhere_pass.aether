@@ -1,0 +1,17 @@
+// The right handle in each of those places, and names that two types share.
+type A { x: ToonDoc; }
+type B { x: ToonNode; k: Int; }
+fn load(t: Text) -> ToonDoc { ret toon_parse(t); }
+fn first(d: ToonDoc) -> ToonNode { ret toon_root(d); }
+fn pick(d: ToonDoc, deep: Bool) -> ToonNode { if deep { ret toon_key(toon_root(d), "c"); } ret toon_root(d); }
+fx {
+    let d: ToonDoc = load("{\"a\": 5, \"c\": {\"a\": 6}}");
+    let a: A = new A { x: d };
+    let b: B = new B { x: first(a.x), k: 3 };
+    let ns: ToonNode[] = [b.x, pick(d, true)];
+    let m: Map[Text, ToonNode] = {};
+    m["k"] = ns[1];
+    loop n in ns { print(toon_get_int(n, "a"), " "); }
+    println(toon_get_int(m["k"], "a"), " ", toon_get_int(toon_root(a.x), "a"), " ", b.k + 1);
+    toon_close(a.x);
+}

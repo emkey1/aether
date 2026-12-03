@@ -1,0 +1,2 @@
+name_tools.aether:3: [SCOPE-001] identifier 'NOPE' not in scope.
+!module_error_path_fail.aether:3
