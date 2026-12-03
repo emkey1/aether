@@ -6328,9 +6328,14 @@ written (the typed pass makes the elements the list's own type, front end only):
 attempts grade the same. It is not shipped: `let z: Real[] = [1, 2]; println(z[0])` prints `1.0` and not `1`, so it needs a decision row.
 
 Lists of Texts have the same weakness. A list that starts with one character (`["é"]`, `[chr(65)]`, `[t[0] + t[1]]`) is a list of characters: a longer
-Text stored in it stops the program with no code ("Cannot assign multi-character string to WIDECHAR"), and after a `chr` it holds another character
-(`[chr(65), "é"[0]]` gives `Θ`). Of 9,033 small programs with lists of Texts, Bools, records, lists and maps 788 differ, all of them with Texts. The same
-unshipped fix makes them right.
+Text stored in it stops the program with no code ("Cannot assign multi-character string to WIDECHAR"). *Shipped in 2026-12-03-6*, since it only makes
+stopped programs run: a list that starts with or holds one non-ASCII character, `["a", "é"]` or `[t[1], "word"]`, is a list of Texts. Of 9,033 small
+programs with lists of Texts, Bools, records, lists and maps 715 stopped; 446 of them run, and the 8,318 that ran give the same
+(`tests/fx/lower/text_list_one_character_pass`).
+
+Three forms with Texts stay in the unshipped fix, because it changes what a running program prints: after a `chr` another character is held
+(`[chr(65), "é"]` gives `Θ`), after two characters joined a character is a number (`[t[0] + t[1], t[0]]` gives `104` for `h`), and a list that
+starts with a `chr` stops on a longer Text.
 
 ### A joined pair of characters as a statement call's argument — *fixed 2026-12-03-4*
 
@@ -6387,3 +6392,8 @@ A declaration in any block of the nested fn made the name its own everywhere, so
 now gathered by scope. A call to a nested fn hands the host's variable over by name, so from inside the block that hides it the call is SCOPE-001
 ("'n' is another variable where it calls it"), as a call from such a block of the host already was. The first version of the fix passed the inner
 variable there (7 for 3) and was caught by its own fixture (`tests/fx/lower/nested_fn_inner_shadow_pass`, `diag/nested_fn_inner_shadow_call_fail`).
+
+## The same tester's hundred and ninety-second round — 2026-12-03
+
+On `73674ea` (`2026-12-03-4`), source only. Sums with brackets and names read into a tree, worked out, printed with few brackets and made simpler: right as
+sent, and the same as Python on 600 random Texts, 503 of them sums. Every printed tree reads back as the same tree. No finding.

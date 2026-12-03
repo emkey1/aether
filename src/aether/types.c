@@ -1895,9 +1895,87 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
     aetherSemanticReportCoded("NARROW-001", "narrowing", line > 0 ? line : 1, detail, 0);
 }
 
+/* `e` -> `e <op> k`, in place: the node becomes the operation, its copy the left
+ * operand. An operator, since a program may have its own `real` or `int`. */
+static void wrapElement(AST *value, TokenType op, const char *opText, TokenType kind, const char *k, VarType type) {
+    AST *arg = copyAST(value);
+    int line = nodeLine(value);
+    Token *opTok = arg ? newToken(op, opText, line, 0) : NULL;
+    Token *kTok = opTok ? newToken(kind, k, line, 0) : NULL;
+    if (!kTok) {
+        if (opTok) freeToken(opTok);
+        if (arg) freeAST(arg);
+        return;
+    }
+    AST *num = newASTNode(kind == TOKEN_STRING_CONST ? AST_STRING : AST_NUMBER, kTok);
+    setTypeAST(num, type);
+    if (type == TYPE_INT64) num->i_val = 1;
+    AST *node = newASTNode(AST_BINARY_OP, opTok);
+    setLeft(node, arg);
+    setRight(node, num);
+    setTypeAST(node, type);
+    AST *parent = value->parent;
+    AST old = *value;
+    *value = *node;
+    *node = old;
+    value->parent = parent;
+    if (value->left) value->left->parent = value;
+    if (value->right) value->right->parent = value;
+    freeAST(node);
+}
+
+/* The elements of a Text[] built in place. The engine types a literal by its first
+ * element's annotation, and a character of a call's Text has none, so a longer Text
+ * stored later stopped the program, "Cannot assign multi-character string to
+ * WIDECHAR" (2026-12-03). */
+static void realizeElement(AST *value, const AetherTypeEnv *env, int depth) {
+    if (!value || depth > 8) return;
+    if (value->type == AST_TERNARY) {
+        realizeElement(value->right, env, depth + 1);
+        realizeElement(value->extra, env, depth + 1);
+    }
+    AetherTypeKind have = aetherTypeOf(value, env).kind;
+    /* A character of a call's, a literal's or an element's Text has no annotation. */
+    if (value->type == AST_ARRAY_ACCESS && have == AETHER_T_CHAR && value->left &&
+        value->left->type != AST_VARIABLE && value->left->type != AST_FIELD_ACCESS)
+        wrapElement(value, TOKEN_PLUS, "+", TOKEN_STRING_CONST, "", TYPE_UNICODE_STRING);
+}
+
+static void realizeArray(AST *value, AetherType want, const AetherTypeEnv *env, int depth) {
+    if (!value || depth > 16 || want.kind != AETHER_T_ARRAY || want.elem != AETHER_T_TEXT) return;
+    const char *n = callName(value);
+    if (value->type == AST_ARRAY_LITERAL) {
+        for (int i = 0; i < value->child_count; i++) {
+            if (want.rank > 1) {
+                AetherType row = want;
+                row.rank--;
+                realizeArray(value->children[i], row, env, depth + 1);
+            } else {
+                if (i == 0) realizeElement(value->children[i], env, 0); /* the one the engine looks at */
+            }
+        }
+    } else if (value->type == AST_TERNARY) {
+        realizeArray(value->right, want, env, depth + 1);
+        realizeArray(value->extra, want, env, depth + 1);
+    } else if (value->type == AST_BINARY_OP && value->token && value->token->type == TOKEN_PLUS) {
+        realizeArray(value->left, want, env, depth + 1);
+        realizeArray(value->right, want, env, depth + 1);
+    } else if (value->type == AST_PROCEDURE_CALL && !value->left && n && !strcmp(n, "aether_repeat_array") &&
+               value->child_count > 0) {
+        if (want.rank > 1) {
+            AetherType row = want;
+            row.rank--;
+            realizeArray(value->children[0], row, env, depth + 1);
+        } else {
+            realizeElement(value->children[0], env, 0);
+        }
+    }
+}
+
 static void ruleSink(void *vctx, const AST *site, const AST *value, const AetherUse *use,
                      const AetherTypeEnv *env) {
     RuleCtx *c = (RuleCtx *)vctx;
+    realizeArray((AST *)value, use->want, env, 0);
     ruleSinkMismatch(c, site, value, use, env);
     ruleSinkNarrowing(c, site, value, use, env);
     if (!realRulesOn() || !use->sinkLabel || strcmp(use->sinkLabel, "builtin-arg") != 0 ||

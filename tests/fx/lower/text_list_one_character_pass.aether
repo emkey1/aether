@@ -1,0 +1,36 @@
+// A list of Texts with a one-character non-ASCII Text in it, or one that starts
+// with a character of a Text, was a list of characters: a longer Text stored
+// there stopped the program, "Cannot assign multi-character string to
+// WIDECHAR" (found by a survey, 2026-12-03).
+type H { vs: Text[]; }
+fn parts() -> Text[] { ret ["p", "éq"]; }
+fn made(t: Text) -> Text[] { ret [t[1], t]; }
+
+fn main() -> Void {
+    let t: Text = "héz";
+    let a: Text[] = ["a", "é"];
+    a[1] = a[1] + "!";
+    let b: Text[] = ["é"];
+    b[0] = "longer";
+    let c: Text[] = [t[1], "word", t];
+    c[0] = t + t;
+    let d: Text[] = [parts()[1][0], "word"];
+    d[0] = "longer";
+    let e: Text[] = made(t);
+    e[0] = e[0] + e[1];
+    let h: H = new H { vs: ["ü"] };
+    h.vs[0] = h.vs[0] + "x";
+    let g: Text[][] = [["é"], ["a", "ß"]];
+    g[0][0] = "row";
+    g[1][1] = g[1][1] + "s";
+    let m: Map[Text, Text[]] = {"k": ["é", "b"]};
+    let k: Text[] = m["k"];
+    k[0] = "from the map";
+    fx {
+        println(a[0], " ", a[1], " ", b[0], " ", length(a[1]));
+        println(c[0], " ", c[1], " ", c[2], " ", d[0], " ", d[1]);
+        println(e[0], " ", e[1], " ", h.vs[0], " ", g[0][0], " ", g[1][1], " ", k[0], k[1]);
+        println(["é"][0] == "é", " ", contains(["é", "a"], "é"), " ", join(["é", "ü"], "-"), " ", ["é"] == [t[1]]);
+        println(join(sorted(["ü", "é", "a"]), ""), " ", index_of(["a", "é"], "é"));
+    }
+}

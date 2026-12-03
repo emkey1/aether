@@ -15,6 +15,14 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-6
+
+Engine (pscal-core) and front end, on `1.02-dev`; not a release. Programs that stopped now run; `1.01` has the fault.
+
+- **A list of Texts may hold one non-ASCII character**: `let a: Text[] = ["a", "é"]; a[1] = a[1] + "!";` and a longer Text in
+  `[t[1], "word"]` stopped with "Cannot assign multi-character string to WIDECHAR", with no code
+  (`tests/fx/lower/text_list_one_character_pass`).
+
 ## 2026-12-03-5
 
 Front end only, on `1.02-dev`; not a release. Programs that were refused or stopped now run; `1.01` has the fault.
