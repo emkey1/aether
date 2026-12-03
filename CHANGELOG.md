@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-13
+
+Engine (pscal-core), on `1.02-dev`; not a release. Programs that printed a wrong value print the right one, and some that were refused
+run.
+
+- **A type named like a builtin but for capitals does not change the builtin** (D104): beside a `type Round`, `round(2.6)` gave 2.6;
+  `abs`, `length`, `floor`, `ceil`, `trunc`, `sqrt`, `trim`, `ord`, `chr`, `ln`, `exp` and `cos` gave their argument back beside such a
+  type, and `max(a, b)` beside a `type Max` was refused (`tests/fx/lower/builtin_beside_type_name_pass`).
+
+Re-grading 30,442 archived attempts: no attempt grades otherwise than on `2026-12-03-12`.
+
 ## 2026-12-03-12
 
 Engine (pscal-core) and front end, on `1.02-dev`; not a release. Four messages change.

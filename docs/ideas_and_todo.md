@@ -6559,7 +6559,7 @@ With a `const MAX`, `max(a, b)` was SCOPE-001, "identifier 'max' not in scope ..
 `let`, a constant, a parameter or a loop variable in capitals. A variable is not called, so the call is the builtin's. 70 builtins beside each kind of
 variable are right (`tests/fx/lower/builtin_beside_capital_name_pass`). A function that differs by capitals stays refused: the engine folds case.
 
-### A type named like a builtin but for capitals changes the builtin — *open, the owner decides*
+### A type named like a builtin but for capitals changes the builtin — *fixed 2026-12-03-13 (D104)*
 
 ```aether
 type Round { n: Int; }
@@ -6569,7 +6569,13 @@ fx { println(round(2.6)); }   // 2.6, not 3
 Silent, on `1.0` and `1.01` too. The engine takes the call for a cast to the type, and a cast to a record gives its argument back: `abs(-4)` is -4 beside a
 `type Abs`, `length("abc")` is `abc` beside a `type Length`, and `floor`, `ceil`, `trunc`, `sqrt`, `trim`, `ord`, `chr`, `ln`, `exp` and `cos` do the same.
 With two arguments the program is refused, "Type cast 'max' expects exactly 1 argument (got 2)." (`type Max`). A fix of one line is written and tried (the
-27 wrong answers of the survey are right and ten refused programs run). It changes what running programs print, so it needs a decision row.
+27 wrong answers of the survey are right and ten refused programs run). It changes what running programs print, so it waited for the owner's decision:
+"Yes, fix it" (`tests/fx/lower/builtin_beside_type_name_pass`).
+
+### A list of one record, written as an argument, stops the program — *open*
+
+`f([new K { n: 4 }])` and `f([k])` stop with "VM Error: Cannot access field on a non-record/non-pointer type.", with no code, where `f` reads a field of the
+element; a list of two records works, and so does a list bound to a `let`. `1.01` has it. Met beside the fix above.
 
 ### Made-up names with no hint — *146 hints added in 2026-12-03-11*
 
@@ -6598,3 +6604,13 @@ the same as Python on 480 random command texts. One finding: `remove(key, map)` 
 `remove("a", m)`, `has("a", m)` and `get("a", m, 0)` did not say that the map comes first. `join(",", xs)` stopped with "join expects a Text separator.", with
 no code, and the message of `contains("b", xs)` sent the reader to a map's builtins (`tests/fx/diag/map_argument_order_fail`, `join_argument_order_fail`,
 `contains_argument_order_fail`). A builtin as a branch, `par { sleep(1); f(); }`, has a code too (`tests/fx/diag/par_builtin_branch_fail`).
+
+## The same tester's two hundred and fifteenth round — 2026-12-03
+
+On `4200cc2` (`2026-12-03-11`). Tennis scores. The tester ran out of turns and held its source back over one print that looked wrong to it; the print is right
+by hand and in Python. Its earlier drafts met SYN-001 (a list as a `const`), SCOPE-001 and TYPE-001, rightly by its report. No finding.
+
+## The same tester's two hundred and sixteenth round — 2026-12-03
+
+On `777d086` (`2026-12-03-12`), source only. The tennis scores of round 215, rebuilt by the tester from its notes: right as sent, and the same as Python on 720
+random texts (338 finished matches, 346 with a tie-break). No finding.
