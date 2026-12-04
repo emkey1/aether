@@ -14,6 +14,8 @@ No reviewer ran the compiler or opened a report or a model-written program. Prob
 
 Every pick in this file is a recommendation until a decision row or a dated amendment adopts it. Since 2026-11-25:
 
+- **2026-12-04, the release label:** the owner names the release after 1.01 `1.1` (D116), not `1.02`: `main` holds far more than the diagnostics batch below called `1.02` (the owner's D98 to D115 and the forms they made run). The "Labels" paragraph's exit criteria for a later label carry to the label after `1.1`.
+
 - **Q1 to Q4 settled** on 2026-11-25 (owner: "yes please to your picks"), as dated amendments to the c1 and la READMEs before any run (ab9b39a): Q1 now, the runs going to the new training hosts; Q2(b), both targeted runs re-answered in the control session; Q3(a), two seeds a side; Q4 as picked.
 - **Steps 1 and 6 are done.** The seed-3407 control run diverged and was retrained as `gemma4-12b-c1-r2` (28fd09f); the trainer gained an opt-in divergence stop (9c983c6).
   - **R1 read "not shown":** targeted minus control +1.41 points [-0.24, +3.07] (b68d846). This puts Q24 to the owner.

@@ -9232,6 +9232,7 @@
         "oracle": "reviewed",
         "fixture_required": false,
         "assumption_bearing": true,
+        "environment_dependent": true,
         "tags": [
           "imported_2026-07-19",
           "excluded_network_nondeterministic"

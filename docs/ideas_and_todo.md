@@ -7517,3 +7517,67 @@ On `37cb22c` (`2026-12-04-5`). Untyped `let`s from a Real field and a Real metho
 ## The same tester's three hundred and seventy-seventh round — 2026-12-04
 
 On `37cb22c` (`2026-12-04-5`). gcd and lcm with `@pre`, the lcm of 1 to 20, and a failed `@pre` on purpose: the pasted block is the build's, offset included. No finding.
+
+## The same tester's three hundred and seventy-eighth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). A sieve to 100, its primes ten to a line, gaps and twins: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and seventy-ninth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). A polynomial type: the pasted block is the build's (`2026-12-04-6` prints the same), and the tester said its `show` writes the lowest power first, against its own expectation. No finding.
+
+## The same tester's three hundred and eightieth round — 2026-12-04
+
+On `178bdf2` (`2026-12-04-6`). Call 1, round 376 again: `7.5 6.0 7.5` is the build's (D111). Call 2 is made up: the source as sent, a module on one line exporting `const Tax` beside the program's own `const Tax`, is refused by the build with NAME-001 (D112), also when run as the tool runs it (its binary, sandbox and folder); the paste shows a run printing `80.0` and `0.5`. The build is right. No finding.
+
+## The same tester's three hundred and eighty-first round — 2026-12-04
+
+On `178bdf2` (`2026-12-04-6`). Round 380's call 2 again: the pasted NAME-001 is the build's (D112), and with the program's const renamed the pasted line is the build's. No finding.
+
+## The same tester's three hundred and eighty-second round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). A library-checkout system over three files (TOON catalogue, loans and fines in map fields, contracts). Neither pasted answer is the build's. Call 1: the build's SYN-001 says "a return type follows `->`, not `:`" with a hint naming the fix, not the pasted "expected '{', got ':'". Call 2: three more functions of `lib2` used `:` for the return type, and once all are mended `@pre(borrower != "")` is SCOPE-001 (no parameter of that name). With `@pre(who != "")` the program prints `borrow true true true false false false true`, `b1 15 0.50`, `c1 15 0.50`, `total 1.00`, `cid 0.50`, `a1 1 ann`, `count ann 1 bob 1 cid 0`, which is right by the program's own rules; the paste is the tester's expectation. The build is right.
+
+Open, after 1.1: that SCOPE-001's hint for a name in `@pre` that is no parameter says "did you mean 'borrow(...)'? Module 'lib2' exports `fn borrow`"; it could name the function's parameters (`st`, `b`, `who`, `day`).
+
+## The same tester's three hundred and eighty-third round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). An event scheduler over two files: overlaps, rooms packed greedily with `sorted_by` on an imported type, a `par` block with one record per branch reaching four imported functions deep. Both pasted blocks are the build's, and 30 runs of the first print the same lines. No finding.
+
+## The same tester's three hundred and eighty-fourth round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). Text statistics over two files: word counts in a map, a top ten with `sorted_by_desc`, sentences, numbers parsed and summed, with "Zoë" in the text. The pasted block is the build's. No finding.
+
+## The same tester's three hundred and eighty-fifth round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). A bank ledger over two files with `@pre`/`@post`, TOON transactions and a failed `@pre` on purpose. Call 1 and call 2's stdout and CON-001 line are the build's. Two details of call 2's stderr are not: the build's hint says "the call on line 7" (`transfer`'s line, where `withdraw` is called) and its offset is 65; the paste has line 8, the tester's own expectation, and offset 340. The build is right. No finding.
+
+## The same tester's three hundred and eighty-sixth round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). A breadth-first maze solver. The pasted block is made up: the source as sent prints `8`, then the first maze with its walls and every reached cell starred (`S*#**`, `***#*`, `*#***`, `*###*`, `****E`, since `draw` stars every reached cell, not the path), then `8` for the second maze, whose open bottom row reaches E, then `empty rows kept: true`. The paste has no walls and `-1` for the second maze, the tester's expectation. The build is right. No finding.
+
+## The same tester's three hundred and eighty-seventh round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). Round 386's maze solver with a `prev` list and a sealed second maze. The pasted first maze is made up: the build stars the bottom corridor (`*..#.`, `*#...`, `*###.`, `****E`), which breadth-first search with the source's neighbour order reaches first (23 is taken from the queue before 19); the paste shows the middle route, the tester's own trace. The second maze, `-1` and unchanged rows, is the build's. The build is right. No finding.
+
+## The same tester's three hundred and eighty-eighth round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). Round 387's maze with right checked first, answered in the new order (the tool's block before the expectation): the pasted block is the build's, and the tester's account of why the upper route is drawn is right. No finding.
+
+## The same tester's three hundred and eighty-ninth round — 2026-12-04 (final pass for 1.1)
+
+On `178bdf2` (`2026-12-04-6`). Shapes over two files: methods that branch on a kind, a `@post` on a Real result, TOON read inside the module, and an untyped `let k = ss[0].area() * 2;` (D111): the pasted block is the build's, `k 24.0` included. No finding.
+
+The final pass for 1.1 (rounds 382 to 389): eight programs over one to three files, touching records with methods, maps and lists across files, `par`, TOON, contracts, Text and tuples. No language fault; three pastes were the tester's expectation, not the tool's block, and changing the answer's order (the tool's block first) ended that in rounds 388 and 389.
+
+## The same tester's three hundred and ninetieth round — 2026-12-04
+
+On `178bdf2` (`2026-12-04-6`). A program written "as a model in a hurry", fixed by the messages alone over three calls. Only call 3's FX-001 is the build's. Call 1, as sent, stops at its first fault with one coded message and a hint ("type fields must end with ';', not ','"), not the eight pasted messages. Call 2's real refusal is "functions must declare an explicit return type". Two of the pasted messages exist nowhere in the source: a hint "write `Item.total(...)`" for `shop::total`, which the tester then criticised, and "'fn main' must be declared before any 'mod' block"; the build's real answers for `shop::total` and `shop.total` beside an in-file `mod` are good (SYN-001 naming `total(...)` or `shop.total(...)`; SCOPE-001 saying a module lives in a file of its own). The build is right. No finding.
+
+## The same tester's three hundred and ninety-first round — 2026-12-04
+
+On `178bdf2` (`2026-12-04-6`). Round 390's hurried source again, one call: the pasted SYN-001 ("type fields must end with ';', not ','") is the build's, and the tester read it right. From here the tester repairs that program one message per round. No finding.
+
+## The same tester's three hundred and ninety-second round — 2026-12-04
+
+On `178bdf2` (`2026-12-04-6`). The hurried program with its first fault mended: the pasted SYN-001 for `export const Names: Text[]` inside `mod` is the build's. Open, after 1.1: its hint says "declare it with a top-level `let`", which inside a module leads to a second refusal (a module holds no `let`, and since D114 a list `let` above `mod` is refused too); inside `mod` it should name an exported function that returns the list, as the D114 message does.

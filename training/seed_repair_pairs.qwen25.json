@@ -274,7 +274,7 @@
     {
       "id": "repair_string_one_based_index",
       "kind": "repair",
-      "diagnostic": "Runtime Error: String index 5 out of bounds for UnicodeString length 5.",
+      "diagnostic": "[ARR-003] text index 5 is out of bounds: valid indices are 0..4.",
       "broken_source": "fn main() -> Void {\n    let word: Text = \"lumen\";\n    fx {\n        loop i in 1..length(word) + 1 {\n            println(word[i]);\n        }\n    }\n    ret;\n}\n",
       "fixed_source": "fn main() -> Void {\n    let word: Text = \"lumen\";\n    fx {\n        loop i in 0..length(word) {\n            println(word[i]);\n        }\n    }\n    ret;\n}\n",
       "expected_stdout": "l\nu\nm\ne\nn\n"
