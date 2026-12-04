@@ -1,0 +1,12 @@
+// The `if` body's `}` is missing, and line 7 is indented back to the `if`'s level: the
+// writer went by indentation. The hint names the line the `}` belongs above (a model
+// tester's rounds 404 to 429, Python habits).
+fn grade(g: Int) -> Text {
+    if g >= 90 {
+        ret "A";
+    ret "B";
+}
+
+fn main() -> Void {
+    fx { println(grade(80)); }
+}

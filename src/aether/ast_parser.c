@@ -93,6 +93,54 @@ static PSCAL_THREAD_LOCAL int g_aetherOpenBlockDepth = 0;
 static PSCAL_THREAD_LOCAL int g_aetherMarginFnLine = 0;
 static PSCAL_THREAD_LOCAL char g_aetherMarginFnName[48];
 
+/* The first indentation slip in the current top-level function: a statement on
+ * line `slipLine` indented back to (or past) the line that opened a block, on
+ * line `slipOpenLine`, after that block's body had been indented deeper; and
+ * the line of the `}` that did close the block (0 while it is open). A writer
+ * who left out `}` and went by indentation, as in Python, meant the block to
+ * end above `slipLine` (a model tester's rounds 404 to 429). */
+static PSCAL_THREAD_LOCAL int g_aetherSlipLine = 0;
+static PSCAL_THREAD_LOCAL int g_aetherSlipOpenLine = 0;
+static PSCAL_THREAD_LOCAL int g_aetherSlipCloseLine = 0;
+
+/* The column of the first non-blank character of the line holding `at`. */
+static int aetherLineIndent(const char *source, const char *at) {
+    if (!source || !at) return -1;
+    const char *s = at;
+    while (s > source && s[-1] != '\n') s--;
+    int col = 0;
+    while (*s == ' ' || *s == '\t') { col += *s == '\t' ? 4 : 1; s++; }
+    return col;
+}
+
+/* Whether `at` is the first non-blank token of its line, and its column. */
+static int aetherTokenStartsLine(const char *source, const char *at) {
+    if (!source || !at) return -1;
+    const char *s = at;
+    while (s > source && (s[-1] == ' ' || s[-1] == '\t')) s--;
+    if (s > source && s[-1] != '\n') return -1;
+    return aetherLineIndent(source, at);
+}
+
+/* " Line 10 is indented back to the level of line 8, yet the block opened
+ * there runs on to line 11: its `}` likely belongs above line 10." or "". */
+static const char *aetherIndentSlipNote(void) {
+    static PSCAL_THREAD_LOCAL char note[240];
+    note[0] = '\0';
+    if (!g_aetherSlipLine || !g_aetherSlipOpenLine) return note;
+    if (g_aetherSlipCloseLine)
+        snprintf(note, sizeof(note),
+                 " Line %d is indented back to the level of line %d, yet the block opened there runs on to the "
+                 "`}` on line %d: its `}` likely belongs above line %d.",
+                 g_aetherSlipLine, g_aetherSlipOpenLine, g_aetherSlipCloseLine, g_aetherSlipLine);
+    else
+        snprintf(note, sizeof(note),
+                 " Line %d is indented back to the level of line %d, whose block is still open: its `}` likely "
+                 "belongs above line %d.",
+                 g_aetherSlipLine, g_aetherSlipOpenLine, g_aetherSlipLine);
+    return note;
+}
+
 /* "lines 1, 3 and 6" (or "line 1") for the blocks parseBlock has open. */
 static int aetherOpenBlocksList(char *buf, size_t n) {
     int depth = g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX ? g_aetherOpenBlockDepth
@@ -7970,16 +8018,18 @@ static AST *parseStatementInner(AetherParser *p) {
         /* A `fn` at the left margin inside blocks still open: the `}`s above it
          * are missing, and "declare it beside this one" sent a model round in
          * a loop (a model tester's round 419). */
-        char marginHint[480];
+        char marginHint[720];
         if (g_aetherOpenBlockDepth > 0 && p->current.start &&
             (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
             char lines[240];
             int depth = aetherOpenBlocksList(lines, sizeof(lines));
-            snprintf(marginHint, sizeof(marginHint),
+            int n = snprintf(marginHint, sizeof(marginHint),
                      "it starts at the left margin, so a `}` is likely missing above it: the %s opened "
                      "at %s %s still open there; close %s with `}` first.",
                      depth == 1 ? "block" : "blocks", lines, depth == 1 ? "is" : "are",
                      depth == 1 ? "it" : "them");
+            if (n > 0 && (size_t)n < sizeof(marginHint))
+                snprintf(marginHint + n, sizeof(marginHint) - (size_t)n, "%s", aetherIndentSlipNote());
             hint = marginHint;
         }
         /* It was printed twice, once per parse of the nested body (round 419). */
@@ -8085,7 +8135,7 @@ static AST *parseStatementInner(AetherParser *p) {
                 /* A `def` at the left margin inside blocks still open: the
                  * `}`s above it are missing, and once it is a `fn` it would be
                  * a nested one (a model tester's round 414). */
-                char hint[480];
+                char hint[720];
                 const char *useHint = fk->hint;
                 bool declWord = strcmp(fk->word, "def") == 0 || strcmp(fk->word, "func") == 0 ||
                                 strcmp(fk->word, "function") == 0 || strcmp(fk->word, "fun") == 0;
@@ -8093,10 +8143,12 @@ static AST *parseStatementInner(AetherParser *p) {
                     (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
                     char lines[240];
                     int depth = aetherOpenBlocksList(lines, sizeof(lines));
-                    snprintf(hint, sizeof(hint),
+                    int n = snprintf(hint, sizeof(hint),
                              "%s Above it, the %s opened at %s %s still open: close %s with `}` first.",
                              fk->hint, depth == 1 ? "block" : "blocks", lines,
                              depth == 1 ? "is" : "are", depth == 1 ? "it" : "them");
+                    if (n > 0 && (size_t)n < sizeof(hint))
+                        snprintf(hint + n, sizeof(hint) - (size_t)n, "%s", aetherIndentSlipNote());
                     useHint = hint;
                 }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
@@ -8187,13 +8239,28 @@ AST *parseBlock(AetherParser *p) {
     g_aetherNextBlockIsIfBody = false;
     if (p->current.type != REA_TOKEN_LEFT_BRACE) return NULL;
     int openLine = p->current.line;
+    int openIndent = aetherLineIndent(p->lexer.source, p->current.start);
+    int bodyIndent = -1;
     aetherAdvance(p); /* consume '{' */
-    if (g_aetherOpenBlockDepth == 0) g_aetherMarginFnLine = 0;
+    if (g_aetherOpenBlockDepth == 0) {
+        g_aetherMarginFnLine = 0;
+        g_aetherSlipLine = g_aetherSlipOpenLine = g_aetherSlipCloseLine = 0;
+    }
     if (g_aetherOpenBlockDepth >= 0 && g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX)
         g_aetherOpenBlockLines[g_aetherOpenBlockDepth] = openLine;
     g_aetherOpenBlockDepth++;
     AST *block = newASTNode(AST_COMPOUND, NULL);
     while (p->current.type != REA_TOKEN_RIGHT_BRACE && p->current.type != REA_TOKEN_EOF) {
+        int col = aetherTokenStartsLine(p->lexer.source, p->current.start);
+        if (col >= 0 && p->current.line > openLine) {
+            if (bodyIndent < 0)
+                bodyIndent = col;
+            else if (!g_aetherSlipLine && openIndent >= 0 && bodyIndent > openIndent && col <= openIndent) {
+                g_aetherSlipLine = p->current.line;
+                g_aetherSlipOpenLine = openLine;
+                g_aetherSlipCloseLine = 0;
+            }
+        }
         if (!g_aetherMarginFnLine && isAetherKeyword(&p->current, "fn") && p->current.start &&
             (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
             ReaToken nameTok = aetherPeekToken(p);
@@ -8247,12 +8314,14 @@ AST *parseBlock(AetherParser *p) {
         addChild(block, stmt);
     }
     if (p->current.type == REA_TOKEN_RIGHT_BRACE) {
+        if (g_aetherSlipOpenLine == openLine && g_aetherSlipLine && !g_aetherSlipCloseLine)
+            g_aetherSlipCloseLine = p->current.line;
         aetherAdvance(p);
     } else if (!p->hadError) {
         char msg[96];
         snprintf(msg, sizeof(msg), "expected '}' to close block (opened at line %d).", openLine);
         /* Several blocks open, or a left-margin `fn` inside them: say where. */
-        char hint[400];
+        char hint[720];
         char lines[240];
         hint[0] = '\0';
         int depth = aetherOpenBlocksList(lines, sizeof(lines));
@@ -8267,6 +8336,11 @@ AST *parseBlock(AetherParser *p) {
             snprintf(hint, sizeof(hint),
                      "`fn %s` on line %d starts at the left margin inside this block: its `}` belongs above it.",
                      g_aetherMarginFnName, g_aetherMarginFnLine);
+        }
+        const char *slip = aetherIndentSlipNote();
+        if (*slip) {
+            size_t used = strlen(hint);
+            snprintf(hint + used, sizeof(hint) - used, "%s", used ? slip : slip + 1);
         }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                              hint[0] ? hint : NULL);
@@ -9572,14 +9646,19 @@ static AST *parseFnDecl(AetherParser *p) {
         /* Where the body ends: a model added `ret marks;` beside a `ret` inside
          * an `if` whose `}` it never saw, and met the same message again (a
          * model tester's round 422; the body ran on past the next function). */
-        char flowHint[560];
+        char flowHint[900];
         int n = snprintf(flowHint, sizeof(flowHint), "%s",
                          "every path must end in `ret value;` -- an `if` with no `else`, or a loop that can finish, falls through to the closing `}`: add a final `ret`, or declare the function `-> Void` if it only performs side effects.");
         if (bodyEndLine > fnLine && n > 0 && (size_t)n < sizeof(flowHint))
-            snprintf(flowHint + n, sizeof(flowHint) - (size_t)n,
+            n += snprintf(flowHint + n, sizeof(flowHint) - (size_t)n,
                      " The body of `%.60s` runs from line %d to line %d: the final `ret` goes just above "
                      "the `}` on line %d, outside every `if` and loop.",
                      nameTok && nameTok->value ? nameTok->value : "fn", fnLine, bodyEndLine, bodyEndLine);
+        /* A body whose indentation and braces disagree: the `}` the writer
+         * left out is the likelier fix than another `ret` (rounds 421 to 429). */
+        if (g_aetherSlipLine >= fnLine && g_aetherSlipLine <= bodyEndLine && n > 0 &&
+            (size_t)n < sizeof(flowHint))
+            snprintf(flowHint + n, sizeof(flowHint) - (size_t)n, "%s", aetherIndentSlipNote());
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
                              "non-Void functions have a fallthrough path with no return value.", flowHint);
         p->hadError = true;

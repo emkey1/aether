@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-18
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Where indentation and braces disagree, the brace hints say so. When a statement is indented back to (or past) the line that opened a
+  block whose body was indented deeper, the first such line is kept, and the hints of "expected '}' to close block", FLOW-001, and a
+  `def` or `fn` at the left margin inside open blocks add: "Line 8 is indented back to the level of line 6, yet the block opened there
+  runs on to the `}` on line 13: its `}` likely belongs above line 8." (or "..., whose block is still open: ..."). A writer with Python
+  habits leaves out `}` and goes by indentation; the messages had named only the braces, and a model test series ran sixteen rounds
+  on one missing `}` (a model tester's rounds 404 to 429; `tests/fx/diag/indent_slip_missing_brace_fail`; among the failing fixtures
+  only the six about missing braces get the note).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-17`.
+
 ## 2026-12-04-17
 
 The front end, on `1.11-dev`; not a release. Messages only.

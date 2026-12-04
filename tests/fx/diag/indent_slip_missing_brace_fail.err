@@ -1,0 +1,1 @@
+Line 7 is indented back to the level of line 5, yet the block opened there runs on to the `}` on line 8: its `}` likely belongs above line 7.

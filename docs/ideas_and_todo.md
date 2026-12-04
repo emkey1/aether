@@ -7727,3 +7727,15 @@ On release `1.1`. `let` with a type for `marks`, `m`, `total`, `mean` and `best`
 ## The same tester's four hundred and twenty-eighth round — 2026-12-04
 
 On release `1.1`. The three `marks.get(k, 0)` made `get(marks, k, 0)`. The pasted answer is the build's for the intended file (round 425's layout; checked in the tool's sandbox with its binary): SCOPE-001 on line 28, "identifier 'report' not in scope.", no hint. The source block shown is round 422's layout again (that file gives FLOW-001); the third such slip of the shown source while the run itself was right. On -17 the same line's hint names `grades_to_marks` and line 13. No new finding.
+
+## The same tester's four hundred and twenty-ninth round — 2026-12-04
+
+On release `1.1`, the model mending by -17's hint (a `}` above `fn report`). The pasted answer is the build's (checked in the tool's sandbox with its binary, for the layout shown and for round 425's alike): FLOW-001 on line 1. The added `}` closed the `else if` body, not the function. On -17 the same line's hint adds "The body of `grades_to_marks` runs from line 1 to line 26 ...". No new finding.
+
+## The same tester's four hundred and thirtieth round — 2026-12-04
+
+On release `1.1`. A `ret marks;` added above the fifth `}` after `report`. The paste (SCOPE-001 on line 28 for `report`) is not the build's for the source shown: the tool's sandbox and binary give FLOW-001 on line 1 for that file; the pasted text is round 428's answer. On -18 the same file's FLOW-001 hint ends "Line 8 is indented back to the level of line 6, yet the block opened there runs on to the `}` on line 13: its `}` likely belongs above line 8.", the fix this series has needed since round 407.
+
+## The same tester's four hundred and thirty-first round — 2026-12-04
+
+On release `1.1`, the model mending by -18's note (the `else if` body's `}` above line 8, the extra `}` and `ret` taken out). The pasted answer is the build's (checked in the tool's sandbox with its binary): the program runs and prints `grades 5 mean 81.4 best 95 marks {"C": 5}`, a wrong answer. The tester blamed the `if` chain; the cause is `for g in 0..len(grades)`, which makes `g` an index (0 to 4) where the code compares grades. The model wrote it in round 406, told by 1.1's loop message that the range was the fault; with `for g in grades` the program prints `{"A": 2, "B": 1, "C": 2}`. That is the harm the tester foresaw in round 406, and the reason for -10's message ("expected '{' to open the loop body, not ':'", with `loop g in grades { ... }`). The Python-habits series (rounds 404 to 431) ends here: on 1.1 the messages took twenty-eight rounds and left a wrong program; ten of its weak messages are mended on `main` (-10 to -18).
