@@ -10,8 +10,9 @@ Each program is run as the dataset builder runs it
 (aether_specialization_build_dataset.run_aether: `sample.aether` in a fresh
 directory with its support files) and classed per build:
 
-  program  ok | stdout_differs | fails | timeout   (against the stored or expected stdout and exit)
-  compile  ok | fails                               (module candidates with no expected stdout: --no-run)
+  program  ok | ok_warns | stdout_differs | fails | timeout
+           (against the stored or expected stdout and exit; ok_warns: right, but with a warning)
+  compile  ok | ok_warns | fails                    (module candidates with no expected stdout: --no-run)
   broken   diag_same | diag_text_changed | diag_code_changed | broken_now_runs
            (the broken half of a repair pair against the diagnostic its prompt shows;
             a dataset record must match exactly, a seed pair's pinned line must appear)
@@ -33,6 +34,7 @@ import re
 import sys
 
 CODE_RE = re.compile(r"\[([A-Z]+-\d{3})\]")
+WARN_RE = re.compile(r": warning: ")
 DEFAULT_REPO = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -132,10 +134,10 @@ def classify(role, expect, run):
     if role == "missing":
         return "missing"
     if role == "compile":
-        return "ok" if run["returncode"] == 0 else "fails"
+        return ("ok_warns" if WARN_RE.search(run["stderr"]) else "ok") if run["returncode"] == 0 else "fails"
     if role == "program":
         if run["returncode"] == expect["returncode"] and run["stdout"] == expect["stdout"]:
-            return "ok"
+            return "ok_warns" if WARN_RE.search(run["stderr"]) else "ok"
         if run["returncode"] == 124:
             return "timeout"
         if run["returncode"] != 0:
@@ -168,7 +170,7 @@ def main():
     bins = []
     for spec in args.bin:
         name, path = spec.split("=", 1)
-        bins.append((name, pathlib.Path(path).expanduser()))
+        bins.append((name, pathlib.Path(path).expanduser().resolve()))
     plan = Plan(bd, tr / "fixtures")
     if args.only != "sources":
         plan_datasets(plan, tr)

@@ -11187,7 +11187,7 @@
     {
       "source_path": "/tmp/aether_batch7_examples/22_armstrong_number.aether",
       "repo_path": "training/corpus_candidates/22_armstrong_number.aether",
-      "sha256": "afd6d044985b60e370795683600c37f4e4099144e652aabc647e4ee1804174c6",
+      "sha256": "4ff5e84d81baf9ca0ffe69f1e16f590627701cb7aab78fea8dc44c75028c70cb",
       "stdout": "153 is armstrong: true\n",
       "metadata": {
         "canonical": true,

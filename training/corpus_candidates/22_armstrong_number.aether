@@ -4,7 +4,7 @@ fn is_armstrong(n: Int) -> Bool {
     let sum: Int = 0;
     loop i in 0..string_len(num_str) {
         let digit: Int = parse_int(num_str[i..i + 1]);
-        sum = sum + pow(digit, power);
+        sum = sum + int(pow(digit, power));
     }
     ret sum == n;
 }
