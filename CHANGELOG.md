@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-12
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- "expected '}' to close block (opened at line N)" at the end of a file gains a hint when more than one block is open, listing them
+  ("3 blocks are still open at the end: lines 3, 5 and 8."), and when a `fn` at the left margin was parsed inside them, naming it as
+  where the `}`s belong; it named only the innermost block, and a Python writer's next `fn` became a nested one (a model tester's round
+  413; `tests/fx/diag/unclosed_blocks_margin_fn_fail`, `unclosed_block_margin_fn_fail`). The message itself is as it was.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-11`.
+
 ## 2026-12-04-11
 
 The front end, on `1.11-dev`; not a release. Messages only.

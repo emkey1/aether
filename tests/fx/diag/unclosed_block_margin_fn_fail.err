@@ -1,0 +1,2 @@
+expected '}' to close block (opened at line 2)
+`fn main` on line 4 starts at the left margin inside this block: its `}` belongs above it.

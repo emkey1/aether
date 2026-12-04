@@ -1,0 +1,22 @@
+// A Python writer's file with three bodies left open: "expected '}' to close block" named only
+// the innermost, and `fn report` at the left margin was parsed inside them (a model tester's round 413).
+fn grades_to_marks(grades: Int[]) -> Map[Text, Int] {
+    let marks: Map[Text, Int] = {};
+    loop g in grades {
+        if g >= 90 {
+            marks["A"] = get(marks, "A", 0) + 1;
+        } else if g >= 75 {
+            marks["B"] = get(marks, "B", 0) + 1;
+        if g < 75 {
+            marks["C"] = get(marks, "C", 0) + 1;
+    ret marks;
+}
+
+fn report(grades: Int[]) -> Void {
+    let m: Map[Text, Int] = grades_to_marks(grades);
+    fx { println(length(m)); }
+}
+
+fn main() -> Void {
+    report([95, 82, 73, 91, 66]);
+}

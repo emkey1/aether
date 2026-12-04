@@ -1,0 +1,3 @@
+expected '}' to close block (opened at line 8)
+3 blocks are still open at the end: lines 3, 5 and 8.
+`fn report` on line 15 starts at the left margin inside them: their `}`s belong above it.

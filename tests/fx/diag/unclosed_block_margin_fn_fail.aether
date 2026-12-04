@@ -1,0 +1,6 @@
+// One body left open, and the next `fn` starts at the left margin inside it (round 413's shape).
+fn helper() -> Int {
+    let x: Int = 1;
+fn main() -> Void {
+    fx { println(1); }
+}

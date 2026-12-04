@@ -7657,3 +7657,21 @@ On release `1.1`. Line 6 made `} else if g >= 75:`. The paste (line 7, "'else' i
 ## The same tester's four hundred and eleventh round — 2026-12-04
 
 On release `1.1`. Line 6 made `} else if g >= 75 {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "unexpected token in block; expected a statement.", hint "this `else` has no `if` before it ...", for `else:` inside the open `else if` body. The same finding as round 409, at an `else if` body; the -11 change covers it (the dev build says "close the `if` body with `}` before the `else`: `} else { ... }`").
+
+## The same tester's four hundred and twelfth round — 2026-12-04
+
+On release `1.1`. Told by 1.1's hint that its `else` had no `if`, the hurried model made line 8 `if g < 75:`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "expected '{' after the if condition.", hint `if c { ... }`. The tester's note shows the cost of the old `else` hint once more: the chain `if / else if / else` became `if / else if / if`, right only because the conditions are complements. The -11 hint (`} else { ... }`, on `main` as 0453547) keeps the `else`. No new finding.
+
+## The same tester's four hundred and thirteenth round — 2026-12-04
+
+On release `1.1`. Line 8's `:` made `{`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 10, "'return' is not Aether syntax.", hint `ret value;`. No finding. Three bodies (`else if`, `if`, the loop) are still open; no message has spoken of a missing `}` yet.
+
+Checking ahead of round 414 (`ret marks`) found a finding: with three bodies still open, the file's next `def` is reported as such on line 13, and once it is a `fn` the end of the file says only "expected '}' to close block (opened at line 6)", the innermost; the `fn`s below were parsed as nested functions inside the open bodies. On `main` (2026-12-04-12) that message's hint lists every open block and names a left-margin `fn` inside them as where the `}`s belong.
+
+## The same tester's four hundred and fourteenth round — 2026-12-04
+
+On release `1.1`. `return marks` made `ret marks`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 13, "'def' is not Aether syntax.", hint `fn name(arg: Type) -> ReturnType { ... }`. Three blocks are open at that line (lines 1, 3 and 6; line 11's `}` closes the second `if`), and the message does not say so; the -12 hint says it at the end of the file. A next step: say it at a left-margin `def`/`fn` inside open blocks, where the model is.
+
+## The same tester's four hundred and fifteenth round — 2026-12-04
+
+On release `1.1`. `def report(grades):` made `fn report(grades: Int[]) -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 16, "expected '<low>..<high>' in loop range.", for `for i in range(len(grades)):`. Checking it on the dev build found a fault in -10's own hint: it quotes the collection back, `loop i in range(length(grades)) { ... }`, and Aether has no `range()`. To fix in -13: a `range(...)` collection gets `loop i in 0..n { ... }`.

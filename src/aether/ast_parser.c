@@ -83,6 +83,15 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
  * parseBlock, which reads and clears it: an `else` inside that body means the
  * body's `}` is missing, not a second `else`. */
 static PSCAL_THREAD_LOCAL bool g_aetherNextBlockIsIfBody = false;
+/* The lines of the blocks parseBlock has open, outermost first, and the first
+ * `fn` found at the left margin inside them: for "expected '}' to close block"
+ * at the end of the file, which named only the innermost one while a Python
+ * writer's whole file sat inside three (a model tester's round 413). */
+#define AETHER_OPEN_BLOCKS_MAX 32
+static PSCAL_THREAD_LOCAL int g_aetherOpenBlockLines[AETHER_OPEN_BLOCKS_MAX];
+static PSCAL_THREAD_LOCAL int g_aetherOpenBlockDepth = 0;
+static PSCAL_THREAD_LOCAL int g_aetherMarginFnLine = 0;
+static PSCAL_THREAD_LOCAL char g_aetherMarginFnName[48];
 
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
 /* `t.0` on a variable whose tuple type came from another module lowers to a
@@ -8111,8 +8120,19 @@ AST *parseBlock(AetherParser *p) {
     if (p->current.type != REA_TOKEN_LEFT_BRACE) return NULL;
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '{' */
+    if (g_aetherOpenBlockDepth == 0) g_aetherMarginFnLine = 0;
+    if (g_aetherOpenBlockDepth >= 0 && g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX)
+        g_aetherOpenBlockLines[g_aetherOpenBlockDepth] = openLine;
+    g_aetherOpenBlockDepth++;
     AST *block = newASTNode(AST_COMPOUND, NULL);
     while (p->current.type != REA_TOKEN_RIGHT_BRACE && p->current.type != REA_TOKEN_EOF) {
+        if (!g_aetherMarginFnLine && isAetherKeyword(&p->current, "fn") && p->current.start &&
+            (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
+            ReaToken nameTok = aetherPeekToken(p);
+            g_aetherMarginFnLine = p->current.line;
+            snprintf(g_aetherMarginFnName, sizeof(g_aetherMarginFnName), "%.*s",
+                     nameTok.length > 40 ? 40 : (int)nameTok.length, nameTok.start ? nameTok.start : "");
+        }
         AST *stmt = parseStatement(p);
         if (!stmt) {
             /* A NULL statement with no reported error means the parser stalled
@@ -8163,9 +8183,33 @@ AST *parseBlock(AetherParser *p) {
     } else if (!p->hadError) {
         char msg[96];
         snprintf(msg, sizeof(msg), "expected '}' to close block (opened at line %d).", openLine);
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg, NULL);
+        /* Several blocks open, or a left-margin `fn` inside them: say where. */
+        char hint[400];
+        hint[0] = '\0';
+        int depth = g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX ? g_aetherOpenBlockDepth
+                                                                    : AETHER_OPEN_BLOCKS_MAX;
+        if (depth > 1) {
+            size_t used = (size_t)snprintf(hint, sizeof(hint), "%d blocks are still open at the end: lines ", depth);
+            for (int i = 0; i < depth && used < sizeof(hint); i++)
+                used += (size_t)snprintf(hint + used, sizeof(hint) - used, "%s%d",
+                                         i == 0 ? "" : (i == depth - 1 ? " and " : ", "),
+                                         g_aetherOpenBlockLines[i]);
+            if (used < sizeof(hint))
+                used += (size_t)snprintf(hint + used, sizeof(hint) - used, ".");
+            if (g_aetherMarginFnLine && used < sizeof(hint))
+                snprintf(hint + used, sizeof(hint) - used,
+                         " `fn %s` on line %d starts at the left margin inside them: their `}`s belong above it.",
+                         g_aetherMarginFnName, g_aetherMarginFnLine);
+        } else if (g_aetherMarginFnLine) {
+            snprintf(hint, sizeof(hint),
+                     "`fn %s` on line %d starts at the left margin inside this block: its `}` belongs above it.",
+                     g_aetherMarginFnName, g_aetherMarginFnLine);
+        }
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
+                             hint[0] ? hint : NULL);
         p->hadError = true;
     }
+    if (g_aetherOpenBlockDepth > 0) g_aetherOpenBlockDepth--;
     return block;
 }
 
