@@ -1,0 +1,11 @@
+fn parse(line: Text) -> (Int, Bool) {
+    let (n, ok) = try_parse_int(line);
+    if !ok { ret (0, false); }
+    ret (n, nil);
+}
+fn count() -> Int { ret nil; }
+fn main() -> Void {
+    let (a, b) = parse("12");
+    let t: Text = nil;
+    fx { println(a, b, count(), t); }
+}

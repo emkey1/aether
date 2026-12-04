@@ -1711,6 +1711,18 @@ static const char *scalarConversionAdvice(AetherTypeKind want, AetherTypeKind ha
                                         "decimals, or fix the declaration." },
         { AETHER_T_TEXT, AETHER_T_BOOL, "Write `if b { \"true\" } else { \"false\" }`, or fix the "
                                         "declaration." },
+        /* Go's `ret (n, nil)` in a function declared `-> (Int, Bool)` (a model
+         * tester's Go series, checked ahead of round 481): nil is for a
+         * record, a list or a handle only. */
+        { AETHER_T_BOOL, AETHER_T_NIL, "A Bool is never nil: write `true` or `false` (in a result "
+                                       "like `try_parse_int`'s `(Int, Bool)`, `true` says the value "
+                                       "is good), or fix the declaration." },
+        { AETHER_T_INT, AETHER_T_NIL, "An Int is never nil: write a number, such as `0`, or fix the "
+                                      "declaration." },
+        { AETHER_T_REAL, AETHER_T_NIL, "A Real is never nil: write a number, such as `0.0`, or fix "
+                                       "the declaration." },
+        { AETHER_T_TEXT, AETHER_T_NIL, "A Text is never nil: write `\"\"` for none, or fix the "
+                                       "declaration." },
     };
     for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
         if (rows[i].want == want && rows[i].have == have) return rows[i].advice;

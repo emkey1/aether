@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-35
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `ret (n, nil)` in a function declared `-> (Int, Bool)`: TYPE-001 "this tuple slot is Bool, but this value is nil." ended "Use a
+  value of the declared type, or fix the declaration."; for nil where a Bool, Int, Real or Text belongs it names the value to write:
+  "A Bool is never nil: write `true` or `false` (in a result like `try_parse_int`'s `(Int, Bool)`, `true` says the value is good), or
+  fix the declaration.", and `0`, `0.0` or `""` for the others (a model tester's Go series, checked ahead of round 481;
+  `tests/fx/diag/go_return_nil_bool_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-34`.
+
 ## 2026-12-04-34
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,3 @@
+A Bool is never nil: write `true` or `false`
+An Int is never nil: write a number, such as `0`
+A Text is never nil: write `""` for none
