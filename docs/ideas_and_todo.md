@@ -7873,3 +7873,15 @@ On the dev build 2026-12-04-27. `n, err := strconv.Atoi(line)` made `let (n, err
 ## The same tester's four hundred and sixty-fourth round — 2026-12-04
 
 On the dev build 2026-12-04-27. `strconv.Atoi(line)` made `try_parse_int(line)` inside `let (n, err) = ...`, as round 463's real message offered. The pasted answer is the build's (checked in the tool's sandbox with its binary; the tester caught a one-word slip in a first copy and pasted again): SYN-001 on line 3, "'return' is not Aether syntax." The finding is the open owner decision on `nil`: `err` is now the Bool from `try_parse_int`, and `err != nil` on a Bool is always true, so Go's `if err != nil { ... }` takes the error path for every line, good or bad (checked: `let (n, err) = try_parse_int("x"); if err != nil { ... }` runs the branch, and so it does for `"12"`). Nothing reports it; it waits for the owner's call on comparing a scalar with `nil`.
+
+## The same tester's four hundred and sixty-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-27. The two `return`s made `ret 0, err` and `ret n, nil`, as the `return` hint ("write `ret value;`") allowed. The pasted answer is the build's (checked in the tool's sandbox with its binary): TUP-001 on line 3, "a tuple-return function must return a tuple literal `(...)`, a call to a function returning (int, error), or a variable holding one.", hint "return a tuple literal built from the parts: `ret (a, b);`". Two calls where one would do: 2026-12-04-29 (checked ahead of this round) says "`ret (0, err);`" at the `return` itself. The hint here could quote the parts too (`ret (0, err);` rather than `ret (a, b);`); noted for a later batch.
+
+## The same tester's four hundred and sixty-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-28. The two `ret`s made `ret (0, err);` and `ret (n, nil);`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "'func' is not Aether syntax." The tester's note: for `func main() {` the general hint leaves `-> ReturnType` to guess; 2026-12-04-30 says "this one is `fn main() -> Void { ... }`".
+
+## The same tester's four hundred and sixty-seventh round — 2026-12-04
+
+On the dev build 2026-12-04-28. `func main()` made `fn main() {`, the general `func` hint leaving the return type to guess. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "functions must declare an explicit return type.", hint "write `fn name(args) -> Void { ... }` ...". The detour round 466 named; 2026-12-04-30's `fn main() -> Void { ... }` hint removes it. No new finding.

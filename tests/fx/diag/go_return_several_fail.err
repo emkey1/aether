@@ -1,0 +1,2 @@
+'return' is not Aether syntax.
+`ret (length(s), s);`

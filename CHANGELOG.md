@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-29
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `return 0, err` (Go, Python): the hint "write `ret value;`" did not say that several values go back as one tuple; when the
+  returned values hold a comma at the top level it reads "Aether returns with `ret`, and several values as one tuple: `ret (0,
+  err);`, in a function declared `-> (A, B)`" (checked ahead of a model tester's round 465;
+  `tests/fx/diag/go_return_several_fail`).
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-28`.
+
 ## 2026-12-04-28
 
 The front end, on `1.11-dev`; not a release. Messages only.

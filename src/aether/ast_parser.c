@@ -8474,6 +8474,30 @@ static AST *parseStatementInner(AetherParser *p) {
                         useHint = hint;
                     }
                 }
+                /* `return 0, err` (Go, Python): several values, which Aether
+                 * returns as one tuple (a model tester's Go series, checked
+                 * ahead of round 464). */
+                if (strcmp(fk->word, "return") == 0 && p->current.start) {
+                    const char *a = p->current.start + p->current.length, *c;
+                    while (*a == ' ' || *a == '\t') a++;
+                    int depth = 0, commas = 0;
+                    for (c = a; *c && *c != '\n' && c - a < 120; c++) {
+                        if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; if (*c != '"') break; continue; }
+                        if (*c == '(' || *c == '[' || *c == '{') depth++;
+                        else if ((*c == ')' || *c == ']') && depth > 0) depth--;
+                        else if (*c == '}' && depth == 0) break;
+                        else if (*c == '}') depth--;
+                        else if (*c == ';' && depth == 0) break;
+                        else if (*c == ',' && depth == 0) commas++;
+                    }
+                    const char *e = c;
+                    while (e > a && (e[-1] == ' ' || e[-1] == '\t')) e--;
+                    if (commas > 0 && e > a && e - a < 100) {
+                        snprintf(hint, sizeof(hint), "Aether returns with `ret`, and several values as one tuple: "
+                                 "`ret (%.*s);`, in a function declared `-> (A, B)`.", (int)(e - a), a);
+                        useHint = hint;
+                    }
+                }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                                      detail, useHint);
                 p->foreignReportedAt = p->current.start;
