@@ -1811,7 +1811,7 @@ if ! grep -q "Aether function parser error: functions must declare an explicit r
     cat $OUT/aether_function_missing_return_type_fail.out >&2
     exit 1
 fi
-if ! grep -q "hint: write \`fn name(args) -> Void { ... }\` or replace \`Void\` with the actual return type." $OUT/aether_function_missing_return_type_fail.out; then
+if ! grep -q "hint: write \`fn helper(...) -> Void { ... }\`, or replace \`Void\` with the type it returns." $OUT/aether_function_missing_return_type_fail.out; then
     echo "missing function return type rewrite failure hint" >&2
     cat $OUT/aether_function_missing_return_type_fail.out >&2
     exit 1

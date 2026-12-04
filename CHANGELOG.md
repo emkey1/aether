@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-37
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `fmt.Println("best:", name, "avg:", avg)`: the FX-001 hint said to pass the values as separate arguments, and Aether's `println`,
+  which puts no space between them, printed `best:avg:0.0`; the hint adds "it puts no space between them, so write the spaces into
+  the text: `println("best: ", name, " avg: ", avg)`." (a model tester's round 483; `tests/fx/diag/go_println_spaces_fail`).
+- Rust's `Vec<i32>`: the hint wrote `i32[]`, a type Aether does not have; the element is written in Aether's words, `Int[]`, `Text[]`,
+  `Real[]`, and `Vec<&str>` is read past its `&` (`tests/fx/diag/rust_vec_type_fail`). Rust's `u8` to `u64`, `i8`, `i16`, `isize` and
+  `f32` join the other languages' type names the hints translate.
+- Rust's `fn main() {`: "functions must declare an explicit return type." had the hint "write `fn name(args) -> Void { ... }`"; it
+  names the function, "write `fn main() -> Void { ... }`: every function names its return type, `Void` when it returns nothing." (a
+  model tester's round 484; `tests/fx/diag/rust_fn_main_no_return_fail`).
+- Rust's macros, `vec![...]`, `println!(...)`, `format!(...)`, were each "missing operator or `=` between `vec` and `!`?"; the message
+  is "`vec!` is a Rust macro, and Aether has no macros.", with the line's own list in brackets alone (less `.to_string()`), the
+  `println` call with the values between the texts (`{:.2}` as `format_float(v, 2)`), or the Text joined with `+`; `panic!` and
+  `assert!` stop with `halt(1)` (a model tester's round 486; `tests/fx/diag/rust_vec_macro_fail`, `rust_println_macro_fail`,
+  `rust_format_macro_fail`).
+- Rust's `struct Player { name: String, score: i32 }`: "'struct' is not Aether syntax." had the general shape, "records are `type
+  Name { field: Type; }`"; the hint writes this record, "a record is declared `type Player { name: Text; score: Int; }` and made
+  with `new Player { name: ..., score: ... }`" (checked ahead of the model tester's round 487;
+  `tests/fx/diag/rust_struct_in_main_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-36`.
+
 ## 2026-12-04-36
 
 rea and the front end, on `1.11-dev`; not a release. Messages only.

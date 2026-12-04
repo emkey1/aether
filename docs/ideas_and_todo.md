@@ -7960,3 +7960,11 @@ On the dev build 2026-12-04-35. After the new TYPE-001 hint ("A Bool is never ni
 ## The same tester's four hundred and eighty-fourth round — 2026-12-04
 
 On the dev build 2026-12-04-35. A new series: a short program the way a hurried model with Rust habits would write it (`fn main() {`, `Vec<String>` and `vec![...]`, a `struct` inside `main`, `let mut`, `Option`, `for (i, x) in lines.iter().enumerate()`, `match` on `parse::<i32>()`, `println!("{} {}", ...)`, `as f64`). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "functions must declare an explicit return type.", hint "write `fn name(args) -> Void { ... }` ...". Checked ahead: `Vec<i32>` is told "write `i32[]`", a type Aether does not have (`Vec<String>` gets `String[]`, which Aether accepts). 2026-12-04-37 writes the element in Aether's words (`Int[]`, `Text[]`, `Real[]`), and names `main` in the return-type hint.
+
+## The same tester's four hundred and eighty-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-35. `fn main() {` made `fn main() -> Void {`. The paste (TYPE-002 "unknown type 'Vec'" whose text says `String[]` and whose hint says to declare a record `Vec`, and the finding that the two disagree) is not the build's: the build gives SYN-001 on line 2, "the type of a list is the type of its values and then `[]`.", hint "write `String[]`." (checked with the build's binary; the tool had moved to 2026-12-04-36 by then, which says the same). Aether accepts `String` as a spelling of `Text`, against the tester's note. No finding beyond 2026-12-04-37's `Int[]` for `Vec<i32>`.
+
+## The same tester's four hundred and eighty-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-36. `Vec<String>` made `String[]`. The paste ("'vec!' is not Aether syntax." with a hint to write the list in brackets) is not the build's: the build gives SYN-001 on line 2, "missing operator or `=` between `vec` and `!`?", with the generic hint that two expressions on one line need an operator or a `;` (checked with the tool's binary). The tester's wording is the better one: 2026-12-04-37 says "`vec!` is a Rust macro, and Aether has no macros." and writes the line's list in brackets alone, and does the same for `println!` (the values between the texts) and `format!` (joined with `+`).

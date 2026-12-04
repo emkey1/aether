@@ -1,0 +1,4 @@
+`vec!` is a Rust macro
+a list is written in brackets alone: `["ann:12", "bob:7"]`.
+!missing operator
+!to_string

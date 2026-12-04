@@ -1,0 +1,8 @@
+// Go's `fmt.Println("best:", name, "avg:", avg)`: the hint said to pass the values as separate
+// arguments, and Aether's println, which puts no space between them, printed `best:avg:0.0`
+// (a model tester's round 483).
+fn main() -> Void {
+    let name = "cy";
+    let avg = 11.5;
+    fmt.Println("best:", name, "avg:", avg);
+}

@@ -1,0 +1,6 @@
+// Rust's `vec![...]`: "missing operator or `=` between `vec` and `!`?" until
+// now (a model tester's Rust series, round 486).
+fn main() -> Void {
+    let lines: Text[] = vec!["ann:12".to_string(), "bob:7".into()];
+    fx { println(lines[0]); }
+}

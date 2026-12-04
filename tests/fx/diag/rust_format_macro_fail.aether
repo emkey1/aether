@@ -1,0 +1,7 @@
+// Rust's `format!`: the hint joins the texts and values with `+` (a model
+// tester's Rust series, round 486).
+fn main() -> Void {
+    let name = "ann";
+    let line = format!("{}: {score}", name);
+    fx { println(line); }
+}

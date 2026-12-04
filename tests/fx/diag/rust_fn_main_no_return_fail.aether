@@ -1,0 +1,4 @@
+// Rust's `fn main() {`: the hint named a function called `name` (a model tester's round 484).
+fn main() {
+    fx { println("x"); }
+}

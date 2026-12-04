@@ -1,0 +1,8 @@
+// Rust's `struct` with `name: String, score: i32`: the hint gave the general
+// shape; it writes this record in Aether's words (a model tester's Rust
+// series, checked ahead of round 487).
+fn main() -> Void {
+    struct Player { name: String, score: i32 }
+    let p = Player { name: "ann", score: 12 };
+    fx { println(p.name); }
+}

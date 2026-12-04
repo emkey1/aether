@@ -7490,6 +7490,57 @@ static bool aetherNextContinuesIdentifierStatement(ReaTokenType next) {
     }
 }
 
+/* `struct Player { name: String, score: i32 }` (Rust): the hint writes the
+ * line's own record in Aether's words, `type Player { name: Text; score:
+ * Int; }` (a model tester's Rust series, checked ahead of round 487). `after`
+ * is the source just past the word; false unless every field is `name: Type`
+ * with a type Aether has or a capitalised one of the program's. */
+static bool aetherForeignStructHint(const char *after, char *hint, size_t n) {
+    const char *c = after;
+    while (*c == ' ' || *c == '\t') c++;
+    const char *nm = c;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    int nmLen = (int)(c - nm);
+    if (nmLen <= 0 || nmLen >= 40 || !isupper((unsigned char)nm[0])) return false;
+    while (*c == ' ' || *c == '\t') c++;
+    if (*c != '{') return false;
+    c++;
+    char decl[300], make[300];
+    size_t dl = (size_t)snprintf(decl, sizeof(decl), "type %.*s { ", nmLen, nm);
+    size_t ml = (size_t)snprintf(make, sizeof(make), "new %.*s { ", nmLen, nm);
+    int nf = 0;
+    for (const char *start = c; c - start < 600;) {
+        while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') c++;
+        if (*c == '}') break;
+        if (strncmp(c, "pub ", 4) == 0) c += 4;
+        const char *f = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        int fLen = (int)(c - f);
+        while (*c == ' ' || *c == '\t') c++;
+        if (fLen <= 0 || fLen >= 40 || *c != ':') return false;
+        c++;
+        while (*c == ' ' || *c == '\t') c++;
+        const char *t = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        int tLen = (int)(c - t);
+        if (tLen <= 0 || tLen >= 40) return false;
+        const char *aType = aetherForeignTypeWord(t, tLen);
+        char tBuf[48];
+        if (aType) snprintf(tBuf, sizeof(tBuf), "%s", aType);
+        else if (isupper((unsigned char)t[0])) snprintf(tBuf, sizeof(tBuf), "%.*s", tLen, t);
+        else return false;
+        while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') c++;
+        if (*c == ',' || *c == ';') c++;
+        else if (*c != '}') return false;
+        if (dl < sizeof(decl)) dl += (size_t)snprintf(decl + dl, sizeof(decl) - dl, "%.*s: %s; ", fLen, f, tBuf);
+        if (ml < sizeof(make)) ml += (size_t)snprintf(make + ml, sizeof(make) - ml, "%s%.*s: ...", nf ? ", " : "", fLen, f);
+        nf++;
+    }
+    if (*c != '}' || nf == 0 || dl >= sizeof(decl) - 2 || ml >= sizeof(make) - 2) return false;
+    snprintf(hint, n, "a record is declared `%s}` and made with `%s }`; there is no struct keyword.", decl, make);
+    return true;
+}
+
 /* `switch (x) {`: a call is never followed by `{`, so the word is syntax. */
 static bool aetherWordParenBlock(AetherParser *p) {
     if (aetherPeekTokenAt(p, 1).type != REA_TOKEN_LEFT_PAREN) return false;
@@ -7813,6 +7864,153 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                       "write `if c { ... }` around it.", 0);
     }
     if (aetherCurrentIsStatementWord(p)) return false;
+    /* Rust's macros, each "missing operator or `=` between `vec` and `!`?"
+     * until now (a model tester's Rust series, round 486). */
+    if (p->current.start && p->current.start[0] == '!' && p->current.start[1] != '=' &&
+        p->prevStart && p->prevLength > 0 && p->prevLength < 24 &&
+        p->prevStart + p->prevLength == p->current.start &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
+        const char *open = p->current.start + 1;
+        while (*open == ' ' || *open == '\t') open++;
+        if (*open == '(' || *open == '[' || *open == '{') {
+            /* The bracketed arguments, on this line; `args[]` holds the
+             * top-level commas' pieces. */
+            const char *close = NULL;
+            const char *argStart[16], *argEnd[16];
+            int nargs = 0, depth = 0;
+            bool repeat = false;
+            for (const char *c = open; *c && *c != '\n' && c - open < 400; c++) {
+                if (*c == '"') {
+                    for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+                    if (*c != '"') break;
+                    continue;
+                }
+                if (*c == '(' || *c == '[' || *c == '{') {
+                    if (++depth == 1) { argStart[0] = c + 1; nargs = 1; }
+                } else if (*c == ')' || *c == ']' || *c == '}') {
+                    if (--depth == 0) { if (nargs > 0) argEnd[nargs - 1] = c; close = c; break; }
+                } else if (depth == 1 && (*c == ',' || *c == ';')) {
+                    if (*c == ';') repeat = true;
+                    if (nargs >= 16) { nargs = 0; break; }
+                    argEnd[nargs - 1] = c;
+                    argStart[nargs++] = c + 1;
+                }
+            }
+            if (!close) nargs = 0;
+            for (int i = 0; i < nargs; i++) {
+                while (argStart[i] < argEnd[i] && (*argStart[i] == ' ' || *argStart[i] == '\t')) argStart[i]++;
+                while (argEnd[i] > argStart[i] && (argEnd[i][-1] == ' ' || argEnd[i][-1] == '\t')) argEnd[i]--;
+            }
+            if (nargs == 1 && argStart[0] == argEnd[0]) nargs = 0;
+            char name[24];
+            snprintf(name, sizeof(name), "%.*s", p->prevLength, p->prevStart);
+            char detail[96], hint[480];
+            snprintf(detail, sizeof(detail), "`%s!` is a Rust macro, and Aether has no macros.", name);
+            bool isPrint = strcmp(name, "println") == 0 || strcmp(name, "print") == 0;
+            bool isFormat = strcmp(name, "format") == 0;
+            if (strcmp(name, "vec") == 0) {
+                if (repeat)
+                    snprintf(hint, sizeof(hint), "a list is written in brackets alone, `[1, 2, 3]`; for many copies "
+                             "of one value, start from `[]` and add each in a `loop` with `xs = xs + [v];`.");
+                else if (close && close - open - 1 < 200) {
+                    /* The line's own values, less Rust's `.to_string()` and
+                     * the like, which Aether has no use for. */
+                    static const char *const kDrop[] = { ".to_string()", ".to_owned()", ".into()" };
+                    char items[220];
+                    size_t il = 0;
+                    for (const char *c = open + 1; c < close && il + 1 < sizeof(items);) {
+                        if (*c == '"') {
+                            const char *q = c + 1;
+                            while (q < close && *q != '"') q += (*q == '\\' && q + 1 < close) ? 2 : 1;
+                            if (q < close) q++;
+                            while (c < q && il + 1 < sizeof(items)) items[il++] = *c++;
+                            continue;
+                        }
+                        bool dropped = false;
+                        for (size_t k = 0; k < sizeof(kDrop) / sizeof(kDrop[0]) && !dropped; k++) {
+                            size_t dl = strlen(kDrop[k]);
+                            if ((size_t)(close - c) >= dl && strncmp(c, kDrop[k], dl) == 0) { c += dl; dropped = true; }
+                        }
+                        if (!dropped) items[il++] = *c++;
+                    }
+                    items[il] = '\0';
+                    snprintf(hint, sizeof(hint), "a list is written in brackets alone: `[%s]`.", items);
+                } else
+                    snprintf(hint, sizeof(hint), "a list is written in brackets alone: `[1, 2, 3]`.");
+            } else if (isPrint || isFormat) {
+                /* The format string's texts and the values, interleaved:
+                 * `println!("best: {} avg: {}", a, b)` -> `println("best: ",
+                 * a, " avg: ", b)`, or with `+` for `format!`. */
+                char built[300];
+                size_t bl = 0;
+                bool ok = nargs >= 1 && *argStart[0] == '"' && argEnd[0] - argStart[0] >= 2 && argEnd[0][-1] == '"';
+                int used = 1, pieces = 0;
+                const char *sep = isFormat ? " + " : ", ";
+                built[0] = '\0';
+                if (ok) {
+                    const char *s = argStart[0] + 1, *e = argEnd[0] - 1, *seg = s;
+                    for (const char *c = s; ok && c <= e; c++) {
+                        bool atEnd = c == e;
+                        if (!atEnd && *c == '\\' && c + 1 < e) { c++; continue; }
+                        if (!atEnd && (*c == '{' || *c == '}') && c + 1 < e && c[1] == *c) { ok = false; break; }
+                        if (!atEnd && *c != '{') continue;
+                        if (c > seg) {
+                            int w = snprintf(built + bl, sizeof(built) - bl, "%s\"%.*s\"", pieces ? sep : "", (int)(c - seg), seg);
+                            if (w < 0 || (size_t)w >= sizeof(built) - bl) { ok = false; break; }
+                            bl += (size_t)w; pieces++;
+                        }
+                        if (atEnd) break;
+                        const char *rb = c + 1;
+                        while (rb < e && *rb != '}' && *rb != '{') rb++;
+                        if (rb >= e || *rb != '}') { ok = false; break; }
+                        /* `{}`, `{:...}`, `{name}`, `{name:...}`; `{:.2}` on a
+                         * value becomes `format_float(v, 2)`. */
+                        const char *colon = memchr(c + 1, ':', (size_t)(rb - c - 1));
+                        const char *vs, *ve;
+                        if (colon == c + 1 || rb == c + 1) {
+                            if (used >= nargs) { ok = false; break; }
+                            vs = argStart[used]; ve = argEnd[used]; used++;
+                        } else {
+                            vs = c + 1; ve = colon ? colon : rb;
+                        }
+                        int prec = -1;
+                        if (colon && colon[1] == '.' && isdigit((unsigned char)colon[2]) && colon + 3 == rb)
+                            prec = colon[2] - '0';
+                        int w = prec >= 0
+                            ? snprintf(built + bl, sizeof(built) - bl, "%sformat_float(%.*s, %d)", pieces ? sep : "", (int)(ve - vs), vs, prec)
+                            : snprintf(built + bl, sizeof(built) - bl, "%s%.*s", pieces ? sep : "", (int)(ve - vs), vs);
+                        if (w < 0 || (size_t)w >= sizeof(built) - bl) { ok = false; break; }
+                        bl += (size_t)w; pieces++;
+                        c = rb;
+                        seg = rb + 1;
+                    }
+                    if (used != nargs || pieces == 0) ok = false;
+                }
+                if (isPrint && ok)
+                    snprintf(hint, sizeof(hint), "write `fx { %s(%s); }`: Aether has no `{}` placeholders, so the values go "
+                             "between the texts as arguments, printed with no space added.", name, built);
+                else if (isPrint)
+                    snprintf(hint, sizeof(hint), "write `%s(...)` inside `fx { ... }`, each value an argument where its `{}` "
+                             "stood: `%s(\"n: \", n)`.", name, name);
+                else if (ok)
+                    snprintf(hint, sizeof(hint), "build the Text with `+`: `%s`, turning a number into Text first with "
+                             "`int_to_text(n)` or `format_float(r, 2)`.", built);
+                else
+                    snprintf(hint, sizeof(hint), "build the Text with `+`, turning a number into Text first: "
+                             "`\"n: \" + int_to_text(n)`.");
+            } else if (strcmp(name, "panic") == 0 || strcmp(name, "unreachable") == 0 ||
+                       strcmp(name, "todo") == 0 || strcmp(name, "unimplemented") == 0) {
+                snprintf(hint, sizeof(hint), "print the message and stop: `fx { println(\"...\"); halt(1); }`.");
+            } else if (strncmp(name, "assert", 6) == 0 || strncmp(name, "debug_assert", 12) == 0) {
+                snprintf(hint, sizeof(hint), "test it and stop: `if !(...) { fx { println(\"...\"); halt(1); } }`.");
+            } else {
+                snprintf(hint, sizeof(hint), "write what it stands for in plain Aether; a call is `name(args)`, with no `!`.");
+            }
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+            p->hadError = true;
+            return true;
+        }
+    }
     /* Go's habits, each "missing operator or `=` between ..." until now (a
      * model tester's Go series, checked ahead of round 455). */
     {
@@ -8570,6 +8768,9 @@ static AST *parseStatementInner(AetherParser *p) {
                         snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `fn main() -> Void { ... }`.");
                         useHint = hint;
                     }
+                } else if (strcmp(fk->word, "struct") == 0 && p->current.start &&
+                           aetherForeignStructHint(p->current.start + p->current.length, hint, sizeof(hint))) {
+                    useHint = hint;
                 }
                 /* `import "fmt"`, `import math`: the hint's `use "module_name";`
                  * led to `use "fmt";`, a module that is not there (a model
@@ -9024,11 +9225,19 @@ static bool aetherRejectForeignListType(AetherParser *p) {
             if (at[len] == '<' || (at[len] == '[' && isalpha((unsigned char)at[len + 1]))) inner = at + len + 1;
         }
     }
+    /* Rust's `Vec<&str>`: the element type after its borrow. */
+    if (inner && *inner == '&') inner++;
     if (!inner || !isalpha((unsigned char)*inner)) return false;
     int n = 0;
     while (isalnum((unsigned char)inner[n]) || inner[n] == '_') n++;
     char hint[120];
-    snprintf(hint, sizeof(hint), "write `%.*s[]`.", n > 50 ? 50 : n, inner);
+    /* `Vec<i32>` was told `i32[]`, a type Aether does not have (a model
+     * tester's Rust series, checked ahead of round 485). */
+    const char *elem = aetherForeignTypeWord(inner, n);
+    if (elem)
+        snprintf(hint, sizeof(hint), "write `%s[]`.", elem);
+    else
+        snprintf(hint, sizeof(hint), "write `%.*s[]`.", n > 50 ? 50 : n, inner);
     reportAetherAstErrorWithCode(p->current.line, "SYN-001",
                                  "the type of a list is the type of its values and then `[]`.", hint);
     p->hadError = true;
@@ -9366,7 +9575,9 @@ static const char *aetherForeignTypeWord(const char *w, int len) {
     static const struct { const char *word; const char *aether; } kTypes[] = {
         { "string", "Text" }, { "str", "Text" }, { "String", "Text" }, { "Text", "Text" }, { "char", "Text" },
         { "int", "Int" }, { "int64", "Int" }, { "int32", "Int" }, { "i64", "Int" }, { "i32", "Int" },
-        { "long", "Int" }, { "Int", "Int" }, { "usize", "Int" },
+        { "long", "Int" }, { "Int", "Int" }, { "usize", "Int" }, { "isize", "Int" },
+        { "u64", "Int" }, { "u32", "Int" }, { "u16", "Int" }, { "u8", "Int" }, { "i16", "Int" },
+        { "i8", "Int" }, { "f32", "Real" },
         { "float", "Real" }, { "float64", "Real" }, { "f64", "Real" }, { "double", "Real" }, { "Real", "Real" },
         { "bool", "Bool" }, { "boolean", "Bool" }, { "Bool", "Bool" },
     };
@@ -9783,9 +9994,21 @@ static AST *parseFnDecl(AetherParser *p) {
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
                              "a return type follows `->`, not `=>`.", "write `fn name(...) -> Int { ... }`.");
         } else {
+        /* Rust's `fn main() {` (a model tester's round 484): the hint can
+         * name the function. */
+        char hint[200];
+        const char *fname = nameTok && nameTok->value ? nameTok->value : NULL;
+        if (fname && strcmp(fname, "main") == 0)
+            snprintf(hint, sizeof(hint), "write `fn main() -> Void { ... }`: every function names its "
+                     "return type, `Void` when it returns nothing.");
+        else if (fname && strlen(fname) < 60)
+            snprintf(hint, sizeof(hint), "write `fn %s(...) -> Void { ... }`, or replace `Void` with "
+                     "the type it returns.", fname);
+        else
+            snprintf(hint, sizeof(hint), "write `fn name(args) -> Void { ... }` or replace `Void` with "
+                     "the actual return type.");
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
-                             "functions must declare an explicit return type.",
-                             "write `fn name(args) -> Void { ... }` or replace `Void` with the actual return type.");
+                             "functions must declare an explicit return type.", hint);
         }
         p->hadError = true;
         freeAST(params);

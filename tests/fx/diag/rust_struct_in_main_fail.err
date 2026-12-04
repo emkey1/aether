@@ -1,0 +1,2 @@
+'struct' is not Aether syntax.
+a record is declared `type Player { name: Text; score: Int; }` and made with `new Player { name: ..., score: ... }`

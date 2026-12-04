@@ -1,0 +1,6 @@
+// Rust's `Vec<i32>`: the hint wrote `i32[]`, a type Aether does not have (a model tester's Rust
+// series, checked ahead of round 485).
+fn main() -> Void {
+    let xs: Vec<i32> = [1, 2, 3];
+    fx { println(xs[0]); }
+}

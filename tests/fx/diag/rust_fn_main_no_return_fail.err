@@ -1,0 +1,1 @@
+write `fn main() -> Void { ... }`: every function names its return type

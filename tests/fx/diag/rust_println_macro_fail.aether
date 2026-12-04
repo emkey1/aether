@@ -1,0 +1,7 @@
+// Rust's `println!` with `{}` placeholders: the hint writes the call with
+// the values between the texts (a model tester's Rust series, round 486).
+fn main() -> Void {
+    let best = "ann";
+    let avg = 6.5;
+    println!("best: {} avg: {:.2}", best, avg);
+}

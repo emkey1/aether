@@ -4746,8 +4746,15 @@ static void aetherCheckCallNode(const AST *node,
          * `fx` advice alone left `fmt.` in place (a model tester's Go series). */
         bool goPrint = strcmp(display, "Println") == 0 || strcmp(display, "Printf") == 0 ||
                        strcmp(display, "Print") == 0;
+        /* Go's Println puts a space between its values and Aether's println
+         * none: `println("best:", best.name, "avg:", avg)` printed
+         * `best:avg:0.0` (a model tester's round 483). */
+        bool goPrintln = strcmp(display, "Println") == 0;
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
-                 goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
+                 goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
+                             "the values as separate arguments; it puts no space between them, so write the "
+                             "spaces into the text: `println(\"best: \", name, \" avg: \", avg)`."
+                 : goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
                            "`fx { ... }`, with the values as separate arguments."
                  : g_fxHintGiven ? ""
                                : "\nhint: put it in an `fx { ... }` block in this function's own body: "
