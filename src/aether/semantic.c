@@ -6612,6 +6612,10 @@ static void aetherFreeReportedTypeTable(void) {
     g_aether_reported_types.cap = 0;
 }
 
+/* The record field whose type slot is being checked, for the swapped-order
+ * hint below; NULL outside a record field. */
+static PSCAL_THREAD_LOCAL const char *g_aetherCheckedFieldName = NULL;
+
 static void aetherReportUnknownType(const AST *node, const char *ctx) {
     const char *name = (node && node->token) ? node->token->value : NULL;
     const char *suggestion;
@@ -6673,7 +6677,15 @@ static void aetherReportUnknownType(const AST *node, const char *ctx) {
         return;
     }
     char typeHint[360];
-    if (!suggestion && !advice && isupper((unsigned char)name[0])) {
+    /* `type Player { string: name; int: score }`: Go's or C's words put into
+     * Aether's slots the wrong way round, a field named `string` of a type
+     * `name` (a model tester's round 460, checked ahead of round 472). */
+    const char *fieldAsType = g_aetherCheckedFieldName ? aetherSuggestedTypeName(g_aetherCheckedFieldName) : NULL;
+    if (!suggestion && !advice && fieldAsType && islower((unsigned char)name[0])) {
+        snprintf(typeHint, sizeof(typeHint), "the field's name comes first, then its type: `%.60s: %s`.",
+                 name, fieldAsType);
+        g_aetherNextErrorHint = typeHint;
+    } else if (!suggestion && !advice && isupper((unsigned char)name[0])) {
         snprintf(typeHint, sizeof(typeHint),
                  "declare it: `type %.60s { field: Type; ... }`, and make one with `new %.60s { field: value }`%s.",
                  name, name,
@@ -6838,7 +6850,9 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
         } else {
             snprintf(ctx, sizeof(ctx), "a declaration");
         }
+        g_aetherCheckedFieldName = (vname && !fnName && !tupleItem) ? vname : NULL;
         aetherCheckTypeSlot(typeSlot, ctx);
+        g_aetherCheckedFieldName = NULL;
         /* Falls through to the generic recursion below for the initializer;
          * re-reaching the type slot there is harmless, since only
          * aetherCheckTypeSlot reports. */

@@ -1,0 +1,4 @@
+type Player { string: name; int: score; }
+fn main() -> Void {
+    fx { println("x"); }
+}

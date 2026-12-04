@@ -7901,3 +7901,15 @@ On the dev build 2026-12-04-28. Line 5 made `let lines: Text[] = ["ann:12", "bob
 ## The same tester's four hundred and seventy-first round — 2026-12-04
 
 On the dev build 2026-12-04-28. `best := Player{}` made `let best = Player{}`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "`:=` is not Aether syntax.", hint "declare with `let`: `let total = ...;` ...". The tester asked whether the empty `Player{}` is accepted: it is, with every field at its zero value (`0`, `""`). No finding.
+
+## The same tester's four hundred and seventy-second round — 2026-12-04
+
+On the dev build 2026-12-04-28. `total := 0` made `let total = 0`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "expected 'in' in loop range.", hint "a loop has one variable: `loop x in xs { ... }`, or for positions `loop i in 0..length(xs) { let x = xs[i]; ... }`; there is no `:=` or `range`." The tester made one extra call (the unmended file) and said so. No finding.
+
+## The same tester's four hundred and seventy-third round — 2026-12-04
+
+On the dev build 2026-12-04-30. `for i, line := range lines {` made `loop line in lines {`, the value road of the hint, `_ = i` left behind. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 9, "`:=` is not Aether syntax." The tester's suggestion, checked ahead: Go's `_ = i` draws SCOPE-001 for `_` with the hint "declare it first with `let`: `let _: Int = ...;`", which is wrong for a discard; 2026-12-04-32 says "`_ = x` is Go's way to use a variable; Aether does not require one to be used, so leave out this line."
+
+## The same tester's four hundred and seventy-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-30. `parts := strings.Split(...)` made `let parts = strings.Split(...)`. The paste (the single-name `:=` message for line 10's `s, err := parse(parts[1])`, explained as the callee's `error` type making the tuple advice step aside) is not the build's: the tool's sandbox and binary give "`s, err :=` is not Aether syntax.", hint "to take a tuple apart, write `let (s, err) = ...;`". The message does not look at the callee, so the explanation was invented with the paste. No finding.

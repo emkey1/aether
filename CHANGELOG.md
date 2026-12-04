@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-31
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `[]string{"a", "b"}` after `let lines =`: the hint's example was `let xs: Text[] = ["a", "b"];`; it writes the program's own
+  name, type and values, "a list is written in brackets, and its type after the name: `let lines: Text[] = ["ann:12", "bob:7"];`"
+  (an idea from a model tester's round 469; `tests/fx/diag/go_slice_literal_values_fail`).
+- A record field whose name is a type word and whose type is an unknown lowercase name, `type Player { string: name; int: score }`
+  (the words put the wrong way round): the TYPE-002 hint reads "the field's name comes first, then its type: `name: Text`" (a model
+  tester's round 460; `tests/fx/diag/go_swapped_field_fail`).
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-30`.
+
 ## 2026-12-04-30
 
 The front end, on `1.11-dev`; not a release. Messages only.

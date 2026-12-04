@@ -7545,6 +7545,8 @@ static bool aetherIsForeignStdLib(const char *lib) {
     return false;
 }
 
+static const char *aetherForeignTypeWord(const char *w, int len);
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -7747,7 +7749,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
      * model tester's Go series, checked ahead of round 455). */
     {
         const char *goDetail = NULL;
-        char goHint[200];
+        char goHint[360];
         goHint[0] = '\0';
         if (p->current.type == REA_TOKEN_COLON && p->current.start && p->current.start[1] == '=' &&
             p->prevLength > 0 && p->prevLength < 40 && p->prevStart &&
@@ -7764,6 +7766,46 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             goDetail = "`[]T{...}` is not Aether syntax.";
             snprintf(goHint, sizeof(goHint), "a list is written `[\"a\", \"b\"]`, and its type `Text[]` (or `Int[]`, ...): "
                      "`let xs: Text[] = [\"a\", \"b\"];`.");
+            /* The program's own name, type and values when the line gives
+             * them: `let lines = []string{"a", "b"}` -> `let lines: Text[] =
+             * ["a", "b"];` (an idea from a model tester's round 469). */
+            const char *tw = p->current.start;
+            int twLen = (int)p->current.length;
+            const char *aetherType = aetherForeignTypeWord(tw, twLen);
+            char typeBuf[48];
+            if (aetherType) snprintf(typeBuf, sizeof(typeBuf), "%s", aetherType);
+            else if (twLen > 0 && twLen < 40 && isupper((unsigned char)tw[0])) snprintf(typeBuf, sizeof(typeBuf), "%.*s", twLen, tw);
+            else typeBuf[0] = '\0';
+            const char *ob = tw + twLen;
+            while (*ob == ' ' || *ob == '\t') ob++;
+            const char *ce = NULL;
+            if (*ob == '{') {
+                int depth = 0;
+                for (const char *c = ob; *c && *c != '\n' && c - ob < 200; c++) {
+                    if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; if (*c != '"') break; continue; }
+                    if (*c == '{' || *c == '(' || *c == '[') depth++;
+                    else if ((*c == '}' || *c == ')' || *c == ']') && --depth == 0) { if (*c == '}') ce = c; break; }
+                }
+            }
+            /* The `let` name: the statement's own first words. */
+            const char *ls = p->prevStart - 1;
+            while (ls > p->lexer.source && ls[-1] != '\n' && ls[-1] != ';' && ls[-1] != '{' && ls[-1] != '}') ls--;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            char name[48] = "xs";
+            if (strncmp(ls, "let", 3) == 0 && (ls[3] == ' ' || ls[3] == '\t')) {
+                const char *n0 = ls + 3;
+                while (*n0 == ' ' || *n0 == '\t') n0++;
+                int nl = 0;
+                while (nl < 40 && (isalnum((unsigned char)n0[nl]) || n0[nl] == '_')) nl++;
+                if (nl > 0 && nl < 40) snprintf(name, sizeof(name), "%.*s", nl, n0);
+            }
+            if (typeBuf[0] && ce && ce - ob - 1 < 160) {
+                const char *v0 = ob + 1, *v1 = ce;
+                while (v0 < v1 && (*v0 == ' ' || *v0 == '\t')) v0++;
+                while (v1 > v0 && (v1[-1] == ' ' || v1[-1] == '\t')) v1--;
+                snprintf(goHint, sizeof(goHint), "a list is written in brackets, and its type after the name: "
+                         "`let %s: %s[] = [%.*s];`.", name, typeBuf, (int)(v1 - v0), v0);
+            }
         }
         if (goDetail) {
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", goDetail, goHint);

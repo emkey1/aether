@@ -1,0 +1,2 @@
+`[]T{...}` is not Aether syntax.
+`let lines: Text[] = ["ann:12", "bob:7"];`

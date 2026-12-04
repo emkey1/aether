@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let lines = []string{"ann:12", "bob:7"};
+    fx { writeln(length(lines)); }
+}
