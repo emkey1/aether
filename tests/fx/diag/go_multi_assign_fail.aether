@@ -1,0 +1,5 @@
+fn pair(s: Text) -> (Int, Text) { ret (len(s), s); }
+fn main() -> Void {
+    n, err := pair("abc");
+    fx { writeln(n); }
+}

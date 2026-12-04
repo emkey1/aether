@@ -1867,6 +1867,20 @@ static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint,
                              "`%s.0` and `%s.1`.", name, name, name);
         return;
     }
+    /* `let (n, err) = strconv.Atoi(line);`: another language's library, not a
+     * function of the program's (a model tester's Go series, checked ahead of
+     * round 462). */
+    if (p->current.type == REA_TOKEN_DOT && !bindingTableGet(p->bindings, name, strlen(name))) {
+        const char *lib = aetherNameTableHint(name);
+        const char *m = p->current.start + 1;
+        int mlen = 0;
+        while (*m == ' ' || *m == '\t') m++;
+        while (mlen < 60 && (isalnum((unsigned char)m[mlen]) || m[mlen] == '_')) mlen++;
+        if (lib && *lib && mlen > 0 && mlen < 60) {
+            snprintf(hint, size, "`%s.%.*s` is not an Aether function: %s", name, mlen, m, lib);
+            return;
+        }
+    }
     if (p->current.type != REA_TOKEN_LEFT_PAREN) {
         snprintf(hint, size, "the callee must be a top-level tuple-return function defined in this "
                              "module; otherwise return a record/object and read its fields.");

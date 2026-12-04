@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-27
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `n, err := f(x)` and Python's `a, b = f()`, with no `let`: "missing operator or `=` between `n` and `,`?"; it reads "`n, err :=`
+  is not Aether syntax.", hint "to take a tuple apart, write `let (n, err) = ...;`" (a model tester's round 461;
+  `tests/fx/diag/go_multi_assign_fail`, `py_multi_assign_fail`).
+- C's and JavaScript's `let x = 1, y = 2;`: the same weak message; it reads "one `let` declares one name.", hint "end this one with `;`
+  and write `let y = ...;` for the next." (`tests/fx/diag/c_multi_decl_fail`).
+- `let (n, err) = strconv.Atoi(line);`: "the callee must be a top-level tuple-return function defined in this module"; for a name of
+  another language's library it reads "`strconv.Atoi` is not an Aether function:" with that library's hint (`parse_int(t)`, checked
+  ahead of round 462; `tests/fx/diag/go_tuple_library_fail`).
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-26`.
+
 ## 2026-12-04-26
 
 The front end, on `1.11-dev`; not a release. Messages only.

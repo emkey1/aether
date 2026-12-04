@@ -7489,6 +7489,53 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             p->hadError = true;
             return true;
         }
+        /* `n, err := f(x)` (Go) and `a, b = f()` (Python), with no `let`:
+         * "missing operator or `=` between `n` and `,`" until now (a model
+         * tester's Go series, checked ahead of round 461). */
+        if (p->prevLength < 40 && p->stmtStartAt == p->prevStart) {
+            char names[160];
+            int used = snprintf(names, sizeof(names), "%.*s", p->prevLength, p->prevStart);
+            bool found = false, goForm = false;
+            int at = 1;
+            for (int k = 0; k < 6; k++, at += 2) {
+                ReaToken name = aetherPeekTokenAt(p, at);
+                if (name.type != REA_TOKEN_IDENTIFIER || name.line != p->current.line || name.length >= 40) break;
+                if (used >= 0 && used < (int)sizeof(names))
+                    used += snprintf(names + used, sizeof(names) - (size_t)used, ", %.*s", (int)name.length, name.start);
+                ReaToken after = aetherPeekTokenAt(p, at + 1);
+                if (after.type == REA_TOKEN_COMMA) continue;
+                if (after.type == REA_TOKEN_EQUAL) found = true;
+                else if (after.type == REA_TOKEN_COLON && after.start && after.start[1] == '=') found = goForm = true;
+                break;
+            }
+            if (found && used > 0 && used < (int)sizeof(names)) {
+                char detail[200], hint[240];
+                snprintf(detail, sizeof(detail), "`%s %s` is not Aether syntax.", names, goForm ? ":=" : "=");
+                snprintf(hint, sizeof(hint), "to take a tuple apart, write `let (%s) = ...;`.", names);
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+                p->hadError = true;
+                return true;
+            }
+        }
+    }
+    /* `let x = 1, y = 2;`: C's and JavaScript's several names in one
+     * declaration ("missing operator or `=` between `1` and `,`" until now). */
+    if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA) {
+        ReaToken name = aetherPeekTokenAt(p, 1);
+        if (name.type == REA_TOKEN_IDENTIFIER && name.line == p->current.line && name.length < 40 &&
+            aetherPeekTokenAt(p, 2).type == REA_TOKEN_EQUAL) {
+            const char *c = p->prevStart;
+            while (c > p->lexer.source && c[-1] != '\n' && c[-1] != ';' && c[-1] != '{' && c[-1] != '}') c--;
+            while (*c == ' ' || *c == '\t') c++;
+            if (strncmp(c, "let", 3) == 0 && (c[3] == ' ' || c[3] == '\t')) {
+                char hint[160];
+                snprintf(hint, sizeof(hint), "end this one with `;` and write `let %.*s = ...;` for the next.",
+                         (int)name.length, name.start);
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001", "one `let` declares one name.", hint);
+                p->hadError = true;
+                return true;
+            }
+        }
     }
     /* A word of another language before a value: `assert n > 2;`, `lambda a: ...`. */
     if (p->current.line == p->prevLine && p->prevStart && p->prevLength > 0 &&

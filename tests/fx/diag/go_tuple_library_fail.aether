@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let (n, err) = strconv.Atoi("12");
+    fx { writeln(n); }
+}

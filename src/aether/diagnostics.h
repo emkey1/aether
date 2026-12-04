@@ -4,6 +4,9 @@
 const char *aetherInferDiagnosticCode(const char *kind, const char *detail);
 void aetherReportGuideHelp(const char *code);
 const char *aetherUnknownIdentifierHint(const char *ident);
+/* The fixed name-hint table only (`strconv`, `fmt`, `to_string`, ...): NULL when
+ * the name has no entry. */
+const char *aetherNameTableHint(const char *name);
 
 /* The entry file's imported functions (`export fn` of each `use`d module),
  * recorded at parse time for the near-name hints below. */

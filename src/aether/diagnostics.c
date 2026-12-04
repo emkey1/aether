@@ -662,6 +662,10 @@ static const char *aetherNameHintFor(const char *name) {
     return NULL;
 }
 
+const char *aetherNameTableHint(const char *name) {
+    return name ? aetherNameHintFor(name) : NULL;
+}
+
 /* A camelCase spelling of a snake_case name (`isDigit`, `mstreamLength`,
  * `parseRow` for the program's own `parse_row`). Builtin names are snake_case
  * (D72), so the table above lists only the run-together lowercase misses; a
