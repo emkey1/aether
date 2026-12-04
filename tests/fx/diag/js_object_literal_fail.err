@@ -1,0 +1,1 @@
+a record is a `type`: declare `type T { name: ...; }` and write `new T { name: ... }`

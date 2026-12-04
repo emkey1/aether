@@ -393,7 +393,8 @@ const char *aetherTypeNameForVarType(VarType vt);
 const char *aetherBuiltinReturnTypeName(const char *canonical);
 char *inferLetTypeName(AetherParser *p, AST *init);
 bool aetherReportLoopHeader(AetherParser *p, const char *at);
-void aetherNoteBareMapKey(const char *name, int len);
+/* `mapDeclared`: a typed declaration named a Map type for this literal. */
+void aetherNoteBareMapKey(const char *name, int len, bool mapDeclared);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
 /* The same, and a field of an imported type: for a loop, a quantifier, a slice. */
 char *aetherCollectionTypeName(AetherParser *p, AST *e);

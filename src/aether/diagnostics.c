@@ -1069,12 +1069,15 @@ static const char *aetherModuleFileHint(const char *ident) {
     return hint;
 }
 
-/* Names written as a map's keys with no quotes, `{a: 1}`. */
+/* Names written as a map's keys with no quotes, `{a: 1}`, and whether a typed
+ * declaration said the literal is a Map. */
 static PSCAL_THREAD_LOCAL char g_bareMapKeys[16][64];
+static PSCAL_THREAD_LOCAL bool g_bareMapKeyIsMap[16];
 static PSCAL_THREAD_LOCAL int g_bareMapKeyCount = 0;
 
-void aetherNoteBareMapKey(const char *name, int len) {
+void aetherNoteBareMapKey(const char *name, int len, bool mapDeclared) {
     if (!name || len <= 0 || len >= 64 || g_bareMapKeyCount >= 16) return;
+    g_bareMapKeyIsMap[g_bareMapKeyCount] = mapDeclared;
     snprintf(g_bareMapKeys[g_bareMapKeyCount++], 64, "%.*s", len, name);
 }
 
@@ -1257,9 +1260,17 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         if (!*d) return "";
     }
     for (int i = 0; i < g_bareMapKeyCount; i++) {
-        static PSCAL_THREAD_LOCAL char keyHint[160];
+        static PSCAL_THREAD_LOCAL char keyHint[320];
         if (strcmp(g_bareMapKeys[i], ident) != 0) continue;
-        snprintf(keyHint, sizeof(keyHint), "a map's keys are Text: write `{\"%.50s\": ...}`, with quotes.", ident);
+        if (g_bareMapKeyIsMap[i])
+            snprintf(keyHint, sizeof(keyHint), "a map's keys are Text: write `{\"%.50s\": ...}`, with quotes.", ident);
+        else
+            /* `{ name: "x", score: 2 }`, a JavaScript object: a record, whose
+             * fields may differ in type, more often than a map (a model
+             * tester's JavaScript series, 2026-12-04). */
+            snprintf(keyHint, sizeof(keyHint),
+                     "a record is a `type`: declare `type T { %.50s: ...; }` and write `new T { %.50s: ... }`; "
+                     "a map's keys are Text, `{\"%.50s\": ...}`, with quotes.", ident, ident, ident);
         return keyHint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {

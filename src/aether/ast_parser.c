@@ -1633,8 +1633,15 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     } else if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
         p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=')
         hint = "Aether has no `=>`: greater or equal is `>=`, and a function is `fn name(a: Int) -> Int { ... }`.";
-    else if (p->current.start && *p->current.start == '`')
-        hint = "a text is written in `\"` quotes, on one line.";
+    else if (p->current.start && *p->current.start == '`') {
+        /* `${...}` inside: a template literal (a model tester's JavaScript series). */
+        const char *e = p->current.start + 1;
+        while (*e && *e != '`' && *e != '\n' && !(e[0] == '$' && e[1] == '{')) e++;
+        hint = (e[0] == '$' && e[1] == '{')
+                   ? "a text is written in `\"` quotes, and Aether puts no values inside one: pass them one by "
+                     "one, `println(\"top: \", name)`."
+                   : "a text is written in `\"` quotes, on one line.";
+    }
     else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"')
         hint = "Aether puts no values inside a text: pass them one by one, `println(\"n = \", n)`.";
     else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
@@ -4044,7 +4051,7 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
         int keyLine = p->current.line;
         if (p->current.type == REA_TOKEN_IDENTIFIER && p->current.length < 60 && !p->forwardScan &&
             aetherPeekToken(p).type == REA_TOKEN_COLON)
-            aetherNoteBareMapKey(p->current.start, (int)p->current.length);
+            aetherNoteBareMapKey(p->current.start, (int)p->current.length, outerExpected != NULL);
         AST *key = parseExpr(p);
         if (!key) {
             if (!p->hadError) aetherReportMissingExpr(p, "as a map key");
@@ -4083,11 +4090,22 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             char detail[200];
             snprintf(detail, sizeof(detail),
                      "a map key is Text (`Map[Text, T]`), but this key is %s.", keyType);
-            reportAetherAstErrorWithCode(keyLine, "TYPE-001", detail,
-                                         strcmp(keyType, "Int") == 0
-                                             ? "write the key as Text: `\"1\"`, or "
-                                               "`int_to_text(k)`."
-                                             : "use a Text key.");
+            /* `{ name: name, score: score }`, a JavaScript object whose keys
+             * are names in scope: "write the key as Text: \"1\"" (a model
+             * tester's JavaScript series, checked ahead of round 435). */
+            char recordHint[360];
+            const char *keyHint = strcmp(keyType, "Int") == 0
+                                      ? "write the key as Text: `\"1\"`, or `int_to_text(k)`."
+                                      : "use a Text key.";
+            if (!outerExpected && key->type == AST_VARIABLE && key->token && key->token->value) {
+                snprintf(recordHint, sizeof(recordHint),
+                         "a bare name before `:` reads as a map key, the value of `%.40s`. A record is a `type`: "
+                         "declare `type T { %.40s: %.40s; ... }` and write `new T { %.40s: ... }`; a map's key is "
+                         "Text in quotes, `{\"%.40s\": ...}`.",
+                         key->token->value, key->token->value, keyType, key->token->value, key->token->value);
+                keyHint = recordHint;
+            }
+            reportAetherAstErrorWithCode(keyLine, "TYPE-001", detail, keyHint);
             p->hadError = true;
         }
         free(keyType);
@@ -4300,8 +4318,26 @@ static AST *parsePrimary(AetherParser *p) {
         } else if (!p->hadError) {
             char msg[104];
             snprintf(msg, sizeof(msg), "expected ')' to close parenthesized expression (opened at line %d).", openLine);
+            /* `(a, b) => a + b`, a JavaScript arrow function: the comma drew
+             * the list-and-tuple hint (a model tester's JavaScript series). */
+            bool arrowAfter = false;
+            if (p->current.type == REA_TOKEN_COMMA && p->current.start) {
+                const char *c = p->current.start;
+                int depth = 1;
+                while (*c && *c != '\n' && depth > 0) {
+                    if (*c == '(') depth++;
+                    else if (*c == ')') depth--;
+                    c++;
+                }
+                while (*c == ' ' || *c == '\t') c++;
+                arrowAfter = depth == 0 && c[0] == '=' && c[1] == '>';
+            }
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
-                                 p->current.type == REA_TOKEN_COMMA
+                                 arrowAfter
+                                     ? "Aether has no arrow functions: declare one with `fn`, "
+                                       "`fn add(a: Int, b: Int) -> Int { ret a + b; }`, and call it by name; a function "
+                                       "is not a value."
+                                 : p->current.type == REA_TOKEN_COMMA
                                      ? "a list is written with `[ ]`: `[1, 2, 3]`; a tuple is made only by a function's "
                                        "`ret (a, b);`."
                                  : p->current.type == REA_TOKEN_COLON && expr && expr->type == AST_VARIABLE

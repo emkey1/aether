@@ -1,0 +1,10 @@
+// A JavaScript object whose keys are names in scope, `{ name: name, score: score }`: it reads as a
+// map, and the Int key drew "write the key as Text: \"1\"" (checked ahead of a model tester's
+// round 435, JavaScript habits).
+fn player(name: Text, score: Int) -> Int {
+    let p = { name: name, score: score };
+    ret score;
+}
+fn main() -> Void {
+    fx { println(player("ann", 12)); }
+}

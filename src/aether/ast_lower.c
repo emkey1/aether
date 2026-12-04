@@ -3032,8 +3032,20 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
                                                  ? p->current.start : NULL))
         return NULL;
     if (!aetherTokenIsIdentifierLike(&p->current)) {
+        /* `for (const p of ps)`, JavaScript's loop over a list: no hint (a
+         * model tester's JavaScript series). */
+        bool ofLoop = false;
+        if (p->current.start && (p->current.type == REA_TOKEN_LEFT_PAREN ||
+                                 isAetherKeyword(&p->current, "const") || isAetherKeyword(&p->current, "let"))) {
+            for (const char *c = p->current.start; *c && *c != '\n' && *c != '{'; c++)
+                if (c[0] == ' ' && c[1] == 'o' && c[2] == 'f' && c[3] == ' ') { ofLoop = true; break; }
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected loop variable name.", NULL);
+                "expected loop variable name.",
+                ofLoop ? "a loop over a list is `loop p in ps { ... }`: no parentheses, no `const` or `let`, and `in` "
+                         "where JavaScript has `of`."
+                       : "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range, "
+                         "with a plain name and no parentheses.");
         p->hadError = true;
         return NULL;
     }

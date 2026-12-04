@@ -7739,3 +7739,29 @@ On release `1.1`. A `ret marks;` added above the fifth `}` after `report`. The p
 ## The same tester's four hundred and thirty-first round — 2026-12-04
 
 On release `1.1`, the model mending by -18's note (the `else if` body's `}` above line 8, the extra `}` and `ret` taken out). The pasted answer is the build's (checked in the tool's sandbox with its binary): the program runs and prints `grades 5 mean 81.4 best 95 marks {"C": 5}`, a wrong answer. The tester blamed the `if` chain; the cause is `for g in 0..len(grades)`, which makes `g` an index (0 to 4) where the code compares grades. The model wrote it in round 406, told by 1.1's loop message that the range was the fault; with `for g in grades` the program prints `{"A": 2, "B": 1, "C": 2}`. That is the harm the tester foresaw in round 406, and the reason for -10's message ("expected '{' to open the loop body, not ':'", with `loop g in grades { ... }`). The Python-habits series (rounds 404 to 431) ends here: on 1.1 the messages took twenty-eight rounds and left a wrong program; ten of its weak messages are mended on `main` (-10 to -18).
+
+## The same tester's four hundred and thirty-second round — 2026-12-04
+
+No tool call: the tester's lessons from the Python-habits series. A message blames what it can see, and its legal fix can plant a bug (round 406); a true message with a generic hint loops (FLOW-001 before -15); one structural note beat many local ones (-18); a phase symptom can hide its root (SCOPE-001 on a swallowed `report`); "the hint's example is the message" (`Item.total`, `b: Int`, `range(...)`); silence teaches too. Two corrections given: the "TUP-001 help under a SYN-001" was in an invented paste (round 409), not the build; a missing `;` at a line's end is a documented leniency (the spec's leniency table), not deferral. After this round the tester's tool was switched from release 1.1 to the dev build 1c28754 (2026-12-04-18), verified live.
+
+## The same tester's four hundred and thirty-third round — 2026-12-04
+
+On the dev build 2026-12-04-18 (the tester's tool, from this round). A new series: a first try with JavaScript habits (`function`, untyped `let`/`const`, an arrow function, `===`, `null`, `console.log`, a template literal, `.push`, `.length`, a C-style `for`, object literals), five long lines. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "'function' is not Aether syntax.", hint `fn name(arg: Type) -> ReturnType { ... }`. No finding.
+
+## The same tester's four hundred and thirty-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-18. Line 1 made `fn Player(name: Text, score: Int) -> Player { return { name: name, score: score }; }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "'return' is not Aether syntax.", hint `ret value;`. No finding. Checked ahead: with `ret`, `{ name: name, score: score }` reads as a map keyed by the values of `name` and `score`, and the Int key drew "write the key as Text: `\"1\"`"; on `main` (2026-12-04-19) a bare name as a key, with no Map declared, gets the record form (`tests/fx/diag/js_object_names_in_scope_fail`).
+
+## The same tester's four hundred and thirty-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-18. Line 1's object made `{ "name": name, "score": score }` (keys quoted). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "'function' is not Aether syntax.". No finding in the message.
+
+Checked beside it, an owner question: an untyped map literal with values of two types, `let m = { "name": "ann", "score": 12 };`, compiles (the guide says a map's values are "of any one type"); printing it and `m["score"] + 1` work, but a typed read of the other kind (`let t: Text = m["score"];`) stops at run time with an uncoded "Type mismatch: Cannot assign INTEGER to string." (1.1 too). Refusing it at compile time (TYPE-001 with the record form) would refuse programs that run today; keeping it, the run-time stop could at least be coded. Not changed (D75).
+
+## The same tester's four hundred and thirty-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-18. Line 2 made `fn totals(ps: Player[]) -> Int[] { ... }`. The paste (SYN-001 for `return` at the end of line 2) is not the build's: the tool's sandbox and binary give TYPE-001 on line 2, "cannot infer the type of 'out' from its initializer.", hint "an empty `[]` needs its element type: `let out: Int[] = [];`", for the first fault on the line. No finding in the message.
+
+## The same tester's four hundred and thirty-seventh round — 2026-12-04
+
+On the dev build 2026-12-04-18. `let out = [];` made `let out: Int[] = [];`. The paste ("'const' is not allowed inside a function; use `let`.", a hint writing the arrow function in Aether) is not the build's: `const` is allowed in a function, and the tool's sandbox and binary give SYN-001 on line 2, "expected ')' to close parenthesized expression", with the list-and-tuple hint, for `(a, b) => a + b`. That hint is the one -19 replaces ("Aether has no arrow functions: declare one with `fn`, ..."), checked ahead before this round.

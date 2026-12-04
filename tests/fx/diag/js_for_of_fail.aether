@@ -1,0 +1,7 @@
+// JavaScript's `for (const p of ps)`: "expected loop variable name." had no hint.
+fn main() -> Void {
+    let ps: Int[] = [1, 2];
+    for (const p of ps) {
+        fx { println(p); }
+    }
+}

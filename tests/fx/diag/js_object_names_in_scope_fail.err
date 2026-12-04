@@ -1,0 +1,2 @@
+a bare name before `:` reads as a map key, the value of `score`. A record is a `type`: declare `type T { score: Int; ... }` and write `new T { score: ... }`
+!int_to_text

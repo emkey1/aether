@@ -1,0 +1,5 @@
+// A JavaScript template literal with `${...}`: the hint said only to use `"` quotes.
+fn main() -> Void {
+    let name: Text = "ann";
+    fx { println(`top: ${name}`); }
+}

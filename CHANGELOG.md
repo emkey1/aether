@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-19
+
+The front end, on `1.11-dev`; not a release. Messages only. Four JavaScript habits, checked ahead of a model tester's JavaScript
+series (rounds 433 on):
+
+- `{ name: "x", score: 2 }` with no declared type: the hint said only how to quote a map's keys, and a map cannot hold a Text and an
+  Int; it reads "a record is a `type`: declare `type T { name: ...; }` and write `new T { name: ... }`; a map's keys are Text, ..."
+  A literal declared as a Map keeps the map hint (`tests/fx/diag/js_object_literal_fail`; `map_bare_key_fail`). When the bare
+  keys are names in scope, `{ name: name, score: score }` read as a map keyed by their values, and the Int key drew "write the key
+  as Text: `\"1\"`"; it reads "a bare name before `:` reads as a map key, the value of `score`. A record is a `type`: ..."
+  (`tests/fx/diag/js_object_names_in_scope_fail`).
+- `(a, b) => a + b`: the comma drew a hint about lists and tuples; it reads "Aether has no arrow functions: declare one with `fn`, ...;
+  a function is not a value." (`tests/fx/diag/js_arrow_fn_fail`).
+- `for (const p of ps)`: "expected loop variable name." had no hint; it reads "a loop over a list is `loop p in ps { ... }`: no
+  parentheses, no `const` or `let`, and `in` where JavaScript has `of`.", and other headers get the two loop forms
+  (`tests/fx/diag/js_for_of_fail`).
+- A template literal with `${...}`: the hint said only to use `"` quotes; it adds "Aether puts no values inside one: pass them one by
+  one, `println("top: ", name)`." (`tests/fx/diag/js_template_literal_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-18`.
+
 ## 2026-12-04-18
 
 The front end, on `1.11-dev`; not a release. Messages only.

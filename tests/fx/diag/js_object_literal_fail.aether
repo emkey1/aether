@@ -1,0 +1,6 @@
+// A JavaScript object, `{ name: "x", score: 2 }`, with no declared type: the hint said only how to
+// quote a map's keys, and a map cannot hold a Text and an Int (a model tester's JavaScript series).
+fn main() -> Void {
+    let p = { name: "x", score: 2 };
+    fx { println(1); }
+}
