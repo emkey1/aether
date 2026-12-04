@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let i = 3;
+    _ = i
+    fx { println("ok"); }
+}

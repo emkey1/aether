@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-32
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `_ = i` (a discard, so that an unused variable is "used"): SCOPE-001 for `_` said "declare it first with `let`: `let _: Int =
+  ...;`"; it reads "`_ = x` is Go's way to use a variable; Aether does not require one to be used, so leave out this line." (a model
+  tester's round 473; `tests/fx/diag/go_discard_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-31`.
+
 ## 2026-12-04-31
 
 The front end, on `1.11-dev`; not a release. Messages only.

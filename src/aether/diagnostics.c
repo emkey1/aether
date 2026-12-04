@@ -1135,6 +1135,11 @@ static const char *aetherBareAssignHint(const char *ident) {
     static PSCAL_THREAD_LOCAL char hint[320];
     for (int i = 0; i < g_bareAssignCount; i++) {
         if (strcmp(g_bareAssignName[i], ident) != 0) continue;
+        /* `_ = i` (Go's discard of an unused variable): the hint said `let _:
+         * Int = ...;` (a model tester's round 473). */
+        if (strcmp(ident, "_") == 0)
+            return "`_ = x` is Go's way to use a variable; Aether does not require one to be used, so "
+                   "leave out this line.";
         const char *type = g_bareAssignType[i][0] ? g_bareAssignType[i] : "Type";
         if (g_bareAssignNear[i][0])
             snprintf(hint, sizeof(hint),
