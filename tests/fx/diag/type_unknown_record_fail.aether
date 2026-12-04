@@ -1,0 +1,6 @@
+// A JavaScript factory, `fn Player(...) -> Player`, where no `type Player` exists: TYPE-002 had no
+// hint on declaring one (checked ahead of a model tester's round 450, JavaScript habits).
+fn Player(name: Text, score: Int) -> Player { ret nil; }
+fn main() -> Void {
+    fx { println(1); }
+}

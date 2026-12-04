@@ -7793,3 +7793,23 @@ On the dev build 2026-12-04-19. `let best = null;` made `let best = nil;`. The p
 ## The same tester's four hundred and forty-fourth round — 2026-12-04
 
 On the dev build 2026-12-04-19, the model mending by -21's `nil` hint: `let best: Player = nil;`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "expected loop variable name.", with -19's hint "a loop over a list is `loop p in ps { ... }`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`." No finding; -19's hint does its job here.
+
+## The same tester's four hundred and forty-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-19. `for (const p of ps)` made `loop p in ps`. The paste ("'===' is not Aether syntax." and a hint about a same-type-and-value operator) is not the build's wording: the tool's sandbox and binary give SYN-001 on line 3, "expected an expression after '==', found '='.", hint "write `==` or `!=`: Aether has one kind of equality." Same line and fix. No finding. After this round the tester's tool moved to 2026-12-04-21.
+
+## The same tester's four hundred and forty-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-21 (the tester's tool from this round). `===` made `==`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "'return' is not Aether syntax.". No finding.
+
+## The same tester's four hundred and forty-seventh round — 2026-12-04
+
+On the dev build 2026-12-04-21. `return best;` made `ret best;`. The paste (SCOPE-001 for `null` on line 4, with no hint) is not the build's: the tool's sandbox and binary give -21's SYN-001 on line 4, "a const holds one Int, Real, Text or Bool value: an array or a map cannot be a const.", hint "declare it with a top-level `let`: `let ps: Type = ...;`", for `const ps = [...]`. Before -21 that line was the back end's uncoded "L4: Constant 'ps' must be compile-time evaluable.". No finding.
+
+## The same tester's four hundred and forty-eighth round — 2026-12-04
+
+On the dev build 2026-12-04-21, the model mending by -21's `const` message: `let ps: Player[] = [...]`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 5, "expected an expression, found '`'.", with -19's hint "... Aether puts no values inside one: pass them one by one, `println(\"top: \", name)`.". No finding.
+
+## The same tester's four hundred and forty-ninth round — 2026-12-04
+
+On the dev build 2026-12-04-21. The template literal made `console.log("top: ", topScorer(ps).name, ...)`. The paste (SCOPE-001 for `console`, with no hint; that name has one) is not the build's: the tool's sandbox and binary give FIELD-002 on line 5, "a field cannot be read straight off a call: `topScorer(...).name` needs the record in a variable first.", hint "bind it first: `let r = topScorer(...); r.name`." No finding. In this series about half the pastes have been invented.

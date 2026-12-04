@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-22
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- TYPE-002 for an unknown capitalised type with no near spelling had no hint; it reads "declare it: `type Player { field: Type; ...
+  }`, and make one with `new Player { field: value }`", adding "a function of the same name is not a type" when there is one: a
+  JavaScript factory `fn Player(...) -> Player` stands in for a record type (checked ahead of a model tester's round 450;
+  `tests/fx/diag/type_unknown_record_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-21`.
+
 ## 2026-12-04-21
 
 The front end, on `1.11-dev`; not a release. Messages only.

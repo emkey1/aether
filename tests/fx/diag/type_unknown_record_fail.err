@@ -1,0 +1,2 @@
+unknown type 'Player'
+declare it: `type Player { field: Type; ... }`, and make one with `new Player { field: value }`; a function of the same name is not a type.

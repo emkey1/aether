@@ -1634,8 +1634,14 @@ static const char *expectedTertiaryArgTypeName(const char *name, size_t len) {
  * by the scalar/opaque type-checking family below so those diagnostics always
  * carry [TYPE-001]/[TOON-001] at the emission site (the inference table keeps
  * only narrow backstop patterns for them). */
+/* A hint for the next reportAetherErrorCoded, printed under its line and then
+ * cleared; most of this file's diagnostics have none. */
+static PSCAL_THREAD_LOCAL const char *g_aetherNextErrorHint = NULL;
+
 static void reportAetherErrorCoded(const char *code, const char *kind, int line,
                                    const char *detail) {
+    const char *hint = g_aetherNextErrorHint;
+    g_aetherNextErrorHint = NULL;
     /* `helper(3) + helper(4)` in a @pure fn printed the same "pure function
      * cannot call non-pure function 'helper'" twice for one line, two records
      * under --diagnostics-json (a model tester, 2026-12-02). A report that
@@ -1667,6 +1673,7 @@ static void reportAetherErrorCoded(const char *code, const char *kind, int line,
                 kind,
                 detail ? detail : "unknown error");
     }
+    if (hint && *hint) fprintf(stderr, "hint: %s\n", hint);
     aetherReportGuideHelp(code);
     pascal_semantic_error_count++;
 }
@@ -6631,6 +6638,18 @@ static void aetherReportUnknownType(const AST *node, const char *ctx) {
                  "unknown type '%s' in %s; it is neither a builtin type (Int, Real, "
                  "Text, Bool, Void) nor a `type` declared in this program or an "
                  "imported module.", name, ctx);
+    }
+    /* `fn Player(...) -> Player { ret { name: ..., score: ... }; }`: a
+     * JavaScript factory function stands in for a record type, and the message
+     * did not say how to declare one (a model tester's JavaScript series,
+     * checked ahead of round 450). */
+    char typeHint[360];
+    if (!suggestion && !advice && isupper((unsigned char)name[0])) {
+        snprintf(typeHint, sizeof(typeHint),
+                 "declare it: `type %.60s { field: Type; ... }`, and make one with `new %.60s { field: value }`%s.",
+                 name, name,
+                 aetherAstIsTopLevelUserFunction(name) ? "; a function of the same name is not a type" : "");
+        g_aetherNextErrorHint = typeHint;
     }
     reportAetherErrorCoded("TYPE-002", "unknown-type", aetherAstNodeLine(node), detail);
 }
