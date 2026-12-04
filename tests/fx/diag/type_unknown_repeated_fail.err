@@ -1,0 +1,3 @@
+unknown type 'Player' in parameter 'ps' of 'first'
+declare it: `type Player { field: Type; ... }`
+as on line 3.

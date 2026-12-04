@@ -7825,3 +7825,11 @@ On the dev build 2026-12-04-22, from the checked round-449 file. `topScorer(ps).
 ## The same tester's four hundred and fifty-second round — 2026-12-04
 
 On the dev build 2026-12-04-22. The parameter `ps` renamed `arr` in both functions. The pasted answer is the build's, all 31 lines (checked in the tool's sandbox with its binary): five SCOPE-001 (`score` twice, `null`, `console`, `name`) and eight TYPE-002 for `Player`, each with -22's hint. The tester named the finding that -23 (in its checks) answers: the `score`/`name` lines are field reads on the undeclared type, reported as if they were variables. A smaller one: one missing type prints its hint eight times; to trim after -23.
+
+## The same tester's four hundred and fifty-third round — 2026-12-04
+
+On the dev build 2026-12-04-22. The batch mend from round 452's messages: `type Player { name: Text; score: Int; }`, `new Player { ... }` in the factory, `nil` for `null`, `fx { println(...) }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): the program runs and prints `top: cy total: 3`. `total: 3` is the program's own logic (a list of scores, not their sum), not a language fault. The JavaScript-habits series (rounds 433 to 453) ends here, with a running program; on the way, -19 to -24 mended eleven weak or missing messages it met or that were checked ahead of it. The tester notes that `type Player` and `fn Player` coexist without a word; harmless here (the call resolves to the function), recorded only.
+
+## The same tester's four hundred and fifty-fourth round — 2026-12-04
+
+No tool call: the tester's lessons from the JavaScript-habits series. A habit with no Aether counterpart (arrow functions, `===`, template literals, objects as records) needs a message that says "no", and a hint must not invent the feature by quoting it back; untyped source makes the model invent types (`Player`), so the compiler must catch the fiction; one root fault wears many names, and a batch must point at the root; the parse phase speaks one fault at a time while scope and type speak at once; documented leniencies (`len`, `.length`, a line-end `;`) read as silence unless the model can see the list; and a program can obey every message and still compute the wrong thing (`total: 3`).

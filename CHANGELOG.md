@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-24
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- One undeclared type used in several places printed its TYPE-002 hint each time (eight times in a model tester's round 452); the
+  first report carries the hint, and later ones read "unknown type 'Player' in ..., as on line 3." (`tests/fx/diag/type_unknown_repeated_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-23`.
+
 ## 2026-12-04-23
 
 The front end, on `1.11-dev`; not a release. Messages only.

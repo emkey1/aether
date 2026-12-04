@@ -1,0 +1,7 @@
+// One undeclared type used three times: the hint printed three times; later uses point back at the
+// first report (a model tester's round 452, eight repeats).
+fn first(ps: Player[]) -> Player { ret ps[0]; }
+fn main() -> Void {
+    let p: Player = nil;
+    fx { println(1); }
+}

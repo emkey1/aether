@@ -6643,6 +6643,23 @@ static void aetherReportUnknownType(const AST *node, const char *ctx) {
      * JavaScript factory function stands in for a record type, and the message
      * did not say how to declare one (a model tester's JavaScript series,
      * checked ahead of round 450). */
+    /* One missing type, eight messages with the same hint (a model tester's
+     * round 452): the first carries the hint, later ones point back at it. */
+    static PSCAL_THREAD_LOCAL char seenTypes[16][64];
+    static PSCAL_THREAD_LOCAL int seenLines[16];
+    static PSCAL_THREAD_LOCAL int seenCount = 0;
+    int firstLine = 0;
+    for (int i = 0; i < seenCount; i++)
+        if (strcmp(seenTypes[i], name) == 0) { firstLine = seenLines[i]; break; }
+    if (!firstLine && seenCount < 16 && strlen(name) < 64) {
+        snprintf(seenTypes[seenCount], sizeof(seenTypes[0]), "%s", name);
+        seenLines[seenCount++] = aetherAstNodeLine(node);
+    }
+    if (firstLine && !suggestion && !advice) {
+        snprintf(detail, sizeof(detail), "unknown type '%s' in %s, as on line %d.", name, ctx, firstLine);
+        reportAetherErrorCoded("TYPE-002", "unknown-type", aetherAstNodeLine(node), detail);
+        return;
+    }
     char typeHint[360];
     if (!suggestion && !advice && isupper((unsigned char)name[0])) {
         snprintf(typeHint, sizeof(typeHint),
