@@ -7422,6 +7422,22 @@ static bool aetherReportArrowField(AetherParser *p) {
     return true;
 }
 
+/* Another language's standard library named by an import (`fmt`, `math`,
+ * `stdio.h`, `java.util.List`): Aether's builtins need no import. */
+static bool aetherIsForeignStdLib(const char *lib) {
+    static const char *const kStdLibs[] = {
+        "fmt", "strings", "strconv", "os", "math", "sort", "time", "errors", "bufio", "io",
+        "sys", "json", "re", "random", "collections", "itertools", "functools", "typing",
+        "string", "stdio", "stdlib", "iostream", "vector", "std", "java", "System",
+    };
+    for (size_t k = 0; lib && lib[0] && k < sizeof(kStdLibs) / sizeof(kStdLibs[0]); k++) {
+        size_t kl = strlen(kStdLibs[k]);
+        if (strncmp(lib, kStdLibs[k], kl) == 0 && (lib[kl] == '\0' || lib[kl] == '.' || lib[kl] == '/'))
+            return true;
+    }
+    return false;
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -8233,6 +8249,30 @@ static AST *parseStatementInner(AetherParser *p) {
     }
     /* Foreign-language statement keywords: name the Aether form (SYN-001). */
     if (p->current.type == REA_TOKEN_IDENTIFIER) {
+        /* `#include <stdio.h>`: the `<` read as a comparison and drew PREC-001
+         * (checked ahead of a model tester's Go series); `#include "x.h"`
+         * was caught later, with the `use` advice for a C header. */
+        if (p->current.start && p->current.length == 8 && strncmp(p->current.start, "#include", 8) == 0 &&
+            !p->forwardScan) {
+            const char *s = p->current.start + 8;
+            while (*s == ' ' || *s == '\t') s++;
+            char lib[48] = "";
+            if (*s == '<' || *s == '"') {
+                char close = *s == '<' ? '>' : '"';
+                const char *e = s + 1;
+                while (*e && *e != close && *e != '\n') e++;
+                if (*e == close && e - s - 1 > 0 && e - s - 1 < 40) snprintf(lib, sizeof(lib), "%.*s", (int)(e - s - 1), s + 1);
+            }
+            char incHint[240];
+            if (aetherIsForeignStdLib(lib))
+                snprintf(incHint, sizeof(incHint), "Aether's builtins need no import: leave out this line (`%.40s` "
+                         "is a C or C++ header).", lib);
+            else
+                snprintf(incHint, sizeof(incHint), "imports are written `use \"module_name\";`.");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#include` is not Aether syntax.", incHint);
+            p->hadError = true;
+            return NULL;
+        }
         const AetherForeignKeyword *fk = aetherForeignStatementKeyword(&p->current);
         if (fk && (fk->always || aetherWordParenBlock(p) ||
                    !aetherNextContinuesIdentifierStatement(aetherPeekNextTokenType(p)))) {
@@ -8257,6 +8297,28 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (n > 0 && (size_t)n < sizeof(hint))
                         snprintf(hint + n, sizeof(hint) - (size_t)n, "%s", aetherIndentSlipNote());
                     useHint = hint;
+                }
+                /* `import "fmt"`, `import math`: the hint's `use "module_name";`
+                 * led to `use "fmt";`, a module that is not there (a model
+                 * tester's Go series, checked ahead of round 457). */
+                bool importWord = strcmp(fk->word, "import") == 0 || strcmp(fk->word, "include") == 0 ||
+                                  strcmp(fk->word, "require") == 0 || strcmp(fk->word, "using") == 0 ||
+                                  strcmp(fk->word, "from") == 0;
+                if (importWord) {
+                    ReaToken next = aetherPeekToken(p);
+                    char lib[48] = "";
+                    if (next.start && next.length > 0 && next.length < 40) {
+                        const char *s = next.start;
+                        int len = (int)next.length;
+                        if (len >= 2 && (s[0] == '"' || s[0] == '<')) { s++; len -= 2; }
+                        if (len > 0) snprintf(lib, sizeof(lib), "%.*s", len, s);
+                    }
+                    if (aetherIsForeignStdLib(lib)) {
+                        snprintf(hint, sizeof(hint),
+                                 "Aether's builtins need no import: leave out this line (`%.40s` is another "
+                                 "language's library); `use \"name\";` is for a module file of your own.", lib);
+                        useHint = hint;
+                    }
                 }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                                      detail, useHint);
@@ -9001,6 +9063,38 @@ static void collectPendingAnnotations(AetherParser *p) {
  * injected first, the node is flagged virtual with its v-table slot, and a
  * bare-name alias is registered so `obj.method(...)` resolves -- all exactly as
  * rea's parseFunctionDecl does for class methods. */
+/* A type name of another language or Aether's own, and its Aether spelling:
+ * `string` -> `Text`, `int` -> `Int`. NULL when `w` is not one. */
+static const char *aetherForeignTypeWord(const char *w, int len) {
+    static const struct { const char *word; const char *aether; } kTypes[] = {
+        { "string", "Text" }, { "str", "Text" }, { "String", "Text" }, { "Text", "Text" }, { "char", "Text" },
+        { "int", "Int" }, { "int64", "Int" }, { "int32", "Int" }, { "i64", "Int" }, { "i32", "Int" },
+        { "long", "Int" }, { "Int", "Int" }, { "usize", "Int" },
+        { "float", "Real" }, { "float64", "Real" }, { "f64", "Real" }, { "double", "Real" }, { "Real", "Real" },
+        { "bool", "Bool" }, { "boolean", "Bool" }, { "Bool", "Bool" },
+    };
+    for (size_t i = 0; w && i < sizeof(kTypes) / sizeof(kTypes[0]); i++)
+        if ((int)strlen(kTypes[i].word) == len && strncmp(w, kTypes[i].word, (size_t)len) == 0)
+            return kTypes[i].aether;
+    return NULL;
+}
+
+/* `name string` (Go, the type second) or `string name` (C, the type first),
+ * written where Aether wants `name: Type`: the hint said "the name comes
+ * first: `string: name`" for Go's order too (a model tester's Go series,
+ * round 459). */
+static void aetherNameTypeHint(char *hint, size_t n, const char *first, int firstLen,
+                               const char *second, int secondLen, const char *what) {
+    const char *secondType = aetherForeignTypeWord(second, secondLen);
+    const char *firstType = aetherForeignTypeWord(first, firstLen);
+    if (secondType && !firstType)
+        snprintf(hint, n, "a %s is `name: Type`, with `:`: `%.*s: %s`.", what, firstLen, first, secondType);
+    else if (firstType)
+        snprintf(hint, n, "the name comes first: `%.*s: %s`.", secondLen, second, firstType);
+    else
+        snprintf(hint, n, "the name comes first: `%.*s: %.*s`.", secondLen, second, firstLen, first);
+}
+
 static AST *parseFnDecl(AetherParser *p) {
     int fnLine = p->current.line; /* line of the `fn` keyword, for diagnostics */
     const bool isNested = p->inNestedFn; /* D62: lifted, registered by its host */
@@ -9211,7 +9305,7 @@ static AST *parseFnDecl(AetherParser *p) {
                     strcmp(pn, "const") == 0 || strcmp(pn, "ref") == 0)
                     snprintf(hint, sizeof(hint), "a parameter has no `%s`: write `%.*s: Type`.", pn, cn, p->current.start);
                 else
-                    snprintf(hint, sizeof(hint), "the name comes first: `%.*s: %.40s`.", cn, p->current.start, pn);
+                    aetherNameTypeHint(hint, sizeof(hint), pn, (int)strlen(pn), p->current.start, cn, "parameter");
             } else if (p->current.type == REA_TOKEN_COMMA || p->current.type == REA_TOKEN_RIGHT_PAREN) {
                 snprintf(hint, sizeof(hint), "each parameter has its own type: `%.40s: Int`.", pn);
             }
@@ -11356,10 +11450,10 @@ static AST *parseTypeDecl(AetherParser *p) {
                     /* `Int n;`, the type first. */
                     char typeFirst[160];
                     const char *hint = NULL;
-                    if (aetherTokenIsIdentifierLike(&p->current) && fieldTok->value) {
-                        snprintf(typeFirst, sizeof(typeFirst), "the name comes first: `%.*s: %.50s;`.",
-                                 p->current.length > 50 ? 50 : (int)p->current.length,
-                                 p->current.start ? p->current.start : "", fieldTok->value);
+                    if (aetherTokenIsIdentifierLike(&p->current) && fieldTok->value && p->current.start) {
+                        aetherNameTypeHint(typeFirst, sizeof(typeFirst), fieldTok->value, (int)strlen(fieldTok->value),
+                                           p->current.start, p->current.length > 50 ? 50 : (int)p->current.length,
+                                           "field");
                         hint = typeFirst;
                     }
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",

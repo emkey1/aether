@@ -1,0 +1,4 @@
+// `import "fmt"`: the hint `use "module_name";` led to `use "fmt";`, a module that is not there
+// (checked ahead of a model tester's round 457, Go habits).
+import "fmt"
+fn main() -> Void { fx { println(1); } }

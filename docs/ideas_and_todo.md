@@ -7841,3 +7841,19 @@ On the dev build 2026-12-04-24. A new series: a first try with Go habits (`packa
 ## The same tester's four hundred and fifty-sixth round — 2026-12-04
 
 On the dev build 2026-12-04-24. Following -24's "an operator between them, or a `;`", the hurried model wrote `package; main`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "this expression has no effect.", hint "assign it ..., print it inside fx, or delete it." A clean specimen of a weak message's cost: two calls where one would do; -25's "`package` is not Aether syntax ... leave out `package ...`" makes it one. Next in the queue: `import "fmt"`, whose hint ("imports are written `use \"module_name\";`") would lead to `use "fmt"`, a module that does not exist; to check.
+
+## The same tester's four hundred and fifty-seventh round — 2026-12-04
+
+On the dev build 2026-12-04-24. `package; main` deleted. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "'import' is not Aether syntax.", hint "imports are written `use \"module_name\";`". The tester named the finding that -26 (in its checks) answers, checked ahead before this round: the hint is right about the syntax and leads to `use "fmt";`, a module that does not exist; -26 says "Aether's builtins need no import: leave out this line" for another language's standard library, and catches `#include <stdio.h>`, which drew a PREC-001.
+
+## The same tester's four hundred and fifty-eighth round — 2026-12-04
+
+On the dev build 2026-12-04-24. `import "fmt"` made `use "fmt"`, as -24's hint said. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "'struct' is not Aether syntax.", hint "records are `type Name { field: Type; }`; there is no struct keyword." The `use "fmt"` stands unjudged behind the parse error, the fiction -26 heads off. No finding. (The work machine's disk filled during this round; the old dev build folders were removed with the owner's yes, and the rounds went on.)
+
+## The same tester's four hundred and fifty-ninth round — 2026-12-04
+
+On the dev build 2026-12-04-24. `type Player struct { ... }` made `type Player { name string; score int }`. The paste (SYN-001 for `func` on line 3) is not the build's: the tool's sandbox and binary give SYN-001 on line 2, "expected ':' after field name in type.", hint "the name comes first: `string: name;`.". That hint is a finding: it assumed C's order (`string name`) and, for Go's `name string`, swapped the two words. On `main` (folded into 2026-12-04-26) a field or parameter whose second word is a type gets "a field is `name: Type`, with `:`: `name: Text`" (Go's type words mapped to Aether's), and C's order keeps "the name comes first", with a user type's own name (`tests/fx/diag/go_field_order_fail`, `go_param_order_fail`, `type_first_user_type_fail`).
+
+## The same tester's four hundred and sixtieth round — 2026-12-04
+
+On the dev build 2026-12-04-24. Line 2 mended as the build's own hint said: `type Player { string: name; int: score }`, a record with fields named `string` and `int` of the types `name` and `score`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "'func' is not Aether syntax." The swapped line parses, as its shape is right, and waits for the type check. The tester named the cost of the wrong hint that round 459's check found: a record that looks right and is wrong. That hint is replaced in -26 ("a field is `name: Type`, with `:`: `name: Text`"). No new finding.

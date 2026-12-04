@@ -1,0 +1,4 @@
+// C's order with a user type, `Player p`: the hint keeps the type's own name.
+type Player { n: Int; }
+fn show(Player p) -> Void { }
+fn main() -> Void { }

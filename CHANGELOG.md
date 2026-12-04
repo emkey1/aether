@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-26
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `import "fmt"`, `import math` and the like: the hint `use "module_name";` led to `use "fmt";`, a module that is not there (a
+  warning, and the program ran on); for another language's standard library it reads "Aether's builtins need no import: leave out
+  this line ...", and other names keep the `use` advice (checked ahead of a model tester's round 457;
+  `tests/fx/diag/import_std_lib_fail`, `import_own_module_fail`).
+- `#include <stdio.h>`: the `<` was read as a comparison and the message was PREC-001 about chained comparisons; it is "`#include` is
+  not Aether syntax." with the same advice (`tests/fx/diag/include_std_header_fail`).
+- A field or parameter written in Go's order, `name string`: "expected ':' after field name" said "the name comes first: `string:
+  name;`", swapping the two words; when the second word is a type it reads "a field is `name: Type`, with `:`: `name: Text`" (Go's
+  type words mapped to Aether's), and C's order (`Int n`, `Player p`) keeps "the name comes first" with the type's own name (a
+  model tester's round 459; `tests/fx/diag/go_field_order_fail`, `go_param_order_fail`, `type_first_user_type_fail`;
+  `type_name_last_fail`'s expected hint loses its `;`).
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-25`.
+
 ## 2026-12-04-25
 
 The front end, on `1.11-dev`; not a release. Messages only. Go's habits, checked ahead of a model tester's Go series (rounds 455 on):

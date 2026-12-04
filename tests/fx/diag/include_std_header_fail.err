@@ -1,0 +1,3 @@
+`#include` is not Aether syntax.
+leave out this line (`stdio.h` is a C or C++ header)
+!PREC-001

@@ -1,0 +1,3 @@
+// Go's parameter order, `line string`: the same swapped hint for a parameter.
+fn parse(line string) -> Int { ret 1; }
+fn main() -> Void { }

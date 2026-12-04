@@ -1,0 +1,4 @@
+// `#include <stdio.h>`: the `<` was read as a comparison, and the message was PREC-001 about chained
+// comparisons.
+#include <stdio.h>
+fn main() -> Void { fx { println(1); } }

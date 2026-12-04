@@ -1,0 +1,4 @@
+// Go's field order, `name string`: the hint said "the name comes first: `string: name;`", swapping
+// the name and the type (a model tester's round 459, Go habits).
+type Player { name string; score int }
+fn main() -> Void { }
