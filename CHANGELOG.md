@@ -17,6 +17,18 @@ genuinely behind. Each bump should add an entry below.
 
 ## 2026-12-04-6
 
+**Release `1.1`** (D75, D116): declared by the owner on 2026-12-04 and tagged `1.1`; `--version` prints
+`Aether Compiler Version: 2026-12-04-6 (1.1)`. It carries the 97 languages `2026-11-29-1` to `2026-12-04-6`: all of `main` on that date.
+The roadmap had named the release after 1.01 `1.02`, a diagnostics batch; the owner chose `1.1` for what `main` holds instead (D116). Under D75
+as amended on 2026-11-28, the decision rows D100 to D114 turn silently wrong 1.01 behaviours into coded errors or right values; D112 is a freeze
+break in D91's line, carried to a module written on one line; and D117 accepts as a set the changes of `2026-11-30-1` to `2026-12-02-21` that had
+no row of their own. KPI S has no board on 1.01 or 1.1, so this release reads S by paired replay, as 1.01 did: of 274 archived first attempts,
+242 graded passes as archived and 216 on the release binary, all 44 moves waived and none unwaived, the same counts as 1.01's row; its
+`bench/results/instrument_log.csv` row is logged right after the tag. Known at the tag (`docs/releases/1.1.md`): two names that differ only by
+case meet in a module's file and give `nil`; a `fn` above a module's `mod` block stops with an uncoded "has no compiled body"; a free function
+called like a method on a method's result is an uncoded compiler error; an `if` whose branches are a Real field read from a map and an Int is an
+Int with NARROW-001; a misspelled method of another file's type stops only when its line runs (D113); a function holds about 128 locals.
+
 The front end, rea and pscal-core, on `1.02-dev`; not a release. Programs that ran print otherwise (D111), and some that ran are refused
 (D112, D114): the owner's decisions of 2026-12-04.
 
