@@ -1,0 +1,9 @@
+// A second `use` on a line: the fields of its types were not read, so a loop over one was
+// TYPE-001 and sorted_by stopped, until the two were written the other way round.
+use "consts_only"; use "bag_of_items";
+fx {
+    let b: Bag = mk();
+    loop it in b.items { print(it.v, " "); }
+    let s: Item[] = sorted_by(b.items, "v");
+    println(s[0].v, " ", b.name[1..], " ", one());
+}

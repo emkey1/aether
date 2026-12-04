@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-1
+
+The front end only, on `1.02-dev`; not a release. Programs that were refused now run.
+
+- **A second `use` on a line**: the fields of its types were not read, so a loop over one was TYPE-001 "cannot infer the type of the collection", and
+  `sorted_by` of one stopped (`tests/fx/imports/two_uses_on_a_line_pass`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-26`.
+
 ## 2026-12-03-26
 
 pscal-core and the front end, on `1.02-dev`; not a release. Messages only.

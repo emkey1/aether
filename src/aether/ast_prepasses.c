@@ -3780,47 +3780,46 @@ static const char *collectRecordFields(const char *c, const char *typeName, Aeth
     return c;
 }
 
+typedef struct {
+    AetherImportFieldSink sink;
+    void *ctx;
+} AetherFieldSink;
+
+static void exportedRecordFields(void *ctx, const char *importPath, const char *filePath,
+                                 const char *moduleSource) {
+    AetherFieldSink *fields = (AetherFieldSink *)ctx;
+    (void)importPath;
+    (void)filePath;
+    for (const char *c = moduleSource; *c;) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            c = next;
+            continue;
+        }
+        bool wordStart = c == moduleSource || !(isalnum((unsigned char)c[-1]) || c[-1] == '_');
+        if (!wordStart || strncmp(c, "export", 6) != 0 || !isspace((unsigned char)c[6])) {
+            c++;
+            continue;
+        }
+        c += 6;
+        while (isspace((unsigned char)*c)) c++;
+        if (strncmp(c, "type", 4) != 0 || !isspace((unsigned char)c[4])) continue;
+        c += 4;
+        while (isspace((unsigned char)*c)) c++;
+        const char *ns = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        char *typeName = trimmedCopy(ns, c);
+        while (isspace((unsigned char)*c)) c++;
+        if (typeName && *c == '{') c = collectRecordFields(c + 1, typeName, fields->sink, fields->ctx);
+        free(typeName);
+    }
+}
+
+/* Every `use` of the file, also a second one on a line. */
 void aetherAstCollectImportedRecordFields(const char *mainSource, const char *path,
                                           AetherImportFieldSink sink, void *ctx) {
-    if (!mainSource || !sink) return;
-    const char *cursor = mainSource;
-    while (*cursor) {
-        const char *lineEnd = cursor;
-        while (*lineEnd && *lineEnd != '\n') lineEnd++;
-        const char *body = skipSpacesInRange(cursor, lineEnd);
-        if (startsWithWord(body, lineEnd, "use")) {
-            char *importPath = extractUsePathLiteral(body, lineEnd);
-            char *resolved = NULL;
-            char *moduleSource = importPath ? readUsedModuleSource(path, importPath, &resolved) : NULL;
-            for (const char *c = moduleSource; c && *c;) {
-                const char *next = skipCommentOrString(c);
-                if (next != c) {
-                    c = next;
-                    continue;
-                }
-                bool wordStart = c == moduleSource || !(isalnum((unsigned char)c[-1]) || c[-1] == '_');
-                if (!wordStart || strncmp(c, "export", 6) != 0 || !isspace((unsigned char)c[6])) {
-                    c++;
-                    continue;
-                }
-                c += 6;
-                while (isspace((unsigned char)*c)) c++;
-                if (strncmp(c, "type", 4) != 0 || !isspace((unsigned char)c[4])) continue;
-                c += 4;
-                while (isspace((unsigned char)*c)) c++;
-                const char *ns = c;
-                while (isalnum((unsigned char)*c) || *c == '_') c++;
-                char *typeName = trimmedCopy(ns, c);
-                while (isspace((unsigned char)*c)) c++;
-                if (typeName && *c == '{') c = collectRecordFields(c + 1, typeName, sink, ctx);
-                free(typeName);
-            }
-            free(moduleSource);
-            free(resolved);
-            free(importPath);
-        }
-        cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
-    }
+    AetherFieldSink fields = { sink, ctx };
+    if (sink) aetherAstForEachUsedModule(mainSource, path, exportedRecordFields, &fields);
 }
 
 void aetherAstCollectImportedTypes(const char *mainSource, const char *path,

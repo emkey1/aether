@@ -7159,3 +7159,73 @@ runs, which is known. No finding.
 
 On `c90f64e` (`2026-12-03-25`). Dates. The pasted answer is not the build's: the program is TUP-001 (a list of tuples), and four of the five day numbers are wrong. A date program written
 here agrees with Python on 405 dates, there and back. No finding.
+
+## The same tester's two hundred and ninety-sixth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). The weekday of three day numbers: the pasted output is the program's and the same as Python's. No finding.
+
+## The same tester's two hundred and ninety-seventh round — 2026-12-04
+
+On `c90f64e` (`2026-12-03-25`). A map of maps, means, and a key that is not there: the pasted answer is the build's, the stop included. No finding.
+
+## The same tester's two hundred and ninety-eighth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Round 293 unchanged: the hint of the failed `@pre` names the caller's file, as pasted. No finding.
+
+## The same tester's two hundred and ninety-ninth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A small bank with accounts in a map: the pasted output is the program's, and the sum of the balances changes only by what was paid in or taken out. No finding.
+
+## The same tester's three hundredth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Three `par` branches that call a module's functions, beside the same calls in a row: the pasted output is the program's, the same on four runs. No finding.
+
+## The same tester's three hundred and first round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A map from words to their places: the pasted output is the program's. That the map cannot give the Text back is the program's own doing (it does not use the
+places), not Aether's. No finding.
+
+## The same tester's three hundred and second round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A Text rebuilt from a map of words and places, also for one word and for the empty Text: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and third round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Whole numbers at the edge of 64 bits, `div` and `%` with signs, and a sum that is too large: the pasted answer is the build's, the stop included. No finding.
+
+## The same tester's three hundred and fourth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Fractions. The program runs; the pasted answer is not its output: two of ten values are the tester's expectations, and the exit code is not 1. What the
+program prints is what its source says (it takes 1/3 from 1/2, and its `cmp` asks for equality), and the values that the round asked for are right in Python's fractions. No finding.
+
+## The same tester's three hundred and fifth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). The fractions of round 304 with the program's two slips mended: the pasted output is the program's and the same as Python's. No finding.
+
+## The same tester's three hundred and sixth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A Text packed by counting and unpacked again, with é, 日 and digits: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and seventh round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A shop in three files. The pasted output is not the build's: the program is refused, and the first message pasted ("expected '}', got 'export'") is not one
+of the compiler's. The refusal is a fault all the same:
+
+- **`use "shop"; use "basket";` on one line**: the fields of the second module's types were not read (TYPE-001 for `loop l in c.lines`). They are since `2026-12-04-1`; the program then
+  prints what the tester expected.
+- **Open, the owner's decision (D75), beside it:** the second `use` on a line is not read either where the type of `let t = fb();` is inferred (TYPE-001) and where NAME-001 looks for a local
+  that is named like an imported const.
+- **Open, the owner's decision (D75):** with a module written on one line, `mod b { export const K: Int = 7; }`, `let K: Int = 2; println(K);` at top level prints 7, with no message; with
+  the module on several lines it is NAME-001. In a function it is 2. The same on 1.01. Recommended: NAME-001, as in the several-line form.
+
+## The same tester's three hundred and eighth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A loop over a list field of a module's record type: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and ninth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). A loop in a loop over the lists of a module's record types: the pasted output is the program's but for a space at the end of a line. No finding.
+
+## The same tester's three hundred and tenth round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Searching by halves, for a square root and in a sorted list with a double: the pasted output is the program's. No finding.
