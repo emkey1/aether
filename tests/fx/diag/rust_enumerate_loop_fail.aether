@@ -1,0 +1,9 @@
+// Rust's `for (i, x) in lines.iter().enumerate()`: the hint names this
+// loop's list and variables (a model tester's Rust series, checked ahead of
+// round 489).
+fn main() -> Void {
+    let lines: Text[] = ["ann:12", "bob:7"];
+    for (i, x) in lines.iter().enumerate() {
+        fx { println(i, x); }
+    }
+}

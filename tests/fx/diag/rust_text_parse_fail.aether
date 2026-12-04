@@ -1,0 +1,7 @@
+// Rust's `t.parse()` on a Text had the general "no methods" hint (a model
+// tester's Rust series, checked ahead of round 489).
+fn main() -> Void {
+    let t = "12";
+    let n: Int = t.parse();
+    fx { println(n); }
+}

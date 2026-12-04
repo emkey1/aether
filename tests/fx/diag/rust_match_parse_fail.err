@@ -1,0 +1,2 @@
+'match' is not Aether syntax.
+Aether has no `Result` to match on: write `let (s, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` for the `Err` arm.

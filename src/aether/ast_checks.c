@@ -303,6 +303,8 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (isArray && strstr(" enumerate ", key))
         return "loop over the positions: `loop i in 0..length(xs) { let x = xs[i]; ... }`";
     if (isText) {
+        if (strstr(" parse ", key))
+            return "write `parse_int(s)` (`parse_float(s)` for a Real), or check it: `let (n, ok) = try_parse_int(s);`";
         if (strstr(" to_uppercase to_ascii_uppercase ", key)) return "write `upper(s)`";
         if (strstr(" to_lowercase to_ascii_lowercase ", key)) return "write `lower(s)`";
         if (strstr(" startswith starts_with hasprefix ", key)) return "write `starts_with(s, p)`";
@@ -366,6 +368,9 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                               bool isCall, bool knownCallable, const char *callFormHint,
                               int line) {
     if (!aetherIsBuiltinValueTypeName(recvType) || !method) return false;
+    /* `t.parse::<i32>()` reaches here as a field read; the `::<` reporter
+     * names it whole. */
+    if (!isCall && strcmp(method, "parse") == 0) return false;
     char buf[160];
     const char *hint = foreignMethodHint(recvType, method, buf, sizeof(buf));
     if (!hint && isCall && callFormHint) hint = callFormHint;

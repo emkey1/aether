@@ -1,0 +1,10 @@
+// Rust's `match` on a parse: Aether's own way to check a number (a model
+// tester's Rust series, checked ahead of round 489).
+fn main() -> Void {
+    let parts: Text[] = split("ann:12", ":");
+    let s: Int = match parts[1].parse::<i32>() {
+        Ok(v) => v,
+        Err(_) => 0,
+    };
+    fx { println(s); }
+}

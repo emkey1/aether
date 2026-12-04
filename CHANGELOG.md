@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-39
+
+The front end, on `1.11-dev`; not a release. Messages only. A model tester's Rust series, checked ahead of round 490:
+
+- Rust's turbofish, `parts[1].parse::<i32>()`, was "`parse::<` is not Aether syntax: `::` does not qualify a name.", hint "call a
+  module's export by its name, `<(...)`, or qualify it with a dot, `parse.<(...)`.", neither of them Aether. It is
+  "`parts[1].parse::<i32>()` is Rust's, and Aether has no `::<...>`.", hint "convert with `parse_int(parts[1])`, or check it: `let
+  (n, ok) = try_parse_int(parts[1]);` ..." (`parse_float` and `try_parse_real` for `f64`); another `name::<...>` is told to leave it
+  out (`tests/fx/diag/rust_parse_turbofish_fail`).
+- `let s: i32 = match parts[1].parse::<i32>() { Ok(v) => v, Err(_) => ... }` had the hint "pick a value with `if c { a } else if d {
+  b } else { e }`"; for a parse it writes "`let (s, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` for the `Err` arm."
+  (`rust_match_parse_fail`). A Text's `.parse()` gets `parse_int(s)` and `try_parse_int(s)` (`rust_text_parse_fail`).
+- `for (i, x) in lines.iter().enumerate()`: "a loop has one variable." had the hint `loop i in 0..length(xs) { let x = xs[i]; ... }`;
+  it uses the line's own list and second name, `loop i in 0..length(lines) { let x = lines[i]; ... }` (`rust_enumerate_loop_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-38`.
+
 ## 2026-12-04-38
 
 The front end, on `1.11-dev`; not a release. Messages only. A model tester's Rust series, round 487 and the lines checked ahead of

@@ -7196,7 +7196,7 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     const char *c = line;
     while (*c == '(' || isspace((unsigned char)*c)) c++;
     const char *detail = NULL;
-    char hint[200];
+    char hint[320];
     hint[0] = '\0';
     bool hasLet = strncmp(c, "let", 3) == 0 && isspace((unsigned char)c[3]);
     if (hasLet) {
@@ -7268,9 +7268,27 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         if (collType && aetherTypeNameIsMap(collType))
             snprintf(hint, sizeof(hint), "loop over the keys: `loop %.*s in %s { let v = %s[%.*s]; ... }`.",
                      nameLen, name, coll, coll, nameLen, name);
-        else
-            snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(xs) { let x = xs[%.*s]; ... }`.",
-                     nameLen, name, nameLen, name);
+        else {
+            /* The line's own names, `for (i, x) in lines.iter().enumerate()`
+             * or `for i, x in enumerate(lines)` (a model tester's Rust series,
+             * checked ahead of round 489). */
+            const char *v2 = c + 1;
+            while (isspace((unsigned char)*v2)) v2++;
+            int v2Len = 0;
+            while (v2Len < 40 && (isalnum((unsigned char)v2[v2Len]) || v2[v2Len] == '_')) v2Len++;
+            char second[48] = "x";
+            if (v2Len > 0 && v2Len < 40) snprintf(second, sizeof(second), "%.*s", v2Len, v2);
+            if (strcmp(coll, "enumerate") == 0 && walked) {
+                const char *a = walked + 9;
+                while (*a == ' ' || *a == '(') a++;
+                size_t k = 0;
+                while ((isalnum((unsigned char)a[k]) || a[k] == '_') && k + 1 < sizeof(coll)) k++;
+                snprintf(coll, sizeof(coll), "%.*s", (int)k, a);
+            }
+            const char *xs = coll[0] ? coll : "xs";
+            snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(%s) { let %s = %s[%.*s]; ... }`.",
+                     nameLen, name, xs, second, xs, nameLen, name);
+        }
     } else if (AE_WORD("in") && (paren || hasLet)) {
         const char *rest = word + 2;
         while (isspace((unsigned char)*rest)) rest++;
@@ -7619,6 +7637,37 @@ static bool aetherReportDoubleColon(AetherParser *p) {
     snprintf(member, sizeof(member), "%.*s", after.length > 40 ? 40 : (int)after.length,
              after.start ? after.start : "name");
     char detail[256], hint[360];
+    /* Rust's turbofish, `t.parse::<i32>()`: the hint wrote `<(...)` and
+     * `parse.<(...)` (a model tester's Rust series, checked ahead of round
+     * 489). */
+    if (after.start && after.start[0] == '<') {
+        const char *ts = after.start + 1;
+        while (*ts == ' ' || *ts == '\t') ts++;
+        int tl = 0;
+        while (tl < 40 && (isalnum((unsigned char)ts[tl]) || ts[tl] == '_')) tl++;
+        const char *to = tl > 0 ? aetherForeignTypeWord(ts, tl) : NULL;
+        if (strcmp(prevText, "parse") == 0) {
+            char recv[48] = "t";
+            const char *d = p->prevStart ? p->prevStart - 1 : NULL;
+            if (d && d > p->lexer.source && *d == '.') {
+                const char *b = d;
+                while (b > p->lexer.source && d - b < 40 &&
+                       (isalnum((unsigned char)b[-1]) || b[-1] == '_' || b[-1] == '[' || b[-1] == ']')) b--;
+                if (b < d && (isalpha((unsigned char)*b) || *b == '_')) snprintf(recv, sizeof(recv), "%.*s", (int)(d - b), b);
+            }
+            bool real = to && strcmp(to, "Real") == 0;
+            snprintf(detail, sizeof(detail), "`%s.parse::<%.*s>()` is Rust's, and Aether has no `::<...>`.", recv, tl, ts);
+            snprintf(hint, sizeof(hint), "convert with `%s(%s)`, or check it: `let (n, ok) = %s(%s);`, `ok` false "
+                     "when it is not a number.", real ? "parse_float" : "parse_int", recv,
+                     real ? "try_parse_real" : "try_parse_int", recv);
+        } else {
+            snprintf(detail, sizeof(detail), "`%s::<...>` is Rust's, and Aether has no `::<...>`.", prevText);
+            snprintf(hint, sizeof(hint), "leave out `::<...>`: a declaration names the type, `let xs: Int[] = ...;`.");
+        }
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
     snprintf(detail, sizeof(detail), "`%s::%s` is not Aether syntax: `::` does not qualify a name.",
              prevText, member);
     /* A `mod` in the program's own file: `shop.total(...)` is SCOPE-001 there,
@@ -7822,8 +7871,37 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
          (p->prevLength == 6 && strncmp(p->prevStart, "switch", 6) == 0))) {
         char detail[80];
         snprintf(detail, sizeof(detail), "'%.*s' is not Aether syntax.", p->prevLength, p->prevStart);
-        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail,
-                                     "pick a value with `if c { a } else if d { b } else { e }`.");
+        char hint[320];
+        snprintf(hint, sizeof(hint), "pick a value with `if c { a } else if d { b } else { e }`.");
+        /* Rust's `let s: i32 = match parts[1].parse::<i32>() { Ok(v) => v,
+         * Err(_) => continue };`: Aether's own way to check a number (a model
+         * tester's Rust series, checked ahead of round 489). */
+        const char *ce = p->current.start, *pe = NULL, *brace = NULL;
+        for (const char *c = ce; c && *c && *c != '\n' && c - ce < 120; c++) {
+            if (!pe && strncmp(c, ".parse", 6) == 0) pe = c;
+            if (*c == '{') { brace = c; break; }
+        }
+        if (p->prevStart[0] == 'm' && pe && pe > ce && pe - ce < 40) {
+            bool real = false;
+            for (const char *c = pe; brace && c < brace; c++)
+                if (strncmp(c, "f64", 3) == 0 || strncmp(c, "f32", 3) == 0) real = true;
+            char nm[48] = "n";
+            const char *ls = p->prevStart;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            if (strncmp(ls, "let ", 4) == 0) {
+                ls += 4;
+                while (*ls == ' ') ls++;
+                if (strncmp(ls, "mut ", 4) == 0) { ls += 4; while (*ls == ' ') ls++; }
+                int nl = 0;
+                while (nl < 40 && (isalnum((unsigned char)ls[nl]) || ls[nl] == '_')) nl++;
+                if (nl > 0 && nl < 40) snprintf(nm, sizeof(nm), "%.*s", nl, ls);
+            }
+            snprintf(hint, sizeof(hint), "Aether has no `Result` to match on: write `let (%s, ok) = %s(%.*s);`, then "
+                     "`if !ok { ... }` for the `Err` arm.", nm, real ? "try_parse_real" : "try_parse_int",
+                     (int)(pe - ce), ce);
+        }
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
         p->hadError = true;
         return true;
     }
