@@ -78,6 +78,7 @@
  * for both humans and the LLM repair loop -- nothing to react to). */
 /* Set while a `mod` block's member is parsed, for hints that differ there. */
 static PSCAL_THREAD_LOCAL bool g_aetherParsingModMember = false;
+static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, size_t n);
 
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
 /* `t.0` on a variable whose tuple type came from another module lowers to a
@@ -4733,11 +4734,14 @@ static AST *parsePrimary(AetherParser *p) {
         if (tok->value && !p->forwardScan && nestedFnIndex(p, tok->value) >= 0 &&
             !bindingTableGet(p->bindings, tok->value, strlen(tok->value))) {
             char detail[240];
+            char hint[200];
             snprintf(detail, sizeof(detail),
                      "the nested function '%s' is not a value: it cannot be stored, passed "
                      "or returned.", tok->value);
-            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "nested-fn", detail,
-                                 "call it directly, `name(args)`.");
+            /* The function's own name, not `name(args)` (a model tester's round 400). */
+            snprintf(hint, sizeof(hint), "call it directly, `%s(...)`, with its arguments.",
+                     tok->value);
+            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "nested-fn", detail, hint);
             p->hadError = true;
             freeToken(tok);
             return NULL;
@@ -4750,12 +4754,14 @@ static AST *parsePrimary(AetherParser *p) {
             !bindingTableGet(p->bindings, tok->value, strlen(tok->value)) &&
             !fieldNameListHas(p->classFields, tok->value, strlen(tok->value))) {
             char detail[240];
+            char hint[240];
             snprintf(detail, sizeof(detail),
                      "the function '%s' is not a value: it cannot be stored, passed or "
                      "returned.", tok->value);
-            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "nested-fn", detail,
-                                 "call it directly, `name(args)`; to choose between functions, "
-                                 "branch with `if` and call each one.");
+            snprintf(hint, sizeof(hint),
+                     "call it directly, `%s(...)`, with its arguments; to choose between "
+                     "functions, branch with `if` and call each one.", tok->value);
+            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "nested-fn", detail, hint);
             p->hadError = true;
             freeToken(tok);
             return NULL;
@@ -6154,12 +6160,13 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             while (*after == ' ' || *after == '\t') after++;
             if (depth != 0 || *after == '[' ||
                 !aetherParseTupleTypeList(ts, te, &tupleAnnItems, &tupleAnnCount)) {
+                char tupleHint[320];
+                aetherTupleRecordHint(ts, "`Pair[]`", tupleHint, sizeof(tupleHint));
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
                         *after == '[' ? "tuple types are return types only; an array "
                                         "element cannot be a tuple."
                                       : "this tuple type annotation is not a list of types.",
-                        *after == '[' ? "use a record: `type Pair { a: Int; b: Int; }`, "
-                                        "then `Pair[]`"
+                        *after == '[' ? tupleHint
                                       : "bind without an annotation: `let t = f();`");
                 p->hadError = true;
                 freeToken(nameTok);
@@ -8251,16 +8258,46 @@ void aetherFreeTupleItems(char **items, size_t count) {
     free(items);
 }
 
+/* TUP-001's hint: a record with the tuple's own item types, `(Int, Real)[]` ->
+ * `type Pair { a: Int; b: Real; }` (a model tester's round 398: it always said
+ * `b: Int`). `ts` is the `(`; the end is found here. Int fields when the item
+ * types cannot be read. */
+static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, size_t n) {
+    char fields[200];
+    size_t used = 0;
+    fields[0] = '\0';
+    const char *te = ts;
+    int depth = 0;
+    while (te && *te && *te != '\n') {
+        if (*te == '(') depth++;
+        else if (*te == ')' && --depth == 0) { te++; break; }
+        te++;
+    }
+    char **items = NULL;
+    size_t count = 0;
+    if (ts && depth == 0 && aetherParseTupleTypeList(ts, te, &items, &count) &&
+        count >= 2 && count <= 8) {
+        for (size_t i = 0; i < count && used < sizeof(fields); i++)
+            used += (size_t)snprintf(fields + used, sizeof(fields) - used, "%c: %s; ",
+                                     (char)('a' + i), items[i]);
+    }
+    if (items) aetherFreeTupleItems(items, count);
+    if (!fields[0] || used >= sizeof(fields))
+        snprintf(fields, sizeof(fields), "a: Int; b: Int; ");
+    snprintf(buf, n, "use a record: `type Pair { %s}`, then %s", fields, then);
+}
+
 /* A tuple type where only a return type may have one: a parameter, a record
  * field, an array element. TUP-001 instead of a generic SYN-001 (and, for a
  * parameter, the cascade into "must declare an explicit return type"). */
 static bool aetherRejectTupleTypeHere(AetherParser *p, const char *where) {
     if (p->current.type != REA_TOKEN_LEFT_PAREN) return false;
     char detail[160];
+    char hint[320];
     snprintf(detail, sizeof(detail),
              "tuple types are return types only; a %s cannot have one.", where);
-    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple", detail,
-                         "use a record: `type Pair { a: Int; b: Int; }`, then `Pair` here");
+    aetherTupleRecordHint(p->current.start, "`Pair` here", hint, sizeof(hint));
+    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple", detail, hint);
     p->hadError = true;
     return true;
 }
@@ -9115,11 +9152,13 @@ static AST *parseFnDecl(AetherParser *p) {
                  * ("missing operator or `=` between `]` and `{`", a model tester,
                  * 2026-12-03). */
                 if (p->current.type == REA_TOKEN_LEFT_BRACKET && !p->hadError) {
-                    if (!p->forwardScan)
+                    if (!p->forwardScan) {
+                        char hint[320];
+                        aetherTupleRecordHint(tupleStart, "`Pair[]`", hint, sizeof(hint));
                         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
                                              "tuple types are return types only; an array element "
-                                             "cannot be a tuple.",
-                                             "use a record: `type Pair { a: Int; b: Int; }`, then `Pair[]`");
+                                             "cannot be a tuple.", hint);
+                    }
                     p->hadError = true;
                     freeAST(params);
                     freeToken(nameTok);
@@ -9704,7 +9743,9 @@ static void nestedValueUse(AetherNestedWalk *w, const char *name, int line) {
     snprintf(detail, sizeof(detail),
              "the nested function '%s' is not a value: it cannot be stored, passed or "
              "returned.", name);
-    nestedReport(w, line, "nested-fn", detail, "call it directly, `name(args)`.");
+    char hint[200];
+    snprintf(hint, sizeof(hint), "call it directly, `%s(...)`, with its arguments.", name);
+    nestedReport(w, line, "nested-fn", detail, hint);
 }
 
 static void nestedAddCall(AetherNestedWalk *w, AST *call, int fn, int from) {

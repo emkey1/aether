@@ -7601,3 +7601,19 @@ On release `1.1`. `return s;` made `ret s;`. The pasted answer (SYN-001, `for` i
 ## The same tester's three hundred and ninety-seventh round — 2026-12-04
 
 On release `1.1`. `fn main() {` made `fn main() -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "Expected ':' after field name in record initializer", hint `name: value`. The tester also took back round 396's invented answer. No finding.
+
+## The same tester's three hundred and ninety-eighth round — 2026-12-04
+
+On release `1.1`. Line 7's records written with `:`. The pasted answer is the build's (checked in the tool's sandbox with its binary): TUP-001 on line 8, a list of `(Int, Real)` tuples. The tester's note is a finding: the hint's record always read `type Pair { a: Int; b: Int; }`, so for `(Int, Real)` it named the wrong type for `b`. Fixed on `main` (2026-12-04-8): the record takes the tuple's own item types, at all three TUP-001 sites (a list element, a parameter or field, a list of tuples as a return type) (`tests/fx/diag/tuple_real_list_hint_fail`, `tuple_field_hint_types_fail`).
+
+## The same tester's three hundred and ninety-ninth round — 2026-12-04
+
+On release `1.1`. `type Pair { a: Int; b: Real; }` and `Pair[]` in place of the tuple list. The pasted answer is not exact: the build (the tool's sandbox and binary) gives SYN-001, "`shop::total` is not Aether syntax: `::` does not qualify a name.", hint "call a module's export by its name, `total(...)`, or qualify it with a dot, `shop.total(...)`"; the paste said SCOPE-001 with other words. Same line and the same advice. No finding.
+
+## The same tester's four hundredth round — 2026-12-04
+
+On release `1.1`. `shop::total(items)` made `shop.total(items)`. The paste (SCOPE-001, "identifier 'Names' not in scope", no hint) is not the build's, and the tester said at once that it doubted it: its shown source also had a slip (`price = 2.25`). Run in the tool's sandbox, the intended source gives FUNC-001 on line 10, "the function 'Names' is not a value", hint "call it directly, `name(args)`; ..."; the slipped one gives SYN-001 on line 8. A `mod` in the same file needs no `use`. A small finding from checking it: the FUNC-001 hint said `name(args)` and not the function's name; on `main` (2026-12-04-8) it says "`Names(...)`, with its arguments" (`tests/fx/diag/fn_value_hint_name_fail`).
+
+## The same tester's four hundred and first round — 2026-12-04
+
+On release `1.1`. `join(Names, ",")` made `join(Names(), ",")`. The pasted answer is the build's (checked in the tool's sandbox with its binary): FX-001 on line 10 for `print` outside `fx`. Checking the next step found something: with `print` in `fx`, `shop.total(items)` is SCOPE-001 ("'shop' is a `mod` in this file, but a module lives in a file of its own: move ..."), yet round 399's SYN-001 hint for `shop::total` offered "qualify it with a dot, `shop.total(...)`" for that same in-file `mod`. The bare `total(items)` runs (`total 3.75 names pen,cup pairs 1.5`). To fix: for a `mod` declared in the program's own file, the `::` hint gives the in-file `mod` advice, not the dot. Owner question: exports of a `mod` in the entry file work by bare name but not qualified; refuse the in-file `mod`, allow `shop.f`, or keep both as they are?

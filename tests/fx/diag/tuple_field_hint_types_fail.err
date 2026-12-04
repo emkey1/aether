@@ -1,0 +1,2 @@
+a record field cannot have one
+type Pair { a: Int; b: Text; c: Bool; }

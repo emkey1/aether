@@ -1,0 +1,5 @@
+// A tuple as a record field: the hint's record has the tuple's own item types (round 398).
+type Edge {
+    ends: (Int, Text, Bool);
+}
+fn main() -> Void { }

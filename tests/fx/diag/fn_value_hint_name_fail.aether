@@ -1,0 +1,6 @@
+// A function passed as a value: FUNC-001's hint said `name(args)`; it now names the function
+// (a model tester's round 400, `join(Names, ",")`).
+fn Names() -> Text[] { ret ["pen", "cup"]; }
+fn main() -> Void {
+    fx { println(join(Names, ",")); }
+}

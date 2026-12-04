@@ -1,0 +1,6 @@
+// A list of `(Int, Real)` tuples: the hint's record said `b: Int` whatever the tuple held
+// (a model tester's round 398); it now uses the tuple's own item types.
+fn main() -> Void {
+    let ps: (Int, Real)[] = [(1, 1.5)];
+    fx { println(length(ps)); }
+}

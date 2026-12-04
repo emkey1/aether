@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-8
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- TUP-001's hint names a record with the tuple's own item types: `type Pair { a: Int; b: Real; }` for `let ps: (Int, Real)[]`, where it
+  always said `a: Int; b: Int;` (a model tester's round 398; `tests/fx/diag/tuple_real_list_hint_fail`, `tuple_field_hint_types_fail`).
+- FUNC-001 for a function used as a value names it in the hint, "call it directly, `Names(...)`, with its arguments", where it said
+  `name(args)` (round 400; `tests/fx/diag/fn_value_hint_name_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-7`.
+
 ## 2026-12-04-7
 
 The front end, on `1.11-dev`; not a release. Messages only.
