@@ -1,0 +1,9 @@
+type Player {
+    name: Text;
+    score: Int;
+    public int bonus(int extra) { return score + extra; }
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

@@ -1,0 +1,8 @@
+type Player { name: Text; score: Int; }
+
+fn main() -> Void {
+    let players: Player[] = [];
+    for (Player p : players) {
+        fx { println(p.name); }
+    }
+}

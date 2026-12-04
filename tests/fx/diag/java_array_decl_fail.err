@@ -1,0 +1,4 @@
+[SYN-001]
+a variable is declared with `let`, its type after its name.
+a variable is `let lines: Text[] = ["ann:12", "bob:7"];`
+!empty index

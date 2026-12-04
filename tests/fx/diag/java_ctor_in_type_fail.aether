@@ -1,0 +1,9 @@
+type Player {
+    name: Text;
+    score: Int;
+    Player(String name, int score) { this.name = name; this.score = score; }
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

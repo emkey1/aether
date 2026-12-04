@@ -1,0 +1,3 @@
+[SYN-001]
+`main` is `fn main() -> Void { ... }`, with no parameters
+`args()`

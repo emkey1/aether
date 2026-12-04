@@ -1,0 +1,3 @@
+[SYN-001]
+a variable is `let counts: Map[Text, Int] = {};`
+!missing operator

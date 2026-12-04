@@ -1,0 +1,3 @@
+[SYN-001]
+a constant is declared with `const`, its type after its name.
+a constant is `const LIMIT: Int = 3;`

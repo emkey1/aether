@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let a: Int = 3;
+    let b: Int = 4;
+    let avg: Real = (double) (a + b) / 2;
+    fx { println(avg); }
+}

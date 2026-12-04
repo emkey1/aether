@@ -1,0 +1,6 @@
+type Player { name: Text; score: Int; }
+
+fn main() -> Void {
+    Player best = null;
+    fx { println("x"); }
+}

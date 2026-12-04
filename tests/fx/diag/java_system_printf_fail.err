@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'System' not in scope.
+a Real with two decimals is `format_float(x, 2)`

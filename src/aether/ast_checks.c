@@ -335,6 +335,11 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" reverse reversed ", key)) return "write `reversed(s)`";
         if (strstr(" join ", key)) return "write `join(xs, sep)`: the Text[] comes first";
         if (strstr(" substring substr slice ", key)) return "take a slice: `s[a..b]`";
+        /* Java's text comparisons (a model tester's Java series, checked
+         * ahead of round 503). */
+        if (strstr(" equals ", key)) return "compare with `==`: `s == t`";
+        if (strstr(" equalsignorecase ", key)) return "compare `lower(s) == lower(t)`";
+        if (strstr(" compareto ", key)) return "compare with `<`, `==` and `>`: texts compare in dictionary order";
     }
     if (strstr(" tostring to_string str tostr totext to_text ", key)) {
         if (isInt) return "write `int_to_text(n)`";

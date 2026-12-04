@@ -1,0 +1,2 @@
+[SYN-001]
+a function is `fn parse(s: Text, base: Int) -> Int { ... }`, with no `public` or `static`

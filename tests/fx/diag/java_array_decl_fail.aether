@@ -1,0 +1,4 @@
+fn main() -> Void {
+    String[] lines = {"ann:12", "bob:7"};
+    fx { println(lines[0]); }
+}

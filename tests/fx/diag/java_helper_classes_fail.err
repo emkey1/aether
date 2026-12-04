@@ -1,0 +1,5 @@
+[SCOPE-001]
+convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it)
+Aether's math functions are builtins, called by name: `max(a, b)`
+convert with builtins: `parse_float(t)`
+!did you mean 'double(...)'?

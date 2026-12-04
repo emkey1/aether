@@ -1,0 +1,3 @@
+[SYN-001]
+a loop over a list is written with `in`.
+write `loop p in players { ... }`, with no parentheses or type.

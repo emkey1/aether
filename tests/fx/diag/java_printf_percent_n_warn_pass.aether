@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let avg: Real = 13.5;
+    fx {
+        printf("%s %.2f%n", "cy", avg);
+        printf("100%% done\n");
+    }
+}

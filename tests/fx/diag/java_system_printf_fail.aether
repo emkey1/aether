@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let avg: Real = 13.5;
+    fx { System.out.printf("%s %.2f%n", "cy", avg); }
+}

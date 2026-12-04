@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let a: Text = "x";
+    if a.equals("x") {
+        fx { println("same"); }
+    }
+}

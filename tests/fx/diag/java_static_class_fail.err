@@ -1,0 +1,4 @@
+[SYN-001]
+a record is declared `type Player { name: Text; score: Int; }`
+made with `new Player { name: ..., score: ... }`
+no constructor

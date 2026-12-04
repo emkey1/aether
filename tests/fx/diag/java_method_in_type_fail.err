@@ -1,0 +1,2 @@
+[SYN-001]
+a method is `fn bonus(extra: Int) -> Int { ... }`.

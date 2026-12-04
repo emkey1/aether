@@ -1,0 +1,8 @@
+type Player { name: Text; score: Int; }
+
+fn main() -> Void {
+    let players: Player[] = [];
+    let total: Int = 0;
+    double avg = (double) total / players.size();
+    fx { println(avg); }
+}

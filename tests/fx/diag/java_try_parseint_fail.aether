@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let t: Text = "12";
+    try {
+        let n: Int = Integer.parseInt(t);
+        fx { println(n); }
+    } catch (NumberFormatException e) {
+        fx { println("bad"); }
+    }
+}

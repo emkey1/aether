@@ -1,0 +1,7 @@
+static int parse(String s, int base) {
+    ret parse_int(s);
+}
+
+fn main() -> Void {
+    fx { println(parse("12", 10)); }
+}

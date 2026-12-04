@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let n: Int = Integer.parseInt("12");
+    let m: Int = Math.max(n, 3);
+    let r: Real = Double.parseDouble("2.5");
+    fx { println(n, m, r); }
+}

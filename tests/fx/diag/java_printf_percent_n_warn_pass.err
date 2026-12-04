@@ -1,0 +1,2 @@
+[FMT-001]
+printf has no `%n`: it prints "%n" and no new line; end the format with `\n`.

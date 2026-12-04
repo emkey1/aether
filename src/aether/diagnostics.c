@@ -404,7 +404,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "string_length", "did you mean 'len(s)'? It counts the characters of a Text." },
     { "to_upper", "did you mean 'upper(s)'?" },
     { "string", "to make a Text, write `int_to_text(n)`, `real_to_text(r)`, or join with `+`: `\"\" + x`." },
-    { "String", "to make a Text, write `int_to_text(n)`, `real_to_text(r)`, or join with `+`: `\"\" + x`." },
+    /* Java's `String.valueOf(n)`, `String.format("%.2f", x)` and
+     * `String.join(", ", xs)` (a model tester's Java series, checked ahead
+     * of round 503). */
+    { "String", "to make a Text, write `int_to_text(n)`, `format_float(x, 2)` for a Real with two decimals, "
+                "`join(xs, sep)`, or join with `+`: `\"\" + x`." },
     { "sprintf", "join the parts with `+`; `format_float(x, 2)` gives a Real two decimals." },
     { "to_lower", "did you mean 'lower(s)'?" },
     { "uppercase", "did you mean 'upper(s)'?" },
@@ -484,8 +488,24 @@ static const AetherNameHint kAetherNameHints[] = {
     { "assert", "check a function's values with `@pre` above it, or write `if !(...) { ... }`." },
     { "panic", "Aether has no exceptions; print a message and call `exit(1)` inside fx, or return a status value." },
     { "console", "print with `println(...)` inside `fx { ... }`." },
-    { "System", "print with `println(...)` inside `fx { ... }`." },
+    /* `System.out.printf("%s %.2f%n", ...)` (a model tester's Java series,
+     * checked ahead of round 503). */
+    { "System", "print with `println(a, b)` inside `fx { ... }`; a Real with two decimals is `format_float(x, 2)`." },
     { "cout", "print with `println(...)` inside `fx { ... }`." },
+    /* Java's classes of static helpers: a bare SCOPE-001 with no hint, or
+     * "did you mean 'double(...)'?" for `Double.parseDouble` (a model
+     * tester's Java series, checked ahead of round 503). */
+    { "Integer", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
+    { "Long", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
+    { "Double", "convert with builtins: `parse_float(t)` (or `try_parse_real(t)` to check it) and `format_float(x, 2)`." },
+    { "Boolean", "convert with builtins: `parse_bool(t)`, and `\"\" + b` for \"true\" or \"false\"." },
+    { "Character", "the character tests are builtins: `is_digit(c)`, `is_alpha(c)`, `is_space(c)`, `is_upper(c)`, `upper(c)`." },
+    { "Math", "Aether's math functions are builtins, called by name: `max(a, b)`, `min(a, b)`, `abs(x)`, `sqrt(x)`, "
+              "`pow(x, y)`, `floor(x)`, `round(x)`." },
+    { "Arrays", "lists are built in: `sorted(xs)` gives a sorted copy, `[a, b]` is a list, and `println(xs)` prints one." },
+    { "Collections", "lists are built in: `sorted(xs)` gives a sorted copy, `reversed(xs)` a reversed one, `max_of(xs)` the largest." },
+    { "Scanner", "read standard input with `read_line()` (\"\" at the end) or `read_all_stdin()`, inside `fx { ... }`." },
+    { "StringBuilder", "build a Text with `s = s + t;`, or collect the parts in a `Text[]` and `join(parts, \"\")`." },
     /* Go's packages, no hint until now (a model tester's Go series, checked
      * ahead of round 455). */
     { "fmt", "print with `println(...)` inside `fx { ... }`; Aether has no `fmt` package." },

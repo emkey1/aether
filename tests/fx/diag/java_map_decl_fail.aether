@@ -1,0 +1,4 @@
+fn main() -> Void {
+    Map<String, Integer> counts = new HashMap<>();
+    fx { println(length(counts)); }
+}

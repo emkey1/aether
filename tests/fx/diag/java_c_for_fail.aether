@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let lines: Text[] = ["a", "b"];
+    for (int i = 0; i < lines.size(); i++) {
+        fx { println(lines[i]); }
+    }
+}

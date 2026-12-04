@@ -15,6 +15,46 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-43
+
+The front end, on `1.11-dev`; not a release. Messages only, and one new warning.
+
+- A declaration in Java's or C#'s order drew a message about something else: `String[] lines = {"a", "b"};` was "empty index
+  `[]`", `List<Player> players = new ArrayList<>();` PREC-001 (chained comparisons), `double avg = ...;`, `Player best =
+  null;` and `final int N = 3;` "missing operator or `=` between ...". Each is now "a variable is declared with `let`, its type
+  after its name." (or `const` for a `final` Int, Real, Text or Bool), with the line in Aether's words: `let lines: Text[] =
+  ["a", "b"];`, `let players: Player[] = [];`, `let counts: Map[Text, Int] = {};`, `let best: Player = nil;`, `const N: Int =
+  3;`; a `(double)` cast or `.size()` in the value is written `real(...)` and `length(...)`. `int total = 0;` keeps "'int' is
+  not Aether syntax." and its hint is the line's own, `let total: Int = 0;` (a model tester's Java series, round 502;
+  `tests/fx/diag/java_array_decl_fail`, `java_list_decl_fail`, `java_map_decl_fail`, `java_record_null_fail`,
+  `java_final_const_fail`, `java_value_cast_fail`).
+- `public class Main {` was told "write `fn` alone; a module shares a function with `export fn`." A class that holds `main` is
+  now "Aether has no classes: leave out `public class Main {` and its closing `}`. ..."; a class of fields, `static class Player
+  { String name; int score; ... }`, is told its record, `type Player { name: Text; score: Int; }`, and how to make one;
+  `public static void main(String[] args) {` is told `fn main() -> Void { ... }` and `args()`; a method, `static int
+  parse(String s) {`, is told `fn parse(s: Text) -> Int { ... }` (round 502; `java_public_class_fail`, `java_static_class_fail`,
+  `java_psvm_fail`, `java_static_method_fail`).
+- Inside a `type`, a constructor `Player(String name, int score) { ... }` was "expected ':' after field name in type." with no
+  hint; it is told "Aether has no constructors: leave this out, and make the record with `new Player { name: ..., score: ...
+  }`." A method without `fn` is told its `fn` line, and `private String name;` "a field is `name: Text;`" where the hint said
+  "the name comes first: `String: private`" (`java_ctor_in_type_fail`, `java_method_in_type_fail`, `java_private_field_fail`).
+- `(double) total` was "missing operator or `=` between `)` and `total`?"; it is "Aether has no `(double)` cast.", "convert
+  with a call: `real(total)`." (`java_cast_fail`).
+- `for (int i = 0; i < lines.size(); i++)` and `for (Player p : players)` were "expected loop variable name." with the
+  general hint. The first gets the C-style loop's message with the line's own range, `loop i in 0..length(lines)`, and a loop
+  that counts down, `for (int i = n - 1; i >= 0; i--)`, which was told `loop i in 0..n` in every language, is told `loop i in
+  n - 1..-1 step -1`; the second is "a loop over a list is written with `in`.", "write `loop p in players { ... }`, with no
+  parentheses or type." (`java_c_for_fail`, `java_c_for_down_fail`, `java_for_colon_fail`).
+- `try { ... Integer.parseInt(t) ... } catch (...)` is told Aether's check, `let (n, ok) = try_parse_int(t);` and `if !ok`.
+  `Integer`, `Long`, `Double`, `Boolean`, `Character`, `Math`, `Arrays`, `Collections`, `Scanner` and `StringBuilder` were a bare
+  SCOPE-001 (or "did you mean 'double(...)'?"); each now names the builtins to use. `String` and `System` also name
+  `format_float(x, 2)`, and `s.equals(t)` is told "compare with `==`" (`java_try_parseint_fail`, `java_helper_classes_fail`,
+  `java_system_printf_fail`, `java_equals_fail`).
+- New warning, FMT-001: `printf("%s %.2f%n", ...)` printed `cy 13.50%n` and no new line, as it still does; it now warns
+  "printf has no `%n`: it prints \"%n\" and no new line; end the format with `\n`." (`java_printf_percent_n_warn_pass`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-42`.
+
 ## 2026-12-04-42
 
 The front end, on `1.11-dev`; not a release. Messages only.

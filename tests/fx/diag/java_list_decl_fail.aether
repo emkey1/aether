@@ -1,0 +1,6 @@
+type Player { name: Text; score: Int; }
+
+fn main() -> Void {
+    List<Player> players = new ArrayList<>();
+    fx { println(length(players)); }
+}
