@@ -7581,3 +7581,7 @@ On `178bdf2` (`2026-12-04-6`). Round 390's hurried source again, one call: the p
 ## The same tester's three hundred and ninety-second round — 2026-12-04
 
 On `178bdf2` (`2026-12-04-6`). The hurried program with its first fault mended: the pasted SYN-001 for `export const Names: Text[]` inside `mod` is the build's. Open, after 1.1: its hint says "declare it with a top-level `let`", which inside a module leads to a second refusal (a module holds no `let`, and since D114 a list `let` above `mod` is refused too); inside `mod` it should name an exported function that returns the list, as the D114 message does.
+
+## The same tester's three hundred and ninety-third round — 2026-12-04
+
+On `32ebc46` (the 1.1 tree, built as `2026-12-04-6 (1.1)` on the tag; the tester's tool was still on `178bdf2`, the same language). The hurried program with the round-392 hint followed to the letter (`let Names: Text[]` inside `mod`): the pasted SYN-001 is the build's, and its hint names the way out (an exported function that returns the list). The tester agrees with round 392's note: the const hint is right in a file and wrong inside a `mod`. No new finding.
