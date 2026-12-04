@@ -7703,3 +7703,7 @@ On release `1.1`, the model mending by the -14 hint's wording instead of 1.1's: 
 ## The same tester's four hundred and twenty-second round — 2026-12-04
 
 On release `1.1`. Told to "add a final `ret`", the hurried model wrote `ret marks;` under the `ret marks` it could see. The pasted answer is the build's (checked in the tool's sandbox with its binary): the same FLOW-001 on line 1. The tester's finding: both `ret`s sit inside the `if g < 75 {` body (line 11's `}` closes it), and the message cannot show that; the body of `grades_to_marks` ends at line 25, after `report`. To fix: FLOW-001's hint names the line where the function's body ends.
+
+## The same tester's four hundred and twenty-third round — 2026-12-04
+
+On release `1.1`, the model mending by -15's hint ("the final `ret` goes just above the `}` on line 26"). The pasted answer is the build's (checked in the tool's sandbox with its binary): FLOW-001 again. The `ret marks;` went above the fourth of the five `}`, one line short of line 26's, so it sits inside the loop of line 3. On -15 the same file's hint says line 27. No finding; a line number is only as good as the writer's counting.

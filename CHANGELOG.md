@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-15
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- FLOW-001's hint names where the function's body ends: "The body of `grade` runs from line 3 to line 7: the final `ret` goes just
+  above the `}` on line 7, outside every `if` and loop." A model that added `ret marks;` beside a `ret` inside an `if` whose `}` it
+  had not seen met the same message again; the body ran on past the next function (a model tester's round 422;
+  `tests/fx/diag/flow001_body_lines_fail`, `flow001_ret_in_open_if_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-14`.
+
 ## 2026-12-04-14
 
 The front end, on `1.11-dev`; not a release. Messages only.

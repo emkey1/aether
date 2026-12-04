@@ -9508,6 +9508,7 @@ static AST *parseFnDecl(AetherParser *p) {
 
     AST *block = NULL;
     bool hasBody = false;
+    int bodyEndLine = 0;
     if (p->current.type == REA_TOKEN_LEFT_BRACE) {
         if (p->forwardScan) {
             /* Forward-declaration pre-pass: emit a body-less prototype (the rewriter
@@ -9526,6 +9527,7 @@ static AST *parseFnDecl(AetherParser *p) {
             hasBody = false;
         } else {
             block = parseBlock(p);
+            bodyEndLine = p->prevLine;
             hasBody = true;
         }
     }
@@ -9562,9 +9564,19 @@ static AST *parseFnDecl(AetherParser *p) {
      * checks, as before. */
     if (hasBody && block && !p->hadError && vtype != TYPE_VOID &&
         block->child_count > 0 && !astStmtNeverFallsThrough(block)) {
+        /* Where the body ends: a model added `ret marks;` beside a `ret` inside
+         * an `if` whose `}` it never saw, and met the same message again (a
+         * model tester's round 422; the body ran on past the next function). */
+        char flowHint[560];
+        int n = snprintf(flowHint, sizeof(flowHint), "%s",
+                         "every path must end in `ret value;` -- an `if` with no `else`, or a loop that can finish, falls through to the closing `}`: add a final `ret`, or declare the function `-> Void` if it only performs side effects.");
+        if (bodyEndLine > fnLine && n > 0 && (size_t)n < sizeof(flowHint))
+            snprintf(flowHint + n, sizeof(flowHint) - (size_t)n,
+                     " The body of `%.60s` runs from line %d to line %d: the final `ret` goes just above "
+                     "the `}` on line %d, outside every `if` and loop.",
+                     nameTok && nameTok->value ? nameTok->value : "fn", fnLine, bodyEndLine, bodyEndLine);
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
-                             "non-Void functions have a fallthrough path with no return value.",
-                             "every path must end in `ret value;` -- an `if` with no `else`, or a loop that can finish, falls through to the closing `}`: add a final `ret`, or declare the function `-> Void` if it only performs side effects.");
+                             "non-Void functions have a fallthrough path with no return value.", flowHint);
         p->hadError = true;
     }
 

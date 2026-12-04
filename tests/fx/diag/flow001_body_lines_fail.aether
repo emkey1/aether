@@ -1,0 +1,10 @@
+// FLOW-001's hint names where the body ends, so a final `ret` lands outside the `if`
+// (a model tester's round 422).
+fn grade(g: Int) -> Text {
+    if g >= 90 {
+        ret "A";
+    }
+}
+fn main() -> Void {
+    fx { println(grade(95)); }
+}

@@ -1,0 +1,1 @@
+The body of `grade` runs from line 3 to line 7: the final `ret` goes just above the `}` on line 7, outside every `if` and loop.
