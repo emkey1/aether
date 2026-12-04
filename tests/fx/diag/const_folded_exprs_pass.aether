@@ -1,0 +1,9 @@
+// Constant expressions over literals and other consts stay consts.
+const A = 2;
+const B = A * 3 + 1;
+const T = "a" + "b";
+const N = -1;
+const R: Real = 1.5 * 2.0;
+fn main() -> Void {
+    fx { println(A, " ", B, " ", T, " ", N, " ", R); }
+}

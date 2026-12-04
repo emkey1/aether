@@ -1,0 +1,2 @@
+`nil` is a record that is not set: name the record type, `let best: T = nil;`
+!let best: Real

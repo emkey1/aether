@@ -1,0 +1,3 @@
+a const's value is fixed when the program is compiled
+declare it with a top-level `let`: `let k: Int = ...;`
+!compile-time evaluable

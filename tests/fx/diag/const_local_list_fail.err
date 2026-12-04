@@ -1,0 +1,4 @@
+an array or a map cannot be a const
+declare it with a `let`: `let xs: Int[] = ...;`
+!top-level
+!Undefined variable

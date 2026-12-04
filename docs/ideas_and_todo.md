@@ -7777,3 +7777,19 @@ On the dev build 2026-12-04-19. The C-style header made `loop i in 0..ps.length 
 ## The same tester's four hundred and fortieth round — 2026-12-04
 
 On the dev build 2026-12-04-19. `out.push(...)` made `out = out + [...]`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "'return' is not Aether syntax.". The tester kept the asked order (call, paste, then notes) and named its round-439 paste as invented. No finding. (`ps.length` is a documented leniency, `length(ps)`.)
+
+## The same tester's four hundred and forty-first round — 2026-12-04
+
+On the dev build 2026-12-04-19. `return out;` made `ret out;`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "'function' is not Aether syntax.". No finding. Checked ahead for line 4: `const ps = [Player(...), ...]` reached the back end's uncoded "L2: Constant 'ps' must be compile-time evaluable."; on `main` (2026-12-04-21, in its checks) a list, map or call `const` gets a coded SYN-001 naming a `let`.
+
+## The same tester's four hundred and forty-second round — 2026-12-04
+
+On the dev build 2026-12-04-19. Line 3 made `fn topScorer(ps: Player[]) -> Player {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SCOPE-001 on line 3, "identifier 'null' not in scope.", hint "write `nil` for a record that is not set; ...". No finding. The tester's worry that `p.score > best.score` meets a `nil` is unfounded: `best == nil || ...` stops at the first true test (checked). Checked ahead: `let best = nil;` (no type) drew "add the value's type, for example `let best: Real = ...;`", a type with no `nil`; on `main` (folded into 2026-12-04-21) it names a record type (`tests/fx/diag/let_nil_untyped_fail`).
+
+## The same tester's four hundred and forty-third round — 2026-12-04
+
+On the dev build 2026-12-04-19. `let best = null;` made `let best = nil;`. The paste (a SYN-001 naming both JavaScript loop shapes, a wording no build has) is not the build's: the tool's sandbox and binary give TYPE-001 on line 3, "cannot infer the type of 'best' from its initializer.", hint "add the value's type, for example `let best: Real = ...;`", the hint -21 replaces (round 442's check ahead). The tester had itself predicted this message in round 442's notes and then pasted another.
+
+## The same tester's four hundred and forty-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-19, the model mending by -21's `nil` hint: `let best: Player = nil;`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "expected loop variable name.", with -19's hint "a loop over a list is `loop p in ps { ... }`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`." No finding; -19's hint does its job here.

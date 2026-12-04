@@ -6214,6 +6214,14 @@ static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hi
             return;
         }
     }
+    /* `let best = nil;`: `nil` is an unset record, and the `Real` example
+     * named a type that has no `nil` (a model tester's JavaScript series,
+     * checked ahead of round 443). */
+    if (init && init->type == AST_NIL) {
+        snprintf(hint, n, "`nil` is a record that is not set: name the record type, `let %s: T = nil;` "
+                 "(Int, Real, Text, Bool and arrays have no empty value).", vn);
+        return;
+    }
     char buf[96];
     const char *t = init ? aetherHintTypeName(init, buf, sizeof(buf)) : NULL;
     if (t) {
@@ -11041,6 +11049,49 @@ static AST *parseConstDecl(AetherParser *p) {
     }
     if (p->current.type == REA_TOKEN_SEMICOLON) {
         aetherAdvance(p);
+    }
+
+    /* `const ps = [1, 2];`, `const m = {"a": 1};` and, at the top level,
+     * `const k = mk(1);`: with no declared type these reached the back end, which
+     * printed an uncoded "L2: Constant 'ps' must be compile-time evaluable." (a
+     * model tester's JavaScript series, checked ahead). */
+    if (!p->forwardScan && !p->hadError) {
+        bool collection = value->type == AST_ARRAY_LITERAL ||
+                          (value->type == AST_PROCEDURE_CALL && value->token && value->token->value &&
+                           strcmp(value->token->value, "aether_map_of") == 0);
+        bool notConstant = false;
+        if (!collection && p->functionDepth == 0) {
+            Value cv = evaluateCompileTimeValue(value);
+            notConstant = VALUE_TYPE(cv) == TYPE_VOID || VALUE_TYPE(cv) == TYPE_UNKNOWN;
+            freeValue(&cv);
+        }
+        if (collection || notConstant) {
+            char hint[320];
+            if (g_aetherParsingModMember)
+                snprintf(hint, sizeof(hint), "inside `mod`, export a function that returns it: `export fn %.40s() -> "
+                         "T { ret ...; }`, and call `%.40s()`.", nameTok->value, nameTok->value);
+            else {
+                char *tn = declaredTypeName ? strdup(declaredTypeName) : inferLetTypeName(p, value);
+                if (!tn && value->type == AST_ARRAY_LITERAL && value->child_count > 0 && value->children[0]) {
+                    const char *en = aetherTypeNameForVarType(value->children[0]->var_type);
+                    if (en) {
+                        size_t len = strlen(en) + 3;
+                        tn = (char *)malloc(len);
+                        if (tn) snprintf(tn, len, "%s[]", en);
+                    }
+                }
+                snprintf(hint, sizeof(hint), "declare it with a %s`let`: `let %.40s: %.60s = ...;`.",
+                         p->functionDepth > 0 ? "" : "top-level ", nameTok->value, tn ? tn : "Type");
+                free(tn);
+            }
+            reportAetherAstErrorWithCode(
+                nameTok->line, "SYN-001",
+                collection ? "a const holds one Int, Real, Text or Bool value: an array or a map cannot be a const."
+                           : "a const's value is fixed when the program is compiled, so it cannot call a function "
+                             "or read a variable.",
+                hint);
+            p->hadError = true;
+        }
     }
 
     AST *node = newASTNode(AST_CONST_DECL, nameTok);

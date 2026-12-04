@@ -1,0 +1,3 @@
+an array or a map cannot be a const
+declare it with a top-level `let`: `let ps: Int[] = ...;`
+!compile-time evaluable

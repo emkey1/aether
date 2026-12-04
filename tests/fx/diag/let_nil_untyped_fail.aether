@@ -1,0 +1,8 @@
+// `let best = nil;` with no type: the hint's example was `let best: Real = ...;`, a type with no
+// `nil` (checked ahead of a model tester's round 443, JavaScript habits).
+type P { name: Text; score: Int; }
+fn top(ps: P[]) -> P {
+    let best = nil;
+    ret ps[0];
+}
+fn main() -> Void { }

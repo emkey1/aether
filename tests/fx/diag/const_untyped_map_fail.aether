@@ -1,0 +1,5 @@
+// `const m = {"a": 1};` with no type: the same uncoded back-end line.
+const m = {"a": 1};
+fn main() -> Void {
+    fx { println(m["a"]); }
+}

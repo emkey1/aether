@@ -1,0 +1,6 @@
+// `const ps = [1, 2];` with no type: the back end printed an uncoded "L2: Constant 'ps' must be
+// compile-time evaluable." (a model tester's JavaScript series, checked ahead).
+const ps = [1, 2];
+fn main() -> Void {
+    fx { println(length(ps)); }
+}

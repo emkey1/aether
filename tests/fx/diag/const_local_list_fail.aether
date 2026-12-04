@@ -1,0 +1,6 @@
+// A list const inside a function: the back end printed "L2: Constant 'xs' must be compile-time
+// evaluable." and "L3: Undefined variable 'xs'."; the hint names a plain `let` there.
+fn main() -> Void {
+    const xs = [1, 2];
+    fx { println(length(xs)); }
+}

@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-21
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A `const` whose value is a list or a map with no declared type (`const ps = [1, 2];`, `const m = {"a": 1};`, at the top level or in
+  a function), and a top-level `const` from a call (`const k = mk(1);`): the back end printed an uncoded "L2: Constant 'ps' must be
+  compile-time evaluable." (with "Undefined variable" after it in a function). They are SYN-001 with a hint naming a `let` and the
+  type, as the typed `const ps: Int[] = ...` already was (checked ahead of a model tester's JavaScript series;
+  `tests/fx/diag/const_untyped_list_fail`, `const_untyped_map_fail`, `const_from_call_fail`, `const_local_list_fail`). Constant
+  expressions over literals and other consts stay consts (`const_folded_exprs_pass`).
+- `let best = nil;` with no type: TYPE-001's hint gave `let best: Real = ...;` as its example, a type with no `nil`; it reads "`nil`
+  is a record that is not set: name the record type, `let best: T = nil;` ..." (`tests/fx/diag/let_nil_untyped_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-20`; four failing attempts (two first, two
+repair) now stop with a coded message where they had an uncoded one.
+
 ## 2026-12-04-20
 
 The front end, on `1.11-dev`; not a release. Messages only.

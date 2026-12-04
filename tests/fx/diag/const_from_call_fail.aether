@@ -1,0 +1,6 @@
+// `const k = mk(1);`: a call is not a compile-time value; the back end printed an uncoded line.
+fn mk(v: Int) -> Int { ret v; }
+const k = mk(1);
+fn main() -> Void {
+    fx { println(k); }
+}
