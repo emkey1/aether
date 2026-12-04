@@ -7949,3 +7949,14 @@ On the dev build 2026-12-04-34. Round 480's real messages, taken in order, made 
 ## The same tester's four hundred and eighty-second round — 2026-12-04
 
 On the dev build 2026-12-04-34. Round 481's four real FIELD-002 messages made the reads `best.score` and `best.name` and the literal `Player { name: parts[0], score: s }`. The paste (TYPE-001 "`ret` gives nil for 'Bool'" with the hint `ret false;`, and SCOPE-001 for `err != nil` on lines 2 and 10) is not the build's: the tool's sandbox and binary give one message, TYPE-001 on line 2, "this tuple slot is Bool, but this value is nil. Use a value of the declared type, or fix the declaration.", the message 2026-12-04-35 gives a hint. `err != nil` is still silent (the open owner decision).
+
+## The same tester's four hundred and eighty-third round — 2026-12-04
+
+On the dev build 2026-12-04-35. After the new TYPE-001 hint ("A Bool is never nil: write `true` or `false` (in a result like `try_parse_int`'s `(Int, Bool)`, `true` says the value is good) ..."), `ret (n, nil);` became `ret (n, false);`, success reported as `false` in Go's sense of an error flag. The pasted answer is the build's (checked in the tool's sandbox with its binary): the program compiles and runs, and prints `best:avg:0.0`. The Go series ends with a well-typed program whose answer is wrong for two reasons:
+
+- `if err != nil`, with `err` a Bool, is always true, so `parse` returns `(0, err)` for every line and `main` skips every line: the open owner decision on a scalar compared with `nil` (round 464), now seen to decide the whole result.
+- The words run together. Go's `Println` puts a space between its values and Aether's `println` none, and the FX-001 hint for `fmt.Println` said only "with the values as separate arguments". 2026-12-04-37 adds that `println` puts no space between them, with an example.
+
+## The same tester's four hundred and eighty-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-35. A new series: a short program the way a hurried model with Rust habits would write it (`fn main() {`, `Vec<String>` and `vec![...]`, a `struct` inside `main`, `let mut`, `Option`, `for (i, x) in lines.iter().enumerate()`, `match` on `parse::<i32>()`, `println!("{} {}", ...)`, `as f64`). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "functions must declare an explicit return type.", hint "write `fn name(args) -> Void { ... }` ...". Checked ahead: `Vec<i32>` is told "write `i32[]`", a type Aether does not have (`Vec<String>` gets `String[]`, which Aether accepts). 2026-12-04-37 writes the element in Aether's words (`Int[]`, `Text[]`, `Real[]`), and names `main` in the return-type hint.

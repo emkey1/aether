@@ -1,0 +1,7 @@
+// `type Player { string: name; int: score }` read as `best.score`: FIELD-002 said only "Its fields
+// are: string, int.", and the reads followed those names (a model tester's round 481).
+type Player { string: name; int: score }
+fn main() -> Void {
+    let best = Player{};
+    fx { println(best.score); }
+}

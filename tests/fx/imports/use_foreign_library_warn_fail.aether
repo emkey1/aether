@@ -1,0 +1,6 @@
+// `use "fmt"`, kept from Go: the IMP-001 warning listed the paths it looked in, and the loop's
+// stray `i` was asked whether it came from 'fmt' (a model tester's Go series, 2026-12-04).
+use "fmt"
+fn main() -> Void {
+    fx { println(i); }
+}

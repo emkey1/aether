@@ -3081,6 +3081,32 @@ Token *copyNameToken(AetherParser *p) {
 
 static const char *aetherForeignTypeWord(const char *w, int len);
 
+/* `type Player { string: name; int: score }`: every field named after a type
+ * and typed with a lowercase word that is not one, the declaration's words the
+ * wrong way round. Writes the mended declaration, `type Player { name: Text;
+ * score: Int; }`, to buf. */
+static bool aetherSwappedRecordDecl(const AST *rec, const char *typeName, char *buf, size_t n) {
+    if (!rec || rec->type != AST_RECORD_TYPE || !typeName || !*typeName) return false;
+    size_t used = (size_t)snprintf(buf, n, "type %s { ", typeName);
+    int nf = 0;
+    for (int i = 0; i < rec->child_count; i++) {
+        const AST *decl = rec->children[i];
+        if (!decl || decl->type != AST_VAR_DECL || decl->child_count < 1 || !decl->children[0] ||
+            !decl->children[0]->token || !decl->children[0]->token->value) continue;
+        const char *fname = decl->children[0]->token->value;
+        if (strncmp(fname, "__", 2) == 0) continue;
+        const char *ftype = (decl->right && decl->right->token) ? decl->right->token->value : NULL;
+        const char *aType = aetherForeignTypeWord(fname, (int)strlen(fname));
+        if (!aType || !ftype || !islower((unsigned char)ftype[0]) || strlen(ftype) >= 40 ||
+            aetherForeignTypeWord(ftype, (int)strlen(ftype)))
+            return false;
+        if (used < n) used += (size_t)snprintf(buf + used, n - used, "%s: %s; ", ftype, aType);
+        nf++;
+    }
+    if (used < n) used += (size_t)snprintf(buf + used, n - used, "}");
+    return nf > 0 && used < n;
+}
+
 /* Go's and C's positional record literal, `Player{parts[0], s}`: the hint
  * names the record's fields in order, with the values written when their count
  * matches (a model tester's Go series, checked ahead of round 462). `open` is
@@ -3092,7 +3118,6 @@ static bool aetherPositionalRecordHint(const char *typeName, const char *open, c
     AST *rec = lookupType(typeName);
     if (!rec) return false;
     const char *fields[8];
-    const char *ftypes[8];
     int nf = 0;
     bool ok = rec->type == AST_RECORD_TYPE;
     for (int i = 0; ok && i < rec->child_count; i++) {
@@ -3102,18 +3127,12 @@ static bool aetherPositionalRecordHint(const char *typeName, const char *open, c
         const char *fname = decl->children[0]->token->value;
         if (strncmp(fname, "__", 2) == 0) continue;
         if (nf == 8) { ok = false; break; }
-        ftypes[nf] = (decl->right && decl->right->token) ? decl->right->token->value : NULL;
         fields[nf++] = fname;
     }
-    /* `type Player { string: name; int: score }`: every field named after a
-     * type and typed with a lowercase word that is not one, the declaration's
-     * words the wrong way round; naming those fields here led to a right
-     * literal for a wrong record (a model tester's round 475). */
-    bool swapped = ok && nf > 0;
-    for (int i = 0; swapped && i < nf; i++)
-        swapped = aetherForeignTypeWord(fields[i], (int)strlen(fields[i])) != NULL && ftypes[i] &&
-                  islower((unsigned char)ftypes[i][0]) && strlen(ftypes[i]) < 40 &&
-                  !aetherForeignTypeWord(ftypes[i], (int)strlen(ftypes[i]));
+    /* Naming a swapped record's fields led to a right literal for a wrong
+     * record (a model tester's round 475). */
+    char swappedDecl[240];
+    bool swapped = ok && nf > 0 && aetherSwappedRecordDecl(rec, typeName, swappedDecl, sizeof(swappedDecl));
     if (!ok || nf == 0) { releaseTransientTypeNode(rec); return false; }
     /* The values as written: split the text inside the braces at its
      * top-level commas, on the same line. */
@@ -3151,17 +3170,32 @@ static bool aetherPositionalRecordHint(const char *typeName, const char *open, c
             ? (size_t)snprintf(buf + used, n - used, "%s%s: %.*s", i ? ", " : "", fields[i], vlen[i], vals[i])
             : (size_t)snprintf(buf + used, n - used, "%s%s: ...", i ? ", " : "", fields[i]);
     if (used < n) used += (size_t)snprintf(buf + used, n - used, " }`.");
-    if (swapped && used < n) {
+    if (swapped && used < n)
         used += (size_t)snprintf(buf + used, n - used, " But `%s`'s fields are named after types: its "
-                                 "declaration has names and types the wrong way round, `type %s { ",
-                                 typeName, typeName);
-        for (int i = 0; i < nf && used < n; i++)
-            used += (size_t)snprintf(buf + used, n - used, "%s: %s; ", ftypes[i],
-                                     aetherForeignTypeWord(fields[i], (int)strlen(fields[i])));
-        if (used < n) used += (size_t)snprintf(buf + used, n - used, "}`.");
-    }
+                                 "declaration has names and types the wrong way round, `%s`.",
+                                 typeName, swappedDecl);
     releaseTransientTypeNode(rec);
     return used < n;
+}
+
+/* rea's FIELD-002 hook. On `type Player { string: name; int: score }`, "Its
+ * fields are: string, int." sent a model's reads to `best.int` before the
+ * declaration's own messages were read (a model tester's round 481). */
+const char *aetherUnknownFieldHint(const char *record, const char *field) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    char decl[240];
+    (void)field;
+    if (!record || !*record) return NULL;
+    AST *type = lookupType(record);
+    if (!type) return NULL;
+    const AST *rec = type;
+    while (rec && rec->type != AST_RECORD_TYPE && rec->right && rec->right != rec) rec = rec->right;
+    bool swapped = rec && aetherSwappedRecordDecl(rec, record, decl, sizeof(decl));
+    releaseTransientTypeNode(type);
+    if (!swapped) return NULL;
+    snprintf(hint, sizeof(hint), "`%s`'s fields are named after types: its declaration has names and "
+             "types the wrong way round; mend it first, `%s`.", record, decl);
+    return hint;
 }
 
 /* The record type name before a literal's `{` (the previous token), or "". */
@@ -7566,6 +7600,17 @@ static bool aetherIsForeignStdLib(const char *lib) {
             return true;
     }
     return false;
+}
+
+/* rea's IMP-001 hook for a `use` that was not found: `use "fmt"` named the
+ * paths it looked in, and every unknown name after it was asked whether it
+ * came from 'fmt' (a model tester's Go series, 2026-12-04). */
+const char *aetherForeignLibraryHint(const char *path) {
+    return aetherIsForeignStdLib(path)
+               ? "it is another language's library, and Aether's builtins (println, split, parse_int, "
+                 "...) need no `use`, so leave out this line; `use \"name\";` is for a module file of "
+                 "your own."
+               : NULL;
 }
 
 static const char *aetherForeignTypeWord(const char *w, int len);

@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-36
+
+rea and the front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's `use "fmt"`, kept after an earlier hint: the IMP-001 warning listed where it looked, and every unknown name after it, the loop's
+  stray `i` included, was asked "if 'i' comes from module 'fmt' ...". For another language's library (`fmt`, `strings`, `math`, ...)
+  the warning reads "module 'fmt' not found: it is another language's library, and Aether's builtins (println, split, parse_int, ...)
+  need no `use`, so leave out this line; `use "name";` is for a module file of your own.", and later names get no such hint
+  (`tests/fx/imports/use_foreign_library_warn_fail`).
+- FIELD-002 on a record declared with its names and types the wrong way round, `type Player { string: name; int: score }`, said only
+  "Its fields are: string, int.", and a model's reads followed those names to `best.int`; it adds "hint: `Player`'s fields are named
+  after types: its declaration has names and types the wrong way round; mend it first, `type Player { name: Text; score: Int; }`." (a
+  model tester's round 481; `tests/fx/diag/go_swapped_field_read_fail`). Both through two new optional engine hooks the front end fills.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-35`.
+
 ## 2026-12-04-35
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,2 @@
+Its fields are: string, int.
+hint: `Player`'s fields are named after types: its declaration has names and types the wrong way round; mend it first, `type Player { name: Text; score: Int; }`.

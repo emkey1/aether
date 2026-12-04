@@ -45,6 +45,11 @@ void aetherAstRegisterFunctionDisplayName(const char *name, const char *displayN
 const char *aetherAstFunctionDisplayName(const char *name);
 void aetherAstRegisterExplicitTypedDecl(const AST *node);
 int aetherAstDeclHasExplicitType(const AST *node);
+/* rea's hooks for a `use` of another language's library and for an unknown
+ * field of a record declared with its names and types the wrong way round;
+ * NULL when there is nothing to add. */
+const char *aetherForeignLibraryHint(const char *path);
+const char *aetherUnknownFieldHint(const char *record, const char *field);
 int aetherAstLookupFunctionReturnsReal(const char *name, int *returnsReal);
 /* The upper bound of a lowered `loop i in a..b` (see types.c). */
 void aetherAstRegisterRangeBound(const AST *node);

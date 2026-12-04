@@ -58,6 +58,8 @@ void aetherInstallFrontendHooks(void) {
         .getVerboseCompatibilityDiagnostics = aetherGetVerboseCompatibilityDiagnostics,
         .unknownIdentifierHint = aetherUnknownIdentifierHint,
         .swapReportPath = aetherSemanticSwapReportPath,
+        .foreignLibraryHint = aetherForeignLibraryHint,
+        .unknownFieldHint = aetherUnknownFieldHint,
     };
     reaSetFrontendHooks(&hooks);
     /* Builtin names given at run time (task_spawn("dns_lookup", ...),
