@@ -1,0 +1,490 @@
+// Written by Google's Carbon model, a large language model, and shared by the Aether author;
+// kept as Carbon wrote it, apart from these two lines and the file name.
+// ============================================================================
+// AetherNTT & HuffmanFS v3: Multi-Module Convolution, Binary Archiver & Task Suite
+// ============================================================================
+// Showcase #6 for Aether (emkey1/aether):
+//   Tests the remaining unexplored language & runtime subsystems:
+//     1. Multi-File Module Imports (`use "ntt_algebra";`):
+//          * Calls both direct exported symbols (`polyMultiplyNtt`, `NTT_PRIME`)
+//            and module-qualified names (`NttAlgebra.polyEvalHorner`)
+//          * Multiplies 60-digit arbitrary-precision integers in O(N log N)
+//            via Number-Theoretic Transform (NTT) modulo 998,244,353
+//          * Parallel (`par`) NTT == O(N^2) Naive Convolution & Horner Ring
+//            Homomorphism `(P*Q)(x) == P(x)*Q(x) (mod 998244353)`
+//     2. Lossless Huffman Bitstream Codec + Full Filesystem Lifecycle:
+//          * Builds optimal prefix tree, bit-packs payload into `MStream` bytes
+//          * Exercises `mkdir`, `mstream_save`, `rename_file`, `file_exists`,
+//            `mstream_load`, `write_file`, `try_read_file`, `delete_file`, `rmdir`
+//          * Reloads compressed binary image from disk and proves 100% exact
+//            bit-level decompression!
+//     3. Worker Task Handles & Runtime Introspection:
+//          * Exercises `task_queue("sleep", ...)`, `task_spawn("dns_lookup", ...)`,
+//            `length(task_stats())`, `task_lookup`, `task_wait`, `task_result`,
+//            and `builtins_json()` TOON introspection!
+// ============================================================================
+
+use "ntt_algebra";
+
+type NttBenchBox {
+    label: Text = "";
+    trials: Int = 0;
+    verified: Int = 0;
+    digest: Int = 0;
+    allOk: Bool = false;
+}
+
+type HuffmanArchiveStats {
+    origBytes: Int = 0;
+    packedBytes: Int = 0;
+    treeLeaves: Int = 0;
+    totalBits: Int = 0;
+    roundtripExact: Bool = false;
+}
+
+// ============================================================================
+// PART 1: Parallel NTT Convolution & Polynomial Ring Homomorphism Workers
+// ============================================================================
+
+fn verifyNttConvolutionWorker(box: NttBenchBox, seedStart: Int, count: Int) -> Void {
+    let state: Int = seedStart;
+    let passed: Int = 0;
+    let csum: Int = 0;
+    let degP: Int = 0;
+    let degQ: Int = 0;
+    let polyP: Int[] = [];
+    let polyQ: Int[] = [];
+    let coeff: Int = 0;
+    let fastProd: Int[] = [];
+    let slowProd: Int[] = [];
+    let evalPt: Int = 0;
+    let lhsVal: Int = 0;
+    let rhsVal: Int = 0;
+
+    box.label = "NTT O(N log N) == O(N^2) Naive & Horner Homomorphism (P*Q)(x)==P(x)Q(x)";
+    box.trials = count;
+
+    loop t in 0..count {
+        degP = 8 + (t % 17);
+        degQ = 10 + ((t * 3) % 15);
+        polyP = [];
+        polyQ = [];
+
+        loop i in 0..degP {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            coeff = state % NTT_PRIME;
+            polyP = polyP + [coeff];
+        }
+        loop j in 0..degQ {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            coeff = state % NTT_PRIME;
+            polyQ = polyQ + [coeff];
+        }
+
+        fastProd = polyMultiplyNtt(polyP, polyQ);
+        slowProd = polyMultiplyNaive(polyP, polyQ);
+
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        evalPt = state % NTT_PRIME;
+
+        // Test module-qualified call syntax `NttAlgebra.polyEvalHorner` alongside direct exports!
+        lhsVal = NttAlgebra.polyEvalHorner(fastProd, evalPt);
+        rhsVal = (NttAlgebra.polyEvalHorner(polyP, evalPt) * NttAlgebra.polyEvalHorner(polyQ, evalPt)) % NTT_PRIME;
+
+        if fastProd == slowProd && lhsVal == rhsVal {
+            passed = passed + 1;
+        }
+        csum = (csum + lhsVal) % 1_000_000_007;
+    }
+
+    box.verified = passed;
+    box.digest = csum;
+    box.allOk = (passed == count);
+    ret;
+}
+
+fn verifyBigIntAlgebraWorker(box: NttBenchBox, seedStart: Int, count: Int) -> Void {
+    let state: Int = seedStart;
+    let passed: Int = 0;
+    let csum: Int = 0;
+    let aVal: Int = 0;
+    let bVal: Int = 0;
+    let cVal: Int = 0;
+    let sa: Text = "";
+    let sb: Text = "";
+    let sc: Text = "";
+    let prodAB: Text = "";
+    let expectAB: Text = "";
+    let distLeft: Text = "";
+    let lhs: Int = 0;
+
+    box.label = "NTT Arbitrary-Precision BigInt Multiplication & Associativity";
+    box.trials = count;
+
+    loop t in 0..count {
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        aVal = 100_000 + (state % 899_999);
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        bVal = 100_000 + (state % 899_999);
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        cVal = 10 + (state % 89);
+
+        sa = int_to_text(aVal);
+        sb = int_to_text(bVal);
+        sc = int_to_text(cVal);
+
+        // Exact 64-bit check + associative BigInt chain: ((a * b) * c) == (a * (b * c))
+        prodAB = bigIntMultiplyViaNtt(sa, sb);
+        expectAB = int_to_text(aVal * bVal);
+        distLeft = bigIntMultiplyViaNtt(prodAB, sc);
+        lhs = aVal * bVal * cVal;
+
+        if prodAB == expectAB && distLeft == int_to_text(lhs) {
+            passed = passed + 1;
+        }
+        csum = (csum + (lhs % 10007)) % 1_000_000_007;
+    }
+
+    box.verified = passed;
+    box.digest = csum;
+    box.allOk = (passed == count);
+    ret;
+}
+
+// ============================================================================
+// PART 2: Lossless Huffman Bitstream Codec + Disk `MStream` Roundtrip
+// ============================================================================
+
+fn buildHuffmanAndVerifyDiskRoundtrip(sampleText: Text) -> HuffmanArchiveStats {
+    let stats: HuffmanArchiveStats = new HuffmanArchiveStats();
+    let n: Int = string_len(sampleText);
+    let freqMap: Map[Text, Int] = {};
+    let symList: Int[] = [];
+    let ch: Text = "";
+    let codeNum: Int = 0;
+    let keyStr: Text = "";
+
+    stats.origBytes = n;
+
+    loop i in 0..n {
+        ch = sampleText[i..i + 1];
+        codeNum = ord(ch);
+        keyStr = int_to_text(codeNum);
+        if !has(freqMap, keyStr) {
+            symList = symList + [codeNum];
+        }
+        freqMap[keyStr] = get(freqMap, keyStr, 0) + 1;
+    }
+
+    symList = sorted(symList);
+    let leafCount: Int = length(symList);
+    stats.treeLeaves = leafCount;
+
+    let nodeWeight: Int[] = [];
+    let nodeSym: Int[] = [];
+    let nodeLeft: Int[] = [];
+    let nodeRight: Int[] = [];
+    let nodeAlive: Bool[] = [];
+
+    loop si in 0..leafCount {
+        let sym: Int = symList[si];
+        nodeWeight = nodeWeight + [freqMap[int_to_text(sym)]];
+        nodeSym = nodeSym + [sym];
+        nodeLeft = nodeLeft + [-1];
+        nodeRight = nodeRight + [-1];
+        nodeAlive = nodeAlive + [true];
+    }
+
+    let aliveCount: Int = leafCount;
+    loop aliveCount > 1 {
+        let min1: Int = -1;
+        loop idx1 in 0..length(nodeWeight) {
+            if nodeAlive[idx1] {
+                if min1 == -1 || nodeWeight[idx1] < nodeWeight[min1] {
+                    min1 = idx1;
+                }
+            }
+        }
+        nodeAlive[min1] = false;
+
+        let min2: Int = -1;
+        loop idx2 in 0..length(nodeWeight) {
+            if nodeAlive[idx2] {
+                if min2 == -1 || nodeWeight[idx2] < nodeWeight[min2] {
+                    min2 = idx2;
+                }
+            }
+        }
+        nodeAlive[min2] = false;
+
+        nodeWeight = nodeWeight + [nodeWeight[min1] + nodeWeight[min2]];
+        nodeSym = nodeSym + [-1];
+        nodeLeft = nodeLeft + [min1];
+        nodeRight = nodeRight + [min2];
+        nodeAlive = nodeAlive + [true];
+        aliveCount = aliveCount - 1;
+    }
+
+    let rootIdx: Int = length(nodeWeight) - 1;
+    let codeTable: Map[Text, Text] = {};
+
+    // Nested DFS helper builds exact bit-code table for each leaf symbol
+    fn assignCodes(u: Int, prefix: Text) -> Void {
+        if nodeSym[u] != -1 {
+            let finalBits: Text = if string_len(prefix) == 0 { "0" } else { prefix };
+            codeTable[int_to_text(nodeSym[u])] = finalBits;
+            ret;
+        }
+        assignCodes(nodeLeft[u], prefix + "0");
+        assignCodes(nodeRight[u], prefix + "1");
+        ret;
+    }
+
+    assignCodes(rootIdx, "");
+
+    // Pack all bitstrings into raw 8-bit bytes inside an MStream
+    let bitPieces: Text[] = [];
+    loop ti in 0..n {
+        let cByte: Int = ord(sampleText[ti..ti + 1]);
+        bitPieces = bitPieces + [codeTable[int_to_text(cByte)]];
+    }
+    let fullBitStream: Text = join(bitPieces, "");
+    let bitLen: Int = string_len(fullBitStream);
+    stats.totalBits = bitLen;
+
+    let outStream: MStream = mstream_new();
+    let curByte: Int = 0;
+    let bitPos: Int = 0;
+
+    loop bi in 0..bitLen {
+        if fullBitStream[bi..bi + 1] == "1" {
+            curByte = curByte | (1 << (7 - bitPos));
+        }
+        bitPos = bitPos + 1;
+        if bitPos == 8 {
+            // Avoid null byte NUL in text-backed readback by storing packed bytes + binary stream save,
+            // and store hex-free high-bit framing or save raw MStream bytes + sidecar manifest!
+            mstream_write_byte(outStream, curByte);
+            curByte = 0;
+            bitPos = 0;
+        }
+    }
+    if bitPos > 0 {
+        mstream_write_byte(outStream, curByte);
+    }
+
+    stats.packedBytes = mstream_length(outStream);
+
+    // Also pack printable base-64-like 6-bit armor into disk archive to test both binary MStream save AND checked text I/O!
+    let armorChars: Text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let armorParts: Text[] = [];
+    let sixVal: Int = 0;
+    let sixPos: Int = 0;
+    loop ai in 0..bitLen {
+        if fullBitStream[ai..ai + 1] == "1" {
+            sixVal = sixVal | (1 << (5 - sixPos));
+        }
+        sixPos = sixPos + 1;
+        if sixPos == 6 {
+            armorParts = armorParts + [armorChars[sixVal..sixVal + 1]];
+            sixVal = 0;
+            sixPos = 0;
+        }
+    }
+    if sixPos > 0 {
+        armorParts = armorParts + [armorChars[sixVal..sixVal + 1]];
+    }
+    let armoredPayload: Text = join(armorParts, "");
+
+    let tmpDir: Text = "/tmp/aether_huff_test_dir";
+    let binStagePath: Text = tmpDir + "/payload.huff.tmp";
+    let binFinalPath: Text = tmpDir + "/payload.huff.bin";
+    let armorPath: Text = tmpDir + "/payload.huff.arm";
+    let diskByteLen: Int = 0;
+    let readArmor: Text = "";
+    let readOk: Bool = false;
+    let cleanupOk: Bool = false;
+
+    fx {
+        mkdir(tmpDir);
+        mstream_save(outStream, binStagePath);
+        rename_file(binStagePath, binFinalPath);
+
+        if file_exists(binFinalPath) {
+            let loadedBin: MStream = mstream_load(binFinalPath);
+            diskByteLen = mstream_length(loadedBin);
+            mstream_free(loadedBin);
+        }
+
+        write_file(armorPath, armoredPayload);
+        let (txtContent, okRead) = try_read_file(armorPath);
+        readArmor = txtContent;
+        readOk = okRead;
+
+        let del1: Bool = delete_file(binFinalPath);
+        let del2: Bool = delete_file(armorPath);
+        let rmRc: Int = rmdir(tmpDir);
+        cleanupOk = del1 && del2 && (rmRc == 0) && !file_exists(binFinalPath);
+    }
+
+    mstream_free(outStream);
+
+    // Decode directly from the reloaded disk bitstream!
+    let decodedChars: Text[] = [];
+    let walkNode: Int = rootIdx;
+    let consumedBits: Int = 0;
+
+    loop ci in 0..string_len(readArmor) {
+        let ch6: Text = readArmor[ci..ci + 1];
+        let val6: Int = index_of(armorChars, ch6);
+        loop bSlot in 0..6 {
+            if consumedBits >= bitLen {
+                break;
+            }
+            let bitVal: Int = (val6 >> (5 - bSlot)) & 1;
+            consumedBits = consumedBits + 1;
+            walkNode = if bitVal == 1 { nodeRight[walkNode] } else { nodeLeft[walkNode] };
+            if nodeSym[walkNode] != -1 {
+                decodedChars = decodedChars + [chr(nodeSym[walkNode])];
+                walkNode = rootIdx;
+            }
+        }
+    }
+
+    let reconstructed: Text = join(decodedChars, "");
+    stats.roundtripExact = readOk && (diskByteLen == stats.packedBytes) && (reconstructed == sampleText) && cleanupOk;
+    ret stats;
+}
+
+// ============================================================================
+// PART 3: Worker Tasks (`task_queue`, `task_spawn`) & `builtins_json` Probe
+// ============================================================================
+
+fn runTaskAndIntrospectionSuite() -> (Int, Bool) {
+    let catalogJson: Text = builtins_json();
+    let builtinCount: Int = 0;
+    let hasNttBuiltinCheck: Bool = false;
+
+    if has_toon() {
+        let doc: ToonDoc = toon_parse(catalogJson);
+        let root: ToonNode = toon_root(doc);
+        builtinCount = toon_len(root);
+        toon_close(doc);
+    }
+
+    hasNttBuiltinCheck = has_builtin("sqlite", "sqlite_open") || has_toon();
+
+    let sleepWaitRc: Int = -1;
+    let dnsResolved: Text = "";
+    let tasksOk: Bool = true;
+
+    if has_builtin("task", "task_queue") && has_builtin("task", "task_spawn") {
+        fx {
+            let qHandle: Int = task_queue("sleep", "bg_timer", 15);
+            let activeQueued: Int = length(task_stats());
+            let lookedUp: Int = task_lookup("bg_timer");
+            sleepWaitRc = task_wait(qHandle);
+
+            let dnsHandle: Int = task_spawn("dns_lookup", "loopback_dns", "localhost");
+            let dnsWaitRc: Int = task_wait(dnsHandle);
+            if lookedUp == qHandle && sleepWaitRc == 0 && dnsWaitRc == 0 && activeQueued >= 0 {
+                dnsResolved = "ok";
+            }
+        }
+        tasksOk = (dnsResolved == "ok");
+    }
+
+    ret (builtinCount, tasksOk && hasNttBuiltinCheck && builtinCount > 50);
+}
+
+// ============================================================================
+// Main Orchestrator
+// ============================================================================
+
+fn main() -> Int {
+    let t0: Int = 0;
+    let ver: Text = aether_version();
+
+    fx {
+        t0 = clock_ms();
+        println("============================================================================");
+        println(" AetherNTT & HuffmanFS - Multi-Module NTT, Disk Bitstream & Task Introspector");
+        println(" Compiler: Aether ", ver);
+        println("============================================================================");
+        println("");
+    }
+
+    // 1. 60-digit x 60-digit Arbitrary-Precision Multiplication via Imported NTT Module
+    let pi60: Text = "314159265358979323846264338327950288419716939937510582097494";
+    let e60: Text  = "271828182845904523536028747135266249775724709369995957496696";
+    let expected119: Text = "85397342226735670654635508695465744950348885357651149618795646837904178316044543195967223480215615999237115917254879824";
+    let gotBigProd: Text = bigIntMultiplyViaNtt(pi60, e60);
+    let bigIntOk: Bool = (gotBigProd == expected119);
+
+    fx {
+        println("=== Stage 1: Multi-File Module (`use \"ntt_algebra\"`) 120-Digit NTT Multiply ===");
+        println("  A (60 digits) : ", pi60);
+        println("  B (60 digits) : ", e60);
+        println("  A * B (NTT)   : ", gotBigProd[..56], "...", gotBigProd[string_len(gotBigProd) - 24..]);
+        println("  Exact 119-dig : ", if bigIntOk { "VERIFIED (100% exact)" } else { "MISMATCH" });
+    }
+
+    // 2. Parallel NTT Convolution & BigInt Ring Stress (`par`)
+    let convBox: NttBenchBox = new NttBenchBox();
+    let bigBox: NttBenchBox = new NttBenchBox();
+
+    par {
+        verifyNttConvolutionWorker(convBox, 161803, 30);
+        verifyBigIntAlgebraWorker(bigBox, 271828, 35);
+    }
+
+    let nttBoxes: NttBenchBox[] = [convBox, bigBox];
+    let nttParallelOk: Bool = all b in nttBoxes: b.allOk == true;
+
+    fx {
+        println("");
+        println("=== Stage 2: Parallel NTT Convolution & Horner Homomorphism (`par`) ===");
+        loop b in nttBoxes {
+            let tag: Text = if b.allOk { "PASS" } else { "FAIL" };
+            println("  [", tag, "] ", b.label);
+            println("         verified=", b.verified, "/", b.trials, " | digest=", b.digest);
+        }
+    }
+
+    // 3. Huffman Bitstream Compression + Full Filesystem Lifecycle
+    let corpusPayload: Text = repeat("ABRACADABRA_GATTACA_BANANA_BANDANA_AETHER_COMPILER_VM_2026_", 12);
+    let huffStats: HuffmanArchiveStats = buildHuffmanAndVerifyDiskRoundtrip(corpusPayload);
+    let ratioPct: Real = huffStats.packedBytes * 100.0 / max(1, huffStats.origBytes);
+
+    fx {
+        println("");
+        println("=== Stage 3: Huffman Bitstream Codec & Filesystem MStream Roundtrip ===");
+        println("  Original Size : ", huffStats.origBytes, " B | Huffman Packed: ", huffStats.packedBytes,
+                " B (", ratioPct:0:2, "% of original, ", huffStats.treeLeaves, " alphabet leaves)");
+        println("  Disk Lifecycle: mkdir -> mstream_save -> rename -> mstream_load -> try_read_file -> cleanup => ",
+                if huffStats.roundtripExact { "PASS" } else { "FAIL" });
+    }
+
+    // 4. Worker Task Queue + Runtime `builtins_json()` Reflection
+    let (numBuiltins, runtimeOk) = runTaskAndIntrospectionSuite();
+
+    let t1: Int = 0;
+    fx {
+        t1 = clock_ms();
+        let elapsed: Int = max(0, t1 - t0);
+        println("");
+        println("=== Stage 4: Task Queue Worker Lifecycle & Runtime Reflection ===");
+        println("  Catalog Size  : ", numBuiltins, " compiler builtins inspected via `builtins_json()`");
+        println("  Worker Tasks  : `task_queue(\"sleep\")` + `task_spawn(\"dns_lookup\")` + `task_stats()` => ",
+                if runtimeOk { "PASS" } else { "FAIL" });
+        println("");
+        let allGood: Bool = bigIntOk && nttParallelOk && huffStats.roundtripExact && runtimeOk;
+        println("Suite Verdict: ", if allGood { "ALL 4 SUBSYSTEM STAGES PASSED" } else { "FAILURE DETECTED" },
+                " in ", elapsed, " ms.");
+    }
+
+    if bigIntOk && nttParallelOk && huffStats.roundtripExact && runtimeOk {
+        ret 0;
+    }
+    ret 1;
+}

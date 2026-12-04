@@ -13,6 +13,9 @@ Run them from the repository root with:
 ./build/aether examples/showcase/aether_flow
 ./build/aether examples/showcase/aether_sat_judge
 ./build/aether examples/showcase/aether_arena
+./build/aether examples/showcase/aether_vm
+./build/aether examples/showcase/aether_sam_linalg
+./build/aether examples/showcase/aether_ntt
 ```
 
 `agent_report` exercises the current Aether surface in combination:
@@ -110,6 +113,17 @@ determinants and a solver with exact fractions); its `par` branches check
 put a plain `"` inside a Text (SYN-001), the second read one character as
 `text[i]` where an older Aether build stopped with an uncoded backend error, and
 the third, kept here, runs.
+
+`aether_ntt`, by the same model, comes with its own module, `ntt_algebra`, which
+it loads with `use`. The module multiplies polynomials with the number-theoretic
+transform (NTT) modulo 998,244,353, and multiplies big whole numbers written as
+text, with contracts on its functions. The program multiplies two 60-digit
+numbers and checks the 119-digit answer; its `par` branches check the fast
+multiply against the slow one on 30 random pairs, and big-number products on 35
+more. It also packs text with a Huffman code, writes it to a folder under `/tmp`,
+reads it back, removes the folder, and runs two worker tasks (a short sleep and a
+lookup of `localhost`). It exits 1 when a check fails, and it needs a build with
+TOON (yyjson).
 
 Every file by Carbon starts with two comment lines that say so; the rest is as
 Carbon wrote it.

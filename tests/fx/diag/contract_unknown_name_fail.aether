@@ -1,0 +1,6 @@
+// A name in a contract that is no parameter: the hint said "did you mean 'borrow(...)'?"
+// (a model tester's round 382); it names what the contract reads, and the nearest one.
+@pre(n > 0)
+@post(result >= totl)
+fn grow(n: Int, total: Int) -> Int { ret total + n; }
+fx { println(grow(1, 2)); }

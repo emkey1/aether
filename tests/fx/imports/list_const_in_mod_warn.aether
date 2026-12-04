@@ -1,0 +1,4 @@
+// A list const inside `mod`: the hint said "declare it with a top-level `let`", which a
+// module refuses too (a model tester's round 392); it names an exported function.
+use "list_const";
+fx { println(1); }

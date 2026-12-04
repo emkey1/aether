@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-7
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A name in a `@pre` or `@post` that is no parameter, global or function: SCOPE-001's hint names what the contract reads, the function's
+  parameters (and `result` in a `@post`, `self` in a method), and the nearest one when a name is close; it said "did you mean 'borrow(...)'?"
+  for `borrower` (`tests/fx/diag/contract_unknown_name_fail`).
+- SYN-001 for a list or map `const` inside `mod` names an exported function that returns it; "declare it with a top-level `let`" led to a
+  second refusal there (`tests/fx/imports/list_const_in_mod_warn`).
+- Examples: Google's Carbon model's sixth showcase, `aether_ntt` with its module `ntt_algebra` (NTT polynomial and big-number multiplies, a
+  Huffman round trip through files, worker tasks), joins `examples/showcase`; the examples run lap skips it on a build without yyjson.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-5`, the last re-grade.
+
 ## 2026-12-04-6
 
 **Release `1.1`** (D75, D116): declared by the owner on 2026-12-04 and tagged `1.1`; `--version` prints

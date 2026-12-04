@@ -21,4 +21,10 @@ void aetherDiagSnapshotProgramFunctions(void);
  * buffer. */
 const char *aetherNearFunctionHint(const char *ident, int identIsBuiltin);
 
+/* A name that a function's `@pre` or `@post` reads and that is no parameter,
+ * no global and no function: the hint of its later SCOPE-001 names the
+ * function's parameters (`params`, joined with ", ") and the nearest one. */
+void aetherDiagNoteContractName(const char *name, const char *fnName, const char *kind,
+                                const char *params);
+
 #endif

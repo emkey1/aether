@@ -7585,3 +7585,19 @@ On `178bdf2` (`2026-12-04-6`). The hurried program with its first fault mended: 
 ## The same tester's three hundred and ninety-third round — 2026-12-04
 
 On `32ebc46` (the 1.1 tree, built as `2026-12-04-6 (1.1)` on the tag; the tester's tool was still on `178bdf2`, the same language). The hurried program with the round-392 hint followed to the letter (`let Names: Text[]` inside `mod`): the pasted SYN-001 is the build's, and its hint names the way out (an exported function that returns the list). The tester agrees with round 392's note: the const hint is right in a file and wrong inside a `mod`. No new finding.
+
+## The same tester's three hundred and ninety-fourth round — 2026-12-04
+
+On release `1.1` (`2026-12-04-6`). The hurried program with the list as an exported function inside `mod`, as round 393's message asked: line 3 is accepted, and the pasted SYN-001 for `): Real` on line 4 is the build's. No finding.
+
+## The same tester's three hundred and ninety-fifth round — 2026-12-04
+
+On release `1.1`. The hurried program with `-> Real` mended: the pasted SYN-001 for `return` is the build's (it comes before the `for` earlier on the same line). No finding.
+
+## The same tester's three hundred and ninety-sixth round — 2026-12-04
+
+On release `1.1`. `return s;` made `ret s;`. The pasted answer (SYN-001, `for` is not Aether syntax, line 4) is not the build's: the tool's sandbox and binary give SYN-001 on line 6, "functions must declare an explicit return type", for `fn main()`. `for` with `in` is accepted (a separate run reaches FX-001 past it). No finding; the tester was told the real answer.
+
+## The same tester's three hundred and ninety-seventh round — 2026-12-04
+
+On release `1.1`. `fn main() {` made `fn main() -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "Expected ':' after field name in record initializer", hint `name: value`. The tester also took back round 396's invented answer. No finding.

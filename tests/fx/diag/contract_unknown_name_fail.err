@@ -1,0 +1,2 @@
+identifier 'totl' not in scope.
+did you mean `total`? The @post of `grow` reads its parameters (n, total) and `result`.

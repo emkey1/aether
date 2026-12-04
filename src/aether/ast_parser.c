@@ -76,6 +76,9 @@
  * this count is still 0, emits a backstop [SYN-001] so a parse failure is NEVER
  * silent (exit 1 with empty stderr + empty --diagnostics-json was the worst case
  * for both humans and the LLM repair loop -- nothing to react to). */
+/* Set while a `mod` block's member is parsed, for hints that differ there. */
+static PSCAL_THREAD_LOCAL bool g_aetherParsingModMember = false;
+
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
 /* `t.0` on a variable whose tuple type came from another module lowers to a
  * field `item0` that no record in this file has, and rea reported
@@ -5746,6 +5749,26 @@ static bool checkContractComparisons(AetherParser *p, AST *node,
     return false;
 }
 
+/* The names a contract reads that the function cannot see (no parameter, no
+ * global, no function, not `result`), for the hint of their SCOPE-001. */
+static void aetherNoteContractNames(AetherParser *p, const AST *n, const char *kind,
+                                    const char *fnName, const char *params) {
+    if (!n) return;
+    if (n->type == AST_VARIABLE && n->token && n->token->value) {
+        const char *v = n->token->value;
+        if (strcmp(v, "result") != 0 && strncmp(v, "__", 2) != 0 &&
+            !bindingTableGet(p->bindings, v, strlen(v)) &&
+            !(p->funcReturns && bindingTableGet(p->funcReturns, v, strlen(v))) &&
+            !aetherAstIsTopLevelUserFunction(v) && getVmBuiltinID(v) < 0)
+            aetherDiagNoteContractName(v, fnName, kind, params);
+    }
+    aetherNoteContractNames(p, n->left, kind, fnName, params);
+    aetherNoteContractNames(p, n->right, kind, fnName, params);
+    aetherNoteContractNames(p, n->extra, kind, fnName, params);
+    for (int i = 0; i < n->child_count; i++)
+        aetherNoteContractNames(p, n->children[i], kind, fnName, params);
+}
+
 /* Build the runtime contract guard the rewriter emits as text:
  *     if (!(EXPR)) { writeln(stderr, "[CON-001] Aether @KIND failed in FN"); halt(1); }
  * as an AST_IF whose condition is AST_UNARY_OP(NOT, EXPR), then-branch a
@@ -5777,6 +5800,21 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
             reportAetherAstError(aetherSemanticGetSourcePath(), at > 0 ? at : line, "contract", detail, hint);
         }
         return NULL;
+    }
+
+    if (!p->forwardScan && fnName && p->bindings) {
+        char params[200] = "";
+        size_t used = 0;
+        for (size_t i = p->bindings->scopeMark; i < p->bindings->count; i++) {
+            const char *nm = p->bindings->items[i].name;
+            if (!nm || strncmp(nm, "__", 2) == 0) continue;
+            int w = snprintf(params + used, sizeof(params) - used, "%s%s", used ? ", " : "", nm);
+            if (w < 0 || (size_t)w >= sizeof(params) - used) break;
+            used += (size_t)w;
+        }
+        if (p->currentFunctionIsMethod && used + 8 < sizeof(params))
+            snprintf(params + used, sizeof(params) - used, "%sself", used ? ", " : "");
+        aetherNoteContractNames(p, cond, kind, fnName, params);
     }
 
     /* Reject a contract predicate that compares an array to a scalar (e.g.
@@ -10622,8 +10660,13 @@ static AST *parseConstDecl(AetherParser *p) {
                 p->current.line, "SYN-001",
                 "a const holds one Int, Real, Text or Bool value: an array or a map cannot be a "
                 "const.",
-                "declare it with a top-level `let`: `let TAGS: Text[] = [\"a\", \"b\"];` or `let "
-                "M: Map[Text, Int] = {\"a\": 1};`.");
+                /* Inside `mod` a `let` is refused too (and above it, D114): the
+                 * hint led a model tester to a second refusal (its round 392). */
+                g_aetherParsingModMember
+                    ? "inside `mod`, export a function that returns it: `export fn tags() -> "
+                      "Text[] { ret [\"a\", \"b\"]; }`, and call `tags()`."
+                    : "declare it with a top-level `let`: `let TAGS: Text[] = [\"a\", \"b\"];` or `let "
+                      "M: Map[Text, Int] = {\"a\": 1};`.");
             p->hadError = true;
             freeToken(nameTok);
             if (typeNode) freeAST(typeNode);
@@ -11187,7 +11230,9 @@ static AST *parseModuleMember(AetherParser *p) {
     } else if (p->current.type == REA_TOKEN_TYPE || isAetherKeyword(&p->current, "type")) {
         decl = parseTypeDecl(p);
     } else if (p->current.type == REA_TOKEN_CONST || isAetherKeyword(&p->current, "const")) {
+        g_aetherParsingModMember = true;
         decl = parseConstDeclTop(p);
+        g_aetherParsingModMember = false;
     } else if (aetherIsModKeyword(p)) {
         decl = NULL; /* nested modules are not part of Aether's surface syntax */
     } else {

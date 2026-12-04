@@ -1,0 +1,223 @@
+// Written by Google's Carbon model, a large language model, and shared by the Aether author;
+// kept as Carbon wrote it, apart from these two lines and the file name.
+// ============================================================================
+// Module: NttAlgebra (ntt_algebra.aether)
+// ============================================================================
+// Exact Number-Theoretic Transform (NTT) modulo P = 998,244,353 = 119 * 2^23 + 1
+// with primitive root g = 3, plus Arbitrary-Precision BigInt Convolution.
+// Exercises Aether's module system (`mod` / `export const` / `@pure export fn` /
+// `@pre` / `@post` / `@cost`).
+// ============================================================================
+
+mod NttAlgebra {
+    export const NTT_PRIME: Int = 998_244_353;
+    export const NTT_ROOT: Int = 3;
+
+    @pre expVal >= 0 && modVal > 1
+    @post result >= 0 && result < modVal
+    @cost 64steps
+    @pure
+    export fn modPow(baseIn: Int, expVal: Int, modVal: Int) -> Int {
+        let res: Int = 1;
+        let b: Int = ((baseIn % modVal) + modVal) % modVal;
+        let e: Int = expVal;
+
+        loop e > 0 {
+            if (e & 1) == 1 {
+                res = (res * b) % modVal;
+            }
+            b = (b * b) % modVal;
+            e = e >> 1;
+        }
+        ret res;
+    }
+
+    @pre length(poly) > 0
+    @post result >= 0 && result < NTT_PRIME
+    @pure
+    export fn polyEvalHorner(poly: Int[], xVal: Int) -> Int {
+        let acc: Int = 0;
+        let xMod: Int = ((xVal % NTT_PRIME) + NTT_PRIME) % NTT_PRIME;
+        let coeff: Int = 0;
+
+        loop idx in length(poly) - 1..-1 step -1 {
+            coeff = ((poly[idx] % NTT_PRIME) + NTT_PRIME) % NTT_PRIME;
+            acc = (acc * xMod + coeff) % NTT_PRIME;
+        }
+        ret acc;
+    }
+
+    @pre length(coeffs) > 0
+    @post length(result) == length(coeffs)
+    @pure
+    export fn nttTransform(coeffs: Int[], invertFlag: Bool) -> Int[] {
+        let a: Int[] = coeffs;
+        let n: Int = length(a);
+        let j: Int = 0;
+        let bit: Int = 0;
+        let tmp: Int = 0;
+        let lenStep: Int = 2;
+        let wLen: Int = 0;
+        let halfStep: Int = 0;
+        let startIdx: Int = 0;
+        let w: Int = 1;
+        let u: Int = 0;
+        let v: Int = 0;
+        let nInv: Int = 0;
+
+        loop i in 1..n {
+            bit = n >> 1;
+            loop (j & bit) != 0 {
+                j = j ^ bit;
+                bit = bit >> 1;
+            }
+            j = j ^ bit;
+            if i < j {
+                tmp = a[i];
+                a[i] = a[j];
+                a[j] = tmp;
+            }
+        }
+
+        loop lenStep <= n {
+            wLen = modPow(NTT_ROOT, (NTT_PRIME - 1) div lenStep, NTT_PRIME);
+            if invertFlag {
+                wLen = modPow(wLen, NTT_PRIME - 2, NTT_PRIME);
+            }
+            halfStep = lenStep div 2;
+            startIdx = 0;
+            loop startIdx < n {
+                w = 1;
+                loop k in 0..halfStep {
+                    u = a[startIdx + k];
+                    v = (a[startIdx + k + halfStep] * w) % NTT_PRIME;
+                    a[startIdx + k] = (u + v) % NTT_PRIME;
+                    a[startIdx + k + halfStep] = (u - v + NTT_PRIME) % NTT_PRIME;
+                    w = (w * wLen) % NTT_PRIME;
+                }
+                startIdx = startIdx + lenStep;
+            }
+            lenStep = lenStep << 1;
+        }
+
+        if invertFlag {
+            nInv = modPow(n, NTT_PRIME - 2, NTT_PRIME);
+            loop idx2 in 0..n {
+                a[idx2] = (a[idx2] * nInv) % NTT_PRIME;
+            }
+        }
+        ret a;
+    }
+
+    @pre length(p) > 0 && length(q) > 0
+    @post length(result) == length(p) + length(q) - 1
+    @pure
+    export fn polyMultiplyNtt(p: Int[], q: Int[]) -> Int[] {
+        let need: Int = length(p) + length(q) - 1;
+        let n: Int = 1;
+        let fa: Int[] = [];
+        let fb: Int[] = [];
+        let padA: Int[] = [];
+        let padB: Int[] = [];
+        let fc: Int[] = [];
+        let prod: Int = 0;
+
+        loop n < need {
+            n = n << 1;
+        }
+
+        padA = [0; n - length(p)];
+        padB = [0; n - length(q)];
+        fa = p + padA;
+        fb = q + padB;
+
+        fa = nttTransform(fa, false);
+        fb = nttTransform(fb, false);
+
+        fc = [0; n];
+        loop i in 0..n {
+            prod = (fa[i] * fb[i]) % NTT_PRIME;
+            fc[i] = prod;
+        }
+
+        fc = nttTransform(fc, true);
+        ret fc[..need];
+    }
+
+    @pre length(p) > 0 && length(q) > 0
+    @post length(result) == length(p) + length(q) - 1
+    @pure
+    export fn polyMultiplyNaive(p: Int[], q: Int[]) -> Int[] {
+        let lenP: Int = length(p);
+        let lenQ: Int = length(q);
+        let out: Int[] = [0; lenP + lenQ - 1];
+        let term: Int = 0;
+
+        loop i in 0..lenP {
+            loop j in 0..lenQ {
+                term = (p[i] * q[j]) % NTT_PRIME;
+                out[i + j] = (out[i + j] + term) % NTT_PRIME;
+            }
+        }
+        ret out;
+    }
+
+    @pre is_digit(numA) && is_digit(numB)
+    @pure
+    export fn bigIntMultiplyViaNtt(numA: Text, numB: Text) -> Text {
+        let lenA: Int = string_len(numA);
+        let lenB: Int = string_len(numB);
+        let da: Int[] = [];
+        let db: Int[] = [];
+        let conv: Int[] = [];
+        let digitsOut: Int[] = [];
+        let carry: Int = 0;
+        let cur: Int = 0;
+        let ch: Text = "";
+        let dVal: Int = 0;
+        let topIdx: Int = 0;
+        let strParts: Text[] = [];
+        let dChar: Text = "";
+
+        if numA == "0" || numB == "0" {
+            ret "0";
+        }
+
+        loop ia in lenA - 1..-1 step -1 {
+            ch = numA[ia..ia + 1];
+            dVal = ord(ch) - ord("0");
+            da = da + [dVal];
+        }
+        loop ib in lenB - 1..-1 step -1 {
+            ch = numB[ib..ib + 1];
+            dVal = ord(ch) - ord("0");
+            db = db + [dVal];
+        }
+
+        conv = polyMultiplyNtt(da, db);
+        loop k in 0..length(conv) {
+            cur = conv[k] + carry;
+            digitsOut = digitsOut + [cur % 10];
+            carry = cur div 10;
+        }
+        loop carry > 0 {
+            digitsOut = digitsOut + [carry % 10];
+            carry = carry div 10;
+        }
+
+        loop length(digitsOut) > 1 {
+            topIdx = length(digitsOut) - 1;
+            if digitsOut[topIdx] == 0 {
+                digitsOut = digitsOut[..topIdx];
+            } else {
+                break;
+            }
+        }
+
+        loop idxOut in length(digitsOut) - 1..-1 step -1 {
+            dChar = chr(digitsOut[idxOut] + ord("0"));
+            strParts = strParts + [dChar];
+        }
+        ret join(strParts, "");
+    }
+}

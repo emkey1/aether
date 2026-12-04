@@ -10,7 +10,7 @@
 # "best example files to copy from" (docs/aether_doc_maintenance.md) must also
 # print exactly tests/example_goldens/<dir>/<name>.out. Module files (`mod`)
 # are not programs and are skipped. Capability gates: ai_helpers needs the
-# OpenAI ext builtin, aether_sat_judge the SQLite ones, sockets needs the curl build (its port is rewritten to a
+# OpenAI ext builtin, aether_sat_judge the SQLite ones, aether_ntt yyjson, sockets needs the curl build (its port is rewritten to a
 # free one in the copy), http_weather needs curl and live network, so it runs
 # only with AETHER_EXAMPLES_NETWORK=1. --update rewrites the goldens.
 set -uo pipefail
@@ -84,6 +84,10 @@ run_one() {
         base/sockets|showcase/aether_arena)
             if ! has_cap curl; then
                 echo "[skip] $name (needs the curl build)"; skip=$((skip + 1)); return
+            fi ;;
+        showcase/aether_ntt)
+            if ! has_cap yyjson; then
+                echo "[skip] $name (needs yyjson: it counts the builtins through TOON)"; skip=$((skip + 1)); return
             fi ;;
         base/http_weather)
             if ! has_cap curl || [ "${AETHER_EXAMPLES_NETWORK:-0}" != "1" ]; then

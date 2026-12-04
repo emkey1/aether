@@ -1078,11 +1078,72 @@ void aetherNoteBareMapKey(const char *name, int len) {
     snprintf(g_bareMapKeys[g_bareMapKeyCount++], 64, "%.*s", len, name);
 }
 
+#define AETHER_CONTRACT_NAMES 32
+typedef struct {
+    char name[64];
+    char fn[64];
+    char kind[8];
+    char params[200];
+} AetherContractName;
+static PSCAL_THREAD_LOCAL AetherContractName g_contractNames[AETHER_CONTRACT_NAMES];
+static PSCAL_THREAD_LOCAL int g_contractNameCount = 0;
+
+void aetherDiagNoteContractName(const char *name, const char *fnName, const char *kind,
+                                const char *params) {
+    if (!name || !*name || !fnName) return;
+    for (int i = 0; i < g_contractNameCount; i++)
+        if (strcmp(g_contractNames[i].name, name) == 0) return;
+    if (g_contractNameCount >= AETHER_CONTRACT_NAMES) return;
+    AetherContractName *c = &g_contractNames[g_contractNameCount++];
+    snprintf(c->name, sizeof(c->name), "%s", name);
+    snprintf(c->fn, sizeof(c->fn), "%s", fnName);
+    snprintf(c->kind, sizeof(c->kind), "%s", kind ? kind : "pre");
+    snprintf(c->params, sizeof(c->params), "%s", params ? params : "");
+}
+
+/* `@pre(borrower != "")` on `fn borrow(st: State, who: Text)`: it said "did you
+ * mean 'borrow(...)'?" (a model tester's three hundred and eighty-second round,
+ * 2026-12-04). Name what the contract can read instead. */
+static const char *aetherContractNameHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    for (int i = 0; i < g_contractNameCount; i++) {
+        const AetherContractName *c = &g_contractNames[i];
+        if (strcmp(c->name, ident) != 0) continue;
+        bool post = strcmp(c->kind, "post") == 0;
+        char nearest[64] = "";
+        int best = 3;
+        char list[200];
+        snprintf(list, sizeof(list), "%s", c->params);
+        char *save = NULL;
+        for (char *tok = strtok_r(list, ", ", &save); tok; tok = strtok_r(NULL, ", ", &save)) {
+            int limit = strlen(tok) < 5 ? 1 : 2;
+            int d = aetherEditDistance(ident, tok, limit);
+            if (d <= limit && d < best) {
+                best = d;
+                snprintf(nearest, sizeof(nearest), "%s", tok);
+            }
+        }
+        if (nearest[0])
+            snprintf(hint, sizeof(hint), "did you mean `%s`? The @%s of `%s` reads its parameters (%s)%s.",
+                     nearest, c->kind, c->fn, c->params[0] ? c->params : "none",
+                     post ? " and `result`" : "");
+        else
+            snprintf(hint, sizeof(hint), "the @%s of `%s` reads its parameters (%s)%s, and globals and "
+                     "functions of the program.", c->kind, c->fn, c->params[0] ? c->params : "none",
+                     post ? " and `result`" : "");
+        return hint;
+    }
+    return NULL;
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
     if (!ident) {
         return NULL;
+    }
+    if ((hint = aetherContractNameHint(ident)) != NULL) {
+        return hint;
     }
     /* A TOON getter called with the wrong argument count is already a
      * BUILT-002; "" tells the engine not to add a SCOPE-001 for it. */
