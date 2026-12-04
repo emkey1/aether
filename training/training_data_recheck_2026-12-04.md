@@ -22,10 +22,15 @@ solutions are not run.
 
 **No program changed between 1.0 and main.** Every Aether program in the built
 datasets, the corpus, the seed pairs and the distilled pairs compiles, exits and
-prints on 1.1 and on main exactly as it does on 1.0. The only drift is in the
-diagnostics that repair prompts quote: 1.01 and 1.1 improved 27 of the messages
-that the 87 repair prompts in v2, v3 and v3c show. Every fixed program in those
-pairs is still right.
+prints on 1.1 and on main exactly as it does on 1.0. Two things drifted:
+
+- Two seed programs now draw a warning (NARROW-001, since 1.1), though their
+  output is unchanged; see "Programs that warn".
+- 1.01 and 1.1 improved 27 of the diagnostics that the 87 repair prompts in v2,
+  v3 and v3c quote. Every fixed program in those pairs is still right.
+
+Both are fixed in `v3d-20261204`: v3's inputs and settings, rebuilt on
+2026-12-04-41 after the warned programs were written with `int(...)`.
 
 ## What was checked
 
@@ -44,6 +49,22 @@ pairs is still right.
 exceptions are one program, `18_markov_chain`, in three exports: it draws random
 numbers, and main happened to print the stored line where 1.0 and 1.1 did not.
 The corpus flags it `environment_dependent`.
+
+## Programs that warn
+
+A program that prints the right answer but also a warning is `ok_warns`. Across
+every pool only NARROW-001 appears, in three programs that v3 trains on:
+
+- `stdlib_clock_now_text_shape` and `stdlib_clock_log_prefix` (seed instruction
+  pairs) assign `realtimeclock()` to an Int. Clean on 1.0; since 2026-12-03-1,
+  when NARROW-001 began to see builtins, each such line warns that the fraction
+  is dropped.
+- `22_armstrong_number` (corpus) adds `pow(digit, power)` to an Int. It warned
+  on 1.0 already.
+
+All three are written with `int(...)` since 2c9395f, as the warning says, and
+print the same. One more corpus program, a harvested prime sieve, warns the same
+way; it is not canonical and no dataset selects it.
 
 ## Repair prompts quote older diagnostics
 
@@ -71,6 +92,31 @@ files pin five of these lines in older wording (`repair_toon_doc_vs_root`,
 not a defect: the builder puts the live diagnostic in the prompt and keeps the
 pin as `stored_diagnostic`, so rebuilding the dataset on main gives current
 messages without editing the seeds.
+
+## v3d-20261204
+
+The owner asked for v3 rebuilt on main (2026-12-04). `v3d-20261204` is v3's
+settings (`training/seed_repair_pairs.json`, at most 220 Python pairs, no system
+message, the default instruction inputs) built through `aether_train_run.py`'s
+dataset stage on 2026-12-04-41 at 2c9395f. Against v3, record by record:
+
+- The 2,576 instruction and 87 repair records are the same records (by id);
+  nothing was added or dropped (the corpus selection, the
+  benchmark-overlap drops and the Python cap pick the same records).
+- Instruction records: three answers differ, the `int(...)` rewrites above
+  (`stdlib_clock_now_text_shape`, `stdlib_clock_log_prefix`,
+  `22_armstrong_number`). Every other prompt and answer is byte-identical.
+- Repair records: the 27 prompts above quote today's diagnostic; every fixed
+  program is byte-identical. `repair_string_one_based_index`'s
+  `stored_diagnostic` is the ARR-003 pin of 02d1190.
+- Stamps: every record says 2026-12-04-41; the mix names the medium guide
+  2026-12-01-1 as its reference document, where v3 named 2026-10-28-1.
+- On 2026-12-04-41 every v3d program prints its stored output with nothing on
+  stderr, and every broken half but one prints exactly the diagnostic its prompt
+  shows; `repair_float_formatting` is advisory and runs, as in v3.
+
+v3d is a dataset, not a decision to train on it: a run that uses it names it in
+its own config.
 
 ## Datasets built before 1.0
 
