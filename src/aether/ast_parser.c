@@ -8451,6 +8451,15 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (n > 0 && (size_t)n < sizeof(hint))
                         snprintf(hint + n, sizeof(hint) - (size_t)n, "%s", aetherIndentSlipNote());
                     useHint = hint;
+                } else if (declWord) {
+                    /* `func main() {`: Go's and JavaScript's main has no return
+                     * type, and the general shape left `-> ReturnType` to guess
+                     * (a model tester's round 466). */
+                    ReaToken next = aetherPeekToken(p);
+                    if (next.type == REA_TOKEN_IDENTIFIER && next.length == 4 && strncmp(next.start, "main", 4) == 0) {
+                        snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `fn main() -> Void { ... }`.");
+                        useHint = hint;
+                    }
                 }
                 /* `import "fmt"`, `import math`: the hint's `use "module_name";`
                  * led to `use "fmt";`, a module that is not there (a model

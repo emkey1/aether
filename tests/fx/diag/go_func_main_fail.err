@@ -1,0 +1,2 @@
+'func' is not Aether syntax.
+`fn main() -> Void { ... }`

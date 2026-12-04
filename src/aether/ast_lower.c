@@ -2365,6 +2365,7 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
         p->hadError = true;
         return NULL;
     }
+    const char *valueAt = p->current.start;
     AST *value = parseExpr(p);
     if (!value) {
         aetherReportMissingExpr(p, "after 'ret'");
@@ -2386,8 +2387,27 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
                      "a tuple-return function must return a tuple literal `(...)`, a call to a "
                      "function returning %s, or a variable holding one.", want);
         }
-        reportAetherAstError(aetherSemanticGetSourcePath(), line, "tuple", detail,
-                             "return a tuple literal built from the parts: `ret (a, b);`.");
+        /* `ret 0, err;` (Go's bare list, a model tester's round 465): quote
+         * the values in the tuple literal, not `(a, b)`. */
+        char hint[240];
+        snprintf(hint, sizeof(hint), "return a tuple literal built from the parts: `ret (a, b);`.");
+        if (!sig && p->current.type == REA_TOKEN_COMMA && valueAt && p->current.line == line) {
+            const char *c = valueAt;
+            int depth = 0;
+            for (; *c && *c != '\n' && c - valueAt < 120; c++) {
+                if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; if (*c != '"') break; continue; }
+                if (*c == '(' || *c == '[' || *c == '{') depth++;
+                else if ((*c == ')' || *c == ']') && depth > 0) depth--;
+                else if (*c == '}' && depth == 0) break;
+                else if (*c == '}') depth--;
+                else if (*c == ';' && depth == 0) break;
+            }
+            const char *e = c;
+            while (e > valueAt && (e[-1] == ' ' || e[-1] == '\t')) e--;
+            if (e > valueAt && e - valueAt < 100)
+                snprintf(hint, sizeof(hint), "put the values in parentheses: `ret (%.*s);`.", (int)(e - valueAt), valueAt);
+        }
+        reportAetherAstError(aetherSemanticGetSourcePath(), line, "tuple", detail, hint);
         p->hadError = true;
         freeAST(value);
         return NULL;

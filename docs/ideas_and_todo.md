@@ -7885,3 +7885,19 @@ On the dev build 2026-12-04-28. The two `ret`s made `ret (0, err);` and `ret (n,
 ## The same tester's four hundred and sixty-seventh round — 2026-12-04
 
 On the dev build 2026-12-04-28. `func main()` made `fn main() {`, the general `func` hint leaving the return type to guess. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "functions must declare an explicit return type.", hint "write `fn name(args) -> Void { ... }` ...". The detour round 466 named; 2026-12-04-30's `fn main() -> Void { ... }` hint removes it. No new finding.
+
+## The same tester's four hundred and sixty-eighth round — 2026-12-04
+
+On the dev build 2026-12-04-28. `fn main() {` made `fn main() -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 5, "`:=` is not Aether syntax.", hint "declare with `let`: `let lines = ...;`; after that, `lines = ...` assigns.", the 2026-12-04-25 message on its first live use. No finding.
+
+## The same tester's four hundred and sixty-ninth round — 2026-12-04
+
+On the dev build 2026-12-04-28. `lines :=` made `let lines =`, the Go list `[]string{...}` kept. The paste ("a list is written in brackets with commas: `[1, 2, 3]`; `[]Type{...}` is another language's syntax.", hint "`let lines: Text[] = [\"ann:12\", \"bob:7\", \"cy:15\"];` ...") is not the build's: the tool's sandbox and binary give SYN-001 on line 5, "`[]T{...}` is not Aether syntax.", hint "a list is written `[\"a\", \"b\"]`, and its type `Text[]` (or `Int[]`, ...): `let xs: Text[] = [\"a\", \"b\"];`". The invented hint carries a good idea, though: the program's own name, type and values. 2026-12-04-31 writes them when they can be read from the line.
+
+## The same tester's four hundred and seventieth round — 2026-12-04
+
+On the dev build 2026-12-04-28. Line 5 made `let lines: Text[] = ["ann:12", "bob:7", "cy:15"]`, after round 469's real message. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 6, "`:=` is not Aether syntax.", hint "declare with `let`: `let best = ...;` ...". The line-5 mend passed, its missing `;` before a new line tolerated as always. No finding.
+
+## The same tester's four hundred and seventy-first round — 2026-12-04
+
+On the dev build 2026-12-04-28. `best := Player{}` made `let best = Player{}`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "`:=` is not Aether syntax.", hint "declare with `let`: `let total = ...;` ...". The tester asked whether the empty `Player{}` is accepted: it is, with every field at its zero value (`0`, `""`). No finding.

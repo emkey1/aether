@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-30
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `func main() {` (Go, JavaScript): the general hint `fn name(arg: Type) -> ReturnType { ... }` left the return type to guess, and
+  `fn main() {` drew a second message; for `main` it reads "declare functions with `fn`; this one is `fn main() -> Void { ... }`." (a
+  model tester's rounds 466 and 467; `tests/fx/diag/go_func_main_fail`).
+- `ret 0, err;` in a tuple-return function: the hint "return a tuple literal built from the parts: `ret (a, b);`" quotes the values
+  now, "put the values in parentheses: `ret (0, err);`" (a model tester's round 465; `tests/fx/diag/go_ret_bare_list_fail`).
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-29`.
+
 ## 2026-12-04-29
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,7 @@
+fn pair(s: Text) -> (Int, Text) {
+    ret length(s), s;
+}
+fn main() -> Void {
+    let (n, t) = pair("abc");
+    fx { writeln(n); }
+}
