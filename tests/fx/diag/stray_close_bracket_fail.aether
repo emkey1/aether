@@ -1,0 +1,6 @@
+// A `]` with no `[` after a whole expression: "missing operator or `=`
+// between `3` and `]`?" until now.
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3]];
+    fx { println(length(xs)); }
+}

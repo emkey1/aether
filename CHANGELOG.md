@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-42
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A `)` or `]` after a whole expression that closes nothing, as when `Some(` is taken off `best = Some(Player { ... });` and
+  its `)` stays, was "missing operator or `=` between `}` and `)`?", hint "two expressions on one line need an operator between
+  them". It is "this `)` closes no `(`.", hint "leave it out, or add the `(` it was meant to close." (a model tester's Rust
+  series, round 501; `tests/fx/diag/stray_close_paren_fail`, `stray_close_bracket_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-41`.
+
 ## 2026-12-04-41
 
 The front end, on `1.11-dev`; not a release. Messages only.

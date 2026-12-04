@@ -8355,6 +8355,18 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             return true;
         }
     }
+    /* A closer after a whole expression closes nothing: `best = P { n: 1 });`
+     * after `Some(` was taken off, "missing operator or `=` between `}` and
+     * `)`?" until now (a model tester's Rust series, round 501). */
+    if (p->current.type == REA_TOKEN_RIGHT_PAREN || p->current.type == REA_TOKEN_RIGHT_BRACKET) {
+        bool paren = p->current.type == REA_TOKEN_RIGHT_PAREN;
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                     paren ? "this `)` closes no `(`." : "this `]` closes no `[`.",
+                                     paren ? "leave it out, or add the `(` it was meant to close."
+                                           : "leave it out, or add the `[` it was meant to close.");
+        p->hadError = true;
+        return true;
+    }
     /* Quote each token as written: the alias prepass rewrote `println` to
      * `writeln` before lexing (aetherAstAliasSurfaceAtLine). */
     char prevText[48], curText[48];

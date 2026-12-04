@@ -1,0 +1,9 @@
+// A `)` left behind when `Some(` is taken off a value: "missing operator or
+// `=` between `}` and `)`?" until now (a model tester's Rust series, round
+// 501).
+fn main() -> Void {
+    type Player { name: Text; score: Int; }
+    let best: Player = nil;
+    best = Player { name: "cy", score: 15 });
+    fx { println(best.name); }
+}

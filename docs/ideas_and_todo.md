@@ -8012,3 +8012,19 @@ On the dev build 2026-12-04-40. Line 10 became `if best.is_none() || s > best.sc
 ## The same tester's four hundred and ninety-seventh round — 2026-12-04
 
 On the dev build 2026-12-04-40. Line 13 became the hint's `fx { println("line ", i + 1, " ok"); }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 15, "`as` is not Aether syntax.", hint "convert with a call: `real(total)`." The tester's note that the line holds two casts and the hint shows one is right, and checking ahead found a second gap: with both casts mended, the `println!` hint for line 16 wrote `best.unwrap().name` into its Aether call. Fixed in 2026-12-04-41: the hint writes every cast on the line, "convert with calls: `real(total) / real(length(lines))`.", and the `println!` hint leaves out `.unwrap()` and the like.
+
+## The same tester's four hundred and ninety-eighth round — 2026-12-04
+
+On the dev build 2026-12-04-41. Line 15 became the new hint's `let avg = real(total) / real(length(lines));`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 16, "`println!` is a Rust macro, and Aether has no macros.", hint "write `fx { println(\"best: \", best.name, \" avg: \", avg); }`: ...", with `.unwrap()` left out since -41. Checked ahead: with that mend, SCOPE-001 on line 10 is next, "method 'is_none' is not defined on type 'Player'.", hint "Aether has no Option: a record that may be unset is `nil`, tested with `best == nil`." No finding.
+
+## The same tester's four hundred and ninety-ninth round — 2026-12-04
+
+On the dev build 2026-12-04-41. Line 16 became the hint's `fx { println("best: ", best.name, " avg: ", avg); }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SCOPE-001 on line 10, "method 'is_none' is not defined on type 'Player'.", hint "Aether has no Option: a record that may be unset is `nil`, tested with `best == nil`." Checked ahead: with `best == nil`, the next call gives SCOPE-001 for `Some` on line 11 and TYPE-002 for `i32` on line 5 ("did you mean 'Int'?"); with those two mended, the program runs and prints `best: cy avg: 11.333333333333334`. No finding.
+
+## The same tester's five hundredth round — 2026-12-04
+
+On the dev build 2026-12-04-41. Line 10 became `if best == nil || s > best.score {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SCOPE-001 on line 11, "identifier 'Some' not in scope.", hint "Aether has no Option: write the value itself; a record that is not set is `nil`.", and TYPE-002 on line 5, "unknown type 'i32' ...; did you mean 'Int'?" The tester asks in what order the checks speak: the parse comes first, then the later checks in a fixed order; the method check that spoke at round 499 stops the compile, so `i32` waited, and the scope check that speaks here does not, so the type check speaks beside it. The order across calls follows the checks, not the lines. No finding.
+
+## The same tester's five hundred and first round — 2026-12-04
+
+On the dev build 2026-12-04-41. Line 11 became `best = Player { name: parts[0], score: s };` and line 5 `let mut total: Int = 0;`. The paste (SYN-001 on line 11, "expected '}', got '('.", "help: check your syntax and try again.") is not the build's, and that help line is in no source: the tester's own source runs on the tool's binary and prints `line 1 ok`, `line 2 ok`, `line 3 ok`, `best: cy avg: 11.333333333333334`. The Rust series ends there, running and right. The tester's notes describe a different source, with the `)` of `Some(` left behind; that one was "missing operator or `=` between `}` and `)`?", fixed in 2026-12-04-42: "this `)` closes no `(`.", hint "leave it out, or add the `(` it was meant to close."
