@@ -1,0 +1,8 @@
+// `for i in range(n):`: the loop-body hint quoted `range(...)` back as the collection, and
+// Aether has no range() (a model tester's round 415).
+fn main() -> Void {
+    let s: Int = 0;
+    for i in range(3):
+        s = s + i
+    fx { println(s); }
+}

@@ -1,0 +1,26 @@
+// A Python writer's file, three bodies left open above a margin `def`: the message did not
+// say so (a model tester's round 414); its hint names the open blocks.
+fn grades_to_marks(grades: Int[]) -> Map[Text, Int] {
+    marks = {}
+    for g in 0..len(grades) {
+        if g >= 90 {
+            marks["A"] = marks.get("A", 0) + 1
+        } else if g >= 75 {
+            marks["B"] = marks.get("B", 0) + 1
+        if g < 75 {
+            marks["C"] = marks.get("C", 0) + 1
+    ret marks
+}
+
+def report(grades):
+    m = grades_to_marks(grades)
+    total = 0
+    for i in range(len(grades)):
+        total += grades[i]
+    mean = total / len(grades)
+    best = max(grades)
+    print(f"grades {len(grades)} mean {mean} best {best} marks {m}")
+
+def main() -> Void:
+    report([95, 82, 73, 91, 66])
+    ret;

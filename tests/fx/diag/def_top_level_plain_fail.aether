@@ -1,0 +1,3 @@
+// A `def` at the top level, with no block open: the plain hint, no note about blocks.
+def main():
+    ret;

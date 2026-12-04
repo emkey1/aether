@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-13
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `def` (and `func`, `function`, `fun`) at the left margin inside blocks still open: the hint adds "Above it, the blocks opened at
+  lines 1, 3 and 6 are still open: close them with `}` first." (a model tester's round 414; `tests/fx/diag/def_inside_open_blocks_fail`,
+  `def_inside_open_block_fail`; a top-level `def` keeps the plain hint, `def_top_level_plain_fail`).
+- `for i in range(n):`: -10's loop-body hint quoted `range(...)` back as the collection; it reads "a loop body is written in braces,
+  and Aether has no range(): `loop i in 0..n { ... }` (n is excluded)." (round 415; `tests/fx/diag/loop_range_call_colon_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-12`.
+
 ## 2026-12-04-12
 
 The front end, on `1.11-dev`; not a release. Messages only.

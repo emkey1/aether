@@ -93,6 +93,18 @@ static PSCAL_THREAD_LOCAL int g_aetherOpenBlockDepth = 0;
 static PSCAL_THREAD_LOCAL int g_aetherMarginFnLine = 0;
 static PSCAL_THREAD_LOCAL char g_aetherMarginFnName[48];
 
+/* "lines 1, 3 and 6" (or "line 1") for the blocks parseBlock has open. */
+static int aetherOpenBlocksList(char *buf, size_t n) {
+    int depth = g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX ? g_aetherOpenBlockDepth
+                                                                : AETHER_OPEN_BLOCKS_MAX;
+    size_t used = (size_t)snprintf(buf, n, "%s", depth == 1 ? "line " : "lines ");
+    for (int i = 0; i < depth && used < n; i++)
+        used += (size_t)snprintf(buf + used, n - used, "%s%d",
+                                 i == 0 ? "" : (i == depth - 1 ? " and " : ", "),
+                                 g_aetherOpenBlockLines[i]);
+    return depth;
+}
+
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
 /* `t.0` on a variable whose tuple type came from another module lowers to a
  * field `item0` that no record in this file has, and rea reported
@@ -8031,8 +8043,25 @@ static AST *parseStatementInner(AetherParser *p) {
             if (p->foreignReportedAt != p->current.start) {
                 char detail[128];
                 snprintf(detail, sizeof(detail), "'%s' is not Aether syntax.", fk->word);
+                /* A `def` at the left margin inside blocks still open: the
+                 * `}`s above it are missing, and once it is a `fn` it would be
+                 * a nested one (a model tester's round 414). */
+                char hint[480];
+                const char *useHint = fk->hint;
+                bool declWord = strcmp(fk->word, "def") == 0 || strcmp(fk->word, "func") == 0 ||
+                                strcmp(fk->word, "function") == 0 || strcmp(fk->word, "fun") == 0;
+                if (declWord && g_aetherOpenBlockDepth > 0 && p->current.start &&
+                    (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
+                    char lines[240];
+                    int depth = aetherOpenBlocksList(lines, sizeof(lines));
+                    snprintf(hint, sizeof(hint),
+                             "%s Above it, the %s opened at %s %s still open: close %s with `}` first.",
+                             fk->hint, depth == 1 ? "block" : "blocks", lines,
+                             depth == 1 ? "is" : "are", depth == 1 ? "it" : "them");
+                    useHint = hint;
+                }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                                     detail, fk->hint);
+                                     detail, useHint);
                 p->foreignReportedAt = p->current.start;
             }
             p->hadError = true;
@@ -8185,17 +8214,12 @@ AST *parseBlock(AetherParser *p) {
         snprintf(msg, sizeof(msg), "expected '}' to close block (opened at line %d).", openLine);
         /* Several blocks open, or a left-margin `fn` inside them: say where. */
         char hint[400];
+        char lines[240];
         hint[0] = '\0';
-        int depth = g_aetherOpenBlockDepth < AETHER_OPEN_BLOCKS_MAX ? g_aetherOpenBlockDepth
-                                                                    : AETHER_OPEN_BLOCKS_MAX;
+        int depth = aetherOpenBlocksList(lines, sizeof(lines));
         if (depth > 1) {
-            size_t used = (size_t)snprintf(hint, sizeof(hint), "%d blocks are still open at the end: lines ", depth);
-            for (int i = 0; i < depth && used < sizeof(hint); i++)
-                used += (size_t)snprintf(hint + used, sizeof(hint) - used, "%s%d",
-                                         i == 0 ? "" : (i == depth - 1 ? " and " : ", "),
-                                         g_aetherOpenBlockLines[i]);
-            if (used < sizeof(hint))
-                used += (size_t)snprintf(hint + used, sizeof(hint) - used, ".");
+            size_t used = (size_t)snprintf(hint, sizeof(hint), "%d blocks are still open at the end: %s.",
+                                           depth, lines);
             if (g_aetherMarginFnLine && used < sizeof(hint))
                 snprintf(hint + used, sizeof(hint) - used,
                          " `fn %s` on line %d starts at the left margin inside them: their `}`s belong above it.",

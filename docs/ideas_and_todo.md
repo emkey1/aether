@@ -7675,3 +7675,15 @@ On release `1.1`. `return marks` made `ret marks`. The pasted answer is the buil
 ## The same tester's four hundred and fifteenth round — 2026-12-04
 
 On release `1.1`. `def report(grades):` made `fn report(grades: Int[]) -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 16, "expected '<low>..<high>' in loop range.", for `for i in range(len(grades)):`. Checking it on the dev build found a fault in -10's own hint: it quotes the collection back, `loop i in range(length(grades)) { ... }`, and Aether has no `range()`. To fix in -13: a `range(...)` collection gets `loop i in 0..n { ... }`.
+
+## The same tester's four hundred and sixteenth round — 2026-12-04
+
+On release `1.1`. Line 16 made `for i in 0..len(grades):`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 16, "expected '{' to open loop body.", with no hint on 1.1; -10 on `main` adds "a loop body is written in braces, not after ':'". No new finding.
+
+## The same tester's four hundred and seventeenth round — 2026-12-04
+
+On release `1.1`. Line 16's `:` made `{`. The pasted answer is the build's (checked in the tool's sandbox with its binary): FMT-001 on line 20, "Aether has no f-strings or string interpolation.", with its hint. The tester counted `total += grades[i]` among the habits still to be refused; `+=` is Aether. No finding.
+
+## The same tester's four hundred and eighteenth round — 2026-12-04
+
+On release `1.1`. The f-string made separate arguments. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 22, "'def' is not Aether syntax.", with its hint. On -13 the hint adds "Above it, the blocks opened at lines 1, 3, 6, 13 and 16 are still open: close them with `}` first." No new finding.

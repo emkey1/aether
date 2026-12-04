@@ -1,0 +1,5 @@
+// One body left open above a margin `def` (round 414's shape).
+fn helper() -> Int {
+    let x: Int = 1;
+def main():
+    ret;

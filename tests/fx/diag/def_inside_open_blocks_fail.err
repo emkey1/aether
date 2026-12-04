@@ -1,0 +1,2 @@
+'def' is not Aether syntax.
+Above it, the blocks opened at lines 3, 5 and 8 are still open: close them with `}` first.

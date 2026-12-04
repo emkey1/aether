@@ -3102,8 +3102,15 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
                 if (n > 0 && n < (int)sizeof(coll)) snprintf(coll, sizeof(coll), "%.*s", n, lowStart);
             }
             char hint[200];
-            snprintf(hint, sizeof(hint),
-                     "a loop body is written in braces: `loop %s in %s { ... }`.", nameBuf, coll);
+            if (strncmp(coll, "range(", 6) == 0)
+                /* `for i in range(n):` -- quoting `range(...)` back kept a
+                 * builtin Aether does not have (round 415). */
+                snprintf(hint, sizeof(hint),
+                         "a loop body is written in braces, and Aether has no range(): "
+                         "`loop %s in 0..n { ... }` (n is excluded).", nameBuf);
+            else
+                snprintf(hint, sizeof(hint),
+                         "a loop body is written in braces: `loop %s in %s { ... }`.", nameBuf, coll);
             reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                                  "expected '{' to open the loop body, not ':'.", hint);
         } else if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
