@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-28
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Go's and C's positional record literal, `Player{parts[0], s}`: "Expected ':' after field name in record initializer.", hint "write
+  `parts: value`"; it reads "a record literal's values need their field names.", hint "a record literal names each field: `Player {
+  name: parts[0], score: s }`" (the record's fields in order, with the values when their count matches; checked ahead of a model
+  tester's round 462; `tests/fx/diag/go_positional_record_fail`, `c_positional_record_fail`). `n = 3` and `"n": 3` keep their hints.
+- A `let` whose initializer already failed to parse no longer adds "cannot infer the type of 'x' from its initializer." with a `Real`
+  example.
+- Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-27`.
+
 ## 2026-12-04-27
 
 The front end, on `1.11-dev`; not a release. Messages only.

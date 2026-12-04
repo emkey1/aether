@@ -1,0 +1,2 @@
+a record literal's values need their field names.
+`Player { name: parts[0], score: parse_int(parts[1]) }`

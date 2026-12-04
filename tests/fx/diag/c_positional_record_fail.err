@@ -1,0 +1,2 @@
+a record literal's values need their field names.
+`Point { x: 1, y: 2 }`

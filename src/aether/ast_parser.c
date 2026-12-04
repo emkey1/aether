@@ -830,8 +830,14 @@ void aetherAstClearSemanticRegistries(void) {
 
 /* Emit a diagnostic for an AST-parser-detected error. Reuses the shared
  * diagnostics helpers (aetherInferDiagnosticCode / aetherReportGuideHelp). */
+/* Each parse error reported, so a later step can tell that one it depends on
+ * already failed (`let best = Player{a, b};`: the literal's error, then "cannot
+ * infer the type of 'best'" with a `Real` hint). */
+static int g_aetherAstErrorSerial = 0;
+
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
+    g_aetherAstErrorSerial++;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
     if (code) {
@@ -3073,18 +3079,99 @@ Token *copyNameToken(AetherParser *p) {
     return tok;
 }
 
+/* Go's and C's positional record literal, `Player{parts[0], s}`: the hint
+ * names the record's fields in order, with the values written when their count
+ * matches (a model tester's Go series, checked ahead of round 462). `open` is
+ * the `{` or `(`; `typeName` the word before it. False when the type is not a
+ * known record. */
+static bool aetherPositionalRecordHint(const char *typeName, const char *open, char *buf, size_t n) {
+    if (!typeName || !*typeName || !open) return false;
+    AST *rec = lookupType(typeName);
+    if (!rec) return false;
+    const char *fields[8];
+    int nf = 0;
+    bool ok = rec->type == AST_RECORD_TYPE;
+    for (int i = 0; ok && i < rec->child_count; i++) {
+        AST *decl = rec->children[i];
+        if (!decl || decl->type != AST_VAR_DECL || decl->child_count < 1 || !decl->children[0] ||
+            !decl->children[0]->token || !decl->children[0]->token->value) continue;
+        const char *fname = decl->children[0]->token->value;
+        if (strncmp(fname, "__", 2) == 0) continue;
+        if (nf == 8) { ok = false; break; }
+        fields[nf++] = fname;
+    }
+    if (!ok || nf == 0) { releaseTransientTypeNode(rec); return false; }
+    /* The values as written: split the text inside the braces at its
+     * top-level commas, on the same line. */
+    const char *vals[8];
+    int vlen[8], nv = 0, depth = 0;
+    const char *c = open + 1, *start = c;
+    bool closed = false;
+    char close = *open == '(' ? ')' : '}';
+    for (; *c && *c != '\n'; c++) {
+        if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; if (*c != '"') break; continue; }
+        if (*c == '(' || *c == '[' || *c == '{') depth++;
+        else if ((*c == ')' || *c == ']' || *c == '}') && depth > 0) depth--;
+        /* `n = 3`, `"n": 3`: named fields with a wrong mark, not positional
+         * values; those keep their own hints. */
+        else if (depth == 0 && (*c == ':' || (*c == '=' && c[1] != '=' && c > open + 1 &&
+                                              c[-1] != '=' && c[-1] != '<' && c[-1] != '>' && c[-1] != '!'))) {
+            releaseTransientTypeNode(rec);
+            return false;
+        }
+        else if (depth == 0 && (*c == ',' || *c == close)) {
+            const char *a = start, *b = c;
+            while (a < b && (*a == ' ' || *a == '\t')) a++;
+            while (b > a && (b[-1] == ' ' || b[-1] == '\t')) b--;
+            if (nv < 8 && b > a && b - a < 40) { vals[nv] = a; vlen[nv] = (int)(b - a); }
+            else nv = 99;
+            if (nv < 99) nv++;
+            start = c + 1;
+            if (*c == close) { closed = true; break; }
+        }
+    }
+    size_t used = (size_t)snprintf(buf, n, "a record literal names each field: `%s { ", typeName);
+    bool withValues = closed && nv == nf;
+    for (int i = 0; i < nf && used < n; i++)
+        used += withValues
+            ? (size_t)snprintf(buf + used, n - used, "%s%s: %.*s", i ? ", " : "", fields[i], vlen[i], vals[i])
+            : (size_t)snprintf(buf + used, n - used, "%s%s: ...", i ? ", " : "", fields[i]);
+    if (used < n) snprintf(buf + used, n - used, " }`.");
+    releaseTransientTypeNode(rec);
+    return used < n;
+}
+
+/* The record type name before a literal's `{` (the previous token), or "". */
+static void aetherRecordInitTypeName(const AetherParser *p, char *out, size_t n) {
+    out[0] = '\0';
+    if (p->prevStart && p->prevLength > 0 && p->prevLength < 60 && isupper((unsigned char)p->prevStart[0]))
+        snprintf(out, n, "%.*s", p->prevLength, p->prevStart);
+}
+
 /* Parse a record-literal initializer `{ field: value, ... }` (or the paren form
  * `( field: value, ... )`, which the rewriter treats identically) assuming the
  * opening delimiter is current. `closeTok` is the matching close token. Returns
  * AST_COMPOUND of AST_ASSIGN(left=AST_VARIABLE field, right=value,
  * token=TOKEN_ASSIGN ":"), mirroring rea's `new Class { ... }` field-init shape. */
 static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
+    char recTypeName[64];
+    aetherRecordInitTypeName(p, recTypeName, sizeof(recTypeName));
+    const char *openAt = p->current.start;
+    bool firstField = true;
     aetherAdvance(p); /* consume opening delimiter */
     AST *inits = newASTNode(AST_COMPOUND, NULL);
     while (p->current.type != closeTok && p->current.type != REA_TOKEN_EOF) {
+        char posHint[320];
         if (!aetherTokenIsIdentifierLike(&p->current)) {
             const char *at = p->current.start;
             const char *hint = NULL;
+            if (firstField && at && strncmp(at, "..", 2) != 0 && *at != '.' &&
+                aetherPositionalRecordHint(recTypeName, openAt, posHint, sizeof(posHint))) {
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                        "a record literal's values need their field names.", posHint);
+                p->hadError = true;
+                break;
+            }
             if (at && strncmp(at, "..", 2) == 0)
                 hint = "Aether has no `...` to copy a record's fields: write each field.";
             else if (at && *at == '"')
@@ -3102,6 +3189,15 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
         if (p->current.type != REA_TOKEN_COLON) {
             char hint[160];
             const char *fname = fieldTok->value ? fieldTok->value : "name";
+            /* `Player{parts[0], s}`: a value, not a field name. */
+            if (firstField && p->current.type != REA_TOKEN_COMMA && p->current.type != closeTok &&
+                aetherPositionalRecordHint(recTypeName, openAt, posHint, sizeof(posHint))) {
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                        "a record literal's values need their field names.", posHint);
+                p->hadError = true;
+                freeToken(fieldTok);
+                break;
+            }
             if (p->current.type == REA_TOKEN_COMMA || p->current.type == closeTok)
                 snprintf(hint, sizeof(hint), "write the field and its value: `%.50s: %.50s`.", fname, fname);
             else
@@ -3125,6 +3221,7 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
         setLeft(fieldAssign, fieldVar);
         setRight(fieldAssign, value);
         addChild(inits, fieldAssign);
+        firstField = false;
         if (p->current.type == REA_TOKEN_COMMA) {
             aetherAdvance(p);
             continue;
@@ -6321,6 +6418,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
     }
 
     AST *init = NULL;
+    int initErrSerial = g_aetherAstErrorSerial;
     if (p->current.type == REA_TOKEN_EQUAL) {
         ReaToken eq = p->current;
         aetherAdvance(p); /* consume '=' */
@@ -6756,6 +6854,14 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                     freeAST(init);
                     return NULL;
                 }
+            }
+            /* The initializer reported its own error: its type is not the
+             * problem. */
+            if (g_aetherAstErrorSerial != initErrSerial) {
+                p->hadError = true;
+                freeToken(nameTok);
+                freeAST(init);
+                return NULL;
             }
             snprintf(detail, sizeof(detail),
                      "cannot infer the type of '%s' from its initializer.", vn);
@@ -7344,6 +7450,7 @@ static bool aetherWordParenBlock(AetherParser *p) {
 /* D39: discarded values and juxtaposed expressions (src/aether/experiment.h). */
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
+    g_aetherAstErrorSerial++;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
                 line > 0 ? line : 1, code, detail);

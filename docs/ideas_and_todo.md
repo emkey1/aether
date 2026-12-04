@@ -7861,3 +7861,15 @@ On the dev build 2026-12-04-24. Line 2 mended as the build's own hint said: `typ
 ## The same tester's four hundred and sixty-first round — 2026-12-04
 
 On the dev build 2026-12-04-24. Line 3's `func` mended to `fn parse(line: string) -> (int, error) { n, err := strconv.Atoi(line); ... }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "missing operator or `=` between `n` and `,`?", the weak juxtaposition message. The tester's finding, checked ahead before this round: Go's `n, err := f(x)` (and Python's `a, b = f()`) never reaches the `:=` message, since the comma comes first. 2026-12-04-27 says "`n, err :=` is not Aether syntax.", hint "to take a tuple apart, write `let (n, err) = ...;`", and C's `let x = 1, y = 2;` gets "one `let` declares one name." The tuple return type `(int, error)` parses, as a tuple is a legal return type; `error` waits for the type check.
+
+## The same tester's four hundred and sixty-second round — 2026-12-04
+
+On the dev build 2026-12-04-27, round 461's file unchanged. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "`n, err :=` is not Aether syntax.", hint "to take a tuple apart, write `let (n, err) = ...;`": one call where 2026-12-04-24 needed two. The tester's note: the hint leads to a two-part tuple from `strconv.Atoi`, which the next message has to answer (2026-12-04-27 says "`strconv.Atoi` is not an Aether function:" with `parse_int`). No new finding.
+
+## The same tester's four hundred and sixty-third round — 2026-12-04
+
+On the dev build 2026-12-04-27. `n, err := strconv.Atoi(line)` made `let (n, err) = strconv.Atoi(line);`, as the hint said. The paste (SYN-001 for `return`, the destructuring "accepted silently") is not the build's: the tool's sandbox and binary give TUP-001 on line 3, "tuple destructuring target is not a known tuple-return function.", hint "`strconv.Atoi` is not an Aether function: convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`.", the 2026-12-04-27 message working as meant. Checked ahead: `return 0, err` gets "write `ret value;`", which does not say that several values go back as one tuple; 2026-12-04-29 says "`ret (0, err);`, in a function declared `-> (A, B)`".
+
+## The same tester's four hundred and sixty-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-27. `strconv.Atoi(line)` made `try_parse_int(line)` inside `let (n, err) = ...`, as round 463's real message offered. The pasted answer is the build's (checked in the tool's sandbox with its binary; the tester caught a one-word slip in a first copy and pasted again): SYN-001 on line 3, "'return' is not Aether syntax." The finding is the open owner decision on `nil`: `err` is now the Bool from `try_parse_int`, and `err != nil` on a Bool is always true, so Go's `if err != nil { ... }` takes the error path for every line, good or bad (checked: `let (n, err) = try_parse_int("x"); if err != nil { ... }` runs the branch, and so it does for `"12"`). Nothing reports it; it waits for the owner's call on comparing a scalar with `nil`.
