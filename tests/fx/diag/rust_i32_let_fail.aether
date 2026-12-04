@@ -1,0 +1,6 @@
+// Rust's `i32` in a `let`: no suggestion until now (a model tester's Rust
+// series, checked ahead of round 488).
+fn main() -> Void {
+    let total: i32 = 0;
+    fx { println(total); }
+}

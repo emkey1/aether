@@ -289,7 +289,22 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
             return buf;
         }
     }
+    /* Rust's `parts[0].to_string()` on a Text was told `int_to_text(n)` (a
+     * model tester's round 487), and its iterator calls had no hint. */
+    if (isText && strstr(" tostring to_string to_owned tostr to_str totext to_text as_str clone into ", key)) {
+        snprintf(buf, n, "it is a Text already: leave out `.%s()`", m);
+        return buf;
+    }
+    if (isArray && strstr(" collect to_vec into_iter iter clone ", key)) {
+        snprintf(buf, n, "leave out `.%s()`: a list is used as it is, `loop x in xs { ... }`, "
+                 "and `split(s, sep)` already gives a `Text[]`", m);
+        return buf;
+    }
+    if (isArray && strstr(" enumerate ", key))
+        return "loop over the positions: `loop i in 0..length(xs) { let x = xs[i]; ... }`";
     if (isText) {
+        if (strstr(" to_uppercase to_ascii_uppercase ", key)) return "write `upper(s)`";
+        if (strstr(" to_lowercase to_ascii_lowercase ", key)) return "write `lower(s)`";
         if (strstr(" startswith starts_with hasprefix ", key)) return "write `starts_with(s, p)`";
         if (strstr(" endswith ends_with hassuffix ", key)) return "write `ends_with(s, p)`";
         if (strstr(" lower tolower to_lower tolowercase lowercase downcase ", key)) return "write `lower(s)`";
@@ -635,9 +650,24 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                     if (path && *path) aetherDiagf("%s:%d: ", path, line);
                     aetherDiagf("[SCOPE-001] Aether method error: method '%s' is not defined on "
                                 "type '%s'.\n", member, typeName);
-                    aetherDiagf("hint: define `fn %s(...)` inside `type %s { ... }`, or fix the "
-                                "method name (methods do not capture outer locals -- METH-001).\n",
-                                member, typeName);
+                    /* Rust's Option on a record that may be nil (a model
+                     * tester's Rust series, checked ahead of round 488). */
+                    const AST *recv = node->child_count > 0 ? node->children[0] : NULL;
+                    const char *rn = (recv && recv->type == AST_VARIABLE && recv->token && recv->token->value &&
+                                      strlen(recv->token->value) < 40) ? recv->token->value : "x";
+                    if (strcmp(member, "is_none") == 0 || strcmp(member, "is_some") == 0) {
+                        aetherDiagf("hint: Aether has no Option: a record that may be unset is `nil`, "
+                                    "tested with `%s %s nil`.\n", rn, member[3] == 'n' ? "==" : "!=");
+                    } else if (strcmp(member, "unwrap") == 0 || strcmp(member, "expect") == 0 ||
+                               strcmp(member, "as_ref") == 0 || strcmp(member, "as_mut") == 0 ||
+                               strcmp(member, "unwrap_or") == 0) {
+                        aetherDiagf("hint: Aether has no Option: use `%s` itself, `%s.field`, once "
+                                    "`%s != nil` has been tested.\n", rn, rn, rn);
+                    } else {
+                        aetherDiagf("hint: define `fn %s(...)` inside `type %s { ... }`, or fix the "
+                                    "method name (methods do not capture outer locals -- METH-001).\n",
+                                    member, typeName);
+                    }
                     aetherReportGuideHelp("SCOPE-001");
                     errs++;
                 }

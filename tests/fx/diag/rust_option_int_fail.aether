@@ -1,0 +1,6 @@
+// Rust's `Option<i32>`: an Int is never nil, so the hint keeps a Bool beside
+// it (a model tester's Rust series, checked ahead of round 488).
+fn main() -> Void {
+    let best: Option<i32> = None;
+    fx { println("x"); }
+}

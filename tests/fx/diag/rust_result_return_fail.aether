@@ -1,0 +1,8 @@
+// Rust's `Result<i32, String>` as a return type (a model tester's Rust
+// series, checked ahead of round 488).
+fn parse(t: Text) -> Result<i32, String> {
+    ret parse_int(t);
+}
+fn main() -> Void {
+    fx { println(parse("3")); }
+}

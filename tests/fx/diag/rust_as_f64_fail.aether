@@ -1,0 +1,7 @@
+// Rust's `total as f64`: "missing operator or `=` between `total` and `as`?"
+// until now (a model tester's Rust series, checked ahead of round 488).
+fn main() -> Void {
+    let total = 34;
+    let avg = total as f64 / 3.0;
+    fx { println(avg); }
+}

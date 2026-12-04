@@ -1,0 +1,8 @@
+// Rust's `best.unwrap()` in a `let` was "identifier 'Player.unwrap' not in
+// scope" (a model tester's Rust series, checked ahead of round 488).
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let best: Player = new Player { name: "ann", score: 12 };
+    let top = best.unwrap();
+    fx { println(top.name); }
+}

@@ -1,0 +1,7 @@
+// Rust's `Some(...)` (a model tester's Rust series, checked ahead of round
+// 488).
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let best = Some(new Player { name: "ann", score: 12 });
+    fx { println(best.name); }
+}

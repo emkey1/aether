@@ -1,0 +1,7 @@
+// Rust's `.to_string()` on a Text was told `int_to_text(n)` (a model
+// tester's round 487).
+fn main() -> Void {
+    let parts: Text[] = split("ann:12", ":");
+    let name = parts[0].to_string();
+    fx { println(name); }
+}

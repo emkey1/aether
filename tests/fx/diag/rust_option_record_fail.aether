@@ -1,0 +1,7 @@
+// Rust's `Option<Player>`: "missing operator or `=` between `Option` and
+// `<`?" until now (a model tester's Rust series, checked ahead of round 488).
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let mut top: Option<Player> = None;
+    fx { println("x"); }
+}

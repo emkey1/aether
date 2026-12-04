@@ -1,0 +1,3 @@
+`Option<Player>` is Rust's, and Aether has no Option type.
+a record may be `nil`: `let top: Player = nil;`, tested with `top != nil`.
+!missing operator

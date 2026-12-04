@@ -1,0 +1,3 @@
+method 'is_none' is not defined on type 'Player'
+Aether has no Option: a record that may be unset is `nil`, tested with `best == nil`.
+!define `fn is_none

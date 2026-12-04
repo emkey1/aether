@@ -1,0 +1,7 @@
+// Rust's Option methods on a record that may be nil (a model tester's Rust
+// series, checked ahead of round 488).
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let best: Player = nil;
+    if best.is_none() { fx { println("none"); } }
+}

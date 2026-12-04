@@ -1,0 +1,7 @@
+// Rust's `.split(':').collect()` and `to_uppercase()` (a model tester's Rust
+// series, checked ahead of round 488).
+fn main() -> Void {
+    let x = "ann:12";
+    let parts: Text[] = x.split(":").collect();
+    fx { println(parts[0]); }
+}

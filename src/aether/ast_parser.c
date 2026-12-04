@@ -6850,8 +6850,30 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                     snprintf(scopeDetail, sizeof(scopeDetail),
                              "identifier '%s' not in scope.", shown);
                     const char *nameHint = aetherUnknownIdentifierHint(shown);
+                    const char *dot = strchr(shown, '.');
                     if (nameHint) {
                         snprintf(unknownHint, sizeof(unknownHint), "%s", nameHint);
+                    } else if (dot && dot != shown && dot[1] && !strchr(dot + 1, '.') && dot - shown < 60) {
+                        /* `let v = best.unwrap();` was "identifier 'Player.unwrap'
+                         * not in scope", the method's inner name (a model
+                         * tester's Rust series, checked ahead of round 488). */
+                        const char *member = dot + 1;
+                        const AST *recv = init->child_count > 0 ? init->children[0] : NULL;
+                        const char *rn = (recv && recv->type == AST_VARIABLE && recv->token && recv->token->value &&
+                                          strlen(recv->token->value) < 40) ? recv->token->value : "x";
+                        snprintf(scopeDetail, sizeof(scopeDetail), "method '%.60s' is not defined on type '%.*s'.",
+                                 member, (int)(dot - shown), shown);
+                        if (strcmp(member, "is_none") == 0 || strcmp(member, "is_some") == 0)
+                            snprintf(unknownHint, sizeof(unknownHint), "Aether has no Option: a record that may be "
+                                     "unset is `nil`, tested with `%s %s nil`.", rn, member[3] == 'n' ? "==" : "!=");
+                        else if (strcmp(member, "unwrap") == 0 || strcmp(member, "expect") == 0 ||
+                                 strcmp(member, "as_ref") == 0 || strcmp(member, "as_mut") == 0 ||
+                                 strcmp(member, "unwrap_or") == 0)
+                            snprintf(unknownHint, sizeof(unknownHint), "Aether has no Option: use `%s` itself, "
+                                     "`%s.field`, once `%s != nil` has been tested.", rn, rn, rn);
+                        else
+                            snprintf(unknownHint, sizeof(unknownHint), "define `fn %.60s(...)` inside `type %.*s "
+                                     "{ ... }`, or fix the method name.", member, (int)(dot - shown), shown);
                     } else if (strcmp(shown, callee) != 0) {
                         snprintf(unknownHint, sizeof(unknownHint),
                                  "'%s' is an Aether builtin, but this build of the compiler "
@@ -7864,6 +7886,28 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                       "write `if c { ... }` around it.", 0);
     }
     if (aetherCurrentIsStatementWord(p)) return false;
+    /* Rust's `total as f64`, "missing operator or `=` between `total` and
+     * `as`?" until now (a model tester's Rust series, checked ahead of round
+     * 488). */
+    if (p->current.start && p->current.length == 2 && strncmp(p->current.start, "as", 2) == 0 &&
+        p->prevStart && p->prevLength > 0) {
+        ReaToken next = aetherPeekToken(p);
+        const char *to = (next.start && next.length > 0 && next.length < 20 && next.line == p->current.line)
+                             ? aetherForeignTypeWord(next.start, (int)next.length) : NULL;
+        const char *call = !to ? NULL : strcmp(to, "Real") == 0 ? "real" : strcmp(to, "Int") == 0 ? "int"
+                         : strcmp(to, "Bool") == 0 ? "bool" : NULL;
+        if (call) {
+            bool simple = p->prevLength < 40 && (isalnum((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_');
+            char hint[160];
+            if (simple)
+                snprintf(hint, sizeof(hint), "convert with a call: `%s(%.*s)`.", call, p->prevLength, p->prevStart);
+            else
+                snprintf(hint, sizeof(hint), "convert with a call around the value: `%s(...)`.", call);
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`as` is not Aether syntax.", hint);
+            p->hadError = true;
+            return true;
+        }
+    }
     /* Rust's macros, each "missing operator or `=` between `vec` and `!`?"
      * until now (a model tester's Rust series, round 486). */
     if (p->current.start && p->current.start[0] == '!' && p->current.start[1] != '=' &&
@@ -9215,6 +9259,74 @@ static bool aetherRejectForeignListType(AetherParser *p) {
     static const char *const names[] = {"List", "Array", "Vec", "Vector", "Seq", "Slice", "list", "array", NULL};
     const char *at = p->current.start;
     if (!at || p->forwardScan) return false;
+    /* Rust's `Option<Player>` and `Result<i32, String>`, "missing operator or
+     * `=` between `Option` and `<`?" or "unexpected token '<'" until now (a
+     * model tester's Rust series, checked ahead of round 488). */
+    if ((strncmp(at, "Option<", 7) == 0 || strncmp(at, "Result<", 7) == 0) && p->lexer.source) {
+        bool isResult = at[0] == 'R';
+        const char *in = at + 7;
+        while (*in == ' ' || *in == '\t') in++;
+        int inLen = 0;
+        while (inLen < 40 && (isalnum((unsigned char)in[inLen]) || in[inLen] == '_')) inLen++;
+        int depth = 0;
+        const char *close = NULL;
+        for (const char *c = at + 6; *c && *c != '\n' && c - at < 100; c++) {
+            if (*c == '<') depth++;
+            else if (*c == '>' && --depth == 0) { close = c; break; }
+        }
+        /* The name the type belongs to: `best: Option<...>`, after `let` or
+         * not; none for a return type. */
+        const char *b = at;
+        while (b > p->lexer.source && (b[-1] == ' ' || b[-1] == '\t')) b--;
+        char name[48] = "";
+        bool isLet = false;
+        if (b > p->lexer.source && b[-1] == ':') {
+            const char *ne = b - 1;
+            while (ne > p->lexer.source && (ne[-1] == ' ' || ne[-1] == '\t')) ne--;
+            const char *ns = ne;
+            while (ns > p->lexer.source && (isalnum((unsigned char)ns[-1]) || ns[-1] == '_')) ns--;
+            if (ne > ns && ne - ns < 40) {
+                snprintf(name, sizeof(name), "%.*s", (int)(ne - ns), ns);
+                const char *k = ns;
+                while (k > p->lexer.source && (k[-1] == ' ' || k[-1] == '\t')) k--;
+                if (k - p->lexer.source >= 3 && strncmp(k - 3, "let", 3) == 0) isLet = true;
+                else if (k - p->lexer.source >= 7 && strncmp(k - 7, "let mut", 7) == 0) isLet = true;
+            }
+        }
+        char detail[180], hint[360];
+        if (close)
+            snprintf(detail, sizeof(detail), "`%.*s` is Rust's, and Aether has no %s type.",
+                     (int)(close + 1 - at), at, isResult ? "Result" : "Option");
+        else
+            snprintf(detail, sizeof(detail), "`%s<...>` is Rust's, and Aether has no %s type.",
+                     isResult ? "Result" : "Option", isResult ? "Result" : "Option");
+        const char *scalar = inLen > 0 ? aetherForeignTypeWord(in, inLen) : NULL;
+        bool record = inLen > 0 && !scalar && isupper((unsigned char)in[0]);
+        const char *sc = scalar ? scalar : "Int";
+        const char *art = sc[0] == 'I' ? "an" : "a";
+        if (isResult || (!name[0] && !record)) {
+            snprintf(hint, sizeof(hint), "return a tuple whose Bool says it worked, `-> (%s, Bool)`, the way "
+                     "`try_parse_int(t)` gives `(Int, Bool)`.", record ? "Int" : sc);
+            if (record)
+                snprintf(hint, sizeof(hint), "return a tuple whose Bool says it worked, `-> (%.*s, Bool)`, the way "
+                         "`try_parse_int(t)` gives `(Int, Bool)`.", inLen, in);
+        } else if (record && isLet) {
+            snprintf(hint, sizeof(hint), "a record may be `nil`: `let %s: %.*s = nil;`, tested with `%s != nil`.",
+                     name, inLen, in, name);
+        } else if (record && name[0]) {
+            snprintf(hint, sizeof(hint), "a record may be `nil`: write `%s: %.*s` and pass `nil` for none, tested "
+                     "with `%s != nil`.", name, inLen, in, name);
+        } else if (record) {
+            snprintf(hint, sizeof(hint), "a record may be `nil`: return `%.*s`, with `nil` for none, tested with "
+                     "`!= nil`.", inLen, in);
+        } else {
+            snprintf(hint, sizeof(hint), "%s %s is never nil: keep a Bool beside it, `let found = false;`, and set "
+                     "it with the value.", art, sc);
+        }
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
     const char *inner = NULL;
     if (at[0] == '[' && at[1] == ']') {
         inner = at + 2;

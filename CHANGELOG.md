@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-38
+
+The front end, on `1.11-dev`; not a release. Messages only. A model tester's Rust series, round 487 and the lines checked ahead of
+it:
+
+- `"ann:12".to_string()` on a Text was told "write `int_to_text(n)` for an Int, `format_float(x, 2)` for a Real"; on a Text it says
+  "it is a Text already: leave out `.to_string()`" (`.to_owned()`, `.clone()`, `.as_str()` too;
+  `tests/fx/diag/rust_text_to_string_fail`). A list's `.collect()`, `.iter()` and `.to_vec()` are told to leave the call out, and
+  `.enumerate()` to loop over the positions; a Text's `to_uppercase()` and `to_lowercase()` are `upper(s)` and `lower(s)`
+  (`rust_collect_fail`).
+- Rust's `Option<Player>` and `Result<i32, String>` in a type were "missing operator or `=` between `Option` and `<`?" in a `let` and
+  "unexpected token '<'" in a return type; the message is "`Option<Player>` is Rust's, and Aether has no Option type.", and the
+  hint says a record may be `nil` (`let top: Player = nil;`, with the declared name), that an Int is never nil (keep a Bool beside
+  it), or for `Result` to return a tuple whose Bool says it worked (`rust_option_record_fail`, `rust_option_int_fail`,
+  `rust_result_return_fail`).
+- `Some(...)`, `Ok(...)` and `Err(...)` name Aether's own way (`rust_some_value_fail`); `.is_none()` and `.is_some()` on a record are
+  told `best == nil` and `best != nil`, and `.unwrap()` to use the record itself once tested, where the hint said to define the method
+  (`rust_option_methods_fail`). In a `let`, `best.unwrap()` was "identifier 'Player.unwrap' not in scope"; it is "method 'unwrap' is
+  not defined on type 'Player'." (`rust_unwrap_let_fail`).
+- Rust's `total as f64` was "missing operator or `=` between `total` and `as`?"; it is "`as` is not Aether syntax.", hint "convert
+  with a call: `real(total)`." (`int(...)` for an integer type; `rust_as_f64_fail`).
+- `let total: i32 = 0;` had no suggestion; Rust's and Go's number types (`i32`, `u8`, `usize`, `f64`, `int64`, `float64`, ...) get
+  "did you mean 'Int'?" or 'Real' (`rust_i32_let_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-37`.
+
 ## 2026-12-04-37
 
 The front end, on `1.11-dev`; not a release. Messages only.

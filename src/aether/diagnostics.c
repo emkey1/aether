@@ -466,6 +466,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "range", "Aether has no range(): write `loop i in 0..n { ... }` (n is excluded)." },
+    /* Rust's Option and Result values (a model tester's Rust series, checked
+     * ahead of round 488). */
+    { "Some", "Aether has no Option: write the value itself; a record that is not set is `nil`." },
+    { "Ok", "Aether has no Result: return a tuple whose Bool says it worked, `ret (v, true);`." },
+    { "Err", "Aether has no Result: return a tuple whose Bool says it worked, `ret (0, false);`." },
     /* Another language's to-string call (a model tester, 2026-12-02: a bare
      * SCOPE-001 with no hint). */
     { "to_string", "there is no to_string: write `int_to_text(n)` or `real_to_text(r)`, or "
