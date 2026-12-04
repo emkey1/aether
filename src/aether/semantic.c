@@ -4722,7 +4722,16 @@ static void aetherCheckCallNode(const AST *node,
     /* In a @pure function an effect is one fault, reported once as ANN-001:
      * not FX-001 too, whose `fx` repair is itself an ANN-001, and inside an
      * fx block not again per call (the block's ANN-001 names the first). */
-    if (isEffectful && fxDepth == 0 && !pureFnName) {
+    /* `let a: Text = read_line(); let b: Text = read_line();` is one fault on its
+     * line: the hint made the first message differ from the next, so the
+     * de-duplication of equal messages printed it twice (a model tester's three
+     * hundred and fifty-sixth round, 2026-12-04). */
+    static int lastFxLine = -1;
+    static char lastFxName[64];
+    bool sameFxAsLast = line == lastFxLine && strncmp(lastFxName, display, sizeof(lastFxName) - 1) == 0;
+    if (isEffectful && fxDepth == 0 && !pureFnName && !sameFxAsLast) {
+        lastFxLine = line;
+        snprintf(lastFxName, sizeof(lastFxName), "%s", display);
         /* A printing helper called inside `fx { show(); }` got the bare message, and a
          * model tester could not tell where the block goes (its two hundred and
          * sixth round, 2026-12-03). Once per program: the next ones are the same. */

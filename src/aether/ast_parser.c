@@ -2910,6 +2910,14 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                              : isAetherKeyword(&p->current, "in")
                                  ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
                              : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
+                             /* `println(" | count("GATTACA") = ", n)`: the Text ended
+                              * at the second `"` and a word follows straight after it
+                              * (Google's Carbon model, 2026-12-04). */
+                             : args->child_count > 0 && args->children[args->child_count - 1] &&
+                                       args->children[args->child_count - 1]->type == AST_STRING &&
+                                       p->current.start && p->current.start[-1] == '"'
+                                 ? "a Text ends at the next `\"`: write a `\"` inside it as `\\\"`, "
+                                   "for example `\"say \\\"hi\\\"\"`."
                                  : NULL);
         p->hadError = true;
     }
@@ -11188,7 +11196,7 @@ static AST *parseModuleMember(AetherParser *p) {
                 tokTextIs(&p->current, "pub") || tokTextIs(&p->current, "public")
                     ? "to share a function, write `export fn`."
                 : isAetherKeyword(&p->current, "let")
-                    ? "a module holds functions, types and consts, and no `let`: use `const`, or keep the value in a record that the main file makes and passes in."
+                    ? "a module holds functions, types and consts, and no `let`: a `const` holds one Int, Real, Text or Bool; for a list or a map, export a function that returns it, or keep the value in a record that the main file makes and passes in."
                     : "a module holds `fn`, `type` and `const`, each with `export` in front to share it.");
         p->hadError = true;
         return NULL;
@@ -12216,7 +12224,34 @@ static AST *parseAetherAstFile(const char *rawSource) {
              * (stmts), matching the rewriter's implicit-main wrapping. */
             stmtIsLet = isAetherKeyword(&p.current, "let");
             stmtLine = p.current.line;
+            char letName[128] = "";
+            if (stmtIsLet) {
+                ReaToken nt = aetherPeekToken(&p);
+                if (nt.type == REA_TOKEN_IDENTIFIER && nt.length > 0 && nt.length < (int)sizeof(letName))
+                    snprintf(letName, sizeof(letName), "%.*s", (int)nt.length, nt.start);
+            }
             decl = parseStatement(&p);
+            /* D114: a list or a map `let` in a module's file, outside its `mod`
+             * block, is never set: a function of the module that returned it
+             * gave an empty list with no message, and one that indexed it
+             * stopped the compiler with the uncoded "Undefined variable". An
+             * Int, Real, Text or Bool `let` there works and is left alone. */
+            const char *letType = decl && letName[0] && reaFrontendIsParsingLibraryFile()
+                                      ? bindingTableGet(p.bindings, letName, strlen(letName))
+                                      : NULL;
+            if (letType && (aetherTypeNameIsArray(letType) || aetherTypeNameIsMap(letType))) {
+                char detail[256], hint[256];
+                snprintf(detail, sizeof(detail),
+                         "the list or map '%s' is a `let` outside the module's `mod` block, where "
+                         "it is never set: the module's functions would see it empty.", letName);
+                snprintf(hint, sizeof(hint),
+                         "inside `mod`, export a function that returns it, `export fn all_%s() -> %s "
+                         "{ ret %s; }`, and call that.", letName, letType,
+                         aetherTypeNameIsMap(letType) ? "{...}" : "[...]");
+                reportAetherAstErrorWithCode(stmtLine, "SYN-001", detail, hint);
+                freeAST(decl);
+                decl = NULL;
+            }
         }
         if (!decl) {
             p.hadError = true;

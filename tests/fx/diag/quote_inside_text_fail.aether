@@ -1,0 +1,6 @@
+// A `"` inside a Text, not escaped: "expected ')'" had no hint (Google's Carbon model, 2026-12-04).
+fn main() -> Void {
+    let n: Int = 2;
+    fx { println("count("GATTACA") = ", n); }
+    ret;
+}

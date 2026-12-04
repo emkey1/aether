@@ -1,0 +1,15 @@
+// D111: an inferred `let` from a Real field or method of another file's record type was an
+// Int, 7 for 7.5.
+use "real_shop";
+fx {
+    let it: Item = mk();
+    let xs: Item[] = [it];
+    let m: Map[Text, Item] = {"k": it};
+    let a = it.price * 3;
+    let b = it.cost() * 3;
+    let c = xs[0].price * 3;
+    let d = m["k"].cost() * 3;
+    let e = get(it.prices, "a", 0.0) * 3;
+    let f = it.all()[1] * 3;
+    println(a, " ", b, " ", c, " ", d, " ", e, " ", f);
+}

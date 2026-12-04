@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-6
+
+The front end, rea and pscal-core, on `1.02-dev`; not a release. Programs that ran print otherwise (D111), and some that ran are refused
+(D112, D114): the owner's decisions of 2026-12-04.
+
+- D111: an inferred `let` from a field or a method of another file's record type has the declared type, as in one file: `let a = it.price * 3;`
+  with a Real `price` gave 7 for 7.5; so did `it.cost() * 3`, `xs[0].price * 3`, `m["k"].cost() * 3`, `get(it.prices, "a", 0.0) * 3` and
+  `it.all()[1] * 3` (`tests/fx/imports/imported_real_operand_pass`).
+- D112: a module written on one line exports its consts like any other: a program's own `const K` or `let K` next to it is NAME-001, as for a
+  module on several lines; it printed the program's value, or stopped at run time (`tests/fx/imports/one_line_module_const_fail`).
+- D114: a list or map `let` outside a module's `mod` block is SYN-001, with a hint that names an exported function returning it; it was never
+  set, so the module saw it empty or the compiler stopped with an uncoded "Undefined variable". An Int, Real, Text or Bool `let` there works
+  as before (`tests/fx/imports/list_above_mod_fail`, `scalar_above_mod_pass`).
+- SYN-001 "expected ')'" after a Text that a `"` inside it ended early says how to write a `"` in a Text (`tests/fx/diag/quote_inside_text_fail`).
+- Two programs by Google's Carbon model join `examples/showcase` (`aether_vm`, `aether_sam_linalg`), and every Carbon example starts with two
+  lines that say who wrote it.
+- SCOPE-001 "identifier 'x' not in scope" is printed once per name and line, also when another name came between; a record literal of a type
+  from a module that did not compile named `stops` twice (`tests/fx/imports/broken_module_names_once_fail`).
+- A loop over a name that is not in scope is SCOPE-001 "identifier 'Colours' not in scope", not TYPE-001 "cannot infer the type of the collection"
+  (`tests/fx/diag/loop_over_unknown_name_fail`).
+- SYN-001 for a `let` inside `mod` named `const`, which holds no list; its hint now names an exported function that returns the list
+  (`tests/fx/imports/module_let_fail`).
+- FX-001 for two calls of one builtin on a line printed twice, once with its hint (`tests/fx/diag/fx_twice_on_a_line_fail`).
+- The compiler's uncoded "Undefined variable" no longer prints the function's locals after it; that list was a debug print.
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-04-5`.
+
 ## 2026-12-04-5
 
 The front end and pscal-core, on `1.02-dev`; not a release. Messages only.

@@ -1,0 +1,1107 @@
+// Written by Google's Carbon model, a large language model, and shared by the Aether author;
+// kept as Carbon wrote it, apart from these two lines and the file name.
+// ============================================================================
+// AetherVM: Self-Hosted Pratt Compiler, Multi-Pass Optimizer & Stack Bytecode VM
+// ============================================================================
+// Showcase #4 for Aether (emkey1/aether):
+//   1. Lexer + Mutual-Recursive Pratt Precedence-Climbing Parser for MiniAether
+//      (variables, short-circuit `&&`/`||`, `== != < <= > >=`, `+ - * / %`,
+//      unary `-` / `!`, `let`, `if`/`else`, `while`, `return`, `//` comments).
+//   2. Multi-Pass Optimizing AST Transformer:
+//        * Constant Folding (`2 + 3 * 4 -> 14`, `!0 -> 1`, `--x -> x`)
+//        * Algebraic Peephole Identities (`x + 0 -> x`, `x * 1 -> x`,
+//          `x * 0 -> 0`, `x - x -> 0`, `x / 1 -> x`)
+//        * Dead-Branch & Post-Return Dead-Code Elimination (`if 0 { ... }`)
+//   3. Stack Bytecode Compiler (20 opcodes + jump backpatching) & Binary
+//      Bytecode Image Serializer (`MStream` byte-level pack + FNV-1a checksum)
+//   4. Parallel 3-Way Differential Equivalence Prover (`par`):
+//        * Proves `TreeEval(AST) == StackVM(UnoptBC) == StackVM(OptBC)` and
+//          `steps(OptBC) <= steps(UnoptBC)` across classic algorithms AND
+//          80 procedurally generated algebraic stress programs!
+// ============================================================================
+
+type AstArena {
+    kinds: Int[] = [];
+    ops: Text[] = [];
+    vals: Int[] = [];
+    names: Text[] = [];
+    lefts: Int[] = [];
+    rights: Int[] = [];
+    extras: Int[] = [];
+    blocks: Int[][] = [];
+
+    fn addNode(kind: Int, op: Text, val: Int, name: Text, left: Int, right: Int, extra: Int) -> Int {
+        let idx: Int = length(self.kinds);
+        self.kinds = self.kinds + [kind];
+        self.ops = self.ops + [op];
+        self.vals = self.vals + [val];
+        self.names = self.names + [name];
+        self.lefts = self.lefts + [left];
+        self.rights = self.rights + [right];
+        self.extras = self.extras + [extra];
+        ret idx;
+    }
+
+    fn addBlock(stmts: Int[]) -> Int {
+        let bIdx: Int = length(self.blocks);
+        self.blocks = self.blocks + [stmts];
+        ret self.addNode(14, "", 0, "", -1, -1, bIdx);
+    }
+}
+
+type ParserCursor {
+    tokens: Text[] = [];
+    pos: Int = 0;
+    ast: AstArena;
+
+    fn peek() -> Text {
+        if self.pos >= length(self.tokens) {
+            ret "";
+        }
+        ret self.tokens[self.pos];
+    }
+
+    fn advance() -> Text {
+        let cur: Text = self.peek();
+        if self.pos < length(self.tokens) {
+            self.pos = self.pos + 1;
+        }
+        ret cur;
+    }
+}
+
+type BytecodeChunk {
+    opcodes: Int[] = [];
+    operands: Int[] = [];
+    slotNames: Text[] = [];
+    slotMap: Map[Text, Int];
+
+    fn slotOf(varName: Text) -> Int {
+        let nextSlot: Int = 0;
+        if has(self.slotMap, varName) {
+            ret self.slotMap[varName];
+        }
+        nextSlot = length(self.slotNames);
+        self.slotNames = self.slotNames + [varName];
+        self.slotMap[varName] = nextSlot;
+        ret nextSlot;
+    }
+
+    fn emit(op: Int, arg: Int) -> Int {
+        let pc: Int = length(self.opcodes);
+        self.opcodes = self.opcodes + [op];
+        self.operands = self.operands + [arg];
+        ret pc;
+    }
+}
+
+type EvalState {
+    env: Map[Text, Int];
+    returned: Bool = false;
+    returnVal: Int = 0;
+}
+
+type VmOutcome {
+    returnVal: Int = 0;
+    stepsExecuted: Int = 0;
+}
+
+type FuzzStats {
+    workerLabel: Text = "";
+    programsTested: Int = 0;
+    equivalencesProven: Int = 0;
+    unoptStepsTotal: Int = 0;
+    optStepsTotal: Int = 0;
+    allOk: Bool = false;
+}
+
+// ============================================================================
+// Lexer & Operator Precedence Table
+// ============================================================================
+
+@pure
+fn isIdentChar(ch: Text) -> Bool {
+    ret is_alnum(ch) || ch == "_";
+}
+
+@pure
+fn lexMiniScript(src: Text) -> Text[] {
+    let toks: Text[] = [];
+    let n: Int = string_len(src);
+    let i: Int = 0;
+    let two: Text = "";
+    let one: Text = "";
+    let start: Int = 0;
+    let piece: Text = "";
+
+    loop i < n {
+        if is_space(src[i]) {
+            i = i + 1;
+            continue;
+        }
+        if i + 1 < n && src[i..i + 2] == "//" {
+            loop i < n && src[i] != "\n" {
+                i = i + 1;
+            }
+            continue;
+        }
+        if i + 1 < n {
+            two = src[i..i + 2];
+            if two == "||" || two == "&&" || two == "==" || two == "!=" || two == "<=" || two == ">=" {
+                toks = toks + [two];
+                i = i + 2;
+                continue;
+            }
+        }
+        one = src[i];
+        if contains("+-*/%<>!(){}=;", one) {
+            toks = toks + [one];
+            i = i + 1;
+            continue;
+        }
+        if is_digit(one) {
+            start = i;
+            loop i < n && is_digit(src[i]) {
+                i = i + 1;
+            }
+            piece = src[start..i];
+            toks = toks + [piece];
+            continue;
+        }
+        if is_alpha(one) || one == "_" {
+            start = i;
+            loop i < n && isIdentChar(src[i]) {
+                i = i + 1;
+            }
+            piece = src[start..i];
+            toks = toks + [piece];
+            continue;
+        }
+        i = i + 1;
+    }
+    ret toks;
+}
+
+@pure
+fn opPrecedence(tok: Text) -> Int {
+    if tok == "||" { ret 1; }
+    if tok == "&&" { ret 2; }
+    if tok == "==" || tok == "!=" { ret 3; }
+    if tok == "<" || tok == "<=" || tok == ">" || tok == ">=" { ret 4; }
+    if tok == "+" || tok == "-" { ret 5; }
+    if tok == "*" || tok == "/" || tok == "%" { ret 6; }
+    ret -1;
+}
+
+@pure
+fn evalBinaryOp(op: Text, a: Int, b: Int) -> Int {
+    if op == "+" { ret a + b; }
+    if op == "-" { ret a - b; }
+    if op == "*" { ret a * b; }
+    if op == "/" {
+        if b == 0 { ret 0; }
+        ret a div b;
+    }
+    if op == "%" {
+        if b == 0 { ret 0; }
+        ret a % b;
+    }
+    if op == "==" { ret if a == b { 1 } else { 0 }; }
+    if op == "!=" { ret if a != b { 1 } else { 0 }; }
+    if op == "<"  { ret if a < b  { 1 } else { 0 }; }
+    if op == "<=" { ret if a <= b { 1 } else { 0 }; }
+    if op == ">"  { ret if a > b  { 1 } else { 0 }; }
+    if op == ">=" { ret if a >= b { 1 } else { 0 }; }
+    if op == "&&" { ret if a != 0 && b != 0 { 1 } else { 0 }; }
+    if op == "||" { ret if a != 0 || b != 0 { 1 } else { 0 }; }
+    ret 0;
+}
+
+// ============================================================================
+// Mutual-Recursive Pratt Parser (`parseAtom` <-> `parseExpr`, `parseBlock` <-> `parseStmt`)
+// ============================================================================
+
+fn parseAtom(cur: ParserCursor) -> Int {
+    let t: Text = cur.peek();
+    let sub: Int = -1;
+    let op: Text = "";
+    let numVal: Int = 0;
+
+    if t == "(" {
+        cur.advance();
+        sub = parseExpr(cur, 1);
+        if cur.peek() == ")" {
+            cur.advance();
+        }
+        ret sub;
+    }
+    if t == "-" || t == "!" {
+        op = cur.advance();
+        sub = parseAtom(cur);
+        ret cur.ast.addNode(3, op, 0, "", sub, -1, -1);
+    }
+    if is_digit(t) {
+        cur.advance();
+        numVal = parse_int(t);
+        ret cur.ast.addNode(1, "", numVal, "", -1, -1, -1);
+    }
+    cur.advance();
+    ret cur.ast.addNode(2, "", 0, t, -1, -1, -1);
+}
+
+fn parseExpr(cur: ParserCursor, minPrec: Int) -> Int {
+    let lhs: Int = parseAtom(cur);
+    let op: Text = "";
+    let prec: Int = -1;
+    let rhs: Int = -1;
+
+    loop {
+        op = cur.peek();
+        prec = opPrecedence(op);
+        if prec < minPrec {
+            break;
+        }
+        cur.advance();
+        rhs = parseExpr(cur, prec + 1);
+        lhs = cur.ast.addNode(4, op, 0, "", lhs, rhs, -1);
+    }
+    ret lhs;
+}
+
+fn parseBlock(cur: ParserCursor) -> Int {
+    let stmts: Int[] = [];
+    let sId: Int = -1;
+    let nxt: Text = "";
+
+    if cur.peek() == "{" {
+        cur.advance();
+    }
+    loop {
+        nxt = cur.peek();
+        if nxt == "}" || nxt == "" {
+            break;
+        }
+        sId = parseStmt(cur);
+        stmts = stmts + [sId];
+    }
+    if cur.peek() == "}" {
+        cur.advance();
+    }
+    ret cur.ast.addBlock(stmts);
+}
+
+fn parseStmt(cur: ParserCursor) -> Int {
+    let t: Text = cur.peek();
+    let vName: Text = "";
+    let ex: Int = -1;
+    let cond: Int = -1;
+    let thenB: Int = -1;
+    let elseB: Int = -1;
+    let bodyB: Int = -1;
+
+    if t == "let" {
+        cur.advance();
+        vName = cur.advance();
+        if cur.peek() == "=" { cur.advance(); }
+        ex = parseExpr(cur, 1);
+        if cur.peek() == ";" { cur.advance(); }
+        ret cur.ast.addNode(10, "", 0, vName, ex, -1, -1);
+    }
+    if t == "if" {
+        cur.advance();
+        cond = parseExpr(cur, 1);
+        thenB = parseBlock(cur);
+        elseB = -1;
+        if cur.peek() == "else" {
+            cur.advance();
+            elseB = parseBlock(cur);
+        }
+        ret cur.ast.addNode(11, "", 0, "", cond, thenB, elseB);
+    }
+    if t == "while" {
+        cur.advance();
+        cond = parseExpr(cur, 1);
+        bodyB = parseBlock(cur);
+        ret cur.ast.addNode(12, "", 0, "", cond, bodyB, -1);
+    }
+    if t == "return" {
+        cur.advance();
+        ex = parseExpr(cur, 1);
+        if cur.peek() == ";" { cur.advance(); }
+        ret cur.ast.addNode(13, "", 0, "", ex, -1, -1);
+    }
+
+    vName = cur.advance();
+    if cur.peek() == "=" { cur.advance(); }
+    ex = parseExpr(cur, 1);
+    if cur.peek() == ";" { cur.advance(); }
+    ret cur.ast.addNode(10, "", 0, vName, ex, -1, -1);
+}
+
+fn parseMiniProgram(src: Text) -> (AstArena, Int) {
+    let arena: AstArena = new AstArena();
+    let cur: ParserCursor = new ParserCursor();
+    let topStmts: Int[] = [];
+    let sId: Int = -1;
+    let rootId: Int = -1;
+
+    cur.tokens = lexMiniScript(src);
+    cur.pos = 0;
+    cur.ast = arena;
+
+    loop cur.peek() != "" {
+        sId = parseStmt(cur);
+        topStmts = topStmts + [sId];
+    }
+    rootId = arena.addBlock(topStmts);
+    ret (arena, rootId);
+}
+
+// ============================================================================
+// Tier 1: Reference AST Tree-Walking Interpreter
+// ============================================================================
+
+fn evalAstExpr(ast: AstArena, idx: Int, st: EvalState) -> Int {
+    let k: Int = ast.kinds[idx];
+    let v: Int = 0;
+    let op: Text = "";
+    let lv: Int = 0;
+    let rv: Int = 0;
+
+    if k == 1 {
+        ret ast.vals[idx];
+    }
+    if k == 2 {
+        ret get(st.env, ast.names[idx], 0);
+    }
+    if k == 3 {
+        v = evalAstExpr(ast, ast.lefts[idx], st);
+        if ast.ops[idx] == "-" {
+            ret -v;
+        }
+        ret if v == 0 { 1 } else { 0 };
+    }
+    if k == 4 {
+        op = ast.ops[idx];
+        lv = evalAstExpr(ast, ast.lefts[idx], st);
+        if op == "&&" {
+            if lv == 0 { ret 0; }
+            rv = evalAstExpr(ast, ast.rights[idx], st);
+            ret if rv != 0 { 1 } else { 0 };
+        }
+        if op == "||" {
+            if lv != 0 { ret 1; }
+            rv = evalAstExpr(ast, ast.rights[idx], st);
+            ret if rv != 0 { 1 } else { 0 };
+        }
+        rv = evalAstExpr(ast, ast.rights[idx], st);
+        ret evalBinaryOp(op, lv, rv);
+    }
+    ret 0;
+}
+
+fn evalAstStmt(ast: AstArena, idx: Int, st: EvalState) -> Void {
+    let k: Int = 0;
+    let val: Int = 0;
+    let condVal: Int = 0;
+    let blk: Int[] = [];
+    let subId: Int = 0;
+
+    if idx < 0 || st.returned {
+        ret;
+    }
+    k = ast.kinds[idx];
+    if k == 10 {
+        val = evalAstExpr(ast, ast.lefts[idx], st);
+        st.env[ast.names[idx]] = val;
+        ret;
+    }
+    if k == 11 {
+        condVal = evalAstExpr(ast, ast.lefts[idx], st);
+        if condVal != 0 {
+            evalAstStmt(ast, ast.rights[idx], st);
+        } else if ast.extras[idx] != -1 {
+            evalAstStmt(ast, ast.extras[idx], st);
+        }
+        ret;
+    }
+    if k == 12 {
+        loop !st.returned {
+            condVal = evalAstExpr(ast, ast.lefts[idx], st);
+            if condVal == 0 {
+                break;
+            }
+            evalAstStmt(ast, ast.rights[idx], st);
+        }
+        ret;
+    }
+    if k == 13 {
+        st.returnVal = evalAstExpr(ast, ast.lefts[idx], st);
+        st.returned = true;
+        ret;
+    }
+    if k == 14 {
+        blk = ast.blocks[ast.extras[idx]];
+        loop i in 0..length(blk) {
+            subId = blk[i];
+            evalAstStmt(ast, subId, st);
+            if st.returned {
+                break;
+            }
+        }
+    }
+    ret;
+}
+
+fn runAstInterpreter(ast: AstArena, rootId: Int, xVal: Int, yVal: Int, zVal: Int) -> Int {
+    let st: EvalState = new EvalState();
+    st.env["x"] = xVal;
+    st.env["y"] = yVal;
+    st.env["z"] = zVal;
+    evalAstStmt(ast, rootId, st);
+    ret st.returnVal;
+}
+
+// ============================================================================
+// Multi-Pass Optimizing AST Transformer (Constant Folding + Peephole + DCE)
+// ============================================================================
+
+fn optimizeAstNode(ast: AstArena, idx: Int) -> Int {
+    let k: Int = 0;
+    let sub: Int = -1;
+    let op: Text = "";
+    let v: Int = 0;
+    let nv: Int = 0;
+    let l: Int = -1;
+    let r: Int = -1;
+    let lk: Int = 0;
+    let rk: Int = 0;
+    let c: Int = -1;
+    let tb: Int = -1;
+    let eb: Int = -1;
+    let emptyList: Int[] = [];
+    let origBlk: Int[] = [];
+    let optBlk: Int[] = [];
+    let os: Int = -1;
+
+    if idx < 0 {
+        ret -1;
+    }
+    k = ast.kinds[idx];
+    if k == 1 || k == 2 {
+        ret idx;
+    }
+    if k == 3 {
+        sub = optimizeAstNode(ast, ast.lefts[idx]);
+        op = ast.ops[idx];
+        if ast.kinds[sub] == 1 {
+            v = ast.vals[sub];
+            nv = if op == "-" { -v } else if v == 0 { 1 } else { 0 };
+            ret ast.addNode(1, "", nv, "", -1, -1, -1);
+        }
+        if op == "-" && ast.kinds[sub] == 3 && ast.ops[sub] == "-" {
+            ret ast.lefts[sub];
+        }
+        ret ast.addNode(3, op, 0, "", sub, -1, -1);
+    }
+    if k == 4 {
+        l = optimizeAstNode(ast, ast.lefts[idx]);
+        r = optimizeAstNode(ast, ast.rights[idx]);
+        op = ast.ops[idx];
+        lk = ast.kinds[l];
+        rk = ast.kinds[r];
+
+        if lk == 1 && rk == 1 {
+            nv = evalBinaryOp(op, ast.vals[l], ast.vals[r]);
+            ret ast.addNode(1, "", nv, "", -1, -1, -1);
+        }
+        if op == "+" && rk == 1 && ast.vals[r] == 0 { ret l; }
+        if op == "+" && lk == 1 && ast.vals[l] == 0 { ret r; }
+        if op == "-" && rk == 1 && ast.vals[r] == 0 { ret l; }
+        if op == "-" && lk == 2 && rk == 2 && ast.names[l] == ast.names[r] {
+            ret ast.addNode(1, "", 0, "", -1, -1, -1);
+        }
+        if op == "*" && rk == 1 && ast.vals[r] == 1 { ret l; }
+        if op == "*" && lk == 1 && ast.vals[l] == 1 { ret r; }
+        if op == "*" && ((rk == 1 && ast.vals[r] == 0) || (lk == 1 && ast.vals[l] == 0)) {
+            ret ast.addNode(1, "", 0, "", -1, -1, -1);
+        }
+        if op == "/" && rk == 1 && ast.vals[r] == 1 { ret l; }
+        ret ast.addNode(4, op, 0, "", l, r, -1);
+    }
+    if k == 10 {
+        l = optimizeAstNode(ast, ast.lefts[idx]);
+        ret ast.addNode(10, "", 0, ast.names[idx], l, -1, -1);
+    }
+    if k == 11 {
+        c = optimizeAstNode(ast, ast.lefts[idx]);
+        tb = optimizeAstNode(ast, ast.rights[idx]);
+        eb = optimizeAstNode(ast, ast.extras[idx]);
+        if ast.kinds[c] == 1 {
+            if ast.vals[c] != 0 {
+                ret tb;
+            }
+            if eb != -1 {
+                ret eb;
+            }
+            emptyList = [];
+            ret ast.addBlock(emptyList);
+        }
+        ret ast.addNode(11, "", 0, "", c, tb, eb);
+    }
+    if k == 12 {
+        c = optimizeAstNode(ast, ast.lefts[idx]);
+        if ast.kinds[c] == 1 && ast.vals[c] == 0 {
+            emptyList = [];
+            ret ast.addBlock(emptyList);
+        }
+        tb = optimizeAstNode(ast, ast.rights[idx]);
+        ret ast.addNode(12, "", 0, "", c, tb, -1);
+    }
+    if k == 13 {
+        l = optimizeAstNode(ast, ast.lefts[idx]);
+        ret ast.addNode(13, "", 0, "", l, -1, -1);
+    }
+    if k == 14 {
+        origBlk = ast.blocks[ast.extras[idx]];
+        optBlk = [];
+        loop i in 0..length(origBlk) {
+            os = optimizeAstNode(ast, origBlk[i]);
+            optBlk = optBlk + [os];
+            // Unreachable statement elimination after unconditional `return`
+            if ast.kinds[os] == 13 {
+                break;
+            }
+        }
+        ret ast.addBlock(optBlk);
+    }
+    ret idx;
+}
+
+// ============================================================================
+// Tier 2 & 3: Stack Bytecode Compiler, Binary Serializer & Virtual Machine
+// ============================================================================
+
+@pure
+fn binaryOpToOpcode(op: Text) -> Int {
+    if op == "+"  { ret 6; }
+    if op == "-"  { ret 7; }
+    if op == "*"  { ret 8; }
+    if op == "/"  { ret 9; }
+    if op == "%"  { ret 10; }
+    if op == "==" { ret 11; }
+    if op == "!=" { ret 12; }
+    if op == "<"  { ret 13; }
+    if op == "<=" { ret 14; }
+    if op == ">"  { ret 15; }
+    if op == ">=" { ret 16; }
+    ret 6;
+}
+
+@pure
+fn opcodeToBinaryOp(code: Int) -> Text {
+    if code == 6  { ret "+"; }
+    if code == 7  { ret "-"; }
+    if code == 8  { ret "*"; }
+    if code == 9  { ret "/"; }
+    if code == 10 { ret "%"; }
+    if code == 11 { ret "=="; }
+    if code == 12 { ret "!="; }
+    if code == 13 { ret "<"; }
+    if code == 14 { ret "<="; }
+    if code == 15 { ret ">"; }
+    if code == 16 { ret ">="; }
+    ret "+";
+}
+
+fn emitExprBytecode(ast: AstArena, idx: Int, bc: BytecodeChunk) -> Void {
+    let k: Int = ast.kinds[idx];
+    let slot: Int = 0;
+    let op: Text = "";
+    let jz1: Int = 0;
+    let jz2: Int = 0;
+    let jmpEnd: Int = 0;
+    let falsePc: Int = 0;
+    let jnz1: Int = 0;
+    let jnz2: Int = 0;
+    let truePc: Int = 0;
+
+    if k == 1 {
+        bc.emit(1, ast.vals[idx]);
+        ret;
+    }
+    if k == 2 {
+        slot = bc.slotOf(ast.names[idx]);
+        bc.emit(2, slot);
+        ret;
+    }
+    if k == 3 {
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        if ast.ops[idx] == "-" {
+            bc.emit(4, 0);
+        } else {
+            bc.emit(5, 0);
+        }
+        ret;
+    }
+    if k == 4 {
+        op = ast.ops[idx];
+        if op == "&&" {
+            emitExprBytecode(ast, ast.lefts[idx], bc);
+            jz1 = bc.emit(18, 0);
+            emitExprBytecode(ast, ast.rights[idx], bc);
+            jz2 = bc.emit(18, 0);
+            bc.emit(1, 1);
+            jmpEnd = bc.emit(17, 0);
+            falsePc = length(bc.opcodes);
+            bc.operands[jz1] = falsePc;
+            bc.operands[jz2] = falsePc;
+            bc.emit(1, 0);
+            bc.operands[jmpEnd] = length(bc.opcodes);
+            ret;
+        }
+        if op == "||" {
+            emitExprBytecode(ast, ast.lefts[idx], bc);
+            jnz1 = bc.emit(19, 0);
+            emitExprBytecode(ast, ast.rights[idx], bc);
+            jnz2 = bc.emit(19, 0);
+            bc.emit(1, 0);
+            jmpEnd = bc.emit(17, 0);
+            truePc = length(bc.opcodes);
+            bc.operands[jnz1] = truePc;
+            bc.operands[jnz2] = truePc;
+            bc.emit(1, 1);
+            bc.operands[jmpEnd] = length(bc.opcodes);
+            ret;
+        }
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        emitExprBytecode(ast, ast.rights[idx], bc);
+        bc.emit(binaryOpToOpcode(op), 0);
+    }
+    ret;
+}
+
+fn emitStmtBytecode(ast: AstArena, idx: Int, bc: BytecodeChunk) -> Void {
+    let k: Int = 0;
+    let slot: Int = 0;
+    let jzElse: Int = 0;
+    let jmpEnd: Int = 0;
+    let loopStart: Int = 0;
+    let jzExit: Int = 0;
+    let blk: Int[] = [];
+
+    if idx < 0 {
+        ret;
+    }
+    k = ast.kinds[idx];
+    if k == 10 {
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        slot = bc.slotOf(ast.names[idx]);
+        bc.emit(3, slot);
+        ret;
+    }
+    if k == 11 {
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        jzElse = bc.emit(18, 0);
+        emitStmtBytecode(ast, ast.rights[idx], bc);
+        if ast.extras[idx] != -1 {
+            jmpEnd = bc.emit(17, 0);
+            bc.operands[jzElse] = length(bc.opcodes);
+            emitStmtBytecode(ast, ast.extras[idx], bc);
+            bc.operands[jmpEnd] = length(bc.opcodes);
+        } else {
+            bc.operands[jzElse] = length(bc.opcodes);
+        }
+        ret;
+    }
+    if k == 12 {
+        loopStart = length(bc.opcodes);
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        jzExit = bc.emit(18, 0);
+        emitStmtBytecode(ast, ast.rights[idx], bc);
+        bc.emit(17, loopStart);
+        bc.operands[jzExit] = length(bc.opcodes);
+        ret;
+    }
+    if k == 13 {
+        emitExprBytecode(ast, ast.lefts[idx], bc);
+        bc.emit(20, 0);
+        ret;
+    }
+    if k == 14 {
+        blk = ast.blocks[ast.extras[idx]];
+        loop i in 0..length(blk) {
+            emitStmtBytecode(ast, blk[i], bc);
+        }
+    }
+    ret;
+}
+
+fn compileToBytecode(ast: AstArena, rootId: Int) -> BytecodeChunk {
+    let bc: BytecodeChunk = new BytecodeChunk();
+    bc.slotOf("x");
+    bc.slotOf("y");
+    bc.slotOf("z");
+    emitStmtBytecode(ast, rootId, bc);
+    bc.emit(1, 0);
+    bc.emit(20, 0);
+    ret bc;
+}
+
+// Serializes compiled bytecode into a binary MStream image ("AEBC" magic + 5-byte instructions)
+fn serializeBytecodeImage(bc: BytecodeChunk) -> (Int, Int) {
+    let ms: MStream = mstream_new();
+    let count: Int = length(bc.opcodes);
+    let op: Int = 0;
+    let arg: Int = 0;
+    let byteLen: Int = 0;
+    let fnvHash: Int = 2166136261;
+
+    mstream_write_text(ms, "AEBC");
+    loop i in 0..count {
+        op = bc.opcodes[i];
+        arg = bc.operands[i];
+        mstream_write_byte(ms, op & 0xFF);
+        mstream_write_byte(ms, arg & 0xFF);
+        mstream_write_byte(ms, (arg >> 8) & 0xFF);
+        mstream_write_byte(ms, (arg >> 16) & 0xFF);
+        mstream_write_byte(ms, (arg >> 24) & 0xFF);
+        fnvHash = ((fnvHash ^ op) * 16777619) & 0x7FFFFFFF;
+        fnvHash = ((fnvHash ^ (arg & 0xFFFF)) * 16777619) & 0x7FFFFFFF;
+    }
+    byteLen = mstream_length(ms);
+    mstream_free(ms);
+    ret (byteLen, fnvHash);
+}
+
+fn executeStackVm(bc: BytecodeChunk, xVal: Int, yVal: Int, zVal: Int) -> VmOutcome {
+    let out: VmOutcome = new VmOutcome();
+    let numSlots: Int = max(3, length(bc.slotNames));
+    let locals: Int[] = [0; numSlots];
+    let stack: Int[] = [0; 256];
+    let sp: Int = 0;
+    let pc: Int = 0;
+    let steps: Int = 0;
+    let codeLen: Int = length(bc.opcodes);
+    let op: Int = 0;
+    let arg: Int = 0;
+    let a: Int = 0;
+    let b: Int = 0;
+
+    locals[0] = xVal;
+    locals[1] = yVal;
+    locals[2] = zVal;
+
+    loop pc < codeLen {
+        steps = steps + 1;
+        op = bc.opcodes[pc];
+        arg = bc.operands[pc];
+        pc = pc + 1;
+
+        if op == 1 {
+            stack[sp] = arg;
+            sp = sp + 1;
+        } else if op == 2 {
+            stack[sp] = locals[arg];
+            sp = sp + 1;
+        } else if op == 3 {
+            sp = sp - 1;
+            locals[arg] = stack[sp];
+        } else if op == 4 {
+            stack[sp - 1] = -stack[sp - 1];
+        } else if op == 5 {
+            stack[sp - 1] = if stack[sp - 1] == 0 { 1 } else { 0 };
+        } else if op >= 6 && op <= 16 {
+            sp = sp - 1;
+            b = stack[sp];
+            a = stack[sp - 1];
+            stack[sp - 1] = evalBinaryOp(opcodeToBinaryOp(op), a, b);
+        } else if op == 17 {
+            pc = arg;
+        } else if op == 18 {
+            sp = sp - 1;
+            if stack[sp] == 0 {
+                pc = arg;
+            }
+        } else if op == 19 {
+            sp = sp - 1;
+            if stack[sp] != 0 {
+                pc = arg;
+            }
+        } else if op == 20 {
+            sp = sp - 1;
+            out.returnVal = stack[sp];
+            out.stepsExecuted = steps;
+            ret out;
+        }
+    }
+
+    out.returnVal = 0;
+    out.stepsExecuted = steps;
+    ret out;
+}
+
+// ============================================================================
+// Procedural Program Generator & Parallel Differential Fuzz Workers (`par`)
+// ============================================================================
+
+fn buildRandomExprText(seedIn: Int, depth: Int) -> (Text, Int) {
+    let state: Int = (seedIn * 1103515245 + 12345) & 0x7FFFFFFF;
+    let pick: Int = state % 7;
+    let s1: Text = "";
+    let s2: Text = "";
+    let st1: Int = 0;
+    let st2: Int = 0;
+    let opPick: Int = 0;
+    let opStr: Text = "+";
+
+    if depth <= 0 {
+        if pick == 0 { ret ("x", state); }
+        if pick == 1 { ret ("y", state); }
+        if pick == 2 { ret ("z", state); }
+        if pick == 3 { ret ("(x * 1 + 0)", state); }
+        if pick == 4 { ret ("(y - y + 3)", state); }
+        ret (int_to_text(1 + (state % 12)), state);
+    }
+
+    let (leftText, nextState1) = buildRandomExprText(state, depth - 1);
+    s1 = leftText;
+    st1 = nextState1;
+
+    let (rightText, nextState2) = buildRandomExprText(st1, depth - 1);
+    s2 = rightText;
+    st2 = nextState2;
+
+    st2 = (st2 * 1103515245 + 12345) & 0x7FFFFFFF;
+    opPick = st2 % 5;
+    if opPick == 0 { opStr = "+"; }
+    else if opPick == 1 { opStr = "-"; }
+    else if opPick == 2 { opStr = "*"; }
+    else if opPick == 3 { opStr = "=="; }
+    else { opStr = "<"; }
+
+    ret ("(" + s1 + " " + opStr + " " + s2 + ")", st2);
+}
+
+fn verifySingleProgramEquivalence(src: Text, xVal: Int, yVal: Int, zVal: Int, stats: FuzzStats) -> Bool {
+    let arena: AstArena = new AstArena();
+    let cur: ParserCursor = new ParserCursor();
+    let topStmts: Int[] = [];
+    let sId: Int = -1;
+    let rootId: Int = -1;
+    let optRoot: Int = -1;
+    let unoptBc: BytecodeChunk = new BytecodeChunk();
+    let optBc: BytecodeChunk = new BytecodeChunk();
+    let astAns: Int = 0;
+    let uOut: VmOutcome = new VmOutcome();
+    let oOut: VmOutcome = new VmOutcome();
+
+    cur.tokens = lexMiniScript(src);
+    cur.pos = 0;
+    cur.ast = arena;
+    loop cur.peek() != "" {
+        sId = parseStmt(cur);
+        topStmts = topStmts + [sId];
+    }
+    rootId = arena.addBlock(topStmts);
+    optRoot = optimizeAstNode(arena, rootId);
+
+    unoptBc = compileToBytecode(arena, rootId);
+    optBc = compileToBytecode(arena, optRoot);
+
+    astAns = runAstInterpreter(arena, rootId, xVal, yVal, zVal);
+    uOut = executeStackVm(unoptBc, xVal, yVal, zVal);
+    oOut = executeStackVm(optBc, xVal, yVal, zVal);
+
+    stats.programsTested = stats.programsTested + 1;
+    stats.unoptStepsTotal = stats.unoptStepsTotal + uOut.stepsExecuted;
+    stats.optStepsTotal = stats.optStepsTotal + oOut.stepsExecuted;
+
+    if astAns == uOut.returnVal && astAns == oOut.returnVal && oOut.stepsExecuted <= uOut.stepsExecuted {
+        stats.equivalencesProven = stats.equivalencesProven + 1;
+        ret true;
+    }
+    ret false;
+}
+
+fn fuzzWorkerBranch(out: FuzzStats, label: Text, seedStart: Int, count: Int) -> Void {
+    let state: Int = seedStart;
+    let e1: Text = "";
+    let e2: Text = "";
+    let progSrc: Text = "";
+    let xv: Int = 0;
+    let yv: Int = 0;
+    let zv: Int = 0;
+    let okAll: Bool = true;
+    let oneOk: Bool = false;
+
+    out.workerLabel = label;
+
+    loop i in 0..count {
+        // Inline deterministic generator step via helper without nested `let`
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        xv = (state % 19) - 9;
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        yv = (state % 19) - 9;
+        state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+        zv = 1 + (state % 9);
+
+        e1 = "(x * 1 + 0) + (y - y) + (" + int_to_text(2 + (i % 5)) + " * " + int_to_text(3 + (i % 4)) + ")";
+        e2 = "(z * " + int_to_text(1 + (i % 3)) + ") - (0 * x) + ((x + y) * 1)";
+
+        progSrc = "let a = " + e1 + "; " +
+                  "let b = " + e2 + "; " +
+                  "let acc = 0 + (0 * z); " +
+                  "let k = 1; " +
+                  "while k <= 4 { " +
+                  "  if (k % 2) == 0 { acc = acc + (a * 1 + 0); } " +
+                  "  else { if 3 + 3 == 7 { acc = 99999; } else { acc = acc + b; } } " +
+                  "  k = k + (1 + 0); " +
+                  "} " +
+                  "return acc - (x - x); " +
+                  "acc = 1234567;";
+
+        oneOk = verifySingleProgramEquivalence(progSrc, xv, yv, zv, out);
+        if !oneOk {
+            okAll = false;
+        }
+    }
+
+    out.allOk = okAll && (out.equivalencesProven == count);
+    ret;
+}
+
+// ============================================================================
+// Curated TOON Benchmark Suite (Collatz, Euclidean GCD, Modular Pow, Fibonacci)
+// ============================================================================
+
+fn runCuratedBenchmarkSuite() -> Bool {
+    if !has_toon() {
+        ret true;
+    }
+
+    let suiteJson: Text = "{\"benchmarks\":[" +
+        "{\"name\":\"Collatz-Stopping-Time(27)\",\"x\":27,\"y\":99,\"z\":5,\"expect\":111," +
+        "\"code\":\"let steps = (0 * x) + (15 - 15); let cur = x * 1 + 0; while cur > 1 { if (cur % 2) == 0 { cur = (cur / 2) + (y - y); } else { if 2 + 2 == 5 { cur = 999999; } else { cur = 3 * cur + (1 * 1); } } steps = steps + (1 + 0); } return steps; steps = 999;\"}," +
+        "{\"name\":\"Euclidean-GCD(1071, 462)\",\"x\":1071,\"y\":462,\"z\":1,\"expect\":21," +
+        "\"code\":\"let a = x * 1; let b = y + 0; while b != 0 { let t = a % b; a = b * 1; b = t + (z - z); } return a;\"}," +
+        "{\"name\":\"Fast-ModExp(7^13 mod 10007)\",\"x\":7,\"y\":13,\"z\":10007,\"expect\":5546," +
+        "\"code\":\"let res = 1 * 1; let base = x % z; let exp = y + 0; while exp > 0 { if (exp % 2) == 1 { res = (res * base) % z; } base = (base * base) % z; exp = exp / 2; } return res + (0 * x);\"}," +
+        "{\"name\":\"Fibonacci-20th-Term\",\"x\":20,\"y\":0,\"z\":1,\"expect\":6765," +
+        "\"code\":\"let f0 = 0; let f1 = 1 * 1; let i = 2; while i <= x { let nxt = (f0 + f1) + (y * 0); f0 = f1; f1 = nxt; i = i + 1; } return f1;\"}" +
+        "]}";
+
+    let doc: ToonDoc = toon_parse(suiteJson);
+    let root: ToonNode = toon_root(doc);
+    let benches: ToonNode = toon_key(root, "benchmarks");
+    let count: Int = toon_len(benches);
+    let allPassed: Bool = true;
+
+    fx {
+        println("=== Stage 1: Curated Compiler & Optimizer Benchmark Suite ===");
+    }
+
+    loop i in 0..count {
+        let item: ToonNode = toon_at(benches, i);
+        let bName: Text = toon_get_text_or(item, "name", "");
+        let xv: Int = toon_get_int_or(item, "x", 0);
+        let yv: Int = toon_get_int_or(item, "y", 0);
+        let zv: Int = toon_get_int_or(item, "z", 0);
+        let expVal: Int = toon_get_int_or(item, "expect", 0);
+        let srcCode: Text = toon_get_text_or(item, "code", "");
+
+        let (arena, rootId) = parseMiniProgram(srcCode);
+        let optRoot: Int = optimizeAstNode(arena, rootId);
+        let unoptBc: BytecodeChunk = compileToBytecode(arena, rootId);
+        let optBc: BytecodeChunk = compileToBytecode(arena, optRoot);
+
+        let astAns: Int = runAstInterpreter(arena, rootId, xv, yv, zv);
+        let uRun: VmOutcome = executeStackVm(unoptBc, xv, yv, zv);
+        let oRun: VmOutcome = executeStackVm(optBc, xv, yv, zv);
+        let (imgBytes, imgHash) = serializeBytecodeImage(optBc);
+
+        let ok: Bool = (astAns == expVal) && (uRun.returnVal == expVal) && (oRun.returnVal == expVal);
+        if !ok {
+            allPassed = false;
+        }
+
+        let tag: Text = if ok { "AC" } else { "WA" };
+        fx {
+            println("  [", tag, "] ", bName, " => result=", oRun.returnVal);
+            println("       insns: ", length(unoptBc.opcodes), " -> ", length(optBc.opcodes),
+                    " | VM steps: ", uRun.stepsExecuted, " -> ", oRun.stepsExecuted,
+                    " | AEBC binary: ", imgBytes, " B (fnv=0x", imgHash, ")");
+        }
+
+        toon_free(item);
+    }
+
+    toon_free(benches);
+    toon_close(doc);
+    ret allPassed;
+}
+
+fn main() -> Int {
+    let t0: Int = 0;
+    let ver: Text = aether_version();
+
+    fx {
+        t0 = clock_ms();
+        println("=========================================================================");
+        println(" AetherVM - Self-Hosted Pratt Compiler, AST Optimizer & Stack Bytecode VM");
+        println(" Compiler: Aether ", ver);
+        println("=========================================================================");
+        println("");
+    }
+
+    let benchOk: Bool = runCuratedBenchmarkSuite();
+
+    //Also test recursive `buildRandomExprText` tuple-returning generator directly!
+    let (sampleExpr, nextSeed) = buildRandomExprText(1337, 3);
+    let sampleScript: Text = "let r = " + sampleExpr + "; return r + (0 * " + int_to_text(nextSeed % 7) + ");";
+    let soloStats: FuzzStats = new FuzzStats();
+    let sampleOk: Bool = verifySingleProgramEquivalence(sampleScript, 5, -3, 7, soloStats);
+
+    let w1: FuzzStats = new FuzzStats();
+    let w2: FuzzStats = new FuzzStats();
+
+    par {
+        fuzzWorkerBranch(w1, "Differential Fuzz Worker #1 (AST == UnoptVM == OptVM)", 10101, 40);
+        fuzzWorkerBranch(w2, "Differential Fuzz Worker #2 (AST == UnoptVM == OptVM)", 90909, 40);
+    }
+
+    let workers: FuzzStats[] = [w1, w2];
+    let fuzzOk: Bool = (all w in workers: w.allOk == true) && sampleOk;
+
+    let t1: Int = 0;
+    fx {
+        t1 = clock_ms();
+        let elapsed: Int = max(0, t1 - t0);
+        let totalProgs: Int = w1.programsTested + w2.programsTested + 1;
+        let totalEq: Int = w1.equivalencesProven + w2.equivalencesProven + (if sampleOk { 1 } else { 0 });
+        let totalUnoptSteps: Int = w1.unoptStepsTotal + w2.unoptStepsTotal + soloStats.unoptStepsTotal;
+        let totalOptSteps: Int = w1.optStepsTotal + w2.optStepsTotal + soloStats.optStepsTotal;
+        let stepSavingPct: Real = (totalUnoptSteps - totalOptSteps) * 100.0 / max(1, totalUnoptSteps);
+
+        println("");
+        println("=== Stage 2: Parallel 3-Way Differential Equivalence Fuzzing (par) ===");
+        loop w in workers {
+            let badge: Text = if w.allOk { "PASS" } else { "FAIL" };
+            println("  [", badge, "] ", w.workerLabel);
+            println("         proven=", w.equivalencesProven, "/", w.programsTested,
+                    " | unopt_steps=", w.unoptStepsTotal,
+                    " | opt_steps=", w.optStepsTotal);
+        }
+
+        println("");
+        println("Equivalence Summary: ", totalEq, "/", totalProgs,
+                " programs proven identical across AST, UnoptVM & OptVM.");
+        println("Optimizer Speedup  : ", stepSavingPct:0:2, "% dynamic VM instructions eliminated (",
+                elapsed, " ms total).");
+    }
+
+    if benchOk && fuzzOk {
+        ret 0;
+    }
+    ret 1;
+}

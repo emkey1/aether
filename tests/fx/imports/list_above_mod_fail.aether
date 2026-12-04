@@ -1,0 +1,3 @@
+// D114: a list `let` above a module's `mod` block was never set; `colours()` gave an empty list.
+use "list_above";
+fx { println(length(colours())); }

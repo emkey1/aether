@@ -1,1 +1,1 @@
-hint: a module holds functions, types and consts, and no `let`: use `const`
+hint: a module holds functions, types and consts, and no `let`: a `const` holds one Int, Real, Text or Bool; for a list or a map, export a function that returns it

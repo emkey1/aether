@@ -2882,6 +2882,12 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                          "Aether has no range(): write `loop %s in 0..n { ... }` (n is excluded).",
                          name);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
+            } else if (coll->type == AST_VARIABLE && collName && !p->forwardScan &&
+                       !bindingTableGet(p->bindings, collName, strlen(collName)) &&
+                       !aetherAstIsTopLevelUserFunction(collName)) {
+                /* A name that is not in scope at all: say so, not "infer". */
+                snprintf(detail, sizeof(detail), "identifier '%s' not in scope.", collName);
+                reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, NULL);
             } else {
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the collection in `loop %s in ...`.", name);

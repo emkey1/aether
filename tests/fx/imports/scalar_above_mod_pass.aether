@@ -1,0 +1,3 @@
+// D114 leaves an Int `let` above a module's `mod` block alone: it works.
+use "scalar_above";
+fx { println(count()); }

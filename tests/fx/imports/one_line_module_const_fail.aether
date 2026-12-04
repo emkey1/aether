@@ -1,0 +1,5 @@
+// D112: a program const named like a const that a module written on one line exports. It
+// printed the program's 2 with no word; on several lines it was NAME-001.
+use "one_line_lim";
+const K: Int = 2;
+fn main() -> Void { fx { println(K, " ", cap(1)); } ret; }

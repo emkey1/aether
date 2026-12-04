@@ -7389,3 +7389,131 @@ On `e08a2ca` (`2026-12-04-4`). A JSON Text read with the TOON functions. `toon_f
 ## The same tester's three hundred and forty-eighth round — 2026-12-04
 
 On `e08a2ca` (`2026-12-04-4`). A JSON list of objects read with the TOON functions and closed with `toon_close`: the pasted output is the build's. No finding.
+
+## The same tester's three hundred and forty-ninth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A module with an exported const list. Both pasted answers are made up: the build refuses the module as sent, `[SYN-001] a const holds one Int, Real, Text or Bool value: an array or a map cannot be a const.`, and with it every name of main (IMP-001, then SCOPE-001 for each). The pasted SCOPE-001 for the unexported function, with its "is not exported by 'hue'" hint, and the run of the second call did not come from this build. The build is right. The reply to the tester first said the round was right, before the source had been run here; round 351's request corrects it.
+
+## The same tester's three hundred and fiftieth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A clock with negative steps and whole days: the pasted output is the build's, and `2026-12-04-5` prints the same. No finding.
+
+## The same tester's three hundred and fifty-first round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Round 349 again, with the colour list as a `let` of the module's file above its `mod` block. Every refusal pasted is the build's, checked by running each form here; the last answer, the uncoded `Undefined variable 'Colours'.` with a list of the function's locals, is too (its line depends on where the accessor stood, which the paste does not show). The first refusal, TYPE-001 "cannot infer the type of the collection" for a name that is not in scope, is now SCOPE-001. Found with it, and the same on 1.01:
+
+- A `let` of a module's file outside its `mod` block is never set: a module function that returns it gives an empty list, with no message (`export fn colours() -> Text[] { ret Colours; }` prints `[]`), and one that indexes it stops the compiler with the uncoded `Undefined variable`. Refusing the file, or making the `let` work, changes what running programs do: owner decision, open.
+- The list of locals after that message is a debug print that was not behind the compiler's debug switch; it is in pscal-core's working copy for the next engine release.
+- SYN-001 for a `let` inside `mod` said "use `const`", which holds no list; the hint now names a function that returns the list. In the working copy too.
+
+What works today: `export fn colours() -> Text[] { ret ["red", "green", "blue", "gold"]; }`, and a loop straight over `colours()` from main.
+
+## The same tester's three hundred and fifty-second round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). The colour list returned by an exported function. The pasted output is made up: the source as sent prints `green blue gold red []`, which is right (the next colour after red, green, blue and gold, in that order); the paste has `green blue red gold [] `, two colours swapped and a space after the bracket. The build is right. No finding.
+
+## The same tester's three hundred and fifty-third round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). ROT13 with `index_of` written with its arguments swapped: both pasted blocks are the build's, and the tester said so instead of pasting the expected lines. With `index_of(ab, lower(ch))` the program prints `Uryyb, Jbeyq!`, `Aether 1.0` and `Mbë`. No finding.
+
+## The same tester's three hundred and fifty-fourth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Roman numerals both ways for ten numbers: the pasted block is the build's, byte for byte. No finding.
+
+## The same tester's three hundred and fifty-fifth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). A matrix type with a flat Real list, multiplied twice: the pasted block is the build's. `set`, which the source declared and did not call, writes through the field index as it should (checked here). No finding.
+
+## The same tester's three hundred and fifty-sixth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Three lines read with `read_line`. Both pasted answers are the build's. The first: `read_line` in a `let` outside `fx` is FX-001, right, but printed twice for one line, once with the hint and once without; once in `2026-12-04-6`. The second: the program waits until the tool kills it at 60 s. That is the tool, not the language: the build given no input (`< /dev/null`) reads empty lines and prints `hello  age next year [not a number: ] sum [] sum 0`, and with three lines prints `hello Ann age next year 41 sum [x] sum 7`. The tool's runner keeps the program's standard input open and has no way to give it input; changing that is for the owner.
+
+## The same tester's three hundred and fifty-seventh round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Fibonacci by a loop and by recursion with a map memo. Both pasted answers are the build's: ARR-001 for a map parameter written and not returned, and, with the map returned and threaded, six agreeing lines and then AETH-RUNTIME-INT-OVERFLOW for the 93rd. No finding.
+
+## The same tester's three hundred and fifty-eighth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). An inventory record with two map fields, changed by a module's functions: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and fifty-ninth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). A binary search and a lower bound, also on an empty list: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and sixtieth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). The forms of `2026-12-04-3` and `-4` together: a write two levels deep through map fields of imported types, a method on a method's result, a loop over `keys` of a nested field, `length` and `in` on a map field, and an untyped `let` through two maps. The pasted block is the build's. No finding.
+
+## The same tester's three hundred and sixty-first round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Records of an imported type read out of a map field, each written in its own `par` branch through an imported function: the pasted line is the build's, and 30 runs here print the same; with one record in both branches, on purpose, the pasted PAR-001 is the build's. No finding.
+
+## The same tester's three hundred and sixty-second round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Three files: points, a route of points with a map of named places. Both pasted answers are the build's: NAME-001 for a method named `length`, with the module's failure reported through IMP-001 and SCOPE-001 in main, and, renamed to `length_of`, the right values (`11.00 work cafe 5.00` and the four points). One fault of the messages: `stops` was reported twice on one line, with `named` between; once in `2026-12-04-6` (rea).
+
+## The same tester's three hundred and sixty-third round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Money with thousands separators and two decimals, negative values included: the pasted block is the build's; `format_float(0.005, 2)` gives `0.01`, as Python's `format` does. No finding.
+
+## The same tester's three hundred and sixty-fourth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). A queue type and a printer simulation with a tuple result: the pasted line is the build's, and so are the two refusals it quotes (TUP-001 for a tuple list as a parameter type, TUP-001 for taking apart a tuple held in a variable), word for word. No finding.
+
+## The same tester's three hundred and sixty-fifth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Dijkstra over maps. The pasted block is made up: the source as sent prints `e 5` (e is reached through d), `farthest b 10` (b at 10 is the farthest) and `path a >b ` (the program prints a space before each `>`); the paste has `e inf`, `farthest e 5` and `path a>c>d>e `, which is neither the program nor its own first lines. The build is right. No finding.
+
+## The same tester's three hundred and sixty-sixth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Round 365 run again: the new copy is the build's. Round 366, the same with a node no edge reaches and the path joined: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and sixty-seventh round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Balanced brackets with a Text as the stack: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and sixty-eighth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Game of Life, a glider on a 6 by 6 grid. Generation 0 and the counts are the build's; the pasted generation 4 is not. The source as sent prints the glider moved one cell down and right (`......`, `..#...`, `...#..`, `.###..`), which a separate computation here also gives; the paste has a different shape. The build is right. No finding.
+
+## The same tester's three hundred and sixty-ninth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Round 368's glider printed at every generation. The source block was left out; round 368's program printing all five grids gives the pasted block byte for byte, and the tester found its own hand count wrong from generation 1 on. No finding.
+
+## The same tester's three hundred and seventieth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Word wrap at widths 10 and 25. The pasted block did not come from the source as sent: the build refuses it with FX-001, `println` in main outside an `fx` block. With main's loop inside `fx { ... }` the build prints the pasted eleven lines. The build is right. No finding.
+
+## The same tester's three hundred and seventy-first round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Round 370's source run again: the pasted FX-001 is the build's. Round 371, run-length coding both ways, with "ééé": the pasted block is the build's. No finding.
+
+## The same tester's three hundred and seventy-second round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Grades over two files, maps read straight from calls' results. Both pasted answers are the build's: TYPE-001 for `sorted(cur + [g.student])` (an array `+` is a whole value of a `let`, an assignment or a `ret`), and, with it bound first, the three lines; the tester's own sums were wrong and it said so. No finding. A possible later relief, not a fault: an array `+` as an argument (`sorted(a + [x])`) could get a hidden temp, as a slice does; today's refusal names the fix.
+
+## The same tester's three hundred and seventy-third round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). An LRU cache of capacity 3. The answer left out the source and the expectations it refers to, so the paste cannot be checked against a run of the tester's program. The six pasted lines are the right ones, and a program written here for the same task prints them on this build. No finding.
+
+## The same tester's three hundred and seventy-fourth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Round 373's LRU cache with its source this time, the key order after every step: the pasted block is the build's. No finding.
+
+## The tester's tool closes a program's input — 2026-12-04
+
+The owner said yes (2026-12-04) to the runner closing the program's standard input. The tool's runner now ends it right after starting the program, so `read_line` and `read_all_stdin` see the end of input at once (an empty Text) instead of waiting for the 60 s limit, as in the three hundred and fifty-sixth round. Changed in the tool's own copy on the tester's machine, with a backup beside it; checked on the live endpoint (`read_line` gives `[] len 0` at once). Not part of this repository.
+
+Found while writing the D114 fixtures, open: in a module's file, `let Count: Int = 4;` above `mod` and `export fn count() -> Int { ret Count; }` inside it (names that differ only by case) make `count()` give `nil`, with no message. One more form of the open item on names that differ only by case.
+
+## The same tester's three hundred and seventy-fifth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`), through the tool that now closes the program's input. Round 356's program with the reads inside `fx`: the pasted line is the build's given no input, and it came back at once. No finding.
+
+## The same tester's three hundred and seventy-sixth round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). Untyped `let`s from a Real field and a Real method of an imported record type: the pasted `7 6 7` is that build's, the D111 fault as the tester said. The build of `2026-12-04-6` prints `7.5 6.0 7.5` for the same source.
+
+## The same tester's three hundred and seventy-seventh round — 2026-12-04
+
+On `37cb22c` (`2026-12-04-5`). gcd and lcm with `@pre`, the lcm of 1 to 20, and a failed `@pre` on purpose: the pasted block is the build's, offset included. No finding.

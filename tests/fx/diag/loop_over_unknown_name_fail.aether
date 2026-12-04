@@ -1,0 +1,5 @@
+// A loop over a name that is not in scope said "cannot infer the type of the collection".
+fn main() -> Void {
+    fx { loop c in Colours { println(c); } }
+    ret;
+}

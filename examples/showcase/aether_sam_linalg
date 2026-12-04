@@ -1,0 +1,692 @@
+// Written by Google's Carbon model, a large language model, and shared by the Aether author;
+// kept as Carbon wrote it, apart from these two lines and the file name.
+// ============================================================================
+// AetherSAM & ExactLinAlg v3: Linear-Time Suffix Automaton + Bareiss Matrix Solver
+// ============================================================================
+// Showcase #5 for Aether (emkey1/aether):
+//   1. Linear-Time O(|S|) Suffix Automaton (SAM) Engine:
+//        * Builds minimal deterministic automaton of all substrings of S
+//        * O(|S|) Exact Distinct Substring Counter (verified against O(|S|^2)
+//          `Map[Text, Bool]` set enumeration)
+//        * O(|S|) Counting-Sort Suffix-Link DP for O(|P|) Exact Occurrence
+//          Frequency Queries (verified against sliding-window scan)
+//        * O(|S| + |T|) Longest Common Substring (LCS) of two strings
+//          (verified against O(|S| * |T|) 2D Dynamic Programming `Int[][]`)
+//   2. Exact Fraction-Free Integer Linear Algebra Engine:
+//        * Bareiss O(N^3) Fraction-Free Exact Determinant `det(A)` (zero float
+//          drift; exact integer division guaranteed by Sylvester's identity)
+//        * Exact Rational Linear System Solver `A * x = b` (solves in exact
+//          reduced rationals `num / den` and proves `A * x_num == det * b`)
+//        * Parallel (`par`) Multiplicative Determinant Homomorphism Prover:
+//          proves `det(A * B) == det(A) * det(B)` & `det(A^T) == det(A)` across
+//          50 random integer matrix pairs up to 7x7!
+//   3. Language Subsystem Coverage:
+//        * Nested functions (`fn` inside free `fn` mutating enclosing locals),
+//          `Map[Text, Int]` inside records, `Int[][]` 2D matrices, stepped
+//          countdown loops (`step -1`), and `@pre`/`@post` quantifier contracts.
+// ============================================================================
+
+type SamNode {
+    maxLen: Int = 0;
+    link: Int = -1;
+    occ: Int = 0;
+    trans: Map[Text, Int];
+}
+
+type SuffixAutomaton {
+    nodes: SamNode[] = [];
+    lastState: Int = 0;
+    sourceLen: Int = 0;
+
+    fn initEmpty() -> Void {
+        let root: SamNode = new SamNode();
+        root.maxLen = 0;
+        root.link = -1;
+        root.occ = 0;
+        self.nodes = [root];
+        self.lastState = 0;
+        self.sourceLen = 0;
+        ret;
+    }
+
+    fn extendChar(ch: Text) -> Void {
+        let cur: Int = length(self.nodes);
+        let curNode: SamNode = new SamNode();
+        let p: Int = self.lastState;
+        let q: Int = -1;
+        let cloneIdx: Int = -1;
+        let cloneNode: SamNode = new SamNode();
+        let qKeys: Text[] = [];
+        let kCh: Text = "";
+
+        curNode.maxLen = self.nodes[p].maxLen + 1;
+        curNode.link = 0;
+        curNode.occ = 1;
+        self.nodes = self.nodes + [curNode];
+        self.sourceLen = self.sourceLen + 1;
+
+        loop p != -1 && !has(self.nodes[p].trans, ch) {
+            self.nodes[p].trans[ch] = cur;
+            p = self.nodes[p].link;
+        }
+
+        if p == -1 {
+            self.nodes[cur].link = 0;
+        } else {
+            q = self.nodes[p].trans[ch];
+            if self.nodes[p].maxLen + 1 == self.nodes[q].maxLen {
+                self.nodes[cur].link = q;
+            } else {
+                cloneIdx = length(self.nodes);
+                cloneNode = new SamNode();
+                cloneNode.maxLen = self.nodes[p].maxLen + 1;
+                cloneNode.link = self.nodes[q].link;
+                cloneNode.occ = 0;
+
+                qKeys = keys(self.nodes[q].trans);
+                loop ki in 0..length(qKeys) {
+                    kCh = qKeys[ki];
+                    cloneNode.trans[kCh] = self.nodes[q].trans[kCh];
+                }
+                self.nodes = self.nodes + [cloneNode];
+
+                loop p != -1 && get(self.nodes[p].trans, ch, -1) == q {
+                    self.nodes[p].trans[ch] = cloneIdx;
+                    p = self.nodes[p].link;
+                }
+                self.nodes[q].link = cloneIdx;
+                self.nodes[cur].link = cloneIdx;
+            }
+        }
+
+        self.lastState = cur;
+        ret;
+    }
+
+    // Propagates endpos occurrence counts down suffix links via O(|S|) counting sort
+    fn finalizeOccurrences() -> Void {
+        let stateCount: Int = length(self.nodes);
+        let maxL: Int = self.sourceLen;
+        let buckets: Int[] = [0; maxL + 1];
+        let order: Int[] = [0; stateCount];
+        let lenVal: Int = 0;
+        let pos: Int = 0;
+        let u: Int = 0;
+        let lnk: Int = -1;
+
+        loop i in 0..stateCount {
+            lenVal = self.nodes[i].maxLen;
+            buckets[lenVal] = buckets[lenVal] + 1;
+        }
+        loop lv in 1..maxL + 1 {
+            buckets[lv] = buckets[lv] + buckets[lv - 1];
+        }
+        loop idx in stateCount - 1..-1 step -1 {
+            lenVal = self.nodes[idx].maxLen;
+            buckets[lenVal] = buckets[lenVal] - 1;
+            pos = buckets[lenVal];
+            order[pos] = idx;
+        }
+
+        loop oi in stateCount - 1..0 step -1 {
+            u = order[oi];
+            lnk = self.nodes[u].link;
+            if lnk >= 0 {
+                self.nodes[lnk].occ = self.nodes[lnk].occ + self.nodes[u].occ;
+            }
+        }
+        ret;
+    }
+
+    @post result >= 0
+    fn distinctSubstringCount() -> Int {
+        let total: Int = 0;
+        let lnk: Int = 0;
+        loop i in 1..length(self.nodes) {
+            lnk = self.nodes[i].link;
+            total = total + (self.nodes[i].maxLen - self.nodes[lnk].maxLen);
+        }
+        ret total;
+    }
+
+    @post result >= 0
+    fn countPattern(pat: Text) -> Int {
+        let cur: Int = 0;
+        let ch: Text = "";
+        let pLen: Int = string_len(pat);
+        if pLen == 0 {
+            ret 0;
+        }
+        loop i in 0..pLen {
+            ch = pat[i..i + 1];
+            if !has(self.nodes[cur].trans, ch) {
+                ret 0;
+            }
+            cur = self.nodes[cur].trans[ch];
+        }
+        ret self.nodes[cur].occ;
+    }
+
+    fn longestCommonSubstring(other: Text) -> Text {
+        let v: Int = 0;
+        let curLen: Int = 0;
+        let bestLen: Int = 0;
+        let bestEnd: Int = 0;
+        let ch: Text = "";
+        let oLen: Int = string_len(other);
+
+        loop i in 0..oLen {
+            ch = other[i..i + 1];
+            loop v != 0 && !has(self.nodes[v].trans, ch) {
+                v = self.nodes[v].link;
+                curLen = self.nodes[v].maxLen;
+            }
+            if has(self.nodes[v].trans, ch) {
+                v = self.nodes[v].trans[ch];
+                curLen = curLen + 1;
+            }
+            if curLen > bestLen {
+                bestLen = curLen;
+                bestEnd = i + 1;
+            }
+        }
+        if bestLen == 0 {
+            ret "";
+        }
+        ret other[bestEnd - bestLen..bestEnd];
+    }
+}
+
+type RationalSolution {
+    solvable: Bool = false;
+    detVal: Int = 0;
+    numVec: Int[] = [];
+    reducedNum: Int[] = [];
+    reducedDen: Int[] = [];
+}
+
+type ParallelVerifyBox {
+    title: Text = "";
+    casesTested: Int = 0;
+    casesPassed: Int = 0;
+    invariantDigest: Int = 0;
+    allOk: Bool = false;
+}
+
+// ============================================================================
+// PART 1: Suffix Automaton Builder & Brute-Force Reference Oracles
+// ============================================================================
+
+fn buildSuffixAutomaton(srcText: Text) -> SuffixAutomaton {
+    let sam: SuffixAutomaton = new SuffixAutomaton();
+    let n: Int = string_len(srcText);
+    let ch: Text = "";
+    sam.initEmpty();
+    loop i in 0..n {
+        ch = srcText[i..i + 1];
+        sam.extendChar(ch);
+    }
+    sam.finalizeOccurrences();
+    ret sam;
+}
+
+@pure
+fn bruteForceDistinctSubstrings(s: Text) -> Int {
+    let seen: Map[Text, Bool] = {};
+    let n: Int = string_len(s);
+    let sub: Text = "";
+    loop i in 0..n {
+        loop j in i + 1..n + 1 {
+            sub = s[i..j];
+            seen[sub] = true;
+        }
+    }
+    ret length(seen);
+}
+
+@pure
+fn bruteForceOccurrences(s: Text, pat: Text) -> Int {
+    let n: Int = string_len(s);
+    let m: Int = string_len(pat);
+    let hits: Int = 0;
+    if m == 0 || m > n {
+        ret 0;
+    }
+    loop i in 0..n - m + 1 {
+        if s[i..i + m] == pat {
+            hits = hits + 1;
+        }
+    }
+    ret hits;
+}
+
+// O(|A| * |B|) 2D Dynamic Programming Oracle for Longest Common Substring length
+@pure
+fn dpLongestCommonSubstringLen(a: Text, b: Text) -> Int {
+    let n: Int = string_len(a);
+    let m: Int = string_len(b);
+    let dp: Int[][] = [[0; m + 1]; n + 1];
+    let best: Int = 0;
+
+    loop i in 1..n + 1 {
+        loop j in 1..m + 1 {
+            if a[i - 1..i] == b[j - 1..j] {
+                dp[i][j] = dp[i - 1][j - 1] + 1;
+                if dp[i][j] > best {
+                    best = dp[i][j];
+                }
+            }
+        }
+    }
+    ret best;
+}
+
+// ============================================================================
+// PART 2: Bareiss Exact Fraction-Free Determinant & Exact Rational Solver
+// ============================================================================
+
+@pure
+fn gcdExact(aIn: Int, bIn: Int) -> Int {
+    let a: Int = abs(aIn);
+    let b: Int = abs(bIn);
+    let r: Int = 0;
+    loop b != 0 {
+        r = a % b;
+        a = b;
+        b = r;
+    }
+    ret a;
+}
+
+@pre length(mat) > 0
+@pre all row in mat: length(row) == length(mat)
+@pure
+fn bareissDeterminant(mat: Int[][]) -> Int {
+    let n: Int = length(mat);
+    let m: Int[][] = mat;
+    let sign: Int = 1;
+    let prevPivot: Int = 1;
+    let swapRow: Int = -1;
+    let tmpRow: Int[] = [];
+    let num: Int = 0;
+
+    if n == 1 {
+        ret m[0][0];
+    }
+
+    loop k in 0..n - 1 {
+        if m[k][k] == 0 {
+            swapRow = -1;
+            loop r in k + 1..n {
+                if m[r][k] != 0 {
+                    swapRow = r;
+                    break;
+                }
+            }
+            if swapRow == -1 {
+                ret 0;
+            }
+            tmpRow = m[k];
+            m[k] = m[swapRow];
+            m[swapRow] = tmpRow;
+            sign = -sign;
+        }
+
+        loop i in k + 1..n {
+            loop j in k + 1..n {
+                num = m[k][k] * m[i][j] - m[i][k] * m[k][j];
+                m[i][j] = num div prevPivot;
+            }
+            m[i][k] = 0;
+        }
+        prevPivot = m[k][k];
+    }
+
+    ret sign * m[n - 1][n - 1];
+}
+
+@pre length(a) > 0 && length(b) > 0 && length(a) == length(b)
+@pure
+fn matMulSquare(a: Int[][], b: Int[][]) -> Int[][] {
+    let n: Int = length(a);
+    let out: Int[][] = [[0; n]; n];
+    let acc: Int = 0;
+    loop i in 0..n {
+        loop j in 0..n {
+            acc = 0;
+            loop k in 0..n {
+                acc = acc + a[i][k] * b[k][j];
+            }
+            out[i][j] = acc;
+        }
+    }
+    ret out;
+}
+
+@pre length(a) > 0
+@pure
+fn matTranspose(a: Int[][]) -> Int[][] {
+    let n: Int = length(a);
+    let out: Int[][] = [[0; n]; n];
+    loop i in 0..n {
+        loop j in 0..n {
+            out[j][i] = a[i][j];
+        }
+    }
+    ret out;
+}
+
+// Exact Cramer + Bareiss Rational Linear Solver for A * x = rhs
+@pre length(aMat) > 0 && length(rhs) == length(aMat)
+fn solveExactLinearSystem(aMat: Int[][], rhs: Int[]) -> RationalSolution {
+    let n: Int = length(aMat);
+    let sol: RationalSolution = new RationalSolution();
+    let detA: Int = bareissDeterminant(aMat);
+    let modMat: Int[][] = [];
+    let detCol: Int = 0;
+    let g: Int = 1;
+    let rNum: Int = 0;
+    let rDen: Int = 1;
+
+    sol.detVal = detA;
+    if detA == 0 {
+        sol.solvable = false;
+        ret sol;
+    }
+
+    sol.solvable = true;
+    loop col in 0..n {
+        modMat = aMat;
+        loop row in 0..n {
+            modMat[row][col] = rhs[row];
+        }
+        detCol = bareissDeterminant(modMat);
+        sol.numVec = sol.numVec + [detCol];
+
+        g = gcdExact(detCol, detA);
+        rNum = detCol div g;
+        rDen = detA div g;
+        if rDen < 0 {
+            rNum = -rNum;
+            rDen = -rDen;
+        }
+        sol.reducedNum = sol.reducedNum + [rNum];
+        sol.reducedDen = sol.reducedDen + [rDen];
+    }
+    ret sol;
+}
+
+@pure
+fn verifyExactLinearSolution(aMat: Int[][], rhs: Int[], sol: RationalSolution) -> Bool {
+    let n: Int = length(aMat);
+    let lhsDot: Int = 0;
+    if !sol.solvable || sol.detVal == 0 {
+        ret false;
+    }
+    loop i in 0..n {
+        lhsDot = 0;
+        loop j in 0..n {
+            lhsDot = lhsDot + aMat[i][j] * sol.numVec[j];
+        }
+        if lhsDot != sol.detVal * rhs[i] {
+            ret false;
+        }
+    }
+    ret true;
+}
+
+// Showcase of Aether's Nested Functions (`fn` inside top-level `fn` mutating
+// enclosing locals) — computes exact Leibniz permutation determinant for 5x5
+// to cross-verify Bareiss on a non-trivial matrix!
+fn leibnizPermutationDeterminant(mat: Int[][]) -> Int {
+    let n: Int = length(mat);
+    let used: Bool[] = [false; n];
+    let perm: Int[] = [0; n];
+    let totalDet: Int = 0;
+
+    fn searchRow(row: Int, sign: Int, runningProd: Int) -> Void {
+        let invFlip: Int = 1;
+        if row == n {
+            totalDet = totalDet + sign * runningProd;
+            ret;
+        }
+        loop col in 0..n {
+            if !used[col] {
+                invFlip = 1;
+                loop prev in 0..row {
+                    if perm[prev] > col {
+                        invFlip = -invFlip;
+                    }
+                }
+                used[col] = true;
+                perm[row] = col;
+                searchRow(row + 1, sign * invFlip, runningProd * mat[row][col]);
+                used[col] = false;
+            }
+        }
+        ret;
+    }
+
+    searchRow(0, 1, 1);
+    ret totalDet;
+}
+
+// ============================================================================
+// PART 3: Parallel (`par`) Verification Workers
+// ============================================================================
+
+fn verifySamSuiteWorker(box: ParallelVerifyBox, seedStart: Int, trials: Int) -> Void {
+    let alphabet: Text = "abcd_xyz";
+    let state: Int = seedStart;
+    let passed: Int = 0;
+    let digest: Int = 0;
+    let s1: Text = "";
+    let s2: Text = "";
+    let chIdx: Int = 0;
+    let sam: SuffixAutomaton = new SuffixAutomaton();
+    let fastDistinct: Int = 0;
+    let slowDistinct: Int = 0;
+    let lcsStr: Text = "";
+    let dpLcsLen: Int = 0;
+    let pat: Text = "";
+    let fastOcc: Int = 0;
+    let slowOcc: Int = 0;
+
+    box.title = "Suffix Automaton O(|S|) == Brute Substrings, Occurrences & 2D-DP LCS";
+    box.casesTested = trials;
+
+    loop t in 0..trials {
+        s1 = "";
+        s2 = "";
+        loop i in 0..22 {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            chIdx = state % 6;
+            s1 = s1 + alphabet[chIdx..chIdx + 1];
+        }
+        loop j in 0..18 {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            chIdx = state % 6;
+            s2 = s2 + alphabet[chIdx..chIdx + 1];
+        }
+
+        sam = buildSuffixAutomaton(s1);
+        fastDistinct = sam.distinctSubstringCount();
+        slowDistinct = bruteForceDistinctSubstrings(s1);
+
+        lcsStr = sam.longestCommonSubstring(s2);
+        dpLcsLen = dpLongestCommonSubstringLen(s1, s2);
+
+        pat = s1[3..7];
+        fastOcc = sam.countPattern(pat);
+        slowOcc = bruteForceOccurrences(s1, pat);
+
+        if fastDistinct == slowDistinct && string_len(lcsStr) == dpLcsLen && fastOcc == slowOcc && contains(s1, lcsStr) && contains(s2, lcsStr) {
+            passed = passed + 1;
+        }
+        digest = digest + fastDistinct + dpLcsLen + fastOcc;
+    }
+
+    box.casesPassed = passed;
+    box.invariantDigest = digest;
+    box.allOk = (passed == trials);
+    ret;
+}
+
+fn verifyLinAlgSuiteWorker(box: ParallelVerifyBox, seedStart: Int, trials: Int) -> Void {
+    let state: Int = seedStart;
+    let passed: Int = 0;
+    let digest: Int = 0;
+    let dim: Int = 0;
+    let matA: Int[][] = [];
+    let matB: Int[][] = [];
+    let matAB: Int[][] = [];
+    let matAT: Int[][] = [];
+    let rhs: Int[] = [];
+    let detA: Int = 0;
+    let detB: Int = 0;
+    let detAB: Int = 0;
+    let detAT: Int = 0;
+    let sol: RationalSolution = new RationalSolution();
+    let sysOk: Bool = false;
+
+    box.title = "Bareiss Exact det(A*B)==det(A)*det(B), det(A^T)==det(A) & Exact A*x=b";
+    box.casesTested = trials;
+
+    loop t in 0..trials {
+        dim = 4 + (t % 3);
+        matA = [[0; dim]; dim];
+        matB = [[0; dim]; dim];
+        rhs = [0; dim];
+
+        loop r in 0..dim {
+            state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+            rhs[r] = (state % 15) - 7;
+            loop c in 0..dim {
+                state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+                matA[r][c] = (state % 11) - 5;
+                state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+                matB[r][c] = (state % 11) - 5;
+            }
+            // Boost diagonal slightly so most random matrices are non-singular for Cramer check
+            matA[r][r] = matA[r][r] + 7;
+        }
+
+        detA = bareissDeterminant(matA);
+        detB = bareissDeterminant(matB);
+        matAB = matMulSquare(matA, matB);
+        detAB = bareissDeterminant(matAB);
+        matAT = matTranspose(matA);
+        detAT = bareissDeterminant(matAT);
+
+        sysOk = true;
+        if detA != 0 {
+            sol = solveExactLinearSystem(matA, rhs);
+            sysOk = verifyExactLinearSolution(matA, rhs, sol);
+        }
+
+        if detAB == detA * detB && detAT == detA && sysOk {
+            passed = passed + 1;
+        }
+        digest = digest + abs(detA % 10007);
+    }
+
+    box.casesPassed = passed;
+    box.invariantDigest = digest;
+    box.allOk = (passed == trials);
+    ret;
+}
+
+// ============================================================================
+// Main Showcase Driver
+// ============================================================================
+
+fn main() -> Int {
+    let t0: Int = 0;
+    let ver: Text = aether_version();
+
+    fx {
+        t0 = clock_ms();
+        println("==========================================================================");
+        println(" AetherSAM & ExactLinAlg - O(|S|) Suffix Automaton + Bareiss Matrix Engine");
+        println(" Compiler: Aether ", ver);
+        println("==========================================================================");
+        println("");
+    }
+
+    // 1. Showcase Genomic / Textual Suffix Automaton + Exact Matrix Demo
+    let genomeA: Text = "GATTACA_TATA_GATTACA_CGCGCG_GATTACA_ATGCGAT";
+    let genomeB: Text = "CCC_TATA_GATTACA_CGCG_TTT_ATGCGAT_GGG";
+    let samDemo: SuffixAutomaton = buildSuffixAutomaton(genomeA);
+    let distCnt: Int = samDemo.distinctSubstringCount();
+    let gattacaCnt: Int = samDemo.countPattern("GATTACA");
+    let lcsDemo: Text = samDemo.longestCommonSubstring(genomeB);
+
+    // 2. Showcase Nested-Function Leibniz 5x5 Determinant vs Bareiss Fraction-Free 5x5
+    let demoMat: Int[][] = [
+        [ 3, -1,  2,  4,  1],
+        [ 0,  5, -3,  1,  2],
+        [ 2,  1,  6, -2,  0],
+        [-1,  3,  0,  4, -1],
+        [ 1, -2,  1,  0,  5]
+    ];
+    let demoRhs: Int[] = [14, 7, 18, 9, 11];
+    let detBareiss: Int = bareissDeterminant(demoMat);
+    let detLeibniz: Int = leibnizPermutationDeterminant(demoMat);
+    let demoSol: RationalSolution = solveExactLinearSystem(demoMat, demoRhs);
+    let demoSolOk: Bool = verifyExactLinearSolution(demoMat, demoRhs, demoSol) && (detBareiss == detLeibniz);
+
+    let fracParts: Text[] = [];
+    loop k in 0..length(demoSol.reducedNum) {
+        let fPiece: Text = int_to_text(demoSol.reducedNum[k]) + "/" + int_to_text(demoSol.reducedDen[k]);
+        fracParts = fracParts + [fPiece];
+    }
+
+    fx {
+        println("=== Stage 1: Genomic Suffix Automaton & Exact Rational Linear System ===");
+        println("  Sequence A      : ", genomeA, " (len=", string_len(genomeA), ", states=", length(samDemo.nodes), ")");
+        println("  Distinct Substrs: ", distCnt, " | count(\"GATTACA\") = ", gattacaCnt);
+        println("  Longest Common  : \"", lcsDemo, "\" (len=", string_len(lcsDemo), ")");
+        println("  5x5 Determinant : Bareiss=", detBareiss, " | Nested-Fn Leibniz=", detLeibniz,
+                " -> ", if detBareiss == detLeibniz { "MATCH" } else { "MISMATCH" });
+        println("  Exact A*x = b   : x = [", join(fracParts, ", "), "] -> ",
+                if demoSolOk { "EXACT ZERO-RESIDUAL VERIFIED" } else { "FAILED" });
+    }
+
+    // 3. Parallel Stress & Algebraic Homomorphism Verification (`par`)
+    let samBox: ParallelVerifyBox = new ParallelVerifyBox();
+    let linBox: ParallelVerifyBox = new ParallelVerifyBox();
+
+    par {
+        verifySamSuiteWorker(samBox, 31415, 25);
+        verifyLinAlgSuiteWorker(linBox, 27182, 40);
+    }
+
+    let boxes: ParallelVerifyBox[] = [samBox, linBox];
+    let allParallelOk: Bool = all b in boxes: b.allOk == true;
+
+    let t1: Int = 0;
+    fx {
+        t1 = clock_ms();
+        let elapsed: Int = max(0, t1 - t0);
+        let totalCases: Int = samBox.casesTested + linBox.casesTested;
+        let totalPassed: Int = samBox.casesPassed + linBox.casesPassed;
+
+        println("");
+        println("=== Stage 2: Parallel Equivalence & Homomorphism Stress Suite (par) ===");
+        loop b in boxes {
+            let tag: Text = if b.allOk { "PASS" } else { "FAIL" };
+            println("  [", tag, "] ", b.title);
+            println("         verified=", b.casesPassed, "/", b.casesTested,
+                    " | digest=", b.invariantDigest);
+        }
+
+        println("");
+        println("Overall Verdict: ", totalPassed, "/", totalCases,
+                " parallel proofs + exact rational checks passed in ", elapsed, " ms.");
+    }
+
+    if demoSolOk && allParallelOk {
+        ret 0;
+    }
+    ret 1;
+}

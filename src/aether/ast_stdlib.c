@@ -374,7 +374,7 @@ bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
         else if (strcmp(fn, "aether_map_keys") == 0 || strcmp(fn, "aether_map_values") == 0)
             setTypeAST(call, TYPE_ARRAY);
         else if (strcmp(fn, "aether_map_get_or") == 0 && call->child_count >= 1) {
-            char *mt = aetherLocalMapTypeNameOfExpr(p, call->children[0]);
+            char *mt = aetherMapTypeNameOfExpr(p, call->children[0]);
             char *vt = aetherMapValueTypeName(mt);
             setTypeAST(call, aetherVarTypeForTypeName(vt));
             if (call->child_count == 3) {
@@ -727,8 +727,8 @@ char *aetherMapTypeNameOfExpr(AetherParser *p, AST *base) {
     return NULL;
 }
 
-/* The same without what only a `use`d module declares: the type of a
- * `get(o.field, k, d)` stays what it was (the owner's decision). */
+/* The same without what only a `use`d module declares: the test of a chain
+ * that reads a map only another file types (aetherReadsImportedMap). */
 char *aetherLocalMapTypeNameOfExpr(AetherParser *p, AST *base) {
     char *t = aetherInferSliceBaseTypeName(p, base);
     if (t && aetherTypeNameIsMap(t)) return t;

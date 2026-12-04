@@ -1,0 +1,7 @@
+// A module that does not compile: each name of the record literal once per line (`stops` was
+// reported twice, with `named` between).
+use "broken_route_geo"; use "broken_route";
+fn main() -> Void {
+let r: Route = new Route { name: "walk", stops: [new Pt { x: 0.0, y: 0.0 }, new Pt { x: 3.0, y: 0.0 }, new Pt { x: 3.0, y: 4.0 }, new Pt { x: 7.0, y: 4.0 }], named: {"home": new Pt { x: 0.0, y: 0.0 }, "work": new Pt { x: 6.0, y: 8.0 }, "cafe": new Pt { x: 1.0, y: 1.0 }} };
+fx { println(format_float(r.length(), 2), " ", r.nearest(new Pt { x: 5.0, y: 7.0 }), " ", r.nearest(new Pt { x: 2.0, y: 2.0 }), " ", format_float(r.stops[2].dist(r.named["home"]), 2)); loop s in r.stops { print("(", s.x, ",", s.y, ") "); } println(""); }
+ret; }

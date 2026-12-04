@@ -1,0 +1,7 @@
+// Two calls of one effectful builtin on a line outside `fx`: FX-001 was printed twice,
+// once with its hint and once without.
+fn main() -> Void {
+    let a: Text = read_line(); let b: Text = read_line();
+    fx { println(a, b); }
+    ret;
+}

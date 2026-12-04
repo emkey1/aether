@@ -91,3 +91,25 @@ Pollard's rho), finds convex hulls and their widest points, and then runs a judg
 and a contestant that talk over a local TCP connection (127.0.0.1), each in its own
 `par` branch. It needs a build with networking for the last part and exits 1 when
 an answer is wrong.
+
+`aether_vm`, by the same model, is a small compiler written in Aether: a lexer, a
+Pratt parser for a little language with `let`, `if`, `while` and `return`, an
+optimizer (constant folding, identities such as `x + 0`, dead branches), a
+compiler to stack bytecode packed into a memory stream with a checksum, and a
+virtual machine that runs it. Its `par` branches check 81 programs, 80 of them
+made at random, three ways (the tree, the plain bytecode and the optimized
+bytecode) and count the instructions the optimizer saved. It exits 1 when two of
+the three disagree. Carbon wrote it in one go, and it ran on the first try.
+
+`aether_sam_linalg`, by the same model, builds a suffix automaton (distinct
+substrings, occurrence counts and the longest common substring, each checked
+against a slower method) and does exact integer linear algebra (Bareiss
+determinants and a solver with exact fractions); its `par` branches check
+`det(A * B) == det(A) * det(B)` and `det(Aᵀ) == det(A)` on 50 random pairs. It exits
+1 when a check fails. It took Carbon three tries with Aether's messages: the first
+put a plain `"` inside a Text (SYN-001), the second read one character as
+`text[i]` where an older Aether build stopped with an uncoded backend error, and
+the third, kept here, runs.
+
+Every file by Carbon starts with two comment lines that say so; the rest is as
+Carbon wrote it.

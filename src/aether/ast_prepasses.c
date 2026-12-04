@@ -2057,10 +2057,41 @@ static int copyNamedBindingType(AetherBindingTable *dst,
     return setAetherBindingType(dst, name, typeName);
 }
 
+static const char *skipCommentOrString(const char *c);
+
+/* A copy of a module's source with a line break after every `;` and `{` and
+ * before every `}` outside strings and comments, for the line-by-line scan
+ * below. A module written on one line, `mod m { export const K: Int = 7; ... }`,
+ * had no line that starts with `export`, so none of its consts or return types
+ * were read: a program's own `let K` or `const K` then met no NAME-001 (D112). */
+static char *aetherOneStatementPerLine(const char *source) {
+    size_t n = strlen(source);
+    char *out = (char *)malloc(n * 2 + 1);
+    size_t k = 0;
+    if (!out) return NULL;
+    for (const char *c = source; *c;) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            memcpy(out + k, c, (size_t)(next - c));
+            k += (size_t)(next - c);
+            c = next;
+            continue;
+        }
+        if (*c == '}') out[k++] = '\n';
+        out[k++] = *c;
+        if (*c == ';' || *c == '{') out[k++] = '\n';
+        c++;
+    }
+    out[k] = '\0';
+    return out;
+}
+
 static int collectImportedAetherBindings(AetherBindingTable *out,
                                          AetherFunctionTable *functions,
-                                         const char *source,
+                                         const char *rawSource,
                                          const char *modulePath) {
+    char *split = rawSource ? aetherOneStatementPerLine(rawSource) : NULL;
+    const char *source = split ? split : rawSource;
     AetherBindingTable local = {0};
     AetherFieldTable localFields = {0};
     char *moduleName = NULL;
@@ -2070,6 +2101,7 @@ static int collectImportedAetherBindings(AetherBindingTable *out,
 
     (void)modulePath;
     if (!out || !source) {
+        free(split);
         return 0;
     }
     moduleName = extractModuleName(source);
@@ -2106,6 +2138,7 @@ static int collectImportedAetherBindings(AetherBindingTable *out,
                         free(name);
                         free(moduleName);
                         freeAetherBindingTable(&local);
+                        free(split);
                         return 0;
                     }
                     free(name);
@@ -2129,6 +2162,7 @@ static int collectImportedAetherBindings(AetherBindingTable *out,
     free(moduleName);
     freeAetherBindingTable(&local);
     freeAetherFieldTable(&localFields);
+    free(split);
     return 1;
 }
 

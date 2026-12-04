@@ -266,11 +266,8 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
              strcmp(init->token->value, "aether_map_get_or") == 0 ||
              strcmp(init->token->value, "aether_map_values") == 0) &&
             !aetherAstIsTopLevelUserFunction(init->token->value)) {
-            /* `m[k]` of an imported record's field never ran before its type
-             * could be named, so it has no older meaning to keep. */
-            char *mt = strcmp(init->token->value, "aether_map_get") == 0
-                           ? aetherMapTypeNameOfExpr(p, init->children[0])
-                           : aetherLocalMapTypeNameOfExpr(p, init->children[0]);
+            /* A map in a field of an imported record's type is named too (D111). */
+            char *mt = aetherMapTypeNameOfExpr(p, init->children[0]);
             char *vt = aetherMapValueTypeName(mt);
             free(mt);
             if (vt && strcmp(init->token->value, "aether_map_values") == 0) {
@@ -440,8 +437,9 @@ static const char *aetherFieldTypeName(const AetherParser *p, const char *recTyp
 }
 
 /* The same of a field of a type from a `use`d module ("use:Type.field"), which
- * a collection to loop over or to slice may be. Not for an operand of an
- * inferred `let`: it keeps its default type there (the owner's decision). */
+ * a collection to loop over or to slice may be, and since D111 an operand of an
+ * inferred `let` too: `let a = it.price * 3;` with a Real `price` from another
+ * file was an Int, 7 for 7.5. */
 static PSCAL_THREAD_LOCAL int g_importedFields = 0;
 
 static const char *aetherImportedFieldTypeName(const AetherParser *p, const char *recType,
@@ -641,7 +639,9 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
  * truncated 7.5 to 7. Used for operands only, so an inferred `let c = s[0];`
  * or `let x = o.f;` keeps what inferLetTypeName says. */
 char *aetherLetOperandTypeName(AetherParser *p, AST *e) {
-    char *t = aetherInferSliceBaseTypeName(p, e);
+    /* D111: a field or a method of a type from a `use`d module has its declared
+     * type here too, as in one file. */
+    char *t = aetherCollectionTypeName(p, e);
     if (t || !e || e->type != AST_ARRAY_ACCESS || !e->left || e->child_count > 1) return t;
     char *base = aetherLetOperandTypeName(p, e->left);
     if (base && (strcmp(base, "Text") == 0 || strcmp(base, "str") == 0)) return base;
