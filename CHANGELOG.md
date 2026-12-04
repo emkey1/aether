@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-33
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A positional record literal, `Player{parts[0], s}`, for a record declared with its names and types the wrong way round, `type
+  Player { string: name; int: score }`: the hint wrote `Player { string: parts[0], int: s }`, a right literal for a wrong record;
+  when every field's name is a type word and every type a lowercase word that is not one, it goes on "But `Player`'s fields are
+  named after types: its declaration has names and types the wrong way round, `type Player { name: Text; score: Int; }`." (a model
+  tester's round 475; `tests/fx/diag/go_swapped_record_literal_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-32`.
+
 ## 2026-12-04-32
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,2 @@
+a record literal's values need their field names.
+its declaration has names and types the wrong way round, `type Player { name: Text; score: Int; }`

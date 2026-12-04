@@ -3079,16 +3079,20 @@ Token *copyNameToken(AetherParser *p) {
     return tok;
 }
 
+static const char *aetherForeignTypeWord(const char *w, int len);
+
 /* Go's and C's positional record literal, `Player{parts[0], s}`: the hint
  * names the record's fields in order, with the values written when their count
  * matches (a model tester's Go series, checked ahead of round 462). `open` is
  * the `{` or `(`; `typeName` the word before it. False when the type is not a
  * known record. */
+
 static bool aetherPositionalRecordHint(const char *typeName, const char *open, char *buf, size_t n) {
     if (!typeName || !*typeName || !open) return false;
     AST *rec = lookupType(typeName);
     if (!rec) return false;
     const char *fields[8];
+    const char *ftypes[8];
     int nf = 0;
     bool ok = rec->type == AST_RECORD_TYPE;
     for (int i = 0; ok && i < rec->child_count; i++) {
@@ -3098,8 +3102,18 @@ static bool aetherPositionalRecordHint(const char *typeName, const char *open, c
         const char *fname = decl->children[0]->token->value;
         if (strncmp(fname, "__", 2) == 0) continue;
         if (nf == 8) { ok = false; break; }
+        ftypes[nf] = (decl->right && decl->right->token) ? decl->right->token->value : NULL;
         fields[nf++] = fname;
     }
+    /* `type Player { string: name; int: score }`: every field named after a
+     * type and typed with a lowercase word that is not one, the declaration's
+     * words the wrong way round; naming those fields here led to a right
+     * literal for a wrong record (a model tester's round 475). */
+    bool swapped = ok && nf > 0;
+    for (int i = 0; swapped && i < nf; i++)
+        swapped = aetherForeignTypeWord(fields[i], (int)strlen(fields[i])) != NULL && ftypes[i] &&
+                  islower((unsigned char)ftypes[i][0]) && strlen(ftypes[i]) < 40 &&
+                  !aetherForeignTypeWord(ftypes[i], (int)strlen(ftypes[i]));
     if (!ok || nf == 0) { releaseTransientTypeNode(rec); return false; }
     /* The values as written: split the text inside the braces at its
      * top-level commas, on the same line. */
@@ -3136,7 +3150,16 @@ static bool aetherPositionalRecordHint(const char *typeName, const char *open, c
         used += withValues
             ? (size_t)snprintf(buf + used, n - used, "%s%s: %.*s", i ? ", " : "", fields[i], vlen[i], vals[i])
             : (size_t)snprintf(buf + used, n - used, "%s%s: ...", i ? ", " : "", fields[i]);
-    if (used < n) snprintf(buf + used, n - used, " }`.");
+    if (used < n) used += (size_t)snprintf(buf + used, n - used, " }`.");
+    if (swapped && used < n) {
+        used += (size_t)snprintf(buf + used, n - used, " But `%s`'s fields are named after types: its "
+                                 "declaration has names and types the wrong way round, `type %s { ",
+                                 typeName, typeName);
+        for (int i = 0; i < nf && used < n; i++)
+            used += (size_t)snprintf(buf + used, n - used, "%s: %s; ", ftypes[i],
+                                     aetherForeignTypeWord(fields[i], (int)strlen(fields[i])));
+        if (used < n) used += (size_t)snprintf(buf + used, n - used, "}`.");
+    }
     releaseTransientTypeNode(rec);
     return used < n;
 }
@@ -3161,7 +3184,7 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
     aetherAdvance(p); /* consume opening delimiter */
     AST *inits = newASTNode(AST_COMPOUND, NULL);
     while (p->current.type != closeTok && p->current.type != REA_TOKEN_EOF) {
-        char posHint[320];
+        char posHint[480];
         if (!aetherTokenIsIdentifierLike(&p->current)) {
             const char *at = p->current.start;
             const char *hint = NULL;
