@@ -3801,6 +3801,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             }
             /* field access recv.field -> AST_FIELD_ACCESS(token=field, left=base,
              * right=AST_VARIABLE(field)). */
+            if (nameTok && nameTok->value && !p->forwardScan) aetherDiagNoteFieldName(nameTok->value);
             AST *fieldVar = newASTNode(AST_VARIABLE, nameTok);
             AST *fa = newASTNode(AST_FIELD_ACCESS, nameTok);
             setLeft(fa, node);

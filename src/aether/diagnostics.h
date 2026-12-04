@@ -34,5 +34,8 @@ void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char
 /* A nested function `name` declared on `line` in the body of `host`: if `name`
  * is then not in scope, its SCOPE-001 hint says whose it is. */
 void aetherDiagNoteNestedFn(const char *name, const char *host, int line);
+/* A name read as a field, `x.name`: when the receiver's type is not a declared
+ * record, the field reaches SCOPE-001 as if it were a variable. */
+void aetherDiagNoteFieldName(const char *name);
 
 #endif

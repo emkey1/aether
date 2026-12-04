@@ -1140,6 +1140,35 @@ static const char *aetherBareAssignHint(const char *ident) {
     return NULL;
 }
 
+#define AETHER_FIELD_NAMES 64
+static PSCAL_THREAD_LOCAL char g_fieldReadNames[AETHER_FIELD_NAMES][48];
+static PSCAL_THREAD_LOCAL int g_fieldReadCount = 0;
+
+void aetherDiagNoteFieldName(const char *name) {
+    if (!name || !*name || strlen(name) >= 48) return;
+    for (int i = 0; i < g_fieldReadCount; i++)
+        if (strcmp(g_fieldReadNames[i], name) == 0) return;
+    if (g_fieldReadCount >= AETHER_FIELD_NAMES) return;
+    snprintf(g_fieldReadNames[g_fieldReadCount++], 48, "%s", name);
+}
+
+/* `ps[i].score` where `ps` holds a type that was never declared: the field
+ * read reached SCOPE-001 as "identifier 'score' not in scope", ahead of the
+ * TYPE-002 that names the cause (a model tester's JavaScript series, checked
+ * ahead of round 453). */
+static const char *aetherFieldReadHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[300];
+    for (int i = 0; i < g_fieldReadCount; i++) {
+        if (strcmp(g_fieldReadNames[i], ident) != 0) continue;
+        snprintf(hint, sizeof(hint),
+                 "if this is the field read `x.%.40s`: the value before the dot has no declared record type with a "
+                 "field `%.40s`; an unknown type is reported as TYPE-002, and its `type` must be declared first.",
+                 ident, ident);
+        return hint;
+    }
+    return NULL;
+}
+
 #define AETHER_NESTED_FN_NAMES 32
 static PSCAL_THREAD_LOCAL char g_nestedFnName[AETHER_NESTED_FN_NAMES][64];
 static PSCAL_THREAD_LOCAL char g_nestedFnHost[AETHER_NESTED_FN_NAMES][64];
@@ -1324,6 +1353,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     /* `total = 0;` with no `let` (a model tester's round 417, Python habits):
      * after a misspelling, which says more when there is one. */
     if ((hint = aetherBareAssignHint(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherFieldReadHint(ident)) != NULL) {
         return hint;
     }
     /* A shorter guess at a declared or imported function (`label` for an

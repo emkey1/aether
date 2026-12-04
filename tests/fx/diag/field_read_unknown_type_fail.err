@@ -1,0 +1,3 @@
+identifier 'score' not in scope
+if this is the field read `x.score`: the value before the dot has no declared record type with a field `score`
+unknown type 'Rec'

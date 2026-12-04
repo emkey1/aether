@@ -7813,3 +7813,15 @@ On the dev build 2026-12-04-21, the model mending by -21's `const` message: `let
 ## The same tester's four hundred and forty-ninth round — 2026-12-04
 
 On the dev build 2026-12-04-21. The template literal made `console.log("top: ", topScorer(ps).name, ...)`. The paste (SCOPE-001 for `console`, with no hint; that name has one) is not the build's: the tool's sandbox and binary give FIELD-002 on line 5, "a field cannot be read straight off a call: `topScorer(...).name` needs the record in a variable first.", hint "bind it first: `let r = topScorer(...); r.name`." No finding. In this series about half the pastes have been invented.
+
+## The same tester's four hundred and fiftieth round — 2026-12-04
+
+On the dev build 2026-12-04-21. The pasted answer is the build's for the source shown (checked in the tool's sandbox with its binary): SYN-001 on line 3, "'function' is not Aether syntax.". But the tester rebuilt the file from memory, not from the checked history: line 3, line 4 and the template literal had gone back to their round-432 state, as the tester itself reported. The next round starts again from the checked round-449 file. After this round the tester's tool moved to 2026-12-04-22 (3fa5515), verified live.
+
+## The same tester's four hundred and fifty-first round — 2026-12-04
+
+On the dev build 2026-12-04-22, from the checked round-449 file. `topScorer(ps).name` bound as `let r = topScorer(ps);` and `r.name`. The paste (SCOPE-001 for `null` on line 3) is not the build's: the tool's sandbox and binary give NAME-001 on lines 2 and 3, "parameter 'ps' is the same name as the top-level let 'ps' (line 4): a parameter must not reuse a const or global name.", hint "rename the parameter.". No finding in the message.
+
+## The same tester's four hundred and fifty-second round — 2026-12-04
+
+On the dev build 2026-12-04-22. The parameter `ps` renamed `arr` in both functions. The pasted answer is the build's, all 31 lines (checked in the tool's sandbox with its binary): five SCOPE-001 (`score` twice, `null`, `console`, `name`) and eight TYPE-002 for `Player`, each with -22's hint. The tester named the finding that -23 (in its checks) answers: the `score`/`name` lines are field reads on the undeclared type, reported as if they were variables. A smaller one: one missing type prints its hint eight times; to trim after -23.

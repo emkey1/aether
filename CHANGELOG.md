@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-23
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A field read on a value whose type was never declared (`ps[i].score` with `ps: Player[]` and no `type Player`) reached SCOPE-001
+  as "identifier 'score' not in scope" with no hint, ahead of the TYPE-002 that names the cause; a name read after a dot gets "if this
+  is the field read `x.score`: the value before the dot has no declared record type with a field `score`; an unknown type is reported
+  as TYPE-002, ..." (checked ahead of a model tester's round 453; `tests/fx/diag/field_read_unknown_type_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-22`.
+
 ## 2026-12-04-22
 
 The front end, on `1.11-dev`; not a release. Messages only.

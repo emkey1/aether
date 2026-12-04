@@ -1,0 +1,7 @@
+// A field read on a value of a type that was never declared: SCOPE-001 named the field as if it
+// were a variable, ahead of the TYPE-002 that names the cause (a model tester's JavaScript series).
+fn mk(v: Int) -> Rec { ret nil; }
+fn main() -> Void {
+    let r = mk(1);
+    fx { println(r.score); }
+}
