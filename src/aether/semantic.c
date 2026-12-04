@@ -6616,6 +6616,10 @@ static void aetherFreeReportedTypeTable(void) {
  * hint below; NULL outside a record field. */
 static PSCAL_THREAD_LOCAL const char *g_aetherCheckedFieldName = NULL;
 
+/* Set while the held-back inferred declarations are checked: a name already
+ * reported is left out (see aetherWalkTypesHoldingInferred). */
+static PSCAL_THREAD_LOCAL int g_aetherSkipReportedTypeNames = 0;
+
 static void aetherReportUnknownType(const AST *node, const char *ctx) {
     const char *name = (node && node->token) ? node->token->value : NULL;
     const char *suggestion;
@@ -6667,6 +6671,9 @@ static void aetherReportUnknownType(const AST *node, const char *ctx) {
     int firstLine = 0;
     for (int i = 0; i < seenCount; i++)
         if (strcmp(seenTypes[i], name) == 0) { firstLine = seenLines[i]; break; }
+    if (firstLine && g_aetherSkipReportedTypeNames) {
+        return;
+    }
     if (!firstLine && seenCount < 16 && strlen(name) < 64) {
         snprintf(seenTypes[seenCount], sizeof(seenTypes[0]), "%s", name);
         seenLines[seenCount++] = aetherAstNodeLine(node);
@@ -6778,6 +6785,21 @@ static void aetherCheckTypeSlot(const AST *node, const char *ctx) {
 
 #define AETHER_TYPE002_CTX_MAX 192
 
+/* An inferred `let` type repeats whatever its source declared: with
+ * `fn parse(line: Text) -> (int, error)`, `int` was reported on the signature
+ * and again for `let (s, err) = parse(x);`, a line that writes no type (a
+ * model tester's round 476, checked ahead). A local declaration the parser did
+ * not record as typed by hand (aetherAstDeclHasExplicitType) is checked after
+ * the rest of the file, and a name already reported is left out; one whose
+ * name was reported nowhere else still is. */
+#define AETHER_HELD_INFERRED_MAX 64
+static PSCAL_THREAD_LOCAL struct {
+    const AST *slot[AETHER_HELD_INFERRED_MAX];
+    char ctx[AETHER_HELD_INFERRED_MAX][AETHER_TYPE002_CTX_MAX];
+    int count;
+    int active;
+} g_aetherHeldInferred;
+
 /* `fnName` is the enclosing function, carried down purely so a bad type on a
  * local binding can say which function it is in. */
 static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
@@ -6851,7 +6873,15 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
             snprintf(ctx, sizeof(ctx), "a declaration");
         }
         g_aetherCheckedFieldName = (vname && !fnName && !tupleItem) ? vname : NULL;
-        aetherCheckTypeSlot(typeSlot, ctx);
+        if (fnName && !tupleItem && node->type == AST_VAR_DECL && g_aetherHeldInferred.active &&
+            g_aetherHeldInferred.count < AETHER_HELD_INFERRED_MAX && typeSlot &&
+            !aetherAstDeclHasExplicitType(node)) {
+            int k = g_aetherHeldInferred.count++;
+            g_aetherHeldInferred.slot[k] = typeSlot;
+            snprintf(g_aetherHeldInferred.ctx[k], sizeof(g_aetherHeldInferred.ctx[k]), "%s", ctx);
+        } else {
+            aetherCheckTypeSlot(typeSlot, ctx);
+        }
         g_aetherCheckedFieldName = NULL;
         /* Falls through to the generic recursion below for the initializer;
          * re-reaching the type slot there is harmless, since only
@@ -6866,10 +6896,25 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
     }
 }
 
+/* One file's walk, with its inferred local declarations checked last. */
+static void aetherWalkTypesHoldingInferred(const AST *root) {
+    int i;
+    g_aetherHeldInferred.count = 0;
+    g_aetherHeldInferred.active = 1;
+    aetherWalkUnknownTypes(root, NULL);
+    g_aetherHeldInferred.active = 0;
+    g_aetherSkipReportedTypeNames = 1;
+    for (i = 0; i < g_aetherHeldInferred.count; i++) {
+        aetherCheckTypeSlot(g_aetherHeldInferred.slot[i], g_aetherHeldInferred.ctx[i]);
+    }
+    g_aetherSkipReportedTypeNames = 0;
+    g_aetherHeldInferred.count = 0;
+}
+
 static void aetherValidateTypeNames(const AST *root) {
     int moduleCount;
     int i;
-    aetherWalkUnknownTypes(root, NULL);
+    aetherWalkTypesHoldingInferred(root);
     aetherFreeReportedTypeTable();
     /* An imported module is a separate AST the main walk never reaches, so a
      * typo'd annotation inside `mod M { export type T { x: Bogus[]; } }` would
@@ -6887,7 +6932,7 @@ static void aetherValidateTypeNames(const AST *root) {
         if (path) {
             g_aether_source_path = path;
         }
-        aetherWalkUnknownTypes(aetherGetModuleAST(i), NULL);
+        aetherWalkTypesHoldingInferred(aetherGetModuleAST(i));
         g_aether_source_path = savedPath;
         aetherFreeReportedTypeTable();
     }
@@ -6903,7 +6948,7 @@ static void aetherValidateTypeNames(const AST *root) {
  * loaded, where an unresolved name is known to be wrong rather than early. */
 static void aetherValidateReaScalarTypeNames(const AST *root) {
     g_aether_type_check_stubs_only = 1;
-    aetherWalkUnknownTypes(root, NULL);
+    aetherWalkTypesHoldingInferred(root);
     g_aether_type_check_stubs_only = 0;
     aetherFreeReportedTypeTable();
 }

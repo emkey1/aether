@@ -1,0 +1,5 @@
+unknown type 'int' in item 0 of a tuple return type
+unknown type 'int' in the return type of 'one'
+unknown type 'int' in the declaration of 'k' in 'main'
+!the declaration of 's'
+!the declaration of 'n'

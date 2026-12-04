@@ -1,0 +1,8 @@
+fn parse(line: Text) -> (int, Bool) { ret (0, true); }
+fn one() -> int { ret 1; }
+fn main() -> Void {
+    let (s, ok) = parse("x");
+    let n = one();
+    let k: int = 2;
+    fx { println(s, n, k, ok); }
+}

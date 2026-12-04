@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-34
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- An inferred type repeated a message from its source: with `fn parse(line: Text) -> (int, Bool)`, TYPE-002 for `int` came on the
+  signature and again on `let (s, ok) = parse(x);` ("unknown type 'int' in the declaration of 's'"), a line that writes no type, and
+  a model then wrote `let (s: Int, ok)`, which the parser refuses. A local declaration without a written type is checked after the
+  rest of the file, and a type name already reported is left out; one reported nowhere else still is (a model tester's rounds 476
+  and 478; `tests/fx/diag/inferred_let_type_once_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-33`.
+
 ## 2026-12-04-33
 
 The front end, on `1.11-dev`; not a release. Messages only.
