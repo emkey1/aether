@@ -1,0 +1,9 @@
+// Rust's `println!` with an `.unwrap()` in a value: the hint wrote
+// `best.unwrap().name` back into its Aether call; it is `best.name` (a model
+// tester's Rust series, round 497).
+fn main() -> Void {
+    type Player { name: Text; score: Int; }
+    let best: Player = new Player { name: "cy", score: 15 };
+    let avg = 11.3;
+    println!("best: {} avg: {}", best.unwrap().name, avg);
+}

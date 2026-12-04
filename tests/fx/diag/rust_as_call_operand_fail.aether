@@ -1,0 +1,7 @@
+// A Rust cast of a call's value: the hint names it, `real(length(lines))`,
+// where it said `real(...)` (a model tester's Rust series, round 497).
+fn main() -> Void {
+    let lines: Text[] = ["ann:12", "bob:7", "cy:15"];
+    let avg = 34.0 / lines.len() as f64;
+    fx { println(avg); }
+}

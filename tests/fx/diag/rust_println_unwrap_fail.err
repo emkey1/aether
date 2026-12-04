@@ -1,0 +1,2 @@
+write `fx { println("best: ", best.name, " avg: ", avg); }`
+!best.unwrap()

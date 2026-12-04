@@ -1,0 +1,9 @@
+// Two Rust casts on one line: the hint writes both, where it showed the
+// first alone and the second needed a call of its own (a model tester's Rust
+// series, round 497).
+fn main() -> Void {
+    let lines: Text[] = ["ann:12", "bob:7", "cy:15"];
+    let total = 34;
+    let avg = total as f64 / lines.len() as f64;
+    fx { println(avg); }
+}

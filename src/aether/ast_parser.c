@@ -7753,6 +7753,151 @@ const char *aetherForeignLibraryHint(const char *path) {
 
 static const char *aetherForeignTypeWord(const char *w, int len);
 
+/* Copies [s, e) into out less Rust's `.to_string()`, `.unwrap()` and the
+ * like, which a hint written in Aether has no use for: `best.unwrap().name`
+ * becomes `best.name` (a model tester's Rust series, round 497). Text in
+ * quotes is copied as it is. Returns false when out is too small. */
+static bool aetherCopyLessRustCalls(const char *s, const char *e, char *out, size_t n) {
+    static const char *const kDrop[] = { ".to_string()", ".to_owned()", ".into()", ".unwrap()",
+                                         ".as_ref()", ".as_mut()", ".as_str()" };
+    size_t ol = 0;
+    for (const char *c = s; c < e;) {
+        if (*c == '"') {
+            const char *q = c + 1;
+            while (q < e && *q != '"') q += (*q == '\\' && q + 1 < e) ? 2 : 1;
+            if (q < e) q++;
+            if (ol + (size_t)(q - c) + 1 > n) return false;
+            while (c < q) out[ol++] = *c++;
+            continue;
+        }
+        bool dropped = false;
+        for (size_t k = 0; k < sizeof(kDrop) / sizeof(kDrop[0]) && !dropped; k++) {
+            size_t dl = strlen(kDrop[k]);
+            if ((size_t)(e - c) >= dl && strncmp(c, kDrop[k], dl) == 0) { c += dl; dropped = true; }
+        }
+        if (dropped) continue;
+        if (ol + 2 > n) return false;
+        out[ol++] = *c++;
+    }
+    out[ol] = '\0';
+    return true;
+}
+
+/* Where the operand that ends at `end` starts, scanning back no further than
+ * `floor`: `total`, `lines.len()`, `xs[i].score`, `(a + b)`. NULL when there
+ * is none. */
+static const char *aetherOperandStart(const char *floor, const char *end) {
+    const char *c = end;
+    while (c > floor && (c[-1] == ' ' || c[-1] == '\t')) c--;
+    const char *stop = c;
+    for (;;) {
+        if (c > floor && (c[-1] == ')' || c[-1] == ']')) {
+            int depth = 0;
+            do {
+                c--;
+                if (*c == ')' || *c == ']') depth++;
+                else if (*c == '(' || *c == '[') depth--;
+            } while (c > floor && depth > 0);
+            if (depth != 0) return NULL;
+        }
+        while (c > floor && (isalnum((unsigned char)c[-1]) || c[-1] == '_')) c--;
+        if (c > floor && c[-1] == '.' && c < stop) { c--; continue; }
+        break;
+    }
+    return c < stop ? c : NULL;
+}
+
+/* `lines.length()` (Rust's `lines.len()`, which the surface table rewrites
+ * to it before the parse) written as the builtin, `length(lines)`, in place. */
+static void aetherCanonLengthCalls(char *buf, size_t n) {
+    static const char kCall[] = ".length()";
+    char tmp[256];
+    for (char *at = strstr(buf, kCall); at; at = strstr(at, kCall)) {
+        const char *os = aetherOperandStart(buf, at);
+        if (!os) { at += sizeof(kCall) - 1; continue; }
+        int w = snprintf(tmp, sizeof(tmp), "%.*slength(%.*s)%s", (int)(os - buf), buf,
+                         (int)(at - os), os, at + sizeof(kCall) - 1);
+        if (w < 0 || (size_t)w >= sizeof(tmp) || (size_t)w >= n) return;
+        size_t resume = (size_t)(os - buf) + strlen("length(") + (size_t)(at - os) + 1;
+        memcpy(buf, tmp, (size_t)w + 1);
+        at = buf + resume;
+    }
+}
+
+/* `x as f64`'s conversion call, `real`, from the type word at `w`. */
+static const char *aetherCastCall(const char *w, int len) {
+    const char *to = len > 0 && len < 20 ? aetherForeignTypeWord(w, len) : NULL;
+    return !to ? NULL : strcmp(to, "Real") == 0 ? "real" : strcmp(to, "Int") == 0 ? "int"
+         : strcmp(to, "Bool") == 0 ? "bool" : NULL;
+}
+
+/* The statement from the first cast's operand on, each `v as T` written as
+ * the call: `total as f64 / lines.len() as f64` -> `real(total) /
+ * real(lines.len())`, so a line with two casts is told both (a model
+ * tester's Rust series, round 497). Returns the number of casts, 0 when the
+ * line cannot be rewritten. */
+static int aetherRewriteCasts(const char *source, const char *firstAs, char *out, size_t n) {
+    const char *lineStart = firstAs;
+    while (lineStart > source && lineStart[-1] != '\n') lineStart--;
+    const char *from = aetherOperandStart(lineStart, firstAs);
+    if (!from) return 0;
+    const char *to = from;
+    int depth = 0;
+    for (; *to && *to != '\n'; to++) {
+        if (*to == '"') {
+            for (to++; *to && *to != '"' && *to != '\n'; to++) if (*to == '\\' && to[1]) to++;
+            if (*to != '"') return 0;
+            continue;
+        }
+        if (*to == '(' || *to == '[') depth++;
+        else if (*to == ')' || *to == ']') { if (--depth < 0) break; }
+        else if (depth == 0 && (*to == ';' || *to == '{' || *to == ',')) break;
+    }
+    char span[200];
+    if (to - from >= (long)sizeof(span) || !aetherCopyLessRustCalls(from, to, span, sizeof(span))) return 0;
+    size_t ol = 0;
+    int casts = 0;
+    for (const char *c = span; *c;) {
+        if (*c == '"') {
+            const char *q = c + 1;
+            while (*q && *q != '"') q += (*q == '\\' && q[1]) ? 2 : 1;
+            if (*q) q++;
+            if (ol + (size_t)(q - c) + 1 > n) return 0;
+            while (c < q) out[ol++] = *c++;
+            continue;
+        }
+        if (c > span && (c[-1] == ' ' || c[-1] == '\t') && c[0] == 'a' && c[1] == 's' &&
+            (c[2] == ' ' || c[2] == '\t')) {
+            const char *w = c + 2;
+            while (*w == ' ' || *w == '\t') w++;
+            const char *we = w;
+            while (isalnum((unsigned char)*we) || *we == '_') we++;
+            const char *call = aetherCastCall(w, (int)(we - w));
+            if (!call) return 0;
+            while (ol > 0 && (out[ol - 1] == ' ' || out[ol - 1] == '\t')) ol--;
+            out[ol] = '\0';
+            const char *os = aetherOperandStart(out, out + ol);
+            if (!os) return 0;
+            size_t at = (size_t)(os - out), cl = strlen(call);
+            if (ol + cl + 3 > n) return 0;
+            memmove(out + at + cl + 1, out + at, ol - at);
+            memcpy(out + at, call, cl);
+            out[at + cl] = '(';
+            ol += cl + 1;
+            out[ol++] = ')';
+            casts++;
+            c = we;
+            continue;
+        }
+        if (ol + 2 > n) return 0;
+        out[ol++] = *c++;
+    }
+    while (ol > 0 && (out[ol - 1] == ' ' || out[ol - 1] == '\t')) ol--;
+    out[ol] = '\0';
+    aetherCanonLengthCalls(out, n);
+    return casts;
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -7986,15 +8131,22 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (p->current.start && p->current.length == 2 && strncmp(p->current.start, "as", 2) == 0 &&
         p->prevStart && p->prevLength > 0) {
         ReaToken next = aetherPeekToken(p);
-        const char *to = (next.start && next.length > 0 && next.length < 20 && next.line == p->current.line)
-                             ? aetherForeignTypeWord(next.start, (int)next.length) : NULL;
-        const char *call = !to ? NULL : strcmp(to, "Real") == 0 ? "real" : strcmp(to, "Int") == 0 ? "int"
-                         : strcmp(to, "Bool") == 0 ? "bool" : NULL;
+        const char *call = (next.start && next.line == p->current.line)
+                               ? aetherCastCall(next.start, (int)next.length) : NULL;
         if (call) {
-            bool simple = p->prevLength < 40 && (isalnum((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_');
-            char hint[160];
-            if (simple)
-                snprintf(hint, sizeof(hint), "convert with a call: `%s(%.*s)`.", call, p->prevLength, p->prevStart);
+            const char *lineStart = p->current.start;
+            while (lineStart > p->lexer.source && lineStart[-1] != '\n') lineStart--;
+            const char *os = aetherOperandStart(lineStart, p->current.start);
+            const char *oe = p->current.start;
+            while (os && oe > os && (oe[-1] == ' ' || oe[-1] == '\t')) oe--;
+            char operand[120], rewritten[220], hint[300];
+            int casts = aetherRewriteCasts(p->lexer.source, p->current.start, rewritten, sizeof(rewritten));
+            if (casts >= 2)
+                snprintf(hint, sizeof(hint), "convert with calls: `%s`.", rewritten);
+            else if (os && oe - os < 100 && aetherCopyLessRustCalls(os, oe, operand, sizeof(operand))) {
+                aetherCanonLengthCalls(operand, sizeof(operand));
+                snprintf(hint, sizeof(hint), "convert with a call: `%s(%s)`.", call, operand);
+            }
             else
                 snprintf(hint, sizeof(hint), "convert with a call around the value: `%s(...)`.", call);
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`as` is not Aether syntax.", hint);
@@ -8042,7 +8194,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             if (nargs == 1 && argStart[0] == argEnd[0]) nargs = 0;
             char name[24];
             snprintf(name, sizeof(name), "%.*s", p->prevLength, p->prevStart);
-            char detail[96], hint[480];
+            char detail[96], hint[480], items[220];
             snprintf(detail, sizeof(detail), "`%s!` is a Rust macro, and Aether has no macros.", name);
             bool isPrint = strcmp(name, "println") == 0 || strcmp(name, "print") == 0;
             bool isFormat = strcmp(name, "format") == 0;
@@ -8050,28 +8202,10 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                 if (repeat)
                     snprintf(hint, sizeof(hint), "a list is written in brackets alone, `[1, 2, 3]`; for many copies "
                              "of one value, start from `[]` and add each in a `loop` with `xs = xs + [v];`.");
-                else if (close && close - open - 1 < 200) {
-                    /* The line's own values, less Rust's `.to_string()` and
-                     * the like, which Aether has no use for. */
-                    static const char *const kDrop[] = { ".to_string()", ".to_owned()", ".into()" };
-                    char items[220];
-                    size_t il = 0;
-                    for (const char *c = open + 1; c < close && il + 1 < sizeof(items);) {
-                        if (*c == '"') {
-                            const char *q = c + 1;
-                            while (q < close && *q != '"') q += (*q == '\\' && q + 1 < close) ? 2 : 1;
-                            if (q < close) q++;
-                            while (c < q && il + 1 < sizeof(items)) items[il++] = *c++;
-                            continue;
-                        }
-                        bool dropped = false;
-                        for (size_t k = 0; k < sizeof(kDrop) / sizeof(kDrop[0]) && !dropped; k++) {
-                            size_t dl = strlen(kDrop[k]);
-                            if ((size_t)(close - c) >= dl && strncmp(c, kDrop[k], dl) == 0) { c += dl; dropped = true; }
-                        }
-                        if (!dropped) items[il++] = *c++;
-                    }
-                    items[il] = '\0';
+                else if (close && close - open - 1 < 200 &&
+                         /* The line's own values, less Rust's `.to_string()`
+                          * and the like, which Aether has no use for. */
+                         aetherCopyLessRustCalls(open + 1, close, items, sizeof(items))) {
                     snprintf(hint, sizeof(hint), "a list is written in brackets alone: `[%s]`.", items);
                 } else
                     snprintf(hint, sizeof(hint), "a list is written in brackets alone: `[1, 2, 3]`.");
@@ -8114,9 +8248,13 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                         int prec = -1;
                         if (colon && colon[1] == '.' && isdigit((unsigned char)colon[2]) && colon + 3 == rb)
                             prec = colon[2] - '0';
+                        /* `best.unwrap().name` is written `best.name`. */
+                        char val[160];
+                        if (!aetherCopyLessRustCalls(vs, ve, val, sizeof(val))) { ok = false; break; }
+                        aetherCanonLengthCalls(val, sizeof(val));
                         int w = prec >= 0
-                            ? snprintf(built + bl, sizeof(built) - bl, "%sformat_float(%.*s, %d)", pieces ? sep : "", (int)(ve - vs), vs, prec)
-                            : snprintf(built + bl, sizeof(built) - bl, "%s%.*s", pieces ? sep : "", (int)(ve - vs), vs);
+                            ? snprintf(built + bl, sizeof(built) - bl, "%sformat_float(%s, %d)", pieces ? sep : "", val, prec)
+                            : snprintf(built + bl, sizeof(built) - bl, "%s%s", pieces ? sep : "", val);
                         if (w < 0 || (size_t)w >= sizeof(built) - bl) { ok = false; break; }
                         bl += (size_t)w; pieces++;
                         c = rb;

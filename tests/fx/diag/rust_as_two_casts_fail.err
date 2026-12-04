@@ -1,0 +1,2 @@
+`as` is not Aether syntax.
+convert with calls: `real(total) / real(length(lines))`.

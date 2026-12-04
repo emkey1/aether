@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-41
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A Rust line with two casts, `let avg = total as f64 / lines.len() as f64;`, was told `real(total)` alone, and the second cast
+  needed a call of its own. The hint now writes the whole conversion: "convert with calls: `real(total) / real(length(lines))`."
+  A cast of a call's value, `lines.len() as f64`, was "convert with a call around the value: `real(...)`"; it is
+  "convert with a call: `real(length(lines))`." (a model tester's Rust series, round 497;
+  `tests/fx/diag/rust_as_two_casts_fail`, `rust_as_call_operand_fail`).
+- The `println!` hint copied Rust's `.unwrap()` into its Aether call, `println("best: ", best.unwrap().name, ...)`, which met
+  FIELD-002 next. It leaves out `.unwrap()`, `.as_ref()` and the like, as the `vec!` hint already left out `.to_string()`, and
+  writes `lines.len()` as `length(lines)` (round 497, checked ahead; `tests/fx/diag/rust_println_unwrap_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-40`.
+
 ## 2026-12-04-40
 
 The front end, on `1.11-dev`; not a release. Messages only.

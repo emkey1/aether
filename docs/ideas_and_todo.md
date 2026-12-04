@@ -8000,3 +8000,15 @@ On the dev build 2026-12-04-40. Line 7 became `let parts: Text[] = x.split(':').
 ## The same tester's four hundred and ninety-fourth round — 2026-12-04
 
 On the dev build 2026-12-04-40. Line 7 became `let parts: Text[] = x.split(':');` (`s.split(sep)` is an accepted spelling of `split(s, sep)`, as the full guide says). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "'match' is not Aether syntax.", hint "Aether has no `Result` to match on: write `let (s, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` for the `Err` arm." Checked ahead: with that mend the next call gives FIELD-002 on line 11 for `.unwrap()` ("write `best.score`, once `best != nil` has been tested.") and SCOPE-001 on line 12 for `.to_string()`. No finding.
+
+## The same tester's four hundred and ninety-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 8's `match` became the hint's `let (s, ok) = try_parse_int(parts[1]); if !ok { continue };`. The paste (SCOPE-001 on line 10, "Player has no method 'is_none'.", hint "a record may be `nil`: test it directly, `best == nil`.") is not the build's, and the hint is in no source: the build accepts the mend and gives FIELD-002 on line 10 for `best.as_ref().unwrap().score` ("Aether has no Option: `.unwrap()` is Rust's, ...", hint "write `best.score`, once `best != nil` has been tested.") and SCOPE-001 on line 11, "Text has no method 'to_string'." (checked with the tool's binary). Checked ahead: with both mended, `println!` on line 13 is next. No finding.
+
+## The same tester's four hundred and ninety-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 10 became `if best.is_none() || s > best.score {` and line 11 lost `.to_string()`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 13, "`println!` is a Rust macro, and Aether has no macros.", hint "write `fx { println(\"line \", i + 1, \" ok\"); }`: ...". Checked ahead: with that mend, `as` on line 15 is next ("`as` is not Aether syntax.", hint "convert with a call: `real(total)`."). No finding.
+
+## The same tester's four hundred and ninety-seventh round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 13 became the hint's `fx { println("line ", i + 1, " ok"); }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 15, "`as` is not Aether syntax.", hint "convert with a call: `real(total)`." The tester's note that the line holds two casts and the hint shows one is right, and checking ahead found a second gap: with both casts mended, the `println!` hint for line 16 wrote `best.unwrap().name` into its Aether call. Fixed in 2026-12-04-41: the hint writes every cast on the line, "convert with calls: `real(total) / real(length(lines))`.", and the `println!` hint leaves out `.unwrap()` and the like.
