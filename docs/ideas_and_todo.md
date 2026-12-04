@@ -7833,3 +7833,11 @@ On the dev build 2026-12-04-22. The batch mend from round 452's messages: `type 
 ## The same tester's four hundred and fifty-fourth round — 2026-12-04
 
 No tool call: the tester's lessons from the JavaScript-habits series. A habit with no Aether counterpart (arrow functions, `===`, template literals, objects as records) needs a message that says "no", and a hint must not invent the feature by quoting it back; untyped source makes the model invent types (`Player`), so the compiler must catch the fiction; one root fault wears many names, and a batch must point at the root; the parse phase speaks one fault at a time while scope and type speak at once; documented leniencies (`len`, `.length`, a line-end `;`) read as silence unless the model can see the list; and a program can obey every message and still compute the wrong thing (`total: 3`).
+
+## The same tester's four hundred and fifty-fifth round — 2026-12-04
+
+On the dev build 2026-12-04-24. A new series: a first try with Go habits (`package main`, `import "fmt"`, a `struct`, `func`, `:=`, `(int, error)`, `strconv.Atoi`, `[]string{...}`, `for i, line := range`, `strings.Split`, `fmt.Println`). The paste ("'package' is not Aether syntax." with a hint about the entry point) is not the build's: the tool's sandbox and binary give SYN-001 on line 1, "missing operator or `=` between `package` and `main`?", with the generic two-expressions hint. That weak message is the finding, checked ahead before this round came back: -25 (in its checks) makes it "`package` is not Aether syntax." with "a program is one file: leave out `package ...`; ...", and mends six more Go habits.
+
+## The same tester's four hundred and fifty-sixth round — 2026-12-04
+
+On the dev build 2026-12-04-24. Following -24's "an operator between them, or a `;`", the hurried model wrote `package; main`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "this expression has no effect.", hint "assign it ..., print it inside fx, or delete it." A clean specimen of a weak message's cost: two calls where one would do; -25's "`package` is not Aether syntax ... leave out `package ...`" makes it one. Next in the queue: `import "fmt"`, whose hint ("imports are written `use \"module_name\";`") would lead to `use "fmt"`, a module that does not exist; to check.

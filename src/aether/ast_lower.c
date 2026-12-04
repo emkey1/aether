@@ -3059,8 +3059,14 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
     aetherAdvance(p); /* consume loop var */
 
     if (!isAetherKeyword(&p->current, "in")) {
+        /* `for i, x := range xs` (Go) or `for x of xs`: no hint (a model
+         * tester's Go series, checked ahead of round 455). */
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected 'in' in loop range.", NULL);
+                "expected 'in' in loop range.",
+                p->current.type == REA_TOKEN_COMMA
+                    ? "a loop has one variable: `loop x in xs { ... }`, or for positions `loop i in 0..length(xs) "
+                      "{ let x = xs[i]; ... }`; there is no `:=` or `range`."
+                    : "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range.");
         p->hadError = true;
         free(nameBuf);
         return NULL;

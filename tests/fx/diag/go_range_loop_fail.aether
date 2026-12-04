@@ -1,0 +1,7 @@
+// Go's `for i, x := range xs`: "expected 'in' in loop range." had no hint.
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    for i, x := range xs {
+        fx { println(x); }
+    }
+}

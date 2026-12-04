@@ -1,0 +1,3 @@
+// A lowercase type in a tuple return type: the message named the internal field `item0`.
+fn pair(s: Text) -> (int, Bool) { ret (1, true); }
+fn main() -> Void { }

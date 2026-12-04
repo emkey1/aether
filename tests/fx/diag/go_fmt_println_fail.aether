@@ -1,0 +1,4 @@
+// Go's `fmt.Println(...)`: the hint said only to add an `fx` block.
+fn main() -> Void {
+    fmt.Println("x");
+}

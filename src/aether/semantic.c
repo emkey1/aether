@@ -4742,11 +4742,17 @@ static void aetherCheckCallNode(const AST *node,
         /* A printing helper called inside `fx { show(); }` got the bare message, and a
          * model tester could not tell where the block goes (its two hundred and
          * sixth round, 2026-12-03). Once per program: the next ones are the same. */
+        /* `fmt.Println(...)`, Go's print, reaches this check as 'Println': the
+         * `fx` advice alone left `fmt.` in place (a model tester's Go series). */
+        bool goPrint = strcmp(display, "Println") == 0 || strcmp(display, "Printf") == 0 ||
+                       strcmp(display, "Print") == 0;
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
-                 g_fxHintGiven ? ""
+                 goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
+                           "`fx { ... }`, with the values as separate arguments."
+                 : g_fxHintGiven ? ""
                                : "\nhint: put it in an `fx { ... }` block in this function's own body: "
                                  "an `fx` block around a call of this function does not count");
-        g_fxHintGiven = 1;
+        if (!goPrint) g_fxHintGiven = 1;
         reportAetherError("effect", line, detail);
     }
     if (pureFnName) {
@@ -6545,6 +6551,12 @@ static const char *aetherCollectionTypeAdvice(const char *name) {
                    "for a set of Text, use `Map[Text, Bool]`.";
         }
     }
+    /* Go's `(int, error)` and the like (a model tester's Go series). */
+    if (strcasecmp(name, "error") == 0 || strcasecmp(name, "Exception") == 0 ||
+        strcasecmp(name, "Result") == 0) {
+        return "Aether has no error type: return a status with the value, e.g. `-> (Int, Bool)` "
+               "and `ret (n, true);`, as `try_parse_int(t)` does.";
+    }
     return NULL;
 }
 
@@ -6813,7 +6825,13 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
         } else if (node->token) {
             vname = node->token->value;
         }
-        if (vname && fnName) {
+        /* A tuple return type's synthesized record field, `item0`: the message
+         * named an internal name (a model tester's Go series, `(int, error)`). */
+        bool tupleItem = vname && !fnName && strncmp(vname, "item", 4) == 0 && vname[4] &&
+                         strspn(vname + 4, "0123456789") == strlen(vname + 4);
+        if (tupleItem) {
+            snprintf(ctx, sizeof(ctx), "item %s of a tuple return type", vname + 4);
+        } else if (vname && fnName) {
             snprintf(ctx, sizeof(ctx), "the declaration of '%s' in '%s'", vname, fnName);
         } else if (vname) {
             snprintf(ctx, sizeof(ctx), "the declaration of '%s'", vname);

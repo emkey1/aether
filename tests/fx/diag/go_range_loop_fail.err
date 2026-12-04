@@ -1,0 +1,1 @@
+a loop has one variable: `loop x in xs { ... }`

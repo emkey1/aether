@@ -1,0 +1,5 @@
+// Go's `[]string{"a", "b"}`: "missing operator or `=` between `]` and `string`".
+fn main() -> Void {
+    let xs = []string{"a", "b"};
+    fx { println(xs); }
+}

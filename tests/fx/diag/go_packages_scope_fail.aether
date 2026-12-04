@@ -1,0 +1,5 @@
+// Go's `strings.Split`: SCOPE-001 for `strings` had no hint.
+fn main() -> Void {
+    let parts = strings.Split("a:b", ":");
+    fx { println(parts); }
+}

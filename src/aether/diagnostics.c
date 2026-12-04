@@ -481,6 +481,12 @@ static const AetherNameHint kAetherNameHints[] = {
     { "console", "print with `println(...)` inside `fx { ... }`." },
     { "System", "print with `println(...)` inside `fx { ... }`." },
     { "cout", "print with `println(...)` inside `fx { ... }`." },
+    /* Go's packages, no hint until now (a model tester's Go series, checked
+     * ahead of round 455). */
+    { "fmt", "print with `println(...)` inside `fx { ... }`; Aether has no `fmt` package." },
+    { "strings", "Aether's text functions are builtins, called by name: `split(s, sep)`, `trim(s)`, "
+                 "`contains(s, t)`, `replace(s, a, b)`, `upper(s)`, `index_of(s, t)`." },
+    { "strconv", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
     { "end", "a call has no named values; `print` adds no new line and `println` adds one." },
     { "sep", "a call has no named values; put the separator between the values, or use `join(xs, \", \")`." },
     { "bool_to_text", "there is no bool_to_text: `\"\" + b` is \"true\" or \"false\"." },

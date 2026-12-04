@@ -1,0 +1,5 @@
+// Go's `x := 3`: "missing operator or `=` between `x` and `:`".
+fn main() -> Void {
+    x := 3;
+    fx { println(x); }
+}

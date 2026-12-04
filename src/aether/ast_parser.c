@@ -7573,6 +7573,34 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                       "write `if c { ... }` around it.", 0);
     }
     if (aetherCurrentIsStatementWord(p)) return false;
+    /* Go's habits, each "missing operator or `=` between ..." until now (a
+     * model tester's Go series, checked ahead of round 455). */
+    {
+        const char *goDetail = NULL;
+        char goHint[200];
+        goHint[0] = '\0';
+        if (p->current.type == REA_TOKEN_COLON && p->current.start && p->current.start[1] == '=' &&
+            p->prevLength > 0 && p->prevLength < 40 && p->prevStart &&
+            (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
+            goDetail = "`:=` is not Aether syntax.";
+            snprintf(goHint, sizeof(goHint), "declare with `let`: `let %.*s = ...;`; after that, `%.*s = ...` assigns.",
+                     p->prevLength, p->prevStart, p->prevLength, p->prevStart);
+        } else if (p->prevLength == 7 && p->prevStart && strncmp(p->prevStart, "package", 7) == 0) {
+            goDetail = "`package` is not Aether syntax.";
+            snprintf(goHint, sizeof(goHint), "a program is one file: leave out `package ...`; it runs `fn main() -> Void { ... }`.");
+        } else if (p->prevLength == 1 && p->prevStart && p->prevStart[0] == ']' && p->prevStart > p->lexer.source &&
+                   p->prevStart[-1] == '[' && p->current.type == REA_TOKEN_IDENTIFIER &&
+                   aetherPeekToken(p).type == REA_TOKEN_LEFT_BRACE) {
+            goDetail = "`[]T{...}` is not Aether syntax.";
+            snprintf(goHint, sizeof(goHint), "a list is written `[\"a\", \"b\"]`, and its type `Text[]` (or `Int[]`, ...): "
+                     "`let xs: Text[] = [\"a\", \"b\"];`.");
+        }
+        if (goDetail) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", goDetail, goHint);
+            p->hadError = true;
+            return true;
+        }
+    }
     /* Quote each token as written: the alias prepass rewrote `println` to
      * `writeln` before lexing (aetherAstAliasSurfaceAtLine). */
     char prevText[48], curText[48];

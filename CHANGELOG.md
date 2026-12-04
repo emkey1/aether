@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-25
+
+The front end, on `1.11-dev`; not a release. Messages only. Go's habits, checked ahead of a model tester's Go series (rounds 455 on):
+
+- `package main`, `x := 3` and `[]string{"a", "b"}` were "missing operator or `=` between ..."; they are "`package` is not Aether
+  syntax." (leave it out), "`:=` is not Aether syntax." (`let x = ...;`) and "`[]T{...}` is not Aether syntax." (`["a", "b"]`, type
+  `Text[]`) (`tests/fx/diag/go_package_fail`, `go_short_decl_fail`, `go_slice_literal_fail`).
+- `for i, x := range xs`: "expected 'in' in loop range." had no hint; it names `loop x in xs { ... }` and the positions form
+  (`tests/fx/diag/go_range_loop_fail`).
+- `strings.Split`, `strconv.Atoi`, `fmt.Println`: SCOPE-001 for `strings`/`strconv`/`fmt` names the builtins (`split`, `parse_int`,
+  `println` in `fx`); `fmt.Println` reached FX-001 as 'Println' with only the `fx` advice, and its hint now says there is no `fmt`
+  (`tests/fx/diag/go_packages_scope_fail`, `go_fmt_println_fail`).
+- TYPE-002 in a tuple return type named the internal field `item0`; it reads "item 0 of a tuple return type", and `error`
+  (`Exception`, `Result`) gets "Aether has no error type: return a status with the value, e.g. `-> (Int, Bool)` ..."
+  (`tests/fx/diag/tuple_item_lower_type_fail`, `go_tuple_error_type_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-24`.
+
 ## 2026-12-04-24
 
 The front end, on `1.11-dev`; not a release. Messages only.
