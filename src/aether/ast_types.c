@@ -266,7 +266,11 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
              strcmp(init->token->value, "aether_map_get_or") == 0 ||
              strcmp(init->token->value, "aether_map_values") == 0) &&
             !aetherAstIsTopLevelUserFunction(init->token->value)) {
-            char *mt = aetherMapTypeNameOfExpr(p, init->children[0]);
+            /* `m[k]` of an imported record's field never ran before its type
+             * could be named, so it has no older meaning to keep. */
+            char *mt = strcmp(init->token->value, "aether_map_get") == 0
+                           ? aetherMapTypeNameOfExpr(p, init->children[0])
+                           : aetherLocalMapTypeNameOfExpr(p, init->children[0]);
             char *vt = aetherMapValueTypeName(mt);
             free(mt);
             if (vt && strcmp(init->token->value, "aether_map_values") == 0) {
@@ -446,7 +450,37 @@ static const char *aetherImportedFieldTypeName(const AetherParser *p, const char
     const char *bare = strrchr(recType, '.') ? strrchr(recType, '.') + 1 : recType;
     if (!p || !p->fieldTypes) return NULL;
     snprintf(key, sizeof(key), "use:%s.%s", bare, field);
-    return bindingTableGet(p->fieldTypes, key, strlen(key));
+    const char *t = bindingTableGet(p->fieldTypes, key, strlen(key));
+    return t && *t ? t : NULL;
+}
+
+/* Is there an `m[k]` in this chain whose map only a `use`d module types? Such
+ * a chain never ran before that type could be named. */
+bool aetherReadsImportedMap(AetherParser *p, AST *e) {
+    for (; e; e = e->left) {
+        if (e->type == AST_VARIABLE && e->token && e->token->value &&
+            strncmp(e->token->value, AETHER_IMPORTED_MAP_TEMP, strlen(AETHER_IMPORTED_MAP_TEMP)) == 0)
+            return true;
+        if (e->type != AST_PROCEDURE_CALL || e->left || e->child_count < 1 || !e->token ||
+            !e->token->value || strcmp(e->token->value, "aether_map_get") != 0)
+            continue;
+        char *local = aetherLocalMapTypeNameOfExpr(p, e->children[0]);
+        free(local);
+        if (!local || aetherReadsImportedMap(p, e->children[0])) return true;
+    }
+    return false;
+}
+
+/* `let names = shelf.names();` and `let n = shelf.names()[0];`, with a method of
+ * an imported type, and `get` and `values` of its map: the declared type. */
+char *aetherImportedCallTypeName(AetherParser *p, AST *init) {
+    AST *call = init;
+    while (call && call->type == AST_ARRAY_ACCESS) call = call->left;
+    if (!call || call->type != AST_PROCEDURE_CALL || !call->token || !call->token->value) return NULL;
+    if (!call->left && strcmp(call->token->value, "aether_map_get_or") != 0 &&
+        strcmp(call->token->value, "aether_map_values") != 0)
+        return NULL;
+    return aetherCollectionTypeName(p, init);
 }
 
 char *aetherCollectionTypeName(AetherParser *p, AST *e) {
@@ -518,7 +552,8 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
             }
             char *recv = aetherInferSliceBaseTypeName(p, base->left);
             const char *ft = aetherFieldTypeName(p, recv, base->token->value);
-            if (!ft && g_importedFields && recv && !aetherFieldTypeName(p, recv, NULL))
+            if (!ft && recv && (g_importedFields || aetherReadsImportedMap(p, base->left)) &&
+                !aetherFieldTypeName(p, recv, NULL))
                 ft = aetherImportedFieldTypeName(p, recv, base->token->value);
             free(recv);
             return ft ? strdup(ft) : NULL;
@@ -538,12 +573,18 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
             /* A method call on such a receiver (`o.inner.m()`, `items[i].m()`).
              * parsePostfix mangles the callee to `Type.m` only for a plain
              * variable receiver; here the receiver's type gives the same key. */
-            if (!base->left || !base->token || !base->token->value || !p->funcReturns ||
-                strchr(base->token->value, '.'))
-                return NULL;
+            if (!base->left || !base->token || !base->token->value || !p->funcReturns) return NULL;
+            const char *method = strrchr(base->token->value, '.');
+            bool imported = g_importedFields || aetherReadsImportedMap(p, base->left);
+            if (method && !imported) return NULL;
             char *recv = aetherInferSliceBaseTypeName(p, base->left);
             const char *rt = NULL;
-            if (recv) {
+            if (recv && imported && !aetherFieldTypeName(p, recv, NULL)) {
+                char member[160];
+                snprintf(member, sizeof(member), "%s()", method ? method + 1 : base->token->value);
+                rt = aetherImportedFieldTypeName(p, recv, member);
+            }
+            if (recv && !rt && !method) {
                 size_t keyLen = strlen(recv) + 1 + strlen(base->token->value) + 1;
                 char *key = (char *)malloc(keyLen);
                 if (key) {

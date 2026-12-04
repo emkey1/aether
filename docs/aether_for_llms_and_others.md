@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-03-1*
+*Guide version: 2026-12-04-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -781,10 +781,10 @@ loop {                      // infinite
 character at a time, as a one-character `Text`), or a TOON array node
 (`ToonNode`, giving each element node). The collection may be a variable, a
 field (`o.items`, `self.items` in a method, `rows[i].items`), a call with a
-declared return type, a tuple item (`t.0`), or a slice. The field may be one of
-a type from a `use`d module. Any other collection is `[TYPE-001] cannot infer
-the type of the collection`: bind it to a typed local first
-(`let items: Int[] = o.all();`) and loop over that.
+declared return type, a tuple item (`t.0`), or a slice. The field or the method
+may be one of a type from a `use`d module. Any other collection, such as a list
+literal, is `[TYPE-001] cannot infer the type of the collection`: bind it to a
+typed local first (`let items: Int[] = [1, 2];`) and loop over that.
 
 ```aether
 type Order {
@@ -2139,9 +2139,8 @@ does not exist — re-read the message rather than inventing a rule for it.
   IMP-001, naming the files it looked for; its names then fail with SCOPE-001.
 - **[TYPE-001]** a type cannot be inferred → annotate it (including an untyped
   array literal such as `let xs: Int[] = [1, 2, 3];`). Also a foreach over
-  a list literal or a method of a type from a `use`d module (`cannot infer the
-  type of the collection`) → bind it first, `let items: Int[] = o.all();`, and
-  loop over `items`. Also
+  a list literal (`cannot infer the type of the collection`) → bind it first,
+  `let items: Int[] = [1, 2];`, and loop over `items`. Also
   a value of the wrong kind, where the message names the fix: `println` of
   a whole array, `int()` of a `Text`, and a `Real` where an `Int` is required
   (an operand of `%`, `div` or a shift, an array or `Text` index, a loop range

@@ -1,0 +1,19 @@
+// A loop over what a method of another file's type returns was "cannot infer the type of
+// the collection", and `let names = s.names();` said the method is not in scope.
+use "shelf_of_maps";
+fx {
+    let s: Shelf = mk();
+    loop n in s.names() { print(n, " "); }
+    loop n in mk().names() { print(n, " "); }
+    loop c in s.costs() { print(c * 2.0, " "); }
+    loop c in s.first("!") { print(c, " "); }
+    println("");
+    let names = s.names();
+    let top = s.names()[0];
+    let n = s.count();
+    let c = s.costs()[0];
+    let part = s.names()[1..];
+    println(length(names), " ", top, " ", n, " ", c, " ", part[0]);
+    let few: Bool = all x in s.names(): length(x) == 1;
+    println(few);
+}

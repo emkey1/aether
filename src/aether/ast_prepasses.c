@@ -3734,6 +3734,41 @@ void aetherAstCollectImportedFunctionNames(const char *mainSource, const char *p
     if (sink) aetherAstForEachUsedModule(mainSource, path, exportedFunctionNames, &names);
 }
 
+/* The return type of a method of a type body, `c` just past its `fn`. */
+static void collectMethodReturn(const char *c, const char *typeName, AetherImportFieldSink sink,
+                                void *ctx) {
+    const char *ns = c;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    char *name = trimmedCopy(ns, c);
+    while (isspace((unsigned char)*c)) c++;
+    int depth = 0;
+    while (*c) {
+        const char *next = skipCommentOrString(c);
+        if (next != c) {
+            c = next;
+            continue;
+        }
+        if (*c == '{' || *c == '}') break;
+        if (*c == '(') depth++;
+        if (*c == ')' && --depth == 0) break;
+        c++;
+    }
+    if (*c == ')') {
+        c++;
+        while (isspace((unsigned char)*c)) c++;
+        if (c[0] == '-' && c[1] == '>') {
+            const char *ts = c + 2;
+            while (isspace((unsigned char)*ts)) ts++;
+            const char *te = ts;
+            while (*te && *te != '{' && *te != '@' && *te != ';' && *te != '\n') te++;
+            char *type = *ts == '(' ? NULL : trimmedCopy(ts, te);
+            if (name && *name && type && *type) sink(ctx, typeName, name, type, 0);
+            free(type);
+        }
+    }
+    free(name);
+}
+
 /* The fields of one type body, `c` just past its `{`. Returns past its `}`. */
 static const char *collectRecordFields(const char *c, const char *typeName, AetherImportFieldSink sink,
                                        void *ctx) {
@@ -3760,6 +3795,7 @@ static const char *collectRecordFields(const char *c, const char *typeName, Aeth
             while (isspace((unsigned char)*after)) after++;
             if (len == 2 && strncmp(ns, "fn", 2) == 0) {
                 sink(ctx, typeName, NULL, NULL, 0);
+                collectMethodReturn(after, typeName, sink, ctx);
             } else if (*after == ':') {
                 const char *ts = after + 1;
                 while (isspace((unsigned char)*ts)) ts++;

@@ -1,0 +1,22 @@
+// A map in a field of another file's type: reading it was "this map is indexed where its
+// type cannot be named", and writing it, `length` and `in` stopped too.
+use "shelf_of_maps";
+fx {
+    let s: Shelf = mk();
+    println(s.stock["a"], " ", s.prices["a"] * 3, " ", s.rows["x"][1], " ", length(s.stock), " ", "a" in s.stock, " ", "z" in s.stock);
+    s.stock["c"] = 5;
+    s.stock["a"] = s.stock["a"] + 1;
+    s.rows["x"] = s.rows["x"] + [9];
+    s.rows["y"][0] = 8;
+    println(s.stock["c"], " ", s.stock["a"], " ", length(s.rows["x"]), " ", s.rows["y"][0]);
+    loop v in s.rows["x"] { print(v, " "); }
+    println("");
+    // Reals stay Reals in a `let` without a type.
+    let a = s.prices["a"] * 3;
+    let b = s.tags["t"].w * 3;
+    let c = s.tags["t"].half() * 3;
+    let d = get(s.prices, "a", 0.0);
+    let e = s.tags["t"];
+    println(a, " ", b, " ", c, " ", d, " ", e.n);
+    println(s.stock["zz"]); // stops here
+}

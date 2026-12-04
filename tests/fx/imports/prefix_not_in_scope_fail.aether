@@ -1,0 +1,6 @@
+// A misspelled name that starts like a type gets SCOPE-001 alone.
+type Shelf { n: Int; }
+fx {
+    let s: Shelf = new Shelf { n: 1 };
+    println(shelf_sise(s));
+}

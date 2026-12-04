@@ -7272,3 +7272,42 @@ On `3c91f5a` (`2026-12-04-1`). A list of tasks. The program runs and does what i
 ## The same tester's three hundred and twentieth round — 2026-12-04
 
 On `3c91f5a` (`2026-12-04-1`). The program of round 319 again: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and twenty-first round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). A calendar month as text. The last pasted output is the program's; the program itself is wrong (the width, and the weekday of 1 February 2024). A calendar
+program written here agrees with Python on 65 months. No finding.
+
+## The same tester's three hundred and twenty-second round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). A bare name that two modules export: the hint names `alpha.name` and `beta.name`, as pasted. No finding.
+
+## The same tester's three hundred and twenty-third round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Waiting times at one counter and at two: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and twenty-fourth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Distances between points, with a method that moves one: the first pasted line is the program's, the second is not. The source as sent prints `moved round 10.40`, the pasted line says `8.65`, which is the tester's own wrong expectation (it took √10 for √2). The build is right. No finding in the language.
+
+## The same tester's three hundred and twenty-fifth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Temperatures in Celsius and Fahrenheit, with an exported const used in both files: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and twenty-sixth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Books with lists of tags, counted in a map: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and twenty-seventh round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Direct loops over a method's result, over `keys(field)` and over `sorted(keys(field))` of an imported type. The pasted output is made up: that build refuses the source as sent, `[TYPE-001] cannot infer the type of the collection in `loop n in ...`` for `loop n in s.names()`. The two other loops ran. Fixed in `2026-12-04-3`, with what stood beside it: maps in an imported record's field, `let` from an imported method, and a function named after a type (`shelf_size` beside `Shelf`, "Legacy method call").
+
+Left open there: a method straight on the result of an imported method (`it.sub().half()`) stops with AETH-RUNTIME-NO-VALUE; an operand of an untyped `let` keeps the Int default for an imported method too (`let a = it.cost() * 3;` with a Real gives 7), one more form of the open owner decision on imported fields; `let a = if ok { m["a"].r } else { 0 };` with a Real field of a record in a map prints 2 with NARROW-001 in one file as well (1.01 printed it with no warning).
+
+## The same tester's three hundred and twenty-eighth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Round 327's source, run again: the pasted refusal is the build's. The round's own source, `coin_make` and `coin_text` beside an exported type `Coin`, is refused there with four lines of "Legacy method call ... is no longer supported", as pasted, with no code, file or line. Both are fixed in `2026-12-04-3`: the first source prints its two lines, the second `euro 100 cent 1 sum 101`.
+
+## The same tester's three hundred and twenty-ninth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). Prices and a bill in three files: the pasted output is the program's. No finding.

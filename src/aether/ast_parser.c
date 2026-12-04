@@ -6039,7 +6039,7 @@ static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hi
     /* `let v = r.n;` is not inferred (the inference policy), but the field's
      * declared type is known: name it rather than the `Real` example (a model
      * tester, 2026-12-02). */
-    char *field = init ? aetherInferSliceBaseTypeName(p, init) : NULL;
+    char *field = init ? aetherCollectionTypeName(p, init) : NULL;
     if (field) {
         snprintf(hint, n, "add an explicit type: `let %s: %s = ...;`.", vn, field);
         free(field);
@@ -6449,6 +6449,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             return NULL;
         }
         char *inferred = inferLetTypeName(p, init);
+        if (!inferred) inferred = aetherImportedCallTypeName(p, init);
         if (!inferred && aetherIsMapLiteral(init)) {
             /* D68: `{}` has no value type to infer. */
             char detail[200];
@@ -11691,9 +11692,16 @@ static void aetherImportTypeSink(void *ctxv, const char *name, const char *aethe
     }
 }
 
+/* Two used modules may each export a type of one name: what they say
+ * differently is recorded as "", unknown. */
+static void aetherNoteImportedMember(AetherBindingTable *t, const char *key, const char *val) {
+    const char *old = bindingTableGet(t, key, strlen(key));
+    bindingTableSet(t, key, old && strcmp(old, val) != 0 ? "" : val);
+}
+
 /* The fields of an imported record type, under keys of their own ("use:R.f",
- * "use:R.f#slot", "use:R#methods"): sorted_by and aetherCollectionTypeName read
- * them. */
+ * "use:R.f#slot", "use:R#methods"), and the return types of its methods
+ * ("use:R.m()"): sorted_by, aetherCollectionTypeName and the map reads use them. */
 static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *field,
                                   const char *fieldType, int place) {
     AetherBindingTable *fieldTypes = (AetherBindingTable *)ctxv;
@@ -11704,11 +11712,16 @@ static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *
         bindingTableSet(fieldTypes, key, "1");
         return;
     }
+    if (place == 0) {
+        snprintf(key, sizeof(key), "use:%s.%s()", typeName, field);
+        aetherNoteImportedMember(fieldTypes, key, fieldType);
+        return;
+    }
     snprintf(key, sizeof(key), "use:%s.%s", typeName, field);
-    bindingTableSet(fieldTypes, key, fieldType);
+    aetherNoteImportedMember(fieldTypes, key, fieldType);
     snprintf(key, sizeof(key), "use:%s.%s#slot", typeName, field);
     snprintf(val, sizeof(val), "%d", place);
-    bindingTableSet(fieldTypes, key, val);
+    aetherNoteImportedMember(fieldTypes, key, val);
 }
 
 /* The TOON Bool accessors (toon_get_bool[_or], toon_bool_value,

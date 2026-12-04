@@ -1,0 +1,8 @@
+// Two files export a type of one name: the second one's field types were used for both,
+// so a loop over the first one's Int list printed 1.0.
+use "box_of_int";
+use "box_of_real";
+fx {
+    let a = ints();
+    loop x in a.xs { println(x); }
+}

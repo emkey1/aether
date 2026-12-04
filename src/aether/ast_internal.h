@@ -397,6 +397,10 @@ void aetherNoteBareMapKey(const char *name, int len);
 char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base);
 /* The same, and a field of an imported type: for a loop, a quantifier, a slice. */
 char *aetherCollectionTypeName(AetherParser *p, AST *e);
+char *aetherImportedCallTypeName(AetherParser *p, AST *init);
+/* The temp of a record read out of a map that only a `use`d module types. */
+#define AETHER_IMPORTED_MAP_TEMP "__aether_mri_"
+bool aetherReadsImportedMap(AetherParser *p, AST *e);
 bool aetherChainEqual(const AST *a, const AST *b);
 AST *aetherHoistCallReceivers(AetherParser *p, AST *node);
 AST *aetherBindCallRecord(AetherParser *p, AST *node, int line);
@@ -454,6 +458,7 @@ bool aetherIsMapLiteral(const AST *n);
 void aetherSetMapLiteralCode(AST *lit, VarType vt);
 bool aetherChainHasMapGet(const AST *lv);
 char *aetherMapTypeNameOfExpr(AetherParser *p, AST *base);
+char *aetherLocalMapTypeNameOfExpr(AetherParser *p, AST *base);
 AST *aetherBuildMapGet(AetherParser *p, AST *base, AST *key, const char *mapType, int line);
 AST *aetherLowerMapStore(AetherParser *p, AST *assign);
 AST *aetherLowerMapMutatorStmt(AetherParser *p, AST *call);

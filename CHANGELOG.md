@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-3
+
+The front end and rea, on `1.02-dev`; not a release. Programs that were refused now run.
+
+- A method of a type from a `use`d module: a loop, a quantifier and a slice over its result, and `let names = shelf.names();`, were TYPE-001 or
+  SCOPE-001 "'Shelf.names' not in scope" (`tests/fx/imports/imported_method_loop_pass`).
+- A map in a field of such a type: `s.stock[k]` was TYPE-001 "this map is indexed where its type cannot be named", `s.stock[k] = v` and
+  `length(s.stock)` stopped at run time, `k in s.stock` was SYN-001. `let n = get(s.stock, k, 0);` is inferred
+  (`tests/fx/imports/imported_map_field_stop`).
+- Two modules that export a type of one name: a loop over a field that the two types declare differently is TYPE-001. It took the second module's type
+  for both, so a loop over an `Int[]` could print `1.0`; that was new in `2026-12-03-25` (`tests/fx/imports/two_types_of_one_name_fail`).
+- A function of another file named after a type, `shelf_size` beside `Shelf`, was "Legacy method call 'shelf_size' is no longer supported"; a name that
+  is not in scope no longer gets that line as well (`tests/fx/imports/type_and_prefix_pass`, `prefix_not_in_scope_fail`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-04-2`.
+
 ## 2026-12-04-2
 
 rea, on `1.02-dev`; not a release. Messages only.

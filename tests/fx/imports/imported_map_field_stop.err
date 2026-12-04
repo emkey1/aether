@@ -1,0 +1,1 @@
+key "zz" is not in the map; use has(s.stock, "zz")

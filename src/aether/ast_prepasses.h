@@ -59,7 +59,8 @@ void aetherAstCollectImportedTypes(const char *mainSource, const char *path,
 
 /* Sink for aetherAstCollectImportedRecordFields: called once per field of each
  * `export type` of an imported module, with the field's place counted from 1,
- * and once with a NULL field for a type that has a method. */
+ * once with a NULL field for a type that has a method, and once per method with
+ * its name, its return type and place 0 (a tuple return is left out). */
 typedef void (*AetherImportFieldSink)(void *ctx, const char *typeName, const char *field,
                                       const char *fieldType, int place);
 void aetherAstCollectImportedRecordFields(const char *mainSource, const char *path,

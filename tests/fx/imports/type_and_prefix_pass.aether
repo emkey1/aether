@@ -1,0 +1,8 @@
+// A function of another file named after a type of it, `shelf_size` beside `Shelf`:
+// "Legacy method call 'shelf_size' is no longer supported".
+use "type_and_prefix";
+fx {
+    let s: Shelf = shelf_new(3);
+    let t: Shelf = shelf_new(4);
+    println(shelf_size(s), " ", t.n);
+}

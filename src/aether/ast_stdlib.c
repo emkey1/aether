@@ -302,6 +302,8 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
         slot = bindingTableGet(p->fieldTypes, key, strlen(key));
         snprintf(key, sizeof(key), "use:%s#methods", bare);
         importedMethods = bindingTableGet(p->fieldTypes, key, strlen(key)) != NULL;
+        if (ftype && !*ftype) ftype = NULL;
+        if (slot && !*slot) slot = NULL;
     }
     VarType vt = TYPE_UNKNOWN;
     const char *reaName = NULL;
@@ -372,7 +374,7 @@ bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
         else if (strcmp(fn, "aether_map_keys") == 0 || strcmp(fn, "aether_map_values") == 0)
             setTypeAST(call, TYPE_ARRAY);
         else if (strcmp(fn, "aether_map_get_or") == 0 && call->child_count >= 1) {
-            char *mt = aetherMapTypeNameOfExpr(p, call->children[0]);
+            char *mt = aetherLocalMapTypeNameOfExpr(p, call->children[0]);
             char *vt = aetherMapValueTypeName(mt);
             setTypeAST(call, aetherVarTypeForTypeName(vt));
             if (call->child_count == 3) {
@@ -555,7 +557,8 @@ AST *aetherMapHoistRead(AetherParser *p, AST *get, int line) {
     if (!tn) return get;
     static PSCAL_THREAD_LOCAL int readSerial = 0;
     char name[48];
-    snprintf(name, sizeof(name), "__aether_mr_%d", ++readSerial);
+    snprintf(name, sizeof(name), "%s%d",
+             aetherReadsImportedMap(p, get) ? AETHER_IMPORTED_MAP_TEMP : "__aether_mr_", ++readSerial);
     AST *decl = buildTypedLetDecl(name, tn, get, line);
     if (!decl) { free(tn); return NULL; }
     if (p->bindings) bindingTableSet(p->bindings, name, tn);
@@ -718,6 +721,15 @@ static AST *aetherBuildCallStmt(AST *call) {
 
 /* The map type name of `base`, or NULL. */
 char *aetherMapTypeNameOfExpr(AetherParser *p, AST *base) {
+    char *t = aetherCollectionTypeName(p, base);
+    if (t && aetherTypeNameIsMap(t)) return t;
+    free(t);
+    return NULL;
+}
+
+/* The same without what only a `use`d module declares: the type of a
+ * `get(o.field, k, d)` stays what it was (the owner's decision). */
+char *aetherLocalMapTypeNameOfExpr(AetherParser *p, AST *base) {
     char *t = aetherInferSliceBaseTypeName(p, base);
     if (t && aetherTypeNameIsMap(t)) return t;
     free(t);
