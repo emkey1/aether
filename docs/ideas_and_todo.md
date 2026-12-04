@@ -7984,3 +7984,19 @@ On the dev build 2026-12-04-38. Line 2 mended to `["ann:12", "bob:7", "cy:15"]` 
 ## The same tester's four hundred and ninetieth round — 2026-12-04
 
 On the dev build 2026-12-04-39. Line 3 became the hint's `type Player { name: Text; score: Int; }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "`Option<Player>` is Rust's, and Aether has no Option type.", hint "a record may be `nil`: `let best: Player = nil;`, tested with `best != nil`." The tester's question whether `let mut` is Aether: it is an accepted synonym of `let`, written in the full guide's table of accepted forms (`let` is already mutable). Checked ahead: `best.as_ref().unwrap().score` was told to bind the call, which met "method 'unwrap' is not defined" next; 2026-12-04-40 says Aether has no Option and to read `best.score`. With the messages taken in turn the program runs and prints `best: cy avg: 11.333333333333334`.
+
+## The same tester's four hundred and ninety-first round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 4 became `let mut best: Player = nil;`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 6, "a loop has one variable.", hint "loop over the positions: `loop i in 0..length(lines) { let x = lines[i]; ... }`." (the line's own names, since 2026-12-04-39). The tester expected `i32` on line 5 first; a type name is judged after the parse, so the parser's messages come first, top to bottom, and the type messages follow in one batch. No finding.
+
+## The same tester's four hundred and ninety-second round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 6 became the hint's `loop i in 0..length(lines) { let x = lines[i];`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "the type of a list is the type of its values and then `[]`.", hint "write `Text[]`." for `Vec<&str>`. No finding.
+
+## The same tester's four hundred and ninety-third round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 7 became `let parts: Text[] = x.split(':').collect();`. The paste (SYN-001 "expected an expression, found '''.", hint "a text is written in `\"` quotes, and Aether has no character literals: write \":\".") is not the build's, and the hint is in no source: the build accepts `':'` as a one-character Text and gives SCOPE-001 on line 7, "Text[] has no method 'collect'.", hint "leave out `.collect()`: ... `split(s, sep)` already gives a `Text[]`." (checked with the tool's binary). No finding.
+
+## The same tester's four hundred and ninety-fourth round — 2026-12-04
+
+On the dev build 2026-12-04-40. Line 7 became `let parts: Text[] = x.split(':');` (`s.split(sep)` is an accepted spelling of `split(s, sep)`, as the full guide says). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "'match' is not Aether syntax.", hint "Aether has no `Result` to match on: write `let (s, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` for the `Err` arm." Checked ahead: with that mend the next call gives FIELD-002 on line 11 for `.unwrap()` ("write `best.score`, once `best != nil` has been tested.") and SCOPE-001 on line 12 for `.to_string()`. No finding.
