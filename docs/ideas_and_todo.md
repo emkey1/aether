@@ -7637,3 +7637,23 @@ On release `1.1`. `grades_to_marks`'s header made `fn grades_to_marks(grades: In
 ## The same tester's four hundred and sixth round — 2026-12-04
 
 On release `1.1`. Told by round 405's message that the range was the fault, the hurried model wrote `for g in 0..len(grades):`. The paste ("expected '{', got ':'", "help: check your syntax and try again.") is not exact: the tool's sandbox and binary give SYN-001 on line 3, "expected '{' to open loop body.", with the usual help line and no hint. The tester's point stands and was the reason for -10: obeying the misplaced range message turned `g` from a grade into an index, a wrong program that no later message would catch. On `main` (2026-12-04-10) round 405's line says "expected '{' to open the loop body, not ':'" with `loop g in grades { ... }`, and this line gains "a loop body is written in braces, not after ':'".
+
+## The same tester's four hundred and seventh round — 2026-12-04
+
+On release `1.1`. Line 3's `:` made `{` (`for g in 0..len(grades) {`). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "expected '{' after the if condition.", hint `if c { ... }`. No finding.
+
+## The same tester's four hundred and eighth round — 2026-12-04
+
+On release `1.1`. Line 4's `:` made `{`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 6, "'elif' is not Aether syntax.", hint "spell it `else if`.". The tester's note is a small finding: the hint gives the spelling but not the `}` a Python writer has not written; on `main` (2026-12-04-11) it reads "spell it `else if`, after the closing `}`: `} else if c { ... }`." (`tests/fx/diag/elif_python_shape_fail`).
+
+## The same tester's four hundred and ninth round — 2026-12-04
+
+On release `1.1`. `elif` made `else if`, the `:` kept. The paste (line 6, "expected '{' after the else-if condition", and a help line naming TUP-001) is not the build's: the tool's sandbox and binary give SYN-001 on line 6, "unexpected token in block; expected a statement.", hint "this `else` has no `if` before it: an `if` takes one `else`, the last.", help SYN-001. The help line is right; the hint is the finding: the `else` sits inside the `if` body whose `}` is missing, with the `if` two lines above. On `main` (2026-12-04-11) an `else` inside an open `if` (or `else if`) body gets "close the `if` body with `}` before the `else`: `} else if c { ... }`" (or `} else { ... }`); a true second `else` keeps the old hint (`tests/fx/diag/else_if_in_open_if_body_fail`, `else_in_open_if_body_fail`, `else_twice_fail`).
+
+## The same tester's four hundred and tenth round — 2026-12-04
+
+On release `1.1`. Line 6 made `} else if g >= 75:`. The paste (line 7, "'else' is not valid here.", a hint close to the new dev-build wording) is not the build's: the tool's sandbox and binary give SYN-001 on line 6, "expected '{' after the if condition.", hint `if c { ... }`, which is what the tester itself expected. No finding. Four of the last six pastes (405, 406, 409, 410) were not the build's text; the tool keeps no per-call log, so each round is checked by running its source.
+
+## The same tester's four hundred and eleventh round — 2026-12-04
+
+On release `1.1`. Line 6 made `} else if g >= 75 {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 8, "unexpected token in block; expected a statement.", hint "this `else` has no `if` before it ...", for `else:` inside the open `else if` body. The same finding as round 409, at an `else if` body; the -11 change covers it (the dev build says "close the `if` body with `}` before the `else`: `} else { ... }`").

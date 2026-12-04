@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-11
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `elif` (and `elsif`, `elseif`) as a statement: the hint "spell it `else if`." reads "spell it `else if`, after the closing `}`:
+  `} else if c { ... }`.", since a Python writer has not written the `}` either (a model tester's round 408;
+  `tests/fx/diag/elif_python_shape_fail`). The if-expression's hint is as it was.
+- An `else` inside an `if` (or `else if`) body whose `}` is missing: the hint said "this `else` has no `if` before it: an `if` takes one
+  `else`, the last.", with the `if` right above; it reads "close the `if` body with `}` before the `else`: `} else if c { ... }`" (or
+  `} else { ... }`). A second `else` after a finished `if ... else` keeps the old hint (round 409;
+  `tests/fx/diag/else_if_in_open_if_body_fail`, `else_in_open_if_body_fail`, `else_twice_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-10`.
+
 ## 2026-12-04-10
 
 The front end, on `1.11-dev`; not a release. Messages only.

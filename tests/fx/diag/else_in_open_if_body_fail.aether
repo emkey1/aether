@@ -1,0 +1,11 @@
+// A plain `else` inside an `if` body whose `}` is missing (round 409's shape, Python's `else:`).
+fn main() -> Void {
+    let g: Int = 80;
+    let mark: Text = "C";
+    if g >= 90 {
+        mark = "A";
+    else:
+        mark = "B";
+    }
+    fx { println(mark); }
+}

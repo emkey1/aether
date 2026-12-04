@@ -1,0 +1,12 @@
+// `else if` inside an `if` body whose `}` is missing: the hint said "this `else` has no `if`
+// before it" with an `if` right above (a model tester's round 409). It names the `}`.
+fn main() -> Void {
+    let g: Int = 80;
+    let mark: Text = "C";
+    if g >= 90 {
+        mark = "A";
+    else if g >= 75 {
+        mark = "B";
+    }
+    fx { println(mark); }
+}

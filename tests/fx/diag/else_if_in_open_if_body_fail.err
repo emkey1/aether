@@ -1,0 +1,2 @@
+close the `if` body with `}` before the `else`: `} else if c { ... }`
+!has no `if` before it

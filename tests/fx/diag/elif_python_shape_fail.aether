@@ -1,0 +1,12 @@
+// Python's `elif c:` with no `}` before it: the hint said only "spell it `else if`", and the
+// model had to find the braces elsewhere (a model tester's round 408). It shows the shape.
+fn main() -> Void {
+    let g: Int = 80;
+    let mark: Text = "C";
+    if g >= 90 {
+        mark = "A";
+    elif g >= 75:
+        mark = "B";
+    }
+    fx { println(mark); }
+}

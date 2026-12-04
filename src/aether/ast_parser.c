@@ -79,6 +79,10 @@
 /* Set while a `mod` block's member is parsed, for hints that differ there. */
 static PSCAL_THREAD_LOCAL bool g_aetherParsingModMember = false;
 static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, size_t n);
+/* Set by parseIfStmt just before it parses an `if` (or `else if`) body with
+ * parseBlock, which reads and clears it: an `else` inside that body means the
+ * body's `}` is missing, not a second `else`. */
+static PSCAL_THREAD_LOCAL bool g_aetherNextBlockIsIfBody = false;
 
 static PSCAL_THREAD_LOCAL int g_aetherAstDiagCount = 0;
 /* `t.0` on a variable whose tuple type came from another module lowers to a
@@ -6804,6 +6808,7 @@ static AST *parseIfStmt(AetherParser *p) {
     }
     AST *thenBranch = NULL;
     if (p->current.type == REA_TOKEN_LEFT_BRACE) {
+        g_aetherNextBlockIsIfBody = true;
         thenBranch = parseBlock(p);
     } else {
         const char *hint = aetherIfBodyHint(p);
@@ -7110,9 +7115,9 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "import",    "imports are written `use \"module_name\";`.", true },
         { "include",   "imports are written `use \"module_name\";`.", true },
         { "require",   "imports are written `use \"module_name\";`.", true },
-        { "elif",      "spell it `else if`.", true },
-        { "elsif",     "spell it `else if`.", false },
-        { "elseif",    "spell it `else if`.", false },
+        { "elif",      "spell it `else if`, after the closing `}`: `} else if c { ... }`.", true },
+        { "elsif",     "spell it `else if`, after the closing `}`: `} else if c { ... }`.", false },
+        { "elseif",    "spell it `else if`, after the closing `}`: `} else if c { ... }`.", false },
         { "using",     "imports are written `use \"module_name\";`.", false },
         { "from",      "imports are written `use \"module_name\";`; then call its exports by name.", false },
         { "module",    "a module is written `mod Name { ... }`.", false },
@@ -8101,6 +8106,8 @@ AST *parseStatement(AetherParser *p) {
 }
 
 AST *parseBlock(AetherParser *p) {
+    bool isIfBody = g_aetherNextBlockIsIfBody;
+    g_aetherNextBlockIsIfBody = false;
     if (p->current.type != REA_TOKEN_LEFT_BRACE) return NULL;
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '{' */
@@ -8114,10 +8121,19 @@ AST *parseBlock(AetherParser *p) {
              * SYN-001 instead. */
             if (!p->hadError) {
                 const char *at = p->current.start ? p->current.start : "";
+                /* `if c { ... else if d:` with the `}` missing: "this `else` has
+                 * no `if` before it" when one is right above (a model tester's
+                 * round 409). */
+                bool elseInIfBody = isIfBody && p->current.type == REA_TOKEN_ELSE;
+                bool elseIfNext = elseInIfBody && aetherPeekToken(p).type == REA_TOKEN_IF;
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                         "unexpected token in block; expected a statement.",
                         strncmp(at, "--", 2) == 0 && isspace((unsigned char)at[2])
                             ? "a comment starts with `//`."
+                        : elseIfNext
+                            ? "close the `if` body with `}` before the `else`: `} else if c { ... }`."
+                        : elseInIfBody
+                            ? "close the `if` body with `}` before the `else`: `} else { ... }`."
                         : p->current.type == REA_TOKEN_ELSE
                             ? "this `else` has no `if` before it: an `if` takes one `else`, the last."
                         : strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0
