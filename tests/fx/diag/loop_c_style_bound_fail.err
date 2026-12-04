@@ -1,0 +1,1 @@
+count with `loop i in 0..ps.length { ... }`; the upper bound is left out.

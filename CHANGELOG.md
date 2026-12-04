@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-20
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A C-style `for (let i = 0; i < ps.length; i++)`: the hint said `loop i in 0..n { ... }; n is left out.`; it uses the loop's own
+  start and bound, "count with `loop i in 0..ps.length { ... }`; the upper bound is left out.", and for `<=` adds 1 (a model
+  tester's round 438; `tests/fx/diag/loop_c_style_bound_fail`, `loop_c_style_lesseq_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-19`.
+
 ## 2026-12-04-19
 
 The front end, on `1.11-dev`; not a release. Messages only. Four JavaScript habits, checked ahead of a model tester's JavaScript

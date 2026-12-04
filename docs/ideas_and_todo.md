@@ -7765,3 +7765,15 @@ On the dev build 2026-12-04-18. Line 2 made `fn totals(ps: Player[]) -> Int[] { 
 ## The same tester's four hundred and thirty-seventh round — 2026-12-04
 
 On the dev build 2026-12-04-18. `let out = [];` made `let out: Int[] = [];`. The paste ("'const' is not allowed inside a function; use `let`.", a hint writing the arrow function in Aether) is not the build's: `const` is allowed in a function, and the tool's sandbox and binary give SYN-001 on line 2, "expected ')' to close parenthesized expression", with the list-and-tuple hint, for `(a, b) => a + b`. That hint is the one -19 replaces ("Aether has no arrow functions: declare one with `fn`, ..."), checked ahead before this round.
+
+## The same tester's four hundred and thirty-eighth round — 2026-12-04
+
+On the dev build 2026-12-04-18, the model mending by -19's arrow-function hint (`fn add(a: Int, b: Int) -> Int { ret a + b; }` inside `totals`). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "Aether has no `for (start; test; step)` loop.", hint `loop i in 0..n { ... }; n is left out.`. The nested `fn` is allowed (D62). The tester's note is a small finding: the hint could use the loop's own bound (`loop i in 0..ps.length`). After this round the tester's tool moved to 2026-12-04-19 (3732b62), verified live.
+
+## The same tester's four hundred and thirty-ninth round — 2026-12-04
+
+On the dev build 2026-12-04-19. The C-style header made `loop i in 0..ps.length {`. The paste (SYN-001 for `return` at the end of line 2) is not the build's: the tool's sandbox and binary give SCOPE-001 on line 2, "Int[] has no method 'push'.", hint `xs = xs + [v];`, for `out.push(...)`, which comes first on the line. No finding in the message; three of the last seven pastes in this series were invented.
+
+## The same tester's four hundred and fortieth round — 2026-12-04
+
+On the dev build 2026-12-04-19. `out.push(...)` made `out = out + [...]`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "'return' is not Aether syntax.". The tester kept the asked order (call, paste, then notes) and named its round-439 paste as invented. No finding. (`ps.length` is a documented leniency, `length(ps)`.)

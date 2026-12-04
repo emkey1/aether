@@ -1,0 +1,6 @@
+// A C-style `for` with `<=`: the hint adds 1 to the bound.
+fn main() -> Void {
+    for (let i = 1; i <= 3; i++) {
+        fx { println(i); }
+    }
+}

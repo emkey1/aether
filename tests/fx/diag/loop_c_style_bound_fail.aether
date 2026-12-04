@@ -1,0 +1,8 @@
+// A C-style `for` over a list's length: the hint said `loop i in 0..n`; it uses the loop's own
+// start and bound (a model tester's round 438, JavaScript habits).
+fn main() -> Void {
+    let ps: Int[] = [3, 4];
+    for (let i = 0; i < ps.length; i++) {
+        fx { println(ps[i]); }
+    }
+}

@@ -7023,6 +7023,40 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     if (hasSemi && (hasLet || *c == '=' || *c == ':')) {
         detail = "Aether has no `for (start; test; step)` loop.";
         snprintf(hint, sizeof(hint), "count with `loop %.*s in 0..n { ... }`; n is left out.", nameLen, name);
+        /* `for (let i = 0; i < ps.length; i++)`: the loop's own start and
+         * bound, `loop i in 0..ps.length` (a model tester's round 438). */
+        const char *s = c;
+        if (*s == ':') { while (*s && *s != '=' && *s != ';') s++; }
+        if (*s == '=') {
+            s++;
+            while (isspace((unsigned char)*s)) s++;
+            const char *startText = s;
+            while (*s && *s != ';') s++;
+            int startLen = (int)(s - startText);
+            while (startLen > 0 && isspace((unsigned char)startText[startLen - 1])) startLen--;
+            if (*s == ';') {
+                s++;
+                while (isspace((unsigned char)*s)) s++;
+                if (strncmp(s, name, (size_t)nameLen) == 0 && !isalnum((unsigned char)s[nameLen]) &&
+                    s[nameLen] != '_') {
+                    s += nameLen;
+                    while (isspace((unsigned char)*s)) s++;
+                    bool lessEq = s[0] == '<' && s[1] == '=';
+                    if (s[0] == '<') {
+                        s += lessEq ? 2 : 1;
+                        while (isspace((unsigned char)*s)) s++;
+                        const char *boundText = s;
+                        while (*s && *s != ';') s++;
+                        int boundLen = (int)(s - boundText);
+                        while (boundLen > 0 && isspace((unsigned char)boundText[boundLen - 1])) boundLen--;
+                        if (startLen > 0 && startLen < 40 && boundLen > 0 && boundLen < 60)
+                            snprintf(hint, sizeof(hint), "count with `loop %.*s in %.*s..%.*s%s { ... }`; the upper bound is "
+                                     "left out%s.", nameLen, name, startLen, startText, boundLen, boundText,
+                                     lessEq ? " + 1" : "", lessEq ? ", so `<=` adds 1" : "");
+                    }
+                }
+            }
+        }
     } else if (*c == ',') {
         detail = "a loop has one variable.";
         /* What is walked: a map has no positions. */
