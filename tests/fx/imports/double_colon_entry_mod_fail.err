@@ -1,0 +1,4 @@
+is not Aether syntax: `::` does not qualify a name
+is a `mod` in this file
+move `mod shop { ... }` into shop.aether
+!qualify it with a dot

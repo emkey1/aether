@@ -7617,3 +7617,11 @@ On release `1.1`. `shop::total(items)` made `shop.total(items)`. The paste (SCOP
 ## The same tester's four hundred and first round — 2026-12-04
 
 On release `1.1`. `join(Names, ",")` made `join(Names(), ",")`. The pasted answer is the build's (checked in the tool's sandbox with its binary): FX-001 on line 10 for `print` outside `fx`. Checking the next step found something: with `print` in `fx`, `shop.total(items)` is SCOPE-001 ("'shop' is a `mod` in this file, but a module lives in a file of its own: move ..."), yet round 399's SYN-001 hint for `shop::total` offered "qualify it with a dot, `shop.total(...)`" for that same in-file `mod`. The bare `total(items)` runs (`total 3.75 names pen,cup pairs 1.5`). To fix: for a `mod` declared in the program's own file, the `::` hint gives the in-file `mod` advice, not the dot. Owner question: exports of a `mod` in the entry file work by bare name but not qualified; refuse the in-file `mod`, allow `shop.f`, or keep both as they are?
+
+## The same tester's four hundred and second round — 2026-12-04
+
+On release `1.1`. `print(...)` put inside `fx`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SCOPE-001 on line 10 for `shop.total`, with the in-file `mod` hint. The tester named the finding of round 401 on its own: the `::` hint's dot advice holds only for a module in a file of its own. Fixed on `main` (2026-12-04-9).
+
+## The same tester's four hundred and third round — 2026-12-04
+
+On release `1.1`. `shop.total(items)` made `total(items)`. The pasted answer is the build's (checked in the tool's sandbox with its binary): the program runs and prints `total 3.75 names pen,cup pairs 1.5`. The hurried program of rounds 390 to 403 is mended, one message at a time; each message named its own fault. Two hints on the way were wrong or vague and are fixed on `main` (TUP-001's record types and FUNC-001's name in -8, the `::` dot advice for an in-file `mod` in -9). No finding.

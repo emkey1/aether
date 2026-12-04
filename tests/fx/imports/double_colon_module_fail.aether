@@ -1,0 +1,6 @@
+// `dc_shop::total(...)` for a module in a file of its own: the hint offers the bare name
+// and the dot, and both work there (compare double_colon_entry_mod_fail).
+use "dc_shop";
+fn main() -> Void {
+    fx { println(dc_shop::total(2)); }
+}

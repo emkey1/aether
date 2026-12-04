@@ -7207,13 +7207,19 @@ static bool aetherReportDoubleColon(AetherParser *p) {
     char member[48];
     snprintf(member, sizeof(member), "%.*s", after.length > 40 ? 40 : (int)after.length,
              after.start ? after.start : "name");
-    char detail[256], hint[256];
+    char detail[256], hint[360];
     snprintf(detail, sizeof(detail), "`%s::%s` is not Aether syntax: `::` does not qualify a name.",
              prevText, member);
-    snprintf(hint, sizeof(hint),
-             "call a module's export by its name, `%s(...)`, or qualify it with a dot, "
-             "`%s.%s(...)`.",
-             member, prevText, member);
+    /* A `mod` in the program's own file: `shop.total(...)` is SCOPE-001 there,
+     * so the dot was a dead end (a model tester's round 401). Its advice. */
+    const char *entryMod = aetherEntryFileModHint(prevText);
+    if (entryMod)
+        snprintf(hint, sizeof(hint), "%s", entryMod);
+    else
+        snprintf(hint, sizeof(hint),
+                 "call a module's export by its name, `%s(...)`, or qualify it with a dot, "
+                 "`%s.%s(...)`.",
+                 member, prevText, member);
     reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
     p->hadError = true;
     return true;

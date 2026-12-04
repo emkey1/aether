@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-9
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- SYN-001 for `shop::total(...)` where `mod shop` is in the program's own file gives that `mod`'s advice (move it into `shop.aether`
+  and `use` it); it said "qualify it with a dot, `shop.total(...)`", which such a `mod` refuses with SCOPE-001 (a model tester's rounds
+  401 and 402; `tests/fx/imports/double_colon_entry_mod_fail`). A module in a file of its own keeps the dot advice, where both forms
+  work (`tests/fx/imports/double_colon_module_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-8`.
+
 ## 2026-12-04-8
 
 The front end, on `1.11-dev`; not a release. Messages only.

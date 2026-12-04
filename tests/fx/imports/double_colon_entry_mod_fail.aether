@@ -1,0 +1,9 @@
+// `shop::total(...)` with `mod shop` in the program's own file: the SYN-001 hint offered
+// "qualify it with a dot, `shop.total(...)`", which that `mod` refuses (SCOPE-001, a model
+// tester's round 401). It now gives the in-file `mod` advice.
+mod shop {
+    export fn total(n: Int) -> Int { ret n * 2; }
+}
+fn main() -> Void {
+    fx { println(shop::total(2)); }
+}
