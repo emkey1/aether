@@ -1,0 +1,1 @@
+write `loop x in items { ... }` over a collection, or `loop i in 0..n { ... }` over a range

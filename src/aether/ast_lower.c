@@ -3066,6 +3066,7 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
      * author meant something other than a number. */
     /* No bound at all (`loop i in ..5`, `loop i in {`): the loop-header message
      * says more than parsePrimary's generic missing-expression one. */
+    const char *lowStart = p->current.start;
     AST *low = (p->current.type == AE_TOKEN_DOTDOT || p->current.type == opener)
                    ? NULL : parseAdd(p);
     if (!low) {
@@ -3090,9 +3091,27 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
         return loop;
     }
     if (p->current.type != AE_TOKEN_DOTDOT) {
-        if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
+        if (!p->hadError && !bodyFn && p->current.type == REA_TOKEN_COLON) {
+            /* `for g in grades:`, Python's body opener: it was "expected
+             * '<low>..<high>' in loop range", when a collection is fine (a
+             * model tester's round 405). */
+            char coll[64] = "items";
+            if (lowStart && p->current.start && p->current.start > lowStart) {
+                int n = (int)(p->current.start - lowStart);
+                while (n > 0 && (lowStart[n - 1] == ' ' || lowStart[n - 1] == '\t')) n--;
+                if (n > 0 && n < (int)sizeof(coll)) snprintf(coll, sizeof(coll), "%.*s", n, lowStart);
+            }
+            char hint[200];
+            snprintf(hint, sizeof(hint),
+                     "a loop body is written in braces: `loop %s in %s { ... }`.", nameBuf, coll);
+            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
+                                 "expected '{' to open the loop body, not ':'.", hint);
+        } else if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                 bodyFn ? "expected ':' after the collection or `<low>..<high>` of `all`/`any`."
-                       : "expected '<low>..<high>' in loop range.", NULL);
+                       : "expected '<low>..<high>' in loop range.",
+                bodyFn ? NULL
+                       : "write `loop x in items { ... }` over a collection, or `loop i in 0..n { ... }` "
+                         "over a range.");
         p->hadError = true;
         freeAST(low);
         free(nameBuf);
@@ -3225,9 +3244,14 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
     } else if (p->current.type == REA_TOKEN_LEFT_BRACE) {
         body = parseBlock(p);
     } else {
+        /* `for i in 0..n:`: Python's body opener got no hint (round 405). */
+        char colonHint[160];
+        snprintf(colonHint, sizeof(colonHint),
+                 "a loop body is written in braces, not after ':': `loop %s in 0..n { ... }`.", nameBuf);
         reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                 "expected '{' to open loop body.",
-                isAetherKeyword(&p->current, "by") ? "the step is written `step`: `0..n step 2`." : NULL);
+                isAetherKeyword(&p->current, "by") ? "the step is written `step`: `0..n step 2`."
+                : p->current.type == REA_TOKEN_COLON ? colonHint : NULL);
         p->hadError = true;
         if (step) freeAST(step);
         freeAST(low);

@@ -1,0 +1,8 @@
+// A Python `:` after a range got "expected '{' to open loop body" with no hint (a model tester's round 405).
+fn main() -> Void {
+    let grades: Int[] = [1, 2];
+    let s: Int = 0;
+    for i in 0..2:
+        s = s + i
+    fx { println(s); }
+}

@@ -1,0 +1,7 @@
+// A loop written `do ... end`: the range message now says what a loop header can be (a model tester's round 405).
+fn main() -> Void {
+    let grades: Int[] = [1, 2];
+    let s: Int = 0;
+    for g in grades do s = s + g; end
+    fx { println(s); }
+}

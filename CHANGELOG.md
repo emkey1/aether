@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-10
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A loop body opened with Python's `:`: `for g in grades:` was "expected '<low>..<high>' in loop range", when a collection is fine; it is
+  "expected '{' to open the loop body, not ':'", hint `loop g in grades { ... }`. After a range (`for i in 0..2:`) and a `while` condition
+  the "expected '{'" messages gain a hint, as `if c:` had one; other loop headers that are neither (`do ... end`) get a hint naming both
+  forms (a model tester's round 405; `tests/fx/diag/loop_colon_body_fail`, `loop_range_colon_body_fail`, `while_colon_body_fail`,
+  `loop_do_end_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-9`.
+
 ## 2026-12-04-9
 
 The front end, on `1.11-dev`; not a release. Messages only.

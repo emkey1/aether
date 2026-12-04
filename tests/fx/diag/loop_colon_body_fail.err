@@ -1,0 +1,3 @@
+expected '{' to open the loop body, not ':'
+loop g in grades { ... }
+!<low>..<high>

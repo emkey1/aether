@@ -1,0 +1,2 @@
+expected '{' to open loop body
+loop i in 0..n { ... }

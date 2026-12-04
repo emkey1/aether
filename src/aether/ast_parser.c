@@ -7041,8 +7041,10 @@ static AST *parseWhileLoop(AetherParser *p) {
     if (!cond) { p->hadError = true; return NULL; }
     AST *condHoists = p->detachedText ? NULL : aetherTakePendingHoists(p, mark);
     if (p->current.type != REA_TOKEN_LEFT_BRACE) {
+        /* `while c:` got no hint where `if c:` had one (a model tester's round 405). */
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '{' to open while body.", NULL);
+                "expected '{' to open while body.",
+                "a `while` body is written in braces: `while c { ... }`.");
         p->hadError = true;
         freeAST(cond);
         if (condHoists) freeAST(condHoists);

@@ -7625,3 +7625,15 @@ On release `1.1`. `print(...)` put inside `fx`. The pasted answer is the build's
 ## The same tester's four hundred and third round — 2026-12-04
 
 On release `1.1`. `shop.total(items)` made `total(items)`. The pasted answer is the build's (checked in the tool's sandbox with its binary): the program runs and prints `total 3.75 names pen,cup pairs 1.5`. The hurried program of rounds 390 to 403 is mended, one message at a time; each message named its own fault. Two hints on the way were wrong or vague and are fixed on `main` (TUP-001's record types and FUNC-001's name in -8, the `::` dot advice for an in-file `mod` in -9). No finding.
+
+## The same tester's four hundred and fourth round — 2026-12-04
+
+On release `1.1`. A new series: a first try written with Python habits (`def`, `elif`, `range(len(...))`, `+=`, an f-string, `.get`, indentation for blocks). The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 1, "'def' is not Aether syntax", hint `fn name(arg: Type) -> ReturnType { ... }`. No finding.
+
+## The same tester's four hundred and fifth round — 2026-12-04
+
+On release `1.1`. `grades_to_marks`'s header made `fn grades_to_marks(grades: Int[]) -> Map[Text, Int] {`, with a closing `}` after its body. The paste (line 2, "expected '}', got '='", no hint) is not the build's: the tool's sandbox and binary give SYN-001 on line 3, "expected '<low>..<high>' in loop range.", with no hint, for `for g in grades:` (line 2's `marks = {}` passes the parser). That message is a finding: looping over a list is allowed, and the fault is Python's `:` where `{` opens the body; the same `:` after a range (`for i in 0..2:`) or a `while` condition gets "expected '{' ..." with no hint, where `if c:` already has one. To fix on `main`.
+
+## The same tester's four hundred and sixth round — 2026-12-04
+
+On release `1.1`. Told by round 405's message that the range was the fault, the hurried model wrote `for g in 0..len(grades):`. The paste ("expected '{', got ':'", "help: check your syntax and try again.") is not exact: the tool's sandbox and binary give SYN-001 on line 3, "expected '{' to open loop body.", with the usual help line and no hint. The tester's point stands and was the reason for -10: obeying the misplaced range message turned `g` from a grade into an index, a wrong program that no later message would catch. On `main` (2026-12-04-10) round 405's line says "expected '{' to open the loop body, not ':'" with `loop g in grades { ... }`, and this line gains "a loop body is written in braces, not after ':'".
