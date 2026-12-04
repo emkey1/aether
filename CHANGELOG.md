@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-17
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A nested function called from outside its host: SCOPE-001 for `report` had no hint; it reads "'report' is declared on line 13
+  inside the body of `grades_to_marks`, as a nested function, so only `grades_to_marks` can call it. If it should stand on its own,
+  the body of `grades_to_marks` needs its `}` above line 13." A host whose `}` was missing had taken in the next function (a model
+  tester's round 426; `tests/fx/diag/nested_fn_called_outside_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-16`.
+
 ## 2026-12-04-16
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -2681,6 +2681,7 @@ static void collectPendingAnnotations(AetherParser *p);
 static void aetherFreePending(AetherPendingContracts *pending);
 static int nestedFnIndex(const AetherParser *p, const char *name);
 static bool aetherLiftNestedFns(AetherParser *p, AST *params, AST *block, const char *hostName);
+static void aetherNoteNestedFnNames(AetherParser *p, const char *hostName);
 static void aetherFreeNestedFns(AetherParser *p);
 static AST *parseTypeDecl(AetherParser *p);
 static AST *parseConstDeclTop(AetherParser *p);
@@ -9541,6 +9542,10 @@ static AST *parseFnDecl(AetherParser *p) {
     p->functionDepth = prevDepth;
     p->nestedHost = prevNestedHost;
     if (hostsNested && p->nestedFnCount > 0) {
+        /* For a call from outside the host: "identifier 'report' not in scope"
+         * did not say that braces left open had made `report` a nested
+         * function (a model tester's round 426). */
+        aetherNoteNestedFnNames(p, nameTok->value);
         if (block && !p->hadError) {
             aetherLiftNestedFns(p, params, block, nameTok->value ? nameTok->value : "fn");
         }
@@ -9774,6 +9779,13 @@ typedef struct AetherNestedFn {
     int writeCount;
     bool isPure;              /* D65: `@pure` above it */
 } AetherNestedFn;
+
+/* Each nested fn's name, host and line, for the SCOPE-001 hint of a call from
+ * outside the host (a model tester's round 426). */
+static void aetherNoteNestedFnNames(AetherParser *p, const char *hostName) {
+    for (int i = 0; i < p->nestedFnCount; i++)
+        aetherDiagNoteNestedFn(p->nestedFns[i].name, hostName, p->nestedFns[i].line);
+}
 
 typedef struct {
     AetherNestedVis *items;

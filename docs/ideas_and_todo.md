@@ -7719,3 +7719,11 @@ On release `1.1`. `fn main` closed with `}`. The pasted answer is the build's (c
 ## The same tester's four hundred and twenty-sixth round — 2026-12-04
 
 On release `1.1`. `max` made `max_of` and the `print` put in `fx`. The paste (twenty-two SCOPE-001 lines, `len` among them, names repeated within a line) is not the build's, and the source shown is round 422's layout, which gives FLOW-001. The intended source, in the tool's sandbox with its binary, gives sixteen SCOPE-001 lines, one per name and line, none for `len` (an accepted spelling), the last "identifier 'report' not in scope." on line 28, with no hint. That one is a finding: `report` was parsed as a nested function of `grades_to_marks` (the braces again), so `main` cannot call it, and the message does not say so. To fix: name the host function and the line.
+
+## The same tester's four hundred and twenty-seventh round — 2026-12-04
+
+On release `1.1`. `let` with a type for `marks`, `m`, `total`, `mean` and `best`. The pasted answer is the build's (checked in the tool's sandbox with its binary, for the source shown and for round 425's layout alike): SCOPE-001 on line 5, "Map[Text, Int] has no method 'get'.", hint `get(m, k, default)` or `m[k]`. No finding. The `report` finding of round 426 is fixed on `main` as 2026-12-04-17 (its hint names the host function and line).
+
+## The same tester's four hundred and twenty-eighth round — 2026-12-04
+
+On release `1.1`. The three `marks.get(k, 0)` made `get(marks, k, 0)`. The pasted answer is the build's for the intended file (round 425's layout; checked in the tool's sandbox with its binary): SCOPE-001 on line 28, "identifier 'report' not in scope.", no hint. The source block shown is round 422's layout again (that file gives FLOW-001); the third such slip of the shown source while the run itself was right. On -17 the same line's hint names `grades_to_marks` and line 13. No new finding.

@@ -1,0 +1,13 @@
+// `total`'s `}` is missing, so `report` below it is parsed as a nested function of `total`,
+// and `main` cannot call it: SCOPE-001 said only "not in scope" (a model tester's round 426).
+fn total(xs: Int[]) -> Int {
+    let s: Int = 0;
+    loop x in xs { s += x; }
+fn report(xs: Int[]) -> Void {
+    fx { println(xs); }
+}
+    ret s;
+}
+fn main() -> Void {
+    report([1, 2]);
+}

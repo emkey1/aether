@@ -1137,6 +1137,37 @@ static const char *aetherBareAssignHint(const char *ident) {
     return NULL;
 }
 
+#define AETHER_NESTED_FN_NAMES 32
+static PSCAL_THREAD_LOCAL char g_nestedFnName[AETHER_NESTED_FN_NAMES][64];
+static PSCAL_THREAD_LOCAL char g_nestedFnHost[AETHER_NESTED_FN_NAMES][64];
+static PSCAL_THREAD_LOCAL int g_nestedFnLine[AETHER_NESTED_FN_NAMES];
+static PSCAL_THREAD_LOCAL int g_nestedFnCount = 0;
+
+void aetherDiagNoteNestedFn(const char *name, const char *host, int line) {
+    if (!name || !*name || !host || !*host || strlen(name) >= 64 || strlen(host) >= 64) return;
+    for (int i = 0; i < g_nestedFnCount; i++)
+        if (strcmp(g_nestedFnName[i], name) == 0) return;
+    if (g_nestedFnCount >= AETHER_NESTED_FN_NAMES) return;
+    snprintf(g_nestedFnName[g_nestedFnCount], 64, "%s", name);
+    snprintf(g_nestedFnHost[g_nestedFnCount], 64, "%s", host);
+    g_nestedFnLine[g_nestedFnCount] = line;
+    g_nestedFnCount++;
+}
+
+static const char *aetherNestedFnOutsideHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    for (int i = 0; i < g_nestedFnCount; i++) {
+        if (strcmp(g_nestedFnName[i], ident) != 0) continue;
+        snprintf(hint, sizeof(hint),
+                 "'%s' is declared on line %d inside the body of `%s`, as a nested function, so only `%s` can "
+                 "call it. If it should stand on its own, the body of `%s` needs its `}` above line %d.",
+                 ident, g_nestedFnLine[i], g_nestedFnHost[i], g_nestedFnHost[i], g_nestedFnHost[i],
+                 g_nestedFnLine[i]);
+        return hint;
+    }
+    return NULL;
+}
+
 #define AETHER_CONTRACT_NAMES 32
 typedef struct {
     char name[64];
@@ -1213,6 +1244,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherEntryFileModHint(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherNestedFnOutsideHint(ident)) != NULL) {
         return hint;
     }
     /* `pp.0` on a tuple from another module reads the lowered field `item0`;

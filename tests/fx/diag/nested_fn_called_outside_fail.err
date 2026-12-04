@@ -1,0 +1,2 @@
+identifier 'report' not in scope
+'report' is declared on line 6 inside the body of `total`, as a nested function, so only `total` can call it. If it should stand on its own, the body of `total` needs its `}` above line 6.

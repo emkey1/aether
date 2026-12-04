@@ -31,5 +31,8 @@ void aetherDiagNoteContractName(const char *name, const char *fnName, const char
  * joined with ", "): if `name` is then not in scope, its SCOPE-001 hint names
  * a close local, or says to declare it with `let`. */
 void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals);
+/* A nested function `name` declared on `line` in the body of `host`: if `name`
+ * is then not in scope, its SCOPE-001 hint says whose it is. */
+void aetherDiagNoteNestedFn(const char *name, const char *host, int line);
 
 #endif
