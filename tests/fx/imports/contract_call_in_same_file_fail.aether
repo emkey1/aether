@@ -1,0 +1,3 @@
+// The call is in the module too: its line alone is enough.
+use "guarded";
+fx { println(inner(0)); }

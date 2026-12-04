@@ -1,0 +1,3 @@
+// A constant of a module that is called: "'rate' is not callable." had no code.
+use "consts_only";
+fx { println(one(), " ", rate()); }

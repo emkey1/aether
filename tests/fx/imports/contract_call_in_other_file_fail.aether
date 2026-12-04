@@ -1,0 +1,6 @@
+// The hint of a failed @pre said "the call on line 5" beside the module's file.
+use "guarded";
+fx {
+    println(dbl(2));
+    println(dbl(0));
+}

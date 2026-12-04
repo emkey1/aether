@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-03-26
+
+pscal-core and the front end, on `1.02-dev`; not a release. Messages only.
+
+- The hint of a failed `@pre` names the file of the call when that is not the function's: "the call on line 3 of program.aether passed dbl an
+  argument its @pre rejects" (`tests/fx/imports/contract_call_in_other_file_fail`).
+- A module's constant that is called, `rate()` beside `export const Rate`, was "'rate' is not callable." with no code; it is FUNC-001
+  (`tests/fx/imports/imported_const_called_fail`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-03-25`.
+
 ## 2026-12-03-25
 
 The front end only, on `1.02-dev`; not a release. Programs that were refused now run.

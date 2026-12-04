@@ -198,6 +198,10 @@ const char *aetherInferDiagnosticCode(const char *kind, const char *detail) {
         strstr(detail, "is not a value exported from module '")) {
         return "SCOPE-001";
     }
+    /* rea's "'pi' is not callable.": a module's constant that is called. */
+    if (strstr(detail, "' is not callable.")) {
+        return "FUNC-001";
+    }
     /* `K = 5;` on a const: the code the nested-function check gives it. */
     if (strstr(detail, "cannot assign to constant '")) {
         return "SYN-001";

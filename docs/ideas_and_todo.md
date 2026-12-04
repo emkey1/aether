@@ -7106,3 +7106,56 @@ On `5c592e8` (`2026-12-03-24`). Bits, and numbers in base 2 and 16 and back: the
 
 On `5c592e8` (`2026-12-03-24`). Inferred values from a module's record beside typed ones: the pasted output is the program's. Its Real field meets a Real number (`* 2.0`), which is
 right; the Int case is the entry above. No new finding.
+
+## The same tester's two hundred and eighty-fifth round — 2026-12-03
+
+On `5c592e8` (`2026-12-03-24`). Errors as values, the first one and all of them: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and eighty-sixth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Loops, slices, `all` and `any` over fields of a module's record type: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and eighty-seventh round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Names that differ only in case, in three files. All pasted answers are the build's.
+
+- **Open: a module `circle` with a function `area` beside a type `Circle` with a method `area`**: `c.area()` is the module's function (TYPE-001 here; elsewhere "Function 'm.load' expects 1
+  arguments, got 0." or AETH-RUNTIME-NOT-FUNCTION). Methods and modules' functions share one table, under `circle.area` without case. The same on 1.01. Another module name is the way round.
+- A call `pi()` beside a module's `const Pi` was the uncoded "'pi' is not callable."; it is FUNC-001 since `2026-12-03-26` (`tests/fx/imports/imported_const_called_fail`).
+
+## The same tester's two hundred and eighty-eighth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). A stack and a queue as record types with methods, also popped when empty: the pasted output is the program's. No finding.
+
+## The same tester's two hundred and eighty-ninth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). A grid. The message holds two status lines and neither source nor output, so nothing of it could be checked; it is asked for again in round 290.
+
+## The same tester's two hundred and ninetieth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). A grid: sums of rows and columns, the grid on its side, and a copy built row by row with slices; the first grid stays as it was. The pasted output is the
+program's. No finding.
+
+## The same tester's two hundred and ninety-first round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Functions that call themselves: orders, Hanoi, a power, a text read backwards. The program runs and gives the same as Python. One pasted line, the moves,
+is not its output; it is the tester's expectation, which does not solve the puzzle. No finding.
+
+## The same tester's two hundred and ninety-second round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Hanoi for one, two and three discs: the pasted output is the program's and the same as Python's. No finding.
+
+## The same tester's two hundred and ninety-third round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Contracts in a module: the pasted answer is the build's. CON-001 names the module's file and the function's line, and its hint "the call on line 3" means a
+line of the main file without saying so (met here, since stops name the module's file). The hint names the file since `2026-12-03-26`.
+
+## The same tester's two hundred and ninety-fourth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Records compared, shared under two names and copied: both pasted answers are the build's. `index_of` on a list of records is AETH-RUNTIME-ARG-TYPE when it
+runs, which is known. No finding.
+
+## The same tester's two hundred and ninety-fifth round — 2026-12-03
+
+On `c90f64e` (`2026-12-03-25`). Dates. The pasted answer is not the build's: the program is TUP-001 (a list of tuples), and four of the five day numbers are wrong. A date program written
+here agrees with Python on 405 dates, there and back. No finding.

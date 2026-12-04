@@ -1,0 +1,3 @@
+guarded.aether:3: [CON-001]
+the call on line 5 of 
+contract_call_in_other_file_fail.aether passed dbl
