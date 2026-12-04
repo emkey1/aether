@@ -7311,3 +7311,25 @@ On `b4b3c5b` (`2026-12-04-2`). Round 327's source, run again: the pasted refusal
 ## The same tester's three hundred and twenty-ninth round — 2026-12-04
 
 On `b4b3c5b` (`2026-12-04-2`). Prices and a bill in three files: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and thirtieth round — 2026-12-04
+
+On `b4b3c5b` (`2026-12-04-2`). A grid with a method that returns a column: the build refuses the direct loop over the method's result, as pasted, and runs the form with a typed `let`, as pasted. `2026-12-04-3` runs both. Nothing new.
+
+## The same tester's three hundred and thirty-first round — 2026-12-04
+
+On `fa90855` (`2026-12-04-3`). The new forms on maps in an imported record's fields, read, written and grown, with an untyped `let a = rec.m["a"] * 3;`: the pasted output is the program's (`9.0`; the tester asked about the point: a map read through `[...]` of an imported record never ran before, so it takes the field's type, while `let a = it.price * 3;` waits for the owner). No finding.
+
+## The same tester's three hundred and thirty-second round — 2026-12-04
+
+On `fa90855` (`2026-12-04-3`). A method on a method's result, `car.engine().kw()`. The pasted output is made up: that build stops on the source as sent with AETH-RUNTIME-NO-VALUE ('kw' is a name with no value of its own). Fixed in `2026-12-04-4`, found here before the round came back.
+
+Left open there: a misspelled method in such a chain (`it.sub().nope()`) is still the run-time stop in two files, where one file says SCOPE-001; a function called on a chain in one file (`it.sub().third()`) is an uncoded backend error, "Function 'Item.sub.third' expects 1 arguments, got 0."
+
+## The same tester's three hundred and thirty-third round — 2026-12-04
+
+On `fa90855` (`2026-12-04-3`). A stack with methods that change it: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and thirty-fourth round — 2026-12-04
+
+On `fa90855` (`2026-12-04-3`). A tuple of two Ints and a Real, read by place and taken apart: the pasted output is the program's. No finding.

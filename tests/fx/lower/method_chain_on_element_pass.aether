@@ -1,0 +1,8 @@
+// `xs[0].sub().half()` stopped with "'half' is a name with no value of its own".
+type Inner { r: Real; fn half() -> Real { ret self.r / 2.0; } }
+type Item { inn: Inner; fn sub() -> Inner { ret self.inn; } }
+fx {
+    let xs: Item[] = [new Item { inn: new Inner { r: 2.5 } }];
+    let a = xs[0].sub().half() * 3;
+    println(xs[0].sub().half(), " ", a);
+}

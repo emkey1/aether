@@ -1,0 +1,13 @@
+// A method straight on what another file's method returns stopped with "'half' is a
+// name with no value of its own"; as a statement it was an uncoded backend error.
+use "chain_shop";
+fx {
+    let car: Car = mk();
+    let cars: Car[] = [car];
+    println(car.engine().half(), " ", mk().engine().half(), " ", cars[0].engine().me().half());
+    car.engine().tune(5.0);
+    println(car.e.power);
+    let a = car.engine().half() * 3;
+    let b = 2 * car.engine().me().half();
+    println(a, " ", b);
+}

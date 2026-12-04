@@ -1,0 +1,7 @@
+// A program with its own function of that name keeps calling it (a UFCS call).
+use "chain_shop";
+fn half(e: Engine) -> Real { ret 99.0; }
+fx {
+    let car: Car = mk();
+    println(car.engine().half());
+}

@@ -454,12 +454,18 @@ static const char *aetherImportedFieldTypeName(const AetherParser *p, const char
     return t && *t ? t : NULL;
 }
 
-/* Is there an `m[k]` in this chain whose map only a `use`d module types? Such
- * a chain never ran before that type could be named. */
+/* Is there an `m[k]` in this chain whose map only a `use`d module types, or a
+ * method of such a module's type straight on a method's result? Such a chain
+ * never ran before that type could be named. */
 bool aetherReadsImportedMap(AetherParser *p, AST *e) {
     for (; e; e = e->left) {
         if (e->type == AST_VARIABLE && e->token && e->token->value &&
             strncmp(e->token->value, AETHER_IMPORTED_MAP_TEMP, strlen(AETHER_IMPORTED_MAP_TEMP)) == 0)
+            return true;
+        if (e->type == AST_PROCEDURE_CALL && e->left && e->left->type == AST_PROCEDURE_CALL &&
+            e->left->left && e->left->token && e->left->token->value && e->token &&
+            e->token->value && strchr(e->token->value, '.') &&
+            !bindingTableGet(p->funcReturns, e->left->token->value, strlen(e->left->token->value)))
             return true;
         if (e->type != AST_PROCEDURE_CALL || e->left || e->child_count < 1 || !e->token ||
             !e->token->value || strcmp(e->token->value, "aether_map_get") != 0)
@@ -502,6 +508,29 @@ char *aetherCollectionTypeName(AetherParser *p, AST *e) {
         }
     }
     return t;
+}
+
+/* `car.engine().kw()`: the record type that `call` (`car.engine()`) returns, when
+ * it has a method of that name and no function or builtin does. With one, the
+ * call has always been the function's (UFCS), and it stays so. */
+char *aetherChainReceiverType(AetherParser *p, AST *call, const char *method) {
+    char key[256];
+    if (!call || call->type != AST_PROCEDURE_CALL || !call->left || !method || !p->funcReturns)
+        return NULL;
+    char *t = aetherCollectionTypeName(p, call);
+    if (!t) return NULL;
+    snprintf(key, sizeof(key), "%s.%s", t, method);
+    bool has = bindingTableGet(p->funcReturns, key, strlen(key)) != NULL;
+    if (!has && !aetherFieldTypeName(p, t, NULL)) {
+        snprintf(key, sizeof(key), "%s()", method);
+        has = aetherImportedFieldTypeName(p, t, key) != NULL;
+    }
+    snprintf(key, sizeof(key), "use:fn:%s", method);
+    if (has && !aetherAstIsTopLevelUserFunction(method) && getVmBuiltinID(method) < 0 &&
+        !bindingTableGet(p->fieldTypes, key, strlen(key)))
+        return t;
+    free(t);
+    return NULL;
 }
 
 /* The Aether type name of a slice's base (`base[lo..hi]`), or NULL.
@@ -575,9 +604,10 @@ char *aetherInferSliceBaseTypeName(AetherParser *p, AST *base) {
              * variable receiver; here the receiver's type gives the same key. */
             if (!base->left || !base->token || !base->token->value || !p->funcReturns) return NULL;
             const char *method = strrchr(base->token->value, '.');
-            bool imported = g_importedFields || aetherReadsImportedMap(p, base->left);
+            bool imported = g_importedFields || aetherReadsImportedMap(p, base);
             if (method && !imported) return NULL;
-            char *recv = aetherInferSliceBaseTypeName(p, base->left);
+            char *recv = imported ? aetherCollectionTypeName(p, base->left)
+                                  : aetherInferSliceBaseTypeName(p, base->left);
             const char *rt = NULL;
             if (recv && imported && !aetherFieldTypeName(p, recv, NULL)) {
                 char member[160];

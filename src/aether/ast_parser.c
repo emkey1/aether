@@ -3564,6 +3564,8 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 cls = bindingTableGet(p->funcReturns, node->token->value,
                                       strlen(node->token->value));
             }
+            char *chainCls = cls ? NULL : aetherChainReceiverType(p, node, nameTok->value);
+            if (chainCls) cls = chainCls;
             /* Only mangle for user class/record receivers. A builtin-typed
              * receiver (Int/Real/Text/Bool/...) has no user methods, so e.g.
              * `pct.toInt()` must stay an unmangled call -- `Real.toInt` would be an
@@ -3626,6 +3628,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 if (aetherCheckBuiltinMethod(p, cls, mname, true,
                                              !nestedFn && (userCallable || nativeBuiltin),
                                              callForm[0] ? callForm : NULL, nameTok->line)) {
+                    free(chainCls);
                     free(elemCls);
                     freeToken(nameTok);
                     freeAST(node);
@@ -3643,6 +3646,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     nameTok->length = strlen(m);
                 }
             }
+            free(chainCls);
             AST *args = parseArgList(p);
             AST *call = newASTNode(AST_PROCEDURE_CALL, nameTok);
             setLeft(call, node);
@@ -11724,6 +11728,14 @@ static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *
     aetherNoteImportedMember(fieldTypes, key, val);
 }
 
+/* The functions that the used modules export, as "use:fn:name". */
+static void aetherImportFnNameSink(void *ctxv, const char *fnName, const char *module) {
+    char key[256];
+    (void)module;
+    snprintf(key, sizeof(key), "use:fn:%s", fnName);
+    bindingTableSet((AetherBindingTable *)ctxv, key, "1");
+}
+
 /* The TOON Bool accessors (toon_get_bool[_or], toon_bool_value,
  * toon_null_value, toon_has_key, toon_has_at) lower in the builtin pre-pass to
  * Yyjson* backends that return an Int 1/0, so they printed 1/0 when passed to
@@ -12115,6 +12127,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
         AetherImportSinkCtx sinkCtx = { &bindings, &funcReturns };
         aetherAstCollectImportedTypes(rawSource, sourcePath, aetherImportTypeSink, &sinkCtx);
         aetherAstCollectImportedRecordFields(rawSource, sourcePath, aetherImportFieldSink, &fieldTypes);
+        aetherAstCollectImportedFunctionNames(rawSource, sourcePath, aetherImportFnNameSink, &fieldTypes);
     }
     /* The entry file's imported functions, for the near-name hints of
      * SCOPE-001 and BUILT-002 (`label(...)` with `labelScore` exported). A

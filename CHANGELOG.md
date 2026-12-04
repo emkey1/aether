@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-4
+
+The front end only, on `1.02-dev`; not a release. Programs that stopped now run.
+
+- A method straight on what a method returns, `car.engine().half()`, when the types come from a `use`d module, and `cars[0].engine().half()` in one file too,
+  stopped with AETH-RUNTIME-NO-VALUE "'half' is a name with no value of its own"; as a statement it was "Invalid expression cannot be used as a variable
+  reference". A program with a function of that name keeps calling the function (`tests/fx/imports/imported_method_chain_pass`,
+  `imported_chain_function_pass`, `tests/fx/lower/method_chain_on_element_pass`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-04-3`.
+
 ## 2026-12-04-3
 
 The front end and rea, on `1.02-dev`; not a release. Programs that were refused now run.

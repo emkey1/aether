@@ -401,6 +401,7 @@ char *aetherImportedCallTypeName(AetherParser *p, AST *init);
 /* The temp of a record read out of a map that only a `use`d module types. */
 #define AETHER_IMPORTED_MAP_TEMP "__aether_mri_"
 bool aetherReadsImportedMap(AetherParser *p, AST *e);
+char *aetherChainReceiverType(AetherParser *p, AST *call, const char *method);
 bool aetherChainEqual(const AST *a, const AST *b);
 AST *aetherHoistCallReceivers(AetherParser *p, AST *node);
 AST *aetherBindCallRecord(AetherParser *p, AST *node, int line);
