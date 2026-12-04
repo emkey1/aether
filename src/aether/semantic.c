@@ -2571,6 +2571,24 @@ static int opaqueExprKind(const char *start, const char *end, const AetherHandle
 }
 
 /* `what` says where `[start, end)` goes ("call to 'toon_len' expects"). */
+/* What to write for a ToonDoc given where a ToonNode is wanted, or the other way
+ * round: the end of the error's sentence. */
+static void handleMixupAdvice(const char *call, size_t callLen, int want, int have,
+                              const char *shown, size_t shownLen, char *out, size_t size) {
+    int n = (int)(shownLen > 40 ? 40 : shownLen);
+    if (want == AETHER_HANDLE_NODE && have == AETHER_HANDLE_DOC) {
+        bool isFree = callLen == 9 && strncmp(call, "toon_free", 9) == 0;
+        snprintf(out, size, isFree ? ": close the document with `toon_close(%.*s)`."
+                                   : ": take its root first, `toon_root(%.*s)`.", n, shown);
+    } else if (want == AETHER_HANDLE_DOC && have == AETHER_HANDLE_NODE && callLen == 10 &&
+               strncmp(call, "toon_close", 10) == 0) {
+        snprintf(out, size, ": close the ToonDoc it came from; `toon_free(%.*s)` releases one node.",
+                 n, shown);
+    } else {
+        snprintf(out, size, ".");
+    }
+}
+
 static void reportHandleMixup(const char *what, int want, int have, const char *start,
                               const char *end, int line) {
     char shown[40];
@@ -2743,10 +2761,15 @@ static void validateUserCallHandleArgs(const char *callName, size_t callNameLen,
             const AetherOpaqueBinding *binding =
                 findOpaqueBinding(opaqueBindings, argStart, (size_t)(argEnd - argStart));
             if (binding && binding->kind != sig->kinds[index]) {
+                char advice[160];
+                handleMixupAdvice(callName, callNameLen, sig->kinds[index], binding->kind, argStart,
+                                  (size_t)(argEnd - argStart), advice, sizeof(advice));
                 snprintf(detail, sizeof(detail),
-                         "call to '%.*s' expects a %s handle, but '%.*s' is %s.",
-                         (int)callNameLen, callName, opaqueHandleTypeName(sig->kinds[index]),
-                         (int)(argEnd - argStart), argStart, opaqueHandleTypeName(binding->kind));
+                         "call to '%.*s' expects a %s handle, but '%.*s' is %s%s",
+                         (int)(callNameLen > 60 ? 60 : callNameLen), callName,
+                         opaqueHandleTypeName(sig->kinds[index]),
+                         (int)(argEnd - argStart > 40 ? 40 : argEnd - argStart), argStart,
+                         opaqueHandleTypeName(binding->kind), advice);
                 reportAetherErrorCoded(opaqueHandleCode(sig->kinds[index]), "type", line, detail);
             }
         } else if (sig->kinds[index] >= 0) {
@@ -2824,15 +2847,14 @@ static void validateOpaqueCallKind(const char *callName,
         return;
     }
     if (binding->kind != expectsDoc) {
-        snprintf(detail,
-                 sizeof(detail),
-                 "call to '%.*s' expects a %s handle, but '%.*s' is %s.",
-                 (int)callNameLen,
-                 callName,
+        char advice[160];
+        handleMixupAdvice(callName, callNameLen, expectsDoc, binding->kind, argStart,
+                          (size_t)(argEnd - argStart), advice, sizeof(advice));
+        snprintf(detail, sizeof(detail), "call to '%.*s' expects a %s handle, but '%.*s' is %s%s",
+                 (int)(callNameLen > 60 ? 60 : callNameLen), callName,
                  opaqueHandleTypeName(expectsDoc),
-                 (int)(argEnd - argStart),
-                 argStart,
-                 opaqueHandleTypeName(binding->kind));
+                 (int)(argEnd - argStart > 40 ? 40 : argEnd - argStart), argStart,
+                 opaqueHandleTypeName(binding->kind), advice);
         reportAetherErrorCoded(opaqueHandleCode(expectsDoc), "type", line, detail);
     }
 }

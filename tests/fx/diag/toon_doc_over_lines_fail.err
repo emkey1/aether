@@ -1,2 +1,2 @@
-:10: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but 'd' is ToonDoc.
+:10: [TOON-001] Aether type error: call to 'toon_get_int' expects a ToonNode handle, but 'd' is ToonDoc: take its root first, `toon_root(d)`.
 :14: [TOON-001] Aether type error: call to 'show' expects a ToonNode handle

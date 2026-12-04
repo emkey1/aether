@@ -1,0 +1,9 @@
+// A method that another file's type does not have: the message said "'engine.hafl' is a
+// name with no value of its own" and hinted at a module.
+use "chain_shop";
+fx {
+    let car: Car = mk();
+    let e: Engine = car.engine();
+    println("before");
+    println(e.hafl());
+}

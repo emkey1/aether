@@ -1,0 +1,2 @@
+but 'root' is ToonNode: close the ToonDoc it came from; `toon_free(root)` releases one node.
+but 'doc' is ToonDoc: close the document with `toon_close(doc)`.

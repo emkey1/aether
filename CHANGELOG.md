@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-5
+
+The front end and pscal-core, on `1.02-dev`; not a release. Messages only.
+
+- A method that a `use`d module's type does not have, found when the line runs: "'hafl' is not a method of 'engine'", with a hint at the `type` declaration.
+  It was "'engine.hafl' is a name with no value of its own" with a hint at module exports (`tests/fx/imports/misspelled_method_stop`).
+- TOON-001 for a ToonDoc variable where a ToonNode is wanted, and the other way round, says what to write: `toon_root(doc)`, `toon_close(doc)` or
+  `toon_free(node)` (`tests/fx/diag/toon_free_of_doc_fail`).
+
+Re-grading 44,217 archived attempts: no attempt grades otherwise than on `2026-12-04-4`.
+
 ## 2026-12-04-4
 
 The front end only, on `1.02-dev`; not a release. Programs that stopped now run.

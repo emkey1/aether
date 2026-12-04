@@ -1,0 +1,8 @@
+// `toon_free` of a document and `toon_close` of a node name what to write.
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[1]");
+    let root: ToonNode = toon_root(doc);
+    toon_close(root);
+    toon_free(doc);
+    ret;
+}

@@ -7333,3 +7333,59 @@ On `fa90855` (`2026-12-04-3`). A stack with methods that change it: the pasted o
 ## The same tester's three hundred and thirty-fourth round — 2026-12-04
 
 On `fa90855` (`2026-12-04-3`). A tuple of two Ints and a Real, read by place and taken apart: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and thirty-fifth round — 2026-12-04
+
+On `fa90855` (`2026-12-04-3`). Records in a list and in a map over three files, with a method on a record read from the map: the pasted output is the program's. No finding. `t.first().twice()`, which the round asked for as a method and did not call, stops on that build and prints 6 on `2026-12-04-4`.
+
+## The same tester's three hundred and thirty-sixth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A misspelled method on purpose, `g.find("b").nxet()` on an imported type: the pasted stop is the build's. One file refuses it with SCOPE-001, naming method and type; two files find it only when the line runs, as on 1.01, and a program whose bad line is never reached runs. The run-time message named no type and hinted at a module; it is changed in pscal-core's working copy for the next engine release. Owner decision, open: refuse it when compiling, as in one file (programs that run today would stop compiling), or leave it.
+
+## The same tester's three hundred and thirty-seventh round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Contracts, with a failed `@pre` on purpose. The program's own line, the code, the function, the contract text and the line of the call are the build's. Two details of the pasted block are not: the hint has "of <file>" after the line, and the offset is 53. The build, run as the tool runs it (same sandbox, flags, folder and environment), prints the hint without a file, since the call is in the function's own file, and offset 47. The build is right. No finding in the language.
+
+## The same tester's three hundred and thirty-eighth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A failed `@pre` in a module, called from main on purpose. The error's text, both files and both lines are the build's. Two details of the pasted block are not: it shows `0 1 5050` on stdout and offset 41; the build, run as the tool runs it, prints nothing on stdout (the failing call is an argument of the one `println`) and offset 17. The build is right. No finding in the language.
+
+## The same tester's three hundred and thirty-ninth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Round 338 run again: the new copy is the build's, word for word. Round 339, a list's end, a Text slice and the divisions, with a read past the end on purpose: the pasted block is the build's, offset included. No finding.
+
+## The same tester's three hundred and fortieth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). An account with a method that returns its last moves. The values are the build's; the pasted block has a line break that the build does not print (`last2 2.25 -0.75 len5 3` is one line, `print` adds none). The form the round asked for and the source left out, `length(a.last(5))`, runs and prints 3. No finding in the language.
+
+## The same tester's three hundred and forty-first round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Words counted in a map: the pasted block is the build's. The tester's note that a builtin call is refused as a direct `loop` target is wrong on this build: `loop w in split(lower("A b C"), " ")` and `loop k in sorted(split("z y", " "))` both run. No finding.
+
+## The same tester's three hundred and forty-second round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A team with a list, a map and a method, over two files, with direct loops and a map read and written through the field: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and forty-third round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Palindromes, with `reversed` of a Text and an ASCII letter test: the pasted block is the build's. The tester's reason for "Été" is right too: `lower` and `upper` change ASCII letters only, as the full guide says. No finding.
+
+## The same tester's three hundred and forty-fourth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Tasks put in an order by what they need, over two files, with a pair that cannot be ordered: the pasted block is the build's. No finding.
+
+## The same tester's three hundred and forty-fifth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). Sums of squares in three `par` branches, each into a record of its own: the pasted output is the build's, and 100 runs here print the same line. No finding.
+
+## The same tester's three hundred and forty-sixth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). An imported function that writes a record, called in two `par` branches. With a record each, the pasted output is the build's, and 50 runs here print the same line; with one record for both, on purpose, the pasted PAR-001 is the build's too. No finding.
+
+## The same tester's three hundred and forty-seventh round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A JSON Text read with the TOON functions. `toon_free(doc)` is refused with TOON-001, as pasted, and `toon_free(root)` runs, as pasted; the way to release a document is `toon_close(doc)`, as the guide says, and the message did not. It does in `2026-12-04-5`, and so do the other mix-ups of the two handles.
+
+## The same tester's three hundred and forty-eighth round — 2026-12-04
+
+On `e08a2ca` (`2026-12-04-4`). A JSON list of objects read with the TOON functions and closed with `toon_close`: the pasted output is the build's. No finding.
