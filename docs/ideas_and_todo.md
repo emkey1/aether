@@ -7707,3 +7707,15 @@ On release `1.1`. Told to "add a final `ret`", the hurried model wrote `ret mark
 ## The same tester's four hundred and twenty-third round — 2026-12-04
 
 On release `1.1`, the model mending by -15's hint ("the final `ret` goes just above the `}` on line 26"). The pasted answer is the build's (checked in the tool's sandbox with its binary): FLOW-001 again. The `ret marks;` went above the fourth of the five `}`, one line short of line 26's, so it sits inside the loop of line 3. On -15 the same file's hint says line 27. No finding; a line number is only as good as the writer's counting.
+
+## The same tester's four hundred and twenty-fourth round — 2026-12-04
+
+On release `1.1`. The `ret marks;` moved by -15's hint. The pasted answer (SYN-001 on line 29, "expected '}' to close block (opened at line 27).") is the build's for the move the tester described (the `ret` just above the fifth `}`), without round 422's `ret marks;` line and with no newline at the end (checked in the tool's sandbox with its binary). The source block shown does not match that run: it puts the `ret` after all five `}`, which gives FLOW-001. With the `ret` at the function's last line, FLOW-001 is gone, and the build names the `}` that `fn main` lacks. No finding.
+
+## The same tester's four hundred and twenty-fifth round — 2026-12-04
+
+On release `1.1`. `fn main` closed with `}`. The pasted answer is the build's (checked in the tool's sandbox with its binary): BUILT-002 on line 19 (`max` of a list, hint `max_of(xs)`) and FX-001 on line 20 (`print` outside `fx`). FLOW-001 is gone: the `ret marks;` of round 424 was at the function's end. No finding. Checking the next step ahead: on -14 and later, the SCOPE-001 for `m = ...` said "did you mean `g`?" (two one-letter names are one edit apart); fixed on `main` (2026-12-04-16) by leaving out names under three letters (`tests/fx/diag/assign_without_let_short_name_fail`).
+
+## The same tester's four hundred and twenty-sixth round — 2026-12-04
+
+On release `1.1`. `max` made `max_of` and the `print` put in `fx`. The paste (twenty-two SCOPE-001 lines, `len` among them, names repeated within a line) is not the build's, and the source shown is round 422's layout, which gives FLOW-001. The intended source, in the tool's sandbox with its binary, gives sixteen SCOPE-001 lines, one per name and line, none for `len` (an accepted spelling), the last "identifier 'report' not in scope." on line 28, with no hint. That one is a finding: `report` was parsed as a nested function of `grades_to_marks` (the braces again), so `main` cannot call it, and the message does not say so. To fix: name the host function and the line.

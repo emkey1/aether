@@ -1100,12 +1100,15 @@ void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char
              typeName && *typeName && strlen(typeName) < 64 ? typeName : "");
     /* `totl = 3;` beside a local `total`: a misspelling, not a new name. */
     g_bareAssignNear[k][0] = '\0';
-    if (locals && *locals) {
+    /* Not for names of one or two letters: `m` is one edit from every other
+     * one-letter local ("did you mean `g`?", checked ahead of round 426). */
+    if (locals && *locals && strlen(name) >= 3) {
         char list[400];
         snprintf(list, sizeof(list), "%s", locals);
         int limit = strlen(name) < 5 ? 1 : 2, best = limit + 1;
         char *save = NULL;
         for (char *tok = strtok_r(list, ", ", &save); tok; tok = strtok_r(NULL, ", ", &save)) {
+            if (strlen(tok) < 3) continue;
             int d = aetherEditDistance(name, tok, limit);
             if (d <= limit && d < best) {
                 best = d;

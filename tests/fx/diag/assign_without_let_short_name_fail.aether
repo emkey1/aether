@@ -1,0 +1,9 @@
+// `m = ...;` with no `let` beside a loop variable `g`: two one-letter names are one edit
+// apart, and the hint said "did you mean `g`?" (checked ahead of a model tester's round 426).
+fn main() -> Void {
+    let grades: Int[] = [1, 2];
+    loop g in grades {
+        m = g;
+    }
+    fx { println(1); }
+}

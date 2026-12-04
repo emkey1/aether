@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-16
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- -14's "did you mean" for a name assigned with no `let` leaves out names of one or two letters: `m = ...` beside a loop variable `g`
+  said "did you mean `g`?" (checked ahead of a model tester's round 426; `tests/fx/diag/assign_without_let_short_name_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-15`.
+
 ## 2026-12-04-15
 
 The front end, on `1.11-dev`; not a release. Messages only.
