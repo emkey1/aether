@@ -26,5 +26,10 @@ const char *aetherNearFunctionHint(const char *ident, int identIsBuiltin);
  * function's parameters (`params`, joined with ", ") and the nearest one. */
 void aetherDiagNoteContractName(const char *name, const char *fnName, const char *kind,
                                 const char *params);
+/* A plain `name = value` where `name` has no local binding (`typeName` is the
+ * value's type when known, else NULL; `locals` the function's local names,
+ * joined with ", "): if `name` is then not in scope, its SCOPE-001 hint names
+ * a close local, or says to declare it with `let`. */
+void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals);
 
 #endif

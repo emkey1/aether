@@ -1,0 +1,2 @@
+identifier 'marks' not in scope
+declare it first with `let`: `let marks: Type = ...;`

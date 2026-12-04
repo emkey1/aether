@@ -5415,6 +5415,24 @@ AST *parseExpr(AetherParser *p) {
         aetherNoteOperator(p, &op);
         AST *value = parseExpr(p);
         if (!value) { aetherReportMissingExpr(p, NULL); return NULL; }
+        /* `total = 0;` with no `let`: remembered for the SCOPE-001 hint, which
+         * says to declare it (a model tester's round 417). */
+        if (op.type == REA_TOKEN_EQUAL && left->type == AST_VARIABLE && left->token &&
+            left->token->value && p->bindings &&
+            !bindingTableGet(p->bindings, left->token->value, strlen(left->token->value))) {
+            char *valueType = inferLetTypeName(p, value);
+            char locals[400] = "";
+            size_t used = 0;
+            for (size_t i = p->bindings->scopeMark; i < p->bindings->count; i++) {
+                const char *nm = p->bindings->items[i].name;
+                if (!nm || strncmp(nm, "__", 2) == 0) continue;
+                int w = snprintf(locals + used, sizeof(locals) - used, "%s%s", used ? ", " : "", nm);
+                if (w < 0 || (size_t)w >= sizeof(locals) - used) break;
+                used += (size_t)w;
+            }
+            aetherDiagNoteBareAssign(left->token->value, valueType, locals);
+            free(valueType);
+        }
         /* `xs += [4]` is `xs = xs + [4]` (D7); it stopped at run time with
          * "Operands must be numbers" (a model tester, 2026-12-02). Only when
          * reading the target twice changes nothing. */
@@ -7948,7 +7966,27 @@ static AST *parseStatementInner(AetherParser *p) {
         } else {
             detail = "functions cannot be declared inside a block.";
         }
-        reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "nested-fn", detail, hint);
+        /* A `fn` at the left margin inside blocks still open: the `}`s above it
+         * are missing, and "declare it beside this one" sent a model round in
+         * a loop (a model tester's round 419). */
+        char marginHint[480];
+        if (g_aetherOpenBlockDepth > 0 && p->current.start &&
+            (p->current.start == p->lexer.source || p->current.start[-1] == '\n')) {
+            char lines[240];
+            int depth = aetherOpenBlocksList(lines, sizeof(lines));
+            snprintf(marginHint, sizeof(marginHint),
+                     "it starts at the left margin, so a `}` is likely missing above it: the %s opened "
+                     "at %s %s still open there; close %s with `}` first.",
+                     depth == 1 ? "block" : "blocks", lines, depth == 1 ? "is" : "are",
+                     depth == 1 ? "it" : "them");
+            hint = marginHint;
+        }
+        /* It was printed twice, once per parse of the nested body (round 419). */
+        static PSCAL_THREAD_LOCAL const char *lastNestedFnAt = NULL;
+        if (lastNestedFnAt != p->current.start) {
+            lastNestedFnAt = p->current.start;
+            reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "nested-fn", detail, hint);
+        }
         p->hadError = true;
         return NULL;
     }

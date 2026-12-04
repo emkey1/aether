@@ -1,0 +1,26 @@
+// A margin `fn main` inside five open blocks: FUNC-001 said "declare it beside this one", and
+// following it looped; it was printed twice (a model tester's round 419).
+fn grades_to_marks(grades: Int[]) -> Map[Text, Int] {
+    marks = {}
+    for g in 0..len(grades) {
+        if g >= 90 {
+            marks["A"] = marks.get("A", 0) + 1
+        } else if g >= 75 {
+            marks["B"] = marks.get("B", 0) + 1
+        if g < 75 {
+            marks["C"] = marks.get("C", 0) + 1
+    ret marks
+}
+
+fn report(grades: Int[]) -> Void {
+    m = grades_to_marks(grades)
+    total = 0
+    for i in 0..len(grades) {
+        total += grades[i]
+    mean = total / len(grades)
+    best = max(grades)
+    print("grades ", len(grades), " mean ", mean, " best ", best, " marks ", m)
+
+fn main() -> Void {
+    report([95, 82, 73, 91, 66])
+    ret;

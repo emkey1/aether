@@ -1078,6 +1078,62 @@ void aetherNoteBareMapKey(const char *name, int len) {
     snprintf(g_bareMapKeys[g_bareMapKeyCount++], 64, "%.*s", len, name);
 }
 
+/* `total = 0;` with no `let` before it, as Python declares: the names (and the
+ * value's type when the parser could tell) of plain assignments to a name with
+ * no local binding. Only read for a name that turns out not to be in scope. */
+#define AETHER_BARE_ASSIGNS 32
+static PSCAL_THREAD_LOCAL char g_bareAssignName[AETHER_BARE_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL char g_bareAssignType[AETHER_BARE_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL char g_bareAssignNear[AETHER_BARE_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL int g_bareAssignCount = 0;
+
+static int aetherEditDistance(const char *a, const char *b, int limit);
+
+void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals) {
+    if (!name || !*name || strlen(name) >= 64) return;
+    for (int i = 0; i < g_bareAssignCount; i++)
+        if (strcmp(g_bareAssignName[i], name) == 0) return;
+    if (g_bareAssignCount >= AETHER_BARE_ASSIGNS) return;
+    int k = g_bareAssignCount++;
+    snprintf(g_bareAssignName[k], 64, "%s", name);
+    snprintf(g_bareAssignType[k], 64, "%s",
+             typeName && *typeName && strlen(typeName) < 64 ? typeName : "");
+    /* `totl = 3;` beside a local `total`: a misspelling, not a new name. */
+    g_bareAssignNear[k][0] = '\0';
+    if (locals && *locals) {
+        char list[400];
+        snprintf(list, sizeof(list), "%s", locals);
+        int limit = strlen(name) < 5 ? 1 : 2, best = limit + 1;
+        char *save = NULL;
+        for (char *tok = strtok_r(list, ", ", &save); tok; tok = strtok_r(NULL, ", ", &save)) {
+            int d = aetherEditDistance(name, tok, limit);
+            if (d <= limit && d < best) {
+                best = d;
+                snprintf(g_bareAssignNear[k], 64, "%s", tok);
+            }
+        }
+    }
+}
+
+static const char *aetherBareAssignHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[320];
+    for (int i = 0; i < g_bareAssignCount; i++) {
+        if (strcmp(g_bareAssignName[i], ident) != 0) continue;
+        const char *type = g_bareAssignType[i][0] ? g_bareAssignType[i] : "Type";
+        if (g_bareAssignNear[i][0])
+            snprintf(hint, sizeof(hint),
+                     "did you mean `%.60s`? A new variable is declared first with `let`: `let %.60s: %.60s = ...;`.",
+                     g_bareAssignNear[i], ident, type);
+        else
+            snprintf(hint, sizeof(hint),
+                     "declare it first with `let`: `let %.60s: %.60s = ...;`. Aether has no declaration by "
+                     "assignment; after the `let`, `%.60s = ...` assigns.",
+                     ident, type, ident);
+        return hint;
+    }
+    return NULL;
+}
+
 #define AETHER_CONTRACT_NAMES 32
 typedef struct {
     char name[64];
@@ -1215,6 +1271,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherCloseSpellingHint(ident)) != NULL) {
+        return hint;
+    }
+    /* `total = 0;` with no `let` (a model tester's round 417, Python habits):
+     * after a misspelling, which says more when there is one. */
+    if ((hint = aetherBareAssignHint(ident)) != NULL) {
         return hint;
     }
     /* A shorter guess at a declared or imported function (`label` for an

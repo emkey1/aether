@@ -1,0 +1,5 @@
+// `marks = {}` with no `let`: the value's type cannot be told, so the hint says `Type`.
+fn main() -> Void {
+    marks = {};
+    fx { println(1); }
+}

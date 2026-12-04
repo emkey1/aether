@@ -1,2 +1,4 @@
 nested_fn_deep_fail.aether:4:
 nesting is one level deep
+declare it beside this one
+!likely missing

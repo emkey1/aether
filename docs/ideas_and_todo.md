@@ -7687,3 +7687,19 @@ On release `1.1`. Line 16's `:` made `{`. The pasted answer is the build's (chec
 ## The same tester's four hundred and eighteenth round — 2026-12-04
 
 On release `1.1`. The f-string made separate arguments. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 22, "'def' is not Aether syntax.", with its hint. On -13 the hint adds "Above it, the blocks opened at lines 1, 3, 6, 13 and 16 are still open: close them with `}` first." No new finding.
+
+## The same tester's four hundred and nineteenth round — 2026-12-04
+
+On release `1.1`. `def main() -> Void:` made `fn main() -> Void {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): FUNC-001 on line 22, "a nested function cannot declare another function: nesting is one level deep.", hint "declare it beside this one, directly in the enclosing function's body.", printed twice. Two findings, both the tester's: the message is printed twice for one `fn`; and its hint is wrong for a `fn` at the left margin inside blocks left open (five here: lines 1, 3, 6, 13, 16), since following it moves the `fn` and meets the same message. On `main` (2026-12-04-14) such a `fn` gets "it starts at the left margin, so a `}` is likely missing above it: the blocks opened at lines ... are still open there; close them with `}` first.", and the message is printed once (`tests/fx/diag/nested_fn_margin_open_blocks_fail`; `nested_fn_deep_fail` keeps the old hint).
+
+## The same tester's four hundred and twentieth round — 2026-12-04
+
+On release `1.1`. Told to declare `fn main` "beside this one", the hurried model closed `report` with one `}`. The pasted answer is the build's (checked in the tool's sandbox with its binary): the same FUNC-001 on line 23, printed once this time; the added `}` closed the loop of line 16, so `main` is still inside the open bodies. The loop the tester predicted in round 419 is shown. The -14 hint names the open blocks instead.
+
+## The same tester's four hundred and twenty-first round — 2026-12-04
+
+On release `1.1`, the model mending by the -14 hint's wording instead of 1.1's: four `}` at the left margin above `fn main` (five with round 420's). The pasted answer is the build's (checked in the tool's sandbox with its binary): FLOW-001 on line 1, "non-Void functions have a fallthrough path with no return value.", with its hint. The -14 wording broke round 420's loop in one step. `fn main` still has no `}`; that is a SYN-001 the build reports after FLOW-001, one error at a time (checked: a file ending inside a function is refused). Note: the braces closed where the hint did not say, so `report` now sits inside `grades_to_marks`; the hint names the open blocks but not where each one ends, which only the writer knows. No finding.
+
+## The same tester's four hundred and twenty-second round — 2026-12-04
+
+On release `1.1`. Told to "add a final `ret`", the hurried model wrote `ret marks;` under the `ret marks` it could see. The pasted answer is the build's (checked in the tool's sandbox with its binary): the same FLOW-001 on line 1. The tester's finding: both `ret`s sit inside the `if g < 75 {` body (line 11's `}` closes it), and the message cannot show that; the body of `grades_to_marks` ends at line 25, after `report`. To fix: FLOW-001's hint names the line where the function's body ends.

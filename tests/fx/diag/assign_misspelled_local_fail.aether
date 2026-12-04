@@ -1,0 +1,6 @@
+// An assignment to a misspelled local keeps the spelling hint, not the `let` one.
+fn main() -> Void {
+    let total: Int = 0;
+    totl = 3;
+    fx { println(total); }
+}

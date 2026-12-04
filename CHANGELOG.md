@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-14
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `total = 0;` with no `let` before it, as Python declares a variable: SCOPE-001 had no hint; it reads "declare it first with `let`:
+  `let total: Int = ...;`. Aether has no declaration by assignment; ..." (the type when the value shows it, else `Type`), and for a
+  name one or two letters from a local, "did you mean `total`? ..." (a model tester's round 417, checked ahead;
+  `tests/fx/diag/assign_without_let_fail`, `assign_without_let_map_fail`, `assign_misspelled_local_fail`).
+- FUNC-001 for a `fn` at the left margin inside blocks left open: "declare it beside this one" sent a model round in a loop, since the
+  `fn` only looked nested; the hint reads "it starts at the left margin, so a `}` is likely missing above it: the blocks opened at
+  lines ... are still open there; close them with `}` first." The message was printed twice for one `fn`; it is printed once
+  (round 419; `tests/fx/diag/nested_fn_margin_open_blocks_fail`; `nested_fn_deep_fail` keeps the old hint).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-13`.
+
 ## 2026-12-04-13
 
 The front end, on `1.11-dev`; not a release. Messages only.

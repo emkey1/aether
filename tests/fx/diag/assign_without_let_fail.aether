@@ -1,0 +1,7 @@
+// `total = 0;` with no `let`, as Python declares: it was "identifier 'total' not in scope."
+// with no hint (a model tester's round 417, checked ahead).
+fn main() -> Void {
+    total = 0;
+    total += 2;
+    fx { println(total); }
+}

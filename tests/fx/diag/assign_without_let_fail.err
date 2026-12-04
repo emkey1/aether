@@ -1,0 +1,2 @@
+identifier 'total' not in scope
+declare it first with `let`: `let total: Int = ...;`
