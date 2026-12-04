@@ -7229,3 +7229,46 @@ On `9a403ff` (`2026-12-03-26`). A loop in a loop over the lists of a module's re
 ## The same tester's three hundred and tenth round — 2026-12-04
 
 On `9a403ff` (`2026-12-03-26`). Searching by halves, for a square root and in a sorted list with a double: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and eleventh round — 2026-12-04
+
+On `9a403ff` (`2026-12-03-26`). Texts sorted, compared and cut. The program runs, and its lines are Python's but for `lower("Éclair")`, which stays as it is (upper and lower know ASCII
+letters only, as documented). Three pasted values are not its output: "a at 3" for Zebra (4), the lower case of Éclair, and a space in six lines. No finding.
+
+## The same tester's three hundred and twelfth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). `lower`, `upper` and `index_of` on É, é and À: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and thirteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). Two `use` on one line, with loops, a slice and `sorted_by` over the fields of both modules' types: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and fourteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). The shortest way through a maze, and a maze without one: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and fifteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). Mean, middle value, spread and scaling of Real lists: the pasted output is the program's and the same as Python's. No finding.
+
+## The same tester's three hundred and sixteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). A list kept in order by a module's record type: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and seventeenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). A small game on a map, played from a Text of moves: the pasted output is the program's. No finding.
+
+## The same tester's three hundred and eighteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). Two modules with the same exported names: both pasted answers are the build's. Each module uses its own.
+
+- NAME-001 "ambiguous reference to 'name'." had no hint; since `2026-12-04-2` it says to write `alpha.name` or `beta.name`.
+
+## The same tester's three hundred and nineteenth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). A list of tasks. The program runs and does what its source says; two of the five pasted lines are the tester's expectations, not its output. No finding.
+
+## The same tester's three hundred and twentieth round — 2026-12-04
+
+On `3c91f5a` (`2026-12-04-1`). The program of round 319 again: the pasted output is the program's. No finding.

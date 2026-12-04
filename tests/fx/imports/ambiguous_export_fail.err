@@ -1,2 +1,3 @@
 [NAME-001]
 ambiguous reference to 'shared'.
+hint: more than one module exports it: write `SameLeft.shared` or `SameRight.shared`.
