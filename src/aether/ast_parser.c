@@ -3948,6 +3948,22 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                              cname, fname);
                     snprintf(hint, sizeof(hint),
                              "bind it first: `let r = %s(...); r.%s`.", cname, fname);
+                    /* Rust's `best.as_ref().unwrap().score`: binding the call
+                     * met "method 'unwrap' is not defined" next (a model
+                     * tester's Rust series, checked ahead of round 490). */
+                    const char *meth = node->token && node->token->value ? strrchr(node->token->value, '.') : NULL;
+                    meth = meth ? meth + 1 : (node->token && node->token->value ? node->token->value : "");
+                    if (strcmp(meth, "unwrap") == 0 || strcmp(meth, "expect") == 0 ||
+                        strcmp(meth, "unwrap_or") == 0 || strcmp(meth, "unwrap_or_default") == 0) {
+                        const AST *r = node->left;
+                        while (r && r->type == AST_PROCEDURE_CALL && r->left) r = r->left;
+                        const char *rn = (r && r->type == AST_VARIABLE && r->token && r->token->value &&
+                                          strlen(r->token->value) < 40) ? r->token->value : "x";
+                        snprintf(msg, sizeof(msg), "Aether has no Option: `.%s()` is Rust's, and a record "
+                                 "that may be unset is read directly.", meth);
+                        snprintf(hint, sizeof(hint), "write `%s.%s`, once `%s != nil` has been tested.",
+                                 rn, fname, rn);
+                    }
                 }
                 reportAetherAstErrorWithCode(nameTok ? nameTok->line : p->current.line,
                                              "FIELD-002", msg, hint);

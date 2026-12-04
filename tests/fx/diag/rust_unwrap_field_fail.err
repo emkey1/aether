@@ -1,0 +1,3 @@
+Aether has no Option: `.unwrap()` is Rust's
+write `best.score`, once `best != nil` has been tested.
+!bind it first

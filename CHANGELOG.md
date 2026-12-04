@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-04-40
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- Rust's `best.as_ref().unwrap().score` and `best.unwrap().name` were "a field cannot be read straight off a call", hint "bind it
+  first: `let r = unwrap(...); r.score`", and binding it met "method 'unwrap' is not defined" next. The message is "Aether has no
+  Option: `.unwrap()` is Rust's, and a record that may be unset is read directly.", hint "write `best.score`, once `best != nil` has
+  been tested." (a model tester's Rust series, checked ahead of round 490; `tests/fx/diag/rust_unwrap_field_fail`). With it and the
+  messages of 2026-12-04-37 to -39 taken in turn, the series' program runs and prints the right answer.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-39`.
+
 ## 2026-12-04-39
 
 The front end, on `1.11-dev`; not a release. Messages only. A model tester's Rust series, checked ahead of round 490:

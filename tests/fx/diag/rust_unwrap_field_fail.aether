@@ -1,0 +1,11 @@
+// Rust's `best.as_ref().unwrap().score`: "bind it first: `let r =
+// unwrap(...); r.score`", and binding it met "method 'unwrap' is not
+// defined" next (a model tester's Rust series, checked ahead of round 490).
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let best: Player = new Player { name: "ann", score: 12 };
+    let s = 7;
+    if best == nil || s > best.as_ref().unwrap().score {
+        fx { println("new best"); }
+    }
+}
