@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = "A b";
+    let t: Text = line.lowercased();
+    fx { println(t); }
+}

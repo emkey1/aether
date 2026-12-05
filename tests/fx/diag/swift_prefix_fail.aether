@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let xs: Int[] = [3, 4, 5];
+    let ys: Int[] = xs.prefix(2);
+    fx { println(ys[0]); }
+}

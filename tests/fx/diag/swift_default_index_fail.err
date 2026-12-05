@@ -1,0 +1,3 @@
+[SYN-001]
+Aether has no `default:` in an index: write `counts[w] = get(counts, w, 0) + 1;`
+!two pairs of brackets

@@ -8132,3 +8132,15 @@ On the dev build 2026-12-05-12, the build line given first, one call. Line 2 bec
 ## The same tester's five hundred and twenty-seventh round — 2026-12-05
 
 On the dev build 2026-12-05-13, the build line given first, one call. Line 3 became `let counts: Map[Text, Int] = {};`, the hint's own line. The pasted answer is the build's (checked in the sandbox): SYN-001 on line 4, "a loop header has no parentheses.", hint "write `loop line in lines { ... }`." Walked ahead on the next build, every remaining line is told its mend in turn: the inner `for`, `val word` (`let word = w.lowercase();`), `lower(w)`, `get(counts, word, 0)` for the `?:`, `val top`, the entries recipe, the slice for `.take(3)`, the record loop with typed field reads, the template warning with `println(w, ": ", c)`, and last FX-001 for the `println` outside `fx`; with that block the file prints `the: 6`, `and: 3`, `cat: 2`.
+
+## The same tester's five hundred and twenty-eighth round — 2026-12-05
+
+On the dev build 2026-12-05-14, the build line given first, one call. Line 4 became `loop line in lines {`. The pasted answer is the build's (checked in the sandbox): the same message for line 5's inner header, hint "write `loop w in line.split(\" \") { ... }`." Two rounds running now without an invented paste.
+
+## The same tester's five hundred and twenty-ninth round — 2026-12-05
+
+On the dev build 2026-12-05-14, the build line given first, one call. Line 5 became `loop w in line.split(" ") {`. **The pasted hint is not the build's.** The detail line is: SYN-001 on line 6, "'val' is not Aether syntax."; the paste's hint, "a variable is `let word: Text = lower(w);`.", folds the next mend into this one, and the tool's binary in its sandbox gives "a variable is `let word = w.lowercase();`; a `let` can be changed later." The invented hint is the better one: a `val` whose value calls a method Aether names could be told the function there and then.
+
+## The same tester's five hundred and thirtieth round — 2026-12-05
+
+On the dev build 2026-12-05-14, the build line given first, one call. Line 6 became `let word = w.lowercase();`, the hint's own line. **The pasted answer is not the build's.** The paste reads SYN-001 on line 7, "Aether has no elvis operator.", with a `get(counts, word, 0)` hint; the tool's binary in its sandbox gives, on line 6, SCOPE-001 "Aether method error: Text has no method 'lowercase'.", hint "write `lower(w)`." The line-7 message the paste invents is close to the one the build gives there once line 6 is mended ("a map read with a default is `get(counts, word, 0)`").

@@ -1,0 +1,2 @@
+warning: [FMT-001]
+pass each value as its own argument: `println(w, ": ", c)`; `print` ends no line, so a line is `println`

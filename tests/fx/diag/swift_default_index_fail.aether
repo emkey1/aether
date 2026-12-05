@@ -1,0 +1,8 @@
+// `counts[w, default: 0] += 1` was told "a list in a list is read with two
+// pairs of brackets".
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let w: Text = "a";
+    counts[w, default: 0] += 1
+    fx { println(counts[w]); }
+}

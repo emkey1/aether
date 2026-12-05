@@ -1,0 +1,2 @@
+[SYN-001]
+a map read with a default is `get(counts, "a", 0)`

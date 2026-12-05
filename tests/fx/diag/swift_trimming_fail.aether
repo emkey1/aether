@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = " a ";
+    let t: Text = line.trimmingCharacters(in: .whitespaces);
+    fx { println(t); }
+}

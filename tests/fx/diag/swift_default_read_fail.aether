@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let n: Int = counts["a", default: 0];
+    fx { println(n); }
+}

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let ws: Text[] = ["a", "b"];
+    let t: Text = ws.joined(separator: ", ");
+    fx { println(t); }
+}

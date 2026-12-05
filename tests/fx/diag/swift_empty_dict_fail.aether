@@ -1,0 +1,5 @@
+// `[:]` was "expected an expression, found ':'" with no hint.
+fn main() -> Void {
+    let m: Map[Text, Int] = [:]
+    fx { println(length(m)); }
+}

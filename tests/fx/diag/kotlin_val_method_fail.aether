@@ -1,0 +1,8 @@
+// `val word = w.lowercase()` was told `let word = w.lowercase();`, which the
+// next run refused; the hint writes the function (a model tester's round 529).
+fn main() -> Void {
+    let w: Text = "Ab";
+    val word = w.lowercase()
+    val n = w.length
+    fx { println(word, n); }
+}

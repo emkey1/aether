@@ -1,0 +1,3 @@
+[SCOPE-001]
+a map's entries sort as records
+`sorted_by_desc(es, "count")`

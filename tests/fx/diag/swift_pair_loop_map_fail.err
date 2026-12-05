@@ -1,0 +1,2 @@
+[SYN-001]
+loop over the keys: `loop w in counts { let c = counts[w]; ... }`

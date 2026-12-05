@@ -1,0 +1,6 @@
+// `counts.sorted { $0.value > $1.value }` was told the map's functions.
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2};
+    let top = counts.sorted { $0.value > $1.value }
+    fx { println("x"); }
+}

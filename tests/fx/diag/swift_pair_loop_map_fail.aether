@@ -1,0 +1,5 @@
+// `for (w, c) in counts` was told `let v = counts[w];`, not the line's own `c`.
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2};
+    for (w, c) in counts { fx { println(w, c); } }
+}

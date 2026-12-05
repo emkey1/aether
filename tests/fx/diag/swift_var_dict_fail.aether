@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var counts: [String: Int] = [:]
+    fx { println(length(counts)); }
+}

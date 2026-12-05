@@ -232,6 +232,14 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     char name[64];
     if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name))) return;
     const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
+    /* Swift's `print("\(w): \(c)")` ends its line, and Aether's `print` does
+     * not: the fix as written printed `the: 6and: 3cat: 2` (a walk-ahead of a
+     * model tester's Swift habits). A `\(` template marks the text as Swift. */
+    size_t sl = strlen(s);
+    bool swiftPrint = call->type == AST_WRITE && t0 && t0[0] == '\\' && t0[1] == '(' && strcmp(fn, "print") == 0 &&
+                      (sl == 0 || s[sl - 1] != '\n');
+    if (swiftPrint) fn = "println";
+    const char *endNote = swiftPrint ? "; `print` ends no line, so a line is `println`" : "";
     /* Every template in the text, not only the first: `"$w: $c"` was told
      * `println(w, ": $c")`, which still printed `$c` (a walk-ahead of a model
      * tester's Kotlin series). The text's parts as they are written in source,
@@ -273,15 +281,15 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     if (ok && nvals > 1)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass each value as "
-                 "its own argument: `%s(%s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, fn, args);
+                 "its own argument: `%s(%s)`%s.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, fn, args, endNote);
     else if (ok)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
-                 "argument: `%s(%s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, args);
+                 "argument: `%s(%s)`%s.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, args, endNote);
     else
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
-                 "argument: `%s(\"...\", %s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, name);
+                 "argument: `%s(\"...\", %s)`%s.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, name, endNote);
     aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
 }
 
@@ -360,7 +368,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         {" sorted ", "write `sorted(xs)` (a new array, ascending) or `sorted_desc(xs)`"},
         {" sorteddescending ", "write `sorted_desc(xs)` (a new array, largest first)"},
         {" reverse reversed ", "write `reversed(xs)` (a new array)"},
-        {" join jointostring mkstring ", "write `join(xs, sep)`"},
+        {" join jointostring mkstring joined ", "write `join(xs, sep)`"},
         {" sum ", "write `sum(xs)`"},
         {" min ", "write `min_of(xs)`"},
         {" max ", "write `max_of(xs)`"},
@@ -438,8 +446,8 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" to_lowercase to_ascii_lowercase ", key)) return "write `lower(s)`";
         if (strstr(" startswith starts_with hasprefix ", key)) return "write `starts_with(s, p)`";
         if (strstr(" endswith ends_with hassuffix ", key)) return "write `ends_with(s, p)`";
-        if (strstr(" lower tolower to_lower tolowercase lowercase downcase ", key)) return "write `lower(s)`";
-        if (strstr(" upper toupper to_upper touppercase uppercase upcase ", key)) return "write `upper(s)`";
+        if (strstr(" lower tolower to_lower tolowercase lowercase lowercased downcase ", key)) return "write `lower(s)`";
+        if (strstr(" upper toupper to_upper touppercase uppercase uppercased upcase ", key)) return "write `upper(s)`";
         if (strstr(" append push add concat insert ", key)) return "join texts with `s = s + t;`";
         if (strstr(" chars tochararray letters iter ", key))
             return "loop over it, `loop c in s { ... }`, or read one character, `s[i]`";
@@ -463,10 +471,10 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         /* `s.trim()` and `s.split(sep)` stay UFCS calls of the builtins
          * (fixtures diag/ufcs_builtin_pass); only the foreign spelling is a
          * hint. */
-        if (strstr(" strip ", key)) return "write `trim(s)`";
+        if (strstr(" strip trimmingcharacters trimmed ", key)) return "write `trim(s)`";
         if (strstr(" repeat ", key)) return "write `repeat(s, n)`";
         if (strstr(" reverse reversed ", key)) return "write `reversed(s)`";
-        if (strstr(" join ", key)) return "write `join(xs, sep)`: the Text[] comes first";
+        if (strstr(" join joined ", key)) return "write `join(xs, sep)`: the Text[] comes first";
         if (strstr(" substring substr slice ", key)) return "take a slice: `s[a..b]`";
         /* Java's text comparisons (a model tester's Java series, checked
          * ahead of round 503). */
@@ -491,9 +499,11 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (isArray && strstr(" at get ", key)) return "write `xs[i]`; the first one is `xs[0]`";
     /* Kotlin's `xs.take(3)`, `xs.first()` (a walk-ahead of a model tester's
      * Kotlin habits): a slice must not pass the end. */
-    if (isArray && strstr(" take limit ", key))
+    if (isArray && strstr(" take limit prefix ", key))
         return "take the first ones with a slice, `xs[0..min(n, length(xs))]`: a slice's end must not pass the length";
-    if (isArray && strstr(" drop skip ", key)) return "take a slice: `xs[n..length(xs)]`";
+    if (isArray && strstr(" drop skip dropfirst ", key)) return "take a slice: `xs[n..length(xs)]`";
+    if (isArray && strstr(" suffix takelast ", key))
+        return "take the last ones with a slice, `xs[max(0, length(xs) - n)..length(xs)]`";
     if (isArray && strstr(" first ", key)) return "write `xs[0]`";
     if (isArray && strstr(" last ", key)) return "write `xs[length(xs) - 1]`";
     if (isArray && g_builtinMethodRecv[0] && strstr(" push append add push_back pushback extend ", key)) {
@@ -599,7 +609,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         char key[40];
         snprintf(key, sizeof(key), " %s ", method);
         for (char *k = key; *k; k++) *k = (char)tolower((unsigned char)*k);
-        if (strstr(" entries items entryset tolist aslist ", key)) {
+        /* Swift's `counts.sorted { $0.value > $1.value }` too. */
+        if (strstr(" entries items entryset tolist aslist sorted sortedby sortedbydescending sortedwith sort ", key)) {
             const char *m = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m";
             const char *comma = strchr(recvType, ',');
             char vt[32] = "Int";
@@ -618,6 +629,10 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             hint = sortBuf;
         }
     }
+    /* Swift's `lines.count`, a property: the size, not `count(xs, v)` (a
+     * walk-ahead of a model tester's Swift habits). */
+    if (!isCall && strcasecmp(method, "count") == 0 && !aetherTypeNameIsMap(recvType))
+        hint = aetherTypeNameIsArray(recvType) ? "write `length(xs)`" : "write `length(s)`";
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)

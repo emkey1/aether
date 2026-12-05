@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-15
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `val word = w.lowercase()` was told `let word = w.lowercase();`, which the next run refused; the `val`/`var` hint
+  writes the function, `let word = lower(w);`, and `size`, `count`, `trim`, `toInt` and their kin likewise (a model
+  tester's round 529; `tests/fx/diag/kotlin_val_method_fail`).
+
+Swift habits named (a walk-ahead of the same tester's series):
+
+- `var xs: [Int] = []` and `var counts: [String: Int] = [:]` were told only "declare bindings with ..."; they are
+  told `let xs: Int[] = [];` and `let counts: Map[Text, Int] = {};`, and `var m = ["a": 1]` the map in braces
+  (`swift_var_array_type_fail`, `swift_var_dict_fail`, `swift_var_dict_literal_fail`).
+- `[:]` was "expected an expression, found ':'" with no hint, and `["a": 1, "b": 2]` was told `{"a": 1}`; they
+  are told `{}` and the literal in braces (`swift_empty_dict_fail`, `swift_dict_literal_fail`).
+- `counts[w, default: 0] += 1` was told that a list in a list takes two pairs of brackets; it is told
+  `counts[w] = get(counts, w, 0) + 1;` (`swift_default_index_fail`, `swift_default_read_fail`).
+- `for (w, c) in counts` is told `let c = counts[w];` with the line's own name, not `v`
+  (`swift_pair_loop_map_fail`).
+- `lowercased`, `joined`, `trimmingCharacters` and `prefix` are told `lower`, `join`, `trim` and the slice;
+  `lines.count`, a property, is told `length(lines)`; `counts.sorted { ... }` the records recipe
+  (`swift_lowercased_fail`, `swift_joined_fail`, `swift_trimming_fail`, `swift_prefix_fail`,
+  `swift_count_property_fail`, `swift_dict_sorted_fail`).
+- `print("\(w): \(c)")` was warned with `print(w, ": ", c)`, which runs the lines together: Swift's `print` ends its
+  line and Aether's does not, so the warning writes `println` and says why (`swift_print_template_warn_pass`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-14`.
+
 ## 2026-12-05-14
 
 The front end, on `1.11-dev`; not a release. Messages only.

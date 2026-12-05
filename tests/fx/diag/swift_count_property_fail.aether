@@ -1,0 +1,6 @@
+// Swift's `lines.count` is the size; it was told `count(lines, v)` first.
+fn main() -> Void {
+    let lines: Text[] = ["a", "b"];
+    let n: Int = lines.count;
+    fx { println(n); }
+}

@@ -1,0 +1,8 @@
+// Swift's `print` ends its line and Aether's does not: the hint writes
+// `println` (a walk-ahead of a model tester's Swift habits).
+fn main() -> Void {
+    let w: Text = "the";
+    let c: Int = 6;
+    fx { print("\(w): \(c)"); }
+    fx { println(""); }
+}

@@ -1,0 +1,6 @@
+// Swift's `[Int]` in a `var` was told only "declare bindings with ..." (a
+// walk-ahead of a model tester's Swift habits).
+fn main() -> Void {
+    var xs: [Int] = []
+    fx { println(length(xs)); }
+}

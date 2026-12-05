@@ -3559,6 +3559,65 @@ AST *parseRecordInitBlock(AetherParser *p) {
  * "arity unknown", not "not a tuple". Only variable receivers reach here:
  * chaining `.N` directly onto a call result is rejected earlier in
  * parsePostfix (see the comment there for why). */
+/* Swift's `counts[w, default: 0] += 1`, told "a list in a list is read with
+ * two pairs of brackets": the map read with a default, in the line's names
+ * (a walk-ahead of a model tester's Swift habits). `p->current` is the `,`. */
+static bool aetherSwiftDefaultIndexHint(AetherParser *p, char *hint, size_t n) {
+    const char *comma = p->current.start, *src = p->lexer.source;
+    if (!comma || !src || *comma != ',') return false;
+    const char *d = comma + 1;
+    while (*d == ' ') d++;
+    if (strncmp(d, "default", 7) != 0) return false;
+    d += 7;
+    while (*d == ' ') d++;
+    if (*d != ':') return false;
+    d++;
+    while (*d == ' ') d++;
+    const char *de = d;
+    int depth = 0;
+    for (; *de && *de != '\n'; de++) {
+        if (*de == '"') { for (de++; *de && *de != '"' && *de != '\n'; de++) if (*de == '\\' && de[1]) de++; if (*de != '"') return false; continue; }
+        if (*de == '(' || *de == '[') depth++;
+        else if (*de == ')' && depth > 0) depth--;
+        else if (*de == ']') { if (depth == 0) break; depth--; }
+    }
+    if (*de != ']') return false;
+    int dl = (int)(de - d);
+    while (dl > 0 && d[dl - 1] == ' ') dl--;
+    /* The key back to the `[`, and the map's name before it. */
+    const char *lb = comma - 1;
+    bool inText = false;
+    for (; lb > src && *lb != '\n'; lb--) {
+        if (*lb == '"') inText = !inText;
+        if (!inText && *lb == '[') break;
+    }
+    if (*lb != '[') return false;
+    const char *k0 = lb + 1, *k1 = comma;
+    while (k0 < k1 && *k0 == ' ') k0++;
+    while (k1 > k0 && k1[-1] == ' ') k1--;
+    const char *b = lb;
+    while (b > src && (isalnum((unsigned char)b[-1]) || b[-1] == '_' || b[-1] == '.')) b--;
+    int bl = (int)(lb - b), kl = (int)(k1 - k0);
+    if (bl <= 0 || bl > 40 || kl <= 0 || kl > 40 || dl <= 0 || dl > 40) return false;
+    const char *op = de + 1;
+    while (*op == ' ') op++;
+    int w;
+    if ((op[0] == '+' || op[0] == '-' || op[0] == '*') && op[1] == '=') {
+        const char *v = op + 2;
+        while (*v == ' ') v++;
+        int vl = 0;
+        while (v[vl] && v[vl] != '\n' && v[vl] != ';' && vl < 40) vl++;
+        while (vl > 0 && v[vl - 1] == ' ') vl--;
+        if (vl <= 0 || vl >= 40) return false;
+        w = snprintf(hint, n, "Aether has no `default:` in an index: write `%.*s[%.*s] = get(%.*s, %.*s, %.*s) %c %.*s;`.",
+                     bl, b, kl, k0, bl, b, kl, k0, dl, d, op[0], vl, v);
+    } else {
+        w = snprintf(hint, n, "Aether has no `default:` in an index: a map read with a default is `get(%.*s, %.*s, %.*s)`.",
+                     bl, b, kl, k0, dl, d);
+    }
+    return w > 0 && (size_t)w < n;
+}
+
 static const char *aetherPostfixReceiverTypeName(AetherParser *p, AST *node) {
     if (!node || node->type != AST_VARIABLE || !node->token || !node->token->value) return NULL;
     return bindingTableGet(p->bindings, node->token->value, strlen(node->token->value));
@@ -3868,11 +3927,14 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             if (p->current.type == REA_TOKEN_RIGHT_BRACKET) {
                 aetherAdvance(p);
             } else if (!p->hadError) {
-                char msg[96];
+                char msg[96], defHint[320];
                 snprintf(msg, sizeof(msg), "expected ']' to close index expression (opened at line %d).", openLine);
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                                      p->current.type == REA_TOKEN_COLON
                                          ? "a part of a list or a Text is written `xs[a..b]`."
+                                     : p->current.type == REA_TOKEN_COMMA && aetherSwiftDefaultIndexHint(p, defHint,
+                                                                                                         sizeof(defHint))
+                                         ? defHint
                                      : p->current.type == REA_TOKEN_COMMA
                                          ? "a list in a list is read with two pairs of brackets: `xs[i][j]`." : NULL);
                 p->hadError = true;
@@ -4907,7 +4969,16 @@ static AST *parsePrimary(AetherParser *p) {
      * it when the brackets close with no elements, which is the `let xs: T[] = []`
      * shape). A trailing comma before `]` is allowed, matching rea. */
     if (p->current.type == REA_TOKEN_LEFT_BRACKET) {
+        const char *openAt = p->current.start;
         aetherAdvance(p); /* consume '[' */
+        /* Swift's empty dictionary, `[:]`: "expected an expression, found
+         * ':'" with no hint (a walk-ahead of a model tester's Swift habits). */
+        if (p->current.type == REA_TOKEN_COLON && aetherPeekNextTokenType(p) == REA_TOKEN_RIGHT_BRACKET) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`[:]` is not Aether syntax.",
+                                         "an empty map is `{}`, typed `let m: Map[Text, Int] = {};`.");
+            p->hadError = true;
+            return NULL;
+        }
         AST *literal = newASTNode(AST_ARRAY_LITERAL, NULL);
         setTypeAST(literal, TYPE_ARRAY);
         while (p->current.type != REA_TOKEN_RIGHT_BRACKET &&
@@ -4994,8 +5065,24 @@ static AST *parsePrimary(AetherParser *p) {
             aetherAdvance(p);
         } else {
             const char *hint = "separate the values with `,` and end them with `]`.";
-            if (p->current.type == REA_TOKEN_COLON)
+            char mapHint[200];
+            if (p->current.type == REA_TOKEN_COLON) {
                 hint = "a map is written in braces: `{\"a\": 1}`.";
+                /* Swift's `["a": 1, "b": 2]`: the literal itself in braces. */
+                const char *e = openAt ? openAt + 1 : NULL;
+                int depth = 0;
+                for (; e && *e && *e != '\n'; e++) {
+                    if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') { e = NULL; break; } continue; }
+                    if (*e == '[' || *e == '(' || *e == '{') depth++;
+                    else if (*e == ')' || *e == '}') depth--;
+                    else if (*e == ']') { if (depth == 0) break; depth--; }
+                }
+                if (e && *e == ']' && e - openAt - 1 > 0 && e - openAt - 1 < 120) {
+                    snprintf(mapHint, sizeof(mapHint), "a map is written in braces: `{%.*s}`.", (int)(e - openAt - 1),
+                             openAt + 1);
+                    hint = mapHint;
+                }
+            }
             if (p->current.type == REA_TOKEN_IF) hint = AETHER_IF_VALUE_HINT;
             if (p->current.type == REA_TOKEN_FOR || isAetherKeyword(&p->current, "for"))
                 hint = "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
@@ -7714,6 +7801,29 @@ static const char *aetherOperandEndFwd(const char *s) {
 static const char *aetherJavaType(const char *s, char *out, size_t n, int depth) {
     /* C++'s `std::vector<int>`, `std::string` (a walk-ahead of a model tester's C++ habits). */
     if (strncmp(s, "std::", 5) == 0) s += 5;
+    /* Swift's `[Int]` and `[String: Int]`: `var xs: [Int] = []` was told only
+     * "declare bindings with `let name: Type = value;`" (a walk-ahead of a
+     * model tester's Swift habits). */
+    if (*s == '[' && depth < 3) {
+        const char *q = s + 1;
+        while (*q == ' ') q++;
+        char t1[96], t2[96], whole[200];
+        if (!(q = aetherJavaType(q, t1, sizeof(t1), depth + 1)) || !t1[0]) return NULL;
+        while (*q == ' ') q++;
+        if (*q == ':') {
+            if (strcmp(t1, "Text") != 0) return NULL; /* a map's keys are Text */
+            q++;
+            while (*q == ' ') q++;
+            if (!(q = aetherJavaType(q, t2, sizeof(t2), depth + 1)) || !t2[0]) return NULL;
+            while (*q == ' ') q++;
+            snprintf(whole, sizeof(whole), "Map[Text, %s]", t2);
+        } else {
+            snprintf(whole, sizeof(whole), "%s[]", t1);
+        }
+        if (*q != ']') return NULL;
+        snprintf(out, n, "%s", whole);
+        return q + 1;
+    }
     const char *c = s;
     while (isalnum((unsigned char)*c) || *c == '_') c++;
     int len = (int)(c - s);
@@ -7937,6 +8047,68 @@ static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *
                     }
                 }
                 if (t2[0] && strcmp(t1, "Text") == 0) snprintf(ty, tn, "Map[Text, %s]", t2);
+            }
+            return;
+        }
+    }
+    /* `w.lowercase()`: the function Aether names, `lower(w)`, so the `val`
+     * hint needs no second round (a model tester's round 529, whose invented
+     * paste did exactly this). */
+    {
+        int i = 0;
+        while (i < vl && (isalnum((unsigned char)v[i]) || v[i] == '_')) i++;
+        if (i > 0 && i < 40 && !isdigit((unsigned char)v[0]) && i < vl && v[i] == '.') {
+            int m0 = i + 1, m1 = m0;
+            while (m1 < vl && (isalnum((unsigned char)v[m1]) || v[m1] == '_')) m1++;
+            bool call = m1 + 2 == vl && v[m1] == '(' && v[m1 + 1] == ')';
+            bool prop = m1 == vl;
+            static const struct { const char *m; const char *f; bool propOk; } kMethods[] = {
+                { "lowercase", "lower", false }, { "lowercased", "lower", false }, { "toLowerCase", "lower", false },
+                { "uppercase", "upper", false }, { "uppercased", "upper", false }, { "toUpperCase", "upper", false },
+                { "trim", "trim", false }, { "trimmed", "trim", false }, { "strip", "trim", false },
+                { "size", "length", true }, { "count", "length", true }, { "length", "length", true },
+                { "toInt", "parse_int", false }, { "toDouble", "parse_float", false },
+            };
+            for (size_t k = 0; (call || prop) && m1 > m0 && k < sizeof(kMethods) / sizeof(kMethods[0]); k++) {
+                if ((int)strlen(kMethods[k].m) != m1 - m0 || strncmp(v + m0, kMethods[k].m, (size_t)(m1 - m0)) != 0)
+                    continue;
+                if (prop && !kMethods[k].propOk) break;
+                snprintf(out, n, "%s(%.*s)", kMethods[k].f, i, v);
+                return;
+            }
+        }
+    }
+    /* Swift's dictionary literals, `[:]` and `["a": 1]` (a walk-ahead of a
+     * model tester's Swift habits). */
+    if (vl >= 3 && vl <= 120 && v[0] == '[' && v[vl - 1] == ']') {
+        bool colon = false;
+        int depth = 0;
+        for (int i = 1; i < vl - 1; i++) {
+            if (v[i] == '"') { for (i++; i < vl - 1 && v[i] != '"'; i++) if (v[i] == '\\') i++; continue; }
+            if (v[i] == '[' || v[i] == '(' || v[i] == '{') depth++;
+            else if (v[i] == ']' || v[i] == ')' || v[i] == '}') depth--;
+            else if (v[i] == ':' && depth == 0) colon = true;
+        }
+        if (colon) {
+            const char *in = v + 1;
+            int il = vl - 2;
+            while (il > 0 && *in == ' ') { in++; il--; }
+            while (il > 0 && in[il - 1] == ' ') il--;
+            if (il == 1 && in[0] == ':') {
+                snprintf(out, n, "{}");
+                return;
+            }
+            snprintf(out, n, "{%.*s}", il, in);
+            /* The values' type from the first one, `"a": 1`. */
+            const char *to = in[0] == '"' ? strstr(in, ": ") : NULL;
+            if (to && to < in + il) {
+                to += 2;
+                int fl = 0;
+                if (to[0] == '"') { for (fl = 1; to + fl < in + il && to[fl] != '"'; fl++) if (to[fl] == '\\') fl++; fl++; }
+                else while (to + fl < in + il && to[fl] != ',') fl++;
+                char t2[32];
+                aetherKotlinLiteralType(to, fl, t2, sizeof(t2));
+                if (t2[0]) snprintf(ty, tn, "Map[Text, %s]", t2);
             }
             return;
         }
@@ -8570,9 +8742,17 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
             snprintf(coll, sizeof(coll), "%.*s", (int)k, walked);
         }
         const char *collType = coll[0] ? bindingTableGet(p->bindings, coll, strlen(coll)) : NULL;
-        if (collType && aetherTypeNameIsMap(collType))
-            snprintf(hint, sizeof(hint), "loop over the keys: `loop %.*s in %s { let v = %s[%.*s]; ... }`.",
-                     nameLen, name, coll, coll, nameLen, name);
+        if (collType && aetherTypeNameIsMap(collType)) {
+            /* The line's second name, `for (w, c) in counts` -> `let c =
+             * counts[w];` (a walk-ahead of a model tester's Swift habits). */
+            const char *s2 = c + 1;
+            while (isspace((unsigned char)*s2)) s2++;
+            int s2Len = 0;
+            while (s2Len < 40 && (isalnum((unsigned char)s2[s2Len]) || s2[s2Len] == '_')) s2Len++;
+            if (s2Len == 0 || s2Len >= 40) { s2 = "v"; s2Len = 1; }
+            snprintf(hint, sizeof(hint), "loop over the keys: `loop %.*s in %s { let %.*s = %s[%.*s]; ... }`.",
+                     nameLen, name, coll, s2Len, s2, coll, nameLen, name);
+        }
         else {
             /* The line's own names, `for (i, x) in lines.iter().enumerate()`
              * or `for i, x in enumerate(lines)` (a model tester's Rust series,
