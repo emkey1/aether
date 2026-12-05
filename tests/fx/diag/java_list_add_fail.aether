@@ -1,0 +1,6 @@
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let players: Player[] = [];
+    players.add(new Player { name: "ann", score: 12 });
+    fx { println(length(players)); }
+}

@@ -3882,9 +3882,16 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                              nestedFn ? "a nested fn is called as a function"
                                       : "builtins are functions");
                 }
-                if (aetherCheckBuiltinMethod(p, cls, mname, true,
+                {
+                    char recvWritten[96];
+                    aetherReceiverText(node, cls, recvWritten, sizeof(recvWritten));
+                    aetherSetBuiltinMethodRecv(recvWritten);
+                }
+                bool builtinMethodReported = aetherCheckBuiltinMethod(p, cls, mname, true,
                                              !nestedFn && (userCallable || nativeBuiltin),
-                                             callForm[0] ? callForm : NULL, nameTok->line)) {
+                                             callForm[0] ? callForm : NULL, nameTok->line);
+                aetherSetBuiltinMethodRecv(NULL);
+                if (builtinMethodReported) {
                     free(chainCls);
                     free(elemCls);
                     freeToken(nameTok);

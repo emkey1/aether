@@ -1,0 +1,5 @@
+type Bag { items: Int[]; }
+fn main() -> Void {
+    let b: Bag = new Bag { items: [] };
+    b.items.add(3);
+}

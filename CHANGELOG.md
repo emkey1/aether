@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-7
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `players.add(p)` on a list was told "append with `xs = xs + [v];`"; the hint writes the list as written,
+  `players = players + [v];`, and `b.items = b.items + [v];` for a field (a model tester's Java series, checked ahead of
+  round 512; `tests/fx/diag/java_list_add_fail`, `list_field_add_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-6`.
+
 ## 2026-12-05-6
 
 The front end, on `1.11-dev`; not a release. Messages only.

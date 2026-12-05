@@ -224,6 +224,15 @@ typedef struct {
     const char *hint;  /* %s: the receiver type */
 } AetherForeignMethod;
 
+/* The receiver as written, `players` in `players.add(p)`, for hints that
+ * write the line back (a model tester's Java series, round 511): set by the
+ * method-call site around aetherCheckBuiltinMethod. */
+static PSCAL_THREAD_LOCAL char g_builtinMethodRecv[96];
+
+void aetherSetBuiltinMethodRecv(const char *text) {
+    snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", text ? text : "");
+}
+
 static const char *foreignMethodHint(const char *recvType, const char *m, char *buf, size_t n) {
     bool isArray = aetherTypeNameIsArray(recvType);
     bool isText = strcmp(recvType, "Text") == 0 || strcmp(recvType, "String") == 0;
@@ -355,6 +364,10 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         return isText ? "write `length(s)`" : "write `length(xs)`";
     if (isArray && strstr(" isempty is_empty empty ", key)) return "write `length(xs) == 0`";
     if (isArray && strstr(" at get ", key)) return "write `xs[i]`; the first one is `xs[0]`";
+    if (isArray && g_builtinMethodRecv[0] && strstr(" push append add push_back pushback extend ", key)) {
+        snprintf(buf, n, "append with `%s = %s + [v];`", g_builtinMethodRecv, g_builtinMethodRecv);
+        return buf;
+    }
     if (isArray) {
         for (int i = 0; arrayTable[i].names; i++) {
             if (strstr(arrayTable[i].names, key)) return arrayTable[i].hint;

@@ -1,0 +1,3 @@
+[SCOPE-001]
+Player[] has no method 'add'.
+append with `players = players + [v];`
