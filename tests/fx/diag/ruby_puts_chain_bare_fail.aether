@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let words: Text[] = ["b", "a"];
+    puts words.sort.reverse
+}

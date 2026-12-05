@@ -1,0 +1,2 @@
+[SYN-001]
+`fx { println("words ", sum(values(counts)), " of ", length(counts)); }`

@@ -8244,3 +8244,15 @@ On the dev build 2026-12-05-19, the build line given first, one call. Line 5 bec
 ## The same tester's five hundred and fifty-fifth round — 2026-12-05
 
 On the dev build 2026-12-05-19, the build line given first, one call. Lines 7 and 8, two `end`s, became one `}`, so the outer loop over `items` is left open. **The pasted answer is not the build's.** The paste reads SCOPE-001 for `w` on line 10 and for `end` on line 12, each with a hint about `fx` that the compiler has no text for; the tool's binary in its sandbox gives SCOPE-001 on line 8, "Map[Text, Int] has no field 'keys'.", hint "write `keys(counts)` (a Text[] in insertion order)."
+
+## The same tester's five hundred and fifty-sixth round — 2026-12-05
+
+On the dev build 2026-12-05-19, the build line given first, one call. Line 8 became `keys(counts).sort.each do |w|`, the hint's `keys(counts)`. **The pasted answer is not the build's.** The paste reads the `each` and `do` messages on line 8 (with a hint writing `keys(counts).sort`, which the compiler has no text for) and `end` on line 11; the tool's binary in its sandbox gives SCOPE-001 on line 8, "Text[] has no field 'sort'.", hint "write `sorted(keys(counts))` (a new array, ascending) or `sorted_desc(keys(counts))`; records: `sorted_by(keys(counts), \"field\")`."
+
+## The same tester's five hundred and fifty-seventh round — 2026-12-05
+
+On the dev build 2026-12-05-20, the build line given first, one call. Line 8 became `sorted(keys(counts)).each do |w|`, the hint's `sorted(...)`. The pasted answer is the build's in its words (checked in the tool's sandbox with its binary), the second message's file path cut short: SCOPE-001 on line 8, "Text[] has no field 'each'.", hint "there are no closures: write `loop w in sorted(keys(counts)) { ... }`.", and SYN-001 "'do' is not Aether syntax." The line took three steps (`keys`, `sorted`, the loop), each message right.
+
+## The same tester's five hundred and fifty-eighth round — 2026-12-05
+
+On the dev build 2026-12-05-20, the build line given first, one call. Line 8 became `loop w in sorted(keys(counts)) {`, the hint's loop, the `end`s and the rest untouched. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): FMT-001 on line 9 with the hint `w + ": " + int_to_text(counts[w])`, then SYN-001 "'puts' is not Aether syntax." on line 10, hint `fx { println(line); }`. The tester asked why the bare `line =` on line 9 was not told its `let`: the scope pass runs only once the parse has passed, and the parse stops at `puts`. A walk-ahead from this file to its output (`a: 3`, `b: 1`, `c: 1`, `words 5`) found three things fixed in 2026-12-05-21: `puts "words #{counts.values.sum}"` was told with the Ruby chain kept in the hint, two more steps after it; after `line = ...` with no `let`, the next use of `line` was told to declare it before an ended loop; and `counts.keys.sort.each do |w|` had taken three steps, one method each. The runtime trap for `counts[w] += 1` still names the key's value (`get(counts, "b", default)`), not the source's `w`.

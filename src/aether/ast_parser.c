@@ -9796,6 +9796,44 @@ static int aetherRewriteCasts(const char *source, const char *firstAs, char *out
     return casts;
 }
 
+/* Ruby's method chain on a name, `counts.values.sum`, as Aether's calls,
+ * `sum(values(counts))`: the `puts` hint carried the chain as written, and
+ * the model took two more steps, each told one method (a walk-ahead of a
+ * model tester's round 557). False when the text is not such a chain or a
+ * method has no builtin here. */
+bool aetherRubyChainCalls(const char *v, int len, char *out, size_t n, bool *isList) {
+    static const char *const kMap[][2] = {
+        {"values", "values"}, {"keys", "keys"},     {"sum", "sum"},       {"size", "length"},
+        {"length", "length"}, {"count", "length"},  {"sort", "sorted"},   {"upcase", "upper"},
+        {"downcase", "lower"}, {"reverse", "reversed"},
+    };
+    const char *e = v + len, *c = v;
+    while (c < e && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    if (c == v || c >= e || *c != '.' || isdigit((unsigned char)*v)) return false;
+    char cur[200], next[200];
+    int w = snprintf(cur, sizeof(cur), "%.*s", (int)(c - v), v);
+    if (w < 0 || (size_t)w >= sizeof(cur)) return false;
+    while (c < e) {
+        if (*c != '.') return false;
+        const char *m = ++c;
+        while (c < e && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        const char *call = NULL;
+        for (size_t i = 0; c > m && !call && i < sizeof(kMap) / sizeof(kMap[0]); i++)
+            if (strlen(kMap[i][0]) == (size_t)(c - m) && strncmp(kMap[i][0], m, (size_t)(c - m)) == 0)
+                call = kMap[i][1];
+        if (!call) return false;
+        if (isList)
+            *isList = strcmp(call, "values") == 0 || strcmp(call, "keys") == 0 ||
+                      strcmp(call, "sorted") == 0 || strcmp(call, "reversed") == 0;
+        w = snprintf(next, sizeof(next), "%s(%s)", call, cur);
+        if (w < 0 || (size_t)w >= sizeof(next)) return false;
+        memcpy(cur, next, (size_t)w + 1);
+    }
+    if (strlen(cur) + 1 > n) return false;
+    memcpy(out, cur, strlen(cur) + 1);
+    return true;
+}
+
 /* `puts ARG` at `arg`, as Aether's call: `"#{w}: #{c}"` -> `println(w, ": ", c);`. */
 static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
     if (!arg) return false;
@@ -9808,6 +9846,7 @@ static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
     if (e - arg <= 0 || e - arg > 160) return false;
     char args[240];
     size_t k = 0;
+    bool list = false;
     if (arg[0] == '"' && e[-1] == '"' && e - arg >= 2) {
         const char *s = arg + 1, *end = e - 1;
         while (s < end) {
@@ -9822,14 +9861,23 @@ static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
             const char *v = h + 2, *ve = v;
             while (ve < end && *ve != '}') ve++;
             if (ve >= end || ve == v) return false;
-            int w = snprintf(args + k, sizeof(args) - k, "%s%.*s", k ? ", " : "", (int)(ve - v), v);
+            char chain[200];
+            int w = aetherRubyChainCalls(v, (int)(ve - v), chain, sizeof(chain), NULL)
+                        ? snprintf(args + k, sizeof(args) - k, "%s%s", k ? ", " : "", chain)
+                        : snprintf(args + k, sizeof(args) - k, "%s%.*s", k ? ", " : "", (int)(ve - v), v);
             if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
             k += (size_t)w;
             s = ve + 1;
         }
         if (!k) snprintf(args, sizeof(args), "\"\"");
-    } else {
+    } else if (!aetherRubyChainCalls(arg, (int)(e - arg), args, sizeof(args), &list)) {
         snprintf(args, sizeof(args), "%.*s", (int)(e - arg), arg);
+    } else if (list) {
+        /* `puts words.sort` prints each item on its own line; `println` of a
+         * list is TYPE-001. */
+        snprintf(hint, n, "print a line with `println(...)` inside `fx { ... }`, one per item of a list: "
+                          "`loop x in %s { fx { println(x); } }`.", args);
+        return true;
     }
     /* Already inside `fx { ... }` on this line: the call alone. */
     bool inFx = false;

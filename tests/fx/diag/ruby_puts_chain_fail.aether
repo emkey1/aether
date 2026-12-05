@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2, "b": 3};
+    puts "words #{counts.values.sum} of #{counts.size}"
+}

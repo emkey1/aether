@@ -946,6 +946,32 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             }
         }
     }
+    /* Ruby's `counts.keys.sort.each do |w|`: told one method at a time, it took
+     * three steps, each right (a model tester's rounds 555 to 557). The whole
+     * chain, as the loop's list. */
+    char chainBuf[320];
+    if (g_builtinMethodRecv[0] && !strchr(g_builtinMethodRecv, '.')) {
+        char a[40], b[40];
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *ls = s;
+        size_t rl = strlen(g_builtinMethodRecv);
+        for (; s && *s && *s != '\n'; s++) {
+            if (strncmp(s, ".each", 5) != 0 || isalnum((unsigned char)s[5]) || s[5] == '_') continue;
+            const char *c = s;
+            while (c > ls && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) c--;
+            char list[200];
+            bool isList = false;
+            if ((size_t)(s - c) > rl && strncmp(c, g_builtinMethodRecv, rl) == 0 && c[rl] == '.' &&
+                aetherBlockParams(p, line, a, sizeof(a), b, sizeof(b)) && !b[0] &&
+                aetherRubyChainCalls(c, (int)(s - c), list, sizeof(list), &isList) && isList) {
+                snprintf(chainBuf, sizeof(chainBuf), "there are no closures: write `loop %s in %s { ... }`", a, list);
+                hint = chainBuf;
+            }
+            break;
+        }
+    }
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)

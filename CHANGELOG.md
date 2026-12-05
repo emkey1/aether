@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-21
+
+The front end, on `1.11-dev`, with rea at a new pin; not a release. Messages only.
+
+- `counts.keys.sort.each do |w|` was told one method at a time, `keys(counts)`, then `sorted(...)`, then the loop:
+  three steps, each right (a model tester's rounds 555 to 557). A Ruby chain of `keys`, `values`, `sort` and
+  `reverse` before `.each` is told whole: `loop w in sorted(keys(counts)) { ... }` (`ruby_chain_each_fail`).
+- `puts "words #{counts.values.sum}"` was told `fx { println("words ", counts.values.sum); }`, Ruby kept in the
+  hint; a chain of those methods and `sum`, `size`, `length`, `count`, `upcase` and `downcase` is written as the
+  calls, `sum(values(counts))`, and `puts words.sort` is told a loop, as `println` of a list is TYPE-001
+  (`ruby_puts_chain_fail`, `ruby_puts_chain_bare_fail`).
+- After `line = w + "!"` with no `let`, each later use of `line` in the function was told "declared on line 4,
+  inside a block or loop that has ended: declare it before that block", against the first message's `let`. The
+  first message stands for them (rea) (`ruby_bare_assign_later_use_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-20`.
+
 ## 2026-12-05-20
 
 The front end, on `1.11-dev`, with rea at a new pin; not a release. Messages and a warning only.

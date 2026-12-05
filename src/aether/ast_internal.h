@@ -419,6 +419,7 @@ char *aetherSliceBaseMissingFieldOwner(AetherParser *p, AST *base);
 bool aetherIsEnclosingTypeField(AetherParser *p, const char *name);
 bool aetherTypeNameIsArray(const char *name);
 int aetherTypeNameRank(const char *name);
+bool aetherRubyChainCalls(const char *v, int len, char *out, size_t n, bool *isList);
 
 /* ---- Defined in ast_checks.c ---------------------------------------- */
 

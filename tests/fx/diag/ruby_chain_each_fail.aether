@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"b": 1, "a": 2};
+    counts.keys.sort.each do |w|
+        fx { println(w); }
+    end
+}

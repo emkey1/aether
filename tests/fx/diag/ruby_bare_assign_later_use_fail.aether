@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let texts: Text[] = ["b a"];
+    loop line in texts {
+        fx { println(line); }
+    }
+    loop w in texts {
+        line = w + "!";
+        fx { println(line); }
+    }
+}

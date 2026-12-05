@@ -1,0 +1,2 @@
+[SYN-001]
+`loop x in reversed(sorted(words)) { fx { println(x); } }`
