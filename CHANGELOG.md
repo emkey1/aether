@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-24
+
+The front end, on `1.11-dev`; not a release. A warning only: every program compiles and prints as before.
+
+- An `if` or `else` with no `{` takes the next statement as its whole body (spec §6). Written as a Ruby or Python
+  block, `if !ok` above two indented lines, the second line ran every time without a word, and a `}` under the
+  `if` closed the loop instead, so the error came lines later on a `}` that "closes no `{`" (a walk-ahead of a
+  model tester's Ruby series, round 567). The head is now warned: "the `if` on line 8 has no `{`, so its body is
+  line 9 alone: line 10, indented with it, runs every time", with the hint "write `if !ok {`, and a `}` after the
+  lines it guards."; over a `}`, "... and the `}` on line 6 closes the block around it". A one-line body, and a `}` that
+  closes a block opened at the `if`'s own level, draw nothing (`unbraced_if_run_on_warn_pass`,
+  `unbraced_else_run_on_warn_pass`, `unbraced_if_closer_fail`, `unbraced_if_quiet_pass`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-23`.
+
 ## 2026-12-05-23
 
 The front end, on `1.11-dev`, with pscal-core at a new pin; not a release. Performance and a runtime message; every

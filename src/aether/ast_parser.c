@@ -7771,6 +7771,88 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
     return outer;
 }
 
+/* The indentation of the line holding `at` (a tab counts 4); `first` says
+ * whether only blanks stand before `at` on that line. */
+static int aetherIndentOf(const char *src, const char *at, bool *first) {
+    const char *ls = at;
+    while (ls > src && ls[-1] != '\n') ls--;
+    int col = 0;
+    const char *c = ls;
+    for (; c < at && (*c == ' ' || *c == '\t'); c++) col += *c == '\t' ? 4 : 1;
+    if (first) *first = (c == at);
+    return col;
+}
+
+/* The indentation of the line that opens the innermost block still open at
+ * `at`, from the source's braces (texts and `//` comments skipped); -1 when
+ * no block is open. */
+static int aetherOpenBlockIndent(const char *src, const char *at) {
+    int stack[64];
+    int depth = 0;
+    for (const char *c = src; *c && c < at; c++) {
+        if (c[0] == '/' && c[1] == '/') { while (c[1] && c[1] != '\n') c++; continue; }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            continue;
+        }
+        if (*c == '{') {
+            if (depth < 64) stack[depth] = aetherIndentOf(src, c, NULL);
+            depth++;
+        } else if (*c == '}' && depth > 0) {
+            depth--;
+        }
+    }
+    return depth > 0 && depth <= 64 ? stack[depth - 1] : -1;
+}
+
+/* An `if` or `else` body with no braces, on the line after its head: only
+ * that one statement is the body (D30's leniency). The next line, indented
+ * with the body, runs every time; a `}` under the head closes the block
+ * around it instead. Both read as a Ruby or Python block whose `{` was never
+ * written (a model tester's Ruby series, checked ahead of round 567: `if !ok`
+ * / `skipped += 1` / `continue;` / `end`). A warning: such a program still
+ * means what it meant. */
+static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int headLine,
+                                   const char *bodyTok, int bodyLine, bool isElse) {
+    const char *src = p->lexer.source;
+    const ReaToken *t = &p->current;
+    if (!src || !headTok || !bodyTok || p->forwardScan || p->hadError || p->detachedText) return;
+    if (t->type == REA_TOKEN_EOF || t->type == REA_TOKEN_ELSE || !t->start || t->line <= p->prevLine) return;
+    bool first = false;
+    int headIndent = aetherIndentOf(src, headTok, NULL);
+    int bodyIndent = aetherIndentOf(src, bodyTok, &first);
+    if (!first || bodyIndent <= headIndent) return;
+    int nextIndent = aetherIndentOf(src, t->start, &first);
+    if (!first) return;
+    bool closer = t->type == REA_TOKEN_RIGHT_BRACE;
+    if (closer ? (nextIndent != headIndent || aetherOpenBlockIndent(src, t->start) >= headIndent)
+               : nextIndent != bodyIndent)
+        return;
+    /* The head as written, for the hint: `if !ok` gets its `{`. */
+    char head[72] = "else";
+    if (!isElse) {
+        const char *e = headTok;
+        while (*e && *e != '\n' && *e != ';' && *e != '{' && !(e[0] == '/' && e[1] == '/')) e++;
+        while (e > headTok && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+        if (*e == ';' || *e == '{' || e - headTok > 60) snprintf(head, sizeof(head), "if c");
+        else snprintf(head, sizeof(head), "%.*s", (int)(e - headTok), headTok);
+    }
+    const char *kw = isElse ? "else" : "if";
+    char detail[480];
+    if (closer)
+        snprintf(detail, sizeof(detail),
+                 "the `%s` on line %d has no `{`, so its body is line %d alone, and the `}` on line %d "
+                 "closes the block around it.\nhint: write `%s {`.",
+                 kw, headLine, bodyLine, t->line, head);
+    else
+        snprintf(detail, sizeof(detail),
+                 "the `%s` on line %d has no `{`, so its body is line %d alone: line %d, indented with it, "
+                 "runs every time.\nhint: write `%s {`, and a `}` after the lines it guards.",
+                 kw, headLine, bodyLine, t->line, head);
+    aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
+}
+
 /* if cond { then } [else { else }]  ->  AST_IF (mirrors rea parseIf). The
  * effect wrapper rules don't apply here; this is the statement form. */
 /* A word after an if condition that belongs to another language, or NULL. A
@@ -7793,6 +7875,8 @@ static const char *aetherIfBodyHint(AetherParser *p) {
 }
 
 static AST *parseIfStmt(AetherParser *p) {
+    const char *ifTok = p->current.start;
+    int ifLine = p->current.line;
     aetherAdvance(p); /* consume 'if' */
     /* Swift's and Rust's `if let v = m["a"] {` drew "missing operator or `=`
      * between `]` and `{`" (a model tester's Java series, Swift habits checked
@@ -7857,10 +7941,16 @@ static AST *parseIfStmt(AetherParser *p) {
         if (p->current.type == REA_TOKEN_SEMICOLON && !p->forwardScan && !p->hadError)
             aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
                     "this `;` is the whole body of the `if`, so what follows always runs: delete the `;`.", 0);
+        bool nextLine = p->current.line > p->prevLine && p->current.type != REA_TOKEN_SEMICOLON;
+        const char *bodyTok = p->current.start;
+        int bodyLine = p->current.line;
         thenBranch = parseStatement(p);
+        if (nextLine && thenBranch) aetherWarnUnbracedBody(p, ifTok, ifLine, bodyTok, bodyLine, false);
     }
     AST *elseBranch = NULL;
     if (p->current.type == REA_TOKEN_ELSE) {
+        const char *elseTok = p->current.start;
+        int elseLine = p->current.line;
         aetherAdvance(p);
         if (p->current.type == REA_TOKEN_SEMICOLON && !p->forwardScan && !p->hadError)
             aetherSemanticReportCoded("SYN-001", "parser", p->current.line > 0 ? p->current.line : 1,
@@ -7880,7 +7970,11 @@ static AST *parseIfStmt(AetherParser *p) {
         } else if (p->current.type == REA_TOKEN_LEFT_BRACE) {
             elseBranch = parseBlock(p);
         } else {
+            bool nextLine = p->current.line > p->prevLine && p->current.type != REA_TOKEN_SEMICOLON;
+            const char *bodyTok = p->current.start;
+            int bodyLine = p->current.line;
             elseBranch = parseStatement(p);
+            if (nextLine && elseBranch) aetherWarnUnbracedBody(p, elseTok, elseLine, bodyTok, bodyLine, true);
         }
     }
     AST *node = newASTNode(AST_IF, NULL);

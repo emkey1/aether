@@ -1,0 +1,4 @@
+warning: [SYN-001]
+the `if` on line 7 has no `{`, so its body is line 8 alone: line 9, indented with it, runs every time.
+hint: write `if x > 1 {`, and a `}` after the lines it guards.
+!error

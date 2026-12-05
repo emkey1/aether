@@ -1,0 +1,4 @@
+warning: [SYN-001]
+the `if` on line 10 has no `{`, so its body is line 11 alone, and the `}` on line 12 closes the block around it.
+hint: write `if !ok {`.
+this `}` closes no `{`.

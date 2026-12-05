@@ -1,0 +1,4 @@
+warning: [SYN-001]
+the `else` on line 8 has no `{`, so its body is line 9 alone: line 10, indented with it, runs every time.
+hint: write `else {`, and a `}` after the lines it guards.
+!error

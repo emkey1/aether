@@ -1,0 +1,15 @@
+// A Ruby block whose `{` was never written: `if !ok` with the body below it
+// and a `}` under the `if`. That `}` closes the loop, so the last one closes
+// nothing; the `if` is told first (a model tester's Ruby series).
+fn main() -> Void {
+  let entries: Text[] = ["ann:12", "bob:x"];
+  let skipped: Int = 0;
+  loop e in entries {
+    let parts: Text[] = split(e, ":");
+    let (n, ok) = try_parse_int(parts[1]);
+    if !ok
+      skipped = skipped + 1;
+    }
+  }
+  fx { println("skipped ", skipped); }
+}

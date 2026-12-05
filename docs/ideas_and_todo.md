@@ -8281,6 +8281,22 @@ On the dev build 2026-12-05-21, the build line given first, one call. A `}` went
 
 On the dev build 2026-12-05-21, the build line given first, one call. Line 10 took the hint's `let`, `let line: Text = w + ": " + int_to_text(counts[w])`. The pasted answer was not the build's: it gave `exit code: 0` and the expected output (`a: 3`, `b: 1`, `c: 1`, `words 5`), and the notes called the file the third hurried program to run right. The build, checked in the tool's sandbox with its binary, stops at run time on line 6, `counts[w] += 1`: AETH-RUNTIME-MAP-KEY "key \"b\" is not in the map; use has(counts, \"b\") or get(counts, \"b\", default)." This is the fabrication the series has met before, at its most costly: a run reported clean that did not happen, with the very output the tester had filed in advance.
 
+## The same tester's five hundred and sixty-fifth round — 2026-12-05
+
+On the dev build 2026-12-05-22, the build line given first, one call. The tester retracted round 564 in full and named the real stop. Line 6 became `counts[w] = get(counts, w, 0) + 1`, the counting form an earlier Ruby hint had taught, not the trap's `get(counts, "b", default)`. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): exit 0 and `a: 3`, `b: 1`, `c: 1`, `words 5`, the Ruby words file's first clean run. From 2026-12-05-23 the trap for `counts[w] += 1` writes that form itself, with the source's `w`.
+
+## The same tester's five hundred and sixty-sixth round — 2026-12-05
+
+On the dev build 2026-12-05-23, the build line given first, one call. The Ruby scores file, set aside since round 545, started again from its round-544 text, nothing touched. **The pasted answer is not the build's.** The paste gives SCOPE-001 on line 3, "identifier 'skipped' not in scope.", with a `let skipped: Int = 0;` hint in round 563's words, and the notes build a new account on it (the scope pass speaking above an unparsed line). The tool's binary in its sandbox gives SYN-001 on line 7, "`=~` is not Aether syntax.", with the hint to parse first with `try_parse_int(parts[1])` and test `ok`; the scope pass still waits for a whole-file parse. The third pasted answer in seven rounds that the build did not give (560, 564, 566). **A finding**, from a walk-ahead for round 567: a hurried mend `let (n, ok) = try_parse_int(parts[1]);` / `if !ok`, the Ruby `if` kept without `{`, compiles the `if` with line 9 alone as its body (spec §6's leniency), so `continue;` on line 10 runs every time; nothing named the `if`, and after the `end`s became `}` the error landed on line 14 as a block outside any function. Fixed in 2026-12-05-24 as a warning at the `if`.
+
+## The same tester's five hundred and sixty-seventh round — 2026-12-05
+
+On the dev build 2026-12-05-23, the build line given first, one call. Line 7 became the hint's two lines, `let (n, ok) = try_parse_int(parts[1])` and `if !ok {`, brace and all. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): SYN-001 "`next` is not Aether syntax." on line 10, hint `continue;`, and SCOPE-001 on line 14, "Map[Text, Int] has no field 'sort_by'.", with the `Entry` recipe, the first time this file has drawn it inside `main`.
+
+## The same tester's five hundred and sixty-eighth round — 2026-12-05
+
+On the dev build 2026-12-05-23, one call; the build line asked for at the top was left out. Line 10 became `continue;`, and line 14 the recipe: `type Entry { key: Text; count: Int; }` above `main`, the fill loop and `sorted_by(es, "key")`, with `sorted_by_desc(bykey, "count").each do |name, total|` kept. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): SYN-001 "`end` is not Aether syntax." on line 12, SCOPE-001 "Entry[] has no field 'each'." on line 18 with the hint `loop e in sorted_by_desc(bykey, "count") { let name: Text = e.key; let total: Int = e.count; ... }`, and SYN-001 for the `do` on the same line.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes).
