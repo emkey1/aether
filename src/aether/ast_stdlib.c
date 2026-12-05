@@ -240,6 +240,38 @@ static char *aetherSortedListTypeName(AetherParser *p, AST *e) {
     return aetherCollectionTypeName(p, e);
 }
 
+/* Does the field table hold any field of `recType`, declared here ("R.f") or
+ * in a `use`d module ("use:R.f")? */
+static bool aetherSortTypeHasFields(const AetherParser *p, const char *recType) {
+    if (!p || !p->fieldTypes || !recType) return false;
+    const char *bare = strrchr(recType, '.') ? strrchr(recType, '.') + 1 : recType;
+    size_t recLen = strlen(recType), bareLen = strlen(bare);
+    for (size_t i = 0; i < p->fieldTypes->count; i++) {
+        const char *key = p->fieldTypes->items[i].name;
+        if (!key) continue;
+        if (strncmp(key, recType, recLen) == 0 && key[recLen] == '.') return true;
+        if (strncmp(key, "use:", 4) == 0 && strncmp(key + 4, bare, bareLen) == 0 &&
+            key[4 + bareLen] == '.')
+            return true;
+    }
+    return false;
+}
+
+/* Does the text being parsed hold `type NAME` anywhere? */
+static bool aetherSourceDeclaresType(const AetherParser *p, const char *name) {
+    const char *src = p ? p->lexer.source : NULL;
+    size_t nl = name ? strlen(name) : 0;
+    if (!src || nl == 0) return false;
+    for (const char *q = strstr(src, "type"); q; q = strstr(q + 4, "type")) {
+        if (q > src && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
+        const char *r = q + 4;
+        if (*r != ' ' && *r != '\t') continue;
+        while (*r == ' ' || *r == '\t') r++;
+        if (strncmp(r, name, nl) == 0 && !isalnum((unsigned char)r[nl]) && r[nl] != '_') return true;
+    }
+    return false;
+}
+
 /* sorted_by(xs, "field") / sorted_by_desc(xs, "field"): `xs` is an array of a
  * record type and the second argument a string literal naming one of its
  * Int, Real or Text fields. The literal becomes that field's slot. Returns
@@ -317,6 +349,15 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
         reportSortedByField(p, line, detail, "write `sorted(xs)` or `sorted_desc(xs)`");
         free(arrType);
         return false;
+    }
+    if ((!ftype || !slot) && p->forwardScanHitError && !importedMethods && !lookupType(arrType) &&
+        !aetherSortTypeHasFields(p, arrType) && aetherSourceDeclaresType(p, arrType)) {
+        /* The file declares this type below a declaration the forward scan could
+         * not parse, so its fields were never read ahead (round 595: `type Entry`
+         * under a `type Program` whose method holds C#). They are unknown, not
+         * missing, and the file does not compile: its own error comes first. */
+        free(arrType);
+        return true;
     }
     if (!ftype || !slot) {
         snprintf(detail, sizeof(detail), "Unknown field '%.64s' in type '%.64s' (in %s).", field,

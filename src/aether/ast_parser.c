@@ -1712,6 +1712,8 @@ static bool aetherCsInterpHint(const char *at, char *hint, size_t n) {
     return true;
 }
 
+static const char *aetherParallelForHint(const char *at, const char *source);
+
 void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->hadError) return;
     p->hadError = true;
@@ -1889,6 +1891,12 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (hint) {
         /* found above */
     } else if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
+               p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=' &&
+               aetherParallelForHint(p->current.start, p->lexer.source)) {
+        snprintf(msg, sizeof(msg), "C#'s `Parallel.For` and its `=>` are not Aether syntax.");
+        hint = aetherParallelForHint(p->current.start, p->lexer.source);
+    }
+    else if (p->current.start && *p->current.start == '>' && p->exprAfterOpText &&
         p->exprAfterOpAt == p->current.start && *p->exprAfterOpText == '=')
         hint = "Aether has no `=>`: greater or equal is `>=`, and a function is `fn name(a: Int) -> Int { ... }`.";
     else if (p->current.start && *p->current.start == '`') {
@@ -2031,6 +2039,94 @@ static const char *aetherReservedWordCategory(const ReaToken *t) {
         default:
             return "reserved keyword";
     }
+}
+
+/* C#'s `Parallel.For(lo, hi, i => work(i));` on the line of the `=>` at `at`:
+ * the par loop (D118) in the line's own words, `par i in lo..hi { work(i); }`,
+ * or NULL. */
+static const char *aetherParallelForHint(const char *at, const char *source) {
+    static PSCAL_THREAD_LOCAL char out[360];
+    if (!at || !source) return NULL;
+    const char *ls = at;
+    while (ls > source && ls[-1] != '\n') ls--;
+    const char *le = at;
+    while (*le && *le != '\n') le++;
+    const char *pf = NULL;
+    for (const char *q = ls; q + 13 <= at; q++)
+        if (strncmp(q, "Parallel.For(", 13) == 0) { pf = q; break; }
+    if (!pf) return NULL;
+    const char *a = pf + 13;
+    const char *c1 = a;
+    int d = 0;
+    while (c1 < at && !(*c1 == ',' && d == 0)) { if (*c1 == '(') d++; else if (*c1 == ')') d--; c1++; }
+    if (c1 >= at) return NULL;
+    const char *b = c1 + 1;
+    const char *c2 = b;
+    d = 0;
+    while (c2 < at && !(*c2 == ',' && d == 0)) { if (*c2 == '(') d++; else if (*c2 == ')') d--; c2++; }
+    if (c2 >= at) return NULL;
+    /* the loop variable: `i`, or `(i)`, before the `=>` */
+    const char *v = c2 + 1, *ve = at - 1; /* at is the '>' of `=>` */
+    while (v < ve && (*v == ' ' || *v == '\t' || *v == '(')) v++;
+    while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t' || ve[-1] == ')')) ve--;
+    while (a < c1 && (*a == ' ' || *a == '\t')) a++;
+    const char *ae = c1;
+    while (ae > a && (ae[-1] == ' ' || ae[-1] == '\t')) ae--;
+    while (b < c2 && (*b == ' ' || *b == '\t')) b++;
+    const char *be = c2;
+    while (be > b && (be[-1] == ' ' || be[-1] == '\t')) be--;
+    int vl = (int)(ve - v), al = (int)(ae - a), bl = (int)(be - b);
+    if (vl <= 0 || vl > 30 || al <= 0 || al > 40 || bl <= 0 || bl > 40) return NULL;
+    for (const char *q = v; q < ve; q++)
+        if (!isalnum((unsigned char)*q) && *q != '_') return NULL;
+    /* the body: a call up to the `)` that closes Parallel.For, when one line holds it */
+    const char *body = at + 1;
+    while (*body == ' ' || *body == '\t') body++;
+    const char *bodyEnd = le;
+    while (bodyEnd > body && (bodyEnd[-1] == ' ' || bodyEnd[-1] == '\t' || bodyEnd[-1] == '\r')) bodyEnd--;
+    if (bodyEnd > body && bodyEnd[-1] == ';') bodyEnd--;
+    if (bodyEnd > body && bodyEnd[-1] == ')') bodyEnd--;
+    int bodyLen = (int)(bodyEnd - body);
+    bool simple = bodyLen > 0 && bodyLen < 80 && *body != '{' && memchr(body, '{', (size_t)bodyLen) == NULL;
+    if (simple)
+        snprintf(out, sizeof(out),
+                 "Aether's parallel loop is `par %.*s in %.*s..%.*s { %.*s; }`: one worker per core runs the "
+                 "calls for its share of the indexes; its body holds calls only.",
+                 vl, v, al, a, bl, b, bodyLen, body);
+    else
+        snprintf(out, sizeof(out),
+                 "Aether's parallel loop is `par %.*s in %.*s..%.*s { work(%.*s); }`: one worker per core runs "
+                 "the calls for its share of the indexes; its body holds calls only, so put the lambda's "
+                 "statements in a `fn`.",
+                 vl, v, al, a, bl, b, vl, v);
+    return out;
+}
+
+/* A line holding only `{` right under a line that already ends with `{` (C#'s
+ * brace under a head Aether wants it on, round 586): writes the note into
+ * `hint` and returns true, or leaves `hint` alone. */
+static bool aetherDoubledBraceNote(const char *source, char *hint, size_t n) {
+    if (!source || !hint || n == 0) return false;
+    int ln = 1, headLine = 0;
+    bool headOpen = false;
+    for (const char *ls = source; *ls; ln++) {
+        const char *le = ls;
+        while (*le && *le != '\n') le++;
+        const char *a = ls, *b = le;
+        while (a < b && (*a == ' ' || *a == '\t')) a++;
+        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        if (b > a && !(a[0] == '/' && a + 1 < b && a[1] == '/')) {
+            if (headOpen && b - a == 1 && *a == '{') {
+                snprintf(hint, n, "line %d's `{` opens a second block right under line %d, "
+                         "which already ends with `{`: leave one of the two out.", ln, headLine);
+                return true;
+            }
+            headOpen = b - a > 1 && b[-1] == '{';
+            headLine = ln;
+        }
+        ls = *le ? le + 1 : le;
+    }
+    return false;
 }
 
 /* Emit a diagnostic that names a reserved-word/member-name collision -- the
@@ -12471,25 +12567,7 @@ AST *parseBlock(AetherParser *p) {
         }
         /* `loop line in lines {` above C#'s own `{` on the next line: two
          * blocks opened where one was meant (a model tester's round 586). */
-        if (!hint[0] && p->lexer.source) {
-            int ln = 1, headLine = 0;
-            bool headOpen = false;
-            for (const char *ls = p->lexer.source; *ls && !hint[0]; ln++) {
-                const char *le = ls;
-                while (*le && *le != '\n') le++;
-                const char *a = ls, *b = le;
-                while (a < b && (*a == ' ' || *a == '\t')) a++;
-                while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
-                if (b > a && !(a[0] == '/' && a + 1 < b && a[1] == '/')) {
-                    if (headOpen && b - a == 1 && *a == '{')
-                        snprintf(hint, sizeof(hint), "line %d's `{` opens a second block right under line %d, "
-                                 "which already ends with `{`: leave one of the two out.", ln, headLine);
-                    headOpen = b - a > 1 && b[-1] == '{';
-                    headLine = ln;
-                }
-                ls = *le ? le + 1 : le;
-            }
-        }
+        if (!hint[0]) aetherDoubledBraceNote(p->lexer.source, hint, sizeof(hint));
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                              hint[0] ? hint : NULL);
         p->hadError = true;
@@ -15958,8 +16036,30 @@ static AST *parseTypeDecl(AetherParser *p) {
             } else if (p->current.type == REA_TOKEN_SEMICOLON) {
                 aetherAdvance(p); /* tolerate stray semicolons */
             } else {
-                /* A reserved word/type name where a field name should be (e.g.
-                 * `word: Text;`): name the collision instead of the bare error. */
+                /* `type Name` inside a type body: a `}` above is missing, so the
+                 * next top-level type landed inside this one (round 595: a C# `{`
+                 * doubled under a loop head left a block open). A field named
+                 * `type` (`type: Text;`) keeps the reserved-name message. */
+                if ((p->current.type == REA_TOKEN_TYPE || isAetherKeyword(&p->current, "type")) &&
+                    p->current.start) {
+                    const char *q = p->current.start + p->current.length;
+                    while (*q == ' ' || *q == '\t') q++;
+                    if (isalpha((unsigned char)*q) || *q == '_') {
+                        char detail[200], hint[320] = "";
+                        snprintf(detail, sizeof(detail),
+                                 "a `type` declaration inside the body of `%.60s`: types do not nest, "
+                                 "so a `}` above this line is missing.",
+                                 classNameTok->value ? classNameTok->value : "this type");
+                        if (!aetherDoubledBraceNote(p->lexer.source, hint, sizeof(hint)))
+                            snprintf(hint, sizeof(hint),
+                                     "close `%.60s` with its `}` above this line; every `{` needs its `}`.",
+                                     classNameTok->value ? classNameTok->value : "the type");
+                        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                                             detail, hint);
+                        p->hadError = true;
+                        break;
+                    }
+                }
                 if (!reportReservedMemberName(&p->current, "field")) {
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                             "unexpected token in type body.", NULL);
@@ -16613,8 +16713,9 @@ static void aetherRegisterTypedGlobals(const char *source, AetherBindingTable *b
  * everything else (types are registered via insertType during their parse, which
  * is idempotent; top-level const folding is suppressed via forwardScan to avoid a
  * redefinition warning the real pass would trip). Shares the caller's
- * binding/return/field/tuple tables. */
-static void aetherRunForwardScan(const char *source, AetherBindingTable *bindings,
+ * binding/return/field/tuple tables. Returns true when it stopped at a
+ * declaration that does not parse: the real pass will stop there too. */
+static bool aetherRunForwardScan(const char *source, AetherBindingTable *bindings,
                                  AetherBindingTable *funcReturns,
                                  AetherBindingTable *fieldTypes, AetherTupleTable *tuples,
                                  int *nextTupleTypeId, AST *decls) {
@@ -16659,7 +16760,9 @@ static void aetherRunForwardScan(const char *source, AetherBindingTable *binding
             break; /* malformed: let the real pass report it precisely */
         }
     }
+    bool hitError = fp.hadError;
     aetherFreePending(&fp.pending);
+    return hitError;
 }
 
 /* Context + sink for folding an imported module's exported binding/return types
@@ -17132,8 +17235,9 @@ static AST *parseAetherAstFile(const char *rawSource) {
      * so emitting them here would double-report every signature-level error. */
     aetherRegisterTypedGlobals(source, &bindings);
     int savedStderr = aetherMuteStderr();
-    aetherRunForwardScan(source, &bindings, &funcReturns, &fieldTypes, &tuples,
-                         &nextTupleTypeId, decls);
+    bool forwardScanHitError = aetherRunForwardScan(source, &bindings, &funcReturns, &fieldTypes,
+                                                    &tuples, &nextTupleTypeId, decls);
+    p.forwardScanHitError = forwardScanHitError;
     if (prelude) {
         aetherRunForwardScan(prelude, &bindings, &funcReturns, &fieldTypes, &tuples,
                              &nextTupleTypeId, decls);

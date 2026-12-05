@@ -1,0 +1,17 @@
+// A method's `}` left out, so the type's own `}` closes the method and the
+// next top-level `type` lands inside the first: told that a `}` is missing,
+// not that `type` cannot be a field name.
+type Counter {
+    n: Int = 0;
+    fn bump() -> Void {
+        self.n = self.n + 1;
+
+}
+
+type Pair { a: Int; b: Int; }
+
+fn main() -> Void {
+    let c: Counter = new Counter();
+    c.bump();
+    fx { println(c.n); }
+}

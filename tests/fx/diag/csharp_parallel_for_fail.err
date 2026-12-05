@@ -1,0 +1,2 @@
+C#'s `Parallel.For` and its `=>` are not Aether syntax.
+`par i in 0..n { work(i); }`

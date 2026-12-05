@@ -1,0 +1,24 @@
+// A model tester's round 595: C#'s `{` under a loop head doubled, so the file
+// leaves a block open and `type Entry` below sits inside it, where the forward
+// scan never read its fields. The sorted_by was told FIELD-002 "Unknown field
+// 'key'", though `Entry` has one; the open block is the error.
+type Program {
+    fn run() -> Void {
+        let words: Text[] = ["b", "a"];
+        let es: Entry[] = [];
+        loop w in words {
+        {
+            es = es + [new Entry { key: w, value: 1.0 }];
+        }
+        loop kv in sorted_by(es, "key") {
+            fx { println(kv.key); }
+        }
+    }
+}
+
+type Entry { key: Text; value: Real; }
+
+fn main() -> Void {
+    let p: Program = new Program();
+    p.run();
+}

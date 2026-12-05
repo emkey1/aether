@@ -1,0 +1,9 @@
+// C#'s Parallel.For with a lambda: told the par loop in the line's own words.
+fn work(i: Int) -> Void {
+    fx { println(i * i); }
+}
+
+fn main() -> Void {
+    let n: Int = 4;
+    Parallel.For(0, n, i => work(i));
+}

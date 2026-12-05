@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-30
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A record type below a declaration that does not parse is never read ahead, so `sorted_by(es, "key")` above it
+  said "Unknown field 'key' in type 'Entry'", though `Entry` has one (a model tester's round 595: C#'s `{` doubled
+  under a loop head left a block open, and `type Entry` at the foot sat inside `type Program`). When the file
+  declares the type, the file's own error now comes first (`sorted_by_type_below_error_fail`).
+- `type Name` inside another type's body was "'type' is a reserved keyword and cannot be used as a field name"; it
+  is told that types do not nest and a `}` above is missing, naming a `{` doubled under a line that already ends
+  with `{` when there is one (`type_inside_type_fail`). A field named `type` keeps the reserved-name message.
+- C#'s `Parallel.For(0, n, i => work(i));` was told that Aether has no `=>`; it is told the par loop in the line's
+  own words, `par i in 0..n { work(i); }` (`csharp_parallel_for_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-29`.
+
 ## 2026-12-05-29
 
 The front end, on `1.11-dev`, with pscal-core and rea at new pins; not a release. The last two items of another

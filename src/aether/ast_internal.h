@@ -202,6 +202,9 @@ typedef struct {
      * produced nodes are discarded and compile-time-constant registration is
      * suppressed (it warns on the redefinition the real pass would cause). */
     bool forwardScan;
+    /* The forward scan stopped at a declaration that does not parse, so the
+     * declarations below it were not read ahead (the real pass stops there too). */
+    bool forwardScanHitError;
     /* Set by parseFnDecl when the just-parsed function was an extension method
      * (`fn f(self: T, ...)`). The rewriter does NOT emit a forward declaration for
      * extension methods (rea would see the prototype + definition as duplicate
