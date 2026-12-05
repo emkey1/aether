@@ -1,0 +1,3 @@
+warning: [FMT-001]
+in a text prints as it is
+work the value out on a line above, `let n = ...;`, and pass it as its own argument: `println("above 70: ", n)`

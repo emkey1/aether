@@ -1,0 +1,1 @@
+above 70: \(sorted.filter { $0 > 70 }.count)

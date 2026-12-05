@@ -1,0 +1,10 @@
+// Swift's `StudentAvg(name: name, avg: avg)`: the record in its own words
+// (a model tester's Swift series, walked ahead of round 603).
+type StudentAvg { name: Text; avg: Real; }
+
+fn main() -> Void {
+    let name: Text = "a";
+    let avg: Real = 1.0;
+    let s = StudentAvg(name: name, avg: avg);
+    fx { println(s.name); }
+}

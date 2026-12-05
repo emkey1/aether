@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-32
+
+The front end, on `1.11-dev`; not a release. Messages, and one warning, from a model tester's Swift series (round 602) and a walk ahead of it.
+
+- Swift's `import Foundation` (and Kotlin's, Node's and more of Python's libraries) is told that Aether's builtins need
+  no import; it was "imports are written `use "module_name";`", which led to a module that is not there.
+- `let name: String` in a record's body is told that a field is `name: Text;`; it was "'let' is a reserved keyword"
+  with "rename it (e.g. `letValue`)".
+- `var scores = [String: [Int]]()` is told `let scores: Map[Text, Int[]] = {};`; it was `let scores: Int[] =
+  [String: [Int]]();`.
+- `row.components(separatedBy: ",")` is told `split(row, ",")`; `list.reduce(0, +)` is told `sum(list)`.
+- `guard let n = Int(s) else { ... }` is told `let (n, ok) = try_parse_int(s);` and `if !ok { ... }`; a plain `guard c
+  else { ... }` is told the opposite test in the line's own words.
+- `scores[parts[0], default: []].append(n)` is told `scores[parts[0]] = get(scores, parts[0], []) + [n];`; a key with
+  its own `[` was read from the inside, "`get(parts, 0], [])`".
+- `avgs.sorted { $0.avg > $1.avg || ($0.avg == $1.avg && $0.name < $1.name) }` on a list of records is told
+  `sorted_by_desc(sorted_by(avgs, "name"), "avg")`; it was `sorted(avgs)`, which stops at run time.
+- `StudentAvg(name: name, avg: avg)` is told `new StudentAvg { name: name, avg: avg }`, the call's own values.
+- A Swift `\(...)` around an expression in a text, `print("above 70: \(xs.filter { $0 > 70 }.count)")`, printed as
+  written with nothing said; it is warned (FMT-001), and the program runs as before.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-31`.
+
 ## 2026-12-05-31
 
 The front end, on `1.11-dev`; not a release. A D75 silent-wrong fix (D119, the owner's yes of 2026-12-05).

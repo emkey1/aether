@@ -1,0 +1,7 @@
+// Swift's `list.reduce(0, +)` is a sum; it was told to write a loop (a
+// model tester's Swift series, walked ahead of round 603).
+fn main() -> Void {
+    let list: Int[] = [1, 2, 3];
+    let total = list.reduce(0, +);
+    fx { println(total); }
+}

@@ -1,2 +1,2 @@
-hint: a record is made with braces: `new G { m: value }`.
+hint: a record is made with braces: `new G { m: 1, sk: 2 }`.
 !in order

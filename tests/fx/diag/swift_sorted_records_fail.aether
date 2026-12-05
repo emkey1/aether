@@ -1,0 +1,10 @@
+// Swift's `avgs.sorted { ... }` on a list of records was told `sorted(avgs)`,
+// which compiles and stops at run time (a model tester's Swift series,
+// walked ahead of round 603).
+type StudentAvg { name: Text; avg: Real; }
+
+fn main() -> Void {
+    let avgs: StudentAvg[] = [new StudentAvg { name: "a", avg: 1.0 }];
+    let top = avgs.sorted { $0.avg > $1.avg || ($0.avg == $1.avg && $0.name < $1.name) };
+    fx { println(length(top)); }
+}

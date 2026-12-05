@@ -1,0 +1,8 @@
+// Swift's `\(xs.filter { ... }.count)` in a text, an expression and not a
+// name, printed as written with nothing said (a model tester's Swift
+// series, walked ahead of round 603). A warning: the program runs as before.
+fn main() -> Void {
+    let sorted: Int[] = [80, 60, 75];
+    fx { print("above 70: \(sorted.filter { $0 > 70 }.count)"); }
+    fx { println(""); }
+}

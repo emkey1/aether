@@ -1,0 +1,1 @@
+a record is made with braces: `new StudentAvg { name: name, avg: avg }`

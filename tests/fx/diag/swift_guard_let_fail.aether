@@ -1,0 +1,12 @@
+// Swift's `guard let n = Int(s) else { ... }` unwraps an optional; the
+// general `guard` hint led to `if !(let n = ...)` (a model tester's Swift
+// series, walked ahead of round 603).
+fn main() -> Void {
+    let parts: Text[] = ["ann", "math", "x"];
+    let skipped: Int = 0;
+    loop i in 0..1 {
+        guard let n = Int(parts[2]) else { skipped += 1; continue }
+        fx { println(n); }
+    }
+    fx { println(skipped); }
+}

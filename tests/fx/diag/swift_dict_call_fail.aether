@@ -1,0 +1,7 @@
+// Swift's `[String: [Int]]()`, an empty map made by calling its type, was
+// told `let scores: Int[] = [String: [Int]]();` (a model tester's Swift
+// series, walked ahead of round 603).
+fn main() -> Void {
+    var scores = [String: [Int]]()
+    fx { println(length(scores)); }
+}

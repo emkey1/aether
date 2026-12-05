@@ -1,4 +1,10 @@
+// Swift's `guard c else { body }`: the opposite test in the line's own words
+// (a model tester's Swift series, walked ahead of round 603).
 fn main() -> Void {
-    let n: Int = 1;
-    guard n > 0 else { ret; }
+    let parts: Text[] = ["ann", "math"];
+    let skipped: Int = 0;
+    loop i in 0..1 {
+        guard length(parts) == 3 else { skipped += 1; continue }
+    }
+    fx { println(skipped); }
 }

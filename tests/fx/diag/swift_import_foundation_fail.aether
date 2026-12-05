@@ -1,0 +1,6 @@
+// Swift's `import Foundation` was told "imports are written `use
+// \"module_name\";`", which leads to a module that is not there (a model
+// tester's round 602).
+import Foundation
+
+fn main() -> Void { fx { println(1); } }

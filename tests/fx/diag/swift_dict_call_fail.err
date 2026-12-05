@@ -1,0 +1,2 @@
+a variable is `let scores: Map[Text, Int[]] = {};`
+!Int[] = [

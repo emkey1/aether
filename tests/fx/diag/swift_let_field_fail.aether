@@ -1,0 +1,9 @@
+// Swift's `let name: String` in a record was told "'let' is a reserved
+// keyword and cannot be used as a field name" with "rename it (e.g.
+// `letValue`)" (a model tester's Swift series, walked ahead of round 603).
+type StudentAvg {
+    let name: String
+    let avg: Double
+}
+
+fn main() -> Void { fx { println(1); } }

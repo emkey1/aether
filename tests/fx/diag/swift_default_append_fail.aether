@@ -1,0 +1,10 @@
+// `scores[parts[0], default: []].append(n)`: the key's own `[` was read as the
+// index's, "`get(parts, 0], [])`" (a model tester's Swift series, walked
+// ahead of round 603).
+fn main() -> Void {
+    let scores: Map[Text, Int[]] = {};
+    let parts: Text[] = ["ann", "math", "90"];
+    let n: Int = 90;
+    scores[parts[0], default: []].append(n)
+    fx { println(length(scores)); }
+}

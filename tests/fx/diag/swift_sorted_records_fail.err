@@ -1,0 +1,3 @@
+`sorted_by_desc(sorted_by(avgs, "name"), "avg")`
+!write `sorted(xs)`
+!write `sorted(avgs)`

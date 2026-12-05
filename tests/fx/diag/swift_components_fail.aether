@@ -1,0 +1,7 @@
+// Swift's `components(separatedBy:)` was told only that a `type` declares
+// methods (a model tester's Swift series, walked ahead of round 603).
+fn main() -> Void {
+    let row: Text = "ann,math,90";
+    let parts = row.components(separatedBy: ",");
+    fx { println(length(parts)); }
+}

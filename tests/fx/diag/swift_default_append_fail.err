@@ -1,0 +1,2 @@
+write `scores[parts[0]] = get(scores, parts[0], []) + [n];`
+!get(parts, 0]
