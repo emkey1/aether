@@ -1,0 +1,3 @@
+[SYN-001]
+a loop over a map is written with `in`, over its keys.
+`loop k in m { let v = m[k]; ... }`, with no `Map.Entry`

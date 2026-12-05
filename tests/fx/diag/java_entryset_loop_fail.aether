@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    for (Map.Entry<String, Integer> e : m.entrySet()) { fx { println(e.getKey()); } }
+}

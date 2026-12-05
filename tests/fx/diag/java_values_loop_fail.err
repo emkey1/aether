@@ -1,0 +1,4 @@
+[SYN-001]
+a loop over a map is written with `in`.
+`loop v in values(m) { ... }`
+!over its keys

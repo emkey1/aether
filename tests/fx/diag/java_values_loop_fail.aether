@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    for (int v : m.values()) { fx { println(v); } }
+}

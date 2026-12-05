@@ -1,0 +1,5 @@
+fn main() -> Void {
+    StringBuilder sb = new StringBuilder();
+    sb.append("a");
+    fx { println(sb.toString()); }
+}

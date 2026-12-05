@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-3
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `StringBuilder sb = new StringBuilder();` was told "a variable is `let sb: StringBuilder = ...;`", a type Aether does
+  not have; it is `let sb: Text = "";`, and `sb.append(t)` is already told `s = s + t;`.
+- `for (Map.Entry<String, Integer> e : m.entrySet())` was "expected loop variable name." with the general loop hint; it is
+  "a loop over a map is written with `in`, over its keys.", hint `loop k in m { let v = m[k]; ... }`. A loop over
+  `m.keySet()` is told `loop k in m { ... }`, and one over `m.values()` `loop v in values(m) { ... }`.
+- A method call on a list, map or other built-in value that has no such function, as `xs.stream()`, was told "Aether types
+  have no methods", which records' methods contradict; it is "only a `type` declares methods: call a function with the
+  value as an argument" (a model tester's Java series, checked ahead of round 509; `tests/fx/diag/java_stringbuilder_decl_fail`,
+  `java_entryset_loop_fail`, `java_values_loop_fail`, `java_stream_method_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-2`.
+
 ## 2026-12-05-2
 
 The front end, on `1.11-dev`; not a release. Messages only.

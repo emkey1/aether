@@ -1,0 +1,3 @@
+[SCOPE-001]
+Int[] has no method 'stream'.
+only a `type` declares methods

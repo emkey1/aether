@@ -381,7 +381,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)
-        hint = "Aether types have no methods: call a function with the value as an argument";
+        hint = "only a `type` declares methods: call a function with the value as an argument";
     if (!hint && !isCall) return false; /* a property: left to the field-access path */
     const char *path = aetherSemanticGetSourcePath();
     if (path && *path) aetherDiagf("%s:%d: ", path, line > 0 ? line : 1);

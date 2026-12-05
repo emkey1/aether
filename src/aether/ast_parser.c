@@ -7258,6 +7258,8 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
     static const struct { const char *w; const char *a; } kBoxed[] = {
         { "Integer", "Int" }, { "Long", "Int" }, { "Short", "Int" }, { "Byte", "Int" }, { "Double", "Real" },
         { "Float", "Real" }, { "Boolean", "Bool" }, { "Character", "Text" }, { "void", "Void" }, { "Void", "Void" },
+        /* `StringBuilder sb = new StringBuilder();` was told `let sb: StringBuilder = ...;` */
+        { "StringBuilder", "Text" }, { "StringBuffer", "Text" },
     };
     const char *a = aetherForeignTypeWord(s, len);
     for (size_t i = 0; !a && i < sizeof(kBoxed) / sizeof(kBoxed[0]); i++)
@@ -7388,6 +7390,10 @@ static void aetherJavaValue(const char *v, char *out, size_t n) {
         if (emptyCall && (strncmp(w, "ArrayList", 9) == 0 || strncmp(w, "LinkedList", 10) == 0 ||
                           strncmp(w, "List<", 5) == 0)) {
             snprintf(out, n, "[]");
+            return;
+        }
+        if (emptyCall && (strncmp(w, "StringBuilder(", 14) == 0 || strncmp(w, "StringBuffer(", 13) == 0)) {
+            snprintf(out, n, "\"\"");
             return;
         }
         if (emptyCall && (strncmp(w, "HashMap", 7) == 0 || strncmp(w, "TreeMap", 7) == 0 ||
@@ -7599,7 +7605,7 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
      * a type before the name, so "expected loop variable name" with no
      * shape of the line's own (a model tester's Java series, checked ahead
      * of round 503). */
-    bool typed = false;
+    bool typed = false, entryType = false;
     if (!hasLet) {
         int mods = 0;
         bool fin = false;
@@ -7609,6 +7615,14 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         const char *te = NULL;
         if (strncmp(ty, "var ", 4) == 0) te = ty + 3;
         else if (strncmp(ty, "auto", 4) == 0 && (ty[4] == ' ' || ty[4] == '&')) te = ty + 4;
+        else if (strncmp(ty, "Map.Entry<", 10) == 0 || strncmp(ty, "Entry<", 6) == 0) {
+            /* `for (Map.Entry<String, Integer> e : m.entrySet())` */
+            int d = 0;
+            for (const char *q = strchr(ty, '<'); *q; q++) {
+                if (*q == '<') d++;
+                else if (*q == '>' && --d == 0) { te = q + 1; entryType = true; break; }
+            }
+        }
         else te = aetherJavaType(ty, tyBuf, sizeof(tyBuf), 0);
         if (te) {
             while (*te == '&' || *te == '*') te++;
@@ -7777,7 +7791,31 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
             while (collLen > 0 && isspace((unsigned char)coll[collLen - 1])) collLen--;
             if (paren && collLen > 0 && coll[collLen - 1] == ')') collLen--;
             while (collLen > 0 && isspace((unsigned char)coll[collLen - 1])) collLen--;
-            if (collLen > 0 && collLen <= 60) {
+            /* `m.entrySet()`, `m.keySet()`, `m.values()`: Java's views of a map,
+             * which Aether loops over by key (a model tester's Java series). */
+            int mapLen = -1;
+            bool entries = false, vals = false;
+            static const char *const views[] = {".entrySet()", ".keySet()", ".values()"};
+            for (int v = 0; v < 3 && mapLen < 0; v++) {
+                int vl = (int)strlen(views[v]);
+                if (collLen > vl && strncmp(coll + collLen - vl, views[v], (size_t)vl) == 0) {
+                    mapLen = collLen - vl;
+                    entries = v == 0;
+                    vals = v == 2;
+                }
+            }
+            if (mapLen > 0 && mapLen <= 40) {
+                detail = entries ? "a loop over a map is written with `in`, over its keys."
+                                 : "a loop over a map is written with `in`.";
+                if (entries)
+                    snprintf(hint, sizeof(hint), "write `loop k in %.*s { let v = %.*s[k]; ... }`%s.", mapLen, coll,
+                             mapLen, coll, entryType ? ", with no `Map.Entry`" : "");
+                else if (vals)
+                    snprintf(hint, sizeof(hint), "write `loop %.*s in values(%.*s) { ... }`.", nameLen, name, mapLen,
+                             coll);
+                else
+                    snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name, mapLen, coll);
+            } else if (collLen > 0 && collLen <= 60) {
                 detail = "a loop over a list is written with `in`.";
                 snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`, with no parentheses or type.",
                          nameLen, name, collLen, coll);
