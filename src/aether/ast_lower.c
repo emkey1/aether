@@ -814,6 +814,76 @@ static void addSliceBoundsGuards(AST *outer, const AST *base, const AST *lo, con
     freeAST(len);
 }
 
+/* The last array slice built, while its hoist is pending: `xs = xs[0..b]`
+ * shrinks `xs` in place with `setlength(xs, b)` after the same guards,
+ * instead of copying the kept elements one by one into a temp and assigning
+ * it back. A stack popped with `st = st[0..length(st) - 1]` copied the whole
+ * stack on every pop: 8,000 pops took 5.3 s (another model's showcase
+ * programs, 2026-12-05). Consumed by aetherLowerSliceShrink. */
+static PSCAL_THREAD_LOCAL struct {
+    char temp[40];
+    AST *outer;     /* the slice's hoist */
+    int declAt;     /* the temp's declaration among outer's children */
+    int guardsEnd;  /* outer's children from here on are the copy */
+    char base[96];  /* the sliced variable */
+    AST *hi;        /* a copy of the end */
+} g_lastSlice;
+
+static void aetherForgetLastSlice(void) {
+    if (g_lastSlice.hi) freeAST(g_lastSlice.hi);
+    memset(&g_lastSlice, 0, sizeof(g_lastSlice));
+}
+
+/* `xs = xs[0..b];` (or `xs[..b]`): the slice's hoist keeps its bound temps and
+ * guards, loses its temp and copy loop, and ends with `setlength(xs, b)`; the
+ * assignment itself becomes an empty splice. NULL when the statement is not
+ * that shape, and the caller lowers it as before. */
+AST *aetherLowerSliceShrink(AetherParser *p, AST *assign) {
+    if (!p || !g_lastSlice.temp[0] || !assign || !assign->token ||
+        assign->token->type != TOKEN_ASSIGN)
+        return NULL;
+    AST *t = assign->left, *r = assign->right;
+    if (!t || !r || t->type != AST_VARIABLE || r->type != AST_VARIABLE || !t->token ||
+        !r->token || !t->token->value || !r->token->value ||
+        strcmp(r->token->value, g_lastSlice.temp) != 0 ||
+        strcmp(t->token->value, g_lastSlice.base) != 0)
+        return NULL;
+    bool pending = false;
+    for (int i = 0; i < p->pendingObjLitCount && !pending; i++)
+        pending = p->pendingObjLits[i] == g_lastSlice.outer;
+    if (!pending) return NULL;
+    AST *outer = g_lastSlice.outer;
+    int k = 0;
+    for (int i = 0; i < outer->child_count; i++) {
+        AST *c = outer->children[i];
+        if (i == g_lastSlice.declAt || i >= g_lastSlice.guardsEnd) {
+            if (c) freeAST(c);
+            continue;
+        }
+        outer->children[k++] = c;
+    }
+    for (int i = k; i < outer->child_count; i++) outer->children[i] = NULL;
+    outer->child_count = k;
+    int line = assign->token->line;
+    Token *slTok = newToken(TOKEN_IDENTIFIER, "setlength", line, 0);
+    AST *setlen = newASTNode(AST_PROCEDURE_CALL, slTok);
+    freeToken(slTok);
+    AST *target = copyAST(t);
+    setTypeAST(target, TYPE_ARRAY);
+    addChild(setlen, target);
+    addChild(setlen, g_lastSlice.hi);
+    g_lastSlice.hi = NULL;
+    setTypeAST(setlen, TYPE_VOID);
+    AST *stmt = newASTNode(AST_EXPR_STMT, setlen->token);
+    setLeft(stmt, setlen);
+    addChild(outer, stmt);
+    aetherForgetLastSlice();
+    freeAST(assign);
+    AST *empty = newASTNode(AST_COMPOUND, NULL);
+    empty->i_val = 1;
+    return empty;
+}
+
 /* Lower `base[lo..hi]` (slice sugar -- see the parsePostfix call site) into a
  * hoisted temp-array declaration plus a presize-and-copy loop, spliced into
  * the enclosing statement the same way buildObjectInitDecl/buildArrayAppend
@@ -1044,6 +1114,7 @@ AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line) {
     setRight(sliceDecl, sliceTypeNode);
     setTypeAST(sliceDecl, sliceVtype);
     addChild(outer, sliceDecl);
+    int sliceDeclAt = outer->child_count - 1;
     bindingTableSet(p->bindings, tempName, inferredName);
     free(inferredName);
 
@@ -1056,6 +1127,17 @@ AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line) {
     setTypeAST(widthExpr, TYPE_INTEGER);
 
     addSliceBoundsGuards(outer, base, lo, hi, line);
+    aetherForgetLastSlice();
+    if (lo->type == AST_NUMBER && lo->token && lo->token->value && strcmp(lo->token->value, "0") == 0 &&
+        base->type == AST_VARIABLE && base->token && base->token->value &&
+        strncmp(base->token->value, "__aether_", 9) != 0 && strlen(base->token->value) < sizeof(g_lastSlice.base)) {
+        snprintf(g_lastSlice.temp, sizeof(g_lastSlice.temp), "%s", tempName);
+        snprintf(g_lastSlice.base, sizeof(g_lastSlice.base), "%s", base->token->value);
+        g_lastSlice.outer = outer;
+        g_lastSlice.declAt = sliceDeclAt;
+        g_lastSlice.guardsEnd = outer->child_count;
+        g_lastSlice.hi = copyAST(hi);
+    }
 
     /* setlength(__aether_slice_N, HI - LO); */
     Token *sliceRefTok1 = newToken(TOKEN_IDENTIFIER, tempName, line, 0);

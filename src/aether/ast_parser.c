@@ -10892,6 +10892,9 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
     if (aetherChainHasMapGet(expr->left)) {
         return aetherLowerMapStore(p, expr);
     }
+    /* `xs = xs[0..b];`: shrunk in place (aetherLowerSliceShrink). */
+    AST *shrunk = aetherLowerSliceShrink(p, expr);
+    if (shrunk) return shrunk;
     /* Array append: `target = src + [items...]` (an array literal of any
      * length). Lower it to the rewriter's setlength + indexed-assign
      * expansion -- one pair per item -- whether `src` is `target` itself

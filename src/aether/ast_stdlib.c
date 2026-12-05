@@ -736,11 +736,38 @@ char *aetherLocalMapTypeNameOfExpr(AetherParser *p, AST *base) {
     return NULL;
 }
 
+/* The source spelling of a key named by a variable or a field, `w` or
+ * `e.key`; false for a literal or a computed key. */
+static bool aetherMapKeyText(const AST *k, char *buf, size_t n) {
+    if (!k || !k->token || !k->token->value) return false;
+    if (k->type == AST_VARIABLE) {
+        snprintf(buf, n, "%s", k->token->value);
+        return strlen(k->token->value) < 48;
+    }
+    if (k->type == AST_FIELD_ACCESS) {
+        char left[64];
+        if (!aetherMapKeyText(k->left, left, sizeof(left))) return false;
+        int w = snprintf(buf, n, "%s.%s", left, k->token->value);
+        return w > 0 && (size_t)w < n && w < 64;
+    }
+    return false;
+}
+
 /* `base[key]` on a map: aether_map_get(base, key, "<base>"). Takes ownership
- * of both. A non-Text key is TYPE-001. */
+ * of both. A non-Text key is TYPE-001. The name may carry, after a \x1f, the
+ * repair the runtime prints for a missing key: with the key as written,
+ * `get(counts, w, default)`, where the runtime knew only its value, "b", and
+ * a hurried model would copy the "b" (a walk-ahead of a model tester's round
+ * 564). */
 AST *aetherBuildMapGet(AetherParser *p, AST *base, AST *key, const char *mapType, int line) {
-    char text[128];
+    char text[300], keyText[64];
     aetherMapExprText(base, text, sizeof(text));
+    if (aetherMapKeyText(key, keyText, sizeof(keyText)) && strlen(text) < 64) {
+        char mapText[64];
+        snprintf(mapText, sizeof(mapText), "%s", text);
+        snprintf(text, sizeof(text), "%s\x1fuse has(%s, %s) or get(%s, %s, default).", mapText, mapText,
+                 keyText, mapText, keyText);
+    }
     AST *call = aetherBuildCall("aether_map_get", line);
     addChild(call, base);
     addChild(call, key);
@@ -926,6 +953,44 @@ static AST *aetherMapInnerAssign(AetherParser *p, AST *tempRef, void *vctx) {
     return aetherLowerAssignStatement(p, c->assign);
 }
 
+/* `counts[w] += 1` on a missing key: "use has(counts, w) or get(counts, w,
+ * default)" left the model to build the statement; the read is told it,
+ * `counts[w] = get(counts, w, 0) + 1;`. Only `+` and `-` with a name or a
+ * literal on the right, into an Int, Real or Text. */
+static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, const AST *rhs) {
+    if (!aetherIsMapGet(g) || g->child_count < 3 || !g->children[2] || !g->children[2]->token ||
+        (op != TOKEN_PLUS && op != TOKEN_MINUS) || !rhs || !rhs->token || !rhs->token->value)
+        return;
+    char mapText[96], keyText[64], rhsText[64];
+    aetherMapExprText(g->children[0], mapText, sizeof(mapText));
+    if (!aetherMapKeyText(g->children[1], keyText, sizeof(keyText)) || strcmp(mapText, "m") == 0) return;
+    if (rhs->type == AST_NUMBER || rhs->type == AST_VARIABLE)
+        snprintf(rhsText, sizeof(rhsText), "%s", rhs->token->value);
+    else if (rhs->type == AST_STRING && !strpbrk(rhs->token->value, "\"\\\n") && strlen(rhs->token->value) < 40)
+        snprintf(rhsText, sizeof(rhsText), "\"%s\"", rhs->token->value);
+    else
+        return;
+    char *mapType = aetherMapTypeNameOfExpr(p, g->children[0]);
+    char *valueType = aetherMapValueTypeName(mapType);
+    free(mapType);
+    const char *zero = !valueType ? NULL : strcmp(valueType, "Int") == 0 ? "0"
+                     : strcmp(valueType, "Real") == 0 ? "0.0"
+                     : (strcmp(valueType, "Text") == 0 && op == TOKEN_PLUS) ? "\"\"" : NULL;
+    free(valueType);
+    if (!zero) return;
+    const char *o = op == TOKEN_PLUS ? "+" : "-";
+    char text[400];
+    int w = snprintf(text, sizeof(text),
+                     "%s\x1f`%s[%s] %s= %s` reads the key first: write `%s[%s] = get(%s, %s, %s) %s %s;`.",
+                     mapText, mapText, keyText, o, rhsText, mapText, keyText, mapText, keyText, zero, o, rhsText);
+    if (w < 0 || (size_t)w >= sizeof(text)) return;
+    Token *t = g->children[2]->token;
+    free(t->value);
+    t->value = strdup(text);
+    t->length = strlen(text);
+    g->children[2]->i_val = (int)t->length;
+}
+
 /* `m[k] = v`, `m[k] += v`, `m[k][i] = v`, `m[a][b] = v`, `m[k].f = v`. */
 AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
     int line = assign->token ? assign->token->line : 0;
@@ -947,6 +1012,7 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
         AST *bin = newASTNode(AST_BINARY_OP, opTok);
         freeToken(opTok);
         setLeft(bin, copyAST(assign->left));
+        aetherNoteCompoundMapRead(p, bin->left, op, assign->right);
         setRight(bin, assign->right);
         setTypeAST(bin, assign->left->var_type);
         assign->right = NULL;

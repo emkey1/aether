@@ -1,0 +1,8 @@
+// A pop from an empty stack stops with the slice's own guard message.
+fn main() -> Void {
+    let st: Int[] = [1];
+    st = st[0..length(st) - 1];
+    fx { println(length(st)); }
+    st = st[0..length(st) - 1];
+    fx { println("not reached"); }
+}

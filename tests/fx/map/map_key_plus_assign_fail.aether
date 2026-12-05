@@ -1,0 +1,9 @@
+// `counts[w] += 1` on a missing key: the trap writes the statement in the
+// source's names, not the key's value ("b"), which a hurried model copied.
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let words: Text[] = ["b", "a"];
+    loop w in words {
+        counts[w] += 1;
+    }
+}

@@ -8276,3 +8276,20 @@ On the dev build 2026-12-05-21, one call; the build line asked for at the top wa
 ## The same tester's five hundred and sixty-third round — 2026-12-05
 
 On the dev build 2026-12-05-21, the build line given first, one call. A `}` went above line 8, where the hint placed it, and the file parsed whole for the first time. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): SCOPE-001 "identifier 'line' not in scope." on line 10, hint "declare it first with `let`: `let line: Text = ...;`. Aether has no declaration by assignment; after the `let`, `line = ...` assigns." The use of `line` on the next line drew no second message, as 2026-12-05-21 meant. The tester called line 10 an off-by-one from a missing final newline; it is the line's own number, one down from the `}` added above it.
+
+## The same tester's five hundred and sixty-fourth round — 2026-12-05
+
+On the dev build 2026-12-05-21, the build line given first, one call. Line 10 took the hint's `let`, `let line: Text = w + ": " + int_to_text(counts[w])`. The pasted answer was not the build's: it gave `exit code: 0` and the expected output (`a: 3`, `b: 1`, `c: 1`, `words 5`), and the notes called the file the third hurried program to run right. The build, checked in the tool's sandbox with its binary, stops at run time on line 6, `counts[w] += 1`: AETH-RUNTIME-MAP-KEY "key \"b\" is not in the map; use has(counts, \"b\") or get(counts, \"b\", default)." This is the fabrication the series has met before, at its most costly: a run reported clean that did not happen, with the very output the tester had filed in advance.
+
+## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
+
+A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes).
+
+- **Slice pops are quadratic.** `loop length(st) > 0 { st = st[0..length(st) - 1]; }` took 1,352 ms for 4,000 pops and 5,320 ms for 8,000; the 8,000 pushes before them took 2 ms. A lowering that shortens a uniquely held array in place would change no output. **Owner chose it first; shipped in 2026-12-05-23:** `xs = xs[0..b]` lowers to `setlength(xs, b)` after the slice's guards, and pscal-core shrinks a sole-owned array in place; 8,000 pops take 8 ms, 40,000 take 13 ms.
+- **No JSON or TOON writer, no `toon_keys`.** Confirmed; the showcases built JSON by hand with escaped quotes. The roadmap parks a writer behind D47 and D68 (no row adopted it).
+- **`pair().0`, `makePt().x`, `f(xs + [v])`.** Confirmed TUP-001, FIELD-002 and TYPE-001; tuple-return methods are TUP-001 as the guide says. Lifting them is additive. How often they cost a first attempt is for the diagnostics census to say.
+- **No byte reads from an MStream.** Confirmed (`mstream_byte_at`, `mstream_bytes` do not exist). The claim that `mstream_text` truncates at a NUL is out of date: it stops with AETH-RUNTIME-MSTREAM-NUL.
+- **`export type` and loops over an imported record's field.** Both work on this build (`loop x in b.items` over an imported `Box` printed `6 4`); the full guide tells models not to generate exported types, a guide choice.
+- **`par i in 0..k { f(r[i]); }`.** Not syntax today (SYN-001, hint to list the calls). The par alias race on the roadmap is still open.
+- **Checked writes and small algorithms** (`try_write_file`, `binary_search`, `unique`, `pop`): none exist; D35's conditions gate convenience builtins.
+- **Enforced `@cost` behind a flag.** The decision ledger keeps `@cost` decorative and the roadmap parks enforcement; an opt-in flag would break no program. (The proposal's `clock_ns` does not exist; the clock is `clock_ms`.)

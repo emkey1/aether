@@ -1,0 +1,59 @@
+// `xs = xs[0..b]` shrinks xs in place (setlength after the slice's guards):
+// popping a stack by slicing copied every kept element on each pop. Every
+// value here must be what the copy gave.
+type Pt {
+    x: Int;
+    tag: Text;
+}
+
+fn popTwice(xs: Int[]) -> Int[] {
+    xs = xs[0..length(xs) - 1];
+    xs = xs[..length(xs) - 1];
+    ret xs;
+}
+
+fn main() -> Void {
+    let st: Int[] = [];
+    loop i in 0..10 { st = st + [i * i]; }
+    let keep: Int[] = st;
+    st = st[0..length(st) - 1];
+    st = st[0..length(st) - 1];
+    st = st + [99];
+    fx { println(length(st), " ", st[length(st) - 1], " ", st[7], " ", length(keep), " ", keep[9]); }
+
+    let pts: Pt[] = [new Pt { x: 1, tag: "a" }, new Pt { x: 2, tag: "b" }, new Pt { x: 3, tag: "c" }];
+    let last: Pt = pts[2];
+    pts = pts[0..2];
+    pts = pts + [new Pt { x: 4, tag: "d" }];
+    fx { println(length(pts), " ", last.x, last.tag, " ", pts[2].x, pts[2].tag, " ", pts[1].tag); }
+
+    let rows: Int[][] = [[1, 2], [3, 4], [5, 6]];
+    let row: Int[] = rows[2];
+    rows = rows[0..1];
+    rows = rows + [[7]];
+    fx { println(length(rows), " ", rows[1][0], " ", row[1], " ", rows[0][1]); }
+
+    let flags: Bool[] = [true, false, true, true];
+    flags = flags[0..2];
+    flags = flags + [true];
+    fx { println(length(flags), " ", flags[0], " ", flags[1], " ", flags[2]); }
+
+    let words: Text[] = ["x", "y", "z"];
+    let all: Text[] = words;
+    words = words[0..0];
+    words = words + ["w"];
+    fx { println(length(words), " ", words[0], " ", length(all), " ", all[2]); }
+
+    let ns: Int[] = [5, 6, 7, 8];
+    let fewer: Int[] = popTwice(ns);
+    fx { println(length(fewer), " ", fewer[1], " ", length(ns), " ", ns[3]); }
+
+    let big: Int[] = [];
+    loop i in 0..5000 { big = big + [i]; }
+    let total: Int = 0;
+    loop length(big) > 0 {
+        total = total + big[length(big) - 1];
+        big = big[0..length(big) - 1];
+    }
+    fx { println(total, " ", length(big)); }
+}

@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-23
+
+The front end, on `1.11-dev`, with pscal-core at a new pin; not a release. Performance and a runtime message; every
+program prints what it printed before.
+
+- `xs = xs[0..b]` (and `xs[..b]`) copied the kept elements one by one into a temp and assigned it back, so a stack
+  popped by slicing, `st = st[0..length(st) - 1]`, cost the whole stack on every pop: 8,000 pops took 5.3 s
+  (another model's showcase programs). It now shrinks `xs` in place after the same bounds checks, and pscal-core
+  shrinks an array nothing else holds without copying it (a shared one is still copied): 8,000 pops take 8 ms
+  (`slice_shrink_in_place_pass`, `slice_shrink_empty_fail`, `slice_shrink_past_end_fail`).
+- A missing map key read through a variable was told `use has(counts, "b") or get(counts, "b", default)`, the
+  key's value where the source has `w`, and a hurried model could copy the `"b"` into a line run for every key. It
+  is told in the source's names, `use has(counts, w) or get(counts, w, default)`, and `counts[w] += 1` is told the
+  statement: `` `counts[w] += 1` reads the key first: write `counts[w] = get(counts, w, 0) + 1;` ``
+  (`map_key_plus_assign_fail`, `map_key_read_name_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-22`.
+
 ## 2026-12-05-22
 
 The front end, on `1.11-dev`; not a release. Messages only.

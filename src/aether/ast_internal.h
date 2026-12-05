@@ -359,6 +359,7 @@ void aetherAlignSpliceLines(AST *outer, AST *anchor);
 bool aetherArrayInitMayAlias(const AST *init);
 AST *buildArrayAppend(AetherParser *p, AST *assign, AST *target, AST **items, int itemCount, int line, AST *src);
 AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line);
+AST *aetherLowerSliceShrink(AetherParser *p, AST *assign);
 AST *aetherBuildIntConst(long v, int line);
 AST *buildVarRef(const char *name, VarType vt, int line);
 AST *buildTypedLetDecl(const char *name, const char *typeName, AST *init, int line);

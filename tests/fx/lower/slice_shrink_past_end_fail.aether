@@ -1,0 +1,6 @@
+// `xs = xs[0..b]` with b past the length stops as the copy did.
+fn main() -> Void {
+    let st: Int[] = [1, 2];
+    st = st[0..3];
+    fx { println("not reached"); }
+}

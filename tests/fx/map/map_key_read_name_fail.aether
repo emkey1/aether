@@ -1,0 +1,6 @@
+// A read of a missing key named by a variable is told in the source's names.
+fn main() -> Void {
+    let ages: Map[Text, Int] = {"ann": 3};
+    let who: Text = "bob";
+    fx { println(ages[who]); }
+}

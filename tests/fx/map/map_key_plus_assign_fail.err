@@ -1,0 +1,2 @@
+key "b" is not in the map; `counts[w] += 1` reads the key first: write `counts[w] = get(counts, w, 0) + 1;`.
+!get(counts, "b"
