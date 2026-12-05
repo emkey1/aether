@@ -1,0 +1,14 @@
+fn main() -> Void {
+    val lines = listOf("The cat and the dog", "the bird and the fish", "THE END and the cat")
+    var counts = mutableMapOf<String, Int>()
+    for (line in lines) {
+        for (w in line.split(" ")) {
+            val word = w.lowercase()
+            counts[word] = (counts[word] ?: 0) + 1
+        }
+    }
+    val top = counts.entries.sortedByDescending { it.value }.take(3)
+    for ((w, c) in top) {
+        println("$w: $c")
+    }
+}

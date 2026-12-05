@@ -1,0 +1,3 @@
+[SYN-001]
+a loop header has no parentheses.
+write `loop w in line.split(" ") { ... }`.

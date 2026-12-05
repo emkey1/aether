@@ -1,0 +1,5 @@
+type WC { word: Text; count: Int; }
+fn main() -> Void {
+    let top: WC[] = [new WC { word: "a", count: 2 }];
+    for ((w, c) in top) { fx { println(w, c); } }
+}

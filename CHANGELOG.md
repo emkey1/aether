@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-12
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+Kotlin habits in a word count (a model tester's series, rounds 522 and 523, and a walk-ahead of it):
+
+- `val lines = listOf("a", "b")` was told only "declare bindings with `let name: Type = value;`"; the hint writes the
+  line's own declaration, `let lines: Text[] = ["a", "b"];`, with `listOf` and `mapOf` as literals, `to` as `:`,
+  the type from `<T>` or the first value, and `let total = compute(3);` for a call
+  (`tests/fx/diag/kotlin_val_list_names_fail`, `kotlin_var_map_fail`, `kotlin_val_map_literal_fail`,
+  `kotlin_val_empty_list_fail`, `kotlin_val_call_fail`; `kotlin_val_fail` now reads `let n: Int = 5;`).
+- `for (w in line.split(" "))` was "expected loop variable name"; it is "a loop header has no parentheses.", hint
+  `loop w in line.split(" ") { ... }`, a Text in the header copied whole (`kotlin_for_split_fail`,
+  `kotlin_for_text_brace_fail`; `loop_text_header_pass` keeps a Text holding ` in ` out of it).
+- A method hint writes the receiver as named: `line.lowercase()` is told `lower(line)`, `scores.containsKey(k)`
+  `has(scores, k)`, `ws.join(",")` `join(ws, sep)` (`kotlin_lowercase_recv_fail`, `map_method_recv_fail`;
+  `method_join_fail`, `rust_text_parse_fail` and `java_equals_fail` now read the receiver).
+- `counts.entries` or `counts.items()` on a line that sorts was told to loop over the keys; it is told the records
+  recipe, `type Entry { key: Text; count: Int; }`, the loop that fills it and `sorted_by_desc(es, "count")`
+  (`kotlin_entries_sort_fail`, `python_items_sort_fail`).
+- `xs.take(3)` was told that only a `type` declares methods; `take`, `drop`, `first` and `last` on a list are told
+  the slice or index (`kotlin_take_fail`).
+- `for ((w, c) in top)` over a list of records was told to loop over the positions; it is told
+  `loop e in top { let w: Text = e.word; let c: Int = e.count; ... }`, the record's fields with their types
+  (`kotlin_record_pair_loop_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-11`.
+
 ## 2026-12-05-11
 
 The front end, on `1.11-dev`; not a release. Messages only.

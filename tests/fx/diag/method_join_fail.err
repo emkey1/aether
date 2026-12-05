@@ -1,4 +1,4 @@
 Text[] has no method 'join'
-join(xs, sep)
+join(ws, sep)
 !L3:
 !Runtime

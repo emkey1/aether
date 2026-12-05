@@ -3871,9 +3871,15 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 node = call;
                 continue;
             }
+            {
+                char recvWritten[96];
+                aetherReceiverText(node, recvTypeName, recvWritten, sizeof(recvWritten));
+                aetherSetBuiltinMethodRecv(recvWritten);
+            }
             aetherCheckBuiltinMethod(p, recvTypeName, nameTok->value,
                                      p->current.type == REA_TOKEN_LEFT_PAREN, false, NULL,
                                      nameTok->line);
+            aetherSetBuiltinMethodRecv(NULL);
             free(recvTypeName);
             freeToken(nameTok);
             freeAST(node);
@@ -3910,9 +3916,16 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
         }
         /* W6-05: `.size` / `.count` (and other foreign members) on a builtin-typed
          * receiver, before rea reports "'size' not in scope". */
-        if (p->current.type != REA_TOKEN_LEFT_PAREN && recvTypeName &&
-            aetherCheckBuiltinMethod(p, recvTypeName, nameTok->value, false, false, NULL,
-                                     nameTok->line)) {
+        bool propReported = false;
+        if (p->current.type != REA_TOKEN_LEFT_PAREN && recvTypeName) {
+            char recvWritten[96];
+            aetherReceiverText(node, recvTypeName, recvWritten, sizeof(recvWritten));
+            aetherSetBuiltinMethodRecv(recvWritten);
+            propReported = aetherCheckBuiltinMethod(p, recvTypeName, nameTok->value, false, false, NULL,
+                                                    nameTok->line);
+            aetherSetBuiltinMethodRecv(NULL);
+        }
+        if (propReported) {
             free(recvTypeName);
             freeToken(nameTok);
             freeAST(node);
@@ -7578,9 +7591,10 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
     if (*c == '<') {
 #define AE_IS(w) (len == (int)strlen(w) && strncmp(s, w, (size_t)len) == 0)
         bool list = AE_IS("List") || AE_IS("ArrayList") || AE_IS("LinkedList") || AE_IS("Collection") ||
-                    AE_IS("Iterable") || AE_IS("Vector") || AE_IS("vector") || AE_IS("deque");
+                    AE_IS("Iterable") || AE_IS("Vector") || AE_IS("vector") || AE_IS("deque") ||
+                    AE_IS("MutableList") || AE_IS("Array");
         bool map = AE_IS("Map") || AE_IS("HashMap") || AE_IS("TreeMap") || AE_IS("LinkedHashMap") ||
-                   AE_IS("Dictionary") || AE_IS("map") || AE_IS("unordered_map");
+                   AE_IS("Dictionary") || AE_IS("map") || AE_IS("unordered_map") || AE_IS("MutableMap");
 #undef AE_IS
         if (!list && !map) return NULL;
         c++;
@@ -7672,6 +7686,162 @@ static bool aetherScanJavaDecl(const char *s, AetherJavaDecl *d) {
     d->nameLen = nl;
     d->kind = *t;
     d->rest = t + 1;
+    return true;
+}
+
+/* A Kotlin value in Aether's words, and its type when the value shows it:
+ * `listOf("a", "b")` -> `["a", "b"]`, `Text[]`; `mutableMapOf<String, Int>()`
+ * -> `{}`, `Map[Text, Int]`; `"a" to 1` pairs -> `{"a": 1}`. */
+static void aetherKotlinLiteralType(const char *v, int vl, char *ty, size_t tn) {
+    ty[0] = '\0';
+    if (vl <= 0) return;
+    if (v[0] == '"') { snprintf(ty, tn, "Text"); return; }
+    if ((vl == 4 && strncmp(v, "true", 4) == 0) || (vl == 5 && strncmp(v, "false", 5) == 0)) {
+        snprintf(ty, tn, "Bool");
+        return;
+    }
+    int i = v[0] == '-' ? 1 : 0;
+    if (i >= vl || !isdigit((unsigned char)v[i])) return;
+    bool dot = false;
+    for (; i < vl; i++) {
+        if (v[i] == '.') dot = true;
+        else if (!isdigit((unsigned char)v[i])) return;
+    }
+    snprintf(ty, tn, "%s", dot ? "Real" : "Int");
+}
+
+static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *ty, size_t tn) {
+    ty[0] = '\0';
+    static const char *const lists[] = { "listOf", "mutableListOf", "arrayListOf", "arrayOf", NULL };
+    static const char *const maps[] = { "mapOf", "mutableMapOf", "hashMapOf", "linkedMapOf", NULL };
+    for (int kind = 0; kind < 2; kind++) {
+        const char *const *names = kind == 0 ? lists : maps;
+        for (int i = 0; names[i]; i++) {
+            size_t nl = strlen(names[i]);
+            if ((int)nl >= vl || strncmp(v, names[i], nl) != 0 || (v[nl] != '(' && v[nl] != '<')) continue;
+            const char *c = v + nl;
+            char t1[96] = "", t2[96] = "";
+            if (*c == '<') {
+                c++;
+                const char *te = aetherJavaType(c, t1, sizeof(t1), 0);
+                if (!te) break;
+                c = te;
+                while (*c == ' ') c++;
+                if (kind == 1) {
+                    if (*c != ',') break;
+                    c++;
+                    while (*c == ' ') c++;
+                    te = aetherJavaType(c, t2, sizeof(t2), 0);
+                    if (!te) break;
+                    c = te;
+                    while (*c == ' ') c++;
+                }
+                if (*c != '>') break;
+                c++;
+            }
+            if (*c != '(' || v[vl - 1] != ')') break;
+            const char *in = c + 1;
+            int il = (int)(v + vl - 1 - in);
+            while (il > 0 && (*in == ' ')) { in++; il--; }
+            while (il > 0 && in[il - 1] == ' ') il--;
+            if (kind == 0) {
+                if (il == 0) snprintf(out, n, "[]");
+                else if (il <= 120) snprintf(out, n, "[%.*s]", il, in);
+                else {
+                    int fl = 0, depth = 0;
+                    for (; fl < il; fl++) {
+                        if (in[fl] == '"') { for (fl++; fl < il && in[fl] != '"'; fl++) if (in[fl] == '\\') fl++; continue; }
+                        if (in[fl] == '(' || in[fl] == '[') depth++;
+                        else if (in[fl] == ')' || in[fl] == ']') depth--;
+                        else if (in[fl] == ',' && depth == 0) break;
+                    }
+                    snprintf(out, n, "[%.*s, ...]", fl > 60 ? 60 : fl, in);
+                }
+                char et[32] = "";
+                if (t1[0]) snprintf(et, sizeof(et), "%s", t1);
+                else if (il > 0) {
+                    int fl = 0;
+                    if (in[0] == '"') { for (fl = 1; fl < il && in[fl] != '"'; fl++) if (in[fl] == '\\') fl++; fl++; }
+                    else while (fl < il && in[fl] != ',') fl++;
+                    aetherKotlinLiteralType(in, fl, et, sizeof(et));
+                }
+                if (et[0]) snprintf(ty, tn, "%s[]", et);
+            } else {
+                if (il == 0) snprintf(out, n, "{}");
+                else {
+                    /* `"a" to 1, "b" to 2` -> `{"a": 1, "b": 2}` */
+                    char m[160];
+                    size_t k = 0;
+                    for (int j = 0; j < il && k + 3 < sizeof(m); j++) {
+                        if (in[j] == ' ' && j + 3 < il && strncmp(in + j, " to ", 4) == 0) {
+                            m[k++] = ':'; m[k++] = ' ';
+                            j += 3;
+                            continue;
+                        }
+                        m[k++] = in[j];
+                    }
+                    m[k] = '\0';
+                    if (k > 120) snprintf(out, n, "{...}");
+                    else snprintf(out, n, "{%s}", m);
+                    /* The values' type from the first one, `"a" to 1`. */
+                    const char *to = strstr(m, ": ");
+                    if (!t2[0] && to && m[0] == '"') {
+                        to += 2;
+                        int fl = 0;
+                        if (to[0] == '"') { for (fl = 1; to[fl] && to[fl] != '"'; fl++) if (to[fl] == '\\') fl++; fl++; }
+                        else while (to[fl] && to[fl] != ',') fl++;
+                        aetherKotlinLiteralType(to, fl, t2, sizeof(t2));
+                        if (t2[0]) snprintf(t1, sizeof(t1), "Text");
+                    }
+                }
+                if (t2[0] && strcmp(t1, "Text") == 0) snprintf(ty, tn, "Map[Text, %s]", t2);
+            }
+            return;
+        }
+    }
+    snprintf(out, n, "%.*s", vl > 80 ? 80 : vl, v);
+    aetherKotlinLiteralType(v, vl, ty, tn);
+}
+
+/* `val lines = listOf(...)` or `var n: Int = 0` after `val`/`var`, as Aether's
+ * `let`; false when it is not that shape. */
+static bool aetherKotlinDeclHint(const char *s, char *hint, size_t n) {
+    while (*s == ' ' || *s == '\t') s++;
+    const char *nm = s;
+    while (isalnum((unsigned char)*s) || *s == '_') s++;
+    int nl = (int)(s - nm);
+    if (nl <= 0 || nl >= 40 || isdigit((unsigned char)*nm)) return false;
+    while (*s == ' ' || *s == '\t') s++;
+    char ty[96] = "";
+    if (*s == ':') {
+        s++;
+        while (*s == ' ' || *s == '\t') s++;
+        const char *te = aetherJavaType(s, ty, sizeof(ty), 0);
+        if (!te || !ty[0]) return false;
+        s = te;
+        while (*s == ' ' || *s == '\t') s++;
+    }
+    if (*s != '=' || s[1] == '=') return false;
+    s++;
+    while (*s == ' ' || *s == '\t') s++;
+    const char *v = s;
+    int depth = 0;
+    for (; *s && *s != '\n'; s++) {
+        if (*s == '"') { for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++; if (*s != '"') return false; continue; }
+        if (*s == '(' || *s == '[' || *s == '{') depth++;
+        else if (*s == ')' || *s == ']' || *s == '}') depth--;
+        else if (*s == ';' && depth == 0) break;
+    }
+    int vl = (int)(s - v);
+    while (vl > 0 && isspace((unsigned char)v[vl - 1])) vl--;
+    if (vl <= 0) return false;
+    char val[200], vty[96];
+    aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
+    const char *useTy = ty[0] ? ty : vty;
+    if (useTy[0])
+        snprintf(hint, n, "a variable is `let %.*s: %s = %s;`; a `let` can be changed later.", nl, nm, useTy, val);
+    else
+        snprintf(hint, n, "a variable is `let %.*s = %s;`; a `let` can be changed later.", nl, nm, val);
     return true;
 }
 
@@ -7942,18 +8112,84 @@ bool aetherKotlinRange(const char *s, int len, char *out, size_t n) {
     return false;
 }
 
+/* `loop e in top { let w: Text = e.word; let c: Int = e.count; ... }` for a list of
+ * records whose first two fields the names `w` and `c` stand for. */
+static bool aetherRecordLoopHint(const char *collType, const char *coll, const char *first, int firstLen,
+                                 const char *second, char *buf, size_t n) {
+    size_t tl = strlen(collType);
+    if (tl < 3 || tl > 60 || strcmp(collType + tl - 2, "[]") != 0) return false;
+    char elem[64];
+    snprintf(elem, sizeof(elem), "%.*s", (int)(tl - 2), collType);
+    AST *rec = lookupType(elem);
+    if (!rec) return false;
+    const char *fields[2] = { NULL, NULL };
+    /* A field read needs its type written: `let w = e.word;` is "cannot
+     * infer the type of 'w'". */
+    char ftypes[2][48];
+    int nf = 0;
+    bool typed = true;
+    for (int i = 0; rec->type == AST_RECORD_TYPE && i < rec->child_count && nf < 2; i++) {
+        AST *decl = rec->children[i];
+        if (!decl || decl->type != AST_VAR_DECL || decl->child_count < 1 || !decl->children[0] ||
+            !decl->children[0]->token || !decl->children[0]->token->value) continue;
+        if (strncmp(decl->children[0]->token->value, "__", 2) == 0) continue;
+        int dims = 0;
+        const AST *t = decl->right;
+        while (t && t->type == AST_ARRAY_TYPE && dims < 4) { dims++; t = t->right; }
+        const char *base = (t && t->token && t->token->value) ? t->token->value : NULL;
+        bool simple = base && *base && strlen(base) < 30;
+        for (const char *q = base; simple && *q; q++)
+            if (!isalnum((unsigned char)*q) && *q != '_') simple = false;
+        if (!simple || (t && t->type == AST_ARRAY_TYPE)) { typed = false; break; }
+        /* The node holds the lowered name: `str` for Text, `int` for Int. */
+        static const char *const kLowered[][2] = {
+            { "int", "Int" }, { "float", "Real" }, { "str", "Text" }, { "bool", "Bool" }
+        };
+        if (islower((unsigned char)base[0])) {
+            const char *shown = NULL;
+            for (size_t k = 0; k < sizeof(kLowered) / sizeof(kLowered[0]); k++)
+                if (strcmp(base, kLowered[k][0]) == 0) shown = kLowered[k][1];
+            if (!shown) { typed = false; break; }
+            base = shown;
+        }
+        snprintf(ftypes[nf], sizeof(ftypes[nf]), "%s%s%s%s%s", base, dims > 0 ? "[]" : "", dims > 1 ? "[]" : "",
+                 dims > 2 ? "[]" : "", dims > 3 ? "[]" : "");
+        fields[nf++] = decl->children[0]->token->value;
+    }
+    bool ok = typed && nf == 2;
+    if (ok)
+        snprintf(buf, n, "loop over the records and read their fields: `loop e in %s { let %.*s: %s = e.%s; let %s: %s = e.%s; ... }`.",
+                 coll, firstLen, first, ftypes[0], fields[0], second, ftypes[1], fields[1]);
+    releaseTransientTypeNode(rec);
+    return ok;
+}
+
 bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     if (!at || p->hadError || p->forwardScan || p->detachedText) return false;
     char line[200];
     size_t n = 0;
     bool inText = false;
     for (const char *c = at; *c && *c != '\n' && n + 1 < sizeof(line); c++) {
-        if (*c == '"') inText = true; /* a Text in the header: leave it alone */
+        if (*c == '"') {
+            /* A Text is copied whole, a `{` or `//` inside it too. */
+            inText = true;
+            line[n++] = *c++;
+            while (*c && *c != '"' && *c != '\n' && n + 2 < sizeof(line)) {
+                if (*c == '\\' && c[1]) line[n++] = *c++;
+                line[n++] = *c++;
+            }
+            if (*c != '"' || n + 1 >= sizeof(line)) return false;
+            line[n++] = *c;
+            continue;
+        }
         if (*c == '{' || (*c == '/' && c[1] == '/')) break;
         line[n++] = *c;
     }
     line[n] = '\0';
-    if (inText) return false;
+    /* A Text in the header is left alone, except in a parenthesised
+     * `for (w in line.split(" "))`, which was "expected loop variable name"
+     * (a walk-ahead of a model tester's Kotlin habits). */
+    if (inText && line[0] != '(') return false;
     while (n > 0 && isspace((unsigned char)line[n - 1])) line[--n] = '\0';
     bool paren = line[0] == '(';
     const char *c = line;
@@ -8013,6 +8249,7 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     int wordLen = 0;
     while (isalpha((unsigned char)word[wordLen])) wordLen++;
 #define AE_WORD(w) (wordLen == (int)strlen(w) && strncmp(word, w, (size_t)wordLen) == 0)
+    if (inText && !AE_WORD("in") && *c != ',') return false;
     if (hasSemi && (hasLet || *c == '=' || *c == ':')) {
         detail = "Aether has no `for (start; test; step)` loop.";
         snprintf(hint, sizeof(hint), "count with `loop %.*s in 0..n { ... }`; n is left out.", nameLen, name);
@@ -8111,14 +8348,25 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
                 snprintf(coll, sizeof(coll), "%.*s", (int)k, a);
             }
             const char *xs = coll[0] ? coll : "xs";
-            snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(%s) { let %s = %s[%.*s]; ... }`.",
-                     nameLen, name, xs, second, xs, nameLen, name);
+            /* Kotlin's `for ((w, c) in top)` over records: the names stand for
+             * the fields in order (a walk-ahead of a model tester's Kotlin
+             * habits); "loop over the positions" read `c` as an element. */
+            char recHint[320];
+            if (collType && aetherTypeNameIsArray(collType) &&
+                aetherRecordLoopHint(collType, xs, name, nameLen, second, recHint, sizeof(recHint)))
+                snprintf(hint, sizeof(hint), "%s", recHint);
+            else
+                snprintf(hint, sizeof(hint), "loop over the positions: `loop %.*s in 0..length(%s) { let %s = %s[%.*s]; ... }`.",
+                         nameLen, name, xs, second, xs, nameLen, name);
         }
     } else if (AE_WORD("in") && (paren || hasLet)) {
         const char *rest = word + 2;
         while (isspace((unsigned char)*rest)) rest++;
         int restLen = (int)strlen(rest);
-        while (restLen > 0 && (rest[restLen - 1] == ')' || isspace((unsigned char)rest[restLen - 1])) && paren) restLen--;
+        /* One `)`, the header's: `split(" "))` keeps the call's own. */
+        while (restLen > 0 && isspace((unsigned char)rest[restLen - 1])) restLen--;
+        if (paren && restLen > 0 && rest[restLen - 1] == ')') restLen--;
+        while (restLen > 0 && isspace((unsigned char)rest[restLen - 1])) restLen--;
         detail = hasLet ? "a loop variable is written without `let`." : "a loop header has no parentheses.";
         char kr[100];
         if (aetherKotlinRange(rest, restLen, kr, sizeof(kr)))
@@ -10166,6 +10414,13 @@ static AST *parseStatementInner(AetherParser *p) {
                  * a nested one (a model tester's round 414). */
                 char hint[720];
                 const char *useHint = fk->hint;
+                /* Kotlin's `val lines = listOf("a", "b")` and JavaScript's
+                 * `var n = 0`: the declaration in Aether's words, not "declare
+                 * bindings with `let name: Type = value;`" (a walk-ahead of a
+                 * model tester's Kotlin habits). */
+                if ((strcmp(fk->word, "val") == 0 || strcmp(fk->word, "var") == 0) && p->current.start &&
+                    aetherKotlinDeclHint(p->current.start + p->current.length, hint, sizeof(hint)))
+                    useHint = hint;
                 bool declWord = strcmp(fk->word, "def") == 0 || strcmp(fk->word, "func") == 0 ||
                                 strcmp(fk->word, "function") == 0 || strcmp(fk->word, "fun") == 0;
                 if (declWord && g_aetherOpenBlockDepth > 0 && p->current.start &&

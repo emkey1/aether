@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let line: Text = "Ab";
+    let w: Text = line.lowercase();
+    let n: Int = line.size;
+    fx { println(w, n); }
+}

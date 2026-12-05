@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2};
+    let top = counts.entries.sortedByDescending { it.value }.take(3)
+    fx { println("x"); }
+}

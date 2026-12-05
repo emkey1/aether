@@ -448,6 +448,13 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         return isText ? "write `length(s)`" : "write `length(xs)`";
     if (isArray && strstr(" isempty is_empty empty ", key)) return "write `length(xs) == 0`";
     if (isArray && strstr(" at get ", key)) return "write `xs[i]`; the first one is `xs[0]`";
+    /* Kotlin's `xs.take(3)`, `xs.first()` (a walk-ahead of a model tester's
+     * Kotlin habits): a slice must not pass the end. */
+    if (isArray && strstr(" take limit ", key))
+        return "take the first ones with a slice, `xs[0..min(n, length(xs))]`: a slice's end must not pass the length";
+    if (isArray && strstr(" drop skip ", key)) return "take a slice: `xs[n..length(xs)]`";
+    if (isArray && strstr(" first ", key)) return "write `xs[0]`";
+    if (isArray && strstr(" last ", key)) return "write `xs[length(xs) - 1]`";
     if (isArray && g_builtinMethodRecv[0] && strstr(" push append add push_back pushback extend ", key)) {
         snprintf(buf, n, "append with `%s = %s + [v];`", g_builtinMethodRecv, g_builtinMethodRecv);
         return buf;
@@ -466,6 +473,67 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
 /* `callFormHint` is set when `method` is a builtin known only by its alias
  * (round_to, index_of, ...): the UFCS call could not reach it, so it is
  * SCOPE-001 with that hint unless the foreign-method table has a better one. */
+/* The hint with its placeholder for the receiver (`s` or `t` for a Text,
+ * `xs` for a list, `m` for a map, in a code span) written as the receiver
+ * is: `lower(line)` for `line.lowercase()` (a walk-ahead of a model
+ * tester's Kotlin habits). */
+static const char *aetherHintWithRecv(const char *hint, const char *recvType, char *out, size_t n) {
+    const char *r = g_builtinMethodRecv;
+    if (!hint || !r[0] || !recvType) return hint;
+    bool isArray = aetherTypeNameIsArray(recvType), isMap = aetherTypeNameIsMap(recvType);
+    bool isText = strcmp(recvType, "Text") == 0 || strcmp(recvType, "String") == 0;
+    if (!isArray && !isMap && !isText) return hint;
+    size_t k = 0, rl = strlen(r);
+    bool code = false, quoted = false;
+    /* A Text's receiver is `s`; `t` is it only in a hint with no `s`, as in
+     * `parse_int(t)`: in `s == t` it is the other Text. */
+    bool hasS = false;
+    if (isText) {
+        bool cd = false;
+        for (const char *c = hint; *c; c++) {
+            if (*c == '`') cd = !cd;
+            if (cd && *c == 's' && !(isalnum((unsigned char)c[1]) || c[1] == '_') &&
+                (c == hint || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.' || c[-1] == '"')))
+                hasS = true;
+        }
+    }
+    for (const char *c = hint; *c;) {
+        if (*c == '`') code = !code;
+        if (code && *c == '"') quoted = !quoted;
+        if (code && !quoted && (isalpha((unsigned char)*c) || *c == '_') &&
+            (c == hint || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.'))) {
+            const char *e = c;
+            while (isalnum((unsigned char)*e) || *e == '_') e++;
+            int wl = (int)(e - c);
+            bool ph = (isText && wl == 1 && (*c == 's' || (*c == 't' && !hasS))) ||
+                      (isArray && wl == 2 && strncmp(c, "xs", 2) == 0) || (isMap && wl == 1 && *c == 'm');
+            const char *src = ph && *e != '(' ? r : c;
+            size_t sl = ph && *e != '(' ? rl : (size_t)wl;
+            if (k + sl + 1 >= n) return hint;
+            memcpy(out + k, src, sl);
+            k += sl;
+            c = e;
+            continue;
+        }
+        if (k + 2 >= n) return hint;
+        out[k++] = *c++;
+    }
+    out[k] = '\0';
+    return out;
+}
+
+/* Does line `line` of the source hold `word`? */
+static bool aetherSourceLineHas(AetherParser *p, int line, const char *word) {
+    const char *s = p->lexer.source;
+    if (!s || line < 1) return false;
+    for (int l = 1; l < line && *s; s++)
+        if (*s == '\n') l++;
+    size_t wl = strlen(word);
+    for (; *s && *s != '\n'; s++)
+        if (strncmp(s, word, wl) == 0) return true;
+    return false;
+}
+
 bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char *method,
                               bool isCall, bool knownCallable, const char *callFormHint,
                               int line) {
@@ -482,6 +550,33 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                  g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m");
         hint = buf;
     }
+    /* `counts.entries.sortedByDescending { it.value }`, Python's
+     * `sorted(counts.items(), ...)`: "loop over the keys" said nothing of the
+     * sort (a walk-ahead of a model tester's Kotlin habits). */
+    char sortBuf[480];
+    if (aetherTypeNameIsMap(recvType) && aetherSourceLineHas(p, line, "sort")) {
+        char key[40];
+        snprintf(key, sizeof(key), " %s ", method);
+        for (char *k = key; *k; k++) *k = (char)tolower((unsigned char)*k);
+        if (strstr(" entries items entryset tolist aslist ", key)) {
+            const char *m = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m";
+            const char *comma = strchr(recvType, ',');
+            char vt[32] = "Int";
+            if (comma) {
+                const char *b = comma + 1;
+                while (*b == ' ') b++;
+                size_t bl = strlen(b);
+                if (bl > 1 && bl < sizeof(vt)) snprintf(vt, sizeof(vt), "%.*s", (int)bl - 1, b);
+            }
+            const char *f = strcmp(vt, "Int") == 0 ? "count" : "value";
+            snprintf(sortBuf, sizeof(sortBuf),
+                     "a map's entries sort as records: declare `type Entry { key: Text; %s: %s; }`, fill "
+                     "`let es: Entry[] = [];` with `loop k in %s { es = es + [new Entry { key: k, %s: %s[k] }]; }`, "
+                     "then `sorted_by_desc(es, \"%s\")`; for ties in key order, sort by \"key\" first, as the sort "
+                     "is stable", f, vt, m, f, m, f);
+            hint = sortBuf;
+        }
+    }
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)
@@ -491,7 +586,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (path && *path) aetherDiagf("%s:%d: ", path, line > 0 ? line : 1);
     aetherDiagf("[SCOPE-001] Aether method error: %s has no %s '%s'.\n", recvType,
                 isCall ? "method" : "field", method);
-    aetherDiagf("hint: %s.\n", hint);
+    char withRecv[480];
+    aetherDiagf("hint: %s.\n", hint == sortBuf ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     aetherReportGuideHelp("SCOPE-001");
     p->hadError = true;
     return true;

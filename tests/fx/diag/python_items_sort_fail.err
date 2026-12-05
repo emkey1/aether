@@ -1,0 +1,3 @@
+[SCOPE-001]
+declare `type Entry { key: Text; value: Real; }`
+`sorted_by_desc(es, "value")`

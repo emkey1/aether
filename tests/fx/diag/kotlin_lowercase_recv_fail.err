@@ -1,0 +1,3 @@
+[SCOPE-001]
+Text has no method 'lowercase'.
+write `lower(line)`.

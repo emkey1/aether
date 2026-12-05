@@ -1,0 +1,4 @@
+fn main() -> Void {
+    val total = compute(3)
+    fx { println(total); }
+}

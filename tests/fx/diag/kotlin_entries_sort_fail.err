@@ -1,0 +1,4 @@
+[SCOPE-001]
+a map's entries sort as records
+`loop k in counts { es = es + [new Entry { key: k, count: counts[k] }]; }`
+`sorted_by_desc(es, "count")`

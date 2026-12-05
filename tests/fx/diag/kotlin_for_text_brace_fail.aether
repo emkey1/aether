@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let s: Text = "a{b";
+    for (c in split(s, "{")) { fx { println(c); } }
+}

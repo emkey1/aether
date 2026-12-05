@@ -1,0 +1,3 @@
+[SCOPE-001]
+Int[] has no method 'take'.
+`xs[0..min(n, length(xs))]`

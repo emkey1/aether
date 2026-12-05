@@ -1,0 +1,4 @@
+fn main() -> Void {
+    val m = mapOf("a" to 1, "b" to 2)
+    fx { println("x"); }
+}

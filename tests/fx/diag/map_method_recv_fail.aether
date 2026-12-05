@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let scores: Map[Text, Int] = {"a": 2};
+    if scores.containsKey("a") { fx { println("y"); } }
+}

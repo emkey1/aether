@@ -1,3 +1,3 @@
 [SYN-001]
 'val' is not Aether syntax.
-declare bindings with `let name: Type = value;`
+a variable is `let n: Int = 5;`

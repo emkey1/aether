@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var m: MutableMap<String, Int> = mutableMapOf()
+    fx { println("x"); }
+}

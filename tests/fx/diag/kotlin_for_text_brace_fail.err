@@ -1,0 +1,2 @@
+[SYN-001]
+write `loop c in split(s, "{") { ... }`.

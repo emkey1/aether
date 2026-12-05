@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let scores: Map[Text, Real] = {"a": 2.5};
+    let ranked: Text[] = sorted(scores.items());
+    fx { println(length(ranked)); }
+}

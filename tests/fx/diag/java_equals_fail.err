@@ -1,2 +1,2 @@
 [SCOPE-001]
-compare with `==`: `s == t`
+compare with `==`: `a == t`

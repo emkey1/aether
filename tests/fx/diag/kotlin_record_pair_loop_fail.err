@@ -1,0 +1,3 @@
+[SYN-001]
+a loop has one variable.
+loop over the records and read their fields: `loop e in top { let w: Text = e.word; let c: Int = e.count; ... }`.

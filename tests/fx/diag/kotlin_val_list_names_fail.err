@@ -1,0 +1,2 @@
+[SYN-001]
+a variable is `let lines: Text[] = ["The cat and the dog", "the bird and the fish", "THE END and the cat"];`

@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let lines: Text[] = ["a b"];
+    loop line in lines {
+        for (w in line.split(" ")) { fx { println(w); } }
+    }
+}
