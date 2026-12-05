@@ -1,0 +1,3 @@
+[SYN-001]
+a `{ |...| }` block is not Aether syntax.
+there are no closures

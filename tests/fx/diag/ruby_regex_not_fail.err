@@ -1,0 +1,4 @@
+[SYN-001]
+`=~` is not Aether syntax.
+parse it on the line before the test, `let (n, ok) = try_parse_int(parts[1]);`
+`if !ok { ... }`

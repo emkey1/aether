@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let totals: Map[Text, Int] = {"ann": 20};
+}
+    totals.sort_by { |name, total| [-total, name] }.each do |name, total|
+        puts "#{name}: #{total}"
+    end
+}

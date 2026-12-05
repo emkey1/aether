@@ -1,0 +1,4 @@
+[SYN-001]
+a `{ |...| }` block is not Aether syntax.
+this line is outside any function: the declaration at line 1 closes at line 3
+`loop name in totals { ... }`

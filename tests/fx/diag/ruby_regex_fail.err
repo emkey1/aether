@@ -1,3 +1,4 @@
 [SYN-001]
 `=~` is not Aether syntax.
 `let (n, ok) = try_parse_int(parts[1]);`
+`if ok { ... }`

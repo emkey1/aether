@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let parts: Text[] = ["bob", "x"];
+    let skipped: Int = 0;
+    if !(parts[1] =~ /\A\d+\z/) {
+        skipped += 1;
+    }
+    fx { println(skipped); }
+}

@@ -1638,7 +1638,26 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
             }
             int ol = (int)(oe - os);
             snprintf(msg, sizeof(msg), "`=~` is not Aether syntax.");
-            if (ol > 0 && ol < 60 && depth == 0)
+            /* In a test, `unless parts[1] =~ /\d+/`: the hint's one statement
+             * was copied in place of the test, the `if` lost with it, and the
+             * skip ran for every entry (a model tester's round 545). The test
+             * is written as well. */
+            const char *ls = os;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            while (ls < os && (*ls == ' ' || *ls == '\t' || *ls == '}')) ls++;
+            int cond = 0; /* 1: a test, 2: a negated one */
+            if (strncmp(ls, "unless ", 7) == 0 || strncmp(ls, "elsif !", 7) == 0) cond = 2;
+            else if (strncmp(ls, "if ", 3) == 0 || strncmp(ls, "elsif ", 6) == 0 || strncmp(ls, "else if ", 8) == 0) {
+                const char *q = strchr(ls, ' ');
+                while (q && q < os && (*q == ' ' || *q == '(')) q++;
+                cond = (q && q < os && *q == '!') ? 2 : 1;
+            }
+            if (cond && ol > 0 && ol < 60 && depth == 0)
+                snprintf(reHint, sizeof(reHint), "Aether has no regular expressions: to check that a Text is a number, "
+                         "parse it on the line before the test, `let (n, ok) = try_parse_int(%.*s);`, then test "
+                         "`if %sok { ... }`; to look for a text in it, `if %scontains(%.*s, t) { ... }`.",
+                         ol, os, cond == 2 ? "!" : "", cond == 2 ? "!" : "", ol, os);
+            else if (ol > 0 && ol < 60 && depth == 0)
                 snprintf(reHint, sizeof(reHint), "Aether has no regular expressions: to check that a Text is a number, "
                          "`let (n, ok) = try_parse_int(%.*s);`; to look for a text in it, `contains(%.*s, t)`.",
                          ol, os, ol, os);
@@ -1707,6 +1726,17 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                 snprintf(orHint, sizeof(orHint), "an Aether binding has its value from its `let` on; a map key "
                          "that may be missing is set with `if !has(m, k) { m[k] = ...; }`.");
             hint = orHint;
+        }
+    }
+    /* `= { |name, total| ... }`: a Ruby block where a value should start (a
+     * model tester's round 549, after "missing operator" on the block). */
+    if (p->current.start && *p->current.start == '{') {
+        const char *c = p->current.start + 1;
+        while (*c == ' ' || *c == '\t') c++;
+        if (*c == '|') {
+            snprintf(msg, sizeof(msg), "a `{ |...| }` block is not Aether syntax.");
+            hint = "there are no closures: loop over the list with `loop x in xs { ... }`, or name a function with "
+                   "`fn`.";
         }
     }
     /* `{"a" = 1}`, `{"a" => 1}`, `{"a", 1}`: a map whose pairs have no `:`. */
@@ -9893,11 +9923,80 @@ static bool aetherRubyParams(const char *from, char *a, size_t an, char *b, size
     return *e == '|';
 }
 
+/* The last `fn`, `type` or `mod` block that closes before `at`: its opening
+ * and closing lines, as the stray-`}` hint finds them. */
+static bool aetherLastDeclAbove(const char *src, const char *at, int *openLine, int *closeLine) {
+    int line = 1, depth = 0, openAt = 0;
+    bool declOpen = false;
+    *openLine = *closeLine = 0;
+    const char *lineStart = src;
+    for (const char *c = src; c && *c && c < at; c++) {
+        if (*c == '\n') { line++; lineStart = c + 1; continue; }
+        if (c[0] == '/' && c[1] == '/') { while (c[1] && c[1] != '\n') c++; continue; }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            if (*c == '\n') { line++; lineStart = c + 1; }
+            continue;
+        }
+        if (*c == '{' && depth++ == 0) {
+            const char *w = lineStart;
+            while (*w == ' ' || *w == '\t') w++;
+            declOpen = strncmp(w, "fn ", 3) == 0 || strncmp(w, "type ", 5) == 0 || strncmp(w, "mod ", 4) == 0 ||
+                       strncmp(w, "export ", 7) == 0;
+            openAt = line;
+        } else if (*c == '}' && depth > 0 && --depth == 0 && declOpen) {
+            *openLine = openAt;
+            *closeLine = line;
+        }
+    }
+    return depth == 0 && *closeLine > 0;
+}
+
 static bool aetherRubyJuxtaposed(AetherParser *p) {
     if (!p->prevStart || p->prevLength <= 0 || !p->current.start) return false;
     const char *cur = p->current.start;
     int curLen = (int)p->current.length;
     char hint[400];
+    /* `totals.sort_by { |name, total| [-total, name] }`: a brace block,
+     * "missing operator or `=` between `sort_by` and `{`?" (a model tester's
+     * round 548, the line left outside `main` by a `}` that closed it). */
+    if (p->current.type == REA_TOKEN_LEFT_BRACE && p->current.line == p->prevLine &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_') && p->prevStart > p->lexer.source &&
+        p->prevStart[-1] == '.') {
+        const char *bar = cur + 1;
+        while (*bar == ' ' || *bar == '\t') bar++;
+        if (*bar != '|') return false;
+        char a[40], b[40], recv[96];
+        if (!aetherRubyParams(cur + 1, a, sizeof(a), b, sizeof(b))) snprintf(a, sizeof(a), "x");
+        recv[0] = '\0';
+        const char *re = p->prevStart - 1, *rs = re;
+        int depth = 0;
+        while (rs > p->lexer.source) {
+            char c = rs[-1];
+            if (c == '\n') break;
+            if (c == ')' || c == ']') depth++;
+            else if (c == '(' || c == '[') { if (depth == 0) break; depth--; }
+            else if (depth == 0 && !(isalnum((unsigned char)c) || c == '_' || c == '.')) break;
+            rs--;
+        }
+        if (re - rs > 0 && re - rs < (long)sizeof(recv)) snprintf(recv, sizeof(recv), "%.*s", (int)(re - rs), rs);
+        else snprintf(recv, sizeof(recv), "xs");
+        int ol = 0, cl = 0;
+        const char *ls = p->prevStart;
+        while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+        bool indented = *ls == ' ' || *ls == '\t';
+        if (p->functionDepth == 0 && indented && aetherLastDeclAbove(p->lexer.source, ls, &ol, &cl))
+            snprintf(hint, sizeof(hint), "this line is outside any function: the declaration at line %d closes at "
+                     "line %d, so a `}` above closes it too soon. Inside it, there are no closures: write "
+                     "`loop %s in %s { ... }`.", ol, cl, a, recv);
+        else
+            snprintf(hint, sizeof(hint), "there are no closures: write `loop %s in %s { ... }`, its block closed "
+                     "with `}`.", a, recv);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `{ |...| }` block is not Aether syntax.", hint);
+        p->hadError = true;
+        return true;
+    }
     /* `Hash.new(0)`, `Array.new`, `Point.new(1, 2)`. */
     if (p->prevLength == 1 && p->prevStart[0] == '.' && curLen == 3 && strncmp(cur, "new", 3) == 0) {
         const char *ce = p->prevStart, *cs = ce;

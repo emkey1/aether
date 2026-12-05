@@ -8216,3 +8216,19 @@ On the dev build 2026-12-05-17, the build line given first, one call. Line 10's 
 ## The same tester's five hundred and forty-eighth round — 2026-12-05
 
 On the dev build 2026-12-05-17, the build line given first, one call. Line 12's `end` became `}`, which now closes `main`. **The pasted answer is not the build's.** The paste reads the map-entries sort recipe on line 14; the tool's binary in its sandbox gives SYN-001 on line 13, "missing operator or `=` between `sort_by` and `{`?", the generic hint: the `sort_by` line is outside any function now, and the recipe that a line inside `main` draws is not given. The cause is round 545's lost `if`; the next batch tells a `=~` in a condition both lines.
+
+## The same tester's five hundred and forty-ninth round — 2026-12-05
+
+On the dev build 2026-12-05-18, the build line given first, one call. Told "missing operator or `=` between `sort_by` and `{`?", the model took the hint's first road and wrote `totals.sort_by = { |name, total| ... }`. **The pasted answer is not the build's.** The paste reads SYN-001 on line 14, "'end' is not Aether syntax."; the tool's binary in its sandbox gives SYN-001 on line 13, "expected an expression after '=', found '{'." with no hint. **A finding:** the generic juxtaposition hint led the model to an `=`; a Ruby `{ |...| }` block, after a method or after `=`, should be named, and outside any function the line should be told so. Done in the next batch. The Ruby scores file, off course since round 545, is set aside until that batch is out.
+
+## The same tester's five hundred and fiftieth round — 2026-12-05
+
+A short new task in the Ruby series: count the words of "b a" and "a c a", print `word: n` in alphabetical order with each line built into a variable first, then `words 5`. On the dev build 2026-12-05-18, the build line given first, one call. The file has `counts = Hash.new(0)`, `.each do |line|` over a list literal, `line.split(" ").each do |w|`, `counts[w] += 1`, `counts.keys.sort.each do |w|`, `line = "#{w}: #{counts[w]}"`, `puts line` and `puts "words #{counts.values.sum}"`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 2, "`Hash.new` is not Aether syntax.", with the map and `get` hint in the file's own name. Walked ahead, the template line's new warning told `w + ": #{counts[w]}"`, the indexed value left in the text; the template finder now reads indexes and fields, and a map's value type, for the next batch.
+
+## The same tester's five hundred and fifty-first round — 2026-12-05
+
+On the dev build 2026-12-05-18, the build line given first, one call. Line 2 became `let counts: Map[Text, Int] = {};`, the hint's line; the last line's `end` also became `}`, which the notes do not say. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 3, "a `do |...|` block is not Aether syntax.", hint "write `loop line in [\"b a\", \"a c a\"] { ... }`, its block closed with `}`." That loop over a list literal is TYPE-001 in turn; the next batch tells the typed `let` first.
+
+## The same tester's five hundred and fifty-second round — 2026-12-05
+
+On the dev build 2026-12-05-18, the build line given first, one call. Line 3 became `loop line in ["b a", "a c a"] {`, the hint's form; the last line's `end` was put back as it was. The pasted answer is the build's (checked in the tool's sandbox with its binary): TYPE-001 on line 3, "cannot infer the type of the array literal in `loop line in [...]`.", hint "bind it to a typed `let` first: `let items: Text[] = [...];`, then write `loop line in items { ... }`." The `do |...|` hint led to a form that fails in turn, as walked ahead; the next batch tells the typed `let` at once.

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let totals: Map[Text, Int] = {"ann": 20};
+    let top: Text[] = { |name, total| name };
+}

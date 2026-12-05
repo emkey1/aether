@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-19
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `if !(parts[1] =~ /\d+/)`: the `=~` hint gave one statement, `let (n, ok) = try_parse_int(parts[1]);`, and a
+  model copying it in place of the test lost the `if`, so the skip below ran for every entry (a model tester's round
+  545). In a test (`if`, `if !(...)`, `elsif`), the hint now says to parse on the line before and writes the test,
+  `if !ok { ... }` or `if ok { ... }` (`ruby_regex_not_fail`; `ruby_regex_fail` checks the test too).
+- A Ruby `{ |...| }` block after a method, `totals.sort_by { |name, total| ... }`, drew "missing operator or `=`",
+  and a model put an `=` before the block (round 549); it is "a `{ |...| }` block is not Aether syntax.", told the
+  loop in the block's own names. On an indented line outside any function, the hint says so and names the
+  declaration above and the line it closes at, as a `}` closed it too soon. A block after `=` is named the same way
+  (`ruby_block_outside_fail`, `ruby_brace_block_fail`, `ruby_block_value_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-18`.
+
 ## 2026-12-05-18
 
 The front end, on `1.11-dev`; not a release. Messages and a warning only.

@@ -1,0 +1,3 @@
+fn main() -> Void {
+    ys.each { |y| fx { println(y); } }
+}
