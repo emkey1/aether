@@ -997,6 +997,19 @@ static bool aetherMapKeyText(const AST *k, char *buf, size_t n) {
     return false;
 }
 
+/* The same, or an element named by a name or a number, `parts[0]` (a model
+ * tester's round 576: `totals[parts[0]] += ...` was told the key's value). */
+static bool aetherMapKeyTextOrIndex(const AST *k, char *buf, size_t n) {
+    if (aetherMapKeyText(k, buf, n)) return true;
+    if (!k || k->type != AST_ARRAY_ACCESS || k->child_count != 1 || !k->children[0]) return false;
+    const AST *ix = k->children[0];
+    if ((ix->type != AST_VARIABLE && ix->type != AST_NUMBER) || !ix->token || !ix->token->value) return false;
+    char left[64];
+    if (!aetherMapKeyText(k->left, left, sizeof(left))) return false;
+    int w = snprintf(buf, n, "%s[%s]", left, ix->token->value);
+    return w > 0 && (size_t)w < n && w < 64;
+}
+
 /* `base[key]` on a map: aether_map_get(base, key, "<base>"). Takes ownership
  * of both. A non-Text key is TYPE-001. The name may carry, after a \x1f, the
  * repair the runtime prints for a missing key: with the key as written,
@@ -1006,7 +1019,7 @@ static bool aetherMapKeyText(const AST *k, char *buf, size_t n) {
 AST *aetherBuildMapGet(AetherParser *p, AST *base, AST *key, const char *mapType, int line) {
     char text[300], keyText[64];
     aetherMapExprText(base, text, sizeof(text));
-    if (aetherMapKeyText(key, keyText, sizeof(keyText)) && strlen(text) < 64) {
+    if (aetherMapKeyTextOrIndex(key, keyText, sizeof(keyText)) && strlen(text) < 64) {
         char mapText[64];
         snprintf(mapText, sizeof(mapText), "%s", text);
         snprintf(text, sizeof(text), "%s\x1fuse has(%s, %s) or get(%s, %s, default).", mapText, mapText,
@@ -1201,18 +1214,71 @@ static AST *aetherMapInnerAssign(AetherParser *p, AST *tempRef, void *vctx) {
  * default)" left the model to build the statement; the read is told it,
  * `counts[w] = get(counts, w, 0) + 1;`. Only `+` and `-` with a name or a
  * literal on the right, into an Int, Real or Text. */
-static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, const AST *rhs) {
+/* The right of `m[k] OP= value` as written on its line, when the line is that
+ * one statement and its left is `<mapText>[<keyText>]`: a call or an element
+ * on the right (`parse_int(parts[1])`) is quoted as the source has it. */
+static bool aetherCompoundRhsFromLine(AetherParser *p, int line, const char *mapText, const char *keyText,
+                                      const char *op, char *out, size_t n) {
+    if (!p || line < 1 || n < 2) return false;
+    const char *c = p->lexer.source;
+    for (int l = 1; c && *c && l < line; c++)
+        if (*c == '\n') l++;
+    if (!c || !*c) return false;
+    const char *le = c;
+    while (*le && *le != '\n') le++;
+    char want[200];
+    int w = snprintf(want, sizeof(want), "%s[%s]%s=", mapText, keyText, op);
+    if (w <= 0 || (size_t)w >= sizeof(want)) return false;
+    /* The left as `want`, spaces aside: the statement opens its line. */
+    for (const char *q = want; *q; q++) {
+        while (c < le && (*c == ' ' || *c == '\t')) c++;
+        if (c >= le || *c != *q) return false;
+        c++;
+    }
+    while (c < le && (*c == ' ' || *c == '\t')) c++;
+    /* The right, to the statement's `;`, the line's end or a `//`. */
+    const char *r = c, *re = c;
+    int depth = 0;
+    for (; c < le; c++) {
+        if (*c == '"') {
+            for (c++; c < le && *c != '"'; c++)
+                if (*c == '\\' && c + 1 < le) c++;
+            if (c >= le) return false;
+            re = c + 1;
+            continue;
+        }
+        if (*c == '/' && c + 1 < le && c[1] == '/') break;
+        if (*c == ';') {
+            const char *t = c + 1;
+            while (t < le && (*t == ' ' || *t == '\t')) t++;
+            if (t < le && !(*t == '/' && t + 1 < le && t[1] == '/')) return false; /* another statement */
+            break;
+        }
+        if (*c == '(' || *c == '[') depth++;
+        else if (*c == ')' || *c == ']') { if (--depth < 0) return false; }
+        else if (*c == '{' || *c == '}' || *c == '\x1f') return false;
+        if (*c != ' ' && *c != '\t') re = c + 1;
+    }
+    size_t rl = (size_t)(re - r);
+    if (depth != 0 || rl == 0 || rl > 60 || rl >= n) return false;
+    memcpy(out, r, rl);
+    out[rl] = '\0';
+    return true;
+}
+
+static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, const AST *rhs, int line) {
     if (!aetherIsMapGet(g) || g->child_count < 3 || !g->children[2] || !g->children[2]->token ||
-        (op != TOKEN_PLUS && op != TOKEN_MINUS) || !rhs || !rhs->token || !rhs->token->value)
+        (op != TOKEN_PLUS && op != TOKEN_MINUS) || !rhs)
         return;
     char mapText[96], keyText[64], rhsText[64];
     aetherMapExprText(g->children[0], mapText, sizeof(mapText));
-    if (!aetherMapKeyText(g->children[1], keyText, sizeof(keyText)) || strcmp(mapText, "m") == 0) return;
-    if (rhs->type == AST_NUMBER || rhs->type == AST_VARIABLE)
+    if (!aetherMapKeyTextOrIndex(g->children[1], keyText, sizeof(keyText)) || strcmp(mapText, "m") == 0) return;
+    if ((rhs->type == AST_NUMBER || rhs->type == AST_VARIABLE) && rhs->token && rhs->token->value)
         snprintf(rhsText, sizeof(rhsText), "%s", rhs->token->value);
-    else if (rhs->type == AST_STRING && !strpbrk(rhs->token->value, "\"\\\n") && strlen(rhs->token->value) < 40)
+    else if (rhs->type == AST_STRING && rhs->token && rhs->token->value && !strpbrk(rhs->token->value, "\"\\\n") && strlen(rhs->token->value) < 40)
         snprintf(rhsText, sizeof(rhsText), "\"%s\"", rhs->token->value);
-    else
+    else if (!aetherCompoundRhsFromLine(p, line, mapText, keyText, op == TOKEN_PLUS ? "+" : "-", rhsText,
+                                        sizeof(rhsText)))
         return;
     char *mapType = aetherMapTypeNameOfExpr(p, g->children[0]);
     char *valueType = aetherMapValueTypeName(mapType);
@@ -1256,7 +1322,7 @@ AST *aetherLowerMapStore(AetherParser *p, AST *assign) {
         AST *bin = newASTNode(AST_BINARY_OP, opTok);
         freeToken(opTok);
         setLeft(bin, copyAST(assign->left));
-        aetherNoteCompoundMapRead(p, bin->left, op, assign->right);
+        aetherNoteCompoundMapRead(p, bin->left, op, assign->right, line);
         setRight(bin, assign->right);
         setTypeAST(bin, assign->left->var_type);
         assign->right = NULL;

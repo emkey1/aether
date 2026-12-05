@@ -1,0 +1,49 @@
+// Tuple-return methods (D118): a method of a type declared at the left margin
+// may return a tuple. Its result is destructured (`let (a, b) = v.split();`,
+// `self.split()` in another method), indexed (`v.split().1`), bound
+// (`let t = v.split();`), checked by `@post` (`result.0`) and forwarded
+// (`ret v.split();`). Two types may each have a `split` of their own, and a
+// `//` line at the margin inside a type's body leaves the body open.
+type Vec {
+    x: Int;
+    y: Int;
+    @post(result.0 >= 0)
+    fn split() -> (Int, Int) {
+        ret (self.x, self.y);
+    }
+    fn scaled(k: Int) -> (Int, Text) {
+        ret (self.x * k, "k" + int_to_text(k));
+    }
+// A comment at the margin inside the body.
+    fn swapped() -> (Int, Int) {
+        let (a, b) = self.split();
+        ret (b, a);
+    }
+}
+
+type Other {
+    n: Int;
+    fn split() -> (Text, Bool) {
+        ret ("other", self.n > 0);
+    }
+}
+
+fn viaRet(v: Vec) -> (Int, Int) {
+    ret v.split();
+}
+
+fn main() -> Void {
+    let v: Vec = new Vec { x: 3, y: 4 };
+    let o: Other = new Other { n: 1 };
+    let t = v.split();
+    let s = v.scaled(5);
+    let u = o.split();
+    let (a, b) = v.split();
+    let (c, d): (Int, Int) = v.swapped();
+    let (e, f) = viaRet(v);
+    fx {
+        println(t.0, " ", t.1, " ", s.0, " ", s.1, " ", u.0, " ", u.1);
+        println(v.split().1, " ", o.split().0);
+        println(a, " ", b, " ", c, " ", d, " ", e, " ", f);
+    }
+}

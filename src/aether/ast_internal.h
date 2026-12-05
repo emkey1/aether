@@ -375,6 +375,7 @@ AST *buildArrayConcat(AetherParser *p, AST *assign, AST *target, AST *other,
                       char *otherTypeName, int line, AST *src);
 char *aetherArrayOperandTypeName(AetherParser *p, AST *e);
 int aetherConcatChainLength(AetherParser *p, const AST *expr);
+bool aetherConcatChainIsTextJoin(AetherParser *p, const AST *expr);
 bool aetherCollectConcatChain(AetherParser *p, AST **initInOut,
                               AetherConcatOperand **outOps, int *outCount);
 void aetherFreeConcatOperands(AetherConcatOperand *ops, int count, bool freeOwned);

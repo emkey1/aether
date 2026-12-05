@@ -1,0 +1,23 @@
+// The destructure shapes that ran on 1.0 keep running (D75): a name that
+// shadows a parameter the value does not read, a global const, or an outer
+// local (the value is read before the new name exists).
+const LIMIT: Int = 9;
+
+fn pair(n: Int) -> (Int, Int) {
+    ret (n, n + 1);
+}
+
+fn step(pos: Int) -> Int {
+    let (v, pos) = pair(5);
+    ret v + pos;
+}
+
+fn main() -> Void {
+    let pos: Int = 2;
+    if pos > 1 {
+        let (v, pos) = pair(pos);
+        fx { println(v, " ", pos); }
+    }
+    let (LIMIT, y) = pair(4);
+    fx { println(pos, " ", step(1), " ", LIMIT, " ", y); }
+}

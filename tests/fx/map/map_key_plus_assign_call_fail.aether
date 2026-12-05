@@ -1,0 +1,13 @@
+// `totals[parts[0]] += parse_int(parts[1])` on a missing key (a model tester's
+// round 576): the key an element, the right a call. The trap was told
+// `use has(totals, "ann") ...`, the key's value; it now writes the statement
+// in the source's own words, the right side as the line has it.
+fn main() -> Void {
+    let totals: Map[Text, Int] = {};
+    let entries: Text[] = ["ann:12", "bob:4"];
+    loop e in entries {
+        let parts: Text[] = e.split(":");
+        totals[parts[0]] += parse_int(parts[1]);
+    }
+    fx { println(length(totals)); }
+}

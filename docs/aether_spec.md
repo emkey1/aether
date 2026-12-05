@@ -1012,6 +1012,37 @@ fn main() -> Void {
 }
 ```
 
+A method of a type may return a tuple (D118); its call is destructured, bound
+and indexed as a tuple fn's is. Each name a TupleLet declares is checked as a
+LetDecl's name: one already declared in the same block, or one naming a
+parameter that the call reads, is NAME-001.
+
+```aether @ok id=G.TupleLet.3
+type V {
+    x: Int;
+    y: Int;
+    fn split() -> (Int, Int) { ret (self.x, self.y); }
+}
+fn main() -> Void {
+    let v: V = new V { x: 3, y: 4 };
+    let (a, b) = v.split();
+    fx { println(a, b, v.split().0); }
+}
+```
+
+```text
+343
+```
+
+```aether @reject=NAME-001 id=G.TupleLet.4
+fn pair(n: Int) -> (Int, Int) { ret (n, n + 1); }
+fn step(pos: Int) -> Int {
+    let (v, pos) = pair(pos);
+    ret v + pos;
+}
+fn main() -> Void { }
+```
+
 ```aether @ok id=G.Assignment.1
 type P { x: Int = 0; }
 fn main() -> Void {
@@ -1730,7 +1761,7 @@ fn main() -> Void {
 A tuple position, a field or a method may follow a call of the program's own
 (decision D118): the call runs ahead of the statement and its result is held
 in a hidden variable, so `pair().0` and `make().x` read like variables. An
-array `+` that is a call's argument is built the same way. Either is refused
+array `+` that is a call's argument or a list element is built the same way. Either is refused
 when another call of the statement runs before it, since it would then run
 first: TUP-001 for a tuple position, FIELD-002 for a field, TYPE-001 for an
 array `+`. A loop condition, the right of `&&`/`||`, an `if` branch and an

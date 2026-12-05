@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-05-2*
+*Guide version: 2026-12-05-3*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -332,7 +332,7 @@ guessing conversion helpers or `Text + Int` coercions.
 | Logical | `!` for negation; `&&` and `||` for conjunction/disjunction (short-circuit); the words `not`, `and`, `or` are exact synonyms |
 | Bitwise/shift | `& \| ^`/`xor` and `<< >>` on `Int` (example: `6 & 3` = `2`, `6 << 1` = `12`); there is no `~`: bitwise NOT is `x ^ -1`. `<<` drops bits shifted past bit 63 with no overflow error (`1 << 63` is the minimum `Int`, `1 << 64` is `0`); `>>` keeps the sign (`-16 >> 2` = `-4`); a negative shift amount stops the program with `[AETH-RUNTIME-SHIFT-NEGATIVE]` |
 | Text | `+` concatenation (convert numbers with `int_to_text` / `format_float` first); `==` equality |
-| Array | `xs + [v]` appends (any literal length); `xs + ys` concatenates two array-valued expressions, as the whole value of a `let`, an assignment, a `ret` or a call's argument (elsewhere it is `TYPE-001`: bind it first); `xs == ys` / `xs != ys` compare element by element |
+| Array | `xs + [v]` appends (any literal length); `xs + ys` concatenates two array-valued expressions, as the whole value of a `let`, an assignment, a `ret`, a call's argument or a list element (elsewhere it is `TYPE-001`: bind it first); `xs == ys` / `xs != ys` compare element by element |
 
 `&`/`|`/`^` are bitwise, not logical -- use `&&`/`||` for Bool conjunction/
 disjunction. They take two `Int`s or two `Bool`s (eager); an `Int` with a
@@ -446,8 +446,9 @@ fn main() -> Void {
 }
 ```
 
-Limits: top-level helper functions only; destructuring must be a direct call;
-no tuple-return methods. Tuple returns lower to a record returned by value,
+Limits: top-level helper functions and methods (`fn split() -> (Int, Int)`
+inside a `type`, called `v.split()` or `self.split()`); destructuring must be a
+direct call. Tuple returns lower to a record returned by value,
 so recursion (direct or indirect, e.g. `a() -> b() -> a()`) and calling the
 same tuple-returning function from more than one concurrent `par` branch are
 both fully supported and reentrant.
@@ -495,7 +496,7 @@ with a hint to bind the call first. A record's field or method read off a call
 (`makePt(3).x`) follows the same rule, with `FIELD-002`.
 
 When the values do not come from a direct call to a defined top-level
-tuple-return function (for example a method, an undefined helper, or a nested
+tuple-return function or method (for example an undefined helper, or a nested
 expression), the compiler reports `TUP-001` ("tuple destructuring target is not
 a known tuple-return function"). Return a record/object instead and read its
 fields:
@@ -1290,8 +1291,9 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   expressions, neither necessarily a literal) concatenates: the RHS is
   evaluated once and every one of its elements is appended, in order
 - array `+` builds a new array as the whole value of a `let`, an
-  assignment, a `ret` or a call's argument (`solve(cols + [c], n)`, built
-  ahead of the statement unless another of its calls runs first). Elsewhere it
+  assignment, a `ret`, a call's argument (`solve(cols + [c], n)`) or a list
+  element (`rows = rows + [w + [c]];`), built ahead of the statement unless
+  another of its calls runs first. Elsewhere it
   is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`
 - `xs[a..b]` slices out a **copy** of elements `a` through `b - 1`
   (half-open, same convention as `loop i in a..b`). Either bound may be left
@@ -2241,8 +2243,8 @@ does not exist — re-read the message rather than inventing a rule for it.
 - **[TUP-001]** tuple misuse → destructure a direct top-level call
   (`let (a, b) = pair();`), or bind it and read one field (`let t = pair();
   t.0;`); an index past the arity, or one chained onto a call after another
-  call of the same statement (`println(one(), pair().0)`), fails here too. If the callee isn't a known top-level
-  tuple-returning function, return a record instead and read its fields.
+  call of the same statement (`println(one(), pair().0)`), fails here too. If the callee isn't a known
+  tuple-returning function or method, return a record instead and read its fields.
 - **[BUILT-002]** a listed builtin called with the wrong number of arguments →
   use the count in its signature (`format_float(r, 2)`, never a width slot).
 - **[ARR-001]** a function changes an array or map parameter it never returns

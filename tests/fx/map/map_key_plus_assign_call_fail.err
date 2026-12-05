@@ -1,0 +1,2 @@
+key "ann" is not in the map; `totals[parts[0]] += parse_int(parts[1])` reads the key first: write `totals[parts[0]] = get(totals, parts[0], 0) + parse_int(parts[1]);`.
+!get(totals, "ann"

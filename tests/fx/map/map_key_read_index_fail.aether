@@ -1,0 +1,7 @@
+// A plain read with an element as the key, `totals[parts[0]]`, is told the
+// key as written, not its value.
+fn main() -> Void {
+    let totals: Map[Text, Int] = {};
+    let parts: Text[] = ["q", "1"];
+    fx { println(totals[parts[0]]); }
+}

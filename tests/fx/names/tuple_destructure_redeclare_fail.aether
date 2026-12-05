@@ -1,0 +1,22 @@
+// `let (a, b) = ...` names were not checked like a `let`'s. A destructure that
+// re-declared a parameter it reads (`let (left, pos) = parseFactor(s, pos);`,
+// a model's expression parser) passed a new, empty `pos` and failed at run
+// time; one that re-declared a local of the same scope, or a name differing
+// only by case, drew the backend's uncoded "duplicate variable". Each is
+// NAME-001 now.
+fn pair(n: Int) -> (Int, Int) {
+    ret (n, n + 1);
+}
+
+fn step(pos: Int) -> Int {
+    let (v, pos) = pair(pos);
+    ret v + pos;
+}
+
+fn main() -> Void {
+    let v: Int = 1;
+    let (v, w) = pair(5);
+    let x: Int = 1;
+    let (X, y) = pair(4);
+    fx { println(step(x), v, w, X, y); }
+}

@@ -1,0 +1,14 @@
+// `xs[a..b] = ys;` writes into the slice's copy and leaves `xs` unchanged, as
+// on 1.1 (a model's in-place quicksort in the 2026-12-05-26 replay). It runs as
+// before (D75) and now draws an ARR-001 warning.
+type B {
+    data: Int[] = [];
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4];
+    xs[0..2] = [9, 8];
+    let b: B = new B { data: [1, 2, 3] };
+    b.data[1..3] = [7, 7];
+    fx { println(xs[0], " ", xs[1], " ", length(xs), " ", b.data[1], " ", length(b.data)); }
+}

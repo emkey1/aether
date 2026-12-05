@@ -1,0 +1,9 @@
+:12: [NAME-001]
+'pos' is already the parameter 'pos' of this function (line 11)
+destructure into a new name, `pos2`, then assign `pos = pos2;`
+:18: [NAME-001]
+local 'v' is already declared in this scope
+:20: [NAME-001]
+'X' differs from 'x' (line 19) only by case
+!duplicate variable
+!AETH-RUNTIME

@@ -3713,6 +3713,109 @@ static void describeGlobal(const AetherLocalDecl *g, char *out, size_t outSize) 
     }
 }
 
+/* One name a `let` declares, `let name = ...;` or one of `let (a, b) = ...;`
+ * (whose names were not checked at all: `let (v, pos) = pair(pos);` in a fn
+ * taking `pos` passed a new, empty `pos` to `pair`, a model's parser,
+ * 2026-12-05). `after` is the end of the name, or of the tuple's `)`. */
+static void checkLetName(const char *name, const char *after, const char *lineEnd, int line,
+                         int depth, bool inTuple, AetherDeclList *decls,
+                         const AetherDeclList *globalsList) {
+    /* The initializer, up to the statement's `;` on this line. */
+    const char *init = NULL;
+    const char *initEnd = lineEnd;
+    const char *q = after;
+    while (q < lineEnd) {
+        if (*q == '"' || *q == '\'') {
+            const char *past = skipQuotedString(q, NULL);
+            q = (past > q) ? past : q + 1;
+            continue;
+        }
+        if (!init && *q == '=' && q[1] != '=' &&
+            (q == after || (q[-1] != '!' && q[-1] != '<' && q[-1] != '>' &&
+                           q[-1] != '='))) {
+            init = q + 1;
+        } else if (init && *q == ';') {
+            initEnd = q;
+            break;
+        }
+        q++;
+    }
+    int selfRef = init && textReadsName(init, initEnd, name);
+    char assignHint[200];
+    if (inTuple) {
+        snprintf(assignHint, sizeof(assignHint),
+                 "destructure into a new name, `%s2`, then assign `%s = %s2;`.", name, name, name);
+    } else if (init) {
+        const char *is = skipInlineSpaces(init, initEnd);
+        int n = (int)(initEnd - is);
+        while (n > 0 && isspace((unsigned char)is[n - 1])) n--;
+        if (n > 48) n = 48;
+        snprintf(assignHint, sizeof(assignHint),
+                 "assign instead: `%s = %.*s;` (for arrays, pick a new "
+                 "name).", name, n, is);
+    } else {
+        snprintf(assignHint, sizeof(assignHint),
+                 "assign to the existing '%s' instead, or pick a new name.",
+                 name);
+    }
+
+    const AetherLocalDecl *same = declListFind(decls, name, depth, depth);
+    const AetherLocalDecl *g = NULL;
+    const AetherLocalDecl *outer = NULL;
+    /* A tuple's names ran on 1.0 when they shadow a parameter the value does
+     * not read, a global, or an outer local (its value is read first): only
+     * the shapes that failed are refused (D75). */
+    if (inTuple && same && same->kind == AETHER_DECL_PARAM && !selfRef) same = NULL;
+    if (!same && !inTuple) {
+        g = findGlobalValue(globalsList, name, line);
+        if (g && depth == 0 && g->kind != AETHER_DECL_IMPORT) {
+            g = NULL; /* depth 0 is checked as `same` */
+        }
+    }
+    if (!same && !g && selfRef && depth > 0 && !inTuple) {
+        outer = declListFind(decls, name, 0, depth - 1);
+    }
+    char detail[320];
+    if (same && same->kind == AETHER_DECL_PARAM) {
+        snprintf(detail, sizeof(detail),
+                 "'%s' is already the parameter '%s' of this function "
+                 "(line %d); this `let` makes a second, empty '%s'.",
+                 name, same->name, same->line, name);
+        reportNameCollision(line, detail, assignHint);
+    } else if (same && strcmp(same->name, name) == 0 && inTuple && strcmp(name, "_") == 0) {
+        /* `let (_, a) = f(); let (_, b) = g();` (a model's semver parser). */
+        snprintf(detail, sizeof(detail),
+                 "local '_' is already declared in this scope: `_` is an ordinary name in Aether, "
+                 "not a placeholder, so each `let` that uses it declares it again.");
+        reportNameCollision(line, detail, "give each value you do not use a name of its own: `_a`, `_b`.");
+    } else if (same && strcmp(same->name, name) == 0) {
+        snprintf(detail, sizeof(detail),
+                 "local '%s' is already declared in this scope.", name);
+        reportNameCollision(line, detail, inTuple ? assignHint : NULL);
+    } else if (same) {
+        snprintf(detail, sizeof(detail),
+                 "'%s' differs from '%s' (line %d) only by case: two names "
+                 "may not differ only by case.", name, same->name, same->line);
+        reportNameCollision(line, detail, "rename one of them.");
+    } else if (g) {
+        char what[160];
+        describeGlobal(g, what, sizeof(what));
+        snprintf(detail, sizeof(detail),
+                 "'%s' is the same name as %s: %sa local must not "
+                 "reuse a const or global name.", name, what,
+                 strcmp(name, g->name) ? "two names may not differ only by "
+                                         "case, and "
+                                       : "");
+        reportNameCollision(line, detail, "pick a new name for the local.");
+    } else if (outer) {
+        snprintf(detail, sizeof(detail),
+                 "'%s' is read in its own initializer, where it already "
+                 "names the new, still-empty '%s' (the outer one is on "
+                 "line %d).", name, name, outer->line);
+        reportNameCollision(line, detail, assignHint);
+    }
+}
+
 /* `fn name(a: T, b: U)`: push each parameter at the body's depth. `open`
  * points just past `fn`. A parameter matching a global is reported here. */
 static void scanFnParams(const char *open, int bodyDepth, int line,
@@ -3918,90 +4021,37 @@ static void validateNoDuplicateLocals(const char *source) {
                 if (scan > nameStart) {
                     char *name = dupRange(nameStart, scan);
                     if (name) {
-                        /* The initializer, up to the statement's `;` on this line. */
-                        const char *init = NULL;
-                        const char *initEnd = lineEnd;
-                        const char *q = scan;
-                        while (q < lineEnd) {
-                            if (*q == '"' || *q == '\'') {
-                                const char *after = skipQuotedString(q, NULL);
-                                q = (after > q) ? after : q + 1;
-                                continue;
-                            }
-                            if (!init && *q == '=' && q[1] != '=' &&
-                                (q == scan || (q[-1] != '!' && q[-1] != '<' && q[-1] != '>' &&
-                                               q[-1] != '='))) {
-                                init = q + 1;
-                            } else if (init && *q == ';') {
-                                initEnd = q;
-                                break;
-                            }
-                            q++;
-                        }
-                        int selfRef = init && textReadsName(init, initEnd, name);
-                        char assignHint[200];
-                        if (init) {
-                            const char *is = skipInlineSpaces(init, initEnd);
-                            int n = (int)(initEnd - is);
-                            while (n > 0 && isspace((unsigned char)is[n - 1])) n--;
-                            if (n > 48) n = 48;
-                            snprintf(assignHint, sizeof(assignHint),
-                                     "assign instead: `%s = %.*s;` (for arrays, pick a new "
-                                     "name).", name, n, is);
-                        } else {
-                            snprintf(assignHint, sizeof(assignHint),
-                                     "assign to the existing '%s' instead, or pick a new name.",
-                                     name);
-                        }
-
-                        const AetherLocalDecl *same = declListFind(&decls, name, depth, depth);
-                        const AetherLocalDecl *g = NULL;
-                        const AetherLocalDecl *outer = NULL;
-                        if (!same) {
-                            g = findGlobalValue(&globals, name, line);
-                            if (g && depth == 0 && g->kind != AETHER_DECL_IMPORT) {
-                                g = NULL; /* depth 0 is checked as `same` */
-                            }
-                        }
-                        if (!same && !g && selfRef && depth > 0) {
-                            outer = declListFind(&decls, name, 0, depth - 1);
-                        }
-                        char detail[320];
-                        if (same && same->kind == AETHER_DECL_PARAM) {
-                            snprintf(detail, sizeof(detail),
-                                     "'%s' is already the parameter '%s' of this function "
-                                     "(line %d); this `let` makes a second, empty '%s'.",
-                                     name, same->name, same->line, name);
-                            reportNameCollision(line, detail, assignHint);
-                        } else if (same && strcmp(same->name, name) == 0) {
-                            snprintf(detail, sizeof(detail),
-                                     "local '%s' is already declared in this scope.", name);
-                            reportNameCollision(line, detail, NULL);
-                        } else if (same) {
-                            snprintf(detail, sizeof(detail),
-                                     "'%s' differs from '%s' (line %d) only by case: two names "
-                                     "may not differ only by case.", name, same->name, same->line);
-                            reportNameCollision(line, detail, "rename one of them.");
-                        } else if (g) {
-                            char what[160];
-                            describeGlobal(g, what, sizeof(what));
-                            snprintf(detail, sizeof(detail),
-                                     "'%s' is the same name as %s: %sa local must not "
-                                     "reuse a const or global name.", name, what,
-                                     strcmp(name, g->name) ? "two names may not differ only by "
-                                                             "case, and "
-                                                           : "");
-                            reportNameCollision(line, detail, "pick a new name for the local.");
-                        } else if (outer) {
-                            snprintf(detail, sizeof(detail),
-                                     "'%s' is read in its own initializer, where it already "
-                                     "names the new, still-empty '%s' (the outer one is on "
-                                     "line %d).", name, name, outer->line);
-                            reportNameCollision(line, detail, assignHint);
-                        }
+                        checkLetName(name, scan, lineEnd, line, depth, false, &decls, &globals);
                         free(name);
                     }
                     declListPush(&decls, nameStart, scan, depth, line, AETHER_DECL_LOCAL);
+                } else if (scan < lineEnd && *scan == '(') {
+                    /* `let (a, b) = f();`: each name, as a `let` of its own. */
+                    const char *t = scan + 1;
+                    const char *ns[16], *ne[16];
+                    int count = 0;
+                    for (;;) {
+                        t = skipInlineSpaces(t, lineEnd);
+                        const char *n0 = t;
+                        while (t < lineEnd && isIdentChar(*t)) t++;
+                        if (t == n0 || count == 16) break;
+                        ns[count] = n0; ne[count] = t; count++;
+                        t = skipInlineSpaces(t, lineEnd);
+                        if (t < lineEnd && *t == ',') { t++; continue; }
+                        break;
+                    }
+                    if (count >= 1 && t < lineEnd && *t == ')') {
+                        for (int k = 0; k < count; k++) {
+                            char *name = dupRange(ns[k], ne[k]);
+                            if (name) {
+                                checkLetName(name, t + 1, lineEnd, line, depth, true, &decls, &globals);
+                                free(name);
+                            }
+                        }
+                        for (int k = 0; k < count; k++)
+                            declListPush(&decls, ns[k], ne[k], depth, line, AETHER_DECL_LOCAL);
+                        scan = t + 1;
+                    }
                 }
                 cursor = scan;
                 atStmtStart = 0;

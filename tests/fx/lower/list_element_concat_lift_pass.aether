@@ -1,0 +1,49 @@
+// An array `+` as a list element (`table = table + [w + [c]];`, a model's LZW
+// decoder in a 1.2 showcase) was TYPE-001 "only as the whole value of a `let`".
+// Since D118 it is bound to a temp ahead of the statement, as a call's argument
+// is. A Text `+` in a list element stays a Text join.
+fn rows(a: Int[], b: Int[]) -> Int[][] {
+    ret [a + b, a + [9]];
+}
+
+fn total(xss: Int[][]) -> Int {
+    let s: Int = 0;
+    loop xs in xss {
+        loop x in xs {
+            s = s + x;
+        }
+    }
+    ret s;
+}
+
+fn tick(n: Int) -> Int {
+    fx {
+        println("tick ", n);
+    }
+    ret n;
+}
+
+fn main() -> Void {
+    fx {
+        let w: Int[] = [1, 2];
+        let e: Int[] = [7];
+        let table: Int[][] = [];
+        table = table + [w + [e[0]]];
+        println(length(table), " ", table[0][2]);
+        let r: Int[][] = [w + e, e + w, [5] + w];
+        println(r[0][2], " ", r[1][0], " ", r[2][0]);
+        println(total(rows(w, e)));
+        println(total([w + e]));
+        let more: Int[][] = [w + [tick(3)]];
+        println(more[0][2]);
+        let s: Text = "x";
+        let names: Text[] = ["a" + s, s + "b"];
+        println(names[0], names[1]);
+        let i: Int = 0;
+        while length(table) < 3 {
+            table = table + [table[i] + [i]];
+            i = i + 1;
+        }
+        println(length(table), " ", length(table[2]));
+    }
+}

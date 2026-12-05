@@ -1561,8 +1561,25 @@ char *aetherArrayOperandTypeName(AetherParser *p, AST *e) {
     return tn;
 }
 
+/* A `+` chain whose leftmost operand is a Text joins to that Text (`"xs " + xs`
+ * draws TYPE-001's list-joined-to-Text warning in types.c): never an array `+`.
+ * It was peeled as one, so `let t: Text = "xs " + xs;` appended the Ints to the
+ * Text and said "the assignment target is Char, but this value is Int". */
+bool aetherConcatChainIsTextJoin(AetherParser *p, const AST *expr) {
+    const AST *cur = expr;
+    while (cur && cur->type == AST_BINARY_OP && cur->token && cur->token->type == TOKEN_PLUS)
+        cur = cur->left;
+    if (!cur || cur == expr) return false;
+    if (cur->type == AST_STRING) return true;
+    char *tn = inferLetTypeName(p, (AST *)cur);
+    bool text = tn && strcmp(tn, "Text") == 0;
+    free(tn);
+    return text;
+}
+
 int aetherConcatChainLength(AetherParser *p, const AST *expr) {
     int n = 0;
+    if (aetherConcatChainIsTextJoin(p, expr)) return 0;
     const AST *cur = expr;
     while (cur && cur->type == AST_BINARY_OP && cur->token &&
            cur->token->type == TOKEN_PLUS && cur->left && cur->right) {
@@ -1586,6 +1603,7 @@ bool aetherCollectConcatChain(AetherParser *p, AST **initInOut,
 
     AetherConcatOperand *rev = NULL; /* collected right-to-left */
     int count = 0, cap = 0;
+    if (aetherConcatChainIsTextJoin(p, init)) return true;
 
     while (init && init->type == AST_BINARY_OP && init->token &&
            init->token->type == TOKEN_PLUS && init->left && init->right) {
@@ -2104,6 +2122,34 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
     calleeName[cl] = '\0';
     const AetherTupleSig *sig = tupleTableGet(p->tuples, calleeName, strlen(calleeName));
     if (!sig) {
+        /* D118: `let (a, b) = v.split();`, a tuple method of the receiver's
+         * type, registered as `Type.method`. */
+        const char *c = p->current.start + p->current.length;
+        while (*c == ' ' || *c == '\t') c++;
+        if (*c == '.') {
+            c++;
+            while (*c == ' ' || *c == '\t') c++;
+            const char *m = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            size_t ml = (size_t)(c - m);
+            while (*c == ' ' || *c == '\t') c++;
+            const char *recvType = NULL;
+            if (strcmp(calleeName, "self") == 0 || strcmp(calleeName, "myself") == 0)
+                recvType = p->currentClassName;
+            else if (p->bindings)
+                recvType = bindingTableGet(p->bindings, calleeName, strlen(calleeName));
+            char key[192];
+            if (*c == '(' && ml > 0 && recvType &&
+                (size_t)snprintf(key, sizeof(key), "%s.%.*s", recvType, (int)ml, m) < sizeof(key)) {
+                sig = tupleTableGet(p->tuples, key, strlen(key));
+                if (sig && strlen(calleeName) + 1 + ml < sizeof(calleeName)) {
+                    size_t cl0 = strlen(calleeName);
+                    snprintf(calleeName + cl0, sizeof(calleeName) - cl0, ".%.*s", (int)ml, m);
+                }
+            }
+        }
+    }
+    if (!sig) {
         char hint[480];
         const char *calleeAt = p->current.start;
         aetherAdvance(p); /* the callee's name: what follows tells a call from a variable */
@@ -2437,6 +2483,7 @@ static bool returnArrayConcatNeedsLowering(AetherParser *p, const AST *value) {
         value->token->type != TOKEN_PLUS || !value->right || !value->left) {
         return false;
     }
+    if (aetherConcatChainIsTextJoin(p, value)) return false;
     if (value->right->type == AST_ARRAY_LITERAL) return true;
     char *otherTypeName = aetherArrayOperandTypeName(p, value->right);
     bool isArray = otherTypeName && aetherTypeNameIsArray(otherTypeName);

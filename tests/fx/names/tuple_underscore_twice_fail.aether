@@ -1,0 +1,13 @@
+// `_` twice in one block, `let (_, a) = f(); let (_, b) = g();` (a model's
+// semver parser): `_` is an ordinary name, so the second declares it again.
+// It was the backend's uncoded "duplicate variable"; NAME-001 says why.
+fn pair(n: Int) -> (Int, Int) {
+    ret (n, n + 1);
+}
+
+fn main() -> Void {
+    let (_, a) = pair(1);
+    let (_, b) = pair(2);
+    let (_c, d) = pair(3);
+    fx { println(a, b, d); }
+}

@@ -1,0 +1,17 @@
+// An array `+` in a list element after another call of the same statement
+// (`tick(1)` here) is not lifted: lifting it would run `tick(2)` first. It stays
+// TYPE-001.
+fn tick(n: Int) -> Int {
+    fx {
+        println("tick ", n);
+    }
+    ret n;
+}
+
+fn main() -> Void {
+    fx {
+        let w: Int[] = [1, 2];
+        let r: Int[][] = [[tick(1)], w + [tick(2)]];
+        println(length(r));
+    }
+}

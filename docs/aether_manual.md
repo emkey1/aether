@@ -923,6 +923,55 @@ The same holds for a record's field, `make_pt(3).x`, and a method,
 `make_pt(3).norm()`, and for an array `+` passed to a call,
 `total(xs + [5])`.
 
+Since `2026-12-05-26` a method can return a tuple too, called on a variable or
+on `self`:
+
+```aether
+type Vec {
+    x: Int;
+    y: Int;
+    fn split() -> (Int, Int) {
+        ret (self.x, self.y);
+    }
+}
+
+fn main() -> Void {
+    let v: Vec = new Vec { x: 3, y: 4 };
+    let (a, b) = v.split();
+    fx { println(a, " ", b, " ", v.split().1); }
+}
+```
+
+```text
+3 4 4
+```
+
+Each name in `let (a, b) = ...` is a new variable, as a `let`'s is. Reusing
+the name of a parameter that the call reads would hand the call the new, still
+empty variable, so it is `NAME-001`; so is a name already declared in the same
+block. Unpack into a new name and assign it:
+
+```aether @reject=NAME-001
+fn divmod(a: Int, b: Int) -> (Int, Int) {
+    ret (a div b, a % b);
+}
+
+fn step(n: Int) -> Int {
+    let (q, n) = divmod(n, 4);
+    ret q + n;
+}
+
+fn main() -> Void {
+    fx { println(step(9)); }
+}
+```
+
+```text
+prog.aether:6: [NAME-001] Aether redeclaration error: 'n' is already the parameter 'n' of this function (line 5); this `let` makes a second, empty 'n'.
+hint: destructure into a new name, `n2`, then assign `n = n2;`.
+help: see NAME-001 in the Aether guide
+```
+
 When you need more than that, return a record.
 
 ### No function values
@@ -1452,7 +1501,8 @@ sorted: 1 3 4 5 6 9
   grow by appending and shrink by slicing (`xs = xs[..n];`).
 - Array `+` makes a new array as the whole value of a `let`, an assignment or
   a `ret`, because the compiler turns it into append steps. Since
-  `2026-12-05-25` it may also be a call's argument, `solve(cols + [c], n)`: the
+  `2026-12-05-25` it may also be a call's argument, `solve(cols + [c], n)`, and
+  since `2026-12-05-26` a list element, `rows = rows + [w + [c]];`: the
   compiler builds it in a temp just before the statement, as long as no other
   call of the statement comes first (that call would then run second). Anywhere
   else it is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`, and use
@@ -1462,7 +1512,10 @@ sorted: 1 3 4 5 6 9
 - `xs[a..b]` is a copy of elements `a` to `b - 1`; either bound may be left
   out. A negative start, a start after the end, or an end past `length(xs)`
   stops the program with an `ARR-003` that names the slice bound; a `Text`
-  slice is cut short instead.
+  slice is cut short instead. Because it is a copy, writing to it
+  (`xs[0..2] = ys;`) leaves `xs` as it was; since `2026-12-05-26` that draws an
+  `ARR-001` warning. Set the elements one by one, or rebuild the array:
+  `xs = xs[..a] + ys + xs[b..];`.
 - `==` compares two arrays element by element.
 - The helpers `sum`, `min_of`, `max_of`, `sorted`, `sorted_desc`,
   `reversed`, `contains`, `index_of` and `count` work on `Int[]`, `Real[]` and

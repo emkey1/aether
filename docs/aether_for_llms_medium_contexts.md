@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-05-1*
+*Guide version: 2026-12-05-2*
 
 Everything needed to write correct Aether in one shot.
 
@@ -79,10 +79,10 @@ Everything needed to write correct Aether in one shot.
     parameter after a `const` (`limit` beside `LIMIT`).
     ✗ `loop i in 0..n { }` when `i` is already a variable
 21. **TUP-001.** Tuples are narrow. `let (a, b) = pair();` works on a direct
-    top-level helper call. To read one field, bind it: `let t = pair(); t.0;`.
-    A tuple fn may `ret g(x);` when `g` returns the same tuple type. If the
-    producer is a method or an expression, return a record and read its fields
-    instead.
+    call of a top-level helper or a method (`v.split()`). To read one field,
+    bind it: `let t = pair(); t.0;`. A tuple fn may `ret g(x);` when `g`
+    returns the same tuple type. If the producer is an expression, return a
+    record and read its fields instead.
 22. **IMP-001 / MOD-001 / MOD-002.** Canonical import is `use "module_name";`.
     Never invent an import. Imported names match exported names *exactly* — `use`
     does not rename, so an export called `labelScore` is called

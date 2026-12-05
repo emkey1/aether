@@ -3763,7 +3763,8 @@ static const char *aetherPostfixReceiverTypeName(AetherParser *p, AST *node) {
  * is not a tuple. */
 const AetherTupleSig *aetherTupleSigOfExpr(AetherParser *p, AST *e) {
     if (!p || !e) return NULL;
-    if (e->type == AST_PROCEDURE_CALL && !e->left && e->token && e->token->value)
+    if (e->type == AST_PROCEDURE_CALL && e->token && e->token->value &&
+        (!e->left || strchr(e->token->value, '.'))) /* D118: a method, `Type.method` */
         return tupleTableGet(p->tuples, e->token->value, strlen(e->token->value));
     int typeId = 0;
     const char *tn = aetherPostfixReceiverTypeName(p, e);
@@ -4063,6 +4064,31 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     if (hi) freeAST(hi);
                     freeAST(node);
                     return NULL;
+                }
+                /* `xs[a..b] = ys;` wrote into the slice's copy and left `xs` as
+                 * it was, without a word (1.1 too; a model's in-place quicksort,
+                 * the 2026-12-05-26 replay). A warning: it ran (D75). */
+                if (!p->forwardScan && (p->current.type == REA_TOKEN_EQUAL ||
+                                        p->current.type == REA_TOKEN_PLUS_EQUAL ||
+                                        p->current.type == REA_TOKEN_MINUS_EQUAL)) {
+                    char baseText[96] = "xs";
+                    const AST *b = node;
+                    if (b && b->type == AST_VARIABLE && b->token && b->token->value && strlen(b->token->value) < 40)
+                        snprintf(baseText, sizeof(baseText), "%s",
+                                 strcmp(b->token->value, "myself") == 0 ? "self" : b->token->value);
+                    else if (b && b->type == AST_FIELD_ACCESS && b->token && b->token->value && b->left &&
+                             b->left->type == AST_VARIABLE && b->left->token && b->left->token->value &&
+                             strlen(b->left->token->value) + strlen(b->token->value) < 80)
+                        snprintf(baseText, sizeof(baseText), "%s.%s",
+                                 strcmp(b->left->token->value, "myself") == 0 ? "self" : b->left->token->value,
+                                 b->token->value);
+                    char detail[420];
+                    snprintf(detail, sizeof(detail),
+                             "a slice is a new copy, so writing to `%s[a..b]` changes only the copy and "
+                             "leaves `%s` as it was. Set its elements one by one (`%s[i] = v;` in a loop), "
+                             "or rebuild it: `%s = %s[..a] + ys + %s[b..];`.",
+                             baseText, baseText, baseText, baseText, baseText, baseText);
+                    aetherSemanticReportCoded("ARR-001", "array-mutation", openLine, detail, 0);
                 }
                 node = aetherHoistCallReceivers(p, node);     /* `get(m, k, d).xs[a..b]` */
                 node = aetherMapHoistFieldReceivers(p, node); /* `m[k].xs[a..b]` */
@@ -5210,6 +5236,12 @@ static AST *parsePrimary(AetherParser *p) {
                 setTypeAST(call, TYPE_ARRAY);
                 aetherAstRegisterCallSurfaceName(call, "[v; n]");
                 return parsePostfix(p, call);
+            }
+            /* D118: `table = table + [w + [c]];` binds the new row first, as
+             * a call's argument does (a model tester's LZW decoder). */
+            if (element->type == AST_BINARY_OP && aetherNoCallBefore(p, element)) {
+                AST *lifted = aetherHoistArrayConcatArg(p, element);
+                if (lifted) element = lifted;
             }
             addChild(literal, element);
             if (p->current.type == REA_TOKEN_COMMA) {
@@ -11173,7 +11205,7 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
     if (target && rhs && rhs->type == AST_BINARY_OP && rhs->token &&
         rhs->token->type == TOKEN_PLUS &&
         rhs->right && rhs->right->type == AST_ARRAY_LITERAL &&
-        aetherIsLValueChain(target)) {
+        aetherIsLValueChain(target) && !aetherConcatChainIsTextJoin(p, rhs)) {
         int line = expr->token ? expr->token->line : p->current.line;
         /* Move the elements out of the literal so they survive the free. */
         int itemCount = rhs->right->child_count;
@@ -11197,7 +11229,7 @@ AST *aetherLowerAssignStatement(AetherParser *p, AST *expr) {
     if (target && rhs && rhs->type == AST_BINARY_OP && rhs->token &&
         rhs->token->type == TOKEN_PLUS &&
         rhs->right && rhs->right->type != AST_ARRAY_LITERAL &&
-        aetherIsLValueChain(target)) {
+        aetherIsLValueChain(target) && !aetherConcatChainIsTextJoin(p, rhs)) {
         char *otherTypeName = aetherArrayOperandTypeName(p, rhs->right);
         if (otherTypeName && aetherTypeNameIsArray(otherTypeName)) {
             int line = expr->token ? expr->token->line : p->current.line;
@@ -13172,7 +13204,10 @@ static AST *parseFnDecl(AetherParser *p) {
                 tupleEnd++;
             }
             if (parseTupleTypeList(tupleStart, tupleEnd, &tupleItemTypes, &tupleItemCount)) {
-                if (isMethod) {
+                /* D118: a method's signature, registered as `Type.method` by the
+                 * pre-pass (a method on a type's own lines; else the error). */
+                if (isMethod && !(nameTok->value &&
+                                  tupleTableGet(p->tuples, nameTok->value, strlen(nameTok->value)))) {
                     reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "tuple",
                                          "tuple return types are currently only supported on top-level functions.",
                                          "return a record/object from methods, or move tuple-return logic to a top-level helper function.");
@@ -15677,7 +15712,7 @@ static bool aetherSourceHasTopLevelFn(const char *source, const char *name, size
  * name that a top-level fn took. False on allocation failure. */
 static bool aetherRegisterTupleFnAt(const char *source, const char *fnAt, int lineNumber,
                                     AetherTupleTable *tuples, int *nextTupleTypeId, AST *decls,
-                                    bool guarded) {
+                                    bool guarded, const char *owner, size_t ownerLen) {
     const char *c = fnAt + 2;
     while (*c == ' ' || *c == '\t') c++;
     const char *nameStart = c;
@@ -15729,15 +15764,24 @@ static bool aetherRegisterTupleFnAt(const char *source, const char *fnAt, int li
             }
             char **items = NULL;
             size_t itemCount = 0;
-            if (guarded && (tupleTableGet(tuples, nameStart, (size_t)(nameEnd - nameStart)) ||
-                            aetherSourceHasTopLevelFn(source, nameStart,
-                                                      (size_t)(nameEnd - nameStart)))) {
+            /* D118: a method registers as `Type.method`, the name parseFnDecl
+             * gives it, so it takes no top-level fn's name. */
+            char ownerKey[160];
+            if (owner && ownerLen + 2 + (size_t)(nameEnd - nameStart) > sizeof(ownerKey)) owner = NULL;
+            if (owner)
+                snprintf(ownerKey, sizeof(ownerKey), "%.*s.%.*s", (int)ownerLen, owner,
+                         (int)(nameEnd - nameStart), nameStart);
+            if (owner ? tupleTableGet(tuples, ownerKey, strlen(ownerKey)) != NULL
+                      : guarded && (tupleTableGet(tuples, nameStart, (size_t)(nameEnd - nameStart)) ||
+                                    aetherSourceHasTopLevelFn(source, nameStart,
+                                                              (size_t)(nameEnd - nameStart)))) {
                 /* a top-level fn of that name keeps it */
             } else if (parseTupleTypeList(rt, rtEnd, &items, &itemCount)) {
-                char *fnName = (char *)malloc((size_t)(nameEnd - nameStart) + 1);
+                size_t fnLen = owner ? strlen(ownerKey) : (size_t)(nameEnd - nameStart);
+                char *fnName = (char *)malloc(fnLen + 1);
                 if (!fnName) { for (size_t i = 0; i < itemCount; i++) free(items[i]); free(items); return false; }
-                memcpy(fnName, nameStart, (size_t)(nameEnd - nameStart));
-                fnName[nameEnd - nameStart] = '\0';
+                memcpy(fnName, owner ? ownerKey : nameStart, fnLen);
+                fnName[fnLen] = '\0';
                 (*nextTupleTypeId)++;
                 int typeId = *nextTupleTypeId;
                 if (!tupleTableSet(tuples, fnName, typeId, items, itemCount)) {
@@ -15756,10 +15800,37 @@ static bool aetherRegisterTupleFnAt(const char *source, const char *fnAt, int li
 
 /* `indented`: the second pass, over indented `fn` lines (a nested fn, D62, or
  * a method, which parseFnDecl rejects), for names no top-level fn took. */
+/* D118: the type whose body follows a column-0 line, `type Name ... {` (or
+ * `export type`) with the brace left open; NULL for any other column-0 line,
+ * which ends a body. */
+static const char *aetherTupleOwnerOfLine(const char *ls, const char *le, size_t *len) {
+    *len = 0;
+    if (le - ls > 7 && strncmp(ls, "export", 6) == 0 && (ls[6] == ' ' || ls[6] == '\t')) {
+        ls += 6;
+        while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    }
+    if (le - ls < 6 || strncmp(ls, "type", 4) != 0 || (ls[4] != ' ' && ls[4] != '\t')) return NULL;
+    const char *n = ls + 4;
+    while (n < le && (*n == ' ' || *n == '\t')) n++;
+    const char *ne = n;
+    while (ne < le && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
+    int open = 0;
+    for (const char *c = ne; c < le; c++) {
+        if (*c == '{') open++;
+        else if (*c == '}') open--;
+        else if (*c == '/' && c + 1 < le && c[1] == '/') break;
+    }
+    if (ne == n || open <= 0) return NULL;
+    *len = (size_t)(ne - n);
+    return n;
+}
+
 static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable *tuples,
                                            int *nextTupleTypeId, AST *decls, bool indented) {
     const char *cursor = source;
     int lineNumber = 1;
+    const char *owner = NULL;
+    size_t ownerLen = 0;
     while (*cursor) {
         const char *lineStart = cursor;
         const char *lineEnd = cursor;
@@ -15768,6 +15839,9 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
             if (lineStart < lineEnd && (*lineStart == ' ' || *lineStart == '\t')) {
                 while (lineStart < lineEnd && (*lineStart == ' ' || *lineStart == '\t')) lineStart++;
             } else {
+                /* A `//` line at the margin leaves a type's body open. */
+                if (lineStart < lineEnd && !(lineStart + 1 < lineEnd && lineStart[0] == '/' && lineStart[1] == '/'))
+                    owner = aetherTupleOwnerOfLine(lineStart, lineEnd, &ownerLen);
                 lineStart = lineEnd; /* column 0: the first pass's */
             }
         }
@@ -15786,7 +15860,7 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
             (lineStart + 2 < lineEnd) &&
             (lineStart[2] == ' ' || lineStart[2] == '\t')) {
             if (!aetherRegisterTupleFnAt(source, lineStart, lineNumber, tuples, nextTupleTypeId, decls,
-                                         indented)) return false;
+                                         indented, indented ? owner : NULL, ownerLen)) return false;
         }
         cursor = (*lineEnd == '\n') ? lineEnd + 1 : lineEnd;
         if (*lineEnd == '\n') lineNumber++;
@@ -15833,7 +15907,7 @@ static bool aetherRegisterTupleMidLinePass(const char *source, AetherTupleTable 
             while (isalnum((unsigned char)w[1]) || w[1] == '_') w++;
             if (lineHasCode && w - c == 1 && c[0] == 'f' && c[1] == 'n' && (w[1] == ' ' || w[1] == '\t') &&
                 (depth == 0) == topLevel &&
-                !aetherRegisterTupleFnAt(source, c, lineNumber, tuples, nextTupleTypeId, decls, true)) {
+                !aetherRegisterTupleFnAt(source, c, lineNumber, tuples, nextTupleTypeId, decls, true, NULL, 0)) {
                 return false;
             }
             c = w;

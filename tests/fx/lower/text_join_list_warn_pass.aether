@@ -1,0 +1,24 @@
+// A Text joined with a list in a `let`, an assignment or a `ret`
+// (`let a: Text = "xs " + xs;`) was lowered as an array `+` and drew TYPE-001
+// errors about Char and Int (1.1 and earlier). It now gets the list-join
+// warning and runs, as it does inside a call; an array `+` and a Text `+`
+// chain beside it are unchanged.
+fn label(xs: Int[]) -> Text {
+    ret "xs " + xs;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    let a: Text = "xs " + xs;
+    let b: Text = "ys " + xs;
+    let s: Text = "s=";
+    s = s + xs;
+    let t: Text = "t";
+    t = "u" + xs;
+    let ok: Int[] = xs + [3];
+    ok = ok + xs;
+    let w: Text = "a" + "b" + "c";
+    w = w + "d";
+    fx { println(length(a) > 3, " ", length(b) > 3, " ", length(s) > 2, " ", length(t) > 1, " ", length(label(xs)) > 3, " ", length(ok), " ", w); }
+    ret;
+}

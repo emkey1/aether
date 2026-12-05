@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-12-05-1*
+*Guide version: 2026-12-05-2*
 
 ## Highest-Value Rules
 
@@ -32,11 +32,11 @@
 9. **MUT-001.** Plain `let` is already mutable. Never generate `let mut`.
 10. **LEN-001.** `toon_len(node)` for TOON arrays; `length(xs)` for arrays
     and `Text`; crossing them is an error (TOON-001 on a variable).
-11. **TUP-001.** Tuples are narrow: destructure a direct top-level call,
-    `let (a, b) = pair();`, or bind it and read a field, `let t = pair(); t.0;`
-    (zero-based). A tuple fn may `ret g(x);` when `g` returns the same tuple
-    type. If the producer is a method or an expression, return a record
-    instead. An index past the arity is a compile-time TUP-001. A tuple
+11. **TUP-001.** Tuples are narrow: destructure a direct call of a fn or
+    method, `let (a, b) = pair();`, or bind it and read a field,
+    `let t = pair(); t.0;` (zero-based). A tuple fn may `ret g(x);` when `g`
+    returns the same tuple type. If the producer is an expression, return a
+    record instead. An index past the arity is a compile-time TUP-001. A tuple
     `@post` uses `result.0`, `result.1`.
     Recursion through a tuple-returning function is fine.
 12. **OUT-001.** Return raw Aether source only. No Markdown fences.

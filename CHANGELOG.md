@@ -15,6 +15,44 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-26
+
+The front end, on `1.11-dev`; not a release. Two forms that were errors (D118), destructure names checked as a
+`let`'s, missing map keys told in the source's words, and two warnings. Every program that ran to the end before
+still does.
+
+- A method can return a tuple: `fn split() -> (Int, Int)` inside a `type` (was TUP-001 "only supported on
+  top-level functions"). Its call is destructured (`let (a, b) = v.split();`, `self.split()` in another method),
+  bound (`let t = v.split();`), read by position (`v.split().1`), checked by `@post` (`result.0`) and forwarded
+  (`ret v.split();`); two types may each have a tuple method of the same name (`tuple_method_pass`).
+- An array `+` as a list element is built ahead of the statement as a call's argument is,
+  `table = table + [w + [entry[0]]];` (was TYPE-001), unless another call of the statement runs first
+  (`list_element_concat_lift_pass`, `list_element_concat_after_call_fail`). It was the one error in another
+  model's 1.2 showcase program, whose four stages now pass.
+- `let (a, b) = ...` names are checked as a `let`'s. One naming a parameter that the call reads,
+  `let (left, pos) = parseFactor(s, pos);`, handed the call a new, empty `pos` and stopped at run time; it is
+  NAME-001 now, with the hint to destructure into a new name and assign it. One already declared in the same
+  block, or differing from one only by case, was the backend's uncoded "duplicate variable", now NAME-001. A name
+  that shadows a parameter the call does not read, a global or an outer block's local still runs as before
+  (`tuple_destructure_redeclare_fail`, `tuple_destructure_shadow_pass`).
+- A Text joined with a list as the whole value of a `let`, an assignment or a `ret` (`let a: Text = "xs " + xs;`)
+  was taken for an array `+` and drew TYPE-001 errors about Char and Int (1.1 as well). It now gets the list-join
+  warning and runs, as it does elsewhere (`text_join_list_warn_pass`).
+- `_` used twice in one block's destructures, `let (_, a) = f(); let (_, b) = g();`, was the uncoded "duplicate
+  variable"; NAME-001 now says `_` is an ordinary name, not a placeholder, and to give each unused value its own
+  name (`tuple_underscore_twice_fail`).
+- A missing map key under `m[k] += v` is told the statement in the source's words when the key is an element
+  (`totals[parts[0]]`) or the right side is a call or an expression (`parse_int(parts[1])`, `x div 2`), taken as the
+  line has it; the plain read of such a key names it too, `has(totals, parts[0])` (`map_key_plus_assign_call_fail`,
+  `map_key_read_index_fail`). It was the key's value, `"ann"` (a model tester's round 576).
+- A warning only: writing to a slice, `xs[a..b] = ys;`, changes the slice's copy and leaves `xs` as it was (1.1 as
+  well); it now draws ARR-001 and runs as before (`slice_assign_copy_warn_pass`).
+
+Re-grading 44,217 archived attempts moves 31 against `2026-12-05-25`. 24 leave a coded error (TUP-001 on a tuple-return
+method) for a wrong answer of their own: 22 are one model's LRU caches (a `ret` out of `main` on the first miss, an
+eviction order unlike the task's) and two a quicksort that writes into slices, now warned. 3 pass. 4 leave an uncoded
+error for NAME-001: three re-declare in a destructure a parameter the call reads, one uses `_` twice.
+
 ## 2026-12-05-25
 
 The front end, on `1.11-dev`, with pscal-core at a new pin; not a release. Twelve new builtins and three forms that

@@ -1,0 +1,2 @@
+key "q" is not in the map; use has(totals, parts[0]) or get(totals, parts[0], default).
+!get(totals, "q"
