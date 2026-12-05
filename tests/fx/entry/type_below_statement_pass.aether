@@ -1,0 +1,19 @@
+// D119: a file of top-level statements with a record type declared below one
+// of them. The forward scan stopped at the first statement, so the type's
+// fields were unknown above it: `es[0].value * 3` with a Real `value` of 7.5
+// printed 22, and sorted_by(es, "key") was a false FIELD-002.
+fn show() -> Void {
+    let es: Entry[] = [new Entry { key: "b", value: 7.5 }, new Entry { key: "a", value: 1.5 }];
+    let v = es[0].value * 3;
+    let k = es[0].key + "!";
+    fx { println(v, " ", k); }
+    loop e in sorted_by(es, "key") {
+        fx { println(e.key, " ", e.value); }
+    }
+}
+
+fx { println("top"); }
+
+type Entry { key: Text; value: Real; }
+
+show();

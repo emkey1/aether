@@ -1,0 +1,15 @@
+// D119: a function declared below a top-level statement is read ahead too, so
+// a function above it may call it, and its return type is known: `half(5) * 3`
+// is a Real.
+fn report() -> Void {
+    let h = half(5) * 3;
+    fx { println("half of 5, times 3: ", h); }
+}
+
+fx { println("start"); }
+
+fn half(n: Int) -> Real {
+    ret n / 2.0;
+}
+
+report();

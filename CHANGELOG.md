@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-31
+
+The front end, on `1.11-dev`; not a release. A D75 silent-wrong fix (D119, the owner's yes of 2026-12-05).
+
+- A file's declarations are read ahead past a top-level statement. The forward scan stopped for good at the first
+  top-level statement, or at a declaration that did not parse, so a record type or function declared below one
+  was unknown above it: `let v = es[0].value * 3;` with a Real `value` of 7.5 printed `22`, and now prints `22.5`;
+  `sorted_by(es, "key")` on that type was a false FIELD-002, and a call of a function declared below a statement
+  was an uncoded "expects 0 arguments"; both now run (`type_below_statement_pass`, `fn_below_statement_pass`).
+  The scan steps over a statement, or a declaration it cannot parse, to the next declaration at bracket depth 0.
+
+Re-grading 44,217 archived attempts (25,978 guided, 18,239 from the fine-tuned models): every attempt grades as it did on `2026-12-05-30`, so no archived program changes class.
+
 ## 2026-12-05-30
 
 The front end, on `1.11-dev`; not a release. Messages only.

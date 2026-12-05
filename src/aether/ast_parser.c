@@ -16704,6 +16704,53 @@ static void aetherRegisterTypedGlobals(const char *source, AetherBindingTable *b
     }
 }
 
+/* Does the scan stand on the start of a top-level declaration? */
+static bool aetherForwardDeclStart(const AetherParser *p) {
+    return isAetherKeyword(&p->current, "fn") || p->current.type == REA_TOKEN_TYPE ||
+           isAetherKeyword(&p->current, "type") || p->current.type == REA_TOKEN_CONST ||
+           isAetherKeyword(&p->current, "const") || isAetherKeyword(&p->current, "use") ||
+           aetherIsModKeyword(p) ||
+           (p->current.type == REA_TOKEN_UNKNOWN && p->current.length == 1 && p->current.start &&
+            p->current.start[0] == '@');
+}
+
+/* Where the forward scan picks up after it stopped at offset `from` of `source`
+ * (a top-level statement, or a declaration it could not parse): the first token
+ * past the one at `from` that starts a top-level declaration at bracket depth 0.
+ * Returns its offset, with its line in *line, or -1 when none follows or the
+ * brackets never close. Before, the scan stopped there for good, so a record
+ * type below a top-level statement had no known fields: `es[0].value * 3` with a
+ * Real `value` of 7.5 was an Int, 22, and `sorted_by(es, "key")` was FIELD-002. */
+static long aetherForwardResume(const char *source, AetherBindingTable *bindings, size_t from,
+                                int fromLine, int *line) {
+    AetherParser w;
+    aetherParserInit(&w, source, bindings);
+    w.forwardScan = true;
+    w.lexer.pos = from;
+    w.lexer.line = fromLine;
+    aetherAdvance(&w); /* the token at `from` */
+    int depth = 0;
+    long found = -1;
+    while (w.current.type != REA_TOKEN_EOF) {
+        ReaTokenType t = w.current.type;
+        if (t == REA_TOKEN_LEFT_BRACE || t == REA_TOKEN_LEFT_PAREN || t == REA_TOKEN_LEFT_BRACKET) {
+            depth++;
+        } else if (t == REA_TOKEN_RIGHT_BRACE || t == REA_TOKEN_RIGHT_PAREN ||
+                   t == REA_TOKEN_RIGHT_BRACKET) {
+            if (--depth < 0) break;
+        }
+        aetherAdvance(&w);
+        if (depth == 0 && w.current.type != REA_TOKEN_EOF && w.current.start &&
+            aetherForwardDeclStart(&w)) {
+            found = (long)(w.current.start - source);
+            *line = w.current.line;
+            break;
+        }
+    }
+    aetherFreePending(&w.pending);
+    return found;
+}
+
 /* Forward-declaration pre-pass: parse every top-level declaration once with the
  * `forwardScan` flag set so a top-level function call that textually precedes its
  * `fn` definition resolves. The rewriter achieves this by emitting an explicit
@@ -16713,55 +16760,86 @@ static void aetherRegisterTypedGlobals(const char *source, AetherBindingTable *b
  * everything else (types are registered via insertType during their parse, which
  * is idempotent; top-level const folding is suppressed via forwardScan to avoid a
  * redefinition warning the real pass would trip). Shares the caller's
- * binding/return/field/tuple tables. Returns true when it stopped at a
- * declaration that does not parse: the real pass will stop there too. */
+ * binding/return/field/tuple tables. A top-level statement, or a declaration
+ * that does not parse, is stepped over to the next declaration
+ * (aetherForwardResume), with a fresh parser from there. Returns true when a
+ * declaration did not parse: the real pass will stop there too. */
 static bool aetherRunForwardScan(const char *source, AetherBindingTable *bindings,
                                  AetherBindingTable *funcReturns,
                                  AetherBindingTable *fieldTypes, AetherTupleTable *tuples,
                                  int *nextTupleTypeId, AST *decls) {
-    AetherParser fp;
-    aetherParserInit(&fp, source, bindings);
-    fp.funcReturns = funcReturns;
-    fp.fieldTypes = fieldTypes;
-    fp.tuples = tuples;
-    fp.nextTupleTypeId = nextTupleTypeId;
-    fp.forwardScan = true;
-    aetherAdvance(&fp);
-    while (fp.current.type != REA_TOKEN_EOF && !fp.hadError) {
-        collectPendingAnnotations(&fp);
-        if (fp.hadError || fp.current.type == REA_TOKEN_EOF) break;
-        if (isAetherKeyword(&fp.current, "fn")) {
-            AST *proto = parseFnDecl(&fp); /* body-less under forwardScan */
-            if (!proto) break;
-            /* The rewriter does not forward-declare extension methods (rea would
-             * see prototype + definition as duplicate T.f methods); skip them. */
-            if (fp.lastFnWasExtension) {
-                freeAST(proto);
+    size_t from = 0;
+    int fromLine = 1;
+    bool hitError = false;
+    for (;;) {
+        AetherParser fp;
+        aetherParserInit(&fp, source, bindings);
+        fp.funcReturns = funcReturns;
+        fp.fieldTypes = fieldTypes;
+        fp.tuples = tuples;
+        fp.nextTupleTypeId = nextTupleTypeId;
+        fp.forwardScan = true;
+        fp.lexer.pos = from;
+        fp.lexer.line = fromLine;
+        aetherAdvance(&fp);
+        bool stopped = false;
+        size_t stopAt = 0;
+        int stopLine = 0;
+        while (fp.current.type != REA_TOKEN_EOF) {
+            size_t at = fp.current.start ? (size_t)(fp.current.start - source) : from;
+            int atLine = fp.current.line;
+            bool ok = true;
+            collectPendingAnnotations(&fp);
+            if (fp.hadError) {
+                ok = false;
+            } else if (fp.current.type == REA_TOKEN_EOF) {
+                break;
+            } else if (isAetherKeyword(&fp.current, "fn")) {
+                AST *proto = parseFnDecl(&fp); /* body-less under forwardScan */
+                if (!proto) {
+                    ok = false;
+                } else if (fp.lastFnWasExtension) {
+                    /* The rewriter does not forward-declare extension methods (rea
+                     * would see prototype + definition as duplicate T.f methods). */
+                    freeAST(proto);
+                } else {
+                    addChild(decls, proto);    /* emit the prototype (rea forward decl) */
+                }
+            } else if (fp.current.type == REA_TOKEN_TYPE || isAetherKeyword(&fp.current, "type")) {
+                AST *t = parseTypeDecl(&fp);   /* insertType registers it; discard node */
+                if (!t) ok = false;
+                freeAST(t);
+            } else if (fp.current.type == REA_TOKEN_CONST || isAetherKeyword(&fp.current, "const")) {
+                AST *c = parseConstDeclTop(&fp);
+                if (!c) ok = false;
+                freeAST(c);
+            } else if (isAetherKeyword(&fp.current, "use")) {
+                AST *u = parseUse(&fp);
+                if (!u) ok = false;
+                freeAST(u);
+            } else if (aetherIsModKeyword(&fp)) {
+                AST *m = parseModuleDecl(&fp);
+                if (!m) ok = false;
+                freeAST(m);
             } else {
-                addChild(decls, proto);    /* emit the prototype (rea forward decl) */
+                ok = false; /* a statement, or malformed: the real pass reports it */
             }
-        } else if (fp.current.type == REA_TOKEN_TYPE || isAetherKeyword(&fp.current, "type")) {
-            AST *t = parseTypeDecl(&fp);   /* insertType registers it; discard node */
-            if (!t) break;
-            freeAST(t);
-        } else if (fp.current.type == REA_TOKEN_CONST || isAetherKeyword(&fp.current, "const")) {
-            AST *c = parseConstDeclTop(&fp);
-            if (!c) break;
-            freeAST(c);
-        } else if (isAetherKeyword(&fp.current, "use")) {
-            AST *u = parseUse(&fp);
-            if (!u) break;
-            freeAST(u);
-        } else if (aetherIsModKeyword(&fp)) {
-            AST *m = parseModuleDecl(&fp);
-            if (!m) break;
-            freeAST(m);
-        } else {
-            break; /* malformed: let the real pass report it precisely */
+            if (!ok || fp.hadError) {
+                stopped = true;
+                stopAt = at;
+                stopLine = atLine;
+                break;
+            }
         }
+        if (fp.hadError) hitError = true;
+        aetherFreePending(&fp.pending);
+        if (!stopped) break;
+        int line = 0;
+        long next = aetherForwardResume(source, bindings, stopAt, stopLine, &line);
+        if (next < 0 || (size_t)next <= stopAt) break;
+        from = (size_t)next;
+        fromLine = line;
     }
-    bool hitError = fp.hadError;
-    aetherFreePending(&fp.pending);
     return hitError;
 }
 
