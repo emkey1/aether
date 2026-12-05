@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-10
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+More Kotlin and Swift habits named (a walk-ahead of a model tester's series):
+
+- `m["b"] ?: 0` was told "expected an expression after '?', found ':'."; `?:` and `??` are both told the map read in
+  the file's names, `get(m, "b", 0)` (`tests/fx/diag/kotlin_elvis_fail`, `kotlin_elvis_field_fail`;
+  `map_default_op_fail` now reads `get(m, "z", 0)`).
+- `p!!.name` and `p!.name` were "expected ')' to close argument list" or "missing operator"; they are "Aether has no
+  `!!`: a value is used as it is.", the hint writing the value as written, `find().name`, and how to test a record
+  for `nil` (`kotlin_bangbang_fail`, `swift_force_unwrap_fail`, `call_bangbang_fail`).
+- `[Int]` and `[String: Int]` where a type goes drew "missing operator", "this `]` closes no `[`" or "expected ')'";
+  they are TYPE-002, "a list of Int is `Int[]`." and "a map is `Map[Text, Int]`." (`swift_array_type_fail`,
+  `swift_dict_type_fail`, `swift_param_list_type_fail`, `swift_return_list_type_fail`).
+- A parameter label, `_ x: Int` or `from a: Int`, was told "the name comes first: `x: _`"; it is "Aether has no
+  argument labels." (`swift_underscore_label_fail`, `swift_label_fail`).
+- `print(x, terminator: "")` and `separator:` were told of a format spec; they are told what `print` and `println` do
+  (`swift_terminator_fail`, `swift_separator_fail`).
+- `stride(from: 0, to: 10, by: 2)` is told `loop i in 0..10 step 2 { ... }`, and `through:` the end one past
+  (`swift_stride_fail`, `swift_stride_through_fail`); `lateinit` is named (`kotlin_lateinit_fail`).
+- `bang_ternary_get_pass` keeps `!a`, `!(a)`, `a != b`, `c ? a : b` and `get(m, k, d)` as they were.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-9`.
+
 ## 2026-12-05-9
 
 The front end, on `1.11-dev`; not a release. Messages and one warning.

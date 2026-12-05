@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let m: [String: Int] = ["a": 1];
+    fx { println(m["a"]); }
+}

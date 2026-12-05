@@ -1,0 +1,2 @@
+fn f(xs: [Int]) -> Int { return xs[0]; }
+fn main() -> Void { fx { println(f([1])); } }

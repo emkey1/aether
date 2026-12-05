@@ -8088,3 +8088,15 @@ On the dev build 2026-12-05-8. Line 15 became the hint's `let best: Player = nil
 ## The same tester's five hundred and sixteenth round — 2026-12-05
 
 On the dev build 2026-12-05-8. Line 16 became the hint's `let total: Int = 0;`. **The pasted answer is not the build's.** The paste reads "'for' with ':' is not Aether syntax.", hint "a loop over a list is `loop p in players { ... }`; a loop over positions is ..."; the tool's binary in its sandbox gives, on line 17, "a loop over a list is written with `in`.", hint "write `loop p in players { ... }`, with no parentheses or type." The mend either one asks for is the same. No finding.
+
+## The same tester's five hundred and seventeenth round — 2026-12-05
+
+On the dev build 2026-12-05-8. Line 17 became the hint's `loop p in players {`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 21, "a variable is declared with `let`, its type after its name.", hint "a variable is `let avg: Real = real(total) / length(players);`." No finding.
+
+## The same tester's five hundred and eighteenth round — 2026-12-05
+
+On the dev build 2026-12-05-9. Line 21 became the hint's `let avg: Real = real(total) / length(players);`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 24, "this `}` closes no `{`.", hint "the last declaration above it opens at line 2 and closes at line 23: leave this `}` out, unless that one closed too soon." The reply gave no build line, though asked for it before the call. No finding.
+
+## The same tester's five hundred and nineteenth round — 2026-12-05
+
+On the dev build 2026-12-05-9. The stray `}` on line 24 was left out. The pasted answer is the build's, both errors (checked in the tool's sandbox with its binary): FX-001 on line 12, `System.out.println`, hint "Aether has no `System.out`: write `println(...)` inside `fx { ... }`, with the values as separate arguments; it puts no space between them, ..."; FX-001 on line 22, `System.out.printf`, hint "drop it, and write the call inside `fx { ... }`." Checked ahead: with both mended and `best == null` told `nil`, the program runs and prints `cy 13.50%n`, after the FMT-001 warning that `%n` prints as it is. The printf hint will say so first.

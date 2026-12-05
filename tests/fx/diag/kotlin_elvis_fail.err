@@ -1,0 +1,3 @@
+[SYN-001]
+`?:` is not Aether syntax.
+a map read with a default is `get(m, "b", 0)`

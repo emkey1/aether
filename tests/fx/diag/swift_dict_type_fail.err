@@ -1,0 +1,2 @@
+[TYPE-002]
+`[String: Int]` is not an Aether type: a map is `Map[Text, Int]`.

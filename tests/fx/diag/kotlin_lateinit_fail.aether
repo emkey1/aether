@@ -1,0 +1,4 @@
+fn main() -> Void {
+    lateinit var s: Text;
+    fx { println("x"); }
+}

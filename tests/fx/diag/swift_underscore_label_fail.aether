@@ -1,0 +1,2 @@
+fn sq(_ x: Int) -> Int { return x * x; }
+fn main() -> Void { fx { println(sq(3)); } }

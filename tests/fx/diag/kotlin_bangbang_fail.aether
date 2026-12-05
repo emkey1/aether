@@ -1,0 +1,5 @@
+type P { name: Text; }
+fn main() -> Void {
+    let p: P = new P { name: "a" };
+    fx { println(p!!.name); }
+}

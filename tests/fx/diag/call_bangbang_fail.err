@@ -1,0 +1,3 @@
+[SYN-001]
+write `find().name`
+`let p = find();`

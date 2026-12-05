@@ -1,0 +1,6 @@
+type P { m: Map[Text, Int]; }
+fn main() -> Void {
+    let p: P = new P { m: {} };
+    let v: Int = p.m["k"] ?: 0;
+    fx { println(v); }
+}

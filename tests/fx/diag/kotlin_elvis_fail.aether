@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    let v: Int = m["b"] ?: 0;
+    fx { println(v); }
+}

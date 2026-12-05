@@ -1,0 +1,17 @@
+fn main() -> Void {
+    g();
+    let a: Bool = true;
+    let b: Bool = !a;
+    if !(a) && a != b { fx { println("x"); } }
+    fx { println(b); }
+}
+type P { m: Map[Text, Int]; }
+fn g() -> Void {
+    let m: Map[Text, Int] = {"a": 1};
+    let p: P = new P { m: {} };
+    let a: Int = 3;
+    let b: Int = a > 2 ? 1 : 0;
+    fx { println(get(m, "b", 0), " ", get(p.m, "k", 5), " ", b); }
+    loop i in 10..-1 step -2 { fx { print(i, " "); } }
+    fx { println(); }
+}
