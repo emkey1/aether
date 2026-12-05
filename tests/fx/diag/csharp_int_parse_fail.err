@@ -1,0 +1,5 @@
+[SCOPE-001]
+identifier 'int' not in scope.
+`parse_int(t)` (or `try_parse_int(t)` to check it)
+identifier 'double' not in scope.
+`parse_float(t)` (or `try_parse_real(t)` to check it)

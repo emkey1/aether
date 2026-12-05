@@ -3009,6 +3009,16 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                                        p->current.start && p->current.start[-1] == '"'
                                  ? "a Text ends at the next `\"`: write a `\"` inside it as `\\\"`, "
                                    "for example `\"say \\\"hi\\\"\"`."
+                             /* C#'s `int.TryParse(t, out int n)` (a model tester's Java
+                              * series, checked ahead of round 511). */
+                             : args->child_count > 0 && args->children[args->child_count - 1] &&
+                                       args->children[args->child_count - 1]->type == AST_VARIABLE &&
+                                       args->children[args->child_count - 1]->token &&
+                                       args->children[args->child_count - 1]->token->value &&
+                                       (strcmp(args->children[args->child_count - 1]->token->value, "out") == 0 ||
+                                        strcmp(args->children[args->child_count - 1]->token->value, "ref") == 0)
+                                 ? "Aether has no `out` or `ref` arguments: a function gives back two values, "
+                                   "`let (n, ok) = try_parse_int(t);`."
                                  : NULL);
         p->hadError = true;
     }
@@ -7989,6 +7999,9 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
         { "using",     "imports are written `use \"module_name\";`.", false },
         { "from",      "imports are written `use \"module_name\";`; then call its exports by name.", false },
         { "module",    "a module is written `mod Name { ... }`.", false },
+        /* C#'s `namespace App {` drew "missing operator or `=` between
+         * `namespace` and `App`?" (a model tester's Java series, checked ahead). */
+        { "namespace", "Aether has no namespaces: leave out this line and its closing `}`; what it holds is top-level.", false },
         { "unless",    "write the opposite test: `if !(...) { ... }`.", false },
         { "when",      "write `if c { ... }`.", false },
         { "foreach",   "iterate with `loop item in items { ... }`.", true },

@@ -1,0 +1,3 @@
+[SYN-001]
+'namespace' is not Aether syntax.
+Aether has no namespaces: leave out this line and its closing `}`

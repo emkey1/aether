@@ -403,7 +403,14 @@ static const AetherNameHint kAetherNameHints[] = {
                 "array or the keys of a map." },
     { "string_length", "did you mean 'len(s)'? It counts the characters of a Text." },
     { "to_upper", "did you mean 'upper(s)'?" },
-    { "string", "to make a Text, write `int_to_text(n)`, `real_to_text(r)`, or join with `+`: `\"\" + x`." },
+    /* C#'s `string.Format(...)`, `string.Join(...)`, `int.Parse(t)` and
+     * `double.Parse(t)` (a model tester's Java series, checked ahead of round
+     * 511): `int` had no hint. */
+    { "string", "to make a Text, write `int_to_text(n)`, `format_float(x, 2)` for a Real with two decimals, "
+                "`join(xs, sep)`, or join with `+`: `\"\" + x`." },
+    { "int", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
+    { "long", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
+    { "double", "convert with builtins: `parse_float(t)` (or `try_parse_real(t)` to check it) and `format_float(x, 2)`." },
     /* Java's `String.valueOf(n)`, `String.format("%.2f", x)` and
      * `String.join(", ", xs)` (a model tester's Java series, checked ahead
      * of round 503). */

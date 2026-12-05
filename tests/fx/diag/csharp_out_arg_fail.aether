@@ -1,0 +1,3 @@
+fn main() -> Void {
+    if (int.TryParse("3", out int n)) { fx { println(n); } }
+}

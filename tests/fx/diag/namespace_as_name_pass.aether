@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let namespace: Text = "a";
+    namespace = "b";
+    fx { println(namespace); }
+}

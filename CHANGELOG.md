@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-4
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- C#'s `namespace App {` drew "missing operator or `=` between `namespace` and `App`?"; it is "'namespace' is not Aether
+  syntax.", hint "Aether has no namespaces: leave out this line and its closing `}`; what it holds is top-level." A
+  variable named `namespace` is unchanged.
+- `int.Parse(t)`, `long.Parse(t)` and `double.Parse(t)` drew SCOPE-001 on `int` with no hint; they name `parse_int(t)`,
+  `try_parse_int(t)`, `parse_float(t)` and `try_parse_real(t)`. `string.Format(...)` is told what `String` is told.
+- `int.TryParse(t, out int n)` drew "expected ')' to close argument list" alone; the hint is "Aether has no `out` or `ref`
+  arguments: a function gives back two values, `let (n, ok) = try_parse_int(t);`" (a model tester's Java series, C#
+  habits checked ahead of round 511; `tests/fx/diag/csharp_namespace_fail`, `csharp_int_parse_fail`,
+  `csharp_out_arg_fail`, `namespace_as_name_pass`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-3`.
+
 ## 2026-12-05-3
 
 The front end, on `1.11-dev`; not a release. Messages only.

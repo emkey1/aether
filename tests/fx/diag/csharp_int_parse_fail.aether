@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let n: Int = int.Parse("3");
+    let x: Real = double.Parse("2.5");
+    fx { println(n, " ", x); }
+}

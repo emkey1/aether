@@ -1,0 +1,3 @@
+[SYN-001]
+Aether has no `out` or `ref` arguments
+`let (n, ok) = try_parse_int(t);`

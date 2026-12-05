@@ -1,0 +1,6 @@
+namespace App
+{
+    fn main() -> Void {
+        fx { println("x"); }
+    }
+}
