@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let a: Int = 3;
+    fx { cout << a << ' ' << a * 2 << "\n"; }
+}

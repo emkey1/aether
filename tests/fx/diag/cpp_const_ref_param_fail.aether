@@ -1,0 +1,2 @@
+fn f(const std::vector<int>& v) -> Int { ret v[0]; }
+fn main() -> Void { fx { println(f([1])); } }

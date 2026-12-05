@@ -1,0 +1,3 @@
+[SYN-001]
+'auto' is not Aether syntax.
+a variable is `let n = 3;`.

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let x: Real = 2.5;
+    System.out.printf("%.2f%n", x);
+}

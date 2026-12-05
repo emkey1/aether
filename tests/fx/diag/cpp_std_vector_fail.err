@@ -1,0 +1,3 @@
+[SYN-001]
+`std::vector<int>` is not an Aether type.
+write `Int[]` where the type goes.

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let n: Int = stoi("12");
+    fx { println(n); }
+}

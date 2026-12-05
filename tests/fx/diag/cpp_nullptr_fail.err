@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'nullptr' not in scope.
+write `nil` for a record

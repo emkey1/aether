@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let name: Text = "";
+    fx { cin >> name; }
+}

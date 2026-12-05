@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let n: Int = std::max(1, 2);
+    fx { println(n); }
+}

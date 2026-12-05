@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'stoi' not in scope.
+convert with `parse_int(t)`

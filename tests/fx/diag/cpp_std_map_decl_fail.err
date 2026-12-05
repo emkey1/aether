@@ -1,0 +1,2 @@
+[SYN-001]
+a variable is `let m: Map[Text, Int] = {};`.

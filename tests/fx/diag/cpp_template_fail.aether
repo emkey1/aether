@@ -1,0 +1,3 @@
+template <typename T>
+fn f(x: Int) -> Int { ret x; }
+fn main() -> Void { fx { println(f(1)); } }

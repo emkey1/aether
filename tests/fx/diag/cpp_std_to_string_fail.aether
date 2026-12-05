@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let n: Int = 3;
+    let t: Text = std::to_string(n);
+    fx { println(t); }
+}

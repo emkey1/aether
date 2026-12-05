@@ -475,6 +475,13 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (!isCall && strcmp(method, "parse") == 0) return false;
     char buf[160];
     const char *hint = foreignMethodHint(recvType, method, buf, sizeof(buf));
+    /* C++'s `m.count(k)` tests a key; it was told `length(m)` (a walk-ahead of a
+     * model tester's C++ habits). */
+    if (isCall && aetherTypeNameIsMap(recvType) && strcasecmp(method, "count") == 0) {
+        snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, k)`",
+                 g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m");
+        hint = buf;
+    }
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)

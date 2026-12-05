@@ -1,0 +1,2 @@
+[FX-001]
+`%n` prints as it is, so end the format with `\n`: `printf("%.2f\n", ...)`.

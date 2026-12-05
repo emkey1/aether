@@ -1,0 +1,11 @@
+fn twice(v: Int) -> Int { ret v * 2; }
+fn main() -> Void {
+    let auto: Int = 1;
+    auto = auto + 1;
+    let template: Text = "t";
+    let cout: Int = 3;
+    let m: Map[Text, Int] = {"a": 1};
+    let shown: Real = 2.5;
+    fx { println(auto, " ", template, " ", twice(cout), " ", has(m, "a")); }
+    fx { printf("%.2f\n", shown); }
+}

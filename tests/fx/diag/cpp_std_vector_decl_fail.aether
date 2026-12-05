@@ -1,0 +1,4 @@
+fn main() -> Void {
+    std::vector<int> xs = {1, 2};
+    fx { println(xs[0]); }
+}

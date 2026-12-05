@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let xs: Int[] = [3, 1];
+    std::sort(xs.begin(), xs.end());
+    fx { println(xs[0]); }
+}

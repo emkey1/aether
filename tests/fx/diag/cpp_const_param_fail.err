@@ -1,0 +1,3 @@
+[SYN-001]
+a parameter has no `const`.
+write `xs: Int[]`.

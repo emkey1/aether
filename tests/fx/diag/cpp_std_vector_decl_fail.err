@@ -1,0 +1,2 @@
+[SYN-001]
+a variable is `let xs: Int[] = [1, 2];`.

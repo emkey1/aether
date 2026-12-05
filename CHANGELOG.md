@@ -15,6 +15,35 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-11
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `System.out.printf("%s %.2f%n", ...)` was told only to drop `System.out`, and the next run warned that `%n` prints
+  as it is; the hint says both, with the format mended: `printf("%s %.2f\n", ...)` (a model tester's Java series,
+  round 520; `tests/fx/diag/java_printf_percent_n_fail`).
+- C++ habits named (a walk-ahead of the same tester's series):
+  - `cout << "n=" << n << endl;` was "this expression has no effect."; it is "Aether has no `cout`", hint
+    `println("n=", n);`, and `cin >> n;` is told `let t = read_line();`, then `n = parse_int(t);` (by `n`'s type)
+    (`cpp_cout_fail`, `cpp_std_cout_fail`, `cpp_cout_space_fail`, `cpp_cin_fail`, `cpp_cin_text_fail`).
+  - `std::vector<int>`, `std::string` and `std::map<...>` were told to call a module's export `vector(...)`; they are
+    told `Int[]`, `Text` and `Map[Text, Int]`, and a declaration in C++'s order the whole `let`; `std::sort`,
+    `std::to_string`, `std::max` and the rest are told the builtin (`cpp_std_vector_fail`, `cpp_std_string_fail`,
+    `cpp_std_map_decl_fail`, `cpp_std_vector_decl_fail`, `cpp_std_sort_fail`, `cpp_std_to_string_fail`,
+    `cpp_std_max_fail`).
+  - `using namespace std;` was told `use "module_name";`; it is told to leave the line out
+    (`cpp_using_namespace_fail`).
+  - `auto n = 3;` is told `let n = 3;`; `const xs: Int[]` and `const std::vector<int>& v` as parameters were told to
+    rename `const`, and are told `xs: Int[]` (`cpp_auto_fail`, `cpp_auto_text_fail`, `cpp_const_param_fail`,
+    `cpp_const_ref_param_fail`).
+  - `type P { ... };` with `fn main` said only "this file also has top-level statements"; it names the `;` after the
+    `}` (`cpp_struct_semicolon_fail`).
+  - `m.count(k)` on a map was told `length(m)`; it is told `has(m, k)` (`cpp_map_count_fail`); `nullptr`, `stoi`,
+    `atoi`, `stod`, `atof` and `template` are named (`cpp_nullptr_fail`, `cpp_stoi_fail`, `cpp_template_fail`).
+  - `cpp_names_pass` keeps `auto`, `template` and `cout` usable as names.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-10`.
+
 ## 2026-12-05-10
 
 The front end, on `1.11-dev`; not a release. Messages only.

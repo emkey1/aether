@@ -1,0 +1,4 @@
+fn main() -> Void {
+    auto n = 3;
+    fx { println(n); }
+}

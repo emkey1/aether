@@ -4758,9 +4758,32 @@ static void aetherCheckCallNode(const AST *node,
                        recv->left->type == AST_VARIABLE && recv->left->token && recv->left->token->value &&
                        strcmp(recv->left->token->value, "System") == 0;
         bool javaPrintln = javaOut && strcmp(display, "println") == 0;
+        /* `System.out.printf("%s %.2f%n", ...)`, told to drop `System.out`, then
+         * warned that `%n` prints as it is: both in one hint (a model tester's
+         * Java series, checked ahead of round 520). */
+        char fmtFix[256];
+        fmtFix[0] = '\0';
+        const AST *fmtArg = NULL;
+        for (int fi = 0; javaOut && fi < node->child_count && !fmtArg; fi++) {
+            const AST *ch = node->children[fi];
+            if (ch && ch->type == AST_STRING && ch->token && ch->token->value) fmtArg = ch;
+        }
+        if (javaOut && strcmp(display, "printf") == 0 && fmtArg && strstr(fmtArg->token->value, "%n")) {
+            char f[96];
+            size_t k = 0;
+            for (const char *c = fmtArg->token->value; *c && k + 3 < sizeof(f); c++) {
+                if (c[0] == '%' && c[1] == 'n') { f[k++] = '\\'; f[k++] = 'n'; c++; }
+                else if (*c == '"' || *c == '\\') { f[k++] = '\\'; f[k++] = *c; }
+                else if (*c == '\n') { f[k++] = '\\'; f[k++] = 'n'; }
+                else f[k++] = *c;
+            }
+            f[k] = '\0';
+            snprintf(fmtFix, sizeof(fmtFix), "\nhint: Aether has no `System.out`: drop it, and write the call inside "
+                     "`fx { ... }`; `%%n` prints as it is, so end the format with `\\n`: `printf(\"%s\", ...)`.", f);
+        }
         if (javaOut) {
             snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
-                     javaPrintln ? "\nhint: Aether has no `System.out`: write `println(...)` inside `fx { ... }`, "
+                     fmtFix[0] ? fmtFix : javaPrintln ? "\nhint: Aether has no `System.out`: write `println(...)` inside `fx { ... }`, "
                                    "with the values as separate arguments; it puts no space between them, so write "
                                    "the spaces into the text: `println(name, \" \", score)`."
                                  : "\nhint: Aether has no `System.out`: drop it, and write the call inside "

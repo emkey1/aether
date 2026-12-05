@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let n: Int = 0;
+    fx { cin >> n; }
+}

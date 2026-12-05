@@ -1,0 +1,4 @@
+fn main() -> Void {
+    std::map<std::string, int> m = {};
+    fx { println(length(m)); }
+}

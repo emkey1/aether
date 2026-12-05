@@ -1,0 +1,4 @@
+fn main() -> Void {
+    auto s = "hi";
+    fx { println(s); }
+}

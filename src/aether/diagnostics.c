@@ -476,6 +476,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "None", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
+    { "nullptr", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
+    { "stoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
+    { "atoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
+    { "stod", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
+    { "atof", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
     { "range", "Aether has no range(): write `loop i in 0..n { ... }` (n is excluded)." },
     /* Rust's Option and Result values (a model tester's Rust series, checked
      * ahead of round 488). */
