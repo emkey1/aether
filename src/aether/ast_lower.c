@@ -2921,7 +2921,10 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                        !aetherAstIsTopLevelUserFunction(collName)) {
                 /* A name that is not in scope at all: say so, not "infer". */
                 snprintf(detail, sizeof(detail), "identifier '%s' not in scope.", collName);
-                reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, NULL);
+                char undeclHint[640];
+                bool hasHint = aetherUndeclaredAssignHint(p, collName, line, undeclHint, sizeof(undeclHint));
+                reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail,
+                                     hasHint ? undeclHint : NULL);
             } else {
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the collection in `loop %s in ...`.", name);
@@ -3178,7 +3181,7 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
             else
                 snprintf(hint, sizeof(hint), "write `loop %s in 0..n { ... }`: the upper bound is left out.", nameBuf);
             char detail[64];
-            snprintf(detail, sizeof(detail), "Aether has no `%.*s`: a range is `low..high`.", p->current.length,
+            snprintf(detail, sizeof(detail), "Aether has no `%.*s`: a range is `low..high`.", (int)p->current.length,
                      p->current.start);
             reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser", detail, hint);
         } else if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",

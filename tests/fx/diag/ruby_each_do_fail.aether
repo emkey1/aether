@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let lines: Text[] = ["a b", "c"];
+    lines.each do |line|
+        fx { println(line); }
+    }
+}

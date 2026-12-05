@@ -15,6 +15,41 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-16
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `val top = counts.entries.sortedByDescending { it.value }.take(3)` was told `let top =` with the Kotlin lambda
+  written back as if it were Aether; a value with a closure in it is written `...` (a model tester's round 532;
+  `tests/fx/diag/kotlin_val_closure_fail`).
+- `.take(3)` on a call's result was told `xs[0..min(n, length(xs))]`, names the file does not have (round 534); the
+  slice hints write the count, and a call's list is named first: `let all = sorted(xs);`, then
+  `all[0..min(2, length(all))]` (`ruby_take_call_fail`; `kotlin_take_fail` and `swift_prefix_fail` updated).
+
+Ruby habits named (a walk-ahead of the same tester's series, a word count written with Ruby's habits; with these
+it reaches the right output by following each message):
+
+- `Hash.new(0)`, `Array.new` and `Point.new(1, 2)` were "missing operator or `=` between `.` and `new`?"; they are
+  told the typed map with `get(counts, k, 0)` for the missing key, the typed list, and `new Point { ... }`
+  (`ruby_hash_new_fail`, `ruby_array_new_fail`, `ruby_point_new_fail`).
+- `lines = [...]` with no `let`, then a loop over `lines`, was "identifier 'lines' not in scope." with no hint; the
+  hint names the line that set it and writes its declaration, `let lines: Text[] = [...];`, its type from the
+  first item (`ruby_loop_undeclared_fail`, `ruby_undeclared_each_fail`).
+- `lines.each do |line|`, `each_with_index`, `counts.each do |w, c|`, `3.times` and `n.times` are told the loop in
+  the block's own names, a call's list as written (`loop w in line.split(" ") { ... }`), and a list of records
+  read by its fields (`ruby_each_do_fail`, `ruby_each_call_recv_fail`, `ruby_each_with_index_fail`,
+  `ruby_map_each_fail`, `ruby_times_fail`, `ruby_int_times_fail`, `ruby_records_each_fail`).
+- `end` was "this expression has no effect."; it is told that a block ends with `}` (`ruby_end_fail`).
+- `puts x` was "missing operator or `=` between `puts` and `x`?"; it is told `println(x);` (`ruby_puts_fail`).
+- `"#{w}: #{c}"` was warned with `println("#", w, ": #", c)`; it is warned with `println(w, ": ", c)`
+  (`ruby_template_warn_pass`).
+- `lines << "b"`, `xs.first(2)` and `counts.sort_by { ... }` are told `lines = lines + ["b"];`, the slice and the
+  records recipe (`ruby_shovel_fail`, `ruby_first_n_fail`, `ruby_sort_by_fail`).
+- A bare `main` on the last line is told to leave the line out: the program runs `main` by itself
+  (`ruby_top_main_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-15`.
+
 ## 2026-12-05-15
 
 The front end, on `1.11-dev`; not a release. Messages only.

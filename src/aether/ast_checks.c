@@ -194,10 +194,12 @@ static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **
     for (const char *c = s; c && *c; c++) {
         const char *q = NULL, *close = NULL;
         char closer = 0;
-        if (c[0] == '$' && c[1] == '{') { q = c + 2; closer = '}'; }
+        /* Ruby's `"#{w}: #{c}"` was told `println("#", w, ": #", c)` (a
+         * walk-ahead of a model tester's habits, Ruby's). */
+        if ((c[0] == '$' || c[0] == '#') && c[1] == '{') { q = c + 2; closer = '}'; }
         else if (c[0] == '\\' && c[1] == '(') { q = c + 2; closer = ')'; }
         else if (c[0] == '$') q = c + 1;
-        else if (c[0] == '{' && (c == s || c[-1] != '$')) { q = c + 1; closer = '}'; }
+        else if (c[0] == '{' && (c == s || (c[-1] != '$' && c[-1] != '#'))) { q = c + 1; closer = '}'; }
         if (!q || !(isalpha((unsigned char)*q) || *q == '_')) continue;
         const char *n0 = q;
         while (isalnum((unsigned char)*q) || *q == '_') q++;
@@ -377,13 +379,14 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         /* Kotlin's `sortedByDescending { it.value }` was "missing operator or
          * `=` between `sortedByDescending` and `{`" (a walk-ahead of a model
          * tester's Kotlin series). */
-        {" sortedby sortedbydescending sortedwith sortby sortbydescending ",
+        {" sortedby sortedbydescending sortedwith sortby sortbydescending sort_by ",
          "there are no closures: sort records by a field with `sorted_by(xs, \"field\")`, or "
          "`sorted_by_desc(xs, \"field\")` for the largest first; a list of Int or Text with `sorted(xs)` or "
          "`sorted_desc(xs)`"},
         {" map filter foreach each reduce any all none mapnotnull flatmap foreachindexed filternot "
          "takewhile dropwhile partition groupby associate associateby maxby minby maxbyornull minbyornull "
-         "sumof sumby fold ",
+         "sumof sumby fold each_with_index each_pair select reject collect inject detect find_all flat_map "
+         "each_slice group_by min_by max_by sum_by upto downto step ",
          "there are no closures: write a `loop x in xs { ... }`"},
         {NULL, NULL}};
     char key[72];
@@ -395,8 +398,9 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
             return "write `get(m, k, default)`, or `m[k]` when the key is surely there";
         if (strstr(" keys keyset key_set ", key)) return "write `keys(m)` (a Text[] in insertion order)";
         if (strstr(" values ", key)) return "write `values(m)`";
-        if (strstr(" items entries iter iteritems ", key))
+        if (strstr(" items entries iter iteritems each each_pair each_key ", key))
             return "loop over the keys: `loop k in m { ... m[k] ... }`";
+        if (strstr(" each_value ", key)) return "loop over the values: `loop v in values(m) { ... }`";
         if (strstr(" pop remove delete del erase discard ", key))
             return "write `remove(m, k)` (read `m[k]` first if you need the value)";
         if (strstr(" has haskey has_key contains containskey contains_key includes exists ", key))
@@ -449,7 +453,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" lower tolower to_lower tolowercase lowercase lowercased downcase ", key)) return "write `lower(s)`";
         if (strstr(" upper toupper to_upper touppercase uppercase uppercased upcase ", key)) return "write `upper(s)`";
         if (strstr(" append push add concat insert ", key)) return "join texts with `s = s + t;`";
-        if (strstr(" chars tochararray letters iter ", key))
+        if (strstr(" chars tochararray letters iter each_char ", key))
             return "loop over it, `loop c in s { ... }`, or read one character, `s[i]`";
         if (strstr(" charat char_at at get ", key)) return "write `s[i]`; the first character is `s[0]`";
         if (strstr(" isempty is_empty empty ", key)) return "write `s == \"\"`";
@@ -504,6 +508,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (isArray && strstr(" drop skip dropfirst ", key)) return "take a slice: `xs[n..length(xs)]`";
     if (isArray && strstr(" suffix takelast ", key))
         return "take the last ones with a slice, `xs[max(0, length(xs) - n)..length(xs)]`";
+    if (isInt && strstr(" times ", key)) return "write `loop i in 0..n { ... }`";
     if (isArray && strstr(" first ", key)) return "write `xs[0]`";
     if (isArray && strstr(" last ", key)) return "write `xs[length(xs) - 1]`";
     if (isArray && g_builtinMethodRecv[0] && strstr(" push append add push_back pushback extend ", key)) {
@@ -585,6 +590,102 @@ static bool aetherSourceLineHas(AetherParser *p, int line, const char *word) {
     return false;
 }
 
+/* The receiver of `.method` on line `line` as written, `line.split(" ")` in
+ * `line.split(" ").each do |w|`, for a hint whose receiver is not a plain
+ * name. False when it is not found. */
+static bool aetherSourceReceiver(AetherParser *p, int line, const char *method, char *out, size_t n) {
+    const char *src = p->lexer.source, *s = src;
+    if (!s || line < 1 || !method) return false;
+    for (int l = 1; l < line && *s; s++)
+        if (*s == '\n') l++;
+    size_t ml = strlen(method);
+    for (; *s && *s != '\n'; s++) {
+        if (*s != '.' || strncmp(s + 1, method, ml) != 0 || isalnum((unsigned char)s[1 + ml]) || s[1 + ml] == '_')
+            continue;
+        const char *re = s, *rs = s;
+        int depth = 0;
+        while (rs > src) {
+            char c = rs[-1];
+            if (c == '\n') break;
+            if (c == ')' || c == ']') depth++;
+            else if (c == '(' || c == '[') { if (depth == 0) break; depth--; }
+            else if (c == '"' && depth > 0) { rs--; while (rs > src && rs[-1] != '"' && rs[-1] != '\n') rs--; }
+            else if (depth == 0 && !(isalnum((unsigned char)c) || c == '_' || c == '.')) break;
+            rs--;
+        }
+        if (depth != 0 || re - rs <= 0 || (size_t)(re - rs) >= n) return false;
+        snprintf(out, n, "%.*s", (int)(re - rs), rs);
+        return true;
+    }
+    return false;
+}
+
+/* The argument of `.method(ARG)` on line `line` when it is short and plain:
+ * `3`, `n`, `k + 1`. */
+static bool aetherSourceCallArg(AetherParser *p, int line, const char *method, char *out, size_t n) {
+    const char *s = p->lexer.source;
+    if (!s || line < 1 || !method) return false;
+    for (int l = 1; l < line && *s; s++)
+        if (*s == '\n') l++;
+    size_t ml = strlen(method);
+    for (; *s && *s != '\n'; s++) {
+        if (*s != '.' || strncmp(s + 1, method, ml) != 0 || s[1 + ml] != '(') continue;
+        const char *a = s + 2 + ml, *e = a;
+        int depth = 0;
+        for (; *e && *e != '\n'; e++) {
+            if (*e == '"') return false;
+            if (*e == '(') depth++;
+            else if (*e == ')') { if (depth == 0) break; depth--; }
+            else if (*e == ',' && depth == 0) return false;
+        }
+        if (*e != ')') return false;
+        while (a < e && *a == ' ') a++;
+        while (e > a && e[-1] == ' ') e--;
+        if (e - a <= 0 || (size_t)(e - a) >= n || e - a > 30) return false;
+        snprintf(out, n, "%.*s", (int)(e - a), a);
+        return true;
+    }
+    return false;
+}
+
+/* Ruby's block parameters on line `line`, `|line|` or `|w, c|` after `do` or
+ * `{`: their names, `b` empty when there is one. */
+static bool aetherBlockParams(AetherParser *p, int line, char *a, size_t an, char *b, size_t bn) {
+    const char *s = p->lexer.source;
+    if (!s || line < 1) return false;
+    for (int l = 1; l < line && *s; s++)
+        if (*s == '\n') l++;
+    a[0] = b[0] = '\0';
+    for (; *s && *s != '\n'; s++) {
+        if (*s == '"') { for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++; if (*s != '"') return false; continue; }
+        if (*s != '|') continue;
+        const char *q = s - 1;
+        while (q > p->lexer.source && (*q == ' ' || *q == '\t')) q--;
+        if (!(*q == '{' || (q - 1 > p->lexer.source && q[-1] == 'd' && q[0] == 'o' &&
+                            (q - 2 < p->lexer.source || !(isalnum((unsigned char)q[-2]) || q[-2] == '_')))))
+            continue;
+        const char *n0 = s + 1;
+        while (*n0 == ' ') n0++;
+        const char *n1 = n0;
+        while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+        if (n1 == n0 || (size_t)(n1 - n0) >= an) return false;
+        snprintf(a, an, "%.*s", (int)(n1 - n0), n0);
+        while (*n1 == ' ') n1++;
+        if (*n1 == ',') {
+            const char *m0 = n1 + 1;
+            while (*m0 == ' ') m0++;
+            const char *m1 = m0;
+            while (isalnum((unsigned char)*m1) || *m1 == '_') m1++;
+            if (m1 == m0 || (size_t)(m1 - m0) >= bn) return false;
+            snprintf(b, bn, "%.*s", (int)(m1 - m0), m0);
+            n1 = m1;
+            while (*n1 == ' ') n1++;
+        }
+        return *n1 == '|';
+    }
+    return false;
+}
+
 bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char *method,
                               bool isCall, bool knownCallable, const char *callFormHint,
                               int line) {
@@ -610,7 +711,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         snprintf(key, sizeof(key), " %s ", method);
         for (char *k = key; *k; k++) *k = (char)tolower((unsigned char)*k);
         /* Swift's `counts.sorted { $0.value > $1.value }` too. */
-        if (strstr(" entries items entryset tolist aslist sorted sortedby sortedbydescending sortedwith sort ", key)) {
+        if (strstr(" entries items entryset tolist aslist sorted sortedby sortedbydescending sortedwith sort sort_by ", key)) {
             const char *m = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m";
             const char *comma = strchr(recvType, ',');
             char vt[32] = "Int";
@@ -633,6 +734,95 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
      * walk-ahead of a model tester's Swift habits). */
     if (!isCall && strcasecmp(method, "count") == 0 && !aetherTypeNameIsMap(recvType))
         hint = aetherTypeNameIsArray(recvType) ? "write `length(xs)`" : "write `length(s)`";
+    /* Ruby's `top.first(3)` takes three; it was told `xs[0]` (a walk-ahead of
+     * a model tester's habits, Ruby's). */
+    if (isCall && aetherTypeNameIsArray(recvType) &&
+        (strcasecmp(method, "first") == 0 || strcasecmp(method, "last") == 0)) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[16];
+        snprintf(pat, sizeof(pat), ".%s(", method);
+        for (; s && *s && *s != '\n'; s++) {
+            if (strncmp(s, pat, strlen(pat)) != 0) continue;
+            const char *a = s + strlen(pat);
+            while (*a == ' ') a++;
+            if (*a && *a != ')')
+                hint = tolower((unsigned char)method[0]) == 'f'
+                           ? "take the first ones with a slice, `xs[0..min(n, length(xs))]`: a slice's end must not "
+                             "pass the length"
+                           : "take the last ones with a slice, `xs[max(0, length(xs) - n)..length(xs)]`";
+            break;
+        }
+    }
+    /* `top.take(3)`, `sorted_by_desc(es, "count").take(3)`: the slice with the
+     * count written, and a call's list named first (a model tester's round
+     * 534 put `.take(3)` on a call and was told `xs[0..min(n, length(xs))]`). */
+    char sliceBuf[400];
+    if (isCall && aetherTypeNameIsArray(recvType)) {
+        char key[40], arg[40] = "", written[96] = "";
+        snprintf(key, sizeof(key), " %s ", method);
+        for (char *k = key; *k; k++) *k = (char)tolower((unsigned char)*k);
+        int kind = strstr(" take limit prefix first ", key) ? 1
+                   : strstr(" takelast suffix last ", key) ? 2
+                   : strstr(" drop skip dropfirst ", key) ? 3 : 0;
+        if (kind && aetherSourceCallArg(p, line, method, arg, sizeof(arg))) {
+            bool callRecv = aetherSourceReceiver(p, line, method, written, sizeof(written)) && strchr(written, '(');
+            const char *nm = callRecv ? "all" : (g_builtinMethodRecv[0] ? g_builtinMethodRecv : "xs");
+            char slice[200];
+            if (kind == 1) snprintf(slice, sizeof(slice), "%s[0..min(%s, length(%s))]", nm, arg, nm);
+            else if (kind == 2) snprintf(slice, sizeof(slice), "%s[max(0, length(%s) - %s)..length(%s)]", nm, nm, arg, nm);
+            else snprintf(slice, sizeof(slice), "%s[min(%s, length(%s))..length(%s)]", nm, arg, nm, nm);
+            const char *what = kind == 1 ? "take the first ones with a slice" : kind == 2 ? "take the last ones with a slice"
+                                                                                  : "leave out the first ones with a slice";
+            if (callRecv)
+                snprintf(sliceBuf, sizeof(sliceBuf), "%s of the list, named first: `let all = %s;`, then `%s`; a slice's "
+                         "end must not pass the length", what, written, slice);
+            else
+                snprintf(sliceBuf, sizeof(sliceBuf), "%s, `%s`: a slice's end must not pass the length", what, slice);
+            hint = sliceBuf;
+        }
+    }
+    /* Ruby's blocks, `lines.each do |line|` and `counts.each { |w, c| ... }`:
+     * the loop in the block's own names (a walk-ahead of a model tester's
+     * habits, Ruby's). */
+    char blockBuf[320];
+    {
+        char a[40], b[40], key[40], written[96];
+        const char *r = g_builtinMethodRecv;
+        /* A receiver that is not a plain name came as a placeholder, `xs`. */
+        if (r[0] && !strchr(r, '.') && aetherSourceReceiver(p, line, method, written, sizeof(written)) &&
+            strcmp(written, r) != 0 && strlen(written) < 60)
+            r = written;
+        snprintf(key, sizeof(key), " %s ", method);
+        for (char *k = key; *k; k++) *k = (char)tolower((unsigned char)*k);
+        if (r[0] && strlen(r) < 60 && aetherBlockParams(p, line, a, sizeof(a), b, sizeof(b))) {
+            bool isMap = aetherTypeNameIsMap(recvType), isArr = aetherTypeNameIsArray(recvType);
+            if (isMap && strstr(" each each_pair ", key)) {
+                if (b[0])
+                    snprintf(blockBuf, sizeof(blockBuf), "loop over the keys: `loop %s in %s { let %s = %s[%s]; ... }`",
+                             a, r, b, r, a);
+                else
+                    snprintf(blockBuf, sizeof(blockBuf), "loop over the keys: `loop %s in %s { ... %s[%s] ... }`", a, r, r, a);
+                hint = blockBuf;
+            } else if (isArr && strstr(" each ", key) && b[0] &&
+                       aetherRecordLoopHintFor(recvType, r, a, b, blockBuf, sizeof(blockBuf))) {
+                size_t bl = strlen(blockBuf);
+                if (bl && blockBuf[bl - 1] == '.') blockBuf[bl - 1] = '\0';
+                hint = blockBuf;
+            } else if (isArr && strstr(" each_with_index ", key) && b[0]) {
+                snprintf(blockBuf, sizeof(blockBuf), "there are no closures: write `loop %s in 0..length(%s) { let %s = %s[%s]; ... }`",
+                         b, r, a, r, b);
+                hint = blockBuf;
+            } else if (isArr && !b[0] && strstr(" each map filter select reject collect foreach ", key)) {
+                snprintf(blockBuf, sizeof(blockBuf), "there are no closures: write `loop %s in %s { ... }`", a, r);
+                hint = blockBuf;
+            } else if (strcmp(recvType, "Int") == 0 && !b[0] && strstr(" times ", key)) {
+                snprintf(blockBuf, sizeof(blockBuf), "write `loop %s in 0..%s { ... }`", a, r);
+                hint = blockBuf;
+            }
+        }
+    }
     if (!hint && isCall && callFormHint) hint = callFormHint;
     if (!hint && isCall && knownCallable) return false; /* UFCS: f(recv, args) */
     if (!hint && isCall)
@@ -643,7 +833,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     aetherDiagf("[SCOPE-001] Aether method error: %s has no %s '%s'.\n", recvType,
                 isCall ? "method" : "field", method);
     char withRecv[480];
-    aetherDiagf("hint: %s.\n", hint == sortBuf ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
+    aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf
+                                    ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     aetherReportGuideHelp("SCOPE-001");
     p->hadError = true;
     return true;

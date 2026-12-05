@@ -1,2 +1,2 @@
 [SCOPE-001]
-take the first ones with a slice, `xs[0..min(n, length(xs))]`
+take the first ones with a slice, `xs[0..min(2, length(xs))]`

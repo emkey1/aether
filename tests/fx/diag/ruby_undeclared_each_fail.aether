@@ -1,0 +1,6 @@
+fn main() -> Void {
+    lines = ["a b", "c"]
+    lines.each do |line|
+        fx { println(line); }
+    end
+}

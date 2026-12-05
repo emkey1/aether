@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 1};
+    counts.each do |w, c|
+        fx { println(w, c); }
+    }
+}

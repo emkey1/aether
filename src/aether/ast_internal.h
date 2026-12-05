@@ -411,6 +411,9 @@ AST *aetherHoistCallReceivers(AetherParser *p, AST *node);
 AST *aetherBindCallRecord(AetherParser *p, AST *node, int line);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);
+bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n);
+bool aetherRecordLoopHintFor(const char *collType, const char *coll, const char *first, const char *second,
+                             char *buf, size_t n);
 char *aetherSliceBaseMissingFieldOwner(AetherParser *p, AST *base);
 bool aetherIsEnclosingTypeField(AetherParser *p, const char *name);
 bool aetherTypeNameIsArray(const char *name);

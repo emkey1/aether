@@ -1,0 +1,6 @@
+fn main() -> Void {
+    xs = ["a", "b"]
+    loop x in xs {
+        fx { println(x); }
+    }
+}

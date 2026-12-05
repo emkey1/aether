@@ -1,0 +1,4 @@
+type Point { x: Int; y: Int; }
+fn main() -> Void {
+    let q = Point.new(1, 2)
+}

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let lines: Text[] = ["a"];
+    lines << "b"
+}

@@ -1,0 +1,3 @@
+[SCOPE-001]
+`let all = sorted(xs);`
+`all[0..min(2, length(all))]`

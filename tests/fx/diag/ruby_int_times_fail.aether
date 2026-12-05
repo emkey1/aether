@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let n: Int = 3;
+    n.times do |i|
+        fx { println(i); }
+    }
+}

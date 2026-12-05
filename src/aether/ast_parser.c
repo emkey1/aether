@@ -5517,6 +5517,13 @@ static AST *parsePrimary(AetherParser *p) {
             snprintf(hint, sizeof(hint),
                      "call it directly, `%s(...)`, with its arguments; to choose between "
                      "functions, branch with `if` and call each one.", tok->value);
+            /* Ruby's and Python's `main` on the last line (a walk-ahead of a
+             * model tester's habits, Ruby's). */
+            if (strcmp(tok->value, "main") == 0 && p->functionDepth == 0)
+                snprintf(hint, sizeof(hint), "leave this line out: the program runs `main` by itself.");
+            else if (strcmp(tok->value, "main") == 0)
+                snprintf(hint, sizeof(hint), "a call has parentheses, `main()`; a `main` on the last line is left "
+                         "out, since the program runs `main` by itself.");
             reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "nested-fn", detail, hint);
             p->hadError = true;
             freeToken(tok);
@@ -8128,6 +8135,21 @@ static void aetherListTypeFromItems(AetherParser *p, const char *val, char *ty, 
     if (!p || !p->bindings || !val || val[0] != '[') return;
     const char *a = val + 1;
     while (*a == ' ') a++;
+    /* A literal first item: `["a", "b"]` is Text[], `[1, 2]` Int[] (a
+     * walk-ahead of a model tester's habits, Ruby's: `xs = ["a"]` with no
+     * `let` was told `Int[]`). */
+    if (*a == '"') { snprintf(ty, tn, "Text[]"); return; }
+    if (isdigit((unsigned char)*a) || (*a == '-' && isdigit((unsigned char)a[1]))) {
+        const char *d = a + 1;
+        while (isdigit((unsigned char)*d)) d++;
+        snprintf(ty, tn, *d == '.' && isdigit((unsigned char)d[1]) ? "Real[]" : "Int[]");
+        return;
+    }
+    if ((strncmp(a, "true", 4) == 0 || strncmp(a, "false", 5) == 0) &&
+        !isalnum((unsigned char)a[*a == 't' ? 4 : 5]) && a[*a == 't' ? 4 : 5] != '_') {
+        snprintf(ty, tn, "Bool[]");
+        return;
+    }
     const char *e = a;
     while (isalnum((unsigned char)*e) || *e == '_') e++;
     const char *after = e;
@@ -8169,6 +8191,12 @@ static bool aetherKotlinDeclHint(AetherParser *p, const char *s, char *hint, siz
     if (vl <= 0) return false;
     char val[200], vty[96];
     aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
+    /* `val top = counts.entries.sortedByDescending { it.value }.take(3)`: a
+     * closure is not Aether, and the hint wrote it back as if it were (a model
+     * tester's round 532). */
+    if (strstr(val, "{ it") || strstr(val, "{it") || strstr(val, "->") || strstr(val, "$0") ||
+        strstr(val, "{ |") || strstr(val, "{|"))
+        snprintf(val, sizeof(val), "...");
     const char *useTy = ty[0] ? ty : vty;
     char guess[72] = "";
     if (!useTy[0] && val[0] == '[') {
@@ -8577,6 +8605,13 @@ static bool aetherRecordLoopHint(const char *collType, const char *coll, const c
                  coll, firstLen, first, ftypes[0], fields[0], second, ftypes[1], fields[1]);
     releaseTransientTypeNode(rec);
     return ok;
+}
+
+/* The same for other files' hints (ast_checks.c, Ruby's `top.each do |w, c|`). */
+bool aetherRecordLoopHintFor(const char *collType, const char *coll, const char *first, const char *second,
+                             char *buf, size_t n) {
+    if (!collType || !coll || !first || !second || !*second) return false;
+    return aetherRecordLoopHint(collType, coll, first, (int)strlen(first), second, buf, n);
 }
 
 bool aetherReportLoopHeader(AetherParser *p, const char *at) {
@@ -9188,6 +9223,33 @@ static const char *aetherSourceLine(const char *src, int line) {
     return *src ? src : NULL;
 }
 
+/* `lines = [...]` with no `let`, then `loop line in lines { ... }`: the loop's
+ * "identifier 'lines' not in scope." said nothing of the line that set it (a
+ * walk-ahead of a model tester's habits, Ruby's). The hint names that line
+ * and writes its declaration. */
+bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n) {
+    if (!p || !name || !*name || line < 2) return false;
+    size_t nl = strlen(name);
+    for (int l = line - 1; l >= 1 && l >= line - 200; l--) {
+        const char *ls = aetherSourceLine(p->lexer.source, l);
+        if (!ls) continue;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        if (strncmp(ls, "fn ", 3) == 0) break;
+        if (strncmp(ls, name, nl) != 0 || isalnum((unsigned char)ls[nl]) || ls[nl] == '_') continue;
+        const char *e = ls + nl;
+        while (*e == ' ' || *e == '\t') e++;
+        if (*e != '=' || e[1] == '=') continue;
+        char decl[480];
+        if (!aetherKotlinDeclHint(p, ls, decl, sizeof(decl))) return false;
+        const char *c0 = strchr(decl, '`'), *c1 = c0 ? strchr(c0 + 1, '`') : NULL;
+        if (!c1) return false;
+        snprintf(hint, n, "line %d sets `%s` with no `let`, and Aether has no declaration by assignment: "
+                 "declare it there, %.*s.", l, name, (int)(c1 - c0 + 1), c0);
+        return true;
+    }
+    return false;
+}
+
 /* C++'s `cout << "n=" << n << endl;` on the line at `ls`, in Aether's words:
  * `println("n=", n);` ("this expression has no effect" until now, a walk-ahead
  * of a model tester's C++ habits). */
@@ -9608,6 +9670,165 @@ static int aetherRewriteCasts(const char *source, const char *firstAs, char *out
     return casts;
 }
 
+/* The statement's own name, `counts` in `counts = Hash.new(0)` or `let
+ * counts = ...`, from the start of the line holding `at`; `dflt` if none. */
+static void aetherStatementName(AetherParser *p, const char *at, char *name, size_t n, const char *dflt) {
+    const char *ls = at;
+    while (ls > p->lexer.source && ls[-1] != '\n' && ls[-1] != ';' && ls[-1] != '{' && ls[-1] != '}') ls--;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    if (strncmp(ls, "let", 3) == 0 && (ls[3] == ' ' || ls[3] == '\t')) {
+        ls += 3;
+        while (*ls == ' ' || *ls == '\t') ls++;
+    }
+    const char *e = ls;
+    while (isalnum((unsigned char)*e) || *e == '_') e++;
+    const char *after = e;
+    while (*after == ' ' || *after == '\t') after++;
+    if (e > ls && e - ls < 40 && !isdigit((unsigned char)*ls) && (*after == '=' || *after == ':') && after[1] != '=')
+        snprintf(name, n, "%.*s", (int)(e - ls), ls);
+    else
+        snprintf(name, n, "%s", dflt);
+}
+
+/* `|a|` or `|a, b|` on this line after `from`. */
+static bool aetherRubyParams(const char *from, char *a, size_t an, char *b, size_t bn) {
+    a[0] = b[0] = '\0';
+    const char *s = from;
+    while (*s && *s != '\n' && *s != '|') s++;
+    if (*s != '|') return false;
+    s++;
+    while (*s == ' ') s++;
+    const char *e = s;
+    while (isalnum((unsigned char)*e) || *e == '_') e++;
+    if (e == s || (size_t)(e - s) >= an) return false;
+    snprintf(a, an, "%.*s", (int)(e - s), s);
+    while (*e == ' ') e++;
+    if (*e == ',') {
+        const char *m = e + 1;
+        while (*m == ' ') m++;
+        const char *me = m;
+        while (isalnum((unsigned char)*me) || *me == '_') me++;
+        if (me == m || (size_t)(me - m) >= bn) return false;
+        snprintf(b, bn, "%.*s", (int)(me - m), m);
+        e = me;
+        while (*e == ' ') e++;
+    }
+    return *e == '|';
+}
+
+static bool aetherRubyJuxtaposed(AetherParser *p) {
+    if (!p->prevStart || p->prevLength <= 0 || !p->current.start) return false;
+    const char *cur = p->current.start;
+    int curLen = (int)p->current.length;
+    char hint[400];
+    /* `Hash.new(0)`, `Array.new`, `Point.new(1, 2)`. */
+    if (p->prevLength == 1 && p->prevStart[0] == '.' && curLen == 3 && strncmp(cur, "new", 3) == 0) {
+        const char *ce = p->prevStart, *cs = ce;
+        while (cs > p->lexer.source && (isalnum((unsigned char)cs[-1]) || cs[-1] == '_')) cs--;
+        int cl = (int)(ce - cs);
+        if (cl <= 0 || cl >= 40 || !isupper((unsigned char)cs[0])) return false;
+        char cls[40], name[48], detail[96];
+        snprintf(cls, sizeof(cls), "%.*s", cl, cs);
+        snprintf(detail, sizeof(detail), "`%s.new` is not Aether syntax.", cls);
+        if (!strcmp(cls, "Hash") || !strcmp(cls, "HashMap") || !strcmp(cls, "Dictionary") || !strcmp(cls, "Map")) {
+            aetherStatementName(p, cs, name, sizeof(name), "counts");
+            snprintf(hint, sizeof(hint), "a map is `let %s: Map[Text, Int] = {};`, its types written; a missing key "
+                     "has no default, so count with `%s[k] = get(%s, k, 0) + 1;`.", name, name, name);
+        } else if (!strcmp(cls, "Array") || !strcmp(cls, "List") || !strcmp(cls, "Set")) {
+            aetherStatementName(p, cs, name, sizeof(name), "xs");
+            snprintf(hint, sizeof(hint), "a list is `let %s: Int[] = [];`, its item type written.", name);
+        } else {
+            snprintf(hint, sizeof(hint), "a record is made with `new %s { field: value, ... }`, each field named.", cls);
+        }
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
+    /* `3.times do |i|`: a number's method. */
+    if (p->prevStart && isdigit((unsigned char)p->prevStart[0]) && p->current.type == REA_TOKEN_DOT) {
+        const char *m = cur + 1;
+        if (strncmp(m, "times", 5) != 0 || isalnum((unsigned char)m[5]) || m[5] == '_') return false;
+        char a[40], b[40], detail[96];
+        if (!aetherRubyParams(m + 5, a, sizeof(a), b, sizeof(b))) snprintf(a, sizeof(a), "i");
+        snprintf(detail, sizeof(detail), "`%.*s.times` is not Aether syntax.", p->prevLength < 20 ? p->prevLength : 20,
+                 p->prevStart);
+        snprintf(hint, sizeof(hint), "write `loop %s in 0..%.*s { ... }`, its block closed with `}`.", a,
+                 p->prevLength < 20 ? p->prevLength : 20, p->prevStart);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
+    /* `lines.each do |line|`: the loop in the block's own names. */
+    if (curLen == 2 && strncmp(cur, "do", 2) == 0 && p->current.line == p->prevLine &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
+        char meth[40], a[40], b[40], recv[96];
+        if (p->prevLength >= (int)sizeof(meth)) return false;
+        snprintf(meth, sizeof(meth), "%.*s", p->prevLength, p->prevStart);
+        bool hasParams = aetherRubyParams(cur + 2, a, sizeof(a), b, sizeof(b));
+        recv[0] = '\0';
+        const char *dot = p->prevStart;
+        if (dot > p->lexer.source && dot[-1] == '.') {
+            const char *re = dot - 1, *rs = re;
+            int depth = 0;
+            while (rs > p->lexer.source) {
+                char c = rs[-1];
+                if (c == '\n') break;
+                if (c == ')' || c == ']') depth++;
+                else if (c == '(' || c == '[') { if (depth == 0) break; depth--; }
+                else if (c == '"' && depth > 0) { rs--; while (rs > p->lexer.source && rs[-1] != '"' && rs[-1] != '\n') rs--; }
+                else if (depth == 0 && !(isalnum((unsigned char)c) || c == '_' || c == '.')) break;
+                rs--;
+            }
+            if (re - rs > 0 && re - rs < (long)sizeof(recv)) snprintf(recv, sizeof(recv), "%.*s", (int)(re - rs), rs);
+        }
+        if (!recv[0]) snprintf(recv, sizeof(recv), "xs");
+        if (!hasParams) snprintf(a, sizeof(a), "x");
+        /* The receiver's own type: `top = all[...]` with no `let` is named
+         * first, and a list of records is read by its fields (the walk-ahead
+         * told `top.each do |w, c|` "for a map" when `top` had no `let`). */
+        bool plain = recv[0] && !isdigit((unsigned char)recv[0]);
+        for (const char *c = recv; plain && *c; c++)
+            if (!isalnum((unsigned char)*c) && *c != '_') plain = false;
+        const char *rt = plain ? bindingTableGet(p->bindings, recv, strlen(recv)) : NULL;
+        if (plain && !rt && !aetherAstIsTopLevelUserFunction(recv)) {
+            char undecl[640], det[96];
+            if (aetherUndeclaredAssignHint(p, recv, p->current.line, undecl, sizeof(undecl))) {
+                snprintf(det, sizeof(det), "identifier '%s' not in scope.", recv);
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "scope", det, undecl);
+                p->hadError = true;
+                return true;
+            }
+        }
+        char recHint[320];
+        if (rt && b[0] && aetherTypeNameIsArray(rt) && !strcmp(meth, "each") &&
+            aetherRecordLoopHint(rt, recv, a, (int)strlen(a), b, recHint, sizeof(recHint))) {
+            size_t rl = strlen(recHint);
+            if (rl && recHint[rl - 1] == '.') recHint[rl - 1] = '\0';
+            snprintf(hint, sizeof(hint), "%s, its block closed with `}`.", recHint);
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `do |...|` block is not Aether syntax.", hint);
+            p->hadError = true;
+            return true;
+        }
+        if (!strcmp(meth, "each_with_index") && b[0])
+            snprintf(hint, sizeof(hint), "write `loop %s in 0..length(%s) { let %s = %s[%s]; ... }`, its block closed "
+                     "with `}`.", b, recv, a, recv, b);
+        else if ((!strcmp(meth, "each") || !strcmp(meth, "each_pair")) && b[0] && (!rt || aetherTypeNameIsMap(rt)))
+            snprintf(hint, sizeof(hint), "%sloop over the keys: `loop %s in %s { let %s = %s[%s]; ... }`, its "
+                     "block closed with `}`.", rt ? "" : "for a map, ", a, recv, b, recv, a);
+        else if (!strcmp(meth, "times"))
+            snprintf(hint, sizeof(hint), "write `loop %s in 0..%s { ... }`, its block closed with `}`.", a, recv);
+        else if (!strcmp(meth, "each"))
+            snprintf(hint, sizeof(hint), "write `loop %s in %s { ... }`, its block closed with `}`.", a, recv);
+        else
+            snprintf(hint, sizeof(hint), "there are no closures: write `loop %s in %s { ... }`, its block closed "
+                     "with `}`.", a, recv);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `do |...|` block is not Aether syntax.", hint);
+        p->hadError = true;
+        return true;
+    }
+    return false;
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -9761,6 +9982,8 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             {"await", "work at the same time is written `par { a(); b(); }`, which waits for all of it."},
             {"with", "read a whole file with `read_file(path)`, and write one with `write_file(path, text)`."},
             {"echo", "print with `println(...)` inside `fx { ... }`."},
+            /* Ruby's `puts x` (a walk-ahead of a model tester's habits, Ruby's). */
+            {"puts", "print a line with `println(...)` inside `fx { ... }`: `puts x` is `println(x);`."},
             {"println", "a call has parentheses: `println(n)`."},
             {"print", "a call has parentheses: `print(n)`."},
         };
@@ -9770,7 +9993,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         for (size_t i = 0; *word && i < sizeof(kWords) / sizeof(kWords[0]); i++) {
             if (strcmp(surface ? surface : word, kWords[i].word) != 0) continue;
             char detail[80];
-            snprintf(detail, sizeof(detail), i < 6 ? "'%s' is not Aether syntax." : "'%s' is called without parentheses.",
+            snprintf(detail, sizeof(detail), i < 7 ? "'%s' is not Aether syntax." : "'%s' is called without parentheses.",
                      kWords[i].word);
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, kWords[i].hint);
             p->hadError = true;
@@ -10054,6 +10277,10 @@ notIncrement:
             return true;
         }
     }
+    /* Ruby's habits, each "missing operator or `=` between ..." until now (a
+     * walk-ahead of a model tester's habits, Ruby's): `Hash.new(0)`,
+     * `lines.each do |line|`, `3.times do |i|`. */
+    if (aetherRubyJuxtaposed(p)) return true;
     /* Go's habits, each "missing operator or `=` between ..." until now (a
      * model tester's Go series, checked ahead of round 455). */
     {
@@ -10153,6 +10380,28 @@ notIncrement:
     return true;
 }
 
+/* Ruby's `lines << "d"` on the line at `ls`: `lines = lines + ["d"];`. */
+static bool aetherShovelHint(const char *ls, char *hint, size_t n) {
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *n0 = ls;
+    while (isalnum((unsigned char)*ls) || *ls == '_') ls++;
+    int nl = (int)(ls - n0);
+    if (nl <= 0 || nl >= 40 || isdigit((unsigned char)*n0)) return false;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    if (ls[0] != '<' || ls[1] != '<' || ls[2] == '=') return false;
+    const char *v = ls + 2;
+    while (*v == ' ' || *v == '\t') v++;
+    const char *e = v;
+    while (*e && *e != '\n' && *e != ';') {
+        if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') return false; }
+        e++;
+    }
+    while (e > v && (e[-1] == ' ' || e[-1] == '\t')) e--;
+    if (e - v <= 0 || e - v > 100) return false;
+    snprintf(hint, n, "append with `%.*s = %.*s + [%.*s];`.", nl, n0, nl, n0, (int)(e - v), v);
+    return true;
+}
+
 /* An expression whose only effect is its value: discarding it is a mistake. */
 static bool aetherIsDiscardableValue(const AST *e) {
     if (!e) return false;
@@ -10185,6 +10434,14 @@ static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line
         if (ls && (aetherCoutHint(ls, cdetail, sizeof(cdetail), chint, sizeof(chint)) ||
                    aetherCinHint(p, ls, cdetail, sizeof(cdetail), chint, sizeof(chint))))
             reportAetherAstErrorWithCode(line, "SYN-001", cdetail, chint);
+        /* Ruby's `end` and `lines << "d"` (a walk-ahead of a model tester's
+         * habits, Ruby's). */
+        else if (expr->type == AST_VARIABLE && expr->token && expr->token->value &&
+                 strcmp(expr->token->value, "end") == 0)
+            reportAetherAstErrorWithCode(line, "SYN-001", "`end` is not Aether syntax.",
+                                         "a block ends with `}`, as it begins with `{`.");
+        else if (ls && aetherShovelHint(ls, chint, sizeof(chint)))
+            reportAetherAstErrorWithCode(line, "SYN-001", "`<<` does not append in Aether.", chint);
         else
             reportAetherAstErrorWithCode(line, "SYN-001", "this expression has no effect.",
                 "assign it (`x = ...;`), print it inside fx, or delete it.");

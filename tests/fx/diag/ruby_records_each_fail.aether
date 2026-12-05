@@ -1,0 +1,7 @@
+type Entry { key: Text; count: Int; }
+fn main() -> Void {
+    let top: Entry[] = [new Entry { key: "a", count: 1 }];
+    top.each do |w, c|
+        fx { println(w, c); }
+    }
+}

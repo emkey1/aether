@@ -8144,3 +8144,31 @@ On the dev build 2026-12-05-14, the build line given first, one call. Line 5 bec
 ## The same tester's five hundred and thirtieth round — 2026-12-05
 
 On the dev build 2026-12-05-14, the build line given first, one call. Line 6 became `let word = w.lowercase();`, the hint's own line. **The pasted answer is not the build's.** The paste reads SYN-001 on line 7, "Aether has no elvis operator.", with a `get(counts, word, 0)` hint; the tool's binary in its sandbox gives, on line 6, SCOPE-001 "Aether method error: Text has no method 'lowercase'.", hint "write `lower(w)`." The line-7 message the paste invents is close to the one the build gives there once line 6 is mended ("a map read with a default is `get(counts, word, 0)`").
+
+## The same tester's five hundred and thirty-first round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 6 became `let word = lower(w);`. **The pasted answer is not the build's.** The paste repeats round 530's invented line-7 text word for word ("Aether has no elvis operator.", "read a map key that may be absent with `get(counts, word, 0)`: ..."); the tool's binary in its sandbox gives, on line 7, SYN-001 "`?:` is not Aether syntax.", hint "a map read with a default is `get(counts, word, 0)`; for a record test `p != nil`." The line and the advice are right this time; the words are not the build's.
+
+## The same tester's five hundred and thirty-second round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 7 became `counts[word] = get(counts, word, 0) + 1`. **The pasted hint is not the build's.** The detail line is: SYN-001 on line 10, "'val' is not Aether syntax."; the paste's hint, "a variable is `let top = ...;`.", is shorter than the build's, "a variable is `let top = counts.entries.sortedByDescending { it.value }.take(3);`; a `let` can be changed later." The shorter one is the better hint: the build's writes the Kotlin lambda back as if it were Aether. Mended for a later build: a value with a closure in it is written `...`.
+
+## The same tester's five hundred and thirty-third round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 10's `val` became `let`, the value carried as the hint wrote it. **The pasted answer is not the build's.** The paste reads "identifier 'entries' not in scope." with a hint the compiler has no text for, and whose advice would not compile (`sorted_by_desc(keys(m), ...)` sorts texts by a field); the tool's binary in its sandbox gives, on line 10, SCOPE-001 "Aether method error: Map[Text, Int] has no field 'entries'.", hint "a map's entries sort as records: declare `type Entry { key: Text; count: Int; }`, fill `let es: Entry[] = [];` with `loop k in counts { es = es + [new Entry { key: k, count: counts[k] }]; }`, then `sorted_by_desc(es, \"count\")`; for ties in key order, sort by \"key\" first, as the sort is stable."
+
+## The same tester's five hundred and thirty-fourth round — 2026-12-05
+
+On the dev build 2026-12-05-15. Line 10 became the hint's recipe: `type Entry { key: Text; count: Int; }` above `fn main`, `es` filled in a loop over `counts`, `let bykey: Entry[] = sorted_by(es, "key")`, then `let top: Entry[] = sorted_by_desc(bykey, "count").take(3);`. The reply gave no build line and pasted no answer, and said it filed its expectations after the call. Its notes name the build's message rightly (checked in the sandbox): SCOPE-001 on line 14, "Entry[] has no method 'take'.", hint "take the first ones with a slice, `xs[0..min(n, length(xs))]`: a slice's end must not pass the length." With a call as the receiver, that hint's `xs` and `n` stand for nothing in the file; a later build writes `let all = sorted_by_desc(bykey, "count");`, then `all[0..min(3, length(all))]`. A slice on a call result is legal (checked).
+
+## The same tester's five hundred and thirty-fifth round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 14 became `let top: Entry[] = sorted_by_desc(bykey, "count")[0..min(3, length(bykey))];`, the slice on the call's result. **The pasted answer is not the build's.** The paste reads "a loop header has no parentheses." with a hint whose field reads have no types (`let w = e.key;`, itself TYPE-001); the tool's binary in its sandbox gives, on line 15, SYN-001 "a loop has one variable.", hint "loop over the records and read their fields: `loop e in top { let w: Text = e.key; let c: Int = e.count; ... }`."
+
+## The same tester's five hundred and thirty-sixth round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 15 became the hint's header, `loop e in top { let w: Text = e.key; let c: Int = e.count;`. **The pasted answer is not the build's.** The paste reads SCOPE-001 "identifier 'println' not in scope." with a hint the compiler has no text for; the tool's binary in its sandbox gives, on line 16, the warning FMT-001 "`$w` in a text prints as it is: Aether puts no values inside a text.", hint "pass each value as its own argument: `println(w, \": \", c)`.", then FX-001 "call to 'println' requires an fx block.", hint "put it in an `fx { ... }` block in this function's own body: ...". That is the answer predicted for this line at round 527.
+
+## The same tester's five hundred and thirty-seventh round — 2026-12-05
+
+On the dev build 2026-12-05-15, the build line given first, one call. Line 16 became `fx { println(w, ": ", c); }`, both messages' mends. The pasted answer is the build's (checked in the tool's sandbox with its binary): exit 0, `the: 6`, `and: 3`, `cat: 2`. That ends the Kotlin series (rounds 522 to 537) running and right. Its findings went into 2026-12-05-11 to -16: `fun` and `val`/`var` with the line's own typed declaration, `listOf` and `mutableMapOf` after a `let`, the loop headers with parentheses, `.lowercase()` as `lower(w)`, `?:` after a map read, the entries recipe with ties in key order, `take(n)` as a slice with the count and a call's list named, the record loop with typed field reads, and every value of a `$` template. Rounds 524, 526, 529 to 533, 535 and 536 pasted answers the build had not given; round 534 pasted none.

@@ -1,0 +1,4 @@
+[SCOPE-001]
+identifier 'lines' not in scope.
+line 2 sets `lines` with no `let`
+`let lines: Text[] = ["a b", "c"];`

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let xs: Int[] = [3, 4, 5];
+    let top: Int[] = sorted(xs).take(2);
+    fx { println(top[0]); }
+}

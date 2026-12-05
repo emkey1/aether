@@ -1,0 +1,3 @@
+[SYN-001]
+`Array.new` is not Aether syntax.
+`let xs: Int[] = [];`

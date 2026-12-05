@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 1, "b": 2};
+    let top = counts.sort_by { |w, c| -c }
+}

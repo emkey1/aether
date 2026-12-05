@@ -1,0 +1,2 @@
+[SCOPE-001]
+`loop i in 0..length(lines) { let line = lines[i]; ... }`

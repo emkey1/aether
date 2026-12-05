@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let w: Text = "the";
+    let c: Int = 6;
+    fx { println("#{w}: #{c}"); }
+}

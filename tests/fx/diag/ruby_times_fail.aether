@@ -1,0 +1,5 @@
+fn main() -> Void {
+    3.times do |i|
+        fx { println(i); }
+    }
+}

@@ -1,0 +1,4 @@
+[SYN-001]
+`Hash.new` is not Aether syntax.
+`let counts: Map[Text, Int] = {};`
+`counts[k] = get(counts, k, 0) + 1;`

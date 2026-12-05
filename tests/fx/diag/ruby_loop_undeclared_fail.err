@@ -1,0 +1,3 @@
+[SCOPE-001]
+line 2 sets `xs` with no `let`
+`let xs: Text[] = ["a", "b"];`

@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let line: Text = "a b";
+    line.split(" ").each do |w|
+        fx { println(w); }
+    }
+}
