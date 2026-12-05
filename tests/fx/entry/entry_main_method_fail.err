@@ -1,0 +1,3 @@
+[ENTRY-001]
+nothing to run: no `fn main` and no top-level statements.
+`Main` is a method of `Program`, and the entry point is never a method: leave out `type Program {` and its closing `}`, and write `fn main() -> Void { ... }` at the top level.

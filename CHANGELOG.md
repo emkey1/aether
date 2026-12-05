@@ -15,6 +15,55 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-27
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+C# habits named (walk-aheads of a model tester's C# series, rounds 578 and on; its file, and a second one written
+ahead of it, reach the right output on this build by following each message):
+
+- `class Program` with its `{` on the next line, holding `static void Main()`, was told the record form; it is told
+  to leave out `class Program {` and its closing `}`, as Java's `public class Main {` was
+  (`csharp_class_program_fail`). Once `class` became `type`, `static void Main()` inside it was told the method
+  form, `fn Main() -> Void { ... }`, and the file then ended at ENTRY-001 "nothing to run" with the hint to add
+  `fn main`; both now say the entry point is a top-level `fn main() -> Void { ... }`, never a method, and to leave
+  out `type Program {` and its closing `}` (`csharp_main_in_type_fail`, `entry_main_method_fail`).
+- `var lines = new List<string> { "a", "b" };`, `var xs = new int[] { 3, 1, 2 };`,
+  `var values = new Dictionary<string, double>();` and `var parts = line.Split(',');` were told
+  `let lines = new List<string> ...;`, the value as written; they are told `let lines: Text[] = ["a", "b"];`,
+  `let xs: Int[] = [3, 1, 2];`, `let values: Map[Text, Real] = {};` and `let parts: Text[] = line.split(",");`
+  (`csharp_var_new_list_fail`, `csharp_var_new_array_fail`, `csharp_var_new_dictionary_fail`,
+  `csharp_var_split_char_fail`). `double price = double.Parse(parts[2]);` is told
+  `let price: Real = parse_float(parts[2]);`, and `int.Parse`, `Integer.parseInt`, `Convert.ToInt32` and
+  `Convert.ToDouble` the same way (`csharp_double_parse_decl_fail`).
+- A `var` whose value is longer than 80 characters and has no Aether form was written back cut at 80, inside a text
+  when one fell there (`let lines = new List<string> { ..., "thing;`, a model tester's round 581); the value is
+  written `...`, a list's type kept (`let names: Text[] = ...;`) (`var_long_value_fail`, `var_long_list_fail`).
+- `foreach (var line in lines)` was told `loop item in items { ... }`; it is told `loop line in lines { ... }`,
+  with no parentheses and no type on the loop variable (`csharp_foreach_fail`). Over LINQ's
+  `values.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key)` on a map it is told the entries recipe: a
+  `type Entry { key: Text; value: Real; }`, the loop that fills it, and
+  `sorted_by_desc(sorted_by(es, "key"), "value")` (`csharp_linq_orderby_fail`).
+- `int.TryParse(parts[1], out int qty)` was told `let (n, ok) = try_parse_int(t);`, then a second error for the
+  `int`; it is one error, told `let (qty, ok) = try_parse_int(parts[1]);` before the line (`try_parse_float` for
+  `double.TryParse`). When a test before it on the line guards the index,
+  `if (parts.Length != 3 || !int.TryParse(parts[1], out int qty))`, the message says to give that test an `if` of
+  its own first (`csharp_out_arg_fail` updated, `csharp_out_arg_double_fail`, `csharp_out_arg_guarded_fail`).
+- `Console.WriteLine($"{kv.Key}: {kv.Value:F2}");` was told `println("n = ", n)`; it is told the line's own call,
+  `fx { println(kv.Key, ": ", format_float(kv.Value, 2)); }`, with `print` for `Console.Write`, `{x:F2}` as
+  `format_float(x, 2)` and `values.Values.Sum()` as `sum(values(values))`. A `$"..."` that is not printed is told
+  to pass the values to `println`, or to join texts with `+` (`csharp_interp_writeline_fail`,
+  `csharp_interp_sum_chain_fail`, `csharp_interp_in_fx_fail`, `csharp_interp_let_fail`).
+- `parts.Length` was "identifier 'Length' not in scope.", told `length(...)`; it is told `length(parts)`, as
+  `parts.Count` is (`csharp_length_fail`). `values.ContainsKey(parts[0])` was told `has(values, k)`; it is told
+  `has(values, parts[0])`, the call's own argument (`csharp_containskey_fail`).
+
+Also: a message that writes back a line holding `has_toon()` or `has_ai()` wrote the call the compiler makes of it,
+`if hasextbuiltin("yyjson", "YyjsonRead") {`; it writes the program's own (`if_no_brace_has_toon_fail`; found by
+the diagnostics census, `tests/diag_census/2026-12-05-27.md`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-26`.
+
 ## 2026-12-05-26
 
 The front end, on `1.11-dev`; not a release. Two forms that were errors (D118), destructure names checked as a

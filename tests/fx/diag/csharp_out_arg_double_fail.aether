@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let parts: Text[] = "a,2.5".split(",");
+    if (!double.TryParse(parts[1], out double price)) {
+        fx { println("skip"); }
+    }
+}

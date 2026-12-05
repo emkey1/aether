@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var values = new Dictionary<string, double>();
+    fx { println(length(values)); }
+}

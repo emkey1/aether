@@ -1,4 +1,4 @@
 Text has no method 'contains'
-contains(s, x)
+contains(s, ",")
 !L3:
 !Runtime

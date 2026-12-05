@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let parts: Text[] = "a,x".split(",");
+    if (length(parts) != 3 || !int.TryParse(parts[1], out int qty)) {
+        fx { println("skip"); }
+    }
+}

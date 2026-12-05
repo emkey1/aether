@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let values: Map[Text, Int] = {};
+    let parts: Text[] = "a,1".split(",");
+    if (values.ContainsKey(parts[0])) { fx { println("has"); } }
+}

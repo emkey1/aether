@@ -399,7 +399,7 @@
    "decided": "D56",
    "status": "holds",
    "note": "W6-05: was a run-time Undefined global variable; s.toUpper() printed the first letter",
-   "hint": "contains(s, x)"
+   "hint": "contains(s, \"b\")"
   },
   {
    "id": "new_sized_array",

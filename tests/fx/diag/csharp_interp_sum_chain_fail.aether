@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let values: Map[Text, Real] = {"a": 1.5};
+    let skipped: Int = 1;
+    Console.WriteLine($"total {values.Values.Sum():F2} skipped {skipped}");
+}

@@ -1,0 +1,3 @@
+[SYN-001]
+'var' is not Aether syntax.
+`let lines: Text[] = ["a,1", "b,2"];`

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let name: Text = "a";
+    let v: Real = 2.5;
+    Console.WriteLine($"{name}: {v:F2}");
+}

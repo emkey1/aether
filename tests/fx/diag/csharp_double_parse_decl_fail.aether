@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let parts: Text[] = "a,2.5".split(",");
+    double price = double.Parse(parts[1]);
+    fx { println(price); }
+}

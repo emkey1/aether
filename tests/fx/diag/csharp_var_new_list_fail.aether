@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var lines = new List<string> { "a,1", "b,2" };
+    fx { println(length(lines)); }
+}

@@ -1,0 +1,6 @@
+[SYN-001]
+'foreach' is not Aether syntax.
+Aether has no LINQ or lambdas
+`type Entry { key: Text; value: Real; }`
+`loop k in values { es = es + [new Entry { key: k, value: values[k] }]; }`
+`loop kv in sorted_by_desc(sorted_by(es, "key"), "value") { ... }`

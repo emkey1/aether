@@ -7204,8 +7204,16 @@ void aetherPerformSemanticAnalysis(AST *root) {
     aetherTypedPass(root);
 }
 
+void aetherAsWrittenInPlace(char *buf); /* ast_parser.c */
+
 void aetherSemanticReportCoded(const char *code, const char *kind, int line,
                                const char *detail, int isError) {
+    char asWritten[2048];
+    if (detail && strstr(detail, "hasextbuiltin(") && strlen(detail) < sizeof(asWritten)) {
+        snprintf(asWritten, sizeof(asWritten), "%s", detail);
+        aetherAsWrittenInPlace(asWritten);
+        detail = asWritten;
+    }
     if (isError) reportAetherErrorCoded(code, kind, line, detail);
     else reportAetherWarningCoded(code, kind, line, detail);
 }

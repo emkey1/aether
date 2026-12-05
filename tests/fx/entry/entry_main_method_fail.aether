@@ -1,0 +1,5 @@
+type Program {
+    fn Main() -> Void {
+        fx { println("hi"); }
+    }
+}

@@ -1,0 +1,2 @@
+[SYN-001]
+`fx { println("total ", format_float(sum(values(values)), 2), " skipped ", skipped); }`

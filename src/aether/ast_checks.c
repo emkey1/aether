@@ -857,6 +857,12 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
      * walk-ahead of a model tester's Swift habits). */
     if (!isCall && strcasecmp(method, "count") == 0 && !aetherTypeNameIsMap(recvType))
         hint = aetherTypeNameIsArray(recvType) ? "write `length(xs)`" : "write `length(s)`";
+    /* C#'s `parts.Length`: the lower-case `.length` is allowed, this one was
+     * "identifier 'Length' not in scope" (a walk-ahead of a model tester's C#
+     * habits). */
+    if (!isCall && strcmp(method, "Length") == 0 && !aetherTypeNameIsMap(recvType) &&
+        (aetherTypeNameIsArray(recvType) || strcmp(recvType, "Text") == 0))
+        hint = aetherTypeNameIsArray(recvType) ? "write `length(xs)`" : "write `length(s)`";
     /* Ruby's `top.first(3)` takes three; it was told `xs[0]` (a walk-ahead of
      * a model tester's habits, Ruby's). */
     if (isCall && aetherTypeNameIsArray(recvType) &&
@@ -985,12 +991,14 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
      * argument, so the hint wrote `v` and `k` (a walk-ahead of a model
      * tester's habits, Ruby's). */
     char askBuf[240];
-    if (!isCall && hint && (strncmp(hint, "write `contains(", 16) == 0 || strncmp(hint, "write `has(", 11) == 0)) {
+    /* C#'s `values.ContainsKey(parts[0])`, a call: the same, with its own
+     * argument in place of `k` (a walk-ahead of a model tester's C# habits). */
+    if (hint && (strncmp(hint, "write `contains(", 16) == 0 || strncmp(hint, "write `has(", 11) == 0)) {
         const char *s = p->lexer.source;
         for (int l = 1; s && l < line && *s; s++)
             if (*s == '\n') l++;
         char pat[48];
-        snprintf(pat, sizeof(pat), ".%s?(", method);
+        snprintf(pat, sizeof(pat), isCall ? ".%s(" : ".%s?(", method);
         for (; s && *s && *s != '\n'; s++) {
             if (strncmp(s, pat, strlen(pat)) != 0) continue;
             const char *a = s + strlen(pat), *e = a;

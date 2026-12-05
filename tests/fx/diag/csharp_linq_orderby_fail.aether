@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let values: Map[Text, Real] = {"a": 1.5, "b": 2.5};
+    foreach (var kv in values.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key))
+    {
+        fx { println(kv.Key); }
+    }
+}

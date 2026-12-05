@@ -1,0 +1,3 @@
+[SYN-001]
+expected ':' after field name in type.
+the entry point is a top-level `fn main() -> Void { ... }`, never a method: leave out `type Program {` and its closing `}`.

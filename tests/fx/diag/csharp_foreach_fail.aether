@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let lines: Text[] = ["a", "b"];
+    foreach (var line in lines)
+    {
+        fx { println(line); }
+    }
+}

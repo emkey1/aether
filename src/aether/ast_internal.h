@@ -305,6 +305,7 @@ typedef struct {
 /* ---- Defined in ast_parser.c ---------------------------------------- */
 
 int aetherDiagf(const char *fmt, ...);
+void aetherAsWrittenInPlace(char *buf);
 void aetherReportMissingExpr(AetherParser *p, const char *context);
 void aetherNoteOperator(AetherParser *p, const ReaToken *op);
 void reportAetherAstError(const char *path, int line, const char *kind,

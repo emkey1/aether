@@ -297,16 +297,45 @@ static PSCAL_THREAD_LOCAL const AST *g_aetherBareRel = NULL;
  * reported as a precedence slip (its grouping is written out). */
 static PSCAL_THREAD_LOCAL const AST *g_aetherParenExpr = NULL;
 
-/* stderr diagnostic sink: identical to fprintf(stderr, ...) but bumps the
+/* Text a hint copies from the source is the pre-passes' text: write their
+ * capability calls back as the program has them (`if !has_toon() {`, not
+ * `hasextbuiltin("yyjson", "YyjsonRead")`, found by the diagnostics census
+ * of 2026-12-05-27). In place; the result is never longer. */
+void aetherAsWrittenInPlace(char *buf) {
+    static const char *const kAsWritten[][2] = {
+        { "hasextbuiltin(\"yyjson\", \"YyjsonRead\")", "has_toon()" },
+        { "hasextbuiltin(\"openai\", \"OpenAIChatCompletions\")", "has_ai()" },
+    };
+    if (!buf || !strstr(buf, "hasextbuiltin(")) return;
+    for (size_t i = 0; i < sizeof(kAsWritten) / sizeof(kAsWritten[0]); i++) {
+        size_t fl = strlen(kAsWritten[i][0]), tl = strlen(kAsWritten[i][1]);
+        for (char *at = strstr(buf, kAsWritten[i][0]); at; at = strstr(at + tl, kAsWritten[i][0])) {
+            memmove(at + tl, at + fl, strlen(at + fl) + 1);
+            memcpy(at, kAsWritten[i][1], tl);
+        }
+    }
+}
+
+/* stderr diagnostic sink: fprintf(stderr, ...) with the pre-passes'
+ * text written as the program has it, and it bumps the
  * emitted-diagnostic counter so the silent-failure backstop can tell whether the
  * real parse pass said anything. Muting (aetherMuteStderr) still discards the text
  * of the forward-declaration pre-pass; the count from that pass is discarded by the
  * reset in parseAetherAst. */
 int aetherDiagf(const char *fmt, ...) {
+    char buf[2048];
     va_list ap;
     va_start(ap, fmt);
-    int r = vfprintf(stderr, fmt, ap);
+    int r = vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
+    if (r < 0 || (size_t)r >= sizeof(buf)) {
+        va_start(ap, fmt);
+        r = vfprintf(stderr, fmt, ap);
+        va_end(ap);
+    } else {
+        aetherAsWrittenInPlace(buf);
+        r = fputs(buf, stderr) < 0 ? -1 : (int)strlen(buf);
+    }
     g_aetherAstDiagCount++;
     return r;
 }
@@ -1578,6 +1607,110 @@ void aetherNoteOperator(AetherParser *p, const ReaToken *op) {
  * with a missing branch, a nil return or a dropped argument and exit 0.
  * Reports once (no-op when an error is already recorded) and always sets
  * hadError. `context` (e.g. "after 'ret'") overrides the operator wording. */
+/* C#'s `$"{w}: {c:F2}"` at `at`, in Aether's words: the values passed one by
+ * one, `{x:F2}` as `format_float(x, 2)`. On a `Console.WriteLine(` line the
+ * whole call: `fx { println(w, ": ", format_float(c, 2)); }`. */
+static bool aetherCsInterpHint(const char *at, char *hint, size_t n) {
+    if (!at || at[0] != '$' || at[1] != '"') return false;
+    const char *s = at + 2, *end = s;
+    while (*end && *end != '"' && *end != '\n') {
+        if (*end == '\\' && end[1]) end++;
+        else if (*end == '{') {
+            if (end[1] == '{') return false;
+            while (*end && *end != '}' && *end != '"' && *end != '\n') end++;
+            if (*end != '}') return false;
+        } else if (*end == '}') return false;
+        end++;
+    }
+    if (*end != '"') return false;
+    char args[240];
+    size_t k = 0;
+    while (s < end) {
+        const char *h = s;
+        while (h < end && *h != '{') { if (*h == '\\' && h + 1 < end) h++; h++; }
+        if (h > s) {
+            int w = snprintf(args + k, sizeof(args) - k, "%s\"%.*s\"", k ? ", " : "", (int)(h - s), s);
+            if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
+            k += (size_t)w;
+        }
+        if (h >= end) break;
+        const char *v = h + 1, *ve = v;
+        while (ve < end && *ve != '}') ve++;
+        /* `expr:F2` / `expr,8`: the format after the last top-level `:` or `,`. */
+        const char *fmt = NULL, *xe = ve;
+        int depth = 0;
+        for (const char *c = v; c < ve; c++) {
+            if (*c == '(' || *c == '[') depth++;
+            else if (*c == ')' || *c == ']') depth--;
+            else if (depth == 0 && (*c == ':' || *c == ',')) { if (*c == ',') return false; fmt = c + 1; xe = c; break; }
+        }
+        while (v < xe && *v == ' ') v++;
+        while (xe > v && xe[-1] == ' ') xe--;
+        if (xe == v) return false;
+        /* C#'s `values.Values.Sum()` as Ruby's `values.values.sum`, then
+         * Aether's `sum(values(values))`; a field such as `kv.Key` stays. */
+        char lc[160], chain[200];
+        size_t ll = 0;
+        bool csChain = xe - v < (int)sizeof(lc) && !isdigit((unsigned char)*v);
+        for (const char *c = v; csChain && c < xe;) {
+            if (*c == '.' && c + 1 < xe && isupper((unsigned char)c[1])) {
+                lc[ll++] = '.';
+                lc[ll++] = (char)tolower((unsigned char)c[1]);
+                c += 2;
+                while (c < xe && (isalnum((unsigned char)*c) || *c == '_')) lc[ll++] = *c++;
+                if (c + 1 < xe && c[0] == '(' && c[1] == ')') c += 2;
+            } else if (isalnum((unsigned char)*c) || *c == '_') {
+                lc[ll++] = *c++;
+            } else {
+                csChain = false;
+            }
+        }
+        if (csChain) {
+            lc[ll] = '\0';
+            if (aetherRubyChainCalls(lc, (int)ll, chain, sizeof(chain), NULL)) {
+                v = chain;
+                xe = chain + strlen(chain);
+            }
+        }
+        int w;
+        if (fmt) {
+            if ((*fmt != 'F' && *fmt != 'f') || ve - fmt > 3) return false;
+            int prec = 2;
+            if (ve - fmt >= 2) {
+                if (!isdigit((unsigned char)fmt[1]) || (ve - fmt == 3 && !isdigit((unsigned char)fmt[2]))) return false;
+                prec = atoi(fmt + 1);
+            }
+            w = snprintf(args + k, sizeof(args) - k, "%sformat_float(%.*s, %d)", k ? ", " : "", (int)(xe - v), v, prec);
+        } else {
+            w = snprintf(args + k, sizeof(args) - k, "%s%.*s", k ? ", " : "", (int)(xe - v), v);
+        }
+        if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
+        k += (size_t)w;
+        s = ve + 1;
+    }
+    if (!k) return false;
+    /* `Console.WriteLine(` or `Console.Write(` just before, on this line. */
+    const char *b = at;
+    while (b > at - 40 && (b[-1] == ' ' || b[-1] == '\t')) b--;
+    const char *call = NULL;
+    if (b[-1] == '(') {
+        if (b - 18 >= at - 60 && strncmp(b - 18, "Console.WriteLine(", 18) == 0) call = "println";
+        else if (b - 14 >= at - 60 && strncmp(b - 14, "Console.Write(", 14) == 0) call = "print";
+    }
+    if (call) {
+        bool inFx = false;
+        for (const char *c = b; !inFx && c > at - 200 && c[-1] && c[-1] != '\n'; c--)
+            if (c[-1] == 'f' && c[0] == 'x' && (c[1] == ' ' || c[1] == '{')) inFx = true;
+        snprintf(hint, n, "Aether has no `Console` and puts no values inside a text: pass them one by one, %s%s(%s);%s",
+                 inFx ? "`" : "`fx { ", call, args, inFx ? "`." : " }`.");
+    } else {
+        snprintf(hint, n, "Aether puts no values inside a text. To print them, pass them one by one: "
+                          "`println(%s)`; to build a text, join with `+`, turning numbers into text with "
+                          "`int_to_text(n)` or `format_float(r, 2)`.", args);
+    }
+    return true;
+}
+
 void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->hadError) return;
     p->hadError = true;
@@ -1766,8 +1899,12 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                      "one, `println(\"top: \", name)`."
                    : "a text is written in `\"` quotes, on one line.";
     }
-    else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"')
-        hint = "Aether puts no values inside a text: pass them one by one, `println(\"n = \", n)`.";
+    else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"') {
+        static PSCAL_THREAD_LOCAL char csHint[400];
+        hint = aetherCsInterpHint(p->current.start, csHint, sizeof(csHint))
+                   ? csHint
+                   : "Aether puts no values inside a text: pass them one by one, `println(\"n = \", n)`.";
+    }
     else if (p->current.start && *p->current.start == '=' && p->exprAfterOpText &&
              p->exprAfterOpAt == p->current.start && strncmp(p->exprAfterOpText, "..", 2) == 0)
         hint = "`a..b` leaves out b; to include it, write `a..b + 1`.";
@@ -3324,6 +3461,69 @@ static bool aetherTemplateQuoteHint(AetherParser *p, char *hint, size_t n) {
     return w > 0 && (size_t)w < n;
 }
 
+/* `int.TryParse(parts[1], out int qty)` (C#): the hint writes the line's own
+ * call, `let (qty, ok) = try_parse_int(parts[1]);`, where it showed
+ * `try_parse_int(t)` (a walk-ahead of a model tester's C# habits). `at` is
+ * the word after `out`; false unless the line has `X.TryParse(arg, out`. */
+static bool aetherOutArgHint(AetherParser *p, const char *at, char *hint, size_t n) {
+    if (!p || !at || !p->lexer.source) return false;
+    const char *ls = at;
+    while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+    /* the name: `out int qty`, `out var qty`, `out qty` */
+    const char *c = at;
+    const char *nm = NULL;
+    int nl = 0;
+    for (int k = 0; k < 2; k++) {
+        while (*c == ' ' || *c == '\t') c++;
+        const char *w = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        if (c == w) break;
+        nm = w;
+        nl = (int)(c - w);
+    }
+    while (*c == ' ' || *c == '\t') c++;
+    if (!nm || nl <= 0 || nl >= 40 || *c != ')') return false;
+    /* the call: the last `TryParse(` before `at` on its line */
+    const char *tp = NULL;
+    for (const char *q = ls; q + 9 < at; q++)
+        if (strncmp(q, "TryParse(", 9) == 0) tp = q;
+    if (!tp) return false;
+    bool real = false;
+    if (tp - ls >= 7 && (strncmp(tp - 7, "double.", 7) == 0 || strncmp(tp - 7, "Double.", 7) == 0)) real = true;
+    if (tp - ls >= 6 && strncmp(tp - 6, "float.", 6) == 0) real = true;
+    if (tp - ls >= 7 && strncmp(tp - 7, "Single.", 7) == 0) real = true;
+    if (tp - ls >= 8 && strncmp(tp - 8, "decimal.", 8) == 0) real = true;
+    const char *a = tp + 9;
+    while (*a == ' ') a++;
+    const char *ae = a;
+    int depth = 0;
+    for (; ae < at; ae++) {
+        if (*ae == '(' || *ae == '[') depth++;
+        else if (*ae == ')' || *ae == ']') depth--;
+        else if (*ae == ',' && depth == 0) break;
+    }
+    int al = (int)(ae - a);
+    while (al > 0 && a[al - 1] == ' ') al--;
+    if (ae >= at || al <= 0 || al > 60) return false;
+    /* `if (parts.Length != 3 || !int.TryParse(parts[1], out int qty))`: the
+     * test before the call guards the index, and a `let` above the line
+     * would read `parts[1]` first. */
+    bool guarded = false;
+    for (const char *q = ls; q + 1 < tp; q++)
+        if ((q[0] == '|' && q[1] == '|') || (q[0] == '&' && q[1] == '&')) guarded = true;
+    if (guarded && memchr(a, '[', (size_t)al)) {
+        snprintf(hint, n, "Aether has no `out` or `ref` arguments: a function gives back two values. The test "
+                 "before it on this line guards `%.*s`, so give that test an `if` of its own first; after it "
+                 "write `let (%.*s, ok) = %s(%.*s);`, then test `ok`.", al, a, nl, nm,
+                 real ? "try_parse_float" : "try_parse_int", al, a);
+        return true;
+    }
+    snprintf(hint, n, "Aether has no `out` or `ref` arguments: a function gives back two values. Before this "
+             "line write `let (%.*s, ok) = %s(%.*s);`, then test `ok` here.", nl, nm,
+             real ? "try_parse_float" : "try_parse_int", al, a);
+    return true;
+}
+
 static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -3379,9 +3579,19 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                                        args->children[args->child_count - 1]->token->value &&
                                        (strcmp(args->children[args->child_count - 1]->token->value, "out") == 0 ||
                                         strcmp(args->children[args->child_count - 1]->token->value, "ref") == 0)
-                                 ? "Aether has no `out` or `ref` arguments: a function gives back two values, "
-                                   "`let (n, ok) = try_parse_int(t);`."
+                                 ? (aetherOutArgHint(p, p->current.start, hint, sizeof(hint))
+                                        ? hint
+                                        : "Aether has no `out` or `ref` arguments: a function gives back two values, "
+                                          "`let (n, ok) = try_parse_int(t);`.")
                                  : NULL);
+        /* `out int qty)`: the `int` is part of this error, not a statement
+         * of its own ("'int' is not Aether syntax" followed). */
+        if (args->child_count > 0 && args->children[args->child_count - 1] &&
+            args->children[args->child_count - 1]->type == AST_VARIABLE &&
+            args->children[args->child_count - 1]->token && args->children[args->child_count - 1]->token->value &&
+            (strcmp(args->children[args->child_count - 1]->token->value, "out") == 0 ||
+             strcmp(args->children[args->child_count - 1]->token->value, "ref") == 0))
+            p->foreignReportedAt = p->current.start;
         p->hadError = true;
     }
     return args;
@@ -8265,6 +8475,50 @@ static void aetherKotlinLiteralType(const char *v, int vl, char *ty, size_t tn) 
 
 static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *ty, size_t tn) {
     ty[0] = '\0';
+    /* C#'s `new List<string> { "a", "b" }`, `new string[] { ... }` and
+     * `new Dictionary<string, double>()`: the `var` hint wrote them back as
+     * they were, cut mid-word (a walk-ahead of a model tester's C# habits). */
+    if (vl > 4 && strncmp(v, "new ", 4) == 0) {
+        const char *c = v + 4;
+        while (*c == ' ') c++;
+        char t[100] = "";
+        const char *te = aetherJavaType(c, t, sizeof(t) - 2, 0);
+        if (te && t[0] && te < v + vl) {
+            size_t tl = strlen(t);
+            if (te[0] == '[' && te + 1 < v + vl && te[1] == ']') { /* `string[]` */
+                snprintf(t + tl, sizeof(t) - tl, "[]");
+                te += 2;
+            }
+            tl = strlen(t);
+            bool isList = tl > 2 && strcmp(t + tl - 2, "[]") == 0;
+            bool isMap = strncmp(t, "Map[", 4) == 0;
+            const char *r = te, *re = v + vl;
+            while (r < re && *r == ' ') r++;
+            if (r + 1 < re && r[0] == '(' && r[1] == ')') r += 2;
+            while (r < re && *r == ' ') r++;
+            const char *in = NULL;
+            int il = 0;
+            if (r < re && *r == '{' && re[-1] == '}') {
+                in = r + 1;
+                il = (int)(re - 1 - in);
+                while (il > 0 && *in == ' ') { in++; il--; }
+                while (il > 0 && in[il - 1] == ' ') il--;
+            }
+            if ((isList || isMap) && (r == re || in)) {
+                if (isMap) snprintf(out, n, "%s", il > 0 ? "{...}" : "{}");
+                else if (il == 0) snprintf(out, n, "[]");
+                else if (il <= 120) snprintf(out, n, "[%.*s]", il, in);
+                else {
+                    int fl = 0;
+                    if (in[0] == '"') { for (fl = 1; fl < il && in[fl] != '"'; fl++) if (in[fl] == '\\') fl++; fl++; }
+                    else while (fl < il && in[fl] != ',') fl++;
+                    snprintf(out, n, "[%.*s, ...]", fl > 60 ? 60 : fl, in);
+                }
+                snprintf(ty, tn, "%s", t);
+                return;
+            }
+        }
+    }
     static const char *const lists[] = { "listOf", "mutableListOf", "arrayListOf", "arrayOf", NULL };
     static const char *const maps[] = { "mapOf", "mutableMapOf", "hashMapOf", "linkedMapOf", NULL };
     for (int kind = 0; kind < 2; kind++) {
@@ -8379,6 +8633,26 @@ static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *
             }
         }
     }
+    /* C#'s `line.Split(',')`, a char literal and a capital: `line.split(",")`,
+     * a `Text[]` (a walk-ahead of a model tester's C# habits). */
+    {
+        int i = 0;
+        while (i < vl && (isalnum((unsigned char)v[i]) || v[i] == '_' || v[i] == '.')) i++;
+        while (i > 0 && v[i - 1] != '.') i--;
+        if (i > 1 && i < 60 && vl - i > 8 && (strncmp(v + i, "Split(", 6) == 0 || strncmp(v + i, "split(", 6) == 0) &&
+            v[vl - 1] == ')') {
+            const char *a = v + i + 6;
+            int al = vl - 1 - (i + 6);
+            while (al > 0 && *a == ' ') { a++; al--; }
+            while (al > 0 && a[al - 1] == ' ') al--;
+            if (al >= 3 && al <= 12 && (a[0] == '\'' || a[0] == '"') && a[al - 1] == a[0] &&
+                !memchr(a + 1, '\\', (size_t)(al - 2)) && !memchr(a + 1, '"', (size_t)(al - 2))) {
+                snprintf(out, n, "%.*ssplit(\"%.*s\")", i, v, al - 2, a + 1);
+                snprintf(ty, tn, "Text[]");
+                return;
+            }
+        }
+    }
     /* Swift's dictionary literals, `[:]` and `["a": 1]` (a walk-ahead of a
      * model tester's Swift habits). */
     if (vl >= 3 && vl <= 120 && v[0] == '[' && v[vl - 1] == ']') {
@@ -8414,7 +8688,14 @@ static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *
             return;
         }
     }
-    snprintf(out, n, "%.*s", vl > 80 ? 80 : vl, v);
+    /* A long value as written was cut at 80 characters, inside a text
+     * (`"thing;`, a model tester's round 581): name it `...` instead. */
+    if (vl > 80) {
+        snprintf(out, n, "...");
+        aetherKotlinLiteralType(v, vl, ty, tn);
+        return;
+    }
+    snprintf(out, n, "%.*s", vl, v);
     aetherKotlinLiteralType(v, vl, ty, tn);
 }
 
@@ -8495,6 +8776,12 @@ static bool aetherKotlinDeclHint(AetherParser *p, const char *s, char *hint, siz
     char guess[72] = "";
     if (!useTy[0] && val[0] == '[') {
         aetherListTypeFromItems(p, val, guess, sizeof(guess));
+        useTy = guess;
+    } else if (!useTy[0] && *v == '[' && strcmp(val, "...") == 0 && vl < 400) {
+        /* a long list, its value left out: its type still */
+        char full[400];
+        snprintf(full, sizeof(full), "%.*s", vl, v);
+        aetherListTypeFromItems(p, full, guess, sizeof(guess));
         useTy = guess;
     }
     /* A list or an empty map with no type to show: an example type, said
@@ -8648,6 +8935,33 @@ static void aetherJavaValue(const char *v, char *out, size_t n) {
     char buf[200];
     if (*v == '{' && v[len - 1] == '}') snprintf(buf, sizeof(buf), "[%.*s]", len - 2, v + 1);
     else snprintf(buf, sizeof(buf), "%.*s", len, v);
+    /* The whole value a parse call, C#'s `double.Parse(parts[2])` or Java's
+     * `Integer.parseInt(s)`: Aether's `parse_float(parts[2])` (a walk-ahead
+     * of a model tester's C# habits). */
+    {
+        static const struct { const char *w; const char *f; } kParse[] = {
+            { "int.Parse(", "parse_int" }, { "long.Parse(", "parse_int" }, { "Int32.Parse(", "parse_int" },
+            { "Int64.Parse(", "parse_int" }, { "Convert.ToInt32(", "parse_int" }, { "Convert.ToInt64(", "parse_int" },
+            { "Integer.parseInt(", "parse_int" }, { "Long.parseLong(", "parse_int" },
+            { "double.Parse(", "parse_float" }, { "float.Parse(", "parse_float" }, { "decimal.Parse(", "parse_float" },
+            { "Double.Parse(", "parse_float" }, { "Convert.ToDouble(", "parse_float" },
+            { "Double.parseDouble(", "parse_float" }, { "Float.parseFloat(", "parse_float" },
+        };
+        size_t bl = strlen(buf);
+        for (size_t k = 0; k < sizeof(kParse) / sizeof(kParse[0]); k++) {
+            size_t kl = strlen(kParse[k].w);
+            if (bl <= kl + 1 || strncmp(buf, kParse[k].w, kl) != 0 || buf[bl - 1] != ')') continue;
+            int d = 0;
+            bool whole = true;
+            for (size_t i = kl; i + 1 < bl; i++) {
+                if (buf[i] == '(') d++;
+                else if (buf[i] == ')' && --d < 0) { whole = false; break; }
+            }
+            if (!whole || d != 0) break;
+            snprintf(out, n, "%s(%.*s)", kParse[k].f, (int)(bl - kl - 1), buf + kl);
+            return;
+        }
+    }
     /* `new Player(...)` or `Integer.parseInt(...)` inside the value: not
      * Aether, and the next message is about it, so leave it out here. */
     for (const char *c = buf; *c; c++) {
@@ -8765,7 +9079,8 @@ static bool aetherJavaClassHint(const char *start, const char *after, char *hint
     while (isalnum((unsigned char)*c) || *c == '_') c++;
     int nmLen = (int)(c - nm);
     if (nmLen <= 0 || nmLen >= 40) return false;
-    while (*c == ' ' || *c == '\t') c++;
+    /* C# opens the class on the next line. */
+    while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r') c++;
     if (*c != '{') return false;
     /* The class's own text, to its matching `}`. */
     const char *body = c + 1, *end = body;
@@ -9408,6 +9723,96 @@ static bool aetherNextContinuesIdentifierStatement(ReaTokenType next) {
         default:
             return false;
     }
+}
+
+/* `foreach (var line in lines)` (C#) or `foreach (string w in words)`: the
+ * hint writes the line's own loop, `loop line in lines { ... }`, where it
+ * said `loop item in items` (a walk-ahead of a model tester's C# habits).
+ * `after` is the source just past the word; false unless the collection is
+ * a name, a field or an element. */
+static bool aetherForeachHint(AetherParser *p, const char *after, char *hint, size_t n) {
+    const char *c = after;
+    while (*c == ' ' || *c == '\t') c++;
+    if (*c != '(') return false;
+    c++;
+    const char *w[2];
+    int wl[2], words = 0;
+    for (;;) {
+        while (*c == ' ' || *c == '\t') c++;
+        if (!(isalpha((unsigned char)*c) || *c == '_')) return false;
+        const char *s0 = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        int l = (int)(c - s0);
+        if (l == 2 && strncmp(s0, "in", 2) == 0 && words > 0) break;
+        if (words == 2) return false;
+        /* a generic type, `KeyValuePair<string, int>`, is skipped whole */
+        if (*c == '<') {
+            int d = 0;
+            for (; *c && *c != '\n'; c++) {
+                if (*c == '<') d++;
+                else if (*c == '>' && --d == 0) { c++; break; }
+            }
+            if (d != 0) return false;
+        }
+        if (*c == '[' && c[1] == ']') c += 2; /* `string[] row` */
+        w[words] = s0;
+        wl[words] = l;
+        words++;
+    }
+    const char *name = w[words - 1];
+    int nl = wl[words - 1];
+    if (nl >= 40) return false;
+    while (*c == ' ' || *c == '\t') c++;
+    const char *e = c;
+    /* `values.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key)` over a
+     * map: the entries recipe, as records sorted stably. */
+    {
+        const char *m = c;
+        while (isalnum((unsigned char)*m) || *m == '_') m++;
+        int ml = (int)(m - c);
+        bool desc = strncmp(m, ".OrderByDescending(", 19) == 0;
+        if (ml > 0 && ml < 40 && (desc || strncmp(m, ".OrderBy(", 9) == 0) && p && p->bindings) {
+            const char *mt = bindingTableGet(p->bindings, c, (size_t)ml);
+            const char *comma = mt && strncmp(mt, "Map[Text,", 9) == 0 ? strchr(mt, ',') : NULL;
+            char vt[32] = "";
+            if (comma) {
+                const char *b = comma + 1;
+                while (*b == ' ') b++;
+                size_t bl = strlen(b);
+                if (bl > 1 && bl < sizeof(vt)) snprintf(vt, sizeof(vt), "%.*s", (int)bl - 1, b);
+            }
+            if (vt[0]) {
+                const char *line_end = m;
+                while (*line_end && *line_end != '\n') line_end++;
+                bool byKey = false;
+                for (const char *q = m; q + 6 < line_end; q++)
+                    if (strncmp(q, "ThenBy", 6) == 0) byKey = true;
+                snprintf(hint, n,
+                         "Aether has no LINQ or lambdas; a map's entries sort as records. Declare `type Entry { key: "
+                         "Text; value: %s; }`, fill `let es: Entry[] = [];` with `loop k in %.*s { es = es + [new "
+                         "Entry { key: k, value: %.*s[k] }]; }`, then `loop %.*s in %s(%s, \"value\") { ... }` and "
+                         "read `%.*s.key`, `%.*s.value`%s.",
+                         vt, ml, c, ml, c, nl, name, desc ? "sorted_by_desc" : "sorted_by",
+                         byKey ? "sorted_by(es, \"key\")" : "es", nl, name, nl, name,
+                         byKey ? " (sorted by \"key\" first, as the sort is stable, for ties in key order)" : "");
+                return true;
+            }
+        }
+    }
+    int depth = 0;
+    for (; *c && *c != '\n'; c++) {
+        if (*c == '[') depth++;
+        else if (*c == ']') depth--;
+        else if (*c == ')' && depth == 0) break;
+        else if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '.' || *c == ' ')) return false;
+    }
+    if (*c != ')') return false;
+    int el = (int)(c - e);
+    while (el > 0 && e[el - 1] == ' ') el--;
+    if (el <= 0 || el > 60) return false;
+    snprintf(hint, n, "iterate with `loop %.*s in %.*s { ... }`: no parentheses and no type on the loop "
+             "variable.", nl, name, el, e);
+    return true;
 }
 
 /* `struct Player { name: String, score: i32 }` (Rust): the hint writes the
@@ -11683,6 +12088,9 @@ static AST *parseStatementInner(AetherParser *p) {
                     }
                 } else if (strcmp(fk->word, "struct") == 0 && p->current.start &&
                            aetherForeignStructHint(p->current.start + p->current.length, hint, sizeof(hint))) {
+                    useHint = hint;
+                } else if (strcmp(fk->word, "foreach") == 0 && p->current.start &&
+                           aetherForeachHint(p, p->current.start + p->current.length, hint, sizeof(hint))) {
                     useHint = hint;
                 }
                 /* `try { int s = Integer.parseInt(parts[1]); ... } catch
@@ -15191,7 +15599,16 @@ static AST *parseTypeDecl(AetherParser *p) {
                             hint = typeFirst;
                         }
                     } else if (fieldStart && aetherScanJavaDecl(fieldStart, &jd)) {
-                        if (jd.kind == '(') {
+                        if (jd.kind == '(' && jd.nameLen == 4 && strncasecmp(jd.name, "main", 4) == 0 &&
+                            classNameTok->value) {
+                            /* C#'s `class Program { static void Main() ... }`
+                             * after `class` became `type`: the entry point is
+                             * never a method (a model tester's round 580). */
+                            snprintf(typeFirst, sizeof(typeFirst), "the entry point is a top-level `fn main() -> Void "
+                                     "{ ... }`, never a method: leave out `type %s {` and its closing `}`.",
+                                     classNameTok->value);
+                            hint = typeFirst;
+                        } else if (jd.kind == '(') {
                             char params[240];
                             bool any = false;
                             if (!aetherJavaParams(jd.rest, params, sizeof(params), &any))
@@ -16839,6 +17256,18 @@ static AST *parseAetherAstFile(const char *rawSource) {
         if (!entryMsg && !has_main && !has_executable_stmt && !has_module_decl) {
             entryMsg = "nothing to run: no `fn main` and no top-level statements.";
             entryHint = AETHER_ENTRY_NOTHING_HINT;
+            /* `type Program { fn Main() -> Void { ... } }`: the entry point
+             * inside a type (a model tester's C# series, round 580). */
+            static char mainInType[320];
+            char owner[96];
+            const char *mainName = aetherAstSoleMethodOwner("main", owner, sizeof(owner)) ? "main"
+                                   : aetherAstSoleMethodOwner("Main", owner, sizeof(owner)) ? "Main" : NULL;
+            if (mainName) {
+                snprintf(mainInType, sizeof(mainInType), "`%s` is a method of `%s`, and the entry point is never "
+                         "a method: leave out `type %s {` and its closing `}`, and write `fn main() -> Void { ... }` "
+                         "at the top level.", mainName, owner, owner);
+                entryHint = mainInType;
+            }
         }
         if (entryMsg) {
             reportAetherAstErrorWithCode(entryLine, "ENTRY-001", entryMsg, entryHint);

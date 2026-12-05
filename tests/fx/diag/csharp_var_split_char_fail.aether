@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = "a,1";
+    var parts = line.Split(',');
+    fx { println(parts[0]); }
+}

@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no `out` or `ref` arguments
+The test before it on this line guards `parts[1]`, so give that test an `if` of its own first
+`let (qty, ok) = try_parse_int(parts[1]);`

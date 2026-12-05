@@ -1,0 +1,3 @@
+[SYN-001]
+'class' is not Aether syntax.
+Aether has no classes: leave out `class Program {` and its closing `}`.

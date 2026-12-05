@@ -1,2 +1,2 @@
 [SCOPE-001]
-write `has(scores, k)`.
+write `has(scores, "a")`.

@@ -1,0 +1,3 @@
+[SYN-001]
+`print("n=", n);`
+!fx { print

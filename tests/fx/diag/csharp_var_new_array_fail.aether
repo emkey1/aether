@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var xs = new int[] { 3, 1, 2 };
+    fx { println(length(xs)); }
+}

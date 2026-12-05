@@ -1,0 +1,4 @@
+[SYN-001]
+'var' is not Aether syntax.
+a variable is `let lines = ...;`; a `let` can be changed later.
+!doohickey

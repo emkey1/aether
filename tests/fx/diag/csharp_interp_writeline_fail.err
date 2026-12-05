@@ -1,0 +1,2 @@
+[SYN-001]
+Aether has no `Console` and puts no values inside a text: pass them one by one, `fx { println(name, ": ", format_float(v, 2)); }`.

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    var lines = new Queue<string>(new string[] { "widget,3,2.50", "gadget,x,4.00", "doohickey,2,10.00" });
+    fx { println(1); }
+}
