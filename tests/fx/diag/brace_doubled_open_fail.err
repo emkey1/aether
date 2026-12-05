@@ -1,0 +1,3 @@
+[SYN-001]
+expected '}' to close block (opened at line 2).
+line 5's `{` opens a second block right under line 4, which already ends with `{`: leave one of the two out.

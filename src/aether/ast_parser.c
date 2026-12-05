@@ -9810,8 +9810,21 @@ static bool aetherForeachHint(AetherParser *p, const char *after, char *hint, si
     int el = (int)(c - e);
     while (el > 0 && e[el - 1] == ' ') el--;
     if (el <= 0 || el > 60) return false;
-    snprintf(hint, n, "iterate with `loop %.*s in %.*s { ... }`: no parentheses and no type on the loop "
-             "variable.", nl, name, el, e);
+    /* C# opens the body on the next line: a hint showing `{ ... }` drew a
+     * second `{` above the one already there (a model tester's round 586). */
+    const char *q = c + 1;
+    while (*q == ' ' || *q == '\t' || *q == '\r') q++;
+    bool braceBelow = false;
+    if (*q == '\n') {
+        for (q++; *q == ' ' || *q == '\t' || *q == '\r' || *q == '\n'; q++) {}
+        braceBelow = *q == '{';
+    }
+    if (braceBelow)
+        snprintf(hint, n, "iterate with `loop %.*s in %.*s`, the `{` on the next line kept as it is: no parentheses "
+                 "and no type on the loop variable.", nl, name, el, e);
+    else
+        snprintf(hint, n, "iterate with `loop %.*s in %.*s { ... }`: no parentheses and no type on the loop "
+                 "variable.", nl, name, el, e);
     return true;
 }
 
@@ -12454,6 +12467,27 @@ AST *parseBlock(AetherParser *p) {
         if (*slip) {
             size_t used = strlen(hint);
             snprintf(hint + used, sizeof(hint) - used, "%s", used ? slip : slip + 1);
+        }
+        /* `loop line in lines {` above C#'s own `{` on the next line: two
+         * blocks opened where one was meant (a model tester's round 586). */
+        if (!hint[0] && p->lexer.source) {
+            int ln = 1, headLine = 0;
+            bool headOpen = false;
+            for (const char *ls = p->lexer.source; *ls && !hint[0]; ln++) {
+                const char *le = ls;
+                while (*le && *le != '\n') le++;
+                const char *a = ls, *b = le;
+                while (a < b && (*a == ' ' || *a == '\t')) a++;
+                while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+                if (b > a && !(a[0] == '/' && a + 1 < b && a[1] == '/')) {
+                    if (headOpen && b - a == 1 && *a == '{')
+                        snprintf(hint, sizeof(hint), "line %d's `{` opens a second block right under line %d, "
+                                 "which already ends with `{`: leave one of the two out.", ln, headLine);
+                    headOpen = b - a > 1 && b[-1] == '{';
+                    headLine = ln;
+                }
+                ls = *le ? le + 1 : le;
+            }
         }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                              hint[0] ? hint : NULL);

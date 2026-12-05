@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-28
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `foreach (var line in lines)` with C#'s `{` on the next line was told `loop line in lines { ... }`, and a model
+  tester put a `{` on the head line above the one already there (round 586); it is told `loop line in lines`, the
+  `{` on the next line kept as it is (`csharp_foreach_fail` updated, `csharp_foreach_same_line_fail`).
+- An unclosed block whose source has a `{` alone on the line right under one that already ends with `{` was
+  "expected '}' to close block" with no hint; it is told that the second `{` opens a block of its own, and to leave
+  one of the two out (`brace_doubled_open_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-27`.
+
 ## 2026-12-05-27
 
 The front end, on `1.11-dev`; not a release. Messages only.

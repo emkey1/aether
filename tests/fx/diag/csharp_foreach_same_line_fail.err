@@ -1,0 +1,2 @@
+[SYN-001]
+iterate with `loop line in lines { ... }`: no parentheses and no type on the loop variable.
