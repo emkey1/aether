@@ -1,0 +1,3 @@
+[SCOPE-001]
+`let line: Text = ...;`
+!inside a block or loop that has ended

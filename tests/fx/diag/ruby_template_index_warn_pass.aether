@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 3};
+    let w: Text = "a";
+    let line: Text = "#{w}: #{counts[w]}";
+    fx { println(line); }
+    fx { println("#{w} has #{counts[w]}"); }
+}

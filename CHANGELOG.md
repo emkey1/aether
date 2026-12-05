@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-20
+
+The front end, on `1.11-dev`, with rea at a new pin; not a release. Messages and a warning only.
+
+- A template with an index or a field, `#{counts[w]}` or `${e.key}`, was left in the text by the FMT-001 hint
+  (`w + ": #{counts[w]}"`); it is read whole, and a list's item or a map's value is written with its type:
+  `w + ": " + int_to_text(counts[w])`, `println(w, " has ", counts[w])`. A template warning waits while the parse
+  has an error, as the text may be cut short there (`ruby_template_index_warn_pass`).
+- `["b a", "a c a"].each do |line|` was told `loop line in ["b a", "a c a"] { ... }`, which is TYPE-001 in turn (a
+  model tester's round 552); it is told the typed `let` first, `let items: Text[] = ["b a", "a c a"];`, then
+  `loop line in items { ... }` (`ruby_list_literal_each_fail`).
+- `line = w + "!"` with no `let`, after a `loop line in ...` had ended, was told "'line' is declared on line 4,
+  inside a block or loop that has ended: declare it before that block", which sent the model to the other loop
+  (round 550's file). A plain `=` is a new name: it is told `let line: Text = ...;` (rea; a read of the name
+  keeps the old hint) (`ruby_reused_loop_name_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-19`.
+
 ## 2026-12-05-19
 
 The front end, on `1.11-dev`; not a release. Messages only.

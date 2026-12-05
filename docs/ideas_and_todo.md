@@ -8232,3 +8232,15 @@ On the dev build 2026-12-05-18, the build line given first, one call. Line 2 bec
 ## The same tester's five hundred and fifty-second round — 2026-12-05
 
 On the dev build 2026-12-05-18, the build line given first, one call. Line 3 became `loop line in ["b a", "a c a"] {`, the hint's form; the last line's `end` was put back as it was. The pasted answer is the build's (checked in the tool's sandbox with its binary): TYPE-001 on line 3, "cannot infer the type of the array literal in `loop line in [...]`.", hint "bind it to a typed `let` first: `let items: Text[] = [...];`, then write `loop line in items { ... }`." The `do |...|` hint led to a form that fails in turn, as walked ahead; the next batch tells the typed `let` at once.
+
+## The same tester's five hundred and fifty-third round — 2026-12-05
+
+On the dev build 2026-12-05-18, the build line given first, one call. Line 3 became the TYPE-001 hint's two lines, `let items: Text[] = ["b a", "a c a"];` and `loop line in items {`. **The pasted answer is not the build's.** The paste reads SYN-001 on line 5, "a `do |...|` block is not Aether syntax.", hint "write `loop w in line.split(\" \") { ... }`"; the tool's binary in its sandbox gives SCOPE-001 on line 5, "Text[] has no field 'each'.", hint "there are no closures: write `loop w in line.split(\" \") { ... }`.", then SYN-001 "'do' is not Aether syntax." with the loop forms. The invented hint says the same loop.
+
+## The same tester's five hundred and fifty-fourth round — 2026-12-05
+
+On the dev build 2026-12-05-19, the build line given first, one call. Line 5 became `loop w in line.split(" ") {`, the hint's loop. **The pasted answer is not the build's.** The paste has `end` on lines 7 and 8 (quoted '...', not `...`) and the scores file's `sort_by` recipe on line 9; the tool's binary in its sandbox gives SYN-001 on line 7, "`end` is not Aether syntax.", and SCOPE-001 on line 9, "Map[Text, Int] has no field 'keys'.", hint "write `keys(counts)` (a Text[] in insertion order)." This file has no `sort_by`.
+
+## The same tester's five hundred and fifty-fifth round — 2026-12-05
+
+On the dev build 2026-12-05-19, the build line given first, one call. Lines 7 and 8, two `end`s, became one `}`, so the outer loop over `items` is left open. **The pasted answer is not the build's.** The paste reads SCOPE-001 for `w` on line 10 and for `end` on line 12, each with a hint about `fx` that the compiler has no text for; the tool's binary in its sandbox gives SCOPE-001 on line 8, "Map[Text, Int] has no field 'keys'.", hint "write `keys(counts)` (a Text[] in insertion order)."

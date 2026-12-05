@@ -6323,6 +6323,11 @@ AST *parseExpr(AetherParser *p) {
             }
             aetherDiagNoteBareAssign(left->token->value, valueType, locals);
             free(valueType);
+        } else if (op.type == REA_TOKEN_EQUAL && left->type == AST_VARIABLE && left->token && left->token->value &&
+                   p->bindings && !p->forwardScan) {
+            char *valueType = inferLetTypeName(p, value);
+            aetherDiagNoteBoundAssign(left->token->value, valueType);
+            free(valueType);
         }
         /* `xs += [4]` is `xs = xs + [4]` (D7); it stopped at run time with
          * "Operands must be numbers" (a model tester, 2026-12-02). Only when
@@ -10081,6 +10086,21 @@ static bool aetherRubyJuxtaposed(AetherParser *p) {
             size_t rl = strlen(recHint);
             if (rl && recHint[rl - 1] == '.') recHint[rl - 1] = '\0';
             snprintf(hint, sizeof(hint), "%s, its block closed with `}`.", recHint);
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `do |...|` block is not Aether syntax.", hint);
+            p->hadError = true;
+            return true;
+        }
+        /* `["b a", "a c a"].each do |line|` was told `loop line in ["b a", ...]`,
+         * which is TYPE-001 in turn (a model tester's round 552). */
+        if (recv[0] == '[' && strcmp(meth, "each") == 0) {
+            char lty[48];
+            aetherListTypeFromItems(p, recv, lty, sizeof(lty));
+            if (lty[0])
+                snprintf(hint, sizeof(hint), "bind the list to a typed `let` first, `let items: %s = %s;`, then write "
+                         "`loop %s in items { ... }`, its block closed with `}`.", lty, recv, a);
+            else
+                snprintf(hint, sizeof(hint), "bind the list to a typed `let` first, `let items: Int[] = %s;` with its "
+                         "item type, then write `loop %s in items { ... }`, its block closed with `}`.", recv, a);
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `do |...|` block is not Aether syntax.", hint);
             p->hadError = true;
             return true;

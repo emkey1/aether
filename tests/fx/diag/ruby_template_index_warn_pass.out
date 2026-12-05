@@ -1,0 +1,2 @@
+#{w}: #{counts[w]}
+#{w} has #{counts[w]}

@@ -1188,9 +1188,36 @@ void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char
     }
 }
 
+/* `x = v` on a name the parser still holds, as a loop's variable after its
+ * loop: kept apart, and read only when the name is out of scope there (a
+ * model tester's round 550, `line = ...` after `loop line in ...`). */
+#define AETHER_BOUND_ASSIGNS 64
+static PSCAL_THREAD_LOCAL char g_boundAssignName[AETHER_BOUND_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL char g_boundAssignType[AETHER_BOUND_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL int g_boundAssignCount = 0;
+
+void aetherDiagNoteBoundAssign(const char *name, const char *typeName) {
+    if (!name || !*name || strlen(name) >= 64) return;
+    for (int i = 0; i < g_boundAssignCount; i++)
+        if (strcmp(g_boundAssignName[i], name) == 0) return;
+    if (g_boundAssignCount >= AETHER_BOUND_ASSIGNS) return;
+    int k = g_boundAssignCount++;
+    snprintf(g_boundAssignName[k], 64, "%s", name);
+    snprintf(g_boundAssignType[k], 64, "%s", typeName && *typeName && strlen(typeName) < 64 ? typeName : "");
+}
+
 static const char *aetherBareAssignHint(const char *ident) {
     static PSCAL_THREAD_LOCAL char hint[320];
-    for (int i = 0; i < g_bareAssignCount; i++) {
+    for (int i = 0; i < g_bareAssignCount + g_boundAssignCount; i++) {
+        if (i >= g_bareAssignCount) {
+            int j = i - g_bareAssignCount;
+            if (strcmp(g_boundAssignName[j], ident) != 0 || strcmp(ident, "_") == 0) continue;
+            snprintf(hint, sizeof(hint),
+                     "declare it first with `let`: `let %.60s: %.60s = ...;`. Aether has no declaration by "
+                     "assignment; after the `let`, `%.60s = ...` assigns.",
+                     ident, g_boundAssignType[j][0] ? g_boundAssignType[j] : "Type", ident);
+            return hint;
+        }
         if (strcmp(g_bareAssignName[i], ident) != 0) continue;
         /* `_ = i` (Go's discard of an unused variable): the hint said `let _:
          * Int = ...;` (a model tester's round 473). */

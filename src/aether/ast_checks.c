@@ -206,10 +206,28 @@ static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **
         size_t nl = (size_t)(q - n0);
         if (!bindingTableGet(p->bindings, n0, nl)) continue;
         if (closer) {
+            /* Fields and indexes: `#{e.key}`, `#{counts[w]}` (the index form
+             * was left in the text by the hint, `w + ": #{counts[w]}"`, in a
+             * model tester's round 550). */
             const char *r = q;
-            while (*r == '.' && (isalpha((unsigned char)r[1]) || r[1] == '_')) {
-                r++;
-                while (isalnum((unsigned char)*r) || *r == '_') r++;
+            for (;;) {
+                if (*r == '.' && (isalpha((unsigned char)r[1]) || r[1] == '_')) {
+                    r++;
+                    while (isalnum((unsigned char)*r) || *r == '_') r++;
+                    continue;
+                }
+                if (*r == '[') {
+                    int d = 0;
+                    const char *t = r;
+                    for (; *t && *t != '\n' && *t != '"'; t++) {
+                        if (*t == '[') d++;
+                        else if (*t == ']' && --d == 0) break;
+                    }
+                    if (*t != ']') break;
+                    r = t + 1;
+                    continue;
+                }
+                break;
             }
             if (*r != closer) continue;
             close = r + 1;
@@ -228,6 +246,9 @@ static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **
 }
 
 static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surface, int line) {
+    /* After an error the text may be cut short, `"${xs[0]}: ${m["` at a quote
+     * inside `${...}`: its error names the fix. */
+    if (p->hadError) return;
     AST *first = call->children[0];
     if (!first || first->type != AST_STRING || !first->token || !first->token->value) return;
     const char *s = first->token->value, *t0 = NULL, *t1 = NULL;
@@ -300,6 +321,34 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
  * text as written and nothing said so (a walk-ahead of a model tester's Ruby
  * habits). `{n}` alone is left out here: it is the mark a `replace` fills.
  * Reads a literal, or each literal of a `+` chain. */
+/* The type of a template's value when the file says it: a name, or one index
+ * of a list (`xs[i]`, its item type) or a map (`counts[w]`, its value type). */
+static const char *aetherTemplateValueType(AetherParser *p, const char *expr) {
+    static PSCAL_THREAD_LOCAL char item[64];
+    if (strchr(expr, '.')) return NULL;
+    const char *br = strchr(expr, '[');
+    if (!br) return bindingTableGet(p->bindings, expr, strlen(expr));
+    if (strchr(br + 1, '[') || expr[strlen(expr) - 1] != ']') return NULL;
+    const char *t = bindingTableGet(p->bindings, expr, (size_t)(br - expr));
+    if (!t) return NULL;
+    size_t tl = strlen(t);
+    if (tl > 2 && strcmp(t + tl - 2, "[]") == 0 && tl - 2 < sizeof(item)) {
+        snprintf(item, sizeof(item), "%.*s", (int)(tl - 2), t);
+        return item;
+    }
+    if (strncmp(t, "Map[", 4) == 0 && t[tl - 1] == ']') {
+        const char *comma = strrchr(t, ',');
+        if (!comma) return NULL;
+        comma++;
+        while (*comma == ' ') comma++;
+        int vl = (int)(t + tl - 1 - comma);
+        if (vl <= 0 || (size_t)vl >= sizeof(item)) return NULL;
+        snprintf(item, sizeof(item), "%.*s", vl, comma);
+        return item;
+    }
+    return NULL;
+}
+
 static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
     const char *s = lit->token->value, *t0 = NULL, *t1 = NULL;
     char name[64];
@@ -327,7 +376,7 @@ static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
             else expr[k++] = '"';
         }
         if (!more || !ok) break;
-        const char *ty = strchr(nm, '.') ? NULL : bindingTableGet(p->bindings, nm, strlen(nm));
+        const char *ty = aetherTemplateValueType(p, nm);
         const char *wrap = NULL;
         if (ty && strcmp(ty, "Int") == 0) wrap = "int_to_text";
         else if (ty && strcmp(ty, "Real") == 0) wrap = "real_to_text";
@@ -353,7 +402,7 @@ static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
 }
 
 void aetherWarnTextTemplateValue(AetherParser *p, AST *value, int line) {
-    if (!p || !value || p->forwardScan || p->detachedText || !p->bindings) return;
+    if (!p || !value || p->forwardScan || p->detachedText || !p->bindings || p->hadError) return;
     if (value->type == AST_STRING && value->token && value->token->value) {
         aetherWarnTemplateLiteral(p, value, line);
         return;
