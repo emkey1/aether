@@ -1,0 +1,4 @@
+type Player { name: Text; score: Int; active: Bool; }
+fn main() -> Void {
+    let f = (a, b) -> a + b;
+}

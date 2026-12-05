@@ -324,6 +324,7 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
                        const char *kind, const char *fnName, int line);
 AST *parseStatement(AetherParser *p);
 AST *aetherLowerAssignStatement(AetherParser *p, AST *expr);
+bool aetherAccessorField(struct AST *rec, const char *member, char *field, size_t n, bool *isSet);
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint);
 /* D39 (a), the shipped rule: true, after reporting SYN-001, when `current`

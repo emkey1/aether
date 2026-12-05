@@ -1,0 +1,6 @@
+type Player implements Comparable<Player> {
+    name: Text;
+}
+fn main() -> Void {
+    fx { println("x"); }
+}

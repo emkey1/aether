@@ -1,0 +1,3 @@
+[SYN-001]
+`++` is not Aether syntax.
+write `counts[ord(s) - ord("a")] += 1;`

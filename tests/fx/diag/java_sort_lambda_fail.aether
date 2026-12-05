@@ -1,0 +1,5 @@
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let ps: Player[] = [];
+    Collections.sort(ps, (a, b) -> b.score - a.score);
+}

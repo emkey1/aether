@@ -1,0 +1,7 @@
+type Player { name: Text; score: Int; active: Bool; }
+fn main() -> Void {
+    let counts: Int[] = [0, 0, 0];
+    let s: Text = "b";
+    counts[ord(s) - ord("a")]++;
+    fx { println(counts); }
+}

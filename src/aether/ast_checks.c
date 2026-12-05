@@ -617,6 +617,20 @@ static bool aetherRecordHasField(AST *recordAst, const char *field) {
     return false;
 }
 
+/* `getName` / `isActive` / `setScore` on a record with a field `name` /
+ * `active` / `score`: the field's name, and whether it was a setter. */
+bool aetherAccessorField(AST *rec, const char *member, char *field, size_t n, bool *isSet) {
+    if (!rec || !member || n < 2) return false;
+    size_t skip = strncmp(member, "get", 3) == 0 || strncmp(member, "set", 3) == 0 ? 3
+                : strncmp(member, "is", 2) == 0 ? 2 : 0;
+    if (!skip || !isupper((unsigned char)member[skip]) || strlen(member + skip) >= n) return false;
+    snprintf(field, n, "%s", member + skip);
+    field[0] = (char)tolower((unsigned char)field[0]);
+    if (!aetherRecordHasField(rec, field)) return false;
+    *isSet = member[0] == 's';
+    return true;
+}
+
 /* Walk the whole program; for every `Type.member(...)` call where the parser
  * mangled a record-receiver method, verify the method exists. Emits a compile-time
  * [SCOPE-001] for each undefined method and returns the count. Conservative by
@@ -665,6 +679,8 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                     const AST *recv = node->child_count > 0 ? node->children[0] : NULL;
                     const char *rn = (recv && recv->type == AST_VARIABLE && recv->token && recv->token->value &&
                                       strlen(recv->token->value) < 40) ? recv->token->value : "x";
+                    char accField[64];
+                    bool accSet = false;
                     if (strcmp(member, "is_none") == 0 || strcmp(member, "is_some") == 0) {
                         aetherDiagf("hint: Aether has no Option: a record that may be unset is `nil`, "
                                     "tested with `%s %s nil`.\n", rn, member[3] == 'n' ? "==" : "!=");
@@ -673,6 +689,13 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                                strcmp(member, "unwrap_or") == 0) {
                         aetherDiagf("hint: Aether has no Option: use `%s` itself, `%s.field`, once "
                                     "`%s != nil` has been tested.\n", rn, rn, rn);
+                    } else if (aetherAccessorField(rec, member, accField, sizeof(accField), &accSet)) {
+                        /* Java's `p.getName()` and `p.setScore(v)` (a model tester's
+                         * Java series, checked ahead of round 512). */
+                        if (accSet)
+                            aetherDiagf("hint: Aether has no setters: write the field, `%s.%s = v;`.\n", rn, accField);
+                        else
+                            aetherDiagf("hint: Aether has no getters: read the field, `%s.%s`.\n", rn, accField);
                     } else {
                         aetherDiagf("hint: define `fn %s(...)` inside `type %s { ... }`, or fix the "
                                     "method name (methods do not capture outer locals -- METH-001).\n",

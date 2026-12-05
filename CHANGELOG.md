@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-6
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `this.name` in a method was "identifier 'this' not in scope." with no hint; the hint is "inside a method of a `type`,
+  the record is `self`: write `self.name`."
+- `type Player implements Comparable<Player> {` and `type Player extends Base {` drew "missing operator or `=` between
+  `implements` and `Comparable`?"; they are "Aether has no interfaces." and "Aether has no inheritance.", told to write
+  `type Player { ... }` without the clause.
+- Java's lambda `(a, b) -> b.score - a.score` drew the list-and-tuple hint; in a sort it names
+  `sorted_by(xs, "score")` and `sorted_by_desc`, and elsewhere "Aether has no lambdas: declare one with `fn`".
+- `counts[i]++` drew "missing operator", and `p.score++` was told `score += 1;`; the hint names the whole target,
+  `counts[i] += 1;`, `p.score += 1;`.
+- `p.getName()`, `p.isActive()` and `p.setScore(v)` on a record with that field were told to define the method; they are
+  "Aether has no getters: read the field, `p.name`." and "Aether has no setters: write the field, `p.score = v;`."
+- `List.of(...)` had no hint, and `int[] counts = new int[26];` was told `let counts: Int[] = ...;`; they name
+  `[1, 2, 3]` and `[0; 26]` (a model tester's Java series, checked ahead of round 512; eleven fixtures,
+  `tests/fx/diag/java_this_fail` to `java_new_int_array_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-5`.
+
 ## 2026-12-05-5
 
 The front end, on `1.11-dev`; not a release. Messages only.

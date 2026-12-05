@@ -684,6 +684,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "self", "`self` is bound only inside a method declared in its `type` block: move the "
               "function into `type T { ... }` (with no `self` parameter) to use it there, its "
               "`@pre`/`@post` included." },
+    /* Java's, C#'s and JavaScript's `this.name` in a method, and `List.of(...)`
+     * (a model tester's Java series, checked ahead of round 512): no hint. */
+    { "this", "inside a method of a `type`, the record is `self`: write `self.name`." },
+    { "List", "a list is written `[1, 2, 3]` and its type is `Int[]`; add with `xs = xs + [v];`." },
+    { "Map", "a map is written `{\"a\": 1}` and its type is `Map[Text, Int]`." },
 };
 
 static const char *aetherNameHintFor(const char *name) {

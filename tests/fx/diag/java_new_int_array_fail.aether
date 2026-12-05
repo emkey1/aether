@@ -1,0 +1,5 @@
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    int[] counts = new int[26];
+    fx { println(counts); }
+}

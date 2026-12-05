@@ -1,0 +1,2 @@
+[SCOPE-001]
+Aether has no getters: read the field, `p.name`.

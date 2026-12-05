@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'this' not in scope.
+the record is `self`: write `self.name`

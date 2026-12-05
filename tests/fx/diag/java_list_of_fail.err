@@ -1,0 +1,2 @@
+[SCOPE-001]
+a list is written `[1, 2, 3]` and its type is `Int[]`

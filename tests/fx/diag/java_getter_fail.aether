@@ -1,0 +1,5 @@
+type Player { name: Text; score: Int; }
+fn main() -> Void {
+    let p: Player = new Player { name: "a", score: 1 };
+    fx { println(p.getName()); }
+}

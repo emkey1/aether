@@ -1,0 +1,6 @@
+type Player extends Base {
+    name: Text;
+}
+fn main() -> Void {
+    fx { println("x"); }
+}

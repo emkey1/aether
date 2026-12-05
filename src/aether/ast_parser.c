@@ -4502,6 +4502,8 @@ static AST *parsePrimary(AetherParser *p) {
             /* `(a, b) => a + b`, a JavaScript arrow function: the comma drew
              * the list-and-tuple hint (a model tester's JavaScript series). */
             bool arrowAfter = false;
+            char arrowHint[240];
+            arrowHint[0] = '\0';
             if (p->current.type == REA_TOKEN_COMMA && p->current.start) {
                 const char *c = p->current.start;
                 int depth = 1;
@@ -4511,10 +4513,35 @@ static AST *parsePrimary(AetherParser *p) {
                     c++;
                 }
                 while (*c == ' ' || *c == '\t') c++;
-                arrowAfter = depth == 0 && c[0] == '=' && c[1] == '>';
+                arrowAfter = depth == 0 && (c[0] == '=' || c[0] == '-') && c[1] == '>';
+                /* Java's `(a, b) -> b.score - a.score` in a sort: the field
+                 * is what sorted_by takes (a model tester's Java series,
+                 * checked ahead of round 512). */
+                if (arrowAfter && c[0] == '-') {
+                    const char *ls = p->current.start;
+                    while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+                    bool sortLine = false;
+                    for (const char *k = ls; k < p->current.start && !sortLine; k++)
+                        sortLine = strncmp(k, "sort", 4) == 0;
+                    const char *f = c + 2;
+                    while (*f && *f != '\n' && *f != '.') f++;
+                    int fl = 0;
+                    if (*f == '.') { f++; while (isalnum((unsigned char)f[fl]) || f[fl] == '_') fl++; }
+                    if (sortLine && fl > 0 && fl < 40) {
+                        snprintf(arrowHint, sizeof(arrowHint),
+                                 "Aether has no lambdas: records sort by one field with `sorted_by(xs, \"%.*s\")`, "
+                                 "or `sorted_by_desc(xs, \"%.*s\")` for the largest first; it gives a new list.",
+                                 fl, f, fl, f);
+                    } else {
+                        snprintf(arrowHint, sizeof(arrowHint),
+                                 "Aether has no lambdas: declare one with `fn`, `fn add(a: Int, b: Int) -> Int { ret "
+                                 "a + b; }`, and call it by name; a function is not a value.");
+                    }
+                }
             }
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
-                                 arrowAfter
+                                 arrowHint[0] ? arrowHint
+                                 : arrowAfter
                                      ? "Aether has no arrow functions: declare one with `fn`, "
                                        "`fn add(a: Int, b: Int) -> Int { ret a + b; }`, and call it by name; a function "
                                        "is not a value."
@@ -6915,9 +6942,22 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                                  strcmp(member, "unwrap_or") == 0)
                             snprintf(unknownHint, sizeof(unknownHint), "Aether has no Option: use `%s` itself, "
                                      "`%s.field`, once `%s != nil` has been tested.", rn, rn, rn);
-                        else
-                            snprintf(unknownHint, sizeof(unknownHint), "define `fn %.60s(...)` inside `type %.*s "
-                                     "{ ... }`, or fix the method name.", member, (int)(dot - shown), shown);
+                        else {
+                            char tn[64], accField[64];
+                            bool accSet = false;
+                            snprintf(tn, sizeof(tn), "%.*s", (int)(dot - shown), shown);
+                            AST *recT = aetherIsBuiltinValueTypeName(tn) ? NULL : lookupType(tn);
+                            bool acc = recT && recT->type == AST_RECORD_TYPE &&
+                                       aetherAccessorField(recT, member, accField, sizeof(accField), &accSet);
+                            releaseTransientTypeNode(recT);
+                            if (acc)
+                                snprintf(unknownHint, sizeof(unknownHint), accSet
+                                         ? "Aether has no setters: write the field, `%s.%s = v;`."
+                                         : "Aether has no getters: read the field, `%s.%s`.", rn, accField);
+                            else
+                                snprintf(unknownHint, sizeof(unknownHint), "define `fn %.60s(...)` inside `type %.*s "
+                                         "{ ... }`, or fix the method name.", member, (int)(dot - shown), shown);
+                        }
                     } else if (strcmp(shown, callee) != 0) {
                         snprintf(unknownHint, sizeof(unknownHint),
                                  "'%s' is an Aether builtin, but this build of the compiler "
@@ -7401,6 +7441,24 @@ static void aetherJavaValue(const char *v, char *out, size_t n) {
                           strncmp(w, "List<", 5) == 0)) {
             snprintf(out, n, "[]");
             return;
+        }
+        /* `new int[26]`: Aether's `[0; 26]` (a model tester's Java series,
+         * checked ahead of round 512). */
+        {
+            static const struct { const char *w; const char *zero; } kZero[] = {
+                { "int[", "0" }, { "long[", "0" }, { "short[", "0" }, { "byte[", "0" }, { "double[", "0.0" },
+                { "float[", "0.0" }, { "boolean[", "false" }, { "bool[", "false" }, { "String[", "\"\"" },
+                { "string[", "\"\"" }, { "char[", "\"\"" },
+            };
+            for (size_t k = 0; k < sizeof(kZero) / sizeof(kZero[0]); k++) {
+                size_t kl = strlen(kZero[k].w);
+                if (strncmp(w, kZero[k].w, kl) != 0) continue;
+                const char *nEnd = memchr(w + kl, ']', (size_t)(v + len - (w + kl)));
+                if (nEnd && nEnd + 1 == v + len && nEnd > w + kl && nEnd - (w + kl) < 40) {
+                    snprintf(out, n, "[%s; %.*s]", kZero[k].zero, (int)(nEnd - (w + kl)), w + kl);
+                    return;
+                }
+            }
         }
         if (emptyCall && (strncmp(w, "StringBuilder(", 14) == 0 || strncmp(w, "StringBuffer(", 13) == 0)) {
             snprintf(out, n, "\"\"");
@@ -8637,16 +8695,30 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     }
     if (p->current.start && (strncmp(p->current.start, "++", 2) == 0 || strncmp(p->current.start, "--", 2) == 0) &&
         p->current.line == p->prevLine && p->prevLength > 0 && p->prevLength < 50 && p->prevStart &&
-        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_') &&
+        (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_' || p->prevStart[0] == ']') &&
         (p->current.start[2] == ';' || p->current.start[2] == ' ' || p->current.start[2] == '\n' ||
          p->current.start[2] == '\r' || p->current.start[2] == '}' || p->current.start[2] == '\0')) {
+        /* `counts[i]++` and `p.score++` drew "missing operator" and `score += 1;`:
+         * the whole target, from the statement's start (a model tester's Java
+         * series, checked ahead of round 512). */
+        const char *t0 = p->prevStart, *t1 = p->prevStart + p->prevLength;
+        const char *src = p->lexer.source;
+        const char *q = t0;
+        while (src && q > src && !strchr("\n;{}", q[-1])) q--;
+        while (q < t0 && (*q == ' ' || *q == '\t')) q++;
+        bool chain = q < t0 && t1 - q < 50 && (isalpha((unsigned char)*q) || *q == '_');
+        for (const char *c = q; chain && c < t1; c++)
+            if (!(isalnum((unsigned char)*c) || strchr("_.[] +-*'()\",", *c))) chain = false;
+        if (chain) t0 = q;
+        if (!(isalpha((unsigned char)*t0) || *t0 == '_')) goto notIncrement;
         char detail[120], hint[120];
         snprintf(detail, sizeof(detail), "`%.2s` is not Aether syntax.", p->current.start);
-        snprintf(hint, sizeof(hint), "write `%.*s %c= 1;`.", p->prevLength, p->prevStart, p->current.start[0]);
+        snprintf(hint, sizeof(hint), "write `%.*s %c= 1;`.", (int)(t1 - t0), t0, p->current.start[0]);
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
         p->hadError = true;
         return true;
     }
+notIncrement:
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF || p->current.line != p->prevLine)
         return false;
@@ -12894,6 +12966,25 @@ static AST *parseTypeDecl(AetherParser *p) {
         snprintf(hint, sizeof(hint), "write `type %.60s { field: Type; }`.", classNameTok->value);
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "a `type` has no `=` after its name.", hint);
+        p->hadError = true;
+        freeToken(classNameTok);
+        return NULL;
+    }
+    /* `type Player implements Comparable<Player> {`, `extends Base`: "missing
+     * operator or `=` between `implements` and `Comparable`?" (a model
+     * tester's Java series, checked ahead of round 512). */
+    if (p->current.type == REA_TOKEN_IDENTIFIER && p->current.start &&
+        ((p->current.length == 10 && strncmp(p->current.start, "implements", 10) == 0) ||
+         (p->current.length == 7 && strncmp(p->current.start, "extends", 7) == 0))) {
+        const char *e = p->current.start;
+        while (*e && *e != '\n' && *e != '{') e++;
+        while (e > p->current.start && (e[-1] == ' ' || e[-1] == '\t')) e--;
+        char detail[120], hint[240];
+        snprintf(detail, sizeof(detail), "Aether has no %s.",
+                 p->current.length == 7 ? "inheritance" : "interfaces");
+        snprintf(hint, sizeof(hint), "write `type %.60s { ... }`, with no `%.*s`.", classNameTok->value,
+                 (int)(e - p->current.start) < 80 ? (int)(e - p->current.start) : 80, p->current.start);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
         p->hadError = true;
         freeToken(classNameTok);
         return NULL;
