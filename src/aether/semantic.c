@@ -1476,6 +1476,7 @@ static int expectedOpaqueArgKind(const char *name, size_t len, int *expectsKind)
         (len == 7 && strncmp(name, "toon_at", len) == 0) ||
         (len == 11 && strncmp(name, "toon_has_at", len) == 0) ||
         (len == 8 && strncmp(name, "toon_len", len) == 0) ||
+        (len == 9 && strncmp(name, "toon_keys", len) == 0) ||
         (len == 9 && strncmp(name, "toon_type", len) == 0) ||
         (len == 9 && strncmp(name, "toon_free", len) == 0) ||
         (len == 12 && strncmp(name, "toon_is_text", len) == 0) ||
@@ -4192,6 +4193,17 @@ static const AetherBuiltinArity kAetherBuiltinArity[] = {
     {"aether_append_file", 18, 2, 2},
     {"aether_delete_file", 18, 1, 1},
     {"aether_rename_file", 18, 2, 2},
+    {"aether_mstream_byte_at", 22, 2, 2},
+    {"aether_mstream_bytes", 20, 1, 1},
+    {"aether_mstream_write_bytes", 26, 2, 2},
+    {"aether_try_mstream_save", 23, 2, 2},
+    {"aether_json_escape", 18, 1, 1},
+    {"aether_toon_encode", 18, 1, 1},
+    {"aether_try_write_file", 21, 2, 2},
+    {"aether_try_append_file", 22, 2, 2},
+    {"aether_binary_search", 20, 2, 2},
+    {"aether_lower_bound", 18, 2, 2},
+    {"aether_unique", 13, 1, 1},
     {"fileexists", 10, 1, 1},
     {"aether_read_line", 16, 0, 0},
     {"aether_read_all_stdin", 21, 0, 0},
@@ -4582,6 +4594,13 @@ static void aetherCheckBuiltinArity(const AST *node,
             continue;
         }
         given = node->child_count;
+        /* D118: the field-name schema ast_stdlib.c gives toon_encode */
+        if (given == 2 && strcmp(entry->name, "aether_toon_encode") == 0 && node->children[1] &&
+            node->children[1]->type == AST_STRING && node->children[1]->token &&
+            node->children[1]->token->value &&
+            strncmp(node->children[1]->token->value, "@toon-schema\n", 13) == 0) {
+            given = 1;
+        }
         if (given >= entry->minArgs && given <= entry->maxArgs) {
             return;
         }

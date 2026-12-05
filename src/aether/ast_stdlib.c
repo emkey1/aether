@@ -345,6 +345,167 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     return true;
 }
 
+/* D118: toon_encode(v). The engine's records carry no field names, so the
+ * call gets a second argument naming them for v's declared type:
+ * "@toon-schema\n", the type, then a line for each record type it reaches,
+ * "Type\t<slot> <field> <field type>\t..." (pscal-core stdlib.c reads it).
+ * A value whose type is not known here keeps one argument; a record in it
+ * then stops at run time with a hint to give it a declared type. */
+typedef struct {
+    char *s;
+    size_t n, cap;
+    bool failed;
+} AetherSchemaText;
+
+static void aetherSchemaAppend(AetherSchemaText *t, const char *s, size_t n) {
+    if (t->failed) return;
+    if (t->n + n + 1 > t->cap) {
+        size_t cap = t->cap ? t->cap * 2 : 256;
+        while (cap < t->n + n + 1) cap *= 2;
+        char *grown = (char *)realloc(t->s, cap);
+        if (!grown) { t->failed = true; return; }
+        t->s = grown;
+        t->cap = cap;
+    }
+    memcpy(t->s + t->n, s, n);
+    t->n += n;
+    t->s[t->n] = '\0';
+}
+
+/* The record type a type name reaches through `[]` and a map's value:
+ * `P[]`, `Map[Text, P[]]` -> `P`. Writes it to `out` (empty when none). */
+static void aetherSchemaBaseType(const char *t, char *out, size_t outSize) {
+    out[0] = '\0';
+    if (!t) return;
+    char buf[256];
+    snprintf(buf, sizeof(buf), "%s", t);
+    for (int guard = 0; guard < 16; guard++) {
+        size_t n = strlen(buf);
+        while (n && buf[n - 1] == ' ') buf[--n] = '\0';
+        if (n > 2 && strcmp(buf + n - 2, "[]") == 0) {
+            buf[n - 2] = '\0';
+            continue;
+        }
+        if (strncmp(buf, "Map[", 4) == 0 && n > 5 && buf[n - 1] == ']') {
+            int depth = 0;
+            size_t comma = 0;
+            for (size_t i = 4; i + 1 < n; i++) {
+                if (buf[i] == '[') depth++;
+                else if (buf[i] == ']') depth--;
+                else if (buf[i] == ',' && depth == 0) { comma = i; break; }
+            }
+            if (!comma) return;
+            size_t from = comma + 1;
+            while (buf[from] == ' ') from++;
+            memmove(buf, buf + from, n - 1 - from);
+            buf[n - 1 - from] = '\0';
+            continue;
+        }
+        break;
+    }
+    snprintf(out, outSize, "%s", buf);
+}
+
+/* Appends "\tslot field type" for each field of record type `name` (its
+ * "Type.field#slot" entries, in declaration order) and queues the record
+ * types its fields reach. Returns false when `name` is no record type here. */
+static bool aetherSchemaRecordAs(AetherParser *p, const char *keyName, const char *name,
+                                 AetherSchemaText *t, char queue[][96], int *queued, int cap);
+
+static bool aetherSchemaRecord(AetherParser *p, const char *name, AetherSchemaText *t,
+                               char queue[][96], int *queued, int cap) {
+    if (aetherSchemaRecordAs(p, name, name, t, queue, queued, cap)) return true;
+    /* A type of a used module, `R` or `geo.R`: its "use:R.f#slot" keys. */
+    const char *bare = strrchr(name, '.') ? strrchr(name, '.') + 1 : name;
+    char used[112];
+    snprintf(used, sizeof(used), "use:%s", bare);
+    return aetherSchemaRecordAs(p, used, name, t, queue, queued, cap);
+}
+
+static bool aetherSchemaRecordAs(AetherParser *p, const char *keyName, const char *name,
+                                 AetherSchemaText *t, char queue[][96], int *queued, int cap) {
+    size_t nameLen = strlen(keyName);
+    size_t emitLen = strlen(name);
+    bool any = false;
+    /* A type with methods has a hidden field before the declared ones, as
+     * aetherLowerSortedBy counts it. */
+    int shift = 0;
+    if (strncmp(keyName, "use:", 4) == 0) {
+        char mkey[160];
+        snprintf(mkey, sizeof(mkey), "%s#methods", keyName);
+        shift = p->fieldTypes && bindingTableGet(p->fieldTypes, mkey, strlen(mkey)) ? 1 : 0;
+    } else {
+        shift = aetherAstTypeHasMethods(name) ? 1 : 0;
+    }
+    const AetherBindingTable *ft = p->fieldTypes;
+    for (size_t i = 0; ft && i < ft->count; i++) {
+        const char *key = ft->items[i].name;
+        size_t keyLen = key ? strlen(key) : 0;
+        if (keyLen < nameLen + 7 || strncmp(key, keyName, nameLen) != 0 || key[nameLen] != '.' ||
+            strcmp(key + keyLen - 5, "#slot") != 0)
+            continue;
+        const char *field = key + nameLen + 1;
+        size_t fieldLen = keyLen - nameLen - 1 - 5;
+        if (fieldLen == 0 || memchr(field, '.', fieldLen) || memchr(field, '#', fieldLen)) continue;
+        char tkey[256];
+        snprintf(tkey, sizeof(tkey), "%s.%.*s", keyName, (int)fieldLen, field);
+        const char *ftype = bindingTableGet(ft, tkey, strlen(tkey));
+        const char *slotText = ft->items[i].typeName;
+        if (!ftype || !*ftype || strchr(ftype, '\t') || strchr(ftype, '\n') || !slotText || !*slotText)
+            continue;
+        if (!any) {
+            aetherSchemaAppend(t, "\n", 1);
+            aetherSchemaAppend(t, name, emitLen);
+            any = true;
+        }
+        aetherSchemaAppend(t, "\t", 1);
+        char slotBuf[24];
+        snprintf(slotBuf, sizeof(slotBuf), "%ld", strtol(slotText, NULL, 10) + shift);
+        aetherSchemaAppend(t, slotBuf, strlen(slotBuf));
+        aetherSchemaAppend(t, " ", 1);
+        aetherSchemaAppend(t, field, fieldLen);
+        aetherSchemaAppend(t, " ", 1);
+        aetherSchemaAppend(t, ftype, strlen(ftype));
+        char base[96];
+        aetherSchemaBaseType(ftype, base, sizeof(base));
+        if (!base[0]) continue;
+        bool seen = false;
+        for (int q = 0; q < *queued && !seen; q++) seen = strcmp(queue[q], base) == 0;
+        if (!seen && *queued < cap) snprintf(queue[(*queued)++], 96, "%s", base);
+    }
+    return any;
+}
+
+static AST *aetherBuildStringConst(const char *text, int line);
+
+static void aetherLowerToonEncode(AetherParser *p, AST *call, int line) {
+    if (call->child_count != 1 || !p->fieldTypes) return;
+    AST *arg = call->children[0];
+    char *type = inferLetTypeName(p, arg);
+    if (!type) type = aetherSortedListTypeName(p, arg);
+    if (!type) type = aetherInferSliceBaseTypeName(p, arg);
+    if (!type || strchr(type, '\n') || strchr(type, '\t')) { free(type); return; }
+    enum { kCap = 64 };
+    char queue[kCap][96];
+    int queued = 0;
+    aetherSchemaBaseType(type, queue[0], sizeof(queue[0]));
+    if (queue[0][0]) queued = 1;
+    AetherSchemaText t = {0};
+    aetherSchemaAppend(&t, "@toon-schema\n", 13);
+    aetherSchemaAppend(&t, type, strlen(type));
+    free(type);
+    int records = 0;
+    for (int q = 0; q < queued; q++)
+        if (aetherSchemaRecord(p, queue[q], &t, queue, &queued, kCap)) records++;
+    if (records > 0 && !t.failed) {
+        AST *schema = aetherBuildStringConst(t.s, line);
+        if (schema) {
+            addChild(call, schema);
+        }
+    }
+    free(t.s);
+}
+
 /* Front-end checks and lowerings of a just-parsed call to a standard-library
  * helper, by its canonical name. Returns false (reported) to reject it. */
 bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
@@ -355,6 +516,10 @@ bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
     if (call->left || aetherAstIsTopLevelUserFunction(fn)) return true;
     if (strcmp(fn, "aether_sorted_by") == 0 || strcmp(fn, "aether_sorted_by_desc") == 0) {
         return aetherLowerSortedBy(p, call, fn + strlen("aether_"), line);
+    }
+    if (strcmp(fn, "aether_toon_encode") == 0) {
+        aetherLowerToonEncode(p, call, line);
+        return true;
     }
     /* D68: `length(m)` on a map. */
     if (strcasecmp(fn, "length") == 0 && call->child_count == 1) {
@@ -599,11 +764,90 @@ AST *aetherMapHoistFieldReceivers(AetherParser *p, AST *node) {
 
 /* A record that a library call gives, used as a receiver: `get(m, k, d).x`,
  * `values(m)[0].x`. Bound to a temp like a map read; it was "Unknown field 'x'",
- * with no code or file. `f().x` on the program's own function stays FIELD-002. */
+ * with no code or file. `f().x` on the program's own function is
+ * aetherLiftCallResult's (D118). */
 static bool aetherIsLibraryCall(const AST *n) {
     return n && n->type == AST_PROCEDURE_CALL && !n->left && n->token && n->token->value &&
            !aetherIsMapGet(n) && !aetherAstIsTopLevelUserFunction(n->token->value) &&
            (strncmp(n->token->value, "aether_", 7) == 0 || getVmBuiltinID(n->token->value) >= 0);
+}
+
+/* D118: the statement's call log (AetherParser.stmtCalls). */
+void aetherNoteStmtCall(AetherParser *p, AST *call) {
+    if (!p || !call || p->forwardScan) return;
+    if (p->stmtCallCount == p->stmtCallCap) {
+        int cap = p->stmtCallCap ? p->stmtCallCap * 2 : 16;
+        AST **grown = (AST **)realloc(p->stmtCalls, sizeof(AST *) * (size_t)cap);
+        if (!grown) return;
+        p->stmtCalls = grown;
+        p->stmtCallCap = cap;
+    }
+    p->stmtCalls[p->stmtCallCount++] = call;
+}
+
+static bool aetherSubtreeHas(const AST *root, const AST *n) {
+    if (!root) return false;
+    if (root == n) return true;
+    if (aetherSubtreeHas(root->left, n) || aetherSubtreeHas(root->right, n) ||
+        aetherSubtreeHas(root->extra, n))
+        return true;
+    for (int i = 0; i < root->child_count; i++)
+        if (aetherSubtreeHas(root->children[i], n)) return true;
+    return false;
+}
+
+/* Did no call of this statement outside `expr` finish before it? A call that
+ * encloses `expr` finishes after it, so it is not in the log yet. */
+bool aetherNoCallBefore(AetherParser *p, const AST *expr) {
+    if (!p || !expr) return false;
+    for (int i = p->stmtCallBase; i < p->stmtCallCount; i++)
+        if (p->stmtCalls[i] && !aetherSubtreeHas(expr, p->stmtCalls[i])) return false;
+    return true;
+}
+
+/* The log's calls inside `expr`, which a hoist moves ahead of the statement:
+ * they still run in their turn, so a later hoist need not wait for them. */
+void aetherForgetStmtCalls(AetherParser *p, const AST *expr) {
+    for (int i = p->stmtCallBase; i < p->stmtCallCount; i++)
+        if (p->stmtCalls[i] && aetherSubtreeHas(expr, p->stmtCalls[i])) p->stmtCalls[i] = NULL;
+}
+
+/* D118: `pair().0`, `make_pt(3).x`, `new C().make(5).n`: the tuple or record
+ * that the program's own call gives, bound to a temp ahead of the statement as
+ * a library call's is below, so it can be read like a variable. Only while no
+ * other call of the statement ran before it. NULL when it is not bound (the
+ * caller then reports as before). */
+AST *aetherLiftCallResult(AetherParser *p, AST *call, int line) {
+    if (!p || !call || p->forwardScan || !aetherHoistsSpliced(p) || call->type != AST_PROCEDURE_CALL ||
+        aetherIsMapGet(call) || !aetherNoCallBefore(p, call))
+        return NULL;
+    char *tn = inferLetTypeName(p, call);
+    if (!tn) tn = aetherInferSliceBaseTypeName(p, call);
+    if (!tn) return NULL;
+    VarType vt = TYPE_UNKNOWN;
+    AST *typeNode = buildTypeNodeFromName(tn, strlen(tn), line, &vt);
+    if (!typeNode || (vt != TYPE_POINTER && vt != TYPE_RECORD)) {
+        if (typeNode) freeAST(typeNode);
+        free(tn);
+        return NULL;
+    }
+    static PSCAL_THREAD_LOCAL int liftSerial = 0;
+    char name[48];
+    snprintf(name, sizeof(name), "__aether_cv_%d", ++liftSerial);
+    aetherForgetStmtCalls(p, call);
+    AST *decl = newASTNode(AST_VAR_DECL, NULL);
+    addChild(decl, buildVarRef(name, vt, line));
+    setLeft(decl, call);
+    setRight(decl, typeNode);
+    setTypeAST(decl, vt);
+    aetherAstRegisterExplicitTypedDecl(decl);
+    if (p->bindings) bindingTableSet(p->bindings, name, tn);
+    free(tn);
+    AST *hoist = newASTNode(AST_COMPOUND, NULL);
+    hoist->i_val = 1;
+    addChild(hoist, decl);
+    pushPendingObjLit(p, hoist);
+    return buildVarRef(name, vt, line);
 }
 
 /* `node`, if it is a record that a library call gives (or an element of a list

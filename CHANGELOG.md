@@ -15,6 +15,44 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-25
+
+The front end, on `1.11-dev`, with pscal-core at a new pin; not a release. Twelve new builtins and three forms that
+were errors (D118, from another model's list for 1.2); every program that compiled before compiles and prints as
+before, unless it declares a function of one of these names, which still wins over the builtin.
+
+- JSON out: `toon_encode(v)` writes an Int, Real, Text, Bool, list, `Map[Text, T]` or record as JSON text, nested
+  records and lists of records included, so a program needs no hand-escaped quotes; `json_escape(t)` escapes a Text
+  for use inside a JSON string. The engine's records carry no field names, so the front end passes `toon_encode`
+  the field names of its argument's declared type (a type from a `use`d module included); a record whose type the
+  compiler cannot see stops with "the field names of this record are not known here" and the hint to give it a
+  declared type (`json_out_pass`, `toon_keys_pass`).
+- `toon_keys(node)` lists a TOON object's keys in document order, `[]` for any other node (`toon_keys_pass`).
+- Bytes of an `MStream`: `mstream_byte_at(ms, i)` (0 to 255; outside the stream it stops and says the range),
+  `mstream_bytes(ms)` as an `Int[]`, NULs included, and `mstream_write_bytes(ms, bytes)`, which stops on an element
+  outside 0 to 255 before writing any (`mstream_bytes_pass`, `mstream_byte_at_range_fail`,
+  `mstream_write_bytes_range_fail`).
+- Checked writes, in an `fx` block like the writes they mirror: `try_write_file(path, text)`,
+  `try_append_file(path, text)` and `try_mstream_save(ms, path)` return `false` where `write_file` would stop
+  (`checked_writes_pass`, `checked_write_needs_fx_fail`).
+- On an ascending `Int[]`, `Real[]` or `Text[]`: `binary_search(xs, x)` (the first index of `x`, or -1) and
+  `lower_bound(xs, x)` (the first index not below `x`); `unique(xs)` keeps each value's first occurrence, in order
+  (`search_unique_pass`).
+- Read straight off the program's own call: a tuple position (`pair().0`, was TUP-001), a field (`makePt(3).x`, was
+  FIELD-002) and a method (`makeC(4).twice()`), and an array `+` as a call's argument (`solve(cols + [c], n)`, was
+  TYPE-001). The call, or the `+`, runs ahead of the statement into a hidden variable, so each call still runs once.
+  When another call of the same statement runs before it, moving it would change the order of the calls, so that
+  case keeps its error, now worded to say so. A loop condition, the right of `&&` or `||`, an `if` branch and an
+  `else if` condition evaluate theirs where they stand, and a `@pre` or `@post` clause ahead of its test
+  (`call_result_lift_pass`, `own_call_field_fail`, `field_off_call_fail`, `array_plus_expr_fail`).
+
+Re-grading 44,217 archived attempts moves 35 against `2026-12-05-24`, all of them out of a coded error. 18, all
+fine-tuned models' answers, call `toon_keys`; the other 17 read a tuple position off a call or pass an array `+`
+(`solve(cols + [c], n)`). 20 now pass and 14 print a wrong answer of their own making (a stack walked in reverse,
+`print` with no newline, a digit count never raised). One stops with an uncoded "Cannot assign NIL to integer": past
+its `parse_expr(e, 0).0` it re-declares a parameter in a destructure that reads it, `let (left, pos) = f(s, pos);`,
+which `2026-12-05-24` lets through as well.
+
 ## 2026-12-05-24
 
 The front end, on `1.11-dev`; not a release. A warning only: every program compiles and prints as before.

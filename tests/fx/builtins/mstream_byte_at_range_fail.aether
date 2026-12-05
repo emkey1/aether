@@ -1,0 +1,7 @@
+// An index past the end of the stream stops the program and says the range.
+fn main() -> Void {
+    let ms: MStream = mstream_from_text("ab");
+    fx { println(mstream_byte_at(ms, 1)); }
+    fx { println(mstream_byte_at(ms, 2)); }
+    ret;
+}

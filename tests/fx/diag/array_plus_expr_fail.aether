@@ -1,7 +1,7 @@
 // Array `+` builds a new array only as the whole value of a `let`, an
-// assignment or a `ret`. Inside another expression each of these compiled and
-// stopped at run time with "Operands must be numbers for arithmetic operation
-// '+' ... Got ARRAY and ARRAY"; now TYPE-001 says to bind it first.
+// assignment, a `ret` or (D118) a call's argument. Elsewhere these compiled and
+// stopped at run time with "Operands must be numbers ... Got ARRAY and ARRAY";
+// now TYPE-001 says to bind it first. Lines 16 and 17 run.
 type Bag {
     xs: Int[];
 }

@@ -1,0 +1,24 @@
+// D118: toon_keys lists an object's keys in document order, [] for any other
+// node; with toon_encode a record goes out as JSON and comes back.
+type Item {
+    name: Text;
+    qty: Int;
+}
+
+fn main() -> Void {
+    let it: Item = new Item { name: "pen \"blue\"", qty: 3 };
+    let doc: ToonDoc = toon_parse(toon_encode(it));
+    let root: ToonNode = toon_root(doc);
+    let keys: Text[] = toon_keys(root);
+    let other: ToonDoc = toon_parse("{\"z\":1,\"a\":{\"b\":2},\"m\":[1,2]}");
+    let o: ToonNode = toon_root(other);
+    fx {
+        println(join(keys, ","), " ", toon_get_text_or(root, "name", "?"), " ", toon_get_int_or(root, "qty", 0));
+        println(join(toon_keys(o), ","));
+        println(join(toon_keys(toon_key_or(o, "a", [])), ","));
+        println(length(toon_keys(toon_key_or(o, "m", []))), " ", length(toon_keys(toon_key_or(o, "nope", []))));
+    }
+    toon_close(doc);
+    toon_close(other);
+    ret;
+}

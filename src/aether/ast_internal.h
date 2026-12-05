@@ -220,6 +220,14 @@ typedef struct {
     AST **pendingObjLits;
     int pendingObjLitCount;
     int pendingObjLitCapacity;
+    /* D118: the calls finished in the statement being parsed, from
+     * stmtCallBase (parseStatement saves and restores it around a nested
+     * statement). A call's result is bound to a temp ahead of the statement
+     * only when no call outside it ran first, so no call changes its turn. */
+    AST **stmtCalls;
+    int stmtCallCount;
+    int stmtCallCap;
+    int stmtCallBase;
     int nextObjLitId;          /* monotonic counter for unique temp names */
     int nextLoopId;            /* monotonic counter for foreach / step temp names */
     /* Missing-operand diagnostics (aetherReportMissingExpr). A binary or unary
@@ -410,6 +418,11 @@ char *aetherChainReceiverType(AetherParser *p, AST *call, const char *method);
 bool aetherChainEqual(const AST *a, const AST *b);
 AST *aetherHoistCallReceivers(AetherParser *p, AST *node);
 AST *aetherBindCallRecord(AetherParser *p, AST *node, int line);
+void aetherNoteStmtCall(AetherParser *p, AST *call);
+bool aetherNoCallBefore(AetherParser *p, const AST *expr);
+void aetherForgetStmtCalls(AetherParser *p, const AST *expr);
+AST *aetherLiftCallResult(AetherParser *p, AST *call, int line);
+AST *aetherHoistArrayConcatArg(AetherParser *p, AST *arg);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);
 bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n);

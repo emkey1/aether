@@ -415,6 +415,12 @@
         "date": "2026-12-04",
         "body_sha256": "4e946ec5e31210f2fbe1ffaae8b6bb8b5bd0b76d3728d19f48d20a4d8a2f4b9d",
         "o200k": null
+      },
+      {
+        "stamp": "2026-12-05-1",
+        "date": "2026-12-05",
+        "body_sha256": "178644e776a774bdde9ee990ef87d0050d335d298f4ad1c86a50ef31638b024a",
+        "o200k": null
       }
     ],
     "docs/aether_for_llms_medium_contexts.md": [
@@ -609,6 +615,12 @@
         "date": "2026-12-01",
         "body_sha256": "dba3baa9911c831faf2124b5b2d8c73546be5fe678cb6b705340783df6ece88c",
         "o200k": 13473
+      },
+      {
+        "stamp": "2026-12-05-1",
+        "date": "2026-12-05",
+        "body_sha256": "3ff3193c9ab1978d60cca4701f6daeaa938f9876a2a8f279b7ec4543a0fcda43",
+        "o200k": null
       }
     ],
     "docs/aether_for_llms_with_small_contexts.md": [
@@ -772,6 +784,12 @@
         "stamp": "2026-11-24-1",
         "date": "2026-11-24",
         "body_sha256": "e91d2e58bcb44fbbfc59ee2a285b6869a09f5158d2658ab73cc0a4c3d097dbfa",
+        "o200k": null
+      },
+      {
+        "stamp": "2026-12-05-1",
+        "date": "2026-12-05",
+        "body_sha256": "5aad1504fe1706d4dd5f466fe31d9463e89ba8f8f8f5e94c958790c302c7b2a9",
         "o200k": null
       }
     ],

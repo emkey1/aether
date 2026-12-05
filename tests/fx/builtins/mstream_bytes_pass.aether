@@ -1,0 +1,21 @@
+// D118 (the Carbon model's 1.2 list): an MStream's bytes come back out as Ints,
+// NULs included, where mstream_text stops at a NUL.
+fn main() -> Void {
+    let ms: MStream = mstream_new();
+    mstream_write_bytes(ms, [72, 0, 255, 10]);
+    mstream_write_byte(ms, 7);
+    let all: Int[] = mstream_bytes(ms);
+    let empty: MStream = mstream_new();
+    fx {
+        println(mstream_length(ms), " ", length(all));
+        loop b in all { print(b, " "); }
+        println("");
+        println(mstream_byte_at(ms, 0), " ", mstream_byte_at(ms, 1), " ", mstream_byte_at(ms, 2));
+        println(length(mstream_bytes(empty)));
+    }
+    mstream_write_bytes(empty, []);
+    fx { println(mstream_length(empty)); }
+    mstream_free(ms);
+    mstream_free(empty);
+    ret;
+}

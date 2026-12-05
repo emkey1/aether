@@ -1,0 +1,7 @@
+// A value that is not a byte stops the write before anything is written.
+fn main() -> Void {
+    let ms: MStream = mstream_new();
+    mstream_write_bytes(ms, [1, 2, 256]);
+    fx { println(mstream_length(ms)); }
+    ret;
+}

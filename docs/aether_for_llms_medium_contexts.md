@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-01-1*
+*Guide version: 2026-12-05-1*
 
 Everything needed to write correct Aether in one shot.
 
@@ -79,10 +79,10 @@ Everything needed to write correct Aether in one shot.
     parameter after a `const` (`limit` beside `LIMIT`).
     ✗ `loop i in 0..n { }` when `i` is already a variable
 21. **TUP-001.** Tuples are narrow. `let (a, b) = pair();` works on a direct
-    top-level helper call. To read one field, bind first: `let t = pair(); t.0;`
-    — never `pair().0` chained onto the call. A tuple fn may `ret g(x);` when
-    `g` returns the same tuple type. If the producer is a method or an
-    expression, return a record and read its fields instead.
+    top-level helper call. To read one field, bind it: `let t = pair(); t.0;`.
+    A tuple fn may `ret g(x);` when `g` returns the same tuple type. If the
+    producer is a method or an expression, return a record and read its fields
+    instead.
 22. **IMP-001 / MOD-001 / MOD-002.** Canonical import is `use "module_name";`.
     Never invent an import. Imported names match exported names *exactly* — `use`
     does not rename, so an export called `labelScore` is called
@@ -661,9 +661,9 @@ Complete helper surface:
   `toon_is_bool`, `toon_is_null`, `toon_is_arr`, `toon_is_obj`
 
 Node-value accessors keep the `_value` suffix (`toon_int_value`); field getters
-do not (`toon_get_int`). There is no bare `toon_int` or `toon_text`, and no
-`toon_keys`: an object's keys cannot be listed; test known keys with
-`toon_has_key`. Keys are `Text`, indexes are `Int`.
+do not (`toon_get_int`). There is no bare `toon_int` or `toon_text`.
+`toon_keys(node)` lists an object's keys, and `toon_encode(v)` writes a value
+as JSON. Keys are `Text`, indexes are `Int`.
 
 **Ownership.** `toon_parse_file(path)` is effectful (file I/O — call it inside
 `fx`); `toon_parse(text)` and every node operation are pure. The `ToonDoc` owns
@@ -987,7 +987,7 @@ The compiler prints a stable code in brackets; apply its fix.
   mark its helpers `@pure` too.
 - **[REC-001]** `==` on a type that contains itself → `same(a, b)` or compare fields.
 - **[TUP-001]** tuple misuse → destructure a direct call, or bind and read one
-  field; never chain onto the call.
+  field.
 - **[ARR-001]** an array or map parameter changed but never returned, or a
   returned array or map dropped → `xs = f(xs)`.
 - **[LOOP-001]** a `loop x in xs` body changes `xs` → walk a worklist by index,

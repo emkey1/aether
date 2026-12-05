@@ -1727,10 +1727,35 @@ fn main() -> Void {
 }
 ```
 
+A tuple position, a field or a method may follow a call of the program's own
+(decision D118): the call runs ahead of the statement and its result is held
+in a hidden variable, so `pair().0` and `make().x` read like variables. An
+array `+` that is a call's argument is built the same way. Either is refused
+when another call of the statement runs before it, since it would then run
+first: TUP-001 for a tuple position, FIELD-002 for a field, TYPE-001 for an
+array `+`. A loop condition, the right of `&&`/`||`, an `if` branch and an
+`else if` condition evaluate their own calls where they stand.
+
+```aether @ok id=G.Postfix.6
+type P { x: Int; }
+fn pair() -> (Int, Int) { ret (1, 2); }
+fn make(k: Int) -> P { ret new P { x: k }; }
+fn total(xs: Int[]) -> Int { ret length(xs); }
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    fx { println(pair().0, " ", make(4).x, " ", total(xs + [3])); }
+}
+```
+
+```text
+1 4 3
+```
+
 ```aether @reject=TUP-001 id=G.Postfix.2
 fn pair() -> (Int, Int) { ret (1, 2); }
+fn one() -> Int { ret 1; }
 fn main() -> Void {
-    fx { println(pair().0); }
+    fx { println(one(), pair().0); }
 }
 ```
 

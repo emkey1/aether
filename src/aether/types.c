@@ -551,6 +551,7 @@ static const AST *lookupCallee(const AST *call, const AetherTypeEnv *env);
 #define RET_ARG0 ((AetherTypeKind)103)  /* the first argument's type */
 #define RET_ELEM0 ((AetherTypeKind)104) /* the first argument's element type */
 #define RET_ARRAY_OF_ARG0 ((AetherTypeKind)105) /* `[v; n]`: an array of v's type */
+#define RET_INT_ARRAY ((AetherTypeKind)106)
 typedef struct { const char *name; AetherTypeKind ret; const char *handle; } BuiltinRet;
 static const BuiltinRet kBuiltinReturns[] = {
     /* Int */
@@ -634,6 +635,7 @@ static const BuiltinRet kBuiltinReturns[] = {
     {"sqlitecolumndouble", AETHER_T_REAL, NULL},
     /* Text[] */
     {"split", RET_TEXT_ARRAY, NULL}, {"aether_read_lines", RET_TEXT_ARRAY, NULL},
+    {"yyjsongetkeys", RET_TEXT_ARRAY, NULL},
     {"aether_try_read_lines_list", RET_TEXT_ARRAY, NULL},
     {"aether_try_sqlite_exec", AETHER_T_INT, NULL}, {"aether_try_sqlite_prepare", AETHER_T_INT, NULL},
     {"aether_args", RET_TEXT_ARRAY, NULL},
@@ -662,6 +664,14 @@ static const BuiltinRet kBuiltinReturns[] = {
     {"aether_sorted", RET_ARG0, NULL}, {"aether_sorted_desc", RET_ARG0, NULL},
     {"aether_sorted_by", RET_ARG0, NULL}, {"aether_sorted_by_desc", RET_ARG0, NULL},
     {"aether_reversed", RET_ARG0, NULL},
+    /* D118 */
+    {"aether_unique", RET_ARG0, NULL}, {"aether_mstream_bytes", RET_INT_ARRAY, NULL},
+    {"aether_mstream_byte_at", AETHER_T_INT, NULL}, {"aether_binary_search", AETHER_T_INT, NULL},
+    {"aether_lower_bound", AETHER_T_INT, NULL},
+    {"aether_json_escape", AETHER_T_TEXT, NULL}, {"aether_toon_encode", AETHER_T_TEXT, NULL},
+    {"aether_try_write_file", AETHER_T_BOOL, NULL}, {"aether_try_append_file", AETHER_T_BOOL, NULL},
+    {"aether_try_mstream_save", AETHER_T_BOOL, NULL},
+    {"aether_mstream_write_bytes", AETHER_T_VOID, NULL},
     {"aether_repeat_array", RET_ARRAY_OF_ARG0, NULL},
     {"aether_sum", RET_ELEM0, NULL}, {"aether_min_of", RET_ELEM0, NULL}, {"aether_max_of", RET_ELEM0, NULL},
     /* Void */
@@ -711,6 +721,10 @@ static const BuiltinParamSpec kBuiltinParamSpecs[] = {
     {"sqlitebindint", "III"}, {"sqlitebinddouble", "IIR"}, {"sqlitebindtext", "IIT"},
     {"sqlitebindnull", "II"}, {"sqlitechanges", "I"}, {"sqlitelastinsertrowid", "I"},
     {"sqliteerrmsg", "I"},
+    /* D118 */
+    {"aether_mstream_byte_at", "MI"}, {"aether_mstream_bytes", "M"}, {"aether_mstream_write_bytes", "M?"},
+    {"aether_try_mstream_save", "MT"}, {"aether_json_escape", "T"}, {"aether_try_write_file", "TT"},
+    {"aether_try_append_file", "TT"},
 };
 
 static int builtinParamSpecType(const char *name, int index, AetherType *out) {
@@ -980,6 +994,12 @@ static AetherType typeOfCall(const AST *e, const AetherTypeEnv *env) {
         AetherType t = mk(AETHER_T_ARRAY);
         t.rank = 1;
         t.elem = AETHER_T_TEXT;
+        return t;
+    }
+    if (b->ret == RET_INT_ARRAY) {
+        AetherType t = mk(AETHER_T_ARRAY);
+        t.rank = 1;
+        t.elem = AETHER_T_INT;
         return t;
     }
     if (b->ret == RET_RANDOM)
@@ -2505,7 +2525,8 @@ static void ruleCalledValue(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
  * steps: the whole value of a `let`, an assignment or a `ret`. Inside another
  * expression (a call argument, `len(xs + ys)`) it compiled and stopped at run
  * time with "Operands must be numbers for arithmetic operation '+' ... Got
- * ARRAY and ARRAY". */
+ * ARRAY and ARRAY". A call's argument is bound to a temp by the parser (D118,
+ * aetherHoistArrayConcatArg) unless another call of the statement ran first. */
 static int ruleArrayPlus(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
     if (e->type != AST_BINARY_OP || !e->token || e->token->type != TOKEN_PLUS) return 0;
     AetherType lt = aetherTypeOf(e->left, env), rt = aetherTypeOf(e->right, env);

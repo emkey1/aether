@@ -882,8 +882,26 @@ fn main() -> Void {
 ```
 
 Tuples are deliberately narrow: a tuple is a return type, unpacked or bound
-directly from the call. It cannot be a parameter, a field or an array element,
-and `divmod(9, 4).0` must be written as two steps:
+directly from the call. It cannot be a parameter, a field or an array element.
+A position can be read straight off the call, which then runs ahead of the
+statement with its tuple held in a hidden variable:
+
+```aether
+fn divmod(a: Int, b: Int) -> (Int, Int) {
+    ret (a div b, a % b);
+}
+
+fn main() -> Void {
+    fx { println(divmod(17, 5).0, " ", divmod(9, 4).1); }
+}
+```
+
+```text
+3 1
+```
+
+Moving the call ahead would change the order of the calls if another call of
+the same statement runs before it, so there it must be written as two steps:
 
 ```aether @reject=TUP-001
 fn divmod(a: Int, b: Int) -> (Int, Int) {
@@ -891,15 +909,19 @@ fn divmod(a: Int, b: Int) -> (Int, Int) {
 }
 
 fn main() -> Void {
-    fx { println(divmod(9, 4).0); }
+    fx { println(abs(-3), " ", divmod(9, 4).0); }
 }
 ```
 
 ```text
-prog.aether:6: [TUP-001] Aether tuple parser error: tuple index .0 access is only supported on a variable, not directly on a call result.
+prog.aether:6: [TUP-001] Aether tuple parser error: tuple index .0 cannot be read straight off a call that comes after another call in the same statement: the calls would run out of order.
 hint: bind the call first, for example `let t = pair(); t.0;`.
 help: see TUP-001 in the Aether guide
 ```
+
+The same holds for a record's field, `make_pt(3).x`, and a method,
+`make_pt(3).norm()`, and for an array `+` passed to a call,
+`total(xs + [5])`.
 
 When you need more than that, return a record.
 
@@ -1428,10 +1450,12 @@ sorted: 1 3 4 5 6 9
   is `n` copies of `v`.
 - `xs = xs + [v];` appends; `xs + ys` concatenates. There is no resize call:
   grow by appending and shrink by slicing (`xs = xs[..n];`).
-- Array `+` makes a new array only as the whole value of a `let`, an
-  assignment or a `ret`, because the compiler turns it into append steps.
-  Inside another expression, such as an argument (`solve(cols + [c], n)`), it
-  is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`, and pass
+- Array `+` makes a new array as the whole value of a `let`, an assignment or
+  a `ret`, because the compiler turns it into append steps. Since
+  `2026-12-05-25` it may also be a call's argument, `solve(cols + [c], n)`: the
+  compiler builds it in a temp just before the statement, as long as no other
+  call of the statement comes first (that call would then run second). Anywhere
+  else it is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`, and use
   `next`.
 - `xs[i]` reads and `xs[i] = v;` writes. An index outside the array stops the
   program with `ARR-003` (below).
@@ -2282,38 +2306,44 @@ returns `(doc, ok)` instead of stopping.
 
 ### Writing JSON
 
-There is no JSON writer; build the text. Escape the backslashes (first), the
-quotes, and the line breaks and tabs in any text value you embed: JSON allows
-no raw control character inside a string, and `toon_parse` rejects one.
+`toon_encode(v)` writes a value as JSON text: an `Int`, `Real`, `Text`, `Bool`,
+list, `Map[Text, T]` or record, nested ones included. A record's fields go out
+by name, and the compiler takes the names from the value's declared type, so a
+record whose type it cannot see stops at run time with a hint to give it one.
+`toon_keys(node)` lists an object's keys in document order, and
+`json_escape(t)` escapes a `Text` for a JSON string you build yourself.
 
 ```aether
-@pure
-fn jsonText(s: Text) -> Text {
-    let e: Text = replace(replace(s, "\\", "\\\\"), "\"", "\\\"");
-    e = replace(replace(replace(e, "\n", "\\n"), "\r", "\\r"), "\t", "\\t");
-    ret "\"" + e + "\"";
+type Item {
+    name: Text;
+    count: Int;
+    tags: Text[];
 }
 
 fn main() -> Void {
-    let name: Text = "say \"hi\"\non two lines";
-    let count: Int = 3;
-    let json: Text = "{\"name\": " + jsonText(name) + ", \"count\": " + count + "}";
+    let it: Item = new Item { name: "say \"hi\"\non two lines", count: 3, tags: ["a", "b"] };
+    let json: Text = toon_encode(it);
     let doc: ToonDoc = toon_parse(json);
     let back: Text = toon_get_text(toon_root(doc), "name");
+    let keys: Text[] = toon_keys(toon_root(doc));
     toon_close(doc);
-    fx { println(json); println(back == name); }
+    fx {
+        println(json);
+        println(back == it.name, " ", join(keys, ","));
+        println("{\"note\": \"" + json_escape("tab\there") + "\"}");
+    }
 }
 ```
 
 ```text
-{"name": "say \"hi\"\non two lines", "count": 3}
-true
+{"name":"say \"hi\"\non two lines","count":3,"tags":["a","b"]}
+true name,count,tags
+{"note": "tab\there"}
 ```
 
-Reading your output back with `toon_parse`, as the last lines do, is a cheap
-check that it is valid JSON. Another character below a space (`ord(c) < 32`)
-needs `\u00` and two hex digits, or dropping, if your data can hold one: the
-helper above lets it through, and `toon_parse` would reject the result.
+Reading your output back with `toon_parse`, as the program does, is a cheap
+check that it is valid JSON. Before `2026-12-05-25` there was no writer, and
+programs built JSON text by hand, escaping each value.
 
 ---
 

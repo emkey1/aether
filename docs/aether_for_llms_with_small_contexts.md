@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-11-24-1*
+*Guide version: 2026-12-05-1*
 
 ## Highest-Value Rules
 
@@ -34,10 +34,10 @@
     and `Text`; crossing them is an error (TOON-001 on a variable).
 11. **TUP-001.** Tuples are narrow: destructure a direct top-level call,
     `let (a, b) = pair();`, or bind it and read a field, `let t = pair(); t.0;`
-    (zero-based) -- never `pair().0` on the call. A tuple fn may `ret g(x);`
-    when `g` returns the same tuple type. If the producer is a method or an
-    expression, return a record instead. An index past the arity is a
-    compile-time TUP-001. A tuple `@post` uses `result.0`, `result.1`.
+    (zero-based). A tuple fn may `ret g(x);` when `g` returns the same tuple
+    type. If the producer is a method or an expression, return a record
+    instead. An index past the arity is a compile-time TUP-001. A tuple
+    `@post` uses `result.0`, `result.1`.
     Recursion through a tuple-returning function is fine.
 12. **OUT-001.** Return raw Aether source only. No Markdown fences.
 13. **ROOT-001.** If the JSON starts with `{`, extract the named array with
@@ -445,9 +445,8 @@ the key is missing, null or of another type);
 `toon_is_obj(node)`.
 
 Node-value accessors keep the `_value` suffix (`toon_int_value`); field
-getters do not (`toon_get_int`). There is no bare `toon_int`/`toon_text`, and
-no `toon_keys`: an object's keys cannot be listed; test known keys with
-`toon_has_key`.
+getters do not (`toon_get_int`). There is no bare `toon_int`/`toon_text`;
+`toon_keys(node)` lists an object's keys, and `toon_encode(v)` writes JSON.
 
 Keys are `Text`, indexes `Int`. Always `toon_close(doc)`.
 
@@ -781,8 +780,8 @@ FIELD-001). Re-read the prompt and match it exactly.
   (KEY-001); a missing intermediate handled deliberately (NEST-001)
 - `toon_len` vs `length` used correctly (LEN-001)
 - `Real` operand where decimals matter; `value:width:precision` for stable output
-- tuples destructured directly, or bound and read with `.0`/`.1`/`.2`, never
-  chained onto the call (TUP-001); annotations above functions (ANN-001)
+- tuples destructured directly, or bound and read with `.0`/`.1`/`.2`
+  (TUP-001); annotations above functions (ANN-001)
 
 ---
 

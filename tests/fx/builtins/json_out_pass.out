@@ -1,0 +1,7 @@
+42 true "q\"uote\\"
+[0.1,1.0,1e+21,-2.5]
+[[1,2],[3]] {"one":1,"two":2} {}
+{"name":"Ann \"A\"","score":12,"ratio":0.5,"tags":["x","y"],"active":true}
+{"title":"tab\there","players":[{"name":"Ann \"A\"","score":12,"ratio":0.5,"tags":["x","y"],"active":true},{"name":"Bo\nB","score":-3,"ratio":2.0,"tags":[],"active":false}],"lead":{"name":"Ann \"A\"","score":12,"ratio":0.5,"tags":["x","y"],"active":true}}
+say \"hi\"\n\tbye\\
+{"name":"Bo\nB"}

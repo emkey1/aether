@@ -1,4 +1,5 @@
-// `f().x` on the program's own function stays FIELD-002.
+// `f().x` on the program's own function is read through a temp (D118), but
+// not after another call of the same statement: that stays FIELD-002.
 type R {
     n: Int = 0;
 }
@@ -7,7 +8,11 @@ fn mk() -> R {
     ret new R { n: 1 };
 }
 
+fn one() -> Int {
+    ret 1;
+}
+
 fn main() -> Void {
-    fx { println(mk().n); }
+    fx { println(one(), mk().n); }
     ret;
 }

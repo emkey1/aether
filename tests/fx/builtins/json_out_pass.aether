@@ -1,0 +1,35 @@
+// D118: toon_encode writes a value as JSON, and json_escape escapes a Text
+// for a JSON string, so a program needs no hand-escaped quotes.
+type Player {
+    name: Text;
+    score: Int;
+    ratio: Real;
+    tags: Text[];
+    active: Bool;
+}
+
+type Team {
+    title: Text;
+    players: Player[];
+    lead: Player;
+}
+
+fn main() -> Void {
+    let a: Player = new Player { name: "Ann \"A\"", score: 12, ratio: 0.5, tags: ["x", "y"], active: true };
+    let b: Player = new Player { name: "Bo\nB", score: -3, ratio: 2.0, tags: [], active: false };
+    let t: Team = new Team { title: "tab\there", players: [a, b], lead: a };
+    let m: Map[Text, Int] = {"one": 1, "two": 2};
+    let grid: Int[][] = [[1, 2], [3]];
+    let reals: Real[] = [0.1, 1.0, 1e21, -2.5];
+    let none: Map[Text, Real] = {};
+    fx {
+        println(toon_encode(42), " ", toon_encode(true), " ", toon_encode("q\"uote\\"));
+        println(toon_encode(reals));
+        println(toon_encode(grid), " ", toon_encode(m), " ", toon_encode(none));
+        println(toon_encode(a));
+        println(toon_encode(t));
+        println(json_escape("say \"hi\"\n\tbye\\"));
+        println("{\"name\":\"" + json_escape(b.name) + "\"}");
+    }
+    ret;
+}

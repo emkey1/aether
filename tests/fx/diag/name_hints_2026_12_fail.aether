@@ -4,6 +4,6 @@ fn main() -> Void {
     let a: Int = ord_at(s, 0);
     let b: Text = pad_right(s, 9);
     let c: Bool = toon_has(s, "k");
-    let d: Int[] = unique([1, 1]);
+    let d: Int[] = distinct([1, 1]);
     fx { println(a, b, c, d[0]); }
 }

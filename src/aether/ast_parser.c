@@ -2035,6 +2035,18 @@ static const char *aliasBuiltinName(const char *name) {
         { "mstream_write_byte",  "mstreamappendbyte" },
         { "mstream_save",        "mstreamsavetofile" },
         { "mstream_free",        "mstreamfree" },
+        /* D118: the Carbon model's 1.2 list (pscal-core ext_builtins/strings/stdlib.c) */
+        { "mstream_byte_at",     "aether_mstream_byte_at" },
+        { "mstream_bytes",       "aether_mstream_bytes" },
+        { "mstream_write_bytes", "aether_mstream_write_bytes" },
+        { "try_mstream_save",    "aether_try_mstream_save" },
+        { "json_escape",         "aether_json_escape" },
+        { "toon_encode",         "aether_toon_encode" },
+        { "try_write_file",      "aether_try_write_file" },
+        { "try_append_file",     "aether_try_append_file" },
+        { "binary_search",       "aether_binary_search" },
+        { "lower_bound",         "aether_lower_bound" },
+        { "unique",              "aether_unique" },
         { "upcase",              "aether_upper" },
         { "toupper",             "aether_upper" },
         /* The helpers of pscal-core ext_builtins/strings/stdlib.c, registered
@@ -3319,6 +3331,11 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     while (p->current.type != REA_TOKEN_RIGHT_PAREN && p->current.type != REA_TOKEN_EOF) {
         AST *arg = isWrite ? parseWriteArg(p) : parseExpr(p);
         if (!arg) { aetherReportMissingExpr(p, NULL); break; }
+        /* D118: `solve(cols + [c], n)` binds the new array first. */
+        if (arg->type == AST_BINARY_OP && aetherNoCallBefore(p, arg)) {
+            AST *lifted = aetherHoistArrayConcatArg(p, arg);
+            if (lifted) arg = lifted;
+        }
         addChild(args, arg);
         if (p->current.type == REA_TOKEN_COMMA) {
             aetherAdvance(p);
@@ -3825,11 +3842,22 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 for (size_t i = 0; i < digitLen; i++) index = index * 10 + (digits[i] - '0');
             }
 
+            /* D118: `pair().0` reads the tuple through a temp. */
+            if (node->type == AST_PROCEDURE_CALL) {
+                AST *lifted = aetherLiftCallResult(p, node, idxLine);
+                if (lifted) node = lifted;
+            }
             if (node->type != AST_VARIABLE) {
-                char detail[160];
-                snprintf(detail, sizeof(detail),
-                         "tuple index .%.*s access is only supported on a variable, not directly on a call result.",
-                         (int)digitLen, digits);
+                char detail[200];
+                if (node->type == AST_PROCEDURE_CALL && !aetherNoCallBefore(p, node))
+                    snprintf(detail, sizeof(detail),
+                             "tuple index .%.*s cannot be read straight off a call that comes after another "
+                             "call in the same statement: the calls would run out of order.",
+                             (int)digitLen, digits);
+                else
+                    snprintf(detail, sizeof(detail),
+                             "tuple index .%.*s access is only supported on a variable, not directly on a call result.",
+                             (int)digitLen, digits);
                 reportAetherAstError(aetherSemanticGetSourcePath(), idxLine, "tuple", detail,
                                      "bind the call first, for example `let t = pair(); t.0;`.");
                 p->hadError = true;
@@ -4351,6 +4379,7 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             }
             if (args) freeAST(args);
             setTypeAST(call, TYPE_UNKNOWN);
+            aetherNoteStmtCall(p, call);
             node = call;
         } else {
             /* A field read straight off `new T()` or a function call: the
@@ -4363,6 +4392,11 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             bool loweredCall = node->type == AST_PROCEDURE_CALL && node->token &&
                                node->token->value &&
                                strncmp(node->token->value, "aether_", 7) == 0;
+            /* D118: `make_pt(3).x` reads the record through a temp. */
+            if (!loweredCall && node->type == AST_PROCEDURE_CALL) {
+                AST *lifted = aetherLiftCallResult(p, node, nameTok->line);
+                if (lifted) node = lifted;
+            }
             if (!p->detachedText && !loweredCall &&
                 (node->type == AST_NEW || node->type == AST_PROCEDURE_CALL)) {
                 const char *fname = nameTok && nameTok->value ? nameTok->value : "field";
@@ -4386,10 +4420,16 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                                  dot ? dot + 1 : cname);
                         cname = shown;
                     }
-                    snprintf(msg, sizeof(msg),
-                             "a field cannot be read straight off a call: `%s(...).%s` needs the "
-                             "record in a variable first.",
-                             cname, fname);
+                    if (!aetherNoCallBefore(p, node))
+                        snprintf(msg, sizeof(msg),
+                                 "a field cannot be read straight off a call that comes after another "
+                                 "call in the same statement: `%s(...).%s` would run out of order.",
+                                 cname, fname);
+                    else
+                        snprintf(msg, sizeof(msg),
+                                 "a field cannot be read straight off a call: `%s(...).%s` needs the "
+                                 "record in a variable first.",
+                                 cname, fname);
                     snprintf(hint, sizeof(hint),
                              "bind it first: `let r = %s(...); r.%s`.", cname, fname);
                     /* Rust's `best.as_ref().unwrap().score`: binding the call
@@ -5585,6 +5625,7 @@ static AST *parsePrimary(AetherParser *p) {
                 freeAST(call);
                 return NULL;
             }
+            aetherNoteStmtCall(p, call);
             return parsePostfix(p, call);
         }
         /* Inside a method's contract expression, a bare field reference lowers to
@@ -6445,6 +6486,7 @@ static AST *parseExprFromText(AetherParser *p, const char *text, int line,
     AST *expr = parseExpr(&sub);
     AST *hoists = aetherTakePendingHoists(&sub, 0);
     free(sub.pendingObjLits);
+    free(sub.stmtCalls);
     if (outHoists) {
         p->nextObjLitId = sub.nextObjLitId;
         p->nextLoopId = sub.nextLoopId;
@@ -11816,7 +11858,11 @@ static AST *parseStatementInner(AetherParser *p) {
  * object-literal expansion), so this composes with zero changes there. */
 AST *parseStatement(AetherParser *p) {
     int mark = p->pendingObjLitCount;
+    int callBase = p->stmtCallBase, callCount = p->stmtCallCount;
+    p->stmtCallBase = p->stmtCallCount;
     AST *stmt = parseStatementInner(p);
+    p->stmtCallCount = callCount;
+    p->stmtCallBase = callBase;
     /* W4-47: literal arguments of a statement-level call, bound to temps that
      * run after this statement's other hoists (they may reference them). */
     AST *argHoists = aetherHoistCallLiteralArgs(p, stmt);

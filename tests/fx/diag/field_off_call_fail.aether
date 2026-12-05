@@ -1,12 +1,15 @@
 // A field read straight off `new T()` drew the backend's uncoded "Unknown
-// field", off a call a false SCOPE-001 (a model tester, 2026-12-01).
+// field", off a call a false SCOPE-001 (a model tester, 2026-12-01). A call's
+// record is read through a temp since D118, but not after another call of the
+// same statement (`one()` here): that stays FIELD-002.
 type Counter {
     n: Int = 0;
     tag: Text = "none";
     fn self_() -> Counter { ret self; }
 }
 fn make() -> Counter { ret new Counter(); }
+fn one() -> Int { ret 1; }
 fn main() -> Void {
     let c: Counter = new Counter();
-    fx { println(new Counter().tag, make().n, c.self_().tag); }
+    fx { println(new Counter().tag, one(), make().n, c.self_().tag); }
 }

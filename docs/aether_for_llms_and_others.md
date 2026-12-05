@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-04-1*
+*Guide version: 2026-12-05-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -45,8 +45,9 @@ If you only read one part of this document, read **Highest-Value Rules** and
    `[AETH-RUNTIME-LEN]`.
 9. **TUP-001.** Tuples are narrow: destructure direct top-level helper
    returns (`let (a, b) = pair();`), or bind to one variable and read a
-   single field with `.0`/`.1`/`.2` (`let t = pair(); t.0;`) -- but not
-   `pair().0` directly. A tuple-return fn may also `ret` a call to a fn
+   single field with `.0`/`.1`/`.2` (`let t = pair(); t.0;`), or read one
+   straight off the call (`pair().0`) unless another call of the same
+   statement runs before it. A tuple-return fn may also `ret` a call to a fn
    returning the same tuple type (`ret parseNumber(s, pos);`) or a variable
    holding one. Assume nothing else. Recursive tuple-returning
    functions (direct or indirect) and concurrent `par`-branch calls to the
@@ -190,7 +191,8 @@ when unsure about a type, add it explicitly.
   **Removed spellings** under Repair rules
 - annotations inside a function body, except directly above a nested `fn`
   (ANN-001)
-- a tuple index chained directly onto a call: `pair().0` — bind it first,
+- a tuple index chained onto a call after another call of the same
+  statement: `println(one(), pair().0)` — bind it first,
   `let t = pair(); t.0;` (TUP-001)
 - a `fn` nested two deep or inside a method (FUNC-001)
 - an implicit `Real` → `Int` narrowing: `let n: Int = 3.7;`, `n = random();`,
@@ -330,7 +332,7 @@ guessing conversion helpers or `Text + Int` coercions.
 | Logical | `!` for negation; `&&` and `||` for conjunction/disjunction (short-circuit); the words `not`, `and`, `or` are exact synonyms |
 | Bitwise/shift | `& \| ^`/`xor` and `<< >>` on `Int` (example: `6 & 3` = `2`, `6 << 1` = `12`); there is no `~`: bitwise NOT is `x ^ -1`. `<<` drops bits shifted past bit 63 with no overflow error (`1 << 63` is the minimum `Int`, `1 << 64` is `0`); `>>` keeps the sign (`-16 >> 2` = `-4`); a negative shift amount stops the program with `[AETH-RUNTIME-SHIFT-NEGATIVE]` |
 | Text | `+` concatenation (convert numbers with `int_to_text` / `format_float` first); `==` equality |
-| Array | `xs + [v]` appends (any literal length); `xs + ys` concatenates two array-valued expressions, as the whole value of a `let`, an assignment or a `ret` (inside another expression it is `TYPE-001`: bind it first); `xs == ys` / `xs != ys` compare element by element |
+| Array | `xs + [v]` appends (any literal length); `xs + ys` concatenates two array-valued expressions, as the whole value of a `let`, an assignment, a `ret` or a call's argument (elsewhere it is `TYPE-001`: bind it first); `xs == ys` / `xs != ys` compare element by element |
 
 `&`/`|`/`^` are bitwise, not logical -- use `&&`/`||` for Bool conjunction/
 disjunction. They take two `Int`s or two `Bool`s (eager); an `Int` with a
@@ -485,10 +487,12 @@ fn parseTerm(s: Text, pos: Int) -> (Int, Int) {
 ```
 
 An index at or past the tuple's arity is a compile-time `TUP-001` error
-("tuple index .N is out of range"), not a runtime crash. `.N` only works on
-a variable -- chaining an index directly onto a call result
-(`pairSquares(6).0`, no intermediate `let`) is not supported yet and reports
-`TUP-001` with a hint to bind the call first.
+("tuple index .N is out of range"), not a runtime crash. `.N` works on a
+variable and straight off a call (`pairSquares(6).0`): the call runs ahead of
+the statement, its tuple held in a hidden variable. After another call of the
+same statement that would change the calls' order, so it reports `TUP-001`
+with a hint to bind the call first. A record's field or method read off a call
+(`makePt(3).x`) follows the same rule, with `FIELD-002`.
 
 When the values do not come from a direct call to a defined top-level
 tuple-return function (for example a method, an undefined helper, or a nested
@@ -1283,10 +1287,10 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
 - `xs = xs + ys;` / `let zs: T[] = xs + ys;` (`+` between two array-valued
   expressions, neither necessarily a literal) concatenates: the RHS is
   evaluated once and every one of its elements is appended, in order
-- array `+` builds a new array only as the whole value of a `let`, an
-  assignment or a `ret`. Inside another expression, such as an argument
-  (`solve(cols + [c], n)`), it is `TYPE-001`: bind it first,
-  `let next: Int[] = cols + [c];`, then `solve(next, n)`
+- array `+` builds a new array as the whole value of a `let`, an
+  assignment, a `ret` or a call's argument (`solve(cols + [c], n)`, built
+  ahead of the statement unless another of its calls runs first). Elsewhere it
+  is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`
 - `xs[a..b]` slices out a **copy** of elements `a` through `b - 1`
   (half-open, same convention as `loop i in a..b`). Either bound may be left
   out: `xs[a..]` runs to the end (`queue = queue[1..];` drops the head) and
@@ -1526,9 +1530,9 @@ Golden shape rules:
 Every name above is spelled out in full on purpose. The **node-value**
 accessors take the `_value` suffix (`toon_int_value`) while the **field**
 getters do not (`toon_get_int`). There is no bare `toon_int`, `toon_text`,
-or `toon_bool` — those are the most common wrong guesses. There is no
-`toon_keys` either: an object's keys cannot be listed, so test the keys you
-expect with `toon_has_key`.
+or `toon_bool` — those are the most common wrong guesses.
+`toon_keys(node)` lists an object's keys in document order (`[]` for any other
+node).
 
 Prefer `toon_is_*` predicates for control flow instead of depending on exact
 `toon_type(node)` string values. A JSON integer too large for `Int` (2^63 and
@@ -1536,12 +1540,13 @@ above) is a `"real"`: `toon_get_real` reads it and the `Int` getters fall back.
 A key written twice in one object reads as its first value, at any depth, and
 `toon_len` of an object counts its members with the duplicates.
 
-There is no JSON writer: TOON only reads, and no builtin encodes a value as
-JSON (`json_encode`, `toon_write` and `to_json` do not exist). Build JSON
-output as `Text`, escaping in each value `\` as `\\` (first), `"` as `\"`,
-line breaks and tabs as `\n`, `\r`, `\t`, and any other character below a space
-(`ord(c) < 32`) as `\u00` and two hex digits, or dropping it: JSON allows no raw
-control character in a string, and `toon_parse` rejects one.
+To write JSON, `toon_encode(v)` turns an `Int`, `Real`, `Text`, `Bool`, list,
+`Map[Text, T]` or record into JSON text, nested values included, a record's
+fields by name (`json_encode`, `toon_write` and `to_json` do not exist). The
+names come from the value's declared type: a record whose type the compiler
+cannot see stops at run time, so bind it to a typed `let` first. To build JSON
+text yourself, `json_escape(t)` escapes a `Text` for use inside a JSON string:
+`\`, `"`, line breaks, tabs and every other character below a space.
 
 ### Root shape rule (ROOT-001)
 
@@ -2230,8 +2235,8 @@ does not exist — re-read the message rather than inventing a rule for it.
   `same(a, b)` for "the same record", or compare the fields you mean.
 - **[TUP-001]** tuple misuse → destructure a direct top-level call
   (`let (a, b) = pair();`), or bind it and read one field (`let t = pair();
-  t.0;`); an index past the arity or chained directly onto the call
-  (`pair().0`) both fail here too. If the callee isn't a known top-level
+  t.0;`); an index past the arity, or one chained onto a call after another
+  call of the same statement (`println(one(), pair().0)`), fails here too. If the callee isn't a known top-level
   tuple-returning function, return a record instead and read its fields.
 - **[BUILT-002]** a listed builtin called with the wrong number of arguments →
   use the count in its signature (`format_float(r, 2)`, never a width slot).
@@ -2579,7 +2584,7 @@ fn main() -> Void {
 
 *Generated by `tools/gen_builtin_appendix.py`. Do not edit by hand.*
 
-Every builtin this compiler exposes: **181** with a signature below, **41** whose signatures are in the tables earlier in this document, and **141** more by name only. If a helper appears in none of the three, it does not exist — inline the logic instead of reaching for it.
+Every builtin this compiler exposes: **193** with a signature below, **41** whose signatures are in the tables earlier in this document, and **142** more by name only. If a helper appears in none of the three, it does not exist — inline the logic instead of reaching for it.
 
 `fx` marks a builtin as effectful: it must be called inside an `fx { ... }` block and may not be called from a `@pure` function (FX-001).
 
@@ -2591,9 +2596,11 @@ Safe to call exactly as written.
 
 | Signature | Effect |
 |---|---|
+| `json_escape(t: Text) -> Text` | pure |
 | `toon_at(node: ToonNode, index: Int) -> ToonNode` | pure |
 | `toon_bool_value(node: ToonNode) -> Bool` | pure |
 | `toon_close(doc: ToonDoc) -> Void` | pure |
+| `toon_encode(v: T) -> Text` | pure |
 | `toon_free(node: ToonNode) -> Void` | pure |
 | `toon_get_bool(node: ToonNode, key: Text) -> Bool` | pure |
 | `toon_get_bool_or(node: ToonNode, key: Text, fallback: Bool) -> Bool` | pure |
@@ -2615,6 +2622,7 @@ Safe to call exactly as written.
 | `toon_is_text(node: ToonNode) -> Bool` | pure |
 | `toon_key(node: ToonNode, key: Text) -> ToonNode` | pure |
 | `toon_key_or(node: ToonNode, key: Text, fallback: ToonNode) -> ToonNode` | pure |
+| `toon_keys(node: ToonNode) -> Text[]` | pure |
 | `toon_len(node: ToonNode) -> Int` | pure |
 | `toon_null() -> ToonNode` | pure |
 | `toon_null_value(node: ToonNode) -> Bool` | pure |
@@ -2646,11 +2654,13 @@ Safe to call exactly as written.
 
 | Signature | Effect |
 |---|---|
+| `binary_search(xs: T[], x: T) -> Int` | pure |
 | `count(xs: T[], v: T) -> Int; count(s: Text, x: Text) -> Int` | pure |
 | `get(m: Map[Text, T], k: Text, default: T) -> T` | pure |
 | `has(m: Map[Text, T], k: Text) -> Bool` | pure |
 | `keys(m: Map[Text, T]) -> Text[]` | pure |
 | `len(arrayOrText) -> Int` | pure |
+| `lower_bound(xs: T[], x: T) -> Int` | pure |
 | `max_of(xs: T[]) -> T` | pure |
 | `min_of(xs: T[]) -> T` | pure |
 | `remove(m: Map[Text, T], k: Text) -> Void` | pure |
@@ -2661,6 +2671,7 @@ Safe to call exactly as written.
 | `sorted_by_desc(xs: R[], "field") -> R[]` | pure |
 | `sorted_desc(xs: T[]) -> T[]` | pure |
 | `sum(xs: Int[]) -> Int; sum(xs: Real[]) -> Real` | pure |
+| `unique(xs: T[]) -> T[]` | pure |
 | `values(m: Map[Text, T]) -> T[]` | pure |
 
 **Conversion**
@@ -2689,9 +2700,12 @@ Safe to call exactly as written.
 | `read_lines(path: Text) -> Text[]` | `fx` |
 | `rename_file(from: Text, to: Text) -> Bool` | `fx` |
 | `rmdir(path: Text) -> Int` | `fx` |
+| `try_append_file(path: Text, text: Text) -> Bool` | `fx` |
+| `try_mstream_save(ms: MStream, path: Text) -> Bool` | `fx` |
 | `try_read_file(path: Text) -> (Text, Bool)` | `fx` |
 | `try_read_lines(path: Text) -> (Text[], Bool)` | `fx` |
 | `try_toon_parse_file(path: Text) -> (ToonDoc, Bool)` | `fx` |
+| `try_write_file(path: Text, text: Text) -> Bool` | `fx` |
 | `write_file(path: Text, text: Text) -> Void` | `fx` |
 
 **Input / output**
@@ -2784,12 +2798,15 @@ Safe to call exactly as written.
 | `is_upper(t: Text) -> Bool` | pure |
 | `join(xs: Text[], sep: Text) -> Text` | pure |
 | `lower(s: Text) -> Text` | pure |
+| `mstream_byte_at(ms: MStream, i: Int) -> Int` | pure |
+| `mstream_bytes(ms: MStream) -> Int[]` | pure |
 | `mstream_free(ms: MStream) -> Void` | pure |
 | `mstream_from_text(t: Text) -> MStream` | pure |
 | `mstream_length(ms: MStream) -> Int` | pure |
 | `mstream_new() -> MStream` | pure |
 | `mstream_text(ms: MStream) -> Text` | pure |
 | `mstream_write_byte(ms: MStream, b: Int) -> Void` | pure |
+| `mstream_write_bytes(ms: MStream, bytes: Int[]) -> Void` | pure |
 | `mstream_write_text(ms: MStream, t: Text) -> Void` | pure |
 | `repeat(s: Text, n: Int) -> Text` | pure |
 | `replace(s: Text, old: Text, new: Text) -> Text` | pure |
@@ -2862,6 +2879,6 @@ These names exist, but their signatures are not documented here. That is deliber
 
 **System and process** — `getpid` *fx*, `swap` *fx*
 
-**yyjson** — `yyjsondocfree`, `yyjsonfreevalue`, `yyjsongetbool`, `yyjsongetboolor`, `yyjsongetindex`, `yyjsongetint`, `yyjsongetintor`, `yyjsongetkey`, `yyjsongetlength`, `yyjsongetnumber`, `yyjsongetnumberor`, `yyjsongetroot`, `yyjsongetstring`, `yyjsongetstringor`, `yyjsongettype`, `yyjsonhasindex`, `yyjsonhaskey`, `yyjsonisnull`, `yyjsonread`, `yyjsonreadfile` *fx*
+**yyjson** — `yyjsondocfree`, `yyjsonfreevalue`, `yyjsongetbool`, `yyjsongetboolor`, `yyjsongetindex`, `yyjsongetint`, `yyjsongetintor`, `yyjsongetkey`, `yyjsongetkeys`, `yyjsongetlength`, `yyjsongetnumber`, `yyjsongetnumberor`, `yyjsongetroot`, `yyjsongetstring`, `yyjsongetstringor`, `yyjsongettype`, `yyjsonhasindex`, `yyjsonhaskey`, `yyjsonisnull`, `yyjsonread`, `yyjsonreadfile` *fx*
 
 <!-- END GENERATED BUILTIN INVENTORY -->

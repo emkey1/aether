@@ -2,4 +2,4 @@ identifier 'ord_at' not in scope
 hint: did you mean 'ord(s[i])'?
 hint: write `s + repeat(" ", w - length(s))`.
 hint: did you mean 'toon_has_key(node, key)'?
-hint: keep the values seen in a map or an array and test it
+hint: did you mean 'unique(xs)'?

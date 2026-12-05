@@ -1,0 +1,6 @@
+// A checked write is still a write: it belongs in an fx block.
+fn main() -> Void {
+    let ok: Bool = try_write_file("out.txt", "x");
+    fx { println(ok); }
+    ret;
+}

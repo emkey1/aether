@@ -37,8 +37,10 @@ existed only because a bound-but-undestructured tuple was otherwise useless;
 `v` is now an ordinary variable of the synthesized tuple record type, same
 as any other `let`.
 
-Chaining an index directly onto a call result (`pair().0`, no intermediate
-variable) is still explicitly rejected, with a message pointing at the
+(Superseded 2026-12-05 by D118: `pair().0` compiles through a front-end temp
+unless another call of the statement runs first.) Chaining an index directly
+onto a call result (`pair().0`, no intermediate variable) is still explicitly
+rejected, with a message pointing at the
 `let t = pair(); t.0;` workaround -- not because the parser can't build the
 AST (it can, and rea's shared semantic analyzer can even resolve the
 receiver's class), but because pscal-core's codegen (`getRecordTypeFromExpr`
@@ -8297,15 +8299,31 @@ On the dev build 2026-12-05-23, the build line given first, one call. Line 7 bec
 
 On the dev build 2026-12-05-23, one call; the build line asked for at the top was left out. Line 10 became `continue;`, and line 14 the recipe: `type Entry { key: Text; count: Int; }` above `main`, the fill loop and `sorted_by(es, "key")`, with `sorted_by_desc(bykey, "count").each do |name, total|` kept. The pasted answer is the build's, word for word (checked in the tool's sandbox with its binary): SYN-001 "`end` is not Aether syntax." on line 12, SCOPE-001 "Entry[] has no field 'each'." on line 18 with the hint `loop e in sorted_by_desc(bykey, "count") { let name: Text = e.key; let total: Int = e.count; ... }`, and SYN-001 for the `do` on the same line.
 
+## The same tester's five hundred and sixty-ninth round — 2026-12-05
+
+On the dev build 2026-12-05-23, the build line given first, one call. Line 12's `end` became `}`, and line 18 took the hint's header whole, `loop e in sorted_by_desc(bykey, "count") { let name: Text = e.key; let total: Int = e.count;`, with the Ruby `puts` body and its `end` kept. **The pasted answer is not the build's.** The paste gives SYN-001 for `end` on lines 14, 20 and 22, and SCOPE-001 on line 19, "identifier 'name' not in scope.", with a hint that `name` is a field of `Entry` (it has only `key` and `count`). The tool's binary in its sandbox gives SYN-001 "`end` is not Aether syntax." on line 14 and FUNC-001 on line 24, the foot `main`, hint "a `main` on the last line is left out". The fourth pasted answer in ten rounds that the build did not give (560, 564, 566, 569).
+
+## The same tester's five hundred and seventieth round — 2026-12-05
+
+On the dev build 2026-12-05-24, the build line given first, one call; the tester retracted round 569's notes. Line 14's `end` became `}`, and the foot `main` was left out as its hint said. **The pasted answer is not the build's.** The paste gives SYN-001 for the `end`s on lines 20 and 22. The tool's binary in its sandbox gives SYN-001 "'puts' is not Aether syntax." on line 19, with the hint `fx { println(name, ": ", total); }` in the file's own names. The fifth pasted answer in eleven rounds that the build did not give (560, 564, 566, 569, 570).
+
+## The same tester's five hundred and seventy-first round — 2026-12-05
+
+On the dev build 2026-12-05-24, the build line given first, one call; the tester retracted round 570's notes. Line 19's `puts "#{name}: #{total}"` became `fx { println(name, ": ", total); }`, as its hint wrote it. **The pasted answer is the build's this time:** the tool's binary in its sandbox gives the same single message, SYN-001 "`end` is not Aether syntax." on line 20, hint "a block ends with `}`, as it begins with `{`." The second `puts` on line 21 and the `end` on line 22 lie past it and draw nothing on this call, as the tester noted. No finding.
+
+## The same tester's five hundred and seventy-second round — 2026-12-05
+
+On the dev build 2026-12-05-24, one call; the build line asked for at the top was left out. Line 20's `end` became `}`, as its hint said. **The pasted answer is the build's:** the tool's binary in its sandbox gives the same single message, SYN-001 "'puts' is not Aether syntax." on line 21, with the hint `fx { println("skipped ", skipped); }` in the file's own names and the `#{}` template gone. The `end` on line 22 lies past it. No finding.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
-A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes).
+A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).
 
 - **Slice pops are quadratic.** `loop length(st) > 0 { st = st[0..length(st) - 1]; }` took 1,352 ms for 4,000 pops and 5,320 ms for 8,000; the 8,000 pushes before them took 2 ms. A lowering that shortens a uniquely held array in place would change no output. **Owner chose it first; shipped in 2026-12-05-23:** `xs = xs[0..b]` lowers to `setlength(xs, b)` after the slice's guards, and pscal-core shrinks a sole-owned array in place; 8,000 pops take 8 ms, 40,000 take 13 ms.
-- **No JSON or TOON writer, no `toon_keys`.** Confirmed; the showcases built JSON by hand with escaped quotes. The roadmap parks a writer behind D47 and D68 (no row adopted it).
-- **`pair().0`, `makePt().x`, `f(xs + [v])`.** Confirmed TUP-001, FIELD-002 and TYPE-001; tuple-return methods are TUP-001 as the guide says. Lifting them is additive. How often they cost a first attempt is for the diagnostics census to say.
-- **No byte reads from an MStream.** Confirmed (`mstream_byte_at`, `mstream_bytes` do not exist). The claim that `mstream_text` truncates at a NUL is out of date: it stops with AETH-RUNTIME-MSTREAM-NUL.
+- **No JSON or TOON writer, no `toon_keys`.** Confirmed; the showcases built JSON by hand with escaped quotes. The roadmap parks a writer behind D47 and D68 (no row adopted it). **Shipped in 2026-12-05-25 (D118):** `toon_encode` (records by field name, from the argument's declared type), `json_escape` and `toon_keys`.
+- **`pair().0`, `makePt().x`, `f(xs + [v])`.** Confirmed TUP-001, FIELD-002 and TYPE-001; tuple-return methods are TUP-001 as the guide says. Lifting them is additive. How often they cost a first attempt is for the diagnostics census to say. **Shipped in 2026-12-05-25 (D118):** the call, or the array `+`, runs ahead of the statement into a hidden variable; when another call of the statement runs first, the old error stays, now worded to say the calls would run out of order. Methods on a call's record work too (`makeC(4).twice()`). Tuple-return methods are still TUP-001.
+- **No byte reads from an MStream.** Confirmed (`mstream_byte_at`, `mstream_bytes` do not exist). The claim that `mstream_text` truncates at a NUL is out of date: it stops with AETH-RUNTIME-MSTREAM-NUL. **Shipped in 2026-12-05-25 (D118):** `mstream_byte_at`, `mstream_bytes` and `mstream_write_bytes`.
 - **`export type` and loops over an imported record's field.** Both work on this build (`loop x in b.items` over an imported `Box` printed `6 4`); the full guide tells models not to generate exported types, a guide choice.
 - **`par i in 0..k { f(r[i]); }`.** Not syntax today (SYN-001, hint to list the calls). The par alias race on the roadmap is still open.
-- **Checked writes and small algorithms** (`try_write_file`, `binary_search`, `unique`, `pop`): none exist; D35's conditions gate convenience builtins.
+- **Checked writes and small algorithms** (`try_write_file`, `binary_search`, `unique`, `pop`): none exist; D35's conditions gate convenience builtins. **Shipped in 2026-12-05-25 (D118):** `try_write_file`, `try_append_file`, `try_mstream_save`, `binary_search`, `lower_bound` and `unique`; `pop` is the slice-pop lowering of 2026-12-05-23.
 - **Enforced `@cost` behind a flag.** The decision ledger keeps `@cost` decorative and the roadmap parks enforcement; an opt-in flag would break no program. (The proposal's `clock_ns` does not exist; the clock is `clock_ms`.)

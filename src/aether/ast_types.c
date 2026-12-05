@@ -151,6 +151,7 @@ static const char *inferBuiltinReturnTypeName(const char *name) {
         { "copy", "Text" }, { "trim", "Text" },
         /* Int-returning. */
         { "length", "Int" }, { "YyjsonGetInt", "Int" }, { "YyjsonGetLength", "Int" },
+        { "YyjsonGetKeys", "Text[]" },
         { "YyjsonGetIntOr", "Int" },
         /* Real-returning. */
         { "YyjsonGetNumber", "Real" }, { "YyjsonGetNumberOr", "Real" },
@@ -173,6 +174,12 @@ static const char *inferBuiltinReturnTypeName(const char *name) {
         { "aether_mstream_length", "Int" }, { "aether_round_to", "Real" },
         { "split", "Text[]" }, { "aether_read_lines", "Text[]" }, { "aether_args", "Text[]" },
         { "aether_mstream_load", "MStream" },
+        /* D118 */
+        { "aether_mstream_bytes", "Int[]" }, { "aether_mstream_byte_at", "Int" },
+        { "aether_binary_search", "Int" }, { "aether_lower_bound", "Int" },
+        { "aether_json_escape", "Text" }, { "aether_toon_encode", "Text" },
+        { "aether_try_write_file", "Bool" }, { "aether_try_append_file", "Bool" },
+        { "aether_try_mstream_save", "Bool" },
         /* Maps (D68); the generic ones are typed in inferLetTypeName. */
         { "aether_map_has", "Bool" }, { "aether_map_length", "Int" },
         { "aether_map_keys", "Text[]" },
@@ -285,7 +292,7 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
             const char *fn = init->token->value;
             bool sameAsArg = strcmp(fn, "aether_sorted") == 0 || strcmp(fn, "aether_sorted_desc") == 0 ||
                              strcmp(fn, "aether_sorted_by") == 0 || strcmp(fn, "aether_sorted_by_desc") == 0 ||
-                             strcmp(fn, "aether_reversed") == 0;
+                             strcmp(fn, "aether_reversed") == 0 || strcmp(fn, "aether_unique") == 0;
             if (strcmp(fn, "aether_repeat_array") == 0) {
                 char *et = inferLetTypeName(p, init->children[0]);
                 if (!et) return NULL;
@@ -497,7 +504,7 @@ char *aetherCollectionTypeName(AetherParser *p, AST *e) {
         const char *fn = e->token->value;
         if (strcmp(fn, "aether_sorted") == 0 || strcmp(fn, "aether_sorted_desc") == 0 ||
             strcmp(fn, "aether_sorted_by") == 0 || strcmp(fn, "aether_sorted_by_desc") == 0 ||
-            strcmp(fn, "aether_reversed") == 0) {
+            strcmp(fn, "aether_reversed") == 0 || strcmp(fn, "aether_unique") == 0) {
             t = aetherCollectionTypeName(p, e->children[0]);
             if (t && !aetherTypeNameIsArray(t)) {
                 free(t);

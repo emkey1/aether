@@ -1,0 +1,100 @@
+// D118: a tuple or a record that the program's own call gives is read straight
+// off the call (`pair().0`, `makePt(3).x`, `makeC(4).twice()`), and an array
+// `+` is a call's argument (`total(xs + [5])`): each is bound to a temp ahead
+// of the statement, so every call still runs once and in order. A loop
+// condition, the right of `&&` and an `else if` keep their own timing.
+type Pt {
+    x: Int;
+    y: Int;
+}
+
+type C {
+    n: Int;
+    fn make(k: Int) -> C {
+        ret new C { n: self.n + k };
+    }
+    fn twice() -> Int {
+        ret self.n * 2;
+    }
+}
+
+type Box {
+    xs: Int[];
+}
+
+let calls: Int = 0;
+
+fn pair(k: Int) -> (Int, Text) {
+    calls = calls + 1;
+    ret (k, "k" + int_to_text(k));
+}
+
+fn makePt(k: Int) -> Pt {
+    calls = calls + 1;
+    ret new Pt { x: k, y: k * 10 };
+}
+
+fn makeC(k: Int) -> C {
+    ret new C { n: k };
+}
+
+fn box() -> Box {
+    ret new Box { xs: [5, 6, 7] };
+}
+
+fn total(xs: Int[]) -> Int {
+    let s: Int = 0;
+    loop x in xs {
+        s = s + x;
+    }
+    ret s;
+}
+
+fn solve(cols: Int[], n: Int) -> Int {
+    if length(cols) == n {
+        ret 1;
+    }
+    let s: Int = 0;
+    loop c in 0..n {
+        s = s + solve(cols + [c], n);
+    }
+    ret s;
+}
+
+let g: Int = makePt(2).y;
+
+@pre(n < makePt(100).x)
+fn check(n: Int) -> Int {
+    ret n + pair(4).0;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    fx {
+        println(pair(7).0, " ", pair(7).1);
+        println(makePt(3).x + makePt(5).y);
+        println(new C { n: 1 }.make(5).n, " ", makeC(4).twice(), " ", new C { n: 2 }.make(1).twice());
+        println(total(xs + [5]), " ", solve([], 3));
+        println(length(xs + xs));
+    }
+    calls = 0;
+    let f: Bool = false;
+    let a: Bool = f && makePt(2).y == 20;
+    let i: Int = 0;
+    loop i < makePt(3).x {
+        i = i + 1;
+    }
+    fx { println(a, " ", i, " calls=", calls); }
+    let s: Int = 0;
+    loop v in box().xs {
+        s = s + v;
+    }
+    let m: Text = if pair(3).0 == 3 { "three" } else { "other" };
+    if makePt(9).x == 8 {
+        fx { println("no"); }
+    } else if makePt(9).y == 90 {
+        fx { println("else if"); }
+    }
+    fx { println(g, " ", check(1), " ", s, " ", m); }
+    ret;
+}

@@ -1,10 +1,16 @@
+// D118: `pair().0` reads through a temp, but not after another call of the
+// same statement (`one()` here), whose order the temp would change.
 fn pair() -> (Int, Int) {
     ret (1, 2);
 }
 
+fn one() -> Int {
+    ret 1;
+}
+
 fn main() -> Void {
     fx {
-        println(pair().0);
+        println(one(), pair().0);
     }
     ret;
 }

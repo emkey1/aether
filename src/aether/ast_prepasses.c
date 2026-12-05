@@ -2212,6 +2212,10 @@ static int appendJsonAliasReplacement(Buffer *out,
         jsonState->needed = 1;
         return bufferAppend(out, "YyjsonGetLength");
     }
+    if (nameLen == 9 && strncmp(nameStart, "toon_keys", nameLen) == 0) {
+        jsonState->needed = 1;
+        return bufferAppend(out, "YyjsonGetKeys");
+    }
     if (nameLen == 9 && strncmp(nameStart, "toon_free", nameLen) == 0) {
         jsonState->needed = 1;
         return bufferAppend(out, "YyjsonFreeValue");

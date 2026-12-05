@@ -67,7 +67,7 @@ def check_builtins():
               "ToonNode": "AETHER_T_HANDLE", "MStream": "AETHER_T_HANDLE",
               # Argument-typed helpers (D57): "T[]"/"R[]" is the first argument's
               # array type, "T" its element type; "Text[]" is split's kind.
-              "Text[]": "RET_TEXT_ARRAY", "T[]": "RET_ARG0", "R[]": "RET_ARG0", "T": "RET_ELEM0"}
+              "Text[]": "RET_TEXT_ARRAY", "Int[]": "RET_INT_ARRAY", "T[]": "RET_ARG0", "R[]": "RET_ARG0", "T": "RET_ELEM0"}
     bad = 0
     checked = 0
     for it in items:

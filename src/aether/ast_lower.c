@@ -2310,7 +2310,7 @@ static AST *buildReturnObjectInit(AetherParser *p, int line) {
  * itself, so it needs the concat lowered *before* the guard runs rather than a
  * finished return. */
 static AST *buildReturnArrayConcat(AetherParser *p, AST *value, int line,
-                                   const char *stageResultName) {
+                                   const char *stageResultName, char *bindName) {
     int concatLine = value->token->line;
 
     /* Peel the whole chain, not just one operand: `ret a + b + c;` is as valid
@@ -2366,7 +2366,9 @@ static AST *buildReturnArrayConcat(AetherParser *p, AST *value, int line,
     }
 
     char tmpName[64];
-    snprintf(tmpName, sizeof(tmpName), "__aether_ret_concat_%d", p->nextObjLitId++);
+    snprintf(tmpName, sizeof(tmpName), bindName ? "__aether_arg_concat_%d" : "__aether_ret_concat_%d",
+             p->nextObjLitId++);
+    if (bindName) snprintf(bindName, 64, "%s", tmpName);
     bindingTableSet(p->bindings, tmpName, tmpTypeName);
     int tmpRank = aetherTypeNameRank(tmpTypeName);
     free(tmpTypeName);
@@ -2406,7 +2408,9 @@ static AST *buildReturnArrayConcat(AetherParser *p, AST *value, int line,
     }
     aetherFreeConcatOperands(ops, opCount, false);
 
-    if (stageResultName) {
+    if (bindName) {
+        /* D118: a call's argument; the caller passes the temp. */
+    } else if (stageResultName) {
         /* __aether_post_N = __aether_ret_concat_<serial>;  (caller appends guard + return) */
         addChild(outer, buildSimpleAssign(stageResultName,
                                           buildVarRef(tmpName, tmpVt, concatLine),
@@ -2438,6 +2442,38 @@ static bool returnArrayConcatNeedsLowering(AetherParser *p, const AST *value) {
     bool isArray = otherTypeName && aetherTypeNameIsArray(otherTypeName);
     free(otherTypeName);
     return isArray;
+}
+
+/* D118: `solve(cols + [c], n)`, `length(xs + ys)`: an array `+` that is a
+ * call's argument was TYPE-001 ("only as the whole value of a `let`, an
+ * assignment or a `ret`"). It is bound to a temp ahead of the statement, as
+ * `ret` binds one, and the argument becomes the temp. The caller checks that
+ * no call of the statement ran before it. NULL, with `arg` untouched, when it
+ * is not that shape or its type is not known here (types.c then reports it). */
+AST *aetherHoistArrayConcatArg(AetherParser *p, AST *arg) {
+    if (!p || !arg || p->forwardScan || !aetherHoistsSpliced(p) || !arg->token ||
+        !returnArrayConcatNeedsLowering(p, arg))
+        return NULL;
+    const AST *b = arg;
+    while (b && b->type == AST_BINARY_OP && b->token && b->token->type == TOKEN_PLUS) b = b->left;
+    /* The leftmost operand must be an array itself: `"xs " + xs` joins a list
+     * to a Text, which keeps its own warning, and is no array `+`. */
+    char *t = b ? inferLetTypeName(p, (AST *)b) : NULL;
+    bool known = t && aetherTypeNameIsArray(t);
+    free(t);
+    if (!known && b && b->type == AST_ARRAY_LITERAL) {
+        t = aetherArrayOperandTypeName(p, arg->right);
+        known = t && aetherTypeNameIsArray(t);
+        free(t);
+    }
+    if (!known) return NULL;
+    aetherForgetStmtCalls(p, arg);
+    int line = arg->token->line;
+    char name[64] = {0};
+    AST *outer = buildReturnArrayConcat(p, arg, line, NULL, name);
+    if (!outer) return buildVarRef("__aether_concat_failed", TYPE_ARRAY, line);
+    pushPendingObjLit(p, outer);
+    return buildVarRef(name, TYPE_ARRAY, line);
 }
 
 /* `ret g(args);` / `ret t;` in a tuple-return fn: forward a value of the same
@@ -2630,7 +2666,7 @@ AST *parseRet(AetherParser *p) {
      * buildReturnArrayConcat). Under a @post guard the same lowering runs, but
      * staged into the per-ret temp ahead of the guard, in the branch just below. */
     if (value && !p->currentPostExpr && returnArrayConcatNeedsLowering(p, value)) {
-        return buildReturnArrayConcat(p, value, line, NULL);
+        return buildReturnArrayConcat(p, value, line, NULL, NULL);
     }
 
     /* @post on a value-returning function: stage the value in a per-ret temp,
@@ -2660,7 +2696,7 @@ AST *parseRet(AetherParser *p) {
             /* `@post ... ret a + b;` -- lower the concat into a temp first, then
              * stage that into the per-ret temp, so the guard sees the finished
              * array rather than a raw `+` the VM has no operator for. */
-            outer = buildReturnArrayConcat(p, value, line, postName);
+            outer = buildReturnArrayConcat(p, value, line, postName, NULL);
             if (!outer) { freeAST(decl); return NULL; }
             addChild(outer, NULL); /* grow by one slot: the decl goes first */
             for (int i = outer->child_count - 1; i > 0; i--) {
