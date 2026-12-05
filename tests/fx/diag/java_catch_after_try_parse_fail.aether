@@ -1,0 +1,11 @@
+fn main() -> Void {
+    let lines: Text[] = ["ann:12", "bob:x"];
+    loop i in 0..length(lines) {
+        let parts: Text[] = split(lines[i], ":");
+            let (s, ok) = try_parse_int(parts[1]);
+            fx { println(parts[0], " ", s); }
+        } catch (NumberFormatException e) {
+            fx { println("skipped: ", lines[i]); }
+        }
+    }
+}

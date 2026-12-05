@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-8
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A `catch` left behind after the `try` hint's `let (s, ok) = try_parse_int(...)` was told only "Aether has no
+  exceptions; return a status value and check it at the call site."; it is "after `let (s, ok) = ...`, write
+  `if ok { ... } else { ... }`, the rest of the `try` block in the first braces and what the `catch` did in the second;
+  leave out `catch (...)`." (a model tester's Java series, checked ahead of round 513;
+  `tests/fx/diag/java_catch_after_try_parse_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-7`.
+
 ## 2026-12-05-7
 
 The front end, on `1.11-dev`; not a release. Messages only.

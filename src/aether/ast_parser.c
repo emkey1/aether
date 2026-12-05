@@ -9783,6 +9783,43 @@ static AST *parseStatementInner(AetherParser *p) {
                         useHint = hint;
                     }
                 }
+                /* `} catch (NumberFormatException e) {` left behind once the `try`
+                 * hint's `let (s, ok) = try_parse_int(...)` is in: the general
+                 * "return a status value" said nothing of where the catch body
+                 * goes (a model tester's Java series, round 512). */
+                if (strcmp(fk->word, "catch") == 0 && p->current.start && p->lexer.source) {
+                    const char *src = p->lexer.source, *at = p->current.start;
+                    const char *from = at - src > 800 ? at - 800 : src;
+                    const char *tp = NULL;
+                    for (const char *c = at - 1; c >= from && !tp; c--)
+                        if (strncmp(c, "try_parse_int(", 14) == 0 || strncmp(c, "try_parse_real(", 15) == 0) tp = c;
+                    if (tp) {
+                        /* `let (s, ok) =` before it on its line */
+                        const char *ls = tp;
+                        while (ls > src && ls[-1] != '\n') ls--;
+                        const char *lp = strstr(ls, "let (");
+                        char val[41] = "", flag[41] = "";
+                        if (lp && lp < tp) {
+                            const char *q = lp + 5;
+                            int vl = 0, fl = 0;
+                            while (isalnum((unsigned char)q[vl]) || q[vl] == '_') vl++;
+                            const char *r = q + vl;
+                            while (*r == ' ' || *r == ',') r++;
+                            while (isalnum((unsigned char)r[fl]) || r[fl] == '_') fl++;
+                            if (vl > 0 && vl < 40 && fl > 0 && fl < 40) {
+                                snprintf(val, sizeof(val), "%.*s", vl, q);
+                                snprintf(flag, sizeof(flag), "%.*s", fl, r);
+                            }
+                        }
+                        if (val[0]) {
+                            snprintf(hint, sizeof(hint), "Aether has no exceptions: after `let (%s, %s) = ...`, "
+                                     "write `if %s { ... } else { ... }`, the rest of the `try` block in the first "
+                                     "braces and what the `catch` did in the second; leave out `catch (...)`.",
+                                     val, flag, flag);
+                            useHint = hint;
+                        }
+                    }
+                }
                 /* `import "fmt"`, `import math`: the hint's `use "module_name";`
                  * led to `use "fmt";`, a module that is not there (a model
                  * tester's Go series, checked ahead of round 457). */
