@@ -14334,16 +14334,56 @@ static AST *parseAetherAstFile(const char *rawSource) {
         const char *bpath = aetherSemanticGetSourcePath();
         int bline = p.current.line > 0 ? p.current.line : 1;
         if (bpath && *bpath) aetherDiagf("%s:%d: ", bpath, bline);
+        /* A `}` at the top level that closes nothing: the one left at the
+         * foot of a Java file once `public class Main {` is gone, or one
+         * after a block that an earlier `}` closed too soon (a model
+         * tester's Java series, round 506). Where the last block above it
+         * opened and closed, from the source's braces. */
+        int strayOpen = 0, strayClose = 0;
+        if (p.current.type == REA_TOKEN_RIGHT_BRACE && p.current.start && p.lexer.source) {
+            int depth = 0, line = 1, openAt = 0;
+            bool declOpen = false;
+            const char *lineStart = p.lexer.source;
+            for (const char *c = p.lexer.source; *c && c < p.current.start; c++) {
+                if (*c == '\n') { line++; lineStart = c + 1; continue; }
+                if (c[0] == '/' && c[1] == '/') { while (c[1] && c[1] != '\n') c++; continue; }
+                if (*c == '"') {
+                    for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+                    if (!*c) break;
+                    if (*c == '\n') line++;
+                    continue;
+                }
+                if (*c == '{' && depth++ == 0) {
+                    /* a declaration's block: `fn`, `type`, `mod` (or `export`) starts its line */
+                    const char *w = lineStart;
+                    while (*w == ' ' || *w == '\t') w++;
+                    declOpen = strncmp(w, "fn ", 3) == 0 || strncmp(w, "type ", 5) == 0 ||
+                               strncmp(w, "mod ", 4) == 0 || strncmp(w, "export ", 7) == 0;
+                    openAt = line;
+                } else if (*c == '}' && depth > 0 && --depth == 0 && declOpen) {
+                    strayOpen = openAt;
+                    strayClose = line;
+                }
+            }
+            if (depth != 0) strayOpen = strayClose = 0;
+        }
         if (p.current.type == REA_TOKEN_EOF) {
             aetherDiagf("[SYN-001] Aether syntax error: unexpected end of input; "
                         "a declaration or statement is incomplete.\n");
+        } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
+            aetherDiagf("[SYN-001] Aether syntax error: this `}` closes no `{`.\n");
         } else {
             aetherDiagf("[SYN-001] Aether syntax error: unexpected token '%.*s'; "
                         "this construct could not be parsed.\n",
                         p.current.start ? (int)p.current.length : 1,
                         p.current.start ? p.current.start : "?");
         }
-        if (p.current.type != REA_TOKEN_EOF && p.current.start && p.current.length == 6 &&
+        if (p.current.type == REA_TOKEN_RIGHT_BRACE && strayClose > 0) {
+            aetherDiagf("hint: the last declaration above it opens at line %d and closes at line %d: leave "
+                        "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);
+        } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
+            aetherDiagf("hint: leave it out, or add the `{` it was meant to close.\n");
+        } else if (p.current.type != REA_TOKEN_EOF && p.current.start && p.current.length == 6 &&
             strncmp(p.current.start, "export", 6) == 0) {
             /* A module file written as bare `export fn ...` lines. */
             aetherDiagf("hint: `export` marks a declaration inside a `mod Name { ... }` "

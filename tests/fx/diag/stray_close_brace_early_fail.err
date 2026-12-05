@@ -1,0 +1,3 @@
+[SYN-001]
+this `}` closes no `{`.
+the last declaration above it opens at line 1 and closes at line 3

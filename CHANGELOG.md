@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-1
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A `}` at the top level that closes nothing, as the one left at the foot of a Java file once the `public class Main {`
+  line is gone, was the parser's last resort, "unexpected token '}'; this construct could not be parsed.", hint "check this
+  line against the Aether guide". It is "this `}` closes no `{`.", with where the last declaration above it opens and closes:
+  "the last declaration above it opens at line 2 and closes at line 22: leave this `}` out, unless that one closed too soon."
+  When a `}` inside a function closed it early, as in `if n > 2 { ... } }`, those lines point at it (a model tester's Java
+  series, round 506; `tests/fx/diag/stray_close_brace_end_fail`, `stray_close_brace_early_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-04-43`.
+
 ## 2026-12-04-43
 
 The front end, on `1.11-dev`; not a release. Messages only, and one new warning.
