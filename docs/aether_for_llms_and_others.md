@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-05-1*
+*Guide version: 2026-12-05-2*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -678,9 +678,11 @@ The record-literal set is **partial**: any field you omit keeps its declared
 default (FIELD-003) or, if it has none, the type zero. An explicit
 `new T { field: value }` value always overrides that field's default.
 
-A field is read from a named record: `makePt().x` and `new Pt().x` are
-FIELD-002, so bind the record first (`let p: Pt = makePt(); p.x`). A method
-call on a call's result, `makePt().sum()`, is accepted.
+A field may be read straight off the program's own call, `makePt(3).x`, and so
+may a method, `makePt(3).sum()`: the call runs ahead of the statement. After
+another call of the same statement (`println(one(), makePt(3).x)`), and always
+off `new Pt()`, a field read is FIELD-002: bind the record first
+(`let p: Pt = makePt(3); p.x`).
 
 `new Type()` defaults, in order of precedence: a field's declared constant
 default (`count: Int = 0`), else the type zero — integers `0`, reals `0.0`,
@@ -1369,6 +1371,9 @@ a guessed name never compiles, a listed one does).
 | `contains(xs, v)` | `Bool` |
 | `index_of(xs, v)` | the first index of `v`, or `-1` |
 | `count(xs, v)` | how many elements equal `v` |
+| `unique(xs)` | a new array keeping each value's first occurrence, in order; `xs` need not be sorted |
+| `binary_search(xs, v)` | on an ascending array: the first index of `v`, or `-1` |
+| `lower_bound(xs, v)` | on an ascending array: the first index whose element is not below `v`, `length(xs)` when every element is |
 | `sorted_by(rs, "field")` / `sorted_by_desc(rs, "field")` | an array of records sorted by one `Int`, `Real` or `Text` field; stable |
 
 ```aether
@@ -1526,13 +1531,13 @@ Golden shape rules:
 | node value | `toon_text_value(node)`, `toon_int_value(node)`, `toon_real_value(node)`, `toon_bool_value(node)`, `toon_null_value(node)` (a `Bool`: is the node null?) |
 | kind / membership | `toon_type(node)`, `toon_has_key(node, key)`, `toon_has_at(node, i)` |
 | shape checks | `toon_is_text(node)`, `toon_is_int(node)`, `toon_is_real(node)`, `toon_is_bool(node)`, `toon_is_null(node)`, `toon_is_arr(node)`, `toon_is_obj(node)` |
+| object keys | `toon_keys(node)` — a `Text[]` in document order, `[]` for any other node |
+| write JSON | `toon_encode(v)` (a scalar, list, `Map[Text, T]` or record; a record's fields by name), `json_escape(t)` (a `Text` for inside a JSON string) |
 
 Every name above is spelled out in full on purpose. The **node-value**
 accessors take the `_value` suffix (`toon_int_value`) while the **field**
 getters do not (`toon_get_int`). There is no bare `toon_int`, `toon_text`,
 or `toon_bool` — those are the most common wrong guesses.
-`toon_keys(node)` lists an object's keys in document order (`[]` for any other
-node).
 
 Prefer `toon_is_*` predicates for control flow instead of depending on exact
 `toon_type(node)` string values. A JSON integer too large for `Int` (2^63 and
@@ -2337,8 +2342,9 @@ Before submitting Aether code, verify:
 - `toon_len` for TOON arrays, `length` for dynamic arrays (LEN-001)
 - real arithmetic has a `Real` operand where decimals matter; stable decimal
   output uses `value:width:precision`
-- tuple returns destructured directly, or bound to a variable and read with
-  `.0`/`.1`/`.2` — never chained directly onto the call (TUP-001)
+- tuple returns destructured directly, bound to a variable and read with
+  `.0`/`.1`/`.2`, or read off the call (`pair().0`) only when no other call of
+  the statement comes before it (TUP-001)
 - annotations sit above their functions (ANN-001)
 - canonical forms used unless preserving accepted-but-non-canonical source
 
@@ -2361,6 +2367,8 @@ inside `fx`.
 | `try_toon_parse_file(path)` | `(Text) -> (ToonDoc, Bool)` — checked `toon_parse_file`: `ok` is false for a missing file or bad JSON, and the document is then JSON `null` (every accessor degrades; close it as usual) |
 | `write_file(path, text)` | `(Text, Text) -> Void` — create or truncate, then write `text` as is |
 | `append_file(path, text)` | `(Text, Text) -> Void` — add `text` at the end, creating the file |
+| `try_write_file(path, text)` | `(Text, Text) -> Bool` — checked `write_file`: `false` where it would stop (a missing directory, no permission), never a run-time error |
+| `try_append_file(path, text)` | `(Text, Text) -> Bool` — checked `append_file` |
 | `file_exists(path)` | `(Text) -> Bool` (`file_exists` is accepted) |
 | `delete_file(path)` | `(Text) -> Bool` — true when it was deleted |
 | `rename_file(from, to)` | `(Text, Text) -> Bool` — true when it was renamed |
@@ -2374,8 +2382,9 @@ inside `fx`.
 
 `write_file` and `append_file` write exactly the text given: end each line with
 `"\n"` yourself. A write that fails (a directory that does not exist, no
-permission) stops the program with `[AETH-RUNTIME-FILE]`; there is no checked
-`try_` form for writing, so create the directory with `mkdir` first. A blank
+permission) stops the program with `[AETH-RUNTIME-FILE]`; `try_write_file` and
+`try_append_file` return `false` instead, or create the directory with `mkdir`
+first. A blank
 line read from stdin is `""` too, so to process all of
 stdin, read it at once — `split(read_all_stdin(), "\n")` ends with an empty
 element when the input ends in a line break.
@@ -2435,6 +2444,10 @@ an `MStream` — an opaque memory-stream handle (never `Int`, never `Text`).
 | `mstream_free(ms)` | `(MStream) -> Void` | no |
 | `mstream_load(path)` | `(Text) -> MStream` — a new stream with the file's bytes (a file that cannot be read is a run-time error) | yes (file I/O) |
 | `mstream_save(ms, path)` | `(MStream, Text) -> Void` | yes (file I/O) |
+| `try_mstream_save(ms, path)` | `(MStream, Text) -> Bool` (`false` where `mstream_save` would stop) | yes (file I/O) |
+| `mstream_byte_at(ms, i)` | `(MStream, Int) -> Int` (the byte at `i`, 0 to 255; outside the stream a run-time error) | no |
+| `mstream_bytes(ms)` | `(MStream) -> Int[]` (every byte, NULs included) | no |
+| `mstream_write_bytes(ms, bytes)` | `(MStream, Int[]) -> Void` (writes at the end; an element outside 0 to 255 stops it before any byte is written) | no |
 
 Golden shape — a GET request end to end (all `http_*` calls inside `fx`):
 

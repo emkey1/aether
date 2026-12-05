@@ -421,6 +421,12 @@
         "date": "2026-12-05",
         "body_sha256": "178644e776a774bdde9ee990ef87d0050d335d298f4ad1c86a50ef31638b024a",
         "o200k": null
+      },
+      {
+        "stamp": "2026-12-05-2",
+        "date": "2026-12-05",
+        "body_sha256": "02cabaf60ca831fa077f1589e2bee0a7727252f969c35db95d878352b61e8b8d",
+        "o200k": null
       }
     ],
     "docs/aether_for_llms_medium_contexts.md": [
