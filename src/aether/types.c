@@ -2589,6 +2589,27 @@ static int ruleTextArithmetic(RuleCtx *c, const AST *e, const AetherTypeEnv *env
     }
     if (!operand) return 0;
     char detail[320];
+    /* Python's and Ruby's `"=" * 40`: a Text repeated (a walk-ahead of a
+     * model tester's habits, Ruby's). */
+    if (e->type == AST_BINARY_OP && e->token->type == TOKEN_MUL) {
+        const AST *num = operand == e->left ? e->right : e->left;
+        if (aetherTypeOf(num, env).kind == AETHER_T_INT) {
+            char ts[64] = "s", ns[48] = "n";
+            if (operand->type == AST_STRING && operand->token && operand->token->value &&
+                strlen(operand->token->value) < 40 && !strpbrk(operand->token->value, "\"\\\n\t"))
+                snprintf(ts, sizeof(ts), "\"%s\"", operand->token->value);
+            else if (operand->type == AST_VARIABLE && operand->token && operand->token->value &&
+                     strlen(operand->token->value) < 40)
+                snprintf(ts, sizeof(ts), "%s", operand->token->value);
+            if ((num->type == AST_NUMBER || num->type == AST_VARIABLE) && num->token && num->token->value &&
+                strlen(num->token->value) < 40)
+                snprintf(ns, sizeof(ns), "%s", num->token->value);
+            snprintf(detail, sizeof(detail),
+                     "`*` needs numbers, but an operand is Text: a Text is repeated with `repeat(%s, %s)`.", ts, ns);
+            ruleReport(c, e, detail);
+            return 1;
+        }
+    }
     snprintf(detail, sizeof(detail),
              "`%s` needs numbers, but an operand is Text: for a character's code use "
              "ord(c) (`ord(s[i]) - ord(\"0\")`), for the number in a Text parse_int(t) "

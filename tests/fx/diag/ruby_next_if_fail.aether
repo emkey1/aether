@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    loop x in xs {
+        next if x == 1
+        fx { println(x); }
+    }
+}

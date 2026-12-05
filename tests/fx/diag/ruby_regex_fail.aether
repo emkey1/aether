@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let parts: Text[] = ["ann", "12"];
+    if parts[1] =~ /\d+/ {
+        fx { println("n"); }
+    }
+}

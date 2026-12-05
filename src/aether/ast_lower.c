@@ -2023,8 +2023,22 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
     const AetherTupleSig *sig = tupleTableGet(p->tuples, calleeName, strlen(calleeName));
     if (!sig) {
         char hint[480];
+        const char *calleeAt = p->current.start;
         aetherAdvance(p); /* the callee's name: what follows tells a call from a variable */
         aetherTupleCalleeHint(p, calleeName, hint, sizeof(hint));
+        /* `let (name, score) = e.split(":");`: a list, read by position (a
+         * walk-ahead of a model tester's habits, Ruby's). */
+        {
+            char csv[200];
+            size_t k = 0;
+            csv[0] = '\0';
+            for (size_t i = 0; i < nameCount && names[i]; i++) {
+                int w = snprintf(csv + k, sizeof(csv) - k, "%s%s", i ? ", " : "", names[i]);
+                if (w < 0 || (size_t)w >= sizeof(csv) - k) { csv[0] = '\0'; break; }
+                k += (size_t)w;
+            }
+            if (csv[0]) aetherSplitPartsHint(calleeAt, csv, hint, sizeof(hint));
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple",
                              "tuple destructuring target is not a known tuple-return function.", hint);
         p->hadError = true;

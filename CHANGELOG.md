@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-17
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+More Ruby habits named (walk-aheads of a model tester's Ruby series, rounds 538 and on; its file reaches the right
+output on this build by following each message):
+
+- `name, score = e.split(":")` was told the tuple form `let (name, score) = ...;`, which failed in turn, and
+  `let (name, score) = e.split(":");` was TUP-001 with a hint about tuple-return functions; both are told that a
+  split gives a list, read by position: `let parts: Text[] = e.split(":"); let name: Text = parts[0]; ...`
+  (`ruby_split_pair_fail`, `ruby_split_tuple_fail`).
+- `parts[1] =~ /\d+/` was "expected an expression after '=', found '~'." with no hint; it is "`=~` is not Aether
+  syntax.", told `let (n, ok) = try_parse_int(parts[1]);` and `contains` (`ruby_regex_fail`).
+- `next` was "this expression has no effect."; it is told `continue;`, and `next if c` `if c { continue; }`
+  (`ruby_next_fail`, `ruby_next_if_fail`).
+- `total.to_s`, `parts[1].to_i` and `total.to_f`, with no parentheses, drew a field-read message; they are told
+  `int_to_text(total)`, `parse_int(parts[1])` and `Real(total)`. A method hint on an Int or a Real, or on a receiver
+  that is not a plain name, writes the receiver as the file has it (`ruby_to_s_fail`, `ruby_to_i_index_fail`,
+  `ruby_to_f_fail`).
+- `"=" * 40` was told `ord(c)` and `parse_int(t)`; it is told `repeat("=", 40)` (`ruby_text_repeat_fail`).
+- `chomp`, `include?("c")` and `key?("a")` are told `trim(s)`, `contains(lines, "c")` and `has(counts, "a")`
+  (`ruby_chomp_fail`, `ruby_include_fail`, `ruby_key_fail`).
+- `puts "#{name}: #{total}"` is told the line's own call, `fx { println(name, ": ", total); }`
+  (`ruby_puts_template_fail`; `ruby_puts_fail` updated).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-16`.
+
 ## 2026-12-05-16
 
 The front end, on `1.11-dev`; not a release. Messages only.

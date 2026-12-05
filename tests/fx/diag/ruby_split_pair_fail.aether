@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let e: Text = "ann:12";
+    name, score = e.split(":")
+}

@@ -1,0 +1,3 @@
+[SYN-001]
+'puts' is not Aether syntax.
+`fx { println(name, ": ", total); }`

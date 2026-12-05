@@ -403,7 +403,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" each_value ", key)) return "loop over the values: `loop v in values(m) { ... }`";
         if (strstr(" pop remove delete del erase discard ", key))
             return "write `remove(m, k)` (read `m[k]` first if you need the value)";
-        if (strstr(" has haskey has_key contains containskey contains_key includes exists ", key))
+        if (strstr(" has haskey has_key contains containskey contains_key includes exists include key member ", key))
             return "write `has(m, k)`";
         if (strstr(" size count len length ", key)) return "write `length(m)`";
         if (strstr(" set put insert add update setdefault set_default ", key))
@@ -416,7 +416,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (isText || isArray) {
         const char *what = isText ? "s" : "xs";
         const char *arg = isText ? "x" : "v";
-        if (strstr(" contains includes has ", key)) {
+        if (strstr(" contains includes has include ", key)) {
             snprintf(buf, n, "write `contains(%s, %s)`", what, arg);
             return buf;
         }
@@ -475,7 +475,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         /* `s.trim()` and `s.split(sep)` stay UFCS calls of the builtins
          * (fixtures diag/ufcs_builtin_pass); only the foreign spelling is a
          * hint. */
-        if (strstr(" strip trimmingcharacters trimmed ", key)) return "write `trim(s)`";
+        if (strstr(" strip trimmingcharacters trimmed chomp rstrip lstrip ", key)) return "write `trim(s)`";
         if (strstr(" repeat ", key)) return "write `repeat(s, n)`";
         if (strstr(" reverse reversed ", key)) return "write `reversed(s)`";
         if (strstr(" join joined ", key)) return "write `join(xs, sep)`: the Text[] comes first";
@@ -486,16 +486,17 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" equalsignorecase ", key)) return "compare `lower(s) == lower(t)`";
         if (strstr(" compareto ", key)) return "compare with `<`, `==` and `>`: texts compare in dictionary order";
     }
-    if (strstr(" tostring to_string str tostr totext to_text ", key)) {
+    if (strstr(" tostring to_string str tostr totext to_text to_s ", key)) {
         if (isInt) return "write `int_to_text(n)`";
         if (isReal) return "write `format_float(x, 2)`";
         return "write `int_to_text(n)` for an Int, `format_float(x, 2)` for a Real";
     }
-    if (strstr(" toint to_int parseint tointeger ", key)) {
+    if (strstr(" toint to_int parseint tointeger to_i ", key)) {
         return isText ? "write `parse_int(t)`, or `try_parse_int(t)` to check it"
                       : "write `trunc(x)` or `round(x)`";
     }
-    if (strstr(" tofloat toreal parsefloat todouble ", key)) return "write `parse_float(t)`";
+    if (strstr(" tofloat toreal parsefloat todouble to_f ", key))
+        return isInt ? "write `Real(n)`" : "write `parse_float(t)`";
     if (strstr(" size ", key) && (isArray || isText))
         return isText ? "write `length(s)`" : "write `length(xs)`";
     if (isArray && strstr(" isempty is_empty empty ", key)) return "write `length(xs) == 0`";
@@ -538,7 +539,10 @@ static const char *aetherHintWithRecv(const char *hint, const char *recvType, ch
     if (!hint || !r[0] || !recvType) return hint;
     bool isArray = aetherTypeNameIsArray(recvType), isMap = aetherTypeNameIsMap(recvType);
     bool isText = strcmp(recvType, "Text") == 0 || strcmp(recvType, "String") == 0;
-    if (!isArray && !isMap && !isText) return hint;
+    /* Ruby's `total.to_s` was told `int_to_text(n)` (a walk-ahead of a model
+     * tester's habits, Ruby's). */
+    bool isInt = strcmp(recvType, "Int") == 0, isReal = strcmp(recvType, "Real") == 0;
+    if (!isArray && !isMap && !isText && !isInt && !isReal) return hint;
     size_t k = 0, rl = strlen(r);
     bool code = false, quoted = false;
     /* A Text's receiver is `s`; `t` is it only in a hint with no `s`, as in
@@ -562,7 +566,8 @@ static const char *aetherHintWithRecv(const char *hint, const char *recvType, ch
             while (isalnum((unsigned char)*e) || *e == '_') e++;
             int wl = (int)(e - c);
             bool ph = (isText && wl == 1 && (*c == 's' || (*c == 't' && !hasS))) ||
-                      (isArray && wl == 2 && strncmp(c, "xs", 2) == 0) || (isMap && wl == 1 && *c == 'm');
+                      (isArray && wl == 2 && strncmp(c, "xs", 2) == 0) || (isMap && wl == 1 && *c == 'm') ||
+                      (isInt && wl == 1 && *c == 'n') || (isReal && wl == 1 && *c == 'x');
             const char *src = ph && *e != '(' ? r : c;
             size_t sl = ph && *e != '(' ? rl : (size_t)wl;
             if (k + sl + 1 >= n) return hint;
@@ -832,9 +837,47 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (path && *path) aetherDiagf("%s:%d: ", path, line > 0 ? line : 1);
     aetherDiagf("[SCOPE-001] Aether method error: %s has no %s '%s'.\n", recvType,
                 isCall ? "method" : "field", method);
+    /* Ruby's `lines.include?("c")` and `counts.key?("a")`: the `?` hid the
+     * argument, so the hint wrote `v` and `k` (a walk-ahead of a model
+     * tester's habits, Ruby's). */
+    char askBuf[240];
+    if (!isCall && hint && (strncmp(hint, "write `contains(", 16) == 0 || strncmp(hint, "write `has(", 11) == 0)) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[48];
+        snprintf(pat, sizeof(pat), ".%s?(", method);
+        for (; s && *s && *s != '\n'; s++) {
+            if (strncmp(s, pat, strlen(pat)) != 0) continue;
+            const char *a = s + strlen(pat), *e = a;
+            int depth = 0;
+            for (; *e && *e != '\n'; e++) {
+                if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') break; continue; }
+                if (*e == '(') depth++;
+                else if (*e == ')') { if (depth == 0) break; depth--; }
+            }
+            if (*e == ')' && e > a && e - a < 60) {
+                const char *r = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "xs";
+                snprintf(askBuf, sizeof(askBuf), "write `%s(%s, %.*s)`", hint[7] == 'c' ? "contains" : "has", r,
+                         (int)(e - a), a);
+                hint = askBuf;
+            }
+            break;
+        }
+    }
     char withRecv[480];
-    aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf
+    /* A receiver that is not a plain name came as a placeholder, `s` for
+     * `parts[1].to_i`: write it as the source has it (a walk-ahead of a model
+     * tester's habits, Ruby's). */
+    char savedRecv[96], written[96];
+    snprintf(savedRecv, sizeof(savedRecv), "%s", g_builtinMethodRecv);
+    if (g_builtinMethodRecv[0] && strlen(g_builtinMethodRecv) <= 2 &&
+        aetherSourceReceiver(p, line, method, written, sizeof(written)) && strpbrk(written, "[(.") &&
+        strlen(written) < 60)
+        snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", written);
+    aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf
                                     ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
+    snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");
     p->hadError = true;
     return true;

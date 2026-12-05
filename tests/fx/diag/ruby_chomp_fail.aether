@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let s: Text = "a ";
+    let t: Text = s.chomp;
+    fx { println(t); }
+}

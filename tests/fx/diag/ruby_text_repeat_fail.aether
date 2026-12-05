@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let line: Text = "=" * 40;
+    fx { println(line); }
+}

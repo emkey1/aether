@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 1};
+    if counts.key?("a") {
+        fx { println("yes"); }
+    }
+}

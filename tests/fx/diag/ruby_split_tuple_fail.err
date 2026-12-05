@@ -1,0 +1,3 @@
+[TUP-001]
+a split gives a list, not a tuple
+`let parts: Text[] = e.split(":"); let name: Text = parts[0]; let score: Text = parts[1];`

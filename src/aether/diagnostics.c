@@ -482,6 +482,8 @@ static const AetherNameHint kAetherNameHints[] = {
     { "stod", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
     { "atof", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
     { "range", "Aether has no range(): write `loop i in 0..n { ... }` (n is excluded)." },
+    /* Ruby's `next if c` (a walk-ahead of a model tester's habits, Ruby's). */
+    { "next", "go on to the loop's next turn with `continue;`: `next if c` is `if c { continue; }`." },
     /* Rust's Option and Result values (a model tester's Rust series, checked
      * ahead of round 488). */
     { "Some", "Aether has no Option: write the value itself; a record that is not set is `nil`." },

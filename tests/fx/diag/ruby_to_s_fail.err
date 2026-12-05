@@ -1,0 +1,3 @@
+[SCOPE-001]
+Int has no field 'to_s'.
+`int_to_text(total)`

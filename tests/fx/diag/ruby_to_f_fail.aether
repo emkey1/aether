@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let total: Int = 3;
+    let f: Real = total.to_f;
+    fx { println(f); }
+}

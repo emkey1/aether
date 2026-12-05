@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let name: Text = "ann";
+    let total: Int = 20;
+    puts "#{name}: #{total}"
+}

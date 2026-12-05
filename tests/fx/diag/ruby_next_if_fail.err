@@ -1,0 +1,3 @@
+`next if c` is written `if c { continue; }`
+[SCOPE-001]
+`if c { continue; }`

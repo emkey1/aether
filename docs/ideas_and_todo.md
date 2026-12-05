@@ -8172,3 +8172,27 @@ On the dev build 2026-12-05-15, the build line given first, one call. Line 15 be
 ## The same tester's five hundred and thirty-seventh round — 2026-12-05
 
 On the dev build 2026-12-05-15, the build line given first, one call. Line 16 became `fx { println(w, ": ", c); }`, both messages' mends. The pasted answer is the build's (checked in the tool's sandbox with its binary): exit 0, `the: 6`, `and: 3`, `cat: 2`. That ends the Kotlin series (rounds 522 to 537) running and right. Its findings went into 2026-12-05-11 to -16: `fun` and `val`/`var` with the line's own typed declaration, `listOf` and `mutableMapOf` after a `let`, the loop headers with parentheses, `.lowercase()` as `lower(w)`, `?:` after a map read, the entries recipe with ties in key order, `take(n)` as a slice with the count and a call's list named, the record loop with typed field reads, and every value of a `$` template. Rounds 524, 526, 529 to 533, 535 and 536 pasted answers the build had not given; round 534 pasted none.
+
+## The same tester's five hundred and thirty-eighth round — 2026-12-05
+
+A new series, Ruby habits: scores from "name:score" texts, the bad ones skipped and counted, each player's total, highest first, ties in alphabetical order. On the dev build 2026-12-05-16, the build line given first. The file has `def main`, no `let`, `Hash.new(0)`, `.each do |e| ... end`, `unless parts[1] =~ /\A\d+\z/`, `next`, `+=` on a map, `.to_i`, `.sort_by { |name, total| [-total, name] }.each do`, `puts "#{name}: #{total}"` and `main` on the last line. **The pasted hint is not the build's.** The detail line is: SYN-001 on line 1, "'def' is not Aether syntax."; the paste's hint adds a clause the build does not have ("`fn name(arg: Type) -> ReturnType { ... }`;"); the build's is "declare functions with `fn`; this one is `fn main() -> Void { ... }`." Walked ahead on a similar file, the -16 build tells every line but four, mended for the next build: `a, b = e.split(":")` was told the tuple form, which fails in turn; `=~` had no hint; `next` was "this expression has no effect"; `.to_i` with no parentheses was a field-read message.
+
+## The same tester's five hundred and thirty-ninth round — 2026-12-05
+
+On the dev build 2026-12-05-16, the build line given first, one call. Line 1 became `fn main() -> Void {`. **The pasted answer is not the build's.** The paste reads SCOPE-001 "identifier 'Hash' not in scope." with a hint the compiler has no text for; the tool's binary in its sandbox gives, on line 2, SYN-001 "`Hash.new` is not Aether syntax.", hint "a map is `let totals: Map[Text, Int] = {};`, its types written; a missing key has no default, so count with `totals[k] = get(totals, k, 0) + 1;`." The invented hint says much the same.
+
+## The same tester's five hundred and fortieth round — 2026-12-05
+
+On the dev build 2026-12-05-16, the build line given first, one call. Line 2 became `let totals: Map[Text, Int] = {};`, the hint's own line. **The pasted answer is not the build's.** The paste reads SYN-001 on line 3, "`skipped = 0` is not Aether syntax.", with the `val` hint; the tool's binary in its sandbox gives, on line 5, SCOPE-001 "identifier 'entries' not in scope.", hint "line 4 sets `entries` with no `let`, and Aether has no declaration by assignment: declare it there, `let entries: Text[] = [\"ann:12\", ...];`." The `skipped = 0` on line 3 is reported later, with the other names set with no `let`, once the parse is through.
+
+## The same tester's five hundred and forty-first round — 2026-12-05
+
+On the dev build 2026-12-05-16, the build line given first, one call. Line 4 became `let entries: Text[] = [...]`, the hint's line without its semicolon; line 3's `skipped = 0` was left as it was. **The pasted answer is not the build's.** The paste reads SYN-001 on line 3, "a variable is declared with `let`, its type after its name.", hint "a variable is `let skipped: Int = 0;`."; the tool's binary in its sandbox gives, on line 5, SCOPE-001 "Text[] has no field 'each'.", hint "there are no closures: write `loop e in entries { ... }`."
+
+## The same tester's five hundred and forty-second round — 2026-12-05
+
+On the dev build 2026-12-05-16, the build line given first, one call. Line 5 became `loop e in entries {`, the hint's form. **The pasted answer is not the build's.** The paste reads SYN-001 on line 11, "'end' is not Aether syntax.", hint "blocks close with `}`; `end` closes nothing."; the tool's binary in its sandbox gives, on line 7, SYN-001 "'unless' is not Aether syntax.", hint "write the opposite test: `if !(...) { ... }`." Walked ahead on the -17 build, the file reaches `ann: 20`, `cy: 15`, `dee: 15`, `bob: 4`, `skipped 1` by following each message in turn.
+
+## The same tester's five hundred and forty-third round — 2026-12-05
+
+On the dev build 2026-12-05-16, the build line given first, one call. Line 7 became `if !(parts[1] =~ /\A\d+\z/)`, the hint's `!(...)` without its `{`. **The pasted answer is not the build's.** The paste reads SYN-001 on line 8, "expected ')' to close the condition.", with a hint the compiler has no text for; the tool's binary in its sandbox gives, on line 7, SYN-001 "expected an expression after '=', found '~'." with no hint. The 2026-12-05-17 batch names `=~` (no regular expressions; `try_parse_int` to check a number), and it was shipped before the next round.

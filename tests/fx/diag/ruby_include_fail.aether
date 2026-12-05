@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let lines: Text[] = ["a", "c"];
+    if lines.include?("c") {
+        fx { println("yes"); }
+    }
+}

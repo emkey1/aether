@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let total: Int = 3;
+    let t: Text = total.to_s;
+    fx { println(t); }
+}

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let parts: Text[] = ["ann", "12"];
+    let n: Int = parts[1].to_i;
+    fx { println(n); }
+}
