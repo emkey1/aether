@@ -8052,3 +8052,7 @@ On the dev build 2026-12-04-43. Line 2 became `fn main() -> Void {`, and the `}`
 ## The same tester's five hundred and seventh round — 2026-12-05
 
 On the dev build 2026-12-04-43. Line 3 became the hint's `let lines: Text[] = ["ann:12", "bob:x", "cy:15"];`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 4, "a variable is declared with `let`, its type after its name.", hint "a variable is `let players: Player[] = [];`." Checked ahead: with that line, the next names line 5, "Aether has no `for (start; test; step)` loop.", hint "count with `loop i in 0..lines.length { ... }`; the upper bound is left out." No finding.
+
+## The same tester's five hundred and eighth round — 2026-12-05
+
+On the dev build 2026-12-05-1. Line 4 became the hint's `let players: Player[] = [];`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 5, "Aether has no `for (start; test; step)` loop.", hint "count with `loop i in 0..lines.length { ... }`; the upper bound is left out." Walking the rest of the file ahead, each message mending its line as told, found two faults, both fixed in 2026-12-05-2: `System.out.println(...)` outside `fx` was told only to add the block, so the next call named `System`; and the `System` hint's `println(a, b)` read as Python's print, so `println(best.name, format_float(avg, 2))` printed `cy13.50`. With both, the walk ends at `skipped: bob:x` and `cy 13.50`.

@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-2
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- `System.out.println(...)` outside an `fx` block was told only "call to 'println' requires an fx block.", so the next
+  call named `System`; the hint now says both: "Aether has no `System.out`: write `println(...)` inside `fx { ... }`, with
+  the values as separate arguments; it puts no space between them, so write the spaces into the text". `System.out.printf`
+  and `System.out.print` are told to drop `System.out` and write the call inside `fx`.
+- The `System` hint's `println(a, b)` read as Python's print: `println(name, format_float(avg, 2))` printed `cy13.50`. It
+  is "print with `println(a, " ", b)` inside `fx { ... }`: it puts no space between values" (a model tester's Java
+  series, checked ahead of round 508; `tests/fx/diag/java_system_out_fx_fail`, `java_system_println_space_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-1`.
+
 ## 2026-12-05-1
 
 The front end, on `1.11-dev`; not a release. Messages only.

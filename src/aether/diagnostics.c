@@ -489,8 +489,9 @@ static const AetherNameHint kAetherNameHints[] = {
     { "panic", "Aether has no exceptions; print a message and call `exit(1)` inside fx, or return a status value." },
     { "console", "print with `println(...)` inside `fx { ... }`." },
     /* `System.out.printf("%s %.2f%n", ...)` (a model tester's Java series,
-     * checked ahead of round 503). */
-    { "System", "print with `println(a, b)` inside `fx { ... }`; a Real with two decimals is `format_float(x, 2)`." },
+     * checked ahead of round 503). `println(a, b)` alone read as Python's
+     * print and printed `cy13.50` (checked ahead of round 508). */
+    { "System", "print with `println(a, \" \", b)` inside `fx { ... }`: it puts no space between values; a Real with two decimals is `format_float(x, 2)`." },
     { "cout", "print with `println(...)` inside `fx { ... }`." },
     /* Java's classes of static helpers: a bare SCOPE-001 with no hint, or
      * "did you mean 'double(...)'?" for `Double.parseDouble` (a model

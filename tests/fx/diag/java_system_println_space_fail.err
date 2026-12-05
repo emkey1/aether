@@ -1,0 +1,4 @@
+[SCOPE-001]
+identifier 'System' not in scope.
+`println(a, " ", b)`
+it puts no space between values

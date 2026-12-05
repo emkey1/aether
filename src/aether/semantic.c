@@ -4750,6 +4750,23 @@ static void aetherCheckCallNode(const AST *node,
          * none: `println("best:", best.name, "avg:", avg)` printed
          * `best:avg:0.0` (a model tester's round 483). */
         bool goPrintln = strcmp(display, "Println") == 0;
+        /* `System.out.println(...)` outside `fx` was told only to add the block;
+         * the next call then named `System` (a model tester's Java series,
+         * 2026-12-05): both in one message. */
+        const AST *recv = node->left;
+        bool javaOut = recv && recv->type == AST_FIELD_ACCESS && recv->left &&
+                       recv->left->type == AST_VARIABLE && recv->left->token && recv->left->token->value &&
+                       strcmp(recv->left->token->value, "System") == 0;
+        bool javaPrintln = javaOut && strcmp(display, "println") == 0;
+        if (javaOut) {
+            snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
+                     javaPrintln ? "\nhint: Aether has no `System.out`: write `println(...)` inside `fx { ... }`, "
+                                   "with the values as separate arguments; it puts no space between them, so write "
+                                   "the spaces into the text: `println(name, \" \", score)`."
+                                 : "\nhint: Aether has no `System.out`: drop it, and write the call inside "
+                                   "`fx { ... }`.");
+            reportAetherError("effect", line, detail);
+        } else {
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
                  goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
                              "the values as separate arguments; it puts no space between them, so write the "
@@ -4761,6 +4778,7 @@ static void aetherCheckCallNode(const AST *node,
                                  "an `fx` block around a call of this function does not count");
         if (!goPrint) g_fxHintGiven = 1;
         reportAetherError("effect", line, detail);
+        }
     }
     if (pureFnName) {
         if (isEffectful && fxDepth > 0) {

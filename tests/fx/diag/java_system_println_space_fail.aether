@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let name: Text = "cy";
+    let avg: Real = 13.5;
+    fx { System.out.println(name, format_float(avg, 2)); }
+}
