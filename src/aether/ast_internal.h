@@ -325,6 +325,7 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
 AST *parseStatement(AetherParser *p);
 AST *aetherLowerAssignStatement(AetherParser *p, AST *expr);
 void aetherSetBuiltinMethodRecv(const char *text);
+bool aetherKotlinRange(const char *s, int len, char *out, size_t n);
 bool aetherAccessorField(struct AST *rec, const char *member, char *field, size_t n, bool *isSet);
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint);

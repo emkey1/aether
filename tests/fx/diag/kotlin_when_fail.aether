@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let n: Int = 2;
+    when (n) {
+        1 -> fx { println("one"); }
+        else -> fx { println("other"); }
+    }
+}

@@ -689,6 +689,14 @@ static const AetherNameHint kAetherNameHints[] = {
     { "this", "inside a method of a `type`, the record is `self`: write `self.name`." },
     { "List", "a list is written `[1, 2, 3]` and its type is `Int[]`; add with `xs = xs + [v];`." },
     { "Map", "a map is written `{\"a\": 1}` and its type is `Map[Text, Int]`." },
+    /* Kotlin's builders (checked ahead of round 516): no hint. */
+    { "listOf", "a list is written `[1, 2, 3]` and its type is `Int[]`." },
+    { "arrayOf", "a list is written `[1, 2, 3]` and its type is `Int[]`." },
+    { "mutableListOf", "an empty list is `[]`, typed `let xs: Int[] = [];`; a `let` is already mutable." },
+    { "arrayListOf", "an empty list is `[]`, typed `let xs: Int[] = [];`; a `let` is already mutable." },
+    { "mapOf", "a map is written `{\"a\": 1}` and its type is `Map[Text, Int]`." },
+    { "mutableMapOf", "an empty map is `{}`, typed `let m: Map[Text, Int] = {};`; a `let` is already mutable." },
+    { "hashMapOf", "an empty map is `{}`, typed `let m: Map[Text, Int] = {};`; a `let` is already mutable." },
 };
 
 static const char *aetherNameHintFor(const char *name) {

@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-9
+
+The front end, on `1.11-dev`; not a release. Messages and one warning.
+
+- A text template, `println("n=$n")`, `"${n} items"`, `"\(n)"` or `"{p.name}"`, where the name is a binding in scope,
+  printed the braces as they are with no word; it now warns FMT-001 "`$n` in a text prints as it is: Aether puts no
+  values inside a text." with the call rewritten, `println("n=", n)`. The program still compiles and runs as before
+  (`tests/fx/diag/text_template_warn_pass`).
+- Kotlin and Swift habits named (a walk-ahead of a model tester's series): `val` and `data class` are told the `let` and
+  `type` forms; `for (i in 0 until 3)` and `loop i in 0 until 3` are told `loop i in 0..3 { ... }`, and `10 downTo 1` is
+  told `10..0 step -1`; `when` is told the `if ... else if ... else` chain; `listOf`, `arrayOf`, `mutableListOf`,
+  `mapOf` and the rest give the literal forms; `if let` is told to test the key or the record first, and `guard` the
+  opposite test (`tests/fx/diag/kotlin_val_fail`, `kotlin_until_loop_fail`, `kotlin_for_until_fail`,
+  `kotlin_downto_fail`, `kotlin_listof_fail`, `kotlin_when_fail`, `kotlin_data_class_fail`, `swift_if_let_fail`,
+  `swift_guard_fail`; `val_as_name_pass` keeps `val` usable as a name).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-8`.
+
 ## 2026-12-05-8
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    val n = 5;
+    fx { println(n); }
+}

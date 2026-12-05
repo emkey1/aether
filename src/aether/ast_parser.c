@@ -7201,6 +7201,37 @@ static const char *aetherIfBodyHint(AetherParser *p) {
 
 static AST *parseIfStmt(AetherParser *p) {
     aetherAdvance(p); /* consume 'if' */
+    /* Swift's and Rust's `if let v = m["a"] {` drew "missing operator or `=`
+     * between `]` and `{`" (a model tester's Java series, Swift habits checked
+     * ahead of round 516). */
+    if (isAetherKeyword(&p->current, "let") && p->current.start && !p->hadError) {
+        const char *c = p->current.start + 3;
+        while (*c == ' ') c++;
+        const char *nm = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        int nl = (int)(c - nm);
+        while (*c == ' ') c++;
+        if (nl > 0 && nl < 40 && *c == '=' && c[1] != '=') {
+            const char *v = c + 1;
+            while (*v == ' ') v++;
+            const char *e = v;
+            while (*e && *e != '\n' && *e != '{') e++;
+            while (e > v && e[-1] == ' ') e--;
+            const char *br = memchr(v, '[', (size_t)(e - v));
+            char hint[260];
+            if (br && e[-1] == ']' && br > v && br - v < 40 && e - br < 60)
+                snprintf(hint, sizeof(hint), "test the key first: `if has(%.*s, %.*s) { let %.*s = %.*s; ... }`.",
+                         (int)(br - v), v, (int)(e - br - 2), br + 1, nl, nm, (int)(e - v), v);
+            else if (e - v > 0 && e - v < 60)
+                snprintf(hint, sizeof(hint), "write `let %.*s = %.*s;`, then `if %.*s != nil { ... }` for a record "
+                         "that may be unset.", nl, nm, (int)(e - v), v, nl, nm);
+            else
+                snprintf(hint, sizeof(hint), "write the `let` before the `if`, then test the value.");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no `if let`.", hint);
+            p->hadError = true;
+            return NULL;
+        }
+    }
     /* Parens around the condition are optional -- a redundant C-style
      * `if (cond) { }` spelling is allowed -- but a leading '(' does not
      * necessarily wrap the *whole* condition (e.g. `if (a) && !c { }`).
@@ -7652,6 +7683,33 @@ static bool aetherJavaClassHint(const char *start, const char *after, char *hint
  * the `{`: every one was "expected '{' to open loop body" (a model tester,
  * 2026-12-02). Only shapes that can never be a condition are reported, so a
  * condition is parsed as before. Returns true when it reported. */
+/* Kotlin's `0 until n` and `10 downTo 1` in Aether's words: `0..n` and
+ * `10..0 step -1` (a model tester's Java series, Kotlin habits checked ahead
+ * of round 516). `s` is the range's text; false when it has neither word. */
+bool aetherKotlinRange(const char *s, int len, char *out, size_t n) {
+    for (int i = 0; i + 7 < len; i++) {
+        bool until = strncmp(s + i, " until ", 7) == 0;
+        bool down = i + 8 < len && strncmp(s + i, " downTo ", 8) == 0;
+        if (!until && !down) continue;
+        const char *hi = s + i + (until ? 7 : 8);
+        int hl = len - (int)(hi - s);
+        while (hl > 0 && isspace((unsigned char)hi[hl - 1])) hl--;
+        if (hl <= 0 || hl > 40 || i > 40) return false;
+        if (until) {
+            snprintf(out, n, "%.*s..%.*s", i, s, hl, hi);
+        } else {
+            bool lit = true;
+            for (int k = 0; k < hl; k++) if (!isdigit((unsigned char)hi[k])) lit = false;
+            if (lit && hl < 10)
+                snprintf(out, n, "%.*s..%ld step -1", i, s, strtol(hi, NULL, 10) - 1);
+            else
+                snprintf(out, n, "%.*s..%.*s - 1 step -1", i, s, hl, hi);
+        }
+        return true;
+    }
+    return false;
+}
+
 bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     if (!at || p->hadError || p->forwardScan || p->detachedText) return false;
     char line[200];
@@ -7830,8 +7888,13 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         int restLen = (int)strlen(rest);
         while (restLen > 0 && (rest[restLen - 1] == ')' || isspace((unsigned char)rest[restLen - 1])) && paren) restLen--;
         detail = hasLet ? "a loop variable is written without `let`." : "a loop header has no parentheses.";
-        snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
-                 restLen > 60 ? 60 : restLen, rest);
+        char kr[100];
+        if (aetherKotlinRange(rest, restLen, kr, sizeof(kr)))
+            snprintf(hint, sizeof(hint), "write `loop %.*s in %s { ... }`; Aether has no `until` or `downTo`, and "
+                     "the upper bound is left out.", nameLen, name, kr);
+        else
+            snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
+                     restLen > 60 ? 60 : restLen, rest);
     } else if (AE_WORD("in") && !aetherTokenIsIdentifierLike(&p->current) &&
                reportReservedMemberName(&p->current, "loop variable")) {
         p->hadError = true; /* `loop nil in 0..3` */
@@ -8068,7 +8131,13 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
          * `namespace` and `App`?" (a model tester's Java series, checked ahead). */
         { "namespace", "Aether has no namespaces: leave out this line and its closing `}`; what it holds is top-level.", false },
         { "unless",    "write the opposite test: `if !(...) { ... }`.", false },
-        { "when",      "write `if c { ... }`.", false },
+        { "when",      "there is no match, switch or when statement; use an `if ... else if ... else` chain.", false },
+        /* Kotlin's `val n = 5;`, `data class P(...)` and Swift's `guard c else
+         * { ... }` drew "missing operator or `=`" (a model tester's Java series,
+         * Kotlin and Swift habits checked ahead of round 516). */
+        { "val",       "declare bindings with `let name: Type = value;` -- a `let` is already mutable.", false },
+        { "data",      "records are `type Name { field: Type; }`; there is no class keyword.", false },
+        { "guard",     "write the opposite test: `if !(c) { ... }`, its body the `else` block.", false },
         { "foreach",   "iterate with `loop item in items { ... }`.", true },
         { "match",     "there is no match or switch statement; use an `if ... else if ... else` chain.", false },
         { "switch",    "there is no match or switch statement; use an `if ... else if ... else` chain.", false },

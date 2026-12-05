@@ -1,0 +1,10 @@
+type P { name: Text; }
+fn main() -> Void {
+    let n: Int = 2;
+    let p: P = new P { name: "ann" };
+    fx { println("c=$n"); }
+    fx { println("b=${n} items"); }
+    fx { print("d=\(n)\n"); }
+    fx { println("e={p.name}!"); }
+    fx { println("cost $5 and $HOME {x}"); }
+}

@@ -1,0 +1,7 @@
+[FMT-001]
+`$n` in a text prints as it is: Aether puts no values inside a text.
+pass `n` as its own argument: `println("c=", n)`.
+pass `n` as its own argument: `println("b=", n, " items")`.
+pass `n` as its own argument: `print("d=", n, "\n")`.
+pass `p.name` as its own argument: `println("e=", p.name, "!")`.
+!$HOME

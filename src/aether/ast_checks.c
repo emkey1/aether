@@ -182,13 +182,97 @@ static bool aetherFindPlaceholder(AetherParser *p, const char *s, char *out, siz
     return false;
 }
 
+/* Kotlin's `"n=$n"` and `"${n}"`, Swift's `"\(n)"`, Python's `"{n}"` with no
+ * `f`: with `n` a binding in scope, the text printed as written, `n=$n`, and
+ * nothing said so (a model tester's Java series, Kotlin and Swift habits
+ * checked ahead of round 516). The placeholder error above needs a second
+ * argument; this is a warning, so the program runs as before. Finds the first
+ * such template; `start`/`end` bound it in `s`, its name goes to `name`. */
+static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **start, const char **end,
+                                   char *name, size_t nameLen) {
+    if (!p || !p->bindings) return false;
+    for (const char *c = s; c && *c; c++) {
+        const char *q = NULL, *close = NULL;
+        char closer = 0;
+        if (c[0] == '$' && c[1] == '{') { q = c + 2; closer = '}'; }
+        else if (c[0] == '\\' && c[1] == '(') { q = c + 2; closer = ')'; }
+        else if (c[0] == '$') q = c + 1;
+        else if (c[0] == '{' && (c == s || c[-1] != '$')) { q = c + 1; closer = '}'; }
+        if (!q || !(isalpha((unsigned char)*q) || *q == '_')) continue;
+        const char *n0 = q;
+        while (isalnum((unsigned char)*q) || *q == '_') q++;
+        size_t nl = (size_t)(q - n0);
+        if (!bindingTableGet(p->bindings, n0, nl)) continue;
+        if (closer) {
+            const char *r = q;
+            while (*r == '.' && (isalpha((unsigned char)r[1]) || r[1] == '_')) {
+                r++;
+                while (isalnum((unsigned char)*r) || *r == '_') r++;
+            }
+            if (*r != closer) continue;
+            close = r + 1;
+            nl = (size_t)(r - n0);
+        } else {
+            close = q;
+        }
+        if (nl + 1 > nameLen) continue;
+        memcpy(name, n0, nl);
+        name[nl] = '\0';
+        *start = c;
+        *end = close;
+        return true;
+    }
+    return false;
+}
+
+static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surface, int line) {
+    AST *first = call->children[0];
+    if (!first || first->type != AST_STRING || !first->token || !first->token->value) return;
+    const char *s = first->token->value, *t0 = NULL, *t1 = NULL;
+    char name[64];
+    if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name))) return;
+    const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
+    char detail[512], fix[240], pre[130], post[130];
+    int before = (int)(t0 - s), after = (int)strlen(t1);
+    /* the text's parts as they are written in source: `\n`, `\"` */
+    char *parts[2] = { pre, post };
+    const char *from[2] = { s, t1 };
+    int lens[2] = { before, after };
+    for (int k = 0; k < 2; k++) {
+        size_t o = 0;
+        for (int i = 0; i < lens[k] && o + 3 < sizeof(pre); i++) {
+            char ch = from[k][i];
+            const char *esc = ch == '\n' ? "\\n" : ch == '\t' ? "\\t" : ch == '"' ? "\\\"" : ch == '\\' ? "\\\\" : NULL;
+            if (esc) { parts[k][o++] = esc[0]; parts[k][o++] = esc[1]; }
+            else parts[k][o++] = ch;
+        }
+        parts[k][o] = '\0';
+    }
+    if (before <= 60 && after <= 60)
+        snprintf(fix, sizeof(fix), "%s(%s%s%s%s%s%s%s%s)", fn, before ? "\"" : "", pre, before ? "\", " : "",
+                 name, after ? ", " : "", after ? "\"" : "", post, after ? "\"" : "");
+    else
+        snprintf(fix, sizeof(fix), "%s(\"...\", %s)", fn, name);
+    snprintf(detail, sizeof(detail),
+             "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
+             "argument: `%s`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fix);
+    aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
+}
+
 bool aetherCheckPrintPlaceholders(AetherParser *p, AST *call, const char *surface, int line) {
     if (!call || (call->type != AST_WRITE && call->type != AST_WRITELN)) return false;
-    if (call->child_count < 2) return false;
+    if (call->child_count < 1) return false;
+    if (call->child_count < 2) {
+        if (!p->forwardScan && !p->detachedText) aetherWarnTextTemplate(p, call, surface, line);
+        return false;
+    }
     AST *first = call->children[0];
     if (!first || first->type != AST_STRING || !first->token || !first->token->value) return false;
     char found[32];
-    if (!aetherFindPlaceholder(p, first->token->value, found, sizeof(found))) return false;
+    if (!aetherFindPlaceholder(p, first->token->value, found, sizeof(found))) {
+        if (!p->forwardScan && !p->detachedText) aetherWarnTextTemplate(p, call, surface, line);
+        return false;
+    }
     const char *name = surface && *surface ? surface
                        : (call->type == AST_WRITELN ? "println" : "print");
     char detail[256];

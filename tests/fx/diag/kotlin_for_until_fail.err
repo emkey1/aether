@@ -1,0 +1,2 @@
+[SYN-001]
+write `loop i in 0..3 { ... }`; Aether has no `until` or `downTo`

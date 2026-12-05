@@ -1,0 +1,6 @@
+type P { name: Text; }
+fn main() -> Void {
+    let val: Int = 3;
+    val = 4;
+    fx { println(val); }
+}

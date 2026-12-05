@@ -3165,6 +3165,22 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
                          "a loop body is written in braces: `loop %s in %s { ... }`.", nameBuf, coll);
             reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                                  "expected '{' to open the loop body, not ':'.", hint);
+        } else if (!p->hadError && !bodyFn && lowStart && p->current.start &&
+                   p->current.type == REA_TOKEN_IDENTIFIER &&
+                   ((p->current.length == 5 && strncmp(p->current.start, "until", 5) == 0) ||
+                    (p->current.length == 6 && strncmp(p->current.start, "downTo", 6) == 0))) {
+            /* `loop i in 0 until 3 {`, Kotlin's range (checked ahead of round 516). */
+            const char *e = p->current.start;
+            while (*e && *e != '\n' && *e != '{') e++;
+            char kr[100], hint[220];
+            if (aetherKotlinRange(lowStart, (int)(e - lowStart), kr, sizeof(kr)))
+                snprintf(hint, sizeof(hint), "write `loop %s in %s { ... }`: the upper bound is left out.", nameBuf, kr);
+            else
+                snprintf(hint, sizeof(hint), "write `loop %s in 0..n { ... }`: the upper bound is left out.", nameBuf);
+            char detail[64];
+            snprintf(detail, sizeof(detail), "Aether has no `%.*s`: a range is `low..high`.", p->current.length,
+                     p->current.start);
+            reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser", detail, hint);
         } else if (!p->hadError) reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                 bodyFn ? "expected ':' after the collection or `<low>..<high>` of `all`/`any`."
                        : "expected '<low>..<high>' in loop range.",

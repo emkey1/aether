@@ -8072,3 +8072,19 @@ On the dev build 2026-12-05-5. Round 510's file, sent again unchanged. The paste
 ## The same tester's five hundred and twelfth round — 2026-12-05
 
 On the dev build 2026-12-05-7. The `try {` line was deleted and `int s = Integer.parseInt(parts[1]);` became the hint's `let (s, ok) = try_parse_int(parts[1]);`, with `} catch (...) {` left in place. **The pasted answer is not the build's.** The tester's paste reads "'catch' is not Aether syntax.", hint "Aether has no exceptions: check the status where you read the value. hint: `let (s, ok) = ...`" on line 10, and its notes question the second "hint:"; the tool's binary in its sandbox gives SCOPE-001 on line 9, "Player[] has no method 'add'.", hint "append with `players = players + [v];`." The made-up text appears nowhere in the source. Checked ahead: with that mend, `catch` drew the general "return a status value and check it at the call site.", which said nothing of where the catch body goes now that `try_parse_int` is written; in 2026-12-05-8 it is "after `let (s, ok) = ...`, write `if ok { ... } else { ... }`, the rest of the `try` block in the first braces and what the `catch` did in the second".
+
+## The same tester's five hundred and thirteenth round — 2026-12-05
+
+On the dev build 2026-12-05-8. Line 9 became the hint's `players = players + [new Player { name: parts[0], score: s }];`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 10, "'catch' is not Aether syntax.", hint "Aether has no exceptions: after `let (s, ok) = ...`, write `if ok { ... } else { ... }`, the rest of the `try` block in the first braces and what the `catch` did in the second; leave out `catch (...)`." Checked ahead: with that fold, the next is line 14's `Player best = null;`, told `let best: Player = nil;`. No finding.
+
+## The same tester's five hundred and fourteenth round — 2026-12-05
+
+On the dev build 2026-12-05-8. The `catch` was folded as told: `let (s, ok) = try_parse_int(parts[1]);`, then `if ok { players = players + [...]; } else { System.out.println(...); }`. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 15, "a variable is declared with `let`, its type after its name.", hint "a variable is `let best: Player = nil;`." Checked ahead: the next is line 16's `int total = 0;`, "'int' is not Aether syntax.", hint `let total: Int = 0;`. No finding.
+
+## The same tester's five hundred and fifteenth round — 2026-12-05
+
+On the dev build 2026-12-05-8. Line 15 became the hint's `let best: Player = nil;`. **The pasted detail line is not the build's.** The paste reads "a variable is declared with `let`, its type after its name." on line 16, round 514's wording; the tool's binary in its sandbox gives "'int' is not Aether syntax." there. The hint, `let total: Int = 0;`, is the build's. Checked ahead through to the end of the file: the for-each is told `loop p in players { ... }`, `double avg = (double) total / players.size();` is told `let avg: Real = real(total) / length(players);`, the two `System.out` calls are told to drop it (with the no-space rule for `println`), `printf`'s `%n` is warned, `best == null` is told `nil`, and the closing `}` is told it closes nothing. With those mends the program prints `skipped: bob:x` and `cy 13.50`. No finding.
+
+## The same tester's five hundred and sixteenth round — 2026-12-05
+
+On the dev build 2026-12-05-8. Line 16 became the hint's `let total: Int = 0;`. **The pasted answer is not the build's.** The paste reads "'for' with ':' is not Aether syntax.", hint "a loop over a list is `loop p in players { ... }`; a loop over positions is ..."; the tool's binary in its sandbox gives, on line 17, "a loop over a list is written with `in`.", hint "write `loop p in players { ... }`, with no parentheses or type." The mend either one asks for is the same. No finding.

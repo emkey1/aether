@@ -1,0 +1,4 @@
+type P { name: Text; }
+fn main() -> Void {
+    for (i in 10 downTo 1) { fx { println(i); } }
+}

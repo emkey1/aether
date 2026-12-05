@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    if let v = m["a"] { fx { println(v); } }
+}

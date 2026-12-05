@@ -1,0 +1,3 @@
+[SYN-001]
+'data' is not Aether syntax.
+records are `type Name { field: Type; }`

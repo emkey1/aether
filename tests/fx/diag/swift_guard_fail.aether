@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let n: Int = 1;
+    guard n > 0 else { ret; }
+}
