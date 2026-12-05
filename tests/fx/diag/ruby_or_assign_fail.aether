@@ -1,0 +1,4 @@
+fn main() -> Void {
+    count ||= 0
+    fx { println(count); }
+}

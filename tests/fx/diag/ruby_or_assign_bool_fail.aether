@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let ok: Bool = false;
+    ok ||= true;
+    fx { println(ok); }
+}

@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let name: Text = "ann";
+    let total: Int = 20;
+    let line: Text = "#{name}: #{total}";
+    fx { println(line); }
+}

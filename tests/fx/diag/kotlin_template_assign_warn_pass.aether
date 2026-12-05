@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let w: Text = "the";
+    let s: Text = "";
+    s = "$w!";
+    fx { println(s); }
+}

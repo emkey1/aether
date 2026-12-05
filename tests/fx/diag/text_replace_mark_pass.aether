@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let name: Text = "ann";
+    let tmpl: Text = "Hello {name}!";
+    fx { println(replace(tmpl, "{name}", name)); }
+}

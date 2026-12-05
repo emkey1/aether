@@ -1647,6 +1647,67 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                          "`let (n, ok) = try_parse_int(s);`; to look for a text in it, `contains(s, t)`.");
             hint = reHint;
         }
+        /* Ruby's `n ||= 0` and `h[k] ||= []` (a walk-ahead of a model tester's
+         * habits, Ruby's): "expected an expression after '||', found '='". */
+        else if (p->exprAfterOpLen == 2 && now == '=' &&
+                 ((op0 == '|' && p->exprAfterOpText[1] == '|') || (op0 == '&' && p->exprAfterOpText[1] == '&'))) {
+            static PSCAL_THREAD_LOCAL char orHint[360];
+            const char *oe = p->exprAfterOpText, *os = oe;
+            while (os > p->lexer.source && (os[-1] == ' ' || os[-1] == '\t')) os--;
+            oe = os;
+            int depth = 0;
+            while (os > p->lexer.source) {
+                char c = os[-1];
+                if (c == ']' || c == ')') depth++;
+                else if (c == '[' || c == '(') { if (depth == 0) break; depth--; }
+                else if (depth == 0 && !(isalnum((unsigned char)c) || c == '_' || c == '.')) break;
+                os--;
+            }
+            int ol = (int)(oe - os);
+            snprintf(msg, sizeof(msg), "`%c%c=` is not Aether syntax.", op0, op0);
+            const char *br = ol > 0 ? memchr(os, '[', (size_t)ol) : NULL;
+            const char *bType = (!br && ol > 0 && p->bindings) ? bindingTableGet(p->bindings, os, (size_t)ol) : NULL;
+            if (op0 == '|' && br && br > os && oe[-1] == ']' && ol < 60 && depth == 0)
+                snprintf(orHint, sizeof(orHint), "to set a map key only when it is missing, "
+                         "`if !has(%.*s, %.*s) { %.*s = ...; }`.",
+                         (int)(br - os), os, (int)(oe - br - 2), br + 1, ol, os);
+            else if (bType && strcmp(bType, "Bool") == 0)
+                snprintf(orHint, sizeof(orHint), "write `%.*s = %.*s %c%c ...;`.", ol, os, ol, os, op0, op0);
+            else if (!br && !bType && op0 == '|' && ol > 0 && ol < 60 && depth == 0 &&
+                     !memchr(os, '.', (size_t)ol)) {
+                /* `count ||= 0` with no `let` before it: the first value it is given. */
+                const char *v = p->current.start + 1, *ve;
+                while (*v == ' ' || *v == '\t') v++;
+                ve = v;
+                const char *ty = "Type";
+                if (*v == '"') {
+                    ve++;
+                    while (*ve && *ve != '"' && *ve != '\n') ve += (*ve == '\\' && ve[1]) ? 2 : 1;
+                    if (*ve == '"') { ve++; ty = "Text"; }
+                } else if (isdigit((unsigned char)*v) || (*v == '-' && isdigit((unsigned char)v[1]))) {
+                    ve++;
+                    bool dot = false;
+                    while (isdigit((unsigned char)*ve) || (*ve == '.' && !dot && isdigit((unsigned char)ve[1]))) dot |= *ve++ == '.';
+                    ty = dot ? "Real" : "Int";
+                } else if (strncmp(v, "true", 4) == 0 || strncmp(v, "false", 5) == 0) {
+                    ve = v + (*v == 't' ? 4 : 5);
+                    ty = "Bool";
+                }
+                if (strcmp(ty, "Type") != 0 && ve - v < 40)
+                    snprintf(orHint, sizeof(orHint), "declare it with its first value: `let %.*s: %s = %.*s;`.",
+                             ol, os, ty, (int)(ve - v), v);
+                else
+                    snprintf(orHint, sizeof(orHint), "declare it with its first value: `let %.*s: Type = ...;`.",
+                             ol, os);
+            }
+            else if (ol > 0 && ol < 60 && depth == 0)
+                snprintf(orHint, sizeof(orHint), "an Aether binding has its value from its `let` on, so there "
+                         "is nothing to fill: give it its first value there, or set it with `%.*s = ...;`.", ol, os);
+            else
+                snprintf(orHint, sizeof(orHint), "an Aether binding has its value from its `let` on; a map key "
+                         "that may be missing is set with `if !has(m, k) { m[k] = ...; }`.");
+            hint = orHint;
+        }
     }
     /* `{"a" = 1}`, `{"a" => 1}`, `{"a", 1}`: a map whose pairs have no `:`. */
     if (p->current.start && *p->current.start == '{') {
@@ -6213,6 +6274,8 @@ AST *parseExpr(AetherParser *p) {
         aetherNoteOperator(p, &op);
         AST *value = parseExpr(p);
         if (!value) { aetherReportMissingExpr(p, NULL); return NULL; }
+        if (op.type == REA_TOKEN_EQUAL || op.type == REA_TOKEN_PLUS_EQUAL)
+            aetherWarnTextTemplateValue(p, value, op.line);
         /* `total = 0;` with no `let`: remembered for the SCOPE-001 hint, which
          * says to declare it (a model tester's round 417). */
         if (op.type == REA_TOKEN_EQUAL && left->type == AST_VARIABLE && left->token &&
@@ -7265,6 +7328,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             free(declaredTypeName);
             return NULL;
         }
+        aetherWarnTextTemplateValue(p, init, kwLine);
     }
     if (aetherTailRejectJuxtaposed(p)) {
         freeToken(nameTok);

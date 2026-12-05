@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-18
+
+The front end, on `1.11-dev`; not a release. Messages and a warning only.
+
+- A text that carries a Ruby `#{n}`, a Kotlin `${n}` or `$n`, or a Swift `\(n)` away from a print, as the value of a
+  `let`, an assignment or a `ret` (or a piece of a `+` chain there), kept the text as written and nothing said so.
+  It draws the FMT-001 warning, the program running as before, with the parts joined by `+` and each number written
+  `int_to_text(n)` or `real_to_text(x)`: `let line: Text = "#{name}: #{total}";` is told
+  `name + ": " + int_to_text(total)`. A bare `{n}`, the mark a `replace` fills, draws nothing
+  (`ruby_template_let_warn_pass`, `kotlin_template_assign_warn_pass`, `swift_template_ret_warn_pass`,
+  `text_replace_mark_pass`).
+- Ruby's `count ||= 0` was "expected an expression after '||', found '='." with no hint; it is "`||=` is not Aether
+  syntax.", told `let count: Int = 0;` for a name with no `let`, `if !has(m, k) { m[k] = ...; }` for a map key, and
+  `ok = ok || ...;` for a Bool (`ruby_or_assign_fail`, `ruby_or_assign_key_fail`, `ruby_or_assign_bool_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-17`.
+
 ## 2026-12-05-17
 
 The front end, on `1.11-dev`; not a release. Messages only.

@@ -1,0 +1,7 @@
+fn label(x: Real) -> Text {
+    ret "x=\(x)";
+}
+
+fn main() -> Void {
+    fx { println(label(2.5)); }
+}

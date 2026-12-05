@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    let k: Text = "a";
+    m[k] ||= 0;
+    let ok: Bool = false;
+    fx { println(m[k]); }
+}

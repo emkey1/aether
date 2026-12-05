@@ -8196,3 +8196,23 @@ On the dev build 2026-12-05-16, the build line given first, one call. Line 5 bec
 ## The same tester's five hundred and forty-third round — 2026-12-05
 
 On the dev build 2026-12-05-16, the build line given first, one call. Line 7 became `if !(parts[1] =~ /\A\d+\z/)`, the hint's `!(...)` without its `{`. **The pasted answer is not the build's.** The paste reads SYN-001 on line 8, "expected ')' to close the condition.", with a hint the compiler has no text for; the tool's binary in its sandbox gives, on line 7, SYN-001 "expected an expression after '=', found '~'." with no hint. The 2026-12-05-17 batch names `=~` (no regular expressions; `try_parse_int` to check a number), and it was shipped before the next round.
+
+## The same tester's five hundred and forty-fourth round — 2026-12-05
+
+On the dev build 2026-12-05-17, the build line given first, one call: round 543's file run again unchanged. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 7, "`=~` is not Aether syntax.", hint "Aether has no regular expressions: to check that a Text is a number, `let (n, ok) = try_parse_int(parts[1]);`; to look for a text in it, `contains(parts[1], t)`." The -17 message, with the file's own operand, in its first live sighting.
+
+## The same tester's five hundred and forty-fifth round — 2026-12-05
+
+On the dev build 2026-12-05-17, one call (the build line was not given first this time). Line 7, `if !(parts[1] =~ /\A\d+\z/)`, became the hint's own statement, `let (n, ok) = try_parse_int(parts[1])`, and nothing else: the test went with it, so the skip below runs for every entry. The pasted answer is the build's (checked in the tool's sandbox with its binary): SYN-001 on line 9, "`next` is not Aether syntax.", hint "go on to the loop's next turn with `continue;`.", and SCOPE-001 on line 13, the map-entries sort recipe. **A finding:** the `=~` hint names the statement but not the test, so a hurried model copying it drops the `if`. Walked ahead, the `end`s then close the loop and `main` early, and the `sort_by` line, now outside a function, is told "missing operator". A `=~` in a condition (`if`, `unless`, `if !(...)`) should be told both lines, the `try_parse_int` before the test and `if !ok { ... }` (or `if ok`); queued for the next batch.
+
+## The same tester's five hundred and forty-sixth round — 2026-12-05
+
+On the dev build 2026-12-05-17, the build line given first, one call. Line 9 became `continue;`, the hint's word. **The pasted answer is not the build's.** The paste reads SYN-001 on line 6, "a variable is declared with `let`, its type after its name.", hint "a variable is `let parts: Text[] = split(e, \":\");`."; the tool's binary in its sandbox gives SYN-001 on line 10, "`end` is not Aether syntax.", hint "a block ends with `}`, as it begins with `{`.", and the map-entries sort recipe on line 13.
+
+## The same tester's five hundred and forty-seventh round — 2026-12-05
+
+On the dev build 2026-12-05-17, the build line given first, one call. Line 10's `end` became `}`, which now closes the loop opened on line 5 (the `if` was lost in round 545). **The pasted answer is not the build's.** The paste has only the line-13 map-entries sort recipe; the tool's binary in its sandbox gives only SYN-001 on line 12, "`end` is not Aether syntax.", hint "a block ends with `}`, as it begins with `{`." The tester's notes see the structure right: line 11 now sits outside the loop and line 12's `end` would close `main`.
+
+## The same tester's five hundred and forty-eighth round — 2026-12-05
+
+On the dev build 2026-12-05-17, the build line given first, one call. Line 12's `end` became `}`, which now closes `main`. **The pasted answer is not the build's.** The paste reads the map-entries sort recipe on line 14; the tool's binary in its sandbox gives SYN-001 on line 13, "missing operator or `=` between `sort_by` and `{`?", the generic hint: the `sort_by` line is outside any function now, and the recipe that a line inside `main` draws is not given. The cause is round 545's lost `if`; the next batch tells a `=~` in a condition both lines.

@@ -440,6 +440,7 @@ bool aetherTupleItemsMatch(char **ann, size_t annCount, char **sig, size_t sigCo
 const char *aetherFormatTupleItems(char **items, size_t count, char *buf, size_t n);
 void aetherFreeTupleItems(char **items, size_t count);
 bool aetherCheckPrintPlaceholders(AetherParser *p, AST *call, const char *surface, int line);
+void aetherWarnTextTemplateValue(AetherParser *p, AST *value, int line);
 bool aetherIsBuiltinValueTypeName(const char *t);
 bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char *method,
                               bool isCall, bool knownCallable, const char *callFormHint,

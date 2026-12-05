@@ -189,7 +189,7 @@ static bool aetherFindPlaceholder(AetherParser *p, const char *s, char *out, siz
  * argument; this is a warning, so the program runs as before. Finds the first
  * such template; `start`/`end` bound it in `s`, its name goes to `name`. */
 static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **start, const char **end,
-                                   char *name, size_t nameLen) {
+                                   char *name, size_t nameLen, bool bareBrace) {
     if (!p || !p->bindings) return false;
     for (const char *c = s; c && *c; c++) {
         const char *q = NULL, *close = NULL;
@@ -199,7 +199,7 @@ static bool aetherFindTemplateName(AetherParser *p, const char *s, const char **
         if ((c[0] == '$' || c[0] == '#') && c[1] == '{') { q = c + 2; closer = '}'; }
         else if (c[0] == '\\' && c[1] == '(') { q = c + 2; closer = ')'; }
         else if (c[0] == '$') q = c + 1;
-        else if (c[0] == '{' && (c == s || (c[-1] != '$' && c[-1] != '#'))) { q = c + 1; closer = '}'; }
+        else if (bareBrace && c[0] == '{' && (c == s || (c[-1] != '$' && c[-1] != '#'))) { q = c + 1; closer = '}'; }
         if (!q || !(isalpha((unsigned char)*q) || *q == '_')) continue;
         const char *n0 = q;
         while (isalnum((unsigned char)*q) || *q == '_') q++;
@@ -232,7 +232,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     if (!first || first->type != AST_STRING || !first->token || !first->token->value) return;
     const char *s = first->token->value, *t0 = NULL, *t1 = NULL;
     char name[64];
-    if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name))) return;
+    if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name), true)) return;
     const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
     /* Swift's `print("\(w): \(c)")` ends its line, and Aether's `print` does
      * not: the fix as written printed `the: 6and: 3cat: 2` (a walk-ahead of a
@@ -254,7 +254,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     for (int guard = 0; ok && guard < 12; guard++) {
         const char *a0 = NULL, *a1 = NULL;
         char nm[64];
-        bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm));
+        bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm), true);
         const char *litEnd = more ? a0 : cur + strlen(cur);
         if (litEnd > cur) {
             if (k + 4 >= sizeof(args)) { ok = false; break; }
@@ -293,6 +293,75 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
                  "argument: `%s(\"...\", %s)`%s.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, name, endNote);
     aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
+}
+
+/* A text kept with a Ruby `#{n}`, a Kotlin `${n}` or `$n`, or a Swift `\(n)`
+ * in it, away from a print: `let line: Text = "#{name}: #{total}";` kept the
+ * text as written and nothing said so (a walk-ahead of a model tester's Ruby
+ * habits). `{n}` alone is left out here: it is the mark a `replace` fills.
+ * Reads a literal, or each literal of a `+` chain. */
+static void aetherWarnTemplateLiteral(AetherParser *p, AST *lit, int line) {
+    const char *s = lit->token->value, *t0 = NULL, *t1 = NULL;
+    char name[64];
+    if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name), false)) return;
+    char expr[300];
+    size_t k = 0;
+    bool ok = true, unknown = false;
+    const char *cur = s;
+    for (int guard = 0; ok && guard < 12; guard++) {
+        const char *a0 = NULL, *a1 = NULL;
+        char nm[64];
+        bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm), false);
+        const char *litEnd = more ? a0 : cur + strlen(cur);
+        if (litEnd > cur) {
+            if (k + 6 >= sizeof(expr)) { ok = false; break; }
+            if (k) { memcpy(expr + k, " + ", 3); k += 3; }
+            expr[k++] = '"';
+            for (const char *c = cur; c < litEnd && ok; c++) {
+                const char *esc = *c == '\n' ? "\\n" : *c == '\t' ? "\\t" : *c == '"' ? "\\\"" : *c == '\\' ? "\\\\" : NULL;
+                if (k + 4 >= sizeof(expr)) ok = false;
+                else if (esc) { expr[k++] = esc[0]; expr[k++] = esc[1]; }
+                else expr[k++] = *c;
+            }
+            if (k + 2 >= sizeof(expr)) ok = false;
+            else expr[k++] = '"';
+        }
+        if (!more || !ok) break;
+        const char *ty = strchr(nm, '.') ? NULL : bindingTableGet(p->bindings, nm, strlen(nm));
+        const char *wrap = NULL;
+        if (ty && strcmp(ty, "Int") == 0) wrap = "int_to_text";
+        else if (ty && strcmp(ty, "Real") == 0) wrap = "real_to_text";
+        else if (!ty || strcmp(ty, "Text") != 0) unknown = true;
+        int w = snprintf(expr + k, sizeof(expr) - k, "%s%s%s%s%s", k ? " + " : "", wrap ? wrap : "",
+                         wrap ? "(" : "", nm, wrap ? ")" : "");
+        if (w < 0 || (size_t)w >= sizeof(expr) - k) { ok = false; break; }
+        k += (size_t)w;
+        cur = a1;
+    }
+    expr[k < sizeof(expr) ? k : sizeof(expr) - 1] = '\0';
+    char detail[640];
+    int tl = (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40;
+    if (ok)
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text stays as it is: Aether puts no values inside a text.\nhint: join the parts "
+                 "with `+`: `%s`%s.", tl, t0, expr, unknown ? "; a number goes in as `int_to_text(n)`" : "");
+    else
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text stays as it is: Aether puts no values inside a text.\nhint: join the parts "
+                 "with `+`: `\"...\" + %s`; a number goes in as `int_to_text(n)`.", tl, t0, name);
+    aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
+}
+
+void aetherWarnTextTemplateValue(AetherParser *p, AST *value, int line) {
+    if (!p || !value || p->forwardScan || p->detachedText || !p->bindings) return;
+    if (value->type == AST_STRING && value->token && value->token->value) {
+        aetherWarnTemplateLiteral(p, value, line);
+        return;
+    }
+    if (value->type == AST_BINARY_OP && value->token && value->token->type == TOKEN_PLUS) {
+        aetherWarnTextTemplateValue(p, value->left, line);
+        aetherWarnTextTemplateValue(p, value->right, line);
+    }
 }
 
 bool aetherCheckPrintPlaceholders(AetherParser *p, AST *call, const char *surface, int line) {

@@ -2523,6 +2523,7 @@ AST *parseRet(AetherParser *p) {
         value = parseExpr(p);
         /* `ret x + ;` used to return nil from a `-> Int` function, exit 0. */
         if (!value) aetherReportMissingExpr(p, "after 'ret'");
+        else aetherWarnTextTemplateValue(p, value, line);
     } else if (p->currentFunctionType != TYPE_VOID) {
         /* Empty `ret;` in a non-Void function. Route through the coded path so the
          * diagnostic carries a code (FLOW-002) + guide pointer, matching its
