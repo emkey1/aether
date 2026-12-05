@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-22
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A block left open, with the indentation showing which one (`loop w in ...` indented back to the level of the
+  `loop line in ...` above it, whose `}` was missing), was told "expected '}' to close block (opened at line 1)":
+  the outermost block, while the hint named the inner one. A `}` added at the end compiled with the second loop
+  inside the first and printed wrong counts (a model tester's round 562 asked about the pair). The head line now
+  says it: "by the indentation, the `}` missing is the one of line 4's block, above line 8, not one at the end"
+  (`ruby_missing_brace_by_indent_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-21`.
+
 ## 2026-12-05-21
 
 The front end, on `1.11-dev`, with rea at a new pin; not a release. Messages only.

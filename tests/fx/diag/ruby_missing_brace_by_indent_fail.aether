@@ -1,0 +1,9 @@
+fn main() -> Void {
+  let items: Text[] = ["b a", "a c a"];
+  let n: Int = 0;
+  loop line in items {
+    loop w in line.split(" ") {
+      n = n + 1;
+  }
+  fx { println(n); }
+}

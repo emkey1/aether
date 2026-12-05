@@ -11838,8 +11838,18 @@ AST *parseBlock(AetherParser *p) {
             g_aetherSlipCloseLine = p->current.line;
         aetherAdvance(p);
     } else if (!p->hadError) {
-        char msg[96];
-        snprintf(msg, sizeof(msg), "expected '}' to close block (opened at line %d).", openLine);
+        char msg[200];
+        /* The indentation says which `}` is missing: the head line named only
+         * the outermost block, and a `}` added at the foot compiled with the
+         * second loop inside the first, printing wrong counts (a model
+         * tester's round 562 asked about it). */
+        if (g_aetherSlipLine && g_aetherSlipOpenLine && g_aetherSlipOpenLine != openLine)
+            snprintf(msg, sizeof(msg),
+                     "expected '}' to close block (opened at line %d); by the indentation, the `}` missing is "
+                     "the one of line %d's block, above line %d, not one at the end.",
+                     openLine, g_aetherSlipOpenLine, g_aetherSlipLine);
+        else
+            snprintf(msg, sizeof(msg), "expected '}' to close block (opened at line %d).", openLine);
         /* Several blocks open, or a left-margin `fn` inside them: say where. */
         char hint[720];
         char lines[240];
