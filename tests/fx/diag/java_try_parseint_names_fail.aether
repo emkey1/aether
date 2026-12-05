@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let lines: Text[] = ["ann:12"];
+    loop i in 0..length(lines) {
+        let parts: Text[] = split(lines[i], ":");
+        try {
+            int s = Integer.parseInt(parts[1]);
+            fx { println(s); }
+        } catch (NumberFormatException e) { }
+    }
+}

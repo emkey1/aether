@@ -9640,19 +9640,67 @@ static AST *parseStatementInner(AetherParser *p) {
                 if (strcmp(fk->word, "try") == 0 && p->current.start) {
                     const char *a = p->current.start + p->current.length;
                     bool num = false, real = false;
-                    for (const char *c = a; *c && c - a < 600; c++) {
+                    const char *call = NULL;
+                    size_t callLen = 0;
+                    for (const char *c = a; *c && c - a < 600 && !call; c++) {
                         if (strncmp(c, "catch", 5) == 0 || strncmp(c, "except", 6) == 0) break;
-                        if (strncmp(c, "parseInt", 8) == 0 || strncmp(c, "parseLong", 9) == 0 ||
-                            strncmp(c, "parse_int", 9) == 0)
-                            num = true;
-                        if (strncmp(c, "parseDouble", 11) == 0 || strncmp(c, "parseFloat", 10) == 0 ||
-                            strncmp(c, "parse_float", 11) == 0)
-                            real = true;
+                        static const struct { const char *w; bool num; } kParse[] = {
+                            { "parseInt", true }, { "parseLong", true }, { "parse_int", true },
+                            { "parseDouble", false }, { "parseFloat", false }, { "parse_float", false },
+                        };
+                        for (size_t k = 0; k < sizeof(kParse) / sizeof(kParse[0]); k++) {
+                            size_t wl = strlen(kParse[k].w);
+                            if (strncmp(c, kParse[k].w, wl) == 0) {
+                                if (kParse[k].num) num = true; else real = true;
+                                call = c;
+                                callLen = wl;
+                                break;
+                            }
+                        }
                     }
                     if (num || real) {
+                        /* the file's own names: `int s = Integer.parseInt(parts[1]);`
+                         * gives `let (s, ok) = try_parse_int(parts[1]);` */
+                        char name[41] = "", arg[61] = "";
+                        const char *q = call + callLen;
+                        while (*q == ' ') q++;
+                        if (*q == '(') {
+                            int d = 0;
+                            const char *s0 = q + 1, *e = q;
+                            for (; *e && *e != '\n'; e++) {
+                                if (*e == '(') d++;
+                                else if (*e == ')' && --d == 0) break;
+                            }
+                            if (*e == ')' && e - s0 > 0 && e - s0 < (long)sizeof(arg))
+                                snprintf(arg, sizeof(arg), "%.*s", (int)(e - s0), s0);
+                        }
+                        const char *b = call;
+                        while (b > a && b[-1] == '.') {
+                            b--;
+                            while (b > a && (isalnum((unsigned char)b[-1]) || b[-1] == '_')) b--;
+                        }
+                        while (b > a && b[-1] == ' ') b--;
+                        if (b > a && b[-1] == '=' && !(b - 1 > a && strchr("=!<>", b[-2]))) {
+                            b--;
+                            while (b > a && b[-1] == ' ') b--;
+                            const char *ne = b;
+                            while (b > a && (isalnum((unsigned char)b[-1]) || b[-1] == '_')) b--;
+                            /* `let n: Int = ...`: the word before `=` is the type */
+                            const char *colon = b;
+                            while (colon > a && colon[-1] == ' ') colon--;
+                            if (colon > a && colon[-1] == ':') {
+                                b = colon - 1;
+                                while (b > a && b[-1] == ' ') b--;
+                                ne = b;
+                                while (b > a && (isalnum((unsigned char)b[-1]) || b[-1] == '_')) b--;
+                            }
+                            if (ne > b && ne - b < (long)sizeof(name) && !isdigit((unsigned char)*b))
+                                snprintf(name, sizeof(name), "%.*s", (int)(ne - b), b);
+                        }
                         snprintf(hint, sizeof(hint), "Aether has no exceptions: check the number with `let (%s, ok) = "
-                                 "%s(t);`, then `if !ok { ... }` does what the `catch` did.", num ? "n" : "x",
-                                 num ? "try_parse_int" : "try_parse_real");
+                                 "%s(%s);`, then `if !ok { ... }` does what the `catch` did.",
+                                 name[0] ? name : num ? "n" : "x", num ? "try_parse_int" : "try_parse_real",
+                                 arg[0] ? arg : "t");
                         useHint = hint;
                     }
                 }

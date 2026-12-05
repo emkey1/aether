@@ -1,0 +1,3 @@
+[SYN-001]
+'try' is not Aether syntax.
+`let (s, ok) = try_parse_int(parts[1]);`

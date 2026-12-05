@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-5
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- The `try` hint wrote `let (n, ok) = try_parse_int(t);` whatever the file said; it takes the variable and the argument
+  from the `parseInt` call inside the `try`: `int s = Integer.parseInt(parts[1]);` gives
+  `let (s, ok) = try_parse_int(parts[1]);`, and `let n: Int = ...` names `n`, not its type (a model tester's Java
+  series, round 510, whose paste made up a hint with the file's names; `tests/fx/diag/java_try_parseint_names_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-4`.
+
 ## 2026-12-05-4
 
 The front end, on `1.11-dev`; not a release. Messages only.
