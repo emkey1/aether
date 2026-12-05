@@ -1,2 +1,2 @@
 expected '{' to open par block
-has no loop of its own
+runs one per index, `par i in 0..n { work(i); }`

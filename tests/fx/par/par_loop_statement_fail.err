@@ -1,0 +1,3 @@
+[PAR-002]
+only direct call statements are allowed inside par blocks.
+`par i in 0..n { work(rows[i], i); }`

@@ -1,0 +1,3 @@
+[PAR-001]
+'cfg' (Cfg) would be shared by the workers
+hint: copy each field of 'cfg' the calls read into a scalar `let`

@@ -1,0 +1,3 @@
+[PAR-001]
+array 'rows' would be shared by the workers of `par i in ...`
+hint: pass `rows[i]`

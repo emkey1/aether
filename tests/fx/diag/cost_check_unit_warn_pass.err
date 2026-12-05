@@ -1,0 +1,2 @@
+[COST-001] Aether contract warning: `@cost 20 us` on `tiny` is not checked: --check-cost times calls in milliseconds
+`@cost 100 steps` on `small` is not checked

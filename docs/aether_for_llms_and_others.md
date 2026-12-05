@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-05-3*
+*Guide version: 2026-12-05-4*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -1093,9 +1093,12 @@ fn clamp(score: Int) -> Int {
 - multiple `@pre` and `@post` lines may stack on one function
 - `@cost <n><unit>` declares a budget annotation; units: `ns us ms s op ops
   step steps`. The syntax is validated at compile time, but the budget is
-  **non-binding today**: nothing tracks or enforces it at runtime (unlike
+  **non-binding**: a normal run neither tracks nor enforces it (unlike
   `@pre`/`@post`, which become real guards, and `@pure`, which is checked at
-  compile time). Treat it as machine-readable documentation of intent
+  compile time). Treat it as machine-readable documentation of intent. A run
+  started as `aether --check-cost prog.aether` times each call of a function
+  whose budget is in `ms` or `s` and, at exit, warns on stderr for each budget a
+  call ran over (COST-001); stdout and the exit code are unchanged
 
 ## Strings
 
@@ -1710,6 +1713,37 @@ fn main() -> Void {
 A branch target may be defined anywhere in the file, above or below the function
 holding the `par` block, exactly like an ordinary call.
 
+To run the same call once per index, write a par loop, `par i in a..b { ... }`.
+It runs on one worker per core, each over a share of the range, and waits for
+all of them. Its body is calls, as in `par { }`, and a call may pass scalars
+(Int, Real, Bool, Text) and `xs[i]`, an array indexed by the loop's own name. A
+whole array or record would be shared by the workers: `[PAR-001]`. Give each
+index its own record in an array and pass `rows[i]`; the record is the
+caller's, so the results are there after the loop.
+
+```aether
+type Row {
+    total: Int;
+}
+
+fn work(r: Row, i: Int, scale: Int) -> Void {
+    r.total = i * scale;
+    ret;
+}
+
+fn main() -> Void {
+    let rows: Row[] = [new Row(), new Row(), new Row(), new Row()];
+    let scale: Int = 10;
+    par i in 0..length(rows) {
+        work(rows[i], i, scale);
+    }
+    let sum: Int = 0;
+    loop r in rows { sum = sum + r.total; }
+    fx { println("sum=", sum); }
+    ret;
+}
+```
+
 A branch that stops (an index out of range, a failed contract) stops the whole
 program with that branch's own error and line; the statements after the block
 never run, so the other branches' results are lost. Check inputs before the
@@ -2281,6 +2315,8 @@ does not exist — re-read the message rather than inventing a rule for it.
 - **[PAR-001]** the same record or array passed to more than one `par` branch
   (concurrent writes race; a read-only array counts too, and the message calls
   it a record) → give each branch its own record and combine after the block.
+  In a par loop, a whole array or record passed to its calls → pass `xs[i]`, an
+  element indexed by the loop's name, or copy the values into scalars first.
 - **[PAR-002]** a non-call statement inside `par { ... }` (an assignment, `fx`,
   loop, …) → `par` bodies allow only direct call statements; wrap the work in a
   `fn` and call that inside `par`.

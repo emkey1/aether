@@ -1791,8 +1791,15 @@ type Stock {
   `result.1`, and so on.
 - A method declared inside its type may use `self` in its contracts.
 - `@cost 5ms` (units `ns`, `us`, `ms`, `s`, `op`, `ops`, `step`, `steps`)
-  records an intended budget. Its form is checked, but nothing measures it:
-  treat it as documentation.
+  records an intended budget. Its form is checked, but a normal run does not
+  measure it: treat it as documentation. Run the program as
+  `aether --check-cost prog.aether` to time each call of a function whose budget
+  is in `ms` or `s`; when the program ends, a COST-001 warning on stderr names
+  each budget a call ran over, how many calls did, and the longest, such as
+  ``warning: [COST-001] `parse` ran over its @cost budget of 5 ms in 3 of 120
+  calls; the longest took 12 ms.`` Stdout and the exit code are unchanged. The
+  clock counts milliseconds, so a budget in `ns`, `us` or steps is not checked,
+  and the compiler says so with a COST-001 warning.
 - `@cost(...)` with no space, and an annotation name that does not exist
   (`@inline`), compile with an ANN-001 warning and are ignored. They are
   warnings rather than errors because they compiled before 1.0.
@@ -2470,6 +2477,59 @@ help: see PAR-001 in the Aether guide
   order matters, have each branch store its result and print after the block.
 - Each thread draws its own random numbers, so branches that call `random` do
   not repeat each other.
+
+### `par` loops
+
+To run the same call once for each index, write `par i in a..b { ... }`. It
+starts one worker per core (no more than there are indexes), gives each worker
+a share of the range, and waits for all of them:
+
+```aether
+type Row {
+    id: Int = 0;
+    total: Int = 0;
+}
+
+fn work(r: Row, i: Int, scale: Int) -> Void {
+    let acc: Int = 0;
+    loop k in 0..1000 {
+        acc = acc + (k * i) % 7;
+    }
+    r.id = i;
+    r.total = acc * scale;
+}
+
+fn main() -> Void {
+    let rows: Row[] = [];
+    loop i in 0..20 {
+        rows = rows + [new Row()];
+    }
+    let scale: Int = 2;
+    par i in 0..length(rows) {
+        work(rows[i], i, scale);
+    }
+    let sum: Int = 0;
+    loop r in rows {
+        sum = sum + r.total;
+    }
+    fx { println(length(rows), " rows, sum ", sum, ", last id ", rows[19].id); }
+}
+```
+
+```text
+20 rows, sum 101978, last id 19
+```
+
+- The body holds only calls, as a `par` block does (`PAR-002`).
+- A call may pass scalars (Int, Real, Bool, Text) and `xs[i]`, an element of an
+  array indexed by the loop's own name. Each worker gets its own slice of `xs`,
+  but the records in it are the caller's, so `work` above fills in `rows`.
+- A whole array or record would be shared by the workers, which run at the same
+  time, so it is `PAR-001`. Copy what the calls need into scalars before the
+  loop, or keep one record per index in an array and pass `rows[i]`.
+- `a` and `b` are evaluated once. An empty range runs nothing.
+- Two indexes of one array that hold the same record (`[r, r]`) still race, as
+  two `par` branches given one record by two names do.
 
 `par` is the one way to run your own code concurrently. There is no `spawn`
 that takes a function, since functions are not values.

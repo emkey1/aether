@@ -1,0 +1,42 @@
+// --check-cost (D118): a function with an @cost budget in ms is timed on each
+// call, and the run warns on stderr at its end for a budget a call ran over.
+// The exit code and stdout are as without the flag.
+fn busy(ms: Int) -> Int {
+    let t0: Int = 0;
+    let t: Int = 0;
+    fx { t0 = clock_ms(); t = t0; }
+    let spins: Int = 0;
+    loop t - t0 < ms {
+        spins = spins + 1;
+        fx { t = clock_ms(); }
+    }
+    ret spins;
+}
+
+@cost 1 ms
+fn slow(k: Int) -> Int {
+    let s: Int = busy(25);
+    if k > 1 {
+        ret k;
+    }
+    ret 0;
+}
+
+@cost 2 s
+fn quick(x: Int) -> Int {
+    ret x * 2;
+}
+
+@cost 1 ms
+fn show(x: Int) -> Void {
+    let s: Int = busy(15);
+    fx { println("show ", x); }
+}
+
+fn main() -> Void {
+    let a: Int = slow(3);
+    let b: Int = slow(0);
+    let c: Int = quick(4);
+    show(c);
+    fx { println(a, " ", b, " ", c); }
+}

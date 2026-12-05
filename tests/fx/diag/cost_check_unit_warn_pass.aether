@@ -1,0 +1,15 @@
+// --check-cost times calls in milliseconds: a budget in us, ns or steps is
+// left unchecked, and the compiler says so.
+@cost 20 us
+fn tiny() -> Int {
+    ret 1;
+}
+
+@cost 100 steps
+fn small() -> Int {
+    ret 2;
+}
+
+fn main() -> Void {
+    fx { println(tiny() + small()); }
+}

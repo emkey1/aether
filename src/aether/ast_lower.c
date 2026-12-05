@@ -3772,6 +3772,512 @@ AST *aetherDeferConditionalHoists(AetherParser *p, AST *ternary, int thenMark, i
     return buildVarRef(name, vt, line);
 }
 
+/* ------------------------------------------------------------------ */
+/* `par NAME in LO..HI { call(...); ... }` (D118)                       */
+/* ------------------------------------------------------------------ */
+
+/* The owner's choice of 2026-12-05: one worker per core, each over a share of
+ * the range. The body is calls, as in `par { }`, and a call's arguments may be
+ * scalars (Int, Real, Bool, Text) and `xs[NAME]`, an array indexed by the
+ * loop's own name; any other array or record would be shared by the workers
+ * (PAR-001, as `par { }` rejects one passed to two branches). Lowered to
+ *
+ *     int lo = LO;  int n = HI - lo;
+ *     if (n > 0) {
+ *         int w = aether_cpu_count();  if (w > n) { w = n; }
+ *         T[][] part_k;  setlength(part_k, w);       -- one per array xs_k
+ *         Int[] h;  setlength(h, w);
+ *         loop k in 0..w { a, b = k's share;  part_k[k] = xs_k[a..b]; }
+ *         loop k in 0..w { a, b;  h[k] = spawn __aether_parloop_N(part_.., a, b, scalars..); }
+ *         loop k in 0..w { join h[k]; }
+ *     }
+ *
+ * and a top-level worker
+ *
+ *     fn __aether_parloop_N(part_..: T[], a: Int, b: Int, scalars..) -> Void {
+ *         loop j in 0..b - a { let NAME: Int = a + j;  BODY with xs_k[NAME] as part_k[j]; }
+ *     }
+ *
+ * Every slice is made before the first worker starts, so the workers share no
+ * array; a slice shares its records with xs, so a call that writes
+ * `rows[i].total` writes the caller's record. Two indexes of one array that
+ * hold the same record would still race, as `par { }` does today. */
+
+#define AETHER_PARLOOP_MAX 16
+
+typedef struct {
+    AetherParser *p;
+    const char *loopName;
+    int line;
+    char *arrays[AETHER_PARLOOP_MAX];
+    char *arrayTypes[AETHER_PARLOOP_MAX];
+    int arrayCount;
+    char *caps[AETHER_PARLOOP_MAX * 2];
+    char *capTypes[AETHER_PARLOOP_MAX * 2];
+    int capCount;
+    bool failed;
+} AetherParLoopScan;
+
+static void aetherParLoopFail(AetherParLoopScan *s, const char *detail, const char *hint) {
+    if (s->failed) return;
+    s->failed = true;
+    const char *path = aetherSemanticGetSourcePath();
+    if (path && *path) aetherDiagf("%s:%d: ", path, s->line);
+    aetherDiagf("[PAR-001] Aether par error: %s\n", detail);
+    if (hint) aetherDiagf("hint: %s\n", hint);
+    aetherReportGuideHelp("PAR-001");
+    s->p->hadError = true;
+}
+
+static bool aetherParLoopIsIndexed(const AetherParLoopScan *s, const AST *n) {
+    return n && n->type == AST_ARRAY_ACCESS && n->left && n->left->type == AST_VARIABLE &&
+           n->left->token && n->left->token->value && n->child_count == 1 && n->children[0] &&
+           n->children[0]->type == AST_VARIABLE && n->children[0]->token &&
+           n->children[0]->token->value && strcmp(n->children[0]->token->value, s->loopName) == 0;
+}
+
+static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
+    if (!n || s->failed) return;
+    if (aetherParLoopIsIndexed(s, n)) {
+        const char *base = n->left->token->value;
+        const char *ty = bindingTableGet(s->p->bindings, base, strlen(base));
+        if (ty && aetherTypeNameIsArray(ty)) {
+            for (int i = 0; i < s->arrayCount; i++)
+                if (strcmp(s->arrays[i], base) == 0) return;
+            if (s->arrayCount >= AETHER_PARLOOP_MAX) {
+                aetherParLoopFail(s, "a par loop passes more than 16 arrays.",
+                                  "pass fewer arrays, or one array of records that holds them.");
+                return;
+            }
+            s->arrays[s->arrayCount] = strdup(base);
+            s->arrayTypes[s->arrayCount] = strdup(ty);
+            s->arrayCount++;
+            return;
+        }
+    }
+    if (n->type == AST_VARIABLE && n->token && n->token->value) {
+        const char *name = n->token->value;
+        if (strcmp(name, s->loopName) == 0) return;
+        const char *ty = bindingTableGet(s->p->bindings, name, strlen(name));
+        VarType vt = TYPE_UNKNOWN;
+        const char *rn = NULL;
+        if (ty && mapAetherType(ty, strlen(ty), &rn, &vt) && vt != TYPE_ARRAY && vt != TYPE_RECORD) {
+            for (int i = 0; i < s->capCount; i++)
+                if (strcmp(s->caps[i], name) == 0) return;
+            if (s->capCount >= AETHER_PARLOOP_MAX * 2) {
+                aetherParLoopFail(s, "a par loop passes more than 32 names.", NULL);
+                return;
+            }
+            s->caps[s->capCount] = strdup(name);
+            s->capTypes[s->capCount] = strdup(ty);
+            s->capCount++;
+            return;
+        }
+        char detail[300], hint[300];
+        if (ty && aetherTypeNameIsArray(ty)) {
+            snprintf(detail, sizeof(detail),
+                     "array '%s' would be shared by the workers of `par %s in ...`, which run at the "
+                     "same time; a par loop passes an array only as `%s[%s]`.", name, s->loopName, name,
+                     s->loopName);
+            snprintf(hint, sizeof(hint),
+                     "pass `%s[%s]`, one element per call, or give the loop a value it needs as a "
+                     "scalar `let` before it.", name, s->loopName);
+        } else if (ty) {
+            snprintf(detail, sizeof(detail),
+                     "'%s' (%s) would be shared by the workers of `par %s in ...`, which run at the "
+                     "same time; a par loop passes only scalars and `xs[%s]`.", name, ty, s->loopName,
+                     s->loopName);
+            snprintf(hint, sizeof(hint),
+                     "copy each field of '%s' the calls read into a scalar `let` before the loop and pass "
+                     "those, or keep one record per index in an array and pass `xs[%s]`.", name, s->loopName);
+        } else {
+            snprintf(detail, sizeof(detail),
+                     "the par loop cannot tell the type of '%s'; a par loop passes only scalars and "
+                     "`xs[%s]`.", name, s->loopName);
+            snprintf(hint, sizeof(hint), "declare '%s' with its type before the loop.", name);
+        }
+        aetherParLoopFail(s, detail, hint);
+        return;
+    }
+    aetherParLoopScan(s, n->left);
+    aetherParLoopScan(s, n->right);
+    aetherParLoopScan(s, n->extra);
+    for (int i = 0; i < n->child_count; i++) aetherParLoopScan(s, n->children[i]);
+}
+
+/* xs_k[NAME] -> part_k[j] in the worker's copy of a call. */
+static void aetherParLoopRetarget(const AetherParLoopScan *s, AST *n, int id) {
+    if (!n) return;
+    if (aetherParLoopIsIndexed(s, n)) {
+        for (int k = 0; k < s->arrayCount; k++) {
+            if (strcmp(n->left->token->value, s->arrays[k]) != 0) continue;
+            char part[64];
+            snprintf(part, sizeof(part), "__aether_pl_part%d_%d", k, id);
+            free(n->left->token->value);
+            n->left->token->value = strdup(part);
+            n->left->token->length = strlen(part);
+            char jn[48];
+            snprintf(jn, sizeof(jn), "__aether_pl_j_%d", id);
+            AST *ix = n->children[0];
+            free(ix->token->value);
+            ix->token->value = strdup(jn);
+            ix->token->length = strlen(jn);
+            return;
+        }
+    }
+    aetherParLoopRetarget(s, n->left, id);
+    aetherParLoopRetarget(s, n->right, id);
+    aetherParLoopRetarget(s, n->extra, id);
+    for (int i = 0; i < n->child_count; i++) aetherParLoopRetarget(s, n->children[i], id);
+}
+
+static AST *aetherParIntDecl(const char *name, AST *init, int line) {
+    return buildIntCounterDecl(name, init, line);
+}
+
+static AST *aetherParExprStmt(AST *e) {
+    AST *stmt = newASTNode(AST_EXPR_STMT, e->token);
+    setLeft(stmt, e);
+    return stmt;
+}
+
+static AST *aetherParAssign(AST *lhs, AST *rhs, int line) {
+    Token *t = newToken(TOKEN_ASSIGN, "=", line, 0);
+    AST *a = newASTNode(AST_ASSIGN, t);
+    setLeft(a, lhs);
+    setRight(a, rhs);
+    setTypeAST(a, rhs ? rhs->var_type : TYPE_UNKNOWN);
+    return aetherParExprStmt(a);
+}
+
+static AST *aetherParIndex(const char *base, VarType baseVt, const char *idx, int line) {
+    AST *acc = newASTNode(AST_ARRAY_ACCESS, NULL);
+    setLeft(acc, buildVarRef(base, baseVt, line));
+    addChild(acc, buildVarRef(idx, TYPE_INT64, line));
+    setTypeAST(acc, TYPE_UNKNOWN);
+    return acc;
+}
+
+static AST *aetherParSetLength(const char *name, const char *count, int line) {
+    Token *t = newToken(TOKEN_IDENTIFIER, "setlength", line, 0);
+    AST *call = newASTNode(AST_PROCEDURE_CALL, t);
+    addChild(call, buildVarRef(name, TYPE_ARRAY, line));
+    addChild(call, buildVarRef(count, TYPE_INT64, line));
+    setTypeAST(call, TYPE_VOID);
+    return aetherParExprStmt(call);
+}
+
+/* `a = lo + (n * k) div w;  b = lo + (n * (k + 1)) div w;` for worker k. */
+static void aetherParShare(AST *body, int id, const char *k, int line) {
+    char lo[48], nn[48], w[48], a[48], b[48];
+    snprintf(lo, sizeof(lo), "__aether_pl_lo_%d", id);
+    snprintf(nn, sizeof(nn), "__aether_pl_n_%d", id);
+    snprintf(w, sizeof(w), "__aether_pl_w_%d", id);
+    snprintf(a, sizeof(a), "__aether_pl_a_%d", id);
+    snprintf(b, sizeof(b), "__aether_pl_b_%d", id);
+    for (int which = 0; which < 2; which++) {
+        AST *kk = buildVarRef(k, TYPE_INT64, line);
+        if (which == 1)
+            kk = buildBinOp(TOKEN_PLUS, "+", kk, buildIntLiteral(1, line), TYPE_INT64, line);
+        AST *prod = buildBinOp(TOKEN_MUL, "*", buildVarRef(nn, TYPE_INT64, line), kk, TYPE_INT64, line);
+        AST *quot = buildBinOp(TOKEN_INT_DIV, "div", prod, buildVarRef(w, TYPE_INT64, line), TYPE_INT64, line);
+        AST *sum = buildBinOp(TOKEN_PLUS, "+", buildVarRef(lo, TYPE_INT64, line), quot, TYPE_INT64, line);
+        addChild(body, aetherParIntDecl(which == 0 ? a : b, sum, line));
+    }
+}
+
+static AST *aetherParParam(const char *name, const char *typeName, int line) {
+    VarType vt = TYPE_UNKNOWN;
+    AST *typeNode = buildTypeNodeFromName(typeName, strlen(typeName), line, &vt);
+    if (!typeNode) return NULL;
+    AST *decl = newASTNode(AST_VAR_DECL, NULL);
+    addChild(decl, buildVarRef(name, vt, line));
+    setRight(decl, typeNode);
+    setTypeAST(decl, vt);
+    return decl;
+}
+
+static void aetherParLoopScanFree(AetherParLoopScan *s) {
+    for (int i = 0; i < s->arrayCount; i++) { free(s->arrays[i]); free(s->arrayTypes[i]); }
+    for (int i = 0; i < s->capCount; i++) { free(s->caps[i]); free(s->capTypes[i]); }
+}
+
+static AST *parseParLoop(AetherParser *p, int parLine) {
+    /* NAME in LO..HI */
+    size_t nlen = (size_t)p->current.length;
+    char *name = (char *)malloc(nlen + 1);
+    if (!name) return NULL;
+    memcpy(name, p->current.start, nlen);
+    name[nlen] = '\0';
+    int line = p->current.line;
+    aetherAdvance(p); /* the loop name */
+    aetherAdvance(p); /* 'in' */
+    AST *low = parseAdd(p);
+    if (!low || p->current.type != AE_TOKEN_DOTDOT) {
+        if (!p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), line, "parser",
+                                 "a par loop runs over a range: `par i in 0..n { work(i); }`.",
+                                 "for a list, run over its positions: `par i in 0..length(xs) { work(xs[i]); }`.");
+        p->hadError = true;
+        if (low) freeAST(low);
+        free(name);
+        return NULL;
+    }
+    aetherAstRegisterRangeBound(low);
+    aetherAdvance(p); /* '..' */
+    AST *high = parseAdd(p);
+    if (!high || p->current.type != REA_TOKEN_LEFT_BRACE) {
+        if (!p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), line, "parser",
+                                 "expected '{' after the range of a par loop.",
+                                 "a par loop is `par i in 0..n { work(i); }`, with no `step`.");
+        p->hadError = true;
+        freeAST(low);
+        if (high) freeAST(high);
+        free(name);
+        return NULL;
+    }
+    aetherAstRegisterRangeBound(high);
+    aetherAdvance(p); /* '{' */
+    if (p->bindings) bindingTableSet(p->bindings, name, "Int");
+
+    AST *calls = newASTNode(AST_COMPOUND, NULL);
+    while (p->current.type != REA_TOKEN_RIGHT_BRACE && p->current.type != REA_TOKEN_EOF && !p->hadError) {
+        int callLine = p->current.line;
+        AST *stmt = parseStatement(p);
+        if (!stmt) break;
+        AST *call = stmt;
+        if (stmt->type == AST_EXPR_STMT && stmt->left) {
+            call = stmt->left;
+            stmt->left = NULL;
+            freeAST(stmt);
+        }
+        if (!call || call->type != AST_PROCEDURE_CALL ||
+            (call->token && call->token->value && aetherIsNestedFnName(p, call->token->value))) {
+            bool nested = call && call->type == AST_PROCEDURE_CALL;
+            reportAetherAstError(aetherSemanticGetSourcePath(), callLine, "par",
+                                 nested ? "a par loop calls top-level functions, not a nested one."
+                                        : "only direct call statements are allowed inside par blocks.",
+                                 nested ? "move the function out of the one it is declared in, then call it here."
+                                        : "every statement in `par i in a..b { ... }` is a call of a function: put "
+                                          "the work, printing included, in a `fn` and call it, e.g. "
+                                          "`par i in 0..n { work(rows[i], i); }`, then print the results "
+                                          "after the loop.");
+            p->hadError = true;
+            if (call) freeAST(call);
+            break;
+        }
+        addChild(calls, call);
+        while (p->current.type == REA_TOKEN_SEMICOLON) aetherAdvance(p);
+    }
+    if (!p->hadError && p->current.type != REA_TOKEN_RIGHT_BRACE) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                             "expected '}' to close par loop.", NULL);
+        p->hadError = true;
+    }
+    if (!p->hadError && calls->child_count == 0) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), line, "par",
+                             "a par loop needs at least one call.", NULL);
+        p->hadError = true;
+    }
+    if (p->hadError) {
+        freeAST(calls); freeAST(low); freeAST(high); free(name);
+        return NULL;
+    }
+    aetherAdvance(p); /* '}' */
+
+    AetherParLoopScan scan;
+    memset(&scan, 0, sizeof(scan));
+    scan.p = p;
+    scan.loopName = name;
+    scan.line = parLine;
+    for (int i = 0; i < calls->child_count && !scan.failed; i++) {
+        AST *c = calls->children[i];
+        aetherParLoopScan(&scan, c->left);
+        aetherParLoopScan(&scan, c->right);
+        aetherParLoopScan(&scan, c->extra);
+        for (int j = 0; j < c->child_count; j++) aetherParLoopScan(&scan, c->children[j]);
+    }
+    if (scan.failed) {
+        aetherParLoopScanFree(&scan);
+        freeAST(calls); freeAST(low); freeAST(high); free(name);
+        return NULL;
+    }
+
+    int id = p->nextLoopId++;
+    char lo[48], nn[48], w[48], hN[48], aN[48], bN[48], jN[48], kN[48], fnName[64];
+    snprintf(lo, sizeof(lo), "__aether_pl_lo_%d", id);
+    snprintf(nn, sizeof(nn), "__aether_pl_n_%d", id);
+    snprintf(w, sizeof(w), "__aether_pl_w_%d", id);
+    snprintf(hN, sizeof(hN), "__aether_pl_h_%d", id);
+    snprintf(aN, sizeof(aN), "__aether_pl_a_%d", id);
+    snprintf(bN, sizeof(bN), "__aether_pl_b_%d", id);
+    snprintf(jN, sizeof(jN), "__aether_pl_j_%d", id);
+    snprintf(kN, sizeof(kN), "__aether_pl_k_%d", id);
+    snprintf(fnName, sizeof(fnName), "__aether_parloop_%d", id);
+
+    /* The worker. */
+    AST *wbody = newASTNode(AST_COMPOUND, NULL);
+    AST *iter = newASTNode(AST_COMPOUND, NULL);
+    addChild(iter, aetherParIntDecl(name,
+                                    buildBinOp(TOKEN_PLUS, "+", buildVarRef(aN, TYPE_INT64, line),
+                                               buildVarRef(jN, TYPE_INT64, line), TYPE_INT64, line),
+                                    line));
+    for (int i = 0; i < calls->child_count; i++) {
+        AST *c = calls->children[i];
+        calls->children[i] = NULL;
+        aetherParLoopRetarget(&scan, c, id);
+        addChild(iter, aetherParExprStmt(c));
+    }
+    AST *span = buildBinOp(TOKEN_MINUS, "-", buildVarRef(bN, TYPE_INT64, line),
+                           buildVarRef(aN, TYPE_INT64, line), TYPE_INT64, line);
+    addChild(wbody, buildIndexLoop(jN, buildIntLiteral(0, line), span, iter, line));
+    Token *fnTok = newToken(TOKEN_IDENTIFIER, fnName, line, 0);
+    AST *func = newASTNode(AST_PROCEDURE_DECL, fnTok);
+    bool ok = true;
+    for (int k = 0; k < scan.arrayCount && ok; k++) {
+        char part[64];
+        snprintf(part, sizeof(part), "__aether_pl_part%d_%d", k, id);
+        AST *pd = aetherParParam(part, scan.arrayTypes[k], line);
+        if (pd) addChild(func, pd); else ok = false;
+    }
+    AST *pa = aetherParParam(aN, "Int", line), *pb = aetherParParam(bN, "Int", line);
+    if (pa && pb) { addChild(func, pa); addChild(func, pb); } else ok = false;
+    for (int c = 0; c < scan.capCount && ok; c++) {
+        AST *pd = aetherParParam(scan.caps[c], scan.capTypes[c], line);
+        if (pd) addChild(func, pd); else ok = false;
+    }
+    setRight(func, wbody);
+    setTypeAST(func, TYPE_VOID);
+    if (!ok) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), parLine, "par",
+                             "the par loop could not name the type of a value it passes.", NULL);
+        p->hadError = true;
+        freeAST(func);
+        aetherParLoopScanFree(&scan);
+        freeAST(calls); freeAST(low); freeAST(high); free(name);
+        return NULL;
+    }
+    aetherRegisterSynthesizedFn(p, func);
+
+    /* The caller's side. */
+    AST *outer = newASTNode(AST_COMPOUND, NULL);
+    addChild(outer, aetherParIntDecl(lo, low, line));
+    addChild(outer, aetherParIntDecl(nn, buildBinOp(TOKEN_MINUS, "-", high, buildVarRef(lo, TYPE_INT64, line),
+                                                    TYPE_INT64, line), line));
+    AST *run = newASTNode(AST_COMPOUND, NULL);
+    Token *cpuTok = newToken(TOKEN_IDENTIFIER, "aether_cpu_count", line, 0);
+    AST *cpu = newASTNode(AST_PROCEDURE_CALL, cpuTok);
+    setTypeAST(cpu, TYPE_INT64);
+    aetherAstRegisterSynthesizedSubtree(cpu);
+    addChild(run, aetherParIntDecl(w, cpu, line));
+    AST *cap = newASTNode(AST_IF, NULL);
+    setLeft(cap, buildBinOp(TOKEN_GREATER, ">", buildVarRef(w, TYPE_INT64, line),
+                            buildVarRef(nn, TYPE_INT64, line), TYPE_BOOLEAN, line));
+    AST *capBody = newASTNode(AST_COMPOUND, NULL);
+    addChild(capBody, aetherParAssign(buildVarRef(w, TYPE_INT64, line), buildVarRef(nn, TYPE_INT64, line), line));
+    setRight(cap, capBody);
+    addChild(run, cap);
+    for (int k = 0; k < scan.arrayCount; k++) {
+        char parts[64], partsType[96];
+        snprintf(parts, sizeof(parts), "__aether_pl_parts%d_%d", k, id);
+        snprintf(partsType, sizeof(partsType), "%s[]", scan.arrayTypes[k]);
+        AST *decl = buildTypedLetDecl(parts, partsType, NULL, line);
+        if (!decl) { ok = false; break; }
+        if (p->bindings) bindingTableSet(p->bindings, parts, partsType);
+        addChild(run, decl);
+        addChild(run, aetherParSetLength(parts, w, line));
+    }
+    AST *hdecl = buildTypedLetDecl(hN, "Int[]", NULL, line);
+    if (!hdecl) ok = false;
+    else {
+        addChild(run, hdecl);
+        addChild(run, aetherParSetLength(hN, w, line));
+    }
+    /* Every slice first. */
+    if (ok && scan.arrayCount > 0) {
+        AST *sbody = newASTNode(AST_COMPOUND, NULL);
+        aetherParShare(sbody, id, kN, line);
+        for (int k = 0; k < scan.arrayCount && ok; k++) {
+            char parts[64];
+            snprintf(parts, sizeof(parts), "__aether_pl_parts%d_%d", k, id);
+            int mark = p->pendingObjLitCount;
+            AST *slice = buildArraySlice(p, buildVarRef(scan.arrays[k], TYPE_ARRAY, line),
+                                         buildVarRef(aN, TYPE_INT64, line), buildVarRef(bN, TYPE_INT64, line),
+                                         line);
+            if (!slice) { ok = false; break; }
+            AST *hoists = aetherTakePendingHoists(p, mark);
+            if (hoists) {
+                /* The slice's temp is read after its copy loop: the steps go
+                 * into this body itself, not a block of their own. */
+                for (int h = 0; h < hoists->child_count; h++) {
+                    AST *step = hoists->children[h];
+                    hoists->children[h] = NULL;
+                    if (!step) continue;
+                    if (step->type == AST_COMPOUND && step->i_val == 1) {
+                        for (int q = 0; q < step->child_count; q++) {
+                            if (step->children[q]) addChild(sbody, step->children[q]);
+                            step->children[q] = NULL;
+                        }
+                        freeAST(step);
+                    } else {
+                        addChild(sbody, step);
+                    }
+                }
+                freeAST(hoists);
+            }
+            addChild(sbody, aetherParAssign(aetherParIndex(parts, TYPE_ARRAY, kN, line), slice, line));
+        }
+        addChild(run, buildIndexLoop(kN, buildIntLiteral(0, line), buildVarRef(w, TYPE_INT64, line), sbody, line));
+    }
+    if (ok) {
+        /* Then every worker. */
+        AST *spbody = newASTNode(AST_COMPOUND, NULL);
+        aetherParShare(spbody, id, kN, line);
+        Token *callTok = newToken(TOKEN_IDENTIFIER, fnName, line, 0);
+        AST *wcall = newASTNode(AST_PROCEDURE_CALL, callTok);
+        setTypeAST(wcall, TYPE_VOID);
+        for (int k = 0; k < scan.arrayCount; k++) {
+            char parts[64];
+            snprintf(parts, sizeof(parts), "__aether_pl_parts%d_%d", k, id);
+            addChild(wcall, aetherParIndex(parts, TYPE_ARRAY, kN, line));
+        }
+        addChild(wcall, buildVarRef(aN, TYPE_INT64, line));
+        addChild(wcall, buildVarRef(bN, TYPE_INT64, line));
+        for (int c = 0; c < scan.capCount; c++) {
+            VarType vt = TYPE_UNKNOWN;
+            const char *rn = NULL;
+            mapAetherType(scan.capTypes[c], strlen(scan.capTypes[c]), &rn, &vt);
+            addChild(wcall, buildVarRef(scan.caps[c], vt, line));
+        }
+        AST *spawn = newThreadSpawn(wcall);
+        setTypeAST(spawn, TYPE_INT64);
+        addChild(spbody, aetherParAssign(aetherParIndex(hN, TYPE_ARRAY, kN, line), spawn, line));
+        addChild(run, buildIndexLoop(kN, buildIntLiteral(0, line), buildVarRef(w, TYPE_INT64, line), spbody, line));
+        /* Then wait for them all. */
+        AST *jbody = newASTNode(AST_COMPOUND, NULL);
+        addChild(jbody, newThreadJoin(aetherParIndex(hN, TYPE_ARRAY, kN, line)));
+        addChild(run, buildIndexLoop(kN, buildIntLiteral(0, line), buildVarRef(w, TYPE_INT64, line), jbody, line));
+    }
+    AST *any = newASTNode(AST_IF, NULL);
+    setLeft(any, buildBinOp(TOKEN_GREATER, ">", buildVarRef(nn, TYPE_INT64, line), buildIntLiteral(0, line),
+                            TYPE_BOOLEAN, line));
+    setRight(any, run);
+    addChild(outer, any);
+    aetherParLoopScanFree(&scan);
+    freeAST(calls);
+    free(name);
+    if (!ok) {
+        if (!p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), parLine, "par",
+                                 "the par loop could not name the type of an array it passes.", NULL);
+        p->hadError = true;
+        freeAST(outer);
+        return NULL;
+    }
+    return outer;
+}
+
 /* `par { call1(); call2(); ... }` -> the spawn/join block the rewriter emits
  * (translate.c translateParallelCallLine): a nested `{ }` scope holding one
  * `int __aether_par_<N> = spawn callN();` per body call followed by a
@@ -3779,11 +4285,19 @@ AST *aetherDeferConditionalHoists(AetherParser *p, AST *ternary, int thenMark, i
  * per par block (clearParBlockState resets nextHandle). Returns an AST_COMPOUND
  * (a block statement). */
 AST *parseParBlock(AetherParser *p) {
+    int parLine = p->current.line;
     aetherAdvance(p); /* consume 'par' */
+    /* `par i in a..b { ... }` (D118). */
+    if (aetherTokenIsIdentifierLike(&p->current) && p->current.start) {
+        const char *q = p->current.start + p->current.length;
+        while (*q == ' ' || *q == '\t') q++;
+        if (q[0] == 'i' && q[1] == 'n' && !isalnum((unsigned char)q[2]) && q[2] != '_')
+            return parseParLoop(p, parLine);
+    }
     if (p->current.type != REA_TOKEN_LEFT_BRACE) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected '{' to open par block.",
-                "a par block has no loop of its own: list the calls, `par { work(0); work(1); }`.");
+                "a par block lists its calls, `par { work(0); work(1); }`, or runs one per index, `par i in 0..n { work(i); }`.");
         p->hadError = true;
         return NULL;
     }

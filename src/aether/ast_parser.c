@@ -1565,6 +1565,7 @@ static void aetherParserInit(AetherParser *p, const char *source,
     p->pending.preExpr = NULL;
     p->pending.postExpr = NULL;
     p->pending.isPure = 0;
+    p->pending.costLine = 0;
     p->pendingAnnotCount = 0;
     p->pendingAnnotName[0] = '\0';
     p->pendingAnnotLine = 0;
@@ -12508,6 +12509,7 @@ static void aetherFreePending(AetherPendingContracts *pending) {
     pending->preExpr = NULL;
     pending->postExpr = NULL;
     pending->isPure = 0;
+    pending->costLine = 0;
 }
 
 /* Parse a parenthesized type list `(T, U, ...)` (a tuple type) from the raw text
@@ -13064,8 +13066,26 @@ static void collectPendingAnnotations(AetherParser *p) {
         } else if (dlen == 4 && strncmp(d, "pure", 4) == 0) {
             /* @pure has no codegen, but the fact is recorded on the upcoming fn
              * decl so the AST purity checks (ANN-001) know which functions are
-             * pure. (@cost remains presence-only.) */
+             * pure. */
             p->pending.isPure = 1;
+        } else if (dlen == 4 && strncmp(d, "cost", 4) == 0 && exprText && p->pending.costLine == 0) {
+            /* @cost stays decorative unless the run asks for --check-cost (D118);
+             * semantic.c validates the form, so this reads it leniently. */
+            const char *c = exprText;
+            while (*c == ' ' || *c == '\t') c++;
+            if (isdigit((unsigned char)*c)) {
+                long long n = 0;
+                while (isdigit((unsigned char)*c) && n < 1000000000000LL) n = n * 10 + (*c++ - '0');
+                while (*c == ' ' || *c == '\t') c++;
+                size_t ul = 0;
+                while (isalpha((unsigned char)c[ul]) && ul + 1 < sizeof(p->pending.costUnit)) ul++;
+                memcpy(p->pending.costUnit, c, ul);
+                p->pending.costUnit[ul] = '\0';
+                p->pending.costN = n;
+                p->pending.costMs = strcmp(p->pending.costUnit, "ms") == 0 ? n
+                                    : strcmp(p->pending.costUnit, "s") == 0 ? n * 1000 : -1;
+                p->pending.costLine = p->current.line;
+            }
         }
         /* `@pure fn fb() -> Bool { ret true; }` on one line: the resync below
          * skipped the rest of the line, so `fb` was never declared and the
@@ -13101,6 +13121,120 @@ static void collectPendingAnnotations(AetherParser *p) {
         }
         free(exprText);
         aetherResyncToNextLine(p);
+    }
+}
+
+/* --check-cost (D118, the owner's choice of 2026-12-05): a function with an
+ * `@cost N ms` or `@cost N s` budget reads the clock on entry,
+ *
+ *     let __aether_cost_t0: Int = aether_clock_ms();
+ *
+ * and notes the call at each exit, `aether_cost_note("name", budgetMs,
+ * __aether_cost_t0);`, after the returned value is computed (staged in a temp
+ * of the declared return type when it is more than a name or a literal). The
+ * engine tallies the notes and, at exit, warns on stderr for each budget a call
+ * ran over. The nodes are the compiler's own: outside the fx fence and the
+ * @pure check. Without the flag @cost stays decorative. */
+static AST *aetherCostNoteStmt(const char *fnName, long long budgetMs, int line) {
+    Token *tok = newToken(TOKEN_IDENTIFIER, "aether_cost_note", line, 0);
+    AST *call = newASTNode(AST_PROCEDURE_CALL, tok);
+    Token *nameTok = newToken(TOKEN_STRING_CONST, fnName, line, 0);
+    AST *nameLit = newASTNode(AST_STRING, nameTok);
+    setTypeAST(nameLit, TYPE_STRING);
+    addChild(call, nameLit);
+    addChild(call, aetherBuildIntConst((long)budgetMs, line));
+    addChild(call, buildVarRef("__aether_cost_t0", TYPE_INT64, line));
+    setTypeAST(call, TYPE_VOID);
+    aetherAstRegisterSynthesizedSubtree(call);
+    AST *stmt = newASTNode(AST_EXPR_STMT, call->token);
+    setLeft(stmt, call);
+    return stmt;
+}
+
+static bool aetherCostSimpleValue(const AST *v) {
+    return !v || v->type == AST_VARIABLE || v->type == AST_NUMBER || v->type == AST_STRING ||
+           v->type == AST_BOOLEAN || v->type == AST_NIL;
+}
+
+/* The statement that replaces `ret ...;`: the note, then the return. */
+static AST *aetherCostWrapReturn(AetherParser *p, AST *ret, const char *fnName, long long budgetMs,
+                                 const char *retTypeName) {
+    int line = ret->token ? ret->token->line : 0;
+    AST *block = newASTNode(AST_COMPOUND, NULL);
+    if (!aetherCostSimpleValue(ret->left) && retTypeName) {
+        char name[48];
+        snprintf(name, sizeof(name), "__aether_cost_r_%d", p->nextObjLitId++);
+        AST *value = ret->left;
+        VarType vt = value->var_type;
+        ret->left = NULL;
+        AST *decl = buildTypedLetDecl(name, retTypeName, value, line);
+        if (decl) {
+            addChild(block, decl);
+            setLeft(ret, buildVarRef(name, vt, line));
+        } else {
+            setLeft(ret, NULL); /* buildTypedLetDecl freed the value */
+            freeAST(block);
+            return NULL;
+        }
+    }
+    addChild(block, aetherCostNoteStmt(fnName, budgetMs, line));
+    addChild(block, ret);
+    return block;
+}
+
+static bool aetherCostWalk(AetherParser *p, AST **slot, const char *fnName, long long budgetMs,
+                           const char *retTypeName) {
+    AST *n = *slot;
+    if (!n) return true;
+    if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return true;
+    if (n->type == AST_RETURN) {
+        AST *parent = n->parent;
+        AST *wrapped = aetherCostWrapReturn(p, n, fnName, budgetMs, retTypeName);
+        if (!wrapped) return false;
+        *slot = wrapped;
+        wrapped->parent = parent;
+        return true;
+    }
+    if (!aetherCostWalk(p, &n->left, fnName, budgetMs, retTypeName)) return false;
+    if (n->left) n->left->parent = n;
+    if (!aetherCostWalk(p, &n->right, fnName, budgetMs, retTypeName)) return false;
+    if (n->right) n->right->parent = n;
+    if (!aetherCostWalk(p, &n->extra, fnName, budgetMs, retTypeName)) return false;
+    if (n->extra) n->extra->parent = n;
+    for (int i = 0; i < n->child_count; i++) {
+        if (!aetherCostWalk(p, &n->children[i], fnName, budgetMs, retTypeName)) return false;
+        if (n->children[i]) n->children[i]->parent = n;
+    }
+    return true;
+}
+
+static void aetherInstrumentCost(AetherParser *p, AST *block, const char *fnName, long long budgetMs,
+                                 const char *retTypeName, bool isVoid, int line) {
+    if (!aetherCostWalk(p, &block, fnName, budgetMs, retTypeName)) {
+        p->hadError = true;
+        return;
+    }
+    Token *callTok = newToken(TOKEN_IDENTIFIER, "aether_clock_ms", line, 0);
+    AST *clock = newASTNode(AST_PROCEDURE_CALL, callTok);
+    setTypeAST(clock, TYPE_INT64);
+    aetherAstRegisterSynthesizedSubtree(clock);
+    Token *intTok = newToken(TOKEN_IDENTIFIER, "int", line, 0);
+    AST *intType = newASTNode(AST_TYPE_IDENTIFIER, intTok);
+    setTypeAST(intType, TYPE_INT64);
+    AST *decl = newASTNode(AST_VAR_DECL, NULL);
+    addChild(decl, buildVarRef("__aether_cost_t0", TYPE_INT64, line));
+    setLeft(decl, clock);
+    setRight(decl, intType);
+    setTypeAST(decl, TYPE_INT64);
+    addChild(block, NULL); /* grow by one slot: the clock read goes first */
+    for (int i = block->child_count - 1; i > 0; i--) block->children[i] = block->children[i - 1];
+    block->children[0] = decl;
+    decl->parent = block;
+    if (isVoid) {
+        AST *last = block->child_count > 0 ? block->children[block->child_count - 1] : NULL;
+        if (!last || last->type != AST_COMPOUND || last->child_count == 0 ||
+            last->children[last->child_count - 1]->type != AST_RETURN)
+            addChild(block, aetherCostNoteStmt(fnName, budgetMs, line));
     }
 }
 
@@ -13764,9 +13898,14 @@ static AST *parseFnDecl(AetherParser *p) {
     char *postExpr = p->pending.postExpr;
     int fnIsPure = p->pending.isPure;
     int preLine = p->pending.preLine, postLine = p->pending.postLine;
+    int costLine = p->pending.costLine;
+    long long costMs = p->pending.costMs, costN = p->pending.costN;
+    char costUnit[8];
+    memcpy(costUnit, p->pending.costUnit, sizeof(costUnit));
     p->pending.preExpr = NULL;
     p->pending.postExpr = NULL;
     p->pending.isPure = 0;
+    p->pending.costLine = 0;
     p->pending.preLine = 0;
     p->pending.postLine = 0;
 
@@ -14068,6 +14207,25 @@ static AST *parseFnDecl(AetherParser *p) {
         AST *guard = buildContractGuard(p, postExpr, "post", guardName, fnLine);
         if (guard) addChild(block, guard);
     }
+    if (block && costLine > 0 && !p->hadError && !p->forwardScan && pscalCheckCostRequested()) {
+        const char *costName = nameTok->value ? nameTok->value : "fn";
+        if (costMs >= 0) {
+            aetherInstrumentCost(p, block, costName, costMs, fnReturnTypeName, vtype == TYPE_VOID, fnLine);
+        } else {
+            char detail[240];
+            if (costUnit[0])
+                snprintf(detail, sizeof(detail),
+                         "`@cost %lld %s` on `%s` is not checked: --check-cost times calls in "
+                         "milliseconds, so it checks `ms` and `s` budgets only.",
+                         costN, costUnit, costName);
+            else
+                snprintf(detail, sizeof(detail),
+                         "`@cost %lld` on `%s` names no unit, so --check-cost does not check it: "
+                         "write `@cost %lld ms` for a budget in milliseconds.",
+                         costN, costName, costN);
+            aetherSemanticReportCoded("COST-001", "contract", costLine, detail, 0);
+        }
+    }
 
     /* Restore the enclosing function's contract/tuple context. */
     p->currentTupleSig = prevTupleSig;
@@ -14265,6 +14423,23 @@ static int nestedFnIndex(const AetherParser *p, const char *name) {
         if (strcasecmp(p->nestedFns[i].name, name) == 0) return i;
     }
     return -1;
+}
+
+/* A function the front end writes itself (the worker of `par i in a..b`,
+ * D118): registered like a lifted nested fn, its prototype and body queued in
+ * liftedDecls for the program's top level. Takes `func`. */
+static AST *nestedPrototype(AST *func);
+void aetherRegisterSynthesizedFn(AetherParser *p, AST *func) {
+    if (!p || !func || !func->token || !func->token->value) return;
+    const char *name = func->token->value;
+    aetherAstRegisterFunctionPurity(name, 0);
+    aetherAstRegisterFunctionReturnsReal(name, 0);
+    aetherAstRegisterTopLevelFunction(name);
+    AST *proto = nestedPrototype(func);
+    registerFunctionSymbol(func, name, func->var_type, true, false);
+    if (!p->liftedDecls) p->liftedDecls = newASTNode(AST_COMPOUND, NULL);
+    if (proto) addChild(p->liftedDecls, proto);
+    addChild(p->liftedDecls, func);
 }
 
 /* A nested fn (D62) of the host being parsed, declared so far: inside its

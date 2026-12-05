@@ -1,0 +1,14 @@
+// A par loop passes an array only as `xs[i]`: the whole array would be
+// shared by the workers.
+type Row { total: Int; }
+
+fn mark(rs: Row[], i: Int) -> Void {
+    rs[i].total = i;
+}
+
+fn main() -> Void {
+    let rows: Row[] = [new Row { total: 0 }, new Row { total: 0 }];
+    par i in 0..2 {
+        mark(rows, i);
+    }
+}

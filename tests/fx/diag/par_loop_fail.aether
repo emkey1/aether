@@ -1,15 +1,10 @@
-fn pair(n: Int) -> (Int, Text) {
-    ret (n, "t");
-}
-
 fn show(n: Int) -> Void {
     fx { println(n); }
     ret;
 }
 
 fn main() -> Void {
-    let n: Int = 5;
-    par i in 0..3 {
+    par for i in 0..3 {
         show(i);
     }
     ret;

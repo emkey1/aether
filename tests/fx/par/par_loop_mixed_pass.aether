@@ -1,0 +1,25 @@
+// Two arrays indexed by the loop's name, and Real and Text scalars beside
+// them; each worker gets its own slice of each array.
+type Acc { sum: Real; label: Text; }
+
+fn fill(a: Acc, word: Text, x: Int, scale: Real, prefix: Text) -> Void {
+    a.sum = x * scale;
+    a.label = prefix + word;
+}
+
+fn main() -> Void {
+    let words: Text[] = ["ant", "bee", "cat", "dog", "eel"];
+    let nums: Int[] = [5, 4, 3, 2, 1];
+    let accs: Acc[] = [];
+    loop w in words {
+        accs = accs + [new Acc { sum: 0.0, label: "" }];
+    }
+    let scale: Real = 0.5;
+    let prefix: Text = "w:";
+    par i in 0..length(words) {
+        fill(accs[i], words[i], nums[i], scale, prefix);
+    }
+    loop a in accs {
+        fx { println(a.label, " ", format_float(a.sum, 1)); }
+    }
+}

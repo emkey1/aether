@@ -1,0 +1,27 @@
+// Without --check-cost, @cost stays decorative: nothing is timed or said.
+fn busy(ms: Int) -> Int {
+    let t0: Int = 0;
+    let t: Int = 0;
+    fx { t0 = clock_ms(); t = t0; }
+    let spins: Int = 0;
+    loop t - t0 < ms {
+        spins = spins + 1;
+        fx { t = clock_ms(); }
+    }
+    ret spins;
+}
+
+@cost 1 ms
+fn slow() -> Int {
+    let s: Int = busy(10);
+    ret 1;
+}
+
+@cost 5 us
+fn tiny() -> Int {
+    ret 2;
+}
+
+fn main() -> Void {
+    fx { println(slow() + tiny()); }
+}

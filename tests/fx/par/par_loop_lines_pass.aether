@@ -1,0 +1,19 @@
+// Each call of a par loop's body runs on one of the workers, so lines
+// printed from the calls come in any order (`.unordered`). An empty range
+// runs nothing.
+fn say(i: Int, word: Text) -> Void {
+    fx { println(word, " ", i); }
+}
+
+fn main() -> Void {
+    let word: Text = "item";
+    par i in 2..7 {
+        say(i, word);
+    }
+    par i in 5..5 {
+        say(i, "never");
+    }
+    par i in 5..2 {
+        say(i, "never");
+    }
+}

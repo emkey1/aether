@@ -77,6 +77,8 @@ SOURCE_ONLY = {
     "DIV-001": "printed only under AETHER_EXPERIMENT=div=intplus|realplus|ctx (experiment.c)",
     "FUNC-002": "retired by D64 (language 2026-10-18-1); reserved so archived diagnostics "
                 "keep their meaning",
+    "COST-001": "printed only under aether --check-cost (D118): an @cost budget a call ran over, "
+                "at exit, or one in a unit the check cannot time",
 }
 
 # Programs for codes no tests/ fixture covers yet under default flags. W6-02

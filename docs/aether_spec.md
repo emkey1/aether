@@ -595,7 +595,10 @@ fn main() -> Void { }
 ```
 
 `@cost` is decorative by decision: its syntax is validated and nothing enforces
-it. `@cost(...)` with no space and an unknown `@word` are ignored with an ANN-001
+it, unless the run asks for `aether --check-cost` (D118), which times each call
+of a function whose budget is in `ms` or `s` and, at exit, warns on stderr for
+each budget a call ran over (COST-001); the exit code is unchanged, and a
+budget in `ns`, `us` or steps is left unchecked with a COST-001 warning. `@cost(...)` with no space and an unknown `@word` are ignored with an ANN-001
 warning; they compiled before 1.0, so they are not errors (D75). `@pure()` reads
 as `@pure`.
 
@@ -880,7 +883,7 @@ Range      = AddExpr ".." AddExpr [ "step" AddExpr ] ;
 WhileStmt  = "while" Expr Block ;
 ForStmt    = "for" Ident "in" Range Block ;
 FxBlock    = "fx" Block ;
-ParBlock   = "par" "{" { Call ";" } "}" ;
+ParBlock   = "par" [ Ident "in" AddExpr ".." AddExpr ] "{" { Call ";" } "}" ;
 RetStmt    = "ret" [ Expr | TupleLit ] ";" ;
 ExprStmt   = Expr ";" ;
 ```
@@ -894,6 +897,13 @@ each element of an array or each character of a Text, and its body may not
 change `xs` (LOOP-001, D86). `while` and `for` are exact
 synonyms of the corresponding `loop` forms. Effects live in `fx` blocks (FX-001,
 §3). `par` runs each call on its own thread and waits for all of them.
+`par i in a..b { ... }` (D118) runs its calls once for each `i` from `a` up to
+but not including `b`, on one worker per core, each over a share of the range,
+and waits for all of them; `a` and `b` are evaluated once. Its calls may pass
+scalars and `xs[i]`, an array indexed by the loop's own name, and nothing else
+that the workers would share (PAR-001): each worker gets its own slice of `xs`,
+whose records are the caller's, so a call that writes `xs[i].f` writes the
+caller's record.
 
 An expression statement must do something: a call, or an assignment. One that
 only computes a value is SYN-001 "this expression has no effect" (in a non-Void
@@ -1285,6 +1295,30 @@ fn work(a: Acc, k: Int) -> Void { a.n = k; }
 fn main() -> Void {
     let a: Acc = new Acc();
     par { work(a, 1); work(a, 2); }
+}
+```
+
+```aether @ok id=G.ParBlock.4
+type Acc { n: Int = 0; }
+fn work(a: Acc, k: Int, base: Int) -> Void { a.n = base + k * 2; }
+fn main() -> Void {
+    let accs: Acc[] = [new Acc(), new Acc(), new Acc()];
+    let base: Int = 10;
+    par i in 0..length(accs) { work(accs[i], i, base); }
+    fx { println(accs[0].n + accs[1].n + accs[2].n); }
+}
+```
+
+```text
+36
+```
+
+```aether @reject=PAR-001 id=G.ParBlock.5
+type Acc { n: Int = 0; }
+fn work(all: Acc[], k: Int) -> Void { all[k].n = k; }
+fn main() -> Void {
+    let accs: Acc[] = [new Acc(), new Acc()];
+    par i in 0..2 { work(accs, i); }
 }
 ```
 
@@ -2404,11 +2438,10 @@ top
 main
 ```
 
-A qualified call to a name the module does not export fails without a code
-today (decision D5 forbids uncoded diagnostics); the unqualified call is
-SCOPE-001:
+A call to a name the module does not export is SCOPE-001, qualified or not
+(the qualified call once failed without a code, which decision D5 forbids):
 
-```aether @bug=D5 now=uncoded id=P.import.2
+```aether @reject=SCOPE-001 id=P.import.2
 use "geometry";
 fn main() -> Void { fx { println(Geometry.volume(2, 3)); } }
 ```

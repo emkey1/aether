@@ -101,6 +101,13 @@ typedef struct {
     int isPure;      /* a @pure annotation precedes the next fn decl */
     int preLine;     /* line of the first @pre / @post, 0 for none */
     int postLine;
+    /* `@cost N unit` (D118, --check-cost): costLine is 0 for none; costMs is
+     * the budget in milliseconds for `ms` and `s`, -1 for a unit the check
+     * cannot time (ns, us, op, ops, step, steps), named in costUnit. */
+    int costLine;
+    long long costN;
+    long long costMs;
+    char costUnit[8];
 } AetherPendingContracts;
 
 /* A tuple-return function signature: name -> synthetic record-free lowering via
@@ -318,6 +325,7 @@ void aetherTupleSyntheticTypeName(char *buf, size_t bufSize, int typeId);
 void aetherAdvance(AetherParser *p);
 void pushPendingObjLit(AetherParser *p, AST *hoisted);
 AST *aetherTakePendingHoists(AetherParser *p, int mark);
+void aetherRegisterSynthesizedFn(AetherParser *p, AST *func);
 bool isAetherKeyword(const ReaToken *t, const char *kw);
 bool aetherTokenIsIdentifierLike(const ReaToken *t);
 bool mapAetherType(const char *name, size_t len,

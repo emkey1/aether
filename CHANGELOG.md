@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-29
+
+The front end, on `1.11-dev`, with pscal-core and rea at new pins; not a release. The last two items of another
+model's list for 1.2 (D118), as the owner chose them; every program that compiled before compiles and prints as
+before.
+
+- `par i in a..b { call(...); }` runs its calls once for each `i` from `a` up to but not including `b`, on one
+  worker per core, each over a share of the range, and waits for all of them; it was SYN-001. `a` and `b` are
+  evaluated once, and an empty range runs nothing. As in `par { }`, the body holds calls only and their output
+  comes in no fixed order. A call may pass scalars and `xs[i]`, an array indexed by the loop's own name: each
+  worker gets its own slice of `xs`, whose records are the caller's, so a call that writes `xs[i].f` writes the
+  caller's record. A whole array or record passed to a call would be shared by every worker and is PAR-001, with
+  the hint to pass `xs[i]` or copy the fields it reads into scalars (`par_loop_records_pass`,
+  `par_loop_lines_pass`, `par_loop_mixed_pass`, `par_loop_show_pass`, `par_loop_shared_array_fail`,
+  `par_loop_shared_record_fail`, `par_loop_statement_fail`). `par` followed by anything else is told both forms
+  (`par_loop_fail`).
+- `aether --check-cost prog.aether` (it implies `--no-cache`) times each call of a function whose `@cost` budget is
+  in `ms` or `s`, and at exit warns on stderr, once per function, "`slow` ran over its @cost budget of 5 ms in 2 of
+  2 calls; the longest took 31 ms." (COST-001); the exit code is unchanged. A budget in `ns`, `us` or steps is left
+  unchecked and told so at compile time (COST-001). Without the flag `@cost` stays decorative
+  (`cost_check_over_pass`, `cost_check_unit_warn_pass`, `cost_check_off_pass`).
+- pscal-core adds the engine builtins behind them, `aether_cpu_count()` and `aether_cost_note(name, budget, t0)`;
+  rea's shared driver takes the flag.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-28`.
+
 ## 2026-12-05-28
 
 The front end, on `1.11-dev`; not a release. Messages only.

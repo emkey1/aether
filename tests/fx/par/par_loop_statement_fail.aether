@@ -1,0 +1,8 @@
+// The body of a par loop is calls, as in `par { }`.
+fn main() -> Void {
+    let total: Int = 0;
+    par i in 0..4 {
+        total = total + i;
+    }
+    fx { println(total); }
+}

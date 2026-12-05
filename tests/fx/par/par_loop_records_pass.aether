@@ -1,0 +1,32 @@
+// `par i in a..b` (D118): one worker per core, each over a share of the
+// range; a call writes its own element's record, and the caller reads the
+// results after the loop.
+type Row { id: Int; total: Int; }
+
+fn work(r: Row, i: Int, seed: Int) -> Void {
+    let s: Int = 0;
+    loop k in 0..2000 {
+        s = (s + k * (i + seed)) % 1000003;
+    }
+    r.id = i;
+    r.total = s;
+}
+
+fn main() -> Void {
+    let n: Int = 37;
+    let rows: Row[] = [];
+    loop i in 0..n {
+        rows = rows + [new Row { id: -1, total: 0 }];
+    }
+    let seed: Int = 7;
+    par i in 0..n {
+        work(rows[i], i, seed);
+    }
+    let sum: Int = 0;
+    let ok: Bool = true;
+    loop i in 0..n {
+        sum = sum + rows[i].total;
+        if rows[i].id != i { ok = false; }
+    }
+    fx { println("ids in place: ", ok, ", sum: ", sum); }
+}

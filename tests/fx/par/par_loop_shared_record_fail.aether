@@ -1,0 +1,14 @@
+// A record passed whole would be shared by the workers; its fields can be
+// copied into scalars before the loop.
+type Cfg { k: Int; }
+
+fn use_cfg(c: Cfg, i: Int) -> Void {
+    let x: Int = c.k + i;
+}
+
+fn main() -> Void {
+    let cfg: Cfg = new Cfg { k: 3 };
+    par i in 0..2 {
+        use_cfg(cfg, i);
+    }
+}
