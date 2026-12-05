@@ -1,0 +1,4 @@
+fn main() -> Void {
+    val m = mutableMapOf()
+    fx { println(length(m)); }
+}

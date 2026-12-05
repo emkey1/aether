@@ -1,0 +1,2 @@
+[SCOPE-001]
+a list is written in brackets: `let xs: Text[] = [a, a];`

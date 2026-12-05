@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let a: Text = "p";
+    let xs = listOf(a, a)
+    fx { println(xs[0]); }
+}

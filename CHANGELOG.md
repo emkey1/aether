@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-14
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+- A list literal is never inferred (`let xs = [a, b];` is TYPE-001), but the `val`/`var` hint of 2026-12-05-12 and
+  the `listOf` hint of 2026-12-05-13 wrote one without a type when the items were names or calls; they write the
+  type, the items' own when the first is a name bound above (`let xs: Text[] = [a, a];`), otherwise `Int[]` said
+  as an example, and an empty `mutableMapOf()` after `val` likewise (a model tester's round 525;
+  `tests/fx/diag/kotlin_val_name_list_fail`, `kotlin_let_name_list_fail`, `kotlin_val_empty_map_fail`,
+  `kotlin_val_call_list_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-13`.
+
 ## 2026-12-05-13
 
 The front end, on `1.11-dev`; not a release. Messages only.

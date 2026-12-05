@@ -1,0 +1,7 @@
+// A list literal is never inferred, so the hint writes the type: here the
+// items' own, from `a` (a model tester's round 525).
+fn main() -> Void {
+    let a: Int = 1;
+    val xs = listOf(a, a)
+    fx { println(xs[0]); }
+}

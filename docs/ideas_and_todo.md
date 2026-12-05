@@ -8128,3 +8128,7 @@ On the dev build 2026-12-05-12, the build line given first. Two calls this time,
 ## The same tester's five hundred and twenty-sixth round — 2026-12-05
 
 On the dev build 2026-12-05-12, the build line given first, one call. Line 2 became `let lines: Text[] = [...]`, as the hint wrote it. **The pasted answer is not the build's.** The paste reads SCOPE-001 on line 3, "identifier 'mutableMapOf' not in scope.", with a hint the compiler has no text for ("read one that may be absent with `get(m, \"a\", 0)`"); the tool's binary in its sandbox gives, on line 3, SYN-001 "'var' is not Aether syntax.", hint "a variable is `let counts: Map[Text, Int] = {};`; a `let` can be changed later." That was the answer predicted for this file before the round was sent.
+
+## The same tester's five hundred and twenty-seventh round — 2026-12-05
+
+On the dev build 2026-12-05-13, the build line given first, one call. Line 3 became `let counts: Map[Text, Int] = {};`, the hint's own line. The pasted answer is the build's (checked in the sandbox): SYN-001 on line 4, "a loop header has no parentheses.", hint "write `loop line in lines { ... }`." Walked ahead on the next build, every remaining line is told its mend in turn: the inner `for`, `val word` (`let word = w.lowercase();`), `lower(w)`, `get(counts, word, 0)` for the `?:`, `val top`, the entries recipe, the slice for `.take(3)`, the record loop with typed field reads, the template warning with `println(w, ": ", c)`, and last FX-001 for the `println` outside `fx`; with that block the file prints `the: 6`, `and: 3`, `cat: 2`.

@@ -7947,7 +7947,25 @@ static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *
 
 /* `val lines = listOf(...)` or `var n: Int = 0` after `val`/`var`, as Aether's
  * `let`; false when it is not that shape. */
-static bool aetherKotlinDeclHint(const char *s, char *hint, size_t n) {
+/* A list literal is never inferred (`let xs = [a, b];` is TYPE-001), so a hint
+ * that writes one needs its type: the first item's, when it is a name bound
+ * above, `[a, b]` with `a: Int` -> `Int[]` (round 525 of a model tester's
+ * Kotlin series). Empty when not known. */
+static void aetherListTypeFromItems(AetherParser *p, const char *val, char *ty, size_t tn) {
+    ty[0] = '\0';
+    if (!p || !p->bindings || !val || val[0] != '[') return;
+    const char *a = val + 1;
+    while (*a == ' ') a++;
+    const char *e = a;
+    while (isalnum((unsigned char)*e) || *e == '_') e++;
+    const char *after = e;
+    while (*after == ' ') after++;
+    if (e == a || isdigit((unsigned char)*a) || (*after != ',' && *after != ']')) return;
+    const char *t = bindingTableGet(p->bindings, a, (size_t)(e - a));
+    if (t && *t && strlen(t) < 60 && !strchr(t, ' ')) snprintf(ty, tn, "%s[]", t);
+}
+
+static bool aetherKotlinDeclHint(AetherParser *p, const char *s, char *hint, size_t n) {
     while (*s == ' ' || *s == '\t') s++;
     const char *nm = s;
     while (isalnum((unsigned char)*s) || *s == '_') s++;
@@ -7980,6 +7998,20 @@ static bool aetherKotlinDeclHint(const char *s, char *hint, size_t n) {
     char val[200], vty[96];
     aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
     const char *useTy = ty[0] ? ty : vty;
+    char guess[72] = "";
+    if (!useTy[0] && val[0] == '[') {
+        aetherListTypeFromItems(p, val, guess, sizeof(guess));
+        useTy = guess;
+    }
+    /* A list or an empty map with no type to show: an example type, said
+     * as one. */
+    if (!useTy[0] && (val[0] == '[' || strcmp(val, "{}") == 0)) {
+        bool m = val[0] == '{';
+        snprintf(hint, n, "a variable is `let %.*s: %s = %s;`, the type written for a %s; a `let` can be "
+                 "changed later.", nl, nm, m ? "Map[Text, Int]" : "Int[]", val,
+                 m ? "map from Text to Int" : "list of Int");
+        return true;
+    }
     if (useTy[0])
         snprintf(hint, n, "a variable is `let %.*s: %s = %s;`; a `let` can be changed later.", nl, nm, useTy, val);
     else
@@ -8035,12 +8067,20 @@ static bool aetherReportKotlinBuilder(AetherParser *p, const char *vn, const cha
     aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
     if (val[0] != '[' && val[0] != '{') return false;
     const char *useTy = ty[0] ? ty : vty;
+    char guess[72] = "";
+    if (!useTy[0] && val[0] == '[') {
+        aetherListTypeFromItems(p, val, guess, sizeof(guess));
+        useTy = guess;
+    }
     bool isMap = val[0] == '{';
     char detail[96], hint[420];
     snprintf(detail, sizeof(detail), "identifier '%s' not in scope.", word);
     if (!useTy[0] && (strcmp(val, "[]") == 0 || strcmp(val, "{}") == 0))
         snprintf(hint, sizeof(hint), "an empty %s needs its type: `let %s: %s = %s;`.", isMap ? "map" : "list", vn,
                  isMap ? "Map[Text, Int]" : "Int[]", val);
+    else if (!useTy[0] && !isMap)
+        snprintf(hint, sizeof(hint), "a list is written in brackets, its type written: `let %s: Int[] = %s;` for a "
+                 "list of Int.", vn, val);
     else
         snprintf(hint, sizeof(hint), "a %s is written in %s: `let %s%s%s = %s;`.", isMap ? "map" : "list",
                  isMap ? "braces" : "brackets", vn, useTy[0] ? ": " : "", useTy, val);
@@ -10622,7 +10662,7 @@ static AST *parseStatementInner(AetherParser *p) {
                  * bindings with `let name: Type = value;`" (a walk-ahead of a
                  * model tester's Kotlin habits). */
                 if ((strcmp(fk->word, "val") == 0 || strcmp(fk->word, "var") == 0) && p->current.start &&
-                    aetherKotlinDeclHint(p->current.start + p->current.length, hint, sizeof(hint)))
+                    aetherKotlinDeclHint(p, p->current.start + p->current.length, hint, sizeof(hint)))
                     useHint = hint;
                 /* Kotlin's `repeat(3) { ... }` (a walk-ahead of a model
                  * tester's Kotlin series): the count as a range. */

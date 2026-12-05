@@ -1,0 +1,5 @@
+fn f(n: Int) -> Int { ret n; }
+fn main() -> Void {
+    val xs = listOf(f(1), 2)
+    fx { println(xs[0]); }
+}

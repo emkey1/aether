@@ -1,0 +1,2 @@
+[SYN-001]
+a variable is `let xs: Int[] = [f(1), 2];`, the type written for a list of Int
