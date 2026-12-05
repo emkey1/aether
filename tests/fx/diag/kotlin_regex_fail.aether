@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = "a  b";
+    let ws: Text[] = line.split(Regex("\\s+"));
+    fx { println(length(ws)); }
+}

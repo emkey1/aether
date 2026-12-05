@@ -1,0 +1,3 @@
+[SCOPE-001]
+`let m: Map[Text, Int] = {"a": 1, "b": 2};`
+!expected ')'

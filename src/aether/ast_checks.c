@@ -232,30 +232,56 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     char name[64];
     if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name))) return;
     const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
-    char detail[512], fix[240], pre[130], post[130];
-    int before = (int)(t0 - s), after = (int)strlen(t1);
-    /* the text's parts as they are written in source: `\n`, `\"` */
-    char *parts[2] = { pre, post };
-    const char *from[2] = { s, t1 };
-    int lens[2] = { before, after };
-    for (int k = 0; k < 2; k++) {
-        size_t o = 0;
-        for (int i = 0; i < lens[k] && o + 3 < sizeof(pre); i++) {
-            char ch = from[k][i];
-            const char *esc = ch == '\n' ? "\\n" : ch == '\t' ? "\\t" : ch == '"' ? "\\\"" : ch == '\\' ? "\\\\" : NULL;
-            if (esc) { parts[k][o++] = esc[0]; parts[k][o++] = esc[1]; }
-            else parts[k][o++] = ch;
+    /* Every template in the text, not only the first: `"$w: $c"` was told
+     * `println(w, ": $c")`, which still printed `$c` (a walk-ahead of a model
+     * tester's Kotlin series). The text's parts as they are written in source,
+     * `\n` and `\"`. */
+    char args[300];
+    size_t k = 0;
+    int nvals = 0;
+    bool ok = true;
+    const char *cur = s;
+    for (int guard = 0; ok && guard < 12; guard++) {
+        const char *a0 = NULL, *a1 = NULL;
+        char nm[64];
+        bool more = aetherFindTemplateName(p, cur, &a0, &a1, nm, sizeof(nm));
+        const char *litEnd = more ? a0 : cur + strlen(cur);
+        if (litEnd > cur) {
+            if (k + 4 >= sizeof(args)) { ok = false; break; }
+            if (k) { args[k++] = ','; args[k++] = ' '; }
+            args[k++] = '"';
+            for (const char *c = cur; c < litEnd && ok; c++) {
+                const char *esc = *c == '\n' ? "\\n" : *c == '\t' ? "\\t" : *c == '"' ? "\\\"" : *c == '\\' ? "\\\\" : NULL;
+                if (k + 4 >= sizeof(args)) ok = false;
+                else if (esc) { args[k++] = esc[0]; args[k++] = esc[1]; }
+                else args[k++] = *c;
+            }
+            if (k + 2 >= sizeof(args)) ok = false;
+            else args[k++] = '"';
         }
-        parts[k][o] = '\0';
+        if (!more || !ok) break;
+        size_t nl = strlen(nm);
+        if (k + nl + 4 >= sizeof(args)) { ok = false; break; }
+        if (k) { args[k++] = ','; args[k++] = ' '; }
+        memcpy(args + k, nm, nl);
+        k += nl;
+        nvals++;
+        cur = a1;
     }
-    if (before <= 60 && after <= 60)
-        snprintf(fix, sizeof(fix), "%s(%s%s%s%s%s%s%s%s)", fn, before ? "\"" : "", pre, before ? "\", " : "",
-                 name, after ? ", " : "", after ? "\"" : "", post, after ? "\"" : "");
+    args[k < sizeof(args) ? k : sizeof(args) - 1] = '\0';
+    char detail[640];
+    if (ok && nvals > 1)
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass each value as "
+                 "its own argument: `%s(%s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, fn, args);
+    else if (ok)
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
+                 "argument: `%s(%s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, args);
     else
-        snprintf(fix, sizeof(fix), "%s(\"...\", %s)", fn, name);
-    snprintf(detail, sizeof(detail),
-             "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
-             "argument: `%s`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fix);
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
+                 "argument: `%s(\"...\", %s)`.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, name);
     aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
 }
 
@@ -332,14 +358,24 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         {" sort ", "write `sorted(xs)` (a new array, ascending) or `sorted_desc(xs)`; "
                    "records: `sorted_by(xs, \"field\")`"},
         {" sorted ", "write `sorted(xs)` (a new array, ascending) or `sorted_desc(xs)`"},
+        {" sorteddescending ", "write `sorted_desc(xs)` (a new array, largest first)"},
         {" reverse reversed ", "write `reversed(xs)` (a new array)"},
-        {" join ", "write `join(xs, sep)`"},
+        {" join jointostring mkstring ", "write `join(xs, sep)`"},
         {" sum ", "write `sum(xs)`"},
         {" min ", "write `min_of(xs)`"},
         {" max ", "write `max_of(xs)`"},
         {NULL, NULL}};
     static const AetherForeignMethod table[] = {
-        {" map filter foreach each reduce any all ",
+        /* Kotlin's `sortedByDescending { it.value }` was "missing operator or
+         * `=` between `sortedByDescending` and `{`" (a walk-ahead of a model
+         * tester's Kotlin series). */
+        {" sortedby sortedbydescending sortedwith sortby sortbydescending ",
+         "there are no closures: sort records by a field with `sorted_by(xs, \"field\")`, or "
+         "`sorted_by_desc(xs, \"field\")` for the largest first; a list of Int or Text with `sorted(xs)` or "
+         "`sorted_desc(xs)`"},
+        {" map filter foreach each reduce any all none mapnotnull flatmap foreachindexed filternot "
+         "takewhile dropwhile partition groupby associate associateby maxby minby maxbyornull minbyornull "
+         "sumof sumby fold ",
          "there are no closures: write a `loop x in xs { ... }`"},
         {NULL, NULL}};
     char key[72];
@@ -409,6 +445,10 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
             return "loop over it, `loop c in s { ... }`, or read one character, `s[i]`";
         if (strstr(" charat char_at at get ", key)) return "write `s[i]`; the first character is `s[0]`";
         if (strstr(" isempty is_empty empty ", key)) return "write `s == \"\"`";
+        /* Kotlin's tests (a walk-ahead of a model tester's Kotlin series). */
+        if (strstr(" isnotempty ", key)) return "write `s != \"\"`";
+        if (strstr(" isblank ", key)) return "write `trim(s) == \"\"`";
+        if (strstr(" isnotblank ", key)) return "write `trim(s) != \"\"`";
         if (strstr(" capitalize ", key)) return "write `upper(s[..1]) + s[1..]`";
         /* D67: the character classes are functions, as upper(s) is. */
         if (strstr(" isdigit is_digit isnumeric is_numeric isdecimal ", key))
@@ -447,6 +487,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
     if (strstr(" size ", key) && (isArray || isText))
         return isText ? "write `length(s)`" : "write `length(xs)`";
     if (isArray && strstr(" isempty is_empty empty ", key)) return "write `length(xs) == 0`";
+    if (isArray && strstr(" isnotempty ", key)) return "write `length(xs) > 0`";
     if (isArray && strstr(" at get ", key)) return "write `xs[i]`; the first one is `xs[0]`";
     /* Kotlin's `xs.take(3)`, `xs.first()` (a walk-ahead of a model tester's
      * Kotlin habits): a slice must not pass the end. */

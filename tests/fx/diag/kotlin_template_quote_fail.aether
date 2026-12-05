@@ -1,0 +1,7 @@
+// `"${xs[0]}: ${m["a"]}"` ends at the `"` inside `${...}`, and was told to
+// escape the quote (a walk-ahead of a model tester's Kotlin series).
+fn main() -> Void {
+    let xs: Text[] = ["a"];
+    let m: Map[Text, Int] = {"a": 2};
+    fx { println("${xs[0]}: ${m["a"]}"); }
+}

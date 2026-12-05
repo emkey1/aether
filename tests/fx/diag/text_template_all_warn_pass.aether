@@ -1,0 +1,7 @@
+// Every template in the text goes into the hint: `"$w: $c"` was told
+// `println(w, ": $c")`, which still printed `$c`.
+fn main() -> Void {
+    let w: Text = "the";
+    let c: Int = 6;
+    fx { println("$w: $c"); }
+}

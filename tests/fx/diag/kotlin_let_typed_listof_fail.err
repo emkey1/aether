@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let xs: Text[] = ["a", "b"];`

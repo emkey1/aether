@@ -1,0 +1,6 @@
+// `mutableMapOf<String, Int>()` after a `let` drew "missing operator or `=`
+// between `String` and `,`" (a walk-ahead of a model tester's round 524).
+fn main() -> Void {
+    let counts = mutableMapOf<String, Int>()
+    fx { println(length(counts)); }
+}

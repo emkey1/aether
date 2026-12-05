@@ -1,0 +1,6 @@
+// `mapOf("a" to 1)` drew "expected ')'" (a walk-ahead of a model tester's
+// round 524).
+fn main() -> Void {
+    let m = mapOf("a" to 1, "b" to 2)
+    fx { println(m["a"]); }
+}

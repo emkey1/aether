@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-05-13
+
+The front end, on `1.11-dev`; not a release. Messages only.
+
+More Kotlin habits named (a model tester's round 524 and a walk-ahead of its series):
+
+- `let lines = listOf("a", "b")` was told `[1, 2, 3]` and `Int[]`; it is told the line's own list,
+  `let lines: Text[] = ["a", "b"];`, and `mapOf`, `mutableMapOf<String, Int>()` and `mutableListOf<Int>()` the
+  same way, where `<...>` drew "comparison operators do not chain" or "missing operator", and `"a" to 1`
+  "expected ')'" (`tests/fx/diag/kotlin_let_listof_fail`, `kotlin_let_map_generic_fail`,
+  `kotlin_let_mapof_to_fail`, `kotlin_let_list_generic_fail`, `kotlin_let_empty_list_fail`,
+  `kotlin_let_typed_listof_fail`; `kotlin_listof_fail` now reads the line; `kotlin_user_listof_pass` keeps a
+  program's own `listOf`).
+- `xs.sortedByDescending { it.length }` was "missing operator or `=`"; it is told that there are no closures, with
+  `sorted_by_desc(xs, "field")` and `sorted_desc(xs)`; `sortedBy`, `maxBy`, `sumOf` and the rest are told to loop
+  (`kotlin_sorted_lambda_fail`).
+- `isNotEmpty`, `isBlank` and `isNotBlank` on a Text are told `s != ""` and `trim(s) == ""`, `joinToString` is
+  told `join(xs, sep)` (`kotlin_text_tests_fail`).
+- `println("${xs[0]}: ${m["a"]}")` was told to escape the quote inside `${...}`; it is told the values as
+  arguments, `println(xs[0], ": ", m["a"])` (`kotlin_template_quote_fail`), and the warning for `"$w: $c"`
+  writes every value, `println(w, ": ", c)`, not only the first (`text_template_all_warn_pass`).
+- `repeat(3) { ... }` is told `loop i in 0..3 { ... }`, `Regex` that Aether has none, and `counts[w]!!` on a map
+  `get(counts, w, 0)` rather than a test for `nil` (`kotlin_repeat_fail`, `kotlin_regex_fail`,
+  `kotlin_map_bang_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-12`.
+
 ## 2026-12-05-12
 
 The front end, on `1.11-dev`; not a release. Messages only.

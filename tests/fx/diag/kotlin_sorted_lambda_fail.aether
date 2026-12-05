@@ -1,0 +1,7 @@
+// `xs.sortedByDescending { it.length }` was "missing operator or `=` between
+// `sortedByDescending` and `{`" (a walk-ahead of a model tester's Kotlin series).
+fn main() -> Void {
+    let xs: Text[] = ["a", "bb"];
+    let ys: Text[] = xs.sortedByDescending { it.length };
+    fx { println(ys[0]); }
+}

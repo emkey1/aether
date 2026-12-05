@@ -1,0 +1,2 @@
+[SYN-001]
+write `counts[w]`; when the key may be missing from a map, `get(counts, w, 0)`

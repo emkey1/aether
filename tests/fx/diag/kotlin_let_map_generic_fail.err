@@ -1,0 +1,3 @@
+[SCOPE-001]
+a map is written in braces: `let counts: Map[Text, Int] = {};`
+!missing operator

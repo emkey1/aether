@@ -1,0 +1,6 @@
+// Kotlin's `listOf` after a `let` was told `[1, 2, 3]` and `Int[]`; the hint
+// writes the line's own list (a model tester's round 524).
+fn main() -> Void {
+    let lines = listOf("The cat and the dog", "the bird")
+    fx { println(lines[0]); }
+}

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let ys = listOf()
+    fx { println(length(ys)); }
+}

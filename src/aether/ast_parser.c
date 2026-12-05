@@ -3099,6 +3099,101 @@ static bool aetherStrideHint(AetherParser *p, char *buf, size_t n) {
     return true;
 }
 
+/* Kotlin's `println("${xs[0]}: ${m["a"]}")`: the Text ends at the `"` inside
+ * `${...}`, which was told to escape the quote. The values as arguments,
+ * `println(xs[0], ": ", m["a"])` (a walk-ahead of a model tester's Kotlin
+ * series). */
+static bool aetherTemplateQuoteHint(AetherParser *p, char *hint, size_t n) {
+    const char *cur = p->current.start, *src = p->lexer.source;
+    if (!cur || !src || cur - src < 2 || cur[-1] != '"') return false;
+    const char *open = cur - 2;
+    while (open > src && *open != '"' && *open != '\n') open--;
+    if (*open != '"') return false;
+    bool tmpl = false;
+    for (const char *c = open; c < cur; c++)
+        if (c[0] == '$' && c[1] == '{') tmpl = true;
+    if (!tmpl) return false;
+    char args[300];
+    size_t k = 0;
+    int na = 0;
+    const char *lit = open + 1, *c = open + 1;
+    bool closed = false;
+#define AE_TMPL_ADD(s_, l_)                                                       \
+    do {                                                                          \
+        if (k + (size_t)(l_) + 4 >= sizeof(args)) return false;                   \
+        if (na++) { args[k++] = ','; args[k++] = ' '; }                           \
+        memcpy(args + k, (s_), (size_t)(l_));                                     \
+        k += (size_t)(l_);                                                        \
+    } while (0)
+    while (*c && *c != '\n') {
+        if (*c == '\\' && c[1]) { c += 2; continue; }
+        if (*c == '"') { closed = true; break; }
+        if (*c == '$' && (c[1] == '{' || isalpha((unsigned char)c[1]) || c[1] == '_')) {
+            if (c > lit) {
+                char q[160];
+                int ql = snprintf(q, sizeof(q), "\"%.*s\"", (int)(c - lit), lit);
+                if (ql <= 0 || ql >= (int)sizeof(q)) return false;
+                AE_TMPL_ADD(q, ql);
+            }
+            const char *e;
+            if (c[1] == '{') {
+                int depth = 1;
+                e = c + 2;
+                while (*e && *e != '\n' && depth > 0) {
+                    if (*e == '"') {
+                        for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++;
+                        if (*e != '"') return false;
+                        e++;
+                        continue;
+                    }
+                    if (*e == '{') depth++;
+                    else if (*e == '}') depth--;
+                    e++;
+                }
+                if (depth != 0) return false;
+                const char *a = c + 2, *b = e - 1;
+                while (a < b && *a == ' ') a++;
+                while (b > a && b[-1] == ' ') b--;
+                if (b <= a) return false;
+                AE_TMPL_ADD(a, b - a);
+            } else {
+                e = c + 1;
+                while (isalnum((unsigned char)*e) || *e == '_') e++;
+                AE_TMPL_ADD(c + 1, e - c - 1);
+            }
+            c = e;
+            lit = c;
+            continue;
+        }
+        c++;
+    }
+    if (!closed) return false;
+    if (c > lit) {
+        char q[160];
+        int ql = snprintf(q, sizeof(q), "\"%.*s\"", (int)(c - lit), lit);
+        if (ql <= 0 || ql >= (int)sizeof(q)) return false;
+        AE_TMPL_ADD(q, ql);
+    }
+#undef AE_TMPL_ADD
+    args[k] = '\0';
+    /* The callee as written before the `(`; the alias prepass made `println`
+     * `writeln` in the lexer's copy. */
+    const char *b = open;
+    while (b > src && (b[-1] == ' ' || b[-1] == '\t')) b--;
+    if (b <= src || b[-1] != '(') return false;
+    b--;
+    const char *ne = b;
+    while (b > src && (isalnum((unsigned char)b[-1]) || b[-1] == '_')) b--;
+    int nl = (int)(ne - b);
+    if (nl <= 0 || nl > 40) return false;
+    char name[48];
+    snprintf(name, sizeof(name), "%.*s", nl, b);
+    const char *shown = strcmp(name, "writeln") == 0 ? "println" : strcmp(name, "write") == 0 ? "print" : name;
+    int w = snprintf(hint, n, "Aether puts no values inside a Text, and this one ends at the `\"` inside `${...}`: "
+                     "pass each value as its own argument, `%s(%s)`.", shown, args);
+    return w > 0 && (size_t)w < n;
+}
+
 static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -3116,7 +3211,7 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
     } else if (!p->hadError && !aetherReportArrowField(p)) {
-        char msg[96], hint[256];
+        char msg[96], hint[480];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                              p->current.type == REA_TOKEN_COLON && !record && aetherStrideHint(p, hint, sizeof(hint))
@@ -3131,6 +3226,11 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                              /* `println(" | count("GATTACA") = ", n)`: the Text ended
                               * at the second `"` and a word follows straight after it
                               * (Google's Carbon model, 2026-12-04). */
+                             : args->child_count > 0 && args->children[args->child_count - 1] &&
+                                       args->children[args->child_count - 1]->type == AST_STRING &&
+                                       p->current.start && p->current.start[-1] == '"' &&
+                                       aetherTemplateQuoteHint(p, hint, sizeof(hint))
+                                 ? hint
                              : args->child_count > 0 && args->children[args->child_count - 1] &&
                                        args->children[args->child_count - 1]->type == AST_STRING &&
                                        p->current.start && p->current.start[-1] == '"'
@@ -4183,7 +4283,35 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             while (fl < 40 && (isalnum((unsigned char)after[1 + fl]) || after[1 + fl] == '_')) fl++;
         if (fl > 0) snprintf(shown, sizeof(shown), "%s.%.*s", recv, fl, after + 1);
         else snprintf(shown, sizeof(shown), "%s", recv);
-        if (call)
+        /* Kotlin's `counts[w]!! + 1`: a map read, whose key may be missing,
+         * not a record that may be unset (a walk-ahead of a model tester's
+         * Kotlin series). */
+        const char *lb = NULL;
+        size_t rlen = strlen(recv);
+        if (fl == 0 && rlen > 2 && recv[rlen - 1] == ']') {
+            int depth = 0;
+            for (size_t i = rlen; i-- > 0;) {
+                if (recv[i] == ']') depth++;
+                else if (recv[i] == '[' && --depth == 0) { lb = recv + i; break; }
+            }
+            if (lb == recv || (lb && lb[-1] == ']')) lb = NULL;
+            /* Only a map by its binding: `xs[0]!!` on a list keeps the
+             * record advice. */
+            if (lb) {
+                char base[64];
+                int bl = (int)(lb - recv);
+                const char *ty = NULL;
+                if (bl > 0 && bl < (int)sizeof(base)) {
+                    snprintf(base, sizeof(base), "%.*s", bl, recv);
+                    ty = p->bindings ? bindingTableGet(p->bindings, base, (size_t)bl) : NULL;
+                }
+                if (!ty || !aetherTypeNameIsMap(ty)) lb = NULL;
+            }
+        }
+        if (lb)
+            snprintf(hint, sizeof(hint), "write `%s`; when the key may be missing from a map, `get(%.*s, %.*s, 0)`.",
+                     recv, (int)(lb - recv), recv, (int)(recv + rlen - 1 - lb - 1), lb + 1);
+        else if (call)
             snprintf(hint, sizeof(hint), "write `%s`; for a record that may be unset, bind it first, "
                      "`let p = %s;`, then test `if p != nil { ... }`.", shown, recv);
         else
@@ -6705,6 +6833,8 @@ static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hi
              "Bool, Int[]).", vn);
 }
 
+static bool aetherReportKotlinBuilder(AetherParser *p, const char *vn, const char *eqAt, int line);
+
 static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
     /* `let` has already been consumed by the caller (which peeked for `(`). */
     /* Optional `mut` modifier: Rea bindings are mutable already, so accept and
@@ -6789,6 +6919,18 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
         ReaToken eq = p->current;
         aetherAdvance(p); /* consume '=' */
         aetherNoteOperator(p, &eq);
+
+        /* Kotlin's `let lines = listOf("a", "b")` and `mutableMapOf<String,
+         * Int>()`: the line's own list or map. The `<...>` drew "comparison
+         * operators do not chain", `"a" to 1` "expected ')'", and `listOf`
+         * alone `[1, 2, 3]` (a model tester's round 524). */
+        if (p->current.type == REA_TOKEN_IDENTIFIER && !p->forwardScan && !p->detachedText &&
+            aetherReportKotlinBuilder(p, nameTok->value, eq.start, kwLine)) {
+            p->hadError = true;
+            freeToken(nameTok);
+            free(declaredTypeName);
+            return NULL;
+        }
 
         /* Inline object-method: `let x = T { f: v, ... }.method(args);`. The
          * rewriter hoists the inline object literal into a temp
@@ -7842,6 +7984,67 @@ static bool aetherKotlinDeclHint(const char *s, char *hint, size_t n) {
         snprintf(hint, n, "a variable is `let %.*s: %s = %s;`; a `let` can be changed later.", nl, nm, useTy, val);
     else
         snprintf(hint, n, "a variable is `let %.*s = %s;`; a `let` can be changed later.", nl, nm, val);
+    return true;
+}
+
+/* `let lines = listOf("a", "b")`, or with a type, `let xs: Text[] =
+ * listOf(...)`: SCOPE-001 on the builder, the hint the line's own
+ * declaration. False when the initializer is not a Kotlin builder call. */
+static bool aetherReportKotlinBuilder(AetherParser *p, const char *vn, const char *eqAt, int line) {
+    static const char *const builders[] = { "listOf", "mutableListOf", "arrayListOf", "arrayOf",
+                                            "mapOf", "mutableMapOf", "hashMapOf", "linkedMapOf", NULL };
+    const char *v = p->current.start;
+    if (!v || !vn || !*vn || !eqAt || !p->lexer.source || eqAt < p->lexer.source) return false;
+    const char *word = NULL;
+    for (int i = 0; builders[i]; i++) {
+        size_t bl = strlen(builders[i]);
+        if ((size_t)p->current.length == bl && strncmp(v, builders[i], bl) == 0 && (v[bl] == '(' || v[bl] == '<'))
+            word = builders[i];
+    }
+    if (!word || aetherAstIsTopLevelUserFunction(word)) return false;
+    /* The declared type as written, between the `:` and the `=`. */
+    char ty[96] = "";
+    const char *ls = eqAt;
+    while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+    const char *colon = NULL;
+    for (const char *c = ls; c < eqAt; c++)
+        if (*c == ':') colon = c;
+    if (colon) {
+        const char *a = colon + 1, *b = eqAt;
+        while (a < b && isspace((unsigned char)*a)) a++;
+        while (b > a && isspace((unsigned char)b[-1])) b--;
+        if (b - a <= 0 || b - a >= (long)sizeof(ty)) return false;
+        snprintf(ty, sizeof(ty), "%.*s", (int)(b - a), a);
+    }
+    const char *s = v;
+    int depth = 0;
+    for (; *s && *s != '\n'; s++) {
+        if (*s == '"') {
+            for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++;
+            if (*s != '"') return false;
+            continue;
+        }
+        if (*s == '(' || *s == '[' || *s == '{') depth++;
+        else if (*s == ')' || *s == ']' || *s == '}') depth--;
+        else if (*s == ';' && depth == 0) break;
+    }
+    int vl = (int)(s - v);
+    while (vl > 0 && isspace((unsigned char)v[vl - 1])) vl--;
+    if (vl <= 0 || depth != 0) return false;
+    char val[200], vty[96];
+    aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
+    if (val[0] != '[' && val[0] != '{') return false;
+    const char *useTy = ty[0] ? ty : vty;
+    bool isMap = val[0] == '{';
+    char detail[96], hint[420];
+    snprintf(detail, sizeof(detail), "identifier '%s' not in scope.", word);
+    if (!useTy[0] && (strcmp(val, "[]") == 0 || strcmp(val, "{}") == 0))
+        snprintf(hint, sizeof(hint), "an empty %s needs its type: `let %s: %s = %s;`.", isMap ? "map" : "list", vn,
+                 isMap ? "Map[Text, Int]" : "Int[]", val);
+    else
+        snprintf(hint, sizeof(hint), "a %s is written in %s: `let %s%s%s = %s;`.", isMap ? "map" : "list",
+                 isMap ? "braces" : "brackets", vn, useTy[0] ? ": " : "", useTy, val);
+    reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
     return true;
 }
 
@@ -10421,6 +10624,23 @@ static AST *parseStatementInner(AetherParser *p) {
                 if ((strcmp(fk->word, "val") == 0 || strcmp(fk->word, "var") == 0) && p->current.start &&
                     aetherKotlinDeclHint(p->current.start + p->current.length, hint, sizeof(hint)))
                     useHint = hint;
+                /* Kotlin's `repeat(3) { ... }` (a walk-ahead of a model
+                 * tester's Kotlin series): the count as a range. */
+                if (strcmp(fk->word, "repeat") == 0 && p->current.start) {
+                    const char *a = p->current.start + p->current.length;
+                    while (*a == ' ') a++;
+                    const char *b = a + 1;
+                    int d = 1;
+                    while (*a == '(' && *b && *b != '\n') {
+                        if (*b == '(') d++;
+                        else if (*b == ')' && --d == 0) break;
+                        b++;
+                    }
+                    if (*a == '(' && *b == ')' && b - a - 1 > 0 && b - a - 1 < 60) {
+                        snprintf(hint, sizeof(hint), "write `loop i in 0..%.*s { ... }`.", (int)(b - a - 1), a + 1);
+                        useHint = hint;
+                    }
+                }
                 bool declWord = strcmp(fk->word, "def") == 0 || strcmp(fk->word, "func") == 0 ||
                                 strcmp(fk->word, "function") == 0 || strcmp(fk->word, "fun") == 0;
                 if (declWord && g_aetherOpenBlockDepth > 0 && p->current.start &&

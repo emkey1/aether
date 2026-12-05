@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let line: Text = "a b";
+    let ws: Text[] = ["a"];
+    if line.isNotEmpty() { fx { println(line); } }
+    if line.isBlank() { fx { println("blank"); } }
+    fx { println(ws.joinToString(", ")); }
+    if ws.isNotEmpty() { fx { println("some"); } }
+}

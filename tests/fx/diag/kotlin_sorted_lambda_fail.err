@@ -1,0 +1,3 @@
+[SCOPE-001]
+there are no closures: sort records by a field with `sorted_by(xs, "field")`
+!missing operator

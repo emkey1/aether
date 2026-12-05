@@ -694,6 +694,10 @@ static const AetherNameHint kAetherNameHints[] = {
     { "this", "inside a method of a `type`, the record is `self`: write `self.name`." },
     { "List", "a list is written `[1, 2, 3]` and its type is `Int[]`; add with `xs = xs + [v];`." },
     { "Map", "a map is written `{\"a\": 1}` and its type is `Map[Text, Int]`." },
+    /* Kotlin's `split(Regex("\\s+"))` (a walk-ahead of a model tester's
+     * Kotlin series). */
+    { "Regex", "Aether has no regular expressions: split on one separator, `split(s, \" \")`, and skip the "
+               "empty parts, `if w != \"\" { ... }`." },
     /* Kotlin's builders (checked ahead of round 516): no hint. */
     { "listOf", "a list is written `[1, 2, 3]` and its type is `Int[]`." },
     { "arrayOf", "a list is written `[1, 2, 3]` and its type is `Int[]`." },

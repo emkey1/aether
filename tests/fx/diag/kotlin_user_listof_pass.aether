@@ -1,0 +1,6 @@
+// A function of the program's own named `listOf` is called as usual.
+fn listOf(a: Int, b: Int) -> Int[] { ret [a, b]; }
+fn main() -> Void {
+    let xs = listOf(1, 2);
+    fx { println(xs[0] + xs[1]); }
+}

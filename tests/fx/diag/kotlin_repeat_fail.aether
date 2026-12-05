@@ -1,0 +1,3 @@
+fn main() -> Void {
+    repeat(3) { fx { println("x"); } }
+}

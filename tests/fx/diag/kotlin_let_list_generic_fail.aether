@@ -1,0 +1,6 @@
+// `mutableListOf<Int>()` drew "comparison operators do not chain".
+fn main() -> Void {
+    let xs = mutableListOf<Int>()
+    let ys = listOf()
+    fx { println(length(xs), length(ys)); }
+}

@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'listOf' not in scope.
+a list is written in brackets: `let lines: Text[] = ["The cat and the dog", "the bird"];`

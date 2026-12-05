@@ -1,0 +1,3 @@
+[SYN-001]
+pass each value as its own argument, `println(xs[0], ": ", m["a"])`
+!write a `"` inside it

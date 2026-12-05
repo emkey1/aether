@@ -1,0 +1,6 @@
+// `counts[w]!!` on a map was told how to test a record for `nil`.
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2};
+    let w: Text = "a";
+    counts[w] = counts[w]!! + 1;
+}
