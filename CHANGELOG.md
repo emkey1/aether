@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-19
+
+The front end, on `1.11-dev`; not a release.
+
+- A builtin called with the wrong number of arguments is BUILT-002 as before, and its hint now gives the builtin's
+  documented signature: `sqlite_bind_null(ins, 3, 3)` says "its signature is `sqlite_bind_null(stmt: Int, index: Int)
+  -> Int`.", and an overloaded builtin lists each form ("its signatures are `contains(s: Text, x: Text) -> Bool` and
+  `contains(xs: T[], v: T) -> Bool`."). It had only the count. A call with its own hint (`max(1, 2, 3)`, a name that
+  is a guess at the program's own function) keeps it; a builtin with no documented signature still has none.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-18`.
+
 ## 2026-12-06-18
 
 The front end, on `1.11-dev`; not a release.

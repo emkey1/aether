@@ -4353,6 +4353,8 @@ typedef struct {
                    * concrete one (Int, Text[], ToonNode, ...); "" otherwise */
     bool isVoid;  /* every overload is documented `-> Void` (kept out of `ret`, which
                    * let-inference reads) */
+    const char *sig; /* the documented signature (the builtin table's own string), for
+                      * BUILT-002's hint */
 } AetherSigArity;
 
 /* Made once from the builtin table and only read after that, so every run shares it. */
@@ -4455,6 +4457,7 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
             if (maxArgs > g_sigArity[i].maxArgs) g_sigArity[i].maxArgs = maxArgs;
             if (strcmp(g_sigArity[i].ret, ret) != 0) g_sigArity[i].ret[0] = '\0';
             if (!allVoid) g_sigArity[i].isVoid = false;
+            if (!g_sigArity[i].sig) g_sigArity[i].sig = signature;
             return;
         }
     }
@@ -4471,6 +4474,7 @@ static void aetherSigArityVisit(const char *name, const char *signature, void *c
     e->maxArgs = maxArgs;
     snprintf(e->ret, sizeof(e->ret), "%s", ret);
     e->isVoid = allVoid;
+    e->sig = signature;
 }
 
 static void aetherSigArityLoad(void) {
@@ -4523,6 +4527,36 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
         else if (!strstr(detail, "but 0 were"))
             near = isMax ? "for three values write `max(max(a, b), c)`, or `max_of(xs)` for a list."
                          : "for three values write `min(min(a, b), c)`, or `min_of(xs)` for a list.";
+    }
+    /* Otherwise the documented signature, which the count alone does not
+     * give: `sqlite_bind_null(ins, 3, 3)` was told only "takes 2 arguments"
+     * (another model's 1.2 probe, 2026-12-06). Overloads are joined by `;`. */
+    char sigHint[512];
+    if (!near) {
+        const char *an = pscalAetherNameForBuiltin(display);
+        const AetherSigArity *sa = aetherSignatureArity(an ? an : display);
+        if (sa && sa->sig && strlen(sa->sig) < 300) {
+            int forms = 1;
+            for (const char *s = sa->sig; *s; s++)
+                if (*s == ';') forms++;
+            size_t k = (size_t)snprintf(sigHint, sizeof(sigHint), "%s `",
+                                        forms > 1 ? "its signatures are" : "its signature is");
+            int seen = 1;
+            for (const char *s = sa->sig; *s && k + 8 < sizeof(sigHint); s++) {
+                if (*s == ';') {
+                    seen++;
+                    k += (size_t)snprintf(sigHint + k, sizeof(sigHint) - k, "%s",
+                                          seen == forms ? "` and `" : "`, `");
+                    while (s[1] == ' ') s++;
+                } else {
+                    sigHint[k++] = *s;
+                }
+            }
+            if (k + 3 < sizeof(sigHint)) {
+                snprintf(sigHint + k, sizeof(sigHint) - k, "`.");
+                near = sigHint;
+            }
+        }
     }
     if (!near) {
         reportAetherErrorCoded("BUILT-002", "builtin", line, detail);

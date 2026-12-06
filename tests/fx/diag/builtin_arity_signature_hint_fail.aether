@@ -1,0 +1,9 @@
+// A builtin called with the wrong number of arguments: BUILT-002 gives the
+// count and, as its hint, the documented signature (another model's 1.2
+// probe wrote `sqlite_bind_null(ins, 3, 3)`, 2026-12-06).
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let s: Text = format_float(1.5, 2, 3);
+    let b: Bool = contains(xs, 2, 3);
+    fx { println(s, b); }
+}
