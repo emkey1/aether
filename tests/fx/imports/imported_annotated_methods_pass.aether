@@ -1,0 +1,25 @@
+// An imported type whose methods all carry an annotation (`@pure`, `@pre`):
+// read as a word, the annotation hid the `fn`, so the type had no methods for
+// the importer. toon_encode read every field one slot off ("owner":null),
+// sorted_by sorted by the field before the one named, a loop over a method's
+// result was TYPE-001, and a method on a method's result stopped at run time
+// (another model's 1.2 module probes, 2026-12-06).
+use "annotated_bag";
+
+fn main() -> Void {
+    let b: Bag = new Bag { owner: "ann", score: 7, vals: [1, 2, 3] };
+    let c: Bag = new Bag { owner: "bob", score: 2, vals: [] };
+    let bags: Bag[] = [b, c];
+    let byScore: Bag[] = sorted_by(bags, "score");
+    let total: Int = 0;
+    loop v in b.valsCopy() {
+        total = total + v;
+    }
+    let s: Span = makeSpan(10, 25);
+    fx {
+        println(toon_encode(b));
+        println(byScore[0].owner, " ", byScore[1].owner);
+        println(total);
+        println(s.grow(3).width(), " ", makeSpan(1, 4).grow(1).width());
+    }
+}

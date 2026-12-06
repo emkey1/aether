@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-06-2*
+*Guide version: 2026-12-06-3*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -429,9 +429,10 @@ fn main() -> Void {
   `@pure` nested fn may read the enclosing locals but not assign them (ANN-001).
 - In `par`, a nested fn that assigns an enclosing local may run in one branch
   only: if another branch also uses that local, it is PAR-001.
-- One level deep, free functions only: a `fn` inside a nested `fn`, or inside a
-  method (methods do not capture, METH-001), is FUNC-001. One declared in an
-  inner block is visible only in that block.
+- One level deep, free functions only: a `fn` inside a nested `fn`, inside a
+  method (methods do not capture, METH-001) or inside a `mod` block's function
+  is FUNC-001; there, put the helper beside it and pass what it needs. One
+  declared in an inner block is visible only in that block.
 - It is not a value: storing, passing or returning it is FUNC-001.
 
 ### Narrow tuple returns (TUP-001)

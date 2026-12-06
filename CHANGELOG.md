@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-16
+
+The front end and rea, on `1.11-dev`; not a release. rea is pinned at `1aae412`. A second wave of another model's 1.2
+module probes.
+
+- A type from another file whose methods all carry an annotation (`@pure`, `@pre ...` above the `fn`) was read as
+  having no methods, so the importer counted its fields one slot off: `toon_encode` wrote each field's value under the
+  next field's name (`{"owner":null,"vals":"team1",...}`), `sorted_by` sorted by the field before the one named, a
+  loop over such a method's result (`loop v in bag.valsCopy()`) was TYPE-001, and a method on such a method's result
+  (`makeSpan(10, 25).expand(3).width()`) compiled and stopped at run time. 1.1 does the same. The annotation is now
+  passed over, and the method is seen.
+- A module that exports `type Span` and `fn span` gave its importer `'span' is not callable.` for `span(1, 4)`: the
+  export was looked up without regard to case, and the type came first. The exact-case export is found first.
+- The full guide (stamp `2026-12-06-3`) says that a `fn` inside a `mod` block's function is FUNC-001, as one inside a
+  method is.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-15`.
+
 ## 2026-12-06-15
 
 The front end, on `1.11-dev`; not a release. Another model's 1.2 module probes.

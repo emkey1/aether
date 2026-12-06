@@ -1,0 +1,9 @@
+// A module that exports `type Span` and `fn span`: `span(1, 4)` found the type
+// first, "'span' is not callable." (another model's 1.2 probes, 2026-12-06).
+use "case_geo";
+
+fn main() -> Void {
+    let s: Span = span(1, 4);
+    let t: Span = CaseGeo.span(2, 9);
+    fx { println(s.hi, " ", t.lo, " ", span(5, 6).hi); }
+}

@@ -3825,6 +3825,28 @@ static const char *collectRecordFields(const char *c, const char *typeName, Aeth
             c++;
             continue;
         }
+        /* `@pure`, `@pre self.lo <= self.hi` above a method: skip the
+         * annotation to its line's end, or to a `fn` on the same line, and
+         * keep looking for the method. Read as a word, it hid the `fn`: a
+         * type whose methods all carry one had no methods here, so its
+         * fields were read one slot off by toon_encode and sorted_by, and
+         * those methods' return types were unknown (another model's 1.2
+         * module probes, 2026-12-06). */
+        if (depth == 1 && atStart && *c == '@') {
+            c++;
+            while (*c && *c != '\n') {
+                const char *skip = skipCommentOrString(c);
+                if (skip != c) {
+                    c = skip;
+                    continue;
+                }
+                if (c[0] == 'f' && c[1] == 'n' && !isalnum((unsigned char)c[2]) && c[2] != '_' &&
+                    !isalnum((unsigned char)c[-1]) && c[-1] != '_' && c[-1] != '@')
+                    break;
+                c++;
+            }
+            continue;
+        }
         if (depth == 1 && atStart && (isalpha((unsigned char)*c) || *c == '_')) {
             const char *ns = c;
             while (isalnum((unsigned char)*c) || *c == '_') c++;
