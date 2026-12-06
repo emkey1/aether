@@ -762,6 +762,24 @@ static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int he
                 }
                 return self;
             }
+            /* LOOP-002: `loop r in rows { r[0] = 9; }` stores into the copy
+             * of the element, a list, a map or a text alike (checked on
+             * 2026-12-06-7: `rows`, `ms` and `ws` were left as they were). A
+             * store through a record's field (`p.x = ...`) writes through
+             * and is not one of these. */
+            if (L->anyStore && n->left && n->left->type == AST_ARRAY_ACCESS) {
+                int idx = 0;
+                if (sameName(indexRoot(n->left, &idx), L->name)) {
+                    if (!after && L->record) {
+                        int line = nodeLineOf(n);
+                        if (!L->deadLine || line < L->deadLine) L->deadLine = line;
+                    }
+                    int reads = pcReads(n->right, L->name);
+                    for (const AST *lv = n->left; !reads && lv && lv->type == AST_ARRAY_ACCESS; lv = lv->left)
+                        for (int i = 0; !reads && i < lv->child_count; i++) reads = pcReads(lv->children[i], L->name);
+                    return after || reads;
+                }
+            }
             return after || pcReads(n, L->name);
         case AST_IF:
             /* LOOP-002 walks both branches whatever the test reads: in `loop

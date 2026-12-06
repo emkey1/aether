@@ -1,0 +1,6 @@
+// `cout << label << endl;` with one value: nothing to say about spaces (a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let label: Text = "n=3";
+    cout << label << endl;
+}

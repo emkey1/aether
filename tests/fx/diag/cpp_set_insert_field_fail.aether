@@ -1,0 +1,8 @@
+// `distinct.insert(s.score)`, a record's Int field, was told
+// `distinct[k] = v;` (a C++ walk, 2026-12-06).
+type Student { name: Text = ""; score: Int; }
+fn main() -> Void {
+    let distinct: Map[Text, Bool] = {};
+    let students: Student[] = [new Student { name: "a", score: 3 }];
+    loop s in students { distinct.insert(s.score); }
+}

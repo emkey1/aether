@@ -1,0 +1,3 @@
+[SYN-001]
+`let items: Text[] = ["A", "B", "C"]; loop g in items { ... }`
+!expected loop variable name

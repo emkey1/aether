@@ -1,0 +1,3 @@
+[SYN-001]
+one `let` declares one name, with its first value: `let lo: Int = xs[0]; let hi: Int = xs[0];`
+!, hi = xs[0]

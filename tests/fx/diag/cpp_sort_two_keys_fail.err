@@ -1,0 +1,3 @@
+[SCOPE-001]
+`students = sorted_by(students, "name"); students = sorted_by_desc(students, "score");`
+the sorts are stable

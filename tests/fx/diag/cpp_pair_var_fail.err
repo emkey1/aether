@@ -1,0 +1,4 @@
+[SYN-001]
+a tuple is made only by a function's `ret (a, b);`
+`type Pair { first: Text; second: Int; }`
+`let best = new Pair { first: "ann", second: 3 };`

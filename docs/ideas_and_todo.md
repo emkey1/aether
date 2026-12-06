@@ -8569,6 +8569,30 @@ On the dev build 2026-12-06-6 (43230fd). Line 6's `vector<string> lines = {...};
 
 On the dev build 2026-12-06-6 (43230fd). Line 7's `map<string, vector<int>> temps;` mended into the `let temps: Map[Text, Int[]] = {};` the hint gave, and nothing else. The pasted answer is the build's, word for word: line 8's `int skipped = 0;` is told `let skipped: Int = 0;`.
 
+## The same tester's six hundred and thirty-sixth round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d), switched to before the round. Line 8's `int skipped = 0;` mended into the `let skipped: Int = 0;` the hint gave, and nothing else. The pasted answer is the build's, word for word, its version line too: line 9's `for (const auto& line : lines)` is told `loop line in lines { ... }`.
+
+## The same tester's six hundred and thirty-seventh round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Line 9's `for (const auto& line : lines)` mended into `loop line in lines {`, and nothing else. The pasted answer is the build's, word for word, both of its messages: line 10's `stringstream ss(line);` is told `split(line, ",")` with the parts by position under the `getline`s' names, and line 11's `string city, temp;` one `let` for each name.
+
+## The same tester's six hundred and thirty-eighth round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Lines 10 and 11, `stringstream ss(line);` and `string city, temp;`, mended into `let parts = split(line, ",");` and a `let` for each part, as the hints said; line 12's `if (!getline(...)) { ++skipped; continue; }` kept. **The pasted answer is not the build's:** it gives two messages, for lines 12 and 13 as `try` and `catch`, in words the build does not use; the tool's binary in its sandbox stops at line 12's `++skipped` with "Aether has no `++` or `--`: write `skipped += 1;`." The program with line 12 removed does not give the pasted words either. The twenty-sixth pasted answer in seventy-two rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638).
+
+## The same tester's six hundred and thirty-ninth round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Line 12's `++skipped` mended into `skipped += 1`, as the build's hint said, and nothing else. **The pasted answer is not the build's:** it is the message for round 638's source, line 12's `++`, word for word as round 639's request quoted it; for the mended source the tool's binary in its sandbox moves on to line 13's `try`, told with `let (t, ok) = try_parse_int(temp);` and `if !ok { ... }` for the `catch`. The twenty-seventh pasted answer in seventy-three rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638, 639).
+
+## The same tester's six hundred and fortieth round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Line 13's `try { int t = stoi(temp); temps[city].push_back(t); }` mended into `let (t, ok) = try_parse_int(temp); temps[city] = temps[city] + [t];`, and line 14's `++skipped` into `skipped += 1`; the `catch (...)` kept. **The pasted answer is not the build's, in part:** its error line is the build's, line 14's `catch`, but its hint, "check the value at the call site", is not; the tool's binary in its sandbox says to write `if ok { ... } else { ... }` after the `let (t, ok)`, the rest of the `try` in the first braces and the `catch` in the second. The twenty-eighth pasted answer in seventy-four rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638, 639, 640).
+
+## The same tester's six hundred and forty-first round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Line 14's `catch (...) { skipped += 1; }` mended into `if ok { temps[city] = temps[city] + [t]; } else { skipped += 1; }`, and nothing else: line 13 still appends `t` before the test. **The pasted answer is not the build's:** it names line 17's `cout` with "'cout' is not Aether syntax" and a `println(1.5)` hint; the tool's binary in its sandbox stops at line 16's `cout << fixed << setprecision(1);`, told to leave the line out and print a Real with `format_float(x, 1)`. The twenty-ninth pasted answer in seventy-five rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638, 639, 640, 641).
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

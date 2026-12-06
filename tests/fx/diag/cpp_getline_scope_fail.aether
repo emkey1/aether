@@ -1,0 +1,12 @@
+// C++'s `getline(ss, city, ',')` was a bare SCOPE-001 (a model tester's C++
+// series, walked ahead of round 640).
+fn main() -> Void {
+    let lines: Text[] = ["york,10", "bog"];
+    let skipped: Int = 0;
+    loop line in lines {
+        let parts = split(line, ",");
+        let city: Text = parts[0];
+        if (!getline(ss, city, ',')) { skipped += 1; continue; }
+    }
+    fx { println(skipped); }
+}

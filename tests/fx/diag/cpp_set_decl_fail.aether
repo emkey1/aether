@@ -1,0 +1,6 @@
+// C++'s `set<int> distinct;` was PREC-001, comparisons that do not chain
+// (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    set<int> distinct;
+    fx { println("x"); }
+}

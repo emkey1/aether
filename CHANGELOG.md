@@ -15,6 +15,49 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-8
+
+The front end, on `1.11-dev`; not a release. LOOP-002 widened to a store into the loop variable's elements, and
+messages from walks of four more C++ programs ahead of a model tester's C++ series (rounds 633 to 640). Seven
+lines were told the wrong error (a missing operator, PREC-001, FLOW-001 or a list in a list), five hints wrote code
+that would not compile, and one wrote a loop that changes nothing.
+
+- **LOOP-002** (warning) now also fires for a store into the loop variable's elements that is never read again, `loop
+  r in rows { r[0] = 9; }`: `r` is a copy, and `rows` is unchanged. A warning only (D75): the program runs as before.
+- C++'s reference loop that writes its variable, `for (auto& s : scores) s += bonus;`, was told `loop s in scores { s
+  += bonus; }`, which changes nothing; it is told the loop over the positions, `loop i in 0..length(scores) {
+  scores[i] += bonus; }`, for a brace-less body, a braced body of one statement, and a list of Texts.
+- `void addBonus(vector<int>& scores, int bonus)` was told `-> Void`, then ARR-001 once the body was mended; it is told
+  `-> Int[] { ... ret scores; }` and the call `scores = addBonus(scores, ...);`. A `const` reference is told as before.
+- Sets: `set<int> distinct;` and Java's `Set<String> seen = new HashSet<>();` were PREC-001, and `std::set<std::string>
+  names = {"b", "a", "b"};` was told `set(...)`; they are told `let distinct: Map[Text, Bool] = {};` (with the literal's
+  values as `true` keys), `distinct[k] = true;`, `has(distinct, k)` and `length(distinct)`. `distinct.insert(s.score)`
+  is told `distinct[int_to_text(s.score)] = true;`.
+- `vector<Student> students = {{"ann", 91}, ...};` was told `[{"ann", 91}, ...]`; it is told `[new Student { name:
+  "ann", score: 91 }, ...]`, the fields named in the record's order.
+- `pair<int, int> minMax(...)` and a `pair` variable were "missing operator or `=`"; the function is told `-> (Int,
+  Int)`, and the variable a record, `type Pair { first: Text; second: Int; }` and `new Pair { first: "ann", second: 3
+  }`, since a tuple comes only from a function's `ret`. `return {lo, hi};` was told `ret {lo, hi};`; it is told `ret
+  (lo, hi);`. `auto [lo, hi] = minMax(scores);` was told about a list in a list; it is told `let (lo, hi) =
+  minMax(scores);`.
+- `int lo = xs[0], hi = xs[0];` was told `let lo: Int = xs[0], hi = xs[0];`; it is told one `let` for each name.
+- Streams: `ostringstream out;` was "missing operator or `=`"; it is told to build a Text with `+`. `out << "[";` on a
+  Text was FLOW-001, a value discarded; it is told `out = out + "[";`. `out.str()` was told `int_to_text(n)`; it is told
+  to drop the call.
+- `getline(ss, city, ',')` was a bare SCOPE-001; it is told `split(line, ",")`, `parts[0]` and `parts[1]`, and
+  `length(parts) < 2` for a line with too few.
+- A two-key `sort` with a lambda was told that only a `type` declares methods; it is told two stable sorts, the second
+  key first: `students = sorted_by(students, "name"); students = sorted_by_desc(students, "score");`.
+- `for (const string g : {"A", "B", "C"})` was "expected loop variable name"; it is told to name the list first, `let
+  items: Text[] = ["A", "B", "C"]; loop g in items { ... }`.
+- A brace-less counting loop, `for (size_t i = 0; i < names.size(); ++i) initials += toupper(names[i][0]);`, is told
+  with its body, `loop i in 0..length(names) { initials += upper(names[i][0]); }`.
+- `to_string(...)` in a declaration's value was kept; it is told `int_to_text(...)`.
+- `cout << endl;` and a `cout` line with one value were told that `println` puts no space between the values; an empty
+  line is told `println();`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-7`.
+
 ## 2026-12-06-7
 
 The front end, on `1.11-dev`; not a release. A new warning, LOOP-002, and messages from walks of two more C++ programs

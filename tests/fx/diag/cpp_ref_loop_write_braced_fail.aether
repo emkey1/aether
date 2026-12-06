@@ -1,0 +1,9 @@
+// The same with a braced body of one statement (was `loop s in scores { ... }`;
+// a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let scores: Int[] = [70, 85];
+    for (auto& s : scores) {
+        s *= 2;
+    }
+    fx { println(scores); }
+}

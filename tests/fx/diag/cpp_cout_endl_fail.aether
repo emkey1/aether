@@ -1,0 +1,5 @@
+// `cout << endl;` alone: an empty line, with nothing to say about spaces
+// (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    cout << endl;
+}

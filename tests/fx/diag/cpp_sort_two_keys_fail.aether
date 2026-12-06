@@ -1,0 +1,10 @@
+// A sort lambda over several lines with two keys was "only a `type` declares
+// methods" (a C++ walk, 2026-12-06).
+type Student { name: Text = ""; score: Int; }
+fn main() -> Void {
+    let students: Student[] = [new Student { name: "bob", score: 91 }];
+    sort(students.begin(), students.end(), [](const Student& a, const Student& b) {
+        if (a.score != b.score) return a.score > b.score;
+        return a.name < b.name;
+    });
+}

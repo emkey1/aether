@@ -1,0 +1,3 @@
+[SYN-001]
+the values as one tuple in parentheses: `ret (lo, hi);`
+!ret {lo, hi}

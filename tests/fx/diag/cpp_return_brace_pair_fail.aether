@@ -1,0 +1,9 @@
+// `return {lo, hi};` was told `ret {lo, hi};` (a C++ walk, 2026-12-06).
+fn minMax(xs: Int[]) -> (Int, Int) {
+    let lo: Int = xs[0]; let hi: Int = xs[0];
+    return {lo, hi};
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

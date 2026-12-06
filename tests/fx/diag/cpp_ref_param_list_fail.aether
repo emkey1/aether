@@ -1,0 +1,10 @@
+// C++'s `vector<int>& scores` changes the caller's list: in Aether the function
+// returns it (was `-> Void`, then ARR-001 once the body was mended; a C++ walk,
+// 2026-12-06).
+void addBonus(vector<int>& scores, int bonus) {
+    for (auto& s : scores) s += bonus;
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

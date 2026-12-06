@@ -1,0 +1,7 @@
+// `loop r in rows { r[0] = 9; }` stores into a copy of the row: LOOP-002
+// (a C++ walk, 2026-12-06). It runs, and `rows` is unchanged.
+fn main() -> Void {
+    let rows: Int[][] = [[1, 2], [3]];
+    loop r in rows { r[0] = 9; }
+    fx { println(rows[0][0]); }
+}

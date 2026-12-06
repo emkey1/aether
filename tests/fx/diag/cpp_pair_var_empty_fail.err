@@ -1,0 +1,3 @@
+[SYN-001]
+`type Pair { first: Int; second: Int; }`
+`let span = new Pair { first: ..., second: ... };`

@@ -1,0 +1,4 @@
+[SYN-001]
+a function is declared with `fn`.
+`fn minMax(xs: Int[]) -> (Int, Int) { ... }`
+!missing operator

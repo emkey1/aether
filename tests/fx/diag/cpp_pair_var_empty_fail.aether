@@ -1,0 +1,6 @@
+// A `pair` with no value (was "missing operator or `=`"; a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    pair<int, int> span;
+    fx { println(span); }
+}

@@ -1,0 +1,7 @@
+// C++'s `vector<Student> students = {{"ann", 91}, ...};` was told the braces
+// back, which do not parse (a C++ walk, 2026-12-06).
+type Student { name: Text = ""; score: Int; }
+fn main() -> Void {
+    vector<Student> students = {{"ann", 91}, {"bob", 72}};
+    fx { println(length(students)); }
+}

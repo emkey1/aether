@@ -1,0 +1,6 @@
+// Java's `Set<String> seen = new HashSet<>();` was PREC-001 (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    Set<String> seen = new HashSet<>();
+    fx { println("x"); }
+}

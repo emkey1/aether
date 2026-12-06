@@ -484,6 +484,12 @@ static const AetherNameHint kAetherNameHints[] = {
     { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "nullptr", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
+    /* C++'s `getline(ss, city, ',')` over a `stringstream`, or `getline(cin,
+     * line)` (a model tester's C++ series, walked ahead of round 640: a bare
+     * SCOPE-001). */
+    { "getline", "Aether has no `getline`: `split(line, \",\")` gives a line's parts as a list, `parts[0]`, "
+                 "`parts[1]`, and `length(parts) < 2` finds a line with too few; `read_line()` reads a line of "
+                 "stdin." },
     { "stoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
     { "atoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
     { "stod", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },

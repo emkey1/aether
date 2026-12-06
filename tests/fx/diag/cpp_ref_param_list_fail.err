@@ -1,0 +1,3 @@
+[SYN-001]
+`fn addBonus(scores: Int[], bonus: Int) -> Int[] { ... ret scores; }`
+`scores = addBonus(scores, ...);`

@@ -1,0 +1,6 @@
+// `to_string(...)` in a declaration's value was kept (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let scores: Int[] = [3, 8];
+    string label = "n=" + to_string(scores.size());
+    fx { println(label); }
+}

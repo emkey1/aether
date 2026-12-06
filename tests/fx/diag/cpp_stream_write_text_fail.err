@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no streams: `<<` shifts the bits of an Int.
+write `out = out + "[";`
+!FLOW-001

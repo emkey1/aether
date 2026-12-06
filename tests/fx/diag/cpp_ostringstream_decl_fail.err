@@ -1,0 +1,5 @@
+[SYN-001]
+Aether has no streams: build a Text with `+`
+`out = out + x;` for each `out << x`
+`out.str()` is `out`
+!missing operator

@@ -1,0 +1,10 @@
+// `pair<int, int> minMax(...)` was "missing operator or `=` between `int` and
+// `,`" (a C++ walk, 2026-12-06).
+pair<int, int> minMax(const vector<int>& xs) {
+    int lo = xs[0], hi = xs[0];
+    return {lo, hi};
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

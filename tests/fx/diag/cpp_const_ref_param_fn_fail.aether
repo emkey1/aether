@@ -1,0 +1,11 @@
+// A `const` reference is only read: no return is asked for (a C++ walk,
+// 2026-12-06).
+int maxOf(const vector<int>& xs) {
+    int best = xs[0];
+    for (int x : xs) best = max(best, x);
+    return best;
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

@@ -1,0 +1,7 @@
+// `int lo = xs[0], hi = xs[0];` was told `let lo: Int = xs[0], hi = xs[0];`,
+// which is not Aether either (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let xs: Int[] = [4, 9];
+    int lo = xs[0], hi = xs[0];
+    fx { println(lo, hi); }
+}

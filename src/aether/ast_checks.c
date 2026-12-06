@@ -811,6 +811,9 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (strstr(" compareto ", key)) return "compare with `<`, `==` and `>`: texts compare in dictionary order";
     }
     if (strstr(" tostring to_string str tostr totext to_text to_s ", key)) {
+        /* C++'s `out.str()` on the Text that stood for an `ostringstream` (a
+         * C++ walk, 2026-12-06) */
+        if (isText) return "the value is a Text already: drop the call";
         if (isInt) return "write `int_to_text(n)`";
         if (isReal) return "write `format_float(x, 2)`";
         return "write `int_to_text(n)` for an Int, `format_float(x, 2)` for a Real";
@@ -1121,6 +1124,18 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 while (isalnum((unsigned char)*ie) || *ie == '_') ie++;
                 if (ie - a == al && !isdigit((unsigned char)*a) && p->bindings)
                     t = bindingTableGet(p->bindings, a, (size_t)al);
+                /* `distinct.insert(s.score)`: a record's field, its type from
+                 * the record's declaration (a C++ walk, 2026-12-06). */
+                if (!t && *ie == '.' && ie > a && !isdigit((unsigned char)*a) && p->bindings && p->fieldTypes) {
+                    const char *f0 = ie + 1, *f1 = f0;
+                    while (isalnum((unsigned char)*f1) || *f1 == '_') f1++;
+                    const char *rt = bindingTableGet(p->bindings, a, (size_t)(ie - a));
+                    if (rt && f1 - a == al && f1 > f0 && strlen(rt) < 60) {
+                        char fk[128];
+                        snprintf(fk, sizeof(fk), "%s.%.*s", rt, (int)(f1 - f0), f0);
+                        t = bindingTableGet(p->fieldTypes, fk, strlen(fk));
+                    }
+                }
                 char key[96];
                 if (*a == '"' || (t && strcmp(t, "Text") == 0))
                     snprintf(key, sizeof(key), "%.*s", al, a);
@@ -1832,25 +1847,47 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
 #define AE_F(w) (fl == (int)strlen(w) && strncmp(f0, w, (size_t)fl) == 0)
             if (xl > 0 && xl < 40 && fl > 0) {
                 if (AE_F("sort") && third && *third == '[') {
-                    /* `[](const auto& a, const auto& b) { return a.second > b.second; }` */
-                    const char *r = strstr(third, "return ");
-                    const char *rn = r ? strchr(r, '\n') : NULL;
-                    char field[40] = "";
-                    bool desc = false;
-                    if (r && (!nl || r < nl) && (!rn || rn == nl)) {
+                    /* `[](const auto& a, const auto& b) { return a.second > b.second; }`;
+                     * over several lines, `if (a.score != b.score) return a.score >
+                     * b.score; return a.name < b.name;`, two keys (a C++ walk,
+                     * 2026-12-06: it was "only a `type` declares methods"). The
+                     * body is read to its closing `}`. */
+                    char field[40] = "", field2[40] = "";
+                    bool desc = false, desc2 = false, many = false;
+                    const char *body = strchr(third, '{');
+                    int bd = 0;
+                    const char *bodyEnd = NULL;
+                    for (const char *q = body; q && *q && q - body < 900; q++) {
+                        if (*q == '{') bd++;
+                        else if (*q == '}' && --bd == 0) { bodyEnd = q; break; }
+                    }
+                    for (const char *r = body; bodyEnd && (r = strstr(r, "return ")) != NULL && r < bodyEnd; r += 7) {
                         const char *q = r + 7;
                         while (*q == ' ') q++;
-                        if (isalpha((unsigned char)*q) && q[1] == '.') {
-                            const char *g0 = q + 2, *g1 = g0;
-                            while (isalnum((unsigned char)*g1) || *g1 == '_') g1++;
-                            const char *c = g1;
-                            while (*c == ' ') c++;
-                            if ((*c == '>' || *c == '<') && c[1] != '=' && g1 - g0 < 30) {
-                                desc = *c == '>';
-                                snprintf(field, sizeof(field), "%.*s", (int)(g1 - g0), g0);
-                            }
+                        const char *pa = q;
+                        while (isalnum((unsigned char)*q) || *q == '_') q++;
+                        if (q == pa || q - pa > 20 || *q != '.') { many = true; continue; }
+                        const char *g0 = q + 1, *g1 = g0;
+                        while (isalnum((unsigned char)*g1) || *g1 == '_') g1++;
+                        const char *c = g1;
+                        while (*c == ' ') c++;
+                        if (!((*c == '>' || *c == '<') && c[1] != '=' && g1 - g0 < 30)) { many = true; continue; }
+                        const char *rest = c + 1;
+                        while (*rest == ' ') rest++;
+                        const char *pb = rest;
+                        while (isalnum((unsigned char)*rest) || *rest == '_') rest++;
+                        if (rest == pb || *rest != '.' || strncmp(rest + 1, g0, (size_t)(g1 - g0)) != 0) { many = true; continue; }
+                        if (!field[0]) {
+                            desc = *c == '>';
+                            snprintf(field, sizeof(field), "%.*s", (int)(g1 - g0), g0);
+                        } else if (!field2[0] && strncmp(field, g0, (size_t)(g1 - g0)) != 0) {
+                            desc2 = *c == '>';
+                            snprintf(field2, sizeof(field2), "%.*s", (int)(g1 - g0), g0);
+                        } else if (strncmp(field, g0, (size_t)(g1 - g0)) != 0) {
+                            many = true;
                         }
                     }
+                    if (many) field[0] = field2[0] = '\0';
                     /* `.second` and `.first` of a pair turned record */
                     size_t rl = strlen(recvType);
                     if (field[0] && rl > 2 && p->fieldTypes) {
@@ -1862,7 +1899,15 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                             if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(field, sizeof(field), "%s", alt);
                         }
                     }
-                    if (field[0]) {
+                    if (field[0] && field2[0]) {
+                        /* the sorts are stable: the minor key first */
+                        snprintf(beBuf, sizeof(beBuf), "there are no lambdas: sort by the second key first and then by "
+                                 "the first, `%.*s = %s(%.*s, \"%s\"); %.*s = %s(%.*s, \"%s\");`: the sorts are stable, so "
+                                 "equal `%s` values keep the `%s` order", xl, x0, desc2 ? "sorted_by_desc" : "sorted_by",
+                                 xl, x0, field2, xl, x0, desc ? "sorted_by_desc" : "sorted_by", xl, x0, field, field,
+                                 field2);
+                        hint = beBuf;
+                    } else if (field[0]) {
                         snprintf(beBuf, sizeof(beBuf), "there are no lambdas: a list of records sorts by a field, `%.*s "
                                  "= %s(%.*s, \"%s\");`, %s", xl, x0, desc ? "sorted_by_desc" : "sorted_by", xl, x0, field,
                                  desc ? "the largest first" : "the smallest first");

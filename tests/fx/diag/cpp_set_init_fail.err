@@ -1,0 +1,2 @@
+[SYN-001]
+`let names: Map[Text, Bool] = {"b": true, "a": true};`

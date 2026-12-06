@@ -1,0 +1,11 @@
+// `for (auto& s : scores) s += bonus;` changes the elements; Aether's loop
+// variable is a copy (was told `loop s in scores { s += bonus; }`, which
+// LOOP-002 then warned about; a C++ walk, 2026-12-06).
+fn addBonus(scores: Int[], bonus: Int) -> Int[] {
+    for (auto& s : scores) s += bonus;
+    ret scores;
+}
+
+fn main() -> Void {
+    fx { println(addBonus([1, 2], 5)); }
+}

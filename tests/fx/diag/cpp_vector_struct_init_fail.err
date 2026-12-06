@@ -1,0 +1,3 @@
+[SYN-001]
+`let students: Student[] = [new Student { name: "ann", score: 91 }, new Student { name: "bob", score: 72 }];`
+!{"ann", 91}

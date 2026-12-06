@@ -1,0 +1,11 @@
+// `auto [lo, hi] = minMax(scores);` was told about a list in a list (a C++
+// walk, 2026-12-06).
+fn minMax(xs: Int[]) -> (Int, Int) {
+    ret (xs[0], xs[1]);
+}
+
+fn main() -> Void {
+    let scores: Int[] = [3, 8];
+    auto [lo, hi] = minMax(scores);
+    fx { println(lo, hi); }
+}

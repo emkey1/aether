@@ -1,0 +1,4 @@
+[SYN-001]
+`fn maxOf(xs: Int[]) -> Int { ... }`
+!ret xs
+!a copy

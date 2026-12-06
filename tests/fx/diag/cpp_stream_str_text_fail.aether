@@ -1,0 +1,10 @@
+// `out.str()` on the Text that stood for an `ostringstream` was told
+// `int_to_text(n)` for an Int (a C++ walk, 2026-12-06).
+fn describe(xs: Int[]) -> Text {
+    let out: Text = "[";
+    ret out.str();
+}
+
+fn main() -> Void {
+    fx { println(describe([1])); }
+}

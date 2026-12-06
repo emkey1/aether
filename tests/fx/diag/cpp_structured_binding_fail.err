@@ -1,0 +1,3 @@
+[SYN-001]
+a tuple's parts are bound in parentheses: `let (lo, hi) = minMax(scores);`
+!a list in a list

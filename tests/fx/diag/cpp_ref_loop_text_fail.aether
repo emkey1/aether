@@ -1,0 +1,7 @@
+// The same over a list of Texts (was `loop w in words { w = upper(w); }`; a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let words: Text[] = ["ann", "bo"];
+    for (auto& w : words) w = upper(w);
+    fx { println(words); }
+}

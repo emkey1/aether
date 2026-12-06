@@ -1,0 +1,6 @@
+// A C++ set with values: a map literal, each key once (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    std::set<std::string> names = {"b", "a", "b"};
+    fx { println("x"); }
+}

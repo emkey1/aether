@@ -1,0 +1,4 @@
+[SYN-001]
+a set is a map with `true` values: `let distinct: Map[Text, Bool] = {};`
+`has(distinct, k)`
+!PREC-001
