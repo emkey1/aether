@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no streams
+let ss: Text = "";
+!leave out `std::`

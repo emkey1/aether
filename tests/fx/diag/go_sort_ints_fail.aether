@@ -1,0 +1,6 @@
+fn main() -> Int {
+	let xs: Int[] = [3, 1, 2];
+	sort.Ints(xs)
+	fx { println(xs); }
+	ret 0;
+}

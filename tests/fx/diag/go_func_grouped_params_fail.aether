@@ -1,0 +1,3 @@
+func scaled(sum, count int) int {
+	ret sum * 10 / count;
+}

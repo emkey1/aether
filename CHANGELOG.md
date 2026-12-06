@@ -15,6 +15,40 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-12
+
+The front end, on `1.11-dev`; not a release. Messages from the walk of a Go program and the last of the C++ walks, and
+a builtin that could never work.
+
+- `swap(a, b)`, the builtin, compiled and always stopped at run time: an argument is a copy, so the caller's values
+  cannot change. It is PARAM-001 at compile time, with the swap through a temporary written out, `let t = m[0][0];
+  m[0][0] = m[1][2]; m[1][2] = t;`. A program's own `fn swap`, or a module's, is called as before.
+- Go's `n, err := strconv.Atoi(x)` was told `let (n, err) = ...;`; with `try_parse_int`, `if err != nil` on that Bool
+  is always true, and every line took the error path. It is told `let (n, ok) = try_parse_int(x);` and `if !ok`.
+- Go's `import ( ... )` block was told `use "module_name";`, which led to `use "fmt";` and modules that are not there;
+  it is told to leave out the block, by line numbers. `type Student struct {` with `Name string` fields, `func
+  average(xs []int) float64 {` (grouped names and several results too), `var students []Student` and `x := ...` were
+  told the general shapes, the value left as `...`; they are told the line in Aether's words: the record, the `fn`
+  line, `let students: Student[] = [];`, a typed list for `[]string{...}`, and `let byName: Map[Text, Int[]] = {};` for
+  `make(map[string][]int)`, which after `let` was "empty index `[]`".
+- Go's `for _, x := range xs`, `for k, v := range m` and `for i := range xs` are told the loop with the program's
+  names, over a map's keys when the map is known. `append(...)` is told the list with `+`, a map's element `get(m, k,
+  []) + [n]` (the plain form stops on a missing key), and a record literal `new` with its fields named. `sort.Slice`
+  with a closure, "expected ')'", is told the stable sorts by the fields it compares, the tie's first, or a key field
+  for a computed key; `sort.Ints(xs)` is told `xs = sorted(xs);`.
+- Go's `fmt.Printf` is told Aether's `printf` with its own arguments, and `fmt.Println("a:", b)` `println("a: ", b)`,
+  the spaces Go puts between values written into the texts. `strings.Split(line, ":")`, `float64(x)` (told
+  `float(...)`) and `return float64(total) / ...` are told `split(line, ":")` and `real(...)`.
+- C++: a grid declared `std::vector<std::vector<int>>`, rows written `{1, 2, 3}` inside a list of lists, `cout` with
+  `setw` (`x:4`; `left` padded on the right by hand) and `count` or `size()` in it, `std::stringstream`, `std::swap`,
+  `std::replace` and `replace(s.begin(), ...)`, `count(s.begin(), s.end(), c)`, `std::accumulate`, `text.substr(start,
+  i - start)`, a `for` with two tests and a pair's `.first` read on a record are told in Aether's words; a sort lambda
+  over a pair names both keys as the record's fields, and `sorted_by` given a field the record lacks names the ones it
+  has.
+- `loop i in 0..3 && i < length(items)` is told `loop i in 0..min(3, length(items))`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-11`.
+
 ## 2026-12-06-11
 
 The front end, on `1.11-dev`; not a release. Messages from walks of two more C++ programs, a parser of `item:qty:price`

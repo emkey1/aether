@@ -1,0 +1,8 @@
+fn transpose(m: Int[][]) -> Int[][] {
+    let t: Int[][] = [std::vector<int>(length(m)); length(m[0])];
+    ret t;
+}
+
+fn main() -> Void {
+    fx { println(length(transpose([[1, 2, 3], [4, 5, 6]]))); }
+}

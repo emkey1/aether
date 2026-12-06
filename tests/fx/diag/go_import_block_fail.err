@@ -1,0 +1,2 @@
+leave out lines 1 to 6, the `import ( ... )` block
+!use "module_name"

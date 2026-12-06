@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let s: Text = "6,2,3";
+    std::replace(s.begin(), s.end(), ',', ';');
+    fx { println(s); }
+}

@@ -490,6 +490,10 @@ static const AetherNameHint kAetherNameHints[] = {
     { "getline", "Aether has no `getline`: `split(line, \",\")` gives a line's parts as a list, `parts[0]`, "
                  "`parts[1]`, and `length(parts) < 2` finds a line with too few; `read_line()` reads a line of "
                  "stdin." },
+    /* C++'s `accumulate(temps[k], 0)` given the list itself (a model
+     * tester's round 655: a bare SCOPE-001). */
+    { "accumulate", "Aether has no `accumulate`: a list's total is `sum(xs)`, and `real(sum(xs))` gives it as a "
+                    "Real." },
     { "stoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
     { "atoi", "convert with `parse_int(t)`, or `let (n, ok) = try_parse_int(t);` to check it." },
     { "stod", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
@@ -547,6 +551,10 @@ static const AetherNameHint kAetherNameHints[] = {
     { "fmt", "print with `println(...)` inside `fx { ... }`; Aether has no `fmt` package." },
     { "strings", "Aether's text functions are builtins, called by name: `split(s, sep)`, `trim(s)`, "
                  "`contains(s, t)`, `replace(s, a, b)`, `upper(s)`, `index_of(s, t)`." },
+    /* `float64(total)` was told "did you mean 'float(...)'?" (a Go walk,
+     * 2026-12-06) */
+    { "float64", "write `real(x)`: Aether's Real is Go's float64, and `real(n)` makes an Int one." },
+    { "float32", "write `real(x)`: Aether's Real is the one float type, and `real(n)` makes an Int one." },
     { "strconv", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
     { "end", "a call has no named values; `print` adds no new line and `println` adds one." },
     { "sep", "a call has no named values; put the separator between the values, or use `join(xs, \", \")`." },
@@ -1426,6 +1434,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
                      "a record is a `type`: declare `type T { %.50s: ...; }` and write `new T { %.50s: ... }`; "
                      "a map's keys are Text, `{\"%.50s\": ...}`, with quotes.", ident, ident, ident);
         return keyHint;
+    }
+    /* `strings.Split(line, ":")`: the call in Aether's words (a Go walk,
+     * 2026-12-06) */
+    if ((hint = aetherGoPackageHint(ident)) != NULL) {
+        return hint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {
         return hint;

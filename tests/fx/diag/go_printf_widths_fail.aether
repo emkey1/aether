@@ -1,0 +1,7 @@
+type Student { Name: Text; Scores: Int[]; }
+fn average(xs: Int[]) -> Real { ret real(sum(xs)) / real(length(xs)); }
+fn main() -> Int {
+	let s = new Student { Name: "a", Scores: [1] };
+	fmt.Printf("%-6s %5.1f\n", s.Name, average(s.Scores))
+	ret 0;
+}

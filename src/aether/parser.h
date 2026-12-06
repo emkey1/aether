@@ -12,6 +12,10 @@ AST *parseAetherAst(const char *source);
 
 void aetherSetStrictMode(int enable);
 const char *aetherGetLastSource(void);
+/* Go's `fmt.Println(...)` on a line, and `strings.Split(...)` and the
+ * like, in Aether's words (a Go walk, 2026-12-06). */
+bool aetherGoPrintLineHint(const char *src, int line, char *hint, size_t n);
+const char *aetherGoPackageHint(const char *pkg);
 void aetherClearLastSource(void);
 
 /* --- Parser side-registries for AST-based semantic checks -------------------

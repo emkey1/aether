@@ -1,0 +1,1 @@
+`fx { printf("%-6s %5.1f\n", s.Name, average(s.Scores)); }`

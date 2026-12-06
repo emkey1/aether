@@ -1,0 +1,8 @@
+type Student struct {
+	Name   string
+	Scores []int
+}
+
+fn main() -> Int {
+	ret 0;
+}

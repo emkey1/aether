@@ -1,0 +1,7 @@
+fn main() -> Int {
+	let byName: Map[Text, Int[]] = {};
+	let parts: Text[] = ["a", "12"];
+	let n = 3;
+	byName[parts[0]] = append(byName[parts[0]], n)
+	ret 0;
+}

@@ -3316,10 +3316,15 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
 
     if (!isAetherKeyword(&p->current, "in")) {
         /* `for i, x := range xs` (Go) or `for x of xs`: no hint (a model
-         * tester's Go series, checked ahead of round 455). */
+         * tester's Go series, checked ahead of round 455). The program's
+         * own names, and a map's keys (a Go walk, 2026-12-06). */
+        char goRange[400];
+        bool goR = p->current.start && aetherGoRangeHint(p->lexer.source, p->current.start, nameBuf, (int)nlen,
+                                                         goRange, sizeof(goRange));
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected 'in' in loop range.",
-                p->current.type == REA_TOKEN_COMMA
+                goR ? goRange
+                : p->current.type == REA_TOKEN_COMMA
                     ? "a loop has one variable: `loop x in xs { ... }`, or for positions `loop i in 0..length(xs) "
                       "{ let x = xs[i]; ... }`; there is no `:=` or `range`."
                     : "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range.");
@@ -3581,9 +3586,51 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
         char colonHint[160];
         snprintf(colonHint, sizeof(colonHint),
                  "a loop body is written in braces, not after ':': `loop %s in 0..n { ... }`.", nameBuf);
+        /* `loop i in 0..3 && i < length(items) {`, C's two tests copied into
+         * a range: no hint (a C++ walk, 2026-12-06). The smaller bound. */
+        char andHint[240] = "";
+        if ((p->current.type == REA_TOKEN_AND_AND || p->current.type == REA_TOKEN_AND ||
+             isAetherKeyword(&p->current, "and")) && p->current.start && p->lexer.source) {
+            const char *ls = p->current.start;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            const char *dots = NULL;
+            for (const char *q = ls; q + 1 < p->current.start; q++)
+                if (q[0] == '.' && q[1] == '.') dots = q;
+            const char *a0 = dots ? dots + 2 : NULL, *a1 = p->current.start;
+            while (a0 && *a0 == ' ') a0++;
+            while (a0 && a1 > a0 && a1[-1] == ' ') a1--;
+            const char *b0 = p->current.start + p->current.length;
+            while (*b0 == ' ') b0++;
+            size_t nl = strlen(nameBuf);
+            if (a0 && a1 > a0 && a1 - a0 < 60 && strncmp(b0, nameBuf, nl) == 0 && !(isalnum((unsigned char)b0[nl]) ||
+                                                                                     b0[nl] == '_')) {
+                b0 += nl;
+                while (*b0 == ' ') b0++;
+                bool le = b0[0] == '<' && b0[1] == '=';
+                if (b0[0] == '<') {
+                    b0 += le ? 2 : 1;
+                    while (*b0 == ' ') b0++;
+                    const char *b1 = b0;
+                    while (*b1 && *b1 != '{' && *b1 != '\n') b1++;
+                    while (b1 > b0 && b1[-1] == ' ') b1--;
+                    /* the low bound, after ` in ` */
+                    const char *l0 = NULL;
+                    for (const char *q = ls; q + 4 <= dots; q++)
+                        if (strncmp(q, " in ", 4) == 0) l0 = q + 4;
+                    while (l0 && *l0 == ' ') l0++;
+                    const char *l1 = dots;
+                    while (l0 && l1 > l0 && l1[-1] == ' ') l1--;
+                    if (l0 && l1 > l0 && l1 - l0 < 40 && b1 > b0 && b1 - b0 < 60)
+                        snprintf(andHint, sizeof(andHint), "a range has one upper bound, so two tests are the smaller "
+                                 "of the two: `loop %s in %.*s..min(%.*s, %.*s%s) { ... }`.", nameBuf, (int)(l1 - l0),
+                                 l0, (int)(a1 - a0), a0, (int)(b1 - b0), b0, le ? " + 1" : "");
+                }
+            }
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser",
                 "expected '{' to open loop body.",
-                isAetherKeyword(&p->current, "by") ? "the step is written `step`: `0..n step 2`."
+                andHint[0] ? andHint
+                : isAetherKeyword(&p->current, "by") ? "the step is written `step`: `0..n step 2`."
                 : p->current.type == REA_TOKEN_COLON ? colonHint : NULL);
         p->hadError = true;
         if (step) freeAST(step);

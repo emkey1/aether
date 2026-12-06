@@ -1,0 +1,5 @@
+fn average(xs: Int[]) -> Real {
+	let total = sum(xs);
+	return float64(total) / float64(len(xs))
+}
+fn main() -> Int { ret 0; }

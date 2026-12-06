@@ -4634,6 +4634,50 @@ static void aetherCheckBuiltinArity(const AST *node,
         aetherDeferArity(node, canonical, display, line);
         return;
     }
+    /* `swap(a, b)`: the engine's `swap` writes through VAR parameters, which
+     * an Aether call never passes (an argument is a copy), so every call
+     * stopped at run time with the uncoded "Arguments to Swap must be
+     * variables (VAR parameters)." (a C++ walk, 2026-12-06). A program's own
+     * `fn swap` returned above, and a module's waits for the modules. */
+    if (strcasecmp(canonical, "swap") == 0) {
+        static PSCAL_THREAD_LOCAL char swapHint[300];
+        snprintf(swapHint, sizeof(swapHint), "swap through a temporary: `let t = a; a = b; b = t;`.");
+        const char *src = aetherGetLastSource();
+        for (int l = 1; src && l < line && *src; src++)
+            if (*src == '\n') l++;
+        const char *at = NULL;
+        for (const char *q = src; q && *q && *q != '\n'; q++) {
+            if (strncmp(q, "swap(", 5) == 0 && (q == src || !(isalnum((unsigned char)q[-1]) || q[-1] == '_' ||
+                                                              q[-1] == '.'))) { at = q; break; }
+        }
+        if (at && node->child_count == 2) {
+            const char *a0 = at + 5, *comma = NULL, *e = a0;
+            int d = 0;
+            for (; *e && *e != '\n'; e++) {
+                if (*e == '"') break;
+                if (*e == '(' || *e == '[') d++;
+                else if (*e == ']') d--;
+                else if (*e == ')') { if (d == 0) break; d--; }
+                else if (*e == ',' && d == 0) { if (comma) break; comma = e; }
+            }
+            if (*e == ')' && comma) {
+                const char *x0 = a0, *x1 = comma, *y0 = comma + 1, *y1 = e;
+                while (*x0 == ' ') x0++;
+                while (x1 > x0 && x1[-1] == ' ') x1--;
+                while (*y0 == ' ') y0++;
+                while (y1 > y0 && y1[-1] == ' ') y1--;
+                int xl = (int)(x1 - x0), yl = (int)(y1 - y0);
+                if (xl > 0 && yl > 0 && xl < 50 && yl < 50)
+                    snprintf(swapHint, sizeof(swapHint), "swap through a temporary: `let t = %.*s; %.*s = %.*s; %.*s "
+                             "= t;`.", xl, x0, xl, x0, yl, y0, yl, y0);
+            }
+        }
+        g_aetherNextErrorHint = swapHint;
+        reportAetherErrorCoded("PARAM-001", "builtin", line,
+                               "`swap(a, b)` cannot change its arguments: an argument is a copy, so the "
+                               "caller's values stay where they are.");
+        return;
+    }
     len = strlen(canonical);
     for (i = 0; i < sizeof(kAetherBuiltinArity) / sizeof(kAetherBuiltinArity[0]); ++i) {
         const AetherBuiltinArity *entry = &kAetherBuiltinArity[i];
@@ -4766,7 +4810,7 @@ static void aetherCheckCallNode(const AST *node,
                                 const char *canonical,
                                 int fxDepth,
                                 const char *pureFnName) {
-    char detail[448];
+    char detail[1024];
     const char *display;
     int isEffectful;
     int line;
@@ -4900,8 +4944,16 @@ static void aetherCheckCallNode(const AST *node,
                      "`print` ends no line, so a line is `println`");
         else
             snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { %.40s(...); }`", display);
+        /* the line's own call (a Go walk, 2026-12-06) */
+        char goLine[600] = "";
+        if (goPrint) {
+            char gh[560];
+            if (aetherGoPrintLineHint(aetherGetLastSource(), line, gh, sizeof(gh)))
+                snprintf(goLine, sizeof(goLine), "\nhint: %s", gh);
+        }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
-                 goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
+                 goLine[0] ? goLine
+                 : goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
                              "the values as separate arguments; it puts no space between them, so write the "
                              "spaces into the text: `println(\"best: \", name, \" avg: \", avg)`."
                  : goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "

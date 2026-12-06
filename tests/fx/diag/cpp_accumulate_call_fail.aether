@@ -1,0 +1,7 @@
+// C++'s `accumulate(xs, 0)` called as a function: a bare SCOPE-001 (a
+// model tester's round 655).
+fn main() -> Void {
+    let xs: Int[] = [10, 14, 12];
+    let avg: Real = real(accumulate(xs, 0)) / length(xs);
+    fx { println(avg); }
+}

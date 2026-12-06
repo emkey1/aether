@@ -1,0 +1,4 @@
+fn main() -> Int {
+	lines := []string{"ann:90", "bob:80"}
+	ret 0;
+}

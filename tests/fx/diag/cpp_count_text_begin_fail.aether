@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let s: Text = "6;2;3";
+    fx { println(s, " has ", count(s.begin(), s.end(), ";"), " semicolons"); }
+}

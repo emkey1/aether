@@ -1,0 +1,9 @@
+// `sorted_by` given a field the record does not have names the ones it
+// has (a C++ walk, 2026-12-06).
+type Entry { key: Text; value: Int; }
+
+fn main() -> Void {
+    let items: Entry[] = [new Entry { key: "cat", value: 2 }, new Entry { key: "the", value: 4 }];
+    items = sorted_by(items, "first");
+    fx { println(items[0].key); }
+}

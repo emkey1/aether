@@ -1,0 +1,5 @@
+fn main() -> Int {
+	let parts: Text[] = ["a", "12"];
+	n, err := strconv.Atoi(parts[1])
+	ret n;
+}

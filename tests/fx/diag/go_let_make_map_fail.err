@@ -1,0 +1,4 @@
+`make` is not Aether syntax.
+a map starts empty, `let byName: Map[Text, Int[]] = {};`
+!empty index
+!not in scope

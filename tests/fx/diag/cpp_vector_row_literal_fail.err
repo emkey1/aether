@@ -1,0 +1,3 @@
+[SYN-001]
+a row is a list too, `[0; length(m)]`
+!a map is written in braces

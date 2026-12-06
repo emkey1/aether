@@ -1,0 +1,1 @@
+`loop name in keys(byName) { let scores = byName[name]; ... }`

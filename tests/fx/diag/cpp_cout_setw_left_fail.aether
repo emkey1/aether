@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let name: Text = "ann";
+    let n: Int = 7;
+    cout << left << setw(8) << name << n << endl;
+}

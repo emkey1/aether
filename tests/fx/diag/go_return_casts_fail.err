@@ -1,0 +1,1 @@
+`ret real(total) / real(length(xs));`

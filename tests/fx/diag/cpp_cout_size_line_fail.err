@@ -1,0 +1,3 @@
+[SYN-001]
+println("words: ", length(words), ", distinct: ", length(freq));
+!has no method

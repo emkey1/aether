@@ -1,0 +1,3 @@
+[SCOPE-001]
+`text[start..i]`
+!start + i

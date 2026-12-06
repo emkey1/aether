@@ -1,0 +1,11 @@
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+fn main() -> Int {
+	fx { println("hi"); }
+	ret 0;
+}

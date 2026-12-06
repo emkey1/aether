@@ -1,0 +1,8 @@
+type Student { Name: Text; Scores: Int[]; }
+fn main() -> Int {
+	let students: Student[] = [];
+	let name = "a";
+	let scores: Int[] = [1];
+	students = append(students, Student{Name: name, Scores: scores})
+	ret 0;
+}

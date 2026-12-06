@@ -1,0 +1,1 @@
+`let (n, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` where Go tests `err != nil`

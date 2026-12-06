@@ -1,0 +1,8 @@
+// C's loop with two tests, `i < 3 && i < n`: the smaller bound (a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let items: Text[] = ["a", "b"];
+    for (int i = 0; i < 3 && i < (int)items.size(); i++) {
+        fx { println(items[i]); }
+    }
+}

@@ -1,1 +1,1 @@
-a loop has one variable: `loop x in xs { ... }`
+a loop has one variable: for positions, `loop i in 0..length(xs) { let x = xs[i]; ... }`

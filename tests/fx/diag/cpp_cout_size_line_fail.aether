@@ -1,0 +1,7 @@
+// A `cout` line with `.size()` calls: the `cout` hint, not one method
+// error a round (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let words: Text[] = ["a", "b", "a"];
+    let freq: Map[Text, Int] = {"a": 2, "b": 1};
+    cout << "words: " << words.size() << ", distinct: " << freq.size() << endl;
+}

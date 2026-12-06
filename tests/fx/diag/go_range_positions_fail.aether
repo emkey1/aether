@@ -1,0 +1,7 @@
+fn main() -> Int {
+	let xs: Int[] = [4, 5];
+	for i, x := range xs {
+		fx { println(i, x); }
+	}
+	ret 0;
+}

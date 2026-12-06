@@ -1,0 +1,7 @@
+fn main() -> Int {
+	let byName: Map[Text, Int[]] = {};
+	for name, scores := range byName {
+		fx { println(name, length(scores)); }
+	}
+	ret 0;
+}

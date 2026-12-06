@@ -1,0 +1,3 @@
+`sort.Slice` is not Aether syntax.
+`avgs = sorted_by_desc(sorted_by(avgs, "name"), "score");`
+!expected

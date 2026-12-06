@@ -1,0 +1,2 @@
+give the record a field `sort_key`, set to `average(x.Scores)`
+`students = sorted_by_desc(students, "sort_key");`

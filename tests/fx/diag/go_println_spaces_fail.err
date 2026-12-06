@@ -1,1 +1,2 @@
-it puts no space between them, so write the spaces into the text: `println("best: ", name, " avg: ", avg)`
+`fx { println("best: ", name, " avg: ", avg); }`
+the spaces are in the texts

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let s: Text = "6;2;3";
+    std::cout << s << " has " << std::count(s.begin(), s.end(), ';') << " semicolons" << std::endl;
+}

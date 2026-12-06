@@ -1,0 +1,3 @@
+[SCOPE-001]
+items = sorted_by(items, "key"); items = sorted_by_desc(items, "value");
+!"first"

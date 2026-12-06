@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let a: Int = 6;
+    let b: Int = 1;
+    std::cout << std::setw(4) << a << std::setw(4) << b << std::endl;
+}

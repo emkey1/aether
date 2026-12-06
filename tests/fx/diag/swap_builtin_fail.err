@@ -1,0 +1,3 @@
+[PARAM-001]
+let t = m[0][0]; m[0][0] = m[1][2]; m[1][2] = t;
+!VAR parameters

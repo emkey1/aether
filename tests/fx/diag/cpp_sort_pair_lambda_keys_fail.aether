@@ -1,0 +1,12 @@
+// C++'s two-key sort over pairs made records: `.first` was left "first"
+// in the hint, FIELD-002 once mended (a C++ walk, 2026-12-06).
+type Entry { key: Text; value: Int; }
+
+fn main() -> Void {
+    let items: Entry[] = [new Entry { key: "cat", value: 2 }, new Entry { key: "the", value: 4 }];
+    sort(items.begin(), items.end(), [](const pair<string,int>& a, const pair<string,int>& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    fx { println(items[0].key); }
+}

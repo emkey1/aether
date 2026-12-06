@@ -1,0 +1,5 @@
+fn main() -> Int {
+	let line = "a:1";
+	let parts = strings.Split(line, ":");
+	ret 0;
+}

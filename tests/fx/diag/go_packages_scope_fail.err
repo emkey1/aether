@@ -1,2 +1,2 @@
 identifier 'strings' not in scope
-`split(s, sep)`
+`split("a:b", ":")`

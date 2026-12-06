@@ -1,0 +1,8 @@
+fn swap(a: Int, b: Int) -> (Int, Int) {
+    ret (b, a);
+}
+
+fn main() -> Void {
+    let (x, y) = swap(1, 2);
+    fx { println(x, " ", y); }
+}

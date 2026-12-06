@@ -1,0 +1,7 @@
+// C's two tests copied into a range (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let items: Text[] = ["a", "b"];
+    loop i in 0..3 && i < length(items) {
+        fx { println(items[i]); }
+    }
+}

@@ -1,0 +1,12 @@
+type Entry { name: Text; score: Int; }
+fn main() -> Int {
+	let avgs: Entry[] = [];
+	sort.Slice(avgs, func(i, j int) bool {
+		if avgs[i].score != avgs[j].score {
+			return avgs[i].score > avgs[j].score
+		}
+		return avgs[i].name < avgs[j].name
+	})
+	fx { println(length(avgs)); }
+	ret 0;
+}

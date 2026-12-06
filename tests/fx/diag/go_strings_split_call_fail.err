@@ -1,0 +1,1 @@
+`strings.Split(line, ":")` is `split(line, ":")`

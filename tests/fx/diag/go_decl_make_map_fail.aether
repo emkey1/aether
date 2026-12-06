@@ -1,0 +1,4 @@
+fn main() -> Int {
+	byName := make(map[string][]int)
+	ret 0;
+}

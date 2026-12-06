@@ -1,0 +1,1 @@
+a record is `type Student { Name: Text; Scores: Int[]; }`

@@ -1,0 +1,5 @@
+use "util";
+
+fn main() -> Void {
+    fx { println(swap(1, 2)); }
+}

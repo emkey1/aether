@@ -1,0 +1,50 @@
+
+type Entry { name: Text; score: Int; }
+
+fn splitPair(x: Text) -> (Text, Int, Bool) {
+	let parts = split(x, ":");
+	if len(parts) != 2 {
+		ret ("", 0, false);
+	}
+	let (n, ok) = try_parse_int(parts[1]);
+	if !ok {
+		ret ("", 0, false);
+	}
+	ret (parts[0], n, true);
+}
+
+fn main() -> Void {
+	let lines: Text[] = ["ann:12", "bob:7", "ann:8", "cy:x", "bob:4", "dee:15", "cy:3", "ann:x"];
+	let scores: Map[Text, Int[]] = {};
+	let skipped = 0;
+	loop x in lines {
+		let (name, n, ok) = splitPair(x);
+		if !ok {
+			skipped += 1;
+			continue
+		}
+		scores[name] = get(scores, name, []) + [n];
+	}
+	let avgs: Entry[] = [];
+	loop k in keys(scores) {
+		let v = scores[k];
+		let sum = 0;
+		loop s in v {
+			sum += s
+		}
+		avgs = avgs + [new Entry { name: k, score: float64To(sumscaled(sum, length(v))) }];
+	}
+	avgs = sorted_by_desc(sorted_by(avgs, "name"), "score");
+	loop e in avgs {
+		fx { printf("%-6s %5.1f\n", e.name, real(e.score)/10.0); }
+	}
+	fx { println("skipped ", skipped); }
+}
+
+fn sumscaled(sum: Int, count: Int) -> Int {
+	ret sum * 10 / count;
+}
+
+fn float64To(f: Int) -> Int {
+	ret f;
+}

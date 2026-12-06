@@ -180,6 +180,11 @@ bool aetherCheckRemovedBuiltin(AetherParser *p, const char *raw, int line) {
     if (!hint || aetherAstIsTopLevelUserFunction(raw) || aetherIsNestedFnName(p, raw)) return false;
     char detail[160];
     snprintf(detail, sizeof(detail), "identifier '%.64s' not in scope.", raw);
+    /* Go's `xs = append(xs, v)`, with the line's own names (a Go walk,
+     * 2026-12-06) */
+    char goHint[480];
+    if (strcmp(raw, "append") == 0 && aetherGoAppendHint(p->lexer.source, line, goHint, sizeof(goHint)))
+        hint = goHint;
     reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
     p->hadError = true;
     return true;
@@ -198,6 +203,34 @@ void aetherRecordFieldSlot(AetherParser *p, const char *typeName, const char *fi
 static bool aetherSortKeyTypeName(const char *t) {
     return t && (strcmp(t, "Int") == 0 || strcmp(t, "Real") == 0 || strcmp(t, "Text") == 0 ||
                  strcmp(t, "Float") == 0 || strcmp(t, "String") == 0);
+}
+
+/* The hint for a sort key the record does not have: its Int, Real and Text
+ * fields by name, `key` or `value` (a C++ walk, 2026-12-06: it said "name one
+ * of the type's Int, Real or Text fields" and named none). */
+static const char *aetherSortableFieldsHint(AetherParser *p, const char *typeName, char *out, size_t n) {
+    const char *generic = "name one of the type's Int, Real or Text fields";
+    AST *rec = typeName ? lookupType(typeName) : NULL;
+    if (!rec || rec->type != AST_RECORD_TYPE || !p->fieldTypes) return generic;
+    char names[6][48];
+    int nn = 0;
+    for (int i = 0; i < rec->child_count && nn < 6; i++) {
+        AST *decl = rec->children[i];
+        if (!decl || decl->type != AST_VAR_DECL || decl->child_count < 1 || !decl->children[0] ||
+            !decl->children[0]->token || !decl->children[0]->token->value) continue;
+        const char *fname = decl->children[0]->token->value;
+        if (strncmp(fname, "__", 2) == 0 || strlen(fname) > 40) continue;
+        char key[160];
+        snprintf(key, sizeof(key), "%.64s.%s", typeName, fname);
+        if (!aetherSortKeyTypeName(bindingTableGet(p->fieldTypes, key, strlen(key)))) continue;
+        snprintf(names[nn++], sizeof(names[0]), "%s", fname);
+    }
+    if (nn == 0) return generic;
+    size_t used = (size_t)snprintf(out, n, "name a field of `%.64s` that holds an Int, Real or Text: ", typeName);
+    for (int i = 0; i < nn && used < n; i++)
+        used += (size_t)snprintf(out + used, n - used, "%s`\"%s\"`", i == 0 ? "" : i == nn - 1 ? " or " : ", ",
+                                 names[i]);
+    return out;
 }
 
 static void reportSortedByField(AetherParser *p, int line, const char *detail, const char *hint) {
@@ -373,7 +406,8 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
             free(arrType);
             return false;
         }
-        reportSortedByField(p, line, detail, "name one of the type's Int, Real or Text fields");
+        char fhint[320];
+        reportSortedByField(p, line, detail, aetherSortableFieldsHint(p, arrType, fhint, sizeof(fhint)));
         free(arrType);
         return false;
     }

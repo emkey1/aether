@@ -1,0 +1,9 @@
+// `text.substr(start, i - start)`: the slice ends at `i` (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let text: Text = "the cat";
+    let start: Int = 4;
+    let i: Int = 7;
+    let word: Text = text.substr(start, i - start);
+    fx { println(word); }
+}

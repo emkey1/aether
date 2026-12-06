@@ -1,0 +1,7 @@
+type Student { Name: Text; Scores: Int[]; }
+fn average(xs: Int[]) -> Real { ret real(sum(xs)) / real(length(xs)); }
+fn main() -> Int {
+	let students: Student[] = [];
+	sort.Slice(students, func(i, j int) bool { return average(students[i].Scores) > average(students[j].Scores) })
+	ret 0;
+}

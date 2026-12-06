@@ -1117,6 +1117,17 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                               bool isCall, bool knownCallable, const char *callFormHint,
                               int line) {
     if (!aetherIsBuiltinValueTypeName(recvType) || !method) return false;
+    /* `cout << "words: " << words.size() << ...;`: the line's `cout` hint,
+     * which writes every `.size()` as `length(...)`, not one method a round
+     * (a C++ walk, 2026-12-06) */
+    if (isCall && p->lexer.source) {
+        char cdetail[200], chint[400];
+        if (aetherCoutLineHint(p->lexer.source, line, cdetail, sizeof(cdetail), chint, sizeof(chint))) {
+            reportAetherAstErrorWithCode(line, "SYN-001", cdetail, chint);
+            p->hadError = true;
+            return true;
+        }
+    }
     /* `t.parse::<i32>()` reaches here as a field read; the `::<` reporter
      * names it whole. */
     if (!isCall && strcmp(method, "parse") == 0) return false;
@@ -2069,6 +2080,52 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 hint = beBuf;
             }
         }
+        /* `replace(s.begin(), s.end(), ',', ';');` and `count(s.begin(),
+         * s.end(), ';')` were "only a `type` declares methods" (a C++ walk,
+         * 2026-12-06): `s = replace(s, ",", ";");` and `count(s, ";")` */
+        static const char *const kTextAlgo[] = {"replace(", "count("};
+        for (int k = 0; k < 2 && hint != beBuf; k++) {
+            const char *w = kTextAlgo[k];
+            size_t wl = strlen(w);
+            for (const char *r = strstr(s, w); r && (!nl || r < nl) && hint != beBuf; r = strstr(r + 1, w)) {
+                if (r > s && (isalnum((unsigned char)r[-1]) || r[-1] == '_' || r[-1] == '.')) continue;
+                const char *x0 = r + wl;
+                while (*x0 == ' ') x0++;
+                const char *x1 = x0;
+                while (isalnum((unsigned char)*x1) || *x1 == '_') x1++;
+                int xl = (int)(x1 - x0);
+                if (xl <= 0 || xl >= 40 || strncmp(x1, ".begin()", 8) != 0) continue;
+                const char *e = r + wl;
+                int d = 0;
+                for (; *e && (!nl || e < nl); e++) {
+                    if (*e == '"' || *e == '\'') {
+                        char qc = *e;
+                        for (e++; *e && *e != qc && *e != '\n'; e++) if (*e == '\\' && e[1]) e++;
+                        if (*e != qc) break;
+                        continue;
+                    }
+                    if (*e == '(' || *e == '[') d++;
+                    else if (*e == ']') d--;
+                    else if (*e == ')') { if (d == 0) break; d--; }
+                }
+                if (*e != ')' || e - r >= 180) continue;
+                char call[200];
+                snprintf(call, sizeof(call), "%.*s", (int)(e + 1 - r), r);
+                aetherCppAlgoCalls(call, sizeof(call)); /* ',' as ",", and count's iterators */
+                if (k == 0) {
+                    /* replace(X.begin(), X.end(), a, b) */
+                    char pat[100];
+                    snprintf(pat, sizeof(pat), "replace(%.*s.begin(), %.*s.end(), ", xl, x0, xl, x0);
+                    if (strncmp(call, pat, strlen(pat)) != 0) continue;
+                    snprintf(beBuf, sizeof(beBuf), "write `%.*s = replace(%.*s, %s;`: `replace` gives a new Text", xl,
+                             x0, xl, x0, call + strlen(pat));
+                } else {
+                    if (strstr(call, ".begin()")) continue;
+                    snprintf(beBuf, sizeof(beBuf), "write `%s`: `count` takes the Text itself", call);
+                }
+                hint = beBuf;
+            }
+        }
     }
     if (aetherTypeNameIsArray(recvType) && (strcmp(method, "begin") == 0 || strcmp(method, "end") == 0)) {
         const char *s = p->lexer.source;
@@ -2192,15 +2249,19 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                         }
                     }
                     if (many) field[0] = field2[0] = '\0';
-                    /* `.second` and `.first` of a pair turned record */
+                    /* `.second` and `.first` of a pair turned record, in
+                     * both keys (a C++ walk, 2026-12-06: the second key was
+                     * left `"first"`, FIELD-002 once mended) */
                     size_t rl = strlen(recvType);
-                    if (field[0] && rl > 2 && p->fieldTypes) {
+                    for (int fk = 0; fk < 2; fk++) {
+                        char *fld = fk ? field2 : field;
+                        if (!fld[0] || rl <= 2 || !p->fieldTypes) continue;
                         char key[128];
-                        snprintf(key, sizeof(key), "%.*s.%s", (int)(rl - 2), recvType, field);
+                        snprintf(key, sizeof(key), "%.*s.%s", (int)(rl - 2), recvType, fld);
                         if (!bindingTableGet(p->fieldTypes, key, strlen(key))) {
-                            const char *alt = strcmp(field, "second") == 0 ? "value" : strcmp(field, "first") == 0 ? "key" : NULL;
+                            const char *alt = strcmp(fld, "second") == 0 ? "value" : strcmp(fld, "first") == 0 ? "key" : NULL;
                             snprintf(key, sizeof(key), "%.*s.%s", (int)(rl - 2), recvType, alt ? alt : "");
-                            if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(field, sizeof(field), "%s", alt);
+                            if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(fld, 40, "%s", alt);
                         }
                     }
                     if (fnKey[0] && !field[0] && !many) {

@@ -1,0 +1,9 @@
+fn rowText(row: Int[]) -> Text {
+    std::stringstream ss;
+    loop x in row { ss = ss + x; }
+    ret ss;
+}
+
+fn main() -> Void {
+    fx { println(rowText([1, 2])); }
+}

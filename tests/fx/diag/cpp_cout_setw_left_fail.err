@@ -1,0 +1,3 @@
+[SYN-001]
+pads on the right
+repeat(" ", 8 - length(t))

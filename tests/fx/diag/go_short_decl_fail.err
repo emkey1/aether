@@ -1,2 +1,2 @@
 `:=` is not Aether syntax.
-declare with `let`: `let x = ...;`
+declare with `let`: `let x = 3;`

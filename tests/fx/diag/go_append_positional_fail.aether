@@ -1,0 +1,6 @@
+type Entry { name: Text; score: Int; }
+fn main() -> Int {
+	let avgs: Entry[] = [];
+	avgs = append(avgs, Entry{"ann", len("ab")})
+	ret 0;
+}

@@ -1,0 +1,3 @@
+[SCOPE-001]
+write `count(s, ";")`
+!only a `type`

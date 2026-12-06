@@ -1,0 +1,4 @@
+fn main() -> Int {
+	total := 0
+	ret total;
+}

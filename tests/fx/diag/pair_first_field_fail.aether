@@ -1,0 +1,8 @@
+// C++'s `.first` on a pair made a record of two fields (a C++ walk,
+// 2026-12-06).
+type Entry { key: Text; value: Int; }
+
+fn main() -> Void {
+    let e = new Entry { key: "the", value: 4 };
+    fx { println(e.first, " ", e.value); }
+}

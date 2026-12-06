@@ -1,0 +1,3 @@
+[SCOPE-001]
+s = replace(s, ",", ";");
+!only a `type`

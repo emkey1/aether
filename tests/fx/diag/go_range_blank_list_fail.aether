@@ -1,0 +1,7 @@
+fn main() -> Int {
+	let lines: Text[] = ["a", "b"];
+	for _, line := range lines {
+		fx { println(line); }
+	}
+	ret 0;
+}

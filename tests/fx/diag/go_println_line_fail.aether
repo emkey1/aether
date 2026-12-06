@@ -1,0 +1,5 @@
+fn main() -> Int {
+	let bad = 1;
+	fmt.Println("bad lines:", bad)
+	ret 0;
+}

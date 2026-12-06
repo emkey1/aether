@@ -1,1 +1,1 @@
-Aether has no `fmt` package: write `println(...)`
+Aether has no `fmt` package: `fx { println("x"); }`
