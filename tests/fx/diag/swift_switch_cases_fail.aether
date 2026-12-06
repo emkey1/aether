@@ -1,0 +1,13 @@
+// Swift's `switch s {` over literal cases: the `if` chain in the program's own
+// words, `if s == "circle" { ... } else if s == "square" { ... }` (a Swift walk
+// ahead of round 616).
+fn describe(s: Text) -> Text {
+    switch s {
+    case "circle": return "round"
+    case "square": return "boxy"
+    default: return "?"
+    }
+}
+fn main() -> Void {
+    fx { println(describe("circle")); }
+}

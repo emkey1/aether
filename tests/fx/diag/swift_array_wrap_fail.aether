@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 616: `Array(reversed(grid))`, from Swift's `Array(grid.reversed())`.
+fn main() -> Void {
+    let grid: Int[] = [1, 2];
+    let rev = Array(reversed(grid))
+    fx { println(length(rev)); }
+}

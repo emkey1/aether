@@ -1,0 +1,3 @@
+[SYN-001]
+loop over the positions: `loop i in 0..length(items) { let it = items[i]; ... }`
+!e.name

@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-3
+
+The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 613 to
+617) through a fourth Swift program, and the rest of the series' file.
+
+- `avgs.append(StudentAvg(name: name, avg: avg))` was told `avgs = avgs + [StudentAvg(name: name, avg: avg)];`, which
+  kept the Swift initializer; it is told `new StudentAvg { name: name, avg: avg }`.
+- `switch s {` over literal cases is told the `if` chain in the program's own words, `if s == "circle" { ... } else if
+  s == "square" { ... } else { ... }`.
+- `Array(repeating: 0, count: 5)` is told `[0; 5]`; the `var` hint copied the call. `Array(...)` around a list is
+  told that a list is used as it is.
+- `items.filter { $0.qty > 0 }.map { $0.name }`, `items.map { $0.name.uppercased() }` and `items.reduce(0) { $0 +
+  $1.qty }` were a bare "write a `loop`"; they are told the loop in the line's own words, the list typed by the
+  record's field. `xs.reduce(0) { $0 + $1 }` is told `sum(xs)`.
+- `items.contains(where: { $0.name == "nut" })` was told `contains(items, where: { ... })`; it is told the test in a
+  loop.
+- `for (i, it) in items.enumerated()` over records was told the record's fields; it is told the positions.
+- `grid[0] ?? -1` was told `get(grid, 0, -1)`, a map read; it is told `if length(grid) > 0 { grid[0] } else { -1 }`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-2`.
+
 ## 2026-12-06-2
 
 The front end, on `1.11-dev`; not a release. Messages from a model tester's Swift series (rounds 610 to 612) and a walk

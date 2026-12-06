@@ -1,0 +1,11 @@
+// Swift's `avgs.append(StudentAvg(name: name, avg: avg))`: the list's own
+// record type called with labels is an initializer, told as a new record; the
+// hint carried the call, which failed next (a walk ahead of round 614).
+type StudentAvg { name: Text; avg: Real; }
+fn main() -> Void {
+    let avgs: StudentAvg[] = [];
+    let name: Text = "ann";
+    let avg: Real = 80.0;
+    avgs.append(StudentAvg(name: name, avg: avg))
+    fx { println(length(avgs)); }
+}

@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 616: `grid[0] ?? -1`, from Swift's `grid.first ?? -1`: a list's value
+// with a default; `get` reads maps.
+fn main() -> Void {
+    let grid: Int[] = [];
+    fx { println(grid[0] ?? -1); }
+}

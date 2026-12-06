@@ -1,0 +1,2 @@
+[SCOPE-001]
+append with `avgs = avgs + [new StudentAvg { name: name, avg: avg }];`

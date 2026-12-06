@@ -272,6 +272,58 @@ static bool aetherTemplateIsExpr(const char *nm) {
     return false;
 }
 
+/* Swift's `items.filter { $0.qty > 0 }.map { $0.name }` and `items.map {
+ * $0.name }`, named by a `let`: the list built in a loop, typed by the
+ * record's field (a Swift walk ahead of round 616; the hint was a bare "write
+ * a `loop`"). `body` is the first closure's body with `$0` as `x`, `after` the
+ * text after its `}`. */
+static bool aetherSwiftMapFieldHint(AetherParser *p, const char *method, const char *recvType, const char *rv,
+                                    const char *name, const char *body, const char *after, char *buf,
+                                    size_t n) {
+    const char *field = NULL, *cond = NULL;
+    if (strcmp(method, "map") == 0) {
+        if (*after == '.' || strncmp(body, "x.", 2) != 0) return false;
+        field = body + 2;
+    } else if (strcmp(method, "filter") == 0 && strncmp(after, ".map", 4) == 0) {
+        const char *b = after + 4;
+        while (*b == ' ') b++;
+        if (*b != '{') return false;
+        b++;
+        while (*b == ' ') b++;
+        if (strncmp(b, "$0.", 3) != 0) return false;
+        field = b + 3;
+        cond = body;
+    } else {
+        return false;
+    }
+    int fl = 0;
+    while (isalnum((unsigned char)field[fl]) || field[fl] == '_') fl++;
+    if (fl == 0 || fl >= 40) return false;
+    const char *rest = field + fl;
+    /* `$0.name.uppercased()`: `upper(x.name)` */
+    const char *wrap = NULL;
+    if (!cond && strcmp(rest, ".uppercased()") == 0) { wrap = "upper"; rest += 13; }
+    else if (!cond && strcmp(rest, ".lowercased()") == 0) { wrap = "lower"; rest += 13; }
+    while (*rest == ' ') rest++;
+    if (cond ? (*rest != '}' || rest[1] == '.') : *rest != '\0') return false;
+    size_t rl = strlen(recvType);
+    if (rl < 3 || strcmp(recvType + rl - 2, "[]") != 0 || !p || !p->fieldTypes) return false;
+    char key[128];
+    snprintf(key, sizeof(key), "%.*s.%.*s", (int)(rl - 2), recvType, fl, field);
+    const char *ft = bindingTableGet(p->fieldTypes, key, strlen(key));
+    if (!ft || !*ft || strlen(ft) > 40 || (wrap && strcmp(ft, "Text") != 0)) return false;
+    if (wrap)
+        snprintf(buf, n, "there are no closures: build the list in a loop, `let %s: Text[] = []; loop x in %s { %s = "
+                 "%s + [%s(x.%.*s)]; }`", name, rv, name, name, wrap, fl, field);
+    else if (cond)
+        snprintf(buf, n, "there are no closures: build the list in a loop, `let %s: %s[] = []; loop x in %s { if %s "
+                 "{ %s = %s + [x.%.*s]; } }`", name, ft, rv, cond, name, name, fl, field);
+    else
+        snprintf(buf, n, "there are no closures: build the list in a loop, `let %s: %s[] = []; loop x in %s { %s = "
+                 "%s + [x.%.*s]; }`", name, ft, rv, name, name, fl, field);
+    return true;
+}
+
 /* `\(short.count)`, `${xs.size}`, `${s.length}`: the value in Aether's words,
  * `length(short)`; the hint passed `short.count` on, which fails next (a
  * Swift walk ahead of round 613). Rewrites `nm` in place. */
@@ -1161,10 +1213,31 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             const char *rv = g_builtinMethodRecv[0] ? g_builtinMethodRecv : NULL;
             if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 60) rv = written;
             if (ok && rv && *e == ')' && e > a && e - a < 90) {
+                /* `StudentAvg(name: name, avg: avg)` for the list's own record
+                 * type is a Swift initializer: `new StudentAvg { name: name,
+                 * avg: avg }`; the hint carried the call, which fails next (a
+                 * walk ahead of round 614). */
+                char val[160];
+                snprintf(val, sizeof(val), "%.*s", (int)(e - a), a);
+                size_t rl = strlen(recvType);
+                size_t tl = 0;
+                while (isalnum((unsigned char)val[tl]) || val[tl] == '_') tl++;
+                if (!list && rl > 2 && tl == rl - 2 && strncmp(val, recvType, tl) == 0 && val[tl] == '(' &&
+                    val[strlen(val) - 1] == ')') {
+                    const char *in = val + tl + 1;
+                    while (*in == ' ') in++;
+                    const char *lab = in;
+                    while (isalnum((unsigned char)*lab) || *lab == '_') lab++;
+                    if (lab > in && *lab == ':') {
+                        char rec[160];
+                        snprintf(rec, sizeof(rec), "new %.*s { %.*s }", (int)tl, val, (int)(strlen(in) - 1), in);
+                        snprintf(val, sizeof(val), "%s", rec);
+                    }
+                }
                 if (list)
                     snprintf(appBuf, sizeof(appBuf), "append a list with `%s = %s + %.*s;`", rv, rv, (int)(e - a), a);
                 else
-                    snprintf(appBuf, sizeof(appBuf), "append with `%s = %s + [%.*s];`", rv, rv, (int)(e - a), a);
+                    snprintf(appBuf, sizeof(appBuf), "append with `%s = %s + [%s];`", rv, rv, val);
                 hint = appBuf;
             }
             break;
@@ -1359,6 +1432,9 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: count in a loop, `let %s = 0; "
                          "loop x in %s { if %s { %s = %s + 1; } }`", name, rv, body, name, name);
                 hint = swChainBuf;
+            } else if (strcmp(name, "n") != 0 && aetherSwiftMapFieldHint(p, method, recvType, rv, name, body, after,
+                                                                         swChainBuf, sizeof(swChainBuf))) {
+                hint = swChainBuf;
             } else if (strcmp(method, "filter") == 0 && *after != '.' && strcmp(name, "n") != 0) {
                 /* `let short = words.filter { $0.count <= 4 }`: a new list */
                 snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: build the list in a loop, `let %s: "
@@ -1366,6 +1442,69 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 hint = swChainBuf;
             }
             break;
+        }
+    }
+    /* Swift's `let total = items.reduce(0) { $0 + $1.qty }` (and `reduce(0, {
+     * ... })`): the add-up loop (a Swift walk ahead of round 616; the hint
+     * was a bare "write a `loop`"). */
+    if (g_builtinMethodRecv[0] && aetherTypeNameIsArray(recvType) && strcmp(method, "reduce") == 0) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *ls = s;
+        const char *at = s ? strstr(s, ".reduce(") : NULL;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        if (at && (!nl || at < nl)) {
+            const char *i0 = at + 8, *i1 = i0;
+            while (*i1 && *i1 != ')' && *i1 != ',' && *i1 != '\n' && *i1 != '{') i1++;
+            const char *b = i1;
+            bool inner = *b == ',';
+            if (*b == ')' || *b == ',') b++;
+            while (*b == ' ') b++;
+            const char *b0 = *b == '{' ? b + 1 : NULL, *b1 = b0;
+            while (b1 && *b1 && *b1 != '}' && *b1 != '\n') b1++;
+            const char *tail = b1 && *b1 == '}' ? b1 + 1 : NULL;
+            while (tail && *tail == ' ') tail++;
+            if (tail && inner) tail = *tail == ')' ? tail + 1 : NULL;
+            while (tail && *tail == ' ') tail++;
+            int il = (int)(i1 - i0);
+            while (il > 0 && i0[il - 1] == ' ') il--;
+            if (b0 && tail && (*tail == '\0' || *tail == '\n' || *tail == ';') && il > 0 && il < 20) {
+                while (*b0 == ' ') b0++;
+                const char *be = b1;
+                while (be > b0 && be[-1] == ' ') be--;
+                char add[64] = "";
+                if (be - b0 == 7 && strncmp(b0, "$0 + $1", 7) == 0)
+                    snprintf(add, sizeof(add), "x");
+                else if (be - b0 > 8 && be - b0 < 48 && strncmp(b0, "$0 + $1.", 8) == 0) {
+                    bool ident = true;
+                    for (const char *q = b0 + 8; q < be; q++)
+                        if (!isalnum((unsigned char)*q) && *q != '_') ident = false;
+                    if (ident) snprintf(add, sizeof(add), "x.%.*s", (int)(be - b0 - 8), b0 + 8);
+                }
+                const char *nm0 = ls;
+                while (*nm0 == ' ' || *nm0 == '\t') nm0++;
+                char name[40] = "total";
+                if (strncmp(nm0, "let ", 4) == 0 || strncmp(nm0, "var ", 4) == 0) {
+                    const char *n0 = nm0 + 4, *n1 = n0;
+                    while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+                    const char *eq = n1;
+                    while (*eq == ' ') eq++;
+                    if (n1 > n0 && n1 - n0 < 30 && *eq == '=') snprintf(name, sizeof(name), "%.*s", (int)(n1 - n0), n0);
+                }
+                char written[96];
+                const char *rv = g_builtinMethodRecv;
+                if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 40) rv = written;
+                if (strcmp(add, "x") == 0 && il == 1 && *i0 == '0' &&
+                    (strcmp(recvType, "Int[]") == 0 || strcmp(recvType, "Real[]") == 0)) {
+                    snprintf(swChainBuf, sizeof(swChainBuf), "write `sum(%s)`", rv);
+                    hint = swChainBuf;
+                } else if (add[0]) {
+                    snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: add up in a loop, `let %s = %.*s; "
+                             "loop x in %s { %s = %s + %s; }`", name, il, i0, rv, name, name, add);
+                    hint = swChainBuf;
+                }
+            }
         }
     }
     if (!hint && isCall && callFormHint) hint = callFormHint;
@@ -1397,6 +1536,39 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') break; continue; }
                 if (*e == '(') depth++;
                 else if (*e == ')') { if (depth == 0) break; depth--; }
+            }
+            /* Swift's `items.contains(where: { $0.name == "nut" })`: a
+             * closure, which the hint copied into `contains(...)` (a Swift
+             * walk ahead of round 616). The test in a loop, `$0` as `x`. */
+            const char *wh = a;
+            while (*wh == ' ') wh++;
+            if (*e == ')' && strncmp(wh, "where:", 6) == 0) {
+                const char *b0 = wh + 6;
+                while (*b0 == ' ') b0++;
+                const char *b1 = e;
+                while (b1 > b0 && b1[-1] == ' ') b1--;
+                if (*b0 == '{' && b1 > b0 + 1 && b1[-1] == '}') {
+                    b0++;
+                    b1--;
+                    while (*b0 == ' ') b0++;
+                    while (b1 > b0 && b1[-1] == ' ') b1--;
+                    char cond[120];
+                    size_t cu = 0;
+                    bool okc = b1 > b0 && b1 - b0 < 90;
+                    for (const char *q = b0; okc && q < b1 && cu + 2 < sizeof(cond); ) {
+                        if (q[0] == '$' && q[1] == '0') { cond[cu++] = 'x'; q += 2; }
+                        else if (q[0] == '$') okc = false;
+                        else cond[cu++] = *q++;
+                    }
+                    cond[cu] = '\0';
+                    const char *r = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "xs";
+                    if (okc) {
+                        snprintf(askBuf, sizeof(askBuf), "there are no closures: test in a loop, `let found = false; "
+                                 "loop x in %s { if %s { found = true; } }`", r, cond);
+                        hint = askBuf;
+                    }
+                }
+                break;
             }
             if (*e == ')' && e > a && e - a < 60) {
                 const char *r = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "xs";

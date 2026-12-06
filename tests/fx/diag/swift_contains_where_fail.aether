@@ -1,0 +1,9 @@
+// A Swift walk ahead of round 616: `items.contains(where: { ... })` is told the test in a loop; the hint
+// copied the closure into `contains(...)`.
+type Item { name: Text; qty: Int; }
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "nut", qty: 0 }];
+    if items.contains(where: { $0.name == "nut" }) {
+        fx { println("has nut"); }
+    }
+}

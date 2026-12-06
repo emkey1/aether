@@ -1,0 +1,9 @@
+// A Swift walk ahead of round 616: `for (i, it) in items.enumerated()` over records is a position and
+// a value, not the record's fields.
+type Item { name: Text; qty: Int; }
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "nut", qty: 0 }];
+    for (i, it) in items.enumerated() {
+        fx { println(i, it.name); }
+    }
+}

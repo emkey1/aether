@@ -8485,6 +8485,22 @@ On the dev build 2026-12-06-1 (d02d470). Line 12's `guard` made `if !(parts.coun
 
 On the dev build 2026-12-06-1 (d02d470). Line 12's `parts.count` made `length(parts)` as round 613's hint wrote it. **The pasted answer is not the build's:** the message line is right (SYN-001 "'guard' is not Aether syntax." on line 13), but the pasted hint, "write the opposite test, `if !(ok) { ... }`, and bind the value before it: `let (n, ok) = parse_int(parts[2]);`", names a `parse_int` the build does not have; the tool's binary in its sandbox gives "Aether has no optionals to unwrap: check the number with `let (n, ok) = try_parse_int(parts[2]);`, then `if !ok { skipped += 1; continue; }`." The nineteenth pasted answer in fifty-five rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614). No finding.
 
+## The same tester's six hundred and fifteenth round — 2026-12-06
+
+On the dev build 2026-12-06-1 (d02d470), after round 614's correction. **The reply cannot be checked:** it gives neither the tool's answer nor the source it sent, only the fix it would make next (line 15's `scores[parts[0], default: []].append(n)` made `scores[parts[0]] = get(scores, parts[0], []) + [n];`) and its notes. That fix is the one the build's hint writes for that line once line 13 is mended as round 614's real hint says, so the reply is consistent with the build, but nothing in it was taken from a call's result. No finding. T'Ra's tool moved to 2026-12-06-2 (033e2a1) after this round.
+
+## The same tester's six hundred and sixteenth round — 2026-12-06
+
+The first round on the dev build 2026-12-06-2 (033e2a1). **The reply cannot be checked**, the second in a row: it gives the build line and the fix it would make next (line 14's `default:` index made `scores[parts[0]] = get(scores, parts[0], []) + [n];`), and neither the tool's answer nor the source. No finding.
+
+## The same tester's six hundred and seventeenth round — 2026-12-06
+
+On the dev build 2026-12-06-2 (033e2a1), the reply cut to the answer, the build line and the source. Line 15's `default:` index made `scores[parts[0]] = get(scores, parts[0], []) + [n];`, and line 13's `guard let` made `let (n, ok) = try_parse_int(parts[2]);` and `if !ok { skipped += 1; continue; }` as the real hint of round 614 wrote them. **The pasted answer is the build's but for its line number:** SYN-001 "'var' is not Aether syntax." with hint "a variable is `let avgs: StudentAvg[] = [];`; a `let` can be changed later." word for word, on line 16 where the build, given the pasted source, says line 17; the source sent may have had one line fewer than the one pasted, so it is not counted with the answers the build did not give. No finding. Walked ahead the same day through a fourth Swift program, on the work build: `switch s` over literal cases is told the `if` chain in its own words; `Array(repeating: 0, count: 5)` is told `[0; 5]` (the `var` hint had copied the call); `items.filter { ... }.map { $0.name }`, `items.map { $0.name.uppercased() }` and `items.reduce(0) { $0 + $1.qty }` are told the loop in the line's own words (they were a bare "write a `loop`"); `items.contains(where: { ... })` was told `contains(items, where: { ... })` and is told the test in a loop; `for (i, it) in items.enumerated()` over records was told the record's fields and is told the positions; `Array(...)` is named; `grid[0] ?? -1` was told `get(grid, 0, -1)`, a map read, and is told the `if length(grid) > 0` expression; and `avgs.append(StudentAvg(name: name, avg: avg))` is told `new StudentAvg { ... }`.
+
+## The same tester's six hundred and eighteenth round — 2026-12-06
+
+On the dev build 2026-12-06-2 (033e2a1). Line 17's `var avgs: [StudentAvg] = []` made `let avgs: StudentAvg[] = [];` as the hint wrote it. **The pasted answer is the build's**, line number included (checked in the tool's sandbox with its binary): SYN-001 "a loop has one variable." on line 18, hint "loop over the keys: `loop name in scores { let list = scores[name]; ... }`." No finding.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

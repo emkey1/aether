@@ -3499,6 +3499,11 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
     else if (!recv0 && ac == 2 && AE_M("String") && strncmp(o, "repeating", 9) == 0)
         snprintf(buf, n, "Aether has no named values in a call: write `repeat(%.*s, %.*s)`.",
                  al[0], av[0], al[1], av[1]);
+    /* `Array(repeating: 0, count: 5)`: n copies of a value are `[0; 5]` (a
+     * Swift walk ahead of round 616). */
+    else if (!recv0 && ac == 2 && AE_M("Array") && strncmp(o, "repeating", 9) == 0)
+        snprintf(buf, n, "Aether has no `Array(...)`: %.*s copies of a value are `[%.*s; %.*s]`.",
+                 al[1], av[1], al[0], av[0], al[1], av[1]);
     else
         return false;
 #undef AE_M
@@ -6891,6 +6896,18 @@ static const char *aetherCoalesceHint(const char *q, const char *src, char *buf,
     while (dl < 40 && d[dl] && d[dl] != ';' && d[dl] != ')' && d[dl] != ',' && d[dl] != '\n' && d[dl] != '}') dl++;
     while (dl > 0 && (d[dl - 1] == ' ' || d[dl - 1] == '\t')) dl--;
     if (dl == 0 || dl >= 40) return generic;
+    /* `grid[0] ?? -1`, from Swift's `grid.first ?? -1`: a position is a
+     * list's, and `get` reads maps (a Swift walk ahead of round 616). */
+    int il = (int)(end - 1 - open - 1);
+    bool digits = il > 0 && il < 10;
+    for (int k = 0; digits && k < il; k++)
+        if (!isdigit((unsigned char)open[1 + k])) digits = false;
+    if (digits) {
+        snprintf(buf, n, "a list's value with a default is `if length(%.*s) > %.*s { %.*s[%.*s] } else { %.*s }`; "
+                 "a map read with a default is `get(m, key, default)`.", (int)(open - name), name, il, open + 1,
+                 (int)(open - name), name, il, open + 1, dl, d);
+        return buf;
+    }
     snprintf(buf, n, "a map read with a default is `get(%.*s, %.*s, %.*s)`; for a record test `p != nil`.",
              (int)(open - name), name, (int)(end - 1 - open - 1), open + 1, dl, d);
     return buf;
@@ -8955,6 +8972,34 @@ static void aetherKotlinValue(const char *v, int vl, char *out, size_t n, char *
         snprintf(out, n, "{}");
         return;
     }
+    /* Swift's `Array(repeating: 0, count: 5)`: `[0; 5]`, an Int list for a
+     * whole number (a Swift walk ahead of round 616). */
+    if (vl > 25 && strncmp(v, "Array(repeating:", 16) == 0 && v[vl - 1] == ')') {
+        const char *a = v + 16;
+        while (*a == ' ') a++;
+        const char *c = strstr(a, ", count:");
+        if (c && c < v + vl) {
+            const char *b = c + 8;
+            while (*b == ' ') b++;
+            int al = (int)(c - a), bl = (int)(v + vl - 1 - b);
+            bool simple = al > 0 && al < 40 && bl > 0 && bl < 40;
+            for (int k = 0; simple && k < al; k++)
+                if (a[k] == ',' || a[k] == '(' || a[k] == '[') simple = false;
+            if (simple) {
+                snprintf(out, n, "[%.*s; %.*s]", al, a, bl, b);
+                bool num = true, dot = false;
+                for (int k = 0; k < al; k++) {
+                    if (a[k] == '.') dot = true;
+                    else if (!isdigit((unsigned char)a[k]) && !(k == 0 && a[k] == '-')) num = false;
+                }
+                if (num) snprintf(ty, tn, "%s", dot ? "Real[]" : "Int[]");
+                else if (a[0] == '"') snprintf(ty, tn, "Text[]");
+                else if ((al == 4 && strncmp(a, "true", 4) == 0) || (al == 5 && strncmp(a, "false", 5) == 0))
+                    snprintf(ty, tn, "Bool[]");
+                return;
+            }
+        }
+    }
     /* C#'s `new List<string> { "a", "b" }`, `new string[] { ... }` and
      * `new Dictionary<string, double>()`: the `var` hint wrote them back as
      * they were, cut mid-word (a walk-ahead of a model tester's C# habits). */
@@ -10046,11 +10091,19 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
              * the fields in order (a walk-ahead of a model tester's Kotlin
              * habits); "loop over the positions" read `c` as an element. */
             char recHint[320];
+            /* Swift's `items.enumerated()` and Kotlin's `withIndex()`: a
+             * position and a value, not a record's fields (a Swift walk
+             * ahead of round 616). */
+            const char *dot = walked ? walked + strlen(coll) : NULL;
+            bool indexed = dot && *dot == '.' &&
+                           (strncmp(dot, ".enumerated()", 13) == 0 || strncmp(dot, ".withIndex()", 12) == 0 ||
+                            strncmp(dot, ".iter().enumerate()", 19) == 0 ||
+                            strncmp(dot, ".enumerate()", 12) == 0);
             if (zipA[0] && zipB[0])
                 snprintf(hint, sizeof(hint), "Aether has no zip: loop over the positions, `loop i in 0..min(length(%s), "
                          "length(%s)) { let %.*s = %s[i]; let %s = %s[i]; ... }`.", zipA, zipB, nameLen, name, zipA,
                          second, zipB);
-            else if (collType && aetherTypeNameIsArray(collType) &&
+            else if (!indexed && collType && aetherTypeNameIsArray(collType) &&
                 aetherRecordLoopHint(collType, xs, name, nameLen, second, recHint, sizeof(recHint)))
                 snprintf(hint, sizeof(hint), "%s", recHint);
             else
@@ -12943,6 +12996,58 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (okf && closed && nf > 0) {
                         snprintf(hint, sizeof(hint), "records are `type %.*s { %s}`; there is no struct keyword, and "
                                  "a field is its name and type alone.", (int)(n1 - n0), n0, fields);
+                        useHint = hint;
+                    }
+                }
+                /* `switch s {` with `case "circle": ...` below it (Swift, and C,
+                 * Java and JS's `switch (s)`): the `if` chain in the program's
+                 * own words, when the cases are literal values (a Swift walk
+                 * ahead of round 616). */
+                if (strcmp(fk->word, "switch") == 0 && p->current.start) {
+                    const char *s0 = p->current.start + p->current.length;
+                    while (*s0 == ' ' || *s0 == '\t') s0++;
+                    const char *s1 = s0;
+                    while (*s1 && *s1 != '\n' && *s1 != '{') s1++;
+                    const char *se = s1;
+                    while (se > s0 && se[-1] == ' ') se--;
+                    if (se - s0 > 2 && *s0 == '(' && se[-1] == ')') { s0++; se--; }
+                    char cv[2][48];
+                    int nc = 0;
+                    const char *q = *s1 == '{' ? s1 : NULL;
+                    for (int ln = 0; q && ln < 16 && nc < 2; ln++) {
+                        q = strchr(q, '\n');
+                        if (!q) break;
+                        q++;
+                        const char *t = q;
+                        while (*t == ' ' || *t == '\t') t++;
+                        if (strncmp(t, "default", 7) == 0 || *t == '}') break;
+                        if (strncmp(t, "case ", 5) != 0) continue;
+                        t += 5;
+                        while (*t == ' ') t++;
+                        const char *w = t;
+                        if (*w == '"') {
+                            for (w++; *w && *w != '"' && *w != '\n'; w++)
+                                if (*w == '\\' && w[1]) w++;
+                            if (*w != '"') break;
+                            w++;
+                        } else {
+                            if (*w == '-') w++;
+                            while (isdigit((unsigned char)*w)) w++;
+                            if (w == t || (w == t + 1 && *t == '-')) break;
+                        }
+                        const char *after = w;
+                        while (*after == ' ') after++;
+                        if (*after != ':' || w - t >= 40) break;
+                        snprintf(cv[nc++], sizeof(cv[0]), "%.*s", (int)(w - t), t);
+                    }
+                    int sl = (int)(se - s0);
+                    if (sl > 0 && sl < 40 && nc == 2) {
+                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %.*s == %s "
+                                 "{ ... } else if %.*s == %s { ... } else { ... }`.", sl, s0, cv[0], sl, s0, cv[1]);
+                        useHint = hint;
+                    } else if (sl > 0 && sl < 40 && nc == 1) {
+                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %.*s == %s "
+                                 "{ ... } else { ... }`.", sl, s0, cv[0]);
                         useHint = hint;
                     }
                 }

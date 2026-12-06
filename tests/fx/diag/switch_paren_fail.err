@@ -1,3 +1,3 @@
 'switch' is not Aether syntax
-there is no match or switch statement
+there is no switch statement: write an `if` chain, `if n == 1 { ... } else { ... }`
 !missing operator

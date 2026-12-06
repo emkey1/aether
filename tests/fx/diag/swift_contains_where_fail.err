@@ -1,0 +1,3 @@
+[SCOPE-001]
+`let found = false; loop x in items { if x.name == "nut" { found = true; } }`
+!contains(items, where:

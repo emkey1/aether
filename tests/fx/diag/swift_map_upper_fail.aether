@@ -1,0 +1,7 @@
+// A Swift walk ahead of round 616: `items.map { $0.name.uppercased() }` is told the loop with `upper`.
+type Item { name: Text; qty: Int; }
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "bolt", qty: 4 }];
+    let names = items.map { $0.name.uppercased() }
+    fx { println(length(names)); }
+}

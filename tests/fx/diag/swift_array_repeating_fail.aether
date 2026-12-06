@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 616: `var grid = Array(repeating: 0, count: 5)` is told
+// `[0; 5]`; the `var` hint copied the Swift call.
+fn main() -> Void {
+    var grid = Array(repeating: 0, count: 5)
+    fx { println(length(grid)); }
+}

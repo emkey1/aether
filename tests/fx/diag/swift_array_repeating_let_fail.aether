@@ -1,0 +1,5 @@
+// A Swift walk ahead of round 616: `Array(repeating: 0, count: 5)` is n copies of a value, `[0; 5]`.
+fn main() -> Void {
+    let grid: Int[] = Array(repeating: 0, count: 5);
+    fx { println(length(grid)); }
+}

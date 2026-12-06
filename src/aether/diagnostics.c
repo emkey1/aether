@@ -486,6 +486,10 @@ static const AetherNameHint kAetherNameHints[] = {
      * ahead of round 611). */
     { "zip", "Aether has no zip: loop over the positions, `loop i in 0..min(length(a), length(b)) { let x = a[i]; "
              "let y = b[i]; ... }`." },
+    /* Swift's `Array(grid.reversed())` and `Array(repeating: 0, count: n)` (a
+     * Swift walk ahead of round 616). */
+    { "Array", "Aether has no `Array(...)`: a list is used as it is, `reversed(xs)`, and n copies of a value are "
+               "`[0; n]`." },
     /* Ruby's `next if c` (a walk-ahead of a model tester's habits, Ruby's). */
     { "next", "go on to the loop's next turn with `continue;`: `next if c` is `if c { continue; }`." },
     /* Rust's Option and Result values (a model tester's Rust series, checked

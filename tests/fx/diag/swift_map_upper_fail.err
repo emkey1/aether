@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let names: Text[] = []; loop x in items { names = names + [upper(x.name)]; }`

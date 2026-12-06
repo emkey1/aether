@@ -1,0 +1,2 @@
+[SYN-001]
+`if length(grid) > 0 { grid[0] } else { -1 }`

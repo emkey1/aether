@@ -1,0 +1,7 @@
+// A Swift walk ahead of round 616: `items.reduce(0) { $0 + $1.qty }` is told the add-up loop.
+type Item { name: Text; qty: Int; }
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "nut", qty: 3 }];
+    let total = items.reduce(0) { $0 + $1.qty }
+    fx { println(total); }
+}

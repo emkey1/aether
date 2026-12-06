@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let inStock: Text[] = []; loop x in items { if x.qty > 0 { inStock = inStock + [x.name]; } }`

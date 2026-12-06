@@ -1,0 +1,8 @@
+// A Swift walk ahead of round 616: `items.filter { ... }.map { $0.name }` is told the loop that builds the
+// list, typed by the record's field; it was a bare "write a `loop`".
+type Item { name: Text; qty: Int; }
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "bolt", qty: 4 }, new Item { name: "nut", qty: 0 }];
+    let inStock = items.filter { $0.qty > 0 }.map { $0.name }
+    fx { println(length(inStock)); }
+}
