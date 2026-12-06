@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-06-2*
+*Guide version: 2026-12-06-3*
 
 Everything needed to write correct Aether in one shot.
 
@@ -1015,10 +1015,9 @@ The compiler prints a stable code in brackets; apply its fix.
 - **[DIV-002]** `x // 2` → `//` starts a comment; integer division is `x div 2`.
 - **[ENTRY-001]** top-level statements (a top-level `let`/`const` is fine) beside
   `fn main`, or a `main` with parameters → put them in `fn main() -> Void`.
-- **[FUNC-001]** a function used as a value, or a `fn` nested two deep or in a
-  method → rule 11.
-- **[PAR-001]** the same record or array in more than one `par` branch → give each branch
-  its own and combine afterwards.
+- **[FUNC-001]** a function used as a value, or a `fn` nested two deep, in a
+  method or in a `mod`'s function → rule 11.
+- **[PAR-001]** the same record or array in more than one `par` branch → rule 12.
 - **[PAR-002]** a non-call statement inside `par` → wrap the work in a `fn`.
 
 If the program *compiles* but the output is wrong, no code is printed:

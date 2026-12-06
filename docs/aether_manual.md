@@ -856,8 +856,10 @@ fn main() -> Void {
 42 7
 ```
 
-Nesting goes one level deep, and only inside free functions (not methods). A
-nested function is not a value either: it cannot be stored, passed or
+Nesting goes one level deep, and only inside free functions: not in methods,
+and not in the functions of a `mod` block, where a helper goes beside the
+function instead (private to the module unless it says `export`). A nested
+function is not a value either: it cannot be stored, passed or
 returned.
 
 ### Tuples

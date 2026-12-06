@@ -401,7 +401,7 @@ functions, and is visible in the block that declares it, after its declaration.
 An assignment, an element write or an append changes the enclosing variable,
 and a later read sees the new value; each activation of the enclosing function
 has its own variables. It is not a value (`FUNC-001`). A `fn` inside a nested
-function or inside a method is `FUNC-001`. `@pure`, `@pre` and `@post` may
+function, inside a method or inside a `mod` block's function is `FUNC-001`. `@pure`, `@pre` and `@post` may
 annotate it (D65); a `@pure` nested function may not assign an enclosing local
 (`ANN-001`). A nested function that assigns an enclosing local, directly or
 through a sibling, may not run in one `par` branch while another branch uses

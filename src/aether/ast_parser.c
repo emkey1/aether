@@ -18395,6 +18395,11 @@ static bool aetherGoRecordBodyHint(const char *open, const char *typeName, char 
  * tester's rounds 667 and 668, 2026-12-06). */
 static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n, const char *what) {
     if (!s || !hint || !what) return;
+    /* The function's own `return` lines first: the last `func` of a file
+     * named no other line, and its `return` cost another round (a model
+     * tester's Go series, round 686). */
+    if (strcmp(what, "func") == 0) aetherMoreReturnsNote(s, line, hint, n, "own");
+    bool own = strcmp(what, "own") == 0;
     bool decl = strcmp(what, ":=") == 0, fns = strcmp(what, "func") == 0, range = strcmp(what, "range") == 0;
     int lines[8], k = 0, ln = line;
     const char *c = strchr(s, '\n');
@@ -18438,6 +18443,8 @@ static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n,
               : fns ? (size_t)snprintf(note, sizeof(note), k == 1 ? " The `func` on line %d" : " The `func`s on lines %d",
                                        lines[0])
               : range ? (size_t)snprintf(note, sizeof(note), k == 1 ? " Line %d" : " Lines %d", lines[0])
+              : own ? (size_t)snprintf(note, sizeof(note), k == 1 ? " Its `return` on line %d" : " Its `return`s on lines %d",
+                                       lines[0])
                     : (size_t)snprintf(note, sizeof(note), k == 1 ? " The `return` on line %d" : " The `return`s on lines %d",
                                        lines[0]);
     for (int i = 1; i < k && nl < sizeof(note); i++)
@@ -18451,6 +18458,8 @@ static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n,
         else if (range)
             snprintf(note + nl, sizeof(note) - nl, k == 1 ? " is a `range` loop too: it is a `loop`."
                                                           : " are `range` loops too: each is a `loop`.");
+        else if (own)
+            snprintf(note + nl, sizeof(note) - nl, " take%s `ret`.", k == 1 ? "s" : "");
         else
             snprintf(note + nl, sizeof(note) - nl, " take%s `ret` too.", k == 1 ? "s" : "");
     }

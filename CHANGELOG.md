@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-18
+
+The front end, on `1.11-dev`; not a release.
+
+- The hint for Go's `func` names the function's own `return` lines ("Its `return` on line 55 takes `ret`."), before
+  the file's other `func` lines. The last `func` of a file named no other line, and its `return` cost a model another
+  round.
+- The full guide (stamp `2026-12-06-4`) names a `fn` inside a `mod` block's function in its never-generate list and its
+  FUNC-001 repair rule, as its Nested functions rule has since `2026-12-06-3`; the medium guide (`2026-12-06-3`) names
+  it in its repair rule.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-17`.
+
 ## 2026-12-06-17
 
 The front end, on `1.11-dev`; not a release.

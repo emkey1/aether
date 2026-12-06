@@ -1,0 +1,13 @@
+// The last `func` of a file named no other line, and its `return` cost a
+// model another round: the hint names the function's own `return` lines (a
+// model tester's Go series, round 686).
+fn main() -> Void {
+    fx { println(scaled(7, 2)); }
+}
+
+func scaled(sum, count int) int {
+	if count == 0 {
+		return 0
+	}
+	return sum * 10 / count
+}

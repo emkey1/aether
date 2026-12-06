@@ -457,6 +457,12 @@
         "date": "2026-12-06",
         "body_sha256": "8e1bc9c120f9e212d08b8b688d3ca75b807a8ee75cea7e4bbff00125bb586be9",
         "o200k": null
+      },
+      {
+        "stamp": "2026-12-06-4",
+        "date": "2026-12-06",
+        "body_sha256": "42952c81f4bfd9703088c34773126e5ad478b2293e5c2bc009fe3554bec6bdab",
+        "o200k": null
       }
     ],
     "docs/aether_for_llms_medium_contexts.md": [
@@ -674,6 +680,12 @@
         "stamp": "2026-12-06-2",
         "date": "2026-12-06",
         "body_sha256": "b29028b866982b143939fd4af826c5a3e3b711debdd38bae643453f56ab197ff",
+        "o200k": null
+      },
+      {
+        "stamp": "2026-12-06-3",
+        "date": "2026-12-06",
+        "body_sha256": "80643aef8ac6d358b87fe8075c157e18065a4489e8567ab0263551b6021d48fd",
         "o200k": null
       }
     ],

@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-06-3*
+*Guide version: 2026-12-06-4*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -196,7 +196,8 @@ when unsure about a type, add it explicitly.
 - a tuple index chained onto a call after another call of the same
   statement: `println(one(), pair().0)` — bind it first,
   `let t = pair(); t.0;` (TUP-001)
-- a `fn` nested two deep or inside a method (FUNC-001)
+- a `fn` nested two deep, inside a method or inside a `mod` block's function
+  (FUNC-001)
 - an implicit `Real` → `Int` narrowing: `let n: Int = 3.7;`, `n = random();`,
   `let n: Int = sqrt(2.0);`. The fractional part is discarded silently — this is
   a `[NARROW-001]` **warning**, so it still compiles. Write `int(...)` when the
@@ -2315,10 +2316,12 @@ does not exist — re-read the message rather than inventing a rule for it.
   `const` is fine) — or there is nothing to run, or `main` takes parameters or
   returns `Text` → move the statements into `fn main() -> Void`.
 - **[FUNC-001]** a function stored, passed or returned as a value, or a `fn`
-  declared inside a nested `fn` or inside a method → call the function by name
-  (to choose between functions, branch with `if` and call each one); declare
-  the helper directly in the enclosing free function's body, or make it
-  another method or a top-level `fn` that takes what it needs as parameters.
+  declared inside a nested `fn`, inside a method or inside a `mod` block's
+  function → call the function by name (to choose between functions, branch
+  with `if` and call each one); declare the helper directly in the enclosing
+  free function's body, or make it another method or a top-level `fn` that
+  takes what it needs as parameters (in a `mod`, a `fn` beside it, private to
+  the module without `export`).
 - **[PAR-001]** the same record or array passed to more than one `par` branch
   (concurrent writes race; a read-only array counts too, and the message calls
   it a record) → give each branch its own record and combine after the block.
