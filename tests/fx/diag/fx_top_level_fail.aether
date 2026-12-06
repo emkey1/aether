@@ -1,0 +1,3 @@
+let xs: Int[] = [1, 2];
+print("count ");
+println(length(xs));

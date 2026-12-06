@@ -1,0 +1,9 @@
+type S {
+    name: Text;
+    avg: Real;
+}
+
+fn main() -> Void {
+    let s = new S { name: "ann", avg: 80.0 };
+    fx { print("\(s.name): \(String(format: "%.1f", s.avg))"); }
+}

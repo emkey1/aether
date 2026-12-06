@@ -1,0 +1,5 @@
+fn main() -> Void {
+  let xs: Int[] = [1, 2, 3];
+  let rest = xs.dropFirst();
+  fx { println(rest); }
+}

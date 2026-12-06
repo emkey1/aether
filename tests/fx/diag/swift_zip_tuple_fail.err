@@ -1,0 +1,2 @@
+[SYN-001]
+`loop i in 0..min(length(nums), length(tags)) { let n = nums[i]; let t = tags[i]; ... }`

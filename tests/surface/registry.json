@@ -375,7 +375,7 @@
    "decided": "D7",
    "status": "holds",
    "note": "W6-05: was an uncoded FIELD-002 record and a file-less L3 codegen line",
-   "hint": "xs = xs + [v];"
+   "hint": "xs = xs + [1];"
   },
   {
    "id": "method_size_count",
@@ -1157,7 +1157,7 @@
    "code": "SCOPE-001",
    "decided": "D56",
    "status": "holds",
-   "hint": "starts_with(s, p)"
+   "hint": "starts_with(s, \"a\")"
   },
   {
    "id": "method_find",

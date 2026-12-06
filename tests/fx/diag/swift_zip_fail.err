@@ -1,0 +1,2 @@
+[SCOPE-001]
+`loop i in 0..min(length(nums), length(tags)) { let x = nums[i]; let y = tags[i]; ... }`

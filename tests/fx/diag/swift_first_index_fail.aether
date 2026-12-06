@@ -1,0 +1,6 @@
+fn main() -> Void {
+  let words: Text[] = ["fig", "kiwi"];
+  if let idx = words.firstIndex(of: "kiwi") {
+    fx { println(idx); }
+  }
+}

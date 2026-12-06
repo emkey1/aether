@@ -1,0 +1,10 @@
+type Pair {
+    name: Text;
+    n: Int;
+}
+
+fn main() -> Void {
+    let ps: Pair[] = [];
+    ps.append(new Pair { name: "a", n: 1 });
+    fx { println(length(ps)); }
+}

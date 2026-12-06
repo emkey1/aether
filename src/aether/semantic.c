@@ -4755,6 +4755,13 @@ static void aetherFreeDeferredPurityCalls(void) {
     g_aether_deferred_purity_cap = 0;
 }
 
+/* True when no function or method holds `node`: a top-level statement. */
+static bool aetherNodeOutsideRoutine(const AST *node) {
+    for (const AST *a = node ? node->parent : NULL; a; a = a->parent)
+        if (a->type == AST_FUNCTION_DECL || a->type == AST_PROCEDURE_DECL) return false;
+    return node != NULL;
+}
+
 static void aetherCheckCallNode(const AST *node,
                                 const char *canonical,
                                 int fxDepth,
@@ -4859,6 +4866,18 @@ static void aetherCheckCallNode(const AST *node,
                                    "`fx { ... }`.");
             reportAetherError("effect", line, detail);
         } else {
+        char topFx[200];
+        /* Swift's `print` ends its line and Aether's does not: a file with no
+         * `println` and no "\n" ran its lines together once the `fx` blocks
+         * were in (a Swift walk ahead of round 613). */
+        const char *src = aetherGetLastSource();
+        bool lineless = src && strcmp(display, "print") == 0 && !strstr(src, "println(") &&
+                        !strstr(src, "writeln(") && !strstr(src, "\\n");
+        if (lineless)
+            snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { println(...); }`; "
+                     "`print` ends no line, so a line is `println`");
+        else
+            snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { %.40s(...); }`", display);
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
                  goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
                              "the values as separate arguments; it puts no space between them, so write the "
@@ -4866,6 +4885,10 @@ static void aetherCheckCallNode(const AST *node,
                  : goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
                            "`fx { ... }`, with the values as separate arguments."
                  : g_fxHintGiven ? ""
+                 : aetherNodeOutsideRoutine(node)
+                               /* a top-level statement has no function around it (a model tester's
+                                * Swift series, walked ahead of round 610) */
+                               ? topFx
                                : "\nhint: put it in an `fx { ... }` block in this function's own body: "
                                  "an `fx` block around a call of this function does not count");
         if (!goPrint) g_fxHintGiven = 1;

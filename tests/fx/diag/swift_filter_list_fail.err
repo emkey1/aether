@@ -1,0 +1,2 @@
+[SCOPE-001]
+build the list in a loop, `let long: Text[] = []; loop x in words { if length(x) > 3 { long = long + [x]; } }`

@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let xs: Int[] = [1];
+    let ys: Int[] = [2, 3];
+    xs.append(contentsOf: ys);
+    fx { println(length(xs)); }
+}

@@ -1,0 +1,3 @@
+[SCOPE-001]
+Aether's type is `Real`: a number becomes a Real with `real(n)`.
+!did you mean `double`

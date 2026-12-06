@@ -8465,6 +8465,26 @@ On the dev build 2026-12-05-32, the build line given first, the tool's answer pa
 
 On the dev build 2026-12-05-32, the build line given first, the tool's answer pasted first, after round 608's real hint was sent back. Line 7's `let rows = [...]` given `: Text[]`. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "'var' is not Aether syntax." on line 8, hint "a variable is `let scores: Map[Text, Int[]] = {};`; a `let` can be changed later." No finding.
 
+## The same tester's six hundred and tenth round — 2026-12-06
+
+On the dev build 2026-12-06-1 (d02d470), the build line given first, the tool's answer pasted first. Line 8's `var scores = [String: [Int]]()` made `let scores: Map[Text, Int[]] = {};` as the hint wrote it. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "'var' is not Aether syntax." on line 9, hint "a variable is `let skipped: Int = 0;`; a `let` can be changed later." No finding. Walked ahead on the next work build, the file runs to its right five averages; on the way `Double(sum)` was told "did you mean `double`?" (it runs, but the guide's word is `real`), `avgs.append(...)` did not carry its value, and the line `print("\(s.name): \(String(format: "%.1f", s.avg))")` stopped with no hint; all three are mended on the work build.
+
+## The same tester's six hundred and eleventh round — 2026-12-06
+
+On the dev build 2026-12-06-1, the build line given first, the tool's answer pasted first. Line 9's `var skipped = 0` made `let skipped: Int = 0;`. **The pasted answer is not the build's:** the paste gives SYN-001 "'guard' is not Aether syntax." on line 11, with a hint the compiler has no source for (`if parts.count != 3 { ... }` and `let (n, ok) = parse_int(parts[2])`); the tool's binary in its sandbox gives SCOPE-001 "Text has no method 'components'." on line 11, hint "write `split(row, \",\")`." The eighteenth pasted answer in fifty-two rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611). No finding.
+
+## The same tester's six hundred and twelfth round — 2026-12-06
+
+On the dev build 2026-12-06-1 (d02d470), after round 611's correction. Line 11's `row.components(separatedBy: ",")` made `split(row, ",")` as the real hint wrote it. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "'guard' is not Aether syntax." on line 12, hint "write the opposite test, `if !(parts.count == 3) { skipped += 1; continue; }`." **Finding:** the hint copied Swift's `parts.count`, which the next round would fail on, and turned the test over with `!(...)`. On the work build a `guard` test is told in Aether's words with one comparison turned over: `if length(parts) != 3 { skipped += 1; continue; }`; `.isEmpty` becomes `length(xs) == 0` (fixture `swift_guard_count_fail`). Walked ahead the same day: `for (x, y) in zip(a, b)` was told to loop over the positions of a list named `zip`; it is told that Aether has no zip, with the loop over both lists' positions (fixtures `swift_zip_fail`, `swift_zip_tuple_fail`).
+
+## The same tester's six hundred and thirteenth round — 2026-12-06
+
+On the dev build 2026-12-06-1 (d02d470). Line 12's `guard` made `if !(parts.count == 3) { skipped += 1; continue; }` as round 612's hint wrote it. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SCOPE-001 "Text[] has no field 'count'." on the same line, hint "write `length(parts)`." No new finding: this is the round that round 612's finding costs, the `count` the hint kept; the next build's hint writes `length(parts)` at once. Walked ahead on the work build, the rest of the file goes `try_parse_int`, the `default:` index, `var`, the map loop, `sum(list)` and `real(n)` cleanly; `avgs.append(StudentAvg(name: name, avg: avg))` was told `avgs = avgs + [StudentAvg(name: name, avg: avg)];`, which keeps the Swift initializer (set aside for the batch after 2026-12-06-2).
+
+## The same tester's six hundred and fourteenth round — 2026-12-06
+
+On the dev build 2026-12-06-1 (d02d470). Line 12's `parts.count` made `length(parts)` as round 613's hint wrote it. **The pasted answer is not the build's:** the message line is right (SYN-001 "'guard' is not Aether syntax." on line 13), but the pasted hint, "write the opposite test, `if !(ok) { ... }`, and bind the value before it: `let (n, ok) = parse_int(parts[2]);`", names a `parse_int` the build does not have; the tool's binary in its sandbox gives "Aether has no optionals to unwrap: check the number with `let (n, ok) = try_parse_int(parts[2]);`, then `if !ok { skipped += 1; continue; }`." The nineteenth pasted answer in fifty-five rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614). No finding.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

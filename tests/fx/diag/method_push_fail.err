@@ -1,4 +1,4 @@
 Int[] has no method 'push'
-xs = xs + [v];
+xs = xs + [4];
 !L3:
 !Runtime

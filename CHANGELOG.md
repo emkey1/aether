@@ -15,6 +15,30 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-2
+
+The front end, on `1.11-dev`; not a release. Messages from a model tester's Swift series (rounds 610 to 612) and a walk
+ahead of it through a third Swift program.
+
+- `guard parts.count == 3 else { ... }` was told `if !(parts.count == 3) { ... }`, which kept Swift's `count`; a
+  `guard` test is told in Aether's words with one comparison turned over, `if length(parts) != 3 { ... }`.
+- `avgs.append(x)`, `.push(x)` and `.add(x)` are told `avgs = avgs + [x];` with the value itself, and
+  `xs.append(contentsOf: ys)` is told `xs = xs + ys;`.
+- `Double(n)` is told that Aether's type is `Real`, `real(n)`; it was "did you mean `double`?".
+- `print("\(s.name): \(String(format: "%.1f", s.avg))")` stopped with no hint; it is told the values as their own
+  arguments, `println(s.name, ": ", format_float(s.avg, 1))`. `\(xs.count)` in a text is told `length(xs)`.
+- At the top of a file, a call that needs an `fx` block is told `fx { print(...); }`, and `println` when nothing in the
+  file ends a line.
+- `words.max(by: { ... })` was told `max_of`, which compares the values themselves; it is told to keep the best in a
+  loop. `.map { $0.price }.reduce(0, +)`, `.filter { ... }.count` and `.filter { ... }` are told the loop that does it.
+- `xs.sort()` as a statement is told `xs = sorted(xs);`; `if let i = xs.firstIndex(of: v)` is told `index_of`;
+  `hasPrefix` and `hasSuffix` are told `starts_with` and `ends_with` with the call's own values; `dropFirst()` is told
+  the slice from 1; a force unwrap keeps a method's parentheses.
+- `for (x, y) in zip(a, b)` was told to loop over the positions of a list named `zip`; `zip` is told that Aether has
+  no zip, with the loop over both lists' positions.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-1`.
+
 ## 2026-12-06-1
 
 The front end, on `1.11-dev`; not a release. Messages from a model tester's Swift series (rounds 603 to 609) and a walk

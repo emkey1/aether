@@ -1,0 +1,2 @@
+[SYN-001]
+write `words[0].uppercased()`

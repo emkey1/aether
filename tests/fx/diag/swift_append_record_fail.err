@@ -1,0 +1,2 @@
+[SCOPE-001]
+append with `ps = ps + [new Pair { name: "a", n: 1 }];`

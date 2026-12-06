@@ -1,0 +1,2 @@
+[SYN-001]
+give the values as their own arguments, `println(s.name, ": ", format_float(s.avg, 1))`.

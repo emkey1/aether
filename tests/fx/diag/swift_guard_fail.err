@@ -1,1 +1,1 @@
-write the opposite test, `if !(length(parts) == 3) { skipped += 1; continue; }`
+write the opposite test, `if length(parts) != 3 { skipped += 1; continue; }`

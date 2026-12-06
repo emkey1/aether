@@ -1,0 +1,11 @@
+// Swift's `guard parts.count == 3 else`: the opposite test in Aether's words,
+// `length(parts) != 3`; `!(parts.count == 3)` kept the `count` that the next
+// round fails on (a model tester's round 612).
+fn main() -> Void {
+    let parts: Text[] = ["ann", "math"];
+    let skipped: Int = 0;
+    loop i in 0..1 {
+        guard parts.count == 3 else { skipped += 1; continue }
+    }
+    fx { println(skipped); }
+}

@@ -1,0 +1,3 @@
+[FX-001]
+put it in an `fx { ... }` block: `fx { print(...); }`
+!in this function's own body

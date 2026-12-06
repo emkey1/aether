@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let total: Int = 7;
+    let avg = Double(total) / 2.0;
+    fx { println(avg); }
+}

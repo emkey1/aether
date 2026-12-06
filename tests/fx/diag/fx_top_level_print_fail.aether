@@ -1,0 +1,7 @@
+// Swift's top-level `print` ends its line and Aether's does not: with no
+// line-ending print and no newline escape in the file, the top-level fx hint
+// names the line-ending print (a Swift walk ahead of round 613; the lines ran
+// together once the fx blocks were in).
+let words: Text[] = ["pear", "fig"];
+print("first: " + words[0])
+print("last: " + words[1])

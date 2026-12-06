@@ -1,0 +1,6 @@
+fn main() -> Void {
+  let w: Text = "banana";
+  if w.hasPrefix("ba") {
+    fx { println("yes"); }
+  }
+}

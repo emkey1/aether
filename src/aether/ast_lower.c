@@ -3096,6 +3096,26 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                          "Aether has no range(): write `loop %s in 0..n { ... }` (n is excluded).",
                          name);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
+            } else if (coll->type == AST_PROCEDURE_CALL && coll->token && coll->token->value &&
+                       strcmp(coll->token->value, "zip") == 0 &&
+                       !aetherAstIsTopLevelUserFunction("zip")) {
+                /* Swift's and Python's zip(a, b): "bind it to a typed `let`"
+                 * would not help either (walked ahead of round 612). */
+                const char *za = "a", *zb = "b";
+                if (coll->child_count == 2 && coll->children[0] && coll->children[1] &&
+                    coll->children[0]->type == AST_VARIABLE && coll->children[0]->token &&
+                    coll->children[1]->type == AST_VARIABLE && coll->children[1]->token &&
+                    strlen(coll->children[0]->token->value) < 40 &&
+                    strlen(coll->children[1]->token->value) < 40) {
+                    za = coll->children[0]->token->value;
+                    zb = coll->children[1]->token->value;
+                }
+                char hint[300];
+                snprintf(detail, sizeof(detail), "identifier 'zip' not in scope.");
+                snprintf(hint, sizeof(hint),
+                         "Aether has no zip: loop over the positions, `loop i in 0..min(length(%s), "
+                         "length(%s)) { let x = %s[i]; let y = %s[i]; ... }`.", za, zb, za, zb);
+                reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
             } else if (coll->type == AST_VARIABLE && collName && !p->forwardScan &&
                        !bindingTableGet(p->bindings, collName, strlen(collName)) &&
                        !aetherAstIsTopLevelUserFunction(collName)) {

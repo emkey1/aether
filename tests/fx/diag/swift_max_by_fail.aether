@@ -1,0 +1,5 @@
+fn main() -> Void {
+  let words: Text[] = ["kiwi", "banana", "fig"];
+  let best = words.max(by: { $0.count < $1.count });
+  fx { println(best); }
+}

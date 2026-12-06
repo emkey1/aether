@@ -1,0 +1,6 @@
+type Item { name: Text; price: Int; }
+fn main() -> Void {
+  let items: Item[] = [new Item { name: "a", price: 3 }, new Item { name: "b", price: 4 }];
+  let total = items.map { $0.price }.reduce(0, +);
+  fx { println(total); }
+}

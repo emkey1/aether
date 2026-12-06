@@ -1,0 +1,7 @@
+fn main() -> Void {
+  let nums: Int[] = [1, 2];
+  let tags: Text[] = ["x", "y"];
+  for (n, t) in zip(nums, tags) {
+    fx { println(n, t); }
+  }
+}

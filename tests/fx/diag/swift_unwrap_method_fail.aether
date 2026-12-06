@@ -1,0 +1,5 @@
+fn main() -> Void {
+  let words: Text[] = ["kiwi"];
+  let up = words[0]!.uppercased();
+  fx { println(up); }
+}

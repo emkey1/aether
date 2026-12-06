@@ -1,0 +1,2 @@
+[FX-001]
+`fx { println(...); }`; `print` ends no line, so a line is `println`

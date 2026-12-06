@@ -1,3 +1,3 @@
 [SCOPE-001]
 Player[] has no method 'add'.
-append with `players = players + [v];`
+append with `players = players + [new Player { name: "ann", score: 12 }];`

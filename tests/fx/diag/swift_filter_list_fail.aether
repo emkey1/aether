@@ -1,0 +1,5 @@
+fn main() -> Void {
+  let words: Text[] = ["kiwi", "banana", "fig"];
+  let long = words.filter { $0.count > 3 };
+  fx { println(long); }
+}

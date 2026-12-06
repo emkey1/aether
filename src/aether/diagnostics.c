@@ -482,6 +482,10 @@ static const AetherNameHint kAetherNameHints[] = {
     { "stod", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
     { "atof", "convert with `parse_float(t)`, or `let (x, ok) = try_parse_real(t);` to check it." },
     { "range", "Aether has no range(): write `loop i in 0..n { ... }` (n is excluded)." },
+    /* Swift's and Python's `zip(a, b)` (a model tester's Swift series, walked
+     * ahead of round 611). */
+    { "zip", "Aether has no zip: loop over the positions, `loop i in 0..min(length(a), length(b)) { let x = a[i]; "
+             "let y = b[i]; ... }`." },
     /* Ruby's `next if c` (a walk-ahead of a model tester's habits, Ruby's). */
     { "next", "go on to the loop's next turn with `continue;`: `next if c` is `if c { continue; }`." },
     /* Rust's Option and Result values (a model tester's Rust series, checked

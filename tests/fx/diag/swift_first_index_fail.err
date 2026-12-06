@@ -1,0 +1,2 @@
+[SYN-001]
+write `let idx = index_of(words, "kiwi");`, then `if idx >= 0 { ... }`
