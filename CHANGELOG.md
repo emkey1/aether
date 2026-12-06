@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-5
+
+The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 622 and
+623) through a sixth Swift program; one hint named a builtin that does not exist.
+
+- C#'s `double.TryParse(s, out var x)` was told `try_parse_float`, which is not a builtin; it is told `try_parse_real`.
+- `split(...).map(String.init)` (and `.map { String($0) }` on texts) is told that the values are Text already.
+- `parts.compactMap { Int($0) }` was "missing operator or `=` between `compactMap` and `{`"; it is told the loop that
+  keeps the numbers with `try_parse_int` (`Double($0)`: `try_parse_real`).
+- `var seen = Set<Int>()` was told `let seen = Set<Int>();`; it is told that a map with `true` values is the set,
+  `let seen: Map[Text, Bool] = {};`, and `seen.insert(n)` on one is told `seen[int_to_text(n)] = true;`.
+- `if let big = nums.first(where: { $0 > 5 })` was told `let big = nums.first(where:;`; it is told the position found in
+  a loop, then `if at >= 0 { let big = nums[at]; ... }`.
+- `print(String(format: "%.2f", area))` gave two errors, the second about a print format spec; it gives one, told
+  `format_float(area, 2)` (`"%d"`: `int_to_text(n)`). `print(String(repeating: "-", count: 10))` loses the same second
+  error.
+- `repeat { ... } while i < 3` is told `loop { ...; if i >= 3 { break; } }`.
+- `nums.forEach { print($0) }` is told `loop x in nums { println(x); }`.
+- `Double.pi`, `Math.PI` and `math.pi` were told the conversions or the math functions; they are told that there is no pi
+  constant, `let pi: Real = 4.0 * arctan(1.0);`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-4`.
+
 ## 2026-12-06-4
 
 The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 618 to

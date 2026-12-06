@@ -1,0 +1,6 @@
+// Swift's `nums.forEach { ... }`: the loop with its own body (a Swift walk
+// ahead of a model tester's round 623).
+fn main() -> Void {
+    let nums: Int[] = [3, 7];
+    fx { nums.forEach { print($0) } }
+}

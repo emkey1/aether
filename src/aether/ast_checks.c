@@ -666,7 +666,7 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         {" map filter foreach each reduce any all none mapnotnull flatmap foreachindexed filternot "
          "takewhile dropwhile partition groupby associate associateby maxby minby maxbyornull minbyornull "
          "sumof sumby fold each_with_index each_pair select reject collect inject detect find_all flat_map "
-         "each_slice group_by min_by max_by sum_by upto downto step ",
+         "each_slice group_by min_by max_by sum_by upto downto step compactmap ",
          "there are no closures: write a `loop x in xs { ... }`"},
         {NULL, NULL}};
     char key[72];
@@ -1036,6 +1036,53 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, k)`",
                  g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m");
         hint = buf;
+    }
+    /* Swift's `seen.insert(n)` on a map kept as a set, `Map[Text, Bool]`: the
+     * key in Aether's words, `seen[int_to_text(n)] = true;` (a Swift walk
+     * ahead of round 623; the hint was `seen[k] = v;`). */
+    char setBuf[200];
+    if (isCall && g_builtinMethodRecv[0] && strcmp(recvType, "Map[Text, Bool]") == 0 &&
+        (strcasecmp(method, "insert") == 0 || strcasecmp(method, "add") == 0)) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[16];
+        snprintf(pat, sizeof(pat), ".%s(", method);
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        const char *at = s ? strstr(s, pat) : NULL;
+        if (at && (!nl || at < nl)) {
+            const char *a = at + strlen(pat), *e = a;
+            while (*a == ' ') a++;
+            int d = 0;
+            for (e = a; *e && *e != '\n'; e++) {
+                if (*e == '(' || *e == '[') d++;
+                else if ((*e == ')' || *e == ']') && d > 0) d--;
+                else if (*e == ')' || *e == ',') break;
+            }
+            int al = (int)(e - a);
+            while (al > 0 && a[al - 1] == ' ') al--;
+            if (*e == ')' && al > 0 && al < 60) {
+                const char *t = NULL;
+                const char *ie = a;
+                while (isalnum((unsigned char)*ie) || *ie == '_') ie++;
+                if (ie - a == al && !isdigit((unsigned char)*a) && p->bindings)
+                    t = bindingTableGet(p->bindings, a, (size_t)al);
+                char key[96];
+                if (*a == '"' || (t && strcmp(t, "Text") == 0))
+                    snprintf(key, sizeof(key), "%.*s", al, a);
+                else if (isdigit((unsigned char)*a) && al < 20)
+                    snprintf(key, sizeof(key), "\"%.*s\"", al, a);
+                else if (t && strcmp(t, "Int") == 0)
+                    snprintf(key, sizeof(key), "int_to_text(%.*s)", al, a);
+                else
+                    key[0] = '\0';
+                if (key[0]) {
+                    snprintf(setBuf, sizeof(setBuf), "write `%s[%s] = true;` (it adds the key; `has(%s, k)` "
+                             "tests one)", g_builtinMethodRecv, key, g_builtinMethodRecv);
+                    hint = setBuf;
+                }
+            }
+        }
     }
     /* `counts.entries.sortedByDescending { it.value }`, Python's
      * `sorted(counts.items(), ...)`: "loop over the keys" said nothing of the
@@ -1507,6 +1554,89 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 hint = swChainBuf;
             }
             break;
+        }
+    }
+    /* Swift's `text.split(separator: ",").map(String.init)`: the values are
+     * Text already (a Swift walk ahead of round 623; it was told the loop). */
+    if (strcmp(recvType, "Text[]") == 0 && strcmp(method, "map") == 0 &&
+        (aetherSourceLineHas(p, line, "map(String.init)") || aetherSourceLineHas(p, line, "map(String)") ||
+         aetherSourceLineHas(p, line, "map { String($0) }") || aetherSourceLineHas(p, line, "map{String($0)}") ||
+         aetherSourceLineHas(p, line, "map { it.toString() }") || aetherSourceLineHas(p, line, "map(str)")))
+        hint = "the values are Text already: leave out the `.map(...)`; `split(s, sep)` gives a `Text[]`";
+    /* Swift's `parts.compactMap { Int($0) }`, Kotlin's `mapNotNull {
+     * it.toIntOrNull() }`: the numbers in a loop (a Swift walk ahead of round
+     * 623; it was "missing operator or `=` between `compactMap` and `{`"). */
+    char cmBuf[320];
+    if (g_builtinMethodRecv[0] && strcmp(recvType, "Text[]") == 0 &&
+        (strcmp(method, "compactMap") == 0 || strcmp(method, "mapNotNull") == 0)) {
+        bool isInt = aetherSourceLineHas(p, line, "Int($0)") || aetherSourceLineHas(p, line, "toIntOrNull()");
+        bool isReal = aetherSourceLineHas(p, line, "Double($0)") || aetherSourceLineHas(p, line, "toDoubleOrNull()");
+        if (isInt || isReal) {
+            const char *s = p->lexer.source;
+            for (int l = 1; s && l < line && *s; s++)
+                if (*s == '\n') l++;
+            char written[96];
+            const char *rv = g_builtinMethodRecv;
+            if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 40) rv = written;
+            const char *nm0 = s;
+            while (nm0 && (*nm0 == ' ' || *nm0 == '\t')) nm0++;
+            char name[40] = "nums";
+            if (nm0 && (strncmp(nm0, "let ", 4) == 0 || strncmp(nm0, "var ", 4) == 0 || strncmp(nm0, "val ", 4) == 0)) {
+                const char *n0 = nm0 + 4, *n1 = n0;
+                while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+                const char *eq = n1;
+                while (*eq == ' ') eq++;
+                if (n1 > n0 && n1 - n0 < 30 && (*eq == '=' || *eq == ':'))
+                    snprintf(name, sizeof(name), "%.*s", (int)(n1 - n0), n0);
+            }
+            snprintf(cmBuf, sizeof(cmBuf), "there are no closures: keep the numbers in a loop, `let %s: %s = []; "
+                     "loop x in %s { let (v, ok) = %s(x); if ok { %s = %s + [v]; } }`", name,
+                     isInt ? "Int[]" : "Real[]", rv, isInt ? "try_parse_int" : "try_parse_real", name, name);
+            hint = cmBuf;
+        }
+    }
+    /* Swift's `nums.forEach { print($0) }`: the loop with its body (a Swift
+     * walk ahead of round 623). */
+    char feBuf[240];
+    if (g_builtinMethodRecv[0] && aetherTypeNameIsArray(recvType) && strcmp(method, "forEach") == 0) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        const char *b = s ? strstr(s, ".forEach") : NULL;
+        if (b && (!nl || b < nl)) {
+            b += 8;
+            while (*b == ' ') b++;
+            if (*b == '{') {
+                const char *b0 = b + 1, *b1 = b0;
+                for (; *b1 && *b1 != '\n' && *b1 != '}'; b1++) {}
+                while (b0 < b1 && *b0 == ' ') b0++;
+                while (b1 > b0 && b1[-1] == ' ') b1--;
+                char body[120];
+                size_t bu = 0;
+                bool ok = b1 > b0 && b1 - b0 < 90;
+                for (const char *q = b0; ok && q < b1 && bu + 8 < sizeof(body); ) {
+                    if (q[0] == '$' && q[1] == '0') { body[bu++] = 'x'; q += 2; }
+                    else if (q[0] == '$') ok = false;
+                    /* the source as the parser reads it has `print` as
+                     * `write`; Swift's `print` ends its line */
+                    else if ((strncmp(q, "print(", 6) == 0 || strncmp(q, "write(", 6) == 0) &&
+                             (q == b0 || !isalnum((unsigned char)q[-1]))) {
+                        memcpy(body + bu, "println(", 8); bu += 8; q += 6;
+                    } else if (strncmp(q, "writeln(", 8) == 0 && (q == b0 || !isalnum((unsigned char)q[-1]))) {
+                        memcpy(body + bu, "println(", 8); bu += 8; q += 8;
+                    } else body[bu++] = *q++;
+                }
+                body[bu] = '\0';
+                char written[96];
+                const char *rv = g_builtinMethodRecv;
+                if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 40) rv = written;
+                if (ok && bu > 0) {
+                    snprintf(feBuf, sizeof(feBuf), "there are no closures: write `loop x in %s { %s%s }`", rv, body,
+                             body[bu - 1] == ';' || body[bu - 1] == '}' ? "" : ";");
+                    hint = feBuf;
+                }
+            }
         }
     }
     /* Swift's `let total = items.reduce(0) { $0 + $1.qty }` (and `reduce(0, {

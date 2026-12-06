@@ -1,0 +1,10 @@
+// Swift's `seen.insert(n)` on a map kept as a set: the key in Aether's
+// words (a Swift walk ahead of a model tester's round 623).
+fn main() -> Void {
+    let nums: Int[] = [3, 7];
+    let seen: Map[Text, Bool] = {};
+    loop n in nums {
+        seen.insert(n);
+    }
+    fx { println(has(seen, "7")); }
+}

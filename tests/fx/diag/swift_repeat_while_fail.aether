@@ -1,0 +1,9 @@
+// Swift's `repeat { ... } while i < 3`: the test at the end of a plain
+// loop, turned over (a Swift walk ahead of a model tester's round 623).
+fn main() -> Void {
+    let i: Int = 0;
+    repeat {
+        i = i + 1;
+    } while i < 3
+    fx { println(i); }
+}

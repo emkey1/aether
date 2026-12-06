@@ -1,0 +1,7 @@
+// Swift's `compactMap` over texts: the numbers kept in a loop (a Swift
+// walk ahead of a model tester's round 623); it was "missing operator".
+fn main() -> Void {
+    let parts: Text[] = ["3", "x", "7"];
+    let nums = parts.compactMap { Int($0) };
+    fx { println(length(nums)); }
+}

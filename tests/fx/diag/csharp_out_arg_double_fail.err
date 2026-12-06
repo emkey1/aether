@@ -1,2 +1,2 @@
 [SYN-001]
-Before this line write `let (price, ok) = try_parse_float(parts[1]);`, then test `ok` here.
+Before this line write `let (price, ok) = try_parse_real(parts[1]);`, then test `ok` here.

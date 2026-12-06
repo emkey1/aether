@@ -1,0 +1,6 @@
+// Swift's `split(...).map(String.init)`: the values are Text already (a
+// Swift walk ahead of a model tester's round 623); it was told a loop.
+fn main() -> Void {
+    let parts = split("3,x,7", ",").map(String.init);
+    fx { println(length(parts)); }
+}

@@ -1,0 +1,3 @@
+[SCOPE-001]
+keep the numbers in a loop, `let nums: Int[] = []; loop x in parts { let (v, ok) = try_parse_int(x); if ok { nums = nums + [v]; } }`
+!missing operator

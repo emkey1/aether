@@ -1,0 +1,6 @@
+// Swift's `Double.pi`: told the conversions, with no pi (a Swift walk
+// ahead of a model tester's round 623).
+fn main() -> Void {
+    let area = Double.pi * 4.0;
+    fx { println(area); }
+}

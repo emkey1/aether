@@ -3301,9 +3301,14 @@ static void aetherSwiftParenRangeHint(const char *open, const char *src, char *o
 
 static AST *parseWriteArg(AetherParser *p) {
     int expr_line = p->current.line;
+    int serial0 = g_aetherAstErrorSerial;
     AST *expr = parseExpr(p);
     if (!expr) return NULL;
     if (p->current.type != REA_TOKEN_COLON) return expr;
+    /* the value failed already, `print(String(format: "%.2f", x))`: its
+     * `:` is the inner call's, not a format spec (a Swift walk ahead of
+     * round 623 printed both) */
+    if (g_aetherAstErrorSerial != serial0) { p->hadError = true; return expr; }
     if (aetherReportDoubleColon(p)) return expr;
     const char *colonAt = p->current.start;
     aetherAdvance(p); /* consume ':' */
@@ -3356,8 +3361,14 @@ static AST *parseWriteArg(AetherParser *p) {
         } else if (colonAt && aetherSwiftLabeledCallHint(colonAt, p->lexer.source, named, sizeof(named))) {
             /* `print(String(repeating: "-", count: 10))` (a model tester's
              * Swift series, walked ahead of round 607) */
-            detail = "Aether has no named values in a call.";
-            hint = named + strlen("Aether has no named values in a call: ");
+            static const char kNamed[] = "Aether has no named values in a call: ";
+            if (strncmp(named, kNamed, sizeof(kNamed) - 1) == 0) {
+                detail = "Aether has no named values in a call.";
+                hint = named + sizeof(kNamed) - 1;
+            } else {
+                detail = "Aether has no named values in a call.";
+                hint = named;
+            }
         } else if (nm && p->current.type == REA_TOKEN_STRING) {
             detail = "Aether has no named values in a call.";
             hint = "give the values in order, without names.";
@@ -3515,6 +3526,15 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
              (av[0][0] == '>' || av[0][0] == '<'))
         snprintf(buf, n, "Aether has no named values in a call: write `%s(%.*s)`.",
                  av[0][0] == '>' ? "sorted_desc" : "sorted", (int)(recv1 - recv0), recv0);
+    /* `String(format: "%.2f", area)`: `format_float(area, 2)`, and `"%d"`
+     * `int_to_text(n)` (a Swift walk ahead of round 623; inside a text's
+     * `\(...)` aetherSwiftTemplateHint says it). */
+    else if (!recv0 && ac == 2 && AE_M("String") && strncmp(o, "format", 6) == 0 && al[0] == 6 &&
+             strncmp(av[0], "\"%.", 3) == 0 && isdigit((unsigned char)av[0][3]) && strncmp(av[0] + 4, "f\"", 2) == 0)
+        snprintf(buf, n, "Aether has no `String(format:)`: write `format_float(%.*s, %c)`.", al[1], av[1], av[0][3]);
+    else if (!recv0 && ac == 2 && AE_M("String") && strncmp(o, "format", 6) == 0 && al[0] == 4 &&
+             strncmp(av[0], "\"%d\"", 4) == 0)
+        snprintf(buf, n, "Aether has no `String(format:)`: write `int_to_text(%.*s)`.", al[1], av[1]);
     /* `Array(repeating: 0, count: 5)`: n copies of a value are `[0; 5]` (a
      * Swift walk ahead of round 616). */
     else if (!recv0 && ac == 2 && AE_M("Array") && strncmp(o, "repeating", 9) == 0)
@@ -3770,12 +3790,12 @@ static bool aetherOutArgHint(AetherParser *p, const char *at, char *hint, size_t
         snprintf(hint, n, "Aether has no `out` or `ref` arguments: a function gives back two values. The test "
                  "before it on this line guards `%.*s`, so give that test an `if` of its own first; after it "
                  "write `let (%.*s, ok) = %s(%.*s);`, then test `ok`.", al, a, nl, nm,
-                 real ? "try_parse_float" : "try_parse_int", al, a);
+                 real ? "try_parse_real" : "try_parse_int", al, a);
         return true;
     }
     snprintf(hint, n, "Aether has no `out` or `ref` arguments: a function gives back two values. Before this "
              "line write `let (%.*s, ok) = %s(%.*s);`, then test `ok` here.", nl, nm,
-             real ? "try_parse_float" : "try_parse_int", al, a);
+             real ? "try_parse_real" : "try_parse_int", al, a);
     return true;
 }
 
@@ -4694,6 +4714,27 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
         Token *nameTok = copyNameToken(p);
         if (!nameTok) break;
         aetherAdvance(p); /* consume member name */
+        /* Swift's `Double.pi`, Java's `Math.PI`, Python's `math.pi`: told the
+         * conversions or the math functions, with no pi (a Swift walk ahead
+         * of round 623). */
+        if (node && node->type == AST_VARIABLE && node->token && node->token->value && nameTok->value &&
+            (strcmp(nameTok->value, "pi") == 0 || strcmp(nameTok->value, "PI") == 0) &&
+            p->current.type != REA_TOKEN_LEFT_PAREN && !p->hadError &&
+            !(p->bindings && bindingTableGet(p->bindings, node->token->value, strlen(node->token->value)))) {
+            const char *bn = node->token->value;
+            if (strcmp(bn, "Double") == 0 || strcmp(bn, "Float") == 0 || strcmp(bn, "CGFloat") == 0 ||
+                strcmp(bn, "Math") == 0 || strcmp(bn, "math") == 0 || strcmp(bn, "Float64") == 0) {
+                char detail[96];
+                snprintf(detail, sizeof(detail), "`%.40s.%s` is not Aether: there is no pi constant.", bn,
+                         nameTok->value);
+                reportAetherAstErrorWithCode(nameTok->line, "SCOPE-001", detail,
+                                             "name it once, `let pi: Real = 4.0 * arctan(1.0);`, and use `pi`.");
+                freeToken(nameTok);
+                freeAST(node);
+                p->hadError = true;
+                return NULL;
+            }
+        }
         /* `.len` property (not a call) -> length(<receiver>). The rewriter lowers
          * `<chain>.len` to `length(<chain>)` for both Text (via string_len) and
          * array receivers (translate.c ~5137); both alias to `length`, so the AST
@@ -8644,11 +8685,58 @@ static AST *parseIfStmt(AetherParser *p) {
         if (nl > 0 && nl < 40 && *c == '=' && c[1] != '=') {
             const char *v = c + 1;
             while (*v == ' ') v++;
+            /* the value ends at the block's `{`, not at one inside its
+             * parentheses: `nums.first(where: { $0 > 5 })` was cut to
+             * `nums.first(where:` (a Swift walk ahead of round 623) */
             const char *e = v;
-            while (*e && *e != '\n' && *e != '{') e++;
+            for (int pd = 0; *e && *e != '\n' && !(*e == '{' && pd == 0); e++) {
+                if (*e == '(' || *e == '[') pd++;
+                else if ((*e == ')' || *e == ']') && pd > 0) pd--;
+            }
             while (e > v && e[-1] == ' ') e--;
             const char *br = memchr(v, '[', (size_t)(e - v));
-            char hint[260];
+            char hint[320];
+            /* `if let big = nums.first(where: { $0 > 5 }) {`: the position
+             * found in a loop, whatever the list holds */
+            const char *fw = NULL;
+            for (const char *q = v; q + 16 < e && !fw; q++)
+                if (strncmp(q, ".first(where:", 13) == 0) fw = q;
+            if (fw && fw > v && fw - v < 40 && e - v < 120) {
+                const char *b0 = fw + 13;
+                while (*b0 == ' ') b0++;
+                const char *b1 = e - 1;
+                if (*b0 == '{' && *b1 == ')') {
+                    b0++;
+                    while (b1 > b0 && b1[-1] == ' ') b1--;
+                    if (b1 > b0 && b1[-1] == '}') b1--;
+                    while (b0 < b1 && *b0 == ' ') b0++;
+                    while (b1 > b0 && b1[-1] == ' ') b1--;
+                    char test[160];
+                    size_t tu = 0;
+                    bool ok = b1 > b0;
+                    for (const char *q = b0; ok && q < b1; ) {
+                        if (q[0] == '$' && q[1] == '0') {
+                            int w = snprintf(test + tu, sizeof(test) - tu, "%.*s[i]", (int)(fw - v), v);
+                            if (w < 0 || (size_t)w >= sizeof(test) - tu) { ok = false; break; }
+                            tu += (size_t)w;
+                            q += 2;
+                        } else if (q[0] == '$' || tu + 2 >= sizeof(test)) {
+                            ok = false;
+                        } else {
+                            test[tu++] = *q++;
+                        }
+                    }
+                    test[tu] = '\0';
+                    if (ok) {
+                        snprintf(hint, sizeof(hint), "Aether has no optionals: find its position in a loop, `let at = "
+                                 "-1; loop i in 0..length(%.*s) { if at < 0 && %s { at = i; } }`, then `if at >= 0 { "
+                                 "let %.*s = %.*s[at]; ... }`.", (int)(fw - v), v, test, nl, nm, (int)(fw - v), v);
+                        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no `if let`.", hint);
+                        p->hadError = true;
+                        return NULL;
+                    }
+                }
+            }
             /* `if let n = Int(s) {` was told `if n != nil` (a model tester's
              * Swift series, walked ahead of round 606). `_` is not a name
              * Aether reads, so `if let _ = Int(s)` gets `n`. */
@@ -9308,6 +9396,17 @@ static bool aetherKotlinDeclHint(AetherParser *p, const char *s, char *hint, siz
     int vl = (int)(s - v);
     while (vl > 0 && isspace((unsigned char)v[vl - 1])) vl--;
     if (vl <= 0) return false;
+    /* Swift's `var seen = Set<Int>()`, Kotlin's `mutableSetOf<Int>()`: the
+     * hint copied the call (a Swift walk ahead of round 623). A map with
+     * `true` values is the set, its keys Text. */
+    if (strncmp(v, "Set<", 4) == 0 || strncmp(v, "Set()", 5) == 0 || strncmp(v, "HashSet<", 8) == 0 ||
+        strncmp(v, "mutableSetOf", 12) == 0 || strncmp(v, "hashSetOf", 9) == 0 || strncmp(v, "setOf", 5) == 0) {
+        bool intKeys = strstr(v, "<Int>") && strstr(v, "<Int>") < v + vl;
+        snprintf(hint, n, "Aether has no set: a map with `true` values is one, `let %.*s: Map[Text, Bool] = {};`; "
+                 "`%.*s[k] = true;` adds a key and `has(%.*s, k)` tests it, the key a Text%s.", nl, nm, nl, nm,
+                 nl, nm, intKeys ? " (`int_to_text(n)` for an Int)" : "");
+        return true;
+    }
     char val[200], vty[96];
     aetherKotlinValue(v, vl, val, sizeof(val), vty, sizeof(vty));
     /* `val top = counts.entries.sortedByDescending { it.value }.take(3)`: a
@@ -12912,6 +13011,34 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (*a == '(' && *b == ')' && b - a - 1 > 0 && b - a - 1 < 60) {
                         snprintf(hint, sizeof(hint), "write `loop i in 0..%.*s { ... }`.", (int)(b - a - 1), a + 1);
                         useHint = hint;
+                    }
+                    /* Swift's `repeat { ... } while i < 3`: the test at the
+                     * end of a plain loop's body, turned over (a Swift walk
+                     * ahead of round 623). */
+                    if (*a == '{') {
+                        const char *q = a + 1;
+                        for (int bd = 1; *q && q - a < 4000; q++) {
+                            if (*q == '"') { for (q++; *q && *q != '"' && *q != '\n'; q++) if (*q == '\\' && q[1]) q++; if (*q != '"') break; continue; }
+                            if (*q == '{') bd++;
+                            else if (*q == '}' && --bd == 0) break;
+                        }
+                        const char *w = *q == '}' ? q + 1 : NULL;
+                        while (w && (*w == ' ' || *w == '\t')) w++;
+                        if (w && strncmp(w, "while", 5) == 0 && (w[5] == ' ' || w[5] == '(')) {
+                            const char *c0 = w + 5, *c1;
+                            while (*c0 == ' ') c0++;
+                            c1 = c0;
+                            while (*c1 && *c1 != '\n' && *c1 != ';') c1++;
+                            while (c1 > c0 && (c1[-1] == ' ' || c1[-1] == '\t' || c1[-1] == '\r')) c1--;
+                            if (c1 - c0 > 2 && *c0 == '(' && c1[-1] == ')') { c0++; c1--; }
+                            if (c1 > c0 && c1 - c0 < 100) {
+                                char cond[256];
+                                aetherSwiftGuardTest(c0, (int)(c1 - c0), cond, sizeof(cond));
+                                snprintf(hint, sizeof(hint), "a loop that runs at least once is `loop { ...; if %s { "
+                                         "break; } }`, its test at the end of the body.", cond);
+                                useHint = hint;
+                            }
+                        }
                     }
                 }
                 bool declWord = strcmp(fk->word, "def") == 0 || strcmp(fk->word, "func") == 0 ||

@@ -1,0 +1,2 @@
+[SCOPE-001]
+write `seen[int_to_text(n)] = true;`

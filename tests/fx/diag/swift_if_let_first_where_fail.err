@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no `if let`.
+find its position in a loop, `let at = -1; loop i in 0..length(nums) { if at < 0 && nums[i] > 5 { at = i; } }`, then `if at >= 0 { let big = nums[at]; ... }`
+!where:;

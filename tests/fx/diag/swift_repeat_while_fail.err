@@ -1,0 +1,3 @@
+[SYN-001]
+'repeat' is not Aether syntax.
+a loop that runs at least once is `loop { ...; if i >= 3 { break; } }`

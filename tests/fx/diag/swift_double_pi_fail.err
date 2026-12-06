@@ -1,0 +1,3 @@
+[SCOPE-001]
+there is no pi constant
+`let pi: Real = 4.0 * arctan(1.0);`

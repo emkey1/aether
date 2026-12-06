@@ -1,0 +1,6 @@
+// Swift's `String(format: "%.2f", area)` as a value to print: one error,
+// in Aether's words (a Swift walk ahead of a model tester's round 623).
+fn main() -> Void {
+    let area: Real = 12.566;
+    fx { println(String(format: "%.2f", area)); }
+}

@@ -1,0 +1,6 @@
+// Swift's `var seen = Set<Int>()`: the hint copied the call (a Swift walk
+// ahead of a model tester's round 623). A map with true values is the set.
+fn main() -> Void {
+    var seen = Set<Int>()
+    fx { println(length(seen)); }
+}

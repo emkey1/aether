@@ -1,0 +1,8 @@
+// Swift's `if let big = nums.first(where: ...)`: the hint was cut at the
+// closure's brace (a Swift walk ahead of a model tester's round 623).
+fn main() -> Void {
+    let nums: Int[] = [3, 7, 12];
+    if let big = nums.first(where: { $0 > 5 }) {
+        fx { println(big); }
+    }
+}
