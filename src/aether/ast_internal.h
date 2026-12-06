@@ -322,6 +322,7 @@ bool aetherNullWord(const char *s, int n);
 /* The value with `false` that a function that may have no result returns for
  * none, in its own tuple's types: `(new Order {}, false)`. */
 void aetherNoneTuple(AetherParser *p, char *out, size_t n);
+bool aetherShorthandRecord(AetherParser *p, const char *open, char *out, size_t n);
 void aetherNoteOperator(AetherParser *p, const ReaToken *op);
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint);

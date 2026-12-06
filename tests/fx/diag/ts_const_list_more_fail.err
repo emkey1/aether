@@ -1,0 +1,2 @@
+:5: [SYN-001] Aether parser error: a const holds one Int, Real, Text or Bool value: an array or a map cannot be a const.
+hint: declare it with a `let`: `let lines: Text[] = [...];`, the values as written. Lines 7 and 8 are `const`s like it: each is a `let`.

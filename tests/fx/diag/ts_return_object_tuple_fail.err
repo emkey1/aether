@@ -1,0 +1,2 @@
+:10: [SYN-001] Aether parser error: 'return' is not Aether syntax.
+hint: Aether returns with `ret`, and a record is made with `new`: `ret (new Order { item: parts[0], qty: qty, price: price }, true);`.

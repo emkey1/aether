@@ -1,2 +1,2 @@
 :5: [SCOPE-001] identifier 'isNaN' not in scope.
-hint: Aether has no NaN: read the number with `let (n, ok) = try_parse_int(t);` (or `try_parse_real` for a Real), and `isNaN(n)` is `!ok`.
+hint: Aether has no NaN: read the number with its `ok`, `let (qty, qtyOk) = try_parse_int("x");`, and where the program tests `isNaN`, test `!qtyOk`.

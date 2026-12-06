@@ -1,0 +1,2 @@
+hint: a bare name before `:` reads as a map key, the value of `qty`. A record is made with `new`: `new Order { item: parts[0], qty: qty, price: price }`
+hint: write `ret (new Order { item: parts[0], qty: qty, price: price }, true);`: a record is made with `new`, and this function returns it with a Bool.

@@ -1,0 +1,16 @@
+// TypeScript's `return { item: parts[0], qty, price };` in a function that
+// returns `(Order, Bool)`: the record written out, with its `true` (a model
+// tester's round 700; the hint copied the object as written).
+type Order { item: Text; qty: Int; price: Real; }
+
+fn parseLine(line: Text) -> (Order, Bool) {
+    let parts: Text[] = split(line, " ");
+    let qty: Int = parse_int(parts[1]);
+    let price: Real = parse_float(parts[2]);
+    return { item: parts[0], qty, price };
+}
+
+fn main() -> Void {
+    let (o, ok) = parseLine("pen 3 1.25");
+    fx { println(o.item, " ", ok); }
+}

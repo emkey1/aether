@@ -5630,8 +5630,8 @@ static bool aetherConstValueText(AetherParser *p, int line, const char *name, ch
  * `Map`): the hint in the program's own name and type. It said "a top-level
  * `let`: `let TAGS: ...`" inside a function too (a model tester's TypeScript
  * series, walked ahead of round 692). */
-static const char *aetherConstCollectionHint(AetherParser *p, const char *name, const char *typeName) {
-    static PSCAL_THREAD_LOCAL char hint[260];
+static const char *aetherConstCollectionHint(AetherParser *p, const char *name, const char *typeName, int line) {
+    static PSCAL_THREAD_LOCAL char hint[440];
     const char *et = typeName ? aetherForeignTypeWord(typeName, (int)strlen(typeName)) : NULL;
     if (!et) et = typeName;
     bool map = typeName && strcmp(typeName, "Map") == 0;
@@ -5645,6 +5645,10 @@ static const char *aetherConstCollectionHint(AetherParser *p, const char *name, 
     else
         snprintf(hint, sizeof(hint), "declare it with %s: `let %s: %s[] = [...];`, the values as written.", where,
                  name, et);
+    /* the function's later runtime `const`s, as the scalar hint names them
+     * (a walk ahead of a model tester's round 702: `const lines: string[]`
+     * came first in `main`) */
+    if (p->functionDepth > 0) aetherMoreLinesNote(p->lexer.source, line, hint, sizeof(hint), 'c');
     return hint;
 }
 
@@ -5904,7 +5908,20 @@ static bool aetherAtMapLiteral(AetherParser *p) {
  * written out, `new Order { item: parts[0], qty: qty, price: price }`, from the
  * `{` at `open` (one line, at most `n` bytes). The type is the first record in
  * the function's return type, or `T`. False when it does not fit. */
-static bool aetherShorthandRecord(AetherParser *p, const char *open, char *out, size_t n) {
+/* Is the `{` at `open` the value of a `ret` that starts its line, `ret {
+ * ... };`? */
+static bool aetherBraceAfterRet(AetherParser *p, const char *open) {
+    if (!p || !open || !p->lexer.source) return false;
+    const char *ls = open;
+    while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    if (strncmp(ls, "ret ", 4) != 0) return false;
+    const char *rb = ls + 3;
+    while (rb < open && *rb == ' ') rb++;
+    return rb == open;
+}
+
+bool aetherShorthandRecord(AetherParser *p, const char *open, char *out, size_t n) {
     if (!open || *open != '{') return false;
     const char *ty = NULL;
     const char *const *types = NULL;
@@ -5993,8 +6010,17 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
                 /* `ret ({ item: parts[0], qty, price }, true);`: a TypeScript
                  * object with shorthand fields (a model tester's TypeScript
                  * series, walked ahead of round 695). */
-                snprintf(recHint, sizeof(recHint), "a record is `%s`: each field is written with its value, "
-                         "and a map's keys are quoted.", rec);
+                /* `ret { item: parts[0], qty, price };` in a function that
+                 * returns `(Order, Bool)`: the whole `ret` (a walk ahead of a
+                 * model tester's round 702) */
+                const AetherTupleSig *ts = p->currentTupleSig;
+                if (aetherBraceAfterRet(p, openBrace) && ts && ts->itemCount == 2 &&
+                    ts->itemTypes[1] && strcmp(ts->itemTypes[1], "Bool") == 0)
+                    snprintf(recHint, sizeof(recHint), "write `ret (%s, true);`: a record is made with `new`, each "
+                             "field with its value, and this function returns it with a Bool.", rec);
+                else
+                    snprintf(recHint, sizeof(recHint), "a record is `%s`: each field is written with its value, "
+                             "and a map's keys are quoted.", rec);
                 reportAetherAstErrorWithCode(p->current.line, "SYN-001",
                         "expected `:` after a key: Aether has no shorthand `{ name }` fields.", recHint);
             } else if (!p->hadError) {
@@ -6034,7 +6060,19 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             const char *keyHint = strcmp(keyType, "Int") == 0
                                       ? "write the key as Text: `\"1\"`, or `int_to_text(k)`."
                                       : "use a Text key.";
-            if (!outerExpected && key->type == AST_VARIABLE && key->token && key->token->value) {
+            char recLit[200];
+            if (!outerExpected && key->type == AST_VARIABLE && key->token && key->token->value &&
+                aetherBraceAfterRet(p, openBrace) && aetherShorthandRecord(p, openBrace, recLit, sizeof(recLit)) &&
+                strncmp(recLit, "new T {", 7) != 0) {
+                /* the function's own record, `ret { item: parts[0], qty: qty
+                 * };` in a `-> (Order, Bool)` function (a walk ahead of a
+                 * model tester's round 702) */
+                snprintf(recordHint, sizeof(recordHint),
+                         "a bare name before `:` reads as a map key, the value of `%.40s`. A record is made with "
+                         "`new`: `%s`; a map's key is Text in quotes, `{\"%.40s\": ...}`.",
+                         key->token->value, recLit, key->token->value);
+                keyHint = recordHint;
+            } else if (!outerExpected && key->type == AST_VARIABLE && key->token && key->token->value) {
                 snprintf(recordHint, sizeof(recordHint),
                          "a bare name before `:` reads as a map key, the value of `%.40s`. A record is a `type`: "
                          "declare `type T { %.40s: %.40s; ... }` and write `new T { %.40s: ... }`; a map's key is "
@@ -17310,7 +17348,7 @@ static AST *parseStatementInner(AetherParser *p) {
                     /* the value in Aether's words: `make_tuple(lo, hi, (double)sum
                      * / v.size())` -> `(lo, hi, real(sum) / length(v))` (a C++
                      * walk, 2026-12-06; the hint copied it) */
-                    char vbuf[200];
+                    char vbuf[200], recBuf[200];
                     bool mkTuple = false;
                     snprintf(vbuf, sizeof(vbuf), "%.*s", e > a && e - a < 150 ? (int)(e - a) : 0, a);
                     {
@@ -17338,6 +17376,19 @@ static AST *parseStatementInner(AetherParser *p) {
                         snprintf(hint, sizeof(hint), "Aether returns with `ret`, and the values as one tuple in "
                                  "parentheses: `ret (%.*s);`, in a function declared `-> (A, B)`.", (int)(e - a - 2),
                                  a + 1);
+                        useHint = hint;
+                    } else if (*a == '{' && e > a && e[-1] == '}' && aetherShorthandRecord(p, a, recBuf, sizeof(recBuf))) {
+                        /* `return { item: parts[0], qty, price };` was told `ret
+                         * { item: parts[0], qty, price };`, the object as written,
+                         * in a function that returns `(Order, Bool)` (a model
+                         * tester's round 700, 2026-12-06). */
+                        const AetherTupleSig *ts = p->currentTupleSig;
+                        bool withOk = ts && ts->itemCount == 2 && ts->itemTypes[1] &&
+                                      strcmp(ts->itemTypes[1], "Bool") == 0;
+                        snprintf(hint, sizeof(hint), withOk ? "Aether returns with `ret`, and a record is made with "
+                                                              "`new`: `ret (%s, true);`."
+                                                            : "Aether returns with `ret`, and a record is made with "
+                                                              "`new`: `ret %s;`.", recBuf);
                         useHint = hint;
                     } else if (commas > 0 && e > a && e - a < 100) {
                         snprintf(hint, sizeof(hint), "Aether returns with `ret`, and several values as one tuple: "
@@ -21781,7 +21832,7 @@ static AST *parseConstDecl(AetherParser *p) {
                 g_aetherParsingModMember
                     ? "inside `mod`, export a function that returns it: `export fn tags() -> "
                       "Text[] { ret [\"a\", \"b\"]; }`, and call `tags()`."
-                    : aetherConstCollectionHint(p, nameTok->value, declaredTypeName));
+                    : aetherConstCollectionHint(p, nameTok->value, declaredTypeName, nameTok->line));
             p->hadError = true;
             freeToken(nameTok);
             if (typeNode) freeAST(typeNode);

@@ -1,0 +1,10 @@
+// `const lines: string[] = [...]` first in a function, more runtime `const`s
+// after it: the list's hint names them too (a walk ahead of a model tester's
+// round 702).
+fn main() -> Void {
+    const lines: Text[] = ["a b", "c d"];
+    let n: Int = 0;
+    const first = lines[0];
+    const parts = split(first, " ");
+    fx { println(n, " ", length(parts)); }
+}

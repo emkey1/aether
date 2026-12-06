@@ -1,0 +1,16 @@
+// `ret { item: parts[0], qty, price };` in a function that returns
+// `(Order, Bool)`: the whole `ret` (a walk ahead of a model tester's round
+// 702).
+type Order { item: Text; qty: Int; price: Real; }
+
+fn parseLine(line: Text) -> (Order, Bool) {
+    let parts: Text[] = split(line, " ");
+    let qty: Int = parse_int(parts[1]);
+    let price: Real = parse_float(parts[2]);
+    ret { item: parts[0], qty, price };
+}
+
+fn main() -> Void {
+    let (o, ok) = parseLine("pen 3 1.25");
+    fx { println(o.item, " ", ok); }
+}

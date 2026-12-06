@@ -1,0 +1,2 @@
+:7: [SYN-001] Aether parser error: 'return' is not Aether syntax.
+hint: Aether returns with `ret`, and a record is made with `new`: `ret new Player { name: n, score: 0 };`.

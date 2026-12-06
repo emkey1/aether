@@ -1,0 +1,15 @@
+// TypeScript's `isNaN(qty) || isNaN(price)` after `parse_int` and
+// `parse_float`: each read written with its `ok`, and the test (a walk ahead
+// of a model tester's round 702).
+fn check(line: Text) -> Bool {
+    let parts: Text[] = split(line, " ");
+    let qty = parse_int(parts[1]);
+    let price = parse_float(parts[2]);
+    if (isNaN(qty) || isNaN(price)) {
+        ret false;
+    }
+    ret true;
+}
+fn main() -> Void {
+    fx { println(check("pen 3 1.25")); }
+}

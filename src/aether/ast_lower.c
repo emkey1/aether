@@ -2568,8 +2568,15 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
         }
         /* `ret 0, err;` (Go's bare list, a model tester's round 465): quote
          * the values in the tuple literal, not `(a, b)`. */
-        char hint[240];
+        char hint[320], rec[200];
         snprintf(hint, sizeof(hint), "return a tuple literal built from the parts: `ret (a, b);`.");
+        /* `ret { item: parts[0], qty: qty, price: price };` in a function that
+         * returns `(Order, Bool)` (a walk ahead of a model tester's round
+         * 702): the record written out, with its `true`. */
+        if (!sig && valueAt && *valueAt == '{' && mine->itemCount == 2 && mine->itemTypes[1] &&
+            strcmp(mine->itemTypes[1], "Bool") == 0 && aetherShorthandRecord(p, valueAt, rec, sizeof(rec)))
+            snprintf(hint, sizeof(hint), "write `ret (%s, true);`: a record is made with `new`, and this function "
+                     "returns it with a Bool.", rec);
         /* `ret null;` (TypeScript's `return null;`, a model tester's
          * TypeScript series, walked ahead of round 693): the tuple's own
          * empty values, with `false`. */

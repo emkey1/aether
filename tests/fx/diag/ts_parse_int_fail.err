@@ -1,2 +1,2 @@
 :5: [SCOPE-001] Aether scope parser error: identifier 'parseInt' not in scope.
-hint: write `parse_int(t)`, which gives 0 for text that is not a number; where the program tests the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`.
+hint: write `parse_int(t)`, which gives 0 for text that is not a number; where the program tests the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`. `parseFloat` is `parse_float` and `try_parse_real` the same way.

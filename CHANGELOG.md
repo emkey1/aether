@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-22
+
+The front end, on `1.11-dev`; not a release. The rest of a model tester's TypeScript program, from its round 700 on;
+no program changes how it compiles or runs.
+
+- `return { item: parts[0], qty, price };` in a function that returns `(Order, Bool)` was told `ret { item: parts[0],
+  qty, price };`, the object as written; it is told `ret (new Order { item: parts[0], qty: qty, price: price },
+  true);`, and in a function that returns a record, `ret new Player { ... };`. `ret { ... };` with shorthand fields is
+  told the same whole `ret`, and with every field named, TUP-001 gives it and the bare-key TYPE-001 names the record.
+- `isNaN(qty) || isNaN(price)` after `let qty = parse_int(parts[1]);` and `let price = parse_float(parts[2]);` is told
+  each read with its `ok`, `let (qty, qtyOk) = try_parse_int(parts[1]);` and `let (price, priceOk) =
+  try_parse_real(parts[2]);`, and the test `!qtyOk || !priceOk`. The `parseInt` and `parseFloat` hints name each other.
+- `const lines: string[] = [...]` first in a function names the function's later runtime `const`s, as a scalar `const`
+  has since 2026-12-06-21.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-21`.
+
 ## 2026-12-06-21
 
 The front end, on `1.11-dev`; not a release. More of a TypeScript program's habits, walked ahead of a model tester's

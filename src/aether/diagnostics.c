@@ -507,10 +507,14 @@ static const AetherNameHint kAetherNameHints[] = {
     /* `parseInt(parts[1])` drew "did you mean 'parse_int(...)'?", and the
      * `isNaN(qty)` two lines on then cost another round to undo it (a model
      * tester's TypeScript series, walked ahead of round 695). */
+    /* each named the other: `parseFloat` on the next line cost a round of
+     * its own (a model tester's round 701) */
     { "parseInt", "write `parse_int(t)`, which gives 0 for text that is not a number; where the program tests "
-                  "the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`." },
+                  "the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`. "
+                  "`parseFloat` is `parse_float` and `try_parse_real` the same way." },
     { "parseFloat", "write `parse_float(t)`, which gives 0.0 for text that is not a number; where the program "
-                    "tests the text, as `isNaN` does, write `let (x, ok) = try_parse_real(t);` and test `!ok`." },
+                    "tests the text, as `isNaN` does, write `let (x, ok) = try_parse_real(t);` and test `!ok`. "
+                    "`parseInt` is `parse_int` and `try_parse_int` the same way." },
     /* C++'s `getline(ss, city, ',')` over a `stringstream`, or `getline(cin,
      * line)` (a model tester's C++ series, walked ahead of round 640: a bare
      * SCOPE-001). */
@@ -1418,6 +1422,81 @@ static const char *aetherContractNameHint(const char *ident) {
     return NULL;
 }
 
+/* `isNaN(qty) || isNaN(price)` after `let qty = parse_int(parts[1]);` and
+ * `let price = parse_float(parts[2]);`: each read written with its `ok`, and
+ * the test (a walk ahead of a model tester's round 702: the table's hint
+ * named `try_parse_int(t)` and `isNaN(n)`). NULL when a read is not found. */
+static const char *aetherIsNaNSourceHint(void) {
+    static PSCAL_THREAD_LOCAL char hint[480];
+    const char *src = aetherGetLastSource();
+    if (!src) return NULL;
+    char reads[300] = "", tests[120] = "";
+    size_t rl = 0, tl = 0;
+    int found = 0;
+    char seen[4][40];
+    for (const char *q = strstr(src, "isNaN("); q && found < 4; q = strstr(q + 6, "isNaN(")) {
+        const char *ls = q;
+        while (ls > src && ls[-1] != '\n') ls--;
+        bool comment = false;
+        for (const char *c = ls; c + 1 < q; c++)
+            if (c[0] == '/' && c[1] == '/') comment = true;
+        if (comment) continue;
+        const char *a = q + 6, *e = a;
+        while (isalnum((unsigned char)*e) || *e == '_') e++;
+        if (*e != ')' || e == a || e - a >= 40) return NULL;
+        char name[40];
+        snprintf(name, sizeof(name), "%.*s", (int)(e - a), a);
+        bool dup = false;
+        for (int i = 0; i < found; i++) if (strcmp(seen[i], name) == 0) dup = true;
+        if (dup) continue;
+        /* `let NAME[: T] = FN(ARG);` */
+        const char *d = NULL;
+        char pat[60];
+        snprintf(pat, sizeof(pat), "let %s", name);
+        for (const char *s = strstr(src, pat); s; s = strstr(s + 1, pat)) {
+            const char *c = s + strlen(pat);
+            if (isalnum((unsigned char)*c) || *c == '_') continue;
+            d = c;
+            break;
+        }
+        if (!d) return NULL;
+        while (*d && *d != '=' && *d != '\n' && *d != ';') d++;
+        if (*d != '=') return NULL;
+        d++;
+        while (*d == ' ') d++;
+        const char *fn = NULL;
+        size_t fl = 0;
+        static const struct { const char *w; const char *to; } kReads[] = {
+            {"parse_int(", "try_parse_int"}, {"parseInt(", "try_parse_int"},
+            {"parse_float(", "try_parse_real"}, {"parseFloat(", "try_parse_real"},
+            {"parse_real(", "try_parse_real"}, {"Number(", "try_parse_real"}};
+        for (size_t i = 0; i < sizeof(kReads) / sizeof(kReads[0]); i++)
+            if (strncmp(d, kReads[i].w, strlen(kReads[i].w)) == 0) { fn = kReads[i].to; fl = strlen(kReads[i].w); }
+        if (!fn) return NULL;
+        const char *x0 = d + fl, *x1 = x0;
+        int depth = 0;
+        for (; *x1 && *x1 != '\n'; x1++) {
+            if (*x1 == '(' || *x1 == '[') depth++;
+            else if (*x1 == ']') depth--;
+            else if (*x1 == ')') { if (depth == 0) break; depth--; }
+        }
+        if (*x1 != ')' || x1 == x0 || x1 - x0 > 60) return NULL;
+        int w = snprintf(reads + rl, sizeof(reads) - rl, "%s`let (%s, %sOk) = %s(%.*s);`", found ? " and " : "",
+                         name, name, fn, (int)(x1 - x0), x0);
+        if (w < 0 || (size_t)w >= sizeof(reads) - rl) return NULL;
+        rl += (size_t)w;
+        w = snprintf(tests + tl, sizeof(tests) - tl, "%s!%sOk", found ? " || " : "", name);
+        if (w < 0 || (size_t)w >= sizeof(tests) - tl) return NULL;
+        tl += (size_t)w;
+        snprintf(seen[found], sizeof(seen[found]), "%s", name);
+        found++;
+    }
+    if (!found) return NULL;
+    snprintf(hint, sizeof(hint), "Aether has no NaN: read %s with its `ok`, %s, and where the program tests `isNaN`, "
+             "test `%s`.", found > 1 ? "each number" : "the number", reads, tests);
+    return hint;
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
@@ -1470,6 +1549,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     /* `if err != nil {` after the tuple became `let (n, ok) = try_...` (a
      * model tester's round 669, 2026-12-06) */
     if ((hint = aetherGoErrNilHint(ident)) != NULL) {
+        return hint;
+    }
+    if (strcmp(ident, "isNaN") == 0 && (hint = aetherIsNaNSourceHint()) != NULL) {
         return hint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {
