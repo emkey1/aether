@@ -1,0 +1,16 @@
+// `const o = parseLine(line);` of a function that returns `(Order, Bool)`:
+// the hint named the internal record, `let o: __AetherTuple1 = ...` (a model
+// tester's round 708); it takes the tuple apart.
+type Order { item: Text; qty: Int; }
+
+fn parseLine(line: Text) -> (Order, Bool) {
+    ret (new Order { item: line, qty: 1 }, true);
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["pen"];
+    loop line in lines {
+        const o = parseLine(line);
+        fx { println(line); }
+    }
+}

@@ -1,0 +1,3 @@
+:13: [SYN-001]
+hint: a value worked out as the program runs is a `let`, and a function that returns a tuple is taken apart: `let (o, ok) = parseLine(line);`, then `if !ok { ... }` where the program tested for none.
+!__AetherTuple

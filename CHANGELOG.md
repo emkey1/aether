@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-23
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- `const o = parseLine(line);` inside a function, where `parseLine` returns `(Order, Bool)`, was told `let o:
+  __AetherTuple1 = parseLine(line);`, the name of the record the compiler makes for the tuple, which no program can
+  write. It is told `let (o, ok) = parseLine(line);`, then `if !ok { ... }` where the program tested for none (a
+  model tester's round 708). No hint names a `__Aether` type for a runtime `const` now.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-22`.
+
 ## 2026-12-06-22
 
 The front end, on `1.11-dev`; not a release. The rest of a model tester's TypeScript program, from its round 700 on;

@@ -21922,7 +21922,7 @@ static AST *parseConstDecl(AetherParser *p) {
             freeValue(&cv);
         }
         if (collection || notConstant) {
-            char hint[320];
+            char hint[480];
             if (g_aetherParsingModMember)
                 snprintf(hint, sizeof(hint), "inside `mod`, export a function that returns it: `export fn %.40s() -> "
                          "T { ret ...; }`, and call `%.40s()`.", nameTok->value, nameTok->value);
@@ -21937,8 +21937,29 @@ static AST *parseConstDecl(AetherParser *p) {
                     }
                 }
                 char vt[120];
+                const AetherTupleSig *tsig = NULL;
                 if (!collection && p->functionDepth > 0 &&
+                    aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt)) &&
+                    (tsig = aetherTupleSigOfExpr(p, value)) != NULL && tsig->itemCount >= 2 && tsig->itemCount <= 4) {
+                    /* `const o = parseLine(line);` of a tuple function was told
+                     * `let o: __AetherTuple1 = parseLine(line);`, the internal
+                     * record's name (a model tester's round 708): the tuple
+                     * taken apart, its Bool as `ok`. */
+                    char names[120];
+                    size_t nl = (size_t)snprintf(names, sizeof(names), "%.40s", nameTok->value);
+                    bool lastOk = tsig->itemTypes[tsig->itemCount - 1] &&
+                                  strcmp(tsig->itemTypes[tsig->itemCount - 1], "Bool") == 0;
+                    for (int i = 1; i < tsig->itemCount && nl < sizeof(names); i++)
+                        nl += (size_t)snprintf(names + nl, sizeof(names) - nl, i == tsig->itemCount - 1 && lastOk
+                                                                                   ? ", ok" : ", %.30s%d",
+                                               nameTok->value, i + 1);
+                    snprintf(hint, sizeof(hint), "a value worked out as the program runs is a `let`, and a function "
+                             "that returns a tuple is taken apart: `let (%s) = %s;`%s", names, vt,
+                             lastOk ? ", then `if !ok { ... }` where the program tested for none." : ".");
+                    aetherMoreLinesNote(p->lexer.source, nameTok->line, hint, sizeof(hint), 'c');
+                } else if (!collection && p->functionDepth > 0 &&
                     aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt))) {
+                    if (tn && strncmp(tn, "__Aether", 8) == 0) { free(tn); tn = NULL; }
                     snprintf(hint, sizeof(hint), "a value worked out as the program runs is a `let`: `let %.40s%s%.60s "
                              "= %s;`.", nameTok->value, tn ? ": " : "", tn ? tn : "", vt);
                     aetherMoreLinesNote(p->lexer.source, nameTok->line, hint, sizeof(hint), 'c');

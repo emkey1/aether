@@ -8847,6 +8847,30 @@ On the same build. Line 12 became `let qty = parse_int(parts[1]);`, the hint's f
 
 On the same build. Line 13 became `let price = parse_float(parts[2]);`, the hint's first form, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 15, "'return' is not Aether syntax.", with the hint `ret (new Order {}, false);` and "The `return` on line 17 takes `ret` too." Walked ahead from here, line 17's object, line 14's `isNaN` and line 21's `const` list each had a weaker hint than the series needs; **2026-12-06-22** gives each its own (its CHANGELOG entry lists them), and the program, mended as the hints say, then runs right (`total 93.26 skipped 3`). The next round waits for it.
 
+## The same tester's seven hundred and third round — 2026-12-06
+
+On the dev build 2026-12-06-22 (0d98a9a), switched to before the round. Line 15 became the hint's `ret (new Order {}, false);`, word for word, and nothing else changed (line 17's `return`, which the hint named, stayed). **The pasted answer is not the build's:** it repeats round 702's, line 15's `return`. The tool's binary in its sandbox gives SYN-001 on line 17, "'return' is not Aether syntax.", with the new hint `ret (new Order { item: parts[0], qty: qty, price: price }, true);`, where 2026-12-06-21 copied the object as written. The fifty-fourth pasted answer that the build did not give (703 added to the list of round 642).
+
+## The same tester's seven hundred and fourth round — 2026-12-06
+
+On the same build. Line 17 became the hint's `ret (new Order { item: parts[0], qty: qty, price: price }, true);`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 20, "'function' is not Aether syntax.", with the hint `fn main() -> Void { ... }`.
+
+## The same tester's seven hundred and fifth round — 2026-12-06
+
+On the same build. Line 20 became the hint's `fn main() -> Void {`, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 on line 22 for `isNaN`, where line 22 is a text of the `lines` list, with a hint the build has no form of (`try_parse_float`, which does not exist) and "see SYN-001". The tool's binary in its sandbox gives SYN-001 on line 21 for `const lines: string[] = [...]`, with the hint `let lines: Text[] = [...];` and "Lines 33, 36, 41, 44 and 45 are `const`s like it: each is a `let`.", the 2026-12-06-22 note. The fifty-fifth pasted answer that the build did not give (705 added to the list of round 642).
+
+## The same tester's seven hundred and sixth round — 2026-12-06
+
+On the same build. Line 21's `const` became `let`, its `string[]` kept (the hint wrote `Text[]`), and the five later `const`s the hint named stayed. **The pasted answer is the build's in part:** line 33 and its hint, `let revenue: Map[Text, Real] = {};`, are the build's, but its code and message are not ("SCOPE-001 ... 'revenue' is declared as Map[Text, number] here; Map has no method 'new'."); the tool's binary in its sandbox gives SYN-001, "`new Map<...>()`: a map is not made with `new`." The fifty-sixth pasted answer that the build did not give in whole (706 added to the list of round 642).
+
+## The same tester's seven hundred and seventh round — 2026-12-06
+
+On the same build. Line 33 became the hint's `let revenue: Map[Text, Real] = {};`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 35, "expected loop variable name.", with the 2026-12-06-21 hint written from the line, `loop line in lines {`.
+
+## The same tester's seven hundred and eighth round — 2026-12-06
+
+On the same build. Line 35 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 on line 36, "identifier 'o' not in scope.", with a hint about a function nested in `parseLine`. The tool's binary in its sandbox gives SYN-001 on line 36 for `const o = parseLine(line);`, with the hint `let o: __AetherTuple1 = parseLine(line);` and "Lines 41, 44 and 45 are `const`s like it". The fifty-seventh pasted answer that the build did not give (708 added to the list of round 642). **Finding:** the build's hint named the internal record a tuple function returns, `__AetherTuple1`, a type no program can write; **2026-12-06-23** takes the tuple apart instead, `let (o, ok) = parseLine(line);`, then `if !ok { ... }` (checked with the round's program).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
