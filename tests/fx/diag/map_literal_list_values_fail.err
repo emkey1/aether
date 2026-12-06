@@ -1,0 +1,3 @@
+cannot infer the type of 'scores' from its map literal: a list as a value needs the map's type written.
+`let scores: Map[Text, Int[]] = {...};`, the literal as it is
+!`{}` needs a declared type

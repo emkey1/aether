@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-17
+
+The front end, on `1.11-dev`; not a release.
+
+- `let scores = {"ann": [12, 8], "bob": [7]};`, an inferred map literal whose values are lists, was TYPE-001 "`{}`
+  needs a declared type", with the hint `let scores: Map[Text, Int] = {};`, which would throw the literal away and give
+  the wrong value type. It says "cannot infer the type of 'scores' from its map literal: a list as a value needs the
+  map's type written.", with the hint `let scores: Map[Text, Int[]] = {...};`, the element type read from the first
+  value. A literal with Int, Real, Text, record or map values infers as before.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-16`.
+
 ## 2026-12-06-16
 
 The front end and rea, on `1.11-dev`; not a release. rea is pinned at `1aae412`. A second wave of another model's 1.2

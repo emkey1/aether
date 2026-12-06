@@ -8711,6 +8711,51 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             char hint[200];
             snprintf(hint, sizeof(hint), "write `let %s: Map[Text, Int] = {};` with the value "
                      "type you mean.", nameTok->value ? nameTok->value : "m");
+            /* `let scores = {"ann": [12, 8]};`: a literal with entries whose
+             * values are lists was told it was `{}`, with `Map[Text, Int]`
+             * and the literal thrown away (a model tester's Go series, round
+             * 684). A list as a value needs the map's type written, as a list
+             * of lists does; the hint names it from the first value. */
+            const char *ls = init->child_count >= 3 && p->lexer.source
+                                 ? aetherSourceLine(p->lexer.source, kwLine) : NULL;
+            const char *brace = ls ? strchr(ls, '{') : NULL;
+            const char *eol = ls ? strchr(ls, '\n') : NULL;
+            if (brace && eol && brace > eol) brace = NULL;
+            const char *colon = NULL;
+            for (const char *c = brace; c && *c && *c != '\n'; c++) {
+                if (*c == '"') {
+                    for (c++; *c && *c != '"' && *c != '\n'; c++)
+                        if (*c == '\\' && c[1]) c++;
+                    if (*c != '"') break;
+                    continue;
+                }
+                if (*c == ':') { colon = c; break; }
+            }
+            const char *v = colon ? colon + 1 : NULL;
+            while (v && (*v == ' ' || *v == '\t')) v++;
+            if (init->child_count >= 3) {
+                snprintf(detail, sizeof(detail),
+                         "cannot infer the type of '%s' from its map literal: a list as a "
+                         "value needs the map's type written.", nameTok->value ? nameTok->value : "");
+                snprintf(hint, sizeof(hint), "write the map's type, `let %s: Map[Text, Int[]] = {...};` "
+                         "for lists of Int, the literal as it is.", nameTok->value ? nameTok->value : "m");
+            }
+            if (init->child_count >= 3 && v && *v == '[') {
+                const char *e = v + 1;
+                while (*e == ' ' || *e == '\t') e++;
+                const char *elem = NULL;
+                if (*e == '"') elem = "Text";
+                else if (*e == 't' && strncmp(e, "true", 4) == 0) elem = "Bool";
+                else if (*e == 'f' && strncmp(e, "false", 5) == 0) elem = "Bool";
+                else if (isdigit((unsigned char)*e) || (*e == '-' && isdigit((unsigned char)e[1]))) {
+                    elem = "Int";
+                    for (const char *d = e + 1; *d && *d != ',' && *d != ']' && *d != '\n'; d++)
+                        if (*d == '.') { elem = "Real"; break; }
+                }
+                if (elem)
+                    snprintf(hint, sizeof(hint), "write `let %s: Map[Text, %s[]] = {...};`, the "
+                             "literal as it is.", nameTok->value ? nameTok->value : "m", elem);
+            }
             reportAetherAstErrorWithCode(kwLine, "TYPE-001", detail, hint);
             p->hadError = true;
             freeToken(nameTok);

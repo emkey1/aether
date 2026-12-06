@@ -8741,6 +8741,44 @@ On the same build. Line 27 became `loop x in lines {`, the hint's form, and noth
 
 On the same build. Line 30 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it is round 675's message, the `++` on line 30, for a program that no longer has it. The tool's binary in its sandbox gives SCOPE-001 on line 33, "identifier 'append' not in scope.", hint "Aether has no `append`: write `scores[name] = get(scores, name, []) + [n];`, as a key not yet in the map starts with an empty list." The forty-fourth pasted answer that the build did not give (676 added to the list of round 642).
 
+## The same tester's six hundred and seventy-seventh round — 2026-12-06
+
+On the same build. Line 33 became the hint's `scores[name] = get(scores, name, []) + [n];`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 35, "'var' is not Aether syntax.", hint "a variable is `let avgs: Entry[] = [];`, its first value written."
+
+## The same tester's six hundred and seventy-eighth round — 2026-12-06
+
+On the dev build 2026-12-06-16 (c3c7cda), switched to before the round. Line 35 became the hint's `let avgs: Entry[] = [];`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 36, "expected 'in' in loop range.", hint "a loop over a map's keys is `loop k in keys(scores) { let v = scores[k]; ... }`; there is no `:=` or `range`. Lines 38 and 49 are `range` loops too: each is a `loop`."
+
+## The same tester's six hundred and seventy-ninth round — 2026-12-06
+
+On the same build. Line 36 became the hint's `loop k in keys(scores) { let v = scores[k];`, word for word on one line, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 38, "expected 'in' in loop range.", hint "a loop over a list is `loop s in v { ... }`; there is no `:=` or `range`. Line 49 is a `range` loop too: it is a `loop`."
+
+## The same tester's six hundred and eightieth round — 2026-12-06
+
+On the same build. Line 38 became the hint's `loop s in v {`, and nothing else changed; line 49's `range` loop, which the note named, stayed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SCOPE-001 on line 41, "identifier 'append' not in scope.", hint "Aether has no `append`: write `avgs = avgs + [new Entry { name: k, score: float64To(sumscaled(sum, length(v))) }];`." The hint writes Go's positional `Entry{k, ...}` with its field names and its `len(v)` as `length(v)`.
+
+## The same tester's six hundred and eighty-first round — 2026-12-06
+
+On the same build. Line 41 became the hint's `avgs = avgs + [new Entry { ... }];`, word for word, and nothing else changed. **The pasted answer is not the build's:** the line matches, the words do not. It quotes `'sort.Slice'` and gives the hint "sort records by a field with `sorted_by` / `sorted_by_desc`: `avgs = sorted_by_desc(avgs, "score");`; ... sort by "name" first for ties.", without the lines the call runs to. The tool's binary in its sandbox gives SYN-001 on line 43, "`sort.Slice` is not Aether syntax.", hint "there are no closures: a list of records sorts by a field, and the sort is stable, so sort by the tie's field first: `avgs = sorted_by_desc(sorted_by(avgs, "name"), "score");`. The call runs to line 48: this goes in place of lines 43 to 48." The forty-fifth pasted answer that the build did not give (681 added to the list of round 642).
+
+## The same tester's six hundred and eighty-second round — 2026-12-06
+
+On the same build. Lines 43 to 48, the `sort.Slice` call and its closure, became the hint's one line, `avgs = sorted_by_desc(sorted_by(avgs, "name"), "score");`, as the note said, and nothing else changed. **The pasted answer is the build's in part:** its SYN-001 on line 44, "expected 'in' in loop range.", hint "a loop over a list is `loop e in avgs { ... }`; there is no `:=` or `range`.", is the build's word for word, but four IMP-001 warnings come before it, for the `use "fmt"`, `"sort"`, `"strconv"` and `"strings"` lines, in the build's wording for another language's library; the build gives none of them for this program (checked in the tool's sandbox and outside it), as the parse stops first. The forty-sixth pasted answer that the build did not give, in whole or in part (682 added to the list of round 642).
+
+## The same tester's six hundred and eighty-third round — 2026-12-06
+
+On the same build. Line 44 became the hint's `loop e in avgs {`, and nothing else changed. **The pasted answer is not the build's:** it puts SCOPE-001 on line 46 with "Text has no field 'name'." and the hint "'name' is a field of Entry: read it with a dot on the record, `e.name`.", for a line that already reads `e.name` off an `Entry`. The tool's binary in its sandbox gives SYN-001 on line 50, "'func' is not Aether syntax.", hint "declare functions with `fn`; this one is `fn sumscaled(sum: Int, count: Int) -> Int { ... }`. The `func` on line 54 takes `fn` too, and a `return` in one takes `ret`." The forty-seventh pasted answer that the build did not give (683 added to the list of round 642).
+
+## The same tester's six hundred and eighty-fourth round — 2026-12-06
+
+On the same build. **The program is not a mend of round 683's:** the reply sent a new program of 43 lines (a global `let scores = {"ann": [12, 8], ...}`, an `average` function, `for k, v in scores`, `printf`, a call `main()` at the end) instead of the two `func` lines the message named. **The pasted answer is not the build's either:** it gives SYN-001 on line 1, "expected 'in' after loop variable.", hint "the range form is `loop i in 0..10 { ... }`.", for a line with no loop. The tool's binary in its sandbox gives TYPE-001 on line 1, "`{}` needs a declared type: 'scores' has no value type to infer.", hint "write `let scores: Map[Text, Int] = {};` with the value type you mean." The forty-eighth pasted answer that the build did not give (684 added to the list of round 642).
+
+The build's own message is wrong here: the literal has entries, and its values are lists, so `Map[Text, Int]` and `= {}` would throw it away. An inferred map literal infers with Int, Real, Text, record and map values; with list values it is TYPE-001, as a list of lists is (`let xs = [[1, 2], [3]];`, whose hint writes `Int[][]`). **2026-12-06-17** says so, "cannot infer the type of 'scores' from its map literal: a list as a value needs the map's type written.", with the hint "write `let scores: Map[Text, Int[]] = {...};`, the literal as it is." (the element type from the first value: Int, Real, Text or Bool; `map_literal_list_values_fail`). Inferring a list-valued map literal, or a list of lists, would be a language addition, for the owner.
+
+## The same tester's six hundred and eighty-fifth round — 2026-12-06
+
+On the same build. Back on round 683's program, as asked: line 50 became the hint's `fn sumscaled(sum: Int, count: Int) -> Int {`, word for word, and nothing else changed; line 54's `func` and the `return` the note named stayed. **The pasted answer is not the build's:** it is round 683's message, the `func` on line 50, for a program that no longer has it. The tool's binary in its sandbox gives SYN-001 on line 51, "'return' is not Aether syntax.", hint "Aether returns with `ret`: write `ret sum * 10 / count;`." The forty-ninth pasted answer that the build did not give (685 added to the list of round 642).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

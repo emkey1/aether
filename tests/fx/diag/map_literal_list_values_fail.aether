@@ -1,0 +1,7 @@
+// An inferred map literal whose values are lists: it was told it was `{}`,
+// with `Map[Text, Int]` and the literal thrown away (a model tester's Go
+// series, round 684). The hint names the list's type from its first value.
+fn main() -> Void {
+    let scores = {"ann": [12, 8], "bob": [7, 4]};
+    fx { println(length(scores["ann"])); }
+}
