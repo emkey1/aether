@@ -1,0 +1,9 @@
+// `accumulate(..., 0, [](int s, const Account& a) { return s + a.balance; })`
+// was told back with its lambda (a C++ walk, 2026-12-06).
+type Account { owner: Text; balance: Int; }
+
+fn main() -> Void {
+    let accts: Account[] = [new Account { owner: "ann", balance: 40 }];
+    int total = accumulate(accts.begin(), accts.end(), 0, [](int s, const Account& a) { return s + a.balance; });
+    fx { println(total); }
+}

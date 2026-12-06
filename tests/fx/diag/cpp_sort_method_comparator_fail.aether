@@ -1,0 +1,16 @@
+// A comparator over a method, `a.total() > b.total()`: `sorted_by` takes a
+// field (a C++ walk, 2026-12-06).
+type Item {
+    name: Text;
+    qty: Int;
+    price: Real;
+    fn total() -> Real { ret self.price * real(self.qty); }
+}
+
+fn byTotal(a: Item, b: Item) -> Bool { ret a.total() > b.total(); }
+
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "pen", qty: 10, price: 1.5 }];
+    sort(items.begin(), items.end(), byTotal);
+    fx { println(items[0].name); }
+}

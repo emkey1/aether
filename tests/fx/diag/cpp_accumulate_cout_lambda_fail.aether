@@ -1,0 +1,6 @@
+// `accumulate(b, e, 0, [](int s, const A& a) {...})` in a print: add in a loop, not `sum` (2026-12-06)
+type A { b: Int; }
+fn main() -> Void {
+    let accts: A[] = [new A { b: 1 }, new A { b: 2 }];
+    cout << accumulate(accts.begin(), accts.end(), 0, [](int s, const A& a) { return s + a.b; }) << endl;
+}

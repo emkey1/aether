@@ -1,0 +1,3 @@
+[SCOPE-001]
+not a method: keep `total()` in a field
+sorted_by_desc(items, "sort_key")

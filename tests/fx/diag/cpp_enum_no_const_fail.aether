@@ -1,0 +1,5 @@
+// `Level::High` with no constant declared: a case is a constant (a C++ walk, 2026-12-06)
+fn main() -> Void {
+    let lv: Int = 0;
+    if lv == Level::High { fx { println("x"); } }
+}

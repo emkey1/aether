@@ -1,0 +1,5 @@
+// `cout << stoi("42") + 1 << endl;` was told with `stoi` kept (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    cout << stoi("42") + 1 << endl;
+}

@@ -1,0 +1,12 @@
+// `Level levelOf(double t)` with the enum mended into constants: the hint
+// kept `-> Level` (a C++ walk, 2026-12-06).
+const LOW: Int = 0; const MID: Int = 1; const HIGH: Int = 2;
+
+Level levelOf(double t) {
+    if (t >= 100) return Level::High;
+    return Level::Low;
+}
+
+fn main() -> Void {
+    fx { println(levelOf(150.0)); }
+}

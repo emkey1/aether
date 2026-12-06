@@ -1,2 +1,2 @@
 [SCOPE-001]
-`count(k)` on a map tests a key: write `has(m, k)`.
+`count(k)` on a map tests a key: write `has(m, "a")`.

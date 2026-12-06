@@ -1,0 +1,11 @@
+// `best->getOwner()` was told `best.getOwner`, the call's `()` dropped (a C++
+// walk, 2026-12-06).
+type Account {
+    owner: Text;
+    fn getOwner() -> Text { ret self.owner; }
+}
+
+fn main() -> Void {
+    let best: Account = new Account { owner: "cy" };
+    fx { println(best->getOwner()); }
+}

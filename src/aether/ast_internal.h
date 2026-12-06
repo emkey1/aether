@@ -443,6 +443,8 @@ bool aetherSplitPartsHint(const char *rhs, const char *names, char *hint, size_t
 /* `[{"ann", 91}, ...]` for a list of records, as `[new Student { name: "ann",
  * score: 91 }, ...]`, the fields in the record's order (ast_parser.c). */
 bool aetherRecordListLiteral(const char *typeName, const char *val, char *out, size_t n);
+/* C++ calls in a hint written in Aether's words, in place (ast_parser.c). */
+void aetherCppAlgoCalls(char *buf, size_t n);
 bool aetherRecordLoopHintFor(const char *collType, const char *coll, const char *first, const char *second,
                              char *buf, size_t n);
 char *aetherSliceBaseMissingFieldOwner(AetherParser *p, AST *base);

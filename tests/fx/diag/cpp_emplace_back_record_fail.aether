@@ -1,0 +1,9 @@
+// `items.emplace_back("pen", 10, 1.5);` on a list of records: "only a `type`
+// declares methods" (a C++ walk, 2026-12-06).
+type Item { name: Text; qty: Int; price: Real; }
+
+fn main() -> Void {
+    let items: Item[] = [];
+    items.emplace_back("pen", 10, 1.5);
+    fx { println(length(items)); }
+}

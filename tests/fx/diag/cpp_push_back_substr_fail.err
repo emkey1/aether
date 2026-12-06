@@ -1,0 +1,3 @@
+[SCOPE-001]
+`accts = accts + [new Account { owner: tok[0..comma], balance: parse_int(tok[comma + 1..]) }];`
+!substr(

@@ -1,0 +1,12 @@
+// `this->balance += amt;` in a method was told `this.balance` (a C++ walk,
+// 2026-12-06).
+type Account {
+    balance: Int;
+    fn deposit(amt: Int) -> Void { this->balance += amt; }
+}
+
+fn main() -> Void {
+    let a: Account = new Account { balance: 1 };
+    a.deposit(2);
+    fx { println(a.balance); }
+}

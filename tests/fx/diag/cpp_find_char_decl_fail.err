@@ -1,0 +1,3 @@
+[SYN-001]
+`let comma: Int = index_of(tok, ",");`
+!tok.find(

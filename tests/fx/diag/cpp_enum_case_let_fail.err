@@ -1,0 +1,3 @@
+[SYN-001]
+`let key: Text = lv == HIGH ? "high" : "low";`
+!Level::High ?

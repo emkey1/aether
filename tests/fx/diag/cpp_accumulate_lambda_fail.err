@@ -1,0 +1,3 @@
+[SYN-001]
+`let total: Int = 0; loop a in accts { total = total + a.balance; }`
+!accumulate(accts

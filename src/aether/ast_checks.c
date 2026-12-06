@@ -1090,9 +1090,39 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     /* C++'s `m.count(k)` tests a key; it was told `length(m)` (a walk-ahead of a
      * model tester's C++ habits). */
     if (isCall && aetherTypeNameIsMap(recvType) && strcasecmp(method, "count") == 0) {
-        snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, k)`",
-                 g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m");
+        /* the key as written, `counts.count("mid")` (a C++ walk, 2026-12-06) */
+        const char *mr = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "m";
+        char key[64] = "k";
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[96];
+        snprintf(pat, sizeof(pat), "%s.%s(", mr, method);
+        const char *q = s ? strstr(s, pat) : NULL;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        if (q && (!nl || q < nl)) {
+            const char *a = q + strlen(pat), *e = a;
+            while (*e && *e != ')' && *e != '\n' && *e != '(' && *e != ',') e++;
+            if (*e == ')' && e > a && e - a < (long)sizeof(key)) snprintf(key, sizeof(key), "%.*s", (int)(e - a), a);
+        }
+        snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, %s)`", mr, key);
         hint = buf;
+    }
+    /* `while (!stack.empty())` was told `length(stack) == 0`, the test
+     * turned round (a C++ walk, 2026-12-06) */
+    char emptyBuf[120];
+    if (isCall && strcmp(method, "empty") == 0 && g_builtinMethodRecv[0] && strlen(g_builtinMethodRecv) < 60) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[96];
+        snprintf(pat, sizeof(pat), "!%s.empty()", g_builtinMethodRecv);
+        const char *q = s ? strstr(s, pat) : NULL;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        if (q && (!nl || q < nl)) {
+            snprintf(emptyBuf, sizeof(emptyBuf), "write `length(%s) > 0`", g_builtinMethodRecv);
+            hint = emptyBuf;
+        }
     }
     /* Swift's `seen.insert(n)` on a map kept as a set, `Map[Text, Bool]`: the
      * key in Aether's words, `seen[int_to_text(n)] = true;` (a Swift walk
@@ -1340,6 +1370,55 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         } else if (rv && isCall && (isList || isText) && strcmp(method, "back") == 0) {
             snprintf(cppBuf, sizeof(cppBuf), "write `%s[length(%s) - 1]`", written, written);
             hint = cppBuf;
+        } else if (rv && isCall && isList && strcmp(method, "insert") == 0) {
+            /* `nums.insert(nums.begin(), 0);` was told to build the array
+             * with a loop (a C++ walk, 2026-12-06) */
+            const char *ls = p->lexer.source;
+            for (int l = 1; ls && l < line && *ls; ls++)
+                if (*ls == '\n') l++;
+            char pat[120];
+            snprintf(pat, sizeof(pat), "%s.insert(%s.", written, written);
+            const char *q = ls ? strstr(ls, pat) : NULL;
+            const char *nl = ls ? strchr(ls, '\n') : NULL;
+            hint = NULL;
+            if (q && (!nl || q < nl)) {
+                const char *w = q + strlen(pat);
+                bool atBegin = strncmp(w, "begin()", 7) == 0, atEnd = strncmp(w, "end()", 5) == 0;
+                const char *r = w + (atBegin ? 7 : atEnd ? 5 : 0);
+                const char *k0 = NULL, *k1 = NULL;
+                while (*r == ' ') r++;
+                if (atBegin && *r == '+') {
+                    k0 = r + 1;
+                    while (*k0 == ' ') k0++;
+                    k1 = k0;
+                    while (*k1 && *k1 != ',' && *k1 != '\n' && *k1 != ')') k1++;
+                    r = k1;
+                    while (k1 > k0 && k1[-1] == ' ') k1--;
+                }
+                if ((atBegin || atEnd) && *r == ',') {
+                    const char *v0 = r + 1, *v1;
+                    while (*v0 == ' ') v0++;
+                    int dd = 0;
+                    for (v1 = v0; *v1 && *v1 != '\n'; v1++) {
+                        if (*v1 == '(' || *v1 == '[') dd++;
+                        else if (*v1 == ']') dd--;
+                        else if (*v1 == ')') { if (dd == 0) break; dd--; }
+                        else if (*v1 == ',' && dd == 0) break;
+                    }
+                    int vl = (int)(v1 - v0);
+                    if (*v1 == ')' && vl > 0 && vl < 60) {
+                        if (atEnd)
+                            snprintf(cppBuf, sizeof(cppBuf), "write `%s = %s + [%.*s];`", written, written, vl, v0);
+                        else if (k0 && k1 > k0 && k1 - k0 < 30)
+                            snprintf(cppBuf, sizeof(cppBuf), "write `%s = %s[..%.*s] + [%.*s] + %s[%.*s..];`", written,
+                                     written, (int)(k1 - k0), k0, vl, v0, written, (int)(k1 - k0), k0);
+                        else
+                            snprintf(cppBuf, sizeof(cppBuf), "write `%s = [%.*s] + %s;`", written, vl, v0, written);
+                        hint = cppBuf;
+                    }
+                }
+            }
+            if (!hint) hint = foreignMethodHint(recvType, method, buf, sizeof(buf));
         } else if (rv && isCall && (isList || isText) && strcmp(method, "front") == 0) {
             snprintf(cppBuf, sizeof(cppBuf), "write `%s[0]`", written);
             hint = cppBuf;
@@ -1478,7 +1557,10 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') { ok = false; break; } continue; }
                 if (*e == '(' || *e == '[' || *e == '{') depth++;
                 else if ((*e == ')' || *e == ']' || *e == '}') && depth > 0) depth--;
-                else if ((*e == ')' || *e == ',') && depth == 0) break;
+                else if (*e == ')' && depth == 0) break;
+                /* `items.emplace_back("pen", 10, 1.5)`: the record's
+                 * values, all of them (a C++ walk, 2026-12-06) */
+                else if (*e == ',' && depth == 0 && strcmp(method, "emplace_back") != 0) break;
             }
             char written[96];
             const char *rv = g_builtinMethodRecv[0] ? g_builtinMethodRecv : NULL;
@@ -1490,6 +1572,9 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                  * walk ahead of round 614). */
                 char val[160];
                 snprintf(val, sizeof(val), "%.*s", (int)(e - a), a);
+                /* `Account(tok.substr(0, comma), stoi(...))`: the values in
+                 * Aether's words (a C++ walk, 2026-12-06) */
+                aetherCppAlgoCalls(val, sizeof(val));
                 size_t rl = strlen(recvType);
                 size_t tl = 0;
                 while (isalnum((unsigned char)val[tl]) || val[tl] == '_') tl++;
@@ -1529,11 +1614,13 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                     size_t vl = strlen(val);
                     bool ctor = !list && rl > 2 && tl == rl - 2 && strncmp(val, recvType, tl) == 0 &&
                                 val[tl] == '(' && vl > tl + 2 && val[vl - 1] == ')';
-                    if ((val[0] == '{' || ctor) && rl > 2 && rl < 60 && strcmp(recvType + rl - 2, "[]") == 0 &&
+                    bool emplace = !list && strcmp(method, "emplace_back") == 0 && val[0] != '{' && !ctor;
+                    if ((val[0] == '{' || ctor || emplace) && rl > 2 && rl < 60 && strcmp(recvType + rl - 2, "[]") == 0 &&
                         !strchr(recvType, ',')) {
                         char base[64], wrapped[200];
                         snprintf(base, sizeof(base), "%.*s", (int)(rl - 2), recvType);
                         if (ctor) snprintf(wrapped, sizeof(wrapped), "[{%.*s}]", (int)(vl - tl - 2), val + tl + 1);
+                        else if (emplace) snprintf(wrapped, sizeof(wrapped), "[{%s}]", val);
                         else snprintf(wrapped, sizeof(wrapped), "[%s]", val);
                         if (!strchr(base, '[') && aetherRecordListLiteral(base, wrapped, made, sizeof(made)) &&
                             made[0] == '[') {
@@ -1890,23 +1977,50 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             }
 #define AE_F(w) (fl == (int)strlen(w) && strncmp(f0, w, (size_t)fl) == 0)
             if (xl > 0 && xl < 40 && fl > 0) {
-                if (AE_F("sort") && third && *third == '[') {
+                if (AE_F("sort") && third && (*third == '[' || isalpha((unsigned char)*third) || *third == '_')) {
                     /* `[](const auto& a, const auto& b) { return a.second > b.second; }`;
                      * over several lines, `if (a.score != b.score) return a.score >
                      * b.score; return a.name < b.name;`, two keys (a C++ walk,
                      * 2026-12-06: it was "only a `type` declares methods"). The
                      * body is read to its closing `}`. */
                     char field[40] = "", field2[40] = "";
-                    bool desc = false, desc2 = false, many = false;
-                    const char *body = strchr(third, '{');
+                    bool desc = false, desc2 = false, many = false, byMethod = false;
+                    const char *body = *third == '[' ? strchr(third, '{') : NULL;
+                    /* `sort(items.begin(), items.end(), byTotal);`, a named
+                     * comparator: its body, C++'s `bool byTotal(...) {` or an
+                     * Aether `fn byTotal(...) -> Bool {` (a C++ walk,
+                     * 2026-12-06: it was "only a `type` declares methods") */
+                    if (*third != '[') {
+                        const char *n1 = third;
+                        while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+                        size_t cnl = (size_t)(n1 - third);
+                        const char *src = p->lexer.source;
+                        char cname[48];
+                        snprintf(cname, sizeof(cname), "%.*s", cnl < 40 ? (int)cnl : 0, third);
+                        for (const char *q = src; cnl > 0 && cnl < 40 && *n1 == ')' && q && !body;
+                             q = strstr(q + 1, cname)) {
+                            q = strstr(q, cname);
+                            if (!q) break;
+                            if (q[cnl] != '(' || (q > src && (isalnum((unsigned char)q[-1]) || q[-1] == '_'))) continue;
+                            const char *w = q;
+                            while (w > src && w[-1] == ' ') w--;
+                            bool decl = (w - src >= 4 && strncmp(w - 4, "bool", 4) == 0) ||
+                                        (w - src >= 2 && strncmp(w - 2, "fn", 2) == 0);
+                            const char *br = strchr(q, '{'), *sc = strchr(q, ';');
+                            if (decl && br && (!sc || br < sc)) body = br;
+                        }
+                    }
                     int bd = 0;
                     const char *bodyEnd = NULL;
                     for (const char *q = body; q && *q && q - body < 900; q++) {
                         if (*q == '{') bd++;
                         else if (*q == '}' && --bd == 0) { bodyEnd = q; break; }
                     }
-                    for (const char *r = body; bodyEnd && (r = strstr(r, "return ")) != NULL && r < bodyEnd; r += 7) {
-                        const char *q = r + 7;
+                    for (int kw = 0; kw < 2; kw++)
+                    for (const char *r = body; bodyEnd && (r = strstr(r, kw ? "ret " : "return ")) != NULL && r < bodyEnd;
+                         r += kw ? 4 : 7) {
+                        if (r > body && (isalnum((unsigned char)r[-1]) || r[-1] == '_')) continue;
+                        const char *q = r + (kw ? 4 : 7);
                         while (*q == ' ') q++;
                         const char *pa = q;
                         while (isalnum((unsigned char)*q) || *q == '_') q++;
@@ -1914,6 +2028,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                         const char *g0 = q + 1, *g1 = g0;
                         while (isalnum((unsigned char)*g1) || *g1 == '_') g1++;
                         const char *c = g1;
+                        bool call = c[0] == '(' && c[1] == ')';
+                        if (call) { c += 2; byMethod = true; }
                         while (*c == ' ') c++;
                         if (!((*c == '>' || *c == '<') && c[1] != '=' && g1 - g0 < 30)) { many = true; continue; }
                         const char *rest = c + 1;
@@ -1921,6 +2037,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                         const char *pb = rest;
                         while (isalnum((unsigned char)*rest) || *rest == '_') rest++;
                         if (rest == pb || *rest != '.' || strncmp(rest + 1, g0, (size_t)(g1 - g0)) != 0) { many = true; continue; }
+                        if (call && strncmp(rest + 1 + (g1 - g0), "()", 2) != 0) { many = true; continue; }
                         if (!field[0]) {
                             desc = *c == '>';
                             snprintf(field, sizeof(field), "%.*s", (int)(g1 - g0), g0);
@@ -1943,7 +2060,14 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                             if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(field, sizeof(field), "%s", alt);
                         }
                     }
-                    if (field[0] && field2[0]) {
+                    if (field[0] && byMethod && !field2[0]) {
+                        /* `a.total() > b.total()`: a method, and `sorted_by`
+                         * takes a field */
+                        snprintf(beBuf, sizeof(beBuf), "there are no lambdas, and a list of records sorts by a field, not "
+                                 "a method: keep `%s()` in a field, `sort_key: Real;`, set it on each record, then `%.*s "
+                                 "= %s(%.*s, \"sort_key\");`", field, xl, x0, desc ? "sorted_by_desc" : "sorted_by", xl, x0);
+                        hint = beBuf;
+                    } else if (field[0] && field2[0]) {
                         /* the sorts are stable: the minor key first */
                         snprintf(beBuf, sizeof(beBuf), "there are no lambdas: sort by the second key first and then by "
                                  "the first, `%.*s = %s(%.*s, \"%s\"); %.*s = %s(%.*s, \"%s\");`: the sorts are stable, so "
@@ -1960,6 +2084,12 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 } else if (AE_F("sort") && !third) {
                     snprintf(beBuf, sizeof(beBuf), "write `%.*s = sorted(%.*s);` (`sorted_desc` for the largest first)",
                              xl, x0, xl, x0);
+                    hint = beBuf;
+                } else if (AE_F("unique") && !third) {
+                    /* `nums.erase(unique(nums.begin(), nums.end()), nums.end());`
+                     * (a C++ walk, 2026-12-06) */
+                    snprintf(beBuf, sizeof(beBuf), "write `%.*s = unique(%.*s);`: it keeps each value's first "
+                             "occurrence, sorted or not", xl, x0, xl, x0);
                     hint = beBuf;
                 } else if (AE_F("reverse") && !third) {
                     snprintf(beBuf, sizeof(beBuf), "write `%.*s = reversed(%.*s);`", xl, x0, xl, x0);
@@ -1980,8 +2110,22 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                                  (int)(t1 - third), third);
                         hint = beBuf;
                     }
+                } else if (AE_F("accumulate") && third && strstr(third, "[](") &&
+                           (!strchr(third, '\n') || strstr(third, "[](") < strchr(third, '\n'))) {
+                    /* a lambda that adds, `[](int s, const A& a) { return s +
+                     * a.b; }`: not `sum` of the records (a C++ walk,
+                     * 2026-12-06) */
+                    snprintf(beBuf, sizeof(beBuf), "there are no lambdas: add in a loop, `let total = 0; loop a in %.*s "
+                             "{ total = total + ...; }`", xl, x0);
+                    hint = beBuf;
                 } else if (AE_F("accumulate")) {
                     snprintf(beBuf, sizeof(beBuf), "write `sum(%.*s)`", xl, x0);
+                    hint = beBuf;
+                } else if ((AE_F("min_element") || AE_F("max_element")) && third) {
+                    /* a comparator: the key is the records', not `max_of` */
+                    snprintf(beBuf, sizeof(beBuf), "there are no lambdas: find the position of the %s in a loop, `let "
+                             "best: Int = 0; loop i in 0..length(%.*s) { if ... { best = i; } }`, then `%.*s[best]`",
+                             AE_F("min_element") ? "smallest" : "largest", xl, x0, xl, x0);
                     hint = beBuf;
                 } else if (AE_F("min_element") || AE_F("max_element")) {
                     snprintf(beBuf, sizeof(beBuf), "write `%s(%.*s)`, which stops the program on an empty list",

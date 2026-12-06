@@ -1,0 +1,7 @@
+// `int top = stack.back();` was told `let top: Int = stack.back();` (a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let stack: Int[] = [1, 2];
+    int top = stack.back();
+    fx { println(top); }
+}

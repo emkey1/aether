@@ -1,0 +1,12 @@
+// `ret Level::High;` was told a module's export, `High(...)` (a C++ walk,
+// 2026-12-06).
+const LOW: Int = 0; const MID: Int = 1; const HIGH: Int = 2;
+
+fn levelOf(t: Real) -> Int {
+    if t >= 100.0 { ret Level::High; }
+    ret LOW;
+}
+
+fn main() -> Void {
+    fx { println(levelOf(150.0)); }
+}

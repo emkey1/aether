@@ -1,0 +1,12 @@
+// C++'s `return Level::High;` once the enum is constants: the hint kept
+// `Level::High` (a C++ walk, 2026-12-06).
+const LOW: Int = 0; const MID: Int = 1; const HIGH: Int = 2;
+
+fn levelOf(t: Real) -> Int {
+    if t >= 100.0 { return Level::High; }
+    ret LOW;
+}
+
+fn main() -> Void {
+    fx { println(levelOf(150.0)); }
+}

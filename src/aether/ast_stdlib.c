@@ -362,6 +362,17 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     if (!ftype || !slot) {
         snprintf(detail, sizeof(detail), "Unknown field '%.64s' in type '%.64s' (in %s).", field,
                  arrType, fn);
+        /* `sorted_by_desc(items, "total")` with `fn total()` a method of
+         * Item (a C++ walk, 2026-12-06) */
+        char mkey[160], mhint[320];
+        snprintf(mkey, sizeof(mkey), "%.64s.%.64s", arrType, field);
+        if (p->funcReturns && bindingTableGet(p->funcReturns, mkey, strlen(mkey))) {
+            snprintf(mhint, sizeof(mhint), "`%.64s` is a method of `%.64s`, and %s sorts by a field: keep its value in "
+                     "a field, `sort_key: Real;`, set it on each record, then sort by \"sort_key\"", field, arrType, fn);
+            reportSortedByField(p, line, detail, mhint);
+            free(arrType);
+            return false;
+        }
         reportSortedByField(p, line, detail, "name one of the type's Int, Real or Text fields");
         free(arrType);
         return false;

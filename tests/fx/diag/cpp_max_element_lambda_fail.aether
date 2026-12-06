@@ -1,0 +1,10 @@
+// `auto best = max_element(..., [](const Account& a, const Account& b) {
+// return a.balance < b.balance; });` was told `let best = ...;` (a C++
+// walk, 2026-12-06).
+type Account { owner: Text; balance: Int; }
+
+fn main() -> Void {
+    let accts: Account[] = [new Account { owner: "ann", balance: 40 }];
+    auto best = max_element(accts.begin(), accts.end(), [](const Account& a, const Account& b) { return a.balance < b.balance; });
+    fx { println(best); }
+}

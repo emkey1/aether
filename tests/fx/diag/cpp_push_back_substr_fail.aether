@@ -1,0 +1,11 @@
+// `accts.push_back(Account(tok.substr(0, comma), stoi(tok.substr(comma +
+// 1))));` was told with `substr` and `stoi` kept (a C++ walk, 2026-12-06).
+type Account { owner: Text; balance: Int; }
+
+fn main() -> Void {
+    let accts: Account[] = [];
+    let tok: Text = "ann,40";
+    let comma: Int = index_of(tok, ",");
+    accts.push_back(Account(tok.substr(0, comma), stoi(tok.substr(comma + 1))));
+    fx { println(length(accts)); }
+}

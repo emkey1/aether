@@ -1,0 +1,12 @@
+// `return qty * price;` in a method was told `ret qty * price;`, and
+// SCOPE-001 for the bare fields came next (a C++ walk, 2026-12-06).
+type Item {
+    qty: Int;
+    price: Real;
+    fn total() -> Real { return qty * price; }
+}
+
+fn main() -> Void {
+    let it: Item = new Item { qty: 2, price: 1.5 };
+    fx { println(it.total()); }
+}

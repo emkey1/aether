@@ -1,0 +1,8 @@
+// `size_t comma = tok.find(',');`: the `,` in the character literal read as
+// an argument's end, and the hint kept `tok.find(',')` (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let tok: Text = "ann,40";
+    size_t comma = tok.find(',');
+    fx { println(comma); }
+}

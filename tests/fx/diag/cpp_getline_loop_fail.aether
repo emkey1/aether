@@ -1,0 +1,10 @@
+// `stringstream ss(line);` then `while (getline(ss, tok, ';'))` was told one
+// read, `let tok: Text = parts[0];` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let line: Text = "ann,40;bob,15";
+    stringstream ss(line);
+    string tok;
+    while (getline(ss, tok, ';')) {
+        fx { println(tok); }
+    }
+}

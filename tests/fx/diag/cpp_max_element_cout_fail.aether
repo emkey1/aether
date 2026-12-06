@@ -1,0 +1,6 @@
+// `max_element(b, e, [](...) {...})->b` in a print: a loop finds the position (2026-12-06)
+type A { b: Int; }
+fn main() -> Void {
+    let accts: A[] = [new A { b: 1 }];
+    cout << max_element(accts.begin(), accts.end(), [](const A& a, const A& b) { return a.b < b.b; })->b << endl;
+}

@@ -15,6 +15,39 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-10
+
+The front end, on `1.11-dev`; not a release. Messages from walks of C++ programs and a model tester's rounds.
+Nineteen hints wrote back C++ that would not compile, or an Aether line that would not do what the C++ did, and eleven
+lines had the wrong error or a hint that did not fit.
+
+- Lambdas: `accumulate(..., 0, [](int s, const Account& a) { return s + a.balance; })` was told back with its lambda,
+  and in a print it was told `sum(accts)`; both are told to add in a loop. `max_element` with a comparator was told
+  `real(max_of(accts))` or `max_of(accts)`, and `find_if` with a lambda was told back as written; they are told to find
+  the position in a loop, then `accts[best]` (or `items[f]` when `f != -1`).
+- Sorting with a comparator, `sort(items.begin(), items.end(), byQty)` or a lambda that calls a method, and
+  `nums.erase(unique(...), nums.end())` were told "only a `type` declares methods"; they are told `items =
+  sorted_by_desc(items, "qty");` (a method's value kept in a field first) and `nums = unique(nums);`. `sorted_by_desc`
+  given a method's name is told that it sorts by a field, not "name one of the type's Int, Real or Text fields".
+- Enums: `Level::High` was told to call a module's export; with `const HIGH` declared it is told `HIGH`, and lines
+  that name `Level::High` or return `Level` are told `HIGH` and `-> Int`. Without the constant it is told that Aether
+  has no enums and a case is a constant. In a condition without parens, `if lv == Level::High {` and `loop lv !=
+  Level::High {` were "expected '{'"; they are told the same.
+- `this->balance` was told `this.balance`; it is told `self.balance`, with "a method names its record `self`". A
+  method's bare fields, `return qty * price;`, are told `ret self.qty * self.price;`. `best->getOwner()` keeps its
+  `()`.
+- `s.at(i)`, `stack.back()`, `tok.find(',')`, `tok.substr(0, comma)` and `stoi(...)` were kept in hints as written;
+  they are told `s[i]`, `stack[length(stack) - 1]`, `index_of(tok, ",")`, `tok[0..comma]` and `parse_int(...)`.
+  `!stack.empty()` was told `length(stack) == 0`; it is told `length(stack) > 0`.
+- `nums.insert(nums.begin(), 0)` was told to build the array in a loop; it is told `nums = [0] + nums;` (and a slice
+  join for `begin() + k`). `items.emplace_back("pen", 10, 1.5)` is told `new Item { name: "pen", qty: 10, price: 1.5
+  }`, the values in the fields' order. A map's `count("mid")` is told `has(counts, "mid")`, the key as written.
+- `while (getline(ss, tok, ';'))` over a `stringstream` was told to test `length(parts) == 1`; it is told `loop tok in
+  split(line, ";") { ... }`. A counting loop with a brace-less `cout` body and a Text in it was "expected loop variable
+  name"; it is told the `loop i in 0..length(nums)` form with the body in braces.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-9`.
+
 ## 2026-12-06-9
 
 The front end, on `1.11-dev`; not a release. Messages from walks of three more C++ programs and a model tester's

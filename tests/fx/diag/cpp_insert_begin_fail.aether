@@ -1,0 +1,7 @@
+// `nums.insert(nums.begin(), 0);` was told to build the array with a loop
+// (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let nums: Int[] = [1, 3];
+    nums.insert(nums.begin(), 0);
+    fx { println(nums[0]); }
+}

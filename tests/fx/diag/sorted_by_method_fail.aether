@@ -1,0 +1,13 @@
+// `sorted_by_desc(items, "total")` with `total` a method: "name one of the
+// type's Int, Real or Text fields" (a C++ walk, 2026-12-06).
+type Item {
+    name: Text;
+    price: Real;
+    fn total() -> Real { ret self.price; }
+}
+
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "pen", price: 1.5 }];
+    items = sorted_by_desc(items, "total");
+    fx { println(items[0].name); }
+}

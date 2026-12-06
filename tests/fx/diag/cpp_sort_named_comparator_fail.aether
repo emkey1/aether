@@ -1,0 +1,11 @@
+// `sort(items.begin(), items.end(), byQty);`, a named comparator: "only a
+// `type` declares methods" (a C++ walk, 2026-12-06).
+type Item { name: Text; qty: Int; }
+
+fn byQty(a: Item, b: Item) -> Bool { ret a.qty > b.qty; }
+
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "pen", qty: 10 }, new Item { name: "lamp", qty: 1 }];
+    sort(items.begin(), items.end(), byQty);
+    fx { println(items[0].name); }
+}

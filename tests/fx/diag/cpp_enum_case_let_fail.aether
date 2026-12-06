@@ -1,0 +1,9 @@
+// `string key = lv == Level::High ? "high" : "low";`: the hint kept the
+// case (a C++ walk, 2026-12-06).
+const LOW: Int = 0; const HIGH: Int = 1;
+
+fn main() -> Void {
+    let lv: Int = HIGH;
+    string key = lv == Level::High ? "high" : "low";
+    fx { println(key); }
+}

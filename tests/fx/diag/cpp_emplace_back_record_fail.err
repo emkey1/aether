@@ -1,0 +1,2 @@
+[SCOPE-001]
+`items = items + [new Item { name: "pen", qty: 10, price: 1.5 }];`

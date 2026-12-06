@@ -1,0 +1,6 @@
+// `while (!stack.empty())` was told `length(stack) == 0`, the test turned
+// round (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let stack: Int[] = [1, 2];
+    while (!stack.empty()) { stack = stack[0..length(stack) - 1]; }
+}

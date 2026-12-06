@@ -1,0 +1,3 @@
+[SYN-001]
+`fn levelOf(t: Real) -> Int { ... }`
+!-> Level

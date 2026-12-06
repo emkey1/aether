@@ -8613,6 +8613,22 @@ On the same build. Line 17 mended into `let lo: Int = min(temps[k]);`, the type 
 
 On the same build. Line 18 mended into `let hi: Int = max(temps[k]);`, the type the TYPE-001 hint asked for, and line 19 into `let avg: Real = real(accumulate(temps[k], 0)) / length(temps[k]);`, the hint's line word for word. The pasted answer is the build's, word for word, its version line too: line 20's `cout` told `println(k, " low ", lo, " high ", hi, " avg ", avg);`. The `accumulate` the hint copied is still there; the next build tells it `sum(temps[k])`.
 
+## The same tester's six hundred and forty-seventh round — 2026-12-06
+
+On the dev build 2026-12-06-9 (174153b), switched to before the round. Line 20's `cout` mended into `fx { println(k, " low ", lo, " high ", hi, " avg ", avg); }`, as the hint said, and nothing else. **The pasted answer is not the build's:** it names line 19, SCOPE-001 "Int[] has no method 'size'" with `length(temps[k])` as the hint, but line 19 of the source in the same reply has no `.size()`: it reads `/ length(temps[k])`, as round 646 wrote it. The tool's binary in its sandbox gives line 22's `string widest; int best = -1;`, told `let widest: Text = "";`. The thirty-second pasted answer in eighty rounds that the build did not give, in whole or in part (647 added to the list of round 642).
+
+## The same tester's six hundred and forty-eighth round — 2026-12-06
+
+On the same build. Line 22's `string widest;` mended into `let widest: Text = "";`, the hint's line word for word, and nothing else; `int best = -1;` stays on the line. The pasted answer is the build's, word for word, its version line too: line 22's `int best = -1;`, told `let best: Int = -1;`. On the next build, with that mended, line 23's `for (const auto& kv : temps)` is told `loop k in sorted(keys(temps)) { ... }`, with `kv.first` as `k` and `kv.second` as `temps[k]`. Pasted answers that were not the build's: thirty-two in eighty-one rounds.
+
+## The same tester's six hundred and forty-ninth round — 2026-12-06
+
+On the same build. Line 22's `int best = -1;` mended into `let best: Int = -1;`, the hint's line word for word, and nothing else. **The pasted answer is not the build's, in part:** its second error, line 23's loop over a map told `loop k in sorted(keys(temps)) { ... }`, is the build's word for word, but before it the answer puts a SYN-001 on line 24, `int r = ...` told `let r: Int = max(temps[kv.first]) - min(temps[kv.first]);`, and the build gives no such error: the tool's binary in its sandbox gives line 23's alone. The thirty-third pasted answer in eighty-two rounds that the build did not give, in whole or in part (649 added to the list of round 642).
+
+## The same tester's six hundred and fiftieth round — 2026-12-06
+
+On the same build. Line 23's `for (const auto& kv : temps)` mended into `loop k in sorted(keys(temps))`, and in its body `kv.second` into `temps[k]` and `kv.first` into `k`, as the hint said, nothing else touched. The pasted answer is the build's, word for word, its version line too: line 24's `int r = *max_element(...) - *min_element(...)` told `let r: Int = max_of(temps[k]) - min_of(temps[k]);`. Pasted answers that were not the build's: thirty-three in eighty-three rounds.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

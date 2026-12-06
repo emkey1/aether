@@ -1,0 +1,6 @@
+// `counts.count("mid")` was told `has(counts, k)`, not the key (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"mid": 2};
+    if (counts.count("mid")) { fx { println("yes"); } }
+}

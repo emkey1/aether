@@ -1,0 +1,8 @@
+// `char c = s.at(i);` was told `let c: Text = s.at(i);` (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let s: Text = "a1";
+    let i: Int = 1;
+    char c = s.at(i);
+    fx { println(c); }
+}

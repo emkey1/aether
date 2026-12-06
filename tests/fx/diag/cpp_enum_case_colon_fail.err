@@ -1,0 +1,3 @@
+[SYN-001]
+an enum's case is a constant in Aether: write `HIGH`
+!High(...)

@@ -1,0 +1,9 @@
+// `auto f = find_if(..., [](const Item& i) { return i.qty > 5; });` was told
+// back with its lambda (a C++ walk, 2026-12-06).
+type Item { name: Text; qty: Int; }
+
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "pen", qty: 10 }];
+    auto f = find_if(items.begin(), items.end(), [](const Item& i) { return i.qty > 5; });
+    fx { println(f); }
+}
