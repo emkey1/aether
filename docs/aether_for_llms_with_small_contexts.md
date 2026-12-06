@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-12-06-1*
+*Guide version: 2026-12-06-2*
 
 ## Highest-Value Rules
 
@@ -35,9 +35,9 @@
 11. **TUP-001.** Tuples are narrow: destructure a direct call of a fn or
     method, `let (a, b) = pair();`, or bind it and read a field,
     `let t = pair(); t.0;` (zero-based). A tuple fn may `ret g(x);` when `g`
-    returns the same tuple type. If the producer is an expression, return a
-    record instead. An index past the arity is a compile-time TUP-001. A tuple
-    `@post` uses `result.0`, `result.1`.
+    returns the same tuple type. If the producer is an expression or another
+    module's fn (a tuple does not cross `use`), return a record instead. An
+    index past the arity is TUP-001. A tuple `@post` uses `result.0`.
     Recursion through a tuple-returning function is fine.
 12. **OUT-001.** Return raw Aether source only. No Markdown fences.
 13. **ROOT-001.** If the JSON starts with `{`, extract the named array with
@@ -549,12 +549,11 @@ Imports are advanced; most generated Aether should be single-file.
   missing import's symbols do not exist, and the compiler only warns (IMP-001)
 - **MOD-001**: imported names match exported names exactly — `use` does not
   rename. Module exports `labelScore` → call `labelScore(...)`,
-  never a guessed `label(...)`. Module exports `BaseScore` → use `BaseScore`,
-  not `BASE_SCORE` or another invented spelling.
+  never a guessed `label(...)`; `BaseScore` is never `BASE_SCORE`.
 - file naming: `mod ModuleConsts` → `use "module_consts";`
 - when combining purity with module export, write `@pure` above `export fn`
-- for generated code, assume modules export `const` and `fn`; do not generate
-  exported `type` blocks
+- for generated code, assume modules export `const`, `fn` and the record
+  `type`s their `fn`s return
 
 ```aether
 use "score_utils";

@@ -882,7 +882,9 @@ fn main() -> Void {
 ```
 
 Tuples are deliberately narrow: a tuple is a return type, unpacked or bound
-directly from the call. It cannot be a parameter, a field or an array element.
+directly from the call. It cannot be a parameter, a field or an array element,
+and it does not cross `use`: another file's function returns a record instead
+(chapter 16).
 A position can be read straight off the call, which then runs ahead of the
 statement with its tuple held in a hidden variable:
 
@@ -2040,6 +2042,73 @@ Before 2026-10-22 the missing import was silent unless you passed
 A module follows the same rules as the file that uses it: its effects need
 `fx`, its functions may not change an array argument they do not return, and a
 `@pure` function may not call an export that has effects.
+
+A tuple does not cross `use`. An exported function that hands back several
+values returns a record, an exported `type`, and the program that imports it
+reads the record's fields and methods as it would its own: on a variable, or,
+since `2026-12-06-15`, straight off the call. Here is a module named `Spans`,
+saved as `spans`:
+
+```aether
+mod Spans {
+    export type Span {
+        lo: Int;
+        hi: Int;
+
+        fn width() -> Int {
+            ret self.hi - self.lo;
+        }
+    }
+
+    export fn makeSpan(a: Int, b: Int) -> Span {
+        if a <= b {
+            ret new Span { lo: a, hi: b };
+        }
+        ret new Span { lo: b, hi: a };
+    }
+
+    export fn spanEnds(a: Int, b: Int) -> (Int, Int) {
+        if a <= b {
+            ret (a, b);
+        }
+        ret (b, a);
+    }
+}
+```
+
+```aether
+use "spans";
+
+fn main() -> Void {
+    let s: Span = makeSpan(9, 2);
+    fx { println(s.lo, " ", makeSpan(9, 2).hi, " ", Spans.makeSpan(3, 10).width()); }
+}
+```
+
+```text
+2 9 7
+```
+
+The same two values as a tuple are refused where the program reads them:
+
+```aether @reject=TUP-001
+use "spans";
+
+fn main() -> Void {
+    let (lo, hi) = spanEnds(9, 2);
+    fx { println(lo, " ", hi); }
+}
+```
+
+```text
+prog.aether:4: [TUP-001] Aether tuple parser error: tuple destructuring target is not a known tuple-return function.
+hint: `spanEnds` is another file's function, and a tuple does not cross `use`: let it return a record there, and read its fields.
+help: see TUP-001 in the Aether guide
+```
+
+Tuples stay inside one file by design: widening them waits on structural
+tuple interning (decision D53), while a record crosses `use` under its own
+name.
 
 ---
 

@@ -898,6 +898,21 @@ void aetherForgetStmtCalls(AetherParser *p, const AST *expr) {
         if (p->stmtCalls[i] && aetherSubtreeHas(expr, p->stmtCalls[i])) p->stmtCalls[i] = NULL;
 }
 
+/* Is `name` (`R` or `geo.R`) a record type that a used module exports? Its
+ * fields are in the table as "use:R.f" (aetherImportFieldSink). */
+bool aetherIsImportedRecordName(AetherParser *p, const char *name) {
+    if (!p || !p->fieldTypes || !name || !*name) return false;
+    const char *bare = strrchr(name, '.') ? strrchr(name, '.') + 1 : name;
+    char prefix[112];
+    int pl = snprintf(prefix, sizeof(prefix), "use:%s.", bare);
+    if (pl <= 0 || pl >= (int)sizeof(prefix)) return false;
+    for (size_t i = 0; i < p->fieldTypes->count; i++) {
+        const char *k = p->fieldTypes->items[i].name;
+        if (k && strncmp(k, prefix, (size_t)pl) == 0) return true;
+    }
+    return false;
+}
+
 /* D118: `pair().0`, `make_pt(3).x`, `new C().make(5).n`: the tuple or record
  * that the program's own call gives, bound to a temp ahead of the statement as
  * a library call's is below, so it can be read like a variable. Only while no
@@ -912,6 +927,11 @@ AST *aetherLiftCallResult(AetherParser *p, AST *call, int line) {
     if (!tn) return NULL;
     VarType vt = TYPE_UNKNOWN;
     AST *typeNode = buildTypeNodeFromName(tn, strlen(tn), line, &vt);
+    /* A used module's exported record, `modOrderedPair(50, 8).lo`: its type is
+     * not declared here until the module loads, so it was FIELD-002, "bind it
+     * first", though `let r = modOrderedPair(50, 8);` was typed (another
+     * model's 1.2 probes, 2026-12-06). Its fields are known ("use:R.f"). */
+    if (typeNode && vt == TYPE_UNKNOWN && aetherIsImportedRecordName(p, tn)) vt = TYPE_POINTER;
     if (!typeNode || (vt != TYPE_POINTER && vt != TYPE_RECORD)) {
         if (typeNode) freeAST(typeNode);
         free(tn);

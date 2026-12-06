@@ -1,0 +1,7 @@
+// A tuple does not cross `use`: the module's function returns a record instead.
+use "ordered_span_tuple";
+
+fn main() -> Void {
+    let (lo, hi) = orderedTuple(99, 12);
+    fx { println(lo, " ", hi); }
+}

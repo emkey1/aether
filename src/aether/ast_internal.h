@@ -435,6 +435,7 @@ void aetherNoteStmtCall(AetherParser *p, AST *call);
 bool aetherNoCallBefore(AetherParser *p, const AST *expr);
 void aetherForgetStmtCalls(AetherParser *p, const AST *expr);
 AST *aetherLiftCallResult(AetherParser *p, AST *call, int line);
+bool aetherIsImportedRecordName(AetherParser *p, const char *name);
 AST *aetherHoistArrayConcatArg(AetherParser *p, AST *arg);
 char *aetherLetOperandTypeName(AetherParser *p, AST *e);
 char *aetherArrayLiteralElementHint(AetherParser *p, AST *lit);

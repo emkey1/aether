@@ -1,0 +1,25 @@
+// Stub module for the manual's example of a record crossing `use` (chapter 16).
+mod Spans {
+    export type Span {
+        lo: Int;
+        hi: Int;
+
+        fn width() -> Int {
+            ret self.hi - self.lo;
+        }
+    }
+
+    export fn makeSpan(a: Int, b: Int) -> Span {
+        if a <= b {
+            ret new Span { lo: a, hi: b };
+        }
+        ret new Span { lo: b, hi: a };
+    }
+
+    export fn spanEnds(a: Int, b: Int) -> (Int, Int) {
+        if a <= b {
+            ret (a, b);
+        }
+        ret (b, a);
+    }
+}

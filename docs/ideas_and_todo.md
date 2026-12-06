@@ -8717,6 +8717,30 @@ On the dev build 2026-12-06-13 (aac8f4f), switched to before the round. Line 16 
 
 On the same build. Line 18 became `ret ("", 0, false)`, and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 20, the function's third `return`, hint "Aether returns with `ret`, and several values as one tuple: `ret (parts[0], n, true);`, in a function declared `-> (A, B)`." The three `return`s took three rounds, as the walk ahead of round 669 found; 2026-12-06-14 names lines 18 and 20 in the first one's hint.
 
+## The same tester's six hundred and seventy-first round — 2026-12-06
+
+On the same build. Line 20 became the hint's `ret (parts[0], n, true);`, word for word, and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 23, "'func' is not Aether syntax.", hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`." (2026-12-06-14 adds the file's other `func` lines, 55 and 59.) Line 17's `if err != nil` is still there; the parser passes it, and 2026-12-06-14 tells it `if !ok` when the checker reaches it.
+
+## The same tester's six hundred and seventy-second round — 2026-12-06
+
+On 2026-12-06-14. Line 23 became the hint's `fn main() -> Void {` and nothing else changed: the `func`s on lines 55 and 59, which the same hint named, stayed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 24, "`:=` is not Aether syntax.", with the hint's `let lines: Text[] = [...];` and the new note "Lines 25, 26, 28 and 37 use `:=` too: each is a `let`." (the `for ... :=` lines 27, 36 and 38 are left to the `range` hint).
+
+## The same tester's six hundred and seventy-third round — 2026-12-06
+
+On the same build. The five `:=` lines the note named became `let`s: line 24 the hint's `let lines: Text[] = [...];` word for word, lines 25, 26 and 37 `let x = ...` with Go's values and no `;`, and line 28 `let (name, n, ok) = splitPair(x)`. **The pasted answer is not the build's:** the line and the advice match, the words do not. It quotes `'make'` and gives the hint "a map is `let scores: Map[Text, Int[]] = {};`, empty to start; `[]` is the empty list."; the tool's binary in its sandbox gives SYN-001 on line 25, "`make` is not Aether syntax.", hint "Aether has no `make`: a map starts empty, `let scores: Map[Text, Int[]] = {};`." The forty-second pasted answer that the build did not give (673 added to the list of round 642).
+
+## The same tester's six hundred and seventy-fourth round — 2026-12-06
+
+On the same build. Line 25 became the hint's `let scores: Map[Text, Int[]] = {};`, word for word, and nothing else changed; the `let`s without a `;` on lines 24 to 37 pass. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 27, "expected 'in' in loop range.", hint "a loop over a list is `loop x in lines { ... }`; there is no `:=` or `range`. Lines 36, 38 and 49 are `range` loops too: each is a `loop`."
+
+## Another model's 1.2 module probes — 2026-12-06
+
+A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
+
+### For the next engine batch (rea): a module's `type Span` hides its `fn span` — 2026-12-06
+
+Checked while writing the manual's example: a module that exports `type Span` and `fn span(a, b) -> Span` gives its importer `[FUNC-001] 'span' is not callable.` at `span(1, 4)`, with no hint; the same pair in one file runs. The message comes from rea's semantic pass (`external/rea/src/rea/semantic.c`, "is not callable"): `findModuleExport` compares export names with `strcasecmp` and returns the first match, here the type `Span`, declared first. An exact-case match first would find the function. The guides tell models to keep names apart by more than case only for variables, so a module written this way is fair; the fix is in rea, behind `frontendIsAether()`.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

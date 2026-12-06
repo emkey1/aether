@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-15
+
+The front end, on `1.11-dev`; not a release. Another model's 1.2 module probes.
+
+- A field or a method read straight off another file's function, `makeSpan(9, 2).hi`,
+  `Spans.makeSpan(3, 10).width()`, was FIELD-002, "bind it first", although `let s = makeSpan(9, 2);` was typed and the
+  same read off the program's own function has worked since `2026-12-05-25`. It reads straight off the call, as a
+  local one does.
+- A tuple index read off another file's tuple function, `spanEnds(9, 2).0`, was told to bind the call first, which
+  fails too; it is told that a tuple does not cross `use`, and to return a record there.
+- The rule itself (D53: a tuple does not cross `use`; an exported function returns a record instead) is in the three
+  guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16. The guides told models never to export a
+  `type`; they now export the record types their functions return.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-14`.
+
 ## 2026-12-06-14
 
 The front end, on `1.11-dev`; not a release. A Go program's habits come one to a line, and each cost a round: the first

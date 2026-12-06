@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-06-1*
+*Guide version: 2026-12-06-2*
 
 Everything needed to write correct Aether in one shot.
 
@@ -81,12 +81,12 @@ Everything needed to write correct Aether in one shot.
 21. **TUP-001.** Tuples are narrow. `let (a, b) = pair();` works on a direct
     call of a top-level helper or a method (`v.split()`). To read one field,
     bind it: `let t = pair(); t.0;`. A tuple fn may `ret g(x);` when `g`
-    returns the same tuple type. If the producer is an expression, return a
-    record and read its fields instead.
+    returns the same tuple type. If the producer is an expression or another
+    module's fn (a tuple does not cross `use`), return a record and read its
+    fields instead.
 22. **IMP-001 / MOD-001 / MOD-002.** Canonical import is `use "module_name";`.
-    Never invent an import. Imported names match exported names *exactly* — `use`
-    does not rename, so an export called `labelScore` is called
-    `labelScore`, never a guessed `label`.
+    Never invent an import. Imported names match exported names *exactly*: `use`
+    does not rename, so `labelScore` is never a guessed `label`.
 23. **MS-001.** `MStream` is the memory-stream handle type. `mstream_new()`
     and `mstream_from_text(text)` return `MStream`, never `Int` or `Text`; read
     contents with `mstream_text(ms) -> Text`.
@@ -356,9 +356,8 @@ fn main() -> Void {
 }
 ```
 
-Beyond rule 21's limits, an index at or past the arity (`t.2` on a 2-tuple) is
-a compile-time `TUP-001`. When a limit bites, return a record instead and read
-its fields — records have none of these restrictions:
+Beyond rule 21's limits, an index past the last slot (`t.2` on a 2-tuple) is
+`TUP-001`. When a limit bites, return a record instead and read its fields:
 
 ```aether
 type Pair {
@@ -383,8 +382,8 @@ fn ordered(a: Int, b: Int) -> (Int, Int) {
 }
 ```
 
-Recursion through a tuple-returning function and calls to it from concurrent
-`par` branches are both fine.
+Recursion and concurrent `par` calls through a tuple-returning function are
+fine.
 
 ## Records: `type`
 
@@ -776,7 +775,7 @@ Most generated Aether should be a single file. When a task supplies modules:
 - import with `use "module_name";` at the top of the file, never inside a `fn`;
   it finds a sibling file `module_name` or `module_name.aether`
 - `@pure` goes above `export fn`
-- assume modules export `const` and `fn`
+- assume modules export `const`, `fn` and the record `type`s their `fn`s return
 
 ```aether
 use "score_utils";

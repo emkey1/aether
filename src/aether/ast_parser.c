@@ -4641,8 +4641,25 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     snprintf(detail, sizeof(detail),
                              "tuple index .%.*s access is only supported on a variable, not directly on a call result.",
                              (int)digitLen, digits);
+                /* `spanEnds(9, 2).1` on another file's tuple fn: binding it
+                 * first fails too, so say why (another model's 1.2 probes,
+                 * 2026-12-06). */
+                char crossHint[240];
+                const char *callee = (node->type == AST_PROCEDURE_CALL && node->token && node->token->value)
+                                         ? node->token->value : NULL;
+                if (callee && strrchr(callee, '.')) callee = strrchr(callee, '.') + 1;
+                bool crossUse = callee && *callee && aetherAstIsTopLevelUserFunction(callee) &&
+                                !aetherAstIsOwnTopLevelFunction(callee);
+                if (crossUse)
+                    snprintf(detail, sizeof(detail),
+                             "tuple index .%.*s cannot be read off a call to another file's function.",
+                             (int)digitLen, digits);
+                if (crossUse)
+                    snprintf(crossHint, sizeof(crossHint),
+                             "`%s` is another file's function, and a tuple does not cross `use`: let it "
+                             "return a record there, and read its fields.", callee);
                 reportAetherAstError(aetherSemanticGetSourcePath(), idxLine, "tuple", detail,
-                                     "bind the call first, for example `let t = pair(); t.0;`.");
+                                     crossUse ? crossHint : "bind the call first, for example `let t = pair(); t.0;`.");
                 p->hadError = true;
                 aetherAdvance(p); /* consume the folded '.N' token so parsing can continue */
                 continue;

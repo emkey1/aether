@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-06-1*
+*Guide version: 2026-12-06-2*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -49,7 +49,9 @@ If you only read one part of this document, read **Highest-Value Rules** and
    straight off the call (`pair().0`) unless another call of the same
    statement runs before it. A tuple-return fn may also `ret` a call to a fn
    returning the same tuple type (`ret parseNumber(s, pos);`) or a variable
-   holding one. Assume nothing else. Recursive tuple-returning
+   holding one. A tuple does not cross `use`: a module's fn returns an
+   exported record `type` instead, whose fields read straight off the call
+   (`makeSpan(1, 4).lo`). Assume nothing else. Recursive tuple-returning
    functions (direct or indirect) and concurrent `par`-branch calls to the
    same tuple-returning function are fully supported (tuple returns lower
    to a record returned by value, reentrant per call).
@@ -496,8 +498,8 @@ with a hint to bind the call first. A record's field or method read off a call
 (`makePt(3).x`) follows the same rule, with `FIELD-002`.
 
 When the values do not come from a direct call to a defined top-level
-tuple-return function or method (for example an undefined helper, or a nested
-expression), the compiler reports `TUP-001` ("tuple destructuring target is not
+tuple-return function or method of the same file (for example an undefined
+helper, another module's function, or a nested expression), the compiler reports `TUP-001` ("tuple destructuring target is not
 a known tuple-return function"). Return a record/object instead and read its
 fields:
 
@@ -1865,8 +1867,8 @@ Hard rules:
   `fx`, its functions may not write an array parameter they never return
   (ARR-001), and a `@pure` function cannot call an export that performs
   effects (ANN-001)
-- for generated code, assume modules export `const` and `fn`; do not generate
-  exported `type` blocks
+- for generated code, assume modules export `const` and `fn`, and a `type`
+  only for a record an exported `fn` returns: a tuple does not cross `use`
 - if the task provides a module, copy its export names exactly; do not invent
   wrapper names such as `label(...)`, `normalize(...)`, or `getArea()`
 

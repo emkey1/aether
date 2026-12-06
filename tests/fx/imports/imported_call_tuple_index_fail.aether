@@ -1,0 +1,7 @@
+// A tuple index read straight off another file's tuple fn: binding it first
+// fails too, so the hint says a tuple does not cross `use`.
+use "ordered_span_tuple";
+
+fn main() -> Void {
+    fx { println(orderedTuple(99, 12).0); }
+}

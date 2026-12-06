@@ -546,7 +546,8 @@ carry a tuple annotation when its initializer is a direct call to a tuple fn and
 the annotation matches that fn's return type item by item (D7 class 1); a
 destructuring annotation is checked the same way. A tuple type anywhere else (a
 parameter, a field, an array element), a mismatched annotation and tuple
-assignment `(a, b) = f();` are TUP-001.
+assignment `(a, b) = f();` are TUP-001, and so is a tuple read from another
+file's function: a tuple does not cross `use`.
 
 ```aether @ok id=G.TupleType.3
 fn pair() -> (Int, Int) { ret (1, 2); }

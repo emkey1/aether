@@ -1,0 +1,11 @@
+// A field or a method read straight off an imported function's record, plain
+// and qualified by its module: it was FIELD-002, "bind it first", though the
+// same reads off the program's own function worked (D118).
+use "ordered_span";
+
+fn main() -> Void {
+    let lo: Int = makeOrdered(99, 12).lo;
+    let hi: Int = OrderedSpan.makeOrdered(50, 8).hi;
+    let w: Int = makeOrdered(3, 10).width();
+    fx { println(lo, " ", hi, " ", w, " ", makeOrdered(1, 4).hi + makeOrdered(9, 2).lo); }
+}
