@@ -1,0 +1,12 @@
+// Go's `range` loops in one function; the first one's hint names the others.
+fn main() -> Void {
+	let xs: Int[] = [1, 2, 3];
+	let total = 0;
+	for _, x := range xs {
+		total += x;
+	}
+	for i := range xs {
+		total += i;
+	}
+	fx { println(total); }
+}

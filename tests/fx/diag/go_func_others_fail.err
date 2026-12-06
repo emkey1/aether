@@ -1,0 +1,1 @@
+The `func`s on lines 6 and 10 take `fn` too, and a `return` in one takes `ret`.

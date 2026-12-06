@@ -1,0 +1,14 @@
+// A Go function's three `return`s cost a round each; the first one's hint names the others.
+fn pair(x: Text) -> (Text, Int, Bool) {
+	let parts = split(x, ":");
+	if length(parts) != 2 {
+		return "", 0, false
+	}
+	let (n, ok) = try_parse_int(parts[1]);
+	if !ok {
+		return "", 0, false
+	}
+	return parts[0], n, true
+}
+
+fn main() -> Void { }

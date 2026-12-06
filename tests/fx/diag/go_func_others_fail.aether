@@ -1,0 +1,12 @@
+// Go's `func` on several functions; the first one's hint names the others.
+func main() {
+	fx { println(twice(2)); }
+}
+
+func twice(n int) int {
+	return n * 2
+}
+
+func half(n int) int {
+	return n / 2
+}

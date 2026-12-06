@@ -2883,6 +2883,7 @@ static bool aetherGoFnHint(const char *s, char *out, size_t n);
 static bool aetherGoVarHint(const char *s, char *hint, size_t n);
 static bool aetherGoImportBlockHint(AetherParser *p, const char *open, char *hint, size_t n);
 static bool aetherGoSortSliceHint(const char *s, char *hint, size_t n);
+static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n, const char *what);
 
 /* Swift's `[Int]` and `[String: Int]` where a type goes (a walk-ahead of a model
  * tester's Kotlin and Swift habits): "missing operator or `=` between `[` and
@@ -14721,6 +14722,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                     /* `n, err := strconv.Atoi(parts[1])`, then `if err != nil`
                      * on a Bool, always true (a Go walk, 2026-12-06) */
                     if (goForm && strcmp(before, hint) == 0) aetherGoTupleDeclHint(rhs, names, hint, sizeof(hint));
+                    if (goForm) aetherMoreReturnsNote(rhs, p->current.line, hint, sizeof(hint), ":=");
                 }
                 reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
                 p->hadError = true;
@@ -15084,7 +15086,7 @@ notIncrement:
      * model tester's Go series, checked ahead of round 455). */
     {
         const char *goDetail = NULL;
-        char goHint[360];
+        char goHint[560];
         goHint[0] = '\0';
         if (p->current.type == REA_TOKEN_COLON && p->current.start && p->current.start[1] == '=' &&
             p->prevLength > 0 && p->prevLength < 40 && p->prevStart &&
@@ -15100,6 +15102,7 @@ notIncrement:
             else
                 snprintf(goHint, sizeof(goHint), "declare with `let`: `let %.*s = ...;`; after that, `%.*s = ...` assigns.",
                          p->prevLength, p->prevStart, p->prevLength, p->prevStart);
+            aetherMoreReturnsNote(p->current.start, p->current.line, goHint, sizeof(goHint), ":=");
         } else if (p->prevLength == 7 && p->prevStart && strncmp(p->prevStart, "package", 7) == 0) {
             goDetail = "`package` is not Aether syntax.";
             snprintf(goHint, sizeof(goHint), "a program is one file: leave out `package ...`; it runs `fn main() -> Void { ... }`.");
@@ -16305,6 +16308,8 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (next.type == REA_TOKEN_IDENTIFIER && next.length == 4 && strncmp(next.start, "main", 4) == 0) {
                         snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `fn main() -> Void { ... }`.");
                         useHint = hint;
+                        if (strcmp(fk->word, "func") == 0 && p->current.start)
+                            aetherMoreReturnsNote(p->current.start, p->current.line, hint, sizeof(hint), "func");
                     } else if (p->current.start &&
                                aetherSwiftFnHint(p->current.start + p->current.length, sw, sizeof(sw))) {
                         snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", sw);
@@ -16914,6 +16919,11 @@ static AST *parseStatementInner(AetherParser *p) {
                             useHint = hint;
                         }
                     }
+                    /* A Go function's three `return`s cost a round each (a
+                     * model tester's round 667, 2026-12-06): name the others
+                     * in the function after this one. */
+                    if (useHint == hint && strncmp(hint, "Aether returns with", 19) == 0)
+                        aetherMoreReturnsNote(e, p->current.line, hint, sizeof(hint), "return");
                 }
                 /* Go's forms (a Go walk, 2026-12-06): an `import ( ... )`
                  * block, `type Student struct {` with `Name string` fields,
@@ -16931,6 +16941,7 @@ static AST *parseStatementInner(AetherParser *p) {
                         if (aetherGoFnHint(after, gsw, sizeof(gsw))) {
                             snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", gsw);
                             useHint = hint;
+                            aetherMoreReturnsNote(after, p->current.line, hint, sizeof(hint), "func");
                         }
                     } else if (strcmp(fk->word, "var") == 0 && useHint == fk->hint) {
                         if (aetherGoVarHint(after, hint, sizeof(hint))) useHint = hint;
@@ -16966,6 +16977,25 @@ static AST *parseStatementInner(AetherParser *p) {
                          (int)(b - a), a, (int)(b - a), a);
             else
                 snprintf(hint, sizeof(hint), "write `xs = sorted(xs);`: `sorted` gives a sorted copy.");
+        }
+        /* The closure runs on to its own lines: the sort written in place of
+         * line 44 alone left `if avgs[i].score != ...` and two `return`s
+         * behind, each told something else (a Go walk, 2026-12-06). */
+        {
+            int d = 0, endLine = p->current.line;
+            const char *q = paren;
+            for (; *q; q++) {
+                if (*q == '\n') endLine++;
+                else if (*q == '"') {
+                    for (q++; *q && *q != '"' && *q != '\n'; q++) if (*q == '\\' && q[1]) q++;
+                    if (*q != '"') break;
+                } else if (*q == '(') d++;
+                else if (*q == ')' && --d == 0) break;
+            }
+            size_t hl = strlen(hint);
+            if (*q == ')' && endLine > p->current.line && hl + 80 < sizeof(hint))
+                snprintf(hint + hl, sizeof(hint) - hl, " The call runs to line %d: this goes in place of lines %d to %d.",
+                         endLine, p->current.line, endLine);
         }
         snprintf(detail, sizeof(detail), "`%.*s` is not Aether syntax.", (int)(paren - s), s);
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
@@ -18292,6 +18322,80 @@ static bool aetherGoRecordBodyHint(const char *open, const char *typeName, char 
     return true;
 }
 
+/* Appends " The `return`s on lines 18 and 20 take `ret` too." (`what` is
+ * "return": lines whose first word is `return`) or " Lines 25, 26 and 28 use
+ * `:=` too: each is a `let`." (`what` is ":=": lines with `:=` outside a
+ * string, not a `for`) for the other lines of this function after the
+ * reported one (for "func", the file's later lines that start with `func `), up to
+ * a line that starts at its first column with `}`, `func`, `fn` or `type`;
+ * `s` is on the reported line, `line` its number. Nothing when there are
+ * none. A Go function's `return`s and `:=`s cost a round each (a model
+ * tester's rounds 667 and 668, 2026-12-06). */
+static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n, const char *what) {
+    if (!s || !hint || !what) return;
+    bool decl = strcmp(what, ":=") == 0, fns = strcmp(what, "func") == 0, range = strcmp(what, "range") == 0;
+    int lines[8], k = 0, ln = line;
+    const char *c = strchr(s, '\n');
+    while (c && k < 8) {
+        c++;
+        ln++;
+        if (fns) { /* the file's other Go functions, to its end */
+            if (strncmp(c, "func ", 5) == 0) lines[k++] = ln;
+            c = strchr(c, '\n');
+            continue;
+        }
+        if (*c == '}' || strncmp(c, "func ", 5) == 0 || strncmp(c, "fn ", 3) == 0 || strncmp(c, "type ", 5) == 0)
+            break;
+        const char *w = c;
+        while (*w == ' ' || *w == '\t') w++;
+        if (range) {
+            if ((strncmp(w, "for ", 4) == 0 || strncmp(w, "for\t", 4) == 0) && strstr(w, ":=") &&
+                strstr(w, " range ") && strstr(w, " range ") < strchr(w, '\n'))
+                lines[k++] = ln;
+        } else if (!decl) {
+            if (strncmp(w, "return", 6) == 0 && (w[6] == ' ' || w[6] == '\t' || w[6] == '\n' || w[6] == ';' ||
+                                                  w[6] == '\r' || w[6] == '\0'))
+                lines[k++] = ln;
+        } else if (strncmp(w, "for ", 4) != 0 && strncmp(w, "for\t", 4) != 0) {
+            /* a `for ... := range` loop is not a `let` */
+            for (; *w && *w != '\n'; w++) {
+                if (*w == '"') {
+                    for (w++; *w && *w != '"' && *w != '\n'; w++) if (*w == '\\' && w[1]) w++;
+                    if (*w != '"') break;
+                    continue;
+                }
+                if (w[0] == '/' && w[1] == '/') break;
+                if (w[0] == ':' && w[1] == '=') { lines[k++] = ln; break; }
+            }
+        }
+        c = strchr(c, '\n');
+    }
+    if (k == 0) return;
+    char note[200];
+    size_t nl = decl ? (size_t)snprintf(note, sizeof(note), k == 1 ? " Line %d" : " Lines %d", lines[0])
+              : fns ? (size_t)snprintf(note, sizeof(note), k == 1 ? " The `func` on line %d" : " The `func`s on lines %d",
+                                       lines[0])
+              : range ? (size_t)snprintf(note, sizeof(note), k == 1 ? " Line %d" : " Lines %d", lines[0])
+                    : (size_t)snprintf(note, sizeof(note), k == 1 ? " The `return` on line %d" : " The `return`s on lines %d",
+                                       lines[0]);
+    for (int i = 1; i < k && nl < sizeof(note); i++)
+        nl += (size_t)snprintf(note + nl, sizeof(note) - nl, i == k - 1 ? " and %d" : ", %d", lines[i]);
+    if (nl < sizeof(note)) {
+        if (decl)
+            snprintf(note + nl, sizeof(note) - nl, " use%s `:=` too: each is a `let`.", k == 1 ? "s" : "");
+        else if (fns)
+            snprintf(note + nl, sizeof(note) - nl, " take%s `fn` too, and a `return` in one takes `ret`.",
+                     k == 1 ? "s" : "");
+        else if (range)
+            snprintf(note + nl, sizeof(note) - nl, k == 1 ? " is a `range` loop too: it is a `loop`."
+                                                          : " are `range` loops too: each is a `loop`.");
+        else
+            snprintf(note + nl, sizeof(note) - nl, " take%s `ret` too.", k == 1 ? "s" : "");
+    }
+    size_t hl = strlen(hint);
+    if (hl + strlen(note) + 1 < n) memcpy(hint + hl, note, strlen(note) + 1);
+}
+
 /* `average(xs []int) float64 {`, `s` just past `func`: `fn average(xs:
  * Int[]) -> Real { ... }`. Grouped names, `(sum, count int)`, share the
  * type after them; several results, `(string, int, bool)`, are a tuple.
@@ -18623,7 +18727,19 @@ bool aetherGoNameIsMap(const char *src, const char *before, const char *name, in
 /* `for _, line := range lines {`, `for k, v := range m {` and `for i :=
  * range xs {`, `at` at the `,` or `:=` after the first name: Aether's loop
  * with the program's names, over a map's keys when the map is known. */
+static bool aetherGoRangeHintBody(const char *src, const char *at, const char *first, int fl, char *hint, size_t n);
 bool aetherGoRangeHint(const char *src, const char *at, const char *first, int fl, char *hint, size_t n) {
+    if (!aetherGoRangeHintBody(src, at, first, fl, hint, n)) return false;
+    /* the function's other `range` loops, each a round (a Go walk ahead of
+     * a model tester's round 669, 2026-12-06) */
+    int line = 1;
+    for (const char *q = src; q < at && *q; q++)
+        if (*q == '\n') line++;
+    aetherMoreReturnsNote(at, line, hint, n, "range");
+    return true;
+}
+
+static bool aetherGoRangeHintBody(const char *src, const char *at, const char *first, int fl, char *hint, size_t n) {
     if (!src || !at || !first || fl <= 0 || fl >= 40) return false;
     const char *c = at;
     char second[40] = "";
@@ -18914,6 +19030,57 @@ bool aetherGoPrintLineHint(const char *src, int line, char *hint, size_t n) {
     else
         snprintf(hint, n, "Aether has no `fmt` package: `fx { print(%s); }`; `print` ends no line.", out);
     return true;
+}
+
+/* `if err != nil {` left behind after `n, err := strconv.Atoi(x)` became
+ * `let (n, ok) = try_parse_int(x);`: "identifier 'err' not in scope." with no
+ * hint (a model tester's round 669, 2026-12-06). The Bool the program's own
+ * `try_` call gives, by its name. NULL unless the program tests `name != nil`
+ * or `name == nil`. */
+const char *aetherGoErrNilHint(const char *name) {
+    static PSCAL_THREAD_LOCAL char buf[400];
+    const char *src = aetherGetLastSource();
+    if (!src || !name || !*name) return NULL;
+    size_t nl = strlen(name);
+    if (nl >= 40) return NULL;
+    bool neq = false, found = false;
+    for (const char *c = strstr(src, name); c; c = strstr(c + 1, name)) {
+        if (c > src && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+        const char *q = c + nl;
+        while (*q == ' ') q++;
+        if ((q[0] == '!' || q[0] == '=') && q[1] == '=') {
+            neq = q[0] == '!';
+            q += 2;
+            while (*q == ' ') q++;
+            if (strncmp(q, "nil", 3) == 0 && !isalnum((unsigned char)q[3]) && q[3] != '_') { found = true; break; }
+        }
+    }
+    if (!found) return NULL;
+    /* the program's own `let (n, ok) = try_parse_int(...)` */
+    char okName[40] = "", fnName[40] = "";
+    for (const char *c = strstr(src, "= try_"); c; c = strstr(c + 1, "= try_")) {
+        const char *f = c + 2, *fe = f;
+        while (isalnum((unsigned char)*fe) || *fe == '_') fe++;
+        if (*fe != '(' || fe - f >= 40) continue;
+        const char *r = c;
+        while (r > src && r[-1] == ' ') r--;
+        if (r <= src || r[-1] != ')') continue;
+        const char *e = r - 1, *b = e;
+        while (b > src && (isalnum((unsigned char)b[-1]) || b[-1] == '_')) b--;
+        if (b == e || e - b >= 40) continue;
+        snprintf(okName, sizeof(okName), "%.*s", (int)(e - b), b);
+        snprintf(fnName, sizeof(fnName), "%.*s", (int)(fe - f), f);
+        break;
+    }
+    if (okName[0])
+        snprintf(buf, sizeof(buf), "Aether has no `nil` and no error values: `%s` gives a Bool, `%s`, true when it "
+                 "worked, so `if %s %s nil` is `if %s%s`.", fnName, okName, name, neq ? "!=" : "==", neq ? "!" : "",
+                 okName);
+    else
+        snprintf(buf, sizeof(buf), "Aether has no `nil` and no error values: a `try_` builtin gives a Bool, true when "
+                 "it worked (`let (n, ok) = try_parse_int(x);`), so `if %s %s nil` is `if %sok`.", name,
+                 neq ? "!=" : "==", neq ? "!" : "");
+    return buf;
 }
 
 /* `strings.Split(line, ":")` and the like, the first use of `pkg.` in the

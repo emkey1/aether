@@ -1,0 +1,12 @@
+// `n, err := strconv.Atoi(x)` became `let (n, ok) = try_parse_int(x);`, and Go's `if err != nil` stayed behind.
+fn parse(x: Text) -> Int {
+	let (n, ok) = try_parse_int(x);
+	if err != nil {
+		ret 0;
+	}
+	ret n;
+}
+
+fn main() -> Void {
+	fx { println(parse("4")); }
+}

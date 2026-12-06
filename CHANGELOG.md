@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-14
+
+The front end, on `1.11-dev`; not a release. A Go program's habits come one to a line, and each cost a round: the first
+of them now names the rest.
+
+- The hint for Go's `return a, b, c` names the function's other `return` lines ("The `return`s on lines 18 and 20 take
+  `ret` too."), the hint for `x := ...` (or `a, b := ...`) its other `:=` lines, a `for ... := range` loop not among
+  them ("Lines 25, 26 and 28 use `:=` too: each is a `let`."), the hint for a `range` loop the function's other `range`
+  loops, and the hint for `func` the file's other `func` lines.
+- `sort.Slice(xs, func(i, j int) bool { ... })` over several lines was told the sort, and the sort written in place of
+  its first line alone left the closure's `if` and `return`s behind, each told something else; the hint names the lines
+  the sort replaces ("The call runs to line 49: this goes in place of lines 44 to 49.").
+- `if err != nil {` left behind after `n, err := strconv.Atoi(x)` became `let (n, ok) = try_parse_int(x);` was
+  "identifier 'err' not in scope." with no hint; it is told `if !ok`, by the name the program's own `try_` call gives.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-13`.
+
 ## 2026-12-06-13
 
 The front end and rea, on `1.11-dev`; not a release. rea is pinned at `d8659f7`.

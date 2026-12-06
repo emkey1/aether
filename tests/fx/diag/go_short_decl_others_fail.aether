@@ -1,0 +1,10 @@
+// Go's `:=` on several lines; the first one's hint names the others, and not a `for ... := range` loop.
+fn main() -> Void {
+	lines := ["a:1", "b:2"]
+	total := 0
+	for _, x := range lines {
+		parts := split(x, ":")
+		total += length(parts)
+	}
+	fx { println(total); }
+}

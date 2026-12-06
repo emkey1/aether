@@ -1,0 +1,13 @@
+// Go's `sort.Slice` with a closure over several lines: the hint names the lines the sort replaces.
+type Entry { name: Text; score: Int; }
+
+fn main() -> Void {
+	let avgs: Entry[] = [new Entry { name: "a", score: 2 }, new Entry { name: "b", score: 3 }];
+	sort.Slice(avgs, func(i, j int) bool {
+		if avgs[i].score != avgs[j].score {
+			return avgs[i].score > avgs[j].score
+		}
+		return avgs[i].name < avgs[j].name
+	})
+	fx { println(avgs[0].name); }
+}

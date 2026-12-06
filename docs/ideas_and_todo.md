@@ -8705,6 +8705,18 @@ On the same build. Line 11 became the hint's `fn splitPair(x: Text) -> (Text, In
 
 On the same build. Line 12 became the hint's `let parts = split(x, ":");`, word for word, and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 14, "'return' is not Aether syntax.", hint "Aether returns with `ret`, and several values as one tuple: `ret ("", 0, false);`, in a function declared `-> (A, B)`." Line 13's Go `if len(parts) != 2 {` passed as it stands.
 
+## The same tester's six hundred and sixty-eighth round — 2026-12-06
+
+On the same build. Line 14 became `ret ("", 0, false)`, the hint's form without its `;` (accepted), and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 16, "`n, err :=` is not Aether syntax.", hint "to take a tuple apart, write `let (n, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` where Go tests `err != nil`: `ok` is true when the text is a whole number." The finding, from a walk ahead of the round: the function's other two `return`s, on lines 18 and 20, would cost a round each after this one; the next language version names them in the first `return`'s hint.
+
+## The same tester's six hundred and sixty-ninth round — 2026-12-06
+
+On the dev build 2026-12-06-13 (aac8f4f), switched to before the round. Line 16 became the hint's `let (n, ok) = try_parse_int(parts[1]);`, word for word; line 17's `if err != nil {` was left as it stood, though the hint named it. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 18, the second `return`, with the same tuple hint as round 667's. The findings, from a walk ahead of the round over the rest of the program: each Go habit costs a round per line (the `return`s, the `:=`s, the `range` loops, the `func`s), `sort.Slice`'s closure written over in its first line alone leaves its body behind, and line 17's `err` would be "identifier 'err' not in scope." with no hint. The next language version names the other lines in the first one's hint, the lines the sort replaces, and `if !ok` for the `err`.
+
+## The same tester's six hundred and seventieth round — 2026-12-06
+
+On the same build. Line 18 became `ret ("", 0, false)`, and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 20, the function's third `return`, hint "Aether returns with `ret`, and several values as one tuple: `ret (parts[0], n, true);`, in a function declared `-> (A, B)`." The three `return`s took three rounds, as the walk ahead of round 669 found; 2026-12-06-14 names lines 18 and 20 in the first one's hint.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

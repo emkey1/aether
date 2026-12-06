@@ -1440,6 +1440,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((hint = aetherGoPackageHint(ident)) != NULL) {
         return hint;
     }
+    /* `if err != nil {` after the tuple became `let (n, ok) = try_...` (a
+     * model tester's round 669, 2026-12-06) */
+    if ((hint = aetherGoErrNilHint(ident)) != NULL) {
+        return hint;
+    }
     if ((hint = aetherNameHintFor(ident)) != NULL) {
         return hint;
     }

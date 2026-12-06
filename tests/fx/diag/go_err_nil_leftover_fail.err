@@ -1,0 +1,1 @@
+Aether has no `nil` and no error values: `try_parse_int` gives a Bool, `ok`, true when it worked, so `if err != nil` is `if !ok`.

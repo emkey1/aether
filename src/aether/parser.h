@@ -16,6 +16,7 @@ const char *aetherGetLastSource(void);
  * like, in Aether's words (a Go walk, 2026-12-06). */
 bool aetherGoPrintLineHint(const char *src, int line, char *hint, size_t n);
 const char *aetherGoPackageHint(const char *pkg);
+const char *aetherGoErrNilHint(const char *name);
 void aetherClearLastSource(void);
 
 /* --- Parser side-registries for AST-based semantic checks -------------------
