@@ -1,0 +1,6 @@
+// Swift's `if let at = nums.firstIndex(where: { $0 > 10 })`: the hint
+// wrote the call back (a Swift walk ahead of a model tester's round 627).
+fn main() -> Void {
+    let nums: Int[] = [4, 8, 15, 16];
+    if let at = nums.firstIndex(where: { $0 > 10 }) { fx { println(at); } }
+}

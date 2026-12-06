@@ -1,0 +1,6 @@
+// Swift's `Int.random(in: 1...6)`: "give them in order, without names" (a
+// Swift walk ahead of a model tester's round 627).
+fn main() -> Void {
+    let roll = Int.random(in: 1...6);
+    fx { println(roll); }
+}

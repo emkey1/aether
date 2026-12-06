@@ -1,0 +1,4 @@
+[SYN-001]
+a value worked out in a type's body is a method
+write `fn total() -> Real { ret real(self.qty) * self.price; }`, and call it `x.total()`
+!write `total: Real;`

@@ -1,0 +1,3 @@
+[SYN-001]
+`stringstream` is not Aether syntax.
+`let parts = split(line, ",");`, test `length(parts) == 2`, then `let city: Text = parts[0]; let temp: Text = parts[1];`

@@ -1,0 +1,2 @@
+[SYN-001]
+one `let` declares one name: `let x = 3; let y = 9;`

@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let totals: Real[] = []; loop x in items { totals = totals + [x.total()]; }`

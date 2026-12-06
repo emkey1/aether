@@ -1,0 +1,13 @@
+// Swift's key path `items.map(\.total)`, a method of the record: the list
+// in a loop (a Swift walk ahead of a model tester's round 624).
+type Item {
+    qty: Int;
+    price: Real;
+    fn total() -> Real { ret real(self.qty) * self.price; }
+}
+
+fn main() -> Void {
+    let items: Item[] = [new Item { qty: 3, price: 1.5 }];
+    let totals = items.map(\.total);
+    fx { println(length(totals)); }
+}

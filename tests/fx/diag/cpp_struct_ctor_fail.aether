@@ -1,0 +1,9 @@
+// C++'s struct with a constructor's initializer list: the general "records
+// are `type Name { field: Type; }`" (a model tester's C++ series, walked
+// ahead of round 626).
+struct Stats { int low; int high; double avg; Stats(): low(0), high(0), avg(0) {} };
+
+fn main() -> Void {
+    let s = new Stats { };
+    fx { println(s.low); }
+}

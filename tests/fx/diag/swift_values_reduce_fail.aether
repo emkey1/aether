@@ -1,0 +1,8 @@
+// Swift's `counts.values.reduce(0, +)`: told `values(counts)` alone, the
+// adding left for the next round (a Swift walk ahead of a model tester's
+// round 627).
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 2, "b": 3};
+    let total = counts.values.reduce(0, +);
+    fx { println(total); }
+}

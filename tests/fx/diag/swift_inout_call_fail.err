@@ -1,0 +1,3 @@
+[SYN-001]
+`&x` is not Aether syntax.
+`let (x2, y2) = swapPair(x, y);`, then `x = x2; y = y2;`

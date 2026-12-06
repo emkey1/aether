@@ -1,0 +1,5 @@
+// C++'s `cout << fixed << setprecision(1);`: told `print(fixed,
+// setprecision(1))` (a model tester's C++ series, walked ahead of round 626).
+fn main() -> Void {
+    cout << fixed << setprecision(1);
+}

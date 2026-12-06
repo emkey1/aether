@@ -1,0 +1,2 @@
+[SYN-001]
+leave out lines 1 to 5, the `#include` lines and the `using namespace` line.

@@ -1,0 +1,2 @@
+[SYN-001]
+one `let` declares one name, with its first value: `let city: Text = ""; let temp: Text = "";`

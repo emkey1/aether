@@ -1,0 +1,2 @@
+[SYN-001]
+`if score >= 90 && score <= 100 { ... } else if score >= 80 && score < 90 { ... } else { ... }`

@@ -1,0 +1,6 @@
+// C++'s `map<string, vector<int>> temps;` starts empty: the hint wrote
+// `= ...;` (a model tester's C++ series, walked ahead of round 626).
+fn main() -> Void {
+    map<string, vector<int>> temps;
+    fx { println(length(temps)); }
+}

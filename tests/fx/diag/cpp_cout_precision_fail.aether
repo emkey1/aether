@@ -1,0 +1,6 @@
+// The `setprecision(1)` a line above still holds for a later `cout` (a model
+// tester's C++ series, walked ahead of round 626).
+fn main() -> Void {
+    let avg = 12.0;
+    cout << setprecision(1) << fixed << endl; cout << "avg " << avg << endl;
+}

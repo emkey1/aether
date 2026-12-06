@@ -1,0 +1,13 @@
+// Swift's `if let (q, r) = divide(17, 5) {`: "unexpected token '='" and the
+// general hint (a Swift walk ahead of a model tester's round 627). The
+// function gives a found flag with the values.
+fn divide(a: Int, b: Int) -> (Int, Int, Bool) {
+    if b == 0 { ret (0, 0, false); }
+    ret (a / b, a % b, true);
+}
+
+fn main() -> Void {
+    if let (q, r) = divide(17, 5) {
+        fx { println(q, " ", r); }
+    }
+}

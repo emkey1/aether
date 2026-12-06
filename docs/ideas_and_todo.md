@@ -8525,6 +8525,26 @@ The first round on the dev build 2026-12-06-4 (debd347), which gives round 622's
 
 On the dev build 2026-12-06-4 (debd347), after round 623's correction. Line 25's `println` put in an `fx` block, and line 27's template made `let n = 0; loop x in sorted { if x.avg > 70 { n = n + 1; } }` and `fx { println("above 70: ", n) }` as the real hints wrote them. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): exit 0, `cy: 82.5`, `ann: 80.0`, `eve: 72.0`, `dee: 66.0`, `bob: 57.5`, `above 70: 3`. That ends the Swift series, running and right, twenty-three rounds after it began. No finding.
 
+## The same tester's six hundred and twenty-fifth round — 2026-12-06
+
+On the dev build 2026-12-06-4 (debd347). A new series: a short program written the way a hurried model with C++ habits would write it on a first try (a list of "city,temp" texts, the bad lines skipped and counted, each city's lowest, highest and average temperature, then the widest range), with `#include`s, `using namespace std;`, a `struct` with a constructor, `int main()`, `vector`, `map<string, vector<int>>`, `stringstream` and `getline`, `try { stoi(...) } catch (...)`, `*min_element(...)`, `accumulate(...)` and `cout << ... << endl`. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "`#include` is not Aether syntax." on line 1, hint "Aether's builtins need no import: leave out this line (`iostream` is a C or C++ header).". Finding: the program has seven `#include` lines and a `using namespace std;`, and each would take a round of its own; walked ahead on the work build, the hint names the run, "leave out lines 1 to 8, the `#include` lines and the `using namespace` line.". T'Ra's tool moved to 2026-12-06-5 (0d9fe59) after this round; it gives the same answer for this file.
+
+## The same tester's six hundred and twenty-sixth round — 2026-12-06
+
+The first round on the dev build 2026-12-06-5 (0d9fe59), which gives round 625's file the same answer. Line 1's `#include <iostream>` taken out as the hint said, and nothing else. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "`#include` is not Aether syntax." on line 1, now `#include <vector>`, hint "leave out this line (`vector` is a C or C++ header).". No new finding: round 625's, a round for each of the six `#include` lines left and the `using namespace std;`, as it plays out.
+
+## The same tester's six hundred and twenty-seventh round — 2026-12-06
+
+On the dev build 2026-12-06-5 (0d9fe59). Line 1's `#include <vector>` taken out, and nothing else. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 "`#include` is not Aether syntax." on line 1, now `#include <string>`. No new finding.
+
+## The same tester's six hundred and twenty-eighth round — 2026-12-06
+
+On the dev build 2026-12-06-5 (0d9fe59). Line 1's `#include <string>` taken out, and nothing else. **The pasted answer is not the build's:** the paste gives, for line 1's `#include <map>`, the hint "leave out this line (`map` is a C or C++ header)."; the tool's binary in its sandbox gives "imports are written `use "module_name";`.", twice over. The twenty-third pasted answer in sixty-nine rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628). Finding, from the build's answer: `map` was not on the compiler's list of other languages' libraries, so `#include <map>` was told `use "module_name";`, a module that is not there, and so were `<sstream>`, `<algorithm>` and `<iomanip>`, the program's next three lines. Fixed on the work build: an angle-bracket header is always told a C or C++ header to leave out.
+
+## The same tester's six hundred and twenty-ninth round — 2026-12-06
+
+On the dev build 2026-12-06-5 (0d9fe59). Line 1's `#include <map>` mended into `use "map";`, as the build's hint said, and nothing else. The pasted answer is the build's: `#include <sstream>` on line 2 is told "imports are written `use "module_name";`." again. On the work build for 2026-12-06-6 the same file is told to leave out lines 2 to 5, the `#include` lines and the `using namespace` line; with them gone, the next answer is the record hint for line 3's `struct Stats { ... Stats(): low(0), ... {} };`.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

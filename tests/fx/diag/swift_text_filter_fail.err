@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let letters = ""; loop ch in "a1b2c3" { if is_alpha(ch) { letters = letters + ch; } }`

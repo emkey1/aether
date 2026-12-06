@@ -1,0 +1,10 @@
+#include <iostream>
+#include <vector>
+#include <map>
+
+using namespace std;
+// C++'s run of `#include`s and `using namespace std;`: told one line a round,
+// eight rounds for a model tester (round 625 on).
+int main() {
+    return 0;
+}

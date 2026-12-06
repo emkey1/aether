@@ -1,0 +1,6 @@
+// Swift's `var x = 3, y = 9`: the hint wrote `let x = 3, y = 9;`, which
+// one `let` cannot do (a Swift walk ahead of a model tester's round 627).
+fn main() -> Void {
+    var x = 3, y = 9
+    fx { println(x + y); }
+}

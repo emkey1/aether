@@ -1,0 +1,11 @@
+// A C++ struct over several lines, a field without a default and a method
+// (a model tester's C++ series, walked ahead of round 626).
+struct Point {
+    double x;
+    double y = 0;
+    string label;
+    int area() const { return 0; }
+};
+
+fn main() -> Void {
+}

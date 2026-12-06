@@ -1,0 +1,3 @@
+[SYN-001]
+a variable is `let items: Item[] = [new Item { name: "pen", qty: 3 }, new Item { name: "cup", qty: 0 }];`
+!Int[]

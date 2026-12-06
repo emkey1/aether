@@ -1,0 +1,4 @@
+[SYN-001]
+a loop over a map is written with `in`, over its keys.
+`loop k in sorted(keys(temps)) { ... }`
+`kv.second` is `temps[k]`

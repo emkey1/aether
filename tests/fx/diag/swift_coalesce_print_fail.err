@@ -1,0 +1,4 @@
+[SYN-001]
+`??` is not Aether syntax.
+`get(counts, "the", 0)`
+!Expected ':' in conditional expression.

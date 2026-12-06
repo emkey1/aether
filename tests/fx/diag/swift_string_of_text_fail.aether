@@ -1,0 +1,10 @@
+// Swift's `counts[String(w)]` on a word from `split`, and `nums.indices.count`
+// (a Swift walk ahead of a model tester's round 627).
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    loop w in split("the cat the", " ") {
+        counts[String(w)] = get(counts, w, 0) + 1;
+    }
+    let nums: Int[] = [4, 8];
+    fx { println(get(counts, "the", 0), " ", nums.indices.count); }
+}

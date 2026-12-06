@@ -1,0 +1,7 @@
+// Swift's `print(counts["the"] ?? 0)`: a second error, "Expected ':' in
+// conditional expression.", followed the `??` one (a Swift walk ahead of a
+// model tester's round 627).
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    fx { println(counts["the"] ?? 0); }
+}

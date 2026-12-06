@@ -1,0 +1,2 @@
+[SYN-001]
+a Real prints with 1 decimal as `format_float(x, 1)`

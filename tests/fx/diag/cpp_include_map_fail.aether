@@ -1,0 +1,6 @@
+#include <map>
+// C++'s `#include <map>` was told `use "module_name";`, a module that is not
+// there: `map` was not on the list of other languages' libraries (a model
+// tester's round 628). An angle-bracket header is always the system's.
+fn main() -> Void {
+}

@@ -1,0 +1,7 @@
+// C++'s `++skipped;`: the hint said `x += 1;` (a model tester's C++ series,
+// walked ahead of round 626).
+fn main() -> Void {
+    let skipped = 0;
+    if skipped == 0 { ++skipped; }
+    fx { println(skipped); }
+}

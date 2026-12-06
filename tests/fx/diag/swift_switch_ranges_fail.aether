@@ -1,0 +1,13 @@
+// Swift's `switch` over ranges had the general hint (a Swift walk ahead
+// of a model tester's round 624).
+fn grade(score: Int) -> Text {
+    switch score {
+    case 90...100: return "A"
+    case 80..<90: return "B"
+    default: return "C"
+    }
+}
+
+fn main() -> Void {
+    fx { println(grade(95)); }
+}

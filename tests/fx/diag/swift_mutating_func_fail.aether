@@ -1,0 +1,11 @@
+// Swift's `mutating func` in a record's body was "the name comes first:
+// `func: mutating`" (a Swift walk ahead of a model tester's round 624).
+type Item {
+    name: Text;
+    qty: Int;
+    mutating func restock(_ n: Int) { qty += n }
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

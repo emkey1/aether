@@ -1,0 +1,4 @@
+[SYN-001]
+`if score > 90 { PASS } else { FAIL }`
+`const PASS: Int = 0; const FAIL: Int = 1;`
+!`?.`

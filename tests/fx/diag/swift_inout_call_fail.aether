@@ -1,0 +1,12 @@
+// Swift's `swapPair(&x, &y)`: "expected an expression, found '&'" with no
+// hint (a Swift walk ahead of a model tester's round 627).
+fn swapPair(a: Int, b: Int) -> (Int, Int) {
+    ret (b, a);
+}
+
+fn main() -> Void {
+    let x = 3;
+    let y = 9;
+    swapPair(&x, &y);
+    fx { println(x, " ", y); }
+}

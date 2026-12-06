@@ -1,0 +1,8 @@
+// C++'s `try { int t = stoi(temp); ... } catch (...)`: "return a status value"
+// (a model tester's C++ series, walked ahead of round 626).
+fn main() -> Void {
+    let temp = "12";
+    let skipped = 0;
+    try { int t = stoi(temp); fx { println(t); } }
+    catch (...) { skipped += 1; }
+}

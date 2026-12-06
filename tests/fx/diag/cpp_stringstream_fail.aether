@@ -1,0 +1,11 @@
+// C++'s `stringstream ss(line);` and `getline(ss, city, ',')`: "missing
+// operator or `=` between `stringstream` and `ss`" (a model tester's C++
+// series, walked ahead of round 626).
+fn main() -> Void {
+    let line = "york,10";
+    stringstream ss(line);
+    string city, temp;
+    getline(ss, city, ',');
+    getline(ss, temp, ',');
+    fx { println(city); }
+}

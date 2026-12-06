@@ -414,8 +414,14 @@ static const AetherNameHint kAetherNameHints[] = {
     /* Java's `String.valueOf(n)`, `String.format("%.2f", x)` and
      * `String.join(", ", xs)` (a model tester's Java series, checked ahead
      * of round 503). */
+    /* Swift's `counts[String(w)]` on a word from `split` (a Swift walk ahead
+     * of round 627): a Text already. */
     { "String", "to make a Text, write `int_to_text(n)`, `format_float(x, 2)` for a Real with two decimals, "
-                "`join(xs, sep)`, or join with `+`: `\"\" + x`." },
+                "`join(xs, sep)`, or join with `+`: `\"\" + x`; Swift's `String(w)` of a value that is a Text "
+                "already, a word from `split`, is just `w`." },
+    /* Swift's `nums.indices` (a Swift walk ahead of round 627). */
+    { "indices", "Swift's `xs.indices` is a loop over the positions, `loop i in 0..length(xs) { ... }`, and their "
+                 "count is `length(xs)`." },
     { "sprintf", "join the parts with `+`; `format_float(x, 2)` gives a Real two decimals." },
     { "to_lower", "did you mean 'lower(s)'?" },
     { "uppercase", "did you mean 'upper(s)'?" },

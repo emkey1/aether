@@ -1,0 +1,11 @@
+// Swift's list of initializers after `var` was told `Int[]` with the calls
+// kept (a Swift walk ahead of a model tester's round 624).
+type Item {
+    name: Text;
+    qty: Int;
+}
+
+fn main() -> Void {
+    var items = [Item(name: "pen", qty: 3), Item(name: "cup", qty: 0)]
+    fx { println(length(items)); }
+}

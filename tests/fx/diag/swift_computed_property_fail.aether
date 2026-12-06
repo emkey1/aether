@@ -1,0 +1,11 @@
+// Swift's computed property was told `total: Real;`, a field the program
+// never sets (a Swift walk ahead of a model tester's round 624).
+type Item {
+    qty: Int;
+    price: Real;
+    var total: Double { return Double(qty) * price }
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

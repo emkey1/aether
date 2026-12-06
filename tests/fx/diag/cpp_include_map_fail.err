@@ -1,0 +1,3 @@
+[SYN-001]
+leave out this line (`map` is a C or C++ header).
+!use "module_name"

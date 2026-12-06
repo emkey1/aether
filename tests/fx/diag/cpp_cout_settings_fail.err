@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no `cout` and no stream settings.
+leave this line out: a Real prints with 1 decimal as `format_float(x, 1)`
+!print(fixed

@@ -1,0 +1,2 @@
+[SYN-001]
+this function returns nothing (`-> Void`): leave out `return 0;`

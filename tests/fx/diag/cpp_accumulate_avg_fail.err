@@ -1,0 +1,2 @@
+[SYN-001]
+`let avg: Real = real(sum(xs)) / length(xs);`

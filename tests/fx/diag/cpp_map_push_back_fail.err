@@ -1,0 +1,3 @@
+[SCOPE-001]
+append with `temps[city] = get(temps, city, []) + [10];`: a missing key starts as `[]`
+!__aether

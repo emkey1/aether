@@ -1,0 +1,9 @@
+// Swift's `enum Grade { case pass, fail }`: the cases named in the hint (a
+// Swift walk ahead of a model tester's round 624).
+enum Grade {
+    case pass, fail
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

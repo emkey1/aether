@@ -1,0 +1,3 @@
+[SYN-001]
+records are `type Stats { low: Int = 0; high: Int = 0; avg: Real = 0.0; }`
+`new Stats { }`

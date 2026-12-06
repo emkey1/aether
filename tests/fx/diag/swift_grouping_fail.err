@@ -1,0 +1,3 @@
+[SYN-001]
+Aether has no `Dictionary(grouping:by:)`
+`let byFirst: Map[Text, Text[]] = {}; loop x in items { let k: Text = x[0]; byFirst[k] = get(byFirst, k, []) + [x]; }`

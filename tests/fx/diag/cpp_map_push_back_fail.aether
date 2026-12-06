@@ -1,0 +1,9 @@
+// C++'s `temps[city].push_back(t)` on a map of lists: the hint wrote a
+// hidden name, `__aether_mr_1` (a model tester's C++ series, walked ahead of
+// round 626). `[]` makes a missing key, which Aether's `m[k]` does not.
+fn main() -> Void {
+    let temps: Map[Text, Int[]] = {};
+    let city = "york";
+    temps[city].push_back(10);
+    fx { println(length(temps)); }
+}

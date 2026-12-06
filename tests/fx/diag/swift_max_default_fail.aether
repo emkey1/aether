@@ -1,0 +1,7 @@
+// Swift's `scores.max() ?? 0`: the empty list tested (a Swift walk ahead
+// of a model tester's round 624).
+fn main() -> Void {
+    let scores: Int[] = [95, 82, 71];
+    let best = scores.max() ?? 0
+    fx { println(best); }
+}

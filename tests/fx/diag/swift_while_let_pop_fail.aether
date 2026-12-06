@@ -1,0 +1,8 @@
+// Swift's `while let top = stack.popLast()` was "expected '{' to open
+// while body" (a Swift walk ahead of a model tester's round 624).
+fn main() -> Void {
+    let stack: Int[] = [1, 2, 3];
+    while let top = stack.popLast() {
+        fx { println(top); }
+    }
+}

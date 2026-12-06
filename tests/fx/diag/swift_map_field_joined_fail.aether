@@ -1,0 +1,11 @@
+// Swift's `items.map { $0.name }.joined(separator: ", ")`: the texts in a
+// loop, then join (a Swift walk ahead of a model tester's round 624).
+type Item {
+    name: Text;
+}
+
+fn main() -> Void {
+    let items: Item[] = [new Item { name: "pen" }, new Item { name: "cup" }];
+    let names = items.map { $0.name }.joined(separator: ", ");
+    fx { println(names); }
+}

@@ -1,0 +1,7 @@
+// `let k = x[0];` on a Text: the inference hint named `Real` (a Swift walk
+// ahead of a model tester's round 624).
+fn main() -> Void {
+    let x: Text = "apple";
+    let k = x[0];
+    fx { println(k); }
+}

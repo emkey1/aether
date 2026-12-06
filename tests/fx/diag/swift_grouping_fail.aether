@@ -1,0 +1,6 @@
+// Swift's `Dictionary(grouping:by:)` had no hint (a Swift walk ahead of a
+// model tester's round 624).
+fn main() -> Void {
+    let byFirst = Dictionary(grouping: ["apple", "avocado", "bean"], by: { $0.first! })
+    fx { println(length(byFirst)); }
+}

@@ -1,0 +1,9 @@
+// C++'s `for (const auto& kv : temps)` over a `map` goes in key order, and
+// Aether's map in the order the keys were added: the hinted loop printed the
+// cities unsorted (a model tester's C++ series, walked ahead of round 626).
+fn main() -> Void {
+    let temps: Map[Text, Int[]] = {"york": [10], "bog": [7]};
+    for (const auto& kv : temps) {
+        fx { println(kv.first); }
+    }
+}

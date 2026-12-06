@@ -1,0 +1,7 @@
+// Swift's `String("stressed".reversed())`: the hint wrote `reversed(s)`,
+// a placeholder for the text written in place (a Swift walk ahead of a model
+// tester's round 627).
+fn main() -> Void {
+    let back = "stressed".reversed();
+    fx { println(back); }
+}

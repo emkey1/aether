@@ -1,0 +1,5 @@
+[SYN-001]
+'mutating' is not Aether syntax.
+a method is `fn restock(n: Int) -> Void { ... }`, with no `mutating`
+`self.qty = ...;`
+!the name comes first

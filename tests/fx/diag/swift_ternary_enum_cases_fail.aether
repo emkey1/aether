@@ -1,0 +1,7 @@
+// Swift's `c ? .pass : .fail` over enum cases was told `?.` (a Swift
+// walk ahead of a model tester's round 624).
+fn main() -> Void {
+    let score: Int = 95;
+    let g = score > 90 ? .pass : .fail
+    fx { println(g); }
+}

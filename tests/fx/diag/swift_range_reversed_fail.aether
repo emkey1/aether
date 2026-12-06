@@ -1,0 +1,6 @@
+// Swift's `for i in (0..<3).reversed()`: "a range is only a loop's" (a
+// Swift walk ahead of a model tester's round 627). The range backwards, with
+// a step.
+fn main() -> Void {
+    for i in (0..<3).reversed() { fx { println(i); } }
+}

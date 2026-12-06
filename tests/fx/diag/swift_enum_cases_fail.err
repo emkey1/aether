@@ -1,0 +1,2 @@
+[SYN-001]
+`const PASS: Int = 0; const FAIL: Int = 1;`

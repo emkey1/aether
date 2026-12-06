@@ -1,0 +1,12 @@
+// Swift's `\(grade(s))` in a text: a call with plain arguments goes into
+// the call as it is (a Swift walk ahead of a model tester's round 624).
+fn grade(s: Int) -> Text {
+    if s >= 90 { ret "A"; }
+    ret "B";
+}
+
+fn main() -> Void {
+    let s: Int = 95;
+    let i: Int = 0;
+    fx { println("\(i): \(grade(s))"); }
+}

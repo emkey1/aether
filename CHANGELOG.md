@@ -15,6 +15,66 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-6
+
+The front end, on `1.11-dev`; not a release. Messages from walks ahead of a model tester's Swift series (a seventh and
+an eighth Swift program) and its C++ series (rounds 625 to 628). One hint wrote a hidden name, and one told a loop over
+a map that printed in another order than C++ does.
+
+- Swift's `mutating func restock(n: Int)` in a `struct` is told `fn restock(n: Int) -> Void { ... }`, changing the
+  record's fields through `self`.
+- A computed property, `var total: Double { ... }` in a type's body, is told a method, `fn total() -> Real { ret ...;
+  }`, called `x.total()`.
+- `var items = [Item(name: "pen", qty: 3), ...]` is told `let items: Item[] = [new Item { ... }, ...];`; the hint wrote
+  `Int[]` and kept the calls.
+- `while let top = stack.popLast()` (and `removeLast`, `popFirst`, `removeFirst`) is told the loop that takes the last
+  (or first) value off with a slice.
+- `c ? .pass : .fail` was told `?.`; it is told `if c { PASS } else { FAIL }`, the cases named once with `const`. `enum
+  Grade { case pass, fail }` is told the cases as `const` values too, and a `switch` with range cases (`90...100`,
+  `0..<60`) the `if` chain over the ranges.
+- `Dictionary(grouping: words, by: { $0.first! })` is told the groups built in a loop.
+- `let c = s[i]` on a Text, "cannot infer the type", is told `let c: Text = ...;`.
+- `items.map { $0.name }.joined(separator: ", ")` is told the texts in a loop, then `join`; `items.map(\.total)` the
+  list built in a loop, with the field's type or the method's `-> T`.
+- `scores.max() ?? 0` is told `if length(scores) > 0 { max_of(scores) } else { 0 }`: `max_of` stops the program on an
+  empty list.
+- `\(grade(s))` in a text, a plain call, is told as its own argument.
+- `print(counts["the"] ?? 0)` gave a second error, "Expected ':' in conditional expression."; it gives one.
+- `var x = 3, y = 9` was told `let x = 3, y = 9;`, which one `let` cannot do; it is told `let x = 3; let y = 9;`.
+- `swapPair(&x, &y)`, an `inout` argument, had no hint; it is told the function giving back what it changes, `let (x2,
+  y2) = swapPair(x, y);`, then `x = x2; y = y2;`.
+- `if let (q, r) = divide(17, 5)` was "unexpected token '='"; it is told the found flag, `let (q, r, ok) = divide(17,
+  5);`, then `if ok { ... }`.
+- `"a1b2c3".filter { $0.isLetter }` is told the loop over the characters with `is_alpha(ch)` (and `is_digit`,
+  `is_upper`, ...); `"stressed".reversed()` is told `reversed("stressed")`, where it wrote `reversed(s)`.
+- `for i in (0..<3).reversed()` is told `loop i in 2..-1 step -1 { ... }`.
+- `if let at = nums.firstIndex(where: { ... })` was told the call back; it is told the position found in a loop.
+- `counts.values.reduce(0, +)` is told `sum(values(counts))`; `Int.random(in: 1...6)` `1 + random(6)`, inside `fx`;
+  `String(w)` of a word from `split` that it is `w`; and `nums.indices.count` `length(nums)`.
+- C++'s run of `#include` lines and `using namespace std;` was told one line a round; the hint names the run, "leave out
+  lines 1 to 8".
+- `#include <map>` (and `<sstream>`, `<algorithm>`, `<iomanip>`, ...) was told `use "module_name";`, a module that is
+  not there; an angle-bracket header is told a C or C++ header to leave out.
+- `struct Stats { int low; ...; Stats(): low(0), ... {} };` is told the record with its defaults, `type Stats { low: Int
+  = 0; ... }`, and `new Stats { }`.
+- `map<string, vector<int>> temps;` was told `= ...;`; it is told `= {};` (a `vector` `[]`, a `string` `""`), and
+  `string city, temp;` a `let` for each name.
+- `stringstream ss(line);` with `getline(ss, city, ',')` is told `split(line, ",")` and the parts by position, under the
+  names the `getline`s gave them.
+- `try { int t = stoi(temp); ... } catch (...)` is told `let (t, ok) = try_parse_int(temp);`; `++skipped;` is told
+  `skipped += 1;`.
+- `temps[city].push_back(t)` on a map of lists was told `__aether_mr_1 = __aether_mr_1 + [v];`, a hidden name; it is
+  told `temps[city] = get(temps, city, []) + [t];`.
+- `cout << fixed << setprecision(1);` was told `print(fixed, setprecision(1));`; it is told to leave the line out and
+  print a Real with `format_float(x, 1)`, which a later `cout` line's hint repeats.
+- `for (const auto& kv : temps)` over a map is told `loop k in sorted(keys(temps))`: C++'s `map` goes in key order and
+  Aether's in the order the keys were added, and the plain loop printed the cities unsorted.
+- `auto lo = *min_element(xs.begin(), xs.end());` is told `min_of(xs)`, and `accumulate(...)` and
+  `static_cast<double>(...)` `sum(xs)` and `real(...)`.
+- `return 0;` at the end of `fn main() -> Void` was told `ret 0;`; it is told to leave it out.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-5`.
+
 ## 2026-12-06-5
 
 The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 622 and

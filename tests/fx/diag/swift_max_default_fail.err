@@ -1,0 +1,2 @@
+[SCOPE-001]
+`if length(scores) > 0 { max_of(scores) } else { 0 }`

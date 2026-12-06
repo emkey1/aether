@@ -1,0 +1,6 @@
+// Swift's `"a1b2c3".filter { $0.isLetter }`: the bare "write a loop" (a
+// Swift walk ahead of a model tester's round 627).
+fn main() -> Void {
+    let letters = "a1b2c3".filter { $0.isLetter }
+    fx { println(letters); }
+}

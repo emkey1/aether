@@ -1,0 +1,7 @@
+// C++'s `return 0;` at the end of `fn main() -> Void`: told `ret 0;`, which a
+// Void function cannot do (a model tester's C++ series, walked ahead of round
+// 626).
+fn main() -> Void {
+    fx { println("done"); }
+    return 0;
+}
