@@ -1,0 +1,3 @@
+[SCOPE-001]
+`rows = rows + [new WordCount { word: w, count: c }];`
+!+ [{w, c}]

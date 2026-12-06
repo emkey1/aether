@@ -1,0 +1,9 @@
+// C++'s `max({lo, hi, n})`, the largest of an initializer list (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let lo: Int = 4;
+    let hi: Int = 23;
+    let n: Int = 5;
+    int biggest = max({lo, hi, n});
+    fx { println(biggest); }
+}

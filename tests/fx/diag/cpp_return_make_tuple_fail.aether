@@ -1,0 +1,13 @@
+// C++'s `return make_tuple(lo, hi, (double)sum / v.size());` (a C++ walk,
+// 2026-12-06).
+fn stats(v: Int[]) -> (Int, Int, Real) {
+    let lo: Int = min_of(v);
+    let hi: Int = max_of(v);
+    let sum: Int = sum(v);
+    return make_tuple(lo, hi, (double)sum / v.size());
+}
+
+fn main() -> Void {
+    let (lo, hi, mean) = stats([4, 8, 15]);
+    fx { println(lo, " ", hi, " ", mean); }
+}

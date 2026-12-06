@@ -1,0 +1,9 @@
+// The counting loop's bound `min(3, (int)rows.size())` was copied into the
+// hint as it stands, and `(int)rows.size()` became `length((int)rows)` (a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let rows: Int[] = [4, 5];
+    for (int i = 0; i < min(3, (int)rows.size()); i++) {
+        fx { println(rows[i]); }
+    }
+}

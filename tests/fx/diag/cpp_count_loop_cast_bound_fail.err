@@ -1,0 +1,3 @@
+[SYN-001]
+`loop i in 0..min(3, length(rows)) { ... }`
+!(int)

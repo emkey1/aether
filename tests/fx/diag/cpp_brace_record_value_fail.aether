@@ -1,0 +1,11 @@
+// A C++ brace list where a value goes, `[{w, c}]`, was "expected an
+// expression, found '{'" with no hint (a C++ walk, 2026-12-06).
+type WordCount { word: Text = ""; count: Int; }
+
+fn main() -> Void {
+    let rows: WordCount[] = [];
+    let w: Text = "the";
+    let c: Int = 3;
+    rows = rows + [{w, c}];
+    fx { println(length(rows)); }
+}

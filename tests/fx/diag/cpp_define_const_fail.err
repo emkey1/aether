@@ -1,0 +1,3 @@
+[SYN-001]
+`#define` is not Aether syntax
+`const MAX_ITEMS: Int = 5;`

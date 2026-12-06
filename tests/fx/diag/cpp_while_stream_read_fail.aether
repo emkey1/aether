@@ -1,0 +1,11 @@
+// C++'s `while (iss >> word)`, once its `istringstream` line was mended into
+// a `split`, was a bare SCOPE-001 for `iss` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let text: Text = "the cat and the dog";
+    let parts = split(text, " ");
+    let n: Int = 0;
+    while (iss >> word) {
+        n += 1;
+    }
+    fx { println(n); }
+}

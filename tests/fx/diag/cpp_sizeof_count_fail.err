@@ -1,0 +1,3 @@
+[SYN-001]
+`let n: Int = length(arr);`
+!sizeof(arr) /

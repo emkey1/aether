@@ -1,0 +1,5 @@
+// C++'s `long long sum = 0;`, a two-word type (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    long long sum = 0;
+    fx { println(sum); }
+}

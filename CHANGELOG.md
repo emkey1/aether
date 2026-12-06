@@ -15,6 +15,44 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-9
+
+The front end, on `1.11-dev`; not a release. Messages from walks of three more C++ programs and a model tester's
+rounds 642 to 644. Eleven lines were told the wrong error (a name not in scope, an unclosed list, a missing operator
+or a function to declare), and twelve hints wrote back C++ that would not compile.
+
+- Streams: `while (iss >> word)` and `while (cin >> x)` were SCOPE-001 for the stream and the variable; they are told
+  that Aether has no streams, with the loop over the words, `loop word in parts { ... }`, or `read_line()` and
+  `split(line, " ")` for stdin.
+- C casts in a call's arguments, `min(3, (int)rows.size())` and `max(1.5, (double)total)`, were "expected ')' to close
+  argument list"; they are told that Aether has no `(int)` cast, that `length(rows)` is an Int already, and
+  `real(total)`. A counting loop's bound with a cast, `i < (int)rows.size()`, was told `0..length((int)rows)`; it is
+  told `0..length(rows)`.
+- `#define MAX_ITEMS 5` and `long long sum = 0;` were "missing operator or `=`"; they are told `const MAX_ITEMS: Int =
+  5;` and `let sum: Int = 0;` (and the other two-word C types). `int arr[5] = {4, 8, 15};` is told `let arr: Int[] =
+  [4, 8, 15];`, and `sizeof(arr) / sizeof(arr[0])` `length(arr)`.
+- `vector<int> v(arr, arr + n);`, `vector<int> v(n, 7);` and `vector<double> w(4);` were told to declare a function
+  with `fn`; they are told `let v: Int[] = arr;`, `[7; n]` and `[0.0; 4]`.
+- `return make_tuple(lo, hi, (double)sum / v.size());` was told `ret make_tuple(...)`; it is told `ret (lo, hi,
+  real(sum) / length(v));`.
+- `rows.push_back({w, c});` and `accounts.push_back(Account("ann", 100.0));` were told `rows + [{w, c}]` and `[Account(
+  "ann", 100.0)]`; they are told `rows = rows + [new WordCount { word: w, count: c }];`, the fields named. Braces alone
+  as a value, `rows + [{w, c}]` or `let r = {w, c};`, had no hint; it is told `new T { a: x, b: y }`.
+- `int evens = count_if(..., [](const Account& a) { ... });` was told back with its lambda; it is told to count in a
+  loop. `reverse(rev.begin(), rev.end());` on a Text is told `rev = reversed(rev);`.
+- A brace-less loop body that prints, `for (const auto& a : accounts) cout << a.owner << ": " << a.balance << endl;`,
+  was "expected loop variable name", and without a Text in it was told with the `cout` kept; it is told `loop a in
+  accounts { fx { println(a.owner, ": ", a.balance); } }`. `for (char c : s)` over a Text is told that each pass gives
+  a one-letter Text.
+- A list's smallest and largest: `auto lo = min(temps[k]);` was told `let lo = min(temps[k]);`, and that line was then
+  TYPE-001 with the example `let lo: Real`; both are told `min_of(temps[k])` (`max_of` the same), and `max({lo, hi,
+  n})` `max_of([lo, hi, n])`. `accumulate(temps[k], 0)` is told `sum(temps[k])`.
+- `size_t pos = s.find("world");` is told `let pos: Int = index_of(s, "world");`. `if (pos != string::npos)` was
+  "expected ')'" with no hint; it is told that `::` is not Aether syntax and to compare with `-1`.
+- `switch (words.size())` was told `if words.size() == 3`; it is told `if length(words) == 3`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-8`.
+
 ## 2026-12-06-8
 
 The front end, on `1.11-dev`; not a release. LOOP-002 widened to a store into the loop variable's elements, and

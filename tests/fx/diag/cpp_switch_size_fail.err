@@ -1,0 +1,3 @@
+[SYN-001]
+`if length(words) == 3 { ... } else { ... }`
+!words.size()

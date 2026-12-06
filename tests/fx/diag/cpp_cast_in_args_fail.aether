@@ -1,0 +1,8 @@
+// A C cast inside an argument list, `min(3, (int)rows.size())`, was "expected
+// ')' to close argument list" with no hint (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let rows: Int[] = [4, 5];
+    loop i in 0..min(3, (int)rows.size()) {
+        fx { println(rows[i]); }
+    }
+}

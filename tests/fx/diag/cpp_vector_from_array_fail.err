@@ -1,0 +1,3 @@
+[SYN-001]
+`let v: Int[] = arr;`
+!fn v(

@@ -1,0 +1,6 @@
+// C++'s `size_t pos = s.find("world");` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let s: Text = "hello world";
+    size_t pos = s.find("world");
+    fx { println(pos); }
+}

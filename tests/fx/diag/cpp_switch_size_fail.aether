@@ -1,0 +1,9 @@
+// `switch (words.size())` was told `if words.size() == 3` (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let words: Text[] = ["a", "b", "c"];
+    switch (words.size()) {
+        case 3: fx { println("three"); } break;
+        default: fx { println("other"); }
+    }
+}

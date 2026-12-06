@@ -1,0 +1,3 @@
+[SYN-001]
+`let avg: Real = real(sum(temps[k])) / length(temps[k]);`
+!accumulate(temps

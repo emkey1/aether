@@ -1,0 +1,3 @@
+[SCOPE-001]
+write `rev = reversed(rev);`
+!only a `type`

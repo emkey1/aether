@@ -1,0 +1,9 @@
+// `auto lo = min(temps[k]);`, a list's smallest: the hint kept `min`, which
+// takes two numbers (a model tester's round 643).
+fn main() -> Void {
+    let temps: Map[Text, Int[]] = {"oslo": [3, -1, 4]};
+    loop k in keys(temps) {
+        auto lo = min(temps[k]);
+        fx { println(k, " ", lo); }
+    }
+}

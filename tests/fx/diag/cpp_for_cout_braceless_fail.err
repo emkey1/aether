@@ -1,0 +1,4 @@
+[SYN-001]
+a loop over a list is written with `in`.
+`loop a in accounts { fx { println(a.owner, ": ", a.balance); } }`
+!expected loop variable name

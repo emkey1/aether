@@ -1,0 +1,3 @@
+[SYN-001]
+a loop over a Text is written with `in`, a one-letter Text at each pass.
+`loop c in s { ... }`

@@ -1,0 +1,8 @@
+// C++'s `vector<int> v(arr, arr + n);`, a copy of an array (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let arr: Int[] = [4, 8, 15];
+    let n: Int = length(arr);
+    vector<int> v(arr, arr + n);
+    fx { println(length(v)); }
+}

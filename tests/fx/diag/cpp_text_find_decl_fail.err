@@ -1,0 +1,3 @@
+[SYN-001]
+`let pos: Int = index_of(s, "world");`
+!s.find(

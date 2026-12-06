@@ -1,0 +1,7 @@
+// `reverse(rev.begin(), rev.end());` on a Text was "only a `type` declares
+// methods" (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let rev: Text = "abc";
+    reverse(rev.begin(), rev.end());
+    fx { println(rev); }
+}

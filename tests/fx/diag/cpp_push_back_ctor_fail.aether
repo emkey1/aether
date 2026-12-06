@@ -1,0 +1,9 @@
+// `accounts.push_back(Account("ann", 100.0))`, a C++ constructor, was told
+// `accounts + [Account("ann", 100.0)]` (a C++ walk, 2026-12-06).
+type Account { owner: Text; balance: Real; }
+
+fn main() -> Void {
+    let accounts: Account[] = [];
+    accounts.push_back(Account("ann", 100.0));
+    fx { println(length(accounts)); }
+}

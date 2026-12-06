@@ -1,0 +1,3 @@
+[SYN-001]
+Aether has no lambdas: count in a loop, `let evens: Int = 0; loop a in accounts { if a.balance > 10 { evens += 1; } }`.
+!= count_if(

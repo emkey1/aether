@@ -1519,8 +1519,32 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                              "starts as `[]`", rv, (int)(mb - rv), rv, (int)(rvl - (size_t)(mb - rv) - 2), mb + 1, val);
                 else if (list)
                     snprintf(appBuf, sizeof(appBuf), "append a list with `%s = %s + %.*s;`", rv, rv, (int)(e - a), a);
-                else
+                else {
+                    /* C++'s `rows.push_back({w, c})` on a list of records: the
+                     * hint wrote `[{w, c}]`, which does not parse (a C++ walk,
+                     * 2026-12-06) */
+                    char made[300];
+                    /* and `accounts.push_back(Account("ann", 100.0))`, a C++
+                     * constructor's values in the fields' order */
+                    size_t vl = strlen(val);
+                    bool ctor = !list && rl > 2 && tl == rl - 2 && strncmp(val, recvType, tl) == 0 &&
+                                val[tl] == '(' && vl > tl + 2 && val[vl - 1] == ')';
+                    if ((val[0] == '{' || ctor) && rl > 2 && rl < 60 && strcmp(recvType + rl - 2, "[]") == 0 &&
+                        !strchr(recvType, ',')) {
+                        char base[64], wrapped[200];
+                        snprintf(base, sizeof(base), "%.*s", (int)(rl - 2), recvType);
+                        if (ctor) snprintf(wrapped, sizeof(wrapped), "[{%.*s}]", (int)(vl - tl - 2), val + tl + 1);
+                        else snprintf(wrapped, sizeof(wrapped), "[%s]", val);
+                        if (!strchr(base, '[') && aetherRecordListLiteral(base, wrapped, made, sizeof(made)) &&
+                            made[0] == '[') {
+                            snprintf(appBuf, sizeof(appBuf), "append with `%s = %s + %s;`: a record is made with "
+                                     "`new`, its fields named", rv, rv, made);
+                            hint = appBuf;
+                            break;
+                        }
+                    }
                     snprintf(appBuf, sizeof(appBuf), "append with `%s = %s + [%s];`", rv, rv, val);
+                }
                 hint = appBuf;
             }
             break;
@@ -1818,6 +1842,26 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
      * `min_element`, `max_element`; "has no method 'begin'" with "call a
      * function" (a model tester's C++ series, walked ahead of round 629). */
     char beBuf[320];
+    /* `reverse(rev.begin(), rev.end());` on a Text was "only a `type`
+     * declares methods" (a C++ walk, 2026-12-06): `rev = reversed(rev);` */
+    if (strcmp(recvType, "Text") == 0 && strcmp(method, "begin") == 0 && p->lexer.source) {
+        const char *s = p->lexer.source;
+        for (int l = 1; l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *nl = strchr(s, '\n');
+        const char *r = strstr(s, "reverse(");
+        if (r && (!nl || r < nl) && (r == s || !(isalnum((unsigned char)r[-1]) || r[-1] == '_'))) {
+            const char *x0 = r + 8;
+            while (*x0 == ' ') x0++;
+            const char *x1 = x0;
+            while (isalnum((unsigned char)*x1) || *x1 == '_' || (*x1 == '.' && strncmp(x1, ".begin()", 8) != 0)) x1++;
+            int xl = (int)(x1 - x0);
+            if (xl > 0 && xl < 40 && strncmp(x1, ".begin()", 8) == 0) {
+                snprintf(beBuf, sizeof(beBuf), "write `%.*s = reversed(%.*s);`", xl, x0, xl, x0);
+                hint = beBuf;
+            }
+        }
+    }
     if (aetherTypeNameIsArray(recvType) && (strcmp(method, "begin") == 0 || strcmp(method, "end") == 0)) {
         const char *s = p->lexer.source;
         for (int l = 1; s && l < line && *s; s++)

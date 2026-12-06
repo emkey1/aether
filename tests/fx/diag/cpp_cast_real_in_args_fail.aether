@@ -1,0 +1,5 @@
+// `(double)total` as an argument (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let total: Int = 7;
+    fx { println(max(1.5, (double)total)); }
+}

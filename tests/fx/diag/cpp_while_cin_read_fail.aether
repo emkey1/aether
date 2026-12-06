@@ -1,0 +1,9 @@
+// `while (cin >> x)` reads stdin: a line at a time in Aether (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let total: Int = 0;
+    while (cin >> x) {
+        total += 1;
+    }
+    fx { println(total); }
+}

@@ -1,0 +1,3 @@
+[SYN-001]
+`let sum: Int = 0;`
+!between `long` and `long`

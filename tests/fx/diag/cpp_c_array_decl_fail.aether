@@ -1,0 +1,5 @@
+// C's `int arr[5] = {...};`, an array with its size (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    int arr[5] = {4, 8, 15, 16, 23};
+    fx { println(length(arr)); }
+}

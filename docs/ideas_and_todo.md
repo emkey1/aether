@@ -8593,6 +8593,26 @@ On the dev build 2026-12-06-7 (33c1a8d). Line 13's `try { int t = stoi(temp); te
 
 On the dev build 2026-12-06-7 (33c1a8d). Line 14's `catch (...) { skipped += 1; }` mended into `if ok { temps[city] = temps[city] + [t]; } else { skipped += 1; }`, and nothing else: line 13 still appends `t` before the test. **The pasted answer is not the build's:** it names line 17's `cout` with "'cout' is not Aether syntax" and a `println(1.5)` hint; the tool's binary in its sandbox stops at line 16's `cout << fixed << setprecision(1);`, told to leave the line out and print a Real with `format_float(x, 1)`. The twenty-ninth pasted answer in seventy-five rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638, 639, 640, 641).
 
+## The same tester's six hundred and forty-second round — 2026-12-06
+
+On the dev build 2026-12-06-7 (33c1a8d). Line 16's `cout << fixed << setprecision(1);` left out, as the build's hint said, and nothing else. **The pasted answer is not the build's, in part:** its line is the build's, line 16's `for (const auto& kv : temps)`, but its words, "'for' with ':' is not Aether syntax" and `loop kv in temps { ... }`, are not; the tool's binary in its sandbox says that a loop over a map is written with `in`, over its keys, and gives `loop k in sorted(keys(temps)) { ... }` with `kv.first` as `k` and `kv.second` as `temps[k]`. The thirtieth pasted answer in seventy-six rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634, 638, 639, 640, 641, 642).
+
+## The same tester's six hundred and forty-third round — 2026-12-06
+
+On the dev build 2026-12-06-8 (b49dc15), switched to before the round. Line 16's `for (const auto& kv : temps)` mended into `loop k in sorted(keys(temps)) {`, and the body's `kv.first` and `kv.second` into `k` and `temps[k]`, as the hint said; the `*min_element(...)` and `*max_element(...)` calls also became `min(temps[k])` and `max(temps[k])`, which no hint gave. The pasted answer is the build's, word for word, its version line too: line 17's `auto lo = min(temps[k]);` is told `let lo = min(temps[k]);`. The hint keeps the one-argument `min`, which takes two numbers: Aether's call for a list is `min_of`.
+
+## The same tester's six hundred and forty-fourth round — 2026-12-06
+
+On the same build. Line 17 mended into `let lo = min(temps[k]);`, as the hint said, nothing else touched. The pasted answer is the build's, word for word, its version line too: TYPE-001 "cannot infer the type of 'lo' from its initializer", with the example `let lo: Real = ...;`, and line 18's `auto hi = max(temps[k]);` told `let hi = max(temps[k]);`. Neither names `min_of` or `max_of`. Walking the rest of the program on the next build: `accumulate(temps[k], 0)` with no iterators was kept as written in the hint; with those told, twelve mends bring it to the right output.
+
+## The same tester's six hundred and forty-fifth round — 2026-12-06
+
+On the same build. Line 17 mended into `let lo: Int = min(temps[k]);`, the type the TYPE-001 hint asked for, and line 18 into `let hi = max(temps[k]);`, as its hint said. **The pasted answer is not the build's, in part:** its one error, line 18's TYPE-001 with the example `let hi: Real`, is the build's word for word, but the build also gives line 19's SYN-001, `double avg = ...` told `let avg: Real = real(accumulate(temps[k], 0)) / length(temps[k]);`, and the answer leaves it out. The thirty-first pasted answer in seventy-nine rounds that the build did not give, in whole or in part (645 added to the list of round 642). Line 17 is no longer an error on this pass: `min` with one argument is BUILT-002, with `min_of(xs)` as the hint, once the parser's errors are mended, so nothing runs wrong.
+
+## The same tester's six hundred and forty-sixth round — 2026-12-06
+
+On the same build. Line 18 mended into `let hi: Int = max(temps[k]);`, the type the TYPE-001 hint asked for, and line 19 into `let avg: Real = real(accumulate(temps[k], 0)) / length(temps[k]);`, the hint's line word for word. The pasted answer is the build's, word for word, its version line too: line 20's `cout` told `println(k, " low ", lo, " high ", hi, " avg ", avg);`. The `accumulate` the hint copied is still there; the next build tells it `sum(temps[k])`.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

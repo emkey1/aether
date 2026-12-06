@@ -1,0 +1,7 @@
+// C's `sizeof(arr) / sizeof(arr[0])`, an array's count (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let arr: Int[] = [4, 8, 15];
+    int n = sizeof(arr) / sizeof(arr[0]);
+    fx { println(n); }
+}

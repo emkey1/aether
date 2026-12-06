@@ -1,0 +1,10 @@
+// `for (char c : s)` over a Text was told "a loop over a list" (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let s: Text = "abc";
+    let n: Int = 0;
+    for (char c : s) {
+        n += 1;
+    }
+    fx { println(n); }
+}

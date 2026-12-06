@@ -1,0 +1,5 @@
+// C's `#define MAX_ITEMS 5`, a constant (a C++ walk, 2026-12-06).
+#define MAX_ITEMS 5
+fn main() -> Void {
+    fx { println(MAX_ITEMS); }
+}

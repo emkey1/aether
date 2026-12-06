@@ -1,0 +1,11 @@
+// `rows.push_back({w, c})` on a list of records was told `rows = rows +
+// [{w, c}];`, which does not parse (a C++ walk, 2026-12-06).
+type WordCount { word: Text = ""; count: Int; }
+
+fn main() -> Void {
+    let rows: WordCount[] = [];
+    let w: Text = "the";
+    let c: Int = 3;
+    rows.push_back({w, c});
+    fx { println(length(rows)); }
+}

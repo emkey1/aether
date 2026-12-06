@@ -1989,6 +1989,25 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
      * marks what to write there (a C++ walk ahead of round 630). */
     else if (!hint && p->current.start && strncmp(p->current.start, "...", 3) == 0 && p->current.start[3] != '.')
         hint = "`...` in a hint marks what to write there: put the value in its place.";
+    /* C++'s brace list for a record, `rows = rows + [{w, c}];` (a C++ walk,
+     * 2026-12-06: no hint). With a `:` at its top level it is a map, which
+     * takes its type from a declaration. */
+    else if (!hint && !context && p->current.type == REA_TOKEN_LEFT_BRACE && p->current.start) {
+        int depth = 0;
+        bool colon = false;
+        const char *c = p->current.start;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; if (*c != '"') break; continue; }
+            if (*c == '{' || *c == '(' || *c == '[') depth++;
+            else if (*c == '}' || *c == ')' || *c == ']') { if (--depth == 0) break; }
+            else if (*c == ':' && depth == 1) colon = true;
+        }
+        if (*c == '}')
+            hint = colon ? "a map literal takes its type from a declaration: name it first, `let m: Map[Text, Int] = "
+                           "{...};`, and use `m` here."
+                         : "a record is made with `new` and its fields named, `new T { a: x, b: y }`: braces alone "
+                           "are not a value.";
+    }
     for (size_t i = 0; p->current.start && i < sizeof(kOperatorWords) / sizeof(kOperatorWords[0]); i++) {
         size_t n = strlen(kOperatorWords[i].word);
         if ((size_t)p->current.length == n && strncmp(p->current.start, kOperatorWords[i].word, n) == 0) {
@@ -4003,6 +4022,8 @@ static bool aetherSwiftTemplateHint(const char *line, char *buf, size_t n) {
     return true;
 }
 
+static bool aetherReportCCast(AetherParser *p);
+
 static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -4024,7 +4045,7 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     }
     if (p->current.type == REA_TOKEN_RIGHT_PAREN) {
         aetherAdvance(p);
-    } else if (!p->hadError && !aetherReportArrowField(p)) {
+    } else if (!p->hadError && !aetherReportArrowField(p) && !aetherReportCCast(p)) {
         char msg[96], hint[480];
         snprintf(msg, sizeof(msg), "expected ')' to close argument list (opened at line %d).", openLine);
         const char *openSrc = p->lexer.source;
@@ -5866,6 +5887,22 @@ static AST *parsePrimary(AetherParser *p) {
             }
             if (!arrowHint[0] && p->current.start && p->current.start[0] == '.' && p->current.start[1] == '.')
                 aetherSwiftParenRangeHint(parenAt, p->lexer.source, arrowHint, sizeof(arrowHint));
+            /* C++'s `(pos != string::npos)`: the `::` stopped the
+             * expression with no word on it (a C++ walk, 2026-12-06) */
+            if (!arrowHint[0] && p->current.type == REA_TOKEN_COLON && p->current.start &&
+                p->current.start[1] == ':') {
+                const char *after = p->current.start + 2;
+                const char *wb = p->current.start;
+                while (wb > p->lexer.source && (isalnum((unsigned char)wb[-1]) || wb[-1] == '_')) wb--;
+                bool npos = strncmp(after, "npos", 4) == 0 && !isalnum((unsigned char)after[4]);
+                snprintf(msg, sizeof(msg), "`::` is not Aether syntax.");
+                snprintf(arrowHint, sizeof(arrowHint), "%s",
+                         npos ? "`index_of(s, x)` gives `-1` when `x` is not in `s`: compare with `-1`, "
+                                "`if pos != -1 { ... }`."
+                         : (p->current.start - wb == 3 && strncmp(wb, "std", 3) == 0)
+                             ? "leave out `std::`: Aether's builtins are called by their names alone."
+                             : "a name stands alone in Aether, with no `Type::` before it.");
+            }
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
                                  arrowHint[0] ? arrowHint
                                  : arrowAfter
@@ -7979,6 +8016,8 @@ static bool aetherSwiftKeysHint(AetherParser *p, const char *vn, char *hint, siz
     return true;
 }
 
+static void aetherCppAlgoCalls(char *buf, size_t n);
+
 static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hint, size_t n) {
     if (aetherSwiftKeysHint(p, vn, hint, n)) return;
     /* task_stats() has no Aether type to bind (its documented "-> Array" read
@@ -8655,6 +8694,32 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             snprintf(detail, sizeof(detail),
                      "cannot infer the type of '%s' from its initializer.", vn);
             aetherInferHint(p, init, vn, hint, sizeof(hint));
+            /* `let lo = min(temps[k]);`, one argument, a list: `min` takes
+             * two numbers (a model tester's round 644) */
+            if (init->type == AST_PROCEDURE_CALL && init->child_count == 1 && init->token && init->token->value &&
+                (strcasecmp(init->token->value, "min") == 0 || strcasecmp(init->token->value, "max") == 0) &&
+                p->lexer.source) {
+                const char *ls = aetherSourceLine(p->lexer.source, kwLine);
+                const char *eq = ls ? strchr(ls, '=') : NULL;
+                const char *nl = ls ? strchr(ls, '\n') : NULL;
+                const char *sc = eq ? strchr(eq, ';') : NULL;
+                bool isMin = strcasecmp(init->token->value, "min") == 0;
+                char val[160];
+                val[0] = '\0';
+                if (eq && sc && (!nl || sc < nl) && sc - eq < 150) {
+                    const char *v0 = eq + 1;
+                    while (*v0 == ' ') v0++;
+                    snprintf(val, sizeof(val), "%.*s", (int)(sc - v0), v0);
+                    aetherCppAlgoCalls(val, sizeof(val));
+                }
+                if (val[0] && strstr(val, isMin ? "min_of(" : "max_of("))
+                    snprintf(hint, sizeof(hint), "`%s` takes two numbers, and a list's %s is `%s_of`: write "
+                             "`let %s = %s;`.", isMin ? "min" : "max", isMin ? "smallest" : "largest",
+                             isMin ? "min" : "max", vn, val);
+                else
+                    snprintf(hint, sizeof(hint), "`%s` takes two numbers, and a list's %s is `%s_of(xs)`.",
+                             isMin ? "min" : "max", isMin ? "smallest" : "largest", isMin ? "min" : "max");
+            }
             /* C++'s and Java's bare field in a method, `let q = items[name];`:
              * the field is `self.items` (a model tester's C++ series, walked
              * ahead of round 628). */
@@ -9204,6 +9269,39 @@ static const char *aetherOperandEndFwd(const char *s) {
     return NULL;
 }
 
+/* C's casts in `buf`, in place, and `xs.size()` as `length(xs)`:
+ * `(int)rows.size()` -> `length(rows)`, an Int already; `(double)total` ->
+ * `real(total)`; `(int)x` -> `int(x)` (a C++ walk, 2026-12-06: a counting
+ * loop's bound was told `0..length((int)rows)`). */
+static void aetherStripCCasts(char *buf, size_t n) {
+    static const char *const kCasts[] = { "(int)", "(long)", "(size_t)", "(unsigned)", "(double)", "(float)" };
+    char tmp[256];
+    for (int guard = 0; guard < 6; guard++) {
+        bool changed = false;
+        for (size_t k = 0; k < sizeof(kCasts) / sizeof(kCasts[0]) && !changed; k++) {
+            char *at = strstr(buf, kCasts[k]);
+            if (!at) continue;
+            const char *s = at + strlen(kCasts[k]);
+            while (*s == ' ') s++;
+            const char *e = aetherOperandEndFwd(s);
+            if (!e || e <= s || e - s > 120) continue;
+            char operand[160];
+            snprintf(operand, sizeof(operand), "%.*s", (int)(e - s), s);
+            aetherCanonLengthCalls(operand, sizeof(operand));
+            bool toReal = k >= 4;
+            char rep[200];
+            if (!toReal && strncmp(operand, "length(", 7) == 0) snprintf(rep, sizeof(rep), "%s", operand);
+            else snprintf(rep, sizeof(rep), "%s(%s)", toReal ? "real" : "int", operand);
+            int w = snprintf(tmp, sizeof(tmp), "%.*s%s%s", (int)(at - buf), buf, rep, e);
+            if (w < 0 || (size_t)w >= sizeof(tmp) || (size_t)w >= n) return;
+            memcpy(buf, tmp, (size_t)w + 1);
+            changed = true;
+        }
+        if (!changed) break;
+    }
+    aetherCanonLengthCalls(buf, n);
+}
+
 /* Java and C# write the type before the name: `String[] lines = {...};`,
  * `List<Player> ps = new ArrayList<>();`, `static int parse(String s) {`.
  * Each drew a message about something else: "empty index `[]`", PREC-001 on
@@ -9239,6 +9337,26 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
         if (*q != ']') return NULL;
         snprintf(out, n, "%s", whole);
         return q + 1;
+    }
+    /* C's two-word types, `long long sum = 0;` and `unsigned int n`: "missing
+     * operator or `=` between `long` and `long`" (a C++ walk, 2026-12-06) */
+    {
+        static const struct { const char *w; const char *a; } kMulti[] = {
+            { "unsigned long long", "Int" }, { "long long", "Int" }, { "unsigned long", "Int" },
+            { "unsigned int", "Int" }, { "unsigned short", "Int" }, { "long int", "Int" }, { "short int", "Int" },
+            { "long double", "Real" }, { "unsigned char", "Text" }, { "signed char", "Text" },
+        };
+        for (size_t i = 0; i < sizeof(kMulti) / sizeof(kMulti[0]); i++) {
+            size_t wl = strlen(kMulti[i].w);
+            if (strncmp(s, kMulti[i].w, wl) == 0 && !isalnum((unsigned char)s[wl]) && s[wl] != '_') {
+                snprintf(out, n, "%s", kMulti[i].a);
+                return s + wl;
+            }
+        }
+        if (strncmp(s, "short", 5) == 0 && !isalnum((unsigned char)s[5]) && s[5] != '_') {
+            snprintf(out, n, "Int");
+            return s + 5;
+        }
     }
     const char *c = s;
     while (isalnum((unsigned char)*c) || *c == '_') c++;
@@ -9372,6 +9490,22 @@ static bool aetherScanJavaDecl(const char *s, AetherJavaDecl *d) {
     int nl = (int)(t - nm);
     if (nl <= 0 || nl >= 40 || isdigit((unsigned char)nm[0])) return false;
     while (*t == ' ' || *t == '\t') t++;
+    /* C's array, `int arr[MAX_ITEMS] = {4, 8, 15};` (and Java's `int arr[] =
+     * {...}`): a list. It was "a variable is `let n: Int = 0;`", whatever the
+     * line (a C++ walk, 2026-12-06). */
+    if (*t == '[' && !strchr(d->type, '[') && strcmp(d->type, "Void") != 0) {
+        const char *cb = strchr(t, ']');
+        const char *eol = strchr(t, '\n');
+        if (cb && (!eol || cb < eol) && cb - t < 40) {
+            const char *a = cb + 1;
+            while (*a == ' ' || *a == '\t') a++;
+            size_t tl = strlen(d->type);
+            if ((*a == ';' || (*a == '=' && a[1] != '=')) && tl + 3 < sizeof(d->type)) {
+                memcpy(d->type + tl, "[]", 3);
+                t = a;
+            }
+        }
+    }
     if (!(*t == ';' || *t == '(' || (*t == '=' && t[1] != '='))) return false;
     if (strcmp(d->type, "Void") == 0 && *t != '(') return false;
     d->name = nm;
@@ -9951,6 +10085,8 @@ static bool aetherReportKotlinBuilder(AetherParser *p, const char *vn, const cha
  * `accumulate(xs.begin(), xs.end(), 0)` and `static_cast<double>(e)` in
  * `buf`, in place: `min_of(xs)`, `max_of(xs)`, `sum(xs)`, `real(e)` (a model
  * tester's C++ series, walked ahead of round 626; the hint copied them). */
+static const char *aetherOperandStart(const char *floor, const char *end);
+
 static void aetherCppAlgoCalls(char *buf, size_t n) {
     static const struct { const char *w; const char *f; bool star; } kAlgo[] = {
         { "min_element(", "min_of", true }, { "max_element(", "max_of", true }, { "accumulate(", "sum", false },
@@ -9978,6 +10114,22 @@ static void aetherCppAlgoCalls(char *buf, size_t n) {
             if (!close || na < 2) break;
             const char *b0 = args[0], *b1 = args[1] - 1;
             while (*b0 == ' ') b0++;
+            while (b1 > b0 && b1[-1] == ' ') b1--;
+            /* `accumulate(temps[k], 0)`, a list and a start with no
+             * iterators: the list's `sum` (a model tester's round 644) */
+            if (!kAlgo[k].star && na == 2 && b1 > b0 && b1 - b0 < 80 &&
+                !(b1 - b0 > 8 && strncmp(b1 - 8, ".begin()", 8) == 0)) {
+                const char *i0 = args[1];
+                while (*i0 == ' ') i0++;
+                bool realInit = memchr(i0, '.', (size_t)(close - i0)) != NULL;
+                char rep[120], tmp[400];
+                snprintf(rep, sizeof(rep), realInit ? "real(sum(%.*s))" : "sum(%.*s)", (int)(b1 - b0), b0);
+                int w = snprintf(tmp, sizeof(tmp), "%.*s%s%s", (int)(start - buf), buf, rep, close + 1);
+                if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
+                memcpy(buf, tmp, (size_t)w + 1);
+                changed = true;
+                break;
+            }
             if (b1 - b0 <= 8 || strncmp(b1 - 8, ".begin()", 8) != 0) break;
             int bl = (int)(b1 - 8 - b0);
             const char *e0 = args[1], *e1 = na > 2 ? args[2] - 1 : close;
@@ -10000,6 +10152,88 @@ static void aetherCppAlgoCalls(char *buf, size_t n) {
             if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
             memcpy(buf, tmp, (size_t)w + 1);
             changed = true;
+        }
+        /* `min(temps[k])` with one argument, a list: `min` takes two
+         * numbers, and a list's is `min_of` (a model tester's round 643:
+         * the hint kept `min`) */
+        for (int mm = 0; mm < 2 && !changed; mm++) {
+            const char *word = mm ? "max(" : "min(";
+            for (char *at = strstr(buf, word); at && !changed; at = strstr(at + 1, word)) {
+                if (at > buf && (isalnum((unsigned char)at[-1]) || at[-1] == '_' || at[-1] == '.')) continue;
+                int dd = 0;
+                bool comma = false;
+                char *q = at + 4;
+                for (; *q; q++) {
+                    if (*q == '(' || *q == '[' || *q == '{') dd++;
+                    else if (*q == ']' || *q == '}') dd--;
+                    else if (*q == ')') { if (dd == 0) break; dd--; }
+                    else if (*q == ',' && dd == 0) comma = true;
+                    else if (*q == '"') { for (q++; *q && *q != '"'; q++) if (*q == '\\' && q[1]) q++; if (!*q) break; }
+                }
+                if (*q != ')' || comma || q == at + 4) continue;
+                /* C++'s `max({a, b, c})`, an initializer list: Aether's
+                 * list is in brackets */
+                if (at[4] == '{' && q[-1] == '}') { at[4] = '['; q[-1] = ']'; }
+                char tmp[400];
+                int w = snprintf(tmp, sizeof(tmp), "%.*s%s_of(%s", (int)(at - buf), buf, mm ? "max" : "min", at + 4);
+                if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
+                memcpy(buf, tmp, (size_t)w + 1);
+                changed = true;
+            }
+        }
+        if (changed) continue;
+        /* C's `sizeof(arr) / sizeof(arr[0])`, an array's count (a C++ walk,
+         * 2026-12-06): `length(arr)` */
+        char *so = strstr(buf, "sizeof(");
+        if (so) {
+            const char *x0 = so + 7, *x1 = x0;
+            while (isalnum((unsigned char)*x1) || *x1 == '_') x1++;
+            int xl = (int)(x1 - x0);
+            char pat[96];
+            snprintf(pat, sizeof(pat), ") / sizeof(%.*s[0])", xl, x0);
+            if (xl > 0 && xl < 40 && strncmp(x1, pat, strlen(pat)) == 0) {
+                char tmp[400];
+                int w = snprintf(tmp, sizeof(tmp), "%.*slength(%.*s)%s", (int)(so - buf), buf, xl, x0, x1 + strlen(pat));
+                if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
+                memcpy(buf, tmp, (size_t)w + 1);
+                changed = true;
+                continue;
+            }
+        }
+        /* C++'s `s.find("world")` with one argument -> `index_of(s,
+         * "world")`, and its `string::npos` -> `-1` (a C++ walk,
+         * 2026-12-06) */
+        char *fd = strstr(buf, ".find(");
+        if (fd) {
+            const char *os = aetherOperandStart(buf, fd);
+            int dd = 0;
+            bool comma = false;
+            const char *q = fd + 6;
+            for (; *q; q++) {
+                if (*q == '(' || *q == '[') dd++;
+                else if (*q == ']') dd--;
+                else if (*q == ')') { if (dd == 0) break; dd--; }
+                else if (*q == ',' && dd == 0) comma = true;
+                else if (*q == '"') { for (q++; *q && *q != '"'; q++) if (*q == '\\' && q[1]) q++; if (!*q) break; }
+            }
+            if (os && os < fd && *q == ')' && !comma && q > fd + 6) {
+                char tmp[400];
+                int w = snprintf(tmp, sizeof(tmp), "%.*sindex_of(%.*s, %.*s)%s", (int)(os - buf), buf,
+                                 (int)(fd - os), os, (int)(q - fd - 6), fd + 6, q + 1);
+                if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
+                memcpy(buf, tmp, (size_t)w + 1);
+                continue;
+            }
+        }
+        char *np = strstr(buf, "string::npos");
+        if (np) {
+            char *from = np;
+            if (from - buf >= 5 && strncmp(from - 5, "std::", 5) == 0) from -= 5;
+            char tmp[400];
+            int w = snprintf(tmp, sizeof(tmp), "%.*s-1%s", (int)(from - buf), buf, np + 12);
+            if (w < 0 || (size_t)w >= n || (size_t)w >= sizeof(tmp)) return;
+            memcpy(buf, tmp, (size_t)w + 1);
+            continue;
         }
         /* `static_cast<double>(e)` -> `real(e)`, `static_cast<int>(e)` ->
          * `int(e)` (the second from a C++ walk ahead of round 630) */
@@ -10540,7 +10774,7 @@ static bool aetherJavaMultiDeclHint(const char *s, char *hint, size_t n) {
  * its values named by the record's fields in order (a C++ walk, 2026-12-06;
  * the hint wrote the braces back, which do not parse). When the whole list
  * does not fit, the first record and `...`. */
-static bool aetherRecordListLiteral(const char *typeName, const char *val, char *out, size_t n) {
+bool aetherRecordListLiteral(const char *typeName, const char *val, char *out, size_t n) {
     if (!typeName || !*typeName || !val || val[0] != '[' || val[1] != '{') return false;
     AST *rec = lookupType(typeName);
     if (!rec) return false;
@@ -10668,6 +10902,63 @@ static bool aetherJavaDeclHint(const char *s, char *hint, size_t n) {
                      "command-line arguments, inside `fx`.");
             return true;
         }
+        /* C++'s `vector<int> v(arr, arr + n);` and `vector<int> v(n, 0);`: a
+         * list made by its constructor, told as a function `fn v(...)` (a
+         * C++ walk, 2026-12-06). A `)` then `;` on the line, no body. */
+        size_t dtl = strlen(d.type);
+        if (dtl > 2 && strcmp(d.type + dtl - 2, "[]") == 0 && !strchr(d.type, ',')) {
+            const char *eol = strchr(d.rest, '\n');
+            int depth = 1;
+            const char *q = d.rest;
+            for (; *q && (!eol || q < eol) && depth > 0; q++) {
+                if (*q == '(') depth++;
+                else if (*q == ')') depth--;
+            }
+            const char *after = q;
+            while (*after == ' ') after++;
+            if (depth == 0 && *after == ';') {
+                const char *a0 = d.rest, *a1 = q - 1; /* the arguments, a0..a1 */
+                while (*a0 == ' ') a0++;
+                while (a1 > a0 && a1[-1] == ' ') a1--;
+                const char *comma = NULL;
+                int dd = 0;
+                for (const char *r = a0; r < a1; r++) {
+                    if (*r == '(' || *r == '[') dd++;
+                    else if (*r == ')' || *r == ']') dd--;
+                    else if (*r == ',' && dd == 0) { if (comma) { comma = NULL; break; } comma = r; }
+                }
+                char elem[64];
+                snprintf(elem, sizeof(elem), "%.*s", (int)(dtl - 2), d.type);
+                const char *zero = strcmp(elem, "Int") == 0 ? "0" : strcmp(elem, "Real") == 0 ? "0.0"
+                                 : strcmp(elem, "Text") == 0 ? "\"\"" : strcmp(elem, "Bool") == 0 ? "false" : NULL;
+                char val[160] = "";
+                if (comma && comma - a0 < 60 && a1 - comma < 60) {
+                    const char *b0 = comma + 1;
+                    while (*b0 == ' ') b0++;
+                    int l1 = (int)(comma - a0), l2 = (int)(a1 - b0);
+                    while (l1 > 0 && a0[l1 - 1] == ' ') l1--;
+                    /* `(arr, arr + n)` and `(xs.begin(), xs.end())`: a copy */
+                    const char *x1 = a0;
+                    while (isalnum((unsigned char)*x1) || *x1 == '_') x1++;
+                    int xl = (int)(x1 - a0);
+                    if (xl > 0 && xl == l1 && l2 > xl && strncmp(b0, a0, (size_t)xl) == 0 &&
+                        strncmp(b0 + xl, " + ", 3) == 0)
+                        snprintf(val, sizeof(val), "%.*s", xl, a0);
+                    else if (xl > 0 && strncmp(x1, ".begin()", 8) == 0 && l1 == xl + 8 && l2 == xl + 6 &&
+                             strncmp(b0, a0, (size_t)xl) == 0 && strncmp(b0 + xl, ".end()", 6) == 0)
+                        snprintf(val, sizeof(val), "%.*s", xl, a0);
+                    else
+                        snprintf(val, sizeof(val), "[%.*s; %.*s]", l2, b0, l1, a0); /* `(n, v)`: n copies */
+                } else if (!comma && a1 > a0 && a1 - a0 < 60 && zero && !memchr(a0, ',', (size_t)(a1 - a0))) {
+                    snprintf(val, sizeof(val), "[%s; %.*s]", zero, (int)(a1 - a0), a0); /* `(n)` */
+                }
+                if (val[0]) {
+                    aetherStripCCasts(val, sizeof(val));
+                    snprintf(hint, n, "a variable is `let %.*s: %s = %s;`.", d.nameLen, d.name, d.type, val);
+                    return true;
+                }
+            }
+        }
         char params[240];
         bool any = false;
         if (!aetherJavaParams(d.rest, params, sizeof(params), &any)) snprintf(params, sizeof(params), "...");
@@ -10684,6 +10975,37 @@ static bool aetherJavaDeclHint(const char *s, char *hint, size_t n) {
         snprintf(hint, n, "a function is `fn %.*s(%s) -> %s { ... }`%s.", d.nameLen, d.name, params, d.type,
                  d.mods ? ", with no `public` or `static`" : "");
         return true;
+    }
+    /* `int evens = count_if(xs.begin(), xs.end(), [](const T& a) { return
+     * a.balance > 10; });` was copied into the `let` as it stands (a C++
+     * walk, 2026-12-06): Aether has no lambdas, so the count is a loop. */
+    if (d.kind == '=' && d.rest) {
+        const char *ci = strstr(d.rest, "count_if(");
+        const char *nl = strchr(d.rest, '\n');
+        if (ci && (!nl || ci < nl)) {
+            const char *x0 = ci + 9;
+            while (*x0 == ' ') x0++;
+            const char *x1 = strstr(x0, ".begin()");
+            for (const char *q = x0; x1 && q < x1; q++)
+                if (!(isalnum((unsigned char)*q) || *q == '_' || *q == '.')) x1 = NULL;
+            if (!x1) x1 = x0;
+            const char *lam = strstr(x1, "[](");
+            const char *pe = lam ? strchr(lam + 3, ')') : NULL;
+            const char *pn = pe;
+            while (pn && pn > lam && pn[-1] == ' ') pn--;
+            const char *pn0 = pn;
+            while (pn0 && pn0 > lam && (isalnum((unsigned char)pn0[-1]) || pn0[-1] == '_')) pn0--;
+            const char *ret = pe ? strstr(pe, "return ") : NULL;
+            const char *re = ret ? strchr(ret, ';') : NULL;
+            int xl = (int)(x1 - x0), pl = pn && pn0 ? (int)(pn - pn0) : 0;
+            if (xl > 0 && xl < 40 && strncmp(x1, ".begin()", 8) == 0 && pl > 0 && pl < 30 && ret && re &&
+                (!nl || re < nl) && re - ret - 7 > 0 && re - ret - 7 < 80) {
+                snprintf(hint, n, "Aether has no lambdas: count in a loop, `let %.*s: Int = 0; loop %.*s in %.*s { if "
+                         "%.*s { %.*s += 1; } }`.", d.nameLen, d.name, pl, pn0, xl, x0, (int)(re - ret - 7), ret + 7,
+                         d.nameLen, d.name);
+                return true;
+            }
+        }
     }
     char val[160];
     if (d.kind == ';') snprintf(val, sizeof(val), "...");
@@ -11218,6 +11540,23 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
             if (braceless[0]) {
                 aetherCCharCalls(braceless, sizeof(braceless));
                 aetherCppAlgoCalls(braceless, sizeof(braceless));
+                /* `for (const auto& a : accounts) cout << a.owner << ": " << ...;`
+                 * was "expected loop variable name": the Text in the body
+                 * stopped the hint (a C++ walk, 2026-12-06). The body's
+                 * `println`, from the `cout` line's own hint. */
+                if (strstr(braceless, "cout") || strstr(braceless, "cerr")) {
+                    char cd[160], ch[480];
+                    const char *pb = NULL, *pe = NULL;
+                    if (aetherCoutHint(p->lexer.source, braceless, cd, sizeof(cd), ch, sizeof(ch))) {
+                        pb = strstr(ch, "`println(");
+                        if (!pb) pb = strstr(ch, "`print(");
+                        pe = pb ? strchr(pb + 1, '`') : NULL;
+                    }
+                    if (pb && pe && pe - pb - 1 < 66)
+                        snprintf(braceless, sizeof(braceless), "fx { %.*s }", (int)(pe - pb - 1), pb + 1);
+                    else
+                        snprintf(braceless, sizeof(braceless), "fx { println(...); }");
+                }
             }
             if (!hasSemi) hEnd[1] = '\0';
         }
@@ -11227,7 +11566,7 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
     int wordLen = 0;
     while (isalpha((unsigned char)word[wordLen])) wordLen++;
 #define AE_WORD(w) (wordLen == (int)strlen(w) && strncmp(word, w, (size_t)wordLen) == 0)
-    if (inText && !AE_WORD("in") && *c != ',' && !(*c == ':' && strchr(c, '{'))) return false;
+    if (inText && !AE_WORD("in") && *c != ',' && !(*c == ':' && (strchr(c, '{') || braceless[0]))) return false;
     if (hasSemi && (hasLet || *c == '=' || *c == ':')) {
         detail = "Aether has no `for (start; test; step)` loop.";
         snprintf(hint, sizeof(hint), "count with `loop %.*s in 0..n { ... }`; n is left out.", nameLen, name);
@@ -11277,12 +11616,12 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
                         while (*s && *s != ';') s++;
                         int boundLen = (int)(s - boundText);
                         while (boundLen > 0 && isspace((unsigned char)boundText[boundLen - 1])) boundLen--;
-                        /* `i < players.size()`: Aether's `length(players)` */
-                        char bound[80];
-                        if (boundLen > 7 && boundLen < 60 && strncmp(boundText + boundLen - 7, ".size()", 7) == 0)
-                            snprintf(bound, sizeof(bound), "length(%.*s)", boundLen - 7, boundText);
-                        else
-                            snprintf(bound, sizeof(bound), "%.*s", boundLen < 60 ? boundLen : 0, boundText);
+                        /* `i < players.size()`: Aether's `length(players)`;
+                         * `min(3, (int)rows.size())`: `min(3, length(rows))` */
+                        char bound[120];
+                        snprintf(bound, sizeof(bound), "%.*s", boundLen < 60 ? boundLen : 0, boundText);
+                        aetherStripCCasts(bound, sizeof(bound));
+                        aetherCppAlgoCalls(bound, sizeof(bound));
                         if (startLen > 0 && startLen < 40 && boundLen > 0 && boundLen < 60)
                             snprintf(hint, sizeof(hint), "count with `loop %.*s in %.*s..%s%s { %s }`; the upper bound is "
                                      "left out%s%s.", nameLen, name, startLen, startText, bound,
@@ -11537,7 +11876,11 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
                                  "by position, `loop i in 0..length(%.*s) { %.*s[i] = ...; }`.", nameLen, name, collLen,
                                  coll, collLen, coll);
                 } else {
-                    detail = "a loop over a list is written with `in`.";
+                    /* `for (char c : s)` over a Text was told "a loop over a
+                     * list" (a C++ walk, 2026-12-06) */
+                    detail = ct && strcmp(ct, "Text") == 0
+                                 ? "a loop over a Text is written with `in`, a one-letter Text at each pass."
+                                 : "a loop over a list is written with `in`.";
                     snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { %s }`, with no parentheses or type%s.",
                              nameLen, name, collLen, coll, braceless[0] ? braceless : "...",
                              braceless[0] ? ", and the body in braces" : "");
@@ -11608,8 +11951,11 @@ static AST *parseLoop(AetherParser *p) {
     if (!cond) { p->hadError = true; return NULL; }
     AST *condHoists = p->detachedText ? NULL : aetherTakePendingHoists(p, mark);
     if (p->current.type != REA_TOKEN_LEFT_BRACE) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected '{' to open loop body.", NULL);
+        /* after a message in the condition (a C cast in `min(3,
+         * (int)rows.size())`, 2026-12-06), this one is only its echo */
+        if (!p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                    "expected '{' to open loop body.", NULL);
         p->hadError = true;
         freeAST(cond);
         if (condHoists) freeAST(condHoists);
@@ -11631,6 +11977,56 @@ static AST *parseForLoop(AetherParser *p) {
 static AST *parseWhileLoop(AetherParser *p) {
     aetherAdvance(p); /* consume 'while' */
     if (aetherReportLoopHeader(p, p->current.start)) return NULL;
+    /* C++'s `while (iss >> word)` and `while (cin >> x)`: a stream read, and a
+     * bare SCOPE-001 for `iss` once its `istringstream` line was mended (a
+     * C++ walk, 2026-12-06). A `while` on a shift is never Aether: its value
+     * is an Int. */
+    if (p->current.type == REA_TOKEN_LEFT_PAREN && p->current.start && !p->hadError && !p->forwardScan) {
+        const char *c = p->current.start + 1;
+        while (*c == ' ') c++;
+        const char *sn = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        int snl = (int)(c - sn);
+        while (*c == ' ') c++;
+        if (snl > 0 && snl < 40 && c[0] == '>' && c[1] == '>' && c[2] != '=') {
+            c += 2;
+            while (*c == ' ') c++;
+            const char *vn = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            int vnl = (int)(c - vn);
+            while (*c == ' ') c++;
+            if (vnl > 0 && vnl < 40 && *c == ')') {
+                char hint[360];
+                if (snl == 3 && strncmp(sn, "cin", 3) == 0) {
+                    snprintf(hint, sizeof(hint), "read stdin a line at a time, `let line: Text = read_line();` (`\"\"` "
+                             "at the end), and its words with `split(line, \" \")`.");
+                } else {
+                    /* the list a mended `istringstream` line made: `let parts = split(text, " ");` */
+                    char coll[48] = "";
+                    const char *src0 = p->lexer.source;
+                    for (const char *q = src0; q && q < p->current.start; q++) {
+                        const char *f = strstr(q, "= split(");
+                        if (!f || f >= p->current.start) break;
+                        const char *ne = f;
+                        while (ne > src0 && ne[-1] == ' ') ne--;
+                        const char *nb = ne;
+                        while (nb > src0 && (isalnum((unsigned char)nb[-1]) || nb[-1] == '_')) nb--;
+                        if (ne > nb && ne - nb < 40) snprintf(coll, sizeof(coll), "%.*s", (int)(ne - nb), nb);
+                        q = f;
+                    }
+                    if (coll[0])
+                        snprintf(hint, sizeof(hint), "loop over the words, `loop %.*s in %s { ... }`.", vnl, vn, coll);
+                    else
+                        snprintf(hint, sizeof(hint), "loop over the text's words, `loop %.*s in split(text, \" \") { "
+                                 "... }`.", vnl, vn);
+                }
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                             "Aether has no streams: `>>` shifts the bits of an Int.", hint);
+                p->hadError = true;
+                return NULL;
+            }
+        }
+    }
     /* Swift's `while let top = stack.popLast() {` was "expected '{' to open
      * while body" (a Swift walk ahead of round 624): the list's own loop. */
     if (isAetherKeyword(&p->current, "let") && p->current.start && !p->hadError) {
@@ -13089,48 +13485,11 @@ static bool aetherRubyJuxtaposed(AetherParser *p) {
     return false;
 }
 
-bool aetherTailRejectJuxtaposed(AetherParser *p) {
-    /* After an earlier error the parser resyncs mid-expression, and the
-     * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
-     * not a juxtaposition the author wrote: report nothing more. */
-    if (aetherExperiment()->tail != AETHER_TAIL_REJECT || p->forwardScan || p->hadError)
-        return false;
-    if (aetherReportDoubleColon(p)) return true;
-    if (aetherReportArrowField(p)) return true;
-    if (p->current.line == p->prevLine &&
-        (isAetherKeyword(&p->current, "in") ||
-         (p->prevLength == 2 && p->prevStart && strncmp(p->prevStart, "in", 2) == 0))) {
-        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`in` tests a map's keys only.",
-                                     "for a list or a Text write `contains(xs, v)`.");
-        p->hadError = true;
-        return true;
-    }
-    if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 8 &&
-        strncmp(p->prevStart, "#include", 8) == 0) {
-        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#include` is not Aether syntax.",
-                                     "imports are written `use \"module_name\";`.");
-        p->hadError = true;
-        return true;
-    }
-    /* `5L`, `2.5f`, `0b11`, `1,000`: a number in another language's form. */
-    if (p->current.line == p->prevLine && p->prevStart && p->prevLength > 0 && p->current.start &&
-        isdigit((unsigned char)p->prevStart[0])) {
-        const char *hint = NULL;
-        if (p->current.start == p->prevStart + p->prevLength && p->current.type == REA_TOKEN_IDENTIFIER)
-            hint = p->prevLength == 1 && p->prevStart[0] == '0' && strchr("bBoO", *p->current.start)
-                       ? "write the number in decimal, or in hexadecimal as `0xFF`."
-                       : "a number has no letter at its end: `5` is an Int and `5.0` is a Real.";
-        else if (p->current.type == REA_TOKEN_COMMA && isdigit((unsigned char)p->current.start[1]))
-            hint = "group a number's digits with `_`: `1_000`.";
-        if (hint) {
-            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "this number is not written the Aether way.", hint);
-            p->hadError = true;
-            return true;
-        }
-    }
-    /* `(double) total / n`, `(int) r`: C's and Java's cast, "missing operator
-     * or `=` between `)` and `total`?" until now (a model tester's Java
-     * series, checked ahead of round 503). */
+/* `(double) total / n`, `(int) r`: C's and Java's cast; also inside an
+ * argument list, `min(3, (int)rows.size())`, which was "expected ')' to close
+ * argument list" with no hint (a C++ walk, 2026-12-06). */
+static bool aetherReportCCast(AetherParser *p) {
+    if (p->forwardScan || p->hadError || p->detachedText) return false;
     if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 1 && *p->prevStart == ')' &&
         p->current.start && (p->current.type == REA_TOKEN_IDENTIFIER || p->current.type == REA_TOKEN_NUMBER ||
                              p->current.type == REA_TOKEN_LEFT_PAREN)) {
@@ -13162,7 +13521,13 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                 }
                 aetherCopyLessRustCalls(s, e, operand, sizeof(operand));
                 aetherCanonLengthCalls(operand, sizeof(operand));
-                snprintf(hint, sizeof(hint), "convert with a call: `%s(%s)`.", call, operand);
+                /* `(int)rows.size()`: `length(rows)` is an Int already (a C++
+                 * walk, 2026-12-06) */
+                if (strcmp(call, "int") == 0 && strncmp(operand, "length(", 7) == 0 &&
+                    operand[strlen(operand) - 1] == ')')
+                    snprintf(hint, sizeof(hint), "`%s` is an Int already: leave out the cast.", operand);
+                else
+                    snprintf(hint, sizeof(hint), "convert with a call: `%s(%s)`.", call, operand);
             } else {
                 snprintf(hint, sizeof(hint), "convert with a call around the value: `%s(...)`.", call);
             }
@@ -13171,6 +13536,81 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
             return true;
         }
     }
+    return false;
+}
+
+bool aetherTailRejectJuxtaposed(AetherParser *p) {
+    /* After an earlier error the parser resyncs mid-expression, and the
+     * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
+     * not a juxtaposition the author wrote: report nothing more. */
+    if (aetherExperiment()->tail != AETHER_TAIL_REJECT || p->forwardScan || p->hadError)
+        return false;
+    if (aetherReportDoubleColon(p)) return true;
+    if (aetherReportArrowField(p)) return true;
+    if (p->current.line == p->prevLine &&
+        (isAetherKeyword(&p->current, "in") ||
+         (p->prevLength == 2 && p->prevStart && strncmp(p->prevStart, "in", 2) == 0))) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`in` tests a map's keys only.",
+                                     "for a list or a Text write `contains(xs, v)`.");
+        p->hadError = true;
+        return true;
+    }
+    /* C's `#define MAX_ITEMS 5` was "missing operator or `=` between
+     * `#define` and `MAX_ITEMS`" (a C++ walk, 2026-12-06): a constant. */
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 7 &&
+        strncmp(p->prevStart, "#define", 7) == 0 && p->current.type == REA_TOKEN_IDENTIFIER && p->current.start) {
+        const char *nm = p->current.start;
+        int nl = p->current.length;
+        const char *v = nm + nl;
+        while (*v == ' ' || *v == '\t') v++;
+        const char *ve = v;
+        while (*ve && *ve != '\n' && !(ve[0] == '/' && (ve[1] == '/' || ve[1] == '*'))) ve++;
+        while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t' || ve[-1] == '\r')) ve--;
+        const char *ty = NULL;
+        bool num = ve > v;
+        bool dot = false;
+        for (const char *q = (*v == '-' ? v + 1 : v); q < ve && num; q++) {
+            if (*q == '.') dot = true;
+            else if (!isdigit((unsigned char)*q)) num = false;
+        }
+        if (num) ty = dot ? "Real" : "Int";
+        else if (ve - v >= 2 && *v == '"' && ve[-1] == '"') ty = "Text";
+        else if ((ve - v == 4 && strncmp(v, "true", 4) == 0) || (ve - v == 5 && strncmp(v, "false", 5) == 0))
+            ty = "Bool";
+        char hint[200];
+        if (ty && nl > 0 && nl < 40 && ve - v < 60)
+            snprintf(hint, sizeof(hint), "a constant is `const %.*s: %s = %.*s;`.", nl, nm, ty, (int)(ve - v), v);
+        else
+            snprintf(hint, sizeof(hint), "a constant is `const NAME: Int = 5;`, and a function `fn name(a: Int) -> "
+                     "Int { ... }`: Aether has no macros.");
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#define` is not Aether syntax.", hint);
+        p->hadError = true;
+        return true;
+    }
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength == 8 &&
+        strncmp(p->prevStart, "#include", 8) == 0) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#include` is not Aether syntax.",
+                                     "imports are written `use \"module_name\";`.");
+        p->hadError = true;
+        return true;
+    }
+    /* `5L`, `2.5f`, `0b11`, `1,000`: a number in another language's form. */
+    if (p->current.line == p->prevLine && p->prevStart && p->prevLength > 0 && p->current.start &&
+        isdigit((unsigned char)p->prevStart[0])) {
+        const char *hint = NULL;
+        if (p->current.start == p->prevStart + p->prevLength && p->current.type == REA_TOKEN_IDENTIFIER)
+            hint = p->prevLength == 1 && p->prevStart[0] == '0' && strchr("bBoO", *p->current.start)
+                       ? "write the number in decimal, or in hexadecimal as `0xFF`."
+                       : "a number has no letter at its end: `5` is an Int and `5.0` is a Real.";
+        else if (p->current.type == REA_TOKEN_COMMA && isdigit((unsigned char)p->current.start[1]))
+            hint = "group a number's digits with `_`: `1_000`.";
+        if (hint) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "this number is not written the Aether way.", hint);
+            p->hadError = true;
+            return true;
+        }
+    }
+    if (aetherReportCCast(p)) return true;
     /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
     if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
@@ -14628,7 +15068,8 @@ static AST *parseStatementInner(AetherParser *p) {
                     char detail[128];
                     if (jfk) snprintf(detail, sizeof(detail), "'%s' is not Aether syntax.", jfk->word);
                     else if (jclass) snprintf(detail, sizeof(detail), "'class' is not Aether syntax.");
-                    else if (jd.kind == '(') snprintf(detail, sizeof(detail), "a function is declared with `fn`.");
+                    else if (jd.kind == '(' && strncmp(jhint, "a variable is", 13) != 0)
+                        snprintf(detail, sizeof(detail), "a function is declared with `fn`.");
                     else if (strncmp(jhint, "a constant", 10) == 0)
                         snprintf(detail, sizeof(detail), "a constant is declared with `const`, its type after its name.");
                     else snprintf(detail, sizeof(detail), "a variable is declared with `let`, its type after its name.");
@@ -15111,13 +15552,18 @@ static AST *parseStatementInner(AetherParser *p) {
                     }
                     int sl = (int)(se - s0);
                     char t0[140], t1[140];
+                    /* `switch (words.size())`: `length(words)` (a C++ walk,
+                     * 2026-12-06; the hint copied `.size()`) */
+                    char subj[80];
+                    snprintf(subj, sizeof(subj), "%.*s", sl > 0 && sl < 40 ? sl : 0, s0);
+                    aetherCanonLengthCalls(subj, sizeof(subj));
                     if (sl > 0 && sl < 40 && nc >= 1) {
                         if (rng[0][0]) snprintf(t0, sizeof(t0), "%s", rng[0]);
-                        else snprintf(t0, sizeof(t0), "%.*s == %s", sl, s0, cv[0]);
+                        else snprintf(t0, sizeof(t0), "%s == %s", subj, cv[0]);
                     }
                     if (sl > 0 && sl < 40 && nc == 2) {
                         if (rng[1][0]) snprintf(t1, sizeof(t1), "%s", rng[1]);
-                        else snprintf(t1, sizeof(t1), "%.*s == %s", sl, s0, cv[1]);
+                        else snprintf(t1, sizeof(t1), "%s == %s", subj, cv[1]);
                     }
                     if (sl > 0 && sl < 40 && nc >= 1 && (rng[0][0] || (nc == 2 && rng[1][0]))) {
                         if (nc == 2)
@@ -15128,12 +15574,12 @@ static AST *parseStatementInner(AetherParser *p) {
                                      "{ ... } else { ... }`.", t0);
                         useHint = hint;
                     } else if (sl > 0 && sl < 40 && nc == 2) {
-                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %.*s == %s "
-                                 "{ ... } else if %.*s == %s { ... } else { ... }`.", sl, s0, cv[0], sl, s0, cv[1]);
+                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %s == %s "
+                                 "{ ... } else if %s == %s { ... } else { ... }`.", subj, cv[0], subj, cv[1]);
                         useHint = hint;
                     } else if (sl > 0 && sl < 40 && nc == 1) {
-                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %.*s == %s "
-                                 "{ ... } else { ... }`.", sl, s0, cv[0]);
+                        snprintf(hint, sizeof(hint), "there is no switch statement: write an `if` chain, `if %s == %s "
+                                 "{ ... } else { ... }`.", subj, cv[0]);
                         useHint = hint;
                     }
                 }
@@ -15269,7 +15715,31 @@ static AST *parseStatementInner(AetherParser *p) {
                             else if (*q == ':' && bd == 0) { braceTuple = false; break; }
                         }
                     }
-                    if (braceTuple) {
+                    /* the value in Aether's words: `make_tuple(lo, hi, (double)sum
+                     * / v.size())` -> `(lo, hi, real(sum) / length(v))` (a C++
+                     * walk, 2026-12-06; the hint copied it) */
+                    char vbuf[200];
+                    bool mkTuple = false;
+                    snprintf(vbuf, sizeof(vbuf), "%.*s", e > a && e - a < 150 ? (int)(e - a) : 0, a);
+                    {
+                        const char *mk = vbuf;
+                        if (strncmp(mk, "std::", 5) == 0) mk += 5;
+                        size_t vl = strlen(vbuf);
+                        if ((strncmp(mk, "make_tuple(", 11) == 0 || strncmp(mk, "make_pair(", 10) == 0) && vl > 0 &&
+                            vbuf[vl - 1] == ')') {
+                            char tmp[200];
+                            snprintf(tmp, sizeof(tmp), "%s", strchr(mk, '('));
+                            snprintf(vbuf, sizeof(vbuf), "%s", tmp);
+                            mkTuple = true;
+                        }
+                        aetherStripCCasts(vbuf, sizeof(vbuf));
+                        aetherCppAlgoCalls(vbuf, sizeof(vbuf));
+                    }
+                    if (mkTuple && vbuf[0]) {
+                        snprintf(hint, sizeof(hint), "Aether returns with `ret`, and the values as one tuple in "
+                                 "parentheses: `ret %s;`, in a function declared `-> (A, B)`.", vbuf);
+                        useHint = hint;
+                    } else if (braceTuple) {
                         snprintf(hint, sizeof(hint), "Aether returns with `ret`, and the values as one tuple in "
                                  "parentheses: `ret (%.*s);`, in a function declared `-> (A, B)`.", (int)(e - a - 2),
                                  a + 1);
@@ -15294,7 +15764,10 @@ static AST *parseStatementInner(AetherParser *p) {
                                      "`return %.*s;`, or end it early with a bare `ret;`.", (int)(e - a), a);
                             useHint = hint;
                         } else if (!tern) {
-                            snprintf(hint, sizeof(hint), "Aether returns with `ret`: write `ret %.*s;`.", (int)(e - a), a);
+                            if (vbuf[0])
+                                snprintf(hint, sizeof(hint), "Aether returns with `ret`: write `ret %s;`.", vbuf);
+                            else
+                                snprintf(hint, sizeof(hint), "Aether returns with `ret`: write `ret %.*s;`.", (int)(e - a), a);
                             useHint = hint;
                         }
                     }

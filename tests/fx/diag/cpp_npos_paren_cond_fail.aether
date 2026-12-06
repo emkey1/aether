@@ -1,0 +1,6 @@
+// C++'s `if (pos != string::npos)`: the `::` stopped the condition with
+// "expected ')'" and no hint (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let pos: Int = index_of("hello world", "world");
+    if (pos != string::npos) fx { println("found at ", pos); }
+}

@@ -1,0 +1,9 @@
+// C++'s `accumulate(temps[k], 0)` with no iterators, told back as written
+// (a model tester's round 644).
+fn main() -> Void {
+    let temps: Map[Text, Int[]] = {"oslo": [3, -1, 4]};
+    loop k in keys(temps) {
+        double avg = static_cast<double>(accumulate(temps[k], 0)) / temps[k].size();
+        fx { println(k, " ", avg); }
+    }
+}

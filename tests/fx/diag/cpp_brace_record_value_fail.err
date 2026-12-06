@@ -1,0 +1,2 @@
+[SYN-001]
+a record is made with `new` and its fields named, `new T { a: x, b: y }`

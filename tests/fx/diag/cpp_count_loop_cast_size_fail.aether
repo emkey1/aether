@@ -1,0 +1,8 @@
+// `i < (int)rows.size()` was told `0..length((int)rows)` (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let rows: Int[] = [4, 5];
+    for (int i = 0; i < (int)rows.size(); i++) {
+        fx { println(rows[i]); }
+    }
+}
