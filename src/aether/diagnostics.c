@@ -484,6 +484,12 @@ static const AetherNameHint kAetherNameHints[] = {
     { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
     { "nullptr", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
+    /* TypeScript's and JavaScript's `isNaN(qty)` after `parseInt(...)`: a bare
+     * SCOPE-001 (a model tester's TypeScript series, walked ahead of round
+     * 693). */
+    { "isNaN", "Aether has no NaN: read the number with `let (n, ok) = try_parse_int(t);` (or `try_parse_float`), "
+               "and `isNaN(n)` is `!ok`." },
+    { "NaN", "Aether has no NaN: read a number with `let (n, ok) = try_parse_float(t);`, and test `!ok`." },
     /* C++'s `getline(ss, city, ',')` over a `stringstream`, or `getline(cin,
      * line)` (a model tester's C++ series, walked ahead of round 640: a bare
      * SCOPE-001). */

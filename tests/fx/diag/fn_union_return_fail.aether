@@ -1,0 +1,13 @@
+// `-> Order | null` in an `fn` header (TypeScript's return type kept): a
+// tuple with a Bool (a model tester's TypeScript series, walked ahead).
+type Order {
+  item: Text;
+}
+
+fn parseLine(line: Text) -> Order | null {
+  ret new Order { item: line };
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

@@ -2570,6 +2570,16 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
          * the values in the tuple literal, not `(a, b)`. */
         char hint[240];
         snprintf(hint, sizeof(hint), "return a tuple literal built from the parts: `ret (a, b);`.");
+        /* `ret null;` (TypeScript's `return null;`, a model tester's
+         * TypeScript series, walked ahead of round 693): the tuple's own
+         * empty values, with `false`. */
+        if (!sig && valueAt && value->type == AST_VARIABLE && value->token && value->token->value &&
+            aetherNullWord(value->token->value, (int)strlen(value->token->value))) {
+            char none[160];
+            aetherNoneTuple(p, none, sizeof(none));
+            snprintf(hint, sizeof(hint), "Aether has no `%s`: for none, write `ret %s;`, and `ret (value, true);` "
+                     "where there is one.", value->token->value, none);
+        }
         if (!sig && p->current.type == REA_TOKEN_COMMA && valueAt && p->current.line == line) {
             const char *c = valueAt;
             int depth = 0;

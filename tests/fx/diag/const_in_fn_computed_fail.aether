@@ -1,0 +1,12 @@
+// A `const` inside a function whose value is worked out as the program runs:
+// SYN-001 with a `let`, where the back end printed an uncoded "Constant 'n'
+// must be compile-time evaluable." (a model tester's TypeScript series,
+// walked ahead of round 693). A literal, or a top-level const, is fine.
+const N = 4;
+
+fn main() -> Void {
+    let xs: Int[] = [5, 6, 7];
+    const k = N * 2;
+    const n = length(xs);
+    fx { println(k, " ", n); }
+}

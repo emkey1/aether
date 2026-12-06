@@ -1,0 +1,7 @@
+// TypeScript's `xs.slice(0, 2)` on a list: a slice (a model tester's
+// TypeScript series, walked ahead of round 693).
+fn main() -> Void {
+    let ys: Int[] = [4, 5, 6];
+    let top: Int[] = ys.slice(0, 2);
+    fx { println(length(top)); }
+}

@@ -1,0 +1,8 @@
+// TypeScript's `isNaN(n)` after `parseInt(...)`: a parse that reports
+// failure (a model tester's TypeScript series, walked ahead of round 693).
+fn main() -> Void {
+    let qty: Int = parse_int("x");
+    if isNaN(qty) {
+        fx { println("bad"); }
+    }
+}

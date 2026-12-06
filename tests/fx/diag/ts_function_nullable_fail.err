@@ -1,0 +1,2 @@
+:7: [SYN-001] Aether parser error: 'function' is not Aether syntax.
+hint: declare functions with `fn`; this one is `fn parseLine(line: Text) -> (Order, Bool) { ... }`: Aether has no `null`, so it returns its value with `true`, or with `false` for none, and a caller writes `let (x, ok) = parseLine(...);` and tests `!ok`.

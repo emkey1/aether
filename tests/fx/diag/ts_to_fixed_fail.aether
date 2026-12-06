@@ -1,0 +1,7 @@
+// TypeScript's `x.toFixed(2)`: `format_float(x, 2)` (a model tester's
+// TypeScript series, walked ahead of round 693).
+fn main() -> Void {
+    let total: Real = 12.5;
+    let t: Text = total.toFixed(2);
+    fx { println(t); }
+}

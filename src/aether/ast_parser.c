@@ -5407,6 +5407,107 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
     return node;
 }
 
+static const char *aetherJavaType(const char *s, char *out, size_t n, int depth);
+
+/* `null`, `undefined`, `nil`, `None` or `nullptr`, exactly. */
+bool aetherNullWord(const char *s, int n) {
+    static const char *const kNull[] = { "null", "undefined", "nil", "None", "nullptr", "NULL" };
+    for (size_t i = 0; i < sizeof(kNull) / sizeof(kNull[0]); i++)
+        if ((int)strlen(kNull[i]) == n && strncmp(s, kNull[i], (size_t)n) == 0) return true;
+    return false;
+}
+
+/* What a function that may have no result returns for none: `(new Order {},
+ * false)` in a function declared `-> (Order, Bool)`, its slots' empty values;
+ * `(new Order {}, false)` for one declared `-> Order` too, whose type the
+ * hint then changes. */
+void aetherNoneTuple(AetherParser *p, char *out, size_t n) {
+    const char *one[1];
+    const char *const *types = NULL;
+    size_t count = 0;
+    if (p && p->currentTupleSig && p->currentTupleSig->itemCount > 0 && p->currentTupleSig->itemCount <= 6) {
+        types = (const char *const *)p->currentTupleSig->itemTypes;
+        count = p->currentTupleSig->itemCount;
+    } else if (p && p->currentReturnTypeName && strlen(p->currentReturnTypeName) < 40) {
+        one[0] = p->currentReturnTypeName;
+        types = one;
+        count = 1;
+    }
+    size_t k = (size_t)snprintf(out, n, "(");
+    bool lastBool = count > 1 && types[count - 1] && strcmp(types[count - 1], "Bool") == 0;
+    for (size_t i = 0; i < count && k < n; i++) {
+        const char *ty = types[i] ? types[i] : "";
+        size_t tl = strlen(ty);
+        char v[64];
+        if (strcmp(ty, "Int") == 0) snprintf(v, sizeof(v), "0");
+        else if (strcmp(ty, "Real") == 0) snprintf(v, sizeof(v), "0.0");
+        else if (strcmp(ty, "Text") == 0) snprintf(v, sizeof(v), "\"\"");
+        else if (strcmp(ty, "Bool") == 0) snprintf(v, sizeof(v), "false");
+        else if (tl > 2 && strcmp(ty + tl - 2, "[]") == 0) snprintf(v, sizeof(v), "[]");
+        else if (strncmp(ty, "Map[", 4) == 0) snprintf(v, sizeof(v), "{}");
+        else if (tl > 0 && tl < 40 && isupper((unsigned char)ty[0])) snprintf(v, sizeof(v), "new %s {}", ty);
+        else snprintf(v, sizeof(v), "...");
+        k += (size_t)snprintf(out + k, n - k, "%s%s", i ? ", " : "", v);
+    }
+    if (count == 0 && k < n) k += (size_t)snprintf(out + k, n - k, "...");
+    if (!lastBool && k < n) k += (size_t)snprintf(out + k, n - k, ", false");
+    if (k < n) snprintf(out + k, n - k, ")");
+}
+
+/* The text after `const NAME =` on the const's line, up to its `;`: the
+ * value a hint moves into a `let`. False when it is not on one line or is
+ * long. */
+static bool aetherConstValueText(AetherParser *p, int line, const char *name, char *out, size_t n) {
+    const char *s = p ? p->lexer.source : NULL;
+    if (!s || !name || line <= 0) return false;
+    for (int l = 1; l < line && s; l++) {
+        s = strchr(s, '\n');
+        if (s) s++;
+    }
+    if (!s) return false;
+    const char *le = strchr(s, '\n');
+    if (!le) le = s + strlen(s);
+    const char *c = strstr(s, "const ");
+    if (!c || c >= le) return false;
+    c += 6;
+    while (*c == ' ') c++;
+    size_t nl = strlen(name);
+    if (strncmp(c, name, nl) != 0) return false;
+    c += nl;
+    while (c < le && *c != '=') c++;
+    if (c >= le || c[1] == '=') return false;
+    c++;
+    while (*c == ' ' || *c == '\t') c++;
+    const char *e = le;
+    while (e > c && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+    if (e > c && e[-1] == ';') e--;
+    if (e <= c || (size_t)(e - c) >= n || e - c > 80) return false;
+    snprintf(out, n, "%.*s", (int)(e - c), c);
+    return true;
+}
+
+/* `const TAGS: Text[] = [...]` or `const lines: string[] = [...]` (and a
+ * `Map`): the hint in the program's own name and type. It said "a top-level
+ * `let`: `let TAGS: ...`" inside a function too (a model tester's TypeScript
+ * series, walked ahead of round 692). */
+static const char *aetherConstCollectionHint(AetherParser *p, const char *name, const char *typeName) {
+    static PSCAL_THREAD_LOCAL char hint[260];
+    const char *et = typeName ? aetherForeignTypeWord(typeName, (int)strlen(typeName)) : NULL;
+    if (!et) et = typeName;
+    bool map = typeName && strcmp(typeName, "Map") == 0;
+    const char *where = p->functionDepth > 0 ? "a `let`" : "a top-level `let`";
+    if (!name || !et || strlen(name) > 40 || strlen(et) > 40)
+        return "declare it with a top-level `let`: `let TAGS: Text[] = [\"a\", \"b\"];` or `let "
+               "M: Map[Text, Int] = {\"a\": 1};`.";
+    if (map)
+        snprintf(hint, sizeof(hint), "declare it with %s: `let %s: Map[...] = {...};`, the type and the pairs as "
+                 "written.", where, name);
+    else
+        snprintf(hint, sizeof(hint), "declare it with %s: `let %s: %s[] = [...];`, the values as written.", where,
+                 name, et);
+    return hint;
+}
+
 /* new ClassName [ (args) ] [ { field: value, ... } ]  ->  AST_NEW
  * (token=ClassName, children=ctor args, extra=record-init compound, POINTER),
  * mirroring rea parseFactor's REA_TOKEN_NEW handling. */
@@ -5418,9 +5519,44 @@ static AST *parseNew(AetherParser *p) {
         p->hadError = true;
         return NULL;
     }
+    const char *clsStart = p->current.start;
     Token *clsTok = copyNameToken(p);
     if (!clsTok) return NULL;
     aetherAdvance(p); /* consume class name */
+    /* TypeScript's and Java's `new Map<string, number>()`, `new Set<string>()`
+     * and `new Array<number>()`: the statement stopped with "unexpected token
+     * in block; expected a statement." and no hint (a model tester's
+     * TypeScript series, walked ahead of round 692). A map, a set or a list
+     * starts from a literal, in the program's own name. */
+    if (p->current.type == REA_TOKEN_LESS && clsStart) {
+        char ty[96] = "";
+        const char *te = aetherJavaType(clsStart, ty, sizeof(ty), 0);
+        bool isMap = strncmp(ty, "Map[", 4) == 0;
+        size_t tl = strlen(ty);
+        bool isList = tl > 2 && strcmp(ty + tl - 2, "[]") == 0;
+        if (te && (isMap || isList)) {
+            const char *ls = clsStart;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            if (strncmp(ls, "const ", 6) == 0 || strncmp(ls, "let ", 4) == 0 || strncmp(ls, "var ", 4) == 0)
+                ls += ls[0] == 'c' ? 6 : 4;
+            const char *n0 = ls, *n1 = ls;
+            while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+            const char *q = n1;
+            while (*q == ' ') q++;
+            bool named = n1 > n0 && n1 - n0 < 40 && !isdigit((unsigned char)*n0) && (*q == '=' || *q == ':');
+            char detail[160], hint[260];
+            snprintf(detail, sizeof(detail), "`new %s<...>()`: a %s is not made with `new`.", clsTok->value,
+                     isMap ? "map" : "list");
+            snprintf(hint, sizeof(hint), "start it empty with a literal: `let %.*s: %s = %s;`%s", named ? (int)(n1 - n0) : 1,
+                     named ? n0 : (isMap ? "m" : "xs"), ty, isMap ? "{}" : "[]",
+                     strstr(clsTok->value, "Set") ? ", a set being a map whose values are `true`." : ".");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+            p->hadError = true;
+            freeToken(clsTok);
+            return NULL;
+        }
+    }
     /* `new Int[4]` (Java/C#'s sized array) used to compile as `(new Int)[4]`
      * and fail at run time with an uncoded "Pointer does not point to an array
      * for element access". */
@@ -11224,7 +11360,12 @@ static void aetherSwiftGuardTest(const char *c, int cl, char *out, size_t n) {
  * false otherwise, and for any other shape. A Swift series walked ahead of
  * round 606: inside a type, `func add(...)` was "the name comes first:
  * `add: func`". */
+/* Set when the last aetherSwiftFnHint read a TypeScript return type `T |
+ * null` and wrote it as `(T, Bool)`. */
+static PSCAL_THREAD_LOCAL bool g_aetherFnHintNullable = false;
+
 static bool aetherSwiftFnHint(const char *s, char *out, size_t n) {
+    g_aetherFnHintNullable = false;
     while (*s == ' ' || *s == '\t') s++;
     const char *nm = s;
     while (isalnum((unsigned char)*s) || *s == '_') s++;
@@ -11293,6 +11434,21 @@ static bool aetherSwiftFnHint(const char *s, char *out, size_t n) {
             s = t;
         }
         while (*s == ' ') s++;
+        /* TypeScript's `): Order | null {` (a model tester's TypeScript series,
+         * round 692): Aether has no null, so the value with a Bool. */
+        if (*s == '|' && ret[0] != '(' && strcmp(ret, "Void") != 0) {
+            s++;
+            while (*s == ' ') s++;
+            int wl = strncmp(s, "null", 4) == 0 ? 4 : strncmp(s, "undefined", 9) == 0 ? 9 : 0;
+            if (!wl || isalnum((unsigned char)s[wl]) || s[wl] == '_') return false;
+            s += wl;
+            while (*s == ' ') s++;
+            char r2[96];
+            if (strlen(ret) + 9 >= sizeof(r2)) return false;
+            snprintf(r2, sizeof(r2), "(%s, Bool)", ret);
+            snprintf(ret, sizeof(ret), "%s", r2);
+            g_aetherFnHintNullable = true;
+        }
     }
     if (*s != '{') return false;
     snprintf(out, n, "fn %.*s(%s) -> %s { ... }", nl, nm, params, ret);
@@ -16374,7 +16530,13 @@ static AST *parseStatementInner(AetherParser *p) {
                             aetherMoreReturnsNote(p->current.start, p->current.line, hint, sizeof(hint), "func");
                     } else if (p->current.start &&
                                aetherSwiftFnHint(p->current.start + p->current.length, sw, sizeof(sw))) {
-                        snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", sw);
+                        if (g_aetherFnHintNullable)
+                            snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`: Aether has "
+                                     "no `null`, so it returns its value with `true`, or with `false` for none, and "
+                                     "a caller writes `let (x, ok) = %.*s(...);` and tests `!ok`.", sw,
+                                     (int)(strchr(sw + 3, '(') - (sw + 3)), sw + 3);
+                        else
+                            snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", sw);
                         useHint = hint;
                     }
                 } else if (strcmp(fk->word, "struct") == 0 && p->current.start &&
@@ -16511,7 +16673,12 @@ static AST *parseStatementInner(AetherParser *p) {
                  * fields up to the first method, a default's type from its
                  * value (a Swift walk ahead of round 620). */
                 bool isClass = strcmp(fk->word, "class") == 0;
-                if ((strcmp(fk->word, "struct") == 0 || isClass) && p->current.start) {
+                /* TypeScript's `interface Order { item: string; qty: number; }`,
+                 * fields alone: the record (a model tester's TypeScript series,
+                 * round 691; it was "there are no interfaces or traits; use a
+                 * `type` with methods."). */
+                bool isIface = strcmp(fk->word, "interface") == 0;
+                if ((strcmp(fk->word, "struct") == 0 || isClass || isIface) && p->current.start) {
                     const char *n0 = p->current.start + p->current.length, *n1;
                     while (*n0 == ' ' || *n0 == '\t') n0++;
                     n1 = n0;
@@ -16598,7 +16765,14 @@ static AST *parseStatementInner(AetherParser *p) {
                         nf++;
                         ln = le;
                     }
-                    if (okf && closed && nf > 0 && (methods || isClass)) {
+                    if (okf && closed && nf > 0 && isIface && !methods) {
+                        snprintf(hint, sizeof(hint), "a record is `type %.*s { %s}`; there is no interface keyword, "
+                                 "and a new one is `new %.*s { %s }`.", (int)(n1 - n0), n0, fields, (int)(n1 - n0), n0,
+                                 mk ? made : "");
+                        useHint = hint;
+                    } else if (isIface) {
+                        /* methods: the general hint */
+                    } else if (okf && closed && nf > 0 && (methods || isClass)) {
                         snprintf(hint, sizeof(hint), "records are `type %.*s { %s}`, the methods inside its braces "
                                  "as `fn`; there is no %s keyword and no `init`: a new one is `new %.*s { %s }`.",
                                  (int)(n1 - n0), n0, fields, fk->word, (int)(n1 - n0), n0, mk ? made : "");
@@ -16972,6 +17146,17 @@ static AST *parseStatementInner(AetherParser *p) {
                         if (!tern && p->functionDepth > 0 && p->currentFunctionType == TYPE_VOID) {
                             snprintf(hint, sizeof(hint), "this function returns nothing (`-> Void`): leave out "
                                      "`return %.*s;`, or end it early with a bare `ret;`.", (int)(e - a), a);
+                            useHint = hint;
+                        } else if (!tern && aetherNullWord(a, (int)(e - a))) {
+                            /* `return null;` was told `ret null;` (a model
+                             * tester's TypeScript series, walked ahead of round
+                             * 692): Aether has no null, and a function that may
+                             * have no result returns a tuple with a Bool. */
+                            char none[160];
+                            aetherNoneTuple(p, none, sizeof(none));
+                            snprintf(hint, sizeof(hint), "Aether returns with `ret` and has no `%.*s`: a function that "
+                                     "may have no result returns its value with a Bool, `-> (T, Bool)`; here that is "
+                                     "`ret %s;`, and `ret (value, true);` where it has one.", (int)(e - a), a, none);
                             useHint = hint;
                         } else if (!tern) {
                             if (vbuf[0])
@@ -18060,6 +18245,9 @@ static const char *aetherForeignTypeWord(const char *w, int len) {
         { "uint32_t", "Int" },
         { "float", "Real" }, { "float64", "Real" }, { "f64", "Real" }, { "double", "Real" }, { "Real", "Real" },
         { "bool", "Bool" }, { "boolean", "Bool" }, { "Bool", "Bool" },
+        /* TypeScript's `number`, as TYPE-002 reads it (a model tester's
+         * TypeScript series, walked ahead of round 692) */
+        { "number", "Real" },
     };
     for (size_t i = 0; w && i < sizeof(kTypes) / sizeof(kTypes[0]); i++)
         if ((int)strlen(kTypes[i].word) == len && strncmp(w, kTypes[i].word, (size_t)len) == 0)
@@ -19775,6 +19963,24 @@ static AST *parseFnDecl(AetherParser *p) {
                       : "write `fn name(...) -> Int { ret ...; }`.");
         p->hadError = true;
     }
+    /* TypeScript's `-> Order | null` (from `): Order | null`) was "unexpected
+     * token '|'" with a general hint (a model tester's TypeScript series,
+     * walked ahead of round 693). */
+    if (!p->hadError && !p->forwardScan && p->current.type == REA_TOKEN_OR && retTypeName &&
+        strlen(retTypeName) < 40 && nameTok->value && strlen(nameTok->value) < 40) {
+        ReaToken nx = aetherPeekToken(p);
+        bool nul = nx.start && aetherNullWord(nx.start, (int)nx.length);
+        const char *rt = aetherForeignTypeWord(retTypeName, (int)strlen(retTypeName));
+        char detail[160], hint[300];
+        snprintf(detail, sizeof(detail), "a function returns one type: Aether has no `%s` and no `A | B`.",
+                 nul ? "null" : "|");
+        snprintf(hint, sizeof(hint), "%s returns its value with a Bool: `fn %s(...) -> (%s, Bool) {`, then `ret "
+                 "(value, true);`, or `ret (..., false);` for none; a caller writes `let (x, ok) = %s(...);` and "
+                 "tests `!ok`.", nul ? "a function that may have no result" : "it", nameTok->value,
+                 rt ? rt : retTypeName, nameTok->value);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+    }
 
     /* Record the (possibly-mangled) function/method name -> Aether return type
      * so inferred `let x = f(...)` / `x = recv.method(...)` can resolve it, the
@@ -21364,8 +21570,7 @@ static AST *parseConstDecl(AetherParser *p) {
                 g_aetherParsingModMember
                     ? "inside `mod`, export a function that returns it: `export fn tags() -> "
                       "Text[] { ret [\"a\", \"b\"]; }`, and call `tags()`."
-                    : "declare it with a top-level `let`: `let TAGS: Text[] = [\"a\", \"b\"];` or `let "
-                      "M: Map[Text, Int] = {\"a\": 1};`.");
+                    : aetherConstCollectionHint(p, nameTok->value, declaredTypeName));
             p->hadError = true;
             freeToken(nameTok);
             if (typeNode) freeAST(typeNode);
@@ -21444,7 +21649,12 @@ static AST *parseConstDecl(AetherParser *p) {
                           (value->type == AST_PROCEDURE_CALL && value->token && value->token->value &&
                            strcmp(value->token->value, "aether_map_of") == 0);
         bool notConstant = false;
-        if (!collection && p->functionDepth == 0) {
+        /* Inside a function too: `const n = length(xs);` reached the back end,
+         * which printed an uncoded "L3: Constant 'n' must be compile-time
+         * evaluable.", and `const top = xs.slice(0, 3);` left `top` out of
+         * scope with no word on why (a model tester's TypeScript series,
+         * walked ahead of round 692). */
+        if (!collection) {
             Value cv = evaluateCompileTimeValue(value);
             notConstant = VALUE_TYPE(cv) == TYPE_VOID || VALUE_TYPE(cv) == TYPE_UNKNOWN;
             freeValue(&cv);
@@ -21464,15 +21674,24 @@ static AST *parseConstDecl(AetherParser *p) {
                         if (tn) snprintf(tn, len, "%s[]", en);
                     }
                 }
-                snprintf(hint, sizeof(hint), "declare it with a %s`let`: `let %.40s: %.60s = ...;`.",
-                         p->functionDepth > 0 ? "" : "top-level ", nameTok->value, tn ? tn : "Type");
+                char vt[120];
+                if (!collection && p->functionDepth > 0 &&
+                    aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt)))
+                    snprintf(hint, sizeof(hint), "a value worked out as the program runs is a `let`: `let %.40s%s%.60s "
+                             "= %s;`.", nameTok->value, tn ? ": " : "", tn ? tn : "", vt);
+                else
+                    snprintf(hint, sizeof(hint), "declare it with a %s`let`: `let %.40s: %.60s = ...;`.",
+                             p->functionDepth > 0 ? "" : "top-level ", nameTok->value, tn ? tn : "Type");
                 free(tn);
             }
             reportAetherAstErrorWithCode(
                 nameTok->line, "SYN-001",
                 collection ? "a const holds one Int, Real, Text or Bool value: an array or a map cannot be a const."
-                           : "a const's value is fixed when the program is compiled, so it cannot call a function "
-                             "or read a variable.",
+                : p->functionDepth > 0
+                    ? "a const's value is fixed when the program is compiled: inside a function it is a literal, or "
+                      "reads only top-level consts."
+                    : "a const's value is fixed when the program is compiled, so it cannot call a function "
+                      "or read a variable.",
                 hint);
             p->hadError = true;
         }

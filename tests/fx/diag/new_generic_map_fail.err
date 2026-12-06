@@ -1,0 +1,3 @@
+:6: [SYN-001] Aether parser error: `new Map<...>()`: a map is not made with `new`.
+hint: start it empty with a literal: `let revenue: Map[Text, Real] = {};`.
+!unexpected token in block

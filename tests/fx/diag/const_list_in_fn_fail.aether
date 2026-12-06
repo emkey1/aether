@@ -1,0 +1,10 @@
+// `const lines: string[] = [...]` inside a function: a `let` in the
+// program's own name and type, not "a top-level `let`: `let TAGS: ...`" (a
+// model tester's TypeScript series, walked ahead of round 693).
+fn main() -> Void {
+    const lines: string[] = [
+        "a",
+        "b"
+    ];
+    fx { println(length(lines)); }
+}

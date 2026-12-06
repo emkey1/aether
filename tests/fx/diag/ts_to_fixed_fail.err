@@ -1,0 +1,2 @@
+:5: [SCOPE-001] Aether method error: Real has no method 'toFixed'.
+hint: write `format_float(total, 2)` for `.toFixed(2)`: the digits after the point.

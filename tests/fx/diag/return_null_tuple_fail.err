@@ -1,0 +1,2 @@
+:9: [SYN-001] Aether parser error: 'return' is not Aether syntax.
+hint: Aether returns with `ret` and has no `null`: a function that may have no result returns its value with a Bool, `-> (T, Bool)`; here that is `ret (new Order {}, false);`, and `ret (value, true);` where it has one.

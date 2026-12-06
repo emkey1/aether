@@ -1,0 +1,2 @@
+:5: [SCOPE-001] Aether method error: Int[] has no method 'slice'.
+hint: take a slice: `ys[a..b]`, from a up to but not including b.

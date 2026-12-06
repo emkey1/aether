@@ -1,0 +1,8 @@
+// TypeScript's and Java's `new Map<string, number>()` and `new Set<string>()`:
+// a literal in the program's own name, where the statement stopped with
+// "unexpected token in block" and no hint (a model tester's TypeScript
+// series, walked ahead of round 693).
+fn main() -> Void {
+    let revenue = new Map<string, number>();
+    fx { println(length(revenue)); }
+}

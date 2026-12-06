@@ -1,0 +1,16 @@
+// `return null;` in a function that returns a tuple: its empty values with
+// `false`, not `ret null;` (a model tester's TypeScript series, walked ahead).
+type Order {
+  item: Text;
+}
+
+fn parseLine(line: Text) -> (Order, Bool) {
+  if line == "" {
+    return null;
+  }
+  ret (new Order { item: line }, true);
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

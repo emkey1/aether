@@ -692,6 +692,10 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         {" sort ", "write `sorted(xs)` (a new array, ascending) or `sorted_desc(xs)`; "
                    "records: `sorted_by(xs, \"field\")`"},
         {" sorted ", "write `sorted(xs)` (a new array, ascending) or `sorted_desc(xs)`"},
+        /* TypeScript's `entries.slice(0, 3)` was "only a `type` declares
+         * methods" (a model tester's TypeScript series, walked ahead of round
+         * 693). */
+        {" slice sublist subarray ", "take a slice: `xs[a..b]`, from a up to but not including b"},
         {" sorteddescending ", "write `sorted_desc(xs)` (a new array, largest first)"},
         {" reverse reversed ", "write `reversed(xs)` (a new array)"},
         {" join jointostring mkstring joined ", "write `join(xs, sep)`"},
@@ -818,6 +822,12 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
         if (isReal) return "write `format_float(x, 2)`";
         return "write `int_to_text(n)` for an Int, `format_float(x, 2)` for a Real";
     }
+    /* TypeScript's and JavaScript's `rev.toFixed(2)` was "only a `type`
+     * declares methods" (a model tester's TypeScript series, walked ahead of
+     * round 693). */
+    if ((isReal || isInt) && strstr(" tofixed toprecision ", key))
+        return isInt ? "write `format_float(Real(n), 2)` for `.toFixed(2)`: the digits after the point"
+                     : "write `format_float(x, 2)` for `.toFixed(2)`: the digits after the point";
     if (strstr(" toint to_int parseint tointeger to_i ", key)) {
         return isText ? "write `parse_int(t)`, or `try_parse_int(t)` to check it"
                       : "write `trunc(x)` or `round(x)`";

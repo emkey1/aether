@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-20
+
+The front end, on `1.11-dev`; not a release. A TypeScript program's habits, walked ahead of a model tester's new
+series.
+
+- `const n = length(xs);` inside a function reached the back end, which printed an uncoded "L3: Constant 'n' must be
+  compile-time evaluable.", and `const top = xs.slice(0, 3);` left `top` out of scope with no word on why. Both are
+  SYN-001 at the `const`: "inside a function it is a literal, or reads only top-level consts.", with the hint `let n:
+  Int = length(xs);`. A program that compiled before still compiles: the back end refused these already.
+- `const lines: string[] = [...]` inside a function was told "declare it with a top-level `let`: `let TAGS: Text[] =
+  ...`"; the hint names the program's own `let lines: Text[] = [...];`, a top-level `let` only at the top level.
+- `interface Order { item: string; qty: number; }`, fields alone, was told "there are no interfaces or traits; use a
+  `type` with methods."; it is told the record, `type Order { item: Text; qty: Real; }`. TypeScript's `number` reads
+  as `Real` in hints, as TYPE-002 already said.
+- `function parseLine(line: string): Order | null {` was told the general `fn name(arg: Type) -> ReturnType`; it is
+  told `fn parseLine(line: Text) -> (Order, Bool) { ... }`, with Aether having no `null` and the caller's `let (x, ok)
+  = parseLine(...);`. `fn parseLine(...) -> Order | null {` was "unexpected token '|'" with a general hint; it says a
+  function returns one type and gives the same tuple.
+- `return null;` was told `ret null;`; it is told the function's own empty tuple, `ret (new Order {}, false);`, and
+  `ret null;` in a tuple function (TUP-001) the same.
+- `new Map<string, number>()` and `new Set<string>()` stopped with "unexpected token in block" and no hint; they are
+  told the literal, `let revenue: Map[Text, Real] = {};` (a set a map of `true`s).
+- `x.toFixed(2)` is told `format_float(x, 2)`, `xs.slice(0, 2)` on a list `xs[a..b]`, and `isNaN(n)` (a bare
+  SCOPE-001) `try_parse_int`'s `ok`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-19`.
+
 ## 2026-12-06-19
 
 The front end, on `1.11-dev`; not a release.

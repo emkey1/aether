@@ -1,0 +1,11 @@
+// TypeScript's `interface` with fields only: the record in Aether's words
+// (a model tester's TypeScript series, round 691).
+interface Order {
+  item: string;
+  qty: number;
+  price: number;
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

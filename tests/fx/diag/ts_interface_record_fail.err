@@ -1,0 +1,2 @@
+:3: [SYN-001] Aether parser error: 'interface' is not Aether syntax.
+hint: a record is `type Order { item: Text; qty: Real; price: Real; }`; there is no interface keyword, and a new one is `new Order { item: ..., qty: ..., price: ... }`.

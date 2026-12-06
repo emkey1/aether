@@ -1,0 +1,4 @@
+:10: [SYN-001] Aether parser error: a const's value is fixed when the program is compiled: inside a function it is a literal, or reads only top-level consts.
+hint: a value worked out as the program runs is a `let`: `let n: Int = length(xs);`.
+!must be compile-time evaluable
+!:9:

@@ -1,0 +1,2 @@
+:7: [SYN-001] Aether parser error: a function returns one type: Aether has no `null` and no `A | B`.
+hint: a function that may have no result returns its value with a Bool: `fn parseLine(...) -> (Order, Bool) {`, then `ret (value, true);`, or `ret (..., false);` for none; a caller writes `let (x, ok) = parseLine(...);` and tests `!ok`.

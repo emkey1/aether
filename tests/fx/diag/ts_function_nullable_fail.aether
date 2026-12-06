@@ -1,0 +1,13 @@
+// TypeScript's `function f(a: string): T | null {`: the signature with a
+// tuple, as Aether has no null (a model tester's TypeScript series, round 692).
+type Order {
+  item: Text;
+}
+
+function parseLine(line: string): Order | null {
+  return null;
+}
+
+fn main() -> Void {
+    fx { println("x"); }
+}

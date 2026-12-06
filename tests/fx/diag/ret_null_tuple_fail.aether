@@ -1,0 +1,13 @@
+// `ret null;` in a function that returns a tuple: TUP-001, with the tuple's
+// own empty values (a model tester's TypeScript series, walked ahead).
+fn first(xs: Int[]) -> (Int, Bool) {
+    if length(xs) == 0 {
+        ret null;
+    }
+    ret (xs[0], true);
+}
+
+fn main() -> Void {
+    let (v, ok) = first([4, 5]);
+    fx { println(v, ok); }
+}
