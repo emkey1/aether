@@ -1,0 +1,9 @@
+// `\(c.count)` on a record is its field, and `\(xs.count)` on a list is
+// `length(xs)`: the template hint rewrote both (a Swift walk ahead of round
+// 620 told `length(c)`).
+type Counter { count: Int = 0; name: Text; }
+fn main() -> Void {
+    let c = new Counter { name: "clicks" };
+    let xs: Int[] = [1, 2];
+    fx { println("\(c.name) = \(c.count), \(xs.count)"); }
+}

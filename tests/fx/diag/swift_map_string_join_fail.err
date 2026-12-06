@@ -1,0 +1,2 @@
+[SCOPE-001]
+`let texts: Text[] = []; loop x in nums { texts = texts + [int_to_text(x)]; }`, then `join(texts, "-")`

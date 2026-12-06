@@ -1,0 +1,3 @@
+[SYN-001]
+records are `type Counter { count: Int = 0; name: Text; }`, the methods inside its braces as `fn`
+a new one is `new Counter { name: ... }`

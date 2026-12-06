@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-4
+
+The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 618 to
+620) through a fifth Swift program; one hint of `2026-12-06-2` was wrong.
+
+- `\(c.count)` in a text, `c` a record with a `count` field, was told `length(c)`; only a list's or a text's `count` is
+  told `length(...)`.
+- `class Counter { var count = 0; var name: String; init(...) ...; func ... }` (and a `struct` with methods) is told
+  the record in its own fields, `type Counter { count: Int = 0; name: Text; }`, the methods as `fn` inside it, and
+  `new Counter { name: ... }`; it was the general hint.
+- `func minMax(_ xs: [Int]) -> (Int, Int)` is told `fn minMax(xs: Int[]) -> (Int, Int) { ... }`.
+- `for key in freq.keys.sorted()` is told `sorted(keys(freq))`; `xs.sorted(by: >)` is told `sorted_desc(xs)`, where
+  "give them in order, without names" led to `sorted(>)`.
+- `nums.map { String($0) }.joined(separator: "-")` is told the texts built in a loop with `int_to_text`, then `join`.
+- `let evens = (1...10).filter { $0 % 2 == 0 }` had no hint; it is told the loop over `1..11`.
+- At the top of a file, `print(lo, hi)` is told `fx { println(lo, " ", hi); }`: Aether puts nothing between values.
+- `\(xs.filter { $0 > 70 }.count)` in a text is told the counting loop on the lines above.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-3`.
+
 ## 2026-12-06-3
 
 The front end, on `1.11-dev`; not a release. Messages from a walk ahead of a model tester's Swift series (rounds 613 to

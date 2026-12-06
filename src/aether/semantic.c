@@ -4873,7 +4873,29 @@ static void aetherCheckCallNode(const AST *node,
         const char *src = aetherGetLastSource();
         bool lineless = src && strcmp(display, "print") == 0 && !strstr(src, "println(") &&
                         !strstr(src, "writeln(") && !strstr(src, "\\n");
-        if (lineless)
+        /* Swift's `print(lo, hi)` puts a space between its values and
+         * Aether's puts none: `19` for `1 9` (a Swift walk ahead of round
+         * 620). Two values side by side, neither a text: the call with
+         * `" "` between them. */
+        char spaced[120] = "";
+        bool adjacent = false, simple = node && node->child_count >= 2 && node->child_count <= 4;
+        size_t su = 0;
+        for (int ci = 0; node && ci < node->child_count; ci++) {
+            const AST *a = node->children[ci];
+            const AST *b = ci + 1 < node->child_count ? node->children[ci + 1] : NULL;
+            if (a && b && a->type != AST_STRING && b->type != AST_STRING) adjacent = true;
+            if (!a || !(a->type == AST_VARIABLE || a->type == AST_NUMBER) || !a->token || !a->token->value ||
+                strlen(a->token->value) > 24)
+                simple = false;
+            else if (simple)
+                su += (size_t)snprintf(spaced + su, sizeof(spaced) - su, "%s%s", ci ? ", \" \", " : "",
+                                       a->token->value);
+            if (su >= sizeof(spaced)) simple = false;
+        }
+        if (adjacent && simple && (strcmp(display, "print") == 0 || strcmp(display, "println") == 0))
+            snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { println(%s); }`; the "
+                     "values print with nothing between them, and `print` ends no line", spaced);
+        else if (lineless)
             snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { println(...); }`; "
                      "`print` ends no line, so a line is `println`");
         else

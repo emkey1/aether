@@ -327,9 +327,16 @@ static bool aetherSwiftMapFieldHint(AetherParser *p, const char *method, const c
 /* `\(short.count)`, `${xs.size}`, `${s.length}`: the value in Aether's words,
  * `length(short)`; the hint passed `short.count` on, which fails next (a
  * Swift walk ahead of round 613). Rewrites `nm` in place. */
-static void aetherTemplateLengthWords(char *nm, size_t n) {
+static void aetherTemplateLengthWords(AetherParser *p, char *nm, size_t n) {
     char *dot = strrchr(nm, '.');
     if (!dot || dot == nm) return;
+    /* only a list's or a text's: `\(c.count)` on a record is its field */
+    char bn[64];
+    snprintf(bn, sizeof(bn), "%.*s", (int)(dot - nm), nm);
+    for (const char *c = bn; *c; c++)
+        if (!isalnum((unsigned char)*c) && *c != '_') return;
+    const char *bt = p ? bindingTableGet(p->bindings, bn, strlen(bn)) : NULL;
+    if (!bt || !(aetherTypeNameIsArray(bt) || strcmp(bt, "Text") == 0)) return;
     const char *suf = dot + 1;
     size_t sl = strlen(suf);
     if (sl > 2 && strcmp(suf + sl - 2, "()") == 0) sl -= 2;
@@ -354,7 +361,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     const char *s = first->token->value, *t0 = NULL, *t1 = NULL;
     char name[64];
     if (!aetherFindTemplateName(p, s, &t0, &t1, name, sizeof(name), true)) return;
-    if (!aetherTemplateIsExpr(name)) aetherTemplateLengthWords(name, sizeof(name));
+    if (!aetherTemplateIsExpr(name)) aetherTemplateLengthWords(p, name, sizeof(name));
     const char *fn = surface && *surface ? surface : (call->type == AST_WRITELN ? "println" : "print");
     /* Swift's `print("\(w): \(c)")` ends its line, and Aether's `print` does
      * not: the fix as written printed `the: 6and: 3cat: 2` (a walk-ahead of a
@@ -368,7 +375,7 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
      * `println(w, ": $c")`, which still printed `$c` (a walk-ahead of a model
      * tester's Kotlin series). The text's parts as they are written in source,
      * `\n` and `\"`. */
-    char args[300];
+    char args[300], countCond[96] = "", countList[48] = "";
     size_t k = 0;
     int nvals = 0, exprs = 0;
     bool ok = true;
@@ -394,9 +401,36 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
         if (!more || !ok) break;
         if (aetherTemplateIsExpr(nm)) {
             if (exprs++) { ok = false; break; }
+            /* Swift's `\(xs.filter { $0.avg > 70 }.count)`: the count's
+             * loop, `$0` as `x` (a walk ahead of round 621) */
+            if (a0[0] == '\\' && a0[1] == '(' && a1 > a0 + 3) {
+                const char *e0 = a0 + 2, *e1 = a1 - 1;
+                const char *r1 = e0;
+                while (r1 < e1 && (isalnum((unsigned char)*r1) || *r1 == '_')) r1++;
+                const char *f = r1;
+                if (r1 > e0 && r1 - e0 < 40 && e1 - f > 18 && strncmp(f, ".filter", 7) == 0) {
+                    const char *b0 = f + 7;
+                    while (*b0 == ' ') b0++;
+                    const char *b1 = *b0 == '{' ? memchr(b0, '}', (size_t)(e1 - b0)) : NULL;
+                    if (b1 && e1 - b1 == 7 && strncmp(b1, "}.count", 7) == 0) {
+                        b0++;
+                        while (*b0 == ' ') b0++;
+                        while (b1 > b0 && b1[-1] == ' ') b1--;
+                        size_t cu = 0;
+                        bool okc = b1 > b0 && b1 - b0 < 80;
+                        for (const char *q = b0; okc && q < b1 && cu + 2 < sizeof(countCond);) {
+                            if (q[0] == '$' && q[1] == '0') { countCond[cu++] = 'x'; q += 2; }
+                            else if (*q == '$' || *q == '"') okc = false;
+                            else countCond[cu++] = *q++;
+                        }
+                        countCond[okc ? cu : 0] = '\0';
+                        if (okc) snprintf(countList, sizeof(countList), "%.*s", (int)(r1 - e0), e0);
+                    }
+                }
+            }
             snprintf(nm, sizeof(nm), "n");
         } else
-            aetherTemplateLengthWords(nm, sizeof(nm));
+            aetherTemplateLengthWords(p, nm, sizeof(nm));
         size_t nl = strlen(nm);
         if (k + nl + 4 >= sizeof(args)) { ok = false; break; }
         if (k) { args[k++] = ','; args[k++] = ' '; }
@@ -407,7 +441,13 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
     }
     args[k < sizeof(args) ? k : sizeof(args) - 1] = '\0';
     char detail[640];
-    if (ok && exprs)
+    if (ok && exprs == 1 && countCond[0] && countList[0])
+        snprintf(detail, sizeof(detail),
+                 "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: there are no closures: "
+                 "count on the lines above, `let n = 0; loop x in %s { if %s { n = n + 1; } }`, and pass it as its own "
+                 "argument: `%s(%s)`%s.", (int)(t1 - t0) < 60 ? (int)(t1 - t0) : 60, t0, countList, countCond, fn, args,
+                 endNote);
+    else if (ok && exprs)
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: work the value out "
                  "on a line above, `let n = ...;`, and pass it as its own argument: `%s(%s)`%s.",
@@ -1432,6 +1472,31 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: count in a loop, `let %s = 0; "
                          "loop x in %s { if %s { %s = %s + 1; } }`", name, rv, body, name, name);
                 hint = swChainBuf;
+            } else if (strcmp(method, "map") == 0 && strcmp(body, "String(x)") == 0 &&
+                       (strcmp(recvType, "Int[]") == 0 || strcmp(recvType, "Real[]") == 0)) {
+                /* `nums.map { String($0) }.joined(separator: "-")`: the texts
+                 * in a loop, then `join` (a Swift walk ahead of round 620) */
+                const char *tn = strcmp(name, "n") != 0 ? name : "texts";
+                const char *conv = strcmp(recvType, "Int[]") == 0 ? "int_to_text" : "real_to_text";
+                char sep[48] = "";
+                if (strncmp(after, ".joined(separator:", 18) == 0) {
+                    const char *s0 = after + 18;
+                    while (*s0 == ' ') s0++;
+                    const char *s1 = s0;
+                    if (*s1 == '"') {
+                        for (s1++; *s1 && *s1 != '"' && *s1 != '\n'; s1++)
+                            if (*s1 == '\\' && s1[1]) s1++;
+                        if (*s1 == '"' && s1[1] == ')' && s1 - s0 < 40) snprintf(sep, sizeof(sep), "%.*s", (int)(s1 + 1 - s0), s0);
+                    }
+                }
+                if (sep[0])
+                    snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: build the texts in a loop, `let %s: "
+                             "Text[] = []; loop x in %s { %s = %s + [%s(x)]; }`, then `join(%s, %s)`", tn, rv, tn, tn,
+                             conv, tn, sep);
+                else
+                    snprintf(swChainBuf, sizeof(swChainBuf), "there are no closures: build the texts in a loop, `let %s: "
+                             "Text[] = []; loop x in %s { %s = %s + [%s(x)]; }`", tn, rv, tn, tn, conv);
+                hint = swChainBuf;
             } else if (strcmp(name, "n") != 0 && aetherSwiftMapFieldHint(p, method, recvType, rv, name, body, after,
                                                                          swChainBuf, sizeof(swChainBuf))) {
                 hint = swChainBuf;
@@ -1577,6 +1642,27 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 hint = askBuf;
             }
             break;
+        }
+    }
+    /* Swift's `for key in freq.keys.sorted()`: the sort as well, which
+     * `keys(freq)` left for another round (a Swift walk ahead of round 620). */
+    char keysBuf[96];
+    if (hint && strncmp(hint, "write `keys(m)`", 15) == 0) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        const char *ks = s ? strstr(s, ".keys.sorted(") : NULL;
+        if (ks && (!nl || ks < nl)) {
+            const char *a = ks + 13;
+            while (*a == ' ') a++;
+            if (*a == ')') {
+                snprintf(keysBuf, sizeof(keysBuf), "write `sorted(keys(m))`");
+                hint = keysBuf;
+            } else if (strncmp(a, "by: >)", 6) == 0 || strncmp(a, "by:>)", 5) == 0) {
+                snprintf(keysBuf, sizeof(keysBuf), "write `sorted_desc(keys(m))`");
+                hint = keysBuf;
+            }
         }
     }
     char withRecv[480];

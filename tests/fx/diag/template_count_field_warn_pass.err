@@ -1,0 +1,3 @@
+[FMT-001]
+`println(c.name, " = ", c.count, ", ", length(xs))`
+!length(c)

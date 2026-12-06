@@ -1,0 +1,6 @@
+// Swift's `print(lo, hi)` puts a space between its values and Aether's puts
+// none, `19` for `1 9`: the top-level fx hint writes the space in (a Swift
+// walk ahead of round 620).
+let lo: Int = 1;
+let hi: Int = 9;
+print(lo, hi)

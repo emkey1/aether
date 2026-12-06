@@ -1,0 +1,1 @@
+above 70: \(scores.filter { $0 > 70 }.count)

@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 620: `[3, 1, 2].sorted(by: >)` is told
+// `sorted_desc(...)`; "give them in order, without names" led to `sorted(>)`.
+fn main() -> Void {
+    let nums: Int[] = [3, 1, 2].sorted(by: >);
+    fx { println(nums[0]); }
+}

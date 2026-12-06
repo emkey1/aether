@@ -1,0 +1,7 @@
+// Swift's `\(xs.filter { $0 > 70 }.count)` in a text: the count's loop on the
+// lines above; it was "work the value out, `let n = ...;`" (a model tester's
+// Swift series, walked ahead of round 621).
+fn main() -> Void {
+    let scores: Int[] = [80, 60, 75];
+    fx { println("above 70: \(scores.filter { $0 > 70 }.count)"); }
+}

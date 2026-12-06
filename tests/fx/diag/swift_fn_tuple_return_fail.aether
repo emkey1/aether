@@ -1,0 +1,8 @@
+// A Swift walk ahead of round 620: `func minMax(_ xs: [Int]) -> (Int, Int)`
+// is told the function with its tuple type; it was the general hint.
+func minMax(_ xs: [Int]) -> (Int, Int) {
+    return (xs[0], xs[0])
+}
+fn main() -> Void {
+    fx { println("x"); }
+}

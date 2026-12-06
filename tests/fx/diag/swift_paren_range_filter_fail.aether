@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 620: `(1...10).filter { $0 % 2 == 0 }` had no
+// hint; it is told the loop, one past the closed range's last number.
+fn main() -> Void {
+    let evens = (1...10).filter { $0 % 2 == 0 }
+    fx { println(length(evens)); }
+}

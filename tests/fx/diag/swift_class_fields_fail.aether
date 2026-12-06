@@ -1,0 +1,16 @@
+// A Swift walk ahead of round 620: `class Counter { var count = 0; var name:
+// String; init(...); func ... }` is told the record in its own fields, a
+// default's type from its value, and how a new one is made.
+class Counter {
+    var count = 0
+    var name: String
+    init(name: String) {
+        self.name = name
+    }
+    func bump(by n: Int) {
+        count += n
+    }
+}
+fn main() -> Void {
+    fx { println("x"); }
+}

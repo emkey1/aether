@@ -1,0 +1,2 @@
+[SCOPE-001]
+write `sorted(keys(freq))`

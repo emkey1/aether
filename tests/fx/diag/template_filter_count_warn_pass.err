@@ -1,0 +1,2 @@
+[FMT-001]
+`let n = 0; loop x in scores { if x > 70 { n = n + 1; } }`, and pass it as its own argument: `println("above 70: ", n)`

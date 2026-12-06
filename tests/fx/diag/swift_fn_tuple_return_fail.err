@@ -1,0 +1,2 @@
+[SYN-001]
+`fn minMax(xs: Int[]) -> (Int, Int) { ... }`

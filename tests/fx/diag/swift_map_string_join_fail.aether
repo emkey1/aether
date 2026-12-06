@@ -1,0 +1,6 @@
+// A Swift walk ahead of round 620: `nums.map { String($0) }.joined(separator:
+// "-")` is told the texts built in a loop, then `join`.
+fn main() -> Void {
+    let nums: Int[] = [3, 2, 1];
+    fx { println(nums.map { String($0) }.joined(separator: "-")); }
+}

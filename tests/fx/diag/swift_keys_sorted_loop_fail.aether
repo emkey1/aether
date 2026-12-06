@@ -1,0 +1,8 @@
+// A Swift walk ahead of round 620: `for key in freq.keys.sorted()` is told
+// `sorted(keys(freq))`; `keys(freq)` left the sort for another round.
+fn main() -> Void {
+    let freq: Map[Text, Int] = {"b": 1, "a": 2};
+    loop key in freq.keys.sorted() {
+        fx { println(key); }
+    }
+}
