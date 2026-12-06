@@ -8669,9 +8669,9 @@ On the same build. The mend of round 658 sent as set out: line 1's `use "map";` 
 
 The engine's `swap(a, b)` takes its two arguments by reference (VAR parameters, pscal-core's ext builtins), and an Aether argument is always a copy, so every call compiled and stopped at run time (a C++ walk, 2026-12-06, `swap(m[0][0], m[1][2])`). 2026-12-06-12 makes it PARAM-001 at compile time, "`swap(a, b)` cannot change its arguments: an argument is a copy, so the caller's values stay where they are.", with the swap through a temporary written out as the hint; a program's own `fn swap`, or a module's, is called as before (`swap_user_fn_pass`, `swap_module_pass`). For the owner: make it work (by-reference arguments in the engine for this one builtin) or take it out of the inventory.
 
-### For the next engine batch (rea): Aether finds Rea's library modules — 2026-12-06
+### For the next engine batch (rea): Aether finds Rea's library modules — 2026-12-06 — *shipped in 2026-12-06-13*
 
-A Go walk, 2026-12-06: `use "strings";` (the old import hint taken at its word) loaded Rea's own `strings` module on a host with Rea installed and reported SYN-001 inside `/usr/local/lib/rea/...`; on a host without it, the IMP-001 warning says the module is another language's library. rea's resolver (`tryResolveRelativePath` in `external/rea/src/rea/semantic.c`) looks in the repository's `lib/rea` walk-up, the `lib/rea` beside the binary and `REA_DEFAULT_IMPORT_DIR` after the file's own directory and the import path, and Aether has no use for those (no test, example or guide imports a Rea library module). Those three lookups want `!frontendIsAether()`; with them, `use "strings"`, `"json"`, `"http"`, `"datetime"`, `"filesystem"`, `"openai"` and `"crt"` give the same warning on every host. Also for that batch: a line error that rea's semantic pass reports several times in a row (FIELD-002 for `e.first.c_str()`, three times) could be printed once.
+A Go walk, 2026-12-06: `use "strings";` (the old import hint taken at its word) loaded Rea's own `strings` module on a host with Rea installed and reported SYN-001 inside `/usr/local/lib/rea/...`; on a host without it, the IMP-001 warning says the module is another language's library. rea's resolver (`tryResolveRelativePath` in `external/rea/src/rea/semantic.c`) looks in the repository's `lib/rea` walk-up, the `lib/rea` beside the binary and `REA_DEFAULT_IMPORT_DIR` after the file's own directory and the import path, and Aether has no use for those (no test, example or guide imports a Rea library module). Those three lookups want `!frontendIsAether()`; with them, `use "strings"`, `"json"`, `"http"`, `"datetime"`, `"filesystem"`, `"openai"` and `"crt"` give the same warning on every host. Also for that batch: a line error that rea's semantic pass reports several times in a row (FIELD-002 for `e.first.c_str()`, three times) could be printed once. **Both shipped in 2026-12-06-13** (rea `d8659f7`): an Aether `use` never reaches Rea's library directories (`use_rea_library_name_warn_pass`), and FIELD-002 is printed once per type, field and line.
 
 ## The same tester's six hundred and sixtieth round — 2026-12-06
 
@@ -8692,6 +8692,18 @@ On the same build. `type Entry struct {` became `type Entry {`, as the struct hi
 ## The same tester's six hundred and sixty-fourth round — 2026-12-06
 
 On the same build. Both fields became `name: Text` and `score: Int`, the hint's form carried to the second field, no `;` after either (accepted), and nothing else touched. **The pasted answer is not the build's:** it shows the round before's SYN-001, moved to line 8 with the hint `score: Int`. The tool's binary in its sandbox gives SYN-001 on line 11, "'func' is not Aether syntax.", hint "declare functions with `fn name(arg: Type) -> ReturnType { ... }`." (2026-12-06-12 writes the `fn` line itself.) The fortieth pasted answer in ninety-three rounds that the build did not give (664 added to the list of round 642).
+
+## The same tester's six hundred and sixty-fifth round — 2026-12-06
+
+On the dev build 2026-12-06-12 (c9f05c8), switched to before the round. The round 664 program sent again untouched, to see the new build's message for its first `func`. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 11, "'func' is not Aether syntax.", hint "declare functions with `fn`; this one is `fn splitPair(x: Text) -> (Text, Int, Bool) { ... }`." The `fn` line is written in the program's own names, its three results a tuple.
+
+## The same tester's six hundred and sixty-sixth round — 2026-12-06
+
+On the same build. Line 11 became the hint's `fn splitPair(x: Text) -> (Text, Int, Bool) {`, word for word, and nothing else touched. **The pasted answer is not the build's:** it puts SYN-001 on line 11 with "'parts' shadows the loop variable of the enclosing scope." in a program with no loop there. The tool's binary in its sandbox gives SYN-001 on line 12, "`:=` is not Aether syntax.", hint "declare with `let`: `let parts = split(x, ":");`; after that, `parts = ...` assigns." (the line in Aether's words, `strings.Split` told `split`). The forty-first pasted answer in ninety-four rounds that the build did not give (666 added to the list of round 642).
+
+## The same tester's six hundred and sixty-seventh round — 2026-12-06
+
+On the same build. Line 12 became the hint's `let parts = split(x, ":");`, word for word, and nothing else touched. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 14, "'return' is not Aether syntax.", hint "Aether returns with `ret`, and several values as one tuple: `ret ("", 0, false);`, in a function declared `-> (A, B)`." Line 13's Go `if len(parts) != 2 {` passed as it stands.
 
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 

@@ -1,0 +1,8 @@
+type Player {
+	String name;
+	int score;
+}
+
+fn main() -> Void {
+	fx { println("x"); }
+}

@@ -1,0 +1,9 @@
+type Entry {
+	name  string
+	score int
+}
+
+fn main() -> Void {
+	let e = new Entry { name: "ann", score: 12 };
+	fx { println(e.name, " ", e.score); }
+}

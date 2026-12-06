@@ -1,2 +1,2 @@
-a field is `name: Type`, with `:`: `name: Text`
+this record is `type Player { name: Text; score: Int; }`.
 !string: name

@@ -18215,6 +18215,83 @@ static bool aetherGoStructHint(AetherParser *p, const char *after, char *hint, s
     return true;
 }
 
+/* `type Entry {` with Go's fields, `name string` a line (a model tester's
+ * round 663, 2026-12-06): "a field is `name: Type`, with `:`" mended one
+ * field a round. The whole record, a field already in Aether's form kept as
+ * written. `open` is the body's `{`; false unless every line is a field, two
+ * or more, at least one of them in Go's form with a type Aether can spell. */
+static bool aetherGoRecordBodyHint(const char *open, const char *typeName, char *hint, size_t n) {
+    if (!open || *open != '{' || !typeName || !*typeName) return false;
+    const char *c = open + 1;
+    char decl[400];
+    size_t dl = (size_t)snprintf(decl, sizeof(decl), "type %s { ", typeName);
+    int nf = 0, ngo = 0;
+    for (int guard = 0; guard < 24; guard++) {
+        while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r' || *c == ';') c++;
+        if (c[0] == '/' && c[1] == '/') {
+            while (*c && *c != '\n') c++;
+            continue;
+        }
+        if (*c == '}') break;
+        const char *names[6];
+        int nlens[6], k = 0;
+        for (;;) {
+            const char *f = c;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            if (c == f || c - f >= 40 || k >= 6 || isdigit((unsigned char)*f)) return false;
+            names[k] = f;
+            nlens[k++] = (int)(c - f);
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c != ',') break;
+            c++;
+            while (*c == ' ' || *c == '\t') c++;
+        }
+        char ty[96] = "";
+        if (*c == ':') {
+            if (k != 1) return false;
+            c++;
+            while (*c == ' ' || *c == '\t') c++;
+            const char *t0 = c;
+            while (*c && *c != ';' && *c != '\n' && *c != '}' && !(c[0] == '/' && c[1] == '/')) c++;
+            const char *t1 = c;
+            while (t1 > t0 && (t1[-1] == ' ' || t1[-1] == '\t' || t1[-1] == '\r')) t1--;
+            if (t1 == t0 || t1 - t0 >= (long)sizeof(ty) || memchr(t0, '(', (size_t)(t1 - t0)) ||
+                memchr(t0, '=', (size_t)(t1 - t0)))
+                return false;
+            snprintf(ty, sizeof(ty), "%.*s", (int)(t1 - t0), t0);
+        } else {
+            /* Java's `String name;` has the type first: `name` is no type. */
+            const char *w = c;
+            while (isalnum((unsigned char)*w) || *w == '_') w++;
+            bool known = c[0] == '[' || strncmp(c, "map[", 4) == 0 || isupper((unsigned char)c[0]) ||
+                         (w > c && aetherForeignTypeWord(c, (int)(w - c)) != NULL);
+            if (!known) return false;
+            const char *te = aetherJavaType(c, ty, sizeof(ty), 0);
+            if (!te || !ty[0] || strcmp(ty, "Void") == 0) return false;
+            c = te;
+            ngo += k;
+        }
+        while (*c == ' ' || *c == '\t') c++;
+        if (*c == '`') { /* a tag */
+            c++;
+            while (*c && *c != '`' && *c != '\n') c++;
+            if (*c == '`') c++;
+            while (*c == ' ' || *c == '\t') c++;
+        }
+        if (c[0] == '/' && c[1] == '/')
+            while (*c && *c != '\n') c++;
+        if (*c != '\n' && *c != '\r' && *c != ';' && *c != '}') return false;
+        for (int j = 0; j < k; j++) {
+            if (dl < sizeof(decl))
+                dl += (size_t)snprintf(decl + dl, sizeof(decl) - dl, "%.*s: %s; ", nlens[j], names[j], ty);
+            nf++;
+        }
+    }
+    if (*c != '}' || nf < 2 || ngo == 0 || dl >= sizeof(decl) - 2) return false;
+    snprintf(hint, n, "each field is `name: Type;`, the type after a `:`; this record is `%s}`.", decl);
+    return true;
+}
+
 /* `average(xs []int) float64 {`, `s` just past `func`: `fn average(xs:
  * Int[]) -> Real { ... }`. Grouped names, `(sum, count int)`, share the
  * type after them; several results, `(string, int, bool)`, are a tuple.
@@ -21498,7 +21575,9 @@ static AST *parseTypeDecl(AetherParser *p) {
     fieldNameListInit(&fields);
     p->classFields = &fields;
 
+    const char *typeBodyOpen = NULL;
     if (p->current.type == REA_TOKEN_LEFT_BRACE) {
+        typeBodyOpen = p->current.start;
         aetherAdvance(p); /* consume '{' */
         while (p->current.type != REA_TOKEN_RIGHT_BRACE &&
                p->current.type != REA_TOKEN_EOF && !p->hadError) {
@@ -21694,6 +21773,10 @@ static AST *parseTypeDecl(AetherParser *p) {
                             hint = typeFirst;
                         }
                     }
+                    char goRecord[480];
+                    if (jmods == 0 && classNameTok->value &&
+                        aetherGoRecordBodyHint(typeBodyOpen, classNameTok->value, goRecord, sizeof(goRecord)))
+                        hint = goRecord;
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                             "expected ':' after field name in type.", hint);
                     p->hadError = true;

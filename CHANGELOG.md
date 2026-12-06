@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-13
+
+The front end and rea, on `1.11-dev`; not a release. rea is pinned at `d8659f7`.
+
+- `use "strings";`, from a Go habit, loaded Rea's own `strings` module on a host where Rea is installed (from its
+  `lib/rea`, the one beside the binary or the repository's) and reported Rea's syntax inside it as Aether errors; on
+  other hosts it was the module-not-found warning. An Aether `use` now looks only beside the file, in the working
+  directory and on the import path, as the warning says, so `use "strings"`, `"json"`, `"http"` and the rest of Rea's
+  library names give the same IMP-001 warning on every host.
+- `e.first.c_str()` on a record without `first` printed the same FIELD-002 and its hint three times for one line; it is
+  printed once per type, field and line.
+- A record whose fields are written Go's way, `type Entry {` with `name string` and `score int` a line, was told "a
+  field is `name: Type`" for its first field only, one field a round; the hint writes the whole record, `type Entry {
+  name: Text; score: Int; }`, a field already in Aether's form kept as written.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-12`.
+
 ## 2026-12-06-12
 
 The front end, on `1.11-dev`; not a release. Messages from the walk of a Go program and the last of the C++ walks, and

@@ -1,0 +1,10 @@
+type Entry {
+	name: Text
+	score int
+	tags []string // the labels
+}
+
+fn main() -> Void {
+	let e = new Entry { name: "ann", score: 12, tags: ["a"] };
+	fx { println(e.name, " ", e.score, " ", length(e.tags)); }
+}

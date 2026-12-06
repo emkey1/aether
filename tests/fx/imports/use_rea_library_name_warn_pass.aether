@@ -1,0 +1,7 @@
+// `use "strings";`, from a Go habit: on a host with Rea installed it loaded Rea's own
+// strings module and reported its Rea syntax as Aether errors (a Go walk, 2026-12-06).
+// Every host gives the warning now, and the program runs.
+use "strings";
+fn main() -> Void {
+    fx { println(join(split("a:b", ":"), "-")); }
+}
