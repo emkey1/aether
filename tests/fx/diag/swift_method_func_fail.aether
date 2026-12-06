@@ -1,0 +1,10 @@
+type Counter {
+    total: Int;
+    func add(_ w: String, by n: Int) -> Int {
+        ret n;
+    }
+}
+
+fn main() -> Void {
+    fx { println(1); }
+}

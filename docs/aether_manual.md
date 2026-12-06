@@ -1825,7 +1825,7 @@ fn main() -> Void {
 
 ```text
 report.aether:2: [SYN-001] Aether parser error: 'return' is not Aether syntax.
-hint: Aether returns with `ret`: write `ret value;`, or bare `ret;` in a Void function.
+hint: Aether returns with `ret`: write `ret n * 2;`.
 help: see SYN-001 in the Aether guide
 ```
 

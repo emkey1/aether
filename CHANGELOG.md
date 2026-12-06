@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-1
+
+The front end, on `1.11-dev`; not a release. Messages from a model tester's Swift series (rounds 603 to 609) and a walk
+ahead of it through a second Swift program; one hint led to a loop one pass short.
+
+- Kotlin's `for (i in 1..n)` (and Swift's `1...n`) was told `loop i in 1..n`, which leaves out the last pass; it is
+  told `loop i in 1..n + 1`, and `..<` is told the range in its own bounds, `0..n`.
+- `struct StudentAvg {` with `let` fields is told the whole record, `type StudentAvg { name: Text; avg: Real; }`.
+- `var counts: [String: Int] = [:]` (and Kotlin's `val`) in a record's body was "the name comes first: `counts:
+  var`"; it is told `counts: Map[Text, Int];`, leaving out the empty default, and a literal default is kept.
+- Swift's `init() {}` and Kotlin's `constructor(...)` in a record's body are told that Aether has no constructors.
+- `func add(_ w: String) {` in a record's body was "the name comes first: `add: func`"; a `func` or `fun` with typed
+  parameters, in a body or at the top, is told the function in Aether's words, `fn add(w: Text) -> Void { ... }`.
+- `if let n = Int(s)` is told `let (n, ok) = try_parse_int(s);` and `if ok { ... }`; it was told to test `n != nil`.
+- `Int(s) ?? 0` and Kotlin's `s.toIntOrNull() ?: 0` are told `try_parse_int(s)`; they were told of maps and records.
+- `text.split(separator: " ")`, `xs.joined(separator: ", ")`, `s.replacingOccurrences(of: a, with: b)` and
+  `String(repeating: "-", count: 10)` are told `split`, `join`, `replace` and `repeat` with the call's own values.
+- `let ks = m.keys.sorted()` was asked for a type with `let ks: Real` as the example; it is told `sorted(keys(m))`.
+- `return n * 2` is told `ret n * 2;`, `print(i, terminator: " ")` is told `print(i, " ")`, and `Counter()` for a
+  record is told `new Counter { counts: ... }` with the record's own fields.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-05-32`.
+
 ## 2026-12-05-32
 
 The front end, on `1.11-dev`; not a release. Messages, and one warning, from a model tester's Swift series (round 602) and a walk ahead of it.

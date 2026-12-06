@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let n: Int = 3;
+    loop i in 1...n { fx { println(i); } }
+}

@@ -1,0 +1,4 @@
+[SYN-001]
+a field is written without `var`
+write `counts: Map[Text, Int];`, and leave out `= [:]`: a new record's map starts empty.
+!the name comes first

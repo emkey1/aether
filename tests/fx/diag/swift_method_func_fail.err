@@ -1,0 +1,4 @@
+[SYN-001]
+'func' is not Aether syntax.
+a method is declared with `fn`: `fn add(w: Text, n: Int) -> Int { ... }`.
+!the name comes first

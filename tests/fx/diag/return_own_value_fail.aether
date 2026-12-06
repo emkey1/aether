@@ -1,0 +1,7 @@
+fn twice(n: Int) -> Int {
+    return n * 2
+}
+
+fn main() -> Void {
+    fx { println(twice(2)); }
+}

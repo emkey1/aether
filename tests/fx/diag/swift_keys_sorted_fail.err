@@ -1,0 +1,3 @@
+[TYPE-001]
+write `let ks = sorted(keys(c.counts));`.
+!let ks: Real

@@ -790,6 +790,56 @@ static bool aetherSourceReceiver(AetherParser *p, int line, const char *method, 
     return false;
 }
 
+/* `recv.method(label: a, label: b)` on `line`, Swift's labelled library
+ * calls: Aether's `fn(recv, a, b)` in the line's own words when the call has
+ * `nargs` arguments, else `fn(generic)`. */
+static const char *aetherLabeledMethodHint(AetherParser *p, int line, const char *method, int nargs,
+                                           const char *fn, const char *generic, char *buf, size_t n) {
+    snprintf(buf, n, "write `%s(%s)`", fn, generic);
+    const char *s = p->lexer.source;
+    for (int l = 1; s && l < line && *s; s++)
+        if (*s == '\n') l++;
+    size_t mlen = strlen(method);
+    for (; s && *s && *s != '\n'; s++) {
+        if (*s != '.' || strncmp(s + 1, method, mlen) != 0 || s[1 + mlen] != '(') continue;
+        const char *a = s + 2 + mlen;
+        char args[160] = "";
+        size_t used = 0;
+        int got = 0;
+        for (;;) {
+            while (*a == ' ') a++;
+            const char *lab = a;
+            while (isalnum((unsigned char)*lab) || *lab == '_') lab++;
+            if (lab > a && *lab == ':') { a = lab + 1; while (*a == ' ') a++; }
+            const char *e = a;
+            int depth = 0;
+            for (; *e && *e != '\n'; e++) {
+                if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') return buf; continue; }
+                if (*e == '(' || *e == '[') depth++;
+                else if ((*e == ')' || *e == ']') && depth > 0) depth--;
+                else if ((*e == ')' || *e == ',') && depth == 0) break;
+            }
+            if ((*e != ')' && *e != ',') || e - a <= 0 || e - a > 50) return buf;
+            const char *ve = e;
+            while (ve > a && ve[-1] == ' ') ve--;
+            int w = snprintf(args + used, sizeof(args) - used, ", %.*s", (int)(ve - a), a);
+            if (w < 0 || (size_t)w >= sizeof(args) - used) return buf;
+            used += (size_t)w;
+            got++;
+            if (*e == ')') break;
+            a = e + 1;
+        }
+        if (got != nargs) return buf;
+        char written[96];
+        const char *rv = g_builtinMethodRecv[0] ? g_builtinMethodRecv : NULL;
+        if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 60) rv = written;
+        if (rv) snprintf(buf, n, "write `%s(%s%s)`", fn, rv, args);
+        return buf;
+    }
+    return buf;
+}
+
+
 /* The argument of `.method(ARG)` on line `line` when it is short and plain:
  * `3`, `n`, `k + 1`. */
 static bool aetherSourceCallArg(AetherParser *p, int line, const char *method, char *out, size_t n) {
@@ -977,36 +1027,15 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         hint = "write `sum(xs)`";
     /* Swift's `row.components(separatedBy: ",")`: told only that a `type`
      * declares methods (a model tester's Swift series, walked ahead of round
-     * 603). */
+     * 603); `xs.joined(separator: ", ")` and `s.replacingOccurrences(of: a,
+     * with: b)` the same way (walked ahead of round 607). */
     char compBuf[200];
-    if (isCall && strcmp(recvType, "Text") == 0 && strcmp(method, "components") == 0) {
-        hint = "write `split(s, sep)`";
-        const char *s = p->lexer.source;
-        for (int l = 1; s && l < line && *s; s++)
-            if (*s == '\n') l++;
-        for (; s && *s && *s != '\n'; s++) {
-            if (strncmp(s, ".components(", 12) != 0) continue;
-            const char *a = s + 12;
-            while (*a == ' ') a++;
-            if (strncmp(a, "separatedBy:", 12) == 0) a += 12;
-            while (*a == ' ') a++;
-            const char *e = a;
-            int depth = 0;
-            for (; *e && *e != '\n'; e++) {
-                if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') break; continue; }
-                if (*e == '(') depth++;
-                else if (*e == ')') { if (depth == 0) break; depth--; }
-            }
-            char written[96];
-            const char *rv = g_builtinMethodRecv[0] ? g_builtinMethodRecv : "s";
-            if (aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 60) rv = written;
-            if (*e == ')' && e > a && e - a < 60) {
-                snprintf(compBuf, sizeof(compBuf), "write `split(%s, %.*s)`", rv, (int)(e - a), a);
-                hint = compBuf;
-            }
-            break;
-        }
-    }
+    if (isCall && strcmp(recvType, "Text") == 0 && strcmp(method, "components") == 0)
+        hint = aetherLabeledMethodHint(p, line, method, 1, "split", "s, sep", compBuf, sizeof(compBuf));
+    else if (isCall && strcmp(recvType, "Text") == 0 && strcmp(method, "replacingOccurrences") == 0)
+        hint = aetherLabeledMethodHint(p, line, method, 2, "replace", "s, old, new", compBuf, sizeof(compBuf));
+    else if (isCall && aetherTypeNameIsArray(recvType) && strcmp(method, "joined") == 0)
+        hint = aetherLabeledMethodHint(p, line, method, 1, "join", "xs, sep", compBuf, sizeof(compBuf));
     /* Ruby's `top.first(3)` takes three; it was told `xs[0]` (a walk-ahead of
      * a model tester's habits, Ruby's). */
     if (isCall && aetherTypeNameIsArray(recvType) &&

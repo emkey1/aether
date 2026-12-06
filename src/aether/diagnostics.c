@@ -1432,10 +1432,30 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         for (int i = 0; type && type->type != AST_RECORD_TYPE && i < 8; i++)
             type = type->right != type ? type->right : NULL;
         if (type) {
-            static char typeHint[240];
+            /* the record's own fields: `new Counter { counts: ... }` (a model
+             * tester's Swift series, walked ahead of round 607) */
+            char fields[160] = "";
+            size_t fl = 0;
+            int shown = 0;
+            for (int i = 0; i < type->child_count && shown < 4; i++) {
+                const AST *f = type->children[i];
+                if (!f || f->type != AST_VAR_DECL) continue;
+                for (int k = 0; k < f->child_count && shown < 4; k++) {
+                    const AST *v = f->children[k];
+                    if (!v || v->type != AST_VARIABLE || !v->token || !v->token->value ||
+                        v->token->value[0] == '_' || strlen(v->token->value) > 30)
+                        continue;
+                    int w = snprintf(fields + fl, sizeof(fields) - fl, "%s%s: ...", shown ? ", " : "",
+                                     v->token->value);
+                    if (w < 0 || (size_t)w >= sizeof(fields) - fl) { shown = 4; break; }
+                    fl += (size_t)w;
+                    shown++;
+                }
+            }
+            static char typeHint[320];
             snprintf(typeHint, sizeof(typeHint),
-                     "'%.60s' is a type: make one with `new %.60s { field: value }`; a method is called on a "
-                     "value, `x.method(...)`.", ident, ident);
+                     "'%.60s' is a type: make one with `new %.60s { %s }`; a method is called on a "
+                     "value, `x.method(...)`.", ident, ident, fields[0] ? fields : "field: value");
             return typeHint;
         }
     }

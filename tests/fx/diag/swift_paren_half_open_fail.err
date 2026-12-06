@@ -1,0 +1,3 @@
+[SYN-001]
+write `loop i in 0..n { ... }`: like `..<`, it leaves n out.
+!0..<n {

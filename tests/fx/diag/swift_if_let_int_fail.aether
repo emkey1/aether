@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let s: Text = "12";
+    if let _ = Int(s) { fx { println("number"); } }
+}

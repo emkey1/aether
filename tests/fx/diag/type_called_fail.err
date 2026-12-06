@@ -1,1 +1,1 @@
-'Dish' is a type: make one with `new Dish { field: value }`
+'Dish' is a type: make one with `new Dish { name: ... }`

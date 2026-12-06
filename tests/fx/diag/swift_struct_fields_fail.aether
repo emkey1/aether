@@ -1,0 +1,8 @@
+// Swift's `struct` with `let` fields, one a line: the record in its own
+// fields, which were told one round each (a model tester's round 604).
+struct StudentAvg {
+    let name: String
+    let avg: Double
+}
+
+fn main() -> Void { fx { println(1); } }

@@ -1,0 +1,9 @@
+type Counter {
+    total: Int;
+    init() {}
+}
+
+fn main() -> Void {
+    let c = new Counter { total: 0 };
+    fx { println(c.total); }
+}

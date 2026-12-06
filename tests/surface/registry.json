@@ -266,7 +266,7 @@
    "canonical_form": "ret v;",
    "fixture": "fixtures/return_keyword.aether",
    "code": "SYN-001",
-   "hint": "ret value;",
+   "hint": "ret 1;",
    "decided": "D7",
    "status": "holds"
   },

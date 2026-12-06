@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no named values in a call.
+write `repeat("-", 10)`.
+!print format spec

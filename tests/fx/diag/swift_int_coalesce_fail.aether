@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let s: Text = "x";
+    let n: Int = Int(s) ?? -1;
+    fx { println(n); }
+}

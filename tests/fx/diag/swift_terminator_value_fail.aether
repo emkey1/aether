@@ -1,0 +1,5 @@
+fn main() -> Void {
+    loop i in 0..3 {
+        fx { print(i, terminator: " "); }
+    }
+}

@@ -1,0 +1,8 @@
+type Item {
+    val label: String = "x"
+}
+
+fn main() -> Void {
+    let i = new Item {};
+    fx { println(i.label); }
+}

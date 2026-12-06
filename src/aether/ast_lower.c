@@ -3397,9 +3397,45 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
         char detail[120];
         char mark = *p->current.start;
         snprintf(detail, sizeof(detail), "`..%c` is not Aether syntax: a range is `a..b`, and b is left out.", mark);
-        reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser", detail,
-                             mark == '=' ? "to include the last number, add 1 to it: `0..n + 1`."
-                                         : "write `0..n`: it counts 0, 1, ... up to n - 1.");
+        /* The line's own bounds, `0..3` (a model tester's Swift series,
+         * walked ahead of round 607). Swift's `0...3` takes 3 in, as Rust's
+         * `0..=3` does, and was told to write `0..n`, one short; Ruby's
+         * `0...3` leaves it out. */
+        const char *lo1 = dots.start, *lo0 = dots.start;
+        while (lo0 > p->lexer.source && lo0[-1] != '\n' && lo0 - dots.start > -40 &&
+               !(lo0[-1] == ' ' && lo0 - 4 >= p->lexer.source && strncmp(lo0 - 4, " in ", 4) == 0) &&
+               lo0[-1] != '(')
+            lo0--;
+        while (lo0 < lo1 && *lo0 == ' ') lo0++;
+        const char *hi0 = p->current.start + 1, *hi1;
+        while (*hi0 == ' ') hi0++;
+        hi1 = hi0;
+        for (int hd = 0; *hi1 && *hi1 != '\n' && *hi1 != '{' && *hi1 != ';' && hi1 - hi0 < 40; hi1++) {
+            if (*hi1 == '(' || *hi1 == '[') hd++;
+            else if ((*hi1 == ')' || *hi1 == ']') && hd-- == 0) break;
+        }
+        while (hi1 > hi0 && hi1[-1] == ' ') hi1--;
+        bool own = lo1 - lo0 > 0 && lo1 - lo0 < 40 && hi1 - hi0 > 0 && hi1 - hi0 < 40 &&
+                   (*hi1 == '{' || *hi1 == ')' || *hi1 == ' ' || *hi1 == ';');
+        char rhint[240];
+        if (own && mark == '<')
+            snprintf(rhint, sizeof(rhint), "write `%.*s..%.*s`: like `..<`, it leaves %.*s out.", (int)(lo1 - lo0), lo0,
+                     (int)(hi1 - hi0), hi0, (int)(hi1 - hi0), hi0);
+        else if (own && mark == '=')
+            snprintf(rhint, sizeof(rhint), "to include the last number, add 1 to it: `%.*s..%.*s + 1`.",
+                     (int)(lo1 - lo0), lo0, (int)(hi1 - hi0), hi0);
+        else if (own)
+            snprintf(rhint, sizeof(rhint), "Swift's `...` takes the last number in: write `%.*s..%.*s + 1`; "
+                     "Ruby's leaves it out: write `%.*s..%.*s`.", (int)(lo1 - lo0), lo0, (int)(hi1 - hi0), hi0,
+                     (int)(lo1 - lo0), lo0, (int)(hi1 - hi0), hi0);
+        else if (mark == '<')
+            snprintf(rhint, sizeof(rhint), "write `0..n`: it counts 0, 1, ... up to n - 1.");
+        else if (mark == '=')
+            snprintf(rhint, sizeof(rhint), "to include the last number, add 1 to it: `0..n + 1`.");
+        else
+            snprintf(rhint, sizeof(rhint), "Swift's `...` takes the last number in: write `0..n + 1`; Ruby's "
+                     "leaves it out: write `0..n`.");
+        reportAetherAstError(aetherSemanticGetSourcePath(), idLine, "parser", detail, rhint);
         p->hadError = true;
         freeAST(low);
         free(nameBuf);

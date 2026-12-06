@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let t: Text = "a-b";
+    let u: Text = t.replacingOccurrences(of: "-", with: "+");
+    fx { println(u); }
+}

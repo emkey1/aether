@@ -1,0 +1,9 @@
+type Counter {
+    counts: Map[Text, Int];
+}
+
+fn main() -> Void {
+    let c = new Counter {};
+    let ks = c.counts.keys.sorted()
+    fx { println(length(ks)); }
+}

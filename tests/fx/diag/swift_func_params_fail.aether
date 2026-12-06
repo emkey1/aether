@@ -1,0 +1,7 @@
+func scale(_ xs: [Int], by k: Double) -> [Double] {
+    ret [];
+}
+
+fn main() -> Void {
+    fx { println(1); }
+}

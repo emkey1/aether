@@ -3296,12 +3296,15 @@ static bool aetherReportArrowField(AetherParser *p);
  * is wrapped in AST_FORMATTED_EXPR(token=STRING "width,prec", left=expr). Only
  * valid as a write-builtin argument (println/print -> writeln/write). The token
  * line is the expression's start line, matching rea. */
+static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, char *buf, size_t n);
+
 static AST *parseWriteArg(AetherParser *p) {
     int expr_line = p->current.line;
     AST *expr = parseExpr(p);
     if (!expr) return NULL;
     if (p->current.type != REA_TOKEN_COLON) return expr;
     if (aetherReportDoubleColon(p)) return expr;
+    const char *colonAt = p->current.start;
     aetherAdvance(p); /* consume ':' */
     if (p->current.type != REA_TOKEN_NUMBER) {
         /* The ':' has been consumed; silently returning here used to leave the
@@ -3316,10 +3319,44 @@ static AST *parseWriteArg(AetherParser *p) {
             snprintf(named, sizeof(named), "Aether has no `%s:`: `print` writes no new line, and `println` writes one.", nm);
             detail = named;
             hint = "write `print(...)` with the values only.";
+            /* the call's own values, `print(i, " ")` (a model tester's Swift
+             * series, walked ahead of round 608) */
+            const char *src = p->lexer.source;
+            const char *w = colonAt;
+            while (w > src && w[-1] == ' ') w--;
+            w -= strlen(nm);
+            const char *open = w;
+            for (int d = 0; open > src && open[-1] != '\n'; open--) {
+                if (open[-1] == ')') d++;
+                else if (open[-1] == '(') { if (d == 0) break; d--; }
+            }
+            const char *ae = w;
+            while (ae > open && (ae[-1] == ' ' || ae[-1] == ',')) ae--;
+            const char *v = colonAt + 1;
+            while (*v == ' ') v++;
+            const char *ve = v;
+            if (*ve == '"') { for (ve++; *ve && *ve != '"' && *ve != '\n'; ve++) if (*ve == '\\' && ve[1]) ve++; if (*ve == '"') ve++; }
+            static char termHint[200];
+            if (w > src && open > src && open[-1] == '(' && ae - open > 0 && ae - open < 60 && ve > v && ve[-1] == '"' &&
+                ve - v < 20) {
+                if (ve - v == 2)
+                    snprintf(termHint, sizeof(termHint), "write `print(%.*s)`.", (int)(ae - open), open);
+                else if (strncmp(v, "\"\\n\"", 4) == 0 && ve - v == 4)
+                    snprintf(termHint, sizeof(termHint), "write `println(%.*s)`.", (int)(ae - open), open);
+                else
+                    snprintf(termHint, sizeof(termHint), "write `print(%.*s, %.*s)`.", (int)(ae - open), open,
+                             (int)(ve - v), v);
+                hint = termHint;
+            }
         } else if (nm && (strcmp(nm, "separator") == 0 || strcmp(nm, "sep") == 0)) {
             snprintf(named, sizeof(named), "Aether has no `%s:`: `println` puts no space between values.", nm);
             detail = named;
             hint = "write the spaces into the text: `println(a, \" \", b)`.";
+        } else if (colonAt && aetherSwiftLabeledCallHint(colonAt, p->lexer.source, named, sizeof(named))) {
+            /* `print(String(repeating: "-", count: 10))` (a model tester's
+             * Swift series, walked ahead of round 607) */
+            detail = "Aether has no named values in a call.";
+            hint = named + strlen("Aether has no named values in a call: ");
         } else if (nm && p->current.type == REA_TOKEN_STRING) {
             detail = "Aether has no named values in a call.";
             hint = "give the values in order, without names.";
@@ -3397,8 +3434,80 @@ static void aetherVersionText(char *out, size_t n) {
 /* The hint for `f(a: 3)`. With a record's name in front, `new G(m: 1)` or `G(m: 1)`,
  * "give them in order, without names" led to a second error (a model tester's hundred
  * and eighty-first round, 2026-12-03): a record is made with braces. */
+/* Swift's labelled library calls, `text.split(separator: " ")`,
+ * `xs.joined(separator: ",")`, `s.replacingOccurrences(of: a, with: b)`,
+ * `String(repeating: "-", count: 10)`: Aether's builtin in the call's own
+ * words (a model tester's Swift series, walked ahead of round 607). `colonAt`
+ * is a `:` inside the call. */
+static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, char *buf, size_t n) {
+    const char *o = colonAt;
+    int d = 0;
+    for (; o > src && o[-1] != '\n'; o--) {
+        if (o[-1] == ')' || o[-1] == ']') d++;
+        else if (o[-1] == '[') d--;
+        else if (o[-1] == '(') { if (d == 0) break; d--; }
+    }
+    if (!(o > src && o[-1] == '(')) return false;
+    const char *open = o - 1;
+    const char *m1 = open, *m0 = open;
+    while (m0 > src && (isalnum((unsigned char)m0[-1]) || m0[-1] == '_')) m0--;
+    if (m1 - m0 <= 0) return false;
+    const char *recv0 = NULL, *recv1 = NULL;
+    if (m0 > src && m0[-1] == '.') {
+        recv1 = m0 - 1;
+        recv0 = recv1;
+        while (recv0 > src && (isalnum((unsigned char)recv0[-1]) || recv0[-1] == '_' || recv0[-1] == '.')) recv0--;
+        if (recv1 - recv0 <= 0 || recv1 - recv0 > 40) return false;
+    }
+    /* the arguments, each without its label */
+    const char *av[4];
+    int al[4], ac = 0;
+    const char *a = o;
+    for (;;) {
+        while (*a == ' ') a++;
+        const char *l = a;
+        while (isalnum((unsigned char)*l) || *l == '_') l++;
+        const char *v = a;
+        if (l > a && *l == ':') { v = l + 1; while (*v == ' ') v++; }
+        const char *e = v;
+        d = 0;
+        for (; *e && *e != '\n'; e++) {
+            if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') return false; continue; }
+            if (*e == '(' || *e == '[') d++;
+            else if ((*e == ')' || *e == ']') && d > 0) d--;
+            else if ((*e == ')' || *e == ',') && d == 0) break;
+        }
+        if (*e != ')' && *e != ',') return false;
+        const char *ve = e;
+        while (ve > v && ve[-1] == ' ') ve--;
+        if (ac >= 4 || ve - v <= 0 || ve - v > 40) return false;
+        av[ac] = v; al[ac] = (int)(ve - v); ac++;
+        if (*e == ')') break;
+        a = e + 1;
+    }
+    int ml = (int)(m1 - m0);
+#define AE_M(w) (ml == (int)strlen(w) && strncmp(m0, w, (size_t)ml) == 0)
+    if (recv0 && ac == 1 && (AE_M("split") || AE_M("components")))
+        snprintf(buf, n, "Aether has no named values in a call: write `split(%.*s, %.*s)`.",
+                 (int)(recv1 - recv0), recv0, al[0], av[0]);
+    else if (recv0 && ac == 1 && AE_M("joined"))
+        snprintf(buf, n, "Aether has no named values in a call: write `join(%.*s, %.*s)`.",
+                 (int)(recv1 - recv0), recv0, al[0], av[0]);
+    else if (recv0 && ac == 2 && AE_M("replacingOccurrences"))
+        snprintf(buf, n, "Aether has no named values in a call: write `replace(%.*s, %.*s, %.*s)`.",
+                 (int)(recv1 - recv0), recv0, al[0], av[0], al[1], av[1]);
+    else if (!recv0 && ac == 2 && AE_M("String") && strncmp(o, "repeating", 9) == 0)
+        snprintf(buf, n, "Aether has no named values in a call: write `repeat(%.*s, %.*s)`.",
+                 al[0], av[0], al[1], av[1]);
+    else
+        return false;
+#undef AE_M
+    return true;
+}
+
 static const char *aetherNamedValueHint(const char *record, const AST *lastArg, char *buf, size_t n,
                                         const char *colonAt, const char *src) {
+    if (!record && colonAt && src && aetherSwiftLabeledCallHint(colonAt, src, buf, n)) return buf;
     if (!record) return "Aether has no named values in a call: give them in order, without names.";
     /* Swift's `StudentAvg(name: name, avg: avg)`: the whole record in its own
      * words, `new StudentAvg { name: name, avg: avg }` (a model tester's Swift
@@ -6626,6 +6735,59 @@ static const char *aetherCoalesceHint(const char *q, const char *src, char *buf,
     if (!q || !src) return generic;
     const char *end = q;
     while (end > src && (end[-1] == ' ' || end[-1] == '\t')) end--;
+    /* Swift's `Int(s) ?? 0` and Kotlin's `s.toIntOrNull() ?: 0` were told of
+     * maps and records (a model tester's Swift series, walked ahead of round
+     * 607). */
+    if (end > src && end[-1] == ')') {
+        int pd = 0;
+        const char *po = NULL;
+        for (const char *c = end - 1; c > src && c > end - 120 && *c != '\n'; c--) {
+            if (*c == ')') pd++;
+            else if (*c == '(' && --pd == 0) { po = c; break; }
+        }
+        const char *fn = po;
+        while (fn && fn > src && (isalnum((unsigned char)fn[-1]) || fn[-1] == '_')) fn--;
+        int fl = po ? (int)(po - fn) : 0;
+        const char *a0 = NULL, *a1 = NULL;
+        bool isInt = false, ok = false;
+        if (po && ((fl == 3 && strncmp(fn, "Int", 3) == 0) || (fl == 6 && strncmp(fn, "Double", 6) == 0) ||
+                   (fl == 5 && strncmp(fn, "Float", 5) == 0))) {
+            isInt = *fn == 'I';
+            a0 = po + 1;
+            a1 = end - 1;
+            ok = a1 > a0 && a1 - a0 < 60;
+        } else if (po && po + 1 == end - 1 && fn > src && fn[-1] == '.' &&
+                   ((fl == 11 && strncmp(fn, "toIntOrNull", 11) == 0) ||
+                    (fl == 14 && strncmp(fn, "toDoubleOrNull", 14) == 0))) {
+            isInt = fn[2] == 'I';
+            a1 = fn - 1;
+            a0 = a1;
+            while (a0 > src && (isalnum((unsigned char)a0[-1]) || a0[-1] == '_' || a0[-1] == '.')) a0--;
+            ok = a1 > a0 && a1 - a0 < 60;
+        }
+        if (ok) {
+            const char *d = q + 2;
+            while (*d == ' ' || *d == '\t') d++;
+            int dl = 0;
+            while (dl < 40 && d[dl] && d[dl] != ';' && d[dl] != ')' && d[dl] != ']' && d[dl] != ',' &&
+                   d[dl] != '\n' && d[dl] != '}')
+                dl++;
+            while (dl > 0 && (d[dl - 1] == ' ' || d[dl - 1] == '\t')) dl--;
+            const char *parse = isInt ? "try_parse_int" : "try_parse_real";
+            bool zero = (dl == 1 && *d == '0') || (dl == 3 && strncmp(d, "0.0", 3) == 0);
+            if (zero)
+                snprintf(buf, n, "a number from a text is checked on a line above, `let (n, ok) = %s(%.*s);`, "
+                         "which gives `n` %s when it is not a number; then use `n`.",
+                         parse, (int)(a1 - a0), a0, isInt ? "0" : "0.0");
+            else if (dl > 0 && dl < 40)
+                snprintf(buf, n, "a number from a text is checked on a line above, `let (n, ok) = %s(%.*s);`, "
+                         "then `if !ok { n = %.*s; }`; then use `n`.", parse, (int)(a1 - a0), a0, dl, d);
+            else
+                snprintf(buf, n, "a number from a text is checked on a line above, `let (n, ok) = %s(%.*s);`, "
+                         "then test `ok`.", parse, (int)(a1 - a0), a0);
+            return buf;
+        }
+    }
     if (end <= src || end[-1] != ']') return generic;
     int depth = 0;
     const char *open = NULL;
@@ -7389,7 +7551,47 @@ static bool aetherIsTextCharIndex(AetherParser *p, AST *e) {
     return text;
 }
 
+/* Swift's `let ks = c.counts.keys.sorted()` and `.values`: the map's keys in
+ * Aether's words. It was asked for a type, with `let ks: Real` as the example
+ * (a model tester's Swift series, walked ahead of round 607). */
+static bool aetherSwiftKeysHint(AetherParser *p, const char *vn, char *hint, size_t n) {
+    const char *src = p->lexer.source, *at = p->current.start;
+    if (!src || !at || !vn) return false;
+    size_t vl = strlen(vn);
+    const char *let = NULL;
+    for (const char *c = at; c > src && at - c < 400; c--)
+        if (strncmp(c, "let ", 4) == 0 || strncmp(c, "var ", 4) == 0) {
+            const char *nm = c + 4;
+            while (*nm == ' ') nm++;
+            if (strncmp(nm, vn, vl) == 0 && !isalnum((unsigned char)nm[vl]) && nm[vl] != '_') { let = nm + vl; break; }
+        }
+    if (!let) return false;
+    while (*let == ' ') let++;
+    if (*let != '=') return false;
+    const char *r0 = let + 1;
+    while (*r0 == ' ') r0++;
+    const char *r1 = r0;
+    while (*r1 && *r1 != '\n' && *r1 != ';') r1++;
+    while (r1 > r0 && (r1[-1] == ' ' || r1[-1] == '\r')) r1--;
+    bool sorted = r1 - r0 > 9 && strncmp(r1 - 9, ".sorted()", 9) == 0;
+    const char *m1 = sorted ? r1 - 9 : r1;
+    const char *what = NULL;
+    if (m1 - r0 > 5 && strncmp(m1 - 5, ".keys", 5) == 0) { what = "keys"; m1 -= 5; }
+    else if (m1 - r0 > 7 && strncmp(m1 - 7, ".values", 7) == 0) { what = "values"; m1 -= 7; }
+    if (!what || m1 - r0 <= 0 || m1 - r0 > 60) return false;
+    for (const char *c = r0; c < m1; c++)
+        if (!isalnum((unsigned char)*c) && *c != '_' && *c != '.') return false;
+    if (sorted)
+        snprintf(hint, n, "a map's %s are `%s(m)`, and `sorted(xs)` sorts them: write `let %s = sorted(%s(%.*s));`.",
+                 what, what, vn, what, (int)(m1 - r0), r0);
+    else
+        snprintf(hint, n, "a map's %s are `%s(m)`: write `let %s = %s(%.*s);`.", what, what, vn, what,
+                 (int)(m1 - r0), r0);
+    return true;
+}
+
 static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hint, size_t n) {
+    if (aetherSwiftKeysHint(p, vn, hint, n)) return;
     /* task_stats() has no Aether type to bind (its documented "-> Array" read
      * as one, and `let a: Array` is TYPE-002). */
     if (init && init->type == AST_PROCEDURE_CALL && init->token && init->token->value &&
@@ -8325,7 +8527,23 @@ static AST *parseIfStmt(AetherParser *p) {
             while (e > v && e[-1] == ' ') e--;
             const char *br = memchr(v, '[', (size_t)(e - v));
             char hint[260];
-            if (br && e[-1] == ']' && br > v && br - v < 40 && e - br < 60)
+            /* `if let n = Int(s) {` was told `if n != nil` (a model tester's
+             * Swift series, walked ahead of round 606). `_` is not a name
+             * Aether reads, so `if let _ = Int(s)` gets `n`. */
+            bool isInt = strncmp(v, "Int(", 4) == 0;
+            bool isReal = strncmp(v, "Double(", 7) == 0 || strncmp(v, "Float(", 6) == 0;
+            const char *a0 = isInt ? v + 4 : isReal ? strchr(v, '(') + 1 : NULL;
+            const char *a1 = NULL;
+            for (int ad = 0, k = 0; a0 && a0 + k < e; k++) {
+                if (a0[k] == '(') ad++;
+                else if (a0[k] == ')') { if (ad == 0) { a1 = a0 + k; break; } ad--; }
+            }
+            bool discard = nl == 1 && *nm == '_';
+            if (a1 && a1 + 1 == e && a1 > a0 && a1 - a0 < 60)
+                snprintf(hint, sizeof(hint), "Aether has no optionals to unwrap: check the number with "
+                         "`let (%.*s, ok) = %s(%.*s);`, then `if ok { ... }`.", discard ? 1 : nl, discard ? "n" : nm,
+                         isInt ? "try_parse_int" : "try_parse_real", (int)(a1 - a0), a0);
+            else if (br && e[-1] == ']' && br > v && br - v < 40 && e - br < 60)
                 snprintf(hint, sizeof(hint), "test the key first: `if has(%.*s, %.*s) { let %.*s = %.*s; ... }`.",
                          (int)(br - v), v, (int)(e - br - 2), br + 1, nl, nm, (int)(e - v), v);
             else if (e - v > 0 && e - v < 60)
@@ -9192,6 +9410,67 @@ static bool aetherJavaParams(const char *c, char *out, size_t n, bool *anyParams
     return false;
 }
 
+/* Swift's and Kotlin's `name(_ w: String, from n: Int) -> Int {` (or
+ * `): Int {`), `s` just past `func`/`fun`: writes `fn name(w: Text, n: Int)
+ * -> Int { ... }` into `out`. The types must all be ones Aether can spell;
+ * false otherwise, and for any other shape. A Swift series walked ahead of
+ * round 606: inside a type, `func add(...)` was "the name comes first:
+ * `add: func`". */
+static bool aetherSwiftFnHint(const char *s, char *out, size_t n) {
+    while (*s == ' ' || *s == '\t') s++;
+    const char *nm = s;
+    while (isalnum((unsigned char)*s) || *s == '_') s++;
+    int nl = (int)(s - nm);
+    if (nl <= 0 || nl >= 40 || isdigit((unsigned char)*nm) || *s != '(') return false;
+    if (nl == 4 && strncmp(nm, "main", 4) == 0) return false; /* its own hint */
+    s++;
+    char params[200] = "";
+    size_t used = 0;
+    while (*s == ' ') s++;
+    for (int k = 0; *s != ')'; k++) {
+        if (k >= 8) return false;
+        /* `_ w: T`, `from a: T` (a label, then the name) or `w: T` */
+        const char *a0 = s;
+        while (isalnum((unsigned char)*s) || *s == '_') s++;
+        const char *a1 = s;
+        while (*s == ' ') s++;
+        const char *pn = a0, *pe = a1;
+        if (*s != ':') {
+            pn = s;
+            while (isalnum((unsigned char)*s) || *s == '_') s++;
+            pe = s;
+            while (*s == ' ') s++;
+        }
+        if (pe - pn <= 0 || pe - pn >= 40 || (pe - pn == 1 && *pn == '_') || *s != ':') return false;
+        s++;
+        while (*s == ' ') s++;
+        char ty[96] = "";
+        const char *t = aetherJavaType(s, ty, sizeof(ty), 0);
+        if (!t || !ty[0] || strcmp(ty, "Void") == 0) return false;
+        int w = snprintf(params + used, sizeof(params) - used, "%s%.*s: %s", used ? ", " : "", (int)(pe - pn), pn, ty);
+        if (w < 0 || (size_t)w >= sizeof(params) - used) return false;
+        used += (size_t)w;
+        s = t;
+        while (*s == ' ') s++;
+        if (*s == ',') { s++; while (*s == ' ') s++; }
+        else if (*s != ')') return false;
+    }
+    s++;
+    while (*s == ' ') s++;
+    char ret[96] = "Void";
+    if ((s[0] == '-' && s[1] == '>') || s[0] == ':') {
+        s += s[0] == ':' ? 1 : 2;
+        while (*s == ' ') s++;
+        const char *t = aetherJavaType(s, ret, sizeof(ret), 0);
+        if (!t || !ret[0]) return false;
+        s = t;
+        while (*s == ' ') s++;
+    }
+    if (*s != '{') return false;
+    snprintf(out, n, "fn %.*s(%s) -> %s { ... }", nl, nm, params, ret);
+    return true;
+}
+
 /* The hint for a declaration in Java's order; false when `s` is not one. */
 static bool aetherJavaDeclHint(const char *s, char *hint, size_t n) {
     AetherJavaDecl d;
@@ -9601,9 +9880,42 @@ bool aetherReportLoopHeader(AetherParser *p, const char *at) {
         if (aetherKotlinRange(rest, restLen, kr, sizeof(kr)))
             snprintf(hint, sizeof(hint), "write `loop %.*s in %s { ... }`; Aether has no `until` or `downTo`, and "
                      "the upper bound is left out.", nameLen, name, kr);
-        else
-            snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
-                     restLen > 60 ? 60 : restLen, rest);
+        else {
+            /* A range's last number: Kotlin's `for (i in 1..n)` takes n in,
+             * and `loop i in 1..n` leaves it out, so the hint wrote a loop one
+             * pass short; `..<` was copied as written (a model tester's Swift
+             * series, walked ahead of round 607). */
+            int dd = -1, dp = 0;
+            for (int k = 0; k + 1 < restLen; k++) {
+                if (rest[k] == '"') break;
+                if (rest[k] == '(' || rest[k] == '[') dp++;
+                else if (rest[k] == ')' || rest[k] == ']') dp--;
+                else if (dp == 0 && rest[k] == '.' && rest[k + 1] == '.') { dd = k; break; }
+            }
+            char mark = dd >= 0 && dd + 2 < restLen ? rest[dd + 2] : 0;
+            int hiAt = dd + (mark == '<' || mark == '=' || mark == '.' ? 3 : 2);
+            /* `for (i in 1..n)` is Kotlin's; `loop (i in 0..3)` is Aether's own range */
+            const char *kw = at;
+            while (kw > p->lexer.source && isspace((unsigned char)kw[-1])) kw--;
+            bool kwFor = kw - 3 >= p->lexer.source && strncmp(kw - 3, "for", 3) == 0;
+            const char *hi = rest + hiAt;
+            int hl = restLen - hiAt;
+            while (hl > 0 && *hi == ' ') { hi++; hl--; }
+            if (dd > 0 && dd < 40 && hl > 0 && hl < 40 && mark == '<')
+                snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s..%.*s { ... }`: like `..<`, it leaves %.*s out.",
+                         nameLen, name, dd, rest, hl, hi, hl, hi);
+            else if (dd > 0 && dd < 40 && hl > 4 && hl < 40 && ((paren && kwFor) || mark == '=' || mark == '.') &&
+                     strncmp(hi + hl - 4, " - 1", 4) == 0)
+                snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s..%.*s { ... }`: Aether's `a..b` leaves b out.",
+                         nameLen, name, dd, rest, hl - 4, hi);
+            else if (dd > 0 && dd < 40 && hl > 0 && hl < 40 && ((paren && kwFor) || mark == '=' || mark == '.'))
+                snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s..%.*s + 1 { ... }`: Aether's `a..b` leaves b out, "
+                         "and `%.*s` took it in.", nameLen, name, dd, rest, hl, hi,
+                         restLen > 60 ? 60 : restLen, rest);
+            else
+                snprintf(hint, sizeof(hint), "write `loop %.*s in %.*s { ... }`.", nameLen, name,
+                         restLen > 60 ? 60 : restLen, rest);
+        }
     } else if (AE_WORD("in") && !aetherTokenIsIdentifierLike(&p->current) &&
                reportReservedMemberName(&p->current, "loop variable")) {
         p->hadError = true; /* `loop nil in 0..3` */
@@ -12264,8 +12576,13 @@ static AST *parseStatementInner(AetherParser *p) {
                      * type, and the general shape left `-> ReturnType` to guess
                      * (a model tester's round 466). */
                     ReaToken next = aetherPeekToken(p);
+                    char sw[300];
                     if (next.type == REA_TOKEN_IDENTIFIER && next.length == 4 && strncmp(next.start, "main", 4) == 0) {
                         snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `fn main() -> Void { ... }`.");
+                        useHint = hint;
+                    } else if (p->current.start &&
+                               aetherSwiftFnHint(p->current.start + p->current.length, sw, sizeof(sw))) {
+                        snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", sw);
                         useHint = hint;
                     }
                 } else if (strcmp(fk->word, "struct") == 0 && p->current.start &&
@@ -12381,6 +12698,62 @@ static AST *parseStatementInner(AetherParser *p) {
                                      val, flag, flag);
                             useHint = hint;
                         }
+                    }
+                }
+                /* Swift's `struct P { let name: String; var n: Int }`, one field
+                 * a line: the record in its own fields, which were told one
+                 * round each (a model tester's round 604). */
+                if (strcmp(fk->word, "struct") == 0 && p->current.start) {
+                    const char *n0 = p->current.start + p->current.length, *n1;
+                    while (*n0 == ' ' || *n0 == '\t') n0++;
+                    n1 = n0;
+                    while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+                    const char *ob = n1;
+                    while (*ob == ' ' || *ob == '\t') ob++;
+                    if (*ob == '\n' || (*ob == '\r' && ob[1] == '\n')) { /* C#'s `{` on the next line */
+                        ob = strchr(ob, '\n') + 1;
+                        while (*ob == ' ' || *ob == '\t') ob++;
+                    }
+                    char fields[360] = "";
+                    size_t fk2 = 0;
+                    int nf = 0;
+                    bool closed = false;
+                    bool okf = n1 > n0 && n1 - n0 < 40 && *ob == '{';
+                    const char *ln = okf ? strchr(ob, '\n') : NULL;
+                    if (okf) {
+                        const char *rest = ob + 1;
+                        while (*rest == ' ' || *rest == '\t') rest++;
+                        if (*rest != '\n' && *rest != '\r') okf = false; /* fields on the `{` line: not this shape */
+                    }
+                    while (okf && ln && nf < 12) {
+                        const char *l = ln + 1;
+                        while (*l == ' ' || *l == '\t') l++;
+                        const char *le = strchr(l, '\n');
+                        if (!le) { okf = false; break; }
+                        if (*l == '}') { closed = true; break; }
+                        if (l == le || (*l == '\r' && l + 1 == le)) { ln = le; continue; }
+                        if (strncmp(l, "let ", 4) == 0 || strncmp(l, "var ", 4) == 0) l += 4;
+                        while (*l == ' ') l++;
+                        const char *f0 = l;
+                        while (isalnum((unsigned char)*l) || *l == '_') l++;
+                        const char *f1 = l;
+                        while (*l == ' ') l++;
+                        char fty[100] = "";
+                        const char *te = *l == ':' ? aetherJavaType(l + 1 + strspn(l + 1, " "), fty, sizeof(fty), 0) : NULL;
+                        if (te) {
+                            while (*te == ' ' || *te == ';' || *te == ',' || *te == '\r') te++;
+                        }
+                        if (f1 == f0 || f1 - f0 >= 40 || !te || !fty[0] || te != le) { okf = false; break; }
+                        int w = snprintf(fields + fk2, sizeof(fields) - fk2, "%.*s: %s; ", (int)(f1 - f0), f0, fty);
+                        if (w < 0 || (size_t)w >= sizeof(fields) - fk2) { okf = false; break; }
+                        fk2 += (size_t)w;
+                        nf++;
+                        ln = le;
+                    }
+                    if (okf && closed && nf > 0) {
+                        snprintf(hint, sizeof(hint), "records are `type %.*s { %s}`; there is no struct keyword, and "
+                                 "a field is its name and type alone.", (int)(n1 - n0), n0, fields);
+                        useHint = hint;
                     }
                 }
                 /* Swift's `guard c else { body }` in the line's own words, and
@@ -12501,6 +12874,17 @@ static AST *parseStatementInner(AetherParser *p) {
                         snprintf(hint, sizeof(hint), "Aether returns with `ret`, and several values as one tuple: "
                                  "`ret (%.*s);`, in a function declared `-> (A, B)`.", (int)(e - a), a);
                         useHint = hint;
+                    } else if (commas == 0 && e > a && e - a < 80 && *a != '.' &&
+                               !memchr(a, '?', (size_t)(e - a))) {
+                        /* the line's own value: `ret n * 2;` (a model tester's
+                         * Swift series, walked ahead of round 606) */
+                        bool tern = false;
+                        for (const char *q = a; q + 4 <= e; q++)
+                            if (strncmp(q, " if ", 4) == 0) { tern = true; break; }
+                        if (!tern) {
+                            snprintf(hint, sizeof(hint), "Aether returns with `ret`: write `ret %.*s;`.", (int)(e - a), a);
+                            useHint = hint;
+                        }
                     }
                 }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
@@ -15882,6 +16266,69 @@ static void aetherNoteTypeDecl(AetherParser *p, const char *name, int line) {
     p->typeDeclCount++;
 }
 
+/* Swift's `let name: String` and Kotlin's `val`/`var` in a record's body
+ * (`kw` is the keyword, `kwLen` its length): the field is its name and type
+ * alone. A literal default is kept, and an empty `[:]` or `[]` is left out,
+ * since a new record's map or list starts empty. False when the text after
+ * the keyword is not `name:`. */
+static bool aetherReportKeywordField(const char *kw, int kwLen, int line) {
+    const char *fn0 = kw + kwLen;
+    while (*fn0 == ' ' || *fn0 == '\t') fn0++;
+    const char *fn1 = fn0;
+    while (isalnum((unsigned char)*fn1) || *fn1 == '_') fn1++;
+    const char *fc = fn1;
+    while (*fc == ' ' || *fc == '\t') fc++;
+    if (!(fn1 > fn0 && fn1 - fn0 < 40 && !isdigit((unsigned char)*fn0) && *fc == ':'))
+        return false;
+    fc++;
+    while (*fc == ' ' || *fc == '\t') fc++;
+    char fty[100] = "";
+    const char *fte = aetherJavaType(fc, fty, sizeof(fty), 0);
+    char dflt[60] = "";
+    const char *empty = NULL;
+    if (fte && fty[0]) {
+        const char *d = fte;
+        while (*d == ' ' || *d == '\t') d++;
+        if (*d == '=' && d[1] != '=') {
+            d++;
+            while (*d == ' ' || *d == '\t') d++;
+            const char *de = d;
+            while (*de && *de != '\n' && *de != ';' && *de != ',') de++;
+            while (de > d && (de[-1] == ' ' || de[-1] == '\t' || de[-1] == '\r')) de--;
+            int dl = (int)(de - d);
+            if ((dl == 3 && strncmp(d, "[:]", 3) == 0) || (dl == 2 && strncmp(d, "[]", 2) == 0)) {
+                empty = dl == 3 ? "[:]" : "[]";
+            } else if (dl > 0 && dl < 40) {
+                bool lit = (dl == 4 && strncmp(d, "true", 4) == 0) || (dl == 5 && strncmp(d, "false", 5) == 0);
+                if (!lit && (d[0] == '"' && de[-1] == '"' && dl >= 2)) {
+                    lit = true;
+                    for (const char *q = d + 1; q < de - 1; q++)
+                        if (*q == '"' || *q == '\\') { lit = false; break; }
+                }
+                if (!lit) {
+                    const char *q = d + (*d == '-' ? 1 : 0);
+                    lit = q < de && isdigit((unsigned char)*q);
+                    for (; lit && q < de; q++)
+                        if (!isdigit((unsigned char)*q) && *q != '.') lit = false;
+                }
+                if (lit) snprintf(dflt, sizeof(dflt), " = %.*s", dl, d);
+            }
+        }
+    }
+    char detail[200], hint[300];
+    snprintf(detail, sizeof(detail), "a field is written without `%.*s`: `%.*s` is not Aether syntax in a type's body.",
+             kwLen, kw, kwLen, kw);
+    if (fte && fty[0] && empty)
+        snprintf(hint, sizeof(hint), "write `%.*s: %s;`, and leave out `= %s`: a new record's %s starts empty.",
+                 (int)(fn1 - fn0), fn0, fty, empty, empty[1] == ':' ? "map" : "list");
+    else if (fte && fty[0])
+        snprintf(hint, sizeof(hint), "write `%.*s: %s%s;`.", (int)(fn1 - fn0), fn0, fty, dflt);
+    else
+        snprintf(hint, sizeof(hint), "write `%.*s: Type;`.", (int)(fn1 - fn0), fn0);
+    reportAetherAstErrorWithCode(line, "SYN-001", detail, hint);
+    return true;
+}
+
 static AST *parseTypeDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'type' */
 
@@ -15992,6 +16439,37 @@ static AST *parseTypeDecl(AetherParser *p) {
                 }
                 const char *fieldStart = p->current.start;
                 aetherAdvance(p); /* consume field name */
+                if (p->current.type != REA_TOKEN_COLON && fieldStart && fieldTok->value &&
+                    (strcmp(fieldTok->value, "var") == 0 || strcmp(fieldTok->value, "val") == 0) &&
+                    aetherReportKeywordField(fieldStart, 3, p->current.line)) {
+                    /* Swift's and Kotlin's `var counts: [String: Int] = [:]`:
+                     * `var` is a name to Aether, so this was "the name comes
+                     * first: `counts: var`" (a model tester's Swift series,
+                     * walked ahead of round 606). */
+                    p->hadError = true;
+                    freeToken(fieldTok);
+                    break;
+                }
+                if (p->current.type != REA_TOKEN_COLON && fieldTok->value && fieldStart &&
+                    aetherTokenIsIdentifierLike(&p->current) &&
+                    (strcmp(fieldTok->value, "func") == 0 || strcmp(fieldTok->value, "fun") == 0 ||
+                     strcmp(fieldTok->value, "def") == 0 || strcmp(fieldTok->value, "function") == 0)) {
+                    /* Swift's `func add(_ w: String) {` in a type's body was
+                     * "the name comes first: `add: func`" (a model tester's
+                     * Swift series, walked ahead of round 606). */
+                    char sw[300], mh[400];
+                    if (aetherSwiftFnHint(fieldStart + strlen(fieldTok->value), sw, sizeof(sw)))
+                        snprintf(mh, sizeof(mh), "a method is declared with `fn`: `%s`.", sw);
+                    else
+                        snprintf(mh, sizeof(mh), "a method is declared with `fn`: `fn %.*s(arg: Type) -> ReturnType "
+                                 "{ ... }`.", p->current.length > 40 ? 40 : (int)p->current.length, p->current.start);
+                    char detail[120];
+                    snprintf(detail, sizeof(detail), "'%s' is not Aether syntax.", fieldTok->value);
+                    reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, mh);
+                    p->hadError = true;
+                    freeToken(fieldTok);
+                    break;
+                }
                 if (p->current.type != REA_TOKEN_COLON) {
                     /* `Int n;`, the type first. */
                     char typeFirst[400];
@@ -16011,7 +16489,13 @@ static AST *parseTypeDecl(AetherParser *p) {
                     const char *jc = fieldStart ? aetherSkipJavaModifiers(fieldStart, &jmods, &jfinal) : NULL;
                     size_t cl = classNameTok->value ? strlen(classNameTok->value) : 0;
                     AetherJavaDecl jd;
-                    if (jc && cl && strncmp(jc, classNameTok->value, cl) == 0 && jc[cl] == '(') {
+                    /* Swift's `init(...)` and Kotlin's `constructor(...)` had no
+                     * hint (a model tester's Swift series, walked ahead of
+                     * round 606). */
+                    bool ctorWord = jc && ((strncmp(jc, "init", 4) == 0 && (jc[4] == '(' ||
+                                                                           (jc[4] == '?' && jc[5] == '('))) ||
+                                           (strncmp(jc, "constructor", 11) == 0 && jc[11] == '('));
+                    if (jc && cl && (ctorWord || (strncmp(jc, classNameTok->value, cl) == 0 && jc[cl] == '('))) {
                         char make[240];
                         size_t ml = (size_t)snprintf(make, sizeof(make), "new %s { ", classNameTok->value);
                         int shown = 0;
@@ -16212,30 +16696,10 @@ static AST *parseTypeDecl(AetherParser *p) {
                     ((p->current.length == 3 && (strncmp(p->current.start, "let", 3) == 0 ||
                                                  strncmp(p->current.start, "var", 3) == 0 ||
                                                  strncmp(p->current.start, "val", 3) == 0)) ||
-                     (p->current.length == 5 && strncmp(p->current.start, "const", 5) == 0))) {
-                    const char *fn0 = p->current.start + p->current.length;
-                    while (*fn0 == ' ' || *fn0 == '\t') fn0++;
-                    const char *fn1 = fn0;
-                    while (isalnum((unsigned char)*fn1) || *fn1 == '_') fn1++;
-                    const char *fc = fn1;
-                    while (*fc == ' ' || *fc == '\t') fc++;
-                    if (fn1 > fn0 && fn1 - fn0 < 40 && !isdigit((unsigned char)*fn0) && *fc == ':') {
-                        fc++;
-                        while (*fc == ' ' || *fc == '\t') fc++;
-                        char fty[100] = "";
-                        const char *fte = aetherJavaType(fc, fty, sizeof(fty), 0);
-                        char detail[200], hint[240];
-                        snprintf(detail, sizeof(detail), "a field is written without `%.*s`: `%.*s` is not "
-                                 "Aether syntax in a type's body.", (int)p->current.length, p->current.start,
-                                 (int)p->current.length, p->current.start);
-                        if (fte && fty[0])
-                            snprintf(hint, sizeof(hint), "write `%.*s: %s;`.", (int)(fn1 - fn0), fn0, fty);
-                        else
-                            snprintf(hint, sizeof(hint), "write `%.*s: Type;`.", (int)(fn1 - fn0), fn0);
-                        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
-                        p->hadError = true;
-                        break;
-                    }
+                     (p->current.length == 5 && strncmp(p->current.start, "const", 5) == 0)) &&
+                    aetherReportKeywordField(p->current.start, (int)p->current.length, p->current.line)) {
+                    p->hadError = true;
+                    break;
                 }
                 if (!reportReservedMemberName(&p->current, "field")) {
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",

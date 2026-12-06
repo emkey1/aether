@@ -1,0 +1,2 @@
+[SYN-001]
+declare functions with `fn`; this one is `fn scale(xs: Int[], k: Real) -> Real[] { ... }`.

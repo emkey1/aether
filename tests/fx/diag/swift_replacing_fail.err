@@ -1,0 +1,3 @@
+[SCOPE-001]
+write `replace(t, "-", "+")`
+!only a `type` declares methods

@@ -1,0 +1,3 @@
+fn main() -> Void {
+    fx { println(String(repeating: "-", count: 10)); }
+}

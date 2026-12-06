@@ -1,0 +1,8 @@
+type Counter {
+    var counts: [String: Int] = [:]
+}
+
+fn main() -> Void {
+    let c = new Counter {};
+    fx { println(length(c.counts)); }
+}

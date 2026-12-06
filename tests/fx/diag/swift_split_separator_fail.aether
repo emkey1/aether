@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let text: Text = "a b";
+    let ws: Text[] = text.split(separator: " ");
+    fx { println(length(ws)); }
+}

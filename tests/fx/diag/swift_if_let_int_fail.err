@@ -1,0 +1,4 @@
+[SYN-001]
+Aether has no `if let`.
+check the number with `let (n, ok) = try_parse_int(s);`, then `if ok { ... }`.
+!!= nil

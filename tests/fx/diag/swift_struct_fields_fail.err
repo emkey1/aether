@@ -1,0 +1,1 @@
+records are `type StudentAvg { name: Text; avg: Real; }`
