@@ -667,6 +667,13 @@ def test_run_captured_times_out_without_raising_and_caps_output():
         echoed = adb.run_captured([sys.executable, "-c", "import sys; print(sys.stdin.read().count('\\n'))"],
                                   cwd=tmp, timeout=20)
         assert echoed["stdout"] == "0\n", "a program with no task stdin reads EOF, not the harness's terminal"
+        if os.name == "posix":
+            # A CPU ceiling the run cannot reach before its wall timeout, so a
+            # program orphaned by a stopped harness dies on its own.
+            capped = adb.run_captured([sys.executable, "-c", "import resource; print(resource.getrlimit(resource.RLIMIT_CPU)[0])"],
+                                      cwd=tmp, timeout=2)
+            limit = int(capped["stdout"].strip())
+            assert 2 < limit <= 2 * (os.cpu_count() or 8) + 30, capped
 
 
 def test_carriage_returns_are_scored_as_written():

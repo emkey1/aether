@@ -3082,6 +3082,15 @@ def run_captured(
     (never the harness's own terminal). Each stream keeps at most cap_bytes;
     *_truncated says whether more was dropped."""
     started = time.time()
+    # A CPU-time ceiling no run can reach before its wall timeout (the timeout
+    # times the CPU count, plus a margin), so a looping program dies on its
+    # own when the harness itself is stopped: six replay programs, orphaned
+    # when their run was stopped, spun at full CPU for 44 hours on a shared
+    # host (2026-12-06). `exec` keeps the program's own pid, so a timeout
+    # still kills the program itself.
+    cpu_cap = int(timeout * (os.cpu_count() or 8)) + 30
+    if os.name == "posix" and cmd and shutil.which(cmd[0]):
+        cmd = ["/bin/sh", "-c", 'ulimit -t "$0" 2>/dev/null; exec "$@"', str(cpu_cap), *cmd]
     proc = subprocess.Popen(
         cmd,
         cwd=str(cwd),
