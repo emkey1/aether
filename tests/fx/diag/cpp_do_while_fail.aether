@@ -1,0 +1,7 @@
+// C's and C++'s `do { ... } while (k < 10);` had the generic loop hint
+// (a C++ walk ahead of round 630).
+fn main() -> Void {
+    let k: Int = 0;
+    do { k += 3; } while (k < 10);
+    fx { println(k); }
+}

@@ -1313,7 +1313,18 @@ static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, con
         return;
     char mapText[96], keyText[64], rhsText[64];
     aetherMapExprText(g->children[0], mapText, sizeof(mapText));
-    if (!aetherMapKeyTextOrIndex(g->children[1], keyText, sizeof(keyText)) || strcmp(mapText, "m") == 0) return;
+    /* "m" is also the text of a map it cannot write out; a map named `m`
+     * was told only `has(m, k)` for `m[k] += v` (a C++ walk ahead of round
+     * 630). */
+    if (strcmp(mapText, "m") == 0 && !(g->children[0] && g->children[0]->type == AST_VARIABLE)) return;
+    if (!aetherMapKeyTextOrIndex(g->children[1], keyText, sizeof(keyText))) {
+        /* `m["a"] += 2`: a short text key as written (the same walk). */
+        const AST *kk = g->children[1];
+        if (!(kk && kk->type == AST_STRING && kk->token && kk->token->value && strlen(kk->token->value) < 40 &&
+              !strpbrk(kk->token->value, "\"\\\n\x1f")))
+            return;
+        snprintf(keyText, sizeof(keyText), "\"%s\"", kk->token->value);
+    }
     if ((rhs->type == AST_NUMBER || rhs->type == AST_VARIABLE) && rhs->token && rhs->token->value)
         snprintf(rhsText, sizeof(rhsText), "%s", rhs->token->value);
     else if (rhs->type == AST_STRING && rhs->token && rhs->token->value && !strpbrk(rhs->token->value, "\"\\\n") && strlen(rhs->token->value) < 40)

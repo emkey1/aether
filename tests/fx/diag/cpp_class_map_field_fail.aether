@@ -1,0 +1,11 @@
+// A C++ class whose `map<string, int> items;` comes after its methods: a
+// map field is given when the record is made, `items: {}` (a model
+// tester's C++ series, walked ahead of round 628).
+class Inventory {
+public:
+    void add(const string& name, int qty) { items[name] += qty; }
+    map<string, int> items;
+};
+fn main() -> Void {
+    fx { println("x"); }
+}

@@ -1,0 +1,3 @@
+[SYN-001]
+`println(int(r));`
+!static_cast

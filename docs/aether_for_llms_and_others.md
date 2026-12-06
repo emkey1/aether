@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-05-4*
+*Guide version: 2026-12-06-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -2143,7 +2143,7 @@ The compiler tags most rejections with a stable code in brackets and usually a
 The codes the compiler actually emits are FX-001, SYN-001, ANN-001, IMP-001,
 SCOPE-001, TOON-001, MS-001, TYPE-001, TYPE-002, TUP-001, FLOW-001, FLOW-002,
 FIELD-002, FIELD-003, PAR-001, PAR-002, NAME-001, BUILT-002, ARR-001, ARR-002,
-REC-001, FUNC-001, NARROW-001, PARAM-001, PREC-001, FMT-001, DIV-002, LOOP-001, and ENTRY-001; the finer rule names
+REC-001, FUNC-001, NARROW-001, PARAM-001, PREC-001, FMT-001, DIV-002, LOOP-001, LOOP-002, and ENTRY-001; the finer rule names
 below map onto them. Run-time errors (ARR-003, CON-001, `AETH-RUNTIME-*`) carry their
 own message and hint. A compile-time code you receive that is not on this list
 does not exist — re-read the message rather than inventing a rule for it.
@@ -2290,6 +2290,10 @@ does not exist — re-read the message rather than inventing a rule for it.
   nested fn that writes it → walk a worklist by index, `let i: Int = 0; loop
   i < len(xs) { let x: Int = xs[i]; ... i = i + 1; }`, or copy first and walk
   the copy: `let snapshot: Int[] = xs; loop x in snapshot { ... }`.
+- **[LOOP-002]** (warning) a `loop x in xs` body assigns `x` and never reads it
+  again (`loop c in word { c = upper(c); }`) → `x` is a copy of the element, so
+  `xs` is unchanged: write the element by position, `loop i in 0..length(xs) {
+  xs[i] = ...; }`, or build a new `Text` and assign it after the loop.
 - **[NARROW-001]** (warning) a `Real` stored in an `Int` target → the fraction
   is discarded; use a `Real` target, or `int(...)` when truncating is intended.
 - **[PARAM-001]** (warning) a function changes a scalar parameter its caller

@@ -1,0 +1,3 @@
+[SCOPE-001]
+has no method 'clear'
+`xs = [];`

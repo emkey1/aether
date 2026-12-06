@@ -1,0 +1,2 @@
+[SYN-001]
+`const UP: Int = 0; const DOWN: Int = 1;`

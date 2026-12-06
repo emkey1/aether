@@ -1,0 +1,6 @@
+// C++'s `printf("%s", s.c_str())` (a model tester's C++ series, walked
+// ahead of round 630).
+fn main() -> Void {
+    let word: Text = "HELLO";
+    fx { printf("%s\n", word.c_str()); }
+}

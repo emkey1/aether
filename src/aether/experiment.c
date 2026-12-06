@@ -735,6 +735,7 @@ typedef struct {
     const char *name;
     int record; /* 0 while a loop iterates to its fixpoint */
     int deadLine;
+    int anyStore; /* LOOP-002: any assignment counts, not only a self-update */
 } PcLive;
 
 static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int headLive) {
@@ -755,7 +756,7 @@ static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int he
         case AST_ASSIGN:
             if (sameName(varName(n->left), L->name)) {
                 int self = pcIsSelfUpdate(n, L->name);
-                if (self && !after && L->record) {
+                if ((self || L->anyStore) && !after && L->record) {
                     int line = nodeLineOf(n);
                     if (!L->deadLine || line < L->deadLine) L->deadLine = line;
                 }
@@ -763,6 +764,14 @@ static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int he
             }
             return after || pcReads(n, L->name);
         case AST_IF:
+            /* LOOP-002 walks both branches whatever the test reads: in `loop
+             * x in xs { if x > 4 { x = 0; } }` the test read `x`, and the
+             * store went unseen. PARAM-001 keeps its measured walk (D77). */
+            if (L->anyStore) {
+                int t = pcLiveBefore(L, n->right, after, exitLive, headLive);
+                int e = n->extra ? pcLiveBefore(L, n->extra, after, exitLive, headLive) : after;
+                return pcReads(n->left, L->name) || t || e;
+            }
             return pcReads(n->left, L->name) || pcLiveBefore(L, n->right, after, exitLive, headLive) ||
                    (n->extra ? pcLiveBefore(L, n->extra, after, exitLive, headLive) : after);
         case AST_WHILE: {
@@ -782,6 +791,18 @@ static int pcLiveBefore(PcLive *L, const AST *n, int after, int exitLive, int he
              * by-reference argument (a nested fn's capture) counts as a read. */
             return after || pcReads(n, L->name);
     }
+}
+
+/* LOOP-002: `loop c in word { c = upper(c); }`, C++'s `for (auto& c : word)
+ * c = toupper(c);`, compiled and left `word` as it was: the loop variable is a
+ * copy of the element, bound afresh at each pass (a model tester's C++
+ * series, walked ahead of round 630). The line of the first assignment to
+ * `name` in `body` whose value is never read again in the pass; 0: none. */
+int aetherForeachDeadStoreLine(const AST *body, const char *name) {
+    if (!body || !name) return 0;
+    PcLive L = {name, 1, 0, 1};
+    (void)pcLiveBefore(&L, body, 0, 0, 0);
+    return L.deadLine;
 }
 
 static void pcIndexFns(PcIndex *x, const AST *n, const char *path, const char *module) {

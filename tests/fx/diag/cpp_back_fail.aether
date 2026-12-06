@@ -1,0 +1,7 @@
+// C++'s `nums.back()` (a model tester's C++ series, walked ahead of round
+// 630).
+fn main() -> Void {
+    let nums: Int[] = [5, 3, 8];
+    let b = nums.back();
+    fx { println(b); }
+}

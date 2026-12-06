@@ -1,0 +1,6 @@
+// C++'s `enum class Dir { Up, Down };` (a model tester's C++ series, walked
+// ahead of round 630).
+enum class Dir { Up, Down };
+fn main() -> Void {
+    fx { println("x"); }
+}

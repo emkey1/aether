@@ -1,0 +1,15 @@
+// A field named bare in a method's loop, `loop x in cells[r]` (C++ and
+// Java): "cannot infer the type of the collection" (a model tester's C++
+// series, walked ahead of round 630).
+type Grid {
+    cells: Int[][];
+    fn rowSum(r: Int) -> Int {
+        let s: Int = 0;
+        loop x in cells[r] { s += x; }
+        ret s;
+    }
+}
+fn main() -> Void {
+    let g = new Grid { cells: [[1, 2]] };
+    fx { println(g.rowSum(0)); }
+}

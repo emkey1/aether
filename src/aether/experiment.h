@@ -91,6 +91,8 @@ void aetherRunExperiments(AST *root);
 void aetherValidateArrayParamWrites(AST *root);
 /* PARAM-001 (D77): warns on a scalar parameter used as a cursor the caller expects to advance. */
 void aetherValidateParamCursor(AST *root);
+/* LOOP-002: the first assignment to a `loop x in xs` variable that is never read again; 0: none. */
+int aetherForeachDeadStoreLine(const AST *body, const char *name);
 
 /* The arms that must act before rea's semantic pass (arrays=ref moves rvalue
  * arguments of by-reference parameters into temporaries). */

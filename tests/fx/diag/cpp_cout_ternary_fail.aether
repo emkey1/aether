@@ -1,0 +1,6 @@
+// C++'s `(c ? a : b)` in a `cout` line becomes an if-expression (a C++
+// walk, 2026-12-06).
+fn main() -> Void {
+    let k: Int = 12;
+    cout << (k > 10 ? "big" : "small") << endl;
+}

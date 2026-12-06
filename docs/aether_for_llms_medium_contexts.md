@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-05-2*
+*Guide version: 2026-12-06-1*
 
 Everything needed to write correct Aether in one shot.
 
@@ -992,6 +992,8 @@ The compiler prints a stable code in brackets; apply its fix.
   returned array or map dropped → `xs = f(xs)`.
 - **[LOOP-001]** a `loop x in xs` body changes `xs` → walk a worklist by index,
   `loop i < len(xs)`, or loop over a copy.
+- **[LOOP-002]** (warning) `loop x in xs` assigns `x` and never reads it → `x`
+  is a copy: write `xs[i] = ...;` in `loop i in 0..length(xs)`.
 - **[NARROW-001]** (warning) a Real value stored in an `Int` target → the
   fraction is discarded. Use a `Real` target, or `int(...)` if you meant it.
 - **[PARAM-001]** (warning) a helper advances a parameter the caller expects to

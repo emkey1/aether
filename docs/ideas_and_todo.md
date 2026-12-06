@@ -8545,6 +8545,30 @@ On the dev build 2026-12-06-5 (0d9fe59). Line 1's `#include <string>` taken out,
 
 On the dev build 2026-12-06-5 (0d9fe59). Line 1's `#include <map>` mended into `use "map";`, as the build's hint said, and nothing else. The pasted answer is the build's: `#include <sstream>` on line 2 is told "imports are written `use "module_name";`." again. On the work build for 2026-12-06-6 the same file is told to leave out lines 2 to 5, the `#include` lines and the `using namespace` line; with them gone, the next answer is the record hint for line 3's `struct Stats { ... Stats(): low(0), ... {} };`.
 
+## The same tester's six hundred and thirtieth round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd), switched to before the round. The round 629 file run again as it stood. The pasted answer is the build's: line 2's `#include <sstream>` is told to leave out lines 2 to 5, the `#include` lines and the `using namespace` line, as one run. Line 1's `use "map";`, written from 2026-12-06-5's hint, is not named in it; once lines 2 to 5 are gone, the next answer is the record hint for line 3's `struct`, and the `use` would be a warning (IMP-001) once the program compiles.
+
+## The same tester's six hundred and thirty-first round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd). Lines 2 to 5 left out, as the hint said, and nothing else; line 1's `use "map";` stays. The pasted answer is the build's: line 3's `struct Stats { int low; ...; Stats(): low(0), ... {} };` is told the record with its defaults, `type Stats { low: Int = 0; high: Int = 0; sum: Int = 0; n: Int = 0; }`, and `new Stats { }`.
+
+## The same tester's six hundred and thirty-second round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd). Line 3's `struct` mended into the record the hint gave, `type Stats { low: Int = 0; ...; };`, and nothing else. **The pasted answer is not the build's:** its error line is the build's ("'int' is not Aether syntax." for line 5's `int main() {`), but its hint, "declare functions with `fn`; this one is `fn main() -> Void { ... }`.", is the one the build gives after `def`, `func`, `function` or `fun`; for `int main() {`, `int main(void) {` and `int main() -> Void {` the tool's binary in its sandbox gives "`main` is `fn main() -> Void { ... }`, with no parameters: `args()` gives the command-line arguments, inside `fx`.". The twenty-fourth pasted answer in seventy rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632). The `;` kept after the record's `}` (C++'s `};`) is told later, once the rest of the file parses, as ENTRY-001: it counts as a top-level statement, so `main` would not run.
+
+## The same tester's six hundred and thirty-third round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd). Line 5's `int main() {` mended into `fn main() -> Void {`, as the build's hint said, and nothing else. The pasted answer is the build's: line 6's `vector<string> lines = {...};` is told `let lines: Text[] = ["york,10", ...];`. A walk of the rest of the file on the work build for 2026-12-06-7, one hint at a time, ends in a program that prints what the C++ prints; its last step is ENTRY-001 for the `;` kept after the record's `}`.
+
+## The same tester's six hundred and thirty-fourth round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd). Line 6's `vector<string> lines = {...};` mended into the `let lines: Text[] = [...];` the hint gave, and nothing else. **The pasted answer is not the build's, in part:** its error line is the build's, for line 7's `map<string, vector<int>> temps;`, but its hint stops at `let temps: Map[Text, Int[]] = {};`; the tool's binary in its sandbox adds ", empty to start". The twenty-fifth pasted answer in seventy-one rounds that the build did not give, in whole or in part (560, 564, 566, 569, 570, 574, 575, 578, 579, 580, 584, 585, 586, 598, 600, 605, 608, 611, 614, 619, 621, 623, 628, 632, 634).
+
+## The same tester's six hundred and thirty-fifth round — 2026-12-06
+
+On the dev build 2026-12-06-6 (43230fd). Line 7's `map<string, vector<int>> temps;` mended into the `let temps: Map[Text, Int[]] = {};` the hint gave, and nothing else. The pasted answer is the build's, word for word: line 8's `int skipped = 0;` is told `let skipped: Int = 0;`.
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

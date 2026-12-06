@@ -1,0 +1,8 @@
+// C++'s `Dir d = Dir::Down;`, an `enum class` case: told `let d: Dir =
+// Dir::Down;` (a C++ walk ahead of round 630).
+const UP: Int = 0;
+const DOWN: Int = 1;
+fn main() -> Void {
+    Dir d = Dir::Down;
+    fx { println(d); }
+}

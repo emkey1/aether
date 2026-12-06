@@ -1,0 +1,6 @@
+// A cast inside a `cout` line is told as Aether's call (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let r: Real = 7.9;
+    cout << static_cast<int>(r) << endl;
+}

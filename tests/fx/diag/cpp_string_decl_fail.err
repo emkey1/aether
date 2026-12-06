@@ -1,0 +1,3 @@
+[SYN-001]
+`let word: Text = "";`, empty to start
+!new Text

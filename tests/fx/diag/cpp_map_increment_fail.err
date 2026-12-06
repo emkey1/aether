@@ -1,0 +1,2 @@
+[SYN-001]
+`seen[word] = get(seen, word, 0) + 1;`: a new key starts at 0

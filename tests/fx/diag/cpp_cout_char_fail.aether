@@ -1,0 +1,6 @@
+// C's ctype calls and character arithmetic in a `cout` line, told with
+// Aether's names (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let c: Text = "d";
+    cout << (c - 'a') << " " << isdigit(c) << " " << toupper(c) << endl;
+}

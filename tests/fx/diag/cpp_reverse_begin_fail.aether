@@ -1,0 +1,7 @@
+// C++'s `reverse(nums.begin(), nums.end())` (a model tester's C++ series,
+// walked ahead of round 630).
+fn main() -> Void {
+    let nums: Int[] = [5, 3, 8];
+    reverse(nums.begin(), nums.end());
+    fx { println(nums[0]); }
+}

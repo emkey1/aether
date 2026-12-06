@@ -1,0 +1,3 @@
+[SCOPE-001]
+identifier 'string' not in scope
+`repeat("c", n)`

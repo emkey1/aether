@@ -1,0 +1,8 @@
+// C++'s `seen[word]++` on a map: a new key starts at 0 there, and `seen[word]
+// += 1;` stops the program on one (a C++ walk ahead of round 630).
+fn main() -> Void {
+    let seen: Map[Text, Int] = {};
+    let word = "a";
+    seen[word]++;
+    fx { println(seen[word]); }
+}

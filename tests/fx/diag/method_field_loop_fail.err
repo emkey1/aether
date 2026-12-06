@@ -1,0 +1,2 @@
+[TYPE-001]
+`cells` is this record's field: in a method it is `self.cells`

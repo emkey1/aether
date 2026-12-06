@@ -1258,6 +1258,88 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     else if (isCall && strcmp(recvType, "Text") == 0 &&
              (strcmp(method, "hasSuffix") == 0 || strcmp(method, "endsWith") == 0))
         hint = aetherLabeledMethodHint(p, line, method, 1, "ends_with", "s, p", compBuf, sizeof(compBuf));
+    /* C++'s string and vector members (a model tester's C++ series, walked
+     * ahead of round 630): `word.substr(1, 3)` was told `word[a..b]` though
+     * the 3 is a length; `word.find("LL") != string::npos` `index_of(word,
+     * x)` with no word on `npos`; `.c_str()`, `nums.pop_back()`,
+     * `nums.back()`, `.front()` and `.at(0)` only that a `type` declares
+     * methods. */
+    char cppBuf[260];
+    {
+        char written[96], arg[40];
+        bool rv = aetherSourceReceiver(p, line, method, written, sizeof(written)) && strlen(written) < 60;
+        bool isText = strcmp(recvType, "Text") == 0, isList = aetherTypeNameIsArray(recvType);
+        if (rv && isCall && isText && strcmp(method, "substr") == 0) {
+            const char *ls = p->lexer.source;
+            for (int l = 1; ls && l < line && *ls; ls++)
+                if (*ls == '\n') l++;
+            char pat[120];
+            snprintf(pat, sizeof(pat), "%s.substr(", written);
+            const char *q = ls ? strstr(ls, pat) : NULL;
+            const char *nl = ls ? strchr(ls, '\n') : NULL;
+            long a = -1, b = -1;
+            if (q && (!nl || q < nl)) {
+                q += strlen(pat);
+                char *e;
+                a = strtol(q, &e, 10);
+                if (e == q) a = -1;
+                else {
+                    while (*e == ' ') e++;
+                    if (*e == ',') {
+                        char *e2;
+                        b = strtol(e + 1, &e2, 10);
+                        while (*e2 == ' ') e2++;
+                        if (e2 == e + 1 || *e2 != ')') b = -1;
+                    } else if (*e != ')') a = -1;
+                }
+            }
+            if (a >= 0 && b >= 0)
+                snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[%ld..%ld]`: C++'s second argument is a length, "
+                         "and a slice ends before its second number", written, a, a + b);
+            else if (a >= 0 && b < 0)
+                snprintf(cppBuf, sizeof(cppBuf), "take a slice to the end, `%s[%ld..length(%s)]`", written, a, written);
+            else
+                snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[a..a + n]` for C++'s `substr(a, n)`: a slice ends "
+                         "before its second number", written);
+            hint = cppBuf;
+        } else if (rv && isCall && isText && strcmp(method, "find") == 0 && aetherSourceLineHas(p, line, "npos")) {
+            char ib[200];
+            aetherLabeledMethodHint(p, line, method, 1, "index_of", "s, x", ib, sizeof(ib));
+            /* the argument as `index_of(word, "LL")` wrote it */
+            char pre[120], what[60] = "x";
+            snprintf(pre, sizeof(pre), "index_of(%s, ", written);
+            const char *wa = strstr(ib, pre);
+            const char *we = wa ? strstr(wa, ")`") : NULL;
+            if (wa && we && we - (wa + strlen(pre)) > 0 && we - (wa + strlen(pre)) < (long)sizeof(what))
+                snprintf(what, sizeof(what), "%.*s", (int)(we - (wa + strlen(pre))), wa + strlen(pre));
+            snprintf(cppBuf, sizeof(cppBuf), "%s: -1 when absent, where C++ gives `string::npos`; for a yes or no, "
+                     "`contains(%s, %s)`", ib, written, what);
+            hint = cppBuf;
+        } else if (rv && isCall && isText && (strcmp(method, "c_str") == 0 || strcmp(method, "data") == 0)) {
+            snprintf(cppBuf, sizeof(cppBuf), "drop `.%s()`: a Text is passed as it is, `%s`", method, written);
+            hint = cppBuf;
+        } else if (rv && isCall && isList && strcmp(method, "pop_back") == 0) {
+            snprintf(cppBuf, sizeof(cppBuf), "drop the last element with a slice, `%s = %s[0..length(%s) - 1];`",
+                     written, written, written);
+            hint = cppBuf;
+        } else if (rv && isCall && (isList || isText) && strcmp(method, "back") == 0) {
+            snprintf(cppBuf, sizeof(cppBuf), "write `%s[length(%s) - 1]`", written, written);
+            hint = cppBuf;
+        } else if (rv && isCall && (isList || isText) && strcmp(method, "front") == 0) {
+            snprintf(cppBuf, sizeof(cppBuf), "write `%s[0]`", written);
+            hint = cppBuf;
+        } else if (rv && isCall && strcmp(method, "clear") == 0 &&
+                   (isList || isText || aetherTypeNameIsMap(recvType))) {
+            /* `word.clear();`, `xs.clear();`, `m.clear();` */
+            snprintf(cppBuf, sizeof(cppBuf), "write `%s = %s;`", written,
+                     isText ? "\"\"" : isList ? "[]" : "{}");
+            hint = cppBuf;
+        } else if (rv && isCall && (isList || isText) && strcmp(method, "at") == 0 &&
+                   aetherSourceCallArg(p, line, method, arg, sizeof(arg))) {
+            snprintf(cppBuf, sizeof(cppBuf), "write `%s[%s]`", written, arg);
+            hint = cppBuf;
+        }
+    }
     /* Swift's and Python's `xs.sort()` as a statement sorts in place; the
      * hint `sorted(xs)` alone threw the result away (a model tester's Swift
      * series, walked ahead of round 611). */
@@ -1714,6 +1796,111 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                          call ? "()" : "");
                 hint = kpBuf;
             }
+        }
+    }
+    /* C++'s algorithms over `xs.begin(), xs.end()`: `sort(...)` with or
+     * without a comparator, `reverse`, `count`, `find`, `accumulate`,
+     * `min_element`, `max_element`; "has no method 'begin'" with "call a
+     * function" (a model tester's C++ series, walked ahead of round 629). */
+    char beBuf[320];
+    if (aetherTypeNameIsArray(recvType) && (strcmp(method, "begin") == 0 || strcmp(method, "end") == 0)) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        const char *b = s ? strstr(s, ".begin()") : NULL;
+        if (b && (!nl || b < nl)) {
+            const char *x1 = b, *x0 = b;
+            while (x0 > s && (isalnum((unsigned char)x0[-1]) || x0[-1] == '_' || x0[-1] == '.')) x0--;
+            const char *op = x0;
+            while (op > s && op[-1] == ' ') op--;
+            const char *f1 = op > s && op[-1] == '(' ? op - 1 : NULL;
+            const char *f0 = f1;
+            while (f0 && f0 > s && (isalnum((unsigned char)f0[-1]) || f0[-1] == '_')) f0--;
+            int fl = f1 ? (int)(f1 - f0) : 0, xl = (int)(x1 - x0);
+            /* the third argument, after `xs.end()` */
+            const char *e = x1 + 8;
+            while (*e == ' ' || *e == ',') e++;
+            char endPat[64];
+            snprintf(endPat, sizeof(endPat), "%.*s.end()", xl, x0);
+            const char *third = NULL;
+            if (strncmp(e, endPat, strlen(endPat)) == 0) {
+                third = e + strlen(endPat);
+                while (*third == ' ') third++;
+                if (*third == ',') { third++; while (*third == ' ') third++; } else third = NULL;
+            }
+#define AE_F(w) (fl == (int)strlen(w) && strncmp(f0, w, (size_t)fl) == 0)
+            if (xl > 0 && xl < 40 && fl > 0) {
+                if (AE_F("sort") && third && *third == '[') {
+                    /* `[](const auto& a, const auto& b) { return a.second > b.second; }` */
+                    const char *r = strstr(third, "return ");
+                    const char *rn = r ? strchr(r, '\n') : NULL;
+                    char field[40] = "";
+                    bool desc = false;
+                    if (r && (!nl || r < nl) && (!rn || rn == nl)) {
+                        const char *q = r + 7;
+                        while (*q == ' ') q++;
+                        if (isalpha((unsigned char)*q) && q[1] == '.') {
+                            const char *g0 = q + 2, *g1 = g0;
+                            while (isalnum((unsigned char)*g1) || *g1 == '_') g1++;
+                            const char *c = g1;
+                            while (*c == ' ') c++;
+                            if ((*c == '>' || *c == '<') && c[1] != '=' && g1 - g0 < 30) {
+                                desc = *c == '>';
+                                snprintf(field, sizeof(field), "%.*s", (int)(g1 - g0), g0);
+                            }
+                        }
+                    }
+                    /* `.second` and `.first` of a pair turned record */
+                    size_t rl = strlen(recvType);
+                    if (field[0] && rl > 2 && p->fieldTypes) {
+                        char key[128];
+                        snprintf(key, sizeof(key), "%.*s.%s", (int)(rl - 2), recvType, field);
+                        if (!bindingTableGet(p->fieldTypes, key, strlen(key))) {
+                            const char *alt = strcmp(field, "second") == 0 ? "value" : strcmp(field, "first") == 0 ? "key" : NULL;
+                            snprintf(key, sizeof(key), "%.*s.%s", (int)(rl - 2), recvType, alt ? alt : "");
+                            if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(field, sizeof(field), "%s", alt);
+                        }
+                    }
+                    if (field[0]) {
+                        snprintf(beBuf, sizeof(beBuf), "there are no lambdas: a list of records sorts by a field, `%.*s "
+                                 "= %s(%.*s, \"%s\");`, %s", xl, x0, desc ? "sorted_by_desc" : "sorted_by", xl, x0, field,
+                                 desc ? "the largest first" : "the smallest first");
+                        hint = beBuf;
+                    }
+                } else if (AE_F("sort") && !third) {
+                    snprintf(beBuf, sizeof(beBuf), "write `%.*s = sorted(%.*s);` (`sorted_desc` for the largest first)",
+                             xl, x0, xl, x0);
+                    hint = beBuf;
+                } else if (AE_F("reverse") && !third) {
+                    snprintf(beBuf, sizeof(beBuf), "write `%.*s = reversed(%.*s);`", xl, x0, xl, x0);
+                    hint = beBuf;
+                } else if (AE_F("count") && third) {
+                    const char *t1 = third;
+                    while (*t1 && *t1 != ')' && *t1 != '\n') t1++;
+                    if (t1 - third > 0 && t1 - third < 40) {
+                        snprintf(beBuf, sizeof(beBuf), "count in a loop, `let n = 0; loop x in %.*s { if x == %.*s { "
+                                 "n += 1; } }`", xl, x0, (int)(t1 - third), third);
+                        hint = beBuf;
+                    }
+                } else if (AE_F("find") && third) {
+                    const char *t1 = third;
+                    while (*t1 && *t1 != ')' && *t1 != '\n') t1++;
+                    if (t1 - third > 0 && t1 - third < 40) {
+                        snprintf(beBuf, sizeof(beBuf), "write `index_of(%.*s, %.*s)`, -1 when it is not there", xl, x0,
+                                 (int)(t1 - third), third);
+                        hint = beBuf;
+                    }
+                } else if (AE_F("accumulate")) {
+                    snprintf(beBuf, sizeof(beBuf), "write `sum(%.*s)`", xl, x0);
+                    hint = beBuf;
+                } else if (AE_F("min_element") || AE_F("max_element")) {
+                    snprintf(beBuf, sizeof(beBuf), "write `%s(%.*s)`, which stops the program on an empty list",
+                             AE_F("min_element") ? "min_of" : "max_of", xl, x0);
+                    hint = beBuf;
+                }
+            }
+#undef AE_F
         }
     }
     /* Swift's `counts.values.reduce(0, +)` (and `.values.sum()`): was told

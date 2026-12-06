@@ -1,0 +1,7 @@
+// `new Grid { cells: ... }` copied from a hint as it stands: "expected an
+// expression, found '..'" (a C++ walk ahead of round 630).
+type Grid { cells: Int[]; }
+fn main() -> Void {
+    let g = new Grid { cells: ... };
+    fx { println(length(g.cells)); }
+}

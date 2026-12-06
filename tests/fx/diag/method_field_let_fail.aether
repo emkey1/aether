@@ -1,0 +1,14 @@
+// A field named bare in a method, `let q = items[name];` (C++ and Java):
+// "cannot infer the type" (a model tester's C++ series, walked ahead of
+// round 628).
+type Inventory {
+    items: Map[Text, Int];
+    fn get1(name: Text) -> Int {
+        let q = items[name];
+        ret q;
+    }
+}
+fn main() -> Void {
+    let inv = new Inventory { items: {"a": 1} };
+    fx { println(inv.get1("a")); }
+}

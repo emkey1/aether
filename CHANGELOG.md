@@ -15,6 +15,53 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-7
+
+The front end, on `1.11-dev`; not a release. A new warning, LOOP-002, and messages from walks of two more C++ programs
+ahead of a model tester's C++ series (rounds 629 to 632). Three hints wrote code that would not compile and one code
+that stops on a new map key; one long hint never fired.
+
+- **LOOP-002** (warning): a `loop x in xs` body that assigns `x` and never reads it again (`loop c in word { c =
+  upper(c); }`) changes nothing in `xs`: `x` is a copy of each element. The message says so and gives the loop over the
+  positions, `xs[i] = ...`, or for a Text a new text assigned after the loop. A store under an `if` whose test reads `x`
+  counts. A warning only (D75): the program runs as before.
+- `const int N = 4;` ("const declaration requires '= value'") and `constexpr int N = 4;` are told `const N: Int = 4;`;
+  `size_t`, `int64_t`, `int32_t`, `uint64_t` and `uint32_t` are told `Int`, so `for (size_t i = 0; i < rows.size();
+  i++)` is told `loop i in 0..length(rows)`.
+- `enum class Dir { Up, Down };` was told to use `const` values; it is told `const UP: Int = 0; const DOWN: Int = 1;`,
+  `Dir d = Dir::Down;` is told `let d: Int = DOWN;`, and `case Dir::Up:` in a `switch` is told `UP`.
+- A `class` whose constructor builds a field from its argument (`Grid(int n) : cells(n, vector<int>(n, 0)) {}`) was told
+  a default made of the constructor's code; a field with no literal default is told `new Grid { cells: ... }`. A map
+  field is told `items: Map[Text, Int]` and `new Inventory { items: {} }`; a `string` or `vector` field with no
+  initializer starts empty, as in C++, `label: Text = ""` or `xs: Int[] = []`.
+- `...` copied from a hint into the program (`new Grid { cells: ... }`) was "expected an expression, found '..'"; it is
+  told that it marks what to write there.
+- `for (int x : xs) s += x;`, a brace-less body, was told the counting loop `loop x in 0..n`; it is told `loop x in xs {
+  s += x; }`.
+- `vector<pair<string, int>> rows(m.begin(), m.end());` was told that comparisons do not chain (PREC-001): its hint
+  never fired. It is told `type Entry { key: Text; value: Int; }` and the loop over `sorted(keys(m))` that fills it.
+- `Inventory inv;` was told `let inv: Inventory = ...;`; it is told `let inv = new Inventory { ... };`, the fields with
+  no default given there.
+- In a method, a field read without `self.` (`let q = items[name];`, `loop x in cells`) is told `self.items`; `for
+  (auto& [name, q] : items)` there was "expected loop variable name" and is told the loop over
+  `sorted(keys(self.items))`.
+- `seen[word]++` on a map was told `seen[word] += 1;`, which stops on a new key; it is told `seen[word] = get(seen,
+  word, 0) + 1;`. The stop on `m["a"] += 2` names the key as written, `get(m, "a", 0) + 2`. `auto it = seen.find("z");`
+  was told `let it = seen.find("z");`; it is told `has(seen, "z")`, with `it->second` as `seen["z"]`.
+- `do { ... } while (k < 10);` had the list of loop shapes; it is told `loop { ...; if k >= 10 { break; } }`.
+- `static_cast<int>(r)` was told that comparisons do not chain (PREC-001); it is told `int(r)`, in a `cout` line too. A
+  `cout` line's hint copied C's calls; `(c ? a : b)` is told `if c { a } else { b }`, `isdigit(c)` and the other C
+  character tests `is_digit(c)` and the rest, `toupper(c)` `upper(c)`, and `c - 'a'` `ord(c) - ord("a")`.
+- `string(n, '*')` is told `repeat("*", n)`.
+- The `begin()`/`end()` algorithms: `sort` with a comparison is told `sorted_by(xs, "field")` (or `sorted_by_desc`),
+  with `.first` and `.second` read as the record's `key` and `value`; plain `sort` `xs = sorted(xs);`; `reverse`
+  `reversed`; `count` the counting loop; `find` `index_of`; `accumulate` `sum`.
+- Text and list members: `word.substr(1, 3)` is told `word[1..4]` (C++'s second argument is a length); `word.find("LL")
+  != string::npos` `index_of` or `contains`; `.c_str()` and `.data()` to leave out; `pop_back()` a slice; `back()`,
+  `front()` and `at(i)` an index; `clear()` `= ""`, `= []` or `= {}`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-6`.
+
 ## 2026-12-06-6
 
 The front end, on `1.11-dev`; not a release. Messages from walks ahead of a model tester's Swift series (a seventh and

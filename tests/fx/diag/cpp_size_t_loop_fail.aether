@@ -1,0 +1,8 @@
+// C++'s `for (size_t i = 0; i < rows.size(); i++)` was "expected loop
+// variable name" (a model tester's C++ series, walked ahead of round 630).
+fn main() -> Void {
+    let rows: Int[] = [5, 3];
+    for (size_t i = 0; i < rows.size(); i++) {
+        fx { println(rows[i]); }
+    }
+}

@@ -1,0 +1,7 @@
+// C++'s `vector<pair<string, int>> rows(m.begin(), m.end());` (a model
+// tester's C++ series, walked ahead of round 628).
+fn main() -> Void {
+    let m: Map[Text, Int] = {"pen": 7};
+    vector<pair<string, int>> rows(m.begin(), m.end());
+    fx { println(length(rows)); }
+}

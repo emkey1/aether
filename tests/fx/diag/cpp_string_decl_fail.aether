@@ -1,0 +1,6 @@
+// C++'s `string word;` starts empty; the record hint for `Inventory inv;`
+// must not take it for a record (a C++ walk ahead of round 630).
+fn main() -> Void {
+    string word;
+    fx { println(word); }
+}

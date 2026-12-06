@@ -1,0 +1,6 @@
+// C++'s `word.find("LL") != string::npos` (a model tester's C++ series,
+// walked ahead of round 630).
+fn main() -> Void {
+    let word: Text = "HELLO";
+    if word.find("LL") != string::npos { fx { println("found"); } }
+}

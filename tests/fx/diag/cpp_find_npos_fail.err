@@ -1,0 +1,3 @@
+[SCOPE-001]
+`index_of(word, "LL")`: -1 when absent, where C++ gives `string::npos`
+`contains(word, "LL")`

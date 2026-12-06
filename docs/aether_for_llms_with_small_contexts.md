@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-12-05-2*
+*Guide version: 2026-12-06-1*
 
 ## Highest-Value Rules
 
@@ -738,6 +738,8 @@ fix:
   `let (v, next) = f(s, pos); pos = next;`.
 - **[LOOP-001]** a `loop x in xs` body changes `xs` → walk a worklist by index,
   `loop i < len(xs)`, or loop over a copy.
+- **[LOOP-002]** (warning) `loop x in xs` assigns `x` and never reads it → `x`
+  is a copy: write `xs[i] = ...;` in `loop i in 0..length(xs)`.
 - **[ARR-002]** a one-dimensional array indexed twice (`let dp: Int[] = [];`
   then `dp[i][j]`) → nested arrays are real: declare `Int[][]` and build each row
   as its own `Int[]`, or index once with `dp[r * width + c]`.

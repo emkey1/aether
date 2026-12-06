@@ -1,0 +1,15 @@
+// C++17's `for (auto& [name, q] : items)` in a method, `items` a field:
+// over its keys, sorted, through `self` (a model tester's C++ series,
+// walked ahead of round 628).
+type Inventory {
+    items: Map[Text, Int];
+    fn total() -> Int {
+        let t: Int = 0;
+        for (auto& [name, q] : items) t += q;
+        ret t;
+    }
+}
+fn main() -> Void {
+    let inv = new Inventory { items: {} };
+    fx { println(inv.total()); }
+}

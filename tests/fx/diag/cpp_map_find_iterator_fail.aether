@@ -1,0 +1,8 @@
+// C++'s `auto it = seen.find("z"); if (it == seen.end())` on a map: told
+// `let it = seen.find("z");`, the C++ call kept (a C++ walk ahead of round
+// 630).
+fn main() -> Void {
+    let seen: Map[Text, Int] = {};
+    auto it = seen.find("z");
+    fx { println(length(seen)); }
+}

@@ -1,0 +1,3 @@
+// C++'s `string(n, '*')` builds a repeat (a C++ walk, 2026-12-06).
+fn stars(k: Int) -> Text { ret string(k, '*'); }
+fn main() -> Void { fx { println(stars(3)); } }

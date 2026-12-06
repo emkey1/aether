@@ -405,9 +405,10 @@ static const AetherNameHint kAetherNameHints[] = {
     { "to_upper", "did you mean 'upper(s)'?" },
     /* C#'s `string.Format(...)`, `string.Join(...)`, `int.Parse(t)` and
      * `double.Parse(t)` (a model tester's Java series, checked ahead of round
-     * 511): `int` had no hint. */
+     * 511): `int` had no hint. C++'s `string(n, '*')` names the repeat
+     * (a C++ walk, 2026-12-06). */
     { "string", "to make a Text, write `int_to_text(n)`, `format_float(x, 2)` for a Real with two decimals, "
-                "`join(xs, sep)`, or join with `+`: `\"\" + x`." },
+                "`join(xs, sep)`, or join with `+`: `\"\" + x`; C++'s `string(n, 'c')` is `repeat(\"c\", n)`." },
     { "int", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
     { "long", "convert with builtins: `parse_int(t)` (or `try_parse_int(t)` to check it) and `int_to_text(n)`." },
     { "double", "convert with builtins: `parse_float(t)` (or `try_parse_real(t)` to check it) and `format_float(x, 2)`." },

@@ -1,0 +1,14 @@
+// A C++ class whose constructor fills a field from its argument,
+// `cells(n, vector<int>(n, 0))`: the hint gave it as the default `= n,
+// vector<int>(n, 0;` (a model tester's C++ series, walked ahead of round
+// 630).
+class Grid {
+private:
+    vector<vector<int>> cells;
+public:
+    Grid(int n) : cells(n, vector<int>(n, 0)) {}
+    void set(int r, int c, int v) { cells[r][c] = v; }
+};
+fn main() -> Void {
+    fx { println("x"); }
+}

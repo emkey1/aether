@@ -1,0 +1,7 @@
+// C++'s `Inventory inv;`, a record made by its declaration (a model
+// tester's C++ series, walked ahead of round 628).
+type Inventory { items: Map[Text, Int]; }
+fn main() -> Void {
+    Inventory inv;
+    fx { println(length(inv.items)); }
+}

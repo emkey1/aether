@@ -1,0 +1,2 @@
+[SCOPE-001]
+`nums = nums[0..length(nums) - 1];`

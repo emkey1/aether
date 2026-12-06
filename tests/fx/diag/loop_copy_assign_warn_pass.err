@@ -1,0 +1,4 @@
+[LOOP-002]
+`c` is a copy of each character of `word`
+`x` is a copy of each element of `nums`
+!`y` is a copy

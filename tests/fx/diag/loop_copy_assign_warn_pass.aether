@@ -1,0 +1,13 @@
+// C++'s `for (auto& c : word) c = toupper(c);` written as a loop: `c` is a
+// copy, so the assignment changed nothing in `word` and nothing said so (a
+// model tester's C++ series, walked ahead of round 630). LOOP-002 warns; the
+// program runs as before. A loop variable that is read after it is assigned
+// is not warned.
+fn main() -> Void {
+    let word: Text = "Hello";
+    loop c in word { c = upper(c); }
+    let nums: Int[] = [5, 3, 8];
+    loop x in nums { if x > 4 { x = 0; } }
+    loop y in nums { y = y * 2; fx { println(y); } }
+    fx { println(word, " ", nums[0]); }
+}

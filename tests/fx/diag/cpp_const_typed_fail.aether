@@ -1,0 +1,6 @@
+// C++'s and Java's `const int N = 4;`: "requires '= value'" with no
+// hint (a model tester's C++ series, walked ahead of round 630).
+const int N = 4;
+fn main() -> Void {
+    fx { println(N); }
+}

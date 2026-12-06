@@ -1,0 +1,2 @@
+[SYN-001]
+`loop { ...; if k >= 10 { break; } }`, its test at the end of the body

@@ -1,0 +1,6 @@
+// C++'s `constexpr int N = 4;` (a model tester's C++ series, walked ahead
+// of round 630).
+constexpr int N = 4;
+fn main() -> Void {
+    fx { println(N); }
+}

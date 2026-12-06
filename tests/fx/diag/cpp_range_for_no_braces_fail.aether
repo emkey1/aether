@@ -1,0 +1,9 @@
+// C++'s `for (int x : cells[r]) s += x;`, a body with no braces: told "no
+// `for (start; test; step)` loop" (a model tester's C++ series, walked
+// ahead of round 630).
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let s = 0;
+    for (int x : xs) s += x;
+    fx { println(s); }
+}

@@ -1,0 +1,2 @@
+[SYN-001]
+`if d == UP { ... } else if d == DOWN { ... } else { ... }`

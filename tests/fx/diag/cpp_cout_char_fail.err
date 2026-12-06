@@ -1,0 +1,2 @@
+[SYN-001]
+`println((ord(c) - ord("a")), " ", is_digit(c), " ", upper(c));`

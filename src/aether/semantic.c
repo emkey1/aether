@@ -6460,6 +6460,29 @@ static void feWalkProgram(const AST *n, const AST **fns, int fnCount) {
             feScan(&c, n);
         }
         free(c.indexVars.names);
+        /* LOOP-002: an assignment to the loop variable that is never read
+         * again changes nothing in the collection (see experiment.c). */
+        int dead = !c.reported && site->loopVar && strncmp(site->loopVar, "__aether", 8) != 0
+                       ? aetherForeachDeadStoreLine(n, site->loopVar) : 0;
+        if (dead > 0) {
+            char coll[160] = "";
+            feRender(site->coll, coll, sizeof(coll));
+            const char *x = site->loopVar;
+            bool text = site->collType && strcmp(site->collType, "Text") == 0;
+            char detail[900];
+            if (text)
+                snprintf(detail, sizeof(detail),
+                         "`%s` is a copy of each character of `%s`, made afresh at each pass: this assignment "
+                         "is never read again and changes nothing in `%s`. To change the text, build a new "
+                         "one and assign it after the loop: `let out: Text = \"\"; loop %s in %s { out = out + "
+                         "...; } %s = out;`.", x, coll, coll, x, coll, coll);
+            else
+                snprintf(detail, sizeof(detail),
+                         "`%s` is a copy of each element of `%s`, made afresh at each pass: this assignment "
+                         "is never read again and changes nothing in `%s`. To change the elements, walk the "
+                         "positions: `loop i in 0..length(%s) { %s[i] = ...; }`.", x, coll, coll, coll, coll);
+            aetherSemanticReportCoded("LOOP-002", "loop", dead, detail, 0);
+        }
     }
     feWalkProgram(n->left, fns, fnCount);
     feWalkProgram(n->right, fns, fnCount);

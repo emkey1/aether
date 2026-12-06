@@ -1,0 +1,11 @@
+// C++'s `switch (d) { case Dir::Up: ...; case Dir::Down: ...; }`: the `if`
+// chain over the enum's `const` names (a C++ walk ahead of round 630).
+const UP: Int = 0;
+const DOWN: Int = 1;
+fn main() -> Void {
+    let d: Int = DOWN;
+    switch (d) {
+        case Dir::Up: println("up"); break;
+        case Dir::Down: println("down"); break;
+    }
+}

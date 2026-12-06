@@ -1879,6 +1879,7 @@ The codes you will meet most often:
 | `PREC-001` | `flags & mask != 0`; `0 <= i < n` | `(flags & mask) != 0`; `0 <= i && i < n` |
 | `NARROW-001` (warning) | a `Real` stored in an `Int` | `int(...)` if you mean it |
 | `PARAM-001` (warning) | a changed scalar parameter the caller will not see | return it, or share it |
+| `LOOP-002` (warning) | an assignment to a `loop x in xs` variable that is never read | write `xs[i]` by position |
 
 The full list, with every rule each code covers, is the "Repair rules"
 section of the [full guide](aether_for_llms_and_others.md#repair-rules).

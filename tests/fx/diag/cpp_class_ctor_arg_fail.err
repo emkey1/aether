@@ -1,0 +1,4 @@
+[SYN-001]
+`type Grid { cells: Int[][]; }`
+`new Grid { cells: ... }`
+!vector<int>(n

@@ -1,0 +1,2 @@
+[SYN-001]
+`loop name in sorted(keys(self.items)) { let q = self.items[name]; ... }`, the body in braces

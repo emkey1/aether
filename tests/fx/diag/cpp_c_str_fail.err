@@ -1,0 +1,2 @@
+[SCOPE-001]
+drop `.c_str()`: a Text is passed as it is, `word`

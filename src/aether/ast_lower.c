@@ -3128,9 +3128,28 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
             } else {
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the collection in `loop %s in ...`.", name);
+                /* C++'s and Java's bare field in a method, `loop x in cells[r]`
+                 * or `loop k in keys(items)`: the field is `self.cells` (a
+                 * model tester's C++ series, walked ahead of round 630). */
+                const AST *base = coll;
+                for (int k = 0; base && k < 4 && base->type != AST_VARIABLE; k++)
+                    base = base->type == AST_ARRAY_ACCESS ? base->left
+                         : (base->type == AST_PROCEDURE_CALL && base->child_count == 1) ? base->children[0]
+                         : NULL;
+                const char *bn = base && base->type == AST_VARIABLE && base->token ? base->token->value : NULL;
+                char fieldHint[200] = "";
+                if (bn && strlen(bn) < 40 && p->currentClassName && p->fieldTypes &&
+                    !(p->bindings && bindingTableGet(p->bindings, bn, strlen(bn)))) {
+                    char key[128];
+                    snprintf(key, sizeof(key), "%s.%s", p->currentClassName, bn);
+                    if (bindingTableGet(p->fieldTypes, key, strlen(key)))
+                        snprintf(fieldHint, sizeof(fieldHint),
+                                 "`%s` is this record's field: in a method it is `self.%s`.", bn, bn);
+                }
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration", detail,
-                                     "bind it to a typed `let` first, for example "
-                                     "`let items: Int[] = ...;`, then loop over `items`.");
+                                     fieldHint[0] ? fieldHint
+                                     : "bind it to a typed `let` first, for example "
+                                       "`let items: Int[] = ...;`, then loop over `items`.");
             }
             free(fieldOwner);
         }

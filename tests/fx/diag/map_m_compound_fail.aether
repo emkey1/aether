@@ -1,0 +1,8 @@
+// `m["a"] += 2` on a missing key, the map named `m`: told only `has(m,
+// "a")`, as `m` is also the text of a map the message cannot write out (a
+// C++ walk ahead of round 630).
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    m["a"] += 2;
+    fx { println(m["a"]); }
+}

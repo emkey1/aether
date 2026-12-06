@@ -1,0 +1,2 @@
+[SYN-001]
+`let inv = new Inventory { ... };`, the fields with no default given there

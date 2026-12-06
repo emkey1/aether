@@ -1,0 +1,7 @@
+// C++'s `word.substr(1, 3)`: the 3 is a length, and the hint said
+// `word[a..b]` (a model tester's C++ series, walked ahead of round 630).
+fn main() -> Void {
+    let word: Text = "HELLO";
+    let mid = word.substr(1, 3);
+    fx { println(mid); }
+}

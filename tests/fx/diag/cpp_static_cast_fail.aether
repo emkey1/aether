@@ -1,0 +1,7 @@
+// C++'s `static_cast<int>(r)` read as a comparison chain (a C++ walk,
+// 2026-12-06).
+fn main() -> Void {
+    let r: Real = 7.9;
+    let n: Int = static_cast<int>(r);
+    fx { println(n); }
+}

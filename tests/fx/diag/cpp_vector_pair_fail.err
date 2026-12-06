@@ -1,0 +1,4 @@
+[SYN-001]
+`pair` is not Aether syntax.
+`type Entry { key: Text; value: Int; }`
+`loop k in sorted(keys(m)) { rows = rows + [new Entry { key: k, value: m[k] }]; }`

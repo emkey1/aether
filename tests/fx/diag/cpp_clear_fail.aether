@@ -1,0 +1,6 @@
+// C++'s `xs.clear()` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    xs.clear();
+    fx { println(length(xs)); }
+}
