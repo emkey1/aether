@@ -1,2 +1,2 @@
 :5: [SCOPE-001] Aether method error: Int[] has no method 'slice'.
-hint: take a slice: `ys[a..b]`, from a up to but not including b.
+hint: take a slice, `ys[0..min(2, length(ys))]`: a slice past the end stops the program, where `slice` stops at the end.

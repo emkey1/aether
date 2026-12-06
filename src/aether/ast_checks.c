@@ -1085,6 +1085,41 @@ static bool aetherSourceCallArg(AetherParser *p, int line, const char *method, c
     return false;
 }
 
+/* The two arguments of `recv.method(a, b)` on line `line`, split at the
+ * top-level comma: `a` into `a`, `b` into `b` (each trimmed). False when the
+ * call is not there on one line or an argument is long. */
+static bool aetherSourceTwoArgs(AetherParser *p, int line, const char *recv, const char *method, char *a, size_t an,
+                                char *b, size_t bn) {
+    const char *s = p->lexer.source;
+    if (!s || line < 1 || !recv || !method) return false;
+    for (int l = 1; l < line && *s; s++)
+        if (*s == '\n') l++;
+    char pat[120];
+    snprintf(pat, sizeof(pat), "%s.%s(", recv, method);
+    const char *q = strstr(s, pat);
+    const char *nl = strchr(s, '\n');
+    if (!q || (nl && q > nl)) return false;
+    const char *a0 = q + strlen(pat), *comma = NULL, *e;
+    int depth = 0;
+    for (e = a0; *e && *e != '\n'; e++) {
+        if (*e == '"') { for (e++; *e && *e != '"' && *e != '\n'; e++) if (*e == '\\' && e[1]) e++; if (*e != '"') return false; continue; }
+        if (*e == '(' || *e == '[' || *e == '{') depth++;
+        else if (*e == ']' || *e == '}') depth--;
+        else if (*e == ')') { if (depth == 0) break; depth--; }
+        else if (*e == ',' && depth == 0) { if (comma) return false; comma = e; }
+    }
+    if (*e != ')' || !comma) return false;
+    const char *x0 = a0, *x1 = comma, *y0 = comma + 1, *y1 = e;
+    while (x0 < x1 && *x0 == ' ') x0++;
+    while (x1 > x0 && x1[-1] == ' ') x1--;
+    while (y0 < y1 && *y0 == ' ') y0++;
+    while (y1 > y0 && y1[-1] == ' ') y1--;
+    if (x1 <= x0 || y1 <= y0 || (size_t)(x1 - x0) >= an || (size_t)(y1 - y0) >= bn || y1 - y0 > 100) return false;
+    snprintf(a, an, "%.*s", (int)(x1 - x0), x0);
+    snprintf(b, bn, "%.*s", (int)(y1 - y0), y0);
+    return true;
+}
+
 /* Ruby's block parameters on line `line`, `|line|` or `|w, c|` after `do` or
  * `{`: their names, `b` empty when there is one. */
 static bool aetherBlockParams(AetherParser *p, int line, char *a, size_t an, char *b, size_t bn) {
@@ -1467,6 +1502,57 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             snprintf(cppBuf, sizeof(cppBuf), "drop the first with a slice, `%s = %s[1..];` (a queue's `pop`), or the "
                      "last, `%s = %s[0..length(%s) - 1];` (a stack's); read the element first if you need it", written,
                      written, written, written, written);
+            hint = cppBuf;
+        } else if (rv && isCall && isList && strcmp(method, "slice") == 0 &&
+                   aetherSourceTwoArgs(p, line, written, method, arg, sizeof(arg), cppBuf, sizeof(cppBuf)) &&
+                   strlen(cppBuf) < 40) {
+            /* TypeScript's `entries.slice(0, 3)` stops at the end; a slice
+             * past it stops the program (ARR-003) (a model tester's
+             * TypeScript series, walked ahead of round 696) */
+            char hi[40];
+            snprintf(hi, sizeof(hi), "%s", cppBuf);
+            snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[%s..min(%s, length(%s))]`: a slice past the end "
+                     "stops the program, where `slice` stops at the end", written, arg, hi, written);
+            hint = cppBuf;
+        } else if (rv && isCall && aetherTypeNameIsMap(recvType) &&
+                   (strcmp(method, "set") == 0 || strcmp(method, "put") == 0) &&
+                   aetherSourceTwoArgs(p, line, written, method, arg, sizeof(arg), cppBuf, sizeof(cppBuf))) {
+            /* `revenue.set(o.item, cur + o.qty * o.price);` was told `m[k] = v;`
+             * (a model tester's TypeScript series, walked ahead of round 696) */
+            char val[120];
+            snprintf(val, sizeof(val), "%s", cppBuf);
+            snprintf(cppBuf, sizeof(cppBuf), "write `%s[%s] = %s;` (it inserts or replaces)", written, arg, val);
+            hint = cppBuf;
+        } else if (rv && isCall && aetherTypeNameIsMap(recvType) && strcmp(method, "get") == 0 &&
+                   aetherSourceCallArg(p, line, method, arg, sizeof(arg))) {
+            /* TypeScript's `revenue.get(o.item) ?? 0`: the default as written
+             * (a model tester's TypeScript series, walked ahead of round 696) */
+            const char *ls = p->lexer.source;
+            for (int l = 1; ls && l < line && *ls; ls++)
+                if (*ls == '\n') l++;
+            char pat[120], dflt[40] = "";
+            snprintf(pat, sizeof(pat), "%s.get(", written);
+            const char *q = ls ? strstr(ls, pat) : NULL;
+            const char *nl = ls ? strchr(ls, '\n') : NULL;
+            if (q && (!nl || q < nl)) q = strchr(q + strlen(pat), ')');
+            else q = NULL;
+            if (q) {
+                q++;
+                while (*q == ' ') q++;
+                if (q[0] == '?' && q[1] == '?') {
+                    const char *d0 = q + 2, *d1;
+                    while (*d0 == ' ') d0++;
+                    for (d1 = d0; *d1 && *d1 != ';' && *d1 != '\n' && *d1 != ')' && *d1 != ','; d1++) {}
+                    while (d1 > d0 && d1[-1] == ' ') d1--;
+                    if (d1 > d0 && d1 - d0 < (long)sizeof(dflt)) snprintf(dflt, sizeof(dflt), "%.*s", (int)(d1 - d0), d0);
+                }
+            }
+            if (dflt[0])
+                snprintf(cppBuf, sizeof(cppBuf), "write `get(%s, %s, %s)`: the default comes third, for `?? %s`",
+                         written, arg, dflt, dflt);
+            else
+                snprintf(cppBuf, sizeof(cppBuf), "write `get(%s, %s, default)`, or `%s[%s]` when the key is surely "
+                         "there", written, arg, written, arg);
             hint = cppBuf;
         } else if (rv && isCall && (isList || isText) && strcmp(method, "back") == 0) {
             snprintf(cppBuf, sizeof(cppBuf), "write `%s[length(%s) - 1]`", written, written);

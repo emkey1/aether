@@ -1,0 +1,16 @@
+// TypeScript's object with shorthand fields, `{ item: parts[0], qty, price }`,
+// returned for a record: written out (a model tester's TypeScript series,
+// walked ahead of round 695).
+type Order { item: Text; qty: Int; price: Real; }
+
+fn parseLine(line: Text) -> (Order, Bool) {
+    let parts: Text[] = split(line, " ");
+    let qty: Int = parse_int(parts[1]);
+    let price: Real = parse_float(parts[2]);
+    ret ({ item: parts[0], qty, price }, true);
+}
+
+fn main() -> Void {
+    let (o, ok) = parseLine("pen 3 1.25");
+    fx { println(o.item, " ", ok); }
+}

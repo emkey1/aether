@@ -1,0 +1,2 @@
+:6: [SYN-001]
+hint: a value worked out as the program runs is a `let`: `let parts: Text[] = split(line, " ");`. Lines 8 and 9 are `const`s like it: each is a `let`.

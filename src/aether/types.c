@@ -1935,12 +1935,20 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
         if (aetherNarrowingRealReason(value)) return;
         const char *why = typedRealReason(value, env, 0);
         if (!why) return;
-        char name[96], text[288];
-        aetherNarrowingTargetName(sinkVariableName(site), name, sizeof(name));
+        char name[96], text[480], keep[200] = "";
+        const char *raw = sinkVariableName(site);
+        aetherNarrowingTargetName(raw, name, sizeof(name));
+        /* `let grand = 0;` then `grand += e.n;`: TypeScript's one `number`
+         * made an Int, and the total lost its cents with only "write int(...)"
+         * said (a model tester's TypeScript series, walked ahead of round
+         * 696). An assignment names the Real declaration. */
+        if (site && site->type == AST_ASSIGN && raw && strlen(raw) < 40)
+            snprintf(keep, sizeof(keep), " To keep it, declare it Real where it is made, `let %s: Real = 0.0;` for "
+                     "`let %s = 0;`.", raw, raw);
         snprintf(text, sizeof(text),
                  "%s is Int, but the value assigned is %s; the fractional part is discarded "
-                 "silently. Write int(...) if the truncation is intended.",
-                 name, why);
+                 "silently.%s Write int(...) if the truncation is intended.",
+                 name, why, keep);
         int at = nodeLine(value);
         aetherSemanticReportCoded("NARROW-001", "narrowing", at > 0 ? at : 1, text, 0);
         return;

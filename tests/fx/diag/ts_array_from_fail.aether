@@ -1,0 +1,8 @@
+// TypeScript's `Array.from(m.entries()).sort((a, b) => b[1] - a[1])`: a list
+// of records and `sorted_by_desc` (a model tester's TypeScript series, walked
+// ahead of round 696).
+fn main() -> Void {
+    let revenue: Map[Text, Real] = {"pen": 10.0, "mug": 13.0};
+    let entries = Array.from(revenue);
+    fx { println(length(entries)); }
+}

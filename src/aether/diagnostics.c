@@ -310,6 +310,14 @@ typedef struct {
     "did you mean 'toon_" kind "_value(node)'? A node's own value takes the " \
     "'_value' suffix; a field of an object node is 'toon_get_" kind "(node, key)'."
 
+/* `null` drew "write `nil` for a record that is not set", and a TypeScript
+ * function that returns `null` for none was told on its own line to return
+ * `(T, Bool)`: the caller's `o == nil` then compared a record that is always
+ * set (a model tester's TypeScript series, walked ahead of round 695). The Bool
+ * comes first; `nil` stays for a record variable. */
+#define kAetherNoNull "Aether has no `null`: a function that may have no result returns `(T, Bool)`, and its " \
+                      "caller writes `let (x, ok) = f(...);` and tests `!ok`; a record variable not yet set is " \
+                      "`nil`. Int, Real, Text, Bool and arrays have no empty value."
 static const AetherNameHint kAetherNameHints[] = {
     { "try_toon_parse", "a Text has no checked parse: 'toon_parse(t)' stops the program when the text is not "
                         "JSON; for a file, 'let (doc, ok) = try_toon_parse_file(path);'." },
@@ -480,16 +488,29 @@ static const AetherNameHint kAetherNameHints[] = {
      * so these were a bare SCOPE-001, or a TYPE-001 asking for a type. */
     { "True", "write `true`: the Bool literals are lowercase `true` and `false`." },
     { "False", "write `false`: the Bool literals are lowercase `true` and `false`." },
-    { "None", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
-    { "null", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
-    { "NULL", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
-    { "nullptr", "write `nil` for a record that is not set; Int, Real, Text, Bool and arrays have no empty value." },
+    { "None", kAetherNoNull },
+    { "null", kAetherNoNull },
+    { "NULL", kAetherNoNull },
+    { "nullptr", kAetherNoNull },
     /* TypeScript's and JavaScript's `isNaN(qty)` after `parseInt(...)`: a bare
      * SCOPE-001 (a model tester's TypeScript series, walked ahead of round
      * 693). */
-    { "isNaN", "Aether has no NaN: read the number with `let (n, ok) = try_parse_int(t);` (or `try_parse_float`), "
-               "and `isNaN(n)` is `!ok`." },
-    { "NaN", "Aether has no NaN: read a number with `let (n, ok) = try_parse_float(t);`, and test `!ok`." },
+    { "isNaN", "Aether has no NaN: read the number with `let (n, ok) = try_parse_int(t);` (or `try_parse_real` for a "
+               "Real), and `isNaN(n)` is `!ok`." },
+    { "NaN", "Aether has no NaN: read a number with `let (x, ok) = try_parse_real(t);`, and test `!ok`." },
+    /* TypeScript's `Array.from(revenue.entries()).sort((a, b) => b[1] - a[1])`:
+     * "'from' is not a builtin or a function in this program" (a model
+     * tester's TypeScript series, walked ahead of round 696). */
+    { "from", "Aether has no `Array.from` and no closures: to rank a map's entries, make a record "
+              "`type Entry { key: Text; n: Real; }`, fill a list with `loop k in m { es = es + [new Entry { key: k, "
+              "n: m[k] }]; }`, then `sorted_by_desc(es, \"n\")`." },
+    /* `parseInt(parts[1])` drew "did you mean 'parse_int(...)'?", and the
+     * `isNaN(qty)` two lines on then cost another round to undo it (a model
+     * tester's TypeScript series, walked ahead of round 695). */
+    { "parseInt", "write `parse_int(t)`, which gives 0 for text that is not a number; where the program tests "
+                  "the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`." },
+    { "parseFloat", "write `parse_float(t)`, which gives 0.0 for text that is not a number; where the program "
+                    "tests the text, as `isNaN` does, write `let (x, ok) = try_parse_real(t);` and test `!ok`." },
     /* C++'s `getline(ss, city, ',')` over a `stringstream`, or `getline(cin,
      * line)` (a model tester's C++ series, walked ahead of round 640: a bare
      * SCOPE-001). */

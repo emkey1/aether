@@ -1,0 +1,11 @@
+// TypeScript's `string` and `number` in one record: both reported in one
+// run, where `number` waited for `string` to be mended (a model tester's
+// TypeScript series, walked ahead of round 696).
+type Order {
+  item: string;
+  qty: number;
+}
+fn main() -> Void {
+    let o: Order = new Order { item: "pen", qty: 3.0 };
+    fx { println(o.item); }
+}

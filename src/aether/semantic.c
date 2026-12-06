@@ -7058,6 +7058,21 @@ static int aetherIsCaseVariantOfBuiltinType(const char *name) {
     return 0;
 }
 
+/* Another language's scalar type words, never an Aether type: reported in
+ * the first stage with `string`, not one round later. A TypeScript record's
+ * `item: string; qty: number;` was told `string` four times, and `number`
+ * only once those were mended (a model tester's TypeScript series, walked
+ * ahead of round 696). */
+static int aetherIsForeignScalarTypeWord(const char *name) {
+    static const char *const words[] = {
+        "number", "boolean", "i32", "i64", "u32", "u64", "f32", "f64", "usize", "isize",
+        "float64", "float32", "int64", "int32", "double", "long"
+    };
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+        if (strcmp(name, words[i]) == 0) return 1;
+    return 0;
+}
+
 static void aetherCheckTypeSlot(const AST *node, const char *ctx) {
     int i;
     if (!node) {
@@ -7068,7 +7083,8 @@ static void aetherCheckTypeSlot(const AST *node, const char *ctx) {
             int kind = aetherTypeNameKind(node->token->value);
             if (kind == 2 ||
                 (kind == 0 && (!g_aether_type_check_stubs_only ||
-                               aetherIsCaseVariantOfBuiltinType(node->token->value)))) {
+                               aetherIsCaseVariantOfBuiltinType(node->token->value) ||
+                               aetherIsForeignScalarTypeWord(node->token->value)))) {
                 aetherReportUnknownType(node, ctx);
             }
         }

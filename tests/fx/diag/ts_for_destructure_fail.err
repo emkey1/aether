@@ -1,0 +1,2 @@
+:6: [SYN-001] Aether parser error: expected loop variable name.
+hint: a loop names one element, `loop e in top { ... }`, and reads its parts inside: `e.field` for a record, `e[0]` for a list; a loop header has no `[name, rev]`.

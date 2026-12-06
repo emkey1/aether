@@ -1,0 +1,9 @@
+// TypeScript's `for (const [name, rev] of top)`: a loop header names one
+// element (a model tester's TypeScript series, walked ahead of round 696).
+type Entry { key: Text; n: Real; }
+fn main() -> Void {
+    let top: Entry[] = [new Entry { key: "pen", n: 10.0 }];
+    for (const [name, rev] of top) {
+        fx { println(name, " ", rev); }
+    }
+}

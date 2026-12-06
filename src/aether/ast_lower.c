@@ -3306,12 +3306,57 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
             for (const char *c = p->current.start; *c && *c != '\n' && *c != '{'; c++)
                 if (c[0] == ' ' && c[1] == 'o' && c[2] == 'f' && c[3] == ' ') { ofLoop = true; break; }
         }
+        /* The header as written, `for (const line of lines)`: `loop line in
+         * lines {`; `for (const [name, rev] of top)` destructures, which a
+         * loop header cannot (a model tester's TypeScript series, walked
+         * ahead of round 696). */
+        char ofHint[320] = "";
+        if (ofLoop) {
+            const char *c = p->current.start;
+            if (*c == '(') c++;
+            while (*c == ' ') c++;
+            if (strncmp(c, "const ", 6) == 0) c += 6;
+            else if (strncmp(c, "let ", 4) == 0) c += 4;
+            else if (strncmp(c, "var ", 4) == 0) c += 4;
+            while (*c == ' ') c++;
+            const char *n0 = c, *n1;
+            if (*c == '[') {
+                n1 = strchr(c, ']');
+                n1 = n1 ? n1 + 1 : NULL;
+            } else {
+                for (n1 = c; isalnum((unsigned char)*n1) || *n1 == '_'; n1++) {}
+            }
+            const char *x0 = n1 ? n1 : NULL;
+            while (x0 && *x0 == ' ') x0++;
+            if (x0 && strncmp(x0, "of ", 3) == 0) {
+                x0 += 3;
+                while (*x0 == ' ') x0++;
+                const char *x1 = x0;
+                int depth = 0;
+                for (; *x1 && *x1 != '\n' && *x1 != '{'; x1++) {
+                    if (*x1 == '(' || *x1 == '[') depth++;
+                    else if (*x1 == ']') depth--;
+                    else if (*x1 == ')') { if (depth == 0) break; depth--; }
+                }
+                int nl = (int)(n1 - n0), xl = (int)(x1 - x0);
+                if (*x1 == ')' && nl > 0 && nl < 40 && xl > 0 && xl < 60) {
+                    if (*n0 == '[')
+                        snprintf(ofHint, sizeof(ofHint), "a loop names one element, `loop e in %.*s { ... }`, and reads "
+                                 "its parts inside: `e.field` for a record, `e[0]` for a list; a loop header has no "
+                                 "`%.*s`.", xl, x0, nl, n0);
+                    else
+                        snprintf(ofHint, sizeof(ofHint), "write `loop %.*s in %.*s {`: no parentheses, no `const` or "
+                                 "`let`, and `in` where JavaScript has `of`.", nl, n0, xl, x0);
+                }
+            }
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected loop variable name.",
-                ofLoop ? "a loop over a list is `loop p in ps { ... }`: no parentheses, no `const` or `let`, and `in` "
-                         "where JavaScript has `of`."
-                       : "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range, "
-                         "with a plain name and no parentheses.");
+                ofHint[0] ? ofHint
+                : ofLoop ? "a loop over a list is `loop p in ps { ... }`: no parentheses, no `const` or `let`, and `in` "
+                           "where JavaScript has `of`."
+                         : "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range, "
+                           "with a plain name and no parentheses.");
         p->hadError = true;
         return NULL;
     }

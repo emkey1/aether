@@ -1,0 +1,2 @@
+:6: [SCOPE-001] Aether scope parser error: identifier 'from' not in scope.
+hint: Aether has no `Array.from` and no closures: to rank a map's entries, make a record `type Entry { key: Text; n: Real; }`, fill a list with `loop k in m { es = es + [new Entry { key: k, n: m[k] }]; }`, then `sorted_by_desc(es, "n")`.

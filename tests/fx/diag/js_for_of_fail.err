@@ -1,1 +1,1 @@
-a loop over a list is `loop p in ps { ... }`
+write `loop p in ps {`: no parentheses, no `const` or `let`

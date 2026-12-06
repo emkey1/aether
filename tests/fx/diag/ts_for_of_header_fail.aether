@@ -1,0 +1,8 @@
+// TypeScript's `for (const line of lines)`: the header in Aether's words (a
+// model tester's TypeScript series, walked ahead of round 696).
+fn main() -> Void {
+    let lines: Text[] = ["a", "b"];
+    for (const line of lines) {
+        fx { println(line); }
+    }
+}

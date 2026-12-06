@@ -1,0 +1,12 @@
+// `let grand = 0;` then `grand += e.n;` with a Real field: TypeScript's one
+// `number` made an Int, and the warning names the Real declaration (a model
+// tester's TypeScript series, walked ahead of round 696).
+type Entry { key: Text; n: Real; }
+fn main() -> Void {
+    let es: Entry[] = [new Entry { key: "a", n: 1.25 }, new Entry { key: "b", n: 2.5 }];
+    let grand = 0;
+    loop e in es {
+        grand += e.n;
+    }
+    fx { println(grand); }
+}

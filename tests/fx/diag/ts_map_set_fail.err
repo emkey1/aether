@@ -1,0 +1,2 @@
+:6: [SCOPE-001] Aether method error: Map[Text, Real] has no method 'set'.
+hint: write `revenue["pen"] = get(revenue, "pen", 0.0) + qty * 1.25;` (it inserts or replaces).

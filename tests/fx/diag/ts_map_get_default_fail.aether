@@ -1,0 +1,8 @@
+// TypeScript's `m.get(k) ?? 0`: `get(m, k, 0)`, the default as written (a
+// model tester's TypeScript series, walked ahead of round 696).
+fn main() -> Void {
+    let revenue: Map[Text, Real] = {};
+    let item: Text = "pen";
+    let cur = revenue.get(item) ?? 0.0;
+    fx { println(cur); }
+}

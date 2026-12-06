@@ -1,0 +1,9 @@
+// TypeScript's `===` and `!==` on several lines: the first names the rest
+// (a model tester's TypeScript series, walked ahead of round 695).
+fn main() -> Void {
+    let n: Int = 3;
+    if n !== 3 { fx { println("no"); } }
+    if n === 3 { fx { println("yes"); } }
+    let s: Text = "a === b";
+    if n === 4 { fx { println("four"); } }
+}

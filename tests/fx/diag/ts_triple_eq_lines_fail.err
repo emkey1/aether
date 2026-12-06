@@ -1,0 +1,2 @@
+:5: [SYN-001] Aether parser error: expected an expression after '!=', found '='.
+hint: write `==` or `!=`: Aether has one kind of equality. Lines 6 and 8 have `===` or `!==` too.

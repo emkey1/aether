@@ -15,6 +15,35 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-21
+
+The front end, on `1.11-dev`; not a release. More of a TypeScript program's habits, walked ahead of a model tester's
+series; no program changes how it compiles or runs.
+
+- The first `const` inside a function worked out as the program runs now names the function's later ones: "Lines 12,
+  13 and 36 are `const`s like it: each is a `let`." Each had cost a round of its own. `===` and `!==` name their other
+  lines the same way.
+- `parseInt(t)` and `parseFloat(t)` were told "did you mean 'parse_int(...)'?"; they are told `parse_int` (0 for text
+  that is not a number) and, where the program tests the text as `isNaN` does, `let (n, ok) = try_parse_int(t);`. The
+  `isNaN` and `NaN` hints of 2026-12-06-20 named `try_parse_float`, which does not exist; they name `try_parse_real`.
+- `null`, `None`, `NULL` and `nullptr` were told "write `nil` for a record that is not set"; they are told the
+  function's `(T, Bool)` and the caller's `let (x, ok) = f(...);` first, `nil` for a record variable after.
+- `ret ({ item: parts[0], qty, price }, true);` was "expected `:` after a map key"; it is told the record written out,
+  `new Order { item: parts[0], qty: qty, price: price }`.
+- `revenue.get(o.item) ?? 0` is told `get(revenue, o.item, 0)`, and `revenue.set(k, v)` `revenue[k] = v;`, each as
+  written. `entries.slice(0, 3)` is told `entries[0..min(3, length(entries))]`, since a slice past the end stops the
+  program. `Array.from(...)` (a bare "'from' is not a builtin") is told how to rank a map's entries: a record list and
+  `sorted_by_desc`.
+- `for (const line of lines)` is told `loop line in lines {`, and `for (const [name, rev] of top)` that a loop names
+  one element and reads its parts inside. A template literal on a `console.log(` line is told the whole call, `fx {
+  println(name, ": ", format_float(rev, 2)); }`.
+- TYPE-002 reports `number`, `boolean`, `i32`, `f64` and the like with `string` in one run; they waited for the
+  first mends before.
+- NARROW-001 on an assignment, `grand += e.n;` after `let grand = 0;`, adds "To keep it, declare it Real where it is
+  made, `let grand: Real = 0.0;` for `let grand = 0;`."
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-20`.
+
 ## 2026-12-06-20
 
 The front end, on `1.11-dev`; not a release. A TypeScript program's habits, walked ahead of a model tester's new

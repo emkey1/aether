@@ -1,0 +1,11 @@
+// TypeScript writes every local as a `const`: the first one worked out as the
+// program runs names the others, a round each before (a model tester's
+// TypeScript series, walked ahead of round 695). A literal const is left out.
+fn main() -> Void {
+    let line: Text = "pen 3";
+    const parts = split(line, " ");
+    const limit = 3;
+    const name = parts[0];
+    const qty = parse_int(parts[1]);
+    fx { println(name, " ", qty, " ", limit); }
+}

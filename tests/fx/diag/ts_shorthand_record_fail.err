@@ -1,0 +1,2 @@
+:10: [SYN-001] Aether parser error: expected `:` after a key: Aether has no shorthand `{ name }` fields.
+hint: a record is `new Order { item: parts[0], qty: qty, price: price }`: each field is written with its value, and a map's keys are quoted.

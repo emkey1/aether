@@ -8811,6 +8811,22 @@ On the same build. Line 1 became `type Order {`, the fields left as written (`it
 
 On the same build. Line 7 became `fn parseLine(line: string) -> Order | null {`, the general hint's shape with the return type kept, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 7, "unexpected token '|'; this construct could not be parsed.", with the general hint. Walked ahead on the dev build, the series' program met twelve more stops before it ran, seven of them with a general hint or none, one with a wrong one (`ret null;`), and one a back-end line with no code (`const n = length(xs);` inside a function, "L3: Constant 'n' must be compile-time evaluable."). **2026-12-06-20** gives each its own hint (its CHANGELOG entry lists them); the round waited for it.
 
+## The same tester's six hundred and ninety-fourth round — 2026-12-06
+
+On the dev build 2026-12-06-20 (9295644), switched to before the round, and round 693's program run again unchanged, as asked. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 7, "a function returns one type: Aether has no `null` and no `A | B`.", with the hint `fn parseLine(...) -> (Order, Bool) {`, `ret (value, true);` or `ret (..., false);`, and the caller's `let (x, ok) = parseLine(...);` with `!ok`, where 2026-12-06-18 said "unexpected token '|'".
+
+## The same tester's six hundred and ninety-fifth round — 2026-12-06
+
+On the same build. Line 7 became `fn parseLine(line: string) -> (Order, Bool) {`, as the hint wrote it, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 8, "a const's value is fixed when the program is compiled: inside a function it is a literal, or reads only top-level consts.", with the hint `let parts: Text[] = line.trim().split(" ");`. Each of the program's eight other `const`s worked out as it runs would have cost a round of its own; the next build's hint names their lines (12, 13, 21, 33, 36, 41, 44 and 45, checked ahead).
+
+## The same tester's six hundred and ninety-sixth round — 2026-12-06
+
+On the same build. Line 8 became the hint's `let parts: Text[] = line.trim().split(" ");`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 9, "expected an expression after '!=', found '='.", with the hint "write `==` or `!=`: Aether has one kind of equality." Line 37's `===` is the same mistake; the next build's hint names it (checked ahead).
+
+## The same tester's six hundred and ninety-seventh round — 2026-12-06
+
+On the same build. Line 9's `!==` became `!=`, and nothing else changed (line 37's `===` stayed). **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 10, "'return' is not Aether syntax.", with the hint `ret (new Order {}, false);`, `ret (value, true);` where there is one, and "The `return`s on lines 15 and 17 take `ret` too."
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

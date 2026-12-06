@@ -1712,7 +1712,71 @@ static bool aetherCsInterpHint(const char *at, char *hint, size_t n) {
     return true;
 }
 
+/* JavaScript's template literal `${name}: ${rev.toFixed(2)}` at `at`, in
+ * Aether's words: the values passed one by one, `x.toFixed(2)` as
+ * `format_float(x, 2)`; on a `console.log(` line the whole call, `fx {
+ * println(name, ": ", format_float(rev, 2)); }` (a model tester's TypeScript
+ * series, walked ahead of round 696: the hint named `println("top: ", name)`). */
+static bool aetherJsTemplateHint(const char *src, const char *at, char *hint, size_t n) {
+    if (!src || !at || at[0] != '`') return false;
+    const char *s = at + 1, *end = s;
+    while (*end && *end != '`' && *end != '\n') {
+        if (end[0] == '$' && end[1] == '{') {
+            while (*end && *end != '}' && *end != '`' && *end != '\n') end++;
+            if (*end != '}') return false;
+        }
+        end++;
+    }
+    if (*end != '`') return false;
+    char args[240];
+    size_t k = 0;
+    while (s < end) {
+        const char *h = s;
+        while (h < end && !(h[0] == '$' && h[1] == '{')) { if (*h == '"') return false; h++; }
+        if (h > s) {
+            int w = snprintf(args + k, sizeof(args) - k, "%s\"%.*s\"", k ? ", " : "", (int)(h - s), s);
+            if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
+            k += (size_t)w;
+        }
+        if (h >= end) break;
+        const char *v = h + 2, *ve = v;
+        while (ve < end && *ve != '}') ve++;
+        const char *xe = ve;
+        while (v < xe && *v == ' ') v++;
+        while (xe > v && xe[-1] == ' ') xe--;
+        if (xe == v) return false;
+        int w;
+        const char *tf = NULL;
+        for (const char *c = v; c + 9 <= xe; c++)
+            if (strncmp(c, ".toFixed(", 9) == 0) tf = c;
+        if (tf && xe[-1] == ')' && xe - (tf + 9) >= 2 && xe - (tf + 9) <= 3 && isdigit((unsigned char)tf[9])) {
+            w = snprintf(args + k, sizeof(args) - k, "%sformat_float(%.*s, %.*s)", k ? ", " : "", (int)(tf - v), v,
+                         (int)(xe - 1 - (tf + 9)), tf + 9);
+        } else {
+            w = snprintf(args + k, sizeof(args) - k, "%s%.*s", k ? ", " : "", (int)(xe - v), v);
+        }
+        if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
+        k += (size_t)w;
+        s = ve + 1;
+    }
+    if (!k) return false;
+    const char *b = at;
+    int back = 0;
+    while (back < 40 && b > src && (b[-1] == ' ' || b[-1] == '\t')) { b--; back++; }
+    bool console = b - src >= 12 && b[-1] == '(' && strncmp(b - 12, "console.log(", 12) == 0;
+    if (console)
+        snprintf(hint, n, "Aether has no `console` and puts no values inside a text: pass them one by one, "
+                 "`fx { println(%s); }`.", args);
+    else
+        snprintf(hint, n, "Aether puts no values inside a text. To print them, pass them one by one: `println(%s)`; "
+                 "to build a text, join with `+`, turning numbers into text with `int_to_text(n)` or "
+                 "`format_float(r, 2)`.", args);
+    return true;
+}
+
 static const char *aetherParallelForHint(const char *at, const char *source);
+
+static void aetherMoreLinesNote(const char *src, int line, char *hint, size_t n, char kind);
 
 void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->hadError) return;
@@ -1748,8 +1812,12 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     /* `n === 7`, `n <> 7`, `n => 7`. */
     if (p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start) {
         char op0 = *p->exprAfterOpText, now = *p->current.start;
-        if ((p->exprAfterOpLen == 2 && now == '=' && p->exprAfterOpText[1] == '=') && (op0 == '=' || op0 == '!'))
-            hint = "write `==` or `!=`: Aether has one kind of equality.";
+        if ((p->exprAfterOpLen == 2 && now == '=' && p->exprAfterOpText[1] == '=') && (op0 == '=' || op0 == '!')) {
+            static PSCAL_THREAD_LOCAL char eqHint[320];
+            snprintf(eqHint, sizeof(eqHint), "write `==` or `!=`: Aether has one kind of equality.");
+            aetherMoreLinesNote(p->lexer.source, line, eqHint, sizeof(eqHint), '=');
+            hint = eqHint;
+        }
         else if (p->exprAfterOpLen == 1 && op0 == '<' && now == '>')
             hint = "not equal is written `!=`.";
         else if (p->exprAfterOpLen == 1 && op0 == '*' && now == '*')
@@ -1971,9 +2039,12 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         /* `${...}` inside: a template literal (a model tester's JavaScript series). */
         const char *e = p->current.start + 1;
         while (*e && *e != '`' && *e != '\n' && !(e[0] == '$' && e[1] == '{')) e++;
+        static PSCAL_THREAD_LOCAL char jsHint[400];
         hint = (e[0] == '$' && e[1] == '{')
-                   ? "a text is written in `\"` quotes, and Aether puts no values inside one: pass them one by "
-                     "one, `println(\"top: \", name)`."
+                   ? (aetherJsTemplateHint(p->lexer.source, p->current.start, jsHint, sizeof(jsHint))
+                          ? jsHint
+                          : "a text is written in `\"` quotes, and Aether puts no values inside one: pass them one "
+                            "by one, `println(\"top: \", name)`.")
                    : "a text is written in `\"` quotes, on one line.";
     }
     else if (p->current.start && p->current.start[0] == '$' && p->current.start[1] == '"') {
@@ -5409,6 +5480,75 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
 
 static const char *aetherJavaType(const char *s, char *out, size_t n, int depth);
 
+/* The later lines of the file that hold another language's form the error
+ * just named, as a note: " Lines 12, 13 and 36 are `const`s worked out as the
+ * program runs too: each is a `let`." A TypeScript program's `const`s and
+ * `===`s cost a round each (a model tester's TypeScript series, walked ahead of
+ * round 695). `kind` 'c': an indented `const NAME = value;` whose value is not a
+ * plain literal; '=': a `===` or `!==`. */
+static void aetherMoreLinesNote(const char *src, int line, char *hint, size_t n, char kind) {
+    if (!src || !hint || line <= 0) return;
+    int lines[8], k = 0, ln = 1;
+    const char *s = src;
+    for (; *s && ln <= line; s++)
+        if (*s == '\n') ln++;
+    while (*s && k < 8) {
+        const char *le = strchr(s, '\n');
+        if (!le) le = s + strlen(s);
+        bool hit = false;
+        if (kind == 'c') {
+            const char *c = s;
+            while (*c == ' ' || *c == '\t') c++;
+            if (c > s && strncmp(c, "const ", 6) == 0) {
+                c += 6;
+                while (*c == ' ') c++;
+                const char *n0 = c;
+                while (isalnum((unsigned char)*c) || *c == '_') c++;
+                const char *eq = memchr(c, '=', (size_t)(le - c));
+                if (c > n0 && eq && eq[1] != '=') {
+                    const char *v = eq + 1;
+                    while (*v == ' ') v++;
+                    const char *ve = le;
+                    while (ve > v && (ve[-1] == ' ' || ve[-1] == ';' || ve[-1] == '\r')) ve--;
+                    bool lit = ve > v;
+                    if (*v == '"') lit = ve - v >= 2 && ve[-1] == '"' && !memchr(v + 1, '"', (size_t)(ve - v - 2));
+                    else if ((ve - v == 4 && strncmp(v, "true", 4) == 0) || (ve - v == 5 && strncmp(v, "false", 5) == 0))
+                        lit = true;
+                    else
+                        for (const char *q = v; q < ve; q++)
+                            if (!isdigit((unsigned char)*q) && *q != '.' && !(q == v && *q == '-')) lit = false;
+                    hit = !lit;
+                }
+            }
+        } else {
+            for (const char *q = s; q + 3 <= le; q++) {
+                if (*q == '"') { for (q++; q < le && *q != '"'; q++) if (*q == '\\') q++; continue; }
+                if (q[0] == '/' && q[1] == '/') break;
+                if ((q[0] == '=' || q[0] == '!') && q[1] == '=' && q[2] == '=') { hit = true; break; }
+            }
+        }
+        if (hit) lines[k++] = ln;
+        if (!*le) break;
+        s = le + 1;
+        ln++;
+    }
+    if (k == 0) return;
+    size_t hl = strlen(hint);
+    if (hl > 0 && hint[hl - 1] != '.' && hl + 1 < n) { hint[hl++] = '.'; hint[hl] = '\0'; }
+    char note[200];
+    size_t nl = (size_t)snprintf(note, sizeof(note), k == 1 ? " Line %d" : " Lines %d", lines[0]);
+    for (int i = 1; i < k && nl < sizeof(note); i++)
+        nl += (size_t)snprintf(note + nl, sizeof(note) - nl, i == k - 1 ? " and %d" : ", %d", lines[i]);
+    if (nl < sizeof(note)) {
+        if (kind == 'c')
+            snprintf(note + nl, sizeof(note) - nl, k == 1 ? " is a `const` like it: a `let`."
+                                                          : " are `const`s like it: each is a `let`.");
+        else
+            snprintf(note + nl, sizeof(note) - nl, k == 1 ? " has `===` or `!==` too." : " have `===` or `!==` too.");
+    }
+    if (hl + strlen(note) + 1 < n) snprintf(hint + hl, n - hl, "%s", note);
+}
+
 /* `null`, `undefined`, `nil`, `None` or `nullptr`, exactly. */
 bool aetherNullWord(const char *s, int n) {
     static const char *const kNull[] = { "null", "undefined", "nil", "None", "nullptr", "NULL" };
@@ -5760,8 +5900,68 @@ static bool aetherAtMapLiteral(AetherParser *p) {
     return isMap;
 }
 
+/* `{ item: parts[0], qty, price }` with its JavaScript shorthand fields
+ * written out, `new Order { item: parts[0], qty: qty, price: price }`, from the
+ * `{` at `open` (one line, at most `n` bytes). The type is the first record in
+ * the function's return type, or `T`. False when it does not fit. */
+static bool aetherShorthandRecord(AetherParser *p, const char *open, char *out, size_t n) {
+    if (!open || *open != '{') return false;
+    const char *ty = NULL;
+    const char *const *types = NULL;
+    size_t count = 0;
+    if (p->currentTupleSig && p->currentTupleSig->itemCount > 0 && p->currentTupleSig->itemCount <= 6) {
+        types = (const char *const *)p->currentTupleSig->itemTypes;
+        count = p->currentTupleSig->itemCount;
+    } else if (p->currentReturnTypeName) {
+        types = (const char *const *)&p->currentReturnTypeName;
+        count = 1;
+    }
+    for (size_t i = 0; i < count && !ty; i++) {
+        const char *c = types[i];
+        size_t cl = c ? strlen(c) : 0;
+        if (cl > 0 && cl < 40 && isupper((unsigned char)c[0]) && !strchr(c, '[') && strcmp(c, "Int") != 0 &&
+            strcmp(c, "Real") != 0 && strcmp(c, "Text") != 0 && strcmp(c, "Bool") != 0 && strcmp(c, "Void") != 0)
+            ty = c;
+    }
+    size_t k = (size_t)snprintf(out, n, "new %s {", ty ? ty : "T");
+    const char *s = open + 1;
+    int depth = 0;
+    bool any = false;
+    while (*s && *s != '\n') {
+        while (*s == ' ' || *s == '\t') s++;
+        const char *a = s;
+        for (; *s && *s != '\n'; s++) {
+            if (*s == '"') { for (s++; *s && *s != '"' && *s != '\n'; s++) if (*s == '\\' && s[1]) s++; continue; }
+            if (*s == '(' || *s == '[' || *s == '{') depth++;
+            else if (*s == ')' || *s == ']' || (*s == '}' && depth > 0)) depth--;
+            else if (depth == 0 && (*s == ',' || *s == '}')) break;
+        }
+        if (*s != ',' && *s != '}') return false;
+        const char *e = s;
+        while (e > a && (e[-1] == ' ' || e[-1] == '\t')) e--;
+        if (e > a) {
+            bool bare = isalpha((unsigned char)*a) || *a == '_';
+            for (const char *q = a; q < e && bare; q++)
+                if (!isalnum((unsigned char)*q) && *q != '_') bare = false;
+            int w = bare ? snprintf(out + k, n - k, "%s %.*s: %.*s", any ? "," : "", (int)(e - a), a, (int)(e - a), a)
+                         : snprintf(out + k, n - k, "%s %.*s", any ? "," : "", (int)(e - a), a);
+            if (w < 0 || (size_t)w >= n - k) return false;
+            k += (size_t)w;
+            any = true;
+        }
+        if (*s == '}') {
+            if (k + 3 >= n) return false;
+            snprintf(out + k, n - k, " }");
+            return any;
+        }
+        s++;
+    }
+    return false;
+}
+
 static AST *aetherParseMapLiteral(AetherParser *p) {
     int line = p->current.line;
+    const char *openBrace = p->current.start;
     aetherAdvance(p); /* { */
     Token *tok = newToken(TOKEN_IDENTIFIER, "aether_map_of", line, 0);
     AST *call = newASTNode(AST_PROCEDURE_CALL, tok);
@@ -5786,7 +5986,18 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             return NULL;
         }
         if (p->current.type != REA_TOKEN_COLON) {
-            if (!p->hadError) {
+            char rec[200], recHint[320];
+            if (!p->hadError && key->type == AST_VARIABLE &&
+                (p->current.type == REA_TOKEN_COMMA || p->current.type == REA_TOKEN_RIGHT_BRACE) &&
+                aetherShorthandRecord(p, openBrace, rec, sizeof(rec))) {
+                /* `ret ({ item: parts[0], qty, price }, true);`: a TypeScript
+                 * object with shorthand fields (a model tester's TypeScript
+                 * series, walked ahead of round 695). */
+                snprintf(recHint, sizeof(recHint), "a record is `%s`: each field is written with its value, "
+                         "and a map's keys are quoted.", rec);
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                        "expected `:` after a key: Aether has no shorthand `{ name }` fields.", recHint);
+            } else if (!p->hadError) {
                 reportAetherAstErrorWithCode(p->current.line, "SYN-001",
                         "expected `:` after a map key: a map literal is `{\"key\": value, ...}`.",
                         p->current.type == REA_TOKEN_EQUAL
@@ -21676,9 +21887,11 @@ static AST *parseConstDecl(AetherParser *p) {
                 }
                 char vt[120];
                 if (!collection && p->functionDepth > 0 &&
-                    aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt)))
+                    aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt))) {
                     snprintf(hint, sizeof(hint), "a value worked out as the program runs is a `let`: `let %.40s%s%.60s "
                              "= %s;`.", nameTok->value, tn ? ": " : "", tn ? tn : "", vt);
+                    aetherMoreLinesNote(p->lexer.source, nameTok->line, hint, sizeof(hint), 'c');
+                }
                 else
                     snprintf(hint, sizeof(hint), "declare it with a %s`let`: `let %.40s: %.60s = ...;`.",
                              p->functionDepth > 0 ? "" : "top-level ", nameTok->value, tn ? tn : "Type");

@@ -1,0 +1,7 @@
+// TypeScript's `parseInt(t)`: `parse_int`, and `try_parse_int` where the
+// program tests the text with `isNaN` (a model tester's TypeScript series,
+// walked ahead of round 695).
+fn main() -> Void {
+    let qty = parseInt("3");
+    fx { println(qty); }
+}

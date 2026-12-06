@@ -1,0 +1,8 @@
+// TypeScript's `console.log(`${name}: ${rev.toFixed(2)}`)`: the values one by
+// one, `.toFixed(2)` as `format_float` (a model tester's TypeScript series,
+// walked ahead of round 696).
+fn main() -> Void {
+    let name: Text = "pen";
+    let rev: Real = 10.0;
+    console.log(`${name}: ${rev.toFixed(2)}`);
+}

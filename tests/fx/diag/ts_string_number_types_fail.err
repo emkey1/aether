@@ -1,0 +1,2 @@
+:5: [TYPE-002] Aether unknown-type error: unknown type 'string' in the declaration of 'item'; did you mean 'Text'?
+:6: [TYPE-002] Aether unknown-type error: unknown type 'number' in the declaration of 'qty'; did you mean 'Real'?
