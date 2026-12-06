@@ -1014,6 +1014,41 @@ static const char *aetherLabeledMethodHint(AetherParser *p, int line, const char
 
 /* The argument of `.method(ARG)` on line `line` when it is short and plain:
  * `3`, `n`, `k + 1`. */
+/* `r.find(":", a + 1)` on `line`, two arguments: the hint `a + 1 +
+ * index_of(r[a + 1..], ":")` from the C++ rewriter, which searches the rest
+ * and adds the start back (a C++ walk, 2026-12-06). */
+static bool aetherFindFromHint(AetherParser *p, int line, const char *written, char *out, size_t n) {
+    const char *s = p ? p->lexer.source : NULL;
+    for (int l = 1; s && l < line && *s; s++)
+        if (*s == '\n') l++;
+    if (!s || !written[0]) return false;
+    char pat[120];
+    snprintf(pat, sizeof(pat), "%s.find(", written);
+    const char *c0 = strstr(s, pat), *nl = strchr(s, '\n');
+    if (!c0 || (nl && c0 > nl)) return false;
+    const char *c1 = c0 + strlen(pat);
+    int dd = 0;
+    bool two = false;
+    for (; *c1 && *c1 != '\n'; c1++) {
+        if (*c1 == '"') { for (c1++; *c1 && *c1 != '"' && *c1 != '\n'; c1++) if (*c1 == '\\' && c1[1]) c1++; continue; }
+        /* C's `','`, whose comma is not an argument's end */
+        if (*c1 == '\'' && c1[1] && c1[2] == '\'') { c1 += 2; continue; }
+        if (*c1 == '\'' && c1[1] == '\\' && c1[2] && c1[3] == '\'') { c1 += 3; continue; }
+        if (*c1 == '(' || *c1 == '[') dd++;
+        else if (*c1 == ']') dd--;
+        else if (*c1 == ',' && dd == 0) two = true;
+        else if (*c1 == ')') { if (dd == 0) break; dd--; }
+    }
+    char call[200];
+    if (!two || *c1 != ')' || c1 - c0 >= (long)sizeof(call) - 1) return false;
+    snprintf(call, sizeof(call), "%.*s", (int)(c1 + 1 - c0), c0);
+    aetherCppAlgoCalls(call, sizeof(call));
+    if (strstr(call, ".find(") || !strstr(call, "index_of(")) return false;
+    snprintf(out, n, "`index_of` has no start: search the rest and add the start back, `%s`; when it is not there, "
+             "the slice's `index_of` is -1, so test that first", call);
+    return true;
+}
+
 static bool aetherSourceCallArg(AetherParser *p, int line, const char *method, char *out, size_t n) {
     const char *s = p->lexer.source;
     if (!s || line < 1 || !method) return false;
@@ -1338,14 +1373,44 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                     } else if (*e != ')') a = -1;
                 }
             }
+            /* the call as written, `r.substr(0, a)` or `r.substr(b + 1)`,
+             * through the C++ rewriter: `r.substr(0, a)` was told "a slice
+             * to the end", its length not a number (a C++ walk, 2026-12-06) */
+            char callBuf[200] = "";
+            bool twoArgs = false;
+            if (q && (!nl || q < nl)) {
+                const char *c0 = q - strlen(pat), *c1 = q;
+                int dd = 0;
+                for (; *c1 && *c1 != '\n'; c1++) {
+                    if (*c1 == '(' || *c1 == '[') dd++;
+                    else if (*c1 == ']') dd--;
+                    else if (*c1 == ',' && dd == 0) twoArgs = true;
+                    else if (*c1 == ')') { if (dd == 0) break; dd--; }
+                }
+                if (*c1 == ')' && c1 - c0 < (long)sizeof(callBuf) - 1) {
+                    snprintf(callBuf, sizeof(callBuf), "%.*s", (int)(c1 + 1 - c0), c0);
+                    aetherCppAlgoCalls(callBuf, sizeof(callBuf));
+                    if (strstr(callBuf, ".substr(")) callBuf[0] = '\0';
+                }
+            }
             if (a >= 0 && b >= 0)
                 snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[%ld..%ld]`: C++'s second argument is a length, "
                          "and a slice ends before its second number", written, a, a + b);
-            else if (a >= 0 && b < 0)
+            else if (callBuf[0] && twoArgs)
+                snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s`: C++'s second argument is a length, and a slice "
+                         "ends before its second number", callBuf);
+            else if (a >= 0 && b < 0 && !twoArgs)
                 snprintf(cppBuf, sizeof(cppBuf), "take a slice to the end, `%s[%ld..length(%s)]`", written, a, written);
+            else if (callBuf[0])
+                snprintf(cppBuf, sizeof(cppBuf), "take a slice to the end, `%s`", callBuf);
             else
                 snprintf(cppBuf, sizeof(cppBuf), "take a slice, `%s[a..a + n]` for C++'s `substr(a, n)`: a slice ends "
                          "before its second number", written);
+            hint = cppBuf;
+        } else if (rv && isCall && isText && strcmp(method, "find") == 0 && aetherFindFromHint(p, line, written,
+                                                                                                    cppBuf, sizeof(cppBuf))) {
+            /* `r.find(":", a + 1)`, a start: it was told `index_of(r, x)`,
+             * which finds the first `:` again (a C++ walk, 2026-12-06) */
             hint = cppBuf;
         } else if (rv && isCall && isText && strcmp(method, "find") == 0 && aetherSourceLineHas(p, line, "npos")) {
             char ib[200];
@@ -1366,6 +1431,21 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         } else if (rv && isCall && isList && strcmp(method, "pop_back") == 0) {
             snprintf(cppBuf, sizeof(cppBuf), "drop the last element with a slice, `%s = %s[0..length(%s) - 1];`",
                      written, written, written);
+            hint = cppBuf;
+        } else if (rv && isCall && isList &&
+                   (strcmp(method, "pop_front") == 0 || strcmp(method, "popleft") == 0 || strcmp(method, "poll") == 0 ||
+                    strcmp(method, "shift") == 0 || strcmp(method, "removeFirst") == 0)) {
+            /* a queue's front, `q.pop_front()` (a C++ walk, 2026-12-06: "build
+             * the new array with a loop") */
+            snprintf(cppBuf, sizeof(cppBuf), "read `%s[0]` first if you need it, then drop it with a slice, `%s = "
+                     "%s[1..];`", written, written, written);
+            hint = cppBuf;
+        } else if (rv && isCall && isList && strcmp(method, "pop") == 0 && aetherSourceLineHas(p, line, ".pop()")) {
+            /* C++'s `q.pop()` on a queue drops the first, on a stack the
+             * last; Python's `xs.pop()` the last (a C++ walk, 2026-12-06) */
+            snprintf(cppBuf, sizeof(cppBuf), "drop the first with a slice, `%s = %s[1..];` (a queue's `pop`), or the "
+                     "last, `%s = %s[0..length(%s) - 1];` (a stack's); read the element first if you need it", written,
+                     written, written, written, written);
             hint = cppBuf;
         } else if (rv && isCall && (isList || isText) && strcmp(method, "back") == 0) {
             snprintf(cppBuf, sizeof(cppBuf), "write `%s[length(%s) - 1]`", written, written);
@@ -1416,6 +1496,30 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                             snprintf(cppBuf, sizeof(cppBuf), "write `%s = [%.*s] + %s;`", written, vl, v0, written);
                         hint = cppBuf;
                     }
+                }
+            }
+            /* a set's `lens.insert(x);`, one argument: it adds the value (a
+             * C++ walk, 2026-12-06: "build the new array with a loop") */
+            char ipat[120];
+            snprintf(ipat, sizeof(ipat), "%s.insert(", written);
+            const char *iq = !hint && ls ? strstr(ls, ipat) : NULL;
+            if (iq && (!nl || iq < nl)) {
+                const char *v0 = iq + strlen(ipat), *v1;
+                int dd = 0;
+                bool two = false;
+                for (v1 = v0; *v1 && *v1 != '\n'; v1++) {
+                    if (*v1 == '"') { for (v1++; *v1 && *v1 != '"' && *v1 != '\n'; v1++) if (*v1 == '\\' && v1[1]) v1++; continue; }
+                    if (*v1 == '(' || *v1 == '[') dd++;
+                    else if (*v1 == ']') dd--;
+                    else if (*v1 == ')') { if (dd == 0) break; dd--; }
+                    else if (*v1 == ',' && dd == 0) two = true;
+                }
+                int vl = (int)(v1 - v0);
+                if (*v1 == ')' && !two && vl > 0 && vl < 80) {
+                    snprintf(cppBuf, sizeof(cppBuf), "a set's `insert` adds one: `%s = %s + [%.*s];`, and `%s = "
+                             "unique(sorted(%s));` once they are in, for C++'s order with one of each", written, written,
+                             vl, v0, written, written);
+                    hint = cppBuf;
                 }
             }
             if (!hint) hint = foreignMethodHint(recvType, method, buf, sizeof(buf));
@@ -1948,6 +2052,23 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                 hint = beBuf;
             }
         }
+        /* `transform(up.begin(), up.end(), up.begin(), ::toupper);` was "only
+         * a `type` declares methods" (a C++ walk, 2026-12-06) */
+        const char *tr = strstr(s, "transform(");
+        if (tr && (!nl || tr < nl) && (tr == s || !(isalnum((unsigned char)tr[-1]) || tr[-1] == '_'))) {
+            const char *x0 = tr + 10;
+            while (*x0 == ' ') x0++;
+            const char *x1 = x0;
+            while (isalnum((unsigned char)*x1) || *x1 == '_' || (*x1 == '.' && strncmp(x1, ".begin()", 8) != 0)) x1++;
+            int xl = (int)(x1 - x0);
+            const char *up = strstr(x1, "toupper"), *lo = strstr(x1, "tolower");
+            if (up && nl && up > nl) up = NULL;
+            if (lo && nl && lo > nl) lo = NULL;
+            if (xl > 0 && xl < 40 && strncmp(x1, ".begin()", 8) == 0 && (up || lo)) {
+                snprintf(beBuf, sizeof(beBuf), "write `%.*s = %s(%.*s);`", xl, x0, up ? "upper" : "lower", xl, x0);
+                hint = beBuf;
+            }
+        }
     }
     if (aetherTypeNameIsArray(recvType) && (strcmp(method, "begin") == 0 || strcmp(method, "end") == 0)) {
         const char *s = p->lexer.source;
@@ -1985,6 +2106,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                      * body is read to its closing `}`. */
                     char field[40] = "", field2[40] = "";
                     bool desc = false, desc2 = false, many = false, byMethod = false;
+                    char fnKey[32] = "";
                     const char *body = *third == '[' ? strchr(third, '{') : NULL;
                     /* `sort(items.begin(), items.end(), byTotal);`, a named
                      * comparator: its body, C++'s `bool byTotal(...) {` or an
@@ -2024,6 +2146,27 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                         while (*q == ' ') q++;
                         const char *pa = q;
                         while (isalnum((unsigned char)*q) || *q == '_') q++;
+                        /* `return lineTotal(x) > lineTotal(y);`, a function of
+                         * each record (a C++ walk, 2026-12-06: "only a `type`
+                         * declares methods") */
+                        if (q > pa && q - pa < 30 && *q == '(' && !fnKey[0]) {
+                            const char *a1 = q + 1;
+                            while (isalnum((unsigned char)*a1) || *a1 == '_') a1++;
+                            const char *c2 = a1;
+                            if (*c2 == ')') {
+                                c2++;
+                                while (*c2 == ' ') c2++;
+                                if ((*c2 == '>' || *c2 == '<') && c2[1] != '=') {
+                                    const char *r2 = c2 + 1;
+                                    while (*r2 == ' ') r2++;
+                                    if (strncmp(r2, pa, (size_t)(q - pa)) == 0 && r2[q - pa] == '(') {
+                                        snprintf(fnKey, sizeof(fnKey), "%.*s", (int)(q - pa), pa);
+                                        desc = *c2 == '>';
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
                         if (q == pa || q - pa > 20 || *q != '.') { many = true; continue; }
                         const char *g0 = q + 1, *g1 = g0;
                         while (isalnum((unsigned char)*g1) || *g1 == '_') g1++;
@@ -2060,7 +2203,12 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                             if (alt && bindingTableGet(p->fieldTypes, key, strlen(key))) snprintf(field, sizeof(field), "%s", alt);
                         }
                     }
-                    if (field[0] && byMethod && !field2[0]) {
+                    if (fnKey[0] && !field[0] && !many) {
+                        snprintf(beBuf, sizeof(beBuf), "there are no lambdas, and a list of records sorts by a field: "
+                                 "keep `%s(...)` of each record in a field, `sort_key: Real;`, set it on each, then `%.*s "
+                                 "= %s(%.*s, \"sort_key\");`", fnKey, xl, x0, desc ? "sorted_by_desc" : "sorted_by", xl, x0);
+                        hint = beBuf;
+                    } else if (field[0] && byMethod && !field2[0]) {
                         /* `a.total() > b.total()`: a method, and `sorted_by`
                          * takes a field */
                         snprintf(beBuf, sizeof(beBuf), "there are no lambdas, and a list of records sorts by a field, not "

@@ -1,0 +1,7 @@
+// `for (const auto& w : words) counts[w]++;` was told `loop w in words { counts[w]++; }`, the C++ kept (a C++ walk, 2026-12-06)
+fn main() -> Void {
+    let words: Text[] = ["a", "b", "a"];
+    let counts: Map[Text, Int] = {};
+    for (const auto& w : words) counts[w]++;
+    fx { println(counts["a"]); }
+}

@@ -1,0 +1,3 @@
+loop c in s { ... }
+Aether has no exceptions
+!throw runtime_error

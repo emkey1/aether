@@ -1,0 +1,2 @@
+a + 1 + index_of(r[a + 1..], ":")
+!`index_of(r, x)`

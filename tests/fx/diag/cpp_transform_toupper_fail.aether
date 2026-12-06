@@ -1,0 +1,7 @@
+// `transform(up.begin(), up.end(), up.begin(), ::toupper);` was told "only
+// a `type` declares methods" (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let up: Text = "pen";
+    transform(up.begin(), up.end(), up.begin(), ::toupper);
+    fx { println(up); }
+}

@@ -1,0 +1,2 @@
+type Entry { first: Int; second: Int; }
+!Int)[

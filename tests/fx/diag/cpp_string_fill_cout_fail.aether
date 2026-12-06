@@ -1,0 +1,4 @@
+// `cout << string(10, '-')` was told `println(string(10, "-"));` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    cout << string(10, '-') << endl;
+}

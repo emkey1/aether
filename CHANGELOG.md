@@ -15,6 +15,36 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-11
+
+The front end, on `1.11-dev`; not a release. Messages from walks of two more C++ programs, a parser of `item:qty:price`
+rows and a shortest path over a grid. Thirteen hints wrote back C++ or an Aether line that would do something else,
+one of them a slice that silently took the whole row, and twelve lines had the wrong error, no hint or one that did not
+fit.
+
+- `r.substr(0, a)` was told "take a slice to the end, `r[0..length(r)]`", the length read as none; it is told `r[0..a]`.
+  `r.substr(b + 1)` and `r.substr(a + 1, b - a - 1)` were told the general `r[a..a + n]`; they are told with their own
+  arguments, `r[b + 1..]` and the rest, in a `let` and in the `try` hint's `try_parse_real(...)`.
+- `r.find(':', a + 1)`, a search from a start, was told `index_of(r, x)`, which finds the first `:` again; it is told
+  `a + 1 + index_of(r[a + 1..], ":")`, with a word on testing for -1 first.
+- A loop's brace-less body was written back as C++: with `throw` in it the hint says that Aether has no exceptions,
+  and a map's `qty[o.item] += o.qty` or `counts[w]++`, which stops the program on a missing key, is told `qty[o.item] =
+  get(qty, o.item, 0) + o.qty`.
+- `Order o{"pen", 3, 1.5};` was "missing operator or `=`" and `Grid g(rows);` was told to declare a function; both are
+  told `new`, the values named by the fields in order.
+- `queue<int>`, `stack<int>` and `queue<pair<int, int>>` were PREC-001, comparisons that do not chain; they are lists,
+  and a pair a record. `q.pop()` is told the slice that drops the first, or the last for a stack; `pop_front` and its
+  kin the first. `auto [r, c] = q.front();` over a list of records is told the record's fields, typed.
+- `set<int> lens;` was told a map with Text keys, whose sorted keys put "10" before "5"; a set of numbers is told a list
+  kept with `unique(sorted(...))`, and `lens.insert(x)` an append.
+- `vector<vector<int>> dist(h, vector<int>(w, -1));` is told `[[-1; w]; h]`; `vector<string> rows = {` with its items
+  below is told the brackets; `const int dr[] = {...};` had no hint and is told a `let` list.
+- `sort` with a lambda over a function's value, `lineTotal(x) > lineTotal(y)`, is told a key field and `sorted_by_desc`;
+  `transform(..., ::toupper)` is told `upper`; `string(10, '-')` is told `repeat("-", 10)`. A method's hint names a
+  sibling method through `self`, `self.height()`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-10`.
+
 ## 2026-12-06-10
 
 The front end, on `1.11-dev`; not a release. Messages from walks of C++ programs and a model tester's rounds.

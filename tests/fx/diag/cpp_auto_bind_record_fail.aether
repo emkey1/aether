@@ -1,0 +1,8 @@
+// `auto [r, c] = q.front();` over a list of records was told `let (r, c) = q.front();` (a C++ walk, 2026-12-06).
+type Entry { first: Int; second: Int; }
+
+fn main() -> Void {
+    let q: Entry[] = [new Entry { first: 1, second: 2 }];
+    auto [r, c] = q.front();
+    fx { println(r + c); }
+}

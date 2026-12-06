@@ -1,0 +1,5 @@
+// `set<int> lens;` was told a map with Text keys, whose sorted keys put "10" before "5" (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    set<int> lens;
+    fx { println(length(lens)); }
+}

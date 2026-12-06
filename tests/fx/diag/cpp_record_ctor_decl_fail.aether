@@ -1,0 +1,8 @@
+// `Grid g(rows);`, a constructor, was told `fn g(...) -> Grid { ... }` (a C++ walk, 2026-12-06).
+type Grid { rows_: Text[] = []; }
+
+fn main() -> Void {
+    let rows: Text[] = ["..#", ".#."];
+    Grid g(rows);
+    fx { println(length(g.rows_)); }
+}

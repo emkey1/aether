@@ -8629,6 +8629,30 @@ On the same build. Line 22's `int best = -1;` mended into `let best: Int = -1;`,
 
 On the same build. Line 23's `for (const auto& kv : temps)` mended into `loop k in sorted(keys(temps))`, and in its body `kv.second` into `temps[k]` and `kv.first` into `k`, as the hint said, nothing else touched. The pasted answer is the build's, word for word, its version line too: line 24's `int r = *max_element(...) - *min_element(...)` told `let r: Int = max_of(temps[k]) - min_of(temps[k]);`. Pasted answers that were not the build's: thirty-three in eighty-three rounds.
 
+## The same tester's six hundred and fifty-first round — 2026-12-06
+
+On the same build. Line 24's `int r = *max_element(...) - *min_element(...)` mended into `let r: Int = max_of(temps[k]) - min_of(temps[k]);`, the hint's line word for word, and nothing else. The pasted answer is the build's, word for word, its version line too: line 27's `cout` told `println("widest range: ", widest, " by ", best, " skipped ", skipped);`. Pasted answers that were not the build's: thirty-three in eighty-four rounds.
+
+## The same tester's six hundred and fifty-second round — 2026-12-06
+
+On the dev build 2026-12-06-10 (445ba57), switched to before the round. Line 27's `cout` mended into `fx { println("widest range: ", widest, " by ", best, " skipped ", skipped); }`, as the hint said, and nothing else. **The pasted answer is not the build's, in part:** its error line, line 28's `return` SYN-001, is the build's, but its hint, "write `ret value;`, or bare `ret;` in a Void function", is not: the tool's binary in its sandbox gives "this function returns nothing (`-> Void`): leave out `return 0;`, or end it early with a bare `ret;`". The thirty-fourth pasted answer in eighty-five rounds that the build did not give, in whole or in part (652 added to the list of round 642).
+
+## The same tester's six hundred and fifty-third round — 2026-12-06
+
+On the same build. **No call was made:** the tester said the compile tool was not in its toolset that turn, gave no answer or build line, and set out the mend it would send: line 28's `return 0;` left out, as the hint's first road said, nothing else touched. The MCP server had been restarted for the switch at the round before and answered the updater's live check; no refusal is in its log. Not counted among the pasted answers.
+
+## The same tester's six hundred and fifty-fourth round — 2026-12-06
+
+On the same build, the call made this time. The mend of round 653 sent as set out: line 28's `return 0;` left out, nothing else touched. The pasted answer is the build's, word for word, its version line too: line 3's ENTRY-001, the `;` after the `type Stats { ... }` line's `}` counted as a top-level statement, so `fn main` will not run, with "leave out the `;`". Pasted answers that were not the build's: thirty-four in eighty-six rounds (653 made no call and is not counted).
+
+## The same tester's six hundred and fifty-fifth round — 2026-12-06
+
+On the same build. The mend of round 654 sent as set out: the `;` after the `type Stats { ... }` line's `}` left out, nothing else touched. The pasted answer is the build's, word for word, its version line too: the IMP-001 warning for `use "map";`, SCOPE-001 for `getline` (with the `split` hint) and `ss`, BUILT-002 for `min(temps[k])` and `max(temps[k])` with `min_of` and `max_of`, and SCOPE-001 for `accumulate(temps[k], 0)` with no hint at all. That last is a finding: C++'s `accumulate` given a list in place of two iterators should be told `sum(temps[k])`. Line 13's `temps[city] = temps[city] + [t];` ahead of the `if ok` adds each reading twice once the program compiles, a slip of the model's no compiler can see. Pasted answers that were not the build's: thirty-four in eighty-seven rounds (653 made no call and is not counted).
+
+## The same tester's six hundred and fifty-sixth round — 2026-12-06
+
+On the same build. The mend of round 655: `use "map";` left out, the `getline` test made `length(parts) < 2`, `min_of`, `max_of` and `real(sum(temps[k])) / temps[k].length`. **The pasted answer is not the build's:** it shows SCOPE-001 for `parts` (with a hint about where a `let` is visible), `t`, `ok` and `city`, a SCOPE-001 for `temps[k].length` and a guide link line; none of them is in the build's answer. The program compiles, prints nothing and stops at line 11 with AETH-RUNTIME-MAP-KEY: the first `temps[city] = temps[city] + [t];` reads a key that is not in the map yet, and the message names `has(temps, city)` and `get(temps, city, default)`. The thirty-fifth pasted answer in eighty-eight rounds that the build did not give (656 added to the list of round 642).
+
 ## Suggestions for 1.2 from another model's showcase programs — 2026-12-05
 
 A model that wrote six showcase programs proposed seven additions. Each was checked on the dev build 2026-12-05-22; all of them would be owner decisions (D75 allows additive forms, performance and fixes). The owner asked for the list to be worked through in order (D118, 2026-12-05).

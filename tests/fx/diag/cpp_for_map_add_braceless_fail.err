@@ -1,0 +1,2 @@
+qty[o.item] = get(qty, o.item, 0) + o.qty
+!+= o.qty

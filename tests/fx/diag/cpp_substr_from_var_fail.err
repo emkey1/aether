@@ -1,0 +1,1 @@
+take a slice to the end, `r[b + 1..]`

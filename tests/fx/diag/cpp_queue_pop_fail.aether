@@ -1,0 +1,6 @@
+// `q.pop();` was told "build the new array with a loop" (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let q: Int[] = [1, 2, 3];
+    q.pop();
+    fx { println(length(q)); }
+}

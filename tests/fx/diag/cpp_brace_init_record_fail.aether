@@ -1,0 +1,8 @@
+// `Order o{"pen", 3, 1.5};` was "missing operator or `=` between `Order`
+// and `o`" (a C++ walk, 2026-12-06).
+type Order { item: Text; qty: Int; price: Real; }
+
+fn main() -> Void {
+    Order o{"pen", 3, 1.5};
+    fx { println(o.item); }
+}

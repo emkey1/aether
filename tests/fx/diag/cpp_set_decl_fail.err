@@ -1,4 +1,4 @@
 [SYN-001]
-a set is a map with `true` values: `let distinct: Map[Text, Bool] = {};`
-`has(distinct, k)`
+a set of numbers is a list kept unique: `let distinct: Int[] = [];`
+`contains(distinct, x)`
 !PREC-001

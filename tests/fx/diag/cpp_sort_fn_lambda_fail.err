@@ -1,0 +1,2 @@
+keep `lineTotal(...)` of each record in a field
+sorted_by_desc(orders, "sort_key")

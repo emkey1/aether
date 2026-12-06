@@ -1,0 +1,11 @@
+// `for (auto& o : orders) qty[o.item] += o.qty;` was told `loop o in
+// orders { qty[o.item] += o.qty; }`: C++ adds the key, Aether stops on it
+// (a C++ walk, 2026-12-06).
+type Order { item: Text; qty: Int; }
+
+fn main() -> Void {
+    let orders: Order[] = [new Order { item: "pen", qty: 3 }, new Order { item: "pen", qty: 1 }];
+    let qty: Map[Text, Int] = {};
+    for (auto& o : orders) qty[o.item] += o.qty;
+    fx { println(qty["pen"]); }
+}

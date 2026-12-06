@@ -1,0 +1,8 @@
+// `r.find(":", a + 1)` was told `index_of(r, x)`, the start dropped: the
+// same colon again, and every row a bad price (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let r: Text = "pen:3:1.50";
+    let a: Int = index_of(r, ":");
+    let b: Int = r.find(":", a + 1);
+    fx { println(a, " ", b); }
+}

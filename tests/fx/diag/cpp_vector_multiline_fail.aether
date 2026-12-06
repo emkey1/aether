@@ -1,0 +1,8 @@
+// `vector<string> rows = {` with its items on the lines below was told `= ...;` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    vector<string> rows = {
+        "..#",
+        ".#.",
+    };
+    fx { println(length(rows)); }
+}

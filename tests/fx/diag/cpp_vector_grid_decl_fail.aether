@@ -1,0 +1,7 @@
+// `vector<vector<int>> dist(h, vector<int>(w, -1));` was told `[vector<int>(w, -1); h]`, the row kept as C++ (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let h: Int = 2;
+    let w: Int = 3;
+    vector<vector<int>> dist(h, vector<int>(w, -1));
+    fx { println(length(dist)); }
+}

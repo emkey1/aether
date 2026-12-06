@@ -1,0 +1,10 @@
+// `for (char c : s) if (!isdigit(c)) throw runtime_error(...);` was told
+// back with its `throw` in the loop hint (a C++ walk, 2026-12-06).
+fn parseQty(s: Text) -> Int {
+    for (char c : s) if (!isdigit(c)) throw runtime_error("bad qty: " + s);
+    ret parse_int(s);
+}
+
+fn main() -> Void {
+    fx { println(parseQty("12")); }
+}

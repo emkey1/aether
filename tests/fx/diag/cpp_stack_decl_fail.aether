@@ -1,0 +1,5 @@
+// `stack<int> st;` was PREC-001, comparisons that do not chain (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    stack<int> st;
+    fx { println(length(st)); }
+}

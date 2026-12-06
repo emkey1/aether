@@ -1,0 +1,2 @@
+`lens = lens + [7];`
+!build the new array

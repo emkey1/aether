@@ -1,0 +1,13 @@
+// a method's `return r < height();` was told `ret r < height();`, SCOPE-001 once mended (a C++ walk, 2026-12-06).
+type Grid {
+    rows_: Text[] = [];
+    fn height() -> Int { ret length(self.rows_); }
+    fn inside(r: Int) -> Bool {
+        return r >= 0 && r < height();
+    }
+}
+
+fn main() -> Void {
+    let g = new Grid { rows_: ["a"] };
+    fx { println(g.inside(0)); }
+}

@@ -1,0 +1,2 @@
+`let dist: Int[][] = [[-1; w]; h];`
+!vector<int>(

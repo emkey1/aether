@@ -1,0 +1,5 @@
+// `queue<pair<int, int>> q;` was PREC-001, and with queue a list its hint wrote `type Pair { first: Int; second: Int)[; }` (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    queue<pair<int, int>> q;
+    fx { println(length(q)); }
+}

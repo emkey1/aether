@@ -1,0 +1,8 @@
+// `r.substr(0, a)` was told "take a slice to the end, `r[0..length(r)]`":
+// a length that is not a number read as none (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    let r: Text = "pen:3:1.50";
+    let a: Int = index_of(r, ":");
+    let item: Text = r.substr(0, a);
+    fx { println(item); }
+}

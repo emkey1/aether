@@ -1,0 +1,2 @@
+`let e: Entry = q[0]; let r: Int = e.first; let c: Int = e.second;`
+!q.front()

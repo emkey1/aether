@@ -1,0 +1,5 @@
+// `queue<int> q;` was PREC-001, comparisons that do not chain (a C++ walk, 2026-12-06).
+fn main() -> Void {
+    queue<int> q;
+    fx { println(length(q)); }
+}

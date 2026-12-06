@@ -1,0 +1,12 @@
+// `sort(..., [](const Order& x, const Order& y) { return lineTotal(x) >
+// lineTotal(y); })` was told "only a `type` declares methods" (a C++ walk,
+// 2026-12-06).
+type Order { item: Text; qty: Int; price: Real; }
+
+fn lineTotal(o: Order) -> Real { ret real(o.qty) * o.price; }
+
+fn main() -> Void {
+    let orders: Order[] = [new Order { item: "pen", qty: 3, price: 1.5 }, new Order { item: "pad", qty: 2, price: 3.25 }];
+    sort(orders.begin(), orders.end(), [](const Order& x, const Order& y) { return lineTotal(x) > lineTotal(y); });
+    fx { println(orders[0].item); }
+}

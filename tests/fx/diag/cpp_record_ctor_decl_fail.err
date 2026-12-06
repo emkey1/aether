@@ -1,0 +1,2 @@
+`let g = new Grid { rows_: rows };`
+!fn g(
