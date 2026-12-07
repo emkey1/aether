@@ -1,0 +1,3 @@
+:35: [SCOPE-001]
+hint: this is Julia: line 34, `loop city in trips {`, sets only the key, where Julia's `for (city, kms) in trips` set both: in Aether that loop's first line is `let kms: Int[] = trips[city];`.
+!line 27 sets `kms`

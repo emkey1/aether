@@ -1,0 +1,4 @@
+in Aether the line is `if best == ["", "0"] || km > best[1] {`
+:43: [SYN-001]
+in Aether line 36 is `if best == ["", "0"] || km > best[1] {`.
+!best[0] {

@@ -56,7 +56,7 @@ void aetherInstallFrontendHooks(void) {
         .inferDiagnosticCode = aetherInferDiagnosticCode,
         .setVerboseCompatibilityDiagnostics = aetherSetVerboseCompatibilityDiagnostics,
         .getVerboseCompatibilityDiagnostics = aetherGetVerboseCompatibilityDiagnostics,
-        .unknownIdentifierHint = aetherUnknownIdentifierHint,
+        .unknownIdentifierHint = aetherReaUnknownIdentifierHint,
         .swapReportPath = aetherSemanticSwapReportPath,
         .foreignLibraryHint = aetherForeignLibraryHint,
         .unknownFieldHint = aetherUnknownFieldHint,

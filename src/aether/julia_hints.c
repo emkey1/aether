@@ -329,8 +329,13 @@ static bool looksLikeJulia(const char *src) {
                 strong |= 1u << 5;
             else if (startsWith(c, b, "Dict{") || startsWith(c, b, "Dict("))
                 strong |= 1u << 6;
-            else if (startsWith(c, b, "nothing") && !wordCh(c[7]))
+            else if (startsWith(c, b, "nothing") && !wordCh(c[7])) {
                 strong |= 1u << 7;
+                /* `best = nothing`, `x === nothing`: a value no other language here spells so */
+                const char *p = c;
+                while (p > a && p[-1] == ' ') p--;
+                if (p > a && p[-1] == '=') strong |= 1u << 12;
+            }
             else if (startsWith(c, b, "tryparse("))
                 strong |= 1u << 8;
             else if (startsWith(c, b, "@sprintf(") || startsWith(c, b, "@printf("))
@@ -341,9 +346,13 @@ static bool looksLikeJulia(const char *src) {
         }
     }
     int bits = 0;
-    for (unsigned x = strong & ~(1u << 15); x; x &= x - 1) bits++;
-    /* a print's `$(expr)` is Julia's alone, and is still there when every `end` is mended */
-    return (ends >= 1 && (bits >= 1 || (strong & (1u << 15)))) || bits >= 2 || (strong & (1u << 11));
+    for (unsigned x = strong & ~((1u << 15) | (1u << 12)); x; x &= x - 1) bits++;
+    /* a print's `$(expr)` is Julia's alone, and is still there when every `end` is mended; so is a
+     * `"$x"` with one of Julia's own words once the blocks are mended (Kotlin's `"$x"` comes with
+     * `fun`, `val` and `null`, none of which is counted here) */
+    bool interp = strong & (1u << 15);
+    return (ends >= 1 && (bits >= 1 || interp)) || bits >= 2 || (bits >= 1 && interp) ||
+           (strong & ((1u << 11) | (1u << 12)));
 }
 
 /* ---- types ---- */
@@ -473,6 +482,34 @@ static const char *assignAt(const char *a, const char *b, char *op) {
     return NULL;
 }
 
+/* The end of the statement at a: its `;` outside texts and brackets, or b */
+static const char *stmtEnd(const char *a, const char *b) {
+    int dep = 0;
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"') {
+            c = skipQuote(c, b);
+            if (c >= b) break;
+            continue;
+        }
+        if (*c == '(' || *c == '[' || *c == '{') dep++;
+        else if ((*c == ')' || *c == ']' || *c == '}') && dep > 0) dep--;
+        else if (*c == ';' && dep == 0) return c;
+    }
+    return b;
+}
+
+/* `nothing`, or `nothing;` on a mended line, as a declaration's value */
+static bool nothingInit(const char *a, const char *b) {
+    if (!a || !b) return false;
+    while (b > a && (b[-1] == ' ' || b[-1] == ';')) b--;
+    return spanIs(a, b, "nothing");
+}
+
+/* `best = nothing`, or `let best = nothing` with Julia's value kept */
+static bool nothingDecl(JlDecl d) {
+    return (d.kind == JD_ASSIGN || (d.kind == JD_LET && !d.ta)) && nothingInit(d.ia, d.ib);
+}
+
 static JlDecl declOf(const char *w, size_t wl) {
     JlDecl d;
     memset(&d, 0, sizeof(d));
@@ -483,47 +520,56 @@ static JlDecl declOf(const char *w, size_t wl) {
         const char *s = a;
         if (startsWord(s, b, "global") || startsWord(s, b, "local") || startsWord(s, b, "const"))
             s = skipSp(wordEnd(s, b), b);
-        /* Aether's own `let`, a mended line */
-        if (startsWord(s, b, "let")) {
-            const char *p = skipSp(s + 3, b);
-            if (startsWord(p, b, "mut")) p = skipSp(p + 3, b);
-            if (*p == '(') {
-                const char *e = matchClose(p, b);
-                const char *pa[3], *pb[3];
-                int np = e ? splitArgs(p + 1, e, pa, pb, 3) : 0;
-                for (int i = 0; i < np; i++)
-                    if ((size_t)(pb[i] - pa[i]) == wl && strncmp(pa[i], w, wl) == 0) {
-                        d.kind = JD_TRY;
-                        d.slot = i;
+        /* Aether's own `let`, a mended line, and each `let` after a `;` on it:
+         * `let bestFound: Bool = false; let bestCity: Text = "";` (a model
+         * tester's round 814: the second was not seen, and `bestCity = city`
+         * further on was told as a first assignment) */
+        for (const char *st = s; st && st < b;) {
+            const char *se = stmtEnd(st, b);
+            if (startsWord(st, se, "let")) {
+                const char *p = skipSp(st + 3, se);
+                if (startsWord(p, se, "mut")) p = skipSp(p + 3, se);
+                if (p < se && *p == '(') {
+                    const char *e = matchClose(p, se);
+                    const char *pa[3], *pb[3];
+                    int np = e ? splitArgs(p + 1, e, pa, pb, 3) : 0;
+                    for (int i = 0; i < np; i++)
+                        if ((size_t)(pb[i] - pa[i]) == wl && strncmp(pa[i], w, wl) == 0) {
+                            d.kind = JD_TRY;
+                            d.slot = i;
+                            d.line = l;
+                            d.ia = e + 1;
+                            d.ib = se;
+                            return d;
+                        }
+                } else if (nameAt(p, se, w, wl)) {
+                    const char *q = skipSp(p + wl, se);
+                    if (q < se && *q == ':') {
+                        d.ta = skipSp(q + 1, se);
+                        const char *e = d.ta;
+                        int dep = 0;
+                        while (e < se && !(dep == 0 && *e == '=')) {
+                            if (*e == '[' || *e == '(') dep++;
+                            else if (*e == ']' || *e == ')') dep--;
+                            e++;
+                        }
+                        d.tb = e;
+                        trim(&d.ta, &d.tb);
+                        d.aether = true;
+                        q = e;
+                    }
+                    if (q < se && *q == '=') {
+                        d.kind = JD_LET;
+                        d.ia = skipSp(q + 1, se);
+                        d.ib = se;
                         d.line = l;
-                        d.ia = e + 1;
-                        d.ib = b;
                         return d;
                     }
-            } else if (nameAt(p, b, w, wl)) {
-                const char *q = skipSp(p + wl, b);
-                if (q < b && *q == ':') {
-                    d.ta = skipSp(q + 1, b);
-                    const char *e = d.ta;
-                    int dep = 0;
-                    while (e < b && !(dep == 0 && *e == '=')) {
-                        if (*e == '[' || *e == '(') dep++;
-                        else if (*e == ']' || *e == ')') dep--;
-                        e++;
-                    }
-                    d.tb = e;
-                    trim(&d.ta, &d.tb);
-                    d.aether = true;
-                    q = e;
-                }
-                if (q < b && *q == '=') {
-                    d.kind = JD_LET;
-                    d.ia = skipSp(q + 1, b);
-                    d.ib = b;
-                    d.line = l;
-                    return d;
+                    d.ta = d.tb = NULL;
+                    d.aether = false;
                 }
             }
+            st = se < b ? skipSp(se + 1, b) : NULL;
         }
         /* `w = ...`, `w::T = ...` */
         if (nameAt(s, b, w, wl)) {
@@ -613,7 +659,7 @@ static bool typeOfName(const char *w, size_t wl, char *out, size_t n, int depth)
             }
             return typeX(d.ta, d.tb, out, n);
         }
-        if (d.kind == JD_PARAM || spanIs(d.ia, d.ib, "nothing")) return false;
+        if (d.kind == JD_PARAM || nothingInit(d.ia, d.ib)) return false;
         return typeOfExpr(d.ia, d.ib, out, n, depth + 1);
     case JD_TRY: {
         const char *f = d.ia;
@@ -985,13 +1031,51 @@ static bool nothingVarMended(const char *w, size_t wl, JlNothing *nv) {
     return false;
 }
 
-static bool nothingVar(const char *w, size_t wl, JlNothing *nv) {
-    JlDecl d = declOf(w, wl);
-    if (d.kind != JD_ASSIGN || !spanIs(d.ia, d.ib, "nothing")) return nothingVarMended(w, wl, nv);
+/* `best = (city, km)` mended already, to `bestCity = city; bestKm = km;
+ * bestFound = true;` (the line the tuple hint gives): the parts from it */
+static bool nothingTupleMended(const char *w, size_t wl, int from, JlNothing *nv) {
+    int nl = lineCount(g_src);
+    size_t fl = strlen(nv->found);
+    for (int l = from + 1; l <= nl; l++) {
+        const char *a, *b, *c;
+        if (!lineCode(g_src, l, &a, &b)) continue;
+        bool set = false;
+        for (c = a; c < b && !set; c++)
+            if ((c == a || !wordCh(c[-1])) && (size_t)(b - c) > fl && strncmp(c, nv->found, fl) == 0 &&
+                !wordCh(c[fl])) {
+                const char *q = skipSp(c + fl, b);
+                set = q < b && *q == '=' && q[1] != '=' && startsWord(skipSp(q + 1, b), b, "true");
+            }
+        if (!set) continue;
+        nv->np = 0;
+        for (c = a; c < b && nv->np < 4;) {
+            const char *s = skipSp(c, b), *e = s;
+            while (e < b && *e != ';') e++;
+            const char *n1 = wordEnd(s, e), *q = skipSp(n1, e);
+            if ((size_t)(n1 - s) > wl && strncmp(s, w, wl) == 0 && isupper((unsigned char)s[wl]) &&
+                !spanIs(s, n1, nv->found) && q < e && *q == '=' && q[1] != '=') {
+                const char *v0 = skipSp(q + 1, e), *v1 = e;
+                trim(&v0, &v1);
+                snprintf(nv->part[nv->np], sizeof(nv->part[0]), "%.*s", (int)(n1 - s), s);
+                if (!typeOfExpr(v0, v1, nv->ptype[nv->np], sizeof(nv->ptype[0]), 0)) return false;
+                nv->np++;
+            }
+            c = e < b ? e + 1 : b;
+        }
+        if (nv->np < 2) return false;
+        nv->line = l;
+        return true;
+    }
+    return false;
+}
+
+/* the tuple that `w`, declared on line `from`, is set to later: `best = (city, km)` */
+static bool tupleVarAfter(const char *w, size_t wl, int from, JlNothing *nv) {
     memset(nv, 0, sizeof(*nv));
     snprintf(nv->found, sizeof(nv->found), "%.*sFound", (int)wl, w);
+    if (nothingTupleMended(w, wl, from, nv)) return true;
     int nl = lineCount(g_src);
-    for (int l = d.line + 1; l <= nl; l++) {
+    for (int l = from + 1; l <= nl; l++) {
         const char *a, *b;
         if (!lineCode(g_src, l, &a, &b) || !nameAt(a, b, w, wl)) continue;
         char op = 0;
@@ -1016,9 +1100,27 @@ static bool nothingVar(const char *w, size_t wl, JlNothing *nv) {
     return false;
 }
 
+static bool nothingVar(const char *w, size_t wl, JlNothing *nv) {
+    JlDecl d = declOf(w, wl);
+    if (!nothingDecl(d)) return nothingVarMended(w, wl, nv);
+    return tupleVarAfter(w, wl, d.line, nv);
+}
+
 static const char *zeroOf(const char *t) {
     return strcmp(t, "Text") == 0 ? "\"\"" : strcmp(t, "Real") == 0 ? "0.0" : strcmp(t, "Bool") == 0 ? "false"
                                                                                                      : "0";
+}
+
+/* `best[0]` somewhere: the tuple's indexes count from 0, as Aether's do */
+static bool tupleZeroBased(const char *w, size_t wl) {
+    int nl = lineCount(g_src);
+    for (int l = 1; l <= nl; l++) {
+        const char *a, *b;
+        if (!lineCode(g_src, l, &a, &b)) continue;
+        for (const char *c = a; c + wl + 3 <= b; c++)
+            if (strncmp(c, w, wl) == 0 && (c == a || !wordCh(c[-1])) && strncmp(c + wl, "[0]", 3) == 0) return true;
+    }
+    return false;
 }
 
 /* `w === nothing` and the like, as Aether's Bool */
@@ -1056,6 +1158,8 @@ static bool xlIndex(JlBuf *o, const char *base, const char *a, const char *b) {
     trim(&a, &b);
     if (a >= b) return false;
     if (g_zero && !startsWith(a, b, "end")) return xlExpr(o, a, b);
+    /* a list the program reads as `best[0]` counts from 0 already (a model tester's round 815) */
+    if (base && *base && !startsWith(a, b, "end") && tupleZeroBased(base, strlen(base))) return xlExpr(o, a, b);
     if (wordEnd(a, b) == b && isdigit((unsigned char)*a)) {
         long v = strtol(a, NULL, 10);
         if (v < 1) return false;
@@ -1284,9 +1388,11 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
                     if (!e) return false;
                     const char *x = we + 1, *y = e;
                     trim(&x, &y);
-                    long i = wordEnd(x, y) == y && isdigit((unsigned char)*x) ? strtol(x, NULL, 10) : 0;
-                    if (i < 1 || i > nv.np) return false;
-                    bput(&tb, nv.part[i - 1]);
+                    long i = wordEnd(x, y) == y && isdigit((unsigned char)*x) ? strtol(x, NULL, 10) : -1;
+                    /* a program that reads `best[0]` counts from 0 already (a model tester's round 814) */
+                    if (!tupleZeroBased(w, wl)) i--;
+                    if (i < 0 || i >= nv.np) return false;
+                    bput(&tb, nv.part[i]);
                     c = e + 1;
                 } else
                     return false;
@@ -1368,6 +1474,14 @@ static bool xlExpr(JlBuf *o, const char *a, const char *b) {
                 if (startsWord(r, b, "nothing")) {
                     if (!nothingTest(o, c, (size_t)(e - c), !neg)) return false;
                     c = r + 7;
+                    continue;
+                }
+                /* `best == ("", 0)`, the tuple's "not set yet" (a model tester's round 814) */
+                JlNothing tv;
+                const char *rc = *r == '(' ? matchClose(r, b) : NULL;
+                if (rc && nothingVar(c, (size_t)(e - c), &tv)) {
+                    bfmt(o, "%s%s", neg ? "" : "!", tv.found);
+                    c = rc + 1;
                     continue;
                 }
             }
@@ -1601,7 +1715,20 @@ static unsigned jlFormsOf(int line, const char *a, const char *b) {
         const char *eq = assignAt(s, b, &op);
         if (we > s && eq && !op && (skipSp(we, b) == eq || startsWith(skipSp(we, b), b, "::"))) {
             JlDecl d = declOf(s, (size_t)(we - s));
-            if (d.line == line && (d.kind == JD_ASSIGN || d.kind == JD_TRY)) f |= JF_LET;
+            /* `bestCity = city; bestKm = km; bestFound = true;`, a tuple line mended as the hint wrote it:
+             * its names are the parts that `best = nothing`'s line declares, and a `let` here would
+             * make new ones inside the block */
+            JlNothing nv;
+            bool part = false;
+            for (const char *t = s + 1; t + 5 <= b && !part; t++) {
+                if (strncmp(t, "Found", 5) != 0 || (t + 5 < b && wordCh(t[5]))) continue;
+                const char *w0 = t;
+                while (w0 > a && wordCh(w0[-1])) w0--;
+                size_t wl = (size_t)(t - w0);
+                part = wl > 0 && wl < (size_t)(we - s) && strncmp(s, w0, wl) == 0 &&
+                       isupper((unsigned char)s[wl]) && nothingVar(w0, wl, &nv) && nv.line == line;
+            }
+            if (d.line == line && (d.kind == JD_ASSIGN || d.kind == JD_TRY) && !part) f |= JF_LET;
         }
     }
     /* `parts[2]`: counted from 1, but only beside another Julia form */
@@ -2212,6 +2339,73 @@ static const char *jlHint(int line) {
                  "values are separate arguments, and `println` puts nothing between them.", out);
         return withRest(hint, hn, line, line);
     }
+    /* `let best: (Text, Int) = ("", 0);`: a tuple kept in a variable, set later
+     * with `best = (city, km)` (a model tester's round 814) */
+    if (startsWord(a, b, "let")) {
+        const char *p = skipSp(a + 3, b), *pe = wordEnd(p, b);
+        size_t wl = (size_t)(pe - p);
+        JlDecl d = wl ? declOf(p, wl) : (JlDecl){ 0 };
+        JlNothing nv;
+        const char *v = d.ia, *ve = NULL;
+        if (d.kind == JD_LET && d.line == line && v && *v == '(' && (ve = matchClose(v, b)) &&
+            tupleVarAfter(p, wl, line, &nv)) {
+            const char *pa[4], *pb[4];
+            if (splitArgs(v + 1, ve, pa, pb, 4) != nv.np) goto generic;
+            /* `best == ("", 0)` stands for "not set yet"; `best[0]` counts from 0 */
+            bool cmp = false, zero = false;
+            int nl = lineCount(src);
+            for (int l = 1; l <= nl; l++) {
+                const char *x, *y;
+                if (!lineCode(src, l, &x, &y)) continue;
+                for (const char *c = x; c + wl < y; c++) {
+                    if (strncmp(c, p, wl) != 0 || (c > x && wordCh(c[-1])) || wordCh(c[wl])) continue;
+                    const char *q = skipSp(c + wl, y);
+                    if ((startsWith(q, y, "==") || startsWith(q, y, "!=")) && *skipSp(q + 2, y) == '(') cmp = true;
+                    if (startsWith(q, y, "[0]")) zero = true;
+                }
+            }
+            if (cmp) bfmt(&o, "let %s: Bool = false; ", nv.found);
+            for (int i = 0; i < nv.np; i++) {
+                bfmt(&o, "%slet %s: %s = ", i ? " " : "", nv.part[i], nv.ptype[i]);
+                if (!xlExpr(&o, pa[i], pb[i])) goto generic;
+                bput(&o, ";");
+            }
+            char tup[400] = "", uses[300], names[200];
+            JlBuf tb, ub, nb;
+            binit(&tb, tup, sizeof(tup));
+            binit(&ub, uses, sizeof(uses));
+            binit(&nb, names, sizeof(names));
+            const char *x, *y;
+            if (nv.line && lineCode(src, nv.line, &x, &y)) {
+                char op = 0;
+                const char *teq = assignAt(x, y, &op), *tv = teq ? skipSp(teq + 1, y) : NULL;
+                const char *te = tv && *tv == '(' ? matchClose(tv, y) : NULL;
+                const char *ta[4], *tz[4];
+                if (te && splitArgs(tv + 1, te, ta, tz, 4) == nv.np) {
+                    for (int i = 0; i < nv.np; i++) {
+                        bfmt(&tb, "%s%s = ", i ? " " : "", nv.part[i]);
+                        if (!xlExpr(&tb, ta[i], tz[i])) goto generic;
+                        bput(&tb, ";");
+                    }
+                    if (cmp) bfmt(&tb, " %s = true;", nv.found);
+                }
+            }
+            for (int i = 0; i < nv.np; i++) {
+                bfmt(&ub, "%s`%.*s[%d]`", i ? ", " : "", (int)wl, p, zero ? i : i + 1);
+                bfmt(&nb, "%s`%s`", i ? ", " : "", nv.part[i]);
+            }
+            if (!o.ok || !tb.ok || !ub.ok || !nb.ok) goto generic;
+            JlBuf hb;
+            binit(&hb, hint, hn);
+            bfmt(&hb, "this is Julia: a tuple is made only by a function's `ret`, so keep each part%s: `%s`; then ",
+                 cmp ? ", and a Bool for whether it is set" : "", out);
+            if (tup[0]) bfmt(&hb, "line %d's `%.*s = (...)` is `%s`, ", nv.line, (int)wl, p, tup);
+            if (cmp) bfmt(&hb, "`%.*s == (...)` is `!%s`, ", (int)wl, p, nv.found);
+            bfmt(&hb, "and %s are %s.", uses, names);
+            if (!hb.ok) goto generic;
+            return withRest(hint, hn, line, line);
+        }
+    }
     /* an assignment */
     {
         const char *s = a;
@@ -2222,7 +2416,16 @@ static const char *jlHint(int line) {
         }
         char op = 0;
         const char *eq = assignAt(s, b, &op);
-        if (eq && wordCh(*s) && !startsWord(s, b, "let")) {
+        /* `let best = nothing`: Julia's value under Aether's `let` (a model tester's round 813) */
+        bool letNothing = false;
+        if (eq && !op && startsWord(s, b, "let") && nothingInit(skipSp(eq + 1, b), b)) {
+            const char *p = skipSp(s + 3, b), *pe = wordEnd(p, b);
+            if (pe > p && skipSp(pe, b) == eq) {
+                s = p;
+                letNothing = true;
+            }
+        }
+        if (eq && wordCh(*s) && (letNothing || !startsWord(s, b, "let"))) {
             const char *lhsEnd = op ? eq - 1 : eq, *we = wordEnd(s, lhsEnd);
             const char *la = s, *lb = lhsEnd;
             trim(&la, &lb);
@@ -2231,7 +2434,8 @@ static const char *jlHint(int line) {
             const char *after = skipSp(we, lhsEnd);
             bool plain = after == lhsEnd || startsWith(after, lhsEnd, "::");
             JlDecl d = plain ? declOf(s, wl) : (JlDecl){ 0 };
-            bool first = plain && d.line == line && (d.kind == JD_ASSIGN || d.kind == JD_TRY) && !op && !global;
+            bool first = plain && d.line == line && (d.kind == JD_ASSIGN || d.kind == JD_TRY || letNothing) && !op &&
+                         !global;
             char rhs[700];
             JlBuf rb;
             binit(&rb, rhs, sizeof(rhs));
@@ -2268,14 +2472,15 @@ static const char *jlHint(int line) {
                 return withRest(hint, hn, line, line);
             }
             /* `best = nothing`, then `best = (city, km)` */
-            if (first && spanIs(v, b, "nothing")) {
+            if (first && nothingInit(v, b)) {
                 if (!nothingVar(s, wl, &nv)) goto generic;
                 char uses[400];
                 bfmt(&o, "let %s: Bool = false;", nv.found);
                 for (int i = 0; i < nv.np; i++) bfmt(&o, " let %s: %s = %s;", nv.part[i], nv.ptype[i], zeroOf(nv.ptype[i]));
                 JlBuf ub;
                 binit(&ub, uses, sizeof(uses));
-                for (int i = 0; i < nv.np; i++) bfmt(&ub, "%s`%.*s[%d]`", i ? ", " : "", (int)wl, s, i + 1);
+                bool zb = tupleZeroBased(s, wl);
+                for (int i = 0; i < nv.np; i++) bfmt(&ub, "%s`%.*s[%d]`", i ? ", " : "", (int)wl, s, zb ? i : i + 1);
                 /* the tuple line's own words */
                 const char *x, *y;
                 char tup[400] = "";
@@ -2283,25 +2488,32 @@ static const char *jlHint(int line) {
                 binit(&tb2, tup, sizeof(tup));
                 if (nv.line && lineCode(src, nv.line, &x, &y)) {
                     const char *teq = assignAt(x, y, &op), *tv = teq ? skipSp(teq + 1, y) : NULL;
-                    const char *te = tv ? matchClose(tv, y) : NULL;
+                    const char *te = tv && *tv == '(' ? matchClose(tv, y) : NULL;
                     const char *ta[4], *tz[4];
-                    if (te && splitArgs(tv + 1, te, ta, tz, 4) == nv.np)
+                    /* a tuple line mended already says nothing here */
+                    if (te && splitArgs(tv + 1, te, ta, tz, 4) == nv.np) {
                         for (int i = 0; i < nv.np; i++) {
                             bfmt(&tb2, "%s = ", nv.part[i]);
                             if (!xlExpr(&tb2, ta[i], tz[i])) goto generic;
                             bput(&tb2, "; ");
                         }
-                    bfmt(&tb2, "%s = true;", nv.found);
+                        bfmt(&tb2, "%s = true;", nv.found);
+                    }
                 }
                 char names[200];
                 JlBuf nb;
                 binit(&nb, names, sizeof(names));
                 for (int i = 0; i < nv.np; i++) bfmt(&nb, "%s`%s`", i ? ", " : "", nv.part[i]);
                 if (!o.ok || !tb2.ok || !ub.ok || !nb.ok) goto generic;
-                snprintf(hint, hn, "this is Julia: Aether has no `nothing`, and a tuple is made only by a function's "
-                         "`ret`, so keep each part and a Bool: `%s`; then `%.*s === nothing` is `!%s`, line %d's "
-                         "`%.*s = (...)` is `%s`, and %s are %s.", out, (int)wl, s, nv.found, nv.line, (int)wl, s, tup,
-                         uses, names);
+                if (!tup[0])
+                    snprintf(hint, hn, "this is Julia: Aether has no `nothing`, so keep each part and a Bool: `%s`; "
+                             "then `%.*s === nothing` is `!%s`, and %s are %s.", out, (int)wl, s, nv.found, uses,
+                             names);
+                else
+                    snprintf(hint, hn, "this is Julia: Aether has no `nothing`, and a tuple is made only by a "
+                             "function's `ret`, so keep each part and a Bool: `%s`; then `%.*s === nothing` is `!%s`, "
+                             "line %d's `%.*s = (...)` is `%s`, and %s are %s.", out, (int)wl, s, nv.found, nv.line,
+                             (int)wl, s, tup, uses, names);
                 return withRest(hint, hn, line, line);
             }
             /* `best = (city, km)` for a `best = nothing` */
@@ -2434,4 +2646,249 @@ const char *aetherJuliaLineHint(int line) {
         g_lastLine = line;
     }
     return h;
+}
+
+/* `bestFound`, `bestCity` and `bestKm` set on a line mended as the tuple hint
+ * writes it while `best = nothing` is still Julia: "declare it first with
+ * `let`" at each of them could put a `let` inside the block, a new name the
+ * block forgets (a walk ahead of a model tester's round 811). Names the line
+ * that declares them, in full once per program. */
+const char *aetherJuliaNothingPartHint(const char *name) {
+    static PSCAL_THREAD_LOCAL char hint[900];
+    static PSCAL_THREAD_LOCAL unsigned long told;
+    hintLinesReset();
+    const char *src = aetherGetLastSource();
+    if (!src || !name || !looksLikeJulia(src)) return NULL;
+    g_src = src;
+    size_t nl = strlen(name);
+    const char *res = NULL;
+    for (size_t wl = 1; wl < nl && wl < 48 && !res; wl++) {
+        if (!isupper((unsigned char)name[wl])) continue;
+        JlDecl d = declOf(name, wl);
+        JlNothing nv;
+        if (!nothingDecl(d) || !nothingVar(name, wl, &nv)) continue;
+        bool is = strcmp(name, nv.found) == 0;
+        for (int i = 0; i < nv.np && !is; i++) is = strcmp(name, nv.part[i]) == 0;
+        if (!is) continue;
+        unsigned long sum = srcSum(src);
+        JlBuf o;
+        binit(&o, hint, sizeof(hint));
+        if (told == sum)
+            bfmt(&o, "line %d declares `%s` too, in the same `let`s.", d.line, name);
+        else {
+            bfmt(&o, "this is Julia: `%s` is one of the names that line %d, `%.*s = nothing`, keeps in Aether: "
+                 "`let %s: Bool = false;", name, d.line, (int)wl, name, nv.found);
+            for (int i = 0; i < nv.np; i++)
+                bfmt(&o, " let %s: %s = %s;", nv.part[i], nv.ptype[i], zeroOf(nv.ptype[i]));
+            bput(&o, "`; the lines that set them after that stay as they are.");
+        }
+        if (o.ok) {
+            told = sum;
+            res = hint;
+        }
+    }
+    g_src = NULL;
+    return res;
+}
+
+/* `loop city in trips {`, mended from Julia's `for (city, kms) in trips` with
+ * no line for the value, and `kms` read in its block: the hint named another
+ * block's `kms = trips[c]`, whose `let` would not reach here (a model tester's
+ * round 813). The value's line, when the name is set from that map elsewhere. */
+/* The loop around `line` that walks a map's keys while `name`, set from that
+ * map elsewhere, is read in it: the value's line, in hint, or NULL. */
+static const char *loopValueAt(const char *src, const char *name, int line, bool julia, char *hint, size_t hn) {
+    size_t nl = strlen(name);
+    const char *ls = lineAt(src, line);
+    int ind = ls ? indentOf(ls) : 0;
+    int nlines = lineCount(src);
+    for (int l = line - 1; l >= 1 && ind > 0; l--) {
+        const char *a, *b, *x = lineAt(src, l);
+        if (!x || !lineCode(src, l, &a, &b) || a >= b) continue;
+        int li = indentOf(x);
+        if (li >= ind) continue;
+        ind = li;
+        if (startsWord(a, b, "fn") || startsWord(a, b, "function")) break;
+        if (!startsWord(a, b, "loop") || !endsWith(a, b, "{")) continue;
+        const char *k = skipSp(a + 4, b), *ke = wordEnd(k, b);
+        const char *in = skipSp(ke, b);
+        if (ke == k || !startsWord(in, b, "in")) continue;
+        const char *m = skipSp(in + 2, b), *me = wordEnd(m, b);
+        size_t ml = (size_t)(me - m);
+        if (!ml || skipSp(me, b) != b - 1 || ((size_t)(ke - k) == nl && strncmp(k, name, nl) == 0)) continue;
+        /* the name is set from this map elsewhere: `kms = trips[c]` */
+        bool fromMap = false;
+        for (int j = 1; j <= nlines && !fromMap; j++) {
+            const char *p, *q;
+            if (!lineCode(src, j, &p, &q)) continue;
+            if (startsWord(p, q, "let")) p = skipSp(p + 3, q);
+            if (!nameAt(p, q, name, nl)) continue;
+            char op = 0;
+            const char *eq = assignAt(p, q, &op);
+            if (!eq || op) continue;
+            const char *v = skipSp(eq + 1, q);
+            fromMap = (size_t)(q - v) > ml && strncmp(v, m, ml) == 0 && v[ml] == '[';
+        }
+        if (!fromMap) continue;
+        /* the value's type, from `let trips: Map[Text, Int[]] = ...` */
+        JlDecl d = declOf(m, ml);
+        if (d.kind != JD_LET || !d.aether || !d.ta || !startsWith(d.ta, d.tb, "Map[") || d.tb[-1] != ']') return NULL;
+        const char *c = d.ta + 4, *te = d.tb - 1;
+        int dep = 0;
+        for (; c < te; c++) {
+            if (*c == '[' || *c == '(') dep++;
+            else if (*c == ']' || *c == ')') dep--;
+            else if (*c == ',' && dep == 0) break;
+        }
+        if (c >= te) return NULL;
+        const char *t0 = skipSp(c + 1, te), *t1 = te;
+        trim(&t0, &t1);
+        if (t1 <= t0) return NULL;
+        int kl = (int)(ke - k);
+        if (julia)
+            snprintf(hint, hn, "this is Julia: line %d, `loop %.*s in %.*s {`, sets only the key, where Julia's "
+                     "`for (%.*s, %s) in %.*s` set both: in Aether that loop's first line is "
+                     "`let %s: %.*s = %.*s[%.*s];`.", l, kl, k, (int)ml, m, kl, k, name, (int)ml, m, name,
+                     (int)(t1 - t0), t0, (int)ml, m, kl, k);
+        else
+            snprintf(hint, hn, "line %d, `loop %.*s in %.*s {`, walks the keys and sets only `%.*s`: read the "
+                     "value in that loop's first line, `let %s: %.*s = %.*s[%.*s];`.", l, kl, k, (int)ml, m, kl, k,
+                     name, (int)(t1 - t0), t0, (int)ml, m, kl, k);
+        return hint;
+    }
+    return NULL;
+}
+
+/* `loop city in trips {`, mended from Julia's `for (city, kms) in trips` with
+ * no line for the value, and `kms` read in its block: the hint named another
+ * block's `kms = trips[c]`, whose `let` would not reach here (a model tester's
+ * round 813). The value's line, when the name is set from that map elsewhere. */
+const char *aetherJuliaLoopValueHint(const char *name, int line) {
+    static PSCAL_THREAD_LOCAL char hint[700];
+    hintLinesReset();
+    const char *src = aetherGetLastSource();
+    if (!src || !name || line < 2 || strlen(name) > 48 || !looksLikeJulia(src)) return NULL;
+    g_src = src;
+    const char *res = loopValueAt(src, name, line, true, hint, sizeof(hint));
+    g_src = NULL;
+    return res;
+}
+
+/* Whether a declaration of `name` above `line` still holds there: no line
+ * between them is indented less than it (its block has not ended). */
+static bool declVisibleAt(const char *src, const char *name, int line) {
+    size_t nl = strlen(name);
+    for (int l = 1; l < line; l++) {
+        const char *a, *b, *x = lineAt(src, l);
+        if (!x || !lineCode(src, l, &a, &b) || a >= b) continue;
+        const char *p = startsWord(a, b, "let") ? skipSp(a + 3, b) : a;
+        if (startsWord(p, b, "mut")) p = skipSp(p + 3, b);
+        bool decl = nameAt(p, b, name, nl);
+        if (!decl && startsWord(a, b, "loop")) decl = nameAt(skipSp(a + 4, b), b, name, nl);
+        if (!decl && (startsWord(a, b, "fn") || startsWord(a, b, "function"))) {
+            const char *po = memchr(a, '(', (size_t)(b - a));
+            for (const char *c = po; c && c + nl <= b && !decl; c++)
+                decl = (c[-1] == '(' || c[-1] == ' ' || c[-1] == ',') && strncmp(c, name, nl) == 0 && !wordCh(c[nl]);
+        }
+        if (!decl) continue;
+        int di = indentOf(x);
+        bool ended = false;
+        for (int j = l + 1; j < line && !ended; j++) {
+            const char *p2, *q2, *y = lineAt(src, j);
+            if (!y || !lineCode(src, j, &p2, &q2) || p2 >= q2) continue;
+            ended = indentOf(y) < di;
+        }
+        if (!ended) return true;
+    }
+    return false;
+}
+
+/* rea's "not in scope" for `kms` read in a loop over a map's keys, where the
+ * name is set from that map in another, ended block: rea's own hint, "declare
+ * it before that block", would leave it empty in this loop, and the program
+ * would print a wrong answer with no error (a walk ahead of a model tester's
+ * round 814). Asked only when rea has found the name out of scope; the line of
+ * its first such use, once per name and program. */
+const char *aetherLoopValueScopeHint(const char *name, int *lineOut) {
+    static PSCAL_THREAD_LOCAL char hint[700];
+    static PSCAL_THREAD_LOCAL unsigned long toldSum;
+    static PSCAL_THREAD_LOCAL char told[16][64];
+    static PSCAL_THREAD_LOCAL int ntold;
+    hintLinesReset();
+    const char *src = aetherGetLastSource();
+    if (!src || !name || !lineOut || strlen(name) >= 48) return NULL;
+    unsigned long sum = srcSum(src);
+    if (sum != toldSum) {
+        toldSum = sum;
+        ntold = 0;
+    }
+    for (int i = 0; i < ntold; i++)
+        if (strcmp(told[i], name) == 0) return NULL;
+    g_src = src;
+    bool julia = looksLikeJulia(src);
+    size_t nl = strlen(name);
+    const char *res = NULL;
+    int nlines = lineCount(src);
+    for (int l = 2; l <= nlines && !res; l++) {
+        const char *a, *b;
+        if (!lineCode(src, l, &a, &b) || a >= b) continue;
+        /* a use: the name as a word, on a line that does not set it */
+        const char *p = startsWord(a, b, "let") ? skipSp(a + 3, b) : a;
+        if (nameAt(p, b, name, nl)) {
+            char op = 0;
+            const char *eq = assignAt(p, b, &op);
+            if (eq && !op && skipSp(p + nl, b) <= eq) continue;
+        }
+        bool used = false;
+        for (const char *c = a; c + nl <= b && !used; c++)
+            used = strncmp(c, name, nl) == 0 && (c == a || !wordCh(c[-1])) && !wordCh(c[nl]);
+        if (!used || declVisibleAt(src, name, l)) continue;
+        res = loopValueAt(src, name, l, julia, hint, sizeof(hint));
+        if (res) *lineOut = l;
+    }
+    if (res && ntold < 16) snprintf(told[ntold++], sizeof(told[0]), "%s", name);
+    g_src = NULL;
+    return res;
+}
+
+/* A `}` that closes nothing at the foot of a Julia program whose `if c`,
+ * `while c` or `for x in xs` line took no `{` while its `end` became `}`: that
+ * `}` closed the block around it, and "leave this `}` out" would end `main`
+ * early (a model tester's round 813). The header's line, in Aether's words. */
+const char *aetherJuliaBracelessHint(int line) {
+    static PSCAL_THREAD_LOCAL char hint[900];
+    hintLinesReset();
+    const char *src = aetherGetLastSource();
+    if (!src || line < 3 || !looksLikeJulia(src)) return NULL;
+    g_src = src;
+    const char *res = NULL;
+    for (int l = line - 1; l >= 1 && !res; l--) {
+        const char *a, *b, *x = lineAt(src, l);
+        if (!x || !lineCode(src, l, &a, &b) || a >= b) continue;
+        if (!(startsWord(a, b, "if") || startsWord(a, b, "while") || startsWord(a, b, "elseif") ||
+              startsWord(a, b, "for")) || endsWith(a, b, "{") || endsWith(a, b, ";"))
+            continue;
+        int hi = indentOf(x), close = 0;
+        bool body = false;
+        for (int j = l + 1; j < line; j++) {
+            const char *p, *q, *y = lineAt(src, j);
+            if (!y || !lineCode(src, j, &p, &q) || p >= q) continue;
+            int ji = indentOf(y);
+            if (ji > hi) {
+                body = true;
+                continue;
+            }
+            if (ji == hi && spanIs(p, q, "}")) close = j;
+            break;
+        }
+        if (!body || !close) continue;
+        char form[800];
+        g_src = src;
+        if (!lineForm(l, form, sizeof(form)) || !endsWith(form, form + strlen(form), "{")) break;
+        snprintf(hint, sizeof(hint), "this is Julia: line %d has no `{`, so line %d's `}`, its `end` once, closes the "
+                 "block around it, and this `}` closes nothing: in Aether line %d is `%s`.", l, close, l, form);
+        res = hint;
+    }
+    g_src = NULL;
+    return res;
 }

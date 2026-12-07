@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let totals: Map[Text, Int] = {"Oslo": 400, "Bergen": 105};
+    let cities: Text[] = [];
+    loop c in keys(totals) {
+        cities = cities + [c];
+    }
+    cities = sorted_by_desc(cities, "total");
+    fx { println(cities[0]); }
+}

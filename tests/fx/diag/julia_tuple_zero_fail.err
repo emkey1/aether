@@ -1,0 +1,3 @@
+:36: [SYN-001]
+in Aether the line is `if !bestFound || km > bestKm {`
+!is still Julia

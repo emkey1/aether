@@ -1,0 +1,4 @@
+:44: [SYN-001]
+this `}` closes no `{`.
+hint: this is Julia: line 37 has no `{`, so line 39's `}`, its `end` once, closes the block around it, and this `}` closes nothing: in Aether line 37 is `if !bestFound || km > bestKm {`.
+!leave this `}` out

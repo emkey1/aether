@@ -4,6 +4,7 @@
 const char *aetherInferDiagnosticCode(const char *kind, const char *detail);
 void aetherReportGuideHelp(const char *code);
 const char *aetherUnknownIdentifierHint(const char *ident);
+const char *aetherReaUnknownIdentifierHint(const char *ident);
 /* The fixed name-hint table only (`strconv`, `fmt`, `to_string`, ...): NULL when
  * the name has no entry. */
 const char *aetherNameTableHint(const char *name);
@@ -33,7 +34,7 @@ void aetherDiagNoteContractName(const char *name, const char *fnName, const char
  * value's type when known, else NULL; `locals` the function's local names,
  * joined with ", "): if `name` is then not in scope, its SCOPE-001 hint names
  * a close local, or says to declare it with `let`. */
-void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals);
+void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals, int line);
 void aetherDiagNoteBoundAssign(const char *name, const char *typeName);
 /* A nested function `name` declared on `line` in the body of `host`: if `name`
  * is then not in scope, its SCOPE-001 hint says whose it is. */

@@ -1,0 +1,6 @@
+:33: [SYN-001]
+so keep each part, and a Bool for whether it is set: `let bestFound: Bool = false; let bestCity: Text = ""; let bestKm: Int = 0;`
+`best == (...)` is `!bestFound`, and `best[0]`, `best[1]` are `bestCity`, `bestKm`.
+:33: [TUP-001]
+hint: a tuple is made only by a fn's `ret (a, b);`, so `(a, b)` written here is not one
+!let t = f();

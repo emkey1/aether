@@ -379,7 +379,21 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
     }
     if (scalarElem) {
         snprintf(detail, sizeof(detail), "%s sorts an array of records; this is a %s[].", fn, arrType);
-        reportSortedByField(p, line, detail, "write `sorted(xs)` or `sorted_desc(xs)`");
+        /* `sorted_by_desc(cities, "sum")`: the key is worked out from each
+         * item, and `sorted_desc(cities)` would sort by the items themselves
+         * (a model tester's Julia series, round 810) */
+        bool ident = (isalpha((unsigned char)field[0]) || field[0] == '_') && strlen(field) < 40;
+        for (const char *c = field; ident && *c; c++) ident = isalnum((unsigned char)*c) || *c == '_';
+        char hint[600];
+        if (ident && strcmp(field, "item") != 0)
+            snprintf(hint, sizeof(hint),
+                     "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by a value worked out "
+                     "from each, here `%s`, keep each with its value in a record, `type %sKey { item: %s; %s: Int; }`, "
+                     "sort a list of those with `%s(rows, \"%s\")`, and read `.item` from each",
+                     arrType, field, arrType, arrType, field, fn, field);
+        else
+            snprintf(hint, sizeof(hint), "write `sorted(xs)` or `sorted_desc(xs)`");
+        reportSortedByField(p, line, detail, hint);
         free(arrType);
         return false;
     }

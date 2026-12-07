@@ -5,6 +5,7 @@
 #include "aether/parser.h"
 #include "aether/semantic.h"
 #include "aether/lua_hints.h"
+#include "aether/julia_hints.h"
 #include "backend_ast/builtin.h"
 #include "vm/vm_fx_policy.h"
 
@@ -1262,11 +1263,12 @@ void aetherNoteBareMapKey(const char *name, int len, bool mapDeclared) {
 static PSCAL_THREAD_LOCAL char g_bareAssignName[AETHER_BARE_ASSIGNS][64];
 static PSCAL_THREAD_LOCAL char g_bareAssignType[AETHER_BARE_ASSIGNS][64];
 static PSCAL_THREAD_LOCAL char g_bareAssignNear[AETHER_BARE_ASSIGNS][64];
+static PSCAL_THREAD_LOCAL int g_bareAssignLine[AETHER_BARE_ASSIGNS];
 static PSCAL_THREAD_LOCAL int g_bareAssignCount = 0;
 
 static int aetherEditDistance(const char *a, const char *b, int limit);
 
-void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals) {
+void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals, int line) {
     if (!name || !*name || strlen(name) >= 64) return;
     for (int i = 0; i < g_bareAssignCount; i++) {
         if (strcmp(g_bareAssignName[i], name) != 0) continue;
@@ -1279,6 +1281,7 @@ void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char
     }
     if (g_bareAssignCount >= AETHER_BARE_ASSIGNS) return;
     int k = g_bareAssignCount++;
+    g_bareAssignLine[k] = line;
     snprintf(g_bareAssignName[k], 64, "%s", name);
     snprintf(g_bareAssignType[k], 64, "%s",
              typeName && *typeName && strlen(typeName) < 64 ? typeName : "");
@@ -1346,6 +1349,21 @@ static const char *aetherBareAssignHint(const char *ident) {
         if (strcmp(ident, "_") == 0)
             return "`_ = x` is Go's way to use a variable; Aether does not require one to be used, so "
                    "leave out this line.";
+        /* Julia's `best = nothing` and `parts = split(line, ",")`: the line in
+         * Aether's words, which `let best: Type = ...;` was not (a walk ahead of
+         * a model tester's round 811) */
+        if (!g_bareAssignNear[i][0] && g_bareAssignLine[i] > 0) {
+            const char *part = aetherJuliaNothingPartHint(ident);
+            if (part) return part;
+            static PSCAL_THREAD_LOCAL char jhint[3200];
+            static const char kJl[] = "this is Julia: ";
+            const char *jl = aetherJuliaLineHint(g_bareAssignLine[i]);
+            if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
+                         ident, jl);
+                return jhint;
+            }
+        }
         const char *type = g_bareAssignType[i][0] ? g_bareAssignType[i] : "Type";
         if (g_bareAssignNear[i][0])
             snprintf(hint, sizeof(hint),
@@ -1958,6 +1976,22 @@ static const char *aetherLoopElementSourceHint(const char *ident) {
     return hint;
 }
 
+/* rea's hook, asked only when a name is out of scope: a map's value read in a
+ * loop over its keys is told here, with its own line, and "" keeps rea's
+ * "declare it before that block" from following it (a model tester's
+ * round 814). */
+const char *aetherReaUnknownIdentifierHint(const char *ident) {
+    int line = 0;
+    const char *lv = ident ? aetherLoopValueScopeHint(ident, &line) : NULL;
+    if (lv && line > 0) {
+        char detail[900];
+        snprintf(detail, sizeof(detail), "identifier '%.60s' not in scope.\nhint: %s", ident, lv);
+        aetherSemanticReportCoded("SCOPE-001", "scope", line, detail, 1);
+        return "";
+    }
+    return aetherUnknownIdentifierHint(ident);
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
@@ -1966,6 +2000,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     }
     if ((hint = aetherContractNameHint(ident)) != NULL) {
         return hint;
+    }
+    /* Julia's `best = nothing` (a walk ahead of a model tester's round 811) */
+    if (strcmp(ident, "nothing") == 0) {
+        return "Aether has no `nothing`: keep a Bool beside the value that says whether it is set, "
+               "`let bestFound: Bool = false;`, and test `!bestFound` where Julia tests `best === nothing`.";
     }
     /* A TOON getter called with the wrong argument count is already a
      * BUILT-002; "" tells the engine not to add a SCOPE-001 for it. */

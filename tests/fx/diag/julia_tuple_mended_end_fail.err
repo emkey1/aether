@@ -1,0 +1,2 @@
+:39: [SYN-001]
+this `end` closes line 37's block, which has no `{` yet: in Aether line 37 is `if !bestFound || km > bestKm {`, and this `end` is `}`.

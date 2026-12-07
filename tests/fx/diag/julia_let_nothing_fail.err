@@ -1,0 +1,2 @@
+:33: [TYPE-001]
+hint: this is Julia: Aether has no `nothing`, and a tuple is made only by a function's `ret`, so keep each part and a Bool: `let bestFound: Bool = false; let bestCity: Text = ""; let bestKm: Int = 0;`

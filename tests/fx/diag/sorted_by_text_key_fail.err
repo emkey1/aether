@@ -1,0 +1,2 @@
+:7: [FIELD-002] Aether field error: sorted_by_desc sorts an array of records; this is a Text[].
+hint: `sorted(xs)` or `sorted_desc(xs)` sorts the Texts themselves; to sort them by a value worked out from each, here `total`, keep each with its value in a record, `type TextKey { item: Text; total: Int; }`, sort a list of those with `sorted_by_desc(rows, "total")`, and read `.item` from each

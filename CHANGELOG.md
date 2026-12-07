@@ -15,6 +15,48 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-15
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A list of texts sorted by a field it lacks.** The model tester's Julia program, mended from the Julia pass's note,
+  sorted its city names with `sorted_by_desc(cities, "sum")` (round 810): FIELD-002's hint was "write `sorted(xs)` or
+  `sorted_desc(xs)`", which sorts the names themselves, a wrong order with no error. The hint now says so, and names
+  the other way: keep each item with its value in a record (`type TextKey { item: Text; sum: Int; }`), sort those with
+  `sorted_by_desc(rows, "sum")`, and read `.item` from each (`sorted_by_text_key_fail`).
+- **The Julia pass, walked to a run on round 810's program.** Four lines lost their words partway through:
+  - Once `best = (city, km)` was mended to `bestCity = city; bestKm = km; bestFound = true;` as the hint wrote it,
+    `if best == nothing || km > best[2]` had no form, and its `end` got only "is `}`". It is now
+    `if !bestFound || km > bestKm {` (`julia_tuple_mended_end_fail`).
+  - With every `end` and `$(...)` mended, `println("skipped $skipped")` was no longer Julia to the build. A `"$x"` text
+    beside one of Julia's own words, and a `= nothing` alone, now keep the program Julia (`julia_print_dollar_fail`).
+  - SCOPE-001 for a name set with no `let` gave `let best: Type = ...;` for `best = nothing`. It now gives that line's
+    Julia form: the parts and a Bool in place of `nothing`, and `let parts: Text[] = split(line, ",");` and the like for
+    the rest. `nothing` itself has a hint (`julia_nothing_scope_fail`).
+  - The parts that the mended tuple line sets (`bestFound`, `bestCity`) were each told "declare it first with `let`",
+    which put inside the block would make new names that the block forgets. They are now named as the names that
+    line 33 declares (`julia_nothing_scope_fail`). The walked program runs (`julia_walk2_pass`).
+- **Rounds 813 to 815, and their programs walked ahead.**
+  - `let best = nothing` got only the note's `tryparse` item. It is now told as the parts and a Bool, the way
+    `best = nothing` is (`julia_let_nothing_fail`). So is `let best: (Text, Int) = ("", 0);`, where
+    `best == ("", 0)` becomes `!bestFound` (`julia_tuple_let_fail`). That line's TUP-001 no longer suggests
+    `let t = f();`, a call the line does not have.
+  - `loop city in trips {`, mended from `for (city, kms) in trips` without its value line, sent the model to another
+    block's `kms = trips[c]`. It is now told as that loop's missing first line, `let kms: Int[] = trips[city];`
+    (`julia_loop_value_fail`). Once the program is no longer Julia, rea's hint for the same name was "declare it
+    before that block", which would leave the list empty in this loop and print a wrong answer with no error. The
+    front end now gives the value's line there too, through the hook rea asks only for a name that is out of scope
+    (`scope_loop_map_value_fail`).
+  - A `}` that closes nothing at the foot of the program, because an `if` took no `{` while its `end` became `}`, got
+    "leave this `}` out", which would end `main` early. It now names the `if` and its Aether form
+    (`julia_braceless_close_fail`).
+  - A list or tuple that the program reads as `best[0]` counts from 0 already, so its other indexes are no longer
+    shifted down (`julia_tuple_zero_fail`, `julia_list_zero_fail`). A second `let` on a line,
+    `let bestFound: Bool = false; let bestCity: Text = "";`, is now seen as a declaration, so a later
+    `bestCity = city` is not told as a first assignment.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-14`.
+
 ## 2026-12-07-14
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -8200,7 +8200,7 @@ AST *parseExpr(AetherParser *p) {
                 if (w < 0 || (size_t)w >= sizeof(locals) - used) break;
                 used += (size_t)w;
             }
-            aetherDiagNoteBareAssign(left->token->value, valueType, locals);
+            aetherDiagNoteBareAssign(left->token->value, valueType, locals, op.line);
             free(valueType);
         } else if (op.type == REA_TOKEN_EQUAL && left->type == AST_VARIABLE && left->token && left->token->value &&
                    p->bindings && !p->forwardScan) {
@@ -9395,9 +9395,16 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                          "a tuple annotation %s needs a direct call to a tuple-returning fn.",
                          ann);
             }
+            /* `let best: (Text, Int) = ("", 0);`: no call to bind, and the
+             * line's SYN-001 already told the `(a, b)` (a model tester's
+             * round 814, Julia's habits) */
+            bool literal = !sig && (!init || (init->type != AST_PROCEDURE_CALL && init->type != AST_VARIABLE));
             reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple", detail,
-                                 "bind without an annotation: `let t = f();`, then read "
-                                 "`t.0`, `t.1`");
+                                 literal ? "a tuple is made only by a fn's `ret (a, b);`, so `(a, b)` written here "
+                                           "is not one: keep each part in its own `let`, one for each type of "
+                                           "the annotation"
+                                         : "bind without an annotation: `let t = f();`, then read "
+                                           "`t.0`, `t.1`");
             p->hadError = true;
             aetherFreeTupleItems(tupleAnnItems, tupleAnnCount);
             freeToken(nameTok);
@@ -14395,6 +14402,12 @@ static char aetherPhpArrayDecl(const char *name, int nl, const char *rhs, char *
  * and writes its declaration. */
 bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n) {
     if (!p || !name || !*name || line < 2) return false;
+    /* Julia's `for (city, kms) in trips` mended to a loop over the keys alone */
+    const char *jlv = aetherJuliaLoopValueHint(name, line);
+    if (jlv) {
+        snprintf(hint, n, "%s", jlv);
+        return true;
+    }
     size_t nl = strlen(name);
     for (int l = line - 1; l >= 1 && l >= line - 200; l--) {
         const char *ls = aetherSourceLine(p->lexer.source, l);
@@ -24927,7 +24940,11 @@ static AST *parseAetherAstFile(const char *rawSource) {
                         p.current.start ? (int)p.current.length : 1,
                         p.current.start ? p.current.start : "?");
         }
-        if (p.current.type == REA_TOKEN_RIGHT_BRACE && strayClose > 0) {
+        /* Julia's `if c` with no `{`, its `end` mended to `}` (a model tester's round 813) */
+        const char *jlBrace = p.current.type == REA_TOKEN_RIGHT_BRACE ? aetherJuliaBracelessHint(bline) : NULL;
+        if (jlBrace) {
+            aetherDiagf("hint: %s\n", jlBrace);
+        } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && strayClose > 0) {
             aetherDiagf("hint: the last declaration above it opens at line %d and closes at line %d: leave "
                         "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
