@@ -9649,7 +9649,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                 const AST *base = init;
                 while (base && base->type == AST_ARRAY_ACCESS) base = base->left;
                 const char *bn = base && base->type == AST_VARIABLE && base->token ? base->token->value : NULL;
-                char undecl[640];
+                char undecl[2400];
                 if (bn && p->bindings && !bindingTableGet(p->bindings, bn, strlen(bn)) &&
                     !aetherAstIsTopLevelUserFunction(bn) &&
                     aetherUndeclaredAssignHint(p, bn, kwLine, undecl, sizeof(undecl))) {
@@ -14403,12 +14403,26 @@ static char aetherPhpArrayDecl(const char *name, int nl, const char *rhs, char *
  * "identifier 'lines' not in scope." said nothing of the line that set it (a
  * walk-ahead of a model tester's habits, Ruby's). The hint names that line
  * and writes its declaration. */
+/* A hint that `snprintf` wrote `w` bytes of into `n`: when it did not fit,
+ * end it at its last whole sentence, not mid-word (the 640 bytes three
+ * callers gave cut an Elixir line's note at "`xs", a model tester's round
+ * 824). */
+static void aetherUndeclFit(char *hint, size_t n, int w) {
+    if (w < 0 || (size_t)w < n || n < 4) return;
+    for (size_t i = n - 2; i > 0; i--) {
+        if (hint[i] == '.' && (hint[i + 1] == ' ' || hint[i + 1] == '\0') && hint[i - 1] != '.') {
+            hint[i + 1] = '\0';
+            return;
+        }
+    }
+}
+
 bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n) {
     if (!p || !name || !*name || line < 2) return false;
     /* Julia's `for (city, kms) in trips` mended to a loop over the keys alone */
     const char *jlv = aetherJuliaLoopValueHint(name, line);
     if (jlv) {
-        snprintf(hint, n, "%s", jlv);
+        aetherUndeclFit(hint, n, snprintf(hint, n, "%s", jlv));
         return true;
     }
     size_t nl = strlen(name);
@@ -14428,15 +14442,17 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         static const char kJl[] = "this is Julia: in Aether the line is ";
         const char *jl = aetherJuliaLineHint(l);
         if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
-            snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Julia: in Aether line %d is %s", l, name,
-                     l, jl + sizeof(kJl) - 1);
+            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Julia: in Aether line %d is %s", l,
+                             name, l, jl + sizeof(kJl) - 1);
+            aetherUndeclFit(hint, n, w);
             return true;
         }
         static const char kEx[] = "this is Elixir: in Aether the line is ";
         const char *ex = jl ? NULL : aetherElixirLineHint(l);
         if (ex && strncmp(ex, kEx, sizeof(kEx) - 1) == 0) {
-            snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Elixir: in Aether line %d is %s", l,
-                     name, l, ex + sizeof(kEx) - 1);
+            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Elixir: in Aether line %d is %s",
+                             l, name, l, ex + sizeof(kEx) - 1);
+            aetherUndeclFit(hint, n, w);
             return true;
         }
         if (strncmp(rhs, "array(", 6) == 0 || (rhs[0] == '[' && rhs[1] == ']')) {
@@ -15528,7 +15544,7 @@ static bool aetherRubyJuxtaposed(AetherParser *p) {
             if (!isalnum((unsigned char)*c) && *c != '_') plain = false;
         const char *rt = plain ? bindingTableGet(p->bindings, recv, strlen(recv)) : NULL;
         if (plain && !rt && !aetherAstIsTopLevelUserFunction(recv)) {
-            char undecl[640], det[96];
+            char undecl[2400], det[96];
             if (aetherUndeclaredAssignHint(p, recv, p->current.line, undecl, sizeof(undecl))) {
                 snprintf(det, sizeof(det), "identifier '%s' not in scope.", recv);
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "scope", det, undecl);

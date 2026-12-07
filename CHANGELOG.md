@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-18
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A hint naming the line that sets a loop's list is printed whole.** In the model tester's round 824,
+  `loop line in lines {` after `lines = [...]` with no `let` got SCOPE-001 with that line in Aether's words and the
+  note on the program's other Elixir lines, cut at "`xs" mid-sentence: three callers gave the hint 640 bytes, and
+  the slice's 1,200. They give it 2,400 now, and a hint that still does not fit ends at its last whole sentence.
+- **A `case` whose branches are a loop's statements.** Once the model mended `Enum.reduce` into a `loop`, its
+  branches became `skipped += 1` and `Map.update(counts, level, 1, &(&1 + 1))`, and `case` got only the generic
+  "no match or switch statement" hint. Those branches are now told too: `} else { skipped += 1;`, and
+  `if level == "ERROR" || ... { counts[level] = get(counts, level, 0) + 1; } else { skipped += 1; }`.
+- **The last `IO.puts` lines are still Elixir.** With every other line mended, two `IO.puts` lines no longer made
+  the program Elixir and SCOPE-001 on `IO` had no hint; `IO.puts(` now does on its own. The scan for the line
+  that holds `IO.` skips comments and strings. Walked from round 824's program to a run with the right output in 13
+  steps (`elixir_loop_scope_fail`, `elixir_case_stmt_fail`, `elixir_case_stmt_chain_fail`,
+  `elixir_puts_only_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-17`.
+
 ## 2026-12-07-17
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

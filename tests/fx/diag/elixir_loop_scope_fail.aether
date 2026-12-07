@@ -1,0 +1,39 @@
+// A model tester's round 824 (Elixir habits): the loop over a name set with no `let`. The hint gives
+// the line in Aether's words and the note on the other lines, whole (640 bytes cut it at "`xs").
+fn main() -> Void {
+    lines = ["ERROR disk full", "INFO user login", "", "DEBUG noise here", "WARN low memory", "ERROR disk full again", "ERROR network timeout", "info not a level", "WARN low battery", "ERROR network timeout too", "ERROR disk full now", "  ", "ERROR bad request"]
+    let counts: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+      trimmed = String.trim(line)
+      if trimmed == "" do
+        skipped += 1
+      else
+        case String.split(trimmed, " ", parts: 2) do
+          [level, msg] ->
+            case level do
+              "ERROR" -> Map.update(counts, level, 1, &(&1 + 1))
+              "WARN" -> Map.update(counts, level, 1, &(&1 + 1))
+              "INFO" -> Map.update(counts, level, 1, &(&1 + 1))
+              _ -> skipped += 1
+            end
+          _ -> skipped += 1
+        end
+      end
+    }
+    error_words = Enum.flat_map(lines, fn line ->
+      case String.split(String.trim(line), " ", parts: 2) do
+        ["ERROR", msg] -> String.split(String.downcase(msg))
+        _ -> []
+      end
+    end)
+    freqs = Enum.frequencies(error_words)
+    top = freqs |> Enum.sort_by(fn {w, c} -> {-c, w} end) |> Enum.take(3)
+    for level <- ["ERROR", "WARN", "INFO"] do
+      IO.puts("#{level}: #{Map.get(counts, level, 0)}")
+    end
+    Enum.each(top, fn {w, c} -> IO.puts("#{w}: #{c}") end)
+    IO.puts("skipped #{skipped}")
+}
+
+main();

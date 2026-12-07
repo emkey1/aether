@@ -1,0 +1,2 @@
+:13: [SYN-001]
+so lines 13 to 18 are `if level == "ERROR" || level == "WARN" || level == "INFO" { counts[level] = get(counts, level, 0) + 1; } else { skipped += 1; }`

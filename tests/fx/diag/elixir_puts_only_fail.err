@@ -1,0 +1,4 @@
+:27: [SCOPE-001]
+in Aether the line is `fx { println(level, ": ", get(counts, level, 0)); }`
+:30: [SCOPE-001]
+in Aether the line is `fx { println("skipped ", skipped); }`

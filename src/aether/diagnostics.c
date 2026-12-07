@@ -2011,9 +2011,25 @@ static const char *elixirModuleScopeHint(const char *ident) {
     }
     size_t il = strlen(ident);
     int line = 1, at = 0;
+    bool inStr = false;
+    /* code only: an `IO.` in a comment or a string is not the call rea saw */
     for (const char *c = src; *c && !at; c++) {
         if (*c == '\n') {
             line++;
+            inStr = false;
+            continue;
+        }
+        if (inStr) {
+            if (*c == '\\' && c[1] && c[1] != '\n') c++;
+            else if (*c == '"') inStr = false;
+            continue;
+        }
+        if (*c == '"') {
+            inStr = true;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
             continue;
         }
         if (line > seen[m] && strncmp(c, ident, il) == 0 && c[il] == '.' &&

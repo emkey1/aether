@@ -1,0 +1,38 @@
+// A walk ahead of a model tester's round 824 (Elixir habits): branches that call Map.update, as statements.
+fn main() -> Void {
+    let lines: Text[] = ["ERROR disk full", "INFO user login", "", "DEBUG noise here", "WARN low memory", "ERROR disk full again", "ERROR network timeout", "info not a level", "WARN low battery", "ERROR network timeout too", "ERROR disk full now", "  ", "ERROR bad request"];
+    let counts: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+      let trimmed: Text = trim(line);
+      if trimmed == "" {
+        skipped += 1
+      } else {
+        let sp: Int = index_of(trimmed, " "); if sp >= 0 {
+          let level: Text = trimmed[0..sp]; let msg: Text = trimmed[sp + 1..];
+            case level do
+              "ERROR" -> Map.update(counts, level, 1, &(&1 + 1))
+              "WARN" -> Map.update(counts, level, 1, &(&1 + 1))
+              "INFO" -> Map.update(counts, level, 1, &(&1 + 1))
+              _ -> skipped += 1
+            end
+          } else { skipped += 1;
+        }
+      }
+    }
+    error_words = Enum.flat_map(lines, fn line ->
+      case String.split(String.trim(line), " ", parts: 2) do
+        ["ERROR", msg] -> String.split(String.downcase(msg))
+        _ -> []
+      end
+    end)
+    freqs = Enum.frequencies(error_words)
+    top = freqs |> Enum.sort_by(fn {w, c} -> {-c, w} end) |> Enum.take(3)
+    for level <- ["ERROR", "WARN", "INFO"] do
+      IO.puts("#{level}: #{Map.get(counts, level, 0)}")
+    end
+    Enum.each(top, fn {w, c} -> IO.puts("#{w}: #{c}") end)
+    IO.puts("skipped #{skipped}")
+}
+
+main();

@@ -1,0 +1,4 @@
+:7: [SCOPE-001]
+line 4 sets `lines` with no `let`, and this is Elixir: in Aether line 4 is `let lines: Text[] = ["ERROR disk full",
+more lines, 8 to 36, are still Elixir
+; the rest line by line.

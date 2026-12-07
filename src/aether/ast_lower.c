@@ -968,7 +968,7 @@ AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line) {
                          "`self.%s[a..b]`.", baseName, baseName);
                 reportAetherAstError(path, diagLine, "slice", detail, hint);
             } else if (baseName) {
-                char hint[1200];
+                char hint[2400];
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of '%s', sliced here with `[a..b]`.", baseName);
                 /* an earlier line sets it with no `let`: that line, in Aether's
@@ -3142,7 +3142,7 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                        !aetherAstIsTopLevelUserFunction(collName)) {
                 /* A name that is not in scope at all: say so, not "infer". */
                 snprintf(detail, sizeof(detail), "identifier '%s' not in scope.", collName);
-                char undeclHint[640];
+                char undeclHint[2400];
                 bool hasHint = aetherUndeclaredAssignHint(p, collName, line, undeclHint, sizeof(undeclHint));
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail,
                                      hasHint ? undeclHint : NULL);

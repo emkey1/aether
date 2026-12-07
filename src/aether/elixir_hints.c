@@ -350,12 +350,14 @@ static bool looksLikeElixir(const char *src) {
         }
     }
     /* `|>` is Julia's too, and `String.`, `Map.`, `<>` and `&1` are not
-     * Elixir's alone: one of Elixir's own forms besides */
+     * Elixir's alone: one of Elixir's own forms besides. `IO.puts(` is
+     * Elixir's alone, and the last lines a mended program keeps (a walk
+     * ahead of a model tester's round 824). */
     unsigned own = strong & ((1u << 0) | (1u << 1) | (1u << 2) | (1u << 3) | (1u << 5) | (1u << 6) | (1u << 8) |
                              (1u << 9));
     int bits = 0;
     for (unsigned x = strong; x; x &= x - 1) bits++;
-    return (strong & 1u) || (own && (bits >= 2 || ends >= 1));
+    return (strong & ((1u << 0) | (1u << 5))) || (own && (bits >= 2 || ends >= 1));
 }
 
 /* ---- expressions ---- */
@@ -1160,13 +1162,45 @@ static bool flatMapFor(int line, char *name, size_t n) {
  * statements that keep it: a reduce's tuple sets the parts that changed, a
  * flat_map's list is added to the list it builds (`[]` adds nothing, "").
  * False when the body is neither. */
+static bool xlStmt(ExBuf *o, const char *a, const char *b);
+
+/* A branch's own statement once a reduce is mended into a loop: `skipped +=
+ * 1`, `Map.update(counts, level, 1, &(&1 + 1))`, `IO.puts(...)` (a model
+ * tester's round 824), in out. */
+static bool stmtBody(const char *a, const char *b, char *out, size_t n) {
+    ExBuf o;
+    trim(&a, &b);
+    if (b > a && b[-1] == ';') {
+        b--;
+        trim(&a, &b);
+    }
+    binit(&o, out, n);
+    if (xlStmt(&o, a, b)) return o.ok;
+    binit(&o, out, n);
+    if ((startsWith(a, b, "Map.update(") || startsWith(a, b, "Map.put(")) && b[-1] == ')') {
+        const char *m = skipSp(strchr(a, '(') + 1, b), *me = wordEnd(m, b);
+        char nm[48];
+        if (me == m || me - m >= (long)sizeof(nm) || *skipSp(me, b) != ',') return false;
+        snprintf(nm, sizeof(nm), "%.*s", (int)(me - m), m);
+        return partStmt(&o, nm, nm, a, b) && o.u > 0;
+    }
+    const char *we = wordEnd(a, b), *q = skipSp(we, b);
+    if (we == a || q + 2 >= b || !(q[0] == '+' || q[0] == '-' || q[0] == '*') || q[1] != '=') return false;
+    char x[400];
+    ExBuf xb;
+    binit(&xb, x, sizeof(x));
+    if (!xlExpr(&xb, skipSp(q + 2, b), b, 1)) return false;
+    bfmt(&o, "%.*s %c= %s;", (int)(we - a), a, q[0], x);
+    return o.ok;
+}
+
 static bool bodyStmts(int line, const char *a, const char *b, char *out, size_t n) {
     trim(&a, &b);
     out[0] = '\0';
     ExReduce red;
     if (*a == '{' && accFor(line, a, b, &red)) return tupleStmts(&red, a, b, out, n);
     char nm[48];
-    if (!flatMapFor(line, nm, sizeof(nm))) return false;
+    if (!flatMapFor(line, nm, sizeof(nm))) return stmtBody(a, b, out, n);
     if (spanIs(a, b, "[]")) return true;
     char x[400];
     ExBuf xb, o;
