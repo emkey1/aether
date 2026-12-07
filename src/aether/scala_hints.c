@@ -211,6 +211,7 @@ enum {
     SK_DEF = 1 << 0, SK_OBJECT = 1 << 1, SK_CASECLASS = 1 << 2, SK_VAL = 1 << 3, SK_FORARROW = 1 << 4,
     SK_MATCH = 1 << 5, SK_LAMBDA = 1 << 6, SK_APPEND = 1 << 7, SK_GETORELSE = 1 << 8, SK_MUTABLE = 1 << 9,
     SK_INTERP = 1 << 10, SK_TUPLEFIELD = 1 << 11, SK_LIST = 1 << 12, SK_IMPORT = 1 << 13, SK_OTHER = 1 << 14,
+    SK_ELIXIR = 1 << 15,
 };
 /* Scala's alone: `def f(x: Int): Int =`, `object Main`, `case class`, `for (x
  * <- xs)`, `import scala.`, `s"... $x"` */
@@ -254,6 +255,12 @@ static unsigned lineKinds(const char *a, const char *b) {
     if (startsWord(a, b, "fun") || startsWith(a, b, "using System") || startsWith(a, b, "public ") ||
         startsWith(a, b, "static "))
         k |= SK_OTHER;
+    /* Elixir's `def main do`, `defmodule`, `IO.puts(`, `Enum.` and `%{`: its
+     * `for x <- xs do` is not Scala's (elixir_hints.c, a model tester's
+     * round 822) */
+    if (startsWord(a, b, "defmodule") ||
+        ((startsWord(a, b, "def") || startsWord(a, b, "defp")) && endsWith(a, b, " do")))
+        k |= SK_ELIXIR;
     bool isFor = startsWord(a, b, "for");
     for (const char *c = a; c < b; c++) {
         if (*c == '"') {
@@ -275,6 +282,8 @@ static unsigned lineKinds(const char *a, const char *b) {
                         startsWith(c, b, "mapOf(") || startsWith(c, b, "mutableMapOf(") ||
                         startsWith(c, b, "Console.")))
             k |= SK_OTHER;
+        else if (ws && (startsWith(c, b, "IO.puts(") || startsWith(c, b, "Enum.") || startsWith(c, b, "%{")))
+            k |= SK_ELIXIR;
     }
     /* `x match {`, not Rust's `match x {` or `let y = match x {` */
     if (endsWith(a, b, " match {") && !startsWord(a, b, "match")) {
@@ -292,6 +301,7 @@ static bool looksLikeScala(const char *src) {
         const char *a, *b;
         if (lineCode(src, l, &a, &b) && a < b) k |= lineKinds(a, b);
     }
+    if (k & SK_ELIXIR) return false;
     if (k & SK_STRONG) return true;
     if (k & SK_OTHER) return false;
     unsigned specific = k & ~(unsigned)SK_WEAK & ~(unsigned)SK_OTHER;

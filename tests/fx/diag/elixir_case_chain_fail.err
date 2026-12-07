@@ -1,0 +1,4 @@
+:9: [TYPE-001]
+line 4 sets `trimmed` with no `let`, and this is Elixir: in Aether line 4 is `let trimmed: Text = trim(line);`.
+lines 10 to 15 are `if level == "ERROR" || level == "WARN" || level == "INFO" { counts[level] = get(counts, level, 0) + 1; } else { skipped += 1; }`.
+!let trimmed: Int[]

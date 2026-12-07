@@ -1,0 +1,5 @@
+line 21 sets `freqs` with no `let`, and this is Elixir: in Aether the count is a loop, so the line is `let freqs: Map[Text, Int] = {}; loop w in error_words { freqs[w] = get(freqs, w, 0) + 1; }`.
+:24: [SCOPE-001]
+in Aether the line is `fx { println(level, ": ", get(counts, level, 0)); }`.
+:27: [SCOPE-001]
+in Aether the line is `fx { println("skipped ", skipped); }`.

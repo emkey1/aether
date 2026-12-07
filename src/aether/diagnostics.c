@@ -6,6 +6,7 @@
 #include "aether/semantic.h"
 #include "aether/lua_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/elixir_hints.h"
 #include "backend_ast/builtin.h"
 #include "vm/vm_fx_policy.h"
 
@@ -1363,6 +1364,14 @@ static const char *aetherBareAssignHint(const char *ident) {
                          ident, jl);
                 return jhint;
             }
+            /* Elixir's `trimmed = String.trim(line)` (elixir_hints.c) */
+            static const char kEx[] = "this is Elixir: ";
+            const char *ex = jl ? NULL : aetherElixirLineHint(g_bareAssignLine[i]);
+            if (ex && strncmp(ex, kEx, sizeof(kEx) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
+                         ident, ex);
+                return jhint;
+            }
         }
         const char *type = g_bareAssignType[i][0] ? g_bareAssignType[i] : "Type";
         if (g_bareAssignNear[i][0])
@@ -1980,6 +1989,47 @@ static const char *aetherLoopElementSourceHint(const char *ident) {
  * loop over its keys is told here, with its own line, and "" keeps rea's
  * "declare it before that block" from following it (a model tester's
  * round 814). */
+/* Elixir's `IO.puts(...)` and `Enum.sum(xs)` reach rea's scope check, whose
+ * hook is given no line: rea reports in source order, so it is the next line
+ * that writes `IO.`, told in Aether's words (elixir_hints.c; a walk ahead of a
+ * model tester's round 822). Reports it and gives "", or NULL. */
+static const char *elixirModuleScopeHint(const char *ident) {
+    static const char *const kMods[] = { "IO", "Enum", "String", "Map", "Integer", "List", "Keyword" };
+    static PSCAL_THREAD_LOCAL const char *lastSrc;
+    static PSCAL_THREAD_LOCAL size_t lastLen;
+    static PSCAL_THREAD_LOCAL int seen[7];
+    int m = -1;
+    for (int i = 0; i < 7; i++)
+        if (strcmp(ident, kMods[i]) == 0) m = i;
+    const char *src = aetherGetLastSource();
+    if (m < 0 || !src) return NULL;
+    size_t len = strlen(src);
+    if (src != lastSrc || len != lastLen) {
+        lastSrc = src;
+        lastLen = len;
+        memset(seen, 0, sizeof(seen));
+    }
+    size_t il = strlen(ident);
+    int line = 1, at = 0;
+    for (const char *c = src; *c && !at; c++) {
+        if (*c == '\n') {
+            line++;
+            continue;
+        }
+        if (line > seen[m] && strncmp(c, ident, il) == 0 && c[il] == '.' &&
+            (c == src || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')))
+            at = line;
+    }
+    if (!at) return NULL;
+    seen[m] = at;
+    const char *h = aetherElixirLineHint(at);
+    if (!h) return NULL;
+    static PSCAL_THREAD_LOCAL char detail[3400];
+    snprintf(detail, sizeof(detail), "identifier '%.60s' not in scope.\nhint: %s", ident, h);
+    aetherSemanticReportCoded("SCOPE-001", "scope", at, detail, 1);
+    return "";
+}
+
 const char *aetherReaUnknownIdentifierHint(const char *ident) {
     int line = 0;
     const char *lv = ident ? aetherLoopValueScopeHint(ident, &line) : NULL;
@@ -1989,6 +2039,8 @@ const char *aetherReaUnknownIdentifierHint(const char *ident) {
         aetherSemanticReportCoded("SCOPE-001", "scope", line, detail, 1);
         return "";
     }
+    const char *ex = ident ? elixirModuleScopeHint(ident) : NULL;
+    if (ex) return ex;
     return aetherUnknownIdentifierHint(ident);
 }
 

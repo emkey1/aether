@@ -1,0 +1,37 @@
+defmodule LogStats do
+  def main do
+    lines = ["ERROR disk full", "INFO user login", "", "DEBUG noise here", "WARN low memory", "ERROR disk full again", "ERROR network timeout", "info not a level", "WARN low battery", "ERROR network timeout too", "ERROR disk full now", "  ", "ERROR bad request"]
+    {counts, skipped} = Enum.reduce(lines, {%{}, 0}, fn line, {counts, skipped} ->
+      trimmed = String.trim(line)
+      if trimmed == "" do
+        {counts, skipped + 1}
+      else
+        case String.split(trimmed, " ", parts: 2) do
+          [level, msg] ->
+            case level do
+              "ERROR" -> {Map.update(counts, level, 1, &(&1 + 1)), skipped}
+              "WARN" -> {Map.update(counts, level, 1, &(&1 + 1)), skipped}
+              "INFO" -> {Map.update(counts, level, 1, &(&1 + 1)), skipped}
+              _ -> {counts, skipped + 1}
+            end
+          _ -> {counts, skipped + 1}
+        end
+      end
+    end)
+    error_words = Enum.flat_map(lines, fn line ->
+      case String.split(String.trim(line), " ", parts: 2) do
+        ["ERROR", msg] -> String.split(String.downcase(msg))
+        _ -> []
+      end
+    end)
+    freqs = Enum.frequencies(error_words)
+    top = freqs |> Enum.sort_by(fn {w, c} -> {-c, w} end) |> Enum.take(3)
+    for level <- ["ERROR", "WARN", "INFO"] do
+      IO.puts("#{level}: #{Map.get(counts, level, 0)}")
+    end
+    Enum.each(top, fn {w, c} -> IO.puts("#{w}: #{c}") end)
+    IO.puts("skipped #{skipped}")
+  end
+end
+
+LogStats.main()

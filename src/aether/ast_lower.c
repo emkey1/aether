@@ -968,12 +968,16 @@ AST *buildArraySlice(AetherParser *p, AST *base, AST *lo, AST *hi, int line) {
                          "`self.%s[a..b]`.", baseName, baseName);
                 reportAetherAstError(path, diagLine, "slice", detail, hint);
             } else if (baseName) {
-                char hint[160];
+                char hint[1200];
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of '%s', sliced here with `[a..b]`.", baseName);
-                snprintf(hint, sizeof(hint),
-                         "declare it with its type before this line, for example "
-                         "`let %s: Int[] = ...;` (or `Text`).", baseName);
+                /* an earlier line sets it with no `let`: that line, in Aether's
+                 * words (Elixir's `trimmed = String.trim(line)`, a walk ahead of
+                 * a model tester's round 822) */
+                if (!aetherUndeclaredAssignHint(p, baseName, diagLine, hint, sizeof(hint)))
+                    snprintf(hint, sizeof(hint),
+                             "declare it with its type before this line, for example "
+                             "`let %s: Int[] = ...;` (or `Text`).", baseName);
                 reportAetherAstError(path, diagLine, "slice", detail, hint);
             } else {
                 reportAetherAstError(path, diagLine, "slice",

@@ -1,0 +1,2 @@
+:26: [SYN-001]
+in Aether the line is `loop p in top { fx { println(p.w, ": ", p.c); } }`.

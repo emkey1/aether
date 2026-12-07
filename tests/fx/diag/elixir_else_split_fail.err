@@ -1,0 +1,4 @@
+:7: [SYN-001]
+this is Elixir: in Aether `else` is `} else {`
+so the line is `let sp: Int = index_of(trimmed, " "); if sp >= 0 {`; the branch `[level, msg] ->` on line 9 is `let level: Text = trimmed[0..sp]; let msg: Text = trimmed[sp + 1..];` before its own lines, the `_ -> {counts, skipped + 1}` on line 16 is `} else { skipped += 1;`, and the `end`, line 17, is `}`.
+!this is Lua

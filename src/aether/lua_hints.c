@@ -118,6 +118,17 @@ static int luaLevel(const char *src) {
         trim(&a, &b);
         if (spanIs(a, b, "end") || spanIs(a, b, "end)")) ends++;
         if (startsWord(a, b, "local") || endsWord(a, b, "then") || endsWord(a, b, "do")) luaish++;
+        /* Elixir's `do` and `end` (elixir_hints.c, a model tester's round 822): a
+         * `defmodule`, `def f do`, `case x do`, a `fn x ->` or a branch's `->`, a pipe,
+         * `IO.puts(`, `Enum.` or `%{` is not Lua's */
+        if (startsWord(a, b, "defmodule") || ((startsWord(a, b, "def") || startsWord(a, b, "defp") ||
+                                               startsWord(a, b, "case")) && endsWord(a, b, "do")) ||
+            (b - a >= 2 && b[-1] == '>' && b[-2] == '-'))
+            return 0;
+        for (const char *c = a; c + 2 < b; c++)
+            if ((c[0] == '|' && c[1] == '>') || (c[0] == '%' && c[1] == '{') || strncmp(c, "IO.puts(", 8) == 0 ||
+                strncmp(c, "Enum.", 5) == 0)
+                return 0;
         bool inStr = false;
         for (const char *c = a; c < b && !marks; c++) {
             if (*c == '"') inStr = !inStr;

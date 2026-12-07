@@ -1,0 +1,3 @@
+:3: [SYN-001]
+the line is `let counts: Map[Text, Int] = {}; let skipped: Int = 0; loop line in lines {`, its `end)`, line 19, is `}`
+the loop sets the part that changed, `skipped += 1;`

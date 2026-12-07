@@ -40,6 +40,7 @@
 #include "aether/lua_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/elixir_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -897,11 +898,12 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Lua, Scala or Julia program's line in Aether's words (lua_hints.c,
-     * scala_hints.c, julia_hints.c) */
+    /* a Lua, Scala, Julia or Elixir program's line in Aether's words
+     * (lua_hints.c, scala_hints.c, julia_hints.c, elixir_hints.c) */
     const char *lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
+    if (!lua) lua = aetherElixirLineHint(line);
     if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
@@ -14319,6 +14321,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     const char *lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
+    if (!lua) lua = aetherElixirLineHint(line);
     if (lua) hint = lua;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
@@ -14427,6 +14430,13 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
             snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Julia: in Aether line %d is %s", l, name,
                      l, jl + sizeof(kJl) - 1);
+            return true;
+        }
+        static const char kEx[] = "this is Elixir: in Aether the line is ";
+        const char *ex = jl ? NULL : aetherElixirLineHint(l);
+        if (ex && strncmp(ex, kEx, sizeof(kEx) - 1) == 0) {
+            snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Elixir: in Aether line %d is %s", l,
+                     name, l, ex + sizeof(kEx) - 1);
             return true;
         }
         if (strncmp(rhs, "array(", 6) == 0 || (rhs[0] == '[' && rhs[1] == ']')) {

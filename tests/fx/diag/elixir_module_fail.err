@@ -1,0 +1,4 @@
+:1: [SYN-001]
+hint: this is Elixir: Aether has no module block in one program, so leave out this line and its `end`, line 35; each `def` in it is a top-level `fn`, and line 37's `LogStats.main()` is `main();`.
+33 more lines, 2 to 34, are still Elixir
+!this is Scala

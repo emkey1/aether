@@ -1,0 +1,2 @@
+:23: [SYN-001]
+in Aether the line is `let levels: Text[] = ["ERROR", "WARN", "INFO"]; loop level in levels {`, and its `end`, line 25, is `}`.

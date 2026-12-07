@@ -1,0 +1,3 @@
+:21: [SYN-001]
+`type Pair { w: Text; c: Int; }` at the top level
+let sorted: Pair[] = sorted_by_desc(sorted_by(rows, "w"), "c"); let top: Pair[] = sorted[0..min(3, length(sorted))];

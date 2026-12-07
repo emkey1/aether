@@ -1,0 +1,2 @@
+:15: [SYN-001]
+the line is `let error_words: Text[] = []; loop line in lines {`, its `end)`, line 20, is `}`, and where a branch gives back a list, the loop adds it, `error_words = error_words + split(lower(msg), " ");`

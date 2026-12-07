@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-17
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Elixir lines told in Aether's words.** The model tester's Elixir series (round 822) began with
+  `defmodule LogStats do`, which SYN-001 called a "missing operator or `=` between `defmodule` and `LogStats`".
+  When a program is plainly Elixir (`defmodule`, `def f do`, `for x <- xs do`, `case x do`, `IO.puts`, `Enum.`,
+  `%{`, `fn x ->`), an error on an Elixir line now gets that line in Aether: the module and its `end` left out,
+  `def main do` as `fn main() -> Void {`, `M.main()` as `main();`, a first assignment as a typed `let`,
+  `Enum.reduce(xs, {%{}, 0}, fn x, {m, n} -> ... end)` as a `let` per part and a `loop`, the tuple a branch gives
+  back as the statements that change those parts (`skipped += 1;`), `case x do "A" -> ...` as one `if` chain,
+  `String.split(s, " ", parts: 2)` as `index_of` and two slices, `Enum.flat_map` and `Enum.frequencies` as loops,
+  `Enum.sort_by(m, fn {w, c} -> {-c, w} end) |> Enum.take(3)` as a record per pair sorted minor key first and a
+  slice, `for x <- [...] do` through a typed list, `Enum.each` over those records, and `IO.puts("#{a}: #{b}")` as
+  `fx { println(a, ": ", b); }`, `IO` and `Enum` at rea's scope check included. The first hint ends with the count
+  of the other Elixir lines and the Aether form of each Elixir form they use. Walked from round 822's program to a
+  run with the right output, one hint at a time (`elixir_*_fail`, `elixir_walk_pass`).
+- **Scala's and Lua's hints step aside for Elixir.** Once `defmodule` was gone, `for x <- xs do` read as Scala
+  ("in Aether the line is `fn main() -> Void { ret do; }`"), and `do` with `end` as Lua.
+- **A slice of a name set with no `let` names that line.** `trimmed[0..sp]`, after `trimmed = String.trim(line)`,
+  was told "declare it with its type before this line, for example `let trimmed: Int[] = ...;`"; it now gets the
+  line that sets it, in Aether's words when the program is another language's.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-16`.
+
 ## 2026-12-07-16
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

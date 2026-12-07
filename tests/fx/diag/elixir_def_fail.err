@@ -1,0 +1,3 @@
+:1: [SYN-001]
+this is Elixir: in Aether the line is `fn main() -> Void {`, and its `end`, line 33, is `}`.
+!this is Scala

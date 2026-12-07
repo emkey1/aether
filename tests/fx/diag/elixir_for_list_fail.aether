@@ -1,0 +1,30 @@
+  type Pair { w: Text; c: Int; }
+fn main() -> Void {
+    let lines: Text[] = ["ERROR disk full", "INFO user login", "", "DEBUG noise here", "WARN low memory", "ERROR disk full again", "ERROR network timeout", "info not a level", "WARN low battery", "ERROR network timeout too", "ERROR disk full now", "  ", "ERROR bad request"];
+    let counts: Map[Text, Int] = {}; let skipped: Int = 0; loop line in lines {
+      let trimmed: Text = trim(line);
+      if trimmed == "" {
+        skipped += 1;
+      } else {
+        let sp: Int = index_of(trimmed, " "); if sp >= 0 {
+          let level: Text = trimmed[0..sp]; let msg: Text = trimmed[sp + 1..];
+            if level == "ERROR" || level == "WARN" || level == "INFO" { counts[level] = get(counts, level, 0) + 1; } else { skipped += 1; }
+          } else { skipped += 1;
+        }
+      }
+    }
+    let error_words: Text[] = []; loop line in lines {
+      let t: Text = trim(line); let sp: Int = index_of(t, " "); if sp >= 0 && t[0..sp] == "ERROR" {
+        let msg: Text = t[sp + 1..]; error_words = error_words + split(lower(msg), " ");
+      }
+    }
+    freqs = Enum.frequencies(error_words)
+    let rows: Pair[] = []; loop w in keys(freqs) { rows = rows + [new Pair { w: w, c: freqs[w] }]; } let sorted: Pair[] = sorted_by_desc(sorted_by(rows, "w"), "c"); let top: Pair[] = sorted[0..min(3, length(sorted))];
+    for level <- ["ERROR", "WARN", "INFO"] do
+      IO.puts("#{level}: #{Map.get(counts, level, 0)}")
+    end
+    Enum.each(top, fn {w, c} -> IO.puts("#{w}: #{c}") end)
+    IO.puts("skipped #{skipped}")
+  }
+
+main();

@@ -1,0 +1,2 @@
+:16: [SYN-001]
+so the line is `let t: Text = trim(line); let sp: Int = index_of(t, " "); if sp >= 0 && t[0..sp] == "ERROR" {`; the branch `["ERROR", msg] ->` on line 17 is `let msg: Text = t[sp + 1..]; error_words = error_words + split(lower(msg), " ");`, the `_ -> []` on line 18 keeps nothing, so leave it out

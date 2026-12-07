@@ -2,6 +2,7 @@
 #include "aether/lua_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/elixir_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4997,6 +4998,7 @@ static void aetherCheckCallNode(const AST *node,
             const char *lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);
+            if (!lua) lua = aetherElixirLineHint(line);
             if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
         /* A print on a line of its own inside a function: that line in an

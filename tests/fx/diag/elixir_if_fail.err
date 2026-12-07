@@ -1,0 +1,2 @@
+:5: [SYN-001]
+this is Elixir: in Aether the line is `if trimmed == "" {`, and its `end`, line 18, is `}`.

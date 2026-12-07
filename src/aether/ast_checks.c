@@ -10,6 +10,7 @@
 #include "aether/ast_internal.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/elixir_hints.h"
 
 /* ARR-002: a second index applied to a variable declared with only
  * one `[]`. `let dp: Int[] = []; dp[i][j]` is the DP-table shape
@@ -2790,6 +2791,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
     const char *scala = aetherScalaLineHint(line);
     if (!scala) scala = aetherJuliaLineHint(line);
+    if (!scala) scala = aetherElixirLineHint(line);
     if (scala)
         aetherDiagf("hint: %s\n", scala);
     else
