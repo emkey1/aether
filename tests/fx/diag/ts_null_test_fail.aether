@@ -1,0 +1,8 @@
+// `x !== null` with no tuple in sight: Aether has no `null`, and a function
+// that may have no result returns `(T, Bool)` (a model tester's round 710).
+fn main() -> Void {
+    let x: Int = 3;
+    if (x !== null) {
+        fx { println(x); }
+    }
+}

@@ -8871,6 +8871,26 @@ On the same build. Line 33 became the hint's `let revenue: Map[Text, Real] = {};
 
 On the same build. Line 35 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 on line 36, "identifier 'o' not in scope.", with a hint about a function nested in `parseLine`. The tool's binary in its sandbox gives SYN-001 on line 36 for `const o = parseLine(line);`, with the hint `let o: __AetherTuple1 = parseLine(line);` and "Lines 41, 44 and 45 are `const`s like it". The fifty-seventh pasted answer that the build did not give (708 added to the list of round 642). **Finding:** the build's hint named the internal record a tuple function returns, `__AetherTuple1`, a type no program can write; **2026-12-06-23** takes the tuple apart instead, `let (o, ok) = parseLine(line);`, then `if !ok { ... }` (checked with the round's program).
 
+## The same tester's seven hundred and ninth round — 2026-12-06
+
+On the dev build 2026-12-06-23 (fe6f995), switched to before the round, and round 708's program run again unchanged, as asked. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 36, with the new hint `let (o, ok) = parseLine(line);`, then `if !ok { ... }`, and "Lines 41, 44 and 45 are `const`s like it", where 2026-12-06-22 named `__AetherTuple1`.
+
+## The same tester's seven hundred and tenth round — 2026-12-06
+
+On the same build. Line 36 became the hint's `let (o, ok) = parseLine(line);`, word for word; line 37's `if (o === null) {`, the test the hint's `if !ok { ... }` stands for, stayed. **The pasted answer is not the build's:** it gives SYN-001 on line 41 for `const cur = revenue.get(o.item) ?? 0;`, with a hint the build does not write (`let cur = get(revenue, o.item, 0);`). The tool's binary in its sandbox gives SYN-001 on line 37, "expected an expression after '==', found '='.", with "write `==` or `!=`: Aether has one kind of equality." The fifty-eighth pasted answer that the build did not give (710 added to the list of round 642). **Finding:** `o === null` where `o` came out of `let (o, ok) = ...` is `!ok`, and the hint said only `==`; the next build says so (`if !ok {`).
+
+## The same tester's seven hundred and eleventh round — 2026-12-06
+
+On the same build. Line 37's `===` became `==`, keeping `o == null`, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 38, "`++` is not Aether syntax.", with the hint `skipped += 1;`. **Finding:** with `++` mended, the build's next report is line 41's `revenue.get(...)`, and `o == null` on line 37 says nothing until the scope pass; when it does, the next build names `!ok` for it too (`if !ok {`).
+
+## The same tester's seven hundred and twelfth round — 2026-12-06
+
+On the same build. Line 38 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SYN-001 on line 41 for `const cur = revenue.get(o.item) ?? 0;`, the runtime-`const` message, with a hint the build does not write there (`let cur = get(revenue, o.item, 0);`). The tool's binary in its sandbox gives SCOPE-001 on line 41, "Map[Text, Real] has no method 'get'.", with the hint `get(revenue, o.item, 0)`: the default comes third, for `?? 0`. The fifty-ninth pasted answer that the build did not give (712 added to the list of round 642).
+
+## The same tester's seven hundred and thirteenth round — 2026-12-07
+
+On the same build. Line 41's `revenue.get(o.item) ?? 0` became the hint's `get(revenue, o.item, 0)`, word for word, its `const` kept, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 41 for the runtime `const`, with the hint `let cur: Real = get(revenue, o.item, 0);` and "Lines 44 and 45 are `const`s like it", then SCOPE-001 on line 42, "Map[Text, Real] has no method 'set'.", with the hint `revenue[o.item] = cur + o.qty * o.price;`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

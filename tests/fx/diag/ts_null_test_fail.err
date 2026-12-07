@@ -1,0 +1,2 @@
+:5: [SYN-001] Aether parser error: expected an expression after '!=', found '='.
+hint: Aether has no `null` and one kind of equality: a function that may have no result returns `(T, Bool)`, and the caller writes `let (x, ok) = f(...);` and tests `!ok`.

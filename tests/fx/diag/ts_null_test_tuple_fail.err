@@ -1,0 +1,2 @@
+:10: [SYN-001] Aether parser error: expected an expression after '==', found '='.
+hint: Aether has no `null`: `o === null` is `!ok` here, the Bool `let (o, ok)` took: write `if !ok {`.

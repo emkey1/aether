@@ -1497,6 +1497,41 @@ static const char *aetherIsNaNSourceHint(void) {
     return hint;
 }
 
+/* `if (o == null)` after `let (o, ok) = parseLine(line);`: the test is the
+ * Bool the tuple gave, `!ok` (a model tester's round 711 wrote `o == null`
+ * from the `===` hint). NULL when no such comparison follows a tuple. */
+static const char *aetherNullTestSourceHint(const char *word) {
+    static PSCAL_THREAD_LOCAL char hint[320];
+    const char *src = aetherGetLastSource();
+    if (!src || !word) return NULL;
+    size_t wl = strlen(word);
+    for (const char *q = strstr(src, word); q; q = strstr(q + wl, word)) {
+        if (q > src && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
+        if (isalnum((unsigned char)q[wl]) || q[wl] == '_') continue;
+        const char *b = q;
+        while (b > src && b[-1] == ' ') b--;
+        if (b - src < 2 || b[-1] != '=' || (b[-2] != '=' && b[-2] != '!')) continue;
+        bool none = b[-2] == '=';
+        const char *le = b - 2;
+        while (le > src && le[-1] == ' ') le--;
+        const char *l = le;
+        while (l > src && (isalnum((unsigned char)l[-1]) || l[-1] == '_')) l--;
+        if (le <= l || le - l >= 40) continue;
+        char pat[60];
+        snprintf(pat, sizeof(pat), "let (%.*s, ", (int)(le - l), l);
+        const char *d = strstr(src, pat);
+        if (!d || d > l) continue;
+        const char *o0 = d + strlen(pat), *o1 = o0;
+        while (isalnum((unsigned char)*o1) || *o1 == '_') o1++;
+        if (*o1 != ')' || o1 == o0 || o1 - o0 >= 40) continue;
+        snprintf(hint, sizeof(hint), "Aether has no `%s`: `%.*s %s %s` is `%s%.*s` here, the Bool `let (%.*s, %.*s)` "
+                 "took: write `if %s%.*s {`.", word, (int)(le - l), l, none ? "==" : "!=", word, none ? "!" : "",
+                 (int)(o1 - o0), o0, (int)(le - l), l, (int)(o1 - o0), o0, none ? "!" : "", (int)(o1 - o0), o0);
+        return hint;
+    }
+    return NULL;
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
@@ -1552,6 +1587,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if (strcmp(ident, "isNaN") == 0 && (hint = aetherIsNaNSourceHint()) != NULL) {
+        return hint;
+    }
+    if ((strcmp(ident, "null") == 0 || strcmp(ident, "None") == 0 || strcmp(ident, "nil") == 0 ||
+         strcmp(ident, "NULL") == 0 || strcmp(ident, "undefined") == 0) &&
+        (hint = aetherNullTestSourceHint(ident)) != NULL) {
         return hint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {

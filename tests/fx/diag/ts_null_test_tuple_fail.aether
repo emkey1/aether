@@ -1,0 +1,13 @@
+// TypeScript's `if (o === null)` after `let (o, ok) = parseLine(line);`: the
+// test is the tuple's Bool (a model tester's round 710; the hint said only
+// `==`).
+type Order { item: Text; }
+fn parseLine(line: Text) -> (Order, Bool) {
+    ret (new Order { item: line }, true);
+}
+fn main() -> Void {
+    let (o, ok) = parseLine("pen");
+    if (o === null) {
+        fx { println("none"); }
+    }
+}

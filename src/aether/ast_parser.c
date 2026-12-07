@@ -1813,8 +1813,44 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start) {
         char op0 = *p->exprAfterOpText, now = *p->current.start;
         if ((p->exprAfterOpLen == 2 && now == '=' && p->exprAfterOpText[1] == '=') && (op0 == '=' || op0 == '!')) {
-            static PSCAL_THREAD_LOCAL char eqHint[320];
+            static PSCAL_THREAD_LOCAL char eqHint[420];
             snprintf(eqHint, sizeof(eqHint), "write `==` or `!=`: Aether has one kind of equality.");
+            /* `o === null` after `let (o, ok) = parseLine(line);` is `!ok`
+             * (a model tester's round 710: told only `==`, the next stop was
+             * `null`). */
+            const char *src = p->lexer.source;
+            const char *r = p->current.start + 1;
+            while (*r == ' ') r++;
+            int rl = 0;
+            while (isalpha((unsigned char)r[rl])) rl++;
+            if (src && aetherNullWord(r, rl)) {
+                const char *le = p->exprAfterOpText;
+                while (le > src && le[-1] == ' ') le--;
+                const char *l = le;
+                while (l > src && (isalnum((unsigned char)l[-1]) || l[-1] == '_')) l--;
+                char okName[40] = "";
+                if (le > l && le - l < 40) {
+                    char pat[60];
+                    snprintf(pat, sizeof(pat), "let (%.*s, ", (int)(le - l), l);
+                    const char *d = strstr(src, pat);
+                    if (d && d < l) {
+                        const char *o0 = d + strlen(pat), *o1 = o0;
+                        while (isalnum((unsigned char)*o1) || *o1 == '_') o1++;
+                        if (*o1 == ')' && o1 > o0 && o1 - o0 < (long)sizeof(okName))
+                            snprintf(okName, sizeof(okName), "%.*s", (int)(o1 - o0), o0);
+                    }
+                }
+                bool isNone = op0 == '=';
+                if (okName[0])
+                    snprintf(eqHint, sizeof(eqHint), "Aether has no `%.*s`: `%.*s %s %.*s` is `%s%s` here, the Bool "
+                             "`let (%.*s, %s)` took: write `if %s%s {`.", rl, r, (int)(le - l), l,
+                             isNone ? "===" : "!==", rl, r, isNone ? "!" : "", okName, (int)(le - l), l, okName,
+                             isNone ? "!" : "", okName);
+                else
+                    snprintf(eqHint, sizeof(eqHint), "Aether has no `%.*s` and one kind of equality: a function that "
+                             "may have no result returns `(T, Bool)`, and the caller writes `let (x, ok) = f(...);` "
+                             "and tests `!ok`.", rl, r);
+            }
             aetherMoreLinesNote(p->lexer.source, line, eqHint, sizeof(eqHint), '=');
             hint = eqHint;
         }

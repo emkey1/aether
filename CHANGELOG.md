@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-06-24
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- `if (o === null) {` after `let (o, ok) = parseLine(line);` was told only "write `==` or `!=`: Aether has one kind of
+  equality."; it is told `o === null` is `!ok` here, the Bool `let (o, ok)` took: write `if !ok {` (`!==` is `ok`), a
+  model tester's round 710. Without such a `let`, `=== null` is told how a
+  function with no result returns `(T, Bool)` and its caller tests `!ok`.
+- `if (o == null) {` after the same `let` is told the same `if !ok {` with SCOPE-001 for `null` (and for `None`, `nil`,
+  `NULL` or `undefined`), where it was told Aether has no `null`, in general.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-23`.
+
 ## 2026-12-06-23
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

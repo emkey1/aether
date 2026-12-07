@@ -1,0 +1,2 @@
+:9: [SCOPE-001]
+hint: Aether has no `null`: `o == null` is `!ok` here, the Bool `let (o, ok)` took: write `if !ok {`.
