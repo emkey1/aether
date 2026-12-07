@@ -1,0 +1,6 @@
+fn main() -> Void {
+  let n: Text = "oslo";
+  let xs: Real[] = [1.0, 2.5];
+  let avg: Real = sum(xs) / length(xs);
+  print('$n: ${xs.length} readings, avg ${avg.toStringAsFixed(1)}');
+}

@@ -1,0 +1,8 @@
+fn main() -> Void {
+  let names = <String>[
+    "ana", "bo",
+  ];
+  for (final n in names) {
+    print('$n');
+  }
+}

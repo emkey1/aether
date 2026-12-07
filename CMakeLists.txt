@@ -161,6 +161,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/julia_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/elixir_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/perl_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/dart_hints.c
 )
 
 add_executable(aether ${AETHER_SOURCES})

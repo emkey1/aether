@@ -42,6 +42,7 @@
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/perl_hints.h"
+#include "aether/dart_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -899,11 +900,13 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Perl, Lua, Scala, Julia or Elixir program's line in Aether's words
-     * (perl_hints.c, lua_hints.c, scala_hints.c, julia_hints.c,
-     * elixir_hints.c); Perl's first: a Perl program mended part way can
-     * pass for Julia's, and Perl's own marks pass for no other's */
+    /* a Perl, Dart, Lua, Scala, Julia or Elixir program's line in Aether's
+     * words (perl_hints.c, dart_hints.c, lua_hints.c, scala_hints.c,
+     * julia_hints.c, elixir_hints.c); Perl's first: a Perl program mended
+     * part way can pass for Julia's, and Perl's own marks pass for no
+     * other's; Dart's marks pass for no other's either */
     const char *lua = aetherPerlLineHint(line);
+    if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -14565,6 +14568,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
                                   const char *hint) {
     g_aetherAstErrorSerial++;
     const char *lua = aetherPerlLineHint(line);
+    if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);

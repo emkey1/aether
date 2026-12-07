@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-26
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Dart's lines told in Aether's words.** A model tester's Dart series (from round 877) mended one line a round, and
+  some lines took three: `final lines = <String>[` over five lines was told `let lines = <String>[;`, cut short and
+  still Dart, and once mended that way, "less or equal is written `<=`". `dart_hints.c` joins the Perl, Lua, Scala,
+  Julia and Elixir files: when a program is plainly Dart (a `dart:` import, `for (final x in xs)`,
+  `toStringAsFixed`, `double.tryParse`, `putIfAbsent(k, () => ...)`, a cascade `..sort()`, a typed literal
+  `<String>[`, `Map<String, int>`, or `print('$x')`), an error on a Dart line is told that line as Aether writes it,
+  and the first hint ends with the count of the other Dart lines and the Aether form of each Dart form they use. It
+  covers `void main() {` and typed functions, `final`, `var` and typed declarations (a list over several lines told
+  whole), `for (final x in xs)` and counted `for` loops, `double.tryParse(s)` with its `== null` test as
+  `try_parse_real` and `!tOk`, `putIfAbsent(k, () => []).add(x)` as `get(m, k, []) + [x]`, `m[k] ?? 0` as `get`,
+  `keys.toList()..sort()`, `m[k]!`, `reduce(min)`, `reduce(max)` and `reduce((a, b) => a + b)` as `min_of`, `max_of`
+  and `sum`, `isEmpty`, `isNotEmpty` and `compareTo`, and `print` with `$x` and `${x.toStringAsFixed(1)}` as an `fx`
+  block's `println` with `format_float`; a short block is told with its header, as for Perl. Walked ahead from the
+  tester's program, every step is told the line it needs, 27 steps to a program that runs and prints what Dart's
+  would, but for the round-half-even `8.2` (`dart_list_decl_fail`, `dart_typed_let_fail`, `dart_try_parse_fail`,
+  `dart_null_test_fail`, `dart_put_if_absent_fail`, `dart_reduce_fail`, `dart_print_fail`, `dart_block_fail`).
+- **Dart's imports** are told as Dart's: "this is Dart: Aether's builtins need no import, so leave out the line"
+  (`dart_import_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-25`.
+
 ## 2026-12-07-25
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -1,0 +1,10 @@
+fn main() -> Void {
+  let raw: Text[] = ["3.5", "x", "2"];
+  let bad: Int = 0;
+  for (final s in raw) {
+    final t = double.tryParse(s.trim());
+    if (t == null) { bad++; continue; }
+    print('ok $t');
+  }
+  print('bad $bad');
+}

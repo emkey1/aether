@@ -1,0 +1,6 @@
+fn main() -> Void {
+  let xs: Real[] = [2.5, 4.0, 1.5];
+  final lo = xs.reduce(min);
+  final avg = xs.reduce((a, b) => a + b) / xs.length;
+  print('low $lo avg ${avg.toStringAsFixed(2)}');
+}

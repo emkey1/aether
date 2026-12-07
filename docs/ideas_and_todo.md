@@ -9545,6 +9545,46 @@ On the same build. The two pragma lines went, as IMP-001 said, and `let h: Map[T
 
 On the same build, the model was told the two lines that were not the task's. Line 12 became `if !(length(f) == 3) { skipped += 1; continue; }` and the `h` test went. The pasted answer is the build's, and the output is the task's: `ana: 89.0`, `bob: 88.0`, `cy: 83.0`, `dee: 50.0`, `most scores: art 3`, `skipped 4`. With five lines added ("fay math 89", a blank, "gus art 0", "hal art -5" and "eve art 62"), ana and fay tie at 89.0 and print in name order, art counts 5, and it counts 6 skipped. **The Perl series ends here**, running and right: 27 rounds from round 850's first try. Its findings shipped in `2026-12-07-22` to `-25`: Perl's lines told in Aether's words, a short block or loop told whole, and a map that nothing declares told so.
 
+## The same tester's eight hundred and seventy-seventh round — 2026-12-07
+
+On the dev build 2026-12-07-25 (a6da000), switched to before the round. **The Dart series begins**, on a new task (reading texts "station,temp"; skip the lines without exactly two parts or whose temp is not a number, and count them; for each station by name, its number of readings and its lowest, highest and average temp to one decimal; the station with the widest range, ties by name, with that range; the lines skipped). The model wrote it as a hurried model with Dart habits would, 41 lines: `import 'dart:io';` and `import 'dart:math';`, `void main() {`, `final lines = <String>[ ... ];` over five lines, `final Map<String, List<double>> temps = {};`, `var skipped = 0;`, `for (final line in lines) {`, `line.split(',')`, `final t = double.tryParse(parts[1].trim());` tested `t == null`, `temps.putIfAbsent(parts[0].trim(), () => []).add(t);`, `temps.keys.toList()..sort()`, `temps[n]!`, `xs.reduce(min)`, `xs.reduce((a, b) => a + b) / xs.length`, `widest.isEmpty`, `n.compareTo(widest) < 0` and `print('$n: ${xs.length} readings, low $lo, high $hi, avg ${avg.toStringAsFixed(1)}');`. **The pasted answer is the build's**: SYN-001 on line 1, the `dart:io` import told as another language's library, to leave out (`-25`'s hint). Written in Aether, the task prints Dart's output but for one average: maloy's 8.25 prints `8.2`, as `format_float` rounds half to even (the guides say so), where Dart's `toStringAsFixed` gives `8.3`.
+
+## The same tester's eight hundred and seventy-eighth round — 2026-12-07
+
+On the same build. Line 1 went, as told, and nothing else changed. **The pasted answer is the build's**: the same SYN-001 on the `dart:math` import.
+
+## The same tester's eight hundred and seventy-ninth round — 2026-12-07
+
+On the same build. The second import went, as told. **The pasted answer is the build's**: SYN-001 on line 1, `void main() {`, told "`main` is `fn main() -> Void { ... }`". The server held back the first reply, which quoted a run on other code than the code it showed ("they differ from line 1"), and asked once more; the second was right.
+
+## The same tester's eight hundred and eightieth round — 2026-12-07
+
+On the same build. Line 1 became `fn main() -> Void {`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, `final lines = <String>[`, told "a variable is `let lines = <String>[;`". **Finding:** the hint wrote the first line of a five-line list as a whole statement, cut short and still Dart.
+
+## The same tester's eight hundred and eighty-first round — 2026-12-07
+
+On the same build. Line 2 became the hint's `let lines = <String>[`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, "expected an expression after '=', found '<'", with the hint "less or equal is written `<=`". **Finding:** a wrong hint after a wrong one; the typed literal is Dart's. **Fixed for the next build** with the rest of the Dart series' findings: Dart's lines told in Aether's words, the list over five lines whole, "in Aether lines 2 to 6 are `let lines: Text[] = ["oslo,-3.5", ...];`", and the same for `let lines = <String>[` (`dart_list_decl_fail`, `dart_typed_let_fail`).
+
+## The same tester's eight hundred and eighty-second round — 2026-12-07
+
+On the same build. Line 2 became `let lines = [`, and nothing else changed. **The pasted answer is the build's**: TYPE-001, "cannot infer the type of 'lines' from its initializer", with "write the array type: `let lines: Text[] = [...];`". Three rounds for one statement.
+
+## The same tester's eight hundred and eighty-third round — 2026-12-07
+
+On the same build. Line 2 became `let lines: Text[] = [`, as told. **The pasted answer is the build's**: SYN-001 on line 7, `final Map<String, List<double>> temps = {};`, told `let temps: Map[Text, Real[]] = {};`.
+
+## The same tester's eight hundred and eighty-fourth round — 2026-12-07
+
+On the same build. Line 7 became the hint's line, word for word. **The pasted answer is the build's**: SYN-001 on line 8, `var skipped = 0;`, told `let skipped: Int = 0;`.
+
+## The same tester's eight hundred and eighty-fifth round — 2026-12-07
+
+On the same build. Line 8 became the hint's line, word for word. **The pasted answer is the build's**: SYN-001 on line 9, `for (final line in lines) {`, told the general loop form, "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }` over a range, with a plain name and no parentheses". Walked ahead from round 877's program on the next build, every step is told the line it needs as Aether writes it, a short block with its header: 27 steps to a run that prints the task's output (`dart_try_parse_fail`, `dart_null_test_fail`, `dart_put_if_absent_fail`, `dart_reduce_fail`, `dart_print_fail`, `dart_block_fail`).
+
+## The same tester's eight hundred and eighty-sixth round — 2026-12-07
+
+On the same build. Line 9 became `loop line in lines {`, as told. **The pasted answer is the build's**: SYN-001 on line 10, `final parts = line.split(',');`, told `let parts: Text[] = line.split(",");`, still Dart on its right side.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

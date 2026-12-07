@@ -1,0 +1,12 @@
+fn main() -> Void {
+  let names: Text[] = ["bo", "al"];
+  let widest: Text = "";
+  loop n in names {
+    if (widest.isEmpty || n.compareTo(widest) < 0) {
+      widest = n;
+    }
+  }
+  if (widest.isNotEmpty) {
+    print('first $widest');
+  }
+}

@@ -1,0 +1,9 @@
+fn main() -> Void {
+  let rows: Text[] = ["a,1", "b,2", "a,3"];
+  let by: Map[Text, Int[]] = {};
+  loop row in rows {
+    let parts: Text[] = split(row, ",");
+    by.putIfAbsent(parts[0], () => []).add(int.parse(parts[1]));
+  }
+  fx { println(length(keys(by))); }
+}

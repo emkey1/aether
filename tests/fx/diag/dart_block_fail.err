@@ -1,0 +1,2 @@
+:5: [SCOPE-001]
+this is Dart: in Aether lines 5 to 7 are `if widest == "" || n < widest { widest = n; }`.

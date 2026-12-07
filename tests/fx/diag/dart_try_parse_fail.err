@@ -1,0 +1,3 @@
+:4: [SYN-001]
+this is Dart: in Aether the line is `loop s in raw {`. 4 more lines, 5 to 9, are still Dart
+`final t = double.tryParse(s);` and `t == null` are `let (t, tOk) = try_parse_real(s);` and `!tOk`

@@ -1,0 +1,9 @@
+fn main() -> Void {
+  final names = <String>[
+    "ana", "bo",
+    "cy",
+  ];
+  for (final n in names) {
+    print('$n has ${n.length} letters');
+  }
+}

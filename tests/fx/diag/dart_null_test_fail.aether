@@ -1,0 +1,10 @@
+fn main() -> Void {
+  let raw: Text[] = ["3.5", "x", "2"];
+  let bad: Int = 0;
+  loop s in raw {
+    let (t, tOk) = try_parse_real(trim(s));
+    if (t == null) { bad++; continue; }
+    print('ok $t');
+  }
+  print('bad $bad');
+}

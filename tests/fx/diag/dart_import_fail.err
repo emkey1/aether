@@ -1,2 +1,2 @@
 :1: [SYN-001]
-leave out this line (`dart:io` is another language's library)
+this is Dart: Aether's builtins need no import, so leave out the line.
