@@ -4849,7 +4849,7 @@ static void aetherCheckCallNode(const AST *node,
                                 const char *canonical,
                                 int fxDepth,
                                 const char *pureFnName) {
-    char detail[1024];
+    char detail[2048];
     const char *display;
     int isEffectful;
     int line;
@@ -4984,7 +4984,7 @@ static void aetherCheckCallNode(const AST *node,
         else
             snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { %.40s(...); }`", display);
         /* the line's own call (a Go walk, 2026-12-06) */
-        char goLine[1000] = "";
+        char goLine[1700] = "";
         if (goPrint) {
             char gh[560];
             if (aetherGoPrintLineHint(aetherGetLastSource(), line, gh, sizeof(gh)))

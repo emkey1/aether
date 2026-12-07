@@ -9071,6 +9071,34 @@ On the same build. All five messages were acted on, each word for word: `array(`
 
 On the same build. A new series, Lua habits, on a new task (transaction texts "name,amount"; skip the lines that do not have exactly two parts or whose amount is not a whole number, and count them; total the amounts by name; print each name with its balance in alphabetical order, then the name with the lowest balance, ties by name, then the number skipped): `local function split(s, sep)` with `string.gmatch` and `table.insert`, `function main()`, `local` everywhere, a list and a map both written `{}`, `for i, line in ipairs(lines) do`, `#parts ~= 2`, `then`/`else`/`end`, `tonumber(parts[2])` and `== nil`, 1-based `parts[1]` and `parts[2]`, `for k, v in pairs(balances)`, `table.sort(names)`, `print(string.format("%s: %d", ...))`, `..`, no `;` and no types, and a `main()` call, 60 lines. **The pasted answer is not the build's:** it gives "'local' is not Aether syntax." with a `let` hint. The tool's binary in its sandbox gives SYN-001 on line 1, "missing operator or `=` between `local` and `function`?", with the generic hint about two expressions on one line. The eighty-second pasted answer that the build did not give (758 added to the list of round 642). **Finding:** walked ahead, every Lua line stops the parser with a message about one token and no line to write, `print(string.format(...))` with the generic FX-001 hint, `table.insert` and `table.sort` with SCOPE-001 and no hint, and `balances[parts[1]] = 0` parses as it is, so a walk that mends only the lines named runs and prints the amounts as names (`30: 30`). The next build (2026-12-07-8) writes each Lua line in Aether's words, counts Lua's indexes from 0 and names the other lines that count from 1.
 
+## The same tester's seven hundred and fifty-ninth round — 2026-12-07
+
+On the dev build 2026-12-07-8 (c2f3c31), switched to before the round, in a fresh conversation: the old one, at 1.9 MB, ended twice in a server error, its prompt longer than the model's context. Lines 1 to 7, the `split` helper, went as the hint said, with the blank line after them, and nothing else changed; the call `split(line, ",")` stays. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 1, "'function' is not Aether syntax.", with the line written whole, `fn main() -> Void {`, and its `end`, line 50, named to become `}`.
+
+## The same tester's seven hundred and sixtieth round — 2026-12-07
+
+On the same build. Line 1 became the hint's `fn main() -> Void {` and line 50's `end` became `}`, each word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 2, `local lines = {`, with the list's first line written whole, `let lines: Text[] = [`, and its closing `}`, line 13, named to become `];`.
+
+## The same tester's seven hundred and sixty-first round — 2026-12-07
+
+On the same build. Line 2 became the hint's `let lines: Text[] = [` and line 13's `}` became `];`, each word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 14, `local balances = {}`, with the line written whole as a typed empty map, `let balances: Map[Text, Int] = {};`.
+
+## The same tester's seven hundred and sixty-second round — 2026-12-07
+
+On the same build. Line 14 became the hint's `let balances: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 15, `local skipped = 0`, with `let skipped = 0;`.
+
+## The same tester's seven hundred and sixty-third round — 2026-12-07
+
+On the same build. Line 15 became the hint's `let skipped = 0;`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 16, `for i, line in ipairs(lines) do`, "expected 'in' in loop range.", with `loop line in lines {` and its `end`, line 31, named to become `}`.
+
+## The same tester's seven hundred and sixty-fourth round — 2026-12-07
+
+On the same build. Line 16 became the hint's `loop line in lines {` and its `end`, line 31, became `}`, each word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 17, `local parts = split(line, ",")`, with `let parts = split(line, ",");`. **Finding:** the series mends one line a round, each message right, and round 758's 50 Lua lines need about 26 rounds to run; a model with a few repair attempts stops long before. The next build (2026-12-07-9) ends each Lua line's hint, when three lines or more are still Lua, with their count and range and the Aether form of each Lua form they use, the 1-based index first.
+
+## The same tester's seven hundred and sixty-fifth round — 2026-12-07
+
+On the same build. Line 17 became the hint's `let parts = split(line, ",");`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 18, `if #parts ~= 2 then`, "unexpected token in block; expected a statement.", with `if length(parts) != 2 {`, its `else`, line 20, to become `} else {`, and its `end`, line 30, `}`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

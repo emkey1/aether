@@ -11,7 +11,10 @@
  * Lua's 1-based indexes counted from 0.
  *
  * aetherLuaLineHint(line) gives that hint, or NULL when the program is not
- * Lua or the line is not one this file can write. */
+ * Lua or the line is not one this file can write. When three lines or more
+ * besides it are still Lua, the hint ends with their count and range and the
+ * Aether form of each Lua form they use (restNote): the build stops at one
+ * line an error, and the tester's series took a round a line (round 764). */
 
 #include "aether/lua_hints.h"
 #include "aether/parser.h"
@@ -710,11 +713,154 @@ static void otherShiftsNote(const char *src, int line, const char *name, char *n
     snprintf(note + nl, n - nl, " %s %s count `%s` from 1 too.", nf > 1 ? "Lines" : "Line", list, name);
 }
 
+/* The rest of the program, when three lines or more besides `line` are still
+ * Lua: the build tells them one error at a time, a round each, so a model
+ * mending only the line named needs a round per line (26 for round 758's
+ * 50 lines). " 29 more lines, 16 to 49, are still Lua, and the build tells
+ * them one at a time: in Aether, indexes count from 0, so Lua's `parts[2]` is
+ * `parts[1]`; ..." -- one clause per Lua form those lines use, the 1-based
+ * index first (missed, it runs and gives wrong output), up to about 560
+ * characters, then "the rest line by line." */
+enum {
+    LR_INDEX = 1 << 0, LR_LOCAL = 1 << 1, LR_FUNC = 1 << 2, LR_BLOCK = 1 << 3, LR_ELSE = 1 << 4,
+    LR_ELSEIF = 1 << 5, LR_NE = 1 << 6, LR_LEN = 1 << 7, LR_CAT = 1 << 8, LR_IPAIRS = 1 << 9,
+    LR_PAIRS = 1 << 10, LR_INSERT = 1 << 11, LR_SORT = 1 << 12, LR_PRINT = 1 << 13, LR_TONUM = 1 << 14,
+    LR_NIL = 1 << 15,
+};
+
+static unsigned luaFormsOf(const char *a, const char *b, char *idx, size_t idxN) {
+    unsigned f = 0;
+    if (startsWord(a, b, "local")) {
+        const char *s = a + 5;
+        while (s < b && *s == ' ') s++;
+        f |= startsWord(s, b, "function") ? LR_FUNC : LR_LOCAL;
+    }
+    if (startsWord(a, b, "function")) f |= LR_FUNC;
+    if (endsWord(a, b, "then") || endsWord(a, b, "do") || spanIs(a, b, "end") || spanIs(a, b, "end)")) f |= LR_BLOCK;
+    if (spanIs(a, b, "else")) f |= LR_ELSE | LR_BLOCK;
+    if (startsWord(a, b, "elseif")) f |= LR_ELSEIF | LR_BLOCK;
+    if (startsWord(a, b, "print")) f |= LR_PRINT;
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"' || *c == '\'') {
+            char qc = *c;
+            for (c++; c < b && *c != qc; c++) if (*c == '\\' && c + 1 < b) c++;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '-' && c[1] == '-') break;
+        bool wordStart = c == a || !(wordCh(c[-1]) || c[-1] == '.');
+        if (c + 1 < b && c[0] == '~' && c[1] == '=') f |= LR_NE;
+        else if (*c == '#' && c + 1 < b && (wordCh(c[1]) || c[1] == '(')) f |= LR_LEN;
+        else if (c + 1 < b && c[0] == '.' && c[1] == '.' && (c + 2 >= b || c[2] != '.')) { f |= LR_CAT; c++; }
+        else if (wordStart && strncmp(c, "ipairs(", 7) == 0) f |= LR_IPAIRS;
+        else if (wordStart && strncmp(c, "pairs(", 6) == 0) f |= LR_PAIRS;
+        else if (wordStart && strncmp(c, "table.insert(", 13) == 0) f |= LR_INSERT;
+        else if (wordStart && strncmp(c, "table.sort(", 11) == 0) f |= LR_SORT;
+        else if (wordStart && strncmp(c, "tonumber(", 9) == 0) f |= LR_TONUM;
+        else if (wordStart && strncmp(c, "nil", 3) == 0 && (c + 3 >= b || !wordCh(c[3]))) {
+            /* only a map's `m[k] == nil`; a local's `nil` is told on its line */
+            const char *q = c;
+            while (q > a && q[-1] == ' ') q--;
+            if (q - a >= 2 && (q[-1] == '=') && (q[-2] == '=' || q[-2] == '~')) {
+                q -= 2;
+                while (q > a && q[-1] == ' ') q--;
+                if (q > a && q[-1] == ']') f |= LR_NIL;
+            }
+        }
+        else if (wordStart && wordCh(*c) && !isdigit((unsigned char)*c)) {
+            /* `parts[1]`: a name indexed by a number from 1 */
+            const char *w = c;
+            while (c < b && wordCh(*c)) c++;
+            if (c + 2 < b && *c == '[' && isdigit((unsigned char)c[1]) && c[1] != '0') {
+                const char *d = c + 1;
+                long v = 0;
+                while (d < b && isdigit((unsigned char)*d)) v = v * 10 + (*d++ - '0');
+                if (d < b && *d == ']') {
+                    f |= LR_INDEX;
+                    if (!idx[0])
+                        snprintf(idx, idxN, "indexes count from 0, so Lua's `%.*s[%ld]` is `%.*s[%ld]`", (int)(c - w),
+                                 w, v, (int)(c - w), w, v - 1);
+                }
+            }
+            c--;
+        }
+    }
+    return f;
+}
+
+static void restNote(const char *src, int skipFrom, int skipTo, char *note, size_t n) {
+    unsigned forms = 0;
+    int count = 0, first = 0, last = 0;
+    char idx[140] = "";
+    const char *ls = src;
+    for (int l = 1; ls && *ls; l++) {
+        const char *le = lineEnd(ls), *a = ls, *b = le;
+        trim(&a, &b);
+        /* a line already Aether's ends with `;`, `{` or `}` */
+        bool mended = a < b && (b[-1] == ';' || b[-1] == '{' || b[-1] == '}');
+        if ((l < skipFrom || l > skipTo) && a < b && !mended) {
+            unsigned f = luaFormsOf(a, b, idx, sizeof(idx));
+            if (f) {
+                forms |= f;
+                count++;
+                if (!first) first = l;
+                last = l;
+            }
+        }
+        ls = *le ? le + 1 : NULL;
+    }
+    if (count < 3) return;
+    char blk[160] = "";
+    if (forms & LR_BLOCK)
+        snprintf(blk, sizeof(blk), "`then` and `do` are `{`%s%s, and `end` is `}`",
+                 forms & LR_ELSE ? ", `else` is `} else {`" : "",
+                 forms & LR_ELSEIF ? ", `elseif c then` is `} else if c {`" : "");
+    const char *items[16];
+    int ni = 0;
+    if (forms & LR_INDEX) items[ni++] = idx;
+    if (forms & LR_LOCAL) items[ni++] = "`local x = v` is `let x = v;`";
+    if (forms & LR_FUNC) items[ni++] = "`function f(a)` is `fn f(a: Type) -> Type {`";
+    if (forms & LR_BLOCK) items[ni++] = blk;
+    if (forms & LR_NE) items[ni++] = "`~=` is `!=`";
+    if (forms & LR_LEN) items[ni++] = "`#xs` is `length(xs)`";
+    if (forms & LR_IPAIRS) items[ni++] = "`for _, v in ipairs(xs) do` is `loop v in xs {`";
+    if (forms & LR_PAIRS) items[ni++] = "`for k, v in pairs(m) do` is `loop k in m {`, with `m[k]` for `v`";
+    if ((forms & LR_PRINT) && (forms & LR_CAT))
+        items[ni++] = "`print(a .. b)` is `fx { println(a, b); }`, and `..` elsewhere is `+`";
+    else if (forms & LR_PRINT) items[ni++] = "`print(a)` is `fx { println(a); }`";
+    else if (forms & LR_CAT) items[ni++] = "`..` is `+`";
+    if (forms & LR_INSERT) items[ni++] = "`table.insert(xs, v)` is `xs = xs + [v];`";
+    if (forms & LR_SORT) items[ni++] = "`table.sort(xs)` is `xs = sorted(xs);`";
+    if (forms & LR_TONUM) items[ni++] = "`local n = tonumber(s)` is `let (n, ok) = try_parse_int(s);`";
+    if (forms & LR_NIL) items[ni++] = "`m[k] == nil` is `!has(m, k)`";
+    char body[640];
+    size_t bu = (size_t)snprintf(body, sizeof(body), " %d more lines, %d to %d, are still Lua, and the build tells them "
+                                 "one at a time: in Aether, ", count, first, last);
+    int shown = 0;
+    for (int i = 0; i < ni; i++) {
+        size_t il = strlen(items[i]);
+        /* the clause, its "; " and a closing "; the rest line by line." */
+        if (bu + 2 + il + 24 > 560 && shown > 0) break;
+        bu += (size_t)snprintf(body + bu, sizeof(body) - bu, "%s%s", shown == 0 ? "" : "; ", items[i]);
+        shown++;
+    }
+    if (shown < ni) snprintf(body + bu, sizeof(body) - bu, "; the rest line by line.");
+    else snprintf(body + bu, sizeof(body) - bu, ".");
+    size_t nl = strlen(note);
+    if (nl < n) snprintf(note + nl, n - nl, "%s", body);
+}
+
+/* `hint` with restNote's word on the other Lua lines, those from `skipFrom`
+ * to `skipTo` left out. */
+static const char *withRest(char *hint, size_t n, const char *src, int skipFrom, int skipTo) {
+    restNote(src, skipFrom, skipTo, hint, n);
+    return hint;
+}
+
 /* The last line written, bare, for aetherLuaLibraryHint. */
 static PSCAL_THREAD_LOCAL char g_luaLastOut[600];
 
 const char *aetherLuaLineHint(int line) {
-    static PSCAL_THREAD_LOCAL char hint[900];
+    static PSCAL_THREAD_LOCAL char hint[1600];
     g_luaLastOut[0] = '\0';
     const char *src = aetherGetLastSource();
     int level = src && line > 0 ? luaLevel(src) : 0;
@@ -742,7 +888,7 @@ const char *aetherLuaLineHint(int line) {
     }
     if (a >= b) return NULL;
     int ind = indentOf(ls);
-    char outS[600], noteS[400] = "";
+    char outS[600], noteS[1000] = "";
     LuaBuf o = { outS, sizeof(outS), 0, true };
     outS[0] = '\0';
     LuaCtx cx;
@@ -772,7 +918,7 @@ const char *aetherLuaLineHint(int line) {
                      "leave out this function, lines %d to %d; the calls to it stay as they are. A `[^,]+` match "
                      "drops empty pieces and `split` keeps them: `split(\",9\", \",\")` is `[\"\", \"9\"]`.",
                      line, endLine);
-            return hint;
+            return withRest(hint, sizeof(hint), src, line, endLine);
         }
         const char *pa[12], *pb[12];
         int np = splitArgs(n1 + 1, pe, pa, pb, 12);
@@ -811,7 +957,7 @@ const char *aetherLuaLineHint(int line) {
         if (q >= b) {
             snprintf(hint, sizeof(hint), "this is Lua: a variable is made with `let` and its first value, `let %.*s: "
                      "Int = 0;` or `let %.*s: Text = \"\";`.", nl, n0, nl, n0);
-            return hint;
+            return withRest(hint, sizeof(hint), src, line, line);
         }
         if (*q == ',') return NULL;
         if (*q != '=') return NULL;
@@ -833,7 +979,7 @@ const char *aetherLuaLineHint(int line) {
                          "type, `let %.*s: Int = 0;` for an Int or `let %.*s: Text = \"\";` for a Text%s.", nl, n0, nl,
                          n0, nl, n0, tested ? tested1 : "");
             }
-            return hint;
+            return withRest(hint, sizeof(hint), src, line, line);
         }
         if (spanIs(v, ve, "{}")) {
             char pat[48];
@@ -853,7 +999,7 @@ const char *aetherLuaLineHint(int line) {
             snprintf(hint, sizeof(hint), "this is Lua: `{}` is a map in Aether and `[]` a list, and an empty one is "
                      "made with its type: `let %.*s: %s = %s;`.", nl, n0, map ? "Map[Text, Int]" : "Text[]",
                      map ? "{}" : "[]");
-            return hint;
+            return withRest(hint, sizeof(hint), src, line, line);
         }
         if (spanIs(v, ve, "{")) {
             /* a list written over the lines below */
@@ -876,7 +1022,7 @@ const char *aetherLuaLineHint(int line) {
             else
                 snprintf(hint, sizeof(hint), "this is Lua: a list is written in `[` and `]` in Aether, `let %.*s: %s = [`.",
                          nl, n0, ty);
-            return hint;
+            return withRest(hint, sizeof(hint), src, line, line);
         }
         if (startsWord(v, ve, "tonumber") && v + 8 < ve && v[8] == '(') {
             const char *e = matchClose(v + 8, ve);
@@ -1037,12 +1183,12 @@ const char *aetherLuaLineHint(int line) {
     if (spanIs(a, b, "goto continue")) {
         snprintf(hint, sizeof(hint), "this is Lua: Aether has `continue`, so this is `continue;`, and the "
                  "`::continue::` label goes.");
-        return hint;
+        return withRest(hint, sizeof(hint), src, line, line);
     }
     if (b - a > 4 && a[0] == ':' && a[1] == ':' && b[-1] == ':' && b[-2] == ':') {
         snprintf(hint, sizeof(hint), "this is Lua: Aether has no labels: leave out `%.*s`, and the `goto` that "
                  "jumps to it is `continue;` or `break;`.", (int)(b - a), a);
-        return hint;
+        return withRest(hint, sizeof(hint), src, line, line);
     }
     /* calls: `table.insert(xs, v)`, `table.sort(xs)`, `print(...)`, `main()` */
     {
@@ -1181,7 +1327,7 @@ done:
     }
     snprintf(g_luaLastOut, sizeof(g_luaLastOut), "%s", outS);
     snprintf(hint, sizeof(hint), "this is Lua: in Aether the line is `%s`.%s", outS, noteS);
-    return hint;
+    return withRest(hint, sizeof(hint), src, line, line);
 }
 
 /* `table.insert(names, k)` and `table.sort(names)` parse as calls and stop

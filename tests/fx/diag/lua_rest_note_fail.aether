@@ -1,0 +1,12 @@
+fn main() -> Void {
+    let lines: Text[] = ["a,1", "b,2", "c"];
+    local total = 0
+    local low = nil
+    for _, line in ipairs(lines) do
+        local parts = split(line, ",")
+        if #parts ~= 2 or low == nil then
+            total = total + length(parts[1])
+        end
+    end
+    print("total " .. total)
+}

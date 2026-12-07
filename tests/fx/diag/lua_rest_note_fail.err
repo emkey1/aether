@@ -1,0 +1,3 @@
+:3: [SYN-001]
+hint: this is Lua: in Aether the line is `let total = 0;`. 8 more lines, 4 to 11, are still Lua, and the build tells them one at a time: in Aether, indexes count from 0, so Lua's `parts[1]` is `parts[0]`; `local x = v` is `let x = v;`; `then` and `do` are `{`, and `end` is `}`; `~=` is `!=`; `#xs` is `length(xs)`; `for _, v in ipairs(xs) do` is `loop v in xs {`; `print(a .. b)` is `fx { println(a, b); }`, and `..` elsewhere is `+`.
+!`!has(m, k)`

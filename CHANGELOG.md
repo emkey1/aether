@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-9
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- A program written with Lua's habits was told one line an error, and a model mending the line named needed a round
+  for each (about 26 for a 50-line program). When three lines or more besides the one named are still Lua, its hint
+  ends with their count and range and the Aether form of each Lua form they use, the 1-based index first: "29 more
+  lines, 16 to 49, are still Lua, and the build tells them one at a time: in Aether, indexes count from 0, so Lua's
+  `parts[2]` is `parts[1]`; `local x = v` is `let x = v;`; `then` and `do` are `{`, `else` is `} else {`, and `end`
+  is `}`; ...", up to about 560 characters, then "the rest line by line."
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-8`.
+
 ## 2026-12-07-8
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
