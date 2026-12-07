@@ -1,0 +1,4 @@
+:50: [FX-001]
+hint: `fx { println("orders ", length(orders)); }`
+hint: `fx { println("skipped ", skipped); }`
+!fx { print("orders \(

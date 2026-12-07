@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-21
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **FX-001 on a print whose text holds a template.** A print on a line of its own in a function, with no `fx` block,
+  was told the line as written: `fx { print("orders \(orders.count)"); }`, Swift's template kept, beside FMT-001's
+  warning that tells the call. FX-001 now wraps the call FMT-001 wrote, `fx { println("orders ", length(orders)); }`,
+  and writes no line when the warning wrote no whole call (a value to work out on a line above) (a model tester's
+  round 848; `swift_fx_interp_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-20`.
+
 ## 2026-12-07-20
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

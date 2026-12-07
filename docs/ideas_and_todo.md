@@ -9405,6 +9405,38 @@ On the same build. Line 20 became `let totals: Map[Text, Real] = {};`, as told, 
 
 On the same build. Line 23 became the hint's `totals[o.customer] = get(totals, o.customer, 0) + Double(o.qty) * o.price;`, word for word, `Double` and all, and nothing else changed. The pasted answer is the build's, word for word: SCOPE-001 on line 23, "identifier 'Double' not in scope.", told `real(n)`, the round that round 840's finding saves.
 
+## The same tester's eight hundred and forty-second round — 2026-12-07
+
+On the dev build 2026-12-07-20 (2246255), switched to before the round. Line 23's `Double(o.qty)` became `real(o.qty)`, as told, and nothing else changed. The pasted answer is the build's, word for word: SYN-001 on line 24's `qtys[o.item, default: 0] += o.qty`, told `qtys[o.item] = get(qtys, o.item, 0) + o.qty;`.
+
+## The same tester's eight hundred and forty-third round — 2026-12-07
+
+On the same build. Line 24 became the hint's `qtys[o.item] = get(qtys, o.item, 0) + o.qty;`, word for word, and nothing else changed. The pasted answer is the build's, word for word: SCOPE-001 on line 26, "Map[Text, Real] has no field 'sorted'.", told to sort the map's entries as records (`type Entry { key: Text; value: Real; }`, the `loop k in totals` fill, `sorted_by_desc(es, "value")`, and "key" first for the ties).
+
+## The same tester's eight hundred and forty-fourth round — 2026-12-07
+
+On the same build. The hint was followed whole: `type Entry { key: Text; value: Real; }` at the top, and line 26 became `let es: Entry[] = [];`, the `loop k in totals` fill, and `let sorted = sorted_by_desc(sorted_by(es, "key"), "value")`. The pasted answer is the build's, word for word: SYN-001 on line 34's `for (name, total) in sorted {`, "a loop has one variable.", told `loop e in sorted { let name: Text = e.key; let total: Real = e.value; ... }`.
+
+## The same tester's eight hundred and forty-fifth round — 2026-12-07
+
+On the same build. Line 34 became the hint's `loop e in sorted {` with `let name: Text = e.key; let total: Real = e.value;` on the line after it, and nothing else changed. The pasted answer is the build's, word for word: SYN-001 on line 36's `print("\(name): \(String(format: "%.2f", total))")`, told `println(name, ": ", format_float(total, 2))`, and FMT-001 on the same line.
+
+## The same tester's eight hundred and forty-sixth round — 2026-12-07
+
+On the same build. Line 36 became the hint's `println(name, ": ", format_float(total, 2))`, word for word, and nothing else changed. The pasted answer is the build's, word for word: SYN-001 on line 38's `if let best = qtys.sorted { ... }.first {`, the -19 hint with the record named `QtysEntry`, since the program already declares an `Entry` (the map's entries as records, sorted as the closure asks, and `.first` as `if length(qtysSorted) > 0 { let best: QtysEntry = qtysSorted[0]; ... }`).
+
+## The same tester's eight hundred and forty-seventh round — 2026-12-07
+
+On the same build. The hint was followed whole: `type QtysEntry { key: Text; value: Int; }` at the top, and line 38 became the fill, the sort and `if length(qtysSorted) > 0 { let best: QtysEntry = qtysSorted[0];`, the old body and its `}` kept. The pasted answer is the build's, word for word: the FMT-001 warning on line 47's `print("most ordered: \(best.key) \(best.value)")`, told `println("most ordered: ", best.key, " ", best.value)`, and SCOPE-001 on line 49's `!orders.isEmpty`, the -19 hint `length(orders) > 0`.
+
+## The same tester's eight hundred and forty-eighth round — 2026-12-07
+
+On the same build. Line 47 became the hint's `println("most ordered: ", best.key, " ", best.value)` and line 49 `if length(orders) > 0 {`, word for word, and nothing else changed. The pasted answer is the build's, word for word: FMT-001 warnings on lines 50 and 52 (`print("orders \(orders.count)")`, `print("skipped \(skipped)")`), told `println("orders ", length(orders))` and `println("skipped ", skipped)`, and FX-001 on lines 41, 47, 50 and 52, the program's printing having no `fx` block. **Finding (small):** FX-001's hints on lines 50 and 52 wrap the line as it stands, `fx { print("orders \(orders.count)"); }`, Swift's interpolation and all, so a model that follows the error and not the warning keeps a text that prints `\(orders.count)`. The hint should wrap the call FMT-001 tells. **2026-12-07-21** does: `fx { println("orders ", length(orders)); }`, and no call when the warning wrote none whole (`swift_fx_interp_fail`).
+
+## The same tester's eight hundred and forty-ninth round — 2026-12-07
+
+On the same build. The four printing lines went into `fx { ... }` blocks, as told, and lines 50 and 52 took FMT-001's calls, `println("orders ", length(orders))` and `println("skipped ", skipped)`, with them. The pasted answer is the build's, and the output is the task's: `dee: 51.96`, `cy: 17.50`, `bob: 14.25`, `ana: 10.50`, `most ordered: pen 11`, `orders 8`, `skipped 4`. With three lines added (`"eve,pad,8,1.78125"`, `"x,y"` and a blank), bob and eve tie at 14.25 and print in name order, pad and pen tie at 11 and `pad` is named, and it counts 9 orders and 6 skipped. **The second Swift series ends here**: 19 rounds from round 831's first try to a right answer. Its findings shipped in `2026-12-07-19` to `-21`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

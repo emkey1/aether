@@ -58,6 +58,50 @@ static void reportAetherError(const char *kind, int line, const char *detail);
 static PSCAL_THREAD_LOCAL int g_fxHintGiven = 0;
 static int expectedOpaqueReturnKind(const char *name, size_t len, int *returnsKind);
 
+/* The call FMT-001 wrote for a print whose text holds a template, by line and
+ * text, so FX-001's hint for that line wraps the call as told and not the
+ * text as written: `fx { print("orders \(orders.count)"); }` kept Swift's
+ * template (a model tester's round 848). A NULL call: the warning wrote none
+ * whole (a value worked out on a line above). */
+typedef struct {
+    int line;
+    char *text;
+    char *call;
+} AetherFmtFix;
+static PSCAL_THREAD_LOCAL AetherFmtFix g_fmtFixes[32];
+static PSCAL_THREAD_LOCAL int g_fmtFixCount = 0;
+
+static void aetherFmtFixesClear(void) {
+    for (int i = 0; i < g_fmtFixCount; i++) {
+        free(g_fmtFixes[i].text);
+        free(g_fmtFixes[i].call);
+    }
+    g_fmtFixCount = 0;
+}
+
+void aetherNoteFmtFix(int line, const char *text, const char *call) {
+    if (!text || g_fmtFixCount >= (int)(sizeof(g_fmtFixes) / sizeof(g_fmtFixes[0]))) return;
+    AetherFmtFix *f = &g_fmtFixes[g_fmtFixCount];
+    f->line = line;
+    f->text = strdup(text);
+    f->call = call ? strdup(call) : NULL;
+    if (!f->text) {
+        free(f->call);
+        return;
+    }
+    g_fmtFixCount++;
+}
+
+/* 1 when FMT-001 flagged this line's text; *call is its whole call or NULL. */
+static int aetherFmtFixFor(int line, const char *text, const char **call) {
+    for (int i = 0; text && i < g_fmtFixCount; i++)
+        if (g_fmtFixes[i].line == line && strcmp(g_fmtFixes[i].text, text) == 0) {
+            *call = g_fmtFixes[i].call;
+            return 1;
+        }
+    return 0;
+}
+
 /* Aether source-level type name of an opaque handle kind. */
 static const char *opaqueHandleTypeName(int kind) {
     switch (kind) {
@@ -5031,12 +5075,22 @@ static void aetherCheckCallNode(const AST *node,
                     } else if (*c == '(') depth++;
                     else if (*c == ')' && --depth == 0 && c + 1 != le) whole = false;
                 }
-                if (whole && depth == 0 && g_fxHintGiven)
-                    snprintf(ownLine, sizeof(ownLine), "\nhint: `fx { %.*s; }`", (int)(le - ls), ls);
+                /* a text FMT-001 flagged: the call it wrote, or none when it
+                 * wrote no whole call (its warning tells the line) */
+                const char *told = NULL;
+                const AST *lit = node && node->child_count == 1 ? node->children[0] : NULL;
+                bool flagged = lit && lit->type == AST_STRING && lit->token && lit->token->value &&
+                               aetherFmtFixFor(line, lit->token->value, &told);
+                const char *wc = told ? told : ls;
+                int wl = told ? (int)strlen(told) : (int)(le - ls);
+                if (flagged && !told)
+                    ;
+                else if (whole && depth == 0 && g_fxHintGiven)
+                    snprintf(ownLine, sizeof(ownLine), "\nhint: `fx { %.*s; }`", wl, wc);
                 else if (whole && depth == 0)
                     snprintf(ownLine, sizeof(ownLine), "\nhint: put it in an `fx { ... }` block in this function's own "
                              "body: an `fx` block around a call of this function does not count; here, `fx { %.*s; }`",
-                             (int)(le - ls), ls);
+                             wl, wc);
             }
         }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
@@ -7570,6 +7624,7 @@ char *aetherResolveImportPath(const char *path) {
 void aetherSemanticResetState(void) {
     g_aether_source_path = NULL;
     g_fxHintGiven = 0;
+    aetherFmtFixesClear();
     free(g_declaredValues.names);
     memset(&g_declaredValues, 0, sizeof(g_declaredValues));
     reaSemanticResetState();

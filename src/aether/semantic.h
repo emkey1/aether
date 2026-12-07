@@ -21,6 +21,10 @@ int aetherIsNameTypedBuiltin(const char *name);
  * increments the semantic error count; a warning does not. */
 void aetherSemanticReportCoded(const char *code, const char *kind, int line,
                                const char *detail, int isError);
+/* FMT-001's call for a print whose text (as the literal holds it) has a
+ * template, or NULL when it wrote none whole: FX-001's hint for the same line
+ * wraps that call. */
+void aetherNoteFmtFix(int line, const char *text, const char *call);
 /* NARROW-001's test: why `node` is provably Real ("a Real literal", ...), or
  * NULL when it is not (Int / Int, min/max/clamp/abs and the untyped stay quiet). */
 const char *aetherNarrowingRealReason(const AST *node);

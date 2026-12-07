@@ -516,6 +516,13 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
         snprintf(detail, sizeof(detail),
                  "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: pass `%s` as its own "
                  "argument: `%s(\"...\", %s)`%s.", (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, name, fn, name, endNote);
+    /* the call as told, whole only when the text was the call's one argument
+     * and no value waits for a line above: FX-001 wraps it */
+    if (call->child_count == 1) {
+        char whole[340];
+        bool told = ok && !exprs && (size_t)snprintf(whole, sizeof(whole), "%s(%s)", fn, args) < sizeof(whole);
+        aetherNoteFmtFix(line, s, told ? whole : NULL);
+    }
     aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
 }
 
