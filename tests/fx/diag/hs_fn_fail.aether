@@ -1,0 +1,24 @@
+
+// average of a list
+average :: [Double] -> Double
+average xs = sum xs / fromIntegral (length xs)
+
+grade :: Double -> String
+grade avg
+  | avg >= 90 = "A"
+  | avg >= 80 = "B"
+  | otherwise = "C"
+
+main :: IO ()
+main = do
+  let rows = ["ana,math,91", "bo,math,78", "ana,art,85", "cy,math,x", "bo,art,88", "cy,art,95", "oops"]
+  let good = [ (n, s) | r <- rows, let ws = words (map (\c -> if c == ',' then ' ' else c) r),
+               length ws == 3, let [n, _, v] = ws, Just s <- [readMaybe v :: Maybe Double] ]
+  let scores = foldl' (\m (n, s) -> M.insertWith (++) n [s] m) M.empty good
+  forM_ (M.toList scores) $ \(name, ss) -> do
+    let avg = average ss
+    printf "%s: %.1f (%s)\n" name avg (grade avg)
+  let best = fst $ maximumBy (comparing (average . snd)) (M.toList scores)
+  when (length good < length rows) $
+    putStrLn $ "skipped " ++ show (length rows - length good)
+  putStrLn $ "best: " ++ best

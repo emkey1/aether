@@ -1,0 +1,2 @@
+:5: [SYN-001]
+this is Haskell: in Aether lines 5 to 6 are `type Parsed { m: Text; t: Text; d: Int; } let parsed: Parsed[] = []; loop l in loans { let ps: Text[] = split(l, ","); if length(ps) != 3 { continue; } let m: Text = ps[0]; let t: Text = ps[1]; let ds: Text = ps[2]; let (d, dOk) = try_parse_int(ds); if !dOk { continue; } if d <= 0 { continue; } parsed = parsed + [new Parsed { m: m, t: t, d: d }]; }`.

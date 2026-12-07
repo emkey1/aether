@@ -1,0 +1,14 @@
+
+
+  let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,x,0.90", "east,apple,5,1.25", "badline", "south,bread,4,2.00", "east,pear,3,0.90", "west,apple,1,abc"];
+  type Parsed { r: Text; p: Text; q: Int; pr: Real; } let parsed: Parsed[] = []; loop s in sales { let parts: Text[] = split(s, ","); if length(parts) != 4 { continue; } let r: Text = parts[0]; let p: Text = parts[1]; let qs: Text = parts[2]; let ps: Text = parts[3]; let (q, qOk) = try_parse_int(qs); if !qOk { continue; } let (pr, prOk) = try_parse_real(ps); if !prOk { continue; } parsed = parsed + [new Parsed { r: r, p: p, q: q, pr: pr }]; }
+  let skipped: Int = length(sales) - length(parsed);
+  let totals: Map[Text, Real] = {}; loop x in parsed { totals[x.r] = get(totals, x.r, 0.0) + real(x.q) * x.pr; }
+  let counts: Map[Text, Int] = {}; loop x in parsed { counts[x.r] = get(counts, x.r, 0) + 1; }
+  let units: Map[Text, Int] = {}; loop x in parsed { units[x.p] = get(units, x.p, 0) + x.q; }
+  loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }
+  let (best, bestTotal) = maximumBy (comparing (\(r, t) -> (t, Down r))) (Map.toList totals)
+  printf "top region: %s %.2f\n" best bestTotal
+  let (topP, topU) = maximumBy (comparing snd) (Map.toList units)
+  putStrLn $ "most units: " ++ topP ++ " " ++ show topU
+  putStrLn $ "skipped " ++ show skipped

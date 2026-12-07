@@ -1,0 +1,2 @@
+:3: [SYN-001]
+this is Haskell: in Aether lines 3 to 4 are `fn average(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }`.

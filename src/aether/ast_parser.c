@@ -44,6 +44,7 @@
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
+#include "aether/haskell_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -909,6 +910,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     const char *lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
+    if (!lua) lua = aetherHaskellLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -14572,6 +14574,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     const char *lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
+    if (!lua) lua = aetherHaskellLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -25248,8 +25251,14 @@ static AST *parseAetherAstFile(const char *rawSource) {
         }
         /* Julia's `if c` with no `{`, its `end` mended to `}` (a model tester's round 813) */
         const char *jlBrace = p.current.type == REA_TOKEN_RIGHT_BRACE ? aetherJuliaBracelessHint(bline) : NULL;
+        /* Haskell's `-- a comment` (a walk-ahead of a model tester's Haskell series) */
+        const char *hsLine = p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
+                                 ? aetherHaskellLineHint(bline)
+                                 : NULL;
         if (jlBrace) {
             aetherDiagf("hint: %s\n", jlBrace);
+        } else if (hsLine) {
+            aetherDiagf("hint: %s\n", hsLine);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && strayClose > 0) {
             aetherDiagf("hint: the last declaration above it opens at line %d and closes at line %d: leave "
                         "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);

@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-29
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Haskell's lines told in Aether's words.** Ahead of the model tester's Haskell rounds, a program written in
+  Haskell's form is now told, one line at a time, the Aether line it needs, as Perl, Dart and R lines are: imports and
+  a `module` line are left out (maps, `split`, `try_parse_int` and `format_float` are built in); `main :: IO ()` and
+  `main = do` go, and the lines of the `do` block are the program; a `splitOn` helper is left out and its calls told as
+  `split(s, ",")`; a `--` comment becomes `//`; `let x = e` is told with its type. A comprehension with `let [a, b, c]
+  = parts` and `Just q <- [readMaybe s :: Maybe Int]` becomes a record type and a loop with `try_parse_int`;
+  `Map.fromListWith (+)`, `Map.fromList` and `foldl'` with `Map.insertWith` become loops over `get`; `mapM_` and
+  `forM_` over `Map.toList m` loop over `sorted(keys(m))`, in Haskell's order; `maximumBy` and `minimumBy (comparing
+  ...)` over a map or a list of records, `Down` and tuple keys included, keep the one GHC keeps (the last of the
+  largest, the first of the smallest); `putStrLn $ a ++ show n`, `printf`, `when` and `unless` become `fx` prints; a
+  top-level function of one equation, guards included, becomes an `fn`. Each hint ends with the count of lines still
+  in Haskell and a note on the usual forms (16 `hs_*_fail` fixtures). Walk-aheads of three Haskell programs (loans by
+  member, grades by student, sales by region) reach runs that print what the Haskell would, every step told the line
+  it needs, and none of 2,014 programs in the fixtures, the replay set and the backlog gets a Haskell hint.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-28`.
+
 ## 2026-12-07-28
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

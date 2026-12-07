@@ -1,0 +1,2 @@
+:11: [SYN-001]
+this is Haskell: in Aether the line is `let best: Text = ""; loop k in sorted(keys(scores)) { if best == "" || average(scores[k]) >= average(scores[best]) { best = k; } }`.

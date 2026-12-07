@@ -1,0 +1,2 @@
+:3: [SYN-001]
+this is Haskell: Aether's `split(s, ",")` is built in, so leave out lines 3 to 6, and `splitOn ',' s` is `split(s, ",")`.

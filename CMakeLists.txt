@@ -163,6 +163,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/perl_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/dart_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/r_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/haskell_hints.c
 )
 
 add_executable(aether ${AETHER_SOURCES})

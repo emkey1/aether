@@ -1,0 +1,2 @@
+:1: [SYN-001]
+this is Haskell: Aether needs no imports (maps, `split`, `try_parse_int` and `format_float` are built in), so leave out lines 1 to 5.

@@ -1,0 +1,2 @@
+:4: [SYN-001]
+this is Haskell: Aether runs a program's lines from the top, so leave out lines 4 to 5, `main :: IO ()` and `main = do`, and keep the lines of the `do` block.

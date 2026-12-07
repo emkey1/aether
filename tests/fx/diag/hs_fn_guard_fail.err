@@ -1,0 +1,2 @@
+:5: [SYN-001]
+this is Haskell: in Aether lines 5 to 9 are `fn grade(avg: Real) -> Text { if avg >= 90 { ret "A"; } if avg >= 80 { ret "B"; } ret "C"; }`.

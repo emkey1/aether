@@ -1,0 +1,2 @@
+:9: [SYN-001]
+this is Haskell: in Aether the line is `loop m in sorted(keys(counts)) { fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); } }`.

@@ -1,0 +1,2 @@
+:10: [TUP-001]
+this is Haskell: in Aether the line is `let best: Text = ""; let bestTotal: Real = 0.0; loop k in sorted(keys(totals)) { if best == "" || (totals[k] > totals[best] || (totals[k] == totals[best] && k <= best)) { best = k; bestTotal = totals[k]; } }`.

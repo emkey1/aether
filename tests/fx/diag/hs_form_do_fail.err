@@ -1,0 +1,2 @@
+:10: [SYN-001]
+this is Haskell: in Aether lines 10 to 12 are `loop name in sorted(keys(scores)) { let avg: Real = average(scores[name]); fx { println(name, ": ", format_float(avg, 1), " (", grade(avg), ")"); } }`.

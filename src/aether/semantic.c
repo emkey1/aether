@@ -6,6 +6,7 @@
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
+#include "aether/haskell_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4571,6 +4572,7 @@ const char *aetherBuiltinDocumentedReturnType(const char *name) {
 static void aetherReportBuiltinArityError(const char *display, int line, const char *detail) {
     /* an R line's `round(x, 2)`: the line in Aether's words (r_hints.c) */
     const char *near = aetherRLineHint(line);
+    if (!near) near = aetherHaskellLineHint(line);
     if (!near) near = aetherNearFunctionHint(display, 1);
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
@@ -5047,6 +5049,7 @@ static void aetherCheckCallNode(const AST *node,
             const char *lua = aetherPerlLineHint(line);
             if (!lua) lua = aetherDartLineHint(line);
             if (!lua) lua = aetherRLineHint(line);
+            if (!lua) lua = aetherHaskellLineHint(line);
             if (!lua) lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);

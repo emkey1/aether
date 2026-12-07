@@ -1,0 +1,2 @@
+:7: [SYN-001]
+this is Haskell: in Aether the line is `let counts: Map[Text, Int] = {}; loop x in parsed { counts[x.m] = get(counts, x.m, 0) + 1; }`.

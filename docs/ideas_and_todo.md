@@ -9677,6 +9677,62 @@ On the same build. Line 3 became the hint's `let totals: Map[Text, Real] = {};`,
 
 On the same build. Line 4 became the hint's `let counts: Map[Text, Int] = {};`, word for word, and line 5, past it, `units <- list()` became `let units: Map[Text, Int] = {};`, the same form. **The pasted answer is not the build's:** it is SYN-001 on line 5, `units <- list()`, told `let units: Map[Text, Int] = {};`, the build's answer for the program before line 5 changed (the source was mended after the run). The tool's binary in its sandbox gives line 6's `skipped <- 0`, told `let skipped: Int = 0;`. The run record named the slip: run 1 of 1, and "check: the output quoted in the reply is run 1's, but the program shown in the reply is not the program that run ran (they differ from line 5)". The hundred and sixth pasted answer that the build did not give (909 added to the list of round 642), the sixth of the kind of 825, 835, 838, 840 and 853, and the first of the R series.
 
+## The same tester's nine hundred and tenth round — 2026-12-07
+
+On the same build. Line 6 became the hint's `let skipped: Int = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `for (line in lines) {`, told `loop line in lines {`, with the note on the 27 other R lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's nine hundred and eleventh round — 2026-12-07
+
+On the dev build 2026-12-07-28 (6fab624), switched in before this round. Line 8 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `parts <- strsplit(line, ",")[[1]]`, told `let parts: Text[] = split(line, ",");`, with the note on the 26 other R lines.
+
+## The same tester's nine hundred and twelfth round — 2026-12-07
+
+On the same build. Line 9 became the hint's `let parts: Text[] = split(line, ",");`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `if (length(parts) != 4) { skipped <- skipped + 1; next }`, told `if length(parts) != 4 { skipped += 1; continue; }`, with the note on the 25 other R lines.
+
+## The same tester's nine hundred and thirteenth round — 2026-12-07
+
+On the same build. Line 10 became the hint's `if length(parts) != 4 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `qty <- suppressWarnings(as.integer(trimws(parts[3])))`, told `let (qty, qtyOk) = try_parse_int(trim(parts[2]));`, with the note on the 24 other R lines.
+
+## The same tester's nine hundred and fourteenth round — 2026-12-07
+
+On the same build. Line 11 became the hint's `let (qty, qtyOk) = try_parse_int(trim(parts[2]));`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `if (is.na(qty)) { skipped <- skipped + 1; next }`, told `if !qtyOk { skipped += 1; continue; }`, with the note on the 23 other R lines.
+
+## The same tester's nine hundred and fifteenth round — 2026-12-07
+
+On the same build. Line 12 became the hint's `if !qtyOk { skipped += 1; continue; }`, word for word, and line 13, past it, `price <- suppressWarnings(as.numeric(trimws(parts[4])))` became `let (price, priceOk) = try_parse_real(trim(parts[3]));`, the line the build told when the first call ran. **The pasted answer is the build's**: SYN-001 on line 14, `if (is.na(price)) { skipped <- skipped + 1; next }`, told `if !priceOk { skipped += 1; continue; }`, with the note on the 21 other R lines. The turn made two calls where one was asked (run 1 of 2 on the program with line 13 still R, run 2 of 2 on the program sent), and the server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's nine hundred and sixteenth round — 2026-12-07
+
+On the same build. Line 14 became the hint's `if !priceOk { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 15, `region <- trimws(parts[1])`, told `let region: Text = trim(parts[0]);`, with the note on the 20 other R lines.
+
+## The same tester's nine hundred and seventeenth round — 2026-12-07
+
+On the same build. Line 15 became the hint's `let region: Text = trim(parts[0]);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `product <- trimws(parts[2])`, told `let product: Text = trim(parts[1]);`, with the note on the 19 other R lines.
+
+## The same tester's nine hundred and eighteenth round — 2026-12-07
+
+On the same build. Line 16 became the hint's `let product: Text = trim(parts[1]);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `if (is.null(totals[[region]])) totals[[region]] <- 0`, told `if !has(totals, region) { totals[region] = 0.0; }`, with the note on the 18 other R lines.
+
+## The same tester's nine hundred and nineteenth round — 2026-12-07
+
+On the same build. Line 17 became the hint's `if !has(totals, region) { totals[region] = 0.0; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `totals[[region]] <- totals[[region]] + qty * price`, told `totals[region] = totals[region] + qty * price;`, with the note on the 17 other R lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's nine hundred and twentieth round — 2026-12-07
+
+On the same build. Line 18 became the hint's `totals[region] = totals[region] + qty * price;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 19, `if (is.null(counts[[region]])) counts[[region]] <- 0`, told `if !has(counts, region) { counts[region] = 0; }`, with the note on the 16 other R lines.
+
+## The same tester's nine hundred and twenty-first round — 2026-12-07
+
+On the same build. Line 19 became the hint's `if !has(counts, region) { counts[region] = 0; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 20, `counts[[region]] <- counts[[region]] + 1`, told `counts[region] = counts[region] + 1;`, with the note on the 15 other R lines.
+
+## The same tester's nine hundred and twenty-second round — 2026-12-07
+
+On the same build. Line 20 became the hint's `counts[region] = counts[region] + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 21, `if (is.null(units[[product]])) units[[product]] <- 0`, told `if !has(units, product) { units[product] = 0; }`, with the note on the 14 other R lines.
+
+## The same tester's nine hundred and twenty-third round — 2026-12-07
+
+On the same build. Line 21 became the hint's `if !has(units, product) { units[product] = 0; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 22, `units[[product]] <- units[[product]] + qty`, told `units[product] = units[product] + qty;`, with the note on the 13 other R lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

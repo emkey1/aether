@@ -1,0 +1,22 @@
+
+-- split a line on commas
+splitOn :: Char -> String -> [String]
+splitOn d s = case break (== d) s of
+  (a, []) -> [a]
+  (a, _:rest) -> a : splitOn d rest
+
+main :: IO ()
+main = do
+  let loans = ["ana,Dune,14", "bo,Emma,7", "ana,Ulysses,x", "cy,Dune,21",
+               "bad line", "bo,Dune,7", "ana,Emma,3", "cy,Beloved,-2"]
+  let parsed = [ (m, t, d) | l <- loans, let ps = splitOn ',' l, length ps == 3,
+                 let [m, t, ds] = ps, Just d <- [readMaybe ds :: Maybe Int], d > 0 ]
+  let skipped = length loans - length parsed
+  let counts = Map.fromListWith (+) [ (m, 1 :: Int) | (m, _, _) <- parsed ]
+  let days = Map.fromListWith (+) [ (m, d) | (m, _, d) <- parsed ]
+  mapM_ (\(m, n) -> printf "%s: %d loans, %d days\n" m n (days Map.! m)) (Map.toList counts)
+  let (lm, lt, ld) = maximumBy (comparing (\(_, _, d) -> d)) parsed
+  putStrLn $ "longest: " ++ lt ++ " (" ++ show ld ++ " days, " ++ lm ++ ")"
+  let (top, topDays) = maximumBy (comparing snd) (Map.toList days)
+  putStrLn $ "most days: " ++ top ++ " " ++ show topDays
+  putStrLn $ "skipped " ++ show skipped

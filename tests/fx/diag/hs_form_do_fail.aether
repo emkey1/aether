@@ -1,0 +1,16 @@
+
+// average of a list
+fn average(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }
+
+fn grade(avg: Real) -> Text { if avg >= 90 { ret "A"; } if avg >= 80 { ret "B"; } ret "C"; }
+
+  let rows: Text[] = ["ana,math,91", "bo,math,78", "ana,art,85", "cy,math,x", "bo,art,88", "cy,art,95", "oops"];
+  type Good { n: Text; s: Real; } let good: Good[] = []; loop r in rows { let ws: Text[] = split(r, ","); if length(ws) != 3 { continue; } let n: Text = ws[0]; let v: Text = ws[2]; let (s, sOk) = try_parse_real(v); if !sOk { continue; } good = good + [new Good { n: n, s: s }]; }
+  let scores: Map[Text, Real[]] = {}; loop x in good { scores[x.n] = get(scores, x.n, []) + [x.s]; }
+  forM_ (M.toList scores) $ \(name, ss) -> do
+    let avg = average ss
+    printf "%s: %.1f (%s)\n" name avg (grade avg)
+  let best = fst $ maximumBy (comparing (average . snd)) (M.toList scores)
+  when (length good < length rows) $
+    putStrLn $ "skipped " ++ show (length rows - length good)
+  putStrLn $ "best: " ++ best

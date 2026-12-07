@@ -1,0 +1,14 @@
+
+// split a line on commas
+
+  let loans: Text[] = ["ana,Dune,14", "bo,Emma,7", "ana,Ulysses,x", "cy,Dune,21", "bad line", "bo,Dune,7", "ana,Emma,3", "cy,Beloved,-2"];
+  type Parsed { m: Text; t: Text; d: Int; } let parsed: Parsed[] = []; loop l in loans { let ps: Text[] = split(l, ","); if length(ps) != 3 { continue; } let m: Text = ps[0]; let t: Text = ps[1]; let ds: Text = ps[2]; let (d, dOk) = try_parse_int(ds); if !dOk { continue; } if d <= 0 { continue; } parsed = parsed + [new Parsed { m: m, t: t, d: d }]; }
+  let skipped: Int = length(loans) - length(parsed);
+  let counts: Map[Text, Int] = {}; loop x in parsed { counts[x.m] = get(counts, x.m, 0) + 1; }
+  let days: Map[Text, Int] = {}; loop x in parsed { days[x.m] = get(days, x.m, 0) + x.d; }
+  loop m in sorted(keys(counts)) { fx { println("", m, ": ", counts[m], " loans, ", days[m], " days"); } }
+  let (lm, lt, ld) = maximumBy (comparing (\(_, _, d) -> d)) parsed
+  putStrLn $ "longest: " ++ lt ++ " (" ++ show ld ++ " days, " ++ lm ++ ")"
+  let (top, topDays) = maximumBy (comparing snd) (Map.toList days)
+  putStrLn $ "most days: " ++ top ++ " " ++ show topDays
+  putStrLn $ "skipped " ++ show skipped
