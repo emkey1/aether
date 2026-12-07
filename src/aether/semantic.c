@@ -6594,6 +6594,90 @@ static void aetherValidateForeachWrites(const AST *root) {
     free((void *)fns);
 }
 
+/* MAP-001 (warning; the owner, 2026-12-07): `if !has(balances, parts[0]) {
+ * balances[parts[1]] = 0; }`, a test of one key guarding a write under
+ * another. A model tester's Lua series (round 771) mended every Lua line but
+ * the two that still counted `parts` from 1; the program compiled and printed
+ * each amount as a name, and this test-and-write was the one place the slip
+ * showed. Narrow on purpose: the same list, two different literal indexes,
+ * and a written value that does not read the tested key, so that `if
+ * has(parent, a) { parent[b] = parent[a]; }` stays the program's business. */
+static bool mapKeyLit(const AST *k, const char **base, const char **idx) {
+    if (!k || k->type != AST_ARRAY_ACCESS || k->child_count != 1) return false;
+    const AST *b = k->left, *i = k->children[0];
+    if (!b || b->type != AST_VARIABLE || !b->token || !b->token->value) return false;
+    if (!i || i->type != AST_NUMBER || !i->token || !i->token->value) return false;
+    *base = b->token->value;
+    *idx = i->token->value;
+    return true;
+}
+
+static bool mapReadsKey(const AST *n, const char *base, const char *idx) {
+    if (!n) return false;
+    const char *b, *i;
+    if (mapKeyLit(n, &b, &i) && strcmp(b, base) == 0 && strcmp(i, idx) == 0) return true;
+    if (mapReadsKey(n->left, base, idx) || mapReadsKey(n->right, base, idx) || mapReadsKey(n->extra, base, idx))
+        return true;
+    for (int c = 0; c < n->child_count; c++)
+        if (mapReadsKey(n->children[c], base, idx)) return true;
+    return false;
+}
+
+/* The first `map[base[j]] = v` under `n` with j != idx whose `v` does not read
+ * `base[idx]`; NULL when none. */
+static const AST *mapOtherKeyWrite(const AST *n, const char *map, const char *base, const char *idx) {
+    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return NULL;
+    if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value &&
+        strcmp(n->token->value, "aether_map_set") == 0 && n->child_count == 3) {
+        char m[160] = "";
+        const char *b, *i;
+        feRender(n->children[0], m, sizeof(m));
+        if (m[0] && strcmp(m, map) == 0 && mapKeyLit(n->children[1], &b, &i) && strcmp(b, base) == 0 &&
+            strcmp(i, idx) != 0 && !mapReadsKey(n->children[2], base, idx))
+            return n;
+    }
+    const AST *w;
+    if ((w = mapOtherKeyWrite(n->left, map, base, idx)) || (w = mapOtherKeyWrite(n->right, map, base, idx)) ||
+        (w = mapOtherKeyWrite(n->extra, map, base, idx)))
+        return w;
+    for (int c = 0; c < n->child_count; c++)
+        if ((w = mapOtherKeyWrite(n->children[c], map, base, idx))) return w;
+    return NULL;
+}
+
+static void aetherValidateMapHasGuards(const AST *n) {
+    if (!n) return;
+    if (n->type == AST_IF && n->left) {
+        const AST *c = n->left;
+        if (c->type == AST_UNARY_OP && c->token && c->token->type == TOKEN_NOT && c->left) c = c->left;
+        const char *base, *idx;
+        if (c->type == AST_PROCEDURE_CALL && c->token && c->token->value &&
+            strcmp(c->token->value, "aether_map_has") == 0 && c->child_count == 2 &&
+            mapKeyLit(c->children[1], &base, &idx)) {
+            char map[160] = "";
+            feRender(c->children[0], map, sizeof(map));
+            const AST *w = map[0] ? mapOtherKeyWrite(n->right, map, base, idx) : NULL;
+            if (!w && map[0]) w = mapOtherKeyWrite(n->extra, map, base, idx);
+            if (w) {
+                const char *wb, *wi;
+                (void)mapKeyLit(w->children[1], &wb, &wi);
+                int testLine = aetherAstNodeLine(c), line = aetherAstNodeLine(w);
+                char detail[700];
+                snprintf(detail, sizeof(detail),
+                         "line %d tests `has(%s, %s[%s])`, and this line writes `%s[%s[%s]]`, another key, so the "
+                         "test does not guard it. Use one key in both: write `%s[%s[%s]] = ...;`, or test "
+                         "`has(%s, %s[%s])`.",
+                         testLine > 0 ? testLine : line, map, base, idx, map, base, wi, map, base, idx, map, base, wi);
+                aetherSemanticReportCoded("MAP-001", "map", line > 0 ? line : 1, detail, 0);
+            }
+        }
+    }
+    aetherValidateMapHasGuards(n->left);
+    aetherValidateMapHasGuards(n->right);
+    aetherValidateMapHasGuards(n->extra);
+    for (int i = 0; i < n->child_count; i++) aetherValidateMapHasGuards(n->children[i]);
+}
+
 static void aetherValidateBareFieldNames(const AST *root) {
     BareFieldIndex ix;
     memset(&ix, 0, sizeof(ix));
@@ -7332,6 +7416,7 @@ void aetherPerformSemanticAnalysis(AST *root) {
     aetherValidateNameCase(root);
     aetherValidateBareFieldNames(root);
     aetherValidateForeachWrites(root);
+    aetherValidateMapHasGuards(root);
     aetherValidateDuplicateFunctions(root);
     if (pascal_semantic_error_count > errorCountBefore) {
         return;

@@ -1,0 +1,4 @@
+:9: warning: [MAP-001]
+line 8 tests `has(balances, parts[0])`, and this line writes `balances[parts[1]]`, another key, so the test does not guard it. Use one key in both: write `balances[parts[0]] = ...;`, or test `has(balances, parts[1])`.
+!`has(parent
+!`has(counts

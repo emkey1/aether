@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-12-06-2*
+*Guide version: 2026-12-07-1*
 
 ## Highest-Value Rules
 
@@ -739,6 +739,8 @@ fix:
   `loop i < len(xs)`, or loop over a copy.
 - **[LOOP-002]** (warning) `loop x in xs` assigns `x` and never reads it → `x`
   is a copy: write `xs[i] = ...;` in `loop i in 0..length(xs)`.
+- **[MAP-001]** (warning) `has(m, xs[0])` guards a write to `m[xs[1]]` → use one
+  key in both.
 - **[ARR-002]** a one-dimensional array indexed twice (`let dp: Int[] = [];`
   then `dp[i][j]`) → nested arrays are real: declare `Int[][]` and build each row
   as its own `Int[]`, or index once with `dp[r * width + c]`.

@@ -1,0 +1,21 @@
+fn main() -> Void {
+    let lines: Text[] = ["alice,30", "bob,5", "alice,2"];
+    let balances: Map[Text, Int] = {};
+    let parent: Map[Text, Text] = {};
+    let counts: Map[Text, Int] = {};
+    loop line in lines {
+        let parts: Text[] = split(line, ",");
+        if !has(balances, parts[0]) {
+            balances[parts[1]] = 0;
+        }
+        balances[parts[1]] = balances[parts[1]] + parse_int(parts[1]);
+        if has(parent, parts[0]) {
+            parent[parts[1]] = parent[parts[0]];
+        }
+        if !has(counts, parts[0]) {
+            counts[parts[0]] = 0;
+        }
+        counts[parts[0]] = counts[parts[0]] + 1;
+    }
+    fx { println(length(balances), " ", length(counts)); }
+}

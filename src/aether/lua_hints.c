@@ -818,17 +818,20 @@ static void restNote(const char *src, int skipFrom, int skipTo, char *note, size
         }
         ls = *le ? le + 1 : NULL;
     }
-    /* "; lines 26 and 28 compile as they are, so no error stops on them" */
+    /* ": change lines 26 and 28 too, which compile as they are, so no error
+     * will stop on them" -- told as a thing to do: round 771's tester mended
+     * every other Lua line at once and left these, told only that they
+     * compile, and the program ran and printed the amounts as names */
     char where[120] = "";
     if (nSilent) {
-        size_t wu = (size_t)snprintf(where, sizeof(where), "; %s ", nSilentAll > 1 ? "lines" : "line");
+        size_t wu = (size_t)snprintf(where, sizeof(where), ": change %s ", nSilentAll > 1 ? "lines" : "line");
         for (int i = 0; i < nSilent; i++)
             wu += (size_t)snprintf(where + wu, sizeof(where) > wu ? sizeof(where) - wu : 0, "%s%d",
                                    i == 0 ? "" : (i == nSilent - 1 && nSilentAll == nSilent) ? " and " : ", ", silent[i]);
         if (nSilentAll > nSilent && wu < sizeof(where))
             wu += (size_t)snprintf(where + wu, sizeof(where) - wu, " and %d more", nSilentAll - nSilent);
         if (wu < sizeof(where))
-            snprintf(where + wu, sizeof(where) - wu, " compile%s as %s, so no error stops on %s",
+            snprintf(where + wu, sizeof(where) - wu, " too, which compile%s as %s, so no error will stop on %s",
                      nSilentAll > 1 ? "" : "s", nSilentAll > 1 ? "they are" : "it is", nSilentAll > 1 ? "them" : "it");
     }
     char idxClause[280];

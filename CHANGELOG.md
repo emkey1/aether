@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-11
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; one new warning.
+
+- **MAP-001** (warning; the owner, 2026-12-07): an `if` that tests `has(m, xs[a])` and whose branch writes
+  `m[xs[b]]`, another literal index of the same list, with a value that does not read the tested key:
+  `if !has(balances, parts[0]) { balances[parts[1]] = 0; }`. "line 25 tests `has(balances, parts[0])`, and this
+  line writes `balances[parts[1]]`, another key, so the test does not guard it. Use one key in both: write
+  `balances[parts[0]] = ...;`, or test `has(balances, parts[1])`." A model tester's Lua series (round 771) ended
+  compiling and printing each amount as a name on exactly this. The program still runs. All three guides gain the
+  repair line, and the full guide's list of emitted codes the code.
+- The Lua note's clause on lines whose only Lua is a 1-based index is told as a thing to do: "change lines 26 and 28
+  too, which compile as they are, so no error will stop on them" (round 771 left them, told only that they compile).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-10`.
+
 ## 2026-12-07-10
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

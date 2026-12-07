@@ -1884,6 +1884,7 @@ The codes you will meet most often:
 | `NARROW-001` (warning) | a `Real` stored in an `Int` | `int(...)` if you mean it |
 | `PARAM-001` (warning) | a changed scalar parameter the caller will not see | return it, or share it |
 | `LOOP-002` (warning) | an assignment to a `loop x in xs` variable that is never read | write `xs[i]` by position |
+| `MAP-001` (warning) | `has(m, xs[0])` guarding a write to `m[xs[1]]` | one key in both |
 
 The full list, with every rule each code covers, is the "Repair rules"
 section of the [full guide](aether_for_llms_and_others.md#repair-rules).
