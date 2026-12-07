@@ -1,0 +1,6 @@
+fn main() -> Void {
+    var total = 0;
+    let xs: Int[] = [1, 2, 3];
+    let ys = xs.Select(x => x * 2);
+    fx { println(total); }
+}

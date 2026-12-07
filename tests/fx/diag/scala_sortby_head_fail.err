@@ -1,0 +1,2 @@
+:43: [SYN-001]
+hint: this is Scala: `sortBy` takes no function in Aether; sort the records by their fields, the minor key first, and take the first: `let mostSorted: Stat[] = sorted_by_desc(sorted_by(stats, "k"), "count"); let most: Stat = mostSorted[0];`.

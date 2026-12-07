@@ -1,0 +1,2 @@
+:4: [FIELD-002]
+hint: this is Scala: Aether has no `match` or `Option`; in Aether the line is `let (v, ok) = try_parse_int(parts[1]);`, then `if ok {` for line 5's `case Some(v) =>`, `} else {` for line 7's `case None =>`, and line 9's `}` stays.

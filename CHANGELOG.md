@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-12
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Scala lines in Aether's words** (`src/aether/scala_hints.c`). A model tester's Scala series (rounds 772 to 784) mended
+  a token or a line a round: `object Main {` got "two expressions on one line need an operator", and took a `;`;
+  `import scala.collection.mutable` got `use "module_name";`; and the `val` hint copied the Scala into a `let`
+  (`let readings = mutable.Map[String, List[Int]]();`). When the program is plainly Scala (`def f(x: Int): Int =`,
+  `object Main`, `case class`, `for (x <- xs)`, `import scala.`, `s"... $x"`, or two other Scala forms), an error on a
+  Scala line is told the line as Aether writes it: `val readings = mutable.Map[String, List[Int]]()` is
+  `let readings: Map[Text, Int[]] = {};`, `for (line <- lines) {` is `loop line in lines {`,
+  `readings(key) = readings.getOrElse(key, Nil) :+ v` is `readings[key] = get(readings, key, []) + [v];`,
+  `parts(1).toIntOption match {` is `let (v, ok) = try_parse_int(parts[1]);` with `if ok { ... } else { ... }` for its
+  `case` lines, a `map { case (k, vs) => ... (k, vs.length, avg) }` is a record and a loop that builds the list,
+  `sortBy(s => (-s._3, s._1))` is `sorted_by_desc(sorted_by(stats, "k"), "avg")`, `maxBy` is a loop that keeps the best,
+  `foreach { case (name, n, avg) =>` is `loop s in sorted {` with the fields named, and `println(f"$name: $avg%.1f")` is
+  `fx { println(name, ": ", format_float(avg, 1)); }`. As for Lua, the hint ends with the count of the other Scala
+  lines and the Aether form of each Scala form they use. Walked ahead from the series' program to one that runs and
+  prints the right answer, each step taking only what the hint said.
+- `import scala...` is another language's library: "leave out this line", not `use "module_name";`.
+- A list called like a function, `let key = parts(0);`, was "identifier 'parts' not in scope." with "check the
+  spelling, or define it with `fn`", though `parts` is declared: it is now "'parts' is a Text[], not a function, so
+  `parts(0)` cannot call it." with "an index is in brackets: `parts[0]`." (round 783).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-11`.
+
 ## 2026-12-07-11
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; one new warning.

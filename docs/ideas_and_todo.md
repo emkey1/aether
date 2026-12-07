@@ -9151,6 +9151,30 @@ On the same build. Line 7 became the hint's `let lines: Text[] = [...];`, word f
 
 On the same build. Line 8's `List[Int]` became `Int[]`, and nothing else changed: `let readings = mutable.Map[String, Int[]]();`. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): the same SYN-001 on line 8, "expected ']' to close index expression", with the list-in-a-list hint. **Finding:** a hint about another construct moves one token toward Aether and leaves the line Scala; the third round on `mutable.Map`.
 
+## The same tester's seven hundred and seventy-ninth round — 2026-12-07
+
+On the same build. Line 8 became `let readings: Map[Text, Int[]] = {};`, Aether's own form, which no message had given: the list-in-a-list hint was set aside. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 9, "'var' is not Aether syntax.", with `let skipped: Int = 0;`. Four rounds for lines 7 and 8; 28 Scala lines remain.
+
+## The same tester's seven hundred and eightieth round — 2026-12-07
+
+On the dev build 2026-12-07-11 (a308200), switched to before the round. Line 9 became the hint's `let skipped: Int = 0;`, word for word, and line 10, past it, `loop line in lines {`. **The pasted answer is not the build's:** it is SYN-001 on line 10 for the program before line 10 changed (the serve log shows one tool call, so the source was mended after the run). The tool's binary in its sandbox gives SYN-001 on line 11, `val parts = line.split(",")`, with `let parts: Text[] = line.split(",");`. The ninety-first pasted answer that the build did not give (780 added to the list of round 642); the second in four rounds where the source sent is mended past the run.
+
+## The same tester's seven hundred and eighty-first round — 2026-12-07
+
+On the same build. Line 11 became the hint's `let parts: Text[] = line.split(",");`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 15, `val v = try_parse_int(parts(1))`, with `let v = try_parse_int(parts(1));`, which keeps Scala's `parts(1)` for `parts[1]` and so costs another round.
+
+## The same tester's seven hundred and eighty-second round — 2026-12-07
+
+On the same build. Line 15 became the hint's `let v = try_parse_int(parts(1));`, word for word, Scala's `parts(1)` with it, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 17, `val key = parts(0)`, with `let key = parts(0);`. The parser takes `parts(1)` as a call and goes on, so no message has named it yet.
+
+## The same tester's seven hundred and eighty-third round — 2026-12-07
+
+On the same build. Line 17 became the hint's `let key = parts(0);`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SCOPE-001 on line 17, "identifier 'parts' not in scope.", with "'parts' is not a builtin or a function in this program: check the spelling, or define it with `fn`." **Finding:** `parts` is declared two lines up; the message reads a list called with `(0)` as an unknown function. The next build says "'parts' is a Text[], not a function, so `parts(0)` cannot call it." with "an index is in brackets: `parts[0]`."
+
+## The same tester's seven hundred and eighty-fourth round — 2026-12-07
+
+On the same build. Line 17 became `let key = parts[0];`, the brackets the SCOPE-001 message had not named, and nothing else changed; line 15 keeps `parts(1)`. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 18, `readings(key) = readings.getOrElse(key, Nil) :+ v.0`, "missing operator or `=` between `)` and `=`?", with the generic two-expressions hint. The next build says, for the same line, "this is Scala: in Aether the line is `readings[key] = get(readings, key, []) + [v.0];`", and names the other eleven Scala lines, 15 to 35, in one note.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

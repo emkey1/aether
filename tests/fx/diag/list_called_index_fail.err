@@ -1,0 +1,3 @@
+:3: [SCOPE-001]
+'parts' is a Text[], not a function, so `parts(0)` cannot call it.
+hint: an index is in brackets: `parts[0]`.

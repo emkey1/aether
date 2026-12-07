@@ -1,0 +1,11 @@
+  fn main() -> Void {
+    let parts: Text[] = split("a,7", ",");
+    let skipped: Int = 0;
+    parts(1).toIntOption match {
+      case Some(v) =>
+        println(s"value $v")
+      case None =>
+        skipped += 1
+    }
+    println(s"skipped $skipped")
+  }

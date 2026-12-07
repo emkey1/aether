@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let parts: Text[] = split("a,1", ",");
+    let key = parts(0);
+    fx { println(key); }
+}

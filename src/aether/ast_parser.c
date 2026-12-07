@@ -38,6 +38,7 @@
 
 #include "aether/types.h"         /* aetherHintTypeName (W6-06) */
 #include "aether/lua_hints.h"
+#include "aether/scala_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -895,8 +896,10 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Lua program's line in Aether's words (lua_hints.c) */
+    /* a Lua or Scala program's line in Aether's words (lua_hints.c,
+     * scala_hints.c) */
     const char *lua = aetherLuaLineHint(line);
+    if (!lua) lua = aetherScalaLineHint(line);
     if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
@@ -9555,6 +9558,23 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                         snprintf(unknownHint, sizeof(unknownHint),
                                  "'%s' is an Aether builtin, but this build of the compiler "
                                  "does not include it.", shown);
+                    } else if (p->bindings && bindingTableGet(p->bindings, callee, strlen(callee)) &&
+                               init->child_count == 1 && init->children[0]) {
+                        /* Scala's `parts(0)`: a list called like a function was
+                         * "identifier 'parts' not in scope", though `parts` is
+                         * declared (a model tester's Scala series, round 783) */
+                        const char *vt = bindingTableGet(p->bindings, callee, strlen(callee));
+                        const AST *ix = init->children[0];
+                        const char *iv = (ix->type == AST_NUMBER || ix->type == AST_VARIABLE) && ix->token &&
+                                                 ix->token->value && strlen(ix->token->value) < 24
+                                             ? ix->token->value : "i";
+                        snprintf(scopeDetail, sizeof(scopeDetail), "'%.40s' is a %.60s, not a function, so "
+                                 "`%.40s(%s)` cannot call it.", callee, vt, callee, iv);
+                        if (strchr(vt, '[') || strcmp(vt, "Text") == 0)
+                            snprintf(unknownHint, sizeof(unknownHint), "an index is in brackets: `%.40s[%s]`.",
+                                     callee, iv);
+                        else
+                            snprintf(unknownHint, sizeof(unknownHint), "only a `fn` is called with `(...)`.");
                     } else {
                         snprintf(unknownHint, sizeof(unknownHint),
                                  "'%s' is not a builtin or a function in this program: check the "
@@ -14284,6 +14304,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
                                   const char *hint) {
     g_aetherAstErrorSerial++;
     const char *lua = aetherLuaLineHint(line);
+    if (!lua) lua = aetherScalaLineHint(line);
     if (lua) hint = lua;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
@@ -14873,7 +14894,7 @@ static bool aetherIsForeignStdLib(const char *lib) {
          * \"module_name\";`", which leads to a module that is not there (a
          * model tester's round 602); Kotlin's, Node's and more of Python's. */
         "Foundation", "UIKit", "SwiftUI", "Darwin", "Glibc", "Cocoa", "AppKit", "Combine",
-        "kotlin", "kotlinx", "javax", "android", "Microsoft", "fs", "readline", "child_process",
+        "kotlin", "kotlinx", "javax", "android", "scala", "Microsoft", "fs", "readline", "child_process",
         "csv", "datetime", "statistics", "argparse", "pathlib", "heapq", "bisect", "dataclasses",
         "numpy", "pandas", "unicode", "slices",
         /* more of Go's (a Go walk, 2026-12-06) */

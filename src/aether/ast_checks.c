@@ -8,6 +8,7 @@
  */
 
 #include "aether/ast_internal.h"
+#include "aether/scala_hints.h"
 
 /* ARR-002: a second index applied to a variable declared with only
  * one `[]`. `let dp: Int[] = []; dp[i][j]` is the DP-table shape
@@ -2785,10 +2786,15 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         aetherSourceReceiver(p, line, method, written, sizeof(written)) && strpbrk(written, "[(.\"") &&
         strlen(written) < 60)
         snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", written);
-    aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
-                                    hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
-                                    hint == swChainBuf || hint == sortStmtBuf
-                                    ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
+    /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
+    const char *scala = aetherScalaLineHint(line);
+    if (scala)
+        aetherDiagf("hint: %s\n", scala);
+    else
+        aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
+                                        hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
+                                        hint == swChainBuf || hint == sortStmtBuf
+                                        ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");
     p->hadError = true;

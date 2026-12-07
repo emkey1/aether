@@ -1,5 +1,6 @@
 #include "aether/semantic.h"
 #include "aether/lua_hints.h"
+#include "aether/scala_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4993,6 +4994,7 @@ static void aetherCheckCallNode(const AST *node,
             /* Lua's `print(string.format("%s: %d", name, n))` (a model
              * tester's Lua series, walked ahead of round 759) */
             const char *lua = aetherLuaLineHint(line);
+            if (!lua) lua = aetherScalaLineHint(line);
             if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
