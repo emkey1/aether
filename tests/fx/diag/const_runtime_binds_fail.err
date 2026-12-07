@@ -1,0 +1,3 @@
+:7: [SYN-001]
+hint: a value worked out as the program runs is a `let`: `let top: Entry[] = entries[0..min(3, length(entries))];`.
+!not in scope

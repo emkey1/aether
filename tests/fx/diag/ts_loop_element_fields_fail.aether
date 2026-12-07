@@ -1,0 +1,10 @@
+// `for (const [name, rev] of top)` mended to `loop e in top {` with the body
+// left: `name` and `rev` are the element's fields (a walk ahead of a model
+// tester's round 716).
+type Entry { key: Text; value: Real; }
+fn main() -> Void {
+    let top: Entry[] = [new Entry { key: "pen", value: 2.5 }];
+    loop e in top {
+        fx { println(name, ": ", format_float(rev, 2)); }
+    }
+}

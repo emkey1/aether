@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-1
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- `loop e in top { fx { println(name, ": ", format_float(rev, 2)); } }`, the header mended from `for (const [name,
+  rev] of top)` and the body left, had SCOPE-001 for `name` and `rev` with no hint. A name declared nowhere, used in a
+  loop over a record list, is told the loop names its element `e`, an `Entry`, and reads its fields through it: `e.key`
+  and `e.value`; a bare field, `key`, is told `e.key` (a walk ahead of a model tester's round 716).
+- `const top = entries[0..min(3, length(entries))];` inside a function is SYN-001 with its `let`, and the next line's
+  `loop e in top {` drew a second, hintless "identifier 'top' not in scope."; the name now binds with the type the
+  hint writes, and only the `const` is reported.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-06-24`.
+
 ## 2026-12-06-24
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

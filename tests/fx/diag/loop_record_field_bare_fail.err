@@ -1,0 +1,4 @@
+:7: [SCOPE-001] identifier 'key' not in scope.
+hint: 'key' is a field of `Entry`, the element the loop around it names `e`: write `e.key`.
+:12: [SCOPE-001] identifier 'amount' not in scope.
+!hint: 'amount'

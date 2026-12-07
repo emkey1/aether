@@ -22003,6 +22003,12 @@ static AST *parseConstDecl(AetherParser *p) {
                 else
                     snprintf(hint, sizeof(hint), "declare it with a %s`let`: `let %.40s: %.60s = ...;`.",
                              p->functionDepth > 0 ? "" : "top-level ", nameTok->value, tn ? tn : "Type");
+                /* The name still binds with the type the hint wrote: `const top
+                 * = entries[0..3];` then `loop e in top {` drew a second,
+                 * hintless "identifier 'top' not in scope." (a walk ahead of a
+                 * model tester's round 716). */
+                if (!declaredTypeName && tn && strncmp(tn, "__Aether", 8) != 0 && p->functionDepth > 0)
+                    declaredTypeName = strdup(tn);
                 free(tn);
             }
             reportAetherAstErrorWithCode(

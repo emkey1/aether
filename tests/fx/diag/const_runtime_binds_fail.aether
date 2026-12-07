@@ -1,0 +1,11 @@
+// A runtime `const` inside a function is SYN-001 with its `let`; the name
+// still binds, so its later use is not a second, hintless "not in scope" (a
+// walk ahead of a model tester's round 716).
+type Entry { key: Text; value: Real; }
+fn main() -> Void {
+    let entries: Entry[] = [new Entry { key: "pen", value: 2.5 }];
+    const top = entries[0..min(3, length(entries))];
+    loop e in top {
+        fx { println(e.key); }
+    }
+}

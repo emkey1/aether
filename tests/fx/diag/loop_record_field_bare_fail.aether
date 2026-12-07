@@ -1,0 +1,14 @@
+// A record element's field read without the element: `key` for `e.key`. A
+// name in a loop over Text gets no such hint.
+type Entry { key: Text; value: Real; }
+fn main() -> Void {
+    let es: Entry[] = [new Entry { key: "pen", value: 2.5 }];
+    loop e in es {
+        fx { println(key, " ", format_float(e.value, 2)); }
+    }
+    let total: Real = 0.0;
+    let ls: Text[] = ["a", "b"];
+    loop line in ls {
+        total += amount;
+    }
+}

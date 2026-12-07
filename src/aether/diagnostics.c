@@ -1532,6 +1532,183 @@ static const char *aetherNullTestSourceHint(const char *word) {
     return NULL;
 }
 
+/* Whether `w` (n bytes) stands at `p` as a whole word of `src`. */
+static bool srcWordAt(const char *src, const char *p, const char *w, size_t n) {
+    if (strncmp(p, w, n) != 0) return false;
+    if (p > src && (isalnum((unsigned char)p[-1]) || p[-1] == '_')) return false;
+    return !(isalnum((unsigned char)p[n]) || p[n] == '_');
+}
+
+/* Whether `p` is inside a text literal or after a `//` on its line. */
+static bool srcInTextOrComment(const char *src, const char *p) {
+    const char *ls = p;
+    while (ls > src && ls[-1] != '\n') ls--;
+    bool inText = false;
+    for (const char *c = ls; c < p; c++) {
+        if (inText && *c == '\\' && c + 1 < p) { c++; continue; }
+        if (*c == '"') inText = !inText;
+        else if (!inText && c[0] == '/' && c[1] == '/') return true;
+    }
+    return inText;
+}
+
+/* The element type `T` of `name: T[]` in `src` (a `let` or a parameter). */
+static bool srcArrayElemType(const char *src, const char *name, char *out, size_t n) {
+    size_t nl = strlen(name);
+    for (const char *q = strstr(src, name); q; q = strstr(q + 1, name)) {
+        if (!srcWordAt(src, q, name, nl)) continue;
+        const char *c = q + nl;
+        while (*c == ' ') c++;
+        if (*c != ':') continue;
+        c++;
+        while (*c == ' ') c++;
+        const char *t0 = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        if (c == t0 || c - t0 >= (long)n || c[0] != '[' || c[1] != ']') continue;
+        snprintf(out, n, "%.*s", (int)(c - t0), t0);
+        return true;
+    }
+    return false;
+}
+
+/* The fields of `type T { a: X; b: Y; }` in `src`, as "`e.a` and `e.b`", and
+ * whether `ident` is one of them. False when there is no such record. */
+static bool srcRecordFields(const char *src, const char *type, const char *elem, const char *ident,
+                            char *out, size_t n, bool *isField) {
+    size_t tl = strlen(type);
+    *isField = false;
+    for (const char *q = strstr(src, "type "); q; q = strstr(q + 5, "type ")) {
+        if (!srcWordAt(src, q, "type", 4)) continue;
+        const char *c = q + 5;
+        while (*c == ' ') c++;
+        if (!srcWordAt(src, c, type, tl)) continue;
+        c += tl;
+        while (*c == ' ') c++;
+        if (*c != '{') continue;
+        c++;
+        char names[4][40];
+        int count = 0, depth = 1;
+        bool start = true;
+        for (; *c && depth > 0; c++) {
+            if (*c == '{') { depth++; continue; }
+            if (*c == '}') { depth--; continue; }
+            if (depth != 1) continue;
+            if (*c == ';' || *c == '\n') { start = true; continue; }
+            if (*c == ' ' || *c == '\t') continue;
+            if (!start) continue;
+            start = false;
+            const char *f0 = c, *f1 = c;
+            while (isalnum((unsigned char)*f1) || *f1 == '_') f1++;
+            const char *d = f1;
+            while (*d == ' ') d++;
+            if (f1 == f0 || *d != ':' || f1 - f0 >= 40) continue;
+            if (strncmp(f0, "fn", 2) == 0 && f1 - f0 == 2) continue;
+            if ((size_t)(f1 - f0) == strlen(ident) && strncmp(f0, ident, (size_t)(f1 - f0)) == 0) *isField = true;
+            if (count < 4) snprintf(names[count++], sizeof(names[0]), "%.*s", (int)(f1 - f0), f0);
+            c = f1 - 1;
+        }
+        if (count == 0) return false;
+        size_t ol = 0;
+        out[0] = '\0';
+        for (int i = 0; i < count; i++) {
+            int w = snprintf(out + ol, n - ol, "%s`%s.%s`", i == 0 ? "" : i + 1 == count ? " and " : ", ", elem,
+                             names[i]);
+            if (w < 0 || (size_t)w >= n - ol) return false;
+            ol += (size_t)w;
+        }
+        return true;
+    }
+    return false;
+}
+
+/* `loop e in top { fx { println(name, ": ", format_float(rev, 2)); } }`, the
+ * header mended from `for (const [name, rev] of top)` and the body left: the
+ * names the destructuring gave are the element's fields (a walk ahead of a
+ * model tester's round 716, where SCOPE-001 had no hint). NULL unless the name
+ * is declared nowhere and every loop around a use of it names a record
+ * element the same way. */
+static const char *aetherLoopElementSourceHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    const char *src = aetherGetLastSource();
+    size_t il = ident ? strlen(ident) : 0;
+    if (!src || il == 0 || il >= 40) return NULL;
+    char elem[40] = "", type[40] = "";
+    int uses = 0;
+    for (const char *q = strstr(src, ident); q; q = strstr(q + il, ident)) {
+        if (!srcWordAt(src, q, ident, il) || srcInTextOrComment(src, q)) continue;
+        const char *ls = q;
+        while (ls > src && ls[-1] != '\n') ls--;
+        const char *t = ls;
+        while (*t == ' ' || *t == '\t') t++;
+        /* a declaration: `let NAME`, `let (a, NAME)`, `loop NAME in`, a parameter */
+        const char *b = q;
+        while (b > t && b[-1] == ' ') b--;
+        if ((b - t >= 3 && srcWordAt(src, b - 3, "let", 3)) || (b - t >= 4 && srcWordAt(src, b - 4, "loop", 4)) ||
+            (b - t >= 5 && srcWordAt(src, b - 5, "const", 5)) || (b - t >= 3 && srcWordAt(src, b - 3, "var", 3)))
+            return NULL;
+        if (strncmp(t, "let (", 5) == 0 && !memchr(t, '=', (size_t)(q - t))) return NULL;
+        if (strncmp(t, "fn ", 3) == 0) return NULL;
+        if (q > src && q[-1] == '.') continue;
+        /* a field's own name: `type Entry { key: Text; }`, `new Entry { key: k }` */
+        const char *after = q + il;
+        while (*after == ' ') after++;
+        if (*after == ':') continue;
+        /* the innermost `loop E in C {` whose body holds this use */
+        const char *best = NULL, *bestE = NULL, *bestC = NULL;
+        size_t bestEl = 0, bestCl = 0;
+        for (const char *l = strstr(src, "loop "); l && l < q; l = strstr(l + 5, "loop ")) {
+            if (!srcWordAt(src, l, "loop", 4) || srcInTextOrComment(src, l)) continue;
+            const char *e0 = l + 5, *e1 = e0;
+            while (isalnum((unsigned char)*e1) || *e1 == '_') e1++;
+            if (e1 == e0 || strncmp(e1, " in ", 4) != 0) continue;
+            const char *c0 = e1 + 4, *c1 = c0;
+            while (isalnum((unsigned char)*c1) || *c1 == '_') c1++;
+            const char *br = c1;
+            while (*br == ' ') br++;
+            if (c1 == c0 || *br != '{') continue;
+            int depth = 0;
+            const char *end = br;
+            for (; *end; end++) {
+                if (*end == '"' ) {
+                    for (end++; *end && *end != '"' && *end != '\n'; end++)
+                        if (*end == '\\' && end[1]) end++;
+                    if (!*end) break;
+                    continue;
+                }
+                if (*end == '{') depth++;
+                else if (*end == '}' && --depth == 0) break;
+            }
+            if (!(br < q && q < end)) continue;
+            if (!best || l > best) {
+                best = l; bestE = e0; bestEl = (size_t)(e1 - e0); bestC = c0; bestCl = (size_t)(c1 - c0);
+            }
+        }
+        if (!best || bestEl >= sizeof(elem) || bestCl >= 40) return NULL;
+        char coll[40], t2[40];
+        snprintf(coll, sizeof(coll), "%.*s", (int)bestCl, bestC);
+        if (!srcArrayElemType(src, coll, t2, sizeof(t2))) return NULL;
+        if (uses == 0) {
+            snprintf(elem, sizeof(elem), "%.*s", (int)bestEl, bestE);
+            snprintf(type, sizeof(type), "%s", t2);
+        } else if (strlen(elem) != bestEl || strncmp(elem, bestE, bestEl) != 0 || strcmp(type, t2) != 0) {
+            return NULL;
+        }
+        uses++;
+    }
+    if (uses == 0) return NULL;
+    char fields[200];
+    bool isField = false;
+    if (!srcRecordFields(src, type, elem, ident, fields, sizeof(fields), &isField)) return NULL;
+    if (isField)
+        snprintf(hint, sizeof(hint), "'%s' is a field of `%s`, the element the loop around it names `%s`: write `%s.%s`.",
+                 ident, type, elem, elem, ident);
+    else
+        snprintf(hint, sizeof(hint), "'%s' is not declared: the loop around it names its element `%s`, %s `%s`, and "
+                 "reads its fields through it: %s.", ident, elem, strchr("AEIOUaeiou", type[0]) ? "an" : "a", type,
+                 fields);
+    return hint;
+}
+
 const char *aetherUnknownIdentifierHint(const char *ident) {
     const char *hint;
 
@@ -1598,6 +1775,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherModuleFileHint(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherLoopElementSourceHint(ident)) != NULL) {
         return hint;
     }
     /* `fn b() -> Int { ret a() + 1; }` inside a type, `a` a sibling method:
