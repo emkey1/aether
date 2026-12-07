@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-2
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- 2026-12-07-1's loop hint, which tells `name` and `rev` in `loop e in top { ... }` the element's fields, did not fire
+  when the list had no written type: `let top = entries[0..min(3, length(entries))];` (a model tester's round 722). It
+  reads the element type back through a slice, a sort (`sorted_by`, `sorted_by_desc`, ...) or a plain copy to the list
+  that has one.
+- `let lines: string[] = [...];` then `loop line in lines {` gave a second TYPE-002 for `string`, on the loop's line,
+  which writes no type (round 721); a loop's element takes its collection's type and is reported only when nothing
+  else was.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-1`.
+
 ## 2026-12-07-1
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

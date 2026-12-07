@@ -403,6 +403,9 @@ static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; 
  * the right operand of the loop's `i < b` test, where it reads like any other
  * comparison; the type oracle (types.c) needs to tell the two apart. */
 static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherRangeBounds;
+/* The element `let` a lowered `loop x in xs` declares: its type is the
+ * collection's, written nowhere on the loop's own line (see semantic.c). */
+static PSCAL_THREAD_LOCAL struct { const AST **items; size_t count; size_t cap; } g_aetherLoopElemDecls;
 /* `loop x in COLL` walked in place (LOOP-001, D86). */
 static PSCAL_THREAD_LOCAL struct { AetherForeachSite *items; size_t count; size_t cap; } g_aetherForeachSites;
 
@@ -750,6 +753,26 @@ void aetherAstRegisterRangeBound(const AST *node) {
     g_aetherRangeBounds.items[g_aetherRangeBounds.count++] = node;
 }
 
+void aetherAstRegisterLoopElemDecl(const AST *node) {
+    if (!node) return;
+    if (g_aetherLoopElemDecls.count == g_aetherLoopElemDecls.cap) {
+        size_t newCap = g_aetherLoopElemDecls.cap ? g_aetherLoopElemDecls.cap * 2 : 16;
+        const AST **grown = (const AST **)realloc((void *)g_aetherLoopElemDecls.items, newCap * sizeof(*grown));
+        if (!grown) return;
+        g_aetherLoopElemDecls.items = grown;
+        g_aetherLoopElemDecls.cap = newCap;
+    }
+    g_aetherLoopElemDecls.items[g_aetherLoopElemDecls.count++] = node;
+}
+
+int aetherAstIsLoopElemDecl(const AST *node) {
+    if (!node) return 0;
+    for (size_t i = 0; i < g_aetherLoopElemDecls.count; i++) {
+        if (g_aetherLoopElemDecls.items[i] == node) return 1;
+    }
+    return 0;
+}
+
 int aetherAstIsRangeBound(const AST *node) {
     if (!node) return 0;
     for (size_t i = 0; i < g_aetherRangeBounds.count; i++) {
@@ -828,6 +851,10 @@ void aetherAstClearSemanticRegistries(void) {
     g_aetherRangeBounds.items = NULL;
     g_aetherRangeBounds.count = 0;
     g_aetherRangeBounds.cap = 0;
+    free((void *)g_aetherLoopElemDecls.items);
+    g_aetherLoopElemDecls.items = NULL;
+    g_aetherLoopElemDecls.count = 0;
+    g_aetherLoopElemDecls.cap = 0;
     for (size_t i = 0; i < g_aetherForeachSites.count; i++) {
         AetherForeachSite *s = &g_aetherForeachSites.items[i];
         if (s->coll) freeAST(s->coll);

@@ -8907,6 +8907,30 @@ On the same build. Line 47 became the hint's `let entries: Entry[] = sorted_by_d
 
 On the same build. Line 48's `entries.slice(0, 3)` became the hint's `entries[0..min(3, length(entries))]`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 49 for `for (const [name, rev] of top)`, with the hint `loop e in top { ... }`, the message round 715 gave second.
 
+## The same tester's seven hundred and eighteenth round — 2026-12-07
+
+On the same build. Line 49 became the hint's `loop e in top {`, word for word, and nothing else changed (the body still reads `name` and `rev`). **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 50 for the template literal, with the hint `fx { println(name, ": ", format_float(rev, 2)); }`, which keeps the names the old header gave; 2026-12-07-1's loop hint tells them `e.key` and `e.value` once they reach the scope pass.
+
+## The same tester's seven hundred and nineteenth round — 2026-12-07
+
+On the dev build 2026-12-07-1 (e413675), switched to before the round. Line 50 became the hint's `fx { println(name, ": ", format_float(rev, 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 53 for `for (const [, rev] of entries)`, with the hint `loop e in entries { ... }`.
+
+## The same tester's seven hundred and twentieth round — 2026-12-07
+
+On the same build. Line 53 became the hint's `loop e in entries {`, word for word, and nothing else changed (the body still reads `rev`). **The pasted answer is the build's in part:** line 56 and its hint, `fx { println("total ", format_float(grand, 2), " skipped ", skipped); }`, are the build's, but its message is not ("'console' is not Aether syntax."); the tool's binary in its sandbox gives "expected an expression, found '`'." The sixty-second pasted answer that the build did not give in whole (720 added to the list of round 642).
+
+## The same tester's seven hundred and twenty-first round — 2026-12-07
+
+On the same build. Line 56 became the hint's `fx { println("total ", format_float(grand, 2), " skipped ", skipped); }`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 on line 14 for `isNaN`, with a hint the build has no form of (naming `try_parse_float`, which does not exist) and "see SYN-001". The tool's binary in its sandbox gives six TYPE-002s, for `string` and `number` on lines 7, 2, 3, 4, 21 and 35, each with its `Text` or `Real`; the last is `loop line in lines {`, which writes no type. The sixty-third pasted answer that the build did not give (721 added to the list of round 642).
+
+## The same tester's seven hundred and twenty-second round — 2026-12-07
+
+On the same build. Lines 2, 3, 4, 7 and 21 became the hints' `Text` and `Real`, and nothing else changed (line 35 wrote no type). **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SCOPE-001 for `isNaN` on line 14, with the `try_parse_int`/`try_parse_real` hint, for `null` on line 37, with `if !ok {`, and for `name` and `rev` on line 50 and `rev` on line 54, with no hint. **Finding:** 2026-12-07-1's loop hint, which names `e.key` and `e.value`, did not fire: `top` is `let top = entries[0..min(3, length(entries))];`, with no written type, and the hint read the element type only from a written `T[]`. The next build follows a slice, a sort or a plain copy back to the typed list.
+
+## The same tester's seven hundred and twenty-third round — 2026-12-07
+
+On the same build. **The program came back unchanged**, though the round asked for a mend: the five SCOPE-001s, three of them with no hint, were not acted on. **The pasted answer is the build's** (checked in the tool's sandbox with its binary), round 722's again.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

@@ -1,0 +1,2 @@
+:10: [SCOPE-001] identifier 'name' not in scope.
+hint: 'name' is not declared: the loop around it names its element `e`, an `Entry`, and reads its fields through it: `e.key` and `e.value`.

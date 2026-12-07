@@ -1,0 +1,12 @@
+// The loop's list has no written type: a slice of a sort of a typed list.
+// The loop hint reads the element type back through them (a model tester's
+// round 722, where 2026-12-07-1 gave no hint).
+type Entry { key: Text; value: Real; }
+fn main() -> Void {
+    let es: Entry[] = [new Entry { key: "pen", value: 2.5 }];
+    let entries = sorted_by_desc(sorted_by(es, "key"), "value");
+    let top = entries[0..min(3, length(entries))];
+    loop e in top {
+        fx { println(name, ": ", format_float(rev, 2)); }
+    }
+}

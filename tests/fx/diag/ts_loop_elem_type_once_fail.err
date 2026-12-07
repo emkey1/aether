@@ -1,0 +1,2 @@
+:5: [TYPE-002] Aether unknown-type error: unknown type 'string' in the declaration of 'lines' in 'main'; did you mean 'Text'?
+!declaration of 'line' in

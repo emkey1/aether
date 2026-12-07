@@ -59,6 +59,9 @@ int aetherAstLookupFunctionReturnsReal(const char *name, int *returnsReal);
 /* The upper bound of a lowered `loop i in a..b` (see types.c). */
 void aetherAstRegisterRangeBound(const AST *node);
 int aetherAstIsRangeBound(const AST *node);
+/* The element `let` of a lowered `loop x in xs` (see semantic.c). */
+void aetherAstRegisterLoopElemDecl(const AST *node);
+int aetherAstIsLoopElemDecl(const AST *node);
 
 /* LOOP-001 (D86): a `loop x in COLL` walked in place, a variable, a field or
  * an index path (an expression and a map are copied first). The semantic pass

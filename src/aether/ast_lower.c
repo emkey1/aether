@@ -3235,6 +3235,7 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
         setTypeAST(elem, TYPE_UNKNOWN);
     }
     AST *elemDecl = buildTypedLetDecl(name, elemType, elem, line);
+    aetherAstRegisterLoopElemDecl(elemDecl);
     if (!elemDecl) {
         p->hadError = true;
         free(collType);

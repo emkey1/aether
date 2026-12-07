@@ -1552,9 +1552,50 @@ static bool srcInTextOrComment(const char *src, const char *p) {
     return inText;
 }
 
-/* The element type `T` of `name: T[]` in `src` (a `let` or a parameter). */
-static bool srcArrayElemType(const char *src, const char *name, char *out, size_t n) {
+static bool srcArrayElemTypeAt(const char *src, const char *name, char *out, size_t n, int depth);
+
+/* The element type of a list expression at `e`: a name, a slice of one
+ * (`entries[0..3]`), or a sort or reversal of one (`sorted_by_desc(es,
+ * "value")`). */
+static bool srcListExprElemType(const char *src, const char *e, char *out, size_t n, int depth) {
+    while (*e == ' ') e++;
+    const char *x0 = e, *x1 = e;
+    while (isalnum((unsigned char)*x1) || *x1 == '_') x1++;
+    if (x1 == x0 || x1 - x0 >= 40) return false;
+    char name[40];
+    snprintf(name, sizeof(name), "%.*s", (int)(x1 - x0), x0);
+    const char *c = x1;
+    while (*c == ' ') c++;
+    if (*c == '(') {
+        static const char *const kSame[] = {"sorted_by", "sorted_by_desc", "sorted", "sorted_desc", "reversed",
+                                            "copy"};
+        for (size_t i = 0; i < sizeof(kSame) / sizeof(kSame[0]); i++)
+            if (strcmp(name, kSame[i]) == 0) return srcListExprElemType(src, c + 1, out, n, depth + 1);
+        return false;
+    }
+    if (*c == '[') {
+        const char *close = c + 1;
+        int d = 1;
+        for (; *close && *close != '\n' && d > 0; close++) {
+            if (*close == '[') d++;
+            else if (*close == ']') d--;
+        }
+        bool slice = false;
+        for (const char *k = c + 1; k + 1 < close; k++)
+            if (k[0] == '.' && k[1] == '.') slice = true;
+        if (!slice) return false;
+    } else if (*c != ';' && *c != ',' && *c != ')') {
+        return false;
+    }
+    return srcArrayElemTypeAt(src, name, out, n, depth + 1);
+}
+
+/* The element type `T` of the list `name` in `src`: `name: T[]` (a `let` or a
+ * parameter), or `let name = <a list expression>` read back to one (a model
+ * tester's round 722: `let top = entries[0..min(3, length(entries))];`). */
+static bool srcArrayElemTypeAt(const char *src, const char *name, char *out, size_t n, int depth) {
     size_t nl = strlen(name);
+    if (depth > 4) return false;
     for (const char *q = strstr(src, name); q; q = strstr(q + 1, name)) {
         if (!srcWordAt(src, q, name, nl)) continue;
         const char *c = q + nl;
@@ -1568,7 +1609,21 @@ static bool srcArrayElemType(const char *src, const char *name, char *out, size_
         snprintf(out, n, "%.*s", (int)(c - t0), t0);
         return true;
     }
+    for (const char *q = strstr(src, "let "); q; q = strstr(q + 4, "let ")) {
+        if (!srcWordAt(src, q, "let", 3)) continue;
+        const char *c = q + 4;
+        while (*c == ' ') c++;
+        if (!srcWordAt(src, c, name, nl)) continue;
+        c += nl;
+        while (*c == ' ') c++;
+        if (*c != '=' || c[1] == '=') continue;
+        return srcListExprElemType(src, c + 1, out, n, depth);
+    }
     return false;
+}
+
+static bool srcArrayElemType(const char *src, const char *name, char *out, size_t n) {
+    return srcArrayElemTypeAt(src, name, out, n, 0);
 }
 
 /* The fields of `type T { a: X; b: Y; }` in `src`, as "`e.a` and `e.b`", and

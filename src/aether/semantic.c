@@ -7193,7 +7193,11 @@ static void aetherWalkUnknownTypes(const AST *node, const char *fnName) {
         g_aetherCheckedFieldName = (vname && !fnName && !tupleItem) ? vname : NULL;
         if (fnName && !tupleItem && node->type == AST_VAR_DECL && g_aetherHeldInferred.active &&
             g_aetherHeldInferred.count < AETHER_HELD_INFERRED_MAX && typeSlot &&
-            !aetherAstDeclHasExplicitType(node)) {
+            /* `loop line in lines {` with `lines: string[]` was a second
+             * TYPE-002 for `string` on a line that writes no type (a model
+             * tester's round 721): the element's type is the collection's,
+             * held like an inferred one. */
+            (!aetherAstDeclHasExplicitType(node) || aetherAstIsLoopElemDecl(node))) {
             int k = g_aetherHeldInferred.count++;
             g_aetherHeldInferred.slot[k] = typeSlot;
             snprintf(g_aetherHeldInferred.ctx[k], sizeof(g_aetherHeldInferred.ctx[k]), "%s", ctx);

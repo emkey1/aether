@@ -1,0 +1,9 @@
+// `let lines: string[]` is TYPE-002 once: `loop line in lines {`, whose
+// element takes the collection's type and writes none, adds no second one
+// (a model tester's round 721).
+fn main() -> Void {
+    let lines: string[] = ["a", "b"];
+    loop line in lines {
+        fx { println(line); }
+    }
+}
