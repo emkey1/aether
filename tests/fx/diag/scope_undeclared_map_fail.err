@@ -1,0 +1,2 @@
+[SCOPE-001]
+hint: nothing in this program declares `h`: a map is declared with its type before its first use, `let h: Map[Text, Int] = {};`

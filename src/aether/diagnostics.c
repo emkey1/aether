@@ -2046,6 +2046,67 @@ static const char *elixirModuleScopeHint(const char *ident) {
     return "";
 }
 
+/* A map that nothing in the program declares, read as one: `if !(has(h,
+ * "nothing"))` with no other `h` in the program was a bare SCOPE-001 (a walk
+ * ahead of a model tester's Perl round 851, whose `exists $h{nothing}`
+ * tested a hash it never declared). Every use of the name must be a map
+ * read -- `has(h, ...)`, `get(h, ...)`, `keys(h)`, `values(h)` or `h[...]`,
+ * with at least one that only a map takes -- so a name declared anywhere,
+ * even out of reach, gets no such hint. */
+static const char *aetherUndeclaredMapHint(const char *ident) {
+    static PSCAL_THREAD_LOCAL char hint[300];
+    const char *src = aetherGetLastSource();
+    size_t wl = ident ? strlen(ident) : 0;
+    if (!src || wl == 0 || wl >= 48) return NULL;
+    int reads = 0;
+    bool mapOnly = false;
+    for (const char *c = src; *c; c++) {
+        if (*c == '"') {
+            for (c++; *c && *c != '"'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            continue;
+        }
+        if (*c == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (strncmp(c, ident, wl) != 0) continue;
+        if (c > src && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+        if (isalnum((unsigned char)c[wl]) || c[wl] == '_') continue;
+        const char *after = c + wl;
+        while (*after == ' ') after++;
+        const char *before = c;
+        while (before > src && before[-1] == ' ') before--;
+        if (*after == '[') {
+            const char *k = after + 1;
+            while (*k == ' ') k++;
+            if (*k == '"') mapOnly = true;
+        } else if (before > src && before[-1] == '(' && (*after == ',' || *after == ')')) {
+            const char *f1 = before - 1, *f0 = f1;
+            while (f0 > src && (isalnum((unsigned char)f0[-1]) || f0[-1] == '_')) f0--;
+            size_t fl = (size_t)(f1 - f0);
+            bool two = *after == ',', one = *after == ')';
+            if (two && fl == 3 && (strncmp(f0, "has", 3) == 0 || strncmp(f0, "get", 3) == 0))
+                mapOnly = true;
+            else if (one && ((fl == 4 && strncmp(f0, "keys", 4) == 0) || (fl == 6 && strncmp(f0, "values", 6) == 0)))
+                mapOnly = true;
+            else
+                return NULL;
+        } else {
+            return NULL;
+        }
+        reads++;
+        c = after - 1;
+    }
+    if (!reads || !mapOnly) return NULL;
+    snprintf(hint, sizeof(hint),
+             "nothing in this program declares `%s`: a map is declared with its type before its first use, "
+             "`let %s: Map[Text, Int] = {};`, and filled before it is read.",
+             ident, ident);
+    return hint;
+}
+
 const char *aetherReaUnknownIdentifierHint(const char *ident) {
     int line = 0;
     const char *lv = ident ? aetherLoopValueScopeHint(ident, &line) : NULL;
@@ -2219,6 +2280,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherFieldReadHint(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherUndeclaredMapHint(ident)) != NULL) {
         return hint;
     }
     /* A shorter guess at a declared or imported function (`label` for an

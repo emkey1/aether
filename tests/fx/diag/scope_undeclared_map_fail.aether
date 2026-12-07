@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let total: Int = 0;
+    if !(has(h, "nothing")) {
+        fx { println("no such key"); }
+    }
+    fx { println(total); }
+}
+
+main();

@@ -1,0 +1,3 @@
+[SYN-001]
+in Aether the line is `fx { println("no such key"); }`. 3 more lines, 5 to 50
+!is `split(s, " ")`

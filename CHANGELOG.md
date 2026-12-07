@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-23
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A Perl block told whole.** A model tester's Perl series mended the line it was told and no more, so a block such
+  as `if ($score < 0 || $score > 100) { $skipped++; next; }` over four lines cost a round a line. When the line in
+  error opens a block of up to four lines, each a plain statement, with its `}` on a line of its own, the hint now
+  tells the block whole: "in Aether lines 19 to 22 are `if score < 0 || score > 100 { skipped += 1; continue; }`"
+  (with a regex test, the `try_parse_int` line "on the line before them"). A hash subscript on the block's first line,
+  `unless (exists $h{nothing}) {`, no longer ends the block before it opens (rounds 857 to 860; `perl_if_block_fail`,
+  `perl_unless_hash_block_fail`).
+- **Aether's own `split` is not Perl.** The note on the other Perl lines counted a mended `let f: Text[] = split(line,
+  " ");` as Perl and told it the `split` form; a Perl `split` now needs a pattern or a quote after it
+  (`perl_split_mended_fail`).
+- **A map that nothing declares.** `if !(has(h, "nothing")) {`, on a name the program never declares, was a bare
+  SCOPE-001 with no hint. A name used only as a map (`has`, `get`, `keys`, `values`, `h["..."]`) and declared nowhere
+  is now told "nothing in this program declares `h`: a map is declared with its type before its first use, `let h:
+  Map[Text, Int] = {};`" (a walk ahead of round 852; `scope_undeclared_map_fail`, and `scope_map_other_fn_fail` for a
+  local of another function, which keeps the bare message).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-22`.
+
 ## 2026-12-07-22
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

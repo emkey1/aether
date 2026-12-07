@@ -1,0 +1,2 @@
+:41: [SYN-001]
+in Aether lines 41 to 43 are `if !(has(h, "nothing")) { fx { println("no such key"); } }`

@@ -1,0 +1,14 @@
+fn fill() -> Int {
+    let h: Map[Text, Int] = {};
+    h["a"] = 1;
+    ret length(keys(h));
+}
+
+fn main() -> Void {
+    if has(h, "a") {
+        fx { println("has a"); }
+    }
+    fx { println(fill()); }
+}
+
+main();

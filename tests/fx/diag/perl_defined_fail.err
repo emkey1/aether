@@ -1,2 +1,2 @@
 :36: [SYN-001]
-in Aether the line is `if best != "" {`
+in Aether lines 36 to 38 are `if best != "" { fx { println("top subject: ", best, " ", subj_cnt[best]); } }`

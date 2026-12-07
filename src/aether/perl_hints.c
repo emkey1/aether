@@ -1692,7 +1692,15 @@ static unsigned plFormsOf(const char *a, const char *b) {
     if (topWord(a, b, "next") || topWord(a, b, "last")) f |= PF_NEXT;
     if (startsWord(a, b, "print") || startsWord(a, b, "printf") || startsWord(a, b, "say")) f |= PF_PRINT;
     if (topWord(a, b, "sort")) f |= PF_SORT;
-    if (topWord(a, b, "split")) f |= PF_SPLIT;
+    /* Perl's `split /\s+/, $s`, `split(/,/, $s)` or `split ' ', $s`; not
+     * Aether's own `split(line, " ")`, which kept a mended line in the note's
+     * count (a walk ahead of a model tester's round 851) */
+    const char *sp = topWord(a, b, "split");
+    if (sp) {
+        const char *s = skipSp(sp + 5, b);
+        if (s < b && *s == '(') s = skipSp(s + 1, b);
+        if (s < b && (*s == '/' || *s == '\'' || *s == '"')) f |= PF_SPLIT;
+    }
     for (const char *c = a; c < b; c++) {
         const char *le = litEnd(a, c, b);
         if (le) {
@@ -2043,7 +2051,9 @@ static int braceEnd(int line) {
                 continue;
             }
             if (*c == '{') d++;
-            else if (*c == '}' && --d == 0) return l > line ? l : 0;
+            /* a hash subscript on the first line, `unless (exists $h{k}) {`,
+             * closes before the block opens */
+            else if (*c == '}' && --d == 0 && l > line) return l;
         }
     }
     return 0;
@@ -2323,6 +2333,45 @@ static const char *plHint(int line) {
                 if (!xlStmts(&bb, body, bodyEnd, NULL)) return NULL;
                 bfmt(&o, " %s }", bs);
             }
+            /* a short block on the lines after it, a plain statement on each:
+             * the block whole, so that one round mends it (a model tester's
+             * Perl series mended `if (...) {` and then each line of its body,
+             * a round apiece, rounds 859 to 861) */
+            int blockEnd = 0;
+            if (!body && !closeFirst && strcmp(kw, "elsif") != 0) {
+                int end = braceEnd(line);
+                const char *ea, *eb;
+                if (end > line + 1 && end <= line + 5 && lineCode(src, end, &ea, &eb) && eb - ea == 1 && *ea == '}') {
+                    char bs[600];
+                    PlBuf bb;
+                    binit(&bb, bs, sizeof(bs));
+                    bool ok = true;
+                    for (int l = line + 1; l < end && ok; l++) {
+                        const char *x, *y;
+                        if (!lineCode(src, l, &x, &y)) {
+                            ok = false;
+                            break;
+                        }
+                        if (x >= y) continue;
+                        if (y[-1] != ';' && !startsWord(x, y, "next") && !startsWord(x, y, "last")) {
+                            ok = false;
+                            break;
+                        }
+                        size_t before = bb.u;
+                        if (bb.u) bput(&bb, " ");
+                        size_t at = bb.u;
+                        if (!xlStmts(&bb, x, y, NULL)) ok = false;
+                        else if (bb.u == at) {
+                            bb.u = before;
+                            bb.s[bb.u] = '\0';
+                        }
+                    }
+                    if (ok && bb.ok && bb.u) {
+                        bfmt(&o, " %s }", bs);
+                        blockEnd = end;
+                    }
+                }
+            }
             if (!o.ok) return NULL;
             /* nothing Perl's in it: not this file's line */
             if (!strcmp(kw, "if") || !strcmp(kw, "while")) {
@@ -2335,13 +2384,15 @@ static const char *plHint(int line) {
                 if (!perl) return NULL;
             }
             if (pre.pre[0] && !strcmp(kw, "elsif")) return NULL;
+            char span[48] = "the line is";
+            if (blockEnd) snprintf(span, sizeof(span), "lines %d to %d are", line, blockEnd);
             if (pre.pre[0])
-                snprintf(hint, hn, "this is Perl, and Aether has no regular expressions: in Aether the line is `%s` "
-                         "with `%s` on the line before it%s%s.",
-                         out, pre.pre, pre.note[0] ? "; " : "", pre.note);
+                snprintf(hint, hn, "this is Perl, and Aether has no regular expressions: in Aether %s `%s` "
+                         "with `%s` on the line before %s%s%s.",
+                         span, out, pre.pre, blockEnd ? "them" : "it", pre.note[0] ? "; " : "", pre.note);
             else
-                snprintf(hint, hn, "this is Perl: in Aether the line is `%s`.", out);
-            return withRest(hint, hn, line);
+                snprintf(hint, hn, "this is Perl: in Aether %s `%s`.", span, out);
+            return withRestAlso(hint, hn, line, blockEnd ? blockEnd : line, 0);
         }
     }
     /* a statement, or a statement with `if` / `unless` after it */
