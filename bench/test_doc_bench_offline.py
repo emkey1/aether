@@ -3298,6 +3298,76 @@ def test_request_deadline_end_to_end_through_a_spawned_worker():
             sys.modules["aether_doc_bench"] = saved
 
 
+# --------------------------------------------------------------------------- #
+# A stop signal ends a parallel run (AETHER_BENCH_WORKERS > 1): the queued units
+# are cancelled, and the ones in flight finish and are checkpointed. Before the
+# fix the thread pool ran its whole queue on the way out of its `with`, so a
+# SIGTERM to a 1,026-task board was ignored until SIGKILL.
+# --------------------------------------------------------------------------- #
+
+SLOW_MODEL = r'''
+import os, sys, time
+with open(os.environ["SLOW_MODEL_LOG"], "a", encoding="utf-8") as handle:
+    handle.write("call\n")
+time.sleep(float(os.environ.get("SLOW_MODEL_SECONDS", "0.4")))
+sys.stdout.write("//! print ok\n")
+'''
+
+
+def test_sigterm_stops_a_parallel_run_and_keeps_its_finished_cases():
+    import signal
+    import time
+
+    with workdir() as tmp:
+        script = tmp / "slow_model.py"
+        script.write_text(SLOW_MODEL, encoding="utf-8")
+        log = tmp / "calls.log"
+        tasks = [simple_task(f"t{i:02d}") for i in range(40)]
+        manifest = write_json(tmp / "tasks.json", {"version": "test-1", "tasks": tasks})
+        config = write_json(tmp / "destinations.json",
+                            {"destinations": [mock_destination("slow", model_script=script)]})
+        out = tmp / "report.json"
+        env = dict(os.environ)
+        for key in ("MOCK_SEED_LOG", "MOCK_MODEL_FAKE_PROGRAMS", "FAKE_AETHER_LOG", "FAKE_AETHER_VERSION"):
+            env.pop(key, None)
+        env.update({"SLOW_MODEL_LOG": str(log), "AETHER_BENCH_WORKERS": "2"})
+
+        def calls() -> int:
+            return len(log.read_text(encoding="utf-8").splitlines()) if log.exists() else 0
+
+        with open(tmp / "stdout.txt", "w") as so, open(tmp / "stderr.txt", "w") as se:
+            proc = subprocess.Popen(
+                [sys.executable, str(HARNESS), "--tasks", str(manifest), "--destinations-config", str(config),
+                 "--aether-bin", str(FAKE_AETHER), "--allow-skew", "--docs", "none",
+                 "--repair-attempts", "0", "--output-json", str(out)],
+                cwd=str(REPO_ROOT), stdout=so, stderr=se, env=env)
+            try:
+                deadline = time.monotonic() + 60
+                while calls() < 4 and proc.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                assert proc.poll() is None, f"the run ended before it could be stopped (rc {proc.returncode})"
+                before = calls()
+                assert before >= 4, "the run never got going"
+                proc.send_signal(signal.SIGTERM)
+                proc.wait(timeout=30)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+        stderr = (tmp / "stderr.txt").read_text(encoding="utf-8")
+        assert proc.returncode == 128 + signal.SIGTERM, (proc.returncode, stderr[-2000:])
+        total = calls()
+        # At most the two units in flight (and one a worker took up in the race
+        # with the signal) start after it; the rest of the 40 never do.
+        assert total <= before + 4 and total < len(tasks) // 2, (
+            f"{total} of {len(tasks)} units ran after a SIGTERM at {before}: the queue was not cancelled")
+        assert "[stop] slow: stopped; cancelled" in stderr, stderr[-2000:]
+        report = json.loads(out.read_text(encoding="utf-8"))
+        cases = [case for _, _, case in all_cases(report)]
+        assert len(cases) == total, ("every unit that started must be checkpointed", len(cases), total)
+        assert all(case["run"]["exact_stdout_match"] for case in cases)
+
+
 def _main() -> int:
     failures = 0
     skipped = 0

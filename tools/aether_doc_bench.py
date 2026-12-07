@@ -6333,8 +6333,25 @@ def _run_benchmark(
                     import concurrent.futures as _cf
 
                     with _cf.ThreadPoolExecutor(max_workers=workers) as executor:
-                        for future in [executor.submit(run_unit, unit) for unit in units]:
-                            future.result()
+                        futures = [executor.submit(run_unit, unit) for unit in units]
+                        try:
+                            for future in futures:
+                                future.result()
+                        except BaseException as exc:
+                            # A stop (SIGTERM/SIGHUP through _exit_through_finally,
+                            # Ctrl-C) or a unit that raised. Leaving the `with` waits
+                            # for every queued unit unless they are cancelled, so a
+                            # stopped board would otherwise run to its end. Cancel the
+                            # queue; the units in flight (at most `workers`) finish and
+                            # checkpoint their cases before the `with` exits.
+                            in_flight = sum(1 for f in futures if f.running())
+                            executor.shutdown(wait=False, cancel_futures=True)
+                            cancelled = sum(1 for f in futures if f.cancelled())
+                            why = ("stopped" if isinstance(exc, (SystemExit, KeyboardInterrupt))
+                                   else f"a unit raised {type(exc).__name__}")
+                            print(f"[stop] {destination.destination_id}: {why}; cancelled {cancelled} "
+                                  f"queued unit(s), waiting for {in_flight} in flight", file=sys.stderr)
+                            raise
                 else:
                     for unit in units:
                         run_unit(unit)
