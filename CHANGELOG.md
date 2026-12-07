@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-20
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Swift's `line.split(separator: ",").map { String($0) }`.** The named-values hint said "write `split(line,
+  \",\")`" and left the `.map` standing, which the next round was told as "Text[] has no field 'map'". The hint now
+  says to leave out the `.map { String($0) }` as well: the parts are Text already (a model tester's round 836).
+- **Swift's casts in a `default:` index's value.** `totals[o.customer, default: 0] += Double(o.qty) * o.price` was
+  told `... = get(totals, o.customer, 0) + Double(o.qty) * o.price;`, and the next round `Double`. The value's casts
+  are now Aether's: `real(o.qty)`, and `Int(...)` as `int(...)` (round 840; `swift_split_map_fail`,
+  `swift_default_double_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-19`.
+
 ## 2026-12-07-19
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -1,0 +1,40 @@
+// A model tester's second Swift series, round 840: Swift's Double(...) in a default: index's value is told real(...).
+type Order {
+    customer: Text;
+    item: Text;
+    qty: Int;
+    price: Real;
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["ana,pen,3,1.50", "bob,pad,2,4.00", "ana,pad,1,4.00", "cy,mug,x,6.50", "bob,pen,5,1.25", "cy,mug,2,6.50", "dee,book,4,12.99", "bad line", "ana,,1,2.00", "dee,book,4,abc", "cy,pen,3,1.50", ""]
+    let orders: Order[] = []
+    let skipped: Int = 0;
+    for line in lines {
+        let parts = split(line, ",")
+        if length(parts) != 4 { skipped += 1; continue; }
+        let (qty, qtyOk) = try_parse_int(parts[2]);
+        let (price, priceOk) = try_parse_real(parts[3]);
+        if !qtyOk || !priceOk { skipped += 1; continue; }
+        orders = orders + [new Order { customer: parts[0], item: parts[1], qty: qty, price: price }];
+    }
+    let totals: Map[Text, Real] = {};
+    let qtys: Map[Text, Int] = {};
+    for o in orders {
+        totals[o.customer, default: 0] += Double(o.qty) * o.price
+        qtys[o.item, default: 0] += o.qty
+    }
+    let sorted = totals.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }
+    for (name, total) in sorted {
+        print("\(name): \(String(format: "%.2f", total))")
+    }
+    if let best = qtys.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }.first {
+        print("most ordered: \(best.key) \(best.value)")
+    }
+    if !orders.isEmpty {
+        print("orders \(orders.count)")
+    }
+    print("skipped \(skipped)")
+}
+
+main()

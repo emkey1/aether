@@ -1,0 +1,3 @@
+:24: [SYN-001]
+write `totals[o.customer] = get(totals, o.customer, 0) + real(o.qty) * o.price;`
+!Double(

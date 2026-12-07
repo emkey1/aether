@@ -9365,6 +9365,46 @@ On the same build. The `for` line became the hint's, and the model mended the ot
 
 On `2026-12-07-18` (3225307). A second Swift series (the first began at round 603), on a new task (order texts "customer,item,qty,price"; skip the lines without four fields or with a qty that is not a whole number or a price that is not a number, and count them; each customer's total, qty times price, highest first, ties by name, two decimals; the item ordered most by total qty, ties by name; the lines skipped): `import Foundation`, a `struct Order` with `let` fields, `func main()`, `let lines = [...]` and `var` with no types, `line.split(separator: ",").map { String($0) }`, a `guard` with a count test and two `let` bindings through `Int(...)` and `Double(...)`, its body on two lines, `orders.append(Order(...))`, `[String: Double]` maps filled through `[k, default: 0] +=`, `totals.sorted { ... }` and `for (name, total) in sorted`, `String(format: "%.2f", total)` inside `\(...)`, `if let best = qtys.sorted { ... }.first {`, `!orders.isEmpty`. **The pasted answer is the build's**: SYN-001 on line 1, `import`, told to leave the line out (`Foundation` named as another language's library). That is right, and the first lines after it (`struct`, `func`, the untyped `lines`, each `var`, the split, the `append`, the `default:` index, the map's sort, the tuple loop, the `\(...)`) are each told in Aether's words too. **Finding**, walked ahead to a run: three lines were not. The `guard` got the general "write the opposite test: `if !(c) { ... }`", the `if let` over the map's sort was cut at the closure's `{` ("write `let best = qtys.sorted;`, then `if best != nil`"), and `!orders.isEmpty` was told "write `length(orders) == 0`", which in place reads `!length(orders) == 0`. **2026-12-07-19** tells all three; the walk reaches a run with the task's output in about 20 steps.
 
+## The same tester's eight hundred and thirty-second round — 2026-12-07
+
+On the dev build 2026-12-07-19 (d07f7a0), switched to before the round. `import Foundation` and the blank line after it left out, as told. The pasted answer is the build's, word for word: SYN-001 on line 1's `struct Order {`, told `type Order { customer: Text; item: Text; qty: Int; price: Real; }` with the Swift types in Aether's (`String` as `Text`, `Double` as `Real`), as in the walk ahead.
+
+## The same tester's eight hundred and thirty-third round — 2026-12-07
+
+On the same build. The `struct` became the hint's `type Order`, one field to a line. The pasted answer is the build's, word for word: SYN-001 on line 8's `func main() {`, told `fn main() -> Void { ... }`.
+
+## The same tester's eight hundred and thirty-fourth round — 2026-12-07
+
+On the same build. Line 8 became `fn main() -> Void {`. The pasted answer is the build's, word for word: TYPE-001 on line 9, the untyped `let lines = [...]`, told `let lines: Text[] = [...];`.
+
+## The same tester's eight hundred and thirty-fifth round — 2026-12-07
+
+On the same build. Line 9 became `let lines: Text[] = [...]`, as told (its `;` left out), and line 10's `var orders: [Order] = []` became `let orders: Order[] = []` as well, past it. **The pasted answer is not the build's:** it is SYN-001 on line 10, `var`, told `let orders: Order[] = [];`, which is the build's answer for the program with line 9 alone mended; line 10 of the source in the same reply has no `var`. The tool's binary in its sandbox gives line 11's `var skipped = 0`, told `let skipped: Int = 0;`. The hundred and second pasted answer that the build did not give (835 added to the list of round 642).
+
+## The same tester's eight hundred and thirty-sixth round — 2026-12-07
+
+On the same build. Line 11 became `let skipped: Int = 0;`. The pasted answer is the build's, word for word: SYN-001 on line 13's `line.split(separator: ",").map { String($0) }`, told "write `split(line, \",\")`". **Finding (small):** the hint says nothing of the `.map { String($0) }` after the call, which the walk ahead found is the next round's error ("Text[] has no field 'map'"). **2026-12-07-20** adds it to the same hint: "and leave out the `.map { String($0) }`: its parts are Text already" (`swift_split_map_fail`).
+
+## The same tester's eight hundred and thirty-seventh round — 2026-12-07
+
+On the same build. Line 13 became `let parts = split(line, ",").map { String($0) }`, the call as told and the `.map` kept. The pasted answer is the build's, word for word: SCOPE-001 on line 13, "Text[] has no field 'map'", told to leave out the `.map(...)`, the round that round 836's finding saves.
+
+## The same tester's eight hundred and thirty-eighth round — 2026-12-07
+
+On the same build. Line 13 became `let parts = split(line, ",")`, as told, and the `guard` on lines 14 to 17 became the -19 hint's lines word for word, past it (`if length(parts) != 4 { skipped += 1; continue; }`, the two `try_parse_` pairs, `if !qtyOk || !priceOk { ... }`). **The pasted answer is not the build's:** it is that `guard` hint, SYN-001 on line 14, which is the build's answer for the program with line 13 alone mended; the source in the same reply has no `guard`. The tool's binary in its sandbox gives line 18's `orders.append(Order(...))`, told `orders = orders + [new Order { ... }];`. The hundred and third pasted answer that the build did not give (838 added to the list of round 642), the third in this run of the same kind as 825 and 835: a line mended past the error from the answer's own hint, and the answer from the run before that mend.
+
+## The same tester's eight hundred and thirty-ninth round — 2026-12-07
+
+On the same build. Line 18 became the hint's `orders = orders + [new Order { customer: parts[0], item: parts[1], qty: qty, price: price }];`, word for word, and nothing else changed. The pasted answer is the build's, word for word: SYN-001 on line 20's `var totals: [String: Double] = [:]`, told `let totals: Map[Text, Real] = {};`, the Swift map type in Aether's words.
+
+## The same tester's eight hundred and fortieth round — 2026-12-07
+
+On the same build. Line 20 became `let totals: Map[Text, Real] = {};`, as told, and line 21's `var qtys` became `let qtys: Map[Text, Int] = {};` as well, past it. **The pasted answer is not the build's:** it is SYN-001 on line 21's `var qtys`, the build's answer for the program with line 20 alone mended; line 21 of the source in the same reply has no `var`. The tool's binary in its sandbox gives line 23's `totals[o.customer, default: 0] += Double(o.qty) * o.price`, told `totals[o.customer] = get(totals, o.customer, 0) + Double(o.qty) * o.price;`. The hundred and fourth pasted answer that the build did not give (840 added to the list of round 642), the fourth of the kind of 825, 835 and 838. **Finding (small):** the hint copies Swift's `Double(o.qty)` from the value, and the walk ahead's next round is told `Double`. **2026-12-07-20** writes the value's casts as Aether's, `real(o.qty)` (`Int(...)` as `int(...)`) (`swift_default_double_fail`).
+
+## The same tester's eight hundred and forty-first round — 2026-12-07
+
+On the same build. Line 23 became the hint's `totals[o.customer] = get(totals, o.customer, 0) + Double(o.qty) * o.price;`, word for word, `Double` and all, and nothing else changed. The pasted answer is the build's, word for word: SCOPE-001 on line 23, "identifier 'Double' not in scope.", told `real(n)`, the round that round 840's finding saves.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

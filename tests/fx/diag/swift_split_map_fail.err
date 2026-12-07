@@ -1,0 +1,2 @@
+:14: [SYN-001]
+write `split(line, ",")`, and leave out the `.map { String($0) }`: its parts are Text already.

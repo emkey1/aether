@@ -3876,7 +3876,7 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
     /* the arguments, each without its label */
     const char *av[4];
     int al[4], ac = 0;
-    const char *a = o;
+    const char *a = o, *close = NULL;
     for (;;) {
         while (*a == ' ') a++;
         const char *l = a;
@@ -3896,14 +3896,29 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
         while (ve > v && ve[-1] == ' ') ve--;
         if (ac >= 4 || ve - v <= 0 || ve - v > 40) return false;
         av[ac] = v; al[ac] = (int)(ve - v); ac++;
-        if (*e == ')') break;
+        if (*e == ')') { close = e; break; }
         a = e + 1;
     }
     int ml = (int)(m1 - m0);
 #define AE_M(w) (ml == (int)strlen(w) && strncmp(m0, w, (size_t)ml) == 0)
-    if (recv0 && ac == 1 && (AE_M("split") || AE_M("components")))
-        snprintf(buf, n, "Aether has no named values in a call: write `split(%.*s, %.*s)`.",
-                 (int)(recv1 - recv0), recv0, al[0], av[0]);
+    /* Swift's `line.split(separator: ",").map { String($0) }`: the `.map`
+     * was the next round's error (a model tester's round 836) */
+    if (recv0 && ac == 1 && (AE_M("split") || AE_M("components"))) {
+        const char *mp = close ? close + 1 : NULL;
+        const char *me = mp;
+        while (me && *me && *me != '\n') me++;
+        while (me && me > mp && (me[-1] == ' ' || me[-1] == ';')) me--;
+        char mt[48] = "";
+        if (mp && me - mp < 40) snprintf(mt, sizeof(mt), "%.*s", (int)(me - mp), mp);
+        bool strMap = strncmp(mt, ".map", 4) == 0 && (strstr(mt, "String(") || strstr(mt, "String.init"));
+        if (strMap)
+            snprintf(buf, n, "Aether has no named values in a call: write `split(%.*s, %.*s)`, and leave out the "
+                     "`%.*s`: its parts are Text already.", (int)(recv1 - recv0), recv0, al[0], av[0],
+                     (int)(me - mp), mp);
+        else
+            snprintf(buf, n, "Aether has no named values in a call: write `split(%.*s, %.*s)`.",
+                     (int)(recv1 - recv0), recv0, al[0], av[0]);
+    }
     else if (recv0 && ac == 1 && AE_M("joined"))
         snprintf(buf, n, "Aether has no named values in a call: write `join(%.*s, %.*s)`.",
                  (int)(recv1 - recv0), recv0, al[0], av[0]);
@@ -4787,8 +4802,32 @@ static bool aetherSwiftDefaultIndexHint(AetherParser *p, char *hint, size_t n) {
         while (v[vl] && v[vl] != '\n' && v[vl] != ';' && vl < 40) vl++;
         while (vl > 0 && v[vl - 1] == ' ') vl--;
         if (vl <= 0 || vl >= 40) return false;
-        w = snprintf(hint, n, "Aether has no `default:` in an index: write `%.*s[%.*s] = get(%.*s, %.*s, %.*s) %c %.*s;`.",
-                     bl, b, kl, k0, bl, b, kl, k0, dl, d, op[0], vl, v);
+        /* Swift's `Double(o.qty)` in the value was copied as it stood, and
+         * the next round was told `Double` (a model tester's second Swift
+         * series, round 840): the casts are Aether's, `real(...)` and
+         * `int(...)`. */
+        char vb[96];
+        int vo = 0;
+        for (int i = 0; i < vl && vo < (int)sizeof(vb) - 8; ) {
+            static const char *const from[] = { "CGFloat(", "Double(", "Float(", "Int(" };
+            static const char *const to[] = { "real(", "real(", "real(", "int(" };
+            bool done = false;
+            if (i == 0 || !(isalnum((unsigned char)v[i - 1]) || v[i - 1] == '_' || v[i - 1] == '.')) {
+                for (size_t f = 0; f < sizeof(from) / sizeof(from[0]); f++) {
+                    size_t fl = strlen(from[f]);
+                    if ((size_t)(vl - i) >= fl && strncmp(v + i, from[f], fl) == 0) {
+                        vo += snprintf(vb + vo, sizeof(vb) - (size_t)vo, "%s", to[f]);
+                        i += (int)fl;
+                        done = true;
+                        break;
+                    }
+                }
+            }
+            if (!done) vb[vo++] = v[i++];
+        }
+        vb[vo] = '\0';
+        w = snprintf(hint, n, "Aether has no `default:` in an index: write `%.*s[%.*s] = get(%.*s, %.*s, %.*s) %c %s;`.",
+                     bl, b, kl, k0, bl, b, kl, k0, dl, d, op[0], vb);
     } else if (strncmp(op, ".append(", 8) == 0) {
         /* `scores[k, default: []].append(n)`: the list with `n` added, put back. */
         const char *v = op + 8, *ve = v;
