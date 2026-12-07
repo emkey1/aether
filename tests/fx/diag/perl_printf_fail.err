@@ -1,0 +1,2 @@
+:36: [SYN-001]
+`fx { println(n, ": ", format_float(avg[n], 1)); }`

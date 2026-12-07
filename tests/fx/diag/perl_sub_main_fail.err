@@ -1,0 +1,3 @@
+:4: [SYN-001]
+hint: this is Perl: a function is `fn main() -> Void {`.
+are still Perl, and the build tells them one at a time

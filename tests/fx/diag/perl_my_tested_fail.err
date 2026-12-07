@@ -1,0 +1,2 @@
+:18: [SYN-001]
+`let name: Text = f[0]; let subj: Text = f[1]; let score: Int = f2Num;`

@@ -1,0 +1,2 @@
+:8: [SYN-001]
+in Aether the line is `let subjMap: Map[Text, Int] = {};`

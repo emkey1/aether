@@ -1,0 +1,34 @@
+use strict;
+use warnings;
+
+fn main() -> Void {
+    let lines: Text[] = ["ana math 91", "bob math 78", "ana art 85", "cy math x", "bob art 92", "cy art 70", "dee math 101", "bad line", "dee art 88", "cy math 66", ""];
+    let sum: Map[Text, Int] = {};
+    let cnt: Map[Text, Int] = {};
+    let subj_cnt: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+        let f: Text[] = split(line, " ");
+        if !(length(f) == 3) { skipped += 1; continue; }
+        let name: Text = f[0]; let subj: Text = f[1]; let score: Text = f[2];
+        let (scoreNum, scoreOk) = try_parse_int(score);
+        if !(scoreOk && scoreNum <= 100) { skipped += 1; continue; }
+        $sum{$name} += $score;
+        $cnt{$name}++;
+        $subj_cnt{$subj}++;
+    }
+    my %avg;
+    foreach my $n (keys %sum) {
+        $avg{$n} = $sum{$n} / $cnt{$n};
+    }
+    foreach my $n (sort { $avg{$b} <=> $avg{$a} || $a cmp $b } keys %avg) {
+        printf("%s: %.1f\n", $n, $avg{$n});
+    }
+    my ($best) = sort { $subj_cnt{$b} <=> $subj_cnt{$a} || $a cmp $b } keys %subj_cnt;
+    if (defined $best) {
+        print "top subject: $best $subj_cnt{$best}\n";
+    }
+    print "skipped $skipped\n";
+}
+
+main();

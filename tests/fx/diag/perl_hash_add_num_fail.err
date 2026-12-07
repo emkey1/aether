@@ -1,0 +1,2 @@
+:16: [SYN-001]
+`sum[name] = get(sum, name, 0) + scoreNum;`

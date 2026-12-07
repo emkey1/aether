@@ -41,6 +41,7 @@
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/perl_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -898,9 +899,12 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Lua, Scala, Julia or Elixir program's line in Aether's words
-     * (lua_hints.c, scala_hints.c, julia_hints.c, elixir_hints.c) */
-    const char *lua = aetherLuaLineHint(line);
+    /* a Perl, Lua, Scala, Julia or Elixir program's line in Aether's words
+     * (perl_hints.c, lua_hints.c, scala_hints.c, julia_hints.c,
+     * elixir_hints.c); Perl's first: a Perl program mended part way can
+     * pass for Julia's, and Perl's own marks pass for no other's */
+    const char *lua = aetherPerlLineHint(line);
+    if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
     if (!lua) lua = aetherElixirLineHint(line);
@@ -14545,7 +14549,8 @@ static bool aetherWordParenBlock(AetherParser *p) {
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
     g_aetherAstErrorSerial++;
-    const char *lua = aetherLuaLineHint(line);
+    const char *lua = aetherPerlLineHint(line);
+    if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
     if (!lua) lua = aetherElixirLineHint(line);
@@ -15187,10 +15192,14 @@ static bool aetherIsForeignStdLib(const char *lib) {
         /* Julia's, for `using Printf` (a model tester's Julia series, round 795) */
         "Printf", "Statistics", "LinearAlgebra", "Dates", "Random", "DataStructures", "DelimitedFiles",
         "Unicode", "SparseArrays", "Logging", "Base", "CSV", "DataFrames", "JSON", "StatsBase",
+        /* Perl's pragmas and core modules, for `use strict;` and `use
+         * List::Util qw(sum);` (a model tester's Perl series, round 850) */
+        "strict", "warnings", "utf8", "feature", "constant", "POSIX", "Data::", "Scalar::", "List::", "Getopt::",
     };
     for (size_t k = 0; lib && lib[0] && k < sizeof(kStdLibs) / sizeof(kStdLibs[0]); k++) {
         size_t kl = strlen(kStdLibs[k]);
-        if (strncmp(lib, kStdLibs[k], kl) == 0 && (lib[kl] == '\0' || lib[kl] == '.' || lib[kl] == '/'))
+        if (strncmp(lib, kStdLibs[k], kl) == 0 &&
+            (lib[kl] == '\0' || lib[kl] == '.' || lib[kl] == '/' || kStdLibs[k][kl - 1] == ':'))
             return true;
     }
     return false;

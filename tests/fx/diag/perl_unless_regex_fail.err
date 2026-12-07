@@ -1,0 +1,2 @@
+:13: [SYN-001]
+in Aether the line is `if !(f2Ok) {` with `let (f2Num, f2Ok) = try_parse_int(f[2]);` on the line before it; `$f[2]` as a number after it is `f2Num`

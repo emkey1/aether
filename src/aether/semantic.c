@@ -3,6 +3,7 @@
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/perl_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -5039,7 +5040,8 @@ static void aetherCheckCallNode(const AST *node,
         } else {
             /* Lua's `print(string.format("%s: %d", name, n))` (a model
              * tester's Lua series, walked ahead of round 759) */
-            const char *lua = aetherLuaLineHint(line);
+            const char *lua = aetherPerlLineHint(line);
+            if (!lua) lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);
             if (!lua) lua = aetherElixirLineHint(line);

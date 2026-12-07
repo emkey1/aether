@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-22
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Perl's lines in Aether's words.** A program with Perl habits stopped at `sub main {` with "missing operator or
+  `=` between `sub` and `main`?", and its other lines were told in Perl's words or none: `my ($name, $subj, $score) =
+  @f;` was told `my (name, subj, score) = @f;`, and `keys %sum` was read as a remainder. When a program is plainly
+  Perl, an error on a Perl line is now told that line as Aether writes it, as for Lua, Scala, Julia and Elixir, and the
+  first hint ends with the count of the other Perl lines and the Aether form of each Perl form they use: `my` as a
+  typed `let` (a list over several lines told whole), `sub` as `fn`, `foreach my $x (@xs)` and `keys %h`, `unless` and
+  `next unless c;`, `$h{$k}++` and `+=` through `get`, a regex test such as `$f[2] =~ /^\d+$/` as `try_parse_int` on
+  the line before (the value read as its number after it), `sort { $h{$b} <=> $h{$a} || $a cmp $b } keys %h` as
+  records sorted minor key first, `defined`, `exists`, `scalar(@xs)`, and `print`/`printf` as `fx { println(...); }`.
+  A hash that shares its name with a scalar, `%subj` and `$subj`, becomes `subjMap` (a model tester's round 850; the
+  `perl_*` fixtures).
+- **`use strict;` and `use warnings;`.** IMP-001 named the paths it looked in for a module `strict`; Perl's pragmas
+  and core modules (`List::Util`, `POSIX`, ...) are now told as another language's library, to leave out.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-21`.
+
 ## 2026-12-07-21
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

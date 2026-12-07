@@ -1,0 +1,42 @@
+type SubjCntEntry { key: Text; value: Int; }
+
+type Entry { key: Text; value: Real; }
+
+use strict;
+use warnings;
+
+fn main() -> Void {
+    let lines: Text[] = ["ana math 91", "bob math 78", "ana art 85", "cy math x", "bob art 92", "cy art 70", "dee math 101", "bad line", "dee art 88", "cy math 66", ""];
+    let sum: Map[Text, Int] = {};
+    let cnt: Map[Text, Int] = {};
+    let subj_cnt: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+        let f: Text[] = split(line, " ");
+        if !(length(f) == 3) { skipped += 1; continue; }
+        let name: Text = f[0]; let subj: Text = f[1]; let score: Text = f[2];
+        let (scoreNum, scoreOk) = try_parse_int(score);
+        if !(scoreOk && scoreNum <= 100) { skipped += 1; continue; }
+        sum[name] = get(sum, name, 0) + scoreNum;
+        cnt[name] = get(cnt, name, 0) + 1;
+        subj_cnt[subj] = get(subj_cnt, subj, 0) + 1;
+    }
+    let avg: Map[Text, Real] = {};
+    loop n in sum {
+        avg[n] = sum[n] / cnt[n];
+    }
+    let avgEntries: Entry[] = [];
+    loop k in avg { avgEntries = avgEntries + [new Entry { key: k, value: avg[k] }]; }
+    loop e in sorted_by_desc(sorted_by(avgEntries, "key"), "value") { let n: Text = e.key;
+        fx { println(n, ": ", format_float(avg[n], 1)); }
+    }
+    let subjCntEntries: SubjCntEntry[] = [];
+    loop k in subj_cnt { subjCntEntries = subjCntEntries + [new SubjCntEntry { key: k, value: subj_cnt[k] }]; }
+    let subjCntSorted: SubjCntEntry[] = sorted_by_desc(sorted_by(subjCntEntries, "key"), "value"); let best: Text = ""; if length(subjCntSorted) > 0 { best = subjCntSorted[0].key; }
+    if (defined $best) {
+        print "top subject: $best $subj_cnt{$best}\n";
+    }
+    print "skipped $skipped\n";
+}
+
+main();

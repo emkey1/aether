@@ -1,0 +1,45 @@
+use strict;
+use warnings;
+
+fn main() -> Void {
+    let lines: Text[] = ["ana math 91", "bob math 88", "ana art 76", "cy sci 91", "bob art 88", "dee hist 55", "cy math x", "ana sci 100", "bob", "dee hist 101", "cy sci 70", " eve art 62 ", "dee math 45", "cy art 88"];
+    let sum: Map[Text, Int] = {};
+    let cnt: Map[Text, Int] = {};
+    let subjMap: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+        let f: Text[] = split(line, " ");
+        if !(length(f) == 3) { continue; }
+        let (f2Num, f2Ok) = try_parse_int(f[2]);
+        if !(f2Ok) {
+            skipped += 1;
+            continue;
+        }
+        let name: Text = f[0]; let subj: Text = f[1]; let score: Int = f2Num;
+        if score < 0 || score > 100 {
+            skipped += 1;
+            continue;
+        }
+        sum[name] = get(sum, name, 0) + score;
+        cnt[name] = get(cnt, name, 0) + 1;
+        subjMap[subj] = get(subjMap, subj, 0) + 1;
+    }
+    let avg: Map[Text, Real] = {};
+    loop n in cnt {
+        avg[n] = sum[n] / cnt[n];
+    }
+    foreach my $n (sort { $avg{$b} <=> $avg{$a} || $a cmp $b } keys %avg) {
+        printf("%s: %.1f\n", $n, $avg{$n});
+    }
+    my @subs = sort { $subj{$b} <=> $subj{$a} || $a cmp $b } keys %subj;
+    if (scalar(@subs) > 0) {
+        my $best = $subs[0];
+        print "most scores: $best $subj{$best}\n";
+    }
+    unless (exists $h{nothing}) {
+        print "no such key\n";
+    }
+    print "skipped $skipped\n";
+}
+
+main();
