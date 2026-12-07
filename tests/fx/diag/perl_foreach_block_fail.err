@@ -1,0 +1,2 @@
+:28: [SYN-001]
+in Aether lines 28 to 30 are `loop n in cnt { avg[n] = sum[n] / cnt[n]; }`. 11 more lines

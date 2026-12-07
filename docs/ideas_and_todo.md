@@ -9493,6 +9493,22 @@ On the same build. Line 21 became the hint's `continue;`, word for word, and not
 
 On the same build. Line 23 became the hint's `sum[name] = get(sum, name, 0) + score;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, `$cnt{$name}++;`, told `cnt[name] = get(cnt, name, 0) + 1;`. The server held the first reply back (its quoted run was "on other code than the code it shows (they differ from line 24)", line 24 mended past the call, as in round 853) and asked once more; the second reply, the one received, was right and carried no record. The first time the check's retry mended a slip, which the count of round 642's list does not see.
 
+## The same tester's eight hundred and sixty-fourth round — 2026-12-07
+
+On the same build. Line 24 became the hint's `cnt[name] = get(cnt, name, 0) + 1;`, word for word, and line 25 the same form past it, `subjMap[subj] = get(subjMap, subj, 0) + 1;`. **The pasted answer is the build's**: SYN-001 on line 27, `my %avg;`, told `let avg: Map[Text, Real] = {};`. Again the server held the first reply back (a run on code that differs "from line 25") and the second was right. The fixes found in rounds 852 and 860 shipped in **2026-12-07-23** (d18d553), switched to after this round.
+
+## The same tester's eight hundred and sixty-fifth round — 2026-12-07
+
+On the dev build 2026-12-07-23 (d18d553), switched to before the round. Line 27 became the hint's `let avg: Map[Text, Real] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `foreach my $n (keys %cnt) {`, told `loop n in cnt {`; the note counts 12 Perl lines, the mended `split` no longer among them.
+
+## The same tester's eight hundred and sixty-sixth round — 2026-12-07
+
+On the same build. Line 28 became the hint's `loop n in cnt {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `$avg{$n} = $sum{$n} / $cnt{$n};`, told `avg[n] = sum[n] / cnt[n];`. **Finding (small), as round 860's for `if`:** a `foreach` with a short body costs a round for its first line and one for each line in it. **Fixed for the next build**: a `foreach` whose body is up to four plain statements is told whole, "in Aether lines 28 to 30 are `loop n in cnt { avg[n] = sum[n] / cnt[n]; }`" (`perl_foreach_block_fail`), and so is the loop over a hash's entries sorted as records, "then lines 31 to 33 are `loop e in sorted_by_desc(...) { let n: Text = e.key; fx { println(n, ": ", format_float(avg[n], 1)); } }`" (`perl_foreach_sort_fail`). Walked ahead from round 850's program, the undeclared `h` comes at step 25.
+
+## The same tester's eight hundred and sixty-seventh round — 2026-12-07
+
+On the same build. Line 29 became the hint's `avg[n] = sum[n] / cnt[n];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `foreach my $n (sort { $avg{$b} <=> $avg{$a} || $a cmp $b } keys %avg) {`, told as records: `type Entry { key: Text; value: Real; }` at the top level, `let avgEntries: Entry[] = [];` filled with `loop k in avg { ... }`, then `loop e in sorted_by_desc(sorted_by(avgEntries, "key"), "value") { let n: Text = e.key;`. Round 868 waits for `2026-12-07-24`, which tells that loop's body with it.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

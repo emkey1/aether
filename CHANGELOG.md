@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-24
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A Perl loop told whole.** As `-23` did for `if` and `unless`, a `foreach` whose body is up to four plain
+  statements, with its `}` on a line of its own, is now told whole: "in Aether lines 28 to 30 are `loop n in cnt {
+  avg[n] = sum[n] / cnt[n]; }`". A loop over a hash's entries sorted as records gets its body too: "then lines 31 to 33
+  are `loop e in sorted_by_desc(sorted_by(avgEntries, "key"), "value") { let n: Text = e.key; fx { println(n, ": ",
+  format_float(avg[n], 1)); } }`" (a model tester's rounds 865 and 866, a round for the loop's line and one for each
+  line in it; `perl_foreach_block_fail`, `perl_foreach_sort_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-23`.
+
 ## 2026-12-07-23
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -2059,6 +2059,37 @@ static int braceEnd(int line) {
     return 0;
 }
 
+/* After a line that opens a block, `if (...) {` or `foreach ... {`: when the
+ * block's lines up to its `}`, alone on its line, are at most four plain
+ * statements, appends them to o in Aether's words with the `}` and returns
+ * the `}`'s line; otherwise appends nothing and returns 0. */
+static int joinBlock(PlBuf *o, int line) {
+    int end = braceEnd(line);
+    const char *ea, *eb;
+    if (end <= line + 1 || end > line + 5 || !lineCode(g_src, end, &ea, &eb) || eb - ea != 1 || *ea != '}')
+        return 0;
+    char bs[600];
+    PlBuf bb;
+    binit(&bb, bs, sizeof(bs));
+    for (int l = line + 1; l < end; l++) {
+        const char *x, *y;
+        if (!lineCode(g_src, l, &x, &y)) return 0;
+        if (x >= y) continue;
+        if (y[-1] != ';' && !startsWord(x, y, "next") && !startsWord(x, y, "last")) return 0;
+        size_t before = bb.u;
+        if (bb.u) bput(&bb, " ");
+        size_t at = bb.u;
+        if (!xlStmts(&bb, x, y, NULL)) return 0;
+        if (bb.u == at) {
+            bb.u = before;
+            bb.s[bb.u] = '\0';
+        }
+    }
+    if (!bb.ok || !bb.u) return 0;
+    bfmt(o, " %s }", bs);
+    return o->ok ? end : 0;
+}
+
 static const char *plHint(int line) {
     const char *src = aetherGetLastSource();
     if (!src || line <= 0 || !looksLikePerl(src)) return NULL;
@@ -2253,11 +2284,25 @@ static const char *plHint(int line) {
                 if (so.plain) {
                     bfmt(&o, "loop %.*s in %s {", vl, c + 1, sx);
                 } else {
-                    snprintf(hint, hn,
-                             "this is Perl: a hash's entries sort as records: %s; then the line is `loop e in %s { let "
-                             "%.*s: Text = e.key;`, and `e.value` is the entry's value.",
-                             pre, sx, vl, c + 1);
-                    return withRest(hint, hn, line);
+                    /* the body whole, when short: `{ let n: Text = e.key;
+                     * fx { println(...); } }` (round 866) */
+                    char lp[900];
+                    PlBuf lb2;
+                    binit(&lb2, lp, sizeof(lp));
+                    bfmt(&lb2, "loop e in %s { let %.*s: Text = e.key;", sx, vl, c + 1);
+                    int blockEnd = lb2.ok ? joinBlock(&lb2, line) : 0;
+                    if (!lb2.ok) return NULL;
+                    if (blockEnd)
+                        snprintf(hint, hn,
+                                 "this is Perl: a hash's entries sort as records: %s; then lines %d to %d are `%s`, "
+                                 "and `e.value` is the entry's value.",
+                                 pre, line, blockEnd, lp);
+                    else
+                        snprintf(hint, hn,
+                                 "this is Perl: a hash's entries sort as records: %s; then the line is `%s`, and "
+                                 "`e.value` is the entry's value.",
+                                 pre, lp);
+                    return withRestAlso(hint, hn, line, blockEnd ? blockEnd : line, 0);
                 }
             } else if (dots) {
                 char from[100], to[160];
@@ -2286,8 +2331,14 @@ static const char *plHint(int line) {
         } else
             return NULL;
         if (!o.ok) return NULL;
-        snprintf(hint, hn, "this is Perl: in Aether the line is `%s`.", out);
-        return withRest(hint, hn, line);
+        /* its body whole, when short (rounds 865 and 866) */
+        int blockEnd = joinBlock(&o, line);
+        if (!o.ok) return NULL;
+        if (blockEnd)
+            snprintf(hint, hn, "this is Perl: in Aether lines %d to %d are `%s`.", line, blockEnd, out);
+        else
+            snprintf(hint, hn, "this is Perl: in Aether the line is `%s`.", out);
+        return withRestAlso(hint, hn, line, blockEnd ? blockEnd : line, 0);
     }
     /* `if (...) {`, `unless (...) {`, `} elsif (...) {`, `while (...) {`, and
      * their one-line bodies */
@@ -2337,41 +2388,7 @@ static const char *plHint(int line) {
              * the block whole, so that one round mends it (a model tester's
              * Perl series mended `if (...) {` and then each line of its body,
              * a round apiece, rounds 859 to 861) */
-            int blockEnd = 0;
-            if (!body && !closeFirst && strcmp(kw, "elsif") != 0) {
-                int end = braceEnd(line);
-                const char *ea, *eb;
-                if (end > line + 1 && end <= line + 5 && lineCode(src, end, &ea, &eb) && eb - ea == 1 && *ea == '}') {
-                    char bs[600];
-                    PlBuf bb;
-                    binit(&bb, bs, sizeof(bs));
-                    bool ok = true;
-                    for (int l = line + 1; l < end && ok; l++) {
-                        const char *x, *y;
-                        if (!lineCode(src, l, &x, &y)) {
-                            ok = false;
-                            break;
-                        }
-                        if (x >= y) continue;
-                        if (y[-1] != ';' && !startsWord(x, y, "next") && !startsWord(x, y, "last")) {
-                            ok = false;
-                            break;
-                        }
-                        size_t before = bb.u;
-                        if (bb.u) bput(&bb, " ");
-                        size_t at = bb.u;
-                        if (!xlStmts(&bb, x, y, NULL)) ok = false;
-                        else if (bb.u == at) {
-                            bb.u = before;
-                            bb.s[bb.u] = '\0';
-                        }
-                    }
-                    if (ok && bb.ok && bb.u) {
-                        bfmt(&o, " %s }", bs);
-                        blockEnd = end;
-                    }
-                }
-            }
+            int blockEnd = !body && !closeFirst && strcmp(kw, "elsif") != 0 ? joinBlock(&o, line) : 0;
             if (!o.ok) return NULL;
             /* nothing Perl's in it: not this file's line */
             if (!strcmp(kw, "if") || !strcmp(kw, "while")) {
