@@ -1,0 +1,2 @@
+:11: [SYN-001]
+hint: this is Julia: this `end` closes line 8's block, which has no `{` yet: in Aether line 8 is `if length(parts) != 2 {`, and this `end` is `}`.

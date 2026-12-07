@@ -1,0 +1,3 @@
+:18: [SYN-001] Aether parser error: `push!` is not Aether syntax: Aether's names have no `!`.
+hint: this is Julia: in Aether the line is `trips[city] = get(trips, city, []) + [km];`.
+!Rust macro

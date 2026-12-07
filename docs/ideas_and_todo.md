@@ -9225,6 +9225,58 @@ On the same build. A new series, Julia habits, on a new task (trip texts "city,k
 
 On the same build. Line 1 became `use "Printf";`, the import the hint had given, and line 3, past it, `fn main() -> Void {`, with its `end` left. **The pasted answer is not the build's:** it is SYN-001 on line 3, "'function' is not Aether syntax.", for the program before line 3 changed (the source was mended after the run). The tool's binary in its sandbox gives SYN-001 on line 5, `trips = Dict{String, Vector{Int}}()`, "missing operator or `=` between `Dict` and `{`?", with the generic two-expressions hint; `use "Printf";` would fail next, at the module's load. The ninety-fourth pasted answer that the build did not give (796 added to the list of round 642).
 
+## The same tester's seven hundred and ninety-seventh round — 2026-12-07
+
+On the same build. The request gave round 796's answer without its first line (a slip in the session's copying): "exit code: 1", the two-expressions hint and the help line, but not "program.aether:5: [SYN-001] ... between `Dict` and `{`?". Line 4, `lines = [...]`, gained a `;`, the hint's "or a `;` if they are separate statements" taken for the line above, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): the same SYN-001 on line 5. **Finding:** given the hint alone, a model applies it where it can; the generic hint names no line of its own.
+
+## The same tester's seven hundred and ninety-eighth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2), switched to before the round. Line 5 became `trips = Dict; {String, Vector{Int}}()`, the two-expressions hint's "or a `;`" put between `Dict` and `{`, and line 39, main's `end`, became `}`. **The pasted answer is not the build's:** it is SYN-001 on line 5, "expected expression, found `;`?", which the tool's binary gives for no program near this one; in its sandbox the program sent gives SYN-001 on line 5, "missing operator or `=` between `String` and `,`?", with the same generic hint. The ninety-fifth pasted answer that the build did not give (798 added to the list of round 642). **Finding:** the generic hint's `;` splits a Julia constructor in two; a Julia line needs its own words, as Lua's and Scala's did.
+
+## The same tester's seven hundred and ninety-ninth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). With round 798's answer corrected to the build's ("missing operator or `=` between `String` and `,`?"), line 5's `,` became a `;` as well: `trips = Dict; {String; Vector{Int}}()`. The pasted answer is the build's: SYN-001 on line 5, "this expression has no effect", with its hint to assign the value, print it or delete it. The Julia constructor is now three statements, none of them Aether, and two rounds of the generic hints have moved it further from `let trips: Map[Text, Int[]] = {};`.
+
+## The same tester's eight hundredth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 5 lost its third statement, as the hint's "or delete it" said, and became `trips = Dict;`. The pasted answer is the build's: SYN-001 on line 7, the Julia `for line in lines`, "expected '<low>..<high>' in loop range", with the generic loop hint. Three rounds of the generic hints have taken the map's type out of line 5 altogether; `Dict` is now read as a name.
+
+## The same tester's eight hundred and first round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 7 became `loop line in lines {` and line 20, its `end`, `}`, as the loop hint said. **The pasted answer is not the build's:** it is TYPE-001 on line 6, "cannot infer the type of 'skipped' from its initializer"; in its sandbox the program sent gives SCOPE-001 on line 7, "identifier 'lines' not in scope", with the hint that line 4 sets `lines` with no `let` and its declaration, `let lines: Text[] = ...;`. The ninety-sixth pasted answer that the build did not give (801 added to the list of round 642).
+
+## The same tester's eight hundred and second round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). With round 801's answer corrected to the build's, line 4 became `let lines: Text[] = [...];`, the declaration the scope hint wrote. The pasted answer is the build's: SYN-001 on line 10, `global skipped += 1`, "missing operator or `=` between `global` and `skipped`?", with the generic two-expressions hint, whose "or a `;`" fits Julia's `global` no better than it fitted `Dict{...}` in round 798.
+
+## The same tester's eight hundred and third round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 10 became `skipped += 1;`, without `global` and with a `;`, and past it line 9 became `if length(parts) != 2 {` and line 12, its `end`, `}`. **The pasted answer is not the build's:** it is SYN-001 on line 16, "`end` is not Aether syntax"; in its sandbox the program sent gives SYN-001 on line 15, `if km === nothing`, "expected an expression after '==', found '='", with the hint to write `==` or `!=` that names line 32's `===` too. The ninety-seventh pasted answer that the build did not give (803 added to the list of round 642).
+
+## The same tester's eight hundred and fourth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). With round 803's answer corrected to the build's, the `===` of lines 15 and 32 became `==`, as the hint said for both: `if km == nothing`, `if best == nothing || km > best[2]`. The pasted answer is the build's: SYN-001 on line 16, the second `global skipped += 1`, with the generic two-expressions hint. `nothing` now parses as a name; nothing yet says that Aether has none.
+
+## The same tester's eight hundred and fifth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 16 became `skipped += 1;`, as in round 803. The pasted answer is the build's: the warning that line 15's `if` has no `{`, so its body is line 16 alone and line 17's `continue` runs every time, with the hint `if km == nothing {`; then SYN-001 on line 18, its `end`, with the generic "a block ends with `}`". Line 15 is two mends from Aether: its `{` and the `nothing` the warning's own hint keeps.
+
+## The same tester's eight hundred and sixth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 15 became `if km == nothing {` and line 18, its `end`, `}`, as the warning's hint and the error said, and line 19's `push!(` became `push(` after the run. **The pasted answer is not the build's for the program sent:** it is the build's for line 19 as it was, SYN-001 "`push!` is a Rust macro, and Aether has no macros"; in its sandbox the program sent gives SYN-001 on line 19, "expected ')' to close argument list", with no hint, since `get!(` is still inside it. The ninety-eighth pasted answer that the build did not give (806 added to the list of round 642), and a mend past the run.
+
+## The same tester's eight hundred and seventh round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). With round 806's answer corrected to the build's, line 19 lost its other `!` and the default with it: `push(get(trips, city), km)`. The pasted answer is the build's: SYN-001 on line 21, the `sort(..., by = c -> ...)`, "expected ')' to close argument list", with no hint. Line 19 now compiles as far as the parser goes, a call of `push` and of a two-argument `get` that Aether does not have.
+
+## The same tester's eight hundred and eighth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 21's closure went in parentheses and the line took a `;`: `cities = sort(collect(keys(trips)), by = (c -> (-sum(trips[c]), c)));`. The pasted answer is the build's: SYN-001 on line 21, "expected ')' to close parenthesized expression", with no hint, as in round 807. On this build a Julia closure gets no word that Aether has none.
+
+## The same tester's eight hundred and ninth round — 2026-12-07
+
+On the dev build 2026-12-07-13 (0e6a7f2). Line 21 took one more `)` before its `;`. The pasted answer is the build's, word for word round 808's: SYN-001 on line 21, "expected ')' to close parenthesized expression", with no hint. Three rounds have gone on one closure the build has no words for. The Julia pass of `2026-12-07-14`, walked ahead on round 795's program, tells this line as a record per city sorted with `sorted_by` and `sorted_by_desc`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

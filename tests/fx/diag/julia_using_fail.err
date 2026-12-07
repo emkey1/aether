@@ -1,0 +1,4 @@
+[SYN-001]
+hint: this is Julia: Aether has its lists, maps, text and `format_float` built in, with no import, so leave out this line.
+34 more lines, 3 to 39, are still Julia
+; the rest line by line.

@@ -15,6 +15,43 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-14
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **Julia lines in Aether's words** (`src/aether/julia_hints.c`). A model tester's Julia series (rounds 795 to 807)
+  mended a token a round under the generic hints: `Dict{String, Vector{Int}}()` took the two-expressions hint's `;`
+  twice and lost its type (`trips = Dict;`), `global skipped += 1` got the same hint, and `km === nothing` became
+  `km == nothing`, which parses. When the program is plainly Julia (`end` lines with `function`, `elseif`,
+  `using Printf`, `push!(`, `Dict{`, `nothing`, `tryparse(`, `@sprintf`, `::Int` and the like, or a print's
+  `"$(x)"`), an error on a Julia line is told the line as Aether writes it: `function main()` is `fn main() -> Void {`
+  with its `end`'s line, `trips = Dict{String, Vector{Int}}()` is `let trips: Map[Text, Int[]] = {};`,
+  `for line in lines` is `loop line in lines {`, `km = tryparse(Int, parts[2])` is
+  `let (km, ok) = try_parse_int(parts[1]);` and `if km === nothing` is `if !ok {` (naming the other line while it is
+  unmended), `push!(get!(trips, city, Int[]), km)` is `trips[city] = get(trips, city, []) + [km];`,
+  `println("$c: $n trips, avg $(@sprintf("%.1f", avg))")` is `fx { println(c, ": ", n, " trips, avg ",
+  format_float(avg, 1)); }`, `best = nothing` with a later `best = (city, km)` is a Bool and a variable per part,
+  `sort(xs, by = c -> (-sum(d[c]), c))` is a record per item sorted with `sorted_by` and `sorted_by_desc`, and an
+  `end` whose `if` has no `{` yet names that line's Aether form. Indexes count from 0 (`parts[1]` is `parts[0]`,
+  `end` is `length(xs) - 1`); a hint that shifts one names the other unmended lines that index the same list from 1,
+  each as a whole Aether line, so no index is shifted twice. The first such hint also names how many Julia lines are
+  left and their forms, once per program. Walked ahead on the tester's round 795 program, a hint a step, it runs and
+  prints the right answer (`julia_walk_pass` and twelve `julia_*_fail` fixtures).
+- Julia's `using Printf` (and `Statistics`, `Dates`, `LinearAlgebra` and the rest of its standard modules) got "imports
+  are written `use "module_name";`", and the model tester wrote `use "Printf";` (round 796): it is another language's
+  library, "leave out this line".
+- `push!(xs, v)` was "`push!` is a Rust macro"; Julia's mutating calls (`push!`, `append!`, `get!`, `sort!` and the
+  rest) are now "not Aether syntax: Aether's names have no `!`".
+- The warning for an `if` with no `{` whose next line runs every time gives a Julia line's Aether form as its hint
+  (`if km == nothing` is `if !ok {`).
+- **A long program's error no longer takes seconds.** The Lua and Scala passes (and Julia's) found a line by walking the
+  source from its top each time, so a hint cost the square of the program's length: an archived 4,352-line attempt
+  (a model repeating its repair prompt) took 11 s to fail on `2026-12-07-13`, and with Julia's pass it passed the
+  replay's limit. Each pass now indexes the lines once per hint (`src/aether/hint_lines.h`): 0.8 s, with the same
+  message.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-13`.
+
 ## 2026-12-07-13
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -1,0 +1,3 @@
+:2: [SYN-001]
+hint: this is Julia: in Aether the line is `fn main() -> Void {`, and its `end`, line 38, is `}`.
+32 more lines, 3 to 37, are still Julia

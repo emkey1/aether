@@ -1,0 +1,2 @@
+:32: [SYN-001]
+hint: this is Julia: in Aether the line is `if !bestFound || km > bestKm {`, its `end`, line 34, is `}`, and line 28, which sets `best`, is `let bestFound: Bool = false; let bestCity: Text = ""; let bestKm: Int = 0;`.

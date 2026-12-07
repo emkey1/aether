@@ -1,0 +1,3 @@
+:6: [SCOPE-001]
+hint: line 3 sets `lines` with no `let`, and this is Julia: in Aether line 3 is `let lines: Text[] = ["Oslo,120",
+28 more lines, 5 to 37, are still Julia

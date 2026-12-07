@@ -1,0 +1,4 @@
+:26: [SYN-001]
+hint: this is Julia: in Aether the line is `fx { println(c, ": ", n, " trips, total ", total, ", avg ", format_float(avg, 1)); }`
+:26: [FMT-001]
+hint: pass values as separate arguments

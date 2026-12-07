@@ -17,6 +17,7 @@
  * line an error, and the tester's series took a round a line (round 764). */
 
 #include "aether/lua_hints.h"
+#include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
 #include <ctype.h>
@@ -80,12 +81,7 @@ static bool endsWord(const char *a, const char *b, const char *w) {
 
 /* The start of 1-based line `line`, or NULL. */
 static const char *lineAt(const char *src, int line) {
-    const char *c = src;
-    for (int l = 1; c && *c && l < line; l++) {
-        c = strchr(c, '\n');
-        if (c) c++;
-    }
-    return c && *c ? c : NULL;
+    return hintLineAt(src, line);
 }
 
 static const char *lineEnd(const char *ls) {
@@ -900,6 +896,7 @@ static PSCAL_THREAD_LOCAL char g_luaLastOut[600];
 const char *aetherLuaLineHint(int line) {
     static PSCAL_THREAD_LOCAL char hint[1600];
     g_luaLastOut[0] = '\0';
+    hintLinesReset();
     const char *src = aetherGetLastSource();
     int level = src && line > 0 ? luaLevel(src) : 0;
     if (!level) return NULL;
@@ -1374,6 +1371,7 @@ done:
  * when no line can be written. */
 const char *aetherLuaLibraryHint(const char *ident) {
     static PSCAL_THREAD_LOCAL char hint[900];
+    hintLinesReset();
     if (!ident || (strcmp(ident, "table") != 0 && strcmp(ident, "string") != 0 && strcmp(ident, "io") != 0 &&
                    strcmp(ident, "math") != 0))
         return NULL;

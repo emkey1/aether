@@ -1,0 +1,3 @@
+:14: [SYN-001]
+hint: this is Julia: in Aether the line is `if !ok {`, its `end`, line 17, is `}`, and line 13, which sets `km`, is `let (km, ok) = try_parse_int(parts[1]);`.
+Line 12 indexes `parts` from 1 too: in Aether it is `let city: Text = parts[0];`.

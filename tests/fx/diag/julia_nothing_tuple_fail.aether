@@ -1,0 +1,41 @@
+type CitiesKey { item: Text; sum: Int; }
+fn main() -> Void {
+        let lines: Text[] = ["Oslo,120", "Bergen,45", "Oslo,80", "bad line", "Tromso,abc", "Bergen,60", "Oslo,200", "Ålesund,30", "Freddy,70,extra", ",50", "Tromso,90"];
+        let trips: Map[Text, Int[]] = {};
+    skipped = 0
+        loop line in lines {
+        parts = split(line, ",")
+                if length(parts) != 2 {
+                        skipped += 1;
+            continue
+                }
+        city = parts[0]
+        let (km, ok) = try_parse_int(parts[1]);
+        if !ok {
+            skipped += 1;
+            continue
+        }
+        trips[city] = get(trips, city, []) + [km];
+        }
+    let rows: CitiesKey[] = []; loop c in keys(trips) { rows = rows + [new CitiesKey { item: c, sum: sum(trips[c]) }]; } let cities: Text[] = []; loop r in sorted_by_desc(sorted_by(rows, "item"), "sum") { cities = cities + [r.item]; }
+    loop c in cities {
+        kms = trips[c]
+        n = length(kms)
+        total = sum(kms)
+        avg = total / n
+        fx { println(c, ": ", n, " trips, total ", total, ", avg ", format_float(avg, 1)); }
+    }
+    let bestFound: Bool = false; let bestCity: Text = ""; let bestKm: Int = 0;
+    loop city in trips {
+        let kms: Int[] = trips[city];
+        loop km in kms {
+            if !bestFound || km > bestKm {
+                best = (city, km)
+            }
+        }
+    }
+    println("longest trip: $(best[1]) $(best[2]) km")
+    println("skipped $skipped")
+}
+
+main()

@@ -18,6 +18,7 @@
  * Scala or the line is not one this file knows. */
 
 #include "aether/scala_hints.h"
+#include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
 #include <ctype.h>
@@ -99,12 +100,7 @@ static const char *wordEnd(const char *c, const char *b) {
 
 /* The start of 1-based line `line`, or NULL. */
 static const char *lineAt(const char *src, int line) {
-    const char *c = src;
-    for (int l = 1; c && *c && l < line; l++) {
-        c = strchr(c, '\n');
-        if (c) c++;
-    }
-    return c && *c ? c : NULL;
+    return hintLineAt(src, line);
 }
 
 static const char *lineEnd(const char *ls) {
@@ -2097,6 +2093,7 @@ generic:
 }
 
 const char *aetherScalaLineHint(int line) {
+    hintLinesReset();
     const char *h = scalaHint(line);
     g_cx = NULL;
     return h;

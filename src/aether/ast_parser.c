@@ -39,6 +39,7 @@
 #include "aether/types.h"         /* aetherHintTypeName (W6-06) */
 #include "aether/lua_hints.h"
 #include "aether/scala_hints.h"
+#include "aether/julia_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -896,10 +897,11 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Lua or Scala program's line in Aether's words (lua_hints.c,
-     * scala_hints.c) */
+    /* a Lua, Scala or Julia program's line in Aether's words (lua_hints.c,
+     * scala_hints.c, julia_hints.c) */
     const char *lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
+    if (!lua) lua = aetherJuliaLineHint(line);
     if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
@@ -9919,7 +9921,7 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
         else snprintf(head, sizeof(head), "%.*s", (int)(e - headTok), headTok);
     }
     const char *kw = isElse ? "else" : "if";
-    char detail[480];
+    char detail[3000];
     if (closer)
         snprintf(detail, sizeof(detail),
                  "the `%s` on line %d has no `{`, so its body is line %d alone, and the `}` on line %d "
@@ -9930,6 +9932,10 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
                  "the `%s` on line %d has no `{`, so its body is line %d alone: line %d, indented with it, "
                  "runs every time.\nhint: write `%s {`, and a `}` after the lines it guards.",
                  kw, headLine, bodyLine, t->line, head);
+    /* a Julia `if km === nothing`: the line in Aether's words (julia_hints.c) */
+    const char *jl = isElse ? NULL : aetherJuliaLineHint(headLine);
+    char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
+    if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
 }
 
@@ -14305,6 +14311,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     g_aetherAstErrorSerial++;
     const char *lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
+    if (!lua) lua = aetherJuliaLineHint(line);
     if (lua) hint = lua;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
@@ -14401,6 +14408,14 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         char decl[480];
         const char *rhs = e + 1;
         while (*rhs == ' ' || *rhs == '\t') rhs++;
+        /* a Julia program's line, with the note on its other lines */
+        static const char kJl[] = "this is Julia: in Aether the line is ";
+        const char *jl = aetherJuliaLineHint(l);
+        if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
+            snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Julia: in Aether line %d is %s", l, name,
+                     l, jl + sizeof(kJl) - 1);
+            return true;
+        }
         if (strncmp(rhs, "array(", 6) == 0 || (rhs[0] == '[' && rhs[1] == ']')) {
             char php[300];
             if (aetherPhpArrayDecl(name, (int)nl, rhs, php, sizeof(php))) {
@@ -14903,6 +14918,9 @@ static bool aetherIsForeignStdLib(const char *lib) {
         "map", "set", "unordered_map", "unordered_set", "sstream", "algorithm", "iomanip", "numeric", "cmath",
         "cstdio", "cstdlib", "cstring", "cctype", "climits", "utility", "list", "deque", "queue", "stack",
         "array", "tuple", "memory", "functional", "fstream", "limits", "cassert", "chrono", "bits",
+        /* Julia's, for `using Printf` (a model tester's Julia series, round 795) */
+        "Printf", "Statistics", "LinearAlgebra", "Dates", "Random", "DataStructures", "DelimitedFiles",
+        "Unicode", "SparseArrays", "Logging", "Base", "CSV", "DataFrames", "JSON", "StatsBase",
     };
     for (size_t k = 0; lib && lib[0] && k < sizeof(kStdLibs) / sizeof(kStdLibs[0]); k++) {
         size_t kl = strlen(kStdLibs[k]);
@@ -16026,6 +16044,14 @@ notIncrement:
             snprintf(name, sizeof(name), "%.*s", p->prevLength, p->prevStart);
             char detail[96], hint[480], items[220];
             snprintf(detail, sizeof(detail), "`%s!` is a Rust macro, and Aether has no macros.", name);
+            /* Julia's mutating calls, `push!(xs, v)`: no macro in Rust */
+            static const char *const kJuliaBang[] = {
+                "push", "append", "pop", "sort", "get", "delete", "empty", "filter", "map", "reverse",
+                "unique", "insert", "pushfirst", "popfirst", "deleteat", "splice", "merge", "resize",
+            };
+            for (size_t k = 0; k < sizeof(kJuliaBang) / sizeof(kJuliaBang[0]); k++)
+                if (strcmp(name, kJuliaBang[k]) == 0)
+                    snprintf(detail, sizeof(detail), "`%s!` is not Aether syntax: Aether's names have no `!`.", name);
             bool isPrint = strcmp(name, "println") == 0 || strcmp(name, "print") == 0;
             bool isFormat = strcmp(name, "format") == 0;
             if (strcmp(name, "vec") == 0) {

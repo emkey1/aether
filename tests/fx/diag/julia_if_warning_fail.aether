@@ -1,0 +1,41 @@
+use "Printf";
+
+fn main() -> Void {
+    let lines: Text[] = ["Oslo,120", "Bergen,45", "Oslo,80", "bad line", "Tromso,abc", "Bergen,60", "Oslo,200", "Ålesund,30", "Freddy,70,extra", ",50", "Tromso,90"];
+    trips = Dict;
+    skipped = 0
+    loop line in lines {
+        parts = split(line, ",")
+        if length(parts) != 2 {
+            skipped += 1;
+            continue
+        }
+        city = parts[1]
+        km = tryparse(Int, parts[2])
+        if km == nothing
+            skipped += 1;
+            continue
+        end
+        push!(get!(trips, city, Int[]), km)
+    }
+    cities = sort(collect(keys(trips)), by = c -> (-sum(trips[c]), c))
+    for c in cities
+        kms = trips[c]
+        n = length(kms)
+        total = sum(kms)
+        avg = total / n
+        println("$c: $n trips, total $total, avg $(@sprintf("%.1f", avg))")
+    end
+    best = nothing
+    for (city, kms) in trips
+        for km in kms
+            if best == nothing || km > best[2]
+                best = (city, km)
+            end
+        end
+    end
+    println("longest trip: $(best[1]) $(best[2]) km")
+    println("skipped $skipped")
+}
+
+main()

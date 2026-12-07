@@ -1,0 +1,2 @@
+:4: [SYN-001]
+hint: this is Julia: in Aether the line is `let trips: Map[Text, Int[]] = {};`
