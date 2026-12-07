@@ -15,6 +15,17 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-6
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- A line with two or more `$` names, `if (count(parts) < 3 || !in_array($parts[0], $levels)) {`, was told one name a
+  time, and a model tester mended one per round (rounds 735 to 737); the hint writes the line without them, with the
+  PHP call's own hint after it (`in_array` is `contains(xs, v)`). A line with one `$` and PHP's `===` or `!==` is
+  written with `==` and `!=` as well: `if (parts[0] == "ERROR") {`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-5`.
+
 ## 2026-12-07-5
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

@@ -1,0 +1,2 @@
+:3: [SYN-001]
+equality is `==` and `!=`: the line is `if (parts[0] == "ERROR") {`

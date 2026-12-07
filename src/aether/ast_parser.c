@@ -2191,7 +2191,7 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
     /* `if (count($parts) < 3)`, a PHP name inside an expression (a walk
      * ahead of a model tester's round 732: no hint) */
     else if (!hint && p->current.start && p->current.start[0] == '$') {
-        static PSCAL_THREAD_LOCAL char dollarHint[360];
+        static PSCAL_THREAD_LOCAL char dollarHint[640];
         /* `isset($counts[$parts[0]])` is `has(counts, parts[0])` */
         bool issetHint = false;
         const char *st = p->current.start, *src = p->lexer.source, *b = st;
@@ -2219,9 +2219,45 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                 }
             }
         }
+        /* `if (count(parts) < 3 || !in_array($parts[0], $levels)) {`: told one
+         * `$` at a time, a model mended one per round (round 735); with two or
+         * more on the line, the line is written without them */
+        if (!issetHint && src) {
+            const char *ls = st, *le = st;
+            while (ls > src && ls[-1] != '\n') ls--;
+            while (*le && *le != '\n') le++;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+            char line[200];
+            int lk = 0, dollars = 0, strict = 0;
+            bool inText = false, fits = le - ls < 160;
+            for (const char *q = ls; fits && q < le; q++) {
+                if (*q == '"') inText = !inText;
+                if (*q == '$' && !inText && (isalpha((unsigned char)q[1]) || q[1] == '_')) { dollars++; continue; }
+                if (*q == '$' && inText) fits = false;
+                /* PHP's `===` and `!==`, written `==` and `!=` (round 738's
+                 * line 31, `if ($parts[0] === "ERROR") {`, walked ahead) */
+                if (!inText && (q[0] == '=' || q[0] == '!') && q[1] == '=' && q[2] == '=') {
+                    strict++;
+                    if (lk + 2 >= (int)sizeof(line)) { fits = false; continue; }
+                    line[lk++] = q[0];
+                    line[lk++] = '=';
+                    q += 2;
+                    continue;
+                }
+                if (lk + 1 >= (int)sizeof(line)) fits = false;
+                else line[lk++] = *q;
+            }
+            line[lk] = '\0';
+            if (fits && (dollars >= 2 || (dollars == 1 && strict))) {
+                snprintf(dollarHint, sizeof(dollarHint), "Aether names have no `$`%s: the line is `%s`; every `$` in "
+                         "the program goes.", strict ? ", and equality is `==` and `!=`" : "", line);
+                issetHint = true;
+            }
+        }
         /* `ksort($counts);`, `in_array($v, $xs)`: the `$` and the PHP call
          * told together, the call from the name table */
-        if (!issetHint && src && b > src && b[-1] == '(') {
+        if (src && b > src && b[-1] == '(' && !(issetHint && strstr(dollarHint, "no `isset`"))) {
             const char *f1 = b - 1, *f0 = f1;
             while (f0 > src && (isalnum((unsigned char)f0[-1]) || f0[-1] == '_')) f0--;
             const char *m0 = st + 1, *m1 = m0;
@@ -2230,7 +2266,10 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                 char fn[40];
                 snprintf(fn, sizeof(fn), "%.*s", (int)(f1 - f0), f0);
                 const char *th = aetherNameTableHint(fn);
-                if (th) {
+                if (th && issetHint) {
+                    size_t dl = strlen(dollarHint);
+                    snprintf(dollarHint + dl, sizeof(dollarHint) - dl, " And `%s`: %s", fn, th);
+                } else if (th) {
                     snprintf(dollarHint, sizeof(dollarHint), "Aether names have no `$` (`$%.*s` is `%.*s`), and no "
                              "`%s`: %s", (int)(m1 - m0), m0, (int)(m1 - m0), m0, fn, th);
                     issetHint = true;

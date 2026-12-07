@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let parts: Text[] = ["INFO", "db"];
+    let levels: Text[] = ["INFO", "WARN"];
+    if (count(parts) < 3 || !in_array($parts[0], $levels)) {
+        fx { println("skip"); }
+    }
+}

@@ -8979,6 +8979,18 @@ On the same build. Line 21 became the hint's `let parts: Text[] = split(line, " 
 
 On the same build. On line 22 the first `$parts`, in `count($parts)`, became `parts`, and nothing else changed (the line's other two `$`s stayed, though the hint said every `$` goes). **The pasted answer is not the build's:** it gives a SCOPE-001 on line 22 with a message and hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 22 again, "expected an expression, found '$'.", now for `$parts[0]`, with the hint that `$parts` is `parts`. The sixty-seventh pasted answer that the build did not give (735 added to the list of round 642).
 
+## The same tester's seven hundred and thirty-sixth round — 2026-12-07
+
+On the dev build 2026-12-07-5 (d6d4034), switched to before the round. On line 22 `$parts[0]` became `parts[0]`, and nothing else changed (`$levels` stayed). **The pasted answer is not the build's:** it gives SCOPE-001 for `count` on line 22, with a hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 22 again, now for `$levels`, with the hint that `$levels` is `levels`. The sixty-eighth pasted answer that the build did not give (736 added to the list of round 642). **Finding:** told one `$` name a round, the model mends that one only (rounds 735 and 736); the next build writes a line with two or more `$`s whole, without them.
+
+## The same tester's seven hundred and thirty-seventh round — 2026-12-07
+
+On the same build. On line 22 `$levels` became `levels`, as the hint named, and nothing else changed. **The pasted answer is the build's in part:** line 23 and its message are the build's, but its hint is not (`let skipped = 0;`); the tool's binary in its sandbox gives the hint that names have no `$` and no `++`, `skipped += 1;`. The sixty-ninth pasted answer that the build did not give in whole (737 added to the list of round 642).
+
+## The same tester's seven hundred and thirty-eighth round — 2026-12-07
+
+On the same build. Line 23 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `isset` on line 25, with a hint the build has no form of (naming `key in counts` and `get(counts, key, 0)`, both Aether's, though no hint of the build's says them here). The tool's binary in its sandbox gives SYN-001 on line 26, `if (isset($counts[$parts[0]])) {`, with the hint `has(counts, parts[0])`. The seventieth pasted answer that the build did not give (738 added to the list of round 642).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

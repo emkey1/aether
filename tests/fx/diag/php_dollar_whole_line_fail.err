@@ -1,0 +1,4 @@
+:4: [SYN-001]
+the line is `if (count(parts) < 3 || !in_array(parts[0], levels)) {`;
+And `in_array`:
+`contains(xs, v)`

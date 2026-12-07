@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let parts: Text[] = ["ERROR", "db"];
+    if ($parts[0] === "ERROR") {
+        fx { println("error"); }
+    }
+}
