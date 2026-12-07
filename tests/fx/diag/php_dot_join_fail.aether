@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let skipped: Int = 3;
+    fx { printf("skipped %d" . PHP_EOL, skipped); }
+}

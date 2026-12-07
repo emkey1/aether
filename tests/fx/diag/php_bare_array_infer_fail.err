@@ -1,0 +1,3 @@
+:5: [SCOPE-001]
+line 2 sets `counts` with no `let`
+`let counts: Map[Text, Int] = {};`

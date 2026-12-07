@@ -1,0 +1,3 @@
+:3: [SYN-001]
+`loop modName in counts { let n = counts[modName]; ... }`
+`mod` is an Aether word

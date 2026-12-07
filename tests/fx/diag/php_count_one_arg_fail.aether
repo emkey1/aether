@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let parts: Text[] = ["a", "b"];
+    if count(parts) < 3 {
+        fx { println("short"); }
+    }
+}

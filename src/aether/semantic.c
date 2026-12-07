@@ -4528,6 +4528,10 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
             near = isMax ? "for three values write `max(max(a, b), c)`, or `max_of(xs)` for a list."
                          : "for three values write `min(min(a, b), c)`, or `min_of(xs)` for a list.";
     }
+    /* PHP's `count($parts)` is the length (a model tester's PHP series,
+     * walked ahead of round 728: the signatures alone left it). */
+    if (!near && detail && strcmp(display, "count") == 0 && strstr(detail, "but 1 was"))
+        near = "the number of items is `length(xs)`; `count(xs, v)` counts how many items are `v`.";
     /* Otherwise the documented signature, which the count alone does not
      * give: `sqlite_bind_null(ins, 3, 3)` was told only "takes 2 arguments"
      * (another model's 1.2 probe, 2026-12-06). Overloads are joined by `;`. */

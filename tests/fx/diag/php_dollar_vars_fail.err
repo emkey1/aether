@@ -1,0 +1,3 @@
+:2: [SYN-001]
+Aether names have no `$`
+`let total = ...;`

@@ -8931,6 +8931,30 @@ On the same build. Lines 2, 3, 4, 7 and 21 became the hints' `Text` and `Real`, 
 
 On the same build. **The program came back unchanged**, though the round asked for a mend: the five SCOPE-001s, three of them with no hint, were not acted on. **The pasted answer is the build's** (checked in the tool's sandbox with its binary), round 722's again.
 
+## The same tester's seven hundred and twenty-fourth round — 2026-12-07
+
+On the dev build 2026-12-07-2 (7913718), switched to before the round, and round 723's program run again unchanged, as asked. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): the same five SCOPE-001s, and `name` and `rev` on lines 50 and 54 now each with the hint that the loop names its element `e`, an `Entry`, and reads its fields through it, `e.key` and `e.value`, where 2026-12-07-1 gave none.
+
+## The same tester's seven hundred and twenty-fifth round — 2026-12-07
+
+On the same build. All five messages were acted on, each word for word: lines 12 to 14 became the `try_parse_int`/`try_parse_real` reads and `if !qtyOk || !priceOk {`, line 37 `if !ok {`, line 50 `println(e.key, ": ", format_float(e.value, 2))` and line 54 `grand += e.value;` (the model put `name` to `e.key` and `rev` to `e.value`). **The pasted answer is the build's** (checked in the tool's sandbox with its binary): **the program compiles and runs**, rc 0, printing book 51.96, mug 13.00 and pad 12.00, the right three, and `total 92.00 skipped 3`, with NARROW-001 on line 54: `grand` is Int and `e.value` is Real, so the total loses its fractions (93.26 is right), with the hint `let grand: Real = 0.0;`.
+
+## The same tester's seven hundred and twenty-sixth round — 2026-12-07
+
+On the same build. Line 52 became the warning's `let grand: Real = 0.0;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives round 725's stdout, `total 92.00 skipped 3`, with the warning gone. The tool's binary in its sandbox gives rc 0, no warning, and `total 93.26 skipped 3`, the right total. The sixty-fourth pasted answer that the build did not give (726 added to the list of round 642). That ends the TypeScript series, running and right on its data, from round 691's first try in 35 rounds and seven builds (2026-12-06-18 to 2026-12-07-2).
+
+## The same tester's seven hundred and twenty-seventh round — 2026-12-07
+
+On the dev build 2026-12-07-2 (7913718). A new series, PHP habits, on a new task (log texts "LEVEL module message"; skip the lines with fewer than three parts or an unknown level, and count them; count the lines by level and the ERROR lines by module; print each level with its count in alphabetical order, then the module with the most ERROR lines, ties by name, then the number skipped): `<?php`, `function main()`, `$` variables, `array(...)`, `explode`, `count`, `in_array`, `isset`, `++`, `===`, `foreach ($xs as $k => $v)`, `ksort`, `arsort`, `null`, `echo` with `.` and `PHP_EOL`, `printf`, and a `main();` call, 57 lines. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 1, "unexpected token '<'; this construct could not be parsed.", with the generic hint to check the line against the guide. **Finding:** walked ahead, the series meets `<?php` with that generic hint, `$lines = array(...)` with "unexpected token in block" and no hint, `foreach` with `loop item in items`, `let n = counts[level];` with "cannot infer the type of 'n'" where `counts = array();` above has no `let`, and `echo` with `println(...)` alone; the next build writes each from its line.
+
+## The same tester's seven hundred and twenty-eighth round — 2026-12-07
+
+On the same build. Line 1, `<?php`, was left out (line 1 is now empty), and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 2, "'function' is not Aether syntax.", with the hint to declare it `fn main() -> Void { ... }`.
+
+## The same tester's seven hundred and twenty-ninth round — 2026-12-07
+
+On the same build. Line 2 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 3, `$lines = array(`, "unexpected token in block; expected a statement.", with no hint. The next build says that names have no `$` and that a variable is made once with `let`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let top: Text = "db";
+    fx { echo "top: " . top . "\n"; }
+}

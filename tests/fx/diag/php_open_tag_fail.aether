@@ -1,0 +1,4 @@
+<?php
+fn main() -> Void {
+    fx { println("hi"); }
+}

@@ -15,6 +15,36 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-3
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+PHP habits, told in Aether's words (a model tester's PHP series, round 727 on, walked ahead):
+
+- `<?php` on the first line was "unexpected token '<'" with the generic hint; the hint now says to leave the line out
+  (and any `?>`) and that `fn main() -> Void { ... }` runs.
+- `$total = 0;` was "unexpected token in block" with no hint; the hint says names have no `$` and a variable is made
+  once with `let`.
+- `foreach ($xs as $x)` and `foreach ($m as $k => $v)` are told the `loop` that writes them, a map's value read by key
+  inside, with `sorted(keys(m))` for `ksort`; a name that is an Aether word (`mod`) is renamed in the hint.
+- `echo` is told the `print` or `println` call that prints the same parts, `.` joins and `PHP_EOL` included; and a
+  spaced `.` beside a text (`"skipped %d" . PHP_EOL`, `top . "\n"`), which reached the backend as an uncoded
+  "Invalid expression cannot be used as a variable reference (L-Value)" and "Unknown field 'PHP_EOL'", is SYN-001 with
+  the `+` join.
+- `count(xs)` (BUILT-002, two arguments) is told that the number of items is `length(xs)`.
+- `array`, `explode`, `implode`, `in_array`, `isset`, `array_key_exists`, `ksort`, `krsort`, `arsort`, `asort`,
+  `usort`, `array_keys`, `array_values`, `array_sum`, `array_push`, `strtolower`, `strtoupper`, `str_repeat`,
+  `str_replace`, `intval`, `floatval`, `number_format`, `PHP_EOL`, `print_r`, `var_dump`, `strval`, `str_pad`, `strpos`
+  and `substr_count` each name the Aether builtin or recipe, with its argument order where PHP's differs.
+- `levels = array("INFO", ...);` with no `let`, and a loop's `level` further on, was "did you mean 'level'?"; a name
+  assigned with no `let` and no local one or two edits from it now gets the declare-with-`let` hint first, with the
+  type from `array(...)`'s first item, `explode` (`Text[]`) or a later assignment (`topModule = null;` then
+  `topModule = name;` gives `Text`).
+- `counts = array();` then `let n = counts[level];` was "cannot infer the type of 'n'"; it is SCOPE-001 for `counts`,
+  with the `let counts: Map[Text, Int] = {};` declaration on its line.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-2`.
+
 ## 2026-12-07-2
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

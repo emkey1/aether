@@ -1,0 +1,20 @@
+fn main() -> Void {
+    let lines: Text[] = ["INFO db open", "ERROR db timeout", "WARN cache full"];
+    levels = array("INFO", "WARN", "ERROR");
+    let counts: Map[Text, Int] = {};
+    loop line in lines {
+        parts = explode(" ", line);
+        if !in_array(parts[0], levels) {
+            continue;
+        }
+        if isset(counts[parts[0]]) {
+            counts[parts[0]] += 1;
+        }
+    }
+    ksort(counts);
+    arsort(counts);
+    topModule = null;
+    loop level in keys(counts) {
+        topModule = level;
+    }
+}

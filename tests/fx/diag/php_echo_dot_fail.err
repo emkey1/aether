@@ -1,0 +1,3 @@
+:3: [SYN-001]
+texts are not joined with `.`
+`fx { println("top: ", top); }`

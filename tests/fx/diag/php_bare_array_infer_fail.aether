@@ -1,0 +1,8 @@
+fn main() -> Void {
+    counts = array();
+    counts["INFO"] = 1;
+    loop level in keys(counts) {
+        let n = counts[level];
+        fx { println(level, n); }
+    }
+}

@@ -3411,6 +3411,7 @@ static size_t aetherCountNewlines(const char *a, const char *b) {
 
 static const char *aetherSourceLine(const char *src, int line);
 static AST *parseConditional(AetherParser *p);
+static AST *parsePrimary(AetherParser *p);
 static AST *aetherParseNestedFn(AetherParser *p);
 static void collectPendingAnnotations(AetherParser *p);
 static void aetherFreePending(AetherPendingContracts *pending);
@@ -5068,6 +5069,39 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
             continue;
         }
         /* DOT */
+        /* PHP's and Perl's `"skipped %d" . PHP_EOL` and `$top . "\n"`: the
+         * backend said "Invalid expression cannot be used as a variable
+         * reference (L-Value)" and "Unknown field 'PHP_EOL'", with no code (a
+         * model tester's PHP series, walked ahead of round 728). */
+        if (!p->hadError && !p->forwardScan && !p->detachedText && p->current.start && p->lexer.source &&
+            p->current.start > p->lexer.source) {
+            const char *d = p->current.start, *after = d + 1;
+            while (*after == ' ') after++;
+            bool spaced = d[-1] == ' ' && d[1] == ' ';
+            /* `"abc" . len` and `"a" . upper()` read a property or call a
+             * method, spaced or not: left alone */
+            bool member = false;
+            if (*after != '"' && (isalpha((unsigned char)*after) || *after == '_')) {
+                const char *e = after;
+                while (isalnum((unsigned char)*e) || *e == '_') e++;
+                const char *f = e;
+                while (*f == ' ') f++;
+                member = *f == '(' || (e - after == 3 && strncmp(after, "len", 3) == 0);
+            }
+            if (spaced && !member && ((node && node->type == AST_STRING) || *after == '"')) {
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                        "`.` does not join texts.",
+                        "join them with `+`, `\"total: \" + t`, or print the parts one by one, "
+                        "`println(\"total: \", n);`, which ends the line itself (no `PHP_EOL` or `\"\\n\"`).");
+                p->hadError = true;
+                /* read the right side as `+` would, so the call around it
+                 * still parses and draws no second error */
+                aetherAdvance(p);
+                AST *rhs = parsePrimary(p);
+                if (rhs) freeAST(rhs);
+                continue;
+            }
+        }
         aetherAdvance(p); /* consume '.' */
         if (!aetherTokenIsIdentifierLike(&p->current)) break;
         Token *nameTok = copyNameToken(p);
@@ -7918,6 +7952,23 @@ AST *parseExpr(AetherParser *p) {
             left->token->value && p->bindings &&
             !bindingTableGet(p->bindings, left->token->value, strlen(left->token->value))) {
             char *valueType = inferLetTypeName(p, value);
+            /* PHP's `levels = array("INFO", "WARN");` and `parts = explode(" ",
+             * line);`: the hint said `let levels: Type = ...;` (a model tester's
+             * PHP series, walked ahead of round 728) */
+            if (!valueType && value->type == AST_PROCEDURE_CALL && value->token && value->token->value) {
+                const char *fnm = value->token->value;
+                if (strcmp(fnm, "explode") == 0) {
+                    valueType = strdup("Text[]");
+                } else if (strcmp(fnm, "array") == 0 && value->child_count > 0) {
+                    char *el = inferLetTypeName(p, value->children[0]);
+                    if (el && strlen(el) < 48) {
+                        char t[64];
+                        snprintf(t, sizeof(t), "%s[]", el);
+                        valueType = strdup(t);
+                    }
+                    free(el);
+                }
+            }
             char locals[400] = "";
             size_t used = 0;
             for (size_t i = p->bindings->scopeMark; i < p->bindings->count; i++) {
@@ -9337,6 +9388,26 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                     snprintf(hint, sizeof(hint),
                              "call it as a statement, `%s(...);`, without the `let`.", shown);
                     reportAetherAstErrorWithCode(kwLine, "TYPE-001", detail, hint);
+                    p->hadError = true;
+                    freeToken(nameTok);
+                    freeAST(init);
+                    return NULL;
+                }
+            }
+            /* `let n = counts[level];` where `counts = array();` above has no
+             * `let`: the name is the problem, not `n`'s type (a model
+             * tester's PHP series, walked ahead of round 728). */
+            if (g_aetherAstErrorSerial == initErrSerial) {
+                const AST *base = init;
+                while (base && base->type == AST_ARRAY_ACCESS) base = base->left;
+                const char *bn = base && base->type == AST_VARIABLE && base->token ? base->token->value : NULL;
+                char undecl[640];
+                if (bn && p->bindings && !bindingTableGet(p->bindings, bn, strlen(bn)) &&
+                    !aetherAstIsTopLevelUserFunction(bn) &&
+                    aetherUndeclaredAssignHint(p, bn, kwLine, undecl, sizeof(undecl))) {
+                    char scopeDetail[160];
+                    snprintf(scopeDetail, sizeof(scopeDetail), "identifier '%.60s' not in scope.", bn);
+                    reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "scope", scopeDetail, undecl);
                     p->hadError = true;
                     freeToken(nameTok);
                     freeAST(init);
@@ -13601,6 +13672,63 @@ static bool aetherForeachHint(AetherParser *p, const char *after, char *hint, si
     while (*c == ' ' || *c == '\t') c++;
     if (*c != '(') return false;
     c++;
+    /* PHP's `foreach ($lines as $line)` and `foreach ($counts as $level =>
+     * $n)`, with or without the `$` (a model tester's PHP series, walked
+     * ahead of round 728). */
+    {
+        const char *q = c;
+        while (*q == ' ') q++;
+        if (*q == '$') q++;
+        const char *c0 = q;
+        while (isalnum((unsigned char)*q) || *q == '_') q++;
+        int cl = (int)(q - c0);
+        while (*q == ' ') q++;
+        if (cl > 0 && cl < 40 && strncmp(q, "as", 2) == 0 && (q[2] == ' ' || q[2] == '$')) {
+            q += 2;
+            while (*q == ' ') q++;
+            if (*q == '$') q++;
+            const char *a0 = q;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            int al = (int)(q - a0);
+            while (*q == ' ') q++;
+            const char *b0 = NULL;
+            int bl = 0;
+            if (q[0] == '=' && q[1] == '>') {
+                q += 2;
+                while (*q == ' ') q++;
+                if (*q == '$') q++;
+                b0 = q;
+                while (isalnum((unsigned char)*q) || *q == '_') q++;
+                bl = (int)(q - b0);
+                while (*q == ' ') q++;
+            }
+            if (al <= 0 || al >= 40 || *q != ')' || (b0 && (bl <= 0 || bl >= 40))) return false;
+            /* `$mod` is a fine PHP name and Aether's `mod` operator: the hint
+             * wrote `loop mod in ...` (walked ahead of round 728) */
+            static const char *const kReserved[] = {"mod", "div", "xor", "and", "or", "not", "new", "for", "if",
+                                                    "while", "loop", "ret", "type", "fn", "let", "in", "use",
+                                                    "par", "fx", "const", "nil", "export", "else", "return"};
+            char an[48], bn[48], note[160] = "";
+            snprintf(an, sizeof(an), "%.*s", al, a0);
+            snprintf(bn, sizeof(bn), "%.*s", b0 ? bl : 0, b0 ? b0 : "");
+            for (size_t r = 0; r < sizeof(kReserved) / sizeof(kReserved[0]); r++) {
+                const char *was = NULL;
+                if (strcmp(an, kReserved[r]) == 0) { snprintf(an, sizeof(an), "%sName", kReserved[r]); was = an; }
+                if (b0 && strcmp(bn, kReserved[r]) == 0) { snprintf(bn, sizeof(bn), "%sValue", kReserved[r]); was = bn; }
+                if (was && !note[0])
+                    snprintf(note, sizeof(note), " `%s` is an Aether word, so the loop names it `%s`, and the uses "
+                             "inside change with it.", kReserved[r], was);
+            }
+            if (b0)
+                snprintf(hint, n, "write `loop %s in %.*s { let %s = %.*s[%s]; ... }`: a loop over a map gives "
+                         "its keys, in the order they went in; `loop %s in sorted(keys(%.*s))` gives them sorted, "
+                         "for `ksort`.%s", an, cl, c0, bn, cl, c0, an, an, cl, c0, note);
+            else
+                snprintf(hint, n, "write `loop %s in %.*s {`: no parentheses and no `$`, the element first, then "
+                         "`in` and the list.%s", an, cl, c0, note);
+            return true;
+        }
+    }
     const char *w[2];
     int wl[2], words = 0;
     for (;;) {
@@ -13976,6 +14104,44 @@ static const char *aetherSourceLine(const char *src, int line) {
     return *src ? src : NULL;
 }
 
+/* PHP's `array(...)` or `[...]`, the value set for `name` (nl bytes), as an
+ * Aether declaration in `out`: 'm' for a map (`=>`), 'e' empty, 'l' a list,
+ * 0 when `rhs` is neither (a model tester's PHP series, walked ahead of round
+ * 728). */
+static char aetherPhpArrayDecl(const char *name, int nl, const char *rhs, char *out, size_t n) {
+    bool arr = strncmp(rhs, "array(", 6) == 0 || *rhs == '[';
+    if (!arr || nl <= 0 || nl >= 40) return 0;
+    const char *body = *rhs == '[' ? rhs + 1 : rhs + 6;
+    int depth = 1;
+    bool keyed = false, text = false, empty = true;
+    for (const char *q = body; *q && depth > 0; q++) {
+        if (*q == '"' || *q == '\'') {
+            char qc = *q;
+            if (depth == 1 && empty) text = true;
+            empty = false;
+            for (q++; *q && *q != qc && *q != '\n'; q++) if (*q == '\\' && q[1]) q++;
+            if (!*q) break;
+            continue;
+        }
+        if (*q == '(' || *q == '[') depth++;
+        else if (*q == ')' || *q == ']') depth--;
+        else if (q[0] == '=' && q[1] == '>') keyed = true;
+        else if (!isspace((unsigned char)*q) && *q != ',') empty = false;
+    }
+    if (keyed) {
+        snprintf(out, n, "`let %.*s: Map[Text, Int] = {\"a\": 1};` (its own types), a map in `{...}` with `:`",
+                 nl, name);
+        return 'm';
+    }
+    if (empty) {
+        snprintf(out, n, "`let %.*s: Map[Text, Int] = {};` for counts by key, or `let %.*s: Text[] = [];` for a "
+                 "list: an empty one names its type", nl, name, nl, name);
+        return 'e';
+    }
+    snprintf(out, n, "`let %.*s: %s[] = [...];`, a list in `[...]`", nl, name, text ? "Text" : "Int");
+    return 'l';
+}
+
 /* `lines = [...]` with no `let`, then `loop line in lines { ... }`: the loop's
  * "identifier 'lines' not in scope." said nothing of the line that set it (a
  * walk-ahead of a model tester's habits, Ruby's). The hint names that line
@@ -13993,6 +14159,16 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         while (*e == ' ' || *e == '\t') e++;
         if (*e != '=' || e[1] == '=') continue;
         char decl[480];
+        const char *rhs = e + 1;
+        while (*rhs == ' ' || *rhs == '\t') rhs++;
+        if (strncmp(rhs, "array(", 6) == 0 || (rhs[0] == '[' && rhs[1] == ']')) {
+            char php[300];
+            if (aetherPhpArrayDecl(name, (int)nl, rhs, php, sizeof(php))) {
+                snprintf(hint, n, "line %d sets `%s` with no `let`, and Aether has no declaration by assignment: "
+                         "declare it there, %s.", l, name, php);
+                return true;
+            }
+        }
         if (!aetherKotlinDeclHint(p, ls, decl, sizeof(decl))) return false;
         const char *c0 = strchr(decl, '`'), *c1 = c0 ? strchr(c0 + 1, '`') : NULL;
         if (!c1) return false;
@@ -14697,6 +14873,94 @@ bool aetherRubyChainCalls(const char *v, int len, char *out, size_t n, bool *isL
     return true;
 }
 
+/* One PHP text literal's parts, `"$level: $n"` or `"{$a} x"`, as arguments
+ * appended at `args + *k`; `*nl` set when it ends with `\n`. */
+static bool aetherPhpTextArgs(const char *s, const char *end, char *args, size_t an, size_t *k, bool *nl) {
+    if (end - s >= 2 && end[-2] == '\\' && end[-1] == 'n') { end -= 2; *nl = true; }
+    while (s < end) {
+        const char *h = s;
+        while (h < end && !(*h == '$' && h + 1 < end && (isalpha((unsigned char)h[1]) || h[1] == '_')) &&
+               !(h[0] == '{' && h + 1 < end && h[1] == '$')) {
+            if (*h == '\\' && h + 1 < end) h++;
+            h++;
+        }
+        if (h > s) {
+            int w = snprintf(args + *k, an - *k, "%s\"%.*s\"", *k ? ", " : "", (int)(h - s), s);
+            if (w < 0 || (size_t)w >= an - *k) return false;
+            *k += (size_t)w;
+        }
+        if (h >= end) break;
+        bool brace = *h == '{';
+        const char *v = h + (brace ? 2 : 1), *ve = v;
+        while (ve < end && (isalnum((unsigned char)*ve) || *ve == '_')) ve++;
+        if (ve == v) return false;
+        int w = snprintf(args + *k, an - *k, "%s%.*s", *k ? ", " : "", (int)(ve - v), v);
+        if (w < 0 || (size_t)w >= an - *k) return false;
+        *k += (size_t)w;
+        if (brace) { if (ve >= end || *ve != '}') return false; ve++; }
+        s = ve;
+    }
+    return true;
+}
+
+/* PHP's `echo "$level: $n" . PHP_EOL;` or `echo "top: " . $m . "\n";` at
+ * `arg`, as Aether's call: `fx { println(level, ": ", n); }` (a model tester's
+ * PHP series, walked ahead of round 728). */
+static bool aetherEchoCall(const char *arg, char *hint, size_t n) {
+    if (!arg) return false;
+    char args[300];
+    size_t k = 0;
+    bool nl = false, dotJoin = false;
+    const char *c = arg;
+    for (int pieces = 0; pieces < 12; pieces++) {
+        while (*c == ' ' || *c == '\t') c++;
+        const char *p0 = c;
+        int depth = 0;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '"' || *c == '\'') {
+                char qc = *c;
+                for (c++; *c && *c != qc && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+                if (*c != qc) return false;
+                continue;
+            }
+            if (*c == '(' || *c == '[') depth++;
+            else if (*c == ')' || *c == ']') depth--;
+            else if (depth == 0 && (*c == ';' || (*c == '.' && !isdigit((unsigned char)c[1])) || *c == ',')) break;
+        }
+        const char *p1 = c;
+        while (p1 > p0 && (p1[-1] == ' ' || p1[-1] == '\t')) p1--;
+        if (p1 <= p0 || nl) return false; /* nothing may follow the line's end */
+        if ((p1 - p0 == 7 && strncmp(p0, "PHP_EOL", 7) == 0) ||
+            (p1 - p0 == 4 && strncmp(p0, "\"\\n\"", 4) == 0)) {
+            nl = true;
+        } else if (*p0 == '"' && p1[-1] == '"' && p1 - p0 >= 2) {
+            if (!aetherPhpTextArgs(p0 + 1, p1 - 1, args, sizeof(args), &k, &nl)) return false;
+        } else if (*p0 == '\'' && p1[-1] == '\'' && p1 - p0 >= 2) {
+            int w = snprintf(args + k, sizeof(args) - k, "%s\"%.*s\"", k ? ", " : "", (int)(p1 - p0 - 2), p0 + 1);
+            if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
+            k += (size_t)w;
+        } else {
+            /* an expression: its `$`s dropped */
+            if (k + (size_t)(p1 - p0) + 3 >= sizeof(args)) return false;
+            if (k) { args[k++] = ','; args[k++] = ' '; }
+            for (const char *q = p0; q < p1; q++) if (*q != '$') args[k++] = *q;
+            args[k] = '\0';
+        }
+        if (*c != '.' && *c != ',') break;
+        if (*c == '.') dotJoin = true;
+        c++;
+    }
+    if (*c != ';' && *c != '\n' && *c) return false;
+    if (!k) return false;
+    if (dotJoin)
+        snprintf(hint, n, "Aether has no `echo`, and texts are not joined with `.`: print the values one by one, "
+                 "`fx { %s(%s); }`%s.", nl ? "println" : "print", args, nl ? ", where `println` ends the line" : "");
+    else
+        snprintf(hint, n, "Aether has no `echo`: print with `fx { %s(%s); }`%s.", nl ? "println" : "print", args,
+                 nl ? ", where `println` ends the line" : "; `println(...)` would also end the line");
+    return true;
+}
+
 /* `puts ARG` at `arg`, as Aether's call: `"#{w}: #{c}"` -> `println(w, ": ", c);`. */
 static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
     if (!arg) return false;
@@ -15303,6 +15567,11 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         char putsHint[400];
         if (strcmp(word, "puts") == 0 && aetherPutsCall(p->current.start, putsHint, sizeof(putsHint))) {
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", "'puts' is not Aether syntax.", putsHint);
+            p->hadError = true;
+            return true;
+        }
+        if (strcmp(word, "echo") == 0 && aetherEchoCall(p->current.start, putsHint, sizeof(putsHint))) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "'echo' is not Aether syntax.", putsHint);
             p->hadError = true;
             return true;
         }
@@ -17662,6 +17931,34 @@ AST *parseStatement(AetherParser *p) {
     return wrapper;
 }
 
+/* PHP's `$lines = array("a", "b");` in a block: the name without its `$`,
+ * made with `let`, and the list or map in Aether's form, written from the line
+ * (a model tester's PHP series, walked ahead of round 728: the block gave
+ * "unexpected token in block" with no hint). */
+static bool aetherDollarVarHint(const char *at, char *out, size_t n) {
+    const char *v0 = at + 1, *v1 = v0;
+    while (isalnum((unsigned char)*v1) || *v1 == '_') v1++;
+    if (v1 == v0 || v1 - v0 >= 40 || !isalpha((unsigned char)*v0)) return false;
+    int vl = (int)(v1 - v0);
+    const char *c = v1;
+    while (*c == ' ') c++;
+    if (c[0] != '=' || c[1] == '=') {
+        snprintf(out, n, "Aether names have no `$`: `$%.*s` is `%.*s`, and every `$` in the program goes; a variable "
+                 "is made once with `let`.", vl, v0, vl, v0);
+        return true;
+    }
+    c++;
+    while (*c == ' ') c++;
+    char decl[300];
+    if (aetherPhpArrayDecl(v0, vl, c, decl, sizeof(decl)))
+        snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: %s; every `$` in the "
+                 "program goes.", decl);
+    else
+        snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: `let %.*s = ...;`; every "
+                 "`$` in the program goes.", vl, v0);
+    return true;
+}
+
 AST *parseBlock(AetherParser *p) {
     bool isIfBody = g_aetherNextBlockIsIfBody;
     g_aetherNextBlockIsIfBody = false;
@@ -17711,7 +18008,7 @@ AST *parseBlock(AetherParser *p) {
                 bool elseIfNext = elseInIfBody && aetherPeekToken(p).type == REA_TOKEN_IF;
                 /* C++'s `++skipped;`: the hint names it (a model tester's C++
                  * series, walked ahead of round 626). */
-                char incHint[160];
+                char incHint[160], dollarHint[360];
                 snprintf(incHint, sizeof(incHint), "Aether has no `++` or `--`: write `x += 1;` or `x -= 1;`.");
                 if (strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0) {
                     const char *v0 = at + 2, *v1 = v0;
@@ -17732,6 +18029,8 @@ AST *parseBlock(AetherParser *p) {
                             ? "this `else` has no `if` before it: an `if` takes one `else`, the last."
                         : strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0
                             ? incHint
+                        : at[0] == '$' && aetherDollarVarHint(at, dollarHint, sizeof(dollarHint))
+                            ? dollarHint
                             : NULL);
                 p->hadError = true;
             }
@@ -24213,6 +24512,10 @@ static AST *parseAetherAstFile(const char *rawSource) {
                         "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
             aetherDiagf("hint: leave it out, or add the `{` it was meant to close.\n");
+        } else if (p.current.type != REA_TOKEN_EOF && p.current.start && strncmp(p.current.start, "<?php", 5) == 0) {
+            /* PHP's opening tag (a model tester's PHP series, round 727). */
+            aetherDiagf("hint: Aether has no `<?php` tag: leave the line out (and any `?>`); the file holds its "
+                        "`type`s and `fn`s, and `fn main() -> Void { ... }` runs.\n");
         } else if (p.current.type != REA_TOKEN_EOF && p.current.start && p.current.length == 6 &&
             strncmp(p.current.start, "export", 6) == 0) {
             /* A module file written as bare `export fn ...` lines. */

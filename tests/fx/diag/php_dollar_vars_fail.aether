@@ -1,0 +1,4 @@
+fn main() -> Void {
+    $total = 0;
+    fx { println($total); }
+}

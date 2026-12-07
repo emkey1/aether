@@ -504,6 +504,47 @@ static const AetherNameHint kAetherNameHints[] = {
     { "from", "Aether has no `Array.from` and no closures: to rank a map's entries, make a record "
               "`type Entry { key: Text; n: Real; }`, fill a list with `loop k in m { es = es + [new Entry { key: k, "
               "n: m[k] }]; }`, then `sorted_by_desc(es, \"n\")`." },
+    /* PHP's array functions: each a bare SCOPE-001 (a model tester's PHP
+     * series, walked ahead of round 728). The arguments come in PHP's order,
+     * so each hint names Aether's. */
+    { "array", "a list is written `[\"a\", \"b\"]` (a `Text[]`) and a map `{\"a\": 1}` (a `Map[Text, Int]`); "
+               "PHP's `array(...)` is one of them." },
+    { "explode", "PHP's `explode(sep, s)` is `split(s, sep)`, the Text first; it gives a `Text[]`." },
+    { "implode", "PHP's `implode(sep, xs)` is `join(xs, sep)`, the `Text[]` first." },
+    { "in_array", "PHP's `in_array(v, xs)` is `contains(xs, v)`, the list first; a map's key is `has(m, k)`." },
+    { "isset", "test a map's key with `has(m, k)`: `if has(counts, w) { counts[w] += 1; } else { counts[w] = 1; }`; "
+               "a variable is always set, so it needs no test." },
+    { "array_key_exists", "PHP's `array_key_exists(k, m)` is `has(m, k)`, the map first." },
+    { "ksort", "a map is not sorted in place: read its keys in order with `loop k in sorted(keys(m)) { ... }`." },
+    { "krsort", "a map is not sorted in place: read its keys in reverse order with "
+                "`loop k in sorted_desc(keys(m)) { ... }`." },
+    { "arsort", "a map is not sorted in place: to rank its entries by value, make a record "
+                "`type Entry { key: Text; n: Int; }`, fill a list with `loop k in m { es = es + [new Entry { key: k, "
+                "n: m[k] }]; }`, then `sorted_by_desc(es, \"n\")` (`sorted_by` for `asort`)." },
+    { "asort", "a map is not sorted in place: to rank its entries by value, make a record "
+               "`type Entry { key: Text; n: Int; }`, fill a list with `loop k in m { es = es + [new Entry { key: k, "
+               "n: m[k] }]; }`, then `sorted_by(es, \"n\")` (`sorted_by_desc` for `arsort`)." },
+    { "usort", "a list is not sorted in place, and functions are not values: `sorted(xs)` returns a new list, and "
+               "`sorted_by(rs, \"field\")` a list of records by one field." },
+    { "array_keys", "did you mean 'keys(m)'?" },
+    { "array_values", "did you mean 'values(m)'?" },
+    { "array_sum", "did you mean 'sum(xs)'?" },
+    { "array_push", "add to a list with `xs = xs + [v];`." },
+    { "strtolower", "did you mean 'lower(s)'?" },
+    { "strtoupper", "did you mean 'upper(s)'?" },
+    { "str_repeat", "did you mean 'repeat(s, n)'?" },
+    { "str_replace", "PHP's `str_replace(from, to, s)` is `replace(s, from, to)`, the Text first." },
+    { "intval", "did you mean 'parse_int(t)'? `try_parse_int(t)` gives (value, ok) to check it." },
+    { "floatval", "did you mean 'parse_float(t)'? `try_parse_real(t)` gives (value, ok) to check it." },
+    { "number_format", "did you mean 'format_float(x, 2)'? It gives a Real with two decimals." },
+    { "PHP_EOL", "`println(...)` ends the line itself; a newline inside a Text is `\"\\n\"`." },
+    { "print_r", "print a `Text[]` with `println(join(xs, \", \"))`; any list with `loop x in xs { println(x); }`." },
+    { "var_dump", "print a `Text[]` with `println(join(xs, \", \"))`; any list with `loop x in xs { println(x); }`." },
+    { "strval", "did you mean 'int_to_text(n)'? `format_float(x, 2)` for a Real." },
+    { "str_pad", "pad with `repeat`: `s + repeat(\" \", w - length(s))` on the right, "
+                 "`repeat(\" \", w - length(s)) + s` on the left." },
+    { "strpos", "did you mean 'index_of(s, x)'? It gives -1 when `x` is absent (`0` is a match at the start)." },
+    { "substr_count", "did you mean 'count(s, x)'? It counts the places where x stands in s." },
     /* `parseInt(parts[1])` drew "did you mean 'parse_int(...)'?", and the
      * `isNaN(qty)` two lines on then cost another round to undo it (a model
      * tester's TypeScript series, walked ahead of round 695). */
@@ -1226,8 +1267,15 @@ static int aetherEditDistance(const char *a, const char *b, int limit);
 
 void aetherDiagNoteBareAssign(const char *name, const char *typeName, const char *locals) {
     if (!name || !*name || strlen(name) >= 64) return;
-    for (int i = 0; i < g_bareAssignCount; i++)
-        if (strcmp(g_bareAssignName[i], name) == 0) return;
+    for (int i = 0; i < g_bareAssignCount; i++) {
+        if (strcmp(g_bareAssignName[i], name) != 0) continue;
+        /* `topModule = null;`, then `topModule = name;` in a loop: the later
+         * value names the type (a model tester's PHP series, walked ahead of
+         * round 728) */
+        if (!g_bareAssignType[i][0] && typeName && *typeName && strlen(typeName) < 64)
+            snprintf(g_bareAssignType[i], 64, "%s", typeName);
+        return;
+    }
     if (g_bareAssignCount >= AETHER_BARE_ASSIGNS) return;
     int k = g_bareAssignCount++;
     snprintf(g_bareAssignName[k], 64, "%s", name);
@@ -1269,6 +1317,14 @@ void aetherDiagNoteBoundAssign(const char *name, const char *typeName) {
     int k = g_boundAssignCount++;
     snprintf(g_boundAssignName[k], 64, "%s", name);
     snprintf(g_boundAssignType[k], 64, "%s", typeName && *typeName && strlen(typeName) < 64 ? typeName : "");
+}
+
+/* 1 when `ident` was assigned with no `let` beside a local one or two edits
+ * from it, 0 when with none, -1 when it was not assigned that way. */
+static int aetherBareAssignHasNear(const char *ident) {
+    for (int i = 0; i < g_bareAssignCount; i++)
+        if (strcmp(g_bareAssignName[i], ident) == 0) return g_bareAssignNear[i][0] ? 1 : 0;
+    return -1;
 }
 
 static const char *aetherBareAssignHint(const char *ident) {
@@ -1892,6 +1948,13 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherFlatTableHint(ident)) != NULL) {
+        return hint;
+    }
+    /* `levels = array(...);` with no `let`, and a loop's `level` further on:
+     * "did you mean 'level'?" named a name the assignment's line cannot see
+     * (a model tester's PHP series, walked ahead of round 728). A misspelling
+     * of a local in scope there is the bare-assign hint's own "did you mean". */
+    if (aetherBareAssignHasNear(ident) == 0 && (hint = aetherBareAssignHint(ident)) != NULL) {
         return hint;
     }
     if ((hint = aetherCloseSpellingHint(ident)) != NULL) {

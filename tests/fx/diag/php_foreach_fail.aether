@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 1, "b": 2};
+    foreach ($counts as $mod => $n) {
+        fx { println($mod, $n); }
+    }
+}
