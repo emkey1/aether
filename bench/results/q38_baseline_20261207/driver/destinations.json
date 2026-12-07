@@ -1,0 +1,53 @@
+{
+ "destinations": [
+  {
+   "id": "q38-fp4local-nothink",
+   "_note": "production Qwen3.8-Flash-Next (NVIDIA FP4-Local, MTP, host-c) through T'Ra; thinking off, scored like the fine-tunes (T=0, 8192 tokens)",
+   "type": "tra_queue",
+   "base_url": "http://<tailnet-ip>:8793",
+   "model": "qwen38",
+   "preferred_targets": [
+    "host-e_proxy_qwen38"
+   ],
+   "temperature": 0,
+   "max_output_tokens": 8192,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "cooldown_seconds": 0,
+   "extra_body": {
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "prompt_context_limit": 524288
+  },
+  {
+   "id": "q38-fp4local-think-medium",
+   "_note": "the same model thinking at medium effort, Qwen's recommended thinking sampling; a ceiling reference only",
+   "type": "tra_queue",
+   "base_url": "http://<tailnet-ip>:8793",
+   "model": "qwen38",
+   "preferred_targets": [
+    "host-e_proxy_qwen38"
+   ],
+   "temperature": 1.0,
+   "max_output_tokens": 32768,
+   "request_timeout_seconds": 3600,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "cooldown_seconds": 0,
+   "extra_body": {
+    "top_p": 0.95,
+    "top_k": 20,
+    "chat_template_kwargs": {
+     "enable_thinking": true,
+     "reasoning_effort": "medium"
+    }
+   },
+   "prompt_context_limit": 524288
+  }
+ ]
+}

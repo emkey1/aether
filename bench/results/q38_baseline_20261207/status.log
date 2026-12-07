@@ -1,0 +1,59 @@
+2026-12-07T11:41:01Z === pass start; grader Aether Compiler Version: 2026-12-07-13 (1.11-dev) sha256 639b5c92c0219deadde298d28463fc480a65b92173e9ea6aab4161d654ccdf5e
+2026-12-07T11:41:01Z [run ] U1_nothink_none__v2_pos (try 1)
+2026-12-07T12:14:09Z [done] U1_nothink_none__v2_pos fa=0 fx=6 of 35
+2026-12-07T12:14:09Z [run ] U1_nothink_none__hard_v2 (try 1)
+2026-12-07T12:21:57Z [done] U1_nothink_none__hard_v2 fa=0 fx=0 of 14
+2026-12-07T12:21:57Z [run ] U1_nothink_none__hard_nontoon (try 1)
+2026-12-07T12:25:37Z [done] U1_nothink_none__hard_nontoon fa=0 fx=1 of 5
+2026-12-07T12:25:37Z [run ] U1_nothink_none__cs (try 1)
+2026-12-07T12:31:29Z [done] U1_nothink_none__cs fa=0 fx=5 of 19
+2026-12-07T12:31:29Z [run ] U1_nothink_none__frontier (try 1)
+2026-12-07T12:49:36Z [done] U1_nothink_none__frontier fa=0 fx=0 of 15
+2026-12-07T12:49:36Z [run ] U1_nothink_none__frontier_algo (try 1)
+2026-12-07T13:19:37Z [done] U1_nothink_none__frontier_algo fa=0 fx=0 of 14
+2026-12-07T13:19:37Z [run ] U1_nothink_none__frontier_spec (try 1)
+2026-12-07T13:25:21Z [done] U1_nothink_none__frontier_spec fa=0 fx=1 of 12
+2026-12-07T13:25:21Z [run ] U1_nothink_none__sealed_toon (try 1)
+2026-12-07T13:42:11Z [done] U1_nothink_none__sealed_toon fa=0 fx=0 of 12
+2026-12-07T13:42:11Z [run ] U2_nothink_medium__v2_pos (try 1)
+2026-12-07T14:03:02Z [done] U2_nothink_medium__v2_pos fa=33 fx=35 of 35
+2026-12-07T14:03:02Z [run ] U2_nothink_medium__hard_v2 (try 1)
+2026-12-07T14:07:20Z [done] U2_nothink_medium__hard_v2 fa=13 fx=14 of 14
+2026-12-07T14:07:20Z [run ] U2_nothink_medium__hard_nontoon (try 1)
+2026-12-07T14:09:35Z [done] U2_nothink_medium__hard_nontoon fa=3 fx=5 of 5
+2026-12-07T14:09:35Z [run ] U2_nothink_medium__cs (try 1)
+2026-12-07T14:13:52Z [done] U2_nothink_medium__cs fa=18 fx=18 of 19
+2026-12-07T14:13:52Z [run ] U2_nothink_medium__frontier (try 1)
+2026-12-07T14:16:52Z [done] U2_nothink_medium__frontier fa=15 fx=15 of 15
+2026-12-07T14:16:52Z [run ] U2_nothink_medium__frontier_algo (try 1)
+2026-12-07T14:22:01Z [done] U2_nothink_medium__frontier_algo fa=14 fx=14 of 14
+2026-12-07T14:22:01Z [run ] U2_nothink_medium__frontier_spec (try 1)
+2026-12-07T14:25:16Z [done] U2_nothink_medium__frontier_spec fa=11 fx=12 of 12
+2026-12-07T14:25:16Z [run ] U2_nothink_medium__sealed_toon (try 1)
+2026-12-07T14:30:44Z [done] U2_nothink_medium__sealed_toon fa=9 fx=11 of 12
+2026-12-07T14:30:44Z [run ] U3_nothink_none__fresh1026 (try 1)
+2026-12-07T16:09:37Z [short] U3_nothink_none__fresh1026: SHORT 218/1026 cases, 0 unmeasured
+2026-12-07T16:10:37Z [stop] STOP file present; not starting U3_nothink_none__fresh1026
+2026-12-07T16:10:37Z [capped] U3_nothink_none__fresh1026 fa=0 fx=0 of 200 (first 200 in file order; 218 measured in all; infra 0)
+2026-12-07T16:10:37Z === pass start; grader Aether Compiler Version: 2026-12-07-13 (1.11-dev) sha256 639b5c92c0219deadde298d28463fc480a65b92173e9ea6aab4161d654ccdf5e
+2026-12-07T16:10:37Z [run ] U4_thinkmed_medium__v2_pos (try 1)
+2026-12-07T16:36:23Z [done] U4_thinkmed_medium__v2_pos fa=35 fx=35 of 35
+2026-12-07T16:36:23Z [run ] U4_thinkmed_medium__hard_v2 (try 1)
+2026-12-07T17:08:47Z [done] U4_thinkmed_medium__hard_v2 fa=12 fx=14 of 14
+2026-12-07T17:08:47Z [run ] U4_thinkmed_medium__hard_nontoon (try 1)
+2026-12-07T17:29:52Z [done] U4_thinkmed_medium__hard_nontoon fa=5 fx=5 of 5
+2026-12-07T17:29:52Z [run ] U4_thinkmed_medium__cs (try 1)
+2026-12-07T17:56:05Z [done] U4_thinkmed_medium__cs fa=18 fx=19 of 19
+2026-12-07T17:56:05Z [run ] U4_thinkmed_medium__frontier (try 1)
+2026-12-07T18:27:04Z [short] U4_thinkmed_medium__frontier: SHORT 15/15 cases, 1 unmeasured
+2026-12-07T18:28:04Z [run ] U4_thinkmed_medium__frontier (try 2)
+2026-12-07T18:28:32Z [done] U4_thinkmed_medium__frontier fa=15 fx=15 of 15
+2026-12-07T18:28:32Z [run ] U4_thinkmed_medium__frontier_algo (try 1)
+2026-12-07T19:03:39Z [short] U4_thinkmed_medium__frontier_algo: SHORT 14/14 cases, 1 unmeasured
+2026-12-07T19:04:39Z [run ] U4_thinkmed_medium__frontier_algo (try 2)
+2026-12-07T19:10:39Z [done] U4_thinkmed_medium__frontier_algo fa=13 fx=14 of 14
+2026-12-07T19:10:39Z [run ] U4_thinkmed_medium__frontier_spec (try 1)
+2026-12-07T19:45:00Z [done] U4_thinkmed_medium__frontier_spec fa=10 fx=12 of 12
+2026-12-07T19:45:00Z [run ] U4_thinkmed_medium__sealed_toon (try 1)
+2026-12-07T20:21:42Z [done] U4_thinkmed_medium__sealed_toon fa=12 fx=12 of 12
+2026-12-07T20:21:42Z FINISHED
