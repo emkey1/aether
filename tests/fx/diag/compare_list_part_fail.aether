@@ -1,0 +1,22 @@
+// Round 819: `km > best[0]` where `best = [city, int_to_text(km)]`. The hint
+// said parse_int(t), and parse_int of a city is 0, so `km > parse_int(best[0])`
+// ran and kept the last trip. The hint names the part that holds the number,
+// and a plain compare names both sides and what parse_int does with a word.
+// `code + i == 3` compares the joined Text, not `i`: the general hint.
+fn main() -> Void {
+    let trips: Int[] = [120, 45, 200, 30];
+    let names: Text[] = ["Oslo", "Bergen", "Tromso", "Bodo"];
+    let best: Text[] = ["", "0"];
+    let i: Int = 0;
+    loop km in trips {
+        if km > best[0] {
+            best = [names[i], int_to_text(km)];
+        }
+        i += 1;
+    }
+    let code: Text = "7";
+    if code == i { fx { println("same"); } }
+    if code < 3 { fx { println("small"); } }
+    if code + i == 3 { fx { println("joined"); } }
+    fx { println(best[0], " ", best[1]); }
+}

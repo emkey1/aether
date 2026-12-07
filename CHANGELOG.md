@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-16
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A print on a line of its own inside a function is told as that line in an `fx` block.** The model tester's
+  Julia program lost its last `$` in round 817, and with it the Julia hint. FX-001 on
+  `println("longest trip: ", best[0], " ", best[1], " km")` then said only "put it in an `fx { ... }` block in this
+  function's own body". The hint now ends with the line itself, `fx { println("longest trip: ", ...); }`. After the
+  first FX-001 hint, the line is all it says (`fx_print_line_fail`; the manual's two FX-001 examples show it).
+- **A number compared with a Text names both sides, and the list part that holds the number.** Round 819's
+  `km > best[0]`, with `best = [city, int_to_text(km)]`, was told "Convert one side first: int_to_text(n) or
+  parse_int(t)". `parse_int(best[0])` reads a city, gives 0 and runs, so the program would keep the last trip with
+  no message. TYPE-001 now says "`best[0]` is set from `city` on line 38, and the number is `best[1]`: compare with
+  `parse_int(best[1])`". Other compares of a plain name or list part with a number name both sides and add that
+  `parse_int` gives 0 for a Text that does not start with a number (`compare_list_part_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-15`.
+
 ## 2026-12-07-15
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

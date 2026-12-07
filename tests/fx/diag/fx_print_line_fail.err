@@ -1,0 +1,5 @@
+:6: [FX-001]
+here, `fx { println("longest trip: ", best[0], " ", best[1], " km"); }`
+:8: [FX-001]
+hint: `fx { print("done\n"); }`
+!here, `fx { if

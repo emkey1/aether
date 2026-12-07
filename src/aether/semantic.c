@@ -4999,6 +4999,44 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherJuliaLineHint(line);
             if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
+        /* A print on a line of its own inside a function: that line in an
+         * `fx` block, which the generic hint did not write (a model tester's
+         * round 817: the Julia hint was gone with the program's last `$`). */
+        char ownLine[760] = "";
+        if (!goLine[0] && !goPrint && !goPrintln && src &&
+            (strcmp(display, "println") == 0 || strcmp(display, "print") == 0)) {
+            const char *ls = src;
+            for (int l = 1; ls && l < line; l++) {
+                ls = strchr(ls, '\n');
+                if (ls) ls++;
+            }
+            if (ls) {
+                while (*ls == ' ' || *ls == '\t') ls++;
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                if (le > ls && le[-1] == ';') le--;
+                size_t dl = strlen(display);
+                bool whole = le - ls > (long)dl + 1 && le - ls < 600 && strncmp(ls, display, dl) == 0 &&
+                             ls[dl] == '(' && le[-1] == ')';
+                /* the call's own `)` ends the line: nothing after it */
+                int depth = 0;
+                for (const char *c = ls + dl; whole && c < le; c++) {
+                    if (*c == '"') {
+                        for (c++; c < le && *c != '"'; c++)
+                            if (*c == '\\' && c + 1 < le) c++;
+                        if (c >= le) whole = false;
+                    } else if (*c == '(') depth++;
+                    else if (*c == ')' && --depth == 0 && c + 1 != le) whole = false;
+                }
+                if (whole && depth == 0 && g_fxHintGiven)
+                    snprintf(ownLine, sizeof(ownLine), "\nhint: `fx { %.*s; }`", (int)(le - ls), ls);
+                else if (whole && depth == 0)
+                    snprintf(ownLine, sizeof(ownLine), "\nhint: put it in an `fx { ... }` block in this function's own "
+                             "body: an `fx` block around a call of this function does not count; here, `fx { %.*s; }`",
+                             (int)(le - ls), ls);
+            }
+        }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
                  goLine[0] ? goLine
                  : goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
@@ -5006,6 +5044,7 @@ static void aetherCheckCallNode(const AST *node,
                              "spaces into the text: `println(\"best: \", name, \" avg: \", avg)`."
                  : goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
                            "`fx { ... }`, with the values as separate arguments."
+                 : ownLine[0] && !aetherNodeOutsideRoutine(node) ? ownLine
                  : g_fxHintGiven ? ""
                  : aetherNodeOutsideRoutine(node)
                                /* a top-level statement has no function around it (a model tester's

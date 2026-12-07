@@ -1,0 +1,6 @@
+`best[0]` is set from `names[i]` on line 13, and the number is `best[1]`: compare with `parse_int(best[1])`.
+Convert one side first: `parse_int(code)` if it holds a number (parse_int gives 0 for a Text that does not start with one), or `int_to_text(i)`.
+Convert one side first: `parse_int(code)` if it holds a number (parse_int gives 0 for a Text that does not start with one).
+Convert one side first: int_to_text(n) or parse_int(t) for a number and a Text
+!parse_int(i)
+!UNICODESTRING

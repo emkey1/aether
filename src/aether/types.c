@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 
 #include "core/globals.h"
 #include "core/types.h"
@@ -2851,6 +2852,180 @@ static int isToonBoolBackendCall(const AST *n) {
            !strcasecmp(v, "YyjsonHasIndex") || !strcasecmp(v, "YyjsonIsNull");
 }
 
+/* Line `line` of the program's source, copied into buf ("" past the end). */
+static void compareSourceLine(int line, char *buf, size_t n) {
+    buf[0] = '\0';
+    const char *w = aetherGetLastSource();
+    for (int l = 1; w && *w && l < line; l++) {
+        w = strchr(w, '\n');
+        if (w) w++;
+    }
+    if (!w || !*w || line < 1) return;
+    size_t k = strcspn(w, "\n");
+    if (k >= n) return;
+    memcpy(buf, w, k);
+    buf[k] = '\0';
+}
+
+static int operandChar(char ch) {
+    return isalnum((unsigned char)ch) || ch == '_' || ch == '.' || ch == '[' || ch == ']';
+}
+
+static int edgeWord(const char *w, size_t n) {
+    static const char *const words[] = {"if", "while", "ret", "return", "and", "or", "loop"};
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+        if (strlen(words[i]) == n && !strncmp(w, words[i], n)) return 1;
+    return 0;
+}
+
+/* What may stand before a compare's left operand so that the operand is the
+ * whole side: the line's start, `(`, `,`, `{`, an `=` of a binding, `&&`,
+ * `||`, or `if`/`while`/`ret`/`and`/`or`. `a + b == 3` reads `b` and is
+ * refused, since `b` is not the side compared. */
+static int operandEdgeBefore(const char *src, const char *lb) {
+    const char *p = lb;
+    while (p > src && (p[-1] == ' ' || p[-1] == '\t')) p--;
+    if (p == src) return 1;
+    char c = p[-1];
+    if (c == '(' || c == ',' || c == '{') return 1;
+    if (c == '=') return p - 1 == src || !strchr("=!<>+-*/%", p[-2]);
+    if ((c == '&' || c == '|') && p - 1 > src && p[-2] == c) return 1;
+    if (isalpha((unsigned char)c)) {
+        const char *w = p;
+        while (w > src && isalpha((unsigned char)w[-1])) w--;
+        return edgeWord(w, (size_t)(p - w));
+    }
+    return 0;
+}
+
+/* What may follow the right operand: the line's end, `)`, `,`, `{`, `;`,
+ * `&&`, `||`, or `and`/`or`. */
+static int operandEdgeAfter(const char *re) {
+    const char *p = re;
+    while (*p == ' ' || *p == '\t') p++;
+    if (!*p || *p == ')' || *p == ',' || *p == '{' || *p == ';') return 1;
+    if ((*p == '&' || *p == '|') && p[1] == *p) return 1;
+    if (!strncmp(p, "//", 2)) return 1;
+    if (isalpha((unsigned char)*p)) {
+        const char *w = p;
+        while (isalpha((unsigned char)*w)) w++;
+        return (w - p == 3 && !strncmp(p, "and", 3)) || (w - p == 2 && !strncmp(p, "or", 2));
+    }
+    return 0;
+}
+
+/* The two operands of the line's one ` op `, as plain spellings (`km`,
+ * `best[0]`, `t.name`); 0 when the line shows anything else around it (a call,
+ * a sum, two such operators). */
+static int compareOperandsText(const char *src, const char *op, char *ls, size_t ln, char *rs,
+                               size_t rn) {
+    char pat[8];
+    snprintf(pat, sizeof(pat), " %s ", op);
+    const char *at = strstr(src, pat);
+    if (!at || strstr(at + 1, pat)) return 0;
+    const char *le = at, *lb = at;
+    while (lb > src && operandChar(lb[-1])) lb--;
+    const char *rb = at + strlen(pat), *re = rb;
+    while (*re && operandChar(*re)) re++;
+    if (lb == le || re == rb || !operandEdgeBefore(src, lb) || !operandEdgeAfter(re)) return 0;
+    /* a name, or a whole number for the number's side */
+    for (const char *s = lb, *e = le; s; s = (s == lb ? rb : NULL), e = re) {
+        if (isalpha((unsigned char)*s) || *s == '_') continue;
+        for (const char *p = s; p < e; p++)
+            if (!isdigit((unsigned char)*p)) return 0;
+    }
+    for (const char *s = lb, *e = le; s; s = (s == lb ? rb : NULL), e = re) {
+        int depth = 0;
+        for (const char *p = s; p < e; p++) {
+            if (*p == '[') depth++;
+            else if (*p == ']' && --depth < 0) return 0;
+        }
+        if (depth) return 0;
+    }
+    if ((size_t)(le - lb) >= ln || (size_t)(re - rb) >= rn) return 0;
+    memcpy(ls, lb, (size_t)(le - lb));
+    ls[le - lb] = '\0';
+    memcpy(rs, rb, (size_t)(re - rb));
+    rs[re - rb] = '\0';
+    return 1;
+}
+
+/* `best[0]` where the program fills `best` with a list literal whose part 0 is
+ * not a number made Text and whose one other part is `int_to_text(...)`: the
+ * number the compare wants is that part. Writes "`best[0]` is set from `city`
+ * on line 37, and the number is `best[1]`" into buf. parse_int of a Text that
+ * is not a number is 0, so `km > parse_int(best[0])` would run and pick the
+ * wrong row (round 818's `best = [city, int_to_text(km)]`). */
+static int listPartNumberHint(const char *text, char *buf, size_t n) {
+    char name[64];
+    const char *br = strchr(text, '[');
+    if (!br || (size_t)(br - text) >= sizeof(name)) return 0;
+    char *end = NULL;
+    long k = strtol(br + 1, &end, 10);
+    if (end == br + 1 || strcmp(end, "]") != 0 || k < 0 || k > 8) return 0;
+    memcpy(name, text, (size_t)(br - text));
+    name[br - text] = '\0';
+    if (strchr(name, '.') || strchr(name, '[')) return 0;
+    const char *src = aetherGetLastSource();
+    size_t nl = strlen(name);
+    int line = 1;
+    for (const char *w = src; w && *w; line++) {
+        const char *eol = strchr(w, '\n');
+        const char *p = w;
+        while (*p == ' ' || *p == '\t') p++;
+        if (!strncmp(p, "let ", 4)) p += 4;
+        if (!strncmp(p, name, nl) && !operandChar(p[nl])) {
+            const char *q = p + nl;
+            while (*q == ' ') q++;
+            if (*q == ':') q = strchr(q, '=');
+            if (q && (!eol || q < eol) && q[0] == '=' && q[1] != '=') {
+                q++;
+                while (*q == ' ') q++;
+                if (*q == '[') {
+                    /* the literal's top-level parts */
+                    const char *part[9];
+                    size_t plen[9];
+                    int np = 0, depth = 0;
+                    const char *s = q + 1, *x = q + 1;
+                    for (; *x && (!eol || x < eol) && np < 9; x++) {
+                        if (*x == '"') {
+                            for (x++; *x && *x != '"' && (!eol || x < eol); x++)
+                                if (*x == '\\' && x[1]) x++;
+                            if (*x != '"') break;
+                            continue;
+                        }
+                        if (*x == '(' || *x == '[') depth++;
+                        else if ((*x == ')' || *x == ']') && depth > 0) depth--;
+                        else if ((*x == ',' || *x == ']') && depth == 0) {
+                            while (*s == ' ') s++;
+                            part[np] = s;
+                            plen[np++] = (size_t)(x - s);
+                            s = x + 1;
+                            if (*x == ']') break;
+                        }
+                    }
+                    int num = -1, nums = 0;
+                    for (int i = 0; i < np && *x == ']'; i++)
+                        if (plen[i] > 12 && !strncmp(part[i], "int_to_text(", 12)) {
+                            num = i;
+                            nums++;
+                        }
+                    if (nums == 1 && num != k && k < np && part[k][0] != '"' &&
+                        plen[k] < 48) {
+                        snprintf(buf, n,
+                                 "`%s` is set from `%.*s` on line %d, and the number is "
+                                 "`%s[%d]`: compare with `parse_int(%s[%d])`",
+                                 text, (int)plen[k], part[k], line, name, num, name, num);
+                        return 1;
+                    }
+                }
+            }
+        }
+        w = eol ? eol + 1 : NULL;
+    }
+    return 0;
+}
+
 static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
     const char *op = comparisonOp(e);
     if (!op) return 0;
@@ -2862,15 +3037,35 @@ static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env)
     int lb = l.kind == AETHER_T_BOOL, rb = r.kind == AETHER_T_BOOL;
     int ln = isNumeric(l), rn = isNumeric(r);
     if (!((lt && (rn || rb)) || (rt && (ln || lb)) || (lb && rn) || (rb && ln))) return 0;
-    char tl[96], tr[96], detail[448];
+    char tl[96], tr[96], detail[768];
     aetherTypeFormat(l, tl, sizeof(tl));
     aetherTypeFormat(r, tr, sizeof(tr));
-    snprintf(detail, sizeof(detail),
-             "`%s` compares %s %s with %s %s, and values of different types never compare. "
-             "Convert one side first: int_to_text(n) or parse_int(t) for a number and a Text; "
-             "for a Bool, compare it with true or false, or the number with 0.",
-             op, strchr("AEIOU", tl[0]) ? "an" : "a", tl, strchr("AEIOU", tr[0]) ? "an" : "a",
-             tr);
+    int n = snprintf(detail, sizeof(detail),
+                     "`%s` compares %s %s with %s %s, and values of different types never "
+                     "compare. ",
+                     op, strchr("AEIOU", tl[0]) ? "an" : "a", tl,
+                     strchr("AEIOU", tr[0]) ? "an" : "a", tr);
+    /* A number and a Text the line spells plainly: name both, and say what
+     * parse_int does with a Text that is not a number. */
+    char line[512], ls[96], rs[96], part[256];
+    if ((l.kind == AETHER_T_TEXT && rn) || (r.kind == AETHER_T_TEXT && ln))
+        compareSourceLine(nodeLine(e), line, sizeof(line));
+    else line[0] = '\0';
+    if (line[0] && compareOperandsText(line, op, ls, sizeof(ls), rs, sizeof(rs))) {
+        const char *ts = lt ? ls : rs, *ns = lt ? rs : ls;
+        int eq = !strcmp(op, "==") || !strcmp(op, "!=");
+        if (listPartNumberHint(ts, part, sizeof(part)))
+            snprintf(detail + n, sizeof(detail) - (size_t)n, "%s.", part);
+        else
+            snprintf(detail + n, sizeof(detail) - (size_t)n,
+                     "Convert one side first: `parse_int(%s)` if it holds a number (parse_int "
+                     "gives 0 for a Text that does not start with one)%s%s%s.",
+                     ts, eq ? ", or `int_to_text(" : "", eq ? ns : "", eq ? ")`" : "");
+    } else {
+        snprintf(detail + n, sizeof(detail) - (size_t)n,
+                 "Convert one side first: int_to_text(n) or parse_int(t) for a number and a "
+                 "Text; for a Bool, compare it with true or false, or the number with 0.");
+    }
     ruleReport(c, e, detail);
     return 1;
 }

@@ -1,0 +1,9 @@
+// A print on a line of its own inside a function gets that line in an `fx`
+// block; a second one gets its own (a model tester's round 817).
+fn main() -> Void {
+    let best: Text[] = ["Oslo", "200"];
+    let skipped: Int = 3;
+    println("longest trip: ", best[0], " ", best[1], " km")
+    if skipped > 0 { println("skipped ", skipped); }
+    print("done\n");
+}
