@@ -1,0 +1,38 @@
+type Reading {
+  sensor: Text;
+  value: Int;
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["temp1,21", "hum2,55", "temp1,19", "bad line", "hum2,x", "temp1,23", "hum2,60", "press3,100", "press3,102", "temp1", ",7", "press3,99"];
+    let readings: Map[Text, Int[]] = {};
+    let skipped: Int = 0;
+    loop line in lines {
+      let parts: Text[] = line.split(",");
+      if (parts.length != 2) {
+        skipped += 1
+      } else {
+        let v = try_parse_int(parts(1));
+        if (v.1) {
+          let key = parts[0];
+          readings[key] = readings.getOrElse(key, Nil) :+ v.0;
+        } else {
+          skipped += 1
+        }
+      }
+    }
+    val stats = readings.map { case (k, vs) =>
+      val avg = vs.sum.toDouble / vs.length
+      (k, vs.length, avg)
+    }.toList
+    val sorted = stats.sortBy(s => (-s._3, s._1))
+    sorted.foreach { case (name, n, avg) =>
+      println(f"$name: $n readings, avg $avg%.1f")
+    }
+    val top = stats.maxBy(s => (s._2, -s._1.toInt))
+    val most = stats.sortBy(s => (-s._2, s._1)).head
+    println(s"most readings: ${most._1} (${most._2})")
+    println(s"skipped $skipped")
+}
+
+main()

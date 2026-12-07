@@ -1,0 +1,2 @@
+[FUNC-001]
+so `m("a")` cannot call it. A map's key is in brackets: `m["a"]`.

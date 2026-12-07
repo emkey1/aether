@@ -2541,8 +2541,22 @@ static void ruleCalledValue(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
                     : t.kind == AETHER_T_MAP   ? " A map's value is read with brackets, `m[key]`."
                     : t.kind == AETHER_T_TEXT  ? " A character is read with brackets, `t[0]`."
                                                : "";
-    snprintf(detail, sizeof(detail), "'%.60s' is a variable (%s), not a function, so it cannot be called.%s",
-             name, ty, fix);
+    /* `parts(1)` with one plain argument: the index as the program writes it */
+    const AST *arg = e->child_count == 1 ? e->children[0] : NULL;
+    const char *av = arg && arg->token && arg->token->value && strlen(arg->token->value) < 40 &&
+                             ((arg->type == AST_NUMBER && arg->token->type == TOKEN_INTEGER_CONST) ||
+                              arg->type == AST_VARIABLE || arg->type == AST_STRING)
+                         ? arg->token->value
+                         : NULL;
+    if (av && (t.kind == AETHER_T_ARRAY || t.kind == AETHER_T_MAP || t.kind == AETHER_T_TEXT)) {
+        const char *q = arg->type == AST_STRING ? "\"" : "";
+        snprintf(detail, sizeof(detail),
+                 "'%.60s' is a variable (%s), not a function, so `%s(%s%s%s)` cannot call it. %s in brackets: "
+                 "`%s[%s%s%s]`.", name, ty, name, q, av, q,
+                 t.kind == AETHER_T_MAP ? "A map's key is" : "An index is", name, q, av, q);
+    } else
+        snprintf(detail, sizeof(detail), "'%.60s' is a variable (%s), not a function, so it cannot be called.%s",
+                 name, ty, fix);
     int line = nodeLine(e);
     aetherSemanticReportCoded("FUNC-001", "type", line > 0 ? line : 1, detail, 0);
 }

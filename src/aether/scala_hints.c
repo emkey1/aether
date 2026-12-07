@@ -319,8 +319,26 @@ static bool nameAt(const char *c, const char *b, const char *w, size_t wl) {
     return (size_t)(b - c) >= wl && strncmp(c, w, wl) == 0 && (c + wl == b || !wordCh(c[wl]));
 }
 
-/* The first declaration of `w`: `val|var|let w[: T] = init`, `for (w <- xs)`,
- * a parameter `w: T`, or a `{ case (k, w) =>` binding over `m.map`. */
+/* The end of the statement at a: the next `;` outside quotes and brackets,
+ * or b. */
+static const char *stmtEnd(const char *a, const char *b) {
+    int depth = 0;
+    for (const char *q = a; q < b; q++) {
+        if (*q == '"') {
+            q = skipQuote(q, b);
+            if (q >= b) return b;
+            continue;
+        }
+        if (*q == '(' || *q == '[' || *q == '{') depth++;
+        else if (*q == ')' || *q == ']' || *q == '}') depth--;
+        else if (*q == ';' && depth == 0) return q;
+    }
+    return b;
+}
+
+/* The first declaration of `w`: `val|var|let w[: T] = init` (any statement
+ * of a line, `let a = 1; let w = 2;`), `for (w <- xs)`, a parameter `w: T`,
+ * or a `{ case (k, w) =>` binding over `m.map`. */
 static Decl declOf(const char *src, const char *w, size_t wl) {
     Decl d;
     memset(&d, 0, sizeof(d));
@@ -328,33 +346,39 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
     for (int l = 1; l <= n; l++) {
         const char *a, *b;
         if (!lineCode(src, l, &a, &b) || a >= b) continue;
-        const char *s = NULL;
-        if (startsWord(a, b, "val") || startsWord(a, b, "var") || startsWord(a, b, "let")) s = skipSp(a + 3, b);
-        else if (startsWith(a, b, "lazy val ")) s = skipSp(a + 9, b);
-        if (s && startsWord(s, b, "mut")) s = skipSp(s + 3, b);
-        if (s && nameAt(s, b, w, wl)) {
-            const char *q = skipSp(s + wl, b);
-            d.ta = d.tb = NULL;
-            if (q < b && *q == ':') {
-                d.ta = skipSp(q + 1, b);
-                const char *e = d.ta;
-                int depth = 0;
-                while (e < b && !(depth == 0 && *e == '=')) {
-                    if (*e == '[' || *e == '(') depth++;
-                    else if (*e == ']' || *e == ')') depth--;
-                    e++;
+        for (const char *sa = a; sa < b;) {
+            const char *sb = stmtEnd(sa, b), *next = sb < b ? sb + 1 : b;
+            trim(&sa, &sb);
+            const char *s = NULL;
+            if (startsWord(sa, sb, "val") || startsWord(sa, sb, "var") || startsWord(sa, sb, "let"))
+                s = skipSp(sa + 3, sb);
+            else if (startsWith(sa, sb, "lazy val ")) s = skipSp(sa + 9, sb);
+            if (s && startsWord(s, sb, "mut")) s = skipSp(s + 3, sb);
+            if (s && nameAt(s, sb, w, wl)) {
+                const char *q = skipSp(s + wl, sb);
+                d.ta = d.tb = NULL;
+                if (q < sb && *q == ':') {
+                    d.ta = skipSp(q + 1, sb);
+                    const char *e = d.ta;
+                    int depth = 0;
+                    while (e < sb && !(depth == 0 && *e == '=')) {
+                        if (*e == '[' || *e == '(') depth++;
+                        else if (*e == ']' || *e == ')') depth--;
+                        e++;
+                    }
+                    d.tb = e;
+                    trim(&d.ta, &d.tb);
+                    q = e;
                 }
-                d.tb = e;
-                trim(&d.ta, &d.tb);
-                q = e;
+                if (q < sb && *q == '=' && (q + 1 >= sb || q[1] != '=')) {
+                    d.kind = D_VAL;
+                    d.ia = skipSp(q + 1, sb);
+                    d.ib = sb;
+                    d.line = l;
+                    return d;
+                }
             }
-            if (q < b && *q == '=' && (q + 1 >= b || q[1] != '=')) {
-                d.kind = D_VAL;
-                d.ia = skipSp(q + 1, b);
-                d.ib = b;
-                d.line = l;
-                return d;
-            }
+            sa = next;
         }
         /* `for (w <- xs)` and Aether's `loop w in xs` */
         if (startsWord(a, b, "for") || startsWord(a, b, "loop")) {
@@ -2013,16 +2037,20 @@ static const char *scalaHint(int line) {
                  startsWord(a, b, "val") ? "; a `let` can be changed later." : ".");
         return withRest(hint, hn, src, line, line);
     }
-    /* `readings(key) = readings.getOrElse(key, Nil) :+ v` and `m(k) += 1` */
+    /* `readings(key) = readings.getOrElse(key, Nil) :+ v` and `m(k) += 1`,
+     * and `readings[key] = ...` when only the right side is still Scala */
     {
-        const char *w = a, *we = wordEnd(a, b);
-        if (we > w && we < b && *we == '(') {
-            const char *e = matchClose(we, b);
-            const char *op = e ? skipSp(e + 1, b) : NULL;
+        const char *w = a, *we = wordEnd(a, b), *bb = b;
+        if (bb > a && bb[-1] == ';') bb--;
+        if (we > w && we < bb && (*we == '(' || *we == '[')) {
+            const char *e = matchClose(we, bb);
+            const char *op = e ? skipSp(e + 1, bb) : NULL;
             ValKind k = kindOfName(src, w, (size_t)(we - w), 0);
-            if (op && (k == K_MAP || k == K_LIST || k == K_TEXTLIST) && op < b &&
-                ((op[0] == '=' && (op + 1 >= b || op[1] != '=')) ||
-                 (op + 1 < b && strchr("+-*/", op[0]) && op[1] == '='))) {
+            if (op && (k == K_MAP || k == K_LIST || k == K_TEXTLIST) && op < bb &&
+                ((op[0] == '=' && (op + 1 >= bb || op[1] != '=')) ||
+                 (op + 1 < bb && strchr("+-*/", op[0]) && op[1] == '=')) &&
+                (*we == '(' || scFormsOf(src, op + (op[0] == '=' ? 1 : 2), bb))) {
+                b = bb;
                 char key[200];
                 ScBuf kb;
                 binit(&kb, key, sizeof(key));

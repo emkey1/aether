@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let parts: Text[] = ["a", "1"];
+    let v = try_parse_int(parts(1));
+    fx { println(v.0); }
+}

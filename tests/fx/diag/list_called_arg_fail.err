@@ -1,0 +1,2 @@
+[FUNC-001]
+so `parts(1)` cannot call it. An index is in brackets: `parts[1]`.

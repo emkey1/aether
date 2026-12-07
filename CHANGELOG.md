@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-13
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A Scala line half mended is still told whole.** Given `readings[key] = get(readings, key, []) + [v.0];` for
+  `readings(key) = readings.getOrElse(key, Nil) :+ v.0`, the model tester (round 785) took the left side the error had
+  pointed at and kept the Scala right side; that line fell to the list of Scala forms. An index assignment whose right
+  side is still Scala is now told as the whole Aether line again.
+- **A Scala line after a line of two `let`s.** The hint's `let mostSorted: Stat[] = ...; let most: Stat =
+  mostSorted[0];` declared `most` in a line's second statement, which the Scala pass did not read, so
+  `println(s"most readings: ${most._1}")` got the list of forms, not the line. Every statement of a line is read now:
+  `fx { println("most readings: ", most.k, ...); }`.
+- **A list called like a function inside another call**, `try_parse_int(parts(1))`, compiles with a warning and stops
+  when it runs (`let key = parts(0);` alone is an error). The FUNC-001 warning named `xs[0]`; it now names the call:
+  "so `parts(1)` cannot call it. An index is in brackets: `parts[1]`." (`m("a")`: "A map's key is in brackets:
+  `m["a"]`.")
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-12`.
+
 ## 2026-12-07-12
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
