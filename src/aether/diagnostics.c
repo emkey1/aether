@@ -1588,6 +1588,70 @@ static const char *aetherNullTestSourceHint(const char *word) {
     return NULL;
 }
 
+/* PHP's `array(...)` in typed `let`s, `let lines: Text[] = array("a", "b");`
+ * and `let counts: Map[Text, Int] = array();`: the generic hint gave both
+ * forms, and an empty `array()` mended to `[]` for a map was a type error
+ * next (walked ahead of a model tester's round 751, 2026-12-07). The hint
+ * names which declarations are lists and which are maps; NULL when no typed
+ * `let` is set to `array(`. The SCOPE-001 hook has no line, so one hint
+ * serves every `array` the program has. */
+static const char *aetherPhpArraySourceHint(void) {
+    static PSCAL_THREAD_LOCAL char hint[640];
+    const char *src = aetherGetLastSource();
+    if (!src) return NULL;
+    const char *names[2][4];
+    int lens[2][4], count[2] = { 0, 0 }; /* [0] lists, [1] maps */
+    for (const char *ls = src; ls && *ls; ls = strchr(ls, '\n') ? strchr(ls, '\n') + 1 : NULL) {
+        const char *n0 = ls;
+        while (*n0 == ' ' || *n0 == '\t') n0++;
+        if (strncmp(n0, "let ", 4) != 0) continue;
+        n0 += 4;
+        while (*n0 == ' ') n0++;
+        if (strncmp(n0, "mut ", 4) == 0) { n0 += 4; while (*n0 == ' ') n0++; }
+        const char *n1 = n0;
+        while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+        if (n1 == n0 || n1 - n0 >= 32) continue;
+        const char *c = n1;
+        while (*c == ' ') c++;
+        if (*c != ':') continue;
+        const char *t0 = c + 1;
+        while (*t0 == ' ') t0++;
+        const char *t1 = t0;
+        while (*t1 && *t1 != '=' && *t1 != '\n' && *t1 != ';') t1++;
+        if (*t1 != '=' || t1[1] == '=') continue;
+        const char *v = t1 + 1;
+        while (t1 > t0 && t1[-1] == ' ') t1--;
+        while (*v == ' ') v++;
+        if (strncmp(v, "array", 5) != 0) continue;
+        v += 5;
+        while (*v == ' ') v++;
+        if (*v != '(') continue;
+        int k = t1 - t0 > 4 && strncmp(t0, "Map[", 4) == 0 ? 1
+              : t1 - t0 > 2 && t1[-2] == '[' && t1[-1] == ']' ? 0 : -1;
+        if (k < 0 || count[k] >= 4) continue;
+        names[k][count[k]] = n0;
+        lens[k][count[k]] = (int)(n1 - n0);
+        count[k]++;
+    }
+    if (!count[0] && !count[1]) return NULL;
+    char part[2][300];
+    for (int k = 0; k < 2; k++) {
+        size_t pl = 0;
+        part[k][0] = '\0';
+        for (int i = 0; i < count[k]; i++)
+            pl += (size_t)snprintf(part[k] + pl, sizeof(part[k]) - pl, "%s`%.*s`",
+                                   i == 0 ? "" : i == count[k] - 1 ? " and " : ", ", lens[k][i], names[k][i]);
+        if (!count[k] || pl >= sizeof(part[k])) continue;
+        /* a filled map, `array("db" => 3)`, stops the parser at its `=>` */
+        const char *what = k == 0 ? "written `[...]` in place of `array(...)`" : "written `{}` in place of `array()`";
+        snprintf(part[k] + pl, sizeof(part[k]) - pl, " %s %s, %s", count[k] > 1 ? "are" : "is",
+                 k == 0 ? (count[k] > 1 ? "lists" : "a list") : (count[k] > 1 ? "maps" : "a map"), what);
+    }
+    snprintf(hint, sizeof(hint), "PHP's `array(...)` is a list or a map in Aether: %s%s%s.", part[0],
+             count[0] && count[1] ? "; " : "", part[1]);
+    return hint;
+}
+
 /* `let topModule = null;` before a loop that sets it (a model tester's PHP
  * series, walked ahead of round 730): the generic no-null hint named tuples
  * and records, not the first value the variable needs. The type comes from
@@ -1953,6 +2017,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((strcmp(ident, "null") == 0 || strcmp(ident, "None") == 0 || strcmp(ident, "nil") == 0 ||
          strcmp(ident, "NULL") == 0 || strcmp(ident, "undefined") == 0) &&
         ((hint = aetherNullTestSourceHint(ident)) != NULL || (hint = aetherNullLetSourceHint(ident)) != NULL)) {
+        return hint;
+    }
+    if (strcmp(ident, "array") == 0 && (hint = aetherPhpArraySourceHint()) != NULL) {
         return hint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {

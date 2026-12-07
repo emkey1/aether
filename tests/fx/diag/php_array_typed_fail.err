@@ -1,0 +1,3 @@
+:2: [SCOPE-001] identifier 'array' not in scope.
+hint: PHP's `array(...)` is a list or a map in Aether: `lines` and `levels` are lists, written `[...]` in place of `array(...)`; `counts` and `limits` are maps, written `{}` in place of `array()`.
+:7: [SCOPE-001]

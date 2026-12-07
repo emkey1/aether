@@ -1,0 +1,2 @@
+:2: [SYN-001] Aether parser error: expected ')' to close argument list
+hint: a map is written `{"db": 3}`, each key and its value joined by `:`; PHP's `array("db" => 3)` and its `=>` are not Aether, and an empty map is `{}`.

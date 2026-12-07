@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let limits: Map[Text, Int] = array("db" => 3, "api" => 5);
+    fx { println(length(limits)); }
+}
+main();

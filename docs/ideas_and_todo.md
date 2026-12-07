@@ -8991,6 +8991,62 @@ On the same build. On line 22 `$levels` became `levels`, as the hint named, and 
 
 On the same build. Line 23 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `isset` on line 25, with a hint the build has no form of (naming `key in counts` and `get(counts, key, 0)`, both Aether's, though no hint of the build's says them here). The tool's binary in its sandbox gives SYN-001 on line 26, `if (isset($counts[$parts[0]])) {`, with the hint `has(counts, parts[0])`. The seventieth pasted answer that the build did not give (738 added to the list of round 642).
 
+## The same tester's seven hundred and thirty-ninth round — 2026-12-07
+
+On the dev build 2026-12-07-6 (778cda2), switched to before the round. Line 26 became the hint's `if (has(counts, parts[0])) {`, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `counts` on line 26, with a nested-function hint that does not fit the program. The tool's binary in its sandbox gives SYN-001 on line 27, `$counts[$parts[0]]++;`, with the hint that names have no `$` and no `++`, `counts[parts[0]] += 1;`. The seventy-first pasted answer that the build did not give (739 added to the list of round 642).
+
+## The same tester's seven hundred and fortieth round — 2026-12-07
+
+On the same build. Line 27 became the hint's `counts[parts[0]] += 1;`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 29, `$counts[$parts[0]] = 1;`, with the line written whole, `counts[parts[0]] = 1;`.
+
+## The same tester's seven hundred and forty-first round — 2026-12-07
+
+On the same build. Line 29 became the hint's `counts[parts[0]] = 1;`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 31, `if ($parts[0] === "ERROR") {`, with the line written whole, `if (parts[0] == "ERROR") {`, its `===` as `==` (2026-12-07-6).
+
+## The same tester's seven hundred and forty-second round — 2026-12-07
+
+On the same build. Line 31 became the hint's `if (parts[0] == "ERROR") {`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `isset` on line 32 with round 738's made-up hint again (`key in errModules`, `get(errModules, key, 0)`). The tool's binary in its sandbox gives SYN-001 on line 32 with the hint `has(errModules, parts[1])`. The seventy-second pasted answer that the build did not give (742 added to the list of round 642).
+
+## The same tester's seven hundred and forty-third round — 2026-12-07
+
+On the same build. Line 32 became the hint's `if (has(errModules, parts[1])) {`, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 33, `$errModules[$parts[1]]++;`, with the hint `errModules[parts[1]] += 1;`.
+
+## The same tester's seven hundred and forty-fourth round — 2026-12-07
+
+On the same build. Line 33 became the hint's `errModules[parts[1]] += 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** its line, 35, is, but its message ("expected an expression, found '$'.") and hint are not. The tool's binary in its sandbox gives "unexpected token in block; expected a statement." with the line written whole, `errModules[parts[1]] = 1;`. The seventy-third pasted answer that the build did not give (744 added to the list of round 642).
+
+## The same tester's seven hundred and forty-fifth round — 2026-12-07
+
+On the same build. Line 35 became the hint's `errModules[parts[1]] = 1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `ksort` on line 38, with a hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 39, `ksort($counts);`, with the hint that `$counts` is `counts` and that a map is not sorted in place, `loop k in sorted(keys(m)) { ... }`. The seventy-fourth pasted answer that the build did not give (745 added to the list of round 642).
+
+## The same tester's seven hundred and forty-sixth round — 2026-12-07
+
+On the same build. Line 39, `ksort($counts);`, was left out, and nothing else changed. **The pasted answer is not the build's:** it gives SCOPE-001 for `foreach` on line 39, with a hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 39, "'foreach' is not Aether syntax.", with the hint `loop level in counts { let n = counts[level]; ... }` and `loop level in sorted(keys(counts))` for `ksort`. The seventy-fifth pasted answer that the build did not give (746 added to the list of round 642). **To watch:** the sort went with the `ksort` line, so the levels print in sorted order only if the model takes the hint's second form.
+
+## The same tester's seven hundred and forty-seventh round — 2026-12-07
+
+On the same build. Line 39 became the hint's sorted form, `loop level in sorted(keys(counts)) { let n = counts[level];`, so the sort that left with the `ksort` line in round 746 came back, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 40, "'echo' is not Aether syntax.", with the hint `fx { println(level, ": ", n); }`.
+
+## The same tester's seven hundred and forty-eighth round — 2026-12-07
+
+On the same build. Line 40 became the hint's `fx { println(level, ": ", n); }`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 42, `arsort($errModules);`, with the hint that `$errModules` is `errModules` and the record-and-`sorted_by_desc` recipe for ranking a map by value.
+
+## The same tester's seven hundred and forty-ninth round — 2026-12-07
+
+On the same build. Line 42, `arsort($errModules);`, became the hint's recipe in four lines: a record type `Entry { key: Text; n: Int; }` declared inside `main`, a list of entries built in a `loop k in errModules`, and `let ranked: Entry[] = sorted_by_desc(es, "n");`. Nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 46, `$topModule = null;`, with the hint to give `topModule` a first value of its type, `let topModule: Text = "";`.
+
+## The same tester's seven hundred and fiftieth round — 2026-12-07
+
+On the same build. Line 46 became the hint's `let topModule: Text = "";`, word for word, and nothing else changed. **The pasted answer is not the build's:** its line, 47, message and wording are, but its example is `let topCount: Int = -1;` where the build writes `let topCount = -1;`. The seventy-sixth pasted answer that the build did not give (750 added to the list of round 642).
+
+## The same tester's seven hundred and fifty-first round — 2026-12-07
+
+On the same build. Line 47 became the hint's `let topCount = -1;`, word for word, and nothing else changed. **The pasted answer is not the build's:** its line, 48, and message are, but its hint names the loop variable `mod`, an Aether word, and leaves out the sorted form and the rename. The tool's binary in its sandbox gives `loop modName in errModules { let n = errModules[modName]; ... }`, with `mod` named an Aether word. The seventy-seventh pasted answer that the build did not give (751 added to the list of round 642).
+
+## The same tester's seven hundred and fifty-second round — 2026-12-07
+
+On the same build. Line 48 became the hint's `loop modName in errModules { let n = errModules[modName];`, word for word, and line 51's `$mod` became `modName`, as the hint said the uses inside change with it; nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 49, `if ($n > $topCount) {`, with the line written whole, `if (n > topCount) {`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

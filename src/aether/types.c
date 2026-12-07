@@ -1830,12 +1830,30 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
     }
     /* A tuple's record name is the front end's own. */
     int tuple = strncmp(got, "__AetherTuple", 13) == 0;
+    /* `let m: Map[Text, Int] = [];` (PHP's `array()` mended to a list) and
+     * `let xs: Text[] = {};`: the two brackets name the two collections. The
+     * empty list has no token of its own, so it was told on line 1, as "?[]"
+     * (checked ahead of a model tester's seven hundred and fiftieth round,
+     * 2026-12-07). */
+    int emptyList = value && value->type == AST_ARRAY_LITERAL && value->child_count == 0;
+    const char *collection = NULL;
+    if (use->want.kind == AETHER_T_MAP && have.kind == AETHER_T_ARRAY)
+        collection = emptyList ? "An empty map is `{}`; `[]` is an empty list."
+                               : "A map is written `{\"a\": 1}`, `{}` when empty; `[...]` is a list.";
+    else if (use->want.kind == AETHER_T_ARRAY && have.kind == AETHER_T_MAP && isMapLiteralCall(value))
+        collection = "A list is written `[\"a\", \"b\"]`, `[]` when empty; `{...}` is a map.";
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
-             where, want, tuple ? "a tuple" : got,
+             where, want, tuple ? "a tuple" : emptyList ? "an empty list" : got,
              tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :
+             collection ? collection :
              scalars ? scalarConversionAdvice(use->want.kind, have.kind)
                      : "Use a value of the declared type, or fix the declaration.");
-    ruleReport(c, value, detail);
+    int line = nodeLine(value);
+    for (int i = 0; line <= 0 && site && i < site->child_count; i++)
+        line = nodeLine(site->children[i]);
+    if (line <= 0) line = nodeLine(site);
+    aetherSemanticReportCoded("TYPE-001", "type", line > 0 ? line : 1, detail, 1);
+    c->reported++;
 }
 
 /* `ret (a, b);` lowers to field stores into a `__aether_retobj_N` temp

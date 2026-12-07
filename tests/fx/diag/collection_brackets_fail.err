@@ -1,0 +1,7 @@
+:4: [TYPE-001]
+this value is an empty list. An empty map is `{}`; `[]` is an empty list.
+:5: [TYPE-001]
+A list is written `["a", "b"]`, `[]` when empty; `{...}` is a map.
+:6: [TYPE-001]
+A map is written `{"a": 1}`, `{}` when empty; `[...]` is a list.
+!:1: [TYPE-001]

@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let a: Int = 1;
+    let b: Int = 2;
+    let m: Map[Text, Int] = [];
+    let xs: Text[] = {};
+    let k: Map[Text, Int] = [1, 2];
+    m["a"] = a + b;
+    fx { println(m["a"], length(xs), length(k)); }
+}
+main();

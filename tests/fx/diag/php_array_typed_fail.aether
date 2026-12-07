@@ -1,0 +1,17 @@
+fn main() -> Void {
+    let lines: Text[] = array(
+        "INFO db ok",
+        "ERROR api down",
+    );
+    let levels: Text[] = array("INFO", "ERROR");
+    let counts: Map[Text, Int] = array();
+    let limits: Map[Text, Int] = array();
+    loop line in lines {
+        let parts: Text[] = split(line, " ");
+        if (contains(levels, parts[0])) {
+            counts[parts[0]] = 1;
+        }
+    }
+    fx { println(length(counts), length(limits)); }
+}
+main();

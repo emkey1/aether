@@ -4335,7 +4335,12 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
         for (int l = 1; openSrc && l < openLine && *openSrc; openSrc++)
             if (*openSrc == '\n') l++;
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", msg,
-                             openSrc && strstr(openSrc, "\\(") && aetherSwiftTemplateHint(openSrc, hint, sizeof(hint))
+                             /* PHP's `array("db" => 3)` (walked ahead of a model
+                              * tester's round 751, 2026-12-07) */
+                             p->current.start && strncmp(p->current.start, "=>", 2) == 0
+                                 ? "a map is written `{\"db\": 3}`, each key and its value joined by `:`; "
+                                   "PHP's `array(\"db\" => 3)` and its `=>` are not Aether, and an empty map is `{}`."
+                             : openSrc && strstr(openSrc, "\\(") && aetherSwiftTemplateHint(openSrc, hint, sizeof(hint))
                                  ? hint
                              : p->current.type == REA_TOKEN_COLON && !record && aetherStrideHint(p, hint, sizeof(hint))
                                  ? hint

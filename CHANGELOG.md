@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-7
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- `let counts: Map[Text, Int] = [];`, PHP's `array()` mended to a list, was told on line 1 with the value's type as
+  `?[]`; it is told on its own line, "this value is an empty list. An empty map is `{}`; `[]` is an empty list." A
+  `{}` given to a list, and a filled list given to a map, are told the same way.
+- PHP's `array(...)` in typed `let`s names which declarations are lists and which are maps: "`lines` and `levels`
+  are lists, written `[...]` in place of `array(...)`; `counts` and `errModules` are maps, written `{}` in place of
+  `array()`." A filled `array("db" => 3)` stopped at its `=>` with no hint; it is told the map literal, `{"db": 3}`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-6`.
+
 ## 2026-12-07-6
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
