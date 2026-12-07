@@ -1,0 +1,2 @@
+:10: [SYN-001]
+lines 10 to 13 are `if length(parts) != 4 { skipped += 1; continue; } let (qty, qtyOk) = try_parse_int(parts[2]); let (price, priceOk) = try_parse_real(parts[3]); if !qtyOk || !priceOk { skipped += 1; continue; }`

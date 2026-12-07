@@ -1309,6 +1309,16 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
      * walk-ahead of a model tester's Swift habits). */
     if (!isCall && strcasecmp(method, "count") == 0 && !aetherTypeNameIsMap(recvType))
         hint = aetherTypeNameIsArray(recvType) ? "write `length(xs)`" : "write `length(s)`";
+    /* Swift's `if !orders.isEmpty {`: "write `length(orders) == 0`" read as
+     * `!length(orders) == 0` once mended in place (a Swift walk ahead of a
+     * model tester's round 831). */
+    if (aetherTypeNameIsArray(recvType) && !aetherTypeNameIsMap(recvType) && strcasecmp(method, "isEmpty") == 0 &&
+        g_builtinMethodRecv[0] && strlen(g_builtinMethodRecv) < 60) {
+        char neg[80];
+        snprintf(neg, sizeof(neg), "!%s.isEmpty", g_builtinMethodRecv);
+        if (aetherSourceLineHas(p, line, neg))
+            hint = "`!xs.isEmpty` is `length(xs) > 0`: write that in its place, the `!` left out";
+    }
     /* C#'s `parts.Length`: the lower-case `.length` is allowed, this one was
      * "identifier 'Length' not in scope" (a walk-ahead of a model tester's C#
      * habits). */

@@ -1,0 +1,5 @@
+:24: [SYN-001]
+declare `type QtysEntry { key: Text; value: Int; }`
+`let qtysSorted: QtysEntry[] = sorted_by_desc(sorted_by(qtysEntries, "key"), "value");`
+`if length(qtysSorted) > 0 { let best: QtysEntry = qtysSorted[0]; ... }`
+!if best != nil

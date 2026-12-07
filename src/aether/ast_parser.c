@@ -10044,6 +10044,65 @@ static AST *parseIfStmt(AetherParser *p) {
             while (e > v && e[-1] == ' ') e--;
             const char *br = memchr(v, '[', (size_t)(e - v));
             char hint[320];
+            /* `if let best = qtys.sorted { $0.value > $1.value || ... }.first {`
+             * over a map: the value was cut at the closure's `{`, "write `let
+             * best = qtys.sorted;`, then `if best != nil`" (a Swift walk ahead
+             * of a model tester's round 831). A map's entries sort as records,
+             * and `.first` is the sorted list's first, when there is one. */
+            {
+                const char *m1 = v;
+                while (isalnum((unsigned char)*m1) || *m1 == '_') m1++;
+                int ml = (int)(m1 - v);
+                const char *mt = ml > 0 && ml < 32 && p->bindings ? bindingTableGet(p->bindings, v, (size_t)ml) : NULL;
+                const char *le = strchr(v, '\n');
+                if (!le) le = v + strlen(v);
+                const char *fs = NULL;
+                if (mt && aetherTypeNameIsMap(mt) && strncmp(m1, ".sorted", 7) == 0 &&
+                    (m1[7] == ' ' || m1[7] == '{' || m1[7] == '(')) {
+                    for (const char *q = m1 + 7; q + 6 <= le; q++)
+                        if ((q[-1] == '}' || q[-1] == ')') && strncmp(q, ".first", 6) == 0 &&
+                            !(isalnum((unsigned char)q[6]) || q[6] == '_' || q[6] == '(')) fs = q;
+                }
+                const char *comma = mt ? strchr(mt, ',') : NULL;
+                char vt[32] = "";
+                if (fs && comma) {
+                    const char *b = comma + 1;
+                    while (*b == ' ') b++;
+                    size_t bl = strlen(b);
+                    if (bl > 1 && bl < sizeof(vt)) snprintf(vt, sizeof(vt), "%.*s", (int)bl - 1, b);
+                }
+                if (fs && vt[0]) {
+                    char clo[200];
+                    snprintf(clo, sizeof(clo), "%.*s", (int)(fs - m1 < 199 ? fs - m1 : 199), m1);
+                    bool asc = (strstr(clo, "$0.value <") || strstr(clo, "$1.value >")) &&
+                               !strstr(clo, "$0.value >");
+                    bool keyFirst = strstr(clo, ".key") != NULL;
+                    /* a record name the program has not used: `Entry`, or the map's */
+                    char rec[48];
+                    snprintf(rec, sizeof(rec), "Entry");
+                    if (strstr(p->lexer.source, "type Entry ") || strstr(p->lexer.source, "type Entry{"))
+                        snprintf(rec, sizeof(rec), "%c%.*sEntry", toupper((unsigned char)*v), ml - 1, v + 1);
+                    char srt[160];
+                    char rows[48];
+                    snprintf(rows, sizeof(rows), "%.*sEntries", ml, v);
+                    if (keyFirst)
+                        snprintf(srt, sizeof(srt), "%s(sorted_by(%s, \"key\"), \"value\")",
+                                 asc ? "sorted_by" : "sorted_by_desc", rows);
+                    else
+                        snprintf(srt, sizeof(srt), "%s(%s, \"value\")", asc ? "sorted_by" : "sorted_by_desc", rows);
+                    char sh[900];
+                    snprintf(sh, sizeof(sh),
+                             "Aether has no optionals, and a map's entries sort as records: declare `type %s { key: "
+                             "Text; value: %s; }` at the top level, fill `let %s: %s[] = [];` with `loop k in %.*s { %s "
+                             "= %s + [new %s { key: k, value: %.*s[k] }]; }`, sort it, `let %.*sSorted: %s[] = %s;`, "
+                             "and `.first` is `if length(%.*sSorted) > 0 { let %.*s: %s = %.*sSorted[0]; ... }`.",
+                             rec, vt, rows, rec, ml, v, rows, rows, rec, ml, v, ml, v, rec, srt, ml, v, nl, nm, rec,
+                             ml, v);
+                    reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no `if let`.", sh);
+                    p->hadError = true;
+                    return NULL;
+                }
+            }
             /* `if let big = nums.first(where: { $0 > 5 }) {`: the position
              * found in a loop, whatever the list holds */
             const char *fw = NULL;
@@ -11987,6 +12046,135 @@ static void aetherSwiftGuardTest(const char *c, int cl, char *out, size_t n) {
         snprintf(out, n, "%.*s%s%s", (int)(op - t), t, flip, op + opLen);
     else
         snprintf(out, n, "!(%s)", t);
+}
+
+/* Swift's `guard parts.count == 4, let qty = Int(parts[2]), let price =
+ * Double(parts[3]) else {`, its body on the lines after it: those lines in
+ * Aether's words into `out`. Tests stay before the bindings that follow them
+ * (`parts[2]` needs the count), each binding is a `try_parse_` pair, and the
+ * body goes under each `if`. `g0` is the test list (`cl` long) and `b0` its
+ * `{`. False unless every part is a test or a binding of a plain argument
+ * (a model tester's round 831; the general hint was `if !(c) { ... }`). */
+static bool aetherSwiftGuardLines(const char *g0, int cl, const char *b0, int line, char *out, size_t n) {
+    /* the body: one line or several, with no block of its own */
+    char body[240];
+    size_t bo = 0;
+    int endLine = line;
+    const char *q = b0 + 1;
+    for (;;) {
+        while (*q == ' ' || *q == '\t') q++;
+        if (*q == '\n') {
+            endLine++;
+            q++;
+            continue;
+        }
+        if (!*q || *q == '{') return false;
+        if (*q == '}') break;
+        const char *e = q;
+        while (*e && *e != '\n' && *e != '}' && *e != '{') e++;
+        if (*e == '{') return false;
+        const char *t = e;
+        while (t > q && (t[-1] == ' ' || t[-1] == '\t')) t--;
+        int len = (int)(t - q);
+        if (len <= 0) {
+            q = e;
+            continue;
+        }
+        bool semi = q[len - 1] == ';';
+        int w = snprintf(body + bo, sizeof(body) - bo, "%s%.*s%s", bo ? " " : "", len, q, semi ? "" : ";");
+        if (w < 0 || (size_t)w >= sizeof(body) - bo) return false;
+        bo += (size_t)w;
+        q = e;
+    }
+    if (bo == 0) return false;
+    /* the parts, split at the top-level commas */
+    const char *pa[8];
+    int pl[8], np = 0, d = 0;
+    const char *s0 = g0;
+    for (int i = 0; i <= cl; i++) {
+        char c = i < cl ? g0[i] : ',';
+        if (c == '"') {
+            for (i++; i < cl && g0[i] != '"'; i++) if (g0[i] == '\\') i++;
+            continue;
+        }
+        if (c == '(' || c == '[') d++;
+        else if (c == ')' || c == ']') d--;
+        else if (c == ',' && d == 0) {
+            const char *a = s0, *b = g0 + i;
+            while (a < b && *a == ' ') a++;
+            while (b > a && b[-1] == ' ') b--;
+            if (a == b || np >= 8) return false;
+            pa[np] = a;
+            pl[np++] = (int)(b - a);
+            s0 = g0 + i + 1;
+        }
+    }
+    int lets = 0;
+    for (int i = 0; i < np; i++)
+        if (strncmp(pa[i], "let ", 4) == 0 || strncmp(pa[i], "var ", 4) == 0) lets++;
+    if (np < 2 && endLine == line) return false;
+    char o[640];
+    size_t oo = 0;
+    for (int i = 0; i < np;) {
+        bool isLet = strncmp(pa[i], "let ", 4) == 0 || strncmp(pa[i], "var ", 4) == 0;
+        int j = i;
+        char test[300];
+        size_t to = 0;
+        test[0] = '\0';
+        while (j < np && (strncmp(pa[j], "let ", 4) == 0 || strncmp(pa[j], "var ", 4) == 0) == isLet) {
+            const char *a = pa[j];
+            int len = pl[j];
+            if (isLet) {
+                const char *n0 = a + 4, *n1;
+                while (*n0 == ' ') n0++;
+                n1 = n0;
+                while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+                const char *eq = n1;
+                while (*eq == ' ') eq++;
+                if (n1 == n0 || n1 - n0 > 30 || *eq != '=') return false;
+                const char *cv = eq + 1;
+                while (*cv == ' ') cv++;
+                bool isInt = strncmp(cv, "Int(", 4) == 0;
+                bool isReal = strncmp(cv, "Double(", 7) == 0 || strncmp(cv, "Float(", 6) == 0;
+                if (!isInt && !isReal) return false;
+                const char *a0 = strchr(cv, '(') + 1, *a1 = a + len - 1;
+                if (*a1 != ')' || a1 <= a0) return false;
+                for (const char *c = a0; c < a1; c++)
+                    if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '[' || *c == ']' || *c == ' ' ||
+                          *c == '+' || *c == '-'))
+                        return false;
+                char ok[40];
+                if (lets == 1) snprintf(ok, sizeof(ok), "ok");
+                else snprintf(ok, sizeof(ok), "%.*sOk", (int)(n1 - n0), n0);
+                int w = snprintf(o + oo, sizeof(o) - oo, "%slet (%.*s, %s) = %s(%.*s);", oo ? " " : "",
+                                 (int)(n1 - n0), n0, ok, isInt ? "try_parse_int" : "try_parse_real", (int)(a1 - a0), a0);
+                if (w < 0 || (size_t)w >= sizeof(o) - oo) return false;
+                oo += (size_t)w;
+                w = snprintf(test + to, sizeof(test) - to, "%s!%s", to ? " || " : "", ok);
+                if (w < 0 || (size_t)w >= sizeof(test) - to) return false;
+                to += (size_t)w;
+            } else {
+                char c1[260];
+                aetherSwiftGuardTest(a, len, c1, sizeof(c1));
+                int w = snprintf(test + to, sizeof(test) - to, "%s%s", to ? " || " : "", c1);
+                if (w < 0 || (size_t)w >= sizeof(test) - to) return false;
+                to += (size_t)w;
+            }
+            j++;
+        }
+        int w = snprintf(o + oo, sizeof(o) - oo, "%sif %s { %s }", oo ? " " : "", test, body);
+        if (w < 0 || (size_t)w >= sizeof(o) - oo) return false;
+        oo += (size_t)w;
+        i = j;
+    }
+    int w;
+    if (endLine > line)
+        w = snprintf(out, n, "Swift's `guard` is an `if` with the opposite test%s: lines %d to %d are `%s`.",
+                     lets ? ", and `let n = Int(s)` is `let (n, ok) = try_parse_int(s);`" : "", line, endLine, o);
+    else
+        w = snprintf(out, n, "Swift's `guard` is an `if` with the opposite test%s: the line is `%s`.",
+                     lets ? ", and `let n = Int(s)` is `let (n, ok) = try_parse_int(s);`" : "", o);
+    return w > 0 && (size_t)w < n;
 }
 
 /* Swift's and Kotlin's `name(_ w: String, from n: Int) -> Int {` (or
@@ -17333,7 +17521,7 @@ static AST *parseStatementInner(AetherParser *p) {
                 /* A `def` at the left margin inside blocks still open: the
                  * `}`s above it are missing, and once it is a `fn` it would be
                  * a nested one (a model tester's round 414). */
-                char hint[720];
+                char hint[1200];
                 const char *useHint = fk->hint;
                 /* Kotlin's `val lines = listOf("a", "b")` and JavaScript's
                  * `var n = 0`: the declaration in Aether's words, not "declare
@@ -17875,7 +18063,25 @@ static AST *parseStatementInner(AetherParser *p) {
                             else if (*q == '}' && --bd == 0) { b1 = q; break; }
                         }
                     }
-                    if (ge && b1) {
+                    /* a test list, or a body on the lines after: those lines whole */
+                    bool multi = false;
+                    if (ge && b0 && *b0 == '{') {
+                        int gl = (int)(ge - g0);
+                        while (gl > 0 && g0[gl - 1] == ' ') gl--;
+                        int dd = 0;
+                        bool comma = false;
+                        for (int i = 0; i < gl; i++) {
+                            if (g0[i] == '(' || g0[i] == '[') dd++;
+                            else if (g0[i] == ')' || g0[i] == ']') dd--;
+                            else if (g0[i] == ',' && dd == 0) comma = true;
+                        }
+                        if ((comma || !b1) &&
+                            aetherSwiftGuardLines(g0, gl, b0, p->current.line, hint, sizeof(hint))) {
+                            useHint = hint;
+                            multi = true;
+                        }
+                    }
+                    if (!multi && ge && b1) {
                         int cl = (int)(ge - g0);
                         while (cl > 0 && g0[cl - 1] == ' ') cl--;
                         const char *bi = b0 + 1;

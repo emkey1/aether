@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-19
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A Swift `guard` with a test list, its body on the lines after it.** `guard parts.count == 4, let qty =
+  Int(parts[2]), let price = Double(parts[3]) else {` with `skipped += 1` and `continue` on their own lines got the
+  general "write the opposite test: `if !(c) { ... }`". Those lines are now told whole: `if length(parts) != 4 {
+  skipped += 1; continue; }`, then a `try_parse_int` and a `try_parse_real` pair and `if !qtyOk || !priceOk { ...
+  }`, the tests kept before the bindings that need them (a model tester's round 831, walked ahead).
+- **`if let best = counts.sorted { ... }.first` over a map.** The value was cut at the closure's `{`, "write `let
+  best = qtys.sorted;`, then `if best != nil`". It is now the map's entries as records, under a name the program
+  has not used (`QtysEntry` where an `Entry` is declared), sorted as the closure asks, and `.first` as `if
+  length(qtysSorted) > 0 { let best: QtysEntry = qtysSorted[0]; ... }`.
+- **`!xs.isEmpty`.** "write `length(orders) == 0`" became `!length(orders) == 0` mended in place; with the `!`,
+  the hint is now `length(orders) > 0` (`swift_guard_lines_fail`, `swift_if_let_sorted_first_fail`,
+  `swift_not_isempty_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-18`.
+
 ## 2026-12-07-18
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
