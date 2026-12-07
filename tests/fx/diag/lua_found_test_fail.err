@@ -1,0 +1,2 @@
+:44: [SYN-001]
+in Aether the line is `if !found || balances[name] < low {`. Its `end`, line 47, becomes `}`.

@@ -1,4 +1,5 @@
 #include "aether/semantic.h"
+#include "aether/lua_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4983,11 +4984,16 @@ static void aetherCheckCallNode(const AST *node,
         else
             snprintf(topFx, sizeof(topFx), "\nhint: put it in an `fx { ... }` block: `fx { %.40s(...); }`", display);
         /* the line's own call (a Go walk, 2026-12-06) */
-        char goLine[600] = "";
+        char goLine[1000] = "";
         if (goPrint) {
             char gh[560];
             if (aetherGoPrintLineHint(aetherGetLastSource(), line, gh, sizeof(gh)))
                 snprintf(goLine, sizeof(goLine), "\nhint: %s", gh);
+        } else {
+            /* Lua's `print(string.format("%s: %d", name, n))` (a model
+             * tester's Lua series, walked ahead of round 759) */
+            const char *lua = aetherLuaLineHint(line);
+            if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
                  goLine[0] ? goLine

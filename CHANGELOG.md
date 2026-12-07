@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-8
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- A program written with Lua's habits stopped at each line with a message about one token ("missing operator or `=`
+  between `local` and `function`?", "expected 'in' in loop range"). When the program is plainly Lua (a line that is
+  only `end`, beside `local`, `then` or `do`), a parse error on a Lua line is told the line as Aether writes it:
+  `for i, line in ipairs(lines) do` is `loop line in lines {`, `if #parts ~= 2 then` is `if length(parts) != 2 {`
+  with its `else` and `end` lines named, `local amount = tonumber(parts[2])` is `let (amount, ok) =
+  try_parse_int(parts[1]);`, and `if amount == nil then` is `if !ok {`. Lua's 1-based indexes are counted from 0,
+  and the other lines that count the same list from 1 are named.
+- A `local` set to `nil` gets a first value of the type it is later given, with a Bool `found` where the program
+  tests it for `nil`; `local names = {}` is a list or a map by its use; a `split` helper built on `string.gmatch` is
+  Aether's `split`, whose empty pieces are told.
+- Lua's `print(string.format(...))` is told its `println` (FX-001), and `table.insert(xs, v)` and `table.sort(xs)`
+  their Aether lines (SCOPE-001 for `table`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-7`.
+
 ## 2026-12-07-7
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

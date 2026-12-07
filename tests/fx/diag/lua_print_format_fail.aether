@@ -1,0 +1,53 @@
+
+fn main() -> Void {
+    let lines: Text[] = [
+        "alice,30",
+        "bob,-12",
+        "alice,-5",
+        "carol,7",
+        "bad line",
+        "dave,x",
+        "bob,3",
+        "eve,0",
+        ",9",
+        "frank,2,extra"
+    ];
+    let balances: Map[Text, Int] = {};
+    let skipped = 0;
+    loop line in lines {
+        let parts = split(line, ",");
+        if length(parts) != 2 {
+            skipped = skipped + 1
+        } else {
+            let (amount, ok) = try_parse_int(parts[1]);
+            if !ok {
+                skipped = skipped + 1
+            } else {
+                if !has(balances, parts[0]) {
+                    balances[parts[1]] = 0
+                }
+                balances[parts[1]] = balances[parts[1]] + amount
+            }
+        }
+    }
+    let names: Text[] = [];
+    loop k in balances {
+        table.insert(names, k)
+    }
+    table.sort(names)
+    loop name in names {
+        print(string.format("%s: %d", name, balances[name]))
+    }
+    let low: Int = 0; let found: Bool = false;
+    let lowName: Text = "";
+    loop name in names {
+        if !found || balances[name] < low {
+            low = balances[name]; found = true;
+            lowName = name
+        }
+    }
+    print(string.format("lowest: %s (%d)", lowName, low))
+    fx { println("skipped ", skipped); }
+}
+
+main()

@@ -1,0 +1,4 @@
+:22: [SYN-001]
+in Aether the line is `let (amount, ok) = try_parse_int(parts[1]);`.
+`ok` is false where Lua's `tonumber` gives `nil`, so `if amount == nil then` is `if !ok {`.
+Aether counts from 0, so Lua's `parts[2]` is `parts[1]`. Lines 26, 27 and 29 count `parts` from 1 too.

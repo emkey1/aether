@@ -1,0 +1,60 @@
+local function split(s, sep)
+    local parts = {}
+    for part in string.gmatch(s, "[^" .. sep .. "]+") do
+        table.insert(parts, part)
+    end
+    return parts
+end
+
+function main()
+    local lines = {
+        "alice,30",
+        "bob,-12",
+        "alice,-5",
+        "carol,7",
+        "bad line",
+        "dave,x",
+        "bob,3",
+        "eve,0",
+        ",9",
+        "frank,2,extra"
+    }
+    local balances = {}
+    local skipped = 0
+    for i, line in ipairs(lines) do
+        local parts = split(line, ",")
+        if #parts ~= 2 then
+            skipped = skipped + 1
+        else
+            local amount = tonumber(parts[2])
+            if amount == nil then
+                skipped = skipped + 1
+            else
+                if balances[parts[1]] == nil then
+                    balances[parts[1]] = 0
+                end
+                balances[parts[1]] = balances[parts[1]] + amount
+            end
+        end
+    end
+    local names = {}
+    for k, v in pairs(balances) do
+        table.insert(names, k)
+    end
+    table.sort(names)
+    for i, name in ipairs(names) do
+        print(string.format("%s: %d", name, balances[name]))
+    end
+    local low = nil
+    local lowName = nil
+    for i, name in ipairs(names) do
+        if low == nil or balances[name] < low then
+            low = balances[name]
+            lowName = name
+        end
+    end
+    print(string.format("lowest: %s (%d)", lowName, low))
+    print("skipped " .. skipped)
+end
+
+main()

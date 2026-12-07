@@ -1,0 +1,2 @@
+:17: [SYN-001]
+hint: this is Lua: in Aether the line is `loop line in lines {`. Its `end`, line 32, becomes `}`.

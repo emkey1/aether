@@ -1,0 +1,2 @@
+:19: [SYN-001]
+hint: this is Lua: in Aether the line is `if length(parts) != 2 {`. Then its `else`, line 21, becomes `} else {`, and its `end`, line 31, `}`.

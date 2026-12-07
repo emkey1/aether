@@ -1,0 +1,2 @@
+:41: [SYN-001]
+hint: this is Lua: Aether has no `nil`, so `low` starts at a value of its type, `let low: Int = 0;`, and since the program tests it for `nil`, a Bool beside it says whether it is set, `let found: Bool = false;`, with `found = true;` where it is set.

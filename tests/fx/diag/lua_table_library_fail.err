@@ -1,0 +1,2 @@
+:35: [SCOPE-001]
+hint: this is Lua's `table` library, which Aether does not have: in Aether, line 35 is `names = names + [k];`, line 37 is `names = sorted(names);`.

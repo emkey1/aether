@@ -156,6 +156,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/experiment.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/types.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/lua_hints.c
 )
 
 add_executable(aether ${AETHER_SOURCES})

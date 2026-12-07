@@ -1,0 +1,4 @@
+:39: [FX-001]
+hint: this is Lua: in Aether the line is `fx { println(name, ": ", balances[name]); }`.
+:49: [FX-001]
+hint: this is Lua: in Aether the line is `fx { println("lowest: ", lowName, " (", low, ")"); }`.

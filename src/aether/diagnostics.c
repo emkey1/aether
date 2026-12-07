@@ -4,6 +4,7 @@
 #include "aether/ast_prepasses.h"
 #include "aether/parser.h"
 #include "aether/semantic.h"
+#include "aether/lua_hints.h"
 #include "backend_ast/builtin.h"
 #include "vm/vm_fx_policy.h"
 
@@ -2004,6 +2005,11 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     /* `strings.Split(line, ":")`: the call in Aether's words (a Go walk,
      * 2026-12-06) */
     if ((hint = aetherGoPackageHint(ident)) != NULL) {
+        return hint;
+    }
+    /* `table.insert(names, k)` (a model tester's Lua series, walked ahead of
+     * round 759) */
+    if ((hint = aetherLuaLibraryHint(ident)) != NULL) {
         return hint;
     }
     /* `if err != nil {` after the tuple became `let (n, ok) = try_...` (a

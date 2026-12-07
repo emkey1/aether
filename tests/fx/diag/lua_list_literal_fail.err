@@ -1,0 +1,2 @@
+:3: [SYN-001]
+hint: this is Lua: a list is written in `[` and `]` in Aether, `let lines: Text[] = [`, and its closing `}`, line 14, becomes `];`.

@@ -37,6 +37,7 @@
 #include "aether/parser.h"
 
 #include "aether/types.h"         /* aetherHintTypeName (W6-06) */
+#include "aether/lua_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -894,6 +895,9 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
+    /* a Lua program's line in Aether's words (lua_hints.c) */
+    const char *lua = aetherLuaLineHint(line);
+    if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
     if (code) {
@@ -14279,6 +14283,8 @@ static bool aetherWordParenBlock(AetherParser *p) {
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
     g_aetherAstErrorSerial++;
+    const char *lua = aetherLuaLineHint(line);
+    if (lua) hint = lua;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
                 line > 0 ? line : 1, code, detail);
