@@ -1,0 +1,3 @@
+let best: Text = "east";
+let total: Real = 6.254;
+cat(paste("best", best, round(total, 2)), "\n")

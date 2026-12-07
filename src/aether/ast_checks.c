@@ -13,6 +13,7 @@
 #include "aether/elixir_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
+#include "aether/r_hints.h"
 
 /* ARR-002: a second index applied to a variable declared with only
  * one `[]`. `let dp: Int[] = []; dp[i][j]` is the DP-table shape
@@ -524,6 +525,16 @@ static void aetherWarnTextTemplate(AetherParser *p, AST *call, const char *surfa
         char whole[340];
         bool told = ok && !exprs && (size_t)snprintf(whole, sizeof(whole), "%s(%s)", fn, args) < sizeof(whole);
         aetherNoteFmtFix(line, s, told ? whole : NULL);
+    }
+    /* a Dart line, `print('$n: ${avg.toStringAsFixed(1)}');`: the line in
+     * Aether's words, as its error tells it (dart_hints.c) */
+    const char *dart = aetherDartLineHintForWarning(line);
+    if (dart) {
+        char dd[3900];
+        snprintf(dd, sizeof(dd), "`%.*s` in a text prints as it is: Aether puts no values inside a text.\nhint: %s",
+                 (int)(t1 - t0) < 40 ? (int)(t1 - t0) : 40, t0, dart);
+        aetherSemanticReportCoded("FMT-001", "format", line, dd, 0);
+        return;
     }
     aetherSemanticReportCoded("FMT-001", "format", line, detail, 0);
 }
@@ -2810,6 +2821,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
     const char *scala = aetherPerlLineHint(line);
     if (!scala) scala = aetherDartLineHint(line);
+    if (!scala) scala = aetherRLineHint(line);
     if (!scala) scala = aetherScalaLineHint(line);
     if (!scala) scala = aetherJuliaLineHint(line);
     if (!scala) scala = aetherElixirLineHint(line);

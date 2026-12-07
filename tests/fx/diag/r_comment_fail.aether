@@ -1,0 +1,3 @@
+# Sales by region
+lines <- c("north,3")
+cat(length(lines), "\n")

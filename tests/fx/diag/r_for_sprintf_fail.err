@@ -1,0 +1,2 @@
+:3: [SYN-001]
+this is R: in Aether lines 3 to 5 are `loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }`.

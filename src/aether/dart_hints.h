@@ -5,4 +5,7 @@
  * otherwise (dart_hints.c). */
 const char *aetherDartLineHint(int line);
 
+/* The same for a warning on the line, which leaves the line's error its hint. */
+const char *aetherDartLineHintForWarning(int line);
+
 #endif

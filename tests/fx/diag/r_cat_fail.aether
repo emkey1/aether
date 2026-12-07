@@ -1,0 +1,4 @@
+let best: Text = "north";
+let skipped: Int = 2;
+cat("best:", best, "\n")
+cat(paste0("skipped ", skipped), "\n")

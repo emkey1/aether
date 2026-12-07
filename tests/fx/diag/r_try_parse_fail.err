@@ -1,0 +1,2 @@
+:3: [SYN-001]
+this is R: in Aether the line is `let (qty, qtyOk) = try_parse_int(trim(parts[1]));`.

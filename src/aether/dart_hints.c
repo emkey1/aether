@@ -1804,3 +1804,14 @@ const char *aetherDartLineHint(int line) {
     }
     return h;
 }
+
+/* The line's hint for a warning on it, FMT-001's on `print('$n: ${avg.toStringAsFixed(1)}');`
+ * (a model tester's round 897: it told `print(n, ..., ", avg ${avg.toStringAsFixed(1)}")`, the
+ * Dart call left inside the text and the line outside `fx`). The line's error, if any, is told the
+ * same words. */
+const char *aetherDartLineHintForWarning(int line) {
+    hintLinesReset();
+    const char *h = dtHint(line);
+    g_src = NULL;
+    return h;
+}

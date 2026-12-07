@@ -1,0 +1,2 @@
+:1: [SYN-001]
+this is R: in Aether lines 1 to 2 are `let lines: Text[] = ["north,apple,3,1.25", "south,pear,2,0.80", "east,fig,4,2.00"];`.

@@ -1,0 +1,5 @@
+:3: [SCOPE-001]
+this is R: in Aether the line is `fx { println("best: ", best); }`.
+:4: [SCOPE-001]
+this is R: in Aether the line is `fx { println("skipped ", skipped); }`.
+!paste0' not in scope

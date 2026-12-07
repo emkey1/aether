@@ -43,6 +43,7 @@
 #include "aether/elixir_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
+#include "aether/r_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -907,6 +908,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
      * other's; Dart's marks pass for no other's either */
     const char *lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
+    if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -14569,6 +14571,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     g_aetherAstErrorSerial++;
     const char *lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
+    if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);

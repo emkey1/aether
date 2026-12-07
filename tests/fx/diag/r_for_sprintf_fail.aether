@@ -1,0 +1,5 @@
+let totals: Map[Text, Real] = {"north": 3.75, "south": 1.6};
+let counts: Map[Text, Int] = {"north": 1, "south": 2};
+for (r in sort(names(totals))) {
+  cat(sprintf("%s: %.2f from %d sales\n", r, totals[[r]], counts[[r]]))
+}

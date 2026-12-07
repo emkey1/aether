@@ -1,0 +1,10 @@
+let lines: Text[] = ["north,3,1.25", "south,2,0.80"];
+totals <- list()
+for (line in lines) {
+  parts <- strsplit(line, ",")[[1]]
+  region <- parts[1]
+  qty <- suppressWarnings(as.integer(parts[2]))
+  price <- suppressWarnings(as.numeric(parts[3]))
+  if (is.null(totals[[region]])) totals[[region]] <- 0
+  totals[[region]] <- totals[[region]] + qty * price
+}

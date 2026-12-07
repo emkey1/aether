@@ -7,6 +7,7 @@
 #include "aether/lua_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/r_hints.h"
 #include "backend_ast/builtin.h"
 #include "vm/vm_fx_policy.h"
 
@@ -2116,6 +2117,8 @@ const char *aetherReaUnknownIdentifierHint(const char *ident) {
         aetherSemanticReportCoded("SCOPE-001", "scope", line, detail, 1);
         return "";
     }
+    /* an R program's `cat(...)`, told its line (r_hints.c) */
+    if (ident && aetherRNotInScope(ident)) return "";
     const char *ex = ident ? elixirModuleScopeHint(ident) : NULL;
     if (ex) return ex;
     return aetherUnknownIdentifierHint(ident);

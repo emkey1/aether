@@ -5,6 +5,7 @@
 #include "aether/elixir_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
+#include "aether/r_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4568,7 +4569,9 @@ const char *aetherBuiltinDocumentedReturnType(const char *name) {
  * (`clamp(141)` with `clampScore` exported), the arity was never the point:
  * the hint names that function. */
 static void aetherReportBuiltinArityError(const char *display, int line, const char *detail) {
-    const char *near = aetherNearFunctionHint(display, 1);
+    /* an R line's `round(x, 2)`: the line in Aether's words (r_hints.c) */
+    const char *near = aetherRLineHint(line);
+    if (!near) near = aetherNearFunctionHint(display, 1);
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
         if (strstr(detail, "but 1 was"))
@@ -5043,6 +5046,7 @@ static void aetherCheckCallNode(const AST *node,
              * tester's Lua series, walked ahead of round 759) */
             const char *lua = aetherPerlLineHint(line);
             if (!lua) lua = aetherDartLineHint(line);
+            if (!lua) lua = aetherRLineHint(line);
             if (!lua) lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);

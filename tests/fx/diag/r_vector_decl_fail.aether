@@ -1,0 +1,5 @@
+lines <- c("north,apple,3,1.25", "south,pear,2,0.80",
+           "east,fig,4,2.00")
+for (line in lines) {
+  cat(line, "\n")
+}

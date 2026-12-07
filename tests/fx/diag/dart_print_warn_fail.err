@@ -1,0 +1,5 @@
+:5: warning: [FMT-001]
+hint: this is Dart: in Aether the line is `fx { println(n, ": ", length(xs), " readings, avg ", format_float(avg, 1)); }`.
+:6: [SYN-001]
+this is Dart: in Aether the line is `let widest: Text = "";`.
+!its own argument

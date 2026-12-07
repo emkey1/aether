@@ -1,0 +1,7 @@
+let parts: Text[] = ["north", " 3", "x"];
+let skipped: Int = 0;
+qty <- suppressWarnings(as.integer(trimws(parts[2])))
+if (is.na(qty)) {
+  skipped <- skipped + 1
+}
+cat("qty", qty, "skipped", skipped, "\n")

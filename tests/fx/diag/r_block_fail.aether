@@ -1,0 +1,11 @@
+let lines: Text[] = ["north,3", "south,x"];
+let skipped: Int = 0;
+loop line in lines {
+  let parts: Text[] = split(line, ",");
+  let (qty, qtyOk) = try_parse_int(parts[1]);
+  if (is.na(qty)) {
+    skipped <- skipped + 1
+    next
+  }
+}
+cat("skipped", skipped, "\n")

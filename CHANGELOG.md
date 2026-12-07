@@ -15,6 +15,37 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-27
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **R's lines told in Aether's words.** Walked ahead of a model tester's R series, an R program was told "this
+  expression has no effect" at `lines <- c(...)`, `totals <- list()` and every other `x <- e`, that a loop header
+  has no parentheses at `for (line in lines) {`, and nothing at all at `cat("best:", best, "\n")`, one line at a
+  time and in no R word. `r_hints.c` joins the Perl, Dart, Lua, Scala, Julia and Elixir files: when a program is
+  plainly R (an `x <- e` line, `c(...)`, `m[[k]]`, `cat`, `strsplit`, `trimws`, `as.integer` or `is.na`,
+  `which.max`, `TRUE` or `library`, and no Haskell `::` or `do`), an error on an R line is told that line as Aether
+  writes it, and the first hint ends with the count of the other R lines and the Aether form of each R form they
+  use. A name's first `<-` is a `let` with the type read from all its uses (`totals <- list()` is `let totals:
+  Map[Text, Real] = {};` when a later line adds `qty * price` to it, `counts <- list()` grown by `c(counts[[r]],
+  qty)` is `Map[Text, Int[]]`); a later one is `x = e;` or `x += e;`. It covers `c(...)` lists, a vector over
+  several lines told whole, `for (x in xs)`, `seq_along` and `1:n`, `next`, one-line `if (c) s` and a short block
+  told with its header, `strsplit(s, ",")[[1]]`, `trimws`, R's indexes from 1 (`parts[3]` is `parts[2]`),
+  `suppressWarnings(as.integer(s))` tested with `is.na` as `try_parse_int` and `!qtyOk`, `is.null(m[[k]])` and
+  `%in% names(m)` as `has`, `names`, `unlist`, `sort`, `max`, `mean`, `round(x, 2)`,
+  `names(which.max(unlist(m)))` as a loop over `keys(m)`, `cat`, `print`, `sprintf`, `paste0` and `paste` as an
+  `fx` block's `println` with `format_float` (cat's space before a closing `"\n"` dropped), `#` comments and
+  `library(...)`. The engine's "identifier 'cat' not in scope." on an R line, and BUILT-002 on its `round(x, 2)`,
+  are told the line too, and a second unknown name on a line already told says nothing more. Two walk-ahead programs
+  reach a run that prints what was asked, 19 and 25 steps, every step told the line it needs (`r_vector_decl_fail`,
+  `r_list_map_fail`, `r_try_parse_fail`, `r_block_fail`, `r_cat_fail`, `r_which_max_fail`, `r_for_sprintf_fail`,
+  `r_comment_fail`, `r_round_fail`).
+- **A Dart `print` line's FMT-001 warning** told `print(n, ": ", ..., ", avg ${avg.toStringAsFixed(1)}")`,
+  the Dart call left inside the text and the line outside `fx` (the tester's round 897). It is now told the line as
+  the line's own error tells it, `fx { println(..., format_float(avg, 1)); }` (`dart_print_warn_fail`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-26`.
+
 ## 2026-12-07-26
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

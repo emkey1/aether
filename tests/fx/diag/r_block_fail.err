@@ -1,0 +1,2 @@
+:7: [SYN-001]
+this is R: in Aether lines 6 to 9 are `if !qtyOk { skipped += 1; continue; }`.

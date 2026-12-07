@@ -9585,6 +9585,82 @@ On the same build. Line 8 became the hint's line, word for word. **The pasted an
 
 On the same build. Line 9 became `loop line in lines {`, as told. **The pasted answer is the build's**: SYN-001 on line 10, `final parts = line.split(',');`, told `let parts: Text[] = line.split(",");`, still Dart on its right side.
 
+## The same tester's eight hundred and eighty-seventh round — 2026-12-07
+
+On the dev build 2026-12-07-26 (0e1914d), switched to before the round, the model was shown the Dart hint for line 10: "this is Dart: in Aether the line is `let parts: Text[] = split(line, ",");`", with the note on the 20 other Dart lines. Line 10 became the hint's line, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `if (parts.length != 2) { skipped++; continue; }`, told `if length(parts) != 2 { skipped += 1; continue; }`, with the note on the 19 other Dart lines.
+
+## The same tester's eight hundred and eighty-eighth round — 2026-12-07
+
+On the same build. Line 11 became the hint's `if length(parts) != 2 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `final t = double.tryParse(parts[1].trim());`, told `let (t, tOk) = try_parse_real(trim(parts[1]));`, with the note on the 18 other Dart lines.
+
+## The same tester's eight hundred and eighty-ninth round — 2026-12-07
+
+On the same build. Line 12 became the hint's `let (t, tOk) = try_parse_real(trim(parts[1]));`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `if (t == null) { skipped++; continue; }`, told `if !tOk { skipped += 1; continue; }`, with the note on the 17 other Dart lines.
+
+## The same tester's eight hundred and ninetieth round — 2026-12-07
+
+On the same build. Line 13 became the hint's `if !tOk { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 14, `temps.putIfAbsent(parts[0].trim(), () => []).add(t);`, told `temps[trim(parts[0])] = get(temps, trim(parts[0]), []) + [t];`, with the note on the 16 other Dart lines.
+
+## The same tester's eight hundred and ninety-first round — 2026-12-07
+
+On the same build. Line 14 became the hint's `temps[trim(parts[0])] = get(temps, trim(parts[0]), []) + [t];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `final names = temps.keys.toList()..sort();`, told `let names: Text[] = sorted(keys(temps));`, with the note on the 15 other Dart lines.
+
+## The same tester's eight hundred and ninety-second round — 2026-12-07
+
+On the same build. Line 16 became the hint's `let names: Text[] = sorted(keys(temps));`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `for (final n in names) {`, told `loop n in names {`, with the note on the 14 other Dart lines.
+
+## The same tester's eight hundred and ninety-third round — 2026-12-07
+
+On the same build. Line 17 became the hint's `loop n in names {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `final xs = temps[n]!;`, told `let xs: Real[] = temps[n];`, with the note on the 13 other Dart lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's eight hundred and ninety-fourth round — 2026-12-07
+
+On the same build. Line 18 became the hint's `let xs: Real[] = temps[n];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 19, `final lo = xs.reduce(min);`, told `let lo: Real = min_of(xs);`, with the note on the 12 other Dart lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's eight hundred and ninety-fifth round — 2026-12-07
+
+On the same build. Line 19 became the hint's `let lo: Real = min_of(xs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 20, `final hi = xs.reduce(max);`, told `let hi: Real = max_of(xs);`, with the note on the 11 other Dart lines.
+
+## The same tester's eight hundred and ninety-sixth round — 2026-12-07
+
+On the same build. Line 20 became the hint's `let hi: Real = max_of(xs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 21, `final avg = xs.reduce((a, b) => a + b) / xs.length;`, told `let avg: Real = sum(xs) / length(xs);`, with the note on the 10 other Dart lines.
+
+## The same tester's eight hundred and ninety-seventh round — 2026-12-07
+
+On the same build. Line 21 became the hint's `let avg: Real = sum(xs) / length(xs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, `String widest = '';`, told `let widest: Text = "";`, with the note on the 9 other Dart lines (FMT-001's warning on line 22 comes before it). FMT-001's warning there tells "pass each value as its own argument: `print(n, ": ", length(xs), " readings, low ", lo, ", high ", hi, ", avg ${avg.toStringAsFixed(1)}")`": the Dart call stays inside the text and the line stays outside `fx`. It is a warning, and the line's own error, when the build reaches it, is told `fx { println(...); }` whole (the `dart_print_fail` fixture), so the walk is not misled. **Shipped in `2026-12-07-27`**: the warning tells the line as its error does (`dart_print_warn_fail`).
+
+## The same tester's eight hundred and ninety-eighth round — 2026-12-07
+
+On the same build. Line 24 became the hint's `let widest: Text = "";`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `double range = -1;`, told `let range: Real = -1.0;`, with the note on the 8 other Dart lines (FMT-001's warning on line 22 comes before it).
+
+## The same tester's eight hundred and ninety-ninth round — 2026-12-07
+
+On the same build. Line 25 became the hint's `let range: Real = -1.0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 26, `for (final n in names) {`, told `loop n in names {`, with the note on the 7 other Dart lines (FMT-001's warning on line 22 comes before it).
+
+## The same tester's nine hundredth round — 2026-12-07
+
+The first round sent with the full run record, as the owner asked from about round 900: the reply now ends with the server's record of each run in the turn, the program run, what it returned and a check line, below the model's own text. On the same build. Line 26 became the hint's `loop n in names {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `final xs = temps[n]!;`, told `let xs: Real[] = temps[n];`, with the note on the 6 other Dart lines (FMT-001's warning on line 22 comes before it).
+
+## The same tester's nine hundred and first round — 2026-12-07
+
+On the same build. Line 27 became the hint's `let xs: Real[] = temps[n];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `final r = xs.reduce(max) - xs.reduce(min);`, told `let r: Real = max_of(xs) - min_of(xs);`, with the note on the 5 other Dart lines (FMT-001's warning on line 22 comes before it).
+
+## The same tester's nine hundred and second round — 2026-12-07
+
+On the same build. Line 28 became the hint's `let r: Real = max_of(xs) - min_of(xs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 29, `if (r > range || (r == range && (widest.isEmpty || n.compareTo(widest) < 0))) {`, told whole, "lines 29 to 32 are `if r > range || (r == range && (widest == "" || n < widest)) { widest = n; range = r; }`", with the note on the 4 other Dart lines (FMT-001's warning on line 22 comes before it).
+
+## The same tester's nine hundred and third round — 2026-12-07
+
+On the same build. Lines 29 to 32 became the hint's one line, `if r > range || (r == range && (widest == "" || n < widest)) { widest = n; range = r; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 31, `if (widest.isNotEmpty) {`, told whole, "lines 31 to 33 are `if widest != "" { fx { println("widest range: ", widest, " ", format_float(range, 1)); } }`" (FMT-001's warning on line 22 comes before it).
+
+## The same tester's nine hundred and fourth round — 2026-12-07
+
+On the same build. Lines 31 to 33 became the hint's one line, `if widest != "" { fx { println("widest range: ", widest, " ", format_float(range, 1)); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 22, `print('$n: ${xs.length} readings, low $lo, high $hi, avg ${avg.toStringAsFixed(1)}');`, told `fx { println(n, ": ", length(xs), " readings, low ", lo, ", high ", hi, ", avg ", format_float(avg, 1)); }` (FMT-001's warning on line 22 comes before it) (FMT-001's warning on line 32 comes before it).
+
+## The same tester's nine hundred and fifth round — 2026-12-07
+
+On the same build. Line 22 became the hint's `fx { println(n, ": ", length(xs), " readings, low ", lo, ", high ", hi, ", avg ", format_float(avg, 1)); }`, and line 32 the hint the same answer gave it, `fx { println("skipped ", skipped); }`, both word for word, and nothing else changed. **The pasted answer is the build's, and the output is the task's**: `alesund: 2 readings, low -1.0, high 9.0, avg 4.0`, `bergen: 2 readings, low 2.0, high 2.0, avg 2.0`, `bogstø: 2 readings, low 12.0, high 12.0, avg 12.0`, `maloy: 2 readings, low 8.25, high 8.25, avg 8.2`, `oslo: 2 readings, low -3.5, high 1.5, avg -1.0`, `tiril: 2 readings, low -7.0, high 3.5, avg -1.8`, `widest range: tiril 10.5`, `skipped 3`; maloy's `8.2` is `format_float`'s round half to even, where Dart's `toStringAsFixed(1)` gives `8.3` (round 877's note). Both lines' FMT-001 warnings came first in round 904's answer with the old words (for line 22, the Dart call left inside the text); the model took the errors' lines. **The Dart series ends here**: 29 rounds from round 877's first try to a right answer, every round from 889 to 905 a told line taken word for word. Its findings shipped in `2026-12-07-25` (Dart's imports), `-26` (Dart's lines told in Aether's words) and `-27` (the FMT-001 warning on a Dart `print` line).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
