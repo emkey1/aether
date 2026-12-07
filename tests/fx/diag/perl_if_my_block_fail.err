@@ -1,0 +1,2 @@
+:40: [SYN-001]
+in Aether lines 40 to 43 are `if length(subs) > 0 { let best: Text = subs[0]; fx { println("most scores: ", best, " ", subjMap[best]); } }`

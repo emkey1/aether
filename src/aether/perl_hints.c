@@ -2076,6 +2076,15 @@ static int joinBlock(PlBuf *o, int line) {
         if (!lineCode(g_src, l, &x, &y)) return 0;
         if (x >= y) continue;
         if (y[-1] != ';' && !startsWord(x, y, "next") && !startsWord(x, y, "last")) return 0;
+        /* `my $best = $subs[0];` in the body, when its type is plain
+         * (round 869) */
+        if (isMy(x, y)) {
+            bool typed;
+            char pre[700];
+            if (bb.u) bput(&bb, " ");
+            if (!xlMy(&bb, x, y - 1, &typed, pre, sizeof(pre)) || !typed || pre[0]) return 0;
+            continue;
+        }
         size_t before = bb.u;
         if (bb.u) bput(&bb, " ");
         size_t at = bb.u;

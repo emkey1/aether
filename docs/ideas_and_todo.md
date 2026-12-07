@@ -9509,6 +9509,42 @@ On the same build. Line 28 became the hint's `loop n in cnt {`, word for word, a
 
 On the same build. Line 29 became the hint's `avg[n] = sum[n] / cnt[n];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `foreach my $n (sort { $avg{$b} <=> $avg{$a} || $a cmp $b } keys %avg) {`, told as records: `type Entry { key: Text; value: Real; }` at the top level, `let avgEntries: Entry[] = [];` filled with `loop k in avg { ... }`, then `loop e in sorted_by_desc(sorted_by(avgEntries, "key"), "value") { let n: Text = e.key;`. Round 868 waits for `2026-12-07-24`, which tells that loop's body with it.
 
+## The same tester's eight hundred and sixty-eighth round — 2026-12-07
+
+On the dev build 2026-12-07-24 (c863966), switched to before the round, the model was shown the sorted loop told whole. It took all of it, word for word: `type Entry { key: Text; value: Real; }` at the top level, `let avgEntries: Entry[] = [];` and its filling loop, and lines 31 to 33 as the one line `loop e in sorted_by_desc(sorted_by(avgEntries, "key"), "value") { let n: Text = e.key; fx { println(n, ": ", format_float(avg[n], 1)); } }`. Three lines in one round, where -23 would have taken three. **The pasted answer is the build's**: SYN-001 on line 36, `my @subs = sort { $subj{$b} <=> $subj{$a} || $a cmp $b } keys %subj;`, told as records again, `type SubjEntry` and a `subs` list filled from the sorted entries.
+
+## The same tester's eight hundred and sixty-ninth round — 2026-12-07
+
+On the same build. The model took the whole of the hint again, word for word: `type SubjEntry { key: Text; value: Int; }` at the top level, `let subjEntries: SubjEntry[] = [];` and its loop, and `let subs: Text[] = []; loop e in sorted_by_desc(sorted_by(subjEntries, "key"), "value") { subs = subs + [e.key]; }`. **The pasted answer is the build's**: SYN-001 on line 40, `if (scalar(@subs) > 0) {`, told `if length(subs) > 0 {` alone. **Finding (small):** the block was not told whole because its first line, `my $best = $subs[0];`, is a declaration, which `-23`'s join did not take. **Fixed for the next build**: a `my` with a plain type joins too, "in Aether lines 40 to 43 are `if length(subs) > 0 { let best: Text = subs[0]; fx { println("most scores: ", best, " ", subjMap[best]); } }`" (`perl_if_my_block_fail`).
+
+## The same tester's eight hundred and seventieth round — 2026-12-07
+
+On the same build. Line 40 became the hint's `if length(subs) > 0 {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 41, `my $best = $subs[0];`, told `let best: Text = subs[0];`.
+
+## The same tester's eight hundred and seventy-first round — 2026-12-07
+
+On the same build. Line 41 became the hint's `let best: Text = subs[0];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 42, `print "most scores: $best $subj{$best}\n";`, told `fx { println("most scores: ", best, " ", subjMap[best]); }`.
+
+## The same tester's eight hundred and seventy-second round — 2026-12-07
+
+On the same build. Line 42 became the hint's `fx { println("most scores: ", best, " ", subjMap[best]); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 44, `unless (exists $h{nothing}) {`, told whole with its body, "lines 44 to 46 are `if !(has(h, "nothing")) { fx { println("no such key"); } }`".
+
+## The same tester's eight hundred and seventy-third round — 2026-12-07
+
+On the same build. Lines 44 to 46 became the hint's one line, `if !(has(h, "nothing")) { fx { println("no such key"); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `print "skipped $skipped\n";`, told `fx { println("skipped ", skipped); }`, with no note: the last Perl line but the two pragmas.
+
+## The same tester's eight hundred and seventy-fourth round — 2026-12-07
+
+On the same build. Line 45 became the hint's `fx { println("skipped ", skipped); }`, word for word, and nothing else changed. The program now parses whole. **The pasted answer is the build's**: the two IMP-001 warnings on `use strict;` and `use warnings;`, to leave out, and SCOPE-001 on line 44 for the model's own `h`, never declared, told with `-23`'s hint, "nothing in this program declares `h`: a map is declared with its type before its first use, `let h: Map[Text, Int] = {};`".
+
+## The same tester's eight hundred and seventy-fifth round — 2026-12-07
+
+On the same build. The two pragma lines went, as IMP-001 said, and `let h: Map[Text, Int] = {};` came on the line before the test, as the SCOPE-001 hint wrote it. **The program runs**, and the pasted answer is the build's: `ana: 89.0`, `bob: 88.0`, `cy: 83.0`, `dee: 50.0`, `most scores: art 3` (art, math and sci tie at 3), `no such key`, `skipped 2`. The averages and the subject are the task's; the count is not, by the model's own logic: `if !(length(f) == 3) { continue; }`, from `next unless @f == 3;`, skips "bob" and " eve art 62 " without counting them (the task counts 4), and `no such key` is a line the task does not ask for. Twenty-six rounds from round 850's first try to a run, on four builds (`-21` to `-24`); the hints of `-22`, `-23` and `-24` told every Perl line in Aether's words.
+
+## The same tester's eight hundred and seventy-sixth round — 2026-12-07
+
+On the same build, the model was told the two lines that were not the task's. Line 12 became `if !(length(f) == 3) { skipped += 1; continue; }` and the `h` test went. The pasted answer is the build's, and the output is the task's: `ana: 89.0`, `bob: 88.0`, `cy: 83.0`, `dee: 50.0`, `most scores: art 3`, `skipped 4`. With five lines added ("fay math 89", a blank, "gus art 0", "hal art -5" and "eve art 62"), ana and fay tie at 89.0 and print in name order, art counts 5, and it counts 6 skipped. **The Perl series ends here**, running and right: 27 rounds from round 850's first try. Its findings shipped in `2026-12-07-22` to `-25`: Perl's lines told in Aether's words, a short block or loop told whole, and a map that nothing declares told so.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

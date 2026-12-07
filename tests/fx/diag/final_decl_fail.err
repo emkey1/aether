@@ -1,0 +1,3 @@
+:3: [SYN-001]
+'final' is not Aether syntax.
+hint: a variable is `let total: Int = 0;`

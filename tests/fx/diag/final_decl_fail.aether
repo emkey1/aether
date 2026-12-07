@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let line: Text = "a,b";
+    final total = 0;
+    fx { println(line, total); }
+}
+
+main();

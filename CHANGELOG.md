@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-25
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **A Perl block with a declaration in it.** `-23`'s whole-block hint stopped at a `my` in the body, so `if
+  (scalar(@subs) > 0) {` over `my $best = $subs[0];` and a `print` was told its first line alone. A `my` with a plain
+  type now joins: "in Aether lines 40 to 43 are `if length(subs) > 0 { let best: Text = subs[0]; fx {
+  println("most scores: ", best, " ", subjMap[best]); } }`" (a model tester's round 869; `perl_if_my_block_fail`).
+- **Dart's imports.** `import 'dart:io';` was told "imports are written `use "module_name";`", which leads to a module
+  that is not there; `dart:` and `package:` imports are now another language's library, to leave out
+  (`dart_import_fail`).
+- **`final name = value;`** (Dart, Java) drew "missing operator or `=` between `final` and `name`?"; it is now told
+  as a `let` with the value's type where it can be read, `let total: Int = 0;` (`final_decl_fail`). Java's typed
+  `final int N = 3;` keeps its `const` message, and a variable named `final` still compiles (`final_name_pass`).
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-24`.
+
 ## 2026-12-07-24
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

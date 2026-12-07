@@ -14065,6 +14065,10 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
     static const AetherForeignKeyword table[] = {
         { "return",    "Aether returns with `ret`: write `ret value;`, or bare `ret;` in a Void function.", true },
         { "var",       "declare bindings with `let name: Type = value;` -- a `let` is already mutable.", true },
+        /* Dart's and Java's `final parts = line.split(',');` drew "missing
+         * operator or `=` between `final` and `parts`?" (checked ahead of a
+         * model tester's Dart series) */
+        { "final",     "declare bindings with `let name: Type = value;`.", false },
         { "def",       "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "func",      "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
         { "function",  "declare functions with `fn name(arg: Type) -> ReturnType { ... }`.", true },
@@ -14122,7 +14126,18 @@ static const AetherForeignKeyword *aetherForeignStatementKeyword(const ReaToken 
     };
     if (!t || t->type != REA_TOKEN_IDENTIFIER) return NULL;
     for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
-        if (tokTextIs(t, table[i].word)) return &table[i];
+        if (!tokTextIs(t, table[i].word)) continue;
+        /* `final` only as Dart's `final name = ...`: Java's `final int N =
+         * 3;` has its own `const` message */
+        if (strcmp(table[i].word, "final") == 0) {
+            const char *c = t->start + t->length;
+            while (*c == ' ' || *c == '\t') c++;
+            if (!isalpha((unsigned char)*c) && *c != '_') return NULL;
+            while (isalnum((unsigned char)*c) || *c == '_') c++;
+            while (*c == ' ' || *c == '\t') c++;
+            if (*c != '=' || c[1] == '=') return NULL;
+        }
+        return &table[i];
     }
     return NULL;
 }
@@ -15195,6 +15210,9 @@ static bool aetherIsForeignStdLib(const char *lib) {
         /* Perl's pragmas and core modules, for `use strict;` and `use
          * List::Util qw(sum);` (a model tester's Perl series, round 850) */
         "strict", "warnings", "utf8", "feature", "constant", "POSIX", "Data::", "Scalar::", "List::", "Getopt::",
+        /* Dart's `import 'dart:io';` and `import 'package:collection/...';`
+         * (checked ahead of a model tester's Dart series) */
+        "dart:", "package:",
     };
     for (size_t k = 0; lib && lib[0] && k < sizeof(kStdLibs) / sizeof(kStdLibs[0]); k++) {
         size_t kl = strlen(kStdLibs[k]);
@@ -17575,7 +17593,8 @@ static AST *parseStatementInner(AetherParser *p) {
                  * `var n = 0`: the declaration in Aether's words, not "declare
                  * bindings with `let name: Type = value;`" (a walk-ahead of a
                  * model tester's Kotlin habits). */
-                if ((strcmp(fk->word, "val") == 0 || strcmp(fk->word, "var") == 0) && p->current.start &&
+                if ((strcmp(fk->word, "val") == 0 || strcmp(fk->word, "var") == 0 || strcmp(fk->word, "final") == 0) &&
+                    p->current.start &&
                     aetherKotlinDeclHint(p, p->current.start + p->current.length, hint, sizeof(hint)))
                     useHint = hint;
                 /* Kotlin's `repeat(3) { ... }` (a walk-ahead of a model
@@ -18193,7 +18212,7 @@ static AST *parseStatementInner(AetherParser *p) {
                     if (next.start && next.length > 0 && next.length < 40) {
                         const char *s = next.start;
                         int len = (int)next.length;
-                        if (len >= 2 && (s[0] == '"' || s[0] == '<')) { s++; len -= 2; }
+                        if (len >= 2 && (s[0] == '"' || s[0] == '<' || s[0] == '\'')) { s++; len -= 2; }
                         if (len > 0) snprintf(lib, sizeof(lib), "%.*s", len, s);
                     }
                     if (aetherIsForeignStdLib(lib)) {

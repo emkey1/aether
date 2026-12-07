@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let final: Int = 2;
+    final = final + 1;
+    fx { println(final); }
+}
+
+main();
