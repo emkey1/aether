@@ -1,0 +1,3 @@
+:4: [SYN-001]
+hint: this is Lua: in Aether the line is `let total = 0;`. 3 more lines, 5 to 8, are still Lua, and the build tells them one at a time: in Aether, `then` and `do` are `{`, and `end` is `}`; `~=` is `!=`; `print(a .. b)` is `fx { println(a, b); }`, and `..` elsewhere is `+`.
+!indexes count from 0

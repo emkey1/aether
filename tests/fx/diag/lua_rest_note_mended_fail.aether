@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let parts: Text[] = split("a,1", ",");
+    let n = length(parts[1]);
+    local total = 0
+    if n ~= 2 then
+        total = total + 1
+    end
+    print("total " .. total)
+}

@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let parts: Text[] = split("a,1", ",");
+    let totals: Map[Text, Int] = {};
+    if length(parts) ~= 2 then
+        totals[parts[1]] = 0
+    end
+}

@@ -790,15 +790,25 @@ static unsigned luaFormsOf(const char *a, const char *b, char *idx, size_t idxN)
 static void restNote(const char *src, int skipFrom, int skipTo, char *note, size_t n) {
     unsigned forms = 0;
     int count = 0, first = 0, last = 0;
+    /* lines whose only Lua is a 1-based index: they compile as they are,
+     * and no error will stop on them (round 767's `balances[parts[1]] = 0`) */
+    int silent[4], nSilent = 0, nSilentAll = 0;
     char idx[140] = "";
     const char *ls = src;
     for (int l = 1; ls && *ls; l++) {
         const char *le = lineEnd(ls), *a = ls, *b = le;
+        /* a line already Aether's ends with `;`, `{` or `}` (looked at
+         * before trim, which drops a `;`) */
+        const char *y = le;
+        while (y > ls && (y[-1] == ' ' || y[-1] == '\t' || y[-1] == '\r')) y--;
+        bool mended = y > ls && (y[-1] == ';' || y[-1] == '{' || y[-1] == '}');
         trim(&a, &b);
-        /* a line already Aether's ends with `;`, `{` or `}` */
-        bool mended = a < b && (b[-1] == ';' || b[-1] == '{' || b[-1] == '}');
         if ((l < skipFrom || l > skipTo) && a < b && !mended) {
             unsigned f = luaFormsOf(a, b, idx, sizeof(idx));
+            if (f == LR_INDEX) {
+                if (nSilent < 4) silent[nSilent++] = l;
+                nSilentAll++;
+            }
             if (f) {
                 forms |= f;
                 count++;
@@ -808,7 +818,31 @@ static void restNote(const char *src, int skipFrom, int skipTo, char *note, size
         }
         ls = *le ? le + 1 : NULL;
     }
-    if (count < 3) return;
+    /* "; lines 26 and 28 compile as they are, so no error stops on them" */
+    char where[120] = "";
+    if (nSilent) {
+        size_t wu = (size_t)snprintf(where, sizeof(where), "; %s ", nSilentAll > 1 ? "lines" : "line");
+        for (int i = 0; i < nSilent; i++)
+            wu += (size_t)snprintf(where + wu, sizeof(where) > wu ? sizeof(where) - wu : 0, "%s%d",
+                                   i == 0 ? "" : (i == nSilent - 1 && nSilentAll == nSilent) ? " and " : ", ", silent[i]);
+        if (nSilentAll > nSilent && wu < sizeof(where))
+            wu += (size_t)snprintf(where + wu, sizeof(where) - wu, " and %d more", nSilentAll - nSilent);
+        if (wu < sizeof(where))
+            snprintf(where + wu, sizeof(where) - wu, " compile%s as %s, so no error stops on %s",
+                     nSilentAll > 1 ? "" : "s", nSilentAll > 1 ? "they are" : "it is", nSilentAll > 1 ? "them" : "it");
+    }
+    char idxClause[280];
+    snprintf(idxClause, sizeof(idxClause), "%s%s", idx, where);
+    bool idxTold = strstr(note, "so Lua's `") != NULL;
+    if (count < 3) {
+        /* too few for the whole note, but the silent lines still need naming */
+        if (nSilent && !idxTold) {
+            size_t nl = strlen(note);
+            if (nl < n)
+                snprintf(note + nl, n - nl, " In Aether %s.", idxClause);
+        }
+        return;
+    }
     char blk[160] = "";
     if (forms & LR_BLOCK)
         snprintf(blk, sizeof(blk), "`then` and `do` are `{`%s%s, and `end` is `}`",
@@ -816,7 +850,8 @@ static void restNote(const char *src, int skipFrom, int skipTo, char *note, size
                  forms & LR_ELSEIF ? ", `elseif c then` is `} else if c {`" : "");
     const char *items[16];
     int ni = 0;
-    if (forms & LR_INDEX) items[ni++] = idx;
+    /* the line's own note may have told it already */
+    if ((forms & LR_INDEX) && !idxTold) items[ni++] = idxClause;
     if (forms & LR_LOCAL) items[ni++] = "`local x = v` is `let x = v;`";
     if (forms & LR_FUNC) items[ni++] = "`function f(a)` is `fn f(a: Type) -> Type {`";
     if (forms & LR_BLOCK) items[ni++] = blk;

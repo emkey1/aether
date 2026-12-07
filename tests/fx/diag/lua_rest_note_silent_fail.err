@@ -1,0 +1,3 @@
+:4: [SYN-001]
+hint: this is Lua: in Aether the line is `if length(parts) != 2 {`. Its `end`, line 6, becomes `}`. In Aether indexes count from 0, so Lua's `parts[1]` is `parts[0]`; line 5 compiles as it is, so no error stops on it.
+!more lines

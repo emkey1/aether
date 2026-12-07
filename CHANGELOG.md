@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-10
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+- The Lua hint's note on the other Lua lines (2026-12-07-9) counted a line already Aether's when it ended in `;`,
+  and could take its example of a 1-based index from it: `let (amount, ok) = try_parse_int(parts[1]);`, counted from
+  0 already, gave "Lua's `parts[1]` is `parts[0]`". A line ending in `;`, `{` or `}` is no longer counted, and the
+  note leaves out its index clause when the line's own hint has told it.
+- A line whose only Lua is a 1-based index, such as `balances[parts[1]] = 0`, compiles as it is, so no error stops on
+  it, and mended around it the program runs and reads the wrong item. The note names those lines ("lines 26 and 28
+  compile as they are, so no error stops on them"), and keeps naming them when fewer than three Lua lines are left.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-9`.
+
 ## 2026-12-07-9
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
