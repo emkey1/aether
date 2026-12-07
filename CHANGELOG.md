@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-4
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+More of a model tester's PHP series, walked ahead of rounds 730 to 733:
+
+- `$parts = explode(" ", $line);` is told the whole line, `let parts: Text[] = split(line, " ");`, where the hint said
+  `let parts = ...;`; `count($x)` becomes `length(x)`, and a plain value (`$skipped = 0;`) is written as it stands.
+- A `$` name inside an expression, `if (count($parts) < 3)`, was "expected an expression, found '$'" with no hint; it
+  gets the no-`$` hint.
+- `let topModule = null;` (or the same with no `let`) is told a first value of its type, `let topModule: Text = "";`,
+  from a written type or a later assignment of a text or a number, and a Bool beside it where the program tests for
+  `null`; the generic no-null hint named tuples and records.
+- `let lines: Text[] = [` closed with PHP's `);` was "expected an expression, found ')'" with no hint; the hint names
+  the line of the `[` and its `]`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-3`.
+
 ## 2026-12-07-3
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

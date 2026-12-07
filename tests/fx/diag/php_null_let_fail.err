@@ -1,0 +1,4 @@
+:3: [SCOPE-001]
+`let best: Text = "";`
+`let found: Bool = false;`
+!a function that may have no result

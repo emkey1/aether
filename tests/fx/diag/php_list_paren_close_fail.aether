@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let lines: Text[] = [
+        "INFO db open",
+        "WARN cache full",
+    );
+    fx { println(length(lines)); }
+}

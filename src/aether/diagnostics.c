@@ -1588,6 +1588,79 @@ static const char *aetherNullTestSourceHint(const char *word) {
     return NULL;
 }
 
+/* `let topModule = null;` before a loop that sets it (a model tester's PHP
+ * series, walked ahead of round 730): the generic no-null hint named tuples
+ * and records, not the first value the variable needs. The type comes from
+ * a written one, or from a later `topModule = "..."` or `= 3`; NULL when no
+ * such `let` is in the program. */
+static const char *aetherNullLetSourceHint(const char *word) {
+    static PSCAL_THREAD_LOCAL char hint[400];
+    const char *src = aetherGetLastSource();
+    if (!src || !word) return NULL;
+    size_t wl = strlen(word);
+    /* each line that starts `let name = null` or, with no `let`, `name = null` */
+    for (const char *ls = src; ls && *ls; ls = strchr(ls, '\n') ? strchr(ls, '\n') + 1 : NULL) {
+        const char *n0 = ls;
+        while (*n0 == ' ' || *n0 == '\t') n0++;
+        if (strncmp(n0, "let ", 4) == 0) {
+            n0 += 4;
+            while (*n0 == ' ') n0++;
+            if (strncmp(n0, "mut ", 4) == 0) { n0 += 4; while (*n0 == ' ') n0++; }
+        }
+        if (!(isalpha((unsigned char)*n0) || *n0 == '_')) continue;
+        const char *n1 = n0;
+        while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+        if (n1 == n0 || n1 - n0 >= 40) continue;
+        const char *c = n1, *t0 = NULL, *t1 = NULL;
+        while (*c == ' ') c++;
+        if (*c == ':') {
+            t0 = c + 1;
+            while (*t0 == ' ') t0++;
+            t1 = t0;
+            while (*t1 && *t1 != '=' && *t1 != '\n' && *t1 != ';') t1++;
+            c = t1;
+            while (t1 > t0 && t1[-1] == ' ') t1--;
+            if (t1 <= t0 || t1 - t0 >= 40) continue;
+        }
+        if (*c != '=' || c[1] == '=') continue;
+        c++;
+        while (*c == ' ') c++;
+        if (strncmp(c, word, wl) != 0 || isalnum((unsigned char)c[wl]) || c[wl] == '_') continue;
+        int nl = (int)(n1 - n0);
+        char type[48] = "";
+        if (t0) {
+            snprintf(type, sizeof(type), "%.*s", (int)(t1 - t0), t0);
+        } else {
+            /* a later `name = <literal>;` names the type */
+            char pat[48];
+            snprintf(pat, sizeof(pat), "%.*s = ", nl, n0);
+            for (const char *a = strstr(c, pat); a && !type[0]; a = strstr(a + 1, pat)) {
+                if (a > src && (isalnum((unsigned char)a[-1]) || a[-1] == '_' || a[-1] == '.')) continue;
+                const char *v = a + strlen(pat);
+                if (*v == '"') snprintf(type, sizeof(type), "Text");
+                else if (isdigit((unsigned char)*v) || (*v == '-' && isdigit((unsigned char)v[1]))) {
+                    const char *d = v + 1;
+                    while (isdigit((unsigned char)*d)) d++;
+                    snprintf(type, sizeof(type), "%s", *d == '.' && isdigit((unsigned char)d[1]) ? "Real" : "Int");
+                }
+            }
+        }
+        const char *first = strcmp(type, "Text") == 0 ? "\"\"" : strcmp(type, "Int") == 0 ? "0"
+                          : strcmp(type, "Real") == 0 ? "0.0" : strcmp(type, "Bool") == 0 ? "false" : NULL;
+        if (first)
+            snprintf(hint, sizeof(hint), "Aether has no `%s`: give `%.*s` a first value of its type, `let %.*s: %s = "
+                     "%s;`, and where the program tests it for `%s`, keep a Bool beside it, `let found: Bool = false;`, "
+                     "set when it is.", word, nl, n0, nl, n0, type, first, word);
+        else
+            snprintf(hint, sizeof(hint), "Aether has no `%s`: give `%.*s` a first value of its type, `let %.*s: Text = "
+                     "\"\";` for a Text or `let %.*s: Int = 0;` for an Int, and where the program tests it for `%s`, "
+                     "keep a Bool beside it, `let found: Bool = false;`, set when it is.",
+                     word, nl, n0, nl, n0, nl, n0, word);
+        return hint;
+    }
+    return NULL;
+}
+
 /* Whether `w` (n bytes) stands at `p` as a whole word of `src`. */
 static bool srcWordAt(const char *src, const char *p, const char *w, size_t n) {
     if (strncmp(p, w, n) != 0) return false;
@@ -1879,7 +1952,7 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     }
     if ((strcmp(ident, "null") == 0 || strcmp(ident, "None") == 0 || strcmp(ident, "nil") == 0 ||
          strcmp(ident, "NULL") == 0 || strcmp(ident, "undefined") == 0) &&
-        (hint = aetherNullTestSourceHint(ident)) != NULL) {
+        ((hint = aetherNullTestSourceHint(ident)) != NULL || (hint = aetherNullLetSourceHint(ident)) != NULL)) {
         return hint;
     }
     if ((hint = aetherNameHintFor(ident)) != NULL) {

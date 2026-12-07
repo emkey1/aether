@@ -8955,6 +8955,18 @@ On the same build. Line 1, `<?php`, was left out (line 1 is now empty), and noth
 
 On the same build. Line 2 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 3, `$lines = array(`, "unexpected token in block; expected a statement.", with no hint. The next build says that names have no `$` and that a variable is made once with `let`.
 
+## The same tester's seven hundred and thirtieth round — 2026-12-07
+
+On the dev build 2026-12-07-3 (cacefe9), switched to before the round, and round 729's program run again unchanged, as asked. **The pasted answer is not the build's:** it gives SYN-001 on line 3 as "'$' is not Aether syntax: Aether has no sigil variables.", with a hint the build has no form of. The tool's binary in its sandbox gives "unexpected token in block; expected a statement." with the hint that names have no `$` and a variable is made once with `let`, `let lines: Text[] = [...];`, a list in `[...]`, and that every `$` in the program goes. The sixty-fifth pasted answer that the build did not give (730 added to the list of round 642).
+
+## The same tester's seven hundred and thirty-first round — 2026-12-07
+
+On the same build. Lines 3 and 16 to 19 became declarations, each typed (`let lines: Text[] = array(`, `let counts: Map[Text, Int] = array();`, `let skipped: Int = 0;`), but every `array(...)` was kept, and the `$`s on the other lines too. **The pasted answer is not the build's:** it gives SYN-001 on line 3, "'array' is not Aether syntax.", with a hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 20, "'foreach' is not Aether syntax.", with the hint `loop line in lines {`. The sixty-sixth pasted answer that the build did not give (731 added to the list of round 642).
+
+## The same tester's seven hundred and thirty-second round — 2026-12-07
+
+On the same build. Line 20 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 21, `$parts = explode(" ", $line);`, with the hint that names have no `$` and `let parts = ...;`. The next build writes the line whole, `let parts: Text[] = split(line, " ");`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

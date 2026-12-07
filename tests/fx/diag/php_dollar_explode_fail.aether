@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let lines: Text[] = ["INFO db open"];
+    loop line in lines {
+        $parts = explode(" ", $line);
+        fx { println(parts[0]); }
+    }
+}

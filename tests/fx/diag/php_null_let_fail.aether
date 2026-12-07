@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let names: Text[] = ["b", "a"];
+    let best = null;
+    loop nm in names {
+        if nm == "a" {
+            best = "found a";
+        }
+    }
+    fx { println(best); }
+}

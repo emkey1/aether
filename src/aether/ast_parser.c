@@ -1804,6 +1804,7 @@ static bool aetherJsTemplateHint(const char *src, const char *at, char *hint, si
 static const char *aetherParallelForHint(const char *at, const char *source);
 
 static void aetherMoreLinesNote(const char *src, int line, char *hint, size_t n, char kind);
+static bool aetherDollarVarHint(const char *at, char *out, size_t n);
 
 void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->hadError) return;
@@ -2157,6 +2158,41 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
                            "{...};`, and use `m` here."
                          : "a record is made with `new` and its fields named, `new T { a: x, b: y }`: braces alone "
                            "are not a value.";
+    }
+    /* PHP's `$lines = array(` mended to `let lines: Text[] = [` with its `);`
+     * left (a walk ahead of a model tester's round 731): "expected an
+     * expression, found ')'" said nothing of the `[` it closes. */
+    else if (!hint && p->current.type == REA_TOKEN_RIGHT_PAREN && p->current.start && p->lexer.source) {
+        char stack[64];
+        int stackLine[64], depth = 0, ln = 1;
+        const char *c = p->lexer.source;
+        for (; *c && c < p->current.start; c++) {
+            if (*c == '\n') { ln++; continue; }
+            if (*c == '"') {
+                for (c++; *c && *c != '"' && *c != '\n' && c < p->current.start; c++) if (*c == '\\' && c[1]) c++;
+                if (*c != '"') break;
+                continue;
+            }
+            if (c[0] == '/' && c[1] == '/') { while (c[1] && c[1] != '\n') c++; continue; }
+            if (*c == '(' || *c == '[' || *c == '{') {
+                if (depth < 64) { stack[depth] = *c; stackLine[depth] = ln; }
+                depth++;
+            } else if (*c == ')' || *c == ']' || *c == '}') {
+                if (depth > 0) depth--;
+            }
+        }
+        static PSCAL_THREAD_LOCAL char brHint[200];
+        if (c == p->current.start && depth > 0 && depth <= 64 && stack[depth - 1] == '[') {
+            snprintf(brHint, sizeof(brHint), "the list opened with `[` on line %d closes with `]`, not `)`.",
+                     stackLine[depth - 1]);
+            hint = brHint;
+        }
+    }
+    /* `if (count($parts) < 3)`, a PHP name inside an expression (a walk
+     * ahead of a model tester's round 732: no hint) */
+    else if (!hint && p->current.start && p->current.start[0] == '$') {
+        static PSCAL_THREAD_LOCAL char dollarHint[360];
+        if (aetherDollarVarHint(p->current.start, dollarHint, sizeof(dollarHint))) hint = dollarHint;
     }
     for (size_t i = 0; p->current.start && i < sizeof(kOperatorWords) / sizeof(kOperatorWords[0]); i++) {
         size_t n = strlen(kOperatorWords[i].word);
@@ -17950,9 +17986,68 @@ static bool aetherDollarVarHint(const char *at, char *out, size_t n) {
     c++;
     while (*c == ' ') c++;
     char decl[300];
+    /* the right side in Aether's words, its `$`s dropped: `$parts =
+     * explode(" ", $line);` is `let parts: Text[] = split(line, " ");` (a
+     * walk ahead of a model tester's round 732: the hint said `let parts =
+     * ...;`) */
+    char rhs[160];
+    size_t rk = 0;
+    const char *e = c;
+    int dep = 0;
+    bool ok = true;
+    for (; *e && *e != '\n' && !(dep == 0 && *e == ';'); e++) {
+        if (*e == '"' || *e == '\'') {
+            char q = *e;
+            if (rk + 1 < sizeof(rhs)) rhs[rk++] = *e;
+            for (e++; *e && *e != q && *e != '\n'; e++) {
+                if (*e == '\\' && e[1] && rk + 2 < sizeof(rhs)) { rhs[rk++] = *e++; }
+                if (rk + 1 < sizeof(rhs)) rhs[rk++] = *e;
+            }
+            if (*e != q) { ok = false; break; }
+            if (rk + 1 < sizeof(rhs)) rhs[rk++] = *e;
+            continue;
+        }
+        if (*e == '(' || *e == '[') dep++;
+        else if (*e == ')' || *e == ']') dep--;
+        if (*e == '$') continue;
+        if (rk + 1 >= sizeof(rhs)) { ok = false; break; }
+        rhs[rk++] = *e;
+    }
+    rhs[rk] = '\0';
+    ok = ok && *e == ';' && rk > 0 && dep == 0 && !strchr(rhs, '\'') && !strstr(rhs, "=>") && !strstr(rhs, " . ");
+    char aeRhs[200] = "";
+    const char *aeType = NULL;
+    if (ok && strncmp(rhs, "explode(", 8) == 0 && rhs[rk - 1] == ')') {
+        /* explode(sep, s) -> split(s, sep) */
+        const char *a0 = rhs + 8, *comma = NULL;
+        int d = 0;
+        for (const char *q = a0; *q && q < rhs + rk - 1; q++) {
+            if (*q == '"') { for (q++; *q && *q != '"'; q++) if (*q == '\\' && q[1]) q++; continue; }
+            if (*q == '(' || *q == '[') d++;
+            else if (*q == ')' || *q == ']') d--;
+            else if (*q == ',' && d == 0 && !comma) comma = q;
+        }
+        if (comma) {
+            const char *b0 = comma + 1;
+            while (*b0 == ' ') b0++;
+            snprintf(aeRhs, sizeof(aeRhs), "split(%.*s, %.*s)", (int)(rhs + rk - 1 - b0), b0, (int)(comma - a0), a0);
+            aeType = "Text[]";
+        }
+    } else if (ok && strncmp(rhs, "count(", 6) == 0 && rhs[rk - 1] == ')') {
+        snprintf(aeRhs, sizeof(aeRhs), "length(%.*s)", (int)(rk - 7), rhs + 6);
+    } else if (ok && strncmp(rhs, "array(", 6) != 0 && !(rhs[0] == '[' && rhs[1] == ']')) {
+        bool plain = true;
+        for (const char *q = rhs; *q; q++) if (*q == '{') plain = false;
+        if (plain && (rhs[0] == '"' || isdigit((unsigned char)rhs[0]) || rhs[0] == '-' ||
+                      strncmp(rhs, "true", 4) == 0 || strncmp(rhs, "false", 5) == 0))
+            snprintf(aeRhs, sizeof(aeRhs), "%s", rhs);
+    }
     if (aetherPhpArrayDecl(v0, vl, c, decl, sizeof(decl)))
         snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: %s; every `$` in the "
                  "program goes.", decl);
+    else if (aeRhs[0])
+        snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: `let %.*s%s%s = %s;`; "
+                 "every `$` in the program goes.", vl, v0, aeType ? ": " : "", aeType ? aeType : "", aeRhs);
     else
         snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: `let %.*s = ...;`; every "
                  "`$` in the program goes.", vl, v0);

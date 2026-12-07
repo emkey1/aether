@@ -1,0 +1,3 @@
+:5: [SYN-001]
+found ')'
+the list opened with `[` on line 2 closes with `]`, not `)`.
