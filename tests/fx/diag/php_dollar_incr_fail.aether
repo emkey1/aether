@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let skipped: Int = 0;
+    $skipped++;
+    fx { println(skipped); }
+}

@@ -1,0 +1,3 @@
+:3: [SYN-001]
+(`$counts` is `counts`), and no `ksort`
+`loop k in sorted(keys(m)) { ... }`

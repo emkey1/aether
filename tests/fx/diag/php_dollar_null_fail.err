@@ -1,0 +1,3 @@
+:2: [SYN-001]
+no `null`
+`let topModule: Text = "";`

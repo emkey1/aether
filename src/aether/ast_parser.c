@@ -1804,7 +1804,7 @@ static bool aetherJsTemplateHint(const char *src, const char *at, char *hint, si
 static const char *aetherParallelForHint(const char *at, const char *source);
 
 static void aetherMoreLinesNote(const char *src, int line, char *hint, size_t n, char kind);
-static bool aetherDollarVarHint(const char *at, char *out, size_t n);
+static bool aetherDollarVarHint(const char *src, const char *at, char *out, size_t n);
 
 void aetherReportMissingExpr(AetherParser *p, const char *context) {
     if (p->hadError) return;
@@ -2192,7 +2192,55 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
      * ahead of a model tester's round 732: no hint) */
     else if (!hint && p->current.start && p->current.start[0] == '$') {
         static PSCAL_THREAD_LOCAL char dollarHint[360];
-        if (aetherDollarVarHint(p->current.start, dollarHint, sizeof(dollarHint))) hint = dollarHint;
+        /* `isset($counts[$parts[0]])` is `has(counts, parts[0])` */
+        bool issetHint = false;
+        const char *st = p->current.start, *src = p->lexer.source, *b = st;
+        while (src && b > src && b[-1] == ' ') b--;
+        if (src && b - src >= 6 && strncmp(b - 6, "isset(", 6) == 0 &&
+            !(b - src > 6 && (isalnum((unsigned char)b[-7]) || b[-7] == '_'))) {
+            const char *m0 = st + 1, *m1 = m0;
+            while (isalnum((unsigned char)*m1) || *m1 == '_') m1++;
+            if (m1 > m0 && m1 - m0 < 40 && *m1 == '[') {
+                char key[100];
+                int kk = 0, d = 0;
+                const char *k = m1;
+                for (; *k && *k != '\n'; k++) {
+                    if (*k == '[') { if (d++ == 0) continue; }
+                    else if (*k == ']') { if (--d == 0) break; }
+                    if (*k != '$' && kk + 1 < (int)sizeof(key)) key[kk++] = *k;
+                }
+                key[kk] = '\0';
+                const char *close = k + 1;
+                while (*close == ' ') close++;
+                if (*k == ']' && kk > 0 && *close == ')') {
+                    snprintf(dollarHint, sizeof(dollarHint), "Aether names have no `$`, and no `isset`: test the key "
+                             "with `has(%.*s, %s)`; every `$` in the program goes.", (int)(m1 - m0), m0, key);
+                    issetHint = true;
+                }
+            }
+        }
+        /* `ksort($counts);`, `in_array($v, $xs)`: the `$` and the PHP call
+         * told together, the call from the name table */
+        if (!issetHint && src && b > src && b[-1] == '(') {
+            const char *f1 = b - 1, *f0 = f1;
+            while (f0 > src && (isalnum((unsigned char)f0[-1]) || f0[-1] == '_')) f0--;
+            const char *m0 = st + 1, *m1 = m0;
+            while (isalnum((unsigned char)*m1) || *m1 == '_') m1++;
+            if (f1 > f0 && f1 - f0 < 40 && m1 > m0 && m1 - m0 < 40) {
+                char fn[40];
+                snprintf(fn, sizeof(fn), "%.*s", (int)(f1 - f0), f0);
+                const char *th = aetherNameTableHint(fn);
+                if (th) {
+                    snprintf(dollarHint, sizeof(dollarHint), "Aether names have no `$` (`$%.*s` is `%.*s`), and no "
+                             "`%s`: %s", (int)(m1 - m0), m0, (int)(m1 - m0), m0, fn, th);
+                    issetHint = true;
+                }
+            }
+        }
+        if (issetHint)
+            hint = dollarHint;
+        else if (aetherDollarVarHint(p->lexer.source, p->current.start, dollarHint, sizeof(dollarHint)))
+            hint = dollarHint;
     }
     for (size_t i = 0; p->current.start && i < sizeof(kOperatorWords) / sizeof(kOperatorWords[0]); i++) {
         size_t n = strlen(kOperatorWords[i].word);
@@ -4761,6 +4809,89 @@ static bool aetherBangOpensMacro(const char *bang) {
     return *c == '(' || *c == '[' || *c == '{';
 }
 
+/* PHP's `printf("skipped %d" . PHP_EOL, $skipped);` on the line of the `.`
+ * at `dot`, in Aether's words: `fx { println("skipped ", skipped); }` (a walk
+ * ahead of a model tester's round 734). `%d` and `%s` take the next value,
+ * `%.2f` its `format_float(x, 2)`; false for anything else. */
+static bool aetherPrintfDotHint(const char *src, const char *dot, char *out, size_t n) {
+    if (!src || !dot) return false;
+    const char *ls = dot;
+    while (ls > src && ls[-1] != '\n') ls--;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    bool inFx = false;
+    if (strncmp(ls, "fx {", 4) == 0) { inFx = true; ls += 4; while (*ls == ' ') ls++; }
+    if (strncmp(ls, "printf(\"", 8) != 0) return false;
+    const char *f0 = ls + 8, *f1 = f0;
+    while (*f1 && *f1 != '"' && *f1 != '\n') { if (*f1 == '\\' && f1[1]) f1++; f1++; }
+    if (*f1 != '"' || f1 + 1 > dot + 1) return false;
+    const char *c = f1 + 1;
+    while (*c == ' ') c++;
+    bool nl = false;
+    if (*c == '.') {
+        c++;
+        while (*c == ' ') c++;
+        if (strncmp(c, "PHP_EOL", 7) == 0) c += 7;
+        else if (strncmp(c, "\"\\n\"", 4) == 0) c += 4;
+        else return false;
+        nl = true;
+        while (*c == ' ') c++;
+    }
+    /* the values: top-level commas, `$`s dropped */
+    char vals[8][60];
+    int nv = 0;
+    while (*c == ',' && nv < 8) {
+        c++;
+        while (*c == ' ') c++;
+        const char *v0 = c;
+        int d = 0;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++; continue; }
+            if (*c == '(' || *c == '[') d++;
+            else if (*c == ')' || *c == ']') { if (d == 0) break; d--; }
+            else if (*c == ',' && d == 0) break;
+        }
+        const char *v1 = c;
+        while (v1 > v0 && v1[-1] == ' ') v1--;
+        int k = 0;
+        for (const char *q = v0; q < v1 && k + 1 < 60; q++) if (*q != '$') vals[nv][k++] = *q;
+        vals[nv][k] = '\0';
+        if (!k) return false;
+        nv++;
+    }
+    if (*c != ')') return false;
+    char args[300];
+    size_t ak = 0;
+    int used = 0;
+    const char *t = f0, *pieceStart = f0;
+#define AE_PF_ADD(...) do { int w_ = snprintf(args + ak, sizeof(args) - ak, __VA_ARGS__); \
+        if (w_ < 0 || (size_t)w_ >= sizeof(args) - ak) return false; ak += (size_t)w_; } while (0)
+    for (; t < f1; t++) {
+        bool endNl = t + 2 == f1 && t[0] == '\\' && t[1] == 'n';
+        if (*t != '%' && !endNl) { if (*t == '\\' && t + 1 < f1) t++; continue; }
+        if (t > pieceStart) AE_PF_ADD("%s\"%.*s\"", ak ? ", " : "", (int)(t - pieceStart), pieceStart);
+        if (endNl) { nl = true; pieceStart = f1; break; }
+        if (t[1] == '%') { AE_PF_ADD("%s\"%%\"", ak ? ", " : ""); t++; pieceStart = t + 1; continue; }
+        if (used >= nv) return false;
+        if (t[1] == 'd' || t[1] == 's') {
+            AE_PF_ADD("%s%s", ak ? ", " : "", vals[used++]);
+            t++;
+        } else if (t[1] == '.' && isdigit((unsigned char)t[2]) && t[3] == 'f') {
+            AE_PF_ADD("%sformat_float(%s, %c)", ak ? ", " : "", vals[used++], t[2]);
+            t += 3;
+        } else {
+            return false;
+        }
+        pieceStart = t + 1;
+    }
+    if (pieceStart < f1) AE_PF_ADD("%s\"%.*s\"", ak ? ", " : "", (int)(f1 - pieceStart), pieceStart);
+#undef AE_PF_ADD
+    if (used != nv || !ak) return false;
+    snprintf(out, n, "Aether's texts are joined with `+`, not `.`; to print, pass the parts one by one: `%s%s(%s);%s`%s.",
+             inFx ? "" : "fx { ", nl ? "println" : "print", args, inFx ? "" : " }",
+             nl ? ", where `println` ends the line (no `PHP_EOL`)" : "");
+    return true;
+}
+
 static AST *parsePostfix(AetherParser *p, AST *base) {
     AST *node = base;
     while (p->current.type == REA_TOKEN_DOT || p->current.type == REA_TOKEN_LEFT_BRACKET ||
@@ -5125,8 +5256,10 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 member = *f == '(' || (e - after == 3 && strncmp(after, "len", 3) == 0);
             }
             if (spaced && !member && ((node && node->type == AST_STRING) || *after == '"')) {
+                char pf[360];
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                         "`.` does not join texts.",
+                        aetherPrintfDotHint(p->lexer.source, d, pf, sizeof(pf)) ? pf :
                         "join them with `+`, `\"total: \" + t`, or print the parts one by one, "
                         "`println(\"total: \", n);`, which ends the line itself (no `PHP_EOL` or `\"\\n\"`).");
                 p->hadError = true;
@@ -17971,12 +18104,74 @@ AST *parseStatement(AetherParser *p) {
  * made with `let`, and the list or map in Aether's form, written from the line
  * (a model tester's PHP series, walked ahead of round 728: the block gave
  * "unexpected token in block" with no hint). */
-static bool aetherDollarVarHint(const char *at, char *out, size_t n) {
+static bool aetherDollarVarHint(const char *src, const char *at, char *out, size_t n) {
     const char *v0 = at + 1, *v1 = v0;
     while (isalnum((unsigned char)*v1) || *v1 == '_') v1++;
     if (v1 == v0 || v1 - v0 >= 40 || !isalpha((unsigned char)*v0)) return false;
     int vl = (int)(v1 - v0);
     const char *c = v1;
+    /* `$skipped++;` and `$counts[$parts[0]]++;`: the statement whole, in
+     * Aether's words (a walk ahead of a model tester's round 734: told only
+     * that `$skipped` is `skipped`, the next stop was the `++`) */
+    {
+        char lv[120];
+        int lk = snprintf(lv, sizeof(lv), "%.*s", vl, v0);
+        const char *s = v1;
+        bool fine = true;
+        while (*s == '[' && fine) {
+            int d = 0;
+            for (; *s && *s != '\n'; s++) {
+                if (*s == '"') {
+                    if (lk + 1 < (int)sizeof(lv)) lv[lk++] = *s;
+                    for (s++; *s && *s != '"' && *s != '\n'; s++) if (lk + 1 < (int)sizeof(lv)) lv[lk++] = *s;
+                    if (*s != '"') { fine = false; break; }
+                    if (lk + 1 < (int)sizeof(lv)) lv[lk++] = *s;
+                    continue;
+                }
+                if (*s == '[') d++;
+                else if (*s == ']') d--;
+                if (*s != '$') { if (lk + 1 >= (int)sizeof(lv)) { fine = false; break; } lv[lk++] = *s; }
+                if (d == 0) { s++; break; }
+            }
+            if (d != 0) fine = false;
+        }
+        lv[lk < (int)sizeof(lv) ? lk : (int)sizeof(lv) - 1] = '\0';
+        const char *o = s;
+        while (*o == ' ') o++;
+        if (fine && ((o[0] == '+' && o[1] == '+') || (o[0] == '-' && o[1] == '-'))) {
+            const char *after = o + 2;
+            while (*after == ' ') after++;
+            if (*after == ';') {
+                snprintf(out, n, "Aether names have no `$`, and no `%c%c`: write `%s %c= 1;`; every `$` in the program "
+                         "goes.", o[0], o[0], lv, o[0]);
+                return true;
+            }
+        }
+        /* `$counts[$parts[0]] = 1;` and `$total += $n;`: the line with its
+         * `$`s dropped */
+        bool indexed = s != v1;
+        int opLen = (o[0] == '=' && o[1] != '=') ? 1 : (strchr("+-*/", o[0]) && o[0] && o[1] == '=') ? 2 : 0;
+        if (fine && opLen && (indexed || opLen == 2)) {
+            char rv[100];
+            int rk = 0;
+            const char *r = o + opLen;
+            while (*r == ' ') r++;
+            bool inText = false, okR = true;
+            for (; *r && *r != '\n' && !(*r == ';' && !inText); r++) {
+                if (*r == '"') inText = !inText;
+                if (*r == '$' && inText) { okR = false; break; }
+                if (*r == '$') continue;
+                if (rk + 1 >= (int)sizeof(rv)) { okR = false; break; }
+                rv[rk++] = *r;
+            }
+            rv[rk] = '\0';
+            if (okR && *r == ';' && rk > 0 && !strstr(rv, "array(") && !strstr(rv, " . ")) {
+                snprintf(out, n, "Aether names have no `$`: write `%s %.*s %s;`; every `$` in the program goes.", lv,
+                         opLen, o, rv);
+                return true;
+            }
+        }
+    }
     while (*c == ' ') c++;
     if (c[0] != '=' || c[1] == '=') {
         snprintf(out, n, "Aether names have no `$`: `$%.*s` is `%.*s`, and every `$` in the program goes; a variable "
@@ -18042,12 +18237,45 @@ static bool aetherDollarVarHint(const char *at, char *out, size_t n) {
                       strncmp(rhs, "true", 4) == 0 || strncmp(rhs, "false", 5) == 0))
             snprintf(aeRhs, sizeof(aeRhs), "%s", rhs);
     }
+    /* `$topModule = $mod;` after `let topModule: Text = "";`: an assignment,
+     * not a second `let` (a walk ahead of a model tester's round 734) */
+    bool declared = false;
+    for (const char *q = src; src && q && q < at && !declared; q = strstr(q + 1, "let ")) {
+        if (!q || q >= at) break;
+        if (strncmp(q, "let ", 4) != 0) continue;
+        if (q > src && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
+        const char *nm = q + 4;
+        while (*nm == ' ') nm++;
+        if (strncmp(nm, v0, (size_t)vl) == 0 && !(isalnum((unsigned char)nm[vl]) || nm[vl] == '_')) declared = true;
+    }
+    if (declared) {
+        /* `$topModule = $mod;` inside `loop modName in ...`, the name the
+         * foreach hint gave the reserved `mod` */
+        if (ok && !aeRhs[0] && src && strlen(rhs) < 20) {
+            char pat[48];
+            snprintf(pat, sizeof(pat), "loop %sName in ", rhs);
+            const char *lp = strstr(src, pat);
+            if (lp && lp < at) snprintf(aeRhs, sizeof(aeRhs), "%sName", rhs);
+        }
+        if (ok && !strstr(rhs, " . "))
+            snprintf(out, n, "Aether names have no `$`: `%.*s` has its `let` above, so write `%.*s = %s;`; every `$` "
+                     "in the program goes.", vl, v0, vl, v0, aeRhs[0] ? aeRhs : rhs);
+        else
+            snprintf(out, n, "Aether names have no `$`: `%.*s` has its `let` above, so assign it with `%.*s = ...;`; "
+                     "every `$` in the program goes.", vl, v0, vl, v0);
+        return true;
+    }
     if (aetherPhpArrayDecl(v0, vl, c, decl, sizeof(decl)))
         snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: %s; every `$` in the "
                  "program goes.", decl);
     else if (aeRhs[0])
         snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: `let %.*s%s%s = %s;`; "
                  "every `$` in the program goes.", vl, v0, aeType ? ": " : "", aeType ? aeType : "", aeRhs);
+    /* `$topModule = null;` (a walk ahead of a model tester's round 734) */
+    else if (ok && strcmp(rhs, "null") == 0)
+        snprintf(out, n, "Aether names have no `$` and no `null`: give `%.*s` a first value of its type, `let %.*s: "
+                 "Text = \"\";` for a Text or `let %.*s: Int = 0;` for an Int; every `$` in the program goes.",
+                 vl, v0, vl, v0, vl, v0);
     else
         snprintf(out, n, "Aether names have no `$`, and a variable is made once with `let`: `let %.*s = ...;`; every "
                  "`$` in the program goes.", vl, v0);
@@ -18124,7 +18352,7 @@ AST *parseBlock(AetherParser *p) {
                             ? "this `else` has no `if` before it: an `if` takes one `else`, the last."
                         : strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0
                             ? incHint
-                        : at[0] == '$' && aetherDollarVarHint(at, dollarHint, sizeof(dollarHint))
+                        : at[0] == '$' && aetherDollarVarHint(p->lexer.source, at, dollarHint, sizeof(dollarHint))
                             ? dollarHint
                             : NULL);
                 p->hadError = true;

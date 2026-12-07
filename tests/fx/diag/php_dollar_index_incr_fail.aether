@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let parts: Text[] = ["INFO", "db"];
+    $counts[$parts[0]]++;
+    fx { println(counts["INFO"]); }
+}

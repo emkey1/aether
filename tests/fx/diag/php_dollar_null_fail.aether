@@ -1,0 +1,4 @@
+fn main() -> Void {
+    $topModule = null;
+    fx { println(topModule); }
+}

@@ -1,0 +1,2 @@
+:3: [SYN-001]
+no `++`: write `skipped += 1;`

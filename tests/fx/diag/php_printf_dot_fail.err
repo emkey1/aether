@@ -1,0 +1,2 @@
+:4: [SYN-001]
+`fx { println("skipped ", skipped, ", avg ", format_float(avg, 2)); }`

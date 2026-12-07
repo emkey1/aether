@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"db": 2, "api": 1};
+    let topModule: Text = "";
+    loop modName in counts {
+        $topModule = $mod;
+    }
+    fx { println(topModule); }
+}

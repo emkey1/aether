@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let parts: Text[] = ["INFO", "db"];
+    if (isset($counts[$parts[0]])) {
+        fx { println("seen"); }
+    }
+}

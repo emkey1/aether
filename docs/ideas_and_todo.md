@@ -8967,6 +8967,18 @@ On the same build. Lines 3 and 16 to 19 became declarations, each typed (`let li
 
 On the same build. Line 20 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 21, `$parts = explode(" ", $line);`, with the hint that names have no `$` and `let parts = ...;`. The next build writes the line whole, `let parts: Text[] = split(line, " ");`.
 
+## The same tester's seven hundred and thirty-third round — 2026-12-07
+
+On the dev build 2026-12-07-4 (ab6036e), switched to before the round, and round 732's program run again unchanged, as asked. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 21 with the whole line in the hint, `let parts: Text[] = split(line, " ");`, where 2026-12-07-3 said `let parts = ...;`.
+
+## The same tester's seven hundred and thirty-fourth round — 2026-12-07
+
+On the same build. Line 21 became the hint's `let parts: Text[] = split(line, " ");`, word for word, and nothing else changed. **The pasted answer is the build's** (checked in the tool's sandbox with its binary): SYN-001 on line 22, `if (count($parts) < 3 || !in_array($parts[0], $levels)) {`, "expected an expression, found '$'.", with the hint that `$parts` is `parts` and every `$` in the program goes. **Finding:** walked ahead one line at a time, the series meets `$skipped++;`, `isset($counts[$parts[0]])`, `$counts[$parts[0]] = 1;`, `ksort($counts);`, `$topModule = null;`, `$topModule = $mod;` after its `let`, and `printf("skipped %d" . PHP_EOL, $skipped);` each with a hint that names only the `$` or only the `.`; the next build writes each line whole (`skipped += 1;`, `has(counts, parts[0])`, `topModule = modName;`, `fx { println("skipped ", skipped); }`, and the rest).
+
+## The same tester's seven hundred and thirty-fifth round — 2026-12-07
+
+On the same build. On line 22 the first `$parts`, in `count($parts)`, became `parts`, and nothing else changed (the line's other two `$`s stayed, though the hint said every `$` goes). **The pasted answer is not the build's:** it gives a SCOPE-001 on line 22 with a message and hint the build has no form of. The tool's binary in its sandbox gives SYN-001 on line 22 again, "expected an expression, found '$'.", now for `$parts[0]`, with the hint that `$parts` is `parts`. The sixty-seventh pasted answer that the build did not give (735 added to the list of round 642).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

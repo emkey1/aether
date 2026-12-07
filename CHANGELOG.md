@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-5
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.
+
+The model tester's PHP series, walked ahead of round 735 one line at a time: each PHP line is told whole, where the
+hint named only the `$` or only the `.`.
+
+- `$skipped++;` and `$counts[$parts[0]]++;` are told `skipped += 1;` and `counts[parts[0]] += 1;`;
+  `$counts[$parts[0]] = 1;` and `$total += $n;` are told the line with its `$`s dropped.
+- `$topModule = $mod;` after `let topModule: Text = "";` is told the assignment, `topModule = modName;` (the name the
+  `foreach` hint gave the reserved `mod`), not a second `let`; `$topModule = null;` is told a first value of its type.
+- `isset($counts[$parts[0]])` is told `has(counts, parts[0])`; `ksort($counts);` and the other PHP calls on a `$`
+  name are told the `$` and the call's own hint together.
+- `printf("skipped %d" . PHP_EOL, $skipped);` is told `fx { println("skipped ", skipped); }`, a `%.2f` as
+  `format_float(x, 2)`.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-4`.
+
 ## 2026-12-07-4
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs.

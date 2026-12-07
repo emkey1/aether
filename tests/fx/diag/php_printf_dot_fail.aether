@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let skipped: Int = 2;
+    let avg: Real = 1.5;
+    printf("skipped %d, avg %.2f" . PHP_EOL, $skipped, $avg);
+}

@@ -1,0 +1,3 @@
+:5: [SYN-001]
+`topModule` has its `let` above, so write `topModule = modName;`
+!let topModule =
