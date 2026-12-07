@@ -1160,6 +1160,9 @@ static bool xlIndex(RBuf *o, const char *c, const char *b, const char **end, cha
     }
     char ix[700], it[80] = "";
     if (!xlArg(ia, ib, ix, sizeof(ix), it, sizeof(it))) return false;
+    /* `xs[xs > 0]` picks by a test: no index (bestOf's neighbour,
+     * filterOf, tells the one form a model writes) */
+    if (!strcmp(it, "Bool") || isListTy(it)) return false;
     if (isMapTy(bt) || (!bt[0] && !strcmp(it, "Text"))) {
         char vt[64];
         mapValOf(bt, vt, sizeof(vt));
@@ -1457,6 +1460,57 @@ static bool bestOf(const char *a, const char *b, const char **ma, const char **m
     return false;
 }
 
+/* `names(M)[unlist(M) == v]`, the keys whose value passes a test: M, the
+ * test's operator and its right side (a model tester's round 906, ties
+ * broken by name: `ties <- names(totals)[unlist(totals) == best_total]`). */
+static bool filterOf(const char *a, const char *b, const char **ma, const char **me, char *op, size_t on,
+                     const char **ea, const char **eb) {
+    trim(&a, &b);
+    const char *pa[4], *pb[4], *after;
+    if (!callAt(a, a, b, "names") || callArgs(a + 5, b, pa, pb, 4, &after) != 1) return false;
+    const char *m0 = pa[0], *m1 = pb[0];
+    if (rNameEnd(m0, m1) != m1) return false;
+    RName *nm = findName(m0, (size_t)(m1 - m0));
+    if (!nm || !nm->isMap) return false;
+    const char *s = skipSp(after, b);
+    if (s >= b || *s != '[' || matchClose(s, b) != b - 1) return false;
+    const char *ia = s + 1, *ib = b - 1;
+    trim(&ia, &ib);
+    static const char *const cmps[] = {"==", "!=", ">=", "<=", ">", "<", NULL};
+    int d = 0;
+    for (const char *q = ia; q < ib; q++) {
+        const char *le = litEnd(q, ib);
+        if (le) {
+            q = le;
+            continue;
+        }
+        if (*q == '(' || *q == '[') d++;
+        else if (*q == ')' || *q == ']') d--;
+        if (d) continue;
+        for (int i = 0; cmps[i]; i++) {
+            size_t l = strlen(cmps[i]);
+            if ((size_t)(ib - q) <= l || strncmp(q, cmps[i], l)) continue;
+            const char *la = ia, *lb = q;
+            trim(&la, &lb);
+            /* the left side is M's values: `unlist(M)` or `M` */
+            if (callAt(la, la, lb, "unlist")) {
+                const char *qa[2], *qb[2], *af;
+                if (callArgs(la + 6, lb, qa, qb, 2, &af) != 1 || skipSp(af, lb) != lb) return false;
+                la = qa[0];
+                lb = qb[0];
+            }
+            if ((size_t)(lb - la) != (size_t)(m1 - m0) || strncmp(la, m0, (size_t)(m1 - m0))) return false;
+            *ma = m0;
+            *me = m1;
+            snprintf(op, on, "%s", cmps[i]);
+            *ea = skipSp(q + l, ib);
+            *eb = ib;
+            return *ea < *eb;
+        }
+    }
+    return false;
+}
+
 static bool xlStmts(RBuf *o, const char *a, const char *b);
 static bool xlHead(RBuf *o, const char *a, const char *b, const char **rest);
 
@@ -1483,6 +1537,18 @@ static bool xlAssign(RBuf *o, const char *a, const char *op, int opLen, const ch
             else bfmt(o, "%s = \"\"; ", an);
             bfmt(o, "loop %s in keys(%s) { if %s == \"\" || %s[%s] %s %s[%s] { %s = %s; } }", k, mn, an, mn, k,
                  isMin ? "<" : ">", mn, an, an, k);
+            return o->ok;
+        }
+        char fop[4];
+        const char *fa, *fb;
+        if (filterOf(ra, rb, &ma, &me, fop, sizeof(fop), &fa, &fb)) {
+            char mn[48], ex[700], et[80] = "";
+            aeName(ma, me, mn, sizeof(mn));
+            if (!xlArg(fa, fb, ex, sizeof(ex), et, sizeof(et))) return false;
+            const char *k = findName("k", 1) ? (findName("key", 3) ? "name_" : "key") : "k";
+            if (decl) bfmt(o, "let %s: Text[] = []; ", an);
+            else bfmt(o, "%s = []; ", an);
+            bfmt(o, "loop %s in keys(%s) { if %s[%s] %s %s { %s = %s + [%s]; } }", k, mn, mn, k, fop, ex, an, an, k);
             return o->ok;
         }
         if (!xlArg(ra, rb, rx, sizeof(rx), rt, sizeof(rt))) return false;
@@ -1866,6 +1932,12 @@ static void noteDecls(int line, const char *a, const char *b) {
         bool isMin;
         if (bestOf(ra, rb, &ma, &me, &isMin)) {
             noteType(nm, "Text");
+            return;
+        }
+        char fop[4];
+        const char *fa, *fb;
+        if (filterOf(ra, rb, &ma, &me, fop, sizeof(fop), &fa, &fb)) {
+            noteType(nm, "Text[]");
             return;
         }
         xt[0] = '\0';

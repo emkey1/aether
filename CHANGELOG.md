@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-07-28
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **An R filter told as a loop.** Walked ahead of the model tester's R round 906, the line
+  `ties <- names(totals)[unlist(totals) == best_total]` was told `let ties: Text = keys(totals)[values(totals) ==
+  best_total - 1];`: the test taken for an index, shifted from R's 1, and the next line, `if (length(ties) > 1) best
+  <- min(ties)`, went without a hint because `ties` had the wrong type. `names(m)[unlist(m) == e]` (and `m == e`, with
+  any comparison) is now told as the keys whose value passes the test, `let ties: Text[] = []; loop k in keys(totals) {
+  if totals[k] == best_total { ties = ties + [k]; } }`, and an index that is a test or a list is no longer told as an
+  index (`r_filter_fail`). The walk-ahead of the tester's program reaches a run that prints what was asked, every step
+  told the line it needs.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-27`.
+
 ## 2026-12-07-27
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

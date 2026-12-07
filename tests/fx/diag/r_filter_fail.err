@@ -1,0 +1,3 @@
+:3: [SYN-001]
+this is R: in Aether the line is `let ties: Text[] = []; loop k in keys(totals) { if totals[k] == best_total { ties = ties + [k]; } }`.
+!values(totals)

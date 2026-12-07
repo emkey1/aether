@@ -1,0 +1,4 @@
+let totals: Map[Text, Real] = {"north": 3.75, "south": 3.75, "east": 1.6};
+let best_total: Real = max_of(values(totals));
+ties <- names(totals)[unlist(totals) == best_total]
+cat("ties:", length(ties), "\n")
