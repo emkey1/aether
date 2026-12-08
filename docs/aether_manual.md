@@ -727,8 +727,10 @@ hello, Ada
 ### Arguments are values, records are shared
 
 A function receives copies of `Int`, `Real`, `Bool` and `Text` arguments, and
-of arrays and maps too. A record argument is the record itself, so changes to
-its fields are seen by the caller:
+of maps too. A record argument is the record itself, so changes to its fields
+are seen by the caller. An array argument is a copy unless the function writes
+it and never returns it; then it is the caller's array
+([§12](#arrays-are-values-until-a-function-writes-one)):
 
 ```aether
 type Counter {
@@ -1516,10 +1518,14 @@ sorted: 1 3 4 5 6 9
 - `xs[a..b]` is a copy of elements `a` to `b - 1`; either bound may be left
   out. A negative start, a start after the end, or an end past `length(xs)`
   stops the program with an `ARR-003` that names the slice bound; a `Text`
-  slice is cut short instead. Because it is a copy, writing to it
-  (`xs[0..2] = ys;`) leaves `xs` as it was; since `2026-12-05-26` that draws an
-  `ARR-001` warning. Set the elements one by one, or rebuild the array:
-  `xs = xs[..a] + ys + xs[b..];`.
+  slice is cut short instead.
+- `xs[a..b] = ys;` replaces those elements: the compiler writes it as
+  `xs = xs[..a] + ys + xs[b..];`, with the slice's bound checks, so
+  `xs[0..2] = [xs[1], xs[0]];` swaps two. Until `2026-12-08-11` it wrote into
+  the slice's copy and left `xs` as it was (silently on 1.1, with an `ARR-001`
+  warning from `2026-12-05-26`); the owner chose to make it work (decision
+  D123). `+=` on a slice, and a slice whose bounds call a function, still change
+  only a copy and keep the warning.
 - `==` compares two arrays element by element.
 - The helpers `sum`, `min_of`, `max_of`, `sorted`, `sorted_desc`,
   `reversed`, `contains`, `index_of` and `count` work on `Int[]`, `Real[]` and
@@ -1559,14 +1565,16 @@ fn main() -> Void {
 When you loop over a table, bound the inner loop with the row's own length,
 `length(table[r])`, not the first row's.
 
-### Arrays are values
+### Arrays are values, until a function writes one
 
-Assigning an array, or passing it to a function, copies it. That is the
-opposite of records, and it has a consequence: a function that changes an array
-it was given changes only its own copy. The compiler rejects that, rather than
-let the change silently vanish:
+Assigning an array copies it: after `let ys: Int[] = xs;`, `ys[0] = 9;` leaves
+`xs` alone. A function that only reads an array parameter, or that returns it,
+works on its own copy too. A function that writes an array parameter -- an
+element, a nested element, an append or a reassignment, itself or by handing
+the array to a function that does -- and never returns it changes the caller's
+array:
 
-```aether @reject=ARR-001
+```aether
 fn addBonus(scores: Int[]) -> Void {
     loop i in 0..length(scores) {
         scores[i] = scores[i] + 5;
@@ -1576,22 +1584,25 @@ fn addBonus(scores: Int[]) -> Void {
 fn main() -> Void {
     let scores: Int[] = [70, 80];
     addBonus(scores);
-    fx { println(scores[0]); }
+    fx { println(scores[0], " ", scores[1]); }
 }
 ```
 
 ```text
-prog.aether:3: [ARR-001] Aether array-mutation error: array parameter 'scores' has an element written here, but the function never returns it. Arrays are values: the caller keeps its own copy and never sees this change. Return it and reassign: `xs = f(xs)`. For scratch work, copy it to a local first (`let work: Int[] = scores;`).
-help: see ARR-001 in the Aether guide
+75 85
 ```
 
-Why not pass arrays by reference, like records? Because then `let ys = xs;`
-would copy while a parameter would alias: two rules for one type. And the
-error is there because the silent version bit: fine-tuned models wrote in-place
-heap sorts whose writes vanished, and printed wrong answers without a word.
-As an error, one repair round fixes it (decision D8).
-
-Return the array and store the result:
+This is new in `2026-12-08-11` (decision D122). From `2026-10-20` the same
+program was an `ARR-001` error, "the caller keeps its own copy and never sees
+this change": arrays were values everywhere, because a silent copy had bitten
+(fine-tuned models wrote in-place heap sorts whose writes vanished, and printed
+wrong answers without a word), and one repair round fixed the error. But the
+repair was always the same, and the benchmark's own failed attempts kept
+stopping on it: a `swap(a, i, j)` or a quicksort's partition means the
+caller's array. The compiler now decides it per parameter: a parameter the
+function writes and never returns becomes a reference to the caller's array,
+and every other array parameter stays a copy. A function that returns its
+array still works on a copy, so this form is unchanged:
 
 ```aether
 fn addBonus(scores: Int[]) -> Int[] {
@@ -1603,17 +1614,26 @@ fn addBonus(scores: Int[]) -> Int[] {
 
 fn main() -> Void {
     let scores: Int[] = [70, 80];
-    scores = addBonus(scores);
-    fx { println(scores[0], " ", scores[1]); }
+    let bonus: Int[] = addBonus(scores);
+    fx { println(scores[0], " ", bonus[0]); }
 }
 ```
 
 ```text
-75 85
+70 75
 ```
 
+Three places keep a written parameter a copy, and the write an `ARR-001`
+error: a `@pure` function (its caller's array may not change), a function of
+an imported module, and a map parameter. A `par` loop gives each worker its
+own copy of the `xs[i]` it passes, so a call there that writes an array
+parameter is `PAR-001`; keep each row in a record and write its field instead.
 Throwing away an array that a call returns, such as a bare `sorted(xs);`
-statement, is `ARR-001` too: the call changes nothing you can see.
+statement, is `ARR-001` too: the call changes nothing you can see. So is a
+`let` bound to it that nothing reads. A quicksort that returns `xs` works on a
+copy, so one that wrote `let left: Int[] = quicksort(xs, lo, p - 1);` and
+never read `left` would print a half-sorted list; write
+`xs = quicksort(xs, lo, p - 1);`.
 
 ### Out of range
 
@@ -1683,9 +1703,39 @@ the,cat,and,hat {"ann": 31, "cid": 40}
   visits the keys in that order. Replacing a value keeps its key's place. For
   sorted output, loop over `sorted(keys(m))`.
 - `println(m)` prints a map of plain values in insertion order.
-- Like arrays, maps are values: assigning or passing one copies it, so a
-  function that changes a map returns it.
+- Maps are values: assigning or passing one copies it, so a function that
+  changes a map returns it (a map parameter written and not returned is
+  `ARR-001`).
 - There is no set type. A set of names is a `Map[Text, Bool]`.
+
+Since `2026-12-08-11` a map may also be keyed by `Int`, `Map[Int, T]`, with
+the same operations; its `keys(m)` is an `Int[]` and `loop k in m` gives Ints
+(decision D121). Memo tables and graphs read better that way than through
+`int_to_text`:
+
+```aether
+fn main() -> Void {
+    let memo: Map[Int, Int] = {0: 0, 1: 1};
+    loop n in 2..10 {
+        memo[n] = memo[n - 1] + memo[n - 2];
+    }
+    let adj: Map[Int, Int[]] = {};
+    adj[3] = [1, 2];
+    adj[3] = adj[3] + [7];
+    fx {
+        println(memo[9], " ", length(memo), " ", has(memo, 12));
+        loop k in adj { println(k + 1, ": ", length(adj[k])); }
+    }
+}
+```
+
+```text
+34 10 false
+4: 3
+```
+
+A Text key into an Int map, or an Int one into a Text map, is `TYPE-001`; the
+hint says which conversion fits, or which declaration.
 
 Reading a missing key stops the program and says how to avoid it:
 
@@ -1872,7 +1922,7 @@ The codes you will meet most often:
 | `FX-001` | an effect outside an `fx` block | wrap it in `fx { }` |
 | `ANN-001` | a misplaced annotation, or a `@pure` function with effects | move it; keep effects out of pure code |
 | `FLOW-001` | a function that can end without returning a value | add the missing `ret` |
-| `ARR-001` | an array or map argument changed but not returned | return it and reassign |
+| `ARR-001` | a map argument (or an array one in a `@pure` or a module's function) changed but not returned | return it and reassign |
 | `LOOP-001` | a `loop x in xs` body that changes `xs` | index a worklist, or walk a copy |
 | `TUP-001` | a tuple used outside its narrow forms | unpack the call, or return a record |
 | `FIELD-002`, `FIELD-003` | an unknown field; a field default that is not a literal | the declared name; set it at construction |

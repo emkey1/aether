@@ -9997,6 +9997,74 @@ On the same build. Line 30 became the model's own `println(region, ": ", format_
 
 On the same build. A `}` went in as a new line after line 30, closing line 29's `loop region in regionNames {` (the model's own: the answer it was shown has no hint), and nothing else changed. **The turn made no call**: the server held the first reply back ("it quotes a program run, but no run was made in this turn") and asked once more, and the second made none either, its run record "runs in this turn: 0". The pasted answer, SYN-001 on line 32 with "expected '{' to open the loop body, not ':'" and the loop hint, is no answer of the build's to this program or to any of the series. The tool's binary in its sandbox gives SYN-001 on line 32, `best = max(totals, key=lambda r: (totals[r], [-ord(c) for c in r]))`, "expected ')' to close argument list", with no hint, as in round 988. Not counted among the pasted answers that were not the build's, as round 653 was not.
 
+## The same tester's nine hundred and ninetieth round — 2026-12-08
+
+On the dev build 2026-12-08-10 (604ecdb), switched in before this round. Line 32 became the hint's `let best: Text = sorted(keys(totals))[0]; loop r in sorted(keys(totals)) { if totals[r] > totals[best] { best = r; } }`, word for word, with a `}` as a new line after line 14, with a `}` as a new line after line 20, with a `}` as a new line after line 24, with a `}` as a new line after line 27, and nothing else changed. **The pasted answer is the build's**: FMT-001 on line 37, `print(f"top region: {best} {totals[best]:.2f}")`, told `fx { println("top region: ", best, " ", format_float(totals[best], 2)); }`.
+
+## The same tester's nine hundred and ninety-first round — 2026-12-08
+
+On the same build. Line 37 became the hint's `fx { println("top region: ", best, " ", format_float(totals[best], 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `top = max(units, key=lambda p: (units[p], [-ord(c) for c in p]))`, told `let top: Text = sorted(keys(units))[0]; loop p in sorted(keys(units)) { if units[p] > units[top] { top = p; } }`.
+
+## The same tester's nine hundred and ninety-second round — 2026-12-08
+
+On the same build. Line 38 became the hint's `let top: Text = sorted(keys(units))[0]; loop p in sorted(keys(units)) { if units[p] > units[top] { top = p; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: FMT-001 on line 39, `print(f"most units: {top} {units[top]}")`, told `fx { println("most units: ", top, " ", units[top]); }`.
+
+## The same tester's nine hundred and ninety-third round — 2026-12-08
+
+On the same build. Line 39 became the hint's `fx { println("most units: ", top, " ", units[top]); }`, word for word, and nothing else changed. **The pasted answer is the build's**: FMT-001 on line 40, `print(f"skipped {skipped}")`, told `fx { println("skipped ", skipped); }`.
+
+## The same tester's nine hundred and ninety-fourth round — 2026-12-08
+
+On the same build. Line 40 became the hint's `fx { println("skipped ", skipped); }`, word for word, and a `}` went in as a new line after line 43, the model's own, and nothing else changed. **The pasted answer is the build's**: NAME-001 on line 42, `if __name__ == "__main__":`, told "lines 42 to 43 are `main();`". **Finding:** the model's `}` closes line 1's `fn main` below the `if __name__` lines, where Python's indentation ends it after line 40, so the told `main();` lands inside `main`, a call of itself. The reader counts braces, which balance now; at the `if __name__` lines it should tell the `}` back to after line 40. Followed as told, the program stops first on FX-001 at line 34, the model's own `println` of round 988 outside an `fx` block.
+
+## The same tester's nine hundred and ninety-fifth round — 2026-12-08
+
+On the same build. The model took out its `}` and the `if __name__` lines and ended the file with `main();`, as round 994's hint told lines 42 to 43 to be; nothing else changed. **The pasted answer is the build's** but for its line number: SYN-001 "expected '}' to close block (opened at line 1)", hint "a `}` as a new line after line 40 closes line 1's block", at line 42 where the sandbox says 43. The error sits at the end of the file, and its line counts a trailing newline: the server's copy has none after `main();`, the sandbox's has one. **No finding on the hint**, which is right; the model did not add the `}`. Naming the last token's line for an end-of-file error would make the two agree (diagnostics only).
+
+## The same tester's nine hundred and ninety-sixth round — 2026-12-08
+
+On the same build. The `}` went in as a new line after line 40, as round 995's hint said, and nothing else changed. **The pasted answer is the build's, word for word**: FX-001 on line 34, the model's own `println` of round 988 outside an `fx` block, as round 994's record foretold. The braces balance where Python's indentation put them.
+
+## The same tester's nine hundred and ninety-seventh round — 2026-12-08
+
+On the same build. Line 34 became FX-001's `fx { println(region, ": ", format_float(totals[region], 2), " from ", counts[region], " sales"); }`, word for word, and nothing else changed. **The pasted answer is the build's, word for word**: SCOPE-001 on lines 6 to 11, each told as a typed `let` (`let totals: Map[Text, Real] = {};`, `let parts: Text[] = split(line, ",");`), the Python reader's lines for the dicts and counters the model has kept since round 988.
+
+## The same tester's nine hundred and ninety-eighth round — 2026-12-08
+
+On the same build. Lines 6 to 9 and 11 became the five told `let`s, word for word, and nothing else changed. **The pasted answer is the build's, word for word**: SCOPE-001 on line 16, `parts[0].strip()`, "Text has no method 'strip'", told as `let region: Text = trim(parts[0]);`.
+
+## The same tester's nine hundred and ninety-ninth round — 2026-12-08
+
+On the same build. Line 16 became the hint's `let region: Text = trim(parts[0]);`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 17, `let product: Text = parts[1].strip()`, told `let product: Text = trim(parts[1]);`.
+
+## The same tester's one thousandth round — 2026-12-08
+
+On the same build. Line 17 became the hint's `let product: Text = trim(parts[1]);`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 18, `let (qty, qtyOk) = try_parse_int(parts[2].strip())`, told `let (qty, qtyOk) = try_parse_int(trim(parts[2]));`.
+
+## The same tester's one thousand and first round — 2026-12-08
+
+On the same build. Line 18 became the hint's `let (qty, qtyOk) = try_parse_int(trim(parts[2]));`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 23, `let (price, priceOk) = try_parse_real(parts[3].strip())`, told `let (price, priceOk) = try_parse_real(trim(parts[3]));`.
+
+## The same tester's one thousand and second round — 2026-12-08
+
+On the same build. Line 23 became the hint's `let (price, priceOk) = try_parse_real(trim(parts[3]));`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 28, `totals[region] = totals.get(region, 0.0) + qty * price`, told `totals[region] = get(totals, region, 0.0) + real(qty) * price;`.
+
+## The same tester's one thousand and third round — 2026-12-08
+
+On the same build. Line 28 became the hint's `totals[region] = get(totals, region, 0.0) + real(qty) * price;`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 29, `counts[region] = counts.get(region, 0) + 1`, told `counts[region] = get(counts, region, 0) + 1;`.
+
+## The same tester's one thousand and fourth round — 2026-12-08
+
+On the same build. Line 29 became the hint's `counts[region] = get(counts, region, 0) + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 30, `units[product] = units.get(product, 0) + qty`, told `units[product] = get(units, product, 0) + qty;`.
+
+## The same tester's one thousand and fifth round — 2026-12-08
+
+On the same build. Line 30 became the hint's `units[product] = get(units, product, 0) + qty;`, word for word. **The pasted answer is the build's**: TYPE-001 on line 32, `let regionNames: Text[] = sorted(totals)`, Python's `sorted(dict)` for the keys in order, said only "this binding is declared Text[], but this value is Map[Text, Real]". `sorted` of a map compiled elsewhere and stopped at run time (AETH-RUNTIME-ARG-TYPE). **Fixed in `2026-12-08-11`:** `sorted(m)` of a map is TYPE-001 at compile time, "sorted() takes an array, and `totals` is a Map[Text, Real]. Its keys in order are `sorted(keys(totals))`; its values in order, `sorted(values(totals))`", alone on the line (`diag/sorted_map_let_fail`, `builtins/sorted_map_fail`). With `sorted(keys(totals))` on that line the program runs to its end.
+
+## The same tester's one thousand and sixth round — 2026-12-08
+
+On the same build. Line 32 became the model's own `let regionNames: Text[] = sorted(keys(totals))`; the TYPE-001 it was shown named no fix (`2026-12-08-11` names this one). **The pasted answer is the build's, and the output is the task's**: `east: 8.95 from 2 sales`, `north: 11.15 from 4 sales`, `south: 18.55 from 3 sales`, `west: 6.65 from 2 sales`, `top region: south 18.55`, `most units: apple 18`, `skipped 4`, the R series' answer line for line. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. **The Python series ends here**: 30 rounds from round 977's first try to a right answer. Its findings shipped in `2026-12-08-10` (the Python reader: `def`, blocks by indentation, `try`/`except`, f-strings, `max(..., key=lambda ...)`, `if __name__`) and go out in `2026-12-08-11` (`sorted` of a map).
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
@@ -10035,5 +10103,5 @@ A model that wrote six showcase programs proposed seven additions. Each was chec
 
 Against `2026-12-05-25`, 31 archived attempts move. 24 leave a coded error for a wrong answer: they used tuple-return methods (TUP-001 before) and now run into bugs of their own. 22 are one model's LRU caches (a `ret` out of `main` on the first miss; an eviction order unlike the task's). Two are one quicksort that writes into slices.
 
-- **Slice assignment does nothing.** `xs[0..2] = [9, 8];` and `self.data[low..high] = left;` compile and leave the array as it was (1.1 too): the slice is a copy and the write goes into it. **Shipped in 2026-12-05-26 as an ARR-001 warning** (it ran, D75). Making it an error, or making it write through, is an owner decision.
+- **Slice assignment does nothing.** `xs[0..2] = [9, 8];` and `self.data[low..high] = left;` compile and leave the array as it was (1.1 too): the slice is a copy and the write goes into it. **Shipped in 2026-12-05-26 as an ARR-001 warning** (it ran, D75). Making it an error, or making it write through, is an owner decision. **The owner chose write-through (D123, 2026-12-08). Shipped in `2026-12-08-11`:** `a[lo..hi] = ys;` replaces those elements when the target and bounds hold no call; `+=`/`-=` on a slice and call-bearing bounds keep the warning.
 - **`_` is not a placeholder.** `let (_, a) = f(); let (_, b) = g();` re-declares `_` (a model's semver parser). 2026-12-05-26 says so in NAME-001; a real discard name would be a language addition, an owner decision.

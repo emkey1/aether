@@ -1,0 +1,9 @@
+// An array beside a single value never compares: `loop queue < 0 {`
+// (a benchmark BFS) compiled and stopped at run time with the uncoded
+// "Operands not comparable for operator '<'. Left operand: ARRAY".
+fn main() -> Void {
+    let queue: Int[] = [0];
+    let seen: Map[Int, Bool] = {};
+    loop queue < 0 { break; }
+    if seen == 1 { fx { println("no"); } }
+}

@@ -1,4 +1,4 @@
-// D68: a literal key that is not Text.
+// D68, D121: a literal key that is neither Text nor Int.
 fn main() -> Void {
-    let m = {1: "one"};
+    let m = {1.5: "one"};
 }

@@ -1,0 +1,2 @@
+`left` holds the array quicksort() returns, and nothing reads it
+Reassign instead: `xs = quicksort(xs, ...);`

@@ -1,0 +1,14 @@
+// D121: an Int-keyed map as a parameter, a record field and a Real map.
+fn total(m: Map[Int, Real]) -> Real {
+    let s: Real = 0.0;
+    loop k in m { s = s + m[k]; }
+    ret s;
+}
+type Inv { stock: Map[Int, Int]; }
+fn main() -> Void {
+    let prices: Map[Int, Real] = {10: 1.5, 20: 2};
+    let inv = new Inv { stock: {7: 3} };
+    inv.stock[8] = 4;
+    let t: Map[Text, Int] = {"a": 1};
+    fx { println(format_float(total(prices), 2), " ", length(inv.stock), " ", inv.stock[8]); }
+}

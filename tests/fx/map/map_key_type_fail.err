@@ -1,1 +1,1 @@
-write `Map[Text, T]`
+write `Map[Text, T]` or `Map[Int, T]`

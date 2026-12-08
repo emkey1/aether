@@ -1,0 +1,37 @@
+// D122: quicksort returns its array, so it works on a copy, and what it changes
+// is in the array it returns. Binding the recursive calls to `left` and `right`
+// and never reading them dropped every change below the top partition: the
+// benchmark's quicksorts printed a half-sorted list. ARR-001, as a call
+// statement that drops the array is.
+fn partition(xs: Int[], lo: Int, hi: Int) -> Int {
+    let pivot: Int = xs[hi];
+    let store: Int = lo;
+    loop j in lo..hi {
+        if xs[j] < pivot {
+            let t: Int = xs[store];
+            xs[store] = xs[j];
+            xs[j] = t;
+            store = store + 1;
+        }
+    }
+    let t: Int = xs[store];
+    xs[store] = xs[hi];
+    xs[hi] = t;
+    ret store;
+}
+
+fn quicksort(xs: Int[], lo: Int, hi: Int) -> Int[] {
+    if lo >= hi {
+        ret xs;
+    }
+    let p: Int = partition(xs, lo, hi);
+    let left: Int[] = quicksort(xs, lo, p - 1);
+    let right: Int[] = quicksort(xs, p + 1, hi);
+    ret xs;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [6, 3, 9, 1, 7, 4, 8, 2, 5];
+    xs = quicksort(xs, 0, length(xs) - 1);
+    fx { println(xs[0], " ", xs[8]); }
+}

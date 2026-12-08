@@ -1,4 +1,4 @@
-// D68: Map[Int, T] is not a type in this release (Text keys only).
+// D68, D121: a map's keys are Text or Int; `Map[Real, T]` is not a type.
 fn main() -> Void {
-    let m: Map[Int, Text] = {};
+    let m: Map[Real, Text] = {};
 }

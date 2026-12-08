@@ -1,0 +1,19 @@
+// D122: a par branch that passes a global array to a function writing its
+// parameter writes the global, and another branch reads it: PAR-001.
+let shared: Int[] = [0, 0, 0];
+fn setFirst(row: Int[], v: Int) -> Void {
+    row[0] = v;
+}
+fn reader() -> Int {
+    ret shared[0];
+}
+fn writer() -> Void {
+    setFirst(shared, 3);
+}
+fn main() -> Void {
+    par {
+        writer();
+        reader();
+    }
+    fx { println(shared[0]); }
+}

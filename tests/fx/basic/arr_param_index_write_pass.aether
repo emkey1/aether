@@ -1,0 +1,12 @@
+// D122: writing an element of an array parameter the function never returns
+// writes the caller's array (it was ARR-001 from 2026-10-20 to 2026-12-08).
+fn setFirst(arr: Int[]) -> Void {
+    arr[0] = 999;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    setFirst(xs);
+    fx { println("xs[0]=", xs[0]); }
+    ret;
+}

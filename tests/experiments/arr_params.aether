@@ -1,8 +1,9 @@
 // D8 experiment fixture: textbook Lomuto quicksort, whose swaps write into an
 // array parameter, plus a grid helper, an append helper that returns its
 // parameter, a whole-value copy of a parameter and an rvalue argument. Under
-// V-strict, the default since 2026-10-20 (D8), the lost writes are ARR-001
-// errors; arrays=ref sorts in place.
+// V-strict, the default from 2026-10-20 (D8), the lost writes were ARR-001
+// errors; since D122 (2026-12-08) they are the caller's array, as under
+// arrays=ref, which also passes the returned `grow` parameter by reference.
 fn partition(xs: Int[], lo: Int, hi: Int) -> Int {
     let p: Int = xs[hi];
     let i: Int = lo;

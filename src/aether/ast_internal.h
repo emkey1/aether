@@ -505,6 +505,8 @@ bool aetherStdlibPreludeIsEffectful(const char *name);
 bool aetherTypeNameIsMap(const char *name);
 char *aetherMapValueTypeName(const char *mapName);
 char *aetherMapTypeNameOf(const char *valueName);
+char *aetherMapTypeNameOfKey(const char *keyName, const char *valueName);
+bool aetherMapTypeHasIntKeys(const char *mapName);
 VarType aetherVarTypeForTypeName(const char *name);
 AST *aetherBuildMapTypeNode(const char *mapName, AST *valueNode, int line);
 AST *aetherBuildMapTypeNodeFromName(const char *name, size_t len, int line, VarType *outType);

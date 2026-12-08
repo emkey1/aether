@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-07-1*
+*Guide version: 2026-12-08-1*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -1310,6 +1310,9 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   instead, and one whose start is after its stop is `""`). This is sugar scoped to indexing brackets, not a first-class Range
   value -- `a..b` has no meaning outside `[...]`, and a `loop` range still needs
   both bounds
+- `xs[a..b] = ys;` replaces those elements: it is `xs = xs[..a] + ys +
+  xs[b..];`, with the slice's bound checks (`xs[0..2] = [xs[1], xs[0]];` swaps
+  two). `+=` on a slice changes only a copy (an ARR-001 warning)
 - `length(xs)` canonical; `len(xs)` and `xs.len` accepted
 - `[v; n]` is n copies of v: `let counts: Int[] = [0; 26];`, a table
   `let grid: Int[][] = [[0; cols]; rows];` (each row its own copy); v and n are
@@ -1322,7 +1325,7 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
 - records and tuples compare by value too: `a == b` is true when every field
   (tuple slot) is equal, recursively; `same(a, b)` asks whether two records are
   the same record. `== nil` works as before
-- copying a nested array (`let b: Int[][] = a;`, passing it, or placing it in a
+- copying a nested array (`let b: Int[][] = a;`, or placing it in a
   literal) copies its rows too, however they were built: `b[0][0] = 99` never
   changes `a`. An array of records copies the references, not the records:
   after `let qs: P[] = ps;`, `qs[0].x = 5` changes `ps[0].x` too; build new
@@ -1333,29 +1336,45 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   `TYPE-001` error. Loop and print each element:
   `fx { loop x in xs { print(x, " "); } println(""); }`
 
-**Arrays are value-copied where they cross a function boundary; records are
-pointer-backed and are not.** Passing `xs` into a function hands that
-function its own copy: mutating it there (`arr[0] = 9;` inside the callee)
-never changes the caller's array, unlike the identical pattern on a record
-parameter (which *does* propagate, since records are reference-backed). If a
-function needs to transform an array for its caller, return the new array
-and reassign at the call site:
+**An array parameter the function writes and never returns is the caller's
+array.** A write -- an element (`a[i] = v`), a nested element
+(`grid[r][c] = v`), an append or a reassignment, made directly or by passing
+the array on to a function that writes it -- changes the caller's array, as a
+record parameter's field writes always do:
+
+```aether
+fn swap(a: Int[], i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [3, 1, 2];
+    swap(xs, 0, 1);             // xs itself changes
+    fx { println(xs[0], " ", xs[1]); }    // 1 3
+}
+```
+
+A function that returns its array parameter works on its own copy, and the
+caller reassigns:
 
 ```aether
 fn doubleAll(arr: Int[]) -> Int[] {
     loop i in 0..length(arr) { arr[i] = arr[i] * 2; }
-    ret arr;                    // required -- in-place writes alone are invisible to the caller
+    ret arr;
 }
 xs = doubleAll(xs);
 ```
 
-A function that changes an array parameter -- an element (`arr[i] = v`), a
-nested element (`grid[r][c] = v`), an append or a reassignment -- and never
-returns it is a compile-time `[ARR-001]` error, and so is a call statement that
-throws away the array it returns (`sortDesc(xs);`, `sorted(xs);`): the caller
-would never see the change. Return it and reassign, `xs = f(xs)`. For scratch
-work inside a function, copy the parameter to a local first
-(`let work: Int[] = xs;`) and change the copy.
+A call statement that throws away the array it returns (`doubleAll(xs);`,
+`sorted(xs);`) is `[ARR-001]`, and so is a `let` bound to it and never read
+(`let left: Int[] = quicksort(xs, lo, p - 1);`). For scratch work, copy the parameter to a local
+first (`let work: Int[] = xs;`): the copy is the function's own. A parameter
+stays a copy, and a write to it never returned is `[ARR-001]`, in a `@pure`
+function, in a module's function, and for a map. A `par` loop hands each worker
+its own `xs[i]`, so a call there that writes an array parameter is `[PAR-001]`:
+keep each row in a record and write its field.
 
 Scalar parameters (`Int`, `Real`, `Bool`, `Text`) are copies too: a parser
 helper that advances its `pos` never moves the caller's `pos`, so every level
@@ -1451,7 +1470,8 @@ fn evensDoubled(xs: Int[]) -> Int[] {
 
 `Map[Text, T]` maps Text keys to values of one type `T` (any type: `Int`,
 `Real`, `Text`, `Bool`, a record, an array, another map). Use it for counting,
-grouping and lookups by name.
+grouping and lookups by name. `Map[Int, T]` keys by Int instead (`memo[n]`,
+`adj[node]`), with the same operations; its `keys(m)` is an `Int[]`.
 
 ```aether
 @pure
@@ -1492,11 +1512,12 @@ fn main() -> Void {
   a key keeps its place; `remove` then re-insert moves it to the end. For
   sorted output, loop over `sorted(keys(m))`.
 - `{}` needs a declared type: `let m: Map[Text, Int] = {};`. A literal's values
-  are one type, keys are Text (`m[int_to_text(i)]` for a number), and a key
+  are one type, its keys are the map's key type (`{1: "a"}` for a
+  `Map[Int, Text]`; a Text map's number key is `m[int_to_text(i)]`), and a key
   written twice in one literal is NAME-001.
-- A map is a **value**, like an array: `let b = m;` and a call copy it. A
-  function that changes a map returns it, `m = add(m, w)`; a write to a map
-  parameter that is not returned is lost (ARR-001).
+- A map is a **value**: `let b = m;` and a call copy it. A function that
+  changes a map returns it, `m = add(m, w)`; a write to a map parameter that is
+  not returned is ARR-001.
 - `==` compares keys and values, ignoring order. `println(m)` prints
   `{"ann": 31, "cid": 40}` in insertion order; a map of records does not print
   (loop and print the fields).
@@ -2285,13 +2306,14 @@ does not exist — re-read the message rather than inventing a rule for it.
   tuple-returning function or method, return a record instead and read its fields.
 - **[BUILT-002]** a listed builtin called with the wrong number of arguments →
   use the count in its signature (`format_float(r, 2)`, never a width slot).
-- **[ARR-001]** a function changes an array or map parameter it never returns
-  (`xs[i] = v`, `grid[r][c] = v`, `m[k] = v`, an append), or a call's returned
-  array or map is thrown away (`sortDesc(xs);`) → return it and reassign,
-  `xs = f(xs)`; for scratch work, copy it to a local first.
+- **[ARR-001]** a function changes a map parameter it never returns
+  (`m[k] = v`), a `@pure` or a module's function changes an array parameter, or
+  a call's returned array or map is thrown away (`doubleAll(xs);`, or a `let`
+  bound to it that nothing reads) → return it
+  and reassign, `xs = f(xs)`; for scratch work, copy it to a local first.
 - **[LOOP-001]** a `loop x in xs` body changes `xs`: an append, an element
   write, a new array, the index `r` of `loop x in rows[r]`, or a call to a
-  nested fn that writes it → walk a worklist by index, `let i: Int = 0; loop
+  function that writes it → walk a worklist by index, `let i: Int = 0; loop
   i < len(xs) { let x: Int = xs[i]; ... i = i + 1; }`, or copy first and walk
   the copy: `let snapshot: Int[] = xs; loop x in snapshot { ... }`.
 - **[LOOP-002]** (warning) a `loop x in xs` body assigns `x` and never reads it

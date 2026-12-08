@@ -1,0 +1,4 @@
+// D121: keys are Text or Int; another key type is refused.
+fn main() -> Void {
+    let m: Map[Real, Text] = {};
+}

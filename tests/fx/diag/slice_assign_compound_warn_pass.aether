@@ -1,0 +1,12 @@
+// D123 writes `X[lo..hi] = E;` through. `+=` on a slice, and a slice whose
+// bound has a call in it (the rebuild would read it twice), still change only
+// a copy: an ARR-001 warning.
+fn pick() -> Int {
+    ret 1;
+}
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4];
+    xs[0..2] += [9];
+    xs[0..pick()] = [5];
+    fx { println(length(xs), " ", xs[0]); }
+}

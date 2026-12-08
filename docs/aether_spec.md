@@ -624,7 +624,7 @@ ConstDecl  = "const" Ident [ ":" TypeName ] "=" Expr ";" ;
 Type       = ( TypeName | MapType ) { "[" "]" } ;
 TypeName   = "Int" | "Real" | "Text" | "Bool" | "Void" | "ToonDoc" | "ToonNode"
            | "MStream" | Ident ;
-MapType    = "Map" "[" "Text" "," Type "]" ;
+MapType    = "Map" "[" ( "Text" | "Int" ) "," Type "]" ;
 ```
 
 A record type's fields are `name: Type;`, one per declaration, with an optional
@@ -634,12 +634,14 @@ bare names (METH-001: methods do not capture outer locals either). A `type` or `
 `T[]` is a dynamic array of `T`; `T[][]` an array of arrays.
 
 `Map[Text, T]` (decision D68) maps Text keys to values of any type `T`, records,
-arrays and maps included. Like an array it is a value: `let b = a;` and a call
-copy it, and a function that changes a map returns it (`m = f(m)`; an
-un-returned write to a map parameter is ARR-001, as for arrays). Iteration is in
-insertion order: overwriting a key keeps its place, removing and re-inserting
-moves it to the end. Keys are Text in this release: any other key type, and an
-Int key in `m[k]`, is TYPE-001. `m[k]` reads a key that must be present (a
+arrays and maps included, and `Map[Int, T]` (D121) maps Int keys the same way.
+A map is a value: `let b = a;` and a call copy it, and a function that changes
+a map returns it (`m = f(m)`; an un-returned write to a map parameter is
+ARR-001). Iteration is in insertion order: overwriting a key keeps its place,
+removing and re-inserting moves it to the end. Any other key type is TYPE-001,
+and so is a key of the other kind in `m[k]` (a Text key into a `Map[Int, T]`,
+an Int one into a `Map[Text, T]`). `keys(m)` of a `Map[Int, T]` is an `Int[]`,
+and `loop k in m` gives Ints. `m[k]` reads a key that must be present (a
 missing key stops the program with a run-time error naming it), `m[k] = v`
 inserts or overwrites, and the functions are `has(m, k)`, `get(m, k, default)`,
 `remove(m, k)` (no-op when absent), `keys(m)`, `values(m)` (both in insertion
@@ -675,7 +677,28 @@ b {"short": ["ab"]}
 
 ```aether @reject=TYPE-001 id=G.MapType.2
 fn main() -> Void {
+    let byWeight: Map[Real, Text] = {};
+}
+```
+
+```aether @ok id=G.MapType.3
+fn main() -> Void {
+    let byId: Map[Int, Text] = {7: "ann", 3: "bob"};
+    byId[12] = "cid";
+    let total: Int = 0;
+    loop k in byId { total = total + k; }
+    fx { println(byId[3], " ", total, " ", keys(byId)[2] * 2, " ", has(byId, 5)); }
+}
+```
+
+```text
+bob 22 24 false
+```
+
+```aether @reject=TYPE-001 id=G.MapType.4
+fn main() -> Void {
     let byId: Map[Int, Text] = {};
+    byId["7"] = "ann";
 }
 ```
 
@@ -904,7 +927,8 @@ and waits for all of them; `a` and `b` are evaluated once. Its calls may pass
 scalars and `xs[i]`, an array indexed by the loop's own name, and nothing else
 that the workers would share (PAR-001): each worker gets its own slice of `xs`,
 whose records are the caller's, so a call that writes `xs[i].f` writes the
-caller's record.
+caller's record. A call that writes an array parameter (D122) given `xs[i]`
+would write the worker's copy of that row, and is PAR-001.
 
 An expression statement must do something: a call, or an assignment. One that
 only computes a value is SYN-001 "this expression has no effect" (in a non-Void
@@ -1774,6 +1798,27 @@ fn main() -> Void {
 A slice may leave out one bound: `xs[a..]` is `xs[a..length(xs)]` and
 `xs[..b]` is `xs[0..b]`, on arrays and `Text` alike. The base is evaluated once.
 
+A slice on the left of `=` replaces those elements (D123): `X[a..b] = E;` is
+`X = X[..a] + E + X[b..];` after the bound checks of `X[a..b]`, for an array or
+a `Text`, a variable, a field or an element (`g[1][0..2] = [0];`). `E` is
+evaluated before `X` changes. A target or a bound with a call in it, and `+=`
+or `-=` on a slice, still write into a copy (an ARR-001 warning).
+
+```aether @ok id=G.Postfix.7
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4, 5];
+    xs[1..3] = [9];
+    xs[0..2] = [xs[1], xs[0]];
+    let t: Text = "hello";
+    t[0..1] = "J";
+    fx { println(length(xs), " ", xs[0], xs[1], xs[2], " ", t); }
+}
+```
+
+```text
+4 914 Jello
+```
+
 ```aether @ok id=G.Postfix.4
 fn main() -> Void {
     let xs: Int[] = [5, 6, 7];
@@ -1956,8 +2001,8 @@ fn main() -> Void {
 3 05
 ```
 
-A map literal (D68) is `{"k": v, ...}`; its keys are Text and its values one
-type. `{}` is the empty map and needs a declared type (`let m: Map[Text, Int] =
+A map literal (D68) is `{"k": v, ...}`; its keys are the map's key type, Text
+or Int (`{1: "a"}`, D121), and its values one type. `{}` is the empty map and needs a declared type (`let m: Map[Text, Int] =
 {};`); a key written twice is NAME-001. A `{` that starts a statement opens a
 block, and one directly after `if`, `loop` or `while` is that statement's body,
 so a literal never stands there; elsewhere `{` followed by `}` or by an
@@ -2193,10 +2238,14 @@ fn main() -> Void {
 To be written: evaluation order, the value model, integers, Text, printing and
 run-time errors. Open rows:
 
-- **D8**, array semantics: V-strict. Arrays are values (copies are deep for
-  nested arrays since `2026-10-16-5`); a function that changes an array
-  parameter (an element, a nested element, an append or a reassignment) and
-  never returns it is ARR-001, an error, and so is a call statement that throws
+- **D8**, array semantics, as amended by **D122** (2026-12-08). Arrays are
+  values (copies are deep for nested arrays since `2026-10-16-5`): `let b = a;`
+  copies, and so does passing an array to a parameter the function only reads
+  or returns. A parameter the function writes (an element, a nested element, an
+  append or a reassignment, directly or by passing it to such a parameter of
+  another function) and never returns is the caller's array (D.arrparam.1). In
+  a `@pure` function and in an imported module's function such a write is
+  still ARR-001, an error (D.arrparam.3), and so is a call statement that throws
   away the array returned by a call it passed an array to.
 - **D77**, scalar parameters (`Int`, `Real`, `Bool`, `Text`) are copies too: a
   callee's assignment to one never reaches the caller. PARAM-001 warns when the
@@ -2210,7 +2259,8 @@ run-time errors. Open rows:
 - **D86**, a `loop x in xs` body may not change `xs`: an assignment or append
   to it (or to a path above or below it, such as `o` or `o.items[i]` for
   `loop x in o.items`), an assignment to a variable in its index (`r` in
-  `loop x in rows[r]`), or a call to a nested function that writes it is
+  `loop x in rows[r]`), or a call to a function that writes it (a nested
+  function's capture, or since D122 an array parameter) is
   LOOP-001 (D.foreach.1). A worklist walks by index (`loop i < len(xs)`), and
   a copy (`let snapshot: T[] = xs;`) walks the old contents. A method that
   changes the walked field through its record is not detected. `loop k in m`
@@ -2228,14 +2278,35 @@ run-time errors. Open rows:
 - **D33**, print widths and Bool spelling; **D46**, `println` puts nothing
   between its arguments.
 
-```aether @reject=ARR-001 id=D.arrparam.1
+```aether @ok id=D.arrparam.1
 fn bump(xs: Int[]) -> Void {
     xs[0] = xs[0] + 1;
+}
+fn bumpBoth(xs: Int[]) -> Void {
+    bump(xs);
+    bump(xs);
 }
 fn main() -> Void {
     let xs: Int[] = [1];
     bump(xs);
+    bumpBoth(xs);
     fx { println(xs[0]); }
+}
+```
+
+```text
+4
+```
+
+```aether @reject=ARR-001 id=D.arrparam.3
+@pure
+fn bumped(xs: Int[]) -> Int {
+    xs[0] = xs[0] + 1;
+    ret xs[0];
+}
+fn main() -> Void {
+    let xs: Int[] = [1];
+    fx { println(bumped(xs)); }
 }
 ```
 

@@ -130,15 +130,24 @@ static AetherType mapValueType(AetherType m) {
     return typeFromAetherName(v, (size_t)(end - v));
 }
 
-static AetherType mapTypeOfValue(AetherType v) {
+/* D121: does a map type have Int keys ("Map[Int, T]")? */
+static int mapHasIntKeys(AetherType m) {
+    return m.kind == AETHER_T_MAP && m.name && !strncmp(m.name, "Map[Int,", 8);
+}
+
+static AetherType mapTypeOfKeyValue(int intKeys, AetherType v) {
     char vn[160];
     if (v.kind == AETHER_T_UNKNOWN || v.kind == AETHER_T_VOID || v.kind == AETHER_T_NIL)
         return mk(AETHER_T_MAP);
     if (v.kind == AETHER_T_CHAR) v.kind = AETHER_T_TEXT;
     aetherTypeFormat(v, vn, sizeof(vn));
     char full[200];
-    snprintf(full, sizeof(full), "Map[Text, %s]", vn);
+    snprintf(full, sizeof(full), "Map[%s, %s]", intKeys ? "Int" : "Text", vn);
     return mkNamed(AETHER_T_MAP, internName(full, strlen(full)));
+}
+
+static AetherType mapTypeOfValue(AetherType v) {
+    return mapTypeOfKeyValue(0, v);
 }
 
 /* Does a map type (or an array of them) contain a record anywhere? Such a
@@ -297,6 +306,9 @@ const char *aetherTypeFormat(AetherType t, char *buf, size_t n) {
 static AetherAgreement mapAgreement(const char *want, const char *have) {
     if (!want || !have) return AETHER_AGREE_COMPAT;
     if (strcmp(want, have) == 0) return AETHER_AGREE_EXACT;
+    /* D121: Int keys and Text keys never agree */
+    if ((strncmp(want, "Map[Int,", 8) == 0) != (strncmp(have, "Map[Int,", 8) == 0))
+        return AETHER_AGREE_MISMATCH;
     AetherAgreement a = aetherTypeAgreement(mapValueType(mkNamed(AETHER_T_MAP, want)),
                                             mapValueType(mkNamed(AETHER_T_MAP, have)));
     if (a == AETHER_AGREE_NARROW) return AETHER_AGREE_MISMATCH;
@@ -949,16 +961,16 @@ static AetherType typeOfMapCall(const AST *e, const AetherTypeEnv *env, int *han
         AetherType v = aetherTypeOf(e->children[2], env);
         for (int i = 4; i < e->child_count && v.kind == AETHER_T_INT; i += 2)
             if (aetherTypeOf(e->children[i], env).kind == AETHER_T_REAL) v = mk(AETHER_T_REAL);
-        return mapTypeOfValue(v);
+        return mapTypeOfKeyValue(aetherTypeOf(e->children[1], env).kind == AETHER_T_INT, v);
     }
     AetherType m = e->child_count >= 1 ? aetherTypeOf(e->children[0], env) : mk(AETHER_T_UNKNOWN);
     if (!strcmp(n, "aether_map_get") || !strcmp(n, "aether_map_get_or")) return mapValueType(m);
     if (!strcmp(n, "aether_map_has")) return mk(AETHER_T_BOOL);
     if (!strcmp(n, "aether_map_length")) return mk(AETHER_T_INT);
-    if (!strcmp(n, "aether_map_keys")) {
+    if (!strcmp(n, "aether_map_keys") || !strcmp(n, "aether_map_int_keys")) {
         AetherType t = mk(AETHER_T_ARRAY);
         t.rank = 1;
-        t.elem = AETHER_T_TEXT;
+        t.elem = (!strcmp(n, "aether_map_int_keys") || mapHasIntKeys(m)) ? AETHER_T_INT : AETHER_T_TEXT;
         return t;
     }
     if (!strcmp(n, "aether_map_values")) {
@@ -1864,6 +1876,13 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
         where = "this tuple slot is";
     AetherType have = aetherTypeOf(value, env);
     if (aetherTypeAgreement(use->want, have) != AETHER_AGREE_MISMATCH) return;
+    /* `sorted(m)` of a map: ruleSortedMap says what to write instead. */
+    if (have.kind == AETHER_T_MAP && value && value->type == AST_PROCEDURE_CALL && value->child_count > 0) {
+        const char *sn = callName(value);
+        if (sn && strncasecmp(sn, "aether_", 7) == 0) sn += 7;
+        if (sn && !strcasecmp(sn, "sorted") && aetherTypeOf(value->children[0], env).kind == AETHER_T_MAP)
+            return;
+    }
     char want[160], got[160], detail[640];
     aetherTypeFormat(use->want, want, sizeof(want));
     aetherTypeFormat(have, got, sizeof(got));
@@ -2389,6 +2408,33 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
             ruleReport(c, e->children[0], detail);
             return 1;
         }
+        if (mapHasIntKeys(m)) {
+            /* D121: an Int-keyed map takes Int keys */
+            if (k.kind != AETHER_T_UNKNOWN && k.kind != AETHER_T_INT) {
+                char got[160], mt[160], detail[480];
+                aetherTypeFormat(k, got, sizeof(got));
+                aetherTypeFormat(m, mt, sizeof(mt));
+                /* `get(adj, int_to_text(u), [])` into a `Map[Int, Int[]]`:
+                 * the Text-keys habit (the benchmark's graph programs) */
+                const AST *ka = e->children[1];
+                const char *kn = callName(ka);
+                const char *inner = (kn && (!strcasecmp(kn, "inttostr") || !strcasecmp(kn, "int_to_text")) &&
+                                     ka->child_count == 1 && ka->children[0] &&
+                                     ka->children[0]->type == AST_VARIABLE && ka->children[0]->token)
+                                        ? ka->children[0]->token->value : NULL;
+                char conv[200];
+                if (kn && (!strcasecmp(kn, "inttostr") || !strcasecmp(kn, "int_to_text")))
+                    snprintf(conv, sizeof(conv), " The key is the Int itself: write `%s`, not `int_to_text(%s)`.",
+                             inner ? inner : "k", inner ? inner : "k");
+                else
+                    snprintf(conv, sizeof(conv), "%s", isTextual(k) ? " Convert it with parse_int(k), or declare the map `Map[Text, T]`." : "");
+                snprintf(detail, sizeof(detail), "a key of this map is Int (`%s`), but this key is %s.%s", mt,
+                         got, conv);
+                ruleReport(c, e->children[1], detail);
+                return 1;
+            }
+            return 0;
+        }
         if (k.kind != AETHER_T_UNKNOWN && !isTextual(k)) {
             char got[160], mt[160], detail[480];
             aetherTypeFormat(k, got, sizeof(got));
@@ -2396,7 +2442,7 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
                              mt, sizeof(mt));
             snprintf(detail, sizeof(detail),
                      "a map key is Text (`%s`), but this key is %s.%s", mt, got,
-                     k.kind == AETHER_T_INT ? " Convert it with int_to_text(k)." : "");
+                     k.kind == AETHER_T_INT ? " Convert it with int_to_text(k), or declare the map `Map[Int, T]`." : "");
             ruleReport(c, e->children[1], detail);
             return 1;
         }
@@ -3218,6 +3264,58 @@ static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env)
     return 1;
 }
 
+/* An array beside a single value: `loop queue < 0 {` (a benchmark BFS)
+ * compiled and stopped at run time with the backend's uncoded "Operands not
+ * comparable for operator '<'. Left operand: ARRAY, Right operand: INTEGER."
+ * (A map beside one has ruleMapExpr's error.) */
+static int ruleArrayScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    const char *op = comparisonOp(e);
+    if (!op) return 0;
+    AetherType l = aetherTypeOf(e->left, env), r = aetherTypeOf(e->right, env);
+    int la = l.kind == AETHER_T_ARRAY, ra = r.kind == AETHER_T_ARRAY;
+    if (la == ra) return 0;
+    AetherType arr = la ? l : r, one = la ? r : l;
+    if (!(isNumeric(one) || isTextual(one) || one.kind == AETHER_T_BOOL)) return 0;
+    const AST *an = la ? e->left : e->right;
+    const char *nm = (an && an->type == AST_VARIABLE && an->token && an->token->value)
+                         ? an->token->value : "xs";
+    char ta[96], to[96], detail[640];
+    aetherTypeFormat(arr, ta, sizeof(ta));
+    aetherTypeFormat(one, to, sizeof(to));
+    snprintf(detail, sizeof(detail),
+             "`%s` compares %s %s with %s %s, and an array never compares with a single "
+             "value. Compare its length (`length(%s) %s ...`) or one of its elements "
+             "(`%s[i] %s ...`).",
+             op, strchr("AEIOU", ta[0]) ? "an" : "a", ta,
+             strchr("AEIOU", to[0]) ? "an" : "a", to, nm, op, nm, op);
+    ruleReport(c, e, detail);
+    return 1;
+}
+
+/* `sorted(m)` of a map, Python's sorted(dict) for its keys in order (a model
+ * tester's round 1005): it compiled and stopped at run time with
+ * AETH-RUNTIME-ARG-TYPE, and in a typed `let` the error said only that the
+ * value is a Map. */
+static int ruleSortedMap(RuleCtx *c, const AST *e, const AetherTypeEnv *env) {
+    if (e->type != AST_PROCEDURE_CALL || e->child_count < 1) return 0;
+    const char *fn = callName(e);
+    if (!fn) return 0;
+    if (strncasecmp(fn, "aether_", 7) == 0) fn += 7;
+    if (strcasecmp(fn, "sorted") != 0) return 0;
+    const AST *a = e->children[0];
+    AetherType t = aetherTypeOf(a, env);
+    if (t.kind != AETHER_T_MAP) return 0;
+    const char *nm = (a && a->type == AST_VARIABLE && a->token && a->token->value) ? a->token->value : "m";
+    char tm[96], detail[512];
+    aetherTypeFormat(t, tm, sizeof(tm));
+    snprintf(detail, sizeof(detail),
+             "sorted() takes an array, and `%s` is a %s. Its keys in order are "
+             "`sorted(keys(%s))`; its values in order, `sorted(values(%s))`.",
+             nm, tm, nm, nm);
+    ruleReport(c, e, detail);
+    return 1;
+}
+
 static int isLogicalOpText(const char *v) {
     return v && (!strcmp(v, "&&") || !strcmp(v, "||") || !strcasecmp(v, "and") ||
                  !strcasecmp(v, "or"));
@@ -3440,6 +3538,8 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
     if (ruleMapExpr(c, e, env)) return;
     if (ruleTernaryBranches(c, e, env)) return;
     if (ruleScalarCompare(c, e, env)) return;
+    if (ruleArrayScalarCompare(c, e, env)) return;
+    if (ruleSortedMap(c, e, env)) return;
     if (ruleBoolOperands(c, e, env)) return;
     if (ruleTextArithmetic(c, e, env)) return;
     /* D8 V-strict: a call statement that hands over an array and throws away

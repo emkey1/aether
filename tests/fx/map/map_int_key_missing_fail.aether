@@ -1,0 +1,7 @@
+// D121: a missing Int key stops with AETH-RUNTIME-MAP-KEY, as a Text key does.
+fn main() -> Void {
+    let adj: Map[Int, Int[]] = {1: [2]};
+    let u: Int = 0;
+    let n: Int[] = adj[u];
+    fx { println(length(n)); }
+}

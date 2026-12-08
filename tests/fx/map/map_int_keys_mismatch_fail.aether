@@ -1,0 +1,5 @@
+// D121: Int keys and Text keys never agree.
+fn main() -> Void {
+    let a: Map[Int, Int] = {1: 2};
+    let b: Map[Text, Int] = a;
+}

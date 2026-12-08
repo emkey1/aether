@@ -7,52 +7,72 @@
     "hand, each with its reason. `where` is informational: the key is the block's text."
   ],
   "blocks": {
+    "86f9ccd51f532ff96080d8b510622f15945ae7306caca6f2925c236036a2edf2": {
+      "where": "aether_for_llms_and_others.md:260",
+      "stdout": "Hello from Aether\n"
+    },
     "ecf1c35e966deedb27789ee420acc1f78134d0d13e4e1747be3939e513ef8d56": {
-      "where": "aether_for_llms_and_others.md:382",
+      "where": "aether_for_llms_and_others.md:385",
       "stdout": "4 92\n"
     },
     "c1c54d19bb4af7921540a32c0960113e9a8ee3048aecd80361abd1160a674ae4": {
-      "where": "aether_for_llms_and_others.md:437",
+      "where": "aether_for_llms_and_others.md:441",
       "stdout": "1 2\n"
     },
     "f2e329212061f37770806449f24f955c4d361bd41031cb1db105a1d9fbc9e46f": {
-      "where": "aether_for_llms_and_others.md:460",
+      "where": "aether_for_llms_and_others.md:464",
       "stdout": "36 216\n"
     },
     "43e3431437f98d099b4a7737bd31eed7a9b03b531f2385b409dc46c5bd5ad488": {
-      "where": "aether_for_llms_and_others.md:504",
+      "where": "aether_for_llms_and_others.md:508",
       "stdout": "3 7\n"
     },
     "ab997ce825c420a7326826c7b23a6b0ae23526402479fbf9372e6df9b66d2f87": {
-      "where": "aether_for_llms_and_others.md:839",
+      "where": "aether_for_llms_and_others.md:843",
       "stdout": "false true 12\nhas l\n"
     },
+    "09c7b845dd723a25d4b59bd81e50d021fbff26bf2c78739631cc99b0346b88e3": {
+      "where": "aether_for_llms_and_others.md:1345",
+      "stdout": "1 3\n"
+    },
     "cf646b413ae994319c3fa627aff113d869141bfe3e5e1b0513b06e46c7a94524": {
-      "where": "aether_for_llms_and_others.md:1401",
+      "where": "aether_for_llms_and_others.md:1423",
       "stdout": "bob cy ann \nblue:bob red:cy red:ann \n"
     },
     "ae05d643503aa38d3fc42322efee73d453c92bb0200b49c1a5e99afcedf59c60": {
-      "where": "aether_for_llms_and_others.md:1452",
+      "where": "aether_for_llms_and_others.md:1475",
       "stdout": "2 4\nann=31\ncid=40\n{\"a\": [\"apple\", \"avocado\"], \"b\": [\"bean\"]}\n"
     },
     "8af7e277f49dd9f47842101db286c601fa7f8d881b13277cd5dcbbf9ae54cc4b": {
-      "where": "aether_for_llms_and_others.md:1646",
+      "where": "aether_for_llms_and_others.md:1670",
       "stdout": "name = Aether\nenabled = true\ncount = 2\n"
     },
     "c1af51727a7857ac6114995e1a9949ef46b8ea466dc356bffcb4b42178afec3a": {
-      "where": "aether_for_llms_and_others.md:1689",
+      "where": "aether_for_llms_and_others.md:1713",
       "stdout": "a=4950 b=19900\n"
     },
     "591640c1d4daa647089e8ddb4e02153f0aad46ef940c78ead294406c2f39ab62": {
-      "where": "aether_for_llms_and_others.md:1724",
+      "where": "aether_for_llms_and_others.md:1748",
       "stdout": "sum=60\n"
     },
+    "b57769b69fec2f83740f5f5f012a2049609233265ebe8a52d99fc483d60f54aa": {
+      "where": "aether_for_llms_and_others.md:1941",
+      "stdout": "12\n"
+    },
+    "6f876d85beea5aa61b20b2e02364e9b27e81ac74870cf8baf7f4d19bc0b8770b": {
+      "where": "aether_for_llms_and_others.md:1966",
+      "stdout": "answer = 42\n"
+    },
     "b43f893aa0806ece51c6e714ade600d68754b63354d79ee93f7c61c9586279c8": {
-      "where": "aether_for_llms_and_others.md:1959",
+      "where": "aether_for_llms_and_others.md:1983",
       "stdout": "A: ready\nB: review\n"
     },
+    "472311b367906ac4f1673672aed026f28392adee63c90635721f3c57c7ce777d": {
+      "where": "aether_for_llms_and_others.md:2022",
+      "stdout": "row 0 = EMPTY\nrow 1 = K7\nrow 2 = EMPTY\nmissing = 2\n"
+    },
     "5acef574eec5d51f006f83c05e29d5bb5da30a5f7f840434fa99762dc49b496e": {
-      "where": "aether_for_llms_and_others.md:2095",
+      "where": "aether_for_llms_and_others.md:2119",
       "stdout": "42\n"
     },
     "0c22b79dc6f84b76fa5cedf75f6c4e645716405c881a73860a0c5bd0b8b43950": {
@@ -60,16 +80,12 @@
       "skip": "live network: GETs https://example.com/"
     },
     "b91633f292e47cbfaa2b294e635f9f6ff2f0e8211e8ded5f333ebce806c65179": {
-      "where": "aether_for_llms_and_others.md:2430",
+      "where": "aether_for_llms_and_others.md:2463",
       "stdout": "first line\nsecond line\nbytes=23 args=0\nexists=false\n"
     },
     "88ba54e1ecca87de696a61c0dfea4260d84bab592f8f8698f3937cf7c0149f3e": {
-      "where": "aether_for_llms_and_others.md:2578",
+      "where": "aether_for_llms_and_others.md:2611",
       "stdout": "server got: ping\nclient got: pong\ndone\n"
-    },
-    "86f9ccd51f532ff96080d8b510622f15945ae7306caca6f2925c236036a2edf2": {
-      "where": "aether_for_llms_medium_contexts.md:235",
-      "stdout": "Hello from Aether\n"
     },
     "0b9b33ecba86d56640b975a490102f3f7701782827bc3fca4103daa076128902": {
       "where": "aether_for_llms_medium_contexts.md:329",
@@ -131,21 +147,9 @@
       "where": "aether_for_llms_with_small_contexts.md:259",
       "stdout": "hello\n"
     },
-    "b57769b69fec2f83740f5f5f012a2049609233265ebe8a52d99fc483d60f54aa": {
-      "where": "aether_for_llms_with_small_contexts.md:567",
-      "stdout": "12\n"
-    },
-    "6f876d85beea5aa61b20b2e02364e9b27e81ac74870cf8baf7f4d19bc0b8770b": {
-      "where": "aether_for_llms_with_small_contexts.md:600",
-      "stdout": "answer = 42\n"
-    },
     "8e57bdffa5668903ab5f88767e4dc6d31a352f29d604f838c4df061cfd68ceb9": {
       "where": "aether_for_llms_with_small_contexts.md:615",
       "stdout": "name = Aether\n"
-    },
-    "472311b367906ac4f1673672aed026f28392adee63c90635721f3c57c7ce777d": {
-      "where": "aether_for_llms_with_small_contexts.md:635",
-      "stdout": "row 0 = EMPTY\nrow 1 = K7\nrow 2 = EMPTY\nmissing = 2\n"
     }
   }
 }

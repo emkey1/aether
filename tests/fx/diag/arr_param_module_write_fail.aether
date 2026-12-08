@@ -1,0 +1,9 @@
+// D122 covers the program's own functions: a module's function that writes an
+// array parameter and never returns it is still ARR-001.
+use "arrs";
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    setFirst(xs, 9);
+    fx { println(xs[0]); }
+}

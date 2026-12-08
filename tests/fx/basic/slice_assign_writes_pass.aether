@@ -1,0 +1,32 @@
+// D123: `X[lo..hi] = E;` replaces those elements, as `X = X[..lo] + E +
+// X[hi..];`: a variable, a record's field, a row, open ends, a right side
+// that reads the array, and a Text. (It wrote into the slice's copy and left
+// X as it was, on 1.1 and, with an ARR-001 warning, until 2026-12-08.)
+type B {
+    data: Int[] = [];
+}
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4];
+    xs[0..2] = [9, 8];
+    let b: B = new B { data: [1, 2, 3] };
+    b.data[1..3] = [7, 7, 7];
+    let ys: Int[] = [1, 2, 3, 4, 5];
+    ys[1..] = [0];
+    ys[..1] = [5, 5];
+    let a: Int[] = [3, 1];
+    let lo: Int = 0;
+    let hi: Int = 2;
+    a[lo..hi] = [a[1], a[0]];
+    let g: Int[][] = [[1, 2, 3], [4, 5, 6]];
+    g[1][0..2] = [0];
+    let t: Text = "hello";
+    t[0..1] = "J";
+    fx {
+        println(xs[0], " ", xs[1], " ", length(xs));
+        println(b.data[1], " ", length(b.data));
+        println(length(ys), " ", ys[0], " ", ys[2]);
+        println(a[0], " ", a[1]);
+        println(length(g[1]), " ", g[1][0], " ", g[1][1]);
+        println(t);
+    }
+}

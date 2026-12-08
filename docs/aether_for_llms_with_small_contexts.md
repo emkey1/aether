@@ -1,6 +1,6 @@
 # Aether for LLMs — Concise Guide (for small contexts)
 
-*Guide version: 2026-12-07-1*
+*Guide version: 2026-12-08-1*
 
 ## Highest-Value Rules
 
@@ -334,8 +334,8 @@ is `12`. To check, use `let (n, ok) = try_parse_int(t);` (or `try_parse_real`):
 
 A map is `Map[Text, T]`: `let m: Map[Text, Int] = {};`, `m[k] = v`, `m[k]`
 (the key must be there), `has(m, k)`, `get(m, k, 0)`, `remove(m, k)`,
-`loop k in m` (insertion order). A set is `Map[Text, Bool]`; an Int key is
-`m[int_to_text(k)]`.
+`loop k in m` (insertion order). A set is `Map[Text, Bool]`; for Int keys
+declare `Map[Int, T]` (`memo[n]`; `keys(m)` is `Int[]`).
 
 **`Text` indexes exactly like an array: 0-based, half-open slices.** `s[0]` is
 the first character, `s[length(s) - 1]` the last, and `s[a..b]` is the
@@ -392,24 +392,24 @@ element and records and tuples field by field (`same(a, b)` is identity).
 `a..b` is half-open in a slice as in `loop i in a..b`, and means nothing
 outside `[...]` or a `loop` header. A slice may drop a bound: `xs[a..]` runs to
 the end (`queue = queue[1..];`), `xs[..b]` starts at 0 (`Text` too).
+`xs[a..b] = ys;` replaces those elements.
 
-**Arrays are value-copied at the call boundary; records are not.** Passing
-`xs` into a function gives that function its own copy -- mutating it there
-(`arr[0] = 9;`) never changes the caller's array. If you want a function to
-transform an array, return the new array and reassign at the call site:
+**An array parameter the function writes and never returns is the caller's
+array**, as a record parameter is: a `swap(a, i, j)` that writes `a[i]` and
+`a[j]` changes the caller's array. A function that returns its array parameter
+works on a copy, and the caller reassigns:
 
 ```aether
 fn doubleAll(arr: Int[]) -> Int[] {
     loop i in 0..length(arr) { arr[i] = arr[i] * 2; }
-    ret arr;                    // <-- required; the caller never sees in-place writes otherwise
+    ret arr;
 }
 xs = doubleAll(xs);
 ```
 
-Changing an array parameter that the function never returns is an `[ARR-001]`
-error, and so is a call statement that drops the returned array
-(`sortDesc(xs);`): write `xs = f(xs)`, or copy to a local for scratch work. The
-same write on a record parameter works, because records are pointer-backed.
+A call statement that drops the returned array (`doubleAll(xs);`) is an
+`[ARR-001]` error, as is a write never returned in a `@pure` function or to a
+map parameter. For scratch work, copy to a local first.
 
 A loop variable is scoped to its loop, so a later loop may reuse the name; it
 may not reuse the name of a variable already in scope (NAME-001).

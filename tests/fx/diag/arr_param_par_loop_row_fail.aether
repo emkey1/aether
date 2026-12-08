@@ -1,0 +1,13 @@
+// D122: each worker of a par loop gets its own copy of the `grid[i]` it
+// passes, so a call that writes its array parameter there would be lost:
+// PAR-001, with the record route as the hint.
+fn fillRow(row: Int[], v: Int) -> Void {
+    loop j in 0..length(row) { row[j] = v; }
+}
+fn main() -> Void {
+    let grid: Int[][] = [[0, 0], [0, 0], [0, 0]];
+    par i in 0..3 {
+        fillRow(grid[i], i + 1);
+    }
+    fx { println(grid[2][0]); }
+}

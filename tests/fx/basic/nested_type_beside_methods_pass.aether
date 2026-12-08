@@ -1,0 +1,24 @@
+// A `type` declared inside a function emitted every class's method table into
+// that function, so a type with methods declared at the top was set up only
+// when that function ran: `new Counter { ... }` above the call stopped with the
+// uncoded "Global 'counter_vtable' not found in symbol table" (1.1 too).
+type Counter {
+    n: Int = 0;
+    fn bump(by: Int) -> Int { ret self.n + by; }
+}
+fn label() -> Text {
+    type Tag {
+        text: Text = "";
+        fn shout() -> Text { ret upper(self.text); }
+    }
+    let t: Tag = new Tag { text: "ok" };
+    ret t.shout();
+}
+fn main() -> Void {
+    let c: Counter = new Counter { n: 4 };
+    type Info {
+        root: Int = 0;
+    }
+    let i: Info = new Info { root: c.bump(3) };
+    fx { println(i.root, " ", label()); }
+}

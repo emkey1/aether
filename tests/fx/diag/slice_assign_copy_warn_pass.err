@@ -1,2 +1,0 @@
-writing to `xs[a..b]` changes only the copy and leaves `xs` as it was
-writing to `b.data[a..b]` changes only the copy

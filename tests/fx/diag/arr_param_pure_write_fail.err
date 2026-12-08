@@ -1,0 +1,3 @@
+:5: [ARR-001]
+in a @pure function
+Copy it to a local first

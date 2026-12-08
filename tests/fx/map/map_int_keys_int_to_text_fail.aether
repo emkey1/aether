@@ -1,0 +1,6 @@
+// D121: `int_to_text(u)` as the key of an Int-keyed map, the Text-keys habit (the benchmark's graph programs).
+fn main() -> Void {
+    let adj: Map[Int, Int[]] = {};
+    let u: Int = 3;
+    let n: Int[] = get(adj, int_to_text(u), []);
+}

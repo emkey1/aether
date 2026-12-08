@@ -1,0 +1,81 @@
+// D122: the caller's array through every route a function can write it: a
+// callee that writes it (a quicksort through `swap`), a method, a nested fn,
+// recursion, a record's field and a row of a grid. An argument that is not a
+// variable gets a copy; a function that returns its array, and a local copy
+// of a parameter, keep value semantics.
+type Box {
+    items: Int[];
+    fn stamp(xs: Int[]) -> Void { xs[0] = 42; }
+}
+fn swap(a: Int[], i: Int, j: Int) -> Void {
+    let t: Int = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}
+fn qsort(a: Int[], lo: Int, hi: Int) -> Void {
+    if lo >= hi { ret; }
+    let p: Int = a[hi];
+    let i: Int = lo;
+    loop j in lo..hi {
+        if a[j] < p { swap(a, i, j); i = i + 1; }
+    }
+    swap(a, i, hi);
+    qsort(a, lo, i - 1);
+    qsort(a, i + 1, hi);
+}
+fn fillTens(xs: Int[]) -> Void {
+    fn put(k: Int) -> Void { xs[k] = k * 10; }
+    put(1);
+    put(2);
+}
+fn squares(xs: Int[], i: Int) -> Void {
+    if i >= length(xs) { ret; }
+    xs[i] = i * i;
+    squares(xs, i + 1);
+}
+fn push(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+fn bumped(xs: Int[]) -> Int[] {
+    xs[0] = 99;
+    ret xs;
+}
+fn sumAfter(xs: Int[]) -> Int {
+    let c: Int[] = xs;
+    c[0] = 1000;
+    xs[1] = 7;
+    ret c[0] + xs[1];
+}
+fn show(xs: Int[]) -> Text {
+    let s: Text = "";
+    loop i in 0..length(xs) {
+        if i > 0 { s = s + ","; }
+        s = s + int_to_text(xs[i]);
+    }
+    ret s;
+}
+fn main() -> Void {
+    let q: Int[] = [5, 3, 9, 1, 7, 2];
+    qsort(q, 0, length(q) - 1);
+    let b = new Box { items: [1, 2, 3] };
+    b.stamp(b.items);
+    fillTens(b.items);
+    push(b.items, 4);
+    let sq: Int[] = [0, 0, 0, 0];
+    squares(sq, 0);
+    let g: Int[][] = [[0, 0], [0, 0]];
+    b.stamp(g[1]);
+    push([1, 2], 3);
+    let orig: Int[] = [1, 2];
+    let tw: Int[] = bumped(orig);
+    let s: Int[] = [3, 4];
+    let r: Int = sumAfter(s);
+    fx {
+        println(show(q));
+        println(show(b.items));
+        println(show(sq));
+        println(show(g[0]), " ", show(g[1]));
+        println(show(orig), " ", show(tw));
+        println(r, " ", show(s));
+    }
+}

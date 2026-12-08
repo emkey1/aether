@@ -182,7 +182,7 @@ static const char *inferBuiltinReturnTypeName(const char *name) {
         { "aether_try_mstream_save", "Bool" },
         /* Maps (D68); the generic ones are typed in inferLetTypeName. */
         { "aether_map_has", "Bool" }, { "aether_map_length", "Int" },
-        { "aether_map_keys", "Text[]" },
+        { "aether_map_keys", "Text[]" }, { "aether_map_int_keys", "Int[]" },
         /* Core builtins the engine lists with no signature; the types are the
          * ones the guide documents (its conversion and math tables). Generic
          * ones (abs, max_of) keep needing a type; min and max take theirs
@@ -264,7 +264,10 @@ char *inferLetTypeName(AetherParser *p, AST *init) {
                 }
                 free(o);
             }
-            char *mt = aetherMapTypeNameOf(vt);
+            /* D121: an Int first key makes an Int-keyed map */
+            char *kt = inferLetTypeName(p, init->children[1]);
+            char *mt = aetherMapTypeNameOfKey(kt, vt);
+            free(kt);
             free(vt);
             return mt;
         }

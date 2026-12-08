@@ -1,0 +1,20 @@
+// D122: an array parameter the function writes and never returns is the
+// caller's array. An append and a reassignment reach the caller too.
+fn grow(xs: Int[]) -> Void {
+    xs = xs + [1];
+    ret;
+}
+
+fn reset(xs: Int[]) -> Int {
+    xs = [];
+    ret 0;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [3, 1, 2];
+    grow(xs);
+    fx { println(length(xs), " ", xs[3]); }
+    let r: Int = reset(xs);
+    fx { println(length(xs), " ", r); }
+    ret;
+}

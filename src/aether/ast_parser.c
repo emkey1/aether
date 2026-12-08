@@ -3221,16 +3221,15 @@ static AST *aetherParseMapType(AetherParser *p, char **outName) {
     AST *keyNode = parseTypeWithArraySuffix(p, &kvt, &keyName);
     if (!keyNode) { free(keyName); return NULL; }
     freeAST(keyNode);
-    if (!keyName || (strcmp(keyName, "Text") != 0 && strcmp(keyName, "String") != 0)) {
+    /* D121: Text or Int keys */
+    bool intKeys = keyName && strcmp(keyName, "Int") == 0;
+    if (!keyName || (strcmp(keyName, "Text") != 0 && strcmp(keyName, "String") != 0 && !intKeys)) {
         char detail[200];
         snprintf(detail, sizeof(detail),
-                 "a map's keys are Text in this release, so `Map[%s, ...]` is not a type; "
-                 "write `Map[Text, T]`.", keyName ? keyName : "?");
+                 "a map's keys are Text or Int, so `Map[%s, ...]` is not a type; "
+                 "write `Map[Text, T]` or `Map[Int, T]`.", keyName ? keyName : "?");
         reportAetherAstErrorWithCode(line, "TYPE-001", detail,
-                                     keyName && strcmp(keyName, "Int") == 0
-                                         ? "use Text keys: `m[int_to_text(k)]`, or an array "
-                                           "indexed by the Int."
-                                         : "use Text keys: `Map[Text, T]`.");
+                                     "use Text keys (`Map[Text, T]`) or Int keys (`Map[Int, T]`).");
         p->hadError = true;
         free(keyName);
         return NULL;
@@ -3272,7 +3271,7 @@ static AST *aetherParseMapType(AetherParser *p, char **outName) {
         return NULL;
     }
     aetherAdvance(p); /* ] */
-    char *full = aetherMapTypeNameOf(valueName);
+    char *full = aetherMapTypeNameOfKey(intKeys ? "Int" : "Text", valueName);
     free(valueName);
     if (!full) { freeAST(valueNode); return NULL; }
     AST *node = aetherBuildMapTypeNode(full, valueNode, line);
@@ -5410,6 +5409,8 @@ static bool aetherPrintfDotHint(const char *src, const char *dot, char *out, siz
     return true;
 }
 
+static bool aetherPureTarget(AST *n); /* below, with parseExpr */
+
 static AST *parsePostfix(AetherParser *p, AST *base) {
     AST *node = base;
     while (p->current.type == REA_TOKEN_DOT || p->current.type == REA_TOKEN_LEFT_BRACKET ||
@@ -5684,9 +5685,52 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                     freeAST(node);
                     return NULL;
                 }
-                /* `xs[a..b] = ys;` wrote into the slice's copy and left `xs` as
-                 * it was, without a word (1.1 too; a model's in-place quicksort,
-                 * the 2026-12-05-26 replay). A warning: it ran (D75). */
+                /* D123 (2026-12-08): `X[lo..hi] = E;` replaces those elements,
+                 * as `X = X[..lo] + E + X[hi..];`. It wrote into the slice's
+                 * copy and left `X` as it was, without a word (1.1 too; a
+                 * model's in-place quicksort, the 2026-12-05-26 replay), then
+                 * with an ARR-001 warning. The slice itself is still built and
+                 * dropped, for its bound checks. A target or a bound with a
+                 * call in it is read twice by that form: it keeps the copy
+                 * and the warning, as `+=` and `-=` do. */
+                if (!p->forwardScan && p->current.type == REA_TOKEN_EQUAL && aetherPureTarget(node) &&
+                    aetherPureTarget(index) && aetherPureTarget(hi)) {
+                    ReaToken op = p->current;
+                    aetherAdvance(p); /* '=' */
+                    aetherNoteOperator(p, &op);
+                    AST *checked = buildArraySlice(p, copyAST(node), copyAST(index), hi ? copyAST(hi) : NULL,
+                                                   openLine);
+                    if (!checked) { freeAST(node); freeAST(index); if (hi) freeAST(hi); return NULL; }
+                    freeAST(checked); /* its hoisted copy loop runs the bound checks */
+                    AST *value = parseExpr(p);
+                    if (!value) {
+                        aetherReportMissingExpr(p, NULL);
+                        freeAST(node); freeAST(index); if (hi) freeAST(hi);
+                        return NULL;
+                    }
+                    AST *head = buildArraySlice(p, copyAST(node), aetherBuildIntConst(0, openLine), index,
+                                                openLine);
+                    if (!head) { freeAST(node); freeAST(value); if (hi) freeAST(hi); return NULL; }
+                    VarType vt = head->var_type != TYPE_UNKNOWN ? head->var_type : TYPE_ARRAY;
+                    AST *sum = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
+                    setLeft(sum, head);
+                    setRight(sum, value);
+                    setTypeAST(sum, vt);
+                    if (hi) {
+                        AST *tail = buildArraySlice(p, copyAST(node), hi, NULL, openLine);
+                        if (!tail) { freeAST(node); freeAST(sum); return NULL; }
+                        AST *sum2 = newASTNode(AST_BINARY_OP, newToken(TOKEN_PLUS, "+", op.line, 0));
+                        setLeft(sum2, sum);
+                        setRight(sum2, tail);
+                        setTypeAST(sum2, vt);
+                        sum = sum2;
+                    }
+                    AST *set = newASTNode(AST_ASSIGN, newToken(TOKEN_ASSIGN, "=", op.line, 0));
+                    setLeft(set, node);
+                    setRight(set, sum);
+                    setTypeAST(set, node->var_type);
+                    return set;
+                }
                 if (!p->forwardScan && (p->current.type == REA_TOKEN_EQUAL ||
                                         p->current.type == REA_TOKEN_PLUS_EQUAL ||
                                         p->current.type == REA_TOKEN_MINUS_EQUAL)) {
@@ -5702,11 +5746,18 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                                  strcmp(b->left->token->value, "myself") == 0 ? "self" : b->left->token->value,
                                  b->token->value);
                     char detail[420];
-                    snprintf(detail, sizeof(detail),
-                             "a slice is a new copy, so writing to `%s[a..b]` changes only the copy and "
-                             "leaves `%s` as it was. Set its elements one by one (`%s[i] = v;` in a loop), "
-                             "or rebuild it: `%s = %s[..a] + ys + %s[b..];`.",
-                             baseText, baseText, baseText, baseText, baseText, baseText);
+                    if (p->current.type == REA_TOKEN_EQUAL)
+                        snprintf(detail, sizeof(detail),
+                                 "a slice whose value or bounds hold a call is a new copy, so writing to `%s[..]` "
+                                 "here changes only the copy. Bind the value and its bounds to `let`s first; "
+                                 "then `x[lo..hi] = ...;` replaces those elements.",
+                                 baseText);
+                    else
+                        snprintf(detail, sizeof(detail),
+                                 "a slice is a new copy, so `+=` or `-=` on `%s[..]` changes only the copy and "
+                                 "leaves `%s` as it was. Set its elements one by one (`%s[i] = v;` in a loop), "
+                                 "or replace the part with `=`, which writes it.",
+                                 baseText, baseText, baseText);
                     aetherSemanticReportCoded("ARR-001", "array-mutation", openLine, detail, 0);
                 }
                 node = aetherHoistCallReceivers(p, node);     /* `get(m, k, d).xs[a..b]` */
@@ -7064,6 +7115,9 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
     /* The value type, when a typed declaration names it. */
     char *expectedValue = p->expectedMapType ? aetherMapValueTypeName(p->expectedMapType) : NULL;
     const char *outerExpected = p->expectedMapType;
+    /* D121: the keys are Int when the declared type says so, or, with no
+     * declared type, when the first key is an Int */
+    int intKeyed = outerExpected ? (aetherMapTypeHasIntKeys(outerExpected) ? 1 : 0) : -1;
     while (p->current.type != REA_TOKEN_RIGHT_BRACE && p->current.type != REA_TOKEN_EOF) {
         int keyLine = p->current.line;
         if (p->current.type == REA_TOKEN_IDENTIFIER && p->current.length < 60 && !p->forwardScan &&
@@ -7122,7 +7176,18 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             return NULL;
         }
         char *keyType = inferLetTypeName(p, key);
-        if (keyType && strcmp(keyType, "Text") != 0 && strcmp(keyType, "String") != 0 &&
+        bool keyIsInt = keyType && strcmp(keyType, "Int") == 0;
+        /* decided by the first key: an Int, but not a bare name, which reads
+         * as a record's field in `{ qty: qty }` (a TypeScript object) */
+        if (intKeyed < 0) intKeyed = keyIsInt && key->type != AST_VARIABLE ? 1 : 0;
+        if (intKeyed == 1 && keyType && !keyIsInt && !p->hadError && !p->forwardScan) {
+            char detail[200];
+            snprintf(detail, sizeof(detail),
+                     "a map key is Int (`Map[Int, T]`), but this key is %s.", keyType);
+            reportAetherAstErrorWithCode(keyLine, "TYPE-001", detail,
+                                         "every key of an Int-keyed map is an Int; for Text keys write `Map[Text, T]`.");
+            p->hadError = true;
+        } else if (intKeyed != 1 && keyType && strcmp(keyType, "Text") != 0 && strcmp(keyType, "String") != 0 &&
             !p->hadError && !p->forwardScan) {
             char detail[200];
             snprintf(detail, sizeof(detail),
@@ -7158,15 +7223,16 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             p->hadError = true;
         }
         free(keyType);
-        if (key->type == AST_STRING && key->token && key->token->value && !p->hadError &&
-            !p->forwardScan) {
+        if ((key->type == AST_STRING || key->type == AST_NUMBER) && key->token && key->token->value &&
+            !p->hadError && !p->forwardScan) {
             for (int i = 1; i < call->child_count; i += 2) {
                 const AST *k = call->children[i];
-                if (k && k->type == AST_STRING && k->token && k->token->value &&
+                if (k && k->type == key->type && k->token && k->token->value &&
                     strcmp(k->token->value, key->token->value) == 0) {
                     char detail[200];
                     snprintf(detail, sizeof(detail),
-                             "the key \"%.64s\" appears twice in this map literal.",
+                             key->type == AST_NUMBER ? "the key %.64s appears twice in this map literal."
+                                                     : "the key \"%.64s\" appears twice in this map literal.",
                              key->token->value);
                     reportAetherAstErrorWithCode(keyLine, "NAME-001", detail,
                                                  "keep one entry per key.");

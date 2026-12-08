@@ -1,0 +1,1 @@
+drop the default, `adj: Map[Int, Int[]];`: a field without one starts empty.

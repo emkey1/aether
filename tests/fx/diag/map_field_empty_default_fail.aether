@@ -1,0 +1,8 @@
+// An Int-keyed map field declared `= {}` (the benchmark's memo and graph
+// programs, 2026-12-08) gets the empty-map hint, as a Text-keyed one does.
+type G {
+    adj: Map[Int, Int[]] = {};
+}
+fn main() -> Void {
+    let g = new G {};
+}

@@ -3113,14 +3113,15 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
     char *collType = aetherCollectionTypeName(p, coll);
     /* D68: `loop k in m` visits a snapshot of the keys, in insertion order. */
     if (collType && aetherTypeNameIsMap(collType)) {
-        Token *kt = newToken(TOKEN_IDENTIFIER, "aether_map_keys", line, 0);
+        bool intKeys = aetherMapTypeHasIntKeys(collType); /* D121 */
+        Token *kt = newToken(TOKEN_IDENTIFIER, intKeys ? "aether_map_int_keys" : "aether_map_keys", line, 0);
         AST *keysCall = newASTNode(AST_PROCEDURE_CALL, kt);
         freeToken(kt);
         addChild(keysCall, coll);
         setTypeAST(keysCall, TYPE_ARRAY);
         coll = keysCall;
         free(collType);
-        collType = strdup("Text[]");
+        collType = strdup(intKeys ? "Int[]" : "Text[]");
     }
     char elemBuf[128];
     const char *elemType = NULL;

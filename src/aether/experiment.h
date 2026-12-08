@@ -89,6 +89,12 @@ const char *aetherDumpTypesTarget(void);
 void aetherRunExperiments(AST *root);
 /* D8 V-strict: ARR-001 errors for un-returned writes to array parameters. */
 void aetherValidateArrayParamWrites(AST *root);
+/* D122: an array parameter written and never returned becomes by-reference
+ * (before aetherRunExperimentsBeforeRea, which applies the shims). */
+void aetherMarkWrittenArrayParamsByRef(AST *root);
+/* D122: a `let` bound to what a function returns from its changed array
+ * parameter, and never read, is ARR-001. */
+void aetherValidateDroppedArrayResults(AST *root);
 /* PARAM-001 (D77): warns on a scalar parameter used as a cursor the caller expects to advance. */
 void aetherValidateParamCursor(AST *root);
 /* LOOP-002: the first assignment to a `loop x in xs` variable that is never read again; 0: none. */

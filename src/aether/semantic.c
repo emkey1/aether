@@ -4572,6 +4572,7 @@ static const AetherBuiltinArity kAetherBuiltinArity[] = {
     {"aether_map_get_or", 17, 3, 3},
     {"aether_map_remove", 17, 2, 2},
     {"aether_map_keys", 15, 1, 1},
+    {"aether_map_int_keys", 19, 1, 1},
     {"aether_map_values", 17, 1, 1},
     {"aether_map_length", 17, 1, 1},
 };
@@ -6201,9 +6202,26 @@ static void parScan(ParAccess *a, const AST *n) {
             break;
         case AST_PROCEDURE_CALL:
             if (n->token && n->token->value) {
-                for (int i = 0; i < a->ix->fnCount; i++)
-                    if (parCallMatches(n->token->value, a->ix->fns[i]))
-                        parScanFunction(a, a->ix->fns[i]);
+                for (int i = 0; i < a->ix->fnCount; i++) {
+                    const AST *fn = a->ix->fns[i];
+                    if (!parCallMatches(n->token->value, fn)) continue;
+                    /* D122: a global passed to an array parameter the callee
+                     * writes is written by this branch. */
+                    int arg = 0;
+                    for (int k = 0; k < fn->child_count; k++) {
+                        const AST *pd = fn->children[k];
+                        if (!pd || pd->type != AST_VAR_DECL) continue;
+                        for (int v = 0; v < pd->child_count; v++, arg++) {
+                            if (!pd->by_ref || arg >= n->child_count) continue;
+                            const AST *root = parLValueRoot(n->children[arg]);
+                            if (root && parIsGlobal(a, root->token->value)) {
+                                parSetAdd(&a->written, root->token->value);
+                                parSetAdd(&a->used, root->token->value);
+                            }
+                        }
+                    }
+                    parScanFunction(a, fn);
+                }
             }
             break;
         default:
@@ -7064,6 +7082,7 @@ typedef struct {
     const AST **fns;
     int fnCount;
     bool reported;
+    bool nestedCallee;
 } FeCtx;
 
 static const AST *feFindFn(const FeCtx *c, const char *name) {
@@ -7091,9 +7110,9 @@ static void feReport(FeCtx *c, const AST *at, FeWriteKind kind, const char *what
     } else {
         if (kind == FE_NESTED) {
             snprintf(detail, sizeof(detail),
-                     "`loop %s in %s` walks `%s`, and its body calls `%s` here, a nested function "
+                     "`loop %s in %s` walks `%s`, and its body calls `%s` here, %s "
                      "that changes it: a loop may not change the collection it walks.",
-                     x, coll, coll, what);
+                     x, coll, coll, what, c->nestedCallee ? "a nested function" : "a function");
         } else {
             snprintf(detail, sizeof(detail),
                      "`loop %s in %s` walks `%s`, and its body changes it here: a loop may not "
@@ -7152,7 +7171,10 @@ static void feScan(FeCtx *c, const AST *n) {
             feReport(c, n, FE_WRITE, NULL);
             return;
         }
-        const AST *fn = strncmp(name, "__aether_", 9) == 0 ? feFindFn(c, name) : NULL;
+        /* a lifted nested fn's by-reference capture (D64), or since D122 an
+         * array parameter the function writes and never returns */
+        const AST *fn = feFindFn(c, name);
+        c->nestedCallee = strncmp(name, "__aether_", 9) == 0;
         int arg = 0;
         for (int i = 0; fn && i < fn->child_count; i++) {
             const AST *pd = fn->children[i];
@@ -7173,10 +7195,16 @@ static void feScan(FeCtx *c, const AST *n) {
     for (int i = 0; i < n->child_count; i++) feScan(c, n->children[i]);
 }
 
+static bool feHasByRefParam(const AST *fn) {
+    for (int i = 0; i < fn->child_count; i++)
+        if (fn->children[i] && fn->children[i]->type == AST_VAR_DECL && fn->children[i]->by_ref) return true;
+    return false;
+}
+
 static void feCollectFns(const AST *n, const AST ***fns, int *count, int *cap) {
     if (!n) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
-        n->token->value && strncmp(n->token->value, "__aether_", 9) == 0) {
+        n->token->value && (n->right || n->extra) && feHasByRefParam(n)) {
         if (*count == *cap) {
             int ncap = *cap ? *cap * 2 : 16;
             const AST **g = (const AST **)realloc((void *)*fns, (size_t)ncap * sizeof(*g));
@@ -7236,11 +7264,82 @@ static void feWalkProgram(const AST *n, const AST **fns, int fnCount) {
     for (int i = 0; i < n->child_count; i++) feWalkProgram(n->children[i], fns, fnCount);
 }
 
+/* PAR-001 (D122): each worker of `par i in a..b` gets its own slice of every
+ * `xs[i]` it passes (ast_lower.c), so a call that writes an array parameter
+ * -- since D122 the caller's array -- would write the worker's copy of
+ * `grid[i]` and the caller would never see it. A record's field (`rows[i]`
+ * passed to a function that writes `r.cells`) is shared and reaches it. */
+static bool plPartElement(const AST *a) {
+    if (!a || a->type != AST_ARRAY_ACCESS) return false;
+    while (a && a->type == AST_ARRAY_ACCESS) a = a->left;
+    return a && a->type == AST_VARIABLE && a->token && a->token->value &&
+           strncmp(a->token->value, "__aether_pl_part", 16) == 0;
+}
+
+static bool plScan(const AST *n, const AST **fns, int fnCount) {
+    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return false;
+    if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) {
+        const char *name = n->token->value;
+        for (int f = 0; f < fnCount; f++) {
+            const AST *fn = fns[f];
+            if (!fn->token || !fn->token->value || strcmp(fn->token->value, name) != 0) continue;
+            int arg = 0;
+            for (int i = 0; i < fn->child_count; i++) {
+                const AST *pd = fn->children[i];
+                if (!pd || pd->type != AST_VAR_DECL) continue;
+                for (int k = 0; k < pd->child_count; k++, arg++) {
+                    if (!pd->by_ref || pd->var_type != TYPE_ARRAY || arg >= n->child_count ||
+                        !plPartElement(n->children[arg]))
+                        continue;
+                    const AST *pv = pd->children[k];
+                    const char *pname = pv && pv->token && pv->token->value ? pv->token->value : "?";
+                    const char *shown = aetherAstFunctionDisplayName(name);
+                    int line = aetherAstNodeLine(n);
+                    fprintf(stderr,
+                            "%s:%d: [PAR-001] Aether par error: '%s' writes its array parameter '%s', "
+                            "which is the caller's array, but each worker of a par loop works on its "
+                            "own copy of the `xs[i]` it passes, so the write would never reach the "
+                            "caller.\n",
+                            g_aether_source_path ? g_aether_source_path : "<aether>", line > 0 ? line : 1,
+                            shown, pname);
+                    fprintf(stderr,
+                            "hint: keep each row in a record (`type Row { cells: Int[]; }`, an array "
+                            "`rows: Row[]`) and pass `rows[i]` to a function that writes "
+                            "`r.cells[j]`, which the caller sees; or fill them in a plain "
+                            "`loop i in ...`.\n");
+                    aetherReportGuideHelp("PAR-001");
+                    pascal_semantic_error_count++;
+                    return true;
+                }
+            }
+        }
+    }
+    if (plScan(n->left, fns, fnCount) || plScan(n->right, fns, fnCount) || plScan(n->extra, fns, fnCount))
+        return true;
+    for (int i = 0; i < n->child_count; i++)
+        if (plScan(n->children[i], fns, fnCount)) return true;
+    return false;
+}
+
+static void plWalk(const AST *n, const AST **fns, int fnCount) {
+    if (!n) return;
+    if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token && n->token->value &&
+        strncmp(n->token->value, "__aether_parloop_", 17) == 0) {
+        plScan(n->type == AST_FUNCTION_DECL ? n->extra : n->right, fns, fnCount);
+        return;
+    }
+    plWalk(n->left, fns, fnCount);
+    plWalk(n->right, fns, fnCount);
+    plWalk(n->extra, fns, fnCount);
+    for (int i = 0; i < n->child_count; i++) plWalk(n->children[i], fns, fnCount);
+}
+
 static void aetherValidateForeachWrites(const AST *root) {
     const AST **fns = NULL;
     int fnCount = 0, fnCap = 0;
     feCollectFns(root, &fns, &fnCount, &fnCap);
     feWalkProgram(root, fns, fnCount);
+    plWalk(root, fns, fnCount);
     free((void *)fns);
 }
 
@@ -8160,6 +8259,8 @@ void aetherPerformSemanticAnalysis(AST *root) {
     /* D70: a reference spelled differently from its declaration. */
     aetherValidateNameCase(root);
     aetherValidateBareFieldNames(root);
+    /* D122: before the foreach check, which reads the by-reference marks */
+    aetherMarkWrittenArrayParamsByRef(root);
     aetherValidateForeachWrites(root);
     aetherValidateMapHasGuards(root);
     aetherValidateDuplicateFunctions(root);
@@ -8196,6 +8297,7 @@ void aetherPerformSemanticAnalysis(AST *root) {
      * program the passes above accepted. */
     if (pascal_semantic_error_count == errorCountBefore) {
         aetherValidateArrayParamWrites(root);
+        aetherValidateDroppedArrayResults(root);
         /* D69: an imported module's functions follow ARR-001 too, reported
          * under the module's own path. */
         int moduleCount = aetherGetLoadedModuleCount();

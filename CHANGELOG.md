@@ -15,6 +15,64 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-11
+
+The front end and the engine (pscal-core), on `1.11-dev`; not a release. Programs change how they compile and run,
+by the owner's decisions D121, D122 and D123 of 2026-12-08, with the fixes their replay over the archived attempts
+turned up (an array or a map with a single value, a dropped result, two uncoded stops).
+
+- **A map may have Int keys: `Map[Int, T]` (D121).** `let counts: Map[Int, Int] = {};`, `{1: "one", 2: "two"}`,
+  `m[k]`, `m[k] += 1`, `get`, `has`, `remove`, `length`, `loop k in m` and `keys(m)` (an `Int[]`, in insertion order)
+  all take the Int itself; a missing key's error names it unquoted. Int and Text keys never mix: a Text key into an
+  Int-keyed map, or a `Map[Int, T]` where a `Map[Text, T]` is declared, is TYPE-001, and `int_to_text(u)` as the key
+  of an Int-keyed map is told "the key is the Int itself". Other key types (`Map[Real, T]`) stay TYPE-001. The engine
+  keeps Int keys as their decimal text (pscal-core's map builtins) and gives `keys` back as Ints.
+- **An array parameter that a function writes and never returns is the caller's array (D122; reverses D8's value semantics for that case).** `swap(xs, i, j)`,
+  a quicksort through it, `push(stack, x)` in a `Void` helper, `fill(row, v)` and a nested function writing its
+  host's array now change the caller's array, where they were ARR-001 errors ("the caller keeps its own copy"). It
+  follows calls (a function that passes its parameter to one that writes it), methods (`Stack.pushAll(s, a)`) and
+  recursion; an argument that is not a variable (`f([1, 2])`, `f(make())`) is written into a temporary. A function
+  that returns the array (`xs = f(xs)`) still works on a copy, as before. ARR-001 stays for the cases the decision
+  leaves alone: a write in a `@pure` function, a map parameter, and a module's function. A `par` loop that passes
+  `xs[i]` to such a function is refused (PAR-001: each worker has its own copy, so the write would be lost), with the
+  record route as its hint; a `par` loop passing a global array to one is the race error it already gave for a
+  direct write. A `loop x in xs` whose body calls a function that writes `xs` is LOOP-001, as a direct write is.
+- **A write to a slice goes through: `a[lo..hi] = ys;` replaces those elements (D123).** `xs[0..2] = [9, 8];` and
+  `self.data[low..high] = left;` now change the array, where they ran and left it as it was behind an ARR-001 warning
+  (`2026-12-05-26`); a Text's, `t[0..1] = "J";`, which was SYN-001, writes too. The value may be longer or shorter than the part it replaces; bounds outside the array
+  are ARR-003 as a slice read's are. A slice whose bounds hold a call, and `+=`/`-=` on a slice, keep the warning.
+- **A `let` bound to what a function returns from its changed array, and never read, is ARR-001.** A function that
+  returns its array parameter keeps value semantics (D122), so its changes are in the array it returns. The
+  benchmark's quicksorts that return `xs` bound their recursive calls to `let left: Int[] = quicksort(xs, lo, p - 1);`
+  and never read `left`: before D122 they stopped on ARR-001 at `partition`'s write, and with it they printed a
+  half-sorted list. Now: "`left` holds the array quicksort() returns, and nothing reads it ... Reassign instead:
+  `xs = quicksort(xs, ...);`", as a call statement that drops the array already was.
+- **An array compared with a single value is TYPE-001 at compile time.** `loop queue < 0 {` and `q == 0` with
+  `q: Int[]` compiled and stopped at run time with the backend's uncoded "Operands not comparable for operator '<'.
+  Left operand: ARRAY" (1.1 too); now "`<` compares an Int[] with an Int, and an array never compares with a single
+  value. Compare its length (`length(queue) < ...`) or one of its elements (`queue[i] < ...`)."
+- **`sorted(m)` of a map is TYPE-001 at compile time** (a model tester's round 1005, Python's `sorted(dict)`): it
+  compiled and stopped at run time (AETH-RUNTIME-ARG-TYPE), and in a typed `let` the error said only that the value
+  is a Map. Now "sorted() takes an array, and `totals` is a Map[Text, Real]. Its keys in order are
+  `sorted(keys(totals))`; its values in order, `sorted(values(totals))`."
+- **A missing Int key stops with AETH-RUNTIME-MAP-KEY**, as a Text key does; it was printed uncoded.
+- **A `type` declared inside a function no longer hides the other types' method tables** (engine). It emitted every
+  class's table into that function's code and marked them done, so a type with methods declared at the top was set
+  up only when that function ran: `new UF { ... }` above the call stopped with the uncoded "Global 'uf_vtable' not
+  found in symbol table" (1.1 too). It now emits its own table only.
+- **The engine's method calls read their parameters from the right place.** A call through a method's vtable read
+  each argument's by-value or by-reference mode one parameter off (it did not count `myself`), so a by-reference
+  parameter of a method failed at run time; under D122 every method writing an array parameter would have.
+- Fixtures: `basic/arr_param_*_pass` (the three ARR-001 error fixtures are now pass fixtures, with
+  `arr_param_by_ref_pass` and the par-loop record route), `diag/arr_param_*_fail` (`@pure`, module, par loop,
+  par global, foreach growth), `basic/slice_assign_writes_pass` (the old warning fixture),
+  `diag/slice_assign_compound_warn_pass`, `diag/slice_assign_bounds_fail`, `map/map_int_keys_*`,
+  `diag/map_field_empty_default_fail`, `diag/arr_param_dropped_result_fail`, `diag/compare_array_scalar_fail`,
+  `diag/sorted_map_let_fail`, `builtins/sorted_map_fail`, `map/map_int_key_missing_fail`, `basic/nested_type_beside_methods_pass`. `lower/nested_fn_assign_param_pass` prints the grown array's length as 3 (2 before: the nested function's append reached the host's copy only).
+  The experiment arms in `tests/experiments/arr_params.aether` print the caller's array as written.
+- The guides (stamps `2026-12-08-1`), the spec, the manual and the surface registry (`map_int_key` is now
+  `map_real_key`) say so. The replay waiver for `cs_nqueens__36a6031b` is dropped: it passes now.
+
 ## 2026-12-08-10
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

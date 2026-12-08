@@ -62,11 +62,13 @@ check_warn() {
 }
 
 # D8: array parameters (W8-09).
-# V-strict shipped as the default on 2026-10-20 (D8): ARR-001 is an error for
-# every un-returned write, so only the by-reference arm still runs this.
-check arr_params.aether ""               1 "code:ARR-001"
-check arr_params.aether "arrays=value"   1 "code:ARR-001"
-check arr_params.aether "arrays=vstrict" 1 "code:ARR-001"
+# V-strict shipped as the default on 2026-10-20 (D8), and since D122
+# (2026-12-08) an array parameter written and never returned is the caller's
+# array: the quicksort sorts in place under every arm. `grow` returns its
+# parameter, so only the by-reference arm also grows `a`.
+check arr_params.aether ""               0 "1358 g=1 a=4 b=5 s0=0 a0=1 t=6"
+check arr_params.aether "arrays=value"   0 "1358 g=1 a=4 b=5 s0=0 a0=1 t=6"
+check arr_params.aether "arrays=vstrict" 0 "1358 g=1 a=4 b=5 s0=0 a0=1 t=6"
 check arr_params.aether "arrays=ref"     0 "1358 g=1 a=5 b=5 s0=0 a0=1 t=6"
 
 # D39: discarded values and tail expressions (W4-03 arms).

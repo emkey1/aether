@@ -1,0 +1,14 @@
+// D122's par-loop route: a record per row, written through its field by the
+// called function, reaches the caller.
+type Row { cells: Int[]; }
+fn fillRec(r: Row, v: Int) -> Void {
+    loop j in 0..length(r.cells) { r.cells[j] = v; }
+}
+fn main() -> Void {
+    let rows: Row[] = [];
+    loop i in 0..4 { rows = rows + [new Row { cells: [0, 0] }]; }
+    par i in 0..4 {
+        fillRec(rows[i], i + 1);
+    }
+    fx { loop r in rows { println(r.cells[0], " ", r.cells[1]); } }
+}

@@ -1,0 +1,12 @@
+// D122: a @pure function's array parameter stays a value, so writing it is
+// still ARR-001: the write would change the caller's array.
+@pure
+fn firstDoubled(xs: Int[]) -> Int {
+    xs[0] = xs[0] * 2;
+    ret xs[0];
+}
+fn main() -> Void {
+    let xs: Int[] = [4, 5];
+    let d: Int = firstDoubled(xs);
+    fx { println(d, " ", xs[0]); }
+}

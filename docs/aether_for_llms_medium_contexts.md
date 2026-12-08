@@ -1,6 +1,6 @@
 # Aether for LLMs — Working Guide (for medium contexts)
 
-*Guide version: 2026-12-07-1*
+*Guide version: 2026-12-08-1*
 
 Everything needed to write correct Aether in one shot.
 
@@ -522,7 +522,7 @@ fn main() -> Void {
 `xs[a..b]` is half-open, matching `loop i in a..b`; `xs[a..]` runs to the end
 (`queue = queue[1..];`) and `xs[..b]` starts at 0, for `Text` too. There is no
 first-class Range value — `a..b` is meaningful only inside `[...]` or a `loop`
-header.
+header. `xs[a..b] = ys;` replaces those elements (`xs = xs[..a] + ys + xs[b..];`).
 `[v; n]` is n copies of v (`[0; 26]`, a table `[[0; cols]; rows]` with
 independent rows); shrink with a slice (`xs = xs[..n];`). `xs == ys` compares
 element by element, nested arrays included.
@@ -550,22 +550,24 @@ fn main() -> Void {
 Bound the inner loop with `length(table[r])`, not the first row's width — rows
 are independent arrays, so a table may be jagged.
 
-**Arrays are value-copied at the call boundary; records are not.** Passing `xs`
-into a function gives that function its own copy, so mutating it there never
-reaches the caller. Return the new array and reassign:
+**An array parameter the function writes and never returns is the caller's
+array**, as a record parameter is: `fn swap(a: Int[], i: Int, j: Int) -> Void`
+that writes `a[i]` and `a[j]` swaps the caller's elements, and so does a
+function that passes `a` on to `swap`. A function that returns its array
+parameter works on a copy, and the caller reassigns:
 
 ```aether
 fn doubleAll(arr: Int[]) -> Int[] {
     loop i in 0..length(arr) {
         arr[i] = arr[i] * 2;
     }
-    ret arr;                       // required
+    ret arr;
 }
 ```
 
-Changing an array parameter you never return is an `[ARR-001]` error, as is a
-call statement that drops the returned array (`sortDesc(xs);`). Scratch work:
-copy to a local first. A *record* parameter may be changed in place.
+A call statement that drops the returned array (`doubleAll(xs);`) is
+`[ARR-001]`, as is a write never returned in a `@pure` or a module's function,
+or to a map parameter. Scratch work: copy to a local first.
 An `Int` or `Text` parameter is a copy too: a parser helper that advances `pos`
 never moves the caller's `pos` (`[PARAM-001]`).
 
@@ -617,8 +619,9 @@ fn evensDoubled(xs: Int[]) -> Int[] {
 
 ## Maps
 
-`Map[Text, T]`: Text keys, values of any one type. A value like an array: a
-function that changes a map returns it.
+`Map[Text, T]`: Text keys, values of any one type; `Map[Int, T]` keys by Int
+(`keys(m)` is then `Int[]`). A map is a value: a function that changes a map
+returns it.
 
 ```aether
 @pure
@@ -987,8 +990,9 @@ The compiler prints a stable code in brackets; apply its fix.
 - **[REC-001]** `==` on a type that contains itself → `same(a, b)` or compare fields.
 - **[TUP-001]** tuple misuse → destructure a direct call, or bind and read one
   field.
-- **[ARR-001]** an array or map parameter changed but never returned, or a
-  returned array or map dropped → `xs = f(xs)`.
+- **[ARR-001]** a map parameter (or an array one in a `@pure` or a module's
+  function) changed but never returned, or a returned array or map dropped →
+  `xs = f(xs)`.
 - **[LOOP-001]** a `loop x in xs` body changes `xs` → walk a worklist by index,
   `loop i < len(xs)`, or loop over a copy.
 - **[LOOP-002]** (warning) `loop x in xs` assigns `x` and never reads it → `x`

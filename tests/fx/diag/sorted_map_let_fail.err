@@ -1,0 +1,2 @@
+sorted() takes an array, and `totals` is a Map[Text, Real]. Its keys in order are `sorted(keys(totals))`
+!this binding is declared

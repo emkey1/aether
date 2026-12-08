@@ -1,0 +1,5 @@
+// D121: a Text key into an Int-keyed map.
+fn main() -> Void {
+    let m: Map[Int, Text] = {};
+    m["a"] = "x";
+}

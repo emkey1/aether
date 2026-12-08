@@ -6,6 +6,7 @@
 #include "aether/experiment.h"
 #include "core/globals.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include "core/types.h"
 #include "core/utils.h"
 #include "aether/ast_internal.h"
+#include "symbol/symbol.h"
 /* These passes run after parseAether has released its tokens, and every token built here is
  * handed to an AST node (node->token = ...), which frees it with the tree. Tracked in the
  * arena as well, it was freed a second time at the next state reset: a double free on the
@@ -397,6 +399,7 @@ typedef struct {
     int rank;
     int returned;
     int reported; /* error mode: one ARR-001 per parameter per function */
+    int marked;   /* D122's mark mode: an un-returned write was seen */
 } ArrParam;
 
 static void arrCollectReturns(const AST *n, ArrParam *ps, int np) {
@@ -425,9 +428,15 @@ typedef struct {
     AetherArraysRule rule;
     const char *fnKind;
     int asError; /* D8 V-strict, the default since 2026-10-20: ARR-001 is an error */
+    int mark;    /* D122: note the write instead of reporting it */
+    int pure;    /* the function is @pure: its array parameters stay values */
 } ArrCtx;
 
 static void arrReport(const ArrCtx *c, ArrParam *p, const char *kind, int line) {
+    if (c->mark) {
+        if (!p->returned && strcmp(kind, "map") != 0) p->marked = 1;
+        return;
+    }
     if (c->asError) {
         if (p->returned || p->reported) return;
         p->reported = 1;
@@ -438,19 +447,26 @@ static void arrReport(const ArrCtx *c, ArrParam *p, const char *kind, int line) 
         else if (strcmp(kind, "reassign") == 0) what = "is reassigned";
         else if (strcmp(kind, "map") == 0) what = "is written";
         char detail[400];
-        if (p->rank == 0) /* a Map[Text, T] parameter (D68) */
+        if (c->pure && p->rank != 0)
+            snprintf(detail, sizeof(detail),
+                     "array parameter '%s' %s here, in a @pure function: a write to an array "
+                     "parameter changes the caller's array, which a @pure function may not do. "
+                     "Copy it to a local first (`let work: Int[] = %s;`) and write the copy, "
+                     "or return it, or drop `@pure`.",
+                     p->name, what, p->name);
+        else if (p->rank == 0) /* a Map[Text, T] parameter (D68) */
             snprintf(detail, sizeof(detail),
                      "map parameter '%s' %s here, but the function never returns it. Maps "
                      "are values: the caller keeps its own copy and never sees this change. "
                      "Return it and reassign: `m = f(m)`. For scratch work, copy it to a "
                      "local first.",
                      p->name, what);
-        else
+        else /* a module's function: D122 marks only the program's own */
             snprintf(detail, sizeof(detail),
-                     "array parameter '%s' %s here, but the function never returns it. Arrays "
-                     "are values: the caller keeps its own copy and never sees this change. "
-                     "Return it and reassign: `xs = f(xs)`. For scratch work, copy it to a local "
-                     "first (`let work: Int[] = %s;`).",
+                     "array parameter '%s' %s here, in a module's function, which never returns "
+                     "it: the caller keeps its own copy and never sees this change. Return it "
+                     "and reassign: `xs = f(xs)`. For scratch work, copy it to a local first "
+                     "(`let work: Int[] = %s;`).",
                      p->name, what, p->name);
         aetherSemanticReportCoded("ARR-001", "array-mutation", line, detail, 1);
         return;
@@ -545,6 +561,12 @@ static int arrayTypeRank(const AST *typeNode) {
     return r ? r : 1;
 }
 
+static int arrFnIsPure(const AST *fn) {
+    int pure = 0;
+    return fn && fn->token && fn->token->value &&
+           aetherAstLookupFunctionPurity(fn->token->value, &pure) && pure;
+}
+
 static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asError) {
     if (!n) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) &&
@@ -556,9 +578,10 @@ static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asErro
             if (!d || d->type != AST_VAR_DECL ||
                 (d->var_type != TYPE_ARRAY && d->var_type != TYPE_MAP))
                 continue;
-            /* A by-reference parameter (a nested fn's written capture, D64) is
-             * the caller's variable: its writes are seen. */
-            if (asError && d->by_ref) continue;
+            /* A by-reference parameter (a nested fn's written capture, D64, or
+             * since D122 an array parameter written and never returned) is the
+             * caller's variable: its writes are seen. */
+            if (d->by_ref) continue;
             for (int j = 0; j < d->child_count && np < 64; j++) {
                 const char *nm = varName(d->children[j]);
                 if (!nm) continue;
@@ -566,6 +589,7 @@ static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asErro
                 ps[np].rank = d->var_type == TYPE_MAP ? 0 : arrayTypeRank(d->right);
                 ps[np].returned = 0;
                 ps[np].reported = 0;
+                ps[np].marked = 0;
                 np++;
             }
         }
@@ -575,6 +599,8 @@ static void arrWalkFunctionsMode(const AST *n, AetherArraysRule rule, int asErro
             c.rule = rule;
             c.fnKind = n->type == AST_FUNCTION_DECL ? "value" : "void";
             c.asError = asError;
+            c.mark = 0;
+            c.pure = arrFnIsPure(n);
             arrCollectReturns(body, ps, np);
             arrScanWrites(body, &c, ps, np);
         }
@@ -597,6 +623,344 @@ static void arrWalkFunctions(const AST *n, AetherArraysRule rule) {
 void aetherValidateArrayParamWrites(AST *root) {
     if (!root || aetherExperiment()->arrays == AETHER_ARRAYS_REF) return;
     arrWalkFunctionsMode(root, AETHER_ARRAYS_VSTRICT, 1);
+}
+
+/* D122's other side: a function that returns its array parameter keeps value
+ * semantics, so what it changes is in the array it returns. A quicksort that
+ * returns `xs` and binds its recursive calls to `let left: Int[] =
+ * quicksort(xs, lo, p - 1);`, never read, dropped every change below the top
+ * partition and printed a half-sorted list (it had stopped on ARR-001 before
+ * D122, at `partition`'s write). A `let` bound to such a call and never read is
+ * ARR-001, as a call statement that drops the array is (types.c). */
+static const char *arrArgRoot(const AST *a);
+
+static const AST *arrFindDecl(const AST *n, const char *name) {
+    if (!n) return NULL;
+    if (n->token && sameName(n->token->value, name) &&
+        ((n->type == AST_FUNCTION_DECL && n->extra) || (n->type == AST_PROCEDURE_DECL && n->right)))
+        return n;
+    const AST *r;
+    if ((r = arrFindDecl(n->left, name)) || (r = arrFindDecl(n->right, name)) ||
+        (r = arrFindDecl(n->extra, name)))
+        return r;
+    for (int i = 0; i < n->child_count; i++)
+        if ((r = arrFindDecl(n->children[i], name))) return r;
+    return NULL;
+}
+
+/* The declaration of a function's idx-th parameter, and its name. */
+static const AST *arrParamDecl(const AST *fn, int idx, const char **pname) {
+    int k = 0;
+    for (int i = 0; i < fn->child_count; i++) {
+        const AST *d = fn->children[i];
+        if (!d || d->type != AST_VAR_DECL) continue;
+        for (int j = 0; j < d->child_count; j++, k++)
+            if (k == idx) {
+                *pname = varName(d->children[j]);
+                return d;
+            }
+    }
+    return NULL;
+}
+
+/* Does a body change `p`: an assignment into it, or a call that hands it to a
+ * by-reference parameter (D122's `partition(xs, lo, hi)`)? */
+static int arrChanges(const AST *root, const AST *n, const char *p) {
+    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
+    if (n->type == AST_ASSIGN && sameName(arrArgRoot(n->left), p)) return 1;
+    if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value && !isUnaliasCopy(n, p)) {
+        const AST *g = NULL;
+        for (int i = 0; i < n->child_count; i++) {
+            if (!sameName(arrArgRoot(n->children[i]), p)) continue;
+            if (!g) g = arrFindDecl(root, n->token->value);
+            const char *pn = NULL;
+            const AST *d = g ? arrParamDecl(g, i, &pn) : NULL;
+            if (d && d->by_ref) return 1;
+        }
+    }
+    if (arrChanges(root, n->left, p) || arrChanges(root, n->right, p) || arrChanges(root, n->extra, p))
+        return 1;
+    for (int i = 0; i < n->child_count; i++)
+        if (arrChanges(root, n->children[i], p)) return 1;
+    return 0;
+}
+
+/* How often `v` is named in a body, the lowering's un-alias copies left out. */
+static int arrNamed(const AST *n, const char *v) {
+    if (!n || (n->type == AST_PROCEDURE_CALL && isUnaliasCopy(n, v))) return 0;
+    int c = sameName(varName(n), v) ? 1 : 0;
+    c += arrNamed(n->left, v) + arrNamed(n->right, v) + arrNamed(n->extra, v);
+    for (int i = 0; i < n->child_count; i++) c += arrNamed(n->children[i], v);
+    return c;
+}
+
+static void arrDroppedWalk(const AST *root, const AST *body, const AST *n) {
+    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return;
+    const AST *call = n->type == AST_VAR_DECL ? n->left : NULL;
+    if (call && call->type == AST_PROCEDURE_CALL && call->token && call->token->value &&
+        !strchr(call->token->value, '.') && strncmp(call->token->value, "__aether_", 9) != 0) {
+        const AST *g = arrFindDecl(root, call->token->value);
+        for (int i = 0; g && g->type == AST_FUNCTION_DECL && i < call->child_count; i++) {
+            const char *a = varName(call->children[i]), *pn = NULL;
+            const AST *d = a ? arrParamDecl(g, i, &pn) : NULL;
+            if (!d || !pn || d->by_ref || d->var_type != TYPE_ARRAY) continue;
+            ArrParam ps[1] = {{pn, 0, 0, 0, 0}};
+            arrCollectReturns(g->extra, ps, 1);
+            if (!ps[0].returned || !arrChanges(root, g->extra, pn)) continue;
+            for (int j = 0; j < n->child_count; j++) {
+                const char *v = varName(n->children[j]);
+                if (!v || v[0] == '_' || arrNamed(body, v) > 1) continue;
+                char detail[640];
+                snprintf(detail, sizeof(detail),
+                         "`%s` holds the array %s() returns, and nothing reads it. %s() returns "
+                         "its parameter `%s`, so it changes a copy of `%s`, and the changes are "
+                         "only in `%s`. Reassign instead: `%s = %s(%s%s);`.",
+                         v, call->token->value, call->token->value, pn, a, v, a,
+                         call->token->value, a, call->child_count > 1 ? ", ..." : "");
+                int line = nodeLineOf(n);
+                aetherSemanticReportCoded("ARR-001", "array-mutation", line > 0 ? line : 1, detail, 1);
+                return;
+            }
+        }
+    }
+    arrDroppedWalk(root, body, n->left);
+    arrDroppedWalk(root, body, n->right);
+    arrDroppedWalk(root, body, n->extra);
+    for (int i = 0; i < n->child_count; i++) arrDroppedWalk(root, body, n->children[i]);
+}
+
+static void arrDroppedFunctions(const AST *root, const AST *n) {
+    if (!n) return;
+    if (n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) {
+        const AST *body = n->type == AST_FUNCTION_DECL ? n->extra : n->right;
+        if (body) arrDroppedWalk(root, body, body);
+    }
+    arrDroppedFunctions(root, n->left);
+    arrDroppedFunctions(root, n->right);
+    arrDroppedFunctions(root, n->extra);
+    for (int i = 0; i < n->child_count; i++) arrDroppedFunctions(root, n->children[i]);
+}
+
+void aetherValidateDroppedArrayResults(AST *root) {
+    if (!root || aetherExperiment()->arrays == AETHER_ARRAYS_REF) return;
+    arrDroppedFunctions(root, root);
+}
+
+/* D122 (2026-12-08): an array parameter that a function writes -- an element,
+ * a nested element, an append or resize, a reassignment -- and never returns is
+ * the caller's array. It becomes a by-reference parameter, with the D8
+ * arrays=ref arm's treatment: its prologue copy is dropped, the body-less
+ * prototype of the same function is marked too (the compiler reads parameter
+ * modes from it), and aetherRunExperimentsBeforeRea's shims hoist an rvalue
+ * argument into a temporary and give whole-value reads (`let c = xs;`, `ret
+ * xs;`) a copy. A function that returns the array keeps value semantics, and a
+ * map parameter stays ARR-001. Runs on the program's own functions before the
+ * shims; an imported module's functions are checked later and stay ARR-001. */
+typedef struct {
+    const char *fn;
+    int nparams;
+    unsigned long long marks; /* bit k: parameter slot k */
+} ArrRefMark;
+
+static int arrIsPrologueCopyOf(const AST *s, const char *param) {
+    if (!s) return 0;
+    if (s->type == AST_EXPR_STMT && s->left) return isUnaliasCopy(s->left, param);
+    /* a nested parameter's copy: `{ setlength(p, length(p)); <row loop> }` */
+    if (s->type == AST_COMPOUND && s->child_count >= 1 && s->children[0] &&
+        s->children[0]->type == AST_EXPR_STMT)
+        return isUnaliasCopy(s->children[0]->left, param);
+    return 0;
+}
+
+static int arrParamSlots(const AST *fn) {
+    int k = 0;
+    for (int i = 0; i < fn->child_count; i++)
+        if (fn->children[i] && fn->children[i]->type == AST_VAR_DECL) k++;
+    return k;
+}
+
+/* `p`, `p[i]`, `p[i].items`: the variable an argument writes through. */
+static const char *arrArgRoot(const AST *a) {
+    while (a && (a->type == AST_ARRAY_ACCESS || a->type == AST_FIELD_ACCESS)) a = a->left;
+    return varName(a);
+}
+
+/* Is `name` (or a part of it) passed to a by-reference slot of a marked
+ * function? Then the callee's writes are this function's writes too: a
+ * quicksort that only writes its array through `swap(a, i, j)`. */
+static int arrPassedToRef(const AST *n, const char *name, const ArrRefMark *marks, int nmarks) {
+    if (!n || n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) return 0;
+    if (n->type == AST_PROCEDURE_CALL && n->token && n->token->value) {
+        for (int m = 0; m < nmarks; m++) {
+            if (!sameName(marks[m].fn, n->token->value) || marks[m].nparams != n->child_count) continue;
+            for (int k = 0; k < n->child_count && k < 64; k++)
+                if ((marks[m].marks & (1ULL << k)) && sameName(arrArgRoot(n->children[k]), name)) return 1;
+        }
+    }
+    if (arrPassedToRef(n->left, name, marks, nmarks) || arrPassedToRef(n->right, name, marks, nmarks) ||
+        arrPassedToRef(n->extra, name, marks, nmarks))
+        return 1;
+    for (int i = 0; i < n->child_count; i++)
+        if (arrPassedToRef(n->children[i], name, marks, nmarks)) return 1;
+    return 0;
+}
+
+static void arrMarkByRef(AST *n, ArrRefMark *marks, int *nmarks, int cap) {
+    if (!n) return;
+    if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && (n->right || n->extra) &&
+        n->token && n->token->value) {
+        ArrParam ps[64];
+        AST *decls[64];
+        int slot[64];
+        int np = 0, pi = 0;
+        for (int i = 0; i < n->child_count && np < 64; i++) {
+            AST *d = n->children[i];
+            if (!d || d->type != AST_VAR_DECL) continue;
+            int here = pi++;
+            if (d->var_type != TYPE_ARRAY || d->by_ref || d->child_count != 1) continue;
+            const char *nm = varName(d->children[0]);
+            if (!nm) continue;
+            ps[np].name = nm;
+            ps[np].rank = arrayTypeRank(d->right);
+            ps[np].returned = 0;
+            ps[np].reported = 0;
+            ps[np].marked = 0;
+            decls[np] = d;
+            slot[np] = here;
+            np++;
+        }
+        AST *body = n->type == AST_FUNCTION_DECL ? n->extra : n->right;
+        if (np > 0 && body && !arrFnIsPure(n)) {
+            ArrCtx c;
+            c.rule = AETHER_ARRAYS_VSTRICT;
+            c.fnKind = n->type == AST_FUNCTION_DECL ? "value" : "void";
+            c.asError = 0;
+            c.mark = 1;
+            c.pure = 0;
+            arrCollectReturns(body, ps, np);
+            arrScanWrites(body, &c, ps, np);
+            for (int k = 0; k < np; k++)
+                if (!ps[k].marked && !ps[k].returned && arrPassedToRef(body, ps[k].name, marks, *nmarks))
+                    ps[k].marked = 1;
+            unsigned long long bits = 0;
+            for (int k = 0; k < np; k++) {
+                if (!ps[k].marked) continue;
+                decls[k]->by_ref = 1;
+                if (slot[k] < 64) bits |= 1ULL << slot[k];
+                /* its prologue copy, among the body's first statements */
+                if (body->type == AST_COMPOUND) {
+                    for (int i = 0; i < body->child_count && i < 70; i++) {
+                        if (!arrIsPrologueCopyOf(body->children[i], ps[k].name)) continue;
+                        freeAST(body->children[i]);
+                        for (int j = i; j + 1 < body->child_count; j++) body->children[j] = body->children[j + 1];
+                        body->child_count--;
+                        break;
+                    }
+                }
+                logRow("arr-ref", nodeLineOf(decls[k]), ps[k].name, "-", c.fnKind, "by-ref");
+            }
+            if (bits && *nmarks < cap) {
+                marks[*nmarks].fn = n->token->value;
+                marks[*nmarks].nparams = arrParamSlots(n);
+                marks[*nmarks].marks = bits;
+                (*nmarks)++;
+            }
+        }
+    }
+    arrMarkByRef(n->left, marks, nmarks, cap);
+    arrMarkByRef(n->right, marks, nmarks, cap);
+    arrMarkByRef(n->extra, marks, nmarks, cap);
+    for (int i = 0; i < n->child_count; i++) arrMarkByRef(n->children[i], marks, nmarks, cap);
+}
+
+static void arrSeedByRef(const AST *n, ArrRefMark *marks, int *nmarks, int cap) {
+    if (!n) return;
+    if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && (n->right || n->extra) &&
+        n->token && n->token->value && *nmarks < cap) {
+        unsigned long long bits = 0;
+        int pi = 0;
+        for (int i = 0; i < n->child_count; i++) {
+            const AST *d = n->children[i];
+            if (!d || d->type != AST_VAR_DECL) continue;
+            if (pi < 64 && d->by_ref && d->var_type == TYPE_ARRAY) bits |= 1ULL << pi;
+            pi++;
+        }
+        if (bits) {
+            marks[*nmarks].fn = n->token->value;
+            marks[*nmarks].nparams = pi;
+            marks[*nmarks].marks = bits;
+            (*nmarks)++;
+        }
+    }
+    arrSeedByRef(n->left, marks, nmarks, cap);
+    arrSeedByRef(n->right, marks, nmarks, cap);
+    arrSeedByRef(n->extra, marks, nmarks, cap);
+    for (int i = 0; i < n->child_count; i++) arrSeedByRef(n->children[i], marks, nmarks, cap);
+}
+
+/* The body-less prototypes of the marked functions get the same marks. */
+static void arrMarkPrototypes(AST *n, const ArrRefMark *marks, int nmarks) {
+    if (!n) return;
+    if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && !n->right && !n->extra &&
+        n->token && n->token->value) {
+        for (int m = 0; m < nmarks; m++) {
+            if (!sameName(marks[m].fn, n->token->value) || arrParamSlots(n) != marks[m].nparams) continue;
+            int pi = 0;
+            for (int i = 0; i < n->child_count; i++) {
+                AST *d = n->children[i];
+                if (!d || d->type != AST_VAR_DECL) continue;
+                if (pi < 64 && (marks[m].marks & (1ULL << pi)) && d->var_type == TYPE_ARRAY) d->by_ref = 1;
+                pi++;
+            }
+        }
+    }
+    arrMarkPrototypes(n->left, marks, nmarks);
+    arrMarkPrototypes(n->right, marks, nmarks);
+    arrMarkPrototypes(n->extra, marks, nmarks);
+    for (int i = 0; i < n->child_count; i++) arrMarkPrototypes(n->children[i], marks, nmarks);
+}
+
+/* The procedure symbol keeps its own copy of the declaration, taken when the
+ * parser registered it; the compiler reads a call's parameter modes there. */
+static void arrMarkSymbolCopy(const ArrRefMark *m) {
+    char lower[MAX_SYMBOL_LENGTH];
+    size_t k = 0;
+    for (; m->fn[k] && k + 1 < sizeof(lower); k++) lower[k] = (char)tolower((unsigned char)m->fn[k]);
+    lower[k] = '\0';
+    HashTable *tables[2] = {current_procedure_table, procedure_table};
+    for (int t = 0; t < 2; t++) {
+        if (!tables[t] || (t == 1 && tables[1] == tables[0])) continue;
+        Symbol *sym = hashTableLookup(tables[t], lower);
+        if (sym && sym->is_alias && sym->real_symbol) sym = sym->real_symbol;
+        AST *fn = sym ? sym->type_def : NULL;
+        if (!fn || arrParamSlots(fn) != m->nparams) continue;
+        int pi = 0;
+        for (int i = 0; i < fn->child_count; i++) {
+            AST *d = fn->children[i];
+            if (!d || d->type != AST_VAR_DECL) continue;
+            if (pi < 64 && (m->marks & (1ULL << pi)) && d->var_type == TYPE_ARRAY) d->by_ref = 1;
+            pi++;
+        }
+    }
+}
+
+void aetherMarkWrittenArrayParamsByRef(AST *root) {
+    if (!root || aetherExperiment()->arrays == AETHER_ARRAYS_REF) return;
+    ArrRefMark marks[256];
+    int nmarks = 0;
+    /* A lifted nested fn's by-reference captures (D64) are writes through it. */
+    arrSeedByRef(root, marks, &nmarks, 256);
+    int seeded = nmarks;
+    /* to a fixed point: a caller is marked once its callee is */
+    int before;
+    do {
+        before = nmarks;
+        arrMarkByRef(root, marks, &nmarks, 256);
+    } while (nmarks > before && nmarks < 256);
+    if (nmarks == seeded) return;
+    arrMarkPrototypes(root, marks + seeded, nmarks - seeded);
+    for (int m = seeded; m < nmarks; m++) arrMarkSymbolCopy(&marks[m]);
+    aetherNoteByRefCaptures();
 }
 
 /* ------------------------------------------------------------------ */

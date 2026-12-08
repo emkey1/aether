@@ -1595,16 +1595,16 @@
    "hint": "Map[Text, T]"
   },
   {
-   "id": "map_int_key",
+   "id": "map_real_key",
    "class": 2,
-   "spelling": "Map[Int, T]",
-   "canonical_form": "Map[Text, T] with int_to_text(k)",
-   "fixture": "fixtures/map_int_key.aether",
+   "spelling": "Map[Real, T]",
+   "canonical_form": "Map[Text, T] or Map[Int, T]",
+   "fixture": "fixtures/map_real_key.aether",
    "code": "TYPE-001",
-   "decided": "D68",
+   "decided": "D121",
    "status": "holds",
-   "hint": "Map[Text, T]",
-   "note": "Int keys follow only if measured demand appears"
+   "hint": "Map[Int, T]",
+   "note": "Int keys were adopted in D121 (2026-12-08); other key types stay out"
   },
   {
    "id": "removed_d72_files",

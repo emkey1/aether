@@ -1,0 +1,3 @@
+[PAR-001]
+'fillRow' writes its array parameter 'row'
+type Row { cells: Int[]; }

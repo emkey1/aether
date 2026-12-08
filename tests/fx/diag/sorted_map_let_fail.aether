@@ -1,0 +1,8 @@
+// In a typed `let`: `sorted(m)` of a map, Python's sorted(dict) for its keys in order (a model
+// tester's round 1005): it compiled and stopped at run time, and in a typed
+// `let` the error said only that the value is a Map.
+fn main() -> Void {
+    let totals: Map[Text, Real] = {"b": 1.0, "a": 2.0};
+    let names: Text[] = sorted(totals);
+    fx { println(length(names)); }
+}

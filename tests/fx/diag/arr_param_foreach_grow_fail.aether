@@ -1,0 +1,12 @@
+// D122: a call that appends to the array a loop walks changes the collection,
+// as an append in the body does: LOOP-001 (it ran forever before this check).
+fn addOne(xs: Int[]) -> Void {
+    xs = xs + [1];
+}
+fn main() -> Void {
+    let xs: Int[] = [5, 6];
+    loop x in xs {
+        addOne(xs);
+    }
+    fx { println(length(xs)); }
+}

@@ -1,0 +1,4 @@
+:9: warning: [ARR-001]
+`+=` or `-=` on `xs[..]` changes only the copy
+:10: warning: [ARR-001]
+Bind the value and its bounds to `let`s first

@@ -1,0 +1,3 @@
+`<` compares an Int[] with an Int, and an array never compares with a single value
+`length(queue) < ...`
+cannot compare Map[Int, Bool] with Int

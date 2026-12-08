@@ -633,10 +633,22 @@ bool aetherLowerStdlibCall(AetherParser *p, AST *call, int line) {
         }
         return true;
     }
+    /* D121: `keys(m)` of an Int-keyed map reads its keys back as Ints. */
+    if (strcmp(fn, "aether_map_keys") == 0 && call->child_count == 1) {
+        char *mt = aetherMapTypeNameOfExpr(p, call->children[0]);
+        if (aetherMapTypeHasIntKeys(mt)) {
+            free(call->token->value);
+            call->token->value = strdup("aether_map_int_keys");
+            call->token->length = strlen(call->token->value);
+            fn = call->token->value;
+        }
+        free(mt);
+    }
     /* D68: the map functions' result types, for the backend. */
     if (strncmp(fn, "aether_map_", 11) == 0) {
         if (strcmp(fn, "aether_map_has") == 0) setTypeAST(call, TYPE_BOOLEAN);
-        else if (strcmp(fn, "aether_map_keys") == 0 || strcmp(fn, "aether_map_values") == 0)
+        else if (strcmp(fn, "aether_map_keys") == 0 || strcmp(fn, "aether_map_int_keys") == 0 ||
+                 strcmp(fn, "aether_map_values") == 0)
             setTypeAST(call, TYPE_ARRAY);
         else if (strcmp(fn, "aether_map_get_or") == 0 && call->child_count >= 1) {
             char *mt = aetherMapTypeNameOfExpr(p, call->children[0]);
@@ -703,11 +715,22 @@ char *aetherMapValueTypeName(const char *mapName) {
 }
 
 char *aetherMapTypeNameOf(const char *valueName) {
+    return aetherMapTypeNameOfKey("Text", valueName);
+}
+
+/* D121: "Map[Int, T]" or "Map[Text, T]" (malloc'd); any key but Int is Text. */
+char *aetherMapTypeNameOfKey(const char *keyName, const char *valueName) {
     if (!valueName) return NULL;
-    size_t n = strlen("Map[Text, ") + strlen(valueName) + 2;
+    const char *k = keyName && strcmp(keyName, "Int") == 0 ? "Int" : "Text";
+    size_t n = strlen("Map[, ") + strlen(k) + strlen(valueName) + 2;
     char *out = (char *)malloc(n);
-    if (out) snprintf(out, n, "Map[Text, %s]", valueName);
+    if (out) snprintf(out, n, "Map[%s, %s]", k, valueName);
     return out;
+}
+
+/* D121: does the map type named `mapName` have Int keys? */
+bool aetherMapTypeHasIntKeys(const char *mapName) {
+    return mapName && strncmp(mapName, "Map[Int,", 8) == 0 && aetherTypeNameIsMap(mapName);
 }
 
 /* The engine VarType a value of the named Aether type has. */

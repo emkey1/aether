@@ -1,5 +1,6 @@
-// D64: a nested fn assigns the host's parameters (the caller's argument
-// keeps its value), and a nested fn declared inside a block writes too.
+// D64: a nested fn assigns the host's parameters, and a nested fn declared
+// inside a block writes too. A scalar argument keeps the caller's value; since
+// D122 an array the nested fn appends to is the caller's array.
 fn run(limit: Int, seed: Int[]) -> Int {
     fn shrink() -> Void { limit = limit - 1; seed = seed + [limit]; }
     shrink();
