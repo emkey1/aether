@@ -297,6 +297,8 @@ static PSCAL_THREAD_LOCAL char g_ocHint[3000];
 static PSCAL_THREAD_LOCAL char g_pairK[32], g_pairV[32];
 /* the told line dropped a `(fun ...)` argument */
 static PSCAL_THREAD_LOCAL bool g_droppedFun;
+/* the program declares `type Pair` already */
+static PSCAL_THREAD_LOCAL bool g_pairDeclared;
 
 /* ---- telling OCaml from the rest ---- */
 
@@ -346,25 +348,35 @@ static bool looksLikeOcaml(const char *src) {
 /* `Hashtbl.fold (fun k v acc -> (k, v) :: acc) m []` anywhere: its names. */
 static void findPairNames(const char *src) {
     g_pairK[0] = g_pairV[0] = '\0';
-    const char *q = strstr(src, "Hashtbl.fold (fun ");
-    if (!q) {
-        /* the folds mended already: the `type Pair { k: Text; v: Int; }` the
-         * hint asked for */
-        q = strstr(src, "type Pair {");
-        if (!q) return;
+    g_pairDeclared = false;
+    /* a `type Pair { ... }` declared already, by the fold's hint or another
+     * (a model tester's round 1058 took TUP-001's `a` and `b`): its first two
+     * field names, on one line or several */
+    const char *q = strstr(src, "type Pair {");
+    if (q) {
         q += 11;
-        const char *e = lineEnd(q);
-        const char *k0 = skipSp(q, e), *k1 = wordEnd(k0, e);
-        const char *c = skipSp(k1, e);
-        if (k1 == k0 || c >= e || *c != ':') return;
-        const char *semi = memchr(c, ';', (size_t)(e - c));
-        if (!semi) return;
-        const char *v0 = skipSp(semi + 1, e), *v1 = wordEnd(v0, e);
-        if (v1 == v0 || k1 - k0 >= 31 || v1 - v0 >= 31) return;
-        snprintf(g_pairK, sizeof(g_pairK), "%.*s", (int)(k1 - k0), k0);
-        snprintf(g_pairV, sizeof(g_pairV), "%.*s", (int)(v1 - v0), v0);
-        return;
+        const char *e = strchr(q, '}');
+        if (e) {
+            const char *k0 = q;
+            while (k0 < e && isspace((unsigned char)*k0)) k0++;
+            const char *k1 = wordEnd(k0, e);
+            const char *semi = memchr(k1, ';', (size_t)(e - k1));
+            const char *v0 = semi ? semi + 1 : e;
+            while (v0 < e && isspace((unsigned char)*v0)) v0++;
+            const char *v1 = wordEnd(v0, e);
+            const char *c = k1;
+            while (c < e && *c == ' ') c++;
+            if (k1 > k0 && c < e && *c == ':' && v1 > v0 && k1 - k0 < 31 && v1 - v0 < 31) {
+                snprintf(g_pairK, sizeof(g_pairK), "%.*s", (int)(k1 - k0), k0);
+                snprintf(g_pairV, sizeof(g_pairV), "%.*s", (int)(v1 - v0), v0);
+                g_pairDeclared = true;
+                return;
+            }
+        }
     }
+    /* `Hashtbl.fold (fun k v acc -> (k, v) :: acc) m []`: its names */
+    q = strstr(src, "Hashtbl.fold (fun ");
+    if (!q) return;
     q += 18;
     const char *e = lineEnd(q);
     const char *k0 = skipSp(q, e), *k1 = wordEnd(k0, e);
@@ -1195,6 +1207,7 @@ static bool armBody(OBuf *o, const OArm *r, bool value) {
 /* `match String.split_on_char ':' t with | [h; m] -> ... | _ -> ...` as an `if`
  * chain on `parts`. */
 static bool matchSplit(int line, const char *ea, const char *eb, const OArm *arm, int na, bool value, OBuf *o) {
+    bool closed = false;
     OTok t[8];
     int n = otokens(ea, eb, t, 8);
     /* the list: `parts` from a split, or a name of the program's */
@@ -1280,6 +1293,7 @@ static bool matchSplit(int line, const char *ea, const char *eb, const OArm *arm
         binit(&yb, body, sizeof(body));
         bool oneLine = armBody(&yb, r, value) && yb.ok;
         const char *head = i == 0 ? "if" : "} else if";
+        closed = dflt && oneLine;
         if (dflt)
             bfmt(o, "%s line %d, `| _ -> ...`, is `} else {%s%s%s`", i ? "," : ":", r->line, oneLine ? " " : "",
                  oneLine ? body : "", oneLine ? " }" : "");
@@ -1287,7 +1301,9 @@ static bool matchSplit(int line, const char *ea, const char *eb, const OArm *arm
             bfmt(o, "%s line %d is `%s %s {%s%s%s`", i ? "," : ":", r->line, head, cond, binds, oneLine ? " " : "",
                  oneLine ? body : "");
     }
-    bput(o, "; and a `}` closes the chain after its last arm");
+    /* a told `} else { ... }` closes the chain itself (a model tester's round
+     * 1056 rightly added none) */
+    if (!closed) bput(o, "; and a `}` closes the chain after its last arm");
     return o->ok;
 }
 
@@ -1560,10 +1576,15 @@ static const char *ocHint(int line) {
         if (n1 > q && ce) {
             const char *m0 = skipSp(ce + 1, b), *m1 = wordEnd(m0, b);
             if (m1 > m0) {
-                bfmt(&o, "a list holds no pairs, but a record does: declare `type Pair { %s: Text; %s: Int; }` above "
-                         "the function, with the types the table holds, and line %d is `let %.*s: Pair[] = []; loop %s "
-                         "in keys(%.*s) { %.*s = %.*s + [new Pair { %s: %s, %s: %.*s[%s] }]; }`.",
-                     g_pairK, g_pairV, line, (int)(n1 - q), q, g_pairK, (int)(m1 - m0), m0, (int)(n1 - q), q,
+                if (g_pairDeclared)
+                    bfmt(&o, "a list holds no pairs, but the `Pair` record declared above does");
+                else
+                    bfmt(&o, "a list holds no pairs, but a record does: declare `type Pair { %s: Text; %s: Int; }` "
+                             "above the function, with the types the table holds",
+                         g_pairK, g_pairV);
+                bfmt(&o, ", and line %d is `let %.*s: Pair[] = []; loop %s in keys(%.*s) { %.*s = %.*s + [new Pair { "
+                         "%s: %s, %s: %.*s[%s] }]; }`.",
+                     line, (int)(n1 - q), q, g_pairK, (int)(m1 - m0), m0, (int)(n1 - q), q,
                      (int)(n1 - q), q, g_pairK, g_pairK, g_pairV, (int)(m1 - m0), m0, g_pairK);
                 return o.ok ? withRest(hint, hn, line, line) : NULL;
             }

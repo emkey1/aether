@@ -1,0 +1,10 @@
+fn max_by(xs: (Text, Int)[], best: (Text, Int)) -> (Text, Int) {
+  loop x in xs {
+    if x.1 > best.1 { best = x; }
+  }
+  ret best;
+}
+
+fn main() -> Void {
+  fx { println("none"); }
+}

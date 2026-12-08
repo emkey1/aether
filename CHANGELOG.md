@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-17
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's rounds 1056 and 1058, the OCaml program being mended along its hints.
+
+- **A parameter of tuples**, `fn max_by(xs: (Text, Int)[], best: (Text, Int))`, was told the record and "`Pair`
+  here", though the parameter is an array of them; it is told `Pair[]` there, and a parameter, field or array
+  of tuples is told how its tuples and reads are written: `new Pair { a: x, b: y }`, `.0` and `.1` as `.a` and
+  `.b`, and `let (x, y) = t;` as typed `let`s.
+- **OCaml's fold into pairs**, told to declare `type Pair { k: Text; v: Int; }`, now takes the field names of a
+  `Pair` the program declares already (round 1058's came from TUP-001's `a` and `b`), and says it is declared,
+  so the program never holds two.
+- **A `match` whose last arm is told `} else { ... }`** no longer adds "and a `}` closes the chain after its last
+  arm": the arm closes it, and round 1056 rightly added none.
+
 ## 2026-12-08-16
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. Each stop

@@ -20903,7 +20903,8 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
      * programs of the 1.2 board's failures stopped on the bare rule, their
      * literals and `let (a, b) = xs[i];` lines still tuples). */
     char reads[400] = "";
-    if (strstr(then, "Pair[]") && count >= 2 && count <= 8) {
+    bool many = strstr(then, "Pair[]") != NULL;
+    if ((many || strstr(then, "`Pair` here")) && count >= 2 && count <= 8) {
         static const char *nm2[] = { "x", "y", "z", "w" };
         char tup[80], rec[160], dot[40], dotr[40], des[80], desr[240];
         size_t ut = 0, ur = 0, ud = 0, udr = 0, us = 0, usr = 0;
@@ -20924,8 +20925,9 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
             if (ut >= sizeof(tup) || ur >= sizeof(rec) || us >= sizeof(des) || usr >= sizeof(desr)) break;
         }
         snprintf(reads, sizeof(reads),
-                 "; each tuple it holds, `(%s)`, is `new Pair { %s }`, %s are %s, and `let (%s) = t;` is `%s`%s.",
-                 tup, rec, dot, dotr, des, desr, count > 3 ? ", and so on" : "");
+                 "; %s, `(%s)`, is `new Pair { %s }`, %s are %s, and `let (%s) = t;` is `%s`%s.",
+                 many ? "each tuple it holds" : "the tuple", tup, rec, dot, dotr, des, desr,
+                 count > 3 ? ", and so on" : "");
     }
     snprintf(buf, n, "use a record: `type Pair { %s}`, then %s%s", fields, then, reads);
 }
@@ -20936,10 +20938,22 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
 static bool aetherRejectTupleTypeHere(AetherParser *p, const char *where) {
     if (p->current.type != REA_TOKEN_LEFT_PAREN) return false;
     char detail[160];
-    char hint[320];
+    char hint[720];
     snprintf(detail, sizeof(detail),
              "tuple types are return types only; a %s cannot have one.", where);
-    aetherTupleRecordHint(p->current.start, "`Pair` here", hint, sizeof(hint));
+    /* `xs: (Text, Int)[]`, an array of them (a model tester's round 1058):
+     * `Pair[]` here, with how its tuples and reads are written */
+    const char *te = p->current.start;
+    int depth = 0;
+    while (*te && *te != '\n') {
+        if (*te == '(') depth++;
+        else if (*te == ')' && --depth == 0) { te++; break; }
+        te++;
+    }
+    while (*te == ' ') te++;
+    aetherTupleRecordHint(p->current.start,
+                          depth == 0 && te[0] == '[' && te[1] == ']' ? "`Pair[]` here" : "`Pair` here", hint,
+                          sizeof(hint));
     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple", detail, hint);
     p->hadError = true;
     return true;
