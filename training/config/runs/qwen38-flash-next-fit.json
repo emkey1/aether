@@ -1,5 +1,5 @@
 {
-  "_note": "Fit and speed test of Qwen3.8-Flash-Next on one GPU host (owner go-ahead 2026-12-08), not a model: the 16 longest records of v3e-20261208 first, one record a step, under the trainer's memory floor. It answers whether the model trains on the host at the dataset's full length (longest record 3,961 tokens), where the memory is and what a step costs. The checkpoint stores the model's n-gram table as 128 parts, 47.7 GiB joined, and the 4-bit model is about 64 GiB on a host of 121 GiB whose CPU and GPU share memory, so the table is joined into a file (train.file_backed_concat_dir) and the parts are read memory-mapped: UNSLOTH_SAFETENSORS_PREAD=0 turns off Unsloth's default on such hosts, which reads each part into private memory. Launch 1 was refused by the loader (the page cache counted against the device, hence drop_page_cache); launch 2 joined the table in private memory and filled the swap, and was stopped.",
+  "_note": "Fit and speed test of Qwen3.8-Flash-Next on one GPU host (owner go-ahead 2026-12-08), not a model: the 16 longest records of v3e-20261208 first, one record a step, under the trainer's memory floor, with a line every 15 seconds saying where the memory is. It answers whether the model trains on the host at the dataset's full length (longest record 3,961 tokens), where the memory is and what a step costs. UNSLOTH_FROZEN_TABLE=disk pins Unsloth's own handling of the model's 47.7 GiB n-gram table (rows read from the checkpoint files, no private copy), which its automatic mode also picks on this host.",
   "tag": "qwen38-flash-next-fit",
   "family": "qwen4_exp",
   "hf_repo": "Qwen/Qwen3.8-Flash-Next-FP8",
@@ -12,7 +12,7 @@
   "min_available_gb": 100,
   "drop_page_cache": true,
   "env": {
-    "UNSLOTH_SAFETENSORS_PREAD": "0"
+    "UNSLOTH_FROZEN_TABLE": "disk"
   },
   "export": {
     "merged_16bit": false
@@ -36,7 +36,7 @@
     "load_best_model_at_end": false,
     "order": "longest-first",
     "memory_floor_gb": 6,
-    "file_backed_concat_dir": "$HOME/aether-train/models/file-backed"
+    "memory_log_seconds": 15
   },
   "dataset": {
     "id": "v3e-20261208",
