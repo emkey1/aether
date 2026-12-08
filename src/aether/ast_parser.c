@@ -3301,6 +3301,27 @@ static bool aetherReportBracketType(AetherParser *p) {
         return false;
     const char *c = p->current.start + 1;
     while (*c == ' ' || *c == '\t') c++;
+    /* `[(Int, Int, Int)]`, Swift's array of tuples (a 1.2 board program): an
+     * array type and a record at once */
+    if (*c == '(') {
+        const char *ts = c;
+        int depth = 0;
+        while (*c && *c != '\n') {
+            if (*c == '(') depth++;
+            else if (*c == ')' && --depth == 0) { c++; break; }
+            c++;
+        }
+        while (*c == ' ' || *c == '\t') c++;
+        if (depth != 0 || *c != ']' || c - ts > 120) return false;
+        char detail[240], hint[720];
+        snprintf(detail, sizeof(detail),
+                 "`[%.*s]` is not an Aether type: an array is `T[]`, and an array element cannot be a tuple.",
+                 (int)(c - ts), ts);
+        aetherTupleRecordHint(ts, "`Pair[]` here", hint, sizeof(hint));
+        reportAetherAstErrorWithCode(p->current.line, "TYPE-002", detail, hint);
+        p->hadError = true;
+        return true;
+    }
     const char *a = c;
     while (c - a < 40 && (isalnum((unsigned char)*c) || *c == '_')) c++;
     int al = (int)(c - a);
@@ -4187,7 +4208,8 @@ static bool aetherSignatureLineHint(const char *colonAt, const char *src, char *
         while (c < le && (d > 0 || (*c != ',' && *c != ')'))) {
             if (*c == '[' || *c == '(') d++;
             else if (*c == ']' || *c == ')') d--;
-            else if (!(isalnum((unsigned char)*c) || *c == '_' || *c == ' ')) return false;
+            /* `Map[Text, T]`'s comma (a 1.2 board program's pasted `get`) */
+            else if (!(isalnum((unsigned char)*c) || *c == '_' || *c == ' ' || (*c == ',' && d > 0))) return false;
             c++;
         }
         if (c == ts || al + pl + 8 >= sizeof(args) || np >= 8) return false;
@@ -18135,6 +18157,58 @@ notIncrement:
                 return true;
             }
         }
+    }
+    /* Pascal's width outside a print, `ret int_to_text(c):2;` (a 1.2 board
+     * program): "missing operator or `=` between `)` and `:`?" until now. A
+     * Text operand gets its line told with the padding built. */
+    if (p->current.type == REA_TOKEN_COLON && p->current.start && p->lexer.source &&
+        isdigit((unsigned char)p->current.start[1])) {
+        const char *colon = p->current.start;
+        const char *w1 = colon + 1;
+        while (isdigit((unsigned char)*w1)) w1++;
+        int wl = (int)(w1 - colon - 1);
+        const char *ls = colon;
+        while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+        /* the operand: a call, a quoted Text or a name, ending at the colon */
+        const char *o1 = colon, *o0 = colon;
+        if (o0 > ls && o0[-1] == ')') {
+            int depth = 0;
+            while (o0 > ls) {
+                o0--;
+                if (*o0 == ')') depth++;
+                else if (*o0 == '(' && --depth == 0) break;
+            }
+            while (o0 > ls && (isalnum((unsigned char)o0[-1]) || o0[-1] == '_' || o0[-1] == '.')) o0--;
+        } else if (o0 > ls && o0[-1] == '"') {
+            o0--;
+            while (o0 > ls && o0[-1] != '"') o0--;
+            if (o0 > ls) o0--;
+        } else {
+            while (o0 > ls && (isalnum((unsigned char)o0[-1]) || o0[-1] == '_')) o0--;
+        }
+        int ol = (int)(o1 - o0);
+        bool text = ol > 0 && (*o0 == '"' || strncmp(o0, "int_to_text(", 12) == 0 ||
+                               strncmp(o0, "real_to_text(", 13) == 0);
+        char told[400] = "";
+        const char *le = strchr(colon, '\n');
+        if (!le) le = colon + strlen(colon);
+        const char *t0 = ls;
+        while (t0 < o0 && (*t0 == ' ' || *t0 == '\t')) t0++;
+        const char *t1 = le;
+        while (t1 > w1 && (t1[-1] == ' ' || t1[-1] == '\r')) t1--;
+        if (text && *w1 != ':' && ol < 80 && t1 - t0 < 200)
+            snprintf(told, sizeof(told), ": line %d is `%.*srepeat(\" \", %.*s - length(%.*s)) + %.*s%.*s`, with "
+                     "`\"0\"` for `\" \"` to pad with zeros",
+                     p->current.line, (int)(o0 - t0), t0, wl, colon + 1, ol, o0, ol, o0, (int)(t1 - w1), w1);
+        char hint[600];
+        snprintf(hint, sizeof(hint),
+                 "a width, `x:%.*s`, is read only in a `print` or `println` argument, where it pads on the left "
+                 "with spaces; anywhere else, build the padding%s.",
+                 wl, colon + 1, told[0] ? told : ": `repeat(\" \", w - length(s)) + s`");
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a width `:N` belongs in a print argument only.",
+                                     hint);
+        p->hadError = true;
+        return true;
     }
     /* A closer after a whole expression closes nothing: `best = P { n: 1 });`
      * after `Some(` was taken off, "missing operator or `=` between `}` and

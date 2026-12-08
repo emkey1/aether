@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-19
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the
+1.2 board's failing programs, walked along their hints.
+
+- **A width outside a print**, Pascal's `ret int_to_text(c):2;`, was "missing operator or `=` between `)` and
+  `:`?"; it is now "a width `:N` belongs in a print argument only.", and when the operand is a Text the hint
+  tells the line with the padding built, `repeat(" ", 2 - length(int_to_text(c))) + int_to_text(c)`, with `"0"`
+  for zeros.
+- **Swift's array of tuples**, `let edges: [(Int, Int, Int)] = ...`, was "missing operator or `=` between `[`
+  and `(`?"; it is TYPE-002, "`[(Int, Int, Int)]` is not an Aether type: an array is `T[]`, and an array element
+  cannot be a tuple.", with the record, `Pair[]`, and how its tuples and reads are written.
+- **A builtin's signature pasted as a line**, `get(m: Map[Text, T], k: Text, default: T) -> T`, was told "no
+  named values in a call" when a parameter's type held a comma; it gets the signature hint, as the others do.
+- **A bare `@post` or `@pre`**, with its condition on no line, had no hint; it is told to write the condition on
+  the same line, `@post result >= 0` (`result.0 <= result.1` for a tuple) or `@pre n > 0`.
+
 ## 2026-12-08-18
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

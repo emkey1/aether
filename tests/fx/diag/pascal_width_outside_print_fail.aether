@@ -1,0 +1,9 @@
+fn cents(c: Int) -> Text {
+    let dollars: Int = c div 100;
+    let remainder: Int = c % 100;
+    ret int_to_text(dollars) + "." + int_to_text(remainder):2;
+}
+
+fn main() -> Void {
+    fx { println(cents(507)); }
+}

@@ -1358,6 +1358,10 @@ static void validateContractAnnotations(const char *source) {
 
         if (startsWithWord(body, lineEnd, "@pre")) {
             if (!validateContractExprAnnotation(body, lineEnd, "@pre", detail, sizeof(detail))) {
+                /* a bare `@pre` above its `fn` (a 1.2 board program's `@post`)
+                 * was told nothing */
+                aetherSemanticSetNextHint("write the condition on the same line, over the parameters: "
+                                          "`@pre n > 0`.");
                 reportAetherError("contract", line, detail);
             }
             if (pendingPreLine == 0) {
@@ -1365,6 +1369,9 @@ static void validateContractAnnotations(const char *source) {
             }
         } else if (startsWithWord(body, lineEnd, "@post")) {
             if (!validateContractExprAnnotation(body, lineEnd, "@post", detail, sizeof(detail))) {
+                aetherSemanticSetNextHint("write the condition on the same line, with `result` for the value the "
+                                          "function gives back: `@post result >= 0`, or `@post result.0 <= "
+                                          "result.1` for a tuple.");
                 reportAetherError("contract", line, detail);
             }
             if (pendingPostLine == 0) {

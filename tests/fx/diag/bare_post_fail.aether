@@ -1,0 +1,10 @@
+@post
+fn ordered(a: Int, b: Int) -> (Int, Int) {
+    if a >= b { ret (b, a); }
+    ret (a, b);
+}
+
+fn main() -> Void {
+    let (x, y) = ordered(5, 2);
+    fx { println(x, " ", y); }
+}
