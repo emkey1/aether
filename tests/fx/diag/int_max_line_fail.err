@@ -1,0 +1,3 @@
+:3: [SCOPE-001]
+with the limit itself, line 3 is `new Node { distance: 9223372036854775807, visited: false },`.
+line 6 is `let low: Int = (-9223372036854775807 - 1) + 1;`.

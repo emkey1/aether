@@ -1,0 +1,11 @@
+type Item {
+    name: Text = "";
+    qty: Int = 0;
+    unitPrice: Real = 0.0;
+
+    fn lineValue() -> Real {
+        ret real(qty) * unitPrice;
+    }
+}
+let it: Item = new Item { name: "pen", qty: 3, unitPrice: 1.5 };
+fx { println(it.lineValue()); }

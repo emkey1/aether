@@ -1,0 +1,7 @@
+type Node { distance: Int; visited: Bool; }
+let nodes: Node[] = [
+    new Node { distance: Int.MAX, visited: false },
+    new Node { distance: Int.MAX, visited: false }
+];
+let low: Int = Int.MIN + 1;
+fx { println(length(nodes), " ", low); }

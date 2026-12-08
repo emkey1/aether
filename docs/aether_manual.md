@@ -314,7 +314,7 @@ fn main() -> Void {
 
 ```text
 prog.aether:1: [ENTRY-001] Aether parser error: fn main will not run: this file also has top-level statements (this line is the first).
-hint: move the top-level statements into main, or end the file with `main();`. Top-level `let` and `const` declarations are fine beside main.
+hint: move the top-level statements into main, or end the file with `main();` as line 6, after the last. Top-level `let` and `const` declarations are fine beside main.
 help: see ENTRY-001 in the Aether guide
 ```
 

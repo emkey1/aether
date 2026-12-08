@@ -1,2 +1,3 @@
 identifier 'Int' not in scope.
 hint: `Int` is a type, not a value, and has no members such as `Int.MIN`
+with the limit itself, line 4 is `let n: Int = -9223372036854775807 - 1;`.

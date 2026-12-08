@@ -1926,11 +1926,14 @@ static bool looksLikeC(const char *src) {
             strong = true;
         }
         static const char *w[] = {"printf(", "strcmp(", "strtok(", "strtol(", "strtod(", "strcpy(", "sizeof(",
-                                  "malloc(", "qsort(", "const char *", "char *", "for (int ", "->", NULL};
-        /* Aether's own `fx { printf(...); }` is not a C mark */
+                                  "malloc(", "qsort(", "const char *", "char *", "for (int ", "->", "(int)", "(double)",
+                                  "(long)", "(float)", NULL};
+        /* Aether's own `fx { printf(...); }` is not a C mark, nor the `->`
+         * of an Aether `fn` header */
         bool fxLine = hasText(a, b, "fx {");
+        bool fnLine = startsWord(a, b, "fn") || startsWord(a, b, "export") || startsWord(a, b, "@pure");
         for (int i = 0; w[i]; i++)
-            if (hasText(a, b, w[i]) && !(fxLine && i == 0)) marks++;
+            if (hasText(a, b, w[i]) && !(fxLine && i == 0) && !(fnLine && !strcmp(w[i], "->"))) marks++;
         if (startsWord(a, b, "struct") && hasText(a, b, "{") && !hasText(a, b, "(")) marks++;
         ls = *le ? le + 1 : NULL;
     }

@@ -1,0 +1,8 @@
+fn a(x: Int) -> Int { ret x + 1; }
+fn b(x: Int) -> Int { ret x + 2; }
+fn c(x: Int) -> Int { ret x + 3; }
+fn d(x: Int) -> Int { ret x + 4; }
+let total = a(1) + b(2);
+int count = 0;
+for (int i = 0; i < 3; i++) { count++; }
+fx { println(total, count); }

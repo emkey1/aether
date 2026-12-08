@@ -1,0 +1,2 @@
+:7: [SCOPE-001]
+write `self.qty`: line 7 is `ret real(self.qty) * self.unitPrice;`.

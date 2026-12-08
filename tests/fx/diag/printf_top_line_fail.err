@@ -1,0 +1,2 @@
+:25: [FX-001]
+put it in an `fx { ... }` block: line 25 is `fx { printf("top region: %s %.2f\n", totals[0].name, totals[0].sum); }`.

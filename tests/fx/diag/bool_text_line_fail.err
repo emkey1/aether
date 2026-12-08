@@ -1,0 +1,2 @@
+:3: [SCOPE-001]
+there is no string_bool: `"" + b` is "true" or "false", so line 3 is `println("  roundtrip_ok = " + ok);`.

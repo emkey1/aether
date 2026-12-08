@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-7
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a seventh batch, over the same walk.
+
+- **Hints that named one change now tell the line.** A field used bare inside a method, `ret qty * unitPrice;`, was
+  told "write `self.qty`"; it is now told its line with every bare field written through `self`, `ret self.qty *
+  self.unitPrice;` (`self_member_line_fail`; `method_bare_field_fail` follows). `string_bool(ok)` and its kin are told
+  the line with the value joined as Text, `println("ok = " + ok);` (`bool_text_line_fail`); `int_to_string`,
+  `real_to_string`, `float64` and `float32` are told the line with Aether's name; `Int.MAX` and `Int.MIN` are told
+  the line with the limit written out (`int_max_line_fail`). Each fixes the line's other such names too.
+- **A top-level `printf(...);`** alone on its line is told that line inside `fx { ... }` (`printf_top_line_fail`); a
+  `printf` in a function gets the hint `println` already had, its own line in an `fx` block.
+- **`fn main` beside top-level statements** is told the line to add, `main();` as the line after the file's last
+  (the manual's example follows).
+- **The C reader** no longer counts an Aether `fn` header's `->` as a sign of C (`fn_arrow_not_c_fail`), and counts
+  a C cast, `(int)x`, instead.
+
+Following each hint as written, 300 of the 542 walked programs now compile, against 286 on `2026-12-08-6`.
+
 ## 2026-12-08-6
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

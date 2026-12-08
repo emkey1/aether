@@ -1,2 +1,2 @@
 :5: [SCOPE-001]
-hint: there is no string_bool: `"" + b` is "true" or "false".
+hint: there is no string_bool: `"" + b` is "true" or "false", so line 5 is `fx { println("ok = " + ok); }`.

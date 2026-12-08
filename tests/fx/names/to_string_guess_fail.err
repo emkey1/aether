@@ -1,3 +1,3 @@
-there is no bool_to_text: `"" + b` is "true" or "false".
+there is no bool_to_text: `"" + b` is "true" or "false", so line 5 is `fx { println("" + b); println(to_string(3)); println(int_to_text(4)); }`.
 there is no to_string: write `int_to_text(n)` or `real_to_text(r)`
-did you mean 'int_to_text(n)'?
+write `int_to_text(n)`: line 5 is `fx { println("" + b); println(to_string(3)); println(int_to_text(4)); }`.

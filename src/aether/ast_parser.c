@@ -26606,6 +26606,22 @@ static AST *parseAetherAstFile(const char *rawSource) {
                                 ? "leave out the `;`: a `type` or a `fn` ends at its `}`."
                                 : "move the top-level statements into main, or end the file with `main();`. "
                                   "Top-level `let` and `const` declarations are fine beside main.";
+                /* the line to add, after the file's last (the benchmark's own
+                 * failures, a seventh batch, 2026-12-08) */
+                static char endMain[320];
+                const char *src = aetherGetLastSource() ? aetherGetLastSource() : rawSource;
+                int lastLine = 0, ln = 1;
+                for (const char *c = src; c && *c; c++) {
+                    if (*c == '\n') ln++;
+                    else if (*c != ' ' && *c != '\t' && *c != '\r') lastLine = ln;
+                }
+                if (!firstStmtIsSemi && lastLine > 0 && mainDecl && mainDecl->type == AST_PROCEDURE_DECL) {
+                    snprintf(endMain, sizeof(endMain),
+                             "move the top-level statements into main, or end the file with `main();` as line %d, "
+                             "after the last. Top-level `let` and `const` declarations are fine beside main.",
+                             lastLine + 1);
+                    entryHint = endMain;
+                }
                 entryLine = firstStmtLine;
             }
         }

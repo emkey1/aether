@@ -2285,6 +2285,228 @@ static const char *aetherLocalOfOtherFnHint(const char *ident) {
     return hint;
 }
 
+/* `println("ok = " + string_bool(ok));` was told "there is no string_bool";
+ * `distance: Int.MAX,` was told the limit to write. Each is now told its own
+ * line with the name's Aether in place (the benchmark's own failures, a
+ * seventh batch, 2026-12-08). One occurrence per call, in line order, as the
+ * engine reports them. */
+static bool nlWordCh(char c) { return isalnum((unsigned char)c) || c == '_'; }
+
+static bool aetherNameLineRewrite(const char *ident, const char *a, const char *b, char *out, size_t n) {
+    static const char *boolText[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", NULL};
+    static const char *renames[][2] = {{"int_to_string", "int_to_text"}, {"real_to_string", "real_to_text"},
+                                       {"float64", "real"}, {"float32", "real"}, {NULL, NULL}};
+    static const char *maxNames[] = {"MAX", "MAX_VALUE", "max", "MaxValue", NULL};
+    static const char *minNames[] = {"MIN", "MIN_VALUE", "min", "MinValue", NULL};
+    int kind = 0; /* 1 bool text, 2 rename, 3 Int limit */
+    const char *to = NULL;
+    for (int i = 0; boolText[i]; i++)
+        if (!strcmp(ident, boolText[i])) kind = 1;
+    for (int i = 0; renames[i][0]; i++)
+        if (!strcmp(ident, renames[i][0])) {
+            kind = 2;
+            to = renames[i][1];
+        }
+    if (!strcmp(ident, "Int")) kind = 3;
+    if (!kind) return false;
+    size_t il = strlen(ident);
+    char buf[600];
+    size_t k = 0;
+    int changed = 0;
+    for (const char *c = a; c < b;) {
+        if (*c == '"') {
+            const char *e = c + 1;
+            while (e < b && *e != '"') {
+                if (*e == '\\' && e + 1 < b) e++;
+                e++;
+            }
+            if (e < b) e++;
+            if (k + (size_t)(e - c) + 1 >= sizeof(buf)) return false;
+            memcpy(buf + k, c, (size_t)(e - c));
+            k += (size_t)(e - c);
+            c = e;
+            continue;
+        }
+        bool word = (c == a || !nlWordCh(c[-1])) && (size_t)(b - c) >= il && !strncmp(c, ident, il) &&
+                    (c + il == b || !nlWordCh(c[il])) && (c == a || c[-1] != '.');
+        if (word && kind == 1 && c + il < b && c[il] == '(') {
+            const char *p = c + il + 1;
+            int d = 1;
+            const char *q = p;
+            for (; q < b && d > 0; q++) {
+                if (*q == '(') d++;
+                else if (*q == ')') d--;
+            }
+            if (d) return false;
+            const char *argEnd = q - 1;
+            while (p < argEnd && *p == ' ') p++;
+            /* after `"..." +`, the value itself; otherwise `("" + x)` */
+            const char *l = c;
+            while (l > a && l[-1] == ' ') l--;
+            bool afterText = l > a && l[-1] == '+';
+            if (afterText) {
+                const char *l2 = l - 1;
+                while (l2 > a && l2[-1] == ' ') l2--;
+                afterText = l2 > a && l2[-1] == '"';
+            }
+            bool simple = true;
+            for (const char *x = p; x < argEnd; x++)
+                if (!nlWordCh(*x) && *x != '.') simple = false;
+            const char *r = q;
+            while (r < b && *r == ' ') r++;
+            bool wholeArg = l > a && strchr("(,=", l[-1]) && (r == b || strchr("),;", *r));
+            int w = afterText && simple ? snprintf(buf + k, sizeof(buf) - k, "%.*s", (int)(argEnd - p), p)
+                    : wholeArg ? snprintf(buf + k, sizeof(buf) - k, "\"\" + %.*s", (int)(argEnd - p), p)
+                               : snprintf(buf + k, sizeof(buf) - k, "(\"\" + %.*s)", (int)(argEnd - p), p);
+            if (w < 0 || (size_t)w >= sizeof(buf) - k) return false;
+            k += (size_t)w;
+            changed++;
+            c = q;
+            continue;
+        }
+        if (word && kind == 2) {
+            size_t tl = strlen(to);
+            if (k + tl + 1 >= sizeof(buf)) return false;
+            memcpy(buf + k, to, tl);
+            k += tl;
+            changed++;
+            c += il;
+            continue;
+        }
+        if (word && kind == 3 && c + il < b && c[il] == '.') {
+            const char *m = c + il + 1, *me = m;
+            while (me < b && nlWordCh(*me)) me++;
+            int lim = 0;
+            for (int i = 0; maxNames[i]; i++)
+                if ((size_t)(me - m) == strlen(maxNames[i]) && !strncmp(m, maxNames[i], (size_t)(me - m))) lim = 1;
+            for (int i = 0; minNames[i]; i++)
+                if ((size_t)(me - m) == strlen(minNames[i]) && !strncmp(m, minNames[i], (size_t)(me - m))) lim = 2;
+            if (!lim) return false;
+            const char *l = c;
+            while (l > a && l[-1] == ' ') l--;
+            const char *r = me;
+            while (r < b && *r == ' ') r++;
+            bool whole = (l == a || strchr("=:(,[", l[-1])) && (r == b || strchr(";,)]}", *r));
+            const char *v = lim == 1 ? "9223372036854775807"
+                                     : whole ? "-9223372036854775807 - 1" : "(-9223372036854775807 - 1)";
+            size_t vl = strlen(v);
+            if (k + vl + 1 >= sizeof(buf)) return false;
+            memcpy(buf + k, v, vl);
+            k += vl;
+            changed++;
+            c = me;
+            continue;
+        }
+        if (k + 2 >= sizeof(buf)) return false;
+        buf[k++] = *c++;
+    }
+    buf[k] = '\0';
+    if (!changed) return false;
+    snprintf(out, n, "%s", buf);
+    return true;
+}
+
+static bool nlHasWord(const char *a, const char *b, const char *w, char next) {
+    size_t wl = strlen(w);
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"') {
+            for (c++; c < b && *c != '"'; c++)
+                if (*c == '\\' && c + 1 < b) c++;
+            continue;
+        }
+        if ((c == a || (!nlWordCh(c[-1]) && c[-1] != '.')) && (size_t)(b - c) >= wl && !strncmp(c, w, wl) &&
+            (c + wl == b || !nlWordCh(c[wl])) && (!next || (c + wl < b && c[wl] == next)))
+            return true;
+    }
+    return false;
+}
+
+static bool aetherNameLineNotInScope(const char *ident) {
+    static PSCAL_THREAD_LOCAL const char *lastSrc;
+    static PSCAL_THREAD_LOCAL size_t lastLen;
+    static PSCAL_THREAD_LOCAL char seen[8][40];
+    static PSCAL_THREAD_LOCAL int seenLine[8];
+    static PSCAL_THREAD_LOCAL int nSeen;
+    const char *src = aetherGetLastSource();
+    if (!ident || !*ident || !src || strlen(ident) >= sizeof(seen[0])) return false;
+    static const char *names[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", "int_to_string",
+                                  "real_to_string", "float64", "float32", "Int", NULL};
+    int which = -1;
+    for (int i = 0; names[i]; i++)
+        if (!strcmp(ident, names[i])) which = i;
+    if (which < 0) return false;
+    size_t sl = strlen(src);
+    if (src != lastSrc || sl != lastLen) {
+        lastSrc = src;
+        lastLen = sl;
+        nSeen = 0;
+    }
+    int after = 0, slot = -1;
+    for (int i = 0; i < nSeen; i++)
+        if (!strcmp(seen[i], ident)) {
+            after = seenLine[i];
+            slot = i;
+        }
+    int line = 1;
+    const char *ls = src;
+    while (ls && line <= after) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+        line++;
+    }
+    for (; ls && *ls; line++) {
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *a = ls, *b = le;
+        while (a < b && (*a == ' ' || *a == '\t')) a++;
+        for (const char *c = a; c + 1 < b; c++) {
+            if (*c == '"') {
+                for (c++; c < b && *c != '"'; c++)
+                    if (*c == '\\' && c + 1 < b) c++;
+            } else if (c[0] == '/' && c[1] == '/') {
+                b = c;
+                break;
+            }
+        }
+        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        char told[600];
+        if (b > a && nlHasWord(a, b, ident, which < 4 ? '(' : which == 8 ? '.' : 0)) {
+            if (slot < 0 && nSeen < 8) {
+                slot = nSeen++;
+                snprintf(seen[slot], sizeof(seen[slot]), "%s", ident);
+            }
+            if (slot >= 0) seenLine[slot] = line;
+            /* the line the engine reports: told, or the old hint */
+            if (b - a >= 300 || !aetherNameLineRewrite(ident, a, b, told, sizeof(told))) return false;
+            /* the line's other such names, in the same words */
+            for (int i = 0; names[i]; i++) {
+                char again[600];
+                if (i != which && aetherNameLineRewrite(names[i], told, told + strlen(told), again, sizeof(again)))
+                    snprintf(told, sizeof(told), "%s", again);
+            }
+            char hint[1100];
+            if (which < 4)
+                snprintf(hint, sizeof(hint), "there is no %s: `\"\" + b` is \"true\" or \"false\", so line %d is `%s`.",
+                         ident, line, told);
+            else if (which < 6)
+                snprintf(hint, sizeof(hint), "write `%s`: line %d is `%s`.",
+                         which == 4 ? "int_to_text(n)" : "real_to_text(r)", line, told);
+            else if (which < 8)
+                snprintf(hint, sizeof(hint), "write `real(x)`: Aether's Real is its one float type, so line %d is `%s`.",
+                         line, told);
+            else
+                snprintf(hint, sizeof(hint), "`Int` is a type, not a value, and has no members such as `Int.MIN` or "
+                         "`Int.MAX`: with the limit itself, line %d is `%s`.", line, told);
+            char detail[1300];
+            snprintf(detail, sizeof(detail), "identifier '%.40s' not in scope.\nhint: %s", ident, hint);
+            aetherSemanticReportCoded("SCOPE-001", "scope", line, detail, 1);
+            return true;
+        }
+        ls = *le ? le + 1 : NULL;
+    }
+    return false;
+}
+
 const char *aetherReaUnknownIdentifierHint(const char *ident) {
     int line = 0;
     const char *lv = ident ? aetherLoopValueScopeHint(ident, &line) : NULL;
@@ -2296,6 +2518,7 @@ const char *aetherReaUnknownIdentifierHint(const char *ident) {
     }
     /* an R program's `cat(...)`, told its line (r_hints.c) */
     if (ident && aetherRNotInScope(ident)) return "";
+    if (ident && aetherNameLineNotInScope(ident)) return "";
     const char *ex = ident ? elixirModuleScopeHint(ident) : NULL;
     if (ex) return ex;
     return aetherUnknownIdentifierHint(ident);

@@ -5363,9 +5363,9 @@ static void aetherCheckCallNode(const AST *node,
         /* A print on a line of its own inside a function: that line in an
          * `fx` block, which the generic hint did not write (a model tester's
          * round 817: the Julia hint was gone with the program's last `$`). */
-        char ownLine[760] = "";
+        char ownLine[760] = "", topLine[760] = "";
         if (!goLine[0] && !goPrint && !goPrintln && src &&
-            (strcmp(display, "println") == 0 || strcmp(display, "print") == 0)) {
+            (strcmp(display, "println") == 0 || strcmp(display, "print") == 0 || strcmp(display, "printf") == 0)) {
             const char *ls = src;
             for (int l = 1; ls && l < line; l++) {
                 ls = strchr(ls, '\n');
@@ -5398,6 +5398,12 @@ static void aetherCheckCallNode(const AST *node,
                                aetherFmtFixFor(line, lit->token->value, &told);
                 const char *wc = told ? told : ls;
                 int wl = told ? (int)strlen(told) : (int)(le - ls);
+                /* a top-level `printf(...);` alone on its line: that line in
+                 * an `fx` block (a model tester's C series, round 953) */
+                if (whole && depth == 0 && !flagged && strcmp(display, "printf") == 0 &&
+                    aetherNodeOutsideRoutine(node))
+                    snprintf(topLine, sizeof(topLine), "\nhint: put it in an `fx { ... }` block: line %d is "
+                             "`fx { %.*s; }`.", line, wl, wc);
                 if (flagged && !told)
                     ;
                 else if (whole && depth == 0 && g_fxHintGiven)
@@ -5565,6 +5571,7 @@ static void aetherCheckCallNode(const AST *node,
                  : goPrint ? "\nhint: Aether has no `fmt` package: write `println(...)` (or `print(...)`) inside "
                            "`fx { ... }`, with the values as separate arguments."
                  : ownLine[0] && !aetherNodeOutsideRoutine(node) ? ownLine
+                 : topLine[0] ? topLine
                  : g_fxHintGiven ? ""
                  : aetherNodeOutsideRoutine(node)
                                /* a top-level statement has no function around it (a model tester's
@@ -6782,6 +6789,82 @@ static int bareFieldGlobalLine(const BareFieldIndex *ix, const char *name) {
     return 0;
 }
 
+/* The line with every bare field of the type written `self.f`: "write
+ * `self.qty`" named one of `ret qty * unitPrice;`'s two (the benchmark's own
+ * failures, a seventh batch, 2026-12-08). Strings, `x.f`, a literal's
+ * `f: value` and the method's own names stay as written. */
+static bool bareFieldLineHint(const BareFieldType *t, const CaseNameSet *locals, int line,
+                              const char *name, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || line <= 0) return false;
+    const char *ls = src;
+    for (int l = 1; l < line && ls; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    for (const char *c = ls; c + 1 < le; c++) {
+        if (*c == '"') {
+            for (c++; c < le && *c != '"'; c++)
+                if (*c == '\\' && c + 1 < le) c++;
+        } else if (c[0] == '/' && c[1] == '/') {
+            le = c;
+            break;
+        }
+    }
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    if (le <= ls || le - ls > 220) return false;
+    char buf[400];
+    size_t k = 0;
+    int changed = 0;
+    for (const char *c = ls; c < le;) {
+        if (*c == '"') {
+            const char *e = c + 1;
+            while (e < le && *e != '"') {
+                if (*e == '\\' && e + 1 < le) e++;
+                e++;
+            }
+            if (e < le) e++;
+            if (k + (size_t)(e - c) + 1 >= sizeof(buf)) return false;
+            memcpy(buf + k, c, (size_t)(e - c));
+            k += (size_t)(e - c);
+            c = e;
+            continue;
+        }
+        if (isalpha((unsigned char)*c) || *c == '_') {
+            const char *e = c;
+            while (e < le && (isalnum((unsigned char)*e) || *e == '_')) e++;
+            size_t wl = (size_t)(e - c);
+            const char *nx = e;
+            while (nx < le && *nx == ' ') nx++;
+            bool afterDot = c > ls && c[-1] == '.';
+            bool fieldInit = nx < le && *nx == ':' && !(nx + 1 < le && nx[1] == ':');
+            const char *unused = NULL;
+            bool field = !afterDot && !fieldInit && caseLookup(&t->fields, c, wl, &unused) == 1 &&
+                         caseLookup(locals, c, wl, &unused) != 1;
+            if (k + wl + 6 >= sizeof(buf)) return false;
+            if (field) {
+                memcpy(buf + k, "self.", 5);
+                k += 5;
+                changed++;
+            }
+            memcpy(buf + k, c, wl);
+            k += wl;
+            c = e;
+            continue;
+        }
+        if (k + 2 >= sizeof(buf)) return false;
+        buf[k++] = *c++;
+    }
+    buf[k] = '\0';
+    if (!changed) return false;
+    snprintf(out, n, "write `self.%s`: line %d is `%s`.", name, line, buf);
+    return true;
+}
+
 static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
                                const CaseNameSet *locals, CaseNameSet *reported, const AST *n) {
     if (!n) return;
@@ -6812,7 +6895,7 @@ static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
                 return;
             caseSetAdd(reported, name);
             int line = n->token->line > 0 ? n->token->line : 1;
-            char detail[320], hint[200];
+            char detail[320], hint[560];
             if (caseLookup(&ix->globals, name, len, &unused) == 1) {
                 snprintf(detail, sizeof(detail),
                          "'%s' is both a field of %s and a top-level name (line %d), and "
@@ -6825,7 +6908,8 @@ static void bareFieldCheckRefs(const BareFieldIndex *ix, const BareFieldType *t,
                 snprintf(detail, sizeof(detail),
                          "identifier '%s' not in scope: '%s' is a field of %s, and members are "
                          "not implicit inside a method.", name, name, t->name);
-                snprintf(hint, sizeof(hint), "write `self.%s`.", name);
+                if (!bareFieldLineHint(t, locals, line, name, hint, sizeof(hint)))
+                    snprintf(hint, sizeof(hint), "write `self.%s`.", name);
             }
             fprintf(stderr, "%s:%d: [SCOPE-001] Aether scope error: %s\n",
                     g_aether_source_path ? g_aether_source_path : "<aether>", line, detail);

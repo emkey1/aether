@@ -1,0 +1,4 @@
+let ok: Bool = 3 > 2;
+fx {
+    println("  roundtrip_ok = " + string_bool(ok));
+}

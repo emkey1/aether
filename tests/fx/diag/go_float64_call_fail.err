@@ -1,2 +1,2 @@
-write `real(x)`
+write `real(x)`: Aether's Real is its one float type, so line 3 is `let avg = real(total) / 2.0;`.
 !float(...)
