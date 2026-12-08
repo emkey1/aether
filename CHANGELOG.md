@@ -70,6 +70,10 @@ turned up (an array or a map with a single value, a dropped result, two uncoded 
   `diag/map_field_empty_default_fail`, `diag/arr_param_dropped_result_fail`, `diag/compare_array_scalar_fail`,
   `diag/sorted_map_let_fail`, `builtins/sorted_map_fail`, `map/map_int_key_missing_fail`, `basic/nested_type_beside_methods_pass`. `lower/nested_fn_assign_param_pass` prints the grown array's length as 3 (2 before: the nested function's append reached the host's copy only).
   The experiment arms in `tests/experiments/arr_params.aether` print the caller's array as written.
+- Training: the five repair drills of `2026-10-20-5` that taught returning a written array parameter
+  (`repair_array_inplace_mutation`, `repair_sort_helper_mutates_param`, `repair_arrvalue_heap_sort_void`,
+  `repair_arrvalue_reverse_void`, `repair_arrvalue_grid_mark_void`) now run as written and print their expected
+  output, so the corpus gate failed them as obsolete; they are deleted from `training/seed_repair_pairs*.json`.
 - The guides (stamps `2026-12-08-1`), the spec, the manual and the surface registry (`map_int_key` is now
   `map_real_key`) say so. The replay waiver for `cs_nqueens__36a6031b` is dropped: it passes now.
 
