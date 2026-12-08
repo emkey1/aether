@@ -1,0 +1,16 @@
+// `find` reads `parent`, a `let` in `main`: SCOPE-001 had no hint, or "declare
+// it first with `let`: `let parent: Int = ...;`" (union-find programs in the
+// benchmark's archived first attempts, 2026-12-08).
+fn find(x: Int) -> Int {
+    let cur: Int = x;
+    loop parent[cur] != cur {
+        cur = parent[cur];
+    }
+    ret cur;
+}
+
+fn main() -> Void {
+    let parent: Int[] = [0, 1, 2, 3, 4];
+    parent[1] = 0;
+    fx { println(find(1)); }
+}

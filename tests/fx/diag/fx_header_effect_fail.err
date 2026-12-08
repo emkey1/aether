@@ -1,0 +1,4 @@
+:5: [FX-001]
+hint: take the value in an `fx` block first, `let found: Bool; fx { found = file_exists("fx_header_effect_fail.aether"); }`, then test it: `if !found {`
+:9: [FX-001]
+hint: take the value in an `fx` block first, `let lines: Text[]; fx { lines = read_lines("fx_header_effect_fail.aether"); }`, then loop over it: `loop line in lines {`

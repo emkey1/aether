@@ -1765,6 +1765,87 @@ const char *aetherScalarConversionAdvice(const char *want, const char *have) {
     return w && h && *w != *h ? scalarConversionAdvice(*w, *h) : NULL;
 }
 
+/* The text of the call `name(...)` on source line `line`, its arguments as
+ * written; 0 when the line does not hold it. */
+static int callTextOnLine(int line, const char *name, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || line <= 0 || !name || !*name) return 0;
+    for (int l = 1; l < line && *src; src++)
+        if (*src == '\n') l++;
+    const char *end = strchr(src, '\n');
+    if (!end) end = src + strlen(src);
+    size_t len = strlen(name);
+    for (const char *q = src; q + len < end; q++) {
+        if (strncmp(q, name, len) || q[len] != '(') continue;
+        if (q > src && (isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == '.')) continue;
+        int depth = 0;
+        char inStr = 0;
+        for (const char *r = q + len; r < end; r++) {
+            if (inStr) {
+                if (*r == '\\' && r + 1 < end) r++;
+                else if (*r == inStr) inStr = 0;
+                continue;
+            }
+            if (*r == '"' || *r == '\'') inStr = *r;
+            else if (*r == '(') depth++;
+            else if (*r == ')' && --depth == 0) {
+                size_t m = (size_t)(r + 1 - q);
+                if (m >= n) return 0;
+                memcpy(out, q, m);
+                out[m] = '\0';
+                return 1;
+            }
+        }
+        return 0;
+    }
+    return 0;
+}
+
+/* `doc = try_toon_parse_file(p);` and `let doc: ToonDoc = try_toon_parse_file(p);`:
+ * a checked call's pair stored in one name. The message said "the assignment
+ * target is Int" (a ToonDoc is an Int to this oracle) and "Take it apart first,
+ * `let (a, b) = f();`", which a model could not fit to a name declared before
+ * an `fx` block: 31 archived first attempts in the boards of 2026-12-02 and
+ * 2026-12-07, 23 of them still failing after their repairs. It now names the
+ * call and the target and gives the line. */
+static int tryPairIntoOne(RuleCtx *c, const AST *site, const AST *value, const char *label) {
+    const char *vn = callName(value);
+    if (!vn || !value || value->type != AST_PROCEDURE_CALL || !site || !label) return 0;
+    const char *shown = pscalAetherNameForBuiltin(vn);
+    if (!shown) shown = vn;
+    if (!strncasecmp(shown, "aether_", 7)) shown += 7;
+    if (strncmp(shown, "try_", 4) != 0) return 0;
+    const char *target = NULL;
+    int isLet = !strcmp(label, "let");
+    if (!strcmp(label, "assign") && site->type == AST_ASSIGN && site->left &&
+        site->left->type == AST_VARIABLE && site->left->token)
+        target = site->left->token->value;
+    else if (isLet && site->type == AST_VAR_DECL && site->child_count == 1 && site->children[0] &&
+             site->children[0]->type == AST_VARIABLE && site->children[0]->token)
+        target = site->children[0]->token->value;
+    if (!target || !*target || strlen(target) > 60) return 0;
+    int line = nodeLine(value);
+    if (line <= 0) line = nodeLine(site);
+    char call[300];
+    if (!callTextOnLine(line, shown, call, sizeof(call))) snprintf(call, sizeof(call), "%s(...)", shown);
+    char detail[400];
+    static PSCAL_THREAD_LOCAL char hint[900];
+    snprintf(detail, sizeof(detail),
+             "type mismatch: `%s` returns a pair, its value and a Bool, and `%s` holds one value.",
+             shown, target);
+    if (isLet)
+        snprintf(hint, sizeof(hint), "take the pair apart where it is declared: `let (%s, %sOk) = %s;` "
+                 "(`%sOk` is false when it failed)", target, target, call, target);
+    else
+        snprintf(hint, sizeof(hint), "take the pair into new names and keep the value: `let (%s2, %sOk) = "
+                 "%s; %s = %s2;` (`%sOk` is false when it failed)", target, target, call, target, target,
+                 target);
+    aetherSemanticSetNextHint(hint);
+    aetherSemanticReportCoded("TYPE-001", "type", line > 0 ? line : 1, detail, 1);
+    c->reported++;
+    return 1;
+}
+
 static int callIsKnownVoid(const AST *e, const AetherTypeEnv *env);
 static int refusedVoidCall(const AST *e, const AetherTypeEnv *env);
 
@@ -1831,6 +1912,7 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
     }
     /* A tuple's record name is the front end's own. */
     int tuple = strncmp(got, "__AetherTuple", 13) == 0;
+    if (tuple && tryPairIntoOne(c, site, value, use->sinkLabel)) return;
     /* `let m: Map[Text, Int] = [];` (PHP's `array()` mended to a list) and
      * `let xs: Text[] = {};`: the two brackets name the two collections. The
      * empty list has no token of its own, so it was told on line 1, as "?[]"

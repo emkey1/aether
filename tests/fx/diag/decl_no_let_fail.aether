@@ -1,0 +1,6 @@
+// `names: Text[] = [...];`: a declaration with no `let` (a benchmark first
+// attempt, 2026-12-08); Go's `x := 3` keeps its own message.
+fn main() -> Void {
+    names: Text[] = ["ada", "bob"];
+    fx { println(length(names)); }
+}

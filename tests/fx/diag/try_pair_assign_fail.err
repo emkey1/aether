@@ -1,0 +1,4 @@
+:6: [TYPE-001]
+`try_read_file` returns a pair, its value and a Bool, and `text` holds one value.
+hint: take the pair into new names and keep the value: `let (text2, textOk) = try_read_file("notes.txt"); text = text2;` (`textOk` is false when it failed)
+!assignment target is

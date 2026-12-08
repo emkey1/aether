@@ -15,6 +15,43 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-1
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a first batch: 567 distinct first attempts from the boards of 2026-12-02 and
+2026-12-07 (`bench/results/ver_ab_20261202`, `q38_baseline_20261207`) fail with a coded compile error on today's
+build, and these were the groups their repairs mended least.
+
+- **A checked call's pair in one name.** `let doc: ToonDoc;` and then `fx { doc = try_toon_parse_file("fleet.json");
+  }` was told "the assignment target is Int, but this value is a tuple. Take it apart first, `let (a, b) = f();`": a
+  `ToonDoc` called Int, and no line that fits a name declared before the block (31 first attempts, 23 of them still
+  failing after their repairs). It is now "`try_toon_parse_file` returns a pair, its value and a Bool, and `doc`
+  holds one value", with the line `let (doc2, docOk) = try_toon_parse_file("fleet.json"); doc = doc2;` (in a `let`,
+  `let (doc, docOk) = ...;`), and all 31 compile with it (`try_pair_assign_fail`, `try_pair_let_fail`). `(doc, ok) =
+  f();` was told twice, once per parse of an `fx` block's body, and is now told once, with its own names: `let (doc2,
+  ok2) = f(); doc = doc2; ok = ok2;` (`tuple_reassign_fail`).
+- **An effect's value outside `fx`.** `let doc: ToonDoc = toon_parse_file(p);` got FX-001's generic hint, and 11 of
+  its 34 first attempts kept the line through every repair. It is now told the guide's own line, `let doc: ToonDoc;
+  fx { doc = toon_parse_file(p); }`; an assignment is told `fx { x = f(...); }`, and `if !file_exists(p) {` or `loop
+  line in read_lines(p) {` the value taken in an `fx` block first and then the header with it (`fx_let_effect_fail`,
+  `fx_header_effect_fail`). Of the 54 first attempts whose first error is FX-001, 46 compile after following their
+  hints.
+- **Three slips told as "missing operator".** `let lines: Text[] = fx { read_lines(f) };` (an `fx` block as a value;
+  3 of 6 never mended), `(real(t) / 3.0).round_to(2)` (a method on a value) and `names: Text[] = [...]` (a
+  declaration with no `let`) were "missing operator or `=` between ..." with the generic hint; each is now told its
+  line: `let lines: Text[]; fx { lines = read_lines(f); }`, `round_to(real(t) / 3.0, 2)` and `let names: Text[] =
+  [...];` (`fx_block_value_fail`, `method_on_value_fail`, `decl_no_let_fail`). Go's `x := 3` keeps its own message.
+- **A local of another function.** `find(x)` reading `parent[x]`, where `parent` is a `let` in `main`, got SCOPE-001
+  with no hint, or "declare it first with `let`: `let parent: Int = ...;`" (union-find, memo and grid programs, 7
+  first attempts). It now says that `parent` is a local of `main` (line 32) and gives its `let` to move to the top
+  level, above the functions that use it, where they share it and can change it (`scope_other_fn_local_fail`).
+
+The diagnostic census (`tests/diag_census/2026-12-08-1`) moves no rate; 44 of its 1,853 sources are told the new
+lines.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-07-29`.
+
 ## 2026-12-07-29
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

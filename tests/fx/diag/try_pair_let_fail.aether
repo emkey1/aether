@@ -1,0 +1,6 @@
+// `let n: Int = try_parse_int(s);`: the pair taken apart where it is declared.
+fn main() -> Void {
+    let s: Text = "42";
+    let n: Int = try_parse_int(s);
+    fx { println(n + 1); }
+}

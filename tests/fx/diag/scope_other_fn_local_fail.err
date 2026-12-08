@@ -1,0 +1,4 @@
+:6: [SCOPE-001]
+hint: `parent` is a local of `main` (line 13), and a function sees only its parameters and the top-level names: move `let parent: Int[] = [0, 1, 2, 3, 4];` to the top level, above the functions that use it, or pass it as a parameter.
+:7: [SCOPE-001]
+hint: `parent` is a local of `main` (line 13): move its `let` to the top level.

@@ -15915,6 +15915,193 @@ static bool aetherReportCCast(AetherParser *p) {
     return false;
 }
 
+/* Three slips from the benchmark's archived first attempts that still failed
+ * after their repairs (2026-12-08), each "missing operator or `=`" with the
+ * generic hint until now: `let lines: Text[] = fx { read_lines(f) };`, an `fx`
+ * block as a value (3 of 6 never mended); `(real(t) / 3.0).round_to(2)`, a
+ * method on a value; and `names: Text[] = [...]`, a declaration with no `let`. */
+static bool aetherReportValueSlips(AetherParser *p) {
+    if (p->forwardScan || p->hadError || !p->prevStart || !p->current.start || !p->lexer.source ||
+        p->current.line != p->prevLine)
+        return false;
+    bool fxValue = p->prevLength == 2 && !strncmp(p->prevStart, "fx", 2) && p->current.type == REA_TOKEN_LEFT_BRACE;
+    bool method = p->prevLength == 1 && *p->prevStart == ')' && p->current.type == REA_TOKEN_DOT;
+    bool noLet = p->current.type == REA_TOKEN_COLON && p->prevLength > 0 && p->prevLength < 40 &&
+                 (isalpha((unsigned char)*p->prevStart) || *p->prevStart == '_');
+    if (!fxValue && !method && !noLet) return false;
+    /* The line as written: the alias prepass rewrote names in the lexer's text
+     * (`toon_parse` is `YyjsonRead` there). */
+    const char *src = aetherGetLastSource();
+    if (!src) src = p->lexer.source;
+    const char *ls = src;
+    for (int l = 1; ls && l < p->current.line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    const char *w = ls;
+    while (w < le && (*w == ' ' || *w == '\t')) w++;
+    char hint[600];
+    /* `x = fx { e };` */
+    if (fxValue) {
+        const char *eq = NULL, *brace = NULL;
+        for (const char *c = w; c + 1 < le && !brace; c++) {
+            if (*c == '"') {
+                for (c++; c < le && *c != '"'; c++)
+                    if (*c == '\\' && c + 1 < le) c++;
+                continue;
+            }
+            if (*c != '=' || c[1] == '=' || (c > w && strchr("=!<>+-*/", c[-1]))) continue;
+            const char *f = c + 1;
+            while (f < le && (*f == ' ' || *f == '\t')) f++;
+            if (f + 2 > le || f[0] != 'f' || f[1] != 'x') continue;
+            const char *b = f + 2;
+            while (b < le && (*b == ' ' || *b == '\t')) b++;
+            if (b < le && *b == '{') {
+                eq = c;
+                brace = b;
+            }
+        }
+        if (!brace) return false;
+        const char *q = brace + 1, *bodyEnd = NULL;
+        int depth = 1;
+        char inStr = 0;
+        for (; *q && q - brace < 600; q++) {
+            if (inStr) {
+                if (*q == '\\' && q[1]) q++;
+                else if (*q == inStr) inStr = 0;
+                continue;
+            }
+            if (*q == '"') inStr = '"';
+            else if (*q == '{') depth++;
+            else if (*q == '}' && --depth == 0) {
+                bodyEnd = q;
+                break;
+            }
+        }
+        char body[300];
+        size_t bu = 0;
+        bool sp = false;
+        for (const char *r = brace + 1; bodyEnd && r < bodyEnd && bu + 2 < sizeof(body); r++) {
+            if (*r == '\n' || *r == '\t' || *r == ' ' || *r == '\r') {
+                sp = bu > 0;
+                continue;
+            }
+            if (sp) body[bu++] = ' ';
+            sp = false;
+            body[bu++] = *r;
+        }
+        body[bu] = '\0';
+        while (bu && (body[bu - 1] == ';' || body[bu - 1] == ' ')) body[--bu] = '\0';
+        const char *t0 = w, *t1 = eq;
+        while (t1 > t0 && (t1[-1] == ' ' || t1[-1] == '\t')) t1--;
+        bool isLet = t1 - t0 > 4 && !strncmp(t0, "let ", 4);
+        const char *n0 = isLet ? t0 + 4 : t0, *n1;
+        while (*n0 == ' ') n0++;
+        for (n1 = n0; n1 < t1 && (isalnum((unsigned char)*n1) || *n1 == '_'); n1++) {}
+        bool simple = bodyEnd && n1 > n0 && n1 - n0 < 40 && bu > 0 && !strchr(body, ';') && !strchr(body, '{') &&
+                      t1 - t0 < 120;
+        if (simple && isLet && (*n1 == ':' || *n1 == ' '))
+            snprintf(hint, sizeof(hint), "declare the name, then set it inside the block: `%.*s; fx { %.*s = %s; }`",
+                     (int)(t1 - t0), t0, (int)(n1 - n0), n0, body);
+        else if (simple && !isLet && n1 == t1)
+            snprintf(hint, sizeof(hint), "set the name inside the block: `fx { %.*s = %s; }`", (int)(n1 - n0), n0,
+                     body);
+        else
+            snprintf(hint, sizeof(hint), "declare the name before the block and set it inside: "
+                     "`let x: T; fx { x = ...; }`.");
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "an `fx` block is not a value.", hint);
+        p->hadError = true;
+        return true;
+    }
+    /* `(e).f(a)` and `g(x).f(a)`: a method on a value */
+    if (method) {
+        const char *dot = NULL;
+        for (const char *c = w; c + 2 < le && !dot; c++) {
+            if (*c == '"') {
+                for (c++; c < le && *c != '"'; c++)
+                    if (*c == '\\' && c + 1 < le) c++;
+                continue;
+            }
+            if (c[0] == ')' && c[1] == '.' && (isalpha((unsigned char)c[2]) || c[2] == '_')) dot = c + 1;
+        }
+        if (!dot) return false;
+        const char *m0 = dot + 1, *m1 = m0;
+        while (m1 < le && (isalnum((unsigned char)*m1) || *m1 == '_')) m1++;
+        if (m1 - m0 > 40 || m1 >= le || *m1 != '(') return false;
+        const char *a0 = m1 + 1, *a1 = a0;
+        int depth = 1;
+        for (; a1 < le; a1++) {
+            if (*a1 == '(') depth++;
+            else if (*a1 == ')' && --depth == 0) break;
+        }
+        if (a1 >= le) return false;
+        const char *close = dot - 1, *open = close;
+        depth = 0;
+        for (; open >= w; open--) {
+            if (*open == ')') depth++;
+            else if (*open == '(' && --depth == 0) break;
+        }
+        if (open < w) return false;
+        const char *r0 = open + 1, *r1 = close;
+        /* `g(x).f()`: the receiver is the call */
+        const char *c0 = open;
+        while (c0 > w && (isalnum((unsigned char)c0[-1]) || c0[-1] == '_' || c0[-1] == '.')) c0--;
+        if (c0 < open) {
+            r0 = c0;
+            r1 = close + 1;
+        }
+        while (a0 < a1 && *a0 == ' ') a0++;
+        if (r1 - r0 <= 0 || r1 - r0 > 160 || a1 - a0 > 120) return false;
+        if (a1 > a0)
+            snprintf(hint, sizeof(hint), "Aether has no methods: pass the value first, `%.*s(%.*s, %.*s)`.",
+                     (int)(m1 - m0), m0, (int)(r1 - r0), r0, (int)(a1 - a0), a0);
+        else
+            snprintf(hint, sizeof(hint), "Aether has no methods: pass the value, `%.*s(%.*s)`.", (int)(m1 - m0), m0,
+                     (int)(r1 - r0), r0);
+        char detail[120];
+        snprintf(detail, sizeof(detail), "`.%.*s(...)` is a method call, and Aether has none.", (int)(m1 - m0), m0);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+        p->hadError = true;
+        return true;
+    }
+    /* `names: Text[] = [...];` at the start of a statement */
+    {
+        const char *lw = p->prevStart;
+        const char *lls = lw;
+        while (lls > p->lexer.source && lls[-1] != '\n') lls--;
+        while (lls < lw && (*lls == ' ' || *lls == '\t')) lls++;
+        if (lls != lw || p->current.start[1] == '=') return false;
+        const char *n1 = w;
+        while (n1 < le && (isalnum((unsigned char)*n1) || *n1 == '_')) n1++;
+        const char *colon = n1;
+        while (colon < le && *colon == ' ') colon++;
+        if (n1 == w || colon >= le || *colon != ':' || colon[1] == '=') return false;
+        const char *eq = NULL;
+        for (const char *r = colon + 1; r < le; r++)
+            if (*r == '=' && r[1] != '=' && r[-1] != '=' && r[-1] != '!' && r[-1] != '<' && r[-1] != '>') {
+                eq = r;
+                break;
+            }
+        if (!eq || eq - colon > 60) return false;
+        bool typed = false;
+        for (const char *r = colon + 1; r < eq; r++)
+            if (isalpha((unsigned char)*r)) typed = true;
+        if (!typed) return false;
+        const char *e = le;
+        while (e > w && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+        if (e > w && e[-1] == ';' && e - w < 300)
+            snprintf(hint, sizeof(hint), "a declaration starts with `let`: `let %.*s`", (int)(e - w), w);
+        else
+            snprintf(hint, sizeof(hint), "a declaration starts with `let`: `let %.*s ...`", (int)(eq + 1 - w), w);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a declaration needs `let`.", hint);
+        p->hadError = true;
+        return true;
+    }
+}
+
 bool aetherTailRejectJuxtaposed(AetherParser *p) {
     /* After an earlier error the parser resyncs mid-expression, and the
      * tokens it skips to (`size` `(` after a SCOPE-001 on `xs.size()`) are
@@ -16030,6 +16217,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         }
     }
     if (aetherReportCCast(p)) return true;
+    if (aetherReportValueSlips(p)) return true;
     /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
     if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
@@ -17274,11 +17462,18 @@ static AST *parseStatementInner(AetherParser *p) {
      * fresh names; this was a generic SYN-001 (W4-25). */
     if (p->current.type == REA_TOKEN_LEFT_PAREN && p->current.start) {
         const char *c = p->current.start + 1;
+        const char *nameAt[4];
+        int nameLen[4];
         int names = 0;
         for (;;) {
             while (*c == ' ' || *c == '\t') c++;
             if (!(isalpha((unsigned char)*c) || *c == '_')) break;
+            const char *n0 = c;
             while (isalnum((unsigned char)*c) || *c == '_') c++;
+            if (names < 4) {
+                nameAt[names] = n0;
+                nameLen[names] = (int)(c - n0);
+            }
             names++;
             while (*c == ' ' || *c == '\t') c++;
             if (*c != ',') break;
@@ -17288,10 +17483,66 @@ static AST *parseStatementInner(AetherParser *p) {
             c++;
             while (*c == ' ' || *c == '\t') c++;
             if (c[0] == '=' && c[1] != '=') {
-                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
-                        "Aether has no tuple assignment.",
-                        "destructure into fresh names, `let (a2, b2) = f();`, then assign "
-                        "`a = a2;`");
+                /* The names and the call as written: `(doc, ok) = try_toon_parse_file(p);`
+                 * told `let (doc2, ok2) = try_toon_parse_file(p); doc = doc2; ok = ok2;`.
+                 * It was printed twice, once per parse of an `fx` block's body
+                 * (2026-12-08). */
+                static PSCAL_THREAD_LOCAL const char *lastTupleAssignAt = NULL;
+                if (lastTupleAssignAt != p->current.start) {
+                    lastTupleAssignAt = p->current.start;
+                    const char *r = c + 1, *rEnd;
+                    /* the call as written: the alias prepass renamed some
+                     * builtins in the lexer's text */
+                    const char *orig = aetherGetLastSource();
+                    for (int l = 1; orig && l < p->current.line; l++) {
+                        orig = strchr(orig, '\n');
+                        if (orig) orig++;
+                    }
+                    for (const char *o = orig; o && *o && *o != '\n'; o++)
+                        if (o[0] == ')') {
+                            const char *e2 = o + 1;
+                            while (*e2 == ' ' || *e2 == '\t') e2++;
+                            if (e2[0] == '=' && e2[1] != '=') {
+                                r = e2 + 1;
+                                break;
+                            }
+                        }
+                    while (*r == ' ' || *r == '\t') r++;
+                    char inStr = 0;
+                    for (rEnd = r; *rEnd && *rEnd != '\n'; rEnd++) {
+                        if (inStr) {
+                            if (*rEnd == '\\' && rEnd[1]) rEnd++;
+                            else if (*rEnd == inStr) inStr = 0;
+                        } else if (*rEnd == '"') {
+                            inStr = '"';
+                        } else if (*rEnd == ';') {
+                            break;
+                        }
+                    }
+                    while (rEnd > r && (rEnd[-1] == ' ' || rEnd[-1] == '\t')) rEnd--;
+                    char tupleHint[600];
+                    const char *hint = "destructure into fresh names, `let (a2, b2) = f();`, then assign "
+                                       "`a = a2;`";
+                    if (names <= 4 && rEnd > r && rEnd - r < 300) {
+                        size_t u = 0;
+                        u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u,
+                                              "destructure into new names and assign each: `let (");
+                        for (int i = 0; i < names; i++)
+                            u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u, "%s%.*s2",
+                                                  i ? ", " : "", nameLen[i], nameAt[i]);
+                        u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u, ") = %.*s;",
+                                              (int)(rEnd - r), r);
+                        for (int i = 0; i < names && u < sizeof(tupleHint); i++)
+                            u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u, " %.*s = %.*s2;",
+                                                  nameLen[i], nameAt[i], nameLen[i], nameAt[i]);
+                        if (u + 2 < sizeof(tupleHint)) {
+                            snprintf(tupleHint + u, sizeof(tupleHint) - u, "`");
+                            hint = tupleHint;
+                        }
+                    }
+                    reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
+                            "Aether has no tuple assignment.", hint);
+                }
                 p->hadError = true;
                 return NULL;
             }

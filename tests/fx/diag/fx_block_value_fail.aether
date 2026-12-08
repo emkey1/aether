@@ -1,0 +1,7 @@
+// `let lines: Text[] = fx { read_lines(f) };`: an `fx` block as a value, a
+// benchmark first attempt that its repairs never mended (2026-12-08).
+fn main() -> Void {
+    let filename: Text = "fx_block_value_fail.aether";
+    let lines: Text[] = fx { read_lines(filename) };
+    fx { println(length(lines)); }
+}

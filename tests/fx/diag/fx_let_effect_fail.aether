@@ -1,0 +1,10 @@
+// `let lines: Text[] = read_lines(p);` outside an `fx` block: the guide's own
+// line, `let lines: Text[]; fx { lines = read_lines(p); }`, which the generic
+// hint did not write (eleven benchmark first attempts with `toon_parse_file`,
+// none mended by their repairs, 2026-12-08); an assignment gets its `fx` line.
+fn main() -> Void {
+    let lines: Text[] = read_lines("fx_let_effect_fail.aether");
+    let again: Text[] = [];
+    again = read_lines("fx_let_effect_fail.aether");
+    fx { println(length(lines) + length(again)); }
+}

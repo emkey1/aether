@@ -1,0 +1,8 @@
+// A checked call's pair stored in a name declared before the `fx` block: the
+// message said "the assignment target is Int" for a ToonDoc and gave no line
+// that fits (31 archived first attempts, 2026-12-02 and 2026-12-07 boards).
+fn main() -> Void {
+    let text: Text = "";
+    fx { text = try_read_file("notes.txt"); }
+    fx { println(length(text)); }
+}

@@ -1,0 +1,12 @@
+// `if !file_exists(p) {` and `loop line in read_lines(p) {` outside an `fx`
+// block: the value taken in an `fx` block first, then the header with it (six
+// benchmark first attempts on `file_exists`, 2026-12-08).
+fn main() -> Void {
+    if !file_exists("fx_header_effect_fail.aether") {
+        fx { println("missing"); }
+        ret;
+    }
+    loop line in read_lines("fx_header_effect_fail.aether") {
+        fx { println(line); }
+    }
+}

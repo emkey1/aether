@@ -9733,6 +9733,50 @@ On the same build. Line 20 became the hint's `counts[region] = counts[region] + 
 
 On the same build. Line 21 became the hint's `if !has(units, product) { units[product] = 0; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 22, `units[[product]] <- units[[product]] + qty`, told `units[product] = units[product] + qty;`, with the note on the 13 other R lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
 
+## The same tester's nine hundred and twenty-fourth round — 2026-12-07
+
+On the same build. Line 22 became the hint's `units[product] = units[product] + qty;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `for (r in sort(names(totals))) {`, told whole, "lines 25 to 27 are `loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }`", with the note on the 11 other R lines.
+
+## The same tester's nine hundred and twenty-fifth round — 2026-12-07
+
+On the same build. Lines 25 to 27 became the hint's one line, `loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `best <- names(which.max(unlist(totals)))`, told `let best: Text = ""; loop k in keys(totals) { if best == "" || totals[k] > totals[best] { best = k; } }`, with the note on the 10 other R lines.
+
+## The same tester's nine hundred and twenty-sixth round — 2026-12-07
+
+On the dev build 2026-12-07-29 (c5bafec), switched in before this round. Line 27 became the hint's `let best: Text = ""; loop k in keys(totals) { if best == "" || totals[k] > totals[best] { best = k; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `best_total <- max(unlist(totals))`, told `let best_total: Real = max_of(values(totals));`, with the note on the 9 other R lines.
+
+## The same tester's nine hundred and twenty-seventh round — 2026-12-07
+
+On the same build. Line 28 became the hint's `let best_total: Real = max_of(values(totals));`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `ties <- names(totals)[unlist(totals) == best_total]`, told `let ties: Text[] = []; loop k in keys(totals) { if totals[k] == best_total { ties = ties + [k]; } }`, with the note on the 8 other R lines.
+
+## The same tester's nine hundred and twenty-eighth round — 2026-12-07
+
+On the same build. Line 29 became the hint's `let ties: Text[] = []; loop k in keys(totals) { if totals[k] == best_total { ties = ties + [k]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 30, `if (length(ties) > 1) best <- min(ties)`, told `if length(ties) > 1 { best = min_of(ties); }`, with the note on the 7 other R lines.
+
+## The same tester's nine hundred and twenty-ninth round — 2026-12-07
+
+On the same build. Line 30 became the hint's `if length(ties) > 1 { best = min_of(ties); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 33, `top_product <- names(which.max(unlist(units)))`, told `let top_product: Text = ""; loop k in keys(units) { if top_product == "" || units[k] > units[top_product] { top_product = k; } }`, with the note on the 6 other R lines.
+
+## The same tester's nine hundred and thirtieth round — 2026-12-07
+
+On the same build. Line 33 became the hint's `let top_product: Text = ""; loop k in keys(units) { if top_product == "" || units[k] > units[top_product] { top_product = k; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `top_units <- max(unlist(units))`, told `let top_units: Int = max_of(values(units));`, with the note on the 5 other R lines.
+
+## The same tester's nine hundred and thirty-first round — 2026-12-07
+
+On the same build. Line 34 became the hint's `let top_units: Int = max_of(values(units));`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 35, `pties <- names(units)[unlist(units) == top_units]`, told `let pties: Text[] = []; loop k in keys(units) { if units[k] == top_units { pties = pties + [k]; } }`, with the note on the 4 other R lines.
+
+## The same tester's nine hundred and thirty-second round — 2026-12-07
+
+On the same build. Line 35 became the hint's `let pties: Text[] = []; loop k in keys(units) { if units[k] == top_units { pties = pties + [k]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 36, `if (length(pties) > 1) top_product <- min(pties)`, told `if length(pties) > 1 { top_product = min_of(pties); }`, with the note on the 3 other R lines.
+
+## The same tester's nine hundred and thirty-third round — 2026-12-07
+
+On the same build. Line 36 became the hint's `if length(pties) > 1 { top_product = min_of(pties); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 31, `cat(sprintf("top region: %s %.2f\n", best, best_total))`, told `fx { println("top region: ", best, " ", format_float(best_total, 2)); }`.
+
+## The same tester's nine hundred and thirty-fourth round — 2026-12-08
+
+On the same build. Line 31 became the hint's `fx { println("top region: ", best, " ", format_float(best_total, 2)); }`, and lines 37 and 39 the hints the same answer gave them, `fx { println("most units: ", top_product, " ", top_units); }` and `fx { println("skipped ", skipped); }`, all three word for word, and nothing else changed. **The pasted answer is the build's, and the output is the task's**: `east: 8.95 from 2 sales`, `north: 11.15 from 4 sales`, `south: 18.55 from 3 sales`, `west: 6.65 from 2 sales`, `top region: south 18.55`, `most units: apple 18`, `skipped 4` (the empty text, `badline`, `x` and `abc`). R's `cat("skipped", skipped, "\n")` would end the line with a space; the hint's line does not. **The R series ends here**: 29 rounds from round 906's first try to a right answer, every round a told line taken word for word (rounds 909 and 915 took the next line's too). Its findings shipped in `2026-12-07-27` (R's lines told in Aether's words) and `-28` (`names(m)[unlist(m) == e]` told as a loop); T'Ra moved to `2026-12-07-29` before round 926, which changed nothing an R line is told.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

@@ -1,0 +1,3 @@
+:4: [SYN-001]
+a declaration needs `let`.
+hint: a declaration starts with `let`: `let names: Text[] = ["ada", "bob"];`

@@ -19,6 +19,8 @@ int aetherIsAlwaysRealBuiltin(const char *name);
 int aetherIsNameTypedBuiltin(const char *name);
 /* A coded diagnostic from outside semantic.c (the experiment arms). An error
  * increments the semantic error count; a warning does not. */
+/* A hint printed under the next coded error report, then cleared. */
+void aetherSemanticSetNextHint(const char *hint);
 void aetherSemanticReportCoded(const char *code, const char *kind, int line,
                                const char *detail, int isError);
 /* FMT-001's call for a print whose text (as the literal holds it) has a

@@ -1,0 +1,4 @@
+:5: [SYN-001]
+an `fx` block is not a value.
+hint: declare the name, then set it inside the block: `let lines: Text[]; fx { lines = read_lines(filename); }`
+!missing operator

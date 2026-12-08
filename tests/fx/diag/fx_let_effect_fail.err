@@ -1,0 +1,4 @@
+:6: [FX-001]
+hint: declare the name, then set it in an `fx` block: `let lines: Text[]; fx { lines = read_lines("fx_let_effect_fail.aether"); }`
+:8: [FX-001]
+hint: `fx { again = read_lines("fx_let_effect_fail.aether"); }`

@@ -1,0 +1,3 @@
+:4: [TYPE-001]
+`try_parse_int` returns a pair, its value and a Bool, and `n` holds one value.
+hint: take the pair apart where it is declared: `let (n, nOk) = try_parse_int(s);` (`nOk` is false when it failed)

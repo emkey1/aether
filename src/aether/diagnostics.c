@@ -2108,6 +2108,130 @@ static const char *aetherUndeclaredMapHint(const char *ident) {
     return hint;
 }
 
+/* `find(x)` reading `parent[x]` where `parent` is a `let` in `main`: a local of
+ * another function. SCOPE-001 had no hint, or "declare it first with `let`:
+ * `let parent: Int = ...;`" (union-find and memo programs in the benchmark's
+ * archived first attempts, 2026-12-08). A function sees its parameters and the
+ * top-level names, and a top-level `let` above it is shared and can be changed. */
+static const char *aetherLocalOfOtherFnHint(const char *ident) {
+    const char *src = aetherGetLastSource();
+    size_t il = ident ? strlen(ident) : 0;
+    if (!src || il == 0 || il > 60) return NULL;
+    char fnName[64] = "", declFn[64] = "", declText[160] = "";
+    int ln = 0, fnLine = 0, declLine = 0, declFns = 0;
+    bool useElsewhere = false, topDecl = false;
+    /* the functions that declare or take the name, by header line */
+    int ownFns[32], nOwn = 0;
+    int useFns[32], nUse = 0;
+    for (const char *ls = src; ls && *ls; ) {
+        ln++;
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *w = ls;
+        while (w < le && (*w == ' ' || *w == '\t')) w++;
+        bool indented = w > ls;
+        if (!indented && le - w > 3 && strncmp(w, "fn ", 3) == 0) {
+            const char *n0 = w + 3, *n1 = n0;
+            while (n1 < le && (isalnum((unsigned char)*n1) || *n1 == '_')) n1++;
+            snprintf(fnName, sizeof(fnName), "%.*s", (int)(n1 - n0 < 60 ? n1 - n0 : 60), n0);
+            fnLine = ln;
+            /* a parameter of that name */
+            for (const char *c = n1; c + il < le; c++)
+                if (strncmp(c, ident, il) == 0 && !(isalnum((unsigned char)c[-1]) || c[-1] == '_') &&
+                    (c[il] == ':' || (c[il] == ' ' && c[il + 1] == ':'))) {
+                    if (nOwn < 32) ownFns[nOwn++] = fnLine;
+                    break;
+                }
+        } else if (!indented && w < le && *w != '}' && *w != '/' && *w != '@') {
+            fnName[0] = '\0';
+            fnLine = 0;
+        }
+        bool isDecl = le - w > (long)il + 4 && strncmp(w, "let ", 4) == 0 && strncmp(w + 4, ident, il) == 0 &&
+                      (w[4 + il] == ':' || w[4 + il] == ' ' || w[4 + il] == '=');
+        /* `loop parent in ...` and `let (parent, n) = ...` bind it too */
+        if (indented && fnLine && !isDecl) {
+            const char *b = NULL, *bEnd = NULL;
+            if (le - w > 5 && strncmp(w, "loop ", 5) == 0) {
+                /* the names before ` in `, not a loop's test */
+                for (const char *c = w + 5; c + 4 <= le && !bEnd; c++) {
+                    if (!(isalnum((unsigned char)*c) || *c == '_' || *c == ',' || *c == ' ')) break;
+                    if (strncmp(c, " in ", 4) == 0) bEnd = c;
+                }
+                if (bEnd) b = w + 5;
+            } else if (le - w > 5 && strncmp(w, "let (", 5) == 0) {
+                b = w + 5;
+                bEnd = memchr(b, ')', (size_t)(le - b));
+            }
+            for (const char *c = b; c && bEnd && c + il <= bEnd; c++)
+                if (strncmp(c, ident, il) == 0 && !(isalnum((unsigned char)c[-1]) || c[-1] == '_') &&
+                    !(isalnum((unsigned char)c[il]) || c[il] == '_')) {
+                    bool seen = false;
+                    for (int i = 0; i < nOwn; i++) seen = seen || ownFns[i] == fnLine;
+                    if (!seen && nOwn < 32) ownFns[nOwn++] = fnLine;
+                    break;
+                }
+        }
+        if (isDecl && !indented) topDecl = true;
+        if (isDecl && indented && fnLine) {
+            bool seen = false;
+            for (int i = 0; i < nOwn; i++) seen = seen || ownFns[i] == fnLine;
+            if (!seen && nOwn < 32) ownFns[nOwn++] = fnLine;
+            if (!declLine) {
+                declLine = ln;
+                snprintf(declFn, sizeof(declFn), "%s", fnName);
+                const char *e = le;
+                while (e > w && (e[-1] == ' ' || e[-1] == '\r')) e--;
+                if (e - w < 110)
+                    snprintf(declText, sizeof(declText), "%.*s", (int)(e - w), w);
+                else {
+                    const char *eq = strchr(w, '=');
+                    if (eq && eq < le && eq - w < 100)
+                        snprintf(declText, sizeof(declText), "%.*s= ...;", (int)(eq - w), w);
+                }
+                declFns++;
+            }
+        } else if (indented && fnLine && !isDecl) {
+            /* a use, outside strings */
+            bool inStr = false;
+            for (const char *c = w; c + il <= le; c++) {
+                if (*c == '"' && (c == w || c[-1] != '\\')) inStr = !inStr;
+                if (inStr || strncmp(c, ident, il) != 0) continue;
+                if (c > w && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+                if (isalnum((unsigned char)c[il]) || c[il] == '_') continue;
+                bool seen = false;
+                for (int i = 0; i < nUse; i++) seen = seen || useFns[i] == fnLine;
+                if (!seen && nUse < 32) useFns[nUse++] = fnLine;
+                break;
+            }
+        }
+        ls = *le ? le + 1 : le;
+    }
+    if (topDecl || !declLine || !declFn[0] || !declText[0]) return NULL;
+    for (int i = 0; i < nUse; i++) {
+        bool own = false;
+        for (int j = 0; j < nOwn; j++) own = own || ownFns[j] == useFns[i];
+        if (!own) useElsewhere = true;
+    }
+    if (!useElsewhere) return NULL;
+    static PSCAL_THREAD_LOCAL char hint[480];
+    static PSCAL_THREAD_LOCAL char told[64];
+    static PSCAL_THREAD_LOCAL unsigned long toldSum;
+    unsigned long sum = 5381;
+    for (const char *c = src; *c; c++) sum = sum * 33 + (unsigned char)*c;
+    /* each later use of the same name: the short form */
+    if (toldSum == sum && strcmp(told, ident) == 0)
+        snprintf(hint, sizeof(hint), "`%s` is a local of `%s` (line %d): move its `let` to the top level.", ident,
+                 declFn, declLine);
+    else
+        snprintf(hint, sizeof(hint),
+                 "`%s` is a local of `%s` (line %d), and a function sees only its parameters and the top-level "
+                 "names: move `%s` to the top level, above the functions that use it, or pass it as a parameter.",
+                 ident, declFn, declLine, declText);
+    toldSum = sum;
+    snprintf(told, sizeof(told), "%s", ident);
+    return hint;
+}
+
 const char *aetherReaUnknownIdentifierHint(const char *ident) {
     int line = 0;
     const char *lv = ident ? aetherLoopValueScopeHint(ident, &line) : NULL;
@@ -2150,6 +2274,9 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     if ((hint = aetherNestedFnOutsideHint(ident)) != NULL) {
+        return hint;
+    }
+    if ((hint = aetherLocalOfOtherFnHint(ident)) != NULL) {
         return hint;
     }
     /* `pp.0` on a tuple from another module reads the lowered field `item0`;

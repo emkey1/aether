@@ -1691,6 +1691,10 @@ static const char *expectedTertiaryArgTypeName(const char *name, size_t len) {
  * cleared; most of this file's diagnostics have none. */
 static PSCAL_THREAD_LOCAL const char *g_aetherNextErrorHint = NULL;
 
+void aetherSemanticSetNextHint(const char *hint) {
+    g_aetherNextErrorHint = hint;
+}
+
 static void reportAetherErrorCoded(const char *code, const char *kind, int line,
                                    const char *detail) {
     const char *hint = g_aetherNextErrorHint;
@@ -5104,8 +5108,124 @@ static void aetherCheckCallNode(const AST *node,
                              wl, wc);
             }
         }
+        /* `let doc: ToonDoc = toon_parse_file(p);` and `lines = read_lines(p);` on a
+         * line of their own: the line the guide writes, `let doc: ToonDoc; fx { doc =
+         * toon_parse_file(p); }`. Eleven archived first attempts in the boards of
+         * 2026-12-02 and 2026-12-07 got the generic hint and kept the line through
+         * every repair (2026-12-08). */
+        char letLine[900] = "";
+        if (!goLine[0] && !ownLine[0] && !goPrint && !goPrintln && src) {
+            const char *ls = src;
+            for (int l = 1; ls && l < line; l++) {
+                ls = strchr(ls, '\n');
+                if (ls) ls++;
+            }
+            if (ls) {
+                while (*ls == ' ' || *ls == '\t') ls++;
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                const char *eq = NULL;
+                bool ended = le > ls && le[-1] == ';';
+                if (ended) le--;
+                for (const char *c = ls; ended && c < le; c++) {
+                    if (*c == '"') {
+                        for (c++; c < le && *c != '"'; c++)
+                            if (*c == '\\' && c + 1 < le) c++;
+                        continue;
+                    }
+                    if (*c == '(' || *c == '{') break;
+                    if (*c == '=' && c[1] != '=' && c > ls && !strchr("=!<>+-*/", c[-1])) {
+                        eq = c;
+                        break;
+                    }
+                }
+                const char *r = eq ? eq + 1 : NULL;
+                while (r && r < le && *r == ' ') r++;
+                const char *t1 = eq;
+                while (t1 && t1 > ls && t1[-1] == ' ') t1--;
+                bool isLet = eq && t1 - ls > 4 && strncmp(ls, "let ", 4) == 0;
+                const char *n0 = isLet ? ls + 4 : ls, *n1 = n0;
+                while (n0 < t1 && *n0 == ' ') n0++, n1++;
+                while (n1 < (t1 ? t1 : ls) && (isalnum((unsigned char)*n1) || *n1 == '_')) n1++;
+                size_t dl = strlen(display);
+                bool callHere = false;
+                for (const char *c = r; c && c + dl < le && !callHere; c++)
+                    callHere = strncmp(c, display, dl) == 0 && c[dl] == '(' &&
+                               (c == r || !(isalnum((unsigned char)c[-1]) || c[-1] == '_'));
+                bool fxInside = false;
+                for (const char *c = r; c && c + 2 < le && !fxInside; c++)
+                    fxInside = c[0] == 'f' && c[1] == 'x' && (c[2] == ' ' || c[2] == '{');
+                if (eq && r < le && callHere && !fxInside && n1 > n0 && n1 - n0 < 40 && le - ls < 400) {
+                    if (isLet && (*n1 == ':' || *n1 == ' '))
+                        snprintf(letLine, sizeof(letLine), g_fxHintGiven ? "\nhint: `%.*s; fx { %.*s = %.*s; }`"
+                                 : "\nhint: declare the name, then set it in an `fx` block: `%.*s; fx { %.*s = %.*s; }`",
+                                 (int)(t1 - ls), ls, (int)(n1 - n0), n0, (int)(le - r), r);
+                    else if (!isLet && n1 == t1)
+                        snprintf(letLine, sizeof(letLine), g_fxHintGiven ? "\nhint: `fx { %.*s = %.*s; }`"
+                                 : "\nhint: set it in an `fx` block: `fx { %.*s = %.*s; }`",
+                                 (int)(n1 - n0), n0, (int)(le - r), r);
+                }
+            }
+        }
+        /* `if !file_exists(p) {` and `loop line in read_lines(p) {`: the value taken
+         * in an `fx` block first, then the header with it (six archived first
+         * attempts on `file_exists`, 2026-12-08) */
+        static const struct { const char *fn, *var, *type; } headerCalls[] = {
+            {"file_exists", "found", "Bool"}, {"read_lines", "lines", "Text[]"},
+            {"read_file", "text", "Text"}, {"read_line", "input", "Text"},
+            {"toon_parse_file", "doc", "ToonDoc"},
+        };
+        if (!letLine[0] && !goLine[0] && !ownLine[0] && !goPrint && !goPrintln && src) {
+            int hc = -1;
+            for (int i = 0; i < (int)(sizeof(headerCalls) / sizeof(headerCalls[0])); i++)
+                if (strcmp(display, headerCalls[i].fn) == 0) hc = i;
+            const char *ls = src;
+            for (int l = 1; hc >= 0 && ls && l < line; l++) {
+                ls = strchr(ls, '\n');
+                if (ls) ls++;
+            }
+            if (hc >= 0 && ls) {
+                while (*ls == ' ' || *ls == '\t') ls++;
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                bool header = le > ls && le[-1] == '{' && (strncmp(ls, "if ", 3) == 0 || strncmp(ls, "loop ", 5) == 0 ||
+                                                         strncmp(ls, "while ", 6) == 0);
+                size_t dl = strlen(display);
+                const char *c0 = NULL, *c1 = NULL;
+                for (const char *c = ls; header && c + dl < le && !c0; c++)
+                    if (strncmp(c, display, dl) == 0 && c[dl] == '(' &&
+                        (c == ls || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')))
+                        c0 = c;
+                int depth = 0;
+                for (const char *c = c0 ? c0 + dl : NULL; c && c < le && !c1; c++) {
+                    if (*c == '"') {
+                        for (c++; c < le && *c != '"'; c++)
+                            if (*c == '\\' && c + 1 < le) c++;
+                    } else if (*c == '(') depth++;
+                    else if (*c == ')' && --depth == 0) c1 = c + 1;
+                }
+                if (c0 && c1 && le - ls < 300) {
+                    char var[24];
+                    snprintf(var, sizeof(var), "%s", headerCalls[hc].var);
+                    size_t vl = strlen(var);
+                    for (const char *c = ls; c + vl <= le; c++)
+                        if (strncmp(c, var, vl) == 0 && (c == ls || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
+                            !(isalnum((unsigned char)c[vl]) || c[vl] == '_')) {
+                            snprintf(var, sizeof(var), "%s2", headerCalls[hc].var);
+                            break;
+                        }
+                    snprintf(letLine, sizeof(letLine), "\nhint: take the value in an `fx` block first, `let %s: %s; "
+                             "fx { %s = %.*s; }`, then %s: `%.*s%s%.*s`", var, headerCalls[hc].type, var,
+                             (int)(c1 - c0), c0, *ls == 'l' ? "loop over it" : "test it", (int)(c0 - ls), ls, var,
+                             (int)(le - c1), c1);
+                }
+            }
+        }
         snprintf(detail, sizeof(detail), "call to '%s' requires an fx block.%s", display,
                  goLine[0] ? goLine
+                 : letLine[0] ? letLine
                  : goPrintln ? "\nhint: Aether has no `fmt` package: write `println(...)` inside `fx { ... }`, with "
                              "the values as separate arguments; it puts no space between them, so write the "
                              "spaces into the text: `println(\"best: \", name, \" avg: \", avg)`."
