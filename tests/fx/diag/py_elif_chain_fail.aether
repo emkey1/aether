@@ -1,0 +1,31 @@
+fn classify(score: Int) -> Text {
+    if score >= 90:
+        return "A"
+    elif score >= 75:
+        return "B"
+    else:
+        return "C"
+}
+
+def average(xs):
+    total = 0
+    for x in xs:
+        total += x
+    return total / len(xs)
+
+def main():
+    scores = [95, 80, 62, 77, 91]
+    names = ["ann", "bob", "cy", "dee", "eve"]
+    grades = {}
+    i = 0
+    while i < len(scores):
+        grades[names[i]] = classify(scores[i])
+        i += 1
+    for name in sorted(grades):
+        print(name, grades[name])
+    avg = average(scores)
+    print(f"average {avg:.1f}")
+    best = max(scores)
+    print("best", best)
+
+main()

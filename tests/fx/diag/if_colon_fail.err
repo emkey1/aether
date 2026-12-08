@@ -1,2 +1,2 @@
 [SYN-001]
-an `if` body is written in braces
+so in Aether the line is `if n > 5 {`, with a `}` as a new line after line 5.

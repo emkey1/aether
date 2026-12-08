@@ -7,6 +7,7 @@
 #include "aether/lua_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/py_hints.h"
 #include "aether/r_hints.h"
 #include "backend_ast/builtin.h"
 #include "vm/vm_fx_policy.h"
@@ -1374,6 +1375,20 @@ static const char *aetherBareAssignHint(const char *ident) {
             if (ex && strncmp(ex, kEx, sizeof(kEx) - 1) == 0) {
                 snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
                          ident, ex);
+                return jhint;
+            }
+            /* Python's `sales = [...]` and `totals = {}` (py_hints.c) */
+            static const char kPy[] = "this is Python: ";
+            const char *py = (jl || ex) ? NULL : aetherPyAssignHint(g_bareAssignLine[i]);
+            static const char kPy1[] = "this is Python: in Aether the line is ";
+            if (py && strncmp(py, kPy1, sizeof(kPy1) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and this is Python: in Aether line %d is %s",
+                         g_bareAssignLine[i], ident, g_bareAssignLine[i], py + sizeof(kPy1) - 1);
+                return jhint;
+            }
+            if (py && strncmp(py, kPy, sizeof(kPy) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
+                         ident, py);
                 return jhint;
             }
         }

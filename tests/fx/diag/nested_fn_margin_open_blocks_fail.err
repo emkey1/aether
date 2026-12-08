@@ -1,2 +1,2 @@
-a `}` is likely missing above it: the blocks opened at lines 3, 5, 8, 15 and 18 are still open there
+a `}` as a new line after line 9 closes line 8's block, a `}` as a new line after line 11 closes line 10's block, a `}` as a new line after line 11 closes line 5's block, a `}` as a new line after line 19 closes line 18's block, and a `}` as a new line after line 22 closes line 15's block.
 !declare it beside this one

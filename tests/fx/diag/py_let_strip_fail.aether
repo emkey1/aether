@@ -1,0 +1,40 @@
+fn main() -> Void {
+    let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25",
+             "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90",
+             "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc",
+             "south,apple,7,1.25", "", "west,pear,6,0.90"]
+    let totals: Map[Text, Real] = {};
+    let counts: Map[Text, Int] = {};
+    let units: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    loop line in sales {
+        let parts: Text[] = split(line, ",");
+        if len(parts) != 4 {
+            skipped += 1
+            continue
+        }
+        let region: Text = parts[0].strip()
+        let product: Text = parts[1].strip()
+        let (qty, qtyOk) = try_parse_int(parts[2].strip())
+        if !qtyOk {
+            skipped += 1
+            continue
+        }
+        let (price, priceOk) = try_parse_real(parts[3].strip())
+        if !priceOk {
+            skipped += 1
+            continue
+        }
+        totals[region] = get(totals, region, 0.0) + real(qty) * price;
+        counts[region] = get(counts, region, 0) + 1;
+        units[product] = get(units, product, 0) + qty;
+    }
+    loop region in sorted(keys(totals)) { fx { println(region, ": ", format_float(totals[region], 2), " from ", counts[region], " sales"); } }
+    let best: Text = sorted(keys(totals))[0]; loop r in sorted(keys(totals)) { if totals[r] > totals[best] { best = r; } }
+    fx { println("top region: ", best, " ", format_float(totals[best], 2)); }
+    let top: Text = sorted(keys(units))[0]; loop p in sorted(keys(units)) { if units[p] > units[top] { top = p; } }
+    fx { println("most units: ", top, " ", units[top]); }
+    fx { println("skipped ", skipped); }
+}
+
+main();

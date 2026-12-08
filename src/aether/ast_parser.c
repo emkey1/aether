@@ -46,6 +46,7 @@
 #include "aether/r_hints.h"
 #include "aether/haskell_hints.h"
 #include "aether/c_hints.h"
+#include "aether/py_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -913,6 +914,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);
     if (!lua) lua = aetherCLineHint(line);
+    if (!lua) lua = aetherPyLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -15346,6 +15348,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);
     if (!lua) lua = aetherCLineHint(line);
+    if (!lua) lua = aetherPyLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -15480,6 +15483,22 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         if (ex && strncmp(ex, kEx, sizeof(kEx) - 1) == 0) {
             int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Elixir: in Aether line %d is %s",
                              l, name, l, ex + sizeof(kEx) - 1);
+            aetherUndeclFit(hint, n, w);
+            return true;
+        }
+        /* a Python program's line (py_hints.c): `sales = [...]` over four
+         * lines is told whole, its type and all (a model tester's round 979) */
+        const char *py = (jl || ex) ? NULL : aetherPyAssignHint(l);
+        static const char kPy1[] = "this is Python: in Aether the line is ";
+        static const char kPyN[] = "this is Python: in Aether lines ";
+        if (py && strncmp(py, kPy1, sizeof(kPy1) - 1) == 0) {
+            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Python: in Aether line %d is %s", l,
+                             name, l, py + sizeof(kPy1) - 1);
+            aetherUndeclFit(hint, n, w);
+            return true;
+        }
+        if (py && strncmp(py, kPyN, sizeof(kPyN) - 1) == 0) {
+            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and %s", l, name, py);
             aetherUndeclFit(hint, n, w);
             return true;
         }

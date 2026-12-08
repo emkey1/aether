@@ -1,0 +1,1 @@
+this is Python: in Aether lines 17 to 18 are `loop region in sorted(keys(totals)) { fx { println(region, ": ", format_float(totals[region], 2), " from ", counts[region], " sales"); } }`.

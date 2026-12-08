@@ -8,6 +8,7 @@
 #include "aether/r_hints.h"
 #include "aether/haskell_hints.h"
 #include "aether/c_hints.h"
+#include "aether/py_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -4757,6 +4758,7 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
     const char *near = aetherRLineHint(line);
     if (!near) near = aetherHaskellLineHint(line);
     if (!near) near = aetherCLineHint(line);
+    if (!near) near = aetherPyLineHint(line);
     if (!near) near = aetherNearFunctionHint(display, 1);
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
@@ -5354,6 +5356,7 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherRLineHint(line);
             if (!lua) lua = aetherHaskellLineHint(line);
             if (!lua) lua = aetherCLineHint(line);
+            if (!lua) lua = aetherPyLineHint(line);
             if (!lua) lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);

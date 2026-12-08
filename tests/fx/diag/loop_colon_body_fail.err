@@ -1,3 +1,3 @@
 expected '{' to open the loop body, not ':'
-loop g in grades { ... }
+loop g in grades { s = s + g; }
 !<low>..<high>

@@ -1,0 +1,1 @@
+this is Python: in Aether the line is `totals[region] = get(totals, region, 0.0) + real(qty) * price;`.

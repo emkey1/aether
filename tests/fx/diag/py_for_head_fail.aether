@@ -1,0 +1,39 @@
+fn main() -> Void {
+    sales = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25",
+             "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90",
+             "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc",
+             "south,apple,7,1.25", "", "west,pear,6,0.90"]
+    totals = {}
+    counts = {}
+    units = {}
+    skipped = 0
+    for line in sales:
+        parts = line.split(",")
+        if len(parts) != 4:
+            skipped += 1
+            continue
+        region, product = parts[0].strip(), parts[1].strip()
+        try:
+            qty = int(parts[2].strip())
+        except ValueError:
+            skipped += 1
+            continue
+        try:
+            price = float(parts[3].strip())
+        except ValueError:
+            skipped += 1
+            continue
+        totals[region] = totals.get(region, 0.0) + qty * price
+        counts[region] = counts.get(region, 0) + 1
+        units[product] = units.get(product, 0) + qty
+    for region in sorted(totals):
+        print(f"{region}: {totals[region]:.2f} from {counts[region]} sales")
+    best = max(totals, key=lambda r: (totals[r], [-ord(c) for c in r]))
+    print(f"top region: {best} {totals[best]:.2f}")
+    top = max(units, key=lambda p: (units[p], [-ord(c) for c in p]))
+    print(f"most units: {top} {units[top]}")
+    print(f"skipped {skipped}")
+}
+
+if __name__ == "__main__":
+    main()

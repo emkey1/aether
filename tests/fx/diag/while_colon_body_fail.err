@@ -1,2 +1,2 @@
 expected '{' to open while body
-a `while` body is written in braces
+in Aether lines 5 to 6 are `loop s < 3 { s = s + 1; }`.

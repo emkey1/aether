@@ -1,0 +1,1 @@
+line 3 sets `totals` with no `let`, and this is Python: in Aether line 3 is `let totals: Map[Text, Real] = {};`.

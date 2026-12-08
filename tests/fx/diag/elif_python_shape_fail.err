@@ -1,2 +1,2 @@
 'elif' is not Aether syntax
-} else if c { ... }
+in Aether the line is `} else if g >= 75 {`.

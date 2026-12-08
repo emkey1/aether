@@ -1,0 +1,1 @@
+this is Python: Aether's blocks are in braces, not indentation, so in Aether the line is `fn main() -> Void {`, with a `}` as a new line after line 35.

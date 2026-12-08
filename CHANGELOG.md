@@ -15,6 +15,39 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-10
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+A Python reader, for a model tester's Python series (rounds 977 to 987), where `def` was told
+"this one is `fn main() -> Void { ... }`", a `for` line "a loop body is written in braces", and nothing said where a
+block's `}` goes.
+
+- **A Python program's line is told in Aether's words** (`src/aether/py_hints.c`), as the C, R, Haskell and other
+  readers tell theirs: `def main():` is `fn main() -> Void {` with the line its `}` goes after; a short block is told
+  whole on one line (a `for` with its body, an `if`/`elif`/`else` chain, a `while`); `x = e` is `let x: T = e;`, the
+  type read from the program (`totals = {}` filled with `totals.get(region, 0.0) + qty * price` is
+  `Map[Text, Real]`); a `try:`/`except ValueError:` around `int(...)` is `try_parse_int` with an `if !ok { ... }`;
+  `print(f"{x:.2f}")` is `fx { println(..., format_float(x, 2)); }`, Python's spaces kept; `max(m, key=lambda r:
+  (m[r], ...))` is a loop over the sorted keys; `if __name__ == "__main__": main()` is `main();`.
+- **A program mended part way is still read as Python**: a head already in braces with no `}` is told where its `}`
+  goes, the line where Python's indentation ends it; a `let` or a `loop` head with Python's words in it
+  (`let region: Text = parts[0].strip()`, `loop region in sorted(totals) {`) is told whole; an `else:` after a mended
+  `if c {` is `} else {`; at the end of the file every `}` still missing is named.
+- **A block left open above a line is told where its `}` goes**, by Python's indentation, and only as many as the
+  program's `{`s outnumber its `}`s: `def_inside_open_blocks_fail`'s "the blocks opened at lines 3, 5 and 8 are
+  still open" is now "a `}` as a new line after line 9 closes line 8's block, ...".
+- Fixtures `py_*_fail` (22 new). `loop_colon_body_fail`, `if_colon_fail`, `else_in_open_if_body_fail`,
+  `elif_python_shape_fail`, `while_colon_body_fail`, `loop_range_call_colon_fail`, `def_inside_open_block_fail`,
+  `def_inside_open_blocks_fail` and `nested_fn_margin_open_blocks_fail` now expect the reader's words, which tell
+  their blocks whole or with their `}`.
+
+Round 977's program, followed hint by hint from its own state and from the tester's states of rounds 981, 982, 985
+and 986, compiles and prints the task's output; so does a second Python program with functions, a `while` and an
+`elif` chain, but for its last bare assignment, told generically.
+
+The walk over the benchmark's own failures is unchanged: 320 of the 542 walked programs compile.
+
 ## 2026-12-08-9
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

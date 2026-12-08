@@ -1,0 +1,1 @@
+this is Python: Aether's blocks close with `}`, not indentation: a `}` as a new line after line 14 closes line 12's block, a `}` as a new line after line 20 closes line 18's block, and a `}` as a new line after line 24 closes line 22's block.

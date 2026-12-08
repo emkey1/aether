@@ -1,0 +1,1 @@
+this is Python: in Aether lines 2 to 7 are `if score >= 90 { ret "A"; } else if score >= 75 { ret "B"; } else { ret "C"; }`.

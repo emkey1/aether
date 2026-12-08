@@ -1,0 +1,1 @@
+this is Python: in Aether the line is `let best: Text = sorted(keys(totals))[0]; loop r in sorted(keys(totals)) { if totals[r] > totals[best] { best = r; } }`.

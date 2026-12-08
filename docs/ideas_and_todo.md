@@ -9913,6 +9913,90 @@ On the same build. Lines 15 to 17 became the hint's one line, `let parts: Text[]
 
 On the same build. Lines 16 to 18 became the hint's one line, `let (q, qOk) = try_parse_int(qs); if !qOk { skipped = skipped + 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `double pr = strtod(ps, &end);`, told whole, "lines 17 to 18 are `let (pr, prOk) = try_parse_real(ps); if !prOk { skipped = skipped + 1; continue; }`".
 
+## The same tester's nine hundred and sixty-ninth round — 2026-12-08
+
+On the same build. Lines 17 to 18 became the hint's one line, `let (pr, prOk) = try_parse_real(ps); if !prOk { skipped = skipped + 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `struct Total *t = find(totals, &ntotals, r);`, told `let t: Int = find(totals, r); if t < 0 { totals = totals + [new Total { name: r, sum: 0.0, count: 0 }]; ntotals = ntotals + 1; t = ntotals - 1; }`.
+
+## The same tester's nine hundred and seventieth round — 2026-12-08
+
+On the dev build 2026-12-08-9 (255065f), switched in before this round. Line 18 became the hint's `let t: Int = find(totals, r); if t < 0 { totals = totals + [new Total { name: r, sum: 0.0, count: 0 }]; ntotals = ntotals + 1; t = ntotals - 1; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 19, `t->sum += q * pr; t->count++;`, told `totals[t].sum = totals[t].sum + real(q) * pr; totals[t].count = totals[t].count + 1;`.
+
+## The same tester's nine hundred and seventy-first round — 2026-12-08
+
+On the same build. Line 19 became the hint's `totals[t].sum = totals[t].sum + real(q) * pr; totals[t].count = totals[t].count + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 20, `struct Total *u = find(prods, &nprods, p);`, told `let u: Int = find(prods, p); if u < 0 { prods = prods + [new Total { name: p, sum: 0.0, count: 0 }]; nprods = nprods + 1; u = nprods - 1; }`.
+
+## The same tester's nine hundred and seventy-second round — 2026-12-08
+
+On the same build. Line 20 became the hint's `let u: Int = find(prods, p); if u < 0 { prods = prods + [new Total { name: p, sum: 0.0, count: 0 }]; nprods = nprods + 1; u = nprods - 1; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 21, `u->sum += q; u->count++;`, told `prods[u].sum = prods[u].sum + real(q); prods[u].count = prods[u].count + 1;`.
+
+## The same tester's nine hundred and seventy-third round — 2026-12-08
+
+On the same build. Line 21 became the hint's `prods[u].sum = prods[u].sum + real(q); prods[u].count = prods[u].count + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, `for (int i = 0; i < ntotals; i++)`, told whole, "lines 24 to 25 are `loop i in 0..ntotals { fx { printf("%s: %.2f from %d sales\n", totals[i].name, totals[i].sum, totals[i].count); } }`".
+
+## The same tester's nine hundred and seventy-fourth round — 2026-12-08
+
+On the same build. Lines 24 to 25 became the hint's one line, `loop i in 0..ntotals { fx { printf("%s: %.2f from %d sales\n", totals[i].name, totals[i].sum, totals[i].count); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `printf("most units: %s %d\n", prods[0].name, (int)prods[0].sum);`, told `fx { printf("most units: %s %d\n", prods[0].name, int(prods[0].sum)); }`.
+
+## The same tester's nine hundred and seventy-fifth round — 2026-12-08
+
+On the same build. Line 27 became the hint's `fx { printf("most units: %s %d\n", prods[0].name, int(prods[0].sum)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 25, `printf("top region: %s %.2f\n", totals[0].name, totals[0].sum);`, with the hint "put it in an `fx { ... }` block: line 25 is `fx { printf("top region: %s %.2f\n", totals[0].name, totals[0].sum); }`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's nine hundred and seventy-sixth round — 2026-12-08
+
+On the same build. Line 25 became the hint's `fx { printf("top region: %s %.2f\n", totals[0].name, totals[0].sum); }`, and line 28 the hint the same answer gave it, `fx { printf("skipped %d\n", skipped); }`, both word for word, and nothing else changed. **The pasted answer is the build's, and the program runs**: `south: 18.55 from 3 sales`, `north: 11.15 from 4 sales`, `east: 8.95 from 2 sales`, `west: 6.65 from 2 sales`, `top region: south 18.55`, `most units: apple 18`, `skipped 4`. Every line is the task's but the regions' order: the program sorts them by total, round 952's own slip (the task asks for them by name), which the told lines kept as written. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. **The C series ends here**: 25 rounds from round 952's first try to a running program, every round a told line taken word for word but round 965, which dropped the line above the told one (put back in round 966), and this one, which took the second hint of the same answer too. Its findings shipped in `2026-12-08-6` (the C reader: `struct`, `find`, `qsort`, `main`, `strtok`, `strtol`, `->` and `printf` told in Aether's words) and `-7` (a top-level `printf` told its line in `fx`; an Aether `fn` header's `->` no longer read as C); T'Ra moved to `-6` before round 954, `-7` before round 960, `-8` before round 966 and `-9` before round 970.
+
+## The same tester's nine hundred and seventy-seventh round — 2026-12-08
+
+On the same build. **The Python series begins**, on the R series' task. The model wrote it as a hurried model with Python habits would, 38 lines: `def main():` with blocks by indentation and `:`, `sales = [...]` over four lines, three dicts filled with `.get(key, 0)`, `parts = line.split(",")`, `skipped += 1` and `continue`, `try:` / `except ValueError:` around `int(...)` and `float(...)`, a tuple assignment `region, product = parts[0].strip(), parts[1].strip()`, `for region in sorted(totals):`, `max(totals, key=lambda r: (totals[r], [-ord(c) for c in r]))` for the ties by name, four f-strings with `:.2f`, and `if __name__ == "__main__": main()`. **The pasted answer is the build's**: SYN-001 on line 1, "'def' is not Aether syntax", with the hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`". Walked ahead: with line 1 as `fn main() -> Void {`, the next stop is line 10, `for line in sales:`, told only "a loop body is written in braces: `loop line in sales { ... }`"; no Python line is told whole, nothing says where `main`'s `}` goes, and the untyped `sales = [...]` above it is not reached until the braces are right. A finding: there is no Python reader, as there is for C, R, Haskell and the rest. **Shipped in 2026-12-08-10**: a Python reader (`py_hints.c`) tells each Python line in Aether's words, a short block whole, a longer one's head with the line its `}` goes after, and, in a program mended part way, the `}`s still missing; round 977's program, followed hint by hint from its own state and from the tester's states of rounds 981, 982, 985 and 986, prints the task's output.
+
+## The same tester's nine hundred and seventy-eighth round — 2026-12-08
+
+On the same build. Line 1 became `fn main() -> Void {`, the hint's words without their `... }`, and nothing else changed: no `}` closes `main`. **The pasted answer is the build's**: SYN-001 on line 10, `for line in sales:`, with the hint "a loop body is written in braces: `loop line in sales { ... }`", as walked ahead in round 977.
+
+## The same tester's nine hundred and seventy-ninth round — 2026-12-08
+
+On the same build. Line 10 became `loop line in sales {`, the hint's words without their `... }`, and nothing else changed: no `}` closes the loop, and none closes `main`. **The pasted answer is the build's**: SCOPE-001 on line 10, `sales` not in scope, with the hint "line 2 sets `sales` with no `let`, and Aether has no declaration by assignment: declare it there, `let sales: Text[] = ...;`": a told line with `...` in it, which the readers for other languages no longer write.
+
+## The same tester's nine hundred and eightieth round — 2026-12-08
+
+On the same build. Line 2 became `let sales: Text[] = [`, the hint's words with its `...` read as the list already there, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `if len(parts) != 4:`, with the hint "an `if` body is written in braces: `if c { ... }`".
+
+## The same tester's nine hundred and eighty-first round — 2026-12-08
+
+On the same build. Line 12 became `if len(parts) != 4 {`, the hint's brace with no `}` after the body, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 15, `region, product = parts[0].strip(), parts[1].strip()`, with the hint "to take a tuple apart, write `let (region, product) = ...;`".
+
+## The same tester's nine hundred and eighty-second round — 2026-12-08
+
+On the same build. Line 15 became `let (region, product) = parts[0].strip(), parts[1].strip()`, the hint's `let (region, product) =` with the line's own two values after it, and nothing else changed. **The pasted answer is the build's**: TUP-001 on line 15, "tuple destructuring target is not a known tuple-return function", with the hint "the callee must be a top-level tuple-return function defined in this module; otherwise return a record/object and read its fields": nothing says to write the two as two `let`s.
+
+## The same tester's nine hundred and eighty-third round — 2026-12-08
+
+On the same build. Line 15 became two lines of the model's own, `let region: Text = parts[0].strip()` and `let product: Text = parts[1].strip()`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `try:`, with the hint "Aether has no exceptions; return a status value and check it at the call site": nothing names `try_parse_int`.
+
+## The same tester's nine hundred and eighty-fourth round — 2026-12-08
+
+On the same build. Lines 17 to 19, the first `try:` with its `int(...)` and `except ValueError:`, became the model's own `let (qty, qtyOk) = try_parse_int(parts[2].strip())` and `if !qtyOk {`, with no `}` after the body, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 21, the second `try:`, with the hint "Aether has no exceptions; return a status value and check it at the call site", as in round 983.
+
+## The same tester's nine hundred and eighty-fifth round — 2026-12-08
+
+On the same build. Lines 21 to 23, the second `try:` with its `float(...)` and `except ValueError:`, became the model's own `let (price, priceOk) = try_parse_real(parts[3].strip())` and `if !priceOk {`, as round 984 did for the first, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `for region in sorted(totals):`, with the hint "a loop body is written in braces: `loop region in sorted(totals) { ... }`": `sorted(totals)` of a map is not Aether's, and nothing says where the four `}`s still missing go.
+
+## The same tester's nine hundred and eighty-sixth round — 2026-12-08
+
+On the same build. Line 28 became `loop region in sorted(totals) {`, the hint's words without their `... }`, and nothing else changed. **The pasted answer is the build's**: TYPE-001 on line 28, "cannot infer the type of the collection in `loop region in ...`", with the hint "bind it to a typed `let` first, for example `let items: Int[] = ...;`, then loop over `items`", and FMT-001 on line 29 for its f-string: `totals = {}` on line 6, still untyped, is not named.
+
+## The same tester's nine hundred and eighty-seventh round — 2026-12-08
+
+On the same build. Line 28 became two lines of the model's own, `let regionNames: Text[] = sorted(totals)` and `loop region in regionNames {`, the typed `let` the hint asked for, and nothing else changed. **The pasted answer is the build's**: FMT-001 on line 30, `print(f"{region}: {totals[region]:.2f} from {counts[region]} sales")`, with the hint "pass values as separate arguments: `println("n = ", n)`; decimals: `format_float(x, 2)`"; `sorted(totals)` of a map passes for now.
+
+## The same tester's nine hundred and eighty-eighth round — 2026-12-08
+
+On the same build. Line 30 became the model's own `println(region, ": ", format_float(totals[region], 2), " from ", counts[region], " sales")`, the hint's separate arguments and `format_float`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `best = max(totals, key=lambda r: (totals[r], [-ord(c) for c in r]))`, "expected ')' to close argument list", with no hint. 2026-12-08-10's Python reader tells it: "in Aether the line is `let best: Text = sorted(keys(totals))[0]; loop r in sorted(keys(totals)) { if totals[r] > totals[best] { best = r; } }`", with the five `}`s the program's mended blocks still miss.
+
+## The same tester's nine hundred and eighty-ninth round — 2026-12-08
+
+On the same build. A `}` went in as a new line after line 30, closing line 29's `loop region in regionNames {` (the model's own: the answer it was shown has no hint), and nothing else changed. **The turn made no call**: the server held the first reply back ("it quotes a program run, but no run was made in this turn") and asked once more, and the second made none either, its run record "runs in this turn: 0". The pasted answer, SYN-001 on line 32 with "expected '{' to open the loop body, not ':'" and the loop hint, is no answer of the build's to this program or to any of the series. The tool's binary in its sandbox gives SYN-001 on line 32, `best = max(totals, key=lambda r: (totals[r], [-ord(c) for c in r]))`, "expected ')' to close argument list", with no hint, as in round 988. Not counted among the pasted answers that were not the build's, as round 653 was not.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

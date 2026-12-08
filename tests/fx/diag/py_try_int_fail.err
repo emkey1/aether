@@ -1,0 +1,1 @@
+this is Python: in Aether lines 11 to 15 are `let (qty, qtyOk) = try_parse_int(trim(parts[2])); if !qtyOk { skipped = skipped + 1; continue; }`.

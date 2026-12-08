@@ -1,1 +1,2 @@
-Above it, the block opened at line 2 is still open: close it with `}` first.
+in Aether the line is `fn main() -> Void {`, with a `}` as a new line after line 5.
+a `}` as a new line after line 3 closes line 2's block.

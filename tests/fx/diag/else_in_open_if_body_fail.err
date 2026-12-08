@@ -1,2 +1,2 @@
-close the `if` body with `}` before the `else`: `} else { ... }`
+in Aether the line is `} else {`.
 !has no `if` before it

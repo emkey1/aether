@@ -1,2 +1,2 @@
-Aether has no range(): `loop i in 0..n { ... }` (n is excluded)
+in Aether lines 5 to 6 are `loop i in 0..3 { s = s + i; }`.
 !loop i in range(

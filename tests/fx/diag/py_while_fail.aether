@@ -1,0 +1,27 @@
+fn classify(score: Int) -> Text {
+    if score >= 90 { ret "A"; } else if score >= 75 { ret "B"; } else { ret "C"; }
+}
+
+fn average(xs: Int[]) -> Real {
+    total = 0
+    loop x in xs { total = total + x; }
+    ret total / length(xs);
+}
+
+fn main() -> Void {
+    scores = [95, 80, 62, 77, 91]
+    names = ["ann", "bob", "cy", "dee", "eve"]
+    grades = {}
+    i = 0
+    while i < len(scores):
+        grades[names[i]] = classify(scores[i])
+        i += 1
+    for name in sorted(grades):
+        print(name, grades[name])
+    avg = average(scores)
+    print(f"average {avg:.1f}")
+    best = max(scores)
+    print("best", best)
+}
+
+main()
