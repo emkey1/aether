@@ -1,0 +1,1 @@
+line 4 is `let end: Int = index_of(text[start..], "\""); if end >= 0 { end = end + start; }`.

@@ -1,0 +1,6 @@
+let lines = [ "09:15 ERROR disk full"; "09:40 ERROR network down";
+              "10:05 INFO user login"; "bad line" ]
+
+fn main() -> Void {
+    fx { println(length(lines)); }
+}

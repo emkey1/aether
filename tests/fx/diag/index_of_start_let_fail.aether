@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let text: Text = "say \"hi there\"; x";
+    let start: Int = 5;
+    let end: Int = index_of(text, "\"", start);
+    fx { println(end); }
+}

@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-14
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **`index_of(s, x, start)`**, a start as Python's `find` and JavaScript's `indexOf` take one, was told only the two
+  signatures: six programs of the 1.2 board's failures stopped there. A `let` or an assignment whose value is the
+  call is told searching the rest and adding the start back, which keeps `-1` for none: `let end: Int =
+  index_of(text[start..], "\""); if end >= 0 { end = end + start; }`. Walked, five of the six then compile.
+- **OCaml's list, `[ "a"; "b"; "c" ]`**, was "Expected ']' to close `[v; n]`" with a hint that told no line (a model
+  tester's round 1045). A literal with two `;`s or more between its own items is told with commas, its first line
+  word for word, and a literal over several lines names the lines that take them.
+
 ## 2026-12-08-13
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.

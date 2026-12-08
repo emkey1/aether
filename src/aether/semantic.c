@@ -4750,6 +4750,94 @@ const char *aetherBuiltinDocumentedReturnType(const char *name) {
     return (sa && sa->ret[0]) ? sa->ret : NULL;
 }
 
+/* `index_of(s, x, start)`, Python's `find` and JavaScript's `indexOf` with a
+ * start: six benchmark failures stopped on the signatures alone (a walk over
+ * the board's failing programs, 2026-12-08). The line is told searching the
+ * rest and adding the start back, which keeps `-1` for none:
+ * `let end: Int = index_of(text[start..], "\""); if end >= 0 { end = end + start; }`.
+ * Only a `let NAME... =` or `NAME =` line whose whole value is the call is told. */
+static bool aetherIndexOfFromHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    for (int l = 1; src && l < line && *src; src++)
+        if (*src == '\n') l++;
+    if (!src || !*src) return false;
+    const char *eol = strchr(src, '\n');
+    size_t len = eol ? (size_t)(eol - src) : strlen(src);
+    if (len >= 400) return false;
+    char buf[400];
+    memcpy(buf, src, len);
+    buf[len] = '\0';
+    const char *p = buf;
+    while (*p == ' ' || *p == '\t') p++;
+    const char *stmt = p;
+    if (strncmp(p, "let ", 4) == 0) {
+        p += 4;
+        while (*p == ' ') p++;
+        if (strncmp(p, "mut ", 4) == 0) p += 4;
+    }
+    const char *name = p;
+    while (isalnum((unsigned char)*p) || *p == '_') p++;
+    int nameLen = (int)(p - name);
+    if (nameLen == 0 || nameLen > 40) return false;
+    const char *call = strstr(p, "index_of(");
+    if (!call) return false;
+    for (const char *q = p; q < call; q++)
+        if (*q == '=' && (q[1] == '=' || (q > p && strchr("!<>=", q[-1])))) return false;
+    const char *eq = strchr(p, '=');
+    if (!eq || eq > call) return false;
+    for (const char *q = eq + 1; q < call; q++)
+        if (*q != ' ') return false;
+    /* the three arguments, split at the top level */
+    const char *a[3], *e[3];
+    int k = 0, d = 0;
+    const char *q = call + 9;
+    a[0] = q;
+    for (; *q; q++) {
+        if (*q == '"') {
+            for (q++; *q && *q != '"'; q++)
+                if (*q == '\\' && q[1]) q++;
+            if (!*q) return false;
+            continue;
+        }
+        if (*q == '(' || *q == '[' || *q == '{') d++;
+        else if ((*q == ']' || *q == '}') && d > 0) d--;
+        else if (*q == ')') {
+            if (d == 0) break;
+            d--;
+        } else if (*q == ',' && d == 0) {
+            if (k >= 2) return false;
+            e[k++] = q;
+            a[k] = q + 1;
+        }
+    }
+    if (*q != ')' || k != 2) return false;
+    e[2] = q;
+    /* the call is the whole value: only `;` and a comment may follow */
+    const char *tail = q + 1;
+    while (*tail == ' ') tail++;
+    if (*tail == ';') tail++;
+    while (*tail == ' ' || *tail == '\t') tail++;
+    if (*tail && strncmp(tail, "//", 2) != 0) return false;
+    for (int i = 0; i < 3; i++) {
+        while (*a[i] == ' ') a[i]++;
+        while (e[i] > a[i] && e[i][-1] == ' ') e[i]--;
+        if (e[i] <= a[i]) return false;
+    }
+    /* the searched value is a name or a field path */
+    for (const char *c = a[0]; c < e[0]; c++)
+        if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '.')) return false;
+    bool simpleStart = true;
+    for (const char *c = a[2]; c < e[2]; c++)
+        if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '.')) simpleStart = false;
+    int al = (int)(e[0] - a[0]), bl = (int)(e[1] - a[1]), cl = (int)(e[2] - a[2]);
+    snprintf(out, n,
+             "`index_of` takes no start: search the rest and add the start back, which keeps `-1` "
+             "for none: line %d is `%.*sindex_of(%.*s[%.*s..], %.*s); if %.*s >= 0 { %.*s = %.*s + %s%.*s%s; }`.",
+             line, (int)(call - stmt), stmt, al, a[0], cl, a[2], bl, a[1], nameLen, name, nameLen, name,
+             nameLen, name, simpleStart ? "" : "(", cl, a[2], simpleStart ? "" : ")");
+    return true;
+}
+
 /* BUILT-002 for a builtin called with the wrong number of arguments. When the
  * name is also a shorter guess at a function the program declares or imports
  * (`clamp(141)` with `clampScore` exported), the arity was never the point:
@@ -4774,6 +4862,14 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
      * walked ahead of round 728: the signatures alone left it). */
     if (!near && detail && strcmp(display, "count") == 0 && strstr(detail, "but 1 was"))
         near = "the number of items is `length(xs)`; `count(xs, v)` counts how many items are `v`.";
+    static PSCAL_THREAD_LOCAL char idxHint[600];
+    if (!near && detail && strcmp(display, "index_of") == 0 && strstr(detail, "but 3 were")) {
+        if (aetherIndexOfFromHint(line, idxHint, sizeof(idxHint)))
+            near = idxHint;
+        else
+            near = "`index_of` takes no start: search the rest, `index_of(s[start..], x)`, and add `start` "
+                   "to a found index, which keeps `-1` for none.";
+    }
     /* Otherwise the documented signature, which the count alone does not
      * give: `sqlite_bind_null(ins, 3, 3)` was told only "takes 2 arguments"
      * (another model's 1.2 probe, 2026-12-06). Overloads are joined by `;`. */

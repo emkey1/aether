@@ -7472,6 +7472,69 @@ static bool aetherVectorRowHint(const char *openAt, char *out, size_t n) {
     return true;
 }
 
+/* OCaml's list, `[ "09:15 ERROR disk full"; "09:40 ..."; ... ]` over four
+ * lines, was "Expected ']' to close `[v; n]`." with a hint that told no line
+ * (a model tester's OCaml series, round 1045). A literal with two `;`s or more
+ * between its own items is a list, not `[v; n]`: its first line is told with
+ * commas, and a literal over several lines names the lines that take them.
+ * `openAt` is the `[` in the parsed text `buf`; false when that line is not the
+ * source's own (a rewritten line) or the literal does not close. */
+static bool aetherSemicolonListHint(const char *buf, const char *openAt, int openLine, char *out, size_t n) {
+    const char *orig = aetherSourceLine(aetherGetLastSource(), openLine);
+    if (!buf || !openAt || openAt < buf || !orig) return false;
+    const char *ls = openAt;
+    while (ls > buf && ls[-1] != '\n') ls--;
+    const char *semis[64];
+    int ns = 0, d = 0, lines = 0;
+    const char *q = openAt;
+    for (; *q; q++) {
+        if (*q == '"') {
+            for (q++; *q && *q != '"' && *q != '\n'; q++)
+                if (*q == '\\' && q[1]) q++;
+            if (*q != '"') return false;
+            continue;
+        }
+        if (*q == '/' && q[1] == '/') {
+            while (q[1] && q[1] != '\n') q++;
+            continue;
+        }
+        if (*q == '\n') lines++;
+        if (*q == '[' || *q == '(' || *q == '{') d++;
+        else if (*q == ']' || *q == ')' || *q == '}') {
+            if (--d == 0) break;
+        } else if (*q == ';' && d == 1) {
+            if (ns == 64) return false;
+            semis[ns++] = q;
+        }
+    }
+    if (*q != ']' || ns < 2) return false;
+    /* the parsed line must be the source's line, word for word */
+    const char *le = ls;
+    while (*le && *le != '\n') le++;
+    size_t ll = (size_t)(le - ls);
+    if (strncmp(orig, ls, ll) != 0 || (orig[ll] && orig[ll] != '\n')) return false;
+    char told[400];
+    size_t k = 0;
+    const char *c = ls;
+    while (*c == ' ' || *c == '\t') c++;
+    for (; c < le && k + 2 < sizeof(told); c++) {
+        bool isSemi = false;
+        for (int i = 0; i < ns && !isSemi; i++) isSemi = semis[i] == c;
+        told[k++] = isSemi ? ',' : *c;
+    }
+    if (c < le) return false;
+    while (k > 0 && (told[k - 1] == ' ' || told[k - 1] == '\t')) k--;
+    told[k] = '\0';
+    if (lines == 0)
+        snprintf(out, n, "list the items with commas, `[a, b, c]` (`[v; n]` is n copies of one value): "
+                         "line %d is `%s`.", openLine, told);
+    else
+        snprintf(out, n, "list the items with commas, `[a, b, c]` (`[v; n]` is n copies of one value): in "
+                         "lines %d to %d each `;` between the items is `,`, and line %d is `%s`.",
+                 openLine, openLine + lines, openLine, told);
+    return true;
+}
+
 static AST *parsePrimary(AetherParser *p) {
     /* `all x in xs: cond` / `any i in a..b: cond` (D58). */
     if (aetherAtQuantifier(p)) {
@@ -7637,6 +7700,7 @@ static AST *parsePrimary(AetherParser *p) {
      * shape). A trailing comma before `]` is allowed, matching rea. */
     if (p->current.type == REA_TOKEN_LEFT_BRACKET) {
         const char *openAt = p->current.start;
+        int openLine = p->current.line;
         aetherAdvance(p); /* consume '[' */
         /* Swift's empty dictionary, `[:]`: "expected an expression, found
          * ':'" with no hint (a walk-ahead of a model tester's Swift habits). */
@@ -7673,9 +7737,12 @@ static AST *parsePrimary(AetherParser *p) {
                     return NULL;
                 }
                 if (p->current.type != REA_TOKEN_RIGHT_BRACKET) {
+                    char listHint[600];
+                    bool told = aetherSemicolonListHint(p->lexer.source, openAt, openLine, listHint, sizeof(listHint));
                     reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                             "Expected ']' to close `[v; n]`.",
-                            "`[v; n]` is n copies of one value; list several values with commas: `[a, b, c]`");
+                            told ? listHint
+                                 : "`[v; n]` is n copies of one value; list several values with commas: `[a, b, c]`");
                     p->hadError = true;
                     freeAST(element);
                     freeAST(count);

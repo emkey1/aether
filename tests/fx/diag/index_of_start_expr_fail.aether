@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let xs: Int[] = [4, 7, 9, 7, 2];
+    let i: Int = 1;
+    let at: Int = 0;
+    at = index_of(xs, 7, i + 1);
+    fx { println(at); }
+}
