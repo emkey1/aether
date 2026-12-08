@@ -1,0 +1,6 @@
+// `@pure fn main()` printing its results (two real failures of the
+// benchmark, 2026-12-08, with no hint).
+@pure
+fn main() -> Void {
+    fx { println("hi"); }
+}

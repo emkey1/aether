@@ -9801,6 +9801,38 @@ On the same build. Lines 2 to 5 became the hint's one line, `let sales: Text[] =
 
 On the same build. Line 3, `parsed = [ (r, p, q, pr)`, became `parsed = [ r, p, q, pr`, the tuple's parentheses taken out after round 939's hint ("a list is written with `[ ]`: `[1, 2, 3]`; a tuple is made only by a function's `ret (a, b);`"), and nothing else changed. Round 939 had no Haskell hint because its program had taken round 936's words "`splitOn ',' s` is `split(s, ",")`" into the comprehension, `let [r, p, qs, ps] = split(s, ",")`, and the Haskell reader did not know Aether's call there. **The pasted answer is the build's**: SYN-001 on line 5, `, let [r, p, qs, ps] = split(s, ",")`, "expected ']' to close index expression", with the hint "a list in a list is read with two pairs of brackets: `xs[i][j]`", again in no Haskell word. On `2026-12-08-3` both programs are told the comprehension's Aether, the record and the loop (`hs_split_call_fail`, `hs_comp_bare_tuple_fail`): `split(s, ",")` in a Haskell line is read as the call it is, and `[r, p, q, pr | ...]` as a comprehension of a tuple; a walk of round 940's program from there reaches a run that prints what was asked. The next round waits for that build.
 
+## The same tester's nine hundred and forty-first round — 2026-12-08
+
+On the dev build 2026-12-08-3 (15baa6d), switched in before this round. Lines 3 to 7 became the hint's one line, `type Parsed { r: Text; p: Text; q: Int; pr: Real; } let parsed: Parsed[] = []; loop s in sales { let parts: Text[] = split(s, ","); if length(parts) != 4 { continue; } let r: Text = parts[0]; let p: Text = parts[1]; let qs: Text = parts[2]; let ps: Text = parts[3]; let (q, qOk) = try_parse_int(qs); if !qOk { continue; } let (pr, prOk) = try_parse_real(ps); if !prOk { continue; } parsed = parsed + [new Parsed { r: r, p: p, q: q, pr: pr }]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 4, `skipped = length sales - length parsed`, told `let skipped: Int = length(sales) - length(parsed);`, with the note on the 9 other Haskell lines.
+
+## The same tester's nine hundred and forty-second round — 2026-12-08
+
+On the same build. Line 4 became the hint's `let skipped: Int = length(sales) - length(parsed);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 5, `totals = Map.fromListWith (+) [ (r, fromIntegral q * pr) | (r, _, q, pr) <- parsed ]`, told `let totals: Map[Text, Real] = {}; loop x in parsed { totals[x.r] = get(totals, x.r, 0.0) + real(x.q) * x.pr; }`, with the note on the 8 other Haskell lines.
+
+## The same tester's nine hundred and forty-third round — 2026-12-08
+
+On the same build. Line 5 became the hint's `let totals: Map[Text, Real] = {}; loop x in parsed { totals[x.r] = get(totals, x.r, 0.0) + real(x.q) * x.pr; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `counts = Map.fromListWith (+) [ (r, 1 :: Int) | (r, _, _, _) <- parsed ]`, told `let counts: Map[Text, Int] = {}; loop x in parsed { counts[x.r] = get(counts, x.r, 0) + 1; }`, with the note on the 7 other Haskell lines.
+
+## The same tester's nine hundred and forty-fourth round — 2026-12-08
+
+On the same build. Line 6 became the hint's `let counts: Map[Text, Int] = {}; loop x in parsed { counts[x.r] = get(counts, x.r, 0) + 1; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `units = Map.fromListWith (+) [ (p, q) | (_, p, q, _) <- parsed ]`, told `let units: Map[Text, Int] = {}; loop x in parsed { units[x.p] = get(units, x.p, 0) + x.q; }`, with the note on the 6 other Haskell lines.
+
+## The same tester's nine hundred and forty-fifth round — 2026-12-08
+
+On the same build. Line 7 became the hint's `let units: Map[Text, Int] = {}; loop x in parsed { units[x.p] = get(units, x.p, 0) + x.q; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `mapM_ (\(r, t) -> printf "%s: %.2f from %d sales\n" r t (counts Map.! r)) (Map.toList totals)`, told `loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }`, with the note on the 5 other Haskell lines.
+
+## The same tester's nine hundred and forty-sixth round — 2026-12-08
+
+On the same build. Line 8 became the hint's `loop r in sorted(keys(totals)) { fx { println(r, ": ", format_float(totals[r], 2), " from ", counts[r], " sales"); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: TUP-001 on line 9, `let (best, bestTotal) = maximumBy (comparing snd) (Map.toList totals)`, told `let best: Text = ""; let bestTotal: Real = 0.0; loop k in sorted(keys(totals)) { if best == "" || totals[k] >= totals[best] { best = k; bestTotal = totals[k]; } }`, with the note on the 4 other Haskell lines.
+
+## The same tester's nine hundred and forty-seventh round — 2026-12-08
+
+On the same build. Line 9 became the hint's `let best: Text = ""; let bestTotal: Real = 0.0; loop k in sorted(keys(totals)) { if best == "" || totals[k] >= totals[best] { best = k; bestTotal = totals[k]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `putStrLn $ "top region: " ++ best ++ " " ++ printf "%.2f" bestTotal`, told `fx { println("top region: ", best, " ", format_float(bestTotal, 2)); }`, with the note on the 3 other Haskell lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's nine hundred and forty-eighth round — 2026-12-08
+
+On the same build. Line 10 became the hint's `fx { println("top region: ", best, " ", format_float(bestTotal, 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: TUP-001 on line 11, `let (topProduct, topUnits) = maximumBy (comparing snd) (Map.toList units)`, told `let topProduct: Text = ""; let topUnits: Int = 0; loop k in sorted(keys(units)) { if topProduct == "" || units[k] >= units[topProduct] { topProduct = k; topUnits = units[k]; } }`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

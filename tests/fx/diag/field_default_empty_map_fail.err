@@ -1,0 +1,1 @@
+hint: drop the default, `bands: Map[Text, Int];`: a field without one starts empty.

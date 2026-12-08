@@ -1,0 +1,14 @@
+// `main`'s body with its first line lost (seven real failures of the
+// benchmark, 2026-12-08): the hint names the line to put it above.
+fn helper(x: Int) -> Int {
+    ret x + 1;
+}
+
+let xs: Int[] = [10, 9, 2, 5];
+    let n: Int = length(xs);
+    let best: Int = helper(n);
+    fx {
+        println("lis = ", best);
+    }
+    ret;
+}

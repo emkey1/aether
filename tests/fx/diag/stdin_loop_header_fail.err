@@ -1,0 +1,1 @@
+hint: take the value in an `fx` block first, `let lines2: Text[]; fx { lines2 = split(read_all_stdin(), "\n"); }`, then loop over its lines: `loop line in lines2 {`

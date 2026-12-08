@@ -1,0 +1,6 @@
+// A placeholder name above the program (nine real failures of the benchmark,
+// 2026-12-08): the line is deleted.
+program_text
+fn main() -> Void {
+    fx { println("hi"); }
+}

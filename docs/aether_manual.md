@@ -1328,7 +1328,7 @@ fn main() -> Void {
 
 ```text
 prog.aether:7: [ANN-001] Aether purity error: pure function 'twice' cannot call non-pure function 'logLine'.
-hint: remove @pure from 'twice', or make the call where effects are allowed.
+hint: `fn logLine` (line 1) has an `fx` block, so `twice` cannot be `@pure`: delete line 5, its `@pure`.
 help: see ANN-001 in the Aether guide
 ```
 

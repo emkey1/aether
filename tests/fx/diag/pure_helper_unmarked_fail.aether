@@ -1,0 +1,14 @@
+// A @pure function calling a helper not marked @pure (ten real failures of
+// the benchmark, 2026-12-08): the hint names the helper's line.
+fn safe(xs: Int[], c: Int) -> Bool {
+    ret !contains(xs, c);
+}
+
+@pure
+fn solve(xs: Int[]) -> Int {
+    if safe(xs, 3) { ret 1; }
+    ret 0;
+}
+fn main() -> Void {
+    fx { println(solve([1, 2])); }
+}

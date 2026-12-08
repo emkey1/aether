@@ -1,0 +1,1 @@
+hint: this `}` closes `fn main`, whose first line is missing: add `fn main() -> Void {` as the line above line 7.

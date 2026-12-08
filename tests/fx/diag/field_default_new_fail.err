@@ -1,0 +1,1 @@
+hint: drop the default, `pos: Point;`, and give the value where the record is made: `new Node { pos: new Point() }`.

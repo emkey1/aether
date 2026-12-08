@@ -1,0 +1,13 @@
+// `ret if c { a } else { let off ...; b };` (a real failure of the benchmark,
+// 2026-12-08): each branch of the if statement returns.
+fn pick(i: Int) -> Text {
+    ret if i < 10 {
+        int_to_text(i)
+    } else {
+        let off: Int = i - 10;
+        chr(ord("A") + off)
+    };
+}
+fn main() -> Void {
+    fx { println(pick(11)); }
+}

@@ -1,0 +1,11 @@
+// A record default made with `new` (a real failure of the benchmark,
+// 2026-12-08): the value is given where the record is made.
+type Point {
+    r: Int = 0;
+}
+type Node {
+    pos: Point = new Point(); // start
+}
+fn main() -> Void {
+    let n: Node = new Node {};
+}

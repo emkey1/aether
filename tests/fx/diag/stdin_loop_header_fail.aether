@@ -1,0 +1,10 @@
+// `loop line in read_all_stdin()` loops over characters (four real failures
+// of the benchmark, 2026-12-08): its lines are split out in an fx block, under
+// a name the program does not use yet.
+fn main() -> Void {
+    let lines: Int = 0;
+    loop line in read_all_stdin() {
+        lines = lines + 1;
+    }
+    fx { println(lines); }
+}

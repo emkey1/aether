@@ -1,0 +1,1 @@
+set the value in an `if` statement instead, `if i < 10 { ret int_to_text(i); } else { let off: Int = i - 10; ret chr(ord("A") + off); }`.

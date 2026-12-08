@@ -1,0 +1,1 @@
+hint: `fn logLine` (line 3) has an `fx` block, so `twice` cannot be `@pure`: delete line 7, its `@pure`.

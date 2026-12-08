@@ -1,0 +1,1 @@
+hint: a branch of an if-expression is one value, with no statements in it: set the value in an `if` statement instead, `let value: Int; if i % 2 == 1 { let doubled: Int = d * 2; value = if doubled > 9 { doubled - 9 } else { doubled }; } else { value = d; }`.

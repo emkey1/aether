@@ -1,0 +1,18 @@
+// A `let` inside a branch of an if-expression (six real failures of the
+// benchmark, 2026-12-08): the hint writes the if statement that sets it.
+fn main() -> Void {
+    let d: Int = 7;
+    loop i in 0..3 {
+        let value: Int = if i % 2 == 1 {
+            let doubled: Int = d * 2; // twice
+            if doubled > 9 {
+                doubled - 9
+            } else {
+                doubled
+            }
+        } else {
+            d
+        };
+        fx { println(value); }
+    }
+}

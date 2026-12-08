@@ -1,0 +1,1 @@
+hint: declare the name, then set it in an `fx` block: `let doc: ToonDoc; fx { doc = toon_parse_file("fleet.json"); }`

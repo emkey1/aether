@@ -4903,6 +4903,125 @@ static bool aetherNodeOutsideRoutine(const AST *node) {
     return node != NULL;
 }
 
+/* The line of `fn NAME(` in the source (a method `Type.name` inside `type
+ * Type { ... }`), else 0. */
+static int aetherFnLineByName(const char *src, const char *display) {
+    if (!src || !display) return 0;
+    const char *dot = strchr(display, '.');
+    char want[80], typeName[80] = "";
+    if (dot) {
+        if ((size_t)(dot - display) >= sizeof(typeName)) return 0;
+        snprintf(typeName, sizeof(typeName), "%.*s", (int)(dot - display), display);
+        snprintf(want, sizeof(want), "%s", dot + 1);
+    } else
+        snprintf(want, sizeof(want), "%s", display);
+    size_t wl = strlen(want), tl = strlen(typeName);
+    bool inType = !dot;
+    int line = 1;
+    for (const char *ls = src; ls && *ls; line++) {
+        const char *c = ls;
+        while (*c == ' ' || *c == '\t') c++;
+        if (dot && strncmp(c, "type ", 5) == 0) {
+            const char *q = c + 5;
+            while (*q == ' ') q++;
+            inType = strncmp(q, typeName, tl) == 0 && !(isalnum((unsigned char)q[tl]) || q[tl] == '_');
+        }
+        if (strncmp(c, "export ", 7) == 0) c += 7;
+        if (strncmp(c, "@pure ", 6) == 0) c += 6;
+        if (inType && strncmp(c, "fn ", 3) == 0) {
+            const char *q = c + 3;
+            while (*q == ' ') q++;
+            if (strncmp(q, want, wl) == 0) {
+                q += wl;
+                while (*q == ' ') q++;
+                if (*q == '(') return line;
+            }
+        }
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    return 0;
+}
+
+/* The line holding the `@pure` of the function declared at `fnLine`: the
+ * annotations above it, or its own line. */
+static int aetherPureLineAbove(const char *src, int fnLine) {
+    for (int l = fnLine; src && l >= 1 && l > fnLine - 6; l--) {
+        const char *ls = src;
+        for (int k = 1; ls && k < l; k++) {
+            ls = strchr(ls, '\n');
+            if (ls) ls++;
+        }
+        if (!ls) return 0;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        if (strncmp(ls, "@pure", 5) == 0 && !(isalnum((unsigned char)ls[5]) || ls[5] == '_')) return l;
+        if (l != fnLine && *ls != '@') return 0;
+    }
+    return 0;
+}
+
+/* ANN-001 with lines: mark the helper `@pure` (the guide's remedy), or drop
+ * the caller's `@pure` when the helper has effects (ten real failures of the
+ * benchmark, 2026-12-08, told "remove @pure from 'solve'" with no line). */
+static bool fnDeclSpan(const char *src, int line, int *from, int *to);
+
+/* Whether the function declared at `line` has an `fx` block of its own. */
+static bool aetherFnHasFx(const char *src, int line) {
+    int from = 0, to = 0;
+    if (!src || !fnDeclSpan(src, line, &from, &to)) return false;
+    const char *ls = src;
+    for (int l = 1; ls && l < line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    for (int l = line; ls && *ls && l <= to; l++) {
+        for (const char *c = ls; *c && *c != '\n'; c++) {
+            if (*c == '"') {
+                for (c++; *c && *c != '"' && *c != '\n'; c++)
+                    if (*c == '\\' && c[1]) c++;
+                if (*c != '"') break;
+                continue;
+            }
+            if (c[0] == '/' && c[1] == '/') break;
+            if (c[0] == 'f' && c[1] == 'x' && (c == ls || !(isalnum((unsigned char)c[-1]) || c[-1] == '_'))) {
+                const char *q = c + 2;
+                while (*q == ' ') q++;
+                if (*q == '{') return true;
+            }
+        }
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    return false;
+}
+
+static void aetherPurityCallDetail(char *detail, size_t n, const char *pureFn, const char *callee) {
+    const char *src = aetherGetLastSource();
+    int calleeLine = aetherFnLineByName(src, callee);
+    int callerLine = aetherFnLineByName(src, pureFn);
+    int pureLine = callerLine > 0 ? aetherPureLineAbove(src, callerLine) : 0;
+    const char *cs = strchr(callee, '.') ? strchr(callee, '.') + 1 : callee;
+    const char *ps = strchr(pureFn, '.') ? strchr(pureFn, '.') + 1 : pureFn;
+    if (calleeLine > 0 && pureLine > 0 && pureLine != callerLine && aetherFnHasFx(src, calleeLine))
+        /* the helper prints: the caller cannot be pure */
+        snprintf(detail, n,
+                 "pure function '%s' cannot call non-pure function '%s'.\n"
+                 "hint: `fn %s` (line %d) has an `fx` block, so `%s` cannot be `@pure`: delete line %d, "
+                 "its `@pure`.",
+                 pureFn, callee, cs, calleeLine, ps, pureLine);
+    else if (calleeLine > 0 && pureLine > 0 && pureLine != callerLine)
+        snprintf(detail, n,
+                 "pure function '%s' cannot call non-pure function '%s'.\n"
+                 "hint: a `@pure` function calls only `@pure` ones: add `@pure` as the line above line %d, "
+                 "`fn %s`. If `%s` has effects, delete line %d, the `@pure` of `fn %s`, instead.",
+                 pureFn, callee, calleeLine, cs, cs, pureLine, ps);
+    else
+        snprintf(detail, n,
+                 "pure function '%s' cannot call non-pure function '%s'.\n"
+                 "hint: remove @pure from '%s', or make the call where effects are allowed.",
+                 pureFn, callee, pureFn);
+}
+
 static void aetherCheckCallNode(const AST *node,
                                 const char *canonical,
                                 int fxDepth,
@@ -5125,6 +5244,22 @@ static void aetherCheckCallNode(const AST *node,
                 const char *le = strchr(ls, '\n');
                 if (!le) le = ls + strlen(ls);
                 while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                /* a trailing `// note` is not part of the statement (a real
+                 * failure's `let doc: ToonDoc = toon_parse_file(p); // ...`,
+                 * 2026-12-08) */
+                for (const char *c = ls; c + 1 < le; c++) {
+                    if (*c == '"') {
+                        for (c++; c < le && *c != '"'; c++)
+                            if (*c == '\\' && c + 1 < le) c++;
+                        if (c >= le) break;
+                        continue;
+                    }
+                    if (c[0] == '/' && c[1] == '/') {
+                        le = c;
+                        while (le > ls && (le[-1] == ' ' || le[-1] == '\t')) le--;
+                        break;
+                    }
+                }
                 const char *eq = NULL;
                 bool ended = le > ls && le[-1] == ';';
                 if (ended) le--;
@@ -5171,10 +5306,14 @@ static void aetherCheckCallNode(const AST *node,
         /* `if !file_exists(p) {` and `loop line in read_lines(p) {`: the value taken
          * in an `fx` block first, then the header with it (six archived first
          * attempts on `file_exists`, 2026-12-08) */
-        static const struct { const char *fn, *var, *type; } headerCalls[] = {
-            {"file_exists", "found", "Bool"}, {"read_lines", "lines", "Text[]"},
-            {"read_file", "text", "Text"}, {"read_line", "input", "Text"},
-            {"toon_parse_file", "doc", "ToonDoc"},
+        /* `loop line in read_all_stdin() {` loops over characters: its lines
+         * are `split(read_all_stdin(), "\n")`, the guide's form (four real
+         * failures, 2026-12-08) */
+        static const struct { const char *fn, *var, *type, *pre, *post; } headerCalls[] = {
+            {"file_exists", "found", "Bool", "", ""}, {"read_lines", "lines", "Text[]", "", ""},
+            {"read_file", "text", "Text", "", ""}, {"read_line", "input", "Text", "", ""},
+            {"toon_parse_file", "doc", "ToonDoc", "", ""},
+            {"read_all_stdin", "lines", "Text[]", "split(", ", \"\\n\")"},
         };
         if (!letLine[0] && !goLine[0] && !ownLine[0] && !goPrint && !goPrintln && src) {
             int hc = -1;
@@ -5210,16 +5349,29 @@ static void aetherCheckCallNode(const AST *node,
                     char var[24];
                     snprintf(var, sizeof(var), "%s", headerCalls[hc].var);
                     size_t vl = strlen(var);
-                    for (const char *c = ls; c + vl <= le; c++)
-                        if (strncmp(c, var, vl) == 0 && (c == ls || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
+                    /* a name the program already uses anywhere (`let lines: Int = 0;`
+                     * above `loop line in read_all_stdin()`) gets a `2` */
+                    for (const char *c = src; *c; c++)
+                        if (*c == '"') {
+                            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                                if (*c == '\\' && c[1]) c++;
+                            if (!*c) break;
+                        } else if (c[0] == '/' && c[1] == '/') {
+                            while (c[1] && c[1] != '\n') c++;
+                        } else if (strncmp(c, var, vl) == 0 && (c == src || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
                             !(isalnum((unsigned char)c[vl]) || c[vl] == '_')) {
                             snprintf(var, sizeof(var), "%s2", headerCalls[hc].var);
                             break;
                         }
+                    bool split = headerCalls[hc].pre[0] != '\0';
+                    if (split && *ls != 'l')
+                        ; /* `if read_all_stdin() == ""`: no lines to take */
+                    else
                     snprintf(letLine, sizeof(letLine), "\nhint: take the value in an `fx` block first, `let %s: %s; "
-                             "fx { %s = %.*s; }`, then %s: `%.*s%s%.*s`", var, headerCalls[hc].type, var,
-                             (int)(c1 - c0), c0, *ls == 'l' ? "loop over it" : "test it", (int)(c0 - ls), ls, var,
-                             (int)(le - c1), c1);
+                             "fx { %s = %s%.*s%s; }`, then %s: `%.*s%s%.*s`", var, headerCalls[hc].type, var,
+                             headerCalls[hc].pre, (int)(c1 - c0), c0, headerCalls[hc].post,
+                             *ls == 'l' ? (split ? "loop over its lines" : "loop over it") : "test it",
+                             (int)(c0 - ls), ls, var, (int)(le - c1), c1);
                 }
             }
         }
@@ -5281,14 +5433,7 @@ static void aetherCheckCallNode(const AST *node,
                     else
                         /* The bare rule gave no next step (a model tester,
                          * 2026-12-02, on a method that changes self). */
-                        snprintf(detail,
-                                 sizeof(detail),
-                                 "pure function '%s' cannot call non-pure function '%s'.\n"
-                                 "hint: remove @pure from '%s', or make the call where effects "
-                                 "are allowed.",
-                                 pureFnName,
-                                 display,
-                                 pureFnName);
+                        aetherPurityCallDetail(detail, sizeof(detail), pureFnName, display);
                     reportAetherError("purity", line, detail);
                 }
             } else if (g_aether_defer_unknown_callees) {
@@ -5399,7 +5544,7 @@ static void aetherWalkEffectsAndPurity(const AST *node, int fxDepth, const char 
          * (an effect region inside a purity contract is a contradiction even
          * when the block is empty today). */
         if (pureFnName) {
-            char detail[256];
+            char detail[512];
             const char *canonical = NULL;
             const AST *call = aetherFirstEffectfulCall(node, &canonical);
             int fxLine = aetherAstFxBlockLine(node);
@@ -5411,9 +5556,19 @@ static void aetherWalkEffectsAndPurity(const AST *node, int fxDepth, const char 
                 const char *display = aetherAstCallSurfaceName(call);
                 if (!display) display = aetherAstAliasSurfaceAtLine(callLine, canonical);
                 if (!display) display = aetherAstFunctionDisplayName(canonical);
-                snprintf(detail, sizeof(detail),
-                         "pure function '%s' contains an fx block calling effectful builtin '%s'.",
-                         pureFnName, display ? display : canonical);
+                int fnL = aetherFnLineByName(aetherGetLastSource(), pureFnName);
+                int pureL = fnL > 0 ? aetherPureLineAbove(aetherGetLastSource(), fnL) : 0;
+                if (pureL > 0 && pureL != fnL)
+                    /* `@pure fn main()` printing its results (two real
+                     * failures, 2026-12-08, with no hint) */
+                    snprintf(detail, sizeof(detail),
+                             "pure function '%s' contains an fx block calling effectful builtin '%s'.\n"
+                             "hint: a `@pure` function has no effects: delete line %d, its `@pure`.",
+                             pureFnName, display ? display : canonical, pureL);
+                else
+                    snprintf(detail, sizeof(detail),
+                             "pure function '%s' contains an fx block calling effectful builtin '%s'.",
+                             pureFnName, display ? display : canonical);
             } else {
                 snprintf(detail, sizeof(detail),
                          "pure function '%s' contains an fx block.", pureFnName);
@@ -5459,11 +5614,8 @@ static void aetherValidateModuleEffects(const AST *root) {
         const AetherDeferredPurityCall *d = &g_aether_deferred_purity[i];
         int calleePure = 0;
         if (aetherAstLookupFunctionPurity(d->canonical, &calleePure) && !calleePure) {
-            char detail[256];
-            snprintf(detail, sizeof(detail),
-                     "pure function '%s' cannot call non-pure function '%s'.\n"
-                     "hint: remove @pure from '%s', or make the call where effects are allowed.",
-                     d->pureFn, d->display, d->pureFn);
+            char detail[512];
+            aetherPurityCallDetail(detail, sizeof(detail), d->pureFn, d->display);
             reportAetherError("purity", d->line, detail);
         }
     }

@@ -6240,6 +6240,163 @@ static AST *parseNew(AetherParser *p) {
     return parsePostfix(p, node);
 }
 
+/* `let val: Int = if c { let dbl: Int = d * 2; dbl - 9 } else { d };`: a
+ * branch of an if-expression is one value, so its statements go in an `if`
+ * statement that sets the name, `let val: Int; if c { let dbl: Int = d * 2;
+ * val = dbl - 9; } else { val = d; }` (six real failures of the benchmark,
+ * 2026-12-08). Searches back from `line` for the `let`, assignment or `ret`
+ * that holds the if-expression; false when no branch has a statement. */
+static bool aetherIfExprStmtHint(AetherParser *p, int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource() ? aetherGetLastSource() : p->lexer.source;
+    if (!src) return false;
+    const char *ls = NULL, *ifAt = NULL;
+    char head[160] = "", target[64] = "";
+    for (int l = line; l >= 1 && l > line - 30 && !ifAt; l--) {
+        const char *s = aetherSourceLine(src, l);
+        if (!s) return false;
+        const char *c = s;
+        while (*c == ' ' || *c == '\t') c++;
+        const char *st = c;
+        if (strncmp(c, "ret if ", 7) == 0) {
+            ls = st; ifAt = c + 4;
+            snprintf(target, sizeof(target), "ret ");
+            break;
+        }
+        bool isLet = strncmp(c, "let ", 4) == 0;
+        if (isLet) c += 4;
+        if (strncmp(c, "mut ", 4) == 0) c += 4;
+        const char *n0 = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        const char *n1 = c;
+        if (n1 == n0 || n1 - n0 > 40) continue;
+        const char *t0 = NULL, *t1 = NULL;
+        if (isLet && *c == ':') {
+            c++;
+            while (*c == ' ') c++;
+            t0 = c;
+            while (*c && *c != '=' && *c != '\n' && *c != ';') c++;
+            t1 = c;
+            while (t1 > t0 && t1[-1] == ' ') t1--;
+            if (t1 == t0 || t1 - t0 > 60) continue;
+        }
+        while (*c == ' ') c++;
+        if (*c != '=' || c[1] == '=') continue;
+        c++;
+        while (*c == ' ') c++;
+        if (strncmp(c, "if ", 3) != 0) continue;
+        if (isLet && !t0) return false; /* `let v = if ...`: the type is missing first */
+        ls = st; ifAt = c;
+        snprintf(target, sizeof(target), "%.*s = ", (int)(n1 - n0), n0);
+        if (isLet)
+            snprintf(head, sizeof(head), "let %.*s: %.*s; ", (int)(n1 - n0), n0, (int)(t1 - t0), t0);
+    }
+    if (!ifAt) return false;
+    (void)ls;
+    /* the if-expression on one line: indentation and `// notes` dropped */
+    char flat[1200];
+    size_t fl = 0;
+    int depth = 0;
+    bool done = false, sawBrace = false;
+    for (const char *c = ifAt; *c && !done; c++) {
+        if (fl + 4 >= sizeof(flat)) return false;
+        if (*c == '"') {
+            flat[fl++] = *c++;
+            for (; *c && *c != '"' && *c != '\n'; c++) {
+                if (fl + 4 >= sizeof(flat)) return false;
+                if (*c == '\\' && c[1]) flat[fl++] = *c++;
+                flat[fl++] = *c;
+            }
+            if (*c != '"') return false;
+            flat[fl++] = '"';
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (*c == '\n' || *c == '\r' || *c == '\t') {
+            if (fl && flat[fl - 1] != ' ') flat[fl++] = ' ';
+            continue;
+        }
+        if (*c == ' ' && fl && flat[fl - 1] == ' ') continue;
+        if (*c == '{') { depth++; sawBrace = true; }
+        if (*c == '}') {
+            if (--depth < 0) return false;
+            if (depth == 0) {
+                const char *q = c + 1;
+                while (*q == ' ' || *q == '\t' || *q == '\n' || *q == '\r') q++;
+                if (strncmp(q, "else", 4) != 0 || isalnum((unsigned char)q[4]) || q[4] == '_') done = true;
+            }
+        }
+        flat[fl++] = *c;
+    }
+    if (!done || !sawBrace) return false;
+    flat[fl] = '\0';
+    /* each top-level branch: its statements kept, its last value set */
+    char res[1400];
+    size_t rl = 0;
+    bool anyStmt = false;
+    depth = 0;
+    for (size_t i = 0; i < fl; i++) {
+        char ch = flat[i];
+        if (ch == '"') {
+            size_t j = i + 1;
+            while (j < fl && flat[j] != '"') j += flat[j] == '\\' ? 2 : 1;
+            if (rl + (j - i) + 2 >= sizeof(res)) return false;
+            memcpy(res + rl, flat + i, j - i + 1);
+            rl += j - i + 1;
+            i = j;
+            continue;
+        }
+        if (ch == '{' && depth == 0) {
+            /* the branch's body: from here to its matching `}` */
+            size_t j = i + 1, lastSemi = 0;
+            int d = 0;
+            bool semi = false;
+            for (; j < fl; j++) {
+                if (flat[j] == '"') {
+                    j++;
+                    while (j < fl && flat[j] != '"') j += flat[j] == '\\' ? 2 : 1;
+                    continue;
+                }
+                if (flat[j] == '{' || flat[j] == '(' || flat[j] == '[') d++;
+                else if (flat[j] == ')' || flat[j] == ']') d--;
+                else if (flat[j] == '}') {
+                    if (d == 0) break;
+                    d--;
+                } else if (flat[j] == ';' && d == 0) { lastSemi = j; semi = true; }
+            }
+            if (j >= fl) return false;
+            size_t vs = semi ? lastSemi + 1 : i + 1, ve = j;
+            while (vs < ve && flat[vs] == ' ') vs++;
+            while (ve > vs && flat[ve - 1] == ' ') ve--;
+            if (ve == vs) return false; /* a branch with no value */
+            if (semi) anyStmt = true;
+            size_t ss = i + 1;
+            while (ss < lastSemi && flat[ss] == ' ') ss++;
+            int w = semi ? snprintf(res + rl, sizeof(res) - rl, "{ %.*s %s%.*s; }", (int)(lastSemi + 1 - ss),
+                                    flat + ss, target, (int)(ve - vs), flat + vs)
+                         : snprintf(res + rl, sizeof(res) - rl, "{ %s%.*s; }", target, (int)(ve - vs), flat + vs);
+            if (w < 0 || (size_t)w >= sizeof(res) - rl) return false;
+            rl += (size_t)w;
+            i = j;
+            continue;
+        }
+        if (rl + 2 >= sizeof(res)) return false;
+        res[rl++] = ch;
+    }
+    res[rl] = '\0';
+    if (!anyStmt) return false;
+    if (strlen(head) + rl < 330)
+        snprintf(out, n, "a branch of an if-expression is one value, with no statements in it: set the value in "
+                 "an `if` statement instead, `%s%s`.", head, res);
+    else
+        snprintf(out, n, "a branch of an if-expression is one value, with no statements in it: %s%sthen use an "
+                 "`if` statement whose branches end `%s<the value>;`.", head[0] ? "declare `" : "",
+                 head[0] ? head : "", target);
+    return true;
+}
+
 /* if c { a } else { b }  used in VALUE position  ->  AST_TERNARY, exactly the
  * shape rea's parseConditional builds for `((c) ? (a) : (b))` (the text the
  * rewriter's rewriteInlineIfExpression emits). token = TOKEN_IF "?",
@@ -6267,9 +6424,11 @@ static AST *parseIfExpr(AetherParser *p) {
     if (p->current.type == REA_TOKEN_RIGHT_BRACE) {
         aetherAdvance(p);
     } else if (!p->hadError) {
+        char bhint[600];
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected '}' to close if-expression branch.",
-                "each branch is one value: `if c { a } else { b }`.");
+                aetherIfExprStmtHint(p, p->current.line, bhint, sizeof(bhint)) ? bhint
+                    : "each branch is one value: `if c { a } else { b }`.");
         p->hadError = true;
         freeAST(cond);
         if (thenExpr) freeAST(thenExpr);
@@ -6311,8 +6470,10 @@ static AST *parseIfExpr(AetherParser *p) {
         if (p->current.type == REA_TOKEN_RIGHT_BRACE) {
             aetherAdvance(p);
         } else if (!p->hadError) {
+            char bhint[600];
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                    "expected '}' to close if-expression branch.", NULL);
+                    "expected '}' to close if-expression branch.",
+                    aetherIfExprStmtHint(p, p->current.line, bhint, sizeof(bhint)) ? bhint : NULL);
             p->hadError = true;
             freeAST(cond); freeAST(thenExpr);
             if (elseExpr) freeAST(elseExpr);
@@ -17214,6 +17375,133 @@ static bool aetherStreamWriteHint(AetherParser *p, const char *ls, char *hint, s
     return false;
 }
 
+/* The line `fn main() -> Void {` belongs above, when the parser stopped at a
+ * top-level `}` that ends the file, the file has no `fn main`, and statements
+ * stand outside any declaration: the first of them, else 0. */
+static int aetherMainHeaderLost(const AetherParser *p) {
+    const char *src = p->lexer.source;
+    if (!src || !p->current.start) return 0;
+    for (const char *c = p->current.start + 1; *c; c++)
+        if (!isspace((unsigned char)*c)) return 0;
+    for (const char *c = strstr(src, "fn main"); c; c = strstr(c + 1, "fn main"))
+        if ((c == src || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
+            !(isalnum((unsigned char)c[7]) || c[7] == '_'))
+            return 0;
+    int depth = 0, line = 1, first = 0;
+    bool lineStart = true;
+    for (const char *c = src; *c && c < p->current.start; c++) {
+        if (*c == '\n') { line++; lineStart = true; continue; }
+        if (lineStart && (*c == ' ' || *c == '\t' || *c == '\r')) continue;
+        if (lineStart) {
+            lineStart = false;
+            static const char *const decl[] = {"fn ", "type ", "mod ", "export ", "use ", "const ", "@", "//", "}"};
+            bool isDecl = false;
+            for (size_t i = 0; i < sizeof(decl) / sizeof(decl[0]); i++)
+                if (strncmp(c, decl[i], strlen(decl[i])) == 0) isDecl = true;
+            if (depth == 0 && !isDecl && !first) first = line;
+        }
+        if (c[0] == '/' && c[1] == '/') { while (c[1] && c[1] != '\n') c++; continue; }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            if (*c == '\n') { line++; lineStart = true; }
+            continue;
+        }
+        if (*c == '{') depth++;
+        else if (*c == '}' && depth > 0) depth--;
+    }
+    return depth == 0 ? first : 0;
+}
+
+/* FIELD-003 with the field's own line: `bands: Map[Text, Int] = {};` and
+ * `cols: Int[] = [0; 0];` lose the default (a field without one starts empty),
+ * `pos: Point = new Point();` gives its value where the record is made, `new
+ * Stats { pos: new Point() }` (ten real failures of the benchmark, 2026-12-08,
+ * whose generic hint named `MAX`). */
+static bool aetherFieldDefaultHint(AetherParser *p, int line, const char *typeName, char *out, size_t n) {
+    /* the text as written: the lexer's has `toon_null_value()` as `YyjsonIsNull()` */
+    const char *orig = aetherGetLastSource() ? aetherGetLastSource() : p->lexer.source;
+    const char *ls = orig ? aetherSourceLine(orig, line) : NULL;
+    if (!ls || !typeName) return false;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *n0 = ls, *c = ls;
+    while (isalnum((unsigned char)*c) || *c == '_') c++;
+    const char *n1 = c;
+    if (n1 == n0 || n1 - n0 > 40) return false;
+    while (*c == ' ') c++;
+    if (*c != ':') return false;
+    c++;
+    while (*c == ' ') c++;
+    const char *t0 = c;
+    while (*c && *c != '=' && *c != '\n' && *c != ';') c++;
+    if (*c != '=') return false;
+    const char *t1 = c;
+    while (t1 > t0 && t1[-1] == ' ') t1--;
+    if (t1 == t0 || t1 - t0 > 60) return false;
+    c++;
+    while (*c == ' ') c++;
+    const char *v0 = c, *v1 = NULL;
+    int depth = 0;
+    for (; *c && *c != '\n'; c++) {
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+            if (*c != '"') return false;
+        } else if (*c == '(' || *c == '[' || *c == '{') depth++;
+        else if (*c == ')' || *c == ']' || *c == '}') depth--;
+        else if (depth == 0 && (*c == ';' || *c == ',' || (c[0] == '/' && c[1] == '/'))) break;
+    }
+    v1 = c;
+    while (v1 > v0 && (v1[-1] == ' ' || v1[-1] == '\t' || v1[-1] == '\r')) v1--;
+    if (v1 == v0 || v1 - v0 > 120) return false;
+    /* `{}` and `[v; 0]`: what a field without a default starts as */
+    bool empty = false;
+    {
+        char compact[128];
+        size_t k = 0;
+        for (const char *q = v0; q < v1 && k + 1 < sizeof(compact); q++)
+            if (*q != ' ') compact[k++] = *q;
+        compact[k] = '\0';
+        size_t cl = strlen(compact);
+        empty = strcmp(compact, "{}") == 0 ||
+                (cl > 4 && compact[0] == '[' && strcmp(compact + cl - 3, ";0]") == 0);
+    }
+    bool named = true;
+    for (const char *q = v0; q < v1; q++)
+        if (!(isalnum((unsigned char)*q) || *q == '_')) named = false;
+    if (named && isdigit((unsigned char)*v0)) named = false;
+    if (empty)
+        snprintf(out, n, "drop the default, `%.*s: %.*s;`: a field without one starts empty.", (int)(n1 - n0), n0,
+                 (int)(t1 - t0), t0);
+    else
+        snprintf(out, n, "%sdrop the default, `%.*s: %.*s;`, and give the value where the record is made: "
+                 "`new %s { %.*s: %.*s }`.", named ? "A named const is NOT accepted either: " : "",
+                 (int)(n1 - n0), n0, (int)(t1 - t0), t0, typeName, (int)(n1 - n0), n0, (int)(v1 - v0), v0);
+    return true;
+}
+
+/* A line that is one name and nothing else (a `;` at most). */
+static bool aetherLoneNameLine(const char *ls) {
+    while (*ls == ' ' || *ls == '\t') ls++;
+    if (!(isalpha((unsigned char)*ls) || *ls == '_')) return false;
+    while (isalnum((unsigned char)*ls) || *ls == '_') ls++;
+    if (*ls == ';') ls++;
+    while (*ls == ' ' || *ls == '\t' || *ls == '\r') ls++;
+    return *ls == '\n' || *ls == '\0';
+}
+
+/* Whether the source has a non-blank line other than `line`. */
+static bool aetherSourceHasOtherLines(const char *src, int line) {
+    int l = 1;
+    for (const char *c = src; c && *c; l++) {
+        const char *e = strchr(c, '\n');
+        if (l != line)
+            for (const char *q = c; q < (e ? e : c + strlen(c)); q++)
+                if (!isspace((unsigned char)*q)) return true;
+        c = e ? e + 1 : NULL;
+    }
+    return false;
+}
+
 /* D39 (a): a value computed and thrown away. */
 static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line) {
     if (aetherExperiment()->tail != AETHER_TAIL_REJECT || p->forwardScan || p->hadError ||
@@ -17255,7 +17543,18 @@ static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line
                                          "go on to the loop's next turn with `continue;`.");
         else if (ls && aetherShovelHint(ls, chint, sizeof(chint)))
             reportAetherAstErrorWithCode(line, "SYN-001", "`<<` does not append in Aether.", chint);
-        else
+        else if (expr->type == AST_VARIABLE && p->functionDepth == 0 && ls && aetherLoneNameLine(ls)) {
+            /* `program_text` or `mod_heap_sort_placeholder` above the program:
+             * nine real failures, whose walk pasted the template `x = ...;`
+             * (2026-12-08) */
+            if (aetherSourceHasOtherLines(p->lexer.source, line))
+                reportAetherAstErrorWithCode(line, "SYN-001", "a lone name outside any function does nothing.",
+                                             "delete the line: the source holds only the program.");
+            else
+                reportAetherAstErrorWithCode(line, "SYN-001", "this file holds a lone name, not a program.",
+                                             "write the whole program in its place: its declarations and "
+                                             "`fn main() -> Void`, whose body does the work.");
+        } else
             reportAetherAstErrorWithCode(line, "SYN-001", "this expression has no effect.",
                 "assign it (`x = ...;`), print it inside fx, or delete it.");
     }
@@ -17825,7 +18124,24 @@ static AST *parseStatementInner(AetherParser *p) {
                     char tupleHint[600];
                     const char *hint = "destructure into fresh names, `let (a2, b2) = f();`, then assign "
                                        "`a = a2;`";
-                    if (names <= 4 && rEnd > r && rEnd - r < 300) {
+                    /* none of the names declared yet: `let (value, valid) = ...;`
+                     * where they are taken; the hint said to assign each into a
+                     * name that did not exist (the benchmark's archived first
+                     * attempts, walked 2026-12-08) */
+                    bool noneDeclared = p->bindings != NULL && names > 0 && names <= 4;
+                    for (int i = 0; noneDeclared && i < names; i++)
+                        if (bindingTableGet(p->bindings, nameAt[i], (size_t)nameLen[i])) noneDeclared = false;
+                    if (noneDeclared && names <= 4 && rEnd > r && rEnd - r < 300) {
+                        size_t u = 0;
+                        u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u,
+                                              "a pair is taken apart where its names are declared: `let (");
+                        for (int i = 0; i < names; i++)
+                            u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u, "%s%.*s", i ? ", " : "",
+                                                  nameLen[i], nameAt[i]);
+                        if (u < sizeof(tupleHint))
+                            snprintf(tupleHint + u, sizeof(tupleHint) - u, ") = %.*s;`", (int)(rEnd - r), r);
+                        hint = tupleHint;
+                    } else if (names <= 4 && rEnd > r && rEnd - r < 300) {
                         size_t u = 0;
                         u += (size_t)snprintf(tupleHint + u, sizeof(tupleHint) - u,
                                               "destructure into new names and assign each: `let (");
@@ -24243,9 +24559,11 @@ static AST *parseTypeDecl(AetherParser *p) {
                         p->hadError = true;
                         break;
                     }
+                    char fdHint[480];
                     if (!aetherFieldDefaultIsConstant(defExpr)) {
                         reportAetherAstError(aetherSemanticGetSourcePath(), eqLine, "field-default",
                                 "a field default must be a literal; this one is not.",
+                                aetherFieldDefaultHint(p, eqLine, classNameTok->value, fdHint, sizeof(fdHint)) ? fdHint :
                                 /* The old wording said \"set computed values at construction\" and
                                  * offered \"a constant expression\" as the remedy. Both mislead: the
                                  * check rejects a named const (`= MAX_SCORE`) and any arithmetic over
@@ -25842,6 +26160,11 @@ static AST *parseAetherAstFile(const char *rawSource) {
             aetherDiagf("hint: %s\n", jlBrace);
         } else if (hsLine) {
             aetherDiagf("hint: %s\n", hsLine);
+        } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && aetherMainHeaderLost(&p) > 0) {
+            /* `main`'s body with its first line lost, its `ret;` and `}` kept
+             * (seven real failures of the benchmark, 2026-12-08) */
+            aetherDiagf("hint: this `}` closes `fn main`, whose first line is missing: add `fn main() -> Void {` "
+                        "as the line above line %d.\n", aetherMainHeaderLost(&p));
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && strayClose > 0) {
             aetherDiagf("hint: the last declaration above it opens at line %d and closes at line %d: leave "
                         "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);

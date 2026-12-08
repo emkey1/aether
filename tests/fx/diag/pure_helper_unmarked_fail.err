@@ -1,0 +1,1 @@
+hint: a `@pure` function calls only `@pure` ones: add `@pure` as the line above line 3, `fn safe`. If `safe` has effects, delete line 7, the `@pure` of `fn solve`, instead.

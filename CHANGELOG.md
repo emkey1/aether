@@ -15,6 +15,38 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-4
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a fourth batch, over the same walk, which no longer pastes a hint's template (`x =
+...;`, `if c { a } else { b }`) as if it were code.
+
+- **A line the reply left out or added.** A lone name above the program (`program_text`,
+  `mod_heap_sort_placeholder`) was told "assign it (`x = ...;`)"; it is now told to delete the line, or, when it is
+  all the file holds, that it is not a program (`lone_name_top_fail`, `lone_name_file_fail`). `main`'s body whose
+  `fn main() -> Void {` was lost, its closing `}` reported as closing nothing, is told the line to put it above
+  (`main_header_lost_fail`).
+- **Statements in an if-expression.** `let val: Int = if c { let dbl: Int = d * 2; ... } else { d };` was told
+  "each branch is one value: `if c { a } else { b }`", or nothing at all in an `else`. It is now told the `if`
+  statement that sets the value, built from its own branches, `let val: Int; if c { let dbl: Int = d * 2; val = ...;
+  } else { val = d; }`, and `ret if ...` returns from each branch (`ifexpr_branch_let_fail`,
+  `ifexpr_ret_branch_fail`).
+- **Effects.** `let doc: ToonDoc = toon_parse_file(p); // a note` lost the declare-then-`fx` hint to its trailing
+  comment, and `loop line in read_all_stdin() {` got the generic one; the second is now told to split the lines out
+  in an `fx` block, under a name the program does not use yet (`fx_let_trailing_comment_fail`,
+  `stdin_loop_header_fail`). `(value, valid) = try_parse_int(field);` with neither name declared is told the `let`
+  that declares them (`tuple_undeclared_fail`).
+- **`@pure` and field defaults with their lines.** A `@pure` function calling an unmarked helper was told "remove
+  @pure from 'solve'": it is now told the line to add `@pure` above, or, when the helper has an `fx` block, the
+  line of the caller's `@pure` to delete; `@pure fn main()` printing is told its `@pure` line, where it had no hint
+  (`pure_helper_unmarked_fail`, `pure_helper_fx_fail`, `pure_main_fx_fail`; the manual's example follows). A field
+  default that is not a literal is told its own line without it: `bands: Map[Text, Int];` starts empty, and `pos:
+  Point = new Point();` gives its value where the record is made, `new Node { pos: new Point() }`
+  (`field_default_empty_map_fail`, `field_default_new_fail`).
+
+Following each hint as written, 242 of the 542 walked programs now compile, against 202 on `2026-12-08-3`.
+
 ## 2026-12-08-3
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

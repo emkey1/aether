@@ -1,0 +1,8 @@
+// Record field defaults that are not literals (ten real failures of the
+// benchmark, 2026-12-08): an empty map loses its default.
+type Stats {
+    bands: Map[Text, Int] = {};
+}
+fn main() -> Void {
+    let s: Stats = new Stats {};
+}

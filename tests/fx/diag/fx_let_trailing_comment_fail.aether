@@ -1,0 +1,9 @@
+// A trailing note after `let doc: ToonDoc = toon_parse_file(p);` lost the
+// declare-then-fx hint (a real failure of the benchmark, 2026-12-08).
+fn main() -> Void {
+    fx {
+        let doc: ToonDoc = toon_parse_file("fleet.json"); // re-parse (pure)
+    }
+    let doc: ToonDoc = toon_parse_file("fleet.json"); // re-parse (pure)
+    let root: ToonNode = toon_root(doc);
+}

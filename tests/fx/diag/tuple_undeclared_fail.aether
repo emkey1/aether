@@ -1,0 +1,7 @@
+// `(value, valid) = try_parse_int(field);` with neither name declared (real
+// failures of the benchmark, 2026-12-08): the pair is taken apart in a `let`.
+fn main() -> Void {
+    let field: Text = "12";
+    (value, valid) = try_parse_int(field);
+    fx { println(value, valid); }
+}

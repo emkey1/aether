@@ -1,0 +1,15 @@
+// A @pure function calling a helper that prints (the manual's example, and
+// real failures of the benchmark, 2026-12-08): the @pure comes off.
+fn logLine(msg: Text) -> Void {
+    fx { println(msg); }
+}
+
+@pure
+fn twice(n: Int) -> Int {
+    logLine("doubling");
+    ret n * 2;
+}
+
+fn main() -> Void {
+    fx { println(twice(4)); }
+}

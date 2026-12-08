@@ -1,0 +1,1 @@
+hint: a `@pure` function has no effects: delete line 3, its `@pure`.

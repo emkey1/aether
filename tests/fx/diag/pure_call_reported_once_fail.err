@@ -1,2 +1,2 @@
 =1 cannot call non-pure function 'helper'
-hint: remove @pure from 'pureNested', or make the call where effects are allowed.
+hint: a `@pure` function calls only `@pure` ones: add `@pure` as the line above line 3, `fn helper`.
