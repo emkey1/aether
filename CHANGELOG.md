@@ -15,6 +15,16 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-22
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A record's `end;` left behind.** Told "lines 1 to 6 are `type TItem { ... }`", the model replaced lines 1 to 5
+  and kept the `end;` (round 1079), which drew only "a block ends with `}`". A top-level `end` just below a
+  one-line Aether `type` is now told to go: "in Aether, line 2 goes: the record above it is Aether's `type` now,
+  which its `}` closes, so this `end` has nothing to close."
+
 ## 2026-12-08-21
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

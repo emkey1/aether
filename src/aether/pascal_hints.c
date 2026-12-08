@@ -393,7 +393,7 @@ static bool pasMarks(const char *a, const char *b) {
 #define P_MAXA 48
 #define P_MAXN 48
 
-enum { U_SKIP, U_TYPE, U_CONST, U_VAR, U_FHEAD, U_MAIN, U_STMT, U_END, U_REPEAT, U_UNTIL, U_AE, U_AEHEAD, U_AETOP };
+enum { U_SKIP, U_TYPE, U_CONST, U_VAR, U_FHEAD, U_MAIN, U_STMT, U_END, U_REPEAT, U_UNTIL, U_AE, U_AEHEAD, U_AETOP, U_STRAY };
 
 typedef struct {
     int from, to, kind, scope;
@@ -912,6 +912,19 @@ static bool scanProgram(PProg *pg) {
         lineCode(l, &a, &b);
         if (ng == 0) {
             scope = -1;
+            /* a record told as Aether's `type T { ... }` above the `end;` that
+             * closed Pascal's: the braces close it now */
+            if (k == K_END && pg->nu > 0 && !kwAt(a, b, "else")) {
+                PUnit *pu = &pg->u[pg->nu - 1];
+                const char *pa, *pb;
+                if (pu->kind == U_AETOP && pu->from == pu->to && lineCode(pu->from, &pa, &pb) &&
+                    startsWord(pa, pb, "type") && pb > pa && pb[-1] == '}') {
+                    addUnit(pg, l, l, U_STRAY, -1);
+                    mode = M_TOP;
+                    l++;
+                    continue;
+                }
+            }
             if (k == K_PROGRAM || k == K_USES) {
                 addUnit(pg, l, l, U_SKIP, -1);
                 mode = M_TOP;
@@ -2282,6 +2295,8 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
     switch (u->kind) {
     case U_SKIP:
         return false;
+    case U_STRAY:
+        return true;
     case U_TYPE:
         return xRecordUnit(w, u, o);
     case U_CONST:
@@ -2751,7 +2766,11 @@ static const char *pasHint(int line) {
     if (!walk(w, ui, &tb) || !tb.ok) goto done;
     PBuf o;
     binit(&o, g_pasHint, sizeof(g_pasHint));
-    if (!told[0]) {
+    if (!told[0] && u->kind == U_STRAY) {
+        bfmt(&o, "in Aether, line %d goes: the record above it is Aether's `type` now, which its `}` closes, so "
+                 "this `end` has nothing to close.",
+             u->from);
+    } else if (!told[0]) {
         if (u->kind != U_VAR) goto done;
         if (u->from == u->to)
             bfmt(&o, "in Aether, line %d goes: each of its names is declared with `let` where the program first "
