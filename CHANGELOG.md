@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-20
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **Pascal's `uses SysUtils;`** was "missing operator or `=` between `uses` and `SysUtils`?", with a hint on two
+  expressions that the model took at its word (`uses; SysUtils;`, then "this expression has no effect."); both
+  forms are now "Aether has no `uses`.", told to delete the line.
+- **A Pascal record**, `TItem = record` under `type`, is no longer taken for Lua ("this is Lua: in Aether the line
+  is `TItem = record;`"): Lua's line hints leave a program with Pascal's `begin`, `end.`, `uses`, `program` or
+  `:=`.
+
 ## 2026-12-08-19
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the

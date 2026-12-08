@@ -1,0 +1,80 @@
+
+uses SysUtils;
+
+type
+  TItem = record
+    name: string;
+    qty: integer;
+    low: boolean;
+  end;
+
+const
+  moves: array[1..12] of string = ('bolt,5', 'nut,10', 'bolt,-7', 'washer,3', 'nut,x', 'screw',
+    'nut,-4', 'bolt,6', 'washer,-1', 'gear,4,2', 'screw,6', '');
+
+var
+  items: array[1..20] of TItem;
+  n, i, j, p, q, code, skipped, best: integer;
+  s, name, qs: string;
+  tmp: TItem;
+  any: boolean;
+
+function FindItem(const name: string): integer;
+var k: integer;
+begin
+  Result := 0;
+  for k := 1 to n do
+    if items[k].name = name then
+    begin
+      Result := k;
+      Exit;
+    end;
+end;
+
+begin
+  n := 0;
+  skipped := 0;
+  for i := 1 to High(moves) do
+  begin
+    s := moves[i];
+    p := Pos(',', s);
+    if p = 0 then begin Inc(skipped); continue; end;
+    name := Copy(s, 1, p - 1);
+    qs := Copy(s, p + 1, Length(s));
+    if Pos(',', qs) > 0 then begin Inc(skipped); continue; end;
+    Val(qs, q, code);
+    if code <> 0 then begin Inc(skipped); continue; end;
+    j := FindItem(name);
+    if j = 0 then
+    begin
+      Inc(n);
+      items[n].name := name;
+      items[n].qty := 0;
+      items[n].low := false;
+      j := n;
+    end;
+    items[j].qty := items[j].qty + q;
+    if items[j].qty < 0 then items[j].low := true;
+  end;
+  for i := 1 to n - 1 do
+    for j := 1 to n - i do
+      if items[j].name > items[j + 1].name then
+      begin
+        tmp := items[j];
+        items[j] := items[j + 1];
+        items[j + 1] := tmp;
+      end;
+  for i := 1 to n do
+    writeln(items[i].name, ': ', items[i].qty);
+  write('below zero:');
+  any := false;
+  for i := 1 to n do
+    if items[i].low then begin write(' ', items[i].name); any := true; end;
+  if not any then write(' none');
+  writeln;
+  best := 1;
+  for i := 2 to n do
+    if items[i].qty > items[best].qty then best := i;
+  writeln('largest: ', items[best].name, ' ', items[best].qty);
+  writeln('skipped ', skipped);
+end.

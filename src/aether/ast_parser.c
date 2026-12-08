@@ -16951,6 +16951,22 @@ static bool aetherReportProseLine(AetherParser *p) {
             return true;
         }
     }
+    /* `uses SysUtils, Math;`: Pascal's units (a walk ahead of a model
+     * tester's Pascal series, round 1074): "missing operator or `=` between
+     * `uses` and `SysUtils`?" until now. */
+    if (!strncmp(ls, "uses ", 5) && le[-1] == ';') {
+        const char *q = ls + 5;
+        bool names = true;
+        for (; q < le - 1; q++)
+            if (!(isalnum((unsigned char)*q) || *q == '_' || *q == ',' || *q == ' ' || *q == '.')) names = false;
+        if (names) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no `uses`.",
+                                         "delete the line: the builtins need no import, and a module of the "
+                                         "program's own is `use name;`.");
+            p->hadError = true;
+            return true;
+        }
+    }
     /* The line without its texts and backticked parts. */
     char flat[640];
     size_t fl = 0;
@@ -18650,6 +18666,16 @@ static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line
                                          "go on to the loop's next turn with `continue;`.");
         else if (ls && aetherShovelHint(ls, chint, sizeof(chint)))
             reportAetherAstErrorWithCode(line, "SYN-001", "`<<` does not append in Aether.", chint);
+        /* `uses; SysUtils;`: the old hint on `uses SysUtils;`, "a `;` if they
+         * are separate statements", taken at its word (a model tester's round
+         * 1076) */
+        else if (expr->type == AST_VARIABLE && expr->token && expr->token->value &&
+                 strcmp(expr->token->value, "uses") == 0 && p->functionDepth == 0 && ls &&
+                 !strncmp(ls + strspn(ls, " \t"), "uses", 4) &&
+                 (ls[strspn(ls, " \t") + 4] == ';' || ls[strspn(ls, " \t") + 4] == ' '))
+            reportAetherAstErrorWithCode(line, "SYN-001", "Aether has no `uses`.",
+                                         "delete the line: the builtins need no import, and a module of the "
+                                         "program's own is `use name;`.");
         else if (expr->type == AST_VARIABLE && p->functionDepth == 0 && ls && aetherLoneNameLine(ls)) {
             /* `program_text` or `mod_heap_sort_placeholder` above the program:
              * nine real failures, whose walk pasted the template `x = ...;`
