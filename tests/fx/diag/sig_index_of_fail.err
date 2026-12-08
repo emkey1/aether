@@ -1,0 +1,2 @@
+:4: [SYN-001]
+line 4 holds `index_of`'s signature, as the builtin list writes it, not a statement: delete the line, or call `index_of` there with values of your own for `xs` and `v` and keep the `Int` it gives back.

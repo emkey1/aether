@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let lines: Text[] = [];
+    fx {
+        read_lines(path: Text) -> Text[]
+    }
+    fx { println(length(lines)); }
+}

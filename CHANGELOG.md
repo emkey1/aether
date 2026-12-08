@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-8
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, an eighth batch, over the same walk.
+
+- **A value as a body's last line**, `real(self.qty)` before the `}`, was told to add a final `ret` above the `}`,
+  or `ret <expr>;`; it is now told its line with `ret`, `ret real(self.qty);` (`tail_call_ret_fail`,
+  `tail_expr_ret_fail`). A last line that assigns is not told so (`tail_assign_not_value_fail`).
+- **A builtin's signature pasted as a line**, `index_of(xs: T[], v: T) -> Int` as the builtin list writes it, was
+  told "no named values in a call"; it is now told what the line is, to delete it or call the builtin with values of
+  the program's own for its parameters (`sig_index_of_fail`, `sig_read_lines_fail`).
+- **A `loop` written as an argument**, `println("items:", loop item in chosen { print(" ", item); });`, is told its
+  line as `print("items:"); loop item in chosen { print(" ", item); } println("");` (`loop_arg_fail`,
+  `loop_arg_nl_fail`).
+
+Following each hint as written, 313 of the 542 walked programs now compile, against 300 on `2026-12-08-7`.
+
 ## 2026-12-08-7
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -1,0 +1,5 @@
+fn bump(n: Int) -> Int {
+    let m: Int = n;
+    m = m + 1
+}
+fx { println(bump(2)); }

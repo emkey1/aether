@@ -1,0 +1,3 @@
+:4: [SYN-001]
+line 4 is `print("sorted:"); loop v in xs { print(v, " "); } println("");`.
+!println(""); println("")

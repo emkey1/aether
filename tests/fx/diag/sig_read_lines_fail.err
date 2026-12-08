@@ -1,0 +1,2 @@
+:4: [SYN-001]
+line 4 holds `read_lines`'s signature, as the builtin list writes it, not a statement: delete the line, or call `read_lines` there with values of your own for `path` and keep the `Text[]` it gives back.

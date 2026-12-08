@@ -1,0 +1,5 @@
+fn half(n: Int) -> Real {
+    let x: Real = real(n);
+    x / 2.0
+}
+fx { println(half(3)); }

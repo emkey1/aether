@@ -9873,6 +9873,30 @@ On the same build. Line 4 became the hint's `let prods: Total[] = [];`, word for
 
 On the same build. Line 5 became the hint's `let nprods: Int = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `struct Total *find(struct Total *a, int *n, const char *name) {`, told whole, "lines 7 to 13 are `fn find(a: Total[], name: Text) -> Int { loop i in 0..length(a) { if a[i].name == name { ret i; } } ret -1; }`". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
 
+## The same tester's nine hundred and fifty-ninth round — 2026-12-08
+
+On the same build. Lines 7 to 13 became the hint's one line, `fn find(a: Total[], name: Text) -> Int { loop i in 0..length(a) { if a[i].name == name { ret i; } } ret -1; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `int cmp(const void *x, const void *y) {`, with the hint "this is C: Aether sorts an array of records by a field, `sorted_by(xs, "name")`, or the largest first, `sorted_by_desc(xs, "sum")`, so leave out lines 9 to 13, line 37's `qsort` is `totals = sorted_by_desc(sorted_by(totals, "name"), "sum");`, line 41's `qsort` is `prods = sorted_by_desc(sorted_by(pr".
+
+## The same tester's nine hundred and sixtieth round — 2026-12-08
+
+On the dev build 2026-12-08-7 (99e9541), switched in before this round. Lines 9 to 13 were left out; line 37's `qsort` became `totals = sorted_by_desc(sorted_by(totals, "name"), "sum");`, line 41's `qsort` became `prods = sorted_by_desc(sorted_by(prods, "name"), "sum");`, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `int main(void) {`, with the hint "this is C: Aether runs a program's lines from the top, so leave out line 10, with its `return 0;` on line 39 and its `}` on line 40.".
+
+## The same tester's nine hundred and sixty-first round — 2026-12-08
+
+On the same build. Line 10 was left out, with its `return 0;` on line 39 and its `}` on line 40, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `const char *sales[] = {"north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25",`, told whole, "lines 10 to 13 are `let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25", "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90", "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc", "south,apple,7,1.25", "", "west,pear,6,0.90"];`".
+
+## The same tester's nine hundred and sixty-second round — 2026-12-08
+
+On the same build. Lines 10 to 13 became the hint's one line, `let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25", "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90", "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc", "south,apple,7,1.25", "", "west,pear,6,0.90"];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `int n = sizeof(sales) / sizeof(sales[0]);`, told `let n: Int = length(sales);`.
+
+## The same tester's nine hundred and sixty-third round — 2026-12-08
+
+On the same build. Line 11 became the hint's `let n: Int = length(sales);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `int skipped = 0;`, told `let skipped: Int = 0;`.
+
+## The same tester's nine hundred and sixty-fourth round — 2026-12-08
+
+On the same build. Line 12 became the hint's `let skipped: Int = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `for (int i = 0; i < n; i++) {`, told `loop i in 0..n {`. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

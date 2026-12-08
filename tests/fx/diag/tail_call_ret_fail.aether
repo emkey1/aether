@@ -1,0 +1,9 @@
+type Item {
+    qty: Int = 0;
+
+    fn half(self) -> Real {
+        real(self.qty)
+    }
+}
+let it: Item = new Item { qty: 3 };
+fx { println(it.half()); }

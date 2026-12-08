@@ -1,0 +1,2 @@
+:5: [SYN-001]
+a `loop` is a statement and gives no value, so it is not an argument: line 5 is `print("items:"); loop item in chosen { print(" ", item); } println("");`.

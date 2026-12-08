@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let xs: Int[] = [10, 20];
+    fx {
+        println("sorted:", loop v in xs { print(v, " "); } println(""));
+    }
+}

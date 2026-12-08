@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let chosen: Int[] = [1, 3, 4];
+    fx {
+        println("best=", 9);
+        println("items:", loop item in chosen { print(" ", item); });
+        println("weight=", 7);
+    }
+}

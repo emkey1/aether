@@ -4033,8 +4033,88 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
     return true;
 }
 
+/* `read_lines(path: Text) -> Text[]` on a line of its own: a builtin's
+ * signature as the builtin list writes it, pasted where a call goes (the
+ * benchmark's own failures, a seventh batch, 2026-12-08; it was told "no
+ * named values in a call"). */
+static bool aetherSignatureLineHint(const char *colonAt, const char *src, char *buf, size_t n) {
+    const char *ls = colonAt, *le = colonAt;
+    while (ls > src && ls[-1] != '\n') ls--;
+    while (*le && *le != '\n') le++;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r' || le[-1] == ';')) le--;
+    const char *c = ls, *name = c;
+    while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    size_t nl = (size_t)(c - name);
+    if (!nl || nl > 40 || c >= le || *c != '(') return false;
+    c++;
+    char args[160] = "";
+    const char *pnames[8];
+    size_t plens[8], al = 0;
+    int np = 0;
+    while (c < le && *c != ')') {
+        while (c < le && *c == ' ') c++;
+        const char *pn = c;
+        while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        size_t pl = (size_t)(c - pn);
+        while (c < le && *c == ' ') c++;
+        if (!pl || c >= le || *c != ':') return false;
+        c++;
+        /* the type, to the `,` or `)` at depth 0 */
+        int d = 0;
+        const char *ts = c;
+        while (c < le && (d > 0 || (*c != ',' && *c != ')'))) {
+            if (*c == '[' || *c == '(') d++;
+            else if (*c == ']' || *c == ')') d--;
+            else if (!(isalnum((unsigned char)*c) || *c == '_' || *c == ' ')) return false;
+            c++;
+        }
+        if (c == ts || al + pl + 8 >= sizeof(args) || np >= 8) return false;
+        pnames[np] = pn;
+        plens[np] = pl;
+        al += pl + 8;
+        np++;
+        if (c < le && *c == ',') c++;
+    }
+    if (c >= le || *c != ')') return false;
+    c++;
+    while (c < le && *c == ' ') c++;
+    if (le - c < 3 || c[0] != '-' || c[1] != '>') return false;
+    c += 2;
+    while (c < le && *c == ' ') c++;
+    const char *rt = c;
+    for (; c < le; c++)
+        if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '[' || *c == ']' || *c == ',' || *c == ' ' ||
+              *c == '(' || *c == ')'))
+            return false;
+    if (c == rt || le - rt > 40) return false;
+    int line = 1;
+    for (const char *q = src; q < ls; q++)
+        if (*q == '\n') line++;
+    /* the parameters by name, "`xs` and `v`": the call itself is left to the
+     * program, since a call written with the list's names was copied as it
+     * stood (`index_of(xs, v)`, then "identifier 'xs' not in scope"). */
+    al = 0;
+    for (int i = 0; i < np; i++)
+        al += (size_t)snprintf(args + al, sizeof(args) - al, "%s`%.*s`",
+                               i == 0 ? "" : i == np - 1 ? " and " : ", ", (int)plens[i], pnames[i]);
+    if (np == 0)
+        snprintf(buf, n, "line %d holds `%.*s`'s signature, as the builtin list writes it, not a statement: delete "
+                 "the line, or call it there as `%.*s()`.", line, (int)nl, name, (int)nl, name);
+    else if (le - rt == 4 && !strncmp(rt, "Void", 4))
+        snprintf(buf, n, "line %d holds `%.*s`'s signature, as the builtin list writes it, not a statement: delete "
+                 "the line, or call `%.*s` there with values of your own for %s.", line, (int)nl, name, (int)nl, name,
+                 args);
+    else
+        snprintf(buf, n, "line %d holds `%.*s`'s signature, as the builtin list writes it, not a statement: delete "
+                 "the line, or call `%.*s` there with values of your own for %s and keep the `%.*s` it gives back.",
+                 line, (int)nl, name, (int)nl, name, args, (int)(le - rt), rt);
+    return true;
+}
+
 static const char *aetherNamedValueHint(const char *record, const AST *lastArg, char *buf, size_t n,
                                         const char *colonAt, const char *src) {
+    if (!record && colonAt && src && aetherSignatureLineHint(colonAt, src, buf, n)) return buf;
     if (!record && colonAt && src && aetherSwiftLabeledCallHint(colonAt, src, buf, n)) return buf;
     if (!record) return "Aether has no named values in a call: give them in order, without names.";
     /* Swift's `StudentAvg(name: name, avg: avg)`: the whole record in its own
@@ -4427,6 +4507,75 @@ static const char *aetherInContainsHint(AetherParser *p, const char *inAt, int l
     return buf;
 }
 
+/* Skips a Text literal from its opening `"`; NULL when it does not end before `le`. */
+static const char *aetherSkipTextLit(const char *c, const char *le) {
+    for (c++; c < le; c++) {
+        if (*c == '\\' && c + 1 < le) c++;
+        else if (*c == '"') return c + 1;
+    }
+    return NULL;
+}
+
+/* `println("items:", loop item in chosen { print(" ", item); });`: a loop
+ * written as an argument, alone on its line (four of the benchmark's failing
+ * first attempts, all one model, 2026-12-08). The line becomes the print of
+ * what came before, the loop as written, and the line's end. */
+static bool aetherLoopArgHint(int line, char *buf, size_t n) {
+    const char *ls = aetherSourceLine(aetherGetLastSource(), line);
+    if (!ls) return false;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\r' || le[-1] == '\t')) le--;
+    bool newline = strncmp(ls, "println(", 8) == 0;
+    if (le - ls > 300 || (!newline && strncmp(ls, "print(", 6) != 0)) return false;
+    const char *args = ls + (newline ? 8 : 6), *comma = NULL;
+    int depth = 1;
+    for (const char *c = args; c < le && !comma; c++) {
+        if (*c == '"') {
+            if (!(c = aetherSkipTextLit(c, le))) return false;
+            c--;
+        } else if (*c == '(' || *c == '[') depth++;
+        else if (*c == ')' || *c == ']') {
+            if (--depth == 0) return false;
+        } else if (*c == ',' && depth == 1) {
+            const char *w = c + 1;
+            while (*w == ' ') w++;
+            if (strncmp(w, "loop ", 5) == 0) comma = c;
+        }
+    }
+    if (!comma) return false;
+    const char *lp = comma + 1;
+    while (*lp == ' ') lp++;
+    const char *c = lp, *close = NULL;
+    int braces = 0;
+    for (; c < le && !close; c++) {
+        if (*c == '"') {
+            if (!(c = aetherSkipTextLit(c, le))) return false;
+            c--;
+        } else if (*c == '{') braces++;
+        else if (*c == '}' && --braces == 0) close = c + 1;
+        else if (*c == ';' && braces == 0) return false;
+    }
+    if (!close) return false;
+    const char *rest = close;
+    while (*rest == ' ') rest++;
+    /* the line's own newline, written after the loop */
+    bool ownNewline = false;
+    if (strncmp(rest, "println(\"\")", 11) == 0) { rest += 11; ownNewline = true; }
+    else if (strncmp(rest, "println()", 9) == 0) { rest += 9; ownNewline = true; }
+    while (*rest == ' ') rest++;
+    if (le - rest != 2 || strncmp(rest, ");", 2) != 0) return false;
+    const char *pe = comma;
+    while (pe > args && pe[-1] == ' ') pe--;
+    snprintf(buf, n,
+             "a `loop` is a statement and gives no value, so it is not an argument: line %d is "
+             "`print(%.*s); %.*s%s`.",
+             line, (int)(pe - args), args, (int)(close - lp), lp,
+             newline || ownNewline ? " println(\"\");" : "");
+    return true;
+}
+
 static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -4460,6 +4609,8 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                              p->current.start && strncmp(p->current.start, "=>", 2) == 0
                                  ? "a map is written `{\"db\": 3}`, each key and its value joined by `:`; "
                                    "PHP's `array(\"db\" => 3)` and its `=>` are not Aether, and an empty map is `{}`."
+                             : aetherLoopArgHint(openLine, hint, sizeof(hint))
+                                 ? hint
                              : openSrc && strstr(openSrc, "\\(") && aetherSwiftTemplateHint(openSrc, hint, sizeof(hint))
                                  ? hint
                              : p->current.type == REA_TOKEN_COLON && !record && aetherStrideHint(p, hint, sizeof(hint))
@@ -17798,9 +17949,58 @@ static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line
         aetherCurrentIsStatementWord(p))
         return false;
     if (p->functionDepth > 0 && p->currentFunctionType != TYPE_VOID) {
+        /* the body's last line: that line with its `ret` (the benchmark's
+         * own failures, a seventh batch, 2026-12-08) */
+        static char retLine[420];
+        const char *rhint = "write `ret <expr>;` (a branch value: `ret if c { a } else { b };`).";
+        const char *ls = aetherSourceLine(p->lexer.source, line);
+        /* a comparison is a Bool: `ret` it only from a Bool function */
+        bool boolish = false;
+        if (expr->type == AST_BINARY_OP && expr->token && expr->token->value) {
+            static const char *bops[] = {"==", "!=", "<", "<=", ">", ">=", "&&", "||", "and", "or", NULL};
+            for (int i = 0; bops[i]; i++)
+                if (!strcmp(expr->token->value, bops[i])) boolish = true;
+        }
+        if (expr->type == AST_UNARY_OP && expr->token && expr->token->value &&
+            (!strcmp(expr->token->value, "!") || !strcmp(expr->token->value, "not")))
+            boolish = true;
+        if (boolish && p->currentFunctionType != TYPE_BOOLEAN) ls = NULL;
+        if (ls) {
+            const char *le = strchr(ls, '\n');
+            if (!le) le = ls + strlen(ls);
+            const char *a = ls, *b = le;
+            while (a < b && (*a == ' ' || *a == '\t')) a++;
+            while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+            if (b > a && b[-1] == ';') b--;
+            bool one = b > a && b - a < 300;
+            for (const char *q = a; one && q < b; q++) {
+                if (*q == '"') {
+                    for (q++; q < b && *q != '"'; q++)
+                        if (*q == '\\' && q + 1 < b) q++;
+                } else if (*q == ';' || *q == '{' || *q == '}') {
+                    one = false;
+                }
+            }
+            /* the next line with code closes the body */
+            const char *n = *le ? le + 1 : NULL;
+            while (n && *n) {
+                const char *ne = strchr(n, '\n');
+                const char *x = n;
+                while (*x == ' ' || *x == '\t' || *x == '\r') x++;
+                if (x < (ne ? ne : x + strlen(x)) && *x != '\n') {
+                    one = one && *x == '}';
+                    break;
+                }
+                n = ne ? ne + 1 : NULL;
+            }
+            if (one && n && *n) {
+                snprintf(retLine, sizeof(retLine),
+                         "Aether returns a value only with `ret`: line %d is `ret %.*s;`.", line, (int)(b - a), a);
+                rhint = retLine;
+            }
+        }
         reportAetherAstErrorWithCode(line, "FLOW-001",
-            "value computed and discarded; Aether has no implicit return.",
-            "write `ret <expr>;` (a branch value: `ret if c { a } else { b };`).");
+            "value computed and discarded; Aether has no implicit return.", rhint);
     } else {
         char cdetail[200], chint[320];
         const char *ls = aetherSourceLine(p->lexer.source, line);
@@ -22799,6 +22999,55 @@ static AST *parseFnDecl(AetherParser *p) {
         if (g_aetherSlipLine >= fnLine && g_aetherSlipLine <= bodyEndLine && n > 0 &&
             (size_t)n < sizeof(flowHint))
             snprintf(flowHint + n, sizeof(flowHint) - (size_t)n, "%s", aetherIndentSlipNote());
+        /* Rust's tail value, `real(self.qty)` as the body's last line with no
+         * `;`: that line with its `ret` (the benchmark's own failures, a
+         * seventh batch, 2026-12-08) */
+        const char *tsrc = aetherGetLastSource();
+        if (tsrc && bodyEndLine > fnLine + 1) {
+            const char *ls[2] = {NULL, NULL}, *le[2] = {NULL, NULL};
+            int lastL = 0;
+            const char *c = tsrc;
+            for (int l = 1; c && l <= bodyEndLine; l++) {
+                const char *e = strchr(c, '\n');
+                if (!e) e = c + strlen(c);
+                const char *a = c, *b = e;
+                while (a < b && (*a == ' ' || *a == '\t')) a++;
+                while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+                if (l == bodyEndLine) {
+                    ls[1] = a;
+                    le[1] = b;
+                } else if (l > fnLine && b > a) {
+                    ls[0] = a;
+                    le[0] = b;
+                    lastL = l;
+                }
+                c = *e ? e + 1 : NULL;
+            }
+            static const char *kw[] = {"ret", "let", "if", "loop", "fx", "else", "const", "var", "fn", "break",
+                                       "continue", NULL};
+            bool tail = ls[0] && ls[1] && le[1] - ls[1] == 1 && *ls[1] == '}' && le[0] - ls[0] < 300 &&
+                        !strchr(";{},", le[0][-1]) && *ls[0] != '@' && *ls[0] != '/';
+            /* an assignment is not a value */
+            for (const char *q = tail ? ls[0] : le[0]; q < le[0]; q++) {
+                if (*q == '"') {
+                    for (q++; q < le[0] && *q != '"'; q++)
+                        if (*q == '\\' && q + 1 < le[0]) q++;
+                } else if (*q == '=' && !(q + 1 < le[0] && q[1] == '=') &&
+                           !(q > ls[0] && strchr("=<>!", q[-1]))) {
+                    tail = false;
+                }
+            }
+            for (int i = 0; tail && kw[i]; i++) {
+                size_t kl = strlen(kw[i]);
+                if ((size_t)(le[0] - ls[0]) >= kl && !strncmp(ls[0], kw[i], kl) &&
+                    ((size_t)(le[0] - ls[0]) == kl || !(isalnum((unsigned char)ls[0][kl]) || ls[0][kl] == '_')))
+                    tail = false;
+            }
+            if (tail)
+                snprintf(flowHint, sizeof(flowHint),
+                         "a value as a body's last line is not returned by itself: line %d is `ret %.*s;`.",
+                         lastL, (int)(le[0] - ls[0]), ls[0]);
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), fnLine, "function",
                              "non-Void functions have a fallthrough path with no return value.", flowHint);
         p->hadError = true;

@@ -1,0 +1,6 @@
+let s: Text = "a,b";
+let i: Int = 0;
+loop i < 1 {
+    index_of(xs: T[], v: T) -> Int
+    i = i + 1;
+}

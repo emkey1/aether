@@ -1,0 +1,2 @@
+:4: [FLOW-001]
+a value as a body's last line is not returned by itself: line 5 is `ret real(self.qty);`.
