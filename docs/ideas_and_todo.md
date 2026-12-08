@@ -10293,6 +10293,34 @@ On dev `c9c1708` (`2026-12-08-18`), to which the tool moved after round 1061. Li
 
 On the same build. Lines 34, 35 and 36 became the three lines round 1062's answer told, one for each error: `counts[lvl] = n + 1;`, `let hh = t[0..2];` and `let h = get(hours, hh, 0);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 37, told `hours[hh] = h + 1;`, with the note on the 10 other OCaml lines, and TYPE-001 on line 38, told `let msg = join(rest, " ");`. A second error after the first, on an OCaml line, tells that line too, so one answer can carry several.
 
+## The same tester's one thousand and sixty-fourth round — 2026-12-08
+
+On dev `39bcb38` (`2026-12-08-19`), to which the tool moved after round 1063. Line 37 became the hint's `hours[hh] = h + 1;`, word for word, line 38 became `let msg = join(rest, " ");`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 39, `if String.length msg > String.length !longest then longest := msg`, with the hint "in Aether, line 39 is `if length(msg) > length(longest) { longest = msg; }`.", with the note on the 8 other OCaml lines.
+
+## The same tester's one thousand and sixty-fifth round — 2026-12-08
+
+On the same build. Line 39 became the hint's `if length(msg) > length(longest) { longest = msg; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 42, `let pairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) counts [] in`, with the hint "a list holds no pairs, but the `Pair` record declared above does, and line 42 is `let pairs: Pair[] = []; loop a in keys(counts) { pairs = pairs + [new Pair { a: a, b: counts[a] }]; }`.", with the note on the 7 other OCaml lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and sixty-sixth round — 2026-12-08
+
+On the same build. Line 42 became the hint's `let pairs: Pair[] = []; loop a in keys(counts) { pairs = pairs + [new Pair { a: a, b: counts[a] }]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 43, `let sorted = List.sort (fun (a, x) (b, y) -> if x <> y then y - x else String.compare a b) pairs in`, with the hint "records sort by field, the minor key first: line 43 is `let sorted = sorted_by_desc(sorted_by(pairs, "a"), "b");`, with `pairs` the `Pair` records.", with the note on the 6 other OCaml lines.
+
+## The same tester's one thousand and sixty-seventh round — 2026-12-08
+
+On the same build. Line 43 became the hint's `let sorted = sorted_by_desc(sorted_by(pairs, "a"), "b");`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 44, `List.iter (fun (lvl, n) -> Printf.printf "%s: %d\n" lvl n) sorted;`, with the hint "in Aether, line 44 is `loop p in sorted { fx { printf("%s: %d\n", p.a, p.b); } }`.", with the note on the 5 other OCaml lines.
+
+## The same tester's one thousand and sixty-eighth round — 2026-12-08
+
+On the same build. Line 44 became the hint's `loop p in sorted { fx { printf("%s: %d\n", p.a, p.b); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `let hpairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) hours [] in`, with the hint "a list holds no pairs, but the `Pair` record declared above does, and line 45 is `let hpairs: Pair[] = []; loop a in keys(hours) { hpairs = hpairs + [new Pair { a: a, b: hours[a] }]; }`.", with the note on the 4 other OCaml lines.
+
+## The same tester's one thousand and sixty-ninth round — 2026-12-08
+
+On the same build. Line 45 became the hint's `let hpairs: Pair[] = []; loop a in keys(hours) { hpairs = hpairs + [new Pair { a: a, b: hours[a] }]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `let busiest = max_by (fun (a, x) (b, y) -> if x <> y then x - y else String.compare b a) hpairs ("00", -1) in`, with the hint "in Aether, line 46 is `let busiest = max_by(hpairs, new Pair { a: "00", b: -1 });`, without the `fun` argument: Aether passes no functions, so the function called makes that comparison in its own body.", with the note on the 3 other OCaml lines.
+
+## The same tester's one thousand and seventieth round — 2026-12-08
+
+On the same build. Line 46 became the hint's `let busiest = max_by(hpairs, new Pair { a: "00", b: -1 });`, word for word, and the model added `main();` as a new last line on its own: a top-level call of `main`, which the build accepts and which does not run `main` twice, so it changes nothing. **The pasted answer is the build's**: SYN-001 on line 47, told `fx { printf("busiest hour %s\n", busiest.a); }`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
