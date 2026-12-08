@@ -2810,11 +2810,12 @@ Aether Compiler Version: 2026-10-30-1 (1.0)
   that day. Each one has an entry in `CHANGELOG.md`. Tools pin to it; it is the
   first word after `Version:`.
 - **The release label** (`1.0`, from the file `RELEASE`) names releases:
-  the betas `1.0-beta1` to `1.0-beta17`, then `1.0`, `1.01` and `1.1`. A label
-  reads as a decimal number in hundredths: `1.1` is `1.10`, the owner's name
-  for the release after `1.01`, which carried far more than its planned
-  diagnostics (D116). The next ones are `1.11`, `1.12`, and so on.
-  Between releases the label is the next release plus `-dev` (`1.01-dev`, `1.11-dev`).
+  the betas `1.0-beta1` to `1.0-beta17`, then `1.0`, `1.01`, `1.1` and `1.2`. A
+  label reads as a decimal number in hundredths: `1.1` is `1.10`, the owner's
+  name for the release after `1.01`, which carried far more than its planned
+  diagnostics (D116), and `1.2` is `1.20`, the owner's name for the release
+  after `1.1` (D120). The next ones are `1.21`, `1.22`, and so on.
+  Between releases the label is the next release plus `-dev` (`1.01-dev`, `1.11-dev`, `1.21-dev`).
   Each release is a git tag of the same name; dev labels are never tagged.
 
 A program can read both with `aether_version()`, which returns the text inside
@@ -2842,6 +2843,15 @@ changes of meaning. What may still change:
   `if` with an Int and a Real branch being a Real (its Int branch prints `1.0`)
   and some forms that compiled now refused with a coded error; the 1.1 release
   notes list them. Re-grading 44,217 archived model attempts changes none.
+  `1.2` adds the owner's decisions of 2026-12-08: D122 makes an array parameter
+  that a function writes and never returns the caller's array, reversing D8's
+  value semantics for that case. For one form that ran under 1.1, a nested
+  function that appends to its host's array parameter, that is a freeze break
+  the owner accepted, the first that changes a program's output rather than
+  refusing it: the caller's array now grows, where under 1.1 it kept its length.
+  D123 makes a write to a slice go through, and D120 takes the changes of
+  `2026-12-04-7` to `2026-12-08-11` that have no row of their own as a set; the
+  1.2 release notes list what a 1.1 program sees.
 
 Before that the language was in beta, from `1.0-beta1` on 2026-10-20 to
 `1.0-beta17` on 2026-10-27. The freeze applied in intent, but a breaking

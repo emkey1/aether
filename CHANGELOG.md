@@ -17,6 +17,17 @@ genuinely behind. Each bump should add an entry below.
 
 ## 2026-12-08-11
 
+**Release `1.2`** (D75, D120): declared by the owner on 2026-12-08 and tagged `1.2`; `--version` prints
+`Aether Compiler Version: 2026-12-08-11 (1.2)`. It carries the 133 languages `2026-12-04-7` to `2026-12-08-11`: all of `main` on that date.
+Under D75 as amended on 2026-11-28, D119 makes a record type declared below a top-level statement known above it, so a Real field read
+through it prints as a Real; D121 adds Int map keys; D122 makes an array parameter that a function writes and never returns the caller's
+array, reversing D8's value semantics for that case: for a nested function that appends to its host's parameter, which ran under 1.1,
+that is a freeze break the owner accepted, the first to change a program's output (the caller's array grows; under 1.1 it did not); D123 makes a slice write go through; and D120 accepts as a set the changes of `2026-12-04-7` to `2026-12-08-11` with no row of
+their own, among them four forms that compiled and always stopped at run time, now refused with a coded error. KPI S reads by paired replay, as at 1.1: of 274
+archived first attempts, 242 graded passes as archived and 217 on the release binary (216 on 1.1), 9 moving to a pass and 34 from one, all 43 moves
+waived and none unwaived; its `bench/results/instrument_log.csv` row is logged right after the tag. D124's board, 1.1 against this binary
+(`bench/results/ver_ab_20261208`): 4,380 paired tasks over five hosted models, first try 84.4% to 85.3% (+0.94 points [-0.07, +1.96]) and after repair 93.8% to 94.6% (+0.80 [+0.16, +1.44]), most of it Gemma's; re-graded on the other build, no attempt that passed on 1.1 fails on the candidate and none that fails on it passes on 1.1. Known at the tag (`docs/releases/1.2.md`): the six items known at 1.1, unchanged.
+
 The front end and the engine (pscal-core), on `1.11-dev`; not a release. Programs change how they compile and run,
 by the owner's decisions D121, D122 and D123 of 2026-12-08, with the fixes their replay over the archived attempts
 turned up (an array or a map with a single value, a dropped result, two uncoded stops).
