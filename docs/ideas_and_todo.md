@@ -10117,6 +10117,54 @@ On the same build. Lines 12 and 13, `let sorted: Int[] = [];` and `sorted = xs[.
 
 On the same build. Line 14 became the hint's `let n = length(sorted);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, `func main() {`, with the hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`. Its `return`s on lines 56 and 58 take `ret`.".
 
+## The same tester's one thousand and twentieth round — 2026-12-08
+
+On the same build. Line 24 became the hint's `fn main() -> Void {`, word for word, and the `return`s on lines 56 and 58 `ret`, as told; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `lines := []string{...}`, told `let lines: Text[] = [...];` with the list written out, and "Lines 26, 29, 31 and 36 use `:=` too: each is a `let`." Line 36 is Go's `m, err := strconv.Atoi(parts[1])`: as `let m, err = ...` this build tells it the placeholder `let (a, b) = f();`, and the next version `let (m, ok) = try_parse_int(parts[1]);` with `if !ok` (walked ahead).
+
+## The same tester's one thousand and twenty-first round — 2026-12-08
+
+On the same build. Line 25 became the hint's `let lines: Text[] = ["ann,42", "bob,17", "cy,8", "dee,55", "eve,17", "ann,3", "bad,xx", "solo", "fyi,23", "gus,42", "", "hal,9", "ivy,61", "a,b,c,d"];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 26, `buckets := make(map[int]int)`, with the hint "declare with `let`: `let buckets = ...;`; after that, `buckets = ...` assigns. Lines 29, 31 and 36 use `:=` too: each is a `let`.".
+
+## The same tester's one thousand and twenty-second round — 2026-12-08
+
+On the same build. Line 26 became `let buckets: Map[Int, Int] = {};`: the hint's `let buckets = ...;` left the value out, and the model wrote the map's type and an empty literal, which 1.2's Int keys (D121) take. Nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `var entries []Entry`, told `let entries: Entry[] = [];`. Lines 28 and 45 are `var` too; the next version names them, "Line 28 is `let all: Int[] = [];` and line 45 `let keys: Int[] = [];`." (walked ahead). The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and twenty-third round — 2026-12-08
+
+On the same build. Line 27 became the hint's `let entries: Entry[] = [];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `var all []int`, with the hint "a variable is `let all: Int[] = [];`, its first value written.".
+
+## The same tester's one thousand and twenty-fourth round — 2026-12-08
+
+On the same build. Line 28 became the hint's `let all: Int[] = [];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `skipped := 0`, with the hint "declare with `let`: `let skipped = 0;`; after that, `skipped = ...` assigns. Lines 31 and 36 use `:=` too: each is a `let`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and twenty-fifth round — 2026-12-08
+
+On the same build. Line 29 became the hint's `let skipped = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 30, `for _, line := range lines {`, with the hint "a loop over a list is `loop line in lines { ... }`; there is no `:=` or `range`. Lines 46 and 50 are `range` loops too: each is a `loop`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and twenty-sixth round — 2026-12-08
+
+On the same build. Line 30 became the hint's `loop line in lines {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `parts := strings.Split(line, ",")`, with the hint "declare with `let`: `let parts = split(line, ",");`; after that, `parts = ...` assigns. Line 36 uses `:=` too: each is a `let`.".
+
+## The same tester's one thousand and twenty-seventh round — 2026-12-08
+
+On the same build. Line 31 became the hint's `let parts = split(line, ",");`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 33, `skipped++`, with the hint "write `skipped += 1;`.".
+
+## The same tester's one thousand and twenty-eighth round — 2026-12-08
+
+On the same build. Line 33 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 36, `m, err := strconv.Atoi(parts[1])`, with the hint "to take a tuple apart, write `let (m, ok) = try_parse_int(parts[1]);`, then `if !ok { ... }` where Go tests `err != nil`: `ok` is true when the text is a whole number.".
+
+## The same tester's one thousand and twenty-ninth round — 2026-12-08
+
+On the same build. Line 36 became the hint's `let (m, ok) = try_parse_int(parts[1]);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `skipped++`, with the hint "write `skipped += 1;`.".
+
+## The same tester's one thousand and thirtieth round — 2026-12-08
+
+On the same build. Line 38 became the hint's `skipped += 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 41, `buckets[m/10*10]++`, with the hint "two expressions on one line need an operator between them, or a `;` if they are separate statements.".
+
+## The same tester's one thousand and thirty-first round — 2026-12-08
+
+On the same build. Line 41 became `buckets[m/10*10] += 1;`: round 1030's hint (an operator, or a `;`) named no fix, and the model wrote its own; nothing else changed. The next version's hint for that `++` after an index gives one, "write `buckets[m/10*10] = get(buckets, m/10*10, 0) + 1;`: a new key starts at 0." (walked ahead). The pasted answer is not the build's: it shows SYN-001 on line 42, "`append` is not Aether syntax", hint "add to an array with `xs = xs + [x];`". The tool's sandbox and binary give SCOPE-001 on line 42, "identifier 'append' not in scope", hint "Aether has no `append`: write `entries = entries + [new Entry { Name: parts[0], Minutes: m }];`." No finding; the tester was told the real answer. The server held back one reply that quoted a run on other code than the code it showed, and asked again.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
