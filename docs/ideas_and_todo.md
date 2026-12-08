@@ -10377,6 +10377,62 @@ On the same build. For round 1082's program it said "in Aether, lines 7 to 9 are
 
 On dev `b228812` (`2026-12-08-23`), to which the tool moved after round 1083. For round 1083's program it said "in Aether, line 8 goes: line 7's `{` opens the block, as this `begin` did.". Line 8 did not go: it became `{`, the `begin` read as the brace it stood for, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `Result := -1;`, told `let result = -1;`, with the note on the 72 other Pascal lines. The extra `{` parses as a second block and would break the function's end later. `2026-12-08-24` landed after this round (`6456a21`): it tells a lone `{` right below a line that ends in `{` to go, ahead of the later error ("in Aether, line 8 goes, with nothing in its place: line 7's `{` opens the block already, and a second `{` would need a second `}`.", fixture `pascal_stray_brace_fail`), and each stray line's hint says "with nothing in its place". Following the hints alone from there, the program reaches one that compiles and prints what the Pascal would.
 
+## The same tester's one thousand and eighty-fifth round — 2026-12-08
+
+On dev `6456a21` (`2026-12-08-24`), to which the tool moved after round 1084. Line 8 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `Result := -1;`, with the hint "in Aether, line 8 is `let result = -1;`.", with the note on the 72 other Pascal lines.
+
+## The same tester's one thousand and eighty-sixth round — 2026-12-08
+
+On the same build. Line 8 became the hint's `let result = -1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `for k := 1 to n do`, told whole, "lines 9 to 11 are `loop k in 1..n + 1 { if items[k].name == name { result = k; } }`", with the note on the 69 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and eighty-seventh round — 2026-12-08
+
+On the same build. Lines 9 to 11 became the hint's one line, `loop k in 1..n + 1 { if items[k].name == name { result = k; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: FLOW-001 on line 10, `end;`, with the hint "in Aether, line 10 is `ret result; }`.", with the note on the 68 other Pascal lines.
+
+## The same tester's one thousand and eighty-eighth round — 2026-12-08
+
+On the same build. Line 10 became the hint's `ret result; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `begin`, with the hint "in Aether, line 12 is `fn main() -> Void {`. The program's `begin ... end.` is its entry, `fn main() -> Void { ... }`.", with the note on the 67 other Pascal lines.
+
+## The same tester's one thousand and eighty-ninth round — 2026-12-08
+
+On the same build. Line 12 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `n := 0;`, with the hint "in Aether, line 13 is `n = 0;`.", with the note on the 66 other Pascal lines.
+
+## The same tester's one thousand and ninetieth round — 2026-12-08
+
+On the same build. Line 13 became the hint's `n = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 14, `skipped := 0;`, with the hint "in Aether, line 14 is `let skipped = 0;`.", with the note on the 65 other Pascal lines.
+
+## The same tester's one thousand and ninety-first round — 2026-12-08
+
+On the same build. Line 14 became the hint's `let skipped = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 15, `for i := 1 to High(moves) do`, told whole, "lines 15 to 16 are `loop i in 1..length(moves) {`", with the note on the 63 other Pascal lines.
+
+## The same tester's one thousand and ninety-second round — 2026-12-08
+
+On the same build. Lines 15 to 16 became the hint's one line, `loop i in 1..length(moves) {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `s := moves[i];`, with the hint "in Aether, line 16 is `let s = moves[i];`.", with the note on the 62 other Pascal lines.
+
+## The same tester's one thousand and ninety-third round — 2026-12-08
+
+On the same build. Line 16 became the hint's `let s = moves[i];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `p := Pos(',', s);`, with the hint "in Aether, line 17 is `let p = index_of(s, ",") + 1;`.", with the note on the 61 other Pascal lines.
+
+## The same tester's one thousand and ninety-fourth round — 2026-12-08
+
+On the same build. Line 17 became the hint's `let p = index_of(s, ",") + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `if p = 0 then`, told whole, "lines 18 to 21 are `if p == 0 { skipped += 1; } else {`", with the note on the 57 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and ninety-fifth round — 2026-12-08
+
+On the same build. Lines 18 to 21 became the hint's one line, `if p == 0 { skipped += 1; } else {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 19, `name := Copy(s, 1, p - 1);`, with the hint "in Aether, line 19 is `let name = s[0..p - 1];`.", with the note on the 56 other Pascal lines.
+
+## The same tester's one thousand and ninety-sixth round — 2026-12-08
+
+On the same build. Line 19 became the hint's `let name = s[0..p - 1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 20, `qs := Copy(s, p + 1, Length(s));`, with the hint "in Aether, line 20 is `let qs = s[p..p + length(s)];`.", with the note on the 55 other Pascal lines.
+
+## The same tester's one thousand and ninety-seventh round — 2026-12-08
+
+On the same build. Line 20 became the hint's `let qs = s[p..p + length(s)];`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 21, `if Pos(',', qs) > 0 then`, told whole, "lines 21 to 24 are `if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {`", with the note on the 51 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and ninety-eighth round — 2026-12-08
+
+On the same build. For round 1097's program it said "in Aether, lines 21 to 24 are `if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {`. Line 24's `begin` is its `{`." Lines 21 to 23 became that line, word for word, but line 24, the `begin`, stayed, now as line 22, as the function's `begin` had in round 1083, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 22, with the hint "in Aether, line 22 goes, with nothing in its place: line 21's `{` opens the block already, as this `begin` did.", with the note on the 51 other Pascal lines. The 2026-12-08-24 stray hint caught it in one round. It is the third range whose last line, a `begin` or `end`, was left (1079, 1083, 1098), and the first since 2026-12-08-23 made the hint name that line.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
