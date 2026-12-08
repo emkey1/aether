@@ -1,0 +1,2 @@
+:7: [SYN-001]
+Aether has no pointers, so the helper hands back the index, -1 when the name is missing, and the caller appends: in Aether lines 7 to 13 are `fn find(a: Total[], name: Text) -> Int { loop i in 0..length(a) { if a[i].name == name { ret i; } } ret -1; }`.

@@ -1,0 +1,9 @@
+const limit: Int = 10;
+fn clamp(v: Int) -> Int {
+    let limit: Int = 5;
+    if v > limit {
+        ret limit;
+    }
+    ret v;
+}
+fx { println(clamp(7)); }

@@ -1,0 +1,2 @@
+:18: [SYN-001]
+in Aether the line is `let t: Int = find(totals, r); if t < 0 { totals = totals + [new Total { name: r, sum: 0.0, count: 0 }]; ntotals = ntotals + 1; t = ntotals - 1; }`.

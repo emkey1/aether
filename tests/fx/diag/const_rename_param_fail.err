@@ -1,0 +1,2 @@
+:2: [NAME-001]
+name the parameter apart from the top-level const 'size' (line 1), `fn grow(size2: Int) -> Int {`, and write `size2` for `size` in its body, lines 3 to 4.

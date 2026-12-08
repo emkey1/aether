@@ -1,0 +1,2 @@
+:24: [SYN-001]
+in Aether lines 24 to 25 are `loop i in 0..ntotals { fx { printf("%s: %.2f from %d sales\n", totals[i].name, totals[i].sum, totals[i].count); } }`.

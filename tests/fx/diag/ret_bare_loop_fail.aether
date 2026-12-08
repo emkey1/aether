@@ -1,0 +1,11 @@
+fn total(xs: Int[]) -> Int {
+    let s: Int = 0;
+    loop x in xs {
+        if x < 0 {
+            ret;
+        }
+        s = s + x;
+    }
+    ret s;
+}
+fx { println(total([1, -2, 3])); }

@@ -2290,7 +2290,7 @@ const char *aetherRLineHint(int line) {
     if (sum && sum == g_lastSum && line == g_lastLine) return NULL;
     const char *h = rHint(line);
     g_src = NULL;
-    if (h) {
+    if (h && !aetherStderrMuted()) {
         g_lastSum = sum;
         g_lastLine = line;
     }

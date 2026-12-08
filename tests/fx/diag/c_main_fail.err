@@ -1,0 +1,2 @@
+:10: [SYN-001]
+this is C: Aether runs a program's lines from the top, so leave out line 10, with its `return 0;` on line 39 and its `}` on line 40.

@@ -1,0 +1,2 @@
+:3: [SYN-001]
+a record literal's fields take `:`, not `=`: line 3 is `name: "rex",`, and lines 4 to 5 take `:` the same way.

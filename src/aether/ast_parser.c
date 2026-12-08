@@ -45,6 +45,7 @@
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
 #include "aether/haskell_hints.h"
+#include "aether/c_hints.h"
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
@@ -911,6 +912,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);
+    if (!lua) lua = aetherCLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
@@ -975,6 +977,10 @@ static void reportAetherAstWarning(const char *path, int line, const char *kind,
  * pass parses, so every diagnostic it could emit (SYN-001, parameter/return-type
  * syntax errors, etc.) is re-emitted with the correct line number by the real
  * pass. Without this the pre-pass prints each such diagnostic a second time. */
+static PSCAL_THREAD_LOCAL int g_aetherMuteDepth = 0;
+
+bool aetherStderrMuted(void) { return g_aetherMuteDepth > 0; }
+
 static int aetherMuteStderr(void) {
     fflush(stderr);
     int saved = dup(STDERR_FILENO);
@@ -983,6 +989,7 @@ static int aetherMuteStderr(void) {
     if (devnull < 0) { close(saved); return -1; }
     if (dup2(devnull, STDERR_FILENO) < 0) { close(devnull); close(saved); return -1; }
     close(devnull);
+    g_aetherMuteDepth++;
     return saved;
 }
 
@@ -991,6 +998,7 @@ static void aetherUnmuteStderr(int saved) {
     fflush(stderr);
     dup2(saved, STDERR_FILENO);
     close(saved);
+    if (g_aetherMuteDepth > 0) g_aetherMuteDepth--;
 }
 
 /* ------------------------------------------------------------------ */
@@ -4714,6 +4722,58 @@ static void aetherRecordInitTypeName(const AetherParser *p, char *out, size_t n)
         snprintf(out, n, "%.*s", p->prevLength, p->prevStart);
 }
 
+/* `n = n,` as a record literal's field on a line of its own (four real
+ * failures of the benchmark, 2026-12-08, where the literal's first line was
+ * told its values were positional): the line with `:`, and the lines after it
+ * that take the same. */
+static bool aetherRecordEqHint(int line, const char *fname, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !fname || line < 1) return false;
+    const char *ls = src;
+    for (int l = 1; l < line && ls; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    const char *a = ls, *e = ls;
+    while (*a == ' ' || *a == '\t') a++;
+    while (*e && *e != '\n') e++;
+    while (e > a && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+    size_t fl = strlen(fname);
+    if (fl > 40 || strncmp(a, fname, fl) != 0) return false;
+    const char *q = a + fl;
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q != '=' || q[1] == '=') return false;
+    q++;
+    while (*q == ' ' || *q == '\t') q++;
+    if (q >= e || e - q > 120) return false;
+    /* the field lines after it, to the literal's `}` */
+    int lastEq = 0;
+    const char *c = *e ? strchr(e, '\n') : NULL;
+    for (int l = line + 1; c && l < line + 40; l++) {
+        const char *x = c + 1;
+        while (*x == ' ' || *x == '\t') x++;
+        if (*x == '}' || !*x) break;
+        const char *w = x;
+        while (isalnum((unsigned char)*w) || *w == '_') w++;
+        const char *y = w;
+        while (*y == ' ' || *y == '\t') y++;
+        if (w > x && *y == '=' && y[1] != '=') lastEq = l;
+        else break;
+        c = strchr(x, '\n');
+    }
+    int len = snprintf(out, n, "a record literal's fields take `:`, not `=`: line %d is `%.*s: %.*s`", line, (int)fl,
+                       fname, (int)(e - q), q);
+    if (len < 0 || (size_t)len >= n) return false;
+    if (lastEq > line + 1)
+        snprintf(out + len, n - (size_t)len, ", and lines %d to %d take `:` the same way.", line + 1, lastEq);
+    else if (lastEq == line + 1)
+        snprintf(out + len, n - (size_t)len, ", and line %d takes `:` the same way.", lastEq);
+    else
+        snprintf(out + len, n - (size_t)len, ".");
+    return true;
+}
+
 /* Parse a record-literal initializer `{ field: value, ... }` (or the paren form
  * `( field: value, ... )`, which the rewriter treats identically) assuming the
  * opening delimiter is current. `closeTok` is the matching close token. Returns
@@ -4755,6 +4815,14 @@ static AST *parseRecordInitDelimited(AetherParser *p, ReaTokenType closeTok) {
         if (p->current.type != REA_TOKEN_COLON) {
             char hint[160];
             const char *fname = fieldTok->value ? fieldTok->value : "name";
+            if (p->current.type == REA_TOKEN_EQUAL && fieldTok->value &&
+                aetherRecordEqHint(fieldTok->line, fieldTok->value, posHint, sizeof(posHint))) {
+                reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
+                        "Expected ':' after field name in record initializer.", posHint);
+                p->hadError = true;
+                freeToken(fieldTok);
+                break;
+            }
             /* `Player{parts[0], s}`: a value, not a field name. */
             if (firstField && p->current.type != REA_TOKEN_COMMA && p->current.type != closeTok &&
                 aetherPositionalRecordHint(recTypeName, openAt, posHint, sizeof(posHint))) {
@@ -15009,6 +15077,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);
+    if (!lua) lua = aetherCLineHint(line);
     if (!lua) lua = aetherLuaLineHint(line);
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);

@@ -3074,7 +3074,7 @@ const char *aetherHaskellLineHint(int line) {
     const char *h = hsHint(line);
     g_src = NULL;
     g_sa = g_sb = NULL;
-    if (h) {
+    if (h && !aetherStderrMuted()) {
         g_lastSum = sum;
         g_lastLine = line;
     }

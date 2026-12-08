@@ -1,0 +1,2 @@
+:5: [FLOW-002]
+a bare `ret;` leaves the function, and this one returns a value: for the loop's next turn, line 5 is `continue;`, and `break;` leaves the loop.

@@ -15,6 +15,41 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-6
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a sixth batch, over the same walk, and a reader for C.
+
+- **A program written as C.** A model tester's C series (rounds 952 and 953) wrote the R series' task the way a
+  hurried model with C habits would: `struct Total { char name[16]; double sum; int count; };`, global arrays of it,
+  a `find` helper over `struct Total *` that appends a missing name, a `qsort` comparator, `strtok`, `strtol` checked
+  by `*end != '\0'`, `->` updates and `printf`. Past its `#include` lines, none of its lines was told its Aether. Each
+  is now told in Aether's words: a `struct` as `type Total { name: Text; sum: Real; count: Int; }`
+  (`c_struct_fail`); the `find` helper as a function that hands back the index, -1 when the name is missing
+  (`c_find_helper_fail`), and its caller as the `find` and the append (`c_find_call_fail`); the comparator left out,
+  with each `qsort` told `sorted_by_desc(sorted_by(xs, "name"), "sum")` (`c_qsort_cmp_fail`); `int main(void)` left
+  out with its `return 0;` and its `}` (`c_main_fail`); a `const char *sales[] = {...}` over four lines as one
+  `let sales: Text[] = [...]` (`c_array_init_fail`); the `strtok` run and its check as `split` and a length test
+  (`c_strtok_fail`); `strtol` and its end check as `try_parse_int` and its flag (`c_strtol_fail`); `t->sum += q *
+  pr;` as the array's element (`c_arrow_fail`); a `for` loop as `loop i in 0..n` (`c_for_printf_fail`); and a
+  `printf` kept as written inside `fx { ... }`, since Aether's `printf` takes C's formats, with `(int)x` as `int(x)`
+  (`c_cast_fail`). `const int limit = 5;` keeps its `const`. Following each hint as written, the round-953 program
+  compiles and prints its regions, top region, most units and skipped lines.
+- **A bare `ret;` in a function that returns a value.** After another `ret` it is told to delete the line, which is
+  never reached (`ret_bare_after_ret_fail`); inside a loop it is told `continue;` for the loop's next turn, and
+  `break;` to leave the loop (`ret_bare_loop_fail`).
+- **A local or a parameter named like a top-level `const`.** It was told "pick a new name"; it is now told the
+  declaration with a name the program does not use, `let limit2: Int = 5;` or `fn grow(size2: Int) -> Int {`, and the
+  lines to rename it in (`const_rename_local_fail`, `const_rename_param_fail`).
+- **A record literal written with `=`.** `name = "rex",` is told `name: "rex",`, and the literal's other lines that
+  take `:` the same way (`record_eq_lines_fail`).
+- **A hint given while the parser's first pass is muted.** The forward-declaration pass reads the top-level lines
+  with stderr muted; a line reader's hint given there counted as already given, so the real pass's error on the same
+  line printed none. It no longer counts (the C reader's four-line `const char *sales[]` was the case found).
+
+Following each hint as written, 286 of the 542 walked programs now compile, against 271 on `2026-12-08-5`.
+
 ## 2026-12-08-5
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

@@ -1,0 +1,5 @@
+fn half(n: Int) -> Int {
+    ret n / 2;
+    ret;
+}
+fx { println(half(8)); }

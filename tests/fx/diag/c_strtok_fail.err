@@ -1,0 +1,2 @@
+:15: [SYN-001]
+in Aether lines 15 to 17 are `let parts: Text[] = split(buf, ","); if length(parts) != 4 { skipped = skipped + 1; continue; } let r: Text = parts[0]; let p: Text = parts[1]; let qs: Text = parts[2]; let ps: Text = parts[3];`.

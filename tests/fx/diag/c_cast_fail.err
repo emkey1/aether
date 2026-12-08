@@ -1,0 +1,2 @@
+:27: [SYN-001]
+in Aether the line is `fx { printf("most units: %s %d\n", prods[0].name, int(prods[0].sum)); }`.

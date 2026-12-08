@@ -1,0 +1,6 @@
+const size: Int = 3;
+fn grow(size: Int) -> Int {
+    let twice: Int = size * 2;
+    ret twice + size;
+}
+fx { println(grow(4)); }

@@ -7,6 +7,7 @@
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
 #include "aether/haskell_hints.h"
+#include "aether/c_hints.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -3769,6 +3770,74 @@ static void describeGlobal(const AetherLocalDecl *g, char *out, size_t outSize) 
     }
 }
 
+/* The source validateNoDuplicateLocals reads, for the hints that name lines. */
+static const char *g_dupLocalsSource = NULL;
+static bool aetherWordInSource(const char *src, const char *name);
+
+/* The last line of the block that `from` (on line `fromLine`) opens or is in:
+ * where the depth, counted from 0 at `from`, falls to `closeAt` (0 for a
+ * header that opens the block, -1 for a statement in it). A `}` alone on its
+ * line closes the block and is not in it. 0 when there is none. */
+static int aetherBlockLastLine(const char *from, int fromLine, int closeAt) {
+    int depth = 0, cur = fromLine;
+    for (const char *c = from; c && *c; c++) {
+        if (*c == '\n') { cur++; continue; }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (*c != '"') return 0;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (*c == '{') depth++;
+        else if (*c == '}' && --depth == closeAt) {
+            const char *b = c;
+            while (b > from && (b[-1] == ' ' || b[-1] == '\t')) b--;
+            return (b > from && b[-1] == '\n') ? cur - 1 : cur;
+        }
+    }
+    return 0;
+}
+
+/* `let n: Int = 0;` or `fn greet(name: Text) -> Text {` beside `const N` or
+ * `const Name` (seven real failures of the benchmark, 2026-12-08, told "pick a
+ * new name"): the declaring line with a name the program does not use, and
+ * the lines to write it in. `ns` is the name in the line `line`; `last` is the
+ * last line of the name's block (0: unknown). */
+static bool aetherConstRenameHint(const char *ns, const char *name, int line, int last, bool param,
+                                  const char *what, char *out, size_t n) {
+    const char *src = g_dupLocalsSource;
+    size_t nl = strlen(name);
+    if (!src || !ns || ns <= src || nl > 30 || strncmp(ns, name, nl) != 0) return false;
+    const char *ls = ns, *le = ns;
+    while (ls > src && ls[-1] != '\n') ls--;
+    while (*le && *le != '\n') le++;
+    while (ls < ns && (*ls == ' ' || *ls == '\t')) ls++;
+    while (le > ns + nl && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    if (le - ls > 160) return false;
+    if (param && le[-1] != '{') return false;
+    char fresh[40];
+    int k = 2;
+    do snprintf(fresh, sizeof(fresh), "%s%d", name, k++);
+    while (aetherWordInSource(src, fresh) && k < 10);
+    if (aetherWordInSource(src, fresh)) return false;
+    int len = snprintf(out, n, "name the %s apart from %s, `%.*s%s%.*s`", param ? "parameter" : "local", what,
+                       (int)(ns - ls), ls, fresh, (int)(le - (ns + nl)), ns + nl);
+    if (len < 0 || (size_t)len >= n) return false;
+    const char *where = param ? "in its body" : "after it";
+    if (last > line + 1)
+        snprintf(out + len, n - (size_t)len, ", and write `%s` for `%s` %s, lines %d to %d.", fresh, name, where,
+                 line + 1, last);
+    else if (last == line + 1)
+        snprintf(out + len, n - (size_t)len, ", and write `%s` for `%s` %s, line %d.", fresh, name, where, last);
+    else
+        snprintf(out + len, n - (size_t)len, ".");
+    return true;
+}
+
 /* One name a `let` declares, `let name = ...;` or one of `let (a, b) = ...;`
  * (whose names were not checked at all: `let (v, pos) = pair(pos);` in a fn
  * taking `pos` passed a new, empty `pos` to `pair`, a model's parser,
@@ -3875,6 +3944,11 @@ static void checkLetName(const char *name, const char *after, const char *lineEn
                  strcmp(name, g->name) ? "two names may not differ only by "
                                          "case, and "
                                        : "");
+        char renameHint[480];
+        if (aetherConstRenameHint(after - strlen(name), name, line, aetherBlockLastLine(lineEnd, line, -1), false,
+                                  what, renameHint, sizeof(renameHint)))
+            reportNameCollision(line, detail, renameHint);
+        else
         reportNameCollision(line, detail, "pick a new name for the local.");
     } else if (outer) {
         snprintf(detail, sizeof(detail),
@@ -3920,6 +3994,18 @@ static void scanFnParams(const char *open, int bodyDepth, int line,
                                  "parameter '%s' is the same name as %s: %sa parameter "
                                  "must not reuse a const or global name.", name, what,
                                  strcmp(name, g->name) ? "two names may not differ only by case, and " : "");
+                        /* the header on one line with its `{`: the body's lines */
+                        char renameHint[480];
+                        const char *ls = open;
+                        bool oneLine = true;
+                        for (const char *q = open; q < w; q++)
+                            if (*q == '\n') oneLine = false;
+                        while (g_dupLocalsSource && ls > g_dupLocalsSource && ls[-1] != '\n') ls--;
+                        if (oneLine &&
+                            aetherConstRenameHint(w, name, line, aetherBlockLastLine(ls, line, 0), true, what,
+                                                  renameHint, sizeof(renameHint)))
+                            reportNameCollision(line, detail, renameHint);
+                        else
                         reportNameCollision(line, detail, "rename the parameter.");
                     }
                     free(name);
@@ -4045,6 +4131,7 @@ static void validateNoDuplicateLocals(const char *source) {
         return;
     }
     g_nameCollisionReports = 0;
+    g_dupLocalsSource = source;
     collectTopLevelValueNames(source, &globals);
     aetherAstCollectImportedTypes(source, g_aether_source_path, collectImportedValueName,
                                   &globals);
@@ -4669,6 +4756,7 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
     /* an R line's `round(x, 2)`: the line in Aether's words (r_hints.c) */
     const char *near = aetherRLineHint(line);
     if (!near) near = aetherHaskellLineHint(line);
+    if (!near) near = aetherCLineHint(line);
     if (!near) near = aetherNearFunctionHint(display, 1);
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
@@ -5265,6 +5353,7 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherDartLineHint(line);
             if (!lua) lua = aetherRLineHint(line);
             if (!lua) lua = aetherHaskellLineHint(line);
+            if (!lua) lua = aetherCLineHint(line);
             if (!lua) lua = aetherLuaLineHint(line);
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);

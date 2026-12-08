@@ -18,6 +18,10 @@ bool aetherGoPrintLineHint(const char *src, int line, char *hint, size_t n);
 const char *aetherGoPackageHint(const char *pkg);
 const char *aetherGoErrNilHint(const char *name);
 void aetherClearLastSource(void);
+/* True while the forward-declaration pre-pass (or a trial parse) has
+ * stderr muted: a line reader's hint given then is never seen, so it must
+ * not count as the line's hint already given. */
+bool aetherStderrMuted(void);
 
 /* --- Parser side-registries for AST-based semantic checks -------------------
  * The parser erases surface-only constructs while lowering to the shared pscal

@@ -1,0 +1,2293 @@
+/* C lines in Aether's words.
+ *
+ * A hurried model with C habits writes `#include <stdio.h>`, `struct Total {
+ * char name[16]; double sum; int count; };` with global arrays of it and
+ * their counts, a `find` helper that hands back a pointer into the array and
+ * appends a missing name, a `qsort` comparator, `int main(void)`, `const
+ * char *sales[] = {...}`, `sizeof(a) / sizeof(a[0])`, `for (int i = 0; i <
+ * n; i++)`, `strtok`, `strtol(qs, &end, 10)` checked by `*end != '\0'`,
+ * `t->sum += q * pr;` and `printf("%s: %.2f\n", ...)` (a model tester's C
+ * series, round 952, 2026-12-08). Past the `#include`s each was told in no C
+ * word: "records are `type Name { field: Type; }`; there is no struct
+ * keyword". When the program is plainly C, an error on a C line is told the
+ * statement as Aether writes it: a struct as a `type`, its arrays as lists,
+ * the pointer helper as one that returns an index (the caller appends), the
+ * comparator as `sorted_by`, `strtok` as `split`, `strtol` as
+ * `try_parse_int`, `printf` as `println` in an `fx` block.
+ *
+ * aetherCLineHint(line) gives that hint, or NULL when the program is not C or
+ * the line is not one this file knows. */
+
+#include "aether/c_hints.h"
+#include "aether/hint_lines.h"
+#include "aether/parser.h"
+#include "core/globals.h"
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* ---- text ---- */
+
+typedef struct {
+    char *s;
+    size_t n, u;
+    bool ok;
+} CBuf;
+
+static void binit(CBuf *b, char *s, size_t n) {
+    b->s = s;
+    b->n = n;
+    b->u = 0;
+    b->ok = n > 0;
+    if (n) s[0] = '\0';
+}
+
+static void bputn(CBuf *b, const char *s, size_t len) {
+    if (!b->ok) return;
+    if (b->u + len + 1 > b->n) {
+        b->ok = false;
+        return;
+    }
+    memcpy(b->s + b->u, s, len);
+    b->u += len;
+    b->s[b->u] = '\0';
+}
+
+static void bput(CBuf *b, const char *s) { bputn(b, s, strlen(s)); }
+
+static void bfmt(CBuf *b, const char *fmt, ...) {
+    char tmp[2400];
+    va_list ap;
+    va_start(ap, fmt);
+    int w = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (w < 0 || (size_t)w >= sizeof(tmp)) {
+        b->ok = false;
+        return;
+    }
+    bput(b, tmp);
+}
+
+static bool wordCh(char c) { return isalnum((unsigned char)c) || c == '_'; }
+
+static void trim(const char **a, const char **b) {
+    while (*a < *b && (**a == ' ' || **a == '\t')) (*a)++;
+    while (*b > *a && ((*b)[-1] == ' ' || (*b)[-1] == '\t' || (*b)[-1] == '\r')) (*b)--;
+}
+
+static bool startsWith(const char *a, const char *b, const char *w) {
+    size_t wl = strlen(w);
+    return (size_t)(b - a) >= wl && strncmp(a, w, wl) == 0;
+}
+
+static bool startsWord(const char *a, const char *b, const char *w) {
+    size_t wl = strlen(w);
+    return startsWith(a, b, w) && (a + wl == b || !wordCh(a[wl]));
+}
+
+static bool hasText(const char *a, const char *b, const char *w) {
+    size_t wl = strlen(w);
+    for (const char *c = a; c + wl <= b; c++)
+        if (strncmp(c, w, wl) == 0) return true;
+    return false;
+}
+
+static bool hasWord(const char *a, const char *b, const char *w) {
+    size_t wl = strlen(w);
+    for (const char *c = a; c + wl <= b; c++)
+        if (strncmp(c, w, wl) == 0 && (c == a || !wordCh(c[-1])) && (c + wl == b || !wordCh(c[wl]))) return true;
+    return false;
+}
+
+/* past a "..." or '...' literal starting at c (not past b) */
+static const char *skipLit(const char *c, const char *b) {
+    char q = *c++;
+    while (c < b && *c != q) {
+        if (*c == '\\' && c + 1 < b) c++;
+        c++;
+    }
+    return c < b ? c + 1 : b;
+}
+
+/* ---- lines and units ---- */
+
+#define CMAXL 3000
+static PSCAL_THREAD_LOCAL const char *g_src;
+static PSCAL_THREAD_LOCAL int g_nl;
+static PSCAL_THREAD_LOCAL short g_us[CMAXL + 2];    /* the first line of a line's unit, 0 when blank */
+static PSCAL_THREAD_LOCAL short g_ue[CMAXL + 2];    /* a unit's last line, at its first */
+static PSCAL_THREAD_LOCAL short g_dep[CMAXL + 2];   /* the block depth a unit starts at, at its first */
+static PSCAL_THREAD_LOCAL short g_outer[CMAXL + 2]; /* the depth-0 unit whose block holds it, at its first */
+static PSCAL_THREAD_LOCAL short g_close[CMAXL + 2]; /* for a unit that opens a block: the line of its `}` */
+static PSCAL_THREAD_LOCAL char g_hint[2600];
+static PSCAL_THREAD_LOCAL unsigned long g_lastSum;
+static PSCAL_THREAD_LOCAL int g_lastLine;
+static PSCAL_THREAD_LOCAL bool g_stmtLv;
+
+static const char *lineAt(int l) { return hintLineAt(g_src, l); }
+
+static const char *lineEndOf(const char *ls) {
+    const char *e = strchr(ls, '\n');
+    return e ? e : ls + strlen(ls);
+}
+
+/* the end of a line's code: before a `//` note */
+static const char *codeEnd(const char *a, const char *b) {
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"' || *c == '\'') {
+            c = skipLit(c, b) - 1;
+            continue;
+        }
+        if (c[0] == '/' && c + 1 < b && c[1] == '/') return c;
+    }
+    return b;
+}
+
+static void lineCode(int l, const char **a, const char **b) {
+    const char *ls = lineAt(l);
+    if (!ls) {
+        *a = *b = "";
+        return;
+    }
+    *a = ls;
+    *b = codeEnd(ls, lineEndOf(ls));
+    trim(a, b);
+}
+
+static unsigned long srcSum(const char *src) {
+    unsigned long h = 5381;
+    for (const char *c = src; *c; c++) h = h * 33 + (unsigned char)*c;
+    return h;
+}
+
+static bool buildUnits(void) {
+    int n = 1;
+    for (const char *c = g_src; *c; c++)
+        if (*c == '\n') n++;
+    g_nl = n;
+    if (g_nl > CMAXL) return false;
+    for (int l = 0; l <= g_nl + 1; l++) g_us[l] = g_ue[l] = g_dep[l] = g_outer[l] = g_close[l] = 0;
+    short stack[160];
+    int sp = 0, paren = 0, init = 0, cur = 0;
+    bool structHead = false, sawParen = false;
+    char prev = 0;
+    for (int l = 1; l <= g_nl; l++) {
+        const char *a, *b;
+        lineCode(l, &a, &b);
+        if (!cur) {
+            if (a >= b) continue;
+            cur = l;
+            g_dep[cur] = (short)sp;
+            g_outer[cur] = sp > 0 ? stack[0] : 0;
+            structHead = startsWord(a, b, "struct") || startsWord(a, b, "typedef") || startsWord(a, b, "enum") ||
+                         startsWord(a, b, "union");
+            sawParen = false;
+            prev = 0;
+        }
+        g_us[l] = (short)cur;
+        for (const char *c = a; c < b; c++) {
+            if (*c == '"' || *c == '\'') {
+                c = skipLit(c, b) - 1;
+                prev = 'x';
+                continue;
+            }
+            if (*c == '(' || *c == '[') {
+                paren++;
+                if (*c == '(') sawParen = true;
+            } else if ((*c == ')' || *c == ']') && paren > 0) {
+                paren--;
+            } else if (*c == '{') {
+                if (init > 0 || prev == '=' || prev == ',' || (structHead && !sawParen && paren == 0)) init++;
+                else if (sp < 160) stack[sp++] = (short)cur;
+            } else if (*c == '}') {
+                if (init > 0) init--;
+                else if (sp > 0) {
+                    int opener = stack[--sp];
+                    g_close[opener] = (short)l;
+                }
+            }
+            if (!isspace((unsigned char)*c)) prev = *c;
+        }
+        char last = b > a ? b[-1] : 0;
+        if (paren == 0 && init == 0 && (last == ';' || last == '{' || last == '}' || *a == '#')) {
+            g_ue[cur] = (short)l;
+            cur = 0;
+        }
+    }
+    if (cur) g_ue[cur] = (short)g_nl;
+    return true;
+}
+
+/* the next unit's first line after unit s, or 0 */
+static int nextUnit(int s) {
+    for (int l = g_ue[s] + 1; l <= g_nl; l++)
+        if (g_us[l] == l) return l;
+    return 0;
+}
+
+/* ---- tokens ---- */
+
+enum { K_END, K_ID, K_NUM, K_STR, K_CHR, K_OP };
+typedef struct {
+    int k;
+    const char *s;
+    int n;
+    int line;
+} CTok;
+
+#define CMAXT 1600
+static PSCAL_THREAD_LOCAL CTok g_tk[CMAXT + 1];
+static PSCAL_THREAD_LOCAL int g_ntk, g_pos;
+
+static bool lexSpan(const char *a, const char *b, int line) {
+    const char *c = a;
+    while (c < b) {
+        if (isspace((unsigned char)*c)) {
+            c++;
+            continue;
+        }
+        if (c[0] == '/' && c + 1 < b && c[1] == '*') {
+            const char *e = c + 2;
+            while (e + 1 < b && !(e[0] == '*' && e[1] == '/')) e++;
+            if (e + 1 >= b) return false;
+            c = e + 2;
+            continue;
+        }
+        if (g_ntk >= CMAXT) return false;
+        CTok *t = &g_tk[g_ntk++];
+        t->s = c;
+        t->line = line;
+        if (isalpha((unsigned char)*c) || *c == '_') {
+            while (c < b && wordCh(*c)) c++;
+            t->k = K_ID;
+        } else if (isdigit((unsigned char)*c) || (*c == '.' && c + 1 < b && isdigit((unsigned char)c[1]))) {
+            while (c < b && (isalnum((unsigned char)*c) || *c == '.')) c++;
+            t->k = K_NUM;
+        } else if (*c == '"' || *c == '\'') {
+            t->k = *c == '"' ? K_STR : K_CHR;
+            const char *e = skipLit(c, b);
+            if (e[-1] != *c || e == c + 1) return false;
+            c = e;
+        } else {
+            static const char *ops[] = {"->", "++", "--", "<<=", ">>=", "<<", ">>", "<=", ">=", "==", "!=", "&&",
+                                        "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "...", NULL};
+            int len = 1;
+            for (int i = 0; ops[i]; i++) {
+                size_t ol = strlen(ops[i]);
+                if ((size_t)(b - c) >= ol && strncmp(c, ops[i], ol) == 0) {
+                    len = (int)ol;
+                    break;
+                }
+            }
+            c += len;
+            t->k = K_OP;
+        }
+        t->n = (int)(c - t->s);
+    }
+    return true;
+}
+
+/* the tokens of lines from..to, each line's code alone */
+static bool lexLines(int from, int to) {
+    g_ntk = 0;
+    for (int l = from; l <= to; l++) {
+        const char *a, *b;
+        lineCode(l, &a, &b);
+        if (a < b && *a == '#') return false;
+        if (!lexSpan(a, b, l)) return false;
+    }
+    g_tk[g_ntk].k = K_END;
+    g_tk[g_ntk].s = "";
+    g_tk[g_ntk].n = 0;
+    g_tk[g_ntk].line = to;
+    g_pos = 0;
+    return true;
+}
+
+static bool tIs(int i, const char *w) {
+    if (i < 0 || i >= g_ntk) return false;
+    size_t l = strlen(w);
+    return g_tk[i].n == (int)l && strncmp(g_tk[i].s, w, l) == 0;
+}
+static bool at(const char *w) { return tIs(g_pos, w); }
+static bool eat(const char *w) {
+    if (!at(w)) return false;
+    g_pos++;
+    return true;
+}
+static bool atK(int k) { return g_pos < g_ntk ? g_tk[g_pos].k == k : k == K_END; }
+static bool atEnd(void) { return g_pos >= g_ntk; }
+
+static void tokText(int i, char *out, size_t n) {
+    if (i < 0 || i >= g_ntk) {
+        if (n) out[0] = '\0';
+        return;
+    }
+    snprintf(out, n, "%.*s", g_tk[i].n, g_tk[i].s);
+}
+
+/* ---- types, records, variables, functions ---- */
+
+enum { TU = 0, TI, TR, TT, TB, TREC, TARR, TIDX, TCMP };
+typedef struct {
+    int k, ek, rec;
+    char arr[32];
+} CT;
+
+typedef struct {
+    char name[32];
+    char f[12][32];
+    CT ft[12];
+    int nf;
+} CSt;
+
+typedef struct {
+    char name[32];
+    CT t;
+} CVar;
+
+enum { FN_PLAIN, FN_FIND, FN_CMP };
+typedef struct {
+    char name[32];
+    int kind;
+    CT ret;
+    int rec;             /* FN_FIND: the record of the array */
+    int arrP, cntP, keyP; /* FN_FIND (C): which parameters */
+    char keyField[32];
+    char key[3][32];
+    bool desc[3];
+    int nkey; /* FN_CMP */
+    int from, to;
+    bool isC;
+} CFn;
+
+static PSCAL_THREAD_LOCAL CSt g_st[16];
+static PSCAL_THREAD_LOCAL int g_nst;
+static PSCAL_THREAD_LOCAL CVar g_var[256];
+static PSCAL_THREAD_LOCAL int g_nvar;
+static PSCAL_THREAD_LOCAL CFn g_fns[32];
+static PSCAL_THREAD_LOCAL int g_nfn;
+static PSCAL_THREAD_LOCAL int g_curFn; /* the header line of the function a statement is in, 0 none */
+
+static CT mk(int k) {
+    CT t;
+    memset(&t, 0, sizeof(t));
+    t.k = k;
+    return t;
+}
+
+static int stFind(const char *s, int n) {
+    for (int i = 0; i < g_nst; i++)
+        if ((int)strlen(g_st[i].name) == n && strncmp(g_st[i].name, s, (size_t)n) == 0) return i;
+    return -1;
+}
+
+static void varSet(const char *s, int n, CT t) {
+    if (n <= 0 || n >= 32) return;
+    for (int i = g_nvar - 1; i >= 0; i--)
+        if ((int)strlen(g_var[i].name) == n && strncmp(g_var[i].name, s, (size_t)n) == 0) {
+            g_var[i].t = t;
+            return;
+        }
+    if (g_nvar == 256) return;
+    snprintf(g_var[g_nvar].name, sizeof(g_var[g_nvar].name), "%.*s", n, s);
+    g_var[g_nvar++].t = t;
+}
+
+static CT varGet(const char *s, int n) {
+    for (int i = g_nvar - 1; i >= 0; i--)
+        if ((int)strlen(g_var[i].name) == n && strncmp(g_var[i].name, s, (size_t)n) == 0) return g_var[i].t;
+    return mk(TU);
+}
+
+static CFn *fnFind(const char *s, int n) {
+    for (int i = 0; i < g_nfn; i++)
+        if ((int)strlen(g_fns[i].name) == n && strncmp(g_fns[i].name, s, (size_t)n) == 0) return &g_fns[i];
+    return NULL;
+}
+
+static bool wordUsed(const char *w) {
+    size_t wl = strlen(w);
+    for (const char *c = g_src; *c; c++)
+        if (strncmp(c, w, wl) == 0 && (c == g_src || !wordCh(c[-1])) && !wordCh(c[wl])) return true;
+    return false;
+}
+
+/* `name2`, `name3`, ...: a name the program does not use */
+static bool freshName(const char *base, char *out, size_t n) {
+    snprintf(out, n, "%s", base);
+    if (!wordUsed(out)) return true;
+    for (int k = 2; k < 10; k++) {
+        snprintf(out, n, "%s%d", base, k);
+        if (!wordUsed(out)) return true;
+    }
+    return false;
+}
+
+static const char *typeName(CT t, char *buf, size_t n) {
+    switch (t.k) {
+    case TI: return "Int";
+    case TR: return "Real";
+    case TT: return "Text";
+    case TB: return "Bool";
+    case TREC: return t.rec >= 0 && t.rec < g_nst ? g_st[t.rec].name : NULL;
+    case TARR: {
+        CT e = mk(t.ek);
+        e.rec = t.rec;
+        char eb[48];
+        const char *en = typeName(e, eb, sizeof(eb));
+        if (!en) return NULL;
+        snprintf(buf, n, "%s[]", en);
+        return buf;
+    }
+    default: return NULL;
+    }
+}
+
+static const char *zeroOf(CT t) {
+    switch (t.k) {
+    case TI: return "0";
+    case TR: return "0.0";
+    case TT: return "\"\"";
+    case TB: return "false";
+    default: return NULL;
+    }
+}
+
+/* an Aether type's text: `Int`, `Real[]`, `Total` */
+static CT aetherType(const char *a, const char *b) {
+    trim(&a, &b);
+    bool arr = false;
+    if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
+        arr = true;
+        b -= 2;
+    }
+    CT e = mk(TU);
+    if (b - a == 3 && !strncmp(a, "Int", 3)) e.k = TI;
+    else if (b - a == 4 && !strncmp(a, "Real", 4)) e.k = TR;
+    else if (b - a == 4 && !strncmp(a, "Text", 4)) e.k = TT;
+    else if (b - a == 4 && !strncmp(a, "Bool", 4)) e.k = TB;
+    else {
+        int r = stFind(a, (int)(b - a));
+        if (r >= 0) {
+            e.k = TREC;
+            e.rec = r;
+        }
+    }
+    if (!arr || e.k == TU) return e;
+    CT t = mk(TARR);
+    t.ek = e.k;
+    t.rec = e.rec;
+    return t;
+}
+
+/* ---- C types ---- */
+
+static bool intWord(int i) {
+    return tIs(i, "int") || tIs(i, "long") || tIs(i, "short") || tIs(i, "unsigned") || tIs(i, "signed") ||
+           tIs(i, "size_t");
+}
+static bool realWord(int i) { return tIs(i, "double") || tIs(i, "float"); }
+
+/* a C base type at g_pos: `const char`, `unsigned long`, `struct Total`;
+ * *base is TI, TR, TT (char), TB or TREC */
+static bool cBase(CT *base) {
+    int p = g_pos;
+    while (tIs(p, "const") || tIs(p, "static") || tIs(p, "inline") || tIs(p, "extern")) p++;
+    CT t = mk(TU);
+    if (tIs(p, "struct")) {
+        if (g_tk[p + 1].k != K_ID) return false;
+        int r = stFind(g_tk[p + 1].s, g_tk[p + 1].n);
+        if (r < 0) return false;
+        t.k = TREC;
+        t.rec = r;
+        p += 2;
+    } else if (tIs(p, "char")) {
+        t.k = TT;
+        p++;
+    } else if (tIs(p, "bool") || tIs(p, "_Bool")) {
+        t.k = TB;
+        p++;
+    } else if (intWord(p) || realWord(p)) {
+        bool real = false;
+        while (intWord(p) || realWord(p)) {
+            if (realWord(p)) real = true;
+            p++;
+        }
+        if (tIs(p, "int")) p++;
+        t.k = real ? TR : TI;
+    } else if (g_tk[p].k == K_ID && stFind(g_tk[p].s, g_tk[p].n) >= 0 && g_tk[p + 1].k == K_ID) {
+        /* a typedef'd record: `Total t;` */
+        t.k = TREC;
+        t.rec = stFind(g_tk[p].s, g_tk[p].n);
+        p++;
+    } else {
+        return false;
+    }
+    while (tIs(p, "const")) p++;
+    g_pos = p;
+    *base = t;
+    return true;
+}
+
+/* the Aether type of a declarator: `char *x` Text, `char x[64]` Text,
+ * `const char *x[]` Text[], `int x[16]` Int[], `struct T x[16]` T[] */
+static bool declType(CT base, int ptr, bool arr, CT *out) {
+    CT t = base;
+    if (base.k == TT) {
+        if (ptr + (arr ? 1 : 0) == 1) t = mk(TT);
+        else if (ptr == 1 && arr) {
+            t = mk(TARR);
+            t.ek = TT;
+        } else
+            return false;
+    } else if (ptr == 0) {
+        if (arr) {
+            t = mk(TARR);
+            t.ek = base.k;
+            t.rec = base.rec;
+        }
+    } else {
+        return false;
+    }
+    *out = t;
+    return true;
+}
+
+/* ---- expressions ---- */
+
+static bool xE(char *out, size_t n, CT *t);
+
+static bool isIntLit(const char *s) {
+    if (*s == '-') s++;
+    if (!*s) return false;
+    for (; *s; s++)
+        if (!isdigit((unsigned char)*s)) return false;
+    return true;
+}
+
+static void toReal(const char *s, char *out, size_t n) {
+    if (isIntLit(s)) snprintf(out, n, "%s.0", s);
+    else snprintf(out, n, "real(%s)", s);
+}
+
+/* a call's arguments: `(a, b)` at g_pos, each in Aether */
+static int xArgs(char args[][400], CT *types, int max) {
+    if (!eat("(")) return -1;
+    int na = 0;
+    if (eat(")")) return 0;
+    for (;;) {
+        if (na == max) return -1;
+        if (!xE(args[na], sizeof(args[na]), &types[na])) return -1;
+        na++;
+        if (eat(")")) return na;
+        if (!eat(",")) return -1;
+    }
+}
+
+static bool xPrimary(char *out, size_t n, CT *t) {
+    if (atEnd()) return false;
+    CTok tk = g_tk[g_pos];
+    if (tk.k == K_NUM) {
+        g_pos++;
+        char num[64];
+        int len = tk.n < 60 ? tk.n : 60;
+        snprintf(num, sizeof(num), "%.*s", len, tk.s);
+        bool real = strpbrk(num, ".eE") && !(num[0] == '0' && (num[1] == 'x' || num[1] == 'X'));
+        size_t l = strlen(num);
+        while (l > 0 && strchr("uUlLfF", num[l - 1]) && !(real && (num[l - 1] == 'e'))) num[--l] = '\0';
+        if (real && num[0] == '.') snprintf(out, n, "0%s", num);
+        else if (real && num[l - 1] == '.') snprintf(out, n, "%s0", num);
+        else snprintf(out, n, "%s", num);
+        *t = mk(real ? TR : TI);
+        return true;
+    }
+    if (tk.k == K_STR) {
+        g_pos++;
+        if (atK(K_STR)) return false;
+        snprintf(out, n, "%.*s", tk.n, tk.s);
+        *t = mk(TT);
+        return true;
+    }
+    if (tk.k == K_CHR) {
+        g_pos++;
+        if (tk.n == 3 && tk.s[1] != '\\' && tk.s[1] != '"') snprintf(out, n, "\"%c\"", tk.s[1]);
+        else if (tk.n == 4 && tk.s[1] == '\\' && strchr("nt\\", tk.s[2])) snprintf(out, n, "\"\\%c\"", tk.s[2]);
+        else return false;
+        *t = mk(TT);
+        return true;
+    }
+    if (tk.k == K_OP && tIs(g_pos, "(")) {
+        g_pos++;
+        char in[600];
+        CT it;
+        if (!xE(in, sizeof(in), &it) || !eat(")")) return false;
+        snprintf(out, n, "(%s)", in);
+        *t = it;
+        return true;
+    }
+    if (tk.k != K_ID) return false;
+    char name[64];
+    tokText(g_pos, name, sizeof(name));
+    if (!strcmp(name, "true") || !strcmp(name, "false")) {
+        g_pos++;
+        snprintf(out, n, "%s", name);
+        *t = mk(TB);
+        return true;
+    }
+    if (!strcmp(name, "NULL") || !strcmp(name, "nullptr")) return false;
+    if (!strcmp(name, "sizeof")) {
+        /* `sizeof(a) / sizeof(a[0])` */
+        int p = g_pos;
+        if (tIs(p + 1, "(") && g_tk[p + 2].k == K_ID && tIs(p + 3, ")") && tIs(p + 4, "/") && tIs(p + 5, "sizeof") &&
+            tIs(p + 6, "(") && g_tk[p + 7].n == g_tk[p + 2].n &&
+            !strncmp(g_tk[p + 7].s, g_tk[p + 2].s, (size_t)g_tk[p + 2].n) && tIs(p + 8, "[") && tIs(p + 9, "0") &&
+            tIs(p + 10, "]") && tIs(p + 11, ")")) {
+            snprintf(out, n, "length(%.*s)", g_tk[p + 2].n, g_tk[p + 2].s);
+            g_pos = p + 12;
+            *t = mk(TI);
+            return true;
+        }
+        return false;
+    }
+    if (tIs(g_pos + 1, "(")) {
+        g_pos++;
+        char args[6][400];
+        CT at6[6];
+        int na = xArgs(args, at6, 6);
+        if (na < 0) return false;
+        if (!strcmp(name, "strcmp") && na == 2) {
+            snprintf(out, n, "%s\x01%s", args[0], args[1]);
+            *t = mk(TCMP);
+            return true;
+        }
+        if (!strcmp(name, "strlen") && na == 1) {
+            snprintf(out, n, "string_len(%s)", args[0]);
+            *t = mk(TI);
+            return true;
+        }
+        if ((!strcmp(name, "atoi") || !strcmp(name, "atol")) && na == 1) {
+            snprintf(out, n, "parse_int(%s)", args[0]);
+            *t = mk(TI);
+            return true;
+        }
+        if ((!strcmp(name, "abs") || !strcmp(name, "fabs")) && na == 1) {
+            snprintf(out, n, "abs(%s)", args[0]);
+            *t = at6[0];
+            return true;
+        }
+        CFn *f = fnFind(name, (int)strlen(name));
+        if (!f || f->kind != FN_PLAIN) return false;
+        CBuf o;
+        binit(&o, out, n);
+        bfmt(&o, "%s(", name);
+        for (int i = 0; i < na; i++) bfmt(&o, "%s%s", i ? ", " : "", args[i]);
+        bput(&o, ")");
+        *t = f->ret;
+        return o.ok;
+    }
+    g_pos++;
+    snprintf(out, n, "%s", name);
+    *t = varGet(name, (int)strlen(name));
+    return true;
+}
+
+static bool xPostfix(char *out, size_t n, CT *t) {
+    bool stmtLv = g_stmtLv; /* only this level, not an index inside it */
+    g_stmtLv = false;
+    char base[700];
+    CT bt;
+    if (!xPrimary(base, sizeof(base), &bt)) return false;
+    for (;;) {
+        if (eat("[")) {
+            char idx[400];
+            CT it;
+            if (!xE(idx, sizeof(idx), &it) || !eat("]")) return false;
+            char nb[700];
+            if (snprintf(nb, sizeof(nb), "%s[%s]", base, idx) >= (int)sizeof(nb)) return false;
+            snprintf(base, sizeof(base), "%s", nb);
+            if (bt.k == TARR) {
+                CT e = mk(bt.ek);
+                e.rec = bt.rec;
+                bt = e;
+            } else if (bt.k != TT) {
+                bt = mk(TU);
+            }
+            continue;
+        }
+        bool arrow = at("->");
+        if (arrow || at(".")) {
+            g_pos++;
+            if (!atK(K_ID)) return false;
+            char f[40];
+            tokText(g_pos, f, sizeof(f));
+            g_pos++;
+            char nb[700];
+            int rec = -1;
+            if (arrow && bt.k == TIDX) {
+                if (snprintf(nb, sizeof(nb), "%s[%s].%s", bt.arr, base, f) >= (int)sizeof(nb)) return false;
+                rec = bt.rec;
+            } else if (bt.k == TREC || (arrow && bt.k == TU) || (!arrow && bt.k == TU)) {
+                if (snprintf(nb, sizeof(nb), "%s.%s", base, f) >= (int)sizeof(nb)) return false;
+                rec = bt.k == TREC ? bt.rec : -1;
+            } else {
+                return false;
+            }
+            snprintf(base, sizeof(base), "%s", nb);
+            bt = mk(TU);
+            if (rec >= 0 && rec < g_nst)
+                for (int i = 0; i < g_st[rec].nf; i++)
+                    if (!strcmp(g_st[rec].f[i], f)) bt = g_st[rec].ft[i];
+            continue;
+        }
+        break;
+    }
+    if (!stmtLv && (at("++") || at("--"))) return false;
+    snprintf(out, n, "%s", base);
+    *t = bt;
+    return true;
+}
+
+static bool simpleText(const char *s) {
+    for (const char *c = s; *c; c++)
+        if (*c == ' ') return false;
+    return true;
+}
+
+static bool xUnary(char *out, size_t n, CT *t) {
+    if (eat("!")) {
+        char in[700];
+        CT it;
+        if (!xUnary(in, sizeof(in), &it)) return false;
+        if (it.k == TCMP) {
+            char *sep = strchr(in, '\x01');
+            *sep = '\0';
+            snprintf(out, n, "%s == %s", in, sep + 1);
+        } else if (it.k == TB || it.k == TU) {
+            snprintf(out, n, simpleText(in) ? "!%s" : "!(%s)", in);
+        } else if (it.k == TI) {
+            snprintf(out, n, "%s == 0", in);
+        } else {
+            return false;
+        }
+        *t = mk(TB);
+        return true;
+    }
+    if (eat("-")) {
+        char in[700];
+        CT it;
+        if (!xUnary(in, sizeof(in), &it) || it.k == TCMP) return false;
+        snprintf(out, n, "-%s", in);
+        *t = it;
+        return true;
+    }
+    /* a cast: `(int)x`, `(double)n` */
+    if (at("(") && (intWord(g_pos + 1) || realWord(g_pos + 1))) {
+        int p = g_pos + 1;
+        bool real = false;
+        while (intWord(p) || realWord(p)) {
+            if (realWord(p)) real = true;
+            p++;
+        }
+        if (!tIs(p, ")")) return false;
+        g_pos = p + 1;
+        char in[700];
+        CT it;
+        if (!xUnary(in, sizeof(in), &it)) return false;
+        if (real) {
+            if (it.k == TI) toReal(in, out, n);
+            else snprintf(out, n, "%s", in);
+            *t = mk(TR);
+        } else {
+            if (it.k == TR) snprintf(out, n, "int(%s)", in);
+            else snprintf(out, n, "%s", in);
+            *t = mk(TI);
+        }
+        return true;
+    }
+    if (at("&") || at("*") || at("++") || at("--") || at("~")) return false;
+    return xPostfix(out, n, t);
+}
+
+static int binPrec(int i) {
+    if (tIs(i, "||")) return 1;
+    if (tIs(i, "&&")) return 2;
+    if (tIs(i, "==") || tIs(i, "!=")) return 3;
+    if (tIs(i, "<") || tIs(i, "<=") || tIs(i, ">") || tIs(i, ">=")) return 4;
+    if (tIs(i, "+") || tIs(i, "-")) return 5;
+    if (tIs(i, "*") || tIs(i, "/") || tIs(i, "%")) return 6;
+    return 0;
+}
+
+static bool truthy(char *s, size_t n, CT t) {
+    if (t.k == TB || t.k == TU) return true;
+    if (t.k == TI) {
+        char tmp[700];
+        snprintf(tmp, sizeof(tmp), "%s != 0", s);
+        snprintf(s, n, "%s", tmp);
+        return true;
+    }
+    return false;
+}
+
+static bool combine(const char *op, char *l, CT lt, char *r, CT rt, char *out, size_t n, CT *t) {
+    bool cmpOp = !strcmp(op, "==") || !strcmp(op, "!=") || !strcmp(op, "<") || !strcmp(op, "<=") ||
+                 !strcmp(op, ">") || !strcmp(op, ">=");
+    if (lt.k == TCMP) {
+        if (!cmpOp || strcmp(r, "0") != 0) return false;
+        char *sep = strchr(l, '\x01');
+        *sep = '\0';
+        snprintf(out, n, "%s %s %s", l, op, sep + 1);
+        *t = mk(TB);
+        return true;
+    }
+    if (rt.k == TCMP) return false;
+    if (!strcmp(op, "&&") || !strcmp(op, "||")) {
+        if (!truthy(l, 700, lt) || !truthy(r, 700, rt)) return false;
+        snprintf(out, n, "%s %s %s", l, op, r);
+        *t = mk(TB);
+        return true;
+    }
+    char lr[720], rr[720];
+    snprintf(lr, sizeof(lr), "%s", l);
+    snprintf(rr, sizeof(rr), "%s", r);
+    if (lt.k == TI && rt.k == TR) toReal(l, lr, sizeof(lr));
+    if (lt.k == TR && rt.k == TI) toReal(r, rr, sizeof(rr));
+    if (cmpOp) {
+        snprintf(out, n, "%s %s %s", lr, op, rr);
+        *t = mk(TB);
+        return true;
+    }
+    if (lt.k == TT || rt.k == TT || lt.k == TB || rt.k == TB) return false;
+    bool idiv = !strcmp(op, "/") && lt.k == TI && rt.k == TI;
+    if (snprintf(out, n, "%s %s %s", lr, idiv ? "div" : op, rr) >= (int)n) return false;
+    *t = mk(lt.k == TR || rt.k == TR ? TR : (lt.k == TI && rt.k == TI ? TI : TU));
+    return true;
+}
+
+static bool xBin(int minPrec, char *out, size_t n, CT *t) {
+    char lb[700];
+    CT lt;
+    if (!xUnary(lb, sizeof(lb), &lt)) return false;
+    for (;;) {
+        int pr = binPrec(g_pos);
+        if (!pr || pr < minPrec) break;
+        char op[4];
+        tokText(g_pos, op, sizeof(op));
+        g_pos++;
+        char rb[700];
+        CT rt;
+        if (!xBin(pr + 1, rb, sizeof(rb), &rt)) return false;
+        char nb[700];
+        CT nt;
+        if (!combine(op, lb, lt, rb, rt, nb, sizeof(nb), &nt)) return false;
+        snprintf(lb, sizeof(lb), "%s", nb);
+        lt = nt;
+    }
+    if (snprintf(out, n, "%s", lb) >= (int)n) return false;
+    *t = lt;
+    return true;
+}
+
+static bool xE(char *out, size_t n, CT *t) {
+    char c[700];
+    CT ct;
+    if (!xBin(1, c, sizeof(c), &ct)) return false;
+    if (!eat("?")) {
+        if (snprintf(out, n, "%s", c) >= (int)n) return false;
+        *t = ct;
+        return true;
+    }
+    char a[600], b[600];
+    CT at2, bt;
+    if (!truthy(c, sizeof(c), ct) || !xBin(1, a, sizeof(a), &at2) || !eat(":") || !xE(b, sizeof(b), &bt))
+        return false;
+    if (snprintf(out, n, "if %s { %s } else { %s }", c, a, b) >= (int)n) return false;
+    *t = at2.k ? at2 : bt;
+    return true;
+}
+
+/* a condition: Bool, or an Int that is true when not 0 */
+static bool xCond(char *out, size_t n) {
+    CT t;
+    if (!xE(out, n, &t)) return false;
+    if (t.k == TCMP) return false;
+    return truthy(out, n, t);
+}
+
+/* ---- printf ---- */
+
+static bool xPrintf(CBuf *o, bool isPuts) {
+    char args[12][400];
+    CT types[12];
+    int na = xArgs(args, types, 12);
+    if (na < 1) return false;
+    if (isPuts) {
+        if (na != 1) return false;
+        bfmt(o, "fx { println(%s); }", args[0]);
+        return true;
+    }
+    /* Aether's `printf` takes C's formats as they are (`%-8s`, `%5.2f`,
+     * `%ld`, `%%`): only the arguments change */
+    const char *f = args[0];
+    size_t fl = strlen(f);
+    if (fl < 2 || f[0] != '"' || f[fl - 1] != '"') return false;
+    char out[1400];
+    CBuf ob;
+    binit(&ob, out, sizeof(out));
+    bput(&ob, f);
+    int ai = 1;
+    for (const char *c = f + 1; c < f + fl - 1; c++) {
+        if (*c == '\\' && c[1]) {
+            c++;
+            continue;
+        }
+        if (*c != '%') continue;
+        if (c[1] == '%') {
+            c++;
+            continue;
+        }
+        const char *s = c + 1;
+        while (*s && strchr("-+ #0", *s)) s++;
+        while (isdigit((unsigned char)*s)) s++;
+        if (*s == '.') {
+            s++;
+            while (isdigit((unsigned char)*s)) s++;
+        }
+        while (*s && strchr("lhzjtL", *s)) s++;
+        char conv = *s;
+        if (!conv || !strchr("diuxXocsfeEgG", conv) || ai >= na) return false;
+        CT at2 = types[ai];
+        char rv[420];
+        snprintf(rv, sizeof(rv), "%s", args[ai]);
+        if (strchr("feEgG", conv)) {
+            if (at2.k == TI) toReal(args[ai], rv, sizeof(rv));
+            else if (at2.k != TR && at2.k != TU) return false;
+        } else if (conv == 's') {
+            if (at2.k != TT && at2.k != TU) return false;
+        } else if (at2.k != TI && at2.k != TU) {
+            return false;
+        }
+        bfmt(&ob, ", %s", rv);
+        ai++;
+        c = s;
+    }
+    if (ai != na || !ob.ok) return false;
+    bfmt(o, "fx { printf(%s); }", out);
+    return true;
+}
+
+/* ---- statements ---- */
+
+static bool xStmt(CBuf *o, bool *open);
+
+/* a body: `{ ... }`, an open `{` at the end, or one statement */
+static bool xBody(CBuf *o, bool *open) {
+    if (eat("{")) {
+        if (atEnd()) {
+            *open = true;
+            return true;
+        }
+        bool first = true;
+        while (!at("}")) {
+            if (atEnd()) return false;
+            if (!first) bput(o, " ");
+            first = false;
+            bool op2 = false;
+            if (!xStmt(o, &op2) || op2) return false;
+        }
+        g_pos++;
+        return true;
+    }
+    return xStmt(o, open);
+}
+
+/* `x++`, `x += e`, `x = e`, with `x` already read as `lv` of type `lt` */
+static bool xAssign(CBuf *o, const char *lv, CT lt) {
+    if (eat("++") || eat("--")) {
+        bool inc = tIs(g_pos - 1, "++");
+        if (lt.k != TI && lt.k != TU && lt.k != TR) return false;
+        bfmt(o, "%s = %s %s 1;", lv, lv, inc ? "+" : "-");
+        return eat(";");
+    }
+    const char *ops[] = {"+=", "-=", "*=", "/=", "%=", "=", NULL};
+    for (int i = 0; ops[i]; i++) {
+        if (!eat(ops[i])) continue;
+        char v[700];
+        CT vt;
+        if (!xE(v, sizeof(v), &vt) || !eat(";")) return false;
+        if (vt.k == TCMP) return false;
+        char vr[720];
+        snprintf(vr, sizeof(vr), "%s", v);
+        if (lt.k == TR && vt.k == TI) toReal(v, vr, sizeof(vr));
+        if (lt.k == TI && vt.k == TR) return false;
+        if (!strcmp(ops[i], "=")) {
+            bfmt(o, "%s = %s;", lv, vr);
+        } else {
+            char opc = ops[i][0];
+            bool idiv = opc == '/' && lt.k == TI && vt.k == TI;
+            if (strchr(vr, ' ') && opc != '+')
+                bfmt(o, "%s = %s %s (%s);", lv, lv, idiv ? "div" : (char[]){opc, 0}, vr);
+            else
+                bfmt(o, "%s = %s %s %s;", lv, lv, idiv ? "div" : (char[]){opc, 0}, vr);
+        }
+        return true;
+    }
+    return false;
+}
+
+/* `struct Total *t = find(totals, &ntotals, r);` with `find` a find-or-add
+ * helper: the index, and the append when it is missing */
+static bool xFindDecl(CBuf *o, const char *name, CFn *f) {
+    char arr[64], cnt[64], key[400];
+    if (f->kind != FN_FIND || !eat("(")) return false;
+    int np = 0;
+    char args[4][400];
+    CT types[4];
+    bool cntSeen = false;
+    for (;;) {
+        if (np == 4) return false;
+        if (at("&") && g_tk[g_pos + 1].k == K_ID) {
+            tokText(g_pos + 1, args[np], sizeof(args[np]));
+            g_pos += 2;
+            types[np] = mk(TI);
+            if (np == f->cntP) cntSeen = true;
+        } else if (!xE(args[np], sizeof(args[np]), &types[np])) {
+            return false;
+        }
+        np++;
+        if (eat(")")) break;
+        if (!eat(",")) return false;
+    }
+    if (!eat(";")) return false;
+    if (f->isC) {
+        if (np != 3 || !cntSeen || f->arrP < 0 || f->keyP < 0) return false;
+        snprintf(arr, sizeof(arr), "%s", args[f->arrP]);
+        snprintf(cnt, sizeof(cnt), "%s", args[f->cntP]);
+        snprintf(key, sizeof(key), "%s", args[f->keyP]);
+    } else {
+        /* the Aether helper `find(a, name)` and the C call's `&count` */
+        if (np != 3) return false;
+        int ki = -1, ci = -1, ai = -1;
+        for (int i = 0; i < 3; i++) {
+            if (tIs(-1, "")) break;
+        }
+        /* the array is the first, the count the one written with `&` */
+        ai = 0;
+        for (int i = 1; i < 3; i++) {
+            CT vt = varGet(args[i], (int)strlen(args[i]));
+            if (ci < 0 && vt.k == TI && strchr(args[i], ' ') == NULL && strchr(args[i], '"') == NULL) ci = i;
+            else ki = i;
+        }
+        if (ci < 0 || ki < 0) return false;
+        snprintf(arr, sizeof(arr), "%s", args[ai]);
+        snprintf(cnt, sizeof(cnt), "%s", args[ci]);
+        snprintf(key, sizeof(key), "%s", args[ki]);
+    }
+    int rec = f->rec;
+    if (rec < 0 || rec >= g_nst) return false;
+    CSt *st = &g_st[rec];
+    bfmt(o, "let %s: Int = %s(%s, %s); if %s < 0 { %s = %s + [new %s { ", name, f->name, arr, key, name, arr, arr,
+         st->name);
+    for (int i = 0; i < st->nf; i++) {
+        const char *z = !strcmp(st->f[i], f->keyField) ? key : zeroOf(st->ft[i]);
+        if (!z) return false;
+        bfmt(o, "%s%s: %s", i ? ", " : "", st->f[i], z);
+    }
+    bfmt(o, " }]; %s = %s + 1; %s = %s - 1; }", cnt, cnt, name, cnt);
+    CT it = mk(TIDX);
+    it.rec = rec;
+    snprintf(it.arr, sizeof(it.arr), "%s", arr);
+    varSet(name, (int)strlen(name), it);
+    return true;
+}
+
+static bool xDecl(CBuf *o) {
+    CT base;
+    int save = g_pos;
+    if (!cBase(&base)) return false;
+    bool first = true;
+    for (;;) {
+        int ptr = 0;
+        while (eat("*")) ptr++;
+        while (eat("const")) {}
+        if (!atK(K_ID)) {
+            g_pos = save;
+            return false;
+        }
+        char name[40];
+        tokText(g_pos, name, sizeof(name));
+        g_pos++;
+        bool arr = false;
+        char dim[64] = "";
+        if (eat("[")) {
+            arr = true;
+            if (!at("]")) {
+                CT dt;
+                if (!xE(dim, sizeof(dim), &dt)) return false;
+            }
+            if (!eat("]")) return false;
+        }
+        if (at("(")) {
+            g_pos = save;
+            return false;
+        }
+        if (!first) bput(o, " ");
+        first = false;
+        /* `struct Total *t = find(...)` */
+        if (base.k == TREC && ptr == 1 && !arr && eat("=")) {
+            if (!atK(K_ID)) return false;
+            CFn *f = fnFind(g_tk[g_pos].s, g_tk[g_pos].n);
+            if (!f || f->kind != FN_FIND) return false;
+            g_pos++;
+            return xFindDecl(o, name, f);
+        }
+        CT t;
+        if (!declType(base, ptr, arr, &t)) return false;
+        char tb[64];
+        const char *tn = typeName(t, tb, sizeof(tb));
+        if (!tn) return false;
+        if (eat("=")) {
+            if (at("{")) {
+                g_pos++;
+                bput(o, "");
+                char items[2400];
+                CBuf ib;
+                binit(&ib, items, sizeof(items));
+                int k = 0;
+                while (!at("}")) {
+                    char v[400];
+                    CT vt;
+                    if (!xE(v, sizeof(v), &vt)) return false;
+                    char vr[420];
+                    snprintf(vr, sizeof(vr), "%s", v);
+                    if (t.k == TARR && t.ek == TR && vt.k == TI) toReal(v, vr, sizeof(vr));
+                    bfmt(&ib, "%s%s", k++ ? ", " : "", vr);
+                    if (!eat(",")) break;
+                }
+                if (!eat("}") || !ib.ok || t.k != TARR) return false;
+                bfmt(o, "let %s: %s = [%s];", name, tn, items);
+            } else if (atK(K_ID) && (tIs(g_pos, "strtol") || tIs(g_pos, "strtoll") || tIs(g_pos, "strtod") ||
+                                     tIs(g_pos, "strtof"))) {
+                bool real = tIs(g_pos, "strtod") || tIs(g_pos, "strtof");
+                g_pos++;
+                if (!eat("(")) return false;
+                char s[400];
+                CT st;
+                if (!xE(s, sizeof(s), &st) || !eat(",") || !eat("&") || !atK(K_ID)) return false;
+                g_pos++;
+                if (!real) {
+                    if (!eat(",") || !atK(K_NUM) || !tIs(g_pos, "10")) return false;
+                    g_pos++;
+                }
+                if (!eat(")")) return false;
+                if ((real && t.k != TR) || (!real && t.k != TI)) return false;
+                char ok[48], okb[44];
+                snprintf(okb, sizeof(okb), "%sOk", name);
+                if (!freshName(okb, ok, sizeof(ok))) return false;
+                bfmt(o, "let (%s, %s) = %s(%s);", name, ok, real ? "try_parse_real" : "try_parse_int", s);
+                varSet(ok, (int)strlen(ok), mk(TB));
+            } else {
+                char v[700];
+                CT vt;
+                if (!xE(v, sizeof(v), &vt) || vt.k == TCMP) return false;
+                char vr[720];
+                snprintf(vr, sizeof(vr), "%s", v);
+                if (t.k == TR && vt.k == TI) toReal(v, vr, sizeof(vr));
+                if (t.k == TI && vt.k == TR) return false;
+                /* `const int limit = 5;`: a literal keeps its `const` */
+                bool lit = vr[0] == '"' || isdigit((unsigned char)vr[0]) ||
+                           (vr[0] == '-' && isdigit((unsigned char)vr[1]));
+                for (const char *c = vr; lit && *c && vr[0] != '"'; c++)
+                    if (!isdigit((unsigned char)*c) && *c != '.' && *c != '-' && *c != 'e') lit = false;
+                bool keepConst = tIs(save, "const") && ptr == 0 && !arr && lit;
+                bfmt(o, "%s %s: %s = %s;", keepConst ? "const" : "let", name, tn, vr);
+            }
+        } else if (t.k == TARR) {
+            if (t.ek == TREC || !dim[0]) bfmt(o, "let %s: %s = [];", name, tn);
+            else {
+                CT e = mk(t.ek);
+                bfmt(o, "let %s: %s = [%s; %s];", name, tn, zeroOf(e), dim);
+            }
+        } else if (t.k == TT && arr && at(";") && tIs(g_pos + 1, "strcpy") && tIs(g_pos + 2, "(") &&
+                   g_tk[g_pos + 3].k == K_ID && (int)strlen(name) == g_tk[g_pos + 3].n &&
+                   !strncmp(name, g_tk[g_pos + 3].s, strlen(name)) && tIs(g_pos + 4, ",")) {
+            /* `char buf[64]; strcpy(buf, s);` */
+            g_pos += 5;
+            char v[600];
+            CT vt;
+            if (!xE(v, sizeof(v), &vt) || !eat(")") || vt.k != TT) return false;
+            bfmt(o, "let %s: Text = %s;", name, v);
+        } else if (t.k == TT && ptr == 1 && !arr && at(";")) {
+            /* `char *end;` for strtol: nothing in Aether */
+            char amp[48];
+            snprintf(amp, sizeof(amp), "&%s", name);
+            if (!hasText(g_src, g_src + strlen(g_src), amp)) return false;
+        } else {
+            const char *z = zeroOf(t);
+            if (!z) return false;
+            bfmt(o, "let %s: %s = %s;", name, tn, z);
+        }
+        varSet(name, (int)strlen(name), t);
+        if (eat(";")) return true;
+        if (!eat(",")) return false;
+    }
+}
+
+/* the `if` that checks a strtol: `if (*end != '\0' || end == qs) { ... }` */
+static bool endCheck(const char *ok, CBuf *o) {
+    int p = g_pos;
+    if (!tIs(p, "if") || !tIs(p + 1, "(")) return false;
+    int depth = 0, q = p + 1;
+    bool mentionsEnd = false;
+    for (; q < g_ntk; q++) {
+        if (tIs(q, "(")) depth++;
+        else if (tIs(q, ")") && --depth == 0) break;
+        else if (tIs(q, "'\\0'") || tIs(q, "end") || tIs(q, "endp") || tIs(q, "ep")) mentionsEnd = true;
+    }
+    if (!mentionsEnd || q >= g_ntk) return false;
+    g_pos = q + 1;
+    bfmt(o, " if !%s { ", ok);
+    bool open = false;
+    if (!xBody(o, &open) || open) return false;
+    bput(o, " }");
+    return true;
+}
+
+static bool xStmt(CBuf *o, bool *open) {
+    *open = false;
+    if (atEnd()) return false;
+    if (eat(";")) return true;
+    if (at("{")) return false;
+    if (eat("if")) {
+        char c[700];
+        if (!eat("(") || !xCond(c, sizeof(c)) || !eat(")")) return false;
+        bfmt(o, "if %s {", c);
+        CBuf body;
+        char bb[3000];
+        binit(&body, bb, sizeof(bb));
+        if (!xBody(&body, open) || !body.ok) return false;
+        if (*open) return true;
+        bfmt(o, " %s }", bb);
+        if (eat("else")) {
+            if (at("if")) {
+                bput(o, " else ");
+                return xStmt(o, open);
+            }
+            binit(&body, bb, sizeof(bb));
+            if (!xBody(&body, open) || !body.ok) return false;
+            if (*open) {
+                bput(o, " else {");
+                return true;
+            }
+            bfmt(o, " else { %s }", bb);
+        }
+        return true;
+    }
+    if (eat("for")) {
+        if (!eat("(")) return false;
+        bool decl = false;
+        while (intWord(g_pos)) {
+            g_pos++;
+            decl = true;
+        }
+        if (!atK(K_ID)) return false;
+        char v[40];
+        tokText(g_pos, v, sizeof(v));
+        g_pos++;
+        if (!decl && varGet(v, (int)strlen(v)).k != TU) return false;
+        char a[300], b[300];
+        CT at2, bt;
+        if (!eat("=") || !xE(a, sizeof(a), &at2) || !eat(";")) return false;
+        if (!tIs(g_pos, v) && !(g_tk[g_pos].n == (int)strlen(v) && !strncmp(g_tk[g_pos].s, v, strlen(v))))
+            return false;
+        g_pos++;
+        bool le = at("<=");
+        if (!eat("<") && !eat("<=") && !eat("!=")) return false;
+        if (!xE(b, sizeof(b), &bt) || !eat(";")) return false;
+        bool step = false;
+        if (g_tk[g_pos].n == (int)strlen(v) && !strncmp(g_tk[g_pos].s, v, strlen(v))) {
+            g_pos++;
+            if (eat("++")) step = true;
+            else if (eat("+=") && eat("1")) step = true;
+        } else if (eat("++") && g_tk[g_pos].n == (int)strlen(v) && !strncmp(g_tk[g_pos].s, v, strlen(v))) {
+            g_pos++;
+            step = true;
+        }
+        if (!step || !eat(")")) return false;
+        varSet(v, (int)strlen(v), mk(TI));
+        bfmt(o, "loop %s in %s..%s%s {", v, a, b, le ? " + 1" : "");
+        CBuf body;
+        char bb[3000];
+        binit(&body, bb, sizeof(bb));
+        if (!xBody(&body, open) || !body.ok) return false;
+        if (!*open) bfmt(o, " %s }", bb);
+        return true;
+    }
+    if (eat("while")) {
+        char c[700];
+        if (!eat("(") || !xCond(c, sizeof(c)) || !eat(")")) return false;
+        bfmt(o, "loop %s {", c);
+        CBuf body;
+        char bb[3000];
+        binit(&body, bb, sizeof(bb));
+        if (!xBody(&body, open) || !body.ok) return false;
+        if (!*open) bfmt(o, " %s }", bb);
+        return true;
+    }
+    if (eat("return")) {
+        if (eat(";")) {
+            bput(o, "ret;");
+            return true;
+        }
+        char v[700];
+        CT vt;
+        if (!xE(v, sizeof(v), &vt) || vt.k == TCMP || !eat(";")) return false;
+        bfmt(o, "ret %s;", v);
+        return true;
+    }
+    if (eat("continue") || eat("break")) {
+        bfmt(o, "%s;", tIs(g_pos - 1, "continue") ? "continue" : "break");
+        return eat(";");
+    }
+    if (at("else") || at("do") || at("switch") || at("goto")) return false;
+    {
+        int save = g_pos;
+        CT base;
+        if (cBase(&base)) {
+            g_pos = save;
+            return xDecl(o);
+        }
+        g_pos = save;
+    }
+    if (eat("++") || eat("--")) {
+        bool inc = tIs(g_pos - 1, "++");
+        char lv[700];
+        CT lt;
+        if (!xPostfix(lv, sizeof(lv), &lt) || !eat(";")) return false;
+        bfmt(o, "%s = %s %s 1;", lv, lv, inc ? "+" : "-");
+        return true;
+    }
+    if (atK(K_ID) && tIs(g_pos + 1, "(")) {
+        char fname[40];
+        tokText(g_pos, fname, sizeof(fname));
+        if (!strcmp(fname, "printf") || !strcmp(fname, "puts")) {
+            g_pos++;
+            return xPrintf(o, fname[0] == 'p' && fname[1] == 'u') && eat(";");
+        }
+        if (!strcmp(fname, "free")) {
+            int d = 0;
+            for (g_pos++; !atEnd(); g_pos++) {
+                if (at("(")) d++;
+                else if (at(")") && --d == 0) break;
+            }
+            g_pos++;
+            return eat(";");
+        }
+        if (!strcmp(fname, "strcpy") || !strcmp(fname, "strcat")) {
+            g_pos += 2;
+            char d[400], s[400];
+            CT dt, st;
+            if (!xE(d, sizeof(d), &dt) || !eat(",") || !xE(s, sizeof(s), &st) || !eat(")") || !eat(";"))
+                return false;
+            if (fname[3] == 'c' && fname[4] == 'a') bfmt(o, "%s = %s + %s;", d, d, s);
+            else bfmt(o, "%s = %s;", d, s);
+            return true;
+        }
+        if (!strcmp(fname, "qsort")) {
+            g_pos += 2;
+            if (!atK(K_ID)) return false;
+            char arr[40];
+            tokText(g_pos, arr, sizeof(arr));
+            g_pos++;
+            /* the count and the size: skipped to the comparator */
+            int d = 0;
+            int lastId = -1;
+            for (; !atEnd(); g_pos++) {
+                if (at("(")) d++;
+                else if (at(")")) {
+                    if (d == 0) break;
+                    d--;
+                } else if (d == 0 && atK(K_ID)) lastId = g_pos;
+            }
+            if (!eat(")") || !eat(";") || lastId < 0) return false;
+            CFn *f = fnFind(g_tk[lastId].s, g_tk[lastId].n);
+            if (!f || f->kind != FN_CMP || f->nkey < 1) return false;
+            char e[400];
+            snprintf(e, sizeof(e), "%s", arr);
+            for (int k = f->nkey - 1; k >= 0; k--) {
+                char ne[440];
+                snprintf(ne, sizeof(ne), "%s(%s, \"%s\")", f->desc[k] ? "sorted_by_desc" : "sorted_by", e,
+                         f->key[k]);
+                snprintf(e, sizeof(e), "%s", ne);
+            }
+            bfmt(o, "%s = %s;", arr, e);
+            return true;
+        }
+        CFn *f = fnFind(g_tk[g_pos].s, g_tk[g_pos].n);
+        if (f && f->kind == FN_PLAIN) {
+            char v[700];
+            CT vt;
+            if (!xE(v, sizeof(v), &vt) || !eat(";")) return false;
+            bfmt(o, "%s;", v);
+            return true;
+        }
+        return false;
+    }
+    char lv[700];
+    CT lt;
+    g_stmtLv = true; /* `x++;`: the `++` is the statement's, not the operand's */
+    bool lvOk = xPostfix(lv, sizeof(lv), &lt);
+    g_stmtLv = false;
+    if (!lvOk) return false;
+    return xAssign(o, lv, lt);
+}
+
+/* ---- the program's records, functions and names ---- */
+
+/* `struct T { char name[16]; double sum; };` or `typedef struct { ... } T;`
+ * at g_pos */
+static bool cStruct(CSt *st, bool learnOnly) {
+    (void)learnOnly;
+    bool td = eat("typedef");
+    if (!eat("struct")) return false;
+    char name[32] = "";
+    if (atK(K_ID)) {
+        tokText(g_pos, name, sizeof(name));
+        g_pos++;
+    }
+    if (!eat("{")) return false;
+    memset(st, 0, sizeof(*st));
+    while (!at("}")) {
+        if (atEnd() || st->nf == 12) return false;
+        CT base;
+        if (!cBase(&base)) return false;
+        for (;;) {
+            int ptr = 0;
+            while (eat("*")) ptr++;
+            if (!atK(K_ID) || st->nf == 12) return false;
+            tokText(g_pos, st->f[st->nf], sizeof(st->f[st->nf]));
+            g_pos++;
+            bool arr = false;
+            if (eat("[")) {
+                arr = true;
+                while (!at("]") && !atEnd()) g_pos++;
+                if (!eat("]")) return false;
+            }
+            CT t;
+            if (!declType(base, ptr, arr, &t)) return false;
+            st->ft[st->nf++] = t;
+            if (eat(";")) break;
+            if (!eat(",")) return false;
+        }
+    }
+    g_pos++;
+    if (td) {
+        if (!atK(K_ID)) return false;
+        tokText(g_pos, name, sizeof(name));
+        g_pos++;
+    }
+    if (!eat(";") || !name[0]) return false;
+    snprintf(st->name, sizeof(st->name), "%s", name);
+    return st->nf > 0;
+}
+
+/* an Aether `type T { a: Int; b: Text; }` line */
+static void learnAetherType(const char *a, const char *b) {
+    if (!startsWord(a, b, "type") || g_nst == 16) return;
+    const char *n0 = a + 4;
+    while (n0 < b && *n0 == ' ') n0++;
+    const char *n1 = n0;
+    while (n1 < b && wordCh(*n1)) n1++;
+    const char *c = n1;
+    while (c < b && *c == ' ') c++;
+    if (n1 == n0 || c >= b || *c != '{' || stFind(n0, (int)(n1 - n0)) >= 0) return;
+    CSt *st = &g_st[g_nst];
+    memset(st, 0, sizeof(*st));
+    snprintf(st->name, sizeof(st->name), "%.*s", (int)(n1 - n0), n0);
+    c++;
+    while (c < b && st->nf < 12) {
+        while (c < b && (*c == ' ' || *c == ';')) c++;
+        if (c >= b || *c == '}') break;
+        const char *f0 = c;
+        while (c < b && wordCh(*c)) c++;
+        const char *f1 = c;
+        while (c < b && *c == ' ') c++;
+        if (f1 == f0 || c >= b || *c != ':') return;
+        c++;
+        const char *t0 = c;
+        while (c < b && *c != ';' && *c != '=' && *c != '}') c++;
+        snprintf(st->f[st->nf], sizeof(st->f[st->nf]), "%.*s", (int)(f1 - f0), f0);
+        st->ft[st->nf++] = aetherType(t0, c);
+        while (c < b && *c != ';' && *c != '}') c++;
+    }
+    if (st->nf) g_nst++;
+}
+
+/* Aether `let` names in a line: `let n: Int = ...;`, `let (q, qOk) =
+ * try_parse_int(s);`, `let t: Int = find(totals, r);`, and `loop i in` */
+static void learnAetherNames(const char *a, const char *b) {
+    for (const char *c = a; c + 4 < b; c++) {
+        if ((c != a && wordCh(c[-1])) || !(startsWord(c, b, "let") || startsWord(c, b, "loop"))) continue;
+        bool isLoop = c[1] == 'o';
+        const char *n0 = c + (isLoop ? 4 : 3);
+        while (n0 < b && *n0 == ' ') n0++;
+        if (!isLoop && n0 < b && *n0 == '(') {
+            const char *x = n0 + 1, *y = x;
+            while (y < b && wordCh(*y)) y++;
+            const char *z = y;
+            while (z < b && (*z == ',' || *z == ' ')) z++;
+            const char *w = z;
+            while (w < b && wordCh(*w)) w++;
+            const char *e = w;
+            while (e < b && (*e == ')' || *e == ' ' || *e == '=')) e++;
+            bool real = startsWith(e, b, "try_parse_real");
+            if (startsWith(e, b, "try_parse_int") || real) {
+                varSet(x, (int)(y - x), mk(real ? TR : TI));
+                varSet(z, (int)(w - z), mk(TB));
+            }
+            continue;
+        }
+        const char *n1 = n0;
+        while (n1 < b && wordCh(*n1)) n1++;
+        if (n1 == n0) continue;
+        if (isLoop) {
+            const char *i = n1;
+            while (i < b && *i == ' ') i++;
+            if (startsWord(i, b, "in")) varSet(n0, (int)(n1 - n0), mk(TI));
+            continue;
+        }
+        const char *t0 = n1;
+        while (t0 < b && *t0 == ' ') t0++;
+        if (t0 >= b || *t0 != ':') continue;
+        t0++;
+        const char *t1 = t0;
+        while (t1 < b && *t1 != '=' && *t1 != ';') t1++;
+        CT t = aetherType(t0, t1);
+        /* `let t: Int = find(totals, r);`: an index into `totals` */
+        if (t.k == TI && t1 < b && *t1 == '=') {
+            const char *f0 = t1 + 1;
+            while (f0 < b && *f0 == ' ') f0++;
+            const char *f1 = f0;
+            while (f1 < b && wordCh(*f1)) f1++;
+            CFn *f = fnFind(f0, (int)(f1 - f0));
+            if (f && f->kind == FN_FIND && f1 < b && *f1 == '(') {
+                const char *a0 = f1 + 1, *a1 = a0;
+                while (a1 < b && wordCh(*a1)) a1++;
+                CT it = mk(TIDX);
+                it.rec = f->rec;
+                snprintf(it.arr, sizeof(it.arr), "%.*s", (int)(a1 - a0), a0);
+                t = it;
+            }
+        }
+        varSet(n0, (int)(n1 - n0), t);
+    }
+}
+
+/* an Aether `fn name(a: T[], k: Text) -> Int {` and, for a find helper, its
+ * body's `a[i].field == k` and `ret -1;` */
+static void learnAetherFn(int s, const char *a, const char *b) {
+    if (!startsWord(a, b, "fn") || g_nfn == 32) return;
+    const char *n0 = a + 2;
+    while (n0 < b && *n0 == ' ') n0++;
+    const char *n1 = n0;
+    while (n1 < b && wordCh(*n1)) n1++;
+    if (n1 == n0 || n1 >= b || *n1 != '(' || fnFind(n0, (int)(n1 - n0))) return;
+    CFn *f = &g_fns[g_nfn];
+    memset(f, 0, sizeof(*f));
+    snprintf(f->name, sizeof(f->name), "%.*s", (int)(n1 - n0), n0);
+    f->rec = -1;
+    const char *p = n1 + 1, *pe = p;
+    while (pe < b && *pe != ')') pe++;
+    /* the parameters: names and types */
+    int np = 0;
+    CT pt[6];
+    char pn[6][32];
+    for (const char *c = p; c < pe && np < 6;) {
+        while (c < pe && (*c == ' ' || *c == ',')) c++;
+        const char *x = c;
+        while (c < pe && wordCh(*c)) c++;
+        const char *y = c;
+        while (c < pe && (*c == ' ' || *c == ':')) c++;
+        const char *t0 = c;
+        while (c < pe && *c != ',') c++;
+        if (y == x) break;
+        snprintf(pn[np], sizeof(pn[np]), "%.*s", (int)(y - x), x);
+        pt[np] = aetherType(t0, c);
+        varSet(x, (int)(y - x), pt[np]);
+        np++;
+    }
+    const char *r = pe;
+    while (r < b && *r != '>') r++;
+    const char *r1 = r < b ? r + 1 : b;
+    while (r1 < b && *r1 != '{') r1++;
+    f->ret = r < b ? aetherType(r + 1, r1) : mk(TU);
+    f->kind = FN_PLAIN;
+    f->from = s;
+    f->to = g_close[s] ? g_close[s] : g_ue[s];
+    /* a find helper: `(a: T[], k: Text) -> Int` that returns -1 */
+    if (np == 2 && pt[0].k == TARR && pt[0].ek == TREC && pt[1].k == TT && f->ret.k == TI) {
+        bool minus = false;
+        char want[48];
+        snprintf(want, sizeof(want), "%s[i].", pn[0]);
+        for (int l = s; l <= f->to; l++) {
+            const char *x, *y;
+            lineCode(l, &x, &y);
+            if (hasText(x, y, "ret -1")) minus = true;
+            for (const char *c = x; c < y; c++) {
+                const char *dot = NULL;
+                if (*c == '[' && c > x) {
+                    const char *q = c;
+                    while (q < y && *q != ']') q++;
+                    if (q + 1 < y && q[1] == '.') dot = q + 2;
+                }
+                if (!dot) continue;
+                const char *e = dot;
+                while (e < y && wordCh(*e)) e++;
+                const char *z = e;
+                while (z < y && *z == ' ') z++;
+                if (startsWith(z, y, "==") && !f->keyField[0])
+                    snprintf(f->keyField, sizeof(f->keyField), "%.*s", (int)(e - dot), dot);
+            }
+        }
+        if (minus && f->keyField[0]) {
+            f->kind = FN_FIND;
+            f->rec = pt[0].rec;
+        }
+    }
+    g_nfn++;
+}
+
+/* a C function's header at g_pos: `int cmp(const void *x, const void *y) {`;
+ * the parameters' names in pn, their types in pt */
+static bool cHeader(CT *ret, int *retPtr, char *name, size_t nn, char pn[][32], CT *pt, int *pp, int *np) {
+    CT base;
+    bool isVoid = false;
+    int save = g_pos;
+    while (eat("static") || eat("inline")) {}
+    if (eat("void")) {
+        isVoid = true;
+        base = mk(TU);
+    } else if (!cBase(&base)) {
+        g_pos = save;
+        return false;
+    }
+    int ptr = 0;
+    while (eat("*")) ptr++;
+    if (!atK(K_ID) || !tIs(g_pos + 1, "(")) {
+        g_pos = save;
+        return false;
+    }
+    tokText(g_pos, name, nn);
+    g_pos += 2;
+    *np = 0;
+    if (eat("void") && at(")")) {}
+    while (!at(")")) {
+        if (atEnd() || *np == 6) return false;
+        CT pb;
+        bool pv = false;
+        while (eat("const")) {}
+        if (eat("void")) {
+            pv = true;
+            pb = mk(TU);
+        } else if (!cBase(&pb)) {
+            return false;
+        }
+        int pptr = 0;
+        while (eat("*")) pptr++;
+        while (eat("const")) {}
+        if (!atK(K_ID)) return false;
+        tokText(g_pos, pn[*np], 32);
+        g_pos++;
+        bool parr = false;
+        if (eat("[")) {
+            parr = true;
+            if (!eat("]")) return false;
+        }
+        pp[*np] = pptr + (parr ? 1 : 0);
+        if (pv) pt[*np] = mk(TU);
+        else if (pb.k == TREC && pp[*np] == 1) {
+            pt[*np] = mk(TARR);
+            pt[*np].ek = TREC;
+            pt[*np].rec = pb.rec;
+        } else if (!declType(pb, pptr, parr, &pt[*np])) {
+            pt[*np] = mk(TU);
+        }
+        (*np)++;
+        if (!eat(",")) break;
+    }
+    if (!eat(")") || !eat("{")) return false;
+    *ret = isVoid ? mk(TU) : base;
+    *retPtr = isVoid ? -1 : ptr;
+    return true;
+}
+
+/* a C function: its kind (a find-or-add helper, a qsort comparator) */
+static void learnCFn(int s) {
+    if (g_nfn == 32 || !g_close[s]) return;
+    int to = g_close[s];
+    if (!lexLines(s, to)) return;
+    CT ret;
+    int retPtr;
+    char name[40], pn[6][32];
+    CT pt[6];
+    int pp[6], np;
+    if (!cHeader(&ret, &retPtr, name, sizeof(name), pn, pt, pp, &np)) return;
+    if (fnFind(name, (int)strlen(name))) return;
+    CFn *f = &g_fns[g_nfn];
+    memset(f, 0, sizeof(*f));
+    snprintf(f->name, sizeof(f->name), "%s", name);
+    f->isC = true;
+    f->from = s;
+    f->to = to;
+    f->rec = -1;
+    f->arrP = f->cntP = f->keyP = -1;
+    f->ret = retPtr == 0 ? ret : mk(TU);
+    f->kind = FN_PLAIN;
+    int body = g_pos;
+    /* find-or-add: `struct T *f(struct T *a, int *n, const char *k)` that
+     * returns `&a[(*n)++]` */
+    if (retPtr == 1 && ret.k == TREC && np == 3) {
+        for (int i = 0; i < np; i++) {
+            if (pt[i].k == TARR && pt[i].ek == TREC) f->arrP = i;
+            else if (pp[i] == 1 && pt[i].k == TU) f->cntP = i;
+            else if (pt[i].k == TT) f->keyP = i;
+        }
+        /* `int *n` reads as no type above: an int pointer */
+        f->cntP = -1;
+        for (int i = 0; i < np; i++)
+            if (i != f->arrP && i != f->keyP) f->cntP = i;
+        bool appends = false;
+        for (int i = body; i + 8 < g_ntk; i++) {
+            if (tIs(i, "return") && tIs(i + 1, "&") && tIs(i + 3, "[") && tIs(i + 4, "(") && tIs(i + 5, "*") &&
+                tIs(i + 7, ")") && tIs(i + 8, "++"))
+                appends = true;
+            if (tIs(i, "strcmp") && tIs(i + 1, "(") && tIs(i + 3, "[") && tIs(i + 5, "]") && tIs(i + 6, ".") &&
+                g_tk[i + 7].k == K_ID && !f->keyField[0])
+                tokText(i + 7, f->keyField, sizeof(f->keyField));
+        }
+        if (appends && f->arrP >= 0 && f->keyP >= 0 && f->cntP >= 0 && f->keyField[0]) {
+            f->kind = FN_FIND;
+            f->rec = ret.rec;
+        }
+    }
+    /* a comparator: `int cmp(const void *x, const void *y)` */
+    if (np == 2 && pt[0].k == TU && pt[1].k == TU && pp[0] == 1 && pp[1] == 1 && retPtr == 0 && ret.k == TI) {
+        int nk = 0;
+        for (int i = body; i < g_ntk && nk < 3; i++) {
+            /* `if (a->F != b->F) return a->F > b->F ? -1 : 1;` */
+            if (tIs(i, "if") && tIs(i + 1, "(") && tIs(i + 3, "->") && tIs(i + 5, "!=") && tIs(i + 7, "->") &&
+                tIs(i + 9, ")") && tIs(i + 10, "return") && tIs(i + 12, "->") && tIs(i + 16, "->") &&
+                tIs(i + 18, "?")) {
+                bool gt = tIs(i + 14, ">");
+                bool lt = tIs(i + 14, "<");
+                bool minusFirst = tIs(i + 19, "-") && tIs(i + 20, "1");
+                if (!gt && !lt) continue;
+                tokText(i + 4, f->key[nk], sizeof(f->key[nk]));
+                f->desc[nk] = gt == minusFirst;
+                nk++;
+                i += 18;
+                continue;
+            }
+            /* `return strcmp(a->G, b->G);` */
+            if (tIs(i, "return") && tIs(i + 1, "strcmp") && tIs(i + 2, "(") && tIs(i + 4, "->") &&
+                tIs(i + 6, ",") && tIs(i + 8, "->") && tIs(i + 10, ")")) {
+                tokText(i + 5, f->key[nk], sizeof(f->key[nk]));
+                char a0[32], b0[32];
+                tokText(i + 3, a0, sizeof(a0));
+                tokText(i + 7, b0, sizeof(b0));
+                f->desc[nk] = strcmp(a0, b0) > 0;
+                nk++;
+                break;
+            }
+            /* `return a->G - b->G;` */
+            if (tIs(i, "return") && tIs(i + 2, "->") && tIs(i + 4, "-") && tIs(i + 6, "->") && tIs(i + 8, ";")) {
+                tokText(i + 3, f->key[nk], sizeof(f->key[nk]));
+                char a0[32], b0[32];
+                tokText(i + 1, a0, sizeof(a0));
+                tokText(i + 5, b0, sizeof(b0));
+                f->desc[nk] = strcmp(a0, b0) > 0;
+                nk++;
+                break;
+            }
+        }
+        if (nk) {
+            f->kind = FN_CMP;
+            f->nkey = nk;
+        }
+    }
+    g_nfn++;
+}
+
+/* whether unit s is a function's header: at depth 0, it opens a block, and
+ * its first `(` follows a name that is not a statement word */
+static bool fnHeaderUnit(int s) {
+    if (g_dep[s] != 0 || !g_close[s]) return false;
+    const char *a, *b;
+    lineCode(g_ue[s], &a, &b);
+    if (b <= a || b[-1] != '{') return false;
+    lineCode(s, &a, &b);
+    if (startsWord(a, b, "if") || startsWord(a, b, "for") || startsWord(a, b, "while") ||
+        (startsWord(a, b, "struct") && !hasText(a, b, "(")) || startsWord(a, b, "type") || startsWord(a, b, "fn") ||
+        startsWord(a, b, "loop") || startsWord(a, b, "else") || startsWord(a, b, "}"))
+        return false;
+    return hasText(a, b, "(");
+}
+
+static void learnProgram(int upTo) {
+    g_nst = 0;
+    g_nvar = 0;
+    g_nfn = 0;
+    /* records first, C and Aether */
+    for (int s = 1; s <= g_nl; s++) {
+        if (g_us[s] != s) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        if ((startsWord(a, b, "struct") || startsWord(a, b, "typedef")) && !hasText(a, b, "(") && g_nst < 16) {
+            if (lexLines(s, g_ue[s]) && cStruct(&g_st[g_nst], true) && stFind(g_st[g_nst].name,
+                                                                              (int)strlen(g_st[g_nst].name)) < 0)
+                g_nst++;
+        } else if (startsWord(a, b, "type")) {
+            learnAetherType(a, b);
+        }
+    }
+    /* then functions */
+    for (int s = 1; s <= g_nl; s++) {
+        if (g_us[s] != s) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        if (startsWord(a, b, "fn")) learnAetherFn(s, a, b);
+        else if (fnHeaderUnit(s)) learnCFn(s);
+    }
+    /* then the names above the line, in order */
+    for (int s = 1; s < upTo; s++) {
+        if (g_us[s] != s) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        if (a >= b || *a == '#') continue;
+        if (hasWord(a, b, "let") || hasWord(a, b, "loop")) {
+            for (int l = s; l <= g_ue[s]; l++) {
+                lineCode(l, &a, &b);
+                learnAetherNames(a, b);
+            }
+            continue;
+        }
+        if (startsWord(a, b, "fn") || startsWord(a, b, "type") ||
+            ((startsWord(a, b, "struct") || startsWord(a, b, "typedef")) && hasText(a, b, "{") &&
+             !hasText(a, b, "(")))
+            continue;
+        if (!lexLines(s, g_ue[s])) continue;
+        if (fnHeaderUnit(s)) {
+            CT ret;
+            int rp, pp[6], np;
+            char name[40], pn[6][32];
+            CT pt[6];
+            if (cHeader(&ret, &rp, name, sizeof(name), pn, pt, pp, &np))
+                for (int i = 0; i < np; i++) varSet(pn[i], (int)strlen(pn[i]), pt[i]);
+            continue;
+        }
+        /* each statement, for the names it declares */
+        char scratch[6000];
+        CBuf sb;
+        binit(&sb, scratch, sizeof(scratch));
+        while (!atEnd()) {
+            int before = g_pos;
+            bool open = false;
+            if (at("}") || at("else")) {
+                g_pos++;
+                continue;
+            }
+            if (!xStmt(&sb, &open) || open || g_pos == before) break;
+        }
+    }
+}
+
+/* ---- is it C ---- */
+
+static bool looksLikeC(const char *src) {
+    int marks = 0;
+    bool strong = false;
+    const char *end = src + strlen(src);
+    if (hasText(src, end, "std::") || hasText(src, end, "cout") || hasText(src, end, "<iostream>") ||
+        hasWord(src, end, "class") || hasWord(src, end, "namespace") || hasWord(src, end, "template"))
+        return false;
+    for (const char *ls = src; ls && *ls;) {
+        const char *le = lineEndOf(ls), *a = ls, *b = codeEnd(ls, le);
+        trim(&a, &b);
+        if (startsWith(a, b, "#include <") && hasText(a, b, ".h>")) {
+            marks++;
+            strong = true;
+        }
+        if (startsWith(a, b, "int main(")) {
+            marks++;
+            strong = true;
+        }
+        static const char *w[] = {"printf(", "strcmp(", "strtok(", "strtol(", "strtod(", "strcpy(", "sizeof(",
+                                  "malloc(", "qsort(", "const char *", "char *", "for (int ", "->", NULL};
+        /* Aether's own `fx { printf(...); }` is not a C mark */
+        bool fxLine = hasText(a, b, "fx {");
+        for (int i = 0; w[i]; i++)
+            if (hasText(a, b, w[i]) && !(fxLine && i == 0)) marks++;
+        if (startsWord(a, b, "struct") && hasText(a, b, "{") && !hasText(a, b, "(")) marks++;
+        ls = *le ? le + 1 : NULL;
+    }
+    return strong ? marks >= 2 : marks >= 4;
+}
+
+/* ---- the hint ---- */
+
+static const char *told(int from, int to, const char *out) {
+    if (to > from) snprintf(g_hint, sizeof(g_hint), "this is C: in Aether lines %d to %d are `%s`.", from, to, out);
+    else snprintf(g_hint, sizeof(g_hint), "this is C: in Aether the line is `%s`.", out);
+    return g_hint;
+}
+
+static const char *leaveOut(int from, int to, const char *why, const char *after) {
+    if (to > from)
+        snprintf(g_hint, sizeof(g_hint), "this is C: %s, so leave out lines %d to %d%s.", why, from, to, after);
+    else
+        snprintf(g_hint, sizeof(g_hint), "this is C: %s, so leave out line %d%s.", why, from, after);
+    return g_hint;
+}
+
+/* whether the program has names declared at the top level, outside any
+ * function: then `main`'s lines run from the top */
+static bool topLevelNames(void) {
+    for (int s = 1; s <= g_nl; s++) {
+        if (g_us[s] != s || g_dep[s] != 0) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        if (a >= b || *a == '#' || fnHeaderUnit(s) || startsWord(a, b, "typedef") || startsWord(a, b, "type") ||
+            startsWord(a, b, "fn") || startsWord(a, b, "}"))
+            continue;
+        if (startsWord(a, b, "struct") && hasText(a, b, "{")) continue;
+        if (startsWord(a, b, "let") || startsWord(a, b, "const")) return true;
+        if (!lexLines(s, g_ue[s])) continue;
+        CT base;
+        if (cBase(&base)) return true;
+    }
+    return false;
+}
+
+/* the statements of units s.. from g_pos: as many units as a group takes */
+static bool unitStmts(int s, CBuf *o, int *lastLine) {
+    int e = g_ue[s];
+    if (!lexLines(s, e)) return false;
+    /* `char *r = strtok(buf, ","); ...`: the run and its check, over the
+     * units that hold them */
+    bool strtokRun = false, strtolRun = false;
+    /* `char *end;` alone joins the `strtol` that follows it */
+    bool endDecl = g_ntk == 4 && tIs(0, "char") && tIs(1, "*") && g_tk[2].k == K_ID && tIs(3, ";");
+    if (endDecl) {
+        int nu = nextUnit(s);
+        if (!nu || g_dep[nu] != g_dep[s] || !lexLines(s, g_ue[nu])) return false;
+    }
+    {
+        int p = endDecl ? 4 : 0;
+        while (tIs(p, "const")) p++;
+        if (tIs(p, "char") && tIs(p + 1, "*") && g_tk[p + 2].k == K_ID && tIs(p + 3, "=") &&
+            tIs(p + 4, "strtok") && !tIs(p + 6, "NULL"))
+            strtokRun = true;
+        if ((intWord(p) || realWord(p))) {
+            int q = p;
+            while (intWord(q) || realWord(q)) q++;
+            if (g_tk[q].k == K_ID && tIs(q + 1, "=") &&
+                (tIs(q + 2, "strtol") || tIs(q + 2, "strtoll") || tIs(q + 2, "strtod") || tIs(q + 2, "strtof")))
+                strtolRun = true;
+        }
+    }
+    if (strtokRun || strtolRun) {
+        int to = e;
+        for (int k = 0, u = s; k < 4; k++) {
+            int nu = nextUnit(u);
+            if (!nu || g_dep[nu] != g_dep[s]) break;
+            to = g_ue[nu];
+            u = nu;
+        }
+        if (!lexLines(s, to)) return false;
+    }
+    if (strtokRun) {
+        char src[400], sep[40], names[8][32];
+        int nn = 0;
+        CT st;
+        int p = 0;
+        while (eat("const")) {}
+        g_pos = p;
+        while (eat("const")) {}
+        if (!eat("char") || !eat("*")) return false;
+        tokText(g_pos, names[nn++], 32);
+        g_pos += 3; /* name = strtok */
+        if (!eat("(") || !xE(src, sizeof(src), &st) || st.k != TT || !eat(",") || !atK(K_STR)) return false;
+        tokText(g_pos, sep, sizeof(sep));
+        g_pos++;
+        if (!eat(")") || !eat(";")) return false;
+        for (;;) {
+            int q = g_pos;
+            while (tIs(q, "const")) q++;
+            if (!(tIs(q, "char") && tIs(q + 1, "*") && g_tk[q + 2].k == K_ID && tIs(q + 3, "=") &&
+                  tIs(q + 4, "strtok") && tIs(q + 5, "(") && tIs(q + 6, "NULL") && tIs(q + 7, ",") &&
+                  g_tk[q + 8].k == K_STR && tIs(q + 9, ")") && tIs(q + 10, ";")))
+                break;
+            if (nn == 8) return false;
+            tokText(q + 2, names[nn++], 32);
+            g_pos = q + 11;
+        }
+        char parts[40];
+        if (!freshName("parts", parts, sizeof(parts))) return false;
+        bfmt(o, "let %s: Text[] = split(%s, %s);", parts, src, sep);
+        /* the check: `if (!r || !p || strtok(NULL, ",")) { ... }` */
+        if (at("if") && tIs(g_pos + 1, "(")) {
+            int q = g_pos + 2;
+            bool exact = false, ok = true;
+            for (;;) {
+                if (tIs(q, "!") && g_tk[q + 1].k == K_ID) {
+                    q += 2;
+                } else if (tIs(q, "strtok") && tIs(q + 1, "(") && tIs(q + 2, "NULL") && tIs(q + 3, ",") &&
+                           tIs(q + 5, ")")) {
+                    exact = true;
+                    q += 6;
+                } else {
+                    ok = false;
+                    break;
+                }
+                if (tIs(q, "||")) {
+                    q++;
+                    continue;
+                }
+                break;
+            }
+            if (ok && tIs(q, ")")) {
+                g_pos = q + 1;
+                bfmt(o, " if length(%s) %s %d { ", parts, exact ? "!=" : "<", nn);
+                bool open = false;
+                if (!xBody(o, &open) || open) return false;
+                bput(o, " }");
+            }
+        }
+        for (int i = 0; i < nn; i++) {
+            bfmt(o, " let %s: Text = %s[%d];", names[i], parts, i);
+            varSet(names[i], (int)strlen(names[i]), mk(TT));
+        }
+    } else if (strtolRun) {
+        int save = g_pos;
+        if (endDecl) g_pos += 4;
+        if (!xDecl(o)) return false;
+        (void)save;
+        /* the name just declared, and its ok name */
+        char ok[48] = "";
+        const char *lp = strstr(o->s, "let (");
+        if (lp) {
+            const char *c = strchr(lp, ',');
+            if (c) {
+                c++;
+                while (*c == ' ') c++;
+                const char *d = c;
+                while (wordCh(*d)) d++;
+                snprintf(ok, sizeof(ok), "%.*s", (int)(d - c), c);
+            }
+        }
+        if (ok[0]) endCheck(ok, o);
+    }
+    /* the rest of the unit the group ends in, statement by statement */
+    int stopLine = e;
+    if ((strtokRun || strtolRun) && g_pos > 0) stopLine = g_ue[g_us[g_tk[g_pos - 1].line]];
+    while (!atEnd() && g_tk[g_pos].line <= stopLine) {
+        int ln = g_tk[g_pos].line;
+        if (o->u && o->s[o->u - 1] != ' ') bput(o, " ");
+        bool open = false;
+        if (!xStmt(o, &open) || !o->ok) return false;
+        if (open && !atEnd() && g_tk[g_pos].line <= stopLine) return false;
+        if (open) break;
+        (void)ln;
+    }
+    /* the line the last token read is on ends a unit */
+    int ll = g_tk[g_pos ? g_pos - 1 : 0].line;
+    if (g_ue[g_us[ll]] != ll) return false;
+    /* when a group ran past the unit, stop where its tokens did */
+    *lastLine = ll;
+    /* trailing space */
+    while (o->u && o->s[o->u - 1] == ' ') o->s[--o->u] = '\0';
+    return o->ok && o->u > 0;
+}
+
+static const char *cHint(int line) {
+    const char *src = aetherGetLastSource();
+    if (!src || line <= 0 || !looksLikeC(src)) return NULL;
+    g_src = src;
+    if (!buildUnits() || line > g_nl) return NULL;
+    int s = g_us[line];
+    if (!s) return NULL;
+    int e = g_ue[s];
+    const char *a, *b;
+    lineCode(s, &a, &b);
+    if (*a == '#') {
+        /* `#define N 16` */
+        if (startsWith(a, b, "#define ")) {
+            const char *n0 = a + 8;
+            while (n0 < b && *n0 == ' ') n0++;
+            const char *n1 = n0;
+            while (n1 < b && wordCh(*n1)) n1++;
+            const char *v = n1;
+            while (v < b && *v == ' ') v++;
+            if (n1 > n0 && v < b) {
+                char vb[80];
+                snprintf(vb, sizeof(vb), "%.*s", (int)(b - v), v);
+                const char *t = isIntLit(vb) ? "Int" : (vb[0] == '"' ? "Text" : NULL);
+                if (!t && strspn(vb, "0123456789.") == strlen(vb) && strchr(vb, '.')) t = "Real";
+                if (t) {
+                    char out[200];
+                    snprintf(out, sizeof(out), "const %.*s: %s = %s;", (int)(n1 - n0), n0, t, vb);
+                    return told(s, s, out);
+                }
+            }
+        }
+        return NULL;
+    }
+    learnProgram(s);
+    char out[2400];
+    CBuf o;
+    binit(&o, out, sizeof(out));
+    /* a struct */
+    if ((startsWord(a, b, "struct") || startsWord(a, b, "typedef")) && !hasText(a, b, "(") && hasText(a, b, "{")) {
+        CSt st;
+        if (!lexLines(s, e) || !cStruct(&st, false)) return NULL;
+        bfmt(&o, "type %s { ", st.name);
+        for (int i = 0; i < st.nf; i++) {
+            char tb[64];
+            const char *tn = typeName(st.ft[i], tb, sizeof(tb));
+            if (!tn) return NULL;
+            bfmt(&o, "%s: %s; ", st.f[i], tn);
+        }
+        bput(&o, "}");
+        return o.ok ? told(s, e, out) : NULL;
+    }
+    /* a function */
+    if (fnHeaderUnit(s)) {
+        if (!lexLines(s, e)) return NULL;
+        CT ret;
+        int rp, pp[6], np;
+        char name[40], pn[6][32];
+        CT pt[6];
+        if (!cHeader(&ret, &rp, name, sizeof(name), pn, pt, pp, &np)) return NULL;
+        int close = g_close[s];
+        if (!strcmp(name, "main")) {
+            int retLine = 0;
+            for (int l = s + 1; l < close; l++) {
+                if (g_us[l] != l || g_dep[l] != 1) continue;
+                const char *x, *y;
+                lineCode(l, &x, &y);
+                if (startsWith(x, y, "return 0;") || startsWith(x, y, "return EXIT_SUCCESS;")) retLine = l;
+            }
+            if (topLevelNames()) {
+                char after[200];
+                if (retLine)
+                    snprintf(after, sizeof(after), ", with its `return 0;` on line %d and its `}` on line %d", retLine,
+                             close);
+                else
+                    snprintf(after, sizeof(after), ", with its `}` on line %d", close);
+                return leaveOut(s, s, "Aether runs a program's lines from the top", after);
+            }
+            return told(s, e, "fn main() -> Void {");
+        }
+        CFn *f = fnFind(name, (int)strlen(name));
+        if (f && f->kind == FN_FIND && f->isC) {
+            CSt *st = &g_st[f->rec];
+            (void)st;
+            bfmt(&o, "fn %s(%s: %s[], %s: Text) -> Int { loop i in 0..length(%s) { if %s[i].%s == %s { ret i; } } "
+                     "ret -1; }",
+                 name, pn[f->arrP], g_st[f->rec].name, pn[f->keyP], pn[f->arrP], pn[f->arrP], f->keyField,
+                 pn[f->keyP]);
+            if (!o.ok) return NULL;
+            char why[200];
+            (void)why;
+            snprintf(g_hint, sizeof(g_hint),
+                     "this is C: Aether has no pointers, so the helper hands back the index, -1 when the name is "
+                     "missing, and the caller appends: in Aether lines %d to %d are `%s`.",
+                     s, close, out);
+            return g_hint;
+        }
+        if (f && f->kind == FN_CMP) {
+            /* the lines that call qsort with it */
+            char after[1200];
+            CBuf ab;
+            binit(&ab, after, sizeof(after));
+            for (int l = 1; l <= g_nl; l++) {
+                if (g_us[l] != l) continue;
+                const char *x, *y;
+                lineCode(l, &x, &y);
+                if (!hasWord(x, y, "qsort") || !hasWord(x, y, name)) continue;
+                const char *q = x;
+                while (q < y && !startsWord(q, y, "qsort")) q++;
+                const char *q0 = q + 5;
+                while (q0 < y && (*q0 == ' ' || *q0 == '(')) q0++;
+                const char *q1 = q0;
+                while (q1 < y && wordCh(*q1)) q1++;
+                char e2[400];
+                snprintf(e2, sizeof(e2), "%.*s", (int)(q1 - q0), q0);
+                char arr[64];
+                snprintf(arr, sizeof(arr), "%s", e2);
+                for (int k = f->nkey - 1; k >= 0; k--) {
+                    char ne[440];
+                    snprintf(ne, sizeof(ne), "%s(%s, \"%s\")", f->desc[k] ? "sorted_by_desc" : "sorted_by", e2,
+                             f->key[k]);
+                    snprintf(e2, sizeof(e2), "%s", ne);
+                }
+                bfmt(&ab, ", line %d's `qsort` is `%s = %s;`", l, arr, e2);
+            }
+            if (!ab.ok) return NULL;
+            return leaveOut(s, close,
+                            "Aether sorts an array of records by a field, `sorted_by(xs, \"name\")`, or the "
+                            "largest first, `sorted_by_desc(xs, \"sum\")`",
+                            after);
+        }
+        /* a plain function's header */
+        bfmt(&o, "fn %s(", name);
+        for (int i = 0; i < np; i++) {
+            char tb[64];
+            const char *tn = typeName(pt[i], tb, sizeof(tb));
+            if (!tn) return NULL;
+            bfmt(&o, "%s%s: %s", i ? ", " : "", pn[i], tn);
+        }
+        char rb[64];
+        const char *rn = rp < 0 ? "Void" : (rp == 0 ? typeName(ret, rb, sizeof(rb)) : NULL);
+        if (!rn) return NULL;
+        bfmt(&o, ") -> %s {", rn);
+        return o.ok ? told(s, e, out) : NULL;
+    }
+    /* `return 0;` in main, or once main's lines run from the top */
+    {
+        int outer = g_outer[s];
+        bool inMain = false;
+        if (outer) {
+            const char *x, *y;
+            lineCode(outer, &x, &y);
+            inMain = startsWith(x, y, "int main(") || startsWith(x, y, "int main (");
+        }
+        if ((inMain && g_dep[s] == 1) || g_dep[s] == 0) {
+            if (startsWith(a, b, "return 0;") || startsWith(a, b, "return EXIT_SUCCESS;"))
+                return leaveOut(s, s, "Aether's program ends with its last line, with no status to return", "");
+        }
+        g_curFn = outer;
+    }
+    int last = e;
+    if (!unitStmts(s, &o, &last)) return NULL;
+    return told(s, last, out);
+}
+
+const char *aetherCLineHint(int line) {
+    hintLinesReset();
+    const char *src = aetherGetLastSource();
+    unsigned long sum = src ? srcSum(src) : 0;
+    /* a second error on the line: its own hint, not the same words again */
+    if (sum && sum == g_lastSum && line == g_lastLine) return NULL;
+    const char *h = cHint(line);
+    g_src = NULL;
+    if (h && !aetherStderrMuted()) {
+        g_lastSum = sum;
+        g_lastLine = line;
+    }
+    return h;
+}

@@ -2661,6 +2661,84 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
     return outer;
 }
 
+/* An empty `ret;` in a non-Void function, alone on line `line` (five real
+ * failures of the benchmark, 2026-12-08, told only "supply a value"): right
+ * after a `ret value;` it is never reached, and in a loop it was meant as the
+ * next turn. */
+static bool aetherBareRetHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || line < 2) return false;
+    const char *opener[64];
+    int nOpen = 0, cur = 1, prevLine = 0;
+    const char *ls = src, *prevStart = NULL;
+    bool content = false;
+    const char *c = src;
+    for (; *c && cur < line; c++) {
+        if (*c == '\n') {
+            if (content) { prevStart = ls; prevLine = cur; }
+            cur++;
+            ls = c + 1;
+            content = false;
+            continue;
+        }
+        if (*c == '"') {
+            content = true;
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (*c != '"') return false;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (*c != ' ' && *c != '\t' && *c != '\r') content = true;
+        if (*c == '{') {
+            if (nOpen == 64) return false;
+            opener[nOpen++] = ls;
+        } else if (*c == '}' && nOpen > 0) {
+            nOpen--;
+        }
+    }
+    if (cur != line) return false;
+    /* the line is `ret;` alone */
+    const char *a = ls;
+    while (*a == ' ' || *a == '\t') a++;
+    if (strncmp(a, "ret", 3) != 0) return false;
+    a += 3;
+    while (*a == ' ' || *a == '\t') a++;
+    if (*a != ';') return false;
+    a++;
+    while (*a == ' ' || *a == '\t' || *a == '\r') a++;
+    if (*a && *a != '\n' && !(a[0] == '/' && a[1] == '/')) return false;
+    /* `ret value;` on the line above */
+    if (prevStart) {
+        const char *x = prevStart, *y = prevStart;
+        while (*x == ' ' || *x == '\t') x++;
+        while (*y && *y != '\n') y++;
+        while (y > x && (y[-1] == ' ' || y[-1] == '\t' || y[-1] == '\r')) y--;
+        if (strncmp(x, "ret ", 4) == 0 && y > x + 4 && y[-1] == ';') {
+            snprintf(out, n, "delete line %d: the `ret` of line %d returns first, so this one is never reached.",
+                     line, prevLine);
+            return true;
+        }
+    }
+    /* the innermost `loop` before the function's own line */
+    for (int i = nOpen - 1; i >= 0; i--) {
+        const char *x = opener[i];
+        while (*x == ' ' || *x == '\t') x++;
+        if (strncmp(x, "loop", 4) == 0 && (x[4] == ' ' || x[4] == '{')) {
+            snprintf(out, n, "a bare `ret;` leaves the function, and this one returns a value: for the loop's next "
+                     "turn, line %d is `continue;`, and `break;` leaves the loop.", line);
+            return true;
+        }
+        if (strncmp(x, "fn ", 3) == 0 || strncmp(x, "export ", 7) == 0 || strncmp(x, "type ", 5) == 0 ||
+            strncmp(x, "@", 1) == 0)
+            return false;
+    }
+    return false;
+}
+
 /* ret [expr] ;  ->  AST_RETURN (mirrors rea parseReturn).
  *
  * Three contract/tuple-aware shapes (MILESTONE 3), matching translate.c:
@@ -2715,10 +2793,13 @@ AST *parseRet(AetherParser *p) {
         /* Empty `ret;` in a non-Void function. Route through the coded path so the
          * diagnostic carries a code (FLOW-002) + guide pointer, matching its
          * FLOW-001 fallthrough sibling instead of a raw uncoded stderr line. */
+        char bareHint[240];
         reportAetherAstError(aetherSemanticGetSourcePath(), line, "function",
                              "return requires a value.",
-                             "supply a value: `ret <expr>;` (a non-Void function must "
-                             "return a value), or declare the function `-> Void`.");
+                             aetherBareRetHint(line, bareHint, sizeof(bareHint))
+                                 ? bareHint
+                                 : "supply a value: `ret <expr>;` (a non-Void function must "
+                                   "return a value), or declare the function `-> Void`.");
         p->hadError = true;
     }
     if (value && aetherTailRejectJuxtaposed(p)) {

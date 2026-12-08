@@ -1,0 +1,2 @@
+:19: [SYN-001]
+in Aether the line is `totals[t].sum = totals[t].sum + real(q) * pr; totals[t].count = totals[t].count + 1;`.

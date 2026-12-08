@@ -1,0 +1,2 @@
+:9: [SYN-001]
+so leave out lines 9 to 13, line 37's `qsort` is `totals = sorted_by_desc(sorted_by(totals, "name"), "sum");`, line 41's `qsort` is `prods = sorted_by_desc(sorted_by(prods, "name"), "sum");`.

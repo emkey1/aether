@@ -1,0 +1,7 @@
+type Pet { name: Text; age: Int; kind: Text; }
+let p: Pet = new Pet {
+    name = "rex",
+    age = 3,
+    kind = "dog"
+};
+fx { println(p.name); }
