@@ -1,0 +1,4 @@
+#Aether program
+fn main() -> Void {
+    fx { println("hi"); }
+}

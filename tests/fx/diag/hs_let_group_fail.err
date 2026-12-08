@@ -1,0 +1,2 @@
+:1: [TYPE-001]
+this is Haskell: in Aether lines 1 to 4 are `let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25", "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90", "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc", "south,apple,7,1.25", "", "west,pear,6,0.90"];`.

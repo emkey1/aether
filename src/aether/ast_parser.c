@@ -15915,6 +15915,109 @@ static bool aetherReportCCast(AetherParser *p) {
     return false;
 }
 
+/* A sentence left in the source: "Wait, that line is wrong. Here is the
+ * program:", `use "" is not needed here.`, "Aether source:", `program main;`
+ * or `#Aether program`. The benchmark's archived first attempts that failed
+ * (2026-12-08) held about 70 such lines, each told "missing operator or `=`
+ * between `Wait` and `,`?" with the generic hint. The line is read as written,
+ * texts and backticked parts left out: it is prose when nothing in it is code
+ * punctuation, its first word is no keyword (Aether's or another language's),
+ * and it opens with two plain words and ends in `.`, `:`, `!` or `?`, or opens
+ * with five. */
+static bool aetherReportProseLine(AetherParser *p) {
+    if (p->forwardScan || p->hadError || !p->prevStart || !p->current.start || p->current.line != p->prevLine)
+        return false;
+    const char *src = aetherGetLastSource();
+    if (!src) src = p->lexer.source;
+    const char *ls = src;
+    for (int l = 1; ls && l < p->current.line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    if (le - ls < 6 || le - ls > 600) return false;
+    /* `#Aether program`: the `#` check below sees only a lone `#`. */
+    if (*ls == '#' && isalpha((unsigned char)ls[1])) {
+        static const char *const pre[] = {"include", "define", "pragma", "ifdef", "ifndef", "endif",
+                                          "if", "else", "elif", "import", "undef", "error", NULL};
+        int wl = 0;
+        while (isalpha((unsigned char)ls[1 + wl])) wl++;
+        for (int k = 0; pre[k]; k++)
+            if ((int)strlen(pre[k]) == wl && !strncmp(ls + 1, pre[k], (size_t)wl)) return false;
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#` does not start a comment.",
+                                     "write `// ...`, or delete the line if it is not part of the program.");
+        p->hadError = true;
+        return true;
+    }
+    /* `program main;`: Pascal's header. */
+    if (!strncmp(ls, "program ", 8)) {
+        const char *q = ls + 8;
+        while (*q == ' ') q++;
+        const char *n0 = q;
+        while (q < le && (isalnum((unsigned char)*q) || *q == '_')) q++;
+        if (q > n0 && (q == le || (*q == ';' && q + 1 == le))) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no `program` header.",
+                                         "delete the line: a program is its declarations and `fn main()`.");
+            p->hadError = true;
+            return true;
+        }
+    }
+    /* The line without its texts and backticked parts. */
+    char flat[640];
+    size_t fl = 0;
+    for (const char *c = ls; c < le && fl + 1 < sizeof(flat); c++) {
+        if (*c == '"' || *c == '`') {
+            char q = *c;
+            for (c++; c < le && *c != q; c++)
+                if (q == '"' && *c == '\\' && c + 1 < le) c++;
+            if (c >= le) break;
+            continue;
+        }
+        flat[fl++] = *c;
+    }
+    flat[fl] = '\0';
+    if (strpbrk(flat, "{}=;[]<>+*/&|$\\")) return false;
+    /* The plain words it opens with: letters, then at most one of `,.:`. */
+    static const char *const kw[] = {"let", "fn", "if", "else", "elif", "loop", "while", "ret", "return", "fx",
+                                     "par", "match", "import", "const", "type", "record", "pure", "pub", "export",
+                                     "for", "var", "val", "mut", "struct", "enum", "break", "continue", "def",
+                                     "class", "with", "try", "except", "finally", "raise", "assert", "lambda",
+                                     "yield", "pass", "do", "end", "then", "case", "when", "unless", "until",
+                                     "begin", "func", "fun", "public", "private", "static", "void", "int",
+                                     "package", "namespace", "using", "module", "where", "data", "otherwise",
+                                     "local", "my", "sub", "foreach", "print", "puts", "echo", NULL};
+    const char *c = flat;
+    while (*c == ' ') c++;
+    int words = 0;
+    while (*c) {
+        const char *w0 = c;
+        if (!isalpha((unsigned char)*c)) break;
+        while (isalnum((unsigned char)*c) || *c == '_' || *c == '\'' || *c == '-') c++;
+        if (words == 0)
+            for (int k = 0; kw[k]; k++)
+                if ((size_t)(c - w0) == strlen(kw[k]) && !strncmp(w0, kw[k], strlen(kw[k]))) return false;
+        words++;
+        if (*c == ',' || *c == '.' || *c == ':') c++;
+        if (*c != ' ') break;
+        while (*c == ' ') c++;
+    }
+    size_t e = fl;
+    while (e && flat[e - 1] == ' ') e--;
+    char last = e ? flat[e - 1] : '\0';
+    /* A sentence ends in `.`, `:`, `!` or `?`; five plain words with no
+     * code punctuation are one too. */
+    if (!(words >= 5 || (words >= 2 && strchr(".:!?", last) && last))) return false;
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001", "this line is a sentence, not Aether.",
+                                 "delete the line: the source holds only the program, and a note goes in a "
+                                 "`//` comment.");
+    p->hadError = true;
+    return true;
+}
+
 /* Three slips from the benchmark's archived first attempts that still failed
  * after their repairs (2026-12-08), each "missing operator or `=`" with the
  * generic hint until now: `let lines: Text[] = fx { read_lines(f) };`, an `fx`
@@ -16218,6 +16321,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     }
     if (aetherReportCCast(p)) return true;
     if (aetherReportValueSlips(p)) return true;
+    if (aetherReportProseLine(p)) return true;
     /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
     if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
@@ -24135,6 +24239,17 @@ static AST *parseUse(AetherParser *p) {
     }
     if (p->current.type == REA_TOKEN_SEMICOLON) aetherAdvance(p);
     if (!path) { p->hadError = true; return NULL; }
+    /* `use "";`: one model's habit in the benchmark's archived first attempts
+     * (13 of them, 2026-12-08), told "Error: unable to resolve module path
+     * ''." with no code and no hint until now. */
+    if (!path[0]) {
+        free(path);
+        if (!p->forwardScan && !p->hadError)
+            reportAetherAstError(aetherSemanticGetSourcePath(), pathLine, "import", "`use \"\"` names no module.",
+                                 "delete the line: maps, files, `split` and the other builtins need no `use`.");
+        p->hadError = true;
+        return NULL;
+    }
 
     Token *pathTok = newToken(TOKEN_STRING_CONST, path, pathLine, 0);
     free(path);
@@ -25489,9 +25604,16 @@ static AST *parseAetherAstFile(const char *rawSource) {
             }
             if (depth != 0) strayOpen = strayClose = 0;
         }
+        /* A Markdown fence left around the program: "```aether" (36 of the
+         * benchmark's archived first attempts that failed, 2026-12-08, once
+         * the sentence above it was gone), "unexpected token '`'" with the
+         * generic hint until now. */
+        bool mdFence = p.current.type != REA_TOKEN_EOF && p.current.start && strncmp(p.current.start, "```", 3) == 0;
         if (p.current.type == REA_TOKEN_EOF) {
             aetherDiagf("[SYN-001] Aether syntax error: unexpected end of input; "
                         "a declaration or statement is incomplete.\n");
+        } else if (mdFence) {
+            aetherDiagf("[SYN-001] Aether syntax error: a Markdown fence is not Aether.\n");
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
             aetherDiagf("[SYN-001] Aether syntax error: this `}` closes no `{`.\n");
         } else {
@@ -25506,7 +25628,19 @@ static AST *parseAetherAstFile(const char *rawSource) {
         const char *hsLine = p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
                                  ? aetherHaskellLineHint(bline)
                                  : NULL;
-        if (jlBrace) {
+        if (mdFence) {
+            /* "```aether" opens; a bare "```" after the program closes */
+            const char *f = p.current.start + 3;
+            bool opens = isalpha((unsigned char)*f);
+            if (!opens) {
+                opens = true;
+                for (const char *c = p.lexer.source; c && c < p.current.start; c++)
+                    if (!isspace((unsigned char)*c)) opens = false;
+            }
+            aetherDiagf(opens ? "hint: delete the line, and the fence that closes the program too: the source "
+                                "holds only the program.\n"
+                              : "hint: delete the line: the source holds only the program.\n");
+        } else if (jlBrace) {
             aetherDiagf("hint: %s\n", jlBrace);
         } else if (hsLine) {
             aetherDiagf("hint: %s\n", hsLine);

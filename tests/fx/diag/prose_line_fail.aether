@@ -1,0 +1,5 @@
+Wait, that line is wrong. Here is the program:
+
+fn main() -> Void {
+    fx { println("hi"); }
+}

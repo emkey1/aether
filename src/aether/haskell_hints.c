@@ -197,6 +197,9 @@ static PSCAL_THREAD_LOCAL int g_nl;
  * its indent */
 static PSCAL_THREAD_LOCAL short g_start[HMAXLINES + 2];
 static PSCAL_THREAD_LOCAL short g_ind[HMAXLINES + 2];
+/* a line that starts a binding of a `let` block opened above it: its `let`
+ * is implied */
+static PSCAL_THREAD_LOCAL bool g_letb[HMAXLINES + 2];
 static PSCAL_THREAD_LOCAL char g_hint[3600];
 static PSCAL_THREAD_LOCAL char g_join[4000];
 static PSCAL_THREAD_LOCAL int g_depth;
@@ -238,11 +241,23 @@ static bool buildIndex(void) {
     }
     g_nl = n;
     int prev = 0;
+    /* a `let` block of a `do` block: `let sales = [...]` with `parsed = ...`
+     * below it at the column of `sales` (round 935) */
+    int letInd = -1, letCol = -1;
     for (int l = 1; l <= n; l++) {
         const char *ls = lineAt(g_src, l), *a, *b;
         g_start[l] = 0;
+        g_letb[l] = false;
         g_ind[l] = (short)(ls ? indentOf(ls) : 0);
         if (!lineCode(l, &a, &b) || a >= b) continue;
+        if (letCol >= 0 && g_ind[l] <= letInd) letCol = letInd = -1;
+        if (letCol >= 0 && g_ind[l] == letCol && prev && !aetherEnded(prev) &&
+            (islower((unsigned char)*a) || *a == '_' || *a == '(') && !startsWord(a, b, "in")) {
+            g_start[l] = (short)l;
+            g_letb[l] = true;
+            prev = l;
+            continue;
+        }
         if (!prev) {
             g_start[l] = (short)l;
         } else {
@@ -257,6 +272,22 @@ static bool buildIndex(void) {
                 g_start[l] = (short)s;
             else
                 g_start[l] = (short)l;
+        }
+        /* `parsed = [...]` alone in a `do` block: a binding of a `let` block
+         * whose first line is Aether by now */
+        if (g_start[l] == l && g_ind[l] > 0 && !aetherEnded(l) && (islower((unsigned char)*a) || *a == '_')) {
+            const char *c = a;
+            while (c < b && wordCh(*c)) c++;
+            c = skipSpH(c, b);
+            if (c + 1 < b && *c == '=' && c[1] != '=' && !startsWord(a, b, "let") && !startsWord(a, b, "where"))
+                g_letb[l] = true;
+        }
+        if (g_start[l] == l && g_ind[l] > 0 && startsWord(a, b, "let") && !aetherEnded(l)) {
+            const char *c = skipSpH(a + 3, b);
+            if (c < b && (islower((unsigned char)*c) || *c == '_' || *c == '(')) {
+                letInd = g_ind[l];
+                letCol = g_ind[l] + (int)(c - a);
+            }
         }
         prev = l;
     }
@@ -280,6 +311,7 @@ static bool joinStmt(int s, char *buf, size_t n, int *last) {
     int e = stmtEnd(s);
     int lay[8], nlay = 0;
     bool prevDo = false, first = true;
+    if (g_letb[s]) bput(&jb, "let ");
     for (int l = s; l <= e; l++) {
         const char *a, *b;
         if (!lineCode(l, &a, &b) || a >= b) continue;

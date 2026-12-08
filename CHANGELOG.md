@@ -15,6 +15,41 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-2
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a second batch, over the same 567 failing first attempts. The first batch's walk (each
+first error's hint followed as written, up to six times) still stopped most often on text that is not a program.
+
+- **A sentence left in the source.** "Wait, that line is wrong. Here is the program:", `use "" is not needed here.`,
+  "Aether source:" or the model's own reasoning on the first line was "missing operator or `=` between `Wait` and
+  `,`?" with the generic hint (about 70 walks stopped there). A line with no code punctuation that opens with plain
+  words and ends like a sentence is now "this line is a sentence, not Aether", told to delete it
+  (`prose_line_fail`); `program main;` is "Aether has no `program` header" (`program_header_fail`), and `#Aether
+  program` is told that `#` does not start a comment, as `# x` was (`hash_word_fail`).
+- **A Markdown fence.** With the sentence gone, "```aether" on the next line was "unexpected token '`'" with the
+  generic hint (36 walks). It is now "a Markdown fence is not Aether", told to delete it and the closing fence; a
+  closing "```" after the program is told to delete that line (`md_fence_open_fail`, `md_fence_close_fail`).
+- **`use "";`.** One model's opening line was "Error: unable to resolve module path ''." with no code and no hint
+  (13 walks). It is now IMP-001, "`use \"\"` names no module", told to delete the line (`use_empty_fail`).
+
+Following each hint as written, 163 of the 542 walked programs now compile, against 94 on `2026-12-08-1`; eight more
+walks end in an empty file, replies that held no program at all.
+
+- **Haskell's `let` block.** The model tester's Haskell series opened (round 935) with one `let` in `main`'s `do`
+  block that binds six names, the later ones aligned under the first: `let sales = [...]` over four lines, then
+  `parsed = [ ... ]`, `skipped = ...` and three maps. Only the first was read as a binding, and the sales list was
+  told the generic `let sales: Text[] = [...];`; once it was Aether, `parsed = [...]` had no Haskell hint at all.
+  Each aligned line is now a binding of its own with its `let` implied, and told its Aether line: the sales list
+  whole, the comprehension as a record and a loop (`hs_let_group_fail`, `hs_let_group_next_fail`). A walk of the
+  round's program, each hint followed as written, reaches a run that prints what was asked.
+
+The diagnostic census (`tests/diag_census/2026-12-08-2`) moves no rate; one of its 1,853 sources, an archived
+attempt that opens with a sentence, is told the new line.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-08-1`.
+
 ## 2026-12-08-1
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
