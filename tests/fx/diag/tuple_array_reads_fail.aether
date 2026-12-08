@@ -1,0 +1,22 @@
+fn admit(age: Int, hasTicket: Bool, isVip: Bool, flagged: Bool) -> Bool {
+    ret age >= 18 && (hasTicket || isVip) && !flagged;
+}
+
+fn main() -> Void {
+    let guests: (Int, Bool, Bool, Bool)[] = [
+        (20, true, false, false),
+        (16, true, false, false),
+        (25, false, false, false),
+        (30, false, true, true),
+        (40, true, false, false)
+    ];
+
+    fx {
+        loop i in 0..length(guests) {
+            let (age, ticket, vip, flag) = guests[i];
+            let result: Bool = admit(age, ticket, vip, flag);
+            println("guest ", i, ": ", result);
+        }
+    }
+    ret;
+}

@@ -1,0 +1,2 @@
+then `Pair[]`; each tuple it holds, `(x, y, z, w)`, is `new Pair { a: x, b: y, c: z, d: w }`
+`let (x, y, z, w) = t;` is `let x: Int = t.a; let y: Bool = t.b;`, and so on.

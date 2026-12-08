@@ -1,0 +1,17 @@
+type Memo { values: Map[Int, Int]; }
+
+fn fib(memo: Memo, n: Int) -> Int {
+    if n < 2 {
+        ret 1;
+    }
+    let (v, ok) = get(memo.values, n, 0);
+    if ok {
+        ret v;
+    }
+    ret fib(memo, n - 1) + fib(memo, n - 2);
+}
+
+fn main() -> Void {
+    let m = new Memo { values: {} };
+    fx { println(fib(m, 10)); }
+}

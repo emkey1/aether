@@ -2570,7 +2570,7 @@ static void reportToonScalarArity(const char *nameStart,
                                   int given) {
     char name[64];
     char detail[256];
-    char hint[256];
+    char hint[420];
     size_t n = nameLen < sizeof(name) - 1 ? nameLen : sizeof(name) - 1;
 
     memcpy(name, nameStart, n);
@@ -2585,6 +2585,19 @@ static void reportToonScalarArity(const char *nameStart,
             snprintf(hint, sizeof(hint),
                      "a nested key is one dotted path: '%s(node, \"outer.inner\", fallback)'.",
                      name);
+        } else if (given == 2 && strncmp(name, "toon_get_", 9) == 0 && n > 12 &&
+                   strcmp(name + n - 3, "_or") == 0) {
+            /* `toon_get_int_or(cap_node, 0)` after `cap_node = toon_key(root,
+             * "cap")` (three failures of the 1.2 board): "drop the fallback"
+             * sent them to the key form with no key. */
+            const char *kind = name + 9;
+            int kl = (int)(n - 12);
+            const char *fb = strncmp(kind, "text", 4) == 0 ? "\"\"" : strncmp(kind, "real", 4) == 0 ? "0.0"
+                             : strncmp(kind, "bool", 4) == 0 ? "false" : "0";
+            snprintf(hint, sizeof(hint),
+                     "the three are the object, the key and the fallback, `%s(root, \"cap\", %s)`; a node "
+                     "taken already with `toon_key` gives its own value with `toon_%.*s_value(node)`.",
+                     name, fb, kl, kind);
         } else {
             snprintf(hint, sizeof(hint),
                      "drop the fallback and use the 2-argument form without the `_or` suffix, "

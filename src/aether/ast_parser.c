@@ -10025,7 +10025,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             while (*after == ' ' || *after == '\t') after++;
             if (depth != 0 || *after == '[' ||
                 !aetherParseTupleTypeList(ts, te, &tupleAnnItems, &tupleAnnCount)) {
-                char tupleHint[320];
+                char tupleHint[720];
                 aetherTupleRecordHint(ts, "`Pair[]`", tupleHint, sizeof(tupleHint));
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
                         *after == '[' ? "tuple types are return types only; an array "
@@ -20883,16 +20883,51 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
     }
     char **items = NULL;
     size_t count = 0;
+    char tys[8][24];
     if (ts && depth == 0 && aetherParseTupleTypeList(ts, te, &items, &count) &&
         count >= 2 && count <= 8) {
-        for (size_t i = 0; i < count && used < sizeof(fields); i++)
+        for (size_t i = 0; i < count && used < sizeof(fields); i++) {
             used += (size_t)snprintf(fields + used, sizeof(fields) - used, "%c: %s; ",
                                      (char)('a' + i), items[i]);
+            snprintf(tys[i], sizeof(tys[i]), "%s", items[i]);
+        }
     }
     if (items) aetherFreeTupleItems(items, count);
-    if (!fields[0] || used >= sizeof(fields))
+    if (!fields[0] || used >= sizeof(fields)) {
         snprintf(fields, sizeof(fields), "a: Int; b: Int; ");
-    snprintf(buf, n, "use a record: `type Pair { %s}`, then %s", fields, then);
+        count = 2;
+        snprintf(tys[0], sizeof(tys[0]), "Int");
+        snprintf(tys[1], sizeof(tys[1]), "Int");
+    }
+    /* An array of them: how its tuples and their reads are written then (six
+     * programs of the 1.2 board's failures stopped on the bare rule, their
+     * literals and `let (a, b) = xs[i];` lines still tuples). */
+    char reads[400] = "";
+    if (strstr(then, "Pair[]") && count >= 2 && count <= 8) {
+        static const char *nm2[] = { "x", "y", "z", "w" };
+        char tup[80], rec[160], dot[40], dotr[40], des[80], desr[240];
+        size_t ut = 0, ur = 0, ud = 0, udr = 0, us = 0, usr = 0;
+        for (size_t i = 0; i < count; i++) {
+            char v[8];
+            if (count <= 4) snprintf(v, sizeof(v), "%s", nm2[i]);
+            else snprintf(v, sizeof(v), "x%zu", i + 1);
+            ut += (size_t)snprintf(tup + ut, sizeof(tup) - ut, "%s%s", i ? ", " : "", v);
+            ur += (size_t)snprintf(rec + ur, sizeof(rec) - ur, "%s%c: %s", i ? ", " : "", (char)('a' + i), v);
+            us += (size_t)snprintf(des + us, sizeof(des) - us, "%s%s", i ? ", " : "", v);
+            if (i < 2) {
+                ud += (size_t)snprintf(dot + ud, sizeof(dot) - ud, "%s`.%zu`", i ? " and " : "", i);
+                udr += (size_t)snprintf(dotr + udr, sizeof(dotr) - udr, "%s`.%c`", i ? " and " : "", (char)('a' + i));
+            }
+            if (i < 2 || count == 3)
+                usr += (size_t)snprintf(desr + usr, sizeof(desr) - usr, "%slet %s: %s = t.%c;", i ? " " : "", v,
+                                        tys[i], (char)('a' + i));
+            if (ut >= sizeof(tup) || ur >= sizeof(rec) || us >= sizeof(des) || usr >= sizeof(desr)) break;
+        }
+        snprintf(reads, sizeof(reads),
+                 "; each tuple it holds, `(%s)`, is `new Pair { %s }`, %s are %s, and `let (%s) = t;` is `%s`%s.",
+                 tup, rec, dot, dotr, des, desr, count > 3 ? ", and so on" : "");
+    }
+    snprintf(buf, n, "use a record: `type Pair { %s}`, then %s%s", fields, then, reads);
 }
 
 /* A tuple type where only a return type may have one: a parameter, a record
@@ -23001,10 +23036,35 @@ static AST *parseFnDecl(AetherParser *p) {
     }
 
     if (p->current.type != REA_TOKEN_LEFT_PAREN) {
+        /* `fn line_value -> Real {`, a method with no parameters written
+         * without them (a failure of the 1.2 board, told nothing): the line
+         * with its `()`. */
+        char noArgs[400] = "";
+        const char *cs = p->current.start;
+        if (cs && (strncmp(cs, "->", 2) == 0 || *cs == '{')) {
+            /* the line around the token, in the buffer the lexer reads */
+            const char *ls = cs;
+            while (p->lexer.source && ls > p->lexer.source && ls[-1] != '\n') ls--;
+            const char *le = strchr(cs, '\n');
+            if (!le) le = cs + strlen(cs);
+            if (p->lexer.source && cs > ls) {
+                const char *t0 = ls;
+                while (t0 < cs && (*t0 == ' ' || *t0 == '\t')) t0++;
+                const char *ne = cs;
+                while (ne > t0 && ne[-1] == ' ') ne--;
+                const char *t1 = le;
+                while (t1 > cs && (t1[-1] == ' ' || t1[-1] == '\r')) t1--;
+                if (ne > t0 && t1 - t0 < 300)
+                    snprintf(noArgs, sizeof(noArgs),
+                             "a function with no parameters still takes `()`: line %d is `%.*s() %.*s`.",
+                             p->current.line, (int)(ne - t0), t0, (int)(t1 - cs), cs);
+            }
+        }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected '(' after function name.",
                 p->current.start && *p->current.start == '<'
-                    ? "Aether has no `<T>` functions: write one function for each type." : NULL);
+                    ? "Aether has no `<T>` functions: write one function for each type."
+                : noArgs[0] ? noArgs : NULL);
         p->hadError = true;
         freeToken(nameTok);
         return NULL;
@@ -23434,7 +23494,7 @@ static AST *parseFnDecl(AetherParser *p) {
                  * 2026-12-03). */
                 if (p->current.type == REA_TOKEN_LEFT_BRACKET && !p->hadError) {
                     if (!p->forwardScan) {
-                        char hint[320];
+                        char hint[720];
                         aetherTupleRecordHint(tupleStart, "`Pair[]`", hint, sizeof(hint));
                         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
                                              "tuple types are return types only; an array element "
@@ -26096,8 +26156,12 @@ static AST *parseUse(AetherParser *p) {
         if (path) { memcpy(path, p->current.start, len); path[len] = '\0'; }
         aetherAdvance(p);
     } else {
+        /* `use `try_parse_int`, which returns ...`: a sentence at the top of the
+         * file (four failures of the 1.2 board, told nothing) */
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "import",
-                "expected a module name after 'use'.", NULL);
+                "expected a module name after 'use'.",
+                "`use` takes a module file's name, `use stats;`; the builtins need no `use`, so delete the "
+                "line if it names none, and put a note in a `//` comment.");
         p->hadError = true;
         return NULL;
     }
@@ -26216,7 +26280,9 @@ static AST *parseModuleDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'mod' */
     if (p->current.type != REA_TOKEN_IDENTIFIER) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
-                "expected a module name after 'mod'.", NULL);
+                "expected a module name after 'mod'.",
+                "a program needs no `mod` line: delete it; a module file wraps its exports in "
+                "`mod name { ... }`.");
         p->hadError = true;
         return NULL;
     }

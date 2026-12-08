@@ -2014,6 +2014,48 @@ static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint,
                         : strcasecmp(name, "write") == 0 ? "print"
                         : strncmp(name, "Yyjson", 6) == 0 ? pscalAetherNameForBuiltin(name) : name;
     if (!shown) shown = name;
+    /* `let (v, ok) = get(memo, n, 0);`, a value and whether it was there (a
+     * failure of the 1.2 board): `has` for the second. */
+    if (strcmp(name, "get") == 0) {
+        const char *ls = hintLineAt(aetherGetLastSource(), p->current.line);
+        const char *le = ls ? strchr(ls, '\n') : NULL;
+        if (ls && !le) le = ls + strlen(ls);
+        while (ls && ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+        char a[40], b[40];
+        int at = 0;
+        if (ls && sscanf(ls, "let (%39[A-Za-z0-9_], %39[A-Za-z0-9_]) = get(%n", a, b, &at) == 2 && at > 0) {
+            const char *args = ls + at, *c = args, *comma1 = NULL, *comma2 = NULL, *close = NULL;
+            int d = 0;
+            for (; c < le; c++) {
+                if (*c == '"') {
+                    for (c++; c < le && *c != '"'; c++)
+                        if (*c == '\\') c++;
+                    continue;
+                }
+                if (*c == '(' || *c == '[' || *c == '{') d++;
+                else if ((*c == ')' || *c == ']' || *c == '}') && d > 0) d--;
+                else if (*c == ')') { close = c; break; }
+                else if (*c == ',' && d == 0) {
+                    if (!comma1) comma1 = c;
+                    else if (!comma2) comma2 = c;
+                }
+            }
+            if (close && comma1 && comma2 && close - args < 200) {
+                const char *k0 = comma1 + 1;
+                while (*k0 == ' ') k0++;
+                snprintf(hint, size,
+                         "`get(m, k, d)` gives one value, `d` when `k` is missing, and `has(m, k)` tells whether it "
+                         "is there: line %d is `let %s = has(%.*s, %.*s); let %s = get(%.*s);`.",
+                         p->current.line, b, (int)(comma1 - args), args, (int)(comma2 - k0), k0, a,
+                         (int)(close - args), args);
+                return;
+            }
+        }
+        snprintf(hint, size, "`get(m, k, d)` gives one value, `d` when `k` is missing, and `has(m, k)` tells "
+                             "whether it is there: `let (v, ok) = get(m, k, d);` is `let ok = has(m, k); let v = "
+                             "get(m, k, d);`.");
+        return;
+    }
     ret = aetherBuiltinReturnTypeName(engine ? engine : name);
     if (ret || engine || shown != name || getVmBuiltinID(name) >= 0) {
         char checked[160];
@@ -2080,6 +2122,41 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
                      "each one its type.", names[0], ", ...");
             reportAetherAstErrorWithCode(p->current.line, "SYN-001",
                     "a name in `let (a, b) = ...` takes no type.", hint);
+        } else if (nameCount > 0 && strcmp(names[nameCount - 1], "mut") == 0 &&
+                   aetherTokenIsIdentifierLike(&p->current)) {
+            /* Rust's `let (mut val, mut state) = term(state);` (four failures of
+             * the 1.2 board, told no line): the line without its `mut`s. */
+            char hint[600];
+            const char *ls = hintLineAt(aetherGetLastSource(), p->current.line);
+            char line[420];
+            size_t k = 0;
+            bool told = false;
+            if (ls) {
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+                for (const char *c = ls; c < le && k + 1 < sizeof(line); c++) {
+                    if (strncmp(c, "mut ", 4) == 0 && (c == ls || c[-1] == '(' || c[-1] == ' ')) {
+                        c += 3;
+                        while (c + 1 < le && c[1] == ' ') c++;
+                        continue;
+                    }
+                    line[k++] = *c;
+                }
+                line[k] = '\0';
+                told = k > 0 && (size_t)(le - ls) < sizeof(line);
+            }
+            if (told)
+                snprintf(hint, sizeof(hint),
+                         "a name in `let (a, b) = ...` takes no `mut`: an Aether variable changes in place without "
+                         "it, so line %d is `%s`.",
+                         p->current.line, line);
+            else
+                snprintf(hint, sizeof(hint),
+                         "a name in `let (a, b) = ...` takes no `mut`: an Aether variable changes in place "
+                         "without it.");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                    "a name in `let (a, b) = ...` takes no `mut`.", hint);
         } else {
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "expected ')' to close tuple destructuring pattern.", NULL);

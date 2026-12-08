@@ -1,0 +1,2 @@
+`toon_get_int_or(root, "cap", 0)`
+its own value with `toon_int_value(node)`

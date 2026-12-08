@@ -1,0 +1,13 @@
+type Item {
+    qty: Int = 0;
+    unitPrice: Real = 0.0;
+
+    fn line_value -> Real {
+        ret real(self.qty) * self.unitPrice;
+    }
+}
+
+fn main() -> Void {
+    let it = new Item { qty: 3, unitPrice: 2.5 };
+    fx { println(it.line_value()); }
+}

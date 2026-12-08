@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-16
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. Each stop
+below is from the 1.2 board's failing programs walked along their hints, where the hint told no line to write.
+
+- **An array of tuples**, `let guests: (Int, Bool, Bool, Bool)[] = [(20, true, false, false), ...]`, was told
+  the record type and `Pair[]` alone; six programs stopped there with their literals and `let (a, b) = xs[i];`
+  lines still tuples. The hint now writes each part: a tuple it holds is `new Pair { a: x, b: y, ... }`, `.0`
+  and `.1` are `.a` and `.b`, and `let (x, y) = t;` is `let x: Int = t.a; let y: Bool = t.b;`. Followed by
+  hand, the first of them compiles and prints its answer.
+- **`let (mut val, mut state) = term(state);`**, Rust's `mut` in a destructuring, was "expected ')' to close
+  tuple destructuring pattern" with no hint (four stops); it is "a name in `let (a, b) = ...` takes no `mut`",
+  with the line without them.
+- **`let (v, ok) = get(memo, n, 0);`** was told only that `get` returns no tuple; the line is told as
+  `let ok = has(memo, n); let v = get(memo, n, 0);`.
+- **`fn line_value -> Real {`**, a method with no parameters written without `()`, was "expected '(' after
+  function name" with no hint; the line is told with its `()`.
+- **`toon_get_int_or(cap_node, 0)`**, the field's node and a fallback, was told to "drop the fallback and use
+  the 2-argument form", which takes a key it does not have (three stops); the hint now names both readings:
+  `toon_get_int_or(root, "cap", 0)`, or `toon_int_value(node)` for a node taken with `toon_key`.
+- **`use` with no module name** (a sentence at the top of the file, four stops) and **`mod` with none** had no
+  hint; each now says what the line takes and to delete it otherwise.
+
+Walked again, 361 of the 542 programs compile after their hints (355 on `2026-12-08-15`).
+
 ## 2026-12-08-15
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
