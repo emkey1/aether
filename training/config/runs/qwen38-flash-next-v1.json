@@ -1,0 +1,76 @@
+{
+  "_note": "The first Aether fine-tune of Qwen3.8-Flash-Next (owner go-ahead 2026-12-08, on the 1.2 release and v3e-20261208). The schedule is the one qwen36-35b-a3b-e3 and gemma4-12b-v3 used (learning rate 1e-4, 8 records a step, 3 epochs, seed 3407, no early stopping, the last step exported), at rank 8 with alpha 16: the rank one GPU host holds (qwen38-flash-next-fit), with the same alpha to rank ratio as those runs' 32 and 64. The adapters of steps 325 and 650 (the ends of epochs 1 and 2; 2,598 training records make 325 steps an epoch) are kept, to be scored beside the last step's. A stop at an eval loss three times the best guards a run of several hours against the divergence gemma4-12b-c1 showed; 3, not that run's 2, because this model's eval loss over three epochs is not known yet. Adapter only (export.merged_16bit false): the merge and the served forms are their own steps. Release rule, fixed before scoring: the latest of the three checkpoints that does not lose to an earlier one on the main suites.",
+  "tag": "qwen38-flash-next-v1",
+  "family": "qwen4_exp",
+  "hf_repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+  "base_model": "$HOME/aether-train/models/Qwen3.8-Flash-Next-FP8",
+  "extra_mounts": [
+    "$HOME/aether-train/models"
+  ],
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 100,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 8,
+    "alpha": 16,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      25,
+      325,
+      650
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether"
+  }
+}
