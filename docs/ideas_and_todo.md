@@ -10093,6 +10093,22 @@ On the same build. Line 4 became `loop i in 1..len(a) {` from the hint's range s
 
 On the same build. With no form for a test in the hint, line 5 became `loop j in 0..i {`: the loop's test (`j > 0 && a[j] < a[j-1]`) and its direction were dropped, so the insertion sort's inner loop no longer stops where it should. That is the cost of round 1012's general hint. **The pasted answer is the build's**: SYN-001 on line 6, the swap `a[j], a[j-1] = a[j-1], a[j]`, "missing operator or `=` between `]` and `,`", the general two-expressions hint, another gap of round 1007's walk (the next version tells `let tmp = a[j]; a[j] = a[j-1]; a[j-1] = tmp;`). The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
 
+## The same tester's one thousand and fourteenth round — 2026-12-08
+
+On the same build. Told only "two expressions on one line need an operator between them, or a `;`", line 6's swap became `a[j] = a[j-1]; a[j-1] = a[j];`: two assignments in a row, so both elements end up holding `a[j-1]`, a wrong sort that no message names. With round 1013's loop that dropped its test, the general hints have now cost the program its sort twice; the next version's swap hint (`let tmp = a[j]; a[j] = a[j-1]; a[j-1] = tmp;`) and loop hints keep both. **The pasted answer is the build's**: SYN-001 on line 11, `func`, told `fn median(xs: Int[]) -> Real { ... }`, its `return`s on lines 17, 20 and 22 `ret`, and the `func` on line 25 `fn`. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and fifteenth round — 2026-12-08
+
+On the same build. Line 11 became the hint's `fn median(xs: Int[]) -> Real {`, word for word, and its three `return`s on lines 17, 20 and 22 `ret`, as told; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `sorted := make([]int, len(xs))`, told `let sorted: Int[] = [];`, with "Line 15 uses `:=` too: each is a `let`."
+
+## The same tester's one thousand and sixteenth round — 2026-12-08
+
+On the same build. Line 12 became the hint's `let sorted: Int[] = [];`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 13, `copy(sorted, xs)`, with the hint "take a slice: `s[a..b]` (from a, up to but not including b), `s[a..]` or `s[..b]`". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and seventeenth round — 2026-12-08
+
+On the same build. Round 1016's hint for Go's `copy(sorted, xs)` was Pascal's "take a slice: `s[a..b]` ..., `s[a..]` or `s[..b]`" (a gap of round 1007's walk; the next version tells `sorted = xs;`), and line 13 became `sorted = xs[..];`. **The pasted answer is the build's**: SYN-001 on line 13, "a slice needs at least one bound", told "to copy the whole array or Text, assign it: `let ys = xs;`": right, in names of its own rather than the line's (`sorted = xs;`). The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
