@@ -1183,6 +1183,220 @@ class TrainerDivergenceStopTests(unittest.TestCase):
             self.assertIn("--divergence-stop", str(ctx.exception))
 
 
+class FakeCuda:
+    """torch.cuda as the trainer's memory helpers read it: empty_cache takes reserved down to allocated."""
+
+    def __init__(self, allocated_gib: float, reserved_gib: float):
+        self.allocated, self.reserved, self.emptied = allocated_gib * 2**30, reserved_gib * 2**30, 0
+
+    def is_available(self):
+        return True
+
+    def memory_allocated(self):
+        return self.allocated
+
+    def memory_reserved(self):
+        return self.reserved
+
+    max_memory_allocated = max_memory_reserved = memory_reserved
+
+    def empty_cache(self):
+        self.emptied += 1
+        self.reserved = self.allocated
+
+
+class TrainerMemoryReliefTests(unittest.TestCase):
+    """qwen38-flash-next-v1 ended at step 275 of 975 (2026-12-08). Its step 268 allocated 9.5 GiB more than any step
+    before it, PyTorch's allocator kept 95.4 GiB reserved with 75.0 in use, and on a host whose CPU and GPU share one
+    memory the next checkpoint save went under the 6 GiB floor. The trainer now hands that memory back."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sft = load_trainer()
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = pathlib.Path(self._tmp.name)
+
+    def host(self, cuda, *available):
+        """The trainer on a host that reports these available GiB in turn (the last one from then on), with this
+        device. Yields the stand-in for os._exit."""
+        import contextlib
+        from unittest import mock
+        left = list(available)
+
+        def read():
+            return left.pop(0) if len(left) > 1 else (left[0] if left else None)
+
+        @contextlib.contextmanager
+        def patched():
+            with mock.patch.object(self.sft.torch, "cuda", cuda, create=True), \
+                    mock.patch.object(self.sft, "mem_available_gb", read), \
+                    mock.patch.object(self.sft.time, "sleep", lambda seconds: None), \
+                    mock.patch.object(self.sft.os, "_exit") as ended, \
+                    contextlib.redirect_stdout(self.printed):
+                yield ended
+        return patched()
+
+    @property
+    def printed(self):
+        import io
+        if not hasattr(self, "_printed"):
+            self._printed = io.StringIO()
+        return self._printed
+
+    def test_a_release_hands_back_what_is_reserved_and_unused(self):
+        cuda = FakeCuda(75.0, 95.4)
+        with self.host(cuda, 11.7):
+            self.assertAlmostEqual(self.sft.release_cuda_cache(), 20.4, places=3)
+            self.assertEqual(self.sft.release_cuda_cache(), 0.0)
+        self.assertEqual(cuda.emptied, 2)
+        self.assertEqual(self.sft.release_cuda_cache(), 0.0)  # no device: a CPU run, these tests
+
+    def test_the_relief_level_is_six_over_the_floor_unless_asked(self):
+        level = self.sft.memory_relief_gb
+        self.assertEqual([level(6, None), level(6, 9), level(6, 0), level(0, None), level(0, 9)],
+                         [12.0, 9.0, 0.0, 0.0, 0.0])
+
+    def test_under_the_relief_level_the_guard_releases_and_not_again_at_once(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 11.7) as ended:
+            guard.check()
+            guard.check()
+            self.assertEqual((cuda.emptied, guard.releases), (1, 1))
+            self.assertAlmostEqual(guard.released_gb, 20.4, places=3)
+            guard._last_relief -= guard.relief_seconds
+            guard.check()  # nothing left to hand back: tried again, not counted, no line
+            self.assertEqual((cuda.emptied, guard.releases), (2, 1))
+        ended.assert_not_called()
+        self.assertEqual(guard.low_water_gb, 11.7)
+        self.assertEqual(self.printed.getvalue().count("handed back 20.4 GiB"), 1, self.printed.getvalue())
+        self.assertIn("under the 12 GiB relief level", self.printed.getvalue())
+
+    def test_above_the_relief_level_the_guard_leaves_the_cache(self):
+        cuda, guard = FakeCuda(75.0, 83.3), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 15.7) as ended:
+            guard.check()
+        self.assertEqual(cuda.emptied, 0)
+        ended.assert_not_called()
+
+    def test_under_the_floor_a_release_that_is_enough_keeps_the_run(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 5.9, 26.0) as ended:
+            guard.check()
+        self.assertEqual(cuda.emptied, 1)
+        ended.assert_not_called()
+        self.assertNotIn("MEMORY GUARD", self.printed.getvalue())
+
+    def test_under_the_floor_with_nothing_to_release_the_run_ends(self):
+        for cuda, available in ((FakeCuda(75.0, 75.0), (5.9,)), (FakeCuda(75.0, 76.0), (5.9, 5.95)), (None, (5.9,))):
+            with self.subTest(available=available, device=cuda is not None):
+                guard = self.sft.MemoryGuard(6, relief_gb=12)
+                with self.host(cuda, *available) as ended:
+                    guard.check()
+                ended.assert_called_once_with(self.sft.EXIT_MEMORY)
+                self.assertIn(f"MEMORY GUARD: {available[-1]:.1f} GiB available", self.printed.getvalue())
+
+    def test_a_guard_without_a_floor_only_records(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(0)
+        with self.host(cuda, 2.0) as ended:
+            guard.check()
+        self.assertEqual((cuda.emptied, guard.low_water_gb), (0, 2.0))
+        ended.assert_not_called()
+
+    def test_the_step_probe_releases_before_an_eval_or_save_and_after_a_short_step(self):
+        from types import SimpleNamespace
+        state = SimpleNamespace(global_step=268)
+        plain = SimpleNamespace(should_evaluate=False, should_save=False)
+        for control, available, emptied in ((plain, 15.7, 0), (plain, 11.7, 1),
+                                            (SimpleNamespace(should_evaluate=False, should_save=True), 15.7, 1),
+                                            (SimpleNamespace(should_evaluate=True, should_save=False), 15.7, 1),
+                                            (SimpleNamespace(), 15.7, 0)):
+            with self.subTest(control=control, available=available):
+                cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+                with self.host(cuda, available):
+                    self.sft.StepProbe(guard).on_step_end(None, state, control)
+                self.assertEqual(cuda.emptied, emptied)
+        self.assertIn("[step 268]", self.printed.getvalue())
+        self.assertIn("step 268 left the host under the 12 GiB relief level: handed back 20.4 GiB",
+                      self.printed.getvalue())
+        self.assertIn("step 268, before its eval and save: handed back 20.4 GiB", self.printed.getvalue())
+
+    def test_the_step_probe_releases_between_the_eval_and_the_save(self):
+        from types import SimpleNamespace
+        cuda, guard = FakeCuda(75.0, 79.0), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 15.7):
+            self.sft.StepProbe(guard).on_evaluate(None, SimpleNamespace(global_step=275), SimpleNamespace())
+        self.assertEqual(cuda.emptied, 1)
+        self.assertIn("step 275, after its eval: handed back 4.0 GiB", self.printed.getvalue())
+
+    def test_without_a_floor_the_step_probe_releases_nothing(self):
+        from types import SimpleNamespace
+        state, control = SimpleNamespace(global_step=25), SimpleNamespace(should_evaluate=True, should_save=True)
+        for guard in (None, self.sft.MemoryGuard(0, relief_gb=12)):
+            cuda = FakeCuda(75.0, 95.4)
+            with self.host(cuda, 3.0):
+                probe = self.sft.StepProbe(guard)
+                probe.on_step_end(None, state, control)
+                probe.on_evaluate(None, state, control)
+            self.assertEqual(cuda.emptied, 0)
+
+    def test_the_step_line_gives_the_tokens_of_each_batch_once(self):
+        from types import SimpleNamespace
+        lengths = [(1, 40)]  # a check before training
+        probe = self.sft.StepProbe(None, lengths)
+        control = SimpleNamespace(should_evaluate=False, should_save=False)
+        with self.host(None, 15.7):
+            probe.on_train_begin(None, SimpleNamespace(global_step=0), control)
+            lengths += [(1, 3961), (1, 220), (4, 100)]
+            probe.on_step_end(None, SimpleNamespace(global_step=1), control)
+            lengths += [(1, 77)] * 60  # an eval's batches
+            probe.on_evaluate(None, SimpleNamespace(global_step=1), control)
+            probe.on_step_end(None, SimpleNamespace(global_step=2), control)
+        first, second = [line for line in self.printed.getvalue().splitlines() if line.startswith("[step")]
+        self.assertRegex(first, r"^\[step 1\] [0-9.]+ s \| tokens 3961\+220\+4x100 \| host available 15\.7 GiB")
+        self.assertNotIn("tokens", second)
+        self.assertEqual(lengths, [])
+
+    def test_the_model_notes_each_batch_it_is_called_on(self):
+        from types import SimpleNamespace
+
+        class Model:
+            def register_forward_pre_hook(self, hook, with_kwargs=False):
+                self.hook, self.with_kwargs = hook, with_kwargs
+
+        model, lengths = Model(), []
+        with self.host(None, 15.7):
+            self.assertTrue(self.sft.note_lengths(model, lengths))
+            self.assertTrue(model.with_kwargs)
+            ids = SimpleNamespace(shape=(1, 3961))
+            self.assertIsNone(model.hook(model, (), {"input_ids": ids, "labels": ids}))
+            self.assertIsNone(model.hook(model, (SimpleNamespace(shape=(2, 8)),), {}))
+            self.assertIsNone(model.hook(model, (), {"inputs_embeds": object()}))  # nothing to read: no failure
+            self.assertEqual(lengths, [(1, 3961), (2, 8)])
+            self.assertFalse(self.sft.note_lengths(object(), lengths))
+        self.assertIn("step lines will not show token counts", self.printed.getvalue())
+
+    def test_the_memory_line_says_how_much_swap_is_in_use(self):
+        from unittest import mock
+        with self.host(None, 15.7), mock.patch.object(self.sft, "swap_used_gb", lambda: 7.25):
+            self.assertIn("host available 15.7 GiB | swap used 7.2", self.sft.memory_report())
+        with self.host(None, 15.7), mock.patch.object(self.sft, "swap_used_gb", lambda: None):
+            self.assertNotIn("swap", self.sft.memory_report())
+
+    def test_a_run_records_its_relief_level_and_releases(self):
+        out = self.tmp / "train"
+        rc, printed = TrainerDivergenceStopTests.main(self, out, losses=[0.3, 0.2])
+        self.assertEqual(rc, 0, printed)
+        meta = json.loads((out / "run_metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["memory_relief_gb"], 0.0)  # no floor asked for: no relief level
+        self.assertEqual((meta["memory"]["cuda_cache_releases"], meta["memory"]["cuda_cache_released_gib"]), (0, 0.0))
+        probe = [c for c in FakeSFTTrainer.last.callbacks if isinstance(c, self.sft.StepProbe)]
+        self.assertEqual(len(probe), 1)
+        self.assertIsNone(probe[0].lengths)  # the stand-in model takes no hook
+
+
 class DivergenceStopDriverTests(unittest.TestCase):
     """train.divergence_stop_ratio in a run config, and what the driver does with a run the stop ended."""
 

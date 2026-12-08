@@ -46,7 +46,9 @@ Guards, each from an earlier failed round:
   refuses to start without that memory (2026-11-25);
 - families with `tokenizer_from_base` are served with the base tokenizer;
 - with train.memory_floor_gb the trainer watches the host's available memory itself and exits 7 under the floor:
-  on a host whose CPU and GPU share memory, running out freezes the machine instead of raising CUDA OOM.
+  on a host whose CPU and GPU share memory, running out freezes the machine instead of raising CUDA OOM. Before
+  that, under 6 GiB over the floor and at each eval and save, it hands back the device memory PyTorch holds unused
+  (a spike's reservation is otherwise kept for the rest of the run: qwen38-flash-next-v1, 2026-12-08).
 
 A family may also carry `loader_kwargs` and `peft_kwargs`, merged over the trainer's own arguments (null drops
 one), and a run an `env` for the training container, `train.max_seq_length`, `train.order` (longest-first, a fit

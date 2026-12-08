@@ -80,6 +80,24 @@ def mem_available_gb() -> float | None:
     return None
 
 
+def swap_used_gb() -> float | None:
+    """Swap in use on the host, in GiB; None without swap. MemAvailable alone hides a squeeze the kernel met by
+    swapping this process out, as it did in qwen38-flash-next-v1's step 268."""
+    total = free = None
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("SwapTotal:"):
+                    total = int(line.split()[1])
+                elif line.startswith("SwapFree:"):
+                    free = int(line.split()[1])
+    except OSError:
+        return None
+    if not total or free is None:
+        return None
+    return (total - free) / 1048576
+
+
 def cuda_memory_gib() -> dict | None:
     """The device's allocator figures in GiB, or None without a CUDA device (a CPU run, the offline tests)."""
     cuda = getattr(torch, "cuda", None)
@@ -102,6 +120,9 @@ def memory_report() -> str:
         pass
     free = mem_available_gb()
     parts = [f"host available {'?' if free is None else f'{free:.1f}'} GiB"]
+    swapped = swap_used_gb()
+    if swapped is not None:
+        parts.append(f"swap used {swapped:.1f}")
     parts += [f"{name} {value:.1f}" for name, value in rss.items()]
     cuda = cuda_memory_gib()
     if cuda is not None:
@@ -110,16 +131,78 @@ def memory_report() -> str:
     return " | ".join(parts)
 
 
+def release_cuda_cache() -> float:
+    """Hand the device memory PyTorch holds but is not using back to the system; returns how many GiB that was.
+
+    PyTorch's allocator keeps what a spike reserved. qwen38-flash-next-v1 (2026-12-08) allocated 93.3 GiB inside its
+    step 268, 9.5 more than in any step before it, and from then on held 95.4 GiB reserved with 75.0 in use. On a box
+    whose CPU and GPU share one memory those 20 GiB are the host's: seven steps later a checkpoint save took the host
+    under its floor and the run ended at step 275 of 975. Only blocks no tensor uses are freed, so any thread may call
+    this at any time; what a later step needs it reserves again."""
+    cuda = getattr(torch, "cuda", None)
+    if cuda is None or not cuda.is_available():
+        return 0.0
+    before = cuda.memory_reserved()
+    cuda.empty_cache()
+    return max(0.0, (before - cuda.memory_reserved()) / 2**30)
+
+
 class MemoryGuard(threading.Thread):
     """On a box whose CPU and GPU share one memory, running out freezes the host instead of raising CUDA OOM. This
-    watches MemAvailable and ends the process (exit 7) before that, and keeps the low-water mark for the record."""
+    watches MemAvailable and ends the process (exit 7) before that, and keeps the low-water mark for the record.
 
-    def __init__(self, min_available_gb: float, interval: float = 1.0, log_seconds: float = 0.0):
+    Before it ends a run it hands back the device memory PyTorch holds unused (release_cuda_cache): whenever the host
+    has less than relief_gb available, at most once every relief_seconds, and once more under the floor, where the run
+    ends only if the host is still under it afterwards."""
+
+    def __init__(self, min_available_gb: float, interval: float = 1.0, log_seconds: float = 0.0,
+                 relief_gb: float = 0.0, relief_seconds: float = 15.0):
         super().__init__(daemon=True)
         self.min_available_gb = min_available_gb
         self.interval = interval
         self.log_seconds = log_seconds
+        self.relief_gb = relief_gb
+        self.relief_seconds = relief_seconds
         self.low_water_gb: float | None = None
+        self.releases = 0  # the times a release handed something back, and how much in all: for run_metadata.json
+        self.released_gb = 0.0
+        self._last_relief: float | None = None
+
+    def short(self, free: float | None) -> bool:
+        """Is the host under the relief level?"""
+        return self.relief_gb > 0 and free is not None and free < self.relief_gb
+
+    def relieve(self, why: str) -> float:
+        """Release the unused device memory and say so when it was worth a line; returns the GiB handed back."""
+        freed = release_cuda_cache()
+        self._last_relief = time.monotonic()
+        if freed >= 0.1:
+            self.releases += 1
+            self.released_gb += freed
+            print(f"[memory] {why}: handed back {freed:.1f} GiB of device memory held unused | {memory_report()}",
+                  flush=True)
+        return freed
+
+    def check(self) -> None:
+        """One look at the host: note the low-water mark, release under the relief level, end the run under the floor."""
+        free = mem_available_gb()
+        if free is None:
+            return
+        if self.low_water_gb is None or free < self.low_water_gb:
+            self.low_water_gb = free
+        if self.min_available_gb > 0 and free < self.min_available_gb:
+            if self.relieve(f"{free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor") > 0:
+                time.sleep(0.2)  # the freed pages show in MemAvailable a moment later
+                again = mem_available_gb()
+                if again is not None and again >= self.min_available_gb:
+                    return
+                free = free if again is None else again
+            print(f"MEMORY GUARD: {free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor; "
+                  f"ending the run before the host freezes (exit {EXIT_MEMORY})", flush=True)
+            os._exit(EXIT_MEMORY)
+        elif self.short(free) and (self._last_relief is None
+                                   or time.monotonic() - self._last_relief >= self.relief_seconds):
+            self.relieve(f"{free:.1f} GiB available, under the {self.relief_gb:g} GiB relief level")
 
     def run(self) -> None:
         last_log = time.monotonic()
@@ -127,30 +210,92 @@ class MemoryGuard(threading.Thread):
             if self.log_seconds > 0 and time.monotonic() - last_log >= self.log_seconds:
                 last_log = time.monotonic()
                 print(f"[memory] {memory_report()}", flush=True)
-            free = mem_available_gb()
-            if free is not None:
-                if self.low_water_gb is None or free < self.low_water_gb:
-                    self.low_water_gb = free
-                if self.min_available_gb > 0 and free < self.min_available_gb:
-                    print(f"MEMORY GUARD: {free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor; "
-                          f"ending the run before the host freezes (exit {EXIT_MEMORY})", flush=True)
-                    os._exit(EXIT_MEMORY)
+            self.check()
             time.sleep(self.interval)
 
 
-class StepProbe(TrainerCallback):
-    """One line per optimizer step: its wall time, the CUDA peak so far and the host's available memory."""
+def note_lengths(model, lengths: list) -> bool:
+    """Have the model note the shape of each batch it is called on, for StepProbe's line: a step that is slow or large
+    can then be matched to the records it held. A convenience, so nothing here may stop a run: False when the model
+    takes no such hook."""
+    def note(module, args, kwargs):
+        try:
+            ids = kwargs.get("input_ids") if kwargs else None
+            if ids is None and args:
+                ids = args[0]
+            lengths.append(tuple(int(n) for n in ids.shape))
+        except Exception:  # noqa: BLE001
+            pass
 
-    def __init__(self, guard: MemoryGuard | None):
+    try:
+        model.register_forward_pre_hook(note, with_kwargs=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"note: step lines will not show token counts ({exc!r})", flush=True)
+        return False
+    return True
+
+
+def shape_text(shape: tuple) -> str:
+    """A batch's shape as StepProbe prints it: the tokens of a one-row batch, rows x tokens otherwise."""
+    if len(shape) == 2 and shape[0] == 1:
+        return str(shape[1])
+    return "x".join(str(n) for n in shape)
+
+
+class StepProbe(TrainerCallback):
+    """One line per optimizer step: its wall time, the tokens of each batch in it (note_lengths), the CUDA peak so far
+    and the host's available memory.
+
+    Under a memory floor it also hands unused device memory back to the host (MemoryGuard.relieve): before every eval
+    and save, which need host memory of their own, between the eval and the save, and after a step that left the host
+    under the relief level."""
+
+    def __init__(self, guard: MemoryGuard | None, lengths: list | None = None):
         self.guard = guard
+        self.lengths = lengths
         self.last = time.monotonic()
+
+    def guarded(self) -> bool:
+        return self.guard is not None and self.guard.min_available_gb > 0
+
+    def on_train_begin(self, args, state, control, **kwargs):
+        if self.lengths is not None:
+            del self.lengths[:]  # whatever a check before training ran through the model
 
     def on_step_end(self, args, state, control, **kwargs):
         now = time.monotonic()
         low = self.guard.low_water_gb if self.guard is not None else None
-        print(f"[step {state.global_step}] {now - self.last:.1f} s | {memory_report()} | host low "
+        tokens = ""
+        if self.lengths:
+            tokens = f" | tokens {'+'.join(shape_text(shape) for shape in self.lengths)}"
+            del self.lengths[:]
+        print(f"[step {state.global_step}] {now - self.last:.1f} s{tokens} | {memory_report()} | host low "
               f"{'?' if low is None else f'{low:.1f}'}", flush=True)
         self.last = now
+        if not self.guarded():
+            return
+        if getattr(control, "should_evaluate", False) or getattr(control, "should_save", False):
+            self.guard.relieve(f"step {state.global_step}, before its eval and save")
+        elif self.guard.short(mem_available_gb()):
+            self.guard.relieve(f"step {state.global_step} left the host under the "
+                               f"{self.guard.relief_gb:g} GiB relief level")
+
+    def on_evaluate(self, args, state, control, **kwargs):
+        if self.lengths is not None:
+            del self.lengths[:]  # the eval's batches are not the next step's
+        if self.guarded():
+            self.guard.relieve(f"step {state.global_step}, after its eval")
+
+
+def memory_relief_gb(floor_gb: float, asked: float | None) -> float:
+    """The relief level a run gets: none without a floor, the one asked for, else 6 GiB over the floor. In
+    qwen38-flash-next-v1 (floor 6) the host had 15 to 16.4 GiB available after a normal step and 11.7 after the step
+    whose spike the allocator kept, so 12 tells the two apart."""
+    if floor_gb <= 0:
+        return 0.0
+    if asked is not None:
+        return max(0.0, asked)
+    return floor_gb + 6.0
 
 
 class KeepCheckpoints(TrainerCallback):
@@ -810,6 +955,10 @@ def main() -> int:
     parser.add_argument("--min-available-gb", type=float, default=0.0,
                         help="end the run (exit 7) when the host's MemAvailable falls under this many GiB; for boxes "
                              "whose CPU and GPU share memory. 0: only record the low-water mark")
+    parser.add_argument("--memory-relief-gb", type=float, default=None,
+                        help="under this many GiB of MemAvailable, hand the device memory PyTorch holds unused back "
+                             "to the host (also done before each eval and save). Default: 6 over --min-available-gb; "
+                             "0: off. Nothing without --min-available-gb")
     parser.add_argument("--memory-log-seconds", type=float, default=0.0,
                         help="print where the memory is every this many seconds, from the load on (0: off)")
     parser.add_argument("--order", default="shuffled", choices=["shuffled", "longest-first"],
@@ -918,7 +1067,8 @@ def main() -> int:
     # stalls or its memory grows, without stopping it.
     if hasattr(signal, "SIGUSR1"):
         faulthandler.register(signal.SIGUSR1, all_threads=True)
-    guard = MemoryGuard(args.min_available_gb, log_seconds=args.memory_log_seconds)
+    guard = MemoryGuard(args.min_available_gb, log_seconds=args.memory_log_seconds,
+                        relief_gb=memory_relief_gb(args.min_available_gb, args.memory_relief_gb))
     guard.start()
     loader_kwargs = merged_kwargs(
         dict(
@@ -1060,7 +1210,8 @@ def main() -> int:
     if args.order == "longest-first":
         from torch.utils.data import SequentialSampler
         trainer._get_train_sampler = lambda *a, **k: SequentialSampler(trainer.train_dataset)
-    trainer.add_callback(StepProbe(guard))
+    step_lengths: list = []
+    trainer.add_callback(StepProbe(guard, step_lengths if note_lengths(trainer.model, step_lengths) else None))
 
     # Patience 0 turns early stopping off: the run trains its whole schedule (an over-training study).
     if args.early_stopping_patience > 0:
@@ -1134,6 +1285,7 @@ def main() -> int:
         "peft_kwargs": json.loads(args.peft_kwargs),
         "order": args.order,
         "min_available_gb": args.min_available_gb,
+        "memory_relief_gb": guard.relief_gb,
         "render_as_served": args.render_as_served,
         "first_train_text_head": train_records[0]["text"][:400] if train_records else None,
         "instruction_part": args.instruction_part,
@@ -1167,6 +1319,9 @@ def main() -> int:
         "cuda_peak_allocated_gib": None if cuda is None else round(cuda["peak_allocated"], 2),
         "cuda_peak_reserved_gib": None if cuda is None else round(cuda["peak_reserved"], 2),
         "host_available_low_gib": None if guard.low_water_gb is None else round(guard.low_water_gb, 2),
+        # the times unused device memory was handed back to the host (release_cuda_cache), and how much in all
+        "cuda_cache_releases": guard.releases,
+        "cuda_cache_released_gib": round(guard.released_gb, 2),
     }
     (args.output_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     print(f"memory: {json.dumps(metadata['memory'])}", flush=True)
