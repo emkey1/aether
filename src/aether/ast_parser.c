@@ -42,6 +42,7 @@
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/ocaml_hints.h"
+#include "aether/pascal_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -905,12 +906,15 @@ static int g_aetherAstErrorSerial = 0;
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
     g_aetherAstErrorSerial++;
-    /* a Perl, Dart, Lua, Scala, Julia or Elixir program's line in Aether's
-     * words (perl_hints.c, dart_hints.c, lua_hints.c, scala_hints.c,
-     * julia_hints.c, elixir_hints.c); Perl's first: a Perl program mended
-     * part way can pass for Julia's, and Perl's own marks pass for no
-     * other's; Dart's marks pass for no other's either */
-    const char *lua = aetherPerlLineHint(line);
+    /* a Pascal, Perl, Dart, Lua, Scala, Julia or Elixir program's line in
+     * Aether's words (pascal_hints.c, perl_hints.c, dart_hints.c,
+     * lua_hints.c, scala_hints.c, julia_hints.c, elixir_hints.c); Pascal's
+     * first, as its `begin`, `end.` and `:=` pass for no other's; then
+     * Perl's: a Perl program mended part way can pass for Julia's, and
+     * Perl's own marks pass for no other's; Dart's marks pass for no other's
+     * either */
+    const char *lua = aetherPascalLineHint(line);
+    if (!lua) lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);
@@ -15535,7 +15539,8 @@ static bool aetherWordParenBlock(AetherParser *p) {
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
     g_aetherAstErrorSerial++;
-    const char *lua = aetherPerlLineHint(line);
+    const char *lua = aetherPascalLineHint(line);
+    if (!lua) lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
     if (!lua) lua = aetherHaskellLineHint(line);

@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-21
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A Pascal program is told line by line in Aether's words**, as Perl, Dart, Lua and the others already were.
+  Its errors spoke of tokens, and the model mended by the token (round 1078 pasted the hint's template,
+  `TItem { field: Type; }`, over its record). Now the line the parser stops at is told whole:
+  - a `type` record, also one mended part way;
+  - a `const` array, whose unused slot at 0 keeps its indexes as written;
+  - the `var` section: names a function reads stay at the top, and the rest become `let` where they are first
+    set. An array of records grows by one where `Inc(n)` counts one more.
+  - a function's head, where `Result` becomes `result`, given back with `ret result;`;
+  - the main `begin ... end.` as `fn main() -> Void {`;
+  - the statements: `if`/`else` chains, `for ... to`, `while`, `repeat ... until`, `Val`, `Inc` and `Dec`,
+    `writeln` and `write` in `fx`, `Pos`, `Copy`, `Length`, `High`, `div` and `mod`;
+  - each `end` as the braces it closes.
+
+  A note counts the lines still Pascal and the forms they need. Following the hints alone, four Pascal programs
+  (three from the series, one written for the test) reach a program that compiles and prints what the Pascal
+  would.
+
 ## 2026-12-08-20
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

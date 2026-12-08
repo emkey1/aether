@@ -1,0 +1,2 @@
+`let moves: Text[] = ["", "bolt,5", "nut,3",
+Its first item is an unused slot, so `moves[1]` is still the first.

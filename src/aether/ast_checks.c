@@ -12,6 +12,7 @@
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/ocaml_hints.h"
+#include "aether/pascal_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -2823,7 +2824,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         strlen(written) < 60)
         snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", written);
     /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
-    const char *scala = aetherPerlLineHint(line);
+    const char *scala = aetherPascalLineHint(line);
+    if (!scala) scala = aetherPerlLineHint(line);
     if (!scala) scala = aetherDartLineHint(line);
     if (!scala) scala = aetherRLineHint(line);
     if (!scala) scala = aetherHaskellLineHint(line);

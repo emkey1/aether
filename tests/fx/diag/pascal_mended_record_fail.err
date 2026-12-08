@@ -1,0 +1,2 @@
+in Aether, lines 1 to 6 are `type TItem { name: Text; qty: Int; low: Bool; }`.
+are still Pascal, and the build tells them one at a time

@@ -1,0 +1,1 @@
+line 26 is `n += 1; items = items + [new TItem { name: "", qty: 0, low: false }];`.

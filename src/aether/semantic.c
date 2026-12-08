@@ -4,6 +4,7 @@
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/ocaml_hints.h"
+#include "aether/pascal_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -5456,7 +5457,8 @@ static void aetherCheckCallNode(const AST *node,
         } else {
             /* Lua's `print(string.format("%s: %d", name, n))` (a model
              * tester's Lua series, walked ahead of round 759) */
-            const char *lua = aetherPerlLineHint(line);
+            const char *lua = aetherPascalLineHint(line);
+            if (!lua) lua = aetherPerlLineHint(line);
             if (!lua) lua = aetherDartLineHint(line);
             if (!lua) lua = aetherRLineHint(line);
             if (!lua) lua = aetherHaskellLineHint(line);
