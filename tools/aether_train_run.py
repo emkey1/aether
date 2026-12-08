@@ -197,6 +197,12 @@ def load_run(path: pathlib.Path, families_path: pathlib.Path = FAMILIES_PATH) ->
     if not isinstance(env, dict) or not all(re.fullmatch(r"[A-Z][A-Z0-9_]*", str(k)) and isinstance(v, str)
                                             for k, v in env.items()):
         raise SystemExit(f"{path}: env must map upper-case variable names to strings")
+    # On a host whose CPU and GPU share memory the device reports as free only what the page cache has not taken,
+    # and a loader that plans by that figure refuses a model the host has room for (the fit test's first launch,
+    # 2026-12-08: 4 GB "free" of 112 GB available, after the base weights were copied). train.sh then drops the
+    # cache before it launches, as the rig's sweep scripts did.
+    if not isinstance(run.setdefault("drop_page_cache", False), bool):
+        raise SystemExit(f"{path}: drop_page_cache must be true or false")
     order = run["train"].get("order")
     if order is not None and order not in ("shuffled", "longest-first"):
         raise SystemExit(f"{path}: train.order must be shuffled or longest-first")
@@ -355,6 +361,10 @@ def train_script(run: dict) -> str:
               *[x for k, v in sorted(run["env"].items()) for x in ("-e", f"{k}={v}")],
               run["image"], *trainer_argv(run)]
     quoted = " ".join(_q(a) for a in docker)
+    drop = ('sync; echo 3 | sudo -n tee /proc/sys/vm/drop_caches >/dev/null 2>&1 '
+            '|| echo "could not drop the page cache (sudo -n)"\n'
+            'echo "device memory before launch: $(free -g | awk \'/^Mem:/{print $4 " GB free, " $7 " GB available"}\')"\n'
+            if run["drop_page_cache"] else "")
     done = (f'if [ -f {run["paths"]["merged"]}/config.json ]; then echo "merged export already exists"; exit 0; fi'
             if run["export"]["merged_16bit"] else
             f'if [ -f "$R/{FINAL_ADAPTER}" ]; then echo "final adapter already exists"; exit 0; fi')
@@ -374,7 +384,7 @@ for p in ["torch","transformers","trl","peft","unsloth","unsloth_zoo","bitsandby
     except Exception: pass
 print(json.dumps(v))' > "$R/logs/image_libraries.json" 2>/dev/null
 echo "launched $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$R/logs/train_launches.txt"
-{quoted}
+{drop}{quoted}
 """
 
 

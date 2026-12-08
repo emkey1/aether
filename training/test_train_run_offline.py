@@ -162,6 +162,18 @@ class ScriptTests(unittest.TestCase):
         self.assertIn(" -e UNSLOTH_SAFETENSORS_PREAD=0 ", script)
         self.assertNotIn("UNSLOTH_", tr.train_script(self.load()))
 
+    def test_a_run_may_drop_the_page_cache_before_it_launches(self):
+        script = tr.train_script(self.load(drop_page_cache=True)).splitlines()
+        drop = next(i for i, line in enumerate(script) if "/proc/sys/vm/drop_caches" in line)
+        self.assertTrue(script[drop].startswith("sync; echo 3 | sudo -n tee "))
+        self.assertTrue(script[-1].startswith("docker run -d "))
+        self.assertLess(drop, len(script) - 1)
+        self.assertIn("awk '/^Mem:/{print $4", script[drop + 1])
+        self.assertNotIn("drop_caches", tr.train_script(self.load()))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit) as ctx:
+            tr.load_run(write_run(pathlib.Path(tmp), drop_page_cache="yes"))
+        self.assertIn("drop_page_cache", str(ctx.exception))
+
     def test_an_adapter_only_run_ends_at_its_final_adapter(self):
         run = self.load(export={"merged_16bit": False})
         script = tr.train_script(run)

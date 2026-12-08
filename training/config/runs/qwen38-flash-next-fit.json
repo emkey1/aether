@@ -10,6 +10,7 @@
   "host": "host-a",
   "precision": "4bit",
   "min_available_gb": 100,
+  "drop_page_cache": true,
   "env": {
     "UNSLOTH_SAFETENSORS_PREAD": "0"
   },
