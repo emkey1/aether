@@ -10165,6 +10165,34 @@ On the same build. Line 38 became the hint's `skipped += 1;`, word for word, and
 
 On the same build. Line 41 became `buckets[m/10*10] += 1;`: round 1030's hint (an operator, or a `;`) named no fix, and the model wrote its own; nothing else changed. The next version's hint for that `++` after an index gives one, "write `buckets[m/10*10] = get(buckets, m/10*10, 0) + 1;`: a new key starts at 0." (walked ahead). The pasted answer is not the build's: it shows SYN-001 on line 42, "`append` is not Aether syntax", hint "add to an array with `xs = xs + [x];`". The tool's sandbox and binary give SCOPE-001 on line 42, "identifier 'append' not in scope", hint "Aether has no `append`: write `entries = entries + [new Entry { Name: parts[0], Minutes: m }];`." No finding; the tester was told the real answer. The server held back one reply that quoted a run on other code than the code it showed, and asked again.
 
+## The same tester's one thousand and thirty-second round — 2026-12-08
+
+On the same build. Line 42 became the hint's `entries = entries + [new Entry { Name: parts[0], Minutes: m }];`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 43, `all = append(all, m)`, with the hint "Aether has no `append`: write `all = all + [m];`.".
+
+## The same tester's one thousand and thirty-third round — 2026-12-08
+
+On the same build. Line 43 became the hint's `all = all + [m];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `var keys []int`, with the hint "a variable is `let keys: Int[] = [];`, its first value written.".
+
+## The same tester's one thousand and thirty-fourth round — 2026-12-08
+
+On the same build. Line 45 became the hint's `let keys: Int[] = [];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `for k := range buckets {`, with the hint "a loop over a map's keys is `loop k in keys(buckets) { ... }`; there is no `:=` or `range`. Line 50 is a `range` loop too: it is a `loop`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and thirty-fifth round — 2026-12-08
+
+On dev `cedf831` (`2026-12-08-12`, hints only), to which the tool moved after round 1034 was sent. Line 46 became the hint's `loop k in keys(buckets) {`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 47, `keys = append(keys, k)`, with the hint "Aether has no `append`: write `keys = keys + [k];`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and thirty-sixth round — 2026-12-08
+
+On the same build. Line 47 became the hint's `keys = keys + [k];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 50, `for _, k := range keys {`, with the hint "a loop over a list is `loop k in keys { ... }`; there is no `:=` or `range`.".
+
+## The same tester's one thousand and thirty-seventh round — 2026-12-08
+
+On the same build. Line 50 became the hint's `loop k in keys {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 54, `sort.Slice(entries, func(i, j int) bool {`, with the hint "there are no closures: a list of records sorts by a field, and the sort is stable, so sort by the tie's field first: `entries = sorted_by_desc(sorted_by(entries, "Name"), "Minutes");`. The call runs to line 59: this goes in place of lines 54 to 59.".
+
+## The same tester's one thousand and thirty-eighth round — 2026-12-08
+
+On the same build. Lines 54 to 59, the `sort.Slice` call, became the hint's `entries = sorted_by_desc(sorted_by(entries, "Name"), "Minutes");`, word for word, in place of those lines as told; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 55, `for i := 0; i < 3 && i < len(entries); i++ {`, with the hint "a range takes no test, so this is a condition loop: `let i = 0;` above it, then `loop i < 3 && i < length(entries) {`, with `i = i + 1;` as the body's last line."
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
