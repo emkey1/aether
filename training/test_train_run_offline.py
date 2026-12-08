@@ -35,7 +35,10 @@ class RegistryTests(unittest.TestCase):
         for name, family in registry["families"].items():
             with self.subTest(family=name):
                 self.assertFalse(REQUIRED_FAMILY_KEYS - set(family), f"missing {REQUIRED_FAMILY_KEYS - set(family)}")
-                for key in ("image", "dtype", "max_model_len", "gpu_memory_utilization", "extra_args"):
+                # A family is served from a merged export by vLLM, or as its base plus the adapter.
+                keys = (("kind", "max_model_len", "max_batch") if family["serve"].get("kind") == "adapter" else
+                        ("image", "dtype", "max_model_len", "gpu_memory_utilization", "extra_args"))
+                for key in keys:
                     self.assertIn(key, family["serve"])
 
     def test_tracked_runs_load_and_name_known_families(self):
@@ -186,6 +189,57 @@ class ScriptTests(unittest.TestCase):
             tr.stage_score(run, None)
         self.assertIn("exports no merged model", str(ctx.exception))
 
+    def test_an_adapter_family_is_served_as_base_plus_adapter(self):
+        run = self.load(family="qwen4_exp", export={"merged_16bit": False}, drop_page_cache=True,
+                        base_model="$HOME/aether-train/models/Base", extra_mounts=["$HOME/aether-train/models"],
+                        env={"UNSLOTH_FROZEN_TABLE": "disk"}, train={"memory_floor_gb": 6}, min_available_gb=100)
+        self.assertTrue(tr.serves_adapter(run))
+        self.assertEqual(tr.serve_image(run), run["image"])
+        tuned, base = tr.serve_command(run, "tuned"), tr.serve_command(run, "base:medium")
+        self.assertEqual(tuned[tuned.index(run["image"]) + 1:][:2], ["python", "/workspace/scripts/serve_adapter_openai.py"])
+        self.assertEqual(tuned[tuned.index("--adapter") + 1], "$HOME/aether-train/t-run/train/final")
+        self.assertEqual(tuned[tuned.index("--served-model-name") + 1], "t-run-tuned")
+        self.assertEqual(tuned[tuned.index("--loader") + 1], "fast_model")
+        self.assertEqual(tuned[tuned.index("--max-batch") + 1], "1")
+        self.assertEqual(tuned[tuned.index("--min-available-gb") + 1], "6")
+        self.assertEqual(json.loads(tuned[tuned.index("--chat-template-kwargs") + 1]), {"enable_thinking": False})
+        self.assertIsNone(json.loads(tuned[tuned.index("--loader-kwargs") + 1])["device_map"])
+        self.assertIn("UNSLOTH_FROZEN_TABLE=disk", tuned)
+        self.assertIn("$HOME/aether-train/models:$HOME/aether-train/models", tuned)
+        self.assertNotIn("--adapter", base)
+        self.assertEqual(base[base.index("--served-model-name") + 1], "t-run-base")
+        self.assertEqual(base[base.index("--model-id") + 1], "$HOME/aether-train/models/Base")
+        script = tr.score_script(run)
+        self.assertEqual(subprocess.run(["bash", "-n"], input=script, text=True).returncode, 0)
+        self.assertIn('[ ! -f $HOME/aether-train/t-run/train/final/adapter_model.safetensors ]; then log "SKIP '
+                      '$VARIANT: no adapter yet"', script)
+        self.assertIn("drop_caches", script)
+        self.assertNotIn("AETHER_BENCH_WORKERS", script)
+        waiter = tr.score_when_ready_script(run)
+        self.assertEqual(subprocess.run(["bash", "-n"], input=waiter, text=True).returncode, 0)
+        self.assertIn("NEED=102400", waiter)
+        self.assertIn('log "waiting for the adapter $HOME/aether-train/t-run/train/final/adapter_model.safetensors"',
+                      waiter)
+        # A family served by vLLM is scored as before: no page-cache drop, the device's share, the merged export.
+        plain = self.load()
+        self.assertFalse(tr.serves_adapter(plain))
+        self.assertNotIn("drop_caches", tr.score_script(plain))
+        self.assertIn("no merged export yet", tr.score_script(plain))
+        self.assertIn("vLLM's --gpu-memory-utilization), then runs score.sh", tr.score_when_ready_script(plain))
+        self.assertIn("NEED=$(awk -v t=", tr.score_when_ready_script(plain))
+
+    def test_an_adapter_familys_twin_serves_the_kept_adapter_as_it_is(self):
+        twin = self.load(tag="t-run-s325", family="qwen4_exp", export={"merged_16bit": False},
+                         merge_from={"run": "t-run", "step": 325})
+        self.assertEqual(twin["paths"]["adapter"], "$HOME/aether-train/t-run/train/keep/checkpoint-325")
+        argv = tr.serve_command(twin, "tuned")
+        self.assertEqual(argv[argv.index("--adapter") + 1], "$HOME/aether-train/t-run/train/keep/checkpoint-325")
+        self.assertIn("$HOME/aether-train/t-run:$HOME/aether-train/t-run:ro", argv)
+        self.assertNotIn("$HOME/aether-train/t-run:$HOME/aether-train/t-run:ro", tr.serve_command(twin, "base"))
+        with self.assertRaises(SystemExit) as ctx:
+            tr.stage_merge(twin, None)
+        self.assertIn("served as base plus adapter", str(ctx.exception))
+
     def test_bad_trainer_switches_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
@@ -201,13 +255,18 @@ class ScriptTests(unittest.TestCase):
                 with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:
                     tr.load_run(write_run(tmp, **overrides))
                 self.assertIn(message, str(ctx.exception))
+            for overrides, message in [({}, "set export.merged_16bit false"),
+                                       ({"export": {"merged_16bit": False}, "precision": "8bit"}, "not 8")]:
+                with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:
+                    tr.load_run(write_run(tmp, family="qwen4_exp", **overrides))
+                self.assertIn(message, str(ctx.exception))
             # A family must say how its LoRA modules are chosen: by name, or by dropping the names.
             registry = json.loads(tr.FAMILIES_PATH.read_text(encoding="utf-8"))
             registry["families"]["qwen4_exp"]["peft_kwargs"].pop("target_modules")
             families = tmp / "families.json"
             families.write_text(json.dumps(registry), encoding="utf-8")
             with self.assertRaises(SystemExit) as ctx:
-                tr.load_run(write_run(tmp, family="qwen4_exp"), families)
+                tr.load_run(write_run(tmp, family="qwen4_exp", export={"merged_16bit": False}), families)
             self.assertIn("names no target_modules", str(ctx.exception))
 
     def test_gemma_loads_through_fastmodel_and_renders_as_served(self):

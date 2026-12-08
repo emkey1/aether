@@ -51,7 +51,13 @@ Guards, each from an earlier failed round:
 A family may also carry `loader_kwargs` and `peft_kwargs`, merged over the trainer's own arguments (null drops
 one), and a run an `env` for the training container, `train.max_seq_length`, `train.order` (longest-first, a fit
 test), `train.memory_log_seconds` (a line every so often saying where the memory is) and
-`export.merged_16bit: false` (the run ends at its final adapter; the score stage then refuses).
+`export.merged_16bit: false` (the run ends at its final adapter).
+
+A family whose serve block says `"kind": "adapter"` is served in its training form: the base as the trainer loads
+it with the run's adapter attached (tools/serve_adapter_openai.py, in the training image), and `base` is the same
+without the adapter. It is for a model whose merged form is too large to serve where it trained; such a run sets
+export.merged_16bit false, its score stage serves train/final, and a `merge_from` twin serves the source run's kept
+adapter as it is, with no merge stage.
 
 Hosts stay out of tracked files: a run names its host by a neutral alias
 (`"host": "host-c"`), and the private fleet overlay (tools/fleet_env.py,
@@ -87,6 +93,7 @@ FAMILIES_PATH = TRAINING_DIR / "families.json"
 DATASETS_DIR = REPO_ROOT / "training" / "datasets"
 RUNS_OUT_DIR = REPO_ROOT / "training" / "training_runs"
 TRAINER = _SCRIPT_DIR / "unsloth_qwen_coder_30b_sft.py"
+ADAPTER_SERVER = _SCRIPT_DIR / "serve_adapter_openai.py"
 
 # What the scoring harness needs on the host, relative to the repo root.
 HARNESS_FILES = [
@@ -187,11 +194,24 @@ def load_run(path: pathlib.Path, families_path: pathlib.Path = FAMILIES_PATH) ->
         raise SystemExit(f"{path}: score.memory_wait_hours must be a positive number of hours")
     run.setdefault("min_available_gb", 60)
     # A run may end at its final adapter (train/final) with no merged 16-bit export: a model whose merged form is
-    # hundreds of GB is merged, quantized, served and scored outside this driver, so its score stage refuses.
+    # hundreds of GB. Its score stage refuses, unless the family serves adapters (serve.kind "adapter").
     run["export"] = {"merged_16bit": True} | run.get("export", {})
     if not isinstance(run["export"]["merged_16bit"], bool):
         raise SystemExit(f"{path}: export.merged_16bit must be true or false")
-    if not run["export"]["merged_16bit"] and run.get("merge_from"):
+    serve = family.get("serve") or {}
+    if serve.get("kind", "vllm") not in ("vllm", "adapter"):
+        raise SystemExit(f"{families_path}: family {run['family']!r}: serve.kind must be \"vllm\" or \"adapter\"")
+    if serve.get("kind") == "adapter":
+        for key in ("max_model_len", "max_batch"):
+            if not isinstance(serve.get(key), int) or isinstance(serve.get(key), bool) or serve[key] <= 0:
+                raise SystemExit(f"{families_path}: family {run['family']!r}: an adapter serve needs serve.{key}, "
+                                 "a positive whole number")
+        if run["export"]["merged_16bit"]:
+            raise SystemExit(f"{path}: family {run['family']!r} is served as base plus adapter; set "
+                             "export.merged_16bit false")
+        if run["precision"] == "8bit":
+            raise SystemExit(f"{path}: an adapter serve loads at 4 or 16 bits, not 8")
+    elif not run["export"]["merged_16bit"] and run.get("merge_from"):
         raise SystemExit(f"{path}: a merge_from twin is its merged export; export.merged_16bit cannot be false")
     # Environment of the training container (a library switch a family needs on these hosts), names and text only.
     env = run.setdefault("env", {})
@@ -233,6 +253,9 @@ def load_run(path: pathlib.Path, families_path: pathlib.Path = FAMILIES_PATH) ->
         "bench": f"{run['remote_root']}/{run['tag']}/bench",
         "weights": f"{run['weights_root']}/{run['tag']}",
         "merged": f"{run['weights_root']}/{run['tag']}/merged_16bit",
+        # What an adapter serve attaches for `tuned`: this run's last step, or for a twin the source's kept step.
+        "adapter": (f"{run['remote_root']}/{source['run']}/train/keep/checkpoint-{source['step']}" if source
+                    else f"{run['remote_root']}/{run['tag']}/train/final"),
         "dataset_local": str(DATASETS_DIR / run["dataset"]["id"]),
         "out_local": str(RUNS_OUT_DIR / run["tag"]),
     }
@@ -438,7 +461,42 @@ if [ $rc -eq 0 ] && [ -f {run['paths']['merged']}/config.json ]; then echo MERGE
 """
 
 
+def serves_adapter(run: dict) -> bool:
+    """The family is served in its training form (base plus adapter), not from a merged export."""
+    return run["family_config"]["serve"].get("kind") == "adapter"
+
+
+def adapter_serve_command(run: dict, variant: str) -> list[str]:
+    """The training image running tools/serve_adapter_openai.py: the base as the trainer loads it, and for `tuned`
+    the run's adapter (paths.adapter, mounted where the host has it)."""
+    fam, s = run["family_config"], run["family_config"]["serve"]
+    tuned = variant.split(":")[0] == "tuned"
+    mounts = docker_mounts(run)
+    if tuned and run.get("merge_from"):
+        source = f"{run['remote_root']}/{run['merge_from']['run']}"
+        mounts += ["-v", f"{source}:{source}:ro"]
+    argv = ["docker", "run", "-d", "--name", run["containers"]["serve"], "--gpus", "all", "--ipc=host",
+            "--shm-size=16g", "--ulimit", "memlock=-1", *mounts, "-p", f"{run['score']['port']}:8000",
+            "-e", "HF_HOME=/storage/hf", "-e", "HF_HUB_OFFLINE=1",
+            *[x for k, v in sorted(run["env"].items()) for x in ("-e", f"{k}={v}")],
+            run["image"], "python", "/workspace/scripts/serve_adapter_openai.py",
+            "--model-id", run["base_model"], "--served-model-name", served_name(run, variant), "--port", "8000",
+            *[flag for flag in PRECISION_FLAGS[run["precision"]] if flag != "--load-in-8bit"],
+            "--loader", "fast_model" if fam.get("loader") == "fast_model" else "language",
+            "--loader-kwargs", json.dumps(fam.get("loader_kwargs") or {}, sort_keys=True),
+            "--chat-template-kwargs", json.dumps(fam.get("chat_template_kwargs") or {}, sort_keys=True),
+            "--max-model-len", str(s["max_model_len"]), "--max-batch", str(s["max_batch"]),
+            "--max-new-tokens-cap", str(run["score"]["max_output_tokens"]), "--memory-log-seconds", "300"]
+    if run["train"].get("memory_floor_gb") is not None:
+        argv += ["--min-available-gb", str(run["train"]["memory_floor_gb"])]
+    if tuned:
+        argv += ["--adapter", run["paths"]["adapter"]]
+    return argv
+
+
 def serve_command(run: dict, variant: str) -> list[str]:
+    if serves_adapter(run):
+        return adapter_serve_command(run, variant)
     fam, s = run["family_config"], run["family_config"]["serve"]
     model = run["paths"]["merged"] if variant.split(":")[0] == "tuned" else run["base_model"]
     argv = ["docker", "run", "-d", "--name", run["containers"]["serve"], "--gpus", "all", "--ipc=host",
@@ -497,6 +555,17 @@ def score_script(run: dict) -> str:
     serve_cases = "\n".join(f"    {_q(v)}) {serve[v]} ;;" for v in s["variants"])
     leak = json.dumps(run["family_config"].get("leak_prefixes", []))
     want_grader = grader_version(run)
+    # What the tuned variant is served from, and what to say while it is not there yet.
+    if serves_adapter(run):
+        tuned_file, tuned_what = f"{p['adapter']}/adapter_model.safetensors", "adapter"
+    else:
+        tuned_file, tuned_what = f"{p['merged']}/config.json", "merged export"
+    # A loader that sizes the model against the device's free memory does not count the page cache as free.
+    drop = ('  sync; echo 3 | sudo -n tee /proc/sys/vm/drop_caches >/dev/null 2>&1 '
+            '|| echo "could not drop the page cache (sudo -n)"\n' if run["drop_page_cache"] else "")
+    batch = run["family_config"]["serve"].get("max_batch", 1) if serves_adapter(run) else 1
+    workers = f"export AETHER_BENCH_WORKERS={batch}  # as many requests at once as the serve generates together\n" \
+        if batch > 1 else ""
     # score.python_check: the served tuned model also writes Python for every suite, the check the scoring Mac
     # runs, for a model too large to import there beside its other residents. The harness sandboxes
     # model-written Python with sandbox-exec (macOS only) and refuses to run it unsandboxed elsewhere, so on a
@@ -550,9 +619,9 @@ log "grader $GRADER_VERSION sha256 $GRADER_SHA"
 case "$GRADER_VERSION" in *{want_grader}*) ;; *) log "ABORT grader is not language {want_grader}"; exit 2 ;; esac
 echo "$GRADER_SHA" > "$OUT/grader.sha256"
 
-serve() {{
+{workers}serve() {{
   docker rm -f {run['containers']['serve']} >/dev/null 2>&1
-  case "$1" in
+{drop}  case "$1" in
 {serve_cases}
   esac
 }}
@@ -565,7 +634,7 @@ for VARIANT in {variants}; do
   PENDING=0
   for PAIR in {suites}; do [ -f "$OUT/${{TAGV}}__${{PAIR%%=*}}.done" ] || PENDING=1; done
 {python_pending}  [ $PENDING -eq 0 ] && {{ log "SKIP $VARIANT (every suite done)"; continue; }}
-  if [ "$KIND" = tuned ] && [ ! -f {p['merged']}/config.json ]; then log "SKIP $VARIANT: no merged export yet"; failed "no merged export"; continue; fi
+  if [ "$KIND" = tuned ] && [ ! -f {tuned_file} ]; then log "SKIP $VARIANT: no {tuned_what} yet"; failed "no {tuned_what}"; continue; fi
   NAME={run['tag']}-$KIND
   log "=== $VARIANT: serving $NAME"
   serve "$VARIANT" >> "$LOG" 2>&1 || {{ log "FAIL docker run for $VARIANT"; failed "docker run failed"; continue; }}
@@ -769,15 +838,29 @@ def score_when_ready_script(run: dict) -> str:
     served model asks for, then runs score.sh. vLLM takes --gpu-memory-utilization of the device's memory at
     engine init and fails there when less is free; on 2026-11-25 a process outside the rig held about 65 GB, the
     engine failed and scoring went on to nothing, so the waiter checks that share itself and logs the shortfall."""
-    util = run["family_config"]["serve"]["gpu_memory_utilization"]
     hours = run["score"]["memory_wait_hours"]
-    train, merged = run["containers"]["train"], run["paths"]["merged"]
+    train = run["containers"]["train"]
+    if serves_adapter(run):
+        # No share of the device is asked for at start: the load needs what a training run needs.
+        export, what = f"{run['paths']['adapter']}/adapter_model.safetensors", "adapter"
+        shown, hint = export, ""
+        util = "0"
+        need = f"NEED={int(run['min_available_gb']) * 1024}"
+        asks = f"the serve needs $((NEED / 1024)) GiB (the run's min_available_gb)"
+        memory_note = f"the memory the run's min_available_gb names ({run['min_available_gb']} GB)"
+    else:
+        export, what = f"{run['paths']['merged']}/config.json", "merged export"
+        shown, hint = run["paths"]["merged"], " (or lower serve.gpu_memory_utilization)"
+        util = run["family_config"]["serve"]["gpu_memory_utilization"]
+        need = 'NEED=$(awk -v t="$TOTAL" -v u="$UTIL" \'BEGIN { n = t * u; printf "%d", (n > int(n)) ? int(n) + 1 : n }\')'
+        asks = "the serve asks for $((NEED / 1024)) GiB ($UTIL of $((TOTAL / 1024)) GiB)"
+        memory_note = f"the memory the served model asks for ({util} of the device:\n# vLLM's --gpu-memory-utilization)"
     wait_export = ""
     if any(v.split(":")[0] == "tuned" for v in run["score"]["variants"]):
         # Training may not have started yet when this is armed. A run the divergence stop ended has no export to come.
-        wait_export = (f'if [ ! -f {merged}/config.json ]; then\n'
-                       f'  log "waiting for the merged export {merged}"\n'
-                       f'  until [ -f {merged}/config.json ]; do\n'
+        wait_export = (f'if [ ! -f {export} ]; then\n'
+                       f'  log "waiting for the {what} {shown}"\n'
+                       f'  until [ -f {export} ]; do\n'
                        f'    DIVERGED=$({diverged_probe_cmd(run)})\n'
                        f'    if [ -n "$DIVERGED" ]; then\n'
                        f'      log "GAVE UP: training stopped diverged and wrote no export (retrain under a new tag): '
@@ -790,8 +873,7 @@ def score_when_ready_script(run: dict) -> str:
     return f"""#!/bin/bash
 # Generated by tools/aether_train_run.py for run {run['tag']}; do not edit by hand.
 # Waits for this run's training container to exit, for no other aether-train/aether-serve
-# container to run, and for the memory the served model asks for ({util} of the device:
-# vLLM's --gpu-memory-utilization), then runs score.sh and exits with its status.
+# container to run, and for {memory_note}, then runs score.sh and exits with its status.
 # Exits 5 after {hours} h short of that memory (another process holds it), and {EXIT_DIVERGED} without scoring
 # when the trainer's divergence stop ended the run (no export will come). Logs to logs/when_ready.log.
 set -u
@@ -815,11 +897,11 @@ while true; do
   if ! [[ "$TOTAL" =~ ^[0-9]+$ && "$AVAIL" =~ ^[0-9]+$ ]]; then
     log "cannot read the device's memory (nvidia-smi, free); scoring without the memory wait"; break
   fi
-  NEED=$(awk -v t="$TOTAL" -v u="$UTIL" 'BEGIN {{ n = t * u; printf "%d", (n > int(n)) ? int(n) + 1 : n }}')
-  SHARE="the serve asks for $((NEED / 1024)) GiB ($UTIL of $((TOTAL / 1024)) GiB), $((AVAIL / 1024)) GiB available"
+  {need}
+  SHARE="{asks}, $((AVAIL / 1024)) GiB available"
   if [ "$AVAIL" -ge "$NEED" ]; then log "memory ok: $SHARE"; break; fi
   if [ "$WAITED" -ge "$MAX_WAIT" ]; then
-    log "GAVE UP after $((WAITED / 60)) min short of memory: $SHARE; free it (or lower serve.gpu_memory_utilization) and re-arm"
+    log "GAVE UP after $((WAITED / 60)) min short of memory: $SHARE; free it{hint} and re-arm"
     exit 5
   fi
   log "waiting for memory: $SHARE; waited $((WAITED / 60)) of $((MAX_WAIT / 60)) min"
@@ -947,7 +1029,7 @@ def write_local_scripts(run: dict) -> pathlib.Path:
     (out / "train_when_ready.sh").write_text(when_ready_script(run), encoding="utf-8")
     (out / "score_when_ready.sh").write_text(score_when_ready_script(run), encoding="utf-8")
     (out / "check_generations.py").write_text(CHECK_GENERATIONS, encoding="utf-8")
-    if run.get("merge_from"):
+    if run.get("merge_from") and not serves_adapter(run):
         (out / "merge.sh").write_text(merge_script(run), encoding="utf-8")
         (out / "merge.sh").chmod(0o755)
     (out / "smoke_tasks.json").write_text(json.dumps(smoke_tasks(run), indent=2) + "\n", encoding="utf-8")
@@ -976,7 +1058,8 @@ def stage_push(run: dict, args) -> int:
     target = ssh_target(run)
     rpath = rdir.replace("$HOME/", "")  # rsync paths are relative to the remote home
     sh(["rsync", "-a", f"{data}/", f"{target}:{rpath}/data/"])
-    sh(["rsync", "-a", str(TRAINER), f"{target}:{rpath}/scripts/"])
+    sh(["rsync", "-a", str(TRAINER), *([str(ADAPTER_SERVER)] if serves_adapter(run) else []),
+        f"{target}:{rpath}/scripts/"])
     sh(["rsync", "-aR", *[f"--exclude={e}" for e in HARNESS_EXCLUDES], *HARNESS_FILES,
         f"{target}:{rpath}/bench/"], cwd=REPO_ROOT)
     sh(["rsync", "-a", f"{out}/", f"{target}:{rpath}/"])
@@ -991,7 +1074,7 @@ def stage_check(run: dict, args) -> int:
     probe = remote(run, " ; ".join([
         model_probe_cmd(run["base_model"]),
         f"docker image inspect {_q(run['image'])} >/dev/null 2>&1 && echo image=ok || echo image=missing",
-        f"docker image inspect {_q(run['family_config']['serve']['image'])} >/dev/null 2>&1 && echo serve_image=ok || echo serve_image=missing",
+        f"docker image inspect {_q(serve_image(run))} >/dev/null 2>&1 && echo serve_image=ok || echo serve_image=missing",
         grader_probe_cmd(run),
         "echo avail_gb=$(free -g | awk '/^Mem:/{print $7}')",
         "echo containers=$(docker ps --format '{{.Names}}' | tr '\\n' ,)",
@@ -1005,9 +1088,9 @@ def stage_check(run: dict, args) -> int:
         problems.append(f"base model {facts.get('model', 'missing')} on {run['host']}: {run['base_model']}")
     if facts.get("image") != "ok":
         problems.append(f"training image missing on {run['host']}: {run['image']}")
-    scored_here = run["export"]["merged_16bit"]
+    scored_here = run["export"]["merged_16bit"] or serves_adapter(run)
     if scored_here and facts.get("serve_image") != "ok":
-        problems.append(f"serving image missing on {run['host']}: {run['family_config']['serve']['image']}")
+        problems.append(f"serving image missing on {run['host']}: {serve_image(run)}")
     grader, want = run["score"]["grader"], grader_version(run)
     if not scored_here:
         pass  # served and scored outside this driver: its score.sh never runs
@@ -1020,6 +1103,11 @@ def stage_check(run: dict, args) -> int:
     for line in problems:
         print("PROBLEM:", line)
     return 1 if problems else 0
+
+
+def serve_image(run: dict) -> str:
+    """An adapter serve runs in the training image; a merged export in the family's serving image."""
+    return run["image"] if serves_adapter(run) else run["family_config"]["serve"]["image"]
 
 
 def host_busy(run: dict) -> tuple[int, list[str]]:
@@ -1043,7 +1131,7 @@ def serve_memory_gate(run: dict, args) -> None:
     """Before a direct score: the device must have the share vLLM asks for at engine init. min_available_gb is a
     training figure (30 GB for a 4B run) and passed on 2026-11-25 while the serve's 0.85 of the device did not fit
     beside another process; the engine then failed at init. score --when-ready waits for this share instead."""
-    if args.ignore_memory:
+    if args.ignore_memory or serves_adapter(run):
         return
     probe = remote(run, MEMORY_MIB + "\nmemory_mib", check=False)
     parts = probe.stdout.split()
@@ -1065,6 +1153,9 @@ def stage_merge(run: dict, args) -> int:
     """On the host, detached: merge the kept adapter named by merge_from. Push first, so merge.sh is current."""
     if not run.get("merge_from"):
         raise SystemExit(f"run {run['tag']} has no merge_from: nothing to merge")
+    if serves_adapter(run):
+        raise SystemExit(f"run {run['tag']} is served as base plus adapter: its kept adapter is scored as it is "
+                         f"({run['paths']['adapter']}); push, then score")
     if remote(run, f"test -f {run['paths']['merged']}/config.json", check=False).returncode == 0:
         print("merged export exists: the merge is done")
         return 0
@@ -1119,7 +1210,7 @@ def stage_train(run: dict, args) -> int:
 
 
 def stage_score(run: dict, args) -> int:
-    if not run["export"]["merged_16bit"]:
+    if not run["export"]["merged_16bit"] and not serves_adapter(run):
         raise SystemExit(f"run {run['tag']} exports no merged model (export.merged_16bit false): it ends at "
                          f"{FINAL_ADAPTER} and is merged, quantized, served and scored outside this driver")
     if remote(run, f"tmux has-session -t {run['tmux']} 2>/dev/null", check=False).returncode == 0:
@@ -1211,7 +1302,8 @@ def twin_tag(tag: str, step: int) -> str:
 def twin_config(raw: dict, step: int) -> dict:
     """A scoring-only twin of the run in raw (its config as written) for the kept adapter at step."""
     twin = {k: v for k, v in raw.items() if k not in ("_note", "merge_from", "progress")}
-    twin["_note"] = (f"Scoring-only twin of {raw['tag']}: its step-{step} adapter, merged by the merge stage. "
+    twin["_note"] = (f"Scoring-only twin of {raw['tag']}: its step-{step} adapter, merged by the merge stage (or "
+                     "served as it is by a family that serves adapters). "
                      "Never trained on its own. Written by `aether_train_run.py RUN.json twins`.")
     twin["tag"] = twin_tag(raw["tag"], step)
     twin["merge_from"] = {"run": raw["tag"], "step": step}

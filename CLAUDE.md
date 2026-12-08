@@ -149,6 +149,7 @@ paths (`Tests/aether_doc_bench/...`, `umbrella_commit`); readers map them with
 ```sh
 python3 bench/test_doc_bench_offline.py
 python3 training/test_corpus_gates_offline.py && python3 training/test_train_run_offline.py
+python3 training/test_serve_adapter_offline.py     # the adapter server's HTTP layer, with a stub model
 python3 tools/aether_specialization_validate_corpus.py --strict
 bash tools/instrument_check.sh --lint-only          # --aether-bin build/aether for the full check
 python3 tools/replay_bench.py --aether-bin build/aether   # paired replay over bench/results
