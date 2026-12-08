@@ -9897,6 +9897,22 @@ On the same build. Line 11 became the hint's `let n: Int = length(sales);`, word
 
 On the same build. Line 12 became the hint's `let skipped: Int = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `for (int i = 0; i < n; i++) {`, told `loop i in 0..n {`. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
 
+## The same tester's nine hundred and sixty-fifth round — 2026-12-08
+
+On the same build. Line 13 became the hint's `loop i in 0..n {`, word for word, but line 12, `let skipped: Int = 0;`, went with the `for` line it stood above, although lines 16, 19, 21 and 33 still count and print `skipped`; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `char buf[64]; strcpy(buf, sales[i]);`, told `let buf: Text = sales[i];`. The next round points at the dropped line.
+
+## The same tester's nine hundred and sixty-sixth round — 2026-12-08
+
+On the dev build 2026-12-08-8 (ca6189b), switched in before this round; round 965's program gives the same answer on it. Line 12, `let skipped: Int = 0;`, came back as asked, and the old line 13 (line 14 now) became the hint's `let buf: Text = sales[i];`, word for word; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 15, `char *r = strtok(buf, ","); char *p = strtok(NULL, ",");`, told whole with lines 16 and 17, "lines 15 to 17 are `let parts: Text[] = split(buf, ","); if length(parts) != 4 { skipped = skipped + 1; continue; } let r: Text = parts[0]; let p: Text = parts[1]; let qs: Text = parts[2]; let ps: Text = parts[3];`".
+
+## The same tester's nine hundred and sixty-seventh round — 2026-12-08
+
+On the same build. Lines 15 to 17 became the hint's one line, `let parts: Text[] = split(buf, ","); if length(parts) != 4 { skipped = skipped + 1; continue; } let r: Text = parts[0]; let p: Text = parts[1]; let qs: Text = parts[2]; let ps: Text = parts[3];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `char *end;`, told whole, "lines 16 to 18 are `let (q, qOk) = try_parse_int(qs); if !qOk { skipped = skipped + 1; continue; }`".
+
+## The same tester's nine hundred and sixty-eighth round — 2026-12-08
+
+On the same build. Lines 16 to 18 became the hint's one line, `let (q, qOk) = try_parse_int(qs); if !qOk { skipped = skipped + 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `double pr = strtod(ps, &end);`, told whole, "lines 17 to 18 are `let (pr, prOk) = try_parse_real(ps); if !prOk { skipped = skipped + 1; continue; }`".
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

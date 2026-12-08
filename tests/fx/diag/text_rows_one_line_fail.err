@@ -1,0 +1,2 @@
+:1: [TYPE-001]
+line 1 is `let maze: Text[] = ["#.", ".#"];`.

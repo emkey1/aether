@@ -1,0 +1,15 @@
+fn main() -> Void {
+    let grid: Text[][] = [
+        "..#",
+        "#..",
+        "..."
+    ];
+    let walls: Int = 0;
+    loop r in 0..length(grid) {
+        loop c in 0..length(grid[r]) {
+            if grid[r][c] == "#" { walls = walls + 1; }
+        }
+    }
+    fx { println(walls); }
+}
+main();

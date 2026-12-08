@@ -2523,6 +2523,123 @@ static bool aetherDoubledBraceNote(const char *source, char *hint, size_t n) {
     return false;
 }
 
+static const char *aetherSourceLine(const char *src, int line);
+
+/* `fn new(capacity: Int) -> LRUCache {` inside its type, called as `new
+ * LRUCache(3)` (eight of the benchmark's failing first attempts, one model,
+ * 2026-12-08): the lines to move out as a top-level function, and each call
+ * by its new name. */
+static bool aetherFnNewHint(int fnLine, const char *typeName, char *buf, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !typeName || !*typeName || strlen(typeName) > 40) return false;
+    const char *ls = aetherSourceLine(src, fnLine);
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    const char *fnAt = NULL;
+    for (const char *c = ls; c + 6 <= le && !fnAt; c++)
+        if (strncmp(c, "fn new", 6) == 0 && (c + 6 == le || !(isalnum((unsigned char)c[6]) || c[6] == '_')))
+            fnAt = c;
+    if (!fnAt) return false;
+    const char *open = memchr(fnAt, '{', (size_t)(le - fnAt));
+    if (!open) return false;
+    const char *pp = fnAt + 6;
+    while (*pp == ' ') pp++;
+    if (*pp != '(') return false;
+    const char *params = pp;
+    pp++;
+    while (*pp == ' ') pp++;
+    if (strncmp(pp, "self", 4) == 0 && !(isalnum((unsigned char)pp[4]) || pp[4] == '_')) return false;
+    const char *he = open;
+    while (he > params && he[-1] == ' ') he--;
+    /* only a factory, `-> LRUCache`: a `-> Void` one sets `self`'s fields */
+    {
+        size_t tl0 = strlen(typeName);
+        const char *rt = he - tl0;
+        if (rt <= params || strncmp(rt, typeName, tl0) != 0) return false;
+        while (rt > params && rt[-1] == ' ') rt--;
+        if (rt - params < 3 || rt[-1] != '>' || rt[-2] != '-') return false;
+    }
+    /* where the method ends, and the type */
+    int depth = 0, line = fnLine, endLine = 0, typeEnd = 0;
+    for (const char *c = open; *c && !typeEnd; c++) {
+        if (*c == '\n') line++;
+        else if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            if (*c == '\n') line++;
+        } else if (*c == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+        } else if (*c == '{') depth++;
+        else if (*c == '}') {
+            depth--;
+            if (depth == 0 && !endLine) endLine = line;
+            else if (depth < 0) typeEnd = line;
+        }
+    }
+    if (!endLine || !typeEnd) return false;
+    /* `LRUCache` -> `make_lru_cache` */
+    char fname[96];
+    size_t fl = (size_t)snprintf(fname, sizeof(fname), "make_");
+    for (size_t i = 0; typeName[i] && fl + 2 < sizeof(fname); i++) {
+        unsigned char ch = (unsigned char)typeName[i];
+        if (isupper(ch) && i > 0 &&
+            (islower((unsigned char)typeName[i - 1]) ||
+             (isupper((unsigned char)typeName[i - 1]) && islower((unsigned char)typeName[i + 1]))))
+            fname[fl++] = '_';
+        fname[fl++] = (char)tolower(ch);
+    }
+    fname[fl] = '\0';
+    /* the calls: `new T(...)`, `T.new(...)`, `T::new(...)` */
+    char calls[480] = "";
+    size_t cl = 0;
+    int nc = 0, more = 0;
+    size_t tl = strlen(typeName);
+    line = 1;
+    for (const char *c = src; *c; c++) {
+        if (*c == '\n') { line++; continue; }
+        if (c > src && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+        const char *a = NULL;
+        if (strncmp(c, "new ", 4) == 0) {
+            const char *t = c + 4;
+            while (*t == ' ') t++;
+            if (strncmp(t, typeName, tl) == 0) {
+                t += tl;
+                while (*t == ' ') t++;
+                if (*t == '(') a = t;
+            }
+        } else if (strncmp(c, typeName, tl) == 0) {
+            const char *t = c + tl;
+            if (t[0] == '.' && strncmp(t + 1, "new", 3) == 0) t += 4;
+            else if (t[0] == ':' && t[1] == ':' && strncmp(t + 2, "new", 3) == 0) t += 5;
+            else continue;
+            while (*t == ' ') t++;
+            if (*t == '(') a = t;
+        }
+        if (!a) continue;
+        int d = 0;
+        const char *e = a;
+        for (; *e && *e != '\n'; e++) {
+            if (*e == '(') d++;
+            else if (*e == ')' && --d == 0) break;
+        }
+        if (*e != ')') continue;
+        if (nc == 3 || e - c > 80) { more++; c = e; continue; }
+        cl += (size_t)snprintf(calls + cl, sizeof(calls) - cl, "%sline %d's `%.*s` is `%s%.*s`",
+                               nc ? ", " : "", line, (int)(e + 1 - c), c, fname, (int)(e + 1 - a), a);
+        if (cl >= sizeof(calls)) return false;
+        nc++;
+        c = e;
+    }
+    snprintf(buf, n,
+             "a `type` holds no constructor, and `new` itself makes a record: move lines %d to %d after the "
+             "type's `}` on line %d as a top-level function, `fn %s%.*s {`%s%s%s.",
+             fnLine, endLine, typeEnd, fname, (int)(he - params), params, nc ? ", and " : "", calls,
+             more ? ", and each other call likewise" : "");
+    return true;
+}
+
 /* Emit a diagnostic that names a reserved-word/member-name collision -- the
  * broadest gap generative model testing found (a field or method named after a
  * reserved word or operator word, e.g. `word`, `mul`, `new`). `member` is
@@ -22115,8 +22232,15 @@ static AST *parseFnDecl(AetherParser *p) {
     if (!aetherTokenIsIdentifierLike(&p->current) || aetherIsAetherTextKeyword(&p->current)) {
         /* A reserved word/operator where the name should be (e.g. `fn div()`,
          * `fn new()`, `fn loop()`): name the collision instead of the bare parse error. */
-        if (!reportReservedMemberName(&p->current,
-                                      p->currentClassName ? "method" : "function")) {
+        char newHint[900];
+        if (p->current.type == REA_TOKEN_NEW && p->currentClassName && !isNested &&
+            aetherFnNewHint(fnLine, p->currentClassName, newHint, sizeof(newHint))) {
+            reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "declaration",
+                                 "'new' is a reserved keyword (the object allocator) and cannot be used "
+                                 "as a method name.",
+                                 newHint);
+        } else if (!reportReservedMemberName(&p->current,
+                                             p->currentClassName ? "method" : "function")) {
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "expected function name after 'fn'.", NULL);
         }

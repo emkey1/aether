@@ -1,0 +1,4 @@
+:5: [SYN-001]
+move lines 5 to 7 after the type's `}` on line 12 as a top-level function, `fn make_lru_cache(capacity: Int) -> LruCache {`
+line 15's `new LruCache(3)` is `make_lru_cache(3)`
+line 16's `LruCache.new(2)` is `make_lru_cache(2)`

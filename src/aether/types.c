@@ -1600,7 +1600,10 @@ typedef struct {
     int fileLines[32]; /* W4-32: a forward declaration repeats its params */
     int fileLineCount;
     const AST *voidSaid; /* the last call reported as a value that returns nothing */
+    const AST *rowsSaid; /* a Text[][] binding's literal of Text rows, told once */
 } RuleCtx;
+
+static void compareSourceLine(int line, char *buf, size_t n);
 
 static int nodeLine(const AST *n);
 
@@ -1856,6 +1859,7 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
     if (isMapLiteralCall(value) && use->want.kind == AETHER_T_MAP) return;
     const char *where = sinkWhere(use->sinkLabel);
     if (!where) return;
+    if (c->rowsSaid && site == c->rowsSaid && !strcmp(use->sinkLabel, "element")) return;
     if (use->sinkLabel && !strcmp(use->sinkLabel, "assign") && isTupleSlotAssign(site))
         where = "this tuple slot is";
     AetherType have = aetherTypeOf(value, env);
@@ -1925,6 +1929,68 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
                                : "A map is written `{\"a\": 1}`, `{}` when empty; `[...]` is a list.";
     else if (use->want.kind == AETHER_T_ARRAY && have.kind == AETHER_T_MAP && isMapLiteralCall(value))
         collection = "A list is written `[\"a\", \"b\"]`, `[]` when empty; `{...}` is a map.";
+    /* `let grid: Text[][] = ["..#", "#.."];`: rows written as Text make a
+     * Text[], and `grid[r][c]` still reads one character (two of the
+     * benchmark's failing first attempts, 2026-12-08). Told once, at the
+     * binding's line, and not again for each row. */
+    if (!strcmp(use->sinkLabel, "let") && !strcmp(want, "Text[][]") && !strcmp(got, "Text[]") && value &&
+        value->type == AST_ARRAY_LITERAL && value->child_count > 0) {
+        int rows = 1;
+        for (int i = 0; i < value->child_count && rows; i++)
+            rows = value->children[i] && value->children[i]->type == AST_STRING;
+        char text[400] = "";
+        int at = nodeLine(value);
+        for (int back = 0; rows && at - back >= 1 && back < 3; back++) {
+            compareSourceLine(at - back, text, sizeof(text));
+            if (strstr(text, "Text[][]")) { at -= back; break; }
+            text[0] = '\0';
+        }
+        const char *tt = text[0] ? strstr(text, "Text[][]") : NULL;
+        const char *ls = text;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        const char *nm = strncmp(ls, "let ", 4) == 0 ? ls + 4 : NULL;
+        size_t nl = 0;
+        while (nm && (isalnum((unsigned char)nm[nl]) || nm[nl] == '_')) nl++;
+        if (rows && tt && nl && strlen(ls) < 200) {
+            char hint[640];
+            snprintf(hint, sizeof(hint),
+                     "a row written as a Text is one value, so `%.*s` is a `Text[]`, and `%.*s[r][c]` still reads "
+                     "row r's character c: line %d is `%.*sText[]%s`.",
+                     (int)nl, nm, (int)nl, nm, at, (int)(tt - ls), ls, tt + 8);
+            snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s.", where, want, got);
+            aetherSemanticSetNextHint(hint);
+            aetherSemanticReportCoded("TYPE-001", "type", at, detail, 1);
+            c->reported++;
+            c->rowsSaid = value;
+            return;
+        }
+    }
+    /* ... and the same grid passed to a function declared with `grid: Text[][]`:
+     * its header, when it names Text[][] once. */
+    if (!strcmp(use->sinkLabel, "arg") && !strcmp(want, "Text[][]") && !strcmp(got, "Text[]") && site &&
+        site->type == AST_PROCEDURE_CALL) {
+        const AST *fn = lookupCallee(site, env);
+        const char *fname = callName(site);
+        int at = fn ? nodeLine(fn) : 0;
+        char text[400] = "";
+        if (at > 0) compareSourceLine(at, text, sizeof(text));
+        const char *tt = strstr(text, "Text[][]");
+        const char *ls = text;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        if (tt && !strstr(tt + 8, "Text[][]") && strncmp(ls, "fn ", 3) == 0 && strlen(ls) < 200 && fname) {
+            char hint[640];
+            snprintf(hint, sizeof(hint),
+                     "a grid of rows written as Text is a `Text[]`, and `grid[r][c]` still reads row r's "
+                     "character c: `%s`'s parameter takes it as one, line %d is `%.*sText[]%s`.",
+                     fname, at, (int)(tt - ls), ls, tt + 8);
+            snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s.", where, want, got);
+            aetherSemanticSetNextHint(hint);
+            int line = nodeLine(value);
+            aetherSemanticReportCoded("TYPE-001", "type", line > 0 ? line : at, detail, 1);
+            c->reported++;
+            return;
+        }
+    }
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
              where, want, tuple ? "a tuple" : emptyList ? "an empty list" : got,
              tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :

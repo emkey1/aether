@@ -1,0 +1,3 @@
+:2: [TYPE-001]
+line 2 is `let grid: Text[] = [`.
+!the array's elements are

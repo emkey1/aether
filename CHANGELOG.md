@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-9
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a ninth batch, over the same walk.
+
+- **`fn new(...) -> T` inside its `type`**, called as `new T(3)` or `T.new(3)`, was told "Aether has no constructor
+  methods"; it is now told the lines to move after the type's `}` as a top-level function, `fn make_t(...) -> T {`,
+  and each call by that name (`fn_new_ctor_fail`). A `fn new` that returns anything else keeps the old hint.
+- **A grid of rows written as Text declared `Text[][]`**, `let grid: Text[][] = ["..#", "#.."];`, was told once for
+  the binding and once for each row; it is now told once, its line with `Text[]`, since `grid[r][c]` still reads one
+  character (`text_rows_grid_fail`, `text_rows_one_line_fail`). The same grid passed to a parameter declared
+  `Text[][]` is told the function's header with `Text[]` (`text_rows_param_fail`).
+
+Following each hint as written, 320 of the 542 walked programs now compile, against 313 on `2026-12-08-8`.
+
 ## 2026-12-08-8
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

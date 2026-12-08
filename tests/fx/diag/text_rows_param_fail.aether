@@ -1,0 +1,11 @@
+fn walls(grid: Text[][], ch: Text) -> Int {
+    let n: Int = 0;
+    loop r in 0..length(grid) {
+        loop c in 0..length(grid[r]) {
+            if grid[r][c] == ch { n = n + 1; }
+        }
+    }
+    ret n;
+}
+let maze: Text[] = ["#.", ".#", "##"];
+fx { println(walls(maze, "#")); }

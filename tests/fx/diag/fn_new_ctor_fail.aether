@@ -1,0 +1,20 @@
+type LruCache {
+    capacity: Int;
+    order: Text[];
+
+    fn new(capacity: Int) -> LruCache {
+        ret new LruCache { capacity: capacity, order: [] };
+    }
+
+    fn put(self: LruCache, key: Text) -> Void {
+        self.order = self.order + [key];
+    }
+}
+
+fn main() -> Void {
+    let cache: LruCache = new LruCache(3);
+    let other: LruCache = LruCache.new(2);
+    cache.put("a");
+    fx { println(length(cache.order), " ", other.capacity); }
+}
+main();

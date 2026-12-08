@@ -1,0 +1,2 @@
+:11: [TYPE-001]
+`walls`'s parameter takes it as one, line 1 is `fn walls(grid: Text[], ch: Text) -> Int {`.
