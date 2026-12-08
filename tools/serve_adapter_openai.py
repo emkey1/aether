@@ -95,6 +95,18 @@ def cut_at_stop(text: str, stops: list[str]) -> tuple[str, bool]:
     return (text[:cut], True) if cut >= 0 else (text, False)
 
 
+def trim_row(new: list[int], budget: int, eos: set[int], pad: int | None) -> tuple[list[int], bool]:
+    """A generated row's own tokens: up to its budget, cut before the first end-of-sequence token, and without the
+    padding a batch adds after a row has stopped. Returns the tokens and whether the model ended the answer."""
+    new = new[:budget]
+    for i, token in enumerate(new):
+        if token in eos:
+            return new[:i], True
+    while new and new[-1] == pad:
+        new = new[:-1]
+    return new, False
+
+
 class Job:
     """One chat-completions request on its way through the engine."""
 
@@ -214,6 +226,28 @@ class Engine:
                                                   **job.chat_template_kwargs)
         return self.tokenizer(text, add_special_tokens=False)["input_ids"]
 
+    def stop_on_text(self, jobs: list[Job], width: int):
+        """A stopping rule that ends a row once the text it has generated holds one of its request's stop strings.
+        It reads the row's last tokens at each step, which costs nothing beside a step of the model."""
+        from transformers import StoppingCriteria, StoppingCriteriaList
+
+        torch, tokenizer = self.torch, self.tokenizer
+
+        class StopOnText(StoppingCriteria):
+            def __init__(self):
+                self.stopped = [False] * len(jobs)
+
+            def __call__(self, input_ids, scores, **kwargs):
+                for i, job in enumerate(jobs):
+                    if self.stopped[i] or not job.stop or input_ids.shape[1] <= width:
+                        continue
+                    tail = input_ids[i, max(width, input_ids.shape[1] - 48):].tolist()
+                    text = tokenizer.decode(tail, skip_special_tokens=True)
+                    self.stopped[i] = any(stop in text for stop in job.stop)
+                return torch.tensor(self.stopped, dtype=torch.bool, device=input_ids.device)
+
+        return StoppingCriteriaList([StopOnText()])
+
     def generate(self, jobs: list[Job]) -> None:
         """Generate for jobs that share a batch key, and finish each one."""
         torch, tokenizer = self.torch, self.tokenizer
@@ -239,27 +273,19 @@ class Engine:
         if first.seed is not None:
             torch.manual_seed(first.seed)
         budget = max(job.max_new_tokens for job in live)
-        stops = sorted({s for job in live for s in job.stop})
-        extra = dict(stop_strings=stops, tokenizer=tokenizer) if stops else {}
+        extra = {}
+        if any(job.stop for job in live):
+            extra["stopping_criteria"] = self.stop_on_text(live, width)
         started = time.monotonic()
-        with torch.inference_mode():
-            out = self.model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=budget,
-                                      pad_token_id=pad, use_cache=True, **sampling, **extra)
+        out = self.model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=budget,
+                                  pad_token_id=pad, use_cache=True, **sampling, **extra)
         seconds = time.monotonic() - started
         eos = self.model.generation_config.eos_token_id
         eos = {t for t in (*(eos if isinstance(eos, (list, tuple)) else [eos]), tokenizer.eos_token_id)
                if t is not None}
         total = 0
         for job, prompt, row in zip(live, prompts, out.tolist()):
-            new = row[width:][:job.max_new_tokens]
-            ended = False
-            for i, token in enumerate(new):
-                if token in eos:
-                    new, ended = new[:i], True
-                    break
-            if not ended:  # a row a stop string ended is padded while the rest of its batch goes on
-                while new and new[-1] == pad:
-                    new.pop()
+            new, ended = trim_row(row[width:], job.max_new_tokens, eos, pad)
             text = tokenizer.decode(new, skip_special_tokens=True)
             text, stopped = cut_at_stop(text, job.stop)
             total += len(new)

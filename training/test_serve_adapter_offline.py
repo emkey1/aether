@@ -214,6 +214,18 @@ class TestPieces(unittest.TestCase):
         self.assertEqual(srv.cut_at_stop("abc", ["END", ""]), ("abc", False))
         self.assertEqual(srv.cut_at_stop("abc", []), ("abc", False))
 
+    def test_a_row_is_cut_at_its_budget_its_end_token_and_its_padding(self):
+        eos, pad = {2, 9}, 0
+        self.assertEqual(srv.trim_row([5, 6, 2, 0, 0], 10, eos, pad), ([5, 6], True))
+        self.assertEqual(srv.trim_row([5, 6, 9, 7], 10, eos, pad), ([5, 6], True))
+        # no end token inside the budget: the answer ran out of tokens
+        self.assertEqual(srv.trim_row([5, 6, 7, 2], 3, eos, pad), ([5, 6, 7], False))
+        # a row a stop string ended is padded while the rest of its batch goes on
+        self.assertEqual(srv.trim_row([5, 6, 0, 0], 10, eos, pad), ([5, 6], False))
+        self.assertEqual(srv.trim_row([], 10, eos, pad), ([], False))
+        # a pad token that is also the end token ends the row
+        self.assertEqual(srv.trim_row([5, 2, 2], 10, {2}, 2), ([5], True))
+
     def test_flatten_content(self):
         self.assertEqual(srv.flatten_content(None), "")
         self.assertEqual(srv.flatten_content(["a", {"type": "text", "text": "b"}]), "ab")
