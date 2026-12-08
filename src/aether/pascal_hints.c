@@ -1136,6 +1136,18 @@ static bool scanProgram(PProg *pg) {
             l = e + 1;
             continue;
         }
+        /* a `begin` left below the line told for its head, which opens the
+         * block with `{` now (round 1083: `fn FindItem(...) {` above it) */
+        if (k == K_BEGIN && ciSpanIs(a, b, "begin") && pg->nu > 0) {
+            PUnit *pu = &pg->u[pg->nu - 1];
+            const char *pa, *pb;
+            if ((pu->kind == U_AE || pu->kind == U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
+                pb[-1] == '{') {
+                addUnit(pg, l, l, U_STRAY, scope);
+                l++;
+                continue;
+            }
+        }
         if (k == K_IF || k == K_FOR || k == K_WHILE || k == K_ELSE || k == K_BEGIN || k == K_STMT) {
             int e = chainEnd(l, n);
             const char *ea, *eb;
@@ -2766,7 +2778,10 @@ static const char *pasHint(int line) {
     if (!walk(w, ui, &tb) || !tb.ok) goto done;
     PBuf o;
     binit(&o, g_pasHint, sizeof(g_pasHint));
-    if (!told[0] && u->kind == U_STRAY) {
+    if (!told[0] && u->kind == U_STRAY && kindAt(u->from) == K_BEGIN && ui > 0) {
+        bfmt(&o, "in Aether, line %d goes: line %d's `{` opens the block, as this `begin` did.", u->from,
+             pg->u[ui - 1].to);
+    } else if (!told[0] && u->kind == U_STRAY) {
         bfmt(&o, "in Aether, line %d goes: the record above it is Aether's `type` now, which its `}` closes, so "
                  "this `end` has nothing to close.",
              u->from);
@@ -2785,6 +2800,16 @@ static const char *pasHint(int line) {
             bfmt(&o, "in Aether, line %d is `%s`.", u->from, told);
         else
             bfmt(&o, "in Aether, lines %d to %d are `%s`.", u->from, u->to, told);
+        /* the range's last line too: a model kept the `end;` of a record and
+         * the `begin` of a function told whole (rounds 1079 and 1083) */
+        const char *la, *lb;
+        if (u->to > u->from && lineCode(u->to, &la, &lb)) {
+            const char *le = lb > la && lb[-1] == ';' ? lb - 1 : lb;
+            if (ciSpanIs(la, le, "begin"))
+                bfmt(&o, " Line %d's `begin` is its `{`.", u->to);
+            else if (ciSpanIs(la, le, "end"))
+                bfmt(&o, " Line %d's `end` is its `}`.", u->to);
+        }
         if (u->kind == U_VAR) {
             bput(&o, " A function reads these, so they stay at the top; each other name is declared with `let` "
                      "where the program first sets it, as that line is told.");

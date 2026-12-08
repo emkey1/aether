@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-23
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A function's `begin` left behind.** Told "lines 7 to 9 are `fn FindItem(name: Text) -> Int {`", the model
+  replaced lines 7 and 8 and kept line 9's `begin` (round 1083), which was then told as `{`, a second brace. A lone
+  `begin` right below an Aether line that ends in `{` is now told to go: "in Aether, line 8 goes: line 7's `{`
+  opens the block, as this `begin` did."
+- **A told range names its last line** when that line is a lone `begin` or `end`, the line a model left behind
+  twice (rounds 1079 and 1083): "lines 7 to 9 are `fn FindItem(name: Text) -> Int {`. Line 9's `begin` is its
+  `{`.", and "Line 6's `end` is its `}`." for a record.
+
 ## 2026-12-08-22
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
