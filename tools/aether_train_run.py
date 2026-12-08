@@ -44,7 +44,13 @@ Guards, each from an earlier failed round:
 - score.sh exits non-zero when a variant failed or was left incomplete, and score_when_ready.sh waits for the
   memory the served model asks for, logging the shortfall, then logs score.sh's exit status; a direct score
   refuses to start without that memory (2026-11-25);
-- families with `tokenizer_from_base` are served with the base tokenizer.
+- families with `tokenizer_from_base` are served with the base tokenizer;
+- with train.memory_floor_gb the trainer watches the host's available memory itself and exits 7 under the floor:
+  on a host whose CPU and GPU share memory, running out freezes the machine instead of raising CUDA OOM.
+
+A family may also carry `loader_kwargs` and `peft_kwargs`, merged over the trainer's own arguments (null drops
+one), and a run an `env` for the training container, `train.max_seq_length`, `train.order` (longest-first, a fit
+test) and `export.merged_16bit: false` (the run ends at its final adapter; the score stage then refuses).
 
 Hosts stay out of tracked files: a run names its host by a neutral alias
 (`"host": "host-c"`), and the private fleet overlay (tools/fleet_env.py,
@@ -179,6 +185,32 @@ def load_run(path: pathlib.Path, families_path: pathlib.Path = FAMILIES_PATH) ->
     if not isinstance(hours, (int, float)) or isinstance(hours, bool) or hours <= 0:
         raise SystemExit(f"{path}: score.memory_wait_hours must be a positive number of hours")
     run.setdefault("min_available_gb", 60)
+    # A run may end at its final adapter (train/final) with no merged 16-bit export: a model whose merged form is
+    # hundreds of GB is merged, quantized, served and scored outside this driver, so its score stage refuses.
+    run["export"] = {"merged_16bit": True} | run.get("export", {})
+    if not isinstance(run["export"]["merged_16bit"], bool):
+        raise SystemExit(f"{path}: export.merged_16bit must be true or false")
+    if not run["export"]["merged_16bit"] and run.get("merge_from"):
+        raise SystemExit(f"{path}: a merge_from twin is its merged export; export.merged_16bit cannot be false")
+    # Environment of the training container (a library switch a family needs on these hosts), names and text only.
+    env = run.setdefault("env", {})
+    if not isinstance(env, dict) or not all(re.fullmatch(r"[A-Z][A-Z0-9_]*", str(k)) and isinstance(v, str)
+                                            for k, v in env.items()):
+        raise SystemExit(f"{path}: env must map upper-case variable names to strings")
+    order = run["train"].get("order")
+    if order is not None and order not in ("shuffled", "longest-first"):
+        raise SystemExit(f"{path}: train.order must be shuffled or longest-first")
+    for key in ("memory_floor_gb", "max_seq_length"):
+        value = run["train"].get(key)
+        if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0):
+            raise SystemExit(f"{path}: train.{key} must be a positive number")
+    for key in ("loader_kwargs", "peft_kwargs"):
+        if not isinstance(family.get(key, {}), dict):
+            raise SystemExit(f"{families_path}: family {run['family']!r}: {key} must be an object")
+    if not (run["lora"].get("target_modules") or family.get("target_modules")
+            or "target_modules" in family.get("peft_kwargs", {})):
+        raise SystemExit(f"{families_path}: family {run['family']!r} names no target_modules, and its peft_kwargs "
+                         "does not drop them (\"target_modules\": null) for the loader's own module switches")
     run.setdefault("remote_root", "$HOME/aether-train")
     # A scoring-only twin: this run's merged export is another run's kept adapter (train.keep_checkpoint_steps
     # there), merged by the merge stage. It is never trained on its own.
@@ -250,12 +282,31 @@ def trainer_argv(run: dict) -> list[str]:
         "--lora-r", str(lora["r"]),
         "--lora-alpha", str(lora["alpha"]),
         "--lora-dropout", str(lora["dropout"]),
-        "--target-modules", ",".join(lora.get("target_modules") or fam["target_modules"]),
         "--instruction-part", fam["instruction_part"].replace("\n", "\\n"),
         "--response-part", fam["response_part"].replace("\n", "\\n"),
         "--chat-template-kwargs", json.dumps(fam.get("chat_template_kwargs") or {}),
-        "--export-merged-16bit", "--merged-output-dir", run["paths"]["merged"],
     ]
+    targets = lora.get("target_modules") or fam.get("target_modules")
+    if targets:
+        argv += ["--target-modules", ",".join(targets)]
+    if run["export"]["merged_16bit"]:
+        argv += ["--export-merged-16bit", "--merged-output-dir", run["paths"]["merged"]]
+    else:
+        argv += ["--no-export-merged-16bit"]
+    # What a family's loader takes and refuses (Unsloth's FastModel picks LoRA modules with its own switches and
+    # does not take every argument the trainer passes by default): a null drops the trainer's argument.
+    if fam.get("loader_kwargs"):
+        argv += ["--loader-kwargs", json.dumps(fam["loader_kwargs"], sort_keys=True)]
+    if fam.get("peft_kwargs"):
+        argv += ["--peft-kwargs", json.dumps(fam["peft_kwargs"], sort_keys=True)]
+    # The trainer's own floor on the host's available memory while it runs (exit 7); min_available_gb above is
+    # the gate before launch.
+    if train.get("memory_floor_gb") is not None:
+        argv += ["--min-available-gb", str(train["memory_floor_gb"])]
+    if train.get("max_seq_length") is not None:
+        argv += ["--max-seq-length", str(int(train["max_seq_length"]))]
+    if train.get("order"):
+        argv += ["--order", train["order"]]
     if lora.get("layers_to_transform"):
         argv += ["--layers-to-transform", ",".join(str(i) for i in lora["layers_to_transform"])]
     if fam.get("loader"):
@@ -285,6 +336,10 @@ def trainer_argv(run: dict) -> list[str]:
     return argv
 
 
+# Where the trainer leaves the last step's adapter: the result of a run with export.merged_16bit false.
+FINAL_ADAPTER = "train/final/adapter_model.safetensors"
+
+
 def docker_mounts(run: dict) -> list[str]:
     mounts = ["-v", f"{run['paths']['remote']}:/workspace", "-v", "/storage:/storage"]
     for extra in run.get("extra_mounts", []):
@@ -296,14 +351,19 @@ def train_script(run: dict) -> str:
     c = run["containers"]["train"]
     docker = ["docker", "run", "-d", "--name", c, "--gpus", "all", "--ipc=host", "--shm-size=16g",
               "--ulimit", "memlock=-1", "--ulimit", "stack=67108864", *docker_mounts(run),
-              "-e", "HF_HOME=/storage/hf", "-e", "HF_HUB_OFFLINE=1", run["image"], *trainer_argv(run)]
+              "-e", "HF_HOME=/storage/hf", "-e", "HF_HUB_OFFLINE=1",
+              *[x for k, v in sorted(run["env"].items()) for x in ("-e", f"{k}={v}")],
+              run["image"], *trainer_argv(run)]
     quoted = " ".join(_q(a) for a in docker)
+    done = (f'if [ -f {run["paths"]["merged"]}/config.json ]; then echo "merged export already exists"; exit 0; fi'
+            if run["export"]["merged_16bit"] else
+            f'if [ -f "$R/{FINAL_ADAPTER}" ]; then echo "final adapter already exists"; exit 0; fi')
     return f"""#!/bin/bash
 # Generated by tools/aether_train_run.py for run {run['tag']}; do not edit by hand.
 set -u
 R={run['paths']['remote']}
 mkdir -p "$R/train" "$R/logs" {run['paths']['weights']}
-if [ -f {run['paths']['merged']}/config.json ]; then echo "merged export already exists"; exit 0; fi
+{done}
 if [ "$(docker inspect -f '{{{{.State.Running}}}}' {c} 2>/dev/null)" = "true" ]; then echo "already running"; exit 0; fi
 docker rm -f {c} >/dev/null 2>&1
 docker image inspect {_q(run['image'])} --format '{{{{.Id}}}}' > "$R/logs/image_id.txt" || {{ echo "image missing: {run['image']}"; exit 3; }}
@@ -932,10 +992,13 @@ def stage_check(run: dict, args) -> int:
         problems.append(f"base model {facts.get('model', 'missing')} on {run['host']}: {run['base_model']}")
     if facts.get("image") != "ok":
         problems.append(f"training image missing on {run['host']}: {run['image']}")
-    if facts.get("serve_image") != "ok":
+    scored_here = run["export"]["merged_16bit"]
+    if scored_here and facts.get("serve_image") != "ok":
         problems.append(f"serving image missing on {run['host']}: {run['family_config']['serve']['image']}")
     grader, want = run["score"]["grader"], grader_version(run)
-    if facts.get("grader") != "ok":
+    if not scored_here:
+        pass  # served and scored outside this driver: its score.sh never runs
+    elif facts.get("grader") != "ok":
         problems.append(f"grader {facts.get('grader', 'missing')} on {run['host']}: {grader} "
                         f"(score.sh grades with it; install the language {want or 'pinned'} build there)")
     elif want and want not in facts.get("grader_version", ""):
@@ -1014,6 +1077,10 @@ def stage_train(run: dict, args) -> int:
     if remote(run, f"test -f {run['paths']['merged']}/config.json", check=False).returncode == 0:
         print("merged export exists: training is done")
         return 0
+    if not run["export"]["merged_16bit"] and remote(
+            run, f"test -f {run['paths']['remote']}/{FINAL_ADAPTER}", check=False).returncode == 0:
+        print("final adapter exists: training is done (this run exports no merged model)")
+        return 0
     running = remote(run, f"docker inspect -f '{{{{.State.Running}}}}' {run['containers']['train']} 2>/dev/null",
                      check=False).stdout.strip()
     if running == "true":
@@ -1039,6 +1106,9 @@ def stage_train(run: dict, args) -> int:
 
 
 def stage_score(run: dict, args) -> int:
+    if not run["export"]["merged_16bit"]:
+        raise SystemExit(f"run {run['tag']} exports no merged model (export.merged_16bit false): it ends at "
+                         f"{FINAL_ADAPTER} and is merged, quantized, served and scored outside this driver")
     if remote(run, f"tmux has-session -t {run['tmux']} 2>/dev/null", check=False).returncode == 0:
         print(f"scoring session {run['tmux']} is already running")
         return 0
@@ -1063,7 +1133,9 @@ def stage_status(run: dict, args) -> int:
         f"echo '--- training'; ls {p['remote']}/train 2>/dev/null | grep checkpoint | tail -2",
         f"docker logs --tail 3 {c['train']} 2>&1 | tr '\\r' '\\n' | tail -3",
         diverged_probe_cmd(run),
-        f"test -f {p['merged']}/config.json && echo 'merged export: present' || echo 'merged export: not yet'",
+        (f"test -f {p['merged']}/config.json && echo 'merged export: present' || echo 'merged export: not yet'"
+         if run["export"]["merged_16bit"] else
+         f"test -f {p['remote']}/{FINAL_ADAPTER} && echo 'final adapter: present' || echo 'final adapter: not yet'"),
         f"tail -1 {p['remote']}/logs/when_ready.log 2>/dev/null",
         f"echo '--- scoring'; tmux has-session -t {run['tmux']} 2>/dev/null && echo 'tmux: running' || echo 'tmux: not running'",
         f"ls {p['remote']}/score 2>/dev/null | grep -E '\\.(done|ok)$'",

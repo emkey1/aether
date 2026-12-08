@@ -1,0 +1,54 @@
+{
+  "_note": "Fit and speed test of Qwen3.8-Flash-Next on one GPU host (owner go-ahead 2026-12-08), not a model: the 16 longest records of v3e-20261208 first, one record a step, under the trainer's memory floor. It answers whether the model trains on the host at the dataset's full length (longest record 3,961 tokens), where the memory is and what a step costs. UNSLOTH_SAFETENSORS_PREAD=0 keeps Unsloth's memory-mapped reads: on a host whose CPU and GPU share memory its default reads CPU-side shards into private memory, and the model's 48 GiB n-gram table is kept on the CPU.",
+  "tag": "qwen38-flash-next-fit",
+  "family": "qwen4_exp",
+  "hf_repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+  "base_model": "$HOME/aether-train/models/Qwen3.8-Flash-Next-FP8",
+  "extra_mounts": [
+    "$HOME/aether-train/models"
+  ],
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 100,
+  "env": {
+    "UNSLOTH_SAFETENSORS_PREAD": "0"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 1,
+    "max_steps": 16,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 1,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 4,
+    "eval_steps": 1000,
+    "load_best_model_at_end": false,
+    "order": "longest-first",
+    "memory_floor_gb": 6
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none"
+  }
+}

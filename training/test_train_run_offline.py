@@ -125,6 +125,76 @@ class ScriptTests(unittest.TestCase):
         self.assertNotIn("--no-load-in-4bit", argv)
         self.assertIn("--no-load-in-4bit", tr.trainer_argv(self.load(precision="16bit")))
 
+    def test_qwen4_exp_takes_the_loaders_own_arguments(self):
+        argv = tr.trainer_argv(self.load(family="qwen4_exp", export={"merged_16bit": False}))
+        self.assertEqual(argv[argv.index("--loader") + 1], "fast_model")
+        # The empty think block of a thinking-off turn is part of the prompt, so the loss covers the answer only.
+        self.assertEqual(argv[argv.index("--response-part") + 1],
+                         "<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n")
+        self.assertNotIn("--render-as-served", argv)
+        # FastModel picks the LoRA modules with its own switches: no names, and the name argument is dropped.
+        self.assertNotIn("--target-modules", argv)
+        peft = json.loads(argv[argv.index("--peft-kwargs") + 1])
+        self.assertIsNone(peft["target_modules"])
+        self.assertIs(peft["finetune_language_layers"], True)
+        self.assertIs(peft["finetune_vision_layers"], False)
+        loader = json.loads(argv[argv.index("--loader-kwargs") + 1])
+        self.assertEqual({k for k, v in loader.items() if v is None},
+                         {"attn_implementation", "device_map", "gpu_memory_utilization"})
+        self.assertIn("--no-export-merged-16bit", argv)
+        self.assertNotIn("--merged-output-dir", argv)
+        # Every other family's command line is what it was.
+        qwen = tr.trainer_argv(self.load())
+        for flag in ("--loader-kwargs", "--peft-kwargs", "--min-available-gb", "--max-seq-length", "--order",
+                     "--no-export-merged-16bit"):
+            self.assertNotIn(flag, qwen)
+        self.assertEqual(qwen[qwen.index("--merged-output-dir") - 1], "--export-merged-16bit")
+        self.assertEqual(qwen[qwen.index("--target-modules") + 1].split(",")[0], "q_proj")
+
+    def test_fit_test_switches_and_the_container_environment(self):
+        run = self.load(train={"memory_floor_gb": 6, "max_seq_length": 4096, "order": "longest-first"},
+                        env={"UNSLOTH_SAFETENSORS_PREAD": "0"})
+        argv = tr.trainer_argv(run)
+        self.assertEqual(argv[argv.index("--min-available-gb") + 1], "6")
+        self.assertEqual(argv[argv.index("--max-seq-length") + 1], "4096")
+        self.assertEqual(argv[argv.index("--order") + 1], "longest-first")
+        script = tr.train_script(run)
+        self.assertIn(" -e UNSLOTH_SAFETENSORS_PREAD=0 ", script)
+        self.assertNotIn("UNSLOTH_", tr.train_script(self.load()))
+
+    def test_an_adapter_only_run_ends_at_its_final_adapter(self):
+        run = self.load(export={"merged_16bit": False})
+        script = tr.train_script(run)
+        self.assertIn('if [ -f "$R/train/final/adapter_model.safetensors" ]; then', script)
+        self.assertNotIn("merged export already exists", script)
+        self.assertIn("merged export already exists", tr.train_script(self.load()))
+        with self.assertRaises(SystemExit) as ctx:
+            tr.stage_score(run, None)
+        self.assertIn("exports no merged model", str(ctx.exception))
+
+    def test_bad_trainer_switches_are_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            for overrides, message in [({"export": {"merged_16bit": "no"}}, "export.merged_16bit"),
+                                       ({"export": {"merged_16bit": False},
+                                         "merge_from": {"run": "other", "step": 25}}, "merge_from twin"),
+                                       ({"env": {"lower": "1"}}, "env must map"),
+                                       ({"env": {"UNSLOTH_X": 1}}, "env must map"),
+                                       ({"train": {"order": "random"}}, "train.order"),
+                                       ({"train": {"memory_floor_gb": 0}}, "train.memory_floor_gb"),
+                                       ({"train": {"max_seq_length": True}}, "train.max_seq_length")]:
+                with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:
+                    tr.load_run(write_run(tmp, **overrides))
+                self.assertIn(message, str(ctx.exception))
+            # A family must say how its LoRA modules are chosen: by name, or by dropping the names.
+            registry = json.loads(tr.FAMILIES_PATH.read_text(encoding="utf-8"))
+            registry["families"]["qwen4_exp"]["peft_kwargs"].pop("target_modules")
+            families = tmp / "families.json"
+            families.write_text(json.dumps(registry), encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                tr.load_run(write_run(tmp, family="qwen4_exp"), families)
+            self.assertIn("names no target_modules", str(ctx.exception))
+
     def test_gemma_loads_through_fastmodel_and_renders_as_served(self):
         argv = tr.trainer_argv(self.load(family="gemma4_unified"))
         self.assertEqual(argv[argv.index("--loader") + 1], "fast_model")

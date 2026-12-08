@@ -11,6 +11,8 @@ import os
 import random
 import shutil
 import re
+import threading
+import time
 from pathlib import Path
 
 # Match the existing Qwen training harness workaround.
@@ -64,6 +66,86 @@ TARGET_MODULES = [
 ]
 
 
+def mem_available_gb() -> float | None:
+    """MemAvailable of the host, in GiB (a container sees the host's /proc/meminfo)."""
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return None
+
+
+def cuda_memory_gib() -> dict | None:
+    """The device's allocator figures in GiB, or None without a CUDA device (a CPU run, the offline tests)."""
+    cuda = getattr(torch, "cuda", None)
+    if cuda is None or not cuda.is_available():
+        return None
+    return {"allocated": cuda.memory_allocated() / 2**30, "reserved": cuda.memory_reserved() / 2**30,
+            "peak_allocated": cuda.max_memory_allocated() / 2**30, "peak_reserved": cuda.max_memory_reserved() / 2**30}
+
+
+def memory_report() -> str:
+    """Where the memory is: the host's available figure, this process's private and file-backed pages (a table
+    left memory-mapped is file-backed and can be evicted; one read into private memory cannot), and the device's."""
+    rss = {}
+    try:
+        with open("/proc/self/status", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith(("RssAnon:", "RssFile:", "RssShmem:")):
+                    rss[line.split(":")[0]] = int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    free = mem_available_gb()
+    parts = [f"host available {'?' if free is None else f'{free:.1f}'} GiB"]
+    parts += [f"{name} {value:.1f}" for name, value in rss.items()]
+    cuda = cuda_memory_gib()
+    if cuda is not None:
+        parts.append(f"cuda allocated {cuda['allocated']:.1f}, reserved {cuda['reserved']:.1f}, peak "
+                     f"{cuda['peak_allocated']:.1f}")
+    return " | ".join(parts)
+
+
+class MemoryGuard(threading.Thread):
+    """On a box whose CPU and GPU share one memory, running out freezes the host instead of raising CUDA OOM. This
+    watches MemAvailable and ends the process (exit 7) before that, and keeps the low-water mark for the record."""
+
+    def __init__(self, min_available_gb: float, interval: float = 1.0):
+        super().__init__(daemon=True)
+        self.min_available_gb = min_available_gb
+        self.interval = interval
+        self.low_water_gb: float | None = None
+
+    def run(self) -> None:
+        while True:
+            free = mem_available_gb()
+            if free is not None:
+                if self.low_water_gb is None or free < self.low_water_gb:
+                    self.low_water_gb = free
+                if self.min_available_gb > 0 and free < self.min_available_gb:
+                    print(f"MEMORY GUARD: {free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor; "
+                          f"ending the run before the host freezes (exit {EXIT_MEMORY})", flush=True)
+                    os._exit(EXIT_MEMORY)
+            time.sleep(self.interval)
+
+
+class StepProbe(TrainerCallback):
+    """One line per optimizer step: its wall time, the CUDA peak so far and the host's available memory."""
+
+    def __init__(self, guard: MemoryGuard | None):
+        self.guard = guard
+        self.last = time.monotonic()
+
+    def on_step_end(self, args, state, control, **kwargs):
+        now = time.monotonic()
+        low = self.guard.low_water_gb if self.guard is not None else None
+        print(f"[step {state.global_step}] {now - self.last:.1f} s | {memory_report()} | host low "
+              f"{'?' if low is None else f'{low:.1f}'}", flush=True)
+        self.last = now
+
+
 class KeepCheckpoints(TrainerCallback):
     """Copy the adapter (not the optimizer state) of chosen steps' checkpoints to output_dir/keep/, beyond
     save_total_limit's reach, so a long run leaves its intermediate points to be merged and scored."""
@@ -92,6 +174,7 @@ class KeepCheckpoints(TrainerCallback):
 # The exit status of a run the divergence stop ended: the container's exit code, which `docker ps -a` shows. The
 # driver's score waiter gives up with the same status.
 EXIT_DIVERGED = 6
+EXIT_MEMORY = 7
 
 
 def _finite_or_text(value: float) -> float | str:
@@ -160,6 +243,20 @@ def diverged_record(output_dir: Path) -> dict | None:
     except (OSError, ValueError, AttributeError):
         return None
     return record if isinstance(record, dict) else None
+
+
+def merged_kwargs(defaults: dict, overrides_json: str, flag: str) -> dict:
+    """`defaults` with a family's JSON overrides applied: a null value drops the argument, anything else sets it."""
+    overrides = json.loads(overrides_json)
+    if not isinstance(overrides, dict):
+        raise SystemExit(f"{flag} must be a JSON object")
+    out = dict(defaults)
+    for key, value in overrides.items():
+        if value is None:
+            out.pop(key, None)
+        else:
+            out[key] = value
+    return out
 
 
 def fast_loader(name: str):
@@ -697,6 +794,18 @@ def main() -> int:
                              'kwargs the served requests send.')
     parser.add_argument("--loader", default="language", choices=["language", "fast_model"],
                         help="Unsloth entry point; fast_model is for multimodal architectures such as Gemma 4")
+    parser.add_argument("--loader-kwargs", default="{}",
+                        help="JSON object merged over this script's from_pretrained arguments; a null value drops "
+                             "the argument (a family whose loader does not take attn_implementation or device_map)")
+    parser.add_argument("--peft-kwargs", default="{}",
+                        help="JSON object merged over this script's get_peft_model arguments; a null value drops the "
+                             "argument (a family that picks modules with Unsloth's finetune_* switches, not names)")
+    parser.add_argument("--min-available-gb", type=float, default=0.0,
+                        help="end the run (exit 7) when the host's MemAvailable falls under this many GiB; for boxes "
+                             "whose CPU and GPU share memory. 0: only record the low-water mark")
+    parser.add_argument("--order", default="shuffled", choices=["shuffled", "longest-first"],
+                        help="longest-first feeds the longest records first, in order: a fit test's first steps then "
+                             "show the peak memory a full run would reach. Not for a real run")
     parser.add_argument("--render-as-served", action="store_true", default=False,
                         help="render each record as the served prompt plus the completion, for templates whose "
                              "generation prompt differs from the start of a finished turn")
@@ -796,17 +905,23 @@ def main() -> int:
     )
     max_seq_length = args.max_seq_length if args.max_seq_length > 0 else auto_max_seq_length
 
-    model, loaded = fast_loader(args.loader).from_pretrained(
-        attn_implementation="sdpa",
-        model_name=args.model_id,
-        max_seq_length=max_seq_length,
-        dtype=dtype,
-        load_in_4bit=args.load_in_4bit,
-        load_in_8bit=args.load_in_8bit,
-        local_files_only=args.local_files_only,
-        device_map=args.device_map,
-        gpu_memory_utilization=args.gpu_memory_utilization,
-    )
+    guard = MemoryGuard(args.min_available_gb)
+    guard.start()
+    loader_kwargs = merged_kwargs(
+        dict(
+            attn_implementation="sdpa",
+            model_name=args.model_id,
+            max_seq_length=max_seq_length,
+            dtype=dtype,
+            load_in_4bit=args.load_in_4bit,
+            load_in_8bit=args.load_in_8bit,
+            local_files_only=args.local_files_only,
+            device_map=args.device_map,
+            gpu_memory_utilization=args.gpu_memory_utilization,
+        ),
+        args.loader_kwargs, "--loader-kwargs")
+    model, loaded = fast_loader(args.loader).from_pretrained(**loader_kwargs)
+    print(f"model loaded: {memory_report()}", flush=True)
     # Training sees only a processor's text tokenizer; the saved model keeps the whole processor, which a server needs.
     unsloth_tokenizer = loaded.tokenizer if args.loader == "fast_model" else loaded
     if unsloth_tokenizer.pad_token is None:
@@ -822,24 +937,35 @@ def main() -> int:
     layer_kwargs = {"layers_to_transform": layers_to_transform} if layers_to_transform else {}
     if layers_to_transform:
         print(f"LoRA layers ({len(layers_to_transform)}): {layers_to_transform}", flush=True)
-    model = fast_loader(args.loader).get_peft_model(
-        model,
-        r=args.lora_r,
-        target_modules=target_modules,
-        lora_alpha=args.lora_alpha,
-        lora_dropout=args.lora_dropout,
-        bias="none",
-        use_gradient_checkpointing=gc_value,
-        random_state=args.random_state,
-        use_rslora=False,
-        loftq_config=None,
-        **layer_kwargs,
-    )
+    peft_kwargs = merged_kwargs(
+        dict(
+            r=args.lora_r,
+            target_modules=target_modules,
+            lora_alpha=args.lora_alpha,
+            lora_dropout=args.lora_dropout,
+            bias="none",
+            use_gradient_checkpointing=gc_value,
+            random_state=args.random_state,
+            use_rslora=False,
+            loftq_config=None,
+            **layer_kwargs,
+        ),
+        args.peft_kwargs, "--peft-kwargs")
+    if "target_modules" not in peft_kwargs:
+        target_modules = []
+        print("LoRA modules: chosen by the loader's own switches (--peft-kwargs), not by name", flush=True)
+    model = fast_loader(args.loader).get_peft_model(model, **peft_kwargs)
+    print(f"adapters attached: {memory_report()}", flush=True)
     lora_coverage = describe_lora_coverage(model)
     print(f"LoRA coverage: {json.dumps(lora_coverage)}", flush=True)
     if layers_to_transform:
         check_lora_layers(model, layers_to_transform)
 
+    if args.order == "longest-first":
+        lengths = {id(r): len(tokenizer(r["text"], add_special_tokens=False)["input_ids"]) for r in train_records}
+        train_records.sort(key=lambda r: lengths[id(r)], reverse=True)
+        print(f"order: longest-first; the first records hold {[lengths[id(r)] for r in train_records[:24]]} tokens",
+              flush=True)
     train_dataset = Dataset.from_list(train_records)
     eval_dataset = Dataset.from_list(eval_records)
     # Newer TRL (transformers 5.x) treats a `messages` column as a conversational
@@ -918,6 +1044,10 @@ def main() -> int:
 
     if args.render_as_served:
         check_served_prefix(trainer, unsloth_tokenizer, train_records[0])
+    if args.order == "longest-first":
+        from torch.utils.data import SequentialSampler
+        trainer._get_train_sampler = lambda *a, **k: SequentialSampler(trainer.train_dataset)
+    trainer.add_callback(StepProbe(guard))
 
     # Patience 0 turns early stopping off: the run trains its whole schedule (an over-training study).
     if args.early_stopping_patience > 0:
@@ -987,6 +1117,10 @@ def main() -> int:
         "divergence_stop_min_evals": args.divergence_stop_min_evals if divergence is not None else None,
         "chat_template_kwargs": CHAT_TEMPLATE_KWARGS,
         "loader": args.loader,
+        "loader_kwargs": json.loads(args.loader_kwargs),
+        "peft_kwargs": json.loads(args.peft_kwargs),
+        "order": args.order,
+        "min_available_gb": args.min_available_gb,
         "render_as_served": args.render_as_served,
         "first_train_text_head": train_records[0]["text"][:400] if train_records else None,
         "instruction_part": args.instruction_part,
@@ -1015,6 +1149,14 @@ def main() -> int:
         print(f"DIVERGED: {divergence.stopped['message']}. No final adapter or merged export was written; "
               f"the stop is recorded under \"diverged\" in {args.output_dir / 'run_metadata.json'}", flush=True)
         return EXIT_DIVERGED
+    cuda = cuda_memory_gib()
+    metadata["memory"] = {
+        "cuda_peak_allocated_gib": None if cuda is None else round(cuda["peak_allocated"], 2),
+        "cuda_peak_reserved_gib": None if cuda is None else round(cuda["peak_reserved"], 2),
+        "host_available_low_gib": None if guard.low_water_gb is None else round(guard.low_water_gb, 2),
+    }
+    (args.output_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    print(f"memory: {json.dumps(metadata['memory'])}", flush=True)
     final_dir = args.output_dir / "final"
     trainer.save_model(str(final_dir))
     loaded.save_pretrained(str(final_dir))
