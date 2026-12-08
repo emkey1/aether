@@ -1,0 +1,7 @@
+fn main() -> Void {
+	let totals: Map[Int, Real] = {};
+	let m = 42;
+	let cost = 1.5;
+	totals[m/10] -= cost * 2.0;
+	fx { println(get(totals, 4, 0.0)); }
+}

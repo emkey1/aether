@@ -2307,6 +2307,51 @@ static const char *aetherLocalOfOtherFnHint(const char *ident) {
  * engine reports them. */
 static bool nlWordCh(char c) { return isalnum((unsigned char)c) || c == '_'; }
 
+/* Each `/` inside an index written `div`: Go's `sorted[n/2]` and
+ * `buckets[m/10*10]`, an integer quotient, where Aether's `/` is real division
+ * and an index needs an Int. A `[` right after a name, `]` or `)` opens an
+ * index; a list literal's `[` does not. False when nothing changed (a model
+ * tester's second Go series, round 1040: `float64(sorted[n/2])` was told
+ * `real(sorted[n/2])`, and its next run named the `/`). */
+static bool nlIndexSlashToDiv(const char *in, char *out, size_t n) {
+    size_t o = 0;
+    int depth = 0, idx[16] = {0};
+    bool changed = false;
+    for (const char *c = in; *c; c++) {
+        if (o + 8 >= n) return false;
+        if (*c == '"' || *c == '\'') {
+            char q = *c;
+            out[o++] = *c;
+            for (c++; *c && *c != q; c++) {
+                if (o + 8 >= n) return false;
+                if (*c == '\\' && c[1]) out[o++] = *c++;
+                out[o++] = *c;
+            }
+            if (!*c) break;
+            out[o++] = *c;
+            continue;
+        }
+        if (*c == '[') {
+            bool isIndex = c > in && (nlWordCh(c[-1]) || c[-1] == ']' || c[-1] == ')');
+            if (depth < 16) idx[depth] = isIndex;
+            depth++;
+        } else if (*c == ']' && depth > 0) {
+            depth--;
+        } else if (*c == '/' && depth > 0 && depth <= 16 && idx[depth - 1] && c[1] != '/' && c[1] != '=' &&
+                   c > in && c[-1] != '/') {
+            while (o > 0 && out[o - 1] == ' ') o--;
+            memcpy(out + o, " div ", 5);
+            o += 5;
+            while (c[1] == ' ') c++;
+            changed = true;
+            continue;
+        }
+        out[o++] = *c;
+    }
+    out[o] = '\0';
+    return changed;
+}
+
 static bool aetherNameLineRewrite(const char *ident, const char *a, const char *b, char *out, size_t n) {
     static const char *boolText[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", NULL};
     static const char *renames[][2] = {{"int_to_string", "int_to_text"}, {"real_to_string", "real_to_text"},
@@ -2499,6 +2544,10 @@ static bool aetherNameLineNotInScope(const char *ident) {
                 if (i != which && aetherNameLineRewrite(names[i], told, told + strlen(told), again, sizeof(again)))
                     snprintf(told, sizeof(told), "%s", again);
             }
+            /* an index's `/` as `div`, so the told line runs (round 1040) */
+            char divd[600];
+            if (nlIndexSlashToDiv(told, divd, sizeof(divd)))
+                snprintf(told, sizeof(told), "%s", divd);
             char hint[1100];
             if (which < 4)
                 snprintf(hint, sizeof(hint), "there is no %s: `\"\" + b` is \"true\" or \"false\", so line %d is `%s`.",

@@ -1,1 +1,1 @@
-`buckets[m/10*10] = get(buckets, m/10*10, 0) + 1;`
+`buckets[m div 10*10] = get(buckets, m div 10*10, 0) + 1;`

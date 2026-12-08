@@ -17540,9 +17540,27 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         const char *ob = memchr(t0, '[', (size_t)(t1 - t0));
         if (ob && ob > t0 && t1[-1] == ']' && p->bindings && !memchr(t0, '.', (size_t)(ob - t0))) {
             const char *mt = bindingTableGet(p->bindings, t0, (size_t)(ob - t0));
-            if (mt && strncmp(mt, "Map[", 4) == 0 && strstr(mt, ", Int]"))
-                snprintf(hint, sizeof(hint), "write `%.*s = get(%.*s, %.*s, 0) %c 1;`: a new key starts at 0.",
-                         (int)(t1 - t0), t0, (int)(ob - t0), t0, (int)(t1 - ob - 2), ob + 1, p->current.start[0]);
+            if (mt && strncmp(mt, "Map[", 4) == 0 && strstr(mt, ", Int]")) {
+                /* an Int key's `/` as `div`: Go's `buckets[m/10*10]++` was told
+                 * `get(buckets, m/10*10, 0)`, a Real key (round 1040's walk) */
+                char key[120];
+                int kn = (int)(t1 - ob - 2), ko = 0;
+                bool intKey = strncmp(mt, "Map[Int,", 8) == 0;
+                for (int i = 0; i < kn && ko + 8 < (int)sizeof(key); i++) {
+                    char ch = ob[1 + i];
+                    if (intKey && ch == '/' && i + 1 < kn && ob[2 + i] != '/' && ob[2 + i] != '=') {
+                        while (ko > 0 && key[ko - 1] == ' ') ko--;
+                        memcpy(key + ko, " div ", 5);
+                        ko += 5;
+                        while (i + 1 < kn && ob[2 + i] == ' ') i++;
+                        continue;
+                    }
+                    key[ko++] = ch;
+                }
+                key[ko] = '\0';
+                snprintf(hint, sizeof(hint), "write `%.*s[%s] = get(%.*s, %s, 0) %c 1;`: a new key starts at 0.",
+                         (int)(ob - t0), t0, key, (int)(ob - t0), t0, key, p->current.start[0]);
+            }
         }
         aetherMoreLikeNote(p->current.start, p->current.line, hint, sizeof(hint), false);
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);

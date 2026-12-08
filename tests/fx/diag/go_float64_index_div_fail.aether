@@ -1,0 +1,11 @@
+fn median(xs: Int[]) -> Real {
+	let n = length(xs);
+	if n % 2 == 1 {
+		ret float64(xs[n/2]);
+	}
+	ret float64(xs[n/2-1] + xs[n/2]) / 2.0;
+}
+
+fn main() -> Void {
+	fx { println(median([1, 2, 3, 4])); }
+}

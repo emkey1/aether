@@ -1,0 +1,2 @@
+so line 5 is `totals[m div 10] = get(totals, m div 10, 0.0) - (cost * 2.0);`
+where `-=` would stop the program

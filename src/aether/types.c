@@ -1707,6 +1707,50 @@ static int bracketDivLine(int line, char *out, size_t n) {
     return changed && o + 8 < n;
 }
 
+/* `buckets[k] += 1;` on a map whose values are Int or Real, told as
+ * `buckets[k] = get(buckets, k, 0) + 1;`: `+=` on a new key stops the program
+ * (a model tester's second Go series, round 1040: the told `div` line ran into
+ * AETH-RUNTIME-MAP-KEY). `mt` is the map's type, `Map[Int, Int]`. */
+static int mapIncrementTold(const char *line, const char *mt, char *out, size_t n) {
+    const char *vt = mt ? strrchr(mt, ',') : NULL;
+    if (!vt) return 0;
+    vt++;
+    while (*vt == ' ') vt++;
+    const char *def = !strncmp(vt, "Int]", 4) ? "0" : !strncmp(vt, "Real]", 5) ? "0.0" : NULL;
+    if (!def) return 0;
+    const char *a = line;
+    while (*a == ' ' || *a == '\t') a++;
+    const char *ne = a;
+    while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+    if (ne == a || *ne != '[') return 0;
+    const char *ks = ne + 1, *ke = ks;
+    int d = 1;
+    for (; *ke && d > 0; ke++) {
+        if (*ke == '[') d++;
+        else if (*ke == ']') d--;
+    }
+    if (d != 0) return 0;
+    ke--; /* at the `]` */
+    const char *op = ke + 1;
+    while (*op == ' ') op++;
+    if ((op[0] != '+' && op[0] != '-') || op[1] != '=') return 0;
+    const char *es = op + 2;
+    while (*es == ' ') es++;
+    const char *ee = strchr(es, ';');
+    if (!ee || ee == es) return 0;
+    for (const char *r = ee + 1; *r; r++)
+        if (*r != ' ' && *r != '\t' && *r != '\r') return 0;
+    while (ee > es && ee[-1] == ' ') ee--;
+    int simple = 1;
+    for (const char *c = es; c < ee; c++)
+        if (!(isalnum((unsigned char)*c) || *c == '_' || *c == '.')) simple = 0;
+    int paren = op[0] == '-' && !simple;
+    int w = snprintf(out, n, "%.*s[%.*s] = get(%.*s, %.*s, %s) %c %s%.*s%s;", (int)(ne - a), a, (int)(ke - ks), ks,
+                     (int)(ne - a), a, (int)(ke - ks), ks, def, op[0], paren ? "(" : "", (int)(ee - es), es,
+                     paren ? ")" : "");
+    return w > 0 && (size_t)w < n;
+}
+
 /* Whether `e` holds a `/` anywhere: `sorted[n/2-1]` is a `-` over a `/`. */
 static int holdsSlash(const AST *e) {
     if (!e) return 0;
@@ -2500,7 +2544,7 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
         if (mapHasIntKeys(m)) {
             /* D121: an Int-keyed map takes Int keys */
             if (k.kind != AETHER_T_UNKNOWN && k.kind != AETHER_T_INT) {
-                char got[160], mt[160], detail[480];
+                char got[160], mt[160], detail[800];
                 aetherTypeFormat(k, got, sizeof(got));
                 aetherTypeFormat(m, mt, sizeof(mt));
                 /* `get(adj, int_to_text(u), [])` into a `Map[Int, Int[]]`:
@@ -2511,7 +2555,7 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
                                      ka->child_count == 1 && ka->children[0] &&
                                      ka->children[0]->type == AST_VARIABLE && ka->children[0]->token)
                                         ? ka->children[0]->token->value : NULL;
-                char conv[320];
+                char conv[480];
                 if (kn && (!strcasecmp(kn, "inttostr") || !strcasecmp(kn, "int_to_text")))
                     snprintf(conv, sizeof(conv), " The key is the Int itself: write `%s`, not `int_to_text(%s)`.",
                              inner ? inner : "k", inner ? inner : "k");
@@ -2521,10 +2565,19 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
                  * second Go series, walked ahead of round 1008) */
                 char fixed[400];
                 int kl = nodeLine(ka);
+                char incr[400];
                 if (!conv[0] && k.kind == AETHER_T_REAL && holdsSlash(ka) && kl > 0 &&
-                    bracketDivLine(kl, fixed, sizeof(fixed)))
-                    snprintf(conv, sizeof(conv), " `/` is real division and `div` the integer quotient, so line %d "
-                             "is `%.150s`.", kl, fixed);
+                    bracketDivLine(kl, fixed, sizeof(fixed))) {
+                    if (mapIncrementTold(fixed, mt, incr, sizeof(incr))) {
+                        const char *opc = strstr(fixed, "-=") ? "-=" : "+=";
+                        snprintf(conv, sizeof(conv), " `/` is real division and `div` the integer quotient, so line "
+                                 "%d is `%.250s`: a new key starts at 0, where `%s` would stop the program.", kl, incr,
+                                 opc);
+                    }
+                    else
+                        snprintf(conv, sizeof(conv), " `/` is real division and `div` the integer quotient, so line "
+                                 "%d is `%.150s`.", kl, fixed);
+                }
                 snprintf(detail, sizeof(detail), "a key of this map is Int (`%s`), but this key is %s.%s", mt,
                          got, conv);
                 ruleReport(c, e->children[1], detail);

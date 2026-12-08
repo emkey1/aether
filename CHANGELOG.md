@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-13
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+A model tester's round 1040, walked ahead on `2026-12-08-12`, took two runs where one would do, and the second
+hint's line then stopped the program:
+
+- **`ret float64(sorted[n/2])`** was told `ret real(sorted[n/2])`, and its next run named the `/`: the hints that tell
+  a name's line in Aether's words (`float64`, `float32`, `int_to_string`, `Int.MAX`, ...) write an index's `/` as `div`
+  on that line, `ret real(sorted[n div 2]);`.
+- **`buckets[m/10*10] += 1;`** on a `Map[Int, Int]` was told `buckets[m div 10*10] += 1;`, which stops on a new key
+  (AETH-RUNTIME-MAP-KEY). A `+=` or `-=` on a map of Int or Real values is told `buckets[m div 10*10] =
+  get(buckets, m div 10*10, 0) + 1;`, "a new key starts at 0", as the `++` hint already was.
+- **`buckets[m/10*10]++`** was told `get(buckets, m/10*10, 0)`, a Real key: an Int key's `/` is `div` there too.
+- Fixtures `diag/go_float64_index_div_fail`, `diag/map_int_key_div_increment_fail` and
+  `diag/map_int_key_div_minus_fail`; `diag/go_index_increment_div_fail` updated.
+
+The walk over the benchmark's own failures is unchanged: 349 of the 542 walked programs compile.
+
 ## 2026-12-08-12
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
