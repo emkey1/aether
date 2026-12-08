@@ -1,0 +1,49 @@
+let lines: Text[] = [ "09:15 ERROR disk full", "09:40 ERROR network down", "10:05 INFO user login",
+              "09:55 WARN low memory", "bad line", "10:20 DEBUG noise here", "11:00 INFO ok",
+              "10:45 ERROR disk full again", "11:05 WARN cache full", "abc",
+              "11:30 ERROR too many things in this message", "xx:99 ERROR bad hour", "" ];
+
+let skipped = 0;
+let counts: Map[Text, Int] = {};
+let hours: Map[Text, Int] = {};
+let longest = "";
+
+fn is_time(t: Text) -> Bool {
+  let parts = split(t, ":");
+  if length(parts) == 2 { let h = parts[0]; let m = parts[1];
+      let (a, ok_a) = try_parse_int(h); let (b, ok_b) = try_parse_int(m);
+      if ok_a && ok_b { ret a >= 0 && a <= 23 && b >= 0 && b <= 59;
+      } else { ret false; }
+  } else { ret false; }
+}
+
+fn max_by(xs: Pair[], best: Pair) -> Pair {
+  let b = best;
+  loop x in xs {
+    if x.v > b.v || (x.v == b.v && x.k < b.k) { b = x; }
+  }
+  ret b;
+}
+
+fn main() -> Void {
+  loop line in lines {
+    match String.split_on_char ' ' line with
+    | t :: lvl :: rest when is_time t && List.length rest > 0 ->
+        let n = Option.value (Hashtbl.find_opt counts lvl) ~default:0 in
+        Hashtbl.replace counts lvl (n + 1);
+        let hh = String.sub t 0 2 in
+        let h = Option.value (Hashtbl.find_opt hours hh) ~default:0 in
+        Hashtbl.replace hours hh (h + 1);
+        let msg = String.concat " " rest in
+        if String.length msg > String.length !longest then longest := msg
+    | _ -> incr skipped
+  }
+  let pairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) counts [] in
+  let sorted = List.sort (fun (a, x) (b, y) -> if x <> y then y - x else String.compare a b) pairs in
+  List.iter (fun (lvl, n) -> Printf.printf "%s: %d\n" lvl n) sorted;
+  let hpairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) hours [] in
+  let busiest = max_by (fun (a, x) (b, y) -> if x <> y then x - y else String.compare b a) hpairs ("00", -1) in
+  Printf.printf "busiest hour %s\n" (fst busiest);
+  Printf.printf "longest: %s\n" !longest;
+  Printf.printf "skipped %d\n" !skipped
+}

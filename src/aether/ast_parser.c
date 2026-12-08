@@ -41,6 +41,7 @@
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/ocaml_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -919,6 +920,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
     if (!lua) lua = aetherElixirLineHint(line);
+    if (!lua) lua = aetherOcamlLineHint(line);
     if (lua) hint = lua;
     const char *code = aetherInferDiagnosticCode(kind, detail);
     const char *label = (kind && strcmp(kind, "parser") != 0) ? kind : NULL;
@@ -15521,6 +15523,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     if (!lua) lua = aetherScalaLineHint(line);
     if (!lua) lua = aetherJuliaLineHint(line);
     if (!lua) lua = aetherElixirLineHint(line);
+    if (!lua) lua = aetherOcamlLineHint(line);
     if (lua) hint = lua;
     const char *path = aetherSemanticGetSourcePath();
     aetherDiagf("%s:%d: [%s] Aether parser error: %s\n", path ? path : "<aether>",
@@ -17999,6 +18002,139 @@ notIncrement:
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", det, hint);
         p->hadError = true;
         return true;
+    }
+    /* OCaml's `let skipped = ref 0`: "missing operator or `=` between `ref`
+     * and `0`?" (a model tester's OCaml series, walked ahead of round 1046).
+     * An Aether variable changes in place, so the line is told without the
+     * cell, and the cell's three operators are named. */
+    if (p->prevStart && p->prevLength == 3 && strncmp(p->prevStart, "ref", 3) == 0) {
+        const char *ls = aetherSourceLine(aetherGetLastSource(), p->current.line);
+        const char *q = ls;
+        while (q && (*q == ' ' || *q == '\t')) q++;
+        if (q && strncmp(q, "let ", 4) == 0) {
+            q += 4;
+            while (*q == ' ') q++;
+            if (strncmp(q, "mut ", 4) == 0) q += 4;
+            const char *n0 = q;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            int nl = (int)(q - n0);
+            while (*q == ' ') q++;
+            if (*q == ':')
+                while (*q && *q != '=' && *q != '\n') q++;
+            if (nl > 0 && nl < 40 && *q == '=' && q[1] != '=') {
+                q++;
+                while (*q == ' ') q++;
+                if (strncmp(q, "ref ", 4) == 0) {
+                    const char *v0 = q + 4, *v1 = v0;
+                    while (*v0 == ' ') v0++;
+                    while (*v1 && *v1 != '\n') v1++;
+                    for (const char *c = v0; c + 1 < v1; c++)
+                        if (c[0] == '/' && c[1] == '/') { v1 = c; break; }
+                    while (v1 > v0 && (v1[-1] == ' ' || v1[-1] == '\t' || v1[-1] == ';')) v1--;
+                    if (v1 - v0 > 3 && strncmp(v1 - 3, " in", 3) == 0) v1 -= 3;
+                    while (v1 > v0 && v1[-1] == ' ') v1--;
+                    if (v1 > v0 && v1 - v0 < 80) {
+                        char hint[400];
+                        snprintf(hint, sizeof(hint),
+                                 "an Aether variable changes in place and needs no `ref`: line %d is `let %.*s = "
+                                 "%.*s;`, `incr %.*s` is `%.*s += 1;`, `%.*s := v` is `%.*s = v;`, and `!%.*s` is "
+                                 "`%.*s`.",
+                                 p->current.line, nl, n0, (int)(v1 - v0), v0, nl, n0, nl, n0, nl, n0, nl, n0, nl,
+                                 n0, nl, n0);
+                        reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                                     "`ref` is not Aether syntax.", hint);
+                        p->hadError = true;
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    /* OCaml's `let counts = Hashtbl.create 16`, the next line of the same
+     * walk: a map is `{}`, and the table's calls are named in Aether's words.
+     * The types are the program's to choose; `Map[Text, Int]` is a guess
+     * the hint says it is. */
+    if (p->prevStart && p->prevLength == 6 && strncmp(p->prevStart, "create", 6) == 0) {
+        const char *ls = aetherSourceLine(aetherGetLastSource(), p->current.line);
+        const char *q = ls;
+        while (q && (*q == ' ' || *q == '\t')) q++;
+        if (q && strncmp(q, "let ", 4) == 0) {
+            q += 4;
+            while (*q == ' ') q++;
+            const char *n0 = q;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            int nl = (int)(q - n0);
+            while (*q == ' ') q++;
+            if (nl > 0 && nl < 40 && *q == '=' && q[1] != '=') {
+                q++;
+                while (*q == ' ') q++;
+                if (strncmp(q, "Hashtbl.create", 14) == 0) {
+                    char hint[520];
+                    snprintf(hint, sizeof(hint),
+                             "a map is `{}`: line %d is `let %.*s: Map[Text, Int] = {};`, with the key and value "
+                             "types the program puts in it; `Hashtbl.replace %.*s k v` is `%.*s[k] = v;`, "
+                             "`Hashtbl.find_opt %.*s k` with a default is `get(%.*s, k, 0)`, and "
+                             "`Hashtbl.fold` is `loop k in keys(%.*s) { ... }`.",
+                             p->current.line, nl, n0, nl, n0, nl, n0, nl, n0, nl, n0, nl, n0);
+                    reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                                 "`Hashtbl.create` is not Aether syntax.", hint);
+                    p->hadError = true;
+                    return true;
+                }
+            }
+        }
+    }
+    /* OCaml's function head, `let is_time t =` or `let rec max_by cmp xs best =`,
+     * the walk's next line: "missing operator or `=` between `is_time` and `t`?".
+     * Told as an `fn` line; OCaml writes no types, so `T` and `R` stand for
+     * them and the hint says so. */
+    if (p->prevStart && p->current.type == REA_TOKEN_IDENTIFIER) {
+        const char *ls = aetherSourceLine(aetherGetLastSource(), p->current.line);
+        const char *q = ls;
+        while (q && (*q == ' ' || *q == '\t')) q++;
+        if (q && strncmp(q, "let ", 4) == 0) {
+            q += 4;
+            while (*q == ' ') q++;
+            bool rec = strncmp(q, "rec ", 4) == 0;
+            if (rec) q += 4;
+            while (*q == ' ') q++;
+            const char *n0 = q;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            int nl = (int)(q - n0);
+            const char *args[8];
+            int al[8], na = 0;
+            /* the error falls after the name, or with `let rec`, between
+             * `rec` and the name */
+            bool ok = nl > 0 && nl < 40 &&
+                      ((nl == p->prevLength && strncmp(n0, p->prevStart, (size_t)nl) == 0) ||
+                       (rec && p->prevLength == 3 && strncmp(p->prevStart, "rec", 3) == 0 &&
+                        p->current.length == nl && strncmp(p->current.start, n0, (size_t)nl) == 0));
+            while (ok) {
+                while (*q == ' ') q++;
+                if (*q == '=') break;
+                const char *a0 = q;
+                while (isalnum((unsigned char)*q) || *q == '_') q++;
+                if (q == a0 || na == 8 || q - a0 >= 32) ok = false;
+                else { args[na] = a0; al[na++] = (int)(q - a0); }
+            }
+            if (ok && na > 0 && *q == '=' && q[1] != '=') {
+                char sig[300];
+                size_t k = (size_t)snprintf(sig, sizeof(sig), "fn %.*s(", nl, n0);
+                for (int i = 0; i < na && k < sizeof(sig); i++)
+                    k += (size_t)snprintf(sig + k, sizeof(sig) - k, "%s%.*s: T", i ? ", " : "", al[i], args[i]);
+                if (k < sizeof(sig)) snprintf(sig + k, sizeof(sig) - k, ") -> R {");
+                char hint[500];
+                snprintf(hint, sizeof(hint),
+                         "a function is `fn`, with typed parameters and its body in braces: line %d is `%s`, with "
+                         "each `T` the type of that parameter and `R` the type it gives back; the body gives its "
+                         "value with `ret`, and a `}` closes it.",
+                         p->current.line, sig);
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                                             "a function is not a `let` in Aether.", hint);
+                p->hadError = true;
+                return true;
+            }
+        }
     }
     /* A closer after a whole expression closes nothing: `best = P { n: 1 });`
      * after `Some(` was taken off, "missing operator or `=` between `}` and

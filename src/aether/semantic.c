@@ -3,6 +3,7 @@
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/ocaml_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -5458,6 +5459,7 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);
             if (!lua) lua = aetherElixirLineHint(line);
+            if (!lua) lua = aetherOcamlLineHint(line);
             if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
         /* A print on a line of its own inside a function: that line in an

@@ -11,6 +11,7 @@
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/ocaml_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -2831,6 +2832,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (!scala) scala = aetherScalaLineHint(line);
     if (!scala) scala = aetherJuliaLineHint(line);
     if (!scala) scala = aetherElixirLineHint(line);
+    if (!scala) scala = aetherOcamlLineHint(line);
     if (scala)
         aetherDiagf("hint: %s\n", scala);
     else

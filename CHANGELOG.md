@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-15
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **OCaml programs** are told line by line, as Perl's, Dart's, R's, Haskell's, C's, Python's, Lua's, Scala's,
+  Julia's and Elixir's are. A model tester's round 1049 had mended `let counts = Hashtbl.create 16` into
+  `Hashtbl.create; 16;` after the generic "missing operator ... or a `;`" hint, and round 1050 stopped there on
+  "this expression has no effect". A program with three OCaml marks or more (or one `Printf.printf "fmt" a b`) now
+  gets its line in Aether's words: `let () =` as `fn main() -> Void {`, `let [rec] f a b =` as an `fn` head with a
+  note when a parameter is a function the body calls, `ref`, `incr`, `:=` and `!r`, `Hashtbl.create`,
+  `replace`, `find_opt` with a default, and `fold` into a `Pair` record type, `match` on a split or a list as an
+  `if` chain on its length, `int_of_string_opt` pairs as `try_parse_int`, `List.iter (fun x -> ...)` as `loop`,
+  `List.sort` over pairs as `sorted_by_desc(sorted_by(...))`, a `(fun ...)` argument dropped from a call, and
+  `Printf.printf` as `fx { printf(...); }`; the first hint also lists the program's other OCaml forms once.
+  Walked from round 1050's program, with its two-function comparison mended by hand, every line is told and the
+  program compiles and runs.
+- **`let rec f a b =`**, OCaml's recursive function head, was "missing operator or `=` between `rec` and `f`?";
+  it is now "a function is not a `let` in Aether", told as the `fn` line, as `let f a b =` already was.
+
 ## 2026-12-08-14
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
