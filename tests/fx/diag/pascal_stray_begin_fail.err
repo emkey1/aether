@@ -1,1 +1,1 @@
-in Aether, line 8 goes: line 7's `{` opens the block, as this `begin` did.
+in Aether, line 8 goes, with nothing in its place: line 7's `{` opens the block already, as this `begin` did.

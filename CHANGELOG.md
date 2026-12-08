@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-24
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A `begin` told to go and put back as `{`.** Told "line 8 goes: line 7's `{` opens the block, as this `begin`
+  did.", the model wrote `{` in its place (round 1084). That parses as a second block, and the error moved on to
+  line 9, with the extra brace left to break the function's end later. A lone `{` right below a line that ends in
+  `{` is now told to go, ahead of the later error it does not cause: "in Aether, line 8 goes, with nothing in its
+  place: line 7's `{` opens the block already, and a second `{` would need a second `}`." The hints for a stray
+  `begin` or `end` say "with nothing in its place" too.
+
 ## 2026-12-08-23
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

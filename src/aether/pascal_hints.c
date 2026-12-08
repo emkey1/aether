@@ -1094,6 +1094,18 @@ static bool scanProgram(PProg *pg) {
             continue;
         }
         /* a body */
+        /* a lone `{` below a line that opens its block already: a `begin`
+         * told to go and put back as `{` (round 1084) */
+        if (k == K_AE && b - a == 1 && *a == '{' && pg->nu > 0) {
+            PUnit *pu = &pg->u[pg->nu - 1];
+            const char *pa, *pb;
+            if ((pu->kind == U_AE || pu->kind == U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
+                pb[-1] == '{') {
+                addUnit(pg, l, l, U_STRAY, scope);
+                l++;
+                continue;
+            }
+        }
         if (k == K_AE) {
             int opens, closes;
             braceCount(a, b, &opens, &closes);
@@ -2714,6 +2726,15 @@ static const char *pasHint(int line) {
     for (int i = 0; i < pg->nu; i++)
         if (pg->u[i].from <= line && line <= pg->u[i].to) ui = i;
     if (ui < 0) goto done;
+    /* a `{` put back for a `begin` told to go parses, and the error comes
+     * later: that line is told first */
+    for (int i = 0; i < ui; i++) {
+        const char *sa, *sb;
+        if (pg->u[i].kind == U_STRAY && lineCode(pg->u[i].from, &sa, &sb) && sb - sa == 1 && *sa == '{') {
+            ui = i;
+            break;
+        }
+    }
     /* a statement that ends without its `;`: the error shows on the next line */
     if (!unitIsPascal(&pg->u[ui])) {
         if (ui > 0 && unitIsPascal(&pg->u[ui - 1]) && pg->u[ui - 1].to >= line - 1 && pg->u[ui].from == line)
@@ -2779,11 +2800,16 @@ static const char *pasHint(int line) {
     PBuf o;
     binit(&o, g_pasHint, sizeof(g_pasHint));
     if (!told[0] && u->kind == U_STRAY && kindAt(u->from) == K_BEGIN && ui > 0) {
-        bfmt(&o, "in Aether, line %d goes: line %d's `{` opens the block, as this `begin` did.", u->from,
-             pg->u[ui - 1].to);
+        bfmt(&o, "in Aether, line %d goes, with nothing in its place: line %d's `{` opens the block already, as "
+                 "this `begin` did.",
+             u->from, pg->u[ui - 1].to);
+    } else if (!told[0] && u->kind == U_STRAY && kindAt(u->from) == K_AE && ui > 0) {
+        bfmt(&o, "in Aether, line %d goes, with nothing in its place: line %d's `{` opens the block already, and "
+                 "a second `{` would need a second `}`.",
+             u->from, pg->u[ui - 1].to);
     } else if (!told[0] && u->kind == U_STRAY) {
-        bfmt(&o, "in Aether, line %d goes: the record above it is Aether's `type` now, which its `}` closes, so "
-                 "this `end` has nothing to close.",
+        bfmt(&o, "in Aether, line %d goes, with nothing in its place: the record above it is Aether's `type` "
+                 "now, which its own `}` closes, so this `end` has nothing to close.",
              u->from);
     } else if (!told[0]) {
         if (u->kind != U_VAR) goto done;
