@@ -1,1 +1,1 @@
-`let r: Real = ...;`
+`let r: Real = abs(-2.5);`

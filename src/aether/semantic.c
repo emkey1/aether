@@ -6928,6 +6928,73 @@ typedef struct {
     int line;
 } FnDeclSeen;
 
+/* The lines of the declaration whose `fn` header is on `line`: its `@`
+ * annotations above it, through the line of the `}` that closes its body. */
+static bool fnDeclSpan(const char *src, int line, int *from, int *to) {
+    const char *ls = src;
+    for (int l = 1; ls && l < line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    *from = line;
+    /* annotations: walk back over `@pure` lines */
+    for (int l = line - 1; l >= 1; l--) {
+        const char *a = src;
+        for (int k = 1; a && k < l; k++) {
+            a = strchr(a, '\n');
+            if (a) a++;
+        }
+        if (!a) break;
+        while (*a == ' ' || *a == '\t') a++;
+        if (*a != '@') break;
+        *from = l;
+    }
+    int depth = 0, cur = line;
+    bool opened = false;
+    for (const char *c = ls; *c; c++) {
+        if (*c == '\n') {
+            cur++;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (*c != '"') return false;
+            continue;
+        }
+        if (*c == '{') {
+            depth++;
+            opened = true;
+        } else if (*c == '}' && opened && --depth == 0) {
+            *to = cur;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The header line as written, from `fn` to its `{`. */
+static bool fnHeaderText(const char *src, int line, char *out, size_t n) {
+    const char *ls = src;
+    for (int l = 1; ls && l < line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *e = ls;
+    while (*e && *e != '\n' && *e != '{') e++;
+    while (e > ls && e[-1] == ' ') e--;
+    if (e == ls || (size_t)(e - ls) >= n) return false;
+    snprintf(out, n, "%.*s", (int)(e - ls), ls);
+    return true;
+}
+
 static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) {
     if (!n) return;
     if ((n->type == AST_FUNCTION_DECL || n->type == AST_PROCEDURE_DECL) && n->token &&
@@ -6955,7 +7022,35 @@ static void dupFnCollect(const AST *n, FnDeclSeen **seen, int *count, int *cap) 
                              "not differ only by case, and every call would reach only one.",
                              kind, shown, first, (*seen)[i].line);
                 }
-                reportNameCollision(line, detail, "rename one of them.");
+                /* A reply that holds the program twice, or a function written
+                 * again further down (the benchmark's archived first attempts,
+                 * walked on 2026-12-08: twelve walks stopped on "rename one of
+                 * them", most of them a second `fn main`). */
+                char hint[400];
+                snprintf(hint, sizeof(hint), "rename one of them.");
+                const char *src = aetherGetLastSource();
+                int f0, f1, s0, s1;
+                char h0[200], h1[200];
+                if (strcmp((*seen)[i].name, name) == 0 && !dot && strncmp(name, "__aether_", 9) != 0 && src && fnDeclSpan(src, (*seen)[i].line, &f0, &f1) &&
+                    fnDeclSpan(src, line, &s0, &s1) && f1 < s0 && fnHeaderText(src, (*seen)[i].line, h0, sizeof(h0)) &&
+                    fnHeaderText(src, line, h1, sizeof(h1))) {
+                    if (strcmp(shown, "main") == 0)
+                        snprintf(hint, sizeof(hint),
+                                 "the source holds more than one try at the program: keep one. Delete lines %d to %d, "
+                                 "the earlier `fn main`, and keep the later one, lines %d to %d.",
+                                 f0, f1, s0, s1);
+                    else if (strcmp(h0, h1) == 0)
+                        snprintf(hint, sizeof(hint),
+                                 "it is the same function written again: delete lines %d to %d, the earlier one, and "
+                                 "keep the later one, lines %d to %d.",
+                                 f0, f1, s0, s1);
+                    else
+                        snprintf(hint, sizeof(hint),
+                                 "rename one of them, or, if the later one (lines %d to %d) replaces the earlier, "
+                                 "delete lines %d to %d.",
+                                 s0, s1, f0, f1);
+                }
+                reportNameCollision(line, detail, hint);
                 break;
             }
             if (*count == *cap) {

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let n: Int = 3;
+    let sq: Int[] = [x * x for x in range(1, 6) if x % 2 == 1];
+    fx { println(length(sq), " ", n); }
+}

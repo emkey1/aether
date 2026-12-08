@@ -1,0 +1,13 @@
+@pure
+fn twice(x: Int) -> Int {
+    ret x * 2;
+}
+
+@pure
+fn twice(x: Int) -> Int {
+    ret x + x;
+}
+
+fn main() -> Void {
+    fx { println(twice(4)); }
+}

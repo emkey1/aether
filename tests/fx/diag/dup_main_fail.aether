@@ -1,0 +1,7 @@
+fn main() -> Void {
+    fx { println("first try"); }
+}
+
+fn main() -> Void {
+    fx { println("second try"); }
+}

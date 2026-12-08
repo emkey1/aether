@@ -1,3 +1,3 @@
 [TYPE-001]
-`let k: Text = ...;`
+`let k: Text = x[0];`
 !Real

@@ -1,0 +1,16 @@
+  let sales: Text[] = ["north,apple,3,1.25", "south,pear,2,0.90", "north,pear,1,0.90", "east,apple,5,1.25", "west,bread,x,2.00", "north,apple,2,1.25", "south,bread,4,2.00", "east,pear,3,0.90", "west,apple,1,1.25", "badline", "north,bread,2,2.00", "east,bread,3,abc", "south,apple,7,1.25", "", "west,pear,6,0.90"];
+      parsed = [ r, p, q, pr
+               | s <- sales
+               , let [r, p, qs, ps] = split(s, ",")
+               , Just q <- [readMaybe qs :: Maybe Int]
+               , Just pr <- [readMaybe ps :: Maybe Double] ]
+      skipped = length sales - length parsed
+      totals = Map.fromListWith (+) [ (r, fromIntegral q * pr) | (r, _, q, pr) <- parsed ]
+      counts = Map.fromListWith (+) [ (r, 1 :: Int) | (r, _, _, _) <- parsed ]
+      units = Map.fromListWith (+) [ (p, q) | (_, p, q, _) <- parsed ]
+  mapM_ (\(r, t) -> printf "%s: %.2f from %d sales\n" r t (counts Map.! r)) (Map.toList totals)
+  let (best, bestTotal) = maximumBy (comparing snd) (Map.toList totals)
+  putStrLn $ "top region: " ++ best ++ " " ++ printf "%.2f" bestTotal
+  let (topProduct, topUnits) = maximumBy (comparing snd) (Map.toList units)
+  putStrLn $ "most units: " ++ topProduct ++ " " ++ show topUnits
+  putStrLn $ "skipped " ++ show skipped

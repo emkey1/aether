@@ -1,2 +1,2 @@
-`let xs: Real[] = [...];`
+`let xs: Real[] = [1, 2.5];`
 !: Int =

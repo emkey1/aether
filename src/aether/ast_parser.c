@@ -6001,6 +6001,127 @@ static bool aetherConstValueText(AetherParser *p, int line, const char *name, ch
  * `Map`): the hint in the program's own name and type. It said "a top-level
  * `let`: `let TAGS: ...`" inside a function too (a model tester's TypeScript
  * series, walked ahead of round 692). */
+/* Python's `let dp: Int[][] = [[0; m + 1] for i in 0..n + 1];` in Aether's
+ * words: `let dp: Int[][] = []; loop i in 0..n + 1 { dp = dp + [[0; m + 1]]; }`.
+ * The hint gave `ys = ys + [x];`, and a model that took it as written met
+ * `ys` not in scope and then `let ys: Int = ...;` (the benchmark's archived
+ * first attempts, walked 2026-12-08). One `for` (and an `if`) on one line. */
+static bool aetherComprehensionHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    const char *ls = src ? aetherSourceLine(src, line) : NULL;
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    if (le - ls > 400 || le <= ls || le[-1] != ';') return false;
+    /* `let NAME: TYPE = [` or `NAME = [` */
+    const char *c = ls;
+    bool let = !strncmp(c, "let ", 4);
+    if (let) c += 4;
+    while (*c == ' ') c++;
+    const char *n0 = c;
+    while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    const char *n1 = c;
+    if (n1 == n0 || n1 - n0 > 40) return false;
+    while (*c == ' ') c++;
+    const char *t0 = NULL, *t1 = NULL;
+    if (*c == ':') {
+        c++;
+        while (*c == ' ') c++;
+        t0 = c;
+        while (c < le && *c != '=') c++;
+        t1 = c;
+        while (t1 > t0 && t1[-1] == ' ') t1--;
+        if (t1 == t0 || t1 - t0 > 40) return false;
+    } else if (let) {
+        return false;
+    }
+    if (c >= le || *c != '=' || c[1] == '=') return false;
+    c++;
+    while (*c == ' ') c++;
+    if (*c != '[') return false;
+    const char *open = c, *close = NULL, *forAt = NULL;
+    int depth = 0, fors = 0;
+    for (const char *q = open; q < le; q++) {
+        if (*q == '"') {
+            for (q++; q < le && *q != '"'; q++)
+                if (*q == '\\' && q + 1 < le) q++;
+            continue;
+        }
+        if (*q == '[' || *q == '(' || *q == '{') depth++;
+        else if (*q == ']' || *q == ')' || *q == '}') {
+            if (--depth == 0) { close = q; break; }
+        } else if (!strncmp(q, " for ", 5)) {
+            fors++;
+            if (depth == 1) forAt = q;
+        }
+    }
+    if (!close || !forAt || fors != 1) return false;
+    const char *after = close + 1;
+    while (after < le && *after == ' ') after++;
+    if (after != le - 1) return false;
+    /* the element, the name, what it runs over and the test */
+    const char *e0 = open + 1, *e1 = forAt;
+    while (e0 < e1 && *e0 == ' ') e0++;
+    while (e1 > e0 && e1[-1] == ' ') e1--;
+    const char *v0 = forAt + 5;
+    while (*v0 == ' ') v0++;
+    const char *v1 = v0;
+    while (v1 < close && (isalnum((unsigned char)*v1) || *v1 == '_')) v1++;
+    if (v1 == v0 || strncmp(v1, " in ", 4) != 0 || e1 == e0) return false;
+    const char *i0 = v1 + 4, *i1 = close, *c0 = NULL, *c1 = NULL;
+    while (*i0 == ' ') i0++;
+    for (const char *q = i0; q + 4 < close; q++)
+        if (!strncmp(q, " if ", 4)) {
+            i1 = q;
+            c0 = q + 4;
+            c1 = close;
+            while (c1 > c0 && c1[-1] == ' ') c1--;
+            break;
+        }
+    while (i1 > i0 && i1[-1] == ' ') i1--;
+    if (i1 == i0) return false;
+    /* Python's `range(n)` and `range(a, b)` */
+    char iter[200];
+    if (!strncmp(i0, "range(", 6) && i1[-1] == ')') {
+        const char *a0 = i0 + 6, *a1 = i1 - 1, *comma = NULL;
+        int d = 0;
+        for (const char *q = a0; q < a1; q++) {
+            if (*q == '(' || *q == '[') d++;
+            else if (*q == ')' || *q == ']') d--;
+            else if (*q == ',' && !d) { if (comma) return false; comma = q; }
+        }
+        if (comma) {
+            const char *b0 = comma + 1;
+            while (*b0 == ' ') b0++;
+            snprintf(iter, sizeof(iter), "%.*s..%.*s", (int)(comma - a0), a0, (int)(a1 - b0), b0);
+        } else {
+            snprintf(iter, sizeof(iter), "0..%.*s", (int)(a1 - a0), a0);
+        }
+    } else {
+        snprintf(iter, sizeof(iter), "%.*s", (int)(i1 - i0), i0);
+    }
+    int nl = (int)(n1 - n0);
+    char add[300];
+    snprintf(add, sizeof(add), "%.*s = %.*s + [%.*s];", nl, n0, nl, n0, (int)(e1 - e0), e0);
+    char body[400];
+    if (c0)
+        snprintf(body, sizeof(body), "if %.*s { %s }", (int)(c1 - c0), c0, add);
+    else
+        snprintf(body, sizeof(body), "%s", add);
+    char head[120];
+    if (let)
+        snprintf(head, sizeof(head), "let %.*s: %.*s = [];", nl, n0, (int)(t1 - t0), t0);
+    else
+        snprintf(head, sizeof(head), "%.*s = [];", nl, n0);
+    int w = snprintf(out, n, "Aether has no `[... for x in xs]`: start with an empty list and add to it in a loop, "
+                             "`%s loop %.*s in %s { %s }`.", head, (int)(v1 - v0), v0, iter, body);
+    return w > 0 && (size_t)w < n;
+}
+
+static bool aetherFillTemplateValue(int line, const char *head, const char *vn, char *hint, size_t n);
+
 static const char *aetherConstCollectionHint(AetherParser *p, const char *name, const char *typeName, int line) {
     static PSCAL_THREAD_LOCAL char hint[440];
     const char *et = typeName ? aetherForeignTypeWord(typeName, (int)strlen(typeName)) : NULL;
@@ -6014,8 +6135,16 @@ static const char *aetherConstCollectionHint(AetherParser *p, const char *name, 
         snprintf(hint, sizeof(hint), "declare it with %s: `let %s: Map[...] = {...};`, the type and the pairs as "
                  "written.", where, name);
     else
+    {
         snprintf(hint, sizeof(hint), "declare it with %s: `let %s: %s[] = [...];`, the values as written.", where,
                  name, et);
+        /* the values themselves, when the line holds them */
+        char *tail = strstr(hint, ", the values as written.");
+        if (tail && aetherFillTemplateValue(line, "const", name, hint, sizeof(hint))) {
+            tail = strstr(hint, ", the values as written.");
+            if (tail) memcpy(tail, ".", 2);
+        }
+    }
     /* the function's later runtime `const`s, as the scalar hint names them
      * (a walk ahead of a model tester's round 702: `const lines: string[]`
      * came first in `main`) */
@@ -6955,9 +7084,12 @@ static AST *parsePrimary(AetherParser *p) {
                 }
             }
             if (p->current.type == REA_TOKEN_IF) hint = AETHER_IF_VALUE_HINT;
+            char compHint[700];
             if (p->current.type == REA_TOKEN_FOR || isAetherKeyword(&p->current, "for"))
-                hint = "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
-                       "loop, `ys = ys + [x];`.";
+                hint = aetherComprehensionHint(p->current.line, compHint, sizeof(compHint))
+                           ? compHint
+                           : "Aether has no `[... for x in xs]`: start with an empty list and add to it in a "
+                             "loop, `ys = ys + [x];`.";
             char rowHint[300];
             if (aetherVectorRowHint(openAt, rowHint, sizeof(rowHint))) hint = rowHint;
             if (!p->hadError)
@@ -9032,6 +9164,68 @@ static void aetherInferHint(AetherParser *p, AST *init, const char *vn, char *hi
              "Bool, Int[]).", vn);
 }
 
+/* A hint's template line, `let vn: T = ...;` or `let vn: T[] = [...];`, with
+ * the value written on the source line in place of the `...`: `let start =
+ * self.pos;` was told `let start: Int = ...;`, and a model that took it as
+ * written lost the value (the benchmark's archived first attempts, walked on
+ * 2026-12-08: 17 walks ended on a `...` copied from a hint). `head` is what
+ * starts the line, `let` or `const`; the value is taken only from a line that
+ * holds the whole declaration. */
+static bool aetherFillTemplateValue(int line, const char *head, const char *vn, char *hint, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !vn || !*vn || line <= 0) return false;
+    const char *ls = aetherSourceLine(src, line);
+    if (!ls) return false;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    size_t hl = strlen(head), vl = strlen(vn);
+    if (le - ls < (long)(hl + vl + 4) || strncmp(ls, head, hl) != 0 || ls[hl] != ' ' || le[-1] != ';') return false;
+    const char *c = ls + hl;
+    while (*c == ' ') c++;
+    if (!strncmp(c, "mut ", 4)) c += 4;
+    while (*c == ' ') c++;
+    if (strncmp(c, vn, vl) != 0 || isalnum((unsigned char)c[vl]) || c[vl] == '_') return false;
+    /* the `=` of the declaration, outside any text */
+    const char *eq = NULL;
+    for (const char *q = c + vl; q < le; q++) {
+        if (*q == '"') {
+            for (q++; q < le && *q != '"'; q++)
+                if (*q == '\\' && q + 1 < le) q++;
+            continue;
+        }
+        if (*q == '=' && q[1] != '=' && q[-1] != '=' && q[-1] != '!' && q[-1] != '<' && q[-1] != '>') {
+            eq = q;
+            break;
+        }
+    }
+    if (!eq) return false;
+    const char *v0 = eq + 1, *v1 = le - 1;
+    while (v0 < v1 && *v0 == ' ') v0++;
+    while (v1 > v0 && v1[-1] == ' ') v1--;
+    if (v1 <= v0 || v1 - v0 > 240) return false;
+    /* the template in the hint */
+    char pre[80];
+    snprintf(pre, sizeof(pre), "`let %s: ", vn);
+    char *t = strstr(hint, pre);
+    if (!t) return false;
+    char *close = strchr(t + 1, '`');
+    if (!close) return false;
+    char *dots = NULL;
+    size_t dl = 0;
+    for (char *q = t; q + 3 <= close; q++) {
+        if (!strncmp(q, "= [...];`", 9) && q + 8 == close) { dots = q + 2; dl = 5; break; }
+        if (!strncmp(q, "= ...;`", 7) && q + 6 == close) { dots = q + 2; dl = 3; break; }
+    }
+    if (!dots) return false;
+    size_t hlen = strlen(hint), add = (size_t)(v1 - v0);
+    if (hlen - dl + add + 1 > n) return false;
+    memmove(dots + add, dots + dl, hlen - (size_t)(dots - hint) - dl + 1);
+    memcpy(dots, v0, add);
+    return true;
+}
+
 static bool aetherReportKotlinBuilder(AetherParser *p, const char *vn, const char *eqAt, int line);
 
 static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
@@ -9723,6 +9917,10 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             snprintf(detail, sizeof(detail),
                      "cannot infer the type of '%s' from its initializer.", vn);
             aetherInferHint(p, init, vn, hint, sizeof(hint));
+            if (!strncmp(hint, "add an explicit type: `let ", 27) || !strncmp(hint, "write the array type: `let ", 27) ||
+                !strncmp(hint, "a Text's character is a one-character Text: `let ", 49) ||
+                !strncmp(hint, "an array holds one element type: `let ", 38))
+                aetherFillTemplateValue(kwLine, "let", vn, hint, sizeof(hint));
             /* `let lo = min(temps[k]);`, one argument, a list: `min` takes
              * two numbers (a model tester's round 644) */
             if (init->type == AST_PROCEDURE_CALL && init->child_count == 1 && init->token && init->token->value &&

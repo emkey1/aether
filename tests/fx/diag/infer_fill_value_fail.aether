@@ -1,0 +1,6 @@
+type P { pos: Int; }
+fn main() -> Void {
+    let p: P = new P { pos: 3 };
+    let start = p.pos;
+    fx { println(start); }
+}

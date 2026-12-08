@@ -1,0 +1,2 @@
+:3: [SYN-001]
+`let sq: Int[] = []; loop x in 1..6 { if x % 2 == 1 { sq = sq + [x * x]; } }`.

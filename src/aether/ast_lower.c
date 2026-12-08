@@ -11,6 +11,7 @@
 #include "aether/ast_internal.h"
 #include "core/globals.h"
 #include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
+#include "aether/hint_lines.h"  /* hintLineAt */
 
 static void buildArrayAppendSteps(const AST *target, AST *item, int line,
                                   AST **outSetlenStmt, AST **outIdxAssign);
@@ -3096,13 +3097,47 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                 /* An array literal is never inferred (the inference policy),
                  * here as in `let xs = [1, 2];`: name the binding to write. */
                 char *elem = aetherArrayLiteralElementHint(p, coll);
-                char hint[200];
+                char hint[520];
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the array literal in `loop %s in [...]`.",
                          name);
-                snprintf(hint, sizeof(hint),
-                         "bind it to a typed `let` first: `let items: %s[] = [...];`, then "
-                         "write `loop %s in items { ... }`.", elem ? elem : "Int", name);
+                /* the literal as written, when the line holds it whole: a
+                 * model that took `[...]` as written lost the values (the
+                 * benchmark's archived first attempts, walked 2026-12-08) */
+                const char *src = aetherGetLastSource();
+                const char *ls = src ? hintLineAt(src, line) : NULL;
+                const char *lit0 = NULL, *lit1 = NULL;
+                if (ls) {
+                    const char *le = strchr(ls, '\n');
+                    if (!le) le = ls + strlen(ls);
+                    const char *in = NULL;
+                    for (const char *c = ls; c + 4 < le && !in; c++)
+                        if (!strncmp(c, " in [", 5)) in = c + 4;
+                    int depth = 0;
+                    for (const char *c = in; c && c < le; c++) {
+                        if (*c == '"') {
+                            for (c++; c < le && *c != '"'; c++)
+                                if (*c == '\\' && c + 1 < le) c++;
+                            continue;
+                        }
+                        if (*c == '[') depth++;
+                        else if (*c == ']' && --depth == 0) {
+                            lit0 = in;
+                            lit1 = c + 1;
+                            break;
+                        }
+                    }
+                    if (lit0 && lit1 - lit0 > 240) lit0 = NULL;
+                }
+                if (lit0)
+                    snprintf(hint, sizeof(hint),
+                             "bind it to a typed `let` first: `let items: %s[] = %.*s;`, then "
+                             "write `loop %s in items { ... }`.", elem ? elem : "Int", (int)(lit1 - lit0), lit0,
+                             name);
+                else
+                    snprintf(hint, sizeof(hint),
+                             "bind it to a typed `let` first: `let items: %s[] = [...];`, then "
+                             "write `loop %s in items { ... }`.", elem ? elem : "Int", name);
                 free(elem);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration", detail,
                                      hint);

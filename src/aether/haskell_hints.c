@@ -705,6 +705,28 @@ static int pBracket(void) {
         if (x < 0) return -1;
         addKid(l, x);
     }
+    /* `[r, p, q, pr | s <- sales, ...]`: a tuple's parentheses left out of a
+     * comprehension's head (the model tester's round 940, after a hint that
+     * said a list is written with `[ ]`) */
+    if (atOp("|") && l >= 0 && g_nd[l].nk >= 2) {
+        g_pos++;
+        int tu = mk(N_TUPLE, a, a + 1), c = mk(N_COMP, a, a + 1);
+        if (tu < 0 || c < 0) return -1;
+        /* the list's kids, chained already, become the tuple's */
+        g_nd[tu].kid = g_nd[l].kid;
+        g_nd[tu].nk = g_nd[l].nk;
+        addKid(c, tu);
+        for (;;) {
+            int q = pQual();
+            if (q < 0) return -1;
+            addKid(c, q);
+            if (g_tk[g_pos].t != T_COMMA) break;
+            g_pos++;
+        }
+        if (g_tk[g_pos].t != T_RB) return -1;
+        g_pos++;
+        return c;
+    }
     if (g_tk[g_pos].t != T_RB) return -1;
     g_pos++;
     return l;
@@ -1159,6 +1181,12 @@ static bool emitApp(int n, HBuf *o, char *ty, size_t tn, int *prec) {
         if (na == 2 && (g_nd[parts[1]].k == N_CHR || g_nd[parts[1]].k == N_STR)) {
             sep = parts[1];
             s = parts[2];
+        } else if (na == 1 && g_nd[parts[1]].k == N_TUPLE && g_nd[parts[1]].nk == 2 &&
+                   (g_nd[kid(parts[1], 1)].k == N_STR || g_nd[kid(parts[1], 1)].k == N_CHR)) {
+            /* Aether's own `split(s, ",")` in a Haskell line: the hint's words
+             * taken into the comprehension (the model tester's round 939) */
+            s = kid(parts[1], 0);
+            sep = kid(parts[1], 1);
         } else if (na == 1) {
             s = parts[1];
         }

@@ -15,6 +15,40 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-3
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a third batch, over the same walk: hints that gave a template where the line itself
+was known, and replies that hold more than one try.
+
+- **The value in the line.** `let start = self.pos;` was told `let start: Int = ...;`, `const ROMAN: Int[] = [1000,
+  900, 500];` `let ROMAN: Int[] = [...];` "the values as written", and `loop p in [0, 25, 50] {` `let items: Int[] =
+  [...];`; a model that took the line as written lost the value, and 17 walks ended on a `...` copied from a hint.
+  Each is now told the line with the value it had: `let start: Int = self.pos;`, `let ROMAN: Int[] = [1000, 900,
+  500];`, `let items: Int[] = [0, 25, 50];` (`infer_fill_value_fail`, `const_array_fill_fail`,
+  `loop_literal_fill_fail`, and seven fixtures whose hints now carry their values).
+- **A list comprehension.** `let dp: Int[][] = [[0; m + 1] for i in 0..n + 1];` was told "start with an empty list
+  and add to it in a loop, `ys = ys + [x];`", and a walk that took `ys` as written met `ys` not in scope. It is now
+  told its own loop, `let dp: Int[][] = []; loop i in 0..n + 1 { dp = dp + [[0; m + 1]]; }`, with Python's
+  `range(a, b)` as `a..b` and an `if` as a test in the loop (`comprehension_loop_fail`).
+- **A function written twice.** Twelve walks stopped on "function 'main' is declared twice ...: rename one of
+  them", most of them replies that hold the program more than once. A second `fn main` is now told that the source
+  holds more than one try, with the lines of the earlier one to delete; the same function written again is told the
+  same (`dup_main_fail`, `dup_fn_same_fail`).
+
+Following each hint as written, 202 of the 542 walked programs now compile, against 163 on `2026-12-08-2`.
+
+- **Haskell, two mended lines.** The model tester's round 939 took the earlier hint's `split(s, ",")` into the
+  comprehension (`let [r, p, qs, ps] = split(s, ",")`), and the Haskell reader, not knowing Aether's call there,
+  gave no hint; round 940 then dropped the tuple's parentheses (`[r, p, q, pr | ...]`). Both are now read as meant
+  and told the comprehension's record and loop (`hs_split_call_fail`, `hs_comp_bare_tuple_fail`).
+
+The diagnostic census (`tests/diag_census/2026-12-08-3`) moves no rate; one of its 1,853 sources, a `_fail` fixture
+whose `let` had no type, is told its line with the value.
+
+Re-grading 44,217 archived attempts: every attempt grades as it did on `2026-12-08-2`.
+
 ## 2026-12-08-2
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

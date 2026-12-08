@@ -1,0 +1,2 @@
+:2: [SYN-001]
+this is Haskell: in Aether lines 2 to 6 are `type Parsed { r: Text; p: Text; q: Int; pr: Real; } let parsed: Parsed[] = []; loop s in sales { let parts: Text[] = split(s, ",");

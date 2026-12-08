@@ -1,0 +1,2 @@
+:2: [TYPE-001]
+`let items: Int[] = [0, 25, 50];`, then write `loop p in items { ... }`.

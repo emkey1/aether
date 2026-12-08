@@ -1,0 +1,4 @@
+const ROMAN: Int[] = [1000, 900, 500];
+fn main() -> Void {
+    fx { println(ROMAN[0]); }
+}

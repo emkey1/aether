@@ -640,7 +640,7 @@ fn main() -> Void {
 
 ```text
 prog.aether:2: [TYPE-001] Aether declaration parser error: cannot infer the type of 'xs' from its initializer.
-hint: write the array type: `let xs: Int[] = [...];`.
+hint: write the array type: `let xs: Int[] = [1, 2, 3];`.
 help: see TYPE-001 in the Aether guide
 ```
 

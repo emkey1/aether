@@ -1,0 +1,2 @@
+:5: [NAME-001]
+Delete lines 1 to 3, the earlier `fn main`, and keep the later one, lines 5 to 7.

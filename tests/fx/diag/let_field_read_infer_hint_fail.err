@@ -1,3 +1,3 @@
 cannot infer the type of 'count' from its initializer.
-hint: add an explicit type: `let count: Int = ...;`.
+hint: add an explicit type: `let count: Int = b.n;`.
 !let count: Real

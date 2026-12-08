@@ -1,0 +1,5 @@
+fn main() -> Void {
+    loop p in [0, 25, 50] {
+        fx { println(p); }
+    }
+}
