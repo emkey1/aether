@@ -1017,9 +1017,18 @@ static int formItems(unsigned forms, const char **items) {
         { OF_IF, "`if c then a else b` is `if c { a } else { b }`" },
         { OF_OPS, "`<>` is `!=`, `=` comparing is `==`, `^` is `+`, and `mod` is `%`" },
     };
+    /* a `type Pair` declared already (a model tester's round 1059): the note
+     * names its fields rather than ask for another record */
+    static PSCAL_THREAD_LOCAL char pairsDeclared[240];
+    if (g_pairDeclared)
+        snprintf(pairsDeclared, sizeof(pairsDeclared),
+                 "a list holds no pairs, but the `Pair` record declared above does: `fst p` is `p.%s` and `snd p` "
+                 "is `p.%s`",
+                 g_pairK, g_pairV);
     int n = 0;
     for (size_t i = 0; i < sizeof(kItems) / sizeof(kItems[0]); i++)
-        if (forms & kItems[i].f) items[n++] = kItems[i].text;
+        if (forms & kItems[i].f)
+            items[n++] = (kItems[i].f == OF_PAIRS && g_pairDeclared) ? pairsDeclared : kItems[i].text;
     return n;
 }
 

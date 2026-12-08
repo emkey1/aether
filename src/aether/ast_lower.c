@@ -2249,8 +2249,16 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
             }
             if (csv[0]) aetherSplitPartsHint(calleeAt, csv, hint, sizeof(hint));
         }
+        if (nameCount == 0)
+            snprintf(hint, sizeof(hint), "%s",
+                     "a call whose value goes unused is a statement on its own, `f(x);`, and a program's entry "
+                     "is `fn main() -> Void { ... }`.");
+        /* `let () =`, OCaml's entry (a model tester's round 1059): no names,
+         * so no tuple; the hint tells what it is */
         reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple",
-                             "tuple destructuring target is not a known tuple-return function.", hint);
+                             nameCount == 0 ? "`let () =` binds no names, so it destructures nothing."
+                                            : "tuple destructuring target is not a known tuple-return function.",
+                             hint);
         p->hadError = true;
         for (size_t i = 0; i < nameCount; i++) free(names[i]);
         return NULL;

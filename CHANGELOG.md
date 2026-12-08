@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-18
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's round 1059, the OCaml program being mended along its hints.
+
+- **`let () =`** had TUP-001's headline for a call that is not a tuple function; it is now "`let () =` binds no
+  names, so it destructures nothing.", and outside an OCaml program the hint says that a call whose value goes
+  unused is a statement on its own and that a program's entry is `fn main() -> Void { ... }` (an OCaml program
+  keeps its own hint, the entry line and the `}` after the last).
+- **The note on an OCaml program's other lines** asked for `type Pair { k: Text; v: Int; }` wherever `fst`,
+  `snd` or a fold was left, even with a `Pair` declared; it now names the declared record's fields: "`fst p` is
+  `p.a` and `snd p` is `p.b`".
+
 ## 2026-12-08-17
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
