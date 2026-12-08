@@ -1,0 +1,12 @@
+// `@pure` as the first line of a body (two real failures of the benchmark,
+// 2026-12-08): the line to delete and the `fn` to put it above.
+fn collatz_steps(v: Int) -> Int {
+    @pure
+    if v <= 1 {
+        ret 0;
+    }
+    ret 1 + collatz_steps(v div 2);
+}
+fn main() -> Void {
+    fx { println(collatz_steps(8)); }
+}

@@ -6,5 +6,5 @@ PHP's `array(...)` is one of them.
 `has(m, k)`
 `loop k in sorted(keys(m)) { ... }`
 `sorted_by_desc(es, "n")`
-`let parts: Text[] = ...;`
+`let parts: Text[] = explode(" ", line);`
 `let topModule: Text = ...;`

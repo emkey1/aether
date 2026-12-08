@@ -1,2 +1,2 @@
-declare it first with `let`: `let m: Int = ...;`
+declare it first with `let`: `let m: Int = g;`
 !did you mean

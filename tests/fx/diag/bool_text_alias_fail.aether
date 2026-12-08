@@ -1,0 +1,6 @@
+// `string_bool(ok)`, a name for Bool-to-Text that Aether does not have (a
+// real failure of the benchmark, 2026-12-08).
+fn main() -> Void {
+    let ok: Bool = true;
+    fx { println("ok = " + string_bool(ok)); }
+}

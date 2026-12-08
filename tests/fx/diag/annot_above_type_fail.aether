@@ -1,0 +1,9 @@
+// `@pure` above a `type` (three real failures of the benchmark, 2026-12-08,
+// with no hint).
+@pure
+type EditOp {
+    kind: Text = "";
+}
+fn main() -> Void {
+    fx { println("x"); }
+}

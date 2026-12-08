@@ -1,0 +1,13 @@
+// `let i: Int = 0;` above `loop i in ...` (eleven real failures of the
+// benchmark, 2026-12-08): the loop gets a name of its own, header and body.
+fn main() -> Void {
+    let text: Text = "red-green";
+    let i: Int = 0;
+    let start: Int = 0;
+    loop i in 0..string_len(text) {
+        if text[i] == "-" {
+            start = i + 1;
+        }
+    }
+    fx { println(start, " ", i); }
+}

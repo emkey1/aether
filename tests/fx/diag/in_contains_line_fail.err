@@ -1,0 +1,2 @@
+:6: [SYN-001]
+hint: for a list or a Text, `if contains(regions, region) {`.

@@ -1,0 +1,2 @@
+:3: [SYN-001]
+hint: delete the line: the source holds only the program, and a note goes in a `//` comment.

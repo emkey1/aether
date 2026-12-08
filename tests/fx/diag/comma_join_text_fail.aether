@@ -1,0 +1,8 @@
+// `let msg: Text = "event ", i, ": ", e;`, print's commas in a value (a real
+// failure of the benchmark, 2026-12-08): the parts joined with `+`.
+fn main() -> Void {
+    let i: Int = 3;
+    let e: Text = "push";
+    let msg: Text = "event ", i, ": ", e, " -> unlocked";
+    fx { println(msg); }
+}

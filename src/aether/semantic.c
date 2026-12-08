@@ -3847,6 +3847,19 @@ static void checkLetName(const char *name, const char *after, const char *lineEn
     } else if (same && strcmp(same->name, name) == 0) {
         snprintf(detail, sizeof(detail),
                  "local '%s' is already declared in this scope.", name);
+        /* `let total_rounded = current_total;` a second time (five real
+         * failures of the benchmark, 2026-12-08, with no hint): the line of
+         * the first, and the assignment with this one's value */
+        char againHint[400];
+        const char *ai = init ? skipInlineSpaces(init, initEnd) : NULL;
+        int an = ai ? (int)(initEnd - ai) : 0;
+        while (an > 0 && (isspace((unsigned char)ai[an - 1]) || ai[an - 1] == ';')) an--;
+        if (!inTuple && ai && an > 0 && an <= 160 && same->line > 0 && same->line != line) {
+            snprintf(againHint, sizeof(againHint),
+                     "'%s' is declared on line %d: to change it, assign, `%s = %.*s;`; for a second value, give "
+                     "this one a name of its own.", name, same->line, name, an, ai);
+            reportNameCollision(line, detail, againHint);
+        } else
         reportNameCollision(line, detail, inTuple ? assignHint : NULL);
     } else if (same) {
         snprintf(detail, sizeof(detail),
@@ -3942,6 +3955,81 @@ static void checkQuantifierName(const char *start, const char *end, int line, in
         reportNameCollision(line, detail, "pick a new name for the quantifier variable.");
     }
     free(name);
+}
+
+/* Whether `name` is a whole word anywhere in `src` outside texts and notes. */
+static bool aetherWordInSource(const char *src, const char *name) {
+    size_t nl = strlen(name);
+    for (const char *c = src; c && *c; c++) {
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (strncmp(c, name, nl) == 0 && (c == src || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
+            !(isalnum((unsigned char)c[nl]) || c[nl] == '_'))
+            return true;
+    }
+    return false;
+}
+
+/* `let i: Int = 0;` above `loop i in 0..len {`: the loop's own variable
+ * renamed in its header and body, a name the program does not use (eleven
+ * real failures of the benchmark, 2026-12-08, told "pick a new loop variable
+ * name"). `hdr` starts the `loop` line, `hdrEnd` ends it. */
+static bool aetherLoopRenameHint(const char *src, const char *hdr, const char *hdrEnd, int line, const char *name,
+                                 int outerLine, char *out, size_t n) {
+    if (!src || !hdr || strlen(name) > 30 || hdrEnd - hdr > 160 || hdrEnd <= hdr || hdrEnd[-1] != '{') return false;
+    char fresh[40];
+    int k = 2;
+    do snprintf(fresh, sizeof(fresh), "%s%d", name, k++);
+    while (aetherWordInSource(src, fresh) && k < 10);
+    if (aetherWordInSource(src, fresh)) return false;
+    /* the body's last line: where the header's `{` closes */
+    int depth = 0, cur = line, last = 0;
+    for (const char *c = hdr; *c && !last; c++) {
+        if (*c == '\n') { cur++; continue; }
+        if (*c == '"') {
+            for (c++; *c && *c != '"' && *c != '\n'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (*c != '"') return false;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (*c == '{') depth++;
+        else if (*c == '}' && --depth == 0) {
+            last = cur;
+            /* a `}` alone on its line closes the body; it is not in it */
+            const char *b = c;
+            while (b > hdr && (b[-1] == ' ' || b[-1] == '\t')) b--;
+            if (b > hdr && b[-1] == '\n') last--;
+        }
+    }
+    if (!last) return false;
+    /* the header with the new name */
+    const char *nm = hdr + 4;
+    while (*nm == ' ') nm++;
+    size_t nl = strlen(name);
+    if (strncmp(nm, name, nl) != 0) return false;
+    if (last > line + 1)
+        snprintf(out, n, "name the loop's own variable apart, `loop %s%.*s`, and write `%s` for `%s` in its body, "
+                 "lines %d to %d; the `%s` of line %d is left as it is.", fresh, (int)(hdrEnd - (nm + nl)), nm + nl,
+                 fresh, name, line + 1, last, name, outerLine);
+    else if (last == line + 1)
+        snprintf(out, n, "name the loop's own variable apart, `loop %s%.*s`, and write `%s` for `%s` in its body, "
+                 "line %d; the `%s` of line %d is left as it is.", fresh, (int)(hdrEnd - (nm + nl)), nm + nl,
+                 fresh, name, last, name, outerLine);
+    else
+        return false;
+    return true;
 }
 
 static void validateNoDuplicateLocals(const char *source) {
@@ -4042,10 +4130,14 @@ static void validateNoDuplicateLocals(const char *source) {
                                      "loop variable '%s' reuses the name of '%s' (line %d); the "
                                      "loop gets its own '%s', so the outer one is left "
                                      "unchanged.", name, outer->name, outer->line, name);
+                            char rhint[420];
                             reportNameCollision(line, detail,
-                                                "pick a new loop variable name, and assign the "
-                                                "outer variable inside the loop if it must "
-                                                "change.");
+                                                aetherLoopRenameHint(source, word, lineEnd, line, name, outer->line,
+                                                                     rhint, sizeof(rhint))
+                                                    ? rhint
+                                                    : "pick a new loop variable name, and assign the "
+                                                      "outer variable inside the loop if it must "
+                                                      "change.");
                         } else if (g) {
                             char what[160];
                             describeGlobal(g, what, sizeof(what));

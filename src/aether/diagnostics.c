@@ -636,6 +636,9 @@ static const AetherNameHint kAetherNameHints[] = {
     { "sep", "a call has no named values; put the separator between the values, or use `join(xs, \", \")`." },
     { "bool_to_text", "there is no bool_to_text: `\"\" + b` is \"true\" or \"false\"." },
     { "bool_to_string", "there is no bool_to_string: `\"\" + b` is \"true\" or \"false\"." },
+    /* a real failure of the benchmark, 2026-12-08 */
+    { "string_bool", "there is no string_bool: `\"\" + b` is \"true\" or \"false\"." },
+    { "bool_str", "there is no bool_str: `\"\" + b` is \"true\" or \"false\"." },
     { "int_to_string", "did you mean 'int_to_text(n)'?" },
     { "real_to_string", "did you mean 'real_to_text(r)'?" },
     /* The medium guide's canonical table names both, and SCOPE-001 alone did
@@ -1334,7 +1337,7 @@ static int aetherBareAssignHasNear(const char *ident) {
 }
 
 static const char *aetherBareAssignHint(const char *ident) {
-    static PSCAL_THREAD_LOCAL char hint[320];
+    static PSCAL_THREAD_LOCAL char hint[480];
     for (int i = 0; i < g_bareAssignCount + g_boundAssignCount; i++) {
         if (i >= g_bareAssignCount) {
             int j = i - g_bareAssignCount;
@@ -1375,6 +1378,56 @@ static const char *aetherBareAssignHint(const char *ident) {
             }
         }
         const char *type = g_bareAssignType[i][0] ? g_bareAssignType[i] : "Type";
+        /* `ms = mstream_from_text(t);` with its value: `let ms: MStream =
+         * mstream_from_text(t);`, where `= ...;` lost it (a real failure of
+         * the benchmark, 2026-12-08) */
+        if (!g_bareAssignNear[i][0] && g_bareAssignType[i][0] && g_bareAssignLine[i] > 0) {
+            const char *ls = aetherGetLastSource();
+            for (int l = 1; ls && l < g_bareAssignLine[i]; l++) {
+                ls = strchr(ls, '\n');
+                if (ls) ls++;
+            }
+            size_t il = strlen(ident);
+            if (ls) {
+                while (*ls == ' ' || *ls == '\t') ls++;
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                /* a trailing `// note` is not the value */
+                for (const char *c = ls; c + 1 < le; c++) {
+                    if (*c == '"') {
+                        for (c++; c < le && *c != '"'; c++)
+                            if (*c == '\\' && c + 1 < le) c++;
+                        if (c >= le) break;
+                        continue;
+                    }
+                    if (c[0] == '/' && c[1] == '/') { le = c; break; }
+                }
+                while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                const char *v = ls + il;
+                while (v < le && *v == ' ') v++;
+                if (strncmp(ls, ident, il) == 0 && v < le && *v == '=' && v[1] != '=' && le[-1] == ';') {
+                    v++;
+                    while (v < le && *v == ' ') v++;
+                    /* `null` and PHP's `array(...)` are not a value to keep: their own hints follow */
+                    static const char *const foreign[] = {"null", "nil", "None", "undefined", "nothing", "array(",
+                                                          "new Array", NULL};
+                    bool keep = true;
+                    for (int f = 0; foreign[f]; f++) {
+                        size_t fl = strlen(foreign[f]);
+                        if (strncmp(v, foreign[f], fl) == 0 &&
+                            (foreign[f][fl - 1] == '(' || !(isalnum((unsigned char)v[fl]) || v[fl] == '_')))
+                            keep = false;
+                    }
+                    if (keep && le - 1 - v > 0 && le - 1 - v < 160) {
+                        snprintf(hint, sizeof(hint),
+                                 "declare it first with `let`: `let %.60s: %.60s = %.*s;`. Aether has no declaration "
+                                 "by assignment; after the `let`, `%.60s = ...` assigns.",
+                                 ident, type, (int)(le - 1 - v), v, ident);
+                        return hint;
+                    }
+                }
+            }
+        }
         if (g_bareAssignNear[i][0])
             snprintf(hint, sizeof(hint),
                      "did you mean `%.60s`? A new variable is declared first with `let`: `let %.60s: %.60s = ...;`.",

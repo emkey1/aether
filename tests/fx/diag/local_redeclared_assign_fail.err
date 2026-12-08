@@ -1,0 +1,2 @@
+:6: [NAME-001]
+hint: 'total_rounded' is declared on line 4: to change it, assign, `total_rounded = current_total;`; for a second value, give this one a name of its own.

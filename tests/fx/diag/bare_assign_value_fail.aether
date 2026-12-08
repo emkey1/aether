@@ -1,0 +1,8 @@
+// `ms = mstream_from_text(...);` with no `let` (a real failure of the
+// benchmark, 2026-12-08): the `let` carries the value as written.
+fn main() -> Void {
+    ms = mstream_from_text("id=17;name=widget"); // the stream
+    let body: Text = mstream_text(ms);
+    mstream_free(ms);
+    fx { println(body); }
+}

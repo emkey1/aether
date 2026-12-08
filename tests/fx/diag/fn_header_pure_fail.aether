@@ -1,0 +1,8 @@
+// `-> Int[] pure {` (a real failure of the benchmark, 2026-12-08): the
+// word is the annotation `@pure`, on the line above.
+fn merge(a: Int[], b: Int[]) -> Int[] pure {
+    ret a + b;
+}
+fn main() -> Void {
+    fx { println(merge([1], [2])); }
+}

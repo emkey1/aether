@@ -1,0 +1,2 @@
+:4: [ANN-001]
+hint: an annotation goes directly above its `fn`: delete line 4, and add `@pure` as the line above line 3, `fn collatz_steps(v: Int) -> Int {`.

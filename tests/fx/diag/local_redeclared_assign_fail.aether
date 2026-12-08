@@ -1,0 +1,8 @@
+// A local declared twice in one scope (five real failures of the
+// benchmark, 2026-12-08, with no hint): the first's line, and the assignment.
+fn main() -> Void {
+    let total_rounded: Int = 0;
+    let current_total: Int = 15;
+    let total_rounded = current_total;
+    fx { println(total_rounded); }
+}

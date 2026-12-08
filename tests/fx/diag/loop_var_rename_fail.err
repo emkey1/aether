@@ -1,0 +1,2 @@
+:7: [NAME-001]
+hint: name the loop's own variable apart, `loop i2 in 0..string_len(text) {`, and write `i2` for `i` in its body, lines 8 to 10; the `i` of line 5 is left as it is.

@@ -1,0 +1,2 @@
+:3: [ANN-001]
+hint: `@pure` goes on its own line above the function: `@pure` as the line above line 3, and the header without the word, `fn merge(a: Int[], b: Int[]) -> Int[] {`.

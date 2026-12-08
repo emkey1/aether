@@ -4344,6 +4344,81 @@ static bool aetherSwiftTemplateHint(const char *line, char *buf, size_t n) {
 
 static bool aetherReportCCast(AetherParser *p);
 
+/* `if region in regions {` on a list: the line with `contains(regions,
+ * region)` in its place (three real failures of the benchmark, 2026-12-08,
+ * whose walk pasted the template `contains(xs, v)` over the line). `inAt`
+ * points at the `in` in the lexer's source; the generic hint otherwise. */
+static const char *aetherInContainsHint(AetherParser *p, const char *inAt, int line) {
+    static PSCAL_THREAD_LOCAL char buf[480];
+    const char *generic = "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`.";
+    const char *src = p->lexer.source;
+    if (!src || !inAt || inAt <= src || strncmp(inAt, "in", 2) != 0) return generic;
+    /* the operand before: a name, `a.b`, `a[i]` or `f(x)` */
+    const char *l1 = inAt;
+    while (l1 > src && l1[-1] == ' ') l1--;
+    const char *l0 = l1;
+    while (l0 > src) {
+        char ch = l0[-1];
+        if (isalnum((unsigned char)ch) || ch == '_' || ch == '.' || ch == '"') { l0--; continue; }
+        if (ch == ']' || ch == ')') {
+            char open = ch == ']' ? '[' : '(';
+            int d = 0;
+            const char *q = l0 - 1;
+            for (; q >= src && *q != '\n'; q--) {
+                if (*q == ch) d++;
+                else if (*q == open && --d == 0) break;
+            }
+            if (q < src || *q != open) return generic;
+            l0 = q;
+            continue;
+        }
+        break;
+    }
+    /* the operand after */
+    const char *r0 = inAt + 2;
+    while (*r0 == ' ') r0++;
+    const char *r1 = r0;
+    while (*r1 && *r1 != '\n') {
+        if (isalnum((unsigned char)*r1) || *r1 == '_' || *r1 == '.') { r1++; continue; }
+        if (*r1 == '[' || *r1 == '(') {
+            char open = *r1, close = open == '[' ? ']' : ')';
+            int d = 0;
+            const char *q = r1;
+            for (; *q && *q != '\n'; q++) {
+                if (*q == open) d++;
+                else if (*q == close && --d == 0) break;
+            }
+            if (*q != close) return generic;
+            r1 = q + 1;
+            continue;
+        }
+        break;
+    }
+    if (l1 == l0 || r1 == r0 || l1 - l0 > 60 || r1 - r0 > 60) return generic;
+    /* the line as written, with the test in its place */
+    const char *orig = aetherGetLastSource() ? aetherGetLastSource() : src;
+    const char *ls = aetherSourceLine(orig, line);
+    if (!ls) return generic;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\r')) le--;
+    char pat[160];
+    snprintf(pat, sizeof(pat), "%.*s in %.*s", (int)(l1 - l0), l0, (int)(r1 - r0), r0);
+    const char *at = NULL;
+    size_t pl = strlen(pat);
+    for (const char *c = ls; c + pl <= le && !at; c++)
+        if (strncmp(c, pat, pl) == 0) at = c;
+    if (!at || le - ls > 200) {
+        snprintf(buf, sizeof(buf), "`in` tests a map's keys only: for a list or a Text write `contains(%.*s, %.*s)`.",
+                 (int)(r1 - r0), r0, (int)(l1 - l0), l0);
+        return buf;
+    }
+    snprintf(buf, sizeof(buf), "`in` tests a map's keys only: for a list or a Text, `%.*scontains(%.*s, %.*s)%.*s`.",
+             (int)(at - ls), ls, (int)(r1 - r0), r0, (int)(l1 - l0), l0, (int)(le - (at + pl)), at + pl);
+    return buf;
+}
+
 static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
     int openLine = p->current.line;
     aetherAdvance(p); /* consume '(' */
@@ -4386,7 +4461,7 @@ static AST *parseArgListOf(AetherParser *p, bool isWrite, const char *record) {
                                                                     ? args->children[args->child_count - 1] : NULL,
                                                         hint, sizeof(hint), p->current.start, p->lexer.source)
                              : isAetherKeyword(&p->current, "in")
-                                 ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                                 ? aetherInContainsHint(p, p->current.start, p->current.line)
                              : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
                              /* `println(" | count("GATTACA") = ", n)`: the Text ended
                               * at the second `"` and a word follows straight after it
@@ -6410,7 +6485,7 @@ static AST *parseIfExpr(AetherParser *p) {
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected '{' after if-expression condition.",
                 isAetherKeyword(&p->current, "in")
-                    ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                    ? aetherInContainsHint(p, p->current.start, p->current.line)
                     : aetherIfBodyHint(p) ? aetherIfBodyHint(p)
                     : "write `if c { a } else { b }`.");
         p->hadError = true;
@@ -7101,7 +7176,7 @@ static AST *parsePrimary(AetherParser *p) {
                                  : p->current.type == REA_TOKEN_COLON && expr && expr->type == AST_VARIABLE
                                      ? "a record is made with its type's name and braces: `new T { field: value }`."
                                  : isAetherKeyword(&p->current, "in")
-                                     ? "`in` tests a map's keys only: for a list or a Text write `contains(xs, v)`."
+                                     ? aetherInContainsHint(p, p->current.start, p->current.line)
                                  : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
                                      : NULL);
             p->hadError = true;
@@ -16283,6 +16358,8 @@ static bool aetherReportCCast(AetherParser *p) {
  * punctuation, its first word is no keyword (Aether's or another language's),
  * and it opens with two plain words and ends in `.`, `:`, `!` or `?`, or opens
  * with five. */
+static bool aetherReportCommaJoin(AetherParser *p);
+
 static bool aetherReportProseLine(AetherParser *p) {
     if (p->forwardScan || p->hadError || !p->prevStart || !p->current.start || p->current.line != p->prevLine)
         return false;
@@ -16336,6 +16413,17 @@ static bool aetherReportProseLine(AetherParser *p) {
             if (c >= le) break;
             continue;
         }
+        /* Markdown's `*exact*` around a word (a real failure's "Wait, I need
+         * to provide the *exact* code.", 2026-12-08) */
+        if (*c == '*' && ((c + 1 < le && isalpha((unsigned char)c[1]) && (c == ls || c[-1] == ' ')) ||
+                          (c > ls && isalpha((unsigned char)c[-1]) && (c + 1 == le || !isalnum((unsigned char)c[1])))))
+            continue;
+        /* a sentence's `;` between two clauses: "the source is below; the
+         * program was not run." */
+        if (*c == ';' && c + 2 < le && c[1] == ' ' && islower((unsigned char)c[2])) {
+            flat[fl++] = ',';
+            continue;
+        }
         flat[fl++] = *c;
     }
     flat[fl] = '\0';
@@ -16369,7 +16457,9 @@ static bool aetherReportProseLine(AetherParser *p) {
     char last = e ? flat[e - 1] : '\0';
     /* A sentence ends in `.`, `:`, `!` or `?`; five plain words with no
      * code punctuation are one too. */
-    if (!(words >= 5 || (words >= 2 && strchr(".:!?", last) && last))) return false;
+    /* `Requirements:`, a heading alone on its line (a real failure, 2026-12-08) */
+    bool heading = words == 1 && last == ':' && isupper((unsigned char)flat[0]) && e == strlen(flat);
+    if (!(heading || words >= 5 || (words >= 2 && strchr(".:!?", last) && last))) return false;
     reportAetherAstErrorWithCode(p->current.line, "SYN-001", "this line is a sentence, not Aether.",
                                  "delete the line: the source holds only the program, and a note goes in a "
                                  "`//` comment.");
@@ -16618,8 +16708,11 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (p->current.line == p->prevLine &&
         (isAetherKeyword(&p->current, "in") ||
          (p->prevLength == 2 && p->prevStart && strncmp(p->prevStart, "in", 2) == 0))) {
+        const char *inHint = aetherInContainsHint(
+            p, isAetherKeyword(&p->current, "in") ? p->current.start : p->prevStart, p->current.line);
+        const char *colon = strstr(inHint, "only: ");
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`in` tests a map's keys only.",
-                                     "for a list or a Text write `contains(xs, v)`.");
+                                     colon ? colon + 6 : "for a list or a Text write `contains(xs, v)`.");
         p->hadError = true;
         return true;
     }
@@ -16681,6 +16774,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (aetherReportCCast(p)) return true;
     if (aetherReportValueSlips(p)) return true;
     if (aetherReportProseLine(p)) return true;
+    if (aetherReportCommaJoin(p)) return true;
     /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
     if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
@@ -17479,6 +17573,119 @@ static bool aetherFieldDefaultHint(AetherParser *p, int line, const char *typeNa
     return true;
 }
 
+/* `@pure` written as the first line of a body (two real failures of the
+ * benchmark, 2026-12-08): the line to delete, and the `fn` above it whose
+ * annotation it is. False when no enclosing `fn` line is found. */
+static bool aetherAnnotMoveHint(int annLine, const char *annName, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    const char *al = src ? aetherSourceLine(src, annLine) : NULL;
+    if (!al) return false;
+    int annInd = 0;
+    while (al[annInd] == ' ' || al[annInd] == '\t') annInd++;
+    for (int l = annLine - 1; l >= 1 && l > annLine - 400; l--) {
+        const char *ls = aetherSourceLine(src, l);
+        if (!ls) return false;
+        int ind = 0;
+        while (ls[ind] == ' ' || ls[ind] == '\t') ind++;
+        const char *w = ls + ind;
+        if (*w == '\n' || *w == '\0' || (w[0] == '/' && w[1] == '/')) continue;
+        if (ind >= annInd) continue;
+        if (strncmp(w, "export ", 7) == 0) w += 7;
+        if (strncmp(w, "fn ", 3) != 0) return false;
+        /* already annotated above: only the stray line goes */
+        const char *above = l > 1 ? aetherSourceLine(src, l - 1) : NULL;
+        while (above && (*above == ' ' || *above == '\t')) above++;
+        size_t an = strlen(annName);
+        if (above && above[0] == '@' && strncmp(above + 1, annName, an) == 0 &&
+            !(isalnum((unsigned char)above[1 + an]) || above[1 + an] == '_')) {
+            snprintf(out, n, "`fn` on line %d already has its `@%s`: delete line %d.", l, annName, annLine);
+            return true;
+        }
+        const char *e = strchr(w, '\n');
+        int wl = e ? (int)(e - w) : (int)strlen(w);
+        while (wl > 0 && (w[wl - 1] == ' ' || w[wl - 1] == '\r')) wl--;
+        if (wl > 120) wl = 120;
+        const char *al2 = al + annInd;
+        const char *ae = strchr(al2, '\n');
+        int awl = ae ? (int)(ae - al2) : (int)strlen(al2);
+        while (awl > 0 && (al2[awl - 1] == ' ' || al2[awl - 1] == '\r')) awl--;
+        if (awl > 120) return false;
+        snprintf(out, n, "an annotation goes directly above its `fn`: delete line %d, and add `%.*s` as the line above "
+                 "line %d, `%.*s`.", annLine, awl, al2, l, wl, w);
+        return true;
+    }
+    return false;
+}
+
+/* `let msg: Text = "event ", i, ": ", e;`, print's commas in a value (a real
+ * failure of the benchmark, 2026-12-08, "missing operator or `=` between
+ * `"event "` and `,`"): the parts joined with `+`. */
+static bool aetherReportCommaJoin(AetherParser *p) {
+    if (p->forwardScan || p->hadError || p->current.type != REA_TOKEN_COMMA || p->current.line != p->prevLine)
+        return false;
+    const char *src = aetherGetLastSource() ? aetherGetLastSource() : p->lexer.source;
+    const char *ls = src ? aetherSourceLine(src, p->current.line) : NULL;
+    if (!ls) return false;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    const char *le = strchr(ls, '\n');
+    if (!le) le = ls + strlen(ls);
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+    if (le == ls || le[-1] != ';' || le - ls > 220) return false;
+    le--;
+    /* `let name: Text = ` or `name = ` */
+    const char *c = ls;
+    if (!strncmp(c, "let ", 4)) c += 4;
+    while (isalnum((unsigned char)*c) || *c == '_' || *c == '.') c++;
+    if (*c == ':') {
+        c++;
+        while (*c == ' ') c++;
+        if (strncmp(c, "Text", 4) != 0 || isalnum((unsigned char)c[4])) return false;
+        c += 4;
+    }
+    while (*c == ' ') c++;
+    if (*c != '=' || c[1] == '=') return false;
+    c++;
+    while (*c == ' ') c++;
+    const char *v0 = c;
+    char out[400];
+    size_t ol = 0;
+    int parts = 1, depth = 0;
+    bool text = false;
+    for (; c < le; c++) {
+        if (ol + 6 >= sizeof(out)) return false;
+        if (*c == '"') {
+            text = true;
+            out[ol++] = *c++;
+            for (; c < le && *c != '"'; c++) {
+                if (ol + 6 >= sizeof(out)) return false;
+                if (*c == '\\' && c + 1 < le) out[ol++] = *c++;
+                out[ol++] = *c;
+            }
+            if (c >= le) return false;
+            out[ol++] = '"';
+            continue;
+        }
+        if (*c == '(' || *c == '[' || *c == '{') depth++;
+        else if (*c == ')' || *c == ']' || *c == '}') depth--;
+        if (*c == ',' && depth == 0) {
+            while (ol && out[ol - 1] == ' ') ol--;
+            memcpy(out + ol, " + ", 3);
+            ol += 3;
+            parts++;
+            while (c + 1 < le && c[1] == ' ') c++;
+            continue;
+        }
+        out[ol++] = *c;
+    }
+    out[ol] = '\0';
+    if (parts < 2 || !text || depth != 0) return false;
+    char hint[640];
+    snprintf(hint, sizeof(hint), "Aether joins Text with `+`, not `,`: `%.*s%s;`.", (int)(v0 - ls), ls, out);
+    reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a value has no commas between its parts.", hint);
+    p->hadError = true;
+    return true;
+}
+
 /* A line that is one name and nothing else (a `;` at most). */
 static bool aetherLoneNameLine(const char *ls) {
     while (*ls == ' ' || *ls == '\t') ls++;
@@ -18001,6 +18208,10 @@ static AST *parseStatementInner(AetherParser *p) {
             }
             aetherDiagf("[ANN-001] Aether contract error: @%s must annotate the next function "
                         "declaration.\n", p->pendingAnnotName);
+            char mhint[480];
+            if (aetherAnnotMoveHint(p->pendingAnnotLine, p->pendingAnnotName, mhint, sizeof(mhint)))
+                aetherDiagf("hint: %s\n", mhint);
+            else
             aetherDiagf("hint: put it on the line directly above the `fn` it annotates (above "
                         "the enclosing function, or above a nested fn in its body).\n");
             aetherDiagf("help: see ANN-001 in the Aether guide\n");
@@ -22186,6 +22397,36 @@ static AST *parseFnDecl(AetherParser *p) {
             returnTypeNode = parseTypeWithArraySuffix(p, &vtype, &retTypeName);
         }
     }
+    /* `fn merge(a: Int[], b: Int[]) -> Int[] pure {` (a real failure of the
+     * benchmark, 2026-12-08, "missing operator or `=` between `pure` and `{`"):
+     * the word is the annotation `@pure`, on the line above. */
+    if (!p->hadError && !p->forwardScan && p->current.type == REA_TOKEN_IDENTIFIER && p->current.start &&
+        p->current.length == 4 && strncmp(p->current.start, "pure", 4) == 0 &&
+        aetherPeekToken(p).type == REA_TOKEN_LEFT_BRACE) {
+        char hint[400];
+        const char *orig = aetherGetLastSource() ? aetherGetLastSource() : p->lexer.source;
+        const char *ls = orig ? aetherSourceLine(orig, fnLine) : NULL;
+        const char *pw = NULL, *le = NULL;
+        if (ls) {
+            while (*ls == ' ' || *ls == '\t') ls++;
+            le = strchr(ls, '\n');
+            if (!le) le = ls + strlen(ls);
+            while (le > ls && (le[-1] == ' ' || le[-1] == '\r')) le--;
+            for (const char *c = ls; c + 5 < le && !pw; c++)
+                if (c[0] == ' ' && !strncmp(c + 1, "pure", 4) && (c[5] == ' ' || c[5] == '{')) pw = c;
+        }
+        if (pw && le - ls < 220) {
+            const char *after = pw + 5;
+            snprintf(hint, sizeof(hint), "`@pure` goes on its own line above the function: `@pure` as the line above "
+                     "line %d, and the header without the word, `%.*s%.*s`.", fnLine, (int)(pw - ls), ls,
+                     (int)(le - after), after);
+        } else
+            snprintf(hint, sizeof(hint), "`@pure` goes on its own line above the function: add it as the line above "
+                     "line %d, and delete `pure` from the header.", fnLine);
+        reportAetherAstErrorWithCode(p->current.line, "ANN-001", "`pure` after the return type is not Aether syntax.",
+                                     hint);
+        p->hadError = true;
+    }
     /* The body in another language's form; each was "unexpected token ':'; this
      * construct could not be parsed". */
     if (!p->hadError && !p->forwardScan &&
@@ -25978,6 +26219,11 @@ static AST *parseAetherAstFile(const char *rawSource) {
             aetherDiagf(
                     "[ANN-001] Aether contract error: @%s must annotate the next function declaration.\n",
                     p.pendingAnnotName);
+            /* `@pure` above a `type` (three real failures of the benchmark,
+             * 2026-12-08, with no hint) */
+            if (p.current.type == REA_TOKEN_TYPE || isAetherKeyword(&p.current, "type"))
+                aetherDiagf("hint: `@%s` marks a function, and a `type` is not one: delete line %d.\n",
+                            p.pendingAnnotName, p.pendingAnnotLine);
             aetherDiagf(
                     "help: see ANN-001 in the Aether guide\n");
             p.hadError = true;

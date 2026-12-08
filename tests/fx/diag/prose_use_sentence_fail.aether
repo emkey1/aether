@@ -1,0 +1,6 @@
+// A sentence that opens with `use "league"` (a real failure of the
+// benchmark, 2026-12-08).
+use "league" is not needed here; the program is self-contained.
+fn main() -> Void {
+    fx { println("x"); }
+}

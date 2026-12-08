@@ -1,0 +1,9 @@
+// `if region in regions {` on a list (three real failures of the benchmark,
+// 2026-12-08): the line with `contains(regions, region)` in its place.
+fn main() -> Void {
+    let regions: Text[] = ["north", "south"];
+    let region: Text = "north";
+    if region in regions {
+        fx { println("yes"); }
+    }
+}

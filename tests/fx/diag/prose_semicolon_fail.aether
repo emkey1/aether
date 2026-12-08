@@ -1,0 +1,6 @@
+// A sentence with a `;` between its clauses above the program (a real
+// failure of the benchmark, 2026-12-08).
+Aether source is below; the program was not compiled or run.
+fn main() -> Void {
+    fx { println("x"); }
+}

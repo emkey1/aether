@@ -1,0 +1,2 @@
+:6: [SYN-001]
+hint: Aether joins Text with `+`, not `,`: `let msg: Text = "event " + i + ": " + e + " -> unlocked";`.

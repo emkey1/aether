@@ -1,4 +1,4 @@
 [SYN-001]
 `in` tests a map's keys only
-`contains(xs, v)`
+`if contains(xs, 2) {`
 !missing operator

@@ -1,0 +1,2 @@
+:4: [SCOPE-001]
+hint: declare it first with `let`: `let ms: MStream = mstream_from_text("id=17;name=widget");`. Aether has no declaration by assignment; after the `let`, `ms = ...` assigns.

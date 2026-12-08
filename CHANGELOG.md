@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-5
+
+The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+The benchmark's own failures, a fifth batch, over the same walk.
+
+- **The line as written, with its value.** `ms = mstream_from_text(t);` with no `let` was told `let ms: MStream =
+  ...;`, which lost the value; it is now told `let ms: MStream = mstream_from_text(t);`, the value as written, unless
+  that value is another language's `null` or `array(...)`, whose own hints follow (`bare_assign_value_fail`).
+  `if region in regions {` on a list was told `contains(xs, v)`; it is now told its own line, `if contains(regions,
+  region) {` (`in_contains_line_fail`). `let msg: Text = "event ", i, ": ", e;`, print's commas in a value, is told
+  the parts joined with `+` (`comma_join_text_fail`), and `string_bool(ok)` and `bool_str(ok)` are told `"" + b`
+  (`bool_text_alias_fail`).
+- **Names declared twice.** A local declared again in the same scope had no hint; it is now told the line of the
+  first and the assignment that changes it, `total = current;` (`local_redeclared_assign_fail`). `let i: Int = 0;`
+  above `loop i in 0..n {` was told "pick a new loop variable name"; it is now told the loop's header with a name the
+  program does not use, `loop i2 in 0..n {`, and the lines of its body to rename it in (`loop_var_rename_fail`; the
+  manual's example follows).
+- **`@pure` in the wrong place.** Above a `type` it had no hint and is now told to delete the line
+  (`annot_above_type_fail`); as the first line of a body it is told that line to delete and the `fn` to put it above
+  (`annot_in_body_fail`); `-> Int[] pure {` is told `@pure` on the line above and the header without the word
+  (`fn_header_pure_fail`).
+- **Prose above the program.** A sentence with Markdown emphasis, a heading alone on its line, a sentence with a `;`
+  between its clauses, and a sentence that opens with `use "league"` are each told to delete the line (`prose_*`).
+
+Following each hint as written, 271 of the 542 walked programs now compile, against 242 on `2026-12-08-4`.
+
 ## 2026-12-08-4
 
 The front end, on `1.11-dev`; not a release. No program changes how it compiles or runs; hints only.

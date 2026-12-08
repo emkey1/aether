@@ -1,0 +1,6 @@
+// A sentence with Markdown emphasis above the program (a real failure of the
+// benchmark, 2026-12-08).
+Wait, I need to provide the *exact* code. Let me rewrite the `main` to match.
+fn main() -> Void {
+    fx { println("x"); }
+}

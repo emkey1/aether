@@ -674,7 +674,7 @@ fn main() -> Void {
 
 ```text
 prog.aether:3: [NAME-001] Aether redeclaration error: loop variable 'i' reuses the name of 'i' (line 2); the loop gets its own 'i', so the outer one is left unchanged.
-hint: pick a new loop variable name, and assign the outer variable inside the loop if it must change.
+hint: name the loop's own variable apart, `loop i2 in 0..3 {`, and write `i2` for `i` in its body, line 4; the `i` of line 2 is left as it is.
 help: see NAME-001 in the Aether guide
 ```
 

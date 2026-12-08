@@ -1,0 +1,6 @@
+// A heading alone on its line above the program (a real failure of the
+// benchmark, 2026-12-08).
+Requirements:
+fn main() -> Void {
+    fx { println("x"); }
+}

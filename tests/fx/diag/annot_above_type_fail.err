@@ -1,0 +1,2 @@
+:3: [ANN-001]
+hint: `@pure` marks a function, and a `type` is not one: delete line 3.
