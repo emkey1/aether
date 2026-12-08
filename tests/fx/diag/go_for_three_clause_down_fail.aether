@@ -1,0 +1,7 @@
+fn main() -> Int {
+	let n = 5;
+	for i := n; i >= 1; i-- {
+		println(i)
+	}
+	ret 0;
+}

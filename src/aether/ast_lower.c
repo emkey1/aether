@@ -3503,8 +3503,10 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
          * tester's Go series, checked ahead of round 455). The program's
          * own names, and a map's keys (a Go walk, 2026-12-06). */
         char goRange[400];
-        bool goR = p->current.start && aetherGoRangeHint(p->lexer.source, p->current.start, nameBuf, (int)nlen,
-                                                         goRange, sizeof(goRange));
+        bool goR = p->current.start && (aetherGoRangeHint(p->lexer.source, p->current.start, nameBuf, (int)nlen,
+                                                          goRange, sizeof(goRange)) ||
+                                        aetherGoForClauseHint(p->current.start, nameBuf, (int)nlen, goRange,
+                                                              sizeof(goRange)));
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                 "expected 'in' in loop range.",
                 goR ? goRange

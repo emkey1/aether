@@ -1,0 +1,11 @@
+fn insertionSort(a: Int[]) -> Void {
+	loop i in 1..length(a) {
+		for j := i; j > 0 && a[j] < a[j-1]; j-- {
+			let t = a[j];
+		}
+	}
+}
+
+fn main() -> Int {
+	ret 0;
+}

@@ -456,6 +456,7 @@ bool aetherCoutLineHint(const char *src, int line, char *detail, size_t dn, char
 /* Go's habits in Aether's words (a Go walk, 2026-12-06). */
 bool aetherGoNameIsMap(const char *src, const char *before, const char *name, int nl);
 bool aetherGoRangeHint(const char *src, const char *at, const char *first, int fl, char *hint, size_t n);
+bool aetherGoForClauseHint(const char *at, const char *first, int fl, char *hint, size_t n);
 bool aetherGoAppendHint(const char *src, int line, char *hint, size_t n);
 bool aetherRecordLoopHintFor(const char *collType, const char *coll, const char *first, const char *second,
                              char *buf, size_t n);

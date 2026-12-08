@@ -1,0 +1,14 @@
+// Go's `++` on several lines of a function: the first one's hint names the others.
+fn main() -> Void {
+	let skipped = 0;
+	let buckets: Map[Int, Int] = {};
+	let m = 42;
+	if m > 40 {
+		skipped++
+	}
+	if m > 10 {
+		skipped++
+	}
+	buckets[m div 10 * 10]++
+	fx { println(skipped); }
+}

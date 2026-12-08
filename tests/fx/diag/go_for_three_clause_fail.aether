@@ -1,0 +1,9 @@
+fn insertionSort(a: Int[]) -> Void {
+	for i := 1; i < len(a); i++ {
+		let x = a[i];
+	}
+}
+
+fn main() -> Int {
+	ret 0;
+}

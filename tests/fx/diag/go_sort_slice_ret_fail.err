@@ -1,0 +1,2 @@
+`entries = sorted_by_desc(sorted_by(entries, "Name"), "Minutes");`
+!sort_key

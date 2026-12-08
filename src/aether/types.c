@@ -1643,12 +1643,101 @@ static const char *numberCastName(const AST *e) {
  * index must be an integer"). A Real into an Int `let`/assign/ret/argument
  * keeps its D1 sink truncation (NARROW-001) and is not judged here. Off while
  * an AETHER_EXPERIMENT div arm owns `/`. */
+/* The source line with each `/` inside `[...]` written `div`: Go's and C's
+ * `sorted[n/2]` and `buckets[m/10*10]`, where `/` is an integer quotient
+ * (a model tester's second Go series, walked ahead of round 1008: the hint
+ * named `a div b` and not the line). False when no `/` is inside brackets. */
+static int bracketDivLine(int line, char *out, size_t n) {
+    char src[400];
+    compareSourceLine(line, src, sizeof(src));
+    const char *b = src;
+    while (*b == ' ' || *b == '\t') b++;
+    /* the bracket contents that hold a `/`, each written with `div` wherever
+     * it stands on the line (`get(buckets, m/10*10, 0)` too) */
+    const char *seg[6];
+    int segLen[6], ns = 0;
+    for (const char *c = b; *c && ns < 6; c++) {
+        if (*c == '"') {
+            for (c++; *c && *c != '"'; c++)
+                if (*c == '\\' && c[1]) c++;
+            if (!*c) break;
+            continue;
+        }
+        if (*c != '[') continue;
+        int d = 1, slash = 0;
+        const char *e = c + 1;
+        for (; *e && d > 0; e++) {
+            if (*e == '[') d++;
+            else if (*e == ']') d--;
+            else if (*e == '/' && e[1] != '/') slash = 1;
+        }
+        if (d != 0) break;
+        if (slash && e - c - 2 > 0 && e - c - 2 < 80) {
+            seg[ns] = c + 1;
+            segLen[ns++] = (int)(e - c - 2);
+        }
+    }
+    if (ns == 0) return 0;
+    size_t o = 0;
+    int changed = 0;
+    for (const char *c = b; *c && o + 8 < n;) {
+        if (*c == '/' && c[1] == '/') break;
+        int k = 0;
+        for (; k < ns; k++)
+            if (!strncmp(c, seg[k], (size_t)segLen[k])) break;
+        if (k < ns) {
+            for (const char *q = c; q < c + segLen[k] && o + 8 < n; q++) {
+                if (*q == '/') {
+                    while (o > 0 && out[o - 1] == ' ') o--;
+                    memcpy(out + o, " div ", 5);
+                    o += 5;
+                    while (q[1] == ' ') q++;
+                    changed = 1;
+                } else {
+                    out[o++] = *q;
+                }
+            }
+            c += segLen[k];
+            continue;
+        }
+        out[o++] = *c++;
+    }
+    while (o > 0 && (out[o - 1] == ' ' || out[o - 1] == '\r')) o--;
+    out[o] = '\0';
+    return changed && o + 8 < n;
+}
+
+/* Whether `e` holds a `/` anywhere: `sorted[n/2-1]` is a `-` over a `/`. */
+static int holdsSlash(const AST *e) {
+    if (!e) return 0;
+    if (e->type == AST_BINARY_OP && e->token && e->token->type == TOKEN_SLASH) return 1;
+    if (e->type != AST_BINARY_OP && e->type != AST_UNARY_OP) return 0;
+    for (int i = 0; i < e->child_count; i++)
+        if (holdsSlash(e->children[i])) return 1;
+    return holdsSlash(e->left) || holdsSlash(e->right);
+}
+
 static void reportRealInIntPosition(RuleCtx *c, const AST *at, const char *where) {
-    char detail[256];
+    char detail[700];
     /* `div` is the fix only for a quotient; `x % y` on two Real variables
      * needs a conversion, not a different division. */
     int quotient = at && at->type == AST_BINARY_OP && at->token && at->token->type == TOKEN_SLASH;
-    if (quotient)
+    char fixed[400];
+    int line = nodeLine(at);
+    static int lastDivLine = 0;
+    static char lastDivText[400];
+    if (!strcmp(where, "an index") && line > 0 && holdsSlash(at) && bracketDivLine(line, fixed, sizeof(fixed))) {
+        /* the line once: `sorted[n/2-1]+sorted[n/2]` is two indexes */
+        if (line == lastDivLine && !strcmp(fixed, lastDivText)) {
+            c->reported++;
+            return;
+        }
+        lastDivLine = line;
+        snprintf(lastDivText, sizeof(lastDivText), "%s", fixed);
+        snprintf(detail, sizeof(detail),
+                 "this value is Real, and an index needs an Int: `/` is real division and `div` the integer "
+                 "quotient, so line %d is `%s`.", line, fixed);
+    } else if (quotient)
         snprintf(detail, sizeof(detail),
                  "this value is Real, and %s needs an Int: write `a div b` for an integer "
                  "quotient (`/` is real division), or trunc(x).",
@@ -2422,12 +2511,20 @@ static int ruleMapExpr(RuleCtx *c, AST *e, const AetherTypeEnv *env) {
                                      ka->child_count == 1 && ka->children[0] &&
                                      ka->children[0]->type == AST_VARIABLE && ka->children[0]->token)
                                         ? ka->children[0]->token->value : NULL;
-                char conv[200];
+                char conv[320];
                 if (kn && (!strcasecmp(kn, "inttostr") || !strcasecmp(kn, "int_to_text")))
                     snprintf(conv, sizeof(conv), " The key is the Int itself: write `%s`, not `int_to_text(%s)`.",
                              inner ? inner : "k", inner ? inner : "k");
                 else
                     snprintf(conv, sizeof(conv), "%s", isTextual(k) ? " Convert it with parse_int(k), or declare the map `Map[Text, T]`." : "");
+                /* `buckets[m/10*10]`: Go's integer quotient (a model tester's
+                 * second Go series, walked ahead of round 1008) */
+                char fixed[400];
+                int kl = nodeLine(ka);
+                if (!conv[0] && k.kind == AETHER_T_REAL && holdsSlash(ka) && kl > 0 &&
+                    bracketDivLine(kl, fixed, sizeof(fixed)))
+                    snprintf(conv, sizeof(conv), " `/` is real division and `div` the integer quotient, so line %d "
+                             "is `%.150s`.", kl, fixed);
                 snprintf(detail, sizeof(detail), "a key of this map is Int (`%s`), but this key is %s.%s", mt,
                          got, conv);
                 ruleReport(c, e->children[1], detail);

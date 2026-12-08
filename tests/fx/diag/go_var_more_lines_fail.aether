@@ -1,0 +1,7 @@
+// Go's `var` on several lines of a function: the first one's hint names the others' `let`s.
+fn main() -> Void {
+	var entries []string
+	var all []int
+	skipped := 0
+	var keys []int
+}

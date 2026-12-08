@@ -185,6 +185,42 @@ bool aetherCheckRemovedBuiltin(AetherParser *p, const char *raw, int line) {
     char goHint[480];
     if (strcmp(raw, "append") == 0 && aetherGoAppendHint(p->lexer.source, line, goHint, sizeof(goHint)))
         hint = goHint;
+    /* Go's `copy(sorted, xs)`, two arrays: Pascal's slice hint did not fit
+     * (a model tester's second Go series, walked ahead of round 1008). An
+     * array is a value, so an assignment copies it. */
+    const char *ls = p->lexer.source;
+    for (int l = 1; ls && l < line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    const char *cp = NULL;
+    for (const char *c = ls; c && *c && *c != '\n'; c++)
+        if (strncmp(c, "copy(", 5) == 0 && (c == ls || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.'))) {
+            cp = c + 5;
+            break;
+        }
+    if (strcmp(raw, "copy") == 0 && cp) {
+        const char *a0 = cp, *comma = NULL, *c = cp;
+        int d = 0, commas = 0;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '(' || *c == '[') d++;
+            else if (*c == ']') d--;
+            else if (*c == ')') { if (d == 0) break; d--; }
+            else if (*c == ',' && d == 0) { commas++; comma = c; }
+        }
+        if (*c == ')' && commas == 1) {
+            const char *b0 = comma + 1, *e0 = comma, *e1 = c;
+            while (*a0 == ' ') a0++;
+            while (*b0 == ' ') b0++;
+            while (e0 > a0 && e0[-1] == ' ') e0--;
+            while (e1 > b0 && e1[-1] == ' ') e1--;
+            if (e0 > a0 && e1 > b0 && e0 - a0 < 60 && e1 - b0 < 60) {
+                snprintf(goHint, sizeof(goHint), "an array is a value, so assigning it copies it: `%.*s = %.*s;`. "
+                         "Aether has no `copy(dst, src)`.", (int)(e0 - a0), a0, (int)(e1 - b0), b0);
+                hint = goHint;
+            }
+        }
+    }
     reportAetherAstError(aetherSemanticGetSourcePath(), line, "scope", detail, hint);
     p->hadError = true;
     return true;

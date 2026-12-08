@@ -1,0 +1,7 @@
+fn median(xs []int) float64 {
+	ret 0.0;
+}
+
+fn main() -> Int {
+	ret 0;
+}

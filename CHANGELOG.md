@@ -15,6 +15,47 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-08-12
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+A model tester's second Go series (rounds 1008 to 1031), on D121's Int keys and D122's arrays, met lines told only a
+general shape. Walked ahead of the tester's rounds to a run, each now gives the line.
+
+- **Go's three-clause `for`** was "a loop is `loop x in xs { ... }` over a list or `loop i in 0..n { ... }`": `for i := 1;
+  i < len(a); i++ {` is told `loop i in 1..length(a) {`, `i <= 10; i += 2` `loop i in 0..11 step 2 {`, a countdown `for
+  i := n; i >= 1; i-- {` `loop i in n..0 step -1 {`, and a compound test, `for j := i; j > 0 && a[j] < a[j-1]; j-- {`, a
+  condition loop with `let j = i;` above it and `j = j - 1;` as the body's last line.
+- **A parallel assignment**, `a[j], a[j-1] = a[j-1], a[j]` and `a, b = b, a + b` (Go's and Python's), was "missing
+  operator or `=` between `]` and `,`": a swap goes through `let tmp = ...;`, two new values through `next0` and
+  `next1`.
+- **Go's signature after `fn`**, `fn median(xs []int) float64 {` (the `func` hint's "take `fn` too" followed), stopped
+  at "expected ':' after parameter name." with no hint: it is told `fn median(xs: Int[]) -> Real { ... }`.
+- **Go's `copy(sorted, xs)`** got Pascal's slice hint: an array is a value, so `sorted = xs;` copies it.
+- **`make(map[int]int)`**, Java's `Map<Integer, ...>` and Swift's `[Int: ...]` were left without a type (the foreign
+  type reader knew Text keys only): `let buckets: Map[Int, Int] = {};` (D121).
+- **`buckets[m/10*10]++`**: a `/` or `%` in the index stopped the increment's hint; it is `buckets[m/10*10] =
+  get(buckets, m/10*10, 0) + 1;`.
+- **`sort.Slice` on two keys** whose `return`s were already `ret` was told a `sort_key` field "set to `ret x.Minutes`":
+  `entries = sorted_by_desc(sorted_by(entries, "Name"), "Minutes");`.
+- **A `/` in an index or an Int map key**, Go's integer quotient, was "write `a div b` ... or trunc(x)" (and nothing for
+  a key): the line with `div`, `ret real(sorted[n div 2-1] + sorted[n div 2]) / 2.0;`, once per line.
+- A slice with neither bound, `sorted = xs[..];`, now quotes its own line without the `[..]`
+  (`line 5 is \`sorted = xs;\``) where it gave a placeholder `let ys = xs;` (round 1017).
+- `let m, err = strconv.Atoi(parts[1])`, Go's pair after the `:=` hint's "each is a `let`", is told
+  `let (m, ok) = try_parse_int(parts[1]);` and `if !ok { ... }`; any `let a, b = f(x)` is told its own names
+  and value, where the hint was `let (a, b) = f();` (a Go walk ahead of round 1019).
+- Go's `var` and a statement's `++` or `--` name the function's later lines with the same form: "Line 4 is
+  `let all: Int[] = [];` and line 6 `let keys: Int[] = [];`.", "Lines 10 and 12 use `++` or `--` too", as `:=`
+  and `return` already did.
+- Fixtures: `diag/go_let_pair_atoi_fail`, `diag/go_var_more_lines_fail`, `diag/go_increment_more_lines_fail`,
+  `diag/slice_no_bounds_assign_fail`, `diag/go_for_three_clause_fail` (and `_down`, `_step`), `diag/go_for_condition_fail`,
+  `diag/parallel_assign_swap_fail`, `diag/parallel_assign_two_fail`, `diag/go_fn_signature_after_fn_fail`,
+  `diag/go_copy_fail`, `diag/go_make_map_int_fail`, `diag/go_index_increment_div_fail`, `diag/go_sort_slice_ret_fail`,
+  `diag/index_real_div_line_fail`, `diag/map_int_key_div_fail`, and the walked program, `basic/go_minutes_buckets_pass`.
+
+The walk over the benchmark's own failures is unchanged: 349 of the 542 walked programs compile, on 1.2 and here.
+
 ## 2026-12-08-11
 
 **Release `1.2`** (D75, D120): declared by the owner on 2026-12-08 and tagged `1.2`; `--version` prints

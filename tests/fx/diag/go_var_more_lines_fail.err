@@ -1,0 +1,3 @@
+go_var_more_lines_fail.aether:3:
+`let entries: Text[] = [];`
+Line 4 is `let all: Int[] = [];` and line 6 `let keys: Int[] = [];`.

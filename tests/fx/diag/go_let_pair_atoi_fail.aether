@@ -1,0 +1,7 @@
+// Go's `m, err := strconv.Atoi(...)` after the `:=` hint's "each is a `let`":
+// told the checked parse in the line's own names, with `ok` for `err`.
+fn main() -> Void {
+    let parts: Text[] = split("ann,42", ",");
+    let m, err = strconv.Atoi(parts[1])
+    fx { println(m); }
+}

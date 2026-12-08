@@ -1,0 +1,11 @@
+type Entry { Name: Text; Minutes: Int; }
+
+fn main() -> Void {
+	let entries: Entry[] = [];
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Minutes != entries[j].Minutes {
+			ret entries[i].Minutes > entries[j].Minutes
+		}
+		ret entries[i].Name < entries[j].Name
+	})
+}

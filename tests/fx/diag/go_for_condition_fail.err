@@ -1,0 +1,1 @@
+`let j = i;` above it, then `loop j > 0 && a[j] < a[j-1] {`, with `j = j - 1;`

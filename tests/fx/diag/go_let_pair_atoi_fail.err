@@ -1,0 +1,4 @@
+go_let_pair_atoi_fail.aether:5:
+a `let` with several names takes parentheses
+`let (m, ok) = try_parse_int(parts[1]);`
+`if !ok { ... }`

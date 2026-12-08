@@ -1,0 +1,4 @@
+fn main() -> Int {
+	buckets := make(map[int]int)
+	ret 0;
+}

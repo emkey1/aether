@@ -1,0 +1,3 @@
+slice_no_bounds_assign_fail.aether:5:
+a slice needs at least one bound
+line 5 is `sorted = xs;`

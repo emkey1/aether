@@ -1,0 +1,7 @@
+// A whole copy written as `xs[..]` on an assignment: the hint keeps the line's names.
+fn main() -> Void {
+    let xs: Int[] = [3, 1, 2];
+    let sorted: Int[] = [];
+    sorted = xs[..];
+    fx { println(length(sorted)); }
+}

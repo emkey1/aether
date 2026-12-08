@@ -3289,6 +3289,7 @@ static bool aetherGoVarHint(const char *s, char *hint, size_t n);
 static bool aetherGoImportBlockHint(AetherParser *p, const char *open, char *hint, size_t n);
 static bool aetherGoSortSliceHint(const char *s, char *hint, size_t n);
 static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n, const char *what);
+static void aetherMoreLikeNote(const char *s, int line, char *hint, size_t n, bool isVar);
 
 /* Swift's `[Int]` and `[String: Int]` where a type goes (a walk-ahead of a model
  * tester's Kotlin and Swift habits): "missing operator or `=` between `[` and
@@ -5660,9 +5661,41 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
                 bool openEnd = (p->current.type == REA_TOKEN_RIGHT_BRACKET);
                 if (openStart && openEnd) {
                     if (!p->hadError) {
+                        /* Quote the line itself with each `[..]` taken out
+                         * (`sorted = xs[..];` is `sorted = xs;`), so the
+                         * repair keeps the program's names; the placeholder
+                         * form is the fallback. */
+                        char wholeHint[320];
+                        snprintf(wholeHint, sizeof(wholeHint), "%s",
+                                "to copy the whole array or Text, assign it: `let ys = xs;`.");
+                        const char *ls = aetherSourceLine(p->lexer.source, dots.line);
+                        if (ls) {
+                            const char *le = strchr(ls, '\n');
+                            if (!le) le = ls + strlen(ls);
+                            while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+                            while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                            char fixed[200];
+                            size_t fn = 0;
+                            int cut = 0;
+                            bool fits = (size_t)(le - ls) < sizeof(fixed);
+                            for (const char *q = ls; fits && q < le; ) {
+                                if (le - q >= 4 && q[0] == '[' && q[1] == '.' && q[2] == '.' && q[3] == ']') {
+                                    q += 4;
+                                    cut++;
+                                    continue;
+                                }
+                                fixed[fn++] = *q++;
+                            }
+                            if (fits && cut > 0) {
+                                fixed[fn] = '\0';
+                                snprintf(wholeHint, sizeof(wholeHint),
+                                        "to copy the whole array or Text, assign it: line %d is `%s`.",
+                                        dots.line, fixed);
+                            }
+                        }
                         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                                 "a slice needs at least one bound: `xs[a..]`, `xs[..b]` or `xs[a..b]`.",
-                                "to copy the whole array or Text, assign it: `let ys = xs;`.");
+                                wholeHint);
                     }
                     p->hadError = true;
                     freeAST(index);
@@ -11260,10 +11293,11 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
     if (strncmp(s, "map[", 4) == 0 && depth < 3) {
         char t1[96], t2[96];
         const char *q = aetherJavaType(s + 4, t1, sizeof(t1), depth + 1);
-        if (!q || strcmp(t1, "Text") != 0 || *q != ']') return NULL;
+        /* a map's keys are Text or Int (D121) */
+        if (!q || (strcmp(t1, "Text") != 0 && strcmp(t1, "Int") != 0) || *q != ']') return NULL;
         q = aetherJavaType(q + 1, t2, sizeof(t2), depth + 1);
         if (!q || !t2[0] || strcmp(t2, "Void") == 0) return NULL;
-        snprintf(out, n, "Map[Text, %s]", t2);
+        snprintf(out, n, "Map[%s, %s]", t1, t2);
         return q;
     }
     /* Swift's `[Int]` and `[String: Int]`: `var xs: [Int] = []` was told only
@@ -11276,12 +11310,12 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
         if (!(q = aetherJavaType(q, t1, sizeof(t1), depth + 1)) || !t1[0]) return NULL;
         while (*q == ' ') q++;
         if (*q == ':') {
-            if (strcmp(t1, "Text") != 0) return NULL; /* a map's keys are Text */
+            if (strcmp(t1, "Text") != 0 && strcmp(t1, "Int") != 0) return NULL; /* Text or Int keys (D121) */
             q++;
             while (*q == ' ') q++;
             if (!(q = aetherJavaType(q, t2, sizeof(t2), depth + 1)) || !t2[0]) return NULL;
             while (*q == ' ') q++;
-            snprintf(whole, sizeof(whole), "Map[Text, %s]", t2);
+            snprintf(whole, sizeof(whole), "Map[%s, %s]", t1, t2);
         } else {
             snprintf(whole, sizeof(whole), "%s[]", t1);
         }
@@ -11365,12 +11399,13 @@ static const char *aetherJavaType(const char *s, char *out, size_t n, int depth)
         } else if (set) {
             snprintf(base, sizeof(base), "Map[Text, Bool]");
         } else if (map) {
-            if (*c != ',' || strcmp(t1, "Text") != 0) return NULL; /* a map's keys are Text */
+            /* a map's keys are Text or Int (D121) */
+            if (*c != ',' || (strcmp(t1, "Text") != 0 && strcmp(t1, "Int") != 0)) return NULL;
             c++;
             while (*c == ' ') c++;
             if (!(c = aetherJavaType(c, t2, sizeof(t2), depth + 1))) return NULL;
             while (*c == ' ') c++;
-            snprintf(base, sizeof(base), "Map[Text, %s]", t2);
+            snprintf(base, sizeof(base), "Map[%s, %s]", t1, t2);
         } else {
             snprintf(base, sizeof(base), "%s[]", t1);
         }
@@ -17197,6 +17232,66 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
     if (aetherReportValueSlips(p)) return true;
     if (aetherReportProseLine(p)) return true;
     if (aetherReportCommaJoin(p)) return true;
+    /* `a[j], a[j-1] = a[j-1], a[j]` and `x, y = y, x + y` (Go's and
+     * Python's parallel assignment, two values on each side): "missing
+     * operator or `=` between `]` and `,`" until now (a model tester's
+     * second Go series, walked ahead of round 1008). A swap goes through one
+     * temporary, anything else through two. */
+    if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA && p->lexer.source) {
+        const char *ls = p->current.start;
+        while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        const char *le = ls;
+        while (*le && *le != '\n') le++;
+        while (le > ls && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == ';' || le[-1] == '\r')) le--;
+        const char *cut[3] = { NULL, NULL, NULL }; /* the left comma, the `=`, the right comma */
+        int d = 0, phase = 0;
+        bool ok = ls < p->current.start && le - ls < 200 && strncmp(ls, "let ", 4) != 0 &&
+                  strncmp(ls, "var ", 4) != 0 && strncmp(ls, "const ", 6) != 0;
+        for (const char *c = ls; ok && c < le; c++) {
+            if (*c == '"') {
+                for (c++; c < le && *c != '"'; c++)
+                    if (*c == '\\') c++;
+                continue;
+            }
+            if (*c == '(' || *c == '[' || *c == '{') d++;
+            else if (*c == ')' || *c == ']' || *c == '}') d--;
+            else if (d == 0 && *c == ',') {
+                if (phase == 0) cut[0] = c, phase = 1;
+                else if (phase == 2) cut[2] = c, phase = 3;
+                else ok = false;
+            } else if (d == 0 && *c == '=' && c[1] != '=' && c > ls && !strchr("=!<>+-*/:", c[-1])) {
+                if (phase == 1) cut[1] = c, phase = 2;
+                else ok = false;
+            }
+        }
+        if (ok && phase == 3 && cut[0] == p->current.start) {
+            const char *b[4] = { ls, cut[0] + 1, cut[1] + 1, cut[2] + 1 };
+            const char *e[4] = { cut[0], cut[1], cut[2], le };
+            char part[4][64];
+            for (int i = 0; ok && i < 4; i++) {
+                while (b[i] < e[i] && (*b[i] == ' ' || *b[i] == '\t')) b[i]++;
+                while (e[i] > b[i] && (e[i][-1] == ' ' || e[i][-1] == '\t')) e[i]--;
+                if (e[i] - b[i] <= 0 || e[i] - b[i] >= 60) ok = false;
+                else snprintf(part[i], sizeof(part[i]), "%.*s", (int)(e[i] - b[i]), b[i]);
+            }
+            if (ok) {
+                char detail[200], hint[400];
+                snprintf(detail, sizeof(detail), "`%s, %s = %s, %s` is not Aether syntax.", part[0], part[1], part[2],
+                         part[3]);
+                if (strcmp(part[0], part[3]) == 0 && strcmp(part[1], part[2]) == 0)
+                    snprintf(hint, sizeof(hint), "Aether assigns one value at a time: swap through a temporary, `let "
+                             "tmp = %s; %s = %s; %s = tmp;`.", part[0], part[0], part[1], part[1]);
+                else
+                    snprintf(hint, sizeof(hint), "Aether assigns one value at a time: keep both new values first, "
+                             "`let next0 = %s; let next1 = %s; %s = next0; %s = next1;`.", part[2], part[3], part[0],
+                             part[1]);
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+                p->hadError = true;
+                return true;
+            }
+        }
+    }
     /* `let a, b = pair();`: Go's and Python's way to take a tuple apart. */
     if (p->current.line == p->prevLine && p->prevStart && p->current.type == REA_TOKEN_COMMA &&
         (isalpha((unsigned char)p->prevStart[0]) || p->prevStart[0] == '_')) {
@@ -17204,8 +17299,44 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         int blanks = 0;
         while (blanks < 40 && (c[-1] == ' ' || c[-1] == '\t')) c--, blanks++;
         if (blanks > 0 && strncmp(c - 3, "let", 3) == 0) {
+            char hint[480];
+            snprintf(hint, sizeof(hint), "%s", "to take a tuple apart, write `let (a, b) = f();`.");
+            /* The line's own names and value: `let m, err = strconv.Atoi(parts[1])`,
+             * Go's pair after the `:=` hint's "each is a `let`", is told
+             * `try_parse_int` and `if !ok` (a Go walk ahead of round 1019). */
+            const char *q = p->prevStart, *eq = NULL;
+            bool plain = true;
+            for (; *q && *q != '\n'; q++) {
+                if (*q == '=' && q[1] != '=') { eq = q; break; }
+                if (!(isalnum((unsigned char)*q) || *q == '_' || *q == ',' || *q == ' ' || *q == '\t')) {
+                    plain = false;
+                    break;
+                }
+            }
+            if (plain && eq) {
+                char names[160];
+                size_t nn = 0;
+                for (const char *r = p->prevStart; r < eq && nn + 3 < sizeof(names); r++) {
+                    if (*r == ' ' || *r == '\t') continue;
+                    names[nn++] = *r;
+                    if (*r == ',') names[nn++] = ' ';
+                }
+                names[nn] = '\0';
+                const char *rhs = eq + 1, *re;
+                while (*rhs == ' ' || *rhs == '\t') rhs++;
+                for (re = rhs; *re && *re != '\n'; re++) {}
+                while (re > rhs && (re[-1] == ' ' || re[-1] == '\t' || re[-1] == '\r' || re[-1] == ';')) re--;
+                if (nn > 0 && re > rhs && re - rhs < 160) {
+                    snprintf(hint, sizeof(hint), "to take a tuple apart, write `let (%s) = %.*s;`.", names,
+                             (int)(re - rhs), rhs);
+                    char before[480];
+                    snprintf(before, sizeof(before), "%s", hint);
+                    aetherSplitPartsHint(eq + 1, names, hint, sizeof(hint));
+                    if (strcmp(before, hint) == 0) aetherGoTupleDeclHint(eq + 1, names, hint, sizeof(hint));
+                }
+            }
             reportAetherAstErrorWithCode(p->current.line, "SYN-001", "a `let` with several names takes parentheses.",
-                                         "to take a tuple apart, write `let (a, b) = f();`.");
+                                         hint);
             p->hadError = true;
             return true;
         }
@@ -17388,7 +17519,9 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
          p->current.start[2] == '\r' || p->current.start[2] == '}' || p->current.start[2] == '\0')) {
         /* `counts[i]++` and `p.score++` drew "missing operator" and `score += 1;`:
          * the whole target, from the statement's start (a model tester's Java
-         * series, checked ahead of round 512). */
+         * series, checked ahead of round 512). An index with `/` or `%`,
+         * Go's `buckets[m/10*10]++`, too (its second Go series, walked ahead of
+         * round 1008). */
         const char *t0 = p->prevStart, *t1 = p->prevStart + p->prevLength;
         const char *src = p->lexer.source;
         const char *q = t0;
@@ -17396,10 +17529,10 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         while (q < t0 && (*q == ' ' || *q == '\t')) q++;
         bool chain = q < t0 && t1 - q < 50 && (isalpha((unsigned char)*q) || *q == '_');
         for (const char *c = q; chain && c < t1; c++)
-            if (!(isalnum((unsigned char)*c) || strchr("_.[] +-*'()\",", *c))) chain = false;
+            if (!(isalnum((unsigned char)*c) || strchr("_.[] +-*/%'()\",", *c))) chain = false;
         if (chain) t0 = q;
         if (!(isalpha((unsigned char)*t0) || *t0 == '_')) goto notIncrement;
-        char detail[120], hint[240];
+        char detail[120], hint[480];
         snprintf(detail, sizeof(detail), "`%.2s` is not Aether syntax.", p->current.start);
         snprintf(hint, sizeof(hint), "write `%.*s %c= 1;`.", (int)(t1 - t0), t0, p->current.start[0]);
         /* C++'s `seen[word]++` on a map starts a new key at 0; `seen[word] +=
@@ -17411,6 +17544,7 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
                 snprintf(hint, sizeof(hint), "write `%.*s = get(%.*s, %.*s, 0) %c 1;`: a new key starts at 0.",
                          (int)(t1 - t0), t0, (int)(ob - t0), t0, (int)(t1 - ob - 2), ob + 1, p->current.start[0]);
         }
+        aetherMoreLikeNote(p->current.start, p->current.line, hint, sizeof(hint), false);
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
         p->hadError = true;
         return true;
@@ -19924,7 +20058,10 @@ static AST *parseStatementInner(AetherParser *p) {
                             aetherMoreReturnsNote(after, p->current.line, hint, sizeof(hint), "func");
                         }
                     } else if (strcmp(fk->word, "var") == 0 && useHint == fk->hint) {
-                        if (aetherGoVarHint(after, hint, sizeof(hint))) useHint = hint;
+                        if (aetherGoVarHint(after, hint, sizeof(hint))) {
+                            useHint = hint;
+                            aetherMoreLikeNote(after, p->current.line, hint, sizeof(hint), true);
+                        }
                     }
                 }
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
@@ -21572,6 +21709,76 @@ static void aetherMoreReturnsNote(const char *s, int line, char *hint, size_t n,
     if (hl + strlen(note) + 1 < n) memcpy(hint + hl, note, strlen(note) + 1);
 }
 
+/* The later lines of this function that repeat the reported one's form, so
+ * one round mends them all: for `var` (isVar), " Line 28 is `let all: Int[]
+ * = [];` too." with each line's own `let`, or just the numbers when one has
+ * none; for a statement ending in `++` or `--`, " Lines 38 and 41 use `++`
+ * too: each is written the same way." `s` is on the reported line, `line`
+ * its number; the scan stops where aetherMoreReturnsNote's does (a model
+ * tester's Go series, walked ahead of round 1019). */
+static void aetherMoreLikeNote(const char *s, int line, char *hint, size_t n, bool isVar) {
+    if (!s || !hint) return;
+    int lines[6], k = 0, ln = line;
+    char lets[6][120];
+    bool allLets = true;
+    const char *c = strchr(s, '\n');
+    while (c && k < 6) {
+        c++;
+        ln++;
+        if (*c == '}' || strncmp(c, "func ", 5) == 0 || strncmp(c, "fn ", 3) == 0 || strncmp(c, "type ", 5) == 0)
+            break;
+        const char *w = c, *e = strchr(c, '\n');
+        if (!e) e = c + strlen(c);
+        while (*w == ' ' || *w == '\t') w++;
+        if (isVar) {
+            if (strncmp(w, "var", 3) == 0 && (w[3] == ' ' || w[3] == '\t')) {
+                char tmp[240];
+                lets[k][0] = '\0';
+                if (aetherGoVarHint(w + 3, tmp, sizeof(tmp))) {
+                    const char *b = strchr(tmp, '`'), *be = b ? strchr(b + 1, '`') : NULL;
+                    if (b && be && be - b - 1 < (int)sizeof(lets[k]))
+                        snprintf(lets[k], sizeof(lets[k]), "%.*s", (int)(be - b - 1), b + 1);
+                }
+                if (!lets[k][0]) allLets = false;
+                lines[k++] = ln;
+            }
+        } else if (strncmp(w, "for", 3) != 0 || isalnum((unsigned char)w[3]) || w[3] == '_') {
+            const char *t = e;
+            for (const char *q = w; q + 1 < e; q++)
+                if (q[0] == '/' && q[1] == '/') { t = q; break; }
+            while (t > w && (t[-1] == ' ' || t[-1] == '\t' || t[-1] == '\r' || t[-1] == ';')) t--;
+            if (t - w > 2 && ((t[-1] == '+' && t[-2] == '+') || (t[-1] == '-' && t[-2] == '-')) &&
+                (isalnum((unsigned char)t[-3]) || t[-3] == ']' || t[-3] == '_'))
+                lines[k++] = ln;
+        }
+        c = strchr(c, '\n');
+    }
+    if (k == 0) return;
+    char note[600];
+    size_t nl = 0;
+    if (isVar && allLets) {
+        nl = (size_t)snprintf(note, sizeof(note), " Line %d is `%s`", lines[0], lets[0]);
+        for (int i = 1; i < k && nl < sizeof(note); i++)
+            nl += (size_t)snprintf(note + nl, sizeof(note) - nl, i == k - 1 ? " and line %d `%s`" : ", line %d `%s`",
+                                   lines[i], lets[i]);
+        if (nl < sizeof(note)) snprintf(note + nl, sizeof(note) - nl, "%s", k == 1 ? " too." : ".");
+    } else {
+        nl = (size_t)snprintf(note, sizeof(note), k == 1 ? " Line %d" : " Lines %d", lines[0]);
+        for (int i = 1; i < k && nl < sizeof(note); i++)
+            nl += (size_t)snprintf(note + nl, sizeof(note) - nl, i == k - 1 ? " and %d" : ", %d", lines[i]);
+        if (nl < sizeof(note)) {
+            if (isVar)
+                snprintf(note + nl, sizeof(note) - nl, k == 1 ? " is a `var` too: it is a `let`, its first value written."
+                                                              : " are `var`s too: each is a `let`, its first value written.");
+            else
+                snprintf(note + nl, sizeof(note) - nl, " use%s `++` or `--` too: %s written the same way.",
+                         k == 1 ? "s" : "", k == 1 ? "it is" : "each is");
+        }
+    }
+    size_t hl = strlen(hint);
+    if (hl + strlen(note) + 1 < n) memcpy(hint + hl, note, strlen(note) + 1);
+}
+
 /* `average(xs []int) float64 {`, `s` just past `func`: `fn average(xs:
  * Int[]) -> Real { ... }`. Grouped names, `(sum, count int)`, share the
  * type after them; several results, `(string, int, bool)`, are a tuple.
@@ -21797,6 +22004,13 @@ static bool aetherGoSortSliceHint(const char *s, char *hint, size_t n) {
             l0 += 6;
             while (*l0 == ' ') l0++;
         }
+        /* `ret`, as the `func` hint told for a `return` (a model tester's
+         * second Go series, walked ahead of round 1008: the key read `ret
+         * x.Minutes`) */
+        if (l1 - l0 > 4 && strncmp(l0, "ret", 3) == 0 && (l0[3] == ' ' || l0[3] == '(')) {
+            l0 += 3;
+            while (*l0 == ' ') l0++;
+        }
         if (l1 - l0 > 3 && strncmp(l0, "if ", 3) == 0) {
             l0 += 3;
             while (*l0 == ' ') l0++;
@@ -21965,6 +22179,132 @@ static bool aetherGoRangeHintBody(const char *src, const char *at, const char *f
     else
         snprintf(hint, n, "a loop over positions is `loop %.*s in 0..length(%s) { ... }`; there is no `:=` or "
                  "`range`.", fl, first, xs);
+    return true;
+}
+
+/* `for i := 1; i < len(a); i++ {` (Go's three-clause loop), `at` at the
+ * `:=` after the name: a range when the test bounds the name and the step adds
+ * or takes a constant, otherwise a condition loop with the name declared
+ * above it. It got "a loop is `loop x in xs { ... }` over a list or `loop i
+ * in 0..n { ... }`" (a model tester's second Go series, walked ahead of
+ * round 1008). */
+bool aetherGoForClauseHint(const char *at, const char *first, int fl, char *hint, size_t n) {
+    if (!at || at[0] != ':' || at[1] != '=' || !first || fl <= 0 || fl >= 40) return false;
+    const char *c = at + 2;
+    const char *part[3];
+    int plen[3];
+    for (int k = 0; k < 3; k++) {
+        while (*c == ' ' || *c == '\t') c++;
+        part[k] = c;
+        int d = 0;
+        for (; *c && *c != '\n'; c++) {
+            if (*c == '"') {
+                for (c++; *c && *c != '"' && *c != '\n'; c++)
+                    if (*c == '\\' && c[1]) c++;
+                if (*c != '"') return false;
+                continue;
+            }
+            if (*c == '(' || *c == '[') d++;
+            else if ((*c == ')' || *c == ']') && d > 0) d--;
+            else if (d == 0 && ((k < 2 && *c == ';') || (k == 2 && *c == '{'))) break;
+        }
+        if ((k < 2 && *c != ';') || (k == 2 && *c != '{')) return false;
+        const char *e = c;
+        while (e > part[k] && (e[-1] == ' ' || e[-1] == '\t')) e--;
+        plen[k] = (int)(e - part[k]);
+        if (plen[k] <= 0 || plen[k] >= 120) return false;
+        c++;
+    }
+    char a0[160], cond[200], name[40];
+    snprintf(name, sizeof(name), "%.*s", fl, first);
+    snprintf(a0, sizeof(a0), "%.*s", plen[0], part[0]);
+    snprintf(cond, sizeof(cond), "%.*s", plen[1], part[1]);
+    aetherGoCallsInHint(a0, sizeof(a0));
+    aetherGoCallsInHint(cond, sizeof(cond));
+    if (aetherGoLeftovers(a0) || aetherGoLeftovers(cond)) return false;
+    /* the step: `i++`, `i--`, `i += k`, `i -= k` */
+    const char *q = part[2];
+    if (strncmp(q, first, (size_t)fl) != 0 || isalnum((unsigned char)q[fl]) || q[fl] == '_') return false;
+    q += fl;
+    while (*q == ' ') q++;
+    long step = 0;
+    if (q[0] == '+' && q[1] == '+') step = 1, q += 2;
+    else if (q[0] == '-' && q[1] == '-') step = -1, q += 2;
+    else if ((q[0] == '+' || q[0] == '-') && q[1] == '=') {
+        int neg = q[0] == '-';
+        q += 2;
+        while (*q == ' ') q++;
+        if (!isdigit((unsigned char)*q)) return false;
+        step = strtol(q, (char **)&q, 10);
+        if (step <= 0 || step > 1000000) return false;
+        if (neg) step = -step;
+    } else return false;
+    while (q < part[2] + plen[2] && *q == ' ') q++;
+    if (q != part[2] + plen[2]) return false;
+    /* the test: `i < b`, `i <= b`, `i > b`, `i >= b`, `i != b`, with no `&&` or `||` */
+    const char *t = cond;
+    const char *op = NULL, *bound = NULL;
+    int opl = 0;
+    if (strncmp(t, name, (size_t)fl) == 0 && !isalnum((unsigned char)t[fl]) && t[fl] != '_') {
+        t += fl;
+        while (*t == ' ') t++;
+        if ((t[0] == '<' || t[0] == '>' || t[0] == '!') && t[1] == '=') op = t, opl = 2;
+        else if ((t[0] == '<' || t[0] == '>') && t[1] != t[0]) op = t, opl = 1;
+        if (op) {
+            bound = t + opl;
+            while (*bound == ' ') bound++;
+            if (!*bound || strstr(bound, "&&") || strstr(bound, "||")) op = NULL;
+        }
+    }
+    long k = step < 0 ? -step : step;
+    char stepText[40] = "";
+    /* a literal bound moves by one in the hint itself: `i <= 10` is `..11` */
+    char plus1[200], minus1[200];
+    bool lit = bound && *bound && strspn(bound, "0123456789") == strlen(bound) && strlen(bound) < 10;
+    if (lit) {
+        snprintf(plus1, sizeof(plus1), "%ld", strtol(bound, NULL, 10) + 1);
+        snprintf(minus1, sizeof(minus1), "%ld", strtol(bound, NULL, 10) - 1);
+    } else if (bound) {
+        snprintf(plus1, sizeof(plus1), "%s + 1", bound);
+        snprintf(minus1, sizeof(minus1), "%s - 1", bound);
+    }
+    if (op) {
+        bool up = step > 0;
+        if (up && op[0] == '<' && opl == 1) {
+            if (k != 1) snprintf(stepText, sizeof(stepText), " step %ld", k);
+            snprintf(hint, n, "a counting loop is `loop %s in %s..%s%s {`: no `:=` and no `%s%s`, and the range stops "
+                     "before its end.", name, a0, bound, stepText, name, step == 1 ? "++" : " += ...");
+            return true;
+        }
+        if (up && op[0] == '<' && opl == 2) {
+            if (k != 1) snprintf(stepText, sizeof(stepText), " step %ld", k);
+            snprintf(hint, n, "a counting loop is `loop %s in %s..%s%s {`: the range stops before its end, so "
+                     "`<=` adds 1; no `:=` and no `%s%s`.", name, a0, plus1, stepText, name, step == 1 ? "++" : " += ...");
+            return true;
+        }
+        if (up && op[0] == '!' && k == 1) {
+            snprintf(hint, n, "a counting loop is `loop %s in %s..%s {`: no `:=` and no `%s++`, and the range stops "
+                     "before its end.", name, a0, bound, name);
+            return true;
+        }
+        if (!up && op[0] == '>' && opl == 1) {
+            snprintf(hint, n, "a loop counting down is `loop %s in %s..%s step -%ld {`: the range stops before %s; no "
+                     "`:=` and no `%s%s`.", name, a0, bound, k, bound, name, step == -1 ? "--" : " -= ...");
+            return true;
+        }
+        if (!up && op[0] == '>' && opl == 2) {
+            snprintf(hint, n, "a loop counting down is `loop %s in %s..%s step -%ld {`: the range stops before its "
+                     "end, so `>=` takes 1; no `:=` and no `%s%s`.", name, a0, minus1, k, name,
+                     step == -1 ? "--" : " -= ...");
+            return true;
+        }
+    }
+    /* any other test: a condition loop, the name declared above it and
+     * stepped at the end of the body */
+    char stepLine[80];
+    snprintf(stepLine, sizeof(stepLine), "%s = %s %c %ld;", name, name, step > 0 ? '+' : '-', k);
+    snprintf(hint, n, "a range takes no test, so this is a condition loop: `let %s = %s;` above it, then `loop %s {`, "
+             "with `%s` as the body's last line.", name, a0, cond, stepLine);
     return true;
 }
 
@@ -22588,6 +22928,25 @@ static AST *parseFnDecl(AetherParser *p) {
                     aetherNameTypeHint(hint, sizeof(hint), pn, (int)strlen(pn), p->current.start, cn, "parameter");
             } else if (p->current.type == REA_TOKEN_COMMA || p->current.type == REA_TOKEN_RIGHT_PAREN) {
                 snprintf(hint, sizeof(hint), "each parameter has its own type: `%.40s: Int`.", pn);
+            }
+            /* `fn median(xs []int) float64 {`: Go's signature after `func`
+             * became `fn`, as the `func` hint told for the other functions.
+             * It had no hint for `xs []int`, and the return type was the next
+             * error (a model tester's second Go series, walked ahead of round
+             * 1008). The whole line, as the `func` hint writes it. */
+            if (!labelDetail && p->current.start && p->lexer.source) {
+                const char *ls = p->current.start;
+                while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+                while (*ls == ' ' || *ls == '\t') ls++;
+                char sw[300];
+                if (strncmp(ls, "fn ", 3) == 0 &&
+                    (aetherGoFnHint(ls + 2, sw, sizeof(sw)) || aetherSwiftFnHint(ls + 2, sw, sizeof(sw)))) {
+                    const char *nl = strchr(ls, '\n');
+                    const char *arrow = strstr(ls, "->");
+                    if (!arrow || (nl && arrow > nl))
+                        snprintf(hint, sizeof(hint), "a parameter is `name: Type`, and the return type follows `->`: "
+                                 "this line is `%s`.", sw);
+                }
             }
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     labelDetail ? labelDetail : "expected ':' after parameter name.", hint[0] ? hint : NULL);

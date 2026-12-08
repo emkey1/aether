@@ -1,0 +1,5 @@
+fn main() -> Void {
+	let buckets: Map[Int, Int] = {};
+	let m = 42;
+	buckets[m/10*10] = get(buckets, m/10*10, 0) + 1;
+}

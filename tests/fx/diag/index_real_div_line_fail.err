@@ -1,0 +1,3 @@
+so line 4 is `ret real(xs[n div 2]);`
+so line 6 is `ret real(xs[n div 2-1] + xs[n div 2]) / 2.0;`
+!trunc(x) or round(x)

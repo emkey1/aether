@@ -1,0 +1,1 @@
+`let next0 = b; let next1 = a + b; a = next0; b = next1;`

@@ -1,0 +1,65 @@
+
+type Entry { Name: Text; Minutes: Int; }
+
+fn insertionSort(a: Int[]) -> Void {
+	loop i in 1..length(a) {
+		let j = i;
+		loop j > 0 && a[j] < a[j-1] {
+			let tmp = a[j]; a[j] = a[j-1]; a[j-1] = tmp;
+			j = j - 1;
+		}
+	}
+}
+
+fn median(xs: Int[]) -> Real {
+	let sorted: Int[] = [];
+	sorted = xs;
+	insertionSort(sorted)
+	let n = length(sorted);
+	if n == 0 {
+		ret 0
+	}
+	if n%2 == 1 {
+		ret real(sorted[n div 2])
+	}
+	ret real(sorted[n div 2-1]+sorted[n div 2]) / 2.0
+}
+
+fn main() -> Void {
+	let lines: Text[] = ["ann,42", "bob,17", "cy,8", "dee,55", "eve,17", "ann,3", "bad,xx", "solo", "fyi,23", "gus,42", "", "hal,9", "ivy,61", "a,b,c,d"];
+	let buckets: Map[Int, Int] = {};
+	let entries: Entry[] = [];
+	let all: Int[] = [];
+	let skipped = 0;
+	loop line in lines {
+		let parts = split(line, ",");
+		if len(parts) != 2 {
+			skipped += 1;
+			continue
+		}
+		let (m, ok) = try_parse_int(parts[1]);
+		if !ok {
+			skipped += 1;
+			continue
+		}
+		buckets[m div 10*10] = get(buckets, m div 10*10, 0) + 1;
+		entries = entries + [new Entry { Name: parts[0], Minutes: m }];
+		all = all + [m];
+	}
+	let keys: Int[] = [];
+	loop k in keys(buckets) {
+		keys = keys + [k];
+	}
+	insertionSort(keys)
+	loop k in keys {
+		fx { printf("%d-%d: %d\n", k, k+9, buckets[k]); }
+	}
+	fx { printf("median %.1f\n", median(all)); }
+	entries = sorted_by_desc(sorted_by(entries, "Name"), "Minutes");
+	let i = 0;
+	loop i < 3 && i < length(entries) {
+		fx { printf("%s %d\n", entries[i].Name, entries[i].Minutes); }
+		i = i + 1;
+	}
+	fx { printf("skipped %d\n", skipped); }
+}
