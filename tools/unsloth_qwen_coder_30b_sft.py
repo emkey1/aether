@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import math
@@ -243,6 +244,90 @@ def diverged_record(output_dir: Path) -> dict | None:
     except (OSError, ValueError, AttributeError):
         return None
     return record if isinstance(record, dict) else None
+
+
+def file_backed_cat(tensors: list, path: Path):
+    """torch.cat(tensors, dim=0), written into a shared mapping of `path` instead of private memory, and whether an
+    earlier run's file was reused. The pages are the file's: the kernel can evict them and read them back, which it
+    cannot do for a private tensor. A file is reused only when its size and its record of the parts match, and evenly
+    spaced rows of every part are compared either way, so a stale or torn file cannot train."""
+    first = tensors[0]
+    rows = [int(t.shape[0]) for t in tensors]
+    row_shape = [int(d) for d in first.shape[1:]]
+    nbytes = sum(rows) * math.prod(row_shape) * first.element_size()
+    spec = {"rows": rows, "row_shape": row_shape, "dtype": str(first.dtype), "bytes": nbytes}
+    marker = path.with_name(path.name + ".json")
+    try:
+        reuse = path.stat().st_size == nbytes and json.loads(marker.read_text(encoding="utf-8")) == spec
+    except (OSError, ValueError):
+        reuse = False
+    if not reuse:
+        marker.unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
+    flat = torch.from_file(str(path), shared=True, size=nbytes, dtype=torch.uint8)
+    out = flat.view(first.dtype).view(sum(rows), *row_shape)
+    if not reuse:
+        at = 0
+        for part in tensors:
+            out[at:at + part.shape[0]].copy_(part)
+            at += part.shape[0]
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)  # the record below is written only once the bytes are on disk
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+    at = 0
+    for index, part in enumerate(tensors):
+        pick = torch.linspace(0, part.shape[0] - 1, steps=min(257, part.shape[0])).long()
+        if not torch.equal(out[at + pick].view(torch.uint8), part[pick].view(torch.uint8)):
+            raise RuntimeError(f"{path} does not hold part {index} of its tensor; remove the file and run again")
+        at += part.shape[0]
+    if not reuse:
+        marker.write_text(json.dumps(spec), encoding="utf-8")
+    return out, reuse
+
+
+@contextlib.contextmanager
+def file_backed_concatenation(directory: Path | None, min_gib: float):
+    """While a model loads: a tensor the checkpoint stores as parts, and transformers joins with torch.cat on the
+    CPU, is joined into a file under `directory` when it is `min_gib` or larger. Qwen3.8-Flash-Next's n-gram table is
+    128 parts and 47.7 GiB joined; as a private tensor beside a 64 GiB 4-bit model it leaves a 121 GiB host whose CPU
+    and GPU share memory nothing to train in (the fit test's second launch, 2026-12-08, filled the swap). The parts
+    must be memory-mapped reads for this to help: a read into private memory holds them all until they are joined."""
+    if directory is None:
+        yield
+        return
+    import transformers.core_model_loading as loading
+    original = loading.Concatenate.convert
+
+    def convert(self, input_dict, source_patterns, target_patterns, **kwargs):
+        target = self.get_target_pattern(target_patterns)
+        tensors = []
+        for source in source_patterns:  # the parts' order is the patterns' order, as in the original
+            if source not in input_dict:
+                continue
+            got = input_dict.pop(source)
+            tensors.extend(got) if isinstance(got, list) else tensors.append(got)
+        size = sum(t.numel() * t.element_size() for t in tensors)
+        if (self.dim != 0 or size < min_gib * 2**30
+                or any(t.device.type != "cpu" or t.dtype != tensors[0].dtype or t.shape[1:] != tensors[0].shape[1:]
+                       for t in tensors)):
+            return {target: torch.cat(tensors, dim=self.dim)}
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(kwargs.get("full_layer_name") or target))
+        started = time.monotonic()
+        out, reused = file_backed_cat(tensors, directory / f"{name}.{size}.bin")
+        print(f"file-backed: {name}, {len(tensors)} parts, {size / 2**30:.1f} GiB, "
+              f"{'reused' if reused else 'written'} in {time.monotonic() - started:.0f} s | {memory_report()}",
+              flush=True)
+        return {target: out}
+
+    loading.Concatenate.convert = convert
+    try:
+        yield
+    finally:
+        loading.Concatenate.convert = original
 
 
 def merged_kwargs(defaults: dict, overrides_json: str, flag: str) -> dict:
@@ -800,6 +885,11 @@ def main() -> int:
     parser.add_argument("--peft-kwargs", default="{}",
                         help="JSON object merged over this script's get_peft_model arguments; a null value drops the "
                              "argument (a family that picks modules with Unsloth's finetune_* switches, not names)")
+    parser.add_argument("--file-backed-concat-dir", type=Path, default=None,
+                        help="join a tensor the checkpoint stores as parts into a file here, not into private "
+                             "memory, when it is --file-backed-concat-min-gib or larger (an n-gram table of tens "
+                             "of GiB on a host whose CPU and GPU share memory)")
+    parser.add_argument("--file-backed-concat-min-gib", type=float, default=8.0)
     parser.add_argument("--min-available-gb", type=float, default=0.0,
                         help="end the run (exit 7) when the host's MemAvailable falls under this many GiB; for boxes "
                              "whose CPU and GPU share memory. 0: only record the low-water mark")
@@ -920,7 +1010,8 @@ def main() -> int:
             gpu_memory_utilization=args.gpu_memory_utilization,
         ),
         args.loader_kwargs, "--loader-kwargs")
-    model, loaded = fast_loader(args.loader).from_pretrained(**loader_kwargs)
+    with file_backed_concatenation(args.file_backed_concat_dir, args.file_backed_concat_min_gib):
+        model, loaded = fast_loader(args.loader).from_pretrained(**loader_kwargs)
     print(f"model loaded: {memory_report()}", flush=True)
     # Training sees only a processor's text tokenizer; the saved model keeps the whole processor, which a server needs.
     unsloth_tokenizer = loaded.tokenizer if args.loader == "fast_model" else loaded
@@ -1121,6 +1212,7 @@ def main() -> int:
         "peft_kwargs": json.loads(args.peft_kwargs),
         "order": args.order,
         "min_available_gb": args.min_available_gb,
+        "file_backed_concat_dir": None if args.file_backed_concat_dir is None else str(args.file_backed_concat_dir),
         "render_as_served": args.render_as_served,
         "first_train_text_head": train_records[0]["text"][:400] if train_records else None,
         "instruction_part": args.instruction_part,

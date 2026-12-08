@@ -152,9 +152,13 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(qwen[qwen.index("--target-modules") + 1].split(",")[0], "q_proj")
 
     def test_fit_test_switches_and_the_container_environment(self):
-        run = self.load(train={"memory_floor_gb": 6, "max_seq_length": 4096, "order": "longest-first"},
+        run = self.load(train={"memory_floor_gb": 6, "max_seq_length": 4096, "order": "longest-first",
+                               "file_backed_concat_dir": "$HOME/aether-train/models/file-backed"},
                         env={"UNSLOTH_SAFETENSORS_PREAD": "0"})
         argv = tr.trainer_argv(run)
+        self.assertEqual(argv[argv.index("--file-backed-concat-dir") + 1], "$HOME/aether-train/models/file-backed")
+        self.assertIn(" --file-backed-concat-dir $HOME/aether-train/models/file-backed ", tr.train_script(run))
+        self.assertNotIn("--file-backed-concat-dir", tr.trainer_argv(self.load()))
         self.assertEqual(argv[argv.index("--min-available-gb") + 1], "6")
         self.assertEqual(argv[argv.index("--max-seq-length") + 1], "4096")
         self.assertEqual(argv[argv.index("--order") + 1], "longest-first")
@@ -193,6 +197,7 @@ class ScriptTests(unittest.TestCase):
                                        ({"env": {"lower": "1"}}, "env must map"),
                                        ({"env": {"UNSLOTH_X": 1}}, "env must map"),
                                        ({"train": {"order": "random"}}, "train.order"),
+                                       ({"train": {"file_backed_concat_dir": "models"}}, "file_backed_concat_dir"),
                                        ({"train": {"memory_floor_gb": 0}}, "train.memory_floor_gb"),
                                        ({"train": {"max_seq_length": True}}, "train.max_seq_length")]:
                 with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:

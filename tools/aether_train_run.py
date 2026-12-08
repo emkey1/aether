@@ -50,7 +50,9 @@ Guards, each from an earlier failed round:
 
 A family may also carry `loader_kwargs` and `peft_kwargs`, merged over the trainer's own arguments (null drops
 one), and a run an `env` for the training container, `train.max_seq_length`, `train.order` (longest-first, a fit
-test) and `export.merged_16bit: false` (the run ends at its final adapter; the score stage then refuses).
+test), `train.file_backed_concat_dir` (a tensor the checkpoint stores as parts is joined into a file there, not
+into private memory) and `export.merged_16bit: false` (the run ends at its final adapter; the score stage then
+refuses).
 
 Hosts stay out of tracked files: a run names its host by a neutral alias
 (`"host": "host-c"`), and the private fleet overlay (tools/fleet_env.py,
@@ -210,6 +212,9 @@ def load_run(path: pathlib.Path, families_path: pathlib.Path = FAMILIES_PATH) ->
         value = run["train"].get(key)
         if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0):
             raise SystemExit(f"{path}: train.{key} must be a positive number")
+    concat_dir = run["train"].get("file_backed_concat_dir")
+    if concat_dir is not None and not (isinstance(concat_dir, str) and concat_dir.startswith(("/", "$HOME/"))):
+        raise SystemExit(f"{path}: train.file_backed_concat_dir must be an absolute or $HOME/ path on the host")
     for key in ("loader_kwargs", "peft_kwargs"):
         if not isinstance(family.get(key, {}), dict):
             raise SystemExit(f"{families_path}: family {run['family']!r}: {key} must be an object")
@@ -311,6 +316,10 @@ def trainer_argv(run: dict) -> list[str]:
         argv += ["--min-available-gb", str(train["memory_floor_gb"])]
     if train.get("max_seq_length") is not None:
         argv += ["--max-seq-length", str(int(train["max_seq_length"]))]
+    # Where the trainer joins a tensor the checkpoint stores as parts into a file instead of private memory (a path
+    # the container sees: under /storage or one of the run's extra_mounts).
+    if train.get("file_backed_concat_dir"):
+        argv += ["--file-backed-concat-dir", train["file_backed_concat_dir"]]
     if train.get("order"):
         argv += ["--order", train["order"]]
     if lora.get("layers_to_transform"):
