@@ -11243,6 +11243,38 @@ On dev `bdd8dee` (`2026-12-09-19`). Lines 63 and 64 became the run-time hint's `
 
 On dev `bdd8dee` (`2026-12-09-19`). Told that the last line came out as `skipped: 5` where the task's list has six texts to skip (the request named them, the last one `cy,x` among them), the tester wrote line 12 as `loop i in 0..length(data) {`, nothing else. With one call, **the pasted answer is the build's**, word for word: the program runs and prints the task's output (`dover`, `oslo`, `perth` and `rome` lines, `warmest: perth (25.75)`, `bands: dover cold, oslo cold, perth warm, rome mild`, `skipped: 6`). That ends the second task of the Visual Basic series, begun in round 1295, running and right, in six rounds; `-20`'s hint, gated but not yet on the tool, tells round 1296's five lines, the range's `- 1` among them, in one answer.
 
+## The same tester's one thousand three hundred and first round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`). **The PowerShell series begins**, on a new task (from a list of file texts "path,size", skip the lines that do not have two fields, whose path is empty, or whose size is not a whole number of 0 or more, and count them; for each top folder, the path's text before its first `/` or `.` for none, the number of files and the total size in KB to two decimals, by folder name; the largest file, ties broken by path; the count of each extension, the file name's text after its last `.` or `none`, by extension, on one line; the number of lines skipped). The tester wrote it as a hurried model with PowerShell habits would, 34 lines: a `#` comment, `function Get-Kb([int]$bytes) { return [math]::Round($bytes / 1024, 2) }`, `$data = @(...)` with 14 texts, `@{}` hashtables, `foreach ($line in $data)`, `$line -split ","`, `-ne`, `-eq`, `-lt`, `-gt`, `-not`, `-and`, `$skipped++; continue`, `[int]$size = 0` with `[int]::TryParse($parts[1], [ref]$size)`, `.Contains`, `.Split("/")[0]` and `[-1]`, `.ContainsKey`, `[System.IO.Path]::GetExtension($path).TrimStart(".")`, `($counts.Keys | Sort-Object)`, `Write-Output` with `$(...)` holes and `"{0:F2}" -f`, and a `ForEach-Object { "$_ ..." }` pipe joined with `-join`. With one call, **the pasted answer is the build's**, word for word: SYN-001 on line 1, "`#` does not start a comment", with "write `// ...`". The build has no word yet for PowerShell, and nothing marks a program as PowerShell.
+
+## The same tester's one thousand three hundred and second round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`), to which the tool moved after round 1301. Line 1 became the hint's `// file list: path,size`, nothing else. With one call, **the pasted answer is the build's**, word for word: SYN-001 on line 2, "'function' is not Aether syntax", with the general `fn name(arg: Type) -> ReturnType { ... }`. Mended by hand, the program's next stop is line 3, "unexpected token '$'", with the general "check this line against the Aether guide"; each of its 34 lines but the comment holds PowerShell.
+
+## The same tester's one thousand three hundred and third round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`). From the general `fn` form the tester wrote line 2 as `fn Get-Kb(bytes: Int) -> Real { ret Round(bytes / 1024, 2) }`, PowerShell's hyphened name and `[math]::Round`'s two arguments kept. The server held back the first reply, which quoted a program run when no run was made in that turn, and asked once more (93); the second made one call, and **the pasted answer is the build's**, word for word: SYN-001 on line 2, "expected '(' after function name", with no hint. Aether's `/` divides as a Real (`4248 / 1024` is `4.1484375`), so `bytes / 1024` is right as it stands; `round` takes one argument.
+
+## The same tester's one thousand three hundred and fourth round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`). With no hint to go by, the tester renamed the function `Get_Kb`, on line 2 and in its call on line 30, nothing else. With one call, **the pasted answer is the build's**, word for word: SCOPE-001 on line 2, `Round`, with "did you mean `round`?". Aether's `round` takes one argument, so taken as told the line's next stop is the call's `, 2`.
+
+## The same tester's one thousand three hundred and fifth round — 2026-12-09
+
+On the same build. Line 2 became `fn Get_Kb(bytes: Int) -> Real { ret round(bytes / 1024, 2) }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 3, `$data = @("docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300")`, with the hint "check this line against the Aether guide (fn/type/let/const/loop/if/fx/par forms).".
+
+## The same tester's one thousand three hundred and sixth round — 2026-12-09
+
+On the same build. Line 3 became `let data: Text[] = ["docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300"];` on the model's own reading, since the hint was the general one, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 4, `$counts = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (94 in all).
+
+## The same tester's one thousand three hundred and seventh round — 2026-12-09
+
+On the same build. Line 4 became `let counts: Map[Text, Int] = {};` on the model's own reading, the hint being the general one again, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 5, `$sizes = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (95 in all).
+
+## The same tester's one thousand three hundred and eighth round — 2026-12-09
+
+On the same build. Line 5 became `let sizes: Map[Text, Int] = {};` on the model's own reading, as line 4 did in round 1307, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `$exts = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (96 in all): each of rounds 1306 to 1308 needed a second reply.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
