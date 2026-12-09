@@ -1,0 +1,2 @@
+this is Visual Basic: in Aether the line is `fx { println(k, ": ", counts[k], " readings, min ", format_float(lows[k], 2), ", max ", format_float(highs[k], 2), ", mean ", format_float(Mean(sums[k], counts[k]), 2)); }`.
+!counts(k)

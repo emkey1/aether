@@ -18,7 +18,14 @@
  * parse declaring `d` with its `dOk`, and `&` joins texts with numbers
  * turned into text, or gives `println` its pieces. NULL when the program is
  * not plainly Visual Basic, or when no line near the error is one this file
- * can write. */
+ * can write.
+ *
+ * A model that takes that hint writes every line in Aether's form and keeps
+ * Visual Basic inside some of them: `parts.Length`, `OrElse`,
+ * `Integer.TryParse(parts[2], d)` after `let d: Int = 0;`, `for k As String
+ * In ...`, `late.Count` (round 1290). An error on such a line tells it, and
+ * every other line like it, in Aether at once; `Select Case m` with its
+ * `Case Is < 0` lines is an `if` chain (round 1295). */
 
 #include "aether/vb_hints.h"
 #include "aether/hint_lines.h"
@@ -340,7 +347,7 @@ static bool aethType(const char *a, const char *b, VT *t) {
 enum {
     VL_BLANK, VL_COMMENT, VL_AETH, VL_MODULE, VL_ENDMODULE, VL_IMPORTS, VL_SUB, VL_ENDSUB, VL_DIM,
     VL_FOREACH, VL_FOR, VL_NEXT, VL_WHILE, VL_ENDWHILE, VL_IF, VL_ELSEIF, VL_ELSE, VL_ENDIF, VL_IFONE,
-    VL_CONTINUE, VL_EXIT, VL_EXITSUB, VL_RETURN, VL_STMT, VL_OTHER
+    VL_CONTINUE, VL_EXIT, VL_EXITSUB, VL_RETURN, VL_STMT, VL_OTHER, VL_SELECT, VL_CASE, VL_ENDSELECT
 };
 
 typedef struct {
@@ -375,8 +382,8 @@ typedef struct {
     char pre[600];
     size_t preU;
     /* what the told lines need said, once */
-    bool nMap, nList, nTry, nAmp, nJoin, nModule, nFor;
-    char mapTxt[80], listTxt[60], tryV[40], forTxt[120];
+    bool nMap, nList, nTry, nAmp, nJoin, nModule, nFor, nSelect;
+    char mapTxt[80], listTxt[60], tryV[40], forTxt[120], tryFn[20];
 } VCtx;
 
 static VVar *findV(VCtx *cx, const char *a, const char *b) {
@@ -399,7 +406,7 @@ static VVar *addV(VCtx *cx, const char *a, const char *b) {
 static const char *const kVbStarts[] = {
     "Module", "End", "Imports", "Option", "Sub", "Function", "Dim", "Const", "For", "Next", "While",
     "Do", "Loop", "If", "ElseIf", "Else", "Continue", "Exit", "Return", "Console", "Public", "Private",
-    "Shared", "Friend", "Call"
+    "Shared", "Friend", "Call", "Select", "Case"
 };
 
 static bool vbStart(const char *a, const char *b) {
@@ -483,9 +490,12 @@ static void classify(VCtx *cx, int l) {
         else if (kw(r, b, "Sub") || kw(r, b, "Function")) L->kind = VL_ENDSUB;
         else if (kw(r, b, "If")) L->kind = VL_ENDIF;
         else if (kw(r, b, "While")) L->kind = VL_ENDWHILE;
+        else if (kw(r, b, "Select")) L->kind = VL_ENDSELECT;
         else L->kind = VL_OTHER;
         return;
     }
+    if (kw(a, b, "Select") && kw(skipSp(a + 6, b), b, "Case")) { L->kind = VL_SELECT; return; }
+    if (kw(a, b, "Case")) { L->kind = VL_CASE; return; }
     if (kw(a, b, "Sub") || kw(a, b, "Function")) {
         L->kind = VL_SUB;
         const char *r = skipSp(a + (kw(a, b, "Sub") ? 3 : 8), b);
@@ -554,6 +564,12 @@ bool aetherLooksLikeVb(const char *src) {
             if (kw(a, b, "Console") && a + 8 < b && a[7] == '.' && kw(a + 8, b, "WriteLine") && b[-1] != ';')
                 return true;
             if (topWord(a, b, "OrElse") || topWord(a, b, "AndAlso")) return true;
+            /* Visual Basic left on lines Aether's in form: `Integer.TryParse`,
+             * `for k As String In` */
+            if (spanStr(a, b, "Integer.TryParse(")) return true;
+            if ((kw(a, b, "for") || kw(a, b, "loop")) && topWord(a, b, "As") &&
+                (topWord(a, b, "In") || topWord(a, b, "in")))
+                return true;
             if (kw(a, b, "For") && (kw(skipSp(a + 3, b), b, "Each") || topWord(a, b, "To"))) forLoop = true;
             if (kw(a, b, "Next") && (skipSp(a + 4, b) == b || isIdent(skipSp(a + 4, b), b))) next = true;
             if (kw(a, b, "If") && topWord(a, b, "Then")) next = next || forLoop;
@@ -571,16 +587,16 @@ static void blocks(VCtx *cx) {
         VLine *L = &cx->L[l];
         L->parent = sp ? stack[sp - 1] : 0;
         switch (L->kind) {
-        case VL_MODULE: case VL_SUB: case VL_FOREACH: case VL_FOR: case VL_WHILE: case VL_IF:
+        case VL_MODULE: case VL_SUB: case VL_FOREACH: case VL_FOR: case VL_WHILE: case VL_IF: case VL_SELECT:
             if (sp < 256) stack[sp++] = l;
             break;
-        case VL_ELSE: case VL_ELSEIF:
+        case VL_ELSE: case VL_ELSEIF: case VL_CASE:
             if (sp) {
                 L->opener = stack[sp - 1];
                 L->parent = cx->L[L->opener].parent;
             }
             break;
-        case VL_ENDMODULE: case VL_ENDSUB: case VL_NEXT: case VL_ENDWHILE: case VL_ENDIF:
+        case VL_ENDMODULE: case VL_ENDSUB: case VL_NEXT: case VL_ENDWHILE: case VL_ENDIF: case VL_ENDSELECT:
             if (sp) {
                 int op = stack[--sp];
                 L->opener = op;
@@ -589,7 +605,9 @@ static void blocks(VCtx *cx) {
             }
             break;
         case VL_AETH: {
-            bool closes = *L->a == '}', opens = L->b[-1] == '{';
+            /* `if c Then`, Visual Basic's head on an Aether line, opens one too */
+            bool closes = *L->a == '}',
+                 opens = L->b[-1] == '{' || (L->b - L->a > 5 && spanIs(L->b - 4, L->b, "Then") && L->b[-5] == ' ');
             if (closes && sp) {
                 int op = stack[--sp];
                 L->opener = op;
@@ -1019,6 +1037,7 @@ static bool xlPrimary(VCtx *cx, const char *a, const char *b, VBuf *o, VT *t, co
         if (!cx->nTry) {
             cx->nTry = true;
             snprintf(cx->tryV, sizeof(cx->tryV), "%s", vn);
+            snprintf(cx->tryFn, sizeof(cx->tryFn), "%s", isInt ? "try_parse_int" : "try_parse_real");
         }
     } else if ((spanIs(na, nb, "Math") || spanIs(na, nb, "String")) && !ca && p < b && *p == '.') {
         const char *ma = p + 1, *mb = ma;
@@ -1705,6 +1724,70 @@ static XlRes xlCond(VCtx *cx, const char *a, const char *b, VBuf *o) {
     return o->ok ? XL_OK : XL_FAIL;
 }
 
+/* `Case Is < 0`, `Case 1, 2`, `Case 1 To 5`, `Case Else` under `Select Case
+ * m`: a link of the `if` chain on m */
+static XlRes xlCase(VCtx *cx, int l, VBuf *o) {
+    VLine *L = &cx->L[l];
+    int sel = L->opener;
+    if (!sel || cx->L[sel].kind != VL_SELECT) return XL_FAIL;
+    bool first = true;
+    for (int m = sel + 1; m < l; m++)
+        if (cx->L[m].kind == VL_CASE && cx->L[m].opener == sel) first = false;
+    const char *a = skipSp(L->a + 4, L->b), *b = L->b;
+    if (kw(a, b, "Else")) {
+        if (first || skipSp(a + 4, b) != b) return XL_FAIL;
+        vput(o, "} else {");
+        return XL_OK;
+    }
+    VLine *S = &cx->L[sel];
+    char x[300];
+    VBuf xb = { x, sizeof(x), 0, true };
+    VT xt;
+    if (!xlExpr(cx, skipSp(skipSp(S->a + 6, S->b) + 4, S->b), S->b, &xb, &xt) || !xb.ok) return XL_FAIL;
+    if (compound(x, x + strlen(x))) {
+        char y[300];
+        snprintf(y, sizeof(y), "(%s)", x);
+        snprintf(x, sizeof(x), "%s", y);
+    }
+    char c[600];
+    VBuf cb = { c, sizeof(c), 0, true };
+    c[0] = '\0';
+    if (kw(a, b, "Is")) {
+        const char *q = skipSp(a + 2, b);
+        size_t ol;
+        const char *ae;
+        if (cmpOp(q, b, &ol, &ae) != q) return XL_FAIL;
+        char e[300];
+        VBuf eb = { e, sizeof(e), 0, true };
+        VT et;
+        if (!xlExpr(cx, skipSp(q + ol, b), b, &eb, &et) || !eb.ok) return XL_FAIL;
+        vputf(&cb, "%s %s %s", x, ae, e);
+    } else {
+        const char *pa[8], *pb[8];
+        int n = splitArgs(a, b, pa, pb, 8);
+        if (n < 1) return XL_FAIL;
+        for (int i = 0; i < n; i++) {
+            const char *to = topWord(pa[i], pb[i], "To");
+            char e[300], f[300];
+            VBuf eb = { e, sizeof(e), 0, true }, fb = { f, sizeof(f), 0, true };
+            VT et;
+            if (to) {
+                if (!xlExpr(cx, pa[i], to, &eb, &et) || !xlExpr(cx, skipSp(to + 2, pb[i]), pb[i], &fb, &et) ||
+                    !eb.ok || !fb.ok)
+                    return XL_FAIL;
+                vputf(&cb, n > 1 ? "%s(%s >= %s && %s <= %s)" : "%s%s >= %s && %s <= %s", i ? " || " : "", x, e, x,
+                      f);
+            } else {
+                if (!xlExpr(cx, pa[i], pb[i], &eb, &et) || !eb.ok) return XL_FAIL;
+                vputf(&cb, "%s%s == %s", i ? " || " : "", x, e);
+            }
+        }
+    }
+    if (!cb.ok) return XL_FAIL;
+    vputf(o, first ? "if %s {" : "} else if %s {", c);
+    return o->ok ? XL_OK : XL_FAIL;
+}
+
 static XlRes xlLineInner(VCtx *cx, int l, VBuf *o) {
     VLine *L = &cx->L[l];
     const char *a = L->a, *b = L->b;
@@ -1716,9 +1799,14 @@ static XlRes xlLineInner(VCtx *cx, int l, VBuf *o) {
         if (L->kind == VL_MODULE) cx->nModule = true;
         return XL_DELETE;
     case VL_SUB: return xlSub(cx, l, o);
-    case VL_ENDSUB: case VL_NEXT: case VL_ENDIF: case VL_ENDWHILE:
+    case VL_ENDSUB: case VL_NEXT: case VL_ENDIF: case VL_ENDWHILE: case VL_ENDSELECT:
         vput(o, "}");
         return XL_OK;
+    case VL_SELECT:
+        /* its `Case` lines are an `if` chain on what it tests */
+        cx->nSelect = true;
+        return XL_DELETE;
+    case VL_CASE: return xlCase(cx, l, o);
     case VL_ELSE:
         vput(o, "} else {");
         return XL_OK;
@@ -1877,6 +1965,403 @@ static XlRes xlChanged(VCtx *cx, int l, char *out, size_t n) {
     XlRes r = xlLine(cx, l, out, n);
     if (r == XL_OK && sameCode(cx->L[l].a, cx->L[l].b, out) && !cx->L[l].ca) return XL_FAIL;
     return r;
+}
+
+/* ---- Visual Basic left on lines that are Aether's in form ---- */
+
+/* the end of an Aether text that opens at c with q (`\"` escapes the quote) */
+static const char *aEnd(const char *c, const char *b, char q) {
+    for (const char *p = c + 1; p < b; p++) {
+        if (*p == '\\') { p++; continue; }
+        if (*p == q) return p;
+    }
+    return NULL;
+}
+
+typedef struct { bool changed, bad; } RState;
+
+static void trimOut(VBuf *o) {
+    while (o->u && o->s[o->u - 1] == ' ') o->u--;
+    if (o->n) o->s[o->u] = '\0';
+}
+
+static void rsSpan(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st, bool cond, bool print);
+
+/* [a, b) rewritten into a buffer of its own */
+static bool rsInto(VCtx *cx, const char *a, const char *b, char *out, size_t n, RState *st, bool print) {
+    VBuf x = { out, n, 0, true };
+    out[0] = '\0';
+    trimSp(&a, &b);
+    rsSpan(cx, a, b, &x, st, false, print);
+    return x.ok;
+}
+
+/* where a type after `As` or `New` stops: a top-level `,`, `)`, `{`, `=`,
+ * `;` or the word `In` */
+static const char *typeEnd(const char *a, const char *b) {
+    int d = 0;
+    for (const char *q = a; q < b; q++) {
+        if (*q == '(') d++;
+        else if (*q == ')') { if (d == 0) return q; d--; }
+        else if (d == 0 && (*q == ',' || *q == '{' || *q == '=' || *q == ';')) return q;
+        else if (d == 0 && (q == a || !wordCh(q[-1])) && (kw(q, b, "In") || kw(q, b, "in"))) return q;
+    }
+    return b;
+}
+
+/* `xs.Count`, `m.ContainsKey(k)`, `xs.Add(v)` on a name the program typed:
+ * the member in Aether's words; the end of what it took, or NULL */
+static const char *rsMember(VCtx *cx, const char *na, const char *b, VBuf *o, RState *st) {
+    const char *nb = na;
+    while (nb < b && wordCh(*nb)) nb++;
+    VVar *v = findV(cx, na, nb);
+    if (!v || v->fn) return NULL;
+    VT t = v->t;
+    const char *p = nb;
+    while (p < b && *p == '[') {
+        const char *q = closeOf(p, b);
+        if (!q || t.shape == VS_SCALAR) return NULL;
+        t.shape = VS_SCALAR;
+        p = q + 1;
+    }
+    if (p + 1 >= b || *p != '.' || !isupper((unsigned char)p[1])) return NULL;
+    const char *ma = p + 1, *mb = ma;
+    while (mb < b && wordCh(*mb)) mb++;
+    const char *aa = NULL, *ab = NULL, *end = mb;
+    bool call = mb < b && *mb == '(';
+    if (call) {
+        const char *q = closeOf(mb, b);
+        if (!q) return NULL;
+        aa = mb + 1;
+        ab = q;
+        end = q + 1;
+    }
+    char obj[300];
+    if (!rsInto(cx, na, p, obj, sizeof(obj), st, false)) return NULL;
+    if (spanIs(ma, mb, "Add") && call) {
+        const char *pa[3], *pb[3];
+        int n = splitArgs(aa, ab, pa, pb, 3);
+        char x[300], y[300];
+        if (t.shape == VS_LIST && n == 1 && rsInto(cx, pa[0], pb[0], x, sizeof(x), st, false))
+            vputf(o, "%s = %s + [%s]", obj, obj, x);
+        else if (t.shape == VS_MAP && n == 2 && rsInto(cx, pa[0], pb[0], x, sizeof(x), st, false) &&
+                 rsInto(cx, pa[1], pb[1], y, sizeof(y), st, false))
+            vputf(o, "%s[%s] = %s", obj, x, y);
+        else return NULL;
+        st->changed = true;
+        return end;
+    }
+    char m[400];
+    VBuf mbuf = { m, sizeof(m), 0, true };
+    m[0] = '\0';
+    if (!xlMember(cx, &mbuf, obj, &t, ma, mb, aa, ab, call) || !mbuf.ok) return NULL;
+    vput(o, m);
+    st->changed = true;
+    return end;
+}
+
+/* `To n - 1` is `..n`, `To n` is `..n + 1`: the bound's end, and whether it
+ * took the `- 1` */
+static const char *minusOneEnd(const char *ta, const char *tb, bool *m1) {
+    *m1 = false;
+    if (tb - ta > 3 && tb[-1] == '1' && !wordCh(tb[-2])) {
+        const char *c = tb - 1;
+        while (c > ta && c[-1] == ' ') c--;
+        if (c > ta && c[-1] == '-') {
+            c--;
+            while (c > ta && c[-1] == ' ') c--;
+            *m1 = true;
+            return c;
+        }
+    }
+    return tb;
+}
+
+/* `for k As String In E {`, `For Each k In E {`, `loop k As String in E {`,
+ * `for i = 0 To n - 1 {`: Aether's loop head written to o; where the rest
+ * of the line starts, or NULL */
+static const char *rsLoopHead(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st) {
+    bool isFor = kw(a, b, "for") || kw(a, b, "For"), isLoop = kw(a, b, "loop");
+    if (!isFor && !isLoop) return NULL;
+    const char *p = skipSp(a + (isFor ? 3 : 4), b);
+    if (isFor && kw(p, b, "Each")) p = skipSp(p + 4, b);
+    const char *ne = p;
+    while (ne < b && wordCh(*ne)) ne++;
+    if (ne == p || isdigit((unsigned char)*p)) return NULL;
+    const char *r = skipSp(ne, b);
+    bool as = kw(r, b, "As");
+    const char *in = topWord(r, b, "In");
+    if (!in) in = topWord(r, b, "in");
+    if (in && (as ? in > r : in == r)) {
+        if (isLoop && !as && *in == 'i') return NULL;
+        vputf(o, "loop %.*s in ", (int)(ne - p), p);
+        st->changed = true;
+        return skipSp(in + 2, b);
+    }
+    if (!isFor) return NULL;
+    char op;
+    const char *eq = assignAt(r, b, &op);
+    if (!eq || op != '=' || (!as && eq != r)) return NULL;
+    const char *to = topWord(eq + 1, b, "To");
+    const char *eb = b;
+    trimSp(&r, &eb);
+    if (!to || topWord(to, b, "Step") || eb <= to || eb[-1] != '{') return NULL;
+    eb--;
+    const char *ta = skipSp(to + 2, eb), *tb = eb;
+    trimSp(&ta, &tb);
+    bool m1;
+    tb = minusOneEnd(ta, tb, &m1);
+    char f[300], u[300];
+    if (!rsInto(cx, eq + 1, to, f, sizeof(f), st, false) || !rsInto(cx, ta, tb, u, sizeof(u), st, false))
+        return NULL;
+    vputf(o, m1 ? "loop %.*s in %s..%s " : "loop %.*s in %s..%s + 1 ", (int)(ne - p), p, f, u);
+    st->changed = true;
+    return eb;
+}
+
+static const struct { const char *vb, *ae; } kLibCalls[] = {
+    { "Contains", "contains" }, { "Has", "has" }, { "Length", "length" }, { "Len", "length" },
+    { "Keys", "keys" }, { "Values", "values" }, { "Sorted", "sorted" }, { "Reversed", "reversed" },
+    { "Join", "join" }, { "Split", "split" }, { "Trim", "trim" }, { "UCase", "upper" }, { "LCase", "lower" },
+};
+
+static void rsSpan(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st, bool cond, bool print) {
+    int depth = 0;
+    const char *c = a;
+    while (c < b && o->ok) {
+        char ch = *c;
+        if (ch == '/' && c + 1 < b && c[1] == '/') { vputn(o, c, (size_t)(b - c)); return; }
+        if (ch == '"' || ch == '\'') {
+            const char *e = aEnd(c, b, ch);
+            if (!e && ch == '\'') {
+                /* a `'` comment */
+                trimOut(o);
+                const char *t = c + 1;
+                while (t < b && *t == '\'') t++;
+                t = skipSp(t, b);
+                vputf(o, " // %.*s", (int)(b - t), t);
+                st->changed = true;
+                return;
+            }
+            if (!e) { vputn(o, c, (size_t)(b - c)); return; }
+            vputn(o, c, (size_t)(e + 1 - c));
+            c = e + 1;
+            continue;
+        }
+        if (ch == '$') { st->bad = true; return; }
+        if (ch == '(' || ch == '[') depth++;
+        else if (ch == ')' || ch == ']') depth--;
+        if (ch == '{' && depth == 0) cond = false;
+        if (ch == '<' && c + 1 < b && c[1] == '>') {
+            vput(o, "!=");
+            c += 2;
+            st->changed = true;
+            continue;
+        }
+        if (ch == '&') {
+            if (c + 1 < b && c[1] == '&') { vput(o, "&&"); c += 2; continue; }
+            if (!print) { st->bad = true; return; }
+            trimOut(o);
+            vput(o, ", ");
+            c = skipSp(c + 1, b);
+            st->changed = true;
+            continue;
+        }
+        if (ch == '=' && cond && depth == 0) {
+            if (c + 1 < b && c[1] == '=') { vput(o, "=="); c += 2; continue; }
+            char pv = c > a ? c[-1] : ' ';
+            if (pv != '!' && pv != '<' && pv != '>' && pv != '=') {
+                vput(o, "==");
+                c++;
+                st->changed = true;
+                continue;
+            }
+        }
+        if (!wordCh(ch) || isdigit((unsigned char)ch) || (c > a && (wordCh(c[-1]) || c[-1] == '.'))) {
+            vputn(o, c, 1);
+            c++;
+            continue;
+        }
+        const char *we = c;
+        while (we < b && wordCh(*we)) we++;
+        const char *nx = skipSp(we, b);
+        const char *rep = NULL;
+        if (spanIs(c, we, "OrElse") || spanIs(c, we, "Or")) rep = "||";
+        else if (spanIs(c, we, "AndAlso") || spanIs(c, we, "And")) rep = "&&";
+        else if (spanIs(c, we, "Mod")) rep = "%";
+        else if (spanIs(c, we, "True")) rep = "true";
+        else if (spanIs(c, we, "False")) rep = "false";
+        if (rep) {
+            vput(o, rep);
+            c = we;
+            st->changed = true;
+            continue;
+        }
+        if (spanIs(c, we, "Not")) {
+            vput(o, "!");
+            c = nx;
+            st->changed = true;
+            continue;
+        }
+        if (spanIs(c, we, "Then")) {
+            if (nx != b && *nx != '{') { st->bad = true; return; }
+            trimOut(o);
+            vput(o, nx == b ? " {" : " ");
+            c = nx;
+            st->changed = true;
+            continue;
+        }
+        if ((spanIs(c, we, "Continue") || spanIs(c, we, "Exit")) &&
+            (kw(nx, b, "For") || kw(nx, b, "While") || kw(nx, b, "Do"))) {
+            vput(o, spanIs(c, we, "Continue") ? "continue" : "break");
+            c = nx;
+            while (c < b && wordCh(*c)) c++;
+            st->changed = true;
+            continue;
+        }
+        if (spanIs(c, we, "ByVal")) { c = nx; st->changed = true; continue; }
+        if (spanIs(c, we, "ByRef")) { st->bad = true; return; }
+        if (spanIs(c, we, "As") || spanIs(c, we, "New")) {
+            bool isNew = spanIs(c, we, "New");
+            const char *te = typeEnd(nx, b), *ta = nx, *tb = te;
+            trimSp(&ta, &tb);
+            VT t;
+            bool nw;
+            char tt[80];
+            if (ta >= tb || !vbType(ta, tb, &t, &nw)) { st->bad = true; return; }
+            if (isNew) {
+                const char *d = defaultOf(t);
+                if (!d) { st->bad = true; return; }
+                vput(o, d);
+            } else {
+                if (!typeText(t, tt, sizeof(tt))) { st->bad = true; return; }
+                trimOut(o);
+                vputf(o, o->u && o->s[o->u - 1] == ')' ? " -> %s" : ": %s", tt);
+                /* `As New List(Of String)`: the type, and its first value */
+                if (nw) {
+                    const char *d = defaultOf(t);
+                    if (!d || tb >= b || *skipSp(tb, b) != ';') { st->bad = true; return; }
+                    vputf(o, " = %s", d);
+                }
+            }
+            c = tb;
+            st->changed = true;
+            continue;
+        }
+        if ((spanIs(c, we, "Integer") || spanIs(c, we, "Int32") || spanIs(c, we, "Long") ||
+             spanIs(c, we, "Double") || spanIs(c, we, "Decimal") || spanIs(c, we, "Single")) && we < b &&
+            *we == '.' && kw(we + 1, b, "TryParse")) {
+            /* `Integer.TryParse(t, d)`: the parse declares `d` and `dOk` */
+            bool isInt = spanIs(c, we, "Integer") || spanIs(c, we, "Int32") || spanIs(c, we, "Long");
+            const char *q = we + 1 + 8;
+            const char *qe = q < b && *q == '(' ? closeOf(q, b) : NULL;
+            const char *pa[3], *pb[3];
+            if (!qe || splitArgs(q + 1, qe, pa, pb, 3) != 2 || !isIdent(pa[1], pb[1])) { st->bad = true; return; }
+            VVar *v = findV(cx, pa[1], pb[1]);
+            if (v && v->fn) { st->bad = true; return; }
+            char vn[40], arg[300], pre[500];
+            snprintf(vn, sizeof(vn), "%.*s", (int)(pb[1] - pa[1]), pa[1]);
+            if (!rsInto(cx, pa[0], pb[0], arg, sizeof(arg), st, false)) { st->bad = true; return; }
+            bool declare = !v || v->tryDel || (!v->dimLine && v->t.k == VK_NONE);
+            if (declare)
+                snprintf(pre, sizeof(pre), "let (%s, %sOk) = %s(%s); ", vn, vn,
+                         isInt ? "try_parse_int" : "try_parse_real", arg);
+            else
+                snprintf(pre, sizeof(pre), "let (%sValue, %sOk) = %s(%s); %s = %sValue; ", vn, vn,
+                         isInt ? "try_parse_int" : "try_parse_real", arg, vn, vn);
+            if (!pushPre(cx, pre)) { st->bad = true; return; }
+            vputf(o, "%sOk", vn);
+            if (!cx->nTry) {
+                cx->nTry = true;
+                snprintf(cx->tryV, sizeof(cx->tryV), "%s", vn);
+                snprintf(cx->tryFn, sizeof(cx->tryFn), "%s", isInt ? "try_parse_int" : "try_parse_real");
+            }
+            c = qe + 1;
+            st->changed = true;
+            continue;
+        }
+        if (spanIs(c, we, "Math") && we < b && *we == '.' && (kw(we + 1, b, "Max") || kw(we + 1, b, "Min"))) {
+            vput(o, kw(we + 1, b, "Max") ? "max" : "min");
+            c = we + 4;
+            st->changed = true;
+            continue;
+        }
+        if (spanIs(c, we, "String") && we < b && *we == '.' && kw(we + 1, b, "Join")) {
+            const char *q = we + 5;
+            const char *qe = q < b && *q == '(' ? closeOf(q, b) : NULL;
+            const char *pa[3], *pb[3];
+            char x[300], y[300];
+            if (!qe || splitArgs(q + 1, qe, pa, pb, 3) != 2 || !rsInto(cx, pa[0], pb[0], x, sizeof(x), st, false) ||
+                !rsInto(cx, pa[1], pb[1], y, sizeof(y), st, false)) {
+                st->bad = true;
+                return;
+            }
+            vputf(o, "join(%s, %s)", y, x);
+            c = qe + 1;
+            st->changed = true;
+            continue;
+        }
+        if ((spanIs(c, we, "println") || spanIs(c, we, "print")) && we < b && *we == '(') {
+            const char *qe = closeOf(we, b);
+            if (!qe) { st->bad = true; return; }
+            vputn(o, c, (size_t)(we - c));
+            vput(o, "(");
+            rsSpan(cx, we + 1, qe, o, st, false, true);
+            vput(o, ")");
+            c = qe + 1;
+            continue;
+        }
+        if (nx < b && *nx == '(' && nx == we) {
+            VVar *fv = findV(cx, c, we);
+            size_t i;
+            for (i = 0; i < sizeof(kLibCalls) / sizeof(kLibCalls[0]); i++)
+                if (spanIs(c, we, kLibCalls[i].vb)) break;
+            if (i < sizeof(kLibCalls) / sizeof(kLibCalls[0]) && !(fv && fv->fn)) {
+                vput(o, kLibCalls[i].ae);
+                c = we;
+                st->changed = true;
+                continue;
+            }
+        }
+        const char *me = rsMember(cx, c, b, o, st);
+        if (me) {
+            c = me;
+            continue;
+        }
+        vputn(o, c, (size_t)(we - c));
+        c = we;
+    }
+}
+
+/* line l, Aether's in form, with the Visual Basic it still holds in
+ * Aether's words; false when it holds none, or what it holds is not this
+ * file's to write */
+static bool resid(VCtx *cx, int l, char *out, size_t n) {
+    VLine *L = &cx->L[l];
+    out[0] = '\0';
+    if (L->kind != VL_AETH || !L->a || L->a >= L->b) return false;
+    const char *a = L->a, *b = L->b;
+    if (a + 1 < b && a[0] == '/' && a[1] == '/') return false;
+    cx->preU = 0;
+    cx->pre[0] = '\0';
+    char body[900];
+    VBuf o = { body, sizeof(body), 0, true };
+    body[0] = '\0';
+    RState st = { false, false };
+    bool cond = kw(a, b, "if") || kw(a, b, "loop") || kw(a, b, "while") ||
+                (*a == '}' && kw(skipSp(a + 1, b), b, "else"));
+    const char *h = rsLoopHead(cx, a, b, &o, &st);
+    if (h) a = h;
+    else if (kw(a, b, "while")) {
+        vput(&o, "loop");
+        a += 5;
+        st.changed = true;
+    }
+    rsSpan(cx, a, b, &o, &st, cond, false);
+    if (!o.ok || st.bad || !st.changed) return false;
+    if (cx->preU && *L->a == '}') return false;
+    int w = snprintf(out, n, "%s%s", cx->pre, body);
+    return w > 0 && (size_t)w < n;
 }
 
 /* ---- names and the plan ---- */
@@ -2041,20 +2526,69 @@ static void names(VCtx *cx) {
                 while (ne < b && wordCh(*ne)) ne++;
                 const char *c = skipSp(ne, b);
                 VVar *v = addV(cx, p, ne);
-                if (!v || c >= b || *c != ':') break;
-                const char *eq = c + 1;
+                bool asT = kw(c, b, "As");
+                if (!v || c >= b || (*c != ':' && !asT)) break;
+                const char *eq = asT ? c + 2 : c + 1;
                 int d = 0;
-                while (eq < b && !(*eq == '=' && d == 0)) {
-                    if (*eq == '[') d++;
-                    else if (*eq == ']') d--;
+                while (eq < b && !(*eq == '=' && d == 0) && *eq != ';') {
+                    if (*eq == '[' || *eq == '(') d++;
+                    else if (*eq == ']' || *eq == ')') d--;
                     eq++;
                 }
-                aethType(c + 1, eq, &v->t);
+                bool nw;
+                if (asT) vbType(skipSp(c + 2, eq), eq, &v->t, &nw);
+                else aethType(c + 1, eq, &v->t);
+                /* `let d: Int = 0;`: a parse after it may declare `d` instead */
+                v->dimLine = l;
+                const char *va = eq < b && *eq == '=' ? eq + 1 : b, *vb = b;
+                while (vb > va && (vb[-1] == ';' || vb[-1] == ' ')) vb--;
+                va = skipSp(va, vb);
+                v->dimBare = va >= vb || spanIs(va, vb, "0") || spanIs(va, vb, "0.0") || spanIs(va, vb, "\"\"") ||
+                             spanIs(va, vb, "false");
+            } else if (kw(a, b, "for") || kw(a, b, "For")) {
+                /* `for k As String In E {`, Visual Basic's loop in Aether's form */
+                const char *p = skipSp(a + 3, b);
+                if (kw(p, b, "Each")) p = skipSp(p + 4, b);
+                const char *ne = p;
+                while (ne < b && wordCh(*ne)) ne++;
+                const char *r = skipSp(ne, b);
+                const char *in = topWord(r, b, "In");
+                if (!in) in = topWord(r, b, "in");
+                VVar *v = ne > p && in ? addV(cx, p, ne) : NULL;
+                if (!v) break;
+                bool nw;
+                if (kw(r, b, "As") && vbType(skipSp(r + 2, in), in, &v->t, &nw)) break;
+                const char *ea = skipSp(in + 2, b), *eb = b;
+                if (eb > ea && eb[-1] == '{') eb--;
+                trimSp(&ea, &eb);
+                v->t.k = aethElemKind(cx, ea, eb);
             } else if (kw(a, b, "fn")) {
                 const char *p = skipSp(a + 2, b), *ne = p;
                 while (ne < b && wordCh(*ne)) ne++;
                 VVar *v = addV(cx, p, ne);
                 if (v) v->fn = true;
+                /* `fn Mean(total: Real, n: Int) -> Real {`: its parameters, and
+                 * what it gives */
+                const char *pe = ne < b && *ne == '(' ? closeOf(ne, b) : NULL;
+                if (!pe) break;
+                const char *pa[12], *pb[12];
+                int n = splitArgs(ne + 1, pe, pa, pb, 12);
+                for (int i = 0; i < n; i++) {
+                    const char *x = pa[i], *y = pb[i], *col = x;
+                    while (col < y && *col != ':') col++;
+                    if (col >= y) continue;
+                    const char *xe = col;
+                    trimSp(&x, &xe);
+                    VVar *pv = addV(cx, x, xe);
+                    if (pv) aethType(skipSp(col + 1, y), y, &pv->t);
+                }
+                const char *ar = skipSp(pe + 1, b);
+                if (v && ar + 1 < b && ar[0] == '-' && ar[1] == '>') {
+                    const char *ta = skipSp(ar + 2, b), *tb = b;
+                    if (tb > ta && tb[-1] == '{') tb--;
+                    trimSp(&ta, &tb);
+                    aethType(ta, tb, &v->t);
+                }
             } else if (kw(a, b, "loop")) {
                 const char *p = skipSp(a + 4, b), *ne = p;
                 while (ne < b && wordCh(*ne)) ne++;
@@ -2075,7 +2609,9 @@ static void names(VCtx *cx) {
      * `d` is at the parse or after it, inside the parse's block */
     for (int l = 1; l <= cx->n; l++) {
         VLine *L = &cx->L[l];
-        if (L->kind == VL_AETH || L->kind == VL_BLANK || L->kind == VL_COMMENT || !L->a) continue;
+        if (L->kind == VL_BLANK || L->kind == VL_COMMENT || !L->a) continue;
+        /* an Aether `if` or statement that still holds the parse */
+        if (L->kind == VL_AETH && (*L->a == '}' || kw(L->a, L->b, "let") || kw(L->a, L->b, "fn"))) continue;
         const char *tp = spanStr(L->a, L->b, ".TryParse(");
         if (!tp) continue;
         const char *q = tp + 9;
@@ -2084,7 +2620,7 @@ static void names(VCtx *cx) {
         if (!qe || splitArgs(q + 1, qe, pa, pb, 3) != 2 || !isIdent(pa[1], pb[1])) continue;
         VVar *v = findV(cx, pa[1], pb[1]);
         if (!v || !v->dimLine || !v->dimBare || v->dimLine >= l || v->tryLine) continue;
-        if (L->kind != VL_IF && L->kind != VL_IFONE && L->kind != VL_STMT) continue;
+        if (L->kind != VL_IF && L->kind != VL_IFONE && L->kind != VL_STMT && L->kind != VL_AETH) continue;
         int scope = L->parent, sub = subOf(cx, l);
         if (subOf(cx, v->dimLine) != sub) continue;
         bool ok = true;
@@ -2103,7 +2639,7 @@ static void names(VCtx *cx) {
 
 enum {
     VF_COMMENT = 1, VF_DIM = 2, VF_LOOP = 4, VF_IF = 8, VF_END = 16, VF_OPS = 32, VF_CONT = 64,
-    VF_INDEX = 128, VF_METHOD = 256, VF_WRITE = 512, VF_STMT = 1024
+    VF_INDEX = 128, VF_METHOD = 256, VF_WRITE = 512, VF_STMT = 1024, VF_SELECT = 2048
 };
 
 static unsigned formsOf(VCtx *cx, int l) {
@@ -2116,6 +2652,7 @@ static unsigned formsOf(VCtx *cx, int l) {
     case VL_IF: case VL_ELSEIF: case VL_ELSE: case VL_IFONE: f |= VF_IF; break;
     case VL_ENDIF: case VL_NEXT: case VL_ENDSUB: case VL_ENDWHILE: f |= VF_END; break;
     case VL_CONTINUE: case VL_EXIT: f |= VF_CONT; break;
+    case VL_SELECT: case VL_CASE: case VL_ENDSELECT: f |= VF_SELECT; break;
     case VL_STMT: f |= VF_STMT; break;
     default: break;
     }
@@ -2167,6 +2704,8 @@ static void restNote(VCtx *cx, const bool *told, char *note, size_t n) {
     if (forms & VF_INDEX) items[ni++] = "`xs(i)` and `m(k)` are `xs[i]` and `m[k]`";
     if (forms & VF_METHOD) items[ni++] = "`m.ContainsKey(k)` is `has(m, k)`, `m.Add(k, v)` is `m[k] = v;` and `xs.Add(v)` is `xs = xs + [v];`";
     if (forms & VF_WRITE) items[ni++] = "`Console.WriteLine(a & b)` is `fx { println(a, b); }`";
+    if (forms & VF_SELECT)
+        items[ni++] = "`Select Case m` with `Case Is < 0` and `Case Else` is `if m < 0 { ... } else { ... }`";
     if (forms & VF_STMT) items[ni++] = "each statement ends with `;`";
     char body[1000];
     size_t bu = (size_t)snprintf(body, sizeof(body), " %d more lines, %d to %d, are still Visual Basic, and the build "
@@ -2190,11 +2729,12 @@ static void closerWord(VCtx *cx, int e, char *w, size_t n) {
 }
 
 static bool isOpener(int k) {
-    return k == VL_SUB || k == VL_FOREACH || k == VL_FOR || k == VL_WHILE || k == VL_IF;
+    return k == VL_SUB || k == VL_FOREACH || k == VL_FOR || k == VL_WHILE || k == VL_IF || k == VL_SELECT;
 }
 
 static bool isCloser(int k) {
-    return k == VL_ENDSUB || k == VL_NEXT || k == VL_ENDWHILE || k == VL_ENDIF || k == VL_ELSE || k == VL_ELSEIF;
+    return k == VL_ENDSUB || k == VL_NEXT || k == VL_ENDWHILE || k == VL_ENDIF || k == VL_ELSE || k == VL_ELSEIF ||
+           k == VL_CASE || k == VL_ENDSELECT;
 }
 
 static PSCAL_THREAD_LOCAL char g_vbHint[4000];
@@ -2219,6 +2759,66 @@ static VCtx *planFor(const char *src) {
     return cx;
 }
 
+/* Lines Aether's in form that still hold Visual Basic: the error's line
+ * (rl) first, then the rest in order, a `let` a parse there declares
+ * deleted with it, then the forms of the lines that are still Visual
+ * Basic */
+static const char *residHint(VCtx *cx, int rl, const char *lead) {
+    static PSCAL_THREAD_LOCAL char texts[10][700];
+    int ls[10], nl = 0, more = 0, firstMore = 0;
+    size_t total = 0;
+    char rx[900];
+    if (!resid(cx, rl, texts[0], sizeof(texts[0]))) return NULL;
+    ls[nl++] = rl;
+    total += strlen(texts[0]);
+    for (int l = 1; l <= cx->n; l++) {
+        if (l == rl || cx->L[l].kind != VL_AETH || !resid(cx, l, rx, sizeof(rx))) continue;
+        if (nl >= 8 || total + strlen(rx) > 1300) {
+            if (!more++) firstMore = l;
+            continue;
+        }
+        snprintf(texts[nl], sizeof(texts[nl]), "%s", rx);
+        total += strlen(rx);
+        ls[nl++] = l;
+    }
+    /* the notes: what the told lines hold */
+    cx->nMap = cx->nList = cx->nTry = cx->nAmp = cx->nJoin = cx->nFor = cx->nModule = false;
+    for (int i = 0; i < nl; i++) (void)resid(cx, ls[i], rx, sizeof(rx));
+    bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
+    if (!told) return NULL;
+    for (int i = 0; i < nl; i++) told[ls[i]] = true;
+    VBuf h = { g_vbHint, sizeof(g_vbHint), 0, true };
+    g_vbHint[0] = '\0';
+    if (lead) vputf(&h, "%sin Aether line %d is `%s`.", lead, rl, texts[0]);
+    else vputf(&h, "this line still holds Visual Basic: in Aether it is `%s`.", texts[0]);
+    if (nl == 2) vputf(&h, " Line %d holds Visual Basic too: in Aether it is `%s`.", ls[1], texts[1]);
+    else if (nl > 2) {
+        vput(&h, " Lines ");
+        for (int i = 1; i < nl; i++) vputf(&h, "%s%d", i == 1 ? "" : i == nl - 1 ? " and " : ", ", ls[i]);
+        vput(&h, " hold Visual Basic too: in Aether they are ");
+        for (int i = 1; i < nl; i++) vputf(&h, "%s`%s`", i == 1 ? "" : i == nl - 1 ? " and " : ", ", texts[i]);
+        vput(&h, ".");
+    }
+    /* `let d: Int = 0;` that a told parse declares */
+    for (int i = 0; i < cx->nv; i++) {
+        VVar *v = &cx->v[i];
+        if (!v->tryDel || !v->tryLine || !told[v->tryLine] || !v->dimLine) continue;
+        vputf(&h, " Delete line %d: `let (%s, %sOk)` on line %d declares `%s`.", v->dimLine, v->name, v->name,
+              v->tryLine, v->name);
+        told[v->dimLine] = true;
+    }
+    if (more == 1) vputf(&h, " Line %d holds Visual Basic as well.", firstMore);
+    else if (more > 1) vputf(&h, " %d more lines hold Visual Basic as well, the first on line %d.", more, firstMore);
+    if (cx->nTry)
+        vputf(&h, " `%s(t)` gives the number and whether `t` was one: `%sOk` is what `TryParse` returned.",
+              cx->tryFn, cx->tryV);
+    char note[1100] = "";
+    restNote(cx, told, note, sizeof(note));
+    vput(&h, note);
+    free(told);
+    return h.ok ? g_vbHint : NULL;
+}
+
 typedef struct {
     int line;
     char text[700];
@@ -2234,6 +2834,14 @@ static const char *vbHint(int line, const char *lead) {
     VCtx *cx = planFor(src);
     if (!cx || line > cx->n) return NULL;
     char xl[1400];
+    /* a line Aether's in form that still holds Visual Basic, or the one
+     * before it (the parser can stop a line late) */
+    for (int l = line, back = 0; l >= 1 && back < 2; l--) {
+        if (cx->L[l].kind == VL_BLANK) continue;
+        back++;
+        if (cx->L[l].kind != VL_AETH) break;
+        if (resid(cx, l, xl, sizeof(xl))) return residHint(cx, l, lead);
+    }
     int target = line;
     if (xlChanged(cx, line, xl, sizeof(xl)) == XL_FAIL) {
         /* the parser can stop a line late: the code line before it */
@@ -2292,8 +2900,29 @@ static const char *vbHint(int line, const char *lead) {
         total += strlen(xl);
         told[l] = true;
         ni++;
+        /* a `Select Case`'s `Case` lines, told with it; the first takes its
+         * `End Select` */
+        if (L->kind == VL_SELECT) {
+            bool firstCase = true;
+            for (int m = l + 1; m <= cx->n && ni < 12 && (!L->closer || m < L->closer); m++) {
+                if (cx->L[m].opener != l || cx->L[m].kind != VL_CASE || told[m]) continue;
+                char cx2[700];
+                if (xlChanged(cx, m, cx2, sizeof(cx2)) != XL_OK) break;
+                Told *u = &items[ni++];
+                memset(u, 0, sizeof(*u));
+                u->line = m;
+                snprintf(u->text, sizeof(u->text), "%s", cx2);
+                total += strlen(cx2);
+                told[m] = true;
+                if (firstCase && L->closer && cx->L[L->closer].kind != VL_AETH) {
+                    u->closer = L->closer;
+                    told[L->closer] = true;
+                }
+                firstCase = false;
+            }
+        }
         /* its end, told with it */
-        if ((isOpener(L->kind) || L->kind == VL_MODULE) && L->closer && cx->L[L->closer].kind != VL_AETH) {
+        else if ((isOpener(L->kind) || L->kind == VL_MODULE) && L->closer && cx->L[L->closer].kind != VL_AETH) {
             t->closer = L->closer;
             t->closerDel = L->kind == VL_MODULE;
             told[L->closer] = true;
@@ -2379,7 +3008,7 @@ static const char *vbHint(int line, const char *lead) {
         vput(&h, ".");
     }
     int dels[24], nd = 0;
-    bool mod = false, imp = false, tryDim = false;
+    bool mod = false, imp = false, tryDim = false, sel = false;
     char tryMsg[160] = "";
     for (int i = 0; i < cx->nv && !tryMsg[0]; i++) {
         VVar *v = &cx->v[i];
@@ -2395,7 +3024,8 @@ static const char *vbHint(int line, const char *lead) {
             int k = cx->L[items[i].line].kind;
             mod |= k == VL_MODULE;
             imp |= k == VL_IMPORTS;
-            tryDim |= k == VL_DIM;
+            tryDim |= k == VL_DIM || k == VL_AETH;
+            sel |= k == VL_SELECT;
         }
         if (items[i].closer && items[i].closerDel) dels[nd++] = items[i].closer;
     }
@@ -2408,8 +3038,9 @@ static const char *vbHint(int line, const char *lead) {
     if (nd) {
         vput(&h, nd == 1 ? " Delete line " : " Delete lines ");
         for (int i = 0; i < nd; i++) vputf(&h, "%s%d", i == 0 ? "" : i == nd - 1 ? " and " : ", ", dels[i]);
-        vputf(&h, ":%s%s%s", mod ? " Aether has no `Module`: `fn main()` is the program;" : "",
-              imp ? " Aether imports nothing for these;" : "", tryDim ? tryMsg : "");
+        vputf(&h, ":%s%s%s%s", mod ? " Aether has no `Module`: `fn main()` is the program;" : "",
+              imp ? " Aether imports nothing for these;" : "", tryDim ? tryMsg : "",
+              sel ? " Aether has no `Select Case`: its `Case` lines are an `if` chain;" : "");
         if (h.ok && h.u && h.s[h.u - 1] == ';') h.s[h.u - 1] = '.';
     }
     /* notes */
@@ -2424,8 +3055,8 @@ static const char *vbHint(int line, const char *lead) {
     if (cx->nList) vputf(&h, " An Aether list grows as it is given items: `%s.Add(v)` is `%s = %s + [v];`.",
                          cx->listTxt, cx->listTxt, cx->listTxt);
     if (cx->nTry)
-        vputf(&h, " `try_parse_int(t)` gives the number and whether `t` was one: `%sOk` is what `TryParse` returned.",
-              cx->tryV);
+        vputf(&h, " `%s(t)` gives the number and whether `t` was one: `%sOk` is what `TryParse` returned.",
+              cx->tryFn, cx->tryV);
     if (cx->nAmp && cx->nJoin)
         vput(&h, " `println` takes the pieces `&` joined, separated by commas; elsewhere a `Text` is joined with `+`, "
                  "a number turned into text by `int_to_text` first.");
@@ -2457,6 +3088,13 @@ const char *aetherVbNameHint(const char *ident) {
         char lead[120];
         snprintf(lead, sizeof(lead), "`%s` is on line %d, which is still Visual Basic: ", ident, l);
         return vbHint(l, lead);
+    }
+    for (int l = 1; l <= cx->n; l++) {
+        VLine *V = &cx->L[l];
+        if (V->kind != VL_AETH || !usesName(V, ident) || !resid(cx, l, xl, sizeof(xl))) continue;
+        char lead[120];
+        snprintf(lead, sizeof(lead), "`%s` is on line %d, which still holds Visual Basic: ", ident, l);
+        return residHint(cx, l, lead);
     }
     return NULL;
 }

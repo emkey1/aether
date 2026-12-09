@@ -1,0 +1,7 @@
+this line still holds Visual Basic: in Aether it is `if length(parts) != 3 {`.
+Lines 17, 22, 33, 37, 42 and 49 hold Visual Basic too
+`let (d, dOk) = try_parse_int(parts[2]); if !dOk || d < 1 || d > 60 {`
+`if !contains(late, m) { late = late + [m]; }`
+`loop k in sorted(keys(loans)) {`
+Delete line 21: `let (d, dOk)` on line 22 declares `d`.
+!write `length(parts)`

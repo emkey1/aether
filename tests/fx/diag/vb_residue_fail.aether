@@ -1,0 +1,55 @@
+fn main() -> Void {
+    // member,book,days
+    let lines: Text[] = ["ana,dune,12", "bob,neuromancer,21", "cy,dune,7", "ana,hail mary,7", "bad line", "dee,dune,3", "bob,snow crash,15", "ana,dune,0", "eve,dune,61", "frank,dune,abc", ",,", "", "bo,project hail mary,45", "cy,dune,14"];
+    let loans: Map[Text, Int] = {};
+    let total: Map[Text, Int] = {};
+    let lent: Map[Text, Int] = {};
+    let skipped: Int = 0;
+    let late: Text[] = [];
+    loop line in lines {
+        let parts: Text[] = split(line, ",");
+        if parts.Length != 3 {
+            skipped += 1;
+            continue;
+        }
+        let m: Text = parts[0];
+        let b: Text = parts[1];
+        if m == "" OrElse b == "" {
+            skipped += 1;
+            continue;
+        }
+        let d: Int = 0;
+        if !Integer.TryParse(parts[2], d) OrElse d < 1 OrElse d > 60 {
+            skipped += 1;
+            continue;
+        }
+        if !has(loans, m) { loans[m] = 0; }
+        if !has(total, m) { total[m] = 0; }
+        if !has(lent, b) { lent[b] = 0; }
+        loans[m] += 1;
+        total[m] += d;
+        lent[b] += 1;
+        if d > 30 {
+            if !Contains(late, m) { late = late + [m]; }
+        }
+    }
+    late = sorted(late);
+    for k As String In sorted(keys(loans)) {
+        fx { println(k, ": ", loans[k], " loans, ", total[k], " days"); }
+    }
+    let bestBook: Text = "";
+    let bestCount: Int = 0;
+    for b2 As String In sorted(keys(lent)) {
+        if lent[b2] > bestCount {
+            bestCount = lent[b2];
+            bestBook = b2;
+        }
+    }
+    fx { println("most lent: ", bestBook, " (", bestCount, ")"); }
+    if late.Count == 0 {
+        fx { println("late: none"); }
+    } else {
+        fx { println("late: ", join(late, " ")); }
+    }
+    fx { println("skipped: ", skipped); }
+}

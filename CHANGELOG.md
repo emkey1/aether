@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-19
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Visual Basic series: in round 1290 the tester took `-18`'s hint for all
+55 lines in one answer and kept Visual Basic inside seven of them (`parts.Length`, `OrElse` on two lines,
+`Integer.TryParse(parts[2], d)` after `let d: Int = 0;`, `Contains(late, m)`, `for k As String In ...` twice,
+`late.Count`); the build tells such lines one per answer, two of them only with the generic "missing operator or `=`
+between `OrElse` and ...", and the program ran at round 1293. Round 1295's second task brought `Select Case` and
+`Double.TryParse`.
+
+- **Visual Basic left on lines that are Aether's in form, told together** (`vb_residue_fail`,
+  `vb_residue_forms_fail`, `vb_residue_loop_fail`, `vb_residue_parse_fail`). An error on such a line, in a program
+  with Visual Basic's marks, tells that line in Aether and up to seven more like it, then how many are left:
+  `OrElse`, `AndAlso`, `Not`, `<>`, `Mod`, `=` in a test and a closing `Then`; `x.Length` and `x.Count` as
+  `length(x)`, `m.ContainsKey(k)` as `has(m, k)`, `xs.Add(v)` and `m.Add(k, v)`, `Contains(...)` as `contains(...)`;
+  `Integer.TryParse(t, d)` as `let (d, dOk) = try_parse_int(t);` before the line, a `let d: Int = 0;` that only the
+  parse sets deleted with it; `Math.Max`, `String.Join`, `As` types in `fn` and `let` lines, `As New List(Of
+  String)` as `: Text[] = []`, `for k As String In E {` and `for i = 0 To n - 1 {` as `loop`, and a `'` comment.
+  `Integer.TryParse(` and `for k As String In` now mark a program as Visual Basic. A walk that takes every hint word
+  for word from round 1290's program runs and prints the task's output after one answer.
+- **`Select Case`** (`vb_select_fail`): `Select Case m` is deleted, its `Case Is < 0`, `Case 1, 2`, `Case 1 To 5`
+  and `Case Else` lines are an `if` chain on `m`, told with it, and `End Select` is `}`.
+- `Double.TryParse` is told with `try_parse_real` in its note as well as its line (`vb_tryparse_real_fail`); a
+  function whose line is already Aether's keeps its parameters' and result's types, so `{Mean(sums(k),
+  counts(k)):F2}` in a `$"..."` is told as `format_float(Mean(sums[k], counts[k]), 2)` (`vb_interp_call_fail`).
+  A walk from round 1295's program runs and prints that task's output after eight answers.
+
 ## 2026-12-09-18
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

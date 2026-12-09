@@ -1,0 +1,10 @@
+this line still holds Visual Basic: in Aether it is `fn Total(q: Int, p: Real) -> Real {`.
+`let items: Text[] = [];`
+`let prices: Map[Text, Real] = {};`
+`loop i in 0..length(lines) {`
+`let (n, nOk) = try_parse_int(parts[1]); if !nOk {`
+`best = max(best, t);`
+`items = items + [parts[0]];`
+`prices[parts[0]] = t;`
+Delete line 12: `let (n, nOk)` on line 13 declares `n`.
+2 more lines hold Visual Basic as well, the first on line 20.

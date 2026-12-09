@@ -1,0 +1,68 @@
+    // station,temp
+    fn Mean(total: Real, n: Int) -> Real {
+        ret total / n;
+    }
+    fn main() -> Void {
+        let data: Text[] = ["oslo,-3.5", "rome,12.0", "oslo,2.0", "rome,16.5", "perth,25.0", "oslo,-1.0", "bogus,abc", "rome,", ",3.0", "", "perth,26.5", "dover,-0.5", "dover,70", "rome,14.25", "cy,x"];
+        let counts: Map[Text, Int] = {};
+        let sums: Map[Text, Real] = {};
+        let lows: Map[Text, Real] = {};
+        let highs: Map[Text, Real] = {};
+        let skipped: Int = 0;
+        loop i in 0..length(data) {
+            let parts: Text[] = split(data[i], ",");
+            if length(parts) != 2 {
+                skipped += 1
+                continue;
+            }
+            let s: Text = parts[0];
+            if s == "" {
+                skipped += 1
+                continue;
+            }
+            let (t, tOk) = try_parse_real(parts[1]); if !tOk || t < -60 || t > 60 {
+                skipped += 1
+                continue;
+            }
+            if !has(counts, s) {
+                counts[s] = 1;
+                sums[s] = t;
+                lows[s] = t;
+                highs[s] = t;
+            } else {
+                counts[s] += 1;
+                sums[s] += t;
+                lows[s] = min(lows[s], t);
+                highs[s] = max(highs[s], t);
+            }
+        }
+        loop k in sorted(keys(counts)) {
+            fx { println(k, ": ", counts[k], " readings, min ", format_float(lows[k], 2), ", max ", format_float(highs[k], 2), ", mean ", format_float(Mean(sums[k], counts[k]), 2)); }
+        }
+        let bestStation: Text = "";
+        let bestMean: Real = -999.0;
+        loop k in sorted(keys(counts)) {
+            if Mean(sums[k], counts[k]) > bestMean {
+                bestMean = Mean(sums[k], counts[k]);
+                bestStation = k
+            }
+        }
+        Console.WriteLine("warmest: " & bestStation & " (" & String.Format("{0:F2}", bestMean) & ")")
+        Dim bands As String = ""
+        For Each k As String In counts.Keys.OrderBy(Function(x) x)
+            Dim m As Double = Mean(sums(k), counts(k))
+            Dim band As String
+            Select Case m
+                Case Is < 0
+                    band = "cold"
+                Case Is < 15
+                    band = "mild"
+                Case Else
+                    band = "warm"
+            End Select
+            If bands <> "" Then bands &= ", "
+            bands &= k & " " & band
+        Next
+        Console.WriteLine("bands: " & bands)
+        Console.WriteLine("skipped: " & skipped)
+    }
