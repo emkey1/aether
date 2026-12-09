@@ -771,6 +771,15 @@ def restore_base_files(base: Path, merged: Path) -> None:
         if (base / name).is_file():
             shutil.copy2(base / name, merged / name)
     print(f"merged export: non-weight files restored from {base}", flush=True)
+    # A quantized base (an FP8 release) says so in its config.json. The merged weights are 16-bit and carry no scale
+    # tensors, so that claim must not come back with the file: a loader would look for scales that are not there.
+    config = merged / "config.json"
+    if config.is_file():
+        data = json.loads(config.read_text(encoding="utf-8"))
+        if data.pop("quantization_config", None) is not None:
+            config.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            print("merged export: quantization_config left out of the restored config.json (the merged weights are 16-bit)",
+                  flush=True)
 
 
 def export_merged_16bit(model, tokenizer, output_dir: Path) -> Path:
@@ -827,18 +836,24 @@ def export_only(
     export_merged: bool = False,
     merged_output_dir: Path | None = None,
     loader: str = "language",
+    loader_kwargs: str = "{}",
 ) -> list[str]:
-    model, loaded = fast_loader(loader).from_pretrained(
-        attn_implementation="sdpa",
-        model_name=str(adapter_dir),
-        max_seq_length=max_seq_length,
-        dtype=dtype,
-        load_in_4bit=load_in_4bit,
-        load_in_8bit=load_in_8bit,
-        local_files_only=local_files_only,
-        device_map=device_map,
-        gpu_memory_utilization=gpu_memory_utilization,
-    )
+    # The same family overrides as the training load: a loader that refuses one of the trainer's default arguments
+    # refuses it here too, and a merge that loaded differently from the training would not be that model's merge.
+    model, loaded = fast_loader(loader).from_pretrained(**merged_kwargs(
+        dict(
+            attn_implementation="sdpa",
+            model_name=str(adapter_dir),
+            max_seq_length=max_seq_length,
+            dtype=dtype,
+            load_in_4bit=load_in_4bit,
+            load_in_8bit=load_in_8bit,
+            local_files_only=local_files_only,
+            device_map=device_map,
+            gpu_memory_utilization=gpu_memory_utilization,
+        ),
+        loader_kwargs, "--loader-kwargs"))
+    print(f"adapter loaded for export: {memory_report()}", flush=True)
     tokenizer = loaded.tokenizer if loader == "fast_model" else loaded
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -1000,6 +1015,10 @@ def main() -> int:
 
     methods = [method.strip() for method in args.export_gguf.split(",") if method.strip()]
     if args.adapter_dir is not None:
+        # The export loads the whole model too: the same floor on the host's memory as a training run (exit 7).
+        export_guard = MemoryGuard(args.min_available_gb, log_seconds=args.memory_log_seconds,
+                                   relief_gb=memory_relief_gb(args.min_available_gb, args.memory_relief_gb))
+        export_guard.start()
         exported = export_only(
             model_id=args.model_id,
             adapter_dir=args.adapter_dir,
@@ -1015,6 +1034,7 @@ def main() -> int:
             export_merged=args.export_merged_16bit,
             merged_output_dir=args.merged_output_dir,
             loader=args.loader,
+            loader_kwargs=args.loader_kwargs,
         )
         if exported:
             (args.output_dir / "gguf_exports.json").write_text(
