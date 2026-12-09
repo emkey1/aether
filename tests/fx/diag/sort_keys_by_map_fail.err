@@ -1,0 +1,4 @@
+`type TextKey { item: Text; revenue: Real; }`
+`loop k in keys(revenue) { rows = rows + [new TextKey { item: k, revenue: revenue[k] }]; }`
+sort by "item" first
+!revenue: Int

@@ -1,0 +1,4 @@
+Ruby's `q = Integer(qs)` is `let (q, qOk) = try_parse_int(qs);`
+so `q == nil` is `!qOk`
+so `p == nil` is `!pOk`
+!is `if ok`

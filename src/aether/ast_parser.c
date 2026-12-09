@@ -23660,6 +23660,34 @@ const char *aetherGoErrNilHint(const char *name) {
         }
     }
     if (!found) return NULL;
+    /* Ruby's `q = Integer(qs)` ... `if q == nil`: `q` is the value, `nil`
+     * when the parse failed, so `q == nil` is `!qOk`, where Go's `err ==
+     * nil` is `ok`; this hint had Go's reading, "`if q == nil` is `if ok`",
+     * backwards (round 1216's program, walked ahead) */
+    for (int f = 0; f < 2; f++) {
+        char pat[64];
+        snprintf(pat, sizeof(pat), "%s = %s(", name, f ? "Float" : "Integer");
+        for (const char *c = strstr(src, pat); c; c = strstr(c + 1, pat)) {
+            if (c > src && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+            const char *a0 = c + strlen(pat), *a1 = a0;
+            int depth = 0;
+            while (*a1 && *a1 != '\n' && !(depth == 0 && (*a1 == ',' || *a1 == ')'))) {
+                if (*a1 == '(') depth++;
+                else if (*a1 == ')') depth--;
+                a1++;
+            }
+            if ((*a1 != ',' && *a1 != ')') || a1 == a0 || a1 - a0 > 60) break;
+            const char *s1 = c;
+            while (*s1 && *s1 != '\n') s1++;
+            while (s1 > c && (s1[-1] == ' ' || s1[-1] == '\t' || s1[-1] == '\r' || s1[-1] == ';')) s1--;
+            if (s1 - c > 80) break;
+            snprintf(buf, sizeof(buf), "Aether has no `nil`: Ruby's `%.*s` is `let (%s, %sOk) = %s(%.*s);`, whose Bool "
+                     "is true when the parse worked, so `%s %s nil` is `%s%sOk`.", (int)(s1 - c), c, name, name,
+                     f ? "try_parse_real" : "try_parse_int", (int)(a1 - a0), a0, name, neq ? "!=" : "==",
+                     neq ? "" : "!", name);
+            return buf;
+        }
+    }
     /* the program's own `let (n, ok) = try_parse_int(...)` */
     char okName[40] = "", fnName[40] = "";
     for (const char *c = strstr(src, "= try_"); c; c = strstr(c + 1, "= try_")) {

@@ -1,0 +1,2 @@
+warning: [NARROW-001]
+declare the field Real, `revenue: Real;` in line 1's `type Row`

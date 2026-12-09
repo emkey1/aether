@@ -1,0 +1,3 @@
+[AETH-RUNTIME-ARG-COUNT] split expects exactly 2 arguments
+a split takes no limit
+`let i: Int = index_of(t, sep); let head: Text = t[..i]; let rest: Text = t[i + length(sep)..];`

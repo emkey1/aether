@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let revenue: Map[Text, Real] = {};
+    revenue["apple"] = 3.5;
+    revenue["cherry"] = 6.0;
+    loop i in sorted_by_desc(keys(revenue), "revenue") {
+        fx { println(i); }
+    }
+}

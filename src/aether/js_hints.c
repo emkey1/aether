@@ -17,6 +17,7 @@
  * aetherRbSplitHint. */
 
 #include "js_hints.h"
+#include "aether/parser.h"
 
 #include <ctype.h>
 #include <stdbool.h>
@@ -114,6 +115,27 @@ static bool jsNameIsSet(const char *name, size_t nl) {
 
 static bool jsExpr(JsBuf *o, const char *a, const char *b, int depth);
 static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth);
+
+/* Whether a `type` the program declares has a field `name`: Ruby's `r.revenue`
+ * on such a record is Aether's field, not a method to give up on (a model
+ * tester's round 1219: `#{format('%.2f', r.revenue)}` was copied whole). */
+static bool jsRecordField(const char *name, size_t nl) {
+    if (!g_jsSrc || !nl || nl > 60) return false;
+    for (const char *t = strstr(g_jsSrc, "type "); t; t = strstr(t + 1, "type ")) {
+        if (t > g_jsSrc && t[-1] != '\n' && t[-1] != ' ' && t[-1] != '\t') continue;
+        const char *o = strchr(t, '{');
+        if (!o) break;
+        const char *e = strchr(o, '}');
+        if (!e) break;
+        for (const char *f = o + 1; f + nl < e; f++) {
+            if (strncmp(f, name, nl) != 0 || jsIdent(f[-1]) || jsIdent(f[nl])) continue;
+            const char *c = f + nl;
+            while (c < e && *c == ' ') c++;
+            if (*c == ':') return true;
+        }
+    }
+    return false;
+}
 
 /* Whether the program declares `name` a Text, `name: Text =` or `let name =
  * "..."`. */
@@ -331,6 +353,7 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
                 else if (JSM("first")) snprintf(tmp, sizeof(tmp), "%s[0]", cur);
                 else if (JSM("min")) snprintf(tmp, sizeof(tmp), "min_of(%s)", cur);
                 else if (JSM("max")) snprintf(tmp, sizeof(tmp), "max_of(%s)", cur);
+                else if (jsRecordField(m0, (size_t)(m1 - m0))) snprintf(tmp, sizeof(tmp), "%s.%.*s", cur, (int)(m1 - m0), m0);
                 else return false;
                 snprintf(cur, sizeof(cur), "%s", tmp);
                 c = m1;
@@ -492,7 +515,7 @@ bool aetherJsExprText(const char *src, const char *a, const char *b, char *out, 
 
 bool aetherRbExprText(const char *src, const char *a, const char *b, char *out, size_t n) {
     g_jsRuby = true;
-    bool ok = aetherJsExprText(src, a, b, out, n);
+    bool ok = aetherJsExprText(src ? src : aetherGetLastSource(), a, b, out, n);
     g_jsRuby = false;
     return ok;
 }

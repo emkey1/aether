@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-8
+
+The front end and pins pscal-core `64d6c23` and rea `6925e7f`, on `1.21-dev`; not a release. No program changes how
+it compiles or runs; hints only. From the same Ruby series (rounds 1216 to 1219) and its program walked ahead on
+`2026-12-09-7`.
+
+- **`q = Integer(qs)` with `if q == nil`** (`rb_nil_value_fail`). The SCOPE-001 hint on `q` read `q` as Go's `err`:
+  "so `if q == nil` is `if ok`", backwards for a value that is `nil` when the parse failed, and a program that
+  followed it skipped every good line. It is told `let (q, qOk) = try_parse_int(qs);` (`try_parse_real` for
+  `Float`), and `q == nil` as `!qOk`; Go's `err != nil` keeps its reading.
+- **`sorted_by_desc(keys(revenue), "revenue")`** (`sort_keys_by_map_fail`). FIELD-002's record for the keys had
+  `revenue: Int` whatever the map held (round 1218, then round 1219's program). A key that names a map of the
+  program's takes the map's value type, `revenue: Real`, with the loop that fills the rows from it and the sort
+  by `"item"` first for ties.
+- **NARROW-001 on a record field** (`narrow_field_decl_warn_pass`). `new TextKey { item: i, revenue: revenue[i] }` with
+  `revenue: Int` declared said only "Write int(...) if the truncation is intended.", and round 1219's program,
+  walked on, printed `apple: 7 sold, 3.00` for 3.50, in the wrong order. The warning names the declaration to
+  change, `revenue: Real;` in line 1's `type TextKey`.
+- **A record field in a `puts` value** (`rb_puts_record_field_fail`). `#{format('%.2f', r.revenue)}` was copied as
+  written, as the Ruby reading gave up on `r.revenue` (round 1219); a field of a declared `type` stays a field,
+  and the value is `format_float(r.revenue, 2)`.
+- **`line.split(":", 2)` at run time** (`split_limit_runtime_fail`, pscal-core). The method form passes BUILT-002
+  and stopped with AETH-RUNTIME-ARG-COUNT and no hint; the hint shows the cut at the first separator.
+- **The guide pointer in a JSON hint** (`json_hint_sentence_fail`, rea). `--diagnostics-json` joined it with "; "
+  after the hint's own full stop, "...`!qOk`.; see SYN-001 in the Aether guide" (round 1204); after `.`, `!` or `?`
+  it is a sentence of its own, "... See SYN-001 in the Aether guide.". `tests/run.sh` checks the new form.
+
 ## 2026-12-09-7
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

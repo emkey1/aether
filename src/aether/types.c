@@ -2346,7 +2346,7 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
     const char *reason = strncmp(label, "map-", 4) ? typedRealReason(value, env, 0)
                                                    : aetherNarrowingRealReason(value);
     if (!reason) return;
-    char detail[384];
+    char detail[640];
     if (!strncmp(label, "map-", 4)) {
         /* A map does not truncate: `m["b"] = 2.9` on a Map[Text, Int] kept 2.9,
          * and `m["a"] + m["b"]` was Real arithmetic (the fifteenth round). */
@@ -2357,10 +2357,48 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
         ruleReport(c, value, detail);
         return;
     }
+    /* `new TextKey { item: i, revenue: revenue[i] }` with `revenue: Int`
+     * declared: "Write int(...)" only, and the program printed `apple: 7
+     * sold, 3.00` for 3.50 in the wrong order (a model tester's Ruby series,
+     * its round 1219 program walked ahead). The field's declaration is named. */
+    char keep[240] = "";
+    if (!strcmp(label, "field-init") && site && site->type == AST_ASSIGN && site->left && site->left->token &&
+        site->left->token->value) {
+        const char *f = site->left->token->value, *src = aetherGetLastSource();
+        size_t fl = strlen(f);
+        for (const char *ty = src && fl < 48 ? strstr(src, "type ") : NULL; ty && !keep[0]; ty = strstr(ty + 1, "type ")) {
+            if (ty > src && ty[-1] != '\n' && ty[-1] != ' ' && ty[-1] != '\t') continue;
+            const char *n0 = ty + 5;
+            while (*n0 == ' ') n0++;
+            const char *n1 = n0;
+            while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+            const char *o = n1;
+            while (*o == ' ') o++;
+            if (n1 == n0 || n1 - n0 > 60 || *o != '{') continue;
+            const char *e = strchr(o, '}');
+            if (!e) break;
+            for (const char *x = o + 1; x + fl < e; x++) {
+                if (strncmp(x, f, fl) != 0 || isalnum((unsigned char)x[-1]) || x[-1] == '_' ||
+                    isalnum((unsigned char)x[fl]) || x[fl] == '_')
+                    continue;
+                const char *c = x + fl;
+                while (*c == ' ') c++;
+                if (*c != ':') continue;
+                c++;
+                while (*c == ' ') c++;
+                if (strncmp(c, "Int", 3) != 0 || isalnum((unsigned char)c[3]) || c[3] == '_') continue;
+                int ln = 1;
+                for (const char *q = src; q < ty; q++) ln += *q == '\n';
+                snprintf(keep, sizeof(keep), " To keep it, declare the field Real, `%s: Real;` in line %d's `type %.*s`.",
+                         f, ln, (int)(n1 - n0), n0);
+                break;
+            }
+        }
+    }
     snprintf(detail, sizeof(detail),
-             "%s is %s; the fractional part is discarded silently. Write int(...) if the "
+             "%s is %s; the fractional part is discarded silently.%s Write int(...) if the "
              "truncation is intended.",
-             target, reason);
+             target, reason, keep);
     int line = nodeLine(value);
     aetherSemanticReportCoded("NARROW-001", "narrowing", line > 0 ? line : 1, detail, 0);
 }

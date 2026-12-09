@@ -1771,7 +1771,7 @@ fi
 # The guide-pointer `help: see <CODE> ...` line is folded into the preceding
 # diagnostic's hint by the collector (no separate junk entry), so the hint is
 # the original text plus the folded guide pointer.
-if ! grep -q '"hint":"add an explicit type: `let answer: Text = tag + 1;` (Text + a number builds a Text).; see TYPE-001 in the Aether guide' $OUT/aether_inferred_let_unknown_json.out; then
+if ! grep -q '"hint":"add an explicit type: `let answer: Text = tag + 1;` (Text + a number builds a Text). See TYPE-001 in the Aether guide.' $OUT/aether_inferred_let_unknown_json.out; then
     echo "missing diagnostics-json hint (with folded help pointer)" >&2
     cat $OUT/aether_inferred_let_unknown_json.out >&2
     exit 1

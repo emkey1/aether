@@ -420,8 +420,48 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
          * (a model tester's Julia series, round 810) */
         bool ident = (isalpha((unsigned char)field[0]) || field[0] == '_') && strlen(field) < 40;
         for (const char *c = field; ident && *c; c++) ident = isalnum((unsigned char)*c) || *c == '_';
-        char hint[600];
-        if (ident && strcmp(field, "item") != 0)
+        char hint[900];
+        /* `sorted_by_desc(keys(revenue), "revenue")`, the key a map of the
+         * program's: its record field has the map's value type, `revenue:
+         * Real`, not `Int`, and is filled from it (a model tester's Ruby
+         * series, round 1218) */
+        char vType[40] = "", coll[96] = "xs";
+        if (ident && strcmp(field, "item") != 0) {
+            Token *ft = newToken(TOKEN_IDENTIFIER, field, line, 0);
+            AST *fv = ft ? newASTNode(AST_VARIABLE, ft) : NULL;
+            if (ft) freeToken(ft);
+            char *mt = fv ? aetherMapTypeNameOfExpr(p, fv) : NULL;
+            if (fv) freeAST(fv);
+            char want[64];
+            snprintf(want, sizeof(want), "Map[%s,", arrType);
+            if (mt && strncmp(mt, want, strlen(want)) == 0) {
+                char *vt2 = aetherMapValueTypeName(mt);
+                if (vt2 && strlen(vt2) < sizeof(vType) && aetherSortKeyTypeName(vt2)) snprintf(vType, sizeof(vType), "%s", vt2);
+                free(vt2);
+            }
+            free(mt);
+            const char *sl = vType[0] ? p->lexer.source : NULL;
+            for (int l = 1; sl && l < line; l++) {
+                sl = strchr(sl, '\n');
+                if (sl) sl++;
+            }
+            char kc[64];
+            snprintf(kc, sizeof(kc), "keys(%s)", field);
+            if (sl) {
+                const char *se = strchr(sl, '\n');
+                const char *k = strstr(sl, kc);
+                if (k && (!se || k < se)) snprintf(coll, sizeof(coll), "%s", kc);
+            }
+        }
+        if (vType[0])
+            snprintf(hint, sizeof(hint),
+                     "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by their values in "
+                     "`%s`, keep each with its value in a record, `type %sKey { item: %s; %s: %s; }`, fill `let rows: "
+                     "%sKey[] = [];` with `loop k in %s { rows = rows + [new %sKey { item: k, %s: %s[k] }]; }`, sort "
+                     "with `%s(rows, \"%s\")`, and read `.item` from each; for ties in `item` order, sort by "
+                     "\"item\" first, as the sort is stable",
+                     arrType, field, arrType, arrType, field, vType, arrType, coll, arrType, field, field, fn, field);
+        else if (ident && strcmp(field, "item") != 0)
             snprintf(hint, sizeof(hint),
                      "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by a value worked out "
                      "from each, here `%s`, keep each with its value in a record, `type %sKey { item: %s; %s: Int; }`, "
