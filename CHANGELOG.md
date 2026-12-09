@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-21
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From a model tester's PowerShell series: in round 1301 the tester wrote the task
+as a 34-line PowerShell script, `function Get-Kb([int]$bytes) { return [math]::Round($bytes / 1024, 2) }`,
+`$counts = @{}`, `foreach ($line in $data) {`, `$parts = $line -split ","`, `[int]::TryParse($parts[1], [ref]$size)`,
+`$path.Split("/")[-1]`, `$counts[$top]++` and `Write-Output "$($k): ..."`. The build told line 1's `#`, line 2's
+`function` with the general `fn` form and `Round` as an unknown name, one per answer, then each `$` line only as
+"unexpected token '$'" with the general hint: rounds 1302 to 1308 mended one line each.
+
+- **A PowerShell program** (its `$` names with two of: `-eq`-style operators, `@(...)` or `@{}`, a cmdlet such as
+  `Write-Output` or `Sort-Object`, `function Verb-Noun`, `[int]::` or `[math]::`, `foreach ($`, `param(`; or three of
+  them) has the line an error stops on told in Aether, with up to seven more lines that are still PowerShell (up to
+  two of them from above it), then the Aether form of each PowerShell form the rest use (`ps_script_fail`,
+  `ps_dollar_fail`). A name's first assignment is its `let`, typed from what the program puts in it (a hashtable's
+  values from its `$m[k] =` and `$m[k]++` lines); one first set inside a branch is declared before the line's `if`.
+- **`[int]::TryParse($t, [ref]$n)`** is told as `let (n, nOk) = try_parse_int(t);` before the line that tests it, and
+  the `[int]$n = 0` line that declared it is named for deletion (`ps_tryparse_fail`). `$xs[-1]` is
+  `xs[length(xs) - 1]`, through a `pathParts` list when `xs` is a call's result; `[math]::Round(x, 2)` (and a
+  two-argument `round`) is `round(x * 100.0) / 100.0`; `"{0:F2}" -f $x` is `format_float(x, 2)`; a pipeline's
+  `Sort-Object` is `sorted(...)` and its `ForEach-Object { ... }` a `loop` that adds to a list; `Write-Output
+  "$($k): $n"` is `fx { println(k, ": ", n); }` (`ps_write_fail`).
+- A program that stops on a `$` line after its first lines were mended in Aether's form is told the same way,
+  `Get_Kb` and `Get-Kb` naming one function. Walks that take every hint word for word run and print the task's
+  output after four answers from round 1301's program, and after four from round 1307's. No other archived round
+  program (507 of them, from the earlier series) is told as PowerShell, and every fixture passes as before.
+
 ## 2026-12-09-20
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

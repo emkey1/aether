@@ -160,6 +160,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/matlab_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/fortran_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/vb_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/ps_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/scala_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/julia_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/js_hints.c

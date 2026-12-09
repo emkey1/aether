@@ -1,0 +1,4 @@
+this is PowerShell: in Aether the line is `if length(parts) != 2 { skipped += 1; continue; }`.
+`let (size, sizeOk) = try_parse_int(parts[1]); if !sizeOk || size < 0 { skipped += 1; continue; }`
+Delete line 15: `let (size, sizeOk)` on line 16 declares `size`.
+`let top: Text = ""; if contains(path, "/") { top = split(path, "/")[0]; } else { top = "."; }`

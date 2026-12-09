@@ -41,6 +41,7 @@
 #include "aether/matlab_hints.h"
 #include "aether/fortran_hints.h"
 #include "aether/vb_hints.h"
+#include "aether/ps_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -919,6 +920,8 @@ void reportAetherAstError(const char *path, int line, const char *kind,
      * either */
     /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
     const char *lua = aetherVbLineHint(line);
+    /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
+    if (!lua) lua = aetherPsLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -11169,6 +11172,8 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
     if (!isElse && !jl) jl = aetherFortranLineHint(headLine);
     /* Visual Basic's `If c Then x = y` (vb_hints.c) */
     if (!isElse && !jl) jl = aetherVbLineHint(headLine);
+    /* PowerShell's `if ($c) { $n++ }` (ps_hints.c) */
+    if (!isElse && !jl) jl = aetherPsLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15895,6 +15900,8 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     g_aetherAstErrorSerial++;
     /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
     const char *lua = aetherVbLineHint(line);
+    /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
+    if (!lua) lua = aetherPsLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -28722,6 +28729,11 @@ static AST *parseAetherAstFile(const char *rawSource) {
         const char *mlLine = !hsLine && p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
                                  ? aetherMatlabLineHint(bline)
                                  : NULL;
+        /* PowerShell's `$counts = @{}` (ps_hints.c, a model tester's round 1306) */
+        const char *psLine = !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+                                     p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence
+                                 ? aetherPsLineHint(bline)
+                                 : NULL;
         int rsLast = 0;
         char rsLib[64] = "";
         if (mdFence) {
@@ -28742,6 +28754,8 @@ static AST *parseAetherAstFile(const char *rawSource) {
             aetherDiagf("hint: %s\n", hsLine);
         } else if (mlLine) {
             aetherDiagf("hint: %s\n", mlLine);
+        } else if (psLine) {
+            aetherDiagf("hint: %s\n", psLine);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && aetherMainHeaderLost(&p) > 0) {
             /* `main`'s body with its first line lost, its `ret;` and `}` kept
              * (seven real failures of the benchmark, 2026-12-08) */

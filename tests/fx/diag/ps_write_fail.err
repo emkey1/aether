@@ -1,0 +1,2 @@
+this is PowerShell: in Aether the line is `fx { println(k, ": ", counts[k], " files, ", format_float(Get_Kb(sizes[k]), 2), " KB"); }`.
+`let extsItems: Text[] = []; loop item in sorted(keys(exts)) { extsItems = extsItems + [item + " " + int_to_text(exts[item])]; } fx { println("extensions: ", join(extsItems, ", ")); }`
