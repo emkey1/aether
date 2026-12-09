@@ -9,8 +9,14 @@ For a model whose merged form is too large to serve where it trained (a 16-bit m
 harness then scores an adapter minutes after training wrote it, and the base in the same form is the same command
 without --adapter. It is a scoring tool, not a production server: one request is generated at a time by default
 (the model trained on unpadded single records, and a padded batch is a different input for an architecture with
-recurrent layers; --max-batch above 1 is there to be measured, not assumed), there is no streaming, and nothing is
-cached between requests.
+recurrent layers; --max-batch above 1 is there to be measured, not assumed) and there is no streaming.
+
+One thing is kept between requests: the model's state after a long prompt prefix (`PrefixCache`). A benchmark that
+puts the same guide ahead of every task sends the same fifteen thousand tokens with each request, and reading them is
+most of a request's time; a request that begins with the held prefix reads only what follows it. The first uses, and
+every 25th after them, are generated the plain way as well and compared, and the cache turns itself off for the rest
+of the process if an answer differs by more than a tie between the model's two best tokens, if it raises, or if it
+saves no time. --prefix-cache-min-tokens 0 turns it off; prompts shorter than that never touch it.
 
 Endpoints, the ones the harness uses: POST /v1/chat/completions, GET /v1/models (with max_model_len), POST /tokenize
 (vLLM's shape), GET /health.
@@ -21,6 +27,8 @@ training/test_serve_adapter_offline.py drives the server with a stub engine.
 from __future__ import annotations
 
 import argparse
+import copy
+import gc
 import json
 import os
 import queue
@@ -105,6 +113,178 @@ def trim_row(new: list[int], budget: int, eos: set[int], pad: int | None) -> tup
     while new and new[-1] == pad:
         new = new[:-1]
     return new, False
+
+
+PREFIX_MARGIN = 64         # tokens left off the end of a shared prefix: two tasks may begin with the same words
+PREFIX_CHECK_TOKENS = 192  # how much of an answer a check generates the plain way
+
+
+def common_prefix(a: list[int], b: list[int]) -> int:
+    """How many leading tokens two prompts share."""
+    n = min(len(a), len(b))
+    i = 0
+    while i < n and a[i] == b[i]:
+        i += 1
+    return i
+
+
+class Run:
+    """One generation for one prompt: its new tokens as generated (the end token included), how long it took and,
+    when the request has stop strings, the second at which each token was there."""
+
+    def __init__(self, tokens: list[int], seconds: float, ticks=()):
+        self.tokens, self.seconds, self.ticks = list(tokens), seconds, list(ticks)
+
+    def at(self, count: int) -> float:
+        """Seconds until the first `count` tokens were there; the whole run when that was not timed."""
+        return self.ticks[count - 1] if 0 < count <= len(self.ticks) else self.seconds
+
+    def pace(self) -> str:
+        if len(self.ticks) < 2 or self.ticks[-1] <= self.ticks[0]:
+            return ""
+        return (f"prompt read in {self.ticks[0]:.1f} s, then "
+                f"{(len(self.ticks) - 1) / (self.ticks[-1] - self.ticks[0]):.1f} tokens/s")
+
+
+class PrefixCache:
+    """The model's state after a long prompt prefix, held between requests.
+
+    `take` decides what a prompt can use: nothing (a short prompt, or the first long one), or the held state when
+    the prompt begins with the held prefix. A long prompt that shares a long start with the long prompt before it
+    gets that start, less PREFIX_MARGIN tokens, read once and held; a prompt that leaves the held prefix a little
+    early gets a shorter one, so the prefix settles on what the prompts really share.
+
+    Nothing here is trusted unchecked. The first `verify` answers from the prefix, and every `verify_every`th after
+    them, are also generated from the whole prompt (up to PREFIX_CHECK_TOKENS tokens) and compared token by token.
+    Two code paths over the same numbers may round differently, so a difference is accepted only as a tie: the
+    two tokens are the model's two best at that step and their scores are within `tolerance`. Anything else, an
+    exception anywhere, or checks that show no time saved turn the cache off for the rest of the process, and the
+    request that found it is answered from the whole prompt.
+
+    No model in here: `build(ids)` returns a state, `fork(state)` a copy a generation may write into, `release()`
+    frees what a dropped state held. `answer` takes the three ways to generate as callables."""
+
+    def __init__(self, build, fork, release=None, min_tokens: int = 2048, margin: int = PREFIX_MARGIN,
+                 verify: int = 3, verify_every: int = 25, tolerance: float = 0.5,
+                 check_tokens: int = PREFIX_CHECK_TOKENS, log=None):
+        self.build, self.fork, self.release = build, fork, release
+        self.min_tokens, self.margin = min_tokens, margin
+        self.verify, self.verify_every = verify, verify_every
+        self.tolerance, self.check_tokens = tolerance, check_tokens
+        self.log = log or (lambda text: print(text, flush=True))
+        self.ids: list[int] = []   # the held prefix
+        self.state = None          # the model's state after it
+        self.last: list[int] = []  # the last long prompt that was not answered from the held prefix
+        self.off = ""              # why the cache is off, once it is
+        self.builds = self.hits = self.checks = self.ties = self.unchecked = 0
+        self.saved = 0.0           # seconds the checked answers saved, as measured
+
+    def drop(self) -> None:
+        held = self.state is not None
+        self.state, self.ids = None, []
+        if held and self.release:
+            self.release()
+
+    def fail(self, why: str) -> None:
+        suspect = f"; {self.unchecked} answer(s) since the last check came from it" if self.unchecked else ""
+        self.off = why
+        held = self.state is not None
+        self.drop()
+        if not held and self.release:  # a failed read or generation may have left memory behind as well
+            self.release()
+        self.log(f"[prefix] OFF for the rest of this process: {why}{suspect}")
+
+    def take(self, ids: list[int]) -> int:
+        """How many leading tokens of this prompt the held state covers; 0 to read the prompt whole."""
+        if self.off or len(ids) <= self.min_tokens:
+            return 0
+        shared = common_prefix(ids, self.ids) if self.state is not None else 0
+        if self.state is not None and shared == len(self.ids) and len(ids) > shared:
+            return shared
+        was = len(self.ids)
+        shared = max(shared, common_prefix(ids, self.last))
+        self.last = list(ids)
+        keep = shared - self.margin
+        if keep < self.min_tokens:
+            return 0
+        self.drop()
+        started = time.monotonic()
+        try:
+            self.state = self.build(ids[:keep])
+        except Exception as exc:  # the request is answered from the whole prompt
+            self.fail(f"reading a prefix of {keep} tokens raised {type(exc).__name__}: {exc}")
+            return 0
+        self.ids = list(ids[:keep])
+        self.builds += 1
+        self.log(f"[prefix] holding the first {keep} tokens of the prompt, read in {time.monotonic() - started:.1f} s"
+                 + (f" (the prefix held before was {was} tokens and this prompt left it early)" if was else ""))
+        return keep
+
+    def due(self) -> bool:
+        """Whether the answer just taken from the prefix is one to check."""
+        return self.hits <= self.verify or (self.verify_every > 0 and self.hits % self.verify_every == 0)
+
+    def verdict(self, cached: list[int], plain: list[int], limit: int, redo) -> tuple[str, str]:
+        """Whether the answer from the held prefix is the answer the whole prompt gives, over the `limit` tokens the
+        plain run was allowed: ("same" | "tie" | "differs", why). `redo(steps)` generates from the whole prompt
+        again and returns its tokens and, for each step, the model's two best tokens and the gap between their
+        scores; it is called only when the answers differ."""
+        n = min(len(cached), len(plain))
+        k = next((i for i in range(n) if cached[i] != plain[i]), n)
+        if k == n:
+            if len(cached) == len(plain) or len(plain) >= limit:
+                return "same", f"the same {n} tokens"
+            return "differs", f"one answer ends after {n} tokens and the other goes on"
+        try:
+            again, tops = redo(k + 1)
+        except Exception as exc:
+            return "differs", f"token {k + 1} differs, and its scores could not be read ({type(exc).__name__}: {exc})"
+        # Two readings of the whole prompt can part before that point: then the plain path is the one that wavers.
+        j = next((i for i in range(min(k, len(again))) if again[i] != plain[i]), k)
+        other = cached[j] if j == k else again[j]
+        if j >= len(tops):
+            return "differs", f"token {j + 1} differs, and the second reading of the whole prompt stopped before it"
+        first, second, gap = tops[j]
+        who = "the two answers part" if j == k else "two readings of the whole prompt part"
+        if {plain[j], other} == {first, second} and gap <= self.tolerance:
+            return "tie", f"{who} at token {j + 1}, a tie: the model's two best tokens there are {gap:.3f} apart"
+        return "differs", (f"{who} at token {j + 1} ({plain[j]} against {other}), and it is no tie: the model's two "
+                           f"best tokens there are {first} and {second}, {gap:.3f} apart")
+
+    def answer(self, ids: list[int], budget: int, plain, cached, redo) -> tuple[Run, str]:
+        """The generation for this prompt, and a note for the log when the held prefix gave it. `plain(limit)`
+        generates from the whole prompt, `cached(state, limit)` from a copy of the held state, each a Run."""
+        keep = self.take(ids)
+        if not keep:
+            return plain(budget), ""
+        try:
+            got = cached(self.fork(self.state), budget)
+        except Exception as exc:
+            self.fail(f"generating from the held prefix raised {type(exc).__name__}: {exc}")
+            return plain(budget), ""
+        self.hits += 1
+        note = f"{keep} of {len(ids)} prompt tokens from the held prefix"
+        if not self.due():
+            self.unchecked += 1
+            return got, note
+        limit = min(budget, self.check_tokens)
+        whole = plain(limit)
+        verdict, why = self.verdict(got.tokens, whole.tokens, limit, redo)
+        if verdict == "differs":
+            self.fail(f"check {self.checks + 1}: {why}")
+            # The whole-prompt run is the answer when it ran to its end; otherwise generate it in full.
+            return (whole if limit == budget or len(whole.tokens) < limit else plain(budget)), ""
+        self.checks += 1
+        self.ties += verdict == "tie"
+        self.unchecked = 0
+        shared = min(len(got.tokens), len(whole.tokens))
+        self.saved += whole.seconds - got.at(shared)
+        self.log(f"[prefix] check {self.checks}: {why}; over {shared} tokens the whole prompt took "
+                 f"{whole.seconds:.1f} s and the held prefix {got.at(shared):.1f} s"
+                 f" ({self.hits} answers from the prefix so far, {self.ties} tie(s))")
+        if self.checks == self.verify and self.saved <= 0:
+            self.fail(f"no time saved over the first {self.checks} checks ({self.saved:.1f} s)")
+        return got, note + ", checked"
 
 
 class Job:
@@ -205,8 +385,21 @@ class Engine:
         adapters = sorted(getattr(self.model, "peft_config", {}) or {})
         if args.adapter and not adapters:
             raise SystemExit(f"--adapter {args.adapter}: the loaded model carries no adapter")
+        self.cache_kwarg = "past_key_values"
+        try:  # transformers 5.24 calls generate's cache argument "cache" and deprecates the old name
+            from transformers.generation.utils import ALL_CACHE_NAMES
+            self.cache_kwarg = ALL_CACHE_NAMES[0]
+        except Exception:
+            pass
+        self.prefix = None
+        if args.prefix_cache_min_tokens > 0 and args.max_batch == 1:
+            self.prefix = PrefixCache(self.read_prefix, self.copy_state, self.release,
+                                      min_tokens=args.prefix_cache_min_tokens, verify=args.prefix_cache_verify,
+                                      verify_every=args.prefix_cache_verify_every,
+                                      tolerance=args.prefix_cache_tolerance)
+        held = f"on for prompts over {args.prefix_cache_min_tokens} tokens" if self.prefix else "off"
         print(f"model loaded in {time.monotonic() - started:.0f} s: {args.adapter or args.model_id}; "
-              f"adapters {adapters or 'none'}; {self.memory_report()}", flush=True)
+              f"adapters {adapters or 'none'}; prefix cache {held}; {self.memory_report()}", flush=True)
 
     def memory_report(self) -> str:
         torch = self.torch
@@ -226,9 +419,45 @@ class Engine:
                                                   **job.chat_template_kwargs)
         return self.tokenizer(text, add_special_tokens=False)["input_ids"]
 
+    def read_prefix(self, ids: list[int]):
+        """The model's state after reading ids, for PrefixCache: a growing cache that generation fills itself, so it
+        is in the form generation continues from. One token is generated and thrown away; the cache must then hold
+        the prefix and nothing else."""
+        from transformers import DynamicCache
+
+        torch = self.torch
+        base = self.model.get_base_model() if hasattr(self.model, "get_base_model") else self.model
+        state = DynamicCache(config=base.config)
+        input_ids = torch.tensor([ids], device=next(self.model.parameters()).device)
+        self.model.generate(input_ids=input_ids, attention_mask=torch.ones_like(input_ids), max_new_tokens=1,
+                            do_sample=False, pad_token_id=self.tokenizer.pad_token_id, use_cache=True,
+                            **{self.cache_kwarg: state})
+        held = int(state.get_seq_length())
+        if held != len(ids):
+            raise RuntimeError(f"the cache holds {held} tokens after reading {len(ids)}")
+        print(f"[prefix] state for {len(ids)} tokens built; {self.memory_report()}", flush=True)
+        return state
+
+    def copy_state(self, state):
+        """A copy of a held state that one generation may write into (its recurrent layers update in place)."""
+        with self.torch.inference_mode():
+            return copy.deepcopy(state)
+
+    def release(self) -> None:
+        gc.collect()
+        if self.torch.cuda.is_available():
+            self.torch.cuda.empty_cache()
+
+    def top_two(self, logits) -> list[tuple[int, int, float]]:
+        """For each generation step of a single row: the model's two best tokens and the gap between their scores."""
+        best = self.torch.stack([step[0] for step in logits]).float().topk(2, dim=-1)
+        return [(int(i[0]), int(i[1]), float(v[0] - v[1]))
+                for v, i in zip(best.values.tolist(), best.indices.tolist())]
+
     def stop_on_text(self, jobs: list[Job], width: int):
         """A stopping rule that ends a row once the text it has generated holds one of its request's stop strings.
-        It reads the row's last tokens at each step, which costs nothing beside a step of the model."""
+        It reads the row's last tokens at each step, which costs nothing beside a step of the model, and notes when
+        each step ended."""
         from transformers import StoppingCriteria, StoppingCriteriaList
 
         torch, tokenizer = self.torch, self.tokenizer
@@ -236,8 +465,10 @@ class Engine:
         class StopOnText(StoppingCriteria):
             def __init__(self):
                 self.stopped = [False] * len(jobs)
+                self.ticks: list[float] = []
 
             def __call__(self, input_ids, scores, **kwargs):
+                self.ticks.append(time.monotonic())
                 for i, job in enumerate(jobs):
                     if self.stopped[i] or not job.stop or input_ids.shape[1] <= width:
                         continue
@@ -268,24 +499,56 @@ class Engine:
         input_ids = torch.tensor([[pad] * (width - len(p)) + p for p in prompts], device=device)
         mask = torch.tensor([[0] * (width - len(p)) + [1] * len(p) for p in prompts], device=device)
         first = live[0]
-        sampling = dict(do_sample=True, temperature=first.temperature, top_p=first.top_p) \
-            if first.temperature > 0 else dict(do_sample=False)
+        greedy = not first.temperature > 0
+        sampling = dict(do_sample=False) if greedy else \
+            dict(do_sample=True, temperature=first.temperature, top_p=first.top_p)
         if first.seed is not None:
             torch.manual_seed(first.seed)
         budget = max(job.max_new_tokens for job in live)
-        extra = {}
-        if any(job.stop for job in live):
-            extra["stopping_criteria"] = self.stop_on_text(live, width)
+        stops = any(job.stop for job in live)
+
+        def run(state=None, limit=budget, scores=False):
+            """One generation over the batch: each row's new tokens, the seconds it took, when each step ended (with
+            stop strings), and the scores of each step when they are asked for. `state` is a cache to continue from."""
+            extra = {}
+            criteria = self.stop_on_text(live, width) if stops else None
+            if criteria is not None:
+                extra["stopping_criteria"] = criteria
+            if state is not None:
+                extra[self.cache_kwarg] = state
+            if scores:
+                extra.update(output_logits=True, return_dict_in_generate=True)
+            began = time.monotonic()
+            out = self.model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=limit,
+                                      pad_token_id=pad, use_cache=True, **sampling, **extra)
+            seconds = time.monotonic() - began
+            ticks = [tick - began for tick in criteria[0].ticks] if criteria is not None else []
+            rows = [row[width:] for row in (out.sequences if scores else out).tolist()]
+            return rows, seconds, ticks, (out.logits if scores else None)
+
+        def one(state=None, limit=budget) -> Run:
+            rows, seconds, ticks, _ = run(state, limit)
+            return Run(rows[0], seconds, ticks)
+
+        def redo(steps: int):
+            rows, _, _, logits = run(None, steps, scores=True)
+            return rows[0], self.top_two(logits)
+
         started = time.monotonic()
-        out = self.model.generate(input_ids=input_ids, attention_mask=mask, max_new_tokens=budget,
-                                  pad_token_id=pad, use_cache=True, **sampling, **extra)
+        note = ""
+        if self.prefix is not None and len(live) == 1 and greedy:
+            got, note = self.prefix.answer(prompts[0], budget, lambda limit: one(None, limit), one, redo)
+            rows, pace = [got.tokens], got.pace()
+        else:
+            rows, _, ticks, _ = run()
+            pace = Run(rows[0], 0.0, ticks).pace() if len(live) == 1 else ""
         seconds = time.monotonic() - started
         eos = self.model.generation_config.eos_token_id
         eos = {t for t in (*(eos if isinstance(eos, (list, tuple)) else [eos]), tokenizer.eos_token_id)
                if t is not None}
         total = 0
-        for job, prompt, row in zip(live, prompts, out.tolist()):
-            new, ended = trim_row(row[width:], job.max_new_tokens, eos, pad)
+        for job, prompt, row in zip(live, prompts, rows):
+            new, ended = trim_row(row, job.max_new_tokens, eos, pad)
             text = tokenizer.decode(new, skip_special_tokens=True)
             text, stopped = cut_at_stop(text, job.stop)
             total += len(new)
@@ -294,7 +557,8 @@ class Engine:
         waited = started - min(job.queued_at for job in live)
         print(f"[generate] {len(live)} request(s), prompts {[len(p) for p in prompts]} tokens, {total} new tokens in "
               f"{seconds:.1f} s ({total / seconds if seconds else 0:.1f} tokens/s), queued {waited:.1f} s, "
-              f"finish {[job.result['finish_reason'] for job in live]}", flush=True)
+              f"finish {[job.result['finish_reason'] for job in live]}"
+              + "".join(f"; {more}" for more in (pace, note) if more), flush=True)
 
 
 class Batcher(threading.Thread):
@@ -453,6 +717,17 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--batch-wait-ms", type=float, default=50.0)
     parser.add_argument("--min-available-gb", type=float, default=0.0,
                         help="exit 7 when the host's available memory falls under this (0: off)")
+    parser.add_argument("--prefix-cache-min-tokens", type=int, default=2048,
+                        help="hold the model's state after the prefix that successive prompts longer than this "
+                             "share, so each reads only what follows it (0: off; it needs --max-batch 1)")
+    parser.add_argument("--prefix-cache-verify", type=int, default=3,
+                        help="how many of the first answers from a held prefix are also generated from the whole "
+                             "prompt and compared")
+    parser.add_argument("--prefix-cache-verify-every", type=int, default=25,
+                        help="after those, every Nth answer is checked the same way (0: none)")
+    parser.add_argument("--prefix-cache-tolerance", type=float, default=0.5,
+                        help="a differing token counts as a tie when it and the other are the model's two best "
+                             "and their scores are no further apart than this")
     parser.add_argument("--memory-log-seconds", type=float, default=0.0)
     return parser.parse_args(argv)
 
