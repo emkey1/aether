@@ -10469,6 +10469,30 @@ On the same build. Line 27 became the hint's `j = n;`, word for word, and nothin
 
 On the same build. Line 28 became the hint's `items[j].name = name;`, word for word, and nothing else changed, but the program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher. **The pasted answer is the build's**: SYN-001 on line 30, `items[j].qty := 0;`, with the hint "in Aether, line 30 is `items[j].qty = 0;`.", with the note on the 39 other Pascal lines. The reply's program with that blank first line hashes to the run record's `c6e2d54afabe`, and the tool's binary gives it the pasted answer word for word; without the blank line it gives line 29.
 
+## The same tester's one thousand one hundred and eighth round — 2026-12-09
+
+On the same build. Line 29 became the hint's `items[j].qty = 0;`, word for word, and line 30, `items[j].low := false;`, became `items[j].low = false;`, by the note's `x := e` is `x = e;`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `end;`, with the hint "in Aether, line 31 is `}`.", with the note on the 37 other Pascal lines.
+
+## The same tester's one thousand one hundred and ninth round — 2026-12-09
+
+On the same build. Line 31 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 32, `items[j].qty := items[j].qty + q;`, with the hint "in Aether, line 32 is `items[j].qty = items[j].qty + q;`.", with the note on the 36 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and tenth round — 2026-12-09
+
+On the same build. Line 32 became the hint's `items[j].qty = items[j].qty + q;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 33, `if items[j].qty < 0 then`, told whole, "lines 33 to 34 are `if items[j].qty < 0 { items[j].low = true; }`", with the note on the 34 other Pascal lines.
+
+## The same tester's one thousand one hundred and eleventh round — 2026-12-09
+
+On the same build. Lines 33 to 34 became the hint's one line, `if items[j].qty < 0 { items[j].low = true; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `end;`, with the hint "in Aether, line 34 is `}`.", with the note on the 33 other Pascal lines.
+
+## The same tester's one thousand one hundred and twelfth round — 2026-12-09
+
+On the same build. Line 34 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 35, `end;`, with the hint "in Aether, line 35 is `}`.", with the note on the 32 other Pascal lines.
+
+## The same tester's one thousand one hundred and thirteenth round — 2026-12-09
+
+On the same build. Line 35 became the hint's `}`, word for word, and the tester went on to lines 39 to 42, by the note: `for i := 1 to n - 1 do` became `loop i in 1..n {`, `for j := 1 to n - i do` became `loop j in 1..n - i + 1 {`, and `if items[j].name > items[j + 1].name then` with its `begin` became `if items[j].name > items[j + 1].name {`, all three right, and nothing else changed. The two loops' braces have no `end;` to become their `}` yet: the Pascal loops had no `begin`. **The pasted answer is the build's**: SYN-001 on line 36, `end;`, with the hint "in Aether, line 36 is `}`.", with the note on the 27 other Pascal lines.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
