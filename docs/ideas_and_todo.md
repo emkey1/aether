@@ -10701,6 +10701,74 @@ On the same build. **The turn made two calls**: the first with line 6 become the
 
 On the same build. Line 8 became the hint's `let lent: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `late = Set{String}()`, with the hint "this is Julia: in Aether, a first assignment is a `let`, typed for a list or a map: `xs = String[]` is `let xs: Text[] = [];`.", with the note on the 23 other Julia lines.
 
+## The same tester's one thousand one hundred and sixty-sixth round — 2026-12-09
+
+On the same build. **The program is round 1165's, unchanged**: that answer told no line for line 9, `late = Set{String}()`, only the general rule for a first assignment. **The pasted answer is the build's**, the same SYN-001 on line 9 with the same hint. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it. The next build tells the line, `let late: Map[Text, Bool] = {};`, and round 1167 waits for it.
+
+## The same tester's one thousand one hundred and sixty-seventh round — 2026-12-09
+
+On dev `6181826` (`2026-12-09-4`), to which the tool moved after round 1166. Line 9 became the hint's `let late: Map[Text, Bool] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `for line in loans`, told `loop line in loans {`, with the note on the 21 other Julia lines.
+
+## The same tester's one thousand one hundred and sixty-eighth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `loop line in loans {`, word for word, and its `end`, line 24, the hint's `}`; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, `loans` not in scope, with the new hint for a list over several lines: "line 2 sets `loans` with no `let`, and Aether has no declaration by assignment: declare it there: in Aether, line 2 is `let loans: Text[] = ["ana;Dune;12", "bob;Neuromancer;21", "cy;Dune;7", "ana;Project Hail Mary;7",`". The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and sixty-ninth round — 2026-12-09
+
+On the same build. Line 2 became the hint's `let loans: Text[] = ["ana;Dune;12", "bob;Neuromancer;21", "cy;Dune;7", "ana;Project Hail Mary;7",`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `length(parts) != 3 && (skipped += 1; continue)`, told `if length(parts) != 3 { skipped += 1; continue; }`, with the note on the 20 other Julia lines.
+
+## The same tester's one thousand one hundred and seventieth round — 2026-12-09
+
+On the same build. Line 12 became the hint's `if length(parts) != 3 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `d === nothing && (skipped += 1; continue)`, told `if !ok { skipped += 1; continue; }`, with the note on the 20 other Julia lines. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and seventy-first round — 2026-12-09
+
+On the same build. Line 16 became the hint's `if !ok { skipped += 1; continue; }`, word for word. Line 15, which the answer did not tell, became `let (d, ok) = try_parse_int(strip(parts[3]));`, the parse the told line reads, by the general rules' `tryparse` item, keeping Julia's `strip` and its index from 1; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `d < 0 && (skipped += 1; continue)`, told `if d < 0 { skipped += 1; continue; }`, with the note on the 20 other Julia lines. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and seventy-second round — 2026-12-09
+
+On the same build. The turn's one call ran the program with line 17 become the hint's `if d < 0 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is that call's, the build's**: SYN-001 on line 22, `push!(late, name)`, told `late[name] = true;`, with the note on the 20 other Julia lines. The program in the reply goes one step past that run: line 22 mended so, word for word, which was not run (the run record says so: the program shown differs from the one run from line 22). For the program shown, the build gives SYN-001 on line 23, an `end` that closes line 21's block, told `if d > 14 {` for line 21 and `}` for the `end`. The server held back the first reply for the same mismatch and asked once more; the second kept it.
+
+## The same tester's one thousand one hundred and seventy-third round — 2026-12-09
+
+On the same build. Line 21 became the hint's `if d > 14 {`, word for word, and its `end`, line 23, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `order = sort(collect(keys(days)), by = m -> (-days[m], m))`, with the hint "this is Julia: Aether has no closures; sort records on their fields, the minor key first: declare `type OrderKey { item: Text; key1: Int; }` before `fn main`, then `let rows: OrderKey[] = []; loop m in keys(days) { rows = rows + [new OrderKey { item: m, key1: days[m] }]; } let order: Text[] = []; loop r in sorted_by_desc(sorted_by(rows, "item"), "key1") { order = order + [r.item]; }`.", with the note on the 17 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-fourth round — 2026-12-09
+
+On the same build. **The turn made seven calls.** The first ran the program with the hint's `type OrderKey { item: Text; key1: Int; }` declared before `fn main` and line 25 become the hint's rows-and-sort line, word for word, and nothing else changed; the second ran the same program again. The other five went on, each with the line the last answer told: `loop m in order {` and its `}`, the `@printf` line as `fx { println(...); }`, the `TKey` sort for the loop over `lent`, and the `late:` print, to SYN-001 on line 40, the last `end`, told `}`. **The reply shows the first program and pastes its answer, the build's**: SYN-001 on line 28, `for m in order`, told `loop m in order {`, and its `end`, line 30, `}`, with the note on the 15 other Julia lines. The server held back the first reply, which quoted a run on other code than the code it showed (from line 28), and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and seventy-fifth round — 2026-12-09
+
+On the same build. Line 28 became the hint's `loop m in order {`, word for word, and its `end`, line 30, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `@printf("%s: %d loans, %d days\n", m, counts[m], days[m])`, told `fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); }`, with the note on the 14 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-sixth round — 2026-12-09
+
+On the same build. **The turn made two calls.** The first ran the program with line 29, `@printf(...)`, become the hint's `fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); }`, word for word, and nothing else changed; the second went on with the loop over `lent` mended by that answer's record sort, to SYN-001 on line 38, the `late:` print. **The reply shows the first program and pastes its answer, the build's**: SYN-001 on line 32, `for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))`, told to declare `type TKey { item: Text; key1: Int; }` before `fn main`, then `let tRows: TKey[] = []; loop t in keys(lent) { ... } loop r in sorted_by_desc(sorted_by(tRows, "item"), "key1") { let t: Text = r.item;`, and its `end`, line 35, `}`, with the note on the 12 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-seventh round — 2026-12-09
+
+On the same build. The hint's `type TKey { item: Text; key1: Int; }` went in before `fn main`, and line 32 became the hint's `let tRows: TKey[] = []; loop t in keys(lent) { tRows = tRows + [new TKey { item: t, key1: lent[t] }]; } loop r in sorted_by_desc(sorted_by(tRows, "item"), "key1") { let t: Text = r.item;`, word for word, and its `end`, line 35, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `println("late: $(isempty(late) ? "none" : join(sort(collect(late)), " "))")`, told `fx { println("late: ", (length(late) == 0) ? "none" : join(sorted(keys(late)), " ")); }`, with the note on the 11 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-eighth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `fx { println("late: ", (length(late) == 0) ? "none" : join(sorted(keys(late)), " ")); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 40, `end`, with the hint "this is Julia: Aether closes a block with `}`, so this `end`, which closes line 4's block, is `}`.", with the note on the 10 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-ninth round — 2026-12-09
+
+On the same build. Line 40 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 37, `println("most lent: $(best) $(lent[best])")`, told `fx { println("most lent: ", best, " ", lent[best]); }`, with the note on the 9 other Julia lines.
+
+## The same tester's one thousand one hundred and eightieth round — 2026-12-09
+
+On the same build. Line 37 became the hint's `fx { println("most lent: ", best, " ", lent[best]); }`, word for word, and the tester went on to line 39, which became `fx { println("skipped: ", skipped); }`, the line the build tells for it next, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 8, `skipped = 0`, with the hint "line 8 sets `skipped` with no `let`, and this is Python: in Aether line 8 is `let skipped: Int = 0;`.". The answer goes on to the other names set with no `let`: `parts` and `best` are told their lines, but `name = strip(parts[1])` and `title = strip(parts[2])` only "declare it first with `let`: `let name: Type = ...;`", and `strip`, on lines 16 to 18, has no hint at all. With every `end`, print and `tryparse` mended, nothing the build counts as Julia is left, so the Julia pass is off and Python's hints speak ("this is Python"). Line 18 is `let (d, ok) = try_parse_int(strip(parts[3]));`, ended with `;` but written from the general rules, its index still Julia's. **For the next build:** a free `strip(x)` (and `haskey`, `isempty`, `occursin`, ...) now counts as Julia on its own, so line 16 is told `let name: Text = trim(parts[0]);` with line 17 beside it, and `strip` itself is told `trim(s)`; a line ending `;` that still calls one of them is no longer taken as mended.
+
+## The same tester's one thousand one hundred and eighty-first round — 2026-12-09
+
+On the same build. The answer listed nine errors, and the turn mended all of them in one step. Lines 8, 14 and 32 became the lines the answer told, word for word (`let skipped: Int = 0;`, `let parts: Text[] = split(line, ";");`, `let best: Text = "";`). Lines 16 and 17, told only "declare it first with `let`", became `let name: Text = trim(parts[1]);` and `let title: Text = trim(parts[2]);`, and line 18's `strip` became `trim`: the tester knew Aether's `trim` with no hint for `strip`. The indexes stayed Julia's, counted from 1. **The pasted answer is the build's**: ARR-003 at run time on line 18, `parts[3]` of three parts ("valid indices are 0..2"), with the hint "the index is past the end of what has been appended so far -- check the loop bound, and whether you meant the row currently being built rather than one already stored", which is about a list being filled, not an index counted from 1. The next build tells lines 16 and 17 with their indexes from 0.
+
+## The same tester's one thousand one hundred and eighty-second round — 2026-12-09
+
+On the same build. Line 18 became `let (d, ok) = try_parse_int(trim(parts[2]));`, the model's own fix for round 1181's ARR-003 (its hint named none); nothing else changed. **The pasted answer is the build's**: the program runs and prints a wrong answer with no error. Lines 16 and 17 still index `parts` from 1, `trim(parts[1])` and `trim(parts[2])`, so `name` is the title and `title` the days text: "Dune: 4 loans, 22 days" and four more titles where the task asks for `bob: 2 loans, 36 days`, `ana: 3 loans, 19 days`, `gy`, `cy` and `dee`; "most lent: 7 2" for `Dune 4`; "late: Neuromancer Snow Crash" for `bob`. Only "skipped: 5" is right. Round 1180's answer told those two lines only "declare it first with `let`", with the indexes left to the tester. On the next build they are told `trim(parts[0])` and `trim(parts[1])` (round 1180's record), and an index one past the end is told it may count from 1.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
