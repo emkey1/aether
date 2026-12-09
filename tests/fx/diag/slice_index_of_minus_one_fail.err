@@ -1,0 +1,3 @@
+[ARR-003] slice bound -1 is negative
+hint: -1 is what `index_of` gives when the text is not there: test the index first, `if i < 0 { ... }`, and slice only when it is 0 or more.
+!the last n characters

@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-5
+
+The front end, on `1.21-dev`, with pscal-core `cb8ab4e`; not a release. No program changes how it compiles or runs;
+hints only. From a model tester's Julia series (rounds 1180 to 1182) and its Rust series (round 1160).
+
+- **Julia's `strip(x)` once the blocks are mended** (`julia_strip_mended_fail`). With every `end`, print and
+  `tryparse` mended, nothing the build counted as Julia was left, so `name = strip(parts[1])` was told only "declare
+  it first with `let`", and `strip` had no hint. A free `strip`, `haskey`, `isempty`, `occursin` and the like now
+  keep the Julia pass on, so the line is told `let name: Text = trim(parts[0]);` with the next line's index beside
+  it; `strip`, `lstrip`, `rstrip`, `isempty` and `occursin` get hints of their own; and a line ending `;` that still
+  calls one of them is not taken as mended.
+- **An index one past the end** (pscal-core, `julia_index_one_past_fail`). `parts[3]` of three parts was told "the
+  index is past the end of what has been appended so far", a hint about a row still being built, and the tester
+  fixed that line and left two more indexes counted from 1, which ran to a wrong answer with no error (round 1182).
+  ARR-003 now says the index is one past the last element, that an index counted from 1 is one too high, how a loop
+  over the positions is bounded, and that a table built row by row has no row `i` until it is appended. An empty list
+  and an index further out keep the old hint.
+- **A slice bound of -1** (pscal-core, `slice_index_of_minus_one_fail`). `line[..i]` with `i` from `index_of` for
+  text that is not there was told how to take the last n characters. ARR-003 now says -1 is `index_of`'s answer for
+  text that is not there, and to test the index first.
+
 ## 2026-12-09-4
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start
