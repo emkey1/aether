@@ -1,0 +1,4 @@
+`strsplit` is not Aether's either: line 11 is told above, in the hint for `numel`.
+`numel` is not Aether's: the hint above, at its first use, tells its lines in Aether's words.
+`isnan` is not Aether's either: line 19 is told above, in the hint for `str2double`.
+in Aether line 27 is `if has(lows, city) {`

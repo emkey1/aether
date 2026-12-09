@@ -1612,7 +1612,7 @@ typedef struct {
     int fileLines[32]; /* W4-32: a forward declaration repeats its params */
     int fileLineCount;
     const AST *voidSaid; /* the last call reported as a value that returns nothing */
-    const AST *rowsSaid; /* a Text[][] binding's literal of Text rows, told once */
+    const AST *rowsSaid; /* a literal told once: Text[][] rows, or `[xs, v]` */
 } RuleCtx;
 
 static void compareSourceLine(int line, char *buf, size_t n);
@@ -2233,6 +2233,10 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
                         aetherSemanticSetNextHint(hint);
                         aetherSemanticReportCoded("TYPE-001", "type", at, detail, 1);
                         c->reported++;
+                        /* and not again for its first item, "the array's
+                         * elements are Real, but this value is Real[]"
+                         * (round 1273) */
+                        c->rowsSaid = value;
                         return;
                     }
                 }

@@ -12,6 +12,8 @@ AST *parseAetherAst(const char *source);
 
 void aetherSetStrictMode(int enable);
 const char *aetherGetLastSource(void);
+/* bumped by each parse: per-compile hint state keys on it */
+unsigned aetherLastSourceGen(void);
 /* Go's `fmt.Println(...)` on a line, and `strings.Split(...)` and the
  * like, in Aether's words (a Go walk, 2026-12-06). */
 bool aetherGoPrintLineHint(const char *src, int line, char *hint, size_t n);

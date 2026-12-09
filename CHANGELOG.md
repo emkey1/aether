@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-15
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the last rounds of the MATLAB series on `-14` (1273 to 1275), whose
+program ran right on round 1275.
+
+- **The `[xs, v]` mismatch is told once** (`matlab_bracket_append_fail`). Its hint (from `-14`) was followed by a
+  second TYPE-001 on the same line, "the array's elements are Real, but this value is Real[]", which told nothing the
+  first had not (round 1273). It is left out.
+- **A MATLAB name on a line already told points back** (`matlab_said_once_fail`). Seven SCOPE-001s on lines 10 to
+  27 (round 1274) repeated two long hints six times, an answer of about 4,500 characters. Each hint still tells its
+  lines; a later error on one of those lines now says "`strsplit` is not Aether's either: line 11 is told above, in
+  the hint for `numel`.", and a name told before says "`numel` is not Aether's: the hint above, at its first use,
+  tells its lines in Aether's words." The same answer is about 2,400 characters. Per compile, MATLAB programs only.
+
 ## 2026-12-09-14
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

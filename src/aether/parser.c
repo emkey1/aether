@@ -9,10 +9,17 @@
 
 static PSCAL_THREAD_LOCAL char *g_aether_last_source = NULL;
 
+static unsigned g_aether_source_gen;
+
+unsigned aetherLastSourceGen(void) {
+    return g_aether_source_gen;
+}
+
 static void aetherRememberSource(const char *source) {
     size_t len;
     char *copy;
 
+    g_aether_source_gen++;
     free(g_aether_last_source);
     g_aether_last_source = NULL;
     if (!source) {

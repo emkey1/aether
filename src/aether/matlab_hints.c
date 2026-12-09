@@ -2124,9 +2124,13 @@ static void closerNote(MCtx *cx, int line, int kind, char *out, size_t n) {
 }
 
 static PSCAL_THREAD_LOCAL char g_matlabHint[3600];
+/* the lines the last hint told, its own first */
+static PSCAL_THREAD_LOCAL int g_lastTold[96];
+static PSCAL_THREAD_LOCAL int g_lastToldN;
 
 const char *aetherMatlabLineHint(int line) {
     const char *src = aetherGetLastSource();
+    g_lastToldN = 0;
     if (!src || line < 1) return NULL;
     if (!aetherLooksLikeMatlab(src)) return NULL;
     hintLinesReset();
@@ -2320,6 +2324,9 @@ const char *aetherMatlabLineHint(int line) {
     char rest[1000] = "";
     restNote(&cx, told, nLines, commentsTold, rest, sizeof(rest));
     mput(&h, rest);
+    if (target > 0) g_lastTold[g_lastToldN++] = target;
+    for (int l = 1; l <= nLines && g_lastToldN < 96; l++)
+        if (told[l] && l != target) g_lastTold[g_lastToldN++] = l;
     free(told);
     return h.ok ? g_matlabHint : NULL;
 }
@@ -2380,11 +2387,37 @@ const char *aetherMatlabNoLetHint(const char *name, int useLine) {
  * (`loop i in 1..numel(xs) + 1 {`, a model tester's round 1256): the first
  * line that calls it, told */
 static PSCAL_THREAD_LOCAL char g_matlabName[3800];
+/* One compile's SCOPE-001s on MATLAB names: a name, or a line, already told
+ * by an earlier hint points back to it, so seven errors on lines 10 to 27
+ * do not repeat two long hints six times (a model tester's round 1274, an
+ * answer of about 4,500 characters). */
+static PSCAL_THREAD_LOCAL unsigned g_saidGen;
+static PSCAL_THREAD_LOCAL int g_saidLine[256], g_saidBy[256], g_saidN;
+static PSCAL_THREAD_LOCAL char g_saidName[24][41];
+static PSCAL_THREAD_LOCAL int g_saidNameN;
+
+static int saidName(const char *ident) {
+    for (int i = 0; i < g_saidNameN; i++)
+        if (strcmp(g_saidName[i], ident) == 0) return i;
+    if (g_saidNameN >= 24) return -1;
+    snprintf(g_saidName[g_saidNameN], sizeof(g_saidName[0]), "%s", ident);
+    return g_saidNameN++;
+}
 
 const char *aetherMatlabNameHint(const char *ident) {
     const char *src = aetherGetLastSource();
     size_t L = ident ? strlen(ident) : 0;
     if (!src || L == 0 || L > 40 || !aetherLooksLikeMatlab(src)) return NULL;
+    if (aetherLastSourceGen() != g_saidGen) {
+        g_saidGen = aetherLastSourceGen();
+        g_saidN = g_saidNameN = 0;
+    }
+    for (int i = 0; i < g_saidNameN; i++) {
+        if (strcmp(g_saidName[i], ident) != 0) continue;
+        snprintf(g_matlabName, sizeof(g_matlabName),
+                 "`%s` is not Aether's: the hint above, at its first use, tells its lines in Aether's words.", ident);
+        return g_matlabName;
+    }
     int nLines = 1;
     for (const char *q = src; *q; q++)
         if (*q == '\n') nLines++;
@@ -2401,10 +2434,24 @@ const char *aetherMatlabNameHint(const char *ident) {
             hit = r < m.b && *r == '(';
         }
         if (!hit) continue;
+        for (int i = 0; i < g_saidN; i++) {
+            if (g_saidLine[i] != l) continue;
+            int by = g_saidBy[i];
+            saidName(ident);
+            snprintf(g_matlabName, sizeof(g_matlabName),
+                     "`%s` is not Aether's either: line %d is told above, in the hint for `%s`.", ident, l,
+                     g_saidName[by]);
+            return g_matlabName;
+        }
         static const char kLine[] = "this is MATLAB: in Aether the line is ";
         static const char kAny[] = "this is MATLAB: ";
         const char *ml = aetherMatlabLineHint(l);
         if (!ml) return NULL;
+        int me = saidName(ident);
+        for (int i = 0; me >= 0 && i < g_lastToldN && g_saidN < 256; i++) {
+            g_saidLine[g_saidN] = g_lastTold[i];
+            g_saidBy[g_saidN++] = me;
+        }
         if (strncmp(ml, kLine, sizeof(kLine) - 1) == 0)
             snprintf(g_matlabName, sizeof(g_matlabName), "`%s` is not Aether's, and this is MATLAB: in Aether line %d "
                      "is %s", ident, l, ml + sizeof(kLine) - 1);
