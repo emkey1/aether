@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-10
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the end of the Ruby series (rounds 1229 and 1230).
+
+- **The block's other `m[k] += v` lines** (`map_key_next_lines_fail`). `qty[item] += q`, `revenue[item] += q * p`
+  and `count[item] += 1` on three lines stop at run time one at a time, and AETH-RUNTIME-MAP-KEY told the first
+  alone, so each line would cost a run (round 1229's program; in round 1230 the model mended the other two on its
+  own reading). The hint now names the next lines of the block that read a map's key the same way, each with its
+  `get(...)` form: "Lines 27 and 28 read the key first too: `revenue[item] = get(revenue, item, 0.0) + q * p;` and
+  `count[item] = get(count, item, 0) + 1;`." A key the block set or tested with `has(...)` first is not named.
+
 ## 2026-12-09-9
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
