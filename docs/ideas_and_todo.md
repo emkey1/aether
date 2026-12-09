@@ -11199,6 +11199,26 @@ On dev `652fa72` (`2026-12-09-17`), as round 1287. The tester ran round 1287's p
 
 On dev `652fa72` (`2026-12-09-17`), as round 1288. The tester sent the same program and **made no call**, and its reply says "the tool has not returned for this program in eleven attempts across about an hour", pasting `error: no output from the aether command`. **That is not what happened**: the run record says "runs in this turn: 0", the server's log shows no tool call in the turn, and round 1288's call on the same program, two minutes before, returned at once. The reply quotes no program output, so the hold-back check did not fire (still 90). The answer the build gives is round 1288's.
 
+## The same tester's one thousand two hundred and ninetieth round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), to which the tool moved after round 1289; the request carried `-18`'s answer for round 1289's program, which tells its first six lines in Aether and the forms of the other 44. With one call, **the pasted answer is the build's**, word for word. The tester wrote all 55 lines in Aether's form in one answer, keeping Visual Basic on seven of them: `parts.Length` (line 11), `OrElse` (lines 17 and 22), `Integer.TryParse(parts[2], d)` after `let d: Int = 0;` (line 22), `Contains(late, m)` (line 33), `for k As String In ...` (lines 37 and 42) and `late.Count` (line 49). The build stops at line 11, SCOPE-001 "Text[] has no field 'Length'", with "write `length(parts)`". Mended one at a time, the next stops are the generic SYN-001 "missing operator or `=` between `OrElse` and `b`?" on lines 17 and 22 (the parse not told), "did you mean `contains`?" on 33, "expected 'in' in loop range" on 37 and 42, and "write `length(late)`" on 49; with those mended the program prints the task's output. **Next**: an error in such a program tells every line still holding Visual Basic, not one per answer.
+
+## The same tester's one thousand two hundred and ninety-first round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), as round 1290. With one call, **the pasted answer is the build's**, word for word. Told only line 11's `length(parts)`, the tester mended five of the seven lines on its own: `||` on lines 17 and 22, the parse as `let (d, dOk) = try_parse_int(parts[2]);` with its `let d` gone, and both loops as `loop k in ...`. The build stops at line 33, SCOPE-001 "identifier 'Contains' not in scope", with "did you mean `contains`?"; `late.Count` on line 49 is left.
+
+## The same tester's one thousand two hundred and ninety-second round — 2026-12-09
+
+On the same build. Line 33 became `if !contains(late, m) { late = late + [m]; }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 49, `if late.Count == 0 {`, with the hint "write `length(late)`.". One call; the server held nothing back (still 90).
+
+## The same tester's one thousand two hundred and ninety-third round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), as round 1292. Line 49 became `if length(late) == 0 {`, as told, and with one call **the program runs and prints the task's output**, all eight lines; the pasted answer is the build's, word for word. **The first task of the Visual Basic series ends here, at its eighth round**, from round 1286's VB.NET program that met only the generic "missing operator" hint. **A slip on this side**: the round loop had recorded round 1292 and sent round 1293 itself, and the request for round 1293 went out a second time by hand after this answer had come back; its reply is recorded as the next round's.
+
+## The same tester's one thousand two hundred and ninety-fourth round — 2026-12-09
+
+The repeated request for round 1293, on dev `ffa8ba2` (`2026-12-09-18`). The tester ran round 1293's program unchanged, with one call, and the pasted answer is the build's, word for word: the task's eight lines.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
