@@ -1,0 +1,2 @@
+`Math` is on line 6, which still holds Visual Basic: in Aether line 6 is `best = max(best, xs[i + 1] - xs[i]);`. Line 8 holds Visual Basic too: in Aether it is `msg = "best rise: " + int_to_text(best);`.
+!leaves out the last item

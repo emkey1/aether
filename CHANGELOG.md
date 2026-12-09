@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-20
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the second Visual Basic task: in round 1296 the tester wrote all 72 lines in
+Aether's form in one answer and kept Visual Basic in five of them, `loop i in 0 To length(data) - 1 {`, `Math.Min`,
+`Math.Max` and `&` joining texts twice; the build told the loop line alone with the generic loop hint, the tester
+wrote `0..length(data) - 1` from it (round 1297), which leaves out the last reading, and `&` between Texts compiles
+and fails only at run time (round 1298).
+
+- **`loop i in A To B {`** is told as `loop i in A..B + 1 {`, or `A..n` when `B` is `n - 1`, with the rest of the
+  program's Visual Basic (`vb_loop_to_fail`); its `i` is an Int for the lines that use it. `for` or `loop` with `In`
+  and `To` now marks a program as Visual Basic.
+- **`&` joining texts outside `println`** is told with `+`, a number in it wrapped in `int_to_text` or `real_to_text`:
+  `msg & "n=" & n` is `msg + "n=" + int_to_text(n)` (`vb_amp_fail`). `&` beside a text literal now marks a program
+  as Visual Basic.
+- **`0..length(xs) - 1`**, Visual Basic's bound carried into a `..` range, is named in the same message when the
+  loop's body never reads `i + 1`: "Line 12's `0..length(data) - 1` leaves out the last item: `..` already stops
+  before its end, so `0..length(data)` takes every one." (`vb_range_note_fail`; `vb_range_pairs_fail` reads `xs[i +
+  1]` and gets no note). A walk from round 1296's program runs and prints that task's output after one answer, and
+  from round 1297's after one, with `skipped: 6`.
+
 ## 2026-12-09-19
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

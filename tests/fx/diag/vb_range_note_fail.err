@@ -1,0 +1,2 @@
+`Math` is on line 36, which still holds Visual Basic: in Aether line 36 is `lows[s] = min(lows[s], t);`.
+Line 12's `0..length(data) - 1` leaves out the last item: `..` already stops before its end, so `0..length(data)` takes every one.

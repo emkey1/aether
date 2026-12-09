@@ -1,0 +1,3 @@
+this line still holds Visual Basic: in Aether it is `loop i in 0..length(data) {`. Lines 36, 37, 63 and 64 hold Visual Basic too
+`if bands != "" { bands = bands + ", "; }`
+`bands = bands + k + " " + band;`

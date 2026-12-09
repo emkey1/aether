@@ -25,7 +25,9 @@
  * `Integer.TryParse(parts[2], d)` after `let d: Int = 0;`, `for k As String
  * In ...`, `late.Count` (round 1290). An error on such a line tells it, and
  * every other line like it, in Aether at once; `Select Case m` with its
- * `Case Is < 0` lines is an `if` chain (round 1295). */
+ * `Case Is < 0` lines is an `if` chain (round 1295). `loop i in 0 To n - 1 {` and `&`
+ * between texts are told the same way, and a `0..length(xs) - 1` carried over from `To` is
+ * named beside them (rounds 1296 and 1297). */
 
 #include "aether/vb_hints.h"
 #include "aether/hint_lines.h"
@@ -546,6 +548,25 @@ static void classify(VCtx *cx, int l) {
     L->kind = VL_STMT;
 }
 
+/* a lone `&` beside a text literal in [a, b), outside the texts */
+static bool ampText(const char *a, const char *b) {
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"') {
+            const char *e = qEnd(c, b);
+            if (!e) return false;
+            c = e;
+            continue;
+        }
+        if (*c != '&' || (c + 1 < b && c[1] == '&') || (c > a && c[-1] == '&')) continue;
+        const char *l = c;
+        while (l > a && l[-1] == ' ') l--;
+        const char *r = c + 1;
+        while (r < b && *r == ' ') r++;
+        if ((l > a && l[-1] == '"') || (r < b && *r == '"')) return true;
+    }
+    return false;
+}
+
 bool aetherLooksLikeVb(const char *src) {
     if (!src) return false;
     bool forLoop = false, next = false;
@@ -567,9 +588,11 @@ bool aetherLooksLikeVb(const char *src) {
             /* Visual Basic left on lines Aether's in form: `Integer.TryParse`,
              * `for k As String In` */
             if (spanStr(a, b, "Integer.TryParse(")) return true;
-            if ((kw(a, b, "for") || kw(a, b, "loop")) && topWord(a, b, "As") &&
-                (topWord(a, b, "In") || topWord(a, b, "in")))
+            if ((kw(a, b, "for") || kw(a, b, "loop")) && (topWord(a, b, "In") || topWord(a, b, "in")) &&
+                (topWord(a, b, "As") || topWord(a, b, "To")))
                 return true;
+            /* `bands & ", "`: `&` joining a text */
+            if (ampText(a, b)) return true;
             if (kw(a, b, "For") && (kw(skipSp(a + 3, b), b, "Each") || topWord(a, b, "To"))) forLoop = true;
             if (kw(a, b, "Next") && (skipSp(a + 4, b) == b || isIdent(skipSp(a + 4, b), b))) next = true;
             if (kw(a, b, "If") && topWord(a, b, "Then")) next = next || forLoop;
@@ -2093,10 +2116,29 @@ static const char *rsLoopHead(VCtx *cx, const char *a, const char *b, VBuf *o, R
     const char *in = topWord(r, b, "In");
     if (!in) in = topWord(r, b, "in");
     if (in && (as ? in > r : in == r)) {
+        const char *rest = skipSp(in + 2, b);
+        const char *to = topWord(rest, b, "To");
+        if (to) {
+            /* `loop i in 0 To n - 1 {` */
+            const char *eb = b;
+            trimSp(&rest, &eb);
+            if (topWord(to, b, "Step") || eb <= to || eb[-1] != '{') return NULL;
+            eb--;
+            const char *ta = skipSp(to + 2, eb), *tb = eb;
+            trimSp(&ta, &tb);
+            bool m1;
+            tb = minusOneEnd(ta, tb, &m1);
+            char f[300], u[300];
+            if (!rsInto(cx, rest, to, f, sizeof(f), st, false) || !rsInto(cx, ta, tb, u, sizeof(u), st, false))
+                return NULL;
+            vputf(o, m1 ? "loop %.*s in %s..%s " : "loop %.*s in %s..%s + 1 ", (int)(ne - p), p, f, u);
+            st->changed = true;
+            return eb;
+        }
         if (isLoop && !as && *in == 'i') return NULL;
         vputf(o, "loop %.*s in ", (int)(ne - p), p);
         st->changed = true;
-        return skipSp(in + 2, b);
+        return rest;
     }
     if (!isFor) return NULL;
     char op;
@@ -2125,9 +2167,79 @@ static const struct { const char *vb, *ae; } kLibCalls[] = {
     { "Join", "join" }, { "Split", "split" }, { "Trim", "trim" }, { "UCase", "upper" }, { "LCase", "lower" },
 };
 
+/* the end of the primary that starts at a: a text, a number, or a name with
+ * its `[...]` and `(...)`; a when there is none */
+static const char *primEnd(const char *a, const char *b) {
+    if (a >= b) return a;
+    if (*a == '"') {
+        const char *e = aEnd(a, b, '"');
+        return e ? e + 1 : a;
+    }
+    if (!wordCh(*a)) return a;
+    const char *e = a;
+    while (e < b && (wordCh(*e) || (*e == '.' && e + 1 < b && isdigit((unsigned char)e[1]) && isdigit((unsigned char)*a))))
+        e++;
+    while (e < b && (*e == '[' || *e == '(')) {
+        const char *q = closeOf(e, b);
+        if (!q) return a;
+        e = q + 1;
+    }
+    return e;
+}
+
+/* the start of the primary that ends at e, or NULL */
+static const char *primStart(const char *a, const char *e) {
+    const char *s = e;
+    if (s > a && s[-1] == '"') {
+        for (s = e - 1; s > a; s--)
+            if (s[-1] == '"' && (s - 1 == a || s[-2] != '\\')) return s - 1;
+        return NULL;
+    }
+    while (s > a && (s[-1] == ']' || s[-1] == ')')) {
+        int d = 0;
+        const char *q = s - 1;
+        for (; q >= a; q--) {
+            if (*q == ']' || *q == ')') d++;
+            else if ((*q == '[' || *q == '(') && --d == 0) break;
+        }
+        if (q < a) return NULL;
+        s = q;
+    }
+    while (s > a && (wordCh(s[-1]) || s[-1] == '.')) s--;
+    return s < e ? s : NULL;
+}
+
+/* the kind of the scalar primary [a, b), or VK_NONE */
+static int primKind(VCtx *cx, const char *a, const char *b) {
+    if (a >= b) return VK_NONE;
+    if (*a == '"') return VK_TEXT;
+    if (isdigit((unsigned char)*a)) {
+        for (const char *c = a; c < b; c++)
+            if (*c == '.') return VK_REAL;
+        return VK_INT;
+    }
+    const char *ne = a;
+    while (ne < b && wordCh(*ne)) ne++;
+    VVar *v = findV(cx, a, ne);
+    if (!v) return VK_NONE;
+    VT t = v->t;
+    const char *p = ne;
+    if (v->fn) {
+        if (p >= b || *p != '(') return VK_NONE;
+        p = closeOf(p, b) + 1;
+    }
+    while (p < b && *p == '[') {
+        if (t.shape == VS_SCALAR) return VK_NONE;
+        t.shape = VS_SCALAR;
+        p = closeOf(p, b) + 1;
+    }
+    if (p != b || t.shape != VS_SCALAR) return VK_NONE;
+    return t.k;
+}
+
 static void rsSpan(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st, bool cond, bool print) {
     int depth = 0;
-    const char *c = a;
+    const char *c = a, *wrapEnd = NULL;
     while (c < b && o->ok) {
         char ch = *c;
         if (ch == '/' && c + 1 < b && c[1] == '/') { vputn(o, c, (size_t)(b - c)); return; }
@@ -2160,10 +2272,35 @@ static void rsSpan(VCtx *cx, const char *a, const char *b, VBuf *o, RState *st, 
         }
         if (ch == '&') {
             if (c + 1 < b && c[1] == '&') { vput(o, "&&"); c += 2; continue; }
-            if (!print) { st->bad = true; return; }
+            if (print) {
+                trimOut(o);
+                vput(o, ", ");
+                c = skipSp(c + 1, b);
+                st->changed = true;
+                continue;
+            }
+            /* `bands & ", " & n`: Texts joined with `+`, a number turned
+             * into text first */
+            const char *le = c;
+            while (le > a && le[-1] == ' ') le--;
+            const char *ls = primStart(a, le);
+            int lk = ls ? primKind(cx, ls, le) : VK_NONE;
+            const char *rs = skipSp(c + 1, b), *re = primEnd(rs, b);
+            int rk = primKind(cx, rs, re);
+            if (lk == VK_NONE || rk == VK_NONE || lk == VK_BOOL || rk == VK_BOOL) { st->bad = true; return; }
             trimOut(o);
-            vput(o, ", ");
-            c = skipSp(c + 1, b);
+            if (lk != VK_TEXT && le != wrapEnd) {
+                size_t ln = (size_t)(le - ls);
+                if (o->u < ln || strncmp(o->s + o->u - ln, ls, ln) != 0) { st->bad = true; return; }
+                o->u -= ln;
+                o->s[o->u] = '\0';
+                vputf(o, "%s(%.*s)", lk == VK_INT ? "int_to_text" : "real_to_text", (int)ln, ls);
+            }
+            vput(o, " + ");
+            if (rk != VK_TEXT) {
+                vputf(o, "%s(%.*s)", rk == VK_INT ? "int_to_text" : "real_to_text", (int)(re - rs), rs);
+                c = wrapEnd = re;
+            } else c = rs;
             st->changed = true;
             continue;
         }
@@ -2554,10 +2691,17 @@ static void names(VCtx *cx) {
                 const char *r = skipSp(ne, b);
                 const char *in = topWord(r, b, "In");
                 if (!in) in = topWord(r, b, "in");
+                bool nw;
+                if (!in && ne > p && topWord(r, b, "To")) {
+                    /* `for i = 0 To n - 1 {` */
+                    VVar *iv = addV(cx, p, ne);
+                    if (iv) iv->t.k = VK_INT;
+                    break;
+                }
                 VVar *v = ne > p && in ? addV(cx, p, ne) : NULL;
                 if (!v) break;
-                bool nw;
                 if (kw(r, b, "As") && vbType(skipSp(r + 2, in), in, &v->t, &nw)) break;
+                if (topWord(in, b, "To")) { v->t.k = VK_INT; break; }
                 const char *ea = skipSp(in + 2, b), *eb = b;
                 if (eb > ea && eb[-1] == '{') eb--;
                 trimSp(&ea, &eb);
@@ -2598,7 +2742,8 @@ static void names(VCtx *cx) {
                 const char *ea = skipSp(in + 2, b), *eb = b;
                 if (eb > ea && eb[-1] == '{') eb--;
                 trimSp(&ea, &eb);
-                if (v) v->t.k = aethElemKind(cx, ea, eb);
+                /* `loop i in 1 To n {`, Visual Basic's range */
+                if (v) v->t.k = topWord(ea, eb, "To") ? VK_INT : aethElemKind(cx, ea, eb);
             }
             break;
         }
@@ -2806,6 +2951,39 @@ static const char *residHint(VCtx *cx, int rl, const char *lead) {
         vputf(&h, " Delete line %d: `let (%s, %sOk)` on line %d declares `%s`.", v->dimLine, v->name, v->name,
               v->tryLine, v->name);
         told[v->dimLine] = true;
+    }
+    /* `loop i in 0..length(xs) - 1 {`: Visual Basic's `To n - 1` carried
+     * over, unless the loop reads `i + 1` (round 1297) */
+    for (int l = 1; l <= cx->n; l++) {
+        VLine *V = &cx->L[l];
+        if (V->kind != VL_AETH || !kw(V->a, V->b, "loop") || V->b[-1] != '{' || !V->closer) continue;
+        const char *dd = spanStr(V->a, V->b, "..");
+        if (!dd) continue;
+        const char *ea = dd + 2, *eb = V->b - 1, *fa = dd;
+        trimSp(&ea, &eb);
+        bool m1;
+        const char *bnd = minusOneEnd(ea, eb, &m1);
+        if (!m1 || !kw(ea, bnd, "length") || bnd[-1] != ')') continue;
+        const char *p = skipSp(V->a + 4, V->b), *ne = p;
+        while (ne < V->b && wordCh(*ne)) ne++;
+        const char *in = skipSp(ne, V->b);
+        if (ne == p || !kw(in, V->b, "in")) continue;
+        const char *sa = skipSp(in + 2, V->b);
+        while (fa > sa && fa[-1] == ' ') fa--;
+        bool next = false;
+        for (int u = l + 1; u < V->closer && !next; u++) {
+            VLine *U = &cx->L[u];
+            for (const char *c = U->a; c && c + (ne - p) < U->b && !next; c++) {
+                if (strncmp(c, p, (size_t)(ne - p)) != 0 || (c > U->a && wordCh(c[-1])) || wordCh(c[ne - p])) continue;
+                const char *q = skipSp(c + (ne - p), U->b);
+                next = q < U->b && *q == '+';
+            }
+        }
+        if (next) continue;
+        vputf(&h, " Line %d's `%.*s..%.*s` leaves out the last item: `..` already stops before its end, so "
+                  "`%.*s..%.*s` takes every one.", l, (int)(fa - sa), sa, (int)(eb - ea), ea, (int)(fa - sa), sa,
+              (int)(bnd - ea), ea);
+        break;
     }
     if (more == 1) vputf(&h, " Line %d holds Visual Basic as well.", firstMore);
     else if (more > 1) vputf(&h, " %d more lines hold Visual Basic as well, the first on line %d.", more, firstMore);

@@ -1,0 +1,68 @@
+// station,temp
+fn Mean(total: Real, n: Int) -> Real {
+    ret total / n;
+}
+fn main() -> Void {
+    let data: Text[] = ["oslo,-3.5", "rome,12.0", "oslo,2.0", "rome,16.5", "perth,25.0", "oslo,-1.0", "bogus,abc", "rome,", ",3.0", "", "perth,26.5", "dover,-0.5", "dover,70", "rome,14.25", "cy,x"];
+    let counts: Map[Text, Int] = {};
+    let sums: Map[Text, Real] = {};
+    let lows: Map[Text, Real] = {};
+    let highs: Map[Text, Real] = {};
+    let skipped: Int = 0;
+    loop i in 0 To length(data) - 1 {
+        let parts: Text[] = split(data[i], ",");
+        if length(parts) != 2 {
+            skipped += 1;
+            continue;
+        }
+        let s: Text = parts[0];
+        if s == "" {
+            skipped += 1;
+            continue;
+        }
+        let (t, tOk) = try_parse_real(parts[1]);
+        if !tOk || t < -60 || t > 60 {
+            skipped += 1;
+            continue;
+        }
+        if !has(counts, s) {
+            counts[s] = 1;
+            sums[s] = t;
+            lows[s] = t;
+            highs[s] = t;
+        } else {
+            counts[s] += 1;
+            sums[s] += t;
+            lows[s] = Math.Min(lows[s], t);
+            highs[s] = Math.Max(highs[s], t);
+        }
+    }
+    loop k in sorted(keys(counts)) {
+        fx { println(k, ": ", counts[k], " readings, min ", format_float(lows[k], 2), ", max ", format_float(highs[k], 2), ", mean ", format_float(Mean(sums[k], counts[k]), 2)); }
+    }
+    let bestStation: Text = "";
+    let bestMean: Real = -999.0;
+    loop k in sorted(keys(counts)) {
+        if Mean(sums[k], counts[k]) > bestMean {
+            bestMean = Mean(sums[k], counts[k]);
+            bestStation = k;
+        }
+    }
+    fx { println("warmest: ", bestStation, " (", format_float(bestMean, 2), ")"); }
+    let bands: Text = "";
+    loop k in sorted(keys(counts)) {
+        let m: Real = Mean(sums[k], counts[k]);
+        let band: Text = "";
+        if m < 0 {
+            band = "cold";
+        } else if m < 15 {
+            band = "mild";
+        } else {
+            band = "warm";
+        }
+        if bands != "" { bands = bands & ", "; }
+        bands = bands & k & " " & band;
+    }
+    fx { println("bands: ", bands); }
+    fx { println("skipped: ", skipped); }
+}
