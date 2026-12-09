@@ -10921,6 +10921,30 @@ On dev `43a4792` (`2026-12-09-7`), to which the tool moved after round 1218. Lin
 
 On the same build. Line 32 became the hint's `fx { println(r.item, ": ", qty[r.item], " sold, ", format('%.2f', r.revenue)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 35, `revenue.each_value { |v| total += v }`, with the hint "loop over the values: `loop v in values(revenue) { ... }`.".
 
+## The same tester's one thousand two hundred and twenty-first round — 2026-12-09
+
+On the same build. Line 35 became the hint's `loop v in values(revenue) { ... }` with Ruby's block body inside, `{ total += v }`, the `;` left out, and nothing else changed; the line compiles as it is. **The pasted answer is the build's**: SYN-001 on line 36, `puts "total: #{format('%.2f', total)}"`, told `fx { println("total: ", format_float(total, 2)); }`, the `format` in Aether's words, as the Ruby batch of `2026-12-09-7` gives it.
+
+## The same tester's one thousand two hundred and twenty-second round — 2026-12-09
+
+On the same build. Line 36 became the hint's `fx { println("total: ", format_float(total, 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 37, `single = count.select { |_, c| c == 1 }.keys.sort`, with the hint "Aether has no closures, so `select` takes no block: build the list in a loop, `let single: Text[] = []; loop k in sorted(keys(count)) { if count[k] == 1 { single = single + [k]; } }`.".
+
+## The same tester's one thousand two hundred and twenty-third round — 2026-12-09
+
+On the same build. Line 37 became the hint's `let single: Text[] = []; loop k in sorted(keys(count)) { if count[k] == 1 { single = single + [k]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `puts "single: #{single.empty? ? 'none' : single.join(' ')}"`, with the hint "print a line with `println(...)` inside `fx { ... }`: `fx { println("single: ", if length(single) == 0 { "none" } else { join(single, " ") }); }`.".
+
+## The same tester's one thousand two hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `fx { println("single: ", if length(single) == 0 { "none" } else { join(single, " ") }); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 39, `puts "skipped: #{skipped}"`, with the hint "print a line with `println(...)` inside `fx { ... }`: `fx { println("skipped: ", skipped); }`.".
+
+## The same tester's one thousand two hundred and twenty-fifth round — 2026-12-09
+
+On the same build. Line 39 became the hint's `fx { println("skipped: ", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's**: FUNC-001 on line 42, `main`, with the hint "leave this line out: the program runs `main` by itself.".
+
+## The same tester's one thousand two hundred and twenty-sixth round — 2026-12-09
+
+On the same build. The last line, `main`, went as the hint said, and nothing else changed. With every parse error mended, the build reached the checks: **the pasted answer is the build's**, NAME-001 on line 15, the second `let parts: Text[] = rest.split("@", 2);`, told to assign the first, `parts = rest.split("@", 2);`, or give this one a name of its own. Walked ahead on `2026-12-09-8`, the program meets SCOPE-001 on `skipped`, `q` and `total` next, with `q = Integer(qs)` told `let (q, qOk) = try_parse_int(qs);` and `q == nil` as `!qOk`; then the split's limit at run time, with the cut at the first separator; then a run whose `revenue: Int` record, from round 1218's FIELD-002 hint, prints `apple: 7 sold, 3.00` for 3.50, in the wrong order, under a NARROW-001 warning that now names `revenue: Real;` in line 1's `type TextKey`.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
