@@ -97,6 +97,11 @@ exactly two epochs (same data, recipe and seed): first attempt, no guide, no rep
 of [-0.79, +1.36] (paired bootstrap over tasks). That rules out a gain from the third epoch larger than 1.4 points.
 It reads one training run per arm. The model stays published as it is.
 
+**Correction (2026-12-09):** four of those 2,802 tasks are defective. The expected output their prompt shows contradicts the
+task's own wording, so no answer to them can be scored fairly. Without them this model passed 88.8% and the two-epoch run 88.5%
+of 2,798 tasks, a difference of +0.25 points with a 95% interval of [-0.82, +1.32]. The reading is unchanged. The four were
+found among 200 of the tasks; the others have not been checked.
+
 ### Python, same model, same tasks
 
 | suite | tasks | untrained base | **this model** |
