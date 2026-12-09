@@ -10577,6 +10577,42 @@ On the same build. Line 2's `vec![` became `[`, by the hint "a list is written i
 
 On the same build. Line 2 became `let logs: Text[] = ["ERROR disk full", "WARN low memory on node 3", "INFO user login",`, the hint's `let logs: Text[] = [...];` with the list as it stood, and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 6, `let mut counts: HashMap<&str, i32> = HashMap::new();`, with the hint "write the line as `let counts: Map[Text, Int] = {};`."
 
+## The same tester's one thousand one hundred and thirty-fifth round — 2026-12-09
+
+On the same build. Line 6 became the hint's `let counts: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `let mut best_level = String::new();`, with the hint "an empty Text is `""`: write `""`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and thirty-sixth round — 2026-12-09
+
+On the same build. Line 8 became `let mut best_level = "";`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `let mut best_msg = String::new();`, with the hint "an empty Text is `""`: write `""`.".
+
+## The same tester's one thousand one hundred and thirty-seventh round — 2026-12-09
+
+On the same build. Line 9 became `let mut best_msg = "";`, by the hint, and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 10, `let mut word_count: HashMap<String, i32> = HashMap::new();`, with the hint "write the line as `let word_count: Map[Text, Int] = {};`.".
+
+## The same tester's one thousand one hundred and thirty-eighth round — 2026-12-09
+
+On the same build. The program is round 1137's, unchanged: line 10, `let mut word_count: HashMap<String, i32> = HashMap::new();`, was not mended by that round's hint, "write the line as `let word_count: Map[Text, Int] = {};`." The run record shows one run, on that program, so the slip is in the mend, not in the paste. **The pasted answer is the build's**, round 1137's again: TYPE-002 on line 10, with the same hint. The first stop of its kind in this ledger: round 1139 says so and gives the answer again.
+
+## The same tester's one thousand one hundred and thirty-ninth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `let word_count: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 11, `for line in logs.iter() {`, with the hint "leave out `.iter()`: a list is used as it is, `loop x in logs { ... }`, and `split(s, sep)` already gives a `Text[]`.".
+
+## The same tester's one thousand one hundred and fortieth round — 2026-12-09
+
+On the same build. Line 11 became `loop line in logs {`, the hint's `loop x in logs { ... }` with the line's own name for `x`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `let parts: Vec<&str> = line.splitn(2, ' ').collect();`, "the type of a list is the type of its values and then `[]`.", with the hint "write `Text[]`."
+
+## The same tester's one thousand one hundred and forty-first round — 2026-12-09
+
+On the same build. Line 12 became `let parts: Text[] = line.splitn(2, ' ').collect();`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 12, `let parts: Text[] = line.splitn(2, ' ').collect();`, with the hint "Aether has no `splitn`: with `let i = index_of(line, " ");`, the part before the first " " is `line[..i]` and the rest is `line[i + 1..]`, and `i` is -1 when there is none.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-second round — 2026-12-09
+
+On the same build. Line 12 became two lines, `let i = index_of(line, " ");` and `let parts: Text[] = [line[..i], line[i + 1..]];`, the hint's `index_of` and slices kept in the program's own `parts` list, and nothing else changed. The list is built before the `parts.len() != 2` test below it, so a line with no space (`"TRACE"`, `"INFO"`, `"ERROR"`, `""`) makes `i` -1 and `line[..i]` a run-time ARR-003 when the program gets that far, a stop the hint's "`i` is -1 when there is none" warned of. **The pasted answer is the build's**: SYN-001 on line 18, `match parts[0] {`, "'match' is not Aether syntax.", with the hint "there is no match or switch statement; use an `if ... else if ... else` chain."
+
+## The same tester's one thousand one hundred and forty-third round — 2026-12-09
+
+On the same build. The `match` on lines 18 to 21 became an `if ... else` by the hint's chain, `if parts[0] == "ERROR" || parts[0] == "WARN" || parts[0] == "INFO" {` with an empty first branch and `skipped += 1;` and `continue;` in the `else`, five lines for four, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 25, `if msg.is_empty() {`, "Text has no method 'is_empty'.", with the hint "write `msg == ""`."
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
