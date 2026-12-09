@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-1
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **An `end` that also closes loops the model wrote ahead.** The model turned `for i := 1 to n - 1 do`, `for j := 1
+  to n - i do` and `if ... then begin` into three Aether lines, each ending in `{`, ahead of the build (round 1113).
+  The Pascal loops had no `begin`, so the one `end;` below them closes all three blocks, but it was told as a single
+  `}`, and the two loops' braces were left to fail at the program's end. An `end` now also closes the blocks the
+  program's own Aether lines opened above it when the `end` sits deeper than they do and the next line is indented
+  back out of them: "in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47
+  is indented back out of them."
+
 ## 2026-12-08-24
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

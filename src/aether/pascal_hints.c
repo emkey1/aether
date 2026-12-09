@@ -259,6 +259,26 @@ static bool lineCode(int line, const char **a, const char **b) {
     return true;
 }
 
+/* A line's indentation in columns, a tab as 4, or -1 for a line with no code. */
+static int lineIndent(int line) {
+    const char *ls = hintLineAt(g_src, line), *a, *b;
+    if (!ls || !lineCode(line, &a, &b) || a >= b) return -1;
+    int n = 0;
+    for (const char *q = ls; q < a; q++) n += *q == '\t' ? 4 : 1;
+    return n;
+}
+
+static bool isComment(const char *a, const char *b);
+
+/* The first line after `line` with code that is not a comment, or 0. */
+static int nextCodeLine(int line) {
+    for (int l = line + 1;; l++) {
+        const char *a, *b;
+        if (!lineCode(l, &a, &b)) return 0;
+        if (a < b && !isComment(a, b)) return l;
+    }
+}
+
 static int lineCount(const char *src) {
     int n = 1;
     for (const char *c = src; *c; c++)
@@ -1299,6 +1319,7 @@ typedef struct {
     int depth;
     int fg[W_MAXD];   /* each frame's group */
     int fl[W_MAXD];   /* the line that opened each frame */
+    bool fa[W_MAXD];  /* opened by a `{` on the program's own Aether line */
     int ngid;
     char dn[W_MAXN][P_MAXN];
     int dd[W_MAXN];
@@ -1315,6 +1336,9 @@ typedef struct {
     unsigned forms;
     int closedFrom;   /* an `end`'s opener line */
     int closedCount;
+    int also[8];      /* the lines of the blocks an `end` also closes */
+    int nalso;
+    int alsoNext;     /* the line indented back out of them */
 } PW;
 
 static void pushFrame(PW *w, int gid, int line) {
@@ -1322,12 +1346,34 @@ static void pushFrame(PW *w, int gid, int line) {
     w->depth++;
     w->fg[w->depth] = gid;
     w->fl[w->depth] = line;
+    w->fa[w->depth] = false;
 }
 
 static void popFrame(PW *w) {
     if (w->depth <= 0) return;
     w->depth--;
     while (w->nd > 0 && w->dd[w->nd - 1] > w->depth) w->nd--;
+}
+
+/* The frames under an `end`'s own k that its line closes too: blocks the program's
+ * own Aether lines opened, each for a `for ... do` or an `if ... then` with no
+ * `begin` of its own (round 1113), which the indentation shows end here: the
+ * `end` sits deeper than their lines, and the next line is indented back out of
+ * them. A function's own frame is never one. */
+static int endsAlso(PW *w, int k, int endLine, int lastLine) {
+    w->nalso = 0;
+    int ei = lineIndent(endLine), nl = nextCodeLine(lastLine);
+    const char *a, *b;
+    if (ei < 0 || !nl || !lineCode(nl, &a, &b) || a >= b) return 0;
+    if (*a == '}' || ciWordAt(a, b, "end") || ciWordAt(a, b, "else") || ciWordAt(a, b, "until")) return 0;
+    int ni = lineIndent(nl);
+    for (int d = w->depth - k; d > 1 && w->fa[d] && w->nalso < 8; d--) {
+        int fi = lineIndent(w->fl[d]);
+        if (fi < 0 || fi >= ei || fi < ni) break;
+        w->also[w->nalso++] = w->fl[d];
+    }
+    w->alsoNext = nl;
+    return w->nalso;
 }
 
 static void declare(PW *w, const char *a, const char *b) {
@@ -2147,6 +2193,7 @@ static void aeLine(PW *w, const char *a, const char *b, int line) {
         }
         if (*q == '{') {
             pushFrame(w, gid, line);
+            w->fa[w->depth] = true;
             if (loopVar[0]) {
                 declare(w, loopVar, loopVar + strlen(loopVar));
                 loopVar[0] = '\0';
@@ -2315,6 +2362,7 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
     PUnit *u = &pg->u[ui];
     w->unit = ui;
     w->closedCount = 0;
+    w->nalso = 0;
     char txt[6000];
     switch (u->kind) {
     case U_SKIP:
@@ -2455,6 +2503,7 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
             bput(o, "ret result; ");
             useName(w, kRes, kRes + 6);
         }
+        if (!scopeEnd) k += endsAlso(w, k, u->from, u->to);
         for (int i = 0; i < k; i++) {
             bput(o, i ? " }" : "}");
             popFrame(w);
@@ -2487,8 +2536,11 @@ static void unitShape(PW *w, int ui) {
         popFrame(w);
         break;
     case U_END: {
-        int gid = w->depth > 0 ? w->fg[w->depth] : 0;
+        int gid = w->depth > 0 ? w->fg[w->depth] : 0, k = 0;
+        for (int d = w->depth; d > 0 && w->fg[d] == gid; d--) k++;
+        int x = k < w->depth ? endsAlso(w, k, u->from, u->to) : 0;
         while (w->depth > 0 && w->fg[w->depth] == gid) popFrame(w);
+        for (; x > 0; x--) popFrame(w);
         if (lineCode(u->to, &a, &b) && u->to > u->from && ciEndsWord(a, b, "begin"))
             pushFrame(w, ++w->ngid, u->from);
         if (w->depth == 0) w->scope = -1;
@@ -2862,6 +2914,11 @@ static const char *pasHint(int line) {
                      "result;` before its closing `}`.");
         } else if (u->kind == U_MAIN) {
             bput(&o, " The program's `begin ... end.` is its entry, `fn main() -> Void { ... }`.");
+        } else if (u->kind == U_END && w->nalso > 0) {
+            bput(&o, w->nalso > 1 ? " Its `end` also closes the blocks of lines " : " Its `end` also closes the block of line ");
+            for (int i = 0; i < w->nalso; i++)
+                bfmt(&o, "%s%d", i == 0 ? "" : i == w->nalso - 1 ? " and " : ", ", w->also[i]);
+            bfmt(&o, ", as line %d is indented back out of %s.", w->alsoNext, w->nalso > 1 ? "them" : "it");
         } else if (u->kind == U_END && w->closedCount > 1) {
             bfmt(&o, " Its `end` closes the %d braces line %d opened.", w->closedCount, w->closedFrom);
         }

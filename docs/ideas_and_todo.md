@@ -10467,7 +10467,7 @@ On the same build. Line 27 became the hint's `j = n;`, word for word, and nothin
 
 ## The same tester's one thousand one hundred and seventh round — 2026-12-09
 
-On the same build. Line 28 became the hint's `items[j].name = name;`, word for word, and nothing else changed, but the program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher. **The pasted answer is the build's**: SYN-001 on line 30, `items[j].qty := 0;`, with the hint "in Aether, line 30 is `items[j].qty = 0;`.", with the note on the 39 other Pascal lines. The reply's program with that blank first line hashes to the run record's `c6e2d54afabe`, and the tool's binary gives it the pasted answer word for word; without the blank line it gives line 29.
+On the same build. Line 28 became the hint's `items[j].name = name;`, word for word, and nothing else changed, but the program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher. **The pasted answer is the build's**: SYN-001 on line 30, `items[j].qty := 0;`, with the hint "in Aether, line 30 is `items[j].qty = 0;`.", with the note on the 39 other Pascal lines. The reply's program with that blank first line has the run record's sha256 `c6e2d54afabe`, and the tool's binary gives it the pasted answer word for word; without the blank line it gives line 29.
 
 ## The same tester's one thousand one hundred and eighth round — 2026-12-09
 
