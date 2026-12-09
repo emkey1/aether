@@ -10537,6 +10537,18 @@ On the same build. Line 55 became the hint's `if !found { fx { print(" none"); }
 
 On the same build. Line 56 became the hint's `fx { println(); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 58, `if n > 0 then`, told whole, "lines 58 to 59 are `if n > 0 {`", with the note on the 10 other Pascal lines.
 
+## The same tester's one thousand one hundred and twenty-fifth round — 2026-12-09
+
+On the same build. Lines 58 to 59 became the hint's one line, `if n > 0 {`, word for word, and nothing else changed, in the program the tool ran. **The pasted answer is the build's**: SYN-001 on line 59, `j := 1;`, with the hint "in Aether, line 59 is `let j = 1;`.", with the note on the 9 other Pascal lines. The reply's program goes one step further, with line 59 made `let j = 1;` by that answer, but it was not run; for it the build gives SYN-001 on line 60, with the hint "in Aether, lines 60 to 62 are `loop i in 2..n + 1 { if items[i].qty > items[j].qty { j = i; } }`." The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and twenty-sixth round — 2026-12-09
+
+On the same build. Lines 60 to 62 became the hint's one line, `loop i in 2..n + 1 { if items[i].qty > items[j].qty { j = i; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 62, `end;`, with the hint "in Aether, line 62 is `}`.", with the note on the 5 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-seventh round — 2026-12-09
+
+On the same build. Line 62 became the hint's `}`, word for word, and nothing else changed, but no program was run in this turn. The server held back the first reply, which quoted a run it had not made, and asked again; the second reply made other tool calls, still no run, and quoted one again, and the run record says "runs in this turn: 0" with its check that the reply quotes program output no program gave. **The pasted answer is not the build's**: SYN-001 on line 61, `writeln('largest: ', ...)`, with the hint "in Aether, line 61 is `fx { println("largest: ", items[j].name, " ", items[j].qty); }`.", from a scratch folder no run made. The build gives the program SYN-001 on line 65, `end.`, told `}`, with the note on the 4 other Pascal lines: `writeln('largest: ', ...)` parses as a call, so its FX-001 comes after the parse errors. It is the third reply since round 1000 to quote a run with none behind it, after rounds 1031 and 1052.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
