@@ -1,0 +1,2 @@
+declare `type TKey { item: Text; key1: Int; }` before `fn main`
+loop r in sorted_by_desc(sorted_by(tRows, "item"), "key1") { let t: Text = r.item;`, and its `end`, line 36, is `}`

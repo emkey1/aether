@@ -1,5 +1,5 @@
-hint: line 8 sets `parts` with no `let`, and this is Julia: in Aether the line is `let parts: Text[] = split(line, ",");`
-hint: line 30 sets `avg` with no `let`, and this is Julia: in Aether the line is `let avg: Real = total / n;`
+hint: line 8 sets `parts` with no `let`, and this is Julia: in Aether line 8 is `let parts: Text[] = split(line, ",");`
+hint: line 30 sets `avg` with no `let`, and this is Julia: in Aether line 30 is `let avg: Real = total / n;`
 hint: line 33 sets `best` with no `let`, and this is Julia: Aether has no `nothing`, so keep each part and a Bool: `let bestFound: Bool = false; let bestCity: Text = ""; let bestKm: Int = 0;`
 hint: Aether has no `nothing`: keep a Bool beside the value
 hint: this is Julia: `bestFound` is one of the names that line 33, `best = nothing`, keeps in Aether

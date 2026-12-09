@@ -15942,6 +15942,42 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
             aetherUndeclFit(hint, n, w);
             return true;
         }
+        /* `loans = ["ana;Dune;12", "bob;Neuromancer;21",` over several lines
+         * (a model tester's Julia series, round 1162): the declaration copied
+         * the first line with a `;` after its `,`. Its line is told as written,
+         * with the type its first value gives. */
+        if (*rhs == '[') {
+            const char *le = strchr(rhs, '\n');
+            if (!le) le = rhs + strlen(rhs);
+            while (le > rhs && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+            int depth = 0;
+            bool inq = false;
+            for (const char *q = rhs; q < le; q++) {
+                if (inq) {
+                    if (*q == '\\' && q + 1 < le) q++;
+                    else if (*q == '"') inq = false;
+                    continue;
+                }
+                if (*q == '"') inq = true;
+                else if (*q == '[' || *q == '(' || *q == '{') depth++;
+                else if (*q == ']' || *q == ')' || *q == '}') depth--;
+            }
+            const char *f = rhs + 1;
+            while (*f == ' ' || *f == '\t') f++;
+            const char *ety = *f == '"' ? "Text"
+                            : (!strncmp(f, "true", 4) || !strncmp(f, "false", 5)) ? "Bool" : NULL;
+            if (!ety && (isdigit((unsigned char)*f) || (*f == '-' && isdigit((unsigned char)f[1])))) {
+                const char *d = f + 1;
+                while (isdigit((unsigned char)*d) || *d == '_') d++;
+                ety = *d == '.' && isdigit((unsigned char)d[1]) ? "Real" : "Int";
+            }
+            if (depth > 0 && !inq && ety && le - rhs > 1 && le - rhs < 300 && (le[-1] == ',' || le[-1] == '[')) {
+                aetherUndeclFit(hint, n, snprintf(hint, n, "line %d sets `%s` with no `let`, and Aether has no "
+                                                  "declaration by assignment: declare it there: in Aether, line %d is "
+                                                  "`let %s: %s[] = %.*s`.", l, name, l, name, ety, (int)(le - rhs), rhs));
+                return true;
+            }
+        }
         if (strncmp(rhs, "array(", 6) == 0 || (rhs[0] == '[' && rhs[1] == ']')) {
             char php[300];
             if (aetherPhpArrayDecl(name, (int)nl, rhs, php, sizeof(php))) {
@@ -19491,6 +19527,26 @@ static AST *parseStatementInner(AetherParser *p) {
         collectPendingAnnotations(p);
         if (p->hadError) return NULL;
         if (!isAetherKeyword(&p->current, "fn")) {
+            /* Julia's `@printf("%s: %d\n", m, n)` in a function body read as a
+             * detached contract, "put it on the line directly above the `fn`"
+             * (a walk ahead of a model tester's Julia series, round 1162): a
+             * macro, told its line in Aether. */
+            {
+                static const char *const kContract[] = { "pre", "post", "pure", "cost" };
+                bool contract = false;
+                for (size_t k = 0; k < sizeof(kContract) / sizeof(kContract[0]); k++)
+                    if (strcmp(p->pendingAnnotName, kContract[k]) == 0) contract = true;
+                const char *jl = contract ? NULL : aetherJuliaLineHint(p->pendingAnnotLine);
+                if (jl && strncmp(jl, "this is Julia: ", 15) == 0) {
+                    char jdetail[96];
+                    snprintf(jdetail, sizeof(jdetail), "`@%s` is a Julia macro, and Aether has no macros.",
+                             p->pendingAnnotName);
+                    aetherFreePending(&p->pending);
+                    reportAetherAstError(aetherSemanticGetSourcePath(), p->pendingAnnotLine, "parser", jdetail, jl);
+                    p->hadError = true;
+                    return NULL;
+                }
+            }
             const char *path = aetherSemanticGetSourcePath();
             if (path && *path) aetherDiagf("%s:%d: ", path, p->pendingAnnotLine);
             if (p->pendingAnnotEmpty) {

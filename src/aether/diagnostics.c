@@ -1364,6 +1364,15 @@ static const char *aetherBareAssignHint(const char *ident) {
             static PSCAL_THREAD_LOCAL char jhint[3200];
             static const char kJl[] = "this is Julia: ";
             const char *jl = aetherJuliaLineHint(g_bareAssignLine[i]);
+            /* "in Aether line 16 is", not "the line is", which read as the
+             * line of the error when that was another one (a walk ahead of a
+             * model tester's Julia series, round 1162) */
+            static const char kJl1[] = "this is Julia: in Aether the line is ";
+            if (jl && strncmp(jl, kJl1, sizeof(kJl1) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and this is Julia: in Aether line %d is %s",
+                         g_bareAssignLine[i], ident, g_bareAssignLine[i], jl + sizeof(kJl1) - 1);
+                return jhint;
+            }
             if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
                 snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
                          ident, jl);

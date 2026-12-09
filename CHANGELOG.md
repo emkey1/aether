@@ -15,6 +15,38 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-4
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start
+of a model tester's Julia series (round 1162), walked ahead from its first program to a run with the right output.
+
+- **`Set{String}()`.** `late = Set{String}()` was told only the general rules. It is now told
+  `let late: Map[Text, Bool] = {};`, `push!(late, name)` on it `late[name] = true;`, and `collect(late)` its keys,
+  `keys(late)`.
+- **A list over several lines with no `let`.** `loans = ["ana;Dune;12", ...,` with its values running on was told
+  a `let` line ending `,;`, which does not parse. Its line is now told as it starts, with the type its first value
+  gives: "in Aether, line 3 is `let loans: Text[] = ["ana;Dune;12", ...,`".
+- **`cond && (skipped += 1; continue)`.** Julia's short-circuit statement drew "expected ')' to close parenthesized
+  expression" with no hint. It is now told as the `if` it stands for,
+  `if length(parts) != 3 { skipped += 1; continue; }`, and `cond || (...)` with the test negated.
+- **`@printf` in a body.** `@printf("%s: %d loans\n", m, counts[m])` drew ANN-001, "@printf must annotate the next
+  function declaration", with "put it on the line directly above the `fn`". It is now SYN-001, "`@printf` is a Julia
+  macro, and Aether has no macros", with the line in Aether.
+- **`for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))`.** A loop over a sort with a closure is now told
+  as the record sort the build tells for an assignment, ending `loop r in ... { let t: Text = r.item;`, and its
+  `end` as `}`.
+- **`c ? a : b`** in a Julia line is now translated; it had sent the line to the general rules.
+- **`split(line, ";")`.** The `;` in the text was read as Julia's keyword separator, and the line went to the general
+  rules.
+- **Indexes from 1 after a line is mended.** The test for a mended line (one ending `;`) never held, so once
+  `name = strip(parts[1])` was mended to `let name: Text = trim(parts[0]);`, `parts` was taken to count from 0, and
+  the next line would be told `trim(parts[2])` for Julia's `parts[2]`. It is now told `trim(parts[1])`.
+- **The parse's flag.** Once `ok === nothing` was mended to `if !ok {`, that read of `ok` made the flag `dOk`, and
+  `let (d, dOk) = try_parse_int(...)` would be told beside it; a name only read no longer counts as taken.
+- **Julia's `strip(`, `haskey(`, `isempty(`** and the like now count as Julia once the blocks and prints are mended,
+  and "line 16 sets `parts` with no `let`" names the line it tells, "in Aether line 16 is", where it said "the line
+  is" on another line's error.
+
 ## 2026-12-09-3
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
