@@ -11329,6 +11329,46 @@ A probe while writing that hint's record form: `type Entry { subj: Text; score: 
 
 On the same build. A new series, Bash, a language the series had not used, and a new task: from log texts "level,service,ms", each service's line count, mean ms to one decimal and largest ms, the count of each level, the slowest service by mean and the lines skipped. The tester wrote 55 lines of Bash: `#!/usr/bin/env bash`, `lines=(...)` with fourteen texts, `declare -A count sum max`, `IFS=',' read -ra parts <<< "$line"` with `${#parts[@]} -ne 3`, a `case` on the level, `[[ "$ms" =~ ^[0-9]+$ ]] || { ((skipped++)); continue; }`, `(( count[$service]++ ))` and `${sum[$service]:-0}` arithmetic, counters `ninfo`, `nwarn` and `nerror` never set before `++`, a `slowest()` function with `local` that compares means through `awk`, and `printf` and `echo` for the output. It also skips a line whose service is empty, which the task does not ask. **The pasted answer is the build's**: SYN-001 on line 2, "`#` does not start a comment", hint "write `// ...`." Line 1's `#!` is taken as a shebang. Nothing in the answer says the program is Bash, and the PowerShell hint did not fire on its `$` names. By the task the output is `: 1 lines, mean 10.0 ms, max 10` (the empty service), `api: 4 lines, mean 135.2 ms, max 200` (format_float's half-even 135.25), `cache: 2 lines, mean 3.5 ms, max 7`, `db: 2 lines, mean 310.5 ms, max 311`, `web: 1 lines, mean 45.0 ms, max 45`, `levels: info 4, warn 3, error 3`, `slowest: db (310.5)` and `skipped: 4`; with the tester's extra rule, the first line goes, `info 3` and `skipped: 5`.
 
+## The same tester's one thousand three hundred and twenty-second round — 2026-12-09
+
+On the same build. The tester took the hint for line 2 alone, `// service log: level,service,ms`, the only change. **The pasted answer is the build's**: SYN-001 on line 6, `declare -A count sum max`, "missing operator or `=` between `A` and `count`?", with the general hint "two expressions on one line need an operator between them, or a `;` if they are separate statements." Line 4, `lines=("info,api,120" "warn,api,200" ...)`, the strings side by side in parentheses, passed the parser. Replayed on dev `ab195ce` (`2026-12-09-23`), to which the tool moved after this round: the same.
+
+## The same tester's one thousand three hundred and twenty-third round — 2026-12-09
+
+On dev `ab195ce` (`2026-12-09-23`), to which the tool moved after round 1322. The tester read "two expressions on one line need an operator between them, or a `;`" as about the three names and split `declare -A count sum max` into `declare -A count`, `declare -A sum` and `declare -A max`, one per line. **The pasted answer is the build's**: the same SYN-001 on line 6, now `declare -A count`, "missing operator or `=` between `A` and `count`?", with the same general hint. Two rounds on one line: nothing in the answer says the line is Bash or what Aether writes for it.
+
+## The same tester's one thousand three hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Told twice that `declare -A` needs an operator, the tester dropped the `declare`s and wrote `count=()`, `sum=()` and `max=()`, Bash's empty arrays, on lines 6 to 8. **The pasted answer is the build's**: SYN-001 on line 6, "expected an expression, found ')'", with no hint at all. The server held back the tester's first reply in this turn, which quoted a run it had not made, and asked again (the ninety-ninth such hold); the reply that came back quotes the run it made.
+
+## The same tester's one thousand three hundred and twenty-fifth round — 2026-12-09
+
+On the same build. With no hint for `count=()`, the tester deleted the three `=()` lines. **The pasted answer is the build's**: SYN-001 on line 8, `for line in "${lines[@]}"; do`, with the general loop-range hint (`loop x in items { ... }`), which says neither that `"${lines[@]}"` is `lines` nor that `do` and `done` are `{` and `}`. Five rounds have each moved the program by one Bash line; a Bash counterpart of the PowerShell hint module, telling a Bash program's lines in Aether, is being written for the next dev build.
+
+## The same tester's one thousand three hundred and twenty-sixth round — 2026-12-09
+
+On the same build. The tester took round 1325's loop hint for line 8 alone and wrote `loop line in lines {`, keeping `done` and the rest. **The pasted answer is the build's**: SCOPE-001 on line 8, `lines` not in scope, whose hint says line 4 sets `lines` with no `let` and lists six more names set without one, among them `let IFS: Type = ...;` for the `IFS=','` of the `read` on line 9, which is not a name of the program's.
+
+## The same tester's one thousand three hundred and twenty-seventh round — 2026-12-09
+
+On the same build. The tester took round 1326's SCOPE-001 hint as written: `let lines = (...)` around Bash's array of strings, `let skipped: Int = 0` with no `;`, `let level: Type = ${parts[0]}` with the hint's own `Type` placeholder on lines 11 to 13 and line 30, and `}` for line 26's `done`. **The pasted answer is the build's**: SYN-001 on line 9, `IFS=',' read -ra parts <<< "$line"`, "missing operator or `=` between `','` and `read`?", with the general juxtaposition hint. The server held back the tester's first reply in this turn and asked again (the hundredth such hold). Seven rounds of the series have each moved one or two lines; the half-mended `let name: Type = ${...}` lines are a form the Bash module in progress now has to read as well.
+
+## The same tester's one thousand three hundred and twenty-eighth round — 2026-12-09
+
+On the same build. Told on line 9 that two expressions need an operator "or a `;` if they are separate statements", the tester wrote `IFS=','; read -ra parts <<< "$line"`. **The pasted answer is the build's**: SYN-001 on line 9 again, now "missing operator or `=` between `ra` and `parts`?", with the same general hint. The `;` the hint offered split Bash's one command, a separator setting for `read`, into two; the Bash module in progress reads the split form as the same `split(line, ",")`.
+
+## The same tester's one thousand three hundred and twenty-ninth round — 2026-12-09
+
+On the same build. Told "missing operator or `=` between `ra` and `parts`?" with the same offer of a `;`, the tester split line 9 again: `IFS=','; read -ra; parts <<< "$line"`. **The pasted answer is the build's**: SYN-001 on line 9, "this expression has no effect", hint "assign it (`x = ...;`), print it inside fx, or delete it.". The server held back the tester's first reply in this turn and asked again (the hundred and first such hold). Three rounds on line 9 have each followed the general hint's `;` into a further split of one Bash command; none of the three answers said the line was Bash.
+
+## The same tester's one thousand three hundred and thirtieth round — 2026-12-09
+
+On the same build. Told "assign it (`x = ...;`)", the tester replaced `<<<` with `=`: `IFS=','; read -ra; parts = "$line"`. **The pasted answer is the build's**: the same SYN-001 on line 9, "this expression has no effect", now for the bare `read -ra`. The fourth round on line 9; the split it needs, `let parts: Text[] = split(line, ",");`, has not been named by any answer.
+
+## The same tester's one thousand three hundred and thirty-first round — 2026-12-09
+
+On the same build. The tester dropped `read -ra;` and wrote `IFS=','; parts = line` on line 9, which the parser takes, `IFS=','` as a lone expression no longer reported first. **The pasted answer is the build's**: SYN-001 on line 10, `if [ ${#parts[@]} -ne 3 ]; then ((skipped++)); continue; fi`, "expected an expression, found '$'", with no hint. The server held back the tester's first reply in this turn and asked again (the hundred and second such hold). Line 9 now holds the whole of `line` in `parts`, a text, where the program reads `parts` as a list of three fields on the lines after it.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
