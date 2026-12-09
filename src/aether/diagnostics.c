@@ -1,4 +1,5 @@
 #include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/diagnostics.h"
 #include "core/globals.h"
 #include "core/type_registry.h"
@@ -1356,6 +1357,8 @@ static const char *aetherBareAssignHint(const char *ident) {
     /* MATLAB's `lows = containers.Map();`, whichever list the name is on
      * (matlab_hints.c, a walk ahead of a model tester's round 1258) */
     {
+        const char *fh = aetherFortranNameHint(ident);
+        if (fh) return fh;
         const char *mh = aetherMatlabNoLetHint(ident, 0);
         if (mh) return mh;
     }
@@ -2680,6 +2683,8 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
         return hint;
     }
     /* MATLAB's `m = containers.Map();` (matlab_hints.c) */
+    /* `counts(j)` on a line that is still Fortran (fortran_hints.c) */
+    if ((hint = aetherFortranNameHint(ident)) != NULL) return hint;
     if ((hint = aetherMatlabNameHint(ident)) != NULL) return hint;
     if ((hint = aetherParsedNanHint(ident)) != NULL) return hint;
     if (strcmp(ident, "containers") == 0 && aetherLooksLikeMatlab(aetherGetLastSource()))

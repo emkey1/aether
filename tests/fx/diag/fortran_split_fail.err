@@ -1,0 +1,6 @@
+`loop i in 0..length(lines) {` (its `end do`, line 55, `}`)
+`let parts: Text[] = split(lines[i], ",");`
+`if length(parts) != 3 { skipped = skipped + 1; continue; }`
+`cust = parts[0];`
+`let (qty, qtyOk) = try_parse_int(parts[1]);`
+`let (price, priceOk) = try_parse_real(parts[2]);`

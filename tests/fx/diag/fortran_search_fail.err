@@ -1,0 +1,1 @@
+`let j: Int = 0;`, `loop j < nc && names[j] != cust {` and `j = j + 1; }`

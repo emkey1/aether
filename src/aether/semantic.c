@@ -1,6 +1,7 @@
 #include "aether/semantic.h"
 #include "aether/lua_hints.h"
 #include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
@@ -5459,6 +5460,7 @@ static void aetherCheckCallNode(const AST *node,
             /* Lua's `print(string.format("%s: %d", name, n))` (a model
              * tester's Lua series, walked ahead of round 759) */
             const char *lua = aetherPascalLineHint(line);
+            if (!lua) lua = aetherFortranLineHint(line);
             if (!lua) lua = aetherMatlabLineHint(line);
             if (!lua) lua = aetherPerlLineHint(line);
             if (!lua) lua = aetherDartLineHint(line);

@@ -1,0 +1,3 @@
+`if j >= nc {`
+`j` counts from 0 here, one less than Fortran's, so `j > nc` is `j >= nc`.
+`names = names + [cust];`

@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-16
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the start of the Fortran series on `-14` and `-15` (rounds 1276 to 1279),
+where the build told a Fortran program's `program` line to go, and then only that two expressions on one line need an
+operator or a `;`: the tester deleted `implicit none` unasked, then put a `;` after a `!` comment.
+
+- **Fortran told as Fortran, line by line** (`fortran_program_fail`, `fortran_comment_semi_fail`,
+  `fortran_split_fail`, `fortran_status_fail`, `fortran_search_fail`, `fortran_search_after_fail`,
+  `fortran_write_fail`). A program with Fortran's marks (`implicit none`, a typed `::` declaration, `end do`,
+  `print *,`, `write(*, ...)`, `iostat=`) now gets each parse error's line in Aether's words, the next few lines that
+  are still Fortran with it, and the forms of the rest, as MATLAB does since `-13`. The whole program is planned at
+  once: `program orders` is `fn main() -> Void {` and its `end program`, `}` (with no header, the first line opens
+  `fn main()`); a declaration keeps, as `let`s with first values, only the names that need one at the top, with the
+  arrays the program sets but never declares; `lines(1) = "..."` in turn, and `names(nc) = cust` just after
+  `nc = nc + 1`, are appends; a `do` variable that indexes an array counts from 0 (`do i = 1, 14` over `lines` is
+  `loop i in 0..length(lines) {`); `index` positions and substrings of one line are a `split` with a field count;
+  `read(field, *, iostat=ios) qty` is `let (qty, qtyOk) = try_parse_int(parts[1]);`, and `ios /= 0` is `!qtyOk`, its
+  read mended or not; a search loop that `exit`s, its variable used after it, is `let j: Int = 0;`,
+  `loop j < nc && names[j] != cust {` and `j = j + 1; }`, and `j > nc` after it is `j >= nc`; `write(*, '(A, I0,
+  F0.2)')` is `fx { println(...); }` with `format_float(x, 2)`. A walk that takes every hint word for word from the
+  tester's program of round 1276, and from its round 1279 state, runs and prints the task's output.
+
 ## 2026-12-09-15
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

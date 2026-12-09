@@ -1,0 +1,3 @@
+this is Fortran: in Aether the line is `fn main() -> Void {`. Its `end program orders`, line 87, becomes `}`.
+Delete line 2: Aether declares every name, so it has no `implicit none`.
+`let lines: Text[] = [];`

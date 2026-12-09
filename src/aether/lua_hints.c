@@ -18,6 +18,7 @@
 
 #include "aether/lua_hints.h"
 #include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -117,6 +118,7 @@ static int luaLevel(const char *src) {
     /* MATLAB's `function ... end` and `~=` (matlab_hints.c, a model
      * tester's round 1252): not Lua's */
     if (aetherLooksLikeMatlab(src)) return 0;
+    if (aetherLooksLikeFortran(src)) return 0;
     for (const char *ls = src; ls && *ls;) {
         const char *le = lineEnd(ls), *a = ls, *b = le;
         trim(&a, &b);

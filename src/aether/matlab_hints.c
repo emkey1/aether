@@ -20,6 +20,7 @@
  * line near the error is one this file can write. */
 
 #include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -273,6 +274,7 @@ static const char *const kMarks[] = {
 };
 
 bool aetherLooksLikeMatlab(const char *src) {
+    if (aetherLooksLikeFortran(src)) return false;
     if (!src) return false;
     hintLinesReset();
     unsigned marks = 0;
