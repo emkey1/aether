@@ -1,0 +1,1 @@
+`let avg: Real = sum(xs) / length(xs);`, `avg = round_to(avg, 1);`, `let grades: Map[Text, Int] = {"A": 0, "B": 0, "C": 0, "D": 0};`, `let n: Int = parse_int("42");`

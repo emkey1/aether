@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-23
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the PowerShell series on 2026-12-09-22: in round 1314 the tester mended the
+pipeline line `($exts.Keys | Sort-Object | ForEach-Object { "$_ $($exts[$_])" }) -join ", "` by itself and lost its
+counts, the line not being among the eight told; the second task (round 1317) kept each student's scores as
+`,@($subj, $score)` pairs in a hashtable, and its line 3, `$scores = @{}`, got the general "check this line" hint; in
+round 1318 the tester wrote the program in Aether at once and stopped on `[score as Real]`, told "separate the values
+with `,` and end them with `]`".
+
+- **A pipeline's line is told past the cap of eight**, up to two of them, and the rest's forms are named rarer first,
+  `ForEach-Object` among them (`ps_pipe_told_fail`).
+- **A hashtable whose values are pairs** is told as a record: "the `@($subj, $score)` pairs line 11 adds to `$scores`
+  are records, `type Entry { subj: Text; score: Int; }` before the code, so this line is `let scores: Map[Text,
+  Entry[]] = {};`", with the line that adds them and `e.subj` and `e.score` for `$e[0]` and `$e[1]`, then the lines
+  after it in Aether; an index into a value of no known type, `$e[1]`, is not told (`ps_pairs_fail`).
+- **More PowerShell forms told**: `($xs | Measure-Object -Average).Average` is `sum(xs) / length(xs)` (`-Sum`,
+  `-Maximum` and `-Minimum` too), `[ordered]@{ A = 0; B = 0 }` and `@{ A = 0 }` are `{"A": 0, "B": 0}`, `[int]$t` of a
+  Text is `parse_int(t)`, and `$t -notmatch '^\d+$'` is `!is_digit(t)` (`ps_measure_fail`).
+- **`round(x, 2)`** is told as `round_to(x, 2)`, in the PowerShell hint and in BUILT-002's for any program
+  (`round_places_fail`, `ps_script_fail`).
+- **`x as T` inside a list literal**, `[score as Real]`, gets the cast hint, "`as` is not Aether syntax", hint
+  "convert with a call: `real(score)`", where it was "Expected ']' to close array literal"; the cast hint names the
+  later lines with an `as` of their own, "Lines 11 and 13 have an `as` too." (`as_in_list_fail`).
+
 ## 2026-12-09-22
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

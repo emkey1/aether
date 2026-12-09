@@ -7616,6 +7616,7 @@ static bool aetherIsInt64MinMagnitude(const ReaToken *t) {
 
 static const char *aetherJavaType(const char *s, char *out, size_t n, int depth);
 static void aetherCanonLengthCalls(char *buf, size_t n);
+static bool aetherAsCastHint(AetherParser *p, char *hint, size_t n);
 
 /* `[std::vector<int>(length(m)); length(m[0])]` or `[vector<int>(w, -1); h]`:
  * a grid's row kept as C++ inside Aether's `[v; n]` (a C++ walk, 2026-12-06:
@@ -8050,7 +8051,10 @@ static AST *parsePrimary(AetherParser *p) {
                              "loop, `ys = ys + [x];`.";
             char rowHint[300];
             if (aetherVectorRowHint(openAt, rowHint, sizeof(rowHint))) hint = rowHint;
-            if (!p->hadError)
+            char asHint[300];
+            if (!p->hadError && aetherAsCastHint(p, asHint, sizeof(asHint)))
+                reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`as` is not Aether syntax.", asHint);
+            else if (!p->hadError)
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                         "Expected ']' to close array literal.", hint);
             p->hadError = true;
@@ -17844,6 +17848,70 @@ static bool aetherReportProseLine(AetherParser *p) {
  * generic hint until now: `let lines: Text[] = fx { read_lines(f) };`, an `fx`
  * block as a value (3 of 6 never mended); `(real(t) / 3.0).round_to(2)`, a
  * method on a value; and `names: Text[] = [...]`, a declaration with no `let`. */
+/* Rust's and C#'s `total as f64` at the current token: the call that
+ * converts it (a model tester's Rust series, checked ahead of round 488;
+ * inside a list literal, its PowerShell series' `[score as Real]`, round
+ * 1318). */
+static bool aetherAsCastHint(AetherParser *p, char *hint, size_t n) {
+    if (!(p->current.start && p->current.length == 2 && strncmp(p->current.start, "as", 2) == 0 &&
+          p->prevStart && p->prevLength > 0))
+        return false;
+    ReaToken next = aetherPeekToken(p);
+    const char *call = (next.start && next.line == p->current.line)
+                           ? aetherCastCall(next.start, (int)next.length) : NULL;
+    if (!call) return false;
+    const char *lineStart = p->current.start;
+    while (lineStart > p->lexer.source && lineStart[-1] != '\n') lineStart--;
+    const char *os = aetherOperandStart(lineStart, p->current.start);
+    const char *oe = p->current.start;
+    while (os && oe > os && (oe[-1] == ' ' || oe[-1] == '\t')) oe--;
+    char operand[120], rewritten[220];
+    int casts = aetherRewriteCasts(p->lexer.source, p->current.start, rewritten, sizeof(rewritten));
+    if (casts >= 2)
+        snprintf(hint, n, "convert with calls: `%s`.", rewritten);
+    else if (os && oe - os < 100 && aetherCopyLessRustCalls(os, oe, operand, sizeof(operand))) {
+        aetherCanonLengthCalls(operand, sizeof(operand));
+        snprintf(hint, n, "convert with a call: `%s(%s)`.", call, operand);
+    }
+    else
+        snprintf(hint, n, "convert with a call around the value: `%s(...)`.", call);
+    /* the lines after it with an `as` of their own: told now, not a round
+     * each (round 1318's program had two) */
+    int more[8], nm = 0, line = p->current.line;
+    const char *q = p->current.start;
+    while (*q && *q != '\n') q++;
+    for (int l = line; *q && nm < 8; q++) {
+        if (*q == '\n') {
+            l++;
+            continue;
+        }
+        if (*q == '"') {
+            for (q++; *q && *q != '"' && *q != '\n'; q++)
+                if (*q == '\\' && q[1]) q++;
+            if (*q != '"') q--;
+            continue;
+        }
+        if (q[0] == '/' && q[1] == '/') {
+            while (q[1] && q[1] != '\n') q++;
+            continue;
+        }
+        if (!(q[0] == ' ' && q[1] == 'a' && q[2] == 's' && q[3] == ' ')) continue;
+        const char *w = q + 4, *we = w;
+        while (isalnum((unsigned char)*we) || *we == '_') we++;
+        if (we == w || !aetherCastCall(w, (int)(we - w)) || (nm && more[nm - 1] == l)) continue;
+        more[nm++] = l;
+    }
+    size_t len = strlen(hint);
+    if (nm == 1) snprintf(hint + len, n - len, " Line %d has an `as` too.", more[0]);
+    else if (nm > 1) {
+        len += (size_t)snprintf(hint + len, n - len, " Lines ");
+        for (int i = 0; i < nm && len < n; i++)
+            len += (size_t)snprintf(hint + len, n - len, "%s%d", i == 0 ? "" : i == nm - 1 ? " and " : ", ", more[i]);
+        if (len < n) snprintf(hint + len, n - len, " have an `as` too.");
+    }
+    return true;
+}
+
 static bool aetherReportValueSlips(AetherParser *p) {
     if (p->forwardScan || p->hadError || !p->prevStart || !p->current.start || !p->lexer.source ||
         p->current.line != p->prevLine)
@@ -18513,31 +18581,11 @@ notIncrement:
     /* Rust's `total as f64`, "missing operator or `=` between `total` and
      * `as`?" until now (a model tester's Rust series, checked ahead of round
      * 488). */
-    if (p->current.start && p->current.length == 2 && strncmp(p->current.start, "as", 2) == 0 &&
-        p->prevStart && p->prevLength > 0) {
-        ReaToken next = aetherPeekToken(p);
-        const char *call = (next.start && next.line == p->current.line)
-                               ? aetherCastCall(next.start, (int)next.length) : NULL;
-        if (call) {
-            const char *lineStart = p->current.start;
-            while (lineStart > p->lexer.source && lineStart[-1] != '\n') lineStart--;
-            const char *os = aetherOperandStart(lineStart, p->current.start);
-            const char *oe = p->current.start;
-            while (os && oe > os && (oe[-1] == ' ' || oe[-1] == '\t')) oe--;
-            char operand[120], rewritten[220], hint[300];
-            int casts = aetherRewriteCasts(p->lexer.source, p->current.start, rewritten, sizeof(rewritten));
-            if (casts >= 2)
-                snprintf(hint, sizeof(hint), "convert with calls: `%s`.", rewritten);
-            else if (os && oe - os < 100 && aetherCopyLessRustCalls(os, oe, operand, sizeof(operand))) {
-                aetherCanonLengthCalls(operand, sizeof(operand));
-                snprintf(hint, sizeof(hint), "convert with a call: `%s(%s)`.", call, operand);
-            }
-            else
-                snprintf(hint, sizeof(hint), "convert with a call around the value: `%s(...)`.", call);
-            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`as` is not Aether syntax.", hint);
-            p->hadError = true;
-            return true;
-        }
+    char asHint[300];
+    if (aetherAsCastHint(p, asHint, sizeof(asHint))) {
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`as` is not Aether syntax.", asHint);
+        p->hadError = true;
+        return true;
     }
     /* Rust's macros, each "missing operator or `=` between `vec` and `!`?"
      * until now (a model tester's Rust series, round 486). */

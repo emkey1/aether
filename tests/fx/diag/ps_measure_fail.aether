@@ -1,0 +1,7 @@
+# grades: a PowerShell first try (a model tester's round 1317)
+$xs = @(87, 76, 82)
+$avg = ($xs | Measure-Object -Average).Average
+$avg = [math]::Round($avg, 1)
+$grades = [ordered]@{ A = 0; B = 0; C = 0; D = 0 }
+$n = [int]"42"
+Write-Output "avg: $avg, n: $n"

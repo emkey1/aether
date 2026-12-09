@@ -4853,10 +4853,11 @@ static bool aetherIndexOfFromHint(int line, char *out, size_t n) {
 }
 
 /* `round(x, 2)`, the places other languages give `round` (Python's,
- * PowerShell's `[math]::Round`, C#'s `Math.Round`): Aether's rounds to a
- * whole number. A model tester's PowerShell series mended `[math]::Round(b /
- * 1024, 2)` to `round(b / 1024, 2)` (round 1305), and a mended program got
- * BUILT-002 with no hint at all. The line's call, in Aether's form. */
+ * PowerShell's `[math]::Round`, C#'s `Math.Round`): Aether's `round` takes
+ * one argument, and `round_to(x, digits)` the places. A model tester's
+ * PowerShell series mended `[math]::Round(b / 1024, 2)` to `round(b / 1024,
+ * 2)` (round 1305), and a mended program got BUILT-002 with no hint. The
+ * line's call, in Aether's form. */
 static bool aetherRoundPlacesHint(int line, char *out, size_t n) {
     const char *src = aetherGetLastSource();
     for (int l = 1; src && l < line && *src; src++)
@@ -4869,7 +4870,7 @@ static bool aetherRoundPlacesHint(int line, char *out, size_t n) {
             at = q;
             break;
         }
-    const char *a = at ? at + 6 : NULL, *comma = NULL, *close = NULL;
+    const char *a = at ? at + 6 : NULL, *close = NULL;
     int d = 0;
     for (const char *q = a; q && *q && *q != '\n' && !close; q++) {
         if (*q == '"') {
@@ -4879,48 +4880,15 @@ static bool aetherRoundPlacesHint(int line, char *out, size_t n) {
         } else if (*q == '(' || *q == '[' || *q == '{') d++;
         else if (*q == ')' || *q == ']' || *q == '}') {
             if (d-- == 0) close = q;
-        } else if (*q == ',' && d == 0) {
-            if (comma) return false;
-            comma = q;
         }
     }
-    if (!comma || !close) {
-        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round(x * 100.0) / 100.0` keeps "
-                         "two places, and `format_float(x, 2)` gives the text with two.");
-        return true;
-    }
-    const char *ae = comma, *da = comma + 1, *de = close;
-    while (*a == ' ') a++;
-    while (ae > a && ae[-1] == ' ') ae--;
-    while (*da == ' ') da++;
-    while (de > da && de[-1] == ' ') de--;
-    static const char *const kF[] = { "1.0", "10.0", "100.0", "1000.0", "10000.0" };
-    if (de - da != 1 || *da < '0' || *da > '4' || ae == a || ae - a > 200) {
-        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round(x * 100.0) / 100.0` keeps "
-                         "two places, and `format_float(x, 2)` gives the text with two.");
-        return true;
-    }
-    int places = *da - '0';
-    /* `a + b` before `* 100.0` needs its parentheses */
-    bool wrap = false;
-    d = 0;
-    for (const char *q = a + 1; q < ae; q++) {
-        if (*q == '"') {
-            for (q++; q < ae && *q != '"'; q++)
-                if (*q == '\\') q++;
-        } else if (*q == '(' || *q == '[' || *q == '{') d++;
-        else if (*q == ')' || *q == ']' || *q == '}') d--;
-        else if (d == 0 && strchr("+-<>=&|?", *q)) wrap = true;
-    }
-    int al = (int)(ae - a);
-    if (places == 0)
-        snprintf(out, n, "`round(%.*s, 0)` is `round(%.*s)`: Aether's `round` takes one argument and rounds to a whole "
-                         "number.", al, a, al, a);
+    if (close && close - a < 200)
+        snprintf(out, n, "`round(%.*s)` is `round_to(%.*s)` in Aether: `round` takes one argument and rounds to a "
+                         "whole number, and `round_to(x, digits)` keeps the places.",
+                 (int)(close - a), a, (int)(close - a), a);
     else
-        snprintf(out, n, "`round(%.*s, %d)` is `round(%s%.*s%s * %s) / %s` in Aether: `round` takes one argument and "
-                         "rounds to a whole number, and `format_float(x, %d)` gives the text with %d place%s.",
-                 al, a, places, wrap ? "(" : "", al, a, wrap ? ")" : "", kF[places], kF[places], places, places,
-                 places == 1 ? "" : "s");
+        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round_to(x, 2)` keeps two "
+                         "places.");
     return true;
 }
 
