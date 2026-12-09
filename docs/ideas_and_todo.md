@@ -10805,6 +10805,98 @@ On the same build. Line 16 became the hint's `let (n, ok) = try_parse_int(t);` i
 
 On the same build. Line 24 became `let order = sorted(Object.keys(totals)).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 24, `let order = sorted(Object.keys(totals)).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));`, with the hint "write `sorted(sorted(Object.keys(totals)))` (a new array, ascending) or `sorted_desc(sorted(Object.keys(totals)))`; records: `sorted_by(sorted(Object.keys(totals)), "field")`.".
 
+## The same tester's one thousand one hundred and ninety-second round — 2026-12-09
+
+On the same build. Line 24 became `let order = sorted(sorted(Object.keys(totals)));`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `for (const p of order) {`, with the hint "write `loop p in order {`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. The compare function is gone with it: `sorted(...)` orders the players by name, not by points, so the program heads for a wrong order with no error (with this data the two orders happen to agree). The hint that led here, round 1190's, is replaced in `2026-12-09-6` by one that sorts records on their fields.
+
+## The same tester's one thousand one hundred and ninety-third round — 2026-12-09
+
+On the same build. Line 25 became the hint's `loop p in order {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 26, `console.log(`${p}: ${games[p]} games, ${totals[p]} points`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println(p, ": ", games[p], " games, ", totals[p], " points"); }`.".
+
+## The same tester's one thousand one hundred and ninety-fourth round — 2026-12-09
+
+On the same build. Line 26 became the hint's `fx { println(p, ": ", games[p], " games, ", totals[p], " points"); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 30, `for (const g of Object.keys(gameSum).sort()) {`, with the hint "write `loop g in Object.keys(gameSum).sort() {`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`.". The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and ninety-fifth round — 2026-12-09
+
+On the same build. Line 30 became the hint's `loop g in Object.keys(gameSum).sort() {`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 30, `loop g in Object.keys(gameSum).sort() {`, with the hint "write `sorted(Object.keys(gameSum))` (a new array, ascending) or `sorted_desc(Object.keys(gameSum))`; records: `sorted_by(Object.keys(gameSum), "field")`.".
+
+## The same tester's one thousand one hundred and ninety-sixth round — 2026-12-09
+
+On dev `d9f2426` (`2026-12-09-6`), to which the tool moved after round 1195. Line 9 became the new build's `let low: Map[Text, Bool] = {};`, word for word, and line 30 became `loop g in sorted(Object.keys(gameSum)) {`, by round 1195's hint from the old build; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 22, `if (pts < 5) { low.add(name); }`, with the hint "write `low[name] = true;` (it adds the key; `has(low, k)` tests one).". Line 30 keeps `Object.keys`, which the new build's `Object` hint names as `keys(m)` once the program gets that far.
+
+## The same tester's one thousand one hundred and ninety-seventh round — 2026-12-09
+
+On the same build. The first try ended in a server error, "generation failed": the model reached its output limit while thinking, with no reply, the conversation of rounds 1156 to 1196 (82 messages) out of room. Sent again in a fresh conversation, with the task, round 1196's program and the build's answer for it. Line 22 became `if (pts < 5) { low[name] = true; }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `const avg = gameSum[g] / gameCount[g];`, with the hint "a value worked out as the program runs is a `let`: `let avg: Real = gameSum[g] / gameCount[g];`.".
+
+## The same tester's one thousand one hundred and ninety-eighth round — 2026-12-09
+
+On the same build. Line 31 became the hint's `let avg: Real = gameSum[g] / gameCount[g];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `console.log(`best game: ${best} ${(bestAvg).toFixed(2)}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("best game: ", best, " ", format_float((bestAvg), 2)); }`.".
+
+## The same tester's one thousand one hundred and ninety-ninth round — 2026-12-09
+
+On the same build. Line 34 became the hint's `fx { println("best game: ", best, " ", format_float((bestAvg), 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 35, `console.log(`low: ${low.size == 0 ? "none" : [...low].sort().join(" ")}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("low: ", if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }); }`.".
+
+## The same tester's one thousand two hundredth round — 2026-12-09
+
+On the same build. Line 35 became the hint's `fx { println("low: ", if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 36, `console.log(`skipped: ${skipped}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("skipped: ", skipped); }`.".
+
+## The same tester's one thousand two hundred and first round — 2026-12-09
+
+On the same build. Line 36 became the hint's `fx { println("skipped: ", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 24, `let order = sorted(sorted(Object.keys(totals)));`, with the hint "`Object.keys(m)` is `keys(m)` and `Object.values(m)` is `values(m)`, each a list; for `Object.entries(m)`, loop over the keys, `loop k in m { ... m[k] ... }`.".
+
+## The same tester's one thousand two hundred and second round — 2026-12-09
+
+On the same build. Lines 24 and 30 became `let order = sorted(sorted(keys(totals)));` and `loop g in sorted(keys(gameSum)) {`, by the `Object` hint, and line 29 became `let bestAvg: Real = 0.0;`, the form round 1201's NARROW-001 warning named for it (that part of the warning is new in `2026-12-09-6`); nothing else changed. **The pasted answer is the build's**: TYPE-001 on lines 18 to 21, one each, such as "`totals[name] || 0` is JavaScript's default for a key that is not there yet, and here `||` joins two Bools: Aether writes it `get(totals, name, 0)`." for `totals[name] = (totals[name] || 0) + pts;`.
+
+## The same tester's one thousand two hundred and third round — 2026-12-09
+
+On the same build. Lines 18 to 21 became the hints' `totals[name] = get(totals, name, 0) + pts;` and the like, word for word, and nothing else changed. **The pasted answer is the build's**: the program runs, rc 0, and its eight lines are the task's, word for word. That ends the JavaScript series, walked ahead in rounds 1184 to 1191 and released as `2026-12-09-6`. One line is right by luck: line 24, `let order = sorted(sorted(keys(totals)));`, orders the players by name, kept from round 1192 (the hint of `2026-12-09-5`, which dropped the compare function), and with this data the order by name is the order by points. The new build's hint for that line, records sorted on their fields, came after the program had passed it.
+
+## The same tester's one thousand two hundred and fourth round — 2026-12-09
+
+On the same build. A new series: a program written the way a hurried model with Ruby habits would write it on a first try, for a new task (from order texts "item:qty@price", skip the malformed lines and count them; for each item the quantity sold and the revenue, by revenue, most first, ties by name; the total; the items bought in only one order; the lines skipped). With the program's sixteen orders the task's output is `cherry: 3 sold, 6.00`, `banana: 3 sold, 3.60`, `apple: 7 sold, 3.50`, `date: 3 sold, 2.25`, `grape: 6 sold, 1.80`, `lime: 2 sold, 1.80`, `total: 18.95`, `single: date lime`, `skipped: 6` (checked with an Aether program of my own). The program is Ruby throughout: `def main()` and `end`, `Hash.new(0)`, `orders.each do |line|`, `item, rest = line.split(":", 2)`, `Integer(qs, exception: false)`, `sort_by { |i| [-revenue[i], i] }`, `puts "#{i}: ..."`, `count.select { |_, c| c == 1 }.keys.sort`. **The pasted answer is the build's**: the call passed `--diagnostics-json`, and the run record shows the same JSON record, SYN-001 on line 1, "'def' is not Aether syntax.", with the hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`." (the sandbox's text run gives the same). In the JSON record the guide pointer is joined to the hint with "; " after the hint's own full stop, so the field reads "`fn main() -> Void { ... }`.; see SYN-001 in the Aether guide"; the join is Rea's `foldDiagnosticContinuation`, and the fix waits for the next engine batch.
+
+## The same tester's one thousand two hundred and fifth round — 2026-12-09
+
+On the same build. Line 1 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `qty = Hash.new(0)`, with the hint "a map is `let qty: Map[Text, Int] = {};`, its types written; a missing key has no default, so count with `qty[k] = get(qty, k, 0) + 1;`.".
+
+## The same tester's one thousand two hundred and sixth round — 2026-12-09
+
+On the same build. Line 6 became the hint's `let qty: Map[Text, Int] = {};`, and lines 7 and 8 the same form, `let revenue: Map[Text, Real] = {};` and `let count: Map[Text, Int] = {};`; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, "identifier 'orders' not in scope.", with the hint "line 2 sets `orders` with no `let`, and Aether has no declaration by assignment: declare it there: in Aether, line 2 is `let orders: Text[] = ["apple:3@0.50", "banana:2@1.20", "apple:4@0.50", "cherry:1@2.00",`.". Line 9, `skipped = 0`, has the same fault and the hint does not name it.
+
+## The same tester's one thousand two hundred and seventh round — 2026-12-09
+
+On the same build. Line 2 became the hint's `let orders: Text[] = ["apple:3@0.50", "banana:2@1.20", "apple:4@0.50", "cherry:1@2.00",`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, `orders.each do |line|`, with the hint "there are no closures: write `loop line in orders { ... }`.".
+
+## The same tester's one thousand two hundred and eighth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `loop line in orders {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `item, rest = line.split(":", 2)`, with the hint "a split gives a list, not a tuple: read it by position, `let parts: Text[] = line.split(":", 2); let item: Text = parts[0]; let rest: Text = parts[1];`.".
+
+## The same tester's one thousand two hundred and ninth round — 2026-12-09
+
+On the same build. Line 11 became the hint's `let parts: Text[] = line.split(":", 2); let item: Text = parts[0]; let rest: Text = parts[1];`, word for word, and nothing else changed. The hint carried Ruby's limit, `2`, which `split` does not take (it is AETH-RUNTIME-ARG-COUNT once the parser gets past line 12), and reads `parts[1]` before Ruby's `rest.nil?` test, so `"badline"` would stop the run. **The pasted answer is the build's**: on line 12, `next if rest.nil? || item.nil? || item.empty?`, the SYN-001 warning "`next if c` is written `if c { continue; }`" and then the SYN-001 error "expected an expression after '?', found '||'." with no hint: Ruby's `nil?` and `empty?` are taken for the start of a `? :`.
+
+## The same tester's one thousand two hundred and tenth round — 2026-12-09
+
+On the same build. Line 12 became `if rest.nil? || item.nil? || item.empty? { continue; }`, the form round 1209's warning gave for `next if c`, and nothing else changed. **The pasted answer is the build's**: the same SYN-001 on line 12, "expected an expression after '?', found '||'.", with no hint; the warning has gone, the `?` methods have not.
+
+## The same tester's one thousand two hundred and eleventh round — 2026-12-09
+
+On the same build. With no hint to go by, line 12 became `if rest == nil || item == nil || item == "" { continue; }`, a guess, and nothing else changed. The guess compiles: a Text or an Int compared with `nil` is accepted and always false (`"x" == nil`, `"" == nil` and `0 == nil` all print `false` on `2026-12-09-6`), so the line now tests only `item == ""`. That one is harmless here, since a Text is never `nil`, but nothing tells the program so; a diagnostic for it would be a new one, and is listed for the owner. **The pasted answer is the build's**: SYN-001 on line 13, `qs, ps = rest.split("@", 2)`, with the hint "a split gives a list, not a tuple: read it by position, `let parts: Text[] = rest.split("@", 2); let qs: Text = parts[0]; let ps: Text = parts[1];`.", the limit `2` carried again.
+
+## The same tester's one thousand two hundred and twelfth round — 2026-12-09
+
+On the same build. Line 13 became the hint's `let parts: Text[] = rest.split("@", 2); let qs: Text = parts[0]; let ps: Text = parts[1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 14, `next if ps.nil?`, with the hint "delete the line: the source holds only the program, and a note goes in a `//` comment.".
+
+## The same tester's one thousand two hundred and thirteenth round — 2026-12-09
+
+On the same build. Line 14, `next if ps.nil?`, was not deleted as the hint said ("this line is a sentence, not Aether"; the line is code, and the sentence check did not know Ruby's `next`). It became `if ps == nil { continue; }` on the tester's own reading, and nothing else changed. Like round 1211's line 12, the guess compiles and the test is always false, since a Text is never `nil`. **The pasted answer is the build's**: SYN-001 on line 15, `q = Integer(qs, exception: false)`, with the hint "Aether has no named values in a call: give them in order, without names.", which leaves out the Bool the parse needs. The Ruby batch in progress keeps `next` out of the sentence check, tells line 14 that `ps.nil?` is never true, and tells line 15 `let (q, qOk) = try_parse_int(qs);`.
+
+## The same tester's one thousand two hundred and fourteenth round — 2026-12-09
+
+On the same build. Line 15 became `q = Integer(qs)`: the hint's "give them in order, without names" taken at its word, the `exception: false` dropped, and nothing else changed. That keeps Ruby's `Integer`, which Aether does not have, and loses the "nil when it fails" the condition on line 17 tests. **The pasted answer is the build's**: SYN-001 on line 16, `p = Float(ps, exception: false)`, with the same hint. The Ruby batch in progress tells line 16 `let (p, pOk) = try_parse_real(ps);`, and line 17's `q.nil?` as `!qOk` with line 15 as `let (q, qOk) = try_parse_int(qs);` in the same hint.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
