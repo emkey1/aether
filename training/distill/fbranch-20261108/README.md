@@ -55,3 +55,25 @@ What it changes: the seed-42 branch was never read. Its row in the table, and th
 What stands:
 - The average itself. `average_stats.json` shows the merged parent's change from the trunk has norm 5.11, a branch-sized change against about 26 for a full seed, so the average holds the real seed-42 branch, and so does the cosine of 0.002.
 - The reading. The average (148 failures) was compared with seed 3407 (132) as the better branch. Had the unread seed-42 branch failed fewer than 132, it would have been the comparison instead, and the average would only look worse. So "no better than a branch" can only move towards "worse than a branch", never towards "helps", and nothing follows for publishing.
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of fv3's 1,026 tasks have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: no better than a branch.** No pair of runs disagrees on any of the four, so only the failure counts move. Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+branch s3407  failed  130 of 1022: coded 42, return code 6, wrong output 82
+branch s42    failed  138 of 1022: coded 47, return code 4, wrong output 87
+average       failed  146 of 1022: coded 43, return code 5, wrong output 98
+v3            failed  132 of 1022: coded 41, return code 5, wrong output 86
+
+THE READING, average against the better branch (branch s3407): the average fails alone 45, the branch 29, p=0.081
+  NO BETTER THAN A BRANCH
+
+reported
+  branch s3407 against v3: fails alone 45, v3 fails alone 47, p=0.92
+  branch s42 against v3: fails alone 64, v3 fails alone 58, p=0.65
+  average against v3: fails alone 52, v3 fails alone 38, p=0.17
+```

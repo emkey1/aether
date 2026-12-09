@@ -5,6 +5,9 @@ Reads, beside this file, the one-session reports (README.md, amendment of 2026-1
 report__filter_{v3_c1s,v3_s42_c1s,c1,c1_s42}.json.gz (or filter_<tag>.json) and session_server_version.txt;
 from ../fv3-20261105/, the baseline reports report__filter_{v2,v2_s42}.json.gz and the 2026-11-06 targeted reports
 report__filter_{v3,v3_s42}.json.gz, which are reported, not deciding. Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -89,13 +92,15 @@ def main() -> None:
     for tag, results in runs.items():
         if set(results) != set(keys):
             raise SystemExit(f"STOP: {tag} does not cover the {TASKS} tasks ({len(results)} results)")
+    keys = distill.scored_keys(keys)
+    total = len(keys)
     failure = {t: {k: distill.filter_failure_class(r[k].get("run") or {}) for k in keys} for t, r in runs.items()}
     passed = {t: {k: failure[t][k] is None for k in keys} for t in runs}
 
-    print(f"first attempt, {TASKS} tasks: passed, failed, coded / return code / wrong output")
+    print(f"first attempt, {total} tasks: passed, failed, coded / return code / wrong output")
     for tag in runs:
         classes = [c for c in failure[tag].values() if c]
-        print(f"  {tag:8s} {TASKS - len(classes):5d} {len(classes):5d}  "
+        print(f"  {tag:8s} {total - len(classes):5d} {len(classes):5d}  "
               f"{classes.count('coded')} / {classes.count('rc')} / {classes.count('wrong')}")
 
     arm = {name: {k: sum(passed[t][k] for _, t in members) / len(members) for k in keys} for name, members in ARMS.items()}
@@ -118,7 +123,7 @@ def main() -> None:
     pair_totals = [sum(passed[t].values()) - sum(passed[c].values()) for t in (t1, t2) for c in (c1, c2)]
     text, low, high, mean = arms("targeted", "control")
     clear, why = seed_check(mean, pair_totals, seed_only)
-    print(f"\nTHE READING: targeted minus control, two seeds each, {TASKS} tasks\n  {text}")
+    print(f"\nTHE READING: targeted minus control, two seeds each, {total} tasks\n  {text}")
     print(f"  seed check: seed-only contrast, {{{t1}, {c2}}} minus {{{t2}, {c1}}}: {100 * seed_only[0]:+.2f} points "
           f"[{100 * seed_only[1]:+.2f}, {100 * seed_only[2]:+.2f}]; targeted-run minus control-run totals "
           f"{', '.join(f'{total:+d}' for total in pair_totals)}")
@@ -139,7 +144,7 @@ def main() -> None:
         same_program = sum(1 for k in keys if (now[k].get("source_code") or "") == (before[k].get("source_code") or ""))
         before_pass = {k: distill.filter_failure_class(before[k].get("run") or {}) is None for k in keys}
         same_class = sum(1 for k in keys if passed[tag][k] == before_pass[k])
-        print(f"    {tag}: same first program on {same_program} of {TASKS}, same pass or fail on {same_class}; "
+        print(f"    {tag}: same first program on {same_program} of {total}, same pass or fail on {same_class}; "
               f"passed {sum(passed[tag].values())} now, {sum(before_pass.values())} then")
 
 

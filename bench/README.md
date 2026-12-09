@@ -569,6 +569,10 @@ runs. A run can be given as:
 A run can name a variant and a repeat as `FILE#VARIANT@REPEAT`. Infra-failed cases are refused unless
 `--drop-infra` is given.
 
+A fresh task whose expected output contradicts its own wording is listed in its batch's `known_defects.json`
+(`training/distill/fv3-20261105/` has four, found 2026-12-09). The tool leaves a listed task out of every run and says
+how many in its first line; `--with-defects` counts them, which gives a reading as it was recorded before the list.
+
 It prints:
 - the task-clustered bootstrap interval of the difference;
 - discordant counts and sign tests for every cross-arm run pair;

@@ -1881,6 +1881,46 @@ def test_paired_tool_reproduces_the_committed_r1_and_r2_readings():
     assert r2["seed_check"]["pair_totals"] == [-8, 19, 23, 50] and r2["seed_check"]["met"] is False
 
 
+def test_paired_tool_leaves_known_defects_out_and_the_amendments_hold_those_readings():
+    paired = _paired()
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    import aether_distill
+
+    defects = aether_distill.known_defect_ids()
+    distill = REPO_ROOT / "training" / "distill"
+    c1, fv3 = distill / "c1-20261118", distill / "fv3-20261105"
+    assert len(defects) == 4 and defects <= set(paired.task_keys([str(fv3 / "tasks_frozen.json")])), defects
+    load = lambda where, tag: paired.load_run(str(where / f"report__filter_{tag}.json.gz"), "filter")  # noqa: E731
+    r1 = paired.compare({"targeted": [load(c1, "v3_c1s"), load(c1, "v3_s42_c1s")],
+                         "control": [load(c1, "c1"), load(c1, "c1_s42")]},
+                        paired.task_keys([str(fv3 / "tasks_frozen.json")]), pairs=False, leave_out=defects)
+    assert r1["tasks"] == 1022 and r1["left_out_defects"] == 4, r1["tasks"]
+    assert paired.span(r1["difference"]) == "+1.32 points [-0.29, +2.98]", paired.span(r1["difference"])
+    for run in r1["runs"]:  # the classes are those of the tasks counted
+        assert sum(run["classes"].values()) == run["failed"] == 1022 - run["passed"], run
+    amendment = (c1 / "README.md").read_text(encoding="utf-8").split("## Amendment (2026-12-09)")[1]
+    for text in (paired.span(r1["difference"]), paired.span(r1["seed_check"]["seed_only"])):
+        assert text in amendment, text
+    assert "4 with a defective expected output left out" in paired.render(r1).splitlines()[0]
+
+    la = REPO_ROOT / "training" / "training_runs" / "qwen35-4b-la"
+    run = lambda name: paired.load_run(str(la / f"report__filter_qwen35-4b-la-{name}.json.gz"), "filter")  # noqa: E731
+    batches = ("f1-20261103", "f2-20261103", "f3-20261103", "fv3-20261105")
+    r2 = paired.compare({"la": [run("la-s3407"), run("la-s42")], "base": [run("base-s3407"), run("base-s42")]},
+                        paired.task_keys([str(distill / b / "tasks_frozen.json") for b in batches]), pairs=False,
+                        leave_out=defects)
+    amendment = (la / "README.md").read_text(encoding="utf-8").split("## Amendment (2026-12-09)")[1]
+    assert paired.span(r2["difference"]) == "+0.73 points [-0.32, +1.79]" and r2["tasks"] == 2798
+    for text in (paired.span(r2["difference"]), paired.span(r2["seed_check"]["seed_only"])):
+        assert text in amendment, text
+
+
+def test_fresh_pool_defect_table_matches_the_archive():
+    script = REPO_ROOT / "training" / "distill" / "fv3-20261105" / "defects_effect.py"
+    done = subprocess.run([sys.executable, str(script), "--check"], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 def _filter_report(tasks_file: pathlib.Path, outcomes: dict) -> dict:
     results = [{"task_id": k, "attempts": [{"run": {"exact_stdout_match": ok, "returncode": 0,
                                                     "expected_returncode": 0, "stderr": ""}}]}

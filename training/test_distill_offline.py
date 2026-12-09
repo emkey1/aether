@@ -186,6 +186,25 @@ class FilterTests(unittest.TestCase):
             self.assertNotIn(name, self.tasks("failed"))
             self.assertNotIn(name, self.tasks("passed"))
 
+    def list_defect(self, *ids):
+        distill.save_json(self.batch / distill.KNOWN_DEFECTS, {"defects": [{"id": i, "why": "contradicts its wording"} for i in ids]})
+
+    def test_a_listed_defect_joins_neither_split(self):
+        self.list_defect("wrong", "pass")
+        with mock.patch("builtins.print") as printed:
+            self.run_filter()
+        self.assertEqual(set(self.tasks("failed")), {"coded", "rc"})
+        self.assertEqual(set(self.tasks("passed")), set())
+        self.assertIn("left out of both splits: 2 tasks", " ".join(str(c.args[0]) for c in printed.call_args_list))
+
+    def test_a_listed_defect_never_becomes_a_pair(self):
+        self.run_filter()
+        self.list_defect("coded")  # listed after the split was written
+        distill.save_json(self.batch / "aether.json", report("solver", [
+            result("coded", SOLVER_PROGRAM, True), result("rc", SOLVER_PROGRAM, True)], doc_name="medium"))
+        distill.stage_harvest(argparse.Namespace(batch="b", split="failed", skip_provenance=True))
+        self.assertEqual([p["id"] for p in distill.load_json(self.batch / "pairs.json", None)["pairs"]], ["rc"])
+
     def test_a_guided_report_is_refused(self):
         distill.save_json(self.batch / "filter.json", report("tuned", [], doc_name="medium"))
         with self.assertRaises(SystemExit):
@@ -218,6 +237,58 @@ class FilterTests(unittest.TestCase):
         distill.stage_harvest(argparse.Namespace(batch="b", split="failed", skip_provenance=True))
         self.assertEqual({p["id"]: p["_provenance"]["solver"] for p in distill.load_json(self.batch / "pairs.json", None)["pairs"]},
                          {"coded": "solver", "rc": "second"})
+
+
+class KnownDefectTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.object(distill, "DISTILL_DIR", pathlib.Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for batch, ids in (("one", ["b"]), ("two", ["d", "not in this reading"])):
+            distill.save_json(distill.batch_dir(batch) / distill.KNOWN_DEFECTS, {"defects": [{"id": i, "why": "w"} for i in ids]})
+
+    def scored(self, keys, argv):
+        with mock.patch("builtins.print") as printed:
+            kept = distill.scored_keys(keys, argv)
+        return kept, [str(c.args[0]) for c in printed.call_args_list]
+
+    def test_every_batchs_list_is_read(self):
+        self.assertEqual(distill.known_defect_ids(), {"b", "d", "not in this reading"})
+
+    def test_a_reading_leaves_listed_tasks_out_in_order_and_says_so(self):
+        kept, said = self.scored(["e", "d", "c", "b", "a"], [])
+        self.assertEqual(kept, ["e", "c", "a"])
+        self.assertEqual(len(said), 1)
+        self.assertIn("left out 2 tasks", said[0])
+        self.assertIn("--with-defects", said[0])
+
+    def test_with_defects_counts_them_and_says_so(self):
+        kept, said = self.scored(["a", "b", "c", "d"], ["--host", "--with-defects"])
+        self.assertEqual(kept, ["a", "b", "c", "d"])
+        self.assertIn("counting 2 tasks", said[0])
+
+    def test_a_reading_without_listed_tasks_is_silent(self):
+        self.assertEqual(self.scored(["a", "c"], []), (["a", "c"], []))
+
+
+class CommittedDefectListTests(unittest.TestCase):
+    """The lists in the repo: every entry names a frozen task of its batch and says why, and the batch says so."""
+
+    def test_each_entry_is_a_frozen_task_with_a_reason(self):
+        lists = sorted(distill.DISTILL_DIR.glob(f"*/{distill.KNOWN_DEFECTS}"))
+        self.assertTrue(lists)
+        for path in lists:
+            frozen = {t["id"] for t in distill.load_json(path.parent / "tasks_frozen.json", None)["tasks"]}
+            entries = distill.load_json(path, None)["defects"]
+            self.assertEqual(len({e["id"] for e in entries}), len(entries), path)
+            for entry in entries:
+                self.assertIn(entry["id"], frozen, path)
+                self.assertGreater(len(entry["why"]), 40, entry["id"])
+            self.assertIn(distill.KNOWN_DEFECTS, (path.parent / "README.md").read_text(encoding="utf-8"), path)
+            self.assertIn(f"lists {['no', 'one', 'two', 'three', 'four', 'five', 'six'][len(entries)]} of",
+                          (path.parent / "known_defects_effect.md").read_text(encoding="utf-8"), path)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,9 @@
 """The reading fixed in README.md: three epochs minus two on 2,802 fresh tasks, first attempts at int8. Run from the repo root.
 
 Reads pass or fail and each failure's class. Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ import aether_distill as distill  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 RUNS = {"three epochs (e3)": "e3", "two epochs (e2)": "e2", "e3 at epoch 2": "e3_ep2"}
-POOLS = {"f1 to f3 (1,776)": ("f1-20261103", "f2-20261103", "f3-20261103"), "fv3 (1,026)": ("fv3-20261105",)}
+POOLS = {"f1 to f3": ("f1-20261103", "f2-20261103", "f3-20261103"), "fv3": ("fv3-20261105",)}
 RESAMPLES = 10_000
 
 
@@ -62,10 +65,12 @@ def main() -> None:
     for name, run in runs.items():
         if set(run) != set(keys):
             raise SystemExit(f"STOP: {name} does not cover the 2,802 tasks ({len(run)} results)")
+    keys = distill.scored_keys(keys)
+    pools = {name: [k for k in ids if k in set(keys)] for name, ids in pools.items()}
     failure = {name: {k: distill.filter_failure_class(run[k].get("run") or {}) for k in keys} for name, run in runs.items()}
     passed = {name: {k: failure[name][k] is None for k in keys} for name in runs}
 
-    print("first attempt, 2,802 tasks: passed, failed, coded / return code / wrong output")
+    print(f"first attempt, {len(keys):,} tasks: passed, failed, coded / return code / wrong output")
     for name, run in runs.items():
         classes = [c for c in failure[name].values() if c]
         empty = sum(1 for k in keys if not (run[k].get("source_code") or "").strip())
@@ -83,10 +88,10 @@ def main() -> None:
 
     three, two, mid = RUNS
     text, low, high = compare(three, two, keys)
-    print(f"\nTHE READING: {three} minus {two}, all 2,802 tasks\n  {text}\n  -> {reading(low, high)}")
+    print(f"\nTHE READING: {three} minus {two}, all {len(keys):,} tasks\n  {text}\n  -> {reading(low, high)}")
     print("\nreported, not deciding")
     for name, ids in pools.items():
-        print(f"  {three} minus {two}, {name}: {compare(three, two, ids)[0]}")
+        print(f"  {three} minus {two}, {name} ({len(ids):,}): {compare(three, two, ids)[0]}")
     print(f"  {three} minus {mid}, all: {compare(three, mid, keys)[0]}")
     print(f"  {two} minus {mid}, all: {compare(two, mid, keys)[0]}")
 

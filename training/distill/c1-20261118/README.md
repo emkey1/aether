@@ -137,3 +137,27 @@ or volume, not how large it is (added 2026-11-25).
 
 Q24, after R1 read "not shown": the next dataset is unfiltered batches, as a cost decision, and the 298
 existing control pairs stay (`docs/aether_decisions.md`, D97).
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of fv3's 1,026 tasks have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: not shown.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+first attempt, 1022 tasks: passed, failed, coded / return code / wrong output
+  v2         837   185  48 / 9 / 128
+  v2_s42     861   161  65 / 7 / 89
+  v3_c1s     884   138  43 / 7 / 88
+  v3_s42_c1s   877   145  57 / 3 / 85
+  c1         865   157  40 / 13 / 104
+  c1_s42     869   153  55 / 2 / 96
+
+THE READING: targeted minus control, two seeds each, 1022 tasks
+  +1.32 points [-0.29, +2.98]
+  seed check: seed-only contrast, {v3_c1s, c1_s42} minus {v3_s42_c1s, c1}: +0.54 points [-1.03, +2.05]; targeted-run minus control-run totals +19, +15, +12, +8
+  -> not shown: the fv3 gain is explained by more data at this resolution (a targeting effect above 2.98 points is ruled out)
+```
+
+Reported, not deciding: control minus baseline: +1.76 points [+0.15, +3.38]; targeted minus baseline: +3.08 points [+1.27, +4.84].

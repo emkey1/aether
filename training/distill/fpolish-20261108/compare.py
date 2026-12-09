@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""The reading fixed in README.md: the polished TIES merge against gemma4-12b-v3 on the 1,026 fresh tasks of fv3-20261105. Run from the repo root."""
+"""The reading fixed in README.md: the polished TIES merge against gemma4-12b-v3 on the 1,026 fresh tasks of fv3-20261105. Run from the repo root.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,10 @@ import json
 import math
 import pathlib
 import re
+import sys
+
+sys.path.insert(0, "tools")
+import aether_distill as distill  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 FV3 = HERE.parent / "fv3-20261105"
@@ -45,6 +53,8 @@ def main() -> None:
     keys = set(runs["v3"])
     if any(set(r) != keys for r in runs.values()):
         raise SystemExit("STOP: the runs do not cover the same tasks")
+    keys = set(distill.scored_keys(sorted(keys)))
+    runs = {name: {k: run[k] for k in keys} for name, run in runs.items()}
     for name, run in runs.items():
         c = collections.Counter(kind(a) for a in run.values() if not passed(a))
         print(f"{name:11s} failed {sum(c.values()):4d} of {len(keys)}: coded {c['coded']}, return code {c['rc']}, wrong output {c['wrong']}, "

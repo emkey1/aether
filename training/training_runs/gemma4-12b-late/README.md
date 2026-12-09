@@ -172,3 +172,32 @@ and batching, had the same pass or fail on 988 (v3) and 978 (v3_s42) tasks.
 No more seeds: late minus all stays a loss not separable from seed noise, and the late recipe saves trainable
 parameters, not time. The two unrun reported items (graft_eval on the control pairs, the per-layer cosine) are
 dropped (`docs/aether_decisions.md`, D97).
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of fv3's 1,026 tasks have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../../distill/fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../../distill/fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: a loss not separable from seed noise.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+first attempt, 1022 tasks: passed, failed, coded / return code / wrong output
+  v3_late        856   166  54 / 10 / 102
+  v3_late_s42    872   150  53 / 4 / 93
+  v3             888   134  43 / 6 / 85
+  v3_s42         877   145  57 / 3 / 85
+
+THE READING: late minus all, two seeds each, 1022 tasks
+  -1.81 points [-3.52, -0.10]
+  seed check: seed-only contrast, {v3_late, v3_s42} minus {v3_late_s42, v3}: -1.32 points [-2.89, +0.24]; late-run minus all-run totals -32, -21, -16, -5
+  -> a loss not separable from seed noise (the difference is within the seed-only contrast's reach (2.89 points)): no change; the owner decides on more seeds
+```
+
+The training host's preliminary session (`--host`), still not resolved:
+
+```text
+PRELIMINARY, the training host's session (reported, not deciding): late minus all, two seeds each, 1022 tasks
+  -1.22 points [-2.84, +0.44]
+  seed check: seed-only contrast, {v3_late, v3_s42} minus {v3_late_s42, v3}: -0.15 points [-1.76, +1.47]; late-run minus all-run totals -14, -29, +4, -11
+  -> not resolved (the interval reaches below -2.0 points): no change
+```

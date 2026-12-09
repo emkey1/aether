@@ -183,6 +183,33 @@ def prompt_contradictions(prompt: str, stdout: str) -> list[str]:
     return [s for s in snippets if s not in lines and not any(_template_re(s).match(line) for line in lines)]
 
 
+KNOWN_DEFECTS = "known_defects.json"
+
+
+def known_defect_ids() -> set[str]:
+    """Frozen tasks whose expected output contradicts their own wording, as each batch's known_defects.json lists them.
+
+    Every prompt showed that output beside the wording, so no answer to such a task can be scored fairly."""
+    return {entry["id"] for path in sorted(DISTILL_DIR.glob(f"*/{KNOWN_DEFECTS}"))
+            for entry in load_json(path, {}).get("defects", [])}
+
+
+def scored_keys(keys, argv: list[str] | None = None) -> list[str]:
+    """The task ids a reading counts: `keys` in their order, without the known defects. Says on stdout what it did.
+
+    A study's script calls this once it has checked that its reports cover the whole task file. `--with-defects` on the
+    command line counts every task, which gives a figure as it was recorded before the list existed."""
+    keys = list(keys)
+    defects = known_defect_ids() & set(keys)
+    if not defects:
+        return keys
+    if "--with-defects" in (sys.argv[1:] if argv is None else argv):
+        print(f"note: counting {len(defects)} tasks that {KNOWN_DEFECTS} lists as defective (--with-defects)")
+        return keys
+    print(f"note: left out {len(defects)} tasks with a defective expected output ({KNOWN_DEFECTS}); --with-defects counts them")
+    return [k for k in keys if k not in defects]
+
+
 def load_json(path: pathlib.Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
@@ -513,7 +540,11 @@ def stage_filter(args) -> int:
     results = {r.get("task_id"): r for r in variant["results"]}
     model = destination.get("model")
     failed, passed, classes, unmeasured = [], [], {}, []
+    defects = known_defect_ids()
     for task in frozen["tasks"]:
+        # A task with a defective expected output joins neither split: a failure on it must not be aimed at.
+        if task["id"] in defects:
+            continue
         result = results.get(task["id"])
         attempts = (result or {}).get("attempts") or []
         # A task the harness could not measure says nothing about the model, so it joins neither split.
@@ -532,6 +563,9 @@ def stage_filter(args) -> int:
     measured = len(failed) + len(passed)
     print(f"{model}: failed {len(failed)} of {measured} measured ({100 * len(failed) / max(measured, 1):.0f}%), "
           f"by class {classes}; unmeasured {len(unmeasured)}")
+    left_out = sum(t["id"] in defects for t in frozen["tasks"])
+    if left_out:
+        print(f"left out of both splits: {left_out} tasks with a defective expected output ({KNOWN_DEFECTS})")
     return 1 if unmeasured else 0
 
 
@@ -544,7 +578,9 @@ def stage_aether_cmd(args) -> int:
 
 def stage_harvest(args) -> int:
     out = batch_dir(args.batch)
-    frozen = {t["id"]: t for t in load_json(out / f"tasks_{args.split}.json", {"tasks": []})["tasks"]}
+    defects = known_defect_ids()  # a task with a defective expected output never becomes a pair
+    frozen = {t["id"]: t for t in load_json(out / f"tasks_{args.split}.json", {"tasks": []})["tasks"]
+              if t["id"] not in defects}
     report = load_json(out / "aether.json", None)
     if report is None:
         raise SystemExit("no aether.json yet: run the aether-cmd command first")
@@ -594,7 +630,8 @@ def stage_harvest_python(args) -> int:
     compiler (each already ran in the harness's sandbox and printed the expected output).
     """
     out = batch_dir(args.batch)
-    frozen = {t["id"]: t for t in load_json(out / "tasks_frozen.json", {"tasks": []})["tasks"]}
+    defects = known_defect_ids()
+    frozen = {t["id"]: t for t in load_json(out / "tasks_frozen.json", {"tasks": []})["tasks"] if t["id"] not in defects}
     pyrep = load_json(out / "python.json", None) or load_gz(out / "report__python.json.gz")
     aerep = load_json(out / "aether.json", None) or load_gz(out / "report__aether.json.gz")
     provenance = load_json(out / "provenance.json", None)

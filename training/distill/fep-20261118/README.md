@@ -69,3 +69,29 @@ Reported, not deciding:
   schedule's end matters more than the number of passes" and gave e2's p as 0.05.)
 - e3's six-task held-out lead over e2, which decided the release, is not visible on fresh tasks. The release stands, as stated in the limits.
 - Seed noise is still unmeasured (one run per arm).
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of the 2,802 tasks (all four in fv3) have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: no readable difference, two epochs.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+first attempt, 2,798 tasks: passed, failed, coded / return code / wrong output
+  three epochs (e3)     2484   314  87 / 10 / 217   empty answers 0, length caps 0
+  two epochs (e2)       2477   321  74 / 18 / 229   empty answers 0, length caps 0
+  e3 at epoch 2         2444   354  96 / 19 / 239   empty answers 0, length caps 2
+
+THE READING: three epochs (e3) minus two epochs (e2), all 2,798 tasks
+  +0.25 points [-0.82, +1.32], gained 125, lost 118, sign test p=0.7
+  -> no readable difference: two epochs; a gain above 1.32 points is ruled out
+
+reported, not deciding
+  three epochs (e3) minus two epochs (e2), f1 to f3 (1,776): +0.34 points [-1.01, +1.69], gained 77, lost 71, sign test p=0.681
+  three epochs (e3) minus two epochs (e2), fv3 (1,022): +0.10 points [-1.86, +1.96], gained 48, lost 47, sign test p=1
+  three epochs (e3) minus e3 at epoch 2, all: +1.43 points [+0.46, +2.43], gained 118, lost 78, sign test p=0.00521
+  two epochs (e2) minus e3 at epoch 2, all: +1.18 points [+0.07, +2.29], gained 143, lost 110, sign test p=0.044
+```
+
+One reported line crosses 0.05: two epochs minus e3 at epoch 2 had a sign test of p=0.0515 with all tasks and has p=0.044 without the four. Its interval excluded zero both times, and it decides nothing here.

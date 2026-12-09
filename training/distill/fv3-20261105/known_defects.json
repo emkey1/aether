@@ -1,7 +1,8 @@
 {
  "batch": "fv3-20261105",
  "found": "2026-12-09",
- "what": "Tasks whose frozen expected output contradicts the task's own wording. tasks_frozen.json is unchanged (reports hash it): leave these ids out to report a score without them.",
+ "what": "Tasks whose frozen expected output contradicts the task's own wording. Every prompt showed that output beside the wording, so no answer to them can be scored fairly: readings leave them out (tools/aether_distill.py scored_keys, tools/aether_paired.py), and --with-defects counts them. tasks_frozen.json and the archived reports are unchanged (reports hash the task file).",
+ "effect": "known_defects_effect.md, beside this file",
  "scope": "Only the first 200 tasks in file order were scored that day, and only the four that failed for both models were read. The other 826 tasks are unchecked.",
  "defects": [
   {

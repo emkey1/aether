@@ -141,3 +141,31 @@ level with the base on the algorithms suite (18 against 19 of 19) and loses most
 specification suites.
 
 The r16 and e16 exports (24 GB each) are kept on the training host until the owner decides what to do with them.
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of fv3's 1,026 tasks have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: no Python recovery shown, a cost in Aether, v3 stays as it is.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+
+first attempt, 1022 tasks
+  Python: passed, failed: error / wrong output
+    base       962  8 / 52
+    v3         939  14 / 69
+    r16        926  19 / 77
+    e16        965  8 / 49
+    v3_late    942  16 / 64
+  Aether: passed, failed: coded / return code / wrong output
+    v3         882  42 / 8 / 90
+    r16        854  48 / 9 / 111
+
+THE READING
+  Python, r16 minus v3: -1.27 points [-2.94, +0.39], gained 32, lost 45  -> no Python recovery shown
+    the gap it is read against, base minus v3: +2.25 points [+0.49, +4.01]
+    share of that gap recovered: -57% [-367%, 14%]
+  Aether, r16 minus v3: -2.74 points [-4.89, -0.59], gained 52, lost 80  -> costs Aether
+  -> no change: v3 stays as it is
+```

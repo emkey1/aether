@@ -50,6 +50,9 @@ five times the wall time.
   `training/distill/fv3-20261105/tasks_frozen.json`, in file order. The report holds 218 measured cases,
   since two workers finish out of order; the score is of the first 200 (`U3_capped200_summary.json`, the
   harness's own summary of them), and the 18 others are also 0.
+- **Four of those 200 tasks are defective** (found 2026-12-09): their expected output contradicts their own
+  wording, and the prompt showed both. `training/distill/fv3-20261105/known_defects.json` lists them and
+  readings now leave them out, which makes U3 0 of 196. The report and its summary are unchanged.
 - **The model scored here is not the one a fine-tune will be served as.** Production runs NVIDIA's FP4-Local
   build, which cannot be reproduced for a fine-tune; the fine-tune will be quantized from the FP8 base by
   other means. A paired comparison should score the base and the fine-tune in the same format, and treat this

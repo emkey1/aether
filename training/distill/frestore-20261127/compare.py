@@ -6,6 +6,9 @@ Reads, beside this file, the session's reports report__{python,aether}_<tag>.jso
 and session_server_version.txt. Reported, not deciding: e16 (only layers 0-15 changed) against the base, the late-only
 LoRA run, failure classes, Aether constructs in failed Python programs, and v3's Aether answers here against the same
 weights' answers in gemma4-12b-late's training-host session, when that report is present. Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -116,20 +119,23 @@ def main() -> None:
         for tag, results in runs.items():
             if results is None or set(results) != set(keys):
                 raise SystemExit(f"STOP: {kind} {tag} does not cover the {TASKS} tasks")
+    whole_file = set(keys)
+    keys = distill.scored_keys(keys)
+    total = len(keys)
     py_class = {t: {k: python_class(r[k].get("run") or {}) for k in keys} for t, r in py.items()}
     ae_class = {t: {k: distill.filter_failure_class(r[k].get("run") or {}) for k in keys} for t, r in ae.items()}
     py_pass = {t: {k: c[k] is None for k in keys} for t, c in py_class.items()}
     ae_pass = {t: {k: c[k] is None for k in keys} for t, c in ae_class.items()}
 
-    print(f"\nfirst attempt, {TASKS} tasks")
+    print(f"\nfirst attempt, {total} tasks")
     print("  Python: passed, failed: error / wrong output")
     for tag in PYTHON_TAGS:
         classes = [c for c in py_class[tag].values() if c]
-        print(f"    {tag:8s} {TASKS - len(classes):5d}  {classes.count('error')} / {classes.count('wrong')}")
+        print(f"    {tag:8s} {total - len(classes):5d}  {classes.count('error')} / {classes.count('wrong')}")
     print("  Aether: passed, failed: coded / return code / wrong output")
     for tag in AETHER_TAGS:
         classes = [c for c in ae_class[tag].values() if c]
-        print(f"    {tag:8s} {TASKS - len(classes):5d}  {classes.count('coded')} / {classes.count('rc')} / {classes.count('wrong')}")
+        print(f"    {tag:8s} {total - len(classes):5d}  {classes.count('coded')} / {classes.count('rc')} / {classes.count('wrong')}")
 
     def diff(passed: dict, a: str, b: str) -> tuple[float, float, float]:
         return interval([passed[a][k] - passed[b][k] for k in keys])
@@ -168,14 +174,14 @@ def main() -> None:
         anyhit = sum(1 for src in failed if any(rx.search(src) for rx in MARKERS.values()))
         print(f"    {tag:8s} {anyhit:4d} of {len(failed):4d}  " + ", ".join(f"{n} {c}" for n, c in hits.items()))
     host_v3 = load("aether", "v3", LATE, "host_v3")
-    if host_v3 is None or set(host_v3) != set(keys):
+    if host_v3 is None or set(host_v3) != whole_file:
         print("  v3's Aether against gemma4-12b-late's training-host session: that report is not here")
     else:
         same_program = sum(1 for k in keys if (ae["v3"][k].get("source_code") or "") == (host_v3[k].get("source_code") or ""))
         before = {k: distill.filter_failure_class(host_v3[k].get("run") or {}) is None for k in keys}
         same_class = sum(1 for k in keys if ae_pass["v3"][k] == before[k])
         print(f"  v3's Aether against gemma4-12b-late's training-host session (same image, grader and workers): same first "
-              f"program on {same_program} of {TASKS}, same pass or fail on {same_class}; passed {sum(ae_pass['v3'].values())} "
+              f"program on {same_program} of {total}, same pass or fail on {same_class}; passed {sum(ae_pass['v3'].values())} "
               f"now, {sum(before.values())} then")
 
 

@@ -44,9 +44,9 @@ heading is therefore out of date: the released models train on the datasets
 | what | result | where |
 |---|---|---|
 | MoE (`qwen36-35b-a3b-e3`, published), no guide, T=0 | 65 (70) of 73 main, 39 (47) of 53 held-out, first attempt (after repair) | `training/training_runs/qwen36-35b-a3b-e3/RESULTS.md` |
-| two epochs or three for the MoE, 2,802 fresh tasks | no readable difference: e3 minus e2 is +0.29 points [-0.79, +1.36]. The earlier "the third pass carries the gain" (53 held-out tasks) does not hold | `training/distill/fep-20261118/README.md` |
+| two epochs or three for the MoE, 2,802 fresh tasks | no readable difference: e3 minus e2 is +0.29 points [-0.79, +1.36] (+0.25 [-0.82, +1.32] without four defective tasks, 2026-12-09). The earlier "the third pass carries the gain" (53 held-out tasks) does not hold | `training/distill/fep-20261118/README.md` |
 | Gemma 4 12B plus 298 pairs from its own failures, 126 benchmark tasks | no gain by the fixed reading: held-out +5.7 points [-5.7, +17.0], two seeds a side | `training/training_runs/gemma4-12b-v3/RESULTS.md` |
-| the same pairs, 1,026 fresh tasks | +3.70 points [+1.90, +5.46] for these four sets of weights. The interval resamples tasks, not seeds, and the two baseline seeds alone differ by 2.4 points | `training/distill/fv3-20261105/README.md` |
+| the same pairs, 1,026 fresh tasks | +3.70 points [+1.90, +5.46] for these four sets of weights (+3.67 [+1.96, +5.43] without four defective tasks, 2026-12-09: `known_defects_effect.md` there). The interval resamples tasks, not seeds, and the two baseline seeds alone differ by 2.4 points | `training/distill/fv3-20261105/README.md` |
 | control arm for those pairs (tasks the fine-tune passed) | reading fixed; no result recorded yet | `training/distill/c1-20261118/README.md` |
 | LoRA on the linear-attention layers, Qwen3.5-4B | reading fixed; no result recorded yet | `training/training_runs/qwen35-4b-la/README.md` |
 
