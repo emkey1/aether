@@ -15,6 +15,36 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-2
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start
+of a model tester's Rust series (round 1130), walked ahead from its first program to a run with the right output.
+
+- **Rust's `use std::...` lines.** `use std::collections::{HashMap, HashSet};` drew "unexpected token ':'" with the
+  generic hint. A run of `use` lines of Rust's library is now told to go: "Aether's builtins need no import: leave
+  out lines 1 to 2 (`std::collections::HashMap` is Rust's library)", or "leave out this line" for one.
+- **Rust's constructors.** `String::new()`, `String::from("x")`, `Vec::new()`, `HashMap::new()` and `HashSet::new()`
+  were told to call a module's export, `String.new(...)`, which is no Aether either. Each is now told its value:
+  `""`, the text itself, `[]`, `{}`, or a `Map[Text, Bool]` for a set.
+- **A `HashMap<K, V>` or `HashSet<T>` declaration.** The hint's example named `counts` with Int values whatever the
+  line held. It now writes the line's own: "write the line as `let word_count: Map[Text, Int] = {};`", with Int keys
+  kept, and the set's own name in `seen[k] = true;`.
+- **`splitn` and `split_once`.** `line.splitn(2, ' ')` was "only a `type` declares methods". It is now told the
+  `index_of` and slice form with the line's own text and separator; `split_whitespace` is told `split(s, " ")`.
+- **`*counts.entry(level).or_insert(0) += 1;`** was "unexpected token in block" with no hint. It is now told
+  `counts[level] = get(counts, level, 0) + 1;`, and any other statement that starts with `*` is told to leave out
+  the dereference.
+- **`if seen.insert(w)`.** Rust's `insert` is true when the key was new, and the hint `seen[w] = true;` lost the test.
+  In an `if` it is now told `if !has(seen, w) {` with `seen[w] = true;` inside it.
+- **`for lvl in ["ERROR", "WARN"].iter()`** was told the generic `let items: Int[] = ...;`. It is now told to leave
+  out `.iter()`, with the list as written and its own element type.
+- **`counts.get(lvl).unwrap_or(&0)`** is now told `get(counts, lvl, 0)`, the default it wrote, as Swift's `??` was.
+- **A closure chain over a map**, `word_count.iter().filter(|(_, &c)| c > 1).map(|(w, _)| w.clone()).collect()`,
+  was told to loop over the keys. It is now told the loop in the line's own names: `let rep: Text[] = []; loop w in
+  word_count { if word_count[w] > 1 { rep = rep + [w]; } }`.
+- **`println!` with `rep.join(" ")`.** The macro's hint copied the call, the next stop. Its values now write
+  `.join(sep)`, `.to_uppercase()` and `.to_lowercase()` as `join(rep, " ")`, `upper(s)` and `lower(s)`.
+
 ## 2026-12-09-1
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

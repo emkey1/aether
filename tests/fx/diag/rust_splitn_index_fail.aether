@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = "WARN low disk";
+    let parts: Text[] = line.splitn(2, ' ');
+    fx { println(parts[0]); }
+}

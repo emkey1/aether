@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let level: Text = "INFO";
+    *counts.entry(level).or_insert(0) += 1;
+    fx { println(counts[level]); }
+}

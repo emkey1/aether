@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let counts: Map[Text, Int] = {};
+    let lvl: Text = "WARN";
+    let n = counts.get(lvl).unwrap_or(&0);
+    fx { println(n); }
+}

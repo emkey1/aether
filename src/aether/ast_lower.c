@@ -3260,10 +3260,18 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                          "`loop %s in self.%s { ... }`.", collName, name, collName);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration",
                                      detail, hint);
-            } else if (coll->type == AST_ARRAY_LITERAL) {
+            } else if (coll->type == AST_ARRAY_LITERAL ||
+                       (coll->type == AST_PROCEDURE_CALL && coll->child_count == 1 && coll->children[0] &&
+                        coll->children[0]->type == AST_ARRAY_LITERAL && coll->token && coll->token->value &&
+                        (!strcmp(coll->token->value, "iter") || !strcmp(coll->token->value, "into_iter") ||
+                         !strcmp(coll->token->value, "iter_mut") || !strcmp(coll->token->value, "to_vec")))) {
                 /* An array literal is never inferred (the inference policy),
-                 * here as in `let xs = [1, 2];`: name the binding to write. */
-                char *elem = aetherArrayLiteralElementHint(p, coll);
+                 * here as in `let xs = [1, 2];`: name the binding to write.
+                 * Rust's `for lvl in ["ERROR", "WARN"].iter()` too: it was
+                 * told `let items: Int[] = ...;` (a model tester's Rust
+                 * series, walked ahead of round 1131). */
+                const char *iterCall = coll->type == AST_ARRAY_LITERAL ? NULL : coll->token->value;
+                char *elem = aetherArrayLiteralElementHint(p, iterCall ? coll->children[0] : coll);
                 char hint[520];
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the array literal in `loop %s in [...]`.",
@@ -3296,15 +3304,17 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                     }
                     if (lit0 && lit1 - lit0 > 240) lit0 = NULL;
                 }
+                char lead[64] = "bind it";
+                if (iterCall) snprintf(lead, sizeof(lead), "leave out `.%s()` and bind the list", iterCall);
                 if (lit0)
                     snprintf(hint, sizeof(hint),
-                             "bind it to a typed `let` first: `let items: %s[] = %.*s;`, then "
-                             "write `loop %s in items { ... }`.", elem ? elem : "Int", (int)(lit1 - lit0), lit0,
+                             "%s to a typed `let` first: `let items: %s[] = %.*s;`, then "
+                             "write `loop %s in items { ... }`.", lead, elem ? elem : "Int", (int)(lit1 - lit0), lit0,
                              name);
                 else
                     snprintf(hint, sizeof(hint),
-                             "bind it to a typed `let` first: `let items: %s[] = [...];`, then "
-                             "write `loop %s in items { ... }`.", elem ? elem : "Int", name);
+                             "%s to a typed `let` first: `let items: %s[] = [...];`, then "
+                             "write `loop %s in items { ... }`.", lead, elem ? elem : "Int", name);
                 free(elem);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration", detail,
                                      hint);

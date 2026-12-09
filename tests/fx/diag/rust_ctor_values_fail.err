@@ -1,0 +1,1 @@
+hint: an empty list is `[]`, its type on the `let`: write `[]`, as in `let xs: Int[] = [];`.

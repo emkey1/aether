@@ -813,6 +813,12 @@ static const char *foreignMethodHint(const char *recvType, const char *m, char *
             return "loop over it, `loop c in s { ... }`, or read one character, `s[i]`";
         if (strstr(" charat char_at at get ", key)) return "write `s[i]`; the first character is `s[0]`";
         if (strstr(" isempty is_empty empty ", key)) return "write `s == \"\"`";
+        /* Rust's (a model tester's Rust series, walked ahead of round 1131) */
+        if (strstr(" split_whitespace splitwhitespace ", key))
+            return "write `split(s, \" \")`, and skip the empty pieces that two spaces in a row make";
+        if (strstr(" splitn split_once splitonce ", key))
+            return "with `let i = index_of(s, sep);`, the part before the first `sep` is `s[..i]` and the rest "
+                   "`s[i + length(sep)..]`, and `i` is -1 when there is none";
         /* Kotlin's tests (a walk-ahead of a model tester's Kotlin series). */
         if (strstr(" isnotempty ", key)) return "write `s != \"\"`";
         if (strstr(" isblank ", key)) return "write `trim(s) == \"\"`";
@@ -1186,6 +1192,193 @@ static bool aetherBlockParams(AetherParser *p, int line, char *a, size_t an, cha
     return false;
 }
 
+/* Rust's closure chain over a map, `let rep: Vec<String> = word_count.iter()
+ * .filter(|(_, &c)| c > 1).map(|(w, _)| w.clone()).collect();`: told "loop
+ * over the keys" (a model tester's Rust series, walked ahead of round 1131).
+ * The loop it stands for, in the line's own names: `pf`/`pm` are the
+ * closures' key and value names, `cond` the filter's test and `expr` the
+ * map's value. */
+static bool rsClosurePair(const char **pp, char *k, char *v, size_t n) {
+    const char *c = *pp;
+    while (*c == ' ') c++;
+    if (*c != '|') return false;
+    c++;
+    while (*c == ' ' || *c == '&') c++;
+    bool tuple = *c == '(';
+    if (tuple) c++;
+    for (int part = 0; part < (tuple ? 2 : 1); part++) {
+        while (*c == ' ' || *c == '&' || *c == '*') c++;
+        const char *a = c;
+        while (isalnum((unsigned char)*c) || *c == '_') c++;
+        if (c == a || (size_t)(c - a) >= n) return false;
+        snprintf(part ? v : k, n, "%.*s", (int)(c - a), a);
+        while (*c == ' ') c++;
+        if (tuple && part == 0) {
+            if (*c != ',') return false;
+            c++;
+        }
+    }
+    if (!tuple) v[0] = '\0';
+    if (tuple) {
+        if (*c != ')') return false;
+        c++;
+    }
+    while (*c == ' ') c++;
+    if (*c != '|') return false;
+    *pp = c + 1;
+    return true;
+}
+
+static void rsSubst(const char *in, const char *const from[], const char *const to[], int nf, char *out, size_t n) {
+    size_t o = 0;
+    const char *c = in;
+    while (*c && o + 1 < n) {
+        if (*c == '*' || *c == '&') {
+            const char *d = c + 1;
+            while (*d == '*' || *d == '&') d++;
+            bool hit = false;
+            for (int i = 0; i < nf; i++)
+                if (from[i][0] && !strncmp(d, from[i], strlen(from[i])) &&
+                    !(isalnum((unsigned char)d[strlen(from[i])]) || d[strlen(from[i])] == '_'))
+                    hit = true;
+            bool after = c == in || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == ')');
+            if (hit && after) { c = d; continue; }
+        }
+        bool done = false;
+        if ((c == in || !(isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) &&
+            (isalpha((unsigned char)*c) || *c == '_')) {
+            for (int i = 0; i < nf && !done; i++) {
+                size_t fl = strlen(from[i]);
+                if (fl && !strncmp(c, from[i], fl) && !(isalnum((unsigned char)c[fl]) || c[fl] == '_')) {
+                    int w = snprintf(out + o, n - o, "%s", to[i]);
+                    if (w < 0 || (size_t)w >= n - o) { out[o] = '\0'; return; }
+                    o += (size_t)w;
+                    c += fl;
+                    done = true;
+                }
+            }
+        }
+        if (!done) out[o++] = *c++;
+    }
+    out[o] = '\0';
+}
+
+static bool aetherRustMapChainHint(AetherParser *p, int line, const char *recvType, const char *method, char *out,
+                                   size_t n) {
+    if (strcmp(method, "iter") != 0 && strcmp(method, "into_iter") != 0) return false;
+    const char *s = p->lexer.source;
+    for (int l = 1; s && l < line && *s; s++)
+        if (*s == '\n') l++;
+    if (!s) return false;
+    const char *ls = s;
+    while (*ls == ' ' || *ls == '\t') ls++;
+    if (strncmp(ls, "let ", 4) != 0) return false;
+    const char *nm = ls + 4;
+    while (*nm == ' ') nm++;
+    if (!strncmp(nm, "mut ", 4)) nm += 4;
+    const char *ne = nm;
+    while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+    if (ne == nm || ne - nm >= 40) return false;
+    char name[48], ty[48] = "";
+    snprintf(name, sizeof(name), "%.*s", (int)(ne - nm), nm);
+    const char *c = ne;
+    while (*c == ' ') c++;
+    if (*c == ':') {
+        c++;
+        while (*c == ' ') c++;
+        const char *t0 = c;
+        while (*c && *c != '=' && *c != '\n') c++;
+        const char *t1 = c;
+        while (t1 > t0 && t1[-1] == ' ') t1--;
+        if (t1 - t0 >= 3 && t1 - t0 < 40 && t1[-1] == ']' && t1[-2] == '[') snprintf(ty, sizeof(ty), "%.*s", (int)(t1 - t0), t0);
+    }
+    if (*c != '=') return false;
+    c++;
+    while (*c == ' ') c++;
+    const char *r0 = c;
+    while (isalnum((unsigned char)*c) || *c == '_' || *c == '.') c++;
+    char pat[24];
+    snprintf(pat, sizeof(pat), ".%s()", method);
+    size_t pl = strlen(pat);
+    if (c - r0 <= (long)pl || strncmp(c - pl, pat, pl) != 0) {
+        if (strncmp(c, "()", 2) != 0) return false;
+        c += 2;
+        if (c - r0 <= (long)pl || strncmp(c - pl, pat, pl) != 0) return false;
+    }
+    char recv[48];
+    if ((size_t)(c - pl - r0) >= sizeof(recv)) return false;
+    snprintf(recv, sizeof(recv), "%.*s", (int)(c - pl - r0), r0);
+    char fk[40] = "", fv[40] = "", cond[160] = "", mk[40] = "", mv[40] = "", expr[120] = "";
+    bool sawMap = false, sawCollect = false;
+    for (int step = 0; step < 4 && !sawCollect; step++) {
+        while (*c == ' ' || *c == '\n' || *c == '\t' || *c == '\r') c++;
+        const char *body = NULL;
+        bool isFilter = !strncmp(c, ".filter(", 8), isMap = !strncmp(c, ".map(", 5);
+        if (isFilter || isMap) {
+            c += isFilter ? 8 : 5;
+            if (!rsClosurePair(&c, isFilter ? fk : mk, isFilter ? fv : mv, sizeof(fk))) return false;
+            while (*c == ' ') c++;
+            body = c;
+            int d = 0;
+            for (; *c && *c != '\n'; c++) {
+                if (*c == '"') { for (c++; *c && *c != '"' && *c != '\n'; c++) {} continue; }
+                if (*c == '(') d++;
+                else if (*c == ')' && d-- == 0) break;
+            }
+            if (*c != ')' || c - body <= 0) return false;
+            char *dst = isFilter ? cond : expr;
+            size_t dn = isFilter ? sizeof(cond) : sizeof(expr);
+            if ((size_t)(c - body) >= dn || (isFilter && cond[0]) || (isMap && sawMap)) return false;
+            snprintf(dst, dn, "%.*s", (int)(c - body), body);
+            if (isMap) sawMap = true;
+            c++;
+        } else if (!strncmp(c, ".collect", 8)) {
+            sawCollect = true;
+        } else {
+            return false;
+        }
+    }
+    if (!sawCollect || (!cond[0] && !sawMap)) return false;
+    /* a macro in a closure, `format!(...)`: not Aether to copy */
+    for (const char *q = expr; *q; q++)
+        if (q > expr && q[0] == '!' && q[1] == '(' && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) return false;
+    for (const char *q = cond; *q; q++)
+        if (q > cond && q[0] == '!' && q[1] == '(' && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) return false;
+    /* the loop's name: the closures' own key name */
+    const char *kv = mk[0] && strcmp(mk, "_") ? mk : fk[0] && strcmp(fk, "_") ? fk : "k";
+    char val[96];
+    snprintf(val, sizeof(val), "%s[%s]", recv, kv);
+    const char *from[4] = {fk, fv, mk, mv};
+    const char *to[4] = {kv, val, kv, val};
+    for (int i = 0; i < 4; i++)
+        if (!strcmp(from[i], "_")) ((char *)from[i])[0] = '\0';
+    char condA[200] = "", exprA[160] = "";
+    if (cond[0]) rsSubst(cond, from, to, 4, condA, sizeof(condA));
+    if (sawMap) {
+        static const char *const kConv[] = {".clone()", ".to_string()", ".to_owned()", NULL};
+        size_t el = strlen(expr);
+        for (int i = 0; kConv[i]; i++) {
+            size_t cl = strlen(kConv[i]);
+            if (el > cl && !strcmp(expr + el - cl, kConv[i])) expr[el - cl] = '\0';
+        }
+        rsSubst(expr, from, to, 4, exprA, sizeof(exprA));
+    } else {
+        snprintf(exprA, sizeof(exprA), "%s", kv);
+    }
+    if (!ty[0]) {
+        const char *comma = strchr(recvType, ',');
+        if (strcmp(exprA, kv) != 0 || !comma) return false;
+        snprintf(ty, sizeof(ty), "%.*s[]", (int)(comma - recvType - 4), recvType + 4);
+    }
+    if (condA[0])
+        snprintf(out, n, "there are no closures: write the loop, `let %s: %s = []; loop %s in %s { if %s { %s = %s + "
+                 "[%s]; } }`", name, ty, kv, recv, condA, name, name, exprA);
+    else
+        snprintf(out, n, "there are no closures: write the loop, `let %s: %s = []; loop %s in %s { %s = %s + [%s]; }`",
+                 name, ty, kv, recv, name, name, exprA);
+    return true;
+}
+
 bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char *method,
                               bool isCall, bool knownCallable, const char *callFormHint,
                               int line) {
@@ -1226,6 +1419,49 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         }
         snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, %s)`", mr, key);
         hint = buf;
+    }
+    char rsChainBuf[480];
+    if (isCall && aetherTypeNameIsMap(recvType) &&
+        aetherRustMapChainHint(p, line, recvType, method, rsChainBuf, sizeof(rsChainBuf)))
+        hint = rsChainBuf;
+    /* Rust's `line.splitn(2, ' ').collect()` was "only a `type` declares
+     * methods" (a model tester's Rust series, walked ahead of round 1131): the
+     * line's own text and separator. */
+    char splitBuf[360];
+    if (isCall && (strcmp(method, "splitn") == 0 || strcmp(method, "split_once") == 0) &&
+        g_builtinMethodRecv[0] && strlen(g_builtinMethodRecv) < 40 && strcmp(recvType, "Text") == 0) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        char pat[96];
+        snprintf(pat, sizeof(pat), "%s.%s(", g_builtinMethodRecv, method);
+        const char *q = s ? strstr(s, pat) : NULL;
+        const char *nl = s ? strchr(s, '\n') : NULL;
+        if (q && (!nl || q < nl)) {
+            const char *a = q + strlen(pat);
+            if (strcmp(method, "splitn") == 0) {
+                while (*a && *a != ',' && *a != ')' && *a != '\n') a++;
+                if (*a == ',') a++;
+                while (*a == ' ') a++;
+            }
+            const char *e = NULL;
+            if (*a == '\'' || *a == '"') {
+                for (e = a + 1; *e && *e != *a && *e != '\n'; e++)
+                    if (*e == '\\' && e[1]) e++;
+                if (*e != *a) e = NULL;
+            }
+            if (e && e - a - 1 > 0 && e - a - 1 < 20) {
+                int sl = (int)(e - a - 1);
+                char sep[32];
+                snprintf(sep, sizeof(sep), "\"%.*s\"", sl, a + 1);
+                const char *r = g_builtinMethodRecv;
+                snprintf(splitBuf, sizeof(splitBuf),
+                         "Aether has no `%s`: with `let i = index_of(%s, %s);`, the part before the first %s is "
+                         "`%s[..i]` and the rest is `%s[i + %d..]`, and `i` is -1 when there is none",
+                         method, r, sep, sep, r, r, sl);
+                hint = splitBuf;
+            }
+        }
     }
     /* `while (!stack.empty())` was told `length(stack) == 0`, the test
      * turned round (a C++ walk, 2026-12-06) */
@@ -1294,7 +1530,29 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                     snprintf(key, sizeof(key), "int_to_text(%.*s)", al, a);
                 else
                     key[0] = '\0';
-                if (key[0]) {
+                /* Rust's `if seen.insert(w) {`, true when `w` was new: told
+                 * `seen[w] = true;`, the test was lost (a model tester's Rust
+                 * series, walked ahead of round 1131) */
+                const char *ls = s;
+                while (*ls == ' ' || *ls == '\t') ls++;
+                size_t rl = strlen(g_builtinMethodRecv);
+                bool inIf = !strncmp(ls, "if ", 3);
+                const char *rc = inIf ? ls + 3 : NULL;
+                while (rc && (*rc == ' ' || *rc == '(')) rc++;
+                bool negated = rc && *rc == '!';
+                if (negated) rc++;
+                if (rc && !(rc + rl == at && !strncmp(rc, g_builtinMethodRecv, rl))) inIf = false;
+                if (key[0] && inIf && !negated) {
+                    snprintf(setBuf, sizeof(setBuf), "Rust's `insert` is true when the key was new: write `if !has(%s, "
+                             "%s) {`, and `%s[%s] = true;` first thing inside it", g_builtinMethodRecv, key,
+                             g_builtinMethodRecv, key);
+                    hint = setBuf;
+                } else if (key[0] && inIf) {
+                    snprintf(setBuf, sizeof(setBuf), "Rust's `!insert` is true when the key was there already: write "
+                             "`if has(%s, %s) {`, and `%s[%s] = true;` after that `if`", g_builtinMethodRecv, key,
+                             g_builtinMethodRecv, key);
+                    hint = setBuf;
+                } else if (key[0]) {
                     snprintf(setBuf, sizeof(setBuf), "write `%s[%s] = true;` (it adds the key; `has(%s, k)` "
                              "tests one)", g_builtinMethodRecv, key, g_builtinMethodRecv);
                     hint = setBuf;
@@ -1569,6 +1827,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             for (int l = 1; ls && l < line && *ls; ls++)
                 if (*ls == '\n') l++;
             char pat[120], dflt[40] = "";
+            bool rustDflt = false;
             snprintf(pat, sizeof(pat), "%s.get(", written);
             const char *q = ls ? strstr(ls, pat) : NULL;
             const char *nl = ls ? strchr(ls, '\n') : NULL;
@@ -1584,8 +1843,25 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
                     while (d1 > d0 && d1[-1] == ' ') d1--;
                     if (d1 > d0 && d1 - d0 < (long)sizeof(dflt)) snprintf(dflt, sizeof(dflt), "%.*s", (int)(d1 - d0), d0);
                 }
+                /* Rust's `counts.get(lvl).unwrap_or(&0)` (a model tester's
+                 * Rust series, walked ahead of round 1131) */
+                if (!strncmp(q, ".copied()", 9) || !strncmp(q, ".cloned()", 9)) q += 9;
+                if (!strncmp(q, ".unwrap_or(", 11)) {
+                    const char *d0 = q + 11, *d1;
+                    while (*d0 == ' ' || *d0 == '&') d0++;
+                    for (d1 = d0; *d1 && *d1 != '\n' && *d1 != ')' && *d1 != '(' && *d1 != ','; d1++) {}
+                    if (*d1 == ')' && d1 > d0 && d1 - d0 < (long)sizeof(dflt)) {
+                        snprintf(dflt, sizeof(dflt), "%.*s", (int)(d1 - d0), d0);
+                        rustDflt = true;
+                    }
+                }
             }
-            if (dflt[0])
+            const char *ka = arg;
+            while (rustDflt && *ka == '&') ka++;
+            if (rustDflt)
+                snprintf(cppBuf, sizeof(cppBuf), "write `get(%s, %s, %s)`: the default comes third, for "
+                         "`.unwrap_or(%s)`", written, ka, dflt, dflt);
+            else if (dflt[0])
                 snprintf(cppBuf, sizeof(cppBuf), "write `get(%s, %s, %s)`: the default comes third, for `?? %s`",
                          written, arg, dflt, dflt);
             else
@@ -2840,7 +3116,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     else
         aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
                                         hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
-                                        hint == swChainBuf || hint == sortStmtBuf
+                                        hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf
                                         ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");

@@ -1,0 +1,5 @@
+fn main() -> Void {
+    for lvl in ["ERROR", "WARN", "INFO"].iter() {
+        fx { println(lvl); }
+    }
+}

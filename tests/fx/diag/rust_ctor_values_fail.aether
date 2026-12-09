@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let mut words = Vec::new();
+    fx { println(length(words)); }
+}

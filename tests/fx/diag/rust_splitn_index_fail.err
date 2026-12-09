@@ -1,0 +1,1 @@
+hint: Aether has no `splitn`: with `let i = index_of(line, " ");`, the part before the first " " is `line[..i]` and the rest is `line[i + 1..]`, and `i` is -1 when there is none.

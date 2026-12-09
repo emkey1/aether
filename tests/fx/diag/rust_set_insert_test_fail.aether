@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let seen: Map[Text, Bool] = {};
+    let words: Text[] = ["a", "b", "a"];
+    loop w in words {
+        if seen.insert(w) {
+            fx { println(w); }
+        }
+    }
+}

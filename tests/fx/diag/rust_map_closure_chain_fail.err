@@ -1,0 +1,1 @@
+hint: there are no closures: write the loop, `let rep: Text[] = []; loop w in word_count { if word_count[w] > 1 { rep = rep + [w]; } }`.

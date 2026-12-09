@@ -3161,6 +3161,8 @@ static bool aetherAtMapTypeName(AetherParser *p) {
            aetherPeekTokenAt(p, 2).type != REA_TOKEN_RIGHT_BRACKET;
 }
 
+static const char *aetherForeignTypeWord(const char *w, int len);
+
 /* Another language's map type (`Dict[str, int]`, `HashMap<..>`, `Map<..>`,
  * `dict[...]`): TYPE-002 naming `Map[Text, T]`. */
 static bool aetherRejectForeignMapType(AetherParser *p) {
@@ -3188,11 +3190,107 @@ static bool aetherRejectForeignMapType(AetherParser *p) {
              next.type == REA_TOKEN_LESS ? "<" : "[",
              isSet ? "there is no set type: a set of Text is `Map[Text, Bool]`."
                    : "a map is spelled `Map[Text, T]`.");
+    /* Rust's `let mut word_count: HashMap<String, i32> = HashMap::new();`: the
+     * hint's example named `counts` with Int values whatever the line held (a
+     * model tester's Rust series, walked ahead of round 1131). The line's own
+     * name and types, and the whole line when it is the declaration alone. */
+    char rsHint[400] = "";
+    if (next.type == REA_TOKEN_LESS) {
+        const char *g = p->current.start + p->current.length;
+        while (*g == ' ') g++;
+        const char *ka = g + 1, *ke = ka, *va = NULL, *ve = NULL;
+        int depth = 0;
+        const char *c = ka;
+        for (; *c && *c != '\n' && c - ka < 120; c++) {
+            if (*c == '<') depth++;
+            else if (*c == '>' && depth-- == 0) break;
+            else if (*c == ',' && depth == 0 && !va) { ke = c; va = c + 1; }
+        }
+        if (*c == '>') {
+            if (!va) ke = c;
+            else ve = c;
+            const char *kt = NULL, *vt = NULL;
+            while (*ka == ' ' || *ka == '&') ka++;
+            while (ke > ka && ke[-1] == ' ') ke--;
+            kt = aetherForeignTypeWord(ka, (int)(ke - ka));
+            if (va) {
+                while (*va == ' ' || *va == '&') va++;
+                while (ve > va && ve[-1] == ' ') ve--;
+                vt = aetherForeignTypeWord(va, (int)(ve - va));
+                if (!vt && ve > va && ve - va < 40 && isupper((unsigned char)*va)) {
+                    bool word = true;
+                    for (const char *q = va; q < ve; q++)
+                        if (!(isalnum((unsigned char)*q) || *q == '_')) word = false;
+                    if (word) {
+                        static char user[48];
+                        snprintf(user, sizeof(user), "%.*s", (int)(ve - va), va);
+                        vt = user;
+                    }
+                }
+            }
+            const char *key = kt && !strcmp(kt, "Int") ? "Int" : "Text";
+            char mt[96];
+            if (isSet && !va) snprintf(mt, sizeof(mt), "Map[%s, Bool]", key);
+            else if (!isSet && vt) snprintf(mt, sizeof(mt), "Map[%s, %s]", key, vt);
+            else mt[0] = '\0';
+            /* the `let` it declares, and whether `= HashMap::new();` ends the line */
+            const char *ls = p->current.start;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            const char *q = ls;
+            while (*q == ' ' || *q == '\t') q++;
+            char name[48] = "";
+            if (!strncmp(q, "let ", 4)) {
+                q += 4;
+                while (*q == ' ') q++;
+                if (!strncmp(q, "mut ", 4)) q += 4;
+                while (*q == ' ') q++;
+                const char *n0 = q;
+                while (isalnum((unsigned char)*q) || *q == '_') q++;
+                const char *ne = q;
+                while (*q == ' ') q++;
+                if (ne > n0 && *q == ':' && ne - n0 < 40) snprintf(name, sizeof(name), "%.*s", (int)(ne - n0), n0);
+            }
+            const char *r = c + 1;
+            while (*r == ' ') r++;
+            bool whole = false;
+            if (*r == '=') {
+                r++;
+                while (*r == ' ') r++;
+                const char *w0 = r;
+                while (isalnum((unsigned char)*r) || *r == '_') r++;
+                bool ctor = (r - w0 == 7 && !strncmp(w0, "HashMap", 7)) || (r - w0 == 8 && !strncmp(w0, "BTreeMap", 8)) ||
+                            (r - w0 == 7 && !strncmp(w0, "HashSet", 7)) || (r - w0 == 8 && !strncmp(w0, "BTreeSet", 8));
+                if (ctor && !strncmp(r, "::new()", 7)) {
+                    r += 7;
+                    while (*r == ' ') r++;
+                    if (*r == ';') r++;
+                    while (*r == ' ' || *r == '\t' || *r == '\r') r++;
+                    whole = *r == '\n' || *r == '\0';
+                }
+            }
+            if (mt[0] && name[0] && whole)
+                snprintf(rsHint, sizeof(rsHint), "write the line as `let %s: %s = {};`%s", name, mt,
+                         isSet ? ", then `seen[k] = true;` and `has(seen, k)`." : ".");
+            else if (mt[0] && name[0])
+                snprintf(rsHint, sizeof(rsHint), "write `%s` where the type goes, as in `let %s: %s = {};`.", mt, name, mt);
+            if (isSet && rsHint[0]) {
+                /* the set's own name in the `seen[k]` example */
+                char tmp[400];
+                snprintf(tmp, sizeof(tmp), "%s", rsHint);
+                char *s = strstr(tmp, "`seen[k] = true;` and `has(seen, k)`");
+                if (s) {
+                    *s = '\0';
+                    snprintf(rsHint, sizeof(rsHint), "%s`%s[k] = true;` and `has(%s, k)`.", tmp, name, name);
+                }
+            }
+        }
+    }
     reportAetherAstErrorWithCode(p->current.line, "TYPE-002", detail,
-                                 isSet ? "for example `let seen: Map[Text, Bool] = {};`, then "
-                                         "`seen[k] = true;` and `has(seen, k)`."
-                                       : "for example `let counts: Map[Text, Int] = {};` "
-                                         "(keys are Text).");
+                                 rsHint[0] ? rsHint
+                                 : isSet ? "for example `let seen: Map[Text, Bool] = {};`, then "
+                                           "`seen[k] = true;` and `has(seen, k)`."
+                                         : "for example `let counts: Map[Text, Int] = {};` "
+                                           "(keys are Text).");
     p->hadError = true;
     /* Skip the rest of the type so the declaration's own errors do not cascade. */
     int depth = 0;
@@ -16125,6 +16223,48 @@ static bool aetherReportDoubleColon(AetherParser *p) {
         p->hadError = true;
         return true;
     }
+    /* Rust's `String::new()`, `Vec::new()`, `HashMap::new()`, `String::from("x")`:
+     * told a module's export, `String.new(...)`, which is no Aether either (a
+     * model tester's Rust series, walked ahead of round 1131). Their values. */
+    static const char *const kRsCtor[] = {"new", "from", "with_capacity", "default", NULL};
+    bool rsCtor = false;
+    for (int i = 0; kRsCtor[i]; i++)
+        if (!strcmp(member, kRsCtor[i])) rsCtor = true;
+    const char *rsHint = NULL;
+    char rsBuf[300];
+    if (rsCtor && after.start && after.start[after.length] == '(') {
+        if (!strcmp(prevText, "String")) {
+            const char *a = after.start + after.length + 1, *c = a;
+            int depth = 0;
+            for (; *c && *c != '\n' && c - a < 120; c++) {
+                if (*c == '"') {
+                    for (c++; *c && *c != '"' && *c != '\n'; c++)
+                        if (*c == '\\' && c[1]) c++;
+                    continue;
+                }
+                if (*c == '(') depth++;
+                else if (*c == ')' && depth-- == 0) break;
+            }
+            if (!strcmp(member, "from") && *c == ')' && c > a)
+                snprintf(rsBuf, sizeof(rsBuf), "a Text is the value itself: write `%.*s`.", (int)(c - a), a);
+            else
+                snprintf(rsBuf, sizeof(rsBuf), "an empty Text is `\"\"`: write `\"\"`.");
+            rsHint = rsBuf;
+        } else if (!strcmp(prevText, "Vec") || !strcmp(prevText, "VecDeque")) {
+            rsHint = "an empty list is `[]`, its type on the `let`: write `[]`, as in `let xs: Int[] = [];`.";
+        } else if (!strcmp(prevText, "HashMap") || !strcmp(prevText, "BTreeMap")) {
+            rsHint = "an empty map is `{}`, its type on the `let`: write `{}`, as in `let m: Map[Text, Int] = {};`.";
+        } else if (!strcmp(prevText, "HashSet") || !strcmp(prevText, "BTreeSet")) {
+            rsHint = "Aether has no sets: a `Map[Text, Bool]` is one, `let seen: Map[Text, Bool] = {};`, then "
+                     "`seen[k] = true;` and `has(seen, k)`.";
+        }
+    }
+    if (rsHint) {
+        snprintf(detail, sizeof(detail), "`%s::%s` is Rust's, and Aether has no `::`.", prevText, member);
+        reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, rsHint);
+        p->hadError = true;
+        return true;
+    }
     snprintf(detail, sizeof(detail), "`%s::%s` is not Aether syntax: `::` does not qualify a name.",
              prevText, member);
     /* A `mod` in the program's own file: `shop.total(...)` is SCOPE-001 there,
@@ -16304,6 +16444,45 @@ static void aetherCanonLengthCalls(char *buf, size_t n) {
                              (int)(at - os), os, at + kl);
             if (w < 0 || (size_t)w >= sizeof(tmp) || (size_t)w >= n) return;
             size_t resume = (size_t)(os - buf) + strlen("length(") + (size_t)(at - os) + 1;
+            memcpy(buf, tmp, (size_t)w + 1);
+            at = buf + resume;
+        }
+    }
+    /* Rust's `rep.join(" ")`, `s.to_uppercase()`: the builtins' own form,
+     * `join(rep, " ")`, `upper(s)` (a model tester's Rust series, walked ahead
+     * of round 1131: the println hint copied `rep.join(" ")`, the next stop) */
+    static const struct { const char *call, *fn; bool arg; } kFns[] = {
+        { ".join(", "join", true },
+        { ".to_uppercase()", "upper", false },
+        { ".to_lowercase()", "lower", false },
+    };
+    for (size_t k = 0; k < sizeof(kFns) / sizeof(kFns[0]); k++) {
+        size_t kl = strlen(kFns[k].call);
+        for (char *at = strstr(buf, kFns[k].call); at; at = strstr(at, kFns[k].call)) {
+            const char *os = aetherOperandStart(buf, at);
+            if (!os) { at += kl; continue; }
+            const char *a0 = at + kl, *a1 = a0;
+            if (kFns[k].arg) {
+                int d = 0;
+                for (; *a1; a1++) {
+                    if (*a1 == '"') {
+                        for (a1++; *a1 && *a1 != '"'; a1++) if (*a1 == '\\' && a1[1]) a1++;
+                        if (!*a1) break;
+                        continue;
+                    }
+                    if (*a1 == '(' || *a1 == '[') d++;
+                    else if (*a1 == ']') d--;
+                    else if (*a1 == ')') { if (d == 0) break; d--; }
+                }
+                if (*a1 != ')' || a1 == a0) { at += kl; continue; }
+            }
+            int w = kFns[k].arg
+                ? snprintf(tmp, sizeof(tmp), "%.*s%s(%.*s, %.*s)%s", (int)(os - buf), buf, kFns[k].fn,
+                           (int)(at - os), os, (int)(a1 - a0), a0, a1 + 1)
+                : snprintf(tmp, sizeof(tmp), "%.*s%s(%.*s)%s", (int)(os - buf), buf, kFns[k].fn,
+                           (int)(at - os), os, at + kl);
+            if (w < 0 || (size_t)w >= sizeof(tmp) || (size_t)w >= n) return;
+            size_t resume = (size_t)(os - buf) + strlen(kFns[k].fn) + 1;
             memcpy(buf, tmp, (size_t)w + 1);
             at = buf + resume;
         }
@@ -20715,6 +20894,74 @@ static bool aetherDollarVarHint(const char *src, const char *at, char *out, size
     return true;
 }
 
+/* Rust's `*counts.entry(level).or_insert(0) += 1;` was "unexpected token in
+ * block" with no hint (a model tester's Rust series, walked ahead of round
+ * 1131): the map's `get` with the same name, key and start, and any other
+ * statement that starts with `*`, a dereference. */
+static bool aetherRustDerefHint(const char *at, char *out, size_t n) {
+    if (*at != '*') return false;
+    const char *m0 = at + 1;
+    while (*m0 == ' ') m0++;
+    const char *m1 = m0;
+    while (isalnum((unsigned char)*m1) || *m1 == '_' || *m1 == '.') m1++;
+    const char *eol = strchr(at, '\n');
+    if (!eol) eol = at + strlen(at);
+    const char *en = NULL;
+    for (const char *q = m0; q + 7 < eol; q++)
+        if (!strncmp(q, ".entry(", 7)) { en = q; break; }
+    if (en && en > m0 && en - m0 < 40 && m1 >= en) {
+        const char *k0 = en + 7, *k1 = k0;
+        int depth = 0;
+        for (; k1 < eol; k1++) {
+            if (*k1 == '(') depth++;
+            else if (*k1 == ')' && depth-- == 0) break;
+        }
+        if (k1 >= eol) return false;
+        int kl = (int)(k1 - k0);
+        /* the key as Aether holds it: `w.to_string()` is `w` */
+        static const char *const kConv[] = {".to_string()", ".clone()", ".to_owned()", ".as_str()", ".into()", NULL};
+        for (int i = 0; kConv[i]; i++) {
+            int cl = (int)strlen(kConv[i]);
+            if (kl > cl && !strncmp(k1 - cl, kConv[i], (size_t)cl)) kl -= cl;
+        }
+        while (kl > 0 && k0[0] == '&') { k0++; kl--; }
+        const char *r = k1 + 1;
+        char init[48] = "0";
+        if (!strncmp(r, ".or_insert(", 11)) {
+            const char *i0 = r + 11, *i1 = i0;
+            while (i1 < eol && *i1 != ')') i1++;
+            if (i1 >= eol || i1 - i0 >= 40) return false;
+            snprintf(init, sizeof(init), "%.*s", (int)(i1 - i0), i0);
+            r = i1 + 1;
+        } else if (!strncmp(r, ".or_default()", 13)) {
+            r += 13;
+        } else if (!strncmp(r, ".or_insert_with(", 16)) {
+            return false;
+        } else {
+            return false;
+        }
+        while (*r == ' ') r++;
+        char op = 0;
+        if ((*r == '+' || *r == '-') && r[1] == '=') op = *r;
+        if (!op) return false;
+        const char *v0 = r + 2;
+        while (*v0 == ' ') v0++;
+        const char *v1 = v0;
+        while (v1 < eol && *v1 != ';') v1++;
+        while (v1 > v0 && v1[-1] == ' ') v1--;
+        if (v1 == v0 || v1 - v0 >= 40 || kl <= 0 || kl >= 60) return false;
+        int ml = (int)(en - m0);
+        snprintf(out, n, "Aether has no `entry`: write `%.*s[%.*s] = get(%.*s, %.*s, %s) %c %.*s;`.", ml, m0, kl, k0,
+                 ml, m0, kl, k0, init, op, (int)(v1 - v0), v0);
+        return true;
+    }
+    if (m1 > m0 && m1 - m0 < 40 && isalpha((unsigned char)*m0)) {
+        snprintf(out, n, "Aether has no `*` dereference: write `%.*s` itself.", (int)(m1 - m0), m0);
+        return true;
+    }
+    return false;
+}
+
 AST *parseBlock(AetherParser *p) {
     bool isIfBody = g_aetherNextBlockIsIfBody;
     g_aetherNextBlockIsIfBody = false;
@@ -20764,7 +21011,7 @@ AST *parseBlock(AetherParser *p) {
                 bool elseIfNext = elseInIfBody && aetherPeekToken(p).type == REA_TOKEN_IF;
                 /* C++'s `++skipped;`: the hint names it (a model tester's C++
                  * series, walked ahead of round 626). */
-                char incHint[160], dollarHint[360];
+                char incHint[160], dollarHint[360], derefHint[300];
                 snprintf(incHint, sizeof(incHint), "Aether has no `++` or `--`: write `x += 1;` or `x -= 1;`.");
                 if (strncmp(at, "++", 2) == 0 || strncmp(at, "--", 2) == 0) {
                     const char *v0 = at + 2, *v1 = v0;
@@ -20787,6 +21034,8 @@ AST *parseBlock(AetherParser *p) {
                             ? incHint
                         : at[0] == '$' && aetherDollarVarHint(p->lexer.source, at, dollarHint, sizeof(dollarHint))
                             ? dollarHint
+                        : at[0] == '*' && aetherRustDerefHint(at, derefHint, sizeof(derefHint))
+                            ? derefHint
                             : NULL);
                 p->hadError = true;
             }
@@ -27322,6 +27571,62 @@ static void aetherSetDeclLines(AST *n) {
     for (int i = 0; i < n->child_count; i++) aetherSetDeclLines(n->children[i]);
 }
 
+/* Rust's `use std::collections::{HashMap, HashSet};` (a model tester's Rust
+ * series, round 1130): "unexpected token ':'" with the generic hint until now.
+ * The `use` lines of Rust's library from `line` on: their first and last line
+ * and the first one's path, as `std::collections`. */
+static bool aetherRustUseLines(int line, int *last, char *lib, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src) return false;
+    const char *ls = src;
+    for (int l = 1; ls && l < line; l++) {
+        ls = strchr(ls, '\n');
+        if (ls) ls++;
+    }
+    if (!ls) return false;
+    int at = line;
+    bool any = false;
+    while (ls && *ls) {
+        const char *a = ls;
+        while (*a == ' ' || *a == '\t') a++;
+        if (!strncmp(a, "pub use ", 8)) a += 4;
+        if (strncmp(a, "use ", 4)) break;
+        a += 4;
+        while (*a == ' ') a++;
+        const char *e = a;
+        while (isalnum((unsigned char)*e) || *e == '_') e++;
+        size_t rl = (size_t)(e - a);
+        bool lib0 = (rl == 3 && !strncmp(a, "std", 3)) || (rl == 4 && !strncmp(a, "core", 4)) ||
+                    (rl == 5 && !strncmp(a, "alloc", 5));
+        if (!lib0 || strncmp(e, "::", 2)) break;
+        if (!any) {
+            const char *q = a;
+            while (*q && *q != '\n' && *q != ';' && *q != '{' && *q != ' ') q++;
+            if (q - a >= 2 && q[-1] == ':' && q[-2] == ':') q -= 2;
+            snprintf(lib, n, "%.*s", (int)(q - a) > 60 ? 60 : (int)(q - a), a);
+        }
+        any = true;
+        /* a `{ ... }` group that runs on to a later line */
+        const char *le = strchr(a, '\n');
+        if (!le) le = a + strlen(a);
+        const char *ob = memchr(a, '{', (size_t)(le - a));
+        if (ob && !memchr(ob, '}', (size_t)(le - ob))) {
+            while (*le) {
+                const char *nl = le + 1;
+                at++;
+                le = strchr(nl, '\n');
+                if (!le) le = nl + strlen(nl);
+                if (memchr(nl, '}', (size_t)(le - nl))) break;
+            }
+        }
+        *last = at;
+        if (!*le) break;
+        ls = le + 1;
+        at++;
+    }
+    return any;
+}
+
 static AST *parseAetherAstFile(const char *rawSource) {
     if (!rawSource) return NULL;
     /* A UTF-8 byte-order mark at the very start is an editor's, not the
@@ -27682,6 +27987,8 @@ static AST *parseAetherAstFile(const char *rawSource) {
         const char *hsLine = p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
                                  ? aetherHaskellLineHint(bline)
                                  : NULL;
+        int rsLast = 0;
+        char rsLib[64] = "";
         if (mdFence) {
             /* "```aether" opens; a bare "```" after the program closes */
             const char *f = p.current.start + 3;
@@ -27708,6 +28015,14 @@ static AST *parseAetherAstFile(const char *rawSource) {
                         "this `}` out, unless that one closed too soon.\n", strayOpen, strayClose);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE) {
             aetherDiagf("hint: leave it out, or add the `{` it was meant to close.\n");
+        } else if (p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE &&
+                   aetherRustUseLines(bline, &rsLast, rsLib, sizeof(rsLib))) {
+            if (rsLast > bline)
+                aetherDiagf("hint: Aether's builtins need no import: leave out lines %d to %d (`%s` is Rust's "
+                            "library); `use \"name\";` is for a module file of your own.\n", bline, rsLast, rsLib);
+            else
+                aetherDiagf("hint: Aether's builtins need no import: leave out this line (`%s` is Rust's "
+                            "library); `use \"name\";` is for a module file of your own.\n", rsLib);
         } else if (p.current.type != REA_TOKEN_EOF && p.current.start && strncmp(p.current.start, "<?php", 5) == 0) {
             /* PHP's opening tag (a model tester's PHP series, round 727). */
             aetherDiagf("hint: Aether has no `<?php` tag: leave the line out (and any `?>`); the file holds its "

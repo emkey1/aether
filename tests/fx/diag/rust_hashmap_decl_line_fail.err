@@ -1,0 +1,1 @@
+hint: write the line as `let word_count: Map[Text, Int] = {};`.
