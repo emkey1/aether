@@ -1,0 +1,2 @@
+`let counts: Map[Text, Int] = {};` and `let sums: Map[Text, Int] = {};` go before line 2.
+!Int[] = []

@@ -1,4 +1,5 @@
 #include "aether/matlab_hints.h"
+#include "aether/sh_hints.h"
 #include "aether/fortran_hints.h"
 #include "aether/vb_hints.h"
 #include "aether/diagnostics.h"
@@ -2701,6 +2702,10 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     /* `table.insert(names, k)` (a model tester's Lua series, walked ahead of
      * round 759) */
     if ((hint = aetherLuaLibraryHint(ident)) != NULL) {
+        return hint;
+    }
+    /* Bash's `IFS` and `awk(...)` in a program written in Aether (sh_hints.c, a model tester's round 1333) */
+    if ((hint = aetherShNameHint(ident)) != NULL) {
         return hint;
     }
     /* `if err != nil {` after the tuple became `let (n, ok) = try_...` (a

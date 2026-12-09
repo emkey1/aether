@@ -466,6 +466,7 @@ typedef struct {
     int ntmp;
     int num; /* inside arithmetic or a numeric test: a map read here holds numbers */
     char ifs[8]; /* `IFS=','` set alone: the separator `read` splits on */
+    int deep;    /* nesting of the recursive readers: a hint gives up past 24 */
     bool ifsLine;
 } SCx;
 
@@ -725,7 +726,18 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
     return o.ok && addExpr(P, ob, ev, spread);
 }
 
+static bool expandIn(SCx *cx, const char *c, const char *b, Parts *P, const char **end);
+
+/* `$(...)` inside `$(...)`: no deeper than the guard */
 static bool expand(SCx *cx, const char *c, const char *b, Parts *P, const char **end) {
+    if (cx->deep > 24) return false;
+    cx->deep++;
+    bool ok = expandIn(cx, c, b, P, end);
+    cx->deep--;
+    return ok;
+}
+
+static bool expandIn(SCx *cx, const char *c, const char *b, Parts *P, const char **end) {
     char ob[EB];
     SBuf o;
     binit(&o, ob, sizeof(ob));
@@ -940,7 +952,11 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
         char ib[EB];
         SBuf io;
         binit(&io, ib, sizeof(ib));
-        if (!aOr(cx, s, &io, ev, awk)) return false;
+        if (cx->deep > 24) return false;
+        cx->deep++;
+        bool ok = aOr(cx, s, &io, ev, awk);
+        cx->deep--;
+        if (!ok) return false;
         ws(s);
         if (s->c >= s->b || *s->c != ')') return false;
         s->c++;
@@ -1049,7 +1065,11 @@ static bool aUn(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
         char ib[EB];
         SBuf io;
         binit(&io, ib, sizeof(ib));
-        if (!aUn(cx, s, &io, ev, awk)) return false;
+        if (cx->deep > 24) return false;
+        cx->deep++;
+        bool ok = aUn(cx, s, &io, ev, awk);
+        cx->deep--;
+        if (!ok) return false;
         bputn(o, &op, 1);
         wrap(o, ib, ev->pr, P_UN);
         if (op == '!') ev->t = (ST){ K_BOOL, S_SCALAR };
@@ -1319,7 +1339,11 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
         SBuf io;
         binit(&io, ib, sizeof(ib));
         int ip;
-        if (!tOr(cx, s, &io, &ip)) return false;
+        if (cx->deep > 24) return false;
+        cx->deep++;
+        bool ok = tOr(cx, s, &io, &ip);
+        cx->deep--;
+        if (!ok) return false;
         if (s->i >= s->n || t[s->i].k != T_RP) return false;
         s->i++;
         bputf(o, "(%s)", ib);
@@ -2341,7 +2365,17 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
 }
 
 /* one command of a list: a compound one opens (`*opens`) when its end is on a later line */
+static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens);
+
 static bool xlCommand(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
+    if (cx->deep > 24) return false;
+    cx->deep++;
+    bool ok = xlCommandIn(cx, t, i, j, o, opens);
+    cx->deep--;
+    return ok;
+}
+
+static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
     if (i >= j) return true;
     if (tokIs(&t[i], "if")) {
         int then = kwAtLevel(t, i + 1, j, "then");
@@ -3637,3 +3671,82 @@ static const char *shHint(int line) {
 }
 
 const char *aetherShLineHint(int line) { return shHint(line); }
+
+/* ---- names a Bash habit left in a program written in Aether ---- */
+
+/* `IFS=','; parts = split(line, ",")` and `awk("BEGIN { printf \"%.1f\", a / b }")`
+ * left in a program the tester had rewritten in Aether, each told "not in
+ * scope", `IFS` with "declare it first with `let`: `let IFS: Text = ...;`"
+ * and `awk` with no hint (a model tester's round 1333) */
+static PSCAL_THREAD_LOCAL char g_shName[700];
+
+/* the first `awk("...")` call in the source: its value in Aether */
+static bool awkCallText(const char *src, char *out, size_t n) {
+    for (const char *z = strstr(src, "awk(\""); z; z = strstr(z + 1, "awk(\"")) {
+        if (z > src && wordCh(z[-1])) continue;
+        const char *q = z + 4, *e = dqEnd(q, q + strlen(q));
+        if (!e || e[1] != ')') continue;
+        char body[600];
+        size_t bn = 0;
+        for (const char *c = q + 1; c < e && bn + 1 < sizeof(body); c++) {
+            if (*c == '\\' && c + 1 < e) c++;
+            body[bn++] = *c;
+        }
+        body[bn] = '\0';
+        const char *c = skipSp(body, body + bn), *be = body + bn;
+        if (strncmp(c, "BEGIN", 5) != 0) continue;
+        c = skipSp(c + 5, be);
+        if (c >= be || *c != '{') continue;
+        while (be > c && (be[-1] == ' ' || be[-1] == ';')) be--;
+        if (be <= c || be[-1] != '}') continue;
+        be--;
+        while (be > c && (be[-1] == ' ' || be[-1] == ';')) be--;
+        c = skipSp(c + 1, be);
+        int places = -1;
+        if (!strncmp(c, "printf", 6)) {
+            c = skipSp(c + 6, be);
+            int p = -1, w = 0;
+            if (*c != '"' || sscanf(c + 1, "%%.%df%n", &p, &w) != 1 || p < 0 || p > 9) continue;
+            const char *fe = memchr(c + 1, '"', (size_t)(be - c - 1));
+            if (!fe) continue;
+            c = skipSp(fe + 1, be);
+            if (c >= be || *c != ',') continue;
+            c = skipSp(c + 1, be);
+            places = p;
+        } else if (!strncmp(c, "print", 5)) c = skipSp(c + 5, be);
+        else continue;
+        const char *xa = c, *xb = be;
+        trimSp(&xa, &xb);
+        if (xb - xa > 2 && *xa == '(' && xb[-1] == ')') {
+            xa++;
+            xb--;
+        }
+        if (xa >= xb || memchr(xa, '$', (size_t)(xb - xa))) continue;
+        char call[700];
+        snprintf(call, sizeof(call), "awk(\"%.*s\")", (int)(e - q - 1), q + 1);
+        int ln = 1;
+        for (const char *c2 = src; c2 < z; c2++) ln += *c2 == '\n';
+        if (places >= 0)
+            snprintf(out, n, "`awk` is a program, not an Aether function: line %d's `%s` is `format_float(%.*s, %d)`, "
+                     "the `Text` it prints, or `%.*s` for the number.", ln, call, (int)(xb - xa), xa, places,
+                     (int)(xb - xa), xa);
+        else
+            snprintf(out, n, "`awk` is a program, not an Aether function: line %d's `%s` is `%.*s`.", ln, call,
+                     (int)(xb - xa), xa);
+        return true;
+    }
+    return false;
+}
+
+const char *aetherShNameHint(const char *ident) {
+    const char *src = aetherGetLastSource();
+    if (!ident || !src) return NULL;
+    if (!strcmp(ident, "IFS") && strstr(src, "IFS=")) {
+        snprintf(g_shName, sizeof(g_shName),
+                 "`IFS` is Bash's separator for `read`, not a name: delete `IFS=...`, and split with the "
+                 "separator itself, `let parts: Text[] = split(line, \",\");`.");
+        return g_shName;
+    }
+    if (!strcmp(ident, "awk") && awkCallText(src, g_shName, sizeof(g_shName))) return g_shName;
+    return NULL;
+}

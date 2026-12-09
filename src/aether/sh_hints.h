@@ -6,5 +6,7 @@
 /* Bash lines in Aether's words (sh_hints.c). */
 const char *aetherShLineHint(int line);
 bool aetherLooksLikeSh(const char *src);
+/* `IFS` and `awk(...)` left in a program written in Aether: their hint, or NULL */
+const char *aetherShNameHint(const char *ident);
 
 #endif

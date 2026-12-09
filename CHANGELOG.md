@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-25
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only.
+
+- Bash's `IFS` and `awk(...)` left in a program otherwise written in Aether are told: `IFS` is Bash's separator for
+  `read`, not a name to declare (the scope hint had said `let IFS: Text = ...;`), and `awk("BEGIN { printf
+  \"%.1f\", a / b }")` is `format_float(a / b, 1)` (it had no hint). A model tester's round 1333.
+- The Bash module's readers stop at a nesting depth of 24, so a deeply parenthesized line cannot run them out of
+  stack; such a line is told by the other hints.
+- A map written by key and never declared, `counts[n] = 1` with `n` a loop's variable over a `Text[]`, is told
+  `let counts: Map[Text, Int] = {};`; the hint had said `let counts: Int[] = [];`, taking any declared name for a
+  list's index (a walk after a model tester's round 1335).
+- Fixtures `diag/sh_awk_call_fail`, `diag/sh_deep_fail` and `diag/undeclared_map_loop_var_fail`.
+
 ## 2026-12-09-24
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

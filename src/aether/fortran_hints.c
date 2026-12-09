@@ -2749,6 +2749,42 @@ static const char *hbTypeOf(HCtx *cx, const char *a, const char *b) {
             if (v < ve && (isdigit((unsigned char)*v) || *v == '"')) return hbTypeOf(cx, v, ve);
         }
     }
+    /* a loop's variable: `loop n in names`, names a `Text[]`, is a Text, so
+     * `counts[n] = 1` with no `let` is a map, not a list (a walk after a
+     * model tester's round 1335, whose `counts` was told `Int[]`) */
+    for (int l = 1; l <= cx->n; l++) {
+        const char *la = cx->a[l], *lb = cx->b[l];
+        if (!kw(la, lb, "loop")) continue;
+        const char *c = skipSp(la + 4, lb), *e = c;
+        while (e < lb && wordCh(*e)) e++;
+        if ((size_t)(e - c) != strlen(nm) || strncmp(c, nm, (size_t)(e - c)) != 0) continue;
+        const char *x = skipSp(e, lb);
+        if (!kw(x, lb, "in")) continue;
+        x = skipSp(x + 2, lb);
+        const char *xe = lb;
+        while (xe > x && (xe[-1] == '{' || xe[-1] == ' ')) xe--;
+        for (const char *d = x; d + 1 < xe; d++)
+            if (d[0] == '.' && d[1] == '.') return "Int";
+        if (x < xe && *x == '[') {
+            const char *q = skipSp(x + 1, xe);
+            return q < xe && *q == '"' ? "Text" : NULL;
+        }
+        if (!isIdent(x, xe) || xe - x > 40) return NULL;
+        for (int m = 1; m <= cx->n; m++) {
+            const char *ma = cx->a[m], *mb = cx->b[m];
+            if (!kw(ma, mb, "let")) continue;
+            const char *f = skipSp(ma + 3, mb), *fe = f;
+            while (fe < mb && wordCh(*fe)) fe++;
+            if (fe - f != xe - x || strncmp(f, x, (size_t)(xe - x)) != 0) continue;
+            const char *t = skipSp(fe, mb);
+            if (t >= mb || *t != ':') return NULL;
+            t = skipSp(t + 1, mb);
+            if (kw(t, mb, "Text") && t + 6 <= mb && !strncmp(t + 4, "[]", 2)) return "Text";
+            if (kw(t, mb, "Int") && t + 5 <= mb && !strncmp(t + 3, "[]", 2)) return "Int";
+            return NULL;
+        }
+        return NULL;
+    }
     return NULL;
 }
 

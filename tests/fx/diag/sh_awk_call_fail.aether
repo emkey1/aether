@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+// service log: level,service,ms
+
+let lines = ("info,api,120" "warn,api,200" "error,api,101" "info,db,310" "warn,db,311" "info,web,45" "trace,web,99" "info,web,oops" "info,,10" "badline" "error,cache,0" "error,cache,7" "info,cache,-3" "warn,api,120")
+
+let skipped: Int = 0
+
+loop line in lines {
+    IFS=','; parts = split(line, ",")
+    if length(parts) != 3 { skipped += 1; continue; }
+    let level: Type = parts[0]
+    let service: Type = parts[1]
+    let ms: Type = parts[2]
+    if level != "info" && level != "warn" && level != "error" { skipped += 1; continue; }
+    if service == "" { skipped += 1; continue; }
+    let (msn, msOk) = try_parse_int(ms); if !msOk { skipped += 1; continue; }
+    counts[service] = counts[service] + 1
+    sums[service] = sums[service] + msn
+    if msn > maxes[service] { maxes[service] = msn; }
+    if level == "info" { ninfo += 1; }
+    if level == "warn" { nwarn += 1; }
+    if level == "error" { nerror += 1; }
+}
+
+fn slowest() -> Text {
+    let best: Text = ""
+    let bestmean: Real = -1
+    loop s in keys(counts) {
+        let m: Real = awk("BEGIN { printf \"%.1f\", sums[s] / counts[s] }")
+        if m > bestmean { bestmean = m; best = s; }
+    }
+    fx { println(best); }
+    ret best;
+}
+
+loop s in keys(counts) {
+    mean = awk("BEGIN { printf \"%.1f\", sums[s] / counts[s] }")
+    fx { println(s + ": " + counts[s] + " lines, mean " + mean + " ms, max " + maxes[s]); }
+}
+
+fx { println("levels: info " + ninfo + ", warn " + nwarn + ", error " + nerror); }
+
+top = slowest()
+topmean = awk("BEGIN { printf \"%.1f\", sums[top] / counts[top] }")
+fx { println("slowest: " + top + " (" + topmean + ")"); }
+
+fx { println("skipped: " + skipped); }
