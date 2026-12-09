@@ -11097,6 +11097,22 @@ On the same build. Line 23 became the Julia hint's `if isnan(temp) {`, word for 
 
 On the same build. The general hint of round 1263 named no line to write, and the tester added a `{` to line 27, `if isKey(lows, city) {`, on its own, and nothing else: its `else` (line 31) and `end` (line 35) stayed, and so did line 28. **The pasted answer is the build's**: the same SYN-001 on line 28, `lows(city) = min(lows(city), temp);`, with the same general hint. `-13`, in the works, tells line 27 as `if has(lows, city) {`, its `else` and `end`, and lines 28 to 30 as `lows[city] = min(lows[city], temp);` and the rest.
 
+## The same tester's one thousand two hundred and sixty-fifth round — 2026-12-09
+
+On the same build. Line 28 became `lows[city] = min(lows[city], temp);`, on the tester's own: the general hint named no fix, and the map's `m(k)` became `m[k]`, as Aether writes it. Nothing else changed. **The pasted answer is the build's**: the same SYN-001 one line down, on line 29, `highs(city) = max(highs(city), temp);`, with the same general hint. One line a round: `-13` tells lines 28 to 30 at once.
+
+## The same tester's one thousand two hundred and sixty-sixth round — 2026-12-09
+
+On the same build. Line 29 became `highs[city] = max(highs[city], temp);`, on the tester's own, as line 28 did in round 1265, and nothing else changed. **The pasted answer is the build's**: the same SYN-001 one line down again, on line 30, `vals(city) = [vals(city), temp];`, with the same general hint.
+
+## The same tester's one thousand two hundred and sixty-seventh round — 2026-12-09
+
+On the same build. Line 30 became `vals[city] = [vals[city], temp];`, on the tester's own, as lines 28 and 29 did: the map's index is Aether's, but MATLAB's `[list, x]`, which appends, is still there, and in Aether it is a list of two items, not the list with `temp` added (`-13` tells it `vals[city] = vals[city] + [temp];`). Nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, the `else` of line 27's `if`, told as Julia's `} else {`, with the note on the 22 other Julia lines.
+
+## The same tester's one thousand two hundred and sixty-eighth round — 2026-12-09
+
+On dev `1f3c530` (`2026-12-09-13`), to which the tool moved after round 1267: the first round with MATLAB told as MATLAB. The first reply quoted a run on other code than the code it showed ("they differ from line 36"), and the server asked again (the eighty-third reply held back). Line 31 became the hint's `} else {`, word for word, lines 32 to 34 the hint's `lows[city] = temp;`, `highs[city] = temp;` and `vals[city] = [temp];`, and its `end`, line 35, `}`, as told: five lines in one round, where the three rounds before mended one each. Nothing else changed; line 30's `vals[city] = [vals[city], temp];` of round 1267 stayed. **The pasted answer is the build's**: SYN-001 on line 37, told as MATLAB: line 36 is `if temp < 0 {`, its `end`, line 38, `}`, and line 37 `frost = frost + [day];`. The turn made two calls: the first on the program it showed, whose answer it quoted, and a second on a program mended past it (lines 36 to 38 as told), which drew SYN-001 on line 41 with lines 40 to 43 told; the reply showed neither that program nor its answer.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
