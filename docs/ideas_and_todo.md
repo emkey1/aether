@@ -11275,6 +11275,18 @@ On the same build. Line 4 became `let counts: Map[Text, Int] = {};` on the model
 
 On the same build. Line 5 became `let sizes: Map[Text, Int] = {};` on the model's own reading, as line 4 did in round 1307, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `$exts = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (96 in all): each of rounds 1306 to 1308 needed a second reply.
 
+## The same tester's one thousand three hundred and ninth round — 2026-12-09
+
+On the same build. Line 6 became `let exts: Map[Text, Int] = {};` on the model's own reading, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `$skipped = 0`, with the same general hint. No reply was held back this time.
+
+## The same tester's one thousand three hundred and tenth round — 2026-12-09
+
+On the same build. Line 7 became `let skipped: Int = 0`, without its `;`, on the model's own reading, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `$best = $null`, with the same general hint (the missing `;` above it is not named). No reply was held back.
+
+## The same tester's one thousand three hundred and eleventh round — 2026-12-09
+
+On the same build. Line 8 became `let best: Text = "";` on the model's own reading, `$null` read as the empty text, and nothing else changed; line 7 still has no `;` and parses. **The pasted answer is the build's**: SYN-001 on line 9, `$bestSize = -1`, with the same general hint. No reply was held back. The next round waits for the PowerShell build (2026-12-09-21), which is gating.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
