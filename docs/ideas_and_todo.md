@@ -10513,6 +10513,30 @@ On the same build. Line 44 became the hint's `items[j + 1] = tmp;`, word for wor
 
 On the same build. Line 45 became the hint's `} } }`, word for word, which closes the two loops the tester had written ahead in round 1113 as well as the `if`, and the tester went on to lines 47 and 48, `for i := 1 to n do` and its `writeln`, which became `loop i in 1..n + 1 { fx { println(items[i].name, ": ", items[i].qty); } }`, the line the build tells for them next, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 50, `found := false;`, told `let found = false;`, with the note on the 19 other Pascal lines. The 2026-12-09-1 hint was taken on the first try.
 
+## The same tester's one thousand one hundred and nineteenth round — 2026-12-09
+
+On the same build. Line 50 became the hint's `let found = false;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 51, `for i := 1 to n do`, told whole, "lines 51 to 53 are `loop i in 1..n + 1 { if items[i].low {`", with the note on the 16 other Pascal lines. The program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher; the tool's binary gives that program the pasted answer word for word. The server held back 2 replies that quoted a run on other code than the code they showed, and asked again; the last was right.
+
+## The same tester's one thousand one hundred and twentieth round — 2026-12-09
+
+On the same build. Lines 51 to 53 became the hint's one line, `loop i in 1..n + 1 { if items[i].low {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 53, `found := true;`, with the hint "in Aether, line 53 is `found = true;`.", with the note on the 15 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-first round — 2026-12-09
+
+On the same build. Line 53 became the hint's `found = true;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 54, `end;`, with the hint "in Aether, line 54 is `} }`. Its `end` closes the 2 braces line 51 opened.", with the note on the 14 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-second round — 2026-12-09
+
+On the same build. Line 54 became the hint's `} }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 55, `if not found then write(' none');`, with the hint "in Aether, line 55 is `if !found { fx { print(" none"); } }`.", with the note on the 13 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-third round — 2026-12-09
+
+On the same build. Line 55 became the hint's `if !found { fx { print(" none"); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 56, `writeln;`, with the hint "in Aether, line 56 is `fx { println(); }`.", with the note on the 12 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Line 56 became the hint's `fx { println(); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 58, `if n > 0 then`, told whole, "lines 58 to 59 are `if n > 0 {`", with the note on the 10 other Pascal lines.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
