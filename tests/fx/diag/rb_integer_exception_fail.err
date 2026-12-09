@@ -1,0 +1,2 @@
+`let (q, qOk) = try_parse_int(qs);`
+Ruby's `q.nil?` is then `!qOk`

@@ -3140,6 +3140,16 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (isCall && strcmp(method, "sort") == 0 && aetherTypeNameIsArray(recvType) &&
         aetherJsSortHint(p->lexer.source, line, recvType, jsSortBuf, sizeof(jsSortBuf)))
         hint = jsSortBuf;
+    /* Ruby's `revenue.keys.sort_by { |i| [-revenue[i], i] }.each do |i|` and
+     * `single = count.select { |_, c| c == 1 }.keys.sort`: told `keys(revenue)`
+     * and "a map has no methods", the block lost (a model tester's Ruby series,
+     * walked ahead of round 1211). */
+    char rbBlockBuf[900], rbWord[48];
+    snprintf(rbWord, sizeof(rbWord), " %s ", method);
+    if (strstr(" keys values sort_by select reject each sort ", rbWord) &&
+        (aetherRbSortByHint(p->lexer.source, line, rbBlockBuf, sizeof(rbBlockBuf)) ||
+         aetherRbSelectHint(p->lexer.source, line, rbBlockBuf, sizeof(rbBlockBuf))))
+        hint = rbBlockBuf;
     char withRecv[480];
     /* A receiver that is not a plain name came as a placeholder, `s` for
      * `parts[1].to_i`: write it as the source has it (a walk-ahead of a model
@@ -3175,7 +3185,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
                                         hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
                                         hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf || hint == forIterBuf ||
-                                        hint == jsSortBuf
+                                        hint == jsSortBuf || hint == rbBlockBuf
                                         ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");

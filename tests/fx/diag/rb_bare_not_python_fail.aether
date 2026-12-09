@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let orders: Text[] = ["a", "b"];
+    skipped = 0
+    loop o in orders {
+        skipped += 1
+    }
+    total = 0.0
+    fx { println(skipped, " ", total); }
+}

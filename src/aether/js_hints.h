@@ -17,5 +17,20 @@ bool aetherJsSortHint(const char *src, int line, const char *recvType, char *out
 /* Whether text `s` holds a JavaScript form Aether does not take as written
  * (`Object.keys`, `.sort(`, `.join(`, `.size`, `[...`, `===`, ` ? `). */
 bool aetherJsTextNeedsWords(const char *s);
+/* Ruby's expression [a, b) in Aether's words, as aetherJsExprText: methods
+ * without parentheses (`xs.sort`, `m.keys`, `xs.size`), the predicates
+ * `xs.empty?` and `s.include?(x)`, `format('%.2f', x)` and `'%.2f' % x. */
+bool aetherRbExprText(const char *src, const char *a, const char *b, char *out, size_t n);
+/* Line `line`'s `xs.sort_by { |i| [-totals[i], i] }`, assigned or followed by
+ * `.each do |i|`, as records sorted on their fields; false otherwise. */
+bool aetherRbSortByHint(const char *src, int line, char *out, size_t n);
+/* Line `line`'s `name = m.select { |k, v| v == 1 }.keys.sort` (or `reject`,
+ * on a map or a list) as a loop that builds `name`; false otherwise. */
+bool aetherRbSelectHint(const char *src, int line, char *out, size_t n);
+/* The line holding `at`, a Ruby test with `?` predicates, `next if rest.nil?
+ * || item.empty?` or `if q.nil? || q < 1`, as Aether's statement: `empty?`
+ * written out, `q.nil?` as the Bool of `let (q, qOk)`, any other `nil?`
+ * dropped. The whole hint into `out`; false when it cannot. */
+bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n);
 
 #endif

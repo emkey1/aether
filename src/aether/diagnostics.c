@@ -1404,13 +1404,18 @@ static const char *aetherBareAssignHint(const char *ident) {
             const char *py = (jl || ex) ? NULL : aetherPyAssignHint(g_bareAssignLine[i]);
             static const char kPy1[] = "this is Python: in Aether the line is ";
             if (py && strncmp(py, kPy1, sizeof(kPy1) - 1) == 0) {
-                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and this is Python: in Aether line %d is %s",
-                         g_bareAssignLine[i], ident, g_bareAssignLine[i], py + sizeof(kPy1) - 1);
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`%s: in Aether line %d is %s",
+                         g_bareAssignLine[i], ident, aetherPyLanguageSure() ? ", and this is Python" : "",
+                         g_bareAssignLine[i], py + sizeof(kPy1) - 1);
                 return jhint;
             }
             if (py && strncmp(py, kPy, sizeof(kPy) - 1) == 0) {
-                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
-                         ident, py);
+                if (aetherPyLanguageSure())
+                    snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
+                             ident, py);
+                else
+                    snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`: %s", g_bareAssignLine[i],
+                             ident, py + sizeof(kPy) - 1);
                 return jhint;
             }
         }

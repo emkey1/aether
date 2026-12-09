@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let revenue: Map[Text, Real] = {};
+    revenue["apple"] = 3.5;
+    revenue["cherry"] = 6.0;
+    revenue.keys.sort_by { |i| [-revenue[i], i] }.each do |i|
+        fx { println(i); }
+    }
+}

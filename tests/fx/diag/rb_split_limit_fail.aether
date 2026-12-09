@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let lines: Text[] = ["a:1", "b"];
+    loop line in lines {
+        item, rest = line.split(":", 2)
+        next if rest.nil?
+        fx { println(item, " ", rest); }
+    }
+}

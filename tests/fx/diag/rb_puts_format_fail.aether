@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let total: Real = 18.95;
+    puts "total: #{format('%.2f', total)}"
+}

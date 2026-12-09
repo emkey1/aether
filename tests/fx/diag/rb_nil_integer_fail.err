@@ -1,0 +1,2 @@
+line 4's `q = Integer(qs)` is `let (q, qOk) = try_parse_int(qs);`
+write `if !qOk || !pOk || q < 1 || p < 0 {`

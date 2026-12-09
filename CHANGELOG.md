@@ -15,6 +15,40 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-7
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Ruby series (rounds 1204 to 1215), walked ahead from its program to a run whose output is the Ruby
+program's own. `js_hints.c` gains a Ruby mode for the hints that copy an expression: `x.empty?` as `x == ""` or
+`length(x) == 0`, `xs.include?(v)` as `contains(xs, v)`, `.sort`, `.keys`, `.size`, `.upcase` and `.strip` as calls,
+`format('%.2f', x)` and `'%.2f' % x` as `format_float(x, 2)`, `c ? x : y` as an if-expression.
+
+- **`nil?` and `empty?` in a condition** (`rb_pred_cond_fail`, `rb_nil_ok_fail`, `rb_nil_integer_fail`). `next if
+  rest.nil? || item.nil? || item.empty?` was "expected an expression after '?', found '||'." with no hint (rounds
+  1210 and 1211). A term on a Text that is never `nil` drops out, `q.nil?` after `let (q, qOk) =
+  try_parse_int(qs);` is `!qOk` (a `q = Integer(qs)` still there is told as that `let`), and the line is told
+  whole: `if item == "" { continue; }`, `if !qOk || !pOk || q < 1 || p < 0 {`.
+- **`next if ps.nil?` alone** (`rb_next_eol_fail`). Taken for a sentence, "delete the line" (round 1212). The
+  sentence check knows Ruby's `next`, and a `?` at the line's end says the test is never true.
+- **`item, rest = line.split(":", 2)`** (`rb_split_limit_fail`). The parts hint kept the limit,
+  `line.split(":", 2)`, which stops at run time with AETH-RUNTIME-ARG-COUNT. A split with a limit of 2 is told as a
+  cut at the first separator, `index_of` and two slices, with the `continue` for a line that has none.
+- **`q = Integer(qs, exception: false)`** (`rb_integer_exception_fail`). "Aether has no named values in a call: give
+  them in order, without names." left out the Bool; it is `let (q, qOk) = try_parse_int(qs);`, and `Float(...)` is
+  `try_parse_real`.
+- **`sort_by` with a block over keys or a list** (`rb_sort_by_fail`). `revenue.keys.sort_by { |i| [-revenue[i], i]
+  }.each do |i|` was told `keys(revenue)`, the block lost. It is told as records sorted on their fields, the minor
+  key first, as round 1192's JavaScript sort was; a map's own `sort_by { |k, v| ... }` keeps its hint
+  (`ruby_sort_by_fail`).
+- **`select` and `reject` with a block** (`rb_select_fail`). `count.select { |_, c| c == 1 }.keys.sort` was "a map has
+  no methods"; it is the loop that builds the list.
+- **`puts` with `format(...)` or a ternary** (`rb_puts_format_fail`, `rb_puts_ternary_fail`). The `println` hint
+  copied `format('%.2f', total)` and `single.empty? ? 'none' : single.join(' ')` as written; they are
+  `format_float(total, 2)` and `if length(single) == 0 { "none" } else { join(single, " ") }`.
+- **"and this is Python"** (`rb_bare_not_python_fail`). The SCOPE-001 hint for a bare `skipped = 0` named Python on
+  lines with no `;` alone; it does so now only on a mark of Python's own (a `def` block, `elif`, an f-string,
+  `.strip()`, `d.get(k, 0)`, a bare `print(...)`).
+
 ## 2026-12-09-6
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model

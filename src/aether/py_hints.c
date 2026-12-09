@@ -1855,7 +1855,17 @@ static bool inFxText(const char *src, const char *ls) {
     return false;
 }
 
+/* Whether the last `looksLikePython` had a Python mark of its own (a `def`
+ * block, `elif`, an f-string, `.strip()`, `d.get(k, 0)`, a bare `print(...)`),
+ * not only lines with no `;`: a Ruby program mended to its last bare
+ * `skipped = 0` was told "this is Python" (a model tester's Ruby series,
+ * walked ahead of round 1212). */
+static bool g_pySure;
+
+bool aetherPyLanguageSure(void) { return g_pySure; }
+
 static bool looksLikePython(const char *src) {
+    g_pySure = false;
     int strong = 0, weak = 0, dictGet = 0, bare = 0, pyMethod = 0, pyPrint = 0, pyOnly = 0;
     bool foreign = false;
     for (const char *ls = src; ls && *ls;) {
@@ -1924,11 +1934,14 @@ static bool looksLikePython(const char *src) {
         ls = *le ? le + 1 : NULL;
     }
     if (foreign) return false;
+    g_pySure = true;
     if (strong >= 2 && strong + weak >= 3) return true;
     /* a Python program mended part way: its `def` and `:` blocks are braces
      * now, and its dicts and bare assignments are left */
     if (pyOnly >= 1) return true;
-    if ((dictGet >= 1 || pyMethod >= 1 || pyPrint >= 1) && bare >= 1) return true;
+    if ((dictGet >= 1 || pyPrint >= 1) && bare >= 1) return true;
+    g_pySure = false;
+    if (pyMethod >= 1 && bare >= 1) return true;
     /* the last of it: `total = 0` and `grades = {}` with no `let` and no
      * `;`, which no language with marks of its own above writes */
     return bare >= 2;

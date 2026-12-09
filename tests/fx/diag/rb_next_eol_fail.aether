@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let rows: Text[] = ["2@0.5", "3@"];
+    loop row in rows {
+        let at: Int = index_of(row, "@");
+        let ps: Text = row[at + 1..];
+        next if ps.nil?
+        fx { println(ps); }
+    }
+}

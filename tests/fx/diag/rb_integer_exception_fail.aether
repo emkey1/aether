@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let qs: Text = "12";
+    q = Integer(qs, exception: false)
+    fx { println(q); }
+}

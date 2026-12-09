@@ -1883,8 +1883,17 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         {"xor", "`xor` is an operator, not a function: write `a ^ b` (or `a xor b`)."},
     };
     const char *hint = NULL;
+    /* Ruby's `next if rest.nil? || item.empty?`: the `?` that ends a
+     * predicate's name was taken for a `? :`, and the error had no hint (a
+     * model tester's Ruby series, rounds 1209 and 1210). */
+    static PSCAL_THREAD_LOCAL char rbCondHint[1000];
+    if (p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start && p->exprAfterOpLen == 1 &&
+        *p->exprAfterOpText == '?' && p->lexer.source && p->exprAfterOpText > p->lexer.source &&
+        (isalnum((unsigned char)p->exprAfterOpText[-1]) || p->exprAfterOpText[-1] == '_') &&
+        aetherRbCondHint(p->lexer.source, p->exprAfterOpText, rbCondHint, sizeof(rbCondHint)))
+        hint = rbCondHint;
     /* `n === 7`, `n <> 7`, `n => 7`. */
-    if (p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start) {
+    if (!hint && p->current.start && p->exprAfterOpText && p->exprAfterOpAt == p->current.start) {
         char op0 = *p->exprAfterOpText, now = *p->current.start;
         if ((p->exprAfterOpLen == 2 && now == '=' && p->exprAfterOpText[1] == '=') && (op0 == '=' || op0 == '!')) {
             static PSCAL_THREAD_LOCAL char eqHint[420];
@@ -4174,7 +4183,27 @@ static bool aetherSwiftLabeledCallHint(const char *colonAt, const char *src, cha
 #define AE_M(w) (ml == (int)strlen(w) && strncmp(m0, w, (size_t)ml) == 0)
     /* Swift's `line.split(separator: ",").map { String($0) }`: the `.map`
      * was the next round's error (a model tester's round 836) */
-    if (recv0 && ac == 1 && (AE_M("split") || AE_M("components"))) {
+    /* Ruby's `q = Integer(qs, exception: false)`: a parse that can fail
+     * gives a Bool beside its value, and the program's `q.nil?` is that
+     * Bool (a model tester's Ruby series, walked ahead of round 1211; "give
+     * them in order, without names"). */
+    const char *exc = close ? strstr(o, "exception:") : NULL;
+    if (!recv0 && ac == 2 && (AE_M("Integer") || AE_M("Float")) && exc && exc < close) {
+        const char *ls = m0;
+        while (ls > src && ls[-1] != '\n') ls--;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        if (!strncmp(ls, "let ", 4)) ls += 4;
+        const char *ne = ls;
+        while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+        const char *eq = ne;
+        while (*eq == ' ') eq++;
+        char nm[40] = "n";
+        if (ne > ls && ne - ls < 30 && *eq == '=' && eq[1] != '=') snprintf(nm, sizeof(nm), "%.*s", (int)(ne - ls), ls);
+        snprintf(buf, n, "Aether has no named values in a call, and a parse that can fail gives a Bool beside its "
+                 "value: `let (%s, %sOk) = %s(%.*s);`, and Ruby's `%s.nil?` is then `!%sOk`.", nm, nm,
+                 *m0 == 'I' ? "try_parse_int" : "try_parse_real", al[0], av[0], nm, nm);
+    }
+    else if (recv0 && ac == 1 && (AE_M("split") || AE_M("components"))) {
         const char *mp = close ? close + 1 : NULL;
         const char *me = mp;
         while (me && *me && *me != '\n') me++;
@@ -9208,6 +9237,21 @@ static AST *parseConditional(AetherParser *p) {
         p->hadError = true;
         freeAST(cond);
         return NULL;
+    }
+    /* Ruby's `next if ps.nil?` at a line's end: the `? :` read on into the
+     * next line and stopped there, "Expected ':' in conditional expression."
+     * with no hint (a model tester's Ruby series, walked ahead of round 1212). */
+    if (question.start && p->lexer.source && question.start > p->lexer.source &&
+        (isalnum((unsigned char)question.start[-1]) || question.start[-1] == '_') &&
+        p->current.line != question.line) {
+        static PSCAL_THREAD_LOCAL char rbEolHint[1000];
+        if (aetherRbCondHint(p->lexer.source, question.start, rbEolHint, sizeof(rbEolHint))) {
+            reportAetherAstErrorWithCode(question.line, "SYN-001",
+                                         "expected an expression after '?', found the end of the line.", rbEolHint);
+            p->hadError = true;
+            freeAST(cond);
+            return NULL;
+        }
     }
     aetherNoteOperator(p, &question);
     int thenMark = p->pendingObjLitCount;
@@ -15984,14 +16028,16 @@ bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, cha
         const char *py = (jl || ex) ? NULL : aetherPyAssignHint(l);
         static const char kPy1[] = "this is Python: in Aether the line is ";
         static const char kPyN[] = "this is Python: in Aether lines ";
+        bool pySure = aetherPyLanguageSure();
         if (py && strncmp(py, kPy1, sizeof(kPy1) - 1) == 0) {
-            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and this is Python: in Aether line %d is %s", l,
-                             name, l, py + sizeof(kPy1) - 1);
+            int w = snprintf(hint, n, "line %d sets `%s` with no `let`%s: in Aether line %d is %s", l, name,
+                             pySure ? ", and this is Python" : "", l, py + sizeof(kPy1) - 1);
             aetherUndeclFit(hint, n, w);
             return true;
         }
         if (py && strncmp(py, kPyN, sizeof(kPyN) - 1) == 0) {
-            int w = snprintf(hint, n, "line %d sets `%s` with no `let`, and %s", l, name, py);
+            int w = pySure ? snprintf(hint, n, "line %d sets `%s` with no `let`, and %s", l, name, py)
+                           : snprintf(hint, n, "line %d sets `%s` with no `let`: %s", l, name, py + 16);
             aetherUndeclFit(hint, n, w);
             return true;
         }
@@ -16950,7 +16996,11 @@ static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
             while (ve < end && *ve != '}') ve++;
             if (ve >= end || ve == v) return false;
             char chain[200];
-            int w = aetherRubyChainCalls(v, (int)(ve - v), chain, sizeof(chain), NULL)
+            /* `#{format('%.2f', revenue[i])}` and `#{xs.empty? ? 'none' : xs.join(' ')}`
+             * were copied as written (a model tester's Ruby series, walked
+             * ahead of round 1211). */
+            int w = aetherRubyChainCalls(v, (int)(ve - v), chain, sizeof(chain), NULL) ||
+                            aetherRbExprText(NULL, v, ve, chain, sizeof(chain))
                         ? snprintf(args + k, sizeof(args) - k, "%s%s", k ? ", " : "", chain)
                         : snprintf(args + k, sizeof(args) - k, "%s%.*s", k ? ", " : "", (int)(ve - v), v);
             if (w < 0 || (size_t)w >= sizeof(args) - k) return false;
@@ -16959,7 +17009,8 @@ static bool aetherPutsCall(const char *arg, char *hint, size_t n) {
         }
         if (!k) snprintf(args, sizeof(args), "\"\"");
     } else if (!aetherRubyChainCalls(arg, (int)(e - arg), args, sizeof(args), &list)) {
-        snprintf(args, sizeof(args), "%.*s", (int)(e - arg), arg);
+        if (!aetherRbExprText(NULL, arg, e, args, sizeof(args)))
+            snprintf(args, sizeof(args), "%.*s", (int)(e - arg), arg);
     } else if (list) {
         /* `puts words.sort` prints each item on its own line; `println` of a
          * list is TYPE-001. */
@@ -16994,10 +17045,107 @@ bool aetherSplitPartsHint(const char *rhs, const char *names, char *hint, size_t
     while (e > rhs && (e[-1] == ' ' || e[-1] == '\t')) e--;
     if (e - rhs <= 0 || e - rhs > 120 || depth != 0) return false;
     bool isSplit = false;
+    const char *sp = NULL;
     for (const char *c = rhs; c + 5 <= e; c++)
         if (strncmp(c, "split", 5) == 0 && (c == rhs || !(isalnum((unsigned char)c[-1]) || c[-1] == '_')) &&
-            (c[5] == '(' || c[5] == ' ')) isSplit = true;
+            (c[5] == '(' || c[5] == ' ')) {
+            isSplit = true;
+            if (!sp) sp = c;
+        }
     if (!isSplit) return false;
+    /* Ruby's `item, rest = line.split(":", 2)`: `split` takes no limit, and
+     * the hint kept the `2` and read `parts[1]` before the next line's
+     * `rest.nil?`, Ruby's test for a line with no `:` (a model tester's Ruby
+     * series, round 1209). Cut at the first separator instead. */
+    const char *recv0 = NULL, *recv1 = NULL, *sep0 = NULL, *sep1 = NULL, *lim0 = NULL, *lim1 = NULL;
+    if (sp && sp[5] == '(') {
+        const char *av[3], *ae[3];
+        int ac = 0, d = 0;
+        const char *a = sp + 6, *cl = NULL;
+        for (const char *c = a; c < e && !cl; c++) {
+            if (*c == '"') { for (c++; c < e && *c != '"'; c++) if (*c == '\\') c++; continue; }
+            if (*c == '(' || *c == '[') d++;
+            else if ((*c == ')' || *c == ']') && d > 0) d--;
+            else if ((*c == ',' || *c == ')') && d == 0) {
+                if (ac >= 3) { ac = 4; break; }
+                av[ac] = a; ae[ac] = c; ac++;
+                a = c + 1;
+                if (*c == ')') cl = c;
+            }
+        }
+        for (int i = 0; i < ac && i < 3; i++) {
+            while (av[i] < ae[i] && *av[i] == ' ') av[i]++;
+            while (ae[i] > av[i] && ae[i][-1] == ' ') ae[i]--;
+        }
+        if (cl && sp > rhs && sp[-1] == '.' && ac == 2) {
+            recv0 = rhs; recv1 = sp - 1;
+            sep0 = av[0]; sep1 = ae[0]; lim0 = av[1]; lim1 = ae[1];
+        } else if (cl && sp == rhs && ac == 3) {
+            recv0 = av[0]; recv1 = ae[0];
+            sep0 = av[1]; sep1 = ae[1]; lim0 = av[2]; lim1 = ae[2];
+        }
+    }
+    char nm1[40] = "", nm2[40] = "";
+    int nNames = 0;
+    for (const char *s = names; *s && nNames < 3;) {
+        while (*s == ' ' || *s == ',') s++;
+        const char *ne = s;
+        while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+        if (ne == s) break;
+        if (nNames < 2 && ne - s < 40) snprintf(nNames ? nm2 : nm1, 40, "%.*s", (int)(ne - s), s);
+        nNames++;
+        s = ne;
+    }
+    if (recv0 && recv1 > recv0 && recv1 - recv0 < 60 && sep1 > sep0 && sep1 - sep0 < 30 && lim1 - lim0 == 1 &&
+        *lim0 == '2' && nNames == 2 && nm1[0] && nm2[0]) {
+        char cut[24];
+        if (*sep0 == '"' && sep1[-1] == '"') {
+            int sl = 0;
+            for (const char *c = sep0 + 1; c < sep1 - 1; c++, sl++)
+                if (*c == '\\') c++;
+            snprintf(cut, sizeof(cut), "%d", sl);
+        } else {
+            snprintf(cut, sizeof(cut), "length(%.*s)", (int)(sep1 - sep0), sep0);
+        }
+        /* the next line's `next if rest.nil?` */
+        const char *nl = strchr(e, '\n');
+        const char *guard = NULL;
+        if (nl) {
+            const char *g = nl + 1;
+            while (*g == ' ' || *g == '\t') g++;
+            const char *gl = strchr(g, '\n');
+            if (!gl) gl = g + strlen(g);
+            char nilPat[48];
+            snprintf(nilPat, sizeof(nilPat), "%s.nil?", nm2);
+            const char *np = strstr(g, nilPat);
+            if (np && np < gl) {
+                if (!strncmp(g, "next if ", 8)) guard = "continue;";
+                else if (!strncmp(g, "break if ", 9)) guard = "break;";
+                else if (!strncmp(g, "return if ", 10)) guard = "return;";
+            }
+        }
+        char ix[48], shown[40];
+        snprintf(ix, sizeof(ix), "%sEnd", nm1);
+        if (*sep0 == '"') snprintf(shown, sizeof(shown), "`%.*s`", (int)(sep1 - sep0 - 2), sep0 + 1);
+        else snprintf(shown, sizeof(shown), "`%.*s`", (int)(sep1 - sep0), sep0);
+        int rl = (int)(recv1 - recv0), sl = (int)(sep1 - sep0);
+        if (guard)
+            snprintf(hint, n, "a split gives a list, not a tuple, and takes no limit: to cut `%.*s` at its first "
+                     "%s, find it and slice, `let %s: Int = index_of(%.*s, %.*s); if %s < 0 { %s } let %s: Text = "
+                     "%.*s[..%s]; let %s: Text = %.*s[%s + %s..];`; the `if` is Ruby's `%s.nil?`, no %s in the "
+                     "line.", rl, recv0, shown, ix, rl, recv0, sl, sep0, ix, guard, nm1, rl, recv0, ix, nm2, rl,
+                     recv0, ix, cut, nm2, shown);
+        else
+            snprintf(hint, n, "a split gives a list, not a tuple, and takes no limit: to cut `%.*s` at its first "
+                     "%s, find it and slice, `let %s: Int = index_of(%.*s, %.*s); let %s: Text = %.*s[..%s]; let "
+                     "%s: Text = %.*s[%s + %s..];`, after testing `%s < 0`, no %s in the line.", rl, recv0, shown,
+                     ix, rl, recv0, sl, sep0, nm1, rl, recv0, ix, nm2, rl, recv0, ix, cut, ix, shown);
+        return true;
+    }
+    /* another limit: the split without it */
+    char noLimit[160] = "";
+    if (recv0 && lim0 && recv1 - recv0 < 60 && sep1 - sep0 < 40)
+        snprintf(noLimit, sizeof(noLimit), "split(%.*s, %.*s)", (int)(recv1 - recv0), recv0, (int)(sep1 - sep0), sep0);
     char reads[320];
     size_t k = 0;
     int idx = 0;
@@ -17013,8 +17161,12 @@ bool aetherSplitPartsHint(const char *rhs, const char *names, char *hint, size_t
         s = ne;
     }
     if (idx < 2) return false;
-    snprintf(hint, n, "a split gives a list, not a tuple: read it by position, `let parts: Text[] = %.*s;%s`.",
-             (int)(e - rhs), rhs, reads);
+    if (noLimit[0])
+        snprintf(hint, n, "a split gives a list, not a tuple, and takes no limit: read it by position, `let parts: "
+                 "Text[] = %s;%s`.", noLimit, reads);
+    else
+        snprintf(hint, n, "a split gives a list, not a tuple: read it by position, `let parts: Text[] = %.*s;%s`.",
+                 (int)(e - rhs), rhs, reads);
     return true;
 }
 
@@ -17418,7 +17570,8 @@ static bool aetherReportProseLine(AetherParser *p) {
                                      "yield", "pass", "do", "end", "then", "case", "when", "unless", "until",
                                      "begin", "func", "fun", "public", "private", "static", "void", "int",
                                      "package", "namespace", "using", "module", "where", "data", "otherwise",
-                                     "local", "my", "sub", "foreach", "print", "puts", "echo", NULL};
+                                     "local", "my", "sub", "foreach", "print", "puts", "echo", "next", "redo",
+                                     NULL};
     const char *c = flat;
     while (*c == ' ') c++;
     int words = 0;

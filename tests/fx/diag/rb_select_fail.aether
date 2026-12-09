@@ -1,0 +1,7 @@
+fn main() -> Void {
+    let count: Map[Text, Int] = {};
+    count["date"] = 1;
+    count["apple"] = 2;
+    single = count.select { |_, c| c == 1 }.keys.sort
+    fx { println(join(single, " ")); }
+}

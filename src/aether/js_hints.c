@@ -1,4 +1,4 @@
-/* js_hints.c -- JavaScript's expressions in Aether's words.
+/* js_hints.c -- JavaScript's and Ruby's expressions in Aether's words.
  *
  * A model tester's JavaScript series (round 1184 on) met hints that copied
  * its own expressions back unchanged: `loop g in Object.keys(gameSum).sort()
@@ -7,7 +7,14 @@
  * round 1189). aetherJsExprText writes the common forms the Aether way and
  * gives up on the rest, so a caller keeps its own text when it cannot;
  * aetherJsSortHint tells a sort with a compare function, which a hint that
- * names `sorted(xs)` alone loses. */
+ * names `sorted(xs)` alone loses.
+ *
+ * A Ruby mode (aetherRbExprText) reads Ruby's forms with the same code: methods
+ * called without parentheses (`single.sort`, `counts.keys`), the predicates
+ * that end in `?` (`single.empty?`), `format('%.2f', x)` and `'%.2f' % x`; it
+ * serves the hints of a model tester's Ruby series (walked ahead of round
+ * 1207), with aetherRbSortByHint, aetherRbSelectHint, aetherRbCondHint and
+ * aetherRbSplitHint. */
 
 #include "js_hints.h"
 
@@ -44,6 +51,7 @@ static void jsPut(JsBuf *b, const char *s, size_t l) {
 static void jsPuts(JsBuf *b, const char *s) { jsPut(b, s, strlen(s)); }
 
 static const char *g_jsSrc;
+static bool g_jsRuby;
 
 static bool jsIdent(char c) { return isalnum((unsigned char)c) || c == '_' || c == '$'; }
 
@@ -105,6 +113,34 @@ static bool jsNameIsSet(const char *name, size_t nl) {
 }
 
 static bool jsExpr(JsBuf *o, const char *a, const char *b, int depth);
+static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth);
+
+/* Whether the program declares `name` a Text, `name: Text =` or `let name =
+ * "..."`. */
+static bool jsNameIsText(const char *name) {
+    size_t nl = strlen(name);
+    if (!g_jsSrc || !nl || nl > 60) return false;
+    for (size_t i = 0; i < nl; i++)
+        if (!jsIdent(name[i])) return false;
+    char pat[96];
+    snprintf(pat, sizeof(pat), "%s: Text ", name);
+    for (const char *d = strstr(g_jsSrc, pat); d; d = strstr(d + 1, pat))
+        if (d == g_jsSrc || !jsIdent(d[-1])) return true;
+    return false;
+}
+
+/* A format string's one conversion, [a, b) inside its quotes: `%.2f` gives
+ * 2, `%d` and `%s` give -2 (the value as it prints), anything else -1. */
+static int jsFloatFormat(const char *a, const char *b) {
+    if (b - a == 2 && a[0] == '%' && (a[1] == 'd' || a[1] == 's')) return -2;
+    if (b - a < 4 || a[0] != '%' || a[1] != '.' || b[-1] != 'f') return -1;
+    int v = 0;
+    for (const char *c = a + 2; c < b - 1; c++) {
+        if (!isdigit((unsigned char)*c)) return -1;
+        v = v * 10 + (*c - '0');
+    }
+    return b - a - 3 > 0 && v <= 12 ? v : -1;
+}
 
 /* `a, b` of a call or a list, each translated. */
 static bool jsList(JsBuf *o, const char *a, const char *b, int depth) {
@@ -140,8 +176,24 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
         }
         if (e >= b) return false;
         if (q == '\'' && memchr(c + 1, '"', (size_t)(e - c - 1))) return false;
+        if (g_jsRuby && q == '"' && jsTop(c + 1, e, "#{")) return false;
         snprintf(cur, sizeof(cur), "\"%.*s\"", (int)(e - c - 1), c + 1);
-        c = e + 1;
+        /* Ruby's `'%.2f' % x` */
+        int prec = g_jsRuby ? jsFloatFormat(c + 1, e) : -1;
+        const char *nx = e + 1;
+        while (nx < b && *nx == ' ') nx++;
+        if (prec != -1 && nx < b && *nx == '%' && nx + 1 < b && nx[1] != '=') {
+            nx++;
+            while (nx < b && *nx == ' ') nx++;
+            JsBuf t;
+            jsInit(&t, arg, sizeof(arg));
+            if (!jsOperand(&t, &nx, b, depth + 1) || !t.ok) return false;
+            if (prec >= 0) snprintf(cur, sizeof(cur), "format_float(%s, %d)", arg, prec);
+            else snprintf(cur, sizeof(cur), "%s", arg);
+            c = nx;
+        } else {
+            c = e + 1;
+        }
     } else if (*c == '`') {
         return false;
     } else if (isdigit((unsigned char)*c)) {
@@ -190,6 +242,28 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
             if (!pe || !jsInto(arg, sizeof(arg), m1 + 1, pe, depth)) return false;
             snprintf(cur, sizeof(cur), "%s(%s)", isKeys ? "keys" : "values", arg);
             c = pe + 1;
+        } else if (g_jsRuby && ((il == 3 && (!strncmp(c, "nil", 3) || !strncmp(c, "and", 3) || !strncmp(c, "not", 3) ||
+                                              !strncmp(c, "end", 3))) ||
+                                (il == 2 && (!strncmp(c, "or", 2) || !strncmp(c, "do", 2))) ||
+                                (il == 4 && (!strncmp(c, "puts", 4) || !strncmp(c, "then", 4))) ||
+                                (il == 7 && !strncmp(c, "Integer", 7)) || (il == 5 && !strncmp(c, "Float", 5)))) {
+            return false;
+        } else if (g_jsRuby && ((il == 6 && !strncmp(c, "format", 6)) || (il == 7 && !strncmp(c, "sprintf", 7))) &&
+                   e < b && *e == '(') {
+            /* `format('%.2f', x)` */
+            const char *pe = jsClose(e, b);
+            if (!pe) return false;
+            const char *f0 = e + 1, *comma = jsTop(f0, pe, ",");
+            if (!comma) return false;
+            const char *f1 = comma;
+            jsTrim(&f0, &f1);
+            if (f1 - f0 < 2 || (*f0 != '\'' && *f0 != '"') || f1[-1] != *f0 || jsTop(comma + 1, pe, ","))
+                return false;
+            int prec = jsFloatFormat(f0 + 1, f1 - 1);
+            if (prec == -1 || !jsInto(arg, sizeof(arg), comma + 1, pe, depth)) return false;
+            if (prec >= 0) snprintf(cur, sizeof(cur), "format_float(%s, %d)", arg, prec);
+            else snprintf(cur, sizeof(cur), "%s", arg);
+            c = pe + 1;
         } else if ((il == 4 && (strncmp(c, "Math", 4) == 0 || strncmp(c, "JSON", 4) == 0)) ||
                    (il == 6 && (strncmp(c, "Number", 6) == 0 || strncmp(c, "String", 6) == 0)) ||
                    (il == 8 && strncmp(c, "parseInt", 8) == 0) || (il == 10 && strncmp(c, "parseFloat", 10) == 0) ||
@@ -211,13 +285,56 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
         return false;
     }
     /* the postfix chain */
+    bool cmp = false; /* `cur` is a comparison, `length(xs) == 0` */
     for (;;) {
         if (c < b && *c == '.' && c + 1 < b && isalpha((unsigned char)c[1])) {
+            if (cmp) return false;
             const char *m0 = c + 1, *m1 = m0;
             while (m1 < b && jsIdent(*m1)) m1++;
             int ml = (int)(m1 - m0);
+            /* Ruby's `empty?`; a `!` method changes its receiver */
+            bool pred = false;
+            if (g_jsRuby && m1 < b && *m1 == '!' && (m1 + 1 >= b || m1[1] != '=')) return false;
+            if (g_jsRuby && m1 < b && *m1 == '?') {
+                pred = true;
+                m1++;
+            }
 #define JSM(s) (ml == (int)strlen(s) && strncmp(m0, s, (size_t)ml) == 0)
-            if (m1 < b && *m1 == '(') {
+            if (pred && m1 < b && *m1 == '(') {
+                const char *pe = jsClose(m1, b);
+                if (!pe || !jsInto(arg, sizeof(arg), m1 + 1, pe, depth)) return false;
+                if (JSM("include")) snprintf(tmp, sizeof(tmp), "contains(%s, %s)", cur, arg);
+                else if (JSM("start_with")) snprintf(tmp, sizeof(tmp), "starts_with(%s, %s)", cur, arg);
+                else if (JSM("end_with")) snprintf(tmp, sizeof(tmp), "ends_with(%s, %s)", cur, arg);
+                else if (JSM("key") || JSM("has_key")) snprintf(tmp, sizeof(tmp), "has(%s, %s)", cur, arg);
+                else return false;
+                snprintf(cur, sizeof(cur), "%s", tmp);
+                c = pe + 1;
+            } else if (pred) {
+                if (JSM("empty") && jsNameIsText(cur)) snprintf(tmp, sizeof(tmp), "%s == \"\"", cur);
+                else if (JSM("empty")) snprintf(tmp, sizeof(tmp), "length(%s) == 0", cur);
+                else if (JSM("zero")) snprintf(tmp, sizeof(tmp), "%s == 0", cur);
+                else return false;
+                snprintf(cur, sizeof(cur), "%s", tmp);
+                cmp = true;
+                c = m1;
+            } else if (g_jsRuby && !(m1 < b && *m1 == '(')) {
+                if (JSM("sort")) snprintf(tmp, sizeof(tmp), "sorted(%s)", cur);
+                else if (JSM("reverse")) snprintf(tmp, sizeof(tmp), "reversed(%s)", cur);
+                else if (JSM("keys")) snprintf(tmp, sizeof(tmp), "keys(%s)", cur);
+                else if (JSM("values")) snprintf(tmp, sizeof(tmp), "values(%s)", cur);
+                else if (JSM("sum")) snprintf(tmp, sizeof(tmp), "sum(%s)", cur);
+                else if (JSM("size") || JSM("length") || JSM("count")) snprintf(tmp, sizeof(tmp), "length(%s)", cur);
+                else if (JSM("upcase")) snprintf(tmp, sizeof(tmp), "upper(%s)", cur);
+                else if (JSM("downcase")) snprintf(tmp, sizeof(tmp), "lower(%s)", cur);
+                else if (JSM("strip")) snprintf(tmp, sizeof(tmp), "trim(%s)", cur);
+                else if (JSM("first")) snprintf(tmp, sizeof(tmp), "%s[0]", cur);
+                else if (JSM("min")) snprintf(tmp, sizeof(tmp), "min_of(%s)", cur);
+                else if (JSM("max")) snprintf(tmp, sizeof(tmp), "max_of(%s)", cur);
+                else return false;
+                snprintf(cur, sizeof(cur), "%s", tmp);
+                c = m1;
+            } else if (m1 < b && *m1 == '(') {
                 const char *pe = jsClose(m1, b);
                 if (!pe) return false;
                 const char *x0 = m1 + 1, *x1 = pe;
@@ -238,6 +355,7 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
                 else if (JSM("has") && !empty) snprintf(tmp, sizeof(tmp), "has(%s, %s)", cur, arg);
                 else if (JSM("keys") && empty) snprintf(tmp, sizeof(tmp), "keys(%s)", cur);
                 else if (JSM("values") && empty) snprintf(tmp, sizeof(tmp), "values(%s)", cur);
+                else if (g_jsRuby && JSM("count") && !empty) snprintf(tmp, sizeof(tmp), "count(%s, %s)", cur, arg);
                 else return false;
                 snprintf(cur, sizeof(cur), "%s", tmp);
                 c = pe + 1;
@@ -249,6 +367,7 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
             }
 #undef JSM
         } else if (c < b && *c == '[') {
+            if (cmp) return false;
             const char *pe = jsClose(c, b);
             if (!pe || !jsInto(arg, sizeof(arg), c + 1, pe, depth)) return false;
             snprintf(tmp, sizeof(tmp), "%s[%s]", cur, arg);
@@ -256,6 +375,21 @@ static bool jsOperand(JsBuf *o, const char **pc, const char *b, int depth) {
             c = pe + 1;
         } else {
             break;
+        }
+    }
+    /* `!xs.empty?` */
+    if (cmp && o->k && o->p[o->k - 1] == '!') {
+        o->k--;
+        o->p[o->k] = '\0';
+        char *eq = strstr(cur, " == ");
+        if (!eq) return false;
+        if (strcmp(eq, " == \"\"") == 0) {
+            eq[1] = '!'; /* `item != ""` */
+        } else if (strncmp(cur, "length(", 7) == 0 && strcmp(eq, " == 0") == 0) {
+            eq[1] = '>'; /* `length(xs) > 0` */
+            memmove(eq + 2, eq + 3, strlen(eq + 3) + 1);
+        } else {
+            eq[1] = '!';
         }
     }
     jsPuts(o, cur);
@@ -305,6 +439,7 @@ static bool jsExpr(JsBuf *o, const char *a, const char *b, int depth) {
     const char *q = NULL;
     for (const char *s = a; (s = jsTop(s, b, "?")) != NULL; s++) {
         if (s[1] == '?' || s[1] == '.' || (s > a && s[-1] == '?')) continue;
+        if (g_jsRuby && s > a && jsIdent(s[-1])) continue; /* `xs.empty?` */
         q = s;
         break;
     }
@@ -355,6 +490,13 @@ bool aetherJsExprText(const char *src, const char *a, const char *b, char *out, 
     return ok;
 }
 
+bool aetherRbExprText(const char *src, const char *a, const char *b, char *out, size_t n) {
+    g_jsRuby = true;
+    bool ok = aetherJsExprText(src, a, b, out, n);
+    g_jsRuby = false;
+    return ok;
+}
+
 /* ---- a sort with a compare function ---- */
 
 /* `expr` with the parameter `from` written as `to` (whole words only). */
@@ -388,6 +530,65 @@ static void jsMapValueType(const char *src, const char *m, char *out, size_t n) 
     d += strlen(pat);
     const char *e = strchr(d, ']');
     if (e && e > d && e - d < 30) snprintf(out, n, "%.*s", (int)(e - d), d);
+}
+
+/* One key of a sort: a record field, its type, the value it is filled with
+ * (empty for the item itself), and its direction. */
+typedef struct {
+    char field[48], type[40], fill[160];
+    bool desc;
+} JsSortKey;
+
+/* The records sort, told with `lead` first: declare a record of the item and
+ * its keys, fill a list of them from `coll` (each item named `pa`), and sort
+ * it on its fields, the minor key first. `loop`: the sorted items are read in
+ * a loop, each named `name`; otherwise `name` is the list. */
+static bool jsSortEmit(const char *lead, const char *rec, const char *item, const char *pa, const char *coll,
+                       const JsSortKey *keys, int nk, bool loop, const char *name, char *out, size_t n) {
+    char fields[300] = "", fill[400] = "", sorted[400] = "rows", tmp[400];
+    JsBuf fb, lb;
+    jsInit(&fb, fields, sizeof(fields));
+    jsInit(&lb, fill, sizeof(fill));
+    jsPuts(&fb, "item: ");
+    jsPuts(&fb, item);
+    jsPuts(&fb, ";");
+    jsPuts(&lb, "item: ");
+    jsPuts(&lb, pa);
+    for (int i = 0; i < nk; i++) {
+        if (!keys[i].fill[0]) continue;
+        bool dup = false;
+        for (int j = 0; j < i; j++) dup |= strcmp(keys[i].field, keys[j].field) == 0;
+        if (dup) continue;
+        jsPuts(&fb, " ");
+        jsPuts(&fb, keys[i].field);
+        jsPuts(&fb, ": ");
+        jsPuts(&fb, keys[i].type);
+        jsPuts(&fb, ";");
+        jsPuts(&lb, ", ");
+        jsPuts(&lb, keys[i].field);
+        jsPuts(&lb, ": ");
+        jsPuts(&lb, keys[i].fill);
+    }
+    if (!fb.ok || !lb.ok) return false;
+    for (int i = nk - 1; i >= 0; i--) {
+        snprintf(tmp, sizeof(tmp), "%s(%s, \"%s\")", keys[i].desc ? "sorted_by_desc" : "sorted_by", sorted,
+                 keys[i].field);
+        snprintf(sorted, sizeof(sorted), "%s", tmp);
+    }
+    int w;
+    if (loop)
+        w = snprintf(out, n,
+                     "%s: sort records on their fields, the minor key first, as the sort is stable. Declare `type %s "
+                     "{ %s }` before `fn main`, then `let rows: %s[] = []; loop %s in %s { rows = rows + [new %s { %s "
+                     "}]; } loop r in %s { let %s: %s = r.item;`",
+                     lead, rec, fields, rec, pa, coll, rec, fill, sorted, name, item);
+    else
+        w = snprintf(out, n,
+                     "%s: sort records on their fields, the minor key first, as the sort is stable. Declare `type %s "
+                     "{ %s }` before `fn main`, then `let rows: %s[] = []; loop %s in %s { rows = rows + [new %s { %s "
+                     "}]; } let %s: %s[] = []; loop r in %s { %s = %s + [r.item]; }`",
+                     lead, rec, fields, rec, pa, coll, rec, fill, name, item, sorted, name, name);
+    return w > 0 && (size_t)w < n;
 }
 
 bool aetherJsSortHint(const char *src, int line, const char *recvType, char *out, size_t n) {
@@ -466,7 +667,7 @@ bool aetherJsSortHint(const char *src, int line, const char *recvType, char *out
     if (rtl < 3 || rtl - 2 >= sizeof(item) || strcmp(recvType + rtl - 2, "[]") != 0) return false;
     snprintf(item, sizeof(item), "%.*s", (int)rtl - 2, recvType);
     /* the terms of `t1 || t2 || ...`, the major key first */
-    struct { char field[48], type[40], fill[160]; bool desc; } keys[4];
+    JsSortKey keys[4];
     int nk = 0;
     for (const char *t0 = body; t0 < bodyEnd && nk < 4;) {
         const char *orr = jsTop(t0, bodyEnd, "||");
@@ -526,51 +727,548 @@ bool aetherJsSortHint(const char *src, int line, const char *recvType, char *out
     if (!anyMap) return false;
     char rec[64];
     snprintf(rec, sizeof(rec), "%c%sRow", toupper((unsigned char)name[0]), name + 1);
-    char fields[300] = "", fill[400] = "", sorted[400] = "rows", tmp[400];
-    JsBuf fb, lb;
-    jsInit(&fb, fields, sizeof(fields));
-    jsInit(&lb, fill, sizeof(fill));
-    jsPuts(&fb, "item: ");
-    jsPuts(&fb, item);
-    jsPuts(&fb, ";");
-    jsPuts(&lb, "item: ");
-    jsPuts(&lb, pa);
-    for (int i = 0; i < nk; i++) {
-        if (!keys[i].fill[0]) continue;
-        bool dup = false;
-        for (int j = 0; j < i; j++) dup |= strcmp(keys[i].field, keys[j].field) == 0;
-        if (dup) continue;
-        jsPuts(&fb, " ");
-        jsPuts(&fb, keys[i].field);
-        jsPuts(&fb, ": ");
-        jsPuts(&fb, keys[i].type);
-        jsPuts(&fb, ";");
-        jsPuts(&lb, ", ");
-        jsPuts(&lb, keys[i].field);
-        jsPuts(&lb, ": ");
-        jsPuts(&lb, keys[i].fill);
+    return jsSortEmit("Aether has no closures, so `sort` takes no compare function", rec, item, pa, coll, keys, nk,
+                      loop, name, out, n);
+}
+
+/* ---- Ruby's blocks and predicates ---- */
+
+/* Line `line` (from 1) of `src`, [*ls, *le). */
+static bool jsLine(const char *src, int line, const char **ls, const char **le) {
+    if (!src || line < 1) return false;
+    const char *s = src;
+    for (int l = 1; l < line && s; l++) {
+        s = strchr(s, '\n');
+        if (s) s++;
     }
-    if (!fb.ok || !lb.ok) return false;
-    for (int i = nk - 1; i >= 0; i--) {
-        snprintf(tmp, sizeof(tmp), "%s(%s, \"%s\")", keys[i].desc ? "sorted_by_desc" : "sorted_by", sorted,
-                 keys[i].field);
-        snprintf(sorted, sizeof(sorted), "%s", tmp);
+    if (!s) return false;
+    *ls = s;
+    *le = strchr(s, '\n');
+    if (!*le) *le = s + strlen(s);
+    return true;
+}
+
+/* `name: Map[K, V]` as the program declares it: K into `key`, V into `val`;
+ * Ruby's `name = Hash.new(0.0)` gives Text and Real. Defaults Text and Int. */
+static void rbMapTypes(const char *src, const char *name, char *key, size_t kn, char *val, size_t vn) {
+    snprintf(key, kn, "Text");
+    snprintf(val, vn, "Int");
+    if (!src || !name[0]) return;
+    char pat[96];
+    snprintf(pat, sizeof(pat), "%s: Map[", name);
+    const char *d = strstr(src, pat);
+    if (d) {
+        d += strlen(pat);
+        const char *c = strchr(d, ','), *e = c ? strchr(c, ']') : NULL;
+        if (c && e && c - d < 30 && e - c < 40) {
+            snprintf(key, kn, "%.*s", (int)(c - d), d);
+            c++;
+            while (*c == ' ') c++;
+            snprintf(val, vn, "%.*s", (int)(e - c), c);
+        }
+        return;
+    }
+    snprintf(pat, sizeof(pat), "%s = Hash.new(0.", name);
+    if (strstr(src, pat)) snprintf(val, vn, "Real");
+}
+
+/* The element type of list `name`, `name: T[]`; default Text. */
+static void rbListType(const char *src, const char *name, char *out, size_t n) {
+    snprintf(out, n, "Text");
+    if (!src || !name[0]) return;
+    char pat[96];
+    snprintf(pat, sizeof(pat), "%s: ", name);
+    for (const char *d = strstr(src, pat); d; d = strstr(d + 1, pat)) {
+        if (d > src && jsIdent(d[-1])) continue;
+        const char *t0 = d + strlen(pat), *t1 = t0;
+        while (jsIdent(*t1)) t1++;
+        if (t1 > t0 && t1[0] == '[' && t1[1] == ']' && t1 - t0 < 30) {
+            snprintf(out, n, "%.*s", (int)(t1 - t0), t0);
+            return;
+        }
+    }
+}
+
+/* `{ |a, b| body }` at `bo` (the `{`): the parameters and the body. */
+static bool rbBlock(const char *bo, const char *le, char *p1, char *p2, size_t pn, const char **b0, const char **b1,
+                    const char **after) {
+    if (bo >= le || *bo != '{') return false;
+    const char *bc = jsClose(bo, le);
+    if (!bc) return false;
+    const char *pp = bo + 1;
+    while (pp < bc && *pp == ' ') pp++;
+    if (pp >= bc || *pp != '|') return false;
+    const char *pq = memchr(pp + 1, '|', (size_t)(bc - pp - 1));
+    if (!pq) return false;
+    p1[0] = p2[0] = '\0';
+    const char *x = pp + 1;
+    for (int i = 0; i < 2 && x < pq; i++) {
+        while (x < pq && (*x == ' ' || *x == ',')) x++;
+        const char *y = x;
+        while (y < pq && jsIdent(*y)) y++;
+        if (y == x || (size_t)(y - x) >= pn) return false;
+        snprintf(i ? p2 : p1, pn, "%.*s", (int)(y - x), x);
+        x = y;
+        while (x < pq && *x == ' ') x++;
+        if (x < pq && *x != ',') return false;
+    }
+    if (!p1[0]) return false;
+    *b0 = pq + 1;
+    *b1 = bc;
+    jsTrim(b0, b1);
+    *after = bc + 1;
+    return *b1 > *b0;
+}
+
+/* The statement's assigned name, `single` in `single = ...` or `let single =
+ * ...`, and where its value starts; false when the line assigns nothing. */
+static bool rbAssigned(const char *ls, const char *lim, char *name, size_t n, const char **val) {
+    const char *h = ls;
+    while (h < lim && (*h == ' ' || *h == '\t')) h++;
+    if (!strncmp(h, "let ", 4)) h += 4;
+    const char *e = h;
+    while (e < lim && jsIdent(*e)) e++;
+    if (e == h || (size_t)(e - h) >= n) return false;
+    const char *q = e;
+    if (q < lim && *q == ':') { /* `let single: Text[] = ...` */
+        while (q < lim && *q != '=') q++;
+    }
+    while (q < lim && *q == ' ') q++;
+    if (q >= lim || *q != '=' || q[1] == '=') return false;
+    snprintf(name, n, "%.*s", (int)(e - h), h);
+    q++;
+    while (q < lim && *q == ' ') q++;
+    *val = q;
+    return true;
+}
+
+/* `name` alone, or `keys(name)`: the map's name into `m`. */
+static bool rbKeysOf(const char *coll, char *m, size_t n) {
+    const char *c = coll;
+    bool inKeys = !strncmp(c, "keys(", 5);
+    if (inKeys) c += 5;
+    const char *e = c;
+    while (jsIdent(*e)) e++;
+    if (e == c || (size_t)(e - c) >= n) return false;
+    if (inKeys ? strcmp(e, ")") != 0 : *e != '\0') return false;
+    snprintf(m, n, "%.*s", (int)(e - c), c);
+    return true;
+}
+
+bool aetherRbSortByHint(const char *src, int line, char *out, size_t n) {
+    const char *ls, *le;
+    if (!jsLine(src, line, &ls, &le)) return false;
+    const char *sb = NULL;
+    for (const char *s = ls; s + 8 <= le; s++)
+        if (!strncmp(s, ".sort_by", 8) && !jsIdent(s[8])) { sb = s; break; }
+    if (!sb) return false;
+    const char *bo = sb + 8;
+    while (bo < le && *bo == ' ') bo++;
+    char p1[24], p2[24];
+    const char *b0, *b1, *after;
+    if (!rbBlock(bo, le, p1, p2, sizeof(p1), &b0, &b1, &after)) return false;
+    /* `counts.sort_by { |w, c| -c }` gives pairs, which the map hint tells as
+     * records of its own (`ruby_sort_by_fail`) */
+    if (p2[0]) return false;
+    char name[48] = "";
+    const char *r0 = ls;
+    if (!rbAssigned(ls, sb, name, sizeof(name), &r0)) {
+        while (r0 < sb && (*r0 == ' ' || *r0 == '\t')) r0++;
+        name[0] = '\0';
+    }
+    char coll[160], mapName[48] = "", keyT[40], valT[40];
+    if (!aetherRbExprText(src, r0, sb, coll, sizeof(coll))) return false;
+    bool isMap = rbKeysOf(coll, mapName, sizeof(mapName));
+    if (isMap && strncmp(coll, "keys(", 5) != 0) return false;
+    char itemT[40];
+    if (isMap) {
+        rbMapTypes(src, mapName, keyT, sizeof(keyT), valT, sizeof(valT));
+        snprintf(itemT, sizeof(itemT), "%s", keyT);
+    } else {
+        rbListType(src, coll, itemT, sizeof(itemT));
+    }
+    /* the keys, `[-revenue[i], i]` or one */
+    const char *k0 = b0, *k1 = b1;
+    if (*k0 == '[') {
+        if (jsClose(k0, k1 + 1) != k1 - 1) return false;
+        k0++;
+        k1--;
+    }
+    JsSortKey keys[4];
+    int nk = 0;
+    bool anyMap = false;
+    while (k0 < k1 && nk < 4) {
+        const char *comma = jsTop(k0, k1, ",");
+        const char *e0 = k0, *e1 = comma ? comma : k1;
+        jsTrim(&e0, &e1);
+        bool desc = false;
+        if (e0 < e1 && *e0 == '-') {
+            desc = true;
+            e0++;
+            while (e0 < e1 && *e0 == ' ') e0++;
+        }
+        JsSortKey *k = &keys[nk];
+        k->desc = desc;
+        k->fill[0] = '\0';
+        if (jsSpanEq(e0, e1, p1)) {
+            snprintf(k->field, sizeof(k->field), "item");
+            snprintf(k->type, sizeof(k->type), "%s", itemT);
+        } else {
+            /* `revenue[i]` */
+            const char *m1 = e0;
+            while (m1 < e1 && jsIdent(*m1)) m1++;
+            char want[40];
+            snprintf(want, sizeof(want), "[%s]", p1);
+            if (m1 == e0 || m1 - e0 > 40 || !jsSpanEq(m1, e1, want)) return false;
+            snprintf(k->field, sizeof(k->field), "%.*s", (int)(m1 - e0), e0);
+            char kt[40];
+            rbMapTypes(src, k->field, kt, sizeof(kt), k->type, sizeof(k->type));
+            snprintf(k->fill, sizeof(k->fill), "%.*s", (int)(e1 - e0), e0);
+        }
+        anyMap |= k->fill[0] != '\0';
+        nk++;
+        k0 = comma ? comma + 1 : k1;
+    }
+    if (!nk || !anyMap || k0 < k1) return false;
+    /* what follows: `.reverse`, then `.each do |i|` or nothing */
+    const char *a = after;
+    while (a < le && *a == ' ') a++;
+    if (!strncmp(a, ".reverse", 8) && !jsIdent(a[8])) {
+        for (int i = 0; i < nk; i++) keys[i].desc = !keys[i].desc;
+        a += 8;
+    }
+    bool loop = false;
+    if (!strncmp(a, ".each", 5) && !jsIdent(a[5])) {
+        const char *x = a + 5;
+        while (x < le && *x == ' ') x++;
+        if (!strncmp(x, "do", 2)) x += 2;
+        else if (*x == '{') x++;
+        else return false;
+        while (x < le && *x == ' ') x++;
+        if (*x != '|') return false;
+        const char *y = ++x;
+        while (y < le && jsIdent(*y)) y++;
+        if (y == x || *y != '|' || (size_t)(y - x) >= sizeof(name)) return false;
+        snprintf(name, sizeof(name), "%.*s", (int)(y - x), x);
+        loop = true;
+    } else {
+        while (a < le && (*a == ' ' || *a == ';' || *a == '\r')) a++;
+        if (a < le || !name[0]) return false;
+    }
+    const char *major = NULL;
+    for (int i = 0; i < nk && !major; i++)
+        if (keys[i].fill[0]) major = keys[i].field;
+    char rec[64];
+    snprintf(rec, sizeof(rec), "%c%sRow", toupper((unsigned char)major[0]), major + 1);
+    return jsSortEmit("Aether has no closures, so `sort_by` takes no block", rec, itemT, p1, coll, keys, nk, loop,
+                      name, out, n);
+}
+
+bool aetherRbSelectHint(const char *src, int line, char *out, size_t n) {
+    const char *ls, *le;
+    if (!jsLine(src, line, &ls, &le)) return false;
+    const char *sel = NULL;
+    bool reject = false;
+    for (const char *s = ls; s + 7 <= le && !sel; s++)
+        if ((!strncmp(s, ".select", 7) || !strncmp(s, ".reject", 7)) && !jsIdent(s[7])) {
+            sel = s;
+            reject = s[1] == 'r';
+        }
+    if (!sel) return false;
+    char name[48], p1[24], p2[24];
+    const char *r0, *b0, *b1, *after;
+    if (!rbAssigned(ls, sel, name, sizeof(name), &r0)) return false;
+    const char *bo = sel + 7;
+    while (bo < le && *bo == ' ') bo++;
+    if (!rbBlock(bo, le, p1, p2, sizeof(p1), &b0, &b1, &after)) return false;
+    char recv[96];
+    if (!aetherRbExprText(src, r0, sel, recv, sizeof(recv))) return false;
+    const char *re = recv;
+    while (jsIdent(*re)) re++;
+    if (*re || re == recv) return false; /* a plain name */
+    /* the test, its parameters written the Aether way */
+    char body[300], cond[300], tmp[300];
+    snprintf(body, sizeof(body), "%.*s", (int)(b1 - b0), b0);
+    bool isMap = p2[0] != '\0';
+    const char *kv = isMap ? (strcmp(p1, "_") == 0 ? "k" : p1) : p1;
+    if (isMap) {
+        char mk[140];
+        snprintf(mk, sizeof(mk), "%s[%s]", recv, kv);
+        jsSwapParam(body, body + strlen(body), p2, mk, tmp, sizeof(tmp));
+        snprintf(body, sizeof(body), "%s", tmp);
+    }
+    if (!aetherRbExprText(src, body, body + strlen(body), cond, sizeof(cond))) return false;
+    if (reject) {
+        snprintf(tmp, sizeof(tmp), "!(%s)", cond);
+        snprintf(cond, sizeof(cond), "%s", tmp);
+    }
+    /* what follows the block */
+    const char *a = after;
+    while (a < le && *a == ' ') a++;
+    bool wantKeys = false, sortIt = false, countIt = false;
+    if (isMap && !strncmp(a, ".keys", 5) && !jsIdent(a[5])) {
+        wantKeys = true;
+        a += 5;
+    }
+    if (!strncmp(a, ".sort", 5) && !jsIdent(a[5])) {
+        sortIt = true;
+        a += 5;
+    } else if (!strncmp(a, ".size", 5) && !jsIdent(a[5])) {
+        countIt = true;
+        a += 5;
+    } else if (!strncmp(a, ".count", 6) && !jsIdent(a[6])) {
+        countIt = true;
+        a += 6;
+    } else if (!strncmp(a, ".length", 7) && !jsIdent(a[7])) {
+        countIt = true;
+        a += 7;
+    }
+    while (a < le && (*a == ' ' || *a == ';' || *a == '\r')) a++;
+    if (a != le) return false;
+    const char *verb = reject ? "reject" : "select";
+    char keyT[40], valT[40], elT[40], seq[140];
+    int w;
+    if (isMap) {
+        rbMapTypes(src, recv, keyT, sizeof(keyT), valT, sizeof(valT));
+        snprintf(seq, sizeof(seq), sortIt ? "sorted(keys(%s))" : "keys(%s)", recv);
+        if (countIt)
+            w = snprintf(out, n, "Aether has no closures, so `%s` takes no block: count in a loop, `let %s: Int = 0; "
+                         "loop %s in keys(%s) { if %s { %s += 1; } }`", verb, name, kv, recv, cond, name);
+        else if (wantKeys)
+            w = snprintf(out, n, "Aether has no closures, so `%s` takes no block: build the list in a loop, `let %s: "
+                         "%s[] = []; loop %s in %s { if %s { %s = %s + [%s]; } }`", verb, name, keyT, kv, seq, cond,
+                         name, name, kv);
+        else if (!sortIt)
+            w = snprintf(out, n, "Aether has no closures, so `%s` takes no block: build the map in a loop, `let %s: "
+                         "Map[%s, %s] = {}; loop %s in keys(%s) { if %s { %s[%s] = %s[%s]; } }`", verb, name, keyT,
+                         valT, kv, recv, cond, name, kv, recv, kv);
+        else
+            return false;
+    } else {
+        rbListType(src, recv, elT, sizeof(elT));
+        snprintf(seq, sizeof(seq), sortIt ? "sorted(%s)" : "%s", recv);
+        if (countIt)
+            w = snprintf(out, n, "Aether has no closures, so `%s` takes no block: count in a loop, `let %s: Int = 0; "
+                         "loop %s in %s { if %s { %s += 1; } }`", verb, name, kv, recv, cond, name);
+        else
+            w = snprintf(out, n, "Aether has no closures, so `%s` takes no block: build the list in a loop, `let %s: "
+                         "%s[] = []; loop %s in %s { if %s { %s = %s + [%s]; } }`", verb, name, elT, kv, seq, cond,
+                         name, name, kv);
+    }
+    return w > 0 && (size_t)w < n;
+}
+
+bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
+    if (!src || !at) return false;
+    const char *ls = at, *le = at;
+    while (ls > src && ls[-1] != '\n') ls--;
+    while (*le && *le != '\n') le++;
+    const char *h = ls;
+    while (h < le && (*h == ' ' || *h == '\t')) h++;
+    if (h < le && *h == '}') {
+        h++;
+        while (h < le && *h == ' ') h++;
+    }
+    /* the statement around the test */
+    enum { K_NEXT, K_BREAK, K_RETURN, K_IF, K_ELSIF, K_UNLESS } kind;
+    const char *c0;
+    char retVal[80] = "";
+    if (!strncmp(h, "next if ", 8)) { kind = K_NEXT; c0 = h + 8; }
+    else if (!strncmp(h, "break if ", 9)) { kind = K_BREAK; c0 = h + 9; }
+    else if (!strncmp(h, "if ", 3)) { kind = K_IF; c0 = h + 3; }
+    else if (!strncmp(h, "elsif ", 6)) { kind = K_ELSIF; c0 = h + 6; }
+    else if (!strncmp(h, "unless ", 7)) { kind = K_UNLESS; c0 = h + 7; }
+    else if (!strncmp(h, "return ", 7)) {
+        const char *ri = jsTop(h + 7, le, " if ");
+        if (!ri) {
+            if (strncmp(h + 7, "if ", 3)) return false;
+            ri = h + 6;
+        } else {
+            const char *v0 = h + 7, *v1 = ri;
+            jsTrim(&v0, &v1);
+            if (v1 > v0 && !aetherRbExprText(src, v0, v1, retVal, sizeof(retVal))) return false;
+        }
+        kind = K_RETURN;
+        c0 = ri + 4;
+    } else {
+        return false;
+    }
+    const char *c1 = le;
+    const char *hash = jsTop(c0, c1, "#");
+    if (hash) c1 = hash;
+    /* `if ps.nil? { continue; }`: the test ends at its block */
+    bool oneLine = false;
+    {
+        int d = 0;
+        char q = 0;
+        for (const char *c = c0; c < c1; c++) {
+            if (q) {
+                if (*c == '\\') c++;
+                else if (*c == q) q = 0;
+                continue;
+            }
+            if (*c == '"' || *c == '\'') q = *c;
+            else if (*c == '(' || *c == '[') d++;
+            else if (*c == ')' || *c == ']') d--;
+            else if (*c == '{' && d == 0) {
+                oneLine = jsClose(c, c1) != NULL;
+                c1 = c;
+                break;
+            }
+        }
+    }
+    jsTrim(&c0, &c1);
+    while (c1 > c0 && (c1[-1] == ';' || c1[-1] == '{' || c1[-1] == ' ' || c1[-1] == '\r')) c1--;
+    if (c1 - c0 > 5 && !strncmp(c1 - 5, " then", 5)) c1 -= 5;
+    if (c1 <= c0) return false;
+    if (jsTop(c0, c1, "&&") || jsTop(c0, c1, " and ") || jsTop(c0, c1, " or ")) return false;
+    char kept[400] = "", dropped[200] = "", oks[300] = "", preds[80] = "", parses[300] = "";
+    int nKept = 0, nDropped = 0, nOk = 0;
+    for (const char *t0 = c0; t0 < c1;) {
+        const char *orr = jsTop(t0, c1, "||");
+        const char *u0 = t0, *u1 = orr ? orr : c1;
+        jsTrim(&u0, &u1);
+        if (u1 <= u0) return false;
+        /* the predicates named, in order */
+        for (const char *q = u0; q < u1; q++) {
+            if (*q != '?' || q == u0 || !jsIdent(q[-1])) continue;
+            const char *w0 = q;
+            while (w0 > u0 && jsIdent(w0[-1])) w0--;
+            if (w0 == u0 || w0[-1] != '.') continue;
+            char pn[32];
+            snprintf(pn, sizeof(pn), "`%.*s?`", (int)(q - w0), w0);
+            if (!strstr(preds, pn) && strlen(preds) + strlen(pn) + 8 < sizeof(preds)) {
+                if (preds[0]) strcat(preds, ",");
+                strcat(preds, pn);
+            }
+        }
+        const char *id1 = u0;
+        while (id1 < u1 && jsIdent(*id1)) id1++;
+        if (id1 > u0 && u1 - id1 == 5 && !strncmp(id1, ".nil?", 5)) {
+            char pat[64];
+            snprintf(pat, sizeof(pat), "let (%.*s, ", (int)(id1 - u0), u0);
+            const char *d = strstr(src, pat);
+            /* `q = Integer(qs)` still Ruby's: told with the `let (...)` it
+             * becomes (round 1214's line 15) */
+            const char *call = NULL;
+            bool isInt = false;
+            for (int f = 0; f < 2 && !call && !d; f++) {
+                snprintf(pat, sizeof(pat), "%.*s = %s(", (int)(id1 - u0), u0, f ? "Float" : "Integer");
+                for (const char *r = strstr(src, pat); r; r = strstr(r + 1, pat))
+                    if (r == src || !jsIdent(r[-1])) {
+                        call = r;
+                        isInt = f == 0;
+                        break;
+                    }
+            }
+            if (call) {
+                const char *a0 = strchr(call, '(') + 1, *a1 = a0;
+                int dd = 0;
+                while (*a1 && *a1 != '\n' && !(dd == 0 && (*a1 == ',' || *a1 == ')'))) {
+                    if (*a1 == '(') dd++;
+                    else if (*a1 == ')') dd--;
+                    a1++;
+                }
+                if ((*a1 != ',' && *a1 != ')') || a1 == a0 || a1 - a0 > 60) return false;
+                const char *s1 = call;
+                while (*s1 && *s1 != '\n') s1++;
+                while (s1 > call && (s1[-1] == ' ' || s1[-1] == '\t' || s1[-1] == '\r' || s1[-1] == ';')) s1--;
+                if (s1 - call > 80) return false;
+                int ln = 1;
+                for (const char *c = src; c < call; c++) ln += *c == '\n';
+                int il = (int)(id1 - u0);
+                char term[60], note[120], pn[240];
+                snprintf(term, sizeof(term), "!%.*sOk", il, u0);
+                if (strlen(kept) + strlen(term) + 5 >= sizeof(kept)) return false;
+                if (nKept++) strcat(kept, " || ");
+                strcat(kept, term);
+                snprintf(note, sizeof(note), "%s`%.*s.nil?` is `!%.*sOk`", nOk ? " and " : "", il, u0, il, u0);
+                snprintf(pn, sizeof(pn), "%sline %d's `%.*s` is `let (%.*s, %.*sOk) = %s(%.*s);`",
+                         parses[0] ? ", and " : "", ln, (int)(s1 - call), call, il, u0, il, u0,
+                         isInt ? "try_parse_int" : "try_parse_real", (int)(a1 - a0), a0);
+                if (strlen(oks) + strlen(note) + 1 >= sizeof(oks) || strlen(parses) + strlen(pn) + 1 >= sizeof(parses))
+                    return false;
+                strcat(oks, note);
+                strcat(parses, pn);
+                nOk++;
+            } else if (d) {
+                snprintf(pat, sizeof(pat), "let (%.*s, ", (int)(id1 - u0), u0);
+                const char *o0 = d + strlen(pat), *o1 = o0;
+                while (jsIdent(*o1)) o1++;
+                if (*o1 != ')' || o1 == o0) return false;
+                char term[60];
+                snprintf(term, sizeof(term), "!%.*s", (int)(o1 - o0), o0);
+                if (strlen(kept) + strlen(term) + 5 >= sizeof(kept)) return false;
+                if (nKept++) strcat(kept, " || ");
+                strcat(kept, term);
+                char note[120];
+                snprintf(note, sizeof(note), "%s`%.*s.nil?` is `!%.*s`", nOk ? " and " : "", (int)(id1 - u0), u0,
+                         (int)(o1 - o0), o0);
+                if (strlen(oks) + strlen(note) + 1 >= sizeof(oks)) return false;
+                strcat(oks, note);
+                nOk++;
+            } else {
+                char note[60];
+                snprintf(note, sizeof(note), "%s`%.*s`", nDropped ? " and " : "", (int)(u1 - u0), u0);
+                if (strlen(dropped) + strlen(note) + 1 >= sizeof(dropped)) return false;
+                strcat(dropped, note);
+                nDropped++;
+            }
+        } else {
+            char term[200];
+            if (!aetherRbExprText(src, u0, u1, term, sizeof(term))) return false;
+            if (strlen(kept) + strlen(term) + 5 >= sizeof(kept)) return false;
+            if (nKept++) strcat(kept, " || ");
+            strcat(kept, term);
+        }
+        t0 = orr ? orr + 2 : c1;
+    }
+    if (!preds[0]) return false;
+    /* "`nil?` and `empty?`" */
+    char predList[100] = "";
+    {
+        int np = 1;
+        for (const char *q = preds; *q; q++) np += *q == ',';
+        int i = 0;
+        for (const char *q = preds; *q;) {
+            const char *e = strchr(q, ',');
+            size_t l = e ? (size_t)(e - q) : strlen(q);
+            const char *sep = i == 0 ? "" : (i == np - 1 ? " and " : ", ");
+            size_t pl = strlen(predList);
+            snprintf(predList + pl, sizeof(predList) - pl, "%s%.*s", sep, (int)l, q);
+            i++;
+            q = e ? e + 1 : q + l;
+        }
     }
     int w;
-    if (loop)
-        w = snprintf(out, n,
-                     "Aether has no closures, so `sort` takes no compare function: sort records on their fields, the "
-                     "minor key first, as the sort is stable. Declare `type %s { %s }` before `fn main`, then `let "
-                     "rows: %s[] = []; loop %s in %s { rows = rows + [new %s { %s }]; } loop r in %s { let %s: %s = "
-                     "r.item;`",
-                     rec, fields, rec, pa, coll, rec, fill, sorted, name, item);
-    else
-        w = snprintf(out, n,
-                     "Aether has no closures, so `sort` takes no compare function: sort records on their fields, the "
-                     "minor key first, as the sort is stable. Declare `type %s { %s }` before `fn main`, then `let "
-                     "rows: %s[] = []; loop %s in %s { rows = rows + [new %s { %s }]; } let %s: %s[] = []; loop r in "
-                     "%s { %s = %s + [r.item]; }`",
-                     rec, fields, rec, pa, coll, rec, fill, name, item, sorted, name, name);
+    if (!nKept) {
+        bool guards = (kind == K_IF || kind == K_UNLESS || kind == K_ELSIF) && !oneLine;
+        w = snprintf(out, n, "Ruby's %s %s not Aether's, and Aether has no `nil`: a value is always there, so %s is "
+                     "never true and %s.", predList, strchr(predList, ' ') ? "are" : "is", dropped,
+                     guards ? "what it guards never runs" : "the line can go");
+        return w > 0 && (size_t)w < n;
+    }
+    char stmt[500];
+    switch (kind) {
+    case K_NEXT: snprintf(stmt, sizeof(stmt), "if %s { continue; }", kept); break;
+    case K_BREAK: snprintf(stmt, sizeof(stmt), "if %s { break; }", kept); break;
+    case K_RETURN: snprintf(stmt, sizeof(stmt), "if %s { return%s%s; }", kept, retVal[0] ? " " : "", retVal); break;
+    case K_IF: snprintf(stmt, sizeof(stmt), "if %s {", kept); break;
+    case K_ELSIF: snprintf(stmt, sizeof(stmt), "} else if %s {", kept); break;
+    case K_UNLESS: snprintf(stmt, sizeof(stmt), nKept == 1 && !strchr(kept, ' ') ? "if !%s {" : "if !(%s) {", kept);
+        break;
+    }
+    char notes[800] = "", tail[320] = "";
+    if (parses[0]) snprintf(tail, sizeof(tail), ", and %s", parses);
+    if (nDropped && nOk)
+        snprintf(notes, sizeof(notes), ": a value is never `nil`, so %s drop%s out, and %s%s", dropped,
+                 nDropped > 1 ? "" : "s", oks, tail);
+    else if (nDropped)
+        snprintf(notes, sizeof(notes), ": a value is never `nil`, so %s drop%s out", dropped, nDropped > 1 ? "" : "s");
+    else if (nOk)
+        snprintf(notes, sizeof(notes), ": %s, %s Bool of its `let (...)`%s", oks, nOk > 1 ? "each the" : "the", tail);
+    w = snprintf(out, n, "Ruby's %s %s not Aether's%s; write `%s`.", predList, strchr(predList, ' ') ? "are" : "is",
+                 notes, stmt);
     return w > 0 && (size_t)w < n;
 }
 
