@@ -1969,6 +1969,43 @@ static AST *buildTupleReturnFromItems(AetherParser *p, AST **items, size_t idx, 
 static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint, size_t size) {
     if (p->current.type == REA_TOKEN_SEMICOLON &&
         bindingTableGet(p->bindings, name, strlen(name))) {
+        /* `let (name, subject, s) = parts;` on a `Text[]`, Python's unpacking
+         * of a split: "read its parts as `parts.0`" fit a tuple only (a model
+         * tester's Python series, round 1231's program walked ahead). */
+        const char *ty = bindingTableGet(p->bindings, name, strlen(name));
+        size_t tl = ty ? strlen(ty) : 0;
+        if (tl > 2 && tl < 40 && strcmp(ty + tl - 2, "[]") == 0 && strchr(ty, '[') == ty + tl - 2) {
+            char reads[400] = "";
+            const char *ls = p->lexer.source;
+            for (int l = 1; ls && *ls && l < p->current.line; ls++)
+                if (*ls == '\n') l++;
+            const char *lp = ls ? strstr(ls, "let (") : NULL;
+            const char *le = ls ? strchr(ls, '\n') : NULL;
+            if (lp && (!le || lp < le)) {
+                const char *s = lp + 5;
+                int idx = 0;
+                size_t k = 0;
+                while (*s && *s != ')' && *s != '\n' && idx < 6) {
+                    while (*s == ' ' || *s == ',') s++;
+                    const char *ne = s;
+                    while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+                    if (ne == s) break;
+                    int w = snprintf(reads + k, sizeof(reads) - k, "%slet %.*s: %.*s = %s[%d];", idx ? " " : "",
+                                     (int)(ne - s), s, (int)(tl - 2), ty, name, idx);
+                    if (w < 0 || (size_t)w >= sizeof(reads) - k) { reads[0] = '\0'; break; }
+                    k += (size_t)w;
+                    idx++;
+                    s = ne;
+                }
+                if (idx < 2) reads[0] = '\0';
+            }
+            if (reads[0])
+                snprintf(hint, size, "`%s` is a list, `%s`, not a tuple: read it by position, `%s`.", name, ty, reads);
+            else
+                snprintf(hint, size, "`%s` is a list, `%s`, not a tuple: read it by position, one `let` each, "
+                                     "`%s[0]`, `%s[1]` and so on.", name, ty, name, name);
+            return;
+        }
         snprintf(hint, size, "`%s` is a variable, not a call: if it holds a tuple, read its parts as "
                              "`%s.0` and `%s.1`.", name, name, name);
         return;

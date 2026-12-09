@@ -1,0 +1,2 @@
+`parts` is a list, not a tuple: read it by position, `let name: Text = parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];`.
+!to take a tuple apart

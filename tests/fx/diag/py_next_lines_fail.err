@@ -1,0 +1,1 @@
+in Aether the line is `totals[name] = get(totals, name, 0) + score;`. Lines 29, 30 and 31 are Python too: in Aether they are `counts[name] = get(counts, name, 0) + 1;`, `scores[name] = get(scores, name, []) + [score];` and `by_subject[subject] = get(by_subject, subject, []) + [score];`.

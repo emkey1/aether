@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-11
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the start of the Python series (rounds 1231 to 1236) and a walk ahead of its
+program.
+
+- **A `split` list is not a tuple** (`py_list_unpack_fail`, `py_tuple_list_fail`). `name, subject, s = parts` was told
+  "to take a tuple apart, write `let (name, subject, s) = ...;`", and that form drew TUP-001, whose hint was about
+  tuple-return functions (rounds 1235 and 1236). When the value is a list (declared `Text[]`, or set from `split(...)`),
+  both stops now read it by position: "`parts` is a list, not a tuple: read it by position, `let name: Text =
+  parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];`."
+- **The other names set with no `let`, typed** (`bare_others_pytyped_fail`). The note of 2026-12-09-9 named four lines
+  and gave a `{}` as `let totals: Type = ...;`: in round 1234 the model wrote `let totals = {}` and spent a run, and the
+  fifth name, `skipped = 0`, was left out. The note now names up to six, and in a Python program gives each the type
+  its uses show: `let scores: Map[Text, Int[]] = {};`, `let parts: Text[] = split(line, ",");`.
+- **More of a Python program told in Aether** (`py_not_text_fail`, `py_untyped_let_block_fail`, `py_next_lines_fail`,
+  `py_setdefault_fail`, `py_dict_comp_fail`, `py_sorted_lambda_fail`, `py_inline_head_fstring_fail`,
+  `py_map_of_lists_fail`, `py_none_assigned_fstring_fail`). `if not name:` on a text or a list is `length(name) == 0`;
+  a name from `let skipped = 0` or `name, subject, s = parts` keeps its type, so its block is told whole; after a
+  one-line answer, the next Python lines of the block are told with it ("Lines 29, 30 and 31 are Python too: ...");
+  `m.setdefault(k, []).append(v)` is `m[k] = get(m, k, []) + [v];`; a dict or list comprehension is an empty map or
+  list filled by a loop; `for n in sorted(avg, key=lambda n: (-avg[n], n)):` is the records sort (as Ruby's `sort_by`
+  is told) with the line its `}` goes after; a `Map[Text, Int[]]` value is an `Int[]`, so `sum(by_subject[subj])`
+  is told; and a line already mended as `loop r in ... { let n: Text = r.item;` or `best = subj;` no longer hides the
+  lines after it.
+
 ## 2026-12-09-10
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

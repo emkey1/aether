@@ -1,0 +1,2 @@
+in Aether the line is `let avg: Map[Text, Real] = {}; loop n in keys(totals) { avg[n] = totals[n] / counts[n]; }`.
+!a map literal is

@@ -16038,10 +16038,10 @@ static bool aetherSourceDeclaresName(const char *src, const char *name, size_t n
 static void aetherBareOthersNote(const char *src, const char *ident, char *note, size_t cap) {
     note[0] = '\0';
     if (!src || !ident) return;
-    int lines[4], n = 0;
-    char decl[4][200];
+    int lines[6], n = 0;
+    char decl[6][200];
     int ln = 1;
-    for (const char *l = src; *l && n < 4; ln++, l = *l ? (strchr(l, '\n') ? strchr(l, '\n') + 1 : l + strlen(l)) : l) {
+    for (const char *l = src; *l && n < 6; ln++, l = *l ? (strchr(l, '\n') ? strchr(l, '\n') + 1 : l + strlen(l)) : l) {
         const char *le = strchr(l, '\n');
         if (!le) le = l + strlen(l);
         const char *c = l;
@@ -16062,6 +16062,21 @@ static void aetherBareOthersNote(const char *src, const char *ident, char *note,
         for (int k = 0; skip[k]; k++) drop = drop || strcmp(name, skip[k]) == 0;
         for (int k = 0; k < n; k++) drop = drop || (strncmp(decl[k] + 4, name, nl) == 0 && decl[k][4 + nl] == ':');
         if (drop || aetherSourceDeclaresName(src, name, nl)) continue;
+        /* a Python program's line in Aether's words, its type and all:
+         * `totals = {}` is `let totals: Map[Text, Int] = {};` (round 1231's
+         * program walked ahead) */
+        {
+            static const char kPy1[] = "this is Python: in Aether the line is `";
+            const char *py = aetherPyAssignHint(ln);
+            const char *d0 = py && !strncmp(py, kPy1, sizeof(kPy1) - 1) ? py + sizeof(kPy1) - 1 : NULL;
+            const char *d1 = d0 ? strstr(d0, "`.") : NULL;
+            if (d1 && d1 - d0 < 190 && !strncmp(d0, "let ", 4) && !strncmp(d0 + 4, name, nl) && d0[4 + nl] == ':' &&
+                d1[-1] == ';') {
+                snprintf(decl[n], sizeof(decl[n]), "%.*s", (int)(d1 - d0), d0);
+                lines[n++] = ln;
+                continue;
+            }
+        }
         const char *v = e + 1, *ve = le;
         while (v < ve && *v == ' ') v++;
         for (const char *q = v; q + 1 < ve; q++) {
@@ -17186,7 +17201,60 @@ bool aetherSplitPartsHint(const char *rhs, const char *names, char *hint, size_t
             isSplit = true;
             if (!sp) sp = c;
         }
-    if (!isSplit) return false;
+    if (!isSplit) {
+        /* Python's `name, subject, s = parts` on a list the program declared,
+         * `let parts: Text[] = split(line, ",");`: told the tuple form, which
+         * fails in turn with TUP-001 (a model tester's Python series, round
+         * 1231's program walked ahead). A list is read by position. */
+        const char *src = aetherGetLastSource();
+        const char *v1 = rhs;
+        while (v1 < e && (isalnum((unsigned char)*v1) || *v1 == '_')) v1++;
+        size_t vl = (size_t)(v1 - rhs);
+        if (!src || v1 != e || vl == 0 || vl >= 48 || isdigit((unsigned char)*rhs)) return false;
+        char decl[64], elem[48] = "";
+        snprintf(decl, sizeof(decl), "%.*s:", (int)vl, rhs);
+        for (const char *s = strstr(src, decl); s && !elem[0]; s = strstr(s + 1, decl)) {
+            if (s > src && (isalnum((unsigned char)s[-1]) || s[-1] == '_')) continue;
+            const char *ty = s + vl + 1;
+            while (*ty == ' ') ty++;
+            const char *te = ty;
+            while (isalnum((unsigned char)*te) || *te == '_') te++;
+            if (te > ty && te - ty < 40 && te[0] == '[' && te[1] == ']' && te[2] != '[')
+                snprintf(elem, sizeof(elem), "%.*s", (int)(te - ty), ty);
+        }
+        /* `let parts = split(line, ",");` or Python's `parts = line.split(",")`: a Text[] */
+        snprintf(decl, sizeof(decl), "%.*s =", (int)vl, rhs);
+        for (const char *s = strstr(src, decl); s && !elem[0]; s = strstr(s + 1, decl)) {
+            if (s > src && (isalnum((unsigned char)s[-1]) || s[-1] == '_')) continue;
+            const char *le = strchr(s, '\n');
+            if (!le) le = s + strlen(s);
+            for (const char *q = s + vl + 2; q + 6 <= le; q++)
+                if (!strncmp(q, "split(", 6) && !(isalnum((unsigned char)q[-1]) || q[-1] == '_')) {
+                    snprintf(elem, sizeof(elem), "Text");
+                    break;
+                }
+        }
+        if (!elem[0]) return false;
+        char reads[480];
+        size_t k = 0;
+        int idx = 0;
+        reads[0] = '\0';
+        for (const char *s = names; *s && idx < 6;) {
+            while (*s == ' ' || *s == ',') s++;
+            const char *ne = s;
+            while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+            if (ne == s) break;
+            int w = snprintf(reads + k, sizeof(reads) - k, "%slet %.*s: %s = %.*s[%d];", idx ? " " : "",
+                             (int)(ne - s), s, elem, (int)vl, rhs, idx);
+            if (w < 0 || (size_t)w >= sizeof(reads) - k) return false;
+            k += (size_t)w;
+            idx++;
+            s = ne;
+        }
+        if (idx < 2) return false;
+        snprintf(hint, n, "`%.*s` is a list, not a tuple: read it by position, `%s`.", (int)vl, rhs, reads);
+        return true;
+    }
     /* Ruby's `item, rest = line.split(":", 2)`: `split` takes no limit, and
      * the hint kept the `2` and read `parts[1]` before the next line's
      * `rest.nil?`, Ruby's test for a line with no `:` (a model tester's Ruby

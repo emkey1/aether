@@ -1,0 +1,1 @@
+in Aether lines 39 to 43 are `loop subj in sorted(keys(by_subject)) { let a: Real = sum(by_subject[subj]) / length(by_subject[subj]); if a > best_avg { best_avg = a; best = subj; } }`.

@@ -1,0 +1,50 @@
+fn main() -> Void {
+        let grades: Text[] = ["ana,math,91", "bob,art,88", "ana,art,76", "cy,sci,91", "bob,math,88", "dee,hist,55", "cy,math,x", "ana,sci,100", "bob", "dee,hist,101", "cy,sci,70", ",art,62", "dee,math,45", "cy,art,88", "bo,math,95", "bo,sci,92", "", "eve,pad,90"];
+              
+              
+              
+        let totals: Map[Text, Int] = {};
+        let counts: Map[Text, Int] = {};
+        let scores: Map[Text, Int[]] = {};
+        let by_subject: Map[Text, Int[]] = {};
+        let skipped: Int = 0;
+        loop line in grades {
+                let parts: Text[] = split(line, ",");
+                if length(parts) != 3 { skipped = skipped + 1; continue; }
+            
+            
+                let name: Text = parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];
+                if length(name) == 0 { skipped = skipped + 1; continue; }
+            
+            
+                let (score, scoreOk) = try_parse_int(s); if !scoreOk { skipped = skipped + 1; continue; }
+            
+        
+            
+            
+                if score < 0 || score > 100 { skipped = skipped + 1; continue; }
+            
+            
+                totals[name] = get(totals, name, 0) + score;
+                counts[name] = get(counts, name, 0) + 1;
+                scores[name] = get(scores, name, []) + [score];
+                by_subject[subject] = get(by_subject, subject, []) + [score];
+    }
+    avg = {n: totals[n] / counts[n] for n in totals}
+    for n in sorted(avg, key=lambda n: (-avg[n], n)):
+        print(f"{n}: {avg[n]:.1f} ({counts[n]})")
+    best = None
+    best_avg = -1.0
+    for subj in sorted(by_subject):
+        a = sum(by_subject[subj]) / len(by_subject[subj])
+        if a > best_avg:
+            best_avg = a
+            best = subj
+    print(f"best subject: {best} {best_avg:.1f}")
+    honors = sorted(n for n in scores if all(x >= 90 for x in scores[n]))
+    print("honors:", " ".join(honors) if honors else "none")
+    print("skipped:", skipped)
+}
+
+if __name__ == "__main__":
+    main()

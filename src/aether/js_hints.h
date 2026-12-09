@@ -24,6 +24,7 @@ bool aetherRbExprText(const char *src, const char *a, const char *b, char *out, 
 /* Line `line`'s `xs.sort_by { |i| [-totals[i], i] }`, assigned or followed by
  * `.each do |i|`, as records sorted on their fields; false otherwise. */
 bool aetherRbSortByHint(const char *src, int line, char *out, size_t n);
+bool aetherPySortedLambdaHint(const char *src, int line, char *out, size_t n);
 /* Line `line`'s `name = m.select { |k, v| v == 1 }.keys.sort` (or `reject`,
  * on a map or a list) as a loop that builds `name`; false otherwise. */
 bool aetherRbSelectHint(const char *src, int line, char *out, size_t n);

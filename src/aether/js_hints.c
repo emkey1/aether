@@ -987,6 +987,77 @@ bool aetherRbSortByHint(const char *src, int line, char *out, size_t n) {
                       name, out, n);
 }
 
+/* Python's `for n in sorted(avg, key=lambda n: (-avg[n], n)):` (a model
+ * tester's Python series, round 1231's program walked ahead: the line had no
+ * hint at all, only "expected ')' to close argument list"). The records sort,
+ * as Ruby's `sort_by` is told. Keys: `m[p]`, `-m[p]`, `(m[p], p)`, `(-m[p],
+ * p)`, with `reverse=True` or not. */
+bool aetherPySortedLambdaHint(const char *src, int line, char *out, size_t n) {
+    const char *ls, *le;
+    if (!jsLine(src, line, &ls, &le)) return false;
+    while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+    while (le > ls && (le[-1] == ' ' || le[-1] == '\r' || le[-1] == '\t')) le--;
+    if (le - ls < 20 || strncmp(ls, "for ", 4) != 0 || le[-1] != ':') return false;
+    const char *c = ls + 4;
+    char name[40], m[48], pa[24];
+    const char *x = c;
+    while (jsIdent(*x)) x++;
+    if (x == c || (size_t)(x - c) >= sizeof(name)) return false;
+    snprintf(name, sizeof(name), "%.*s", (int)(x - c), c);
+    if (strncmp(x, " in sorted(", 11) != 0) return false;
+    c = x + 11;
+    x = c;
+    while (jsIdent(*x)) x++;
+    if (x == c || (size_t)(x - c) >= sizeof(m)) return false;
+    snprintf(m, sizeof(m), "%.*s", (int)(x - c), c);
+    if (strncmp(x, ", key=lambda ", 13) != 0) return false;
+    c = x + 13;
+    x = c;
+    while (jsIdent(*x)) x++;
+    if (x == c || (size_t)(x - c) >= sizeof(pa) || *x != ':') return false;
+    snprintf(pa, sizeof(pa), "%.*s", (int)(x - c), c);
+    c = x + 1;
+    while (*c == ' ') c++;
+    bool tuple = false, neg = false, ties = false, rev = false;
+    if (*c == '(') { tuple = true; c++; }
+    if (*c == '-') { neg = true; c++; }
+    char want[120];
+    snprintf(want, sizeof(want), "%s[%s]", m, pa);
+    if (strncmp(c, want, strlen(want)) != 0) return false;
+    c += strlen(want);
+    if (tuple) {
+        snprintf(want, sizeof(want), ", %s)", pa);
+        if (strncmp(c, want, strlen(want)) != 0) return false;
+        c += strlen(want);
+        ties = true;
+    }
+    if (!strncmp(c, ", reverse=True", 14)) { rev = true; c += 14; }
+    if (strncmp(c, "):", 2) != 0 || c + 2 != le) return false;
+    JsSortKey keys[2];
+    memset(keys, 0, sizeof(keys));
+    int nk = 0;
+    snprintf(keys[nk].field, sizeof(keys[nk].field), "%s", strcmp(m, "item") ? m : "value");
+    {
+        /* the map's value type as the program declares it; none, no hint */
+        char pat[96];
+        snprintf(pat, sizeof(pat), "%s: Map[Text, ", m);
+        if (!strstr(src, pat)) return false;
+    }
+    jsMapValueType(src, m, keys[nk].type, sizeof(keys[nk].type));
+    snprintf(keys[nk].fill, sizeof(keys[nk].fill), "%s[%s]", m, pa);
+    keys[nk++].desc = neg != rev;
+    if (ties) {
+        snprintf(keys[nk].field, sizeof(keys[nk].field), "item");
+        snprintf(keys[nk].type, sizeof(keys[nk].type), "Text");
+        keys[nk++].desc = rev;
+    }
+    char rec[64], coll[80];
+    snprintf(rec, sizeof(rec), "%c%sRow", toupper((unsigned char)keys[0].field[0]), keys[0].field + 1);
+    snprintf(coll, sizeof(coll), "keys(%s)", m);
+    return jsSortEmit("this is Python: Aether has no closures, so `sorted` takes no `key=lambda`", rec, "Text", pa,
+                      coll, keys, nk, true, name, out, n);
+}
+
 bool aetherRbSelectHint(const char *src, int line, char *out, size_t n) {
     const char *ls, *le;
     if (!jsLine(src, line, &ls, &le)) return false;
