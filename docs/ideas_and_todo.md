@@ -10497,6 +10497,22 @@ On the same build. Line 35 became the hint's `}`, word for word, and the tester 
 
 On the same build. The tool ran round 1113's program with line 36 made the hint's `}`, word for word, and nothing else changed (the run record's sha256 `4f31a188449f`). **The pasted answer is the build's** for that run: SYN-001 on line 37, `end;`, with the hint "in Aether, line 37 is `}`.", with the note on the 26 other Pascal lines. The reply's program goes one step further, with line 37 made `}` by that answer, but it was not run; for it the build gives SYN-001 on line 42, `tmp := items[j];`, told `let tmp = items[j];`.
 
+## The same tester's one thousand one hundred and fifteenth round — 2026-12-09
+
+On dev `eb2cd7b` (`2026-12-09-1`), to which the tool moved after round 1114. Line 42 became the hint's `let tmp = items[j];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 43, `items[j] := items[j + 1];`, with the hint "in Aether, line 43 is `items[j] = items[j + 1];`.", with the note on the 24 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and sixteenth round — 2026-12-09
+
+On the same build. Line 43 became the hint's `items[j] = items[j + 1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 44, `items[j + 1] := tmp;`, with the hint "in Aether, line 44 is `items[j + 1] = tmp;`.", with the note on the 23 other Pascal lines.
+
+## The same tester's one thousand one hundred and seventeenth round — 2026-12-09
+
+On the same build. Line 44 became the hint's `items[j + 1] = tmp;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `end;`, with the hint "in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47 is indented back out of them.", with the note on the 22 other Pascal lines.
+
+## The same tester's one thousand one hundred and eighteenth round — 2026-12-09
+
+On the same build. Line 45 became the hint's `} } }`, word for word, which closes the two loops the tester had written ahead in round 1113 as well as the `if`, and the tester went on to lines 47 and 48, `for i := 1 to n do` and its `writeln`, which became `loop i in 1..n + 1 { fx { println(items[i].name, ": ", items[i].qty); } }`, the line the build tells for them next, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 50, `found := false;`, told `let found = false;`, with the note on the 19 other Pascal lines. The 2026-12-09-1 hint was taken on the first try.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
