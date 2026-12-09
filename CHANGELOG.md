@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-12
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Python series (rounds 1238 to 1241) and the end of the walk ahead of its
+program, which, every hint taken word for word, now runs and prints what the Python program prints.
+
+- **`sorted(...)` of a generator, with an `all(...)` or `any(...)` filter** (`py_sorted_all_fail`). `honors =
+  sorted(n for n in scores if all(x >= 90 for x in scores[n]))` had no hint at all, only "expected ')' to close
+  argument list". It is now an empty list filled by a loop in order, the filter a flag set by an inner loop: `let
+  honors: Text[] = []; loop n in sorted(keys(scores)) { let every: Bool = true; loop x in scores[n] { if x < 90 {
+  every = false; } } if every { honors = honors + [n]; } }`. A list comprehension inside `sorted([...])` is told the
+  same way.
+- **A list, text or map as an `if ... else` value's test** (`py_ternary_join_fail`). `" ".join(honors) if honors else
+  "none"` is `if length(honors) > 0 { join(honors, " ") } else { "none" }`; the line was told "write `join(xs,
+  sep)`" only.
+- **`!` on a named Text or Real** (`not_text_name_fail`). `if not name {` (round 1238) drew TYPE-001 "`!` negates a
+  Bool, but this value is Text: write `n == 0` for a number or `t == ""` for a Text"; when the value is a name, the
+  message now says the test in its words: "`!` negates a Bool, but `name` is Text: write `name == ""` to test that it
+  is empty."
+
 ## 2026-12-09-11
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

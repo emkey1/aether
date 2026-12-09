@@ -1,0 +1,1 @@
+in Aether the line is `let honors: Text[] = []; loop n in sorted(keys(scores)) { let every: Bool = true; loop x in scores[n] { if x < 90 { every = false; } } if every { honors = honors + [n]; } }`.

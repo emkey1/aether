@@ -1,0 +1,8 @@
+// `if not name {` on a Text (a model tester's Python series, round 1238): the
+// TYPE-001 names the test in the name's own words.
+fn main() -> Void {
+    let name: Text = "";
+    let other: Text = "bo";
+    if not name { fx { println("empty"); } }
+    if not other { fx { println("other empty"); } }
+}

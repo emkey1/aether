@@ -618,6 +618,26 @@ static bool freshName(const char *base, char *out, size_t n) {
 enum { PR_TERN = 10, PR_OR = 30, PR_AND = 40, PR_NOT = 50, PR_CMP = 60, PR_ADD = 70, PR_MUL = 80, PR_UN = 90,
        PR_ATOM = 100 };
 
+/* the test that fails a Python `all(p ...)`: `x >= 90` as `x < 90`, else `!(p)` */
+static void negCmp(const char *x, int xp, char *out, size_t n) {
+    static const char *ops[][2] = {{" >= ", " < "}, {" <= ", " > "}, {" == ", " != "},
+                                   {" != ", " == "}, {" > ", " <= "}, {" < ", " >= "}};
+    const char *hit = NULL;
+    int which = -1, count = 0;
+    if (xp == PR_CMP && !strchr(x, '"'))
+        for (int i = 0; i < 6; i++)
+            for (const char *c = strstr(x, ops[i][0]); c; c = strstr(c + 1, ops[i][0])) {
+                hit = c;
+                which = i;
+                count++;
+            }
+    if (count == 1)
+        snprintf(out, n, "%.*s%s%s", (int)(hit - x), x, ops[which][1], hit + strlen(ops[which][0]));
+    else
+        snprintf(out, n, "!(%s)", x);
+}
+
+
 static PSCAL_THREAD_LOCAL bool g_quiet; /* learning: types only */
 
 static bool xE(char *out, size_t n, PT *t, int *pr);
@@ -1316,7 +1336,16 @@ static bool xE(char *out, size_t n, PT *t, int *pr) {
         PT ct, wt;
         int cp, wp;
         snprintf(v, sizeof(v), "%s", out);
-        if (!xOr(c, sizeof(c), &ct, &cp) || ct.k != Y_BOOL || !eat("else")) return false;
+        if (!xOr(c, sizeof(c), &ct, &cp)) return false;
+        /* `" ".join(xs) if xs else "none"`: Python's empty test */
+        if (ct.k == Y_LIST || ct.k == Y_MAP || ct.k == Y_TEXT) {
+            char tmp[1500];
+            paren(c, sizeof(c), cp, PR_ADD);
+            snprintf(tmp, sizeof(tmp), "length(%s) > 0", c);
+            snprintf(c, sizeof(c), "%s", tmp);
+            ct = mk(Y_BOOL);
+        }
+        if (ct.k != Y_BOOL || !eat("else")) return false;
         if (!xE(w, sizeof(w), &wt, &wp)) return false;
         if (wt.k != t->k) {
             if (numeric(wt) && numeric(*t)) {
@@ -2522,18 +2551,34 @@ static bool xSimple(PBuf *o, int s) {
              * x in c if f]`: "a map literal is `{"key": value, ...}`" only (a
              * model tester's Python series, round 1231's program walked ahead).
              * An empty one filled by a loop. */
-            if ((tIs(2, "{") || tIs(2, "[")) && closeOf(2) == g_ntk - 1) {
-                bool dict = tIs(2, "{");
+            /* `honors = sorted(n for n in scores if all(x >= 90 for x in
+             * scores[n]))`: no hint at all, "expected ')' to close argument
+             * list" (the same series' program walked ahead) */
+            int lb = 2, rb = g_ntk - 1;
+            bool sortIt = false, bare = false;
+            if (tIs(2, "sorted") && tIs(3, "(") && closeOf(3) == g_ntk - 1) {
+                sortIt = true;
+                if (tIs(4, "[") && closeOf(4) == g_ntk - 2) {
+                    lb = 4;
+                    rb = g_ntk - 2;
+                } else {
+                    lb = 3;
+                    bare = true;
+                }
+            }
+            if ((tIs(lb, "{") || tIs(lb, "[") || bare) && closeOf(lb) == rb && !(sortIt && tIs(lb, "{"))) {
+                bool dict = tIs(lb, "{");
                 int fr = -1, colon = -1, cond = -1, dd = 0;
-                for (int j = 3; j < g_ntk - 1; j++) {
+                for (int j = lb + 1; j < rb; j++) {
                     if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) dd++;
                     else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) dd--;
                     else if (dd == 0 && fr < 0 && dict && colon < 0 && tIs(j, ":")) colon = j;
                     else if (dd == 0 && fr < 0 && tIs(j, "for")) fr = j;
                     else if (dd == 0 && fr > 0 && cond < 0 && tIs(j, "if")) cond = j;
                 }
-                if (fr > 3 && g_tk[fr + 1].k == P_ID && tIs(fr + 2, "in") && (!dict || (colon > 3 && colon < fr))) {
-                    int ce = cond > 0 ? cond : g_ntk - 1;
+                if (fr > lb + 1 && g_tk[fr + 1].k == P_ID && tIs(fr + 2, "in") &&
+                    (!dict || (colon > lb + 1 && colon < fr))) {
+                    int ce = cond > 0 ? cond : rb;
                     char coll[600];
                     PT ct;
                     int cp;
@@ -2550,27 +2595,73 @@ static bool xSimple(PBuf *o, int s) {
                     int savedN = g_nvar;
                     if (xv) xv->t = it;
                     else varSet(xn, (int)strlen(xn), it, g_curFn, s);
-                    char kx[600] = "", vx[1400] = "", fx[600] = "";
+                    char kx[600] = "", vx[1400] = "", fx[600] = "", pre[900] = "";
                     PT kt = mk(Y_UNK), vt = mk(Y_UNK), ft = mk(Y_BOOL);
                     int kp, vp, fp;
-                    bool ok = dict ? xRange(3, colon, kx, sizeof(kx), &kt, &kp) && kt.k == Y_TEXT &&
+                    bool ok = dict ? xRange(lb + 1, colon, kx, sizeof(kx), &kt, &kp) && kt.k == Y_TEXT &&
                                          xRange(colon + 1, fr, vx, sizeof(vx), &vt, &vp)
-                                   : xRange(3, fr, vx, sizeof(vx), &vt, &vp);
-                    if (ok && cond > 0) ok = xRange(cond + 1, g_ntk - 1, fx, sizeof(fx), &ft, &fp) && ft.k == Y_BOOL;
+                                   : xRange(lb + 1, fr, vx, sizeof(vx), &vt, &vp);
+                    /* `if all(p for y in ys)` / `if any(...)`: a flag set in a loop */
+                    if (ok && cond > 0 && (tIs(cond + 1, "all") || tIs(cond + 1, "any")) && tIs(cond + 2, "(") &&
+                        closeOf(cond + 2) == rb - 1) {
+                        bool isAll = tIs(cond + 1, "all");
+                        int f2 = -1, d2 = 0;
+                        for (int j = cond + 3; j < rb - 1 && f2 < 0; j++) {
+                            if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d2++;
+                            else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d2--;
+                            else if (d2 == 0 && tIs(j, "for")) f2 = j;
+                        }
+                        ok = f2 > cond + 3 && g_tk[f2 + 1].k == P_ID && tIs(f2 + 2, "in") && f2 + 3 < rb - 1;
+                        char ys[600], yn[40], px[600], flag[24];
+                        PT yt, pt;
+                        int yp, pp;
+                        if (ok) ok = xRange(f2 + 3, rb - 1, ys, sizeof(ys), &yt, &yp) && yt.k == Y_LIST &&
+                                     scalarName(yt.e);
+                        if (ok) {
+                            tokText(f2 + 1, yn, sizeof(yn));
+                            PVar *yv = varFind(yn, (int)strlen(yn));
+                            PT ysaved = yv ? yv->t : mk(Y_UNK);
+                            int ysavedN = g_nvar;
+                            if (yv) yv->t = mk(yt.e);
+                            else varSet(yn, (int)strlen(yn), mk(yt.e), g_curFn, s);
+                            ok = xRange(cond + 3, f2, px, sizeof(px), &pt, &pp) && pt.k == Y_BOOL;
+                            if (yv) yv->t = ysaved;
+                            else g_nvar = ysavedN;
+                        }
+                        if (ok) ok = freshName(isAll ? "every" : "found", flag, sizeof(flag));
+                        if (ok) {
+                            char test[700];
+                            if (isAll) negCmp(px, pp, test, sizeof(test));
+                            else snprintf(test, sizeof(test), "%s", px);
+                            snprintf(pre, sizeof(pre), "let %s: Bool = %s; loop %s in %s { if %s { %s = %s; } } ", flag,
+                                     isAll ? "true" : "false", yn, ys, test, flag, isAll ? "false" : "true");
+                            snprintf(fx, sizeof(fx), "%s", flag);
+                        }
+                    } else if (ok && cond > 0) {
+                        ok = xRange(cond + 1, rb, fx, sizeof(fx), &ft, &fp) && ft.k == Y_BOOL;
+                    }
                     if (xv) xv->t = saved;
                     else g_nvar = savedN;
                     const char *vn = ok ? scalarName(vt.k) : NULL;
-                    if (!vn) return false;
+                    if (!vn || (sortIt && vt.k == Y_BOOL)) return false;
                     char tb[48], lc[640];
                     snprintf(tb, sizeof(tb), dict ? "Map[Text, %s]" : "%s[]", vn);
                     snprintf(lc, sizeof(lc), ct.k == Y_MAP ? "keys(%s)" : "%s", coll);
+                    /* sorted items that are the loop's own: the loop goes in order */
+                    bool inOrder = sortIt && !strcmp(vx, xn);
+                    if (inOrder) {
+                        char tmp[700];
+                        snprintf(tmp, sizeof(tmp), "sorted(%s)", lc);
+                        snprintf(lc, sizeof(lc), "%s", tmp);
+                    }
                     if (decl) bfmt(o, "let %s: %s = %s; ", name, tb, dict ? "{}" : "[]");
                     else bfmt(o, "%s = %s; ", name, dict ? "{}" : "[]");
-                    bfmt(o, "loop %s in %s { ", xn, lc);
+                    bfmt(o, "loop %s in %s { %s", xn, lc, pre);
                     if (cond > 0) bfmt(o, "if %s { ", fx);
                     if (dict) bfmt(o, "%s[%s] = %s;", name, kx, vx);
                     else bfmt(o, "%s = %s + [%s];", name, name, vx);
                     bput(o, cond > 0 ? " } }" : " }");
+                    if (sortIt && !inOrder) bfmt(o, " %s = sorted(%s);", name, name);
                     return o->ok;
                 }
             }

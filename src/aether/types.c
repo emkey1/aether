@@ -3677,10 +3677,20 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
         /* D99: `!n` on an Int asks whether it is zero, as on 1.0. */
         if (t.kind == AETHER_T_INT) return 0;
         aetherTypeFormat(t, ty, sizeof(ty));
-        snprintf(detail, sizeof(detail),
-                 "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "
-                 "`t == \"\"` for a Text.",
-                 ty);
+        /* `if not name {` on a Text (a model tester's Python series, round
+         * 1238): the test in the name's own words */
+        const char *vn = e->left && e->left->type == AST_VARIABLE && e->left->token ? e->left->token->value : NULL;
+        if (vn && strlen(vn) < 64 && isTextual(t))
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but `%s` is %s: write `%s == \"\"` to test that it is empty.", vn, ty, vn);
+        else if (vn && strlen(vn) < 64 && t.kind == AETHER_T_REAL)
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but `%s` is %s: write `%s == 0.0` to test that it is zero.", vn, ty, vn);
+        else
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "
+                     "`t == \"\"` for a Text.",
+                     ty);
         ruleReport(c, e, detail);
         return 1;
     }
