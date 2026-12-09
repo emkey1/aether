@@ -197,7 +197,9 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(tr.serve_image(run), run["image"])
         tuned, base = tr.serve_command(run, "tuned"), tr.serve_command(run, "base:medium")
         self.assertEqual(tuned[tuned.index(run["image"]) + 1:][:2], ["python", "/workspace/scripts/serve_adapter_openai.py"])
-        self.assertEqual(tuned[tuned.index("--adapter") + 1], "$HOME/aether-train/t-run/train/final")
+        # where the container has the run's folder: the host's path for the adapter is not mounted as itself
+        self.assertEqual(tuned[tuned.index("--adapter") + 1], "/workspace/train/final")
+        self.assertIn("$HOME/aether-train/t-run:/workspace", tuned)
         self.assertEqual(tuned[tuned.index("--served-model-name") + 1], "t-run-tuned")
         self.assertEqual(tuned[tuned.index("--loader") + 1], "fast_model")
         self.assertEqual(tuned[tuned.index("--max-batch") + 1], "1")

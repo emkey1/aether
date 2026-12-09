@@ -470,7 +470,9 @@ def serves_adapter(run: dict) -> bool:
 
 def adapter_serve_command(run: dict, variant: str) -> list[str]:
     """The training image running tools/serve_adapter_openai.py: the base as the trainer loads it, and for `tuned`
-    the run's adapter (paths.adapter, mounted where the host has it)."""
+    the adapter. The container has the run's own folder at /workspace, so its final adapter is /workspace/train/final
+    (the host's path for it does not exist in there: qwen38-flash-next-v1's first serve failed on that, 2026-12-09);
+    a twin's source run is mounted read-only where the host has it, and paths.adapter holds as it is."""
     fam, s = run["family_config"], run["family_config"]["serve"]
     tuned = variant.split(":")[0] == "tuned"
     mounts = docker_mounts(run)
@@ -492,7 +494,7 @@ def adapter_serve_command(run: dict, variant: str) -> list[str]:
     if run["train"].get("memory_floor_gb") is not None:
         argv += ["--min-available-gb", str(run["train"]["memory_floor_gb"])]
     if tuned:
-        argv += ["--adapter", run["paths"]["adapter"]]
+        argv += ["--adapter", run["paths"]["adapter"] if run.get("merge_from") else "/workspace/train/final"]
     return argv
 
 
