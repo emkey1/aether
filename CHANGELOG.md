@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-18
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the first rounds of the Visual Basic series: in round 1286 the tester's
+VB.NET program stopped at `Module Loans` with only the generic hint that two expressions on one line need an operator
+between them, and in round 1287, with `Module` gone, at its `'` comment, "unterminated string literal".
+
+- **Visual Basic told as Visual Basic, line by line** (`vb_program_fail`, `vb_function_fail`, `vb_tryparse_fail`,
+  `vb_methods_fail`, `vb_loops_fail`, `vb_format_fail`, `vb_console_fail`). An error in a program with Visual
+  Basic's marks (`Module`, `Sub Main()`, `Dim x As`, `End If`, `End Sub`, `OrElse`, `Continue For`, a
+  `Console.WriteLine` line with no `;`, or `For` with `Next`) now tells its line in Aether, the next few lines that
+  are still Visual Basic, and the forms of the rest, as the Fortran and MATLAB hints do. The program is read whole,
+  so each name's type is known: `Dim loans As New Dictionary(Of String, Integer)` is
+  `let loans: Map[Text, Int] = {};`, `Dim lines() As String = {...}` a `Text[]`, `parts(2)` is `parts[2]` and
+  `loans(m) += 1` is `loans[m] += 1;`; `If Not loans.ContainsKey(m) Then loans.Add(m, 0)` is
+  `if !has(loans, m) { loans[m] = 0; }`, `late.Add(m)` an append and `late.Sort()` is `late = sorted(late);`;
+  `For Each k As String In loans.Keys.OrderBy(Function(x) x)` is `loop k in sorted(keys(loans)) {` and
+  `For i = 0 To n - 1` is `loop i in 0..n {`, each `Next`, `End If` and `End Sub` a `}` told with its opener, and
+  `Module`, `End Module` and `Imports` go; `If Not Integer.TryParse(parts(2), d) OrElse d < 1 Then` is
+  `let (d, dOk) = try_parse_int(parts[2]); if !dOk || d < 1 {`, its bare `Dim d As Integer` deleted with it when
+  every use of `d` comes after the parse; `Function Total(q As Integer, p As Double) As Double` is
+  `fn Total(q: Int, p: Real) -> Real {` and `Return` is `ret`; and `Console.WriteLine(k & ": " & n)` is
+  `fx { println(k, ": ", n); }`, with `$"{x:F2}"` and `"{0:F2}"` taken apart the same way and `&` elsewhere a `+`
+  with `int_to_text`. SCOPE-001 on a name used on a line that is still Visual Basic (`Console`) tells that line. A
+  walk that takes every hint word for word from the tester's program of round 1286 runs and prints the task's output
+  after seven answers of the build; a second program written for the walk with the other forms (`Function`,
+  `For ... To`, `ElseIf`, `Double.TryParse`, `$"..."`, `{0:F2}`, `&=`), after six.
+
 ## 2026-12-09-17
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

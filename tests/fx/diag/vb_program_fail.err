@@ -1,0 +1,5 @@
+this is Visual Basic: in Aether line 2 is `// member,book,days`.
+`fn main() -> Void {` (its `End Sub`, line 56, `}`)
+`let loans: Map[Text, Int] = {};`
+Delete lines 1 and 57: Aether has no `Module`: `fn main()` is the program.
+A `Dictionary(Of String, Integer)` is a `Map[Text, Int]`

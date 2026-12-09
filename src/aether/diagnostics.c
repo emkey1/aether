@@ -1,5 +1,6 @@
 #include "aether/matlab_hints.h"
 #include "aether/fortran_hints.h"
+#include "aether/vb_hints.h"
 #include "aether/diagnostics.h"
 #include "core/globals.h"
 #include "core/type_registry.h"
@@ -1357,6 +1358,9 @@ static const char *aetherBareAssignHint(const char *ident) {
     /* MATLAB's `lows = containers.Map();`, whichever list the name is on
      * (matlab_hints.c, a walk ahead of a model tester's round 1258) */
     {
+        /* a name on a line that is still Visual Basic (vb_hints.c) */
+        const char *vh = aetherVbNameHint(ident);
+        if (vh) return vh;
         const char *fh = aetherFortranNameHint(ident);
         if (fh) return fh;
         const char *mh = aetherMatlabNoLetHint(ident, 0);
@@ -2684,6 +2688,8 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     }
     /* MATLAB's `m = containers.Map();` (matlab_hints.c) */
     /* `counts(j)` on a line that is still Fortran (fortran_hints.c) */
+    /* `loans(m)` on a line that is still Visual Basic (vb_hints.c) */
+    if ((hint = aetherVbNameHint(ident)) != NULL) return hint;
     if ((hint = aetherFortranNameHint(ident)) != NULL) return hint;
     if ((hint = aetherMatlabNameHint(ident)) != NULL) return hint;
     /* `let p1 = index(s, ',');`, `counts[nc] = 0` never declared (fortran_hints.c) */

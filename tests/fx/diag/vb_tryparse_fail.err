@@ -1,0 +1,3 @@
+`let (d, dOk) = try_parse_int(parts[2]); if !dOk || d < 1 || d > 60 {` (its `End If`, line 25, `}`)
+Delete line 21: `let (d, dOk)` on line 22 declares `d`.
+`dOk` is what `TryParse` returned.

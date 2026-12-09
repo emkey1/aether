@@ -40,6 +40,7 @@
 #include "aether/lua_hints.h"
 #include "aether/matlab_hints.h"
 #include "aether/fortran_hints.h"
+#include "aether/vb_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -916,7 +917,9 @@ void reportAetherAstError(const char *path, int line, const char *kind,
      * Perl's: a Perl program mended part way can pass for Julia's, and
      * Perl's own marks pass for no other's; Dart's marks pass for no other's
      * either */
-    const char *lua = aetherPascalLineHint(line);
+    /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
+    const char *lua = aetherVbLineHint(line);
+    if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
     if (!lua) lua = aetherPerlLineHint(line);
@@ -11164,6 +11167,8 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
     if (!isElse && !jl) jl = aetherMatlabLineHint(headLine);
     /* Fortran's `if (totals(j) > best) best = totals(j)` (fortran_hints.c) */
     if (!isElse && !jl) jl = aetherFortranLineHint(headLine);
+    /* Visual Basic's `If c Then x = y` (vb_hints.c) */
+    if (!isElse && !jl) jl = aetherVbLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15888,7 +15893,9 @@ static bool aetherWordParenBlock(AetherParser *p) {
 void reportAetherAstErrorWithCode(int line, const char *code, const char *detail,
                                   const char *hint) {
     g_aetherAstErrorSerial++;
-    const char *lua = aetherPascalLineHint(line);
+    /* a Visual Basic program's line first: its `End If` and `Dim` pass for no other's (vb_hints.c) */
+    const char *lua = aetherVbLineHint(line);
+    if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
     if (!lua) lua = aetherPerlLineHint(line);

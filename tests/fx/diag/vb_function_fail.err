@@ -1,0 +1,4 @@
+`fn Total(q: Int, p: Real) -> Real {` (its `End Function`, line 7, `}`)
+`ret q * p;`
+Delete lines 1, 3 and 54: Aether has no `Module`: `fn main()` is the program; Aether imports nothing for these.
+A `Dictionary(Of String, Double)` is a `Map[Text, Real]`
