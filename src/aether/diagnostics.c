@@ -1,3 +1,4 @@
+#include "aether/matlab_hints.h"
 #include "aether/diagnostics.h"
 #include "core/globals.h"
 #include "core/type_registry.h"
@@ -1352,6 +1353,12 @@ static int aetherBareAssignHasNear(const char *ident) {
 
 static const char *aetherBareAssignHint(const char *ident) {
     static PSCAL_THREAD_LOCAL char hint[480];
+    /* MATLAB's `lows = containers.Map();`, whichever list the name is on
+     * (matlab_hints.c, a walk ahead of a model tester's round 1258) */
+    {
+        const char *mh = aetherMatlabNoLetHint(ident, 0);
+        if (mh) return mh;
+    }
     for (int i = 0; i < g_bareAssignCount + g_boundAssignCount; i++) {
         if (i >= g_bareAssignCount) {
             int j = i - g_bareAssignCount;
@@ -2672,6 +2679,12 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((hint = aetherGoPackageHint(ident)) != NULL) {
         return hint;
     }
+    /* MATLAB's `m = containers.Map();` (matlab_hints.c) */
+    if ((hint = aetherMatlabNameHint(ident)) != NULL) return hint;
+    if ((hint = aetherParsedNanHint(ident)) != NULL) return hint;
+    if (strcmp(ident, "containers") == 0 && aetherLooksLikeMatlab(aetherGetLastSource()))
+        return "this is MATLAB: `containers.Map()` is an empty map, `{}`, in a `let` that gives its type, "
+               "`let m: Map[Text, Real] = {};`, and `m(k)` is `m[k]`.";
     /* `table.insert(names, k)` (a model tester's Lua series, walked ahead of
      * round 759) */
     if ((hint = aetherLuaLibraryHint(ident)) != NULL) {

@@ -1,0 +1,62 @@
+// readings per city: low, high, mean
+fn main() -> Void {
+    // city, day, temp
+    let readings: Text[] = ["oslo,3,-2.5", "rome,1,12.0", "oslo,7,3.5", "rome,2,11.5", "oslo,3,-4.0", "perth,9,25.0", "rome,x,9.0", "oslo", ",5,3.0", "perth,31,26.5", "bogus,32,1.0", "rome,3,13.2", "oslo,2,-1.0", "perth,4,", "rome,1,abc"];
+    let lows: Map[Text, Real] = {};
+    let highs: Map[Text, Real] = {};
+    let vals: Map[Text, Real[]] = {};
+    let skipped: Int = 0;
+    let frost: Int[] = [];
+    loop i in 0..length(readings) {
+        let parts: Text[] = split(readings[i], ",");
+        if length(parts) != 3 {
+            skipped = skipped + 1;
+            continue;
+        }
+        let city: Text = parts[0];
+        let (day, dayOk) = try_parse_int(parts[1]);
+        let (temp, tempOk) = try_parse_real(parts[2]);
+        if !dayOk || day < 1 || day > 31 {
+            skipped = skipped + 1;
+            continue;
+        }
+        if !tempOk {
+            skipped = skipped + 1;
+            continue;
+        }
+        if isKey(lows, city)
+            lows(city) = min(lows(city), temp);
+            highs(city) = max(highs(city), temp);
+            vals(city) = [vals(city), temp];
+        else
+            lows(city) = temp;
+            highs(city) = temp;
+            vals(city) = temp;
+        end
+        if temp < 0
+            frost(end+1) = day;
+        end
+    }
+    cities = sort(keys(lows));
+    for k = 1:numel(cities)
+        c = cities{k};
+        fprintf('%s: %.1f to %.1f, mean %.1f\n', c, lows(c), highs(c), mean(vals(c)));
+    end
+    widest = ''; range = -1;
+    for k = 1:numel(cities)
+        c = cities{k};
+        r = highs(c) - lows(c);
+        if r > range
+            range = r; widest = c;
+        end
+    end
+    fprintf('widest: %s %.1f\n', widest, range);
+    frost = unique(frost);
+    if isempty(frost)
+        fprintf('frost days: none\n');
+    else
+        fprintf('frost days: %s\n', strjoin(arrayfun(@num2str, frost, 'UniformOutput', false), ' '));
+    end
+    fprintf('skipped: %d\n', skipped);
+}
+main();

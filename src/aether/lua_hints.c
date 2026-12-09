@@ -17,6 +17,7 @@
  * line an error, and the tester's series took a round a line (round 764). */
 
 #include "aether/lua_hints.h"
+#include "aether/matlab_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -113,6 +114,9 @@ static bool luaMarkerAt(const char *src, const char *c) {
  * marks it, 0 otherwise. */
 static int luaLevel(const char *src) {
     int ends = 0, luaish = 0, marks = 0;
+    /* MATLAB's `function ... end` and `~=` (matlab_hints.c, a model
+     * tester's round 1252): not Lua's */
+    if (aetherLooksLikeMatlab(src)) return 0;
     for (const char *ls = src; ls && *ls;) {
         const char *le = lineEnd(ls), *a = ls, *b = le;
         trim(&a, &b);

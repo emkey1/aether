@@ -16,6 +16,7 @@
  * aetherJuliaLineHint(line) gives that hint, or NULL when the program is not
  * Julia or the line is not one this file knows. */
 
+#include "aether/matlab_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
@@ -352,6 +353,9 @@ static bool interpIn(const char *q, const char *e) {
 }
 
 static bool looksLikeJulia(const char *src) {
+    /* MATLAB's `function ... end` and `for i = 1:n` (matlab_hints.c, a
+     * model tester's round 1253): not Julia's */
+    if (aetherLooksLikeMatlab(src)) return false;
     int ends = 0;
     unsigned strong = 0;
     int n = lineCount(src);

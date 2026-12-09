@@ -1,0 +1,4 @@
+this is MATLAB: in Aether line 16 is `let city: Text = parts[0];`.
+`parts[1]` still counts from 1, as MATLAB's `parts{1}` does: Aether's first item is `parts[0]`.
+`let (day, dayOk) = try_parse_int(parts[1]);`
+!this is Julia

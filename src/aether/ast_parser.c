@@ -38,6 +38,7 @@
 
 #include "aether/types.h"         /* aetherHintTypeName (W6-06) */
 #include "aether/lua_hints.h"
+#include "aether/matlab_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -915,6 +916,7 @@ void reportAetherAstError(const char *path, int line, const char *kind,
      * Perl's own marks pass for no other's; Dart's marks pass for no other's
      * either */
     const char *lua = aetherPascalLineHint(line);
+    if (!lua) lua = aetherMatlabLineHint(line);
     if (!lua) lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
@@ -11154,6 +11156,8 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
                  kw, headLine, bodyLine, t->line, head);
     /* a Julia `if km === nothing`: the line in Aether's words (julia_hints.c) */
     const char *jl = isElse ? NULL : aetherJuliaLineHint(headLine);
+    /* MATLAB's `if isnan(temp)` (matlab_hints.c) */
+    if (!isElse && !jl) jl = aetherMatlabLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15879,6 +15883,7 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
                                   const char *hint) {
     g_aetherAstErrorSerial++;
     const char *lua = aetherPascalLineHint(line);
+    if (!lua) lua = aetherMatlabLineHint(line);
     if (!lua) lua = aetherPerlLineHint(line);
     if (!lua) lua = aetherDartLineHint(line);
     if (!lua) lua = aetherRLineHint(line);
@@ -16127,6 +16132,8 @@ static bool aetherUndeclaredAssignHintOne(AetherParser *p, const char *name, int
 
 bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n) {
     if (!aetherUndeclaredAssignHintOne(p, name, line, hint, n)) return false;
+    /* a MATLAB hint tells the other lines itself, typed */
+    if (strstr(hint, "this is MATLAB: ")) return true;
     char note[1100];
     aetherBareOthersNote(p->lexer.source, name, note, sizeof(note));
     size_t hl = strlen(hint);
@@ -16140,6 +16147,13 @@ static bool aetherUndeclaredAssignHintOne(AetherParser *p, const char *name, int
     const char *jlv = aetherJuliaLoopValueHint(name, line);
     if (jlv) {
         aetherUndeclFit(hint, n, snprintf(hint, n, "%s", jlv));
+        return true;
+    }
+    /* a MATLAB program: the name's first assignment in the function, not
+     * the nearest (matlab_hints.c) */
+    const char *mh = aetherMatlabNoLetHint(name, line);
+    if (mh) {
+        aetherUndeclFit(hint, n, snprintf(hint, n, "%s", mh));
         return true;
     }
     size_t nl = strlen(name);
@@ -28690,6 +28704,10 @@ static AST *parseAetherAstFile(const char *rawSource) {
         const char *hsLine = p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
                                  ? aetherHaskellLineHint(bline)
                                  : NULL;
+        /* MATLAB's `% a comment` (matlab_hints.c, a model tester's round 1251) */
+        const char *mlLine = !hsLine && p.current.type != REA_TOKEN_EOF && p.current.type != REA_TOKEN_RIGHT_BRACE
+                                 ? aetherMatlabLineHint(bline)
+                                 : NULL;
         int rsLast = 0;
         char rsLib[64] = "";
         if (mdFence) {
@@ -28708,6 +28726,8 @@ static AST *parseAetherAstFile(const char *rawSource) {
             aetherDiagf("hint: %s\n", jlBrace);
         } else if (hsLine) {
             aetherDiagf("hint: %s\n", hsLine);
+        } else if (mlLine) {
+            aetherDiagf("hint: %s\n", mlLine);
         } else if (p.current.type == REA_TOKEN_RIGHT_BRACE && aetherMainHeaderLost(&p) > 0) {
             /* `main`'s body with its first line lost, its `ret;` and `}` kept
              * (seven real failures of the benchmark, 2026-12-08) */

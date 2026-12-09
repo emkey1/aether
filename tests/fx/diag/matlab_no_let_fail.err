@@ -1,0 +1,3 @@
+line 4 sets `highs` with no `let`, and this is MATLAB: in Aether line 4 is `let highs: Map[Text, Real] = {};`.
+this is MATLAB: `containers.Map()` is an empty map, `{}`
+!did you mean 'contains'

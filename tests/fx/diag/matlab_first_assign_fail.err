@@ -1,0 +1,3 @@
+line 9 sets `frost` with no `let`, and this is MATLAB: in Aether line 5 is `let lows: Map[Text, Real] = {};`.
+`let frost: Int[] = [];`
+!Type = ...

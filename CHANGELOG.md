@@ -15,6 +15,52 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-13
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the MATLAB series (rounds 1251 to 1264), whose program Lua's and Julia's
+hints took for theirs: `for i = 1:numel(readings)` was told as Lua's `for i = 1:numel(readings);` (round 1254) and
+then as Julia's `loop i in 1..numel(readings) + 1 {` (round 1255), both taken word for word. A walk that takes every
+new hint word for word, from the tester's program of each round from 1251 on where it changed, now runs and prints
+what the MATLAB program prints, in twelve to fourteen steps.
+
+- **MATLAB told as MATLAB** (`matlab_hints.c`). A program with MATLAB's own marks (`numel(`, `containers.Map`,
+  `fprintf('`, `end+1`, `cellfun(`, `isKey(`, `str2double(`, ...) is told line by line: "this is MATLAB: in Aether
+  the line is `...`", with the still-MATLAB lines above the error line and up to four after it (six to reach it),
+  each opener's `else` and `end` lines named, and a short note on the lines still to come. Each first assignment is
+  a typed `let`, its type found from the program (`highs = containers.Map();` is `let highs: Map[Text, Real] = {};`,
+  a map of lists `Map[Text, Real[]]`); `%` comments are `//` (`matlab_comment_fail`); `for i = 1:numel(xs)` is
+  `loop i in 0..length(xs) {` with a note that Aether counts from 0 and `xs{i}` is `xs[i]`
+  (`matlab_for_numel_fail`); `x = str2double(t)` is `let (x, xOk) = try_parse_real(t);`, with `isnan(x)` as `!xOk`
+  and a whole-number test dropped where `try_parse_int` already says it; `m(k)` is `m[k]`, `isKey` is `has`,
+  `~=` is `!=`, `xs(end+1) = v` is `xs = xs + [v];` (`matlab_if_else_fail`); `unique(xs)` is
+  `sorted(unique(xs))`, with a note that MATLAB's sorts and Aether's keeps the first order; `strjoin(arrayfun(@num2str,
+  xs, ...), sep)` is a loop that fills a Text list and a `join` (`matlab_strjoin_fail`); `fprintf` and `disp` are
+  `fx { println(...); }`, `%.1f` as `format_float(x, 1)` (`matlab_fprintf_fail`). An `end` whose opener is still
+  MATLAB tells the opener (`matlab_end_opener_fail`), and a braceless MATLAB `if` that parses gets the same line in
+  its warning (`matlab_braceless_if_fail`). A line mended part way, such as `if numel(parts) ~= 3 {` (round 1258,
+  which drew no hint at all) or `loop i in 1..numel(xs) + 1 {`, is told whole (`matlab_hybrid_lines_fail`,
+  `matlab_lua_for_taken_fail`).
+- **The last MATLAB line** (`matlab_no_let_fail`). In a program mended but for `highs = containers.Map();`,
+  SCOPE-001 on `highs` said "declare it first with `let`: `let highs: Type = ...;`" and on `containers` "did you mean
+  'contains'?"; they now give the typed line and say what `containers.Map()` is.
+- **A program mended part way.** `city = parts[1];` (round 1260), MATLAB's `parts{1}` in brackets but still counted
+  from 1, where the program still writes `parts{2}` and never `parts[0]`, is told `parts[0]`, with a note that the
+  index still counts from 1; it read the day's field as the city before (`matlab_index_kept_fail`). A name set with no
+  `let` is told at its first assignment in the function, not the nearest (`frost = [];` on line 9, not line 54's
+  `frost = sorted(unique(frost));`), with its typed neighbours (`matlab_first_assign_fail`); SCOPE-001 on a MATLAB
+  function such as `numel` tells the first line that calls it (`matlab_numel_scope_fail`); `let day: Real =
+  str2double(parts[1]);` is `let (day, dayOk) = try_parse_int(parts[1]);` (`matlab_let_str2double_fail`); a told
+  `!tempOk` also tells the line that makes it (`matlab_needs_ok_line_fail`); and `day != floor(day)` is a
+  whole-number test like `day ~= floor(day)`, so `day` is still read with `try_parse_int`: read as Real, it printed
+  `frost days: 2.0 3.0` (`matlab_not_eq_floor_fail`).
+- **`isnan(x)` on a name from `try_parse_real`** (`isnan_parsed_name_fail`), in any program: SCOPE-001 on `isnan` or
+  `isNaN` now says "Aether has no `isnan`: `temp` comes from `try_parse_real` on line 18, and `tempOk` says whether
+  the text was a number, so `isnan(temp)` is `!tempOk`: in Aether line 23 is `if !tempOk {`." It had no hint, and by
+  then nothing else marked the program as MATLAB (round 1263).
+- **Lua and Julia bow out** when the program is MATLAB's; R's `strsplit` with `<-` stays R's
+  (`matlab_r_strsplit_fail`).
+
 ## 2026-12-09-12
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
