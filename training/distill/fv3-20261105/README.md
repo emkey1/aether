@@ -83,3 +83,13 @@ A review of this batch found the numbers right and three statements too strong.
 - **The gain sits where the pairs sit.** No near-copies were found: the highest word 5-gram overlap between a task here and a pair's task is 0.11. But the five categories with the most pairs hold 249 of these tasks and give 22 of the 38 tasks gained. This is a gain on tasks of the pairs' own kind.
 
 `gemma4-12b-v3` (seed 3407) was then chosen for publishing on these same tasks, over `gemma4-12b-v2-s42`. Its 134 is the lowest of the four runs here, and it is not separable from its own second seed (65 to 58, p=0.59).
+
+## Known defective tasks (found 2026-12-09)
+
+`known_defects.json` lists four tasks whose frozen expected output contradicts the task's own wording. `tasks_frozen.json` itself is unchanged, because reports hash it; a score on this file can be given with and without those ids.
+
+- **How they were found.** The first 200 tasks in file order were answered once by a fine-tune writing Aether (188 exact) and once by an untrained base model writing Python (189 exact), both without a guide. Four tasks failed for both. In two of them both programs printed the same answer, the one the wording asks for; in the other two one program did. The list gives the contradiction in each.
+- **Why they exist.** A task's expected output is the stdout of one model-written Python program (`tools/aether_distill.py freeze`). Where that program read the wording differently from its writer, its answer was frozen anyway.
+- **What is not known.** Only those 200 tasks were scored that day and only the four that failed for both models were read. The other 826 tasks are unchecked, and the results above were not recomputed without these four.
+- **What changed in the tool.** `prompt_contradictions` no longer reads a bracketed index such as `[0]` as a placeholder: over the 3,995 frozen tasks of every batch here, that flags one task more, `dst_fv3_20261105_0122`, and no other. `python-cmd --second` and `freeze --agree` keep a task only where a second Python program prints the same output. Measured on these 200 tasks with the base model's Python as the second program, that drops 11: the four listed and seven the Aether fine-tune solved, so about one sound task in thirty is lost. That second program saw the expected output in its prompt, which a real second pass does not, so a real one may drop more.
+
