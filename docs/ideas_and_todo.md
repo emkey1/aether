@@ -10613,6 +10613,46 @@ On the same build. Line 12 became two lines, `let i = index_of(line, " ");` and 
 
 On the same build. The `match` on lines 18 to 21 became an `if ... else` by the hint's chain, `if parts[0] == "ERROR" || parts[0] == "WARN" || parts[0] == "INFO" {` with an empty first branch and `skipped += 1;` and `continue;` in the `else`, five lines for four, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 25, `if msg.is_empty() {`, "Text has no method 'is_empty'.", with the hint "write `msg == ""`."
 
+## The same tester's one thousand one hundred and forty-fourth round — 2026-12-09
+
+On the same build. Line 25 became `if msg == "" {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `*counts.entry(level).or_insert(0) += 1;`, with the hint "Aether has no `entry`: write `counts[level] = get(counts, level, 0) + 1;`.".
+
+## The same tester's one thousand one hundred and forty-fifth round — 2026-12-09
+
+On the same build. Line 29 became the hint's `counts[level] = get(counts, level, 0) + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 31, `best_msg = msg.to_string();`, with the hint "it is a Text already: leave out `.to_string()`.".
+
+## The same tester's one thousand one hundred and forty-sixth round — 2026-12-09
+
+On the same build. Lines 31 and 32 lost their `.to_string()`, `best_msg = msg;` and `best_level = level;`, as the answer's two errors, one for each line, both said ("it is a Text already: leave out `.to_string()`."), and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 34, `let mut seen: HashSet<&str> = HashSet::new();`, "there is no set type: a set of Text is `Map[Text, Bool]`.", with the hint "write the line as `let seen: Map[Text, Bool] = {};`, then `seen[k] = true;` and `has(seen, k)`."
+
+## The same tester's one thousand one hundred and forty-seventh round — 2026-12-09
+
+On the same build. Line 34 became the hint's `let seen: Map[Text, Bool] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 35, `for w in msg.split_whitespace() {`, with the hint "write `split(msg, " ")`, and skip the empty pieces that two spaces in a row make.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-eighth round — 2026-12-09
+
+On the same build. Line 35 became `for w in split(msg, " ") {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 36, `if seen.insert(w) {`, with the hint "Rust's `insert` is true when the key was new: write `if !has(seen, w) {`, and `seen[w] = true;` first thing inside it.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-ninth round — 2026-12-09
+
+On the same build. Line 36 became the hint's `if !has(seen, w) {`, word for word, with `seen[w] = true;` as a new line first thing inside it, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `*word_count.entry(w.to_string()).or_insert(0) += 1;`, "unexpected token in block; expected a statement.", with the hint "Aether has no `entry`: write `word_count[w] = get(word_count, w, 0) + 1;`."
+
+## The same tester's one thousand one hundred and fiftieth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `word_count[w] = get(word_count, w, 0) + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: TYPE-001 on line 42, `for lvl in ["ERROR", "WARN", "INFO"].iter() {`, with the hint "leave out `.iter()` and bind the list to a typed `let` first: `let items: Text[] = ["ERROR", "WARN", "INFO"];`, then write `loop lvl in items { ... }`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and fifty-first round — 2026-12-09
+
+On the same build. Line 42 became `let items: Text[] = ["ERROR", "WARN", "INFO"]; loop lvl in items {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 43, `let n = counts.get(lvl).unwrap_or(&0);`, with the hint "write `get(counts, lvl, 0)`: the default comes third, for `.unwrap_or(0)`.".
+
+## The same tester's one thousand one hundred and fifty-second round — 2026-12-09
+
+On the same build, sent twice: the chat server restarted while the first reply was being written, and it was lost. Line 43 became `let n = get(counts, lvl, 0);`, by the hint, and the tester went on to line 44, which became `fx { println(lvl, ": ", n); }`, the line the build tells for it next (checked), and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `println!("longest: {} {}", best_level, best_msg);`, "`println!` is a Rust macro, and Aether has no macros.", with the hint "write `fx { println("longest: ", best_level, " ", best_msg); }`: Aether has no `{}` placeholders, so the values go between the texts as arguments, printed with no space added."
+
+## The same tester's one thousand one hundred and fifty-third round — 2026-12-09
+
+On the same build. Line 46 became the hint's `fx { println("longest: ", best_level, " ", best_msg); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 47, `let mut rep: Vec<String> = word_count.iter()`, with the hint "write `Text[]`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
