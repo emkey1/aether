@@ -10433,6 +10433,18 @@ On the same build. Line 20 became the hint's `let qs = s[p..p + length(s)];`, wo
 
 On the same build. For round 1097's program it said "in Aether, lines 21 to 24 are `if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {`. Line 24's `begin` is its `{`." Lines 21 to 23 became that line, word for word, but line 24, the `begin`, stayed, now as line 22, as the function's `begin` had in round 1083, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 22, with the hint "in Aether, line 22 goes, with nothing in its place: line 21's `{` opens the block already, as this `begin` did.", with the note on the 51 other Pascal lines. The 2026-12-08-24 stray hint caught it in one round. It is the third range whose last line, a `begin` or `end`, was left (1079, 1083, 1098), and the first since 2026-12-08-23 made the hint name that line.
 
+## The same tester's one thousand and ninety-ninth round — 2026-12-09
+
+On the same build. Line 22 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 22, `Val(qs, q, code);`, with the hint "in Aether, line 22 is `let (q, ok) = try_parse_int(qs);`.", with the note on the 50 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundredth round — 2026-12-09
+
+On the same build. Line 22 became the hint's `let (q, ok) = try_parse_int(qs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 23, `if code <> 0 then`, told whole, "lines 23 to 26 are `if !ok { skipped += 1; } else {`", with the note on the 46 other Pascal lines.
+
+## The same tester's one thousand one hundred and first round — 2026-12-09
+
+On the same build. For round 1100's program it said "in Aether, lines 23 to 26 are `if !ok { skipped += 1; } else {`. Line 26's `begin` is its `{`." Lines 23 to 25 became that line, word for word, but line 26, the `begin`, stayed, now as line 24, as in round 1098, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, with the hint "in Aether, line 24 goes, with nothing in its place: line 23's `{` opens the block already, as this `begin` did.", with the note on the 46 other Pascal lines. The same shape, `if ... then`, one statement, `else`, `begin`, was taken whole in round 1095 and in part in rounds 1098 and 1101, so the hint's wording is left as it is: the stray hint mends the part in one round.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".
