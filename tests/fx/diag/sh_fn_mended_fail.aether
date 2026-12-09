@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+// service log: level,service,ms
+
+let lines: Text[] = ["info,api,120", "warn,api,200", "error,api,101", "info,db,310", "warn,db,311", "info,web,45", "trace,web,99", "info,web,oops", "info,,10", "badline", "error,cache,0", "error,cache,7", "info,cache,-3", "warn,api,120"];
+
+let skipped: Int = 0;
+
+let count: Map[Text, Int] = {}; let sum: Map[Text, Int] = {}; let max: Map[Text, Int] = {}; let ninfo: Int = 0; let nwarn: Int = 0; let nerror: Int = 0; loop line in lines {
+    let parts: Text[] = split(line, ",");
+    if length(parts) != 3 { skipped += 1; continue; }
+    let level: Text = parts[0];
+    let service: Text = parts[1];
+    let ms: Text = parts[2];
+    if level != "info" && level != "warn" && level != "error" { skipped += 1; continue; }
+    if service == "" { skipped += 1; continue; }
+    if !is_digit(ms) { skipped += 1; continue; }
+    count[service] = get(count, service, 0) + 1;
+    sum[service] = get(sum, service, 0) + parse_int(ms);
+    if parse_int(ms) > get(max, service, 0) { max[service] = parse_int(ms); }
+    if level == "info" { ninfo += 1; }
+    if level == "warn" { nwarn += 1; }
+    if level == "error" { nerror += 1; }
+}
+
+fn slowest() -> Text {
+    let best: Text = "";
+    let bestmean: Real = -1.0;
+    loop s in sorted(keys(count)) {
+        let m: Real = sum[s] / count[s];
+        if m > bestmean {
+            bestmean = m;
+            best=$s
+        fi
+    done
+    echo "$best"
+}
+
+for s in $(printf '%s\n' "${!count[@]}" | sort); do
+    mean=$(awk "BEGIN { printf \"%.1f\", ${sum[$s]} / ${count[$s]} }")
+    echo "$s: ${count[$s]} lines, mean $mean ms, max ${max[$s]}"
+done
+
+printf 'levels: info %d, warn %d, error %d\n' ${ninfo:-0} ${nwarn:-0} ${nerror:-0}
+
+top=$(slowest)
+topmean=$(awk "BEGIN { printf \"%.1f\", ${sum[$top]} / ${count[$top]} }")
+echo "slowest: $top ($topmean)"
+
+echo "skipped: $skipped"

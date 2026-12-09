@@ -11,6 +11,7 @@
 #include "aether/scala_hints.h"
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
+#include "aether/sh_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
 #include "aether/elixir_hints.h"
@@ -3172,6 +3173,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
     const char *scala = aetherVbLineHint(line);
     if (!scala) scala = aetherPsLineHint(line);
+    if (!scala) scala = aetherShLineHint(line);
     if (!scala) scala = aetherPascalLineHint(line);
     if (!scala) scala = aetherPerlLineHint(line);
     if (!scala) scala = aetherDartLineHint(line);

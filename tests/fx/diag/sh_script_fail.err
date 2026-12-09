@@ -1,0 +1,6 @@
+this is Bash: in Aether the line is `// service log: level,service,ms`.
+`let count: Map[Text, Int] = {}; let sum: Map[Text, Int] = {}; let max: Map[Text, Int] = {};`
+`let ninfo: Int = 0; let nwarn: Int = 0; let nerror: Int = 0; loop line in lines {`
+`let parts: Text[] = split(line, ",");`
+`if length(parts) != 3 { skipped += 1; continue; }`
+!PowerShell

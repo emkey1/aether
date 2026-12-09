@@ -1,0 +1,2 @@
+this is Bash: in Aether the line is `if length(parts) != 3 { skipped += 1; continue; }`.
+`let parts: Text[] = split(line, ",");`

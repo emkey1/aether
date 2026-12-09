@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+// service log: level,service,ms
+
+let lines = ("info,api,120" "warn,api,200" "error,api,101" "info,db,310" "warn,db,311" "info,web,45" "trace,web,99" "info,web,oops" "info,,10" "badline" "error,cache,0" "error,cache,7" "info,cache,-3" "warn,api,120")
+
+let skipped: Int = 0
+
+loop line in lines {
+    IFS=','; parts = line
+    if [ ${#parts[@]} -ne 3 ]; then ((skipped++)); continue; fi
+    let level: Type = ${parts[0]}
+    let service: Type = ${parts[1]}
+    let ms: Type = ${parts[2]}
+    case "$level" in
+        info|warn|error) ;;
+        *) ((skipped++)); continue ;;
+    esac
+    if [ -z "$service" ]; then ((skipped++)); continue; fi
+    [[ "$ms" =~ ^[0-9]+$ ]] || { ((skipped++)); continue; }
+    (( count[$service]++ ))
+    sum[$service]=$(( ${sum[$service]:-0} + ms ))
+    if (( ms > ${max[$service]:-0} )); then max[$service]=$ms; fi
+    if [ "$level" == "info" ]; then (( ninfo++ )); fi
+    if [ "$level" == "warn" ]; then (( nwarn++ )); fi
+    if [ "$level" == "error" ]; then (( nerror++ )); fi
+}
+
+slowest() {
+    local best=""
+    let bestmean: Type = -1
+    local s
+    for s in $(printf '%s\n' "${!count[@]}" | sort); do
+        local m
+        m=$(awk "BEGIN { printf \"%.1f\", ${sum[$s]} / ${count[$s]} }")
+        if (( $(awk "BEGIN { print ($m > $bestmean) }") )); then
+            bestmean=$m
+            best=$s
+        fi
+    done
+    echo "$best"
+}
+
+for s in $(printf '%s\n' "${!count[@]}" | sort); do
+    mean=$(awk "BEGIN { printf \"%.1f\", ${sum[$s]} / ${count[$s]} }")
+    echo "$s: ${count[$s]} lines, mean $mean ms, max ${max[$s]}"
+done
+
+printf 'levels: info %d, warn %d, error %d\n' ${ninfo:-0} ${nwarn:-0} ${nerror:-0}
+
+top=$(slowest)
+topmean=$(awk "BEGIN { printf \"%.1f\", ${sum[$top]} / ${count[$top]} }")
+echo "slowest: $top ($topmean)"
+
+echo "skipped: $skipped"

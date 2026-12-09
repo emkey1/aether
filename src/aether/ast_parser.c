@@ -42,6 +42,7 @@
 #include "aether/fortran_hints.h"
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
+#include "aether/sh_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -922,6 +923,8 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     const char *lua = aetherVbLineHint(line);
     /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
     if (!lua) lua = aetherPsLineHint(line);
+    /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
+    if (!lua) lua = aetherShLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -11178,6 +11181,8 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
     if (!isElse && !jl) jl = aetherVbLineHint(headLine);
     /* PowerShell's `if ($c) { $n++ }` (ps_hints.c) */
     if (!isElse && !jl) jl = aetherPsLineHint(headLine);
+    /* Bash's `if [ $n -gt 3 ]; then` (sh_hints.c) */
+    if (!isElse && !jl) jl = aetherShLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15906,6 +15911,8 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     const char *lua = aetherVbLineHint(line);
     /* then PowerShell's: its `$` names, `-eq` and `@(...)` (ps_hints.c) */
     if (!lua) lua = aetherPsLineHint(line);
+    /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
+    if (!lua) lua = aetherShLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -28782,6 +28789,10 @@ static AST *parseAetherAstFile(const char *rawSource) {
                                      p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence
                                  ? aetherPsLineHint(bline)
                                  : NULL;
+        /* Bash's `count=()` (sh_hints.c, a model tester's round 1324) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherShLineHint(bline);
         int rsLast = 0;
         char rsLib[64] = "";
         if (mdFence) {

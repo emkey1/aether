@@ -22,6 +22,7 @@
  * lines); one first set inside a branch is declared before the line's `if`. */
 
 #include "aether/ps_hints.h"
+#include "aether/sh_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -2646,7 +2647,7 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
 /* ---- the program ---- */
 
 bool aetherLooksLikePs(const char *src) {
-    if (!src) return false;
+    if (!src || aetherLooksLikeSh(src)) return false;
     if (strstr(src, "my $") || strstr(src, "my @") || strstr(src, "my %") || strstr(src, "use strict") ||
         strstr(src, "<?php") || strstr(src, "Dim "))
         return false;

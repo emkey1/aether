@@ -1,0 +1,6 @@
+this is Bash: in Aether lines 14 to 17 are `if level != "info" && level != "warn" && level != "error" { skipped += 1; continue; }`.
+`if !is_digit(ms) { skipped += 1; continue; }`
+`sum[service] = get(sum, service, 0) + parse_int(ms);`
+`if parse_int(ms) > get(max, service, 0) { max[service] = parse_int(ms); }`
+!there is no match or switch statement
+!`declare -A m`

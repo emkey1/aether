@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-24
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Bash series on 2026-12-09-23 (rounds 1321 to 1330): a Bash script,
+`lines=(...)`, `declare -A count sum max`, `for line in "${lines[@]}"; do`, `IFS=',' read -ra parts <<< "$line"`, a
+`case` on a field, `(( count[$service]++ ))`, `${sum[$service]:-0}`, a function that `echo`es its value for `$(f)` and
+`awk` for a mean, got one general hint a line: `#` was told "write `// ...`", `declare -A` the juxtaposition hint
+twice, `count=()` no hint at all, and `IFS=',' read ...` four rounds of general hints whose "or a `;`" and "assign
+it" split the command further.
+
+- **A Bash program's lines are told in Aether** (`sh_hints.c`, the PowerShell module's counterpart): the line with the
+  error, then up to seven more of the program's Bash lines from its top, then the forms the rest use. Names are typed
+  from what the program puts in them: a field from `read` stays `Text` and is read with `parse_int` in arithmetic; a
+  map counted with `++` holds `Int`s, read with `get(m, k, 0)` where Bash's unset entry is 0; a name first set inside
+  a block and kept past it, or counted up from nothing, is declared on the line that opens the outermost block,
+  `let count: Map[Text, Int] = {}; ...; loop line in lines {`. Told: `x=v`, `xs=(...)`, `declare -A`/`-a`/`-i`,
+  `local`, `for x in "${xs[@]}"`, `for ((i = 0; i < n; i++))`, `{1..5}`, `while`, `if`/`elif`/`else`, `[ ]` and
+  `[[ ]]` tests (`-eq` to `-ge`, `-z`, `-n`, `=~ ^[0-9]+$` as `is_digit`), `(( ))` and `$(( ))`, `${#xs[@]}`,
+  `${!m[@]}`, `${m[$k]:-0}`, `c && cmd` and `c || { ...; }`, a `case` as one `if`, `f() {` with `local x=$1` as
+  `fn f(x: T) -> R {` and its `echo` as `ret` when it is called as `$(f)`, `echo`, `printf` with `%d`, `%s` and
+  `%.Nf`, `$(awk "BEGIN { printf \"%.1f\", a / b }")` (a value only printed is the `Text` of `format_float(x, 1)`)
+  and `$(printf '%s\n' "${!m[@]}" | sort)` as `sorted(keys(m))` (`sh_script_fail`, `sh_case_fail`).
+- **A program mended part way** is read too: its lines in Aether already declare their names, a half-mended `let level:
+  Type = ${parts[0]}` or `let lines = ("a" "b")` is told whole, and `IFS=','; read -ra; parts = "$line"` and `IFS=',';
+  parts = line` are still the one `split` (`sh_mended_fail`, `sh_read_split_fail`, `sh_ifs_assign_fail`,
+  `sh_fn_mended_fail`). A program with PowerShell's `$x = 1` or
+  `Write-Output` is not taken for Bash, and a Bash one no longer for PowerShell.
+
 ## 2026-12-09-23
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
