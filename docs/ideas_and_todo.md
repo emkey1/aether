@@ -10495,7 +10495,7 @@ On the same build. Line 35 became the hint's `}`, word for word, and the tester 
 
 ## The same tester's one thousand one hundred and fourteenth round — 2026-12-09
 
-On the same build. The tool ran round 1113's program with line 36 made the hint's `}`, word for word, and nothing else changed (the run record's sha256 `4f31a188449f`). **The pasted answer is the build's** for that run: SYN-001 on line 37, `end;`, with the hint "in Aether, line 37 is `}`.", with the note on the 26 other Pascal lines. The reply's program goes one step further, with line 37 made `}` by that answer, but it was not run; for it the build gives SYN-001 on line 42, `tmp := items[j];`, told `let tmp = items[j];`.
+On the same build. The tool ran round 1113's program with line 36 made the hint's `}`, word for word, and nothing else changed (the run record's sha256 `4f31a188449f`). **The pasted answer is the build's** for that run: SYN-001 on line 37, `end;`, with the hint "in Aether, line 37 is `}`.", with the note on the 26 other Pascal lines. The reply's program goes one step further, with line 37 made `}` by that answer, but it was not run; for it the build gives SYN-001 on line 42, `tmp := items[j];`, told `let tmp = items[j];`. `2026-12-09-1` landed after this round (`eb2cd7b`): an `end` also closes the blocks the program's own Aether lines opened above it when the next line is indented back out of them, for the two loops written ahead in round 1113 ("in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47 is indented back out of them.").
 
 ## The same tester's one thousand one hundred and fifteenth round — 2026-12-09
 
@@ -10548,6 +10548,14 @@ On the same build. Lines 60 to 62 became the hint's one line, `loop i in 2..n + 
 ## The same tester's one thousand one hundred and twenty-seventh round — 2026-12-09
 
 On the same build. Line 62 became the hint's `}`, word for word, and nothing else changed, but no program was run in this turn. The server held back the first reply, which quoted a run it had not made, and asked again; the second reply made other tool calls, still no run, and quoted one again, and the run record says "runs in this turn: 0" with its check that the reply quotes program output no program gave. **The pasted answer is not the build's**: SYN-001 on line 61, `writeln('largest: ', ...)`, with the hint "in Aether, line 61 is `fx { println("largest: ", items[j].name, " ", items[j].qty); }`.", from a scratch folder no run made. The build gives the program SYN-001 on line 65, `end.`, told `}`, with the note on the 4 other Pascal lines: `writeln('largest: ', ...)` parses as a call, so its FX-001 comes after the parse errors. It is the third reply since round 1000 to quote a run with none behind it, after rounds 1031 and 1052.
+
+## The same tester's one thousand one hundred and twenty-eighth round — 2026-12-09
+
+On the same build. Line 65 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 49, `write('below zero:');`, with the hint "put it in an `fx { ... }` block in this function's own body: an `fx` block around a call of this function does not count".
+
+## The same tester's one thousand one hundred and twenty-ninth round — 2026-12-09
+
+On the same build. Round 1128's answer was FX-001 on line 49, `write('below zero:');`, with the hint "put it in an `fx { ... }` block in this function's own body", and three more FX-001 errors on lines 52, 61 and 64 with no hint of their own. All four lines went into `fx { ... }` blocks, `fx { write('below zero:'); }` and the like, and nothing else changed. **The program compiles and runs**, and the pasted answer is the build's: exit 0 and the seven lines `bolt: 2`, `nut: 6`, `screw: 6`, `washer: -1`, `below zero: bolt nut washer`, `largest: nut 6`, `skipped 3`, the output of the hand translation of the task word for word. **The Pascal series ends**: begun in round 1074 with 104 lines of Pascal, it reached a running program in 56 rounds, the tester taking the build's told line each round except where this ledger says otherwise, over six landings (`2026-12-08-20` to `2026-12-08-24` and `2026-12-09-1`). The FX-001 hint's second clause, about an `fx` block around a call of this function, says nothing that applies in `main`.
 
 ## Another model's 1.2 module probes — 2026-12-06
 
