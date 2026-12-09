@@ -15238,6 +15238,150 @@ static bool aetherNextContinuesIdentifierStatement(ReaTokenType next) {
  * said `loop item in items` (a walk-ahead of a model tester's C# habits).
  * `after` is the source just past the word; false unless the collection is
  * a name, a field or an element. */
+static bool aetherCopyLessRustCalls(const char *s, const char *e, char *out, size_t n);
+
+/* Rust's `match parts[0] { "ERROR" | "WARN" | "INFO" => {}, _ => { skipped
+ * += 1; continue; } }` was told only "use an `if ... else if ... else` chain"
+ * (a model tester's Rust series, round 1142). A match on literal arms, each
+ * body a block or nothing, is told as the `if` it stands for, the lines from
+ * the `match` to its `}` as one line: a first arm with an empty body and a
+ * last `_` become the `!=` test. */
+static bool aetherRustMatchHint(int line, const char *after, char *hint, size_t n) {
+    const char *c = after;
+    while (*c == ' ') c++;
+    const char *s0 = c;
+    while (*c && *c != '{' && *c != '\n') c++;
+    if (*c != '{') return false;
+    const char *s1 = c;
+    while (s1 > s0 && s1[-1] == ' ') s1--;
+    char scrut[80];
+    if (s1 <= s0 || s1 - s0 >= 60 || !aetherCopyLessRustCalls(s0, s1, scrut, sizeof(scrut))) return false;
+    c++;
+    enum { MAXARM = 8 };
+    char pats[MAXARM][160], bodies[MAXARM][200];
+    bool wild[MAXARM];
+    int na = 0, lines = 0;
+    for (;;) {
+        while (*c == ' ' || *c == '\t' || *c == '\n' || *c == '\r' || *c == ',') { if (*c == '\n') lines++; c++; }
+        if (*c == '}') break;
+        if (!*c || na >= MAXARM) return false;
+        /* patterns up to `=>` */
+        size_t pl = 0;
+        bool w = false;
+        pats[na][0] = '\0';
+        for (int k = 0;; k++) {
+            while (*c == ' ') c++;
+            const char *a0 = c;
+            char lit[64];
+            if (*c == '"' || *c == '\'') {
+                char qc = *c;
+                for (c++; *c && *c != qc && *c != '\n'; c++) if (*c == '\\' && c[1]) c++;
+                if (*c != qc || c - a0 - 1 >= 60) return false;
+                snprintf(lit, sizeof(lit), "\"%.*s\"", (int)(c - a0 - 1), a0 + 1);
+                c++;
+            } else if (*c == '_' && !(isalnum((unsigned char)c[1]) || c[1] == '_')) {
+                w = true;
+                c++;
+                lit[0] = '\0';
+            } else if (isdigit((unsigned char)*c) || (*c == '-' && isdigit((unsigned char)c[1]))) {
+                c++;
+                while (isdigit((unsigned char)*c)) c++;
+                if (*c == '.') return false;
+                snprintf(lit, sizeof(lit), "%.*s", (int)(c - a0), a0);
+            } else if (!strncmp(c, "true", 4) || !strncmp(c, "false", 5)) {
+                c += *c == 't' ? 4 : 5;
+                snprintf(lit, sizeof(lit), "%.*s", (int)(c - a0), a0);
+            } else {
+                return false;
+            }
+            if (lit[0]) {
+                int wr = snprintf(pats[na] + pl, sizeof(pats[na]) - pl, "%s%s", pl ? "|" : "", lit);
+                if (wr < 0 || (size_t)wr >= sizeof(pats[na]) - pl) return false;
+                pl += (size_t)wr;
+            }
+            while (*c == ' ') c++;
+            if (*c == '|') { c++; continue; }
+            break;
+        }
+        if ((w && pl) || strncmp(c, "=>", 2) != 0) return false;
+        c += 2;
+        while (*c == ' ') c++;
+        if (*c != '{') return false;
+        const char *b0 = c + 1;
+        int d = 0;
+        for (; *c; c++) {
+            if (*c == '"') { for (c++; *c && *c != '"'; c++) if (*c == '\\' && c[1]) c++; if (!*c) return false; continue; }
+            if (*c == '\n') lines++;
+            if (*c == '{') d++;
+            else if (*c == '}' && --d == 0) break;
+        }
+        if (*c != '}') return false;
+        /* the body on one line, its spaces collapsed */
+        size_t bl = 0;
+        bool sp = false;
+        for (const char *q = b0; q < c; q++) {
+            char ch = (*q == '\n' || *q == '\t' || *q == '\r') ? ' ' : *q;
+            if (ch == ' ') { sp = bl > 0; continue; }
+            if (q > b0 && q[-1] == '!' && ch == '(' ) return false; /* a macro */
+            if (bl + 3 >= sizeof(bodies[na])) return false;
+            if (sp) bodies[na][bl++] = ' ';
+            sp = false;
+            bodies[na][bl++] = ch;
+        }
+        bodies[na][bl] = '\0';
+        /* the source here has the surface table's `writeln` for `println` */
+        static const struct { const char *from, *to; } kShow[] = { { "writeln(", "println(" }, { "write(", "print(" } };
+        for (size_t k = 0; k < sizeof(kShow) / sizeof(kShow[0]); k++) {
+            size_t fl = strlen(kShow[k].from), tl = strlen(kShow[k].to);
+            for (char *q = strstr(bodies[na], kShow[k].from); q; q = strstr(q + tl, kShow[k].from)) {
+                if (q > bodies[na] && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) { q += fl - tl; continue; }
+                if (strlen(bodies[na]) - fl + tl + 1 > sizeof(bodies[na])) return false;
+                memmove(q + tl, q + fl, strlen(q + fl) + 1);
+                memcpy(q, kShow[k].to, tl);
+            }
+        }
+        for (const char *q = bodies[na]; *q; q++)
+            if (q[0] == '!' && q[1] == '(' && q > bodies[na] && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) return false;
+        wild[na] = w;
+        na++;
+        c++;
+    }
+    if (na < 2) return false;
+    for (int i = 0; i < na - 1; i++) if (wild[i]) return false;
+    /* the test for each arm, from its patterns */
+    char out[480];
+    size_t ol = 0;
+    #define MATCH_PUT(...) do { int wr_ = snprintf(out + ol, sizeof(out) - ol, __VA_ARGS__); \
+        if (wr_ < 0 || (size_t)wr_ >= sizeof(out) - ol) return false; ol += (size_t)wr_; } while (0)
+    if (na == 2 && wild[1] && !bodies[0][0] && bodies[1][0]) {
+        char *save = NULL;
+        MATCH_PUT("if ");
+        int k = 0;
+        for (char *tok = strtok_r(pats[0], "|", &save); tok; tok = strtok_r(NULL, "|", &save), k++)
+            MATCH_PUT("%s%s != %s", k ? " && " : "", scrut, tok);
+        MATCH_PUT(" { %s }", bodies[1]);
+    } else {
+        for (int i = 0; i < na; i++) {
+            if (wild[i]) {
+                if (bodies[i][0]) MATCH_PUT(" else { %s }", bodies[i]);
+                continue;
+            }
+            MATCH_PUT("%sif ", i ? " else " : "");
+            char *save = NULL;
+            int k = 0;
+            for (char *tok = strtok_r(pats[i], "|", &save); tok; tok = strtok_r(NULL, "|", &save), k++)
+                MATCH_PUT("%s%s == %s", k ? " || " : "", scrut, tok);
+            MATCH_PUT(bodies[i][0] ? " { %s }" : " {%s }", bodies[i]);
+        }
+    }
+    #undef MATCH_PUT
+    if (lines > 0)
+        snprintf(hint, n, "there is no match statement: in Aether, lines %d to %d are `%s`.", line, line + lines, out);
+    else
+        snprintf(hint, n, "there is no match statement: in Aether, line %d is `%s`.", line, out);
+    return true;
+}
+
 static bool aetherForeachHint(AetherParser *p, const char *after, char *hint, size_t n) {
     const char *c = after;
     while (*c == ' ' || *c == '\t') c++;
@@ -17968,7 +18112,49 @@ notIncrement:
                     snprintf(detail, sizeof(detail), "`%s!` is not Aether syntax: Aether's names have no `!`.", name);
             bool isPrint = strcmp(name, "println") == 0 || strcmp(name, "print") == 0;
             bool isFormat = strcmp(name, "format") == 0;
-            if (strcmp(name, "vec") == 0) {
+            /* `let logs = vec!["ERROR disk full", ...` over four lines: the
+             * hint's `[1, 2, 3]` wrote no line of the program's, and the `let`
+             * then needed its type, a second round (a model tester's Rust
+             * series, rounds 1132 and 1133). The `let` line whole, typed. */
+            char vecLine[360] = "";
+            if (strcmp(name, "vec") == 0 && !repeat && *open == '[') {
+                const char *ls = p->prevStart;
+                while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+                const char *q = ls;
+                while (*q == ' ' || *q == '\t') q++;
+                const char *le = strchr(open, '\n');
+                if (!le) le = open + strlen(open);
+                while (le > open && (le[-1] == ' ' || le[-1] == '\t' || le[-1] == '\r')) le--;
+                if (!strncmp(q, "let ", 4)) {
+                    q += 4;
+                    while (*q == ' ') q++;
+                    if (!strncmp(q, "mut ", 4)) q += 4;
+                    while (*q == ' ') q++;
+                    const char *n0 = q;
+                    while (isalnum((unsigned char)*q) || *q == '_') q++;
+                    const char *n1 = q;
+                    while (*q == ' ') q++;
+                    const char *f = open + 1;
+                    while (*f == ' ' || *f == '\t') f++;
+                    const char *ety = *f == '"' ? "Text"
+                                    : (*f == 't' && !strncmp(f, "true", 4)) || (*f == 'f' && !strncmp(f, "false", 5)) ? "Bool"
+                                    : NULL;
+                    if (!ety && (isdigit((unsigned char)*f) || (*f == '-' && isdigit((unsigned char)f[1])))) {
+                        const char *d = f + 1;
+                        while (isdigit((unsigned char)*d) || *d == '_') d++;
+                        ety = *d == '.' && isdigit((unsigned char)d[1]) ? "Real" : "Int";
+                    }
+                    char rest[300];
+                    if (n1 > n0 && n1 - n0 < 40 && *q == '=' && ety && le - open > 1 &&
+                        aetherCopyLessRustCalls(open, le, rest, sizeof(rest)))
+                        snprintf(vecLine, sizeof(vecLine), "a list is written in brackets alone, and its `let` names "
+                                 "the type: in Aether, line %d is `let %.*s: %s[] = %s`.", p->current.line,
+                                 (int)(n1 - n0), n0, ety, rest);
+                }
+            }
+            if (vecLine[0]) {
+                snprintf(hint, sizeof(hint), "%s", vecLine);
+            } else if (strcmp(name, "vec") == 0) {
                 if (repeat)
                     snprintf(hint, sizeof(hint), "a list is written in brackets alone, `[1, 2, 3]`; for many copies "
                              "of one value, start from `[]` and add each in a `loop` with `xs = xs + [v];`.");
@@ -19880,6 +20066,10 @@ static AST *parseStatementInner(AetherParser *p) {
                             snprintf(hint, sizeof(hint), "declare functions with `fn`; this one is `%s`.", sw);
                         useHint = hint;
                     }
+                } else if (strcmp(fk->word, "match") == 0 && p->current.start &&
+                           aetherRustMatchHint(p->current.line, p->current.start + p->current.length, hint,
+                                               sizeof(hint))) {
+                    useHint = hint;
                 } else if (strcmp(fk->word, "struct") == 0 && p->current.start &&
                            aetherForeignStructHint(p->current.start + p->current.length, hint, sizeof(hint))) {
                     useHint = hint;

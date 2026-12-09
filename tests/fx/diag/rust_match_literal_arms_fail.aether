@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let parts: Text[] = ["ERROR", "x"];
+    let skipped = 0;
+    match parts[0] {
+        "ERROR" | "WARN" | "INFO" => {},
+        _ => { skipped += 1; }
+    }
+}

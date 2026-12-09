@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-3
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Rust series (rounds 1133 to 1143).
+
+- **A `vec![` list over several lines.** `let logs = vec!["ERROR disk full", "WARN low memory",` was told only "a
+  list is written in brackets alone", as the hint read the values on the macro's line alone, and the next stop was
+  the missing type. The `let` line is now told whole, with the type its first value gives: "in Aether, line 2 is
+  `let logs: Text[] = ["ERROR disk full", "WARN low memory",`".
+- **`for line in logs.iter() {`** over a list was told the generic loop, `loop x in logs { ... }`. It is now told
+  the line in its own names: "leave out `.iter()`: in Aether, line 3 is `loop line in logs {`".
+- **A `match` on literal arms.** `match parts[0] { "ERROR" | "WARN" | "INFO" => {}, _ => { skipped += 1; continue; }
+  }` was told only "use an `if ... else if ... else` chain". A `match` whose arms are literals, joined by `|`, with
+  block bodies and a last `_`, is now told the `if` it stands for, its lines as one: an empty first arm before `_`
+  becomes the `!=` test (`if parts[0] != "ERROR" && parts[0] != "WARN" && parts[0] != "INFO" { ... }`), and other
+  arms an `if ... else if ... else` chain with `==` and `||`.
+
 ## 2026-12-09-2
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start

@@ -1420,6 +1420,49 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
         snprintf(buf, sizeof(buf), "`count(k)` on a map tests a key: write `has(%s, %s)`", mr, key);
         hint = buf;
     }
+    /* Rust's `for line in logs.iter() {`: told `loop x in logs { ... }`, the
+     * name and the line left to the model (a model tester's Rust series,
+     * round 1140). The line whole. */
+    char forIterBuf[240];
+    forIterBuf[0] = '\0';
+    if (isCall && aetherTypeNameIsArray(recvType) &&
+        (!strcmp(method, "iter") || !strcmp(method, "into_iter") || !strcmp(method, "iter_mut"))) {
+        const char *s = p->lexer.source;
+        for (int l = 1; s && l < line && *s; s++)
+            if (*s == '\n') l++;
+        const char *q = s;
+        while (q && (*q == ' ' || *q == '\t')) q++;
+        if (q && !strncmp(q, "for ", 4)) {
+            const char *v0 = q + 4;
+            while (*v0 == ' ') v0++;
+            if (*v0 == '&') v0++;
+            const char *v1 = v0;
+            while (isalnum((unsigned char)*v1) || *v1 == '_') v1++;
+            const char *r0 = v1;
+            while (*r0 == ' ') r0++;
+            if (v1 > v0 && v1 - v0 < 40 && !strncmp(r0, "in ", 3)) {
+                r0 += 3;
+                while (*r0 == ' ' || *r0 == '&') r0++;
+                const char *r1 = r0;
+                while (isalnum((unsigned char)*r1) || *r1 == '_' || *r1 == '.' || *r1 == '[' || *r1 == ']') r1++;
+                char tail[24];
+                snprintf(tail, sizeof(tail), ".%s()", method);
+                size_t tl = strlen(tail);
+                const char *e = r1;
+                if (!strncmp(e, "()", 2)) e += 2;
+                const char *z = e;
+                while (*z == ' ') z++;
+                if (e - r0 > (long)tl && !strncmp(e - tl, tail, tl) && e - tl - r0 < 60 && *z == '{') {
+                    const char *after = z + 1;
+                    while (*after == ' ' || *after == '\t' || *after == '\r') after++;
+                    if (*after == '\n' || *after == '\0')
+                        snprintf(forIterBuf, sizeof(forIterBuf), "leave out `%s`: in Aether, line %d is `loop %.*s in "
+                                 "%.*s {`", tail, line, (int)(v1 - v0), v0, (int)(e - tl - r0), r0);
+                }
+            }
+        }
+        if (forIterBuf[0]) hint = forIterBuf;
+    }
     char rsChainBuf[480];
     if (isCall && aetherTypeNameIsMap(recvType) &&
         aetherRustMapChainHint(p, line, recvType, method, rsChainBuf, sizeof(rsChainBuf)))
@@ -3116,7 +3159,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     else
         aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
                                         hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
-                                        hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf
+                                        hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf || hint == forIterBuf
                                         ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");

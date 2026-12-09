@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let n = 2;
+    match n {
+        1 => { fx { println("one"); } }
+        2 | 3 => {
+            fx { println("few"); }
+        }
+        _ => { fx { println("many"); } }
+    }
+}
