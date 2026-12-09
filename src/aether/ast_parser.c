@@ -15985,7 +15985,141 @@ static void aetherUndeclFit(char *hint, size_t n, int w) {
     }
 }
 
+/* Whether the source declares `name` anywhere outside a string: after `let`,
+ * `const`, `loop` or `var`, inside a `let (...)` or `loop (...)`, or as
+ * `name:` (a parameter, a field, a typed declaration). Textual, and so on
+ * the side of silence. */
+static bool aetherSourceDeclaresName(const char *src, const char *name, size_t nl) {
+    for (const char *s = strstr(src, name); s; s = strstr(s + 1, name)) {
+        if ((s > src && (isalnum((unsigned char)s[-1]) || s[-1] == '_' || s[-1] == '.')) ||
+            isalnum((unsigned char)s[nl]) || s[nl] == '_')
+            continue;
+        const char *ls = s;
+        while (ls > src && ls[-1] != '\n') ls--;
+        char inq = 0;
+        for (const char *c = ls; c < s; c++) {
+            if (inq) {
+                if (*c == '\\' && c + 1 < s) c++;
+                else if (*c == inq) inq = 0;
+            } else if (*c == '"' || *c == '\'') {
+                inq = *c;
+            }
+        }
+        if (inq) continue; /* `println("total: ", ...)` */
+        const char *a = s + nl;
+        while (*a == ' ' || *a == '\t') a++;
+        if (*a == ':' && a[1] != '=' && a[1] != ':') return true;
+        const char *b = s;
+        while (b > ls && (b[-1] == ' ' || b[-1] == '\t')) b--;
+        static const char *const kw[] = {"let", "const", "loop", "var", NULL};
+        for (int k = 0; kw[k]; k++) {
+            size_t kl = strlen(kw[k]);
+            if ((size_t)(b - ls) >= kl && strncmp(b - kl, kw[k], kl) == 0 &&
+                (b - kl == ls || !(isalnum((unsigned char)b[-(long)kl - 1]) || b[-(long)kl - 1] == '_')))
+                return true;
+        }
+        /* inside `let (q, qOk)` or `loop (k, v)` on the same line */
+        for (const char *o = ls; o < s; o++) {
+            if (*o != '(') continue;
+            const char *w = o;
+            while (w > ls && w[-1] == ' ') w--;
+            if ((w - ls >= 3 && strncmp(w - 3, "let", 3) == 0) || (w - ls >= 4 && strncmp(w - 4, "loop", 4) == 0)) {
+                const char *c = strchr(o, ')');
+                if (c && c > s) return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* `orders = [...]`, `skipped = 0` and `total = 0.0` with no `let`: the parser
+ * stops at the first one used, and a model mended them one round at a time (a
+ * model tester's Ruby series, round 1206 on). The others are named with it. */
+static void aetherBareOthersNote(const char *src, const char *ident, char *note, size_t cap) {
+    note[0] = '\0';
+    if (!src || !ident) return;
+    int lines[4], n = 0;
+    char decl[4][200];
+    int ln = 1;
+    for (const char *l = src; *l && n < 4; ln++, l = *l ? (strchr(l, '\n') ? strchr(l, '\n') + 1 : l + strlen(l)) : l) {
+        const char *le = strchr(l, '\n');
+        if (!le) le = l + strlen(l);
+        const char *c = l;
+        while (c < le && (*c == ' ' || *c == '\t')) c++;
+        const char *n0 = c;
+        if (!(c < le && (isalpha((unsigned char)*c) || *c == '_'))) continue;
+        while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        size_t nl = (size_t)(c - n0);
+        const char *e = c;
+        while (e < le && *e == ' ') e++;
+        if (nl < 2 || nl >= 48 || e >= le || *e != '=' || e + 1 >= le || e[1] == '=') continue;
+        if (strlen(ident) == nl && strncmp(ident, n0, nl) == 0) continue;
+        char name[48];
+        snprintf(name, sizeof(name), "%.*s", (int)nl, n0);
+        static const char *const skip[] = {"let", "const", "return", "fx", "if", "loop", "else", "match",
+                                           "type", "fn", "mod", "import", "var", NULL};
+        bool drop = false;
+        for (int k = 0; skip[k]; k++) drop = drop || strcmp(name, skip[k]) == 0;
+        for (int k = 0; k < n; k++) drop = drop || (strncmp(decl[k] + 4, name, nl) == 0 && decl[k][4 + nl] == ':');
+        if (drop || aetherSourceDeclaresName(src, name, nl)) continue;
+        const char *v = e + 1, *ve = le;
+        while (v < ve && *v == ' ') v++;
+        for (const char *q = v; q + 1 < ve; q++) {
+            if (*q == '"' || *q == '\'') {
+                char qc = *q;
+                for (q++; q < ve && *q != qc; q++)
+                    if (*q == '\\' && q + 1 < ve) q++;
+                if (q >= ve) break;
+                continue;
+            }
+            if ((q[0] == '/' && q[1] == '/') || q[0] == '#') {
+                ve = q;
+                break;
+            }
+        }
+        while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t' || ve[-1] == '\r' || ve[-1] == ';')) ve--;
+        /* a keyword argument, `name = "x",`, and Ruby's `Integer(qs)`, whose own hint is `try_parse_int` */
+        if (ve == v || ve[-1] == ',' || !strncmp(v, "Integer(", 8) || !strncmp(v, "Float(", 6)) continue;
+        const char *type = "Type";
+        bool digits = true, dot = false;
+        for (const char *q = (*v == '-') ? v + 1 : v; q < ve; q++) {
+            if (*q == '.' && !dot) dot = true;
+            else if (!isdigit((unsigned char)*q)) digits = false;
+        }
+        if (digits && isdigit((unsigned char)ve[-1])) type = dot ? "Real" : "Int";
+        else if (ve - v >= 2 && *v == '"' && ve[-1] == '"') type = "Text";
+        else if ((ve - v == 4 && !strncmp(v, "true", 4)) || (ve - v == 5 && !strncmp(v, "false", 5))) type = "Bool";
+        if (strcmp(type, "Type") == 0 || ve - v > 60)
+            snprintf(decl[n], sizeof(decl[n]), "let %s: Type = ...;", name);
+        else
+            snprintf(decl[n], sizeof(decl[n]), "let %s: %s = %.*s;", name, type, (int)(ve - v), v);
+        lines[n++] = ln;
+    }
+    if (n == 0) return;
+    char where[120] = "", what[900] = "";
+    for (int k = 0; k < n; k++) {
+        char w[24], d[220];
+        snprintf(w, sizeof(w), "%s%d", k == 0 ? "" : (k == n - 1 ? " and " : ", "), lines[k]);
+        snprintf(d, sizeof(d), "%s`%s`", k == 0 ? "" : (k == n - 1 ? " and " : ", "), decl[k]);
+        strncat(where, w, sizeof(where) - strlen(where) - 1);
+        strncat(what, d, sizeof(what) - strlen(what) - 1);
+    }
+    snprintf(note, cap, " %s %s set%s a name with no `let` too: %s.", n == 1 ? "Line" : "Lines", where,
+             n == 1 ? "s" : "", what);
+}
+
+static bool aetherUndeclaredAssignHintOne(AetherParser *p, const char *name, int line, char *hint, size_t n);
+
 bool aetherUndeclaredAssignHint(AetherParser *p, const char *name, int line, char *hint, size_t n) {
+    if (!aetherUndeclaredAssignHintOne(p, name, line, hint, n)) return false;
+    char note[1100];
+    aetherBareOthersNote(p->lexer.source, name, note, sizeof(note));
+    size_t hl = strlen(hint);
+    if (note[0] && hl > 0 && hint[hl - 1] == '.' && hl + strlen(note) < n) strcat(hint, note);
+    return true;
+}
+
+static bool aetherUndeclaredAssignHintOne(AetherParser *p, const char *name, int line, char *hint, size_t n) {
     if (!p || !name || !*name || line < 2) return false;
     /* Julia's `for (city, kms) in trips` mended to a loop over the keys alone */
     const char *jlv = aetherJuliaLoopValueHint(name, line);

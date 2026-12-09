@@ -1,0 +1,10 @@
+fn main() -> Void {
+  orders = ["a:1", "b:2"]
+  let n: Int = 0;
+  skipped = 0
+  loop o in orders {
+    n = n + 1;
+  }
+  total = 0.0
+  fx { println(n, skipped, total); }
+}

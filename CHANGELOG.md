@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-9
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the same Ruby series (rounds 1206 to 1228).
+
+- **The other names set with no `let`** (`bare_others_literals_fail`, `bare_others_named_fail`). Where a name set
+  with no `let` stops the parser, as `orders = [...]` does at `loop line in orders`, the SCOPE-001 hint named that
+  line alone, and the program's `skipped = 0` and `total = 0.0` each cost a round of their own (rounds 1206 to
+  1226). The hint now names the program's other lines that set a name with no `let` and declare it nowhere, with
+  each one's `let` when its value is a literal: "Lines 4 and 8 set a name with no `let` too: `let skipped: Int =
+  0;` and `let total: Real = 0.0;`." A parameter, a `let`, a tuple's `let (q, qOk)` or a loop's variable is not
+  named, nor a word inside a string such as `"total: "`. The checks after parsing already list each such name
+  with its own hint, and they are unchanged.
+
 ## 2026-12-09-8
 
 The front end and pins pscal-core `64d6c23` and rea `6925e7f`, on `1.21-dev`; not a release. No program changes how

@@ -1,0 +1,4 @@
+Line 14 sets a name with no `let` too: `let label: Text = "x";`.
+!let total
+!let q
+!let n:

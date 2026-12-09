@@ -1,0 +1,19 @@
+const LIMIT: Int = 3;
+
+fn add(total: Int, x: Int) -> Int {
+  total = total + x;
+  ret total;
+}
+
+fn main() -> Void {
+  let (q, qOk) = try_parse_int("4");
+  q = q + 1;
+  let n: Int = 0;
+  loop k in 0..LIMIT { n = n + k; }
+  fx { println("rows = ", n); }
+  label = "x"
+  items = ["a", "b"]
+  loop o in items {
+    n = n + 1;
+  }
+}
