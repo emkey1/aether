@@ -1,0 +1,2 @@
+write `loop g in sorted(keys(gameSum)) {`
+!Object.keys

@@ -1,0 +1,2 @@
+fx { println("low: ", if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }); }
+!low.size

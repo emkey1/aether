@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-6
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's JavaScript series (rounds 1184 to 1191), walked ahead from its first program to a run with the right
+output. A new `js_hints.c` writes JavaScript's expressions the Aether way for the hints that copy them: `Object.keys(m)`
+as `keys(m)`, `xs.sort()` as `sorted(xs)`, `.join(s)` as `join(xs, s)`, `.size` as `length(...)`, `[...set]` as
+`keys(set)`, `c ? x : y` as an if-expression, `===` as `==`; what it does not know stays as written.
+
+- **`new Set()`, `new Map()` and `new Array()`** (`js_new_set_fail`). The parser took `new Set()` for a record named
+  `Set`, and the const hint wrote `let low: Set = new Set();` (round 1186). They are SYN-001 now, told their literal:
+  a set is `Map[Text, Bool] = {}`, with how to add, test and list. A program's own `type Set` keeps its `new`.
+- **A sort with a compare function** (`js_sort_compare_fail`). `Object.keys(totals).sort((a, b) => totals[b] -
+  totals[a] || a.localeCompare(b))` was told `sorted(Object.keys(totals))`, which keeps `Object.keys` and orders by
+  name (round 1190). It is told as records sorted on their fields, the minor key first.
+- **`Object.keys(m)`** (`js_object_keys_fail`, `js_loop_object_keys_fail`). "identifier 'Object' not in scope." had no
+  hint, and the loop header and the sort hint copied it; it is `keys(m)` in each.
+- **A template literal's values** (`js_template_ternary_fail`). `${low.size == 0 ? "none" : [...low].sort().join(" ")}`
+  was passed on as written; it is `if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }`.
+- **`(totals[name] || 0) + pts`** (`js_key_default_fail`). Two TYPE-001s a line, "to count a Bool" and "compare it
+  first"; now one, naming `get(totals, name, 0)`.
+- **NARROW-001 on `let bestAvg = 0;`** later given a Real. It said only "Write int(...)", and the program printed
+  `chess 13.00` for 13.75; it names the line and its Real form, `let bestAvg: Real = 0.0;`.
+- **`skipped++` inside a line** (`js_increment_lines_fail`). The `++` hint named the later lines that end in `++`, not
+  `if (bad) { skipped++; continue; }`; it names those too.
+
 ## 2026-12-09-5
 
 The front end, on `1.21-dev`, with pscal-core `cb8ab4e`; not a release. No program changes how it compiles or runs;

@@ -40,6 +40,7 @@
 #include "aether/lua_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/js_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/ocaml_hints.h"
 #include "aether/pascal_hints.h"
@@ -1793,7 +1794,7 @@ static bool aetherJsTemplateHint(const char *src, const char *at, char *hint, si
         end++;
     }
     if (*end != '`') return false;
-    char args[240];
+    char args[400];
     size_t k = 0;
     while (s < end) {
         const char *h = s;
@@ -1814,7 +1815,14 @@ static bool aetherJsTemplateHint(const char *src, const char *at, char *hint, si
         const char *tf = NULL;
         for (const char *c = v; c + 9 <= xe; c++)
             if (strncmp(c, ".toFixed(", 9) == 0) tf = c;
-        if (tf && xe[-1] == ')' && xe - (tf + 9) >= 2 && xe - (tf + 9) <= 3 && isdigit((unsigned char)tf[9])) {
+        /* `${low.size === 0 ? "none" : [...low].sort().join(" ")}` was passed
+         * on as written (a model tester's JavaScript series, walked ahead of
+         * round 1189): the value in Aether's words, `if length(low) == 0 {
+         * "none" } else { join(sorted(keys(low)), " ") }`. */
+        char jsVal[200];
+        if (aetherJsExprText(src, v, xe, jsVal, sizeof(jsVal))) {
+            w = snprintf(args + k, sizeof(args) - k, "%s%s", k ? ", " : "", jsVal);
+        } else if (tf && xe[-1] == ')' && xe - (tf + 9) >= 2 && xe - (tf + 9) <= 3 && isdigit((unsigned char)tf[9])) {
             w = snprintf(args + k, sizeof(args) - k, "%sformat_float(%.*s, %.*s)", k ? ", " : "", (int)(tf - v), v,
                          (int)(xe - 1 - (tf + 9)), tf + 9);
         } else {
@@ -2141,7 +2149,7 @@ void aetherReportMissingExpr(AetherParser *p, const char *context) {
         /* `${...}` inside: a template literal (a model tester's JavaScript series). */
         const char *e = p->current.start + 1;
         while (*e && *e != '`' && *e != '\n' && !(e[0] == '$' && e[1] == '{')) e++;
-        static PSCAL_THREAD_LOCAL char jsHint[400];
+        static PSCAL_THREAD_LOCAL char jsHint[600];
         hint = (e[0] == '$' && e[1] == '{')
                    ? (aetherJsTemplateHint(p->lexer.source, p->current.start, jsHint, sizeof(jsHint))
                           ? jsHint
@@ -6849,6 +6857,51 @@ static AST *parseNew(AetherParser *p) {
         p->hadError = true;
         freeToken(clsTok);
         return NULL;
+    }
+    /* JavaScript's `new Set()`, `new Map()` and `new Array()`, with no type
+     * argument: the parser took `new Set()` for a record named `Set`, and the
+     * const hint wrote `let low: Set = new Set();` (a model tester's
+     * JavaScript series, round 1186). A program's own type of that name keeps
+     * its `new`. */
+    if (p->current.type == REA_TOKEN_LEFT_PAREN && clsTok->value && clsStart &&
+        (!strcmp(clsTok->value, "Set") || !strcmp(clsTok->value, "Map") || !strcmp(clsTok->value, "Array"))) {
+        char decl[48];
+        snprintf(decl, sizeof(decl), "type %s", clsTok->value);
+        const char *own = p->lexer.source ? strstr(p->lexer.source, decl) : NULL;
+        bool declared = own && (own[strlen(decl)] == ' ' || own[strlen(decl)] == '{');
+        if (!declared) {
+            const char *ls = clsStart;
+            while (ls > p->lexer.source && ls[-1] != '\n') ls--;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            if (strncmp(ls, "const ", 6) == 0 || strncmp(ls, "let ", 4) == 0 || strncmp(ls, "var ", 4) == 0)
+                ls += ls[0] == 'c' ? 6 : 4;
+            const char *n0 = ls, *n1 = ls;
+            while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+            const char *q = n1;
+            while (*q == ' ') q++;
+            bool named = n1 > n0 && n1 - n0 < 40 && !isdigit((unsigned char)*n0) && (*q == '=' || *q == ':');
+            bool isSet = strcmp(clsTok->value, "Set") == 0, isMap = strcmp(clsTok->value, "Map") == 0;
+            int nl = named ? (int)(n1 - n0) : (isSet ? 4 : isMap ? 1 : 2);
+            const char *nm = named ? n0 : (isSet ? "seen" : isMap ? "m" : "xs");
+            char detail[160], hint[360];
+            snprintf(detail, sizeof(detail), "`new %s()`: a %s is not made with `new`.", clsTok->value,
+                     isSet ? "set" : isMap ? "map" : "list");
+            if (isSet)
+                snprintf(hint, sizeof(hint), "start it empty with a literal, a set being a map whose values are "
+                         "`true`: `let %.*s: Map[Text, Bool] = {};`; `%.*s[x] = true;` adds one, `has(%.*s, x)` "
+                         "tests one, and `keys(%.*s)` lists them.", nl, nm, nl, nm, nl, nm, nl, nm);
+            else if (isMap)
+                snprintf(hint, sizeof(hint), "start it empty with a literal: `let %.*s: Map[Text, Int] = {};`, with "
+                         "the value type you mean; a missing key has no default, so count with `%.*s[k] = get(%.*s, "
+                         "k, 0) + 1;`.", nl, nm, nl, nm, nl, nm);
+            else
+                snprintf(hint, sizeof(hint), "start it empty with a literal: `let %.*s: Int[] = [];`, with the "
+                         "element type you mean, and append with `%.*s = %.*s + [v];`.", nl, nm, nl, nm, nl, nm);
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", detail, hint);
+            p->hadError = true;
+            freeToken(clsTok);
+            return NULL;
+        }
     }
     AST *node = newASTNode(AST_NEW, clsTok);
     if (p->current.type == REA_TOKEN_LEFT_PAREN) {
@@ -22617,9 +22670,21 @@ static void aetherMoreLikeNote(const char *s, int line, char *hint, size_t n, bo
             for (const char *q = w; q + 1 < e; q++)
                 if (q[0] == '/' && q[1] == '/') { t = q; break; }
             while (t > w && (t[-1] == ' ' || t[-1] == '\t' || t[-1] == '\r' || t[-1] == ';')) t--;
-            if (t - w > 2 && ((t[-1] == '+' && t[-2] == '+') || (t[-1] == '-' && t[-2] == '-')) &&
-                (isalnum((unsigned char)t[-3]) || t[-3] == ']' || t[-3] == '_'))
-                lines[k++] = ln;
+            bool inc = t - w > 2 && ((t[-1] == '+' && t[-2] == '+') || (t[-1] == '-' && t[-2] == '-')) &&
+                       (isalnum((unsigned char)t[-3]) || t[-3] == ']' || t[-3] == '_');
+            /* JavaScript's `if (bad) { skipped++; continue; }`: the `++` inside
+             * a line (a model tester's JavaScript series, round 1188). */
+            for (const char *q = w + 1; !inc && q + 2 < t; q++) {
+                if (*q == '"') {
+                    for (q++; q < t && *q != '"'; q++)
+                        if (*q == '\\') q++;
+                    continue;
+                }
+                if (((q[0] == '+' && q[1] == '+') || (q[0] == '-' && q[1] == '-')) && q[2] == ';' &&
+                    (isalnum((unsigned char)q[-1]) || q[-1] == ']' || q[-1] == '_'))
+                    inc = true;
+            }
+            if (inc) lines[k++] = ln;
         }
         c = strchr(c, '\n');
     }
@@ -25955,6 +26020,15 @@ static AST *parseConstDecl(AetherParser *p) {
                 } else if (!collection && p->functionDepth > 0 &&
                     aetherConstValueText(p, nameTok->line, nameTok->value, vt, sizeof(vt))) {
                     if (tn && strncmp(tn, "__Aether", 8) == 0) { free(tn); tn = NULL; }
+                    /* JavaScript's `const low = new Set();` was told `let low:
+                     * Set = new Set();`, and `Object.keys(totals)` kept (a model
+                     * tester's JavaScript series, rounds 1186 and on): the value
+                     * in Aether's words where the build does not take it as
+                     * written. */
+                    char jsVt[120];
+                    if (aetherJsTextNeedsWords(vt) &&
+                        aetherJsExprText(p->lexer.source, vt, vt + strlen(vt), jsVt, sizeof(jsVt)))
+                        snprintf(vt, sizeof(vt), "%s", jsVt);
                     snprintf(hint, sizeof(hint), "a value worked out as the program runs is a `let`: `let %.40s%s%.60s "
                              "= %s;`.", nameTok->value, tn ? ": " : "", tn ? tn : "", vt);
                     aetherMoreLinesNote(p->lexer.source, nameTok->line, hint, sizeof(hint), 'c');

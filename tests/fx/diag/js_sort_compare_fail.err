@@ -1,0 +1,5 @@
+Text[] has no method 'sort'.
+Declare `type OrderRow { item: Text; totals: Int; }` before `fn main`
+loop a in keys(totals) { rows = rows + [new OrderRow { item: a, totals: totals[a] }]; }
+loop r in sorted_by_desc(sorted_by(rows, "item"), "totals") { order = order + [r.item]; }
+!Object.keys

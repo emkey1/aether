@@ -612,6 +612,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "assert", "check a function's values with `@pre` above it, or write `if !(...) { ... }`." },
     { "panic", "Aether has no exceptions; print a message and call `exit(1)` inside fx, or return a status value." },
     { "console", "print with `println(...)` inside `fx { ... }`." },
+    /* JavaScript's `Object.keys(totals)` was "identifier 'Object' not in
+     * scope." with no hint (a model tester's JavaScript series, walked ahead
+     * of round 1189). */
+    { "Object", "`Object.keys(m)` is `keys(m)` and `Object.values(m)` is `values(m)`, each a list; for "
+                "`Object.entries(m)`, loop over the keys, `loop k in m { ... m[k] ... }`." },
     /* `System.out.printf("%s %.2f%n", ...)` (a model tester's Java series,
      * checked ahead of round 503). `println(a, b)` alone read as Python's
      * print and printed `cy13.50` (checked ahead of round 508). */

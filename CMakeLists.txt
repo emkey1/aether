@@ -159,6 +159,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/lua_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/scala_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/julia_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/js_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/elixir_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/ocaml_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/pascal_hints.c

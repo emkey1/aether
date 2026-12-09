@@ -6087,12 +6087,60 @@ void aetherNarrowingTargetName(const char *name, char *buf, size_t n) {
     }
 }
 
+/* JavaScript's `let bestAvg = 0;` and then `bestAvg = avg;` with a Real `avg`:
+ * told only "Write int(...)", and the program printed `chess 13.00` for 13.75
+ * (a model tester's JavaScript series, walked ahead of round 1189). The line
+ * that made it Int, `let NAME = 0;` (or `: Int`) before `line`, and its Real
+ * form. */
+static bool aetherNarrowDeclNote(const char *name, int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !name || line < 2 || strlen(name) > 40) return false;
+    size_t nl = strlen(name);
+    const char *s = src;
+    int found = 0;
+    char lit[32] = "";
+    for (int l = 1; l < line && s && *s; l++) {
+        const char *le = strchr(s, '\n');
+        if (!le) le = s + strlen(s);
+        const char *c = s;
+        while (c < le && (*c == ' ' || *c == '\t')) c++;
+        if (le - c > 4 && strncmp(c, "let ", 4) == 0 && (size_t)(le - c) > 4 + nl &&
+            strncmp(c + 4, name, nl) == 0) {
+            const char *d = c + 4 + nl;
+            if (strncmp(d, ": Int", 5) == 0) d += 5;
+            while (d < le && *d == ' ') d++;
+            if (d < le && *d == '=' && d[1] != '=') {
+                d++;
+                while (d < le && *d == ' ') d++;
+                const char *v = d;
+                if (v < le && *v == '-') v++;
+                const char *ve = v;
+                while (ve < le && isdigit((unsigned char)*ve)) ve++;
+                const char *z = ve;
+                while (z < le && *z == ' ') z++;
+                if (ve > v && ve - d < 20 && z < le && *z == ';') {
+                    found = l;
+                    snprintf(lit, sizeof(lit), "%.*s", (int)(ve - d), d);
+                }
+            }
+        }
+        s = *le ? le + 1 : NULL;
+    }
+    if (!found) return false;
+    snprintf(out, n, " To keep the fraction, declare it Real where it is made: line %d is `let %s: Real = %s.0;`.",
+             found, name, lit);
+    return true;
+}
+
 static void aetherReportNarrowing(const AST *site, const char *target, const char *reason) {
-    char detail[288];
+    char detail[480], note[200] = "";
+    if (site && site->type == AST_ASSIGN && site->left && site->left->type == AST_VARIABLE && site->left->token &&
+        site->left->token->value)
+        aetherNarrowDeclNote(site->left->token->value, aetherAstNodeLine(site), note, sizeof(note));
     snprintf(detail, sizeof(detail),
              "%s is Int, but the value assigned is %s; the fractional part is "
-             "discarded silently. Write int(...) if the truncation is intended.",
-             target, reason);
+             "discarded silently.%s Write int(...) if the truncation is intended.",
+             target, reason, note);
     reportAetherWarningCoded("NARROW-001", "narrowing", aetherAstNodeLine(site), detail);
 }
 

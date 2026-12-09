@@ -1,0 +1,39 @@
+fn main() -> Void {
+    let scores: Text[] = ["ana,chess,12", "bob,poker,3", "cy,chess,15", "ana,chess,8",
+                    "bad line", "dee,boggle,6", "bob,chess,20", "ana,go,21",
+                    "eve,chess,-2", "frank,poker,x", ",,", "", "gy,go,5"];
+    let totals: Map[Text, Int] = {};
+    let games: Map[Text, Int] = {};
+    let gameSum: Map[Text, Int] = {};
+    let gameCount: Map[Text, Int] = {};
+    let low: Map[Text, Bool] = {};
+    let skipped = 0;
+    loop line in scores {
+        let parts: Text[] = line.split(",");
+        if (parts.length != 3) { skipped += 1; continue; }
+        let name: Text = parts[0].trim();
+        let game: Text = parts[1].trim();
+        let (pts, ok) = try_parse_int(parts[2].trim());
+        if (!ok || pts < 0) { skipped += 1; continue; }
+        totals[name] = (totals[name] || 0) + pts;
+        games[name] = (games[name] || 0) + 1;
+        gameSum[game] = (gameSum[game] || 0) + pts;
+        gameCount[game] = (gameCount[game] || 0) + 1;
+        if (pts < 5) { low[name] = true; }
+    }
+    let order: Text[] = sorted(Object.keys(totals));
+    loop p in order {
+        fx { println(p, ": ", games[p], " games, ", totals[p], " points"); }
+    }
+    let best = "";
+    let bestAvg = 0;
+    loop g in sorted(Object.keys(gameSum)) {
+        let avg: Real = gameSum[g] / gameCount[g];
+        if (avg > bestAvg) { bestAvg = avg; best = g; }
+    }
+    fx { println("best game: ", best, " ", format_float((bestAvg), 2)); }
+    console.log(`low: ${low.size == 0 ? "none" : [...low].sort().join(" ")}`);
+    console.log(`skipped: ${skipped}`);
+}
+
+main();

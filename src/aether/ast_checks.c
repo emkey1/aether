@@ -10,6 +10,7 @@
 #include "aether/ast_internal.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
+#include "aether/js_hints.h"
 #include "aether/elixir_hints.h"
 #include "aether/ocaml_hints.h"
 #include "aether/pascal_hints.h"
@@ -3132,6 +3133,13 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
             }
         }
     }
+    /* JavaScript's `xs.sort((a, b) => totals[b] - totals[a] || ...)`: told
+     * `sorted(Object.keys(totals))`, the compare function lost (a model
+     * tester's JavaScript series, walked ahead of round 1189). */
+    char jsSortBuf[900];
+    if (isCall && strcmp(method, "sort") == 0 && aetherTypeNameIsArray(recvType) &&
+        aetherJsSortHint(p->lexer.source, line, recvType, jsSortBuf, sizeof(jsSortBuf)))
+        hint = jsSortBuf;
     char withRecv[480];
     /* A receiver that is not a plain name came as a placeholder, `s` for
      * `parts[1].to_i`: write it as the source has it (a walk-ahead of a model
@@ -3140,8 +3148,15 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     snprintf(savedRecv, sizeof(savedRecv), "%s", g_builtinMethodRecv);
     if (g_builtinMethodRecv[0] && strlen(g_builtinMethodRecv) <= 2 &&
         aetherSourceReceiver(p, line, method, written, sizeof(written)) && strpbrk(written, "[(.\"") &&
-        strlen(written) < 60)
+        strlen(written) < 60) {
+        /* JavaScript's `Object.keys(totals)` is `keys(totals)` (the same
+         * series). */
+        char jsRecv[96];
+        if (strstr(written, "Object.") &&
+            aetherJsExprText(p->lexer.source, written, written + strlen(written), jsRecv, sizeof(jsRecv)))
+            snprintf(written, sizeof(written), "%s", jsRecv);
         snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", written);
+    }
     /* a Scala program's line, `vs.foreach { v =>` (scala_hints.c) */
     const char *scala = aetherPascalLineHint(line);
     if (!scala) scala = aetherPerlLineHint(line);
@@ -3159,7 +3174,8 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     else
         aetherDiagf("hint: %s.\n", hint == sortBuf || hint == blockBuf || hint == sliceBuf || hint == askBuf ||
                                         hint == recSortBuf || hint == compBuf || hint == appBuf || hint == bestBuf ||
-                                        hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf || hint == forIterBuf
+                                        hint == swChainBuf || hint == sortStmtBuf || hint == rsChainBuf || hint == forIterBuf ||
+                                        hint == jsSortBuf
                                         ? hint : aetherHintWithRecv(hint, recvType, withRecv, sizeof(withRecv)));
     snprintf(g_builtinMethodRecv, sizeof(g_builtinMethodRecv), "%s", savedRecv);
     aetherReportGuideHelp("SCOPE-001");

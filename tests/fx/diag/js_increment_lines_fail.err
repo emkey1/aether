@@ -1,0 +1,2 @@
+`++` is not Aether syntax.
+write `skipped += 1;`. Line 17 uses `++` or `--` too: it is written the same way.

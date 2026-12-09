@@ -12,6 +12,7 @@
 #include "core/globals.h"
 #include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
 #include "aether/hint_lines.h"  /* hintLineAt */
+#include "aether/js_hints.h"
 
 static void buildArrayAppendSteps(const AST *target, AST *item, int line,
                                   AST **outSetlenStmt, AST **outIdxAssign);
@@ -3563,7 +3564,20 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
                     else if (*x1 == ')') { if (depth == 0) break; depth--; }
                 }
                 int nl = (int)(n1 - n0), xl = (int)(x1 - x0);
-                if (*x1 == ')' && nl > 0 && nl < 40 && xl > 0 && xl < 60) {
+                /* `for (const g of Object.keys(gameSum).sort())` was told
+                 * `loop g in Object.keys(gameSum).sort() {` (a model tester's
+                 * JavaScript series, walked ahead of round 1189): the list in
+                 * Aether's words, `sorted(keys(gameSum))`. */
+                char jsList[160];
+                if (*x1 == ')' && xl > 0 && xl < 120 &&
+                    aetherJsExprText(p->lexer.source, x0, x1, jsList, sizeof(jsList)) && strlen(jsList) < 100) {
+                    x0 = jsList;
+                    x1 = jsList + strlen(jsList);
+                    xl = (int)strlen(jsList);
+                    x1 = x0 + xl;
+                }
+                bool closed = x1 > x0 && (*x1 == ')' || x0 == jsList);
+                if (closed && nl > 0 && nl < 40 && xl > 0 && xl < 100) {
                     if (*n0 == '[')
                         snprintf(ofHint, sizeof(ofHint), "a loop names one element, `loop e in %.*s { ... }`, and reads "
                                  "its parts inside: `e.field` for a record, `e[0]` for a list; a loop header has no "

@@ -1619,6 +1619,60 @@ static void compareSourceLine(int line, char *buf, size_t n);
 
 static int nodeLine(const AST *n);
 
+/* JavaScript's `(totals[name] || 0) + pts`, the default for a key that is not
+ * there yet, on line `line`: `get(totals, name, 0)` into `out` and the text as
+ * written into `what`. It drew two TYPE-001s, "`+` needs numbers ... to count a
+ * Bool" and "`||` joins two Bools ... compare it first" (a model tester's
+ * JavaScript series, walked ahead of round 1189). */
+static bool jsKeyDefault(int line, char *out, size_t n, char *what, size_t wn) {
+    const char *s = aetherGetLastSource();
+    if (!s || line < 1) return false;
+    for (int l = 1; l < line && s; l++) {
+        s = strchr(s, '\n');
+        if (s) s++;
+    }
+    if (!s) return false;
+    const char *le = strchr(s, '\n');
+    if (!le) le = s + strlen(s);
+    for (const char *o = s; o + 2 <= le; o++) {
+        if (o[0] != '|' || o[1] != '|') continue;
+        const char *r = o;
+        while (r > s && r[-1] == ' ') r--;
+        if (r <= s || r[-1] != ']') continue;
+        int d = 0;
+        const char *lb = r - 1;
+        for (; lb >= s; lb--) {
+            if (*lb == ']') d++;
+            else if (*lb == '[' && --d == 0) break;
+        }
+        if (lb < s || d != 0) continue;
+        const char *m0 = lb;
+        while (m0 > s && (isalnum((unsigned char)m0[-1]) || m0[-1] == '_')) m0--;
+        if (m0 == lb || lb - m0 > 40 || isdigit((unsigned char)*m0)) continue;
+        const char *d0 = o + 2;
+        while (d0 < le && *d0 == ' ') d0++;
+        const char *d1 = d0;
+        if (d1 < le && *d1 == '"') {
+            d1++;
+            while (d1 < le && *d1 != '"') d1++;
+            if (d1 >= le) continue;
+            d1++;
+        } else if (d1 + 1 < le && (!strncmp(d1, "[]", 2) || !strncmp(d1, "{}", 2))) {
+            d1 += 2;
+        } else {
+            if (d1 < le && *d1 == '-') d1++;
+            while (d1 < le && (isdigit((unsigned char)*d1) || *d1 == '.')) d1++;
+        }
+        if (d1 == d0 || d1 - d0 > 30) continue;
+        int kl = (int)(r - 1 - (lb + 1));
+        if (kl <= 0 || kl > 60) continue;
+        snprintf(out, n, "get(%.*s, %.*s, %.*s)", (int)(lb - m0), m0, kl, lb + 1, (int)(d1 - d0), d0);
+        snprintf(what, wn, "%.*s[%.*s] || %.*s", (int)(lb - m0), m0, kl, lb + 1, (int)(d1 - d0), d0);
+        return true;
+    }
+    return false;
+}
+
 static void ruleReport(RuleCtx *c, const AST *at, const char *detail) {
     int line = nodeLine(at);
     aetherSemanticReportCoded("TYPE-001", "type", line > 0 ? line : 1, detail, 1);
@@ -3494,6 +3548,15 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
                 st = r;
             }
             if (!side) return 0;
+            char jsGet[160], jsWhat[160];
+            if (e->token->type == TOKEN_OR && side == e->left &&
+                jsKeyDefault(nodeLine(e), jsGet, sizeof(jsGet), jsWhat, sizeof(jsWhat))) {
+                snprintf(detail, sizeof(detail),
+                         "`%s` is JavaScript's default for a key that is not there yet, and here `||` joins "
+                         "two Bools: Aether writes it `%s`.", jsWhat, jsGet);
+                ruleReport(c, e, detail);
+                return 1;
+            }
             aetherTypeFormat(st, ty, sizeof(ty));
             snprintf(detail, sizeof(detail),
                      "`%s` joins two Bools, but this side is %s: compare it first, `n != 0` "
@@ -3528,6 +3591,14 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
             return 0;
         }
         if (l.kind != AETHER_T_BOOL && r.kind != AETHER_T_BOOL) return 0;
+        /* `(totals[name] || 0) + pts`: the `||` tells it whole (jsKeyDefault). */
+        {
+            const AST *bo = l.kind == AETHER_T_BOOL ? e->left : e->right;
+            char jsGet[160], jsWhat[160];
+            if (bo && bo->type == AST_BINARY_OP && bo->token && bo->token->type == TOKEN_OR &&
+                jsKeyDefault(nodeLine(e), jsGet, sizeof(jsGet), jsWhat, sizeof(jsWhat)))
+                return 0;
+        }
         snprintf(detail, sizeof(detail),
                  "`%s` needs numbers, but an operand is Bool: to count a Bool, use "
                  "`if b { 1 } else { 0 }`.",
