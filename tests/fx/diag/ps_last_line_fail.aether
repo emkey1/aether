@@ -1,0 +1,33 @@
+// file list: path,size
+fn Get_Kb(bytes: Int) -> Real { ret round(bytes / 1024 * 100.0) / 100.0; }
+let data: Text[] = ["docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300"];
+let counts: Map[Text, Int] = {};
+let sizes: Map[Text, Int] = {};
+let exts: Map[Text, Int] = {};
+let skipped: Int = 0;
+let best: Text = "";
+let bestSize: Int = -1;
+loop line in data {
+    let parts: Text[] = split(line, ",");
+    if length(parts) != 2 { skipped += 1; continue; }
+    let path: Text = parts[0];
+    if path == "" { skipped += 1; continue; }
+    let (size, sizeOk) = try_parse_int(parts[1]); if !sizeOk || size < 0 { skipped += 1; continue; }
+    let top: Text = ""; if contains(path, "/") { top = split(path, "/")[0]; } else { top = "."; }
+    if !has(counts, top) { counts[top] = 0; }
+    if !has(sizes, top) { sizes[top] = 0; }
+    counts[top] += 1;
+    sizes[top] += size;
+    let pathParts: Text[] = split(path, "/"); let name: Text = pathParts[length(pathParts) - 1];
+    let ext: Text = ""; if contains(name, ".") { let pathDotParts: Text[] = split(path, "."); ext = pathDotParts[length(pathDotParts) - 1]; } else { ext = "none"; }
+    if !has(exts, ext) { exts[ext] = 0; }
+    exts[ext] += 1;
+    if size > bestSize { bestSize = size; best = path; }
+    if size == bestSize && path < best { best = path; }
+}
+loop k in sorted(keys(counts)) {
+    fx { println(k, ": ", counts[k], " files, ", format_float(Get_Kb(sizes[k]), 2), " KB"); }
+}
+fx { println("largest: ", best, " (", bestSize, ")"); }
+let extsItems: Text[] = []; loop item in sorted(keys(exts)) { extsItems = extsItems + [item + " " + int_to_text(exts[item])]; } fx { println("extensions: ", join(extsItems, ", ")); }
+Write-Output "skipped: $skipped"

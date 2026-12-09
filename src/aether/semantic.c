@@ -4852,6 +4852,78 @@ static bool aetherIndexOfFromHint(int line, char *out, size_t n) {
     return true;
 }
 
+/* `round(x, 2)`, the places other languages give `round` (Python's,
+ * PowerShell's `[math]::Round`, C#'s `Math.Round`): Aether's rounds to a
+ * whole number. A model tester's PowerShell series mended `[math]::Round(b /
+ * 1024, 2)` to `round(b / 1024, 2)` (round 1305), and a mended program got
+ * BUILT-002 with no hint at all. The line's call, in Aether's form. */
+static bool aetherRoundPlacesHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    for (int l = 1; src && l < line && *src; src++)
+        if (*src == '\n') l++;
+    if (!src) return false;
+    const char *at = NULL;
+    for (const char *q = src; *q && *q != '\n'; q++)
+        if (strncmp(q, "round(", 6) == 0 &&
+            (q == src || !(isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == '.'))) {
+            at = q;
+            break;
+        }
+    const char *a = at ? at + 6 : NULL, *comma = NULL, *close = NULL;
+    int d = 0;
+    for (const char *q = a; q && *q && *q != '\n' && !close; q++) {
+        if (*q == '"') {
+            for (q++; *q && *q != '"' && *q != '\n'; q++)
+                if (*q == '\\' && q[1]) q++;
+            if (*q != '"') return false;
+        } else if (*q == '(' || *q == '[' || *q == '{') d++;
+        else if (*q == ')' || *q == ']' || *q == '}') {
+            if (d-- == 0) close = q;
+        } else if (*q == ',' && d == 0) {
+            if (comma) return false;
+            comma = q;
+        }
+    }
+    if (!comma || !close) {
+        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round(x * 100.0) / 100.0` keeps "
+                         "two places, and `format_float(x, 2)` gives the text with two.");
+        return true;
+    }
+    const char *ae = comma, *da = comma + 1, *de = close;
+    while (*a == ' ') a++;
+    while (ae > a && ae[-1] == ' ') ae--;
+    while (*da == ' ') da++;
+    while (de > da && de[-1] == ' ') de--;
+    static const char *const kF[] = { "1.0", "10.0", "100.0", "1000.0", "10000.0" };
+    if (de - da != 1 || *da < '0' || *da > '4' || ae == a || ae - a > 200) {
+        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round(x * 100.0) / 100.0` keeps "
+                         "two places, and `format_float(x, 2)` gives the text with two.");
+        return true;
+    }
+    int places = *da - '0';
+    /* `a + b` before `* 100.0` needs its parentheses */
+    bool wrap = false;
+    d = 0;
+    for (const char *q = a + 1; q < ae; q++) {
+        if (*q == '"') {
+            for (q++; q < ae && *q != '"'; q++)
+                if (*q == '\\') q++;
+        } else if (*q == '(' || *q == '[' || *q == '{') d++;
+        else if (*q == ')' || *q == ']' || *q == '}') d--;
+        else if (d == 0 && strchr("+-<>=&|?", *q)) wrap = true;
+    }
+    int al = (int)(ae - a);
+    if (places == 0)
+        snprintf(out, n, "`round(%.*s, 0)` is `round(%.*s)`: Aether's `round` takes one argument and rounds to a whole "
+                         "number.", al, a, al, a);
+    else
+        snprintf(out, n, "`round(%.*s, %d)` is `round(%s%.*s%s * %s) / %s` in Aether: `round` takes one argument and "
+                         "rounds to a whole number, and `format_float(x, %d)` gives the text with %d place%s.",
+                 al, a, places, wrap ? "(" : "", al, a, wrap ? ")" : "", kF[places], kF[places], places, places,
+                 places == 1 ? "" : "s");
+    return true;
+}
+
 /* BUILT-002 for a builtin called with the wrong number of arguments. When the
  * name is also a shorter guess at a function the program declares or imports
  * (`clamp(141)` with `clampScore` exported), the arity was never the point:
@@ -4863,6 +4935,10 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
     if (!near) near = aetherCLineHint(line);
     if (!near) near = aetherPyLineHint(line);
     if (!near) near = aetherNearFunctionHint(display, 1);
+    static PSCAL_THREAD_LOCAL char roundHint[600];
+    if (!near && detail && strcmp(display, "round") == 0 && strstr(detail, "but 2 were") &&
+        aetherRoundPlacesHint(line, roundHint, sizeof(roundHint)))
+        near = roundHint;
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
         if (strstr(detail, "but 1 was"))

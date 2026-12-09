@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-22
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the PowerShell series on 2026-12-09-21: in round 1312 the tester took the
+eight lines the hint told, and the program stopped on line 15, `[int]$size = 0`, the line the hint deletes, which got
+the juxtaposition hint and no PowerShell hint; in round 1313 the tester took that hint's "or a `;`" and wrote `[int];
+$size = 0`, "this expression has no effect". Earlier, round 1305 had mended `[math]::Round($bytes / 1024, 2)` to
+`round(bytes / 1024, 2)`, which is BUILT-002 with no hint at all.
+
+- **An error on the line the PowerShell hint deletes** is told as that: "delete this line, since `let (size, sizeOk)`
+  on line 16 declares `size` in its place", with line 16 in Aether and the lines after it (`ps_deleted_line_fail`);
+  also when line 16 is Aether's already, where the line was told as a second `let size: Int = 0;`
+  (`ps_deleted_half_fail`), and when a bare `[int];` is left in front of it (`ps_bare_type_fail`).
+- **A cmdlet that starts a statement or a pipeline stage** marks a program as PowerShell by itself, so the last line
+  left, `Write-Output "skipped: $skipped"`, is told (`ps_last_line_fail`). An Aether line with a statement after a
+  block's `}`, `loop x in xs { ... } fx { ... }`, reads as Aether's again, and the count of lines still PowerShell
+  looks for `$` within each line only.
+- **`round(x, 2)`** in any program is told in Aether's form: "`round(bytes / 1024, 2)` is `round(bytes / 1024 *
+  100.0) / 100.0` in Aether: `round` takes one argument and rounds to a whole number, and `format_float(x, 2)` gives
+  the text with 2 places." A sum is wrapped, `round((a + b / 2.0) * 10.0) / 10.0` (`round_places_fail`). Walks that
+  take every hint word for word print the PowerShell task's output after three answers from the programs of rounds
+  1312 and 1313.
+
 ## 2026-12-09-21
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

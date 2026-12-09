@@ -1,0 +1,2 @@
+hint: `round(bytes / 1024, 2)` is `round(bytes / 1024 * 100.0) / 100.0` in Aether: `round` takes one argument and rounds to a whole number, and `format_float(x, 2)` gives the text with 2 places.
+hint: `round(a + b / 2.0, 1)` is `round((a + b / 2.0) * 10.0) / 10.0` in Aether

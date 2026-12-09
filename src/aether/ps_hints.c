@@ -1754,7 +1754,9 @@ static bool elseRest(PCtx *cx, const char *r, const char *b, PBuf *o) {
         pput(o, " else {");
         return xlBlockRest(cx, r2, b, o);
     }
-    return false;
+    /* a statement after the block's `}`: Aether's `loop x in xs { ... } fx { ... }` */
+    pput(o, " ");
+    return xlStmts(cx, r, b, o);
 }
 
 static bool xlBlockRest(PCtx *cx, const char *bo, const char *b, PBuf *o) {
@@ -2154,6 +2156,11 @@ static bool xlFor(PCtx *cx, const char *a, const char *b, PBuf *o) {
 static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
     trimSp(&a, &b);
     if (a == b) return true;
+    if (*a == '[' && codeClose(a, b) == b - 1) {
+        /* a bare `[int]`, left by `[int]; $n = 0` */
+        PT bt;
+        if (psType(a + 1, b - 1, &bt)) return true;
+    }
     if (kwCI(a, b, "if")) return xlIf(cx, a + 2, b, o, false);
     if (kwCI(a, b, "foreach")) return xlForeach(cx, a + 7, b, o, false);
     if (kwCI(a, b, "for")) return xlFor(cx, a + 3, b, o);
@@ -2243,6 +2250,9 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
             if (cx->typesOnly) {
                 v1->t = (PT){ strstr(eb, "try_parse_real") ? K_REAL : K_INT, S_SCALAR };
                 v2->t = (PT){ K_BOOL, S_SCALAR };
+                /* mended already: a PowerShell `[int]$n = 0` above it is still deleted */
+                if (!v1->tryLine && (strstr(eb, "try_parse_int(") == eb || strstr(eb, "try_parse_real(") == eb))
+                    v1->tryLine = cx->line;
             } else {
                 declare(cx, v1, cx->depth + cx->nest);
                 declare(cx, v2, cx->depth + cx->nest);
@@ -2454,7 +2464,16 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
     if (c < L->b) {
         /* one statement alone on its line can be a `let` a parse replaces */
         int d = 0, semis = 0;
-        for (const char *z = c; z < L->b; z++) {
+        /* `[int]; $size = 0`, the juxtaposition hint's `;` taken (a model
+         * tester's round 1313): the bare type says nothing */
+        const char *cc = c;
+        if (*cc == '[') {
+            const char *tc = codeClose(cc, L->b);
+            PT bt;
+            const char *sc = tc ? skipSp(tc + 1, L->b) : NULL;
+            if (sc && sc < L->b && *sc == ';' && psType(cc + 1, tc, &bt)) cc = sc + 1;
+        }
+        for (const char *z = cc; z < L->b; z++) {
             if (*z == '"' || *z == '\'') {
                 const char *e = strEnd(z, L->b);
                 if (!e) break;
@@ -2534,6 +2553,7 @@ bool aetherLooksLikePs(const char *src) {
                                            "New-Object", NULL };
     int sig = 0;
     unsigned marks = 0;
+    bool cmdletStmt = false;
     for (const char *c = src; *c; c++) {
         if (*c == '$' && (identStart(c[1]) || c[1] == '(' || c[1] == '{')) sig++;
         if (*c == '-' && c > src && (c[-1] == ' ' || c[-1] == '(')) {
@@ -2547,7 +2567,14 @@ bool aetherLooksLikePs(const char *src) {
         if (*c == '@' && (c[1] == '(' || c[1] == '{')) marks |= 2u;
         if (c == src || !wordCh(c[-1])) {
             for (int i = 0; cmdlets[i]; i++)
-                if (!strncasecmp(c, cmdlets[i], strlen(cmdlets[i])) && !wordCh(c[strlen(cmdlets[i])])) marks |= 4u;
+                if (!strncasecmp(c, cmdlets[i], strlen(cmdlets[i])) && !wordCh(c[strlen(cmdlets[i])])) {
+                    marks |= 4u;
+                    /* one that starts a statement, or a pipeline's stage, is PowerShell's alone: the
+                     * last line left, `Write-Output "skipped: $skipped"` (a walk of round 1312) */
+                    const char *w = c;
+                    while (w > src && (w[-1] == ' ' || w[-1] == '\t')) w--;
+                    if (w == src || w[-1] == '\n' || w[-1] == '|' || w[-1] == ';' || w[-1] == '{') cmdletStmt = true;
+                }
             if (!strncasecmp(c, "function ", 9)) {
                 const char *n = c + 9;
                 while (wordCh(*n)) n++;
@@ -2564,7 +2591,7 @@ bool aetherLooksLikePs(const char *src) {
     }
     int nm = 0;
     for (unsigned m = marks; m; m >>= 1) nm += (int)(m & 1u);
-    return (sig >= 2 && nm >= 2) || nm >= 3;
+    return (sig >= 2 && nm >= 2) || nm >= 3 || cmdletStmt;
 }
 
 static void freePlan(PCtx *cx) {
@@ -2699,7 +2726,15 @@ static const char *psHint(int line) {
     PCtx *cx = planFor(src);
     if (!cx || line > cx->n) return NULL;
     int target = line;
-    if (cx->L[line].res != X_OK) {
+    PVar *errDel = NULL;
+    if (cx->L[line].res == X_DEL) {
+        /* `[int]$size = 0`, the line the hint deletes: the line that declares
+         * `size` in its place is told (a model tester's round 1312) */
+        for (int i = 0; i < cx->nv && !errDel; i++)
+            if (cx->v[i].tryDel && cx->v[i].dimLine == line) errDel = &cx->v[i];
+        if (!errDel) return NULL;
+        target = cx->L[errDel->tryLine].res == X_OK ? errDel->tryLine : line + 1;
+    } else if (cx->L[line].res != X_OK) {
         /* the parser can stop a line late: the code line before it */
         target = 0;
         for (int l = line - 1; l >= 1 && l >= line - 2; l--) {
@@ -2710,7 +2745,7 @@ static const char *psHint(int line) {
         if (!target) return NULL;
     }
     /* the lines just above that are still PowerShell: told first */
-    for (int back = 0; back < 3; back++) {
+    for (int back = 0; back < 3 && !errDel; back++) {
         int l = target - 1;
         while (l >= 1 && cx->L[l].kind == L_BLANK) l--;
         if (l < 1 || cx->L[l].res != X_OK) break;
@@ -2753,7 +2788,7 @@ static const char *psHint(int line) {
             told[v->dimLine] = true;
         }
     }
-    if (nk == above) {
+    if (nk == above && !errDel) {
         free(told);
         return NULL;
     }
@@ -2767,13 +2802,16 @@ static const char *psHint(int line) {
     pinit(&h, g_psHint, sizeof(g_psHint));
     int fi = 0;
     while (fi < ni && (items[fi].del || items[fi].line < target)) fi++;
-    if (fi >= ni) {
+    if (fi >= ni && !errDel) {
         free(told);
         return NULL;
     }
-    PLine *F = &cx->L[items[fi].line];
-    if (items[fi].line == line) pputf(&h, "this is PowerShell: in Aether the line is `%s`.", F->xl);
-    else pputf(&h, "this is PowerShell: in Aether line %d is `%s`.", items[fi].line, F->xl);
+    if (errDel) {
+        pputf(&h, "this is PowerShell: delete this line, since `let (%s, %sOk)` on line %d declares `%s` in its place.",
+              errDel->name, errDel->name, errDel->tryLine, errDel->name);
+        if (fi < ni) pputf(&h, " In Aether line %d is `%s`.", items[fi].line, cx->L[items[fi].line].xl);
+    } else if (items[fi].line == line) pputf(&h, "this is PowerShell: in Aether the line is `%s`.", cx->L[items[fi].line].xl);
+    else pputf(&h, "this is PowerShell: in Aether line %d is `%s`.", items[fi].line, cx->L[items[fi].line].xl);
     int rest[16], nr = 0;
     for (int i = 0; i < ni; i++)
         if (i != fi && !items[i].del) rest[nr++] = i;
@@ -2792,7 +2830,7 @@ static const char *psHint(int line) {
         if (!items[i].del) continue;
         for (int k = 0; k < cx->nv; k++) {
             PVar *v = &cx->v[k];
-            if (v->tryDel && v->dimLine == items[i].line)
+            if (v->tryDel && v->dimLine == items[i].line && v != errDel)
                 pputf(&h, " Delete line %d: `let (%s, %sOk)` on line %d declares `%s`.", v->dimLine, v->name, v->name,
                       v->tryLine, v->name);
         }
@@ -2823,7 +2861,7 @@ static const char *psHint(int line) {
         PLine *L = &cx->L[l];
         if (told[l] || L->kind == L_BLANK || (L->res != X_OK && L->res != X_FAIL)) continue;
         if (L->res == X_FAIL && L->kind != L_CODE) continue;
-        if (L->res == X_FAIL && !strchr(L->a, '$')) continue;
+        if (L->res == X_FAIL && !memchr(L->a, '$', (size_t)(L->b - L->a))) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;
