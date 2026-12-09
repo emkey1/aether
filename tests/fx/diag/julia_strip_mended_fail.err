@@ -1,0 +1,5 @@
+line 16 sets `name` with no `let`, and this is Julia: in Aether line 16 is `let name: Text = trim(parts[0]);`
+Line 17 indexes `parts` from 1 too: in Aether it is `let title: Text = trim(parts[1]);`
+identifier 'strip' not in scope.
+hint: did you mean 'trim(s)'? It trims both ends.
+!this is Python

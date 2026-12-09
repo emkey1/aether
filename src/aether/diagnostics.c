@@ -476,6 +476,14 @@ static const AetherNameHint kAetherNameHints[] = {
     { "delete", "to take a key out of a map, write `remove(m, key);`." },
     { "put", "to store in a map, write `m[key] = value;`." },
     { "haskey", "did you mean 'has(m, k)'?" },
+    /* Julia's text functions, once its blocks and `tryparse` are mended and the
+     * program no longer reads as Julia (a model tester's round 1180: `strip`
+     * had no hint). */
+    { "strip", "did you mean 'trim(s)'? It trims both ends." },
+    { "lstrip", "Aether's 'trim(s)' trims both ends; it has no left-only trim." },
+    { "rstrip", "Aether's 'trim(s)' trims both ends; it has no right-only trim." },
+    { "isempty", "write `length(x) == 0`: 'length' counts a Text's characters, a list's elements or a map's keys." },
+    { "occursin", "did you mean 'contains(s, x)'? Julia's `occursin(x, s)` has the text second." },
     { "get_or", "did you mean 'get(m, k, default)'?" },
     { "get_or_default", "did you mean 'get(m, k, default)'?" },
     { "getordefault", "did you mean 'get(m, k, default)'?" },

@@ -219,12 +219,35 @@ static int lineCount(const char *src) {
 
 /* the line ends with `;` as written: mended already (lineCode's trim drops
  * the `;`, so `b[-1] == ';'` after it never held) */
+static bool juliaCallIn(const char *a, const char *b);
 static bool lineMended(const char *src, int line) {
     const char *ls = lineAt(src, line);
     if (!ls) return false;
     const char *e = codeEnd(ls, lineEnd(ls));
     while (e > ls && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
-    return e > ls && e[-1] == ';';
+    /* a line ending `;` that still calls Julia's `strip` was not written from a
+     * hint, and its indexes are Julia's still (a model tester's round 1180:
+     * `let (d, ok) = try_parse_int(strip(parts[3]));`) */
+    return e > ls && e[-1] == ';' && !juliaCallIn(ls, e);
+}
+
+/* `strip(`, `haskey(` and the like as free calls: Julia's, in no other language here */
+static bool juliaCallIn(const char *a, const char *b) {
+    static const char *const kCalls[] = { "strip(", "lstrip(", "rstrip(", "haskey(", "isempty(", "occursin(",
+                                          "uppercase(", "lowercase(", "startswith(", "endswith(" };
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"') {
+            for (c++; c < b && *c != '"'; c++)
+                if (*c == '\\') c++;
+            continue;
+        }
+        if (c > a && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+        for (size_t k = 0; k < sizeof(kCalls) / sizeof(kCalls[0]); k++) {
+            size_t n = strlen(kCalls[k]);
+            if ((size_t)(b - c) >= n && strncmp(c, kCalls[k], n) == 0) return true;
+        }
+    }
+    return false;
 }
 
 static PSCAL_THREAD_LOCAL const char *g_src;
@@ -378,8 +401,13 @@ static bool looksLikeJulia(const char *src) {
             else if (startsWith(c, b, "strip(") || startsWith(c, b, "lstrip(") || startsWith(c, b, "rstrip(") ||
                      startsWith(c, b, "haskey(") || startsWith(c, b, "isempty(") || startsWith(c, b, "occursin(") ||
                      startsWith(c, b, "uppercase(") || startsWith(c, b, "lowercase(") ||
-                     startsWith(c, b, "startswith(") || startsWith(c, b, "endswith("))
-                strong |= 1u << 13;
+                     startsWith(c, b, "startswith(") || startsWith(c, b, "endswith(")) {
+                /* not a function the program declares itself */
+                char decl[40];
+                const char *pe = memchr(c, '(', (size_t)(b - c));
+                snprintf(decl, sizeof(decl), "fn %.*s(", (int)(pe - c), c);
+                if (!strstr(src, decl)) strong |= 1u << 13;
+            }
             else if (startsWith(c, b, "@sprintf(") || startsWith(c, b, "@printf("))
                 strong |= 1u << 9;
             else if (startsWith(c, b, "::Int") || startsWith(c, b, "::String") || startsWith(c, b, "::Float64") ||
@@ -393,8 +421,12 @@ static bool looksLikeJulia(const char *src) {
      * `"$x"` with one of Julia's own words once the blocks are mended (Kotlin's `"$x"` comes with
      * `fun`, `val` and `null`, none of which is counted here) */
     bool interp = strong & (1u << 15);
+    /* `strip(x)` and the like as free functions are Julia's alone (Python, Ruby
+     * and the rest spell them as methods): still there once every `end`,
+     * `tryparse` and print is mended (a model tester's round 1180, whose
+     * `name = strip(parts[1])` was told only "declare it first with `let`") */
     return (ends >= 1 && (bits >= 1 || interp)) || bits >= 2 || (bits >= 1 && interp) ||
-           (strong & ((1u << 11) | (1u << 12)));
+           (strong & ((1u << 11) | (1u << 12) | (1u << 13)));
 }
 
 /* ---- types ---- */
@@ -1921,7 +1953,8 @@ static void shiftNote(int skipFrom, int skipTo, int skipAlso, int skipAlso2, cha
         if ((l >= skipFrom && l <= skipTo) || l == skipAlso || l == skipAlso2) continue;
         if (!lineCode(g_src, l, &a, &b) || a >= b) continue;
         /* mended lines are Aether's, counted from 0 */
-        if (startsWord(a, b, "let") || startsWith(a, b, "fx {") || lineMended(g_src, l) || b[-1] == '{' || b[-1] == '}')
+        if (!juliaCallIn(a, b) &&
+            (startsWord(a, b, "let") || startsWith(a, b, "fx {") || lineMended(g_src, l) || b[-1] == '{' || b[-1] == '}'))
             continue;
         for (int i = 0; i < g_nshift && told < 3; i++) {
             size_t wl = strlen(g_shift[i]);
