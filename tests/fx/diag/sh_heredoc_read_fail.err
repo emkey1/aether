@@ -1,0 +1,9 @@
+this is Bash: delete line 2: an Aether program stops at its first error
+`let data: Text[] = ["ana,pen,3,1.50", "Bob,pad,2,4.00", "cy,mug,x,6.50"];`
+`fn is_whole(s: Text) -> Bool { ret is_digit(s); }`
+`loop line in data { let fields: Text[] = split(line, ","); loop length(fields) < 5 { fields = fields + [""]; } let customer: Text = fields[0];
+let extra: Text = join(fields[4..], ",");`
+`if extra != "" || price == "" { skipped += 1; continue; }`
+`customer = lower(customer);`
+`f() { [[ $1 ... ]]; }` is `fn f(s: Text) -> Bool { ret ...; }`, and `if ! f "$x"` is `if !f(x)`
+`$(echo "$a * $b" | bc)` is `parse_float(a) * parse_float(b)`, a `Real`

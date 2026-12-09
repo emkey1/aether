@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-26
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1339, the Bash series' second task, whose
+first program the Bash module could not tell at all.
+
+- A Bash program whose error line is one the module deletes (`set -euo pipefail`) is told: delete that line, then the
+  lines after it in Aether. The module had given up, and the general SYN-001 hint was shown.
+- The Bash module tells more of Bash: a here-document of lines (`data=$(cat <<'EOF' ... EOF)`, `mapfile -t rows
+  <<'EOF'`) is a `Text[]`; `while IFS=, read -r a b c; do ... done <<< "$data"` is `loop line in data { ... }` with
+  each field from `split(line, ",")` (the last name takes the rest, as in Bash); a one-line test function,
+  `is_whole() { [[ "$1" =~ ^[0-9]+$ ]]; }`, is `fn is_whole(s: Text) -> Bool { ret is_digit(s); }`; `${s,,}` and
+  `${s^^}` are `lower(s)` and `upper(s)`; `${s%%|*}`, `${s#*|}` and `${s##*|}` are `split` and a slice; `=~` with
+  `^[0-9]+(\.[0-9]+)?$` or `^-?[0-9]+$` is told with `is_digit`; `$(echo "$a * $b" | bc)` is a `Real` (not a
+  division without `-l`, which `bc` makes whole); `$(printf '%.2f' "$x")` is `format_float`; and the two report
+  pipelines, `for k in "${!m[@]}"; do echo "$k ${m[$k]}"; done | sort -k2,2nr -k1,1` into `head -n1` or into
+  `paste -sd, -`, are a loop over `keys(m)` for the largest and a `sorted_by` over records for all of them.
+- Bash's `&&` and `||` in a condition bind alike, from the left: `if ! a || b` is `if !a || b`. The module had read
+  `!` over the whole condition.
+- `read` into four or more names now gives each its `Text`; the module had typed only the first three.
+- `AETHER_SH_DEBUG=1` prints the Bash module's reading of each line to stderr, for its tests.
+
 ## 2026-12-09-25
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

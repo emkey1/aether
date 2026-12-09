@@ -1,0 +1,8 @@
+declare -A tot
+tot[pen]=11
+tot[mug]=2
+tot[cup]=2
+best=$(for k in "${!tot[@]}"; do echo "$k ${tot[$k]}"; done | sort -k2,2nr -k1,1 | head -n1)
+echo "best: ${best% *} (${best#* })"
+items=$(for k in "${!tot[@]}"; do echo "$k ${tot[$k]}"; done | sort -k2,2nr -k1,1 | paste -sd, - | sed 's/,/, /g')
+echo "items: $items"

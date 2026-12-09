@@ -1,0 +1,9 @@
+#!/bin/bash
+key="ana|pen"
+c=${key%%|*}
+i=${key#*|}
+echo "${c^^} $i"
+x=$(echo "1.50 * 3" | bc)
+printf '%.2f\n' "$x"
+y=$(echo "7 / 2" | bc)
+echo "$y"

@@ -1,0 +1,4 @@
+this is Bash
+`let best: Text = ""; loop k in sorted(keys(tot)) { if best == "" || tot[k] > tot[best] { best = k; } }`
+`fx { println("best: ", best, " (", tot[best], ")"); }`
+loop row in sorted_by_desc(sorted_by(rows, "key"), "value") { if items != "" { items = items + ", "; } items = items + row.key + " " + int_to_text(row.value); }

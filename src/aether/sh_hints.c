@@ -418,13 +418,14 @@ typedef struct {
     bool rmwFirst, loopVar, declared, seen, fixed; /* fixed: its `let` is already in Aether */
     int hoistLine;
     int paramOf, paramN; /* `local x=$1` */
+    char pairMap[48];    /* `top=$(... | sort -k2,2nr | head -n1)`: the map whose key it holds */
 } SVar;
 
 typedef struct {
     char name[48];
     int line, endLine, depth, nparams;
     int pvar[9];
-    bool value, retSet, aeth;
+    bool value, retSet, aeth, pred; /* pred: `f() { [[ ... ]]; }`, a test */
     ST ret;
     int retPlaces;
 } SFn;
@@ -436,7 +437,8 @@ enum {
     F_ASSIGN = 1u << 0, F_DECL = 1u << 1, F_FOR = 1u << 2, F_IF = 1u << 3, F_CLOSE = 1u << 4, F_ARITH = 1u << 5,
     F_TEST = 1u << 6, F_ECHO = 1u << 7, F_PRINTF = 1u << 8, F_READ = 1u << 9, F_LEN = 1u << 10, F_DEFAULT = 1u << 11,
     F_CASE = 1u << 12, F_FN = 1u << 13, F_AWK = 1u << 14, F_SORT = 1u << 15, F_REGEX = 1u << 16, F_COND = 1u << 17,
-    F_CMT = 1u << 18
+    F_CMT = 1u << 18, F_HERE = 1u << 19, F_BC = 1u << 20, F_PAIRS = 1u << 21, F_PATTERN = 1u << 22,
+    F_PRED = 1u << 23
 };
 
 typedef struct {
@@ -446,6 +448,11 @@ typedef struct {
     char *xl;
     unsigned forms;
     char why[200];
+    int hereEnd, hereDelim; /* a here-document's opener: its last line, and its delimiter's */
+    bool hereBody;          /* a here-document's line, or the `)` after it */
+    bool hereQuoted, hereDash;
+    const char *hsA, *hsB; /* a `while read` opener: the word its `done <<<` reads */
+    bool doneHere;          /* `done <<< "$data"` */
 } SLine;
 
 #define SH_MAXV 200
@@ -504,6 +511,10 @@ static SVar *addV(SCx *cx, const char *a, const char *b, bool local) {
     v->paramOf = -1;
     v->homeDepth = local ? cx->L[cx->line].inDepth : 0;
     return v;
+}
+
+static SVar *findVs(SCx *cx, const char *s) {
+    return findV(cx, s, s + strlen(s));
 }
 
 static void noteUse(SCx *cx, SVar *v) {
@@ -623,6 +634,61 @@ static bool paramRef(SCx *cx, int n, SBuf *o, EV *ev) {
     return false;
 }
 
+/* `${s,,}`, `${s%%|*}`, `${s#*|}`, `${s##*|}`, and `${top% *}` / `${top#* }` of a
+ * `top` that holds `key value` (a model tester's round 1339) */
+static bool patternExp(SCx *cx, const char *na, const char *ne, bool indexed, const char *base, const char *r,
+                       const char *b, SBuf *o, EV *ev) {
+    SVar *v = indexed ? NULL : findV(cx, na, ne);
+    if (v && v->pairMap[0] && (spanIs(r, b, "% *") || spanIs(r, b, "%% *"))) {
+        bput(o, base);
+        *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
+        cx->forms |= F_PAIRS;
+        return o->ok;
+    }
+    if (v && v->pairMap[0] && (spanIs(r, b, "#* ") || spanIs(r, b, "##* "))) {
+        SVar *m = findV(cx, v->pairMap, v->pairMap + strlen(v->pairMap));
+        if (!m || (!cx->typesOnly && m->t.k == K_NONE)) return false;
+        noteUse(cx, m);
+        bputf(o, "%s[%s]", m->name, base);
+        *ev = (EV){ { m->t.k, S_SCALAR }, -1, P_PRIM };
+        cx->forms |= F_PAIRS;
+        return o->ok;
+    }
+    if (ev->t.k != K_TEXT && !(cx->typesOnly && ev->t.k == K_NONE)) return false;
+    if (spanIs(r, b, ",,") || spanIs(r, b, "^^")) bputf(o, "%s(%s)", r[0] == ',' ? "lower" : "upper", base);
+    else {
+        int kind = 0;
+        const char *pa = NULL, *pb = NULL;
+        if (b - r >= 4 && r[0] == '%' && r[1] == '%' && b[-1] == '*') {
+            kind = 1;
+            pa = r + 2;
+            pb = b - 1;
+        } else if (b - r >= 4 && r[0] == '#' && r[1] == '#' && r[2] == '*') {
+            kind = 3;
+            pa = r + 3;
+            pb = b;
+        } else if (b - r == 3 && r[0] == '#' && r[1] == '*') {
+            kind = 2;
+            pa = r + 2;
+            pb = b;
+        } else return false;
+        if (pa >= pb || pb - pa > 16) return false;
+        for (const char *z = pa; z < pb; z++)
+            if (strchr("*?[]$\"'\\{}", *z)) return false;
+        char pat[64];
+        SBuf po;
+        binit(&po, pat, sizeof(pat));
+        putStr(&po, pa, pb);
+        if (!po.ok) return false;
+        if (kind == 1) bputf(o, "split(%s, %s)[0]", base, pat);
+        else if (kind == 2) bputf(o, "%s[index_of(%s, %s) + 1..]", base, base, pat);
+        else bputf(o, "split(%s, %s)[length(split(%s, %s)) - 1]", base, pat, base, pat);
+    }
+    *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
+    cx->forms |= F_PATTERN;
+    return o->ok;
+}
+
 /* `${...}`'s inside */
 static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
     char ob[EB];
@@ -719,7 +785,13 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
                 cx->forms |= F_DEFAULT;
             }
             /* a plain name with a default: Aether's names always have a value */
-        } else return false;
+        } else {
+            char base[EB];
+            if (indexed) snprintf(base, sizeof(base), "%.*s[%s]", (int)(ne - na), na, ib);
+            else snprintf(base, sizeof(base), "%s", ob);
+            binit(&o, ob, sizeof(ob));
+            if (!patternExp(cx, na, ne, indexed, base, r, b, &o, &ev)) return false;
+        }
     } else if (indexed) {
         bputf(&o, "%.*s[%s]", (int)(ne - na), na, ib);
     }
@@ -1225,6 +1297,48 @@ static bool awkSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
     return o->ok;
 }
 
+/* `echo "${t[$c]:-0} + $q * $p" | bc`: the sum on `Real`s (a model tester's round 1339) */
+static bool bcSub(SCx *cx, const Tok *w, bool lib, SBuf *o, EV *ev) {
+    const char *a = w->a, *b = w->b;
+    if (b - a < 3 || (*a != '"' && *a != '\'') || b[-1] != *a) return false;
+    a++;
+    b--;
+    for (const char *z = a; z < b; z++)
+        if (*z == '"' || *z == '\'' || *z == '\\' || *z == ';' || *z == '^' || *z == '=' ||
+            /* without `-l`, `bc` divides to whole numbers: `7 / 2` is 3 */
+            (!lib && (*z == '/' || *z == '%')))
+            return false;
+    if (!arith(cx, a, b, o, ev, true)) return false;
+    cx->forms |= F_BC;
+    return o->ok;
+}
+
+/* `$(printf '%.2f' "$x")`: the text it prints */
+static bool printfSub(SCx *cx, Tok *t, int n, SBuf *o, EV *ev) {
+    if (n != 3 || t[1].k != T_WORD || t[2].k != T_WORD) return false;
+    const char *fa = t[1].a, *fb = t[1].b;
+    if (fb - fa < 4 || (*fa != '\'' && *fa != '"') || fb[-1] != *fa) return false;
+    fa++;
+    fb--;
+    char vb[EB];
+    SBuf vo;
+    binit(&vo, vb, sizeof(vb));
+    EV v;
+    if (!wordVal(cx, t[2].a, t[2].b, &vo, &v)) return false;
+    int places = -1;
+    if (fb - fa == 4 && fa[0] == '%' && fa[1] == '.' && isdigit((unsigned char)fa[2]) && fa[3] == 'f') places = fa[2] - '0';
+    else if (!(fb - fa == 2 && fa[0] == '%' && (fa[1] == 'd' || fa[1] == 's'))) return false;
+    if (places >= 0) {
+        if (v.t.k == K_TEXT) bputf(o, "format_float(parse_float(%s), %d)", vb, places);
+        else if (v.t.k == K_INT) bputf(o, "format_float(real(%s), %d)", vb, places);
+        else if (v.t.k == K_REAL || (cx->typesOnly && v.t.k == K_NONE)) bputf(o, "format_float(%s, %d)", vb, places);
+        else return false;
+    } else if (!asType(o, vb, v, K_TEXT, -1)) return false;
+    *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
+    cx->forms |= F_PRINTF;
+    return o->ok;
+}
+
 /* the value a `$(...)` gives */
 static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
     trimSp(&a, &b);
@@ -1239,6 +1353,9 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
             pipe = i;
             break;
         }
+    if (pipe == 2 && tokIs(&t[0], "echo") && tokIs(&t[3], "bc") && (n == 4 || (n == 5 && tokIs(&t[4], "-l"))))
+        return bcSub(cx, &t[1], n == 5, o, ev);
+    if (pipe < 0 && tokIs(&t[0], "printf")) return printfSub(cx, t, n, o, ev);
     if (pipe > 0) {
         int last = n;
         for (int i = n - 1; i > pipe; i--)
@@ -1417,16 +1534,31 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
     if (spanIs(op->a, op->b, "=~") && s->dbl) {
         s->i++;
         if (s->i >= s->n || t[s->i].k != T_WORD) return false;
-        const Tok *re = &t[s->i++];
-        const char *ra = re->a, *rb = re->b;
-        if (rb - ra >= 2 && (*ra == '\'' || *ra == '"') && rb[-1] == *ra) {
+        const char *ra = t[s->i].a, *rb;
+        if (*ra == '\'' || *ra == '"') {
+            rb = t[s->i++].b;
+            if (rb - ra < 2 || rb[-1] != *ra) return false;
             ra++;
             rb--;
+        } else {
+            /* `^[0-9]+(\.[0-9]+)?$`: its `(` split it into tokens; it ends at a space */
+            const char *lim = t[s->n - 1].b;
+            rb = ra;
+            while (rb < lim && *rb != ' ' && *rb != '\t') rb++;
+            while (s->i < s->n && t[s->i].a < rb) s->i++;
         }
-        if (!(spanIs(ra, rb, "^[0-9]+$") || spanIs(ra, rb, "^[[:digit:]]+$"))) return false;
         if (av.t.k != K_TEXT && !(cx->typesOnly && av.t.k == K_NONE)) return false;
-        bputf(o, "is_digit(%s)", ab);
-        *pr = P_PRIM;
+        if (spanIs(ra, rb, "^[0-9]+$") || spanIs(ra, rb, "^[[:digit:]]+$")) {
+            bputf(o, "is_digit(%s)", ab);
+            *pr = P_PRIM;
+        } else if (spanIs(ra, rb, "^[0-9]+(\\.[0-9]+)?$") || spanIs(ra, rb, "^[0-9]+([.][0-9]+)?$")) {
+            bputf(o, "is_digit(%s) || (length(split(%s, \".\")) == 2 && is_digit(split(%s, \".\")[0]) && "
+                     "is_digit(split(%s, \".\")[1]))", ab, ab, ab, ab);
+            *pr = P_OR;
+        } else if (spanIs(ra, rb, "^-?[0-9]+$")) {
+            bputf(o, "is_digit(%s) || (starts_with(%s, \"-\") && is_digit(%s[1..]))", ab, ab, ab);
+            *pr = P_OR;
+        } else return false;
         cx->forms |= F_REGEX;
         return o->ok;
     }
@@ -1520,6 +1652,31 @@ static bool testSpan(SCx *cx, const char *a, const char *b, bool dbl, SBuf *o, i
 
 static bool xlList(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens);
 
+static int compoundEnd(Tok *t, int i, int j);
+
+/* `is_whole "$qty"`: a call of the program's test function */
+static bool predCall(SCx *cx, SFn *f, Tok *t, int i, int j, SBuf *o, int *pr) {
+    bputf(o, "%s(", f->name);
+    for (int k = i; k < j; k++) {
+        if (t[k].k != T_WORD || k - i >= 9) return false;
+        char ab[EB];
+        SBuf ao;
+        binit(&ao, ab, sizeof(ab));
+        EV av;
+        if (!wordVal(cx, t[k].a, t[k].b, &ao, &av)) return false;
+        if (k > i) bput(o, ", ");
+        int pi = f->pvar[k - i];
+        if (pi >= 0 && cx->typesOnly) cx->v[pi].as |= kBit(av.t.k);
+        if (pi >= 0 && !cx->typesOnly) {
+            if (!asType(o, ab, av, cx->v[pi].t.k, -1)) return false;
+        } else bput(o, ab);
+    }
+    bput(o, ")");
+    *pr = P_PRIM;
+    cx->forms |= F_PRED;
+    return o->ok;
+}
+
 /* a command as a condition: a test, `(( ))`, `! cmd`, `true` */
 static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
     if (j - i == 1 && t[i].k == T_ARITH) {
@@ -1540,6 +1697,34 @@ static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
         return o->ok;
     }
     if (j - i == 1 && t[i].k == T_DBRACK) return testSpan(cx, t[i].a, t[i].b, true, o, pr);
+    /* `! a || b` is `(! a) || b`, and `a || b && c` is `(a || b) && c`: Bash's
+     * `&&` and `||` bind alike, from the left (a model tester's round 1339) */
+    {
+        int last = -1;
+        for (int k = i; k < j; k++) {
+            if (tokIs(&t[k], "{")) {
+                int e = compoundEnd(t, k, j);
+                if (e < 0) return false;
+                k = e - 1;
+                continue;
+            }
+            if (t[k].k == T_AND || t[k].k == T_OR) last = k;
+        }
+        if (last > i) {
+            char lb[EB], rb[EB];
+            SBuf lo, ro;
+            binit(&lo, lb, sizeof(lb));
+            binit(&ro, rb, sizeof(rb));
+            int lp, rp;
+            if (!condOf(cx, t, i, last, &lo, &lp) || !condOf(cx, t, last + 1, j, &ro, &rp)) return false;
+            int need = t[last].k == T_AND ? P_AND : P_OR;
+            wrap(o, lb, lp, need);
+            bput(o, t[last].k == T_AND ? " && " : " || ");
+            wrap(o, rb, rp, need + 1);
+            *pr = need;
+            return o->ok;
+        }
+    }
     if (j - i >= 2 && tokIs(&t[i], "[") && tokIs(&t[j - 1], "]")) {
         if (!testSpan(cx, t[i + 1].a, t[j - 2].b, false, o, pr)) return false;
         return true;
@@ -1560,22 +1745,10 @@ static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
         *pr = P_PRIM;
         return o->ok;
     }
-    /* `c1 && c2` inside an `if`'s condition */
-    for (int k = i; k < j; k++)
-        if (t[k].k == T_AND || t[k].k == T_OR) {
-            char lb[EB], rb[EB];
-            SBuf lo, ro;
-            binit(&lo, lb, sizeof(lb));
-            binit(&ro, rb, sizeof(rb));
-            int lp, rp;
-            if (!condOf(cx, t, i, k, &lo, &lp) || !condOf(cx, t, k + 1, j, &ro, &rp)) return false;
-            int need = t[k].k == T_AND ? P_AND : P_OR;
-            wrap(o, lb, lp, need);
-            bput(o, t[k].k == T_AND ? " && " : " || ");
-            wrap(o, rb, rp, need + 1);
-            *pr = need;
-            return o->ok;
-        }
+    if (t[i].k == T_WORD) {
+        SFn *f = findF(cx, t[i].a, t[i].b);
+        if (f && f->pred) return predCall(cx, f, t, i + 1, j, o, pr);
+    }
     return false;
 }
 
@@ -1599,7 +1772,7 @@ static bool assignTo(SCx *cx, SVar *v, const char *val, EV ev, SBuf *o, bool loc
     if (v->t.shape == S_SCALAR && ev.t.shape == S_SCALAR) {
         if (!asType(&vo, val, ev, v->t.k, v->places)) return false;
     } else bput(&vo, val);
-    bool let = !cx->typesOnly && !v->declared && !v->loopVar;
+    bool let = !cx->typesOnly && !v->declared && (!v->loopVar || v->firstLine == cx->line);
     if (let) {
         char tt[48];
         if (!typeText(v->t, tt, sizeof(tt))) return false;
@@ -1609,6 +1782,143 @@ static bool assignTo(SCx *cx, SVar *v, const char *val, EV ev, SBuf *o, bool loc
     noteUse(cx, v);
     cx->forms |= F_ASSIGN;
     return o->ok;
+}
+
+/* `sort`'s options for `key value` lines: the value's field numeric, in
+ * order or reversed, ties by the key; -1 when they say anything else */
+static int sortPairs(Tok *t, int i, int j, bool *rev) {
+    bool num = false, key2 = false;
+    *rev = false;
+    for (int k = i; k < j; k++) {
+        if (t[k].k != T_WORD || t[k].a[0] != '-') return -1;
+        const char *z = t[k].a + 1, *e = t[k].b;
+        if (z < e && *z == 'k') {
+            z++;
+            if (z == e && k + 1 < j) {
+                k++;
+                z = t[k].a;
+                e = t[k].b;
+            }
+            int f = 0;
+            while (z < e && isdigit((unsigned char)*z)) f = f * 10 + (*z++ - '0');
+            if (z < e && *z == ',') {
+                z++;
+                int f2 = 0;
+                while (z < e && isdigit((unsigned char)*z)) f2 = f2 * 10 + (*z++ - '0');
+                if (f2 != f) return -1;
+            }
+            bool kn = false, kr = false;
+            for (; z < e; z++) {
+                if (*z == 'n' || *z == 'g') kn = true;
+                else if (*z == 'r') kr = true;
+                else return -1;
+            }
+            if (f == 2) {
+                key2 = true;
+                num |= kn;
+                *rev |= kr;
+            } else if (f != 1 || kr || kn) return -1;
+            continue;
+        }
+        for (; z < e; z++) {
+            if (*z == 'n' || *z == 'g') num = true;
+            else if (*z == 'r') *rev = true;
+            else return -1;
+        }
+    }
+    return key2 && num ? 1 : -1;
+}
+
+/* `top=$(for c in "${!m[@]}"; do echo "$c ${m[$c]}"; done | sort -k2,2nr -k1,1 | head -n1)`
+ * and `... | paste -sd, - | sed 's/,/, /g'`: the key with the largest value, and
+ * all of them in order (a model tester's round 1339); -1 when it is not that */
+static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) {
+    Tok t[MAXTOK];
+    int n = tokenize(a, b, t, MAXTOK);
+    if (n < 15 || !tokIs(&t[0], "for") || t[1].k != T_WORD || !isIdentSpan(t[1].a, t[1].b) || !tokIs(&t[2], "in") ||
+        t[3].k != T_WORD || t[4].k != T_SEMI || !tokIs(&t[5], "do") || !tokIs(&t[6], "echo") || t[7].k != T_WORD ||
+        t[8].k != T_SEMI || !tokIs(&t[9], "done") || t[10].k != T_PIPE || !tokIs(&t[11], "sort"))
+        return -1;
+    char K[48];
+    if (t[1].b - t[1].a >= 40) return -1;
+    snprintf(K, sizeof(K), "%.*s", (int)(t[1].b - t[1].a), t[1].a);
+    const char *wa = t[3].a, *wb = t[3].b;
+    if (wb - wa > 2 && *wa == '"' && wb[-1] == '"') {
+        wa++;
+        wb--;
+    }
+    if (wb - wa < 8 || strncmp(wa, "${!", 3) != 0 || strncmp(wb - 4, "[@]}", 4) != 0) return -1;
+    const char *ma = wa + 3, *mb = wb - 4;
+    if (!isIdentSpan(ma, mb) || mb - ma >= 40) return -1;
+    char want[160], want2[160];
+    snprintf(want, sizeof(want), "\"$%s ${%.*s[$%s]}\"", K, (int)(mb - ma), ma, K);
+    snprintf(want2, sizeof(want2), "\"${%s} ${%.*s[$%s]}\"", K, (int)(mb - ma), ma, K);
+    if (!spanIs(t[7].a, t[7].b, want) && !spanIs(t[7].a, t[7].b, want2)) return -1;
+    int k = 12;
+    while (k < n && t[k].k != T_PIPE) k++;
+    bool rev;
+    if (sortPairs(t, 12, k, &rev) < 0 || k >= n) return -1;
+    SVar *m = findV(cx, ma, mb);
+    if (!m) return cx->typesOnly ? -1 : 0;
+    noteUse(cx, m);
+    if (!cx->typesOnly && (m->shape != S_MAP || (m->t.k != K_INT && m->t.k != K_REAL && m->t.k != K_TEXT))) return 0;
+    k++;
+    const char *cmp = rev ? ">" : "<";
+    if (tokIs(&t[k], "head") &&
+        ((k + 2 == n && (tokIs(&t[k + 1], "-n1") || tokIs(&t[k + 1], "-1"))) ||
+         (k + 3 == n && tokIs(&t[k + 1], "-n") && tokIs(&t[k + 2], "1")))) {
+        if (cx->typesOnly) snprintf(v->pairMap, sizeof(v->pairMap), "%s", m->name);
+        if (!assignTo(cx, v, "\"\"", (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return 0;
+        bputf(o, " loop %s in sorted(keys(%s)) { if %s == \"\" || %s[%s] %s %s[%s] { %s = %s; } }", K, m->name, v->name,
+              m->name, K, cmp, m->name, v->name, v->name, K);
+        cx->forms |= F_PAIRS;
+        return o->ok ? 1 : 0;
+    }
+    if (!tokIs(&t[k], "paste")) return -1;
+    char args[64] = "";
+    size_t al = 0;
+    int q = k + 1;
+    for (; q < n && t[q].k == T_WORD; q++)
+        for (const char *z = t[q].a; z < t[q].b && al + 2 < sizeof(args); z++)
+            if (*z != '\'' && *z != '"') args[al++] = *z;
+    args[al] = '\0';
+    char sep[16];
+    if (al >= 4 && !strncmp(args, "-sd", 3) && (al == 4 || (al == 5 && args[4] == '-'))) snprintf(sep, sizeof(sep), "%c", args[3]);
+    else if (al >= 5 && !strncmp(args, "-s-d", 4) && (al == 5 || (al == 6 && args[5] == '-'))) snprintf(sep, sizeof(sep), "%c", args[4]);
+    else return -1;
+    if (q < n) {
+        /* `| sed 's/,/, /g'` */
+        if (t[q].k != T_PIPE || q + 3 != n || !tokIs(&t[q + 1], "sed") || t[q + 2].k != T_WORD) return -1;
+        const char *sa = t[q + 2].a, *sb = t[q + 2].b;
+        if (sb - sa < 8 || *sa != '\'' || sb[-1] != '\'') return -1;
+        sa++;
+        sb--;
+        char want3[8];
+        snprintf(want3, sizeof(want3), "s/%s/", sep);
+        if (strncmp(sa, want3, strlen(want3)) != 0 || sb - sa < 5 || strncmp(sb - 2, "/g", 2) != 0) return -1;
+        const char *ra = sa + strlen(want3), *rb = sb - 2;
+        if (rb - ra < 1 || rb - ra > 8) return -1;
+        for (const char *z = ra; z < rb; z++)
+            if (strchr("/\\&\"", *z)) return -1;
+        snprintf(sep, sizeof(sep), "%.*s", (int)(rb - ra), ra);
+    }
+    /* records, sorted by the key and then by the value */
+    if (cx->L[cx->line].inDepth != 0 || cx->fnCur >= 0) return 0;
+    if (findVs(cx, "rows") || findVs(cx, "row")) return 0;
+    const char *vt = cx->typesOnly ? "T" : kName(m->t.k);
+    if (!vt || (!cx->typesOnly && m->t.k == K_REAL)) return 0;
+    if (!assignTo(cx, v, "\"\"", (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return 0;
+    char sb2[40];
+    SBuf so;
+    binit(&so, sb2, sizeof(sb2));
+    putStr(&so, sep, sep + strlen(sep));
+    bputf(o, " type Row { key: Text; value: %s; } let rows: Row[] = []; loop %s in keys(%s) { rows = rows + [new Row "
+             "{ key: %s, value: %s[%s] }]; } loop row in %s(sorted_by(rows, \"key\"), \"value\") { if %s != \"\" { %s = "
+             "%s + %s; } %s = %s + row.key + \" \" + %s; }",
+          vt, K, m->name, K, m->name, K, rev ? "sorted_by_desc" : "sorted_by", v->name, v->name, v->name, sb2, v->name,
+          v->name, m->t.k == K_TEXT ? "row.value" : "int_to_text(row.value)");
+    cx->forms |= F_PAIRS;
+    return o->ok ? 1 : 0;
 }
 
 /* `NAME=W`, `NAME+=W`, `NAME=(W ...)`, `NAME+=(W)`, `NAME[K]=W` */
@@ -1695,6 +2005,10 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         v->declared = true;
         cx->forms |= F_ASSIGN;
         return o->ok;
+    }
+    if (!ka && !plus && w->b - r > 3 && r[0] == '$' && r[1] == '(' && r[2] != '(' && dollarEnd(r, w->b) == w->b) {
+        int pr2 = pairsAssign(cx, v, r + 2, w->b - 1, o);
+        if (pr2 >= 0) return pr2 == 1;
     }
     if (!wordVal(cx, r, w->b, &vo, &ev)) return false;
     if (ka) {
@@ -1909,7 +2223,9 @@ static bool xlRead(SCx *cx, Tok *t, int i, int j, const char *sep, SBuf *o) {
         char el[80];
         snprintf(el, sizeof(el), "%s[%d]", tmp, q);
         bput(o, " ");
-        if (!assignTo(cx, v, el, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false)) return false;
+        /* while the types are found, every name gets its `Text`: a pass that
+         * stopped at the first untyped one typed only three of them */
+        if (!assignTo(cx, v, el, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return false;
     }
     return o->ok;
 }
@@ -2364,6 +2680,89 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     return o->ok;
 }
 
+/* `while IFS=, read -r a b c; do` whose `done <<< "$data"` gives the lines:
+ * a loop over them, each split into its fields (a model tester's round 1339) */
+static bool whileRead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
+    SLine *L = &cx->L[cx->line];
+    char sep[32] = "\" \"";
+    if (i < j && t[i].k == T_WORD && t[i].b - t[i].a > 4 && strncmp(t[i].a, "IFS=", 4) == 0) {
+        const char *sa = t[i].a + 4, *sb = t[i].b;
+        if (sb - sa >= 2 && (*sa == '\'' || *sa == '"') && sb[-1] == *sa) {
+            sa++;
+            sb--;
+        }
+        if (sb - sa != 1 || *sa == '"' || *sa == '\\') return false;
+        snprintf(sep, sizeof(sep), "\"%c\"", *sa);
+        i++;
+    }
+    if (i >= j || !tokIs(&t[i], "read")) return false;
+    const char *names[9], *namesE[9], *arr = NULL, *arrE = NULL;
+    int nn = 0;
+    for (int k = i + 1; k < j; k++) {
+        if (t[k].k != T_WORD) return false;
+        const Tok *w = &t[k];
+        if (w->a[0] == '-') {
+            for (const char *z = w->a + 1; z < w->b; z++)
+                if (!strchr("ra", *z)) return false;
+            if (w->b[-1] == 'a') {
+                if (k + 1 >= j || t[k + 1].k != T_WORD) return false;
+                k++;
+                arr = t[k].a;
+                arrE = t[k].b;
+            }
+            continue;
+        }
+        if (!isIdentSpan(w->a, w->b) || nn >= 9) return false;
+        names[nn] = w->a;
+        namesE[nn] = w->b;
+        nn++;
+    }
+    if ((arr && nn) || (!arr && !nn)) return false;
+    char sb[EB];
+    SBuf so;
+    binit(&so, sb, sizeof(sb));
+    EV sv;
+    if (!wordVal(cx, L->hsA, L->hsB, &so, &sv)) return false;
+    static const char *const kLine[] = { "line", "row", "entry" };
+    const char *lv = NULL;
+    for (int q = 0; q < 3 && !lv; q++)
+        if (!findV(cx, kLine[q], kLine[q] + strlen(kLine[q]))) lv = kLine[q];
+    if (!lv) return false;
+    if (sv.t.shape == S_LIST) bputf(o, "loop %s in %s {", lv, sb);
+    else if (sv.t.k == K_TEXT || (cx->typesOnly && sv.t.k == K_NONE)) bputf(o, "loop %s in split(%s, \"\\n\") {", lv, sb);
+    else return false;
+    cx->forms |= F_HERE | F_READ;
+    if (arr) {
+        SVar *v = addV(cx, arr, arrE, false);
+        if (!v) return false;
+        if (cx->typesOnly) v->shape = S_LIST;
+        char call[96];
+        snprintf(call, sizeof(call), "split(%s, %s)", lv, sep);
+        bput(o, " ");
+        return assignTo(cx, v, call, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false);
+    }
+    if (nn == 1) {
+        SVar *v = addV(cx, names[0], namesE[0], false);
+        if (!v) return false;
+        bput(o, " ");
+        return assignTo(cx, v, lv, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false);
+    }
+    const char *fl = findVs(cx, "fields") ? "readFields" : "fields";
+    bputf(o, " let %s: Text[] = split(%s, %s); loop length(%s) < %d { %s = %s + [\"\"]; }", fl, lv, sep, fl, nn, fl, fl);
+    for (int q = 0; q < nn; q++) {
+        SVar *v = addV(cx, names[q], namesE[q], false);
+        if (!v) return false;
+        char el[96];
+        if (q < nn - 1) snprintf(el, sizeof(el), "%s[%d]", fl, q);
+        else snprintf(el, sizeof(el), "join(%s[%d..], %s)", fl, q, sep);
+        bput(o, " ");
+        /* while the types are found, every name gets its `Text`: a pass that
+         * stopped at the first untyped one typed only three of them */
+        if (!assignTo(cx, v, el, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return false;
+    }
+    return o->ok;
+}
+
 /* one command of a list: a compound one opens (`*opens`) when its end is on a later line */
 static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens);
 
@@ -2430,6 +2829,9 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
         if (he > i + 1 && t[he - 1].k == T_SEMI) he--;
         if (tokIs(&t[i], "for")) {
             if (!forHead(cx, t, i, he, o)) return false;
+        } else if (tokIs(&t[i], "while") && cx->L[cx->line].hsA) {
+            if (!whileRead(cx, t, i + 1, he, o)) return false;
+            cx->forms |= F_FOR;
         } else {
             char cb[EB];
             SBuf co;
@@ -3047,6 +3449,129 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
     return o->ok ? X_OK : X_FAIL;
 }
 
+/* `<<'EOF'`, `<<EOF`, `<<-EOF` in a line: its delimiter */
+static bool hereOpen(const char *a, const char *b, char *dl, size_t dn, bool *q, bool *dash) {
+    for (const char *c = a; c + 1 < b; c++) {
+        if (*c == '\'') {
+            const char *e = sqEnd(c, b);
+            if (!e) return false;
+            c = e;
+            continue;
+        }
+        if (*c == '"') {
+            const char *e = dqEnd(c, b);
+            if (!e) return false;
+            c = e;
+            continue;
+        }
+        if (c[0] != '<' || c[1] != '<' || (c + 2 < b && c[2] == '<') || (c > a && c[-1] == '<')) continue;
+        const char *z = c + 2;
+        *dash = z < b && *z == '-';
+        if (*dash) z++;
+        z = skipSp(z, b);
+        *q = false;
+        const char *da = z, *de;
+        if (z < b && (*z == '\'' || *z == '"')) {
+            *q = true;
+            da = z + 1;
+            de = memchr(da, *z, (size_t)(b - da));
+            if (!de) return false;
+        } else {
+            de = da;
+            while (de < b && wordCh(*de)) de++;
+        }
+        if (de == da || (size_t)(de - da) >= dn) return false;
+        memcpy(dl, da, (size_t)(de - da));
+        dl[de - da] = '\0';
+        return true;
+    }
+    return false;
+}
+
+/* `data=$(cat <<'EOF'` ... `EOF` `)`, `mapfile -t data <<'EOF'`: a `Text[]` of the lines */
+static bool hereLine(SCx *cx, int l, SBuf *o) {
+    SLine *L = &cx->L[l];
+    const char *a = L->a, *b = L->b, *na = a, *ne = a, *hp;
+    while (ne < b && wordCh(*ne)) ne++;
+    if (ne + 2 < b && ne[0] == '=' && ne[1] == '$' && ne[2] == '(') {
+        const char *c = skipSp(ne + 3, b);
+        if (b - c < 4 || strncmp(c, "cat", 3) != 0 || wordCh(c[3])) return false;
+        hp = skipSp(c + 3, b);
+    } else if (spanIs(na, ne, "mapfile") || spanIs(na, ne, "readarray")) {
+        const char *c = skipSp(ne, b);
+        if (b - c >= 2 && c[0] == '-' && c[1] == 't') c = skipSp(c + 2, b);
+        na = ne = c;
+        while (ne < b && wordCh(*ne)) ne++;
+        hp = skipSp(ne, b);
+    } else return false;
+    if (!isIdentSpan(na, ne) || b - hp < 3 || hp[0] != '<' || hp[1] != '<' || hp[2] == '<') return false;
+    int last = L->hereDelim - 1;
+    while (last > l && skipSp(cx->L[last].ls, cx->L[last].le) == cx->L[last].le) last--;
+    char lb[EB * 3];
+    SBuf lo;
+    binit(&lo, lb, sizeof(lb));
+    bput(&lo, "[");
+    for (int k = l + 1; k <= last; k++) {
+        const char *ka = cx->L[k].ls, *kb = cx->L[k].le;
+        if (L->hereDash)
+            while (ka < kb && *ka == '\t') ka++;
+        while (kb > ka && kb[-1] == '\r') kb--;
+        if (!L->hereQuoted && (memchr(ka, '$', (size_t)(kb - ka)) || memchr(ka, '`', (size_t)(kb - ka)) ||
+                               memchr(ka, '\\', (size_t)(kb - ka))))
+            return false;
+        if (k > l + 1) bput(&lo, ", ");
+        putStr(&lo, ka, kb);
+    }
+    bput(&lo, "]");
+    if (!lo.ok) return false;
+    SVar *v = addV(cx, na, ne, cx->fnCur >= 0);
+    if (!v || !assignTo(cx, v, lb, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false)) return false;
+    L->spanEnd = L->hereEnd;
+    cx->forms |= F_HERE;
+    return o->ok;
+}
+
+/* `is_whole() { [[ "$1" =~ ^[0-9]+$ ]]; }`: a test, so `-> Bool`, its `$1` a parameter `s` */
+static bool predFn(SCx *cx, SFn *f, const char *a, const char *b, SBuf *o) {
+    trimSp(&a, &b);
+    if (b <= a || b[-1] != '}') return false;
+    b--;
+    trimSp(&a, &b);
+    while (b > a && (b[-1] == ';' || b[-1] == ' ')) b--;
+    if (b <= a) return false;
+    int maxN = 0;
+    for (const char *z = a; z + 1 < b; z++)
+        if (*z == '$' && z[1] >= '1' && z[1] <= '9' && z[1] - '0' > maxN) maxN = z[1] - '0';
+    for (int p = 1; p <= maxN; p++) {
+        if (f->pvar[p - 1] >= 0) continue;
+        if (!cx->typesOnly) return false;
+        char nm[8];
+        snprintf(nm, sizeof(nm), p == 1 ? "s" : "s%d", p);
+        SVar *v = addV(cx, nm, nm + strlen(nm), true);
+        if (!v) return false;
+        f->pvar[p - 1] = (int)(v - cx->v);
+        v->paramOf = (int)(f - cx->f);
+        v->paramN = p;
+        v->seen = true;
+        v->firstLine = cx->line;
+        if (p > f->nparams) f->nparams = p;
+    }
+    Tok t[MAXTOK];
+    int n = tokenize(a, b, t, MAXTOK);
+    if (n <= 0) return false;
+    f->pred = true;
+    f->ret = (ST){ K_BOOL, S_SCALAR };
+    f->retSet = true;
+    char cb[EB];
+    SBuf co;
+    binit(&co, cb, sizeof(cb));
+    int cp;
+    if (!condOf(cx, t, 0, n, &co, &cp)) return false;
+    bputf(o, "ret %s;", cb);
+    cx->forms |= F_PRED;
+    return o->ok;
+}
+
 static int xlLine(SCx *cx, int l, SBuf *o) {
     SLine *L = &cx->L[l];
     cx->line = l;
@@ -3102,10 +3627,17 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
     }
     /* a function's head */
     const char *na, *ne, *rest;
-    if (fnHead(c, L->b, &na, &ne, &rest)) {
+    if (L->hereEnd > l) {
+        if (!hereLine(cx, l, &body2)) return X_FAIL;
+    } else if (fnHead(c, L->b, &na, &ne, &rest)) {
         SFn *f = findF(cx, na, ne);
         if (!f) return X_FAIL;
         cx->fnCur = (int)(f - cx->f);
+        const char *r1 = skipSp(rest, L->b);
+        char pb[EB];
+        SBuf po;
+        binit(&po, pb, sizeof(pb));
+        if (r1 < L->b && !predFn(cx, f, r1, L->b, &po)) return X_FAIL;
         bputf(&body2, "fn %s(", f->name);
         for (int p = 0; p < f->nparams; p++) {
             if (f->pvar[p] < 0) return X_FAIL;
@@ -3116,11 +3648,11 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
             v->declared = true;
         }
         char rt[48] = "Void";
-        if (f->value && !typeText(f->ret, rt, sizeof(rt)) && !cx->typesOnly) return X_FAIL;
+        if (f->pred) snprintf(rt, sizeof(rt), "Bool");
+        else if (f->value && !typeText(f->ret, rt, sizeof(rt)) && !cx->typesOnly) return X_FAIL;
         bputf(&body2, ") -> %s {", rt);
-        cx->forms |= F_FN;
-        const char *r = skipSp(rest, L->b);
-        if (r < L->b) return X_FAIL;
+        if (po.u) bputf(&body2, " %s }", pb);
+        else cx->forms |= F_FN;
     } else if (halfLet(c, L->b)) {
         /* `let level: Type = ${parts[0]}`: the Bash `level=${parts[0]}` it stands for */
         const char *na = skipSp(c + 4, L->b), *ne = na;
@@ -3159,6 +3691,8 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
                     bput(&body2, body2.u ? " }" : "}");
                     cx->forms |= F_CLOSE;
                     k++;
+                    /* `done <<< "$data"`: its loop's head reads the lines */
+                    if (k + 1 < n && t[k].k == T_HERE && t[k + 1].k == T_WORD && L->doneHere) k += 2;
                     if (k < n && t[k].k == T_REDIR) return X_FAIL;
                     if (k < n && t[k].k == T_SEMI) k++;
                     continue;
@@ -3333,7 +3867,7 @@ static SCx *planFor(const char *src) {
     cx->n = n;
     cx->L = (SLine *)calloc((size_t)n + 2, sizeof(SLine));
     if (!cx->L) return NULL;
-    int depth = 0;
+    int depth = 0, stk[64], sp = 0;
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
         L->spanEnd = -1;
@@ -3343,6 +3877,14 @@ static SCx *planFor(const char *src) {
         trimSp(&a, &b);
         L->depth = depth;
         L->inDepth = depth;
+        if (L->hereBody) {
+            /* data, not commands */
+            L->kind = L_CODE;
+            L->a = a;
+            L->b = b;
+            L->res = X_DEL;
+            continue;
+        }
         if (a == b) {
             L->kind = L_BLANK;
             continue;
@@ -3398,8 +3940,47 @@ static SCx *planFor(const char *src) {
             }
             continue;
         }
+        /* a here-document: its lines are data, through the delimiter and a `)` after it */
+        {
+            char dl[48];
+            bool q, dash;
+            if (hereOpen(a, cb, dl, sizeof(dl), &q, &dash)) {
+                int m = l + 1;
+                for (; m <= n; m++) {
+                    const char *ma = lineAt(src, m), *mb = lineEnd(ma);
+                    if (dash)
+                        while (ma < mb && *ma == '\t') ma++;
+                    while (mb > ma && (mb[-1] == '\r' || mb[-1] == ' ')) mb--;
+                    if (spanIs(ma, mb, dl)) break;
+                }
+                if (m <= n) {
+                    int last = m;
+                    bool sub = false;
+                    for (const char *z = a; z + 1 < cb; z++)
+                        if (z[0] == '$' && z[1] == '(') sub = true;
+                    if (sub && m + 1 <= n) {
+                        const char *pa = lineAt(src, m + 1), *pe = lineEnd(pa);
+                        trimSp(&pa, &pe);
+                        if (spanIs(pa, pe, ")")) last = m + 1;
+                    }
+                    L->hereEnd = last;
+                    L->hereDelim = m;
+                    L->hereQuoted = q;
+                    L->hereDash = dash;
+                    for (int k = l + 1; k <= last; k++) {
+                        cx->L[k].hereBody = true;
+                        snprintf(cx->L[k].why, sizeof(cx->L[k].why), "line %d holds the whole here-document", l);
+                    }
+                }
+            }
+        }
         Tok t[MAXTOK];
         int nt = tokenize(a, cb, t, MAXTOK);
+        const char *na, *ne, *rest;
+        bool isFn = fnHead(a, cb, &na, &ne, &rest);
+        /* `is_whole() { [[ ... ]]; }`: opened and closed on its line */
+        bool oneLine = isFn && cb[-1] == '}' && skipSp(rest, cb) < cb - 1;
+        if (oneLine) nt = 0;
         bool cmd = true, lead = true;
         for (int k = 0; k < nt; k++) {
             if (t[k].k != T_WORD) {
@@ -3412,18 +3993,29 @@ static SCx *planFor(const char *src) {
             if (cmd && closer) {
                 depth--;
                 if (lead) L->inDepth = depth;
+                int op = sp > 0 ? stk[--sp] : 0;
+                /* `done <<< "$data"`: the `while read` it closes reads that */
+                if (op && tokIs(&t[k], "done") && k + 2 < nt && t[k + 1].k == T_HERE && t[k + 2].k == T_WORD) {
+                    cx->L[op].hsA = t[k + 2].a;
+                    cx->L[op].hsB = t[k + 2].b;
+                    L->doneHere = true;
+                }
             } else if (cmd && mid && lead) L->inDepth = depth - 1;
             else if (cmd && (tokIs(&t[k], "if") || tokIs(&t[k], "for") || tokIs(&t[k], "while") ||
-                             tokIs(&t[k], "until") || tokIs(&t[k], "case") || tokIs(&t[k], "{")))
+                             tokIs(&t[k], "until") || tokIs(&t[k], "case") || tokIs(&t[k], "{"))) {
                 depth++;
+                if (sp < 64) stk[sp++] = l;
+            }
             if (!closer && !mid) lead = false;
             cmd = tokIs(&t[k], "then") || tokIs(&t[k], "do") || tokIs(&t[k], "else") || tokIs(&t[k], "{") ||
                   tokIs(&t[k], "!") || tokIs(&t[k], "if") || tokIs(&t[k], "elif") || tokIs(&t[k], "while");
         }
         /* a function's head: `f() {`, whose `{` the words above do not count */
-        const char *na, *ne, *rest;
-        if (fnHead(a, cb, &na, &ne, &rest)) depth++;
-        if (fnHead(a, cb, &na, &ne, &rest) && cx->nf < SH_MAXF && ne - na < 48) {
+        if (isFn && !oneLine) {
+            depth++;
+            if (sp < 64) stk[sp++] = l;
+        }
+        if (isFn && cx->nf < SH_MAXF && ne - na < 48) {
             SFn *f = &cx->f[cx->nf++];
             memset(f, 0, sizeof(*f));
             memcpy(f->name, na, (size_t)(ne - na));
@@ -3431,14 +4023,14 @@ static SCx *planFor(const char *src) {
                 if (*z == '-') *z = '_';
             f->line = l;
             f->depth = L->inDepth;
-            f->endLine = n;
+            f->endLine = oneLine ? l : n;
             for (int p = 0; p < 9; p++) f->pvar[p] = -1;
         }
         if (depth < 0) depth = 0;
     }
     for (int i = 0; i < cx->nf; i++) {
         SFn *f = &cx->f[i];
-        for (int l = f->line + 1; l <= n; l++)
+        for (int l = f->line + 1; l <= n && f->endLine != f->line; l++)
             if (cx->L[l].kind == L_CODE && cx->L[l].inDepth <= f->depth) {
                 f->endLine = l;
                 break;
@@ -3515,6 +4107,13 @@ static const struct {
 } kForms[] = {
     { F_AWK, "`$(awk \"BEGIN { printf \\\"%.1f\\\", a / b }\")` is `a / b`, printed with `format_float(x, 1)`" },
     { F_CASE, "a `case` is `if` and `else if` on `==`" },
+    { F_HERE, "a here-document of lines, `data=$(cat <<'EOF' ... EOF)`, is a `Text[]`, and `while IFS=, read -r a b; do ... "
+              "done <<< \"$data\"` is `loop line in data { ... }` with `split(line, \",\")` for the fields" },
+    { F_PAIRS, "`for k in \"${!m[@]}\"; do echo \"$k ${m[$k]}\"; done | sort -k2,2nr` is a loop over `keys(m)`: the largest "
+               "with an `if`, all of them in order with `sorted_by` over records" },
+    { F_BC, "`$(echo \"$a * $b\" | bc)` is `parse_float(a) * parse_float(b)`, a `Real`" },
+    { F_PATTERN, "`${s,,}` is `lower(s)`, `${s%%|*}` is `split(s, \"|\")[0]` and `${s#*|}` is `s[index_of(s, \"|\") + 1..]`" },
+    { F_PRED, "`f() { [[ $1 ... ]]; }` is `fn f(s: Text) -> Bool { ret ...; }`, and `if ! f \"$x\"` is `if !f(x)`" },
     { F_FN, "`f() {` is `fn f() -> T {`, `local x=v` is `let x: T = v;`, and what `f` `echo`es for `$(f)` is its `ret`" },
     { F_READ, "`IFS=',' read -ra parts <<< \"$line\"` is `let parts: Text[] = split(line, \",\");`" },
     { F_SORT, "`$(printf '%s\\n' \"${!m[@]}\" | sort)` is `sorted(keys(m))`" },
@@ -3548,13 +4147,31 @@ static const char *shHint(int line) {
     if (!src || line < 1 || !aetherLooksLikeSh(src)) return NULL;
     SCx *cx = planFor(src);
     if (!cx || line > cx->n) return NULL;
+    if (getenv("AETHER_SH_DEBUG"))
+        for (int l = 1; l <= cx->n; l++)
+            fprintf(stderr, "sh %3d %c %s\n", l, "?SODF"[cx->L[l].res >= 0 && cx->L[l].res <= 3 ? cx->L[l].res + 1 : 0],
+                    cx->L[l].res == X_OK ? cx->L[l].xl : cx->L[l].res == X_DEL ? cx->L[l].why : "");
     int target = line;
+    /* `set -euo pipefail` on the error line: deleted first, and the other lines told after it */
+    int delLead = 0;
     if (cx->L[line].res == X_DEL) {
         /* a line of a `case` the hint tells as one: that line */
         int l = line;
         while (l > 1 && !(cx->L[l].spanEnd >= line)) l--;
-        if (cx->L[l].spanEnd < line || cx->L[l].res != X_OK) return NULL;
-        target = l;
+        if (cx->L[l].spanEnd >= line && cx->L[l].res == X_OK) target = l;
+        else if (cx->L[line].hereBody) {
+            /* a here-document's line whose opener the module cannot tell: its first line it can */
+            target = 0;
+            for (int k = 1; k <= cx->n && !target; k++)
+                if (cx->L[k].res == X_OK) target = k;
+            if (!target) return NULL;
+        } else if (cx->L[line].why[0] && cx->L[line].spanEnd < 0) {
+            delLead = line;
+            target = 0;
+            for (int k = 1; k <= cx->n && !target; k++)
+                if (cx->L[k].res == X_OK) target = k;
+            if (!target) return NULL;
+        } else return NULL;
     } else if (cx->L[line].res != X_OK) {
         /* the parser can stop a line late: the code line before it */
         target = 0;
@@ -3576,6 +4193,7 @@ static const char *shHint(int line) {
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
+    if (delLead) told[delLead] = true;
     /* the line first, then the program's other Bash lines from its top */
     STold items[16];
     items[0].line = target;
@@ -3614,7 +4232,10 @@ static const char *shHint(int line) {
     int fi = 0;
     while (fi < ni && items[fi].del) fi++;
     SLine *F = &cx->L[items[fi].line];
-    if (items[fi].line == line && F->spanEnd < 0) bputf(&h, "this is Bash: in Aether the line is `%s`.", F->xl);
+    if (delLead) {
+        bputf(&h, "this is Bash: delete line %d: %s.", delLead, cx->L[delLead].why);
+        fi = -1;
+    } else if (items[fi].line == line && F->spanEnd < 0) bputf(&h, "this is Bash: in Aether the line is `%s`.", F->xl);
     else {
         bput(&h, "this is Bash: in Aether line");
         if (F->spanEnd > items[fi].line) bput(&h, "s");
@@ -3629,7 +4250,7 @@ static const char *shHint(int line) {
         int l = items[rest[0]].line;
         bput(&h, cx->L[l].spanEnd > l ? " Lines " : " Line ");
         putLines(&h, cx, l);
-        bputf(&h, " %s Bash too: in Aether %s `%s`.", cx->L[l].spanEnd > l ? "are" : "is",
+        bputf(&h, " %s Bash %s: in Aether %s `%s`.", cx->L[l].spanEnd > l ? "are" : "is", delLead ? "as well" : "too",
               cx->L[l].spanEnd > l ? "they are" : "it is", cx->L[l].xl);
     } else if (nr > 1) {
         bput(&h, " Lines ");
@@ -3637,7 +4258,7 @@ static const char *shHint(int line) {
             bput(&h, i == 0 ? "" : i == nr - 1 ? " and " : ", ");
             putLines(&h, cx, items[rest[i]].line);
         }
-        bput(&h, " are Bash too: in Aether they are ");
+        bputf(&h, " are Bash %s: in Aether they are ", delLead ? "as well" : "too");
         for (int i = 0; i < nr; i++)
             bputf(&h, "%s`%s`", i == 0 ? "" : i == nr - 1 ? " and " : ", ", cx->L[items[rest[i]].line].xl);
         bput(&h, ".");
