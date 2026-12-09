@@ -15,6 +15,30 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-17
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Fortran series on `-16` (rounds 1280 to 1282), where the tester put
+every line in Aether's form at once but kept Fortran's ways in it, and the Fortran hints, finding no Fortran mark,
+said nothing.
+
+- **Fortran's habits on lines that are Aether's in form** (`fortran_habit_index_fail`,
+  `fortran_habit_undeclared_fail`). SCOPE-001 on `index` in `let p1 = index(lines[i], ',');`, or on a list the
+  program sets by index and never declares (`counts[nc] = 0`, which was "did you mean 'count'?"), now tells the
+  lines of the whole program that still follow Fortran: the positions and slices of a line as
+  `let parts: Text[] = split(lines[i], ",");` with a field count and the fields `parts[0]`, `parts[1]`, ...; a
+  search `loop j in 0..nc { if (names[j] == cust) { break; } }` whose `j` is read after the loop as
+  `let j: Int = 0;`, `loop j < nc && names[j] != cust {`, `j = j + 1; }`, with the not-found test `j > nc` as
+  `j >= nc`; `nc = nc + 1;` and then `names[nc] = cust;` as appends with the count after them; the declarations of
+  the lists never declared, and before which line; and `lines[0] = "..."` on an empty list as an append. A second
+  SCOPE-001 for a name the hint told points back to it. A `let` of an unknown function's call passed only the first
+  256 bytes of such a hint on.
+- **NAME-001 on a search loop under an outer `let j`** (`fortran_habit_search_loop_fail`): `loop j in 0..nc {`
+  that searches, with `j` read after it, was told to rename its own variable `j2`, which would leave the outer `j`
+  at 0. It is now told as the search on the outer `j`, `j = 0;`, `loop j < nc && names[j] != cust {`,
+  `j = j + 1; }`, with the other lines above. Walks that take every hint word for word from the tester's programs of
+  rounds 1280, 1281 and 1282 each run and print the task's output after two answers of the build.
+
 ## 2026-12-09-16
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

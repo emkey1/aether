@@ -17,4 +17,15 @@ bool aetherLooksLikeFortran(const char *src);
  * words; NULL otherwise. */
 const char *aetherFortranNameHint(const char *ident);
 
+/* SCOPE-001 on `index` or on a list never declared, in a program whose lines
+ * are Aether's in form and Fortran's in habit: the split, the search, the
+ * appends and the declarations, told together; NULL otherwise. */
+const char *aetherFortranHabitNameHint(const char *ident);
+
+/* NAME-001 on line `line`'s `loop j in ...` under an outer `let j`, when the
+ * loop searches and `j` is read after it: the search with the outer `j`,
+ * written to out; false otherwise. */
+#include <stddef.h>
+bool aetherFortranSearchLoopHint(int line, char *out, size_t n);
+
 #endif

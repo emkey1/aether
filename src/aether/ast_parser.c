@@ -10730,7 +10730,9 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                     (!p->funcReturns ||
                      !bindingTableGet(p->funcReturns, callee, strlen(callee)))) {
                     char scopeDetail[256];
-                    char unknownHint[256];
+                    /* room for a name hint that tells several lines (a
+                     * model tester's round 1280: 256 bytes cut it short) */
+                    char unknownHint[2400];
                     /* Quote the name as written: an alias whose engine builtin
                      * is absent from this build (`sqlite_open` without SQLite)
                      * carries the engine spelling by now (D72). */

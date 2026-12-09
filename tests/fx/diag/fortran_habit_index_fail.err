@@ -1,0 +1,6 @@
+`index` is Fortran's, not Aether's: `split(lines[i], ",")` gives the line's fields
+lines 24 to 27 are `let parts: Text[] = split(lines[i], ",");`
+lines 41 to 48 are `let j: Int = 0;`, `loop j < nc && names[j] != cust {`, `j = j + 1; }`, `if (j >= nc) {`, `names = names + [cust];`
+`let counts: Int[] = [];` and `let totals: Real[] = [];` go before line 23.
+`lines[0] = "ana,3,2.50"` is `lines = lines + ["ana,3,2.50"];`.
+`index`: the hint above, at its first use, tells this line too.

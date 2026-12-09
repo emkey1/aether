@@ -2531,3 +2531,811 @@ const char *aetherFortranNameHint(const char *ident) {
     }
     return NULL;
 }
+
+/* ---- Fortran's habits on lines that are Aether's in shape ----
+ *
+ * A model that has put each line in Aether's form can keep Fortran's ways
+ * in it: a line's fields found with `let p1 = index(lines[i], ',');` and
+ * slices of the line, a search `loop j in 0..nc { if (names[j] == cust) {
+ * break; } }` whose `j` is read after the loop, `nc = nc + 1;` and then
+ * `names[nc] = cust;`, lists never declared, and `lines[0] = "..."` on an
+ * empty list. No Fortran mark is left, so the Fortran plan above does not
+ * see it (a model tester's rounds 1280 and 1281). The hint comes on
+ * SCOPE-001 for `index` or for a list never declared, and tells the lines
+ * of all of these at once. */
+
+#define HB_MAXL 600
+typedef struct {
+    const char *src;
+    int n;
+    const char *a[HB_MAXL + 1], *b[HB_MAXL + 1];
+    int ind[HB_MAXL + 1];
+    const char *xl[HB_MAXL + 1];
+    char pool[16000];
+    size_t pu;
+    bool split[HB_MAXL + 1];
+    int nSplit;
+    char splitCall[200];
+    char parts[16];
+    char searchVar[41], searchEnd[64];
+    bool search;
+    int searchLine, searchUse;
+    char appendEx[200];
+    char undecl[8][41], undeclDecl[8][120];
+    bool undeclMap[8];
+    int nUndecl, undeclBefore;
+    int initFrom, initTo;
+    char initName[41], initEx[200];
+} HCtx;
+
+static PSCAL_THREAD_LOCAL HCtx g_hb;
+static PSCAL_THREAD_LOCAL char g_hbOut[3200];
+static PSCAL_THREAD_LOCAL unsigned g_hbGen;
+static PSCAL_THREAD_LOCAL bool g_hbSaid;
+static PSCAL_THREAD_LOCAL char g_hbFirst[41];
+
+/* the end of an Aether text or character that opens at c */
+static const char *hbQEnd(const char *c, const char *b) {
+    char q = *c;
+    for (const char *p = c + 1; p < b; p++) {
+        if (*p == '\\') { p++; continue; }
+        if (*p == q) return p;
+    }
+    return NULL;
+}
+
+/* the closer of the bracket at open, quotes skipped */
+static const char *hbMatch(const char *open, const char *b) {
+    char oc = *open, cc = oc == '(' ? ')' : oc == '[' ? ']' : '}';
+    int d = 0;
+    for (const char *q = open; q < b; q++) {
+        if (*q == '"' || *q == '\'') {
+            const char *e = hbQEnd(q, b);
+            if (!e) return NULL;
+            q = e;
+            continue;
+        }
+        if (*q == oc) d++;
+        else if (*q == cc && --d == 0) return q;
+    }
+    return NULL;
+}
+
+/* the word w in [a, b), outside texts */
+static const char *hbWord(const char *a, const char *b, const char *w) {
+    size_t wl = strlen(w);
+    for (const char *q = a; q + wl <= b; q++) {
+        if (*q == '"' || *q == '\'') {
+            const char *e = hbQEnd(q, b);
+            if (!e) return NULL;
+            q = e;
+            continue;
+        }
+        if (strncmp(q, w, wl) == 0 && (q == a || (!wordCh(q[-1]) && q[-1] != '.')) && (q + wl == b || !wordCh(q[wl])))
+            return q;
+    }
+    return NULL;
+}
+
+static bool hbHasWord(HCtx *cx, const char *w) {
+    for (int l = 1; l <= cx->n; l++)
+        if (hbWord(cx->a[l], cx->b[l], w)) return true;
+    return false;
+}
+
+static const char *hbSave(HCtx *cx, const char *s) {
+    size_t n = strlen(s) + 1;
+    if (cx->pu + n > sizeof(cx->pool)) return NULL;
+    char *d = cx->pool + cx->pu;
+    memcpy(d, s, n);
+    cx->pu += n;
+    return d;
+}
+
+static void hbLoad(HCtx *cx, const char *src) {
+    memset(cx, 0, sizeof(*cx));
+    cx->src = src;
+    for (int l = 1; l <= HB_MAXL; l++) {
+        const char *ls = lineAt(src, l);
+        if (!ls) break;
+        const char *le = lineEnd(ls), *c = ls;
+        int ind = 0;
+        while (c < le && (*c == ' ' || *c == '\t')) {
+            ind += *c == '\t' ? 4 : 1;
+            c++;
+        }
+        const char *e = le;
+        for (const char *q = c; q < le; q++) {
+            if (*q == '"' || *q == '\'') {
+                const char *qe = hbQEnd(q, le);
+                if (!qe) break;
+                q = qe;
+                continue;
+            }
+            if (q + 1 < le && q[0] == '/' && q[1] == '/') { e = q; break; }
+        }
+        const char *a = c, *b = e;
+        trimSp(&a, &b);
+        cx->a[l] = a;
+        cx->b[l] = b;
+        cx->ind[l] = ind;
+        cx->n = l;
+    }
+}
+
+/* the statement [a, b) without its `;` */
+static void hbStmt(const char **a, const char **b) {
+    trimSp(a, b);
+    if (*b > *a && (*b)[-1] == ';') (*b)--;
+    trimSp(a, b);
+}
+
+/* a name the program declares: `let x`, `let (x, xOk)`, `loop x in`, a parameter */
+static bool hbDeclared(HCtx *cx, const char *name) {
+    size_t nl = strlen(name);
+    for (int l = 1; l <= cx->n; l++) {
+        const char *a = cx->a[l], *b = cx->b[l];
+        if (kw(a, b, "let") || kw(a, b, "var") || kw(a, b, "const")) {
+            const char *c = skipSp(a + (kw(a, b, "let") || kw(a, b, "var") ? 3 : 5), b);
+            const char *e = c;
+            if (c < b && *c == '(') {
+                const char *q = hbMatch(c, b);
+                e = q ? q : b;
+            } else {
+                while (e < b && wordCh(*e)) e++;
+            }
+            if (hbWord(c, e, name)) return true;
+        } else if (kw(a, b, "loop")) {
+            const char *c = skipSp(a + 4, b), *e = c;
+            while (e < b && wordCh(*e)) e++;
+            if ((size_t)(e - c) == nl && strncmp(c, name, nl) == 0 && kw(skipSp(e, b), b, "in")) return true;
+        } else if (kw(a, b, "fn") || (kw(a, b, "export") && hbWord(a, b, "fn"))) {
+            const char *o = strchr(a, '(');
+            const char *q = o && o < b ? hbMatch(o, b) : NULL;
+            for (const char *w = o; w && q && (w = hbWord(w, q, name)) != NULL; w += nl) {
+                const char *t = skipSp(w + nl, q);
+                if (t < q && *t == ':') return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* the type of a value: a literal's, or a name's from its `let` */
+static const char *hbTypeOf(HCtx *cx, const char *a, const char *b) {
+    trimSp(&a, &b);
+    if (a >= b) return NULL;
+    if (*a == '"') return "Text";
+    if (spanIsCI(a, b, "true") || spanIsCI(a, b, "false")) return "Bool";
+    bool dig = true, dot = false;
+    for (const char *c = *a == '-' ? a + 1 : a; c < b; c++) {
+        if (*c == '.') dot = true;
+        else if (!isdigit((unsigned char)*c)) dig = false;
+    }
+    if (dig && b > a) return dot ? "Real" : "Int";
+    if (!isIdent(a, b) || b - a > 40) return NULL;
+    char nm[41];
+    snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
+    for (int l = 1; l <= cx->n; l++) {
+        const char *la = cx->a[l], *lb = cx->b[l];
+        if (!kw(la, lb, "let")) continue;
+        const char *c = skipSp(la + 3, lb);
+        if (c < lb && *c == '(') {
+            /* `let (qty, qtyOk) = try_parse_int(...)` */
+            const char *q = hbMatch(c, lb);
+            if (!q) continue;
+            const char *f = skipSp(c + 1, q), *fe = f;
+            while (fe < q && wordCh(*fe)) fe++;
+            if ((size_t)(fe - f) != strlen(nm) || strncmp(f, nm, (size_t)(fe - f)) != 0) continue;
+            if (hbWord(q, lb, "try_parse_int")) return "Int";
+            if (hbWord(q, lb, "try_parse_real")) return "Real";
+            continue;
+        }
+        const char *e = c;
+        while (e < lb && wordCh(*e)) e++;
+        if ((size_t)(e - c) != strlen(nm) || strncmp(c, nm, (size_t)(e - c)) != 0) continue;
+        const char *t = skipSp(e, lb);
+        if (t < lb && *t == ':') {
+            t = skipSp(t + 1, lb);
+            if (kw(t, lb, "Int")) return "Int";
+            if (kw(t, lb, "Real")) return "Real";
+            if (kw(t, lb, "Text")) return "Text";
+            if (kw(t, lb, "Bool")) return "Bool";
+            return NULL;
+        }
+        if (t < lb && *t == '=') {
+            const char *v = skipSp(t + 1, lb), *ve = lb;
+            if (ve > v && ve[-1] == ';') ve--;
+            if (v < ve && (isdigit((unsigned char)*v) || *v == '"')) return hbTypeOf(cx, v, ve);
+        }
+    }
+    return NULL;
+}
+
+/* `N = N + 1;`: [*na, *nb) is N */
+static bool hbIncr(const char *a, const char *b, const char **na, const char **nb) {
+    hbStmt(&a, &b);
+    const char *e = a;
+    while (e < b && wordCh(*e)) e++;
+    if (e == a) return false;
+    const char *q = skipSp(e, b);
+    if (q >= b || *q != '=' || (q + 1 < b && q[1] == '=')) return false;
+    q = skipSp(q + 1, b);
+    if ((size_t)(b - q) < (size_t)(e - a) || strncmp(q, a, (size_t)(e - a)) != 0) return false;
+    q = skipSp(q + (e - a), b);
+    if (q >= b || *q != '+') return false;
+    q = skipSp(q + 1, b);
+    if (!(q + 1 == b && *q == '1')) return false;
+    *na = a;
+    *nb = e;
+    return true;
+}
+
+/* `A[I] = V;`: the name, the index and the value */
+static bool hbIndexSet(const char *a, const char *b, const char **na, const char **nb, const char **ia,
+                       const char **ib, const char **va, const char **vb) {
+    hbStmt(&a, &b);
+    const char *e = a;
+    while (e < b && wordCh(*e)) e++;
+    if (e == a || e >= b || *e != '[' || isdigit((unsigned char)*a)) return false;
+    const char *q = hbMatch(e, b);
+    if (!q) return false;
+    const char *eq = skipSp(q + 1, b);
+    if (eq >= b || *eq != '=' || (eq + 1 < b && eq[1] == '=')) return false;
+    *na = a;
+    *nb = e;
+    *ia = e + 1;
+    *ib = q;
+    trimSp(ia, ib);
+    *va = skipSp(eq + 1, b);
+    *vb = b;
+    return *va < *vb;
+}
+
+/* the line where a block that holds line u starts, at the body's indent */
+static int hbTopOf(HCtx *cx, int u) {
+    int fnL = 0;
+    for (int l = u; l >= 1; l--)
+        if (cx->ind[l] == 0 && kw(cx->a[l], cx->b[l], "fn")) { fnL = l; break; }
+    int body = -1;
+    for (int l = fnL + 1; l <= u; l++)
+        if (cx->a[l] < cx->b[l]) { body = cx->ind[l]; break; }
+    for (int l = u; l > fnL; l--)
+        if (cx->a[l] < cx->b[l] && cx->ind[l] <= body && *cx->a[l] != '}') return l;
+    return u;
+}
+
+/* the split: `let p1 = index(s, ',');` and the lines that slice s */
+static void hbPlanSplit(HCtx *cx) {
+    int l1 = 0, npos = 0;
+    char pos[6][41], sep[32] = "";
+    const char *sa = NULL, *sb = NULL;
+    for (int l = 1; l <= cx->n && !l1; l++) {
+        const char *a = cx->a[l], *b = cx->b[l];
+        hbStmt(&a, &b);
+        if (kw(a, b, "let")) a = skipSp(a + 3, b);
+        const char *pe = a;
+        while (pe < b && wordCh(*pe)) pe++;
+        if (pe == a || pe - a > 40) continue;
+        const char *q = skipSp(pe, b);
+        if (q < b && *q == ':') {
+            q = skipSp(q + 1, b);
+            while (q < b && wordCh(*q)) q++;
+            q = skipSp(q, b);
+        }
+        if (q >= b || *q != '=' || (q + 1 < b && q[1] == '=')) continue;
+        q = skipSp(q + 1, b);
+        if (!kw(q, b, "index")) continue;
+        const char *o = skipSp(q + 5, b);
+        if (o >= b || *o != '(') continue;
+        const char *c = hbMatch(o, b);
+        if (!c || c + 1 != b) continue;
+        const char *xa[3], *xb[3];
+        if (splitArgs(o + 1, c, xa, xb, 3) != 2) continue;
+        if (xb[1] - xa[1] < 3 || (*xa[1] != '\'' && *xa[1] != '"') || xb[1][-1] != *xa[1] || xb[1] - xa[1] > 20) continue;
+        l1 = l;
+        sa = xa[0];
+        sb = xb[0];
+        snprintf(sep, sizeof(sep), "%.*s", (int)(xb[1] - xa[1] - 2), xa[1] + 1);
+        snprintf(pos[npos++], 41, "%.*s", (int)(pe - a), a);
+    }
+    if (!l1) return;
+    size_t sl = (size_t)(sb - sa);
+    int last = l1;
+    while (last + 1 <= cx->n && (cx->a[last + 1] >= cx->b[last + 1] || cx->ind[last + 1] >= cx->ind[l1])) last++;
+    /* the other positions: `let p2 = index(s[p1+1..], ',');` */
+    int posLine[6] = {l1};
+    for (int l = l1 + 1; l <= last && npos < 6; l++) {
+        const char *a = cx->a[l], *b = cx->b[l];
+        hbStmt(&a, &b);
+        const char *ix = hbWord(a, b, "index");
+        if (!ix) continue;
+        if (kw(a, b, "let")) a = skipSp(a + 3, b);
+        const char *pe = a;
+        while (pe < b && wordCh(*pe)) pe++;
+        const char *o = skipSp(ix + 5, b);
+        if (o >= b || *o != '(' || (size_t)(b - o) <= sl + 1 || strncmp(o + 1, sa, sl) != 0) return;
+        posLine[npos] = l;
+        snprintf(pos[npos++], 41, "%.*s", (int)(pe - a), a);
+    }
+    snprintf(cx->parts, sizeof(cx->parts), "%s", !hbHasWord(cx, "parts") ? "parts" : !hbHasWord(cx, "fields") ? "fields" : "cols");
+    /* the count of skipped lines: `x = x + 1;` and then `continue;` */
+    char cnt[41] = "";
+    for (int l = l1; l <= last && !cnt[0]; l++) {
+        const char *na, *nb;
+        const char *a = cx->a[l], *b = cx->b[l];
+        const char *ct = hbWord(a, b, "continue");
+        if (ct) {
+            /* `skipped = skipped + 1; continue;` on one line */
+            const char *s0 = ct;
+            while (s0 > a && s0[-1] == ' ') s0--;
+            if (s0 > a && s0[-1] == ';') {
+                const char *st = s0 - 1;
+                while (st > a && st[-1] != ';' && st[-1] != '{') st--;
+                if (hbIncr(st, s0, &na, &nb)) snprintf(cnt, sizeof(cnt), "%.*s", (int)(nb - na), na);
+            }
+        } else if (hbIncr(a, b, &na, &nb) && l + 1 <= last && kw(cx->a[l + 1], cx->b[l + 1], "continue")) {
+            snprintf(cnt, sizeof(cnt), "%.*s", (int)(nb - na), na);
+        }
+    }
+    char skip[120];
+    if (cnt[0]) snprintf(skip, sizeof(skip), "{ %s = %s + 1; continue; }", cnt, cnt);
+    else snprintf(skip, sizeof(skip), "{ continue; }");
+    char sbuf[200], line[600];
+    snprintf(sbuf, sizeof(sbuf), "%.*s", (int)sl, sa);
+    snprintf(cx->splitCall, sizeof(cx->splitCall), "split(%s, \"%s\")", sbuf, sep);
+    /* the fields: each slice of s, from 0 the first, from a position the one after its comma */
+    for (int l = l1; l <= last; l++) {
+        bool isPos = false;
+        for (int k = 0; k < npos; k++)
+            if (posLine[k] == l) isPos = true;
+        if (isPos) continue;
+        const char *a = cx->a[l], *b = cx->b[l];
+        FBuf o = {line, sizeof(line), 0, true};
+        line[0] = '\0';
+        const char *from = a;
+        bool any = false;
+        for (const char *q = a; q + sl < b; q++) {
+            if (*q == '"' || *q == '\'') {
+                const char *e = hbQEnd(q, b);
+                if (!e) break;
+                q = e;
+                continue;
+            }
+            if (strncmp(q, sa, sl) != 0 || q[sl] != '[' || (q > a && (wordCh(q[-1]) || q[-1] == '.'))) continue;
+            const char *c = hbMatch(q + sl, b);
+            if (!c) return;
+            const char *dd = NULL;
+            for (const char *t = q + sl + 1; t + 1 < c; t++)
+                if (t[0] == '.' && t[1] == '.') { dd = t; break; }
+            if (!dd) continue;
+            const char *x = q + sl + 1, *y = dd;
+            trimSp(&x, &y);
+            int field = -1;
+            if (x == y || (y - x == 1 && *x == '0')) field = 0;
+            for (int k = 0; k < npos; k++)
+                if (hbWord(x, y, pos[k])) field = k + 1;
+            if (field < 0) return;
+            fputn(&o, from, (size_t)(q - from));
+            fputf(&o, "%s[%d]", cx->parts, field);
+            from = c + 1;
+            q = c;
+            any = true;
+        }
+        if (!any) {
+            /* a position read for anything but a slice: no plan */
+            for (int k = 0; k < npos; k++)
+                if (hbWord(a, b, pos[k])) return;
+            continue;
+        }
+        fputn(&o, from, (size_t)(b - from));
+        for (int k = 0; k < npos; k++)
+            if (hbWord(line, line + strlen(line), pos[k])) return;
+        if (!o.ok) return;
+        cx->xl[l] = hbSave(cx, line);
+        cx->split[l] = true;
+        cx->nSplit++;
+    }
+    if (!cx->nSplit) return;
+    if (npos == 1) {
+        snprintf(line, sizeof(line), "let %s: Text[] = %s; if length(%s) != 2 %s", cx->parts, cx->splitCall, cx->parts, skip);
+        cx->xl[l1] = hbSave(cx, line);
+    } else {
+        snprintf(line, sizeof(line), "let %s: Text[] = %s;", cx->parts, cx->splitCall);
+        cx->xl[posLine[0]] = hbSave(cx, line);
+        snprintf(line, sizeof(line), "if length(%s) != %d %s", cx->parts, npos + 1, skip);
+        cx->xl[posLine[1]] = hbSave(cx, line);
+        for (int k = 2; k < npos; k++) cx->xl[posLine[k]] = hbSave(cx, "");
+    }
+    for (int k = 0; k < npos; k++) {
+        cx->split[posLine[k]] = true;
+        cx->nSplit++;
+    }
+}
+
+/* `!(c)`, or `a != b` for `a == b` */
+static void hbNegate(FBuf *o, const char *a, const char *b) {
+    trimSp(&a, &b);
+    if (b - a >= 2 && *a == '(' && hbMatch(a, b) == b - 1) {
+        a++;
+        b--;
+        trimSp(&a, &b);
+    }
+    const char *op = NULL;
+    int d = 0;
+    for (const char *q = a; q + 1 < b; q++) {
+        if (*q == '"' || *q == '\'') {
+            const char *e = hbQEnd(q, b);
+            if (!e) break;
+            q = e;
+            continue;
+        }
+        if (*q == '(' || *q == '[') d++;
+        else if (*q == ')' || *q == ']') d--;
+        else if (d == 0 && ((q[0] == '&' && q[1] == '&') || (q[0] == '|' && q[1] == '|'))) { op = NULL; break; }
+        else if (d == 0 && (q[0] == '=' || q[0] == '!') && q[1] == '=' && !op) op = q;
+    }
+    if (op) {
+        fputn(o, a, (size_t)(op - a));
+        fput(o, *op == '=' ? "!=" : "==");
+        fputn(o, op + 2, (size_t)(b - op - 2));
+    } else {
+        fput(o, "!(");
+        fputn(o, a, (size_t)(b - a));
+        fput(o, ")");
+    }
+}
+
+/* a search loop whose variable is read after it */
+static void hbPlanSearch(HCtx *cx) {
+    for (int l = 1; l + 2 <= cx->n && !cx->search; l++) {
+        const char *a = cx->a[l], *b = cx->b[l];
+        if (!kw(a, b, "loop") || b <= a || b[-1] != '{') continue;
+        const char *v = skipSp(a + 4, b), *ve = v;
+        while (ve < b && wordCh(*ve)) ve++;
+        if (ve == v || ve - v > 40) continue;
+        const char *in = skipSp(ve, b);
+        if (!kw(in, b, "in")) continue;
+        const char *ra = skipSp(in + 2, b), *rb = b - 1, *dd = NULL;
+        trimSp(&ra, &rb);
+        for (const char *t = ra; t + 1 < rb; t++)
+            if (t[0] == '.' && t[1] == '.') { dd = t; break; }
+        if (!dd) continue;
+        /* `if (c) { break; }`, then `}` */
+        const char *ia = cx->a[l + 1], *ib = cx->b[l + 1];
+        static const char kBreak[] = "{ break; }";
+        size_t kl = sizeof(kBreak) - 1;
+        if (!kw(ia, ib, "if") || (size_t)(ib - ia) <= kl + 3 || strncmp(ib - kl, kBreak, kl) != 0) continue;
+        if (!(cx->b[l + 2] - cx->a[l + 2] == 1 && *cx->a[l + 2] == '}')) continue;
+        char var[41];
+        snprintf(var, sizeof(var), "%.*s", (int)(ve - v), v);
+        /* read after the loop, before another loop or `let` gives it again */
+        int use = 0;
+        for (int m = l + 3; m <= cx->n && !use; m++) {
+            const char *ma = cx->a[m], *mb = cx->b[m];
+            if (cx->ind[m] == 0 && kw(ma, mb, "fn")) break;
+            if (!hbWord(ma, mb, var)) continue;
+            if ((kw(ma, mb, "loop") || kw(ma, mb, "let")) && hbWord(ma, ma + 4 + (mb - ma > 44 ? 40 : mb - ma - 4), var))
+                break;
+            use = m;
+        }
+        if (!use) continue;
+        const char *from = ra, *fe = dd, *to = dd + 2, *te = rb;
+        trimSp(&from, &fe);
+        trimSp(&to, &te);
+        /* a `let j` of its own elsewhere (`let j: Int = 0;` at the top):
+         * the search sets it, as `j = 0;` */
+        bool own = false;
+        for (int m = 1; m <= cx->n && !own; m++) {
+            const char *ma = cx->a[m], *mb = cx->b[m];
+            if (!kw(ma, mb, "let")) continue;
+            const char *c = skipSp(ma + 3, mb), *e = c;
+            while (e < mb && wordCh(*e)) e++;
+            own = (size_t)(e - c) == strlen(var) && strncmp(c, var, (size_t)(e - c)) == 0;
+        }
+        char line[600];
+        FBuf o = {line, sizeof(line), 0, true};
+        if (own) fputf(&o, "%s = %.*s;", var, (int)(fe - from), from);
+        else fputf(&o, "let %s: Int = %.*s;", var, (int)(fe - from), from);
+        if (!o.ok) continue;
+        cx->xl[l] = hbSave(cx, line);
+        o.u = 0;
+        line[0] = '\0';
+        fputf(&o, "loop %s < %.*s && ", var, (int)(te - to), to);
+        hbNegate(&o, skipSp(ia + 2, ib), ib - kl);
+        fput(&o, " {");
+        if (!o.ok) continue;
+        cx->xl[l + 1] = hbSave(cx, line);
+        snprintf(line, sizeof(line), "%s = %s + 1; }", var, var);
+        cx->xl[l + 2] = hbSave(cx, line);
+        cx->search = true;
+        cx->searchLine = l;
+        cx->searchUse = use;
+        snprintf(cx->searchVar, sizeof(cx->searchVar), "%s", var);
+        snprintf(cx->searchEnd, sizeof(cx->searchEnd), "%.*s", (int)(te - to), to);
+        /* not found: `j > nc` is `j >= nc` */
+        const char *ua = cx->a[use], *ub = cx->b[use];
+        size_t vl = strlen(var), el = strlen(cx->searchEnd);
+        for (const char *q = ua; (q = hbWord(q, ub, var)) != NULL; q += vl) {
+            const char *g = skipSp(q + vl, ub);
+            if (g >= ub || *g != '>' || (g + 1 < ub && g[1] == '=')) continue;
+            const char *r = skipSp(g + 1, ub);
+            if ((size_t)(ub - r) < el || strncmp(r, cx->searchEnd, el) != 0 || (r + el < ub && wordCh(r[el]))) continue;
+            o.u = 0;
+            line[0] = '\0';
+            fputn(&o, ua, (size_t)(g - ua));
+            fput(&o, ">=");
+            fputn(&o, g + 1, (size_t)(ub - g - 1));
+            if (o.ok) cx->xl[use] = hbSave(cx, line);
+            break;
+        }
+    }
+}
+
+/* `nc = nc + 1;` and then `names[nc] = cust;`: appends */
+static void hbPlanAppends(HCtx *cx) {
+    char line[400];
+    for (int l = 1; l <= cx->n; l++) {
+        const char *na, *nb;
+        if (cx->xl[l] || !hbIncr(cx->a[l], cx->b[l], &na, &nb)) continue;
+        int m = l + 1;
+        while (m <= cx->n && !cx->xl[m] && cx->ind[m] == cx->ind[l]) {
+            const char *aa, *ab, *ia, *ib, *va, *vb;
+            if (!hbIndexSet(cx->a[m], cx->b[m], &aa, &ab, &ia, &ib, &va, &vb)) break;
+            if (ib - ia != nb - na || strncmp(ia, na, (size_t)(nb - na)) != 0) break;
+            m++;
+        }
+        if (m == l + 1) continue;
+        for (int k = l + 1; k < m; k++) {
+            const char *aa, *ab, *ia, *ib, *va, *vb;
+            hbIndexSet(cx->a[k], cx->b[k], &aa, &ab, &ia, &ib, &va, &vb);
+            snprintf(line, sizeof(line), "%.*s = %.*s + [%.*s];", (int)(ab - aa), aa, (int)(ab - aa), aa,
+                     (int)(vb - va), va);
+            cx->xl[k - 1] = hbSave(cx, line);
+            if (!cx->appendEx[0])
+                snprintf(cx->appendEx, sizeof(cx->appendEx), "`%.*s[%.*s] = %.*s` just past its end is `%s`",
+                         (int)(ab - aa), aa, (int)(nb - na), na, (int)(vb - va), va, line);
+        }
+        snprintf(line, sizeof(line), "%.*s = %.*s + 1;", (int)(nb - na), na, (int)(nb - na), na);
+        cx->xl[m - 1] = hbSave(cx, line);
+    }
+}
+
+/* lists set by index and never declared */
+static void hbPlanUndeclared(HCtx *cx) {
+    int first = 0;
+    for (int l = 1; l <= cx->n && cx->nUndecl < 8; l++) {
+        const char *aa, *ab, *ia, *ib, *va, *vb;
+        if (!hbIndexSet(cx->a[l], cx->b[l], &aa, &ab, &ia, &ib, &va, &vb) || ab - aa > 40) continue;
+        char nm[41];
+        snprintf(nm, sizeof(nm), "%.*s", (int)(ab - aa), aa);
+        bool seen = false;
+        for (int i = 0; i < cx->nUndecl; i++)
+            if (!strcmp(cx->undecl[i], nm)) seen = true;
+        if (seen || hbDeclared(cx, nm)) continue;
+        /* `highs = containers.Map();` with no `let`: the no-let hints say it */
+        bool plain = false;
+        size_t nml = strlen(nm);
+        for (int m = 1; m <= cx->n && !plain; m++) {
+            const char *ma = cx->a[m], *mb = cx->b[m];
+            if ((size_t)(mb - ma) <= nml || strncmp(ma, nm, nml) != 0 || wordCh(ma[nml])) continue;
+            const char *q = skipSp(ma + nml, mb);
+            plain = q < mb && *q == '=' && !(q + 1 < mb && q[1] == '=');
+        }
+        if (plain) continue;
+        /* the item type, from any value it is given */
+        const char *t = NULL;
+        bool listIx = false, mapIx = false;
+        for (int m = 1; m <= cx->n; m++) {
+            const char *a2, *b2, *i2, *j2, *v2, *w2;
+            if (!hbIndexSet(cx->a[m], cx->b[m], &a2, &b2, &i2, &j2, &v2, &w2)) continue;
+            if (b2 - a2 != ab - aa || strncmp(a2, aa, (size_t)(ab - aa)) != 0) continue;
+            if (!t) t = hbTypeOf(cx, v2, w2);
+            const char *it = hbTypeOf(cx, i2, j2);
+            if (it && !strcmp(it, "Int")) listIx = true;
+            else if (it && !strcmp(it, "Text")) mapIx = true;
+            else {
+                /* a loop's or a search's counter */
+                char iv[41];
+                snprintf(iv, sizeof(iv), "%.*s", (int)(j2 - i2 > 40 ? 40 : j2 - i2), i2);
+                if (isIdent(i2, j2) && (!strcmp(iv, cx->searchVar) || hbDeclared(cx, iv))) listIx = true;
+            }
+        }
+        if (!t || listIx == mapIx) continue;
+        snprintf(cx->undecl[cx->nUndecl], 41, "%s", nm);
+        if (listIx) snprintf(cx->undeclDecl[cx->nUndecl], 120, "let %s: %s[] = [];", nm, t);
+        else snprintf(cx->undeclDecl[cx->nUndecl], 120, "let %s: Map[Text, %s] = {};", nm, t);
+        cx->undeclMap[cx->nUndecl] = mapIx;
+        cx->nUndecl++;
+        for (int m = 1; m <= cx->n; m++)
+            if (hbWord(cx->a[m], cx->b[m], nm)) {
+                if (!first || m < first) first = m;
+                break;
+            }
+    }
+    if (first) cx->undeclBefore = hbTopOf(cx, first);
+}
+
+/* `lines[0] = "..."`, `lines[1] = ...` on a list declared empty */
+static void hbPlanInit(HCtx *cx) {
+    for (int l = 1; l <= cx->n && !cx->initFrom; l++) {
+        const char *aa, *ab, *ia, *ib, *va, *vb;
+        long k;
+        if (!hbIndexSet(cx->a[l], cx->b[l], &aa, &ab, &ia, &ib, &va, &vb) || !isIntLit(ia, ib, &k) || k != 0 ||
+            ab - aa > 40)
+            continue;
+        char nm[41], pat[64];
+        snprintf(nm, sizeof(nm), "%.*s", (int)(ab - aa), aa);
+        /* declared empty above */
+        bool empty = false;
+        for (int m = 1; m < l; m++) {
+            const char *ma = cx->a[m], *mb = cx->b[m];
+            snprintf(pat, sizeof(pat), "let %s", nm);
+            if (strncmp(ma, pat, strlen(pat)) != 0 || wordCh(ma[strlen(pat)])) continue;
+            const char *eq = mb;
+            while (eq > ma && eq[-1] != '=') eq--;
+            const char *v = skipSp(eq, mb);
+            empty = (size_t)(mb - v) >= 2 && strncmp(v, "[]", 2) == 0;
+        }
+        if (!empty) continue;
+        int m = l;
+        for (long want = 0; m <= cx->n; m++, want++) {
+            const char *a2, *b2, *i2, *j2, *v2, *w2;
+            if (!hbIndexSet(cx->a[m], cx->b[m], &a2, &b2, &i2, &j2, &v2, &w2) || !isIntLit(i2, j2, &k) || k != want ||
+                b2 - a2 != ab - aa || strncmp(a2, aa, (size_t)(ab - aa)) != 0)
+                break;
+        }
+        if (m - l < 2) continue;
+        cx->initFrom = l;
+        cx->initTo = m - 1;
+        snprintf(cx->initName, sizeof(cx->initName), "%s", nm);
+        snprintf(cx->initEx, sizeof(cx->initEx), "`%s[0] = %.*s` is `%s = %s + [%.*s];`", nm, (int)(vb - va), va, nm,
+                 nm, (int)(vb - va), va);
+    }
+}
+
+/* the told lines from..to, in runs: "lines 24 and 25 are `a` and `b`; line 26 is `c`" */
+static void hbRuns(HCtx *cx, FBuf *o, bool split, bool *any) {
+    for (int l = 1; l <= cx->n; l++) {
+        if (!cx->xl[l] || cx->split[l] != split) continue;
+        int e = l;
+        while (e + 1 <= cx->n && cx->xl[e + 1] && cx->split[e + 1] == split) e++;
+        /* a run with lines to delete in it: the ones kept */
+        int kept = 0;
+        for (int k = l; k <= e; k++)
+            if (*cx->xl[k]) kept++;
+        fput(o, *any ? "; " : "");
+        *any = true;
+        if (e == l) fputf(o, "line %d is ", l);
+        else if (e == l + 1) fputf(o, "lines %d and %d are ", l, e);
+        else fputf(o, "lines %d to %d are ", l, e);
+        int i = 0;
+        for (int k = l; k <= e; k++) {
+            if (!*cx->xl[k]) continue;
+            i++;
+            fput(o, i == 1 ? "" : i == kept ? " and " : ", ");
+            fputf(o, "`%s`", cx->xl[k]);
+        }
+        for (int k = l; k <= e; k++)
+            if (!*cx->xl[k]) fputf(o, ", and line %d goes", k);
+        l = e;
+    }
+}
+
+static bool hbPlan(HCtx *cx, const char *src) {
+    hbLoad(cx, src);
+    if (!cx->n) return false;
+    hbPlanSplit(cx);
+    hbPlanSearch(cx);
+    hbPlanAppends(cx);
+    hbPlanUndeclared(cx);
+    hbPlanInit(cx);
+    return true;
+}
+
+/* the hint: lead, then the split, the other lines, and the notes */
+static void hbUndeclNote(HCtx *cx, FBuf *o) {
+    for (int i = 0; i < cx->nUndecl; i++)
+        fputf(o, "%s`%s`", i == 0 ? "" : i + 1 == cx->nUndecl ? " and " : ", ", cx->undecl[i]);
+    fputf(o, " %s never declared: ", cx->nUndecl == 1 ? "is" : "are");
+    for (int i = 0; i < cx->nUndecl; i++)
+        fputf(o, "%s`%s`", i == 0 ? "" : i + 1 == cx->nUndecl ? " and " : ", ", cx->undeclDecl[i]);
+    fputf(o, " %s before line %d.", cx->nUndecl == 1 ? "goes" : "go", cx->undeclBefore);
+}
+
+static const char *hbHint(HCtx *cx, const char *lead, bool searchLead) {
+    FBuf o = {g_hbOut, sizeof(g_hbOut), 0, true};
+    g_hbOut[0] = '\0';
+    bool undeclFirst = !*lead;
+    if (undeclFirst) hbUndeclNote(cx, &o);
+    fput(&o, lead);
+    bool any = false;
+    if (cx->nSplit && !searchLead) {
+        fputf(&o, " `%s` gives the line's fields, from `%s[0]`: in Aether, ", cx->splitCall, cx->parts);
+        hbRuns(cx, &o, true, &any);
+        fput(&o, ".");
+    }
+    bool rest = false;
+    for (int l = 1; l <= cx->n; l++)
+        if (cx->xl[l] && !cx->split[l]) rest = true;
+    if (rest) {
+        bool any2 = false;
+        fput(&o, any ? " Other lines change too: in Aether, " : searchLead ? " in Aether, " : " In Aether, ");
+        hbRuns(cx, &o, false, &any2);
+        fput(&o, ".");
+    }
+    if (cx->search && searchLead)
+        fputf(&o, " Not found, `%s` ends at `%s`.", cx->searchVar, cx->searchEnd);
+    if (cx->nSplit && searchLead) {
+        bool any3 = false;
+        fputf(&o, " The fields change too: `%s` gives them, from `%s[0]`: in Aether, ", cx->splitCall, cx->parts);
+        hbRuns(cx, &o, true, &any3);
+        fput(&o, ".");
+    }
+    else if (cx->search)
+        fputf(&o, " Aether's loop variable lives only in its loop, so a search that needs `%s` after it keeps its own "
+                  "`%s`: not found, it ends at `%s`.",
+              cx->searchVar, cx->searchVar, cx->searchEnd);
+    if (cx->appendEx[0]) fputf(&o, " An Aether list grows as it is given items: %s.", cx->appendEx);
+    if (cx->nUndecl && !undeclFirst) {
+        fput(&o, " ");
+        hbUndeclNote(cx, &o);
+    }
+    if (cx->initFrom)
+        fputf(&o, " Lines %d to %d set the items of `%s`, an empty list: %s%s", cx->initFrom, cx->initTo,
+              cx->initName, cx->appendEx[0] ? "the same way, " : "an Aether list grows as it is given items, so ",
+              cx->initEx);
+    if (cx->initFrom) fput(&o, ".");
+    return o.ok ? g_hbOut : NULL;
+}
+
+const char *aetherFortranHabitNameHint(const char *ident) {
+    const char *src = aetherGetLastSource();
+    if (!src || !ident || strlen(ident) > 40) return NULL;
+    HCtx *cx = &g_hb;
+    bool isIndex = strcmp(ident, "index") == 0;
+    if (!isIndex && !strstr(src, ident)) return NULL;
+    if (!hbPlan(cx, src)) return NULL;
+    bool undecl = false;
+    for (int i = 0; i < cx->nUndecl; i++)
+        if (!strcmp(cx->undecl[i], ident)) undecl = true;
+    if (!(isIndex && cx->nSplit) && !undecl) return NULL;
+    if (aetherLastSourceGen() != g_hbGen) {
+        g_hbGen = aetherLastSourceGen();
+        g_hbSaid = false;
+    }
+    if (g_hbSaid) {
+        if (!strcmp(g_hbFirst, ident))
+            snprintf(g_hbOut, sizeof(g_hbOut), "`%s`: the hint above, at its first use, tells this line too.", ident);
+        else
+            snprintf(g_hbOut, sizeof(g_hbOut), "`%s` is told in the hint above, for `%s`.", ident, g_hbFirst);
+        return g_hbOut;
+    }
+    char lead[200];
+    if (isIndex)
+        snprintf(lead, sizeof(lead), "`index` is Fortran's, not Aether's:");
+    else
+        lead[0] = '\0';
+    const char *h = hbHint(cx, lead, false);
+    if (!h) return NULL;
+    g_hbSaid = true;
+    snprintf(g_hbFirst, sizeof(g_hbFirst), "%s", ident);
+    return h;
+}
+
+/* NAME-001 on `loop j in 0..nc {` under a `let j` of the program's own, when
+ * the loop searches and `j` is read after it: renaming the loop's `j` would
+ * leave the outer one at 0 (a model tester's round 1282) */
+bool aetherFortranSearchLoopHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !out || n == 0) return false;
+    HCtx *cx = &g_hb;
+    if (!hbPlan(cx, src) || !cx->search || cx->searchLine != line) return false;
+    char lead[300];
+    snprintf(lead, sizeof(lead), "this loop searches for the `%s` that line %d reads after it, so it keeps the outer "
+             "`%s` and moves it itself:", cx->searchVar, cx->searchUse, cx->searchVar);
+    const char *h = hbHint(cx, lead, true);
+    if (!h || strlen(h) >= n) return false;
+    snprintf(out, n, "%s", h);
+    return true;
+}

@@ -4229,10 +4229,11 @@ static void validateNoDuplicateLocals(const char *source) {
                                      "loop variable '%s' reuses the name of '%s' (line %d); the "
                                      "loop gets its own '%s', so the outer one is left "
                                      "unchanged.", name, outer->name, outer->line, name);
-                            char rhint[420];
+                            char rhint[2400];
                             reportNameCollision(line, detail,
-                                                aetherLoopRenameHint(source, word, lineEnd, line, name, outer->line,
-                                                                     rhint, sizeof(rhint))
+                                                aetherFortranSearchLoopHint(line, rhint, sizeof(rhint)) ||
+                                                        aetherLoopRenameHint(source, word, lineEnd, line, name,
+                                                                             outer->line, rhint, sizeof(rhint))
                                                     ? rhint
                                                     : "pick a new loop variable name, and assign the "
                                                       "outer variable inside the loop if it must "

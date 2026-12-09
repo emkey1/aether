@@ -1,0 +1,91 @@
+fn index(s: Text, c: Text) -> Int {
+    loop i in 0..length(s) {
+        if (s[i..i+1] == c) { ret i; }
+    }
+    ret -1;
+}
+
+fn main() -> Void {
+    // order lines: customer,qty,price;
+    let lines: Text[] = [];
+    let names: Text[] = [];
+    let cust: Text = "";
+    lines[0] = "ana,3,2.50"
+    lines[1] = "bob,1,9.99"
+    lines[2] = "ana,2,1.00"
+    lines[3] = "cy,4,0.75"
+    lines[4] = "bob,3,4.00"
+    lines[5] = "dee,x,2.00"
+    lines[6] = "ana,0,5.00"
+    lines[7] = "cy,2,abc"
+    lines[8] = "bob"
+    lines[9] = "dee,2,3.50"
+    lines[10] = ",1,2.00"
+    lines[11] = "bo,1,10.00"
+    lines[12] = "bo,2,2.50"
+    lines[13] = "cy,1,1.25"
+    let nc: Int = 0;
+    let skipped: Int = 0;
+    let total: Real = 0.0;
+    loop i in 0..14 {
+        let p1 = index(lines[i], ',');
+        let p2 = index(lines[i][p1+1..], ',');
+        cust = lines[i][0..p1];
+        let (qty, qtyOk) = try_parse_int(lines[i][p1+1..p1+p2-1]);
+        if (qtyOk != true || qty <= 0) {
+            skipped = skipped + 1;
+            continue;
+        }
+        let (price, priceOk) = try_parse_real(lines[i][p1+p2+1..]);
+        if (priceOk != true) {
+            skipped = skipped + 1;
+            continue;
+        }
+        if (length(cust) == 0) {
+            skipped = skipped + 1;
+            continue;
+        }
+        loop j in 0..nc {
+            if (names[j] == cust) { break; }
+        }
+        if (j > nc) {
+            nc = nc + 1;
+            names[nc] = cust;
+            counts[nc] = 0;
+            totals[nc] = 0.0;
+        }
+        counts[j] = counts[j] + 1;
+        totals[j] = totals[j] + qty * price;
+        total = total + qty * price;
+    }
+    loop i in 1..nc {
+        loop j in 0..nc - 1 {
+            if (names[j] > names[j+1]) {
+                tmpn = names[j];
+                names[j] = names[j+1];
+                names[j+1] = tmpn;
+                tmpc = counts[j];
+                counts[j] = counts[j+1];
+                counts[j+1] = tmpc;
+                tmpt = totals[j];
+                totals[j] = totals[j+1];
+                totals[j+1] = tmpt;
+            }
+        }
+    }
+    loop j in 0..nc {
+        fx { println(names[j], ": ", counts[j], " orders, ", format_float(totals[j], 2)); }
+    }
+    let best: Real = -1.0;
+    loop j in 0..nc {
+        if (totals[j] > best) { best = totals[j]; }
+    }
+    loop j in 0..nc {
+        if (totals[j] == best) {
+            fx { println("top: ", names[j], " ", format_float(best, 2)); }
+            break;
+        }
+    }
+    fx { println("total: ", format_float(total, 2)); }
+    fx { println("skipped: ", skipped); }
+}

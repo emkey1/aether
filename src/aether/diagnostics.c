@@ -2686,6 +2686,8 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     /* `counts(j)` on a line that is still Fortran (fortran_hints.c) */
     if ((hint = aetherFortranNameHint(ident)) != NULL) return hint;
     if ((hint = aetherMatlabNameHint(ident)) != NULL) return hint;
+    /* `let p1 = index(s, ',');`, `counts[nc] = 0` never declared (fortran_hints.c) */
+    if ((hint = aetherFortranHabitNameHint(ident)) != NULL) return hint;
     if ((hint = aetherParsedNanHint(ident)) != NULL) return hint;
     if (strcmp(ident, "containers") == 0 && aetherLooksLikeMatlab(aetherGetLastSource()))
         return "this is MATLAB: `containers.Map()` is an empty map, `{}`, in a `let` that gives its type, "
