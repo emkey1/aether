@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-14
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the MATLAB series on `-13` (rounds 1267 and 1268), where a walk that takes
+every hint word for word from the tester's program of round 1268 stopped at a TYPE-001 with no hint; it now runs and
+prints what the MATLAB program prints.
+
+- **A list whose first item is the list itself** (`matlab_bracket_append_fail`, `list_self_first_item_fail`).
+  `vals[city] = [vals[city], temp];` (round 1267), MATLAB's way to add `temp` to a list, is in Aether a list of two
+  items, the first of them the list, and drew "type mismatch: ... declared Real[], but this value is Real[][]" with
+  no hint. It now says "`[vals[city], temp]` is a list of 2 items, the first of them the list itself: MATLAB's `[xs,
+  v]` adds `v` to `xs`, and in Aether `+` does: line 30 is `vals[city] = vals[city] + [temp];`." In any program.
+
 ## 2026-12-09-13
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

@@ -2197,6 +2197,48 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
             return;
         }
     }
+    /* `vals[city] = [vals[city], temp];`: MATLAB's `[xs, v]` joins, and
+     * Aether's makes a list whose first item is the list itself (a model
+     * tester's round 1267, MATLAB; it had no hint). */
+    if (value && value->type == AST_ARRAY_LITERAL && value->child_count >= 2 &&
+        use->want.kind == AETHER_T_ARRAY && have.kind == AETHER_T_ARRAY) {
+        size_t wl = strlen(want);
+        int at = nodeLine(value);
+        char text[400] = "";
+        if (strlen(got) == wl + 2 && strncmp(got, want, wl) == 0 && !strcmp(got + wl, "[]") && at > 0)
+            compareSourceLine(at, text, sizeof(text));
+        const char *ls = text;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        const char *eq = text[0] && strncmp(ls, "let ", 4) != 0 ? strstr(ls, " = [") : NULL;
+        const char *end = eq ? ls + strlen(ls) : NULL;
+        while (end && end > ls && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) end--;
+        if (end && end > ls && end[-1] == ';') end--;
+        if (eq && end > eq + 4 && end[-1] == ']') {
+            size_t ll = (size_t)(eq - ls);
+            const char *in = eq + 4, *ie = end - 1;
+            while (in < ie && *in == ' ') in++;
+            if (ll > 0 && ll < 120 && (size_t)(ie - in) > ll && strncmp(in, ls, ll) == 0) {
+                const char *r = in + ll;
+                while (r < ie && *r == ' ') r++;
+                if (r < ie && *r == ',') {
+                    r++;
+                    while (r < ie && *r == ' ') r++;
+                    if (r < ie && ie - r < 160) {
+                        char hint[700];
+                        snprintf(hint, sizeof(hint),
+                                 "`[%.*s]` is a list of %d items, the first of them the list itself: MATLAB's `[xs, v]` "
+                                 "adds `v` to `xs`, and in Aether `+` does: line %d is `%.*s = %.*s + [%.*s];`.",
+                                 (int)(ie - in), in, value->child_count, at, (int)ll, ls, (int)ll, ls, (int)(ie - r), r);
+                        snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s.", where, want, got);
+                        aetherSemanticSetNextHint(hint);
+                        aetherSemanticReportCoded("TYPE-001", "type", at, detail, 1);
+                        c->reported++;
+                        return;
+                    }
+                }
+            }
+        }
+    }
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
              where, want, tuple ? "a tuple" : emptyList ? "an empty list" : got,
              tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :

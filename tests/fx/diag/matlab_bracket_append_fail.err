@@ -1,0 +1,1 @@
+`[vals[city], temp]` is a list of 2 items, the first of them the list itself: MATLAB's `[xs, v]` adds `v` to `xs`, and in Aether `+` does: line 30 is `vals[city] = vals[city] + [temp];`.
