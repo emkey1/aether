@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-14
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1375, the Java series' second task.
+
+- The Java hint reads a `record` inside `class Main` (a record's `r.city()` is its field), method references
+  (`Reading::city`, `String::toLowerCase`, `Integer::parseInt`), `Set.of(...)` as a list, `return switch (x) { case
+  "a", "b" -> v; default -> w; };` as an `if` chain, and `double t; try { t = Double.parseDouble(s); } catch ...` as
+  `let (tValue, tOk) = try_parse_real(s); if tOk { t = tValue; } else { ... }`.
+- `collect(Collectors.groupingBy(f))`, with `TreeMap::new` and `toList()` or `counting()`, is a map filled by a loop
+  under the declared name; `for (Map.Entry<K, V> e : m.entrySet())` is a loop over the keys (sorted unless a
+  `LinkedHashMap`) with `e.getKey()` and `e.getValue()`; `summaryStatistics()` is the list of numbers, its `getMin()`,
+  `getMax()`, `getAverage()`, `getCount()` and `getSum()` the builtins over it; `average().orElse(d)` is the mean when
+  the list has items, else `d`.
+- `xs.sort(Comparator.comparing(f).thenComparing(g))`, `.reversed()`, `Comparator.reverseOrder()` and
+  `Collections.sort(xs[, c])` are stable sorts by each key, the last first, through a row type when a key is not a
+  field.
+- A `Set<String>` that `new HashSet<>()`, `LinkedHashSet` or `TreeSet` makes is a `Map[Text, Bool]` (`s.add(x);` is
+  `s[x] = true;`, `s.contains(x)` is `has(s, x)`), so a later draft still tells its `add` as a set's; a
+  `LinkedHashMap` or `LinkedHashSet` declaration is told with a trailing `// a LinkedHashSet: keys(s) keeps the order
+  they came in`, which a later draft reads back for its loops.
+- Java's `%.Nf` in `printf` and `String.format` is `format_float(round_to(x, N), N)`: Java rounds a half up, and
+  `format_float` alone rounds the stored value, a half to even (an average of 30.25 prints `30.3` in Java).
+- `List.of(...)` takes up to 40 items (it took 8), and an Aether list literal in a mended line (`people = people +
+  [new Person { ... }];`) is read, no longer called "still Java".
+
 ## 2026-12-10-13
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

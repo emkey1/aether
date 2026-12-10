@@ -1,4 +1,4 @@
 [SYN-001]
 `counts[o.customer] = get(counts, o.customer, 0) + 1;`
 `spent[o.customer] = get(spent, o.customer, 0.0) + orderTotal(o);`
-`loop name in sorted(keys(counts)) { fx { println(name, ": ", counts[name], " orders, ", format_float(spent[name], 2)); } }`
+`loop name in sorted(keys(counts)) { fx { println(name, ": ", counts[name], " orders, ", format_float(round_to(spent[name], 2), 2)); } }`

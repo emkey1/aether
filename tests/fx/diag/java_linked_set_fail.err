@@ -1,0 +1,3 @@
+[SYN-001]
+in Aether the line is `loop f in keys(firsts) { fx { print(f); } }`
+!sorted(keys(firsts))

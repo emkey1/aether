@@ -1,0 +1,6 @@
+[SCOPE-001]
+in Aether the line is `seen[p.team] = true;`
+`fx { println("teams: ", length(keys(seen))); }`
+`names = sorted_desc(names);`
+`people = sorted_by_desc(sorted_by(people, "name"), "age");`
+`let perTeam: Map[Text, Int] = {}; loop person in people { perTeam[person.team] = get(perTeam, person.team, 0) + 1; }`

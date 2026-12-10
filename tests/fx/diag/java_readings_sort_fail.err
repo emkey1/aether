@@ -1,0 +1,4 @@
+[SCOPE-001]
+`type WarmRow { item: Text; k1: Real; k2: Text; } let warmRows: WarmRow[] = []; loop c in warm { warmRows = warmRows + [new WarmRow { item: c, k1: -avgs[c], k2: c }]; } warm = []; loop row in sorted_by(sorted_by(warmRows, "k2"), "k1") { warm = warm + [row.item]; }`
+`fx { println("warm: ", (if length(warm) == 0 { "none" } else { join(warm, ", ") })); }`
+!still Java

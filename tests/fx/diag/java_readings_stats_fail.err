@@ -1,0 +1,7 @@
+[SYN-001]
+in Aether the line is `loop city in sorted(keys(byCity)) {`
+`let st: Real[] = []; loop reading in byCity[city] { st = st + [reading.temp]; }`
+`avgs[city] = sum(st) / real(length(st));`
+format_float(round_to(min_of(st), 1), 1)
+`let weekendTemps: Real[] = []; loop reading in readings { if isWeekend(reading.day) { weekendTemps = weekendTemps + [reading.temp]; } } let weekend: Real = if length(weekendTemps) > 0 { sum(weekendTemps) / real(length(weekendTemps)) } else { 0.0 };`
+`loop c in sorted(keys(avgs)) { if avgs[c] >= 15.0 { warm = warm + [c]; } }`

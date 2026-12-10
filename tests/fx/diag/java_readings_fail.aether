@@ -1,0 +1,65 @@
+import java.util.*;
+import java.util.stream.*;
+
+// readings: city,day,temp
+public class Main {
+    record Reading(String city, String day, double temp) {}
+
+    static final Set<String> DAYS = Set.of("mon", "tue", "wed", "thu", "fri", "sat", "sun");
+
+    static boolean isWeekend(String day) {
+        return switch (day) {
+            case "sat", "sun" -> true;
+            default -> false;
+        };
+    }
+
+    public static void main(String[] args) {
+        List<String> lines = List.of(
+            "Oslo,mon,-3.5", "Rome,sat,22.0", "oslo,tue,2.0", "Lima,sun,28.5",
+            "rome,wed,18.0", "lima,fri,27.0", "oslo,SAT,1.5", "bogus,monday,10.0",
+            ",tue,5.0", "rome,thu,abc", "lima,mon,26.0", "cairo,sun,31.0",
+            "cairo,fri,29.5", "cairo,x,20.0", "Oslo,sun,-1.0", "rome,tue,17.5,extra"
+        );
+
+        List<Reading> readings = new ArrayList<>();
+        int skipped = 0;
+
+        for (String line : lines) {
+            String[] p = line.split(",");
+            if (p.length != 3) { skipped++; continue; }
+            String city = p[0].trim().toLowerCase();
+            String day = p[1].trim().toLowerCase();
+            if (city.isEmpty() || !DAYS.contains(day)) { skipped++; continue; }
+            double temp;
+            try {
+                temp = Double.parseDouble(p[2].trim());
+            } catch (NumberFormatException e) {
+                skipped++; continue;
+            }
+            readings.add(new Reading(city, day, temp));
+        }
+
+        Map<String, List<Reading>> byCity = readings.stream()
+            .collect(Collectors.groupingBy(Reading::city, TreeMap::new, Collectors.toList()));
+
+        Map<String, Double> avgs = new TreeMap<>();
+        for (Map.Entry<String, List<Reading>> e : byCity.entrySet()) {
+            DoubleSummaryStatistics st = e.getValue().stream().mapToDouble(Reading::temp).summaryStatistics();
+            avgs.put(e.getKey(), st.getAverage());
+            System.out.printf("%s: %d readings, %.1f to %.1f, avg %.1f%n",
+                e.getKey(), st.getCount(), st.getMin(), st.getMax(), st.getAverage());
+        }
+
+        double weekend = readings.stream().filter(r -> isWeekend(r.day())).mapToDouble(Reading::temp).average().orElse(0);
+        double weekday = readings.stream().filter(r -> !isWeekend(r.day())).mapToDouble(Reading::temp).average().orElse(0);
+        System.out.printf("weekend %.1f, weekday %.1f%n", weekend, weekday);
+
+        List<String> warm = new ArrayList<>();
+        for (String c : avgs.keySet()) if (avgs.get(c) >= 15) warm.add(c);
+        warm.sort(Comparator.comparing((String c) -> -avgs.get(c)).thenComparing(c -> c));
+        System.out.println("warm: " + (warm.isEmpty() ? "none" : String.join(", ", warm)));
+
+        System.out.println("skipped: " + skipped);
+    }
+}

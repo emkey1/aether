@@ -1,0 +1,46 @@
+
+// readings: city,day,temp
+    type Reading { city: Text; day: Text; temp: Real; }
+
+    let DAYS: Text[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+    fn isWeekend(day: Text) -> Bool {
+        if day == "sat" || day == "sun" { ret true; } else { ret false; }
+    }
+
+        let lines: Text[] = ["Oslo,mon,-3.5", "Rome,sat,22.0", "oslo,tue,2.0", "Lima,sun,28.5", "rome,wed,18.0", "lima,fri,27.0", "oslo,SAT,1.5", "bogus,monday,10.0", ",tue,5.0", "rome,thu,abc", "lima,mon,26.0", "cairo,sun,31.0", "cairo,fri,29.5", "cairo,x,20.0", "Oslo,sun,-1.0", "rome,tue,17.5,extra"];
+
+        let readings: Reading[] = [];
+        let skipped: Int = 0;
+
+        loop line in lines {
+            let p: Text[] = split(line, ",");
+            if length(p) != 3 { skipped += 1; continue; }
+            let city: Text = lower(trim(p[0]));
+            let day: Text = lower(trim(p[1]));
+            if city == "" || !contains(DAYS, day) { skipped += 1; continue; }
+            let temp: Real = 0.0;
+            let (tempValue, tempOk) = try_parse_real(trim(p[2])); if tempOk { temp = tempValue; } else { skipped += 1; continue; }
+            readings = readings + [new Reading { city: city, day: day, temp: temp }];
+        }
+
+        let byCity: Map[Text, Reading[]] = {}; loop reading in readings { if !has(byCity, reading.city) { byCity[reading.city] = []; } byCity[reading.city] = byCity[reading.city] + [reading]; }
+
+        let avgs: Map[Text, Real] = {};
+        for (Map.Entry<String, List<Reading>> e : byCity.entrySet()) {
+            DoubleSummaryStatistics st = e.getValue().stream().mapToDouble(Reading::temp).summaryStatistics();
+            avgs.put(e.getKey(), st.getAverage());
+            System.out.printf("%s: %d readings, %.1f to %.1f, avg %.1f%n",
+                e.getKey(), st.getCount(), st.getMin(), st.getMax(), st.getAverage());
+        }
+
+        double weekend = readings.stream().filter(r -> isWeekend(r.day())).mapToDouble(Reading::temp).average().orElse(0);
+        double weekday = readings.stream().filter(r -> !isWeekend(r.day())).mapToDouble(Reading::temp).average().orElse(0);
+        System.out.printf("weekend %.1f, weekday %.1f%n", weekend, weekday);
+
+        List<String> warm = new ArrayList<>();
+        for (String c : avgs.keySet()) if (avgs.get(c) >= 15) warm.add(c);
+        warm.sort(Comparator.comparing((String c) -> -avgs.get(c)).thenComparing(c -> c));
+        System.out.println("warm: " + (warm.isEmpty() ? "none" : String.join(", ", warm)));
+
+        System.out.println("skipped: " + skipped);

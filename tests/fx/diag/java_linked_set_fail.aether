@@ -1,0 +1,15 @@
+
+        let words: Text[] = ["pear", "fig", "apple", "fig", "kiwi", "pear", "date"];
+        let uniq: Map[Text, Bool] = {};
+        let firsts: Map[Text, Bool] = {}; // a LinkedHashSet: keys(firsts) keeps the order they came in
+        loop w in words {
+            uniq[w] = true;
+            firsts[w[0..1]] = true;
+        }
+        loop u in sorted(keys(uniq)) {
+            fx { print(u, " "); }
+        }
+        fx { println(""); }
+        for (String f : firsts) System.out.print(f);
+        System.out.println();
+        System.out.println(uniq.contains("kiwi") + " " + uniq.contains("plum") + " " + uniq.size());

@@ -1,0 +1,28 @@
+
+    type Person { name: Text; team: Text; age: Int; }
+
+        let people: Person[] = [];
+        people = people + [new Person { name: "ann", team: "red", age: 31 }];
+        people = people + [new Person { name: "bob", team: "blue", age: 25 }];
+        people = people + [new Person { name: "cy", team: "red", age: 25 }];
+        people = people + [new Person { name: "dee", team: "blue", age: 40 }];
+        people = people + [new Person { name: "eve", team: "green", age: 31 }];
+        let seen: Map[Text, Bool] = {}; // a LinkedHashSet: keys(seen) keeps the order they came in
+        loop p in people {
+            seen.add(p.team());
+        }
+        System.out.println("teams: " + seen.size());
+        List<String> names = new ArrayList<>();
+        for (Person p : people) names.add(p.name());
+        Collections.sort(names, Comparator.reverseOrder());
+        System.out.println(String.join(",", names));
+        people.sort(Comparator.comparing(Person::age).reversed().thenComparing(Person::name));
+        for (Person p : people) System.out.println(p.name() + " " + p.age());
+        Map<String, Long> perTeam = people.stream().collect(Collectors.groupingBy(Person::team, TreeMap::new, Collectors.counting()));
+        for (Map.Entry<String, Long> e : perTeam.entrySet()) {
+            System.out.println(e.getKey() + "=" + e.getValue());
+        }
+        double avgAge = people.stream().mapToInt(Person::age).average().getAsDouble();
+        System.out.printf("avg %.2f%n", avgAge);
+        IntSummaryStatistics st = people.stream().mapToInt(Person::age).summaryStatistics();
+        System.out.println(st.getMin() + " " + st.getMax() + " " + st.getSum());

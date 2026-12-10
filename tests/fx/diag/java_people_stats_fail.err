@@ -1,0 +1,6 @@
+[SYN-001]
+in Aether the line is `loop key in sorted(keys(perTeam)) {`
+`let ages: Int[] = []; loop person in people { ages = ages + [person.age]; } let avgAge: Real = real(sum(ages)) / real(length(ages));`
+`fx { println("avg ", format_float(round_to(avgAge, 2), 2)); }`
+`let st: Int[] = []; loop person in people { st = st + [person.age]; }`
+!still Java

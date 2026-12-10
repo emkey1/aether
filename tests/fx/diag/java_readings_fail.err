@@ -1,0 +1,6 @@
+[SYN-001]
+this is Java: delete line 1: Aether's builtins need no `import`.
+`type Reading { city: Text; day: Text; temp: Real; }`
+`let DAYS: Text[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];`
+`if day == "sat" || day == "sun" { ret true; } else { ret false; }`
+`Collectors.groupingBy(x -> x.k)`

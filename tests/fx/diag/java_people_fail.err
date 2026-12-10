@@ -1,0 +1,3 @@
+[SYN-001]
+`type Person { name: Text; team: Text; age: Int; }`
+`let seen: Map[Text, Bool] = {}; // a LinkedHashSet: keys(seen) keeps the order they came in`

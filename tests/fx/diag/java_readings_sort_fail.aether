@@ -1,0 +1,45 @@
+
+// readings: city,day,temp
+    type Reading { city: Text; day: Text; temp: Real; }
+
+    let DAYS: Text[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+    fn isWeekend(day: Text) -> Bool {
+        if day == "sat" || day == "sun" { ret true; } else { ret false; }
+    }
+
+        let lines: Text[] = ["Oslo,mon,-3.5", "Rome,sat,22.0", "oslo,tue,2.0", "Lima,sun,28.5", "rome,wed,18.0", "lima,fri,27.0", "oslo,SAT,1.5", "bogus,monday,10.0", ",tue,5.0", "rome,thu,abc", "lima,mon,26.0", "cairo,sun,31.0", "cairo,fri,29.5", "cairo,x,20.0", "Oslo,sun,-1.0", "rome,tue,17.5,extra"];
+
+        let readings: Reading[] = [];
+        let skipped: Int = 0;
+
+        loop line in lines {
+            let p: Text[] = split(line, ",");
+            if length(p) != 3 { skipped += 1; continue; }
+            let city: Text = lower(trim(p[0]));
+            let day: Text = lower(trim(p[1]));
+            if city == "" || !contains(DAYS, day) { skipped += 1; continue; }
+            let temp: Real = 0.0;
+            let (tempValue, tempOk) = try_parse_real(trim(p[2])); if tempOk { temp = tempValue; } else { skipped += 1; continue; }
+            readings = readings + [new Reading { city: city, day: day, temp: temp }];
+        }
+
+        let byCity: Map[Text, Reading[]] = {}; loop reading in readings { if !has(byCity, reading.city) { byCity[reading.city] = []; } byCity[reading.city] = byCity[reading.city] + [reading]; }
+
+        let avgs: Map[Text, Real] = {};
+        loop city in sorted(keys(byCity)) {
+            let st: Real[] = []; loop reading in byCity[city] { st = st + [reading.temp]; }
+            avgs[city] = sum(st) / real(length(st));
+            fx { println(city, ": ", length(st), " readings, ", format_float(round_to(min_of(st), 1), 1), " to ", format_float(round_to(max_of(st), 1), 1), ", avg ", format_float(round_to(sum(st) / real(length(st)), 1), 1)); }
+        }
+
+        let weekendTemps: Real[] = []; loop reading in readings { if isWeekend(reading.day) { weekendTemps = weekendTemps + [reading.temp]; } } let weekend: Real = if length(weekendTemps) > 0 { sum(weekendTemps) / real(length(weekendTemps)) } else { 0.0 };
+        let weekdayTemps: Real[] = []; loop reading in readings { if !isWeekend(reading.day) { weekdayTemps = weekdayTemps + [reading.temp]; } } let weekday: Real = if length(weekdayTemps) > 0 { sum(weekdayTemps) / real(length(weekdayTemps)) } else { 0.0 };
+        fx { println("weekend ", format_float(round_to(weekend, 1), 1), ", weekday ", format_float(round_to(weekday, 1), 1)); }
+
+        let warm: Text[] = [];
+        loop c in sorted(keys(avgs)) { if avgs[c] >= 15.0 { warm = warm + [c]; } }
+        warm.sort(Comparator.comparing((String c) -> -avgs.get(c)).thenComparing(c -> c));
+        System.out.println("warm: " + (warm.isEmpty() ? "none" : String.join(", ", warm)));
+
+        System.out.println("skipped: " + skipped);
