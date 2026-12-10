@@ -1,0 +1,3 @@
+this is Swift: in Aether the line is `if length(goals) != 2 || !(goals[0] >= 0 && goals[0] <= 20) || !(goals[1] >= 0 && goals[1] <= 20) || home == away { skipped += 1; continue; }`.
+`if !hasBest || hg + ag > best.hg + best.ag { best = new Best { home: home, away: away, hg: hg, ag: ag }; hasBest = true; }`
+`let ppm: Real = real(points(t)) / real(t.played);`

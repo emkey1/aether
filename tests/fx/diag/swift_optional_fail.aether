@@ -1,0 +1,45 @@
+import Foundation
+
+// inventory: name;qty;price
+let lines = ["apple;3;0.5", "pear;x;1.0", "apple;2;0.5", "fig;10;2.25", ";1;1.0", "kiwi;4;-1"]
+
+var counts: [String: Int] = [:]
+var totals = [String: Double]()
+var bad: [String] = []
+
+func parsePrice(_ s: String) -> Double? {
+    guard let p = Double(s), p >= 0 else { return nil }
+    return p
+}
+
+for (i, line) in lines.enumerated() {
+    let f = line.components(separatedBy: ";")
+    if f.count != 3 || f[0].isEmpty {
+        bad.append("line \(i + 1)")
+        continue
+    }
+    guard let q = Int(f[1]) else {
+        bad.append("line \(i + 1)")
+        continue
+    }
+    guard let price = parsePrice(f[2]) else { bad.append("line \(i + 1)"); continue }
+    counts[f[0], default: 0] += q
+    totals[f[0], default: 0.0] += Double(q) * price
+}
+
+let names = counts.keys.sorted()
+for name in names {
+    let n = counts[name] ?? 0
+    let t = totals[name]!
+    print("\(name): \(n) units, \(String(format: "%.2f", t))")
+}
+let all = counts.values.reduce(0, +)
+let big = names.filter { counts[$0]! > 3 }
+print("units: \(all), big: \(big.joined(separator: " "))")
+let label = all > 10 ? "many" : "few"
+print(label)
+var k = 0
+while k < 3 {
+    k += 1
+}
+print("bad: \(bad.count) (\(bad.joined(separator: ", ")))")

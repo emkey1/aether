@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-7
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1362, the Swift series' first task.
+
+- A Swift module (`swift_hints.c`), as the Zig, Nim and F# ones: when the program is plainly Swift, the error line,
+  up to nine more of its Swift lines from the top and the lines Aether does without are told in Aether. Before it,
+  round 1362's program got only the general `import` hint.
+- It tells `struct` (fields with or without types, defaults, and a computed property as a function of the record),
+  `T(name: x)` as `new T { ... }`, `let`/`var` with the type worked out, `[String: T]` and `[:]` (and
+  `[String: T]()`), an optional (`var best: (a: T, b: U)? = nil`, `T?`) as a value with a `Bool` beside it (`best ==
+  nil`, `best!.x`, `if let b = best`, `best = (a, b)`), `func` with `_` labels, a function that gives `T?` as one that
+  gives `(T, Bool)`, `m[k] ?? d`, `m[k]!`, `m[k, default: 0] += 1`, `guard ... else { ... }` (with `guard let`),
+  `switch` with `case _ where`, values, ranges and `default` as an `if` chain, `for` over lists, ranges, `enumerated()`
+  and a map's entries, `split(separator:)` (with its empty pieces left out, as Swift does), `.map`, `.filter`,
+  `.compactMap { Int($0) }` as loops, `xs.sorted { ... }` by fields, by computed keys (a row type and stable sorts) or
+  with a ternary, a map sorted by value through an entry type, `prefix(n)`, `joined(separator:)`, `reduce(0, +)`,
+  `Double(n)`, `Int(s)` as `try_parse_int`, `/` on two Ints as `div`, `String(format: "%.2f", x)`, and `print` with
+  `\(...)` as `fx { println(...); }`, also when only the effect check (FX-001) sees the line.
+- It learns from lines already mended: their types, functions (a function of one record as its computed property),
+  variables and `has...` flags, so a program part way through keeps the same words.
+
 ## 2026-12-10-6
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
