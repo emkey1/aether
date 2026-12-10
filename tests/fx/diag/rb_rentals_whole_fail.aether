@@ -1,0 +1,46 @@
+# rentals: member|title|days
+Rental = Struct.new(:member, :title, :days)
+
+def parse(line)
+  parts = line.split("|").map(&:strip)
+  return nil unless parts.size == 3
+  return nil if parts[0].empty? || parts[1].empty?
+  days = Integer(parts[2], exception: false)
+  return nil if days.nil? || days < 1 || days > 30
+  Rental.new(parts[0], parts[1], days)
+end
+
+def fee(days)
+  [days, 3].min * 1.5 + [days - 3, 0].max * 1.0
+end
+
+LINES = [
+  "ann|dune|3", "bob|emma|5", " cy | dune | 2 ", "ann|emma|1", "bad line",
+  "dee|dune|x", "bob|dune|4", "|emma|2", "eve|heat|0", "cy|heat|7",
+  "fay|dune|31", "ann|heat|2|9", "eve|emma|3", "bob|heat|1"
+]
+
+rentals = []
+skipped = 0
+
+LINES.each do |line|
+  r = parse(line)
+  if r.nil?
+    skipped += 1
+    next
+  end
+  rentals << r
+end
+
+by_title = rentals.group_by(&:title)
+by_title.sort_by { |t, rs| [-rs.size, t] }.each do |t, rs|
+  puts "#{t}: #{rs.size} rentals, #{rs.sum(&:days)} days"
+end
+
+fees = Hash.new(0.0)
+rentals.each { |r| fees[r.member] += fee(r.days) }
+fees.keys.sort.each { |m| puts "fee #{m}: #{format('%.2f', fees[m])}" }
+
+top, amount = fees.sort_by { |m, f| [-f, m] }.first
+puts "top member: #{top} #{'%.2f' % amount}"
+puts "skipped: #{skipped}"

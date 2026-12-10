@@ -1,0 +1,57 @@
+# grades: name,subject,score
+Grade = Struct.new(:name, :subject, :score)
+
+def read_grade(row)
+  cols = row.split(",").map(&:strip)
+  return nil if cols.size != 3
+  score = Integer(cols[2], exception: false)
+  return nil if score.nil?
+  return nil unless score >= 0 && score <= 100
+  Grade.new(cols[0].downcase, cols[1], score)
+end
+
+def letter(score)
+  if score >= 90
+    "A"
+  elsif score >= 80
+    "B"
+  else
+    "C"
+  end
+end
+
+ROWS = ["Ann, math, 91", "bob,math,78", "ann,art,85", "cy,art,x", "bob,art,99", "dee,math", "cy,math,88"]
+
+grades = []
+bad = 0
+ROWS.each do |row|
+  g = read_grade(row)
+  if g.nil?
+    bad += 1
+  else
+    grades << g
+  end
+end
+
+totals = Hash.new(0)
+counts = Hash.new(0)
+grades.each do |g|
+  totals[g.name] += g.score
+  counts[g.name] += 1
+end
+
+totals.keys.sort.each do |name|
+  avg = totals[name].to_f / counts[name]
+  puts "#{name}: #{format('%.1f', avg)} #{letter(avg)}"
+end
+
+high = grades.select { |g| g.score >= 85 }
+puts "high: #{high.size}"
+best = grades.max_by(&:score)
+puts "best: #{best.name} #{best.subject} #{best.score}"
+by_subject = grades.group_by(&:subject)
+by_subject.keys.sort.each do |s|
+  scores = by_subject[s].map(&:score)
+  puts "#{s}: #{scores.sum / scores.size} (#{scores.min}-#{scores.max})"
+end
+puts "bad rows: #{bad}"

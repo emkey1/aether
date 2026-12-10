@@ -1,0 +1,13 @@
+[SYN-001]
+hint: this is Ruby: in Aether the line is `// grades: name,subject,score`.
+`fn read_grade(row: Text) -> (Grade, Bool) {`
+`if !(score >= 0 && score <= 100) { ret (new Grade { }, false); }`
+`ret (new Grade { name: lower(cols[0]), subject: cols[1], score: score }, true);`
+`fx { println(s, ": ", sum(scores) div length(scores), " (", min_of(scores), "-", max_of(scores), ")"); }`
+`let avg: Real = real(totals[name]) / real(get(counts, name, 0));`
+`let high: Grade[] = []; loop g in grades { if g.score >= 85 { high = high + [g]; } }`
+`let best: Grade = grades[0]; loop x in grades { if x.score > best.score { best = x; } }`
+are still Ruby
+!fn letter(
+!letter(avg)
+!if score >= 90

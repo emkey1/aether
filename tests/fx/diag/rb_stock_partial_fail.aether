@@ -1,0 +1,42 @@
+require 'set'
+# stock moves: item qty
+Move = Struct.new(:item, :qty)
+
+def parse_move(text)
+  item, qty = text.split(" ")
+  return nil if qty.nil?
+  n = Integer(qty, exception: false)
+  return nil unless n
+  Move.new(item, n)
+end
+
+DATA_LINES = ["apple 5", "pear -2", "apple 3", "plum x", "pear 7", "fig", "apple -1"]
+
+stock = Hash.new(0)
+seen = Set.new
+errors = 0
+DATA_LINES.each_with_index do |line, i|
+  m = parse_move(line)
+  if m.nil?
+    errors += 1
+    puts "line #{i + 1}: bad"
+    next
+  end
+  stock[m.item] += m.qty
+  seen << m.item
+end
+
+case errors
+when 0 then puts "clean"
+else puts "errors: #{errors}"
+end
+
+stock.each do |item, qty|
+  status = qty > 5 ? "ok" : "low"
+  puts "#{item.ljust(6)} #{qty} #{status}"
+end
+total = stock.values.sum
+puts "total: #{total}"
+puts "items: #{seen.size}"
+3.times { |k| print k }
+puts

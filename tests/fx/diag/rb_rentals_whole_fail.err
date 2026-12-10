@@ -1,0 +1,19 @@
+[SYN-001]
+hint: this is Ruby: in Aether the line is `// rentals: member|title|days`.
+`type Rental { member: Text; title: Text; days: Int; }`
+`fn parse(line: Text) -> (Rental, Bool) {`
+`let parts: Text[] = []; loop x in split(line, "|") { parts = parts + [trim(x)]; }`
+`if length(parts) != 3 { ret (new Rental { }, false); }`
+`let (days, daysOk) = try_parse_int(parts[2]);`
+`if !daysOk || days < 1 || days > 30 { ret (new Rental { }, false); }`
+`ret (new Rental { member: parts[0], title: parts[1], days: days }, true);`
+`ret real(min_of([days, 3])) * 1.5 + real(max_of([days - 3, 0])) * 1.0;`
+`let (r, rOk) = parse(line);`
+`let by_title: Map[Text, Rental[]] = {}; loop x in rentals { by_title[x.title] = get(by_title, x.title, []) + [x]; }`
+loop row in sorted_by_desc(sorted_by(titleRows, "t"), "n") { let t: Text = row.t; let rs: Rental[] = row.rs;`
+`let total: Int = 0; loop x in rs { total += x.days; } fx { println(t, ": ", length(rs), " rentals, ", total, " days"); }`
+`loop r in rentals { fees[r.member] = get(fees, r.member, 0.0) + fee(r.days); }`
+`loop m in sorted(keys(fees)) { fx { println("fee ", m, ": ", format_float(fees[m], 2)); } }`
+`let top: Text = sorted(keys(fees))[0]; loop key in sorted(keys(fees)) { if fees[key] > fees[top] { top = key; } } let amount: Real = fees[top];`
+`fx { println("top member: ", top, " ", format_float(amount, 2)); }`
+!still Ruby

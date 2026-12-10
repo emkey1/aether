@@ -1,0 +1,14 @@
+# clash
+total = 0
+def add(total, n)
+  total + n
+end
+nums = [3, 4]
+nums.each { |n| total += n }
+n = nums.size
+nums.each do |k|
+  nums.each do |k|
+    puts k
+  end
+end
+puts "#{add(total, n)} #{n}"

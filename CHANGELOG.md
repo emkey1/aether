@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-32
+
+The front end on `1.21-dev`, over pscal-core `13be790` and rea `49cba0b`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1410, the Ruby series' first task.
+
+- A whole Ruby program is told, as C#, Java, Rust, Go, TypeScript, C and C++ programs are. A reader of its own learns
+  the types the program's names hold (a `Struct`'s fields from its `new` calls, a def's parameters from its calls and
+  its value from its `return`s and last line, a list's elements from `<<`, a hash's keys and values from
+  `h[k] += v`) and tells each line: `Struct.new` as a record type; a def as an `fn`, one that returns `nil` on some
+  paths as `-> (T, Bool)`, and its call as `let (r, rOk) = f(x);` with `r.nil?` as `!rOk`;
+  `Integer(s, exception: false)` as `try_parse_int`; a modifier `if` or `unless`; `next`; `xs << x`; `map`,
+  `select`, `reject`, `sum`, `count`, `max_by`, `min_by` and `group_by` with a block or `&:name` as a loop before
+  the line; `sort_by` over records, and over a hash with `.each do |k, v|` as rows of a record type of its own, as
+  `sorted_by` and `sorted_by_desc`; `Hash.new(d)` with `h[k] += v` as `get(h, k, d)`; `keys.sort.each`;
+  `a, b = h.sort_by { |k, v| [-v, k] }.first` as a loop that keeps the key; `puts` with `#{...}`, and
+  `format('%.2f', x)` and `'%.2f' % x` as `format_float(x, 2)`.
+- A line it cannot tell is left as Ruby, and so is one that reads a nil-able name, a loop's name or a def's
+  parameter whose own line is left; so is a line whose name Aether would refuse (a local or a loop's name that
+  reuses a name of the program's top, or one in reach).
+
 ## 2026-12-10-31
 
 The front end on `1.21-dev`, over pscal-core `6a4eeb1` and rea `49cba0b`; not a release. No program changes what it
