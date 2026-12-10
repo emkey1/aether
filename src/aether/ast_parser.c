@@ -17774,8 +17774,10 @@ static bool aetherReportProseLine(AetherParser *p) {
         while (isalpha((unsigned char)ls[1 + wl])) wl++;
         for (int k = 0; pre[k]; k++)
             if ((int)strlen(pre[k]) == wl && !strncmp(ls + 1, pre[k], (size_t)wl)) return false;
+        /* a Python program's comment, with its other lines (a model tester's round 1386) */
+        const char *pyc = aetherPyCommentHint(p->current.line);
         reportAetherAstErrorWithCode(p->current.line, "SYN-001", "`#` does not start a comment.",
-                                     "write `// ...`, or delete the line if it is not part of the program.");
+                                     pyc ? pyc : "write `// ...`, or delete the line if it is not part of the program.");
         p->hadError = true;
         return true;
     }
@@ -18626,7 +18628,9 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         const char *detail = NULL, *hint = NULL;
         if (*p->prevStart == '#' && p->prevLength == 1) {
             detail = "`#` does not start a comment.";
-            hint = "write `// ...`.";
+            /* a Python program's comment, with its other lines (a model tester's round 1386) */
+            hint = aetherPyCommentHint(p->current.line);
+            if (!hint) hint = "write `// ...`.";
         } else if (*p->current.start == '"' && strchr("rRbBuU", *p->prevStart)) {
             detail = "Aether has no letter before a text's quote.";
             hint = "write the text in plain quotes; `\\\\` is one backslash.";

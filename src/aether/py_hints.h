@@ -14,4 +14,8 @@ const char *aetherPyAssignHint(int line);
  * may say "this is Python". */
 bool aetherPyLanguageSure(void);
 
+/* The hint for a `#` comment's line in a Python program, `// ...`, with the
+ * program's other Python lines, or NULL. */
+const char *aetherPyCommentHint(int line);
+
 #endif

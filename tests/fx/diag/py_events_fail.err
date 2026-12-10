@@ -1,0 +1,10 @@
+leave out line 1
+`fn parse(line: Text) -> (Row, Bool) {` with `type Row { user: Text; action: Text; ms: Int; }` before it
+`let (ms, msOk) = try_parse_int(trim(parts[2])); if !msOk { ret (new Row { }, false); }`
+`if user == "" || action != "login" && action != "view" && action != "logout" || ms < 0 { ret (new Row { }, false); }`
+`let (e, ok) = parse(line);`
+`by_user[e.user] = get(by_user, e.user, []) + [e.ms];`
+`let slowest: Row = events[0]; loop e2 in events { if e2.ms > slowest.ms { slowest = e2; } }`
+Line 3 is a comment: in Aether it starts with `//`, not `#`.
+2 more lines, 43 to 44, are still Python
+!fn parse(line: Text) -> Void

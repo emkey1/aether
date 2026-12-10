@@ -1,0 +1,49 @@
+
+# events: user,action,ms
+
+def parse(line):
+    parts = line.split(",")
+    if len(parts) != 3:
+        return None
+    user = parts[0].strip().lower()
+    action = parts[1].strip()
+    try:
+        ms = int(parts[2].strip())
+    except ValueError:
+        return None
+    if user == "" or action not in ("login", "view", "logout") or ms < 0:
+        return None
+    return (user, action, ms)
+
+def main():
+    lines = [
+        "ann,login,120", "Bob,view,300", "ann,view,80", "cy,logout,x",
+        "bad", "bob,login,95", ",view,10", "ann,logout,55",
+        "dee,edit,40", "BOB,view,300", "cy,view,-5", "dee,login,70",
+        "ann,view,85", "eve,view,15,extra", "dee,view,0",
+        "dee,logout,30", "bob,logout,13",
+    ]
+    events = []
+    skipped = 0
+    by_user = defaultdict(list)
+    action_count = {}
+    for line in lines:
+        e = parse(line)
+        if e is None:
+            skipped += 1
+            continue
+        events.append(e)
+        by_user[e[0]].append(e[2])
+        action_count[e[1]] = action_count.get(e[1], 0) + 1
+    for user in sorted(by_user):
+        times = by_user[user]
+        avg = sum(times) / len(times)
+        print(f"{user}: {len(times)} events, avg {avg:.1f} ms")
+    ranked = sorted(action_count.items(), key=lambda kv: (-kv[1], kv[0]))
+    print(", ".join(f"{a}={n}" for a, n in ranked))
+    slowest = max(events, key=lambda e: e[2])
+    print(f"slowest: {slowest[0]} {slowest[1]} {slowest[2]}")
+    print(f"skipped: {skipped}")
+
+if __name__ == "__main__":
+    main()

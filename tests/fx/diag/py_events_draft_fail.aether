@@ -1,0 +1,45 @@
+
+// events: user,action,ms
+
+def parse(line):
+    let parts: Text[] = split(line, ",");
+    if length(parts) != 3 {
+        return None
+    }
+    let user: Text = lower(trim(parts[0]));
+    let action: Text = trim(parts[1]);
+    try:
+        ms = int(parts[2].strip())
+    except ValueError:
+        return None
+    if user == "" or action not in ("login", "view", "logout") or ms < 0:
+        return None
+    return (user, action, ms)
+
+fn main() -> Void {
+    let lines: Text[] = ["ann,login,120", "Bob,view,300", "ann,view,80", "cy,logout,x", "bad", "bob,login,95", ",view,10", "ann,logout,55", "dee,edit,40", "BOB,view,300", "cy,view,-5", "dee,login,70", "ann,view,85", "eve,view,15,extra", "dee,view,0", "dee,logout,30", "bob,logout,13"];
+    events = []
+    let skipped: Int = 0;
+    by_user = defaultdict(list)
+    let action_count: Map[Text, Int] = {};
+    loop line in lines {
+        e = parse(line)
+        if e is None:
+            skipped = skipped + 1;
+            continue
+        events = events + [e];
+        by_user[e[0]].append(e[2])
+        action_count[e[1]] = action_count.get(e[1], 0) + 1
+    }
+    for user in sorted(by_user):
+        times = by_user[user]
+        avg = sum(times) / len(times)
+        print(f"{user}: {len(times)} events, avg {avg:.1f} ms")
+    ranked = sorted(action_count.items(), key=lambda kv: (-kv[1], kv[0]))
+    print(", ".join(f"{a}={n}" for a, n in ranked))
+    slowest = max(events, key=lambda e: e[2])
+    print(f"slowest: {slowest[0]} {slowest[1]} {slowest[2]}")
+    fx { println("skipped: ", skipped); }
+}
+
+main();

@@ -1,0 +1,4 @@
+`let by_user: Map[Text, Int[]] = {};`
+`let lines: Text[] = ["a,1", "b,2"]; loop line in lines {
+by_user[parts[0]] = get(by_user, parts[0], []) + [parse_int(parts[1])];
+!loop line in ["a,1"

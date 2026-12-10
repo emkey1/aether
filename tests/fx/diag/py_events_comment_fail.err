@@ -1,0 +1,4 @@
+so the line is `// events: user,action,ms`
+`fn parse(line: Text) -> (Row, Bool) {`
+`main();`
+!write `// ...`.

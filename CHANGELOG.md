@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-20
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1386, the first of a Python series.
+
+- The Python hint tells, after the error line's own hint, the program's other Python lines in Aether, and the forms
+  for those it cannot tell. A `#` comment's line in a Python program gets the same listing after `// ...`.
+- A Python function whose returns are `return None` and `return (user, action, ms)` is told as a record and a
+  `Bool`: `type Row { user: Text; action: Text; ms: Int; }` before `fn parse(line: Text) -> (Row, Bool) {`, its
+  returns as `ret (new Row { user: user, action: action, ms: ms }, true);` and `ret (new Row { }, false);`, its call
+  `e = parse(line)` as `let (e, ok) = parse(line);`, `e is None` as `!ok`, and `e[0]` as `e.user`. A function that
+  returns a value of a type the hint does not know is no longer told `-> Void`.
+- `x not in ("a", "b")` is told as `x != "a" && x != "b"`; `defaultdict(list)` as a `Map[Text, Int[]]`, with
+  `d[k].append(x)` as `d[k] = get(d, k, []) + [x];`; `max(xs, key=lambda e: e[2])` over records as a loop that keeps
+  the first largest; `for x in ["a", "b"]:` with the list named first, as a loop over a list literal is TYPE-001; and
+  a bare `main()` as `main();`.
+
 ## 2026-12-10-19
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

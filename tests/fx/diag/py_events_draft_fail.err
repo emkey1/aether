@@ -1,0 +1,4 @@
+a function that gives a tuple or `None` gives a record and a `Bool`
+with `type Row { user: Text; action: Text; ms: Int; }` as a line before it
+`e = parse(line)` is `let (e, ok) = parse(line);`, `e is None` is `!ok`, and `e[0]`, `e[1]` and `e[2]` are `e.user`, `e.action` and `e.ms`.
+!declare functions with `fn name(arg: Type) -> ReturnType { ... }`.

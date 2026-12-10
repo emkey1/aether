@@ -1,0 +1,13 @@
+from collections import defaultdict
+
+def main():
+    by_user = defaultdict(list)
+    for line in ["a,1", "b,2"]:
+        parts = line.split(",")
+        by_user[parts[0]].append(int(parts[1]))
+    for user in sorted(by_user):
+        times = by_user[user]
+        avg = sum(times) / len(times)
+        print(f"{user}: {len(times)} events, avg {avg:.1f} ms")
+
+main()
