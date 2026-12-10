@@ -1,0 +1,94 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+// readings: station;celsius
+#define MAX_STATIONS 16
+
+struct Station {
+    char name[24];
+    double min, max, sum;
+    int count;
+};
+
+static struct Station stations[MAX_STATIONS];
+static int nstations = 0;
+
+static char *trim(char *s) {
+    while (*s && isspace((unsigned char)*s)) s++;
+    char *end = s + strlen(s);
+    while (end > s && isspace((unsigned char)*(end - 1))) end--;
+    *end = '\0';
+    return s;
+}
+
+static struct Station *find(const char *name) {
+    for (int i = 0; i < nstations; i++)
+        if (strcmp(stations[i].name, name) == 0) return &stations[i];
+    struct Station *st = &stations[nstations++];
+    strcpy(st->name, name);
+    st->min = 1e9;
+    st->max = -1e9;
+    st->sum = 0;
+    st->count = 0;
+    return st;
+}
+
+static int by_name(const void *a, const void *b) {
+    const struct Station *x = (const struct Station *)a;
+    const struct Station *y = (const struct Station *)b;
+    return strcmp(x->name, y->name);
+}
+
+int main(void) {
+    const char *lines[] = { "oslo;-3.5", "Rome;14", "oslo;2.25", "cairo;31.5", "bad line",
+        "rome;16.8", " Oslo ; 4 ", ";10", "cairo;x", "lima;19", "rome;12.0;1", "cairo;28.7", "lima;21.2", "nuuk;-12" };
+    int n = sizeof(lines) / sizeof(lines[0]);
+    int skipped = 0;
+
+    for (int i = 0; i < n; i++) {
+        char buf[64];
+        strcpy(buf, lines[i]);
+        char *fields[3];
+        int nf = 0;
+        for (char *tok = strtok(buf, ";"); tok && nf < 3; tok = strtok(NULL, ";"))
+            fields[nf++] = tok;
+        if (nf != 2) { skipped++; continue; }
+        char *name = trim(fields[0]);
+        for (char *p = name; *p; p++) *p = tolower((unsigned char)*p);
+        char *end;
+        double c = strtod(trim(fields[1]), &end);
+        if (*name == '\0' || *end != '\0' || end == fields[1]) { skipped++; continue; }
+        struct Station *st = find(name);
+        if (c < st->min) st->min = c;
+        if (c > st->max) st->max = c;
+        st->sum += c;
+        st->count++;
+    }
+
+    qsort(stations, nstations, sizeof(struct Station), by_name);
+
+    struct Station *warm = NULL;
+    for (int i = 0; i < nstations; i++) {
+        struct Station *st = &stations[i];
+        double mean = st->sum / st->count;
+        printf("%s: min %.1f max %.1f mean %.1f (%d)\n", st->name, st->min, st->max, mean, st->count);
+        if (!warm || mean > warm->sum / warm->count) warm = st;
+    }
+
+    printf("warmest: %s %.1f\n", warm->name, warm->sum / warm->count);
+
+    printf("below zero: ");
+    int first = 1;
+    for (int i = 0; i < nstations; i++) {
+        if (stations[i].min < 0) {
+            printf("%s%s", first ? "" : ", ", stations[i].name);
+            first = 0;
+        }
+    }
+    printf("%s\n", first ? "none" : "");
+
+    printf("skipped: %d\n", skipped);
+    return 0;
+}

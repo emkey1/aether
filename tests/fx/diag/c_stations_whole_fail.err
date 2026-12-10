@@ -1,0 +1,19 @@
+[SYN-001]
+hint: this is C: delete lines 1 to 4: Aether's builtins need no import.
+`fn find(name: Text) -> Station {`
+`loop i in 0..nstations { if stations[i].name == name { ret stations[i]; } }`
+`let st: Station = new Station { }; stations = stations + [st]; nstations = nstations + 1;`
+`loop tok in split(buf, ";") { if tok == "" { continue; } if nf >= 3 { break; } fields[nf] = tok; nf = nf + 1; }`
+`name = lower(name);`
+`let (c, cOk) = try_parse_real(trim(fields[1])); if name == "" || !cOk { skipped = skipped + 1; continue; }`
+`let st: Station = find(name);`
+`stations = sorted_by(stations, "name");`
+`let warm: Station = new Station { }; let hasWarm: Bool = false;`
+`let st: Station = stations[i];`
+`if !hasWarm || mean > warm.sum / real(warm.count) { warm = st; hasWarm = true; }`
+Delete lines 18 to 24: Aether has `trim(s)`, which takes the spaces off both ends of a text.
+Delete lines 38 to 42: Aether sorts an array of records by a field
+Delete lines 44 and 94: Aether runs a program's lines from the top.
+Delete line 93: Aether's program ends with its last line, with no status to return.
+!still C
+!leave out lines 1 to 4

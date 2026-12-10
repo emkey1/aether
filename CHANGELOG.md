@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-28
+
+The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1402, the C series' first task.
+
+- A whole C program is told at its first `#include`: every line the C hint can tell, in one hint, with the lines to
+  delete grouped by why (the `#include`s, a `trim` helper, a `qsort` comparator, `main`'s frame, `return 0;`) and any
+  line it cannot tell named as still C.
+- The C hint reads a record pointer as the record: a function returning one, `&a[i]`, `&a[n++]` (a new record
+  appended) and a pointer set to `NULL` (a record and a Bool beside it).
+- It also tells `for (char *t = strtok(s, ";"); t && ...; t = strtok(NULL, ";"))` as a loop over `split`,
+  `a[n++] = x;`, a `tolower` loop as `lower`, `*s == '\0'` as `s == ""`, the other terms of a `strtod` check, and a
+  comparator that casts inside its `strcmp` call.
+
 ## 2026-12-10-27
 
 The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it
