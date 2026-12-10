@@ -1,0 +1,6 @@
+this is F#: in Aether the line is `units[item] = (if has(units, item) { units[item] } else { 0 }) + q;`.
+`} else { skipped = skipped + 1; } } }`
+`loop name in sorted(keys(totals)) { let t: Totals = totals[name];`
+format_float(t.Spent, 2), if t.Big { " big" } else { "" }); } }`
+`type TotalsRow { key: Text; Spent: Real; } let totalsRows: TotalsRow[] = []; loop key in keys(totals) { totalsRows = totalsRows + [new TotalsRow { key: key, Spent: totals[key].Spent }]; } totalsRows = sorted_by_desc(sorted_by(totalsRows, "key"), "Spent");
+fx { println("by spent: ", join(totalsKeys, ", ")); }`

@@ -12,6 +12,11 @@
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
 #include "aether/sh_hints.h"
+#include "aether/zig_hints.h"
+#include "aether/nim_hints.h"
+#include "aether/fsharp_hints.h"
+#include "aether/swift_hints.h"
+#include "aether/cs_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
 #include "aether/elixir_hints.h"
@@ -3174,6 +3179,11 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     const char *scala = aetherVbLineHint(line);
     if (!scala) scala = aetherPsLineHint(line);
     if (!scala) scala = aetherShLineHint(line);
+    if (!scala) scala = aetherZigLineHint(line);
+    if (!scala) scala = aetherNimLineHint(line);
+    if (!scala) scala = aetherFSharpLineHint(line);
+    if (!scala) scala = aetherSwiftLineHint(line);
+    if (!scala) scala = aetherCsLineHint(line);
     if (!scala) scala = aetherPascalLineHint(line);
     if (!scala) scala = aetherPerlLineHint(line);
     if (!scala) scala = aetherDartLineHint(line);

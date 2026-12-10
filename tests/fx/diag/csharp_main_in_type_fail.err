@@ -1,3 +1,5 @@
 [SYN-001]
 expected ':' after field name in type.
-the entry point is a top-level `fn main() -> Void { ... }`, never a method: leave out `type Program {` and its closing `}`.
+this is C#: delete lines 3 to 4: Aether runs a program's statements from the top
+Line 5 is C# as well: in Aether it is `fx { println("hi"); }`.
+Delete lines 1 to 2, 6 and 7

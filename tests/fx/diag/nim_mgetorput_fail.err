@@ -1,0 +1,3 @@
+`totals[name] = get(totals, name, 0) + score;`
+`counts[name] = get(counts, name, 0) + 1; }`
+`let (scoreV, scoreOk) = try_parse_int(trim(f[2])); if !scoreOk { bad += 1; continue; } score = scoreV;`

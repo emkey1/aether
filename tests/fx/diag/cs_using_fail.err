@@ -1,0 +1,5 @@
+[SYN-001]
+this is C#: delete line 1: Aether's builtins need no `using`.
+`type Account { Name: Text; Balance: Real; Deposits: Int; Withdrawals: Int; }`
+`let (amount, amountOk) = try_parse_real(parts[2]); if !amountOk || amount <= 0.0 { skipped += 1; continue; }`
+Delete lines 13, 14, 67 and 68: Aether runs a program's statements from the top, with no class, `Main` or namespace around them.

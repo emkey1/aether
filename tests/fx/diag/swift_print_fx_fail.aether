@@ -1,0 +1,27 @@
+
+let text: Text = "the quick brown fox jumps over the lazy dog  the dog sleeps and the fox runs";
+let freq: Map[Text, Int] = {};
+let longest: Text = "";
+let words: Text[] = []; loop x in split(lower(text), " ") { if x != "" { words = words + [x]; } } loop word in words {
+    let w: Text = word;
+    if !has(freq, w) { freq[w] = 0; } freq[w] += 1;
+    if length(w) > length(longest) || (length(w) == length(longest) && w < longest) {
+        longest = w;
+    }
+}
+type FreqEntry { key: Text; value: Int; } let freqEntries: FreqEntry[] = []; loop key in keys(freq) { freqEntries = freqEntries + [new FreqEntry { key: key, value: freq[key] }]; } let sortedWords: FreqEntry[] = sorted_by_desc(sorted_by(freqEntries, "key"), "value");
+loop entry in sortedWords[0..min_of([3, length(sortedWords)])] { let word: Text = entry.key; let count: Int = entry.value;
+    fx { println(word, ": ", count); }
+}
+let total: Int = sum(values(freq));
+let avg: Real = real(total) / real(length(keys(freq)));
+fx { println("words: ", total, ", distinct: ", length(keys(freq)), ", average: ", format_float(avg, 2)); }
+fx { println("longest: ", longest); }
+
+fn grade(n: Int) -> Text {
+    if n >= 3 { ret "high"; } else if n == 2 { ret "mid"; } else { ret "low"; }
+}
+
+let items: Text[] = ["the", "fox", "cat"]; loop w in items {
+    print("\(w) -> \(grade(freq[w] ?? 0))")
+}

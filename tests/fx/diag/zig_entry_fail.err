@@ -1,0 +1,5 @@
+this is Zig: delete line 25: `stats[sensor]` is its entry
+`stats[sensor] = new Stats { n: 0, min: value, max: value, sum: 0.0 };`
+`stats[sensor].min = min(stats[sensor].min, value);`
+Delete line 39: `loop k in keys(stats) {` reads its keys.
+this is Zig: the hint above tells line 25.

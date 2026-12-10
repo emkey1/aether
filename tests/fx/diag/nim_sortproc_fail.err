@@ -1,0 +1,2 @@
+this is Nim: in Aether lines 41 to 45 are `rows = sorted_by_desc(sorted_by(rows, "name"), "stock");`.
+`loop r in rows { order = order + [r.name]; }`

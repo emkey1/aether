@@ -1,0 +1,3 @@
+this is Zig: in Aether the line is `names = sorted(names);`
+`loop d <= 7 {` and `d += 1; }`
+Delete lines 64 to 66: `sorted(xs)` and `sorted_desc(xs)` need no comparing function.

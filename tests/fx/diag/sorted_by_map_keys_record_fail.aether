@@ -1,0 +1,51 @@
+// transactions: account,kind,amount
+type Account { Name: Text; Balance: Real; Deposits: Int; Withdrawals: Int; }
+
+let lines: Text[] = ["Ann,deposit,50.00", "bob,deposit,20.50", "ann,withdraw,14.50", "cy,deposit,10.00", "CY,withdraw,10.00", "cy,withdraw,5.00", "bob,withdraw,25.00", "dee,deposit,0", "dee,withdraw,-3.00", "Ann,transfer,5.00", "bad line", ",deposit,7.00", "eve,DEPOSIT,8.00", "BoB,deposit,9.25", "ann,withdraw,x", "eve,deposit,3.00"];
+
+let accounts: Map[Text, Account] = {};
+let skipped: Int = 0;
+let refused: Int = 0;
+
+loop line in lines {
+  let parts: Text[] = [];
+  loop part in split(line, ",") { parts = parts + [trim(part)]; }
+  if length(parts) != 3 || parts[0] == "" { skipped += 1; continue; }
+  let (amount, amountOk) = try_parse_real(parts[2]);
+  if !amountOk || amount <= 0.0 { skipped += 1; continue; }
+  let name: Text = lower(parts[0]);
+  if parts[1] != "deposit" && parts[1] != "withdraw" { skipped += 1; continue; }
+  if !has(accounts, name) {
+    accounts[name] = new Account { Name: name, Balance: 0.0, Deposits: 0, Withdrawals: 0 };
+  }
+  let acc: Account = accounts[name];
+  if parts[1] == "deposit" {
+    acc.Balance += amount;
+    acc.Deposits += 1;
+  } else {
+    if amount > acc.Balance {
+      refused += 1;
+    } else {
+      acc.Balance -= amount;
+      acc.Withdrawals += 1;
+    }
+  }
+  accounts[name] = acc;
+}
+
+loop a in sorted_by(keys(accounts), "Name") {
+  let acc: Account = accounts[a];
+  fx { println(acc.Name, ": ", format_float(acc.Balance, 2), ", ", acc.Deposits, " deposits, ", acc.Withdrawals, " withdrawals"); }
+}
+
+type RankRow { Name: Text; Balance: Real; }
+let rows: RankRow[] = [];
+loop k in keys(accounts) {
+  rows = rows + [new RankRow { Name: k, Balance: accounts[k].Balance }];
+}
+let ranked = sorted_by_desc(sorted_by(rows, "Name"), "Balance");
+let rankedNames: Text[] = [];
+loop r in ranked { rankedNames = rankedNames + [r.Name]; }
+fx { println("by balance: ", join(rankedNames, ", ")); }
+
+fx { println("refused: ", refused, ", skipped: ", skipped); }

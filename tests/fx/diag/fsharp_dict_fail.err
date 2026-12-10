@@ -1,0 +1,6 @@
+this is F#: delete line 1: Aether's builtins need no `open`.
+`let prices: Map[Text, Real] = {"tea": 2.50, "cake": 3.00, "milk": 1.20, "bread": 2.00};`
+`type Totals { Orders: Int; Units: Int; Spent: Real; Big: Bool; }`
+`let totals: Map[Text, Totals] = {};`
+`let units: Map[Text, Int] = {};`
+Delete line 2: Aether's builtins need no `open`.

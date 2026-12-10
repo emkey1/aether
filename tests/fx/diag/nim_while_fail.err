@@ -1,0 +1,2 @@
+this is Nim: in Aether lines 27 to 28 are `loop i < 3 { i += 1; }`. Line 29 is Nim too: in Aether it is `fx { println("bad lines: ", bad); }`.
+!this is Python

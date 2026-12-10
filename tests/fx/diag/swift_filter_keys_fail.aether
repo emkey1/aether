@@ -1,0 +1,33 @@
+
+// scores: student,subject,score
+fn gradeFrom(avg: Real) -> Text { if avg >= 90 { ret "A"; } else if avg >= 80 && avg < 90 { ret "B"; } else if avg >= 70 && avg < 80 { ret "C"; } else { ret "F"; } }
+
+type Entry { student: Text; subject: Text; score: Int; }
+
+let lines: Text[] = ["Ann,math,87", "BO,math,95", "bo,art,88", "cy,sci,91", "ann,art,71", "ann,sci,94", "dee,hist,55", "cy,sci,89", "bad line", ",art,62", "dee,,50", "eve,pad,101", "eve,pad,x", "Bo, hist , 92"];
+
+let entries: Entry[] = [];
+let skipped: Int = 0;
+
+loop line in lines {
+    let parts: Text[] = []; loop part in split(line, ",") { parts = parts + [trim(part)]; }
+    let fieldsOk: Bool = !(length(parts) != 3 || parts[0] == "" || parts[1] == ""); let score: Int = 0; let scoreOk: Bool = false; if fieldsOk { let (scoreTry, scoreTryOk) = try_parse_int(parts[2]); score = scoreTry; scoreOk = scoreTryOk; } if !fieldsOk || !scoreOk || !(score >= 0 && score <= 100) { skipped += 1; continue; }
+    entries = entries + [new Entry { student: lower(parts[0]), subject: lower(parts[1]), score: score }];
+}
+
+let byStudent: Map[Text, Entry[]] = {}; loop entry in entries { byStudent[entry.student] = get(byStudent, entry.student, []) + [entry]; }
+
+loop name in sorted(keys(byStudent)) { let list: Entry[] = byStudent[name];
+    let avgList: Int[] = []; loop entry in list { avgList = avgList + [entry.score]; } let avg: Real = real(sum(avgList)) / real(length(list));
+    let best: Entry = list[0]; loop entry in list { if best.score < entry.score || (best.score == entry.score && best.subject > entry.subject) { best = entry; } }
+    fx { println(name, ": ", length(list), " scores, avg ", format_float(avg, 1), ", best ", best.subject, ", ", gradeFrom(avg)); }
+}
+
+let bySubject: Map[Text, Entry[]] = {}; loop entry in entries { bySubject[entry.subject] = get(bySubject, entry.subject, []) + [entry]; }
+type BySubjectEntry { key: Text; value: Entry[]; } let bySubjectEntries: BySubjectEntry[] = []; loop key in keys(bySubject) { bySubjectEntries = bySubjectEntries + [new BySubjectEntry { key: key, value: bySubject[key] }]; } let subjectParts: Text[] = []; loop bySubjectEntry in sorted_by(bySubjectEntries, "key") { let items: Int[] = []; loop entry in bySubjectEntry.value { items = items + [entry.score]; } subjectParts = subjectParts + [bySubjectEntry.key + " " + format_float(real(sum(items)) / real(length(bySubjectEntry.value)), 1)]; }
+fx { println("subjects: " + join(subjectParts, ", ")); }
+
+let honors = byStudent.filter { Grade.from(Double($0.value.map { $0.score }.reduce(0, +)) / Double($0.value.count)) == .a }.keys.sorted()
+fx { println("honors: ", if length(honors) == 0 { "none" } else { join(honors, ", ") }); }
+
+print("skipped: \(skipped)")

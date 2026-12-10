@@ -1,0 +1,79 @@
+
+// stock moves: item,kind,qty
+type Item { name: Text; moves: Int; stock: Int; total: Int; short: Bool; }
+
+let lines: Text[] = ["bolt,in,40", "nut,in,30", "bolt,out,15", "bolt,out,40", "gear,in,10", "GEAR,out,4", "nut,out,12", ",in,5", "screw,out,0", "screw,in,x", "oops", "nut,in,8,9", "Screw,IN,6", "gear,in,7"];
+
+let items: Map[Text, Item] = {};
+let skipped: Int = 0;
+let totalIn: Int = 0;
+let totalOut: Int = 0;
+
+loop line in lines {
+  let parts = line.split(',')
+  if parts.len != 3:
+    inc skipped
+    continue
+  let name = parts[0].toLowerAscii()
+  let kind = parts[1].toLowerAscii()
+  if name == "":
+    inc skipped
+    continue
+  case kind
+  of "in":
+    discard
+  of "out":
+    discard
+  else:
+    inc skipped
+    continue
+  var qty: int
+  try:
+    qty = parseInt(parts[2])
+  except ValueError:
+    inc skipped
+    continue
+  if qty <= 0:
+    inc skipped
+    continue
+  if name notin items:
+    items[name] = Item(name: name)
+  items[name].moves += 1
+  items[name].total += qty
+  if kind == "in":
+    items[name].stock += qty
+    totalIn += qty
+  else:
+    items[name].stock -= qty
+    totalOut += qty
+  if items[name].stock < 0:
+    items[name].short = true
+
+proc mean(it: Item): float =
+  result = it.total.toFloat / it.moves.toFloat
+
+var names = toSeq(items.keys)
+names.sort()
+
+for n in names:
+  let it = items[n]
+  let m = formatFloat(it.mean(), ffDecimal, 1)
+  if it.short:
+    echo &"{it.name}: {it.moves} moves, stock {it.stock}, mean {m} (short)"
+  else:
+    echo &"{it.name}: {it.moves} moves, stock {it.stock}, mean {m}"
+
+var rows = toSeq(items.values)
+rows.sort(proc (a, b: Item): int =
+  let c = cmp(b.stock, a.stock)
+  if c != 0: return c
+  return cmp(a.name, b.name)
+)
+var order: seq[string] = @[]
+for r in rows:
+  order.add(r.name)
+echo "by stock: ", order.join(", ")
+
+echo "in ", $totalIn, ", out ", $totalOut
+
+echo "skipped: ", $skipped

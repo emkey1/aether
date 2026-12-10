@@ -1,0 +1,50 @@
+import Foundation
+
+// scores: student,subject,score
+enum Grade: String {
+    case a = "A", b = "B", c = "C", f = "F"
+    static func from(_ avg: Double) -> Grade {
+        switch avg {
+        case 90...: return .a
+        case 80..<90: return .b
+        case 70..<80: return .c
+        default: return .f
+        }
+    }
+}
+
+struct Entry {
+    let student: String
+    let subject: String
+    let score: Int
+}
+
+let lines = ["Ann,math,87", "BO,math,95", "bo,art,88", "cy,sci,91", "ann,art,71", "ann,sci,94", "dee,hist,55", "cy,sci,89", "bad line", ",art,62", "dee,,50", "eve,pad,101", "eve,pad,x", "Bo, hist , 92"]
+
+var entries: [Entry] = []
+var skipped = 0
+
+for line in lines {
+    let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty, let score = Int(parts[2]), (0...100).contains(score) else { skipped += 1; continue }
+    entries.append(Entry(student: parts[0].lowercased(), subject: parts[1].lowercased(), score: score))
+}
+
+let byStudent = Dictionary(grouping: entries, by: { $0.student })
+
+for (name, list) in byStudent.sorted(by: { $0.key < $1.key }) {
+    let avg = Double(list.map { $0.score }.reduce(0, +)) / Double(list.count)
+    let best = list.max { a, b in a.score < b.score || (a.score == b.score && a.subject > b.subject) }!
+    print("\(name): \(list.count) scores, avg \(String(format: "%.1f", avg)), best \(best.subject), \(Grade.from(avg).rawValue)")
+}
+
+let bySubject = Dictionary(grouping: entries, by: { $0.subject })
+let subjectParts = bySubject.sorted { $0.key < $1.key }.map { (k, v) in
+    "\(k) \(String(format: "%.1f", Double(v.map { $0.score }.reduce(0, +)) / Double(v.count)))"
+}
+print("subjects: " + subjectParts.joined(separator: ", "))
+
+let honors = byStudent.filter { Grade.from(Double($0.value.map { $0.score }.reduce(0, +)) / Double($0.value.count)) == .a }.keys.sorted()
+print("honors: \(honors.isEmpty ? "none" : honors.joined(separator: ", "))")
+
+print("skipped: \(skipped)")

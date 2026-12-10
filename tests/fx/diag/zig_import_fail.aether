@@ -1,0 +1,75 @@
+const std = @import("std");
+
+// reading lines: sensor,day,value
+const Stats = struct { n: u32, min: f64, max: f64, sum: f64 };
+
+pub fn main() !void {
+    const stdout = std.io.getStdOut().writer();
+    const lines = [_][]const u8{ "t1,3,21.5", "t1,3,19.0", "t1,4,23.5", "t1,3,20.8", "t2,1,7.25", "t2,2,-3.5", "t2,3,7.25", "t3,7,100.0", "t3,7,101.5", ",3,10", "t4,0,5.0", "t4,8,5.0", "t4,3,abc", "short,line", "t5,3,9.0,extra", "t5,3,11.0" };
+
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    const allocator = gpa.allocator();
+    var stats = std.StringHashMap(Stats).init(allocator);
+    defer stats.deinit();
+
+    var skipped: u32 = 0;
+    var days = [_]u32{0} ** 8;
+    var all_sum: f64 = 0.0;
+    var all_n: u32 = 0;
+
+    for (lines) |line| {
+        var it = std.mem.splitScalar(u8, line, ',');
+        const sensor = it.next() orelse { skipped += 1; continue; };
+        const day_text = it.next() orelse { skipped += 1; continue; };
+        const value_text = it.next() orelse { skipped += 1; continue; };
+        if (it.next() != null) { skipped += 1; continue; }
+        if (sensor.len == 0) { skipped += 1; continue; }
+        const day = std.fmt.parseInt(u32, day_text, 10) catch { skipped += 1; continue; };
+        if (day < 1 || day > 7) { skipped += 1; continue; }
+        const value = std.fmt.parseFloat(f64, value_text) catch { skipped += 1; continue; };
+
+        const entry = try stats.getOrPut(sensor);
+        if (!entry.found_existing) {
+            entry.value_ptr.* = .{ .n = 0, .min = value, .max = value, .sum = 0 };
+        }
+        entry.value_ptr.n += 1;
+        entry.value_ptr.sum += value;
+        entry.value_ptr.min = @min(entry.value_ptr.min, value);
+        entry.value_ptr.max = @max(entry.value_ptr.max, value);
+        days[day] += 1;
+        all_sum += value;
+        all_n += 1;
+    }
+
+    var names = std.ArrayList([]const u8).init(allocator);
+    var kit = stats.keyIterator();
+    while (kit.next()) |k| try names.append(k.*);
+    std.mem.sort([]const u8, names.items, {}, lessThan);
+
+    for (names.items) |name| {
+        const s = stats.get(name).?;
+        const mean = s.sum / @as(f64, @floatFromInt(s.n));
+        try stdout.print("{s}: {d} readings, min {d:.1}, max {d:.1}, mean {d:.1}\n", .{ name, s.n, s.min, s.max, mean });
+    }
+
+    var busiest: usize = 1;
+    var d: usize = 1;
+    while (d <= 7) : (d += 1) {
+        if (days[d] > days[busiest]) busiest = d;
+    }
+    try stdout.print("busiest day: {d} ({d} readings)\n", .{ busiest, days[busiest] });
+
+    const overall = all_sum / @as(f64, @floatFromInt(all_n));
+    var above = std.ArrayList([]const u8).init(allocator);
+    for (names.items) |name| {
+        const s = stats.get(name).?;
+        if (s.sum / @as(f64, @floatFromInt(s.n)) > overall) try above.append(name);
+    }
+    try stdout.print("above: {s}\n", .{ try std.mem.join(allocator, ", ", above.items) });
+
+    try stdout.print("skipped: {d}\n", .{ skipped });
+}
+
+fn lessThan(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.lessThan(u8, a, b);
+}

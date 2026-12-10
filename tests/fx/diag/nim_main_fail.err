@@ -1,0 +1,5 @@
+Delete lines 11 and 50: an Aether program runs its lines from the top, so `proc main() =` and its call go.
+Delete line 49: an Aether program runs its lines from the top, so `when isMainModule:` goes.
+`if m >= 90.0 { ret "A"; } else if m >= 80.0 { ret "B"; } else { ret "C"; } }`
+`loop i in 0..length(data) { let line: Text = data[i];`
+!this is Zig

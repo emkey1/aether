@@ -1,0 +1,5 @@
+this is F#: delete line 1: Aether's builtins need no `open`.
+`let counts: Map[Text, Int] = {};`
+`if has(counts, w) { counts[w] = counts[w] + 1;`
+`} else { counts[w] = 1; } }`
+Delete line 32: an Aether program runs its lines from the top, so `let main argv =` goes.

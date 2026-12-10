@@ -1,0 +1,6 @@
+this is F#: in Aether the line is `let tOk: Bool = has(totals, key);`.
+`if tOk { let t: Totals = totals[key];`
+`t.Orders = t.Orders + 1;`
+`if cost > 20.0 { t.Big = true; }`
+`} else {`
+`totals[key] = new Totals { Orders: 1, Units: q, Spent: cost, Big: cost > 20.0 }; }`

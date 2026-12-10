@@ -1,0 +1,4685 @@
+/* C# lines in Aether's words.
+ *
+ * A hurried model with C# habits (a model tester's C# series, round 1367,
+ * 2026-12-10) writes `using System;` and `using System.Linq;`, a `class
+ * Account` of `public string Name { get; set; }` properties, `class Program {
+ * static void Main(string[] args) { ... } }` around the program, braces on
+ * lines of their own, `var lines = new List<string> { ... };`, `var accounts =
+ * new Dictionary<string, Account>();`, `int skipped = 0, refused = 0;`,
+ * `foreach (var line in lines)`, `line.Split(',').Select(p => p.Trim())
+ * .ToArray()`, `string.IsNullOrEmpty(s)`, `decimal.TryParse(s, out var
+ * amount)`, `accounts.TryGetValue(name, out var acc)`, `new Account { Name =
+ * name }`, a `switch` of `case "deposit": ... break;`, `x++`,
+ * `accounts.Values.OrderByDescending(a => a.Balance).ThenBy(a => a.Name)
+ * .Select(a => a.Name)`, `string.Join(", ", xs)` and `Console.WriteLine($"{a}:
+ * {b:F2}")`. The build said only that `using` is not Aether. When the program
+ * is plainly C#, the error line, up to eight more of its C# lines from the top
+ * and the lines Aether does without are told in Aether, as the Swift module
+ * tells Swift: the class and `Main` around the program go, a `TryParse` is
+ * `try_parse_real` and the `Bool` it gives, a lambda is the loop it stands for,
+ * a LINQ sort is a sort by fields (the last key first), and a `switch` is an
+ * `if` chain.
+ *
+ * aetherCsLineHint(line) gives that hint, or NULL when the program is not C#
+ * or the line is not one this file can tell. AETHER_CS_DEBUG=1 prints the
+ * module's reading of each line to stderr, for its tests. */
+
+#include "aether/cs_hints.h"
+#include "aether/hint_lines.h"
+#include "aether/parser.h"
+#include "core/globals.h"
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+/* ---- text ---- */
+
+typedef struct {
+    char *s;
+    size_t n, u;
+    bool ok;
+} SBuf;
+
+static void binit(SBuf *b, char *s, size_t n) {
+    b->s = s;
+    b->n = n;
+    b->u = 0;
+    b->ok = n > 0;
+    if (n) s[0] = '\0';
+}
+
+static void bputn(SBuf *b, const char *s, size_t len) {
+    if (!b->ok) return;
+    if (b->u + len + 1 > b->n) {
+        b->ok = false;
+        return;
+    }
+    memcpy(b->s + b->u, s, len);
+    b->u += len;
+    b->s[b->u] = '\0';
+}
+
+static void bput(SBuf *b, const char *s) { bputn(b, s, strlen(s)); }
+
+static void bputf(SBuf *b, const char *fmt, ...) {
+    char tmp[3000];
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (r < 0 || (size_t)r >= sizeof(tmp)) {
+        b->ok = false;
+        return;
+    }
+    bputn(b, tmp, (size_t)r);
+}
+
+static bool wordCh(char c) { return isalnum((unsigned char)c) || c == '_'; }
+static bool identStart(char c) { return isalpha((unsigned char)c) || c == '_'; }
+
+static void trim(const char **a, const char **b) {
+    while (*a < *b && isspace((unsigned char)**a)) (*a)++;
+    while (*b > *a && isspace((unsigned char)(*b)[-1])) (*b)--;
+}
+
+static bool startsWith(const char *a, const char *b, const char *w) {
+    size_t n = strlen(w);
+    return (size_t)(b - a) >= n && !memcmp(a, w, n);
+}
+
+static bool startsWord(const char *a, const char *b, const char *w) {
+    size_t n = strlen(w);
+    return startsWith(a, b, w) && (a + n == b || !wordCh(a[n]));
+}
+
+static bool spanIs(const char *a, const char *b, const char *w) {
+    size_t n = strlen(w);
+    return (size_t)(b - a) == n && !memcmp(a, w, n);
+}
+
+static bool hasWord(const char *a, const char *b, const char *w) {
+    size_t n = strlen(w);
+    for (const char *c = a; c + n <= b; c++)
+        if (!memcmp(c, w, n) && (c == a || !wordCh(c[-1])) && (c + n == b || !wordCh(c[n]))) return true;
+    return false;
+}
+
+static bool hasText(const char *a, const char *b, const char *w) {
+    size_t n = strlen(w);
+    for (const char *c = a; c + n <= b; c++)
+        if (!memcmp(c, w, n)) return true;
+    return false;
+}
+
+
+/* a C# literal at c: `"..."`, `$"...{x}..."`, `@"..."`, `'c'`; past its end, or NULL */
+static const char *litEnd(const char *c, const char *b) {
+    bool interp = false, verb = false;
+    const char *q = c;
+    while (q < b && (*q == '$' || *q == '@') && q - c < 2) {
+        if (*q == '$') interp = true;
+        else verb = true;
+        q++;
+    }
+    if (q >= b) return NULL;
+    if (*q == '\'' && q == c) {
+        for (const char *e = q + 1; e < b && e - q < 8; e++) {
+            if (*e == '\\') {
+                e++;
+                continue;
+            }
+            if (*e == '\'') return e + 1;
+        }
+        return NULL;
+    }
+    if (*q != '"') return NULL;
+    if (q + 2 < b && q[1] == '"' && q[2] == '"' && !verb) return NULL;
+    for (const char *e = q + 1; e < b; e++) {
+        if (*e == '\n' && !verb) return NULL;
+        if (verb && *e == '"') {
+            if (e + 1 < b && e[1] == '"') {
+                e++;
+                continue;
+            }
+            return e + 1;
+        }
+        if (!verb && *e == '\\') {
+            e++;
+            continue;
+        }
+        if (interp && *e == '{') {
+            if (e + 1 < b && e[1] == '{') {
+                e++;
+                continue;
+            }
+            int d = 0;
+            for (; e < b; e++) {
+                if (*e == '"' || *e == '\'') {
+                    const char *se = litEnd(e, b);
+                    if (!se) return NULL;
+                    e = se - 1;
+                    continue;
+                }
+                if (*e == '{') d++;
+                else if (*e == '}' && --d == 0) break;
+            }
+            if (e >= b) return NULL;
+            continue;
+        }
+        if (*e == '"') return e + 1;
+    }
+    return NULL;
+}
+
+/* whether a literal starts at c */
+static bool litAt(const char *c, const char *b) {
+    if (*c == '"' || *c == '\'') return true;
+    if ((*c == '$' || *c == '@') && c + 1 < b) {
+        if (c[1] == '"') return true;
+        if ((c[1] == '$' || c[1] == '@') && c[1] != *c && c + 2 < b && c[2] == '"') return true;
+    }
+    return false;
+}
+
+/* ---- tokens ---- */
+
+enum { K_ID, K_NUM, K_STR, K_OP, K_END };
+
+typedef struct {
+    int k;
+    const char *a, *b; /* the text; for a string, its contents */
+    bool real;
+    bool nl;     /* the first token on its line */
+    bool interp; /* `$"..."` */
+    bool verb;   /* `@"..."` */
+    bool chr;    /* `'c'` */
+} STok;
+
+#define SMAXT 1500
+static PSCAL_THREAD_LOCAL STok g_t[SMAXT + 1];
+static PSCAL_THREAD_LOCAL int g_nt, g_p, g_lim, g_end;
+
+/* tokens of a..b after those there are */
+static bool lexCore(const char *a, const char *b) {
+    const char *c = a;
+    bool nl = true;
+    while (c < b) {
+        if (*c == '\n') {
+            nl = true;
+            c++;
+            continue;
+        }
+        if (isspace((unsigned char)*c)) {
+            c++;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '/' && c[1] == '/') {
+            while (c < b && *c != '\n') c++;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '/' && c[1] == '*') {
+            const char *e = c + 2;
+            while (e + 1 < b && !(e[0] == '*' && e[1] == '/')) e++;
+            if (e + 1 >= b) return false;
+            c = e + 2;
+            continue;
+        }
+        if (*c == '#') {
+            /* `#region`, `#nullable enable` */
+            while (c < b && *c != '\n') c++;
+            continue;
+        }
+        if (g_nt >= SMAXT) return false;
+        STok *t = &g_t[g_nt];
+        memset(t, 0, sizeof(*t));
+        t->nl = nl;
+        nl = false;
+        if (litAt(c, b)) {
+            const char *e = litEnd(c, b);
+            if (!e) return false;
+            const char *q = c;
+            while (*q == '$' || *q == '@') {
+                if (*q == '$') t->interp = true;
+                else t->verb = true;
+                q++;
+            }
+            t->k = K_STR;
+            t->chr = *q == '\'';
+            t->a = q + 1;
+            t->b = e - 1;
+            c = e;
+            g_nt++;
+            continue;
+        }
+        if (identStart(*c) || (*c == '@' && c + 1 < b && identStart(c[1]))) {
+            const char *s = *c == '@' ? ++c : c;
+            c++;
+            while (c < b && wordCh(*c)) c++;
+            t->k = K_ID;
+            t->a = s;
+            t->b = c;
+            g_nt++;
+            continue;
+        }
+        if (isdigit((unsigned char)*c) || (*c == '.' && c + 1 < b && isdigit((unsigned char)c[1]))) {
+            const char *s = c;
+            while (c < b && (isdigit((unsigned char)*c) || *c == '_')) c++;
+            if (c + 1 < b && *c == '.' && isdigit((unsigned char)c[1])) {
+                t->real = true;
+                c++;
+                while (c < b && (isdigit((unsigned char)*c) || *c == '_')) c++;
+            }
+            if (c + 1 < b && (*c == 'e' || *c == 'E') &&
+                (isdigit((unsigned char)c[1]) || ((c[1] == '-' || c[1] == '+') && c + 2 < b && isdigit((unsigned char)c[2])))) {
+                t->real = true;
+                c += 2;
+                while (c < b && isdigit((unsigned char)*c)) c++;
+            }
+            t->k = K_NUM;
+            t->a = s;
+            t->b = c;
+            /* `50.00m`, `2.5d`, `1f`: a real; `10L`, `3u`: a whole number */
+            if (c < b && strchr("mMdDfF", *c) && !(c + 1 < b && wordCh(c[1]))) {
+                t->real = true;
+                c++;
+            } else
+                while (c < b && strchr("lLuU", *c)) c++;
+            g_nt++;
+            continue;
+        }
+        static const char *const ops[] = { "=>", "==", "!=", "<=", ">=", "&&", "||", "?\?=", "??", "?.", "++", "--",
+                                           "+=", "-=", "*=", "/=", "%=", "::", "..", "->", NULL };
+        int len = 1;
+        for (int i = 0; ops[i]; i++)
+            if (startsWith(c, b, ops[i])) {
+                len = (int)strlen(ops[i]);
+                break;
+            }
+        t->k = K_OP;
+        t->a = c;
+        t->b = c + len;
+        c += len;
+        g_nt++;
+    }
+    g_t[g_nt].k = K_END;
+    g_t[g_nt].a = g_t[g_nt].b = b;
+    return true;
+}
+
+static bool lexRange(const char *a, const char *b) {
+    g_nt = 0;
+    bool ok = lexCore(a, b);
+    g_p = 0;
+    g_lim = g_end = g_nt;
+    return ok;
+}
+
+static bool tIs(int i, const char *w) {
+    return i >= 0 && i < g_end && (g_t[i].k == K_ID || g_t[i].k == K_OP) && spanIs(g_t[i].a, g_t[i].b, w);
+}
+static bool at(const char *w) { return g_p < g_lim && tIs(g_p, w); }
+static bool atEnd(void) { return g_p >= g_lim; }
+static void tokText(int i, char *o, size_t n) { snprintf(o, n, "%.*s", (int)(g_t[i].b - g_t[i].a), g_t[i].a); }
+
+static bool isOpen(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr("([{", *g_t[k].a); }
+static bool isClose(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr(")]}", *g_t[k].a); }
+
+/* the token that closes the bracket at i, or -1 */
+static int closeOf(int i) {
+    int d = 0;
+    for (int k = i; k < g_end; k++) {
+        if (isOpen(k)) d++;
+        else if (isClose(k)) {
+            if (--d == 0) return k;
+            if (d < 0) return -1;
+        }
+    }
+    return -1;
+}
+
+/* the first token from i to e at bracket depth 0 that is w, or -1 */
+static int findTop(int i, int e, const char *w) {
+    int d = 0;
+    for (int k = i; k < e; k++) {
+        if (d == 0 && tIs(k, w)) return k;
+        if (isOpen(k)) d++;
+        else if (isClose(k)) d--;
+    }
+    return -1;
+}
+
+static const char *const kKeywords[] = { "var", "if", "else", "for", "foreach", "in", "while", "do", "return",
+                                         "switch", "case", "default", "class", "struct", "record", "enum", "using",
+                                         "namespace", "true", "false", "null", "break", "continue", "new", "public",
+                                         "private", "protected", "internal", "static", "readonly", "const", "void",
+                                         "out", "ref", "this", "is", "as", "throw", "try", "catch", "finally",
+                                         "int", "long", "short", "byte", "double", "float", "decimal", "string",
+                                         "char", "bool", "object", "typeof", "when", "where", "select", "from",
+                                         "let", "func", "fn", "loop", "ret", "type", NULL };
+
+static bool isKeyword(int i) {
+    if (i < 0 || i >= g_end || g_t[i].k != K_ID) return false;
+    for (int k = 0; kKeywords[k]; k++)
+        if (spanIs(g_t[i].a, g_t[i].b, kKeywords[k])) return true;
+    return false;
+}
+
+/* ---- the program's plan ---- */
+
+#define SMAXL 800
+#define SXL 1500
+
+enum { L_BLANK, L_CMT, L_CODE };
+enum { R_SAME, R_OK, R_DEL, R_FAIL };
+
+enum {
+    F_IMPORT = 1u << 0, F_BLOCK = 1u << 1, F_DECL = 1u << 2, F_TYPE = 1u << 3, F_MAP = 1u << 4,
+    F_LIST = 1u << 5, F_OPT = 1u << 6, F_PRINT = 1u << 7, F_SWITCH = 1u << 8, F_PARSE = 1u << 9,
+    F_FUN = 1u << 10, F_METHOD = 1u << 11, F_SORT = 1u << 12, F_SORTKEY = 1u << 13, F_FMT = 1u << 14,
+    F_CONV = 1u << 15, F_GUARD = 1u << 16, F_CLOSURE = 1u << 17, F_PROP = 1u << 18, F_RANGE = 1u << 19,
+    F_STMT = 1u << 20, F_ENUM = 1u << 21, F_GROUP = 1u << 22, F_WRAP = 1u << 23, F_INC = 1u << 24,
+    F_TRY = 1u << 25, F_LINQ = 1u << 26, F_NEW = 1u << 27
+};
+
+typedef struct {
+    char name[48];
+    char ty[64];
+    int line, end;
+    char has[48];   /* an optional: the `Bool` that says it is there */
+    char alias[48]; /* a lambda's parameter: the loop's name for it */
+    char kvKey[48], kvVal[48]; /* a map's `KeyValuePair`: `kv.Key` and `kv.Value` */
+} SVar;
+
+typedef struct {
+    char name[48];
+    int nf;
+    char fn[16][32];
+    char ft[16][64];
+    char fd[16][48]; /* a default that is not zero */
+    int nc; /* computed properties, told as functions */
+    char cn[6][32];
+    char ct[6][64];
+    char cf[6][32]; /* the function's name */
+    int nctor;        /* a constructor's parameters, */
+    int ctorField[8]; /* each one's field */
+} STy;
+
+typedef struct {
+    char name[48];
+    int np;
+    char pn[8][32];
+    char pt[8][64];
+    char ret[64];
+    bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
+    int line, end;
+} SFn;
+
+typedef struct {
+    const char *ls, *le; /* the line */
+    const char *a, *b;   /* its code, trimmed, without a comment */
+    int ind, kind, res;
+    int spanEnd;  /* the last line of the statement it starts */
+    int inSpan;   /* the line whose statement holds it */
+    bool opener;  /* it opens a block */
+    int blockEnd; /* an opener's `}` line */
+    int parent;   /* the opener whose block holds it */
+    bool aeth;
+    bool allman; /* a block's head whose `{` is the next line */
+    int wrap;    /* a class, `Main` or namespace around the program: 1 its head, 2 its `}` */
+    unsigned forms;
+    char xl[SXL];
+    char why[200];
+} SLine;
+
+/* an enum: its cases are texts, its static functions top-level functions */
+typedef struct {
+    char name[48];
+    int nc;
+    char cn[24][32];
+    char cr[24][48]; /* the case's text, quoted */
+    int nfn;
+    char fs[6][32]; /* the C# name */
+    char fa[6][48]; /* the Aether function */
+    int line;
+} SEnum;
+
+typedef struct {
+    const char *src;
+    int n;
+    SLine *L;
+    SVar v[600];
+    int nv;
+    STy ty[24];
+    int nty;
+    SFn f[32];
+    int nf;
+    SEnum en[8];
+    int nen;
+    int line, curFn;
+    char pre[1500];     /* statements that go before the line's own */
+    char declName[48];  /* a declaration's name, for the loop that builds its value */
+    char declTy[64];    /* its type, for a target-typed `new()` */
+    char top[48][32];   /* the names `Main` declares: top-level in Aether, so no parameter may reuse one */
+    int ntop;
+    char built[48];     /* the list the last closure step built */
+    char selfTy[48];    /* a computed property's type and its parameter */
+    char selfVar[48];
+    unsigned forms;
+} SCx;
+
+static PSCAL_THREAD_LOCAL SCx g_scx;
+static PSCAL_THREAD_LOCAL char g_csHint[6000];
+static PSCAL_THREAD_LOCAL const char *g_csLastSrc;
+static PSCAL_THREAD_LOCAL size_t g_csLastLen;
+static PSCAL_THREAD_LOCAL int g_csLastLine;
+
+/* ---- names and types ---- */
+
+static bool isList(const char *t) {
+    size_t n = strlen(t);
+    return n > 2 && !strcmp(t + n - 2, "[]");
+}
+
+static void elemOf(const char *t, char *o, size_t n) {
+    size_t k = strlen(t);
+    snprintf(o, n, "%.*s", (int)(k >= 2 ? k - 2 : 0), t);
+}
+
+static bool isMap(const char *t) { return !strncmp(t, "Map[Text, ", 10); }
+
+static void valOf(const char *t, char *o, size_t n) {
+    size_t k = strlen(t);
+    if (!isMap(t) || k < 11) {
+        o[0] = '\0';
+        return;
+    }
+    snprintf(o, n, "%.*s", (int)(k - 11), t + 10);
+}
+
+static bool isNum(const char *t) { return !strcmp(t, "Int") || !strcmp(t, "Real"); }
+
+static STy *findTy(SCx *cx, const char *nm) {
+    for (int i = 0; i < cx->nty; i++)
+        if (!strcmp(cx->ty[i].name, nm)) return &cx->ty[i];
+    return NULL;
+}
+
+static const char *fieldTy(STy *t, const char *f) {
+    for (int i = 0; i < t->nf; i++)
+        if (!strcmp(t->fn[i], f)) return t->ft[i];
+    return NULL;
+}
+
+static SFn *findFn(SCx *cx, const char *nm) {
+    for (int i = 0; i < cx->nf; i++)
+        if (!strcmp(cx->f[i].name, nm)) return &cx->f[i];
+    return NULL;
+}
+
+static SEnum *findEnum(SCx *cx, const char *nm) {
+    for (int i = 0; i < cx->nen; i++)
+        if (!strcmp(cx->en[i].name, nm)) return &cx->en[i];
+    return NULL;
+}
+
+/* a C# type in Aether's words: `string` is `Text`, `List<int>` and `int[]` are
+ * `Int[]`, `Dictionary<string, T>` is `Map[Text, T]` */
+static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    trim(&a, &b);
+    if (a >= b) return false;
+    static const struct {
+        const char *f, *t;
+    } base[] = { { "int", "Int" },       { "long", "Int" },      { "short", "Int" },     { "byte", "Int" },
+                 { "uint", "Int" },      { "ulong", "Int" },     { "Int32", "Int" },     { "Int64", "Int" },
+                 { "double", "Real" },   { "float", "Real" },    { "decimal", "Real" },  { "Double", "Real" },
+                 { "Decimal", "Real" },  { "Single", "Real" },   { "string", "Text" },   { "String", "Text" },
+                 { "char", "Text" },     { "Char", "Text" },     { "bool", "Bool" },     { "Boolean", "Bool" },
+                 { "Int", "Int" },       { "Real", "Real" },     { "Text", "Text" },     { "Bool", "Bool" } };
+    for (size_t i = 0; i < sizeof(base) / sizeof(base[0]); i++)
+        if (spanIs(a, b, base[i].f)) {
+            snprintf(o, n, "%s", base[i].t);
+            return true;
+        }
+    char e[64], v[64];
+    if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
+        if (!swType(cx, a, b - 2, e, sizeof(e)) || isMap(e)) return false;
+        snprintf(o, n, "%s[]", e);
+        return true;
+    }
+    const char *lt = memchr(a, '<', (size_t)(b - a));
+    if (lt && b[-1] == '>') {
+        const char *ia = lt + 1, *ib = b - 1;
+        const char *ga = a, *gb = lt;
+        trim(&ga, &gb);
+        if (spanIs(ga, gb, "List") || spanIs(ga, gb, "IList") || spanIs(ga, gb, "IEnumerable") ||
+            spanIs(ga, gb, "ICollection") || spanIs(ga, gb, "IReadOnlyList") || spanIs(ga, gb, "IReadOnlyCollection")) {
+            if (!swType(cx, ia, ib, e, sizeof(e)) || isMap(e)) return false;
+            snprintf(o, n, "%s[]", e);
+            return true;
+        }
+        if (spanIs(ga, gb, "Dictionary") || spanIs(ga, gb, "IDictionary") || spanIs(ga, gb, "SortedDictionary") ||
+            spanIs(ga, gb, "IReadOnlyDictionary")) {
+            /* the comma between the two, not one inside the second */
+            const char *cm = NULL;
+            int d = 0;
+            for (const char *c = ia; c < ib && !cm; c++) {
+                if (*c == '<' || *c == '(' || *c == '[') d++;
+                else if (*c == '>' || *c == ')' || *c == ']') d--;
+                else if (*c == ',' && d == 0) cm = c;
+            }
+            if (!cm || !swType(cx, ia, cm, e, sizeof(e)) || strcmp(e, "Text") || !swType(cx, cm + 1, ib, v, sizeof(v)))
+                return false;
+            snprintf(o, n, "Map[Text, %s]", v);
+            return true;
+        }
+        return false;
+    }
+    char nm[64];
+    if (b - a >= (long)sizeof(nm)) return false;
+    snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
+    if (findTy(cx, nm)) {
+        snprintf(o, n, "%s", nm);
+        return true;
+    }
+    if (findEnum(cx, nm)) {
+        snprintf(o, n, "Text");
+        return true;
+    }
+    return false;
+}
+
+/* a C# type's tokens from i: a name, `<...>`, `[]`, `?`; the token after it, or -1 */
+static int typeEnd(int i, int lim) {
+    if (i >= lim || g_t[i].k != K_ID) return -1;
+    int k = i + 1;
+    if (k < lim && tIs(k, "<")) {
+        int d = 0;
+        for (; k < lim; k++) {
+            if (tIs(k, "<")) d++;
+            else if (tIs(k, ">")) {
+                if (--d == 0) break;
+            } else if (!(g_t[k].k == K_ID || tIs(k, ",") || tIs(k, "[") || tIs(k, "]") || tIs(k, "?")))
+                return -1;
+        }
+        if (k >= lim) return -1;
+        k++;
+    }
+    while (k + 1 < lim && tIs(k, "[") && tIs(k + 1, "]")) k += 2;
+    if (k < lim && tIs(k, "?")) k++;
+    return k;
+}
+
+/* a declaration's type at i (`var`, `int`, `List<string>`, `Account`) followed by a name: the name's token, or -1 */
+static int declAt(SCx *cx, int i, int lim, char *ty, size_t tn, bool *nullable) {
+    *nullable = false;
+    ty[0] = '\0';
+    if (tIs(i, "const") || tIs(i, "readonly")) i++;
+    if (tIs(i, "var")) return i + 1 < lim && g_t[i + 1].k == K_ID && !isKeyword(i + 1) ? i + 1 : -1;
+    int te = typeEnd(i, lim);
+    if (te < 0 || te >= lim || g_t[te].k != K_ID || isKeyword(te)) return -1;
+    if (!(te + 1 >= lim || tIs(te + 1, "=") || tIs(te + 1, ";") || tIs(te + 1, ","))) return -1;
+    int last = te - 1;
+    if (tIs(last, "?")) {
+        *nullable = true;
+        last--;
+    }
+    if (!swType(cx, g_t[i].a, g_t[last].b, ty, tn)) return -2;
+    return te;
+}
+
+static void zeroOf(const char *t, char *o, size_t n) {
+    if (!strcmp(t, "Int")) snprintf(o, n, "0");
+    else if (!strcmp(t, "Real")) snprintf(o, n, "0.0");
+    else if (!strcmp(t, "Text")) snprintf(o, n, "\"\"");
+    else if (!strcmp(t, "Bool")) snprintf(o, n, "false");
+    else if (isList(t)) snprintf(o, n, "[]");
+    else if (isMap(t)) snprintf(o, n, "{}");
+    else snprintf(o, n, "new %s { }", t);
+}
+
+/* the end of the block that holds line l */
+static int scopeEnd(SCx *cx, int l) {
+    int p = cx->L[l].parent;
+    return p && cx->L[p].blockEnd ? cx->L[p].blockEnd : cx->n;
+}
+
+static SVar *findV(SCx *cx, const char *a, const char *b) {
+    SVar *best = NULL;
+    for (int i = 0; i < cx->nv; i++) {
+        SVar *v = &cx->v[i];
+        if (!spanIs(a, b, v->name) || v->line > cx->line || v->end < cx->line) continue;
+        best = v;
+    }
+    return best;
+}
+
+static SVar *findVs(SCx *cx, const char *s) { return findV(cx, s, s + strlen(s)); }
+
+static SVar *addVs(SCx *cx, const char *s, const char *ty, int end) {
+    size_t len = strlen(s);
+    if (!len || len >= 48) return NULL;
+    for (int i = cx->nv - 1; i >= 0; i--)
+        if (cx->v[i].line == cx->line && !strcmp(s, cx->v[i].name)) {
+            snprintf(cx->v[i].ty, sizeof(cx->v[i].ty), "%s", ty);
+            cx->v[i].end = end > 0 ? end : cx->n;
+            cx->v[i].has[0] = cx->v[i].alias[0] = '\0';
+            return &cx->v[i];
+        }
+    if (cx->nv >= 600) return NULL;
+    SVar *v = &cx->v[cx->nv++];
+    memset(v, 0, sizeof(*v));
+    snprintf(v->name, sizeof(v->name), "%s", s);
+    snprintf(v->ty, sizeof(v->ty), "%s", ty);
+    v->line = cx->line;
+    v->end = end > 0 ? end : cx->n;
+    return v;
+}
+
+static bool wordOnly(const char *s) {
+    if (!*s) return false;
+    for (; *s; s++)
+        if (!wordCh(*s)) return false;
+    return true;
+}
+
+/* a name no variable has here: `base`, else `base2`, `base3` */
+static void freshName(SCx *cx, const char *base, char *o, size_t n) {
+    snprintf(o, n, "%s", base);
+    for (int k = 2; k < 9 && (findVs(cx, o) || findFn(cx, o) || findTy(cx, o)); k++) snprintf(o, n, "%s%d", base, k);
+}
+
+/* the name for one of a list's items: `parts` gives `part` */
+static void singular(SCx *cx, const char *plural, char *o, size_t n) {
+    size_t k = strlen(plural);
+    char base[48];
+    if (k > 2 && k < 40 && plural[k - 1] == 's' && wordOnly(plural)) {
+        /* `entries` is `entry`, `matches` is `match` */
+        if (k > 4 && !strcmp(plural + k - 3, "ies")) snprintf(base, sizeof(base), "%.*sy", (int)(k - 3), plural);
+        else if (k > 4 && (!strcmp(plural + k - 4, "ches") || !strcmp(plural + k - 4, "shes") ||
+                           !strcmp(plural + k - 4, "sses") || !strcmp(plural + k - 3, "xes")))
+            snprintf(base, sizeof(base), "%.*s", (int)(k - 2), plural);
+        else snprintf(base, sizeof(base), "%.*s", (int)(k - 1), plural);
+    } else snprintf(base, sizeof(base), "x");
+    if (!strcmp(base, plural)) snprintf(base, sizeof(base), "x");
+    freshName(cx, base, o, n);
+}
+
+static void capFirst(const char *s, char *o, size_t n) {
+    snprintf(o, n, "%s", s);
+    if (o[0]) o[0] = (char)toupper((unsigned char)o[0]);
+}
+
+static void lowFirst(const char *s, char *o, size_t n) {
+    snprintf(o, n, "%s", s);
+    if (o[0]) o[0] = (char)tolower((unsigned char)o[0]);
+}
+
+static bool preAdd(SCx *cx, const char *fmt, ...) {
+    char tmp[1500];
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    size_t u = strlen(cx->pre);
+    if (r < 0 || u + (size_t)r + 2 >= sizeof(cx->pre)) return false;
+    snprintf(cx->pre + u, sizeof(cx->pre) - u, "%s ", tmp);
+    return true;
+}
+
+/* ---- expressions ---- */
+
+enum { P_LOW = 0, P_TERN = 1, P_OR = 2, P_AND = 3, P_CMP = 4, P_ADD = 5, P_MUL = 6, P_UN = 7, P_ATOM = 8 };
+
+typedef struct {
+    char s[1300];
+    char t[64];
+    int pr;
+    /* a closure, `{ a, b in ... }` or `{ $0.name }`: its body's tokens and its parameters */
+    bool clo;
+    int cloFrom, cloTo, ncp;
+    char cp[2][32];
+    /* an optional: s is the value, has the test that it is there */
+    bool opt;
+    char has[300];
+    bool nil;
+    /* a tuple, `(a, b)`: its tokens */
+    bool tup;
+    int tupFrom, tupTo;
+    /* a range, `a..b`: lo and hi, hi excluded */
+    bool rng;
+    char lo[160], hi[160], hiIn[160];
+    /* a list built by a loop: `loop ev in src { body }` where body holds `@@` for
+     * the step that keeps cur */
+    bool pipe;
+    char src[300], ev[32], body[700], cur[300];
+    /* `.whitespaces`, `>` as an argument */
+    bool sym;
+    /* `m[k, default: d]`: has makes the entry, src is the entry */
+    bool dfl;
+    /* a LINQ sort: its source and its keys, the first key first */
+    bool srt;
+    char srtSrc[300];
+    int nsk;
+    char skf[4][32];
+    bool skd[4];
+} XV;
+
+static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
+    char tmp[1300];
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (r < 0 || (size_t)r >= sizeof(v->s)) return false;
+    memcpy(v->s, tmp, (size_t)r + 1);
+    snprintf(v->t, sizeof(v->t), "%s", t);
+    v->pr = pr;
+    v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = false;
+    v->nsk = 0;
+    v->has[0] = '\0';
+    return true;
+}
+
+static void paren(XV *v, int need) {
+    if (v->pr >= need) return;
+    char tmp[1300];
+    snprintf(tmp, sizeof(tmp), "(%s)", v->s);
+    snprintf(v->s, sizeof(v->s), "%s", tmp);
+    v->pr = P_ATOM;
+}
+
+static bool isIntLit(const char *s) {
+    if (*s == '-') s++;
+    if (!*s) return false;
+    for (; *s; s++)
+        if (!isdigit((unsigned char)*s)) return false;
+    return true;
+}
+
+static void asReal(XV *v) {
+    if (strcmp(v->t, "Int")) return;
+    if (isIntLit(v->s)) {
+        size_t n = strlen(v->s);
+        if (n + 3 < sizeof(v->s)) memcpy(v->s + n, ".0", 3);
+    } else {
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "real(%s)", v->s);
+        snprintf(v->s, sizeof(v->s), "%s", tmp);
+        v->pr = P_ATOM;
+    }
+    snprintf(v->t, sizeof(v->t), "Real");
+}
+
+static bool asText(XV *v) {
+    char tmp[1300];
+    if (!strcmp(v->t, "Text")) return true;
+    if (!strcmp(v->t, "Int")) snprintf(tmp, sizeof(tmp), "int_to_text(%s)", v->s);
+    else if (!strcmp(v->t, "Real")) snprintf(tmp, sizeof(tmp), "real_to_text(%s)", v->s);
+    else if (!strcmp(v->t, "Bool")) snprintf(tmp, sizeof(tmp), "(if %s { \"true\" } else { \"false\" })", v->s);
+    else return false;
+    snprintf(v->s, sizeof(v->s), "%s", tmp);
+    snprintf(v->t, sizeof(v->t), "Text");
+    v->pr = P_ATOM;
+    return true;
+}
+
+/* an optional's value where C# says it is there (`x!`) */
+static void unwrap(XV *v) {
+    v->opt = false;
+    v->has[0] = '\0';
+}
+
+static bool xE(SCx *cx, XV *v);
+static bool xTern(SCx *cx, XV *v);
+
+/* the expression from token `from` to `to`, exactly */
+static bool xSub(SCx *cx, int from, int to, XV *v) {
+    int sp = g_p, sl = g_lim;
+    g_p = from;
+    g_lim = to;
+    bool ok = from < to && xE(cx, v) && g_p == to;
+    g_p = sp;
+    g_lim = sl;
+    return ok;
+}
+
+/* an expression in source text a..b (a string's `\(...)`) */
+static bool xText(SCx *cx, const char *a, const char *b, XV *v) {
+    int snt = g_nt, sp = g_p, sl = g_lim, se = g_end;
+    bool ok = lexCore(a, b);
+    int to = g_nt;
+    if (ok) {
+        g_end = to;
+        ok = xSub(cx, snt, to, v);
+    }
+    g_nt = snt;
+    g_t[g_nt].k = K_END;
+    g_p = sp;
+    g_lim = sl;
+    g_end = se;
+    return ok;
+}
+
+/* a temporary name for a closure's parameter: `$0` or `a` reads as `alias` */
+static int bindAlias(SCx *cx, const char *name, const char *ty, const char *alias) {
+    int mark = cx->nv;
+    /* a new entry always: an inner closure's `$0` must not take over the outer one's */
+    if (cx->nv >= 600 || strlen(name) >= 48) return mark;
+    SVar *v = &cx->v[cx->nv++];
+    memset(v, 0, sizeof(*v));
+    snprintf(v->name, sizeof(v->name), "%s", name);
+    snprintf(v->ty, sizeof(v->ty), "%s", ty);
+    v->line = v->end = cx->line;
+    snprintf(v->alias, sizeof(v->alias), "%s", alias);
+    return mark;
+}
+
+static void dropAliases(SCx *cx, int mark) {
+    if (mark >= 0 && mark <= cx->nv) cx->nv = mark;
+}
+
+/* a closure's body as one expression, its parameters read as a1 (and a2) */
+static bool xCloBody(SCx *cx, const XV *f, const char *ty1, const char *a1, const char *ty2, const char *a2, XV *out) {
+    int mark = cx->nv;
+    STy *E = findTy(cx, ty1);
+    if (f->ncp == 2 && !a2 && E && E->nf == 2 && !strcmp(E->fn[0], "Key") && !strcmp(E->fn[1], "Value")) {
+        /* `{ (k, v) in ... }` on a map's entry: its key and its value */
+        char ka[64], va[64];
+        snprintf(ka, sizeof(ka), "%s.Key", a1);
+        snprintf(va, sizeof(va), "%s.Value", a1);
+        bindAlias(cx, f->cp[0], "Text", ka);
+        bindAlias(cx, f->cp[1], E->ft[1], va);
+        int from = f->cloFrom, to = f->cloTo;
+        if (tIs(from, "return")) from++;
+        bool ok = xSub(cx, from, to, out);
+        dropAliases(cx, mark);
+        return ok;
+    }
+    if (f->ncp >= 1) bindAlias(cx, f->cp[0], ty1, a1);
+    else bindAlias(cx, "$0", ty1, a1);
+    if (f->ncp >= 2) bindAlias(cx, f->cp[1], ty2 ? ty2 : ty1, a2 ? a2 : a1);
+    else if (a2) bindAlias(cx, "$1", ty2 ? ty2 : ty1, a2);
+    int from = f->cloFrom, to = f->cloTo;
+    if (tIs(from, "return")) from++;
+    bool ok = xSub(cx, from, to, out);
+    dropAliases(cx, mark);
+    return ok;
+}
+
+/* the list a pipe builds, into the variable `name` (declared when decl) */
+static bool pipeInto(SCx *cx, XV *v, const char *name, bool decl, char *o, size_t n) {
+    char keep[600], body[1300];
+    snprintf(keep, sizeof(keep), "%s = %s + [%s];", name, name, v->cur);
+    const char *at = strstr(v->body, "@@");
+    if (!at) return false;
+    snprintf(body, sizeof(body), "%.*s%s%s", (int)(at - v->body), v->body, keep, at + 2);
+    (void)cx;
+    int r = decl ? snprintf(o, n, "let %s: %s[] = []; loop %s in %s { %s }", name, v->t, v->ev, v->src, body)
+                 : snprintf(o, n, "%s = []; loop %s in %s { %s }", name, v->ev, v->src, body);
+    return r > 0 && (size_t)r < n;
+}
+
+/* a pipe made a plain list: built into a new variable before the statement */
+static bool settle(SCx *cx, XV *v, const char *hint) {
+    if (!v->pipe) return true;
+    char nm[48], st[1500];
+    freshName(cx, hint && *hint ? hint : "items", nm, sizeof(nm));
+    if (!pipeInto(cx, v, nm, true, st, sizeof(st)) || !preAdd(cx, "%s", st)) return false;
+    char t[64];
+    snprintf(t, sizeof(t), "%s[]", v->t);
+    addVs(cx, nm, t, scopeEnd(cx, cx->line));
+    return xset(v, t, P_ATOM, "%s", nm);
+}
+
+/* a list as a pipe's source: `loop ev in xs` */
+static bool toPipe(SCx *cx, XV *v, const char *evHint) {
+    if (v->pipe) return true;
+    if (!isList(v->t)) return false;
+    char et[64], ev[48];
+    elemOf(v->t, et, sizeof(et));
+    size_t sl = strlen(v->s);
+    if (evHint && *evHint) freshName(cx, evHint, ev, sizeof(ev));
+    else if (wordOnly(v->s) && sl > 2 && v->s[sl - 1] == 's') singular(cx, v->s, ev, sizeof(ev));
+    else if (findTy(cx, et)) {
+        char b[48];
+        lowFirst(et, b, sizeof(b));
+        freshName(cx, b, ev, sizeof(ev));
+    } else if (cx->declName[0]) singular(cx, cx->declName, ev, sizeof(ev));
+    else freshName(cx, "x", ev, sizeof(ev));
+    char src[300];
+    snprintf(src, sizeof(src), "%s", v->s);
+    SVar *iv = addVs(cx, ev, et, cx->line);
+    if (iv) iv->line = cx->line;
+    xset(v, et, P_ATOM, "%s", ev);
+    v->pipe = true;
+    snprintf(v->src, sizeof(v->src), "%s", src);
+    snprintf(v->ev, sizeof(v->ev), "%s", ev);
+    snprintf(v->body, sizeof(v->body), "@@");
+    snprintf(v->cur, sizeof(v->cur), "%s", ev);
+    return true;
+}
+
+/* put `step` where the pipe keeps its item: `@@` becomes step, which holds its own `@@` */
+static bool pipeWrap(XV *v, const char *step) {
+    char nb[700];
+    const char *at = strstr(v->body, "@@");
+    if (!at) return false;
+    int r = snprintf(nb, sizeof(nb), "%.*s%s%s", (int)(at - v->body), v->body, step, at + 2);
+    if (r < 0 || (size_t)r >= sizeof(nb)) return false;
+    memcpy(v->body, nb, (size_t)r + 1);
+    return true;
+}
+
+/* the pipe's item as a closure's parameter: a word, or bound to one first */
+static bool pipeItem(SCx *cx, XV *v, char *o, size_t n) {
+    if (wordOnly(v->cur)) {
+        snprintf(o, n, "%s", v->cur);
+        return true;
+    }
+    char nm[48], st[400];
+    freshName(cx, "item", nm, sizeof(nm));
+    snprintf(st, sizeof(st), "let %s: %s = %s; @@", nm, v->t, v->cur);
+    if (!pipeWrap(v, st)) return false;
+    snprintf(v->cur, sizeof(v->cur), "%s", nm);
+    snprintf(o, n, "%s", nm);
+    return true;
+}
+
+/* `.map { f }`, `.filter { f }`, `.compactMap { f }` on a pipe */
+static bool pipeStep(SCx *cx, XV *v, const char *m, XV *f) {
+    char item[48];
+    if (!pipeItem(cx, v, item, sizeof(item))) return false;
+    char sp[1500], dn[48];
+    snprintf(sp, sizeof(sp), "%s", cx->pre);
+    snprintf(dn, sizeof(dn), "%s", cx->declName);
+    cx->pre[0] = '\0';
+    cx->declName[0] = '\0';
+    XV b;
+    bool ok = xCloBody(cx, f, v->t, item, NULL, NULL, &b);
+    snprintf(cx->declName, sizeof(cx->declName), "%s", dn);
+    char inner[1500];
+    snprintf(inner, sizeof(inner), "%s", cx->pre);
+    snprintf(cx->pre, sizeof(cx->pre), "%s", sp);
+    if (!ok || b.pipe || b.clo) return false;
+    char st[700];
+    if (!strcmp(m, "filter")) {
+        if (strcmp(b.t, "Bool")) return false;
+        snprintf(st, sizeof(st), "%sif %s { @@ }", inner, b.s);
+        return pipeWrap(v, st);
+    }
+    if (!strcmp(m, "compactMap")) {
+        if (!b.opt) return false;
+        snprintf(st, sizeof(st), "%sif %s { @@ }", inner, b.has);
+        if (!pipeWrap(v, st)) return false;
+        snprintf(v->cur, sizeof(v->cur), "%s", b.s);
+        snprintf(v->t, sizeof(v->t), "%s", b.t);
+        return true;
+    }
+    if (b.opt) return false;
+    if (*inner) {
+        /* the statements the step needs go before the item is kept */
+        snprintf(st, sizeof(st), "%s@@", inner);
+        if (!pipeWrap(v, st)) return false;
+    }
+    snprintf(v->cur, sizeof(v->cur), "%s", b.s);
+    snprintf(v->t, sizeof(v->t), "%s", b.t);
+    return true;
+}
+
+typedef struct {
+    char lab[32];
+    XV v;
+    /* `out var n`, `out int n` (outNew, outTy) or `out n` */
+    bool out, outNew;
+    char outName[48], outTy[64];
+} XArg;
+
+static int xArgs(SCx *cx, int open, XArg *a, int max);
+
+static const struct {
+    const char *name, *ret;
+} kBuiltins[] = { { "length", "Int" },        { "has", "Bool" },          { "keys", "Text[]" },
+                  { "lower", "Text" },        { "upper", "Text" },        { "trim", "Text" },
+                  { "split", "Text[]" },      { "join", "Text" },         { "contains", "Bool" },
+                  { "int_to_text", "Text" },  { "real_to_text", "Text" }, { "format_float", "Text" },
+                  { "real", "Real" },         { "int", "Int" },           { "starts_with", "Bool" },
+                  { "ends_with", "Bool" },    { "parse_int", "Int" },     { "parse_float", "Real" },
+                  { "replace", "Text" },      { "round", "Int" },         { "floor", "Int" },
+                  { "ceil", "Int" },          { "trunc", "Int" },         { "sqrt", "Real" },
+                  { NULL, NULL } };
+
+/* an Aether builtin left as it is: `length(xs)`, `sorted(keys(m))` */
+static bool xBuiltin(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
+    char args[1300];
+    SBuf b;
+    binit(&b, args, sizeof(args));
+    for (int i = 0; i < na; i++) {
+        if (a[i].v.pipe && !settle(cx, &a[i].v, cx->declName)) return false;
+        bputf(&b, "%s%s", i ? ", " : "", a[i].v.s);
+    }
+    if (!b.ok) return false;
+    if (!strcmp(nm, "sorted") || !strcmp(nm, "sorted_desc") || !strcmp(nm, "reversed") || !strcmp(nm, "values") ||
+        !strcmp(nm, "sorted_by") || !strcmp(nm, "sorted_by_desc")) {
+        if (na < 1) return false;
+        char t[64];
+        if (!strcmp(nm, "values")) {
+            char vt[64];
+            valOf(a[0].v.t, vt, sizeof(vt));
+            if (!vt[0]) return false;
+            snprintf(t, sizeof(t), "%s[]", vt);
+        } else snprintf(t, sizeof(t), "%s", a[0].v.t);
+        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+    }
+    if (!strcmp(nm, "abs") || !strcmp(nm, "sum") || !strcmp(nm, "min_of") || !strcmp(nm, "max_of")) {
+        if (na < 1) return false;
+        char t[64];
+        if (isList(a[0].v.t)) elemOf(a[0].v.t, t, sizeof(t));
+        else snprintf(t, sizeof(t), "%s", a[0].v.t);
+        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+    }
+    if (!strcmp(nm, "try_parse_int") || !strcmp(nm, "try_parse_real")) return false;
+    for (int i = 0; kBuiltins[i].name; i++)
+        if (!strcmp(nm, kBuiltins[i].name)) return xset(v, kBuiltins[i].ret, P_ATOM, "%s(%s)", nm, args);
+    return false;
+}
+
+/* a .NET format, `F2`, `0.00`, `D`: x as text in it */
+static bool fmtSpec(XV *x, const char *sp, size_t sn, XV *v) {
+    char s[16];
+    while (sn && isspace((unsigned char)*sp)) {
+        sp++;
+        sn--;
+    }
+    while (sn && isspace((unsigned char)sp[sn - 1])) sn--;
+    if (!sn || sn >= sizeof(s)) return false;
+    snprintf(s, sizeof(s), "%.*s", (int)sn, sp);
+    int prec = -1;
+    if ((s[0] == 'F' || s[0] == 'f') && (!s[1] || (isdigit((unsigned char)s[1]) && !s[2]))) prec = s[1] ? s[1] - '0' : 2;
+    else if (!strcmp(s, "0")) prec = 0;
+    else if (!strncmp(s, "0.", 2)) {
+        int k = 2;
+        while (s[k] == '0') k++;
+        if (s[k] || k == 2) return false;
+        prec = k - 2;
+    } else if ((s[0] == 'D' || s[0] == 'd') && !s[1] && !strcmp(x->t, "Int"))
+        return xset(v, "Text", P_ATOM, "int_to_text(%s)", x->s);
+    if (prec < 0) return false;
+    XV y = *x;
+    asReal(&y);
+    if (strcmp(y.t, "Real")) return false;
+    return xset(v, "Text", P_ATOM, "format_float(%s, %d)", y.s, prec);
+}
+
+/* a call of a function: `Score(a, b)` */
+static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
+    SFn *F = findFn(cx, nm);
+    if (F && F->opt) {
+        char args[1300];
+        SBuf b;
+        binit(&b, args, sizeof(args));
+        if (na != F->np) return false;
+        for (int i = 0; i < na; i++) {
+            if (a[i].v.pipe || a[i].v.opt || a[i].out) return false;
+            XV x = a[i].v;
+            if (!strcmp(F->pt[i], "Real")) asReal(&x);
+            bputf(&b, "%s%s", i ? ", " : "", x.s);
+        }
+        if (!b.ok) return false;
+        char nv[48], ok[48], okb[64];
+        freshName(cx, cx->declName[0] ? cx->declName : "value", nv, sizeof(nv));
+        snprintf(okb, sizeof(okb), "%sOk", nv);
+        freshName(cx, okb, ok, sizeof(ok));
+        if (!preAdd(cx, "let (%s, %s) = %s(%s);", nv, ok, nm, args)) return false;
+        addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
+        xset(v, F->ret, P_ATOM, "%s", nv);
+        v->opt = true;
+        snprintf(v->has, sizeof(v->has), "%s", ok);
+        cx->forms |= F_OPT;
+        return true;
+    }
+    if (F) {
+        char args[1300];
+        SBuf b;
+        binit(&b, args, sizeof(args));
+        if (na != F->np) return false;
+        for (int i = 0; i < na; i++) {
+            if (a[i].out) return false;
+            if (a[i].v.pipe && !settle(cx, &a[i].v, F->pn[i])) return false;
+            XV x = a[i].v;
+            if (!strcmp(F->pt[i], "Real")) asReal(&x);
+            bputf(&b, "%s%s", i ? ", " : "", x.s);
+        }
+        if (!b.ok) return false;
+        return xset(v, F->ret[0] ? F->ret : "Void", P_ATOM, "%s(%s)", nm, args);
+    }
+    for (int i = 0; i < na; i++)
+        if (a[i].out || a[i].v.clo) return false;
+    return xBuiltin(cx, nm, a, na, v);
+}
+
+/* `int.TryParse(s, out var n)`: the parse before the line, and the `Bool` it gives */
+static bool xTryParse(SCx *cx, bool whole, XArg *a, int na, XV *v) {
+    if (na != 2 || a[0].out || !a[1].out || strcmp(a[0].v.t, "Text")) return false;
+    const char *fn = whole ? "try_parse_int" : "try_parse_real";
+    const char *ty = whole ? "Int" : "Real";
+    char ok[48], okb[64];
+    snprintf(okb, sizeof(okb), "%sOk", a[1].outName);
+    freshName(cx, okb, ok, sizeof(ok));
+    if (a[1].outNew) {
+        if (a[1].outTy[0] && strcmp(a[1].outTy, ty)) return false;
+        if (!preAdd(cx, "let (%s, %s) = %s(%s);", a[1].outName, ok, fn, a[0].v.s)) return false;
+        addVs(cx, a[1].outName, ty, scopeEnd(cx, cx->line));
+    } else {
+        SVar *ov = findVs(cx, a[1].outName);
+        char tn[48], tb[64];
+        if (!ov || strcmp(ov->ty, ty)) return false;
+        snprintf(tb, sizeof(tb), "%sTry", a[1].outName);
+        freshName(cx, tb, tn, sizeof(tn));
+        if (!preAdd(cx, "let (%s, %s) = %s(%s); %s = %s;", tn, ok, fn, a[0].v.s, a[1].outName, tn)) return false;
+    }
+    addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
+    cx->forms |= F_TRY;
+    return xset(v, "Bool", P_ATOM, "%s", ok);
+}
+
+/* a list's items as text, for `string.Join` */
+static bool textItems(SCx *cx, XV *l, const char *hint) {
+    if (l->pipe) {
+        if (strcmp(l->t, "Text")) {
+            if (!strcmp(l->t, "Int")) snprintf(l->cur, sizeof(l->cur), "int_to_text(%s)", l->cur);
+            else if (!strcmp(l->t, "Real")) snprintf(l->cur, sizeof(l->cur), "real_to_text(%s)", l->cur);
+            else return false;
+            snprintf(l->t, sizeof(l->t), "Text");
+        }
+        return settle(cx, l, hint);
+    }
+    if (!strcmp(l->t, "Text[]")) return true;
+    if (strcmp(l->t, "Int[]") && strcmp(l->t, "Real[]")) return false;
+    bool in = !strcmp(l->t, "Int[]");
+    if (!toPipe(cx, l, NULL)) return false;
+    snprintf(l->cur, sizeof(l->cur), "%s(%s)", in ? "int_to_text" : "real_to_text", l->ev);
+    snprintf(l->t, sizeof(l->t), "Text");
+    return settle(cx, l, hint);
+}
+
+/* a class name's static member at i: `string.Join(...)`, `int.TryParse(...)`, `Math.Max(...)` */
+static bool isStaticClass(const char *c) {
+    static const char *const k[] = { "string", "String", "int", "Int32", "long", "Int64", "double", "Double", "decimal",
+                                     "Decimal", "float", "Single", "Math", "Convert", "Enumerable", "Console", NULL };
+    for (int i = 0; k[i]; i++)
+        if (!strcmp(c, k[i])) return true;
+    return false;
+}
+
+static bool xStatic(SCx *cx, int i, XV *v) {
+    char cl[32], m[32];
+    tokText(i, cl, sizeof(cl));
+    tokText(i + 2, m, sizeof(m));
+    g_p = i + 3;
+    XArg *a = (XArg *)calloc(8, sizeof(XArg));
+    if (!a) return false;
+    int na = 0;
+    bool call = false;
+    if (at("(")) {
+        call = true;
+        na = xArgs(cx, g_p, a, 8);
+    }
+    bool ok = false;
+    bool isStr = !strcmp(cl, "string") || !strcmp(cl, "String");
+    bool isInt = !strcmp(cl, "int") || !strcmp(cl, "Int32") || !strcmp(cl, "long") || !strcmp(cl, "Int64");
+    bool isReal = !strcmp(cl, "double") || !strcmp(cl, "Double") || !strcmp(cl, "decimal") || !strcmp(cl, "Decimal") ||
+                  !strcmp(cl, "float") || !strcmp(cl, "Single");
+    if (na < 0) goto done;
+    if (isStr && call) {
+        if (!strcmp(m, "Join") && na == 2 && !strcmp(a[0].v.t, "Text")) {
+            XV l = a[1].v;
+            char hint[48];
+            snprintf(hint, sizeof(hint), "%s", cx->declName[0] ? cx->declName : "parts");
+            if (cx->declName[0]) snprintf(hint, sizeof(hint), "%sParts", cx->declName);
+            if (!textItems(cx, &l, hint)) goto done;
+            cx->forms |= F_METHOD;
+            ok = xset(v, "Text", P_ATOM, "join(%s, %s)", l.s, a[0].v.s);
+        } else if ((!strcmp(m, "IsNullOrEmpty") || !strcmp(m, "IsNullOrWhiteSpace")) && na == 1 &&
+                   !strcmp(a[0].v.t, "Text")) {
+            cx->forms |= F_METHOD;
+            if (m[8] == 'E') {
+                XV x = a[0].v;
+                paren(&x, P_ADD);
+                ok = xset(v, "Bool", P_CMP, "%s == \"\"", x.s);
+            } else ok = xset(v, "Bool", P_CMP, "trim(%s) == \"\"", a[0].v.s);
+        } else if (!strcmp(m, "Concat") && na >= 1) {
+            char s[1300];
+            SBuf b;
+            binit(&b, s, sizeof(s));
+            for (int k = 0; k < na; k++) {
+                XV x = a[k].v;
+                if (x.pipe || x.opt || !asText(&x)) goto done;
+                paren(&x, P_ADD + 1);
+                bputf(&b, "%s%s", k ? " + " : "", x.s);
+            }
+            ok = b.ok && xset(v, "Text", na > 1 ? P_ADD : P_ATOM, "%s", s);
+        }
+    } else if (isStr && !call && !strcmp(m, "Empty")) ok = xset(v, "Text", P_ATOM, "\"\"");
+    else if ((isInt || isReal) && call) {
+        if (!strcmp(m, "Parse") && na == 1 && !strcmp(a[0].v.t, "Text")) {
+            cx->forms |= F_CONV;
+            ok = xset(v, isInt ? "Int" : "Real", P_ATOM, "%s(%s)", isInt ? "parse_int" : "parse_float", a[0].v.s);
+        } else if (!strcmp(m, "TryParse")) ok = xTryParse(cx, isInt, a, na, v);
+    } else if (!strcmp(cl, "Math") && call) {
+        if ((!strcmp(m, "Max") || !strcmp(m, "Min")) && na == 2 && isNum(a[0].v.t) && isNum(a[1].v.t)) {
+            if (strcmp(a[0].v.t, a[1].v.t)) {
+                asReal(&a[0].v);
+                asReal(&a[1].v);
+            }
+            ok = xset(v, a[0].v.t, P_ATOM, "%s_of([%s, %s])", m[1] == 'a' ? "max" : "min", a[0].v.s, a[1].v.s);
+        } else if (!strcmp(m, "Abs") && na == 1 && isNum(a[0].v.t)) ok = xset(v, a[0].v.t, P_ATOM, "abs(%s)", a[0].v.s);
+        else if (!strcmp(m, "Sqrt") && na == 1 && isNum(a[0].v.t)) {
+            asReal(&a[0].v);
+            ok = xset(v, "Real", P_ATOM, "sqrt(%s)", a[0].v.s);
+        }
+    } else if (!strcmp(cl, "Convert") && call && na == 1) {
+        if (!strcmp(m, "ToInt32") && !strcmp(a[0].v.t, "Text")) ok = xset(v, "Int", P_ATOM, "parse_int(%s)", a[0].v.s);
+        else if ((!strcmp(m, "ToDouble") || !strcmp(m, "ToDecimal")) && !strcmp(a[0].v.t, "Text"))
+            ok = xset(v, "Real", P_ATOM, "parse_float(%s)", a[0].v.s);
+        else if ((!strcmp(m, "ToDouble") || !strcmp(m, "ToDecimal")) && isNum(a[0].v.t)) {
+            *v = a[0].v;
+            asReal(v);
+            ok = true;
+        } else if (!strcmp(m, "ToString")) {
+            *v = a[0].v;
+            ok = asText(v);
+        }
+        if (ok) cx->forms |= F_CONV;
+    } else if (!strcmp(cl, "Enumerable") && call && !strcmp(m, "Range") && na == 2 && !strcmp(a[0].v.t, "Int") &&
+               !strcmp(a[1].v.t, "Int")) {
+        char lo[160], hi[160];
+        snprintf(lo, sizeof(lo), "%s", a[0].v.s);
+        if (!strcmp(lo, "0")) snprintf(hi, sizeof(hi), "%s", a[1].v.s);
+        else {
+            paren(&a[1].v, P_ADD + 1);
+            snprintf(hi, sizeof(hi), "%s + %s", lo, a[1].v.s);
+        }
+        ok = xset(v, "Int", P_ATOM, "%s..%s", lo, hi);
+        v->rng = true;
+        snprintf(v->lo, sizeof(v->lo), "%s", lo);
+        snprintf(v->hi, sizeof(v->hi), "%s", hi);
+        v->hiIn[0] = '\0';
+    }
+done:
+    free(a);
+    return ok;
+}
+
+static bool initList(SCx *cx, int init, const char *ty, XV *v);
+
+/* `new T { F = e }`, `new T(a, b)`, `new List<T> { a, b }`, `new Dictionary<string, T>()`, `new[] { a, b }` at i (`new`) */
+static bool xNew(SCx *cx, int i, XV *v) {
+    int k = i + 1, te;
+    char ty[64] = "";
+    if (tIs(k, "[") && tIs(k + 1, "]")) te = k + 2;
+    else if (tIs(k, "(")) {
+        /* `new()`: the declaration's type */
+        if (!cx->declTy[0]) return false;
+        snprintf(ty, sizeof(ty), "%s", cx->declTy);
+        te = k;
+    } else {
+        te = typeEnd(k, g_lim);
+        if (te < 0 || !swType(cx, g_t[k].a, g_t[te - 1].b, ty, sizeof(ty))) return false;
+    }
+    int args = -1, init = -1;
+    if (te < g_lim && tIs(te, "(")) {
+        args = te;
+        te = closeOf(te);
+        if (te < 0 || te >= g_lim) return false;
+        te++;
+    }
+    if (te < g_lim && tIs(te, "{")) {
+        init = te;
+        te = closeOf(te);
+        if (te < 0 || te >= g_lim) return false;
+        te++;
+    }
+    int after = te;
+    cx->forms |= F_NEW;
+    STy *T = ty[0] ? findTy(cx, ty) : NULL;
+    if (T) {
+        char lit[1300];
+        SBuf b;
+        binit(&b, lit, sizeof(lit));
+        bputf(&b, "new %s { ", ty);
+        int put = 0;
+        bool given[16] = { false };
+        if (args >= 0 && closeOf(args) > args + 1) {
+            /* a constructor's arguments, in its fields' order */
+            XArg *aa = (XArg *)calloc(8, sizeof(XArg));
+            if (!aa) return false;
+            int na = xArgs(cx, args, aa, 8);
+            bool good = na > 0 && (na <= T->nctor || (!T->nctor && na == T->nf && na <= 8));
+            for (int q = 0; good && q < na; q++) {
+                int f = T->nctor ? T->ctorField[q] : q;
+                XV x = aa[q].v;
+                if (aa[q].out || x.opt || x.clo || (x.pipe && !settle(cx, &x, T->fn[f]))) good = false;
+                else {
+                    if (!strcmp(T->ft[f], "Real")) asReal(&x);
+                    if (strcmp(x.t, T->ft[f]) && !(x.s[0] == '[' && isList(T->ft[f])) && strcmp(x.s, "{}")) {
+                        good = false;
+                        break;
+                    }
+                    bputf(&b, "%s%s: %s", put++ ? ", " : "", T->fn[f], x.s);
+                    given[f] = true;
+                }
+            }
+            free(aa);
+            if (!good) return false;
+        }
+        if (init >= 0) {
+            int ci = closeOf(init);
+            int q = init + 1;
+            while (q < ci) {
+                int e = findTop(q, ci, ",");
+                if (e < 0) e = ci;
+                if (e == q) break;
+                if (g_t[q].k != K_ID || !(tIs(q + 1, "=") || tIs(q + 1, ":"))) return false;
+                char f[32];
+                tokText(q, f, sizeof(f));
+                int fi = -1;
+                for (int z = 0; z < T->nf; z++)
+                    if (!strcmp(T->fn[z], f)) fi = z;
+                if (fi < 0) return false;
+                XV x;
+                if (!xSub(cx, q + 2, e, &x) || x.opt || x.clo) return false;
+                if (x.pipe && !settle(cx, &x, f)) return false;
+                if (!strcmp(T->ft[fi], "Real")) asReal(&x);
+                bputf(&b, "%s%s: %s", put++ ? ", " : "", f, x.s);
+                given[fi] = true;
+                q = e + 1;
+            }
+        }
+        /* a field whose default is not zero */
+        for (int f = 0; f < T->nf; f++)
+            if (T->fd[f][0] && !given[f]) bputf(&b, "%s%s: %s", put++ ? ", " : "", T->fn[f], T->fd[f]);
+        bput(&b, put ? " }" : "}");
+        g_p = after;
+        return b.ok && xset(v, ty, P_ATOM, "%s", lit);
+    }
+    if (args >= 0 && closeOf(args) != args + 1) return false;
+    if (isMap(ty)) {
+        g_p = after;
+        if (init < 0) return xset(v, ty, P_ATOM, "{}");
+        char vt[64], out[1300];
+        valOf(ty, vt, sizeof(vt));
+        SBuf o;
+        binit(&o, out, sizeof(out));
+        bput(&o, "{");
+        int ci = closeOf(init), q = init + 1, n = 0;
+        while (q < ci) {
+            int e = findTop(q, ci, ",");
+            if (e < 0) e = ci;
+            if (e == q) break;
+            XV kx, vx;
+            if (tIs(q, "[") && tIs(closeOf(q) + 1, "=")) {
+                /* `["a"] = 1` */
+                int cq = closeOf(q);
+                if (!xSub(cx, q + 1, cq, &kx) || !xSub(cx, cq + 2, e, &vx)) return false;
+            } else if (tIs(q, "{") && closeOf(q) == e - 1) {
+                /* `{ "a", 1 }` */
+                int cm = findTop(q + 1, e - 1, ",");
+                if (cm < 0 || !xSub(cx, q + 1, cm, &kx) || !xSub(cx, cm + 1, e - 1, &vx)) return false;
+            } else return false;
+            if (strcmp(kx.t, "Text") || vx.opt || vx.pipe) return false;
+            if (!strcmp(vt, "Real")) asReal(&vx);
+            if (strcmp(vx.t, vt)) return false;
+            bputf(&o, "%s%s: %s", n++ ? ", " : "", kx.s, vx.s);
+            q = e + 1;
+        }
+        bput(&o, "}");
+        return o.ok && xset(v, ty, P_ATOM, "%s", out);
+    }
+    if (ty[0] && !isList(ty)) return false;
+    g_p = after;
+    if (init < 0) return ty[0] && xset(v, ty, P_ATOM, "[]");
+    return initList(cx, init, ty, v);
+}
+
+/* `{ a, b }` at init: a list, of ty when it is given */
+static bool initList(SCx *cx, int init, const char *ty, XV *v) {
+    char et[64] = "", out[1300];
+    if (ty[0]) elemOf(ty, et, sizeof(et));
+    SBuf o;
+    binit(&o, out, sizeof(out));
+    bput(&o, "[");
+    int ci = closeOf(init), q = init + 1, n = 0;
+    while (q < ci) {
+        int e = findTop(q, ci, ",");
+        if (e < 0) e = ci;
+        if (e == q) break; /* a trailing comma */
+        XV x;
+        if (!xSub(cx, q, e, &x) || x.opt || x.pipe || x.clo) return false;
+        if (!et[0] || (!strcmp(et, "Int") && !strcmp(x.t, "Real"))) snprintf(et, sizeof(et), "%s", x.t);
+        if (!strcmp(et, "Real")) asReal(&x);
+        if (strcmp(x.t, et)) return false;
+        bputf(&o, "%s%s", n++ ? ", " : "", x.s);
+        q = e + 1;
+    }
+    bput(&o, "]");
+    if (!o.ok || !et[0]) return false;
+    char lt[64];
+    snprintf(lt, sizeof(lt), "%s[]", et);
+    cx->forms |= F_LIST;
+    return xset(v, lt, P_ATOM, "%s", out);
+}
+
+/* a map's entries as a list of `<M>Entry { Key; Value }` records, made before the line */
+static bool mapEntries(SCx *cx, XV *r, XV *l) {
+    if (!wordOnly(r->s)) return false;
+    char vt[64];
+    valOf(r->t, vt, sizeof(vt));
+    char et[48], eb[48], ev[48], lst[48], lb[64];
+    capFirst(r->s, eb, sizeof(eb));
+    size_t el = strlen(eb);
+    snprintf(eb + el, sizeof(eb) - el, "Entry");
+    snprintf(et, sizeof(et), "%s", eb);
+    STy *E = findTy(cx, et);
+    if (!E) {
+        if (cx->nty >= 24) return false;
+        E = &cx->ty[cx->nty++];
+        memset(E, 0, sizeof(*E));
+        snprintf(E->name, sizeof(E->name), "%s", et);
+        E->nf = 2;
+        snprintf(E->fn[0], sizeof(E->fn[0]), "Key");
+        snprintf(E->ft[0], sizeof(E->ft[0]), "Text");
+        snprintf(E->fn[1], sizeof(E->fn[1]), "Value");
+        snprintf(E->ft[1], sizeof(E->ft[1]), "%s", vt);
+        if (!preAdd(cx, "type %s { Key: Text; Value: %s; }", et, vt)) return false;
+    }
+    snprintf(lb, sizeof(lb), "%sEntries", r->s);
+    freshName(cx, lb, lst, sizeof(lst));
+    freshName(cx, "key", ev, sizeof(ev));
+    if (!preAdd(cx, "let %s: %s[] = []; loop %s in keys(%s) { %s = %s + [new %s { Key: %s, Value: %s[%s] }]; }", lst, et,
+                ev, r->s, lst, lst, et, ev, r->s, ev))
+        return false;
+    char lt[64];
+    snprintf(lt, sizeof(lt), "%s[]", et);
+    addVs(cx, lst, lt, scopeEnd(cx, cx->line));
+    xset(l, lt, P_ATOM, "%s", lst);
+    cx->forms |= F_MAP;
+    return true;
+}
+
+static bool isEntryTy(SCx *cx, const char *t) {
+    STy *E = findTy(cx, t);
+    return E && E->nf == 2 && !strcmp(E->fn[0], "Key") && !strcmp(E->fn[1], "Value");
+}
+
+/* the sorts of a LINQ chain, the last key innermost: the sorts are stable */
+static bool sortText(XV *v) {
+    char cur[1300];
+    SBuf c;
+    binit(&c, cur, sizeof(cur));
+    for (int i = 0; i < v->nsk; i++) bput(&c, v->skd[i] ? "sorted_by_desc(" : "sorted_by(");
+    bput(&c, v->srtSrc);
+    for (int i = v->nsk - 1; i >= 0; i--) bputf(&c, ", \"%s\")", v->skf[i]);
+    if (!c.ok) return false;
+    snprintf(v->s, sizeof(v->s), "%s", cur);
+    v->pr = P_ATOM;
+    return true;
+}
+
+/* `.OrderBy(x => x.F)`, `.OrderByDescending(...)`, `.ThenBy(...)`: a sort by fields, kept open for the next key */
+static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
+    bool then = !strncmp(m, "Then", 4);
+    bool desc = strstr(m, "Descending") != NULL;
+    if (then && !r->srt) return false;
+    if (!then && isMap(r->t)) {
+        XV l;
+        if (!mapEntries(cx, r, &l)) return false;
+        *r = l;
+    }
+    if (!then && r->pipe && !settle(cx, r, cx->declName[0] ? cx->declName : "items")) return false;
+    if (!isList(r->t)) return false;
+    char et[64];
+    elemOf(r->t, et, sizeof(et));
+    XV k;
+    if (!xCloBody(cx, f, et, "zzK", NULL, NULL, &k) || k.opt || k.pipe) return false;
+    char field[32] = "";
+    if (!strcmp(k.s, "zzK")) {
+        /* a list of numbers or texts by itself */
+        if (then || findTy(cx, et)) return false;
+        cx->forms |= F_SORT | F_LINQ;
+        return xset(v, r->t, P_ATOM, "%s(%s)", desc ? "sorted_desc" : "sorted", r->s);
+    }
+    if (strncmp(k.s, "zzK.", 4) || !wordOnly(k.s + 4) || !findTy(cx, et)) return false;
+    snprintf(field, sizeof(field), "%s", k.s + 4);
+    char t[64];
+    snprintf(t, sizeof(t), "%s", r->t);
+    if (then) {
+        *v = *r;
+        if (v->nsk >= 4) return false;
+    } else {
+        char src[300];
+        snprintf(src, sizeof(src), "%s", r->s);
+        xset(v, t, P_ATOM, "%s", src);
+        snprintf(v->srtSrc, sizeof(v->srtSrc), "%s", src);
+        v->srt = true;
+        v->nsk = 0;
+    }
+    snprintf(v->skf[v->nsk], sizeof(v->skf[0]), "%s", field);
+    v->skd[v->nsk] = desc;
+    v->nsk++;
+    cx->forms |= F_SORT | F_LINQ;
+    return sortText(v);
+}
+
+/* `xs.Sum()`, `xs.Max(x => x.N)`, `xs.Count(x => c)`, `xs.Any()`, `xs.First()` */
+static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
+    XV l = *r;
+    l.srt = false;
+    bool test = !strcmp(m, "Count") || !strcmp(m, "Any") || !strcmp(m, "All") || !strcmp(m, "First") ||
+                !strcmp(m, "Last") || !strcmp(m, "FirstOrDefault");
+    char hint[48];
+    snprintf(hint, sizeof(hint), "%sItems", cx->declName[0] ? cx->declName : "");
+    if (!cx->declName[0]) snprintf(hint, sizeof(hint), "items");
+    if (f) {
+        if (!toPipe(cx, &l, NULL)) return false;
+        if (!strcmp(m, "All")) {
+            /* the items the test fails */
+            char item[48];
+            if (!pipeItem(cx, &l, item, sizeof(item))) return false;
+            XV c;
+            if (!xCloBody(cx, f, l.t, item, NULL, NULL, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt) return false;
+            paren(&c, P_UN);
+            char st[700];
+            snprintf(st, sizeof(st), "if !%s { @@ }", c.s);
+            if (!pipeWrap(&l, st)) return false;
+            snprintf(hint, sizeof(hint), "%s", "failing");
+        } else {
+            if (!pipeStep(cx, &l, test ? "filter" : "map", f)) return false;
+            const char *dot = strrchr(l.cur, '.');
+            if (!test && dot && wordOnly(dot + 1)) {
+                char lf[40];
+                lowFirst(dot + 1, lf, sizeof(lf));
+                snprintf(hint, sizeof(hint), "%ss", lf);
+            }
+        }
+    }
+    if (l.pipe && !settle(cx, &l, hint)) return false;
+    if (!isList(l.t)) return false;
+    char et[64];
+    elemOf(l.t, et, sizeof(et));
+    cx->forms |= F_LINQ;
+    if (!strcmp(m, "Sum")) return isNum(et) && xset(v, et, P_ATOM, "sum(%s)", l.s);
+    if (!strcmp(m, "Average")) {
+        if (!isNum(et)) return false;
+        if (!strcmp(et, "Real")) return xset(v, "Real", P_MUL, "sum(%s) / real(length(%s))", l.s, l.s);
+        return xset(v, "Real", P_MUL, "real(sum(%s)) / real(length(%s))", l.s, l.s);
+    }
+    if (!strcmp(m, "Max") || !strcmp(m, "Min")) return isNum(et) && xset(v, et, P_ATOM, "%s_of(%s)", m[1] == 'a' ? "max" : "min", l.s);
+    if (!strcmp(m, "Count")) return xset(v, "Int", P_ATOM, "length(%s)", l.s);
+    if (!strcmp(m, "Any")) return xset(v, "Bool", P_CMP, "length(%s) > 0", l.s);
+    if (!strcmp(m, "All")) return xset(v, "Bool", P_CMP, "length(%s) == 0", l.s);
+    if (!strcmp(m, "First") || !strcmp(m, "FirstOrDefault")) return xset(v, et, P_ATOM, "%s[0]", l.s);
+    if (!strcmp(m, "Last")) return xset(v, et, P_ATOM, "%s[length(%s) - 1]", l.s, l.s);
+    return false;
+}
+
+static bool isAgg(const char *m) {
+    static const char *const k[] = { "Sum", "Average", "Max", "Min", "Count", "Any", "All", "First", "FirstOrDefault",
+                                     "Last", NULL };
+    for (int i = 0; k[i]; i++)
+        if (!strcmp(m, k[i])) return true;
+    return false;
+}
+
+/* `.Member` or `.Member(args)` on r */
+static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v) {
+    for (int i = 0; i < na; i++)
+        if (a[i].out && !(!strcmp(m, "TryGetValue") && i == 1)) return false;
+    if (r->opt) {
+        /* a nullable: `n.Value`, `n.HasValue` */
+        if (!call && !strcmp(m, "Value")) {
+            *v = *r;
+            unwrap(v);
+            return true;
+        }
+        if (!call && !strcmp(m, "HasValue")) return xset(v, "Bool", P_ATOM, "%s", r->has);
+        return false;
+    }
+    if (call && !na && (!strcmp(m, "ToList") || !strcmp(m, "ToArray") || !strcmp(m, "AsEnumerable"))) {
+        *v = *r;
+        return true;
+    }
+    if (call && na == 1 && a[0].v.clo && (!strncmp(m, "OrderBy", 7) || !strncmp(m, "ThenBy", 6)))
+        return linqSort(cx, r, m, &a[0].v, v);
+    if (isAgg(m) && (call || !strcmp(m, "Count")) && (isList(r->t) || r->pipe) && na <= 1 && (!na || a[0].v.clo)) {
+        if (!strcmp(m, "Count") && !call && r->pipe) return false;
+        return linqAgg(cx, r, m, na ? &a[0].v : NULL, v);
+    }
+    r->srt = false;
+    /* a pipe goes on, or becomes a list */
+    if (r->pipe) {
+        if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Select") || !strcmp(m, "Where"))) {
+            *v = *r;
+            cx->forms |= F_LINQ | F_CLOSURE;
+            return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
+        }
+        char hint[48];
+        snprintf(hint, sizeof(hint), "%s", cx->declName[0] ? cx->declName : "items");
+        if (cx->declName[0]) snprintf(hint, sizeof(hint), "%sList", cx->declName);
+        if (!settle(cx, r, hint)) return false;
+    }
+    const char *t = r->t;
+    STy *T = findTy(cx, t);
+    if (T && !call) {
+        const char *ft = fieldTy(T, m);
+        if (ft) {
+            paren(r, P_ATOM);
+            return xset(v, ft, P_ATOM, "%s.%s", r->s, m);
+        }
+        for (int i = 0; i < T->nc; i++)
+            if (!strcmp(T->cn[i], m)) return xset(v, T->ct[i], P_ATOM, "%s(%s)", T->cf[i], r->s);
+        return false;
+    }
+    if (isMap(t)) {
+        char vt[64];
+        valOf(t, vt, sizeof(vt));
+        if (!strcmp(m, "Keys") && !call) return xset(v, "Text[]", P_ATOM, "keys(%s)", r->s);
+        if (!strcmp(m, "Values") && !call) {
+            char lt[64];
+            snprintf(lt, sizeof(lt), "%s[]", vt);
+            return xset(v, lt, P_ATOM, "values(%s)", r->s);
+        }
+        if (!strcmp(m, "Count") && (!call || !na)) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s);
+        if (!strcmp(m, "ContainsKey") && call && na == 1 && !strcmp(a[0].v.t, "Text"))
+            return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
+        if (!strcmp(m, "TryGetValue") && call && na == 2 && a[1].out && !strcmp(a[0].v.t, "Text")) {
+            /* the value, or a zero one, before the line; the test is `has` */
+            char zero[64];
+            zeroOf(vt, zero, sizeof(zero));
+            if (a[1].outNew) {
+                if (a[1].outTy[0] && strcmp(a[1].outTy, vt)) return false;
+                if (!preAdd(cx, "let %s: %s = get(%s, %s, %s);", a[1].outName, vt, r->s, a[0].v.s, zero)) return false;
+                addVs(cx, a[1].outName, vt, scopeEnd(cx, cx->line));
+            } else if (!preAdd(cx, "%s = get(%s, %s, %s);", a[1].outName, r->s, a[0].v.s, zero))
+                return false;
+            cx->forms |= F_MAP | F_TRY;
+            return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
+        }
+        if (!strcmp(m, "GetValueOrDefault") && call && (na == 1 || na == 2) && !strcmp(a[0].v.t, "Text")) {
+            char zero[64];
+            if (na == 2) {
+                if (!strcmp(vt, "Real")) asReal(&a[1].v);
+                if (strcmp(a[1].v.t, vt)) return false;
+                snprintf(zero, sizeof(zero), "%s", a[1].v.s);
+            } else zeroOf(vt, zero, sizeof(zero));
+            cx->forms |= F_MAP;
+            return xset(v, vt, P_ATOM, "get(%s, %s, %s)", r->s, a[0].v.s, zero);
+        }
+        if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Where") || !strcmp(m, "Select"))) {
+            XV l;
+            if (!mapEntries(cx, r, &l)) return false;
+            *v = l;
+            if (!toPipe(cx, v, "entry")) return false;
+            cx->forms |= F_LINQ | F_CLOSURE;
+            return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
+        }
+        if (!strcmp(m, "Any") && call && !na) return xset(v, "Bool", P_CMP, "length(keys(%s)) > 0", r->s);
+        return false;
+    }
+    if (!strcmp(t, "Text")) {
+        if (!strcmp(m, "Length") && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
+        cx->forms |= F_METHOD;
+        if (call && !na) {
+            if (!strcmp(m, "Trim")) return xset(v, "Text", P_ATOM, "trim(%s)", r->s);
+            if (!strcmp(m, "ToLower") || !strcmp(m, "ToLowerInvariant")) return xset(v, "Text", P_ATOM, "lower(%s)", r->s);
+            if (!strcmp(m, "ToUpper") || !strcmp(m, "ToUpperInvariant")) return xset(v, "Text", P_ATOM, "upper(%s)", r->s);
+            if (!strcmp(m, "ToString")) {
+                *v = *r;
+                return true;
+            }
+        }
+        if (!strcmp(m, "Split") && call && na >= 1 && !strcmp(a[0].v.t, "Text")) {
+            bool drop = false;
+            for (int i = 1; i < na; i++) {
+                if (strstr(a[i].v.s, "RemoveEmptyEntries")) drop = true;
+                else if (!strstr(a[i].v.s, "None")) return false;
+            }
+            if (!xset(v, "Text[]", P_ATOM, "split(%s, %s)", r->s, a[0].v.s)) return false;
+            if (!drop) return true;
+            if (!toPipe(cx, v, NULL)) return false;
+            char st[200];
+            snprintf(st, sizeof(st), "if %s != \"\" { @@ }", v->ev);
+            return pipeWrap(v, st);
+        }
+        if (call && na == 1 && !strcmp(a[0].v.t, "Text")) {
+            if (!strcmp(m, "Contains")) return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "StartsWith")) return xset(v, "Bool", P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "EndsWith")) return xset(v, "Bool", P_ATOM, "ends_with(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "Equals")) {
+                paren(r, P_CMP + 1);
+                paren(&a[0].v, P_CMP + 1);
+                return xset(v, "Bool", P_CMP, "%s == %s", r->s, a[0].v.s);
+            }
+        }
+        if (!strcmp(m, "Replace") && call && na == 2) return xset(v, "Text", P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
+        if (!strcmp(m, "Substring") && call && na >= 1 && na <= 2 && !strcmp(a[0].v.t, "Int")) {
+            paren(r, P_ATOM);
+            if (na == 1) return xset(v, "Text", P_ATOM, "%s[%s..length(%s)]", r->s, a[0].v.s, r->s);
+            if (!strcmp(a[0].v.s, "0")) return xset(v, "Text", P_ATOM, "%s[0..%s]", r->s, a[1].v.s);
+            paren(&a[0].v, P_ADD);
+            paren(&a[1].v, P_ADD + 1);
+            return xset(v, "Text", P_ATOM, "%s[%s..%s + %s]", r->s, a[0].v.s, a[0].v.s, a[1].v.s);
+        }
+        return false;
+    }
+    if (isNum(t) && !strcmp(m, "ToString") && call && na <= 1) {
+        if (!na) {
+            *v = *r;
+            return asText(v);
+        }
+        if (a[0].v.s[0] != '"') return false;
+        const char *s = a[0].v.s + 1;
+        size_t sl = strlen(s);
+        if (!sl || s[sl - 1] != '"') return false;
+        cx->forms |= F_FMT;
+        return fmtSpec(r, s, sl - 1, v);
+    }
+    if (isList(t)) {
+        char et[64];
+        elemOf(t, et, sizeof(et));
+        if ((!strcmp(m, "Count") || !strcmp(m, "Length")) && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
+        if (!strcmp(m, "Contains") && call && na == 1 && !a[0].v.clo)
+            return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+        if (!strcmp(m, "Reverse") && call && !na) return xset(v, t, P_ATOM, "reversed(%s)", r->s);
+        if (!strcmp(m, "Take") && call && na == 1 && !strcmp(a[0].v.t, "Int"))
+            return xset(v, t, P_ATOM, "%s[0..min_of([%s, length(%s)])]", r->s, a[0].v.s, r->s);
+        if (!strcmp(m, "Skip") && call && na == 1 && !strcmp(a[0].v.t, "Int"))
+            return xset(v, t, P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, a[0].v.s, r->s, r->s);
+        if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Select") || !strcmp(m, "Where"))) {
+            *v = *r;
+            if (!toPipe(cx, v, NULL)) return false;
+            cx->forms |= F_LINQ | F_CLOSURE;
+            return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
+        }
+        return false;
+    }
+    return false;
+}
+
+/* a lambda, `x => e`, `(a, b) => e` or `x => { return e; }`, from s to e */
+static bool xLambda(int s, int e, XV *v) {
+    int arrow = findTop(s, e, "=>");
+    if (arrow < 0) return false;
+    xset(v, "", P_ATOM, "lambda");
+    v->clo = true;
+    v->ncp = 0;
+    if (arrow == s + 1 && g_t[s].k == K_ID) {
+        tokText(s, v->cp[0], sizeof(v->cp[0]));
+        v->ncp = 1;
+    } else if (tIs(s, "(") && closeOf(s) == arrow - 1) {
+        int k = s + 1;
+        while (k < arrow - 1) {
+            int pe = findTop(k, arrow - 1, ",");
+            if (pe < 0) pe = arrow - 1;
+            if (pe == k || g_t[pe - 1].k != K_ID || v->ncp >= 2) return false;
+            tokText(pe - 1, v->cp[v->ncp], sizeof(v->cp[0]));
+            v->ncp++;
+            k = pe + 1;
+        }
+    } else return false;
+    int from = arrow + 1, to = e;
+    if (tIs(from, "{") && closeOf(from) == e - 1) {
+        from++;
+        to = e - 1;
+        if (tIs(from, "return")) from++;
+        while (to > from && tIs(to - 1, ";")) to--;
+        if (findTop(from, to, ";") >= 0) return false;
+    }
+    if (from >= to) return false;
+    v->cloFrom = from;
+    v->cloTo = to;
+    return true;
+}
+
+/* arguments from the `(` at open: a value, a lambda, `out var n`, `name: value` */
+static int xArgs(SCx *cx, int open, XArg *a, int max) {
+    int close = closeOf(open);
+    if (close < 0 || close > g_lim) return -1;
+    int n = 0, i = open + 1;
+    while (i < close) {
+        int e = findTop(i, close, ",");
+        if (e < 0) e = close;
+        if (n >= max) return -1;
+        a[n].lab[0] = '\0';
+        a[n].out = a[n].outNew = false;
+        a[n].outName[0] = a[n].outTy[0] = '\0';
+        int s = i;
+        if (g_t[s].k == K_ID && tIs(s + 1, ":") && s + 2 < e) {
+            tokText(s, a[n].lab, sizeof(a[n].lab));
+            s += 2;
+        }
+        if (tIs(s, "out") || tIs(s, "ref")) {
+            /* `out var n`, `out int n`, `out n` */
+            int q = s + 1;
+            if (e == q + 2 && g_t[q + 1].k == K_ID) {
+                a[n].outNew = true;
+                tokText(q + 1, a[n].outName, sizeof(a[n].outName));
+                if (!tIs(q, "var") && !swType(cx, g_t[q].a, g_t[q].b, a[n].outTy, sizeof(a[n].outTy))) return -1;
+            } else if (e == q + 1 && g_t[q].k == K_ID) tokText(q, a[n].outName, sizeof(a[n].outName));
+            else return -1;
+            a[n].out = true;
+            xset(&a[n].v, "", P_ATOM, "out");
+        } else if (findTop(s, e, "=>") > s) {
+            if (!xLambda(s, e, &a[n].v)) return -1;
+        } else if (!xSub(cx, s, e, &a[n].v)) return -1;
+        n++;
+        i = e + 1;
+    }
+    g_p = close + 1;
+    return n;
+}
+
+/* a C# literal's text in Aether's quotes: `@"a\b"` is `"a\\b"`, `'c'` is `"c"`; in an interpolation, `{{` is `{` */
+static bool litPut(SBuf *o, const char *a, const char *b, bool verb, bool interp) {
+    for (const char *c = a; c < b; c++) {
+        if (verb && *c == '"' && c + 1 < b && c[1] == '"') {
+            bput(o, "\\\"");
+            c++;
+        } else if (verb && *c == '\\') bput(o, "\\\\");
+        else if (interp && (*c == '{' || *c == '}') && c + 1 < b && c[1] == *c) {
+            bputn(o, c, 1);
+            c++;
+        } else if (!verb && *c == '\\' && c + 1 < b) {
+            if (c[1] == '\'') bput(o, "'");
+            else bputn(o, c, 2);
+            c++;
+        } else if (*c == '"') bput(o, "\\\"");
+        else bputn(o, c, 1);
+    }
+    return o->ok;
+}
+
+/* `$"...{x}...{y:F2}..."`: println's pieces (pieces), or one text joined by `+` */
+static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
+    const char *a = g_t[i].a, *b = g_t[i].b;
+    bool verb = g_t[i].verb;
+    char out[1300];
+    SBuf o;
+    binit(&o, out, sizeof(out));
+    const char *lit = a;
+    int parts = 0;
+    for (const char *c = a; c < b; c++) {
+        if ((*c == '{' || *c == '}') && c + 1 < b && c[1] == *c) {
+            c++;
+            continue;
+        }
+        if (*c != '{') continue;
+        /* the hole's end, and its format after a `:` outside brackets */
+        const char *e = c + 1, *colon = NULL;
+        int d = 0;
+        for (; e < b; e++) {
+            if (litAt(e, b)) {
+                const char *se = litEnd(e, b);
+                if (!se) return false;
+                e = se - 1;
+                continue;
+            }
+            if (*e == '(' || *e == '[' || *e == '{') d++;
+            else if (*e == ')' || *e == ']') d--;
+            else if (*e == '}') {
+                if (d == 0) break;
+                d--;
+            } else if (*e == ':' && d == 0 && !colon) colon = e;
+            else if (*e == ',' && d == 0 && !colon) return false; /* an alignment */
+        }
+        if (e >= b) return false;
+        if (c > lit) {
+            bput(&o, parts++ ? (pieces ? ", " : " + ") : "");
+            bput(&o, "\"");
+            litPut(&o, lit, c, verb, true);
+            bput(&o, "\"");
+        }
+        XV x;
+        if (!xText(cx, c + 1, colon ? colon : e, &x) || x.opt || x.pipe || x.clo) return false;
+        if (colon) {
+            XV y;
+            if (!fmtSpec(&x, colon + 1, (size_t)(e - colon - 1), &y)) return false;
+            x = y;
+            cx->forms |= F_FMT;
+        }
+        if (strcmp(x.t, "Text") && strcmp(x.t, "Int") && strcmp(x.t, "Real") && strcmp(x.t, "Bool")) return false;
+        if (!pieces) {
+            if (!asText(&x)) return false;
+            paren(&x, P_MUL);
+        } else if (x.pr == P_TERN) paren(&x, P_ATOM);
+        bputf(&o, "%s%s", parts++ ? (pieces ? ", " : " + ") : "", x.s);
+        lit = e + 1;
+        c = e;
+    }
+    if (b > lit || !parts) {
+        bput(&o, parts++ ? (pieces ? ", " : " + ") : "");
+        bput(&o, "\"");
+        litPut(&o, lit, b, verb, true);
+        bput(&o, "\"");
+    }
+    if (!o.ok) return false;
+    xset(v, "Text", pieces || parts == 1 ? P_ATOM : P_ADD, "%s", out);
+    if (pieces) v->sym = true;
+    return true;
+}
+
+/* a plain literal: `"a"`, `@"a"`, `'c'` */
+static bool litValue(int i, XV *v) {
+    char out[1300];
+    SBuf o;
+    binit(&o, out, sizeof(out));
+    bput(&o, "\"");
+    if (g_t[i].chr && g_t[i].b - g_t[i].a == 1 && *g_t[i].a == '"') bput(&o, "\\\"");
+    else litPut(&o, g_t[i].a, g_t[i].b, g_t[i].verb, false);
+    bput(&o, "\"");
+    return o.ok && xset(v, "Text", P_ATOM, "%s", out);
+}
+
+/* `"{0}: {1:F2}"` with its arguments, as println's pieces */
+static bool composite(SCx *cx, int i, XArg *a, int na, char *o, size_t n) {
+    (void)cx;
+    const char *s = g_t[i].a, *b = g_t[i].b;
+    SBuf ob;
+    binit(&ob, o, n);
+    const char *lit = s;
+    int parts = 0;
+    for (const char *c = s; c < b; c++) {
+        if ((*c == '{' || *c == '}') && c + 1 < b && c[1] == *c) {
+            c++;
+            continue;
+        }
+        if (*c != '{') continue;
+        const char *e = c + 1;
+        int k = 0;
+        while (e < b && isdigit((unsigned char)*e)) k = k * 10 + (*e++ - '0');
+        const char *fs = NULL, *fe = NULL;
+        if (e < b && *e == ':') {
+            fs = e + 1;
+            while (e < b && *e != '}') e++;
+            fe = e;
+        }
+        if (e >= b || *e != '}' || e == c + 1 || k >= na) return false;
+        if (c > lit) {
+            bputf(&ob, "%s\"", parts++ ? ", " : "");
+            litPut(&ob, lit, c, g_t[i].verb, true);
+            bput(&ob, "\"");
+        }
+        XV x = a[k].v;
+        if (x.opt || x.pipe || x.clo || a[k].out) return false;
+        if (fs) {
+            XV y;
+            if (!fmtSpec(&x, fs, (size_t)(fe - fs), &y)) return false;
+            x = y;
+        }
+        if (x.pr == P_TERN) paren(&x, P_ATOM);
+        bputf(&ob, "%s%s", parts++ ? ", " : "", x.s);
+        lit = e + 1;
+        c = e;
+    }
+    if (b > lit || !parts) {
+        bputf(&ob, "%s\"", parts++ ? ", " : "");
+        litPut(&ob, lit, b, g_t[i].verb, true);
+        bput(&ob, "\"");
+    }
+    return ob.ok;
+}
+
+static bool xPost(SCx *cx, XV *v);
+static bool xUn(SCx *cx, XV *v);
+
+static bool xAtom(SCx *cx, XV *v) {
+    if (atEnd()) return false;
+    int i = g_p;
+    STok *t = &g_t[i];
+    if (t->k == K_NUM) {
+        g_p++;
+        char s[64];
+        int n = 0;
+        for (const char *c = t->a; c < t->b && n < 60; c++)
+            if (*c != '_') s[n++] = *c;
+        s[n] = '\0';
+        if (t->real && !strpbrk(s, ".eE") && n < 60) snprintf(s + n, sizeof(s) - (size_t)n, ".0");
+        if (s[0] == '.') {
+            char tmp[64];
+            snprintf(tmp, sizeof(tmp), "0%s", s);
+            snprintf(s, sizeof(s), "%s", tmp);
+        }
+        return xset(v, t->real ? "Real" : "Int", P_ATOM, "%s", s);
+    }
+    if (t->k == K_STR) {
+        g_p++;
+        if (t->interp) return xInterp(cx, i, v, false);
+        return litValue(i, v);
+    }
+    if (tIs(i, "(")) {
+        int c = closeOf(i);
+        if (c < 0 || c > g_lim) return false;
+        /* a cast: `(double)x`, `(int)x` */
+        char ct[64];
+        if (c == i + 2 && g_t[i + 1].k == K_ID && c + 1 < g_lim && swType(cx, g_t[i + 1].a, g_t[i + 1].b, ct, sizeof(ct)) &&
+            isNum(ct) && (g_t[c + 1].k != K_OP || tIs(c + 1, "(") || tIs(c + 1, "-"))) {
+            g_p = c + 1;
+            XV x;
+            if (!xUn(cx, &x) || !isNum(x.t) || x.opt || x.pipe) return false;
+            cx->forms |= F_CONV;
+            if (!strcmp(ct, "Real")) {
+                asReal(&x);
+                *v = x;
+                return true;
+            }
+            if (!strcmp(x.t, "Int")) {
+                *v = x;
+                return true;
+            }
+            return xset(v, "Int", P_ATOM, "trunc(%s)", x.s);
+        }
+        if (findTop(i + 1, c, ",") > 0) {
+            xset(v, "", P_ATOM, "tuple");
+            v->tup = true;
+            v->tupFrom = i + 1;
+            v->tupTo = c;
+            g_p = c + 1;
+            return true;
+        }
+        XV in;
+        if (!xSub(cx, i + 1, c, &in)) return false;
+        g_p = c + 1;
+        *v = in;
+        if (v->rng || v->opt || v->pipe || v->srt) return true;
+        paren(v, P_ATOM);
+        return true;
+    }
+    if (tIs(i, "new")) return xNew(cx, i, v);
+    if (t->k != K_ID) return false;
+    char nm[64];
+    tokText(i, nm, sizeof(nm));
+    if (!strcmp(nm, "true") || !strcmp(nm, "false")) {
+        g_p++;
+        return xset(v, "Bool", P_ATOM, "%s", nm);
+    }
+    if (!strcmp(nm, "null")) {
+        g_p++;
+        xset(v, "", P_ATOM, "nil");
+        v->nil = true;
+        return true;
+    }
+    if (i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == K_ID && isStaticClass(nm) && !findVs(cx, nm))
+        return xStatic(cx, i, v);
+    if (isKeyword(i) && !tIs(i, "this")) return false;
+    g_p++;
+    if (at("(")) {
+        XArg *a = (XArg *)calloc(8, sizeof(XArg));
+        if (!a) return false;
+        int na = xArgs(cx, g_p, a, 8);
+        bool ok = na >= 0 && xCall(cx, nm, a, na, v);
+        free(a);
+        return ok;
+    }
+    SVar *var = findVs(cx, nm);
+    if (var) {
+        if (var->kvKey[0]) {
+            /* a map's pair: `kv.Key`, `kv.Value` */
+            if (!at(".") || g_p + 1 >= g_lim) return false;
+            if (tIs(g_p + 1, "Key")) {
+                g_p += 2;
+                return xset(v, "Text", P_ATOM, "%s", var->kvKey);
+            }
+            if (tIs(g_p + 1, "Value")) {
+                g_p += 2;
+                xset(v, var->ty, P_ATOM, "%s", var->kvVal);
+                return true;
+            }
+            return false;
+        }
+        if (var->alias[0]) {
+            xset(v, var->ty, strchr(var->alias, ' ') ? P_ADD : P_ATOM, "%s", var->alias);
+            paren(v, P_ATOM);
+            return true;
+        }
+        xset(v, var->ty, P_ATOM, "%s", nm);
+        if (var->has[0]) {
+            v->opt = true;
+            snprintf(v->has, sizeof(v->has), "%s", var->has);
+        }
+        return true;
+    }
+    return false;
+}
+
+/* postfix: `.M`, `.M(args)`, `[i]`, `!`, `?.` */
+static bool xPost(SCx *cx, XV *v) {
+    if (!xAtom(cx, v)) return false;
+    for (;;) {
+        if (at("!") && !(g_p + 1 < g_lim && tIs(g_p + 1, "="))) {
+            /* `x!`, the null-forgiving one */
+            g_p++;
+            unwrap(v);
+            continue;
+        }
+        if ((at(".") || at("?.")) && g_p + 1 < g_lim && g_t[g_p + 1].k == K_ID) {
+            if (at("?.")) unwrap(v);
+            char m[48];
+            tokText(g_p + 1, m, sizeof(m));
+            g_p += 2;
+            XArg *a = (XArg *)calloc(8, sizeof(XArg));
+            if (!a) return false;
+            int na = 0;
+            bool call = false;
+            if (at("(")) {
+                call = true;
+                na = xArgs(cx, g_p, a, 8);
+            }
+            XV r = *v;
+            bool ok = na >= 0 && xMember(cx, &r, m, a, na, call, v);
+            free(a);
+            if (!ok) return false;
+            continue;
+        }
+        if (at("[")) {
+            int c = closeOf(g_p);
+            if (c < 0 || c > g_lim) return false;
+            XV k;
+            if (!xSub(cx, g_p + 1, c, &k)) return false;
+            g_p = c + 1;
+            if (v->pipe && !settle(cx, v, cx->declName)) return false;
+            v->srt = false;
+            if (isMap(v->t)) {
+                char vt[64];
+                valOf(v->t, vt, sizeof(vt));
+                if (strcmp(k.t, "Text")) return false;
+                char m[300];
+                snprintf(m, sizeof(m), "%s", v->s);
+                xset(v, vt, P_ATOM, "%s[%s]", m, k.s);
+                continue;
+            }
+            if (isList(v->t) || !strcmp(v->t, "Text")) {
+                char et[64];
+                if (isList(v->t)) elemOf(v->t, et, sizeof(et));
+                else snprintf(et, sizeof(et), "Text");
+                if (strcmp(k.t, "Int")) return false;
+                paren(v, P_ATOM);
+                char m[1300], lt[64];
+                snprintf(m, sizeof(m), "%s", v->s);
+                snprintf(lt, sizeof(lt), "%s", v->t);
+                xset(v, k.rng ? lt : et, P_ATOM, "%s[%s]", m, k.s);
+                continue;
+            }
+            return false;
+        }
+        break;
+    }
+    return true;
+}
+
+static bool xUn(SCx *cx, XV *v) {
+    if (at("!")) {
+        g_p++;
+        if (!xUn(cx, v) || strcmp(v->t, "Bool")) return false;
+        paren(v, P_UN);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "!%s", v->s);
+        return xset(v, "Bool", P_UN, "%s", tmp);
+    }
+    if (at("-")) {
+        g_p++;
+        if (!xUn(cx, v) || !isNum(v->t)) return false;
+        paren(v, P_UN);
+        char tmp[1300], t[16];
+        snprintf(tmp, sizeof(tmp), "-%s", v->s);
+        snprintf(t, sizeof(t), "%s", v->t);
+        return xset(v, t, P_UN, "%s", tmp);
+    }
+    return xPost(cx, v);
+}
+
+static bool xMul(SCx *cx, XV *v) {
+    if (!xUn(cx, v)) return false;
+    while (at("*") || at("/") || at("%")) {
+        char op = *g_t[g_p].a;
+        g_p++;
+        XV r;
+        if (!xUn(cx, &r) || !isNum(v->t) || !isNum(r.t) || v->opt || r.opt) return false;
+        const char *o = op == '*' ? "*" : op == '%' ? "%" : "/";
+        char t[16];
+        if (!strcmp(v->t, "Real") || !strcmp(r.t, "Real")) {
+            if (op == '%') return false;
+            asReal(v);
+            asReal(&r);
+            snprintf(t, sizeof(t), "Real");
+        } else {
+            snprintf(t, sizeof(t), "Int");
+            /* C# divides Ints whole; Aether's `/` gives a Real */
+            if (op == '/') o = "div";
+        }
+        paren(v, P_MUL);
+        paren(&r, P_MUL + 1);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, o, r.s);
+        if (!xset(v, t, P_MUL, "%s", tmp)) return false;
+    }
+    return true;
+}
+
+static bool xAdd(SCx *cx, XV *v) {
+    if (!xMul(cx, v)) return false;
+    while (at("+") || at("-")) {
+        char op = *g_t[g_p].a;
+        g_p++;
+        XV r;
+        if (!xMul(cx, &r) || v->opt || r.opt || v->pipe || r.pipe) return false;
+        char t[64];
+        if (op == '+' && (!strcmp(v->t, "Text") || !strcmp(r.t, "Text"))) {
+            /* C# makes the other side a text */
+            if (!asText(v) || !asText(&r)) return false;
+        }
+        if (!strcmp(v->t, "Text") && !strcmp(r.t, "Text") && op == '+') snprintf(t, sizeof(t), "Text");
+        else if (isList(v->t) && !strcmp(v->t, r.t) && op == '+') snprintf(t, sizeof(t), "%s", v->t);
+        else if (isNum(v->t) && isNum(r.t)) {
+            if (!strcmp(v->t, "Real") || !strcmp(r.t, "Real")) {
+                asReal(v);
+                asReal(&r);
+            }
+            snprintf(t, sizeof(t), "%s", v->t);
+        } else return false;
+        paren(v, P_ADD);
+        paren(&r, P_ADD + 1);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "%s %c %s", v->s, op, r.s);
+        if (!xset(v, t, P_ADD, "%s", tmp)) return false;
+    }
+    return true;
+}
+
+static bool xRange(SCx *cx, XV *v) {
+    if (!xAdd(cx, v)) return false;
+    if (at("..")) {
+        /* Aether's own `a..b`, in a line already mended */
+        g_p++;
+        XV r;
+        if (!xAdd(cx, &r) || strcmp(v->t, "Int") || strcmp(r.t, "Int")) return false;
+        char lo[160], hi[160];
+        snprintf(lo, sizeof(lo), "%s", v->s);
+        snprintf(hi, sizeof(hi), "%s", r.s);
+        xset(v, "Int", P_ATOM, "%s..%s", lo, hi);
+        v->rng = true;
+        snprintf(v->lo, sizeof(v->lo), "%s", lo);
+        snprintf(v->hi, sizeof(v->hi), "%s", hi);
+        v->hiIn[0] = '\0';
+    }
+    return true;
+}
+
+static bool xCoal(SCx *cx, XV *v) {
+    if (!xRange(cx, v)) return false;
+    if (at("??")) {
+        g_p++;
+        XV d;
+        if (!xCoal(cx, &d) || !v->opt || d.opt || d.pipe) return false;
+        char tmp[1300], t[64];
+        snprintf(t, sizeof(t), "%s", v->t);
+        snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->has, v->s, d.s);
+        return xset(v, t, P_TERN, "%s", tmp);
+    }
+    return true;
+}
+
+static bool xCmp(SCx *cx, XV *v) {
+    if (!xCoal(cx, v)) return false;
+    static const char *const ops[] = { "==", "!=", "<=", ">=", "<", ">", NULL };
+    for (int i = 0; ops[i]; i++) {
+        if (!at(ops[i])) continue;
+        g_p++;
+        XV r;
+        if (!xCoal(cx, &r)) return false;
+        bool eq = !strcmp(ops[i], "=="), ne = !strcmp(ops[i], "!=");
+        /* `x == nil` */
+        if ((eq || ne) && (r.nil || v->nil)) {
+            XV *o = r.nil ? v : &r;
+            if (!o->opt) return false;
+            char h[300];
+            snprintf(h, sizeof(h), "%s", o->has);
+            bool simple = wordOnly(h) || (strchr(h, '(') && h[strlen(h) - 1] == ')' && !strchr(h, ' '));
+            if (eq) return xset(v, "Bool", P_UN, simple ? "!%s" : "!(%s)", h);
+            return xset(v, "Bool", wordOnly(h) ? P_ATOM : P_CMP, "%s", h);
+        }
+        if (v->opt || r.opt || v->pipe || r.pipe) return false;
+        if (isNum(v->t) && isNum(r.t) && strcmp(v->t, r.t)) {
+            asReal(v);
+            asReal(&r);
+        } else if (strcmp(v->t, r.t)) return false;
+        paren(v, P_CMP + 1);
+        paren(&r, P_CMP + 1);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, ops[i], r.s);
+        return xset(v, "Bool", P_CMP, "%s", tmp);
+    }
+    return true;
+}
+
+static bool xAnd(SCx *cx, XV *v) {
+    if (!xCmp(cx, v)) return false;
+    while (at("&&")) {
+        g_p++;
+        XV r;
+        if (!xCmp(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
+        paren(v, P_AND);
+        paren(&r, P_AND + 1);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "%s && %s", v->s, r.s);
+        if (!xset(v, "Bool", P_AND, "%s", tmp)) return false;
+    }
+    return true;
+}
+
+static bool xOr(SCx *cx, XV *v) {
+    if (!xAnd(cx, v)) return false;
+    while (at("||")) {
+        g_p++;
+        XV r;
+        if (!xAnd(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
+        paren(v, P_OR);
+        paren(&r, P_OR + 1);
+        char tmp[1300];
+        snprintf(tmp, sizeof(tmp), "%s || %s", v->s, r.s);
+        if (!xset(v, "Bool", P_OR, "%s", tmp)) return false;
+    }
+    return true;
+}
+
+/* `c ? a : b` */
+static bool xTern(SCx *cx, XV *v) {
+    if (!xOr(cx, v)) return false;
+    if (at("?")) {
+        g_p++;
+        int colon = findTop(g_p, g_lim, ":");
+        if (colon < 0 || strcmp(v->t, "Bool")) return false;
+        XV a, b;
+        if (!xSub(cx, g_p, colon, &a)) return false;
+        g_p = colon + 1;
+        if (!xTern(cx, &b) || a.opt || b.opt) return false;
+        if (isNum(a.t) && isNum(b.t) && strcmp(a.t, b.t)) {
+            asReal(&a);
+            asReal(&b);
+        }
+        if (strcmp(a.t, b.t) && !(a.s[0] == '[' && !a.t[0]) && !(b.s[0] == '[' && !b.t[0])) return false;
+        char tmp[1300], t[64];
+        snprintf(t, sizeof(t), "%s", a.t[0] ? a.t : b.t);
+        snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->s, a.s, b.s);
+        return xset(v, t, P_TERN, "%s", tmp);
+    }
+    return true;
+}
+
+static bool xE(SCx *cx, XV *v) { return xTern(cx, v); }
+/* ---- statements ---- */
+
+static bool xStmt(SCx *cx, int from, int to, SBuf *o);
+
+/* the end of the C# statement at k (past its `;`, its block, or its `if`'s `else`), or -1 */
+static int csStmtEnd(int k, int to) {
+    if (k >= to) return -1;
+    if (tIs(k, "{")) {
+        int c = closeOf(k);
+        return c < 0 || c >= to ? -1 : c + 1;
+    }
+    if (tIs(k, "if") || tIs(k, "foreach") || tIs(k, "for") || tIs(k, "while") || tIs(k, "switch")) {
+        if (!tIs(k + 1, "(")) return -1;
+        int cp = closeOf(k + 1);
+        if (cp < 0 || cp >= to) return -1;
+        if (tIs(k, "switch")) {
+            if (!tIs(cp + 1, "{")) return -1;
+            int c = closeOf(cp + 1);
+            return c < 0 || c >= to ? -1 : c + 1;
+        }
+        int e = csStmtEnd(cp + 1, to);
+        if (e < 0) return -1;
+        if (tIs(k, "if") && e < to && tIs(e, "else")) return csStmtEnd(e + 1, to);
+        return e;
+    }
+    int d = 0;
+    for (int q = k; q < to; q++) {
+        if (isOpen(q)) d++;
+        else if (isClose(q)) d--;
+        if (d < 0) return -1;
+        if (d == 0 && tIs(q, ";")) return q + 1;
+    }
+    return to;
+}
+
+/* statements from `from` to `to` */
+static bool xStmts(SCx *cx, int from, int to, SBuf *o) {
+    int i = from, n = 0;
+    while (i < to) {
+        if (tIs(i, ";")) {
+            i++;
+            continue;
+        }
+        int e = csStmtEnd(i, to);
+        if (e <= i) return false;
+        if (n++) bput(o, " ");
+        if (!xStmt(cx, i, e, o)) return false;
+        i = e;
+    }
+    return o->ok;
+}
+
+/* `{ ... }` at open: its statements, in braces */
+static bool xBlock(SCx *cx, int open, const char *binds, SBuf *o) {
+    int close = closeOf(open);
+    if (close < 0) return false;
+    char in[1500];
+    SBuf b;
+    binit(&b, in, sizeof(in));
+    if (!xStmts(cx, open + 1, close, &b)) return false;
+    if (in[0] || (binds && *binds)) bputf(o, "{ %s%s%s }", binds ? binds : "", binds && *binds && in[0] ? " " : "", in);
+    else bput(o, "{ }");
+    return o->ok;
+}
+
+/* a body from k to e: a block, or one statement in braces */
+static bool xBody(SCx *cx, int k, int e, const char *binds, SBuf *o) {
+    if (tIs(k, "{") && closeOf(k) == e - 1) return xBlock(cx, k, binds, o);
+    char in[1500];
+    SBuf b;
+    binit(&b, in, sizeof(in));
+    if (!xStmts(cx, k, e, &b)) return false;
+    bputf(o, "{ %s%s%s }", binds ? binds : "", binds && *binds ? " " : "", in);
+    return o->ok;
+}
+
+/* A part of a condition added statements before the line (a `TryParse`), but C# reaches that part only
+ * when the parts before it let it: those statements run in an `if` on what the parts before give. */
+static bool orderPre(SCx *cx, size_t pl, SBuf *c, bool orJoin) {
+    char added[1000];
+    snprintf(added, sizeof(added), "%s", cx->pre + pl);
+    char hoist[1000] = "", inner[1000] = "";
+    SBuf hb, ib;
+    binit(&hb, hoist, sizeof(hoist));
+    binit(&ib, inner, sizeof(inner));
+    /* each statement: a `let (A, B) = e;`, a `let A: T = e;`, or another kept as it is */
+    const char *p = added;
+    while (*p) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        const char *e = p;
+        int d = 0;
+        bool str = false;
+        for (; *e; e++) {
+            if (*e == '"' && (e == p || e[-1] != '\\')) str = !str;
+            if (str) continue;
+            if (*e == '{') d++;
+            else if (*e == '}') {
+                if (--d == 0 && (e[1] == ' ' || !e[1]) && strncmp(p, "let ", 4)) {
+                    e++;
+                    break;
+                }
+            } else if (*e == ';' && d == 0) {
+                e++;
+                break;
+            }
+        }
+        char st[700];
+        snprintf(st, sizeof(st), "%.*s", (int)(e - p), p);
+        p = e;
+        if (!strncmp(st, "let (", 5)) {
+            char A[48], B[48], ty[64], zero[64], rest[600];
+            const char *cm = strchr(st + 5, ',');
+            const char *cp = cm ? strchr(cm, ')') : NULL;
+            if (!cm || !cp || strncmp(cp, ") = ", 4)) return false;
+            snprintf(A, sizeof(A), "%.*s", (int)(cm - (st + 5)), st + 5);
+            const char *bs = cm + 1;
+            while (*bs == ' ') bs++;
+            snprintf(B, sizeof(B), "%.*s", (int)(cp - bs), bs);
+            snprintf(rest, sizeof(rest), "%s", cp + 4);
+            size_t rl = strlen(rest);
+            if (rl && rest[rl - 1] == ';') rest[--rl] = '\0';
+            if (!strncmp(rest, "try_parse_int(", 14)) snprintf(ty, sizeof(ty), "Int");
+            else if (!strncmp(rest, "try_parse_real(", 15)) snprintf(ty, sizeof(ty), "Real");
+            else {
+                const char *lp = strchr(rest, '(');
+                char fnm[48];
+                if (!lp || lp - rest >= (long)sizeof(fnm)) return false;
+                snprintf(fnm, sizeof(fnm), "%.*s", (int)(lp - rest), rest);
+                SFn *F = findFn(cx, fnm);
+                if (!F || !F->opt) return false;
+                snprintf(ty, sizeof(ty), "%s", F->ret);
+            }
+            char a2[48], b2[48], t[64];
+            snprintf(t, sizeof(t), "%sTry", A);
+            freshName(cx, t, a2, sizeof(a2));
+            snprintf(t, sizeof(t), "%sTryOk", A);
+            freshName(cx, t, b2, sizeof(b2));
+            zeroOf(ty, zero, sizeof(zero));
+            bputf(&hb, "let %s: %s = %s; let %s: Bool = false; ", A, ty, zero, B);
+            bputf(&ib, "let (%s, %s) = %s; %s = %s; %s = %s; ", a2, b2, rest, A, a2, B, b2);
+        } else if (!strncmp(st, "let ", 4) && strchr(st, ':') && strstr(st, " = ")) {
+            const char *col = strchr(st, ':'), *eq = strstr(st, " = ");
+            if (eq < col) return false;
+            char nm[48], ty[64], zero[64];
+            snprintf(nm, sizeof(nm), "%.*s", (int)(col - (st + 4)), st + 4);
+            const char *ta = col + 1;
+            while (*ta == ' ') ta++;
+            snprintf(ty, sizeof(ty), "%.*s", (int)(eq - ta), ta);
+            zeroOf(ty, zero, sizeof(zero));
+            bputf(&hb, "let %s: %s = %s; ", nm, ty, zero);
+            bputf(&ib, "%s = %s ", nm, eq + 3);
+        } else if (!strncmp(st, "type ", 5)) bputf(&hb, "%s ", st);
+        else bputf(&ib, "%s ", st);
+    }
+    if (!hb.ok || !ib.ok) return false;
+    char ok[48];
+    freshName(cx, "earlier", ok, sizeof(ok));
+    size_t il = strlen(inner);
+    while (il && inner[il - 1] == ' ') inner[--il] = '\0';
+    cx->pre[pl] = '\0';
+    if (!preAdd(cx, "let %s: Bool = %s; %sif %s%s { %s }", ok, c->s, hoist, orJoin ? "!" : "", ok, inner)) return false;
+    addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
+    c->u = 0;
+    c->s[0] = '\0';
+    bput(c, ok);
+    return c->ok;
+}
+
+/* a condition from..to (inside its parentheses): its parts joined by `||` or `&&` */
+static bool xCond(SCx *cx, int from, int to, char *cond, size_t cn) {
+    SBuf c;
+    binit(&c, cond, cn);
+    const char *join = findTop(from, to, "||") >= 0 ? "||" : findTop(from, to, "&&") >= 0 ? "&&" : NULL;
+    if (!join) {
+        XV x;
+        if (!xSub(cx, from, to, &x) || strcmp(x.t, "Bool") || x.opt || x.pipe) return false;
+        bput(&c, x.s);
+        return c.ok;
+    }
+    int i = from, n = 0;
+    while (i < to) {
+        int e = findTop(i, to, join);
+        if (e < 0) e = to;
+        size_t pl = strlen(cx->pre);
+        XV x;
+        if (!xSub(cx, i, e, &x) || strcmp(x.t, "Bool") || x.opt || x.pipe) return false;
+        if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, join[0] == '|')) return false;
+        if (n++) bputf(&c, " %s ", join);
+        paren(&x, join[0] == '|' ? P_OR + 1 : P_AND + 1);
+        bput(&c, x.s);
+        i = e + 1;
+    }
+    return c.ok;
+}
+
+/* `if (c) stmt` or `if (c) { ... } else ...` */
+static bool xIf(SCx *cx, int from, int to, SBuf *o) {
+    if (!tIs(from + 1, "(")) return false;
+    int cp = closeOf(from + 1);
+    if (cp < 0 || cp + 1 >= to) return false;
+    char cond[900];
+    int sl = g_lim;
+    g_lim = cp;
+    bool ok = xCond(cx, from + 2, cp, cond, sizeof(cond));
+    g_lim = sl;
+    if (!ok) return false;
+    bputf(o, "if %s ", cond);
+    int k = cp + 1;
+    /* the body: a block, or one statement (an inner `if` keeps its own `else`) */
+    int bodyEnd = csStmtEnd(k, to);
+    if (bodyEnd < 0) return false;
+    if (!xBody(cx, k, bodyEnd, NULL, o)) return false;
+    k = bodyEnd;
+    if (k < to && tIs(k, "else")) {
+        bput(o, " else ");
+        if (tIs(k + 1, "if")) return xIf(cx, k + 1, to, o);
+        if (!xBody(cx, k + 1, to, NULL, o)) return false;
+        k = to;
+    }
+    cx->forms |= F_BLOCK;
+    return k == to && o->ok;
+}
+
+/* `Console.WriteLine(a)`, `Console.Write($"...{x:F2}")`, `Console.WriteLine("{0}: {1}", a, b)` */
+static bool xPrint(SCx *cx, int from, int to, SBuf *o) {
+    bool nl = tIs(from + 2, "WriteLine");
+    int open = from + 3;
+    if (!tIs(open, "(") || closeOf(open) != to - 1) return false;
+    int close = to - 1;
+    char args[1300];
+    SBuf b;
+    binit(&b, args, sizeof(args));
+    if (open + 1 == close) bput(&b, "\"\"");
+    else if (findTop(open + 1, close, ",") > 0) {
+        /* a composite format */
+        if (g_t[open + 1].k != K_STR || g_t[open + 1].interp || !tIs(open + 2, ",")) return false;
+        XArg *a = (XArg *)calloc(8, sizeof(XArg));
+        if (!a) return false;
+        int na = 0, i = open + 3;
+        bool good = true;
+        while (good && i < close) {
+            int e = findTop(i, close, ",");
+            if (e < 0) e = close;
+            if (na >= 8 || !xSub(cx, i, e, &a[na].v)) good = false;
+            else if (a[na].v.pipe && !settle(cx, &a[na].v, "items")) good = false;
+            na++;
+            i = e + 1;
+        }
+        good = good && composite(cx, open + 1, a, na, args, sizeof(args));
+        free(a);
+        if (!good) return false;
+        cx->forms |= F_FMT;
+    } else if (open + 2 == close && g_t[open + 1].k == K_STR && g_t[open + 1].interp) {
+        XV x;
+        if (!xInterp(cx, open + 1, &x, true)) return false;
+        bput(&b, x.s);
+    } else {
+        /* `"a: " + n + ...`: println's pieces, when the first is a text */
+        int plus = findTop(open + 1, close, "+");
+        bool done = false;
+        if (plus > 0) {
+            XV f;
+            size_t pl = strlen(cx->pre);
+            int nv0 = cx->nv;
+            if (xSub(cx, open + 1, plus, &f) && !strcmp(f.t, "Text") && !f.pipe && !f.opt) {
+                SBuf pb;
+                char pieces[1300];
+                binit(&pb, pieces, sizeof(pieces));
+                int i = open + 1, n = 0;
+                bool good = true;
+                while (good && i < close) {
+                    int e = findTop(i, close, "+");
+                    if (e < 0) e = close;
+                    XV x;
+                    if (!xSub(cx, i, e, &x) || x.opt || x.clo || (x.pipe && !settle(cx, &x, "items"))) good = false;
+                    else {
+                        if (x.pr == P_TERN) paren(&x, P_ATOM);
+                        bputf(&pb, "%s%s", n++ ? ", " : "", x.s);
+                    }
+                    i = e + 1;
+                }
+                if (good && pb.ok) {
+                    bput(&b, pieces);
+                    done = true;
+                }
+            }
+            if (!done) {
+                cx->pre[pl] = '\0';
+                cx->nv = nv0;
+            }
+        }
+        if (!done) {
+            XV x;
+            if (!xSub(cx, open + 1, close, &x) || x.opt || x.clo || x.tup || x.rng) return false;
+            if (x.pipe && !settle(cx, &x, "items")) return false;
+            if (x.pr == P_TERN) paren(&x, P_ATOM);
+            bput(&b, x.s);
+        }
+    }
+    if (!b.ok) return false;
+    bputf(o, "fx { %s(%s); }", nl ? "println" : "print", args);
+    cx->forms |= F_PRINT;
+    return o->ok;
+}
+
+/* one declared name: `name` at nm, its value from eq + 1 to to (eq < 0: none); ty may be empty (`var`) */
+static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool optional, SBuf *o) {
+    char nm[48], ty[64];
+    tokText(nmTok, nm, sizeof(nm));
+    snprintf(ty, sizeof(ty), "%s", declTy);
+    snprintf(cx->declName, sizeof(cx->declName), "%s", nm);
+    snprintf(cx->declTy, sizeof(cx->declTy), "%s", ty);
+    XV x;
+    bool have = false;
+    if (eq > 0 && tIs(eq + 1, "{") && closeOf(eq + 1) == to - 1 && isList(ty)) {
+        /* `string[] xs = { "a", "b" };` */
+        if (!initList(cx, eq + 1, ty, &x)) return false;
+        have = true;
+    } else if (eq > 0) {
+        if (!xSub(cx, eq + 1, to, &x)) return false;
+        have = true;
+        if (x.clo) return false;
+    }
+    cx->forms |= F_DECL;
+    if (have && !x.nil && !x.opt && !x.pipe && !x.t[0]) {
+        if (!ty[0]) return false;
+        if (!strcmp(x.s, "{}") && !isMap(ty)) return false;
+        if (!strcmp(x.s, "[]") && !isList(ty)) return false;
+    }
+    char xt[64];
+    if (have && x.pipe) snprintf(xt, sizeof(xt), "%s[]", x.t);
+    else snprintf(xt, sizeof(xt), "%s", have ? x.t : "");
+    if (xt[0] && !ty[0]) snprintf(ty, sizeof(ty), "%s", xt);
+    if (have && (x.opt || x.nil) && !optional) optional = true;
+    if (!ty[0] || !strcmp(ty, "Void")) return false;
+    if (xt[0] && strcmp(ty, xt)) {
+        if (!strcmp(ty, "Real") && !strcmp(x.t, "Int")) asReal(&x);
+        else return false;
+    }
+    if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? F_MAP : F_LIST;
+    char zero[64];
+    zeroOf(ty, zero, sizeof(zero));
+    if (optional) {
+        char hn[48], hb[64];
+        snprintf(hb, sizeof(hb), "has%c%s", toupper((unsigned char)nm[0]), nm + 1);
+        freshName(cx, hb, hn, sizeof(hn));
+        cx->forms |= F_OPT;
+        if (!have || x.nil) bputf(o, "let %s: %s = %s; let %s: Bool = false;", nm, ty, zero, hn);
+        else if (x.opt) bputf(o, "let %s: Bool = %s; let %s: %s = %s; if %s { %s = %s; }", hn, x.has, nm, ty, zero, hn, nm, x.s);
+        else bputf(o, "let %s: %s = %s; let %s: Bool = true;", nm, ty, x.s, hn);
+        SVar *v = addVs(cx, nm, ty, scopeEnd(cx, cx->line));
+        addVs(cx, hn, "Bool", scopeEnd(cx, cx->line));
+        if (v) snprintf(v->has, sizeof(v->has), "%s", hn);
+        return o->ok;
+    }
+    if (!have) bputf(o, "let %s: %s = %s;", nm, ty, zero);
+    else if (x.pipe) {
+        char st[1500];
+        if (!pipeInto(cx, &x, nm, true, st, sizeof(st))) return false;
+        bput(o, st);
+        cx->forms |= F_CLOSURE;
+    } else bputf(o, "let %s: %s = %s;", nm, ty, x.s);
+    addVs(cx, nm, ty, scopeEnd(cx, cx->line));
+    return o->ok;
+}
+
+/* `var x = e;`, `int a = 0, b = 0;`, `List<string> xs = new();`, `const int N = 3;` */
+static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
+    char ty[64];
+    bool nullable;
+    int nm = declAt(cx, from, to, ty, sizeof(ty), &nullable);
+    if (nm < 0) return false;
+    int i = nm, n = 0;
+    while (i < to) {
+        /* the next declarator: a comma before `name =`, `name ,` or `name` at the end */
+        int e = to, d = 0;
+        for (int q = i; q < to; q++) {
+            if (isOpen(q)) d++;
+            else if (isClose(q)) d--;
+            if (d == 0 && tIs(q, ",") && g_t[q + 1].k == K_ID && (q + 2 >= to || tIs(q + 2, "=") || tIs(q + 2, ","))) {
+                e = q;
+                break;
+            }
+        }
+        if (g_t[i].k != K_ID) return false;
+        int eq = tIs(i + 1, "=") ? i + 1 : -1;
+        if (eq < 0 && e != i + 1) return false;
+        if (n++) bput(o, " ");
+        if (!declOne(cx, i, eq, e, ty, nullable, o)) return false;
+        i = e + 1;
+    }
+    return n > 0 && o->ok;
+}
+
+/* `x = e`, `x += e`, `acc.Balance -= amount` */
+static bool xAssign(SCx *cx, int from, int to, int op, SBuf *o) {
+    char ops[4];
+    tokText(op, ops, sizeof(ops));
+    XV l, r;
+    if (!xSub(cx, from, op, &l)) return false;
+    snprintf(cx->declTy, sizeof(cx->declTy), "%s", l.t);
+    if (!xSub(cx, op + 1, to, &r)) return false;
+    char target[300];
+    snprintf(target, sizeof(target), "%s", l.s);
+    SVar *ov = NULL;
+    if (l.opt && wordOnly(l.s)) {
+        ov = findVs(cx, l.s);
+        if (ov && !ov->has[0]) ov = NULL;
+    }
+    if (r.nil) {
+        if (!ov || strcmp(ops, "=")) return false;
+        bputf(o, "%s = false;", ov->has);
+        return o->ok;
+    }
+    if (r.clo) return false;
+    if (r.pipe) {
+        if (strcmp(ops, "=")) {
+            if (!settle(cx, &r, "items")) return false;
+        } else {
+            char st[1500];
+            if (!pipeInto(cx, &r, target, false, st, sizeof(st))) return false;
+            bput(o, st);
+            return o->ok;
+        }
+    }
+    if (r.opt) return false;
+    if (!strcmp(ops, "+=") && !strcmp(l.t, "Text") && strcmp(r.t, "Text") && !asText(&r)) return false;
+    if (isNum(l.t) && isNum(r.t) && strcmp(l.t, r.t)) {
+        if (!strcmp(l.t, "Real")) asReal(&r);
+        else return false;
+    } else if (r.t[0] && strcmp(l.t, r.t)) return false;
+    if (!strcmp(ops, "/=") && !strcmp(l.t, "Int")) {
+        paren(&r, P_MUL + 1);
+        bputf(o, "%s = %s div %s;", target, target, r.s);
+    } else if (!strcmp(ops, "+=") && isList(l.t)) bputf(o, "%s = %s + %s;", target, target, r.s);
+    else bputf(o, "%s %s %s;", target, ops, r.s);
+    if (ov) bputf(o, " %s = true;", ov->has);
+    return o->ok;
+}
+
+/* `xs.Add(x)`, `xs.Sort()`, `m.Add(k, v)`, `F(a)`, `n++` */
+static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
+    /* `n++`, `n--`, `++n` */
+    if ((tIs(to - 1, "++") || tIs(to - 1, "--")) || (tIs(from, "++") || tIs(from, "--"))) {
+        bool post = tIs(to - 1, "++") || tIs(to - 1, "--");
+        int a = post ? from : from + 1, b = post ? to - 1 : to;
+        XV x;
+        if (!xSub(cx, a, b, &x) || !isNum(x.t) || x.opt) return false;
+        bputf(o, "%s %s 1;", x.s, tIs(post ? to - 1 : from, "++") ? "+=" : "-=");
+        cx->forms |= F_INC;
+        return o->ok;
+    }
+    if (tIs(to - 1, ")")) {
+        int open = -1;
+        for (int k = to - 1, d = 0; k >= from; k--) {
+            if (isClose(k)) d++;
+            else if (isOpen(k) && --d == 0) {
+                open = k;
+                break;
+            }
+        }
+        if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == K_ID) {
+            char m[32];
+            tokText(open - 1, m, sizeof(m));
+            static const char *const lm[] = { "Add", "AddRange", "Sort", "Clear", "Reverse", "Insert", NULL };
+            bool listM = false;
+            for (int q = 0; lm[q]; q++)
+                if (!strcmp(m, lm[q])) listM = true;
+            if (listM) {
+                XV r;
+                if (!xSub(cx, from, open - 2, &r)) return false;
+                bool empty = open + 1 == to - 1;
+                if (isMap(r.t)) {
+                    if (!strcmp(m, "Clear") && empty) bputf(o, "%s = {};", r.s);
+                    else if (!strcmp(m, "Add")) {
+                        int cm = findTop(open + 1, to - 1, ",");
+                        XV k, v;
+                        char vt[64];
+                        valOf(r.t, vt, sizeof(vt));
+                        if (cm < 0 || !xSub(cx, open + 1, cm, &k) || !xSub(cx, cm + 1, to - 1, &v) || strcmp(k.t, "Text"))
+                            return false;
+                        if (!strcmp(vt, "Real")) asReal(&v);
+                        if (v.pipe || v.opt || strcmp(v.t, vt)) return false;
+                        bputf(o, "%s[%s] = %s;", r.s, k.s, v.s);
+                    } else return false;
+                    cx->forms |= F_MAP;
+                    return o->ok;
+                }
+                if (!isList(r.t)) return false;
+                cx->forms |= F_LIST;
+                if (!strcmp(m, "Clear") && empty) bputf(o, "%s = [];", r.s);
+                else if (!strcmp(m, "Sort") && empty) bputf(o, "%s = sorted(%s);", r.s, r.s);
+                else if (!strcmp(m, "Reverse") && empty) bputf(o, "%s = reversed(%s);", r.s, r.s);
+                else if (!strcmp(m, "Add") || !strcmp(m, "AddRange")) {
+                    XV x;
+                    if (!xSub(cx, open + 1, to - 1, &x) || x.opt || x.clo) return false;
+                    if (x.pipe && !settle(cx, &x, "items")) return false;
+                    char et[64];
+                    elemOf(r.t, et, sizeof(et));
+                    bool many = m[3] == 'R';
+                    if (!many && !strcmp(et, "Real")) asReal(&x);
+                    if (many ? strcmp(x.t, r.t) : strcmp(x.t, et)) return false;
+                    bputf(o, many ? "%s = %s + %s;" : "%s = %s + [%s];", r.s, r.s, x.s);
+                } else if (!strcmp(m, "Insert")) {
+                    int cm = findTop(open + 1, to - 1, ",");
+                    XV x;
+                    if (cm != open + 2 || g_t[open + 1].k != K_NUM || !spanIs(g_t[open + 1].a, g_t[open + 1].b, "0") || !xSub(cx, cm + 1, to - 1, &x) || x.opt || x.pipe) return false;
+                    bputf(o, "%s = [%s] + %s;", r.s, x.s, r.s);
+                } else return false;
+                return o->ok;
+            }
+        }
+    }
+    XV v;
+    if (!xSub(cx, from, to, &v) || v.opt || v.pipe || v.clo) return false;
+    bputf(o, "%s;", v.s);
+    return o->ok;
+}
+
+/* an arm of a `switch`, from..to: its statements up to `break;`; an `if (c) { ...; break; }`
+ * with more after it is an `if` whose `else` holds the rest */
+static bool armBody(SCx *cx, int from, int to, SBuf *o) {
+    int i = from, n = 0;
+    if (tIs(i, "{") && closeOf(i) == to - 1) {
+        i++;
+        to--;
+    }
+    while (i < to) {
+        if (tIs(i, ";")) {
+            i++;
+            continue;
+        }
+        if (tIs(i, "break") && tIs(i + 1, ";")) break;
+        int e = csStmtEnd(i, to);
+        if (e <= i) return false;
+        if (tIs(i, "if") && tIs(i + 1, "(")) {
+            int cp = closeOf(i + 1);
+            int bc = cp > 0 && tIs(cp + 1, "{") ? closeOf(cp + 1) : -1;
+            if (bc == e - 1 && tIs(bc - 2, "break") && tIs(bc - 1, ";")) {
+                char cond[900];
+                int sl = g_lim;
+                g_lim = cp;
+                bool ok = xCond(cx, i + 2, cp, cond, sizeof(cond));
+                g_lim = sl;
+                if (!ok) return false;
+                char thn[1300], els[1300];
+                SBuf tb, eb;
+                binit(&tb, thn, sizeof(thn));
+                binit(&eb, els, sizeof(els));
+                if (!xStmts(cx, cp + 2, bc - 2, &tb) || !armBody(cx, e, to, &eb)) return false;
+                if (n++) bput(o, " ");
+                if (els[0]) bputf(o, "if %s { %s } else { %s }", cond, thn, els);
+                else bputf(o, "if %s { %s }", cond, thn);
+                return o->ok;
+            }
+        }
+        if (n++) bput(o, " ");
+        if (!xStmt(cx, i, e, o)) return false;
+        i = e;
+    }
+    return o->ok;
+}
+
+/* `switch (s) { case "a": ... break; case "b": case "c": ... break; default: ... break; }` as an if chain */
+static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
+    if (!tIs(from + 1, "(")) return false;
+    int cp = closeOf(from + 1);
+    if (cp < 0 || !tIs(cp + 1, "{")) return false;
+    int ob = cp + 1, cb = closeOf(ob);
+    if (cb < 0 || cb != to - 1) return false;
+    XV subj;
+    if (!xSub(cx, from + 2, cp, &subj) || subj.opt || subj.pipe) return false;
+    paren(&subj, P_CMP + 1);
+    int i = ob + 1, arms = 0;
+    bool dflt = false;
+    while (i < cb) {
+        char cond[900] = "";
+        SBuf c;
+        binit(&c, cond, sizeof(cond));
+        bool isDef = false;
+        int labels = 0;
+        while (i < cb && (tIs(i, "case") || tIs(i, "default"))) {
+            if (tIs(i, "default")) {
+                if (!tIs(i + 1, ":")) return false;
+                isDef = true;
+                i += 2;
+                continue;
+            }
+            int colon = findTop(i + 1, cb, ":");
+            if (colon < 0) return false;
+            const char *rel = NULL;
+            int k = i + 1;
+            if (tIs(k, ">") || tIs(k, ">=") || tIs(k, "<") || tIs(k, "<=")) {
+                /* `case >= 90:` */
+                rel = g_t[k].b - g_t[k].a == 2 ? (*g_t[k].a == '>' ? ">=" : "<=") : (*g_t[k].a == '>' ? ">" : "<");
+                k++;
+            }
+            XV pv;
+            if (!xSub(cx, k, colon, &pv)) return false;
+            if (isNum(pv.t) && isNum(subj.t) && strcmp(pv.t, subj.t)) {
+                if (strcmp(subj.t, "Real")) return false;
+                asReal(&pv);
+            }
+            if (strcmp(pv.t, subj.t)) return false;
+            bputf(&c, "%s%s %s %s", labels++ ? " || " : "", subj.s, rel ? rel : "==", pv.s);
+            i = colon + 1;
+        }
+        if (!labels && !isDef) return false;
+        int e = i;
+        for (int d = 0; e < cb; e++) {
+            if (d == 0 && (tIs(e, "case") || tIs(e, "default"))) break;
+            if (isOpen(e)) d++;
+            else if (isClose(e)) d--;
+        }
+        char body[1300];
+        SBuf bb;
+        binit(&bb, body, sizeof(body));
+        if (!armBody(cx, i, e, &bb)) return false;
+        if (isDef) {
+            if (dflt) return false;
+            if (arms) bputf(o, " else { %s }", body);
+            else bput(o, body);
+            dflt = true;
+        } else {
+            if (dflt) return false;
+            bputf(o, "%sif %s { %s }", arms ? " else " : "", cond, body);
+        }
+        arms++;
+        i = e;
+    }
+    cx->forms |= F_SWITCH;
+    return arms > 0 && o->ok;
+}
+
+/* `return e;` in the function the line is in */
+static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
+    if (from + 1 == to) {
+        bput(o, "ret;");
+        return o->ok;
+    }
+    XV x;
+    if (!xSub(cx, from + 1, to, &x)) return false;
+    SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
+    if (F && F->opt) {
+        /* a function that gives `T?` gives a pair */
+        char zero[64];
+        zeroOf(F->ret, zero, sizeof(zero));
+        cx->forms |= F_OPT | F_FUN;
+        if (x.nil) bputf(o, "ret (%s, false);", zero);
+        else if (x.opt) bputf(o, "ret (if %s { %s } else { %s }, %s);", x.has, x.s, zero, x.has);
+        else {
+            if (x.pipe && !settle(cx, &x, "items")) return false;
+            if (!strcmp(F->ret, "Real")) asReal(&x);
+            bputf(o, "ret (%s, true);", x.s);
+        }
+        return o->ok;
+    }
+    if (x.opt || x.nil || x.clo) return false;
+    if (x.pipe && !settle(cx, &x, "items")) return false;
+    if (F && !strcmp(F->ret, "Real")) asReal(&x);
+    bputf(o, "ret %s;", x.s);
+    cx->forms |= F_FUN;
+    return o->ok;
+}
+
+/* `foreach (var x in xs)` at from, its `)` at cp: `loop x in xs {` and the names the body starts with */
+static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *binds, size_t bn) {
+    binds[0] = '\0';
+    int in = findTop(from + 2, cp, "in");
+    if (in < 0) return false;
+    char p1[48] = "", p2[48] = "";
+    bool pair = false;
+    if (in == from + 4 && g_t[from + 3].k == K_ID) tokText(from + 3, p1, sizeof(p1));
+    else if (tIs(from + 2, "var") && tIs(from + 3, "(") && in == from + 8 && tIs(from + 5, ",") && tIs(from + 7, ")")) {
+        tokText(from + 4, p1, sizeof(p1));
+        tokText(from + 6, p2, sizeof(p2));
+        pair = true;
+    } else if (typeEnd(from + 2, in) == in - 1 && g_t[in - 1].k == K_ID) tokText(in - 1, p1, sizeof(p1));
+    else return false;
+    int sl = g_lim;
+    g_lim = cp;
+    XV s;
+    bool ok = xSub(cx, in + 1, cp, &s);
+    g_lim = sl;
+    if (!ok || s.opt) return false;
+    char lh[64];
+    snprintf(lh, sizeof(lh), "%ss", p1);
+    if (s.pipe && !settle(cx, &s, lh)) return false;
+    cx->forms |= F_BLOCK;
+    if (s.rng) {
+        if (pair) return false;
+        bputf(o, "loop %s in %s {", p1, s.s);
+        addVs(cx, p1, "Int", scope);
+        return o->ok;
+    }
+    if (isMap(s.t)) {
+        char vt[64];
+        valOf(s.t, vt, sizeof(vt));
+        if (!wordOnly(s.s)) return false;
+        cx->forms |= F_MAP;
+        if (pair) {
+            bputf(o, "loop %s in keys(%s) {", p1, s.s);
+            snprintf(binds, bn, "let %s: %s = %s[%s];", p2, vt, s.s, p1);
+            addVs(cx, p1, "Text", scope);
+            addVs(cx, p2, vt, scope);
+            return o->ok;
+        }
+        /* a `KeyValuePair`: `kv.Key` is the key, `kv.Value` the map's value for it */
+        bputf(o, "loop %s in keys(%s) {", p1, s.s);
+        SVar *v = addVs(cx, p1, vt, scope);
+        if (v) {
+            snprintf(v->kvKey, sizeof(v->kvKey), "%s", p1);
+            snprintf(v->kvVal, sizeof(v->kvVal), "%s[%s]", s.s, p1);
+        }
+        return o->ok;
+    }
+    if (!isList(s.t)) return false;
+    char et[64];
+    elemOf(s.t, et, sizeof(et));
+    if (s.s[0] == '[') {
+        /* Aether types a list literal from its `let` */
+        char ln[48];
+        freshName(cx, strlen(p1) > 2 ? lh : "items", ln, sizeof(ln));
+        if (!preAdd(cx, "let %s: %s = %s;", ln, s.t, s.s)) return false;
+        addVs(cx, ln, s.t, scopeEnd(cx, cx->line));
+        char lt[64];
+        snprintf(lt, sizeof(lt), "%s", s.t);
+        xset(&s, lt, P_ATOM, "%s", ln);
+    }
+    if (pair) {
+        if (!isEntryTy(cx, et)) return false;
+        STy *E = findTy(cx, et);
+        char ev[48];
+        freshName(cx, "entry", ev, sizeof(ev));
+        bputf(o, "loop %s in %s {", ev, s.s);
+        snprintf(binds, bn, "let %s: Text = %s.Key; let %s: %s = %s.Value;", p1, ev, p2, E->ft[1], ev);
+        addVs(cx, ev, et, scope);
+        addVs(cx, p1, "Text", scope);
+        addVs(cx, p2, E->ft[1], scope);
+        return o->ok;
+    }
+    bputf(o, "loop %s in %s {", p1, s.s);
+    addVs(cx, p1, et, scope);
+    return o->ok;
+}
+
+/* `for (int i = a; i < b; i++)` at from, its `)` at cp: `loop i in a..b {` */
+static bool xForHead(SCx *cx, int from, int cp, int scope, SBuf *o) {
+    int s1 = findTop(from + 2, cp, ";");
+    int s2 = s1 > 0 ? findTop(s1 + 1, cp, ";") : -1;
+    if (s2 < 0) return false;
+    int k = from + 2;
+    if (tIs(k, "int") || tIs(k, "var") || tIs(k, "long")) k++;
+    if (g_t[k].k != K_ID || !tIs(k + 1, "=")) return false;
+    char iv[48];
+    tokText(k, iv, sizeof(iv));
+    int sl = g_lim;
+    g_lim = cp;
+    XV lo, hi;
+    bool ok = xSub(cx, k + 2, s1, &lo) && !strcmp(lo.t, "Int");
+    int c = s1 + 1;
+    bool le = false;
+    if (ok && tIs(c, iv) && (tIs(c + 1, "<") || tIs(c + 1, "<="))) {
+        le = tIs(c + 1, "<=");
+        ok = xSub(cx, c + 2, s2, &hi) && !strcmp(hi.t, "Int");
+    } else ok = false;
+    /* the step: `i++`, `++i`, `i += 1` */
+    int st = s2 + 1;
+    if (ok)
+        ok = (cp == st + 2 && tIs(st, iv) && tIs(st + 1, "++")) || (cp == st + 2 && tIs(st, "++") && tIs(st + 1, iv)) ||
+             (cp == st + 3 && tIs(st, iv) && tIs(st + 1, "+=") && g_t[st + 2].k == K_NUM && spanIs(g_t[st + 2].a, g_t[st + 2].b, "1"));
+    g_lim = sl;
+    if (!ok) return false;
+    if (le) {
+        if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%lld", atoll(hi.s) + 1);
+        else {
+            paren(&hi, P_ADD);
+            size_t hl = strlen(hi.s);
+            snprintf(hi.s + hl, sizeof(hi.s) - hl, " + 1");
+        }
+    }
+    bputf(o, "loop %s in %s..%s {", iv, lo.s, hi.s);
+    addVs(cx, iv, "Int", scope);
+    cx->forms |= F_BLOCK;
+    return o->ok;
+}
+
+static bool xStmt(SCx *cx, int from, int to, SBuf *o) {
+    char sp[1500];
+    snprintf(sp, sizeof(sp), "%s", cx->pre);
+    cx->pre[0] = '\0';
+    char dn[48];
+    snprintf(dn, sizeof(dn), "%s", cx->declName);
+    cx->declName[0] = '\0';
+    char out[2000];
+    SBuf b;
+    binit(&b, out, sizeof(out));
+    int sl = g_lim;
+    g_lim = to;
+    bool ok = false;
+    while (to > from && tIs(to - 1, ";")) to--;
+    char ty[64];
+    bool nullable;
+    if (to <= from) ok = true;
+    else if (tIs(from, "Console") && tIs(from + 1, ".") && (tIs(from + 2, "WriteLine") || tIs(from + 2, "Write")))
+        ok = xPrint(cx, from, to, &b);
+    else if (tIs(from, "return")) ok = xReturn(cx, from, to, &b);
+    else if ((tIs(from, "break") || tIs(from, "continue")) && to == from + 1) {
+        bputf(&b, "%.*s;", (int)(g_t[from].b - g_t[from].a), g_t[from].a);
+        ok = true;
+    } else if (tIs(from, "if")) ok = xIf(cx, from, to, &b);
+    else if (tIs(from, "switch")) ok = xSwitch(cx, from, to, &b);
+    else if ((tIs(from, "foreach") || tIs(from, "for") || tIs(from, "while")) && tIs(from + 1, "(")) {
+        int cp = closeOf(from + 1);
+        int be = cp > 0 ? csStmtEnd(cp + 1, to) : -1;
+        ok = be == to;
+        char head[1500], binds[400] = "";
+        SBuf h;
+        binit(&h, head, sizeof(head));
+        if (ok && tIs(from, "foreach")) ok = xForeachHead(cx, from, cp, cx->line, &h, binds, sizeof(binds));
+        else if (ok && tIs(from, "for")) ok = xForHead(cx, from, cp, cx->line, &h);
+        else if (ok) {
+            int sl2 = g_lim;
+            g_lim = cp;
+            char cond[900];
+            ok = xCond(cx, from + 2, cp, cond, sizeof(cond));
+            g_lim = sl2;
+            if (ok) bputf(&h, "while %s {", cond);
+        }
+        if (ok) {
+            /* the head ends with `{`: the body's statements follow */
+            h.u--;
+            h.s[h.u] = '\0';
+            bput(&b, head);
+            ok = xBody(cx, cp + 1, to, binds, &b);
+        }
+    } else if (declAt(cx, from, to, ty, sizeof(ty), &nullable) > 0) ok = xDecl(cx, from, to, &b);
+    else {
+        int op = -1;
+        static const char *const aops[] = { "=", "+=", "-=", "*=", "/=", "%=", NULL };
+        for (int i = 0; aops[i] && op < 0; i++) op = findTop(from, to, aops[i]);
+        if (op > from) ok = xAssign(cx, from, to, op, &b);
+        else ok = xCallStmt(cx, from, to, &b);
+    }
+    g_lim = sl;
+    snprintf(cx->declName, sizeof(cx->declName), "%s", dn);
+    if (ok && b.ok) {
+        if (cx->pre[0]) bputf(o, "%s", cx->pre);
+        bput(o, out);
+    }
+    snprintf(cx->pre, sizeof(cx->pre), "%s", sp);
+    return ok && b.ok && o->ok;
+}
+
+/* ---- lines ---- */
+
+/* the code of a line without its comment */
+static void codeOf(const char *a, const char *b, const char **ca, const char **cb) {
+    const char *c = a;
+    while (c < b) {
+        if (litAt(c, b)) {
+            const char *e = litEnd(c, b);
+            c = e ? e : b;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '/' && c[1] == '/') break;
+        c++;
+    }
+    *ca = a;
+    *cb = c;
+    trim(ca, cb);
+}
+
+/* bracket depth change over a..b, literals and comments left out */
+static int netBrackets(const char *a, const char *b, int *braces) {
+    int n = 0;
+    if (braces) *braces = 0;
+    for (const char *c = a; c < b; c++) {
+        if (litAt(c, b)) {
+            const char *e = litEnd(c, b);
+            if (!e) break;
+            c = e - 1;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '/' && c[1] == '/') break;
+        if (*c == '(' || *c == '[' || *c == '{') n++;
+        else if (*c == ')' || *c == ']' || *c == '}') n--;
+        if (braces && *c == '{') (*braces)++;
+        else if (braces && *c == '}') (*braces)--;
+    }
+    return n;
+}
+
+static bool firstWord(SLine *L, const char *w) { return startsWord(L->a, L->b, w); }
+
+/* the line after its `}` and `else`: `} else if (c) {` gives `if (c) {` */
+static const char *headWord(SLine *L) {
+    const char *p = L->a;
+    if (p < L->b && *p == '}') {
+        p++;
+        while (p < L->b && isspace((unsigned char)*p)) p++;
+    }
+    if (startsWord(p, L->b, "else")) {
+        p += 4;
+        while (p < L->b && isspace((unsigned char)*p)) p++;
+    }
+    return p;
+}
+
+/* a block's head: `if (c)`, `foreach (...)`, `else`, a method's head */
+static bool isHeadLine(SCx *cx, SLine *L) {
+    (void)cx;
+    const char *p = headWord(L);
+    static const char *const kw[] = { "if", "for", "foreach", "while", "do", "try", "catch", "finally", NULL };
+    if (p == L->b) return startsWord(L->a, L->b, "else") || (*L->a == '}' && hasWord(L->a, L->b, "else"));
+    for (int i = 0; kw[i]; i++)
+        if (startsWord(p, L->b, kw[i])) return true;
+    return false;
+}
+
+/* a line already in Aether's words */
+static bool aethLine(SLine *L) {
+    if (L->b <= L->a) return false;
+    static const char *const kw[] = { "let", "loop", "fn", "fx", "ret", "type", NULL };
+    for (int i = 0; kw[i]; i++)
+        if (firstWord(L, kw[i])) return true;
+    /* `if c {`, `} else if c {`, `while c {`: no parentheses of C#'s */
+    const char *p = headWord(L);
+    if (startsWord(p, L->b, "if") || startsWord(p, L->b, "while")) {
+        p += startsWord(p, L->b, "if") ? 2 : 5;
+        while (p < L->b && isspace((unsigned char)*p)) p++;
+        return p < L->b && *p != '(';
+    }
+    return false;
+}
+
+/* an Aether type: `Int`, `Text[]`, `Map[Text, T]`, a record */
+static bool aethType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
+    trim(&a, &b);
+    if (a >= b) return false;
+    if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
+        char e[64];
+        if (!aethType(cx, a, b - 2, e, sizeof(e))) return false;
+        snprintf(o, n, "%s[]", e);
+        return true;
+    }
+    if (startsWith(a, b, "Map[") && b[-1] == ']') {
+        const char *cm = memchr(a, ',', (size_t)(b - a));
+        char k[64], v[64];
+        if (!cm || !aethType(cx, a + 4, cm, k, sizeof(k)) || strcmp(k, "Text") || !aethType(cx, cm + 1, b - 1, v, sizeof(v)))
+            return false;
+        snprintf(o, n, "Map[Text, %s]", v);
+        return true;
+    }
+    if (spanIs(a, b, "Int") || spanIs(a, b, "Real") || spanIs(a, b, "Text") || spanIs(a, b, "Bool")) {
+        snprintf(o, n, "%.*s", (int)(b - a), a);
+        return true;
+    }
+    char nm[64];
+    if (b - a >= (long)sizeof(nm)) return false;
+    snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
+    if (!findTy(cx, nm)) return false;
+    snprintf(o, n, "%s", nm);
+    return true;
+}
+
+static void learnAeth(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    if (!lexRange(L->a, L->spanEnd > l ? cx->L[L->spanEnd].b : L->b)) return;
+    int braces = 0;
+    netBrackets(L->a, L->b, &braces);
+    int d = 0;
+    for (int i = 0; i < g_nt; i++) {
+        if (tIs(i, "{")) d++;
+        else if (tIs(i, "}")) d--;
+        /* a name's scope: the block this line opens, or the line's own */
+        int scope = d == 0 ? scopeEnd(cx, l) : (braces > 0 && L->blockEnd ? L->blockEnd : l);
+        if (tIs(i, "type") && g_t[i + 1].k == K_ID && tIs(i + 2, "{") && cx->nty < 24) {
+            int c = closeOf(i + 2);
+            if (c < 0) continue;
+            char nm[48];
+            tokText(i + 1, nm, sizeof(nm));
+            STy *T = findTy(cx, nm);
+            if (!T) {
+                T = &cx->ty[cx->nty++];
+                memset(T, 0, sizeof(*T));
+                snprintf(T->name, sizeof(T->name), "%s", nm);
+            }
+            T->nf = 0;
+            for (int k = i + 3; k < c && T->nf < 16;) {
+                int e = findTop(k, c, ";");
+                if (e < 0) e = c;
+                if (g_t[k].k == K_ID && tIs(k + 1, ":") && e > k + 2) {
+                    tokText(k, T->fn[T->nf], sizeof(T->fn[0]));
+                    if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) {
+                        T->fd[T->nf][0] = '\0';
+                        T->nf++;
+                    }
+                }
+                k = e + 1;
+            }
+            i = c;
+            continue;
+        }
+        if (tIs(i, "fn") && g_t[i + 1].k == K_ID && tIs(i + 2, "(") && cx->nf < 32) {
+            int c = closeOf(i + 2);
+            if (c < 0) continue;
+            char nm[48];
+            tokText(i + 1, nm, sizeof(nm));
+            SFn *F = findFn(cx, nm);
+            if (!F) F = &cx->f[cx->nf++];
+            memset(F, 0, sizeof(*F));
+            snprintf(F->name, sizeof(F->name), "%s", nm);
+            F->line = l;
+            int ob = findTop(c + 1, g_nt, "{");
+            F->end = ob > 0 && closeOf(ob) > 0 ? l : (L->blockEnd ? L->blockEnd : l);
+            for (int k = i + 3; k < c && F->np < 8;) {
+                int e = findTop(k, c, ",");
+                if (e < 0) e = c;
+                if (g_t[k].k == K_ID && tIs(k + 1, ":")) {
+                    tokText(k, F->pn[F->np], sizeof(F->pn[0]));
+                    if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, F->pt[F->np], sizeof(F->pt[0]))) F->np++;
+                }
+                k = e + 1;
+            }
+            if (tIs(c + 1, "->") && ob > c + 2 && tIs(c + 2, "(") && closeOf(c + 2) == ob - 1 && tIs(ob - 2, "Bool") &&
+                tIs(ob - 3, ",")) {
+                /* `-> (T, Bool)`: C#'s `T?` */
+                if (aethType(cx, g_t[c + 3].a, g_t[ob - 4].b, F->ret, sizeof(F->ret))) F->opt = true;
+            } else if (tIs(c + 1, "->") && ob > c + 2 && !tIs(c + 2, "Void"))
+                aethType(cx, g_t[c + 2].a, g_t[ob - 1].b, F->ret, sizeof(F->ret));
+            for (int p = 0; p < F->np; p++) {
+                SVar *v = addVs(cx, F->pn[p], F->pt[p], F->end);
+                if (v) v->line = l;
+            }
+            /* a function of one record is its computed property */
+            STy *T = F->np == 1 ? findTy(cx, F->pt[0]) : NULL;
+            if (T && F->ret[0] && T->nc < 6 && !fieldTy(T, nm)) {
+                bool have = false;
+                for (int q = 0; q < T->nc; q++)
+                    if (!strcmp(T->cn[q], nm)) have = true;
+                if (!have) {
+                    snprintf(T->cn[T->nc], sizeof(T->cn[0]), "%s", nm);
+                    snprintf(T->ct[T->nc], sizeof(T->ct[0]), "%s", F->ret);
+                    snprintf(T->cf[T->nc], sizeof(T->cf[0]), "%s", nm);
+                    T->nc++;
+                }
+            }
+            continue;
+        }
+        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == K_ID && tIs(i + 3, ",") && g_t[i + 4].k == K_ID &&
+            tIs(i + 5, ")") && tIs(i + 6, "=")) {
+            char a[48], b[48];
+            tokText(i + 2, a, sizeof(a));
+            tokText(i + 4, b, sizeof(b));
+            bool real = tIs(i + 7, "try_parse_real");
+            char fn[48];
+            tokText(i + 7, fn, sizeof(fn));
+            SFn *F = findFn(cx, fn);
+            addVs(cx, a, F && F->opt ? F->ret : real ? "Real" : "Int", scope);
+            addVs(cx, b, "Bool", scope);
+            continue;
+        }
+        if (tIs(i, "let") && g_t[i + 1].k == K_ID && tIs(i + 2, ":")) {
+            int eq = findTop(i + 3, g_nt, "=");
+            int se = findTop(i + 3, g_nt, ";");
+            int e = eq > 0 && (se < 0 || eq < se) ? eq : se;
+            if (e < 0) continue;
+            char nm[48], ty[64];
+            tokText(i + 1, nm, sizeof(nm));
+            if (!aethType(cx, g_t[i + 3].a, g_t[e - 1].b, ty, sizeof(ty))) continue;
+            SVar *v = addVs(cx, nm, ty, scope);
+            /* `let hasBest: Bool` makes best an optional again */
+            if (v && !strcmp(ty, "Bool") && !strncmp(nm, "has", 3) && isupper((unsigned char)nm[3])) {
+                char base[48];
+                lowFirst(nm + 3, base, sizeof(base));
+                SVar *o = findVs(cx, base);
+                if (o) snprintf(o->has, sizeof(o->has), "%s", nm);
+            }
+            continue;
+        }
+        if (tIs(i, "loop") && g_t[i + 1].k == K_ID && tIs(i + 2, "in")) {
+            int ob = findTop(i + 3, g_nt, "{");
+            if (ob < 0) continue;
+            char nm[48];
+            tokText(i + 1, nm, sizeof(nm));
+            XV s;
+            int sl = g_lim;
+            g_lim = ob;
+            bool ok = xSub(cx, i + 3, ob, &s);
+            g_lim = sl;
+            int lscope = closeOf(ob) > 0 ? l : (L->blockEnd ? L->blockEnd : l);
+            if (ok && s.rng) addVs(cx, nm, "Int", lscope);
+            else if (ok && isList(s.t)) {
+                char et[64];
+                elemOf(s.t, et, sizeof(et));
+                addVs(cx, nm, et, lscope);
+            }
+            continue;
+        }
+    }
+}
+
+/* ---- classes and methods ---- */
+
+static const char *const kWrapWhy = "Aether runs a program's statements from the top, with no class, `Main` or namespace "
+                                    "around them";
+
+static bool isMod(int k) {
+    static const char *const m[] = { "public",  "private", "protected", "internal", "static",  "readonly", "sealed",
+                                     "abstract", "partial", "async",     "override", "virtual", "unsafe",   "required",
+                                     "extern",  NULL };
+    for (int i = 0; m[i]; i++)
+        if (tIs(k, m[i])) return true;
+    return false;
+}
+
+static int skipMods(int k) {
+    while (k < g_nt && isMod(k)) k++;
+    return k;
+}
+
+/* the line's code after its modifiers */
+static const char *afterMods(const char *a, const char *b) {
+    static const char *const m[] = { "public",  "private", "protected", "internal", "static",  "readonly", "sealed",
+                                     "abstract", "partial", "async",     "override", "virtual", "unsafe",   NULL };
+    for (;;) {
+        bool hit = false;
+        for (int i = 0; m[i]; i++)
+            if (startsWord(a, b, m[i])) {
+                a += strlen(m[i]);
+                while (a < b && isspace((unsigned char)*a)) a++;
+                hit = true;
+                break;
+            }
+        if (!hit) return a;
+    }
+}
+
+static bool isClassLine(SLine *L) {
+    const char *p = afterMods(L->a, L->b);
+    return startsWord(p, L->b, "class") || startsWord(p, L->b, "struct") || startsWord(p, L->b, "record") ||
+           startsWord(p, L->b, "interface") || startsWord(p, L->b, "enum");
+}
+
+/* the end of a class member at i: past its `;`, or past its block's `}` (and a property's `= x;`) */
+static int memberEnd(int i, int cb) {
+    int d = 0;
+    for (int q = i; q < cb; q++) {
+        if (isOpen(q)) d++;
+        else if (isClose(q)) {
+            d--;
+            if (d < 0) return -1;
+            if (d == 0 && tIs(q, "}")) {
+                if (q + 1 < cb && tIs(q + 1, "=")) continue;
+                if (q + 1 < cb && tIs(q + 1, ";")) return q + 2;
+                if (q + 1 < cb && (tIs(q + 1, ")") || tIs(q + 1, ","))) continue;
+                return q + 1;
+            }
+        } else if (d == 0 && tIs(q, ";")) return q + 1;
+    }
+    return cb;
+}
+
+/* a field's default from d to e: its type (dt, empty for `new()`) and its Aether text (empty when zero) */
+static bool litDefault(int d, int e, char *dv, size_t dn, char *dt, size_t tn) {
+    dv[0] = dt[0] = '\0';
+    bool neg = tIs(d, "-");
+    if (neg) d++;
+    if (e == d + 1 && g_t[d].k == K_NUM) {
+        snprintf(dt, tn, "%s", g_t[d].real ? "Real" : "Int");
+        char s[40];
+        snprintf(s, sizeof(s), "%.*s", (int)(g_t[d].b - g_t[d].a), g_t[d].a);
+        bool zero = true;
+        for (const char *c = s; *c; c++)
+            if (*c != '0' && *c != '.') zero = false;
+        if (!zero) snprintf(dv, dn, "%s%s%s", neg ? "-" : "", s, g_t[d].real && !strpbrk(s, ".eE") ? ".0" : "");
+        return true;
+    }
+    if (neg) return false;
+    if (e == d + 1 && g_t[d].k == K_STR && !g_t[d].interp) {
+        snprintf(dt, tn, "Text");
+        if (g_t[d].b > g_t[d].a) {
+            XV x;
+            if (!litValue(d, &x) || strlen(x.s) >= dn) return false;
+            snprintf(dv, dn, "%s", x.s);
+        }
+        return true;
+    }
+    if (e == d + 1 && (tIs(d, "true") || tIs(d, "false"))) {
+        snprintf(dt, tn, "Bool");
+        if (tIs(d, "true")) snprintf(dv, dn, "true");
+        return true;
+    }
+    if (tIs(d, "new")) {
+        int q = d + 1;
+        if (!tIs(q, "(")) q = typeEnd(q, e);
+        return q > 0 && tIs(q, "(") && closeOf(q) == q + 1 && q + 2 == e;
+    }
+    if (tIs(d, "[") && e == d + 2 && tIs(d + 1, "]")) return true;
+    if (e == d + 3 && tIs(d, "string") && tIs(d + 1, ".") && tIs(d + 2, "Empty")) {
+        snprintf(dt, tn, "Text");
+        return true;
+    }
+    return false;
+}
+
+/* `public Account(string name) { Name = name; }`: each parameter's field */
+static bool readCtor(SCx *cx, STy *T, int open, int e) {
+    int cp = closeOf(open);
+    if (cp < 0 || cp >= e) return false;
+    char pn[8][32];
+    int np = 0;
+    for (int i = open + 1; i < cp;) {
+        int pe = findTop(i, cp, ",");
+        if (pe < 0) pe = cp;
+        int te = typeEnd(i, pe);
+        if (te < 0 || te != pe - 1 || g_t[te].k != K_ID || np >= 8) return false;
+        tokText(te, pn[np++], sizeof(pn[0]));
+        i = pe + 1;
+    }
+    int bs, be;
+    if (tIs(cp + 1, "{")) {
+        bs = cp + 2;
+        be = closeOf(cp + 1);
+    } else if (tIs(cp + 1, "=>")) {
+        bs = cp + 2;
+        be = e;
+    } else return false;
+    if (be < 0) return false;
+    int map[8];
+    for (int p = 0; p < 8; p++) map[p] = -1;
+    for (int i = bs; i < be;) {
+        if (tIs(i, ";")) {
+            i++;
+            continue;
+        }
+        int s = i;
+        if (tIs(s, "this") && tIs(s + 1, ".")) s += 2;
+        if (g_t[s].k != K_ID || !tIs(s + 1, "=") || g_t[s + 2].k != K_ID || !(s + 3 >= be || tIs(s + 3, ";")))
+            return false;
+        char f[32], a[32];
+        tokText(s, f, sizeof(f));
+        tokText(s + 2, a, sizeof(a));
+        int fi = -1, pi = -1;
+        for (int z = 0; z < T->nf; z++)
+            if (!strcmp(T->fn[z], f)) fi = z;
+        for (int z = 0; z < np; z++)
+            if (!strcmp(pn[z], a)) pi = z;
+        if (fi < 0 || pi < 0) return false;
+        map[pi] = fi;
+        i = s + 3;
+    }
+    for (int p = 0; p < np; p++)
+        if (map[p] < 0) return false;
+    if (T->nctor) return false;
+    T->nctor = np;
+    for (int p = 0; p < np; p++) T->ctorField[p] = map[p];
+    (void)cx;
+    return true;
+}
+
+/* A class at k (`class`, `struct`, `record`): 1 a class of data (its type in T), 2 the program's wrapper
+ * (`class Program` with `static` methods), 0 neither. */
+static int readClass(SCx *cx, int k, int to, STy **out) {
+    *out = NULL;
+    bool rec = tIs(k, "record");
+    int q = k + 1;
+    if (rec && (tIs(q, "class") || tIs(q, "struct"))) q++;
+    if (q >= to || g_t[q].k != K_ID) return 0;
+    char nm[48];
+    tokText(q, nm, sizeof(nm));
+    q++;
+    int pp = -1;
+    if (tIs(q, "(")) {
+        if (!rec) return 0;
+        pp = q;
+        q = closeOf(q);
+        if (q < 0) return 0;
+        q++;
+    }
+    if (tIs(q, ":") || tIs(q, "<") || tIs(q, "where")) return 0;
+    int ob = -1, cb = -1;
+    if (q < to && tIs(q, "{")) {
+        ob = q;
+        cb = closeOf(ob);
+        if (cb < 0 || cb >= to) return 0;
+    } else if (!(pp >= 0 && tIs(q, ";"))) return 0;
+    if (ob >= 0) {
+        bool any = false;
+        for (int i = ob + 1; i < cb;) {
+            int e = memberEnd(i, cb);
+            if (e <= i) return 0;
+            int m = i;
+            bool st = false;
+            while (isMod(m)) {
+                if (tIs(m, "static")) st = true;
+                m++;
+            }
+            if (tIs(m, "class") || tIs(m, "struct") || tIs(m, "record") || tIs(m, "enum") || tIs(m, "interface"))
+                return 0;
+            int te = tIs(m, "void") ? m + 1 : typeEnd(m, e);
+            bool meth = te > m && te < e && g_t[te].k == K_ID && tIs(te + 1, "(");
+            if (meth && (st || tIs(te, "Main"))) any = true;
+            i = e;
+        }
+        if (any || !strcmp(nm, "Program")) return 2;
+    }
+    STy *T = findTy(cx, nm);
+    if (!T) {
+        if (cx->nty >= 24) return 0;
+        T = &cx->ty[cx->nty++];
+        memset(T, 0, sizeof(*T));
+        snprintf(T->name, sizeof(T->name), "%s", nm);
+    }
+    T->nf = T->nc = T->nctor = 0;
+    *out = T;
+    if (pp >= 0) {
+        int cp = closeOf(pp);
+        for (int i = pp + 1; i < cp;) {
+            int e = findTop(i, cp, ",");
+            if (e < 0) e = cp;
+            int te = typeEnd(i, e);
+            if (te < 0 || te != e - 1 || g_t[te].k != K_ID || T->nf >= 16 || T->nctor >= 8) return 0;
+            tokText(te, T->fn[T->nf], sizeof(T->fn[0]));
+            if (!swType(cx, g_t[i].a, g_t[te - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) return 0;
+            T->fd[T->nf][0] = '\0';
+            T->ctorField[T->nctor++] = T->nf;
+            T->nf++;
+            i = e + 1;
+        }
+    }
+    if (ob < 0) return 1;
+    /* the fields first, then a constructor that sets them */
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = ob + 1; i < cb;) {
+            int e = memberEnd(i, cb);
+            int m = skipMods(i);
+            if (tIs(m, nm) && tIs(m + 1, "(")) {
+                if (pass == 1 && !readCtor(cx, T, m + 1, e)) return 0;
+                i = e;
+                continue;
+            }
+            if (pass == 1) {
+                i = e;
+                continue;
+            }
+            int te = typeEnd(m, e);
+            if (te < 0 || te >= e || g_t[te].k != K_ID) return 0;
+            char ft[64];
+            int tl = te - 1;
+            bool q2 = tIs(tl, "?");
+            if (q2) tl--;
+            if (!swType(cx, g_t[m].a, g_t[tl].b, ft, sizeof(ft))) return 0;
+            if (q2 && strcmp(ft, "Text")) return 0;
+            char f[32];
+            tokText(te, f, sizeof(f));
+            int n = te + 1;
+            if (tIs(n, "(")) return 0;
+            if (tIs(n, "=>") || (tIs(n, "{") && tIs(n + 1, "get") && (tIs(n + 2, "{") || tIs(n + 2, "=>")))) {
+                if (T->nc >= 6) return 0;
+                snprintf(T->cn[T->nc], sizeof(T->cn[0]), "%s", f);
+                snprintf(T->ct[T->nc], sizeof(T->ct[0]), "%s", ft);
+                snprintf(T->cf[T->nc], sizeof(T->cf[0]), "%s", f);
+                T->nc++;
+                i = e;
+                continue;
+            }
+            if (T->nf >= 16) return 0;
+            snprintf(T->fn[T->nf], sizeof(T->fn[0]), "%s", f);
+            snprintf(T->ft[T->nf], sizeof(T->ft[0]), "%s", ft);
+            T->fd[T->nf][0] = '\0';
+            int eq = -1;
+            if (tIs(n, "{")) {
+                int c = closeOf(n);
+                if (c < 0) return 0;
+                for (int a = n + 1; a < c; a++)
+                    if (!(tIs(a, "get") || tIs(a, "set") || tIs(a, "init") || tIs(a, ";") || isMod(a))) return 0;
+                if (c + 1 < e && tIs(c + 1, "=")) eq = c + 1;
+            } else if (tIs(n, "=")) eq = n;
+            else if (!tIs(n, ";")) return 0;
+            if (eq > 0) {
+                int de = tIs(e - 1, ";") ? e - 1 : e;
+                char dv[48], dt[16];
+                if (!litDefault(eq + 1, de, dv, sizeof(dv), dt, sizeof(dt))) return 0;
+                if (dt[0] && strcmp(dt, ft) && !(!strcmp(dt, "Int") && !strcmp(ft, "Real"))) return 0;
+                if (dv[0] && !strcmp(ft, "Real") && !strcmp(dt, "Int")) {
+                    size_t dl = strlen(dv);
+                    snprintf(dv + dl, sizeof(dv) - dl, ".0");
+                }
+                snprintf(T->fd[T->nf], sizeof(T->fd[0]), "%s", dv);
+            }
+            T->nf++;
+            i = e;
+        }
+    return 1;
+}
+
+/* a class of data in Aether: its type, and a function for each computed property */
+static bool xClass(SCx *cx, int k, int to, SBuf *o) {
+    STy *T = NULL;
+    if (readClass(cx, k, to, &T) != 1 || !T) return false;
+    bputf(o, "type %s {", T->name);
+    for (int f = 0; f < T->nf; f++) bputf(o, " %s: %s;", T->fn[f], T->ft[f]);
+    bput(o, " }");
+    cx->forms |= F_TYPE;
+    if (!T->nc) return o->ok;
+    char pn[48];
+    lowFirst(T->name, pn, sizeof(pn));
+    int ob = findTop(k, to, "{");
+    int cb = ob > 0 ? closeOf(ob) : -1;
+    if (cb < 0) return false;
+    int ci = 0;
+    for (int i = ob + 1; i < cb;) {
+        int e = memberEnd(i, cb);
+        int m = skipMods(i);
+        int te = typeEnd(m, e);
+        int n = te > 0 ? te + 1 : -1;
+        int xs = -1, xe = -1;
+        if (n > 0 && tIs(n, "=>")) {
+            xs = n + 1;
+            xe = tIs(e - 1, ";") ? e - 1 : e;
+        } else if (n > 0 && tIs(n, "{") && tIs(n + 1, "get") && tIs(n + 2, "=>")) {
+            xs = n + 3;
+            xe = findTop(xs, closeOf(n), ";");
+        } else if (n > 0 && tIs(n, "{") && tIs(n + 1, "get") && tIs(n + 2, "{")) {
+            xs = n + 3;
+            if (tIs(xs, "return")) xs++;
+            xe = findTop(xs, closeOf(n + 2), ";");
+        }
+        if (xs > 0) {
+            if (xe <= xs || ci >= T->nc) return false;
+            int mark = cx->nv;
+            char al[80];
+            for (int f = 0; f < T->nf; f++) {
+                snprintf(al, sizeof(al), "%s.%s", pn, T->fn[f]);
+                bindAlias(cx, T->fn[f], T->ft[f], al);
+            }
+            for (int c = 0; c < T->nc; c++) {
+                snprintf(al, sizeof(al), "%s(%s)", T->cf[c], pn);
+                bindAlias(cx, T->cn[c], T->ct[c], al);
+            }
+            bindAlias(cx, "this", T->name, pn);
+            XV x;
+            int sl = g_lim;
+            g_lim = xe;
+            bool ok = xSub(cx, xs, xe, &x);
+            g_lim = sl;
+            dropAliases(cx, mark);
+            if (!ok || x.opt || x.pipe || x.clo) return false;
+            if (!strcmp(T->ct[ci], "Real")) asReal(&x);
+            if (strcmp(x.t, T->ct[ci])) return false;
+            bputf(o, " fn %s(%s: %s) -> %s { ret %s; }", T->cf[ci], pn, T->name, T->ct[ci], x.s);
+            ci++;
+            cx->forms |= F_PROP;
+        }
+        i = e;
+    }
+    return o->ok;
+}
+
+/* a method's head from token k: `static int Score(string s) {`, `void Show() =>`; its name's token and `)` */
+static bool methodHead(int k, int *nmTok, int *cp) {
+    if (tIs(k, "return") || tIs(k, "await") || tIs(k, "throw") || tIs(k, "yield") || tIs(k, "new") || tIs(k, "else") ||
+        tIs(k, "var") || tIs(k, "using") || tIs(k, "case"))
+        return false;
+    int te = tIs(k, "void") ? k + 1 : typeEnd(k, g_nt);
+    if (te < 0 || te >= g_nt || g_t[te].k != K_ID || isKeyword(te) || !tIs(te + 1, "(")) return false;
+    int c = closeOf(te + 1);
+    if (c < 0) return false;
+    if (!(c == g_nt - 1 || tIs(c + 1, "{") || tIs(c + 1, "=>"))) return false;
+    if (tIs(c + 1, "{") && c + 2 != g_nt) return false;
+    *nmTok = te;
+    *cp = c;
+    return true;
+}
+
+/* the methods' heads, before the lines are read */
+static void readMethod(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    if (!lexRange(L->a, cx->L[L->spanEnd].b)) return;
+    int k = skipMods(0), nt, cp;
+    if (!methodHead(k, &nt, &cp)) return;
+    char nm[48];
+    tokText(nt, nm, sizeof(nm));
+    if (!strcmp(nm, "Main")) {
+        /* the program's own: its head and its `}` go */
+        L->wrap = 1;
+        int be = L->blockEnd;
+        if (be > l && cx->L[be].a + 1 == cx->L[be].b && *cx->L[be].a == '}') cx->L[be].wrap = 2;
+        return;
+    }
+    if (findFn(cx, nm) || cx->nf >= 32) return;
+    SFn *F = &cx->f[cx->nf];
+    memset(F, 0, sizeof(*F));
+    snprintf(F->name, sizeof(F->name), "%s", nm);
+    F->line = l;
+    F->end = tIs(cp + 1, "=>") ? l : (L->blockEnd ? L->blockEnd : l);
+    for (int i = nt + 2; i < cp;) {
+        int e = findTop(i, cp, ",");
+        if (e < 0) e = cp;
+        int de = findTop(i, e, "=");
+        int pe = de > 0 ? de : e;
+        int te = typeEnd(i, pe);
+        if (tIs(i, "out") || tIs(i, "ref") || tIs(i, "params") || tIs(i, "this") || te < 0 || te != pe - 1 ||
+            g_t[te].k != K_ID || F->np >= 8)
+            return;
+        tokText(te, F->pn[F->np], sizeof(F->pn[0]));
+        if (!swType(cx, g_t[i].a, g_t[te - 1].b, F->pt[F->np], sizeof(F->pt[0]))) return;
+        F->np++;
+        i = e + 1;
+    }
+    if (!tIs(k, "void")) {
+        int re = nt - 1;
+        if (tIs(re, "?")) {
+            F->opt = true;
+            re--;
+        }
+        if (re < k || !swType(cx, g_t[k].a, g_t[re].b, F->ret, sizeof(F->ret))) return;
+        if (F->opt && !strcmp(F->ret, "Text")) F->opt = false;
+    }
+    cx->nf++;
+}
+
+/* a method's head in Aether: `fn Score(s: Text) -> Int {`; an expression-bodied one whole */
+static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
+    char nm[48];
+    tokText(nt, nm, sizeof(nm));
+    SFn *F = findFn(cx, nm);
+    if (!F || F->line != l) return R_FAIL;
+    bputf(o, "fn %s(", nm);
+    char ren[8][48];
+    for (int p = 0; p < F->np; p++) {
+        /* a parameter named as one of `Main`'s variables takes another name */
+        ren[p][0] = '\0';
+        for (int t = 0; t < cx->ntop; t++)
+            if (!strcmp(cx->top[t], F->pn[p])) snprintf(ren[p], sizeof(ren[p]), "%sArg", F->pn[p]);
+        bputf(o, "%s%s: %s", p ? ", " : "", ren[p][0] ? ren[p] : F->pn[p], F->pt[p]);
+    }
+    if (F->opt) bputf(o, ") -> (%s, Bool) {", F->ret);
+    else bputf(o, ") -> %s {", F->ret[0] ? F->ret : "Void");
+    for (int p = 0; p < F->np; p++) {
+        SVar *v = addVs(cx, F->pn[p], F->pt[p], F->end);
+        if (v) {
+            v->line = l;
+            if (ren[p][0]) snprintf(v->alias, sizeof(v->alias), "%s", ren[p]);
+        }
+    }
+    cx->forms |= F_FUN;
+    if (tIs(cp + 1, "=>")) {
+        int e = g_nt;
+        while (e > cp + 2 && tIs(e - 1, ";")) e--;
+        cx->curFn = (int)(F - cx->f);
+        char body[1300];
+        SBuf b;
+        binit(&b, body, sizeof(body));
+        bool ok;
+        if (F->ret[0]) {
+            XV x;
+            ok = xSub(cx, cp + 2, e, &x) && !x.opt && !x.clo;
+            if (ok && x.pipe) ok = settle(cx, &x, "items");
+            if (ok && !strcmp(F->ret, "Real")) asReal(&x);
+            if (ok) bputf(&b, "ret %s;", x.s);
+        } else ok = xStmt(cx, cp + 2, e, &b);
+        if (!ok || !b.ok) return R_FAIL;
+        if (cx->pre[0]) {
+            /* what the value needs goes inside the function */
+            bputf(o, " %s", cx->pre);
+            cx->pre[0] = '\0';
+        }
+        bputf(o, " %s }", body);
+    }
+    return o->ok ? R_OK : R_FAIL;
+}
+
+static int curFnOf(SCx *cx, int l) {
+    int best = -1;
+    for (int i = 0; i < cx->nf; i++)
+        if (cx->f[i].line < l && cx->f[i].end >= l && (best < 0 || cx->f[i].line > cx->f[best].line)) best = i;
+    return best;
+}
+
+/* one line, or the statement that starts on it, in Aether */
+static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
+    SLine *L = &cx->L[l];
+    cx->line = l;
+    cx->curFn = curFnOf(cx, l);
+    cx->pre[0] = '\0';
+    cx->declName[0] = '\0';
+    cx->declTy[0] = '\0';
+    if (L->wrap) {
+        snprintf(why, wn, "%s", kWrapWhy);
+        cx->forms |= F_WRAP;
+        return R_DEL;
+    }
+    if (startsWord(L->a, L->b, "using") && L->b > L->a && L->b[-1] == ';' && !hasText(L->a, L->b, "(") &&
+        !hasWord(L->a, L->b, "var")) {
+        snprintf(why, wn, "Aether's builtins need no `using`");
+        cx->forms |= F_IMPORT;
+        return R_DEL;
+    }
+    if (startsWord(L->a, L->b, "namespace") && L->b[-1] == ';') {
+        snprintf(why, wn, "%s", kWrapWhy);
+        cx->forms |= F_WRAP;
+        return R_DEL;
+    }
+    if (startsWord(L->a, L->b, "type") && L->spanEnd > l && !L->aeth && !L->allman) {
+        /* a C# class under Aether's word */
+        if (!lexRange(L->a, cx->L[L->spanEnd].b)) return R_FAIL;
+        return xClass(cx, 0, g_nt, o) ? R_OK : R_FAIL;
+    }
+    if (aethLine(L)) {
+        learnAeth(cx, l);
+        return R_SAME;
+    }
+    const char *end = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
+    if (!lexRange(L->a, end)) return R_FAIL;
+    if (!g_nt) return R_SAME;
+    if (tIs(0, "}") && g_nt == 1) return R_SAME;
+    if (tIs(0, "}") && g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return R_SAME;
+    if (tIs(0, "else") && g_nt == 2 && tIs(1, "{")) {
+        bput(o, "else {");
+        return R_OK;
+    }
+    if (tIs(0, "else") && !L->opener) {
+        /* `else if (c) x;` under the `if (c) y;` it goes with */
+        bput(o, "else ");
+        bool ok = tIs(1, "if") ? xIf(cx, 1, g_nt, o) : xBody(cx, 1, g_nt, NULL, o);
+        if (ok && cx->pre[0]) ok = false;
+        return ok && o->ok ? R_OK : R_FAIL;
+    }
+    int k = skipMods(0);
+    if (tIs(k, "class") || tIs(k, "struct") || tIs(k, "record")) return xClass(cx, k, g_nt, o) ? R_OK : R_FAIL;
+    if (tIs(k, "enum") || tIs(k, "interface")) return R_FAIL;
+    int nt, cp;
+    if (methodHead(k, &nt, &cp)) return xMethod(cx, l, nt, cp, o);
+    if (L->opener) {
+        /* a block's head: `if (c) {`, `} else if (c) {`, `foreach (var x in xs) {`, `while (c) {` */
+        int ob = g_nt - 1;
+        if (!tIs(ob, "{")) return R_FAIL;
+        int s = 0;
+        const char *lead = "";
+        if (tIs(s, "}") && tIs(s + 1, "else")) {
+            lead = "} else ";
+            s += 2;
+        } else if (tIs(s, "else")) {
+            lead = "else ";
+            s++;
+        }
+        if (!tIs(s + 1, "(") || closeOf(s + 1) != ob - 1) return R_FAIL;
+        int cpar = ob - 1;
+        int scope = L->blockEnd ? L->blockEnd : l;
+        char binds[600] = "", head[1500];
+        SBuf h;
+        binit(&h, head, sizeof(head));
+        bool ok = false;
+        int sl = g_lim;
+        if (tIs(s, "if")) {
+            char cond[900];
+            g_lim = cpar;
+            ok = xCond(cx, s + 2, cpar, cond, sizeof(cond));
+            if (ok) bputf(&h, "%sif %s {", lead, cond);
+        } else if (!lead[0] && tIs(s, "foreach")) ok = xForeachHead(cx, s, cpar, scope, &h, binds, sizeof(binds));
+        else if (!lead[0] && tIs(s, "for")) ok = xForHead(cx, s, cpar, scope, &h);
+        else if (!lead[0] && tIs(s, "while")) {
+            char cond[900];
+            g_lim = cpar;
+            ok = xCond(cx, s + 2, cpar, cond, sizeof(cond));
+            if (ok) bputf(&h, "while %s {", cond);
+        }
+        g_lim = sl;
+        if (!ok || !h.ok) return R_FAIL;
+        if (lead[0] && cx->pre[0]) return R_FAIL;
+        bput(o, head);
+        if (binds[0]) bputf(o, " %s", binds);
+        cx->forms |= F_BLOCK;
+        return o->ok ? R_OK : R_FAIL;
+    }
+    if (!xStmts(cx, k, g_nt, o)) return R_FAIL;
+    return o->ok ? R_OK : R_FAIL;
+}
+
+static bool endsWith(SLine *L, char c) { return L->b > L->a && L->b[-1] == c; }
+
+/* the last line of a braceless head's statement: `foreach (...)` and the line under it, or -1 */
+static int bracelessEnd(SCx *cx, int l) {
+    int last = l + 40 > cx->n ? cx->n : l + 40;
+    if (!lexRange(cx->L[l].a, cx->L[last].b)) return -1;
+    int e = csStmtEnd(0, g_nt);
+    if (e <= 0 || e > g_nt || !(tIs(e - 1, ";") || tIs(e - 1, "}"))) return -1;
+    const char *p = g_t[e - 1].a;
+    for (int m = l; m <= last; m++)
+        if (p >= cx->L[m].a && p < cx->L[m].b) return m;
+    return -1;
+}
+
+static int nextCode(SCx *cx, int l) {
+    for (int m = l + 1; m <= cx->n; m++)
+        if (cx->L[m].kind == L_CODE) return m;
+    return 0;
+}
+
+static SCx *planFor(const char *src) {
+    SCx *cx = &g_scx;
+    free(cx->L);
+    memset(cx, 0, sizeof(*cx));
+    cx->src = src;
+    int n = 1;
+    for (const char *c = src; *c; c++)
+        if (*c == '\n') n++;
+    if (n > SMAXL) return NULL;
+    cx->L = (SLine *)calloc((size_t)n + 2, sizeof(SLine));
+    if (!cx->L) return NULL;
+    cx->n = n;
+    const char *c = src;
+    bool inCmt = false;
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        L->ls = c;
+        while (*c && *c != '\n') c++;
+        L->le = c;
+        if (*c) c++;
+        codeOf(L->ls, L->le, &L->a, &L->b);
+        L->ind = 0;
+        for (const char *p = L->ls; p < L->le && (*p == ' ' || *p == '\t'); p++) L->ind += *p == '\t' ? 4 : 1;
+        /* a block comment over lines */
+        if (inCmt) {
+            L->kind = L_CMT;
+            if (hasText(L->ls, L->le, "*/")) inCmt = false;
+            continue;
+        }
+        if (startsWith(L->a, L->b, "/*") && !hasText(L->a, L->b, "*/")) {
+            inCmt = true;
+            L->kind = L_CMT;
+            continue;
+        }
+        if (startsWith(L->a, L->b, "/*") && L->b - L->a >= 4 && L->b[-1] == '/' && L->b[-2] == '*') {
+            L->kind = L_CMT;
+            continue;
+        }
+        if (L->a < L->b) L->kind = L_CODE;
+        else {
+            const char *p = L->ls;
+            while (p < L->le && isspace((unsigned char)*p)) p++;
+            L->kind = p < L->le ? L_CMT : L_BLANK;
+        }
+    }
+    /* blocks: each `{` line's `}` line, and the block that holds each line */
+    int stack[256], sp = 0;
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE) {
+            L->parent = sp ? stack[sp - 1] : 0;
+            continue;
+        }
+        const char *p = L->a;
+        bool lead = true;
+        L->parent = 0;
+        for (; p < L->b; p++) {
+            if (litAt(p, L->b)) {
+                const char *e = litEnd(p, L->b);
+                if (!e) break;
+                if (lead) {
+                    L->parent = sp ? stack[sp - 1] : 0;
+                    lead = false;
+                }
+                p = e - 1;
+                continue;
+            }
+            if (*p == '}') {
+                if (sp > 0) cx->L[stack[--sp]].blockEnd = l;
+                if (lead) continue;
+            } else if (!isspace((unsigned char)*p)) {
+                if (lead) {
+                    L->parent = sp ? stack[sp - 1] : 0;
+                    lead = false;
+                }
+                if (*p == '{' && sp < 256) stack[sp++] = l;
+            }
+        }
+        if (lead) L->parent = sp ? stack[sp - 1] : 0;
+    }
+    /* Allman: a head whose `{` is alone on the next line holds it */
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || endsWith(L, ';') || endsWith(L, '{') || endsWith(L, '}') || endsWith(L, ',')) continue;
+        int m = nextCode(cx, l);
+        if (!m || !spanIs(cx->L[m].a, cx->L[m].b, "{")) continue;
+        bool head = isHeadLine(cx, L) || isClassLine(L) || startsWord(L->a, L->b, "namespace") || startsWord(L->a, L->b, "type") ||
+                    startsWord(headWord(L), L->b, "switch");
+        if (!head && lexRange(L->a, L->b)) {
+            int nt, cp;
+            head = methodHead(skipMods(0), &nt, &cp);
+        }
+        if (!head) continue;
+        L->allman = true;
+        L->spanEnd = m;
+        L->blockEnd = cx->L[m].blockEnd;
+        for (int k = l + 1; k <= m; k++) cx->L[k].inSpan = l;
+    }
+    /* the classes and methods first */
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || L->inSpan) continue;
+        if (!L->spanEnd) L->spanEnd = l;
+        if (startsWord(L->a, L->b, "namespace") && !endsWith(L, ';')) {
+            L->wrap = 1;
+            if (L->blockEnd > l && spanIs(cx->L[L->blockEnd].a, cx->L[L->blockEnd].b, "}")) cx->L[L->blockEnd].wrap = 2;
+            continue;
+        }
+        if (startsWord(L->a, L->b, "type") && !hasText(L->a, L->b, "}")) {
+            /* Aether's own `type T {` over lines, or a C# class under Aether's word */
+            int be = L->blockEnd ? L->blockEnd : l;
+            if (be <= l || !lexRange(L->a, cx->L[be].b)) continue;
+            int ob = findTop(0, g_nt, "{"), cb = ob > 0 ? closeOf(ob) : -1;
+            bool aeth = cb > 0;
+            for (int k = ob + 1; aeth && k < cb;) {
+                int e = findTop(k, cb, ";");
+                if (e < 0) e = cb;
+                if (g_t[k].k != K_ID || !tIs(k + 1, ":")) aeth = false;
+                k = e + 1;
+            }
+            STy *T;
+            if (!aeth && readClass(cx, 0, g_nt, &T) == 2) {
+                L->wrap = 1;
+                if (spanIs(cx->L[be].a, cx->L[be].b, "}")) cx->L[be].wrap = 2;
+                continue;
+            }
+            L->spanEnd = be;
+            for (int k2 = l + 1; k2 <= be; k2++) cx->L[k2].inSpan = l;
+            if (aeth) {
+                L->aeth = true;
+                learnAeth(cx, l);
+            }
+            continue;
+        }
+        if (isClassLine(L)) {
+            int be = L->blockEnd ? L->blockEnd : l;
+            if (!lexRange(L->a, cx->L[be].b)) continue;
+            STy *T;
+            int k = skipMods(0);
+            int r = (tIs(k, "class") || tIs(k, "struct") || tIs(k, "record")) ? readClass(cx, k, g_nt, &T) : 0;
+            if (r == 2) {
+                L->wrap = 1;
+                if (be > l && spanIs(cx->L[be].a, cx->L[be].b, "}")) cx->L[be].wrap = 2;
+            } else if (r == 1 || be > l) {
+                /* a class of data is one statement; another class is still read as one */
+                L->spanEnd = be;
+                for (int k2 = l + 1; k2 <= be; k2++) cx->L[k2].inSpan = l;
+            }
+            continue;
+        }
+        readMethod(cx, l);
+    }
+    /* statements over several lines */
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || L->inSpan || L->wrap) continue;
+        if (!L->spanEnd) L->spanEnd = l;
+        if (L->spanEnd > l && !L->allman) continue;
+        if (aethLine(L)) continue;
+        bool head = isHeadLine(cx, L);
+        bool sw = startsWord(headWord(L), L->b, "switch");
+        if (sw) {
+            /* a `switch` is one statement */
+            int be = L->blockEnd;
+            if (be > l) {
+                L->spanEnd = be;
+                L->allman = false;
+                for (int k = l + 1; k <= be; k++) cx->L[k].inSpan = l;
+            }
+            continue;
+        }
+        if (L->allman) {
+            L->opener = true;
+            continue;
+        }
+        if (endsWith(L, '{') && (head || *L->a == '}')) {
+            L->opener = true;
+            continue;
+        }
+        if (endsWith(L, '{') && lexRange(L->a, L->b)) {
+            int nt, cp;
+            if (methodHead(skipMods(0), &nt, &cp)) {
+                L->opener = true;
+                continue;
+            }
+        }
+        int net = netBrackets(L->a, L->b, NULL);
+        if (head && net == 0 && (endsWith(L, ';') || endsWith(L, '}'))) continue;
+        if (head && !endsWith(L, '{')) {
+            int m = bracelessEnd(cx, l);
+            if (m > l) {
+                L->spanEnd = m;
+                for (int k = l + 1; k <= m; k++) cx->L[k].inSpan = l;
+            }
+            continue;
+        }
+        if (*L->a == '}' || (net == 0 && (endsWith(L, ';') || endsWith(L, '}')))) continue;
+        /* a statement goes on to the line that ends it with `;` */
+        int d = net, m = l;
+        while (m < n && m < l + 60) {
+            if (d == 0 && endsWith(&cx->L[m], ';')) break;
+            m++;
+            if (cx->L[m].kind != L_CODE) continue;
+            d += netBrackets(cx->L[m].a, cx->L[m].b, NULL);
+            if (d < 0) break;
+        }
+        if (d != 0 || !endsWith(&cx->L[m], ';') || m == l) continue;
+        L->spanEnd = m;
+        for (int k = l + 1; k <= m; k++) cx->L[k].inSpan = l;
+    }
+    /* the names `Main` (or the program's top) declares */
+    for (int l = 1; l <= n && cx->ntop < 48; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || L->inSpan || L->wrap) continue;
+        int p = L->parent;
+        if (p && cx->L[p].inSpan) p = cx->L[p].inSpan;
+        if (p && !cx->L[p].wrap) continue;
+        if (!lexRange(L->a, cx->L[L->spanEnd > l ? L->spanEnd : l].b)) continue;
+        int k = skipMods(0);
+        char ty[64];
+        bool nb;
+        int nm = declAt(cx, k, g_nt, ty, sizeof(ty), &nb);
+        if (nm == -1 && tIs(k, "let") && g_t[k + 1].k == K_ID) nm = k + 1;
+        if (nm == -1 && tIs(k, "let") && tIs(k + 1, "(") && g_t[k + 2].k == K_ID) nm = k + 2;
+        if (nm < 0) continue;
+        tokText(nm, cx->top[cx->ntop++], sizeof(cx->top[0]));
+        /* `int a = 0, b = 0;` */
+        for (int q = nm + 1, d = 0; q < g_nt && cx->ntop < 48; q++) {
+            if (isOpen(q)) d++;
+            else if (isClose(q)) d--;
+            else if (d == 0 && tIs(q, ",") && g_t[q + 1].k == K_ID && (tIs(q + 2, "=") || tIs(q + 2, ",") || tIs(q + 2, ";")))
+                tokText(q + 1, cx->top[cx->ntop++], sizeof(cx->top[0]));
+        }
+    }
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || L->inSpan) {
+            L->res = R_SAME;
+            continue;
+        }
+        SBuf o;
+        binit(&o, L->xl, sizeof(L->xl));
+        cx->forms = 0;
+        L->res = xLine(cx, l, &o, L->why, sizeof(L->why));
+        if (L->res == R_OK && !o.ok) L->res = R_FAIL;
+        if (L->res == R_OK && cx->pre[0]) {
+            /* statements that go first */
+            char tmp[SXL];
+            snprintf(tmp, sizeof(tmp), "%s", L->xl);
+            int r = snprintf(L->xl, sizeof(L->xl), "%s%s", cx->pre, tmp);
+            if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = R_FAIL;
+        }
+        size_t xn = strlen(L->xl);
+        while (xn && L->xl[xn - 1] == ' ') L->xl[--xn] = '\0';
+        /* a line that reads the same in both */
+        if (L->res == R_OK && L->spanEnd == l && spanIs(L->a, L->b, L->xl)) L->res = R_SAME;
+        if (L->res == R_OK && !xn) L->res = R_FAIL;
+        L->forms = cx->forms;
+    }
+    return cx;
+}
+/* ---- whether the program is C# ---- */
+
+bool aetherLooksLikeCs(const char *src) {
+    if (!src) return false;
+    int strong = 0, weak = 0;
+    for (const char *ls = src; *ls;) {
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *a = ls, *b = le;
+        trim(&a, &b);
+        ls = *le ? le + 1 : le;
+        if (a >= b || startsWith(a, b, "//")) continue;
+        /* other languages' own: Java, Swift, Go, Rust, JavaScript, Python, C++, Kotlin */
+        if (hasText(a, b, "System.out") || hasText(a, b, "void main(String") || startsWord(a, b, "import") ||
+            startsWord(a, b, "package") || startsWord(a, b, "func") || hasText(a, b, ":=") || hasText(a, b, "fmt.") ||
+            hasText(a, b, "let mut ") || hasText(a, b, "fn main(") || hasText(a, b, "println!") ||
+            hasText(a, b, "console.log") || startsWord(a, b, "function") || startsWord(a, b, "def") ||
+            startsWith(a, b, "#include") || hasText(a, b, "std::") || startsWord(a, b, "fun") || startsWord(a, b, "val") ||
+            hasText(a, b, "printfn") || startsWord(a, b, "guard"))
+            return false;
+        if (startsWord(a, b, "using") && (hasWord(a, b, "System") || startsWith(a, b, "using System."))) {
+            strong += 2;
+            continue;
+        }
+        static const char *const sm[] = { "Console.WriteLine(", "Console.Write(", "static void Main(", "{ get; set; }",
+                                          "{ get; init; }", "{ get; }", "out var ", ".TryParse(", "foreach (",
+                                          "TryGetValue(", "string.Join(", "string.IsNullOrEmpty(", NULL };
+        bool st = false;
+        for (int i = 0; sm[i] && !st; i++)
+            if (hasText(a, b, sm[i])) st = true;
+        if (st) {
+            strong++;
+            continue;
+        }
+        static const char *const wm[] = { "new List<", "new Dictionary<", ".Select(", ".Where(", ".OrderBy(", "$\"",
+                                          ".ToLower()", ".Trim()", ".Length", ".Count", "++;", NULL };
+        for (int i = 0; wm[i]; i++)
+            if (hasText(a, b, wm[i])) {
+                weak++;
+                break;
+            }
+    }
+    return strong >= 2 || (strong >= 1 && weak >= 1);
+}
+
+/* ---- the hint ---- */
+
+/* the forms for lines the hint does not tell, most needed first */
+static const struct {
+    unsigned bit;
+    const char *text;
+} kForms[] = {
+    { F_WRAP, "the program's statements run from the top: `class Program {` and `static void Main(string[] args) {` "
+              "go, and so do their `}`" },
+    { F_PRINT, "`Console.WriteLine($\"{a}: {b}\")` is `fx { println(a, \": \", b); }`" },
+    { F_TYPE, "`class T { public int N { get; set; } }` is `type T { N: Int; }` and `new T { N = 1 }` is `new T { N: 1 }`" },
+    { F_TRY, "`decimal.TryParse(s, out var x)` is `let (x, xOk) = try_parse_real(s);` and then `xOk`, and "
+             "`m.TryGetValue(k, out var v)` is `let v: T = get(m, k, new T { });` and then `has(m, k)`" },
+    { F_FUN, "`static int F(string s) {` is `fn F(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
+             "`ret`" },
+    { F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; break; }` is an `if` chain: `if s == \"a\" { ... } "
+                "else { ... }`" },
+    { F_LINQ, "a lambda is the loop it stands for: `var ys = xs.Select(x => f(x)).ToList();` is `let ys: T[] = []; loop "
+              "x in xs { ys = ys + [f(x)]; }`, and `.Where(x => c)` keeps an item in an `if c { ... }`" },
+    { F_SORT, "`xs.OrderByDescending(x => x.A).ThenBy(x => x.B)` is `sorted_by_desc(sorted_by(xs, \"B\"), \"A\")`, "
+              "the last key innermost" },
+    { F_MAP, "`Dictionary<string, T>` is `Map[Text, T]`, `new Dictionary<string, T>()` is `{}`, `m.ContainsKey(k)` "
+             "is `has(m, k)` and `m.Values` is `values(m)`" },
+    { F_FMT, "`{x:F2}` and `x.ToString(\"F2\")` are `format_float(x, 2)`" },
+    { F_METHOD, "`s.ToLower()` is `lower(s)`, `s.Trim()` is `trim(s)`, `s.Split(',')` is `split(s, \",\")`, `xs.Length` "
+                "and `xs.Count` are `length(xs)`, `string.Join(\", \", xs)` is `join(xs, \", \")` and "
+                "`string.IsNullOrEmpty(s)` is `s == \"\"`" },
+    { F_INC, "`n++` is `n += 1;`" },
+    { F_CONV, "`int.Parse(s)` is `parse_int(s)`, `(double)n` is `real(n)`, and `/` on two Ints is `div`" },
+    { F_BLOCK, "`foreach (var x in xs) {` is `loop x in xs {`, `for (int i = 0; i < n; i++) {` is `loop i in 0..n {` "
+               "and `if (c) {` is `if c {`" },
+    { F_OPT, "a nullable is a value and a `Bool` that says it is there: `int? best = null;` is `let best: Int = 0; let "
+             "hasBest: Bool = false;`" },
+    { F_DECL, "`var x = 0;` and `int x = 0;` are `let x: Int = 0;`, and `decimal` and `double` are `Real`" },
+    { F_LIST, "`List<string>` and `string[]` are `Text[]`, `new List<string> { \"a\" }` is `[\"a\"]` and `xs.Add(x);` is "
+              "`xs = xs + [x];`" },
+    { F_PROP, "a computed property, `public int P => A * 2;`, is a function of its record: `fn P(t: T) -> Int { ret "
+              "t.A * 2; }`" },
+};
+
+typedef struct {
+    int line;
+    bool del;
+} STold;
+
+static int unitOf(SCx *cx, int l) {
+    while (cx->L[l].inSpan) l = cx->L[l].inSpan;
+    return l;
+}
+
+static void putLines(SBuf *h, SCx *cx, int l) {
+    if (cx->L[l].spanEnd > l) bputf(h, "%d to %d", l, cx->L[l].spanEnd);
+    else bputf(h, "%d", l);
+}
+
+static const char *csHint(int line) {
+    const char *src = aetherGetLastSource();
+    if (!src || line < 1 || !aetherLooksLikeCs(src)) return NULL;
+    if (src == g_csLastSrc && strlen(src) == g_csLastLen && line == g_csLastLine) {
+        snprintf(g_csHint, sizeof(g_csHint), "this is C#: the hint above tells line %d.", line);
+        return g_csHint;
+    }
+    SCx *cx = planFor(src);
+    if (!cx || line > cx->n) return NULL;
+    if (getenv("AETHER_CS_DEBUG"))
+        for (int l = 1; l <= cx->n; l++)
+            fprintf(stderr, "cs %3d %c %s\n", l, "SODF"[cx->L[l].res & 3],
+                    cx->L[l].res == R_OK ? cx->L[l].xl : cx->L[l].res == R_DEL ? cx->L[l].why : "");
+    int target = line;
+    int delLead = 0;
+    if (cx->L[line].inSpan) {
+        target = unitOf(cx, line);
+        if (cx->L[target].res != R_OK) target = 0;
+    }
+    if (target && cx->L[target].res == R_DEL) {
+        delLead = target;
+        target = 0;
+        for (int k = 1; k <= cx->n && !target; k++)
+            if (cx->L[k].res == R_OK && !cx->L[k].inSpan) target = k;
+    } else if (target && cx->L[target].res != R_OK) {
+        int was = target;
+        target = 0;
+        for (int l = was - 1; l >= 1 && l >= was - 2; l--) {
+            if (cx->L[l].kind == L_BLANK) continue;
+            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+            break;
+        }
+        if (!target)
+            for (int l = 1; l <= cx->n && !target; l++)
+                if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+        if (!target && cx->L[was].res != R_FAIL) return NULL;
+    } else if (!target) {
+        for (int l = 1; l <= cx->n && !target; l++)
+            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+    }
+    bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
+    if (!told) return NULL;
+    if (delLead) told[delLead] = true;
+    STold items[24];
+    int ni = 0, nk = 0;
+    size_t total = 0;
+    if (target) {
+        items[0].line = target;
+        items[0].del = false;
+        ni = nk = 1;
+        total = strlen(cx->L[target].xl);
+        told[target] = true;
+    }
+    for (int l = 1; l <= cx->n && ni < 22; l++) {
+        SLine *L = &cx->L[l];
+        if (told[l] || L->res == R_SAME || L->res == R_FAIL || L->inSpan) continue;
+        if (L->res == R_DEL) {
+            items[ni].line = l;
+            items[ni].del = true;
+            ni++;
+            told[l] = true;
+            continue;
+        }
+        if (nk >= 9 || total + strlen(L->xl) > 1500) continue;
+        items[ni].line = l;
+        items[ni].del = false;
+        ni++;
+        nk++;
+        total += strlen(L->xl);
+        told[l] = true;
+    }
+    SBuf h;
+    binit(&h, g_csHint, sizeof(g_csHint));
+    SLine *F = &cx->L[target];
+    if (delLead) {
+        bput(&h, cx->L[delLead].spanEnd > delLead ? "this is C#: delete lines " : "this is C#: delete line ");
+        putLines(&h, cx, delLead);
+        bputf(&h, ": %s.", cx->L[delLead].why);
+    }
+    else if (!target) bput(&h, "this is C#:");
+    else if (target == line && F->spanEnd <= target) bputf(&h, "this is C#: in Aether the line is `%s`.", F->xl);
+    else {
+        bput(&h, "this is C#: in Aether line");
+        if (F->spanEnd > target) bput(&h, "s");
+        bput(&h, " ");
+        putLines(&h, cx, target);
+        bputf(&h, " %s `%s`.", F->spanEnd > target ? "are" : "is", F->xl);
+    }
+    int rest[24], nr = 0;
+    for (int i = delLead || !target ? 0 : 1; i < ni; i++)
+        if (!items[i].del) rest[nr++] = i;
+    for (int i = 1; i < nr; i++)
+        for (int k = i; k > 0 && items[rest[k]].line < items[rest[k - 1]].line; k--) {
+            int t = rest[k];
+            rest[k] = rest[k - 1];
+            rest[k - 1] = t;
+        }
+    if (nr == 1) {
+        int l = items[rest[0]].line;
+        bput(&h, cx->L[l].spanEnd > l ? " Lines " : " Line ");
+        putLines(&h, cx, l);
+        bputf(&h, " %s C# %s: in Aether %s `%s`.", cx->L[l].spanEnd > l ? "are" : "is", delLead ? "as well" : "too",
+              cx->L[l].spanEnd > l ? "they are" : "it is", cx->L[l].xl);
+    } else if (nr > 1) {
+        bput(&h, " Lines ");
+        for (int i = 0; i < nr; i++) {
+            bput(&h, i == 0 ? "" : i == nr - 1 ? " and " : ", ");
+            putLines(&h, cx, items[rest[i]].line);
+        }
+        bputf(&h, " are C# %s: in Aether they are ", delLead ? "as well" : "too");
+        for (int i = 0; i < nr; i++)
+            bputf(&h, "%s`%s`", i == 0 ? "" : i == nr - 1 ? " and " : ", ", cx->L[items[rest[i]].line].xl);
+        bput(&h, ".");
+    }
+    bool done[24] = { false };
+    for (int i = 0; i < ni; i++) {
+        if (!items[i].del || done[i] || items[i].line == delLead) continue;
+        const char *why = cx->L[items[i].line].why;
+        int grp[24], ng = 0;
+        for (int k = i; k < ni; k++)
+            if (items[k].del && !done[k] && !strcmp(cx->L[items[k].line].why, why)) {
+                grp[ng++] = k;
+                done[k] = true;
+            }
+        bput(&h, ng > 1 ? " Delete lines " : " Delete line ");
+        for (int k = 0; k < ng; k++) {
+            bput(&h, k == 0 ? "" : k == ng - 1 ? " and " : ", ");
+            putLines(&h, cx, items[grp[k]].line);
+        }
+        bputf(&h, ": %s.", why);
+    }
+    int more = 0, firstMore = 0, lastMore = 0;
+    unsigned toldForms = 0, pending = 0;
+    for (int l = 1; l <= cx->n; l++) {
+        SLine *L = &cx->L[l];
+        if (told[l]) {
+            toldForms |= L->forms;
+            continue;
+        }
+        if (L->kind != L_CODE || L->inSpan || (L->res != R_OK && L->res != R_FAIL)) continue;
+        more++;
+        if (!firstMore) firstMore = l;
+        lastMore = l;
+        pending |= L->forms;
+    }
+    if (more) {
+        bool only = !target && !delLead && !ni;
+        if (more == 1 && cx->L[firstMore].spanEnd > firstMore)
+            bputf(&h, only ? " lines %d to %d are still C#" : " Lines %d to %d are still C#", firstMore,
+                  cx->L[firstMore].spanEnd);
+        else if (more == 1) bputf(&h, only ? " line %d is still C#" : " Line %d is still C#", firstMore);
+        else bputf(&h, only ? " %d lines, %d to %d, are still C#" : " %d more lines, %d to %d, are still C#", more,
+                   firstMore, lastMore);
+        /* a line this file cannot tell still has the forms its words name */
+        for (int l = 1; l <= cx->n; l++) {
+            SLine *L = &cx->L[l];
+            if (told[l] || L->res != R_FAIL || L->inSpan) continue;
+            const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
+            if (hasText(L->a, e, "Console.Write")) pending |= F_PRINT;
+            if (hasText(L->a, e, "TryParse") || hasText(L->a, e, "TryGetValue")) pending |= F_TRY;
+            if (hasText(L->a, e, ".Select(") || hasText(L->a, e, ".Where(")) pending |= F_LINQ;
+            if (hasText(L->a, e, "OrderBy") || hasText(L->a, e, ".Sort(")) pending |= F_SORT;
+            if (hasWord(L->a, e, "switch")) pending |= F_SWITCH;
+            if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= F_INC;
+            if (hasText(L->a, e, "Dictionary")) pending |= F_MAP;
+            if (hasText(L->a, e, "List<") || hasText(L->a, e, "[]")) pending |= F_LIST;
+            if (hasWord(L->a, e, "foreach") || hasWord(L->a, e, "for")) pending |= F_BLOCK;
+            if (hasText(L->a, e, "{ get;")) pending |= F_TYPE;
+            if (hasText(L->a, e, ":F") || hasText(L->a, e, "ToString(\"")) pending |= F_FMT;
+            if (hasText(L->a, e, ".ToLower") || hasText(L->a, e, ".Trim") || hasText(L->a, e, ".Length") ||
+                hasText(L->a, e, ".Count") || hasText(L->a, e, ".Split") || hasText(L->a, e, "string."))
+                pending |= F_METHOD;
+            if (hasText(L->a, e, ".Parse(") || hasText(L->a, e, "(double)") || hasText(L->a, e, "(int)")) pending |= F_CONV;
+            if (hasWord(L->a, e, "var")) pending |= F_DECL;
+            if (hasText(L->a, e, "?")) pending |= F_OPT;
+        }
+        int nf = 0;
+        unsigned shown = 0;
+        for (int pass = 0; pass < 2 && nf < 5; pass++)
+            for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
+                unsigned bit = kForms[i].bit;
+                if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
+                if (h.u + strlen(kForms[i].text) + 60 > 2400) continue;
+                bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", kForms[i].text);
+                shown |= bit;
+                nf++;
+            }
+        bput(&h, nf ? "; and each statement ends with `;`." : ".");
+    }
+    free(told);
+    if (!h.ok) return NULL;
+    if (!aetherStderrMuted()) {
+        g_csLastSrc = src;
+        g_csLastLen = strlen(src);
+        g_csLastLine = line;
+    }
+    return g_csHint;
+}
+
+const char *aetherCsLineHint(int line) { return csHint(line); }

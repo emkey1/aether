@@ -1,0 +1,89 @@
+const std = @import("std");
+
+// score lines: name,subject,score
+pub fn main() !void {
+    const stdout = std.io.getStdOut().writer();
+    const lines = [_][]const u8{ "Ana,math,91", "ana,art,76", "ana,sci,89", "bo,math,97", "BO,sci,88", "cy,art,55", "cy,art,61", "dee,hist,x", "dee,hist,101", ",art,62", "dee,,50", "short", "eve,pad,90,extra", "eve,pad,70", "eve,pad,95" };
+
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    const Student = struct { name: []const u8, count: u32, total: u32, best_subject: []const u8, best_score: u32 };
+    var students = std.ArrayList(Student).init(allocator);
+    var index = std.StringHashMap(usize).init(allocator);
+
+    var skipped: u32 = 0;
+    var subject_top = std.StringHashMap(Student).init(allocator);
+
+    for (lines) |line| {
+        var it = std.mem.tokenizeScalar(u8, line, ',');
+        const name = it.next() orelse { skipped += 1; continue; };
+        const subject = it.next() orelse { skipped += 1; continue; };
+        const score_text = it.next() orelse { skipped += 1; continue; };
+        if (it.next() != null) { skipped += 1; continue; }
+        if (name.len == 0 or subject.len == 0) { skipped += 1; continue; }
+        const score = std.fmt.parseInt(u32, score_text, 10) catch { skipped += 1; continue; };
+        if (score > 100) { skipped += 1; continue; }
+        const lower = try std.ascii.allocLowerString(allocator, name);
+
+        if (index.get(lower)) |i| {
+            var s = &students.items[i];
+            s.count += 1;
+            s.total += score;
+            if (score > s.best_score or (score == s.best_score and std.mem.lessThan(u8, subject, s.best_subject))) {
+                s.best_score = score;
+                s.best_subject = subject;
+            }
+        } else {
+            try students.append(.{ .name = lower, .count = 1, .total = score, .best_subject = subject, .best_score = score });
+            try index.put(lower, students.items.len - 1);
+        }
+
+        const top = subject_top.get(subject);
+        if (top == null or score > top.?.best_score or (score == top.?.best_score and std.mem.lessThan(u8, lower, top.?.name))) {
+            try subject_top.put(subject, .{ .name = lower, .count = 1, .total = score, .best_subject = subject, .best_score = score });
+        }
+    }
+
+    for (students.items) |s| {
+        const mean = @as(f64, @floatFromInt(s.total)) / @as(f64, @floatFromInt(s.count));
+        try stdout.print("{s}: {d} scores, mean {d:.1}, best {s}, grade {c}\n", .{ s.name, s.count, mean, s.best_subject, grade(mean) });
+    }
+
+    std.mem.sort(Student, students.items, {}, struct {
+        fn lessThan(_: void, a: Student, b: Student) bool {
+            const am = @as(f64, @floatFromInt(a.total)) / @as(f64, @floatFromInt(a.count));
+            const bm = @as(f64, @floatFromInt(b.total)) / @as(f64, @floatFromInt(b.count));
+            if (am != bm) return am > bm;
+            return std.mem.lessThan(u8, a.name, b.name);
+        }
+    }.lessThan);
+
+    for (students.items, 0..) |s, i| {
+        if (i > 0) try stdout.writeAll(", ");
+        try stdout.print("{s}", .{s.name});
+    }
+    try stdout.writeAll("\n");
+
+    var subj_names = std.ArrayList([]const u8).init(allocator);
+    var sit = subject_top.keyIterator();
+    while (sit.next()) |k| try subj_names.append(k.*);
+    std.mem.sort([]const u8, subj_names.items, {}, struct {
+        fn lessThan(_: void, a: []const u8, b: []const u8) bool { return std.mem.lessThan(u8, a, b); }
+    }.lessThan);
+    for (subj_names.items) |subj| {
+        const t = subject_top.get(subj).?;
+        try stdout.print("{s}: {d} {s}\n", .{ subj, t.best_score, t.name });
+    }
+
+    try stdout.print("skipped: {d}\n", .{ skipped });
+}
+
+fn grade(mean: f64) u8 {
+    if (mean >= 90) return 'A';
+    if (mean >= 80) return 'B';
+    if (mean >= 70) return 'C';
+    if (mean >= 60) return 'D';
+    return 'F';
+}

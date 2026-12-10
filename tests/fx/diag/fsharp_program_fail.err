@@ -1,0 +1,8 @@
+this is F#: delete line 1: Aether's builtins need no `open`.
+`type Reading { Station: Text; Day: Text; Temp: Real; }`
+`let skipped: Int = 0;`
+`fn parse(line: Text) -> (Reading, Bool) {`
+`let parts: Text[] = split(line, ",");`
+`if length(parts) == 3 { let s: Text = parts[0]; let d: Text = parts[1]; let t: Text = parts[2];`
+`if trim(s) == "" || trim(d) == "" { ret (new Reading { }, false);`
+!open(System)

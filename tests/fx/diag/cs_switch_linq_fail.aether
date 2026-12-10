@@ -1,0 +1,39 @@
+
+// transactions: account,kind,amount
+type Account { Name: Text; Balance: Real; Deposits: Int; Withdrawals: Int; }
+
+        let lines: Text[] = ["Ann,deposit,50.00", "bob,deposit,20.50", "ann,withdraw,14.50", "cy,deposit,10.00", "CY,withdraw,10.00", "cy,withdraw,5.00", "bob,withdraw,25.00", "dee,deposit,0", "dee,withdraw,-3.00", "Ann,transfer,5.00", "bad line", ",deposit,7.00", "eve,DEPOSIT,8.00", "BoB,deposit,9.25", "ann,withdraw,x", "eve,deposit,3.00"];
+
+        let accounts: Map[Text, Account] = {};
+        let skipped: Int = 0; let refused: Int = 0;
+
+        loop line in lines {
+            let parts: Text[] = []; loop part in split(line, ",") { parts = parts + [trim(part)]; }
+            if length(parts) != 3 || parts[0] == "" { skipped += 1; continue; }
+            let (amount, amountOk) = try_parse_real(parts[2]); if !amountOk || amount <= 0.0 { skipped += 1; continue; }
+            let name: Text = lower(parts[0]);
+            if (parts[1] != "deposit" && parts[1] != "withdraw") { skipped++; continue; }
+            if (!accounts.TryGetValue(name, out var acc)) {
+                acc = new Account { Name = name };
+                accounts[name] = acc;
+            }
+            switch (parts[1]) {
+                case "deposit":
+                    acc.Balance += amount;
+                    acc.Deposits++;
+                    break;
+                case "withdraw":
+                    if (amount > acc.Balance) { refused++; break; }
+                    acc.Balance -= amount;
+                    acc.Withdrawals++;
+                    break;
+            }
+        }
+
+        foreach (var a in accounts.Values.OrderBy(a => a.Name))
+            Console.WriteLine($"{a.Name}: {a.Balance:F2}, {a.Deposits} deposits, {a.Withdrawals} withdrawals");
+
+        var ranked = accounts.Values.OrderByDescending(a => a.Balance).ThenBy(a => a.Name).Select(a => a.Name);
+        Console.WriteLine("by balance: " + string.Join(", ", ranked));
+
+        Console.WriteLine($"refused: {refused}, skipped: {skipped}");

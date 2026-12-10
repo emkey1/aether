@@ -1,0 +1,4 @@
+this is Zig: delete lines 4 to 7: `sorted_by(rs, "field")` needs no comparing function.
+`ps = sorted_by_desc(sorted_by(ps, "name"), "score");`
+`qs = sorted_by(qs, "name");`
+!the hint above

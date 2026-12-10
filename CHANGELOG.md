@@ -15,6 +15,201 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-10
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1368, the C# series.
+
+- `sorted_by(keys(m), "f")`, when `f` is a field of the map's record values, is told as `sorted_by(values(m), "f")`,
+  each item the record itself, and `sorted(keys(m))` for the keys, in place of a record of each key with an `Int` value
+  (round 1368 wrote it for C#'s `accounts.Values.OrderBy(a => a.Name)`).
+
+## 2026-12-10-9
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1367, the C# series' first task.
+
+- A C# module (`cs_hints.c`), as the Swift one: when the program is plainly C#, the error line, up to eight more of
+  its C# lines from the top and the lines Aether does without are told in Aether. `using` lines go, and so do `class
+  Program`, `static void Main(...)` and a namespace with their `}` (also under Aether's `type`); a class of `{ get;
+  set; }` properties, fields and a constructor that sets them, or a positional `record`, is a `type`; a static method
+  is an `fn`, its parameters renamed when `Main` declares the same names (they become top-level).
+- Statements: `var x = e;` and `int a = 0, b = 0;` as `let`s, `n++` as `n += 1;`, `xs.Add(x)` as `xs = xs + [x];`,
+  `Console.WriteLine($"{a}: {b:F2}")` as `println`'s pieces with `format_float`, a `switch` of `case "a": ... break;`
+  as an `if` chain (an `if (c) { ...; break; }` inside an arm keeps the rest in its `else`), a braceless `foreach`
+  or `if` with the line under it, braces on lines of their own, and `for (int i = 0; i < n; i++)` as `loop i in 0..n`.
+- `decimal.TryParse(s, out var x)` is `try_parse_real` and the `Bool` it gives (run only when the parts of the
+  condition before it let C# reach it), `m.TryGetValue(k, out var v)` is `get` and `has`, a lambda is the loop it
+  stands for (`Select`, `Where`, `Sum`, `Count`, `Max`), `OrderBy`/`OrderByDescending`/`ThenBy` on fields are nested
+  `sorted_by` and `sorted_by_desc` with the last key innermost, and a map sorted or filtered is a list of its entries.
+- The two C# fixtures that named only the `class Program` (or `type Program`) around the program now get the whole
+  program told.
+
+## 2026-12-10-8
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's rounds 1363 and 1365, the Swift series.
+
+- The Swift module tells an `enum` with text cases (`enum Grade: String { case a = "A", ... }`): its `static func`s
+  as functions named for it (`Grade.from(avg)` is `gradeFrom(avg)`, with its `switch` over ranges as an `if` chain),
+  `.a` and `Grade.a` as `"A"` and `.rawValue` as the value itself, also after the enum's lines are mended away.
+- It also tells `Dictionary(grouping: xs, by: { $0.k })` as a map of lists filled by a loop, `for (k, v) in
+  m.sorted(by: { $0.key < $1.key })` as a loop over `sorted(keys(m))`, `xs.max { a, b in ... }` and `min` as the loop
+  Swift runs, a map's `filter { ... }` and `.keys` after it, and a closure over a map's entries written `{ (k, v) in
+  ... }`.
+- A `guard a, b, let n = Int(parts[2]), ... else` keeps Swift's order: the parse runs only when the checks before it
+  hold, so a short line no longer stops at an index past the end. A closure inside a closure keeps the outer `$0`.
+- The form for a sort by computed keys quotes the program's own sort, with `sorted_by_desc` where the closure has
+  `>` (round 1363 sorted its table by points lowest first from the generic example).
+
+## 2026-12-10-7
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1362, the Swift series' first task.
+
+- A Swift module (`swift_hints.c`), as the Zig, Nim and F# ones: when the program is plainly Swift, the error line,
+  up to nine more of its Swift lines from the top and the lines Aether does without are told in Aether. Before it,
+  round 1362's program got only the general `import` hint.
+- It tells `struct` (fields with or without types, defaults, and a computed property as a function of the record),
+  `T(name: x)` as `new T { ... }`, `let`/`var` with the type worked out, `[String: T]` and `[:]` (and
+  `[String: T]()`), an optional (`var best: (a: T, b: U)? = nil`, `T?`) as a value with a `Bool` beside it (`best ==
+  nil`, `best!.x`, `if let b = best`, `best = (a, b)`), `func` with `_` labels, a function that gives `T?` as one that
+  gives `(T, Bool)`, `m[k] ?? d`, `m[k]!`, `m[k, default: 0] += 1`, `guard ... else { ... }` (with `guard let`),
+  `switch` with `case _ where`, values, ranges and `default` as an `if` chain, `for` over lists, ranges, `enumerated()`
+  and a map's entries, `split(separator:)` (with its empty pieces left out, as Swift does), `.map`, `.filter`,
+  `.compactMap { Int($0) }` as loops, `xs.sorted { ... }` by fields, by computed keys (a row type and stable sorts) or
+  with a ternary, a map sorted by value through an entry type, `prefix(n)`, `joined(separator:)`, `reduce(0, +)`,
+  `Double(n)`, `Int(s)` as `try_parse_int`, `/` on two Ints as `div`, `String(format: "%.2f", x)`, and `print` with
+  `\(...)` as `fx { println(...); }`, also when only the effect check (FX-001) sees the line.
+- It learns from lines already mended: their types, functions (a function of one record as its computed property),
+  variables and `has...` flags, so a program part way through keeps the same words.
+
+## 2026-12-10-6
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1360, the F# series' second task.
+
+- The F# module tells .NET's maps: `Dictionary<string, T>()` (and `ResizeArray<T>()`) as `{}` (and `[]`),
+  `dict [ "a", 1.5; ... ]` and `Map.ofList` as a map literal, records with `mutable` fields, `match
+  d.TryGetValue(k) with | true, v -> ... | _ -> ...` as `let vOk: Bool = has(d, k);` with its arms as `if vOk { let
+  v: T = d[k];` and `} else {`, the same `match` in parentheses as a value (`if has(d, k) { d[k] } else { 0 }`),
+  `for KeyValue(k, v) in d do` and `for kv in d do` with `kv.Key` and `kv.Value`, a map sorted by its keys
+  (`Seq.sortBy (fun kv -> kv.Key)`) as `sorted(keys(d))`, and a map sorted by a value (`fun kv -> (-kv.Value.F,
+  kv.Key)`) as a declared row type, a loop that fills it and the stable sorts.
+- It also tells `List.iter (fun x -> ...)` as a loop, `sprintf`, and a pipeline that ends in `|> printfn "...%s"` as
+  the print, and names a step's list from the map it came from (`totalsKeys`, not `namesNames`).
+- A body indented under a deleted `let main argv =` no longer joins the `match` arm above it, and a mended
+  `} else {` keeps its block: the hint closes it where its indentation ends.
+
+## 2026-12-10-5
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1358, the F# series' first program.
+
+- A new module tells F# in Aether's words (`fsharp_hints.c`), as the Nim and Zig ones tell theirs: `open System`
+  (deleted), `type R = { A: string; B: float }`, lists with `;` between the items, `let mutable n = 0` and `n <- e`,
+  `let f (x: string) : R option =` (a function that gives a pair, `(R, Bool)`, with `Some x` and `None` as its
+  `ret`s), `match` as an `if` chain (on `s.Split(',')` with `[| a; b; c |]`, on `Double.TryParse(s)` with
+  `true, v when ...`, on an option with `Some r`, and on texts), `if c then a else b` as a value, `printfn` with
+  `%s`, `%d` and `%.1f`, .NET's `s.Trim()`, `s.ToLower()` and `xs.Length`, and pipelines: `List.map`,
+  `List.filter`, `List.exists`, `List.choose` and `List.groupBy` become the loops that build the same list or map
+  (under the declared name when the whole value is the pipeline), `List.min`, `List.max`, `List.sum` and
+  `List.average` their builtins, `List.maxBy (fun r -> r.F)` `sorted_by_desc(xs, "F")[0]`, `List.sortBy fst` on a
+  group map the walk of its sorted keys, and `List.sortBy (fun (k, rs) -> (-(mean of rs), k))` a list of records
+  of key and value sorted by both. In a program mended part way it reads the Aether lines too (an `fn` head, the
+  variables of `let` and `loop`, a `let (v, vOk) = try_parse_real(...)` before arms, and a last `| _ -> None` whose
+  first arms are Aether already). The OCaml module now leaves an F# program to it: it told `open(System);`.
+
+## 2026-12-10-4
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's rounds 1352 to 1356, the Nim series' two tasks.
+
+- The Nim module tells more of Nim: `initCountTable[string]()` (a `Map[Text, Int]`), `t.inc(k)` and `inc(t, k)` (a
+  count kept with `get`), a count table's `t.sort()` (records of key and count, sorted by count then key) and the
+  `for k, n in t:` after it, `xs.mapIt(...)` (a list built in a loop before the line, under the declared name when
+  the whole value is the `mapIt`), `let n = try: parseInt(s) except ValueError: -1` (`try_parse_int` with the
+  fallback), an `if c: a else: b` used as a value, and `t.mgetOrPut(k, v)` alone on its line (only the put; it left a
+  bare `t[k];` before). In a program mended part way it knows the element type of `loop x in sorted(keys(m))`,
+  `sorted(...)`, `sorted_desc(...)`, `reversed(...)` and `values(m)`. Among the forms it names for the lines it
+  does not tell, `echo` and the sorts now come first (round 1352's program printed with bare `println`).
+- An anonymous record type, `let bookRows: {name: Text, n: Int}[] = [];`, was "missing operator or `=` between `{`
+  and `name`?": it is now "Aether has no anonymous record type", with the type declared under a name from the
+  list's (`type BookRow { name: Text; n: Int; }`), the line told with it, and up to three later lines'
+  `{name: b, n: 1}` literals told as `new BookRow { ... }`.
+
+## 2026-12-10-3
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1351, the first program of a Nim series:
+its answer was SYN-001 at line 1's `import` with the general import hint, since no module knew Nim.
+
+- A Nim module (`src/aether/nim_hints.c`), placed after Zig's: when a program is plainly Nim (`import std/[...]`,
+  `proc f(...) =`, `initTable[`, `toLowerAscii`, `= object`, `echo` with blocks opened by `:`, and the like), the error
+  line, up to eight more of its Nim lines from the top and the lines Aether does without are told in Aether, as the
+  Zig module tells Zig. It reads `import` (deleted), `#` comments, `type Item = object` with its fields below it,
+  `let`, `var` and `const` with Nim's types, `@[...]`, `initTable[K, V]()`, `Item(name: n)`, blocks by indentation
+  (each block's `}` rides on its last line, and a short block is told whole on its first), `if`, `elif`, `else`,
+  `for x in xs`, `for i, x in xs`, `for k, v in t.pairs`, `while`, `case` with `of` lines (one `if` when the `of`
+  lines only `discard`), `try:` with `except ValueError:` around `parseInt` or `parseFloat` (with the `var n: int`
+  before it deleted), `inc`, `notin`, `and`, `or`, `not`, `&`, `$`, `mod`, calls written as methods, `toSeq`,
+  `getOrDefault`, `mgetOrPut`, `formatFloat(x, ffDecimal, n)`, `echo` with `&"..."` and `fmt"..."` (`{x:.1f}`
+  included), `proc` with `result` or `return`, `proc main() =` with its call and `when isMainModule:` (deleted), and
+  `xs.sort()` with a comparing `proc` whose `cmp` keys become `sorted_by` calls, the last key first. In a program
+  mended part way it reads the Aether types, functions and blocks already there.
+- Python's and Zig's modules leave a Nim program to it: its `for line in lines:` blocks are not Python's, and its
+  `try:` and `var n = 0` are not Zig's.
+
+## 2026-12-10-2
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1349, the Zig series' second task, whose
+program the Zig module told only in part: it did not read `std.mem.tokenizeScalar`, so the split and its three
+`it.next()` lines went untold.
+
+- The Zig module reads `std.mem.tokenize*` as it reads `split*`, `std.ascii.allocLowerString` and `lowerString` (and
+  their upper forms) as `lower` and `upper`, `{c}` in a format, `&x` and `|*x|` (records alias), a function's return
+  type at its calls, a `u8` letter as a `Text`, and `let it: Text[] = split(...)` already in Aether with its
+  `it.next()` lines still below it.
+- A map's optional, `const t = m.get(k);`, is deleted and its uses told: `t == null` as `!has(m, k)` and `t.?` as
+  `m[k]`; `if (m.get(k)) |v| {` is `if has(m, k) { let v: V = m[k];`.
+- A comparing function that compares fields (`if (a.score != b.score) return a.score > b.score; return
+  std.mem.lessThan(u8, a.name, b.name);`), named or written inline as `struct { fn lessThan ... }.lessThan`, is told
+  as `sorted_by` calls, the last key first: `ps = sorted_by_desc(sorted_by(ps, "name"), "score");`. One that sorts by
+  a value it computes, such as a mean, is named with its Aether form: a `mean` field set on each record, then
+  `sorted_by_desc(sorted_by(rs, "name"), "mean")`. A multi-line `std.mem.sort(...)` call is one span.
+- A deleted function is deleted whole ("delete lines 4 to 7"), and a hint with no line left to write out still names
+  the Zig lines left and their forms.
+- `) ||` is no longer taken for Zig's `) |` capture, so an Aether `||` after a call no longer marks a line as Zig.
+- The repeat guard of `2026-12-10-1` no longer counts a hint made in the muted forward-declaration pass, which had
+  replaced the first hint for a function header with "the hint above tells line N".
+
+## 2026-12-10-1
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1344, the first of a Zig series, whose
+program's one diagnostic was a bare SYN-001 on line 1's `@`, and round 1341 of the Bash series.
+
+- A program that is plainly Zig (`@import("std")`, `pub fn main() !void`, `orelse`, `@floatFromInt`, `std.mem.`) is
+  told in Aether's words, as the Bash module tells Bash: the error line, up to eight more of the program's Zig lines
+  from its top, the lines Aether does without (the import, `main` and its `}`, the allocator, `defer x.deinit();`,
+  `const stdout = ...`), and the Aether form of each Zig form the other lines use. It reads structs (`type S { ... }`,
+  with `.{ .n = 0 }` as `new S { n: 0 }`), `[_]T{ ... }` and `** N` lists, `std.StringHashMap(V)` and
+  `std.ArrayList(T)` with `append` and `put`, `getOrPut` entries (`e.value_ptr.*` is `m[k]`), `std.mem.splitScalar`
+  read with `it.next() orelse { ... }`, `std.fmt.parseInt` and `parseFloat` with `catch` (an unsigned type adds
+  `n < 0`), `@as`, `@floatFromInt`, `@min` and `@max`, `for (xs) |x|` and `for (0..n) |i|`,
+  `while (c) : (i += 1)`, a map's `keyIterator`, `std.mem.sort` with a `lessThan` function, `std.mem.join`, and
+  `stdout.print` with `{s}`, `{d}` and `{d:.1}`. Lines the tester has already written in Aether are read for their
+  names and types and left alone.
+- A deleted line whose name later lines use (`const entry = try m.getOrPut(k);`, `var kit = m.keyIterator();`, a
+  `lessThan` function) is told only together with those lines, and a `while (c) : (i += 1) {` with its `}`, which
+  takes the step: told apart, the tester's next draft would lose the entry or the step.
+- A second error on a line already told says "the hint above tells line N" instead of the whole hint again.
+- `AETHER_ZIG_DEBUG=1` prints the Zig module's reading of each line to stderr, for its tests.
+- The Bash module lists the forms of the lines it leaves untold in the order of those lines, the forms the told lines
+  do not already show first. Round 1341's decimal test, `[[ $p =~ ^[0-9]+(\.[0-9]+)?$ ]]`, fell past the five-form cap
+  and the tester invented `is_number`; that test now has a form of its own.
+
 ## 2026-12-09-26
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

@@ -1,0 +1,4 @@
+Aether has no anonymous record type.
+declare its fields as a type before line 75, `type BookRow { name: Text; n: Int; }`; then line 75 is `let bookRows: BookRow[] = [];`
+line 77 is `bookRows = bookRows + [new BookRow { name: b, n: bookCount[b] }];`
+!missing operator

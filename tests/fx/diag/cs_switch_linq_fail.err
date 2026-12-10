@@ -1,0 +1,5 @@
+[SYN-001]
+`++` is not Aether syntax.
+`if parts[1] == "deposit" { acc.Balance += amount; acc.Deposits += 1; } else if parts[1] == "withdraw" { if amount > acc.Balance { refused += 1; } else { acc.Balance -= amount; acc.Withdrawals += 1; } }`
+`loop a in sorted_by(values(accounts), "Name") { fx { println(a.Name, ": ", format_float(a.Balance, 2), ", ", a.Deposits, " deposits, ", a.Withdrawals, " withdrawals"); } }`
+`let ranked: Text[] = []; loop account in sorted_by_desc(sorted_by(values(accounts), "Name"), "Balance") { ranked = ranked + [account.Name]; }`

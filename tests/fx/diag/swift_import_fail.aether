@@ -1,0 +1,62 @@
+import Foundation
+
+// matches: home,away,score
+struct Team {
+    let name: String
+    var played = 0
+    var won = 0
+    var drawn = 0
+    var lost = 0
+    var goalsFor = 0
+    var goalsAgainst = 0
+    var points: Int { won * 3 + drawn }
+}
+
+let matches = ["lions,tigers,3-1", "bears,wolves,0-0", "lions,bears,2-2", "tigers,wolves,1-4", "Lions,tigers,4-3", "eagles,hawks,2-0", "bad line", "hawks,,1-0", "ducks,ducks,1-1", "sharks,rayss,21-0", "eagles,hawks,x-1", "Bears,WOLVES,0-1", "rayss,sharks,1-1", "ducks,eagles,0-3"]
+
+var table: [String: Team] = [:]
+var skipped = 0
+var best: (home: String, away: String, hg: Int, ag: Int)? = nil
+
+func record(_ name: String, _ gf: Int, _ ga: Int) {
+    var t = table[name] ?? Team(name: name)
+    t.played += 1
+    t.goalsFor += gf
+    t.goalsAgainst += ga
+    switch (gf, ga) {
+    case _ where gf > ga: t.won += 1
+    case _ where gf < ga: t.lost += 1
+    default: t.drawn += 1
+    }
+    table[name] = t
+}
+
+for line in matches {
+    let parts = line.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty else { skipped += 1; continue }
+    let home = parts[0].lowercased()
+    let away = parts[1].lowercased()
+    let goals = parts[2].split(separator: "-").compactMap { Int($0) }
+    guard goals.count == 2, (0...20).contains(goals[0]), (0...20).contains(goals[1]), home != away else { skipped += 1; continue }
+    let hg = goals[0]
+    let ag = goals[1]
+    record(home, hg, ag)
+    record(away, ag, hg)
+    if best == nil || hg + ag > best!.hg + best!.ag { best = (home, away, hg, ag) }
+}
+
+for name in table.keys.sorted() {
+    let t = table[name]!
+    let ppm = Double(t.points) / Double(t.played)
+    print("\(name): \(t.played) played, \(t.won) won, \(t.drawn) drawn, \(t.lost) lost, \(t.points) pts, \(String(format: "%.2f", ppm)) ppm, goals \(t.goalsFor)-\(t.goalsAgainst)")
+}
+
+let ranked = table.values.sorted { a, b in
+    if a.points != b.points { return a.points > b.points }
+    if a.goalsFor - a.goalsAgainst != b.goalsFor - b.goalsAgainst { return a.goalsFor - a.goalsAgainst > b.goalsFor - b.goalsAgainst }
+    return a.name < b.name
+}
+print("table: " + ranked.map { $0.name }.joined(separator: ", "))
+
+if let b = best { print("top: \(b.home) \(b.hg)-\(b.ag) \(b.away)") }
+print("skipped: \(skipped)")

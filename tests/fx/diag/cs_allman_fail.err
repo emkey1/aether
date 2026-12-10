@@ -1,0 +1,4 @@
+[SYN-001]
+Lines 5 to 11, 17, 18, 19, 21 to 22, 23, 24 to 25, 26 and 29 to 30 are C# as well
+`if length(parts) != 3 || parts[0] == "" {`
+Delete lines 13 to 14, 15 to 16, 71 and 72: Aether runs a program's statements from the top

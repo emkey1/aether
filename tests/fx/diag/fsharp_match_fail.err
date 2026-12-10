@@ -1,0 +1,7 @@
+this is F#: in Aether the line is `let (v, vOk) = try_parse_real(trim(t));`.
+`if vOk && v >= -60.0 && v <= 60.0 { ret (new Reading { Station: lower(trim(s)), Day: trim(d), Temp: v }, true);`
+`} else { ret (new Reading { }, false); } }`
+`let readings: Reading[] = []; loop l in lines { let (r, rOk) = parse(l); if rOk { readings = readings + [r]; } else { skipped = skipped + 1; } }`
+`let groups: Map[Text, Reading[]] = {}; loop r in readings { if !has(groups, r.Station) { groups[r.Station] = []; } groups[r.Station] = groups[r.Station] + [r]; }`
+`loop station in sorted(keys(groups)) { let rs: Reading[] = groups[station];`
+`let temps: Real[] = []; loop r in rs { temps = temps + [r.Temp]; }`

@@ -1,0 +1,1 @@
+loop entry in byStudentEntries { let items: Int[] = []; loop entry2 in entry.value { items = items + [entry2.score]; } if gradeFrom(real(sum(items)) / real(length(entry.value))) == "A" { honors = honors + [entry.key]; } } honors = sorted(honors);`

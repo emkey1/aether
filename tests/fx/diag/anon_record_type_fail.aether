@@ -1,0 +1,87 @@
+// loans: member,book,days
+type Member { name: Text; loans: Int; days: Int; longest: Int; longestBook: Text; late: Bool; }
+
+let data: Text[] = ["Ana,Dune,12", "bob,Neuromancer,21", "cy,Dune,7", "ana,Project Hail Mary,7", "bad line", "dee,Dune,3", "Bob,Snow Crash,15", "ana,Dune,0", "eve,Dune,61", "frank,Dune,abc", ",,", "", "bo,Emma,45", "cy,Dune,14", "emma,Emma,22", "Bo,Emma,4"];
+
+let members: Map[Text, Member] = {};
+let bookCount: Map[Text, Int] = {};
+let skipped: Int = 0;
+
+loop line in data {
+  let fields: Text[] = split(line, ",");
+  if length(fields) != 3 || fields[0] == "" || fields[1] == "" { skipped += 1; continue; }
+  let key: Text = lower(fields[0]);
+  let book: Text = fields[1];
+  let (days, daysOk) = try_parse_int(fields[2]);
+  if !daysOk { skipped += 1; continue; }
+  if days < 1 || days > 60 { skipped += 1; continue; }
+  if !has(members, key) {
+    members[key] = new Member { name: key, loans: 0, days: 0, longest: 0, longestBook: "", late: false };
+  }
+  let m: Member = members[key];
+  m.loans += 1;
+  m.days += days;
+  if days > m.longest {
+    m.longest = days;
+    m.longestBook = book;
+  } else if days == m.longest && book < m.longestBook {
+    m.longestBook = book;
+  }
+  if days > 21 {
+    m.late = true;
+  }
+  members[key] = m;
+  if has(bookCount, book) {
+    bookCount[book] += 1;
+  } else {
+    bookCount[book] = 1;
+  }
+}
+
+let names: Text[] = [];
+loop k in keys(members) {
+  names = names + [k];
+}
+names = sorted(names);
+
+loop name in names {
+  let m: Member = members[name];
+  let mean: Real = m.days / m.loans;
+  let text = name + ": " + int_to_text(m.loans) + " loans, " + int_to_text(m.days) + " days, mean " + format_float(mean, 1) + ", longest " + m.longestBook;
+  if m.late {
+    fx { println(text + " late"); }
+  } else {
+    fx { println(text); }
+  }
+}
+
+let ranked: Member[] = [];
+loop k in keys(members) {
+  ranked = ranked + [members[k]];
+}
+ranked = sorted_by_desc(sorted_by(ranked, "name"), "days");
+
+let order: Text[] = [];
+loop r in ranked {
+  order = order + [r.name];
+}
+fx { println("by days: ", join(order, ", ")); }
+
+let books: Text[] = [];
+loop b in keys(bookCount) {
+  books = books + [b];
+}
+books = sorted(books);
+let bookRows: {name: Text, n: Int}[] = [];
+loop b in books {
+  bookRows = bookRows + [{name: b, n: bookCount[b]}];
+}
+let rankedBooks = sorted_by_desc(bookRows, "n");
+
+let parts: Text[] = [];
+loop r in rankedBooks {
+  parts = parts + [r.name + " " + int_to_text(r.n)];
+}
+fx { println("books: ", join(parts, ", ")); }
+
+fx { println("skipped: ", int_to_text(skipped)); }

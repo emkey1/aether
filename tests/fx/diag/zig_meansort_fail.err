@@ -1,0 +1,4 @@
+this is Zig: lines 47 to 54 are still Zig
+add `mean: Real` to the type, set it on each record, then `rs = sorted_by_desc(sorted_by(rs, "name"), "mean");`
+!37 to
+!for (xs) |x|

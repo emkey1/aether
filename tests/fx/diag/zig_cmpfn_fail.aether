@@ -1,0 +1,23 @@
+
+type P { name: Text; score: Int; }
+
+fn byScore(_: void, a: P, b: P) bool {
+    if (a.score != b.score) return a.score > b.score;
+    return std.mem.lessThan(u8, a.name, b.name);
+}
+
+let ps: P[] = [];
+ps = ps + [new P { name: "cy", score: 5 }];
+ps = ps + [new P { name: "ann", score: 7 }];
+ps = ps + [new P { name: "bo", score: 5 }];
+let qs: P[] = [];
+qs = qs + [new P { name: "cy", score: 5 }];
+qs = qs + [new P { name: "ann", score: 7 }];
+    std.mem.sort(P, ps.items, {}, byScore);
+    std.mem.sort(P, qs.items, {}, struct {
+        fn lessThan(_: void, a: P, b: P) bool {
+            return a.name < b.name;
+        }
+    }.lessThan);
+    for (ps.items) |p| try stdout.print("{s} {d}\n", .{ p.name, p.score });
+    for (qs.items) |p| try stdout.print("{s}\n", .{p.name});

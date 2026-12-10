@@ -1,0 +1,40 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+record Sale(string Item, int Qty, double Price);
+
+class Program
+{
+    static double Total(Sale s) => s.Qty * s.Price;
+
+    static string Grade(int n)
+    {
+        if (n >= 3) return "big";
+        else if (n == 2) return "pair";
+        return "single";
+    }
+
+    static void Main()
+    {
+        var sales = new List<Sale>();
+        string[] raw = { "pen:2:1.5", "cup:1:4", "pen:3:1.5", "ink:x:2", "cup:2:4" };
+        var counts = new Dictionary<string, int>();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            var f = raw[i].Split(':');
+            if (!int.TryParse(f[1], out int q)) continue;
+            sales.Add(new Sale(f[0], q, double.Parse(f[2])));
+            if (!counts.ContainsKey(f[0])) counts[f[0]] = 0;
+            counts[f[0]] += q;
+        }
+        foreach (var kv in counts.OrderBy(kv => kv.Key))
+            Console.WriteLine($"{kv.Key}: {kv.Value} ({Grade(kv.Value)})");
+        double sum = sales.Sum(s => Total(s));
+        int big = sales.Count(s => s.Qty >= 2);
+        Console.WriteLine($"total {sum:F2}, {big} big lines, {sales.Count} lines");
+        int n = 0;
+        while (n < 3) { n++; }
+        Console.WriteLine("n=" + n);
+    }
+}

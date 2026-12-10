@@ -20,6 +20,7 @@
  * Python or the line is not one this file knows. */
 
 #include "aether/py_hints.h"
+#include "aether/nim_hints.h"
 #include "aether/js_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
@@ -1997,6 +1998,8 @@ bool aetherPyLanguageSure(void) { return g_pySure; }
 
 static bool looksLikePython(const char *src) {
     g_pySure = false;
+    /* a Nim program's `for line in lines:` blocks are not Python's (nim_hints.c) */
+    if (aetherLooksLikeNim(src)) return false;
     int strong = 0, weak = 0, dictGet = 0, bare = 0, pyMethod = 0, pyPrint = 0, pyOnly = 0;
     bool foreign = false;
     for (const char *ls = src; ls && *ls;) {

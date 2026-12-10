@@ -1,0 +1,26 @@
+
+type Item { Name: Text; Price: Real; Qty: Int; }
+
+let items: Item[] = [new Item { Name: "a", Price: 1.5, Qty: 2 }, new Item { Name: "b", Price: 2.0, Qty: 1 }];
+let counts: Map[Text, Int] = {};
+let words: Text[] = split("a b a c", " ");
+loop w in words {
+    if has(counts, w) { counts[w] = counts[w] + 1;
+    } else { counts[w] = 1; } }
+
+let total: Real = 0.0; loop i in items { total = total + i.Price * real(i.Qty); }
+let names = items |> List.map (fun i -> i.Name) |> String.concat ", "
+let cheap = items |> List.filter (fun i -> i.Price < 2.0)
+items |> List.iter (fun i -> printfn "%s %d" i.Name i.Qty)
+let label (n: int) = if n > 1 then "many" else "one"
+let describe (i: Item) : string = sprintf "%s x%d" i.Name i.Qty
+printfn "total %.2f, names %s, cheap %d" total names cheap.Length
+for i in 0 .. items.Length - 1 do
+    printfn "%d: %s" i (describe items.[i])
+let rec fact (n: int) : int = if n <= 1 then 1 else n * fact (n - 1)
+printfn "%d %s" (fact 5) (label 3)
+match words.Length with
+| 0 -> printfn "none"
+| 4 -> printfn "four"
+| _ -> printfn "other"
+    printfn "done"

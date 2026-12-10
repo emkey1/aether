@@ -43,6 +43,11 @@
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
 #include "aether/sh_hints.h"
+#include "aether/zig_hints.h"
+#include "aether/nim_hints.h"
+#include "aether/fsharp_hints.h"
+#include "aether/swift_hints.h"
+#include "aether/cs_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -925,6 +930,13 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     if (!lua) lua = aetherPsLineHint(line);
     /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
     if (!lua) lua = aetherShLineHint(line);
+    /* then Zig's (zig_hints.c), then Nim's (nim_hints.c), then F#'s (fsharp_hints.c), then Swift's (swift_hints.c),
+     * then C#'s (cs_hints.c) */
+    if (!lua) lua = aetherZigLineHint(line);
+    if (!lua) lua = aetherNimLineHint(line);
+    if (!lua) lua = aetherFSharpLineHint(line);
+    if (!lua) lua = aetherSwiftLineHint(line);
+    if (!lua) lua = aetherCsLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -11183,6 +11195,11 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
     if (!isElse && !jl) jl = aetherPsLineHint(headLine);
     /* Bash's `if [ $n -gt 3 ]; then` (sh_hints.c) */
     if (!isElse && !jl) jl = aetherShLineHint(headLine);
+    if (!isElse && !jl) jl = aetherZigLineHint(headLine);
+    if (!isElse && !jl) jl = aetherNimLineHint(headLine);
+    if (!isElse && !jl) jl = aetherFSharpLineHint(headLine);
+    if (!isElse && !jl) jl = aetherSwiftLineHint(headLine);
+    if (!isElse && !jl) jl = aetherCsLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15913,6 +15930,13 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     if (!lua) lua = aetherPsLineHint(line);
     /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
     if (!lua) lua = aetherShLineHint(line);
+    /* then Zig's (zig_hints.c), then Nim's (nim_hints.c), then F#'s (fsharp_hints.c), then Swift's (swift_hints.c),
+     * then C#'s (cs_hints.c) */
+    if (!lua) lua = aetherZigLineHint(line);
+    if (!lua) lua = aetherNimLineHint(line);
+    if (!lua) lua = aetherFSharpLineHint(line);
+    if (!lua) lua = aetherSwiftLineHint(line);
+    if (!lua) lua = aetherCsLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -17919,6 +17943,127 @@ static bool aetherAsCastHint(AetherParser *p, char *hint, size_t n) {
     return true;
 }
 
+/* An anonymous record type, `let bookRows: {name: Text, n: Int}[] = [];` (a
+ * model tester's Nim series, round 1355): "missing operator or `=` between `{`
+ * and `name`?" until now. The type gets a name, and the line and up to three
+ * later lines' `{name: b, n: 1}` literals are told with it. */
+static bool aetherAnonRecordHint(const char *src, const char *at, int line, char *hint, size_t n) {
+    const char *ls = at;
+    while (ls > src && ls[-1] != '\n') ls--;
+    const char *le = strchr(at, '\n');
+    if (!le) le = at + strlen(at);
+    const char *c = ls;
+    while (c < le && (*c == ' ' || *c == '\t')) c++;
+    if (le - c < 5 || strncmp(c, "let ", 4) != 0) return false;
+    c += 4;
+    while (c < le && *c == ' ') c++;
+    const char *v0 = c;
+    while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    int vl = (int)(c - v0);
+    if (vl <= 0 || vl > 40) return false;
+    while (c < le && *c == ' ') c++;
+    if (c >= le || *c != ':') return false;
+    c++;
+    while (c < le && *c == ' ') c++;
+    if (c >= le || *c != '{') return false;
+    /* the `{` is the token before the field name the parser stopped at */
+    const char *f1 = c + 1;
+    while (f1 < le && *f1 == ' ') f1++;
+    if (f1 != at) return false;
+    /* the fields: `name: Type` separated by `,` or `;` */
+    char fields[400];
+    size_t fu = 0;
+    char first[40] = "";
+    int nfields = 0;
+    c++;
+    for (;;) {
+        while (c < le && (*c == ' ' || *c == ',' || *c == ';')) c++;
+        if (c < le && *c == '}') break;
+        const char *f0 = c;
+        while (c < le && (isalnum((unsigned char)*c) || *c == '_')) c++;
+        int fl = (int)(c - f0);
+        while (c < le && *c == ' ') c++;
+        if (fl <= 0 || fl >= 40 || c >= le || *c != ':') return false;
+        c++;
+        while (c < le && *c == ' ') c++;
+        const char *t0 = c;
+        int depth = 0;
+        while (c < le && !(depth == 0 && (*c == ',' || *c == ';' || *c == '}'))) {
+            if (*c == '[') depth++;
+            else if (*c == ']') depth--;
+            c++;
+        }
+        const char *t1 = c;
+        while (t1 > t0 && t1[-1] == ' ') t1--;
+        if (t1 == t0 || nfields >= 12) return false;
+        if (!nfields) snprintf(first, sizeof(first), "%.*s", fl, f0);
+        int w = snprintf(fields + fu, sizeof(fields) - fu, "%.*s: %.*s; ", fl, f0, (int)(t1 - t0), t0);
+        if (w < 0 || (size_t)w >= sizeof(fields) - fu) return false;
+        fu += (size_t)w;
+        nfields++;
+    }
+    if (!nfields || c >= le || *c != '}') return false;
+    c++;
+    const char *rest = c;
+    const char *re = le;
+    while (re > rest && (re[-1] == ' ' || re[-1] == '\r')) re--;
+    /* the type's name, from the list's: `bookRows` -> `BookRow` */
+    char tn[48];
+    int tl = vl;
+    if (tl > 1 && v0[tl - 1] == 's') tl--;
+    snprintf(tn, sizeof(tn), "%c%.*s%s", toupper((unsigned char)v0[0]), tl - 1, v0 + 1, tl == vl ? "Row" : "");
+    int u0 = snprintf(hint, n, "declare its fields as a type before line %d, `type %s { %.*s}`; then line %d is "
+                               "`let %.*s: %s%.*s`",
+                      line, tn, (int)fu, fields, line, vl, v0, tn, (int)(re - rest), rest);
+    if (u0 < 0 || (size_t)u0 >= n) return false;
+    size_t u = (size_t)u0;
+    /* later lines' literals, `{name: b, n: 1}` */
+    int told = 0, ln = line;
+    for (const char *q = *le ? le + 1 : le; *q && told < 3 && ln < line + 40;) {
+        ln++;
+        const char *qe = strchr(q, '\n');
+        if (!qe) qe = q + strlen(q);
+        const char *lit = NULL;
+        for (const char *z = q; z < qe && !lit; z++) {
+            if (*z != '{') continue;
+            const char *y = z + 1;
+            while (y < qe && *y == ' ') y++;
+            size_t fl = strlen(first);
+            if ((size_t)(qe - y) > fl && strncmp(y, first, fl) == 0) {
+                const char *y2 = y + fl;
+                while (y2 < qe && *y2 == ' ') y2++;
+                if (y2 < qe && *y2 == ':') lit = z;
+            }
+        }
+        if (lit) {
+            int depth = 0;
+            const char *close = NULL;
+            for (const char *z = lit; z < qe && !close; z++) {
+                if (*z == '{') depth++;
+                else if (*z == '}' && --depth == 0) close = z;
+            }
+            const char *a = q;
+            while (a < qe && (*a == ' ' || *a == '\t')) a++;
+            const char *b = qe;
+            while (b > a && (b[-1] == ' ' || b[-1] == '\r')) b--;
+            const char *i0 = lit + 1, *i1 = close;
+            while (close && i0 < i1 && *i0 == ' ') i0++;
+            while (close && i1 > i0 && i1[-1] == ' ') i1--;
+            if (close && b - a < 220) {
+                int w = snprintf(hint + u, n - u, "%s line %d is `%.*snew %s { %.*s }%.*s`", told ? "," : ", and",
+                                 ln, (int)(lit - a), a, tn, (int)(i1 - i0), i0, (int)(b - close - 1), close + 1);
+                if (w < 0 || (size_t)w >= n - u) return false;
+                u += (size_t)w;
+                told++;
+            }
+        }
+        q = *qe ? qe + 1 : qe;
+    }
+    int w = told ? snprintf(hint + u, n - u, ".")
+                 : snprintf(hint + u, n - u, ", and each value is `new %s { ... }`, its fields named.", tn);
+    return w >= 0 && (size_t)w < n - u;
+}
+
 static bool aetherReportValueSlips(AetherParser *p) {
     if (p->forwardScan || p->hadError || !p->prevStart || !p->current.start || !p->lexer.source ||
         p->current.line != p->prevLine)
@@ -19141,6 +19286,15 @@ notIncrement:
                                            : "leave it out, or add the `[` it was meant to close.");
         p->hadError = true;
         return true;
+    }
+    if (p->prevStart && p->prevLength == 1 && p->prevStart[0] == '{' &&
+        p->current.type == REA_TOKEN_IDENTIFIER && p->lexer.source && p->current.start) {
+        char hint[1400];
+        if (aetherAnonRecordHint(p->lexer.source, p->current.start, p->current.line, hint, sizeof(hint))) {
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001", "Aether has no anonymous record type.", hint);
+            p->hadError = true;
+            return true;
+        }
     }
     /* Quote each token as written: the alias prepass rewrote `println` to
      * `writeln` before lexing (aetherAstAliasSurfaceAtLine). */
@@ -28793,6 +28947,26 @@ static AST *parseAetherAstFile(const char *rawSource) {
         if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
             p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
             psLine = aetherShLineHint(bline);
+        /* Zig's `const std = @import("std");` (zig_hints.c, round 1344) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherZigLineHint(bline);
+        /* Nim's `import std/[strutils, tables]` (nim_hints.c, round 1351) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherNimLineHint(bline);
+        /* F#'s `open System` (fsharp_hints.c, round 1358) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherFSharpLineHint(bline);
+        /* Swift's `import Foundation` (swift_hints.c, round 1362) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherSwiftLineHint(bline);
+        /* C#'s `using System;` (cs_hints.c, round 1367) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherCsLineHint(bline);
         int rsLast = 0;
         char rsLib[64] = "";
         if (mdFence) {

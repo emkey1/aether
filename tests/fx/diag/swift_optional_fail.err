@@ -1,0 +1,6 @@
+this is Swift: delete line 1: Aether's builtins need no import.
+`let totals: Map[Text, Real] = {};`
+`fn parsePrice(s: Text) -> (Real, Bool) {`
+`let (p, pOk) = try_parse_real(s); if !pOk || p < 0.0 { ret (0.0, false); }`
+`ret (p, true);`
+`loop i in 0..length(lines) { let line: Text = lines[i];`
