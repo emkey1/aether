@@ -256,7 +256,8 @@ static PSCAL_THREAD_LOCAL const char *g_goOrig;
 /* a draft's Aether lines (1-based), which the Go hint never tells */
 static PSCAL_THREAD_LOCAL unsigned char *g_goAeth;
 static PSCAL_THREAD_LOCAL int g_goAethN;
-#define LANG (g_ts ? (g_jsOn ? "JavaScript" : "TypeScript") : g_go ? "Go" : g_rust ? "Rust" : g_java ? "Java" : "C#")
+static PSCAL_THREAD_LOCAL bool g_cpp; /* C++, read as Java after a rewrite into Java's words */
+#define LANG (g_ts ? (g_jsOn ? "JavaScript" : "TypeScript") : g_go ? "Go" : g_rust ? "Rust" : g_cpp ? "C++" : g_java ? "Java" : "C#")
 
 /* tokens of a..b after those there are */
 static bool lexCore(const char *a, const char *b) {
@@ -1568,7 +1569,7 @@ static bool fmtPieces(const char *lit, XArg *a, int na, bool pieces, char *out, 
         XV x = a[ai++].v;
         if (k == 'f') {
             if (!isNum(x.t)) return false;
-            bool half = g_java && !strcmp(x.t, "Real");
+            bool half = g_java && !g_cpp && !strcmp(x.t, "Real");
             asReal(&x);
             /* Java rounds a half up, `format_float` the stored value to even (round 1375) */
             if (half) bputf(&o, "%sformat_float(round_to(%s, %d), %d)", np++ ? (pieces ? ", " : " + ") : "", x.s,
@@ -2387,6 +2388,10 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (call && na == 1 && !strcmp(m, "charAt") && !strcmp(a[0].v.t, "Int")) {
             paren(r, CS_P_ATOM);
             return xset(v, "Text", CS_P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
+        }
+        if (call && na == 1 && !strcmp(m, "indexOf") && !strcmp(a[0].v.t, "Text")) {
+            /* the first place it is, or -1 (C++'s `find`, a model tester's C++ series, 2026-12-10) */
+            return xset(v, "Int", CS_P_ATOM, "index_of(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
         }
         if (call && (na == 1 || na == 2) && !strcmp(m, "substring")) {
             /* Java's second number is where it stops, not a length */
@@ -8129,7 +8134,7 @@ static SCx *planFor(const char *src) {
     cx->L = (SLine *)calloc((size_t)n + 2, sizeof(SLine));
     if (!cx->L) return NULL;
     cx->n = n;
-    const char *c = src, *oc = g_go || g_ts ? g_goOrig : NULL;
+    const char *c = src, *oc = g_go || g_ts || g_cpp ? g_goOrig : NULL;
     bool inCmt = false;
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
@@ -8443,7 +8448,7 @@ static SCx *planFor(const char *src) {
                 xn += tl;
             } else L->res = CS_R_FAIL;
         }
-        if ((g_go || g_ts) && L->res == CS_R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
+        if ((g_go || g_ts || g_cpp) && L->res == CS_R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
             !spanIs(L->a, L->b, "}")) {
             /* Go: a line its rewrite made Aether, `if length(xs) == 0 {`, is told as the rewrite */
             snprintf(L->xl, sizeof(L->xl), "%.*s", (int)(L->b - L->a), L->a);
@@ -15027,6 +15032,1388 @@ static void tsAfterPlan(SCx *cx) {
     }
 }
 
+/* ---- C++, read as Java ---- */
+
+/* A hurried model with C++ habits (a model tester's C++ series, round 1406,
+ * 2026-12-10) writes six `#include`s and `using namespace std;`, a `struct
+ * Course { int count = 0; string top; int topScore = -1; };`, a `static
+ * string trim(const string &s)` of `find_first_not_of` and `substr`, a
+ * `static vector<string> split(const string &s, char sep)` of `stringstream`
+ * and `getline`, `int main() {`, `vector<string> lines = { ... };` over
+ * three lines, `map<string, Course> courses;`, `map<string, pair<int, int>>
+ * students;`, `for (const auto &line : lines)`, `try { score =
+ * stoi(trim(parts[2])); } catch (...) { ++skipped; continue; }`, `Course &c =
+ * courses[course];`, `students[student].first += score;`, `student < c.top`,
+ * `cout << fixed << setprecision(1);`, `for (const auto &[name, c] :
+ * courses)` with its body on the next line, `cout << name << ": " << ... <<
+ * "\n";` and `return 0;`. The build said only that `#include` is not Aether.
+ * Its lines are written in Java's words, line for line, for the Java reader:
+ * a `map` is a `TreeMap`, a `pair<int, int>` an `int[]`, a range `for` a
+ * `for (var x : xs)`, `m[k]` a `get`, `stoi` `Integer.parseInt`, a `cout`
+ * chain a `printf` whose `fixed` and `setprecision` give its `%.1f` (rounded
+ * to even, as `format_float` is, not up as Java's). The lines the reader
+ * cannot know are told here: the `#include`s go, `trim` and `split` are
+ * Aether's own, `main` goes around the program, and `T &c = m[k];` makes the
+ * entry first, as C++'s `[]` does: `if !has(m, k) { m[k] = new T {
+ * topScore: -1 }; } let c: T = m[k];`. */
+static PSCAL_THREAD_LOCAL char *g_cppText;
+static PSCAL_THREAD_LOCAL char **g_cppPre; /* Aether put before what the reader tells line l: a map entry made first */
+static PSCAL_THREAD_LOCAL int g_cppPreN;
+
+static const char *const kCppIncWhy = "Aether's builtins need no `#include` or `using namespace`";
+static const char *const kCppMainWhy = "Aether runs a program's lines from the top, with no `main` around them";
+static const char *const kCppRetWhy = "Aether's program ends with its last line, with no status to return";
+#define CP_FMT_WHY "Aether gives a number's decimals where it prints it, `format_float(x, %d)`, as the lines below do"
+
+/* whether the program is C++ */
+/* a whole C++ program: one of its `#include`s, and one more sign; a fragment without them keeps the
+   line-by-line hints */
+static bool aetherLooksLikeCpp(const char *src) {
+    if (!src) return false;
+    int strong = 0;
+    bool included = false;
+    for (const char *ls = src; *ls;) {
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *a = ls, *b = le;
+        trim(&a, &b);
+        ls = *le ? le + 1 : le;
+        if (a >= b || startsWith(a, b, "//")) continue;
+        static const char *const inc[] = { "#include <iostream>", "#include <vector>", "#include <map>",
+                                           "#include <string>", "#include <sstream>", "#include <unordered_map>",
+                                           "#include <algorithm>", "#include <iomanip>", "#include <set>",
+                                           "#include <bits/stdc++.h>", NULL };
+        bool hit = false;
+        for (int i = 0; inc[i] && !hit; i++)
+            if (startsWith(a, b, inc[i])) hit = true;
+        if (hit) strong++, included = true;
+        else if (startsWith(a, b, "using namespace std")) strong += 2;
+        else if (hasText(a, b, "std::") || hasText(a, b, "cout <<") || hasText(a, b, "cout<<") ||
+                 hasText(a, b, "vector<") || hasText(a, b, ".push_back(") || hasText(a, b, "stoi("))
+            strong++;
+    }
+    return included && strong >= 2;
+}
+
+/* tokens of one line */
+typedef struct {
+    const char *a;
+    int n;
+    char k; /* i a name, n a number, s a string, c a char, p punctuation */
+} CpTok;
+
+#define CP_MAXT 400
+static PSCAL_THREAD_LOCAL CpTok g_cpt[CP_MAXT + 1];
+static PSCAL_THREAD_LOCAL int g_cpn;
+
+static bool cpLex(const char *a, const char *b) {
+    g_cpn = 0;
+    const char *c = a;
+    while (c < b) {
+        if (isspace((unsigned char)*c)) {
+            c++;
+            continue;
+        }
+        if (g_cpn >= CP_MAXT) return false;
+        CpTok *t = &g_cpt[g_cpn++];
+        t->a = c;
+        if (identStart(*c)) {
+            while (c < b && wordCh(*c)) c++;
+            t->k = 'i';
+        } else if (isdigit((unsigned char)*c) || (*c == '.' && c + 1 < b && isdigit((unsigned char)c[1]))) {
+            while (c < b && (isalnum((unsigned char)*c) || *c == '.' ||
+                             ((*c == '+' || *c == '-') && (c[-1] == 'e' || c[-1] == 'E'))))
+                c++;
+            t->k = 'n';
+        } else if (*c == '"' || *c == '\'') {
+            char q = *c++;
+            while (c < b && *c != q) {
+                if (*c == '\\' && c + 1 < b) c++;
+                c++;
+            }
+            if (c >= b) return false;
+            c++;
+            t->k = q == '"' ? 's' : 'c';
+        } else {
+            /* no `>>`: it closes two templates, `map<string, pair<int, int>>` */
+            static const char *const ops[] = { "...", "::", "->", "++", "--", "<<", "<=", ">=", "==", "!=", "&&", "||",
+                                               "+=", "-=", "*=", "/=", "%=", NULL };
+            int len = 1;
+            for (int i = 0; ops[i]; i++) {
+                size_t ol = strlen(ops[i]);
+                if ((size_t)(b - c) >= ol && !strncmp(c, ops[i], ol)) {
+                    len = (int)ol;
+                    break;
+                }
+            }
+            c += len;
+            t->k = 'p';
+        }
+        t->n = (int)(c - t->a);
+    }
+    g_cpt[g_cpn].a = b;
+    g_cpt[g_cpn].n = 0;
+    g_cpt[g_cpn].k = 0;
+    return true;
+}
+
+static bool cpIs(int i, const char *w) {
+    if (i < 0 || i >= g_cpn) return false;
+    size_t n = strlen(w);
+    return (size_t)g_cpt[i].n == n && !strncmp(g_cpt[i].a, w, n);
+}
+
+/* the token matching the bracket at i, or -1 */
+static int cpClose(int i) {
+    char o = g_cpt[i].a[0], c = o == '(' ? ')' : o == '[' ? ']' : '}';
+    int d = 0;
+    for (int k = i; k < g_cpn; k++) {
+        if (g_cpt[k].k != 'p' || g_cpt[k].n != 1) continue;
+        if (g_cpt[k].a[0] == o) d++;
+        else if (g_cpt[k].a[0] == c && --d == 0) return k;
+    }
+    return -1;
+}
+
+/* what the program declares: its records, names and helpers */
+typedef struct {
+    char name[32];
+    char ty[96]; /* the C++ type, without `const`, `std::`, `&` or spaces: `map<string,Course>` */
+} CpVar;
+
+typedef struct {
+    char name[32];
+    int nf;
+    char fn[16][32];
+    char ft[16][48];
+    char fd[16][48]; /* a field's initializer, or "" */
+} CpStruct;
+
+typedef struct {
+    CpVar v[160];
+    int nv;
+    CpStruct st[8];
+    int ns;
+    char hn[8][32]; /* a helper that Aether's own builtin does */
+    char hk[8];     /* t `trim`, s `split` */
+    int nh;
+    char fnn[24][32]; /* the program's other functions, and the type they give */
+    char fnr[24][48];
+    int nfn;
+    int prec; /* `fixed` and `setprecision(n)` on `cout`: n, else -1 */
+    char guard[160]; /* the map entry the line before made */
+} CpSt;
+
+static PSCAL_THREAD_LOCAL CpSt g_cps;
+
+static int cpStructIdx(const char *a, int n) {
+    for (int i = 0; i < g_cps.ns; i++)
+        if ((int)strlen(g_cps.st[i].name) == n && !strncmp(g_cps.st[i].name, a, (size_t)n)) return i;
+    return -1;
+}
+
+static void cpVarSet(const char *a, int n, const char *ty) {
+    if (n <= 0 || n >= 32) return;
+    if (g_cps.nv == 160) {
+        memmove(&g_cps.v[0], &g_cps.v[1], sizeof(CpVar) * 159);
+        g_cps.nv = 159;
+    }
+    CpVar *v = &g_cps.v[g_cps.nv++];
+    snprintf(v->name, sizeof(v->name), "%.*s", n, a);
+    snprintf(v->ty, sizeof(v->ty), "%s", ty);
+}
+
+/* the latest declaration of a name before this line */
+static const char *cpVarTy(const char *a, int n) {
+    for (int i = g_cps.nv - 1; i >= 0; i--)
+        if ((int)strlen(g_cps.v[i].name) == n && !strncmp(g_cps.v[i].name, a, (size_t)n)) return g_cps.v[i].ty;
+    return NULL;
+}
+
+static int cpHelper(const char *a, int n) {
+    for (int i = 0; i < g_cps.nh; i++)
+        if ((int)strlen(g_cps.hn[i]) == n && !strncmp(g_cps.hn[i], a, (size_t)n)) return i;
+    return -1;
+}
+
+static const char *cpFnTy(const char *a, int n) {
+    for (int i = 0; i < g_cps.nfn; i++)
+        if ((int)strlen(g_cps.fnn[i]) == n && !strncmp(g_cps.fnn[i], a, (size_t)n)) return g_cps.fnr[i];
+    return NULL;
+}
+
+static bool cpIsTypeWord(int i) {
+    static const char *const tn[] = { "int",  "long",   "short", "double", "float",         "bool",
+                                      "char", "string", "auto",  "void",   "size_t",        "vector",
+                                      "map",  "set",    "pair",  "unsigned", "unordered_map", "unordered_set",
+                                      NULL };
+    if (cpIs(i, "std") && cpIs(i + 1, "::")) i += 2;
+    for (int k = 0; tn[k]; k++)
+        if (cpIs(i, tn[k])) return true;
+    return i < g_cpn && g_cpt[i].k == 'i' && cpStructIdx(g_cpt[i].a, g_cpt[i].n) >= 0;
+}
+
+/* a C++ type at token i: the token after it and the type in out, or -1 */
+static int cpType(int i, char *out, size_t n) {
+    SBuf o;
+    binit(&o, out, n);
+    while (cpIs(i, "const") || cpIs(i, "static") || cpIs(i, "inline")) i++;
+    if (cpIs(i, "std") && cpIs(i + 1, "::")) i += 2;
+    if (!cpIsTypeWord(i)) return -1;
+    if (cpIs(i, "unsigned")) {
+        i++;
+        if (!cpIs(i, "int") && !cpIs(i, "long")) {
+            bput(&o, "int");
+            goto args;
+        }
+    }
+    if (cpIs(i, "long") && cpIs(i + 1, "long")) i++;
+    bputn(&o, g_cpt[i].a, (size_t)g_cpt[i].n);
+    i++;
+args:
+    if (cpIs(i, "<")) {
+        bput(&o, "<");
+        i++;
+        for (;;) {
+            char sub[96];
+            int e = cpType(i, sub, sizeof(sub));
+            if (e < 0) return -1;
+            bput(&o, sub);
+            i = e;
+            if (cpIs(i, ",")) {
+                bput(&o, ",");
+                i++;
+                continue;
+            }
+            if (cpIs(i, ">")) {
+                bput(&o, ">");
+                i++;
+                break;
+            }
+            return -1;
+        }
+    }
+    while (cpIs(i, "const")) i++;
+    return o.ok ? i : -1;
+}
+
+/* a type's name and its arguments: `map<string,Course>` is map, string and Course */
+static int cpTypeArgs(const char *t, char *name, size_t nn, char args[][96], int max) {
+    const char *lt = strchr(t, '<');
+    snprintf(name, nn, "%.*s", (int)(lt ? lt - t : (long)strlen(t)), t);
+    if (!lt) return 0;
+    int na = 0, d = 0;
+    const char *s = lt + 1;
+    for (const char *c = lt + 1; *c; c++) {
+        if (*c == '<') d++;
+        else if (*c == '>' && d > 0) d--;
+        else if ((*c == ',' && d == 0) || (*c == '>' && d == 0)) {
+            if (na < max) snprintf(args[na++], 96, "%.*s", (int)(c - s), s);
+            s = c + 1;
+            if (*c == '>') break;
+        }
+    }
+    return na;
+}
+
+static bool cpIntTy(const char *t) {
+    return !strcmp(t, "int") || !strcmp(t, "long") || !strcmp(t, "short") || !strcmp(t, "size_t");
+}
+
+static bool cpRealTy(const char *t) { return !strcmp(t, "double") || !strcmp(t, "float"); }
+
+/* a C++ type in Java's words; boxed for a generic's argument */
+static bool cpJava(const char *t, bool boxed, char *out, size_t n) {
+    char name[48], args[4][96];
+    int na = cpTypeArgs(t, name, sizeof(name), args, 4);
+    char j0[96], j1[96];
+    if (!strcmp(name, "int") || !strcmp(name, "short") || !strcmp(name, "size_t"))
+        snprintf(out, n, "%s", boxed ? "Integer" : "int");
+    else if (!strcmp(name, "long")) snprintf(out, n, "%s", boxed ? "Long" : "long");
+    else if (cpRealTy(name)) snprintf(out, n, "%s", boxed ? "Double" : "double");
+    else if (!strcmp(name, "bool")) snprintf(out, n, "%s", boxed ? "Boolean" : "boolean");
+    else if (!strcmp(name, "string")) snprintf(out, n, "String");
+    else if (!strcmp(name, "auto")) snprintf(out, n, "var");
+    else if (!strcmp(name, "vector") && na == 1 && cpJava(args[0], true, j0, sizeof(j0)))
+        snprintf(out, n, "List<%s>", j0);
+    else if ((!strcmp(name, "set") || !strcmp(name, "unordered_set")) && na == 1 && cpJava(args[0], true, j0, sizeof(j0)))
+        snprintf(out, n, "%s<%s>", name[0] == 's' ? "TreeSet" : "HashSet", j0);
+    else if ((!strcmp(name, "map") || !strcmp(name, "unordered_map")) && na == 2 &&
+             cpJava(args[0], true, j0, sizeof(j0)) && cpJava(args[1], true, j1, sizeof(j1)))
+        snprintf(out, n, "%s<%s, %s>", name[0] == 'm' ? "TreeMap" : "HashMap", j0, j1);
+    else if (!strcmp(name, "pair") && na == 2 && cpIntTy(args[0]) && cpIntTy(args[1]))
+        snprintf(out, n, "int[]");
+    else if (!strcmp(name, "pair") && na == 2 && (cpIntTy(args[0]) || cpRealTy(args[0])) &&
+             (cpIntTy(args[1]) || cpRealTy(args[1])))
+        snprintf(out, n, "double[]");
+    else if (cpStructIdx(name, (int)strlen(name)) >= 0 && !na)
+        snprintf(out, n, "%s", name);
+    else
+        return false;
+    return true;
+}
+
+/* what a variable of a type starts as, in Java, when C++ gives it none */
+static const char *cpJavaZero(const char *t, char *out, size_t n) {
+    char name[48], args[4][96];
+    cpTypeArgs(t, name, sizeof(name), args, 4);
+    if (!strcmp(name, "string")) snprintf(out, n, "\"\"");
+    else if (!strcmp(name, "vector")) snprintf(out, n, "new ArrayList<>()");
+    else if (!strcmp(name, "map")) snprintf(out, n, "new TreeMap<>()");
+    else if (!strcmp(name, "unordered_map")) snprintf(out, n, "new HashMap<>()");
+    else if (!strcmp(name, "set")) snprintf(out, n, "new TreeSet<>()");
+    else if (!strcmp(name, "unordered_set")) snprintf(out, n, "new HashSet<>()");
+    else if (!strcmp(name, "pair")) snprintf(out, n, "new %s[2]", cpIntTy(args[0]) && cpIntTy(args[1]) ? "int" : "double");
+    else if (cpStructIdx(name, (int)strlen(name)) >= 0) snprintf(out, n, "new %s()", name);
+    else return NULL;
+    return out;
+}
+
+/* the element a type holds: a vector's, a map's value; a pair's first or second */
+static bool cpElem(const char *t, int which, char *out, size_t n) {
+    char name[48], args[4][96];
+    int na = cpTypeArgs(t, name, sizeof(name), args, 4);
+    if (!strcmp(name, "vector") && na == 1 && !which) snprintf(out, n, "%s", args[0]);
+    else if ((!strcmp(name, "map") || !strcmp(name, "unordered_map")) && na == 2 && which < 2)
+        snprintf(out, n, "%s", args[which ? 0 : 1]);
+    else if (!strcmp(name, "pair") && na == 2 && which >= 2) snprintf(out, n, "%s", args[which - 2]);
+    else if (!strcmp(name, "string") && !which) snprintf(out, n, "char");
+    else return false;
+    return true;
+}
+
+static bool cpIsMapTy(const char *t) { return t && (!strncmp(t, "map<", 4) || !strncmp(t, "unordered_map<", 14)); }
+
+static const char *cpFieldTy(const char *st, const char *a, int n) {
+    int s = cpStructIdx(st, (int)strlen(st));
+    if (s < 0) return NULL;
+    CpStruct *S = &g_cps.st[s];
+    for (int f = 0; f < S->nf; f++)
+        if ((int)strlen(S->fn[f]) == n && !strncmp(S->fn[f], a, (size_t)n)) return S->ft[f];
+    return NULL;
+}
+
+/* the type of the chain of names, fields and indexes at i: its end, and the type ("" unknown) */
+static int cpChain(int i, int j, char *ty, size_t n) {
+    ty[0] = '\0';
+    if (i >= j || g_cpt[i].k != 'i') return i;
+    const char *t = cpVarTy(g_cpt[i].a, g_cpt[i].n);
+    snprintf(ty, n, "%s", t ? t : "");
+    i++;
+    while (i < j) {
+        if (cpIs(i, ".") && i + 1 < j && g_cpt[i + 1].k == 'i' && !cpIs(i + 2, "(")) {
+            char nt[96] = "";
+            if (cpIs(i + 1, "first") || cpIs(i + 1, "second")) {
+                if (!cpElem(ty, cpIs(i + 1, "first") ? 2 : 3, nt, sizeof(nt))) nt[0] = '\0';
+            } else {
+                const char *f = ty[0] ? cpFieldTy(ty, g_cpt[i + 1].a, g_cpt[i + 1].n) : NULL;
+                if (f) snprintf(nt, sizeof(nt), "%s", f);
+            }
+            snprintf(ty, n, "%s", nt);
+            i += 2;
+        } else if (cpIs(i, "[")) {
+            int c = cpClose(i);
+            if (c < 0 || c >= j) break;
+            char nt[96] = "";
+            if (!cpElem(ty, 0, nt, sizeof(nt))) nt[0] = '\0';
+            snprintf(ty, n, "%s", nt);
+            i = c + 1;
+        } else if (cpIs(i, ".") && (cpIs(i + 1, "size") || cpIs(i + 1, "length")) && cpIs(i + 2, "(") && cpIs(i + 3, ")")) {
+            snprintf(ty, n, "int");
+            i += 4;
+        } else
+            break;
+    }
+    return i;
+}
+
+/* whether tokens i..j are a Real */
+static bool cpIsReal(int i, int j) {
+    for (int k = i; k < j; k++) {
+        if (cpIs(k, "double") || cpIs(k, "float") || cpIs(k, "stod") || cpIs(k, "stof")) return true;
+        if (g_cpt[k].k == 'n' && (memchr(g_cpt[k].a, '.', (size_t)g_cpt[k].n) || memchr(g_cpt[k].a, 'e', (size_t)g_cpt[k].n)))
+            return true;
+        if (g_cpt[k].k == 'i' && (k == i || !cpIs(k - 1, "."))) {
+            char ty[96];
+            int e = cpChain(k, j, ty, sizeof(ty));
+            if (cpRealTy(ty)) return true;
+            const char *fr = cpIs(k + 1, "(") ? cpFnTy(g_cpt[k].a, g_cpt[k].n) : NULL;
+            if (fr && cpRealTy(fr)) return true;
+            if (e > k + 1) k = e - 1;
+        }
+    }
+    return false;
+}
+
+/* the default a C++ value is in Aether: a record's fields that start other than at zero */
+static bool cpAetherNew(const char *t, char *out, size_t n) {
+    char name[48], args[4][96];
+    int na = cpTypeArgs(t, name, sizeof(name), args, 4);
+    if (!strcmp(name, "pair") && na == 2) {
+        snprintf(out, n, "%s", cpIntTy(args[0]) && cpIntTy(args[1]) ? "[0, 0]" : "[0.0, 0.0]");
+        return true;
+    }
+    int s = cpStructIdx(name, (int)strlen(name));
+    if (s < 0 || na) return false;
+    CpStruct *S = &g_cps.st[s];
+    SBuf o;
+    binit(&o, out, n);
+    bputf(&o, "new %s {", S->name);
+    int k = 0;
+    for (int f = 0; f < S->nf; f++) {
+        const char *d = S->fd[f];
+        if (!d[0] || !strcmp(d, "0") || !strcmp(d, "0.0") || !strcmp(d, "\"\"") || !strcmp(d, "false")) continue;
+        bool real = cpRealTy(S->ft[f]);
+        bool num = true;
+        for (const char *c = *d == '-' ? d + 1 : d; *c; c++)
+            if (!isdigit((unsigned char)*c) && *c != '.') num = false;
+        if (num && real && !strchr(d, '.')) bputf(&o, "%s %s: %s.0", k++ ? "," : "", S->fn[f], d);
+        else if (num || *d == '"' || !strcmp(d, "true")) bputf(&o, "%s %s: %s", k++ ? "," : "", S->fn[f], d);
+        else return false;
+    }
+    bput(&o, k ? " }" : "}");
+    return o.ok;
+}
+
+/* tokens i..j in Java's words */
+static bool cpExpr(int i, int j, SBuf *o);
+
+/* a token's text, spaced from the one before it */
+static void cpPut(SBuf *o, const char *s, size_t n) {
+    if (!n) return;
+    if (o->u) {
+        char p = o->s[o->u - 1], c = s[0];
+        bool pw = wordCh(p) || p == '"' || p == '\'' || p == ')' || p == ']';
+        /* `if (`, not `if(`: a keyword before a parenthesis */
+        size_t w = o->u;
+        while (w > 0 && wordCh(o->s[w - 1])) w--;
+        const char *pv = o->s + w;
+        bool kw = !strcmp(pv, "if") || !strcmp(pv, "for") || !strcmp(pv, "while") || !strcmp(pv, "switch") ||
+                  !strcmp(pv, "catch") || !strcmp(pv, "return");
+        bool tight = p == ' ' || p == '(' || p == '[' || p == '.' || p == '!' || c == ',' || c == ';' || c == ')' ||
+                     c == ']' || c == '.' || (c == '(' && !kw && (wordCh(p) || p == ']' || p == '>')) || (c == '[' && pw) ||
+                     ((c == '+' || c == '-') && n == 2 && s[1] == c && pw);
+        if (!tight) bputn(o, " ", 1);
+    }
+    bputn(o, s, n);
+}
+
+static void cpPutS(SBuf *o, const char *s) { cpPut(o, s, strlen(s)); }
+
+/* `trim(x)` and `split(s, ',')`, a helper Aether's builtins do, as Java's methods */
+static bool cpHelperCall(int i, int j, SBuf *o, int *next) {
+    int h = cpHelper(g_cpt[i].a, g_cpt[i].n);
+    if (h < 0 || !cpIs(i + 1, "(")) return false;
+    int c = cpClose(i + 1);
+    if (c < 0 || c >= j) return false;
+    if (g_cps.hk[h] == 't') {
+        char ty[96];
+        bool simple = cpChain(i + 2, c, ty, sizeof(ty)) == c;
+        if (!simple) cpPutS(o, "(");
+        if (!cpExpr(i + 2, c, o)) return false;
+        if (!simple) cpPutS(o, ")");
+        cpPutS(o, ".trim()");
+    } else {
+        int comma = -1;
+        for (int k = i + 2, d = 0; k < c; k++) {
+            if (cpIs(k, "(") || cpIs(k, "[")) d++;
+            else if (cpIs(k, ")") || cpIs(k, "]")) d--;
+            else if (cpIs(k, ",") && !d) comma = k;
+        }
+        if (comma < 0 || comma + 2 != c || (g_cpt[comma + 1].k != 'c' && g_cpt[comma + 1].k != 's')) return false;
+        char ty[96];
+        bool simple = cpChain(i + 2, comma, ty, sizeof(ty)) == comma;
+        if (!simple) cpPutS(o, "(");
+        if (!cpExpr(i + 2, comma, o)) return false;
+        if (!simple) cpPutS(o, ")");
+        const CpTok *s = &g_cpt[comma + 1];
+        char sep[16];
+        snprintf(sep, sizeof(sep), "%.*s", s->n - 2, s->a + 1);
+        if (!sep[0] || strlen(sep) > 2) return false;
+        bput(o, ".split(\"");
+        if (!sep[1] && strchr(".|*+?()[]{}^$", sep[0])) bput(o, "\\\\");
+        bput(o, sep);
+        bput(o, "\")");
+    }
+    *next = c + 1;
+    return true;
+}
+
+static bool cpExpr(int i, int j, SBuf *o) {
+    for (int k = i; k < j;) {
+        const CpTok *t = &g_cpt[k];
+        if (cpIs(k, "std") && cpIs(k + 1, "::")) {
+            k += 2;
+            continue;
+        }
+        if (t->k == 'i' && cpHelperCall(k, j, o, &k)) continue;
+        /* a minus before a number: `-1` */
+        if (cpIs(k, "-") && k + 1 < j && g_cpt[k + 1].k == 'n' &&
+            (k == i || cpIs(k - 1, "return") || (g_cpt[k - 1].k == 'p' && !cpIs(k - 1, ")") && !cpIs(k - 1, "]")))) {
+            char nb[64];
+            snprintf(nb, sizeof(nb), "-%.*s", g_cpt[k + 1].n, g_cpt[k + 1].a);
+            cpPutS(o, nb);
+            k += 2;
+            continue;
+        }
+        if (cpIs(k, "string") && cpIs(k + 1, "::") && cpIs(k + 2, "npos")) {
+            cpPutS(o, "-1");
+            k += 3;
+            continue;
+        }
+        /* `max(a, b)` and the like are Java's `Math.max` */
+        if (t->k == 'i' && cpIs(k + 1, "(") && (k == i || !cpIs(k - 1, ".")) && !cpVarTy(t->a, t->n) &&
+            !cpFnTy(t->a, t->n) &&
+            (cpIs(k, "abs") || cpIs(k, "fabs") || cpIs(k, "max") || cpIs(k, "min") || cpIs(k, "sqrt") || cpIs(k, "pow") ||
+             cpIs(k, "floor") || cpIs(k, "ceil") || cpIs(k, "round"))) {
+            char mb[32];
+            snprintf(mb, sizeof(mb), "Math.%.*s", cpIs(k, "fabs") ? 3 : t->n, cpIs(k, "fabs") ? "abs" : t->a);
+            cpPutS(o, mb);
+            k++;
+            continue;
+        }
+        if (cpIs(k, "nullptr") || cpIs(k, "NULL")) {
+            cpPutS(o, "null");
+            k++;
+            continue;
+        }
+        if ((cpIs(k, "stoi") || cpIs(k, "stol") || cpIs(k, "stoll") || cpIs(k, "stod") || cpIs(k, "stof")) &&
+            cpIs(k + 1, "(")) {
+            cpPutS(o, cpIs(k, "stoi") ? "Integer.parseInt" : cpIs(k, "stol") || cpIs(k, "stoll") ? "Long.parseLong"
+                                                                                                    : "Double.parseDouble");
+            k++;
+            continue;
+        }
+        if (cpIs(k, "to_string") && cpIs(k + 1, "(")) {
+            cpPutS(o, "String.valueOf");
+            k++;
+            continue;
+        }
+        if (cpIs(k, "static_cast") && cpIs(k + 1, "<")) {
+            char ty[96], jt[96];
+            int e = cpType(k + 2, ty, sizeof(ty));
+            if (e < 0 || !cpIs(e, ">") || !cpIs(e + 1, "(") || !cpJava(ty, false, jt, sizeof(jt))) return false;
+            cpPutS(o, "(");
+            cpPutS(o, jt);
+            cpPutS(o, ")");
+            k = e + 1;
+            continue;
+        }
+        if (cpIs(k, "catch") && cpIs(k + 1, "(")) {
+            int c = cpClose(k + 1);
+            if (c < 0) return false;
+            cpPutS(o, "catch (Exception e)");
+            k = c + 1;
+            continue;
+        }
+        /* `++x;` at a statement's start is `x++;` */
+        if ((cpIs(k, "++") || cpIs(k, "--")) && (k == i || cpIs(k - 1, "{") || cpIs(k - 1, ";")) && k + 1 < j &&
+            g_cpt[k + 1].k == 'i') {
+            int e = k + 2;
+            while (e < j && ((cpIs(e, ".") && g_cpt[e + 1].k == 'i') || g_cpt[e].k == 'i')) e++;
+            if (cpIs(e, ";") || e == j) {
+                if (!cpExpr(k + 1, e, o)) return false;
+                cpPutS(o, cpIs(k, "++") ? "++" : "--");
+                k = e;
+                continue;
+            }
+        }
+        if (t->k == 'i' && (k == i || !cpIs(k - 1, "."))) {
+            char ty[96];
+            int e = cpChain(k, j, ty, sizeof(ty));
+            /* a comparison of texts: `a < b` is `a.compareTo(b) < 0` */
+            if (e > k && e < j && (cpIs(e, "<") || cpIs(e, ">") || cpIs(e, "<=") || cpIs(e, ">="))) {
+                char rt[96];
+                int re = cpChain(e + 1, j, rt, sizeof(rt));
+                if (re > e + 1 && (!strcmp(ty, "string") || !strcmp(rt, "string")) &&
+                    (re == j || !cpIs(re, "(")) && (cpIs(re, ")") || cpIs(re, "&&") || cpIs(re, "||") || cpIs(re, ";") ||
+                                                    cpIs(re, "?") || re == j)) {
+                    SBuf l;
+                    char lb[400];
+                    binit(&l, lb, sizeof(lb));
+                    if (!cpExpr(k, e, &l)) return false;
+                    cpPutS(o, lb);
+                    bput(o, ".compareTo(");
+                    binit(&l, lb, sizeof(lb));
+                    if (!cpExpr(e + 1, re, &l)) return false;
+                    bput(o, lb);
+                    bput(o, ")");
+                    cpPut(o, g_cpt[e].a, (size_t)g_cpt[e].n);
+                    cpPutS(o, "0");
+                    k = re;
+                    continue;
+                }
+            }
+            /* `m[k]` is `m.get(k)`; a pair's `.first` and `.second` its `[0]` and `[1]` */
+            const char *vt = cpVarTy(t->a, t->n);
+            cpPut(o, t->a, (size_t)t->n);
+            int p = k + 1;
+            char cur[96];
+            snprintf(cur, sizeof(cur), "%s", vt ? vt : "");
+            while (p < j) {
+                if (cpIs(p, "[") && cpIsMapTy(cur)) {
+                    int c = cpClose(p);
+                    if (c < 0 || c >= j) return false;
+                    bput(o, ".get(");
+                    SBuf in;
+                    char ib[400];
+                    binit(&in, ib, sizeof(ib));
+                    if (!cpExpr(p + 1, c, &in)) return false;
+                    bput(o, ib);
+                    bput(o, ")");
+                    char nt[96] = "";
+                    if (!cpElem(cur, 0, nt, sizeof(nt))) nt[0] = '\0';
+                    snprintf(cur, sizeof(cur), "%s", nt);
+                    p = c + 1;
+                } else if (cpIs(p, "[")) {
+                    int c = cpClose(p);
+                    if (c < 0 || c >= j) return false;
+                    bput(o, "[");
+                    SBuf in;
+                    char ib[400];
+                    binit(&in, ib, sizeof(ib));
+                    if (!cpExpr(p + 1, c, &in)) return false;
+                    bput(o, ib);
+                    bput(o, "]");
+                    char nt[96] = "";
+                    if (!cpElem(cur, 0, nt, sizeof(nt))) nt[0] = '\0';
+                    snprintf(cur, sizeof(cur), "%s", nt);
+                    p = c + 1;
+                } else if (cpIs(p, ".") && (cpIs(p + 1, "first") || cpIs(p + 1, "second")) && !strncmp(cur, "pair<", 5)) {
+                    bput(o, cpIs(p + 1, "first") ? "[0]" : "[1]");
+                    char nt[96] = "";
+                    if (!cpElem(cur, cpIs(p + 1, "first") ? 2 : 3, nt, sizeof(nt))) nt[0] = '\0';
+                    snprintf(cur, sizeof(cur), "%s", nt);
+                    p += 2;
+                } else if (cpIs(p, ".") && (cpIs(p + 1, "find") || cpIs(p + 1, "substr")) && cpIs(p + 2, "(") &&
+                           !strcmp(cur, "string")) {
+                    /* `s.find(c)` is `indexOf`, `s.substr(a, n)` `substring(a, a + n)` */
+                    int c = cpClose(p + 2), comma = -1;
+                    if (c < 0 || c >= j) return false;
+                    for (int x = p + 3, d = 0; x < c; x++) {
+                        if (cpIs(x, "(") || cpIs(x, "[")) d++;
+                        else if (cpIs(x, ")") || cpIs(x, "]")) d--;
+                        else if (cpIs(x, ",") && !d && comma < 0) comma = x;
+                    }
+                    char a0[300], a1[300];
+                    SBuf ab;
+                    binit(&ab, a0, sizeof(a0));
+                    a1[0] = '\0';
+                    int ae = comma > 0 ? comma : c;
+                    if (cpIs(p + 1, "find") && ae == p + 4 && g_cpt[p + 3].k == 'c' && g_cpt[p + 3].n == 3 &&
+                        g_cpt[p + 3].a[1] != '"')
+                        bputf(&ab, "\"%c\"", g_cpt[p + 3].a[1]);
+                    else if (!cpExpr(p + 3, ae, &ab))
+                        return false;
+                    if (comma > 0) {
+                        SBuf bb;
+                        binit(&bb, a1, sizeof(a1));
+                        if (!cpExpr(comma + 1, c, &bb)) return false;
+                    }
+                    if (cpIs(p + 1, "find")) {
+                        if (comma > 0) return false;
+                        bputf(o, ".indexOf(%s)", a0);
+                        snprintf(cur, sizeof(cur), "int");
+                    } else {
+                        bool simple = ae == p + 4;
+                        if (comma > 0 && !strcmp(a0, "0")) bputf(o, ".substring(0, %s)", a1);
+                        else if (comma > 0) bputf(o, simple ? ".substring(%s, %s + %s)" : ".substring(%s, (%s) + %s)", a0, a0, a1);
+                        else bputf(o, ".substring(%s)", a0);
+                        snprintf(cur, sizeof(cur), "string");
+                    }
+                    p = c + 1;
+                } else if (cpIs(p, ".") && cpIs(p + 1, "size") && cpIs(p + 2, "(") && cpIs(p + 3, ")") && !strcmp(cur, "string")) {
+                    bput(o, ".length()");
+                    snprintf(cur, sizeof(cur), "int");
+                    p += 4;
+                } else if (cpIs(p, ".") && cpIs(p + 1, "empty") && cpIs(p + 2, "(") && cpIs(p + 3, ")")) {
+                    bput(o, ".isEmpty()");
+                    snprintf(cur, sizeof(cur), "bool");
+                    p += 4;
+                } else if (cpIs(p, ".") && (cpIs(p + 1, "push_back") || (cpIs(p + 1, "insert") && !strncmp(cur, "set<", 4))) &&
+                           cpIs(p + 2, "(")) {
+                    /* `xs.push_back(x)`, and a set's `insert(x)`, are Java's `add` */
+                    bput(o, ".add");
+                    cur[0] = '\0';
+                    p += 2;
+                    break;
+                } else if (cpIs(p, ".") && cpIs(p + 1, "count") && cpIs(p + 2, "(") && cpIsMapTy(cur)) {
+                    /* `m.count(k)` is whether the key is there */
+                    int c = cpClose(p + 2);
+                    if (c < 0 || c >= j) return false;
+                    bool neg = cpIs(c + 1, "==") && cpIs(c + 2, "0");
+                    bool pos = (cpIs(c + 1, ">") || cpIs(c + 1, "!=")) && cpIs(c + 2, "0");
+                    if (neg) {
+                        /* `!` before the name, which is already written */
+                        size_t nl = (size_t)t->n;
+                        if (o->u < nl) return false;
+                        o->u -= nl;
+                        o->s[o->u] = '\0';
+                        cpPutS(o, "!");
+                        bputn(o, t->a, nl);
+                    }
+                    bput(o, ".containsKey(");
+                    SBuf in;
+                    char ib[400];
+                    binit(&in, ib, sizeof(ib));
+                    if (!cpExpr(p + 3, c, &in)) return false;
+                    bput(o, ib);
+                    bput(o, ")");
+                    p = c + 1 + (neg || pos ? 2 : 0);
+                    cur[0] = '\0';
+                } else if (cpIs(p, ".") && g_cpt[p + 1].k == 'i' && !cpIs(p + 2, "(")) {
+                    bput(o, ".");
+                    bputn(o, g_cpt[p + 1].a, (size_t)g_cpt[p + 1].n);
+                    const char *f = cur[0] ? cpFieldTy(cur, g_cpt[p + 1].a, g_cpt[p + 1].n) : NULL;
+                    snprintf(cur, sizeof(cur), "%s", f ? f : "");
+                    p += 2;
+                } else
+                    break;
+            }
+            k = p;
+            continue;
+        }
+        if (t->k == 'p' && t->n == 1 && t->a[0] == '(' && cpIsTypeWord(k + 1)) {
+            /* a cast: `(double)x` */
+            char ty[96], jt[96];
+            int e = cpType(k + 1, ty, sizeof(ty));
+            if (e > 0 && cpIs(e, ")") && cpJava(ty, false, jt, sizeof(jt))) {
+                cpPutS(o, "(");
+                cpPutS(o, jt);
+                cpPutS(o, ")");
+                k = e + 1;
+                continue;
+            }
+        }
+        cpPut(o, t->a, (size_t)t->n);
+        k++;
+    }
+    return o->ok;
+}
+
+/* a `cout << ... ;` statement as a `printf` */
+static bool cpCout(int i, int j, SBuf *o, bool *only) {
+    char fmt[600], args[1200];
+    SBuf f, a;
+    binit(&f, fmt, sizeof(fmt));
+    binit(&a, args, sizeof(args));
+    bool fixed = false;
+    *only = true;
+    int k = i + 1;
+    while (k < j) {
+        if (!cpIs(k, "<<")) return false;
+        int e = k + 1, d = 0;
+        while (e < j && !(d == 0 && cpIs(e, "<<"))) {
+            if (cpIs(e, "(") || cpIs(e, "[")) d++;
+            else if (cpIs(e, ")") || cpIs(e, "]")) d--;
+            e++;
+        }
+        int s = k + 1;
+        if (cpIs(s, "std") && cpIs(s + 1, "::")) s += 2;
+        if (e == s + 1 && cpIs(s, "fixed")) fixed = true;
+        else if (cpIs(s, "setprecision") && cpIs(s + 1, "(") && e == s + 4 && g_cpt[s + 2].k == 'n') {
+            g_cps.prec = atoi(g_cpt[s + 2].a);
+            if (!fixed && g_cps.prec >= 0) fixed = true;
+        } else if (e == s + 1 && cpIs(s, "endl")) {
+            bput(&f, "%n");
+            *only = false;
+        } else if (e == s + 1 && (g_cpt[s].k == 's' || g_cpt[s].k == 'c')) {
+            const char *c = g_cpt[s].a + 1, *ce = g_cpt[s].a + g_cpt[s].n - 1;
+            for (; c < ce; c++) {
+                if (*c == '\\' && c + 1 < ce && c[1] == 'n') {
+                    bput(&f, "%n");
+                    c++;
+                } else if (*c == '%') bput(&f, "%%");
+                else if (*c == '\\' && c + 1 < ce) {
+                    bputn(&f, c, 2);
+                    c++;
+                } else if (*c == '"' && g_cpt[s].k == 'c') bput(&f, "\\\"");
+                else bputn(&f, c, 1);
+            }
+            *only = false;
+        } else {
+            /* a value: a Real with `fixed` and `setprecision` is `%.nf` */
+            bool real = cpIsReal(s, e);
+            if (real && g_cps.prec < 0) return false;
+            bput(&f, real ? "" : "%s");
+            if (real) bputf(&f, "%%.%df", g_cps.prec);
+            bput(&a, ", ");
+            if (!cpExpr(s, e, &a)) return false;
+            *only = false;
+        }
+        k = e;
+    }
+    if (fixed && g_cps.prec < 0) g_cps.prec = 6;
+    if (*only) return true;
+    bputf(o, "System.out.printf(\"%s\"%s);", fmt, args);
+    return f.ok && a.ok && o->ok;
+}
+
+static void cpPre(int l, const char *s);
+
+/* a statement, tokens s to e with its `;` last, in Java's words: a `cout` chain, a map entry's `m[k] = v;`,
+   `m[k]++;` or `m[k].first += n;` (whose entry line l makes first), or any other; *only when it is a `cout` of
+   `fixed` and `setprecision` alone */
+static bool cpStmt(int s, int e, int l, SBuf *o, bool *only) {
+    *only = false;
+    if (cpIs(s, "cout") || (cpIs(s, "std") && cpIs(s + 2, "cout"))) {
+        int c0 = cpIs(s, "std") ? s + 2 : s;
+        return cpIs(e - 1, ";") && cpCout(c0, e - 1, o, only);
+    }
+    if (g_cpt[s].k == 'i' && cpIsMapTy(cpVarTy(g_cpt[s].a, g_cpt[s].n)) && cpIs(s + 1, "[")) {
+        int c = cpClose(s + 1);
+        const CpTok *M = &g_cpt[s];
+        const char *mt = cpVarTy(M->a, M->n);
+        char vt[96] = "", key[200];
+        cpElem(mt, 0, vt, sizeof(vt));
+        SBuf kb;
+        binit(&kb, key, sizeof(key));
+        if (c < 0 || c >= e || !cpExpr(s + 2, c, &kb)) return false;
+        if (cpIs(c + 1, "=") && cpIs(e - 1, ";")) {
+            bputf(o, "%.*s.put(%s, ", M->n, M->a, key);
+            if (!cpExpr(c + 2, e - 1, o)) return false;
+            bput(o, ");");
+            return o->ok;
+        }
+        if ((cpIs(c + 1, "+=") || cpIs(c + 1, "-=")) && cpIs(e - 1, ";") && (cpIntTy(vt) || cpRealTy(vt))) {
+            bputf(o, "%.*s.put(%s, %.*s.getOrDefault(%s, %s) %c ", M->n, M->a, key, M->n, M->a, key,
+                  cpRealTy(vt) ? "0.0" : "0", g_cpt[c + 1].a[0]);
+            if (!cpExpr(c + 2, e - 1, o)) return false;
+            bput(o, ");");
+            return o->ok;
+        }
+        if ((cpIs(c + 1, "++") || cpIs(c + 1, "--")) && cpIs(c + 2, ";") && c + 3 == e && cpIntTy(vt)) {
+            bputf(o, "%.*s.put(%s, %.*s.getOrDefault(%s, 0) %c 1);", M->n, M->a, key, M->n, M->a, key, g_cpt[c + 1].a[0]);
+            return o->ok;
+        }
+        if (cpIs(c + 1, ".")) {
+            /* a field of the entry, which C++'s `[]` makes first */
+            char dv[300], gk[160];
+            snprintf(gk, sizeof(gk), "%.*s[%s]", M->n, M->a, key);
+            bool simpleKey = c == s + 3 && (g_cpt[s + 2].k == 'i' || g_cpt[s + 2].k == 's');
+            if (!simpleKey || !cpAetherNew(vt, dv, sizeof(dv))) return false;
+            if (strcmp(gk, g_cps.guard)) {
+                char pre[700];
+                snprintf(pre, sizeof(pre), "if !has(%.*s, %s) { %s = %s; }", M->n, M->a, key, gk, dv);
+                cpPre(l, pre);
+            }
+            snprintf(g_cps.guard, sizeof(g_cps.guard), "%s", gk);
+        }
+    }
+    return cpExpr(s, e, o);
+}
+
+/* line l told by the rewrite (tsTell's tables), and a span of lines its first tells */
+static void cpTell(int l, int to, char kind, const char *s) {
+    tsTell(l, kind, s);
+    if (to > l && l < g_tsSpanN) g_tsSpan[l] = to;
+}
+
+static void cpPre(int l, const char *s) {
+    if (l < 1 || l >= g_cppPreN) return;
+    free(g_cppPre[l]);
+    g_cppPre[l] = strdup(s);
+}
+
+/* the program's records and helpers, before its lines */
+static void cpLearn(const char **ls, int nl) {
+    int cur = -1;
+    for (int l = 1; l <= nl; l++) {
+        const char *le = strchr(ls[l], '\n');
+        if (!le) le = ls[l] + strlen(ls[l]);
+        const char *a, *b;
+        codeOf(ls[l], le, &a, &b);
+        if (!cpLex(a, b) || !g_cpn) continue;
+        if (cur >= 0) {
+            if (cpIs(0, "}")) {
+                cur = -1;
+                continue;
+            }
+            char ty[96];
+            int e = cpType(0, ty, sizeof(ty));
+            CpStruct *S = &g_cps.st[cur];
+            while (e > 0 && e < g_cpn && g_cpt[e].k == 'i' && S->nf < 16) {
+                snprintf(S->fn[S->nf], 32, "%.*s", g_cpt[e].n, g_cpt[e].a);
+                snprintf(S->ft[S->nf], 48, "%s", ty);
+                S->fd[S->nf][0] = '\0';
+                e++;
+                if (cpIs(e, "=") || cpIs(e, "{")) {
+                    int s = e + 1, x = s;
+                    while (x < g_cpn && !cpIs(x, ",") && !cpIs(x, ";") && !cpIs(x, "}")) x++;
+                    SBuf d;
+                    binit(&d, S->fd[S->nf], 48);
+                    for (int k = s; k < x; k++) bputn(&d, g_cpt[k].a, (size_t)g_cpt[k].n);
+                    e = cpIs(x, "}") ? x + 1 : x;
+                }
+                S->nf++;
+                if (!cpIs(e, ",")) break;
+                e++;
+            }
+            continue;
+        }
+        if (cpIs(0, "struct") && g_cpn >= 3 && g_cpt[1].k == 'i' && cpIs(2, "{") && g_cps.ns < 8) {
+            cur = g_cps.ns++;
+            memset(&g_cps.st[cur], 0, sizeof(CpStruct));
+            snprintf(g_cps.st[cur].name, 32, "%.*s", g_cpt[1].n, g_cpt[1].a);
+            continue;
+        }
+        /* a function's head: `static string trim(const string &s) {` */
+        char ty[96];
+        int e = cpType(0, ty, sizeof(ty));
+        if (e > 0 && e + 1 < g_cpn && g_cpt[e].k == 'i' && cpIs(e + 1, "(") && !cpIs(e, "main")) {
+            char nm[32];
+            snprintf(nm, sizeof(nm), "%.*s", g_cpt[e].n, g_cpt[e].a);
+            int c = cpClose(e + 1);
+            int np = 0;
+            char p0[96] = "", p1[96] = "";
+            for (int k = e + 2; c > 0 && k < c;) {
+                char pt[96];
+                int pe = cpType(k, pt, sizeof(pt));
+                if (pe < 0) break;
+                while (cpIs(pe, "&")) pe++;
+                if (np == 0) snprintf(p0, sizeof(p0), "%s", pt);
+                if (np == 1) snprintf(p1, sizeof(p1), "%s", pt);
+                np++;
+                k = pe + 1;
+                if (cpIs(k, ",")) k++;
+            }
+            if ((!strcmp(nm, "trim") || !strcmp(nm, "strip")) && !strcmp(ty, "string") && np == 1 &&
+                !strcmp(p0, "string") && g_cps.nh < 8) {
+                snprintf(g_cps.hn[g_cps.nh], 32, "%s", nm);
+                g_cps.hk[g_cps.nh++] = 't';
+            } else if ((!strcmp(nm, "split") || !strcmp(nm, "splitLine") || !strcmp(nm, "tokenize")) &&
+                       !strcmp(ty, "vector<string>") && np == 2 && !strcmp(p0, "string") && !strcmp(p1, "char") &&
+                       g_cps.nh < 8) {
+                snprintf(g_cps.hn[g_cps.nh], 32, "%s", nm);
+                g_cps.hk[g_cps.nh++] = 's';
+            } else if (g_cps.nfn < 24) {
+                snprintf(g_cps.fnn[g_cps.nfn], 32, "%s", nm);
+                snprintf(g_cps.fnr[g_cps.nfn++], 48, "%s", ty);
+            }
+        }
+    }
+}
+
+/* the closing line of a block that opens on line l, by braces; 0 if none */
+static int cpBlockEnd(const char **ls, int nl, int l) {
+    int d = 0;
+    for (int m = l; m <= nl; m++) {
+        const char *le = strchr(ls[m], '\n');
+        if (!le) le = ls[m] + strlen(ls[m]);
+        const char *a, *b;
+        codeOf(ls[m], le, &a, &b);
+        for (const char *c = a; c < b; c++) {
+            if (litAt(c, b)) {
+                const char *e = litEnd(c, b);
+                if (!e) break;
+                c = e - 1;
+                continue;
+            }
+            if (*c == '{') d++;
+            else if (*c == '}' && --d == 0) return m;
+        }
+    }
+    return 0;
+}
+
+static const char *cppRewrite(const char *src) {
+    free(g_cppText);
+    g_cppText = NULL;
+    memset(&g_cps, 0, sizeof(g_cps));
+    g_cps.prec = -1;
+    int nl = 1;
+    for (const char *p = src; *p; p++) nl += *p == '\n';
+    if (nl > SMAXL - 20) return NULL;
+    free(g_tsSpan);
+    g_tsSpan = (int *)calloc((size_t)nl + 2, sizeof(int));
+    g_tsSpanN = g_tsSpan ? nl + 2 : 0;
+    g_tsOrigN = nl;
+    for (int l = 0; l < g_tsToldN; l++) free(g_tsTold[l]);
+    free(g_tsTold);
+    free(g_tsTK);
+    g_tsTold = (char **)calloc((size_t)nl + 2, sizeof(char *));
+    g_tsTK = (char *)calloc((size_t)nl + 2, 1);
+    g_tsToldN = g_tsTold && g_tsTK ? nl + 2 : 0;
+    for (int l = 0; l < g_cppPreN; l++) free(g_cppPre[l]);
+    free(g_cppPre);
+    g_cppPre = (char **)calloc((size_t)nl + 2, sizeof(char *));
+    g_cppPreN = g_cppPre ? nl + 2 : 0;
+    if (!g_tsSpan || !g_tsToldN || !g_cppPreN) return NULL;
+    const char **ls = (const char **)calloc((size_t)nl + 2, sizeof(char *));
+    if (!ls) return NULL;
+    {
+        int l = 1;
+        ls[1] = src;
+        for (const char *p = src; *p; p++)
+            if (*p == '\n' && l < nl) ls[++l] = p + 1;
+    }
+    cpLearn(ls, nl);
+    size_t cap = strlen(src) * 3 + 8192;
+    char *out = (char *)malloc(cap);
+    if (!out) {
+        free(ls);
+        return NULL;
+    }
+    SBuf o;
+    binit(&o, out, cap);
+    int depth = 0, mainOpen = 0, mainDepth = -1, skipTo = 0, incFirst = 0, incLast = 0;
+    bool inStruct = false, inInit = false, closeNext = false;
+    for (int l = 1; l <= nl; l++) {
+        const char *le = strchr(ls[l], '\n');
+        if (!le) le = ls[l] + strlen(ls[l]);
+        const char *a, *b;
+        codeOf(ls[l], le, &a, &b);
+        const char *ind = ls[l];
+        while (ind < le && (*ind == ' ' || *ind == '\t')) ind++;
+        char line[SXL];
+        SBuf lb;
+        binit(&lb, line, sizeof(line));
+        bool asIs = false, lexed = false;
+        if (l <= skipTo) {
+            /* a helper Aether's builtin does: its lines go with its head */
+        } else if (a >= b) {
+            if (ind < le && le - ind >= 2 && ind[0] == '/' && ind[1] == '/') bputn(&lb, ind, (size_t)(le - ind));
+        } else if (*a == '#' || startsWord(a, b, "using")) {
+            /* the `#include`s and `using namespace std;`, as one run, blank lines between */
+            bool gap = !incFirst;
+            for (int m = incLast + 1; !gap && m < l; m++) {
+                const char *me = strchr(ls[m], '\n');
+                if (!me) me = ls[m] + strlen(ls[m]);
+                const char *ma, *mb;
+                codeOf(ls[m], me, &ma, &mb);
+                if (ma < mb) gap = true;
+            }
+            if (gap) incFirst = l;
+            incLast = l;
+            cpTell(incFirst, l, 'D', kCppIncWhy);
+        } else if (!cpLex(a, b)) {
+            asIs = true;
+        } else if ((lexed = true) && inStruct) {
+            if (cpIs(0, "}")) {
+                bput(&lb, "}");
+                inStruct = false;
+            } else {
+                char ty[96], jt[96];
+                int e = cpType(0, ty, sizeof(ty));
+                if (e < 0 || !cpJava(ty, false, jt, sizeof(jt))) asIs = true;
+                else {
+                    bput(&lb, jt);
+                    bput(&lb, " ");
+                    if (!cpExpr(e, g_cpn, &lb)) asIs = true;
+                }
+            }
+        } else if (inInit) {
+            /* the rest of `vector<string> lines = { ... };` */
+            for (int k = 0; k < g_cpn; k++) {
+                if (cpIs(k, "}") && cpIs(k + 1, ";")) {
+                    cpPutS(&lb, ");");
+                    inInit = false;
+                    break;
+                }
+                cpPut(&lb, g_cpt[k].a, (size_t)g_cpt[k].n);
+            }
+        } else if (depth == 0 && cpIs(0, "struct") && g_cpn >= 3 && cpIs(2, "{")) {
+            bputf(&lb, "static class %.*s {", g_cpt[1].n, g_cpt[1].a);
+            inStruct = true;
+        } else if (depth == 0 && (cpIs(0, "int") || cpIs(0, "auto")) && cpIs(1, "main") && cpIs(2, "(")) {
+            bput(&lb, "public static void main(String[] args) {");
+            cpTell(l, l, 'D', kCppMainWhy);
+            mainOpen = l;
+            mainDepth = depth + 1;
+        } else if (mainOpen && depth == mainDepth && cpIs(0, "return") && g_cpn <= 4 && cpIs(g_cpn - 1, ";") &&
+                   (g_cpn == 2 || cpIs(1, "0") || cpIs(1, "EXIT_SUCCESS"))) {
+            bput(&lb, "return;");
+            cpTell(l, l, 'D', kCppRetWhy);
+        } else if (mainOpen && depth == mainDepth && g_cpn == 1 && cpIs(0, "}")) {
+            bput(&lb, "}");
+            cpTell(l, l, 'D', kCppMainWhy);
+            mainOpen = 0;
+            mainDepth = -1;
+        } else {
+            char ty[96];
+            int e = cpType(0, ty, sizeof(ty));
+            int h = e > 0 && e < g_cpn && g_cpt[e].k == 'i' ? cpHelper(g_cpt[e].a, g_cpt[e].n) : -1;
+            if (depth == 0 && h >= 0 && cpIs(e + 1, "(")) {
+                int end = cpBlockEnd(ls, nl, l);
+                if (!end) asIs = true;
+                else {
+                    char why[200];
+                    if (g_cps.hk[h] == 't')
+                        snprintf(why, sizeof(why), "Aether has `trim(s)`, which takes the spaces off both ends of a text");
+                    else
+                        snprintf(why, sizeof(why), "Aether has `split(s, \",\")`, which cuts a text at each `,` into a `Text[]`");
+                    cpTell(l, end, 'D', why);
+                    skipTo = end;
+                }
+            } else if (depth == 0 && e > 0 && e < g_cpn && g_cpt[e].k == 'i' && cpIs(e + 1, "(")) {
+                /* a function of the program's own */
+                char jt[96];
+                int c = cpClose(e + 1);
+                if (c < 0 || !cpJava(ty, false, jt, sizeof(jt))) {
+                    if (!strcmp(ty, "void") && c > 0) snprintf(jt, sizeof(jt), "void");
+                    else asIs = true;
+                }
+                if (!asIs) {
+                    bputf(&lb, "static %s %.*s(", jt, g_cpt[e].n, g_cpt[e].a);
+                    for (int k = e + 2, np = 0; k < c; np++) {
+                        char pt[96], pj[96];
+                        int pe = cpType(k, pt, sizeof(pt));
+                        while (pe > 0 && cpIs(pe, "&")) pe++;
+                        if (pe < 0 || g_cpt[pe].k != 'i' || !cpJava(pt, false, pj, sizeof(pj))) {
+                            asIs = true;
+                            break;
+                        }
+                        bputf(&lb, "%s%s %.*s", np ? ", " : "", pj, g_cpt[pe].n, g_cpt[pe].a);
+                        cpVarSet(g_cpt[pe].a, g_cpt[pe].n, pt);
+                        k = pe + 1;
+                        if (cpIs(k, ",")) k++;
+                    }
+                    bput(&lb, ")");
+                    if (cpIs(c + 1, "{")) bput(&lb, " {");
+                }
+            } else if (cpIs(0, "for") && cpIs(1, "(")) {
+                int c = cpClose(1);
+                int colon = -1;
+                for (int k = 2; c > 0 && k < c; k++)
+                    if (cpIs(k, ":")) colon = k;
+                if (c < 0) asIs = true;
+                else if (colon > 0) {
+                    /* a range `for`: over a list, or a map's `[k, v]` */
+                    int k = 2;
+                    while (cpIs(k, "const")) k++;
+                    char vt[96] = "";
+                    int te = cpType(k, vt, sizeof(vt));
+                    if (te < 0) asIs = true;
+                    else {
+                        k = te;
+                        while (cpIs(k, "&")) k++;
+                        char ct[96];
+                        int ce = cpChain(colon + 1, c, ct, sizeof(ct));
+                        SBuf cb;
+                        char cbuf[400];
+                        binit(&cb, cbuf, sizeof(cbuf));
+                        if (!cpExpr(colon + 1, c, &cb)) asIs = true;
+                        else if (cpIs(k, "[") && cpIs(k + 4, "]") && cpIs(k + 2, ",") && k + 5 == colon && cpIsMapTy(ct) &&
+                                 ce == c) {
+                            char kt[96] = "", et[96] = "";
+                            cpElem(ct, 1, kt, sizeof(kt));
+                            cpElem(ct, 0, et, sizeof(et));
+                            const CpTok *K = &g_cpt[k + 1], *V = &g_cpt[k + 3];
+                            bputf(&lb, "for (var %.*s : %s.keySet()) { var %.*s = %s.get(%.*s);", K->n, K->a, cbuf, V->n, V->a,
+                                  cbuf, K->n, K->a);
+                            cpVarSet(K->a, K->n, kt);
+                            cpVarSet(V->a, V->n, et);
+                            if (!cpIs(c + 1, "{")) closeNext = true;
+                            else if (c + 2 < g_cpn) asIs = true;
+                        } else if (k + 1 == colon && g_cpt[k].k == 'i') {
+                            char et[96] = "";
+                            if (!strcmp(vt, "auto")) cpElem(ct, 0, et, sizeof(et));
+                            else snprintf(et, sizeof(et), "%s", vt);
+                            bputf(&lb, "for (var %.*s : %s) {", g_cpt[k].n, g_cpt[k].a, cbuf);
+                            cpVarSet(g_cpt[k].a, g_cpt[k].n, et);
+                            if (!cpIs(c + 1, "{")) closeNext = true;
+                            else if (c + 2 < g_cpn) {
+                                if (!cpExpr(c + 2, g_cpn, &lb)) asIs = true;
+                            }
+                        } else
+                            asIs = true;
+                    }
+                } else {
+                    /* `for (int i = 0; i < n; i++)` */
+                    char it[96];
+                    int ie = cpType(2, it, sizeof(it));
+                    if (ie > 0 && g_cpt[ie].k == 'i') cpVarSet(g_cpt[ie].a, g_cpt[ie].n, it);
+                    if (!cpExpr(0, g_cpn, &lb)) asIs = true;
+                    if (!cpIs(g_cpn - 1, "{") && !cpIs(g_cpn - 1, ";") && !cpIs(g_cpn - 1, "}")) {
+                        bput(&lb, " {");
+                        closeNext = true;
+                    }
+                }
+            } else if (e > 0 && e < g_cpn && (g_cpt[e].k == 'i' || cpIs(e, "&")) && !cpIs(e + 1, "(") && !cpIs(0, "return")) {
+                /* a declaration */
+                int k = e;
+                bool ref = false;
+                while (cpIs(k, "&")) {
+                    ref = true;
+                    k++;
+                }
+                const CpTok *N = &g_cpt[k];
+                char jt[96], vt[96];
+                snprintf(vt, sizeof(vt), "%s", ty);
+                if (N->k != 'i') asIs = true;
+                else if (cpIs(k + 1, ";")) {
+                    char z[96];
+                    if (!cpJava(ty, false, jt, sizeof(jt)) || !strcmp(jt, "var")) asIs = true;
+                    else if (cpJavaZero(ty, z, sizeof(z))) bputf(&lb, "%s %.*s = %s;", jt, N->n, N->a, z);
+                    else bputf(&lb, "%s %.*s;", jt, N->n, N->a);
+                } else if (cpIs(k + 1, "=") && cpIs(k + 2, "{") && !strncmp(ty, "vector<", 7) &&
+                           cpJava(ty, false, jt, sizeof(jt))) {
+                    /* `vector<string> lines = { ...` */
+                    int c = cpClose(k + 2);
+                    bputf(&lb, "%s %.*s = List.of(", jt, N->n, N->a);
+                    int to = c > 0 ? c : g_cpn;
+                    for (int x = k + 3; x < to; x++) cpPut(&lb, g_cpt[x].a, (size_t)g_cpt[x].n);
+                    if (c > 0) cpPutS(&lb, ");");
+                    else inInit = true;
+                } else if (cpIs(k + 1, "=")) {
+                    int ve = g_cpn - (cpIs(g_cpn - 1, ";") ? 1 : 0);
+                    if (!strcmp(ty, "auto")) {
+                        /* the type its value gives */
+                        char ct[96] = "";
+                        int h2 = g_cpt[k + 2].k == 'i' ? cpHelper(g_cpt[k + 2].a, g_cpt[k + 2].n) : -1;
+                        if (h2 >= 0) snprintf(ct, sizeof(ct), "%s", g_cps.hk[h2] == 't' ? "string" : "vector<string>");
+                        else if (cpIs(k + 2, "stoi")) snprintf(ct, sizeof(ct), "int");
+                        else if (cpIs(k + 2, "stod")) snprintf(ct, sizeof(ct), "double");
+                        else if (g_cpt[k + 2].k == 's') snprintf(ct, sizeof(ct), "string");
+                        else if (cpChain(k + 2, ve, ct, sizeof(ct)) != ve) ct[0] = '\0';
+                        snprintf(vt, sizeof(vt), "%s", ct);
+                        snprintf(jt, sizeof(jt), "var");
+                    } else if (!cpJava(ty, false, jt, sizeof(jt)))
+                        asIs = true;
+                    if (!asIs) {
+                        char ct[96];
+                        bool mapRef = ref && g_cpt[k + 2].k == 'i' && cpIsMapTy(cpVarTy(g_cpt[k + 2].a, g_cpt[k + 2].n)) &&
+                                      cpIs(k + 3, "[") && cpClose(k + 3) == ve - 1;
+                        if (mapRef) {
+                            /* `Course &c = courses[course];`: C++'s `[]` makes the entry */
+                            const CpTok *M = &g_cpt[k + 2];
+                            int c = cpClose(k + 3);
+                            char key[200], dv[300];
+                            SBuf kb;
+                            binit(&kb, key, sizeof(key));
+                            const char *mt = cpVarTy(M->a, M->n);
+                            if (c == k + 5 && (g_cpt[k + 4].k == 'i' || g_cpt[k + 4].k == 's') && cpElem(mt, 0, ct, sizeof(ct)) &&
+                                cpAetherNew(ct, dv, sizeof(dv))) {
+                                bputn(&kb, g_cpt[k + 4].a, (size_t)g_cpt[k + 4].n);
+                                char pre[700];
+                                snprintf(pre, sizeof(pre), "if !has(%.*s, %s) { %.*s[%s] = %s; }", M->n, M->a, key, M->n, M->a,
+                                         key, dv);
+                                cpPre(l, pre);
+                                snprintf(g_cps.guard, sizeof(g_cps.guard), "%.*s[%s]", M->n, M->a, key);
+                            } else
+                                asIs = true;
+                        }
+                        if (!asIs) {
+                            bputf(&lb, "%s %.*s = ", jt, N->n, N->a);
+                            if (!cpExpr(k + 2, ve, &lb)) asIs = true;
+                            else bput(&lb, ";");
+                        }
+                    }
+                } else
+                    asIs = true;
+                if (!asIs) cpVarSet(N->a, N->n, vt);
+            } else {
+                /* a statement, or a one-line `if (...)`, `else` or `while (...)` and the statement it runs */
+                int hd = -1;
+                int k0 = cpIs(0, "}") ? 1 : 0;
+                if ((cpIs(k0, "if") || cpIs(k0, "while")) && cpIs(k0 + 1, "(")) hd = cpClose(k0 + 1) + 1;
+                else if (cpIs(k0, "else") && cpIs(k0 + 1, "if") && cpIs(k0 + 2, "(")) hd = cpClose(k0 + 2) + 1;
+                else if (cpIs(k0, "else")) hd = k0 + 1;
+                bool only = false;
+                if (hd > 0 && hd < g_cpn && !cpIs(hd, "{") && cpIs(g_cpn - 1, ";")) {
+                    bool brace = false;
+                    for (int x = hd; x < g_cpn; x++)
+                        if (cpIs(x, "{")) brace = true;
+                    if (brace || !cpExpr(0, hd, &lb)) asIs = true;
+                    else {
+                        bput(&lb, " {");
+                        if (!cpStmt(hd, g_cpn, l, &lb, &only) || only) asIs = true;
+                        else bput(&lb, " }");
+                    }
+                } else if (!cpStmt(0, g_cpn, l, &lb, &only))
+                    asIs = true;
+                else if (only) {
+                    char why[200];
+                    snprintf(why, sizeof(why), CP_FMT_WHY, g_cps.prec);
+                    cpTell(l, l, 'D', why);
+                } else if (hd > 0 && hd == g_cpn) {
+                    /* a header whose statement is the next line */
+                    bput(&lb, " {");
+                    closeNext = true;
+                    goto told;
+                }
+            }
+            if (!asIs && closeNext && !(cpIs(0, "for") || cpIs(0, "if") || cpIs(0, "while"))) {
+                /* the one line of a `for` without braces */
+                bput(&lb, " }");
+                closeNext = false;
+            }
+        }
+    told:
+        if (asIs) {
+            binit(&lb, line, sizeof(line));
+            bputn(&lb, a, (size_t)(b - a));
+        }
+        /* a line that makes no map entry: the next one that reads it makes it */
+        if (!g_cppPre[l] && !(lexed && g_cpn && g_cpt[0].k == 'i' && cpIsMapTy(cpVarTy(g_cpt[0].a, g_cpt[0].n))))
+            g_cps.guard[0] = '\0';
+        /* the depth of braces, in the Java, where an initializer's are a `List.of`'s parentheses */
+        {
+            const char *x = line, *xe = line + strlen(line);
+            for (const char *c = x; c < xe; c++) {
+                if (litAt(c, xe)) {
+                    const char *y = litEnd(c, xe);
+                    if (!y) break;
+                    c = y - 1;
+                    continue;
+                }
+                if (*c == '{') depth++;
+                else if (*c == '}' && depth > 0) depth--;
+            }
+        }
+        bputn(&o, ls[l], (size_t)(ind - ls[l]));
+        bput(&o, line);
+        if (l < nl) bput(&o, "\n");
+    }
+    free(ls);
+    if (!o.ok) {
+        free(out);
+        return NULL;
+    }
+    g_cppText = out;
+    return out;
+}
+
+/* what the rewrite told itself, over the reader's plan */
+static void cppAfterPlan(SCx *cx) {
+    int n0 = g_tsOrigN < cx->n ? g_tsOrigN : cx->n;
+    for (int l = 1; l <= n0 && l < g_tsSpanN; l++) {
+        int e = g_tsSpan[l];
+        if (e <= l || e > n0) continue;
+        cx->L[l].spanEnd = e;
+        for (int k = l + 1; k <= e; k++) {
+            cx->L[k].inSpan = l;
+            cx->L[k].res = CS_R_SAME;
+        }
+    }
+    for (int l = 1; l <= n0 && l < g_tsToldN; l++) {
+        SLine *L = &cx->L[l];
+        if (!g_tsTK[l]) continue;
+        L->kind = CS_L_CODE;
+        L->spanEnd = l < g_tsSpanN && g_tsSpan[l] > l ? g_tsSpan[l] : l;
+        if (g_tsTK[l] == 'D') {
+            L->res = CS_R_DEL;
+            snprintf(L->why, sizeof(L->why), "%s", g_tsTold[l] ? g_tsTold[l] : "");
+        } else if (g_tsTK[l] == 'T') {
+            L->res = CS_R_OK;
+            snprintf(L->xl, sizeof(L->xl), "%s", g_tsTold[l] ? g_tsTold[l] : "");
+        } else
+            L->res = CS_R_SAME;
+    }
+    for (int l = 1; l <= n0 && l < g_cppPreN; l++) {
+        SLine *L = &cx->L[l];
+        if (!g_cppPre[l]) continue;
+        if (L->res != CS_R_OK) {
+            L->res = CS_R_FAIL;
+            continue;
+        }
+        char tmp[SXL];
+        int r = snprintf(tmp, sizeof(tmp), "%s %s", g_cppPre[l], L->xl);
+        if (r > 0 && (size_t)r < sizeof(tmp)) memcpy(L->xl, tmp, (size_t)r + 1);
+        else L->res = CS_R_FAIL;
+    }
+}
+
 typedef struct {
     int line;
     bool del;
@@ -15048,13 +16435,15 @@ static const char *csHint(int line) {
     bool go = aetherLooksLikeGo(src);
     bool ts = !go && aetherLooksLikeTs(src);
     bool rust = go || ts || aetherLooksLikeRust(src);
-    bool java = !rust && aetherLooksLikeJava(src);
+    bool cpp = !rust && aetherLooksLikeCpp(src);
+    bool java = !rust && (cpp || aetherLooksLikeJava(src));
     if (!rust && !java && !aetherLooksLikeCs(src)) return NULL;
     g_go = go;
     g_ts = ts;
     g_jsOn = false;
     g_rust = rust;
     g_java = java;
+    g_cpp = cpp;
     if (src == g_csLastSrc && strlen(src) == g_csLastLen && line == g_csLastLine) {
         snprintf(g_csHint, sizeof(g_csHint), "this is %s: the hint above tells line %d.", LANG, line);
         return g_csHint;
@@ -15075,10 +16464,17 @@ static const char *csHint(int line) {
         if (!psrc) return NULL;
         g_goOrig = src;
         if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "ts rewrite:\n%s\n", psrc);
+    } else if (cpp) {
+        /* C++: its lines in Java's words, line for line */
+        psrc = cppRewrite(src);
+        if (!psrc) return NULL;
+        g_goOrig = src;
+        if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "c++ rewrite:\n%s\n", psrc);
     }
     SCx *cx = planFor(psrc);
     if (!cx || line > cx->n) return NULL;
     if (ts) tsAfterPlan(cx);
+    if (cpp) cppAfterPlan(cx);
     if (getenv("AETHER_CS_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
             fprintf(stderr, "cs %3d %c %s\n", l, "SODF"[cx->L[l].res & 3],
@@ -15134,7 +16530,7 @@ static const char *csHint(int line) {
             continue;
         }
         /* TypeScript: the whole program, as Python's hint tells it */
-        if (nk >= (g_ts ? 44 : 9) || total + strlen(L->xl) > (g_ts ? 8000u : 1500u)) continue;
+        if (nk >= (g_ts || g_cpp ? 44 : 9) || total + strlen(L->xl) > (g_ts || g_cpp ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;

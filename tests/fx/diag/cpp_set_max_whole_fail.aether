@@ -1,0 +1,24 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <set>
+using namespace std;
+
+int main() {
+    vector<int> xs = {3, -7, 4, -1};
+    int best = 0;
+    int far = 0;
+    set<string> seen;
+    for (int x : xs) {
+        best = max(best, x);
+        far = max(far, abs(x));
+    }
+    string s = "key=value";
+    auto eq = s.find('=');
+    if (eq != string::npos) {
+        seen.insert(s.substr(0, eq));
+        cout << s.substr(eq + 1) << endl;
+    }
+    cout << best << " " << far << " " << seen.size() << endl;
+    return 0;
+}

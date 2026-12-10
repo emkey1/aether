@@ -1,0 +1,71 @@
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <map>
+#include <iomanip>
+using namespace std;
+
+// grades: student,course,score
+struct Course {
+    int count = 0;
+    int sum = 0;
+    string top;
+    int topScore = -1;
+};
+
+static string trim(const string &s) {
+    auto b = s.find_first_not_of(" \t");
+    if (b == string::npos) return "";
+    auto e = s.find_last_not_of(" \t");
+    return s.substr(b, e - b + 1);
+}
+
+static vector<string> split(const string &s, char sep) {
+    vector<string> out;
+    stringstream ss(s);
+    string item;
+    while (getline(ss, item, sep)) out.push_back(item);
+    return out;
+}
+
+int main() {
+    vector<string> lines = { "ann,math,91", "bob,math,78", " cy , art , 88 ", "ann,art,85",
+        "bad line", "dee,math,x", "bob,art,95", ",math,70", "eve,math,101", "cy,math,84",
+        "fay,art,-5", "ann,music,90,1", "eve,art,95" };
+
+    map<string, Course> courses;
+    map<string, pair<int, int>> students;
+    int skipped = 0;
+
+    for (const auto &line : lines) {
+        auto parts = split(line, ',');
+        if (parts.size() != 3) { ++skipped; continue; }
+        string student = trim(parts[0]);
+        string course = trim(parts[1]);
+        int score;
+        try { score = stoi(trim(parts[2])); } catch (...) { ++skipped; continue; }
+        if (student.empty() || course.empty() || score < 0 || score > 100) { ++skipped; continue; }
+        Course &c = courses[course];
+        c.count++;
+        c.sum += score;
+        if (score > c.topScore || (score == c.topScore && student < c.top)) { c.topScore = score; c.top = student; }
+        students[student].first += score;
+        students[student].second++;
+    }
+
+    cout << fixed << setprecision(1);
+    for (const auto &[name, c] : courses)
+        cout << name << ": " << c.count << " scores, mean " << (double)c.sum / c.count << ", top " << c.top << " " << c.topScore << "\n";
+
+    string best;
+    double bestMean = -1;
+    for (const auto &[name, s] : students) {
+        double m = (double)s.first / s.second;
+        if (m > bestMean) { bestMean = m; best = name; }
+    }
+    cout << "best: " << best << " " << bestMean << "\n";
+
+    cout << "skipped: " << skipped << endl;
+    return 0;
+}

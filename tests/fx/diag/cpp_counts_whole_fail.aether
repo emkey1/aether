@@ -1,0 +1,43 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <map>
+#include <iomanip>
+using namespace std;
+
+struct Total {
+    double sum = 0.0;
+    int count = 0;
+};
+
+int main() {
+    vector<string> words = {"apple", "pear", "apple", "fig", "pear", "apple"};
+    map<string, int> counts;
+    for (const string &w : words) {
+        counts[w]++;
+    }
+    for (const auto &[w, n] : counts) {
+        cout << w << ": " << n << endl;
+    }
+    map<string, Total> totals;
+    vector<string> rows = {"a 1.5", "b 2", "a 3"};
+    for (const auto &row : rows) {
+        auto sp = row.find(' ');
+        string k = row.substr(0, sp);
+        double v = stod(row.substr(sp + 1));
+        Total &t = totals[k];
+        t.sum += v;
+        t.count++;
+    }
+    cout << fixed << setprecision(2);
+    for (const auto &[k, t] : totals)
+        cout << k << " " << t.sum / t.count << "\n";
+    vector<int> evens;
+    for (int i = 0; i < 6; i++) {
+        if (i % 2 == 0) evens.push_back(i);
+    }
+    cout << "evens: " << evens.size() << endl;
+    if (counts.count("fig") > 0) cout << "has fig" << endl;
+    return 0;
+}

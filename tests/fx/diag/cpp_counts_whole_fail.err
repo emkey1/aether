@@ -1,0 +1,12 @@
+[SYN-001]
+hint: this is C++: delete lines 1 to 7: Aether's builtins need no `#include` or `using namespace`.
+`type Total { sum: Real; count: Int; }`
+`counts[w] = get(counts, w, 0) + 1;`
+`loop w in sorted(keys(counts)) { let n: Int = counts[w]; fx { println(w, ": ", n); } }`
+`let sp: Int = index_of(row, " ");`
+`let k: Text = row[0..sp];`
+`if !has(totals, k) { totals[k] = new Total {}; } let t: Total = totals[k];`
+`loop k in sorted(keys(totals)) { let t: Total = totals[k]; fx { println(k, " ", format_float(t.sum / real(t.count), 2)); } }`
+`if has(counts, "fig") { fx { println("has fig"); } }`
+`format_float(x, 2)`
+!still C++

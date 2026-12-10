@@ -1,2 +1,4 @@
 [SYN-001]
-leave out lines 1 to 5, the `#include` lines and the `using namespace` line.
+this is C++: delete lines 1 to 5: Aether's builtins need no `#include` or `using namespace`.
+Delete lines 8 and 10: Aether runs a program's lines from the top, with no `main` around them.
+Delete line 9: Aether's program ends with its last line, with no status to return.

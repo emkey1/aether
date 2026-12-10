@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-30
+
+The front end on `1.21-dev`, over pscal-core `6a4eeb1` and rea `49cba0b`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1406, the C++ series' first task.
+
+- A whole C++ program (one with a C++ `#include`) is told at its first line, as C#, Java, Rust, Go, TypeScript and C
+  are: the hint rewrites it into Java line for line and tells that. It reads `struct T {` with field defaults as a
+  record type, a `trim` or a `getline` `split` helper as lines to delete, `main`'s frame and `return 0;` likewise;
+  `vector`, `map`, `set` and `pair<int, int>` as Aether's types; a map entry that `[]` makes as an `if !has(...)`
+  before the line, with the record's defaults; `stoi` in a `try` as `try_parse_int`; `cout` chains as `println`, and
+  `fixed << setprecision(n)` as `format_float(x, n)` where the number prints; a range-for with `[k, v]` over a map as a
+  loop over `sorted(keys(m))`; `find`, `substr`, `string::npos`, a set's `insert`, `max` and `abs`. A fragment with no
+  `#include` keeps the line-by-line hints.
+- The Java reader tells a text's `indexOf(s)` as `index_of`.
+
 ## 2026-12-10-29
 
 The front end on `1.21-dev`, over pscal-core `e28954a` and rea `6925e7f`; not a release. No program changes what it

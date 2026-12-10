@@ -1,0 +1,20 @@
+[SYN-001]
+hint: this is C++: delete lines 1 to 7: Aether's builtins need no `#include` or `using namespace`.
+`type Course { count: Int; sum: Int; top: Text; topScore: Int; }`
+`let lines: Text[] = ["ann,math,91", "bob,math,78", " cy , art , 88 ", "ann,art,85", "bad line", "dee,math,x", "bob,art,95", ",math,70", "eve,math,101", "cy,math,84", "fay,art,-5", "ann,music,90,1", "eve,art,95"];`
+`let students: Map[Text, Int[]] = {};`
+`let (scoreValue, scoreOk) = try_parse_int(trim(parts[2])); if scoreOk { score = scoreValue; } else { skipped += 1; continue; }`
+`if !has(courses, course) { courses[course] = new Course { topScore: -1 }; } let c: Course = courses[course];`
+`if score > c.topScore || (score == c.topScore && student < c.top) { c.topScore = score; c.top = student; }`
+`if !has(students, student) { students[student] = [0, 0]; } students[student][0] += score;`
+`loop name in sorted(keys(courses)) { let c: Course = courses[name]; fx { println(name, ": ", c.count, " scores, mean ", format_float(real(c.sum) / real(c.count), 1), ", top ", c.top, " ", c.topScore); } }`
+`loop name in sorted(keys(students)) { let s: Int[] = students[name]; let m: Real = real(s[0]) / real(s[1]); if m > bestMean { bestMean = m; best = name; } }`
+`fx { println("best: ", best, " ", format_float(bestMean, 1)); }`
+Delete lines 17 to 22: Aether has `trim(s)`, which takes the spaces off both ends of a text.
+Delete lines 24 to 30: Aether has `split(s, ",")`, which cuts a text at each `,` into a `Text[]`.
+Delete lines 32 and 71: Aether runs a program's lines from the top, with no `main` around them.
+Delete line 57: Aether gives a number's decimals where it prints it, `format_float(x, 1)`, as the lines below do.
+Delete line 70: Aether's program ends with its last line, with no status to return.
+!still C++
+!round_to
+!leave out lines 1 to 7
