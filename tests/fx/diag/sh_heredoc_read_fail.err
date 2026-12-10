@@ -5,5 +5,5 @@ this is Bash: delete line 2: an Aether program stops at its first error
 let extra: Text = join(fields[4..], ",");`
 `if extra != "" || price == "" { skipped += 1; continue; }`
 `customer = lower(customer);`
-`f() { [[ $1 ... ]]; }` is `fn f(s: Text) -> Bool { ret ...; }`, and `if ! f "$x"` is `if !f(x)`
+`[[ $p =~ ^[0-9]+(\.[0-9]+)?$ ]]` is `is_digit(p) || (length(split(p, ".")) == 2 && is_digit(split(p, ".")[0]) && is_digit(split(p, ".")[1]))`
 `$(echo "$a * $b" | bc)` is `parse_float(a) * parse_float(b)`, a `Real`

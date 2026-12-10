@@ -15,6 +15,32 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-1
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1344, the first of a Zig series, whose
+program's one diagnostic was a bare SYN-001 on line 1's `@`, and round 1341 of the Bash series.
+
+- A program that is plainly Zig (`@import("std")`, `pub fn main() !void`, `orelse`, `@floatFromInt`, `std.mem.`) is
+  told in Aether's words, as the Bash module tells Bash: the error line, up to eight more of the program's Zig lines
+  from its top, the lines Aether does without (the import, `main` and its `}`, the allocator, `defer x.deinit();`,
+  `const stdout = ...`), and the Aether form of each Zig form the other lines use. It reads structs (`type S { ... }`,
+  with `.{ .n = 0 }` as `new S { n: 0 }`), `[_]T{ ... }` and `** N` lists, `std.StringHashMap(V)` and
+  `std.ArrayList(T)` with `append` and `put`, `getOrPut` entries (`e.value_ptr.*` is `m[k]`), `std.mem.splitScalar`
+  read with `it.next() orelse { ... }`, `std.fmt.parseInt` and `parseFloat` with `catch` (an unsigned type adds
+  `n < 0`), `@as`, `@floatFromInt`, `@min` and `@max`, `for (xs) |x|` and `for (0..n) |i|`,
+  `while (c) : (i += 1)`, a map's `keyIterator`, `std.mem.sort` with a `lessThan` function, `std.mem.join`, and
+  `stdout.print` with `{s}`, `{d}` and `{d:.1}`. Lines the tester has already written in Aether are read for their
+  names and types and left alone.
+- A deleted line whose name later lines use (`const entry = try m.getOrPut(k);`, `var kit = m.keyIterator();`, a
+  `lessThan` function) is told only together with those lines, and a `while (c) : (i += 1) {` with its `}`, which
+  takes the step: told apart, the tester's next draft would lose the entry or the step.
+- A second error on a line already told says "the hint above tells line N" instead of the whole hint again.
+- `AETHER_ZIG_DEBUG=1` prints the Zig module's reading of each line to stderr, for its tests.
+- The Bash module lists the forms of the lines it leaves untold in the order of those lines, the forms the told lines
+  do not already show first. Round 1341's decimal test, `[[ $p =~ ^[0-9]+(\.[0-9]+)?$ ]]`, fell past the five-form cap
+  and the tester invented `is_number`; that test now has a form of its own.
+
 ## 2026-12-09-26
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

@@ -1,0 +1,5 @@
+this is Zig: delete line 1: Aether's builtins need no `@import`.
+`type Stats { n: Int; min: Real; max: Real; sum: Real; }`
+`let stats: Map[Text, Stats] = {};`
+Delete lines 6 and 71: an Aether program runs its lines from the top, so `pub fn main() !void {` and its `}` go.
+Delete lines 10, 11 and 13: Aether frees memory itself.

@@ -43,6 +43,7 @@
 #include "aether/vb_hints.h"
 #include "aether/ps_hints.h"
 #include "aether/sh_hints.h"
+#include "aether/zig_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
@@ -925,6 +926,8 @@ void reportAetherAstError(const char *path, int line, const char *kind,
     if (!lua) lua = aetherPsLineHint(line);
     /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
     if (!lua) lua = aetherShLineHint(line);
+    /* then Zig's (zig_hints.c) */
+    if (!lua) lua = aetherZigLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -11183,6 +11186,7 @@ static void aetherWarnUnbracedBody(AetherParser *p, const char *headTok, int hea
     if (!isElse && !jl) jl = aetherPsLineHint(headLine);
     /* Bash's `if [ $n -gt 3 ]; then` (sh_hints.c) */
     if (!isElse && !jl) jl = aetherShLineHint(headLine);
+    if (!isElse && !jl) jl = aetherZigLineHint(headLine);
     char *hl = jl ? strstr(detail, "\nhint: ") : NULL;
     if (hl) snprintf(hl, sizeof(detail) - (size_t)(hl - detail), "\nhint: %s", jl);
     aetherSemanticReportCoded("SYN-001", "parser", headLine, detail, 0);
@@ -15913,6 +15917,8 @@ void reportAetherAstErrorWithCode(int line, const char *code, const char *detail
     if (!lua) lua = aetherPsLineHint(line);
     /* then Bash's: its `fi`, `done` and `${...}` (sh_hints.c) */
     if (!lua) lua = aetherShLineHint(line);
+    /* then Zig's (zig_hints.c) */
+    if (!lua) lua = aetherZigLineHint(line);
     if (!lua) lua = aetherPascalLineHint(line);
     if (!lua) lua = aetherFortranLineHint(line);
     if (!lua) lua = aetherMatlabLineHint(line);
@@ -28793,6 +28799,10 @@ static AST *parseAetherAstFile(const char *rawSource) {
         if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
             p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
             psLine = aetherShLineHint(bline);
+        /* Zig's `const std = @import("std");` (zig_hints.c, round 1344) */
+        if (!psLine && !hsLine && !mlLine && p.current.type != REA_TOKEN_EOF &&
+            p.current.type != REA_TOKEN_RIGHT_BRACE && !mdFence)
+            psLine = aetherZigLineHint(bline);
         int rsLast = 0;
         char rsLib[64] = "";
         if (mdFence) {

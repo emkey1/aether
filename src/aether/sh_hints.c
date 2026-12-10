@@ -438,7 +438,7 @@ enum {
     F_TEST = 1u << 6, F_ECHO = 1u << 7, F_PRINTF = 1u << 8, F_READ = 1u << 9, F_LEN = 1u << 10, F_DEFAULT = 1u << 11,
     F_CASE = 1u << 12, F_FN = 1u << 13, F_AWK = 1u << 14, F_SORT = 1u << 15, F_REGEX = 1u << 16, F_COND = 1u << 17,
     F_CMT = 1u << 18, F_HERE = 1u << 19, F_BC = 1u << 20, F_PAIRS = 1u << 21, F_PATTERN = 1u << 22,
-    F_PRED = 1u << 23
+    F_PRED = 1u << 23, F_DECIMAL = 1u << 24
 };
 
 typedef struct {
@@ -1555,6 +1555,8 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
             bputf(o, "is_digit(%s) || (length(split(%s, \".\")) == 2 && is_digit(split(%s, \".\")[0]) && "
                      "is_digit(split(%s, \".\")[1]))", ab, ab, ab, ab);
             *pr = P_OR;
+            cx->forms |= F_DECIMAL;
+            return o->ok;
         } else if (spanIs(ra, rb, "^-?[0-9]+$")) {
             bputf(o, "is_digit(%s) || (starts_with(%s, \"-\") && is_digit(%s[1..]))", ab, ab, ab);
             *pr = P_OR;
@@ -4119,6 +4121,8 @@ static const struct {
     { F_SORT, "`$(printf '%s\\n' \"${!m[@]}\" | sort)` is `sorted(keys(m))`" },
     { F_DEFAULT, "`${m[$k]:-0}` is `get(m, k, 0)`" },
     { F_REGEX, "`[[ $t =~ ^[0-9]+$ ]]` is `is_digit(t)`" },
+    { F_DECIMAL, "`[[ $p =~ ^[0-9]+(\\.[0-9]+)?$ ]]` is `is_digit(p) || (length(split(p, \".\")) == 2 && "
+                 "is_digit(split(p, \".\")[0]) && is_digit(split(p, \".\")[1]))`" },
     { F_DECL, "`declare -A m` is `let m: Map[Text, Int] = {};`" },
     { F_ASSIGN, "a name has no `$`, and `x=v` is `let x: T = v;` the first time and `x = v;` after" },
     { F_LEN, "`${#xs[@]}` is `length(xs)` and `${!m[@]}` is `keys(m)`" },
@@ -4267,24 +4271,42 @@ static const char *shHint(int line) {
         if (items[i].del) bputf(&h, " Delete line %d: %s.", items[i].line, cx->L[items[i].line].why);
     /* the rest */
     int more = 0, firstMore = 0, lastMore = 0;
-    unsigned forms = 0;
+    unsigned toldForms = 0;
     for (int l = 1; l <= cx->n; l++) {
         SLine *L = &cx->L[l];
-        if (told[l] || L->kind != L_CODE || (L->res != X_OK && L->res != X_FAIL)) continue;
+        if (told[l]) {
+            if (L->res == X_OK) toldForms |= L->forms;
+            continue;
+        }
+        if (L->kind != L_CODE || (L->res != X_OK && L->res != X_FAIL)) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;
-        forms |= L->forms;
     }
     if (more) {
         if (more == 1) bputf(&h, " Line %d is Bash as well", firstMore);
         else bputf(&h, " %d more lines, %d to %d, are still Bash", more, firstMore, lastMore);
+        /* five forms: first those the told lines do not show, in the order of
+         * the lines they are on, the plain ones (`}`, `if`, `x = v;`) after the
+         * others, then the rest (in a model tester's round 1341 the table's
+         * order left out line 35's `=~`, and the tester invented `is_number`) */
+        const unsigned plain = F_CLOSE | F_IF | F_FOR | F_ASSIGN | F_ARITH | F_TEST | F_ECHO | F_COND | F_CMT;
         int nf = 0;
-        for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
-            if (!(forms & kForms[i].bit)) continue;
-            bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", kForms[i].text);
-            nf++;
-        }
+        unsigned shown = 0;
+        for (int pass = 0; pass < 3 && nf < 5; pass++)
+            for (int l = 1; l <= cx->n && nf < 5; l++) {
+                SLine *L = &cx->L[l];
+                if (told[l] || L->kind != L_CODE || (L->res != X_OK && L->res != X_FAIL)) continue;
+                for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
+                    unsigned bit = kForms[i].bit;
+                    if (!(L->forms & bit) || (shown & bit) || (pass < 2 && (toldForms & bit)) ||
+                        (pass == 0 && (plain & bit)))
+                        continue;
+                    bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", kForms[i].text);
+                    shown |= bit;
+                    nf++;
+                }
+            }
         bput(&h, nf ? "; and each statement ends with `;`." : ".");
     }
     free(told);
