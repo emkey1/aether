@@ -1,0 +1,16 @@
+[SYN-001]
+hint: this is TypeScript: in Aether the line is `type Account {`.
+`balance: Real = 0.0;`, `ops: Int = 0;`, `name: Text;`, `fn apply(kind: Text, amount: Real) -> Bool {`
+7 to 18
+`if kind == "deposit" { self.balance += amount; } else if kind == "withdraw" || kind == "fee" { if amount > self.balance { ret false; } self.balance -= amount; } else { ret false; }`
+`self.ops += 1;`
+`let fees: Real = 0.0;`
+`if name == "" || !amountOk || amount <= 0.0 { skipped += 1; continue; }`
+`if !has(accounts, name) { accounts[name] = new Account { name: name }; }`
+`if !accounts[name].apply(kind, amount) { skipped += 1; continue; }`
+`loop name in sorted(keys(accounts)) {`
+`fx { println(a.name, repeat(" ", 6 - length(a.name)), repeat(" ", 9 - length(format_float(a.balance, 2))), format_float(a.balance, 2), "  ", a.ops, " ops"); }`
+`let richestItems: Account[] = values(accounts); let best: Account = richestItems[0]; loop a in richestItems { if a.balance > best.balance { best = a; } } let richest: Account = best;`
+!still TypeScript
+!self_
+!Account__

@@ -1,0 +1,59 @@
+// account lines: name|kind|amount
+class Account {
+  balance = 0;
+  ops = 0;
+  constructor(public name: string) {}
+  apply(kind: string, amount: number): boolean {
+    switch (kind) {
+      case "deposit":
+        this.balance += amount;
+        break;
+      case "withdraw":
+      case "fee":
+        if (amount > this.balance) return false;
+        this.balance -= amount;
+        break;
+      default:
+        return false;
+    }
+    this.ops++;
+    return true;
+  }
+}
+
+const lines: string[] = [
+  "ana|deposit|120.50", "bob|deposit|80", "Ana|withdraw|20.25", "cy|fee|5",
+  "bad line", "bob|withdraw|100", "dee|deposit|abc", "|deposit|10",
+  "cy|deposit|50", "eve|refund|10", "bob|fee|2.5", " Dee |deposit|40",
+  "ana|fee|1.25", "cy|withdraw|30", "ana|deposit|-5", "dee|withdraw|40"
+];
+
+function main(): void {
+  const accounts: Record<string, Account> = {};
+  let fees = 0;
+  let skipped = 0;
+
+  for (const line of lines) {
+    const parts = line.split("|");
+    if (parts.length !== 3) { skipped++; continue; }
+    const name = parts[0].trim().toLowerCase();
+    const kind = parts[1].trim();
+    const amount = Number(parts[2]);
+    if (!name || Number.isNaN(amount) || amount <= 0) { skipped++; continue; }
+    if (!(name in accounts)) accounts[name] = new Account(name);
+    if (!accounts[name].apply(kind, amount)) { skipped++; continue; }
+    if (kind === "fee") fees += amount;
+  }
+
+  for (const name of Object.keys(accounts).sort()) {
+    const a = accounts[name];
+    console.log(`${a.name.padEnd(6)}${a.balance.toFixed(2).padStart(9)}  ${a.ops} ops`);
+  }
+
+  const richest = Object.values(accounts).reduce((best, a) => (a.balance > best.balance ? a : best));
+  console.log(`fees: ${fees.toFixed(2)}`);
+  console.log(`richest: ${richest.name}`);
+  console.log(`skipped: ${skipped}`);
+}
+
+main();

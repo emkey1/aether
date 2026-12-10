@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-23
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1392, the TypeScript series' second task.
+
+- The TypeScript hint tells a class as an Aether `type` with its methods inside: `class Account {` is `type Account {`,
+  `balance = 0;` is `balance: Real = 0.0;` (a `number` field is `Real` when a `number` is added to it), `constructor(public
+  name: string) {}` is `name: Text;` and a constructor that only sets fields is a line to delete, a method's head is `fn
+  apply(kind: Text, amount: Real) -> Bool {`, `this.` is `self.`, calls keep their form, and `new Account(name)` is `new
+  Account { name: name }`. A `switch` over several lines is told as one `if` chain.
+- It also tells `Record<string, T> = {}`, `k in m` as `has(m, k)`, `!s` of a string, `Number.isNaN`, `Object.keys(m).sort()`
+  and `Object.values(m)`, a `reduce` with no start value that keeps one item as a loop, `padEnd` and `padStart` with
+  `repeat`, and a `let` that a `number` is added to as a `Real`.
+- The Rust hint tells a width, `{:<6}` or `{:>9.2}`, with `repeat` beside the text; no longer takes `if c { return x; }` on
+  one line for Aether; tells `a.log.push(x);` of a field's list; and no longer tells `for w in ["a", "b"]` as a loop over a
+  list literal, which is TYPE-001.
+
 ## 2026-12-10-22
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

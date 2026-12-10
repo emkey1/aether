@@ -1,0 +1,15 @@
+// Rust's widths, `{:<6}` and `{:>9.2}`, an `if` that returns, and a push onto a field's list
+// (a model tester's TypeScript series, round 1392, read through Rust's words).
+struct Account { name: String, balance: f64, ops: i64, log: Vec<String> }
+
+fn apply(a: &mut Account, amount: f64) -> bool {
+    if amount > a.balance { return false; }
+    a.balance -= amount;
+    a.log.push(a.name.clone());
+    return true;
+}
+
+fn show(a: &Account) {
+    println!("{:<6}{:>9.2}  {} ops", a.name, a.balance, a.ops);
+    println!("[{:>4}]", a.ops);
+}

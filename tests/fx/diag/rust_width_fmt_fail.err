@@ -1,0 +1,6 @@
+hint: this is Rust:
+`if amount > a.balance { ret false; }`
+`a.log = a.log + [a.name];`
+`fx { println(a.name, repeat(" ", 6 - length(a.name)), repeat(" ", 9 - length(format_float(a.balance, 2))), format_float(a.balance, 2), "  ", a.ops, " ops"); }`
+`fx { println("[", repeat(" ", 4 - length(int_to_text(a.ops))), a.ops, "]"); }`
+!still Rust

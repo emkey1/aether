@@ -1,0 +1,41 @@
+// A TypeScript class with a constructor that sets a field, a method that calls another, and a field list's push
+// (a model tester's TypeScript series, round 1392).
+class Counter {
+  name: string;
+  hits: number = 0;
+  total = 0;
+  tags: string[] = [];
+
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  add(n: number): void {
+    this.hits++;
+    this.total += n;
+    this.tags.push(this.name);
+  }
+
+  mean(): number {
+    return this.total / this.hits;
+  }
+
+  describe(): string {
+    return `${this.name}: ${this.mean().toFixed(2)} over ${this.hits}`;
+  }
+}
+
+function main(): void {
+  const c = new Counter("x");
+  c.add(3);
+  c.add(4.5);
+  console.log(c.describe());
+  console.log(`${c.tags.length} tags`);
+  const counts: Record<string, number> = {};
+  for (const w of ["a", "b", "a"]) {
+    if (!(w in counts)) counts[w] = 0;
+    counts[w] += 1;
+  }
+}
+
+main();
