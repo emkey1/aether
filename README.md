@@ -165,6 +165,25 @@ The pipeline as built is §2 of the
 
 ## Models and benchmarks
 
+### Fine-tuned models on Hugging Face
+
+These models write Aether with no guide in the prompt. Each is a LoRA fine-tune
+of an open-weight model, published under
+[huggingface.co/emkey1](https://huggingface.co/emkey1). The card of each
+repository has its scores, its recipe and how to serve it.
+
+| Model | Base model | Trained on | Repositories |
+|---|---|---|---|
+| Gemma-4-12B-Aether | [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | Aether 1.0 | [8-bit for Ollama](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8) (12.8 GB) · [merged](https://huggingface.co/emkey1/Gemma-4-12B-Aether) (24 GB) · [adapter](https://huggingface.co/emkey1/Gemma-4-12B-Aether-LoRA) |
+| Qwen3.6-35B-A3B-Aether | [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), a mixture of experts | Aether 1.0-beta | [merged](https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether) (72 GB) · [adapter](https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether-LoRA) |
+| Qwen3.8-27B-Aether | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | Aether 1.0-beta | [merged](https://huggingface.co/emkey1/Qwen3.8-27B-Aether) (56 GB) · [adapter](https://huggingface.co/emkey1/Qwen3.8-27B-Aether-LoRA) |
+
+A model knows the language as of the version it was trained on, and nothing
+added since. All three are Aether specialists: they write worse Python than
+their base models, so use the base model for anything else.
+
+### Benchmark and training records
+
 The benchmark harness, its task suites and archived reports are in
 [`bench/`](bench/README.md), and the training corpus and run records in
 [`training/`](training/README.md); both moved into this repository on
