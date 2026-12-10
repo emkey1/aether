@@ -9,7 +9,8 @@
   "min_available_gb": 60,
   "drop_page_cache": true,
   "env": {
-    "UNSLOTH_FROZEN_TABLE": "disk"
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "USE_HUB_KERNELS": "NO"
   },
   "export": {
     "merged_16bit": false
