@@ -2,6 +2,9 @@
 """The reading fixed in README.md: targeted minus baseline on new fresh tasks, first attempts at int8, averaged over each arm's two seeds. Run from the repo root.
 
 Reads pass or fail, each failure's class, and which sorting calls a program makes. Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -73,8 +76,9 @@ def main() -> None:
     tasks = {t["id"]: t for t in json.loads((HERE / "tasks_frozen.json").read_text(encoding="utf-8"))["tasks"]}
     if any(set(run) != set(tasks) for run in runs.values()):
         raise SystemExit("STOP: the runs do not cover the same tasks")
+    keys = distill.scored_keys(sorted(tasks))
+    runs = {name: {k: run[k] for k in keys} for name, run in runs.items()}
     reference = runs["baseline, seed 3407"]
-    keys = sorted(tasks)
     total = len(keys)
 
     print("audit")

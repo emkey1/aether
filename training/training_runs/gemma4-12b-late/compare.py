@@ -7,6 +7,9 @@ session (README.md's amendments of 2026-11-26): report__host_<tag>.json.gz and s
 grader and worker count), and labels the reading preliminary. Reported, not deciding: the same all-layer weights' int8
 answers in the c1 session on the scoring Mac (../../distill/c1-20261118/, report__filter_{v3_c1s,v3_s42_c1s}.json.gz)
 and each run's trainable parameters (train/run_metadata.json of each run). Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -113,13 +116,15 @@ def main() -> None:
     for tag, results in runs.items():
         if set(results) != set(keys):
             raise SystemExit(f"STOP: {tag} does not cover the {TASKS} tasks ({len(results)} results)")
+    keys = distill.scored_keys(keys)
+    total = len(keys)
     failure = {t: {k: distill.filter_failure_class(r[k].get("run") or {}) for k in keys} for t, r in runs.items()}
     passed = {t: {k: failure[t][k] is None for k in keys} for t in runs}
 
-    print(f"first attempt, {TASKS} tasks: passed, failed, coded / return code / wrong output")
+    print(f"first attempt, {total} tasks: passed, failed, coded / return code / wrong output")
     for tag in runs:
         classes = [c for c in failure[tag].values() if c]
-        print(f"  {tag:12s} {TASKS - len(classes):5d} {len(classes):5d}  "
+        print(f"  {tag:12s} {total - len(classes):5d} {len(classes):5d}  "
               f"{classes.count('coded')} / {classes.count('rc')} / {classes.count('wrong')}")
 
     arm = {name: {k: sum(passed[t][k] for _, t in members) / len(members) for k in keys} for name, members in ARMS.items()}
@@ -140,7 +145,7 @@ def main() -> None:
     clear, why = seed_check(mean, pair_totals, seed_only)
     title = ("PRELIMINARY, the training host's session (reported, not deciding)" if HOST
              else "THE READING")
-    print(f"\n{title}: late minus all, two seeds each, {TASKS} tasks\n"
+    print(f"\n{title}: late minus all, two seeds each, {total} tasks\n"
           f"  {100 * mean:+.2f} points [{100 * low:+.2f}, {100 * high:+.2f}]")
     print(f"  seed check: seed-only contrast, {{{l1}, {a2}}} minus {{{l2}, {a1}}}: {100 * seed_only[0]:+.2f} points "
           f"[{100 * seed_only[1]:+.2f}, {100 * seed_only[2]:+.2f}]; late-run minus all-run totals "
@@ -166,7 +171,7 @@ def main() -> None:
         before = load(where, first)
         same_program = sum(1 for k in keys if (runs[tag][k].get("source_code") or "") == (before[k].get("source_code") or ""))
         same_class = sum(1 for k in keys if passed[tag][k] == c1_pass[tag][k])
-        print(f"    {tag}: same first program on {same_program} of {TASKS}, same pass or fail on {same_class}; "
+        print(f"    {tag}: same first program on {same_program} of {total}, same pass or fail on {same_class}; "
               f"passed {sum(passed[tag].values())} now, {sum(c1_pass[tag].values())} then")
     print("  cost:")
     for tag in runs:

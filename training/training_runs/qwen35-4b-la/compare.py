@@ -5,6 +5,9 @@ A gain here makes the names a candidate only; the three-seed reading that can ch
 (amendment of 2026-11-25) and gets its own script before its runs are scored.
 
 Reads report__filter_<run>.json.gz (or filter_<run>.json) beside this file, one per run. Prints no task id or program.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
 """
 
 from __future__ import annotations
@@ -91,20 +94,22 @@ def main() -> None:
     for name, results in runs.items():
         if set(results) != set(keys):
             raise SystemExit(f"STOP: {name} does not cover the {TASKS} tasks ({len(results)} results)")
+    keys = distill.scored_keys(keys)
+    total = len(keys)
     failure = {name: {k: distill.filter_failure_class(r[k].get("run") or {}) for k in keys} for name, r in runs.items()}
     passed = {name: {k: failure[name][k] is None for k in keys} for name in runs}
 
-    print(f"first attempt, {TASKS} tasks: passed, failed, coded / return code / wrong output")
+    print(f"first attempt, {total} tasks: passed, failed, coded / return code / wrong output")
     for name, results in runs.items():
         classes = [c for c in failure[name].values() if c]
         empty = sum(1 for k in keys if not (results[k].get("source_code") or "").strip())
         capped = sum(1 for k in keys if results[k].get("finish_reason") == "length")
-        print(f"  {name:26s} {TASKS - len(classes):5d} {len(classes):5d}  "
+        print(f"  {name:26s} {total - len(classes):5d} {len(classes):5d}  "
               f"{classes.count('coded')} / {classes.count('rc')} / {classes.count('wrong')}"
               f"   empty answers {empty}, length caps {capped}")
 
     def rate(run: str) -> float:
-        return sum(passed[run].values()) / TASKS
+        return sum(passed[run].values()) / total
 
     def pairwise(a: str, b: str) -> str:
         mean, low, high = interval([passed[a][k] - passed[b][k] for k in keys])
@@ -122,7 +127,7 @@ def main() -> None:
     pair_totals = [sum(passed[la_run].values()) - sum(passed[base_run].values())
                    for la_run in (l1, l2) for base_run in (b1, b2)]
     clear, why = seed_check(mean, pair_totals, seed_only)
-    print(f"\nTHE READING: la minus base, two seeds each, all {TASKS} tasks")
+    print(f"\nTHE READING: la minus base, two seeds each, all {total} tasks")
     print(f"  {100 * mean:+.2f} points [{100 * low:+.2f}, {100 * high:+.2f}]; base seeds differ by {100 * seed_gap:.2f}")
     print(f"  seed check: seed-only contrast, {{{l1}, {b2}}} minus {{{l2}, {b1}}}: {100 * seed_only[0]:+.2f} points "
           f"[{100 * seed_only[1]:+.2f}, {100 * seed_only[2]:+.2f}]; la-run minus base-run totals "

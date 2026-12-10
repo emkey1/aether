@@ -40,3 +40,27 @@ Training took about 80 minutes on the training host; the pass on the scoring Mac
 Nothing follows for publishing.
 
 **Review note (2026-11-17).** "Starting from the merge instead of the base cost about 45 tasks" does not follow. The polish had one epoch at 5e-5 and v3 had three at 1e-4, so the starting point and the amount of training differ together. The "26% to 17%" comparison also crosses two task sets. The verdict, worse than v3, stands.
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of fv3's 1,026 tasks have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: worse than a plain run.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+polish      failed  175 of 1022: coded 55, return code 13, wrong output 107, length caps 1
+v3          failed  132 of 1022: coded 41, return code 5, wrong output 86, length caps 0
+v3 seed 42  failed  139 of 1022: coded 47, return code 4, wrong output 88, length caps 1
+v2          failed  185 of 1022: coded 48, return code 9, wrong output 128, length caps 0
+v2 seed 42  failed  161 of 1022: coded 65, return code 7, wrong output 89, length caps 3
+
+against v3: the polish fails alone 106, v3 fails alone 63, p=0.0012
+THE READING: WORSE THAN A PLAIN RUN
+
+against v3 seed 42: the polish fails alone 95, v3 seed 42 fails alone 59, p=0.0046
+
+against v2: the polish fails alone 74, v2 fails alone 84, p=0.47
+
+against v2 seed 42: the polish fails alone 75, v2 seed 42 fails alone 61, p=0.26
+```

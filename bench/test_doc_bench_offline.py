@@ -1881,6 +1881,46 @@ def test_paired_tool_reproduces_the_committed_r1_and_r2_readings():
     assert r2["seed_check"]["pair_totals"] == [-8, 19, 23, 50] and r2["seed_check"]["met"] is False
 
 
+def test_paired_tool_leaves_known_defects_out_and_the_amendments_hold_those_readings():
+    paired = _paired()
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    import aether_distill
+
+    defects = aether_distill.known_defect_ids()
+    distill = REPO_ROOT / "training" / "distill"
+    c1, fv3 = distill / "c1-20261118", distill / "fv3-20261105"
+    assert len(defects) == 4 and defects <= set(paired.task_keys([str(fv3 / "tasks_frozen.json")])), defects
+    load = lambda where, tag: paired.load_run(str(where / f"report__filter_{tag}.json.gz"), "filter")  # noqa: E731
+    r1 = paired.compare({"targeted": [load(c1, "v3_c1s"), load(c1, "v3_s42_c1s")],
+                         "control": [load(c1, "c1"), load(c1, "c1_s42")]},
+                        paired.task_keys([str(fv3 / "tasks_frozen.json")]), pairs=False, leave_out=defects)
+    assert r1["tasks"] == 1022 and r1["left_out_defects"] == 4, r1["tasks"]
+    assert paired.span(r1["difference"]) == "+1.32 points [-0.29, +2.98]", paired.span(r1["difference"])
+    for run in r1["runs"]:  # the classes are those of the tasks counted
+        assert sum(run["classes"].values()) == run["failed"] == 1022 - run["passed"], run
+    amendment = (c1 / "README.md").read_text(encoding="utf-8").split("## Amendment (2026-12-09)")[1]
+    for text in (paired.span(r1["difference"]), paired.span(r1["seed_check"]["seed_only"])):
+        assert text in amendment, text
+    assert "4 with a defective expected output left out" in paired.render(r1).splitlines()[0]
+
+    la = REPO_ROOT / "training" / "training_runs" / "qwen35-4b-la"
+    run = lambda name: paired.load_run(str(la / f"report__filter_qwen35-4b-la-{name}.json.gz"), "filter")  # noqa: E731
+    batches = ("f1-20261103", "f2-20261103", "f3-20261103", "fv3-20261105")
+    r2 = paired.compare({"la": [run("la-s3407"), run("la-s42")], "base": [run("base-s3407"), run("base-s42")]},
+                        paired.task_keys([str(distill / b / "tasks_frozen.json") for b in batches]), pairs=False,
+                        leave_out=defects)
+    amendment = (la / "README.md").read_text(encoding="utf-8").split("## Amendment (2026-12-09)")[1]
+    assert paired.span(r2["difference"]) == "+0.73 points [-0.32, +1.79]" and r2["tasks"] == 2798
+    for text in (paired.span(r2["difference"]), paired.span(r2["seed_check"]["seed_only"])):
+        assert text in amendment, text
+
+
+def test_fresh_pool_defect_table_matches_the_archive():
+    script = REPO_ROOT / "training" / "distill" / "fv3-20261105" / "defects_effect.py"
+    done = subprocess.run([sys.executable, str(script), "--check"], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
 def _filter_report(tasks_file: pathlib.Path, outcomes: dict) -> dict:
     results = [{"task_id": k, "attempts": [{"run": {"exact_stdout_match": ok, "returncode": 0,
                                                     "expected_returncode": 0, "stderr": ""}}]}
@@ -2244,11 +2284,14 @@ def test_instrument_check_lint_only_runs_without_a_binary():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_tracked_replay_reproduces_242_to_216_with_every_regression_waived():
+def test_tracked_replay_reproduces_242_to_217_with_every_regression_waived():
     # 2026-10-17-3 (D55): the 32 first attempts that call a removed Pascal-era
     # form (itoa, copy, val, assign, mstreamfromstring) are waived as one class;
     # it was 242 -> 245 with 8 waived pass->fail before. 2026-10-20-5 (ARR-001)
     # and 2026-10-20-8 (D72 snake_case) waive 3 more: 242 -> 216, 35 waived.
+    # 2026-12-08-11 (D122): an array parameter that a function writes and never
+    # returns is the caller's array, so the ARR-001 rejection of ornith's
+    # cs_nqueens is gone and it passes again: 242 -> 217, 34 waived.
     binary = real_aether_bin()
     with workdir() as tmp:
         out = tmp / "replay.json"
@@ -2256,10 +2299,10 @@ def test_tracked_replay_reproduces_242_to_216_with_every_regression_waived():
         assert proc.returncode == 0, proc.stdout + proc.stderr
         result = json.loads(out.read_text())
         first = result["tallies"]["first"]
-        assert (first["attempts"], first["old_pass"], first["new_pass"]) == (274, 242, 216), first
-        assert (first["fail_to_pass"], first["pass_to_fail"]) == (9, 35), first
+        assert (first["attempts"], first["old_pass"], first["new_pass"]) == (274, 242, 217), first
+        assert (first["fail_to_pass"], first["pass_to_fail"]) == (9, 34), first
         assert result["unwaived"] == []
-        assert sum(1 for r in result["waived"] if r["kind"] == "first" and r["transition"] == "pass->fail") == 35
+        assert sum(1 for r in result["waived"] if r["kind"] == "first" and r["transition"] == "pass->fail") == 34
 
 
 def _seed_log_calls(log: pathlib.Path) -> list[tuple[str, str]]:

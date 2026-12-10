@@ -83,3 +83,55 @@ A review of this batch found the numbers right and three statements too strong.
 - **The gain sits where the pairs sit.** No near-copies were found: the highest word 5-gram overlap between a task here and a pair's task is 0.11. But the five categories with the most pairs hold 249 of these tasks and give 22 of the 38 tasks gained. This is a gain on tasks of the pairs' own kind.
 
 `gemma4-12b-v3` (seed 3407) was then chosen for publishing on these same tasks, over `gemma4-12b-v2-s42`. Its 134 is the lowest of the four runs here, and it is not separable from its own second seed (65 to 58, p=0.59).
+
+## Known defective tasks (found 2026-12-09)
+
+`known_defects.json` lists four of the 1,026 tasks whose frozen expected output contradicts the task's own wording. **Every reading now leaves them out**, and `known_defects_effect.md` records what that changes in each study and each archived report.
+
+- **How they were found.** The first 200 tasks in file order were answered once by a fine-tune writing Aether (188 exact) and once by an untrained base model writing Python (189 exact), both without a guide. Four tasks failed for both, and each was read against its wording.
+- **Why they exist.** A task's expected output is the stdout of one model-written Python program (`tools/aether_distill.py freeze`). Where that program read the wording differently from its writer, its answer was frozen anyway.
+- **Why they are left out and not rescored.** A frozen task's prompt shows its expected output under its wording, so every model was asked for two different answers at once. Some answers in the archive followed the shown output and passed; others followed the wording and failed. No key is fair to both, and one of the four gives grid cells without saying which number is the row.
+- **What stays as it was.** `tasks_frozen.json` and every archived report are unchanged, because reports hash the task file: a run on this file still asks the four tasks, and they are dropped when it is read. The figures in the sections above stay as recorded.
+- **What is not known.** Only those 200 tasks were scored that day, and only the four that failed for both models were read. A defective task that a model passed by following the shown output would not have been seen. The other 826 tasks here, and the batches frozen the same way before this one, are unchecked.
+
+### The reading without the four tasks
+
+`compare.py` and `repair.py` leave the listed tasks out; `--with-defects` counts them and prints the figures recorded above. **Both verdicts are unchanged: a gain, and no difference after repair.**
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+audit
+  baseline, seed 3407  1022 tasks, empty 0, length caps 0, grader timeouts 0, prompts matching the first run 1022, grader ['b968240e919c']
+  baseline, seed 42    1022 tasks, empty 0, length caps 3, grader timeouts 0, prompts matching the first run 1022, grader ['b968240e919c']
+  targeted, seed 3407  1022 tasks, empty 0, length caps 0, grader timeouts 0, prompts matching the first run 1022, grader ['b968240e919c']
+  targeted, seed 42    1022 tasks, empty 0, length caps 1, grader timeouts 0, prompts matching the first run 1022, grader ['b968240e919c']
+
+first attempt, 1022 tasks: passed, failed, coded / return code / wrong output
+  baseline, seed 3407   837  185   48 / 9 / 128
+  baseline, seed 42     861  161   65 / 7 / 89
+  targeted, seed 3407   890  132   41 / 5 / 86
+  targeted, seed 42     883  139   47 / 4 / 88
+
+THE READING: targeted minus baseline +3.67 points, 95% interval [+1.96, +5.43], 56 tasks of 1022 at the upper end
+  A GAIN
+
+reported, not deciding
+  seed 3407: targeted gains 109, loses 56, p=4.5e-05
+  seed 42: targeted gains 89, loses 67, p=0.092
+  baseline seeds: seed 3407 alone passes 69, seed 42 alone passes 93, p=0.07
+  targeted seeds: seed 3407 alone passes 65, seed 42 alone passes 58, p=0.59
+```
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+v3     : first attempt 890 of 1022, repair fixed 55 of 132, after repair 945; re-asked first programs identical 79 of 132
+v2_s42 : first attempt 861 of 1022, repair fixed 66 of 161, after repair 927; re-asked first programs identical 85 of 161
+
+THE READING: after repair v3 alone passes 51, seed 42 alone passes 33, p=0.063
+  NO DIFFERENCE AFTER REPAIR
+```
+
+### What changed in the tool
+
+- **Reading.** `aether_distill.scored_keys` gives a reading its task ids without the listed ones, and `tools/aether_paired.py` does the same. The `filter`, `harvest` and `harvest-python` stages skip a listed task, so a failure on one is never aimed at and none becomes a training pair.
+- **Freezing.** `prompt_contradictions` no longer reads a bracketed index such as `[0]` as a placeholder: over the 3,995 frozen tasks of every batch here, that flags one task more, `dst_fv3_20261105_0122`, and no other. `python-cmd --second` and `freeze --agree` keep a task only where a second Python program prints the same output. Measured on these 200 tasks with the base model's Python as the second program, that drops 11: the four listed and seven the Aether fine-tune solved, so about one sound task in thirty is lost. That second program saw the expected output in its prompt, which a real second pass does not, so a real one may drop more.

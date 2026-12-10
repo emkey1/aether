@@ -7,7 +7,9 @@ tasks, solved twice by independent models, kept only where both agree.
 
     python3 tools/aether_distill.py BATCH tasks --count 300      # open lane (T'Ra `large-open`) writes task statements
     python3 tools/aether_distill.py BATCH python-cmd               # harness command: MiMo writes Python, output hidden
+    python3 tools/aether_distill.py BATCH python-cmd --second      # optional: a second, independent Python pass
     python3 tools/aether_distill.py BATCH freeze                   # Python stdout becomes each task's expected stdout
+    python3 tools/aether_distill.py BATCH freeze --agree           # ... only where both Python programs print the same
     python3 tools/aether_distill.py BATCH provenance               # every generation request served by an allowed model?
     python3 tools/aether_distill.py BATCH filter-cmd               # optional: harness command, a fine-tune answers unguided
     python3 tools/aether_distill.py BATCH filter                   # optional: split the frozen tasks by that pass or fail
@@ -157,8 +159,10 @@ def batch_dir(name: str) -> pathlib.Path:
 
 # A task writer sometimes spells out the exact output lines in the prompt ("Line 3: `Car 4 -> turned away`") and
 # gets one wrong; the Python program then prints the true value and the pair teaches a prompt that contradicts its
-# answer. Placeholders (N, <name>, {x}, ...) in a quoted line are wildcards.
-_PLACEHOLDER = re.compile(r"<[^>]*>|\{[^}]*\}|\[[^\]]*\]|\b[A-Z]{1,3}\b|\b[a-z]\b|\.\.\.|\u2026")
+# answer. Placeholders (N, <name>, {x}, [count], ...) in a quoted line are wildcards. A bracket is one only when it
+# names something: `[0]` and `[3, 5]` are output, and reading them as wildcards let `zones[1]/shelves[0]` pass for a
+# line the program never printed (fv3-20261105, task 0122).
+_PLACEHOLDER = re.compile(r"<[^>]*>|\{[^}]*\}|\[[A-Za-z][^\]]*\]|\b[A-Z]{1,3}\b|\b[a-z]\b|\.\.\.|\u2026")
 
 
 def _template_re(snippet: str) -> re.Pattern:
@@ -177,6 +181,33 @@ def prompt_contradictions(prompt: str, stdout: str) -> list[str]:
     lines = stdout.splitlines()
     snippets = re.findall(r"Line \d+:\s*`([^`\n]*)`", prompt)
     return [s for s in snippets if s not in lines and not any(_template_re(s).match(line) for line in lines)]
+
+
+KNOWN_DEFECTS = "known_defects.json"
+
+
+def known_defect_ids() -> set[str]:
+    """Frozen tasks whose expected output contradicts their own wording, as each batch's known_defects.json lists them.
+
+    Every prompt showed that output beside the wording, so no answer to such a task can be scored fairly."""
+    return {entry["id"] for path in sorted(DISTILL_DIR.glob(f"*/{KNOWN_DEFECTS}"))
+            for entry in load_json(path, {}).get("defects", [])}
+
+
+def scored_keys(keys, argv: list[str] | None = None) -> list[str]:
+    """The task ids a reading counts: `keys` in their order, without the known defects. Says on stdout what it did.
+
+    A study's script calls this once it has checked that its reports cover the whole task file. `--with-defects` on the
+    command line counts every task, which gives a figure as it was recorded before the list existed."""
+    keys = list(keys)
+    defects = known_defect_ids() & set(keys)
+    if not defects:
+        return keys
+    if "--with-defects" in (sys.argv[1:] if argv is None else argv):
+        print(f"note: counting {len(defects)} tasks that {KNOWN_DEFECTS} lists as defective (--with-defects)")
+        return keys
+    print(f"note: left out {len(defects)} tasks with a defective expected output ({KNOWN_DEFECTS}); --with-defects counts them")
+    return [k for k in keys if k not in defects]
 
 
 def load_json(path: pathlib.Path, default):
@@ -381,17 +412,36 @@ def stage_provenance(args) -> int:
     return 0 if verdict["ok"] else 1
 
 
-def harness_cmd(args, *, tasks: str, report: str, extra: list[str]) -> str:
+def harness_cmd(args, *, tasks: str, report: str, extra: list[str], seed_base: int = 42) -> str:
     return " ".join(["python3 -u tools/aether_doc_bench.py", "--destinations-config", args.destinations,
-                     "--tasks", tasks, "--repeats 1", "--seed-base 42", "--aether-bin", args.aether_bin,
+                     "--tasks", tasks, "--repeats 1", f"--seed-base {seed_base}", "--aether-bin", args.aether_bin,
                      "--allow-skew --keep-loaded --resume", "--output-json", report, *extra, "--text-summary"])
 
 
 def stage_python_cmd(args) -> int:
+    """The harness command for the Python pass. --second: the same tasks again into python2.json, for
+    `freeze --agree`. The task file still hides the expected output, so the second program is written without
+    the first one's answer; it is independent only if --destinations names another model for it, or the same
+    model samples (a temperature above zero; the seed base differs)."""
     out = batch_dir(args.batch)
-    print(harness_cmd(args, tasks=str(out / "tasks.json"), report=str(out / "python.json"),
-                      extra=["--docs none --python-baseline --skip-aether --repair-attempts 0 --allow-broken-oracle"]))
+    second = getattr(args, "second", False)
+    if second:
+        print("the second pass must be independent of the first: point --destinations at another model, or at "
+              "the same one with a temperature above zero", file=sys.stderr)
+    print(harness_cmd(args, tasks=str(out / "tasks.json"), report=str(out / ("python2.json" if second else "python.json")),
+                      extra=["--docs none --python-baseline --skip-aether --repair-attempts 0 --allow-broken-oracle"],
+                      seed_base=43 if second else 42))
     return 0
+
+
+def python_first_attempts(report: dict) -> dict[str, dict]:
+    """Task id -> the Python pass's first attempt: its program text and its run."""
+    out = {}
+    for result in report["destinations"][0]["variants"][0].get("python_baseline_results", []):
+        attempt = (result.get("attempts") or [result])[0]
+        out[result.get("task_id")] = {"source": attempt.get("source_code") or result.get("source_code") or "",
+                                      "run": attempt.get("run") or result.get("run") or {}}
+    return out
 
 
 def stage_freeze(args) -> int:
@@ -401,12 +451,23 @@ def stage_freeze(args) -> int:
     if report is None:
         raise SystemExit("no python.json yet: run the python-cmd command first")
     board_stdout = {t.get("expected_stdout") for m in policy.default_board_manifests() for t in policy.load_tasks(m)}
-    frozen, reasons = [], {}
-    for result in report["destinations"][0]["variants"][0].get("python_baseline_results", []):
-        attempt = (result.get("attempts") or [result])[0]
-        run = attempt.get("run") or result.get("run") or {}
+    # --agree: one program's output is an answer, not a checked answer. Where the writer's wording and the first
+    # program part ways (a repeated seat counted twice, a cell read as column then row), a second program written
+    # from the same wording usually prints something else, and the task is dropped instead of frozen wrong.
+    agree = getattr(args, "agree", False)
+    second = None
+    if agree:
+        second_report = load_json(out / "python2.json", None)
+        if second_report is None:
+            raise SystemExit("no python2.json yet: run the `python-cmd --second` command first")
+        second = python_first_attempts(second_report)
+    elif (out / "python2.json").exists():
+        print("note: python2.json is here but --agree was not given; freezing on the first program alone")
+    frozen, reasons, compared, same_text = [], {}, 0, 0
+    for task_id, first in python_first_attempts(report).items():
+        run = first["run"]
         stdout = run.get("stdout") or ""
-        task = tasks.get(result.get("task_id"))
+        task = tasks.get(task_id)
         why = None
         if task is None:
             why = "unknown task"
@@ -420,14 +481,33 @@ def stage_freeze(args) -> int:
             why = "unusable output"
         elif prompt_contradictions(task.get("prompt", ""), stdout):
             why = "prompt contradicts output"
+        elif second is not None:
+            other = second.get(task_id)
+            other_run = (other or {}).get("run") or {}
+            if other is None:
+                why = "no second program"
+            elif other_run.get("returncode") != 0 or not (other_run.get("stdout") or "").strip():
+                why = "second program failed"
+            else:
+                compared += 1
+                same_text += bool(first["source"].strip()) and other["source"].strip() == first["source"].strip()
+                if other_run.get("stdout") != stdout:
+                    why = "programs disagree"
         if why:
             reasons[why] = reasons.get(why, 0) + 1
             continue
         frozen.append(task | {"expected_stdout": stdout, "hide_expected_stdout": False,
-                              "achievability": "python-agreed-candidate"})
+                              "achievability": "two-python-agreed-candidate" if agree else "python-agreed-candidate"})
+    if compared and same_text == compared:
+        raise SystemExit(f"the second pass repeats the first: all {compared} programs are the same text, so their "
+                         "agreement checks nothing. Use another model, or a temperature above zero; nothing was frozen")
     save_json(out / "tasks_frozen.json", {"version": args.batch, "description": "distillation tasks with the "
-                                          "independent Python program's stdout as expected output", "tasks": frozen})
+                                          "independent Python program's stdout as expected output"
+                                          + (", kept only where a second Python program printed the same" if agree else ""),
+                                          "tasks": frozen})
     print(f"frozen {len(frozen)} of {len(tasks)} tasks; dropped {reasons}")
+    if agree:
+        print(f"second program: {compared} compared, {same_text} the same text as the first")
     return 0
 
 
@@ -460,7 +540,11 @@ def stage_filter(args) -> int:
     results = {r.get("task_id"): r for r in variant["results"]}
     model = destination.get("model")
     failed, passed, classes, unmeasured = [], [], {}, []
+    defects = known_defect_ids()
     for task in frozen["tasks"]:
+        # A task with a defective expected output joins neither split: a failure on it must not be aimed at.
+        if task["id"] in defects:
+            continue
         result = results.get(task["id"])
         attempts = (result or {}).get("attempts") or []
         # A task the harness could not measure says nothing about the model, so it joins neither split.
@@ -479,6 +563,9 @@ def stage_filter(args) -> int:
     measured = len(failed) + len(passed)
     print(f"{model}: failed {len(failed)} of {measured} measured ({100 * len(failed) / max(measured, 1):.0f}%), "
           f"by class {classes}; unmeasured {len(unmeasured)}")
+    left_out = sum(t["id"] in defects for t in frozen["tasks"])
+    if left_out:
+        print(f"left out of both splits: {left_out} tasks with a defective expected output ({KNOWN_DEFECTS})")
     return 1 if unmeasured else 0
 
 
@@ -491,7 +578,9 @@ def stage_aether_cmd(args) -> int:
 
 def stage_harvest(args) -> int:
     out = batch_dir(args.batch)
-    frozen = {t["id"]: t for t in load_json(out / f"tasks_{args.split}.json", {"tasks": []})["tasks"]}
+    defects = known_defect_ids()  # a task with a defective expected output never becomes a pair
+    frozen = {t["id"]: t for t in load_json(out / f"tasks_{args.split}.json", {"tasks": []})["tasks"]
+              if t["id"] not in defects}
     report = load_json(out / "aether.json", None)
     if report is None:
         raise SystemExit("no aether.json yet: run the aether-cmd command first")
@@ -541,7 +630,8 @@ def stage_harvest_python(args) -> int:
     compiler (each already ran in the harness's sandbox and printed the expected output).
     """
     out = batch_dir(args.batch)
-    frozen = {t["id"]: t for t in load_json(out / "tasks_frozen.json", {"tasks": []})["tasks"]}
+    defects = known_defect_ids()
+    frozen = {t["id"]: t for t in load_json(out / "tasks_frozen.json", {"tasks": []})["tasks"] if t["id"] not in defects}
     pyrep = load_json(out / "python.json", None) or load_gz(out / "report__python.json.gz")
     aerep = load_json(out / "aether.json", None) or load_gz(out / "report__aether.json.gz")
     provenance = load_json(out / "provenance.json", None)
@@ -594,6 +684,11 @@ def main() -> int:
                     help="tasks: add the JSON/TOON and data-file categories (about a third of a batch)")
     ap.add_argument("--category", action="append", default=None,
                     help="tasks stage: only categories containing this text (repeatable)")
+    ap.add_argument("--second", action="store_true",
+                    help="python-cmd: the command for a second, independent Python pass (python2.json)")
+    ap.add_argument("--agree", action="store_true",
+                    help="freeze: keep a task only where the second Python program (python2.json) printed the same "
+                         "output as the first")
     ap.add_argument("--count", type=int, default=300)
     ap.add_argument("--per-request", type=int, default=8)
     # Change these two together. T'Ra serves `large-open` only on the open-lane proxy target, so with

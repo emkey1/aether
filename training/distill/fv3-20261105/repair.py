@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""The repair test fixed in README.md: v3 against seed 42's baseline after two repair rounds, over the 1,026 fresh tasks. Run from the repo root."""
+"""The repair test fixed in README.md: v3 against seed 42's baseline after two repair rounds, over the 1,026 fresh tasks. Run from the repo root.
+
+Tasks listed in a batch's known_defects.json are left out of every count; `--with-defects` counts them, which gives
+the figures recorded before 2026-12-09.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,10 @@ import gzip
 import json
 import math
 import pathlib
+import sys
+
+sys.path.insert(0, "tools")
+import aether_distill as distill  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -30,9 +38,11 @@ def sign_test(a: int, b: int) -> float:
 
 
 def main() -> None:
-    after = {}
+    after, kept = {}, None
     for tag in ("v3", "v2_s42"):
         first, repair = load(f"filter_{tag}"), load(f"repair_{tag}")
+        kept = set(distill.scored_keys(sorted(first))) if kept is None else kept
+        first, repair = ({k: r for k, r in run.items() if k in kept} for run in (first, repair))
         failed = {k for k, r in first.items() if not passed(r["attempts"][0])}
         if set(repair) != failed:
             raise SystemExit(f"STOP: {tag}'s repair run does not cover exactly its failures")

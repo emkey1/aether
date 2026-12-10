@@ -2,7 +2,7 @@
 """One analysis tool for paired readings (roadmap B1).
 
     python3 tools/aether_paired.py --arm NAME=RUN[,RUN...] --arm NAME=RUN[,RUN...] \
-        [--tasks TASKS_FROZEN.json ...] [--pass filter|first|final] [--drop-infra] \
+        [--tasks TASKS_FROZEN.json ...] [--pass filter|first|final] [--drop-infra] [--with-defects] \
         [--resamples 10000] [--seed 42] [--json]
 
 Reads the first arm minus the second, with tasks as the unit. A RUN is one report (`.json` or `.json.gz`), a
@@ -24,6 +24,10 @@ Passes:
 A case the harness could not measure (filter: `infra_failed` or no attempt, as `aether_distill`'s filter stage
 reads it; first and final: `case_is_infra_failed`) says nothing about the model. Any such case among the paired
 tasks is refused; `--drop-infra` leaves those tasks out of every run instead, and says how many.
+
+A task that a batch's `known_defects.json` lists (its expected output contradicts its own wording, and every prompt
+showed both) is left out of every run, and the first line says how many. `--with-defects` counts them, which gives a
+reading as it was recorded before 2026-12-09.
 
 `--tasks` gives the task set and its order (one or more `tasks_frozen.json`, concatenated in the order given); every
 run must cover exactly that set. Without it, every run must cover the same set, taken in the first run's order.
@@ -52,6 +56,7 @@ a task id or program text.
 from __future__ import annotations
 
 import argparse
+import collections
 import glob
 import gzip
 import json
@@ -112,6 +117,7 @@ class Run:
         self.passed: dict[str, bool] = {}
         self.unmeasured: set[str] = set()
         self.classes: dict[str, int] = {}
+        self.class_of: dict[str, str] = {}  # a failed task's class
         self.held: dict[str, list[int]] = {}  # suite -> [cases, passed, unmeasured]
 
     def add_report(self, report: dict, name: str, variant: str | None, repeat: int | None) -> None:
@@ -137,6 +143,7 @@ class Run:
             self.passed[key] = cls is None
             if cls is not None:
                 self.classes[cls] = self.classes.get(cls, 0) + 1
+                self.class_of[key] = cls
 
     def covers(self) -> set[str]:
         return set(self.passed) | self.unmeasured
@@ -270,8 +277,11 @@ def aa_half_width(q: float, tasks: int, runs_a: int, runs_b: int) -> float:
 
 
 def compare(arms: dict[str, list[Run]], keys: list[str] | None = None, resamples: int = RESAMPLES,
-            seed: int = SEED, pairs: bool = True, drop_infra: bool = False) -> dict:
-    """arms: two names in order (the first minus the second), each a list of runs."""
+            seed: int = SEED, pairs: bool = True, drop_infra: bool = False,
+            leave_out: set[str] | None = None) -> dict:
+    """arms: two names in order (the first minus the second), each a list of runs.
+
+    leave_out: task ids no run is scored on (`aether_distill.known_defect_ids()`); the runs must still cover them."""
     if len(arms) != 2:
         raise Stop("STOP: a paired reading takes exactly two arms")
     if resamples < 100:
@@ -302,13 +312,21 @@ def compare(arms: dict[str, list[Run]], keys: list[str] | None = None, resamples
         raise Stop(f"STOP: unmeasured (infra-failed) cases among the paired tasks ({counts}): re-run them, or "
                    f"give --drop-infra to leave those {len(lost_to_infra)} tasks out of every run")
     keys = [k for k in keys if k not in lost_to_infra]
+    defects = set(leave_out or ()) & set(keys)
+    keys = [k for k in keys if k not in defects]
     n = len(keys)
+
+    def classes(r: Run) -> dict[str, int]:
+        left = collections.Counter(r.class_of[k] for k in defects if k in r.class_of)
+        return {c: count - left[c] for c, count in sorted(r.classes.items()) if count - left[c]}
+
     result = {
-        "arms": [name_a, name_b], "tasks": n, "dropped_unmeasured": len(lost_to_infra), "pass": every[0].kind,
+        "arms": [name_a, name_b], "tasks": n, "dropped_unmeasured": len(lost_to_infra),
+        "left_out_defects": len(defects), "pass": every[0].kind,
         "resamples": resamples, "seed": seed,
         "runs": [{"arm": arm, "label": r.label, "passed": sum(r.passed[k] for k in keys),
                   "failed": n - sum(r.passed[k] for k in keys), "unmeasured": len(r.unmeasured),
-                  "classes": dict(sorted(r.classes.items())),
+                  "classes": classes(r),
                   "held_out": {s: {"cases": t[0], "passed": t[1], "unmeasured": t[2]} for s, t in sorted(r.held.items())}}
                  for arm, runs in arms.items() for r in runs],
     }
@@ -384,6 +402,9 @@ def render(res: dict) -> str:
     head = f"pass: {res['pass']}; {n} paired tasks"
     if res["dropped_unmeasured"]:
         head += f" ({res['dropped_unmeasured']} unmeasured in some run, left out of every run by --drop-infra)"
+    if res.get("left_out_defects"):
+        head += (f" ({res['left_out_defects']} with a defective expected output left out, see {distill.KNOWN_DEFECTS}; "
+                 "--with-defects counts them)")
     lines = [f"{head}; {res['resamples']} resamples, seed {res['seed']}", "",
              f"runs: passed, failed ({'final' if res['pass'] == 'final' else 'first'}-attempt failure classes)"]
     for r in res["runs"]:
@@ -449,6 +470,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tasks", action="append", default=[], help="tasks_frozen.json giving the task set and order")
     ap.add_argument("--pass", dest="kind", choices=PASSES, default="filter")
     ap.add_argument("--drop-infra", action="store_true", help="leave tasks unmeasured in any run out of every run")
+    ap.add_argument("--with-defects", action="store_true",
+                    help="count the tasks a batch's known_defects.json lists (a reading as recorded before 2026-12-09)")
     ap.add_argument("--resamples", type=int, default=RESAMPLES)
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
@@ -462,7 +485,8 @@ def main(argv: list[str] | None = None) -> int:
             raise Stop(f"STOP: arm {name} given twice")
         arms[name] = [load_run(s, args.kind) for s in specs]
     keys = task_keys(args.tasks) if args.tasks else None
-    res = compare(arms, keys, args.resamples, args.seed, drop_infra=args.drop_infra)
+    res = compare(arms, keys, args.resamples, args.seed, drop_infra=args.drop_infra,
+                  leave_out=set() if args.with_defects else distill.known_defect_ids())
     print(json.dumps(res, indent=1, sort_keys=True) if args.json else render(res))
     return 0
 

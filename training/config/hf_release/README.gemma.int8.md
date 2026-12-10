@@ -46,6 +46,10 @@ with 298 more training pairs drawn from fresh tasks the first release got wrong.
 - **Those tasks are close to the new training pairs:** no version saw them in training, but they come from the same task writer and
   categories as the pairs. Asked again with two repair rounds, 55 of this model's 134 failures pass: 15 on the fresh first attempt
   and 40 through repair.
+- **Correction (2026-12-09):** four of those 1,026 tasks are defective. The expected output their prompt shows contradicts the
+  task's own wording, so no answer to them can be scored fairly. Without them the failures are 132 and 139 against 185 and 161
+  on 1,022 tasks, still about 3.7 points fewer on average, and the repair figure is 55 of 132. The four were found among the
+  first 200 tasks; the other 826 have not been checked.
 - **On the 126 benchmark tasks** it is level with the first release: 95 against 93 on first attempts, 102 against 106 after repair,
   and neither difference is significant. An unpublished second run of the first recipe scores 96 (114) at int8 and is ahead of
   this model after repair, 14 tasks to 2.

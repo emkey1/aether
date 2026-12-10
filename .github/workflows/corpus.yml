@@ -16,6 +16,7 @@ on:
       - "docs/aether_for_llms*.md"
       - "tools/aether_specialization_*.py"
       - "tools/aether_train_run.py"
+      - "tools/serve_adapter_openai.py"
       - "tools/unsloth_qwen_coder_30b_sft.py"
       - "tools/recapture_expected.py"
       - "tools/check_guide_contamination.py"
@@ -27,6 +28,7 @@ on:
       - "docs/aether_for_llms*.md"
       - "tools/aether_specialization_*.py"
       - "tools/aether_train_run.py"
+      - "tools/serve_adapter_openai.py"
       - "tools/unsloth_qwen_coder_30b_sft.py"
       - "tools/recapture_expected.py"
       - "tools/check_guide_contamination.py"
@@ -48,5 +50,7 @@ jobs:
         run: python3 training/test_hf_release_offline.py
       - name: Distillation helpers
         run: python3 training/test_distill_offline.py
+      - name: Adapter server, its HTTP layer and prefix cache against a stub model (no torch)
+        run: python3 training/test_serve_adapter_offline.py
       - name: Guide contamination (strict; no binary here, so the stdout check is CTest's)
         run: python3 tools/check_guide_contamination.py --strict --docs-dir docs

@@ -1,0 +1,16 @@
+# Trainer image for the qwen4_exp family (Qwen3.8-Flash-Next): the Gemma 4 trainer image with the libraries of
+# Unsloth's Qwen3.8-Flash-Next notebook (unslothai/notebooks#439). The notebook installs unsloth and unsloth_zoo
+# without their dependencies and then transformers 5.24.0 over Unsloth's own cap (5.17.0), so this does the same.
+# The base image's torch (the GPU hosts' own build) stays as it is.
+# docker build -t aether-unsloth-qwen4exp:u202612-tf524 -f Dockerfile.qwen4exp .
+FROM aether-unsloth-gemma4:u202610-tf517
+RUN pip install --no-input --root-user-action=ignore --no-deps \
+      "unsloth==2026.12.5" "unsloth_zoo==2026.12.4" "trl==1.15.0" "torchao==0.18.0"
+RUN pip install --no-input --root-user-action=ignore "transformers==5.24.0"
+RUN python - <<'PY'
+import importlib.metadata as m, importlib.util as u
+assert m.version("torch").startswith("2.12.0a0"), m.version("torch")
+assert u.find_spec("transformers.models.qwen4_exp"), "transformers has no qwen4_exp"
+print({p: m.version(p) for p in ("torch", "transformers", "peft", "trl", "unsloth", "unsloth_zoo", "bitsandbytes",
+                                 "torchao", "accelerate", "flash-linear-attention")})
+PY

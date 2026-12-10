@@ -32,6 +32,18 @@ class PromptContradictionTests(unittest.TestCase):
     def test_prompt_without_line_specs_passes(self):
         self.assertEqual(distill.prompt_contradictions("Print the total.", "42\n"), [])
 
+    def test_an_index_in_brackets_is_output_not_a_placeholder(self):
+        # fv3-20261105 task 0122: the prompt listed a line the program never printed, and `[1]`, `[0]` read as
+        # wildcards matched it against `zones[0]/shelves[0]`.
+        prompt = "Line 14: `zones[1]/shelves`\nLine 15: `zones[1]/shelves[0]`"
+        stdout = "zones[0]/shelves[0]\nzones[1]/shelves\n"
+        self.assertEqual(distill.prompt_contradictions(prompt, stdout), ["zones[1]/shelves[0]"])
+        self.assertEqual(distill.prompt_contradictions("Line 1: `Picked: [3, 5]`", "Picked: [3, 6]\n"), ["Picked: [3, 5]"])
+
+    def test_a_named_bracket_is_still_a_placeholder(self):
+        prompt = "Line 1: `Row [letter] Seat [number] ([count] in row)`\nLine 2: `parent[i]`"
+        self.assertEqual(distill.prompt_contradictions(prompt, "Row A Seat 1 (1 in row)\nparent[4]\n"), [])
+
 
 
 class CategoryTests(unittest.TestCase):
@@ -40,6 +52,88 @@ class CategoryTests(unittest.TestCase):
         for c in distill.MAP_CATEGORIES:
             self.assertIn("order", c)
         self.assertFalse(set(distill.MAP_CATEGORIES) & set(distill.CATEGORIES))
+
+
+def python_report(model, programs):
+    """A Python-pass report: programs maps task id -> (source, stdout, returncode)."""
+    return {"destinations": [{"model": model, "variants": [{"doc_name": "none", "python_baseline_results": [
+        {"task_id": i, "attempts": [{"source_code": src, "run": {"returncode": rc, "stdout": out}}]}
+        for i, (src, out, rc) in programs.items()]}]}]}
+
+
+class FreezeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.object(distill, "DISTILL_DIR", pathlib.Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.batch = distill.batch_dir("b")
+        self.ids = ["same", "differ", "second_failed", "second_silent", "missing", "first_failed"]
+        distill.save_json(self.batch / "tasks.json", {"version": "b", "tasks": [
+            {"id": i, "title": i, "prompt": f"Count the seats in {i}.", "expected_stdout": "",
+             "hide_expected_stdout": True} for i in self.ids]})
+        first = {i: (f"print('first {i}')", f"answer {i}\n", 0) for i in self.ids}
+        first["first_failed"] = ("raise SystemExit(1)", "", 1)
+        distill.save_json(self.batch / "python.json", python_report("writer-a", first))
+
+    def write_second(self, **changes):
+        second = {i: (f"print('second {i}')", f"answer {i}\n", 0) for i in self.ids if i != "missing"}
+        second["differ"] = ("print('second differ')", "another answer\n", 0)
+        second["second_failed"] = ("raise SystemExit(1)", "", 1)
+        second["second_silent"] = ("pass", "  \n", 0)
+        second.update(changes)
+        distill.save_json(self.batch / "python2.json", python_report("writer-b", second))
+
+    def freeze(self, agree):
+        code = distill.stage_freeze(argparse.Namespace(batch="b", agree=agree))
+        return code, {t["id"]: t for t in distill.load_json(self.batch / "tasks_frozen.json", None)["tasks"]}
+
+    def test_without_agree_the_first_program_alone_freezes(self):
+        self.write_second()
+        code, frozen = self.freeze(False)
+        self.assertEqual(code, 0)
+        self.assertEqual(set(frozen), set(self.ids) - {"first_failed"})
+        self.assertEqual({t["achievability"] for t in frozen.values()}, {"python-agreed-candidate"})
+
+    def test_agree_keeps_only_tasks_both_programs_answer_alike(self):
+        self.write_second()
+        with mock.patch("builtins.print") as printed:
+            code, frozen = self.freeze(True)
+        self.assertEqual(code, 0)
+        self.assertEqual(set(frozen), {"same"})
+        self.assertEqual(frozen["same"]["expected_stdout"], "answer same\n")
+        self.assertFalse(frozen["same"]["hide_expected_stdout"])
+        self.assertEqual(frozen["same"]["achievability"], "two-python-agreed-candidate")
+        said = " ".join(str(c.args[0]) for c in printed.call_args_list)
+        for reason in ("'programs disagree': 1", "'second program failed': 2", "'no second program': 1",
+                       "'python failed': 1", "2 compared, 0 the same text"):
+            self.assertIn(reason, said)
+
+    def test_agree_needs_the_second_report(self):
+        with self.assertRaises(SystemExit) as ctx:
+            distill.stage_freeze(argparse.Namespace(batch="b", agree=True))
+        self.assertIn("python-cmd --second", str(ctx.exception))
+
+    def test_a_second_pass_that_repeats_the_first_freezes_nothing(self):
+        distill.save_json(self.batch / "python2.json", distill.load_json(self.batch / "python.json", None))
+        with self.assertRaises(SystemExit) as ctx:
+            distill.stage_freeze(argparse.Namespace(batch="b", agree=True))
+        self.assertIn("repeats the first", str(ctx.exception))
+        self.assertFalse((self.batch / "tasks_frozen.json").exists())
+
+    def test_the_second_python_command_writes_its_own_report_with_another_seed(self):
+        args = argparse.Namespace(batch="b", destinations="D.json", aether_bin="build/aether")
+        with mock.patch("builtins.print") as printed:
+            distill.stage_python_cmd(argparse.Namespace(**vars(args), second=False))
+            distill.stage_python_cmd(argparse.Namespace(**vars(args), second=True))
+        first, note, second = (str(c.args[0]) for c in printed.call_args_list)
+        self.assertIn("python.json", first)
+        self.assertIn("--seed-base 42", first)
+        self.assertIn("independent", note)
+        self.assertIn("python2.json", second)
+        self.assertIn("--seed-base 43", second)
+        self.assertIn(str(self.batch / "tasks.json"), second)   # the file that still hides the expected output
 
 
 MODEL_PROGRAM = "fn main() { print(\"written by the filter model\"); }"
@@ -92,6 +186,25 @@ class FilterTests(unittest.TestCase):
             self.assertNotIn(name, self.tasks("failed"))
             self.assertNotIn(name, self.tasks("passed"))
 
+    def list_defect(self, *ids):
+        distill.save_json(self.batch / distill.KNOWN_DEFECTS, {"defects": [{"id": i, "why": "contradicts its wording"} for i in ids]})
+
+    def test_a_listed_defect_joins_neither_split(self):
+        self.list_defect("wrong", "pass")
+        with mock.patch("builtins.print") as printed:
+            self.run_filter()
+        self.assertEqual(set(self.tasks("failed")), {"coded", "rc"})
+        self.assertEqual(set(self.tasks("passed")), set())
+        self.assertIn("left out of both splits: 2 tasks", " ".join(str(c.args[0]) for c in printed.call_args_list))
+
+    def test_a_listed_defect_never_becomes_a_pair(self):
+        self.run_filter()
+        self.list_defect("coded")  # listed after the split was written
+        distill.save_json(self.batch / "aether.json", report("solver", [
+            result("coded", SOLVER_PROGRAM, True), result("rc", SOLVER_PROGRAM, True)], doc_name="medium"))
+        distill.stage_harvest(argparse.Namespace(batch="b", split="failed", skip_provenance=True))
+        self.assertEqual([p["id"] for p in distill.load_json(self.batch / "pairs.json", None)["pairs"]], ["rc"])
+
     def test_a_guided_report_is_refused(self):
         distill.save_json(self.batch / "filter.json", report("tuned", [], doc_name="medium"))
         with self.assertRaises(SystemExit):
@@ -124,6 +237,58 @@ class FilterTests(unittest.TestCase):
         distill.stage_harvest(argparse.Namespace(batch="b", split="failed", skip_provenance=True))
         self.assertEqual({p["id"]: p["_provenance"]["solver"] for p in distill.load_json(self.batch / "pairs.json", None)["pairs"]},
                          {"coded": "solver", "rc": "second"})
+
+
+class KnownDefectTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.object(distill, "DISTILL_DIR", pathlib.Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for batch, ids in (("one", ["b"]), ("two", ["d", "not in this reading"])):
+            distill.save_json(distill.batch_dir(batch) / distill.KNOWN_DEFECTS, {"defects": [{"id": i, "why": "w"} for i in ids]})
+
+    def scored(self, keys, argv):
+        with mock.patch("builtins.print") as printed:
+            kept = distill.scored_keys(keys, argv)
+        return kept, [str(c.args[0]) for c in printed.call_args_list]
+
+    def test_every_batchs_list_is_read(self):
+        self.assertEqual(distill.known_defect_ids(), {"b", "d", "not in this reading"})
+
+    def test_a_reading_leaves_listed_tasks_out_in_order_and_says_so(self):
+        kept, said = self.scored(["e", "d", "c", "b", "a"], [])
+        self.assertEqual(kept, ["e", "c", "a"])
+        self.assertEqual(len(said), 1)
+        self.assertIn("left out 2 tasks", said[0])
+        self.assertIn("--with-defects", said[0])
+
+    def test_with_defects_counts_them_and_says_so(self):
+        kept, said = self.scored(["a", "b", "c", "d"], ["--host", "--with-defects"])
+        self.assertEqual(kept, ["a", "b", "c", "d"])
+        self.assertIn("counting 2 tasks", said[0])
+
+    def test_a_reading_without_listed_tasks_is_silent(self):
+        self.assertEqual(self.scored(["a", "c"], []), (["a", "c"], []))
+
+
+class CommittedDefectListTests(unittest.TestCase):
+    """The lists in the repo: every entry names a frozen task of its batch and says why, and the batch says so."""
+
+    def test_each_entry_is_a_frozen_task_with_a_reason(self):
+        lists = sorted(distill.DISTILL_DIR.glob(f"*/{distill.KNOWN_DEFECTS}"))
+        self.assertTrue(lists)
+        for path in lists:
+            frozen = {t["id"] for t in distill.load_json(path.parent / "tasks_frozen.json", None)["tasks"]}
+            entries = distill.load_json(path, None)["defects"]
+            self.assertEqual(len({e["id"] for e in entries}), len(entries), path)
+            for entry in entries:
+                self.assertIn(entry["id"], frozen, path)
+                self.assertGreater(len(entry["why"]), 40, entry["id"])
+            self.assertIn(distill.KNOWN_DEFECTS, (path.parent / "README.md").read_text(encoding="utf-8"), path)
+            self.assertIn(f"lists {['no', 'one', 'two', 'three', 'four', 'five', 'six'][len(entries)]} of",
+                          (path.parent / "known_defects_effect.md").read_text(encoding="utf-8"), path)
 
 
 if __name__ == "__main__":

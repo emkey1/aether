@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import importlib.util
 import json
 import math
@@ -11,6 +12,9 @@ import os
 import random
 import shutil
 import re
+import signal
+import threading
+import time
 from pathlib import Path
 
 # Match the existing Qwen training harness workaround.
@@ -64,6 +68,236 @@ TARGET_MODULES = [
 ]
 
 
+def mem_available_gb() -> float | None:
+    """MemAvailable of the host, in GiB (a container sees the host's /proc/meminfo)."""
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return None
+
+
+def swap_used_gb() -> float | None:
+    """Swap in use on the host, in GiB; None without swap. MemAvailable alone hides a squeeze the kernel met by
+    swapping this process out, as it did in qwen38-flash-next-v1's step 268."""
+    total = free = None
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("SwapTotal:"):
+                    total = int(line.split()[1])
+                elif line.startswith("SwapFree:"):
+                    free = int(line.split()[1])
+    except OSError:
+        return None
+    if not total or free is None:
+        return None
+    return (total - free) / 1048576
+
+
+def cuda_memory_gib() -> dict | None:
+    """The device's allocator figures in GiB, or None without a CUDA device (a CPU run, the offline tests)."""
+    cuda = getattr(torch, "cuda", None)
+    if cuda is None or not cuda.is_available():
+        return None
+    return {"allocated": cuda.memory_allocated() / 2**30, "reserved": cuda.memory_reserved() / 2**30,
+            "peak_allocated": cuda.max_memory_allocated() / 2**30, "peak_reserved": cuda.max_memory_reserved() / 2**30}
+
+
+def memory_report() -> str:
+    """Where the memory is: the host's available figure, this process's private and file-backed pages (a table
+    left memory-mapped is file-backed and can be evicted; one read into private memory cannot), and the device's."""
+    rss = {}
+    try:
+        with open("/proc/self/status", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith(("RssAnon:", "RssFile:", "RssShmem:")):
+                    rss[line.split(":")[0]] = int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    free = mem_available_gb()
+    parts = [f"host available {'?' if free is None else f'{free:.1f}'} GiB"]
+    swapped = swap_used_gb()
+    if swapped is not None:
+        parts.append(f"swap used {swapped:.1f}")
+    parts += [f"{name} {value:.1f}" for name, value in rss.items()]
+    cuda = cuda_memory_gib()
+    if cuda is not None:
+        parts.append(f"cuda allocated {cuda['allocated']:.1f}, reserved {cuda['reserved']:.1f}, peak "
+                     f"{cuda['peak_allocated']:.1f}")
+    return " | ".join(parts)
+
+
+def release_cuda_cache() -> float:
+    """Hand the device memory PyTorch holds but is not using back to the system; returns how many GiB that was.
+
+    PyTorch's allocator keeps what a spike reserved. qwen38-flash-next-v1 (2026-12-08) allocated 93.3 GiB inside its
+    step 268, 9.5 more than in any step before it, and from then on held 95.4 GiB reserved with 75.0 in use. On a box
+    whose CPU and GPU share one memory those 20 GiB are the host's: seven steps later a checkpoint save took the host
+    under its floor and the run ended at step 275 of 975. Only blocks no tensor uses are freed, so any thread may call
+    this at any time; what a later step needs it reserves again."""
+    cuda = getattr(torch, "cuda", None)
+    if cuda is None or not cuda.is_available():
+        return 0.0
+    before = cuda.memory_reserved()
+    cuda.empty_cache()
+    return max(0.0, (before - cuda.memory_reserved()) / 2**30)
+
+
+class MemoryGuard(threading.Thread):
+    """On a box whose CPU and GPU share one memory, running out freezes the host instead of raising CUDA OOM. This
+    watches MemAvailable and ends the process (exit 7) before that, and keeps the low-water mark for the record.
+
+    Before it ends a run it hands back the device memory PyTorch holds unused (release_cuda_cache): whenever the host
+    has less than relief_gb available, at most once every relief_seconds, and once more under the floor, where the run
+    ends only if the host is still under it afterwards."""
+
+    def __init__(self, min_available_gb: float, interval: float = 1.0, log_seconds: float = 0.0,
+                 relief_gb: float = 0.0, relief_seconds: float = 15.0):
+        super().__init__(daemon=True)
+        self.min_available_gb = min_available_gb
+        self.interval = interval
+        self.log_seconds = log_seconds
+        self.relief_gb = relief_gb
+        self.relief_seconds = relief_seconds
+        self.low_water_gb: float | None = None
+        self.releases = 0  # the times a release handed something back, and how much in all: for run_metadata.json
+        self.released_gb = 0.0
+        self._last_relief: float | None = None
+
+    def short(self, free: float | None) -> bool:
+        """Is the host under the relief level?"""
+        return self.relief_gb > 0 and free is not None and free < self.relief_gb
+
+    def relieve(self, why: str) -> float:
+        """Release the unused device memory and say so when it was worth a line; returns the GiB handed back."""
+        freed = release_cuda_cache()
+        self._last_relief = time.monotonic()
+        if freed >= 0.1:
+            self.releases += 1
+            self.released_gb += freed
+            print(f"[memory] {why}: handed back {freed:.1f} GiB of device memory held unused | {memory_report()}",
+                  flush=True)
+        return freed
+
+    def check(self) -> None:
+        """One look at the host: note the low-water mark, release under the relief level, end the run under the floor."""
+        free = mem_available_gb()
+        if free is None:
+            return
+        if self.low_water_gb is None or free < self.low_water_gb:
+            self.low_water_gb = free
+        if self.min_available_gb > 0 and free < self.min_available_gb:
+            if self.relieve(f"{free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor") > 0:
+                time.sleep(0.2)  # the freed pages show in MemAvailable a moment later
+                again = mem_available_gb()
+                if again is not None and again >= self.min_available_gb:
+                    return
+                free = free if again is None else again
+            print(f"MEMORY GUARD: {free:.1f} GiB available, under the {self.min_available_gb:g} GiB floor; "
+                  f"ending the run before the host freezes (exit {EXIT_MEMORY})", flush=True)
+            os._exit(EXIT_MEMORY)
+        elif self.short(free) and (self._last_relief is None
+                                   or time.monotonic() - self._last_relief >= self.relief_seconds):
+            self.relieve(f"{free:.1f} GiB available, under the {self.relief_gb:g} GiB relief level")
+
+    def run(self) -> None:
+        last_log = time.monotonic()
+        while True:
+            if self.log_seconds > 0 and time.monotonic() - last_log >= self.log_seconds:
+                last_log = time.monotonic()
+                print(f"[memory] {memory_report()}", flush=True)
+            self.check()
+            time.sleep(self.interval)
+
+
+def note_lengths(model, lengths: list) -> bool:
+    """Have the model note the shape of each batch it is called on, for StepProbe's line: a step that is slow or large
+    can then be matched to the records it held. A convenience, so nothing here may stop a run: False when the model
+    takes no such hook."""
+    def note(module, args, kwargs):
+        try:
+            ids = kwargs.get("input_ids") if kwargs else None
+            if ids is None and args:
+                ids = args[0]
+            lengths.append(tuple(int(n) for n in ids.shape))
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        model.register_forward_pre_hook(note, with_kwargs=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f"note: step lines will not show token counts ({exc!r})", flush=True)
+        return False
+    return True
+
+
+def shape_text(shape: tuple) -> str:
+    """A batch's shape as StepProbe prints it: the tokens of a one-row batch, rows x tokens otherwise."""
+    if len(shape) == 2 and shape[0] == 1:
+        return str(shape[1])
+    return "x".join(str(n) for n in shape)
+
+
+class StepProbe(TrainerCallback):
+    """One line per optimizer step: its wall time, the tokens of each batch in it (note_lengths), the CUDA peak so far
+    and the host's available memory.
+
+    Under a memory floor it also hands unused device memory back to the host (MemoryGuard.relieve): before every eval
+    and save, which need host memory of their own, between the eval and the save, and after a step that left the host
+    under the relief level."""
+
+    def __init__(self, guard: MemoryGuard | None, lengths: list | None = None):
+        self.guard = guard
+        self.lengths = lengths
+        self.last = time.monotonic()
+
+    def guarded(self) -> bool:
+        return self.guard is not None and self.guard.min_available_gb > 0
+
+    def on_train_begin(self, args, state, control, **kwargs):
+        if self.lengths is not None:
+            del self.lengths[:]  # whatever a check before training ran through the model
+
+    def on_step_end(self, args, state, control, **kwargs):
+        now = time.monotonic()
+        low = self.guard.low_water_gb if self.guard is not None else None
+        tokens = ""
+        if self.lengths:
+            tokens = f" | tokens {'+'.join(shape_text(shape) for shape in self.lengths)}"
+            del self.lengths[:]
+        print(f"[step {state.global_step}] {now - self.last:.1f} s{tokens} | {memory_report()} | host low "
+              f"{'?' if low is None else f'{low:.1f}'}", flush=True)
+        self.last = now
+        if not self.guarded():
+            return
+        if getattr(control, "should_evaluate", False) or getattr(control, "should_save", False):
+            self.guard.relieve(f"step {state.global_step}, before its eval and save")
+        elif self.guard.short(mem_available_gb()):
+            self.guard.relieve(f"step {state.global_step} left the host under the "
+                               f"{self.guard.relief_gb:g} GiB relief level")
+
+    def on_evaluate(self, args, state, control, **kwargs):
+        if self.lengths is not None:
+            del self.lengths[:]  # the eval's batches are not the next step's
+        if self.guarded():
+            self.guard.relieve(f"step {state.global_step}, after its eval")
+
+
+def memory_relief_gb(floor_gb: float, asked: float | None) -> float:
+    """The relief level a run gets: none without a floor, the one asked for, else 6 GiB over the floor. In
+    qwen38-flash-next-v1 (floor 6) the host had 15 to 16.4 GiB available after a normal step and 11.7 after the step
+    whose spike the allocator kept, so 12 tells the two apart."""
+    if floor_gb <= 0:
+        return 0.0
+    if asked is not None:
+        return max(0.0, asked)
+    return floor_gb + 6.0
+
+
 class KeepCheckpoints(TrainerCallback):
     """Copy the adapter (not the optimizer state) of chosen steps' checkpoints to output_dir/keep/, beyond
     save_total_limit's reach, so a long run leaves its intermediate points to be merged and scored."""
@@ -92,6 +326,7 @@ class KeepCheckpoints(TrainerCallback):
 # The exit status of a run the divergence stop ended: the container's exit code, which `docker ps -a` shows. The
 # driver's score waiter gives up with the same status.
 EXIT_DIVERGED = 6
+EXIT_MEMORY = 7
 
 
 def _finite_or_text(value: float) -> float | str:
@@ -160,6 +395,20 @@ def diverged_record(output_dir: Path) -> dict | None:
     except (OSError, ValueError, AttributeError):
         return None
     return record if isinstance(record, dict) else None
+
+
+def merged_kwargs(defaults: dict, overrides_json: str, flag: str) -> dict:
+    """`defaults` with a family's JSON overrides applied: a null value drops the argument, anything else sets it."""
+    overrides = json.loads(overrides_json)
+    if not isinstance(overrides, dict):
+        raise SystemExit(f"{flag} must be a JSON object")
+    out = dict(defaults)
+    for key, value in overrides.items():
+        if value is None:
+            out.pop(key, None)
+        else:
+            out[key] = value
+    return out
 
 
 def fast_loader(name: str):
@@ -522,6 +771,15 @@ def restore_base_files(base: Path, merged: Path) -> None:
         if (base / name).is_file():
             shutil.copy2(base / name, merged / name)
     print(f"merged export: non-weight files restored from {base}", flush=True)
+    # A quantized base (an FP8 release) says so in its config.json. The merged weights are 16-bit and carry no scale
+    # tensors, so that claim must not come back with the file: a loader would look for scales that are not there.
+    config = merged / "config.json"
+    if config.is_file():
+        data = json.loads(config.read_text(encoding="utf-8"))
+        if data.pop("quantization_config", None) is not None:
+            config.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            print("merged export: quantization_config left out of the restored config.json (the merged weights are 16-bit)",
+                  flush=True)
 
 
 def export_merged_16bit(model, tokenizer, output_dir: Path) -> Path:
@@ -578,18 +836,24 @@ def export_only(
     export_merged: bool = False,
     merged_output_dir: Path | None = None,
     loader: str = "language",
+    loader_kwargs: str = "{}",
 ) -> list[str]:
-    model, loaded = fast_loader(loader).from_pretrained(
-        attn_implementation="sdpa",
-        model_name=str(adapter_dir),
-        max_seq_length=max_seq_length,
-        dtype=dtype,
-        load_in_4bit=load_in_4bit,
-        load_in_8bit=load_in_8bit,
-        local_files_only=local_files_only,
-        device_map=device_map,
-        gpu_memory_utilization=gpu_memory_utilization,
-    )
+    # The same family overrides as the training load: a loader that refuses one of the trainer's default arguments
+    # refuses it here too, and a merge that loaded differently from the training would not be that model's merge.
+    model, loaded = fast_loader(loader).from_pretrained(**merged_kwargs(
+        dict(
+            attn_implementation="sdpa",
+            model_name=str(adapter_dir),
+            max_seq_length=max_seq_length,
+            dtype=dtype,
+            load_in_4bit=load_in_4bit,
+            load_in_8bit=load_in_8bit,
+            local_files_only=local_files_only,
+            device_map=device_map,
+            gpu_memory_utilization=gpu_memory_utilization,
+        ),
+        loader_kwargs, "--loader-kwargs"))
+    print(f"adapter loaded for export: {memory_report()}", flush=True)
     tokenizer = loaded.tokenizer if loader == "fast_model" else loaded
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -697,6 +961,24 @@ def main() -> int:
                              'kwargs the served requests send.')
     parser.add_argument("--loader", default="language", choices=["language", "fast_model"],
                         help="Unsloth entry point; fast_model is for multimodal architectures such as Gemma 4")
+    parser.add_argument("--loader-kwargs", default="{}",
+                        help="JSON object merged over this script's from_pretrained arguments; a null value drops "
+                             "the argument (a family whose loader does not take attn_implementation or device_map)")
+    parser.add_argument("--peft-kwargs", default="{}",
+                        help="JSON object merged over this script's get_peft_model arguments; a null value drops the "
+                             "argument (a family that picks modules with Unsloth's finetune_* switches, not names)")
+    parser.add_argument("--min-available-gb", type=float, default=0.0,
+                        help="end the run (exit 7) when the host's MemAvailable falls under this many GiB; for boxes "
+                             "whose CPU and GPU share memory. 0: only record the low-water mark")
+    parser.add_argument("--memory-relief-gb", type=float, default=None,
+                        help="under this many GiB of MemAvailable, hand the device memory PyTorch holds unused back "
+                             "to the host (also done before each eval and save). Default: 6 over --min-available-gb; "
+                             "0: off. Nothing without --min-available-gb")
+    parser.add_argument("--memory-log-seconds", type=float, default=0.0,
+                        help="print where the memory is every this many seconds, from the load on (0: off)")
+    parser.add_argument("--order", default="shuffled", choices=["shuffled", "longest-first"],
+                        help="longest-first feeds the longest records first, in order: a fit test's first steps then "
+                             "show the peak memory a full run would reach. Not for a real run")
     parser.add_argument("--render-as-served", action="store_true", default=False,
                         help="render each record as the served prompt plus the completion, for templates whose "
                              "generation prompt differs from the start of a finished turn")
@@ -733,6 +1015,10 @@ def main() -> int:
 
     methods = [method.strip() for method in args.export_gguf.split(",") if method.strip()]
     if args.adapter_dir is not None:
+        # The export loads the whole model too: the same floor on the host's memory as a training run (exit 7).
+        export_guard = MemoryGuard(args.min_available_gb, log_seconds=args.memory_log_seconds,
+                                   relief_gb=memory_relief_gb(args.min_available_gb, args.memory_relief_gb))
+        export_guard.start()
         exported = export_only(
             model_id=args.model_id,
             adapter_dir=args.adapter_dir,
@@ -748,6 +1034,7 @@ def main() -> int:
             export_merged=args.export_merged_16bit,
             merged_output_dir=args.merged_output_dir,
             loader=args.loader,
+            loader_kwargs=args.loader_kwargs,
         )
         if exported:
             (args.output_dir / "gguf_exports.json").write_text(
@@ -796,17 +1083,28 @@ def main() -> int:
     )
     max_seq_length = args.max_seq_length if args.max_seq_length > 0 else auto_max_seq_length
 
-    model, loaded = fast_loader(args.loader).from_pretrained(
-        attn_implementation="sdpa",
-        model_name=args.model_id,
-        max_seq_length=max_seq_length,
-        dtype=dtype,
-        load_in_4bit=args.load_in_4bit,
-        load_in_8bit=args.load_in_8bit,
-        local_files_only=args.local_files_only,
-        device_map=args.device_map,
-        gpu_memory_utilization=args.gpu_memory_utilization,
-    )
+    # `docker kill -s USR1 <container>` prints every thread's stack to the log: what a load or a step is doing when it
+    # stalls or its memory grows, without stopping it.
+    if hasattr(signal, "SIGUSR1"):
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+    guard = MemoryGuard(args.min_available_gb, log_seconds=args.memory_log_seconds,
+                        relief_gb=memory_relief_gb(args.min_available_gb, args.memory_relief_gb))
+    guard.start()
+    loader_kwargs = merged_kwargs(
+        dict(
+            attn_implementation="sdpa",
+            model_name=args.model_id,
+            max_seq_length=max_seq_length,
+            dtype=dtype,
+            load_in_4bit=args.load_in_4bit,
+            load_in_8bit=args.load_in_8bit,
+            local_files_only=args.local_files_only,
+            device_map=args.device_map,
+            gpu_memory_utilization=args.gpu_memory_utilization,
+        ),
+        args.loader_kwargs, "--loader-kwargs")
+    model, loaded = fast_loader(args.loader).from_pretrained(**loader_kwargs)
+    print(f"model loaded: {memory_report()}", flush=True)
     # Training sees only a processor's text tokenizer; the saved model keeps the whole processor, which a server needs.
     unsloth_tokenizer = loaded.tokenizer if args.loader == "fast_model" else loaded
     if unsloth_tokenizer.pad_token is None:
@@ -822,24 +1120,35 @@ def main() -> int:
     layer_kwargs = {"layers_to_transform": layers_to_transform} if layers_to_transform else {}
     if layers_to_transform:
         print(f"LoRA layers ({len(layers_to_transform)}): {layers_to_transform}", flush=True)
-    model = fast_loader(args.loader).get_peft_model(
-        model,
-        r=args.lora_r,
-        target_modules=target_modules,
-        lora_alpha=args.lora_alpha,
-        lora_dropout=args.lora_dropout,
-        bias="none",
-        use_gradient_checkpointing=gc_value,
-        random_state=args.random_state,
-        use_rslora=False,
-        loftq_config=None,
-        **layer_kwargs,
-    )
+    peft_kwargs = merged_kwargs(
+        dict(
+            r=args.lora_r,
+            target_modules=target_modules,
+            lora_alpha=args.lora_alpha,
+            lora_dropout=args.lora_dropout,
+            bias="none",
+            use_gradient_checkpointing=gc_value,
+            random_state=args.random_state,
+            use_rslora=False,
+            loftq_config=None,
+            **layer_kwargs,
+        ),
+        args.peft_kwargs, "--peft-kwargs")
+    if "target_modules" not in peft_kwargs:
+        target_modules = []
+        print("LoRA modules: chosen by the loader's own switches (--peft-kwargs), not by name", flush=True)
+    model = fast_loader(args.loader).get_peft_model(model, **peft_kwargs)
+    print(f"adapters attached: {memory_report()}", flush=True)
     lora_coverage = describe_lora_coverage(model)
     print(f"LoRA coverage: {json.dumps(lora_coverage)}", flush=True)
     if layers_to_transform:
         check_lora_layers(model, layers_to_transform)
 
+    if args.order == "longest-first":
+        lengths = {id(r): len(tokenizer(r["text"], add_special_tokens=False)["input_ids"]) for r in train_records}
+        train_records.sort(key=lambda r: lengths[id(r)], reverse=True)
+        print(f"order: longest-first; the first records hold {[lengths[id(r)] for r in train_records[:24]]} tokens",
+              flush=True)
     train_dataset = Dataset.from_list(train_records)
     eval_dataset = Dataset.from_list(eval_records)
     # Newer TRL (transformers 5.x) treats a `messages` column as a conversational
@@ -918,6 +1227,11 @@ def main() -> int:
 
     if args.render_as_served:
         check_served_prefix(trainer, unsloth_tokenizer, train_records[0])
+    if args.order == "longest-first":
+        from torch.utils.data import SequentialSampler
+        trainer._get_train_sampler = lambda *a, **k: SequentialSampler(trainer.train_dataset)
+    step_lengths: list = []
+    trainer.add_callback(StepProbe(guard, step_lengths if note_lengths(trainer.model, step_lengths) else None))
 
     # Patience 0 turns early stopping off: the run trains its whole schedule (an over-training study).
     if args.early_stopping_patience > 0:
@@ -987,6 +1301,11 @@ def main() -> int:
         "divergence_stop_min_evals": args.divergence_stop_min_evals if divergence is not None else None,
         "chat_template_kwargs": CHAT_TEMPLATE_KWARGS,
         "loader": args.loader,
+        "loader_kwargs": json.loads(args.loader_kwargs),
+        "peft_kwargs": json.loads(args.peft_kwargs),
+        "order": args.order,
+        "min_available_gb": args.min_available_gb,
+        "memory_relief_gb": guard.relief_gb,
         "render_as_served": args.render_as_served,
         "first_train_text_head": train_records[0]["text"][:400] if train_records else None,
         "instruction_part": args.instruction_part,
@@ -1015,6 +1334,17 @@ def main() -> int:
         print(f"DIVERGED: {divergence.stopped['message']}. No final adapter or merged export was written; "
               f"the stop is recorded under \"diverged\" in {args.output_dir / 'run_metadata.json'}", flush=True)
         return EXIT_DIVERGED
+    cuda = cuda_memory_gib()
+    metadata["memory"] = {
+        "cuda_peak_allocated_gib": None if cuda is None else round(cuda["peak_allocated"], 2),
+        "cuda_peak_reserved_gib": None if cuda is None else round(cuda["peak_reserved"], 2),
+        "host_available_low_gib": None if guard.low_water_gb is None else round(guard.low_water_gb, 2),
+        # the times unused device memory was handed back to the host (release_cuda_cache), and how much in all
+        "cuda_cache_releases": guard.releases,
+        "cuda_cache_released_gib": round(guard.released_gb, 2),
+    }
+    (args.output_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    print(f"memory: {json.dumps(metadata['memory'])}", flush=True)
     final_dir = args.output_dir / "final"
     trainer.save_model(str(final_dir))
     loaded.save_pretrained(str(final_dir))

@@ -35,7 +35,10 @@ class RegistryTests(unittest.TestCase):
         for name, family in registry["families"].items():
             with self.subTest(family=name):
                 self.assertFalse(REQUIRED_FAMILY_KEYS - set(family), f"missing {REQUIRED_FAMILY_KEYS - set(family)}")
-                for key in ("image", "dtype", "max_model_len", "gpu_memory_utilization", "extra_args"):
+                # A family is served from a merged export by vLLM, or as its base plus the adapter.
+                keys = (("kind", "max_model_len", "max_batch") if family["serve"].get("kind") == "adapter" else
+                        ("image", "dtype", "max_model_len", "gpu_memory_utilization", "extra_args"))
+                for key in keys:
                     self.assertIn(key, family["serve"])
 
     def test_tracked_runs_load_and_name_known_families(self):
@@ -124,6 +127,149 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(json.loads(argv[argv.index("--chat-template-kwargs") + 1]), {"enable_thinking": False})
         self.assertNotIn("--no-load-in-4bit", argv)
         self.assertIn("--no-load-in-4bit", tr.trainer_argv(self.load(precision="16bit")))
+
+    def test_qwen4_exp_takes_the_loaders_own_arguments(self):
+        argv = tr.trainer_argv(self.load(family="qwen4_exp", export={"merged_16bit": False}))
+        self.assertEqual(argv[argv.index("--loader") + 1], "fast_model")
+        # The empty think block of a thinking-off turn is part of the prompt, so the loss covers the answer only.
+        self.assertEqual(argv[argv.index("--response-part") + 1],
+                         "<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n")
+        self.assertNotIn("--render-as-served", argv)
+        # FastModel picks the LoRA modules with its own switches: no names, and the name argument is dropped.
+        self.assertNotIn("--target-modules", argv)
+        peft = json.loads(argv[argv.index("--peft-kwargs") + 1])
+        self.assertIsNone(peft["target_modules"])
+        self.assertIs(peft["finetune_language_layers"], True)
+        self.assertIs(peft["finetune_vision_layers"], False)
+        loader = json.loads(argv[argv.index("--loader-kwargs") + 1])
+        self.assertEqual({k for k, v in loader.items() if v is None},
+                         {"attn_implementation", "device_map", "gpu_memory_utilization"})
+        self.assertIn("--no-export-merged-16bit", argv)
+        self.assertNotIn("--merged-output-dir", argv)
+        # Every other family's command line is what it was.
+        qwen = tr.trainer_argv(self.load())
+        for flag in ("--loader-kwargs", "--peft-kwargs", "--min-available-gb", "--max-seq-length", "--order",
+                     "--no-export-merged-16bit"):
+            self.assertNotIn(flag, qwen)
+        self.assertEqual(qwen[qwen.index("--merged-output-dir") - 1], "--export-merged-16bit")
+        self.assertEqual(qwen[qwen.index("--target-modules") + 1].split(",")[0], "q_proj")
+
+    def test_fit_test_switches_and_the_container_environment(self):
+        run = self.load(train={"memory_floor_gb": 6, "max_seq_length": 4096, "order": "longest-first",
+                               "memory_log_seconds": 15},
+                        env={"UNSLOTH_FROZEN_TABLE": "disk"})
+        argv = tr.trainer_argv(run)
+        self.assertEqual(argv[argv.index("--memory-log-seconds") + 1], "15")
+        self.assertEqual(argv[argv.index("--min-available-gb") + 1], "6")
+        self.assertEqual(argv[argv.index("--max-seq-length") + 1], "4096")
+        self.assertEqual(argv[argv.index("--order") + 1], "longest-first")
+        script = tr.train_script(run)
+        self.assertIn(" -e UNSLOTH_FROZEN_TABLE=disk ", script)
+        self.assertNotIn("UNSLOTH_", tr.train_script(self.load()))
+
+    def test_a_run_may_drop_the_page_cache_before_it_launches(self):
+        script = tr.train_script(self.load(drop_page_cache=True)).splitlines()
+        drop = next(i for i, line in enumerate(script) if "/proc/sys/vm/drop_caches" in line)
+        self.assertTrue(script[drop].startswith("sync; echo 3 | sudo -n tee "))
+        self.assertTrue(script[-1].startswith("docker run -d "))
+        self.assertLess(drop, len(script) - 1)
+        self.assertIn("awk '/^Mem:/{print $4", script[drop + 1])
+        self.assertNotIn("drop_caches", tr.train_script(self.load()))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit) as ctx:
+            tr.load_run(write_run(pathlib.Path(tmp), drop_page_cache="yes"))
+        self.assertIn("drop_page_cache", str(ctx.exception))
+
+    def test_an_adapter_only_run_ends_at_its_final_adapter(self):
+        run = self.load(export={"merged_16bit": False})
+        script = tr.train_script(run)
+        self.assertIn('if [ -f "$R/train/final/adapter_model.safetensors" ]; then', script)
+        self.assertNotIn("merged export already exists", script)
+        self.assertIn("merged export already exists", tr.train_script(self.load()))
+        with self.assertRaises(SystemExit) as ctx:
+            tr.stage_score(run, None)
+        self.assertIn("exports no merged model", str(ctx.exception))
+
+    def test_an_adapter_family_is_served_as_base_plus_adapter(self):
+        run = self.load(family="qwen4_exp", export={"merged_16bit": False}, drop_page_cache=True,
+                        base_model="$HOME/aether-train/models/Base", extra_mounts=["$HOME/aether-train/models"],
+                        env={"UNSLOTH_FROZEN_TABLE": "disk"}, train={"memory_floor_gb": 6}, min_available_gb=100)
+        self.assertTrue(tr.serves_adapter(run))
+        self.assertEqual(tr.serve_image(run), run["image"])
+        tuned, base = tr.serve_command(run, "tuned"), tr.serve_command(run, "base:medium")
+        self.assertEqual(tuned[tuned.index(run["image"]) + 1:][:2], ["python", "/workspace/scripts/serve_adapter_openai.py"])
+        # where the container has the run's folder: the host's path for the adapter is not mounted as itself
+        self.assertEqual(tuned[tuned.index("--adapter") + 1], "/workspace/train/final")
+        self.assertIn("$HOME/aether-train/t-run:/workspace", tuned)
+        self.assertEqual(tuned[tuned.index("--served-model-name") + 1], "t-run-tuned")
+        self.assertEqual(tuned[tuned.index("--loader") + 1], "fast_model")
+        self.assertEqual(tuned[tuned.index("--max-batch") + 1], "1")
+        self.assertEqual(tuned[tuned.index("--min-available-gb") + 1], "6")
+        self.assertEqual(json.loads(tuned[tuned.index("--chat-template-kwargs") + 1]), {"enable_thinking": False})
+        self.assertIsNone(json.loads(tuned[tuned.index("--loader-kwargs") + 1])["device_map"])
+        self.assertIn("UNSLOTH_FROZEN_TABLE=disk", tuned)
+        self.assertIn("$HOME/aether-train/models:$HOME/aether-train/models", tuned)
+        self.assertNotIn("--adapter", base)
+        self.assertEqual(base[base.index("--served-model-name") + 1], "t-run-base")
+        self.assertEqual(base[base.index("--model-id") + 1], "$HOME/aether-train/models/Base")
+        script = tr.score_script(run)
+        self.assertEqual(subprocess.run(["bash", "-n"], input=script, text=True).returncode, 0)
+        self.assertIn('[ ! -f $HOME/aether-train/t-run/train/final/adapter_model.safetensors ]; then log "SKIP '
+                      '$VARIANT: no adapter yet"', script)
+        self.assertIn("drop_caches", script)
+        self.assertNotIn("AETHER_BENCH_WORKERS", script)
+        waiter = tr.score_when_ready_script(run)
+        self.assertEqual(subprocess.run(["bash", "-n"], input=waiter, text=True).returncode, 0)
+        self.assertIn("NEED=102400", waiter)
+        self.assertIn('log "waiting for the adapter $HOME/aether-train/t-run/train/final/adapter_model.safetensors"',
+                      waiter)
+        # A family served by vLLM is scored as before: no page-cache drop, the device's share, the merged export.
+        plain = self.load()
+        self.assertFalse(tr.serves_adapter(plain))
+        self.assertNotIn("drop_caches", tr.score_script(plain))
+        self.assertIn("no merged export yet", tr.score_script(plain))
+        self.assertIn("vLLM's --gpu-memory-utilization), then runs score.sh", tr.score_when_ready_script(plain))
+        self.assertIn("NEED=$(awk -v t=", tr.score_when_ready_script(plain))
+
+    def test_an_adapter_familys_twin_serves_the_kept_adapter_as_it_is(self):
+        twin = self.load(tag="t-run-s325", family="qwen4_exp", export={"merged_16bit": False},
+                         merge_from={"run": "t-run", "step": 325})
+        self.assertEqual(twin["paths"]["adapter"], "$HOME/aether-train/t-run/train/keep/checkpoint-325")
+        argv = tr.serve_command(twin, "tuned")
+        self.assertEqual(argv[argv.index("--adapter") + 1], "$HOME/aether-train/t-run/train/keep/checkpoint-325")
+        self.assertIn("$HOME/aether-train/t-run:$HOME/aether-train/t-run:ro", argv)
+        self.assertNotIn("$HOME/aether-train/t-run:$HOME/aether-train/t-run:ro", tr.serve_command(twin, "base"))
+        with self.assertRaises(SystemExit) as ctx:
+            tr.stage_merge(twin, None)
+        self.assertIn("served as base plus adapter", str(ctx.exception))
+
+    def test_bad_trainer_switches_are_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            for overrides, message in [({"export": {"merged_16bit": "no"}}, "export.merged_16bit"),
+                                       ({"export": {"merged_16bit": False},
+                                         "merge_from": {"run": "other", "step": 25}}, "merge_from twin"),
+                                       ({"env": {"lower": "1"}}, "env must map"),
+                                       ({"env": {"UNSLOTH_X": 1}}, "env must map"),
+                                       ({"train": {"order": "random"}}, "train.order"),
+                                       ({"train": {"memory_log_seconds": -1}}, "train.memory_log_seconds"),
+                                       ({"train": {"memory_floor_gb": 0}}, "train.memory_floor_gb"),
+                                       ({"train": {"max_seq_length": True}}, "train.max_seq_length")]:
+                with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:
+                    tr.load_run(write_run(tmp, **overrides))
+                self.assertIn(message, str(ctx.exception))
+            for overrides, message in [({}, "set export.merged_16bit false"),
+                                       ({"export": {"merged_16bit": False}, "precision": "8bit"}, "not 8")]:
+                with self.subTest(overrides=overrides), self.assertRaises(SystemExit) as ctx:
+                    tr.load_run(write_run(tmp, family="qwen4_exp", **overrides))
+                self.assertIn(message, str(ctx.exception))
+            # A family must say how its LoRA modules are chosen: by name, or by dropping the names.
+            registry = json.loads(tr.FAMILIES_PATH.read_text(encoding="utf-8"))
+            registry["families"]["qwen4_exp"]["peft_kwargs"].pop("target_modules")
+            families = tmp / "families.json"
+            families.write_text(json.dumps(registry), encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                tr.load_run(write_run(tmp, family="qwen4_exp", export={"merged_16bit": False}), families)
+            self.assertIn("names no target_modules", str(ctx.exception))
 
     def test_gemma_loads_through_fastmodel_and_renders_as_served(self):
         argv = tr.trainer_argv(self.load(family="gemma4_unified"))
@@ -1037,6 +1183,220 @@ class TrainerDivergenceStopTests(unittest.TestCase):
             with self.subTest(flags=flags), self.assertRaises(SystemExit) as ctx:
                 self.main(self.tmp / "train", *flags)
             self.assertIn("--divergence-stop", str(ctx.exception))
+
+
+class FakeCuda:
+    """torch.cuda as the trainer's memory helpers read it: empty_cache takes reserved down to allocated."""
+
+    def __init__(self, allocated_gib: float, reserved_gib: float):
+        self.allocated, self.reserved, self.emptied = allocated_gib * 2**30, reserved_gib * 2**30, 0
+
+    def is_available(self):
+        return True
+
+    def memory_allocated(self):
+        return self.allocated
+
+    def memory_reserved(self):
+        return self.reserved
+
+    max_memory_allocated = max_memory_reserved = memory_reserved
+
+    def empty_cache(self):
+        self.emptied += 1
+        self.reserved = self.allocated
+
+
+class TrainerMemoryReliefTests(unittest.TestCase):
+    """qwen38-flash-next-v1 ended at step 275 of 975 (2026-12-08). Its step 268 allocated 9.5 GiB more than any step
+    before it, PyTorch's allocator kept 95.4 GiB reserved with 75.0 in use, and on a host whose CPU and GPU share one
+    memory the next checkpoint save went under the 6 GiB floor. The trainer now hands that memory back."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sft = load_trainer()
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = pathlib.Path(self._tmp.name)
+
+    def host(self, cuda, *available):
+        """The trainer on a host that reports these available GiB in turn (the last one from then on), with this
+        device. Yields the stand-in for os._exit."""
+        import contextlib
+        from unittest import mock
+        left = list(available)
+
+        def read():
+            return left.pop(0) if len(left) > 1 else (left[0] if left else None)
+
+        @contextlib.contextmanager
+        def patched():
+            with mock.patch.object(self.sft.torch, "cuda", cuda, create=True), \
+                    mock.patch.object(self.sft, "mem_available_gb", read), \
+                    mock.patch.object(self.sft.time, "sleep", lambda seconds: None), \
+                    mock.patch.object(self.sft.os, "_exit") as ended, \
+                    contextlib.redirect_stdout(self.printed):
+                yield ended
+        return patched()
+
+    @property
+    def printed(self):
+        import io
+        if not hasattr(self, "_printed"):
+            self._printed = io.StringIO()
+        return self._printed
+
+    def test_a_release_hands_back_what_is_reserved_and_unused(self):
+        cuda = FakeCuda(75.0, 95.4)
+        with self.host(cuda, 11.7):
+            self.assertAlmostEqual(self.sft.release_cuda_cache(), 20.4, places=3)
+            self.assertEqual(self.sft.release_cuda_cache(), 0.0)
+        self.assertEqual(cuda.emptied, 2)
+        self.assertEqual(self.sft.release_cuda_cache(), 0.0)  # no device: a CPU run, these tests
+
+    def test_the_relief_level_is_six_over_the_floor_unless_asked(self):
+        level = self.sft.memory_relief_gb
+        self.assertEqual([level(6, None), level(6, 9), level(6, 0), level(0, None), level(0, 9)],
+                         [12.0, 9.0, 0.0, 0.0, 0.0])
+
+    def test_under_the_relief_level_the_guard_releases_and_not_again_at_once(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 11.7) as ended:
+            guard.check()
+            guard.check()
+            self.assertEqual((cuda.emptied, guard.releases), (1, 1))
+            self.assertAlmostEqual(guard.released_gb, 20.4, places=3)
+            guard._last_relief -= guard.relief_seconds
+            guard.check()  # nothing left to hand back: tried again, not counted, no line
+            self.assertEqual((cuda.emptied, guard.releases), (2, 1))
+        ended.assert_not_called()
+        self.assertEqual(guard.low_water_gb, 11.7)
+        self.assertEqual(self.printed.getvalue().count("handed back 20.4 GiB"), 1, self.printed.getvalue())
+        self.assertIn("under the 12 GiB relief level", self.printed.getvalue())
+
+    def test_above_the_relief_level_the_guard_leaves_the_cache(self):
+        cuda, guard = FakeCuda(75.0, 83.3), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 15.7) as ended:
+            guard.check()
+        self.assertEqual(cuda.emptied, 0)
+        ended.assert_not_called()
+
+    def test_under_the_floor_a_release_that_is_enough_keeps_the_run(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 5.9, 26.0) as ended:
+            guard.check()
+        self.assertEqual(cuda.emptied, 1)
+        ended.assert_not_called()
+        self.assertNotIn("MEMORY GUARD", self.printed.getvalue())
+
+    def test_under_the_floor_with_nothing_to_release_the_run_ends(self):
+        for cuda, available in ((FakeCuda(75.0, 75.0), (5.9,)), (FakeCuda(75.0, 76.0), (5.9, 5.95)), (None, (5.9,))):
+            with self.subTest(available=available, device=cuda is not None):
+                guard = self.sft.MemoryGuard(6, relief_gb=12)
+                with self.host(cuda, *available) as ended:
+                    guard.check()
+                ended.assert_called_once_with(self.sft.EXIT_MEMORY)
+                self.assertIn(f"MEMORY GUARD: {available[-1]:.1f} GiB available", self.printed.getvalue())
+
+    def test_a_guard_without_a_floor_only_records(self):
+        cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(0)
+        with self.host(cuda, 2.0) as ended:
+            guard.check()
+        self.assertEqual((cuda.emptied, guard.low_water_gb), (0, 2.0))
+        ended.assert_not_called()
+
+    def test_the_step_probe_releases_before_an_eval_or_save_and_after_a_short_step(self):
+        from types import SimpleNamespace
+        state = SimpleNamespace(global_step=268)
+        plain = SimpleNamespace(should_evaluate=False, should_save=False)
+        for control, available, emptied in ((plain, 15.7, 0), (plain, 11.7, 1),
+                                            (SimpleNamespace(should_evaluate=False, should_save=True), 15.7, 1),
+                                            (SimpleNamespace(should_evaluate=True, should_save=False), 15.7, 1),
+                                            (SimpleNamespace(), 15.7, 0)):
+            with self.subTest(control=control, available=available):
+                cuda, guard = FakeCuda(75.0, 95.4), self.sft.MemoryGuard(6, relief_gb=12)
+                with self.host(cuda, available):
+                    self.sft.StepProbe(guard).on_step_end(None, state, control)
+                self.assertEqual(cuda.emptied, emptied)
+        self.assertIn("[step 268]", self.printed.getvalue())
+        self.assertIn("step 268 left the host under the 12 GiB relief level: handed back 20.4 GiB",
+                      self.printed.getvalue())
+        self.assertIn("step 268, before its eval and save: handed back 20.4 GiB", self.printed.getvalue())
+
+    def test_the_step_probe_releases_between_the_eval_and_the_save(self):
+        from types import SimpleNamespace
+        cuda, guard = FakeCuda(75.0, 79.0), self.sft.MemoryGuard(6, relief_gb=12)
+        with self.host(cuda, 15.7):
+            self.sft.StepProbe(guard).on_evaluate(None, SimpleNamespace(global_step=275), SimpleNamespace())
+        self.assertEqual(cuda.emptied, 1)
+        self.assertIn("step 275, after its eval: handed back 4.0 GiB", self.printed.getvalue())
+
+    def test_without_a_floor_the_step_probe_releases_nothing(self):
+        from types import SimpleNamespace
+        state, control = SimpleNamespace(global_step=25), SimpleNamespace(should_evaluate=True, should_save=True)
+        for guard in (None, self.sft.MemoryGuard(0, relief_gb=12)):
+            cuda = FakeCuda(75.0, 95.4)
+            with self.host(cuda, 3.0):
+                probe = self.sft.StepProbe(guard)
+                probe.on_step_end(None, state, control)
+                probe.on_evaluate(None, state, control)
+            self.assertEqual(cuda.emptied, 0)
+
+    def test_the_step_line_gives_the_tokens_of_each_batch_once(self):
+        from types import SimpleNamespace
+        lengths = [(1, 40)]  # a check before training
+        probe = self.sft.StepProbe(None, lengths)
+        control = SimpleNamespace(should_evaluate=False, should_save=False)
+        with self.host(None, 15.7):
+            probe.on_train_begin(None, SimpleNamespace(global_step=0), control)
+            lengths += [(1, 3961), (1, 220), (4, 100)]
+            probe.on_step_end(None, SimpleNamespace(global_step=1), control)
+            lengths += [(1, 77)] * 60  # an eval's batches
+            probe.on_evaluate(None, SimpleNamespace(global_step=1), control)
+            probe.on_step_end(None, SimpleNamespace(global_step=2), control)
+        first, second = [line for line in self.printed.getvalue().splitlines() if line.startswith("[step")]
+        self.assertRegex(first, r"^\[step 1\] [0-9.]+ s \| tokens 3961\+220\+4x100 \| host available 15\.7 GiB")
+        self.assertNotIn("tokens", second)
+        self.assertEqual(lengths, [])
+
+    def test_the_model_notes_each_batch_it_is_called_on(self):
+        from types import SimpleNamespace
+
+        class Model:
+            def register_forward_pre_hook(self, hook, with_kwargs=False):
+                self.hook, self.with_kwargs = hook, with_kwargs
+
+        model, lengths = Model(), []
+        with self.host(None, 15.7):
+            self.assertTrue(self.sft.note_lengths(model, lengths))
+            self.assertTrue(model.with_kwargs)
+            ids = SimpleNamespace(shape=(1, 3961))
+            self.assertIsNone(model.hook(model, (), {"input_ids": ids, "labels": ids}))
+            self.assertIsNone(model.hook(model, (SimpleNamespace(shape=(2, 8)),), {}))
+            self.assertIsNone(model.hook(model, (), {"inputs_embeds": object()}))  # nothing to read: no failure
+            self.assertEqual(lengths, [(1, 3961), (2, 8)])
+            self.assertFalse(self.sft.note_lengths(object(), lengths))
+        self.assertIn("step lines will not show token counts", self.printed.getvalue())
+
+    def test_the_memory_line_says_how_much_swap_is_in_use(self):
+        from unittest import mock
+        with self.host(None, 15.7), mock.patch.object(self.sft, "swap_used_gb", lambda: 7.25):
+            self.assertIn("host available 15.7 GiB | swap used 7.2", self.sft.memory_report())
+        with self.host(None, 15.7), mock.patch.object(self.sft, "swap_used_gb", lambda: None):
+            self.assertNotIn("swap", self.sft.memory_report())
+
+    def test_a_run_records_its_relief_level_and_releases(self):
+        out = self.tmp / "train"
+        rc, printed = TrainerDivergenceStopTests.main(self, out, losses=[0.3, 0.2])
+        self.assertEqual(rc, 0, printed)
+        meta = json.loads((out / "run_metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["memory_relief_gb"], 0.0)  # no floor asked for: no relief level
+        self.assertEqual((meta["memory"]["cuda_cache_releases"], meta["memory"]["cuda_cache_released_gib"]), (0, 0.0))
+        probe = [c for c in FakeSFTTrainer.last.callbacks if isinstance(c, self.sft.StepProbe)]
+        self.assertEqual(len(probe), 1)
+        self.assertIsNone(probe[0].lengths)  # the stand-in model takes no hook
 
 
 class DivergenceStopDriverTests(unittest.TestCase):

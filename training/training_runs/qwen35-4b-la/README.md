@@ -132,3 +132,23 @@ Reported, not deciding:
   this record does not say why base-s3407 took longer. Final eval loss against the best (34 evals; the same seed holds
   out the same 60 records): `base` 0.1175 / 0.1022 and 0.1294 / 0.1151, `la` 0.1163 / 0.1020 and 0.1300 / 0.1133, all
   within 1.15 times the best.
+
+## Amendment (2026-12-09): four defective tasks left out
+
+Four of the 2,802 tasks (all four in fv3) have a frozen expected output that contradicts the task's own wording, and every prompt showed both (`../../distill/fv3-20261105/known_defects.json`). No answer to them can be scored fairly, so `compare.py` now leaves them out of every count. `--with-defects` counts them and prints the figures recorded above, which stay as they were written. `../../distill/fv3-20261105/known_defects_effect.md` has every study's figures side by side.
+
+**The verdict is unchanged: no readable difference.** Without the four tasks `compare.py` prints:
+
+```text
+note: left out 4 tasks with a defective expected output (known_defects.json); --with-defects counts them
+first attempt, 2798 tasks: passed, failed, coded / return code / wrong output
+  qwen35-4b-la-base-s3407     2077   721  177 / 46 / 498   empty answers 0, length caps 5
+  qwen35-4b-la-base-s42       2050   748  200 / 41 / 507   empty answers 0, length caps 3
+  qwen35-4b-la-la-s3407       2069   729  179 / 46 / 504   empty answers 0, length caps 5
+  qwen35-4b-la-la-s42         2099   699  196 / 33 / 470   empty answers 0, length caps 6
+
+THE READING: la minus base, two seeds each, all 2798 tasks
+  +0.73 points [-0.32, +1.79]; base seeds differ by 0.96
+  seed check: seed-only contrast, {qwen35-4b-la-la-s3407, qwen35-4b-la-base-s42} minus {qwen35-4b-la-la-s42, qwen35-4b-la-base-s3407}: -1.02 points [-2.09, +0.04]; la-run minus base-run totals -8, +19, +22, +49
+  -> no readable difference: no change; a gain above 1.79 points is ruled out
+```
