@@ -20,6 +20,15 @@
  * a LINQ sort is a sort by fields (the last key first), and a `switch` is an
  * `if` chain.
  *
+ *
+ * The series' second task (round 1370) brought `record Entry(string Student,
+ * ...)`, `static string Grade(double avg) => avg switch { >= 90 => "A", ...,
+ * _ => "F" };`, `entries.GroupBy(e => e.Student).OrderBy(g => g.Key)` with
+ * `g.Average(e => e.Score)`, `g.Count()` and `g.OrderByDescending(...)
+ * .First()`, and `.Where(g => ...)` over groups: a switch expression is an
+ * `if` chain, and a grouping a map of lists and a list of `type EntryGroup {
+ * Key: Text; Items: Entry[]; }`, whose items are what a group's LINQ runs on.
+ *
  * aetherCsLineHint(line) gives that hint, or NULL when the program is not C#
  * or the line is not one this file can tell. AETHER_CS_DEBUG=1 prints the
  * module's reading of each line to stderr, for its tests. */
@@ -926,8 +935,11 @@ static bool pipeInto(SCx *cx, XV *v, const char *name, bool decl, char *o, size_
 /* a pipe made a plain list: built into a new variable before the statement */
 static bool settle(SCx *cx, XV *v, const char *hint) {
     if (!v->pipe) return true;
-    char nm[48], st[1500];
-    freshName(cx, hint && *hint ? hint : "items", nm, sizeof(nm));
+    char nm[48], st[1500], hb[48];
+    snprintf(hb, sizeof(hb), "%s", hint && *hint ? hint : "items");
+    /* not the name the statement declares: `let honors = sorted(honors)` would read itself */
+    if (cx->declName[0] && !strcmp(hb, cx->declName)) snprintf(hb, sizeof(hb), "%sList", cx->declName);
+    freshName(cx, hb, nm, sizeof(nm));
     if (!pipeInto(cx, v, nm, true, st, sizeof(st)) || !preAdd(cx, "%s", st)) return false;
     char t[64];
     snprintf(t, sizeof(t), "%s[]", v->t);
@@ -1626,6 +1638,73 @@ static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     return false;
 }
 
+/* `xs.GroupBy(x => x.K)`: a map of lists by the key, then a list of `type XGroup { Key: Text; Items: X[]; }`
+ * (a model tester's C# series, round 1370) */
+static bool isGroupTy(STy *G) {
+    return G && G->nf == 2 && !strcmp(G->fn[0], "Key") && !strcmp(G->fn[1], "Items");
+}
+
+static bool linqGroup(SCx *cx, XV *r, XV *f, XV *v) {
+    if (r->pipe && !settle(cx, r, "items")) return false;
+    if (isMap(r->t) || !isList(r->t)) return false;
+    char et[64];
+    elemOf(r->t, et, sizeof(et));
+    if (!findTy(cx, et) || strlen(et) > 40) return false;
+    char ev[48], lb[48];
+    lowFirst(et, lb, sizeof(lb));
+    freshName(cx, lb, ev, sizeof(ev));
+    XV k;
+    if (!xCloBody(cx, f, et, ev, NULL, NULL, &k) || k.opt || k.pipe || k.clo || strcmp(k.t, "Text")) return false;
+    char base[40] = "key";
+    size_t el = strlen(ev);
+    bool plain = !strncmp(k.s, ev, el) && k.s[el] == '.' && wordOnly(k.s + el + 1);
+    if (plain) snprintf(base, sizeof(base), "%s", k.s + el + 1);
+    char gt[64];
+    snprintf(gt, sizeof(gt), "%sGroup", et);
+    STy *G = findTy(cx, gt);
+    if (G && !isGroupTy(G)) return false;
+    if (!G) {
+        if (cx->nty >= 24) return false;
+        G = &cx->ty[cx->nty++];
+        memset(G, 0, sizeof(*G));
+        snprintf(G->name, sizeof(G->name), "%s", gt);
+        G->nf = 2;
+        snprintf(G->fn[0], sizeof(G->fn[0]), "Key");
+        snprintf(G->ft[0], sizeof(G->ft[0]), "Text");
+        snprintf(G->fn[1], sizeof(G->fn[1]), "Items");
+        snprintf(G->ft[1], sizeof(G->ft[1]), "%s[]", et);
+        if (!preAdd(cx, "type %s { Key: Text; Items: %s[]; }", gt, et)) return false;
+    }
+    char cap[40], low[40], nb[48], mapNm[48], lst[48], key[48];
+    capFirst(base, cap, sizeof(cap));
+    snprintf(nb, sizeof(nb), "by%s", cap);
+    freshName(cx, nb, mapNm, sizeof(mapNm));
+    lowFirst(base, low, sizeof(low));
+    snprintf(nb, sizeof(nb), "%sGroups", low);
+    freshName(cx, nb, lst, sizeof(lst));
+    freshName(cx, "key", key, sizeof(key));
+    char kx[400];
+    if (plain) snprintf(kx, sizeof(kx), "%s", k.s);
+    else snprintf(kx, sizeof(kx), "%s", key);
+    char src[300];
+    snprintf(src, sizeof(src), "%s", r->s);
+    char bind[500] = "";
+    if (!plain) snprintf(bind, sizeof(bind), "let %s: Text = %s; ", key, k.s);
+    if (!preAdd(cx, "let %s: Map[Text, %s[]] = {}; loop %s in %s { %sif !has(%s, %s) { %s[%s] = []; } %s[%s] = %s[%s] + [%s]; }",
+                mapNm, et, ev, src, bind, mapNm, kx, mapNm, kx, mapNm, kx, mapNm, kx, ev))
+        return false;
+    if (!preAdd(cx, "let %s: %s[] = []; loop %s in keys(%s) { %s = %s + [new %s { Key: %s, Items: %s[%s] }]; }", lst, gt, key,
+                mapNm, lst, lst, gt, key, mapNm, key))
+        return false;
+    char mt[96], lt[64];
+    snprintf(mt, sizeof(mt), "Map[Text, %s[]]", et);
+    snprintf(lt, sizeof(lt), "%s[]", gt);
+    addVs(cx, mapNm, mt, scopeEnd(cx, cx->line));
+    addVs(cx, lst, lt, scopeEnd(cx, cx->line));
+    cx->forms |= F_MAP | F_LINQ | F_CLOSURE | F_GROUP;
+    return xset(v, lt, P_ATOM, "%s", lst);
+}
+
 static bool isAgg(const char *m) {
     static const char *const k[] = { "Sum", "Average", "Max", "Min", "Count", "Any", "All", "First", "FirstOrDefault",
                                      "Last", NULL };
@@ -1652,6 +1731,15 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         *v = *r;
         return true;
     }
+    if (!r->pipe && strcmp(m, "Key") && isGroupTy(findTy(cx, r->t))) {
+        /* a group's `Count()`, `Average(...)`, `OrderBy(...)` are its items' */
+        char s2[1300], t2[64];
+        paren(r, P_ATOM);
+        snprintf(s2, sizeof(s2), "%s.Items", r->s);
+        snprintf(t2, sizeof(t2), "%s", findTy(cx, r->t)->ft[1]);
+        xset(r, t2, P_ATOM, "%s", s2);
+    }
+    if (call && na == 1 && a[0].v.clo && !strcmp(m, "GroupBy")) return linqGroup(cx, r, &a[0].v, v);
     if (call && na == 1 && a[0].v.clo && (!strncmp(m, "OrderBy", 7) || !strncmp(m, "ThenBy", 6)))
         return linqSort(cx, r, m, &a[0].v, v);
     if (isAgg(m) && (call || !strcmp(m, "Count")) && (isList(r->t) || r->pipe) && na <= 1 && (!na || a[0].v.clo)) {
@@ -2422,6 +2510,7 @@ static bool xE(SCx *cx, XV *v) { return xTern(cx, v); }
 /* ---- statements ---- */
 
 static bool xStmt(SCx *cx, int from, int to, SBuf *o);
+static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *want, char *ty, size_t tn, SBuf *o);
 
 /* the end of the C# statement at k (past its `;`, its block, or its `if`'s `else`), or -1 */
 static int csStmtEnd(int k, int to) {
@@ -2734,6 +2823,21 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
     snprintf(cx->declTy, sizeof(cx->declTy), "%s", ty);
     XV x;
     bool have = false;
+    if (eq > 0 && !optional && findTop(eq + 1, to, "switch") > eq + 1) {
+        /* `var g = avg switch { ... };`: a zero value, then the chain sets it */
+        char put[80], chain[1300], st[64];
+        snprintf(put, sizeof(put), "%s = %%s;", nm);
+        SBuf c;
+        binit(&c, chain, sizeof(chain));
+        if (!xSwitchExpr(cx, eq + 1, to, put, ty[0] ? ty : NULL, st, sizeof(st), &c) || !c.ok) return false;
+        if (!ty[0]) snprintf(ty, sizeof(ty), "%s", st);
+        char zero[64];
+        zeroOf(ty, zero, sizeof(zero));
+        bputf(o, "let %s: %s = %s; %s", nm, ty, zero, chain);
+        addVs(cx, nm, ty, scopeEnd(cx, cx->line));
+        cx->forms |= F_DECL;
+        return o->ok;
+    }
     if (eq > 0 && tIs(eq + 1, "{") && closeOf(eq + 1) == to - 1 && isList(ty)) {
         /* `string[] xs = { "a", "b" };` */
         if (!initList(cx, eq + 1, ty, &x)) return false;
@@ -3055,14 +3159,91 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
 }
 
 /* `return e;` in the function the line is in */
+/* one pattern of a switch expression, k..e, on the subject s: `>= 90`, `"a"`, `> 0 and < 10` */
+static bool armCond(SCx *cx, XV *s, int k, int e, char *cond, size_t cn) {
+    SBuf c;
+    binit(&c, cond, cn);
+    while (k < e) {
+        int pe = e, j = -1;
+        for (int q = k; q < e; q++)
+            if ((tIs(q, "and") || tIs(q, "or")) && (j < 0 || q < j)) {
+                j = q;
+                break;
+            }
+        if (j >= 0) pe = j;
+        const char *op = "==";
+        int vs = k;
+        if (tIs(k, ">=") || tIs(k, "<=") || tIs(k, ">") || tIs(k, "<")) {
+            op = tIs(k, ">=") ? ">=" : tIs(k, "<=") ? "<=" : tIs(k, ">") ? ">" : "<";
+            vs = k + 1;
+        } else if (tIs(k, "not")) return false;
+        XV x;
+        if (vs >= pe || !xSub(cx, vs, pe, &x) || x.opt || x.pipe || x.clo) return false;
+        if (!strcmp(s->t, "Real")) asReal(&x);
+        if (strcmp(x.t, s->t)) return false;
+        paren(&x, P_CMP + 1);
+        bputf(&c, "%s %s %s", s->s, op, x.s);
+        if (j < 0) break;
+        bput(&c, tIs(j, "and") ? " && " : " || ");
+        k = j + 1;
+    }
+    return c.ok && cond[0];
+}
+
+/* `x switch { >= 90 => "A", ..., _ => "F" }` from..to as an `if` chain, each arm's value put with `put`
+ * (`ret %s;` or `g = %s;`); ty gets the arms' type (a model tester's C# series, round 1370) */
+static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *want, char *ty, size_t tn, SBuf *o) {
+    int sw = findTop(from, to, "switch");
+    if (sw <= from || !tIs(sw + 1, "{") || closeOf(sw + 1) != to - 1) return false;
+    XV s;
+    if (!xSub(cx, from, sw, &s) || s.opt || s.pipe || s.clo || !s.t[0]) return false;
+    paren(&s, P_CMP + 1);
+    int k = sw + 2, end = to - 1, n = 0;
+    bool dflt = false;
+    ty[0] = '\0';
+    while (k < end) {
+        int ae = findTop(k, end, ",");
+        if (ae < 0) ae = end;
+        int arr = findTop(k, ae, "=>");
+        if (arr <= k || dflt) return false;
+        XV val;
+        if (!xSub(cx, arr + 1, ae, &val) || val.opt || val.pipe || val.clo) return false;
+        if (want && !strcmp(want, "Real")) asReal(&val);
+        if (!ty[0]) snprintf(ty, tn, "%s", val.t);
+        else if (strcmp(ty, val.t)) return false;
+        char body[1400];
+        snprintf(body, sizeof(body), put, val.s);
+        if (arr == k + 1 && tIs(k, "_")) {
+            dflt = true;
+            if (n) bputf(o, " else { %s }", body);
+            else bput(o, body);
+        } else {
+            char cond[600];
+            if (!armCond(cx, &s, k, arr, cond, sizeof(cond))) return false;
+            bputf(o, "%sif %s { %s }", n ? " else " : "", cond, body);
+        }
+        n++;
+        k = ae + 1;
+    }
+    if (!dflt || !ty[0]) return false;
+    if (want && want[0] && strcmp(want, ty)) return false;
+    cx->forms |= F_SWITCH;
+    return o->ok;
+}
+
 static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     if (from + 1 == to) {
         bput(o, "ret;");
         return o->ok;
     }
+    SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
+    if (F && !F->opt && findTop(from + 1, to, "switch") > from + 1) {
+        char ty[64];
+        cx->forms |= F_FUN;
+        return xSwitchExpr(cx, from + 1, to, "ret %s;", F->ret, ty, sizeof(ty), o);
+    }
     XV x;
     if (!xSub(cx, from + 1, to, &x)) return false;
-    SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
     if (F && F->opt) {
         /* a function that gives `T?` gives a pair */
         char zero[64];
@@ -3977,7 +4158,10 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
         SBuf b;
         binit(&b, body, sizeof(body));
         bool ok;
-        if (F->ret[0]) {
+        char swTy[64];
+        if (F->ret[0] && !F->opt && findTop(cp + 2, e, "switch") > cp + 2)
+            ok = xSwitchExpr(cx, cp + 2, e, "ret %s;", F->ret, swTy, sizeof(swTy), &b);
+        else if (F->ret[0]) {
             XV x;
             ok = xSub(cx, cp + 2, e, &x) && !x.opt && !x.clo;
             if (ok && x.pipe) ok = settle(cx, &x, "items");
@@ -4303,7 +4487,8 @@ static SCx *planFor(const char *src) {
         }
         if (endsWith(L, '{') && lexRange(L->a, L->b)) {
             int nt, cp;
-            if (methodHead(skipMods(0), &nt, &cp)) {
+            /* `static string Grade(double avg) => avg switch {` is one statement to its `};` */
+            if (methodHead(skipMods(0), &nt, &cp) && !tIs(cp + 1, "=>")) {
                 L->opener = true;
                 continue;
             }
@@ -4444,9 +4629,12 @@ static const struct {
     { F_FUN, "`static int F(string s) {` is `fn F(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
              "`ret`" },
     { F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; break; }` is an `if` chain: `if s == \"a\" { ... } "
-                "else { ... }`" },
+                "else { ... }`, and so is `s switch { >= 90 => \"A\", _ => \"F\" }`" },
     { F_LINQ, "a lambda is the loop it stands for: `var ys = xs.Select(x => f(x)).ToList();` is `let ys: T[] = []; loop "
               "x in xs { ys = ys + [f(x)]; }`, and `.Where(x => c)` keeps an item in an `if c { ... }`" },
+    { F_GROUP, "`xs.GroupBy(x => x.K)` is a map of lists filled by a loop, `let byK: Map[Text, X[]] = {}; loop x in xs { "
+               "if !has(byK, x.K) { byK[x.K] = []; } byK[x.K] = byK[x.K] + [x]; }`, and a group's `g.Key` and items are "
+               "each key `k` of `byK` and `byK[k]`" },
     { F_SORT, "`xs.OrderByDescending(x => x.A).ThenBy(x => x.B)` is `sorted_by_desc(sorted_by(xs, \"B\"), \"A\")`, "
               "the last key innermost" },
     { F_MAP, "`Dictionary<string, T>` is `Map[Text, T]`, `new Dictionary<string, T>()` is `{}`, `m.ContainsKey(k)` "
@@ -4645,6 +4833,7 @@ static const char *csHint(int line) {
             if (hasText(L->a, e, "TryParse") || hasText(L->a, e, "TryGetValue")) pending |= F_TRY;
             if (hasText(L->a, e, ".Select(") || hasText(L->a, e, ".Where(")) pending |= F_LINQ;
             if (hasText(L->a, e, "OrderBy") || hasText(L->a, e, ".Sort(")) pending |= F_SORT;
+            if (hasText(L->a, e, ".GroupBy(")) pending |= F_GROUP;
             if (hasWord(L->a, e, "switch")) pending |= F_SWITCH;
             if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= F_INC;
             if (hasText(L->a, e, "Dictionary")) pending |= F_MAP;

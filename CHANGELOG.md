@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-11
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1370, the C# series' second task.
+
+- The C# module tells a switch expression, `avg switch { >= 90 => "A", >= 80 => "B", _ => "F" }`, as an `if` chain of
+  its patterns (relational, constant, `and`, `or`), in an expression-bodied method (`static string Grade(double avg)
+  => ...;`, also over several lines), a `return` or a declaration.
+- `xs.GroupBy(x => x.K)` is a map of lists filled by a loop and a list of `type EntryGroup { Key: Text; Items: Entry[];
+  }` built from it: a group's `Key` is the key, and its `Count()`, `Average(...)`, `OrderBy(...)` and `First()` run on
+  its items; `Where` and `Select` over groups are loops over that list, and `OrderBy(g => g.Key)` sorts it by `"Key"`.
+- A sort after a `Select` keeps the list it builds apart from the declared variable (`let honors: Text[] =
+  sorted(honorsList);`, not `sorted(honors)`).
+
 ## 2026-12-10-10
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

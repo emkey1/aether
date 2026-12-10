@@ -1,0 +1,33 @@
+
+// scores: student,subject,score
+type Entry { Student: Text; Subject: Text; Score: Int; }
+
+    fn Grade(avg: Real) -> Text { if avg >= 90.0 { ret "A"; } else if avg >= 80.0 { ret "B"; } else if avg >= 70.0 { ret "C"; } else { ret "F"; } }
+
+        let lines: Text[] = ["Ann,math,87", "BO,math,95", "bo,art,88", "cy,sci,91", "ann,art,71", "ann,sci,94", "dee,hist,55", "cy,sci,89", "bad line", ",art,62", "dee,,50", "eve,pad,101", "eve,pad,x", "Bo, hist , 92"];
+
+        let entries: Entry[] = [];
+        let skipped: Int = 0;
+
+        loop line in lines {
+            let parts: Text[] = []; loop part in split(line, ",") { parts = parts + [trim(part)]; }
+            let earlier: Bool = length(parts) != 3 || parts[0] == "" || parts[1] == ""; let score: Int = 0; let scoreOk: Bool = false; if !earlier { let (scoreTry, scoreTryOk) = try_parse_int(parts[2]); score = scoreTry; scoreOk = scoreTryOk; } if earlier || !scoreOk || score < 0 || score > 100 { skipped += 1; continue; }
+            entries = entries + [new Entry { Student: lower(parts[0]), Subject: lower(parts[1]), Score: score }];
+        }
+
+        foreach (var g in entries.GroupBy(e => e.Student).OrderBy(g => g.Key)) {
+            var avg = g.Average(e => e.Score);
+            var best = g.OrderByDescending(e => e.Score).ThenBy(e => e.Subject).First();
+            Console.WriteLine($"{g.Key}: {g.Count()} scores, avg {avg:F1}, best {best.Subject}, {Grade(avg)}");
+        }
+
+        var subjects = entries.GroupBy(e => e.Subject).OrderBy(g => g.Key)
+                              .Select(g => $"{g.Key} {g.Average(e => e.Score):F1}");
+        Console.WriteLine("subjects: " + string.Join(", ", subjects));
+
+        var honors = entries.GroupBy(e => e.Student)
+                            .Where(g => Grade(g.Average(e => e.Score)) == "A")
+                            .Select(g => g.Key).OrderBy(n => n).ToList();
+        Console.WriteLine($"honors: {(honors.Any() ? string.Join(", ", honors) : "none")}");
+
+        Console.WriteLine($"skipped: {skipped}");

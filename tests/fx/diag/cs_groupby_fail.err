@@ -1,0 +1,5 @@
+[SYN-001]
+`type EntryGroup { Key: Text; Items: Entry[]; } let byStudent: Map[Text, Entry[]] = {}; loop entry in entries { if !has(byStudent, entry.Student) { byStudent[entry.Student] = []; } byStudent[entry.Student] = byStudent[entry.Student] + [entry]; }
+loop g in sorted_by(studentGroups, "Key") {`
+`let best: Entry = sorted_by_desc(sorted_by(g.Items, "Subject"), "Score")[0];`
+`fx { println(g.Key, ": ", length(g.Items), " scores, avg ", format_float(avg, 1), ", best ", best.Subject, ", ", Grade(avg)); }`
