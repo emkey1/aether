@@ -2284,11 +2284,14 @@ def test_instrument_check_lint_only_runs_without_a_binary():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_tracked_replay_reproduces_242_to_216_with_every_regression_waived():
+def test_tracked_replay_reproduces_242_to_217_with_every_regression_waived():
     # 2026-10-17-3 (D55): the 32 first attempts that call a removed Pascal-era
     # form (itoa, copy, val, assign, mstreamfromstring) are waived as one class;
     # it was 242 -> 245 with 8 waived pass->fail before. 2026-10-20-5 (ARR-001)
     # and 2026-10-20-8 (D72 snake_case) waive 3 more: 242 -> 216, 35 waived.
+    # 2026-12-08-11 (D122): an array parameter that a function writes and never
+    # returns is the caller's array, so the ARR-001 rejection of ornith's
+    # cs_nqueens is gone and it passes again: 242 -> 217, 34 waived.
     binary = real_aether_bin()
     with workdir() as tmp:
         out = tmp / "replay.json"
@@ -2296,10 +2299,10 @@ def test_tracked_replay_reproduces_242_to_216_with_every_regression_waived():
         assert proc.returncode == 0, proc.stdout + proc.stderr
         result = json.loads(out.read_text())
         first = result["tallies"]["first"]
-        assert (first["attempts"], first["old_pass"], first["new_pass"]) == (274, 242, 216), first
-        assert (first["fail_to_pass"], first["pass_to_fail"]) == (9, 35), first
+        assert (first["attempts"], first["old_pass"], first["new_pass"]) == (274, 242, 217), first
+        assert (first["fail_to_pass"], first["pass_to_fail"]) == (9, 34), first
         assert result["unwaived"] == []
-        assert sum(1 for r in result["waived"] if r["kind"] == "first" and r["transition"] == "pass->fail") == 35
+        assert sum(1 for r in result["waived"] if r["kind"] == "first" and r["transition"] == "pass->fail") == 34
 
 
 def _seed_log_calls(log: pathlib.Path) -> list[tuple[str, str]]:
