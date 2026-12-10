@@ -1,0 +1,10 @@
+struct Grade { let student: String; let score: Int }
+
+let grades = [Grade(student: "ann", score: 90), Grade(student: "bo", score: 70), Grade(student: "ann", score: 80), Grade(student: "cy", score: 85)]
+let means = Dictionary(grouping: grades, by: { $0.student })
+    .mapValues { g in Double(g.map { $0.score }.reduce(0, +)) / Double(g.count) }
+    .filter { $0.value >= 80.0 }
+    .sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key })
+for (name, mean) in means {
+    print("\(name) \(String(format: "%.1f", mean))")
+}

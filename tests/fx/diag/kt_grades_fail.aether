@@ -1,0 +1,44 @@
+// grades: student;course;score
+data class Grade(val student: String, val course: String, val score: Int)
+
+val lines = listOf(
+    "Ann;math;88", "bo;math;92", "ann;art;75", "Cy;math;92", "bad line",
+    "dee;art;101", "eve;math;x", ";art;70", "Bo;art;85", "cy;art;60",
+    "Dee;math;79", "ann;bio;95", "bo;bio;-1", " Eve ;bio;81",
+    "cy;bio;81", "fay;math;100;extra", "Fay;bio;81"
+)
+
+fun parse(line: String): Grade? {
+    val parts = line.split(";")
+    if (parts.size != 3) return null
+    val student = parts[0].trim().lowercase()
+    val score = parts[2].trim().toIntOrNull() ?: return null
+    if (student.isEmpty() || score !in 0..100) return null
+    return Grade(student, parts[1].trim(), score)
+}
+
+fun main() {
+    val grades = mutableListOf<Grade>()
+    var skipped = 0
+    for (line in lines) {
+        val g = parse(line)
+        if (g == null) { skipped++; continue }
+        grades.add(g)
+    }
+
+    val byCourse = grades.groupBy { it.course }
+    for ((course, list) in byCourse.toSortedMap()) {
+        val avg = list.map { it.score }.average()
+        val best = list.maxByOrNull { it.score }!!
+        println("$course: ${list.size} scores, avg ${"%.1f".format(avg)}, best ${best.student} (${best.score})")
+    }
+
+    val honors = grades.groupBy { it.student }
+        .mapValues { (_, l) -> l.map { it.score }.average() }
+        .filter { it.value >= 80.0 }
+        .toList()
+        .sortedWith(compareBy({ -it.second }, { it.first }))
+    for ((s, a) in honors) println("honors: $s ${"%.1f".format(a)}")
+
+    println("skipped: $skipped")
+}

@@ -36,6 +36,9 @@
 #include <string.h>
 #include <strings.h>
 
+/* the program is Kotlin, read in Swift's words (the Kotlin section below) */
+static PSCAL_THREAD_LOCAL bool g_kt;
+
 /* ---- text ---- */
 
 typedef struct {
@@ -297,7 +300,8 @@ static int findTop(int i, int e, const char *w) {
 static int stmtEnd(int i, int e) {
     int d = 0;
     for (int k = i; k < e; k++) {
-        if (k > i && d == 0 && g_t[k].nl) return k;
+        /* a chain goes on at a line that begins with `.` (Kotlin's, round 1394, and Swift's) */
+        if (k > i && d == 0 && g_t[k].nl && !tIs(k, ".")) return k;
         if (d == 0 && tIs(k, ";")) return k;
         if (isOpen(k)) d++;
         else if (isClose(k)) d--;
@@ -412,7 +416,7 @@ typedef struct {
 } SCx;
 
 static PSCAL_THREAD_LOCAL SCx g_scx;
-static PSCAL_THREAD_LOCAL char g_swHint[6000];
+static PSCAL_THREAD_LOCAL char g_swHint[9000];
 static PSCAL_THREAD_LOCAL const char *g_swLastSrc;
 static PSCAL_THREAD_LOCAL size_t g_swLastLen;
 static PSCAL_THREAD_LOCAL int g_swLastLine;
@@ -1339,9 +1343,14 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             lowFirst(et, b, sizeof(b));
             freshName(cx, b, ev, sizeof(ev));
         } else freshName(cx, "x", ev, sizeof(ev));
-        freshName(cx, cx->declName[0] ? cx->declName : "groups", gn, sizeof(gn));
         XV k;
         if (!xCloBody(cx, &a[1].v, et, ev, NULL, NULL, &k) || strcmp(k.t, "Text") || k.pipe || k.opt) return false;
+        /* a step of a chain, `Dictionary(grouping: ...).mapValues { ... }`, is not the declared value: `byStudent` */
+        const char *kd = strrchr(k.s, '.');
+        char byk[48] = "groups";
+        if (kd && wordOnly(kd + 1) && strlen(kd + 1) < 40) snprintf(byk, sizeof(byk), "by%c%s", toupper((unsigned char)kd[1]), kd + 2);
+        bool chained = g_p < g_lim && tIs(g_p, ".");
+        freshName(cx, cx->declName[0] && !chained ? cx->declName : byk, gn, sizeof(gn));
         if (!preAdd(cx, "let %s: Map[Text, %s[]] = {}; loop %s in %s { %s[%s] = get(%s, %s, []) + [%s]; }", gn, et, ev, s.s,
                     gn, k.s, gn, k.s, ev))
             return false;
@@ -1517,6 +1526,36 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             if (!toPipe(cx, v, "entry")) return false;
             return pipeStep(cx, v, m, &a[0].v);
         }
+        if (!strcmp(m, "mapValues") && call && na == 1 && a[0].v.clo && wordOnly(r->s)) {
+            /* `m.mapValues { l in f(l) }`: a map of the same keys, filled by a loop (a model tester's Kotlin series,
+               round 1394, read through Swift's words) */
+            char gn[48], kn[48], vn[48];
+            bool chained = g_p < g_lim && tIs(g_p, ".");
+            freshName(cx, cx->declName[0] && !chained ? cx->declName : "values", gn, sizeof(gn));
+            freshName(cx, "key", kn, sizeof(kn));
+            const char *pn = a[0].v.ncp >= 1 && strcmp(a[0].v.cp[0], "_") ? a[0].v.cp[0] : "value";
+            freshName(cx, pn, vn, sizeof(vn));
+            char sp[1500], dn[48];
+            snprintf(sp, sizeof(sp), "%s", cx->pre);
+            snprintf(dn, sizeof(dn), "%s", cx->declName);
+            cx->pre[0] = '\0';
+            cx->declName[0] = '\0';
+            XV b;
+            bool ok = xCloBody(cx, &a[0].v, vt, vn, NULL, NULL, &b);
+            snprintf(cx->declName, sizeof(cx->declName), "%s", dn);
+            char inner[1500];
+            snprintf(inner, sizeof(inner), "%s", cx->pre);
+            snprintf(cx->pre, sizeof(cx->pre), "%s", sp);
+            if (!ok || b.pipe || b.clo || b.opt || b.tup || b.rng || !b.t[0]) return false;
+            if (!preAdd(cx, "let %s: Map[Text, %s] = {}; loop %s in keys(%s) { let %s: %s = %s[%s]; %s%s[%s] = %s; }", gn,
+                        b.t, kn, r->s, vn, vt, r->s, kn, inner, gn, kn, b.s))
+                return false;
+            char mt[64];
+            snprintf(mt, sizeof(mt), "Map[Text, %s]", b.t);
+            addVs(cx, gn, mt, scopeEnd(cx, cx->line));
+            cx->forms |= F_MAP | F_CLOSURE;
+            return xset(v, mt, P_ATOM, "%s", gn);
+        }
         if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s);
         if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", P_CMP, "length(keys(%s)) == 0", r->s);
         return false;
@@ -1636,6 +1675,10 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "+"))
             return xset(v, et, P_ATOM, "sum(%s)", r->s);
+        if (g_kt && !strcmp(m, "average") && call && !na && isNum(et))
+            /* Kotlin's `xs.average()` (round 1394) */
+            return xset(v, "Real", P_MUL, !strcmp(et, "Real") ? "sum(%s) / real(length(%s))" : "real(sum(%s)) / real(length(%s))",
+                        r->s, r->s);
         if (na == 1 && a[0].v.clo && (!strcmp(m, "map") || !strcmp(m, "filter") || !strcmp(m, "compactMap"))) {
             *v = *r;
             if (!toPipe(cx, v, NULL)) return false;
@@ -1969,8 +2012,8 @@ static bool xAtom(SCx *cx, XV *v) {
 static bool xPost(SCx *cx, XV *v) {
     if (!xAtom(cx, v)) return false;
     for (;;) {
-        if (at("!") && !(g_p + 1 < g_lim && tIs(g_p + 1, "="))) {
-            /* `x!`, not `x != y` (the lexer gives `!=` whole) */
+        if (at("!") && !(g_p + 1 < g_lim && tIs(g_p + 1, "=")) && !(g_kt && g_p + 1 < g_lim && tIs(g_p + 1, "in"))) {
+            /* `x!`, not `x != y` (the lexer gives `!=` whole), nor Kotlin's `x !in xs` */
             g_p++;
             unwrap(v);
             continue;
@@ -2172,6 +2215,27 @@ static bool xCoal(SCx *cx, XV *v) {
 
 static bool xCmp(SCx *cx, XV *v) {
     if (!xCoal(cx, v)) return false;
+    if (g_kt && (at("in") || (at("!") && g_p + 1 < g_lim && tIs(g_p + 1, "in")))) {
+        /* Kotlin's `x in 0..100`, `k in m`, `x !in xs` (round 1394) */
+        bool neg = at("!");
+        g_p += neg ? 2 : 1;
+        XV r;
+        if (!xCoal(cx, &r) || v->opt || v->pipe || r.opt) return false;
+        char tmp[1300];
+        if (r.rng) {
+            XV x = *v;
+            paren(&x, P_ADD);
+            if (r.hiIn[0]) snprintf(tmp, sizeof(tmp), "%s >= %s && %s <= %s", x.s, r.lo, x.s, r.hiIn);
+            else snprintf(tmp, sizeof(tmp), "%s >= %s && %s < %s", x.s, r.lo, x.s, r.hi);
+            cx->forms |= F_RANGE;
+            return neg ? xset(v, "Bool", P_UN, "!(%s)", tmp) : xset(v, "Bool", P_AND, "%s", tmp);
+        }
+        if (r.pipe && !settle(cx, &r, "items")) return false;
+        if (isMap(r.t)) snprintf(tmp, sizeof(tmp), "has(%s, %s)", r.s, v->s);
+        else if (isList(r.t) || !strcmp(r.t, "Text")) snprintf(tmp, sizeof(tmp), "contains(%s, %s)", r.s, v->s);
+        else return false;
+        return xset(v, "Bool", neg ? P_UN : P_ATOM, neg ? "!%s" : "%s", tmp);
+    }
     static const char *const ops[] = { "==", "!=", "<=", ">=", "<", ">", NULL };
     for (int i = 0; ops[i]; i++) {
         if (!at(ops[i])) continue;
@@ -3933,6 +3997,33 @@ static SCx *planFor(const char *src) {
         L->spanEnd = m;
         for (int k = l + 1; k <= m; k++) cx->L[k].inSpan = l;
     }
+    /* a chain over several lines: a line that begins with `.` goes on with the one before (Kotlin's in round 1394;
+     * Swift's the same) */
+    for (int l = 1; l <= n; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind != L_CODE || L->inSpan || L->opener) continue;
+        int m = L->spanEnd;
+        while (m < n) {
+            /* a line the rewrite left empty, `.toList()`, does not end the chain */
+            int nx = m + 1;
+            while (nx < n && cx->L[nx].kind == L_BLANK) nx++;
+            SLine *N = &cx->L[nx];
+            if (N->kind != L_CODE || N->a >= N->b || N->a[0] != '.' || (N->a + 1 < N->b && N->a[1] == '.')) break;
+            int e = nx, d = netBrackets(N->a, N->b, NULL);
+            while (d > 0 && e < n) {
+                e++;
+                d += netBrackets(cx->L[e].a, cx->L[e].b, NULL);
+            }
+            if (d != 0) break;
+            m = e;
+        }
+        if (m == L->spanEnd) continue;
+        L->spanEnd = m;
+        for (int k = l + 1; k <= m; k++) {
+            cx->L[k].inSpan = l;
+            cx->L[k].spanEnd = k;
+        }
+    }
     /* the types and functions first */
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
@@ -4043,6 +4134,1268 @@ bool aetherLooksLikeSwift(const char *src) {
     return strong >= 2 || (strong >= 1 && weak >= 1);
 }
 
+/* ---- Kotlin, in Swift's words ----
+ *
+ * A hurried model with Kotlin habits (a model tester's Kotlin series, round 1394, 2026-12-10) writes `data class
+ * Grade(val student: String, ...)`, `val lines = listOf(...)` over several lines, `fun parse(line: String): Grade? {`,
+ * `parts[2].trim().toIntOrNull() ?: return null`, `score !in 0..100`, `for (line in lines)`, `if (g == null) {
+ * skipped++; continue }` and then `grades.add(g)`, `grades.groupBy { it.course }`, `byCourse.toSortedMap()`,
+ * `list.map { it.score }.average()`, `list.maxByOrNull { it.score }!!`, `"%.1f".format(avg)` in a `"$x ${e}"`
+ * template, and a chain over several lines ending `.sortedWith(compareBy({ -it.second }, { it.first }))`. The build
+ * said only that `data` is not Aether. Kotlin is read as Swift is, after a rewrite into Swift's words that keeps
+ * each line where it was (as cs_hints.c reads TypeScript in Rust's), and the hint tells the lines in Aether. */
+
+typedef struct {
+    int k; /* 'i' a word, 'n' a number, 's' a string, 'c' a character, 'o' an operator, 0 the end */
+    const char *a, *b;
+    int line, match;
+    const char *pre, *rep, *post;
+    bool gone;
+} KTok;
+
+static PSCAL_THREAD_LOCAL KTok *g_kk;
+static PSCAL_THREAD_LOCAL int g_kn;
+static PSCAL_THREAD_LOCAL const char *g_kSrc, *g_kEnd;
+static PSCAL_THREAD_LOCAL char *g_kPool;
+static PSCAL_THREAD_LOCAL size_t g_kPoolU, g_kPoolN;
+static PSCAL_THREAD_LOCAL bool g_kBad;
+static PSCAL_THREAD_LOCAL char g_kCls[16][48];
+static PSCAL_THREAD_LOCAL char g_kClsF[16][12][48];
+static PSCAL_THREAD_LOCAL int g_kClsN[16], g_kNcls;
+
+static const char *ktDup(const char *s) {
+    size_t l = strlen(s);
+    if (!g_kPool || g_kPoolU + l + 1 > g_kPoolN) {
+        g_kBad = true;
+        return "";
+    }
+    char *d = g_kPool + g_kPoolU;
+    memcpy(d, s, l + 1);
+    g_kPoolU += l + 1;
+    return d;
+}
+
+static const char *ktFmt(const char *fmt, ...) {
+    char tmp[3000];
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    if (r < 0 || (size_t)r >= sizeof(tmp)) {
+        g_kBad = true;
+        return "";
+    }
+    return ktDup(tmp);
+}
+
+static bool ktIs(int i, const char *w) {
+    if (i < 0 || i >= g_kn) return false;
+    size_t l = strlen(w);
+    return (size_t)(g_kk[i].b - g_kk[i].a) == l && !strncmp(g_kk[i].a, w, l);
+}
+
+static bool ktCtl(int i) {
+    static const char *const kw[] = { "if",   "else",  "for",  "while", "when",  "return", "val",   "var",  "fun",
+                                      "in",   "is",    "as",   "do",    "class", "data",   "break", "continue",
+                                      "throw", "object", "import", "package", "try", "catch", "until", NULL };
+    for (int k = 0; kw[k]; k++)
+        if (ktIs(i, kw[k])) return true;
+    return false;
+}
+
+static bool ktId(int i) { return i >= 0 && i < g_kn && g_kk[i].k == 'i'; }
+static bool ktName(int i) { return ktId(i) && !ktCtl(i); }
+static void ktText(int i, char *o, size_t n) {
+    snprintf(o, n, "%.*s", i >= 0 && i < g_kn ? (int)(g_kk[i].b - g_kk[i].a) : 0, i >= 0 && i < g_kn ? g_kk[i].a : "");
+}
+
+static bool ktLex(const char *a, const char *b) {
+    int cap = 512, n = 0, line = 1;
+    KTok *t = (KTok *)malloc(sizeof(KTok) * (size_t)(cap + 1));
+    if (!t) return false;
+    const char *p = a;
+    while (p < b) {
+        char c = *p;
+        if (c == '\n') {
+            line++;
+            p++;
+            continue;
+        }
+        if (c == ' ' || c == '\t' || c == '\r') {
+            p++;
+            continue;
+        }
+        if (c == '/' && p + 1 < b && p[1] == '/') {
+            while (p < b && *p != '\n') p++;
+            continue;
+        }
+        if (c == '/' && p + 1 < b && p[1] == '*') {
+            p += 2;
+            while (p + 1 < b && !(p[0] == '*' && p[1] == '/')) {
+                if (*p == '\n') line++;
+                p++;
+            }
+            p = p + 2 <= b ? p + 2 : b;
+            continue;
+        }
+        if (n >= cap) {
+            cap *= 2;
+            KTok *nt = (KTok *)realloc(t, sizeof(KTok) * (size_t)(cap + 1));
+            if (!nt) {
+                free(t);
+                return false;
+            }
+            t = nt;
+        }
+        KTok *k = &t[n++];
+        memset(k, 0, sizeof(*k));
+        k->a = p;
+        k->line = line;
+        k->match = -1;
+        if (isalpha((unsigned char)c) || c == '_') {
+            while (p < b && wordCh(*p)) p++;
+            k->k = 'i';
+        } else if (isdigit((unsigned char)c)) {
+            while (p < b && (isalnum((unsigned char)*p) || *p == '_' || (*p == '.' && p + 1 < b && isdigit((unsigned char)p[1]))))
+                p++;
+            k->k = 'n';
+        } else if (c == '"') {
+            if (p + 2 < b && p[1] == '"' && p[2] == '"') {
+                free(t);
+                return false;
+            }
+            p++;
+            int d = 0;
+            while (p < b) {
+                if (*p == '\n') {
+                    free(t);
+                    return false;
+                }
+                if (*p == '\\' && p + 1 < b) {
+                    p += 2;
+                    continue;
+                }
+                if (*p == '$' && p + 1 < b && p[1] == '{') {
+                    d++;
+                    p += 2;
+                    continue;
+                }
+                if (d > 0 && *p == '{') d++;
+                else if (d > 0 && *p == '}') d--;
+                else if (d > 0 && *p == '"') {
+                    p++;
+                    while (p < b && *p != '"' && *p != '\n') p += *p == '\\' ? 2 : 1;
+                } else if (*p == '"') break;
+                p++;
+            }
+            if (p >= b) {
+                free(t);
+                return false;
+            }
+            p++;
+            k->k = 's';
+        } else if (c == '\'') {
+            p++;
+            while (p < b && *p != '\'' && *p != '\n') p += *p == '\\' ? 2 : 1;
+            if (p >= b || *p != '\'') {
+                free(t);
+                return false;
+            }
+            p++;
+            k->k = 'c';
+        } else {
+            static const char *const ops[] = { "!in", "!is", "===", "!==", "..<", "?:", "?.", "!!", "==", "!=", "<=",
+                                               ">=",  "&&",  "||",  "->",  "::",  "..", "++", "--", "+=", "-=", "*=",
+                                               "/=",  "%=",  NULL };
+            int len = 1;
+            for (int i = 0; ops[i]; i++) {
+                size_t ol = strlen(ops[i]);
+                if ((size_t)(b - p) < ol || strncmp(p, ops[i], ol)) continue;
+                if ((!strcmp(ops[i], "!in") || !strcmp(ops[i], "!is")) && p + ol < b && wordCh(p[ol])) continue;
+                len = (int)ol;
+                break;
+            }
+            p += len;
+            k->k = 'o';
+        }
+        k->b = p;
+    }
+    memset(&t[n], 0, sizeof(t[n]));
+    t[n].a = t[n].b = b;
+    t[n].line = line + 1;
+    t[n].match = -1;
+    int st[512], sp = 0;
+    for (int i = 0; i < n; i++) {
+        if (t[i].k != 'o' || t[i].b - t[i].a != 1) continue;
+        char ch = *t[i].a;
+        if (ch == '(' || ch == '[' || ch == '{') {
+            if (sp < 512) st[sp++] = i;
+        } else if ((ch == ')' || ch == ']' || ch == '}') && sp > 0) {
+            int o = st[--sp];
+            t[o].match = i;
+            t[i].match = o;
+        }
+    }
+    free(g_kk);
+    g_kk = t;
+    g_kn = n;
+    g_kSrc = a;
+    g_kEnd = b;
+    return true;
+}
+
+/* tokens from..to-1 as they now read; `sub` (a word) reads as `by` where it is given */
+static void ktEmitSub(int from, int to, const char *sub, const char *by, SBuf *o) {
+    for (int i = from; i < to && i < g_kn; i++) {
+        KTok *k = &g_kk[i];
+        if (i > from) {
+            const char *gs = g_kk[i - 1].b;
+            if (k->gone) {
+                for (const char *g = gs; g < k->a; g++)
+                    if (*g == '\n') bputn(o, "\n", 1);
+            } else bputn(o, gs, (size_t)(k->a - gs));
+        }
+        if (k->gone) continue;
+        if (k->pre) bput(o, k->pre);
+        if (sub && k->k == 'i' && ktIs(i, sub)) bput(o, by);
+        else if (k->rep) bput(o, k->rep);
+        else bputn(o, k->a, (size_t)(k->b - k->a));
+        if (k->post) bput(o, k->post);
+    }
+}
+
+static const char *ktRange(int from, int to, const char *sub, const char *by) {
+    char tmp[2500];
+    SBuf o;
+    binit(&o, tmp, sizeof(tmp));
+    ktEmitSub(from, to, sub, by, &o);
+    if (!o.ok) {
+        g_kBad = true;
+        return "";
+    }
+    return ktDup(tmp);
+}
+
+static void ktPre(int i, const char *s) {
+    if (i < 0 || i >= g_kn) return;
+    g_kk[i].pre = g_kk[i].pre ? ktFmt("%s%s", s, g_kk[i].pre) : ktDup(s);
+}
+static void ktPost(int i, const char *s) {
+    if (i < 0 || i >= g_kn) return;
+    g_kk[i].post = g_kk[i].post ? ktFmt("%s%s", g_kk[i].post, s) : ktDup(s);
+}
+static void ktRep(int i, const char *s) {
+    if (i >= 0 && i < g_kn) g_kk[i].rep = ktDup(s);
+}
+static void ktGone(int from, int to) {
+    for (int i = from; i < to && i < g_kn; i++) g_kk[i].gone = true;
+}
+
+/* tokens from..to-1 as one text, on one line */
+static bool ktSet(int from, int to, const char *s) {
+    if (from < 0 || to > g_kn || from >= to || g_kk[from].line != g_kk[to - 1].line) return false;
+    ktRep(from, s);
+    g_kk[from].pre = g_kk[from].post = NULL;
+    ktGone(from + 1, to);
+    return true;
+}
+
+/* the first token of the value that ends at token last: `parts[2].trim()` */
+static int ktChainStart(int last) {
+    int j = last;
+    for (int guard = 0; guard < 200 && j >= 0; guard++) {
+        if (ktIs(j, "!!")) {
+            j--;
+            continue;
+        }
+        if (ktIs(j, ")") || ktIs(j, "]") || ktIs(j, "}")) {
+            int m = g_kk[j].match;
+            if (m < 0) return -1;
+            if (m > 0 && (ktName(m - 1) || ktIs(m - 1, ")") || ktIs(m - 1, "]") || ktIs(m - 1, "!!") ||
+                          (ktIs(m - 1, ">") && *g_kk[m].a == '('))) {
+                j = m - 1;
+                if (ktIs(j, ">")) return -1;
+                continue;
+            }
+            j = m;
+        } else if (!(ktName(j) || g_kk[j].k == 's' || g_kk[j].k == 'n' || g_kk[j].k == 'c' || ktIs(j, "this")))
+            return -1;
+        if (j > 0 && (ktIs(j - 1, ".") || ktIs(j - 1, "?."))) {
+            j -= 2;
+            continue;
+        }
+        return j;
+    }
+    return -1;
+}
+
+/* the token after the statement that starts at i: to its line's end, a `;`, the `}` or `else` that ends it */
+static int ktStmtEnd(int i) {
+    int d = 0, j = i;
+    for (; j < g_kn; j++) {
+        if (j > i && d == 0 && g_kk[j].line != g_kk[j - 1].line) break;
+        if (d == 0 && (ktIs(j, ";") || ktIs(j, "else"))) break;
+        if (ktIs(j, "(") || ktIs(j, "[") || ktIs(j, "{")) d++;
+        else if (ktIs(j, ")") || ktIs(j, "]") || ktIs(j, "}")) {
+            if (d == 0) break;
+            d--;
+        }
+    }
+    return j;
+}
+
+/* the token after an operand that starts at i: `0..100` in `x !in 0..100 && ...` */
+static int ktOperandEnd(int i) {
+    int d = 0, j = i;
+    for (; j < g_kn; j++) {
+        if (j > i && d == 0 && g_kk[j].line != g_kk[j - 1].line) break;
+        if (d == 0 && (ktIs(j, "&&") || ktIs(j, "||") || ktIs(j, ",") || ktIs(j, "->") || ktIs(j, ";") ||
+                       ktIs(j, "?:") || ktIs(j, "==") || ktIs(j, "!=") || ktIs(j, "else") || ktIs(j, "{")))
+            break;
+        if (ktIs(j, "(") || ktIs(j, "[") || (ktIs(j, "{") && d > 0)) d++;
+        else if (ktIs(j, ")") || ktIs(j, "]") || ktIs(j, "}")) {
+            if (d == 0) break;
+            d--;
+        }
+    }
+    return j;
+}
+
+/* a Kotlin type from token i in Swift's words; the token after it, or -1 */
+static int ktType(int i, char *o, size_t n) {
+    if (!ktId(i)) return -1;
+    char nm[48];
+    ktText(i, nm, sizeof(nm));
+    int j = i + 1;
+    char ar[3][200];
+    int na = 0;
+    if (ktIs(j, "<")) {
+        j++;
+        for (;;) {
+            if (na >= 3) return -1;
+            j = ktType(j, ar[na], sizeof(ar[na]));
+            if (j < 0) return -1;
+            na++;
+            if (ktIs(j, ",")) {
+                j++;
+                continue;
+            }
+            if (ktIs(j, ">")) {
+                j++;
+                break;
+            }
+            return -1;
+        }
+    }
+    bool q = ktIs(j, "?");
+    if (q) j++;
+    static const char *const lists[] = { "List", "MutableList", "ArrayList", "Collection", "Iterable", "Array",
+                                         "Sequence", "MutableCollection", NULL };
+    static const char *const maps[] = { "Map", "MutableMap", "HashMap", "LinkedHashMap", "TreeMap", "SortedMap", NULL };
+    static const char *const sets[] = { "Set", "MutableSet", "HashSet", "LinkedHashSet", "TreeSet", NULL };
+    char s[400];
+    s[0] = '\0';
+    if (!na) {
+        if (!strcmp(nm, "Int") || !strcmp(nm, "Long") || !strcmp(nm, "Short") || !strcmp(nm, "Byte")) snprintf(s, sizeof(s), "Int");
+        else if (!strcmp(nm, "Double") || !strcmp(nm, "Float") || !strcmp(nm, "Number")) snprintf(s, sizeof(s), "Double");
+        else if (!strcmp(nm, "String") || !strcmp(nm, "CharSequence")) snprintf(s, sizeof(s), "String");
+        else if (!strcmp(nm, "Boolean")) snprintf(s, sizeof(s), "Bool");
+        else if (!strcmp(nm, "Unit")) snprintf(s, sizeof(s), "Void");
+        else if (!strcmp(nm, "IntArray") || !strcmp(nm, "LongArray")) snprintf(s, sizeof(s), "[Int]");
+        else if (!strcmp(nm, "DoubleArray") || !strcmp(nm, "FloatArray")) snprintf(s, sizeof(s), "[Double]");
+        else if (!strcmp(nm, "Char")) return -1;
+        else snprintf(s, sizeof(s), "%s", nm);
+    }
+    for (int k = 0; lists[k] && !s[0]; k++)
+        if (!strcmp(nm, lists[k]) && na == 1) snprintf(s, sizeof(s), "[%s]", ar[0]);
+    for (int k = 0; maps[k] && !s[0]; k++)
+        if (!strcmp(nm, maps[k]) && na == 2) snprintf(s, sizeof(s), "[%s: %s]", ar[0], ar[1]);
+    for (int k = 0; sets[k] && !s[0]; k++)
+        if (!strcmp(nm, sets[k]) && na == 1) snprintf(s, sizeof(s), "Set<%s>", ar[0]);
+    if (!s[0] && !strcmp(nm, "Pair") && na == 2) snprintf(s, sizeof(s), "(%s, %s)", ar[0], ar[1]);
+    if (!s[0] && !strcmp(nm, "Triple") && na == 3) snprintf(s, sizeof(s), "(%s, %s, %s)", ar[0], ar[1], ar[2]);
+    if (!s[0]) return -1;
+    if (snprintf(o, n, "%s%s", s, q ? "?" : "") >= (int)n) return -1;
+    return j;
+}
+
+/* a type at token i, in place: the token after it, or -1 */
+static int ktTypeAt(int i) {
+    char s[400];
+    int e = ktType(i, s, sizeof(s));
+    if (e < 0 || !ktSet(i, e, s)) return -1;
+    return e;
+}
+
+/* a string with `$x` and `${e}`: Swift's `\(x)` and `\(e)` */
+static bool ktRewriteExpr(const char *a, const char *b, char *o, size_t n);
+
+static const char *ktString(int i) {
+    const char *a = g_kk[i].a + 1, *b = g_kk[i].b - 1;
+    if (!memchr(a, '$', (size_t)(b - a))) return NULL;
+    char out[2500];
+    SBuf o;
+    binit(&o, out, sizeof(out));
+    bput(&o, "\"");
+    for (const char *p = a; p < b;) {
+        if (*p == '\\' && p + 1 < b) {
+            if (p[1] == '$') bput(&o, "$");
+            else bputn(&o, p, 2);
+            p += 2;
+            continue;
+        }
+        if (*p == '$' && p + 1 < b && p[1] == '{') {
+            const char *e = p + 2;
+            int d = 1;
+            while (e < b && d > 0) {
+                if (*e == '"') {
+                    e++;
+                    while (e < b && *e != '"') e += *e == '\\' ? 2 : 1;
+                } else if (*e == '{') d++;
+                else if (*e == '}') d--;
+                if (d > 0) e++;
+            }
+            if (e >= b) return NULL;
+            char ex[1500];
+            if (!ktRewriteExpr(p + 2, e, ex, sizeof(ex))) return NULL;
+            bputf(&o, "\\(%s)", ex);
+            p = e + 1;
+            continue;
+        }
+        if (*p == '$' && p + 1 < b && identStart(p[1])) {
+            const char *e = p + 1;
+            while (e < b && wordCh(*e)) e++;
+            if (e - p - 1 == 2 && !strncmp(p + 1, "it", 2)) bput(&o, "\\($0)");
+            else bputf(&o, "\\(%.*s)", (int)(e - p - 1), p + 1);
+            p = e;
+            continue;
+        }
+        bputn(&o, p, 1);
+        p++;
+    }
+    bput(&o, "\"");
+    return o.ok ? ktDup(out) : NULL;
+}
+
+/* the words of a lambda `{ [params ->] body }` at the `{` open: its parameter (or `it`) and its body */
+static bool ktLambda(int open, char *param, size_t pn, int *bodyFrom, int *bodyTo) {
+    int close = g_kk[open].match;
+    if (close < 0) return false;
+    snprintf(param, pn, "it");
+    *bodyFrom = open + 1;
+    *bodyTo = close;
+    for (int j = open + 1; j < close; j++) {
+        if (ktIs(j, "->")) {
+            if (j == open + 2 && ktName(open + 1)) {
+                ktText(open + 1, param, pn);
+                *bodyFrom = j + 1;
+            } else return false;
+            break;
+        }
+        if (!(ktName(j) || ktIs(j, ",") || ktIs(j, "(") || ktIs(j, ")") || ktIs(j, "_") || ktIs(j, ":"))) break;
+    }
+    return *bodyFrom < *bodyTo;
+}
+
+/* the first pass: words, strings and operators, each in Swift's words */
+static void ktWords(void) {
+    for (int i = 0; i < g_kn && !g_kBad; i++) {
+        KTok *k = &g_kk[i];
+        if (k->k == 's') {
+            const char *s = ktString(i);
+            if (s) k->rep = s;
+            else if (memchr(k->a, '$', (size_t)(k->b - k->a))) g_kBad = true;
+            continue;
+        }
+        if (k->k == 'c') {
+            k->rep = ktFmt("\"%.*s\"", (int)(k->b - k->a - 2), k->a + 1);
+            continue;
+        }
+        if (k->k == 'n') {
+            size_t l = (size_t)(k->b - k->a);
+            if (l > 1 && strchr("LlfFdD", k->a[l - 1]) && !(k->a[l - 1] == 'f' && l > 2 && k->a[0] == '0' && (k->a[1] == 'x' || k->a[1] == 'X')))
+                k->rep = ktFmt("%.*s", (int)(l - 1), k->a);
+            continue;
+        }
+        if (k->k == 'o') {
+            if (ktIs(i, "?:")) k->rep = "??";
+            else if (ktIs(i, "!!")) k->rep = "!";
+            else if (ktIs(i, "===")) k->rep = "==";
+            else if (ktIs(i, "!==")) k->rep = "!=";
+            else if (ktIs(i, "..")) k->rep = "...";
+            else if ((ktIs(i, "++") || ktIs(i, "--")) && i > 0 && (ktName(i - 1) || ktIs(i - 1, "]") || ktIs(i - 1, ")")) &&
+                     g_kk[i - 1].b == k->a)
+                k->rep = ktIs(i, "++") ? " += 1" : " -= 1";
+            else if (ktIs(i, "!in")) k->rep = "!in";
+            continue;
+        }
+        bool member = i > 0 && (ktIs(i - 1, ".") || ktIs(i - 1, "?."));
+        bool call = ktIs(i + 1, "(");
+        bool empty = call && ktIs(i + 2, ")");
+        bool lam = ktIs(i + 1, "{");
+        if (!member) {
+            if (ktIs(i, "fun")) k->rep = "func";
+            else if (ktIs(i, "val")) k->rep = "let";
+            else if (ktIs(i, "null")) k->rep = "nil";
+            else if (ktIs(i, "it")) k->rep = "$0";
+            else if (ktIs(i, "this")) k->rep = "self";
+            else if (ktIs(i, "until")) k->rep = "..<";
+            else if ((ktIs(i, "const") || ktIs(i, "lateinit") || ktIs(i, "private") || ktIs(i, "public") ||
+                      ktIs(i, "internal") || ktIs(i, "protected") || ktIs(i, "override") || ktIs(i, "open") ||
+                      ktIs(i, "inline")) &&
+                     ktId(i + 1) && g_kk[i + 1].line == k->line)
+                k->gone = true;
+            else if ((ktIs(i, "package") || ktIs(i, "import")) && (i == 0 || g_kk[i - 1].line != k->line)) {
+                int e = i + 1;
+                while (e < g_kn && g_kk[e].line == k->line) e++;
+                ktSet(i, e, "import Foundation");
+            } else if (ktIs(i, "println") && call) {
+                k->rep = "print";
+                if (empty) ktPost(i + 1, "\"\"");
+            } else if (ktIs(i, "print") && call && g_kk[i + 1].match > 0)
+                ktPre(g_kk[i + 1].match, ", terminator: \"\"");
+            else if ((ktIs(i, "maxOf") || ktIs(i, "minOf")) && call) k->rep = ktIs(i, "maxOf") ? "max" : "min";
+            else if (ktIs(i, "Math") && ktIs(i + 1, ".") && ktId(i + 2)) {
+                k->gone = true;
+                g_kk[i + 1].gone = true;
+            } else if (ktIs(i, "Pair") && call) k->rep = "";
+            else if (ktIs(i, "String") && ktIs(i + 1, ".") && ktIs(i + 2, "format") && ktIs(i + 3, "(")) {
+                ktSet(i, i + 4, "String(format: ");
+            } else if (call || ktIs(i + 1, "<")) {
+                /* `listOf(...)`, `mutableListOf<Grade>()`, `mutableMapOf<String, Int>()`, `mapOf(a to b)` */
+                static const char *const lst[] = { "listOf", "mutableListOf", "arrayListOf", "arrayOf", "emptyList",
+                                                   "intArrayOf", "doubleArrayOf", "ArrayList", NULL };
+                static const char *const mp[] = { "mapOf", "mutableMapOf", "hashMapOf", "linkedMapOf", "emptyMap",
+                                                  "HashMap", "LinkedHashMap", "sortedMapOf", NULL };
+                static const char *const st[] = { "setOf", "mutableSetOf", "hashSetOf", "emptySet", "HashSet",
+                                                  "linkedSetOf", NULL };
+                int kind = 0;
+                for (int q = 0; lst[q] && !kind; q++)
+                    if (ktIs(i, lst[q])) kind = 1;
+                for (int q = 0; mp[q] && !kind; q++)
+                    if (ktIs(i, mp[q])) kind = 2;
+                for (int q = 0; st[q] && !kind; q++)
+                    if (ktIs(i, st[q])) kind = 3;
+                if (!kind) continue;
+                int j = i + 1;
+                char ta[3][200];
+                int nta = 0;
+                if (ktIs(j, "<")) {
+                    j++;
+                    for (;;) {
+                        if (nta >= 2) break;
+                        j = ktType(j, ta[nta], sizeof(ta[nta]));
+                        if (j < 0) break;
+                        nta++;
+                        if (ktIs(j, ",")) {
+                            j++;
+                            continue;
+                        }
+                        break;
+                    }
+                    if (j < 0 || !ktIs(j, ">")) continue;
+                    j++;
+                }
+                if (!ktIs(j, "(") || g_kk[j].match < 0) continue;
+                int c = g_kk[j].match;
+                if (c == j + 1) {
+                    const char *s = NULL;
+                    if (kind == 1) s = nta == 1 ? ktFmt("[%s]()", ta[0]) : "[]";
+                    else if (kind == 2) s = nta == 2 ? ktFmt("[%s: %s]()", ta[0], ta[1]) : "[:]";
+                    else s = nta == 1 ? ktFmt("Set<%s>()", ta[0]) : NULL;
+                    if (s) ktSet(i, c + 1, s);
+                    continue;
+                }
+                ktGone(i, j);
+                g_kk[i].gone = false;
+                ktRep(i, kind == 3 ? "Set([" : "[");
+                g_kk[j].gone = true;
+                ktRep(c, kind == 3 ? "])" : "]");
+                if (kind == 2)
+                    for (int q = j + 1, d = 0; q < c; q++) {
+                        if (ktIs(q, "(") || ktIs(q, "[") || ktIs(q, "{")) d++;
+                        else if (ktIs(q, ")") || ktIs(q, "]") || ktIs(q, "}")) d--;
+                        else if (!d && ktIs(q, "to")) ktRep(q, ":");
+                    }
+            }
+            continue;
+        }
+        /* `.member` */
+        int c = call ? g_kk[i + 1].match : -1;
+        if (ktIs(i, "size") || ktIs(i, "length")) {
+            if (!call) k->rep = "count";
+        } else if (ktIs(i, "add") && call) k->rep = "append";
+        else if (ktIs(i, "addAll") && call) {
+            k->rep = "append";
+            ktPost(i + 1, "contentsOf: ");
+        } else if (ktIs(i, "isEmpty") && empty) {
+            ktGone(i + 1, i + 3);
+        } else if (ktIs(i, "isNotEmpty") && empty) {
+            int s = ktChainStart(i - 2);
+            if (s < 0) continue;
+            k->rep = "isEmpty";
+            ktGone(i + 1, i + 3);
+            ktPre(s, "!");
+        } else if (ktIs(i, "isBlank") && empty) {
+            k->rep = "trimmingCharacters(in: .whitespaces).isEmpty";
+            ktGone(i + 1, i + 3);
+        } else if (ktIs(i, "trim") && empty) {
+            k->rep = "trimmingCharacters";
+            ktPost(i + 1, "in: .whitespaces");
+        } else if ((ktIs(i, "lowercase") || ktIs(i, "toLowerCase")) && empty) k->rep = "lowercased";
+        else if ((ktIs(i, "uppercase") || ktIs(i, "toUpperCase")) && empty) k->rep = "uppercased";
+        else if (ktIs(i, "startsWith") && call) k->rep = "hasPrefix";
+        else if (ktIs(i, "endsWith") && call) k->rep = "hasSuffix";
+        else if (ktIs(i, "split") && call && !empty) {
+            k->rep = "components";
+            ktPost(i + 1, "separatedBy: ");
+        } else if (ktIs(i, "replace") && call && c > 0) {
+            int cm = -1;
+            for (int q = i + 2, d = 0; q < c && cm < 0; q++) {
+                if (ktIs(q, "(") || ktIs(q, "[")) d++;
+                else if (ktIs(q, ")") || ktIs(q, "]")) d--;
+                else if (!d && ktIs(q, ",")) cm = q;
+            }
+            if (cm < 0) continue;
+            k->rep = "replacingOccurrences";
+            ktPost(i + 1, "of: ");
+            ktPost(cm, " with:");
+        } else if (ktIs(i, "containsKey") && call) k->rep = "keys.contains";
+        else if ((ktIs(i, "getOrDefault") || ktIs(i, "get") || ktIs(i, "getValue")) && call && c > 0) {
+            g_kk[i - 1].gone = true;
+            k->gone = true;
+            ktRep(i + 1, "[");
+            ktRep(c, ktIs(i, "getValue") ? "]!" : "]");
+            if (ktIs(i, "getOrDefault"))
+                for (int q = i + 2, d = 0; q < c; q++) {
+                    if (ktIs(q, "(") || ktIs(q, "[")) d++;
+                    else if (ktIs(q, ")") || ktIs(q, "]")) d--;
+                    else if (!d && ktIs(q, ",")) {
+                        ktPost(q, " default:");
+                        break;
+                    }
+                }
+        } else if ((ktIs(i, "getOrElse") || ktIs(i, "getOrPut")) && call && c > 0 && ktIs(c + 1, "{") &&
+                   g_kk[c + 1].match > 0) {
+            g_kk[i - 1].gone = true;
+            k->gone = true;
+            ktRep(i + 1, "[");
+            ktRep(c, ",");
+            ktRep(c + 1, " default:");
+            ktRep(g_kk[c + 1].match, "]");
+        } else if ((ktIs(i, "toList") || ktIs(i, "toMutableList") || ktIs(i, "toMap") || ktIs(i, "toMutableMap") ||
+                    ktIs(i, "toTypedArray") || ktIs(i, "asSequence") || ktIs(i, "asIterable")) &&
+                   empty) {
+            ktGone(i - 1, i + 3);
+        } else if (ktIs(i, "entries") && !call) {
+            ktGone(i - 1, i + 1);
+        } else if ((ktIs(i, "first") || ktIs(i, "second")) && !call) k->rep = ktIs(i, "first") ? "key" : "value";
+        else if (ktIs(i, "toSortedMap") && empty) {
+            k->rep = "sorted";
+            ktPost(i + 1, "by: { $0.key < $1.key }");
+        } else if (ktIs(i, "sum") && empty) {
+            k->rep = "reduce";
+            ktPost(i + 1, "0, +");
+        } else if (ktIs(i, "sumOf") && lam && g_kk[i + 1].match > 0) {
+            k->rep = "map";
+            ktPost(g_kk[i + 1].match, ".reduce(0, +)");
+        } else if (ktIs(i, "count") && lam && g_kk[i + 1].match > 0) {
+            k->rep = "filter";
+            ktPost(g_kk[i + 1].match, ".count");
+        } else if (ktIs(i, "count") && empty) ktGone(i + 1, i + 3);
+        else if ((ktIs(i, "maxOrNull") || ktIs(i, "minOrNull")) && empty) k->rep = ktIs(i, "maxOrNull") ? "max" : "min";
+        else if ((ktIs(i, "max") || ktIs(i, "min")) && empty) ktPost(i + 2, "!");
+        else if (ktIs(i, "sortedDescending") && empty) {
+            k->rep = "sorted";
+            ktPost(i + 1, "by: >");
+        } else if (ktIs(i, "mapNotNull") && lam) k->rep = "compactMap";
+        else if (ktIs(i, "fold") && call) k->rep = "reduce";
+        else if (ktIs(i, "withIndex") && empty) k->rep = "enumerated";
+        else if (ktIs(i, "take") && call) k->rep = "prefix";
+        else if (ktIs(i, "takeLast") && call) k->rep = "suffix";
+        else if (ktIs(i, "drop") && call) k->rep = "dropFirst";
+        else if ((ktIs(i, "first") || ktIs(i, "last")) && empty) {
+            ktGone(i + 1, i + 3);
+            ktPost(i, "!");
+        } else if ((ktIs(i, "firstOrNull") || ktIs(i, "lastOrNull")) && empty) {
+            k->rep = ktIs(i, "firstOrNull") ? "first" : "last";
+            ktGone(i + 1, i + 3);
+        } else if (ktIs(i, "joinToString") && call && !ktIs(c + 1, "{")) {
+            k->rep = "joined";
+            if (empty) ktPost(i + 1, "separator: \", \"");
+            else ktPost(i + 1, "separator: ");
+        } else if ((ktIs(i, "toInt") || ktIs(i, "toIntOrNull") || ktIs(i, "toDouble") || ktIs(i, "toDoubleOrNull") ||
+                    ktIs(i, "toLong") || ktIs(i, "toLongOrNull") || ktIs(i, "toFloat") || ktIs(i, "toString")) &&
+                   empty) {
+            int s = ktChainStart(i - 2);
+            if (s < 0) continue;
+            bool dbl = ktIs(i, "toDouble") || ktIs(i, "toDoubleOrNull") || ktIs(i, "toFloat");
+            bool orNull = ktIs(i, "toIntOrNull") || ktIs(i, "toDoubleOrNull") || ktIs(i, "toLongOrNull");
+            ktPre(s, ktIs(i, "toString") ? "String(" : dbl ? "Double(" : "Int(");
+            ktGone(i - 1, i + 2);
+            ktRep(i + 2, orNull || ktIs(i, "toString") ? ")" : ")!");
+        } else if (ktIs(i, "format") && call && i >= 2 && g_kk[i - 2].k == 's') {
+            ktPre(i - 2, "String(format: ");
+            g_kk[i - 1].gone = true;
+            k->gone = true;
+            ktRep(i + 1, ", ");
+            if (empty) ktRep(i + 1, "");
+        }
+    }
+}
+
+static int ktFindCls(int i) {
+    char nm[48];
+    ktText(i, nm, sizeof(nm));
+    for (int c = 0; c < g_kNcls; c++)
+        if (!strcmp(g_kCls[c], nm)) return c;
+    return -1;
+}
+
+/* `data class Grade(val student: String, ...)`: `struct Grade { let student: String; ... }` */
+static void ktClasses(void) {
+    for (int i = 0; i + 2 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "class") || !ktName(i + 1) || !ktIs(i + 2, "(") || g_kNcls >= 16) continue;
+        if (i > 0 && g_kk[i - 1].line == g_kk[i].line && !ktIs(i - 1, "data")) continue;
+        int c = g_kk[i + 2].match;
+        if (c < 0) continue;
+        int ci = g_kNcls;
+        ktText(i + 1, g_kCls[ci], sizeof(g_kCls[ci]));
+        g_kClsN[ci] = 0;
+        bool ok = true;
+        for (int p = i + 3; p < c && ok;) {
+            int q = p;
+            if (ktIs(q, "val") || ktIs(q, "var")) q++;
+            else ok = false;
+            if (!ok || !ktName(q) || !ktIs(q + 1, ":") || g_kClsN[ci] >= 12) {
+                ok = false;
+                break;
+            }
+            ktText(q, g_kClsF[ci][g_kClsN[ci]++], 48);
+            int e = ktTypeAt(q + 2);
+            if (e < 0) {
+                ok = false;
+                break;
+            }
+            int d = 0;
+            while (e < c && !(d == 0 && ktIs(e, ","))) {
+                if (ktIs(e, "(") || ktIs(e, "[")) d++;
+                else if (ktIs(e, ")") || ktIs(e, "]")) d--;
+                e++;
+            }
+            if (e < c) ktRep(e, ";");
+            p = e + 1;
+        }
+        if (!ok) {
+            g_kBad = true;
+            return;
+        }
+        g_kNcls++;
+        if (i > 0 && ktIs(i - 1, "data")) g_kk[i - 1].gone = true;
+        ktRep(i, "struct");
+        ktRep(i + 2, " { ");
+        if (ktIs(c + 1, "{") && g_kk[c + 1].line == g_kk[c].line) {
+            ktRep(c, ";");
+            g_kk[c + 1].gone = true;
+        } else ktRep(c, " }");
+    }
+}
+
+/* the parameters of `fun f(a: Int, b: String = "")` take `_`, and their types Swift's words */
+static void ktFunHeads(void) {
+    for (int i = 0; i + 2 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "fun")) continue;
+        int j = i + 1;
+        if (ktIs(j, "<") ) {
+            g_kBad = true;
+            return;
+        }
+        if (!ktName(j) || !ktIs(j + 1, "(")) {
+            g_kBad = true;
+            return;
+        }
+        int o = j + 1, c = g_kk[o].match;
+        if (c < 0) {
+            g_kBad = true;
+            return;
+        }
+        if (ktIs(j, "main") && c > o + 1) ktGone(o + 1, c);
+        else
+            for (int p = o + 1; p < c;) {
+                if (ktIs(p, "vararg")) {
+                    g_kBad = true;
+                    return;
+                }
+                if (!ktName(p) || !ktIs(p + 1, ":")) {
+                    g_kBad = true;
+                    return;
+                }
+                ktPre(p, "_ ");
+                int e = ktTypeAt(p + 2);
+                if (e < 0) {
+                    g_kBad = true;
+                    return;
+                }
+                int d = 0;
+                while (e < c && !(d == 0 && ktIs(e, ","))) {
+                    if (ktIs(e, "(") || ktIs(e, "[")) d++;
+                    else if (ktIs(e, ")") || ktIs(e, "]")) d--;
+                    e++;
+                }
+                p = e + 1;
+            }
+        int r = c + 1;
+        if (ktIs(r, ":")) {
+            ktRep(r, " ->");
+            r = ktTypeAt(r + 1);
+            if (r < 0) {
+                g_kBad = true;
+                return;
+            }
+        }
+        if (ktIs(r, "=")) {
+            int e = ktStmtEnd(r + 1);
+            ktRep(r, "{ return");
+            ktPost(e - 1, " }");
+        }
+    }
+}
+
+/* `val x: Int = 0`, and `val n = s.toIntOrNull() ?: continue`: Swift's `guard let n = Int(s) else { continue }` */
+static void ktDecls(void) {
+    for (int i = 0; i + 1 < g_kn && !g_kBad; i++) {
+        if (!(ktIs(i, "val") || ktIs(i, "var"))) continue;
+        int j = i + 1;
+        if (ktName(j) && ktIs(j + 1, ":")) {
+            if (ktTypeAt(j + 2) < 0) {
+                g_kBad = true;
+                return;
+            }
+        }
+        int e = ktStmtEnd(i);
+        for (int q = i + 1, d = 0; q < e; q++) {
+            if (ktIs(q, "(") || ktIs(q, "[") || ktIs(q, "{")) d++;
+            else if (ktIs(q, ")") || ktIs(q, "]") || ktIs(q, "}")) d--;
+            else if (!d && ktIs(q, "?:") &&
+                     (ktIs(q + 1, "return") || ktIs(q + 1, "continue") || ktIs(q + 1, "break"))) {
+                ktRep(i, "guard let");
+                ktRep(q, "else {");
+                ktPost(e - 1, " }");
+                break;
+            }
+        }
+    }
+}
+
+/* `if (c) x`, `while (c) {`, `for (x in xs) x`: Swift's heads, and a lone statement in braces */
+static void ktBody(int from) {
+    if (from >= g_kn || ktIs(from, "{")) return;
+    if (ktIs(from, "if")) {
+        /* `else if (c)`: its own head */
+        return;
+    }
+    int e = ktStmtEnd(from);
+    if (e <= from) return;
+    ktPre(from, "{ ");
+    ktPost(e - 1, " }");
+}
+
+static void ktHeads(void) {
+    for (int i = 0; i + 1 < g_kn && !g_kBad; i++) {
+        if ((ktIs(i, "if") || ktIs(i, "while") || ktIs(i, "for")) && ktIs(i + 1, "(")) {
+            int c = g_kk[i + 1].match;
+            if (c < 0) continue;
+            bool expr = ktIs(i, "if") && i > 0 &&
+                        (ktIs(i - 1, "=") || ktIs(i - 1, "return") || ktIs(i - 1, "(") || ktIs(i - 1, ",") ||
+                         ktIs(i - 1, "->") || ktIs(i - 1, "+") || ktIs(i - 1, "?:"));
+            if (expr) {
+                int el = -1;
+                for (int q = c + 1, d = 0; q < g_kn; q++) {
+                    if (ktIs(q, "(") || ktIs(q, "[") || ktIs(q, "{")) d++;
+                    else if (ktIs(q, ")") || ktIs(q, "]") || ktIs(q, "}")) {
+                        if (!d) break;
+                        d--;
+                    } else if (!d && ktIs(q, "else")) {
+                        el = q;
+                        break;
+                    } else if (!d && g_kk[q].line != g_kk[c].line) break;
+                }
+                if (el < 0 || ktIs(c + 1, "{") || ktIs(el + 1, "{")) continue;
+                int e = ktOperandEnd(el + 1);
+                ktRep(i, "(");
+                ktRep(i + 1, "");
+                ktRep(c, " ?");
+                ktRep(el, ":");
+                ktPost(e - 1, ")");
+                continue;
+            }
+            ktRep(i + 1, "");
+            ktRep(c, "");
+            ktBody(c + 1);
+        } else if (ktIs(i, "else") && !ktIs(i + 1, "{") && !ktIs(i + 1, "if") && g_kk[i].rep == NULL)
+            ktBody(i + 1);
+        else if (ktIs(i, "do") && ktIs(i + 1, "{"))
+            ktRep(i, "repeat");
+    }
+}
+
+/* `in` and `!in` as operators: Swift's reader takes them (g_kt), the range in parentheses */
+static void ktIns(void) {
+    for (int i = 1; i + 1 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "in") && !ktIs(i, "!in")) continue;
+        /* not a `for` head's */
+        bool head = false;
+        for (int q = i - 1, d = 0; q >= 0 && q >= i - 30; q--) {
+            if (ktIs(q, ")") || ktIs(q, "]")) d++;
+            else if (ktIs(q, "(") || ktIs(q, "[")) {
+                if (!d) {
+                    head = q > 0 && ktIs(q - 1, "for");
+                    break;
+                }
+                d--;
+            }
+            if (g_kk[q].line != g_kk[i].line) break;
+        }
+        if (head) continue;
+        int e = ktOperandEnd(i + 1);
+        bool rng = false;
+        for (int q = i + 1, d = 0; q < e; q++) {
+            if (ktIs(q, "(") || ktIs(q, "[")) d++;
+            else if (ktIs(q, ")") || ktIs(q, "]")) d--;
+            else if (!d && (ktIs(q, "..") || ktIs(q, "until") || ktIs(q, "..<"))) rng = true;
+        }
+        if (rng) {
+            ktPre(i + 1, "(");
+            ktPost(e - 1, ")");
+        }
+    }
+}
+
+/* a lambda's `x ->` is Swift's `x in`; `mapValues { (_, l) -> ... }` takes the value alone */
+static void ktLambdas(void) {
+    for (int i = 0; i < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "{") || g_kk[i].match < 0) continue;
+        int c = g_kk[i].match;
+        if (i > 0 && ktIs(i - 1, ")") && g_kk[i - 1].match > 0 && ktIs(g_kk[i - 1].match - 1, "when")) continue;
+        int ar = -1;
+        bool okp = true;
+        for (int j = i + 1; j < c; j++) {
+            if (ktIs(j, "->")) {
+                ar = j;
+                break;
+            }
+            if (!(ktName(j) || ktIs(j, ",") || ktIs(j, "(") || ktIs(j, ")") || ktIs(j, "_") || ktIs(j, ":"))) {
+                okp = false;
+                break;
+            }
+            if (g_kk[j].line != g_kk[i].line) {
+                okp = false;
+                break;
+            }
+        }
+        bool mv = i > 0 && ktIs(i - 1, "mapValues");
+        if (okp && ar > 0) {
+            ktRep(ar, "in");
+            if (mv && ktIs(i + 1, "(") && ktIs(i + 2, "_") && ktIs(i + 3, ",") && ktName(i + 4) && ktIs(i + 5, ")") &&
+                ar == i + 6) {
+                ktGone(i + 1, i + 4);
+                g_kk[i + 5].gone = true;
+            } else if (mv) g_kBad = true;
+        } else if (mv) {
+            /* `mapValues { it.value.size }`: Swift gives the value itself */
+            for (int j = i + 1; j < c; j++)
+                if (ktIs(j, "it")) {
+                    if (ktIs(j + 1, ".") && ktIs(j + 2, "value")) ktGone(j + 1, j + 3);
+                    else g_kBad = true;
+                }
+        }
+    }
+}
+
+/* a selector's key in two items' words: `it.score` as `$0.score` and `$1.score`; a leading `-` turns it about */
+static bool ktKey(int open, const char **k0, const char **k1, bool *desc) {
+    char p[48];
+    int bf, bt;
+    if (!ktLambda(open, p, sizeof(p), &bf, &bt)) return false;
+    if (g_kk[open].line != g_kk[g_kk[open].match].line) return false;
+    *desc = false;
+    if (ktIs(bf, "-")) {
+        *desc = true;
+        bf++;
+    }
+    *k0 = ktRange(bf, bt, p, "$0");
+    *k1 = ktRange(bf, bt, p, "$1");
+    return !g_kBad;
+}
+
+/* `sortedBy { it.x }`, `maxByOrNull { it.x }`, `sortedWith(compareBy({ -it.second }, { it.first }))`, `groupBy` */
+static void ktSorts(void) {
+    for (int i = 1; i + 1 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i - 1, ".") || !ktId(i)) continue;
+        bool by = ktIs(i, "sortedBy") || ktIs(i, "sortedByDescending"), mx = ktIs(i, "maxByOrNull") || ktIs(i, "maxBy"),
+             mn = ktIs(i, "minByOrNull") || ktIs(i, "minBy");
+        if ((by || mx || mn) && ktIs(i + 1, "{")) {
+            const char *k0, *k1;
+            bool desc;
+            int close = g_kk[i + 1].match;
+            if (!ktKey(i + 1, &k0, &k1, &desc)) continue;
+            bool gt = (ktIs(i, "sortedByDescending")) != desc;
+            const char *s = by ? ktFmt("sorted(by: { %s %s %s })", k0, gt ? ">" : "<", k1)
+                               : ktFmt("%s(by: { %s %s %s })%s", mx ? "max" : "min", k0, desc ? ">" : "<", k1,
+                                       ktIs(i, "maxBy") || ktIs(i, "minBy") ? "!" : "");
+            ktSet(i, close + 1, s);
+            continue;
+        }
+        if (ktIs(i, "sortedWith") && ktIs(i + 1, "(") && g_kk[i + 1].match > 0) {
+            int c = g_kk[i + 1].match;
+            const char *k0[4], *k1[4];
+            bool desc[4];
+            int nk = 0, j = i + 2;
+            bool ok = true;
+            if (ktIs(j, "compareBy") || ktIs(j, "compareByDescending")) {
+                bool d0 = ktIs(j, "compareByDescending");
+                j++;
+                if (ktIs(j, "<")) {
+                    int d = 0;
+                    while (j < c) {
+                        if (ktIs(j, "<")) d++;
+                        else if (ktIs(j, ">")) d--;
+                        j++;
+                        if (!d) break;
+                    }
+                }
+                if (ktIs(j, "(") && g_kk[j].match > 0) {
+                    int cc = g_kk[j].match;
+                    for (int q = j + 1; q < cc && ok;) {
+                        if (!ktIs(q, "{") || nk >= 4 || !ktKey(q, &k0[nk], &k1[nk], &desc[nk])) {
+                            ok = false;
+                            break;
+                        }
+                        desc[nk] = desc[nk] != d0;
+                        nk++;
+                        q = g_kk[q].match + 1;
+                        if (ktIs(q, ",")) q++;
+                    }
+                    j = cc + 1;
+                } else if (ktIs(j, "{") && nk < 4 && ktKey(j, &k0[nk], &k1[nk], &desc[nk])) {
+                    desc[nk] = desc[nk] != d0;
+                    nk++;
+                    j = g_kk[j].match + 1;
+                } else ok = false;
+                while (ok && ktIs(j, ".") && (ktIs(j + 1, "thenBy") || ktIs(j + 1, "thenByDescending")) && ktIs(j + 2, "{") &&
+                       nk < 4) {
+                    bool dd = ktIs(j + 1, "thenByDescending");
+                    if (!ktKey(j + 2, &k0[nk], &k1[nk], &desc[nk])) ok = false;
+                    else {
+                        desc[nk] = desc[nk] != dd;
+                        nk++;
+                        j = g_kk[j + 2].match + 1;
+                    }
+                }
+                if (j != c) ok = false;
+            } else ok = false;
+            if (!ok || !nk) continue;
+            char body[2400];
+            SBuf b;
+            binit(&b, body, sizeof(body));
+            for (int q = 0; q < nk; q++) {
+                if (q + 1 < nk) bputf(&b, "%s != %s ? %s %s %s : ", k0[q], k1[q], k0[q], desc[q] ? ">" : "<", k1[q]);
+                else bputf(&b, "%s %s %s", k0[q], desc[q] ? ">" : "<", k1[q]);
+            }
+            if (!b.ok) continue;
+            ktSet(i, c + 1, ktFmt("sorted(by: { %s })", body));
+            continue;
+        }
+        if (ktIs(i, "groupBy") && ktIs(i + 1, "{") && g_kk[i + 1].match > 0) {
+            int s = ktChainStart(i - 2);
+            if (s < 0) continue;
+            ktPre(s, "Dictionary(grouping: ");
+            ktRep(i - 1, ", by:");
+            g_kk[i].gone = true;
+            ktPost(g_kk[i + 1].match, ")");
+        }
+    }
+}
+
+/* `Grade(student, parts[1].trim(), score)`: Swift's labels, `Grade(student: student, ...)` */
+static void ktCtors(void) {
+    for (int i = 0; i + 1 < g_kn && !g_kBad; i++) {
+        if (!ktName(i) || !ktIs(i + 1, "(")) continue;
+        int ci = ktFindCls(i);
+        if (ci < 0 || (i > 0 && (ktIs(i - 1, "class") || ktIs(i - 1, ".") || ktIs(i - 1, ":")))) continue;
+        int c = g_kk[i + 1].match;
+        if (c < 0) continue;
+        int a = i + 2, n = 0;
+        while (a < c) {
+            int e = a, d = 0;
+            while (e < c && !(d == 0 && ktIs(e, ","))) {
+                if (ktIs(e, "(") || ktIs(e, "[") || ktIs(e, "{")) d++;
+                else if (ktIs(e, ")") || ktIs(e, "]") || ktIs(e, "}")) d--;
+                e++;
+            }
+            if (ktName(a) && ktIs(a + 1, "=")) ktRep(a + 1, ":");
+            else if (n < g_kClsN[ci]) ktPre(a, ktFmt("%s: ", g_kClsF[ci][n]));
+            n++;
+            a = e + 1;
+        }
+    }
+}
+
+/* Kotlin's smart cast: after `if (g == null) { ...; continue }` a use of `g` is Swift's `g!` */
+static void ktSmart(void) {
+    for (int i = 0; i + 5 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "if") || !ktIs(i + 1, "(") || !ktName(i + 2) || !ktIs(i + 3, "==") || !ktIs(i + 4, "null") ||
+            !ktIs(i + 5, ")"))
+            continue;
+        int body = i + 6, be = ktIs(body, "{") ? g_kk[body].match : ktStmtEnd(body) - 1;
+        if (be < 0) continue;
+        bool jumps = false;
+        for (int q = body; q <= be; q++)
+            if (ktIs(q, "continue") || ktIs(q, "return") || ktIs(q, "break")) jumps = true;
+        if (!jumps) continue;
+        /* the block that holds the `if` */
+        int end = g_kn;
+        for (int q = i - 1, d = 0; q >= 0; q--) {
+            if (ktIs(q, "}")) d++;
+            else if (ktIs(q, "{")) {
+                if (!d) {
+                    end = g_kk[q].match > 0 ? g_kk[q].match : g_kn;
+                    break;
+                }
+                d--;
+            }
+        }
+        char nm[48];
+        ktText(i + 2, nm, sizeof(nm));
+        for (int q = be + 1; q < end; q++) {
+            if (g_kk[q].k != 'i' || !ktIs(q, nm)) continue;
+            if ((q > 0 && (ktIs(q - 1, ".") || ktIs(q - 1, "?.") || ktIs(q - 1, "val") || ktIs(q - 1, "var"))) ||
+                ktIs(q + 1, "=") || ktIs(q + 1, "==") || ktIs(q + 1, "!=") || ktIs(q + 1, "!!") || ktIs(q + 1, "?.") ||
+                ktIs(q + 1, "?:"))
+                continue;
+            ktPost(q, "!");
+        }
+    }
+}
+
+/* the rewrite: the same lines in Swift's words, or NULL */
+static PSCAL_THREAD_LOCAL char *g_ktOut;
+
+static bool ktRun(const char *a, const char *b, bool whole) {
+    if (!ktLex(a, b)) return false;
+    ktWords();
+    if (whole) {
+        ktClasses();
+        ktFunHeads();
+        ktDecls();
+        ktHeads();
+        ktIns();
+        ktLambdas();
+        ktSorts();
+        ktCtors();
+        ktSmart();
+    } else {
+        ktIns();
+        ktLambdas();
+        ktSorts();
+    }
+    return !g_kBad;
+}
+
+static bool ktRewriteExpr(const char *a, const char *b, char *o, size_t n) {
+    /* a template's `${...}`: its own tokens, the outer ones kept */
+    KTok *sk = g_kk;
+    int sn = g_kn;
+    const char *ss = g_kSrc, *se = g_kEnd;
+    g_kk = NULL;
+    g_kn = 0;
+    bool ok = ktRun(a, b, false);
+    if (ok) {
+        SBuf ob;
+        binit(&ob, o, n);
+        ktEmitSub(0, g_kn, NULL, NULL, &ob);
+        ok = ob.ok;
+    }
+    free(g_kk);
+    g_kk = sk;
+    g_kn = sn;
+    g_kSrc = ss;
+    g_kEnd = se;
+    return ok;
+}
+
+static const char *ktRewrite(const char *src) {
+    size_t sl = strlen(src);
+    free(g_kPool);
+    g_kPoolN = sl * 8 + 65536;
+    g_kPool = (char *)malloc(g_kPoolN);
+    g_kPoolU = 0;
+    g_kBad = false;
+    g_kNcls = 0;
+    if (!g_kPool) return NULL;
+    bool ok = ktRun(src, src + sl, true);
+    free(g_ktOut);
+    g_ktOut = NULL;
+    if (ok) {
+        size_t cap = sl * 4 + 4096;
+        g_ktOut = (char *)malloc(cap);
+        if (g_ktOut) {
+            SBuf o;
+            binit(&o, g_ktOut, cap);
+            const char *head = g_kn ? g_kk[0].a : src + sl;
+            bputn(&o, src, (size_t)(head - src));
+            ktEmitSub(0, g_kn, NULL, NULL, &o);
+            if (g_kn) bputn(&o, g_kk[g_kn - 1].b, (size_t)(src + sl - g_kk[g_kn - 1].b));
+            int l0 = 0, l1 = 0;
+            for (const char *c = src; *c; c++) l0 += *c == '\n';
+            for (const char *c = g_ktOut; o.ok && *c; c++) l1 += *c == '\n';
+            if (!o.ok || l0 != l1) {
+                free(g_ktOut);
+                g_ktOut = NULL;
+            }
+        }
+    }
+    free(g_kk);
+    g_kk = NULL;
+    g_kn = 0;
+    return g_ktOut;
+}
+
+/* a program in Kotlin's words: `fun`, `val`, `listOf`, `println("$x")`, and no Aether line yet */
+static bool aetherLooksLikeKotlin(const char *src) {
+    if (!src) return false;
+    int strong = 0, fun = 0;
+    for (const char *ls = src; *ls;) {
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *a = ls, *b = le;
+        trim(&a, &b);
+        ls = *le ? le + 1 : le;
+        if (a >= b || startsWith(a, b, "//")) continue;
+        if (startsWord(a, b, "func") || startsWord(a, b, "def") || startsWord(a, b, "fn") || hasText(a, b, ":=") ||
+            hasText(a, b, "let mut ") || hasText(a, b, "console.log") || startsWord(a, b, "function") ||
+            startsWith(a, b, "#include") || hasText(a, b, "System.out") || hasText(a, b, "printfn") ||
+            hasText(a, b, " <- ") || startsWord(a, b, "case class") || hasText(a, b, "fx {") || startsWord(a, b, "loop") ||
+            startsWord(a, b, "ret") || startsWord(a, b, "let") || startsWord(a, b, "type") || hasText(a, b, "import Foundation") ||
+            startsWord(a, b, "object") || startsWord(a, b, "guard"))
+            return false;
+        if (startsWord(a, b, "fun") && hasText(a, b, "(")) {
+            fun++;
+            continue;
+        }
+        static const char *const sm[] = { "data class ", "listOf(", "mutableListOf", "mapOf(", "mutableMapOf", "println(\"",
+                                          " ?: ", "!!", ".size", "it.", "toIntOrNull", "toDoubleOrNull", ".groupBy",
+                                          "when (", "when {", "for (", ".lowercase()", ".trim()", NULL };
+        for (int i = 0; sm[i]; i++)
+            if (hasText(a, b, sm[i])) {
+                strong++;
+                break;
+            }
+        if (startsWord(a, b, "val")) strong++;
+    }
+    return fun >= 1 && strong >= 3;
+}
+
 /* ---- the hint ---- */
 
 /* The program's own sort by computed keys, for the lines the hint does not
@@ -4057,7 +5410,7 @@ static bool sortKeyForm(SBuf *h, SCx *cx, const bool *told, const char *lead) {
         while (s > L->xl && (wordCh(s[-1]))) s--;
         const char *e = strchr(eq, ';');
         if (!e || s == eq || e - s > 400) continue;
-        if (h->u + (size_t)(e - s) + 200 > 2400) return false;
+        if (h->u + (size_t)(e - s) + 200 > (g_kt ? 8200u : 2400u)) return false;
         bputf(h, "%sa sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
                  "closure has `>`: ", lead);
         if (L->spanEnd > l) bputf(h, "lines %d to %d are `... %.*s; ...`", l, L->spanEnd, (int)(e - s), s);
@@ -4105,6 +5458,42 @@ static const struct {
     { F_PROP, "a computed property is a function of its record" },
 };
 
+/* the same forms in Kotlin's words */
+static const struct {
+    unsigned bit;
+    const char *text;
+} kFormsKt[] = {
+    { F_PRINT, "`println(\"$a: ${b}\")` is `fx { println(a, \": \", b); }`" },
+    { F_OPT, "a nullable is a value and a `Bool` that says it is there: `fun f(): T?` is `fn f() -> (T, Bool)`, `return "
+             "null` is `ret (new T { }, false);`, `val x = f()` is `let (x, xOk) = f();` and `x == null` is `!xOk`" },
+    { F_TYPE, "`data class T(val n: Int)` is `type T { n: Int; }`, and `T(1)` is `new T { n: 1 }`" },
+    { F_FUN, "`fun f(a: Int): Int {` is `fn f(a: Int) -> Int {` (`-> Void` when it gives nothing) and `return` is "
+             "`ret`" },
+    { F_MAP, "`MutableMap<String, Int>` is `Map[Text, Int]`, `mutableMapOf()` is `{}`, `m[k] ?: d` is `get(m, k, d)` "
+             "and `k in m` is `has(m, k)`" },
+    { F_GUARD, "`val n = s.toIntOrNull() ?: continue` is `let (n, ok) = try_parse_int(s); if !ok { continue; }`" },
+    { F_SWITCH, "`when` is an `if` chain: `x > 0 ->` is `if x > 0 {` and `else ->` is `else {`" },
+    { F_CLOSURE, "a lambda is the loop it stands for: `val ys = xs.map { f(it) }` is `let ys: T[] = []; loop x in xs "
+                 "{ ys = ys + [f(x)]; }`" },
+    { F_SORT, "`xs.sortedByDescending { it.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
+              "first" },
+    { F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` for a key "
+                 "that goes down: `sorted_by_desc(sorted_by(rows, \"name\"), \"points\")`" },
+    { F_METHOD, "`s.lowercase()` is `lower(s)`, `xs.size` is `length(xs)`, `s.isEmpty()` is `s == \"\"`, "
+                "`xs.joinToString(\", \")` is `join(xs, \", \")` and `m.keys.sorted()` is `sorted(keys(m))`" },
+    { F_FMT, "`\"%.2f\".format(x)` is `format_float(x, 2)`" },
+    { F_ENUM, "an `enum class` of names is texts" },
+    { F_GROUP, "`xs.groupBy { it.k }` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, x.k, []) + "
+               "[x]; }`" },
+    { F_CONV, "`n.toDouble()` is `real(n)`, `s.toIntOrNull()` is `let (n, ok) = try_parse_int(s);`, and `/` on two "
+              "Ints is `div`" },
+    { F_BLOCK, "`for (x in xs) {` is `loop x in xs {` and `for (i in 0 until n) {` is `loop i in 0..n {`" },
+    { F_RANGE, "`x in 0..20` is `x >= 0 && x <= 20`" },
+    { F_DECL, "`val x = 0` and `var x = 0` are `let x: Int = 0;`" },
+    { F_LIST, "`List<Int>` is `Int[]` and `listOf(1, 2)` is `[1, 2]`" },
+    { F_PROP, "a computed property is a function of its record" },
+};
+
 typedef struct {
     int line;
     bool del;
@@ -4120,14 +5509,20 @@ static void putLines(SBuf *h, SCx *cx, int l) {
     else bputf(h, "%d", l);
 }
 
-static const char *swHint(int line) {
-    const char *src = aetherGetLastSource();
-    if (!src || line < 1 || !aetherLooksLikeSwift(src)) return NULL;
+static const char *swHintIn(int line, const char *src, bool kt) {
+    const char *lang = kt ? "Kotlin" : "Swift";
     if (src == g_swLastSrc && strlen(src) == g_swLastLen && line == g_swLastLine) {
-        snprintf(g_swHint, sizeof(g_swHint), "this is Swift: the hint above tells line %d.", line);
+        snprintf(g_swHint, sizeof(g_swHint), "this is %s: the hint above tells line %d.", lang, line);
         return g_swHint;
     }
-    SCx *cx = planFor(src);
+    const char *text = src;
+    if (kt) {
+        /* Kotlin in Swift's words, line for line */
+        text = ktRewrite(src);
+        if (!text) return NULL;
+        if (getenv("AETHER_SWIFT_DEBUG")) fprintf(stderr, "kt rewrite:\n%s\n", text);
+    }
+    SCx *cx = planFor(text);
     if (!cx || line > cx->n) return NULL;
     if (getenv("AETHER_SWIFT_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
@@ -4163,7 +5558,7 @@ static const char *swHint(int line) {
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
     if (delLead) told[delLead] = true;
-    STold items[24];
+    STold items[72];
     int ni = 0, nk = 0;
     size_t total = 0;
     if (target) {
@@ -4173,7 +5568,7 @@ static const char *swHint(int line) {
         total = strlen(cx->L[target].xl);
         told[target] = true;
     }
-    for (int l = 1; l <= cx->n && ni < 22; l++) {
+    for (int l = 1; l <= cx->n && ni < (kt ? 70 : 22); l++) {
         SLine *L = &cx->L[l];
         if (told[l] || L->res == R_SAME || L->res == R_FAIL || L->inSpan) continue;
         if (L->res == R_DEL) {
@@ -4183,7 +5578,8 @@ static const char *swHint(int line) {
             told[l] = true;
             continue;
         }
-        if (nk >= 9 || total + strlen(L->xl) > 1500) continue;
+        /* Kotlin's hint tells every line it can, as the TypeScript one does (cs_hints.c) */
+        if (nk >= (kt ? 64 : 9) || total + strlen(L->xl) > (kt ? 5000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -4194,17 +5590,17 @@ static const char *swHint(int line) {
     SBuf h;
     binit(&h, g_swHint, sizeof(g_swHint));
     SLine *F = &cx->L[target];
-    if (delLead) bputf(&h, "this is Swift: delete line %d: %s.", delLead, cx->L[delLead].why);
-    else if (!target) bput(&h, "this is Swift:");
-    else if (target == line && F->spanEnd <= target) bputf(&h, "this is Swift: in Aether the line is `%s`.", F->xl);
+    if (delLead) bputf(&h, "this is %s: delete line %d: %s.", lang, delLead, cx->L[delLead].why);
+    else if (!target) bputf(&h, "this is %s:", lang);
+    else if (target == line && F->spanEnd <= target) bputf(&h, "this is %s: in Aether the line is `%s`.", lang, F->xl);
     else {
-        bput(&h, "this is Swift: in Aether line");
+        bputf(&h, "this is %s: in Aether line", lang);
         if (F->spanEnd > target) bput(&h, "s");
         bput(&h, " ");
         putLines(&h, cx, target);
         bputf(&h, " %s `%s`.", F->spanEnd > target ? "are" : "is", F->xl);
     }
-    int rest[24], nr = 0;
+    int rest[72], nr = 0;
     for (int i = delLead || !target ? 0 : 1; i < ni; i++)
         if (!items[i].del) rest[nr++] = i;
     for (int i = 1; i < nr; i++)
@@ -4217,7 +5613,7 @@ static const char *swHint(int line) {
         int l = items[rest[0]].line;
         bput(&h, cx->L[l].spanEnd > l ? " Lines " : " Line ");
         putLines(&h, cx, l);
-        bputf(&h, " %s Swift %s: in Aether %s `%s`.", cx->L[l].spanEnd > l ? "are" : "is", delLead ? "as well" : "too",
+        bputf(&h, " %s %s %s: in Aether %s `%s`.", cx->L[l].spanEnd > l ? "are" : "is", lang, delLead ? "as well" : "too",
               cx->L[l].spanEnd > l ? "they are" : "it is", cx->L[l].xl);
     } else if (nr > 1) {
         bput(&h, " Lines ");
@@ -4225,16 +5621,16 @@ static const char *swHint(int line) {
             bput(&h, i == 0 ? "" : i == nr - 1 ? " and " : ", ");
             putLines(&h, cx, items[rest[i]].line);
         }
-        bputf(&h, " are Swift %s: in Aether they are ", delLead ? "as well" : "too");
+        bputf(&h, " are %s %s: in Aether they are ", lang, delLead ? "as well" : "too");
         for (int i = 0; i < nr; i++)
             bputf(&h, "%s`%s`", i == 0 ? "" : i == nr - 1 ? " and " : ", ", cx->L[items[rest[i]].line].xl);
         bput(&h, ".");
     }
-    bool done[24] = { false };
+    bool done[72] = { false };
     for (int i = 0; i < ni; i++) {
         if (!items[i].del || done[i] || items[i].line == delLead) continue;
         const char *why = cx->L[items[i].line].why;
-        int grp[24], ng = 0;
+        int grp[72], ng = 0;
         for (int k = i; k < ni; k++)
             if (items[k].del && !done[k] && !strcmp(cx->L[items[k].line].why, why)) {
                 grp[ng++] = k;
@@ -4264,11 +5660,11 @@ static const char *swHint(int line) {
     if (more) {
         bool only = !target && !delLead && !ni;
         if (more == 1 && cx->L[firstMore].spanEnd > firstMore)
-            bputf(&h, only ? " lines %d to %d are still Swift" : " Lines %d to %d are still Swift", firstMore,
-                  cx->L[firstMore].spanEnd);
-        else if (more == 1) bputf(&h, only ? " line %d is still Swift" : " Line %d is still Swift", firstMore);
-        else bputf(&h, only ? " %d lines, %d to %d, are still Swift" : " %d more lines, %d to %d, are still Swift", more,
-                   firstMore, lastMore);
+            bputf(&h, only ? " lines %d to %d are still %s" : " Lines %d to %d are still %s", firstMore,
+                  cx->L[firstMore].spanEnd, lang);
+        else if (more == 1) bputf(&h, only ? " line %d is still %s" : " Line %d is still %s", firstMore, lang);
+        else bputf(&h, only ? " %d lines, %d to %d, are still %s" : " %d more lines, %d to %d, are still %s", more,
+                   firstMore, lastMore, lang);
         /* a line this file cannot tell still has the forms its words name */
         for (int l = 1; l <= cx->n; l++) {
             SLine *L = &cx->L[l];
@@ -4287,16 +5683,18 @@ static const char *swHint(int line) {
         int nf = 0;
         unsigned shown = 0;
         for (int pass = 0; pass < 2 && nf < 5; pass++)
-            for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
-                unsigned bit = kForms[i].bit;
+            for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && i < sizeof(kFormsKt) / sizeof(kFormsKt[0]) && nf < 5;
+                 i++) {
+                unsigned bit = kt ? kFormsKt[i].bit : kForms[i].bit;
+                const char *ftext = kt ? kFormsKt[i].text : kForms[i].text;
                 if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
-                if (h.u + strlen(kForms[i].text) + 60 > 2400) continue;
+                if (h.u + strlen(ftext) + 60 > (kt ? 8200u : 2400u)) continue;
                 if (bit == F_SORTKEY && sortKeyForm(&h, cx, told, nf == 0 ? ": in Aether, " : "; ")) {
                     shown |= bit;
                     nf++;
                     continue;
                 }
-                bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", kForms[i].text);
+                bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", ftext);
                 shown |= bit;
                 nf++;
             }
@@ -4310,6 +5708,20 @@ static const char *swHint(int line) {
         g_swLastLine = line;
     }
     return g_swHint;
+}
+
+static const char *swHint(int line) {
+    const char *src = aetherGetLastSource();
+    if (!src || line < 1) return NULL;
+    bool kt = false;
+    if (!aetherLooksLikeSwift(src)) {
+        if (!aetherLooksLikeKotlin(src)) return NULL;
+        kt = true;
+    }
+    g_kt = kt;
+    const char *h = swHintIn(line, src, kt);
+    g_kt = false;
+    return h;
 }
 
 const char *aetherSwiftLineHint(int line) { return swHint(line); }

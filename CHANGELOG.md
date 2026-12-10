@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-24
+
+The front end on `1.21-dev`, over pscal-core `8c3444e` (moved from `64d6c23` by `53fd6e9`: out-of-memory checks and pty
+waits, no program changes) and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1394, the Kotlin series' first task.
+
+- A Kotlin program gets a hint that tells it whole: it is rewritten line for line into Swift's words and read by the
+  Swift reader, and the hint says "this is Kotlin". The rewrite takes `fun`, `val`, `null`, `?:`, `!!`, `it`, string
+  templates, `data class` with its constructor calls, `if (c) stmt` and the loop heads, `val x = e ?: return null`,
+  `listOf`, `mutableListOf<T>()`, `mutableMapOf<K, V>()`, `mapOf(a to b)`, the common members (`.size`, `.add`, `.trim()`,
+  `.lowercase()`, `.split`, `.toIntOrNull()`, `.groupBy`, `.toSortedMap()`, `.sortedBy`, `.maxByOrNull`,
+  `.sortedWith(compareBy(...))`, `.sumOf`, `"%.1f".format(x)`, `getOrDefault`) and the smart cast after `if (x == null)`.
+- The Swift hint tells `mapValues` with a closure, a list's `.average()` and `x in 0..100` (Kotlin's), names a chain's
+  step for what it holds when the chain goes on, and reads a chain over several lines whose lines begin with `.`.
+
 ## 2026-12-10-23
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

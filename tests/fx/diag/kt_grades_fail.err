@@ -1,0 +1,9 @@
+[SYN-001]
+hint: this is Kotlin: in Aether the line is `type Grade { student: Text; course: Text; score: Int; }`.
+`let (score, scoreOk) = try_parse_int(trim(parts[2])); if !scoreOk { ret (new Grade { }, false); }`
+`if student == "" || !(score >= 0 && score <= 100) { ret (new Grade { }, false); }`
+`if !gOk { skipped += 1; continue; }`
+`let best: Grade = list[0]; loop grade in list { if best.score < grade.score { best = grade; } }`
+honors = sorted_by_desc(sorted_by(honors, "key"), "value");`
+36 to 40
+!still Kotlin

@@ -1,0 +1,6 @@
+[SYN-001]
+hint: this is Swift: in Aether the line is `type Grade { student: Text; score: Int; }`.
+Lines 3, 4 to 7, 8 and 9 are Swift too
+means = sorted_by_desc(sorted_by(means, "key"), "value");`
+`loop entry in means { let name: Text = entry.key; let mean: Real = entry.value;`
+!still Swift
