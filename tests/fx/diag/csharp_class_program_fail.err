@@ -1,3 +1,5 @@
 [SYN-001]
 'class' is not Aether syntax.
-Aether has no classes: leave out `class Program {` and its closing `}`.
+this is C#: delete lines 1 to 2: Aether runs a program's statements from the top, with no class, `Main` or namespace around them.
+Line 5 is C# as well: in Aether it is `fx { println("hi"); }`.
+Delete lines 3 to 4, 6 and 7

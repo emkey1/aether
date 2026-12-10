@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Account
+{
+    public string Name { get; set; }
+    public decimal Balance { get; set; }
+    public int Deposits { get; set; }
+    public int Withdrawals { get; set; }
+}
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        var lines = new List<string> { "Ann,deposit,50.00", "bo,deposit,20", "ann,withdraw,14.50", "Cy,deposit,5.25", "bo,withdraw,30", "bad line", "dee,transfer,10", ",deposit,5", "cy,deposit,-3", "cy,deposit,abc", "BO,deposit,12.75", "ann,deposit,0.5" };
+        var accounts = new Dictionary<string, Account>();
+        int skipped = 0, refused = 0;
+
+        foreach (var line in lines)
+        {
+            var parts = line.Split(',').Select(p => p.Trim()).ToArray();
+            if (parts.Length != 3 || string.IsNullOrEmpty(parts[0]))
+            {
+                skipped++;
+                continue;
+            }
+            if (parts[1] != "deposit" && parts[1] != "withdraw")
+            {
+                skipped++;
+                continue;
+            }
+            if (!decimal.TryParse(parts[2], out var amount) || amount <= 0)
+            {
+                skipped++;
+                continue;
+            }
+            var name = parts[0].ToLower();
+            if (!accounts.TryGetValue(name, out var acc))
+            {
+                acc = new Account { Name = name };
+                accounts[name] = acc;
+            }
+            switch (parts[1])
+            {
+                case "deposit":
+                    acc.Balance += amount;
+                    acc.Deposits++;
+                    break;
+                case "withdraw":
+                    if (amount > acc.Balance)
+                    {
+                        refused++;
+                        break;
+                    }
+                    acc.Balance -= amount;
+                    acc.Withdrawals++;
+                    break;
+            }
+        }
+
+        foreach (var a in accounts.Values.OrderBy(a => a.Name))
+        {
+            Console.WriteLine($"{a.Name}: {a.Balance:F2}, {a.Deposits} deposits, {a.Withdrawals} withdrawals");
+        }
+
+        var ranked = accounts.Values.OrderByDescending(a => a.Balance).ThenBy(a => a.Name).Select(a => a.Name);
+        Console.WriteLine("by balance: " + string.Join(", ", ranked));
+        Console.WriteLine($"refused: {refused}, skipped: {skipped}");
+    }
+}

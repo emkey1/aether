@@ -166,6 +166,7 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/nim_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/fsharp_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/swift_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/cs_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/scala_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/julia_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/js_hints.c

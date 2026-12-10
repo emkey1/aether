@@ -16,6 +16,7 @@
 #include "aether/nim_hints.h"
 #include "aether/fsharp_hints.h"
 #include "aether/swift_hints.h"
+#include "aether/cs_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/js_hints.h"
 #include "aether/elixir_hints.h"
@@ -3182,6 +3183,7 @@ bool aetherCheckBuiltinMethod(AetherParser *p, const char *recvType, const char 
     if (!scala) scala = aetherNimLineHint(line);
     if (!scala) scala = aetherFSharpLineHint(line);
     if (!scala) scala = aetherSwiftLineHint(line);
+    if (!scala) scala = aetherCsLineHint(line);
     if (!scala) scala = aetherPascalLineHint(line);
     if (!scala) scala = aetherPerlLineHint(line);
     if (!scala) scala = aetherDartLineHint(line);

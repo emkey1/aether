@@ -15,6 +15,27 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-9
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1367, the C# series' first task.
+
+- A C# module (`cs_hints.c`), as the Swift one: when the program is plainly C#, the error line, up to eight more of
+  its C# lines from the top and the lines Aether does without are told in Aether. `using` lines go, and so do `class
+  Program`, `static void Main(...)` and a namespace with their `}` (also under Aether's `type`); a class of `{ get;
+  set; }` properties, fields and a constructor that sets them, or a positional `record`, is a `type`; a static method
+  is an `fn`, its parameters renamed when `Main` declares the same names (they become top-level).
+- Statements: `var x = e;` and `int a = 0, b = 0;` as `let`s, `n++` as `n += 1;`, `xs.Add(x)` as `xs = xs + [x];`,
+  `Console.WriteLine($"{a}: {b:F2}")` as `println`'s pieces with `format_float`, a `switch` of `case "a": ... break;`
+  as an `if` chain (an `if (c) { ...; break; }` inside an arm keeps the rest in its `else`), a braceless `foreach`
+  or `if` with the line under it, braces on lines of their own, and `for (int i = 0; i < n; i++)` as `loop i in 0..n`.
+- `decimal.TryParse(s, out var x)` is `try_parse_real` and the `Bool` it gives (run only when the parts of the
+  condition before it let C# reach it), `m.TryGetValue(k, out var v)` is `get` and `has`, a lambda is the loop it
+  stands for (`Select`, `Where`, `Sum`, `Count`, `Max`), `OrderBy`/`OrderByDescending`/`ThenBy` on fields are nested
+  `sorted_by` and `sorted_by_desc` with the last key innermost, and a map sorted or filtered is a list of its entries.
+- The two C# fixtures that named only the `class Program` (or `type Program`) around the program now get the whole
+  program told.
+
 ## 2026-12-10-8
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

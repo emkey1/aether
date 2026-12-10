@@ -1,0 +1,6 @@
+[SYN-001]
+`type Sale { Item: Text; Qty: Int; Price: Real; }`
+`fn Total(s: Sale) -> Real { ret real(s.Qty) * s.Price; }`
+`fn Grade(nArg: Int) -> Text {`
+`else if nArg == 2 { ret "pair"; }`
+Delete lines 7 to 8, 18 to 19, 39 and 40: Aether runs a program's statements from the top
