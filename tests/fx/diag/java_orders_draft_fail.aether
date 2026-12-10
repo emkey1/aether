@@ -1,0 +1,38 @@
+
+// orders: customer,item,qty,price
+    type Order { customer: Text; item: Text; qty: Int; price: Real; } fn orderTotal(order: Order) -> Real { ret real(order.qty) * order.price; }
+
+        let lines: Text[] = ["Ann,pen,3,1.50", "bob,pad,2,4.00", "Ana,pad,1,4.00", "cy,mug,x,6.50", "bob,pen,5,1.25", "cy,mug,2,6.50", "dee,book,4,12.99", "bad line", "ann,,1,2.00", ",pen,2,1.00", "ann,cup,6,3.00", "BOB,PEN,3,1.50", "dee,book,0,12.99", "eve,pen,-2,1.00", "ann,pad,2,-1.00", "cy,mug,1,6.50,extra"];
+
+        let orders: Order[] = [];
+        let skipped: Int = 0;
+
+        loop line in lines {
+            let parts: Text[] = split(line, ",");
+            if length(parts) != 4 || trim(parts[0]) == "" || trim(parts[1]) == "" { skipped += 1; continue; }
+            let (qty, qtyOk) = try_parse_int(trim(parts[2])); let (price, priceOk) = try_parse_real(trim(parts[3])); if qtyOk && priceOk { if qty <= 0 || price < 0.0 { skipped += 1; continue; } orders = orders + [new Order { customer: lower(trim(parts[0])), item: lower(trim(parts[1])), qty: qty, price: price }]; } else { skipped += 1; }
+        }
+
+        let counts: Map[Text, Int] = {};
+        let spent: Map[Text, Real] = {};
+        loop o in orders {
+            counts[o.customer] = get(counts, o.customer, 0) + 1;
+            spent[o.customer] = get(spent, o.customer, 0.0) + orderTotal(o);
+        }
+        loop name in sorted(keys(counts)) { fx { println(name, ": ", counts[name], " orders, ", format_float(spent[name], 2)); } }
+
+        let units: Map[Text, Int] = {};
+        loop o in orders { units[o.item] = get(units, o.item, 0) + o.qty; }
+        let top: Text = ""; let hasTop: Bool = false;
+        loop item in sorted(keys(units)) {
+            if (top == null || units.get(item) > units.get(top)
+                    || (units.get(item).equals(units.get(top)) && item.compareTo(top) < 0)) {
+                top = item;
+            }
+        }
+        System.out.println("top item: " + top + " (" + units.get(top) + ")");
+
+        List<String> bulk = orders.stream().filter(o -> o.qty >= 5).map(o -> o.item).distinct().sorted().collect(Collectors.toList());
+        System.out.println("bulk: " + (bulk.isEmpty() ? "none" : String.join(", ", bulk)));
+
+        System.out.println("skipped: " + skipped);

@@ -1,0 +1,5 @@
+[SYN-001]
+this is Java: delete line 1: Aether's builtins need no `import`.
+`type Order { customer: Text; item: Text; qty: Int; price: Real; } fn orderTotal(order: Order) -> Real { ret real(order.qty) * order.price; }`
+`let (qty, qtyOk) = try_parse_int(trim(parts[2])); let (price, priceOk) = try_parse_real(trim(parts[3])); if qtyOk && priceOk { if qty <= 0 || price < 0.0 { skipped += 1; continue; } orders = orders + [new Order { customer: lower(trim(parts[0])), item: lower(trim(parts[1])), qty: qty, price: price }]; } else { skipped += 1; }`
+Delete lines 5, 19, 67 and 68: Aether runs a program's statements from the top
