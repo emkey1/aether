@@ -15,6 +15,30 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-2
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1349, the Zig series' second task, whose
+program the Zig module told only in part: it did not read `std.mem.tokenizeScalar`, so the split and its three
+`it.next()` lines went untold.
+
+- The Zig module reads `std.mem.tokenize*` as it reads `split*`, `std.ascii.allocLowerString` and `lowerString` (and
+  their upper forms) as `lower` and `upper`, `{c}` in a format, `&x` and `|*x|` (records alias), a function's return
+  type at its calls, a `u8` letter as a `Text`, and `let it: Text[] = split(...)` already in Aether with its
+  `it.next()` lines still below it.
+- A map's optional, `const t = m.get(k);`, is deleted and its uses told: `t == null` as `!has(m, k)` and `t.?` as
+  `m[k]`; `if (m.get(k)) |v| {` is `if has(m, k) { let v: V = m[k];`.
+- A comparing function that compares fields (`if (a.score != b.score) return a.score > b.score; return
+  std.mem.lessThan(u8, a.name, b.name);`), named or written inline as `struct { fn lessThan ... }.lessThan`, is told
+  as `sorted_by` calls, the last key first: `ps = sorted_by_desc(sorted_by(ps, "name"), "score");`. One that sorts by
+  a value it computes, such as a mean, is named with its Aether form: a `mean` field set on each record, then
+  `sorted_by_desc(sorted_by(rs, "name"), "mean")`. A multi-line `std.mem.sort(...)` call is one span.
+- A deleted function is deleted whole ("delete lines 4 to 7"), and a hint with no line left to write out still names
+  the Zig lines left and their forms.
+- `) ||` is no longer taken for Zig's `) |` capture, so an Aether `||` after a call no longer marks a line as Zig.
+- The repeat guard of `2026-12-10-1` no longer counts a hint made in the muted forward-declaration pass, which had
+  replaced the first hint for a function header with "the hint above tells line N".
+
 ## 2026-12-10-1
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

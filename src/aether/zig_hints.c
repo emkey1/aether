@@ -207,7 +207,7 @@ enum {
     F_IMPORT = 1u << 0, F_MAIN = 1u << 1, F_ALLOC = 1u << 2, F_OUT = 1u << 3, F_DECL = 1u << 4, F_ARRAY = 1u << 5,
     F_MAP = 1u << 6, F_ENTRY = 1u << 7, F_LIST = 1u << 8, F_FOR = 1u << 9, F_WHILE = 1u << 10, F_IF = 1u << 11,
     F_SPLIT = 1u << 12, F_PARSE = 1u << 13, F_CAST = 1u << 14, F_SORT = 1u << 15, F_STRUCT = 1u << 16,
-    F_FN = 1u << 17, F_LEN = 1u << 18
+    F_FN = 1u << 17, F_LEN = 1u << 18, F_SORTKEY = 1u << 19, F_OPT = 1u << 20
 };
 
 typedef struct {
@@ -227,7 +227,7 @@ typedef struct {
     int usedFrom, usedTo; /* ... and the first and last lines that use it */
 } ZLine;
 
-enum { N_VAL, N_SPLIT, N_ENTRY, N_KEYIT, N_MAPIT, N_KEYREF, N_MAPENT, N_OUT, N_ALLOC };
+enum { N_VAL, N_SPLIT, N_ENTRY, N_KEYIT, N_MAPIT, N_KEYREF, N_MAPENT, N_OUT, N_ALLOC, N_OPT };
 
 typedef struct {
     char name[48], ty[64];
@@ -242,9 +242,17 @@ typedef struct {
 } ZStruct;
 
 typedef struct {
+    char field[32]; /* "" for the element itself */
+    bool desc;
+} ZKey;
+
+typedef struct {
     char name[48];
     int line, end;
     bool isMain, cmp, desc;
+    char ret[64];
+    ZKey keys[4];
+    int nkeys;
 } ZFn;
 
 #define Z_MAXV 256
@@ -523,6 +531,17 @@ static const char *xStd(ZCx *cx, const char *c, const char *b, ZBuf *o, char *ty
         if (!xExpr(cx, pa[1], pb[1], &o1, t1)) return NULL;
         bputf(o, "trim(%s)", x1);
         snprintf(ty, 64, "Text");
+    } else if ((spanIs(c, w, "std.ascii.allocLowerString") || spanIs(c, w, "std.ascii.allocUpperString") ||
+                spanIs(c, w, "std.ascii.lowerString") || spanIs(c, w, "std.ascii.upperString")) &&
+               n == 2) {
+        if (!xExpr(cx, pa[1], pb[1], &o1, t1)) return NULL;
+        bool low = strstr(c, "ower") && strstr(c, "ower") < w;
+        bputf(o, "%s(%s)", low ? "lower" : "upper", x1);
+        snprintf(ty, 64, "Text");
+    } else if ((spanIs(c, w, "std.ascii.toLower") || spanIs(c, w, "std.ascii.toUpper")) && n == 1) {
+        if (!xExpr(cx, pa[0], pb[0], &o1, t1)) return NULL;
+        bputf(o, "%s(%s)", c[12] == 'L' ? "lower" : "upper", x1);
+        snprintf(ty, 64, "Text");
     } else if (spanIs(c, w, "std.ascii.isDigit") && n == 1) {
         if (!xExpr(cx, pa[0], pb[0], &o1, t1)) return NULL;
         bputf(o, "is_digit(%s)", x1);
@@ -609,6 +628,7 @@ static const char *xPostfix(ZCx *cx, const char *c, const char *b, ZBuf *o, char
                 int n = callArgs(q, b, pa, pb2, 8, &after);
                 if (n < 0) return NULL;
                 bputf(&p, "%s(", f->name);
+                snprintf(t, sizeof(t), "%s", f->ret);
                 for (int i = 0; i < n; i++) {
                     char ab[ZB], at[64];
                     ZBuf ao;
@@ -618,6 +638,24 @@ static const char *xPostfix(ZCx *cx, const char *c, const char *b, ZBuf *o, char
                 }
                 bput(&p, ")");
                 e = after;
+            } else if (nm && nm->kind == N_OPT) {
+                /* `top == null`, `top != null`, `top.?` */
+                ZName *m = findN(cx, nm->map, nm->map + strlen(nm->map));
+                if (!m) return NULL;
+                const char *q2 = skipSp(e, b);
+                bool eq = startsWith(q2, b, "=="), ne = startsWith(q2, b, "!=");
+                if (eq || ne) {
+                    const char *z = skipSp(q2 + 2, b);
+                    if (!startsWord(z, b, "null")) return NULL;
+                    bputf(&p, "%shas(%s, %s)", eq ? "!" : "", nm->map, nm->key);
+                    snprintf(t, sizeof(t), "Bool");
+                    e = z + 4;
+                } else if (e + 1 < b && e[0] == '.' && e[1] == '?') {
+                    bputf(&p, "%s[%s]", nm->map, nm->key);
+                    valueOf(m->ty, t, sizeof(t));
+                    e += 2;
+                } else return NULL;
+                cx->forms |= F_OPT;
             } else {
                 if (nm && (nm->kind == N_OUT || nm->kind == N_ALLOC || nm->kind == N_SPLIT || nm->kind == N_KEYIT ||
                            nm->kind == N_MAPIT))
@@ -821,6 +859,8 @@ static const char *xUnary(ZCx *cx, const char *c, const char *b, ZBuf *o, char *
         return xUnary(cx, c + 1, b, o, ty);
     }
     if (startsWord(c, b, "try")) return xUnary(cx, c + 3, b, o, ty);
+    /* `&students.items[i]`: a record is shared, not copied, in Aether */
+    if (c + 1 < b && *c == '&' && identStart(c[1])) return xPostfix(cx, c + 1, b, o, ty);
     return xPostfix(cx, c, b, o, ty);
 }
 
@@ -1031,7 +1071,8 @@ static bool xPrint(ZCx *cx, const char *fa, const char *fb, const char *aa, cons
                 if (p + 1 < sz && *p == '.' && isdigit((unsigned char)p[1]) && p + 2 == sz) places = p[1] - '0';
                 else return false;
             }
-            if (!(spec == specE || spanIs(spec, specE, "s") || spanIs(spec, specE, "d") || spanIs(spec, specE, "any")))
+            if (!(spec == specE || spanIs(spec, specE, "s") || spanIs(spec, specE, "d") || spanIs(spec, specE, "any") ||
+                  spanIs(spec, specE, "c")))
                 return false;
             char vb[ZB], vt[64];
             ZBuf vo;
@@ -1197,6 +1238,24 @@ static int xDecl(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
             cx->forms |= F_ENTRY;
             return Z_DEL;
         }
+        /* `const top = m.get(k);`, an optional: `top == null` and `top.?` below */
+        if (m && isMap(m->ty) && startsWith(w, ib, ".get(") && x == ia && matchClose(w + 4, ib) == ib) {
+            const char *pa[2], *pb[2], *after;
+            if (callArgs(w + 4, ib, pa, pb, 2, &after) != 1) return Z_FAIL;
+            char kb[ZB], kt[64];
+            ZBuf ko;
+            binit(&ko, kb, sizeof(kb));
+            if (!xExpr(cx, pa[0], pb[0], &ko, kt) || strlen(kb) >= 150) return Z_FAIL;
+            ZName *v = addN(cx, na, ne, "", N_OPT);
+            if (!v) return Z_FAIL;
+            snprintf(v->map, sizeof(v->map), "%s", m->name);
+            snprintf(v->key, sizeof(v->key), "%s", kb);
+            snprintf(why, wn, "`%s == null` is `!has(%s, %s)`, and `%s.?` is `%s[%s]`", name, m->name, kb, name, m->name,
+                     kb);
+            snprintf(cx->L[cx->line].defName, sizeof(cx->L[cx->line].defName), "%s", name);
+            cx->forms |= F_OPT;
+            return Z_DEL;
+        }
         if (m && isMap(m->ty) && (spanIs(w, ib, ".keyIterator()") || spanIs(w, ib, ".iterator()"))) {
             ZName *v = addN(cx, na, ne, "", w[1] == 'k' ? N_KEYIT : N_MAPIT);
             if (!v) return Z_FAIL;
@@ -1291,7 +1350,9 @@ static int xDecl(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
     {
         const char *x = ia;
         if (startsWith(x, ib, "std.")) x += 4;
-        const char *fns[] = { "mem.splitScalar(", "mem.splitSequence(", "mem.splitAny(", "mem.split(" };
+        /* `tokenizeScalar` skips empty fields where `split` keeps them: the task's tests on an empty field want `split` */
+        const char *fns[] = { "mem.splitScalar(",    "mem.splitSequence(",    "mem.splitAny(",   "mem.split(",
+                              "mem.tokenizeScalar(", "mem.tokenizeSequence(", "mem.tokenizeAny(", "mem.tokenize(" };
         for (size_t i = 0; i < sizeof(fns) / sizeof(fns[0]); i++) {
             if (!startsWith(x, ib, fns[i])) continue;
             const char *pa[3], *pb[3], *after;
@@ -1305,7 +1366,7 @@ static int xDecl(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
             if (!xExpr(cx, pa[1], pb[1], &so, st) || (st[0] && strcmp(st, "Text"))) return Z_FAIL;
             if (!xExpr(cx, pa[2], pb[2], &po, pt) || strcmp(pt, "Text")) return Z_FAIL;
             /* `splitAny` with one character only */
-            if (i == 2 && strlen(pb_) != 3) return Z_FAIL;
+            if ((i == 2 || i == 6 || i == 7) && strlen(pb_) != 3) return Z_FAIL;
             ZName *v = addN(cx, na, ne, "Text[]", N_SPLIT);
             if (!v || strlen(pb_) >= sizeof(v->sep)) return Z_FAIL;
             snprintf(v->sep, sizeof(v->sep), "%s", pb_);
@@ -1313,7 +1374,6 @@ static int xDecl(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
             cx->forms |= F_SPLIT;
             return o->ok ? Z_OK : Z_FAIL;
         }
-        if (startsWith(x, ib, "mem.tokenize")) return Z_FAIL;
     }
     /* `it.next() orelse { ... }` */
     {
@@ -1406,7 +1466,8 @@ static int xLoop(ZCx *cx, const char *a, const char *b, ZBuf *o, bool isFor, con
         ncap = splitTop(q + 1, z, ',', pa, pb, 2);
         if (ncap < 1) return Z_FAIL;
         for (int i = 0; i < ncap; i++) {
-            if (*pa[i] == '*') return Z_FAIL;
+            /* `|*s|`: Aether's loop shares each record */
+            if (*pa[i] == '*') pa[i] = skipSp(pa[i] + 1, pb[i]);
             cap[i] = pa[i];
             capE[i] = pb[i];
             if (wordEnd(cap[i], capE[i]) != capE[i] || reserved(cap[i], capE[i])) return Z_FAIL;
@@ -1497,7 +1558,105 @@ static int xLoop(ZCx *cx, const char *a, const char *b, ZBuf *o, bool isFor, con
     return o->ok ? Z_OK : Z_FAIL;
 }
 
-/* `std.mem.sort([]const u8, names.items, {}, lessThan)` */
+/* one comparison of a comparing function, spaces gone: `a.f<b.f`, `a>b`, `std.mem.lessThan(u8,a.f,b.f)`,
+ * `std.mem.order(u8,a,b)==.lt`; its field ("" for the element) and its way */
+static bool cmpOne(const char *r, const char *p1, const char *p2, char *field, size_t fn, bool *desc) {
+    char x[96] = "", y[96] = "";
+    bool swap = false;
+    const char *pre[] = { "std.mem.lessThan(u8,", "std.mem.order(u8," };
+    int form = -1;
+    for (int i = 0; i < 2 && form < 0; i++)
+        if (!strncmp(r, pre[i], strlen(pre[i]))) form = i;
+    if (form >= 0) {
+        const char *c = r + strlen(pre[form]);
+        const char *comma = strchr(c, ',');
+        const char *close = comma ? strchr(comma, ')') : NULL;
+        if (!comma || !close || comma - c >= 96 || close - comma - 1 >= 96) return false;
+        snprintf(x, sizeof(x), "%.*s", (int)(comma - c), c);
+        snprintf(y, sizeof(y), "%.*s", (int)(close - comma - 1), comma + 1);
+        const char *rest = close + 1;
+        if (form == 0 && *rest) return false;
+        if (form == 1) {
+            if (!strcmp(rest, "==.lt")) swap = false;
+            else if (!strcmp(rest, "==.gt")) swap = true;
+            else return false;
+        }
+    } else {
+        const char *op = strpbrk(r, "<>");
+        if (!op || op[1] == '=' || op == r || op - r >= 96 || strlen(op + 1) >= 96) return false;
+        snprintf(x, sizeof(x), "%.*s", (int)(op - r), r);
+        snprintf(y, sizeof(y), "%s", op + 1);
+        swap = *op == '>';
+    }
+    /* `a.f` and `b.f`, either way round */
+    size_t l1 = strlen(p1), l2 = strlen(p2);
+    const char *fx = NULL, *fy = NULL;
+    bool rev = false;
+    if (!strncmp(x, p1, l1) && !strncmp(y, p2, l2)) {
+        fx = x + l1;
+        fy = y + l2;
+    } else if (!strncmp(x, p2, l2) && !strncmp(y, p1, l1)) {
+        fx = x + l2;
+        fy = y + l1;
+        rev = true;
+    } else return false;
+    if (strcmp(fx, fy)) return false;
+    if (*fx && (*fx != '.' || !identStart(fx[1]) || *wordEnd(fx + 1, fx + strlen(fx)))) return false;
+    snprintf(field, fn, "%s", *fx ? fx + 1 : "");
+    *desc = swap != rev;
+    return true;
+}
+
+/* a comparing function's body, spaces gone, from after its `{`: its keys, primary first, or -1 (it computes) */
+static int cmpKeys(const char *body, const char *p1, const char *p2, ZKey *k, int max) {
+    char buf[900];
+    snprintf(buf, sizeof(buf), "%s", body);
+    size_t n = strlen(buf);
+    while (n && (buf[n - 1] == '}' || buf[n - 1] == ';')) buf[--n] = '\0';
+    int nk = 0;
+    char *save = NULL;
+    for (char *st = strtok_r(buf, ";", &save); st; st = strtok_r(NULL, ";", &save)) {
+        if (nk >= max) return -1;
+        if (!strncmp(st, "if(", 3)) {
+            /* `if(a.f!=b.f)returna.f>b.f` */
+            char *ne = strstr(st, "!=");
+            char *ret = strstr(st, ")return");
+            if (!ne || !ret || ne > ret) return -1;
+            if (!cmpOne(ret + 7, p1, p2, k[nk].field, sizeof(k[nk].field), &k[nk].desc)) return -1;
+            char want[80], want2[80];
+            snprintf(want, sizeof(want), "if(%s%s%s!=", p1, k[nk].field[0] ? "." : "", k[nk].field);
+            snprintf(want2, sizeof(want2), "if(%s%s%s!=", p2, k[nk].field[0] ? "." : "", k[nk].field);
+            if (strncmp(st, want, strlen(want)) && strncmp(st, want2, strlen(want2))) return -1;
+            nk++;
+        } else if (!strncmp(st, "return", 6)) {
+            if (!cmpOne(st + 6, p1, p2, k[nk].field, sizeof(k[nk].field), &k[nk].desc)) return -1;
+            nk++;
+            return nk;
+        } else return -1;
+    }
+    return -1;
+}
+
+/* `fn lessThan(_: void, a: T, b: T) bool { ... }` at a, to b (its text whole): its keys */
+static int fnKeys(const char *a, const char *b, ZKey *k, int max) {
+    const char *op = memchr(a, '(', (size_t)(b - a));
+    const char *qa[3], *qb[3], *after;
+    if (!op || callArgs(op, b, qa, qb, 3, &after) != 3) return -1;
+    const char *br = memchr(after, '{', (size_t)(b - after));
+    const char *be = br ? matchClose(br, b) : NULL;
+    if (!be) return -1;
+    char p1[32], p2[32];
+    snprintf(p1, sizeof(p1), "%.*s", (int)(wordEnd(qa[1], qb[1]) - qa[1]), qa[1]);
+    snprintf(p2, sizeof(p2), "%.*s", (int)(wordEnd(qa[2], qb[2]) - qa[2]), qa[2]);
+    char body[900];
+    size_t bl = 0;
+    for (const char *z = br + 1; z < be - 1 && bl + 2 < sizeof(body); z++)
+        if (*z != ' ' && *z != '\t' && *z != '\n') body[bl++] = *z;
+    body[bl] = '\0';
+    return cmpKeys(body, p1, p2, k, max);
+}
+
+/* `std.mem.sort([]const u8, names.items, {}, lessThan);` */
 static int xSort(ZCx *cx, const char *a, const char *b, ZBuf *o) {
     const char *open = strchr(a, '(');
     if (!open || open > b) return Z_FAIL;
@@ -1510,9 +1669,53 @@ static int xSort(ZCx *cx, const char *a, const char *b, ZBuf *o) {
     if (!xExpr(cx, pa[1], pb[1], &xo, xt) || !isList(xt)) return Z_FAIL;
     char el[64];
     elemOf(xt, el, sizeof(el));
+    ZStruct *st = findSt(cx, el, el + strlen(el));
+    ZKey keys[4];
+    int nk = 0;
+    const char *ca = pa[3], *cb = pb[3];
+    if (startsWord(ca, cb, "struct")) {
+        /* `struct { fn lessThan(_: void, a: T, b: T) bool { ... } }.lessThan` */
+        const char *br = skipSp(ca + 6, cb);
+        const char *be = br < cb && *br == '{' ? matchClose(br, cb) : NULL;
+        const char *fa = be ? skipSp(br + 1, be - 1) : NULL;
+        if (!fa || !startsWord(fa, be - 1, "fn")) return Z_FAIL;
+        nk = fnKeys(fa, be - 1, keys, 4);
+    } else {
+        ZFn *f = findFn(cx, ca, cb);
+        if (f && f->nkeys > 0) {
+            nk = f->nkeys;
+            memcpy(keys, f->keys, sizeof(keys));
+        } else if (f)
+            nk = -1;
+    }
+    if (nk < 0) {
+        /* it sorts by what it computes (a mean): Aether sorts by a field */
+        cx->forms |= st ? F_SORTKEY : F_SORT;
+        return Z_FAIL;
+    }
+    if (nk > 0 && keys[0].field[0]) {
+        /* records, by their fields: the last key first, each sort stable */
+        if (!st) return Z_FAIL;
+        char e[ZB];
+        snprintf(e, sizeof(e), "%s", xb);
+        for (int i = nk - 1; i >= 0; i--) {
+            int fi = -1;
+            for (int j = 0; j < st->nf && fi < 0; j++)
+                if (!strcmp(st->fname[j], keys[i].field)) fi = j;
+            if (fi < 0 || (strcmp(st->fty[fi], "Int") && strcmp(st->fty[fi], "Real") && strcmp(st->fty[fi], "Text")))
+                return Z_FAIL;
+            char t[ZB];
+            snprintf(t, sizeof(t), "%s(%s, \"%s\")", keys[i].desc ? "sorted_by_desc" : "sorted_by", e, keys[i].field);
+            snprintf(e, sizeof(e), "%s", t);
+        }
+        bputf(o, "%s = %s;", xb, e);
+        cx->forms |= F_SORT;
+        return o->ok ? Z_OK : Z_FAIL;
+    }
     if (strcmp(el, "Text") && strcmp(el, "Int") && strcmp(el, "Real")) return Z_FAIL;
     bool desc;
-    if (startsWith(pa[3], pb[3], "std.sort.asc(") || startsWith(pa[3], pb[3], "comptime std.sort.asc(")) desc = false;
+    if (nk > 0) desc = keys[0].desc;
+    else if (startsWith(pa[3], pb[3], "std.sort.asc(") || startsWith(pa[3], pb[3], "comptime std.sort.asc(")) desc = false;
     else if (startsWith(pa[3], pb[3], "std.sort.desc(") || startsWith(pa[3], pb[3], "comptime std.sort.desc("))
         desc = true;
     else {
@@ -1590,9 +1793,59 @@ static int xStmt(ZCx *cx, const char *a, const char *b, ZBuf *o, char *why, size
         binit(&co, cb, sizeof(cb));
         if (!xCond(cx, open + 1, ce - 1, &co)) return Z_FAIL;
         const char *q = skipSp(ce, b);
-        if (q < b && *q == '|') return Z_FAIL;
+        char bind[ZB] = "";
+        if (q < b && *q == '|') {
+            /* `if (m.get(k)) |v| {`: `if has(m, k) { let v: V = m[k];` */
+            const char *z = memchr(q + 1, '|', (size_t)(b - q - 1));
+            if (!z) return Z_FAIL;
+            const char *va = skipSp(q + 1, z), *ve = z;
+            trim(&va, &ve);
+            if (va < ve && *va == '*') va = skipSp(va + 1, ve);
+            if (va >= ve || wordEnd(va, ve) != ve || reserved(va, ve)) return Z_FAIL;
+            const char *ga = skipSp(open + 1, ce - 1), *gb = ce - 1;
+            trim(&ga, &gb);
+            const char *mw = wordEnd(ga, gb);
+            ZName *m = findN(cx, ga, mw);
+            char kb[ZB], kt[64], vt[64];
+            ZBuf ko;
+            binit(&ko, kb, sizeof(kb));
+            if (m && m->kind == N_OPT && mw == gb) {
+                /* `if (top) |t| {` */
+                bput(&ko, m->key);
+                m = findN(cx, m->map, m->map + strlen(m->map));
+                if (!m) return Z_FAIL;
+            } else {
+                if (!m || !isMap(m->ty) || !startsWith(mw, gb, ".get(") || gb[-1] != ')') return Z_FAIL;
+                if (!xExpr(cx, mw + 5, gb - 1, &ko, kt)) return Z_FAIL;
+            }
+            valueOf(m->ty, vt, sizeof(vt));
+            if (!addN(cx, va, ve, vt, N_VAL)) return Z_FAIL;
+            binit(&co, cb, sizeof(cb));
+            bputf(&co, "has(%s, %s)", m->name, kb);
+            snprintf(bind, sizeof(bind), " let %.*s: %s = %s[%s];", (int)(ve - va), va, vt, m->name, kb);
+            cx->forms |= F_MAP;
+            q = skipSp(z + 1, b);
+        }
         bputf(o, "if %s ", cb);
         cx->forms |= F_IF;
+        if (bind[0]) {
+            if (q < b && *q == '{' && !matchClose(q, b)) {
+                if (skipSp(q + 1, b) != b) return Z_FAIL;
+                bputf(o, "{%s", bind);
+                return o->ok ? Z_OK : Z_FAIL;
+            }
+            const char *els = findTopWord(q, b, "else");
+            char bb[ZB];
+            ZBuf bo;
+            binit(&bo, bb, sizeof(bb));
+            if (!xBody(cx, q, els ? els : b, &bo)) return Z_FAIL;
+            bputf(o, "{%s%s", bind, bb + 1);
+            if (els) {
+                bput(o, " else ");
+                if (!xBody(cx, skipSp(els + 4, b), b, o)) return Z_FAIL;
+            }
+            return o->ok ? Z_OK : Z_FAIL;
+        }
         if (q < b && *q == '{' && !matchClose(q, b)) {
             /* an opener */
             if (skipSp(q + 1, b) != b) return Z_FAIL;
@@ -1902,6 +2155,15 @@ static bool xFnHead(ZCx *cx, const char *a, const char *b, ZBuf *o) {
     char rt[64];
     if (spanIs(r, re, "void")) snprintf(rt, sizeof(rt), "Void");
     else if (!zigType(cx, r, re, rt, sizeof(rt))) return false;
+    /* `fn grade(m: f64) u8 { ... return 'A'; }`: a letter is Text */
+    if (spanIs(r, re, "u8")) {
+        int end = cx->L[cx->line].closeLine;
+        for (int k = cx->line; k <= end; k++)
+            if (cx->L[k].kind == L_CODE && strstr(cx->L[k].a, "return '") && strstr(cx->L[k].a, "return '") < cx->L[k].b)
+                snprintf(rt, sizeof(rt), "Text");
+    }
+    ZFn *self = findFn(cx, na, ne);
+    if (self) snprintf(self->ret, sizeof(self->ret), "%s", rt);
     bputf(o, ") -> %s {", rt);
     cx->forms |= F_FN;
     return o->ok;
@@ -1938,7 +2200,16 @@ static void aethLet(ZCx *cx, const char *c, const char *b) {
         trim(&ta, &tz);
         char ty[64];
         snprintf(ty, sizeof(ty), "%.*s", (int)(tz - ta), ta);
-        addN(cx, c, ne, ty, N_VAL);
+        ZName *v = addN(cx, c, ne, ty, N_VAL);
+        /* `let it: Text[] = split(line, ",");` with the Zig `it.next()` lines still below it */
+        const char *va = te < b ? skipSp(te + 1, b) : b;
+        if (v && !strcmp(ty, "Text[]") && startsWith(va, b, "split(")) {
+            const char *pa[2], *pb[2], *after;
+            if (callArgs(va + 5, b, pa, pb, 2, &after) == 2 && pb[1] - pa[1] < (long)sizeof(v->sep)) {
+                v->kind = N_SPLIT;
+                snprintf(v->sep, sizeof(v->sep), "%.*s", (int)(pb[1] - pa[1]), pa[1]);
+            }
+        }
     } else if (col < b && *col == '=') {
         /* `let x = e;`: e's type */
         const char *ea = col + 1, *eb = b;
@@ -2071,37 +2342,20 @@ static void markCmp(ZCx *cx) {
         if (callArgs(s + 12, L->b, pa, pb, 4, &after) != 4) continue;
         ZFn *f = findFn(cx, pa[3], pb[3]);
         if (!f || f->isMain) continue;
-        /* its body: `return std.mem.lessThan(u8, a, b);` or `return a < b;` */
-        char body[600];
-        size_t bl = 0;
-        for (int k = f->line; k <= f->end && bl + 2 < sizeof(body); k++) {
-            const char *a = cx->L[k].a, *b = cx->L[k].b;
-            if (k == f->line) {
-                const char *br = memchr(a, '{', (size_t)(b - a));
-                if (!br) continue;
-                a = br + 1;
-            }
-            for (const char *z = a; z < b && bl + 2 < sizeof(body); z++)
-                if (*z != ' ' && *z != '\t') body[bl++] = *z;
+        /* its text whole */
+        char text[ZB * 2];
+        ZBuf to;
+        binit(&to, text, sizeof(text));
+        for (int k = f->line; k <= f->end; k++) {
+            if (cx->L[k].kind != L_CODE) continue;
+            bputn(&to, " ", 1);
+            bputn(&to, cx->L[k].a, (size_t)(cx->L[k].b - cx->L[k].a));
         }
-        body[bl] = '\0';
-        /* its parameter names */
-        const char *ha = cx->L[f->line].a, *hb = cx->L[f->line].b;
-        const char *op = strchr(ha, '(');
-        const char *qa[3], *qb[3], *qafter;
-        if (!op || op > hb || callArgs(op, hb, qa, qb, 3, &qafter) != 3) continue;
-        char p1[32], p2[32];
-        snprintf(p1, sizeof(p1), "%.*s", (int)(wordEnd(qa[1], qb[1]) - qa[1]), qa[1]);
-        snprintf(p2, sizeof(p2), "%.*s", (int)(wordEnd(qa[2], qb[2]) - qa[2]), qa[2]);
-        char asc1[200], asc2[200], desc1[200], desc2[200];
-        snprintf(asc1, sizeof(asc1), "returnstd.mem.lessThan(u8,%s,%s);}", p1, p2);
-        snprintf(desc1, sizeof(desc1), "returnstd.mem.lessThan(u8,%s,%s);}", p2, p1);
-        snprintf(asc2, sizeof(asc2), "return%s<%s;}", p1, p2);
-        snprintf(desc2, sizeof(desc2), "return%s>%s;}", p1, p2);
-        if (!strcmp(body, asc1) || !strcmp(body, asc2)) f->cmp = true;
-        else if (!strcmp(body, desc1) || !strcmp(body, desc2)) {
+        if (!to.ok) continue;
+        f->nkeys = fnKeys(text, text + to.u, f->keys, 4);
+        if (f->nkeys > 0) {
             f->cmp = true;
-            f->desc = true;
+            f->desc = f->keys[0].desc;
         }
     }
 }
@@ -2127,6 +2381,8 @@ static bool zigMarked(const char *a, const char *b) {
             /* a word mark is a whole word */
             if (wordCh(marks[i][0]) && c > a && wordCh(c[-1])) continue;
             if (wordCh(marks[i][n - 1]) && c + n < b && wordCh(c[n])) continue;
+            /* `) ||` is Aether's or */
+            if (!strcmp(marks[i], ") |") && c + n < b && c[n] == '|') continue;
             return true;
         }
     }
@@ -2221,7 +2477,9 @@ static int xLine(ZCx *cx, int l, ZBuf *o) {
         for (int i = 0; i < cx->nf; i++)
             if (cx->f[i].line == l) f = &cx->f[i];
         if (f && f->cmp) {
-            snprintf(L->why, sizeof(L->why), "`sorted(xs)` and `sorted_desc(xs)` need no comparing function");
+            snprintf(L->why, sizeof(L->why), "%s",
+                     f->nkeys > 0 && f->keys[0].field[0] ? "`sorted_by(rs, \"field\")` needs no comparing function"
+                                                          : "`sorted(xs)` and `sorted_desc(xs)` need no comparing function");
             snprintf(L->defName, sizeof(L->defName), "%s", f->name);
             cx->forms |= F_SORT;
             L->forms = cx->forms;
@@ -2285,20 +2543,25 @@ static unsigned markForms(const char *a, const char *b) {
                { "std.mem.sort", F_SORT }, { ".print(", F_OUT },          { ") : (", F_WHILE },
                { "for (", F_FOR },         { ") |", F_FOR },              { "var ", F_DECL },
                { ".len", F_LEN },          { "if (", F_IF },              { ".{", F_STRUCT },
-               { "defer ", F_ALLOC },      { "@import", F_IMPORT } };
+               { "defer ", F_ALLOC },      { "@import", F_IMPORT },       { ".?", F_OPT },
+               { "== null", F_OPT },       { "!= null", F_OPT } };
     unsigned f = 0;
     for (const char *c = a; c < b; c++)
         for (size_t i = 0; i < sizeof(fm) / sizeof(fm[0]); i++) {
             size_t n = strlen(fm[i].m);
-            if ((size_t)(b - c) >= n && !memcmp(c, fm[i].m, n)) f |= fm[i].bit;
+            if ((size_t)(b - c) >= n && !memcmp(c, fm[i].m, n) &&
+                !(fm[i].bit == F_FOR && fm[i].m[0] == ')' && c + n < b && c[n] == '|'))
+                f |= fm[i].bit;
         }
     return f;
 }
 
 static int xLineOrSame(ZCx *cx, int l, ZBuf *o) {
+    unsigned before = cx->forms;
     int r = xLine(cx, l, o);
     ZLine *L = &cx->L[l];
-    if (r == Z_FAIL) L->forms |= markForms(L->a, L->b);
+    /* the forms its attempt reached (a sort by a mean), and those its marks show */
+    if (r == Z_FAIL) L->forms |= (cx->forms & ~before) | markForms(L->a, L->b);
     if (r == Z_FAIL && L->kind == L_CODE && !zigMarked(L->a, L->b)) {
         /* an Aether line, or one the module cannot read: its names, when it declares them */
         aethLine(cx, L->a, L->b);
@@ -2448,7 +2711,9 @@ static ZCx *planFor(const char *src) {
         if (L->open == B_FN)
             for (int i = 0; i < cx->nf; i++)
                 if (cx->f[i].line == l && cx->f[i].cmp) cmpFn = true;
-        if (!((L->open == B_STRUCT || L->open == B_ARRAY || cmpFn) && L->closeLine > l)) continue;
+        /* `std.mem.sort(T, xs.items, {}, struct { ... }.lessThan);` over several lines */
+        bool sortCall = L->kind == L_CODE && (startsWith(L->a, L->b, "std.mem.sort(") || startsWith(L->a, L->b, "std.sort."));
+        if (!((L->open == B_STRUCT || L->open == B_ARRAY || cmpFn || sortCall) && L->closeLine > l)) continue;
         L->spanEnd = L->closeLine;
         for (int k = l + 1; k <= L->closeLine; k++) {
             ZLine *K = &cx->L[k];
@@ -2456,7 +2721,7 @@ static ZCx *planFor(const char *src) {
             K->quiet = true;
             K->aeth = false;
             snprintf(K->why, sizeof(K->why), "line %d holds the whole %s", l,
-                     L->open == B_STRUCT ? "struct" : L->open == B_ARRAY ? "list" : "function");
+                     sortCall ? "sort" : L->open == B_STRUCT ? "struct" : L->open == B_ARRAY ? "list" : "function");
         }
     }
     /* structs first: a line may use one declared below it */
@@ -2490,6 +2755,24 @@ static ZCx *planFor(const char *src) {
             bputn(&jo, cx->L[k].a, (size_t)(cx->L[k].b - cx->L[k].a));
         }
         if (jo.ok) readStruct(cx, joined, joined + jo.u);
+    }
+    /* each function's return type, for calls above it */
+    for (int i = 0; i < cx->nf; i++) {
+        ZFn *f = &cx->f[i];
+        if (f->isMain) continue;
+        ZLine *L = &cx->L[f->line];
+        const char *op = memchr(L->a, '(', (size_t)(L->b - L->a));
+        const char *ce = op ? matchClose(op, L->b) : NULL;
+        if (!ce) continue;
+        const char *r = skipSp(ce, L->b), *re = L->b;
+        if (re > r && re[-1] == '{') re--;
+        trim(&r, &re);
+        if (r < re && *r == '!') r++;
+        if (!zigType(cx, r, re, f->ret, sizeof(f->ret))) f->ret[0] = '\0';
+        if (spanIs(r, re, "u8"))
+            for (int k = f->line; k <= f->end; k++)
+                if (cx->L[k].kind == L_CODE && strstr(cx->L[k].a, "return '") && strstr(cx->L[k].a, "return '") < cx->L[k].b)
+                    snprintf(f->ret, sizeof(f->ret), "Text");
     }
     /* the lines, in order */
     cx->nv = 0;
@@ -2541,7 +2824,13 @@ static const struct {
     { F_MAP, "`std.StringHashMap(V).init(allocator)` is `{}`, a `Map[Text, V]`; `m.get(k).?` is `m[k]` and "
              "`m.contains(k)` is `has(m, k)`" },
     { F_LIST, "`std.ArrayList(T).init(allocator)` is `[]`, a `T[]`, and `try xs.append(x);` is `xs = xs + [x];`" },
-    { F_SORT, "`std.mem.sort([]const u8, xs.items, {}, lessThan);` is `xs = sorted(xs);`, with no `lessThan`" },
+    { F_SORT, "`std.mem.sort([]const u8, xs.items, {}, lessThan);` is `xs = sorted(xs);`, with no `lessThan`; records "
+              "sort by a field, `rs = sorted_by_desc(sorted_by(rs, \"name\"), \"score\");`, each sort stable, so names stay "
+              "in order within a score" },
+    { F_SORTKEY, "a sort by a computed value, such as a mean, is a sort by a field: add `mean: Real` to the type, set "
+                 "it on each record, then `rs = sorted_by_desc(sorted_by(rs, \"name\"), \"mean\");`" },
+    { F_OPT, "`const t = m.get(k);` goes: `t == null` is `!has(m, k)` and `t.?` is `m[k]`, and `if (m.get(k)) |v| {` "
+             "is `if has(m, k) { let v: V = m[k];`" },
     { F_OUT, "`try stdout.print(\"{s}: {d:.1}\\n\", .{ name, x });` is `fx { println(name, \": \", format_float(x, "
              "1)); }`" },
     { F_CAST, "`@as(f64, @floatFromInt(n))` is `real(n)`, and `@min(a, b)` is `min(a, b)`" },
@@ -2596,7 +2885,7 @@ static const char *zigHint(int line) {
             target = 0;
             for (int k = 1; k <= cx->n && !target; k++)
                 if (cx->L[k].res == Z_OK) target = k;
-            if (!target) return NULL;
+            if (!target && !delLead) return NULL;
         }
     } else if (cx->L[line].res != Z_OK) {
         /* the parser can stop a line late: the code line before it */
@@ -2610,18 +2899,25 @@ static const char *zigHint(int line) {
         if (!target)
             for (int l = 1; l <= cx->n && !target; l++)
                 if (cx->L[l].res == Z_OK) target = l;
-        if (!target) return NULL;
+        /* nothing the module can write out: the forms of a Zig error line still help */
+        if (!target && cx->L[line].res != Z_FAIL) return NULL;
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
-    if (delLead) told[delLead] = true;
+    /* a deleted function or struct goes whole */
+    int delEnd = delLead && cx->L[delLead].spanEnd > delLead ? cx->L[delLead].spanEnd : delLead;
+    for (int k = delLead; delLead && k <= delEnd; k++) told[k] = true;
     ZTold items[24];
-    items[0].line = target;
-    items[0].del = false;
-    int ni = 1, nk = 1;
-    size_t total = strlen(cx->L[target].xl);
-    told[target] = true;
-    for (int k = target + 1; k <= cx->L[target].spanEnd; k++) told[k] = true;
+    int ni = 0, nk = 0;
+    size_t total = 0;
+    if (target) {
+        items[0].line = target;
+        items[0].del = false;
+        ni = nk = 1;
+        total = strlen(cx->L[target].xl);
+        told[target] = true;
+        for (int k = target + 1; k <= cx->L[target].spanEnd; k++) told[k] = true;
+    }
     /* a deleted error line's name: the lines that use it first */
     if (delLead && cx->L[delLead].usedTo)
         for (int l = cx->L[delLead].usedFrom; l <= cx->L[delLead].usedTo && nk < 8; l++) {
@@ -2685,7 +2981,10 @@ static const char *zigHint(int line) {
     ZBuf h;
     binit(&h, g_zigHint, sizeof(g_zigHint));
     ZLine *F = &cx->L[target];
-    if (delLead) bputf(&h, "this is Zig: delete line %d: %s.", delLead, cx->L[delLead].why);
+    if (delLead && delEnd > delLead)
+        bputf(&h, "this is Zig: delete lines %d to %d: %s.", delLead, delEnd, cx->L[delLead].why);
+    else if (delLead) bputf(&h, "this is Zig: delete line %d: %s.", delLead, cx->L[delLead].why);
+    else if (!target) bput(&h, "this is Zig:");
     else if (target == line && F->spanEnd < 0) bputf(&h, "this is Zig: in Aether the line is `%s`.", F->xl);
     else {
         bput(&h, "this is Zig: in Aether line");
@@ -2696,7 +2995,7 @@ static const char *zigHint(int line) {
     }
     int rest[24], nr = 0;
     /* after a deleted line, the first line told is one of the rest */
-    for (int i = delLead ? 0 : 1; i < ni; i++)
+    for (int i = delLead || !target ? 0 : 1; i < ni; i++)
         if (!items[i].del) rest[nr++] = i;
     for (int i = 1; i < nr; i++)
         for (int k = i; k > 0 && items[rest[k]].line < items[rest[k - 1]].line; k--) {
@@ -2754,8 +3053,13 @@ static const char *zigHint(int line) {
         lastMore = l;
     }
     if (more) {
-        if (more == 1) bputf(&h, " Line %d is Zig as well", firstMore);
-        else bputf(&h, " %d more lines, %d to %d, are still Zig", more, firstMore, lastMore);
+        bool only = !target && !delLead && !ni;
+        if (more == 1 && cx->L[firstMore].spanEnd > firstMore)
+            bputf(&h, only ? " lines %d to %d are still Zig" : " Lines %d to %d are Zig as well", firstMore,
+                  cx->L[firstMore].spanEnd);
+        else if (more == 1) bputf(&h, only ? " line %d is still Zig" : " Line %d is Zig as well", firstMore);
+        else bputf(&h, only ? " %d lines, %d to %d, are still Zig" : " %d more lines, %d to %d, are still Zig", more,
+                   firstMore, lastMore);
         /* five forms: those the told lines do not show, by the line they are on, then the rest */
         int nf = 0;
         unsigned shown = 0;
@@ -2777,9 +3081,12 @@ static const char *zigHint(int line) {
     }
     free(told);
     if (!h.ok) return NULL;
-    g_zigLastSrc = src;
-    g_zigLastLen = strlen(src);
-    g_zigLastLine = line;
+    /* a muted pass (the forward-declaration pre-pass) prints nothing: its hint is no repeat */
+    if (!aetherStderrMuted()) {
+        g_zigLastSrc = src;
+        g_zigLastLen = strlen(src);
+        g_zigLastLine = line;
+    }
     return g_zigHint;
 }
 

@@ -1,0 +1,2 @@
+Lines 6, 12, 13, 14, 16, 17, 19 and 20 are Zig as well
+`let it: Text[] = split(line, ",");`

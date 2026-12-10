@@ -1,0 +1,2 @@
+Delete line 37: `top == null` is `!has(subject_top, subject)`, and `top.?` is `subject_top[subject]`.
+`if !has(subject_top, subject) || score > subject_top[subject].best_score
