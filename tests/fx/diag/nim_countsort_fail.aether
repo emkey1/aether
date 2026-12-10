@@ -1,0 +1,47 @@
+
+// loans: member,book,days
+type Member { name: Text; loans: Int; days: Int; longest: Int; longestBook: Text; late: Bool; }
+
+  let data: Text[] = ["Ana,Dune,12", "bob,Neuromancer,21", "cy,Dune,7", "ana,Project Hail Mary,7", "bad line", "dee,Dune,3", "Bob,Snow Crash,15", "ana,Dune,0", "eve,Dune,61", "frank,Dune,abc", ",,", "", "bo,Emma,45", "cy,Dune,14", "emma,Emma,22", "Bo,Emma,4"];
+
+  let members: Map[Text, Member] = {};
+  let bookCount: Map[Text, Int] = {};
+  let skipped: Int = 0;
+
+  loop line in data {
+    let fields: Text[] = []; loop it in split(line, ",") { fields = fields + [trim(it)]; }
+    if length(fields) != 3 || fields[0] == "" || fields[1] == "" { skipped += 1; continue; }
+    let key: Text = lower(fields[0]);
+    let book: Text = fields[1];
+    let (days, daysOk) = try_parse_int(fields[2]); if !daysOk { days = -1; }
+    if !(days >= 1 && days <= 60) { skipped += 1; continue; }
+    if !has(members, key) { members[key] = new Member { name: key }; }
+    let m: Member = members[key];
+    m.loans += 1;
+    m.days += days;
+    if days > m.longest || (days == m.longest && book < m.longestBook) { m.longest = days; m.longestBook = book; }
+    if days > 21 { m.late = true; }
+    members[key] = m;
+    bookCount[book] = get(bookCount, book, 0) + 1; }
+
+  loop name in sorted(keys(members)) {
+    let m: Member = members[name];
+    let mean: Real = m.days / m.loans;
+    echo &"{name}: {m.loans} loans, {m.days} days, mean {mean:.1f}, longest {m.longestBook}" & (if m.late: " late" else: "")
+
+  var ranked = toSeq(members.values)
+  ranked.sort(proc (a, b: Member): int =
+    result = cmp(b.days, a.days)
+    if result == 0:
+      result = cmp(a.name, b.name)
+  )
+  echo "by days: ", ranked.mapIt(it.name).join(", ")
+
+  bookCount.sort()
+  var parts: seq[string] = @[]
+  for book, n in bookCount:
+    parts.add(book & " " & $n)
+  echo "books: ", parts.join(", ")
+
+  echo "skipped: ", $skipped
+

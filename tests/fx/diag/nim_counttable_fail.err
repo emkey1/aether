@@ -1,0 +1,4 @@
+this is Nim: delete line 1: Aether's builtins need no `import`.
+`let bookCount: Map[Text, Int] = {};`
+`let fields: Text[] = []; loop it in split(line, ",") { fields = fields + [trim(it)]; }`
+Delete lines 12 and 64: an Aether program runs its lines from the top

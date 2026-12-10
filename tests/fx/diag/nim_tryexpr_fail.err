@@ -1,0 +1,5 @@
+this is Nim: in Aether lines 13 to 15 are
+`let (days, daysOk) = try_parse_int(fields[2]); if !daysOk { days = -1; }`
+`if !has(members, key) { members[key] = new Member { name: key }; }`
+`initCountTable[string]()` is `{}`, a `Map[Text, Int]`, and `t.inc(k)` is `t[k] = get(t, k, 0) + 1;`
+!} members[key];

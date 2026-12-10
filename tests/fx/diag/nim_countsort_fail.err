@@ -1,0 +1,4 @@
++ m.longestBook + (if m.late { " late" } else { "" })); } }`
+`let rankedNames: Text[] = []; loop it in ranked { rankedNames = rankedNames + [it.name]; } fx { println("by days: ", join(rankedNames, ", ")); }`
+bookCountRows = sorted_by_desc(sorted_by(bookCountRows, "key"), "n");`
+`loop bookRow in bookCountRows { let book: Text = bookRow.key; let n: Int = bookRow.n; parts = parts + [book + " " + int_to_text(n)]; }`

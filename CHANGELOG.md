@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-4
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's rounds 1352 to 1356, the Nim series' two tasks.
+
+- The Nim module tells more of Nim: `initCountTable[string]()` (a `Map[Text, Int]`), `t.inc(k)` and `inc(t, k)` (a
+  count kept with `get`), a count table's `t.sort()` (records of key and count, sorted by count then key) and the
+  `for k, n in t:` after it, `xs.mapIt(...)` (a list built in a loop before the line, under the declared name when
+  the whole value is the `mapIt`), `let n = try: parseInt(s) except ValueError: -1` (`try_parse_int` with the
+  fallback), an `if c: a else: b` used as a value, and `t.mgetOrPut(k, v)` alone on its line (only the put; it left a
+  bare `t[k];` before). In a program mended part way it knows the element type of `loop x in sorted(keys(m))`,
+  `sorted(...)`, `sorted_desc(...)`, `reversed(...)` and `values(m)`. Among the forms it names for the lines it
+  does not tell, `echo` and the sorts now come first (round 1352's program printed with bare `println`).
+- An anonymous record type, `let bookRows: {name: Text, n: Int}[] = [];`, was "missing operator or `=` between `{`
+  and `name`?": it is now "Aether has no anonymous record type", with the type declared under a name from the
+  list's (`type BookRow { name: Text; n: Int; }`), the line told with it, and up to three later lines'
+  `{name: b, n: 1}` literals told as `new BookRow { ... }`.
+
 ## 2026-12-10-3
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
