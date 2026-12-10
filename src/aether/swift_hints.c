@@ -365,6 +365,7 @@ typedef struct {
     char ret[64];
     bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
     int line, end;
+    char owner[48]; /* a method's type */
 } SFn;
 
 typedef struct {
@@ -377,6 +378,8 @@ typedef struct {
     int blockEnd; /* an opener's `}` line */
     int parent;   /* the opener whose block holds it */
     bool aeth;
+    bool tyBlk;        /* a struct or class whose block holds methods: a type with its fields and methods inside */
+    char tyName[48];
     unsigned forms;
     char xl[SXL];
     char why[200];
@@ -461,6 +464,12 @@ static const char *fieldTy(STy *t, const char *f) {
 static SFn *findFn(SCx *cx, const char *nm) {
     for (int i = 0; i < cx->nf; i++)
         if (!strcmp(cx->f[i].name, nm)) return &cx->f[i];
+    return NULL;
+}
+
+static SFn *findMethod(SCx *cx, const char *ty, const char *nm) {
+    for (int i = 0; i < cx->nf; i++)
+        if (!strcmp(cx->f[i].owner, ty) && !strcmp(cx->f[i].name, nm)) return &cx->f[i];
     return NULL;
 }
 
@@ -1493,6 +1502,36 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     }
     const char *t = r->t;
     STy *T = findTy(cx, t);
+    if (T && call) {
+        /* a method of the program's type: `s.apply(op, n)` (round 1396) */
+        SFn *F = findMethod(cx, T->name, m);
+        if (!F || F->opt || na != F->np) return false;
+        char args[900];
+        SBuf ab;
+        binit(&ab, args, sizeof(args));
+        for (int i = 0; i < na; i++) {
+            XV x = a[i].v;
+            if (x.opt || x.clo || a[i].lab[0]) return false;
+            if (x.pipe && !settle(cx, &x, F->pn[i])) return false;
+            if (!strcmp(F->pt[i], "Real") && !strcmp(x.t, "Int")) asReal(&x);
+            else if (strcmp(F->pt[i], x.t)) return false;
+            bputf(&ab, "%s%s", i ? ", " : "", x.s);
+        }
+        if (!ab.ok) return false;
+        paren(r, P_ATOM);
+        cx->forms |= F_METHOD;
+        return xset(v, F->ret[0] ? F->ret : "Void", P_ATOM, "%s.%s(%s)", r->s, m, args);
+    }
+    if (g_kt && !strcmp(t, "Text") && call && (na == 1 || na == 2) && (!strcmp(m, "padEnd") || !strcmp(m, "padStart")) &&
+        !strcmp(a[0].v.t, "Int") && !a[0].v.opt && (na == 1 || !strcmp(a[1].v.t, "Text"))) {
+        /* Kotlin's `s.padEnd(5)`: the text and `repeat(" ", 5 - length(s))` (round 1396) */
+        const char *ch = na == 2 ? a[1].v.s : "\" \"";
+        XV w = a[0].v;
+        paren(&w, P_ADD);
+        cx->forms |= F_FMT;
+        if (!strcmp(m, "padEnd")) return xset(v, "Text", P_ADD, "%s + repeat(%s, %s - length(%s))", r->s, ch, w.s, r->s);
+        return xset(v, "Text", P_ADD, "repeat(%s, %s - length(%s)) + %s", ch, w.s, r->s, r->s);
+    }
     if (T && !call) {
         const char *ft = fieldTy(T, m);
         if (ft) {
@@ -1506,6 +1545,16 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (isMap(t)) {
         char vt[64];
         valOf(t, vt, sizeof(vt));
+        if (g_kt && !strcmp(m, "getOrPut") && call && na == 2 && wordOnly(r->s) && !a[0].v.opt && !a[1].v.opt &&
+            !a[0].v.pipe && !a[1].v.clo) {
+            /* Kotlin's `m.getOrPut(k) { v }`: put it when it is missing, then read it (round 1396) */
+            XV d = a[1].v;
+            if (d.pipe && !settle(cx, &d, "value")) return false;
+            if (strcmp(d.t, vt) || strcmp(a[0].v.t, "Text")) return false;
+            if (!preAdd(cx, "if !has(%s, %s) { %s[%s] = %s; }", r->s, a[0].v.s, r->s, a[0].v.s, d.s)) return false;
+            cx->forms |= F_MAP;
+            return xset(v, vt, P_ATOM, "%s[%s]", r->s, a[0].v.s);
+        }
         if (!strcmp(m, "keys") && !call) return xset(v, "Text[]", P_ATOM, "keys(%s)", r->s);
         if (!strcmp(m, "values") && !call) {
             char lt[64];
@@ -1952,6 +2001,13 @@ static bool xAtom(SCx *cx, XV *v) {
         xset(v, "", P_ATOM, "nil");
         v->nil = true;
         return true;
+    }
+    if (!strcmp(nm, "self")) {
+        /* a method's record */
+        SVar *sv = findVs(cx, "self");
+        if (!sv || strcmp(sv->alias, "self")) return false;
+        g_p++;
+        return xset(v, sv->ty, P_ATOM, "self");
     }
     if (isKeyword(i)) return false;
     SEnum *En = findEnum(cx, nm);
@@ -3531,6 +3587,57 @@ static bool readStruct(SCx *cx, int from, int to, STy **out) {
     return true;
 }
 
+/* a type with methods: its fields, from the head's parentheses (Kotlin's constructor) and the block's `let` and `var`
+ * lines, read as one struct */
+static PSCAL_THREAD_LOCAL char g_tyBuf[4000];
+
+static void readTyBlock(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    if (!lexRange(L->a, L->b) || g_nt < 3 || g_t[1].k != K_ID) return;
+    char nm[48];
+    tokText(1, nm, sizeof(nm));
+    SBuf b;
+    binit(&b, g_tyBuf, sizeof(g_tyBuf));
+    bputf(&b, "struct %s {", nm);
+    if (tIs(2, "(")) {
+        int c = closeOf(2);
+        if (c < 0 || !tIs(c + 1, "{")) return;
+        /* the text inside the parentheses, its commas `;` */
+        const char *p = g_t[2].a + 1, *e = g_t[c].a;
+        int d = 0;
+        bput(&b, " ");
+        for (; p < e; p++) {
+            if (*p == '"') {
+                const char *se = swStrEnd(p, e);
+                if (!se) return;
+                bputn(&b, p, (size_t)(se - p));
+                p = se - 1;
+                continue;
+            }
+            if (*p == '(' || *p == '[') d++;
+            else if (*p == ')' || *p == ']') d--;
+            if (*p == ',' && !d) bput(&b, ";");
+            else bputn(&b, p, 1);
+        }
+        bput(&b, ";");
+    } else if (!tIs(2, "{")) return;
+    for (int k = l + 1; k < L->blockEnd; k++) {
+        SLine *K = &cx->L[k];
+        if (K->parent != l || K->kind != L_CODE) continue;
+        if (firstWord(K, "let") || firstWord(K, "var")) {
+            bput(&b, " ");
+            bputn(&b, K->a, (size_t)(K->b - K->a));
+            bput(&b, ";");
+        } else if (!firstWord(K, "func") && !(K->b == K->a + 1 && *K->a == '}'))
+            return;
+    }
+    bput(&b, " }");
+    if (!b.ok || !lexRange(g_tyBuf, g_tyBuf + strlen(g_tyBuf))) return;
+    STy *T;
+    if (!readStruct(cx, 0, g_nt, &T)) return;
+    snprintf(L->tyName, sizeof(L->tyName), "%s", nm);
+}
+
 /* the struct in Aether: the type, and a function for each computed property */
 static bool xStruct(SCx *cx, int from, int to, SBuf *o) {
     STy *T = NULL;
@@ -3751,6 +3858,19 @@ static bool xFuncHead(SCx *cx, int l, SBuf *o) {
     for (int p = 0; p < F->np; p++) bputf(o, "%s%s: %s", p ? ", " : "", F->pn[p], F->pt[p]);
     if (F->opt) bputf(o, ") -> (%s, Bool) {", F->ret);
     else bputf(o, ") -> %s {", F->ret[0] ? F->ret : "Void");
+    STy *OT = F->owner[0] ? findTy(cx, F->owner) : NULL;
+    if (OT) {
+        /* in a method a field is `self.field` (round 1396); the parameters, read after, come first */
+        char al[64];
+        bindAlias(cx, "self", OT->name, "self");
+        cx->v[cx->nv - 1].end = F->end;
+        for (int f = 0; f < OT->nf; f++) {
+            snprintf(al, sizeof(al), "self.%s", OT->fn[f]);
+            bindAlias(cx, OT->fn[f], OT->ft[f], al);
+            cx->v[cx->nv - 1].end = F->end;
+        }
+        cx->forms |= F_TYPE;
+    }
     for (int p = 0; p < F->np; p++) {
         SVar *v = addVs(cx, F->pn[p], F->pt[p], F->end);
         if (v) v->line = l;
@@ -3838,6 +3958,47 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
         return R_FAIL;
     }
     if (tIs(0, "else") && g_nt == 2 && tIs(1, "{")) return R_SAME;
+    if (L->tyBlk) {
+        /* `struct Stock(let sku: String) {`: `type Stock { sku: Text;` (round 1396) */
+        STy *T = L->tyName[0] ? findTy(cx, L->tyName) : NULL;
+        if (!T) return R_FAIL;
+        bputf(o, "type %s {", T->name);
+        if (tIs(2, "(")) {
+            int c = closeOf(2);
+            for (int k = 3; k < c;) {
+                int e = findTop(k, c, ",");
+                if (e < 0) e = c;
+                int q = k;
+                if (tIs(q, "let") || tIs(q, "var")) q++;
+                char f[32];
+                tokText(q, f, sizeof(f));
+                const char *ft = fieldTy(T, f);
+                if (!ft || findTop(q, e, "=") > 0) return R_FAIL;
+                bputf(o, " %s: %s;", f, ft);
+                k = e + 1;
+            }
+        }
+        cx->forms |= F_TYPE;
+        return o->ok ? R_OK : R_FAIL;
+    }
+    if (L->parent && cx->L[L->parent].tyBlk && (tIs(0, "let") || tIs(0, "var")) && g_t[1].k == K_ID) {
+        /* a field: `var qty = 0` is `qty: Int = 0;` */
+        STy *T = cx->L[L->parent].tyName[0] ? findTy(cx, cx->L[L->parent].tyName) : NULL;
+        char f[32];
+        tokText(1, f, sizeof(f));
+        const char *ft = T ? fieldTy(T, f) : NULL;
+        if (!ft) return R_FAIL;
+        int eq = findTop(2, g_nt, "=");
+        if (eq < 0) bputf(o, "%s: %s;", f, ft);
+        else {
+            XV d;
+            if (!xSub(cx, eq + 1, g_nt, &d) || d.opt || d.pipe) return R_FAIL;
+            if (!strcmp(ft, "Real")) asReal(&d);
+            bputf(o, "%s: %s = %s;", f, ft, d.s);
+        }
+        cx->forms |= F_TYPE;
+        return o->ok ? R_OK : R_FAIL;
+    }
     if (tIs(0, "struct") || tIs(0, "class")) {
         if (!xStruct(cx, 0, g_nt, o)) return R_FAIL;
         return R_OK;
@@ -3984,6 +4145,15 @@ static SCx *planFor(const char *src) {
         SLine *L = &cx->L[l];
         L->spanEnd = l;
         if (L->kind != L_CODE || L->inSpan) continue;
+        if ((firstWord(L, "struct") || firstWord(L, "class")) && isOpenerLine(L) && L->blockEnd > l) {
+            /* a type with methods: its lines are read one by one, inside `type Name { ... }` (round 1396) */
+            for (int k = l + 1; k < L->blockEnd && !L->tyBlk; k++)
+                if (cx->L[k].parent == l && cx->L[k].kind == L_CODE && firstWord(&cx->L[k], "func")) L->tyBlk = true;
+            if (L->tyBlk) {
+                L->opener = true;
+                continue;
+            }
+        }
         L->opener = isOpenerLine(L) && !firstWord(L, "struct") && !firstWord(L, "class") && !firstWord(L, "switch") &&
                     !firstWord(L, "enum") && !aethLine(L);
         int net = netBrackets(L->a, L->b, NULL);
@@ -4028,13 +4198,19 @@ static SCx *planFor(const char *src) {
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
         if (L->kind != L_CODE || L->inSpan) continue;
-        if (firstWord(L, "struct") || firstWord(L, "class")) {
+        if (L->tyBlk) readTyBlock(cx, l);
+        else if (firstWord(L, "struct") || firstWord(L, "class")) {
             if (lexRange(L->a, cx->L[L->spanEnd].b)) {
                 STy *T;
                 readStruct(cx, 0, g_nt, &T);
             }
         } else if (firstWord(L, "enum")) readEnum(cx, l);
-        else if (firstWord(L, "func")) readFunc(cx, l);
+        else if (firstWord(L, "func")) {
+            int before = cx->nf;
+            readFunc(cx, l);
+            if (cx->nf > before && L->parent && cx->L[L->parent].tyBlk)
+                snprintf(cx->f[cx->nf - 1].owner, sizeof(cx->f[0].owner), "%s", cx->L[L->parent].tyName);
+        }
         else if (aethLine(L) && (firstWord(L, "type") || firstWord(L, "fn"))) learnAeth(cx, l);
     }
     reviveEnums(cx);
@@ -4159,6 +4335,7 @@ static PSCAL_THREAD_LOCAL const char *g_kSrc, *g_kEnd;
 static PSCAL_THREAD_LOCAL char *g_kPool;
 static PSCAL_THREAD_LOCAL size_t g_kPoolU, g_kPoolN;
 static PSCAL_THREAD_LOCAL bool g_kBad;
+static PSCAL_THREAD_LOCAL bool g_kSub; /* the rewrite is a template's `${...}` */
 static PSCAL_THREAD_LOCAL char g_kCls[16][48];
 static PSCAL_THREAD_LOCAL char g_kClsF[16][12][48];
 static PSCAL_THREAD_LOCAL int g_kClsN[16], g_kNcls;
@@ -4775,8 +4952,12 @@ static void ktWords(void) {
                         break;
                     }
                 }
-        } else if ((ktIs(i, "getOrElse") || ktIs(i, "getOrPut")) && call && c > 0 && ktIs(c + 1, "{") &&
-                   g_kk[c + 1].match > 0) {
+        } else if (ktIs(i, "getOrPut") && call && c > 0 && ktIs(c + 1, "{") && g_kk[c + 1].match > 0) {
+            /* `m.getOrPut(k) { v }`: `m.getOrPut(k, v)`, which the reader tells (round 1396) */
+            ktRep(c, ",");
+            g_kk[c + 1].gone = true;
+            ktRep(g_kk[c + 1].match, ")");
+        } else if (ktIs(i, "getOrElse") && call && c > 0 && ktIs(c + 1, "{") && g_kk[c + 1].match > 0) {
             g_kk[i - 1].gone = true;
             k->gone = true;
             ktRep(i + 1, "[");
@@ -4820,6 +5001,14 @@ static void ktWords(void) {
         } else if ((ktIs(i, "firstOrNull") || ktIs(i, "lastOrNull")) && empty) {
             k->rep = ktIs(i, "firstOrNull") ? "first" : "last";
             ktGone(i + 1, i + 3);
+        } else if (ktIs(i, "joinToString") && ((call && c > 0 && ktIs(c + 1, "{") && g_kk[c + 1].match > 0) ||
+                                                (lam && g_kk[i + 1].match > 0))) {
+            /* `xs.joinToString(", ") { ... }`: `xs.map { ... }.joined(separator: ", ")` (round 1396) */
+            int lb = call ? c + 1 : i + 1;
+            const char *sep = call && c > i + 2 ? ktRange(i + 2, c, NULL, NULL) : "\", \"";
+            k->rep = "map";
+            if (call) ktGone(i + 1, c + 1);
+            ktPost(g_kk[lb].match, ktFmt(".joined(separator: %s)", sep));
         } else if (ktIs(i, "joinToString") && call && !ktIs(c + 1, "{")) {
             k->rep = "joined";
             if (empty) ktPost(i + 1, "separator: \", \"");
@@ -4855,10 +5044,19 @@ static int ktFindCls(int i) {
 /* `data class Grade(val student: String, ...)`: `struct Grade { let student: String; ... }` */
 static void ktClasses(void) {
     for (int i = 0; i + 2 < g_kn && !g_kBad; i++) {
-        if (!ktIs(i, "class") || !ktName(i + 1) || !ktIs(i + 2, "(") || g_kNcls >= 16) continue;
+        if (!ktIs(i, "class") || !ktName(i + 1) || g_kNcls >= 16) continue;
         if (i > 0 && g_kk[i - 1].line == g_kk[i].line && !ktIs(i - 1, "data")) continue;
+        if (ktIs(i + 2, "{")) {
+            /* `class Stock {`: a type with a body (round 1396) */
+            ktRep(i, "struct");
+            continue;
+        }
+        if (!ktIs(i + 2, "(")) continue;
         int c = g_kk[i + 2].match;
         if (c < 0) continue;
+        /* `class Stock(val sku: String) {`: the constructor's fields stay in their parentheses, and the Swift reader
+         * reads the type with its methods (round 1396) */
+        bool body = ktIs(c + 1, "{") && g_kk[c + 1].line == g_kk[c].line;
         int ci = g_kNcls;
         ktText(i + 1, g_kCls[ci], sizeof(g_kCls[ci]));
         g_kClsN[ci] = 0;
@@ -4883,7 +5081,7 @@ static void ktClasses(void) {
                 else if (ktIs(e, ")") || ktIs(e, "]")) d--;
                 e++;
             }
-            if (e < c) ktRep(e, ";");
+            if (e < c && !body) ktRep(e, ";");
             p = e + 1;
         }
         if (!ok) {
@@ -4893,11 +5091,9 @@ static void ktClasses(void) {
         g_kNcls++;
         if (i > 0 && ktIs(i - 1, "data")) g_kk[i - 1].gone = true;
         ktRep(i, "struct");
+        if (body) continue;
         ktRep(i + 2, " { ");
-        if (ktIs(c + 1, "{") && g_kk[c + 1].line == g_kk[c].line) {
-            ktRep(c, ";");
-            g_kk[c + 1].gone = true;
-        } else ktRep(c, " }");
+        ktRep(c, " }");
     }
 }
 
@@ -5005,9 +5201,9 @@ static void ktHeads(void) {
         if ((ktIs(i, "if") || ktIs(i, "while") || ktIs(i, "for")) && ktIs(i + 1, "(")) {
             int c = g_kk[i + 1].match;
             if (c < 0) continue;
-            bool expr = ktIs(i, "if") && i > 0 &&
+            bool expr = ktIs(i, "if") && ((i == 0 && g_kSub) || (i > 0 &&
                         (ktIs(i - 1, "=") || ktIs(i - 1, "return") || ktIs(i - 1, "(") || ktIs(i - 1, ",") ||
-                         ktIs(i - 1, "->") || ktIs(i - 1, "+") || ktIs(i - 1, "?:"));
+                         ktIs(i - 1, "->") || ktIs(i - 1, "+") || ktIs(i - 1, "?:"))));
             if (expr) {
                 int el = -1;
                 for (int q = c + 1, d = 0; q < g_kn; q++) {
@@ -5039,6 +5235,70 @@ static void ktHeads(void) {
     }
 }
 
+/* `when (op) {` with `"in" -> ...` arms on their own lines: Swift's `switch op {` and `case "in": ...`; `else ->` is
+ * `default:`, an arm's `{ }` goes, and `when {` with conditions is `switch true {` with `case _ where c:` (round 1396).
+ * A `when` that gives a value is left as it is. */
+static void ktWhens(void) {
+    for (int i = 0; i + 1 < g_kn && !g_kBad; i++) {
+        if (!ktIs(i, "when") || (i > 0 && g_kk[i - 1].line == g_kk[i].line)) continue;
+        bool subj = ktIs(i + 1, "(");
+        int ob = subj ? g_kk[i + 1].match + 1 : i + 1;
+        if (ob <= i || !ktIs(ob, "{") || g_kk[ob].match < 0) continue;
+        int cb = g_kk[ob].match;
+        bool ok = true;
+        /* first see that every arm reads */
+        for (int pass = 0; pass < 2 && ok; pass++) {
+            int q = ob + 1;
+            while (q < cb && ok) {
+                if (g_kk[q].line == g_kk[q - 1].line) {
+                    ok = false;
+                    break;
+                }
+                int ar = -1;
+                for (int j = q, d = 0; j < cb && g_kk[j].line == g_kk[q].line; j++) {
+                    if (ktIs(j, "(") || ktIs(j, "[") || ktIs(j, "{")) d++;
+                    else if (ktIs(j, ")") || ktIs(j, "]") || ktIs(j, "}")) d--;
+                    else if (!d && ktIs(j, "->")) {
+                        ar = j;
+                        break;
+                    }
+                }
+                if (ar < 0 || ar == q || ktIs(q, "is") || ktIs(q, "!is") || ktIs(q, "in") || ktIs(q, "!in")) {
+                    ok = false;
+                    break;
+                }
+                int bq = ar + 1, next;
+                if (ktIs(bq, "{") && g_kk[bq].match > 0) next = g_kk[bq].match + 1;
+                else {
+                    next = ktStmtEnd(bq);
+                    if (next <= bq || ktIs(next, ";") || ktIs(next, "else")) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (pass == 1) {
+                    if (ktIs(q, "else") && ar == q + 1) ktSet(q, ar + 1, "default:");
+                    else {
+                        ktPre(q, subj ? "case " : "case _ where ");
+                        ktRep(ar, ":");
+                    }
+                    if (ktIs(bq, "{") && g_kk[bq].match > 0) {
+                        g_kk[bq].gone = true;
+                        g_kk[g_kk[bq].match].gone = true;
+                    }
+                }
+                q = next;
+            }
+        }
+        if (!ok) continue;
+        if (subj) {
+            ktRep(i, "switch");
+            ktRep(i + 1, "");
+            ktRep(ob - 1, "");
+        } else ktRep(i, "switch true");
+    }
+}
+
 /* `in` and `!in` as operators: Swift's reader takes them (g_kt), the range in parentheses */
 static void ktIns(void) {
     for (int i = 1; i + 1 < g_kn && !g_kBad; i++) {
@@ -5067,6 +5327,10 @@ static void ktIns(void) {
         if (rng) {
             ktPre(i + 1, "(");
             ktPost(e - 1, ")");
+        } else if ((ktIs(i + 1, "setOf") || ktIs(i + 1, "listOf")) && ktIs(i + 2, "(") && g_kk[i + 2].match == e - 1) {
+            /* `op !in setOf("in", "out")`: a list the reader looks in (round 1396) */
+            ktRep(i + 1, "[");
+            ktRep(e - 1, "]");
         }
     }
 }
@@ -5244,10 +5508,19 @@ static void ktCtors(void) {
 /* Kotlin's smart cast: after `if (g == null) { ...; continue }` a use of `g` is Swift's `g!` */
 static void ktSmart(void) {
     for (int i = 0; i + 5 < g_kn && !g_kBad; i++) {
-        if (!ktIs(i, "if") || !ktIs(i + 1, "(") || !ktName(i + 2) || !ktIs(i + 3, "==") || !ktIs(i + 4, "null") ||
-            !ktIs(i + 5, ")"))
-            continue;
-        int body = i + 6, be = ktIs(body, "{") ? g_kk[body].match : ktStmtEnd(body) - 1;
+        if (!ktIs(i, "if") || !ktIs(i + 1, "(") || g_kk[i + 1].match < 0) continue;
+        int pc = g_kk[i + 1].match;
+        /* `x == null` as a whole operand of the condition's `||` (round 1396: `|| n == null || n <= 0 ||`) */
+        int xn = -1;
+        for (int q = i + 2, d = 0; q + 2 < pc && xn < 0; q++) {
+            if (ktIs(q, "(") || ktIs(q, "[")) d++;
+            else if (ktIs(q, ")") || ktIs(q, "]")) d--;
+            else if (!d && ktName(q) && ktIs(q + 1, "==") && ktIs(q + 2, "null") && (q == i + 2 || ktIs(q - 1, "||")) &&
+                     (q + 3 == pc || ktIs(q + 3, "||")))
+                xn = q;
+        }
+        if (xn < 0) continue;
+        int body = pc + 1, be = ktIs(body, "{") ? g_kk[body].match : ktStmtEnd(body) - 1;
         if (be < 0) continue;
         bool jumps = false;
         for (int q = body; q <= be; q++)
@@ -5266,8 +5539,9 @@ static void ktSmart(void) {
             }
         }
         char nm[48];
-        ktText(i + 2, nm, sizeof(nm));
-        for (int q = be + 1; q < end; q++) {
+        ktText(xn, nm, sizeof(nm));
+        for (int q = xn + 3; q < end; q++) {
+            if (q > pc && q <= be) continue;
             if (g_kk[q].k != 'i' || !ktIs(q, nm)) continue;
             if ((q > 0 && (ktIs(q - 1, ".") || ktIs(q - 1, "?.") || ktIs(q - 1, "val") || ktIs(q - 1, "var"))) ||
                 ktIs(q + 1, "=") || ktIs(q + 1, "==") || ktIs(q + 1, "!=") || ktIs(q + 1, "!!") || ktIs(q + 1, "?.") ||
@@ -5288,6 +5562,7 @@ static bool ktRun(const char *a, const char *b, bool whole) {
         ktClasses();
         ktFunHeads();
         ktDecls();
+        ktWhens();
         ktHeads();
         ktIns();
         ktLambdas();
@@ -5295,6 +5570,10 @@ static bool ktRun(const char *a, const char *b, bool whole) {
         ktCtors();
         ktSmart();
     } else {
+        /* a template's `${if (c) a else b}` is a value */
+        g_kSub = true;
+        ktHeads();
+        g_kSub = false;
         ktIns();
         ktLambdas();
         ktSorts();
@@ -5362,7 +5641,7 @@ static const char *ktRewrite(const char *src) {
 }
 
 /* a program in Kotlin's words: `fun`, `val`, `listOf`, `println("$x")`, and no Aether line yet */
-static bool aetherLooksLikeKotlin(const char *src) {
+bool aetherLooksLikeKotlin(const char *src) {
     if (!src) return false;
     int strong = 0, fun = 0;
     for (const char *ls = src; *ls;) {

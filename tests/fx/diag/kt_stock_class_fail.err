@@ -1,0 +1,11 @@
+[SYN-001]
+hint: this is Kotlin: in Aether the line is `type Stock { sku: Text;`.
+`qty: Int = 0;`, `moves: Int = 0;`, `fn apply(op: Text, n: Int) -> Bool {`
+`if op == "in" { self.qty += n; } else if op == "out" { if n > self.qty { ret false; } self.qty -= n; } else if op == "count" { self.qty = n; }`
+`self.moves += 1;`
+`if sku == "" || !nOk || n <= 0 || !contains(["in", "out", "count"], op) { skipped += 1; continue; }`
+`if !has(stock, sku) { stock[sku] = new Stock { sku: sku }; } let s: Stock = stock[sku];`
+`if !s.apply(op, n) { refused += 1; }`
+repeat(" ", 5 - length(s.sku))
+!still Kotlin
+!this is Zig

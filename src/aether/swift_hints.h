@@ -9,4 +9,7 @@ const char *aetherSwiftLineHint(int line);
 /* Whether the source is plainly Swift. */
 bool aetherLooksLikeSwift(const char *src);
 
+/* Whether the source is plainly Kotlin, which the Swift reader reads in Swift's words. */
+bool aetherLooksLikeKotlin(const char *src);
+
 #endif

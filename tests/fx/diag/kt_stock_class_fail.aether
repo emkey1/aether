@@ -1,0 +1,49 @@
+// stock moves: sku:op:qty
+class Stock(val sku: String) {
+    var qty = 0
+    var moves = 0
+    fun apply(op: String, n: Int): Boolean {
+        when (op) {
+            "in" -> qty += n
+            "out" -> {
+                if (n > qty) return false
+                qty -= n
+            }
+            "count" -> qty = n
+        }
+        moves++
+        return true
+    }
+}
+
+val lines = listOf(
+    "A12:in:40", "b7:in:10", "A12:out:15", "c3:in:5", "b7:out:10",
+    "bad", "A12:out:100", "d9:in:x", ":in:4", "c3:count:0",
+    "a12:in:10", "b7:move:3", " c3 :in:0", "E5:in:8", "e5:out:8",
+    "A12:count:35", "f1:out:2", "C3:count:2"
+)
+
+fun main() {
+    val stock = mutableMapOf<String, Stock>()
+    var refused = 0
+    var skipped = 0
+
+    for (line in lines) {
+        val parts = line.split(":")
+        if (parts.size != 3) { skipped++; continue }
+        val sku = parts[0].trim().uppercase()
+        val op = parts[1].trim()
+        val n = parts[2].trim().toIntOrNull()
+        if (sku.isEmpty() || n == null || n <= 0 || op !in setOf("in", "out", "count")) { skipped++; continue }
+        val s = stock.getOrPut(sku) { Stock(sku) }
+        if (!s.apply(op, n)) refused++
+    }
+
+    for (s in stock.values.sortedBy { it.sku }) println("${s.sku.padEnd(5)}${s.qty.toString().padStart(4)}  ${s.moves} moves")
+    val empty = stock.values.filter { it.qty == 0 }.map { it.sku }.sorted()
+    println("empty: ${if (empty.isEmpty()) "none" else empty.joinToString(", ")}")
+    val busy = stock.values.sortedWith(compareByDescending<Stock> { it.moves }.thenBy { it.sku }).take(3)
+    println("busy: " + busy.joinToString(", ") { "${it.sku} (${it.moves})" })
+    println("refused: $refused")
+    println("skipped: $skipped")
+}

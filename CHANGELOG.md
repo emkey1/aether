@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-25
+
+The front end on `1.21-dev`, over pscal-core `8c3444e` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1396, the Kotlin series' second task.
+
+- The Zig hint no longer takes a program that reads as Kotlin; it had counted Kotlin's `getOrPut(` as Zig's.
+- The Kotlin hint tells a class with a body as an Aether `type` with its fields and methods inside: `class Stock(val sku:
+  String) {` is `type Stock { sku: Text;`, `var qty = 0` is `qty: Int = 0;`, a field in a method is `self.qty`, and a
+  method call keeps its form. The Swift hint does the same for a struct whose block holds a `func`.
+- It also tells a `when` statement as one `if` chain, `getOrPut`, `x !in setOf(...)`, the smart cast after `|| n == null
+  ||`, `padEnd` and `padStart`, an `if` inside a template, and `joinToString(sep) { ... }`.
+
 ## 2026-12-10-24
 
 The front end on `1.21-dev`, over pscal-core `8c3444e` (moved from `64d6c23` by `53fd6e9`: out-of-memory checks and pty
