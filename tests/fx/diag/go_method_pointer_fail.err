@@ -1,0 +1,4 @@
+`fn accAdd(a: Acc, x: Real) -> Void {`
+`let a: Acc = new Acc { Name: "cash", Total: 0.0 };`
+`accAdd(a, 2.5);`
+`fx { println(accLabel(a), " ", format_float(a.Total, 1)); }`

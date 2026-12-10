@@ -1,0 +1,2 @@
+this is Go: in Aether the line is `fx { println(accLabel(a), " ", format_float(a.Total, 1)); }`.
+!define `fn Label

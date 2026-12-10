@@ -1,0 +1,3 @@
+`fn statsBand(s: Stats) -> Text {`
+`if (s.Avg >= 15.0) { ret "warm"; } else if (s.Avg >= 5.0) { ret "mild"; } else { ret "cold"; }`
+`type Stats { Name: Text; N: Int; Min: Real; Max: Real; Avg: Real; }`

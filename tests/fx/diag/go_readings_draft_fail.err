@@ -1,0 +1,3 @@
+`ret (new Reading { }, false);`
+`ret (new Reading { City: city, Temp: t }, true);`
+!`fn parse(line: Text) -> (Reading, Bool) {`

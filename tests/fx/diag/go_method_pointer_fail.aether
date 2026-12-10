@@ -1,0 +1,22 @@
+package main
+
+import "fmt"
+
+type Acc struct {
+	Name  string
+	Total float64
+}
+
+func (a *Acc) Add(x float64) {
+	a.Total += x
+}
+
+func (a Acc) Label() string {
+	return a.Name + "!"
+}
+
+func main() {
+	a := Acc{"cash", 0}
+	a.Add(2.5)
+	fmt.Printf("%s %.1f\n", a.Label(), a.Total)
+}

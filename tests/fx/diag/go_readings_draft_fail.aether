@@ -1,0 +1,79 @@
+
+
+// readings: city;temp
+type Reading { City: Text; Temp: Real; }
+
+type Stats { Name: Text; N: Int; Min: Real; Max: Real; Avg: Real; }
+
+fn statsBand(s: Stats) -> Text {
+	if (s.Avg >= 15.0) { ret "warm"; } else if (s.Avg >= 5.0) { ret "mild"; } else { ret "cold"; }
+}
+
+fn parse(line: Text) -> (Reading, Bool) {
+	let parts: Text[] = split(line, ";");
+	if length(parts) != 2 {
+		ret (new Reading { }, false);
+	}
+	let city: Text = trim(parts[0]);
+	t, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if city == "" || err != nil {
+		return Reading{}, false
+	}
+	return Reading{city, t}, true
+}
+
+func main() {
+	lines := []string{
+		"Oslo;-3.5", "Rome;12", "Rome; 21.5", "Oslo;2", "bad",
+		"Lima;18.4", " ;4", "Rome;18", "Oslo;x", "Paris;9",
+		"Lima;14", "Cairo;30;extra", "Nuuk;-10", "Bern;0",
+		"Lima;16", "Paris;7", "Oslo;1.5",
+	}
+
+	count := map[string]int{}
+	sum := map[string]float64{}
+	lo := map[string]float64{}
+	hi := map[string]float64{}
+	skipped := 0
+	var best Reading
+
+	for _, line := range lines {
+		r, ok := parse(line)
+		if !ok {
+			skipped++
+			continue
+		}
+		if _, seen := count[r.City]; !seen {
+			lo[r.City] = r.Temp
+			hi[r.City] = r.Temp
+		}
+		count[r.City]++
+		sum[r.City] += r.Temp
+		if r.Temp < lo[r.City] {
+			lo[r.City] = r.Temp
+		}
+		if r.Temp > hi[r.City] {
+			hi[r.City] = r.Temp
+		}
+		if best.City == "" || r.Temp > best.Temp {
+			best = r
+		}
+	}
+
+	var rows []Stats
+	for c, n := range count {
+		rows = append(rows, Stats{Name: c, N: n, Min: lo[c], Max: hi[c], Avg: sum[c] / float64(n)})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Avg != rows[j].Avg {
+			return rows[i].Avg > rows[j].Avg
+		}
+		return rows[i].Name < rows[j].Name
+	})
+
+	for _, s := range rows {
+		fmt.Printf("%s: n=%d, min %.1f, max %.1f, avg %.1f, %s\n", s.Name, s.N, s.Min, s.Max, s.Avg, s.Band())
+	}
+	fmt.Printf("warmest: %s %.1f\n", best.City, best.Temp)
+	fmt.Printf("skipped: %d\n", skipped)
+}

@@ -3497,6 +3497,7 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                                       strlen(recv->token->value) < 40) ? recv->token->value : "x";
                     char accField[64];
                     bool accSet = false;
+                    const char *fl = NULL;
                     if (strcmp(member, "is_none") == 0 || strcmp(member, "is_some") == 0) {
                         aetherDiagf("hint: Aether has no Option: a record that may be unset is `nil`, "
                                     "tested with `%s %s nil`.\n", rn, member[3] == 'n' ? "==" : "!=");
@@ -3512,6 +3513,10 @@ int aetherCheckMemberCalls(AST *node, AST *decls) {
                             aetherDiagf("hint: Aether has no setters: write the field, `%s.%s = v;`.\n", rn, accField);
                         else
                             aetherDiagf("hint: Aether has no getters: read the field, `%s.%s`.\n", rn, accField);
+                    } else if ((fl = aetherCsLineHint(line)) != NULL) {
+                        /* Go's `a.Label()` of `func (a Acc) Label() string`, told as the function the
+                         * hint gave it, `accLabel(a)` (a model tester's round 1384) */
+                        aetherDiagf("hint: %s\n", fl);
                     } else {
                         aetherDiagf("hint: define `fn %s(...)` inside `type %s { ... }`, or fix the "
                                     "method name (methods do not capture outer locals -- METH-001).\n",

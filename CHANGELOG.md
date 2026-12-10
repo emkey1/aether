@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-19
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1384, the Go series' second task.
+
+- The Go hint tells a method, `func (s Stats) Band() string {`, as a function of the record, `fn statsBand(s:
+  Stats) -> Text {`, named as the Rust hint names an `impl`'s, and its call `s.Band()` as `statsBand(s)`. A pointer
+  receiver, `func (a *Acc) Add(x float64) {`, is told the same way, since Aether passes a record by reference.
+- A positional literal, `Reading{city, t}`, is told with its fields' names, `new Reading { City: city, Temp: t }`,
+  and `var best Reading` as `let best: Reading = new Reading { };`.
+- A Go `return x, true` in a function a draft has already made Aether, `fn parse(line: Text) -> (Reading, Bool) {`,
+  is told as `ret (x, true);`. The hint reads a draft's own Aether `type`, `let`, `fn` and `loop` lines for their
+  names and types, so a Go line left among them is told, and never tells those lines.
+- SCOPE-001's method error, `a.Label()` with no method `Label`, gives the Go hint's line first, `fx {
+  println(accLabel(a), ...); }`, where it has one.
+- A draft with a `fmt.Println` and two Aether lines reads as Go.
+
 ## 2026-12-10-18
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

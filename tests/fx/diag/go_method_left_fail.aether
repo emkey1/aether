@@ -1,0 +1,17 @@
+
+
+type Acc { Name: Text; Total: Real; }
+
+fn accAdd(a: Acc, x: Real) -> Void {
+	a.Total += x;
+}
+
+fn accLabel(a: Acc) -> Text {
+	ret a.Name + "!";
+}
+
+fn main() -> Void {
+	let a: Acc = new Acc { Name: "cash", Total: 0.0 };
+	accAdd(a, 2.5);
+	fmt.Printf("%s %.1f\n", a.Label(), a.Total)
+}
