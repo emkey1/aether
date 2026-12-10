@@ -1,0 +1,30 @@
+
+fn grade(m: Real) -> Text {
+  if m >= 90.0 { ret "A"; } else if m >= 80.0 { ret "B"; } else { ret "C"; } }
+
+  let data: Text[] = ["ann,math,90", "bob,art,75", "ann,art,85", "cy,math,x", "bob,math,88", "Cy,art,95"];
+  let totals: Map[Text, Int] = {};
+  let counts: Map[Text, Int] = {};
+  let bad: Int = 0;
+  loop i in 0..length(data) { let line: Text = data[i];
+    let f: Text[] = split(line, ",");
+    if length(f) != 3 { bad += 1; continue; }
+    let score: Int = 0;
+    let (scoreV, scoreOk) = try_parse_int(trim(f[2])); if !scoreOk { bad += 1; continue; } score = scoreV;
+    let name: Text = lower(trim(f[0]));
+    totals[name] = get(totals, name, 0) + score;
+    counts[name] = get(counts, name, 0) + 1; }
+  let names: Text[] = [];
+  loop k in keys(totals) { names = names + [k]; }
+  names = sorted(names);
+  loop n in names { let mean: Real = totals[n] / counts[n]; fx { println(n + ": " + format_float(mean, 1) + " " + grade(mean)); } }
+  let best: Text = "";
+  let bestScore: Int = -1;
+  loop k in keys(totals) { let v: Int = totals[k];
+    if v > bestScore || (v == bestScore && k < best) { best = k; bestScore = v; } }
+  fx { println("best: " + best + " (" + int_to_text(bestScore) + ")"); }
+  let i: Int = 0;
+  while i < 3:
+    i += 1
+  echo "bad lines: ", bad
+

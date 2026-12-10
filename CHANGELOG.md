@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-3
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1351, the first program of a Nim series:
+its answer was SYN-001 at line 1's `import` with the general import hint, since no module knew Nim.
+
+- A Nim module (`src/aether/nim_hints.c`), placed after Zig's: when a program is plainly Nim (`import std/[...]`,
+  `proc f(...) =`, `initTable[`, `toLowerAscii`, `= object`, `echo` with blocks opened by `:`, and the like), the error
+  line, up to eight more of its Nim lines from the top and the lines Aether does without are told in Aether, as the
+  Zig module tells Zig. It reads `import` (deleted), `#` comments, `type Item = object` with its fields below it,
+  `let`, `var` and `const` with Nim's types, `@[...]`, `initTable[K, V]()`, `Item(name: n)`, blocks by indentation
+  (each block's `}` rides on its last line, and a short block is told whole on its first), `if`, `elif`, `else`,
+  `for x in xs`, `for i, x in xs`, `for k, v in t.pairs`, `while`, `case` with `of` lines (one `if` when the `of`
+  lines only `discard`), `try:` with `except ValueError:` around `parseInt` or `parseFloat` (with the `var n: int`
+  before it deleted), `inc`, `notin`, `and`, `or`, `not`, `&`, `$`, `mod`, calls written as methods, `toSeq`,
+  `getOrDefault`, `mgetOrPut`, `formatFloat(x, ffDecimal, n)`, `echo` with `&"..."` and `fmt"..."` (`{x:.1f}`
+  included), `proc` with `result` or `return`, `proc main() =` with its call and `when isMainModule:` (deleted), and
+  `xs.sort()` with a comparing `proc` whose `cmp` keys become `sorted_by` calls, the last key first. In a program
+  mended part way it reads the Aether types, functions and blocks already there.
+- Python's and Zig's modules leave a Nim program to it: its `for line in lines:` blocks are not Python's, and its
+  `try:` and `var n = 0` are not Zig's.
+
 ## 2026-12-10-2
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

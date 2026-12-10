@@ -1,0 +1,4 @@
+this is Nim: in Aether lines 14 to 16 are `if length(parts) != 3 { skipped += 1; continue; }`.
+`if kind != "in" && kind != "out" { skipped += 1; continue; }`
+`let (qty, qtyOk) = try_parse_int(parts[2]); if !qtyOk { skipped += 1; continue; }`
+Delete line 30: line 31's `try_parse_int` declares `qty`.

@@ -1,0 +1,41 @@
+
+fn grade(m: Real) -> Text {
+  if m >= 90.0 { ret "A"; } else if m >= 80.0 { ret "B"; } else { ret "C"; } }
+
+  let data: Text[] = ["ann,math,90", "bob,art,75", "ann,art,85", "cy,math,x", "bob,math,88", "Cy,art,95"];
+  let totals: Map[Text, Int] = {};
+  let counts: Map[Text, Int] = {};
+  let bad: Int = 0;
+  loop i in 0..length(data) { let line: Text = data[i];
+    let f: Text[] = split(line, ",");
+    if f.len != 3:
+      inc bad
+      continue
+    var score = 0
+    try:
+      score = parseInt(f[2].strip())
+    except ValueError:
+      inc bad
+      continue
+    let name = f[0].strip().toLowerAscii()
+    totals[name] = totals.getOrDefault(name, 0) + score
+    inc counts.mgetOrPut(name, 0)
+  var names: seq[string] = @[]
+  for k in totals.keys:
+    names.add(k)
+  names.sort()
+  for n in names:
+    let mean = totals[n] / counts[n]
+    echo fmt"{n}: {mean:.1f} " & grade(mean)
+  var best = ""
+  var bestScore = -1
+  for k, v in totals.pairs:
+    if v > bestScore or (v == bestScore and k < best):
+      best = k
+      bestScore = v
+  echo "best: " & best & " (" & $bestScore & ")"
+  var i = 0
+  while i < 3:
+    i += 1
+  echo "bad lines: ", bad
+

@@ -1,0 +1,5 @@
+this is Nim: delete line 1: Aether's builtins need no `import`.
+Lines 3, 4 to 9, 11, 13, 14, 15, 16 and 18 are Nim as well
+`type Item { name: Text; moves: Int; stock: Int; total: Int; short: Bool; }`
+`let items: Map[Text, Item] = {};`
+`loop line in lines {`

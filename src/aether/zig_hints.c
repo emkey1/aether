@@ -21,6 +21,7 @@
  * reading of each line to stderr. */
 
 #include "aether/zig_hints.h"
+#include "aether/nim_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -2575,6 +2576,8 @@ static int xLineOrSame(ZCx *cx, int l, ZBuf *o) {
 
 bool aetherLooksLikeZig(const char *src) {
     if (!src) return false;
+    /* a Nim program's `try:` and `var n = 0` are not Zig's (nim_hints.c) */
+    if (aetherLooksLikeNim(src)) return false;
     int marks = 0;
     if (strstr(src, "@import(\"std\")")) marks += 2;
     if (strstr(src, "pub fn main()")) marks += 2;
