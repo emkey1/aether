@@ -1,0 +1,60 @@
+// scores: player,game,points
+import Foundation
+
+struct Score {
+    let player: String
+    let game: String
+    let points: Int
+}
+
+func parse(_ line: String) -> Score? {
+    let parts = line.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    guard parts.count == 3 else { return nil }
+    let player = parts[0].lowercased()
+    guard !player.isEmpty, !parts[1].isEmpty else { return nil }
+    guard let pts = Int(parts[2]), pts >= 0, pts <= 100 else { return nil }
+    return Score(player: player, game: parts[1], points: pts)
+}
+
+let lines = [
+    "ann,chess,12", "Bob,go,40", " cy , chess , 9 ", "ann,go,x", "dee,chess",
+    ",go,5", "bob,chess,10", "ann,go,22", "eve,go,101", "cy,go,18",
+    "ann,chess,12,1", "eve,chess,3"
+]
+
+var scores: [Score] = []
+var skipped = 0
+
+for line in lines {
+    if let s = parse(line) {
+        scores.append(s)
+    } else {
+        skipped += 1
+    }
+}
+
+var byGame: [String: [Int]] = [:]
+for s in scores {
+    byGame[s.game, default: []].append(s.points)
+}
+
+for game in byGame.keys.sorted() {
+    let pts = byGame[game]!
+    let avg = Double(pts.reduce(0, +)) / Double(pts.count)
+    print("\(game): \(pts.count) plays, avg \(String(format: "%.1f", avg))")
+}
+
+var totals: [String: Int] = [:]
+for s in scores {
+    totals[s.player, default: 0] += s.points
+}
+
+for (p, t) in totals.sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }) {
+    print("\(p) \(t)")
+}
+
+if let best = scores.max(by: { $0.points < $1.points }) {
+    print("best: \(best.player) \(best.points) (\(best.game))")
+}
+
+print("skipped: \(skipped)")

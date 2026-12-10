@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-34
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1414, the Swift series' first task.
+
+- The Swift hint tells the whole program, as the Kotlin one has since round 1394: every line its reader can tell and
+  the lines Aether does without, where it told the error line and up to nine more from the top. A line it cannot
+  tell is still counted as Swift after the told ones.
+- `m[k, default: []].append(x)` is told as the entry made first and then appended to (it was read as an assignment
+  to an `if` expression), and `xs.max(by:)` and `xs.min(by:)` start from a zero value and take `xs[0]` only when the
+  list has items (Swift's is `nil` for no items, where `xs[0]` would stop the program); Kotlin's `maxByOrNull` and
+  `minByOrNull` read the same way.
+
 ## 2026-12-10-33
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67`; not a release. No program changes what it

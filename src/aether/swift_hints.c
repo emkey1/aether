@@ -13,9 +13,9 @@
  * `String(format: "%.2f", x)`, a sort by a closure that compares fields and
  * computed values, `xs.map { $0.name }.joined(separator: ", ")` and `if let b
  * = best { ... }`. The build said only that `import` is not Aether. When the
- * program is plainly Swift, the error line, up to eight more of its Swift lines
- * from the top and the lines Aether does without are told in Aether, as the
- * F# module tells F#: an optional is a value and a `Bool` that says it is
+ * program is plainly Swift, every Swift line this file can tell and the lines
+ * Aether does without are told in Aether (the error line and up to eight more
+ * from the top until round 1414): an optional is a value and a `Bool` that says it is
  * there, a computed property is a function, a closure is the loop it stands
  * for, and a sort by a closure is a sort by fields (with a row type when a key
  * is computed).
@@ -1680,8 +1680,11 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             XV c;
             if (!xCloBody(cx, &a[0].v, et, mx ? bn : ev, et, mx ? ev : bn, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt)
                 return false;
-            if (!preAdd(cx, "let %s: %s = %s[0]; loop %s in %s { if %s { %s = %s; } }", bn, et, r->s, ev, r->s, c.s, bn,
-                        ev))
+            /* Swift's is nil for no items, where `xs[0]` would stop the program */
+            char z[200];
+            zeroOf(et, z, sizeof(z));
+            if (!preAdd(cx, "let %s: %s = %s; if length(%s) > 0 { %s = %s[0]; } loop %s in %s { if %s { %s = %s; } }", bn, et, z,
+                        r->s, bn, r->s, ev, r->s, c.s, bn, ev))
                 return false;
             addVs(cx, bn, et, scopeEnd(cx, cx->line));
             cx->forms |= SW_F_CLOSURE;
@@ -2869,6 +2872,13 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
             XV r;
             if (!strcmp(m, "append") || !strcmp(m, "sort") || !strcmp(m, "removeAll")) {
                 if (!xSub(cx, from, open - 2, &r) || !isList(r.t)) return false;
+                if (r.dfl) {
+                    /* `m[k, default: []].append(x)`: the entry made first, then the entry itself */
+                    bputf(o, "%s ", r.has);
+                    snprintf(r.s, sizeof(r.s), "%s", r.src);
+                    r.dfl = false;
+                    cx->forms |= SW_F_MAP;
+                }
                 if (!strcmp(m, "removeAll") && open + 1 == to - 1) {
                     bputf(o, "%s = [];", r.s);
                     return o->ok;
@@ -5689,7 +5699,7 @@ static bool sortKeyForm(SBuf *h, SCx *cx, const bool *told, const char *lead) {
         while (s > L->xl && (wordCh(s[-1]))) s--;
         const char *e = strchr(eq, ';');
         if (!e || s == eq || e - s > 400) continue;
-        if (h->u + (size_t)(e - s) + 200 > (g_kt ? 8200u : 2400u)) return false;
+        if (h->u + (size_t)(e - s) + 200 > 8200u) return false;
         bputf(h, "%sa sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
                  "closure has `>`: ", lead);
         if (L->spanEnd > l) bputf(h, "lines %d to %d are `... %.*s; ...`", l, L->spanEnd, (int)(e - s), s);
@@ -5847,7 +5857,7 @@ static const char *swHintIn(int line, const char *src, bool kt) {
         total = strlen(cx->L[target].xl);
         told[target] = true;
     }
-    for (int l = 1; l <= cx->n && ni < (kt ? 70 : 22); l++) {
+    for (int l = 1; l <= cx->n && ni < 70; l++) {
         SLine *L = &cx->L[l];
         if (told[l] || L->res == SW_R_SAME || L->res == SW_R_FAIL || L->inSpan) continue;
         if (L->res == SW_R_DEL) {
@@ -5857,8 +5867,9 @@ static const char *swHintIn(int line, const char *src, bool kt) {
             told[l] = true;
             continue;
         }
-        /* Kotlin's hint tells every line it can, as the TypeScript one does (cs_hints.c) */
-        if (nk >= (kt ? 64 : 9) || total + strlen(L->xl) > (kt ? 5000u : 1500u)) continue;
+        /* the hint tells every line it can, as the TypeScript one does (cs_hints.c): Kotlin's since round 1394, Swift's
+           since round 1414 */
+        if (nk >= 64 || total + strlen(L->xl) > 5000u) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -5967,7 +5978,7 @@ static const char *swHintIn(int line, const char *src, bool kt) {
                 unsigned bit = kt ? kFormsKt[i].bit : kForms[i].bit;
                 const char *ftext = kt ? kFormsKt[i].text : kForms[i].text;
                 if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
-                if (h.u + strlen(ftext) + 60 > (kt ? 8200u : 2400u)) continue;
+                if (h.u + strlen(ftext) + 60 > 8200u) continue;
                 if (bit == SW_F_SORTKEY && sortKeyForm(&h, cx, told, nf == 0 ? ": in Aether, " : "; ")) {
                     shown |= bit;
                     nf++;

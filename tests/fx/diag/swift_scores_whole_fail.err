@@ -1,0 +1,5 @@
+this is Swift: delete line 2: Aether's builtins need no import.
+`if !has(byGame, s.game) { byGame[s.game] = []; } byGame[s.game] = byGame[s.game] + [s.points];`
+`let best: Score = new Score { }; if length(scores) > 0 { best = scores[0]; } loop score in scores { if best.points < score.points { best = score; } } if length(scores) > 0 {`
+`fx { println("skipped: ", skipped); }`
+!still Swift
