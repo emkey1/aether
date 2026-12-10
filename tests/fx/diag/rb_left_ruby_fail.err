@@ -1,0 +1,9 @@
+9 more lines, 6 to 18, are still Ruby.
+`let parts: Text[] = split(s, ",");`
+!let a: Text = parts[0]
+!loop s in SRC
+!let none
+!let good
+!get(sizes
+!println(2.5)
+!format_float(2.5

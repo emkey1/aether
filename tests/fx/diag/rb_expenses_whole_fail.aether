@@ -1,0 +1,42 @@
+# expenses: category;amount;month
+Expense = Struct.new(:category, :amount, :month)
+
+MONTHS = %w[jan feb mar]
+
+def parse(line)
+  parts = line.split(";").map(&:strip)
+  return nil unless parts.size == 3
+  cat, amt, mon = parts
+  return nil if cat.empty?
+  amount = Float(amt, exception: false)
+  return nil unless amount && amount > 0
+  return nil unless MONTHS.include?(mon)
+  Expense.new(cat.downcase, amount, mon)
+end
+
+LINES = [
+  "food;12.50;jan", "Rent;800;jan", " food ; 7.25 ; feb", "fun;x;feb",
+  "travel;40;apr", ";5;jan", "fun;15;mar", "food;3;mar",
+  "rent;800;feb", "fun;-2;jan", "food;9.75", "books;22.40;feb",
+  "food;4.5;feb;x"
+]
+
+parsed = LINES.map { |l| parse(l) }
+skipped = parsed.count(&:nil?)
+expenses = parsed.compact
+
+totals = expenses.each_with_object(Hash.new(0.0)) { |e, h| h[e.category] += e.amount }
+counts = expenses.map(&:category).tally
+
+totals.keys.sort.each do |c|
+  printf("%s: %.2f (%d)\n", c, totals[c], counts[c])
+end
+
+MONTHS.each do |m|
+  sum = expenses.select { |e| e.month == m }.sum(&:amount)
+  puts "#{m}: #{'%.2f' % sum}"
+end
+
+top, n = counts.min_by { |c, k| [-k, c] }
+puts "most expenses: #{top} (#{n})"
+puts "skipped: #{skipped}"

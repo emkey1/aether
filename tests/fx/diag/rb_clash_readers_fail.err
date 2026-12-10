@@ -1,0 +1,4 @@
+4 more lines, 8 to 11, are still Ruby.
+!let name: Text = parts[0]
+!try_parse_int(trim(pts))
+!trim(name)

@@ -1,0 +1,19 @@
+# left as Ruby
+Pt = Struct.new(:x, :y)
+
+def pt_of(s)
+  parts = s.split(",")
+  a, b = parts
+  return nil if b.nil?
+  Pt.new(Integer(a), Integer(b))
+end
+
+SRC = ["1,2", "3", "4,5"]
+pts = SRC.map { |s| pt_of(s) }
+puts pts.size
+none = pts.count(&:nil?)
+good = pts.compact
+sizes = [1.5, 2.5, 1.5].tally
+printf("%d\n", 2.5)
+printf("%5.1f\n", 2.5)
+puts none, good.size, sizes.size

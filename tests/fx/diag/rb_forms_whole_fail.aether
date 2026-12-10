@@ -1,0 +1,28 @@
+# scores: name,points
+Row = Struct.new(:name, :points)
+TEAMS = %w(red blue)
+
+def read_row(text)
+  parts = text.split(",")
+  return nil if parts.size != 2
+  name, ptext = parts
+  points = Integer(ptext.strip, exception: false)
+  return nil if points.nil?
+  Row.new(name.strip, points)
+end
+
+DATA = ["ann,3", "bob,x", "cy,5", "ann,4", "dee", "cy,2", "bob,7", "eve,7"]
+rows = DATA.map { |d| read_row(d) }.compact
+bad = DATA.size - rows.size
+others = DATA.filter_map { |d| read_row(d) }
+by_name = rows.each_with_object(Hash.new(0)) { |r, acc| acc[r.name] += r.points }
+names = rows.map(&:name).tally
+best, pts = by_name.max_by { |n, p| [p, n] }
+least, few = by_name.min_by { |n, p| p }
+printf("best: %s %d\n", best, pts)
+printf("least: %s %d\n", least, few)
+printf("rows: %d", rows.size)
+puts
+names.keys.sort.each { |n| puts "#{n} x#{names[n]}" }
+puts "bad: #{bad}, again: #{others.size}"
+TEAMS.each { |t| puts t }

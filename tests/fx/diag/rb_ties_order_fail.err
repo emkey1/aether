@@ -1,0 +1,7 @@
+`let t: Text = parts[0]; let q: Text = parts[1];`
+`let items: Item[] = []; loop r in RAW { let (item, itemOk) = item_of(r); if itemOk { items = items + [item]; } }`
+loop key in keys(qty) { if qty[key] > qty[high] { high = key; } }
+loop key2 in keys(qty) { if qty[key2] < qty[low] { low = key2; } }
+loop key3 in sorted(keys(qty)) { if qty[key3] > qty[first] { first = key3; } }
+loop key4 in sorted(keys(qty)) { if qty[key4] >= qty[last] { last = key4; } }
+!still Ruby

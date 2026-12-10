@@ -1,0 +1,12 @@
+hint: this is Ruby: in Aether the line is `// expenses: category;amount;month`.
+`let MONTHS: Text[] = ["jan", "feb", "mar"];`
+`let cat: Text = parts[0]; let amt: Text = parts[1]; let mon: Text = parts[2];`
+`if !(amountOk && amount > 0.0) { ret (new Expense { }, false); }`
+`let expenses: Expense[] = []; let skipped: Int = 0; loop l in LINES { let (expense, expenseOk) = parse(l); if expenseOk { expenses = expenses + [expense]; } else { skipped += 1; } }`
+Delete line 25: the loop of line 24 counts `skipped`.
+Delete line 26: the loop of line 24 keeps `expenses`.
+`let totals: Map[Text, Real] = {}; loop e in expenses { totals[e.category] = get(totals, e.category, 0.0) + e.amount; }`
+let counts: Map[Text, Int] = {}; loop x in mapped { counts[x] = get(counts, x, 0) + 1; }`
+`fx { println(c, ": ", format_float(totals[c], 2), " (", counts[c], ")"); }`
+`let top: Text = sorted(keys(counts))[0]; loop key in sorted(keys(counts)) { if counts[key] > counts[top] { top = key; } } let n: Int = counts[top];`
+!still Ruby

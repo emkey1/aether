@@ -1,0 +1,10 @@
+`let TEAMS: Text[] = ["red", "blue"];`
+`let name: Text = parts[0]; let ptext: Text = parts[1];`
+`let rows: Row[] = []; loop d in DATA { let (row, rowOk) = read_row(d); if rowOk { rows = rows + [row]; } }`
+`let others: Row[] = []; loop d in DATA { let (row2, row2Ok) = read_row(d); if row2Ok { others = others + [row2]; } }`
+`let by_name: Map[Text, Int] = {}; loop r in rows { by_name[r.name] = get(by_name, r.name, 0) + r.points; }`
+if by_name[key] >= by_name[best] { best = key; }
+if by_name[key2] < by_name[least] { least = key2; }
+`fx { println("best: ", best, " ", pts); }`
+`fx { print("rows: ", length(rows)); }`
+!still Ruby

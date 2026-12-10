@@ -1,0 +1,23 @@
+# ties and order
+Item = Struct.new(:tag, :qty)
+
+def item_of(s)
+  parts = s.split(":")
+  return nil unless parts.length == 2
+  t, q = parts
+  n = Integer(q, exception: false)
+  return nil unless n
+  Item.new(t, n)
+end
+
+RAW = ["zed:2", "amy:2", "bob:1", "kim", "cat:x", "amy:0", "zed:0"]
+items = RAW.filter_map { |r| item_of(r) }
+qty = items.each_with_object(Hash.new(0)) { |it, h| h[it.tag] += it.qty }
+high, q2 = qty.max_by { |t, n| n }
+low, q1 = qty.min_by { |t, n| n }
+first, f = qty.sort_by { |t, n| [-n, t] }.first
+last, l = qty.max_by { |t, n| [n, t] }
+tags = items.map(&:tag).tally
+printf("%s %d / %s %d\n", high, q2, low, q1)
+printf("%s %d / %s %d\n", first, f, last, l)
+tags.each { |t, c| puts "#{t}=#{c}" }

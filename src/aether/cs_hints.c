@@ -17011,6 +17011,8 @@ typedef struct {
     bool param;  /* a def's parameter */
     char ok[40]; /* that `xOk` */
     char keysOf[32]; /* a loop's name over that hash's keys */
+    bool fold;   /* a map of a def that gives nil, told as one loop with its `count(&:nil?)` and `compact` */
+    bool clash;  /* Aether refuses the name where it is set: a name of the program's top */
 } RbVar;
 
 typedef struct {
@@ -17151,6 +17153,19 @@ static bool rbLex(const char *a, const char *b, const char **cmt) {
             if (p < b && (*p == '?' || *p == '!')) p++;
             if (!rbPush(s, (int)(p - s), 'y')) return false;
             continue;
+        }
+        if (c == '%' && p + 2 < b && p[1] == 'w' && strchr("[(", p[2])) {
+            /* `%w[jan feb mar]`, where a value goes: not after a value, where `%` is the remainder */
+            const char *q = p;
+            while (q > a && (q[-1] == ' ' || q[-1] == '\t')) q--;
+            if (q == a || !(isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == ')' || q[-1] == ']' || q[-1] == '"' ||
+                             q[-1] == '\'')) {
+                const char *e = memchr(p + 3, p[2] == '[' ? ']' : ')', (size_t)(b - p - 3));
+                if (!e) return false;
+                if (!rbPush(p, (int)(e + 1 - p), 'W')) return false;
+                p = e + 1;
+                continue;
+            }
         }
         int L = 1;
         for (int i = 0; kRbOps[i]; i++) {
@@ -17566,8 +17581,9 @@ static int rbArgs(int k, int c, int *as, int *ae, int max) {
     return n;
 }
 
-/* `format("%s: %.2f", a, b)`'s pieces, each a text or a value; for println its arguments, else one text */
-static bool rbFormat(int fk, int *as, int *ae, int na, bool args, RbV *v) {
+/* `format("%s: %.2f", a, b)`'s pieces, each a text or a value; for println its arguments, else one text; without the
+   last `trim` characters of the format (printf's `\n`) */
+static bool rbFormat(int fk, int *as, int *ae, int na, bool args, int trim, RbV *v) {
     const RbTok *f = &g_rp->tk[fk];
     if (f->k != 's' && f->k != 'q') return false;
     if (rbHasInterp(fk)) return false;
@@ -17576,23 +17592,25 @@ static bool rbFormat(int fk, int *as, int *ae, int na, bool args, RbV *v) {
     int ai = 0, np = 0;
     char lit[400];
     size_t ln = 0;
-    for (int i = 1; i <= f->n - 1; i++) {
-        char c = i < f->n - 1 ? f->a[i] : 0;
+    int end = f->n - 1 - trim;
+    if (end < 1) return false;
+    for (int i = 1; i <= end; i++) {
+        char c = i < end ? f->a[i] : 0;
         bool flush = !c;
         RbV *x = NULL;
         if (c == '%') {
             int q = i + 1;
-            if (q < f->n - 1 && f->a[q] == '%') {
+            if (q < end && f->a[q] == '%') {
                 if (ln + 2 < sizeof(lit)) lit[ln++] = '%';
                 i = q;
                 continue;
             }
             int prec = -1;
-            if (q < f->n - 1 && f->a[q] == '.') {
+            if (q < end && f->a[q] == '.') {
                 prec = 0;
-                for (q++; q < f->n - 1 && isdigit((unsigned char)f->a[q]); q++) prec = prec * 10 + (f->a[q] - '0');
+                for (q++; q < end && isdigit((unsigned char)f->a[q]); q++) prec = prec * 10 + (f->a[q] - '0');
             }
-            char conv = q < f->n - 1 ? f->a[q] : 0;
+            char conv = q < end ? f->a[q] : 0;
             if (ai >= na || !strchr("sdif", conv) || !conv) return false;
             x = rbNew();
             if (!x || !rbExpr(as[ai], ae[ai], x)) {
@@ -17610,7 +17628,8 @@ static bool rbFormat(int fk, int *as, int *ae, int na, bool args, RbV *v) {
                 snprintf(tmp, sizeof(tmp), "format_float(%s, %d)", x->s, prec < 0 ? 6 : prec);
                 snprintf(x->s, sizeof(x->s), "%s", tmp);
                 snprintf(x->t, sizeof(x->t), "Text");
-            } else if (prec >= 0) {
+            } else if (prec >= 0 || (!g_rbInfer && conv != 's' && strcmp(x->t, "Int"))) {
+                /* `%d` of a Real drops its fraction */
                 free(x);
                 return false;
             }
@@ -17619,7 +17638,7 @@ static bool rbFormat(int fk, int *as, int *ae, int na, bool args, RbV *v) {
         } else if (c) {
             if (c == '\\' && f->k == 'q') {
                 if (ln + 3 < sizeof(lit)) lit[ln++] = '\\', lit[ln++] = '\\';
-            } else if (c == '\\' && i + 1 < f->n - 1) {
+            } else if (c == '\\' && i + 1 < end) {
                 if (ln + 3 < sizeof(lit)) lit[ln++] = c, lit[ln++] = f->a[++i];
             } else if (c == '"') {
                 if (ln + 3 < sizeof(lit)) lit[ln++] = '\\', lit[ln++] = '"';
@@ -17921,6 +17940,90 @@ static bool rbSortBy(const RbV *recv, const RbBlk *b, RbV *v) {
     return true;
 }
 
+/* `xs.tally`: a hash of each element's count, built in a loop before the told line */
+static bool rbTally(RbV *v, const char *et, bool whole) {
+    char t[96];
+    snprintf(t, sizeof(t), "Map[%s, Int]", et);
+    if (g_rbInfer) {
+        rbSet(v, t, 9, "%s", v->s);
+        return true;
+    }
+    if (!g_rbPre || !rbKnown(et) || (strcmp(et, "Text") && strcmp(et, "Int"))) return false;
+    const char *lv = rbLoopName();
+    if (!lv) return false;
+    char nm[40], rs[SXL];
+    snprintf(nm, sizeof(nm), "%s", whole && g_rbInto ? g_rbInto : rbGen("counts"));
+    snprintf(rs, sizeof(rs), "%s", v->s);
+    bputf(g_rbPre, "let %s: %s = {}; loop %s in %s { %s[%s] = get(%s, %s, 0) + 1; } ", nm, t, lv, rs, nm, lv, nm, lv);
+    if (whole && g_rbInto) g_rbBuilt = true;
+    rbSet(v, t, 9, "%s", nm);
+    return true;
+}
+
+static bool rbBody(int i, int j, SBuf *o);
+
+/* the text t with the name a, where it is a name and not in a text, as b */
+static void rbRename(const char *t, const char *a, const char *b, char *o, size_t n) {
+    SBuf r;
+    binit(&r, o, n);
+    size_t al = strlen(a);
+    for (const char *p = t; *p;) {
+        if (*p == '"') {
+            const char *q = p + 1;
+            while (*q && *q != '"') q += q[0] == '\\' && q[1] ? 2 : 1;
+            if (*q) q++;
+            bputn(&r, p, (size_t)(q - p));
+            p = q;
+            continue;
+        }
+        if (!strncmp(p, a, al) && !(isalnum((unsigned char)p[al]) || p[al] == '_') &&
+            !(p > t && (isalnum((unsigned char)p[-1]) || p[-1] == '_' || p[-1] == '.'))) {
+            bput(&r, b);
+            p += al;
+            continue;
+        }
+        bputn(&r, p, 1);
+        p++;
+    }
+}
+
+/* `h = xs.each_with_object(Hash.new(0.0)) { |x, acc| acc[x.k] += x.v }`: `let h: Map[Text, Real] = {};` and a loop
+   over xs whose body is the block's, with acc as h */
+static bool rbWithObject(RbV *v, int ia, int ja, const RbV *init, const RbBlk *b, bool whole) {
+    char et[64];
+    rbElem(v->t, et, sizeof(et));
+    if (b->sym >= 0 || b->np != 2 || (!rbIsMap(init->t) && !rbIsList(init->t))) return false;
+    if (!g_rbInfer && (!rbKnown(et) || !whole || !g_rbInto || !g_rbPre)) return false;
+    const char *into = g_rbInto;
+    RbVar *X = rbBind(b->pk[0], et), *A = rbBind(b->pk[1], init->t);
+    if (!X || !A || !rbLoopNameOk(b->pk[0])) return false;
+    if (rbAt(ia, ja, "Hash") && rbAt(ia + 1, ja, ".") && rbAt(ia + 2, ja, "new") && rbAt(ia + 3, ja, "(") && rbClose(ia + 3, ja) == ja - 1 &&
+        ja - ia > 5 && !A->dflt[0]) {
+        RbV *d = rbNew();
+        if (d && rbExpr(ia + 4, ja - 1, d) && strlen(d->s) < sizeof(A->dflt)) snprintf(A->dflt, sizeof(A->dflt), "%s", d->s);
+        free(d);
+    }
+    char body[SXL];
+    SBuf bb;
+    binit(&bb, body, sizeof(body));
+    bool built = g_rbBuilt;
+    bool ok = rbBody(b->b0, b->b1, &bb) && bb.ok;
+    g_rbInto = into;
+    g_rbBuilt = built;
+    if (g_rbInfer) {
+        rbSet(v, A->t, 9, "%s", v->s);
+        return true;
+    }
+    if (!ok || !rbKnown(A->t)) return false;
+    char ren[SXL], rs[SXL];
+    rbRename(body, A->nm, into, ren, sizeof(ren));
+    snprintf(rs, sizeof(rs), "%s", v->s);
+    bputf(g_rbPre, "let %s: %s = %s; loop %s in %s { %s } ", into, A->t, init->s, X->nm, rs, ren);
+    g_rbBuilt = true;
+    rbSet(v, A->t, 9, "%s", into);
+    return true;
+}
+
 /* method m on v, with its arguments and block */
 static bool rbMethod(RbV *v, const char *m, int *as, int *ae, int na, const RbBlk *b, bool whole) {
     const char *T = v->t;
@@ -17998,6 +18101,9 @@ static bool rbMethod(RbV *v, const char *m, int *as, int *ae, int na, const RbBl
         else if (!strcmp(m, "include?") && na == 1 && !b) rbSet(v, "Bool", 9, "contains(%s, %s)", S, a0->s);
         else if (!strcmp(m, "join") && na <= 1 && !b) rbSet(v, "Text", 9, "join(%s, %s)", S, na ? a0->s : "\"\"");
         else if (!strcmp(m, "sort_by") && !na && b) RB_DONE(rbSortBy(v, b, v));
+        else if (!strcmp(m, "compact") && !na && !b && g_rbInfer) rbSet(v, T, 9, "%s", S); /* told with the map it follows */
+        else if (!strcmp(m, "tally") && !na && !b) RB_DONE(rbTally(v, et, whole));
+        else if (!strcmp(m, "each_with_object") && na == 1 && b) RB_DONE(rbWithObject(v, as[0], ae[0], a0, b, whole));
         else if (b && !na) {
             RbV *r = rbNew();
             if (!r) RB_DONE(false);
@@ -18158,8 +18264,31 @@ static bool rbPrimary(int *k, int j, RbV *v) {
                 na = 1;
                 *k = e;
             }
-            if (na < 1 || !rbFormat(x, as, ae, na, false, v)) return false;
+            if (na < 1 || !rbFormat(x, as, ae, na, false, 0, v)) return false;
         }
+        return true;
+    }
+    if (kk == 'W') {
+        /* `%w[jan feb mar]`: `["jan", "feb", "mar"]` */
+        const RbTok *t = &g_rp->tk[x];
+        SBuf o;
+        char buf[SXL];
+        binit(&o, buf, sizeof(buf));
+        bput(&o, "[");
+        int nw = 0;
+        for (int q = 3; q < t->n - 1;) {
+            while (q < t->n - 1 && isspace((unsigned char)t->a[q])) q++;
+            int w = q;
+            while (q < t->n - 1 && !isspace((unsigned char)t->a[q])) {
+                if (t->a[q] == '"' || t->a[q] == '\\' || t->a[q] == '#') return false;
+                q++;
+            }
+            if (q > w) bputf(&o, "%s\"%.*s\"", nw++ ? ", " : "", q - w, t->a + w);
+        }
+        bput(&o, "]");
+        if (!o.ok) return false;
+        rbSet(v, nw ? "Text[]" : "?[]", 9, "%s", buf);
+        *k = x + 1;
         return true;
     }
     if (kk == 'p' && rbIs(x, "(")) {
@@ -18221,7 +18350,7 @@ static bool rbPrimary(int *k, int j, RbV *v) {
         int c = rbClose(x + 1, j);
         int as[8], ae[8];
         int n = c < 0 ? -1 : rbArgs(x + 1, c, as, ae, 8);
-        if (n < 1 || !rbFormat(as[0], as + 1, ae + 1, n - 1, false, v)) return false;
+        if (n < 1 || !rbFormat(as[0], as + 1, ae + 1, n - 1, false, 0, v)) return false;
         *k = c + 1;
         return true;
     }
@@ -18284,8 +18413,9 @@ static bool rbPrimary(int *k, int j, RbV *v) {
     RbVar *var = rbVar(g_rp->tk[x].a, g_rp->tk[x].n);
     int f = rbFnIdx(g_rp->tk[x].a, g_rp->tk[x].n);
     if (var && !(f >= 0 && rbAt(x + 1, j, "("))) {
-        /* a name whose own line is left: its `xOk`, or a loop's or a def's name the model may rename there */
-        if (var->untold && (var->maybe || var->local || var->param) && !g_rbInfer) return false;
+        /* a name whose own line is left: its `xOk`, or a loop's or a def's name the model may rename there, or one
+           Aether refuses there, which as told would read the top's */
+        if (var->untold && (var->maybe || var->local || var->param || var->clash) && !g_rbInfer) return false;
         rbSet(v, var->t[0] ? var->t : "?", 9, "%s", var->nm);
         if (var->maybe) v->var = var;
         *k = x + 1;
@@ -18470,7 +18600,10 @@ static RbVar *rbSetName(int k, const char *t, bool *fresh) {
     *fresh = !v || v->from == g_rbSt;
     if (!v) v = rbVarAdd(g_rp->tk[k].a, g_rp->tk[k].n, g_rbFn, g_rbSt, g_rbEncl[g_rbSt]);
     if (v && g_rbInfer) rbMerge(v->t, sizeof(v->t), t);
-    if (v && !g_rbInfer && *fresh && (g_rbFn >= 0 || g_rp->st[g_rbSt].depth > 0) && rbClashes(v->nm)) return NULL;
+    if (v && !g_rbInfer && *fresh && (g_rbFn >= 0 || g_rp->st[g_rbSt].depth > 0) && rbClashes(v->nm)) {
+        v->clash = true;
+        return NULL;
+    }
     return v;
 }
 
@@ -18529,31 +18662,51 @@ static bool rbCondition(int i, int j, bool neg, RbV *c) {
     return true;
 }
 
-/* `puts a`, `print a`: println's arguments */
-static bool rbPrintArgs(int i, int j, SBuf *o, bool line) {
-    int as[8], ae[8], n = 0;
-    if (rbAt(i, j, "(") && rbClose(i, j) == j - 1) {
-        n = rbArgs(i, j - 1, as, ae, 8);
-        if (n < 0) return false;
-    } else if (i < j) {
-        int open = i - 1, s = i;
-        (void)open;
-        for (int x = i; x <= j; x++) {
-            if (x < j && rbK(x) == 'p' && (rbIs(x, "(") || rbIs(x, "[") || rbIs(x, "{"))) {
-                int e = rbClose(x, j);
-                if (e < 0) return false;
-                x = e;
-                continue;
-            }
-            if (x == j || (rbK(x) == 'p' && rbIs(x, ","))) {
-                if (n >= 8 || x == s) return false;
-                as[n] = s;
-                ae[n] = x;
-                n++;
-                s = x + 1;
-            }
+/* a call's arguments from i to j, in parentheses or not; -1 if they are not plain */
+static int rbCallArgs(int i, int j, int *as, int *ae, int max) {
+    if (rbAt(i, j, "(") && rbClose(i, j) == j - 1) return rbArgs(i, j - 1, as, ae, max);
+    int n = 0, s = i;
+    if (i >= j) return 0;
+    for (int x = i; x <= j; x++) {
+        if (x < j && rbK(x) == 'p' && (rbIs(x, "(") || rbIs(x, "[") || rbIs(x, "{"))) {
+            int e = rbClose(x, j);
+            if (e < 0) return -1;
+            x = e;
+            continue;
+        }
+        if (x == j || (rbK(x) == 'p' && rbIs(x, ","))) {
+            if (n >= max || x == s) return -1;
+            as[n] = s;
+            ae[n] = x;
+            n++;
+            s = x + 1;
         }
     }
+    return n;
+}
+
+/* `printf("%s: %.2f\n", a, b)`: println of its pieces; print where the format does not end with `\n` */
+static bool rbPrintf(int i, int j, SBuf *o) {
+    int as[8], ae[8];
+    int n = rbCallArgs(i, j, as, ae, 8);
+    if (n < 1 || ae[0] != as[0] + 1) return false;
+    const RbTok *f = &g_rp->tk[as[0]];
+    int bs = 0;
+    for (int q = f->n - 3; q > 0 && f->a[q] == '\\'; q--) bs++;
+    bool nl = f->k == 's' && f->n >= 4 && f->a[f->n - 2] == 'n' && bs % 2 == 1;
+    RbV *v = rbNew();
+    if (!v) return false;
+    bool ok = rbFormat(as[0], as + 1, ae + 1, n - 1, true, nl ? 2 : 0, v);
+    if (ok && !g_rbInfer) bputf(o, "fx { %s(%s); }", nl ? "println" : "print", v->s);
+    free(v);
+    return ok;
+}
+
+/* `puts a`, `print a`: println's arguments */
+static bool rbPrintArgs(int i, int j, SBuf *o, bool line) {
+    int as[8], ae[8];
+    int n = rbCallArgs(i, j, as, ae, 8);
+    if (n < 0) return false;
     if (!n) {
         if (!line) return false;
         bput(o, "fx { println(\"\"); }");
@@ -18569,7 +18722,7 @@ static bool rbPrintArgs(int i, int j, SBuf *o, bool line) {
             int c = rbAt(as[a] + 1, ae[a], "(") ? rbClose(as[a] + 1, ae[a]) : -1;
             int fa[8], fe[8];
             int fn = c == ae[a] - 1 ? rbArgs(as[a] + 1, c, fa, fe, 8) : -1;
-            ok = fn >= 1 && rbFormat(fa[0], fa + 1, fe + 1, fn - 1, true, v);
+            ok = fn >= 1 && rbFormat(fa[0], fa + 1, fe + 1, fn - 1, true, 0, v);
         } else {
             ok = rbExpr(as[a], ae[a], v);
             if (ok && !g_rbInfer && !strcmp(v->t, "Bool") && v->var) rbCond(v);
@@ -18615,8 +18768,11 @@ static bool rbBestPair(int i, int j, SBuf *o) {
         tie = true;
     } else if (x != y)
         return false;
-    bool largest = sortFirst ? desc : m[1] == 'a';
-    if (by && (desc || list)) return false;
+    /* the least of (±v, k) for sort_by's first and min_by, the most for max_by: among equal values the first key in
+       order, or for max_by with k the last */
+    bool asc = sortFirst || m[1] == 'i';
+    bool largest = asc ? desc : !desc;
+    bool strict = !tie || asc;
     bool fresh1, fresh2;
     RbVar *A = rbSetName(i, kt, &fresh1), *B = rbSetName(i + 2, vt, &fresh2);
     if (!A || !B) return false;
@@ -18626,8 +18782,192 @@ static bool rbBestPair(int i, int j, SBuf *o) {
     snprintf(order, sizeof(order), tie ? "sorted(keys(%s))" : "keys(%s)", M->nm);
     const char *c = rbGen("key");
     bputf(o, "let %s: %s = %s[0]; loop %s in %s { if %s[%s] %s %s[%s] { %s = %s; } } let %s: %s = %s[%s];", A->nm, kt,
-          order, c, order, M->nm, c, largest ? ">" : "<", M->nm, A->nm, A->nm, c, B->nm, vt, M->nm, A->nm);
+          order, c, order, M->nm, c, largest ? (strict ? ">" : ">=") : (strict ? "<" : "<="), M->nm, A->nm, A->nm, c, B->nm, vt,
+          M->nm, A->nm);
     return true;
+}
+
+/* `a, b = h.sort_by { ... }.first`, `h.max_by { ... }`, `h.min_by { ... }`: rbBestPair's */
+static bool rbBestPairShape(int i, int j) {
+    return rbK(i) == 'i' && rbAt(i + 1, j, ",") && rbK(i + 2) == 'i' && rbAt(i + 3, j, "=") && rbK(i + 4) == 'i' && rbAt(i + 5, j, ".") &&
+           (rbAt(i + 6, j, "sort_by") || rbAt(i + 6, j, "max_by") || rbAt(i + 6, j, "min_by"));
+}
+
+/* whether a statement before s in its block leaves when the list P has fewer than n elements, where Ruby's names
+   would be nil and Aether's `P[i]` stops the program: `return nil unless parts.size == 3`, `next if row.length < 2` */
+static bool rbSizeGuarded(int s, const char *P, int n) {
+    int L = (int)strlen(P), fn = g_rp->st[s].fn, depth = g_rp->st[s].depth;
+    for (int t = s - 1; t >= 0; t--) {
+        const RbSt *S = &g_rp->st[t];
+        if (S->kind == 'c' || S->depth > depth) continue;
+        if (S->fn != fn || S->depth < depth) return false;
+        int i = S->t0, j = S->t1;
+        if (rbK(i) == 'i' && rbSame(i, P, L) && (rbAt(i + 1, j, "=") || rbAt(i + 1, j, ","))) return false;
+        if (S->kind != 's' || !(rbIs(i, "return") || rbIs(i, "next"))) continue;
+        int m = rbModifier(i, j);
+        if (m < 0 || m + 6 != j || !rbSame(m + 1, P, L) || rbK(m + 1) != 'i' || !rbIs(m + 2, ".") ||
+            !(rbIs(m + 3, "size") || rbIs(m + 3, "length") || rbIs(m + 3, "count")) || rbK(m + 5) != 'n')
+            continue;
+        int num = atoi(g_rp->tk[m + 5].a);
+        bool un = rbIs(m, "unless");
+        if (!un && !rbIs(m, "if")) continue;
+        if ((un && ((rbIs(m + 4, "==") && num >= n) || (rbIs(m + 4, ">=") && num >= n) || (rbIs(m + 4, ">") && num >= n - 1))) ||
+            (!un && ((rbIs(m + 4, "!=") && num >= n) || (rbIs(m + 4, "<") && num >= n) || (rbIs(m + 4, "<=") && num >= n - 1))))
+            return true;
+    }
+    return false;
+}
+
+/* `cat, amt, mon = parts` after a guard of its size: `let cat: Text = parts[0];` and so on */
+static bool rbDestructure(int i, int j, SBuf *o) {
+    int nk[8], n = 0, x = i;
+    for (;;) {
+        if (x >= j || rbK(x) != 'i' || n >= 8) return false;
+        nk[n++] = x;
+        if (rbAt(x + 1, j, ",")) {
+            x += 2;
+            continue;
+        }
+        if (rbAt(x + 1, j, "=")) {
+            x += 2;
+            break;
+        }
+        return false;
+    }
+    if (n < 2 || x + 1 != j || rbK(x) != 'i' || !rbVar(g_rp->tk[x].a, g_rp->tk[x].n)) return false;
+    RbV *v = rbNew();
+    bool ok = v && rbExpr(x, j, v);
+    char et[64] = "?";
+    if (ok) rbElem(v->t, et, sizeof(et));
+    ok = ok && (rbIsList(v->t) || g_rbInfer);
+    RbVar *vs[8];
+    bool fresh[8];
+    for (int q = 0; ok && q < n; q++) {
+        vs[q] = rbSetName(nk[q], et, &fresh[q]);
+        if (!vs[q] || (!g_rbInfer && !fresh[q])) ok = false;
+    }
+    if (ok && !g_rbInfer) {
+        ok = rbKnown(et) && rbSizeGuarded(g_rbSt, v->s, n);
+        for (int q = 0; ok && q < n; q++) bputf(o, "%slet %s: %s = %s[%d];", q ? " " : "", vs[q]->nm, et, v->s, q);
+    }
+    free(v);
+    return ok;
+}
+
+/* `parsed = LINES.map { |l| parse(l) }` of a def that gives nil when its parse fails, or with `.compact` after it,
+   or `filter_map`: the def, the map's `.` and its block; -1 if the value is not such a map */
+static int rbNilMapShape(int x, int j, int *dot, RbBlk *b, bool *compact) {
+    for (int k = x; k < j; k++) {
+        if (rbK(k) == 'p' && (rbIs(k, "(") || rbIs(k, "[") || rbIs(k, "{"))) {
+            int c = rbClose(k, j);
+            if (c < 0) return -1;
+            k = c;
+            continue;
+        }
+        if (!(rbIs(k, ".") && (rbAt(k + 1, j, "map") || rbAt(k + 1, j, "collect") || rbAt(k + 1, j, "filter_map")) && rbAt(k + 2, j, "{")))
+            continue;
+        if (k == x || !rbBlock(k + 2, j, b) || b->np != 1) return -1;
+        int e = b->end;
+        *compact = rbIs(k + 1, "filter_map");
+        if (!*compact && rbAt(e, j, ".") && rbAt(e + 1, j, "compact") && e + 2 == j) {
+            *compact = true;
+            e = j;
+        }
+        int y = b->b0;
+        int fi = e == j && rbK(y) == 'i' ? rbFnIdx(g_rp->tk[y].a, g_rp->tk[y].n) : -1;
+        if (fi < 0 || !g_rp->f[fi].nilRet || !g_rp->f[fi].valRet || !rbAt(y + 1, b->b1, "(") || rbClose(y + 1, b->b1) != b->b1 - 1)
+            return -1;
+        *dot = k;
+        return fi;
+    }
+    return -1;
+}
+
+/* statement t as a use of such a map P: 'n' for `N = P.count(&:nil?)`, 'c' for `C = P.compact` or `P.reject(&:nil?)` */
+static char rbNilUse(int t, const char *P) {
+    const RbSt *S = &g_rp->st[t];
+    int i = S->t0, j = S->t1, n = (int)strlen(P);
+    if (S->kind != 's' || rbK(i) != 'i' || !rbIs(i + 1, "=") || i + 4 >= j || rbK(i + 2) != 'i' || !rbSame(i + 2, P, n) || !rbIs(i + 3, "."))
+        return 0;
+    if (j == i + 5 && rbIs(i + 4, "compact")) return 'c';
+    if (j == i + 9 && rbIs(i + 5, "(") && rbIs(i + 6, "&") && rbIs(i + 7, ":nil?") && rbIs(i + 8, ")"))
+        return rbIs(i + 4, "count") ? 'n' : rbIs(i + 4, "reject") ? 'c' : 0;
+    return 0;
+}
+
+/* the statements after s that read P, when they are its `count(&:nil?)` and its `compact` only, at its own depth */
+static bool rbNilUsers(int s, const char *P, int *cnt, int *cmp) {
+    *cnt = *cmp = -1;
+    int n = (int)strlen(P);
+    for (int k = g_rp->st[g_rp->ns - 1].t1; k < g_rp->ntk; k++) /* the `#{...}`s */
+        if (rbK(k) == 'i' && rbSame(k, P, n)) return false;
+    for (int t = s + 1; t < g_rp->ns; t++) {
+        const RbSt *S = &g_rp->st[t];
+        bool reads = false;
+        for (int k = S->t0; k < S->t1 && !reads; k++) reads = rbK(k) == 'i' && rbSame(k, P, n);
+        if (!reads) continue;
+        char u = rbNilUse(t, P);
+        if (!u || t >= g_rbEncl[s] || S->fn != g_rp->st[s].fn || S->depth != g_rp->st[s].depth) return false;
+        int *w = u == 'n' ? cnt : cmp;
+        if (*w >= 0) return false;
+        *w = t;
+    }
+    return *cnt >= 0 || *cmp >= 0;
+}
+
+/* such a map told as one loop: `let expenses: Expense[] = []; let skipped: Int = 0; loop l in LINES {
+   let (expense, expenseOk) = parse(l); if expenseOk { ... } else { skipped += 1; } }`, its uses' lines deleted */
+static bool rbNilMap(int i, int x, int j, int fi, int dot, const RbBlk *b, bool compact, SBuf *o) {
+    (void)j;
+    RbFn *F = &g_rp->f[fi];
+    RbV *r = rbNew(), *c = rbNew();
+    bool ok = r && c && rbExpr(x, dot, r);
+    char et[64] = "?", lt[80];
+    if (ok) rbElem(r->t, et, sizeof(et));
+    RbVar *p = ok ? rbBind(b->pk[0], et) : NULL;
+    F->valRet = false; /* the call as a plain value */
+    ok = ok && p && rbExpr(b->b0, b->b1, c);
+    F->valRet = true;
+    snprintf(lt, sizeof(lt), "%s[]", F->ret[0] ? F->ret : "?");
+    bool fresh = false;
+    RbVar *P = ok ? rbSetName(i, lt, &fresh) : NULL;
+    ok = ok && P;
+    if (!ok || g_rbInfer) goto out;
+    ok = fresh && rbKnown(F->ret) && rbKnown(et) && rbLoopNameOk(b->pk[0]);
+    char base[40], rn[40], okn[48];
+    snprintf(base, sizeof(base), "%c%s", tolower((unsigned char)F->ret[0]), F->ret + 1);
+    snprintf(rn, sizeof(rn), "%s", rbGen(base));
+    snprintf(base, sizeof(base), "%sOk", rn);
+    snprintf(okn, sizeof(okn), "%s", rbGen(base));
+    if (ok && compact) {
+        bputf(o, "let %s: %s = []; loop %s in %s { let (%s, %s) = %s; if %s { %s = %s + [%s]; } }", P->nm, lt, p->nm, r->s, rn, okn,
+              c->s, okn, P->nm, P->nm, rn);
+        goto out;
+    }
+    int cnt, cmp;
+    char N[40] = "", C[40] = "";
+    ok = ok && rbNilUsers(g_rbSt, P->nm, &cnt, &cmp);
+    if (!ok) goto out;
+    if (cnt >= 0) rbTx(g_rp->st[cnt].t0, N, sizeof(N));
+    if (cmp >= 0) rbTx(g_rp->st[cmp].t0, C, sizeof(C));
+    /* declared here, before their own lines */
+    bool inner = g_rbFn >= 0 || g_rp->st[g_rbSt].depth > 0;
+    if (!strcmp(N, C) || (N[0] && (rbVar(N, (int)strlen(N)) || (inner && rbClashes(N)))) ||
+        (C[0] && (rbVar(C, (int)strlen(C)) || (inner && rbClashes(C))))) {
+        ok = false;
+        goto out;
+    }
+    if (C[0]) bputf(o, "let %s: %s = []; ", C, lt);
+    if (N[0]) bputf(o, "let %s: Int = 0; ", N);
+    bputf(o, "loop %s in %s { let (%s, %s) = %s; ", p->nm, r->s, rn, okn, c->s);
+    if (C[0] && N[0]) bputf(o, "if %s { %s = %s + [%s]; } else { %s += 1; } }", okn, C, C, rn, N);
+    else if (C[0]) bputf(o, "if %s { %s = %s + [%s]; } }", okn, C, C, rn);
+    else bputf(o, "if !%s { %s += 1; } }", okn, N);
+    P->fold = true;
+out:
+    free(r);
+    free(c);
+    return ok;
 }
 
 /* the statements of a block's body on one line, `a; b` */
@@ -18881,7 +19221,8 @@ static bool rbStmt1(int i, int j, SBuf *o) {
         return true;
     }
     if (rbIs(i, "puts") || rbIs(i, "print")) return rbPrintArgs(i + 1, j, o, rbIs(i, "puts"));
-    if (rbAt(i + 1, j, ",")) return rbBestPair(i, j, o);
+    if (rbIs(i, "printf")) return rbPrintf(i + 1, j, o);
+    if (rbAt(i + 1, j, ",")) return rbBestPairShape(i, j) ? rbBestPair(i, j, o) : rbDestructure(i, j, o);
     /* `Rental = Struct.new(:member, :title, :days)` */
     if (rbK(i) == 'C' && rbAt(i + 1, j, "=") && rbAt(i + 2, j, "Struct")) {
         int r = rbRecIdx(g_rp->tk[i].a, g_rp->tk[i].n);
@@ -18923,6 +19264,14 @@ static bool rbStmt1(int i, int j, SBuf *o) {
             bool rescue = pn == 1 && rbAt(pc + 1, j, "rescue") && rbAt(pc + 2, j, "nil") && pc + 3 == j;
             int fi = rbK(x) == 'i' ? rbFnIdx(g_rp->tk[x].a, g_rp->tk[x].n) : -1;
             bool maybeCall = fi >= 0 && g_rp->f[fi].nilRet && g_rp->f[fi].valRet && rbAt(x + 1, j, "(") && rbClose(x + 1, j) == j - 1;
+            int nmDot = -1;
+            RbBlk nmB;
+            bool nmCompact = false;
+            int nmF = parse || maybeCall ? -1 : rbNilMapShape(x, j, &nmDot, &nmB, &nmCompact);
+            RbVar *used = !g_rbInfer && rbK(x) == 'i' && rbAt(x + 1, j, ".") && i == g_rp->st[g_rbSt].t0 && j == g_rp->st[g_rbSt].t1
+                              ? rbVar(g_rp->tk[x].a, g_rp->tk[x].n)
+                              : NULL;
+            char use = used ? rbNilUse(g_rbSt, used->nm) : 0;
             if (parse && pc > 0 && ((lenient && pc + 1 == j) || rescue)) {
                 bool fresh;
                 const char *t = rbIs(x, "Integer") ? "Int" : "Real";
@@ -18952,6 +19301,17 @@ static bool rbStmt1(int i, int j, SBuf *o) {
                 if (ok && !g_rbInfer) {
                     ok = fresh;
                     if (ok) bputf(o, "let (%s, %s) = %s;", n->nm, n->ok, v->s);
+                }
+            } else if (nmF >= 0) {
+                ok = rbNilMap(i, x, j, nmF, nmDot, &nmB, nmCompact, o);
+            } else if (use) {
+                /* told in the map's loop */
+                ok = used->fold;
+                if (ok) {
+                    char nm[40];
+                    rbTx(i, nm, sizeof(nm));
+                    bputf(o, use == 'n' ? "the loop of line %d counts `%s`" : "the loop of line %d keeps `%s`", g_rp->st[used->from].l, nm);
+                    g_rbDel = true;
                 }
             } else {
                 RbVar *pre = rbVar(g_rp->tk[i].a, g_rp->tk[i].n);
@@ -19449,7 +19809,7 @@ static void rbPass(bool infer) {
         if (!ok) {
             cpTell(S->l, S->m, 'F', NULL);
             for (int k = 0; k < g_rp->nv; k++)
-                if (g_rp->v[k].from == s) g_rp->v[k].untold = true;
+                if (g_rp->v[k].from == s) g_rp->v[k].untold = true, g_rp->v[k].fold = false;
             continue;
         }
         if (g_rbDel) {
@@ -19469,6 +19829,8 @@ static void rbPass(bool infer) {
         }
         if (!f.ok) {
             cpTell(S->l, S->m, 'F', NULL);
+            for (int k = 0; k < g_rp->nv; k++)
+                if (g_rp->v[k].from == s) g_rp->v[k].untold = true, g_rp->v[k].fold = false;
             continue;
         }
         cpTell(S->l, S->m, 'T', full);

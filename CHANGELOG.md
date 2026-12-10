@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-33
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1412, the Ruby series' second task.
+
+- The Ruby reader tells `%w[a b]` as a list of texts; `a, b, c = parts` after a guard of its size
+  (`return nil unless parts.size == 3`) as a `let` per element; `printf` as `println` of its pieces, or `print`
+  without a closing `\n`; `tally` and `each_with_object(Hash.new(d)) { |x, h| ... }` as a loop before the line;
+  `parsed = xs.map { |x| f(x) }` of a def that gives `nil`, with `parsed.count(&:nil?)` and `parsed.compact` after
+  it, as one loop that keeps what parsed and counts what did not (those two lines to delete), and `.compact` or
+  `filter_map` as that loop alone; and `a, b = h.min_by { |k, v| [-v, k] }` or `max_by`, with a tie key or
+  without one, as a loop that keeps the key.
+- A destructuring without such a guard is left as Ruby (Ruby's missing elements are `nil`, where Aether's
+  `parts[2]` stops the program), as are `%d` of a real number and a `map` whose list is read anywhere else. A line
+  that reads a name Aether refuses where it is set (a def's local that reuses a name of the program's top) is now
+  left as Ruby too: told, it would read the top's name.
+
 ## 2026-12-10-32
 
 The front end on `1.21-dev`, over pscal-core `13be790` and rea `49cba0b`; not a release. No program changes what it
