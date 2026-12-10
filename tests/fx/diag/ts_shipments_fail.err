@@ -1,0 +1,15 @@
+[SYN-001]
+hint: this is TypeScript: in Aether lines 2 to 6 are `type Shipment { city: Text; kg: Real; days: Int; }`.
+`fn parse(line: Text) -> (Shipment, Bool) {`
+`let (kg, kgOk) = try_parse_real(trim(parts[1]));`
+`let (days, daysOk) = try_parse_int(trim(parts[2]));`
+`if city == "" || !kgOk || kg <= 0.0 || !daysOk || days < 1 { ret (new Shipment { }, false); }`
+`let (s, sOk) = parse(line);`
+`if !has(byCity, s.city) { byCity[s.city] = []; }`
+`byCity[s.city] = byCity[s.city] + [s];`
+38 to 43
+`type Row { city: Text; n: Int; kg: Real; days: Real; } let rows: Row[] = []; loop city in keys(byCity) {
+`rows = sorted_by_desc(sorted_by(rows, "city"), "kg");`
+`fx { println(r.city, ": ", r.n, " shipments, ", format_float(r.kg, 1), " kg, avg ", format_float(r.days, 1), " days"); }`
+!there is no interface keyword
+!still TypeScript

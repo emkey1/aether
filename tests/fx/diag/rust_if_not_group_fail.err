@@ -1,0 +1,4 @@
+hint: this is Rust:
+`if !has(groups, k) { groups[k] = []; }`
+`groups[k] = groups[k] + [w];`
+!still Rust

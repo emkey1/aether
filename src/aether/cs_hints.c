@@ -250,11 +250,12 @@ static PSCAL_THREAD_LOCAL bool g_java;
 static PSCAL_THREAD_LOCAL bool g_rust;
 /* the program is Go (the Go series, round 1382): read as Rust, after a rewrite of its lines into Rust's words */
 static PSCAL_THREAD_LOCAL bool g_go;
+static PSCAL_THREAD_LOCAL bool g_ts; /* TypeScript, read as Go is: after a rewrite into Rust's words */
 static PSCAL_THREAD_LOCAL const char *g_goOrig;
 /* a draft's Aether lines (1-based), which the Go hint never tells */
 static PSCAL_THREAD_LOCAL unsigned char *g_goAeth;
 static PSCAL_THREAD_LOCAL int g_goAethN;
-#define LANG (g_go ? "Go" : g_rust ? "Rust" : g_java ? "Java" : "C#")
+#define LANG (g_ts ? "TypeScript" : g_go ? "Go" : g_rust ? "Rust" : g_java ? "Java" : "C#")
 
 /* tokens of a..b after those there are */
 static bool lexCore(const char *a, const char *b) {
@@ -569,7 +570,7 @@ typedef struct {
 } SCx;
 
 static PSCAL_THREAD_LOCAL SCx g_scx;
-static PSCAL_THREAD_LOCAL char g_csHint[6000];
+static PSCAL_THREAD_LOCAL char g_csHint[12000];
 static PSCAL_THREAD_LOCAL const char *g_csLastSrc;
 static PSCAL_THREAD_LOCAL size_t g_csLastLen;
 static PSCAL_THREAD_LOCAL int g_csLastLine;
@@ -867,6 +868,8 @@ static SVar *addVs(SCx *cx, const char *s, const char *ty, int end) {
             snprintf(cx->v[i].ty, sizeof(cx->v[i].ty), "%s", ty);
             cx->v[i].end = end > 0 ? end : cx->n;
             cx->v[i].has[0] = cx->v[i].alias[0] = '\0';
+            /* TypeScript: a `Map` keeps its keys in the order they came in */
+            if (g_ts && !strncmp(ty, "Map[Text, ", 10)) cx->v[i].ins = true;
             return &cx->v[i];
         }
     if (cx->nv >= 600) return NULL;
@@ -876,6 +879,7 @@ static SVar *addVs(SCx *cx, const char *s, const char *ty, int end) {
     snprintf(v->ty, sizeof(v->ty), "%s", ty);
     v->line = cx->line;
     v->end = end > 0 ? end : cx->n;
+    if (g_ts && !strncmp(ty, "Map[Text, ", 10)) v->ins = true;
     return v;
 }
 
@@ -5060,7 +5064,7 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
         if (!pair) {
             /* a set's items */
             if (strcmp(vt, "Bool")) return false;
-            bputf(h, "loop %s in sorted(keys(%s)) {", n1, c.s);
+            bputf(h, c.ins ? "loop %s in keys(%s) {" : "loop %s in sorted(keys(%s)) {", n1, c.s);
             addVs(cx, n1, "Text", scope);
             return h->ok;
         }
@@ -5069,13 +5073,14 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
         snprintf(al, sizeof(al), "%s[%s]", c.s, n1);
         if (strlen(al) >= sizeof(((SVar *)0)->alias)) return false;
         if (g_go && strcmp(n2, "_")) {
-            bputf(h, "loop %s in sorted(keys(%s)) { let %s: %s = %s;", n1, c.s, n2, vt, al);
+            bputf(h, c.ins ? "loop %s in keys(%s) { let %s: %s = %s;" : "loop %s in sorted(keys(%s)) { let %s: %s = %s;", n1,
+                  c.s, n2, vt, al);
             addVs(cx, n1, "Text", scope);
             addVs(cx, n2, vt, scope);
             cx->forms |= F_MAP;
             return h->ok;
         }
-        bputf(h, "loop %s in sorted(keys(%s)) {", n1, c.s);
+        bputf(h, c.ins ? "loop %s in keys(%s) {" : "loop %s in sorted(keys(%s)) {", n1, c.s);
         addVs(cx, n1, "Text", scope);
         if (strcmp(n2, "_")) {
             SVar *v = addVs(cx, n2, vt, scope);
@@ -5228,8 +5233,27 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             }
             if (!xSub(cx, cm + 1, c, &v) || v.opt || v.pipe || v.clo) return -1;
             if (!strcmp(vt, "Real")) asReal(&v);
-            if (strcmp(v.t, vt)) return -1;
+            /* `m.insert(k, Vec::new());` */
+            if (strcmp(v.t, vt) && !((isList(vt) && !strcmp(v.s, "[]")) || (isMap(vt) && !strcmp(v.s, "{}")))) return -1;
             bputf(o, "%s[%s] = %s;", xs, k.s, v.s);
+            return o->ok ? 1 : -1;
+        }
+        if (!strcmp(m, "get_mut") && na == 1 && isList(vt)) {
+            /* `m.get_mut(&k).unwrap().push(x);` (TypeScript's `m.get(k)!.push(x);`) */
+            XV k, x;
+            int ka = tIs(from + 4, "&") ? from + 5 : from + 4;
+            if (!xSub(cx, ka, c, &k) || strcmp(k.t, "Text") || k.opt || k.pipe) return -1;
+            int q = c + 1;
+            if (!tIs(q, ".") || !tIs(q + 1, "unwrap") || !tIs(q + 2, "(") || !tIs(q + 3, ")") || !tIs(q + 4, ".") ||
+                !tIs(q + 5, "push") || !tIs(q + 6, "(") || closeOf(q + 6) != to - 1)
+                return -1;
+            char et[64];
+            elemOf(vt, et, sizeof(et));
+            if (!xSub(cx, q + 7, to - 1, &x) || x.opt || x.pipe || x.clo) return -1;
+            if (!strcmp(et, "Real")) asReal(&x);
+            if (strcmp(x.t, et)) return -1;
+            bputf(o, "%s[%s] = %s[%s] + [%s];", xs, k.s, xs, k.s, x.s);
+            cx->forms |= F_GROUP;
             return o->ok ? 1 : -1;
         }
         if (!strcmp(m, "entry") && na == 1) {
@@ -5430,7 +5454,8 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
         return o->ok ? 1 : -1;
     }
     if (tIs(from, "let")) return rustLet(cx, from, to, o) ? 1 : -1;
-    if (g_t[from].k == K_ID && tIs(from + 1, "!")) {
+    /* a macro, `println!(...)`; `if !c {` is not one */
+    if (g_t[from].k == K_ID && tIs(from + 1, "!") && !tIs(from, "if") && !tIs(from, "while") && !tIs(from, "return")) {
         if (tIs(from, "println") || tIs(from, "print")) return rustPrint(cx, from, to, o) ? 1 : -1;
         return -1;
     }
@@ -6066,7 +6091,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         SVar *dv = addVs(cx, nm, ty, scopeEnd(cx, cx->line));
         if (dv) {
             dv->tree = x.tree;
-            dv->ins = x.ins;
+            dv->ins = x.ins || (g_ts && isMap(dv->ty));
         }
         return o->ok;
     }
@@ -6112,7 +6137,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
     SVar *dv = addVs(cx, nm, ty, scopeEnd(cx, cx->line));
     if (dv && have) {
         dv->tree = x.tree;
-        dv->ins = x.ins;
+        dv->ins = x.ins || (g_ts && isMap(dv->ty));
     }
     return o->ok;
 }
@@ -7991,7 +8016,7 @@ static SCx *planFor(const char *src) {
     cx->L = (SLine *)calloc((size_t)n + 2, sizeof(SLine));
     if (!cx->L) return NULL;
     cx->n = n;
-    const char *c = src, *oc = g_go ? g_goOrig : NULL;
+    const char *c = src, *oc = g_go || g_ts ? g_goOrig : NULL;
     bool inCmt = false;
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
@@ -8300,7 +8325,7 @@ static SCx *planFor(const char *src) {
                 xn += tl;
             } else L->res = R_FAIL;
         }
-        if (g_go && L->res == R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
+        if ((g_go || g_ts) && L->res == R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
             !spanIs(L->a, L->b, "}")) {
             /* Go: a line its rewrite made Aether, `if length(xs) == 0 {`, is told as the rewrite */
             snprintf(L->xl, sizeof(L->xl), "%.*s", (int)(L->b - L->a), L->a);
@@ -8309,13 +8334,13 @@ static SCx *planFor(const char *src) {
         }
         /* a line that reads the same in both */
         if (L->res == R_OK && L->spanEnd == l && spanIs(L->oa, L->ob, L->xl)) L->res = R_SAME;
-        if (g_go && L->res == R_OK && L->spanEnd == l && L->b - L->a == L->ob - L->oa && !memcmp(L->a, L->oa, (size_t)(L->b - L->a)) &&
+        if ((g_go || g_ts) && L->res == R_OK && L->spanEnd == l && L->b - L->a == L->ob - L->oa && !memcmp(L->a, L->oa, (size_t)(L->b - L->a)) &&
             (startsWord(L->a, L->b, "let") || startsWord(L->a, L->b, "loop") || startsWord(L->a, L->b, "fx") ||
              startsWord(L->a, L->b, "ret")) &&
             (L->b[-1] == ';' || L->b[-1] == '{' || L->b[-1] == '}'))
             /* Go: a draft's own Aether line, `let total = 0;`, is Aether as it is */
             L->res = R_SAME;
-        if (g_go && g_goAeth && l < g_goAethN && g_goAeth[l] && L->spanEnd == l && !L->inSpan)
+        if ((g_go || g_ts) && g_goAeth && l < g_goAethN && g_goAeth[l] && L->spanEnd == l && !L->inSpan)
             /* Go: a draft's own Aether line, which the rewrite gave the reader in Rust's words */
             L->res = R_SAME;
         if (L->res == R_OK && !xn) L->res = R_FAIL;
@@ -10523,6 +10548,2189 @@ static const struct {
               "{`, and `it.Total()` is `itemTotal(it)`" },
 };
 
+
+/* the same forms in TypeScript's words (a model tester's TypeScript series, round 1390) */
+static const struct {
+    unsigned bit;
+    const char *text;
+} kTForms[] = {
+    { F_ORDER, "a `Map` gives its keys in the order they came in, as Aether's `keys(m)` does" },
+    { F_WRAP, "`main();` stays, and `function main(): void {` is `fn main() -> Void {`" },
+    { F_PRINT, "``console.log(`${a}: ${n}`);`` is `fx { println(a, \": \", n); }`, and `${x.toFixed(2)}` is "
+               "`format_float(x, 2)`" },
+    { F_TYPE, "`interface T { s: string; n: number; }` is `type T { s: Text; n: Real; }` (`Int` for a whole number), and "
+              "`{ s, n: 1 }` is `new T { s: s, n: 1 }`" },
+    { F_TRY, "`const n = parseFloat(s);` is `let (n, nOk) = try_parse_real(trim(s));` and its `isNaN(n)` is `!nOk`; "
+             "`Number(s)` with `Number.isInteger(n)` and `parseInt(s)` are `try_parse_int`" },
+    { F_FUN, "`function f(s: string, n: number): number {` is `fn f(s: Text, n: Real) -> Real {` and `return x;` is "
+             "`ret x;`; a function's `T | null` is `-> (T, Bool)`, its `return x;` `ret (x, true);`, its `return null;` "
+             "`ret (new T { }, false);`, and `const t = f(a); if (t === null) ...` is `let (t, tOk) = f(a); if !tOk ...`" },
+    { F_SWITCH, "`switch (s) { case \"a\": ... default: ... }` is an `if` chain: `if s == \"a\" { ... } else { ... }`" },
+    { F_LINQ, "`xs.filter((x) => c)` is a loop: `let ys: T[] = []; loop x in xs { if c { ys = ys + [x]; } }`, its "
+              "`.length` is `length(ys)`, `.map((x) => f(x))` the same with `ys + [f(x)]`, and `xs.reduce((a, x) => a + "
+              "x.n, 0)` is a sum in a loop" },
+    { F_GROUP, "`if (!m.has(k)) m.set(k, []); m.get(k)!.push(x);` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
+    { F_SORT, "`xs.sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));` is `xs = sorted_by_desc(sorted_by(xs, "
+              "\"s\"), \"n\");`, the last key innermost since a sort keeps ties in order" },
+    { F_MAP, "`new Map<string, T>()` is `{}`, of type `Map[Text, T]`; `m.has(k)` is `has(m, k)`, `m.get(k)!` is "
+             "`m[k]`, `m.get(k) ?? 0` is `get(m, k, 0)` and `m.set(k, v);` is `m[k] = v;`" },
+    { F_FMT, "a template literal, `` `${a}-${n}` ``, is `a + \"-\" + int_to_text(n)`, and `x.toFixed(2)` is "
+             "`format_float(x, 2)`" },
+    { F_METHOD, "`s.toLowerCase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(\",\")` is `split(s, \",\")`, "
+                "`xs.length` is `length(xs)` and `xs.join(\", \")` is `join(xs, \", \")`" },
+    { F_INC, "`n++` is `n += 1;`" },
+    { F_CONV, "`Math.round(x)` is `round(x)`, an Int `n` in a Real's place is `real(n)`, and `/` on two Ints is `real(a) / "
+              "real(b)` where TypeScript's gives a fraction" },
+    { F_BLOCK, "`for (const x of xs) {` is `loop x in xs {`, `for (let i = 0; i < n; i++) {` is `loop i in 0..n {`, "
+               "`for (const [k, v] of m) {` is `loop k in keys(m) {` with `m[k]` for `v`, and `if (c) x;` is `if c { x; }`" },
+    { F_OPT, "Aether has no `null`: a value that may be missing is the value and a `Bool` that says it is there" },
+    { F_DECL, "`const x = 0;` and `let x = 0;` are `let x: Int = 0;`, `number` is `Real`, `string` is `Text`, `boolean` "
+              "is `Bool`, and `===` is `==`" },
+    { F_LIST, "`string[]` is `Text[]`, `[]` is `[]` with its type on the `let`, and `xs.push(x);` is `xs = xs + [x];`" },
+    { F_PROP, "a class's method, `total(): number { return this.qty * this.price; }`, is a function of it, `fn "
+              "itemTotal(it: Item) -> Real { ret real(it.qty) * it.price; }`, and `it.total()` is `itemTotal(it)`" },
+};
+
+/* ---- TypeScript (a model tester's TypeScript series, round 1390) ----
+ *
+ * TypeScript is read as Go is: each statement is rewritten into Rust's words, the reader tells the Rust, and the hint
+ * tells the Aether against the TypeScript as written. A statement over several lines is rewritten whole on its first
+ * line, and its other lines are told with it. `interface T {` is `struct T {`; a `number` is an `f64`, or an `i64` when
+ * the program tests it with `Number.isInteger` or reads it with `parseInt`; `function f(a: string): T | null {` is `fn
+ * f(a: &str) -> Option<T> {`; `const x = parseFloat(s);` is `let (x, xOk) = try_parse_real(trim(s));`, with its
+ * `isNaN(x)` as `!xOk`, and `const t = f(a);` of such a function `let (t, tOk) = f(a);`, with its `t === null` as
+ * `!tOk`; a `Map<string, T>` is a `HashMap` whose keys keep the order they came in, as Aether's do; `xs.reduce((a, s) =>
+ * a + s.kg, 0)` is the sum of a map; and `[...m.entries()].map(([k, v]) => ({ ... }))` is a loop over the map that
+ * pushes a row, whose type the rewrite declares after the program for the reader and the hint tells with the line. */
+
+typedef struct {
+    char name[32];
+    char fn[12][32];
+    char ft[12][48]; /* in Rust's words */
+    int nf;
+    int line; /* a row type made for an object literal: the line it is told with */
+} TsTy;
+
+typedef struct {
+    TsTy ty[16];
+    int nty;
+    char fnN[24][32], fnR[24][48]; /* the functions, and what each gives in Rust's words */
+    bool fnOpt[24];                /* `T | null` */
+    int nfn;
+    char vn[160][32], vt[160][48]; /* the names, and their types in Rust's words */
+    int nv;
+    char okN[32][32], okV[32][40]; /* a name read with `parseFloat` or from a `T | null`, and its `Bool` */
+    bool okNull[32];               /* from a `T | null` */
+    int nok;
+    char ints[24][32]; /* the names the program tests with `Number.isInteger` or reads with `parseInt` */
+    int nint;
+    char reals[24][32]; /* `let total = 0;` that a `Real` is added to */
+    int nreal;
+    char ret[48]; /* the function being read gives this, */
+    bool opt;     /* or `null` */
+    char want[48]; /* the type an object literal makes */
+    bool atom;     /* the last expression was a primary and its calls, not an operator's */
+} TsSt;
+
+typedef struct {
+    const char *a, *b;
+    char k; /* i a name, n a number, s a string, t a template, p punctuation, g a generic's `<` or `>` */
+} TsTok;
+
+#define TS_MAXT 900
+static PSCAL_THREAD_LOCAL TsSt g_tss;
+static PSCAL_THREAD_LOCAL TsTok g_tk[TS_MAXT];
+static PSCAL_THREAD_LOCAL int g_tkn;
+static PSCAL_THREAD_LOCAL char *g_tsText;
+static PSCAL_THREAD_LOCAL int *g_tsSpan; /* a statement's last line, at its first */
+static PSCAL_THREAD_LOCAL int g_tsSpanN, g_tsOrigN;
+
+/* the tokens of a to b, after the ones there are; false if there are too many */
+static bool tsLexAt(const char *a, const char *b) {
+    const char *c = a;
+    int first = g_tkn;
+    while (c < b) {
+        if (isspace((unsigned char)*c)) {
+            c++;
+            continue;
+        }
+        if (c + 1 < b && c[0] == '/' && c[1] == '/') break;
+        if (g_tkn >= TS_MAXT) return false;
+        TsTok *t = &g_tk[g_tkn];
+        t->a = c;
+        if (isalpha((unsigned char)*c) || *c == '_' || *c == '$') {
+            while (c < b && (wordCh(*c) || *c == '$')) c++;
+            t->k = 'i';
+        } else if (isdigit((unsigned char)*c)) {
+            while (c < b && (isalnum((unsigned char)*c) || *c == '_' ||
+                             (*c == '.' && c + 1 < b && isdigit((unsigned char)c[1]))))
+                c++;
+            t->k = 'n';
+        } else if (*c == '"' || *c == '\'') {
+            char q = *c++;
+            while (c < b && *c != q) {
+                if (*c == '\\') c++;
+                c++;
+            }
+            if (c >= b) return false;
+            c++;
+            t->k = 's';
+        } else if (*c == '`') {
+            c++;
+            int d = 0;
+            while (c < b) {
+                if (*c == '\\') {
+                    c += 2;
+                    continue;
+                }
+                if (d == 0 && *c == '`') break;
+                if (*c == '$' && c + 1 < b && c[1] == '{') {
+                    d++;
+                    c += 2;
+                    continue;
+                }
+                if (d > 0 && *c == '{') d++;
+                else if (d > 0 && *c == '}') d--;
+                c++;
+            }
+            if (c >= b) return false;
+            c++;
+            t->k = 't';
+        } else {
+            static const char *const ops[] = { "===", "!==", "...", "**", "==", "!=", "<=", ">=", "&&", "||", "??",
+                                               "=>", "++", "--", "+=", "-=", "*=", "/=", "?.", NULL };
+            int n = 1;
+            for (int i = 0; ops[i]; i++) {
+                size_t l = strlen(ops[i]);
+                if ((size_t)(b - c) >= l && !strncmp(c, ops[i], l)) {
+                    n = (int)l;
+                    break;
+                }
+            }
+            c += n;
+            t->k = 'p';
+        }
+        t->b = c;
+        g_tkn++;
+    }
+    /* a generic's `<` and `>`, `new Map<string, T[]>()` and `Array<T>`: brackets, not comparisons */
+    for (int i = first; i + 2 < g_tkn; i++) {
+        if (g_tk[i].k != 'i' || g_tk[i + 1].b - g_tk[i + 1].a != 1 || *g_tk[i + 1].a != '<') continue;
+        bool gen = (i > first && g_tk[i - 1].b - g_tk[i - 1].a == 3 && !memcmp(g_tk[i - 1].a, "new", 3)) ||
+                   isupper((unsigned char)*g_tk[i].a);
+        if (!gen) continue;
+        int d = 0, e = -1;
+        for (int k = i + 1; k < g_tkn; k++) {
+            if (g_tk[k].b - g_tk[k].a != 1) continue;
+            if (*g_tk[k].a == '<') d++;
+            else if (*g_tk[k].a == '>' && --d == 0) {
+                e = k;
+                break;
+            } else if (*g_tk[k].a == ';' || *g_tk[k].a == '=' || *g_tk[k].a == '(') break;
+        }
+        if (e < 0) continue;
+        for (int k = i + 1; k <= e; k++)
+            if (g_tk[k].b - g_tk[k].a == 1 && (*g_tk[k].a == '<' || *g_tk[k].a == '>')) g_tk[k].k = 'g';
+    }
+    return true;
+}
+
+static bool kIs(int i, const char *s) {
+    if (i < 0 || i >= g_tkn) return false;
+    size_t n = strlen(s);
+    return (size_t)(g_tk[i].b - g_tk[i].a) == n && !memcmp(g_tk[i].a, s, n);
+}
+static bool kId(int i) { return i >= 0 && i < g_tkn && g_tk[i].k == 'i'; }
+static bool kOpenT(int i) {
+    return i >= 0 && i < g_tkn && g_tk[i].b - g_tk[i].a == 1 &&
+           (*g_tk[i].a == '(' || *g_tk[i].a == '[' || *g_tk[i].a == '{' || (*g_tk[i].a == '<' && g_tk[i].k == 'g'));
+}
+static bool kCloseT(int i) {
+    return i >= 0 && i < g_tkn && g_tk[i].b - g_tk[i].a == 1 &&
+           (*g_tk[i].a == ')' || *g_tk[i].a == ']' || *g_tk[i].a == '}' || (*g_tk[i].a == '>' && g_tk[i].k == 'g'));
+}
+static int kCloseOf(int i) {
+    int d = 0;
+    for (int k = i; k < g_tkn; k++) {
+        if (kOpenT(k)) d++;
+        else if (kCloseT(k) && --d == 0) return k;
+    }
+    return -1;
+}
+/* the first op at depth 0 in i to j */
+static int kTop(int i, int j, const char *op) {
+    int d = 0;
+    for (int k = i; k < j; k++) {
+        if (kOpenT(k)) d++;
+        else if (kCloseT(k)) d--;
+        else if (d == 0 && kIs(k, op)) return k;
+    }
+    return -1;
+}
+static void kText(int i, char *out, size_t n) { snprintf(out, n, "%.*s", (int)(g_tk[i].b - g_tk[i].a), g_tk[i].a); }
+static bool kNameIs(int i, const char *nm) { return kId(i) && kIs(i, nm); }
+
+/* ---- names and types ---- */
+
+static TsTy *tsTyOf(const char *nm) {
+    for (int i = 0; i < g_tss.nty; i++)
+        if (!strcmp(g_tss.ty[i].name, nm)) return &g_tss.ty[i];
+    return NULL;
+}
+static const char *tsFieldT(const char *ty, const char *f) {
+    TsTy *T = tsTyOf(ty);
+    if (!T) return NULL;
+    for (int i = 0; i < T->nf; i++)
+        if (!strcmp(T->fn[i], f)) return T->ft[i];
+    return NULL;
+}
+static bool tsInList(char (*l)[32], int n, const char *s) {
+    for (int i = 0; i < n; i++)
+        if (!strcmp(l[i], s)) return true;
+    return false;
+}
+static const char *tsVarT(const char *nm) {
+    for (int i = g_tss.nv - 1; i >= 0; i--)
+        if (!strcmp(g_tss.vn[i], nm)) return g_tss.vt[i];
+    return NULL;
+}
+static void tsSetVar(const char *nm, const char *ty) {
+    if (!nm[0] || strlen(nm) >= 32) return;
+    if (g_tss.nv >= 160) {
+        memmove(g_tss.vn, g_tss.vn + 40, sizeof(g_tss.vn[0]) * 120);
+        memmove(g_tss.vt, g_tss.vt + 40, sizeof(g_tss.vt[0]) * 120);
+        g_tss.nv = 120;
+    }
+    snprintf(g_tss.vn[g_tss.nv], sizeof(g_tss.vn[0]), "%s", nm);
+    snprintf(g_tss.vt[g_tss.nv], sizeof(g_tss.vt[0]), "%s", ty ? ty : "");
+    g_tss.nv++;
+}
+static const char *tsOkOf(int i) {
+    if (!kId(i)) return NULL;
+    char nm[32];
+    kText(i, nm, sizeof(nm));
+    for (int k = g_tss.nok - 1; k >= 0; k--)
+        if (!strcmp(g_tss.okN[k], nm)) return g_tss.okV[k];
+    return NULL;
+}
+static const char *tsAddOk(const char *nm, bool null) {
+    for (int k = 0; k < g_tss.nok; k++)
+        if (!strcmp(g_tss.okN[k], nm)) {
+            g_tss.okNull[k] = null;
+            return g_tss.okV[k];
+        }
+    if (g_tss.nok >= 32 || strlen(nm) >= 28) return NULL;
+    snprintf(g_tss.okN[g_tss.nok], sizeof(g_tss.okN[0]), "%s", nm);
+    snprintf(g_tss.okV[g_tss.nok], sizeof(g_tss.okV[0]), "%sOk", nm);
+    g_tss.okNull[g_tss.nok] = null;
+    return g_tss.okV[g_tss.nok++];
+}
+static int tsFn(const char *nm) {
+    for (int i = 0; i < g_tss.nfn; i++)
+        if (!strcmp(g_tss.fnN[i], nm)) return i;
+    return -1;
+}
+static bool tsIsReal(const char *t) { return !strcmp(t, "f64"); }
+static bool tsIsInt(const char *t) { return !strcmp(t, "i64") || !strcmp(t, "usize"); }
+static bool tsIsStr(const char *t) { return !strcmp(t, "String") || !strcmp(t, "&str"); }
+static bool tsIsVec(const char *t) { return !strncmp(t, "Vec<", 4) || !strncmp(t, "&[", 2); }
+static bool tsIsMapT(const char *t) { return !strncmp(t, "HashMap<", 8); }
+/* `Vec<T>` and `&[T]`'s T, `HashMap<String, T>`'s T, `@iter<T>`'s T */
+static void tsInner(const char *t, char *out, size_t n) {
+    out[0] = '\0';
+    const char *s = NULL;
+    if (!strncmp(t, "Vec<", 4)) s = t + 4;
+    else if (!strncmp(t, "&[", 2)) s = t + 2;
+    else if (!strncmp(t, "@iter<", 6)) s = t + 6;
+    else if (!strncmp(t, "HashMap<String, ", 16)) s = t + 16;
+    else if (!strncmp(t, "HashMap<i64, ", 13)) s = t + 13;
+    if (!s) return;
+    size_t l = strlen(s);
+    if (l < 1) return;
+    snprintf(out, n, "%.*s", (int)(l - 1), s);
+}
+
+/* a TypeScript type from i to j in Rust's words; a parameter's `string` is `&str` and its `T[]` `&[T]` */
+static bool tsType(int i, int j, bool param, char *out, size_t n) {
+    if (i >= j) return false;
+    if (j - i == 1) {
+        char nm[32];
+        kText(i, nm, sizeof(nm));
+        if (!strcmp(nm, "string")) snprintf(out, n, "%s", param ? "&str" : "String");
+        else if (!strcmp(nm, "number")) snprintf(out, n, "f64");
+        else if (!strcmp(nm, "boolean")) snprintf(out, n, "bool");
+        else if (tsTyOf(nm)) snprintf(out, n, "%s", nm);
+        else return false;
+        return true;
+    }
+    if (j - i >= 3 && kIs(j - 2, "[") && kIs(j - 1, "]")) {
+        char e[48];
+        if (!tsType(i, j - 2, false, e, sizeof(e))) return false;
+        snprintf(out, n, param ? "&[%s]" : "Vec<%s>", e);
+        return true;
+    }
+    if (kIs(i + 1, "<") && kIs(j - 1, ">") && kId(i)) {
+        if (kIs(i, "Array")) {
+            char e[48];
+            if (!tsType(i + 2, j - 1, false, e, sizeof(e))) return false;
+            snprintf(out, n, param ? "&[%s]" : "Vec<%s>", e);
+            return true;
+        }
+        if (kIs(i, "Map") || kIs(i, "Record")) {
+            int c = kTop(i + 2, j - 1, ",");
+            char v[48];
+            if (c < 0 || !tsType(c + 1, j - 1, false, v, sizeof(v))) return false;
+            if (kIs(i + 2, "string") && c == i + 3) snprintf(out, n, "HashMap<String, %s>", v);
+            else if (kIs(i + 2, "number") && c == i + 3) snprintf(out, n, "HashMap<i64, %s>", v);
+            else return false;
+            return true;
+        }
+        if (kIs(i, "Set") && kIs(i + 2, "string") && j == i + 4) {
+            snprintf(out, n, "HashSet<String>");
+            return true;
+        }
+    }
+    return false;
+}
+
+/* ---- expressions, in Rust's words ---- */
+
+static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn);
+
+/* a string literal in double quotes */
+static void tsStr(int k, SBuf *o) {
+    const char *a = g_tk[k].a + 1, *b = g_tk[k].b - 1;
+    bput(o, "\"");
+    for (const char *c = a; c < b; c++) {
+        if (*c == '\\' && c + 1 < b) {
+            if (c[1] == '\'') bput(o, "'");
+            else bputn(o, c, 2);
+            c++;
+            continue;
+        }
+        if (*c == '"') bput(o, "\\\"");
+        else bputn(o, c, 1);
+    }
+    bput(o, "\"");
+}
+
+/* a string literal's text in a format string, its braces doubled */
+static void tsFmtText(const char *a, const char *b, char q, SBuf *f) {
+    for (const char *c = a; c < b; c++) {
+        if (*c == '\\' && c + 1 < b) {
+            if (c[1] == '`' || c[1] == '\'' || c[1] == '$') bputn(f, c + 1, 1);
+            else bputn(f, c, 2);
+            c++;
+            continue;
+        }
+        if (*c == '{') bput(f, "{{");
+        else if (*c == '}') bput(f, "}}");
+        else if (*c == '"' && q != '"') bput(f, "\\\"");
+        else bputn(f, c, 1);
+    }
+}
+
+/* the value from i to j as a format's piece: `{}` or `{:.1}` in f, its Rust in args */
+static bool tsFmtArg(int i, int j, SBuf *f, SBuf *args) {
+    /* `x.toFixed(1)` */
+    if (j - i >= 5 && kIs(j - 1, ")") && g_tk[j - 2].k == 'n' && kIs(j - 3, "(") && kIs(j - 4, "toFixed") &&
+        kIs(j - 5, ".")) {
+        char d[8];
+        kText(j - 2, d, sizeof(d));
+        bputf(f, "{:.%s}", d);
+        char ty[48];
+        bput(args, ", ");
+        return tsX(i, j - 5, args, ty, sizeof(ty));
+    }
+    if (j == i + 1 && g_tk[i].k == 's') {
+        tsFmtText(g_tk[i].a + 1, g_tk[i].b - 1, *g_tk[i].a, f);
+        return true;
+    }
+    bput(f, "{}");
+    char ty[48];
+    bput(args, ", ");
+    return tsX(i, j, args, ty, sizeof(ty));
+}
+
+/* a template literal at k: its format string in f and its values in args */
+static bool tsTemplate(int k, SBuf *f, SBuf *args) {
+    const char *c = g_tk[k].a + 1, *e = g_tk[k].b - 1;
+    while (c < e) {
+        const char *d = c;
+        while (d < e && !(*d == '$' && d + 1 < e && d[1] == '{')) {
+            if (*d == '\\') d++;
+            d++;
+        }
+        if (d > e) d = e;
+        tsFmtText(c, d, '`', f);
+        if (d >= e) break;
+        const char *xa = d + 2, *xb = xa;
+        int depth = 1;
+        while (xb < e) {
+            if (*xb == '{') depth++;
+            else if (*xb == '}' && --depth == 0) break;
+            xb++;
+        }
+        if (xb >= e) return false;
+        int save = g_tkn;
+        if (!tsLexAt(xa, xb) || g_tkn == save) {
+            g_tkn = save;
+            return false;
+        }
+        bool ok = tsFmtArg(save, g_tkn, f, args);
+        g_tkn = save;
+        if (!ok) return false;
+        c = xb + 1;
+    }
+    return f->ok && args->ok;
+}
+
+/* an arrow function from i to j: its names and the range of its value */
+static bool tsArrow(int i, int j, char nm[3][32], int *nn, bool *pair, int *ea, int *eb) {
+    int k = i;
+    *nn = 0;
+    *pair = false;
+    if (kId(k) && kIs(k + 1, "=>")) {
+        kText(k, nm[(*nn)++], 32);
+        k += 2;
+    } else if (kIs(k, "(")) {
+        int e = kCloseOf(k);
+        if (e < 0 || e >= j || !kIs(e + 1, "=>")) return false;
+        int p = k + 1;
+        if (kIs(p, "[")) {
+            /* `([k, v]) =>` */
+            int pe = kCloseOf(p);
+            if (pe != e - 1 || !kId(p + 1) || !kIs(p + 2, ",") || !kId(p + 3) || p + 4 != pe) return false;
+            kText(p + 1, nm[0], 32);
+            kText(p + 3, nm[1], 32);
+            *nn = 2;
+            *pair = true;
+        } else
+            while (p < e) {
+                if (!kId(p) || *nn >= 3) return false;
+                kText(p, nm[(*nn)++], 32);
+                int c = kTop(p, e, ",");
+                p = c < 0 ? e : c + 1;
+            }
+        k = e + 2;
+    } else
+        return false;
+    if (kIs(k, "{")) {
+        int e = kCloseOf(k);
+        if (e != j - 1 || !kIs(k + 1, "return")) return false;
+        *ea = k + 2;
+        *eb = kIs(e - 1, ";") ? e - 1 : e;
+        if (kTop(*ea, *eb, ";") >= 0) return false;
+    } else {
+        *ea = k;
+        *eb = j;
+    }
+    return *ea < *eb;
+}
+
+/* a number literal's text, as a Real when it is an Int */
+static void tsRealLit(const char *s, SBuf *o) {
+    bput(o, s);
+    if (!strchr(s, '.') && !strchr(s, 'e')) bput(o, ".0");
+}
+static bool tsIntLit(int i, int j) {
+    return j == i + 1 && g_tk[i].k == 'n' && !memchr(g_tk[i].a, '.', (size_t)(g_tk[i].b - g_tk[i].a));
+}
+
+/* the value from i to j, as type want: an Int literal as a Real, an Int as `x as f64` */
+static bool tsXAs(int i, int j, const char *want, SBuf *o, char *ty, size_t tn) {
+    char buf[1500];
+    SBuf b;
+    binit(&b, buf, sizeof(buf));
+    char saveWant[48];
+    snprintf(saveWant, sizeof(saveWant), "%s", g_tss.want);
+    if (want && *want) snprintf(g_tss.want, sizeof(g_tss.want), "%s", want);
+    bool ok = tsX(i, j, &b, ty, tn);
+    snprintf(g_tss.want, sizeof(g_tss.want), "%s", saveWant);
+    if (!ok || !b.ok) return false;
+    if (want && tsIsReal(want) && tsIsInt(ty)) {
+        if (tsIntLit(i, j)) tsRealLit(buf, o);
+        else if (g_tss.atom) bputf(o, "%s as f64", buf);
+        else bputf(o, "(%s) as f64", buf);
+        snprintf(ty, tn, "f64");
+        return o->ok;
+    }
+    bput(o, buf);
+    return o->ok;
+}
+
+/* an object literal from i (its `{`) to e (its `}`) as type want: `T { a, b: x }` */
+static bool tsObj(int i, int e, const char *want, SBuf *o) {
+    TsTy *T = want ? tsTyOf(want) : NULL;
+    if (!T) return false;
+    bputf(o, "%s { ", want);
+    int p = i + 1, nf = 0;
+    while (p < e) {
+        int c = kTop(p, e, ",");
+        int fe = c < 0 ? e : c;
+        if (fe == p) {
+            p = fe + 1;
+            continue;
+        }
+        if (!kId(p)) return false;
+        char f[32];
+        kText(p, f, sizeof(f));
+        const char *ft = tsFieldT(want, f);
+        if (!ft) return false;
+        bputf(o, "%s%s", nf ? ", " : "", f);
+        if (fe == p + 1) {
+            /* `{ city }` */
+            const char *vt = tsVarT(f);
+            if (vt && tsIsReal(ft) && tsIsInt(vt)) bputf(o, ": %s as f64", f);
+        } else {
+            if (!kIs(p + 1, ":")) return false;
+            bput(o, ": ");
+            char ty[48];
+            if (!tsXAs(p + 2, fe, ft, o, ty, sizeof(ty))) return false;
+        }
+        nf++;
+        p = fe + 1;
+    }
+    bput(o, " }");
+    return o->ok;
+}
+
+/* a method call's arguments from i to j, each in Rust's words, split at the top's commas */
+static int tsArgs(int i, int j, int *as, int *ae, int max) {
+    int n = 0;
+    int p = i;
+    while (p < j && n < max) {
+        int c = kTop(p, j, ",");
+        int e = c < 0 ? j : c;
+        as[n] = p;
+        ae[n] = e;
+        n++;
+        p = e + 1;
+    }
+    return n;
+}
+
+/* `xs.reduce((a, s) => a + s.kg, 0)` on rc (the receiver, of item type et) from ai to aj: its sum */
+static bool tsReduce(const char *rc, const char *et, int ai, int aj, SBuf *o, char *ty, size_t tn) {
+    int as[3], ae[3];
+    if (tsArgs(ai, aj, as, ae, 3) != 2) return false;
+    char nm[3][32];
+    int nn, ea, eb;
+    bool pair;
+    if (!tsArrow(as[0], ae[0], nm, &nn, &pair, &ea, &eb) || nn != 2 || pair) return false;
+    /* `a + E`: E's sum */
+    if (!kIs(ea, nm[0]) || !kIs(ea + 1, "+")) return false;
+    tsSetVar(nm[1], et);
+    char body[800], bt[48];
+    SBuf b;
+    binit(&b, body, sizeof(body));
+    if (!tsX(ea + 2, eb, &b, bt, sizeof(bt)) || !b.ok) return false;
+    /* a Real start makes the sum Real */
+    if (tsIsInt(bt) && ae[1] == as[1] + 1 && g_tk[as[1]].k == 'n' && memchr(g_tk[as[1]].a, '.', (size_t)(g_tk[as[1]].b - g_tk[as[1]].a)))
+        snprintf(bt, sizeof(bt), "f64");
+    if (!tsIsInt(bt) && !tsIsReal(bt)) return false;
+    if (eb == ea + 3 && kIs(ea + 2, nm[1])) bputf(o, "%s.iter().sum::<%s>()", rc, bt);
+    else bputf(o, "%s.iter().map(|%s| %s).sum::<%s>()", rc, nm[1], body, bt);
+    snprintf(ty, tn, "%s", bt);
+    return o->ok;
+}
+
+/* an arrow's value with its names typed: `|s| E` */
+static bool tsLambda(int i, int j, const char *et, SBuf *o, char *bt, size_t bn, int want) {
+    char nm[3][32];
+    int nn, ea, eb;
+    bool pair;
+    if (!tsArrow(i, j, nm, &nn, &pair, &ea, &eb) || nn != want || pair) return false;
+    tsSetVar(nm[0], et);
+    bputf(o, "|%s| ", nm[0]);
+    return tsX(ea, eb, o, bt, bn);
+}
+
+/* a primary and its calls from i to j */
+static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
+    char cur[1500], ct[48] = "";
+    SBuf c;
+    binit(&c, cur, sizeof(cur));
+    int k = i;
+    if (kIs(k, "(")) {
+        int e = kCloseOf(k);
+        if (e < 0 || e >= j || kIs(e + 1, "=>")) return false;
+        bput(&c, "(");
+        if (!tsX(k + 1, e, &c, ct, sizeof(ct))) return false;
+        bput(&c, ")");
+        k = e + 1;
+    } else if (kIs(k, "[")) {
+        int e = kCloseOf(k);
+        if (e < 0 || e >= j) return false;
+        if (kIs(k + 1, "...") && kId(k + 2)) {
+            /* `[...m.keys()]`, `[...m.values()]`, `[...xs]` */
+            char nm[32];
+            kText(k + 2, nm, sizeof(nm));
+            const char *vt = tsVarT(nm);
+            if (!vt) return false;
+            char in[48];
+            tsInner(vt, in, sizeof(in));
+            if (k + 3 == e && tsIsVec(vt)) {
+                bputf(&c, "%s.clone()", nm);
+                snprintf(ct, sizeof(ct), "Vec<%s>", in);
+            } else if (k + 7 == e && kIs(k + 3, ".") && kIs(k + 5, "(") && kIs(k + 6, ")") && tsIsMapT(vt) &&
+                       (kIs(k + 4, "keys") || kIs(k + 4, "values"))) {
+                bool keys = kIs(k + 4, "keys");
+                bputf(&c, "%s.%s().cloned().collect::<Vec<%s>>()", nm, keys ? "keys" : "values", keys ? "String" : in);
+                snprintf(ct, sizeof(ct), "Vec<%s>", keys ? "String" : in);
+            } else
+                return false;
+        } else {
+            /* `["a", "b"]` */
+            bput(&c, "vec![");
+            int p = k + 1, n = 0;
+            char et[48] = "";
+            while (p < e) {
+                int cm = kTop(p, e, ",");
+                int pe = cm < 0 ? e : cm;
+                if (pe > p) {
+                    char it[48];
+                    if (n) bput(&c, ", ");
+                    char inner[48];
+                    tsInner(g_tss.want, inner, sizeof(inner));
+                    if (!tsXAs(p, pe, inner, &c, it, sizeof(it))) return false;
+                    if (!n) snprintf(et, sizeof(et), "%s", tsIsStr(it) ? "String" : it);
+                    n++;
+                }
+                p = pe + 1;
+            }
+            bput(&c, "]");
+            if (!n && !tsIsVec(g_tss.want)) return false;
+            if (n) snprintf(ct, sizeof(ct), "Vec<%s>", et);
+            else snprintf(ct, sizeof(ct), "%s", g_tss.want);
+            if (!n) {
+                binit(&c, cur, sizeof(cur));
+                bput(&c, "Vec::new()");
+            }
+        }
+        k = e + 1;
+    } else if (kIs(k, "new") && kId(k + 1)) {
+        /* `new Map<string, T[]>()`, `new Set<string>()` */
+        int p = k + 2, ge = k + 1;
+        if (kIs(p, "<")) {
+            ge = kCloseOf(p);
+            if (ge < 0) return false;
+            p = ge + 1;
+        }
+        if (!kIs(p, "(") || !kIs(p + 1, ")")) return false;
+        if (kIs(k + 1, "Map")) {
+            if (ge > k + 1 && !tsType(k + 1, ge + 1, false, ct, sizeof(ct))) return false;
+            if (ge == k + 1) snprintf(ct, sizeof(ct), "%s", tsIsMapT(g_tss.want) ? g_tss.want : "");
+            bput(&c, "HashMap::new()");
+        } else if (kIs(k + 1, "Set")) {
+            snprintf(ct, sizeof(ct), "HashSet<String>");
+            bput(&c, "HashSet::new()");
+        } else if (kIs(k + 1, "Array") && ge > k + 1) {
+            if (!tsType(k + 1, ge + 1, false, ct, sizeof(ct))) return false;
+            bput(&c, "Vec::new()");
+        } else
+            return false;
+        k = p + 2;
+    } else if (g_tk[k].k == 'n') {
+        bputn(&c, g_tk[k].a, (size_t)(g_tk[k].b - g_tk[k].a));
+        snprintf(ct, sizeof(ct), "%s", memchr(g_tk[k].a, '.', (size_t)(g_tk[k].b - g_tk[k].a)) ? "f64" : "i64");
+        k++;
+    } else if (g_tk[k].k == 's') {
+        tsStr(k, &c);
+        snprintf(ct, sizeof(ct), "&str");
+        k++;
+    } else if (g_tk[k].k == 't') {
+        char f[800], a[1200];
+        SBuf fb, ab;
+        binit(&fb, f, sizeof(f));
+        binit(&ab, a, sizeof(a));
+        if (!tsTemplate(k, &fb, &ab) || !fb.ok || !ab.ok) return false;
+        bputf(&c, "format!(\"%s\"%s)", f, a);
+        snprintf(ct, sizeof(ct), "String");
+        k++;
+    } else if (kIs(k, "{")) {
+        int e = kCloseOf(k);
+        if (e < 0 || e >= j || !tsObj(k, e, g_tss.want, &c)) return false;
+        snprintf(ct, sizeof(ct), "%s", g_tss.want);
+        k = e + 1;
+    } else if (kId(k)) {
+        char nm[32];
+        kText(k, nm, sizeof(nm));
+        bool call = kIs(k + 1, "(");
+        int ce = call ? kCloseOf(k + 1) : -1;
+        if (call && (ce < 0 || ce >= j)) return false;
+        int as[8], ae[8], na = call ? tsArgs(k + 2, ce, as, ae, 8) : 0;
+        if (!strcmp(nm, "true") || !strcmp(nm, "false")) {
+            bput(&c, nm);
+            snprintf(ct, sizeof(ct), "bool");
+            k++;
+        } else if (!strcmp(nm, "Math") && kIs(k + 1, ".") && kId(k + 2) && kIs(k + 3, "(")) {
+            char m[16];
+            kText(k + 2, m, sizeof(m));
+            ce = kCloseOf(k + 3);
+            if (ce < 0 || ce >= j) return false;
+            na = tsArgs(k + 4, ce, as, ae, 8);
+            char t0[48], t1[48];
+            if ((!strcmp(m, "max") || !strcmp(m, "min")) && na == 2) {
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bputf(&c, ".%s(", m);
+                if (!tsXAs(as[1], ae[1], t0, &c, t1, sizeof(t1))) return false;
+                bput(&c, ")");
+                snprintf(ct, sizeof(ct), "%s", t0);
+            } else if ((!strcmp(m, "round") || !strcmp(m, "floor") || !strcmp(m, "ceil") || !strcmp(m, "abs") ||
+                        !strcmp(m, "sqrt")) && na == 1) {
+                bool at = false;
+                char x[800];
+                SBuf xb;
+                binit(&xb, x, sizeof(x));
+                if (!tsX(as[0], ae[0], &xb, t0, sizeof(t0))) return false;
+                at = g_tss.atom;
+                bputf(&c, at ? "%s.%s()" : "(%s).%s()", x, m);
+                snprintf(ct, sizeof(ct), "%s", strcmp(m, "abs") ? "f64" : t0);
+            } else
+                return false;
+            k = ce + 1;
+        } else if (!strcmp(nm, "Number") && kIs(k + 1, ".") && kIs(k + 2, "isInteger") && kIs(k + 3, "(") &&
+                   kId(k + 4) && kIs(k + 5, ")")) {
+            const char *ok = tsOkOf(k + 4);
+            if (!ok) return false;
+            bput(&c, ok);
+            snprintf(ct, sizeof(ct), "bool");
+            k += 6;
+        } else if (!strcmp(nm, "isNaN") && na == 1 && ae[0] == as[0] + 1 && tsOkOf(as[0])) {
+            bputf(&c, "!%s", tsOkOf(as[0]));
+            snprintf(ct, sizeof(ct), "bool");
+            k = ce + 1;
+        } else if ((!strcmp(nm, "parseFloat") || !strcmp(nm, "parseInt") || !strcmp(nm, "Number")) && na >= 1) {
+            bool in = !strcmp(nm, "parseInt");
+            char t0[48];
+            if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+            bputf(&c, ".trim().parse::<%s>().unwrap()", in ? "i64" : "f64");
+            snprintf(ct, sizeof(ct), "%s", in ? "i64" : "f64");
+            k = ce + 1;
+        } else if (!strcmp(nm, "String") && na == 1) {
+            char t0[48];
+            if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+            bput(&c, ".to_string()");
+            snprintf(ct, sizeof(ct), "String");
+            k = ce + 1;
+        } else if (call) {
+            int f = tsFn(nm);
+            if (f < 0 || g_tss.fnOpt[f]) return false;
+            bputf(&c, "%s(", nm);
+            for (int a = 0; a < na; a++) {
+                char t0[48];
+                if (a) bput(&c, ", ");
+                if (!tsX(as[a], ae[a], &c, t0, sizeof(t0))) return false;
+            }
+            bput(&c, ")");
+            snprintf(ct, sizeof(ct), "%s", g_tss.fnR[f]);
+            k = ce + 1;
+        } else {
+            const char *vt = tsVarT(nm);
+            bput(&c, nm);
+            snprintf(ct, sizeof(ct), "%s", vt ? vt : "");
+            k++;
+        }
+    } else
+        return false;
+    /* its calls */
+    while (k < j) {
+        if (kIs(k, "!")) {
+            /* `m.get(k)!` */
+            k++;
+            continue;
+        }
+        if (kIs(k, "[")) {
+            int e = kCloseOf(k);
+            if (e < 0 || e >= j) return false;
+            char it[48], in[48];
+            bput(&c, "[");
+            if (tsIsMapT(ct)) bput(&c, "&");
+            if (!tsX(k + 1, e, &c, it, sizeof(it))) return false;
+            bput(&c, "]");
+            tsInner(ct, in, sizeof(in));
+            if (!in[0] && !strcmp(ct, "Vec<&str>")) snprintf(in, sizeof(in), "&str");
+            snprintf(ct, sizeof(ct), "%s", in);
+            k = e + 1;
+            continue;
+        }
+        if (!kIs(k, ".") || !kId(k + 1)) return false;
+        char m[32];
+        kText(k + 1, m, sizeof(m));
+        if (!kIs(k + 2, "(")) {
+            if (!strcmp(m, "length") || !strcmp(m, "size")) {
+                if (!strncmp(ct, "@iter<", 6)) bput(&c, ".count()");
+                else bput(&c, ".len()");
+                snprintf(ct, sizeof(ct), "i64");
+            } else {
+                const char *ft = tsFieldT(ct, m);
+                if (!ft) return false;
+                bputf(&c, ".%s", m);
+                snprintf(ct, sizeof(ct), "%s", ft);
+            }
+            k += 2;
+            continue;
+        }
+        int ce = kCloseOf(k + 2);
+        if (ce < 0 || ce >= j) return false;
+        int as[8], ae[8];
+        int na = tsArgs(k + 3, ce, as, ae, 8);
+        char t0[48], in[48];
+        tsInner(ct, in, sizeof(in));
+        if (tsIsStr(ct)) {
+            if (!strcmp(m, "trim") && !na) bput(&c, ".trim()");
+            else if (!strcmp(m, "toLowerCase") && !na) bput(&c, ".to_lowercase()");
+            else if (!strcmp(m, "toUpperCase") && !na) bput(&c, ".to_uppercase()");
+            else if (!strcmp(m, "toString") && !na) bput(&c, ".to_string()");
+            else if (!strcmp(m, "split") && na == 1 && g_tk[as[0]].k == 's' && ae[0] == as[0] + 1) {
+                const char *sa = g_tk[as[0]].a + 1, *sb = g_tk[as[0]].b - 1;
+                if (sb - sa == 1 && *sa != '\\' && *sa != '\'') bputf(&c, ".split('%c').collect::<Vec<&str>>()", *sa);
+                else {
+                    bput(&c, ".split(");
+                    tsStr(as[0], &c);
+                    bput(&c, ").collect::<Vec<&str>>()");
+                }
+                snprintf(ct, sizeof(ct), "Vec<&str>");
+                k = ce + 1;
+                continue;
+            } else if ((!strcmp(m, "includes") || !strcmp(m, "startsWith") || !strcmp(m, "endsWith")) && na == 1) {
+                bputf(&c, ".%s(", !strcmp(m, "includes") ? "contains" : !strcmp(m, "startsWith") ? "starts_with" : "ends_with");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, ")");
+                snprintf(ct, sizeof(ct), "bool");
+                k = ce + 1;
+                continue;
+            } else if ((!strcmp(m, "padStart") || !strcmp(m, "padEnd")) && na == 1 && tsIntLit(as[0], ae[0])) {
+                char w[8];
+                kText(as[0], w, sizeof(w));
+                char x[1500];
+                snprintf(x, sizeof(x), "%s", cur);
+                binit(&c, cur, sizeof(cur));
+                bputf(&c, "format!(\"{:%s%s}\", %s)", !strcmp(m, "padStart") ? ">" : "<", w, x);
+                snprintf(ct, sizeof(ct), "String");
+                k = ce + 1;
+                continue;
+            } else if (!strcmp(m, "repeat") && na == 1) {
+                bput(&c, ".repeat(");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, ")");
+            } else
+                return false;
+            if (strcmp(m, "trim")) snprintf(ct, sizeof(ct), "String");
+            k = ce + 1;
+            continue;
+        }
+        if (tsIsReal(ct) || tsIsInt(ct)) {
+            if (!strcmp(m, "toFixed") && na == 1 && tsIntLit(as[0], ae[0])) {
+                char d[8], x[1500];
+                kText(as[0], d, sizeof(d));
+                snprintf(x, sizeof(x), "%s", cur);
+                binit(&c, cur, sizeof(cur));
+                bputf(&c, "format!(\"{:.%s}\", %s)", d, x);
+                snprintf(ct, sizeof(ct), "String");
+            } else if (!strcmp(m, "toString") && !na) {
+                bput(&c, ".to_string()");
+                snprintf(ct, sizeof(ct), "String");
+            } else
+                return false;
+            k = ce + 1;
+            continue;
+        }
+        if (tsIsVec(ct) || !strncmp(ct, "@iter<", 6)) {
+            bool it = !strncmp(ct, "@iter<", 6);
+            if (!strcmp(m, "includes") && na == 1 && !it) {
+                bput(&c, ".contains(&");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, ")");
+                snprintf(ct, sizeof(ct), "bool");
+            } else if (!strcmp(m, "join") && na == 1 && !it) {
+                bput(&c, ".join(");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, ")");
+                snprintf(ct, sizeof(ct), "String");
+            } else if (!strcmp(m, "slice") && !na && !it) {
+                bput(&c, ".clone()");
+            } else if ((!strcmp(m, "filter") || !strcmp(m, "map") || !strcmp(m, "some") || !strcmp(m, "every")) &&
+                       na == 1) {
+                char bt[48], body[1200];
+                SBuf bb;
+                binit(&bb, body, sizeof(body));
+                if (!tsLambda(as[0], ae[0], in, &bb, bt, sizeof(bt), 1) || !bb.ok) return false;
+                const char *rm = !strcmp(m, "some") ? "any" : !strcmp(m, "every") ? "all" : m;
+                bputf(&c, "%s.%s(%s)", it ? "" : ".iter()", rm, body);
+                if (!strcmp(m, "filter")) snprintf(ct, sizeof(ct), "@iter<%s>", in);
+                else if (!strcmp(m, "map")) snprintf(ct, sizeof(ct), "@iter<%s>", tsIsStr(bt) ? "String" : bt);
+                else snprintf(ct, sizeof(ct), "bool");
+            } else if (!strcmp(m, "reduce") && !it) {
+                char rc[1500];
+                snprintf(rc, sizeof(rc), "%s", cur);
+                binit(&c, cur, sizeof(cur));
+                if (!tsReduce(rc, in, k + 3, ce, &c, ct, sizeof(ct))) return false;
+            } else
+                return false;
+            k = ce + 1;
+            continue;
+        }
+        if (tsIsMapT(ct)) {
+            if (!strcmp(m, "has") && na == 1) {
+                bput(&c, ".contains_key(&");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, ")");
+                snprintf(ct, sizeof(ct), "bool");
+            } else if (!strcmp(m, "get") && na == 1) {
+                bput(&c, "[&");
+                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
+                bput(&c, "]");
+                snprintf(ct, sizeof(ct), "%s", in);
+            } else
+                return false;
+            k = ce + 1;
+            continue;
+        }
+        return false;
+    }
+    if (!strncmp(ct, "@iter<", 6)) {
+        /* the end of a chain: its list */
+        char in[48];
+        tsInner(ct, in, sizeof(in));
+        if (strstr(cur, ".filter(") && !strstr(cur, ".map(")) bputf(&c, ".cloned().collect::<Vec<%s>>()", in);
+        else bputf(&c, ".collect::<Vec<%s>>()", in);
+        snprintf(ct, sizeof(ct), "Vec<%s>", in);
+    }
+    if (!c.ok) return false;
+    bput(o, cur);
+    snprintf(ty, tn, "%s", ct);
+    g_tss.atom = true;
+    return o->ok;
+}
+
+/* the last op of one of ops at depth 0 in i to j, a binary one */
+static int kTopLast(int i, int j, const char *const *ops) {
+    int d = 0, at = -1;
+    for (int k = i; k < j; k++) {
+        if (kOpenT(k)) d++;
+        else if (kCloseT(k)) d--;
+        else if (d == 0 && k > i)
+            for (int q = 0; ops[q]; q++)
+                if (kIs(k, ops[q]) && g_tk[k].k == 'p') {
+                    /* `-` after an operator is a sign */
+                    TsTok *p = &g_tk[k - 1];
+                    bool val = p->k == 'i' || p->k == 'n' || p->k == 's' || p->k == 't' || kCloseT(k - 1) ||
+                               (p->k == 'p' && p->b - p->a == 1 && *p->a == '!');
+                    if (val) at = k;
+                    break;
+                }
+    }
+    return at;
+}
+
+/* `a + "-" + b` with a string: `format!("{}-{}", a, b)` */
+static bool tsConcat(int i, int j, SBuf *o) {
+    char f[800], a[1200];
+    SBuf fb, ab;
+    binit(&fb, f, sizeof(f));
+    binit(&ab, a, sizeof(a));
+    int p = i;
+    while (p < j) {
+        int d = 0, e = j;
+        for (int k = p; k < j; k++) {
+            if (kOpenT(k)) d++;
+            else if (kCloseT(k)) d--;
+            else if (d == 0 && k > p && kIs(k, "+")) {
+                e = k;
+                break;
+            }
+        }
+        if (e == p + 1 && g_tk[p].k == 't') {
+            if (!tsTemplate(p, &fb, &ab)) return false;
+        } else if (!tsFmtArg(p, e, &fb, &ab))
+            return false;
+        p = e + 1;
+    }
+    if (!fb.ok || !ab.ok) return false;
+    bputf(o, "format!(\"%s\"%s)", f, a);
+    return o->ok;
+}
+
+static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn) {
+    if (i >= j) return false;
+    ty[0] = '\0';
+    /* `c ? a : b` */
+    int q = kTop(i, j, "?");
+    if (q > i) {
+        int cl = kTop(q + 1, j, ":");
+        if (cl < 0) return false;
+        char t0[48], t1[48];
+        bput(o, "if ");
+        if (!tsX(i, q, o, t0, sizeof(t0))) return false;
+        bput(o, " { ");
+        if (!tsX(q + 1, cl, o, t1, sizeof(t1))) return false;
+        bput(o, " } else { ");
+        if (!tsXAs(cl + 1, j, t1, o, t0, sizeof(t0))) return false;
+        bput(o, " }");
+        snprintf(ty, tn, "%s", t1);
+        g_tss.atom = false;
+        return o->ok;
+    }
+    static const char *const lv0[] = { "??", NULL }, *const lv1[] = { "||", NULL }, *const lv2[] = { "&&", NULL },
+                             *const lv3[] = { "===", "!==", "==", "!=", NULL }, *const lv4[] = { "<", ">", "<=", ">=", NULL },
+                             *const lv5[] = { "+", "-", NULL }, *const lv6[] = { "*", "/", "%", NULL };
+    static const char *const *const lv[] = { lv0, lv1, lv2, lv3, lv4, lv5, lv6 };
+    for (int L = 0; L < 7; L++) {
+        int k = kTopLast(i, j, lv[L]);
+        if (k < 0) continue;
+        char op[4];
+        kText(k, op, sizeof(op));
+        bool eq = !strcmp(op, "===") || !strcmp(op, "=="), ne = !strcmp(op, "!==") || !strcmp(op, "!=");
+        /* `s === null` */
+        if ((eq || ne) && k == i + 1 && k + 2 == j && (kIs(k + 1, "null") || kIs(k + 1, "undefined"))) {
+            const char *ok = tsOkOf(i);
+            if (!ok) return false;
+            bputf(o, "%s%s", eq ? "!" : "", ok);
+            snprintf(ty, tn, "bool");
+            g_tss.atom = false;
+            return o->ok;
+        }
+        bool orGet = !strcmp(op, "??") || !strcmp(op, "||");
+        if (orGet && kId(i) && kIs(i + 1, ".") && kIs(i + 2, "get") && kIs(i + 3, "(") && kCloseOf(i + 3) == k - 1) {
+            /* `m.get(k) ?? 0` */
+            char nm[32];
+            kText(i, nm, sizeof(nm));
+            const char *mt = tsVarT(nm);
+            if (!mt || !tsIsMapT(mt)) return false;
+            char vt[48], kt[48], dt[48];
+            tsInner(mt, vt, sizeof(vt));
+            bputf(o, "%s.get(&", nm);
+            if (!tsX(i + 4, k - 1, o, kt, sizeof(kt))) return false;
+            bputf(o, ").%s().unwrap_or(", tsIsReal(vt) || tsIsInt(vt) || !strcmp(vt, "bool") ? "copied" : "cloned");
+            if (!tsXAs(k + 1, j, vt, o, dt, sizeof(dt))) return false;
+            bput(o, ")");
+            snprintf(ty, tn, "%s", vt);
+            g_tss.atom = true;
+            return o->ok;
+        }
+        if (!strcmp(op, "??")) return false;
+        char lb[1500], rb[1500], lt[48], rt[48];
+        SBuf lB, rB;
+        binit(&lB, lb, sizeof(lb));
+        binit(&rB, rb, sizeof(rb));
+        if (!tsX(i, k, &lB, lt, sizeof(lt))) return false;
+        bool la = g_tss.atom;
+        if (!tsX(k + 1, j, &rB, rt, sizeof(rt))) return false;
+        bool ra = g_tss.atom;
+        if (!lB.ok || !rB.ok) return false;
+        if (!strcmp(op, "+") && (tsIsStr(lt) || tsIsStr(rt))) {
+            if (!tsConcat(i, j, o)) return false;
+            snprintf(ty, tn, "String");
+            g_tss.atom = true;
+            return o->ok;
+        }
+        bool num = L >= 4;
+        if (L == 3 || L == 4 || L == 5 || L == 6) {
+            bool lr = tsIsReal(lt), rr = tsIsReal(rt), li = tsIsInt(lt), ri = tsIsInt(rt);
+            char nl[1520], nr[1520];
+            snprintf(nl, sizeof(nl), "%s", lb);
+            snprintf(nr, sizeof(nr), "%s", rb);
+            bool toReal = !strcmp(op, "/") && li && ri;
+            if ((lr && ri) || toReal) {
+                if (tsIntLit(k + 1, j)) snprintf(nr, sizeof(nr), "%s.0", rb);
+                else snprintf(nr, sizeof(nr), ra ? "%s as f64" : "(%s) as f64", rb);
+            }
+            if ((li && rr) || toReal) {
+                if (tsIntLit(i, k)) snprintf(nl, sizeof(nl), "%s.0", lb);
+                else snprintf(nl, sizeof(nl), la ? "%s as f64" : "(%s) as f64", lb);
+            }
+            bputf(o, "%s %s %s", nl, eq ? "==" : ne ? "!=" : op, nr);
+            if (L >= 5) snprintf(ty, tn, "%s", lr || rr || toReal ? "f64" : lt);
+            else snprintf(ty, tn, "bool");
+        } else {
+            bputf(o, "%s %s %s", lb, op, rb);
+            snprintf(ty, tn, "bool");
+        }
+        (void)num;
+        g_tss.atom = false;
+        return o->ok;
+    }
+    if (kIs(i, "!")) {
+        if (j == i + 2 && tsOkOf(i + 1)) {
+            /* `!s` of a `T | null` */
+            bputf(o, "!%s", tsOkOf(i + 1));
+        } else {
+            char t0[48];
+            bput(o, "!");
+            if (!tsX(i + 1, j, o, t0, sizeof(t0))) return false;
+        }
+        snprintf(ty, tn, "bool");
+        g_tss.atom = false;
+        return o->ok;
+    }
+    if (kIs(i, "-")) {
+        bput(o, "-");
+        if (!tsX(i + 1, j, o, ty, tn)) return false;
+        g_tss.atom = false;
+        return o->ok;
+    }
+    return tsPost(i, j, o, ty, tn);
+}
+
+/* ---- statements ---- */
+
+static bool tsStmts(int i, int j, SBuf *o);
+static bool tsStmt(int i, int j, SBuf *o);
+
+/* a body from i to j: a block, an open `{` the next lines go on, or one statement */
+static bool tsBody(int i, int j, SBuf *o) {
+    if (kIs(i, "{")) {
+        int e = kCloseOf(i);
+        if (e < 0) {
+            if (i + 1 != j) return false;
+            bput(o, "{");
+            return o->ok;
+        }
+        if (e != j - 1) return false;
+        bput(o, "{ ");
+        if (!tsStmts(i + 1, e, o)) return false;
+        bput(o, " }");
+        return o->ok;
+    }
+    bput(o, "{ ");
+    if (!tsStmt(i, j, o)) return false;
+    bput(o, " }");
+    return o->ok;
+}
+
+/* a `const` or `let` from i (the word) to j */
+static bool tsDecl(int i, int j, SBuf *o) {
+    int n = i + 1;
+    if (!kId(n)) return false;
+    char nm[32];
+    kText(n, nm, sizeof(nm));
+    int eq = kTop(n, j, "=");
+    if (eq < 0) {
+        /* `let best: Shipment | undefined;` and the like */
+        return false;
+    }
+    char at[48] = "";
+    if (kIs(n + 1, ":")) {
+        if (!tsType(n + 2, eq, false, at, sizeof(at))) return false;
+    } else if (eq != n + 1)
+        return false;
+    int r = eq + 1;
+    if (r >= j) return false;
+    /* `parseFloat(s)`, `Number(s)`, `parseInt(s, 10)`: the value and a Bool that says it is a number */
+    if (kId(r) && kIs(r + 1, "(") && kCloseOf(r + 1) == j - 1 &&
+        (kIs(r, "parseFloat") || kIs(r, "parseInt") || kIs(r, "Number"))) {
+        int as[3], ae[3];
+        int na = tsArgs(r + 2, j - 1, as, ae, 3);
+        if (na < 1 || (na > 1 && !kIs(r, "parseInt"))) return false;
+        bool in = kIs(r, "parseInt") || (kIs(r, "Number") && tsInList(g_tss.ints, g_tss.nint, nm));
+        /* the text in Aether's words: `parts[1]`, `p[2].trim()` */
+        int ea = ae[0];
+        if (ea - as[0] >= 4 && kIs(ea - 1, ")") && kIs(ea - 2, "(") && kIs(ea - 3, "trim") && kIs(ea - 4, ".")) ea -= 4;
+        for (int k = as[0]; k < ea; k++)
+            if (kIs(k, "(") || (kIs(k, ".") && !(kId(k + 1) && !kIs(k + 2, "(")))) return false;
+        char arg[400];
+        SBuf ab;
+        binit(&ab, arg, sizeof(arg));
+        char t0[48];
+        if (!tsX(as[0], ea, &ab, t0, sizeof(t0)) || !ab.ok) return false;
+        const char *ok = tsAddOk(nm, false);
+        if (!ok) return false;
+        bputf(o, "let (%s, %s) = %s(trim(%s));", nm, ok, in ? "try_parse_int" : "try_parse_real", arg);
+        tsSetVar(nm, in ? "i64" : "f64");
+        return o->ok;
+    }
+    /* `const s = parse(line);` of a `T | null` */
+    if (kId(r) && kIs(r + 1, "(") && kCloseOf(r + 1) == j - 1) {
+        char fn[32];
+        kText(r, fn, sizeof(fn));
+        int f = tsFn(fn);
+        if (f >= 0 && g_tss.fnOpt[f]) {
+            const char *ok = tsAddOk(nm, true);
+            if (!ok) return false;
+            bputf(o, "let (%s, %s) = %s(", nm, ok, fn);
+            int as[8], ae[8];
+            int na = tsArgs(r + 2, j - 1, as, ae, 8);
+            for (int a = 0; a < na; a++) {
+                char t0[48];
+                if (a) bput(o, ", ");
+                for (int k = as[a]; k < ae[a]; k++)
+                    if (kIs(k, "(") || kIs(k, "[")) return false;
+                if (!tsX(as[a], ae[a], o, t0, sizeof(t0))) return false;
+            }
+            bput(o, ");");
+            tsSetVar(nm, g_tss.fnR[f]);
+            return o->ok;
+        }
+    }
+    /* `[...m.entries()].map(([k, v]) => ({ a: x, b }))`: a row type, and a loop that makes the rows */
+    int mp = -1, mv = -1;
+    if (kIs(r, "[") && kIs(r + 1, "...") && kId(r + 2)) {
+        int e = kCloseOf(r);
+        if ((e == r + 7 && kIs(r + 3, ".") && kIs(r + 4, "entries") && kIs(r + 5, "(") && kIs(r + 6, ")")) || e == r + 3) {
+            mv = r + 2;
+            mp = e + 1;
+        }
+    } else if (kIs(r, "Array") && kIs(r + 1, ".") && kIs(r + 2, "from") && kIs(r + 3, "(") && kId(r + 4)) {
+        int e = kCloseOf(r + 3);
+        if ((e == r + 9 && kIs(r + 5, ".") && kIs(r + 6, "entries") && kIs(r + 7, "(") && kIs(r + 8, ")")) || e == r + 5) {
+            mv = r + 4;
+            mp = e + 1;
+        }
+    }
+    if (mp > 0 && kIs(mp, ".") && kIs(mp + 1, "map") && kIs(mp + 2, "(") && kCloseOf(mp + 2) == j - 1) {
+        char mn[32];
+        kText(mv, mn, sizeof(mn));
+        const char *mt = tsVarT(mn);
+        if (!mt || !tsIsMapT(mt)) return false;
+        char vt[48];
+        tsInner(mt, vt, sizeof(vt));
+        char an[3][32];
+        int nn, ea, eb;
+        bool pair;
+        if (!tsArrow(mp + 3, j - 1, an, &nn, &pair, &ea, &eb) || !pair) return false;
+        if (!kIs(ea, "(") || kCloseOf(ea) != eb - 1 || !kIs(ea + 1, "{") || kCloseOf(ea + 1) != eb - 2) return false;
+        tsSetVar(an[0], "String");
+        tsSetVar(an[1], vt);
+        if (g_tss.nty >= 16) return false;
+        /* `rows` is `Row` */
+        TsTy R;
+        memset(&R, 0, sizeof(R));
+        char base[32];
+        snprintf(base, sizeof(base), "%s", nm);
+        size_t bl = strlen(base);
+        if (bl > 1 && base[bl - 1] == 's') base[--bl] = '\0';
+        base[0] = (char)toupper((unsigned char)base[0]);
+        snprintf(R.name, sizeof(R.name), "%s%s", base, tsTyOf(base) ? "Row" : "");
+        char fields[1400];
+        SBuf fb;
+        binit(&fb, fields, sizeof(fields));
+        int p = ea + 2, e = eb - 2;
+        while (p < e) {
+            int c = kTop(p, e, ",");
+            int fe = c < 0 ? e : c;
+            if (fe == p) {
+                p = fe + 1;
+                continue;
+            }
+            if (!kId(p) || R.nf >= 12) return false;
+            kText(p, R.fn[R.nf], sizeof(R.fn[0]));
+            char ft[48];
+            bputf(&fb, "%s%s: ", R.nf ? ", " : "", R.fn[R.nf]);
+            if (fe == p + 1) {
+                const char *t = tsVarT(R.fn[R.nf]);
+                if (!t) return false;
+                snprintf(ft, sizeof(ft), "%s", t);
+                bputf(&fb, tsIsStr(t) ? "%s.clone()" : "%s", R.fn[R.nf]);
+            } else {
+                if (!kIs(p + 1, ":") || !tsX(p + 2, fe, &fb, ft, sizeof(ft))) return false;
+            }
+            if (tsIsStr(ft)) snprintf(ft, sizeof(ft), "String");
+            if (!strcmp(ft, "usize")) snprintf(ft, sizeof(ft), "i64");
+            if (!ft[0] || ft[0] == '@') return false;
+            snprintf(R.ft[R.nf], sizeof(R.ft[0]), "%s", ft);
+            R.nf++;
+            p = fe + 1;
+        }
+        if (!R.nf || !fb.ok) return false;
+        R.line = -1; /* set by the caller to its line */
+        g_tss.ty[g_tss.nty++] = R;
+        bputf(o, "let mut %s: Vec<%s> = Vec::new(); for (%s, %s) in &%s { %s.push(%s { %s }); }", nm, R.name, an[0],
+              an[1], mn, nm, R.name, fields);
+        char lt[48];
+        snprintf(lt, sizeof(lt), "Vec<%s>", R.name);
+        tsSetVar(nm, lt);
+        return o->ok;
+    }
+    char rb[1500], rt[48];
+    SBuf rB;
+    binit(&rB, rb, sizeof(rb));
+    if (!tsXAs(r, j, at, &rB, rt, sizeof(rt)) || !rB.ok) return false;
+    const char *ty = at[0] ? at : rt;
+    /* `let total = 0;` that a Real is added to */
+    if (!at[0] && tsIntLit(r, j) && tsInList(g_tss.reals, g_tss.nreal, nm)) {
+        bputf(o, "let mut %s: f64 = %s.0;", nm, rb);
+        tsSetVar(nm, "f64");
+        return o->ok;
+    }
+    /* `.split(',').collect::<Vec<&str>>()` is `let parts: Vec<&str> = s.split(',').collect();` */
+    size_t rl = strlen(rb);
+    const char *tf = strstr(rb, ".collect::<");
+    if (tf && !strcmp(tf + strlen(tf) - 3, ">()") && (size_t)(tf - rb) + 11 < rl) {
+        char lt[48];
+        snprintf(lt, sizeof(lt), "%.*s", (int)(rl - (size_t)(tf - rb) - 11 - 3), tf + 11);
+        bputf(o, "let mut %s: %s = %.*s.collect();", nm, at[0] ? at : lt, (int)(tf - rb), rb);
+        tsSetVar(nm, at[0] ? at : lt);
+        return o->ok;
+    }
+    /* `new Map<string, T[]>()`: its type on the `let` */
+    if (!at[0] && (tsIsMapT(rt) || tsIsVec(rt) || !strcmp(rt, "HashSet<String>")) &&
+        (!strcmp(rb, "HashMap::new()") || !strcmp(rb, "Vec::new()") || !strcmp(rb, "HashSet::new()")))
+        snprintf(at, sizeof(at), "%s", rt);
+    if (at[0]) bputf(o, "let mut %s: %s = %s;", nm, at, rb);
+    else bputf(o, "let mut %s = %s;", nm, rb);
+    tsSetVar(nm, !strcmp(ty, "usize") ? "i64" : ty);
+    return o->ok;
+}
+
+/* `rows.sort((a, b) => b.kg - a.kg || a.city.localeCompare(b.city))` from the receiver's name at i */
+static bool tsSort(int i, int ai, int aj, SBuf *o) {
+    char xs[32];
+    kText(i, xs, sizeof(xs));
+    const char *lt = tsVarT(xs);
+    if (!lt || !tsIsVec(lt)) return false;
+    char et[48];
+    tsInner(lt, et, sizeof(et));
+    if (ai == aj) {
+        bputf(o, "%s.sort();", xs);
+        return o->ok;
+    }
+    char an[3][32];
+    int nn, ea, eb;
+    bool pair;
+    if (!tsArrow(ai, aj, an, &nn, &pair, &ea, &eb) || nn != 2 || pair) return false;
+    bputf(o, "%s.sort_by(|%s, %s| ", xs, an[0], an[1]);
+    int p = ea, n = 0;
+    while (p < eb) {
+        int d = 0, e = eb;
+        for (int k = p; k < eb; k++) {
+            if (kOpenT(k)) d++;
+            else if (kCloseT(k)) d--;
+            else if (d == 0 && kIs(k, "||")) {
+                e = k;
+                break;
+            }
+        }
+        /* `b.kg - a.kg`, `a.n - b.n`, `a.city.localeCompare(b.city)` */
+        char x[32], y[32], f[32];
+        bool ok = false;
+        if (e - p == 7 && kId(p) && kIs(p + 1, ".") && kId(p + 2) && kIs(p + 3, "-") && kId(p + 4) && kIs(p + 5, ".") &&
+            kId(p + 6)) {
+            kText(p, x, sizeof(x));
+            kText(p + 4, y, sizeof(y));
+            kText(p + 2, f, sizeof(f));
+            char f2[32];
+            kText(p + 6, f2, sizeof(f2));
+            const char *ft = tsFieldT(et, f);
+            if (ft && !strcmp(f, f2) && (tsIsReal(ft) || tsIsInt(ft))) {
+                if (tsIsReal(ft)) bputf(o, n ? ".then_with(|| %s.%s.partial_cmp(&%s.%s).unwrap())" : "%s.%s.partial_cmp(&%s.%s).unwrap()", x, f, y, f);
+                else bputf(o, n ? ".then_with(|| %s.%s.cmp(&%s.%s))" : "%s.%s.cmp(&%s.%s)", x, f, y, f);
+                ok = true;
+            }
+        } else if (e - p == 10 && kId(p) && kIs(p + 1, ".") && kId(p + 2) && kIs(p + 3, ".") && kIs(p + 4, "localeCompare") &&
+                   kIs(p + 5, "(") && kId(p + 6) && kIs(p + 7, ".") && kId(p + 8) && kIs(p + 9, ")")) {
+            kText(p, x, sizeof(x));
+            kText(p + 6, y, sizeof(y));
+            kText(p + 2, f, sizeof(f));
+            bputf(o, n ? ".then_with(|| %s.%s.cmp(&%s.%s))" : "%s.%s.cmp(&%s.%s)", x, f, y, f);
+            ok = true;
+        } else if (e - p == 3 && kId(p) && kIs(p + 1, "-") && kId(p + 2)) {
+            kText(p, x, sizeof(x));
+            kText(p + 2, y, sizeof(y));
+            bputf(o, n ? ".then_with(|| %s.partial_cmp(%s).unwrap())" : "%s.partial_cmp(%s).unwrap()", x, y);
+            ok = true;
+        }
+        if (!ok) return false;
+        n++;
+        p = e + 1;
+    }
+    bput(o, ");");
+    return o->ok;
+}
+
+/* `console.log(...)` from its `(` at p to its `)` at e */
+static bool tsLog(int p, int e, bool err, SBuf *o) {
+    char f[1000], a[1400];
+    SBuf fb, ab;
+    binit(&fb, f, sizeof(f));
+    binit(&ab, a, sizeof(a));
+    int as[12], ae[12];
+    int na = p + 1 < e ? tsArgs(p + 1, e, as, ae, 12) : 0;
+    for (int k = 0; k < na; k++) {
+        if (k) bput(&fb, " ");
+        if (ae[k] == as[k] + 1 && g_tk[as[k]].k == 't') {
+            if (!tsTemplate(as[k], &fb, &ab)) return false;
+        } else {
+            /* `"a" + b` */
+            int pl = kTop(as[k], ae[k], "+");
+            char t0[48];
+            char tb[400];
+            SBuf tB;
+            binit(&tB, tb, sizeof(tb));
+            if (pl > 0 && tsX(as[k], ae[k], &tB, t0, sizeof(t0)) && tsIsStr(t0) && !strncmp(tb, "format!(\"", 9)) {
+                /* its format's pieces, in this one */
+                const char *q = tb + 9, *qe = strchr(q, '"');
+                while (qe && qe[-1] == '\\') qe = strchr(qe + 1, '"');
+                if (!qe) return false;
+                bputn(&fb, q, (size_t)(qe - q));
+                bput(&ab, qe + 1);
+                ab.u--;
+                ab.s[ab.u] = '\0';
+            } else if (!tsFmtArg(as[k], ae[k], &fb, &ab))
+                return false;
+        }
+    }
+    if (!fb.ok || !ab.ok) return false;
+    bputf(o, "%s!(\"%s\"%s);", err ? "eprintln" : "println", f, a);
+    return o->ok;
+}
+
+static bool tsStmt(int i, int j, SBuf *o) {
+    while (j > i && kIs(j - 1, ";")) j--;
+    if (i >= j) return true;
+    if (kIs(i, "export")) i++;
+    if (kIs(i, "}")) {
+        bput(o, "}");
+        if (i + 1 < j) {
+            bput(o, " ");
+            return tsStmt(i + 1, j, o);
+        }
+        return o->ok;
+    }
+    if ((kIs(i, "const") || kIs(i, "let") || kIs(i, "var")) && kId(i + 1)) return tsDecl(i, j, o);
+    if (kIs(i, "return")) {
+        if (i + 1 == j) {
+            bput(o, g_tss.opt ? "return None;" : "return;");
+            return o->ok;
+        }
+        if (g_tss.opt && j == i + 2 && (kIs(i + 1, "null") || kIs(i + 1, "undefined"))) {
+            bput(o, "return None;");
+            return o->ok;
+        }
+        char t0[48];
+        bput(o, g_tss.opt ? "return Some(" : "return ");
+        if (!tsXAs(i + 1, j, g_tss.ret, o, t0, sizeof(t0))) return false;
+        bput(o, g_tss.opt ? ");" : ";");
+        return o->ok;
+    }
+    if (kIs(i, "if") && kIs(i + 1, "(")) {
+        int e = kCloseOf(i + 1);
+        if (e < 0 || e >= j) return false;
+        char t0[48];
+        bput(o, "if ");
+        if (e == i + 3 && tsOkOf(i + 2)) bput(o, tsOkOf(i + 2));
+        else if (!tsX(i + 2, e, o, t0, sizeof(t0))) return false;
+        bput(o, " ");
+        /* `if (c) x; else y;` */
+        int el = -1;
+        if (!kIs(e + 1, "{")) {
+            el = kTop(e + 1, j, "else");
+        } else {
+            int be = kCloseOf(e + 1);
+            if (be > 0 && kIs(be + 1, "else")) el = be + 1;
+        }
+        int be = el > 0 ? el : j;
+        if (el > 0 && kIs(el - 1, ";")) be = el - 1;
+        if (!tsBody(e + 1, be, o)) return false;
+        if (el > 0) {
+            bput(o, " else ");
+            if (kIs(el + 1, "if")) return tsStmt(el + 1, j, o);
+            return tsBody(el + 1, j, o);
+        }
+        return o->ok;
+    }
+    if (kIs(i, "else")) {
+        bput(o, "else ");
+        if (kIs(i + 1, "if")) return tsStmt(i + 1, j, o);
+        return tsBody(i + 1, j, o);
+    }
+    if (kIs(i, "for") && kIs(i + 1, "(")) {
+        int e = kCloseOf(i + 1);
+        if (e < 0 || e >= j) return false;
+        int p = i + 2;
+        if ((kIs(p, "const") || kIs(p, "let")) && kIs(p + 1, "[") && kId(p + 2) && kIs(p + 3, ",") && kId(p + 4) &&
+            kIs(p + 5, "]") && kIs(p + 6, "of") && kId(p + 7)) {
+            /* `for (const [k, v] of m)`, `of m.entries()` */
+            char k1[32], v1[32], mn[32];
+            kText(p + 2, k1, sizeof(k1));
+            kText(p + 4, v1, sizeof(v1));
+            kText(p + 7, mn, sizeof(mn));
+            const char *mt = tsVarT(mn);
+            if (!mt || !tsIsMapT(mt)) return false;
+            if (!(e == p + 8 || (e == p + 12 && kIs(p + 8, ".") && kIs(p + 9, "entries") && kIs(p + 10, "(") && kIs(p + 11, ")"))))
+                return false;
+            char vt[48];
+            tsInner(mt, vt, sizeof(vt));
+            tsSetVar(k1, "String");
+            tsSetVar(v1, vt);
+            bputf(o, "for (%s, %s) in &%s ", k1, v1, mn);
+            return tsBody(e + 1, j, o);
+        }
+        if ((kIs(p, "const") || kIs(p, "let")) && kId(p + 1) && kIs(p + 2, "of")) {
+            char x[32];
+            kText(p + 1, x, sizeof(x));
+            /* `of m.keys()`, `of m.values()` */
+            if (e == p + 8 && kId(p + 3) && kIs(p + 4, ".") && (kIs(p + 5, "keys") || kIs(p + 5, "values")) &&
+                kIs(p + 6, "(") && kIs(p + 7, ")")) {
+                char mn[32];
+                kText(p + 3, mn, sizeof(mn));
+                const char *mt = tsVarT(mn);
+                if (!mt || !tsIsMapT(mt)) return false;
+                char vt[48];
+                tsInner(mt, vt, sizeof(vt));
+                bool keys = kIs(p + 5, "keys");
+                tsSetVar(x, keys ? "String" : vt);
+                bputf(o, "for %s in %s.%s() ", x, mn, keys ? "keys" : "values");
+                return tsBody(e + 1, j, o);
+            }
+            char lb[800], lt[48], et[48];
+            SBuf lB;
+            binit(&lB, lb, sizeof(lb));
+            if (!tsX(p + 3, e, &lB, lt, sizeof(lt)) || !lB.ok || !tsIsVec(lt)) return false;
+            tsInner(lt, et, sizeof(et));
+            tsSetVar(x, et);
+            bputf(o, g_tss.atom ? "for %s in &%s " : "for %s in &(%s) ", x, lb);
+            return tsBody(e + 1, j, o);
+        }
+        if (kIs(p, "let") && kId(p + 1) && kIs(p + 2, "=")) {
+            /* `for (let i = 0; i < n; i++)` */
+            int s1 = kTop(p, e, ";");
+            int s2 = s1 > 0 ? kTop(s1 + 1, e, ";") : -1;
+            char iv[32];
+            kText(p + 1, iv, sizeof(iv));
+            if (s2 < 0 || !kIs(s1 + 1, iv) || !kIs(s1 + 2, "<") || !kIs(s2 + 1, iv) || !kIs(s2 + 2, "++") || s2 + 3 != e)
+                return false;
+            char t0[48];
+            tsSetVar(iv, "i64");
+            bputf(o, "for %s in ", iv);
+            if (!tsX(p + 3, s1, o, t0, sizeof(t0))) return false;
+            bput(o, "..");
+            if (!tsX(s1 + 3, s2, o, t0, sizeof(t0))) return false;
+            bput(o, " ");
+            return tsBody(e + 1, j, o);
+        }
+        return false;
+    }
+    if (kIs(i, "while") && kIs(i + 1, "(")) {
+        int e = kCloseOf(i + 1);
+        if (e < 0 || e >= j) return false;
+        char t0[48];
+        bput(o, "while ");
+        if (!tsX(i + 2, e, o, t0, sizeof(t0))) return false;
+        bput(o, " ");
+        return tsBody(e + 1, j, o);
+    }
+    if ((kIs(i, "break") || kIs(i, "continue")) && j == i + 1) {
+        bputf(o, "%s;", kIs(i, "break") ? "break" : "continue");
+        return o->ok;
+    }
+    /* `n++`, `++n` */
+    if (j == i + 2 && (kIs(i + 1, "++") || kIs(i + 1, "--")) && kId(i)) {
+        bputf(o, "%.*s %c= 1;", (int)(g_tk[i].b - g_tk[i].a), g_tk[i].a, *g_tk[i + 1].a);
+        return o->ok;
+    }
+    if (j == i + 2 && (kIs(i, "++") || kIs(i, "--")) && kId(i + 1)) {
+        bputf(o, "%.*s %c= 1;", (int)(g_tk[i + 1].b - g_tk[i + 1].a), g_tk[i + 1].a, *g_tk[i].a);
+        return o->ok;
+    }
+    if (kIs(i, "console") && kIs(i + 1, ".") && (kIs(i + 2, "log") || kIs(i + 2, "error")) && kIs(i + 3, "(") &&
+        kCloseOf(i + 3) == j - 1)
+        return tsLog(i + 3, j - 1, kIs(i + 2, "error"), o);
+    /* `x = e`, `x += e` */
+    static const char *const asg[] = { "=", "+=", "-=", "*=", "/=", NULL };
+    for (int a = 0; asg[a]; a++) {
+        int k = kTop(i, j, asg[a]);
+        if (k <= i) continue;
+        char lb[400], lt[48], t0[48];
+        SBuf lB;
+        binit(&lB, lb, sizeof(lb));
+        if (!tsX(i, k, &lB, lt, sizeof(lt)) || !lB.ok) return false;
+        bputf(o, "%s %s ", lb, asg[a]);
+        if (!tsXAs(k + 1, j, lt, o, t0, sizeof(t0))) return false;
+        bput(o, ";");
+        return o->ok;
+    }
+    /* `xs.push(x)`, `m.set(k, v)`, `m.get(k)!.push(x)`, `xs.sort(...)`, `xs.forEach(...)` */
+    if (kId(i) && kIs(i + 1, ".") && kId(i + 2) && kIs(i + 3, "(") && kCloseOf(i + 3) == j - 1) {
+        char nm[32], m[32];
+        kText(i, nm, sizeof(nm));
+        kText(i + 2, m, sizeof(m));
+        const char *vt = tsVarT(nm);
+        int as[4], ae[4];
+        int na = i + 4 < j - 1 ? tsArgs(i + 4, j - 1, as, ae, 4) : 0;
+        char in[48], t0[48];
+        if (vt) tsInner(vt, in, sizeof(in));
+        if (vt && tsIsVec(vt) && !strcmp(m, "push") && na == 1) {
+            bputf(o, "%s.push(", nm);
+            if (!tsXAs(as[0], ae[0], in, o, t0, sizeof(t0))) return false;
+            bput(o, ");");
+            return o->ok;
+        }
+        if (vt && tsIsVec(vt) && !strcmp(m, "sort")) return tsSort(i, i + 4, j - 1, o);
+        if (vt && tsIsVec(vt) && !strcmp(m, "forEach") && na == 1) {
+            char an[3][32];
+            int nn, ea, eb;
+            bool pair;
+            if (!tsArrow(as[0], ae[0], an, &nn, &pair, &ea, &eb) || nn != 1) return false;
+            tsSetVar(an[0], in);
+            bputf(o, "for %s in &%s { ", an[0], nm);
+            if (!tsStmt(ea, eb, o)) return false;
+            bput(o, " }");
+            return o->ok;
+        }
+        if (vt && tsIsMapT(vt) && !strcmp(m, "set") && na == 2) {
+            /* `m.set(k, (m.get(k) ?? 0) + n)` */
+            int v0 = as[1];
+            if (kIs(v0, "(") && kIs(v0 + 1, nm) && kIs(v0 + 2, ".") && kIs(v0 + 3, "get") && kIs(v0 + 4, "(")) {
+                int ge = kCloseOf(v0 + 4), pe = kCloseOf(v0);
+                if (ge > 0 && pe == ge + 3 && (kIs(ge + 1, "??") || kIs(ge + 1, "||")) && g_tk[ge + 2].k == 'n' &&
+                    kIs(pe + 1, "+") && pe + 2 < ae[1]) {
+                    bputf(o, "*%s.entry(", nm);
+                    if (!tsX(as[0], ae[0], o, t0, sizeof(t0))) return false;
+                    bput(o, tsIsStr(t0) && strcmp(t0, "String") ? ".to_string()).or_insert(" : ").or_insert(");
+                    if (!tsXAs(ge + 2, ge + 3, in, o, t0, sizeof(t0))) return false;
+                    bput(o, ") += ");
+                    if (!tsXAs(pe + 2, ae[1], in, o, t0, sizeof(t0))) return false;
+                    bput(o, ";");
+                    return o->ok;
+                }
+            }
+            bputf(o, "%s.insert(", nm);
+            if (!tsX(as[0], ae[0], o, t0, sizeof(t0))) return false;
+            bput(o, ", ");
+            if (!tsXAs(as[1], ae[1], in, o, t0, sizeof(t0))) return false;
+            bput(o, ");");
+            return o->ok;
+        }
+    }
+    if (kId(i) && kIs(i + 1, ".") && kIs(i + 2, "get") && kIs(i + 3, "(")) {
+        /* `m.get(k)!.push(x)` */
+        int ge = kCloseOf(i + 3);
+        char nm[32];
+        kText(i, nm, sizeof(nm));
+        const char *vt = tsVarT(nm);
+        if (vt && tsIsMapT(vt) && ge > 0 && kIs(ge + 1, "!") && kIs(ge + 2, ".") && kIs(ge + 3, "push") &&
+            kIs(ge + 4, "(") && kCloseOf(ge + 4) == j - 1) {
+            char in[48], li[48], t0[48];
+            tsInner(vt, in, sizeof(in));
+            tsInner(in, li, sizeof(li));
+            bputf(o, "%s.get_mut(&", nm);
+            if (!tsX(i + 4, ge, o, t0, sizeof(t0))) return false;
+            bput(o, ").unwrap().push(");
+            if (!tsXAs(ge + 5, j - 1, li, o, t0, sizeof(t0))) return false;
+            bput(o, ");");
+            return o->ok;
+        }
+    }
+    /* a call, `main()` */
+    if (kId(i) && kIs(i + 1, "(") && kCloseOf(i + 1) == j - 1) {
+        char t0[48];
+        char nm[32];
+        kText(i, nm, sizeof(nm));
+        if (tsFn(nm) < 0) return false;
+        if (!tsX(i, j, o, t0, sizeof(t0))) return false;
+        bput(o, ";");
+        return o->ok;
+    }
+    return false;
+}
+
+static bool tsStmts(int i, int j, SBuf *o) {
+    int p = i, n = 0;
+    while (p < j) {
+        int e = kTop(p, j, ";");
+        if (e < 0) e = j;
+        /* `if (c) { ... }` with no `;` after its block */
+        int d = 0;
+        for (int k = p; k < e; k++) {
+            if (kOpenT(k)) d++;
+            else if (kCloseT(k)) {
+                d--;
+                if (d == 0 && kIs(k, "}") && k + 1 < e && !kIs(k + 1, "else") && !kIs(k + 1, ")")) {
+                    e = k + 1;
+                    break;
+                }
+            }
+        }
+        if (e > p) {
+            if (n) bput(o, " ");
+            if (!tsStmt(p, e, o)) return false;
+            n++;
+        }
+        p = e < j && kIs(e, ";") ? e + 1 : e;
+    }
+    return o->ok;
+}
+
+/* a function's head from i (`function`) to j (its `{`): `fn f(a: &str) -> Option<T> {`, and what it gives */
+static bool tsFnHead(int i, int j, SBuf *o, bool record) {
+    if (!kId(i + 1) || !kIs(i + 2, "(")) return false;
+    int pe = kCloseOf(i + 2);
+    if (pe < 0 || pe >= j) return false;
+    char nm[32];
+    kText(i + 1, nm, sizeof(nm));
+    char rt[48] = "";
+    bool opt = false;
+    if (kIs(pe + 1, ":")) {
+        int te = j;
+        int bar = kTop(pe + 2, te, "|");
+        if (bar > 0) {
+            if (!(kIs(bar + 1, "null") || kIs(bar + 1, "undefined")) || bar + 2 != te) return false;
+            opt = true;
+            te = bar;
+        }
+        if (!(te == pe + 3 && kIs(pe + 2, "void")) && !tsType(pe + 2, te, false, rt, sizeof(rt))) return false;
+    } else if (pe + 1 != j)
+        return false;
+    if (record) {
+        int f = tsFn(nm);
+        if (f < 0 && g_tss.nfn < 24) f = g_tss.nfn++;
+        if (f < 0) return false;
+        snprintf(g_tss.fnN[f], sizeof(g_tss.fnN[0]), "%s", nm);
+        snprintf(g_tss.fnR[f], sizeof(g_tss.fnR[0]), "%s", rt);
+        g_tss.fnOpt[f] = opt;
+        return true;
+    }
+    bputf(o, "fn %s(", nm);
+    int p = i + 3, n = 0;
+    while (p < pe) {
+        int c = kTop(p, pe, ",");
+        int e = c < 0 ? pe : c;
+        if (!kId(p) || !kIs(p + 1, ":")) return false;
+        char pn[32], pt[48], vt[48];
+        kText(p, pn, sizeof(pn));
+        if (!tsType(p + 2, e, true, pt, sizeof(pt)) || !tsType(p + 2, e, false, vt, sizeof(vt))) return false;
+        bputf(o, "%s%s: %s", n ? ", " : "", pn, pt);
+        tsSetVar(pn, vt);
+        n++;
+        p = e + 1;
+    }
+    bput(o, ")");
+    if (rt[0]) bputf(o, opt ? " -> Option<%s>" : " -> %s", rt);
+    bput(o, " {");
+    snprintf(g_tss.ret, sizeof(g_tss.ret), "%s", rt);
+    g_tss.opt = opt;
+    return o->ok;
+}
+
+/* an interface's field line, `kg: number;`, in a struct: `kg: f64,`; ty is the interface's index */
+static bool tsField(int i, int j, int ty, SBuf *o, bool record) {
+    while (j > i && (kIs(j - 1, ";") || kIs(j - 1, ","))) j--;
+    if (!kId(i) || !kIs(i + 1, ":") || j <= i + 2) return false;
+    char f[32], t[48];
+    kText(i, f, sizeof(f));
+    if (j == i + 3 && kIs(i + 2, "number") && tsInList(g_tss.ints, g_tss.nint, f)) snprintf(t, sizeof(t), "i64");
+    else if (!tsType(i + 2, j, false, t, sizeof(t))) return false;
+    if (record) {
+        TsTy *T = &g_tss.ty[ty];
+        if (T->nf >= 12) return false;
+        snprintf(T->fn[T->nf], sizeof(T->fn[0]), "%s", f);
+        snprintf(T->ft[T->nf], sizeof(T->ft[0]), "%s", t);
+        T->nf++;
+        return true;
+    }
+    bputf(o, "%s: %s,", f, t);
+    return o->ok;
+}
+
+/* whether a line is Aether already: `fx {`, `let x: Int = 0;`, `loop x in xs {` */
+static bool tsAethLine(const char *a, const char *b) {
+    if (startsWith(a, b, "fx {") || startsWord(a, b, "ret") || (startsWord(a, b, "loop") && hasWord(a, b, "in")))
+        return true;
+    if (startsWord(a, b, "fn") && hasText(a, b, "->")) return true;
+    if (startsWord(a, b, "type") && !hasText(a, b, "=")) return true;
+    if (startsWord(a, b, "let") && (hasText(a, b, ": Text") || hasText(a, b, ": Int") || hasText(a, b, ": Real") ||
+                                    hasText(a, b, ": Bool") || hasText(a, b, ": Map[") || hasText(a, b, "try_parse_")))
+        return true;
+    return false;
+}
+
+/* the program in Rust's words, line for line; NULL if it cannot be */
+static const char *tsRewrite(const char *src) {
+    free(g_tsText);
+    g_tsText = NULL;
+    memset(&g_tss, 0, sizeof(g_tss));
+    int nl = 1;
+    for (const char *p = src; *p; p++) nl += *p == '\n';
+    if (nl > SMAXL - 20) return NULL;
+    free(g_tsSpan);
+    g_tsSpan = (int *)calloc((size_t)nl + 2, sizeof(int));
+    g_tsSpanN = g_tsSpan ? nl + 2 : 0;
+    g_tsOrigN = nl;
+    free(g_goAeth);
+    g_goAeth = (unsigned char *)calloc((size_t)nl + 2, 1);
+    g_goAethN = g_goAeth ? nl + 2 : 0;
+    if (!g_tsSpan || !g_goAeth) return NULL;
+    /* the line starts */
+    const char **ls = (const char **)calloc((size_t)nl + 2, sizeof(char *));
+    if (!ls) return NULL;
+    {
+        int l = 1;
+        ls[1] = src;
+        for (const char *p = src; *p; p++)
+            if (*p == '\n' && l < nl) ls[++l] = p + 1;
+        ls[nl + 1] = src + strlen(src) + 1;
+    }
+#define TS_LINE(l, A, B)                                                                                                 \
+    const char *A##_ls = ls[l], *A##_le = strchr(ls[l], '\n');                                                           \
+    if (!A##_le) A##_le = ls[l] + strlen(ls[l]);                                                                         \
+    const char *A, *B;                                                                                                   \
+    codeOf(A##_ls, A##_le, &A, &B)
+    /* first the names the program tests with `Number.isInteger`, reads with `parseInt`, and adds Reals to */
+    for (int l = 1; l <= nl; l++) {
+        TS_LINE(l, a, b);
+        for (const char *p = a; p < b; p++) {
+            const char *w = NULL;
+            if (!strncmp(p, "Number.isInteger(", 17)) w = p + 17;
+            if (w) {
+                const char *e = w;
+                while (e < b && wordCh(*e)) e++;
+                if (e > w && e - w < 32 && g_tss.nint < 24)
+                    snprintf(g_tss.ints[g_tss.nint++], sizeof(g_tss.ints[0]), "%.*s", (int)(e - w), w);
+            }
+        }
+        if ((startsWord(a, b, "const") || startsWord(a, b, "let")) && hasText(a, b, "= parseInt(")) {
+            const char *w = a + (*a == 'c' ? 6 : 4), *e = w;
+            while (e < b && wordCh(*e)) e++;
+            if (e > w && e - w < 32 && g_tss.nint < 24)
+                snprintf(g_tss.ints[g_tss.nint++], sizeof(g_tss.ints[0]), "%.*s", (int)(e - w), w);
+        }
+    }
+    /* then the interfaces and the functions */
+    int cur = -1;
+    for (int l = 1; l <= nl; l++) {
+        TS_LINE(l, a, b);
+        if (a >= b) continue;
+        g_tkn = 0;
+        if (!tsLexAt(a, b)) continue;
+        if (cur >= 0) {
+            if (kIs(0, "}")) cur = -1;
+            else tsField(0, g_tkn, cur, NULL, true);
+            continue;
+        }
+        int k = kIs(0, "export") ? 1 : 0;
+        bool iface = kIs(k, "interface") && kId(k + 1) && kIs(k + 2, "{");
+        bool alias = kIs(k, "type") && kId(k + 1) && kIs(k + 2, "=") && kIs(k + 3, "{");
+        if ((iface || alias) && g_tss.nty < 16) {
+            TsTy *T = &g_tss.ty[g_tss.nty];
+            memset(T, 0, sizeof(*T));
+            kText(k + 1, T->name, sizeof(T->name));
+            int ob = iface ? k + 2 : k + 3;
+            int cb = kCloseOf(ob);
+            if (cb < 0) cur = g_tss.nty;
+            else
+                for (int p = ob + 1; p < cb;) {
+                    int e = kTop(p, cb, ";");
+                    if (e < 0) e = kTop(p, cb, ",");
+                    if (e < 0) e = cb;
+                    tsField(p, e, g_tss.nty, NULL, true);
+                    p = e + 1;
+                }
+            g_tss.nty++;
+        }
+    }
+    for (int l = 1; l <= nl; l++) {
+        TS_LINE(l, a, b);
+        if (a >= b) continue;
+        g_tkn = 0;
+        if (!tsLexAt(a, b)) continue;
+        int k = kIs(0, "export") ? 1 : 0;
+        if (kIs(k, "function") && kIs(g_tkn - 1, "{")) tsFnHead(k, g_tkn - 1, NULL, true);
+    }
+    /* `let total = 0;` that a Real is added to: `total += s.kg` */
+    for (int l = 1; l <= nl; l++) {
+        TS_LINE(l, a, b);
+        if (!startsWord(a, b, "let")) continue;
+        const char *w = a + 4, *e = w;
+        while (e < b && wordCh(*e)) e++;
+        if (e == w || e - w >= 32 || !startsWith(e, b, " = ") || !isdigit((unsigned char)e[3])) continue;
+        char nm[32], pat[48];
+        snprintf(nm, sizeof(nm), "%.*s", (int)(e - w), w);
+        snprintf(pat, sizeof(pat), "%s += ", nm);
+        bool real = false;
+        for (int m = l + 1; m <= nl && !real; m++) {
+            TS_LINE(m, c, d);
+            const char *at = c;
+            while (at < d && !(startsWith(at, d, pat) && (at == c || !wordCh(at[-1])))) at++;
+            if (at >= d) continue;
+            const char *r = at + strlen(pat);
+            for (const char *q = r; q < d && !real; q++) {
+                if (*q == '.' && q > r && isdigit((unsigned char)q[-1]) && q + 1 < d && isdigit((unsigned char)q[1])) real = true;
+                if (*q == '/' || startsWith(q, d, "parseFloat")) real = true;
+                if (*q == '.' && q + 1 < d && isalpha((unsigned char)q[1])) {
+                    const char *fe = q + 1;
+                    while (fe < d && wordCh(*fe)) fe++;
+                    char f[32];
+                    snprintf(f, sizeof(f), "%.*s", (int)(fe - q - 1 < 31 ? fe - q - 1 : 31), q + 1);
+                    for (int t = 0; t < g_tss.nty && !real; t++)
+                        for (int x = 0; x < g_tss.ty[t].nf; x++)
+                            if (!strcmp(g_tss.ty[t].fn[x], f) && tsIsReal(g_tss.ty[t].ft[x])) real = true;
+                }
+            }
+        }
+        if (real && g_tss.nreal < 24) snprintf(g_tss.reals[g_tss.nreal++], sizeof(g_tss.reals[0]), "%s", nm);
+    }
+    size_t cap = strlen(src) * 3 + 8192;
+    char *out = (char *)malloc(cap);
+    if (!out) {
+        free(ls);
+        return NULL;
+    }
+    SBuf o;
+    binit(&o, out, cap);
+    char stk[128]; /* the blocks open: F a function, I an interface, B another */
+    char saveRet[128][48];
+    bool saveOpt[128];
+    int sp = 0;
+    bool inCmt = false;
+    static PSCAL_THREAD_LOCAL char joined[12000];
+    for (int l = 1; l <= nl; l++) {
+        TS_LINE(l, a, b);
+        const char *ind = a_ls;
+        while (ind < a_le && (*ind == ' ' || *ind == '\t')) ind++;
+        if (l > 1) bput(&o, "\n");
+        if (inCmt) {
+            if (hasText(a_ls, a_le, "*/")) inCmt = false;
+            bputn(&o, a_ls, (size_t)(a_le - a_ls));
+            continue;
+        }
+        if (startsWith(a, b, "/*") && !hasText(a, b, "*/")) {
+            inCmt = true;
+            bputn(&o, a_ls, (size_t)(a_le - a_ls));
+            continue;
+        }
+        if (a >= b || startsWith(a, b, "/*")) {
+            bputn(&o, a_ls, (size_t)(a_le - a_ls));
+            continue;
+        }
+        char top = sp ? stk[sp - 1] : 'B';
+        if (top != 'I' && tsAethLine(a, b)) {
+            /* Aether already: never told */
+            if (l < g_goAethN) g_goAeth[l] = 1;
+            bputn(&o, a_ls, (size_t)(a_le - a_ls));
+            if (b[-1] == '{' && sp < 128) {
+                saveRet[sp][0] = '\0';
+                saveOpt[sp] = false;
+                stk[sp++] = 'B';
+            }
+            continue;
+        }
+        if (top != 'I' && *a == '}' && b - a <= 2 && sp && (b - a == 1 || b[-1] == ';')) {
+            /* a block's end */
+            sp--;
+            if (stk[sp] == 'F') {
+                snprintf(g_tss.ret, sizeof(g_tss.ret), "%s", saveRet[sp]);
+                g_tss.opt = saveOpt[sp];
+            }
+            bputn(&o, a_ls, (size_t)(ind - a_ls));
+            bput(&o, "}");
+            continue;
+        }
+        if (top == 'I') {
+            bputn(&o, a_ls, (size_t)(ind - a_ls));
+            g_tkn = 0;
+            if (*a == '}') {
+                sp--;
+                bput(&o, "}");
+                continue;
+            }
+            char line[400];
+            SBuf lb;
+            binit(&lb, line, sizeof(line));
+            if (tsLexAt(a, b) && tsField(0, g_tkn, -1, &lb, false) && lb.ok) bput(&o, line);
+            else bputn(&o, a, (size_t)(b - a));
+            continue;
+        }
+        /* the statement, over the lines it takes */
+        int last = l;
+        g_tkn = 0;
+        if (!tsLexAt(a, b)) {
+            bputn(&o, a_ls, (size_t)(a_le - a_ls));
+            continue;
+        }
+        int d = 0;
+        for (int k = 0; k < g_tkn; k++) d += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
+        bool head = false;
+        if (d == 1 && kIs(g_tkn - 1, "{")) {
+            /* a block's head, `if (c) {`, or an object literal, `return {` */
+            int q = g_tkn - 2;
+            head = q >= 0 && !(kIs(q, "=") || kIs(q, "(") || kIs(q, ",") || kIs(q, "[") || kIs(q, "return") ||
+                               kIs(q, ":") || kIs(q, "?") || kIs(q, "??") || kIs(q, "||"));
+            if (kIs(0, "type") && kIs(2, "=")) head = true;
+        }
+        if (d > 0 && !head) {
+            /* the lines to where its brackets close */
+            SBuf jb;
+            binit(&jb, joined, sizeof(joined));
+            bputn(&jb, a, (size_t)(b - a));
+            int m = l;
+            while (d > 0 && m < nl && m - l < 60) {
+                m++;
+                TS_LINE(m, c, e);
+                if (c >= e) continue;
+                bput(&jb, " ");
+                bputn(&jb, c, (size_t)(e - c));
+                int save = g_tkn;
+                g_tkn = 0;
+                if (!tsLexAt(c, e)) {
+                    d = -99;
+                    break;
+                }
+                for (int k = 0; k < g_tkn; k++) d += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
+                g_tkn = save;
+            }
+            if (d == 0 && jb.ok) {
+                last = m;
+                g_tkn = 0;
+                if (!tsLexAt(joined, joined + jb.u)) last = -1;
+            } else
+                last = -1;
+            if (last < 0) {
+                bputn(&o, a_ls, (size_t)(a_le - a_ls));
+                continue;
+            }
+        }
+        char line[SXL];
+        SBuf lb;
+        binit(&lb, line, sizeof(line));
+        int k0 = kIs(0, "export") ? 1 : 0;
+        bool ok = false;
+        char kind = 0;
+        if (head && (kIs(k0, "interface") || (kIs(k0, "type") && kIs(k0 + 2, "=")))) {
+            for (int t = 0; t < g_tss.nty; t++)
+                if (kIs(k0 + 1, g_tss.ty[t].name)) {
+                    bputf(&lb, "struct %s {", g_tss.ty[t].name);
+                    ok = true;
+                }
+            kind = 'I';
+        } else if (kIs(k0, "function") && head) {
+            char sr[48];
+            snprintf(sr, sizeof(sr), "%s", g_tss.ret);
+            bool so = g_tss.opt;
+            ok = tsFnHead(k0, g_tkn - 1, &lb, false) && lb.ok;
+            if (ok && sp < 128) {
+                snprintf(saveRet[sp], sizeof(saveRet[0]), "%s", sr);
+                saveOpt[sp] = so;
+            }
+            kind = 'F';
+        } else if (kIs(0, "interface") || kIs(0, "type") || kIs(0, "class") || kIs(k0, "import")) {
+            ok = false;
+        } else {
+            ok = tsStmts(0, g_tkn, &lb) && lb.ok;
+            if (head || (g_tkn && kIs(g_tkn - 1, "{") && kCloseOf(g_tkn - 1) < 0)) kind = 'B';
+            if (ok && kIs(0, "}") && sp) {
+                sp--;
+                if (stk[sp] == 'F') {
+                    snprintf(g_tss.ret, sizeof(g_tss.ret), "%s", saveRet[sp]);
+                    g_tss.opt = saveOpt[sp];
+                }
+            }
+        }
+        if (kind && sp < 128) {
+            if (kind != 'F') {
+                saveRet[sp][0] = '\0';
+                saveOpt[sp] = false;
+            }
+            stk[sp++] = kind;
+        }
+        bputn(&o, a_ls, (size_t)(ind - a_ls));
+        if (ok) {
+            bput(&o, line);
+            /* a row type's line */
+            for (int t = 0; t < g_tss.nty; t++)
+                if (g_tss.ty[t].line == -1) g_tss.ty[t].line = l;
+        } else {
+            /* the line as it is, for the reader to fail on */
+            bputn(&o, a, (size_t)(b - a));
+            for (int t = 0; t < g_tss.nty; t++)
+                if (g_tss.ty[t].line == -1) g_tss.ty[t].line = 0;
+        }
+        if (last > l) {
+            g_tsSpan[l] = last;
+            for (int m = l + 1; m <= last; m++) bput(&o, "\n");
+            l = last;
+        }
+    }
+    /* the row types, after the program, for the reader */
+    for (int t = 0; t < g_tss.nty; t++) {
+        TsTy *T = &g_tss.ty[t];
+        if (T->line <= 0) continue;
+        bputf(&o, "\nstruct %s {", T->name);
+        for (int f = 0; f < T->nf; f++) bputf(&o, " %s: %s%s", T->fn[f], T->ft[f], f + 1 < T->nf ? "," : "");
+        bput(&o, " }");
+    }
+#undef TS_LINE
+    free(ls);
+    if (!o.ok) {
+        free(out);
+        return NULL;
+    }
+    g_tsText = out;
+    return out;
+}
+
+/* whether the program is TypeScript or JavaScript: `interface`, `function f(a: string)`, `console.log`, `===` */
+static bool aetherLooksLikeTs(const char *src) {
+    if (!src) return false;
+    int strong = 0;
+    for (const char *ls = src; *ls;) {
+        const char *le = strchr(ls, '\n');
+        if (!le) le = ls + strlen(ls);
+        const char *a = ls, *b = le;
+        trim(&a, &b);
+        ls = *le ? le + 1 : le;
+        if (a >= b || startsWith(a, b, "//")) continue;
+        /* a draft with Aether in it, `fn main() -> Void {`, is the expression hints' (js_hints.c) */
+        if ((startsWord(a, b, "fn") && hasText(a, b, "->")) || startsWith(a, b, "fx {") ||
+            (startsWord(a, b, "loop") && hasWord(a, b, "in")) || startsWord(a, b, "ret"))
+            return false;
+        /* other languages' */
+        if (startsWord(a, b, "def") || startsWord(a, b, "func") || startsWord(a, b, "fun") || startsWord(a, b, "package") ||
+            hasText(a, b, "println!") || hasText(a, b, "System.out") || hasText(a, b, "Console.") ||
+            startsWith(a, b, "#include") || startsWord(a, b, "using") || hasText(a, b, ":=") ||
+            hasText(a, b, "public static"))
+            return false;
+        if (hasText(a, b, "console.log(") || startsWord(a, b, "interface") || hasText(a, b, "=== ") ||
+            hasText(a, b, "!== ") || hasText(a, b, "new Map<") || hasText(a, b, ": string") || hasText(a, b, ": number") ||
+            hasText(a, b, "): void") || (startsWord(a, b, "function") && hasText(a, b, ") {")) ||
+            (startsWord(a, b, "export") && hasWord(a, b, "function")))
+            strong++;
+    }
+    return strong >= 3;
+}
+
+
+/* TypeScript, after the reader: the row types told with their lines, a statement over lines told as one */
+static void tsAfterPlan(SCx *cx) {
+    int n0 = g_tsOrigN < cx->n ? g_tsOrigN : cx->n;
+    int t = 0;
+    for (int l = n0 + 1; l <= cx->n; l++) {
+        SLine *L = &cx->L[l];
+        while (t < g_tss.nty && g_tss.ty[t].line <= 0) t++;
+        if (t < g_tss.nty && L->res == R_OK && g_tss.ty[t].line <= n0) {
+            SLine *T = &cx->L[g_tss.ty[t].line];
+            if (T->res == R_OK) {
+                char tmp[SXL];
+                int r = snprintf(tmp, sizeof(tmp), "%s %s", L->xl, T->xl);
+                if (r > 0 && (size_t)r < sizeof(tmp)) memcpy(T->xl, tmp, (size_t)r + 1);
+                else T->res = R_FAIL;
+            }
+        }
+        t++;
+        L->res = R_SAME;
+    }
+    for (int l = 1; l <= n0 && l < g_tsSpanN; l++) {
+        int e = g_tsSpan[l];
+        if (e <= l || e > n0) continue;
+        cx->L[l].spanEnd = e;
+        for (int k = l + 1; k <= e; k++) {
+            cx->L[k].inSpan = l;
+            cx->L[k].res = R_SAME;
+        }
+    }
+    /* a line the rewrite left blank: still TypeScript */
+    for (int l = 1; l <= n0; l++) {
+        SLine *L = &cx->L[l];
+        if (L->kind == L_CODE || L->inSpan || L->oa >= L->ob || startsWith(L->oa, L->ob, "//") ||
+            startsWith(L->oa, L->ob, "/*") || startsWith(L->oa, L->ob, "*"))
+            continue;
+        L->kind = L_CODE;
+        L->spanEnd = l;
+        L->res = R_FAIL;
+    }
+}
+
 typedef struct {
     int line;
     bool del;
@@ -10542,10 +12750,12 @@ static const char *csHint(int line) {
     const char *src = aetherGetLastSource();
     if (!src || line < 1) return NULL;
     bool go = aetherLooksLikeGo(src);
-    bool rust = go || aetherLooksLikeRust(src);
+    bool ts = !go && aetherLooksLikeTs(src);
+    bool rust = go || ts || aetherLooksLikeRust(src);
     bool java = !rust && aetherLooksLikeJava(src);
     if (!rust && !java && !aetherLooksLikeCs(src)) return NULL;
     g_go = go;
+    g_ts = ts;
     g_rust = rust;
     g_java = java;
     if (src == g_csLastSrc && strlen(src) == g_csLastLen && line == g_csLastLine) {
@@ -10559,9 +12769,16 @@ static const char *csHint(int line) {
         if (!psrc) return NULL;
         g_goOrig = src;
         if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "go rewrite:\n%s\n", psrc);
+    } else if (ts) {
+        /* TypeScript: its statements in Rust's words, line for line */
+        psrc = tsRewrite(src);
+        if (!psrc) return NULL;
+        g_goOrig = src;
+        if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "ts rewrite:\n%s\n", psrc);
     }
     SCx *cx = planFor(psrc);
     if (!cx || line > cx->n) return NULL;
+    if (ts) tsAfterPlan(cx);
     if (getenv("AETHER_CS_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
             fprintf(stderr, "cs %3d %c %s\n", l, "SODF"[cx->L[l].res & 3],
@@ -10596,7 +12813,7 @@ static const char *csHint(int line) {
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
     if (delLead) told[delLead] = true;
-    STold items[24];
+    STold items[48];
     int ni = 0, nk = 0;
     size_t total = 0;
     if (target) {
@@ -10606,7 +12823,7 @@ static const char *csHint(int line) {
         total = strlen(cx->L[target].xl);
         told[target] = true;
     }
-    for (int l = 1; l <= cx->n && ni < 22; l++) {
+    for (int l = 1; l <= cx->n && ni < 46; l++) {
         SLine *L = &cx->L[l];
         if (told[l] || L->res == R_SAME || L->res == R_FAIL || L->inSpan) continue;
         if (L->res == R_DEL) {
@@ -10616,7 +12833,8 @@ static const char *csHint(int line) {
             told[l] = true;
             continue;
         }
-        if (nk >= 9 || total + strlen(L->xl) > 1500) continue;
+        /* TypeScript: the whole program, as Python's hint tells it */
+        if (nk >= (g_ts ? 44 : 9) || total + strlen(L->xl) > (g_ts ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -10632,7 +12850,7 @@ static const char *csHint(int line) {
     SBuf h;
     binit(&h, g_csHint, sizeof(g_csHint));
     SLine *F = &cx->L[target];
-    int leadGrp[24], nlg = 0;
+    int leadGrp[48], nlg = 0;
     if (delLead && g_rust)
         for (int i = 0; i < ni; i++)
             if (items[i].del && items[i].line != delLead && !strcmp(cx->L[items[i].line].why, cx->L[delLead].why))
@@ -10661,7 +12879,7 @@ static const char *csHint(int line) {
         putLines(&h, cx, target);
         bputf(&h, " %s `%s`.", F->spanEnd > target ? "are" : "is", F->xl);
     }
-    int rest[24], nr = 0;
+    int rest[48], nr = 0;
     for (int i = delLead || !target ? 0 : 1; i < ni; i++)
         if (!items[i].del) rest[nr++] = i;
     for (int i = 1; i < nr; i++)
@@ -10687,11 +12905,11 @@ static const char *csHint(int line) {
             bputf(&h, "%s`%s`", i == 0 ? "" : i == nr - 1 ? " and " : ", ", cx->L[items[rest[i]].line].xl);
         bput(&h, ".");
     }
-    bool done[24] = { false };
+    bool done[48] = { false };
     for (int i = 0; i < ni; i++) {
         if (!items[i].del || done[i] || items[i].line == delLead) continue;
         const char *why = cx->L[items[i].line].why;
-        int grp[24], ng = 0;
+        int grp[48], ng = 0;
         for (int k = i; k < ni; k++)
             if (items[k].del && !done[k] && !strcmp(cx->L[items[k].line].why, why)) {
                 grp[ng++] = k;
@@ -10737,6 +12955,32 @@ static const char *csHint(int line) {
             SLine *L = &cx->L[l];
             if (told[l] || L->res != R_FAIL || L->inSpan) continue;
             const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
+            if (g_ts) {
+                /* the TypeScript as written */
+                const char *a = L->oa;
+                e = L->spanEnd > l ? cx->L[L->spanEnd].ob : L->ob;
+                if (hasText(a, e, "console.")) pending |= F_PRINT;
+                if (hasText(a, e, "`") || hasText(a, e, "toFixed")) pending |= F_FMT;
+                if (hasText(a, e, "parse") || hasText(a, e, "isNaN") || hasText(a, e, "Number(")) pending |= F_TRY;
+                if (hasText(a, e, "Math.")) pending |= F_CONV;
+                if (hasWord(a, e, "switch") || hasWord(a, e, "case")) pending |= F_SWITCH;
+                if (hasText(a, e, ".sort(")) pending |= F_SORT;
+                if (hasText(a, e, "Map") || hasText(a, e, ".get(") || hasText(a, e, ".set(") || hasText(a, e, ".has("))
+                    pending |= F_MAP;
+                if (hasText(a, e, ".filter(") || hasText(a, e, ".map(") || hasText(a, e, ".reduce(")) pending |= F_LINQ;
+                if (hasText(a, e, ".push(") || hasText(a, e, "[]")) pending |= F_LIST;
+                if (hasWord(a, e, "for") || hasWord(a, e, "if") || hasWord(a, e, "while")) pending |= F_BLOCK;
+                if (hasWord(a, e, "interface") || hasWord(a, e, "type")) pending |= F_TYPE;
+                if (hasWord(a, e, "function") || hasWord(a, e, "return")) pending |= F_FUN;
+                if (hasWord(a, e, "const") || hasWord(a, e, "let") || hasText(a, e, "===")) pending |= F_DECL;
+                if (hasText(a, e, ".length") || hasText(a, e, ".trim") || hasText(a, e, ".split") ||
+                    hasText(a, e, ".toLowerCase"))
+                    pending |= F_METHOD;
+                if (hasText(a, e, "++") || hasText(a, e, "--")) pending |= F_INC;
+                if (hasWord(a, e, "null") || hasWord(a, e, "undefined")) pending |= F_OPT;
+                if (hasWord(a, e, "class")) pending |= F_PROP;
+                continue;
+            }
             if (g_go) {
                 /* the Go as written */
                 const char *a = L->oa;
@@ -10841,10 +13085,14 @@ static const char *csHint(int line) {
         unsigned shown = 0;
         for (int pass = 0; pass < 2 && nf < 5; pass++)
             for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
-                unsigned bit = g_go ? kGForms[i].bit : g_rust ? kRForms[i].bit : g_java ? kJForms[i].bit : kForms[i].bit;
-                const char *text = g_go ? kGForms[i].text : g_rust ? kRForms[i].text : g_java ? kJForms[i].text : kForms[i].text;
+                unsigned bit = g_ts ? kTForms[i].bit : g_go ? kGForms[i].bit : g_rust ? kRForms[i].bit : g_java ? kJForms[i].bit : kForms[i].bit;
+                const char *text = g_ts ? kTForms[i].text
+                                   : g_go ? kGForms[i].text
+                                   : g_rust ? kRForms[i].text
+                                   : g_java ? kJForms[i].text
+                                            : kForms[i].text;
                 /* `try_parse_int` reads `-5`, which Rust's `u32` does not (a model tester's round 1380) */
-                if (g_rust && !g_go && bit == F_TRY && unsignedParse)
+                if (g_rust && !g_go && !g_ts && bit == F_TRY && unsignedParse)
                     text = "`let n: u32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = "
                            "try_parse_int(s); if !nOk || n < 0 { ...; continue; }`, since `try_parse_int` reads `-5` and a "
                            "`u32` does not, `i32` the same without `n < 0`, and `try_parse_real` reads an `f64`";

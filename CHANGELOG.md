@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-22
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1390, the TypeScript series' first task.
+
+- A TypeScript program gets a hint that tells it whole, as Go's and Python's do: each statement is rewritten into
+  Rust's words line for line, a statement over several lines whole on its first, and the Rust reader tells the
+  Aether of each. `interface T {` is `type T {` (a `number` field `Int` when the program tests it with
+  `Number.isInteger`); `function f(a: string): T | null {` is `fn f(a: Text) -> (T, Bool) {`; `parseFloat(s)` with
+  `isNaN` is `try_parse_real` with its `Bool`, and a `T | null` value's `=== null` the same; a `Map`'s keys keep the
+  order they came in; `has`, `set` and `get(k)!.push(x)` are told; `[...m.entries()].map(([k, v]) => ({ ... }))` is a
+  loop that pushes a row, its `type` told with it; `reduce` is a sum, `/` of two Ints `real(a) / real(b)`, a
+  comparator `sorted_by` from the last key, and a template literal with `toFixed` `println` with `format_float`. A
+  draft with an Aether line in it keeps the JavaScript expression hints.
+- The Rust hint no longer reads `if !c { ... }` on one line as a macro, accepts `m.insert(k, Vec::new());` for a map
+  of lists, and tells `m.get_mut(&k).unwrap().push(x);` as `m[k] = m[k] + [x];`.
+
 ## 2026-12-10-21
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

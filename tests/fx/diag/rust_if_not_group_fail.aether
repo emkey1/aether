@@ -1,0 +1,12 @@
+use std::collections::HashMap;
+
+fn main() {
+    let words = vec!["ant", "bee", "ape", "bat"];
+    let mut groups: HashMap<String, Vec<String>> = HashMap::new();
+    for w in &words {
+        let k = w.to_lowercase();
+        if !groups.contains_key(&k) { groups.insert(k.clone(), Vec::new()); }
+        groups.get_mut(&k).unwrap().push(w.to_string());
+    }
+    println!("{}", groups.len());
+}

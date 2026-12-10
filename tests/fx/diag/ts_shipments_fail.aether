@@ -1,0 +1,59 @@
+// shipments: city,kg,days
+interface Shipment {
+  city: string;
+  kg: number;
+  days: number;
+}
+
+const lines: string[] = [
+  "Oslo,12.5,3", "rome,20,2", "Paris,8.2,1", "oslo,20,4", "bad line",
+  "rome,x,2", ",5,2", "Paris,3.5,2.5", "lima,-2,1", "Lima,7.75,5",
+  "oslo,8,1", "ROME,0.5,6", "paris,4,2", "kiev,10,0", "oslo,1,1,1",
+  " Lima ,12.75,2"
+];
+
+function parse(line: string): Shipment | null {
+  const parts = line.split(",");
+  if (parts.length !== 3) return null;
+  const city = parts[0].trim().toLowerCase();
+  const kg = parseFloat(parts[1]);
+  const days = Number(parts[2]);
+  if (city === "" || isNaN(kg) || kg <= 0 || !Number.isInteger(days) || days < 1) return null;
+  return { city, kg, days };
+}
+
+function main(): void {
+  const byCity = new Map<string, Shipment[]>();
+  const all: Shipment[] = [];
+  let skipped = 0;
+
+  for (const line of lines) {
+    const s = parse(line);
+    if (s === null) { skipped++; continue; }
+    all.push(s);
+    if (!byCity.has(s.city)) byCity.set(s.city, []);
+    byCity.get(s.city)!.push(s);
+  }
+
+  const rows = [...byCity.entries()].map(([city, list]) => ({
+    city,
+    n: list.length,
+    kg: list.reduce((a, s) => a + s.kg, 0),
+    days: list.reduce((a, s) => a + s.days, 0) / list.length
+  }));
+  rows.sort((a, b) => b.kg - a.kg || a.city.localeCompare(b.city));
+
+  for (const r of rows) {
+    console.log(`${r.city}: ${r.n} shipments, ${r.kg.toFixed(1)} kg, avg ${r.days.toFixed(1)} days`);
+  }
+
+  let heaviest = all[0];
+  for (const s of all) { if (s.kg > heaviest.kg) heaviest = s; }
+  console.log(`heaviest: ${heaviest.kg.toFixed(1)} kg to ${heaviest.city}`);
+
+  const fast = all.filter((s) => s.days <= 2).length;
+  console.log(`fast: ${fast}`);
+  console.log(`skipped: ${skipped}`);
+}
+
+main();
