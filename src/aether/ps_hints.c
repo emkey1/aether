@@ -240,8 +240,8 @@ static int splitArgs(const char *a, const char *b, const char **pa, const char *
 
 /* ---- types, names and the plan ---- */
 
-enum { K_NONE, K_INT, K_REAL, K_TEXT, K_BOOL };
-enum { S_SCALAR, S_LIST, S_MAP, S_NULL, S_MEASURE };
+enum { PS_K_NONE, PS_K_INT, PS_K_REAL, PS_K_TEXT, PS_K_BOOL };
+enum { PS_S_SCALAR, PS_S_LIST, PS_S_MAP, PS_S_NULL, PS_S_MEASURE };
 
 typedef struct {
     int k, shape;
@@ -249,10 +249,10 @@ typedef struct {
 
 static const char *kName(int k) {
     switch (k) {
-    case K_INT: return "Int";
-    case K_REAL: return "Real";
-    case K_TEXT: return "Text";
-    case K_BOOL: return "Bool";
+    case PS_K_INT: return "Int";
+    case PS_K_REAL: return "Real";
+    case PS_K_TEXT: return "Text";
+    case PS_K_BOOL: return "Bool";
     }
     return NULL;
 }
@@ -260,21 +260,21 @@ static const char *kName(int k) {
 static bool typeText(PT t, char *out, size_t n) {
     const char *k = kName(t.k);
     if (!k) return false;
-    if (t.shape == S_LIST) snprintf(out, n, "%s[]", k);
-    else if (t.shape == S_MAP) snprintf(out, n, "Map[Text, %s]", k);
-    else if (t.shape == S_SCALAR) snprintf(out, n, "%s", k);
+    if (t.shape == PS_S_LIST) snprintf(out, n, "%s[]", k);
+    else if (t.shape == PS_S_MAP) snprintf(out, n, "Map[Text, %s]", k);
+    else if (t.shape == PS_S_SCALAR) snprintf(out, n, "%s", k);
     else return false;
     return true;
 }
 
 static const char *defaultOf(PT t) {
-    if (t.shape == S_LIST) return "[]";
-    if (t.shape == S_MAP) return "{}";
+    if (t.shape == PS_S_LIST) return "[]";
+    if (t.shape == PS_S_MAP) return "{}";
     switch (t.k) {
-    case K_INT: return "0";
-    case K_REAL: return "0.0";
-    case K_TEXT: return "\"\"";
-    case K_BOOL: return "false";
+    case PS_K_INT: return "0";
+    case PS_K_REAL: return "0.0";
+    case PS_K_TEXT: return "\"\"";
+    case PS_K_BOOL: return "false";
     }
     return NULL;
 }
@@ -282,22 +282,22 @@ static const char *defaultOf(PT t) {
 /* Aether's `Int`, `Text[]`, `Map[Text, Int]` */
 static bool aethType(const char *a, const char *b, PT *t) {
     trimSp(&a, &b);
-    t->shape = S_SCALAR;
+    t->shape = PS_S_SCALAR;
     if (b - a > 5 && !strncmp(a, "Map[", 4) && b[-1] == ']') {
         const char *c = memchr(a, ',', (size_t)(b - a));
         if (!c) return false;
-        t->shape = S_MAP;
+        t->shape = PS_S_MAP;
         a = c + 1;
         b--;
         trimSp(&a, &b);
     } else if (b - a > 2 && b[-2] == '[' && b[-1] == ']') {
-        t->shape = S_LIST;
+        t->shape = PS_S_LIST;
         b -= 2;
     }
-    if (spanIs(a, b, "Int")) t->k = K_INT;
-    else if (spanIs(a, b, "Real")) t->k = K_REAL;
-    else if (spanIs(a, b, "Text")) t->k = K_TEXT;
-    else if (spanIs(a, b, "Bool")) t->k = K_BOOL;
+    if (spanIs(a, b, "Int")) t->k = PS_K_INT;
+    else if (spanIs(a, b, "Real")) t->k = PS_K_REAL;
+    else if (spanIs(a, b, "Text")) t->k = PS_K_TEXT;
+    else if (spanIs(a, b, "Bool")) t->k = PS_K_BOOL;
     else return false;
     return true;
 }
@@ -305,22 +305,22 @@ static bool aethType(const char *a, const char *b, PT *t) {
 /* PowerShell's `int`, `string[]`, `double` (inside the brackets) */
 static bool psType(const char *a, const char *b, PT *t) {
     trimSp(&a, &b);
-    t->shape = S_SCALAR;
+    t->shape = PS_S_SCALAR;
     if (b - a > 2 && b[-2] == '[' && b[-1] == ']') {
-        t->shape = S_LIST;
+        t->shape = PS_S_LIST;
         b -= 2;
     }
     if (b - a > 7 && !strncasecmp(a, "System.", 7)) a += 7;
     if (spanIsCI(a, b, "int") || spanIsCI(a, b, "int32") || spanIsCI(a, b, "int64") || spanIsCI(a, b, "long"))
-        t->k = K_INT;
+        t->k = PS_K_INT;
     else if (spanIsCI(a, b, "double") || spanIsCI(a, b, "float") || spanIsCI(a, b, "decimal") ||
              spanIsCI(a, b, "single"))
-        t->k = K_REAL;
-    else if (spanIsCI(a, b, "string")) t->k = K_TEXT;
-    else if (spanIsCI(a, b, "bool") || spanIsCI(a, b, "boolean")) t->k = K_BOOL;
-    else if (spanIsCI(a, b, "hashtable") && t->shape == S_SCALAR) {
-        t->shape = S_MAP;
-        t->k = K_NONE;
+        t->k = PS_K_REAL;
+    else if (spanIsCI(a, b, "string")) t->k = PS_K_TEXT;
+    else if (spanIsCI(a, b, "bool") || spanIsCI(a, b, "boolean")) t->k = PS_K_BOOL;
+    else if (spanIsCI(a, b, "hashtable") && t->shape == PS_S_SCALAR) {
+        t->shape = PS_S_MAP;
+        t->k = PS_K_NONE;
     } else return false;
     return true;
 }
@@ -339,15 +339,15 @@ typedef struct {
     bool retSet;
 } PFn;
 
-enum { L_BLANK, L_COMMENT, L_CODE };
-enum { X_SAME, X_OK, X_DEL, X_FAIL };
+enum { PS_L_BLANK, PS_L_COMMENT, PS_L_CODE };
+enum { PS_X_SAME, PS_X_OK, PS_X_DEL, PS_X_FAIL };
 
 enum {
-    F_SIGIL = 1u << 0, F_OPS = 1u << 1, F_FOREACH = 1u << 2, F_IF = 1u << 3, F_INC = 1u << 4,
-    F_WRITE = 1u << 5, F_COUNT = 1u << 6, F_HAS = 1u << 7, F_METHOD = 1u << 8, F_SPLITOP = 1u << 9,
-    F_SORT = 1u << 10, F_PIPE = 1u << 11, F_LAST = 1u << 12, F_FMT = 1u << 13, F_TRY = 1u << 14,
-    F_FN = 1u << 15, F_HASH = 1u << 16, F_ARR = 1u << 17, F_CMT = 1u << 18, F_MATH = 1u << 19,
-    F_SEMI = 1u << 20
+    PS_F_SIGIL = 1u << 0, PS_F_OPS = 1u << 1, PS_F_FOREACH = 1u << 2, PS_F_IF = 1u << 3, PS_F_INC = 1u << 4,
+    PS_F_WRITE = 1u << 5, PS_F_COUNT = 1u << 6, PS_F_HAS = 1u << 7, PS_F_METHOD = 1u << 8, PS_F_SPLITOP = 1u << 9,
+    PS_F_SORT = 1u << 10, PS_F_PIPE = 1u << 11, PS_F_LAST = 1u << 12, PS_F_FMT = 1u << 13, PS_F_TRY = 1u << 14,
+    PS_F_FN = 1u << 15, PS_F_HASH = 1u << 16, PS_F_ARR = 1u << 17, PS_F_CMT = 1u << 18, PS_F_MATH = 1u << 19,
+    PS_F_SEMI = 1u << 20
 };
 
 typedef struct {
@@ -496,7 +496,7 @@ static void baseName(PCtx *cx, const char *txt, char *out, size_t n) {
 
 /* ---- expressions ---- */
 
-enum { P_OR = 1, P_AND = 2, P_NOT = 3, P_CMP = 4, P_ADD = 5, P_MUL = 6, P_UN = 7, P_PRIM = 8 };
+enum { PS_P_OR = 1, PS_P_AND = 2, PS_P_NOT = 3, PS_P_CMP = 4, PS_P_ADD = 5, PS_P_MUL = 6, PS_P_UN = 7, PS_P_PRIM = 8 };
 
 typedef struct {
     const char *c, *b;
@@ -522,10 +522,10 @@ static void emitWrap(PBuf *o, const char *s, int pr, int need) {
 }
 
 static bool toText(PBuf *o, const char *s, PT t) {
-    if (t.shape != S_SCALAR) return false;
-    if (t.k == K_TEXT) pput(o, s);
-    else if (t.k == K_INT) pputf(o, "int_to_text(%s)", s);
-    else if (t.k == K_REAL) pputf(o, "real_to_text(%s)", s);
+    if (t.shape != PS_S_SCALAR) return false;
+    if (t.k == PS_K_TEXT) pput(o, s);
+    else if (t.k == PS_K_INT) pputf(o, "int_to_text(%s)", s);
+    else if (t.k == PS_K_REAL) pputf(o, "real_to_text(%s)", s);
     else return false;
     return true;
 }
@@ -596,8 +596,8 @@ static int strPieces(PCtx *cx, const char *q, const char *e, Piece *ps, int max)
             pinit(&o, ps[0].s, sizeof(ps[0].s));
             litOut(&o, q + 1, e, false);
             ps[0].lit = true;
-            ps[0].t = (PT){ K_TEXT, S_SCALAR };
-            ps[0].pr = P_PRIM;
+            ps[0].t = (PT){ PS_K_TEXT, PS_S_SCALAR };
+            ps[0].pr = PS_P_PRIM;
             return o.ok ? 1 : -1;
         }
         return 0;
@@ -618,8 +618,8 @@ static int strPieces(PCtx *cx, const char *q, const char *e, Piece *ps, int max)
             litOut(&o, lit, c, true);
             if (!o.ok) return -1;
             ps[n].lit = true;
-            ps[n].t = (PT){ K_TEXT, S_SCALAR };
-            ps[n].pr = P_PRIM;
+            ps[n].t = (PT){ PS_K_TEXT, PS_S_SCALAR };
+            ps[n].pr = PS_P_PRIM;
             n++;
         }
         if (c >= e) break;
@@ -652,7 +652,7 @@ static int strPieces(PCtx *cx, const char *q, const char *e, Piece *ps, int max)
                 if (!v) return -1;
                 pput(&o, v->name);
                 ps[n].t = v->t;
-                ps[n].pr = P_PRIM;
+                ps[n].pr = PS_P_PRIM;
             } else if (!ePost(cx, &s2, &o, &ps[n].t, &ps[n].pr) || s2.c != nx) return -1;
         }
         if (!o.ok) return -1;
@@ -664,8 +664,8 @@ static int strPieces(PCtx *cx, const char *q, const char *e, Piece *ps, int max)
 
 /* the string's value: its texts joined with `+` */
 static bool piecesValue(Piece *ps, int n, PBuf *o, PT *t, int *pr) {
-    *t = (PT){ K_TEXT, S_SCALAR };
-    *pr = P_PRIM;
+    *t = (PT){ PS_K_TEXT, PS_S_SCALAR };
+    *pr = PS_P_PRIM;
     if (n == 0) {
         pput(o, "\"\"");
         return o->ok;
@@ -678,10 +678,10 @@ static bool piecesValue(Piece *ps, int n, PBuf *o, PT *t, int *pr) {
     for (int i = 0; i < n; i++) {
         if (i) pput(o, " + ");
         if (ps[i].lit) pput(o, ps[i].s);
-        else if (ps[i].t.shape == S_SCALAR && ps[i].t.k == K_TEXT) emitWrap(o, ps[i].s, ps[i].pr, P_MUL);
+        else if (ps[i].t.shape == PS_S_SCALAR && ps[i].t.k == PS_K_TEXT) emitWrap(o, ps[i].s, ps[i].pr, PS_P_MUL);
         else if (!toText(o, ps[i].s, ps[i].t)) return false;
     }
-    *pr = P_ADD;
+    *pr = PS_P_ADD;
     return o->ok;
 }
 
@@ -693,7 +693,7 @@ static bool piecesArgs(Piece *ps, int n, PBuf *o) {
     }
     for (int i = 0; i < n; i++) {
         if (i) pput(o, ", ");
-        if (!ps[i].lit && ps[i].t.shape != S_SCALAR) return false;
+        if (!ps[i].lit && ps[i].t.shape != PS_S_SCALAR) return false;
         pput(o, ps[i].s);
     }
     return o->ok;
@@ -731,7 +731,7 @@ static bool fmtString(const char *q, const char *e, char args[][EB], PT *at_, in
         if (ie == cl) {
             if (!toText(&po, args[i], at_[i])) return false;
         } else if (*ie == ':' && cl - ie == 3 && strchr("FfNn", ie[1]) && isdigit((unsigned char)ie[2])) {
-            if (at_[i].shape != S_SCALAR || (at_[i].k != K_INT && at_[i].k != K_REAL && at_[i].k != K_NONE))
+            if (at_[i].shape != PS_S_SCALAR || (at_[i].k != PS_K_INT && at_[i].k != PS_K_REAL && at_[i].k != PS_K_NONE))
                 return false;
             pputf(&po, "format_float(%s, %c)", args[i], ie[2]);
         } else if (*ie == ':' && cl - ie >= 3 && ie[1] == '0' && ie[2] == '.') {
@@ -743,8 +743,8 @@ static bool fmtString(const char *q, const char *e, char args[][EB], PT *at_, in
         c = cl;
         lit = cl + 1;
     }
-    *t = (PT){ K_TEXT, S_SCALAR };
-    *pr = np > 1 ? P_ADD : P_PRIM;
+    *t = (PT){ PS_K_TEXT, PS_S_SCALAR };
+    *pr = np > 1 ? PS_P_ADD : PS_P_PRIM;
     if (np == 0) pput(o, "\"\"");
     for (int i = 0; i < np; i++) {
         if (i) pput(o, " + ");
@@ -756,25 +756,25 @@ static bool fmtString(const char *q, const char *e, char args[][EB], PT *at_, in
 
 /* the kind a call of Aether's gives */
 static PT callKind(PCtx *cx, const char *na, const char *ne, const PT *at_, int n) {
-    PT t = { K_NONE, S_SCALAR };
-    if (spanIs(na, ne, "split")) t = (PT){ K_TEXT, S_LIST };
+    PT t = { PS_K_NONE, PS_S_SCALAR };
+    if (spanIs(na, ne, "split")) t = (PT){ PS_K_TEXT, PS_S_LIST };
     else if (spanIs(na, ne, "join") || spanIs(na, ne, "trim") || spanIs(na, ne, "upper") ||
              spanIs(na, ne, "lower") || spanIs(na, ne, "replace") || spanIs(na, ne, "int_to_text") ||
              spanIs(na, ne, "real_to_text") || spanIs(na, ne, "format_float"))
-        t.k = K_TEXT;
-    else if (spanIs(na, ne, "length") || spanIs(na, ne, "index_of")) t.k = K_INT;
+        t.k = PS_K_TEXT;
+    else if (spanIs(na, ne, "length") || spanIs(na, ne, "index_of")) t.k = PS_K_INT;
     else if (spanIs(na, ne, "contains") || spanIs(na, ne, "has") || spanIs(na, ne, "starts_with") ||
              spanIs(na, ne, "ends_with"))
-        t.k = K_BOOL;
-    else if (spanIs(na, ne, "keys")) t = (PT){ K_TEXT, S_LIST };
-    else if (spanIs(na, ne, "values") && n > 0) t = (PT){ at_[0].k, S_LIST };
+        t.k = PS_K_BOOL;
+    else if (spanIs(na, ne, "keys")) t = (PT){ PS_K_TEXT, PS_S_LIST };
+    else if (spanIs(na, ne, "values") && n > 0) t = (PT){ at_[0].k, PS_S_LIST };
     else if ((spanIs(na, ne, "sorted") || spanIs(na, ne, "reversed")) && n > 0) t = at_[0];
     else if (spanIs(na, ne, "round") || spanIs(na, ne, "floor") || spanIs(na, ne, "sqrt") || spanIs(na, ne, "pow"))
-        t.k = K_REAL;
+        t.k = PS_K_REAL;
     else if ((spanIs(na, ne, "abs") || spanIs(na, ne, "max") || spanIs(na, ne, "min")) && n > 0) {
         t.k = at_[0].k;
         for (int i = 1; i < n; i++)
-            if (at_[i].k == K_REAL) t.k = K_REAL;
+            if (at_[i].k == PS_K_REAL) t.k = PS_K_REAL;
     } else {
         PFn *f = findF(cx, na, ne);
         if (f && f->retSet) t = f->ret;
@@ -785,8 +785,8 @@ static PT callKind(PCtx *cx, const char *na, const char *ne, const PT *at_, int 
 /* `[math]::Round(x, 2)` and its kin (and `Round(...)` left by a model) */
 static bool mathCall(const char *na, const char *ne, char args[][EB], PT *at_, int *ap, int n, PBuf *o, PT *t,
                      int *pr) {
-    *pr = P_PRIM;
-    *t = (PT){ K_REAL, S_SCALAR };
+    *pr = PS_P_PRIM;
+    *t = (PT){ PS_K_REAL, PS_S_SCALAR };
     (void)ap;
     if (spanIsCI(na, ne, "Round")) {
         if (n == 1) pputf(o, "round(%s)", args[0]);
@@ -794,7 +794,7 @@ static bool mathCall(const char *na, const char *ne, char args[][EB], PT *at_, i
         else return false;
     } else if ((spanIsCI(na, ne, "Max") || spanIsCI(na, ne, "Min")) && n == 2) {
         pputf(o, "%s(%s, %s)", spanIsCI(na, ne, "Max") ? "max" : "min", args[0], args[1]);
-        t->k = at_[0].k == K_REAL || at_[1].k == K_REAL ? K_REAL : at_[0].k;
+        t->k = at_[0].k == PS_K_REAL || at_[1].k == PS_K_REAL ? PS_K_REAL : at_[0].k;
     } else if (spanIsCI(na, ne, "Abs") && n == 1) {
         pputf(o, "abs(%s)", args[0]);
         t->k = at_[0].k;
@@ -831,11 +831,11 @@ static bool isIdentText(const char *s) {
 
 /* `X.Name` without `(`: `.Count`, `.Length`, `.Keys`, `.Values` */
 static bool xlProp(PCtx *cx, const char *obj, PT ot, const char *ma, const char *me, PBuf *o, PT *t) {
-    if (ot.shape == S_MEASURE) {
-        PT et = { ot.k == K_NONE ? K_INT : ot.k, S_SCALAR };
+    if (ot.shape == PS_S_MEASURE) {
+        PT et = { ot.k == PS_K_NONE ? PS_K_INT : ot.k, PS_S_SCALAR };
         if (spanIsCI(ma, me, "Average")) {
             pputf(o, "sum(%s) / length(%s)", obj, obj);
-            *t = (PT){ K_REAL, S_SCALAR };
+            *t = (PT){ PS_K_REAL, PS_S_SCALAR };
         } else if (spanIsCI(ma, me, "Sum")) {
             pputf(o, "sum(%s)", obj);
             *t = et;
@@ -844,67 +844,67 @@ static bool xlProp(PCtx *cx, const char *obj, PT ot, const char *ma, const char 
             *t = et;
         } else if (spanIsCI(ma, me, "Count")) {
             pputf(o, "length(%s)", obj);
-            *t = (PT){ K_INT, S_SCALAR };
+            *t = (PT){ PS_K_INT, PS_S_SCALAR };
         } else return false;
-        cx->forms |= F_PIPE;
+        cx->forms |= PS_F_PIPE;
         return o->ok;
     }
     if (spanIsCI(ma, me, "Count") || spanIsCI(ma, me, "Length")) {
         pputf(o, "length(%s)", obj);
-        *t = (PT){ K_INT, S_SCALAR };
-    } else if (spanIsCI(ma, me, "Keys") && (ot.shape == S_MAP || cx->typesOnly)) {
+        *t = (PT){ PS_K_INT, PS_S_SCALAR };
+    } else if (spanIsCI(ma, me, "Keys") && (ot.shape == PS_S_MAP || cx->typesOnly)) {
         pputf(o, "keys(%s)", obj);
-        *t = (PT){ K_TEXT, S_LIST };
-    } else if (spanIsCI(ma, me, "Values") && (ot.shape == S_MAP || cx->typesOnly)) {
+        *t = (PT){ PS_K_TEXT, PS_S_LIST };
+    } else if (spanIsCI(ma, me, "Values") && (ot.shape == PS_S_MAP || cx->typesOnly)) {
         pputf(o, "values(%s)", obj);
-        *t = (PT){ ot.k, S_LIST };
+        *t = (PT){ ot.k, PS_S_LIST };
     } else return false;
-    cx->forms |= F_COUNT;
+    cx->forms |= PS_F_COUNT;
     return o->ok;
 }
 
 /* `X.Name(args)` */
 static bool xlMethod(PCtx *cx, const char *obj, PT ot, const char *ma, const char *me, char args[][EB], PT *at_,
                      int n, PBuf *o, PT *t) {
-    *t = (PT){ K_NONE, S_SCALAR };
+    *t = (PT){ PS_K_NONE, PS_S_SCALAR };
     if (spanIsCI(ma, me, "ContainsKey") && n == 1) {
         pputf(o, "has(%s, %s)", obj, args[0]);
-        t->k = K_BOOL;
-        cx->forms |= F_HAS;
+        t->k = PS_K_BOOL;
+        cx->forms |= PS_F_HAS;
         return o->ok;
     }
-    cx->forms |= F_METHOD;
+    cx->forms |= PS_F_METHOD;
     if (spanIsCI(ma, me, "Contains") && n == 1) {
         pputf(o, "contains(%s, %s)", obj, args[0]);
-        t->k = K_BOOL;
+        t->k = PS_K_BOOL;
     } else if (spanIsCI(ma, me, "Split") && n == 1) {
         pputf(o, "split(%s, %s)", obj, args[0]);
-        *t = (PT){ K_TEXT, S_LIST };
+        *t = (PT){ PS_K_TEXT, PS_S_LIST };
     } else if ((spanIsCI(ma, me, "Trim") || spanIsCI(ma, me, "ToUpper") || spanIsCI(ma, me, "ToLower") ||
                 spanIsCI(ma, me, "ToUpperInvariant") || spanIsCI(ma, me, "ToLowerInvariant")) &&
                n == 0) {
         const char *f = spanIsCI(ma, me, "Trim") ? "trim" : (ma[2] == 'U' || ma[2] == 'u') ? "upper" : "lower";
         pputf(o, "%s(%s)", f, obj);
-        t->k = K_TEXT;
+        t->k = PS_K_TEXT;
     } else if ((spanIsCI(ma, me, "StartsWith") || spanIsCI(ma, me, "EndsWith")) && n == 1) {
         pputf(o, "%s(%s, %s)", (*ma == 'S' || *ma == 's') ? "starts_with" : "ends_with", obj, args[0]);
-        t->k = K_BOOL;
+        t->k = PS_K_BOOL;
     } else if (spanIsCI(ma, me, "IndexOf") && n == 1) {
         pputf(o, "index_of(%s, %s)", obj, args[0]);
-        t->k = K_INT;
+        t->k = PS_K_INT;
     } else if (spanIsCI(ma, me, "Replace") && n == 2) {
         pputf(o, "replace(%s, %s, %s)", obj, args[0], args[1]);
-        t->k = K_TEXT;
+        t->k = PS_K_TEXT;
     } else if (spanIsCI(ma, me, "Substring") && n == 1 && isIdentText(obj)) {
         pputf(o, "%s[%s..length(%s)]", obj, args[0], obj);
-        t->k = K_TEXT;
+        t->k = PS_K_TEXT;
     } else if (spanIsCI(ma, me, "ToString") && n == 0) {
         if (!toText(o, obj, ot)) return false;
-        t->k = K_TEXT;
+        t->k = PS_K_TEXT;
     } else if (spanIsCI(ma, me, "ToString") && n == 1 && strlen(args[0]) == 4 && args[0][0] == '"' &&
                strchr("FfNn", args[0][1]) && isdigit((unsigned char)args[0][2])) {
         pputf(o, "format_float(%s, %c)", obj, args[0][2]);
-        t->k = K_TEXT;
+        t->k = PS_K_TEXT;
     } else return false;
     return o->ok;
 }
@@ -937,7 +937,7 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
             while (re < pb[1] && wordCh(*re)) re++;
             if (re != pb[1]) return false;
             PT tt;
-            if (!psType(ta, tb, &tt) || tt.shape != S_SCALAR || (tt.k != K_INT && tt.k != K_REAL)) return false;
+            if (!psType(ta, tb, &tt) || tt.shape != PS_S_SCALAR || (tt.k != PS_K_INT && tt.k != PS_K_REAL)) return false;
             char tx[EB];
             PBuf to;
             pinit(&to, tx, sizeof(tx));
@@ -946,11 +946,11 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
             if (!exprSpan(cx, pa[0], pb[0], &to, &xt, &xp)) return false;
             PVar *v = addV(cx, r, re);
             if (!v) return false;
-            const char *fn = tt.k == K_INT ? "try_parse_int" : "try_parse_real";
+            const char *fn = tt.k == PS_K_INT ? "try_parse_int" : "try_parse_real";
             if (cx->typesOnly) {
                 v->t = tt;
                 v->tryLine = cx->line;
-                v->tryReal = tt.k == K_REAL;
+                v->tryReal = tt.k == PS_K_REAL;
             } else if (v->tryDel || v->declDepth < 0) {
                 pputf(cx->pre, "let (%s, %sOk) = %s(%s); ", v->name, v->name, fn, tx);
                 declare(cx, v, cx->depth + cx->nest);
@@ -961,9 +961,9 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
             pputf(o, "%sOk", v->name);
             snprintf(cx->tryV, sizeof(cx->tryV), "%s", v->name);
             snprintf(cx->tryFn, sizeof(cx->tryFn), "%s", fn);
-            *t = (PT){ K_BOOL, S_SCALAR };
-            *pr = P_PRIM;
-            cx->forms |= F_TRY;
+            *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            *pr = PS_P_PRIM;
+            cx->forms |= PS_F_TRY;
             s->c = after;
             return o->ok;
         }
@@ -971,31 +971,31 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
         if (n < 0) return false;
     }
     s->c = after;
-    *pr = P_PRIM;
+    *pr = PS_P_PRIM;
     if (spanIsCI(ta, tb, "math")) {
         if (n < 0 || !mathCall(ma, me, args, at_, ap, n, o, t, pr)) return false;
-        cx->forms |= F_MATH;
+        cx->forms |= PS_F_MATH;
         return true;
     }
     if (spanIsCI(ta, tb, "string")) {
         if (spanIsCI(ma, me, "Join") && n == 2) {
             pputf(o, "join(%s, %s)", args[1], args[0]);
-            *t = (PT){ K_TEXT, S_SCALAR };
+            *t = (PT){ PS_K_TEXT, PS_S_SCALAR };
         } else if (spanIsCI(ma, me, "IsNullOrEmpty") && n == 1) {
             pputf(o, "%s == \"\"", args[0]);
-            *t = (PT){ K_BOOL, S_SCALAR };
-            *pr = P_CMP;
+            *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            *pr = PS_P_CMP;
         } else if (spanIsCI(ma, me, "IsNullOrWhiteSpace") && n == 1) {
             pputf(o, "trim(%s) == \"\"", args[0]);
-            *t = (PT){ K_BOOL, S_SCALAR };
-            *pr = P_CMP;
+            *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            *pr = PS_P_CMP;
         } else if (spanIsCI(ma, me, "Empty") && n < 0) {
             pput(o, "\"\"");
-            *t = (PT){ K_TEXT, S_SCALAR };
+            *t = (PT){ PS_K_TEXT, PS_S_SCALAR };
         } else return false;
         return o->ok;
     }
-    if (spanIsCI(ta, tb, "IO.Path") && n == 1 && at_[0].shape == S_SCALAR) {
+    if (spanIsCI(ta, tb, "IO.Path") && n == 1 && at_[0].shape == PS_S_SCALAR) {
         bool ext = spanIsCI(ma, me, "GetExtension");
         if (!ext && !spanIsCI(ma, me, "GetFileName")) return false;
         if (ext) {
@@ -1010,8 +1010,8 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
         if (!newTmp(cx, base, ext ? "DotParts" : "Parts", tn, sizeof(tn))) return false;
         pputf(cx->pre, "let %s: Text[] = split(%s, \"%s\"); ", tn, args[0], ext ? "." : "/");
         pputf(o, "%s[length(%s) - 1]", tn, tn);
-        *t = (PT){ K_TEXT, S_SCALAR };
-        cx->forms |= F_LAST;
+        *t = (PT){ PS_K_TEXT, PS_S_SCALAR };
+        cx->forms |= PS_F_LAST;
         return o->ok;
     }
     return false;
@@ -1019,8 +1019,8 @@ static bool xlStatic(PCtx *cx, Sc *s, const char *ta, const char *tb, PBuf *o, P
 
 static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
     ws(s);
-    *pr = P_PRIM;
-    *t = (PT){ K_NONE, S_SCALAR };
+    *pr = PS_P_PRIM;
+    *t = (PT){ PS_K_NONE, PS_S_SCALAR };
     if (s->c >= s->b) return false;
     const char *c = s->c;
     char ch = *c;
@@ -1032,9 +1032,9 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             PBuf in;
             pinit(&in, ib, sizeof(ib));
             if (!exprSpan(cx, c + 2, cl, &in, t, pr)) return false;
-            if (*pr < P_PRIM) {
+            if (*pr < PS_P_PRIM) {
                 pputf(o, "(%s)", ib);
-                *pr = P_PRIM;
+                *pr = PS_P_PRIM;
             } else pput(o, ib);
             s->c = cl + 1;
             return o->ok;
@@ -1050,7 +1050,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             s->c = ne;
         }
         if (ne == na) return false;
-        cx->forms |= F_SIGIL;
+        cx->forms |= PS_F_SIGIL;
         if (spanIs(na, ne, "_")) {
             if (!cx->under) return false;
             pput(o, cx->under);
@@ -1059,12 +1059,12 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         }
         if (spanIsCI(na, ne, "true") || spanIsCI(na, ne, "false")) {
             pput(o, (*na == 't' || *na == 'T') ? "true" : "false");
-            t->k = K_BOOL;
+            t->k = PS_K_BOOL;
             return o->ok;
         }
         if (spanIsCI(na, ne, "null")) {
             pput(o, "null");
-            t->shape = S_NULL;
+            t->shape = PS_S_NULL;
             return o->ok;
         }
         if (spanIsCI(na, ne, "args") || spanIsCI(na, ne, "input") || spanIsCI(na, ne, "env")) return false;
@@ -1079,8 +1079,8 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         if (!cl) return false;
         s->c = cl + 1;
         if (c[1] == '{') {
-            *t = (PT){ K_NONE, S_MAP };
-            cx->forms |= F_HASH;
+            *t = (PT){ PS_K_NONE, PS_S_MAP };
+            cx->forms |= PS_F_HASH;
             if (skipSp(c + 2, cl) == cl) {
                 pput(o, "{}");
                 return o->ok;
@@ -1119,8 +1119,8 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                 pinit(&vo, vb, sizeof(vb));
                 PT vt;
                 int vp;
-                if (!exprSpan(cx, eq + 1, eb, &vo, &vt, &vp) || vt.shape != S_SCALAR) return false;
-                if (t->k == K_NONE || (t->k == K_INT && vt.k == K_REAL)) t->k = vt.k;
+                if (!exprSpan(cx, eq + 1, eb, &vo, &vt, &vp) || vt.shape != PS_S_SCALAR) return false;
+                if (t->k == PS_K_NONE || (t->k == PS_K_INT && vt.k == PS_K_REAL)) t->k = vt.k;
                 pputf(o, "%s\"%.*s\": %s", ne_++ ? ", " : "", (int)(kb - ka), ka, vb);
             }
             pput(o, "}");
@@ -1135,7 +1135,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         if (!cl || skipSp(c + 1, cl) != cl) return false;
         s->c = cl + 1;
         pput(o, "{}");
-        *t = (PT){ K_NONE, S_MAP };
+        *t = (PT){ PS_K_NONE, PS_S_MAP };
         return o->ok;
     }
     if (ch == '[') {
@@ -1160,7 +1160,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         pinit(&in, ib, sizeof(ib));
         int ip;
         if (!exprSpan(cx, c + 1, cl, &in, t, &ip)) return false;
-        if (ip < P_PRIM) pputf(o, "(%s)", ib);
+        if (ip < PS_P_PRIM) pputf(o, "(%s)", ib);
         else pput(o, ib);
         s->c = cl + 1;
         return o->ok;
@@ -1172,7 +1172,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             real |= *e++ == '.';
         if (e < s->b && (isalpha((unsigned char)*e) || *e == '_')) return false;
         pputn(o, c, (size_t)(e - c));
-        t->k = real ? K_REAL : K_INT;
+        t->k = real ? PS_K_REAL : PS_K_INT;
         s->c = e;
         return o->ok;
     }
@@ -1237,7 +1237,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             s->c = cl + 1;
             /* `Round(x, 2)`: PowerShell's math with Aether's look */
             if (isMathName(c, ne) && (isupper((unsigned char)*c) || (spanIs(c, ne, "round") && n == 2))) {
-                cx->forms |= F_MATH;
+                cx->forms |= PS_F_MATH;
                 return mathCall(c, ne, args, at_, ap, n, o, t, pr);
             }
             if (f) pputf(o, "%s(", f->ae);
@@ -1252,7 +1252,7 @@ static bool ePrim(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         }
         if (spanIs(c, ne, "true") || spanIs(c, ne, "false")) {
             pputn(o, c, (size_t)(ne - c));
-            t->k = K_BOOL;
+            t->k = PS_K_BOOL;
             s->c = ne;
             return o->ok;
         }
@@ -1272,20 +1272,20 @@ list : {
     int n = splitArgs(c + 1, cl, pa, pb, 64);
     if (n < 0) return false;
     pput(o, "[");
-    PT et = { K_NONE, S_SCALAR };
+    PT et = { PS_K_NONE, PS_S_SCALAR };
     for (int i = 0; i < n; i++) {
         char ib[EB];
         PBuf in;
         pinit(&in, ib, sizeof(ib));
         PT it;
         int ip;
-        if (!exprSpan(cx, pa[i], pb[i], &in, &it, &ip) || it.shape != S_SCALAR) return false;
-        if (et.k == K_NONE || (et.k == K_INT && it.k == K_REAL)) et.k = it.k;
+        if (!exprSpan(cx, pa[i], pb[i], &in, &it, &ip) || it.shape != PS_S_SCALAR) return false;
+        if (et.k == PS_K_NONE || (et.k == PS_K_INT && it.k == PS_K_REAL)) et.k = it.k;
         pputf(o, "%s%s", i ? ", " : "", ib);
     }
     pput(o, "]");
-    *t = (PT){ et.k, S_LIST };
-    if (*s->c == '@') cx->forms |= F_ARR;
+    *t = (PT){ et.k, PS_S_LIST };
+    if (*s->c == '@') cx->forms |= PS_F_ARR;
     s->c = cl + 1;
     return o->ok;
 }
@@ -1306,7 +1306,7 @@ static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             while (me < s->b && wordCh(*me)) me++;
             const char *obj = cb;
             char wb[EB];
-            if (*pr < P_PRIM) {
+            if (*pr < PS_P_PRIM) {
                 snprintf(wb, sizeof(wb), "(%s)", cb);
                 obj = wb;
             }
@@ -1323,7 +1323,7 @@ static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                 if (!xlProp(cx, obj, *t, ma, me, &nx, t)) return false;
                 s->c = me;
             }
-            *pr = P_PRIM;
+            *pr = PS_P_PRIM;
         } else if (*s->c == '[') {
             const char *cl = codeClose(s->c, s->b);
             if (!cl) return false;
@@ -1333,7 +1333,7 @@ static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             while (d < ie && isdigit((unsigned char)*d)) d++;
             if (ie - ia >= 2 && *ia == '-' && d == ie) {
                 /* `[-1]`: from the end */
-                if (t->shape != S_LIST && !cx->typesOnly) return false;
+                if (t->shape != PS_S_LIST && !cx->typesOnly) return false;
                 char tn[64];
                 if (isIdentText(cb)) snprintf(tn, sizeof(tn), "%s", cb);
                 else {
@@ -1341,27 +1341,27 @@ static bool ePost(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                     baseName(cx, cb, base, sizeof(base));
                     if (!newTmp(cx, base, "Parts", tn, sizeof(tn))) return false;
                     PT lt = *t;
-                    if (lt.shape != S_LIST) lt = (PT){ K_TEXT, S_LIST };
+                    if (lt.shape != PS_S_LIST) lt = (PT){ PS_K_TEXT, PS_S_LIST };
                     if (!typeText(lt, tt, sizeof(tt))) return false;
                     pputf(cx->pre, "let %s: %s = %s; ", tn, tt, cb);
                 }
                 pputf(&nx, "%s[length(%s) - %.*s]", tn, tn, (int)(ie - ia - 1), ia + 1);
-                cx->forms |= F_LAST;
+                cx->forms |= PS_F_LAST;
             } else {
                 /* an index into a value whose type the plan does not know,
                  * `$e[1]` of a pair (a model tester's round 1317), is not told */
-                if (!cx->typesOnly && t->shape == S_SCALAR && t->k != K_TEXT) return false;
+                if (!cx->typesOnly && t->shape == PS_S_SCALAR && t->k != PS_K_TEXT) return false;
                 char xb[EB];
                 PBuf xo;
                 pinit(&xo, xb, sizeof(xb));
                 PT xt;
                 int xp;
                 if (!exprSpan(cx, ia, ie, &xo, &xt, &xp)) return false;
-                emitWrap(&nx, cb, *pr, P_PRIM);
+                emitWrap(&nx, cb, *pr, PS_P_PRIM);
                 pputf(&nx, "[%s]", xb);
             }
-            if (t->shape == S_LIST || t->shape == S_MAP) t->shape = S_SCALAR;
-            *pr = P_PRIM;
+            if (t->shape == PS_S_LIST || t->shape == PS_S_MAP) t->shape = PS_S_SCALAR;
+            *pr = PS_P_PRIM;
             s->c = cl + 1;
         } else break;
         pinit(&cur, cb, sizeof(cb));
@@ -1381,21 +1381,21 @@ static bool eUn(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
     if (atOp(s, "-not") || (*s->c == '!' && !(s->c + 1 < s->b && s->c[1] == '='))) {
         if (*s->c == '-') {
             s->c += 4;
-            cx->forms |= F_OPS;
+            cx->forms |= PS_F_OPS;
         } else s->c++;
         if (!eUn(cx, s, &in, t, &ip)) return false;
         pput(o, "!");
-        emitWrap(o, ib, ip, P_UN);
-        *t = (PT){ K_BOOL, S_SCALAR };
-        *pr = P_NOT;
+        emitWrap(o, ib, ip, PS_P_UN);
+        *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+        *pr = PS_P_NOT;
         return o->ok;
     }
     if (*s->c == '-' && s->c + 1 < s->b && (isdigit((unsigned char)s->c[1]) || s->c[1] == '$' || s->c[1] == '(')) {
         s->c++;
         if (!eUn(cx, s, &in, t, &ip)) return false;
         pput(o, "-");
-        emitWrap(o, ib, ip, P_UN);
-        *pr = P_UN;
+        emitWrap(o, ib, ip, PS_P_UN);
+        *pr = PS_P_UN;
         return o->ok;
     }
     if (*s->c == '[') {
@@ -1409,24 +1409,24 @@ static bool eUn(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                 PT it;
                 if (!eUn(cx, s, &in, &it, &ip)) return false;
                 *pr = ip;
-                if (it.k == K_NONE || (ct.k == it.k && ct.shape == it.shape)) {
+                if (it.k == PS_K_NONE || (ct.k == it.k && ct.shape == it.shape)) {
                     pput(o, ib);
-                    *t = it.k == K_NONE ? ct : it;
-                } else if (ct.shape == S_SCALAR && it.shape == S_SCALAR && ct.k == K_REAL && it.k == K_INT) {
-                    emitWrap(o, ib, ip, P_MUL);
+                    *t = it.k == PS_K_NONE ? ct : it;
+                } else if (ct.shape == PS_S_SCALAR && it.shape == PS_S_SCALAR && ct.k == PS_K_REAL && it.k == PS_K_INT) {
+                    emitWrap(o, ib, ip, PS_P_MUL);
                     pput(o, " * 1.0");
                     *t = ct;
-                    *pr = P_MUL;
-                } else if (ct.shape == S_SCALAR && ct.k == K_TEXT) {
+                    *pr = PS_P_MUL;
+                } else if (ct.shape == PS_S_SCALAR && ct.k == PS_K_TEXT) {
                     if (!toText(o, ib, it)) return false;
                     *t = ct;
-                    *pr = P_PRIM;
-                } else if (ct.shape == S_SCALAR && it.shape == S_SCALAR && it.k == K_TEXT &&
-                           (ct.k == K_INT || ct.k == K_REAL)) {
+                    *pr = PS_P_PRIM;
+                } else if (ct.shape == PS_S_SCALAR && it.shape == PS_S_SCALAR && it.k == PS_K_TEXT &&
+                           (ct.k == PS_K_INT || ct.k == PS_K_REAL)) {
                     /* `[int]$fields[2]`, a Text read as a number */
-                    pputf(o, "%s(%s)", ct.k == K_INT ? "parse_int" : "parse_float", ib);
+                    pputf(o, "%s(%s)", ct.k == PS_K_INT ? "parse_int" : "parse_float", ib);
                     *t = ct;
-                    *pr = P_PRIM;
+                    *pr = PS_P_PRIM;
                 } else return false;
                 return o->ok;
             }
@@ -1462,7 +1462,7 @@ static bool eFmt(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                     break;
                 }
                 s->c = s2.c;
-                cx->forms |= F_FMT;
+                cx->forms |= PS_F_FMT;
                 return fmtString(q, e, args, at_, na, o, t, pr);
             }
         }
@@ -1490,17 +1490,17 @@ static bool eMul(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         PT rt;
         int rp;
         if (!eFmt(cx, s, &r, &rt, &rp)) return false;
-        if (lt.shape != S_SCALAR || rt.shape != S_SCALAR || lt.k == K_TEXT || rt.k == K_TEXT || lt.k == K_BOOL ||
-            rt.k == K_BOOL)
+        if (lt.shape != PS_S_SCALAR || rt.shape != PS_S_SCALAR || lt.k == PS_K_TEXT || rt.k == PS_K_TEXT || lt.k == PS_K_BOOL ||
+            rt.k == PS_K_BOOL)
             return false;
         char nb[EB];
         PBuf nx;
         pinit(&nx, nb, sizeof(nb));
-        emitWrap(&nx, lb, lp, P_MUL);
+        emitWrap(&nx, lb, lp, PS_P_MUL);
         pputf(&nx, " %c ", op);
-        emitWrap(&nx, rb, rp, P_UN);
-        lt.k = op == '/' ? K_REAL : op == '%' ? K_INT : (lt.k == K_REAL || rt.k == K_REAL) ? K_REAL : lt.k;
-        lp = P_MUL;
+        emitWrap(&nx, rb, rp, PS_P_UN);
+        lt.k = op == '/' ? PS_K_REAL : op == '%' ? PS_K_INT : (lt.k == PS_K_REAL || rt.k == PS_K_REAL) ? PS_K_REAL : lt.k;
+        lp = PS_P_MUL;
         pinit(&l, lb, sizeof(lb));
         pput(&l, nb);
     }
@@ -1534,25 +1534,25 @@ static bool eAdd(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         char nb[EB];
         PBuf nx;
         pinit(&nx, nb, sizeof(nb));
-        if (op == '+' && lt.shape == S_LIST) {
-            if (rt.shape == S_LIST) pputf(&nx, "%s + %s", lb, rb);
-            else if (rt.shape == S_SCALAR) pputf(&nx, "%s + [%s]", lb, rb);
+        if (op == '+' && lt.shape == PS_S_LIST) {
+            if (rt.shape == PS_S_LIST) pputf(&nx, "%s + %s", lb, rb);
+            else if (rt.shape == PS_S_SCALAR) pputf(&nx, "%s + [%s]", lb, rb);
             else return false;
-        } else if (op == '+' && lt.shape == S_SCALAR && lt.k == K_TEXT) {
-            emitWrap(&nx, lb, lp, P_ADD);
+        } else if (op == '+' && lt.shape == PS_S_SCALAR && lt.k == PS_K_TEXT) {
+            emitWrap(&nx, lb, lp, PS_P_ADD);
             pput(&nx, " + ");
-            if (rt.shape != S_SCALAR) return false;
-            if (rt.k == K_TEXT) emitWrap(&nx, rb, rp, P_MUL);
+            if (rt.shape != PS_S_SCALAR) return false;
+            if (rt.k == PS_K_TEXT) emitWrap(&nx, rb, rp, PS_P_MUL);
             else if (!toText(&nx, rb, rt)) return false;
         } else {
-            if (lt.shape != S_SCALAR || rt.shape != S_SCALAR) return false;
-            if (lt.k == K_TEXT || rt.k == K_TEXT || lt.k == K_BOOL || rt.k == K_BOOL) return false;
-            emitWrap(&nx, lb, lp, P_ADD);
+            if (lt.shape != PS_S_SCALAR || rt.shape != PS_S_SCALAR) return false;
+            if (lt.k == PS_K_TEXT || rt.k == PS_K_TEXT || lt.k == PS_K_BOOL || rt.k == PS_K_BOOL) return false;
+            emitWrap(&nx, lb, lp, PS_P_ADD);
             pputf(&nx, " %c ", op);
-            emitWrap(&nx, rb, rp, P_MUL);
-            lt.k = (lt.k == K_REAL || rt.k == K_REAL) ? K_REAL : lt.k == K_NONE ? rt.k : lt.k;
+            emitWrap(&nx, rb, rp, PS_P_MUL);
+            lt.k = (lt.k == PS_K_REAL || rt.k == PS_K_REAL) ? PS_K_REAL : lt.k == PS_K_NONE ? rt.k : lt.k;
         }
-        lp = P_ADD;
+        lp = PS_P_ADD;
         pinit(&l, lb, sizeof(lb));
         pput(&l, nb);
     }
@@ -1599,7 +1599,7 @@ static bool eCmp(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             else if (atOp(s, "-notmatch")) which = 9, n = 9;
         }
         if (!which) break;
-        if (*s->c == '-') cx->forms |= which == 1 || which >= 8 ? F_OPS : F_SPLITOP;
+        if (*s->c == '-') cx->forms |= which == 1 || which >= 8 ? PS_F_OPS : PS_F_SPLITOP;
         s->c += n;
         if (which >= 8) {
             /* `$t -notmatch '^\d+$'`, a whole number's digits: `is_digit(t)`
@@ -1611,7 +1611,7 @@ static bool eCmp(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                 kn = strlen(kDigits[k]);
                 if ((size_t)(s->b - s->c) >= kn && strncmp(s->c, kDigits[k], kn) == 0) break;
             }
-            if (k == sizeof(kDigits) / sizeof(kDigits[0]) || lt.shape != S_SCALAR || lt.k != K_TEXT) return false;
+            if (k == sizeof(kDigits) / sizeof(kDigits[0]) || lt.shape != PS_S_SCALAR || lt.k != PS_K_TEXT) return false;
             s->c += kn;
             char nb2[EB];
             PBuf nx2;
@@ -1619,8 +1619,8 @@ static bool eCmp(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             pputf(&nx2, "%sis_digit(%s)", which == 9 ? "!" : "", lb);
             pinit(&l, lb, sizeof(lb));
             pput(&l, nb2);
-            lt = (PT){ K_BOOL, S_SCALAR };
-            lp = which == 9 ? P_NOT : P_PRIM;
+            lt = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            lp = which == 9 ? PS_P_NOT : PS_P_PRIM;
             continue;
         }
         char rb[EB];
@@ -1633,32 +1633,32 @@ static bool eCmp(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         PBuf nx;
         pinit(&nx, nb, sizeof(nb));
         if (which == 1) {
-            if (rt.shape == S_NULL || lt.shape == S_NULL) {
+            if (rt.shape == PS_S_NULL || lt.shape == PS_S_NULL) {
                 /* `$x -eq $null`: a Text's empty value */
-                PT ot = rt.shape == S_NULL ? lt : rt;
-                if (ot.shape != S_SCALAR || ot.k != K_TEXT) return false;
-                if (rt.shape == S_NULL) snprintf(rb, sizeof(rb), "\"\"");
+                PT ot = rt.shape == PS_S_NULL ? lt : rt;
+                if (ot.shape != PS_S_SCALAR || ot.k != PS_K_TEXT) return false;
+                if (rt.shape == PS_S_NULL) snprintf(rb, sizeof(rb), "\"\"");
                 else snprintf(lb, sizeof(lb), "\"\"");
             }
-            emitWrap(&nx, lb, lp, P_ADD);
+            emitWrap(&nx, lb, lp, PS_P_ADD);
             pputf(&nx, " %s ", ae);
-            emitWrap(&nx, rb, rp, P_ADD);
-            lt = (PT){ K_BOOL, S_SCALAR };
-            lp = P_CMP;
+            emitWrap(&nx, rb, rp, PS_P_ADD);
+            lt = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            lp = PS_P_CMP;
         } else if (which == 2) {
             pputf(&nx, "split(%s, %s)", lb, rb);
-            lt = (PT){ K_TEXT, S_LIST };
-            lp = P_PRIM;
+            lt = (PT){ PS_K_TEXT, PS_S_LIST };
+            lp = PS_P_PRIM;
         } else if (which == 3) {
             pputf(&nx, "join(%s, %s)", lb, rb);
-            lt = (PT){ K_TEXT, S_SCALAR };
-            lp = P_PRIM;
+            lt = (PT){ PS_K_TEXT, PS_S_SCALAR };
+            lp = PS_P_PRIM;
         } else {
             bool neg = which == 5 || which == 7;
             bool swap = which >= 6;
             pputf(&nx, "%scontains(%s, %s)", neg ? "!" : "", swap ? rb : lb, swap ? lb : rb);
-            lt = (PT){ K_BOOL, S_SCALAR };
-            lp = neg ? P_NOT : P_PRIM;
+            lt = (PT){ PS_K_BOOL, PS_S_SCALAR };
+            lp = neg ? PS_P_NOT : PS_P_PRIM;
         }
         pinit(&l, lb, sizeof(lb));
         pput(&l, nb);
@@ -1675,7 +1675,7 @@ static bool eAnd(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         ws(s);
         int n = atOp(s, "-and") ? 4 : at(s, "&&") ? 2 : 0;
         if (!n) return o->ok;
-        if (n == 4) cx->forms |= F_OPS;
+        if (n == 4) cx->forms |= PS_F_OPS;
         s->c += n;
         char rb[EB];
         PBuf r;
@@ -1683,14 +1683,14 @@ static bool eAnd(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         PT rt;
         int rp;
         if (!eCmp(cx, s, &r, &rt, &rp)) return false;
-        if (*pr < P_AND) {
+        if (*pr < PS_P_AND) {
             /* `a || b && c` cannot come from the left: the caller's parse */
             return false;
         }
         pput(o, " && ");
-        emitWrap(o, rb, rp, P_NOT);
-        *t = (PT){ K_BOOL, S_SCALAR };
-        *pr = P_AND;
+        emitWrap(o, rb, rp, PS_P_NOT);
+        *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+        *pr = PS_P_AND;
     }
 }
 
@@ -1700,7 +1700,7 @@ static bool eOr(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         ws(s);
         int n = atOp(s, "-or") ? 3 : at(s, "||") ? 2 : 0;
         if (!n) return o->ok;
-        if (n == 3) cx->forms |= F_OPS;
+        if (n == 3) cx->forms |= PS_F_OPS;
         s->c += n;
         char rb[EB];
         PBuf r;
@@ -1709,9 +1709,9 @@ static bool eOr(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
         int rp;
         if (!eAnd(cx, s, &r, &rt, &rp)) return false;
         pput(o, " || ");
-        emitWrap(o, rb, rp, P_AND);
-        *t = (PT){ K_BOOL, S_SCALAR };
-        *pr = P_OR;
+        emitWrap(o, rb, rp, PS_P_AND);
+        *t = (PT){ PS_K_BOOL, PS_S_SCALAR };
+        *pr = PS_P_OR;
     }
 }
 
@@ -1741,10 +1741,10 @@ static bool ePipe(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                     ws(s);
                 } else return false;
             }
-            if (t->shape != S_LIST && !cx->typesOnly) return false;
+            if (t->shape != PS_S_LIST && !cx->typesOnly) return false;
             pput(&nx, cb);
-            *t = (PT){ t->k, S_MEASURE };
-            cx->forms |= F_PIPE;
+            *t = (PT){ t->k, PS_S_MEASURE };
+            cx->forms |= PS_F_PIPE;
             pinit(&cur, cb, sizeof(cb));
             pput(&cur, nb);
             continue;
@@ -1755,13 +1755,13 @@ static bool ePipe(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
                 desc = true;
                 s->c += 11;
             }
-            if (t->shape != S_LIST && !cx->typesOnly) return false;
+            if (t->shape != PS_S_LIST && !cx->typesOnly) return false;
             pputf(&nx, desc ? "reversed(sorted(%s))" : "sorted(%s)", cb);
-            cx->forms |= F_SORT;
+            cx->forms |= PS_F_SORT;
         } else if (spanIsCI(na, ne, "ForEach-Object") || spanIsCI(na, ne, "foreach") || spanIs(na, ne, "%") ||
                    spanIsCI(na, ne, "Where-Object") || spanIsCI(na, ne, "where") || spanIs(na, ne, "?")) {
             bool where = spanIsCI(na, ne, "Where-Object") || spanIsCI(na, ne, "where") || spanIs(na, ne, "?");
-            if (s->c >= s->b || *s->c != '{' || (t->shape != S_LIST && !cx->typesOnly)) return false;
+            if (s->c >= s->b || *s->c != '{' || (t->shape != PS_S_LIST && !cx->typesOnly)) return false;
             const char *cl = codeClose(s->c, s->b);
             if (!cl) return false;
             char base[48], item[64], tn[64], eb[EB], tt[48];
@@ -1771,7 +1771,7 @@ static bool ePipe(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             const char *su = cx->under;
             PT sut = cx->underT;
             cx->under = item;
-            cx->underT = (PT){ t->k, S_SCALAR };
+            cx->underT = (PT){ t->k, PS_S_SCALAR };
             PBuf ex;
             pinit(&ex, eb, sizeof(eb));
             PT et;
@@ -1780,8 +1780,8 @@ static bool ePipe(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             cx->under = su;
             cx->underT = sut;
             if (!ok) return false;
-            PT lt = where ? (PT){ t->k, S_LIST } : (PT){ et.k, S_LIST };
-            if ((!where && et.shape != S_SCALAR) || !typeText(lt, tt, sizeof(tt))) return false;
+            PT lt = where ? (PT){ t->k, PS_S_LIST } : (PT){ et.k, PS_S_LIST };
+            if ((!where && et.shape != PS_S_SCALAR) || !typeText(lt, tt, sizeof(tt))) return false;
             if (where)
                 pputf(cx->pre, "let %s: %s = []; loop %s in %s { if %s { %s = %s + [%s]; } } ", tn, tt, item, cb, eb,
                       tn, tn, item);
@@ -1789,9 +1789,9 @@ static bool ePipe(PCtx *cx, Sc *s, PBuf *o, PT *t, int *pr) {
             pput(&nx, tn);
             *t = lt;
             s->c = cl + 1;
-            cx->forms |= F_PIPE;
+            cx->forms |= PS_F_PIPE;
         } else return false;
-        *pr = P_PRIM;
+        *pr = PS_P_PRIM;
         pinit(&cur, cb, sizeof(cb));
         pput(&cur, nb);
     }
@@ -1819,7 +1819,7 @@ static bool xlIf(PCtx *cx, const char *a, const char *b, PBuf *o, bool elseIf) {
             ca = c + 1;
             ce = cl;
             bo = nx;
-            cx->forms |= F_IF;
+            cx->forms |= PS_F_IF;
         } else {
             bo = topBrace(c, b);
             if (!bo) return false;
@@ -1921,7 +1921,7 @@ static bool xlAssign(PCtx *cx, const char *a, const char *eq, char op, const cha
     PVar *v = addV(cx, na, ne);
     if (!v) return false;
     if (*na != *(la + (*skipSp(la, le) == '$' ? 1 : 0)) && *skipSp(la, le) == '$') return false;
-    if (*skipSp(la, le) == '$') cx->forms |= F_SIGIL;
+    if (*skipSp(la, le) == '$') cx->forms |= PS_F_SIGIL;
     const char *ra = eq + (op == '=' ? 1 : 2), *rb = b;
     char eb[EB];
     PBuf e;
@@ -1932,21 +1932,21 @@ static bool xlAssign(PCtx *cx, const char *a, const char *eq, char op, const cha
     if (cx->typesOnly) {
         if (cast) v->t = ct;
         if (ia) {
-            if (v->t.shape == S_MAP && v->t.k == K_NONE && et.shape == S_SCALAR) v->t.k = et.k;
+            if (v->t.shape == PS_S_MAP && v->t.k == PS_K_NONE && et.shape == PS_S_SCALAR) v->t.k = et.k;
         } else if (op == '=') {
-            if (!cast && et.shape != S_NULL) {
-                if (v->t.shape == S_SCALAR && v->t.k == K_NONE) v->t = et;
-                else if (v->t.shape == et.shape && v->t.k == K_NONE) v->t.k = et.k;
+            if (!cast && et.shape != PS_S_NULL) {
+                if (v->t.shape == PS_S_SCALAR && v->t.k == PS_K_NONE) v->t = et;
+                else if (v->t.shape == et.shape && v->t.k == PS_K_NONE) v->t.k = et.k;
             }
             if (!v->firstLine) {
                 v->firstLine = cx->line;
                 if (cx->stmtAlone && cx->nest == 0 && trivialDefault(ra, rb)) v->dimLine = cx->line;
             }
-        } else if (v->t.shape == S_LIST && v->t.k == K_NONE && et.shape == S_SCALAR) v->t.k = et.k;
+        } else if (v->t.shape == PS_S_LIST && v->t.k == PS_K_NONE && et.shape == PS_S_SCALAR) v->t.k = et.k;
         return true;
     }
     const char *val = eb;
-    if (et.shape == S_NULL) {
+    if (et.shape == PS_S_NULL) {
         val = defaultOf(v->t);
         if (!val || !kName(v->t.k)) return false;
     }
@@ -1974,16 +1974,16 @@ static bool xlAssign(PCtx *cx, const char *a, const char *eq, char op, const cha
                 pputf(o, "let %s: %s = %s;", v->name, tt, val);
                 declare(cx, v, cx->depth);
             }
-            if (v->t.shape == S_MAP && !cx->mapNote[0])
+            if (v->t.shape == PS_S_MAP && !cx->mapNote[0])
                 snprintf(cx->mapNote, sizeof(cx->mapNote), "%s|%s", v->name, tt);
         } else pputf(o, "%s = %s;", v->name, val);
         return o->ok;
     }
     if (v->declDepth < 0) return false;
-    if (v->t.shape == S_LIST && op == '+') {
-        if (et.shape == S_LIST) pputf(o, "%s = %s + %s;", v->name, v->name, val);
+    if (v->t.shape == PS_S_LIST && op == '+') {
+        if (et.shape == PS_S_LIST) pputf(o, "%s = %s + %s;", v->name, v->name, val);
         else pputf(o, "%s = %s + [%s];", v->name, v->name, val);
-    } else if (v->t.shape == S_SCALAR && v->t.k == K_TEXT && op == '+' && et.k != K_TEXT) {
+    } else if (v->t.shape == PS_S_SCALAR && v->t.k == PS_K_TEXT && op == '+' && et.k != PS_K_TEXT) {
         pputf(o, "%s += ", v->name);
         if (!toText(o, val, et)) return false;
         pput(o, ";");
@@ -2033,7 +2033,7 @@ static bool xlWrite(PCtx *cx, const char *a, const char *b, PBuf *o) {
             trimSp(&a, &b);
         }
     }
-    cx->forms |= F_WRITE;
+    cx->forms |= PS_F_WRITE;
     const char *fn = nl ? "println" : "print";
     if (a == b) {
         pputf(o, "fx { %s(\"\"); }", fn);
@@ -2054,7 +2054,7 @@ static bool xlWrite(PCtx *cx, const char *a, const char *b, PBuf *o) {
     pinit(&e, eb, sizeof(eb));
     PT et;
     int ep;
-    if (!exprSpan(cx, a, b, &e, &et, &ep) || et.shape != S_SCALAR) return false;
+    if (!exprSpan(cx, a, b, &e, &et, &ep) || et.shape != PS_S_SCALAR) return false;
     pputf(o, "fx { %s(%s); }", fn, eb);
     return o->ok;
 }
@@ -2135,7 +2135,7 @@ static bool xlFunction(PCtx *cx, const char *a, const char *b, PBuf *o, bool aet
     cx->fnCur = (int)(f - cx->f);
     bool ok = xlBlockRest(cx, c, b, o);
     if (codeClose(c, b)) cx->fnCur = saved;
-    cx->forms |= aeth ? 0 : F_FN;
+    cx->forms |= aeth ? 0 : PS_F_FN;
     return ok;
 }
 
@@ -2193,15 +2193,15 @@ static bool xlForeach(PCtx *cx, const char *a, const char *b, PBuf *o, bool aeth
         int xp;
         if (!exprSpan(cx, ea, dots, &lb_, &xt, &xp) || !exprSpan(cx, dots + 2, he, &hb_, &xt, &xp)) return false;
         pputf(&e, "%s..%s", lo, hi);
-        et = (PT){ K_INT, S_LIST };
+        et = (PT){ PS_K_INT, PS_S_LIST };
     } else if (!exprSpan(cx, ea, he, &e, &et, &ep)) return false;
-    if (et.shape == S_MAP) return false;
+    if (et.shape == PS_S_MAP) return false;
     PVar *v = addV(cx, va, ve);
     if (!v) return false;
-    if (cx->typesOnly) v->t = (PT){ et.k, S_SCALAR };
+    if (cx->typesOnly) v->t = (PT){ et.k, PS_S_SCALAR };
     else declare(cx, v, cx->depth + cx->nest + 1);
     pputf(o, "loop %s in %s {", v->name, eb);
-    if (!aeth) cx->forms |= F_FOREACH;
+    if (!aeth) cx->forms |= PS_F_FOREACH;
     return xlBlockRest(cx, bo, b, o);
 }
 
@@ -2251,10 +2251,10 @@ static bool xlFor(PCtx *cx, const char *a, const char *b, PBuf *o) {
     if (!(q[2] - p[2] >= 3 && sa[0] == '+' && sa[1] == '+') && !strstr(p[2], "+= 1")) return false;
     PVar *v = addV(cx, na, ne);
     if (!v) return false;
-    if (cx->typesOnly) v->t = (PT){ K_INT, S_SCALAR };
+    if (cx->typesOnly) v->t = (PT){ PS_K_INT, PS_S_SCALAR };
     else declare(cx, v, cx->depth + cx->nest + 1);
     pputf(o, "loop %s in %s..%s%s {", v->name, lo, hi, le ? " + 1" : "");
-    cx->forms |= F_FOREACH;
+    cx->forms |= PS_F_FOREACH;
     return xlBlockRest(cx, bo, b, o);
 }
 
@@ -2282,7 +2282,7 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
         int cp;
         if (!exprSpan(cx, c + 1, cl, &co, &ct, &cp)) return false;
         pputf(o, "loop %s {", cb);
-        cx->forms |= F_FOREACH;
+        cx->forms |= PS_F_FOREACH;
         return xlBlockRest(cx, bo, b, o);
     }
     if (spanIs(a, a + 4 <= b ? a + 4 : b, "loop") && (a + 4 == b || a[4] == ' '))
@@ -2303,7 +2303,7 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
         PT et;
         int ep;
         if (!exprSpan(cx, e, b, &eo, &et, &ep)) return false;
-        if (cx->typesOnly && cx->fnCur >= 0 && et.shape != S_NULL && et.k != K_NONE) {
+        if (cx->typesOnly && cx->fnCur >= 0 && et.shape != PS_S_NULL && et.k != PS_K_NONE) {
             PFn *f = &cx->f[cx->fnCur];
             if (!f->retSet) {
                 f->ret = et;
@@ -2353,8 +2353,8 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
             PVar *v1 = addV(cx, pa[0], pb[0]), *v2 = addV(cx, pa[1], pb[1]);
             if (!v1 || !v2) return false;
             if (cx->typesOnly) {
-                v1->t = (PT){ strstr(eb, "try_parse_real") ? K_REAL : K_INT, S_SCALAR };
-                v2->t = (PT){ K_BOOL, S_SCALAR };
+                v1->t = (PT){ strstr(eb, "try_parse_real") ? PS_K_REAL : PS_K_INT, PS_S_SCALAR };
+                v2->t = (PT){ PS_K_BOOL, PS_S_SCALAR };
                 /* mended already: a PowerShell `[int]$n = 0` above it is still deleted */
                 if (!v1->tryLine && (strstr(eb, "try_parse_int(") == eb || strstr(eb, "try_parse_real(") == eb))
                     v1->tryLine = cx->line;
@@ -2369,7 +2369,7 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
         const char *ne = colon ? colon : eq;
         const char *na = c;
         trimSp(&na, &ne);
-        PT dt = { K_NONE, S_SCALAR };
+        PT dt = { PS_K_NONE, PS_S_SCALAR };
         char tt[64] = "";
         if (colon) {
             const char *ta = colon + 1, *te = eq;
@@ -2397,8 +2397,8 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
         if (!lhsOf(a, b - 2, &na, &ne, &ia, &ie)) return false;
         PVar *v = addV(cx, na, ne);
         if (!v) return false;
-        if (*a == '$') cx->forms |= F_SIGIL;
-        cx->forms |= F_INC;
+        if (*a == '$') cx->forms |= PS_F_SIGIL;
+        cx->forms |= PS_F_INC;
         char kb[EB] = "";
         if (ia) {
             PBuf k;
@@ -2406,8 +2406,8 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
             PT kt;
             int kp;
             if (!exprSpan(cx, ia, ie, &k, &kt, &kp)) return false;
-            if (cx->typesOnly && v->t.shape == S_MAP && v->t.k == K_NONE) v->t.k = K_INT;
-        } else if (cx->typesOnly && v->t.k == K_NONE) v->t = (PT){ K_INT, S_SCALAR };
+            if (cx->typesOnly && v->t.shape == PS_S_MAP && v->t.k == PS_K_NONE) v->t.k = PS_K_INT;
+        } else if (cx->typesOnly && v->t.k == PS_K_NONE) v->t = (PT){ PS_K_INT, PS_S_SCALAR };
         if (!cx->typesOnly && v->declDepth < 0) return false;
         if (ia) pputf(o, "%s[%s] %c= 1;", v->name, kb, b[-1]);
         else pputf(o, "%s %c= 1;", v->name, b[-1]);
@@ -2429,13 +2429,13 @@ static bool xlStmtInner(PCtx *cx, const char *a, const char *b, PBuf *o) {
             int ap[3];
             int n = argsOf(cx, ne + 5, b - 1, args, at_, ap, 3);
             if (cx->typesOnly) {
-                if (n == 1 && v->t.shape == S_LIST && v->t.k == K_NONE) v->t.k = at_[0].k;
-                if (n == 2 && v->t.shape == S_MAP && v->t.k == K_NONE) v->t.k = at_[1].k;
+                if (n == 1 && v->t.shape == PS_S_LIST && v->t.k == PS_K_NONE) v->t.k = at_[0].k;
+                if (n == 2 && v->t.shape == PS_S_MAP && v->t.k == PS_K_NONE) v->t.k = at_[1].k;
             }
-            if (n == 1 && v->t.shape == S_LIST) pputf(o, "%s = %s + [%s];", v->name, v->name, args[0]);
-            else if (n == 2 && v->t.shape == S_MAP) pputf(o, "%s[%s] = %s;", v->name, args[0], args[1]);
+            if (n == 1 && v->t.shape == PS_S_LIST) pputf(o, "%s = %s + [%s];", v->name, v->name, args[0]);
+            else if (n == 2 && v->t.shape == PS_S_MAP) pputf(o, "%s[%s] = %s;", v->name, args[0], args[1]);
             else return false;
-            cx->forms |= F_METHOD;
+            cx->forms |= PS_F_METHOD;
             return o->ok;
         }
     }
@@ -2515,29 +2515,29 @@ static bool xlStmts(PCtx *cx, const char *a, const char *b, PBuf *o) {
     return o->ok;
 }
 
-/* the line in Aether; X_SAME when it is Aether's already */
+/* the line in Aether; PS_X_SAME when it is Aether's already */
 static int xlLine(PCtx *cx, int l, PBuf *o) {
     PLine *L = &cx->L[l];
     cx->line = l;
     cx->forms = 0;
     cx->nest = 0;
     cx->mapNote[0] = cx->tryV[0] = cx->tryFn[0] = '\0';
-    if (L->kind == L_BLANK) return X_SAME;
+    if (L->kind == PS_L_BLANK) return PS_X_SAME;
     /* names whose blocks have closed */
     for (int i = 0; i < cx->nv; i++)
         if (cx->v[i].declDepth > L->depth) cx->v[i].declDepth = -1;
     cx->depth = L->depth;
-    if (L->kind == L_COMMENT) {
-        if (*L->cm != '#') return X_SAME;
+    if (L->kind == PS_L_COMMENT) {
+        if (*L->cm != '#') return PS_X_SAME;
         const char *t = skipSp(L->cm + 1, L->le), *te = L->le;
         trimSp(&t, &te);
         pputf(o, "// %.*s", (int)(te - t), t);
-        L->forms = F_CMT;
-        return o->ok ? X_OK : X_FAIL;
+        L->forms = PS_F_CMT;
+        return o->ok ? PS_X_OK : PS_X_FAIL;
     }
     if (!cx->typesOnly)
         for (int i = 0; i < cx->nv; i++)
-            if (cx->v[i].tryDel && cx->v[i].dimLine == l) return X_DEL;
+            if (cx->v[i].tryDel && cx->v[i].dimLine == l) return PS_X_DEL;
     char hb[800];
     PBuf hoist;
     pinit(&hoist, hb, sizeof(hb));
@@ -2561,7 +2561,7 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
         if (cx->fnCur >= 0 && cx->depth <= 0) cx->fnCur = -1;
         const char *r = skipSp(c, L->b);
         if (kwCI(r, L->b, "else") || kwCI(r, L->b, "elseif")) {
-            if (!elseRest(cx, r, L->b, &body)) return X_FAIL;
+            if (!elseRest(cx, r, L->b, &body)) return PS_X_FAIL;
             c = L->b;
             break;
         }
@@ -2593,14 +2593,14 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
         char sb[3000];
         PBuf so;
         pinit(&so, sb, sizeof(sb));
-        if (!xlStmts(cx, c, L->b, &so)) return X_FAIL;
+        if (!xlStmts(cx, c, L->b, &so)) return PS_X_FAIL;
         if (so.u) {
             if (body.u) pput(&body, " ");
             pput(&body, sb);
         }
     }
     if (hoist.u) {
-        if (closes) return X_FAIL;
+        if (closes) return PS_X_FAIL;
         pput(o, hb);
     }
     pput(o, bb);
@@ -2610,7 +2610,7 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
             const char *t = skipSp(L->cm + 1, L->le), *te = L->le;
             trimSp(&t, &te);
             pputf(o, " // %.*s", (int)(te - t), t);
-            cx->forms |= F_CMT;
+            cx->forms |= PS_F_CMT;
         } else {
             const char *te = L->le;
             const char *t = L->cm;
@@ -2618,7 +2618,7 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
             pputf(o, " %.*s", (int)(te - t), t);
         }
     }
-    if (!o->ok || !body.ok || !hoist.ok) return X_FAIL;
+    if (!o->ok || !body.ok || !hoist.ok) return PS_X_FAIL;
     L->forms = cx->forms;
     snprintf(L->mapNote, sizeof(L->mapNote), "%s", cx->mapNote);
     snprintf(L->tryV, sizeof(L->tryV), "%s", cx->tryV);
@@ -2635,13 +2635,13 @@ static int xlLine(PCtx *cx, int l, PBuf *o) {
         if (*x == ';' && x[1] == '}') memmove(x, x + 1, strlen(x));
     for (char *x = x2; *x; x++)
         if (*x == ';' && x[1] == '}') memmove(x, x + 1, strlen(x));
-    if (!strcmp(x1, x2)) return X_SAME;
+    if (!strcmp(x1, x2)) return PS_X_SAME;
     if (strchr(x1, ';') == NULL) {
         size_t n2 = strlen(x2);
-        if (n2 && x2[n2 - 1] == ';' && n2 - 1 == strlen(x1) && !strncmp(x1, x2, n2 - 1)) cx->forms |= F_SEMI;
+        if (n2 && x2[n2 - 1] == ';' && n2 - 1 == strlen(x1) && !strncmp(x1, x2, n2 - 1)) cx->forms |= PS_F_SEMI;
     }
     L->forms = cx->forms;
-    return X_OK;
+    return PS_X_OK;
 }
 
 /* ---- the program ---- */
@@ -2729,7 +2729,7 @@ static PCtx *planFor(const char *src) {
         trimSp(&a, &b);
         L->depth = depth < 0 ? 0 : depth;
         if (a == b) {
-            L->kind = L_BLANK;
+            L->kind = PS_L_BLANK;
             continue;
         }
         L->cm = commentAt(a, b);
@@ -2737,7 +2737,7 @@ static PCtx *planFor(const char *src) {
         trimSp(&a, &cb);
         L->a = a;
         L->b = cb;
-        L->kind = a == cb ? L_COMMENT : L_CODE;
+        L->kind = a == cb ? PS_L_COMMENT : PS_L_CODE;
         for (const char *c = a; c < cb; c++) {
             if (*c == '"' || *c == '\'') {
                 const char *e = strEnd(c, cb);
@@ -2761,7 +2761,7 @@ static PCtx *planFor(const char *src) {
             (void)xlLine(cx, l, &o);
             /* a function's body: its `return`s give its type */
             const char *a = cx->L[l].a;
-            if (cx->L[l].kind == L_CODE && (kwCI(a, cx->L[l].b, "function") || !strncmp(a, "fn ", 3))) {
+            if (cx->L[l].kind == PS_L_CODE && (kwCI(a, cx->L[l].b, "function") || !strncmp(a, "fn ", 3))) {
                 const char *na = skipSp(a + (*a == 'f' && a[1] == 'n' && a[2] == ' ' ? 3 : 8), cx->L[l].b), *ne = na;
                 while (ne < cx->L[l].b && (wordCh(*ne) || *ne == '-')) ne++;
                 PFn *f = findF(cx, na, ne);
@@ -2784,9 +2784,9 @@ static PCtx *planFor(const char *src) {
         pinit(&o, tb, sizeof(tb));
         PLine *L = &cx->L[l];
         L->res = xlLine(cx, l, &o);
-        if (L->res == X_OK) L->xl = strdup(tb);
-        if (L->res == X_OK && !L->xl) L->res = X_FAIL;
-        if (L->res == X_FAIL) {
+        if (L->res == PS_X_OK) L->xl = strdup(tb);
+        if (L->res == PS_X_OK && !L->xl) L->res = PS_X_FAIL;
+        if (L->res == PS_X_FAIL) {
             /* a line this file cannot tell: its names are declared as the
              * program would have them, so the lines after it still can be */
             for (int i = 0; i < cx->nv; i++)
@@ -2805,22 +2805,22 @@ static const struct {
     unsigned bit;
     const char *text;
 } kForms[] = {
-    { F_SIGIL, "a name has no `$`, and `$x = v` is `let x: T = v;` the first time and `x = v;` after" },
-    { F_PIPE, "`$xs | ForEach-Object { E }` is `loop item in xs { list = list + [E]; }`, `$_` being `item`" },
-    { F_TRY, "`[int]::TryParse($t, [ref]$n)` is `let (n, nOk) = try_parse_int(t);`" },
-    { F_FMT, "`\"{0:F2}\" -f $x` is `format_float(x, 2)`" },
-    { F_LAST, "`$xs[-1]` is `xs[length(xs) - 1]`" },
-    { F_FN, "`function F([int]$b) {` is `fn F(b: Int) -> Real {` and `return` is `ret`" },
-    { F_SORT, "`$xs | Sort-Object` is `sorted(xs)`" },
-    { F_SPLITOP, "`$t -split \",\"` is `split(t, \",\")` and `$xs -join \", \"` is `join(xs, \", \")`" },
-    { F_METHOD, "`$t.Split(\"/\")` is `split(t, \"/\")` and `$t.Contains(\"/\")` is `contains(t, \"/\")`" },
-    { F_HAS, "`$m.ContainsKey($k)` is `has(m, k)`" },
-    { F_COUNT, "`$xs.Count` is `length(xs)` and `$m.Keys` is `keys(m)`" },
-    { F_WRITE, "`Write-Output \"$($k): $n\"` is `fx { println(k, \": \", n); }`" },
-    { F_OPS, "`-eq`, `-ne`, `-lt`, `-gt`, `-and`, `-or` and `-not` are `==`, `!=`, `<`, `>`, `&&`, `||` and `!`" },
-    { F_FOREACH, "`foreach ($x in $xs) {` is `loop x in xs {`" },
-    { F_IF, "`if ($c) {` is `if c {`" },
-    { F_INC, "`$n++` is `n += 1;`" },
+    { PS_F_SIGIL, "a name has no `$`, and `$x = v` is `let x: T = v;` the first time and `x = v;` after" },
+    { PS_F_PIPE, "`$xs | ForEach-Object { E }` is `loop item in xs { list = list + [E]; }`, `$_` being `item`" },
+    { PS_F_TRY, "`[int]::TryParse($t, [ref]$n)` is `let (n, nOk) = try_parse_int(t);`" },
+    { PS_F_FMT, "`\"{0:F2}\" -f $x` is `format_float(x, 2)`" },
+    { PS_F_LAST, "`$xs[-1]` is `xs[length(xs) - 1]`" },
+    { PS_F_FN, "`function F([int]$b) {` is `fn F(b: Int) -> Real {` and `return` is `ret`" },
+    { PS_F_SORT, "`$xs | Sort-Object` is `sorted(xs)`" },
+    { PS_F_SPLITOP, "`$t -split \",\"` is `split(t, \",\")` and `$xs -join \", \"` is `join(xs, \", \")`" },
+    { PS_F_METHOD, "`$t.Split(\"/\")` is `split(t, \"/\")` and `$t.Contains(\"/\")` is `contains(t, \"/\")`" },
+    { PS_F_HAS, "`$m.ContainsKey($k)` is `has(m, k)`" },
+    { PS_F_COUNT, "`$xs.Count` is `length(xs)` and `$m.Keys` is `keys(m)`" },
+    { PS_F_WRITE, "`Write-Output \"$($k): $n\"` is `fx { println(k, \": \", n); }`" },
+    { PS_F_OPS, "`-eq`, `-ne`, `-lt`, `-gt`, `-and`, `-or` and `-not` are `==`, `!=`, `<`, `>`, `&&`, `||` and `!`" },
+    { PS_F_FOREACH, "`foreach ($x in $xs) {` is `loop x in xs {`" },
+    { PS_F_IF, "`if ($c) {` is `if c {`" },
+    { PS_F_INC, "`$n++` is `n += 1;`" },
 };
 
 typedef struct {
@@ -2842,7 +2842,7 @@ static bool failLead(PCtx *cx, int line, PBuf *h, int *pairLine) {
     const char *ne = c;
     c = skipSp(c, L->b);
     PVar *m = ne > na ? findV(cx, na, ne) : NULL;
-    if (!m || c >= L->b || *c != '=' || m->t.shape != S_MAP || m->t.k != K_NONE) return false;
+    if (!m || c >= L->b || *c != '=' || m->t.shape != PS_S_MAP || m->t.k != PS_K_NONE) return false;
     for (int l = 1; l <= cx->n; l++) {
         PLine *P = &cx->L[l];
         for (const char *q = P->a; q + (ne - na) + 2 < P->b; q++) {
@@ -2871,7 +2871,7 @@ static bool failLead(PCtx *cx, int line, PBuf *h, int *pairLine) {
                     break;
                 }
                 PVar *v = findV(cx, va + 1, vb);
-                const char *k = v && v->t.shape == S_SCALAR ? kName(v->t.k) : NULL;
+                const char *k = v && v->t.shape == PS_S_SCALAR ? kName(v->t.k) : NULL;
                 if (!k) {
                     ok = false;
                     break;
@@ -2916,24 +2916,24 @@ static const char *psHint(int line) {
     PBuf lo;
     pinit(&lo, lead, sizeof(lead));
     bool fail = false;
-    if (cx->L[line].res == X_DEL) {
+    if (cx->L[line].res == PS_X_DEL) {
         /* `[int]$size = 0`, the line the hint deletes: the line that declares
          * `size` in its place is told (a model tester's round 1312) */
         for (int i = 0; i < cx->nv && !errDel; i++)
             if (cx->v[i].tryDel && cx->v[i].dimLine == line) errDel = &cx->v[i];
         if (!errDel) return NULL;
-        target = cx->L[errDel->tryLine].res == X_OK ? errDel->tryLine : line + 1;
-    } else if (cx->L[line].res != X_OK) {
+        target = cx->L[errDel->tryLine].res == PS_X_OK ? errDel->tryLine : line + 1;
+    } else if (cx->L[line].res != PS_X_OK) {
         /* the parser can stop a line late: the code line before it */
         target = 0;
         for (int l = line - 1; l >= 1 && l >= line - 2; l--) {
-            if (cx->L[l].kind == L_BLANK) continue;
-            if (cx->L[l].res == X_OK) target = l;
+            if (cx->L[l].kind == PS_L_BLANK) continue;
+            if (cx->L[l].res == PS_X_OK) target = l;
             break;
         }
         if (!target) {
             /* a line with no form: its lead, and the lines after it */
-            if (cx->L[line].res != X_FAIL || !failLead(cx, line, &lo, &pairLine)) return NULL;
+            if (cx->L[line].res != PS_X_FAIL || !failLead(cx, line, &lo, &pairLine)) return NULL;
             fail = true;
             target = line + 1;
         }
@@ -2941,8 +2941,8 @@ static const char *psHint(int line) {
     /* the lines just above that are still PowerShell: told first */
     for (int back = 0; back < 3 && !errDel && !fail; back++) {
         int l = target - 1;
-        while (l >= 1 && cx->L[l].kind == L_BLANK) l--;
-        if (l < 1 || cx->L[l].res != X_OK) break;
+        while (l >= 1 && cx->L[l].kind == PS_L_BLANK) l--;
+        if (l < 1 || cx->L[l].res != PS_X_OK) break;
         target = l;
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
@@ -2957,7 +2957,7 @@ static const char *psHint(int line) {
     /* two lines above it that are still PowerShell, `round(x, 2)` mended by half */
     for (int l = 1; l < target && nk < 2; l++) {
         PLine *L = &cx->L[l];
-        if (L->res != X_OK || total + strlen(L->xl) > 600) continue;
+        if (L->res != PS_X_OK || total + strlen(L->xl) > 600) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -2968,8 +2968,8 @@ static const char *psHint(int line) {
     int above = nk;
     for (int l = target; l <= cx->n && ni < 14; l++) {
         PLine *L = &cx->L[l];
-        if (told[l] || L->res == X_SAME || L->res == X_FAIL) continue;
-        if (L->res == X_DEL) continue; /* told with its parse's line */
+        if (told[l] || L->res == PS_X_SAME || L->res == PS_X_FAIL) continue;
+        if (L->res == PS_X_DEL) continue; /* told with its parse's line */
         if (nk >= 8 || (nk > 0 && total + strlen(L->xl) > 1500)) break;
         items[ni].line = l;
         items[ni].del = false;
@@ -2990,7 +2990,7 @@ static const char *psHint(int line) {
      * model's `ForEach-Object { "$_ $($m[$_])" }` lost its counts */
     for (int l = target, extra = 0; l <= cx->n && extra < 2 && ni < 16; l++) {
         PLine *L = &cx->L[l];
-        if (told[l] || L->res != X_OK || !(L->forms & F_PIPE) || total + strlen(L->xl) > 2000) continue;
+        if (told[l] || L->res != PS_X_OK || !(L->forms & PS_F_PIPE) || total + strlen(L->xl) > 2000) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -3073,9 +3073,9 @@ static const char *psHint(int line) {
     unsigned forms = 0;
     for (int l = 1; l <= cx->n; l++) {
         PLine *L = &cx->L[l];
-        if (told[l] || L->kind == L_BLANK || (L->res != X_OK && L->res != X_FAIL)) continue;
-        if (L->res == X_FAIL && L->kind != L_CODE) continue;
-        if (L->res == X_FAIL && !memchr(L->a, '$', (size_t)(L->b - L->a))) continue;
+        if (told[l] || L->kind == PS_L_BLANK || (L->res != PS_X_OK && L->res != PS_X_FAIL)) continue;
+        if (L->res == PS_X_FAIL && L->kind != PS_L_CODE) continue;
+        if (L->res == PS_X_FAIL && !memchr(L->a, '$', (size_t)(L->b - L->a))) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;

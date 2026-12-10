@@ -3791,7 +3791,7 @@ static void describeGlobal(const AetherLocalDecl *g, char *out, size_t outSize) 
 }
 
 /* The source validateNoDuplicateLocals reads, for the hints that name lines. */
-static const char *g_dupLocalsSource = NULL;
+static PSCAL_THREAD_LOCAL const char *g_dupLocalsSource = NULL;
 static bool aetherWordInSource(const char *src, const char *name);
 
 /* The last line of the block that `from` (on line `fromLine`) opens or is in:
@@ -5412,8 +5412,8 @@ static void aetherCheckCallNode(const AST *node,
      * line: the hint made the first message differ from the next, so the
      * de-duplication of equal messages printed it twice (a model tester's three
      * hundred and fifty-sixth round, 2026-12-04). */
-    static int lastFxLine = -1;
-    static char lastFxName[64];
+    static PSCAL_THREAD_LOCAL int lastFxLine = -1;
+    static PSCAL_THREAD_LOCAL char lastFxName[64];
     bool sameFxAsLast = line == lastFxLine && strncmp(lastFxName, display, sizeof(lastFxName) - 1) == 0;
     if (isEffectful && fxDepth == 0 && !pureFnName && !sameFxAsLast) {
         lastFxLine = line;
@@ -7982,9 +7982,9 @@ static const char *aetherSuggestedTypeName(const char *name) {
  * and there is no map/dict/set type at all, so the fix is a different shape
  * rather than a different word. NULL when the name is not a container. */
 static const char *aetherCollectionTypeAdvice(const char *name) {
-    static const char *arrayNames[] = { "List", "Array", "Vec", "Vector", "Seq", "Slice" };
-    static const char *mapNames[]   = { "Map", "Dict", "Dictionary", "HashMap", "Set" };
-    static const char *fnNames[]    = { "Func", "Function", "Callable", "Lambda", "Closure" };
+    static const char *const arrayNames[] = { "List", "Array", "Vec", "Vector", "Seq", "Slice" };
+    static const char *const mapNames[]   = { "Map", "Dict", "Dictionary", "HashMap", "Set" };
+    static const char *const fnNames[]    = { "Func", "Function", "Callable", "Lambda", "Closure" };
     size_t i;
     for (i = 0; i < sizeof(arrayNames) / sizeof(arrayNames[0]); i++) {
         if (strcasecmp(name, arrayNames[i]) == 0) {

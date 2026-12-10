@@ -229,7 +229,7 @@ static bool litAt(const char *c, const char *b) {
 
 /* ---- tokens ---- */
 
-enum { K_ID, K_NUM, K_STR, K_OP, K_END };
+enum { CS_K_ID, CS_K_NUM, CS_K_STR, CS_K_OP, CS_K_END };
 
 typedef struct {
     int k;
@@ -302,7 +302,7 @@ static bool lexCore(const char *a, const char *b) {
                 else t->verb = true;
                 q++;
             }
-            t->k = K_STR;
+            t->k = CS_K_STR;
             t->chr = *q == '\'';
             t->a = q + 1;
             t->b = e - 1;
@@ -314,17 +314,17 @@ static bool lexCore(const char *a, const char *b) {
             const char *s = *c == '@' ? ++c : c;
             c++;
             while (c < b && wordCh(*c)) c++;
-            t->k = K_ID;
+            t->k = CS_K_ID;
             t->a = s;
             t->b = c;
             g_nt++;
             continue;
         }
         if (g_rust && *c == '.' && c + 1 < b && isdigit((unsigned char)c[1]) && g_nt > 0 && !nl &&
-            (g_t[g_nt - 1].k == K_ID || (g_t[g_nt - 1].k == K_OP && g_t[g_nt - 1].b - g_t[g_nt - 1].a == 1 &&
+            (g_t[g_nt - 1].k == CS_K_ID || (g_t[g_nt - 1].k == CS_K_OP && g_t[g_nt - 1].b - g_t[g_nt - 1].a == 1 &&
                                          strchr(")]", *g_t[g_nt - 1].a)))) {
             /* Rust's `pair.0`: a field, not the number `.0` */
-            t->k = K_OP;
+            t->k = CS_K_OP;
             t->a = c;
             t->b = c + 1;
             c++;
@@ -345,7 +345,7 @@ static bool lexCore(const char *a, const char *b) {
                 c += 2;
                 while (c < b && isdigit((unsigned char)*c)) c++;
             }
-            t->k = K_NUM;
+            t->k = CS_K_NUM;
             t->a = s;
             t->b = c;
             if (g_rust && c < b && (*c == '_' || *c == 'i' || *c == 'u' || *c == 'f')) {
@@ -383,13 +383,13 @@ static bool lexCore(const char *a, const char *b) {
                 len = (int)strlen(ops[i]);
                 break;
             }
-        t->k = K_OP;
+        t->k = CS_K_OP;
         t->a = c;
         t->b = c + len;
         c += len;
         g_nt++;
     }
-    g_t[g_nt].k = K_END;
+    g_t[g_nt].k = CS_K_END;
     g_t[g_nt].a = g_t[g_nt].b = b;
     return true;
 }
@@ -403,14 +403,14 @@ static bool lexRange(const char *a, const char *b) {
 }
 
 static bool tIs(int i, const char *w) {
-    return i >= 0 && i < g_end && (g_t[i].k == K_ID || g_t[i].k == K_OP) && spanIs(g_t[i].a, g_t[i].b, w);
+    return i >= 0 && i < g_end && (g_t[i].k == CS_K_ID || g_t[i].k == CS_K_OP) && spanIs(g_t[i].a, g_t[i].b, w);
 }
 static bool at(const char *w) { return g_p < g_lim && tIs(g_p, w); }
 static bool atEnd(void) { return g_p >= g_lim; }
 static void tokText(int i, char *o, size_t n) { snprintf(o, n, "%.*s", (int)(g_t[i].b - g_t[i].a), g_t[i].a); }
 
-static bool isOpen(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr("([{", *g_t[k].a); }
-static bool isClose(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr(")]}", *g_t[k].a); }
+static bool isOpen(int k) { return g_t[k].k == CS_K_OP && g_t[k].b - g_t[k].a == 1 && strchr("([{", *g_t[k].a); }
+static bool isClose(int k) { return g_t[k].k == CS_K_OP && g_t[k].b - g_t[k].a == 1 && strchr(")]}", *g_t[k].a); }
 
 /* the token that closes the bracket at i, or -1 */
 static int closeOf(int i) {
@@ -446,7 +446,7 @@ static const char *const kKeywords[] = { "var", "if", "else", "for", "foreach", 
                                          "let", "func", "fn", "loop", "ret", "type", NULL };
 
 static bool isKeyword(int i) {
-    if (i < 0 || i >= g_end || g_t[i].k != K_ID) return false;
+    if (i < 0 || i >= g_end || g_t[i].k != CS_K_ID) return false;
     /* Rust's own words, and Aether's: C#'s `from`, `select` or `string` are names in Rust */
     static const char *const rk[] = { "as", "break", "const", "continue", "crate", "else", "enum", "extern", "fn", "for",
                                       "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",
@@ -464,16 +464,16 @@ static bool isKeyword(int i) {
 #define SMAXL 800
 #define SXL 1500
 
-enum { L_BLANK, L_CMT, L_CODE };
-enum { R_SAME, R_OK, R_DEL, R_FAIL };
+enum { CS_L_BLANK, CS_L_CMT, CS_L_CODE };
+enum { CS_R_SAME, CS_R_OK, CS_R_DEL, CS_R_FAIL };
 
 enum {
-    F_IMPORT = 1u << 0, F_BLOCK = 1u << 1, F_DECL = 1u << 2, F_TYPE = 1u << 3, F_MAP = 1u << 4,
-    F_LIST = 1u << 5, F_OPT = 1u << 6, F_PRINT = 1u << 7, F_SWITCH = 1u << 8, F_PARSE = 1u << 9,
-    F_FUN = 1u << 10, F_METHOD = 1u << 11, F_SORT = 1u << 12, F_SORTKEY = 1u << 13, F_FMT = 1u << 14,
-    F_CONV = 1u << 15, F_GUARD = 1u << 16, F_CLOSURE = 1u << 17, F_PROP = 1u << 18, F_RANGE = 1u << 19,
-    F_STMT = 1u << 20, F_ENUM = 1u << 21, F_GROUP = 1u << 22, F_WRAP = 1u << 23, F_INC = 1u << 24,
-    F_TRY = 1u << 25, F_LINQ = 1u << 26, F_NEW = 1u << 27, F_ORDER = 1u << 28
+    CS_F_IMPORT = 1u << 0, CS_F_BLOCK = 1u << 1, CS_F_DECL = 1u << 2, CS_F_TYPE = 1u << 3, CS_F_MAP = 1u << 4,
+    CS_F_LIST = 1u << 5, CS_F_OPT = 1u << 6, CS_F_PRINT = 1u << 7, CS_F_SWITCH = 1u << 8, CS_F_PARSE = 1u << 9,
+    CS_F_FUN = 1u << 10, CS_F_METHOD = 1u << 11, CS_F_SORT = 1u << 12, CS_F_SORTKEY = 1u << 13, CS_F_FMT = 1u << 14,
+    CS_F_CONV = 1u << 15, CS_F_GUARD = 1u << 16, CS_F_CLOSURE = 1u << 17, CS_F_PROP = 1u << 18, CS_F_RANGE = 1u << 19,
+    CS_F_STMT = 1u << 20, CS_F_ENUM = 1u << 21, CS_F_GROUP = 1u << 22, CS_F_WRAP = 1u << 23, CS_F_INC = 1u << 24,
+    CS_F_TRY = 1u << 25, CS_F_LINQ = 1u << 26, CS_F_NEW = 1u << 27, CS_F_ORDER = 1u << 28
 };
 
 typedef struct {
@@ -795,7 +795,7 @@ static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
 
 /* a C# type's tokens from i: a name, `<...>`, `[]`, `?`; the token after it, or -1 */
 static int typeEnd(int i, int lim) {
-    if (i >= lim || g_t[i].k != K_ID) return -1;
+    if (i >= lim || g_t[i].k != CS_K_ID) return -1;
     int k = i + 1;
     if (k < lim && tIs(k, "<")) {
         int d = 0;
@@ -803,7 +803,7 @@ static int typeEnd(int i, int lim) {
             if (tIs(k, "<")) d++;
             else if (tIs(k, ">")) {
                 if (--d == 0) break;
-            } else if (!(g_t[k].k == K_ID || tIs(k, ",") || tIs(k, "[") || tIs(k, "]") || tIs(k, "?")))
+            } else if (!(g_t[k].k == CS_K_ID || tIs(k, ",") || tIs(k, "[") || tIs(k, "]") || tIs(k, "?")))
                 return -1;
         }
         if (k >= lim) return -1;
@@ -820,9 +820,9 @@ static int declAt(SCx *cx, int i, int lim, char *ty, size_t tn, bool *nullable) 
     *nullable = false;
     ty[0] = '\0';
     if (tIs(i, "const") || tIs(i, "readonly")) i++;
-    if (tIs(i, "var")) return i + 1 < lim && g_t[i + 1].k == K_ID && !isKeyword(i + 1) ? i + 1 : -1;
+    if (tIs(i, "var")) return i + 1 < lim && g_t[i + 1].k == CS_K_ID && !isKeyword(i + 1) ? i + 1 : -1;
     int te = typeEnd(i, lim);
-    if (te < 0 || te >= lim || g_t[te].k != K_ID || isKeyword(te)) return -1;
+    if (te < 0 || te >= lim || g_t[te].k != CS_K_ID || isKeyword(te)) return -1;
     if (!(te + 1 >= lim || tIs(te + 1, "=") || tIs(te + 1, ";") || tIs(te + 1, ","))) return -1;
     int last = te - 1;
     if (tIs(last, "?")) {
@@ -937,7 +937,7 @@ static bool preAdd(SCx *cx, const char *fmt, ...) {
 
 /* ---- expressions ---- */
 
-enum { P_LOW = 0, P_TERN = 1, P_OR = 2, P_AND = 3, P_CMP = 4, P_ADD = 5, P_MUL = 6, P_UN = 7, P_ATOM = 8 };
+enum { CS_P_LOW = 0, CS_P_TERN = 1, CS_P_OR = 2, CS_P_AND = 3, CS_P_CMP = 4, CS_P_ADD = 5, CS_P_MUL = 6, CS_P_UN = 7, CS_P_ATOM = 8 };
 
 typedef struct {
     char s[1300];
@@ -1018,7 +1018,7 @@ static void paren(XV *v, int need) {
     char tmp[1300];
     snprintf(tmp, sizeof(tmp), "(%s)", v->s);
     snprintf(v->s, sizeof(v->s), "%s", tmp);
-    v->pr = P_ATOM;
+    v->pr = CS_P_ATOM;
 }
 
 static bool isIntLit(const char *s) {
@@ -1060,7 +1060,7 @@ static void asReal(XV *v) {
         if (wholeParen(v->s)) snprintf(tmp, sizeof(tmp), "real%s", v->s);
         else snprintf(tmp, sizeof(tmp), "real(%s)", v->s);
         snprintf(v->s, sizeof(v->s), "%s", tmp);
-        v->pr = P_ATOM;
+        v->pr = CS_P_ATOM;
     }
     snprintf(v->t, sizeof(v->t), "Real");
 }
@@ -1074,7 +1074,7 @@ static bool asText(XV *v) {
     else return false;
     snprintf(v->s, sizeof(v->s), "%s", tmp);
     snprintf(v->t, sizeof(v->t), "Text");
-    v->pr = P_ATOM;
+    v->pr = CS_P_ATOM;
     return true;
 }
 
@@ -1113,7 +1113,7 @@ static bool xText(SCx *cx, const char *a, const char *b, XV *v) {
         ok = xSub(cx, snt, to, v);
     }
     g_nt = snt;
-    g_t[g_nt].k = K_END;
+    g_t[g_nt].k = CS_K_END;
     g_p = sp;
     g_lim = sl;
     g_end = se;
@@ -1208,7 +1208,7 @@ static bool settle(SCx *cx, XV *v, const char *hint) {
     char t[64];
     snprintf(t, sizeof(t), "%s[]", v->t);
     addVs(cx, nm, t, scopeEnd(cx, cx->line));
-    return xset(v, t, P_ATOM, "%s", nm);
+    return xset(v, t, CS_P_ATOM, "%s", nm);
 }
 
 /* a list as a pipe's source: `loop ev in xs` */
@@ -1230,7 +1230,7 @@ static bool toPipe(SCx *cx, XV *v, const char *evHint) {
     snprintf(src, sizeof(src), "%s", v->s);
     SVar *iv = addVs(cx, ev, et, cx->line);
     if (iv) iv->line = cx->line;
-    xset(v, et, P_ATOM, "%s", ev);
+    xset(v, et, CS_P_ATOM, "%s", ev);
     v->pipe = true;
     snprintf(v->src, sizeof(v->src), "%s", src);
     snprintf(v->ev, sizeof(v->ev), "%s", ev);
@@ -1348,7 +1348,7 @@ static bool xBuiltin(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         /* a draft's `get(m, k, 0)` */
         char vt[64];
         valOf(a[0].v.t, vt, sizeof(vt));
-        return xset(v, vt, P_ATOM, "get(%s)", args);
+        return xset(v, vt, CS_P_ATOM, "get(%s)", args);
     }
     if (!strcmp(nm, "sorted") || !strcmp(nm, "sorted_desc") || !strcmp(nm, "reversed") || !strcmp(nm, "values") ||
         !strcmp(nm, "sorted_by") || !strcmp(nm, "sorted_by_desc") || !strcmp(nm, "unique")) {
@@ -1372,20 +1372,20 @@ static bool xBuiltin(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
                 else if (*p == '(') d++;
                 else if (*p == ')' && --d == 0 && p[1]) whole = false;
             }
-            if (whole) return xset(v, t, P_ATOM, "%s", args);
+            if (whole) return xset(v, t, CS_P_ATOM, "%s", args);
         }
-        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+        return xset(v, t, CS_P_ATOM, "%s(%s)", nm, args);
     }
     if (!strcmp(nm, "abs") || !strcmp(nm, "sum") || !strcmp(nm, "min_of") || !strcmp(nm, "max_of")) {
         if (na < 1) return false;
         char t[64];
         if (isList(a[0].v.t)) elemOf(a[0].v.t, t, sizeof(t));
         else snprintf(t, sizeof(t), "%s", a[0].v.t);
-        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+        return xset(v, t, CS_P_ATOM, "%s(%s)", nm, args);
     }
     if (!strcmp(nm, "try_parse_int") || !strcmp(nm, "try_parse_real")) return false;
     for (int i = 0; kBuiltins[i].name; i++)
-        if (!strcmp(nm, kBuiltins[i].name)) return xset(v, kBuiltins[i].ret, P_ATOM, "%s(%s)", nm, args);
+        if (!strcmp(nm, kBuiltins[i].name)) return xset(v, kBuiltins[i].ret, CS_P_ATOM, "%s(%s)", nm, args);
     return false;
 }
 
@@ -1408,12 +1408,12 @@ static bool fmtSpec(XV *x, const char *sp, size_t sn, XV *v) {
         if (s[k] || k == 2) return false;
         prec = k - 2;
     } else if ((s[0] == 'D' || s[0] == 'd') && !s[1] && !strcmp(x->t, "Int"))
-        return xset(v, "Text", P_ATOM, "int_to_text(%s)", x->s);
+        return xset(v, "Text", CS_P_ATOM, "int_to_text(%s)", x->s);
     if (prec < 0) return false;
     XV y = *x;
     asReal(&y);
     if (strcmp(y.t, "Real")) return false;
-    return xset(v, "Text", P_ATOM, "format_float(%s, %d)", y.s, prec);
+    return xset(v, "Text", CS_P_ATOM, "format_float(%s, %d)", y.s, prec);
 }
 
 /* a call of a function: `Score(a, b)` */
@@ -1439,10 +1439,10 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         /* both names are taken: a second call in the scope takes others */
         if (g_rust) addVs(cx, nv, F->ret, scopeEnd(cx, cx->line));
         addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
-        xset(v, F->ret, P_ATOM, "%s", nv);
+        xset(v, F->ret, CS_P_ATOM, "%s", nv);
         v->opt = true;
         snprintf(v->has, sizeof(v->has), "%s", ok);
-        cx->forms |= F_OPT;
+        cx->forms |= CS_F_OPT;
         return true;
     }
     if (F) {
@@ -1458,7 +1458,7 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             bputf(&b, "%s%s", i ? ", " : "", x.s);
         }
         if (!b.ok) return false;
-        return xset(v, F->ret[0] ? F->ret : "Void", P_ATOM, "%s(%s)", nm, args);
+        return xset(v, F->ret[0] ? F->ret : "Void", CS_P_ATOM, "%s(%s)", nm, args);
     }
     for (int i = 0; i < na; i++)
         if (a[i].out || a[i].v.clo) return false;
@@ -1486,8 +1486,8 @@ static bool xTryParse(SCx *cx, bool whole, XArg *a, int na, XV *v) {
         if (!preAdd(cx, "let (%s, %s) = %s(%s); %s = %s;", tn, ok, fn, a[0].v.s, a[1].outName, tn)) return false;
     }
     addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
-    cx->forms |= F_TRY;
-    return xset(v, "Bool", P_ATOM, "%s", ok);
+    cx->forms |= CS_F_TRY;
+    return xset(v, "Bool", CS_P_ATOM, "%s", ok);
 }
 
 /* a list's items as text, for `string.Join` */
@@ -1576,7 +1576,7 @@ static bool fmtPieces(const char *lit, XArg *a, int na, bool pieces, char *out, 
             else bputf(&o, "%sformat_float(%s, %d)", np++ ? (pieces ? ", " : " + ") : "", x.s, prec < 0 ? 6 : prec);
         } else if ((k == 'd' && prec < 0 && !strcmp(x.t, "Int")) || (k == 's' && prec < 0 && x.t[0])) {
             if (!pieces && !asText(&x)) return false;
-            if (!pieces) paren(&x, P_ADD + 1);
+            if (!pieces) paren(&x, CS_P_ADD + 1);
             bputf(&o, "%s%s", np++ ? (pieces ? ", " : " + ") : "", x.s);
         } else return false;
         seg = c;
@@ -1641,8 +1641,8 @@ static bool xStatic(SCx *cx, int i, XV *v) {
     } else if (isStr && call && g_java && !strcmp(m, "format") && na >= 1 && a[0].v.s[0] == '"' && !strcmp(a[0].v.t, "Text")) {
         char s[1300];
         bool nl;
-        cx->forms |= F_FMT;
-        ok = fmtPieces(a[0].v.s, a + 1, na - 1, false, s, sizeof(s), &nl) && !nl && xset(v, "Text", P_ADD, "%s", s);
+        cx->forms |= CS_F_FMT;
+        ok = fmtPieces(a[0].v.s, a + 1, na - 1, false, s, sizeof(s), &nl) && !nl && xset(v, "Text", CS_P_ADD, "%s", s);
     } else if (isStr && call) {
         if ((!strcmp(m, "Join") || (g_java && !strcmp(m, "join"))) && na == 2 && !strcmp(a[0].v.t, "Text")) {
             XV l = a[1].v;
@@ -1650,16 +1650,16 @@ static bool xStatic(SCx *cx, int i, XV *v) {
             snprintf(hint, sizeof(hint), "%s", cx->declName[0] ? cx->declName : "parts");
             if (cx->declName[0]) snprintf(hint, sizeof(hint), "%sParts", cx->declName);
             if (!textItems(cx, &l, hint)) goto done;
-            cx->forms |= F_METHOD;
-            ok = xset(v, "Text", P_ATOM, "join(%s, %s)", l.s, a[0].v.s);
+            cx->forms |= CS_F_METHOD;
+            ok = xset(v, "Text", CS_P_ATOM, "join(%s, %s)", l.s, a[0].v.s);
         } else if ((!strcmp(m, "IsNullOrEmpty") || !strcmp(m, "IsNullOrWhiteSpace")) && na == 1 &&
                    !strcmp(a[0].v.t, "Text")) {
-            cx->forms |= F_METHOD;
+            cx->forms |= CS_F_METHOD;
             if (m[8] == 'E') {
                 XV x = a[0].v;
-                paren(&x, P_ADD);
-                ok = xset(v, "Bool", P_CMP, "%s == \"\"", x.s);
-            } else ok = xset(v, "Bool", P_CMP, "trim(%s) == \"\"", a[0].v.s);
+                paren(&x, CS_P_ADD);
+                ok = xset(v, "Bool", CS_P_CMP, "%s == \"\"", x.s);
+            } else ok = xset(v, "Bool", CS_P_CMP, "trim(%s) == \"\"", a[0].v.s);
         } else if (!strcmp(m, "Concat") && na >= 1) {
             char s[1300];
             SBuf b;
@@ -1667,33 +1667,33 @@ static bool xStatic(SCx *cx, int i, XV *v) {
             for (int k = 0; k < na; k++) {
                 XV x = a[k].v;
                 if (x.pipe || x.opt || !asText(&x)) goto done;
-                paren(&x, P_ADD + 1);
+                paren(&x, CS_P_ADD + 1);
                 bputf(&b, "%s%s", k ? " + " : "", x.s);
             }
-            ok = b.ok && xset(v, "Text", na > 1 ? P_ADD : P_ATOM, "%s", s);
+            ok = b.ok && xset(v, "Text", na > 1 ? CS_P_ADD : CS_P_ATOM, "%s", s);
         }
-    } else if (isStr && !call && !strcmp(m, "Empty")) ok = xset(v, "Text", P_ATOM, "\"\"");
+    } else if (isStr && !call && !strcmp(m, "Empty")) ok = xset(v, "Text", CS_P_ATOM, "\"\"");
     else if ((isInt || isReal) && call) {
         if ((!strcmp(m, "Parse") || (g_java && (!strcmp(m, "parseInt") || !strcmp(m, "parseLong") ||
                                                 !strcmp(m, "parseDouble") || !strcmp(m, "parseFloat") ||
                                                 !strcmp(m, "valueOf")))) &&
             na == 1 && !strcmp(a[0].v.t, "Text")) {
-            cx->forms |= F_CONV;
-            ok = xset(v, isInt ? "Int" : "Real", P_ATOM, "%s(%s)", isInt ? "parse_int" : "parse_float", a[0].v.s);
+            cx->forms |= CS_F_CONV;
+            ok = xset(v, isInt ? "Int" : "Real", CS_P_ATOM, "%s(%s)", isInt ? "parse_int" : "parse_float", a[0].v.s);
         } else if (!strcmp(m, "TryParse")) ok = xTryParse(cx, isInt, a, na, v);
     } else if (g_java && !strcmp(cl, "Collectors") && call &&
                (!strcmp(m, "toList") || !strcmp(m, "toUnmodifiableList") || !strcmp(m, "joining"))) {
         /* what `collect(...)` makes: a list as it is, or one text */
         if ((!strcmp(m, "toList") || !strcmp(m, "toUnmodifiableList")) && !na) {
-            ok = xset(v, "", P_ATOM, "toList");
+            ok = xset(v, "", CS_P_ATOM, "toList");
             v->sym = true;
         } else if (!strcmp(m, "joining") && na <= 1 && (!na || !strcmp(a[0].v.t, "Text"))) {
-            ok = xset(v, "", P_ATOM, "joining");
+            ok = xset(v, "", CS_P_ATOM, "joining");
             v->sym = true;
             snprintf(v->src, sizeof(v->src), "%s", na ? a[0].v.s : "\"\"");
         }
     } else if (g_java && !strcmp(cl, "Collectors") && call && !strcmp(m, "counting") && !na) {
-        ok = xset(v, "", P_ATOM, "counting");
+        ok = xset(v, "", CS_P_ATOM, "counting");
         v->sym = true;
     } else if (g_java && !strcmp(cl, "Collectors") && call && !strcmp(m, "groupingBy") && na >= 1 && na <= 3 &&
                a[0].v.clo) {
@@ -1730,11 +1730,11 @@ static bool xStatic(SCx *cx, int i, XV *v) {
         if ((!strcmp(m, "comparing") || !strcmp(m, "comparingInt") || !strcmp(m, "comparingDouble") ||
              !strcmp(m, "comparingLong")) &&
             a[0].v.clo && (na == 1 || (na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "reverseOrder")))) {
-            xset(v, "", P_ATOM, "comparator");
+            xset(v, "", CS_P_ATOM, "comparator");
             v->cmpr = true;
             ok = ckAdd(v, &a[0].v, na == 2);
         } else if ((!strcmp(m, "reverseOrder") || !strcmp(m, "naturalOrder")) && !na) {
-            ok = xset(v, "", P_ATOM, "%s", m);
+            ok = xset(v, "", CS_P_ATOM, "%s", m);
             v->sym = true;
         }
     } else if (g_java && (!strcmp(cl, "List") || !strcmp(cl, "Arrays") || !strcmp(cl, "Set")) && call &&
@@ -1754,10 +1754,10 @@ static bool xStatic(SCx *cx, int i, XV *v) {
         }
         char lt[64];
         snprintf(lt, sizeof(lt), "%s[]", et);
-        ok = good && b.ok && xset(v, lt, P_ATOM, "[%s]", s);
+        ok = good && b.ok && xset(v, lt, CS_P_ATOM, "[%s]", s);
     } else if (g_java && !strcmp(cl, "Math") && call && na == 1 && !strcmp(m, "round") && isNum(a[0].v.t)) {
         asReal(&a[0].v);
-        ok = xset(v, "Int", P_ATOM, "round(%s)", a[0].v.s);
+        ok = xset(v, "Int", CS_P_ATOM, "round(%s)", a[0].v.s);
     } else if (!strcmp(cl, "Math") && call) {
         if (g_java && m[0] && islower((unsigned char)m[0])) m[0] = (char)toupper((unsigned char)m[0]);
         if ((!strcmp(m, "Max") || !strcmp(m, "Min")) && na == 2 && isNum(a[0].v.t) && isNum(a[1].v.t)) {
@@ -1765,16 +1765,16 @@ static bool xStatic(SCx *cx, int i, XV *v) {
                 asReal(&a[0].v);
                 asReal(&a[1].v);
             }
-            ok = xset(v, a[0].v.t, P_ATOM, "%s_of([%s, %s])", m[1] == 'a' ? "max" : "min", a[0].v.s, a[1].v.s);
-        } else if (!strcmp(m, "Abs") && na == 1 && isNum(a[0].v.t)) ok = xset(v, a[0].v.t, P_ATOM, "abs(%s)", a[0].v.s);
+            ok = xset(v, a[0].v.t, CS_P_ATOM, "%s_of([%s, %s])", m[1] == 'a' ? "max" : "min", a[0].v.s, a[1].v.s);
+        } else if (!strcmp(m, "Abs") && na == 1 && isNum(a[0].v.t)) ok = xset(v, a[0].v.t, CS_P_ATOM, "abs(%s)", a[0].v.s);
         else if (!strcmp(m, "Sqrt") && na == 1 && isNum(a[0].v.t)) {
             asReal(&a[0].v);
-            ok = xset(v, "Real", P_ATOM, "sqrt(%s)", a[0].v.s);
+            ok = xset(v, "Real", CS_P_ATOM, "sqrt(%s)", a[0].v.s);
         }
     } else if (!strcmp(cl, "Convert") && call && na == 1) {
-        if (!strcmp(m, "ToInt32") && !strcmp(a[0].v.t, "Text")) ok = xset(v, "Int", P_ATOM, "parse_int(%s)", a[0].v.s);
+        if (!strcmp(m, "ToInt32") && !strcmp(a[0].v.t, "Text")) ok = xset(v, "Int", CS_P_ATOM, "parse_int(%s)", a[0].v.s);
         else if ((!strcmp(m, "ToDouble") || !strcmp(m, "ToDecimal")) && !strcmp(a[0].v.t, "Text"))
-            ok = xset(v, "Real", P_ATOM, "parse_float(%s)", a[0].v.s);
+            ok = xset(v, "Real", CS_P_ATOM, "parse_float(%s)", a[0].v.s);
         else if ((!strcmp(m, "ToDouble") || !strcmp(m, "ToDecimal")) && isNum(a[0].v.t)) {
             *v = a[0].v;
             asReal(v);
@@ -1783,17 +1783,17 @@ static bool xStatic(SCx *cx, int i, XV *v) {
             *v = a[0].v;
             ok = asText(v);
         }
-        if (ok) cx->forms |= F_CONV;
+        if (ok) cx->forms |= CS_F_CONV;
     } else if (!strcmp(cl, "Enumerable") && call && !strcmp(m, "Range") && na == 2 && !strcmp(a[0].v.t, "Int") &&
                !strcmp(a[1].v.t, "Int")) {
         char lo[160], hi[160];
         snprintf(lo, sizeof(lo), "%s", a[0].v.s);
         if (!strcmp(lo, "0")) snprintf(hi, sizeof(hi), "%s", a[1].v.s);
         else {
-            paren(&a[1].v, P_ADD + 1);
+            paren(&a[1].v, CS_P_ADD + 1);
             snprintf(hi, sizeof(hi), "%s + %s", lo, a[1].v.s);
         }
-        ok = xset(v, "Int", P_ATOM, "%s..%s", lo, hi);
+        ok = xset(v, "Int", CS_P_ATOM, "%s..%s", lo, hi);
         v->rng = true;
         snprintf(v->lo, sizeof(v->lo), "%s", lo);
         snprintf(v->hi, sizeof(v->hi), "%s", hi);
@@ -1816,7 +1816,7 @@ static bool xNew(SCx *cx, int i, XV *v) {
         if (!cx->declTy[0]) return false;
         snprintf(ty, sizeof(ty), "%s", cx->declTy);
         te = k;
-    } else if (g_t[k].k == K_ID && tIs(k + 1, "<") && tIs(k + 2, ">")) {
+    } else if (g_t[k].k == CS_K_ID && tIs(k + 1, "<") && tIs(k + 2, ">")) {
         /* Java's `new ArrayList<>()`: the declaration's type */
         char gn[32];
         tokText(k, gn, sizeof(gn));
@@ -1829,7 +1829,7 @@ static bool xNew(SCx *cx, int i, XV *v) {
              * 1375) */
             if (strcmp(cx->declTy, "Text[]")) return false;
             snprintf(ty, sizeof(ty), "Map[Text, Bool]");
-            cx->forms |= F_MAP;
+            cx->forms |= CS_F_MAP;
         } else {
             if (!cx->declTy[0] || !((lst && isList(cx->declTy)) || (mp && isMap(cx->declTy)))) return false;
             snprintf(ty, sizeof(ty), "%s", cx->declTy);
@@ -1855,7 +1855,7 @@ static bool xNew(SCx *cx, int i, XV *v) {
         te++;
     }
     int after = te;
-    cx->forms |= F_NEW;
+    cx->forms |= CS_F_NEW;
     STy *T = ty[0] ? findTy(cx, ty) : NULL;
     if (T) {
         char lit[1300];
@@ -1894,7 +1894,7 @@ static bool xNew(SCx *cx, int i, XV *v) {
                 int e = findTop(q, ci, ",");
                 if (e < 0) e = ci;
                 if (e == q) break;
-                if (g_t[q].k != K_ID || !(tIs(q + 1, "=") || tIs(q + 1, ":"))) return false;
+                if (g_t[q].k != CS_K_ID || !(tIs(q + 1, "=") || tIs(q + 1, ":"))) return false;
                 char f[32];
                 tokText(q, f, sizeof(f));
                 int fi = -1;
@@ -1915,13 +1915,13 @@ static bool xNew(SCx *cx, int i, XV *v) {
             if (T->fd[f][0] && !given[f]) bputf(&b, "%s%s: %s", put++ ? ", " : "", T->fn[f], T->fd[f]);
         bput(&b, put ? " }" : "}");
         g_p = after;
-        return b.ok && xset(v, ty, P_ATOM, "%s", lit);
+        return b.ok && xset(v, ty, CS_P_ATOM, "%s", lit);
     }
     if (args >= 0 && closeOf(args) != args + 1) return false;
     if (isMap(ty)) {
         g_p = after;
         if (init < 0) {
-            xset(v, ty, P_ATOM, "{}");
+            xset(v, ty, CS_P_ATOM, "{}");
             v->tree = tree;
             v->ins = ins;
             return true;
@@ -1953,11 +1953,11 @@ static bool xNew(SCx *cx, int i, XV *v) {
             q = e + 1;
         }
         bput(&o, "}");
-        return o.ok && xset(v, ty, P_ATOM, "%s", out);
+        return o.ok && xset(v, ty, CS_P_ATOM, "%s", out);
     }
     if (ty[0] && !isList(ty)) return false;
     g_p = after;
-    if (init < 0) return ty[0] && xset(v, ty, P_ATOM, "[]");
+    if (init < 0) return ty[0] && xset(v, ty, CS_P_ATOM, "[]");
     return initList(cx, init, ty, v);
 }
 
@@ -1985,8 +1985,8 @@ static bool initList(SCx *cx, int init, const char *ty, XV *v) {
     if (!o.ok || !et[0]) return false;
     char lt[64];
     snprintf(lt, sizeof(lt), "%s[]", et);
-    cx->forms |= F_LIST;
-    return xset(v, lt, P_ATOM, "%s", out);
+    cx->forms |= CS_F_LIST;
+    return xset(v, lt, CS_P_ATOM, "%s", out);
 }
 
 /* a map's entries as a list of `<M>Entry { Key; Value }` records, made before the line */
@@ -2021,8 +2021,8 @@ static bool mapEntries(SCx *cx, XV *r, XV *l, bool srt) {
     char lt[64];
     snprintf(lt, sizeof(lt), "%s[]", et);
     addVs(cx, lst, lt, scopeEnd(cx, cx->line));
-    xset(l, lt, P_ATOM, "%s", lst);
-    cx->forms |= F_MAP;
+    xset(l, lt, CS_P_ATOM, "%s", lst);
+    cx->forms |= CS_F_MAP;
     return true;
 }
 
@@ -2041,7 +2041,7 @@ static bool sortText(XV *v) {
     for (int i = v->nsk - 1; i >= 0; i--) bputf(&c, ", \"%s\")", v->skf[i]);
     if (!c.ok) return false;
     snprintf(v->s, sizeof(v->s), "%s", cur);
-    v->pr = P_ATOM;
+    v->pr = CS_P_ATOM;
     return true;
 }
 
@@ -2065,8 +2065,8 @@ static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     if (!strcmp(k.s, "zzK")) {
         /* a list of numbers or texts by itself */
         if (then || findTy(cx, et)) return false;
-        cx->forms |= F_SORT | F_LINQ;
-        return xset(v, r->t, P_ATOM, "%s(%s)", desc ? "sorted_desc" : "sorted", r->s);
+        cx->forms |= CS_F_SORT | CS_F_LINQ;
+        return xset(v, r->t, CS_P_ATOM, "%s(%s)", desc ? "sorted_desc" : "sorted", r->s);
     }
     if (strncmp(k.s, "zzK.", 4) || !wordOnly(k.s + 4) || !findTy(cx, et)) return false;
     snprintf(field, sizeof(field), "%s", k.s + 4);
@@ -2078,7 +2078,7 @@ static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     } else {
         char src[300];
         snprintf(src, sizeof(src), "%s", r->s);
-        xset(v, t, P_ATOM, "%s", src);
+        xset(v, t, CS_P_ATOM, "%s", src);
         snprintf(v->srtSrc, sizeof(v->srtSrc), "%s", src);
         v->srt = true;
         v->nsk = 0;
@@ -2086,7 +2086,7 @@ static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     snprintf(v->skf[v->nsk], sizeof(v->skf[0]), "%s", field);
     v->skd[v->nsk] = desc;
     v->nsk++;
-    cx->forms |= F_SORT | F_LINQ;
+    cx->forms |= CS_F_SORT | CS_F_LINQ;
     return sortText(v);
 }
 
@@ -2107,10 +2107,10 @@ static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
             if (!pipeItem(cx, &l, item, sizeof(item))) return false;
             XV c;
             if (!xCloBody(cx, f, l.t, item, NULL, NULL, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt) return false;
-            paren(&c, P_UN);
+            paren(&c, CS_P_UN);
             char st[700];
             /* `!x` fails when x holds, `!(a == b)` when a == b: no `!!` */
-            const char *pos = c.pr == P_UN && c.s[0] == '!' ? c.s + 1 : NULL;
+            const char *pos = c.pr == CS_P_UN && c.s[0] == '!' ? c.s + 1 : NULL;
             size_t pn = pos ? strlen(pos) : 0;
             if (pos && pos[0] == '(' && pos[pn - 1] == ')') {
                 int d = 0;
@@ -2145,19 +2145,19 @@ static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     if (!isList(l.t)) return false;
     char et[64];
     elemOf(l.t, et, sizeof(et));
-    cx->forms |= F_LINQ;
-    if (!strcmp(m, "Sum")) return isNum(et) && xset(v, et, P_ATOM, "sum(%s)", l.s);
+    cx->forms |= CS_F_LINQ;
+    if (!strcmp(m, "Sum")) return isNum(et) && xset(v, et, CS_P_ATOM, "sum(%s)", l.s);
     if (!strcmp(m, "Average")) {
         if (!isNum(et)) return false;
-        if (!strcmp(et, "Real")) return xset(v, "Real", P_MUL, "sum(%s) / real(length(%s))", l.s, l.s);
-        return xset(v, "Real", P_MUL, "real(sum(%s)) / real(length(%s))", l.s, l.s);
+        if (!strcmp(et, "Real")) return xset(v, "Real", CS_P_MUL, "sum(%s) / real(length(%s))", l.s, l.s);
+        return xset(v, "Real", CS_P_MUL, "real(sum(%s)) / real(length(%s))", l.s, l.s);
     }
-    if (!strcmp(m, "Max") || !strcmp(m, "Min")) return isNum(et) && xset(v, et, P_ATOM, "%s_of(%s)", m[1] == 'a' ? "max" : "min", l.s);
-    if (!strcmp(m, "Count")) return xset(v, "Int", P_ATOM, "length(%s)", l.s);
-    if (!strcmp(m, "Any")) return xset(v, "Bool", P_CMP, "length(%s) > 0", l.s);
-    if (!strcmp(m, "All")) return xset(v, "Bool", P_CMP, "length(%s) == 0", l.s);
-    if (!strcmp(m, "First") || !strcmp(m, "FirstOrDefault")) return xset(v, et, P_ATOM, "%s[0]", l.s);
-    if (!strcmp(m, "Last")) return xset(v, et, P_ATOM, "%s[length(%s) - 1]", l.s, l.s);
+    if (!strcmp(m, "Max") || !strcmp(m, "Min")) return isNum(et) && xset(v, et, CS_P_ATOM, "%s_of(%s)", m[1] == 'a' ? "max" : "min", l.s);
+    if (!strcmp(m, "Count")) return xset(v, "Int", CS_P_ATOM, "length(%s)", l.s);
+    if (!strcmp(m, "Any")) return xset(v, "Bool", CS_P_CMP, "length(%s) > 0", l.s);
+    if (!strcmp(m, "All")) return xset(v, "Bool", CS_P_CMP, "length(%s) == 0", l.s);
+    if (!strcmp(m, "First") || !strcmp(m, "FirstOrDefault")) return xset(v, et, CS_P_ATOM, "%s[0]", l.s);
+    if (!strcmp(m, "Last")) return xset(v, et, CS_P_ATOM, "%s[length(%s) - 1]", l.s, l.s);
     return false;
 }
 
@@ -2224,8 +2224,8 @@ static bool linqGroup(SCx *cx, XV *r, XV *f, XV *v) {
     snprintf(lt, sizeof(lt), "%s[]", gt);
     addVs(cx, mapNm, mt, scopeEnd(cx, cx->line));
     addVs(cx, lst, lt, scopeEnd(cx, cx->line));
-    cx->forms |= F_MAP | F_LINQ | F_CLOSURE | F_GROUP;
-    return xset(v, lt, P_ATOM, "%s", lst);
+    cx->forms |= CS_F_MAP | CS_F_LINQ | CS_F_CLOSURE | CS_F_GROUP;
+    return xset(v, lt, CS_P_ATOM, "%s", lst);
 }
 
 static bool isAgg(const char *m) {
@@ -2310,8 +2310,8 @@ static bool javaGroup(SCx *cx, XV *r, XV *g, XV *v) {
                     mt, ev, l.s, bind, nm, kx, nm, kx, nm, kx, nm, kx, ev);
     if (!ok) return false;
     if (!own) addVs(cx, nm, mt, scopeEnd(cx, cx->line));
-    cx->forms |= F_MAP | F_GROUP | F_LINQ | F_CLOSURE;
-    if (!xset(v, mt, P_ATOM, "%s", nm)) return false;
+    cx->forms |= CS_F_MAP | CS_F_GROUP | CS_F_LINQ | CS_F_CLOSURE;
+    if (!xset(v, mt, CS_P_ATOM, "%s", nm)) return false;
     v->tree = g->tree;
     v->ins = g->ins;
     v->done = own;
@@ -2346,7 +2346,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (d.opt || d.pipe || d.clo || !t[0]) return -1;
         if (!strcmp(t, "Real")) asReal(&d);
         if (strcmp(d.t, t)) return -1;
-        return xset(v, t, P_TERN, "if %s { %s } else { %s }", r->has, r->s, d.s) ? 1 : -1;
+        return xset(v, t, CS_P_TERN, "if %s { %s } else { %s }", r->has, r->s, d.s) ? 1 : -1;
     }
     if (r->opt && call && !na && (!strcmp(m, "getAsDouble") || !strcmp(m, "getAsInt") || !strcmp(m, "orElseThrow"))) {
         *v = *r;
@@ -2361,10 +2361,10 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             asReal(r);
             asReal(&x);
         }
-        paren(r, P_CMP + 1);
-        paren(&x, P_CMP + 1);
-        if (m[0] == 'e') return xset(v, "Bool", P_CMP, "%s == %s", r->s, x.s) ? 1 : -1;
-        xset(v, "Int", P_ATOM, "compareTo");
+        paren(r, CS_P_CMP + 1);
+        paren(&x, CS_P_CMP + 1);
+        if (m[0] == 'e') return xset(v, "Bool", CS_P_CMP, "%s == %s", r->s, x.s) ? 1 : -1;
+        xset(v, "Int", CS_P_ATOM, "compareTo");
         v->cmp = true;
         snprintf(v->cmpL, sizeof(v->cmpL), "%s", r->s);
         snprintf(v->cmpR, sizeof(v->cmpR), "%s", x.s);
@@ -2378,22 +2378,22 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                 { "endsWith", "EndsWith", true },  { "replace", "Replace", true },    { "split", "Split", true },
                 { "toString", "ToString", true },  { NULL, NULL, false } };
     if (text) {
-        if (call && !na && !strcmp(m, "length")) return xset(v, "Int", P_ATOM, "length(%s)", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "length")) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
         if (call && !na && (!strcmp(m, "isEmpty") || !strcmp(m, "isBlank"))) {
-            if (m[2] == 'B') return xset(v, "Bool", P_CMP, "trim(%s) == \"\"", r->s) ? 1 : -1;
-            paren(r, P_CMP + 1);
-            return xset(v, "Bool", P_CMP, "%s == \"\"", r->s) ? 1 : -1;
+            if (m[2] == 'B') return xset(v, "Bool", CS_P_CMP, "trim(%s) == \"\"", r->s) ? 1 : -1;
+            paren(r, CS_P_CMP + 1);
+            return xset(v, "Bool", CS_P_CMP, "%s == \"\"", r->s) ? 1 : -1;
         }
         if (call && na == 1 && !strcmp(m, "charAt") && !strcmp(a[0].v.t, "Int")) {
-            paren(r, P_ATOM);
-            return xset(v, "Text", P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
+            paren(r, CS_P_ATOM);
+            return xset(v, "Text", CS_P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
         }
         if (call && (na == 1 || na == 2) && !strcmp(m, "substring")) {
             /* Java's second number is where it stops, not a length */
             if (strcmp(a[0].v.t, "Int") || (na == 2 && strcmp(a[1].v.t, "Int"))) return -1;
-            paren(r, P_ATOM);
-            if (na == 1) return xset(v, "Text", P_ATOM, "%s[%s..length(%s)]", r->s, a[0].v.s, r->s) ? 1 : -1;
-            return xset(v, "Text", P_ATOM, "%s[%s..%s]", r->s, a[0].v.s, a[1].v.s) ? 1 : -1;
+            paren(r, CS_P_ATOM);
+            if (na == 1) return xset(v, "Text", CS_P_ATOM, "%s[%s..length(%s)]", r->s, a[0].v.s, r->s) ? 1 : -1;
+            return xset(v, "Text", CS_P_ATOM, "%s[%s..%s]", r->s, a[0].v.s, a[1].v.s) ? 1 : -1;
         }
         for (int i = 0; ren[i].j; i++)
             if (!strcmp(m, ren[i].j) && call == ren[i].call) {
@@ -2417,7 +2417,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             if (!isNum(et)) return -1;
             *v = *r;
             v->srt = false;
-            cx->forms |= F_LINQ;
+            cx->forms |= CS_F_LINQ;
             return 1;
         }
         if (call && !na &&
@@ -2431,7 +2431,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             if (!isList(l.t)) return -1;
             elemOf(l.t, et, sizeof(et));
             if (!isNum(et)) return -1;
-            cx->forms |= F_LINQ;
+            cx->forms |= CS_F_LINQ;
             if (!strcmp(m, "average")) {
                 /* an `OptionalDouble`: the mean, there when the list has items */
                 if (!linqAgg(cx, &l, "Average", NULL, v)) return -1;
@@ -2439,10 +2439,10 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                 snprintf(v->has, sizeof(v->has), "length(%s) > 0", l.s);
                 return 1;
             }
-            if (m[3] == 'C') return xset(v, "Int", P_ATOM, "length(%s)", l.s) ? 1 : -1;
-            if (m[3] == 'S') return xset(v, et, P_ATOM, "sum(%s)", l.s) ? 1 : -1;
+            if (m[3] == 'C') return xset(v, "Int", CS_P_ATOM, "length(%s)", l.s) ? 1 : -1;
+            if (m[3] == 'S') return xset(v, et, CS_P_ATOM, "sum(%s)", l.s) ? 1 : -1;
             if (m[3] == 'A') return linqAgg(cx, &l, "Average", NULL, v) ? 1 : -1;
-            return xset(v, et, P_ATOM, "%s_of(%s)", m[4] == 'a' ? "max" : "min", l.s) ? 1 : -1;
+            return xset(v, et, CS_P_ATOM, "%s_of(%s)", m[4] == 'a' ? "max" : "min", l.s) ? 1 : -1;
         }
         if (call && na == 1 && !strcmp(m, "collect") && a[0].v.sym) {
             if (!strcmp(a[0].v.s, "toList")) {
@@ -2455,7 +2455,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                 snprintf(hint, sizeof(hint), "%s", cx->declName[0] ? cx->declName : "parts");
                 if (cx->declName[0]) snprintf(hint, sizeof(hint), "%sParts", cx->declName);
                 if (!textItems(cx, &l, hint)) return -1;
-                return xset(v, "Text", P_ATOM, "join(%s, %s)", l.s, a[0].v.src) ? 1 : -1;
+                return xset(v, "Text", CS_P_ATOM, "join(%s, %s)", l.s, a[0].v.src) ? 1 : -1;
             }
             return -1;
         }
@@ -2469,17 +2469,17 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             char et[64];
             elemOf(l.t, et, sizeof(et));
             if (findTy(cx, et) || isList(et) || isMap(et)) return -1;
-            cx->forms |= F_LINQ | (m[0] == 's' ? F_SORT : 0);
-            return xset(v, l.t, P_ATOM, "%s(%s)", m[0] == 's' ? "sorted" : "unique", l.s) ? 1 : -1;
+            cx->forms |= CS_F_LINQ | (m[0] == 's' ? CS_F_SORT : 0);
+            return xset(v, l.t, CS_P_ATOM, "%s(%s)", m[0] == 's' ? "sorted" : "unique", l.s) ? 1 : -1;
         }
-        if (!r->pipe && !call && !strcmp(m, "length")) return xset(v, "Int", P_ATOM, "length(%s)", r->s) ? 1 : -1;
-        if (!r->pipe && call && !na && !strcmp(m, "size")) return xset(v, "Int", P_ATOM, "length(%s)", r->s) ? 1 : -1;
-        if (!r->pipe && call && !na && !strcmp(m, "isEmpty")) return xset(v, "Bool", P_CMP, "length(%s) == 0", r->s) ? 1 : -1;
+        if (!r->pipe && !call && !strcmp(m, "length")) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
+        if (!r->pipe && call && !na && !strcmp(m, "size")) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
+        if (!r->pipe && call && !na && !strcmp(m, "isEmpty")) return xset(v, "Bool", CS_P_CMP, "length(%s) == 0", r->s) ? 1 : -1;
         if (!r->pipe && call && na == 1 && !strcmp(m, "get") && !strcmp(a[0].v.t, "Int")) {
             char et[64];
             elemOf(t, et, sizeof(et));
-            paren(r, P_ATOM);
-            return xset(v, et, P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
+            paren(r, CS_P_ATOM);
+            return xset(v, et, CS_P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
         }
         static const struct {
             const char *j, *c;
@@ -2500,24 +2500,24 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (!strcmp(vt, "Bool") && call && na == 1 && !strcmp(m, "contains") && !strcmp(a[0].v.t, "Text") &&
             !a[0].v.opt && !a[0].v.pipe) {
             /* a `Set<String>`, a `Map[Text, Bool]`: `s.contains(x)` */
-            cx->forms |= F_MAP;
-            return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+            cx->forms |= CS_F_MAP;
+            return xset(v, "Bool", CS_P_ATOM, "has(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
         }
         if (!strcmp(vt, "Bool") && call && !na && !strcmp(m, "stream")) {
-            cx->forms |= F_MAP | (r->tree ? F_ORDER : 0);
-            return xset(v, "Text[]", P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
+            cx->forms |= CS_F_MAP | (r->tree ? CS_F_ORDER : 0);
+            return xset(v, "Text[]", CS_P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
         }
         if (call && na == 1 && !strcmp(m, "get") && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe) {
-            paren(r, P_ATOM);
-            return xset(v, vt, P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
+            paren(r, CS_P_ATOM);
+            return xset(v, vt, CS_P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
         }
         if (call && !na && !strcmp(m, "keySet")) {
-            cx->forms |= F_MAP | (r->tree ? F_ORDER : 0);
+            cx->forms |= CS_F_MAP | (r->tree ? CS_F_ORDER : 0);
             /* Aether's keys come in the order they were put; a `HashMap`'s order is none in particular */
-            return xset(v, "Text[]", P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
+            return xset(v, "Text[]", CS_P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
         }
-        if (call && !na && !strcmp(m, "size")) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
-        if (call && !na && !strcmp(m, "isEmpty")) return xset(v, "Bool", P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "size")) return xset(v, "Int", CS_P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "isEmpty")) return xset(v, "Bool", CS_P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "values")) {
             if (r->tree) return -1;
             snprintf(mo, mn, "Values");
@@ -2526,7 +2526,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         }
         if (call && !na && !strcmp(m, "entrySet")) {
             XV l;
-            cx->forms |= F_MAP | (r->tree ? F_ORDER : 0);
+            cx->forms |= CS_F_MAP | (r->tree ? CS_F_ORDER : 0);
             if (!mapEntries(cx, r, &l, !r->ins)) return -1;
             *v = l;
             return 1;
@@ -2568,7 +2568,7 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             unwrap(v);
             return true;
         }
-        if (!call && !strcmp(m, "HasValue")) return xset(v, "Bool", P_ATOM, "%s", r->has);
+        if (!call && !strcmp(m, "HasValue")) return xset(v, "Bool", CS_P_ATOM, "%s", r->has);
         return false;
     }
     if (call && !na && (!strcmp(m, "ToList") || !strcmp(m, "ToArray") || !strcmp(m, "AsEnumerable"))) {
@@ -2578,10 +2578,10 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (!r->pipe && strcmp(m, "Key") && isGroupTy(findTy(cx, r->t))) {
         /* a group's `Count()`, `Average(...)`, `OrderBy(...)` are its items' */
         char s2[1300], t2[64];
-        paren(r, P_ATOM);
+        paren(r, CS_P_ATOM);
         snprintf(s2, sizeof(s2), "%s.Items", r->s);
         snprintf(t2, sizeof(t2), "%s", findTy(cx, r->t)->ft[1]);
-        xset(r, t2, P_ATOM, "%s", s2);
+        xset(r, t2, CS_P_ATOM, "%s", s2);
     }
     if (call && na == 1 && a[0].v.clo && !strcmp(m, "GroupBy")) return linqGroup(cx, r, &a[0].v, v);
     if (call && na == 1 && a[0].v.clo && (!strncmp(m, "OrderBy", 7) || !strncmp(m, "ThenBy", 6)))
@@ -2595,7 +2595,7 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (r->pipe) {
         if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Select") || !strcmp(m, "Where"))) {
             *v = *r;
-            cx->forms |= F_LINQ | F_CLOSURE;
+            cx->forms |= CS_F_LINQ | CS_F_CLOSURE;
             return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
         }
         char hint[48];
@@ -2608,9 +2608,9 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (T && call && !na && g_java && fieldTy(T, m)) {
         /* a record's `r.city()` is its field */
         const char *ft = fieldTy(T, m);
-        paren(r, P_ATOM);
-        cx->forms |= F_TYPE;
-        return xset(v, ft, P_ATOM, "%s.%s", r->s, m);
+        paren(r, CS_P_ATOM);
+        cx->forms |= CS_F_TYPE;
+        return xset(v, ft, CS_P_ATOM, "%s.%s", r->s, m);
     }
     if (T && call && !na && g_java) {
         /* Java's `o.total()`: a method of the record, told as a function, `orderTotal(o)` */
@@ -2619,30 +2619,30 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         size_t jl = strlen(jn);
         snprintf(jn + jl, sizeof(jn) - jl, "%c%s", toupper((unsigned char)m[0]), m + 1);
         for (int i = 0; i < T->nc; i++)
-            if (!strcmp(T->cn[i], m) || !strcmp(T->cf[i], jn)) return xset(v, T->ct[i], P_ATOM, "%s(%s)", T->cf[i], r->s);
+            if (!strcmp(T->cn[i], m) || !strcmp(T->cf[i], jn)) return xset(v, T->ct[i], CS_P_ATOM, "%s(%s)", T->cf[i], r->s);
     }
     if (T && !call) {
         const char *ft = fieldTy(T, m);
         if (ft) {
-            paren(r, P_ATOM);
-            return xset(v, ft, P_ATOM, "%s.%s", r->s, m);
+            paren(r, CS_P_ATOM);
+            return xset(v, ft, CS_P_ATOM, "%s.%s", r->s, m);
         }
         for (int i = 0; i < T->nc; i++)
-            if (!strcmp(T->cn[i], m)) return xset(v, T->ct[i], P_ATOM, "%s(%s)", T->cf[i], r->s);
+            if (!strcmp(T->cn[i], m)) return xset(v, T->ct[i], CS_P_ATOM, "%s(%s)", T->cf[i], r->s);
         return false;
     }
     if (isMap(t)) {
         char vt[64];
         valOf(t, vt, sizeof(vt));
-        if (!strcmp(m, "Keys") && !call) return xset(v, "Text[]", P_ATOM, "keys(%s)", r->s);
+        if (!strcmp(m, "Keys") && !call) return xset(v, "Text[]", CS_P_ATOM, "keys(%s)", r->s);
         if (!strcmp(m, "Values") && !call) {
             char lt[64];
             snprintf(lt, sizeof(lt), "%s[]", vt);
-            return xset(v, lt, P_ATOM, "values(%s)", r->s);
+            return xset(v, lt, CS_P_ATOM, "values(%s)", r->s);
         }
-        if (!strcmp(m, "Count") && (!call || !na)) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s);
+        if (!strcmp(m, "Count") && (!call || !na)) return xset(v, "Int", CS_P_ATOM, "length(keys(%s))", r->s);
         if (!strcmp(m, "ContainsKey") && call && na == 1 && !strcmp(a[0].v.t, "Text"))
-            return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
+            return xset(v, "Bool", CS_P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "TryGetValue") && call && na == 2 && a[1].out && !strcmp(a[0].v.t, "Text")) {
             /* the value, or a zero one, before the line; the test is `has` */
             char zero[64];
@@ -2653,8 +2653,8 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
                 addVs(cx, a[1].outName, vt, scopeEnd(cx, cx->line));
             } else if (!preAdd(cx, "%s = get(%s, %s, %s);", a[1].outName, r->s, a[0].v.s, zero))
                 return false;
-            cx->forms |= F_MAP | F_TRY;
-            return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
+            cx->forms |= CS_F_MAP | CS_F_TRY;
+            return xset(v, "Bool", CS_P_ATOM, "has(%s, %s)", r->s, a[0].v.s);
         }
         if (!strcmp(m, "GetValueOrDefault") && call && (na == 1 || na == 2) && !strcmp(a[0].v.t, "Text")) {
             char zero[64];
@@ -2663,27 +2663,27 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
                 if (strcmp(a[1].v.t, vt)) return false;
                 snprintf(zero, sizeof(zero), "%s", a[1].v.s);
             } else zeroOf(vt, zero, sizeof(zero));
-            cx->forms |= F_MAP;
-            return xset(v, vt, P_ATOM, "get(%s, %s, %s)", r->s, a[0].v.s, zero);
+            cx->forms |= CS_F_MAP;
+            return xset(v, vt, CS_P_ATOM, "get(%s, %s, %s)", r->s, a[0].v.s, zero);
         }
         if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Where") || !strcmp(m, "Select"))) {
             XV l;
             if (!mapEntries(cx, r, &l, false)) return false;
             *v = l;
             if (!toPipe(cx, v, "entry")) return false;
-            cx->forms |= F_LINQ | F_CLOSURE;
+            cx->forms |= CS_F_LINQ | CS_F_CLOSURE;
             return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
         }
-        if (!strcmp(m, "Any") && call && !na) return xset(v, "Bool", P_CMP, "length(keys(%s)) > 0", r->s);
+        if (!strcmp(m, "Any") && call && !na) return xset(v, "Bool", CS_P_CMP, "length(keys(%s)) > 0", r->s);
         return false;
     }
     if (!strcmp(t, "Text")) {
-        if (!strcmp(m, "Length") && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
-        cx->forms |= F_METHOD;
+        if (!strcmp(m, "Length") && !call) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s);
+        cx->forms |= CS_F_METHOD;
         if (call && !na) {
-            if (!strcmp(m, "Trim")) return xset(v, "Text", P_ATOM, "trim(%s)", r->s);
-            if (!strcmp(m, "ToLower") || !strcmp(m, "ToLowerInvariant")) return xset(v, "Text", P_ATOM, "lower(%s)", r->s);
-            if (!strcmp(m, "ToUpper") || !strcmp(m, "ToUpperInvariant")) return xset(v, "Text", P_ATOM, "upper(%s)", r->s);
+            if (!strcmp(m, "Trim")) return xset(v, "Text", CS_P_ATOM, "trim(%s)", r->s);
+            if (!strcmp(m, "ToLower") || !strcmp(m, "ToLowerInvariant")) return xset(v, "Text", CS_P_ATOM, "lower(%s)", r->s);
+            if (!strcmp(m, "ToUpper") || !strcmp(m, "ToUpperInvariant")) return xset(v, "Text", CS_P_ATOM, "upper(%s)", r->s);
             if (!strcmp(m, "ToString")) {
                 *v = *r;
                 return true;
@@ -2695,7 +2695,7 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
                 if (strstr(a[i].v.s, "RemoveEmptyEntries")) drop = true;
                 else if (!strstr(a[i].v.s, "None")) return false;
             }
-            if (!xset(v, "Text[]", P_ATOM, "split(%s, %s)", r->s, a[0].v.s)) return false;
+            if (!xset(v, "Text[]", CS_P_ATOM, "split(%s, %s)", r->s, a[0].v.s)) return false;
             if (!drop) return true;
             if (!toPipe(cx, v, NULL)) return false;
             char st[200];
@@ -2703,23 +2703,23 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             return pipeWrap(v, st);
         }
         if (call && na == 1 && !strcmp(a[0].v.t, "Text")) {
-            if (!strcmp(m, "Contains")) return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
-            if (!strcmp(m, "StartsWith")) return xset(v, "Bool", P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s);
-            if (!strcmp(m, "EndsWith")) return xset(v, "Bool", P_ATOM, "ends_with(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "Contains")) return xset(v, "Bool", CS_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "StartsWith")) return xset(v, "Bool", CS_P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s);
+            if (!strcmp(m, "EndsWith")) return xset(v, "Bool", CS_P_ATOM, "ends_with(%s, %s)", r->s, a[0].v.s);
             if (!strcmp(m, "Equals")) {
-                paren(r, P_CMP + 1);
-                paren(&a[0].v, P_CMP + 1);
-                return xset(v, "Bool", P_CMP, "%s == %s", r->s, a[0].v.s);
+                paren(r, CS_P_CMP + 1);
+                paren(&a[0].v, CS_P_CMP + 1);
+                return xset(v, "Bool", CS_P_CMP, "%s == %s", r->s, a[0].v.s);
             }
         }
-        if (!strcmp(m, "Replace") && call && na == 2) return xset(v, "Text", P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
+        if (!strcmp(m, "Replace") && call && na == 2) return xset(v, "Text", CS_P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
         if (!strcmp(m, "Substring") && call && na >= 1 && na <= 2 && !strcmp(a[0].v.t, "Int")) {
-            paren(r, P_ATOM);
-            if (na == 1) return xset(v, "Text", P_ATOM, "%s[%s..length(%s)]", r->s, a[0].v.s, r->s);
-            if (!strcmp(a[0].v.s, "0")) return xset(v, "Text", P_ATOM, "%s[0..%s]", r->s, a[1].v.s);
-            paren(&a[0].v, P_ADD);
-            paren(&a[1].v, P_ADD + 1);
-            return xset(v, "Text", P_ATOM, "%s[%s..%s + %s]", r->s, a[0].v.s, a[0].v.s, a[1].v.s);
+            paren(r, CS_P_ATOM);
+            if (na == 1) return xset(v, "Text", CS_P_ATOM, "%s[%s..length(%s)]", r->s, a[0].v.s, r->s);
+            if (!strcmp(a[0].v.s, "0")) return xset(v, "Text", CS_P_ATOM, "%s[0..%s]", r->s, a[1].v.s);
+            paren(&a[0].v, CS_P_ADD);
+            paren(&a[1].v, CS_P_ADD + 1);
+            return xset(v, "Text", CS_P_ATOM, "%s[%s..%s + %s]", r->s, a[0].v.s, a[0].v.s, a[1].v.s);
         }
         return false;
     }
@@ -2732,24 +2732,24 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         const char *s = a[0].v.s + 1;
         size_t sl = strlen(s);
         if (!sl || s[sl - 1] != '"') return false;
-        cx->forms |= F_FMT;
+        cx->forms |= CS_F_FMT;
         return fmtSpec(r, s, sl - 1, v);
     }
     if (isList(t)) {
         char et[64];
         elemOf(t, et, sizeof(et));
-        if ((!strcmp(m, "Count") || !strcmp(m, "Length")) && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
+        if ((!strcmp(m, "Count") || !strcmp(m, "Length")) && !call) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s);
         if (!strcmp(m, "Contains") && call && na == 1 && !a[0].v.clo)
-            return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
-        if (!strcmp(m, "Reverse") && call && !na) return xset(v, t, P_ATOM, "reversed(%s)", r->s);
+            return xset(v, "Bool", CS_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+        if (!strcmp(m, "Reverse") && call && !na) return xset(v, t, CS_P_ATOM, "reversed(%s)", r->s);
         if (!strcmp(m, "Take") && call && na == 1 && !strcmp(a[0].v.t, "Int"))
-            return xset(v, t, P_ATOM, "%s[0..min_of([%s, length(%s)])]", r->s, a[0].v.s, r->s);
+            return xset(v, t, CS_P_ATOM, "%s[0..min_of([%s, length(%s)])]", r->s, a[0].v.s, r->s);
         if (!strcmp(m, "Skip") && call && na == 1 && !strcmp(a[0].v.t, "Int"))
-            return xset(v, t, P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, a[0].v.s, r->s, r->s);
+            return xset(v, t, CS_P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, a[0].v.s, r->s, r->s);
         if (call && na == 1 && a[0].v.clo && (!strcmp(m, "Select") || !strcmp(m, "Where"))) {
             *v = *r;
             if (!toPipe(cx, v, NULL)) return false;
-            cx->forms |= F_LINQ | F_CLOSURE;
+            cx->forms |= CS_F_LINQ | CS_F_CLOSURE;
             return pipeStep(cx, v, m[0] == 'S' ? "map" : "filter", &a[0].v);
         }
         return false;
@@ -2761,12 +2761,12 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
 static bool mrefApply(SCx *cx, const XV *f, const char *ty, const char *a1, XV *out) {
     const char *T = f->mrT, *M = f->mrM;
     XV r;
-    if (!xset(&r, ty, P_ATOM, "%s", a1)) return false;
+    if (!xset(&r, ty, CS_P_ATOM, "%s", a1)) return false;
     if (!strcmp(T, "Integer") || !strcmp(T, "Long") || !strcmp(T, "Double")) {
         bool whole = T[0] != 'D';
         if (!strcmp(ty, "Text") && (!strcmp(M, "parseInt") || !strcmp(M, "parseLong") || !strcmp(M, "parseDouble") ||
                                     !strcmp(M, "valueOf")))
-            return xset(out, whole ? "Int" : "Real", P_ATOM, "%s(%s)", whole ? "parse_int" : "parse_float", a1);
+            return xset(out, whole ? "Int" : "Real", CS_P_ATOM, "%s(%s)", whole ? "parse_int" : "parse_float", a1);
         if (isNum(ty) && (!strcmp(M, "intValue") || !strcmp(M, "longValue") || !strcmp(M, "doubleValue"))) {
             *out = r;
             if (M[0] == 'd') asReal(out);
@@ -2830,7 +2830,7 @@ static bool sortStmt(SCx *cx, const char *xs, const char *lt, const XV *c, SBuf 
     if (cx->pre[0]) ok = false;
     snprintf(cx->pre, sizeof(cx->pre), "%s", sp);
     if (!ok) return false;
-    cx->forms |= F_SORT | F_CLOSURE;
+    cx->forms |= CS_F_SORT | CS_F_CLOSURE;
     char cur[1300];
     SBuf b;
     binit(&b, cur, sizeof(cur));
@@ -2873,7 +2873,7 @@ static bool sortStmt(SCx *cx, const char *xs, const char *lt, const XV *c, SBuf 
     bput(o, rows);
     for (int k = c->nck - 1; k >= 0; k--) bputf(o, ", \"k%d\")", k + 1);
     bputf(o, " { %s = %s + [%s.item]; }", xs, xs, rw);
-    cx->forms |= F_SORTKEY;
+    cx->forms |= CS_F_SORTKEY;
     return o->ok;
 }
 
@@ -2882,10 +2882,10 @@ static bool xLambda(int s, int e, XV *v) {
     int arrow = findTop(s, e, "=>");
     if (arrow < 0 && g_java) arrow = findTop(s, e, "->");
     if (arrow < 0) return false;
-    xset(v, "", P_ATOM, "lambda");
+    xset(v, "", CS_P_ATOM, "lambda");
     v->clo = true;
     v->ncp = 0;
-    if (arrow == s + 1 && g_t[s].k == K_ID) {
+    if (arrow == s + 1 && g_t[s].k == CS_K_ID) {
         tokText(s, v->cp[0], sizeof(v->cp[0]));
         v->ncp = 1;
     } else if (tIs(s, "(") && closeOf(s) == arrow - 1) {
@@ -2893,7 +2893,7 @@ static bool xLambda(int s, int e, XV *v) {
         while (k < arrow - 1) {
             int pe = findTop(k, arrow - 1, ",");
             if (pe < 0) pe = arrow - 1;
-            if (pe == k || g_t[pe - 1].k != K_ID || v->ncp >= 2) return false;
+            if (pe == k || g_t[pe - 1].k != CS_K_ID || v->ncp >= 2) return false;
             tokText(pe - 1, v->cp[v->ncp], sizeof(v->cp[0]));
             v->ncp++;
             k = pe + 1;
@@ -2934,7 +2934,7 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
         a[n].out = a[n].outNew = false;
         a[n].outName[0] = a[n].outTy[0] = '\0';
         int s = i;
-        if (!g_rust && g_t[s].k == K_ID && tIs(s + 1, ":") && s + 2 < e) {
+        if (!g_rust && g_t[s].k == CS_K_ID && tIs(s + 1, ":") && s + 2 < e) {
             tokText(s, a[n].lab, sizeof(a[n].lab));
             s += 2;
         }
@@ -2943,25 +2943,25 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
         } else if (!g_rust && (tIs(s, "out") || tIs(s, "ref"))) {
             /* `out var n`, `out int n`, `out n` */
             int q = s + 1;
-            if (e == q + 2 && g_t[q + 1].k == K_ID) {
+            if (e == q + 2 && g_t[q + 1].k == CS_K_ID) {
                 a[n].outNew = true;
                 tokText(q + 1, a[n].outName, sizeof(a[n].outName));
                 if (!tIs(q, "var") && !swType(cx, g_t[q].a, g_t[q].b, a[n].outTy, sizeof(a[n].outTy))) return -1;
-            } else if (e == q + 1 && g_t[q].k == K_ID) tokText(q, a[n].outName, sizeof(a[n].outName));
+            } else if (e == q + 1 && g_t[q].k == CS_K_ID) tokText(q, a[n].outName, sizeof(a[n].outName));
             else return -1;
             a[n].out = true;
-            xset(&a[n].v, "", P_ATOM, "out");
+            xset(&a[n].v, "", CS_P_ATOM, "out");
         } else if (findTop(s, e, "=>") > s || (g_java && findTop(s, e, "->") > s)) {
             if (!xLambda(s, e, &a[n].v)) return -1;
-        } else if ((g_java || (g_rust && (tIs(s, "str") || tIs(s, "String")))) && e == s + 3 && g_t[s].k == K_ID &&
+        } else if ((g_java || (g_rust && (tIs(s, "str") || tIs(s, "String")))) && e == s + 3 && g_t[s].k == CS_K_ID &&
                    tIs(s + 1, "::")) {
             /* `Reading::city` is `r -> r.city()`; `TreeMap::new` names the map `groupingBy` makes */
             XV *w = &a[n].v;
-            if (!xset(w, "", P_ATOM, "%.*s", (int)(g_t[s + 2].b - g_t[s].a), g_t[s].a)) return -1;
+            if (!xset(w, "", CS_P_ATOM, "%.*s", (int)(g_t[s + 2].b - g_t[s].a), g_t[s].a)) return -1;
             tokText(s, w->mrT, sizeof(w->mrT));
             tokText(s + 2, w->mrM, sizeof(w->mrM));
             if (tIs(s + 2, "new")) w->sym = true;
-            else if (g_t[s + 2].k == K_ID) w->clo = w->mref = true;
+            else if (g_t[s + 2].k == CS_K_ID) w->clo = w->mref = true;
             else return -1;
         } else if (!xSub(cx, s, e, &a[n].v)) return -1;
         n++;
@@ -3037,13 +3037,13 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
             XV y;
             if (!fmtSpec(&x, colon + 1, (size_t)(e - colon - 1), &y)) return false;
             x = y;
-            cx->forms |= F_FMT;
+            cx->forms |= CS_F_FMT;
         }
         if (strcmp(x.t, "Text") && strcmp(x.t, "Int") && strcmp(x.t, "Real") && strcmp(x.t, "Bool")) return false;
         if (!pieces) {
             if (!asText(&x)) return false;
-            paren(&x, P_MUL);
-        } else if (x.pr == P_TERN) paren(&x, P_ATOM);
+            paren(&x, CS_P_MUL);
+        } else if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
         bputf(&o, "%s%s", parts++ ? (pieces ? ", " : " + ") : "", x.s);
         lit = e + 1;
         c = e;
@@ -3055,7 +3055,7 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
         bput(&o, "\"");
     }
     if (!o.ok) return false;
-    xset(v, "Text", pieces || parts == 1 ? P_ATOM : P_ADD, "%s", out);
+    xset(v, "Text", pieces || parts == 1 ? CS_P_ATOM : CS_P_ADD, "%s", out);
     if (pieces) v->sym = true;
     return true;
 }
@@ -3069,7 +3069,7 @@ static bool litValue(int i, XV *v) {
     if (g_t[i].chr && g_t[i].b - g_t[i].a == 1 && *g_t[i].a == '"') bput(&o, "\\\"");
     else litPut(&o, g_t[i].a, g_t[i].b, g_t[i].verb, false);
     bput(&o, "\"");
-    return o.ok && xset(v, "Text", P_ATOM, "%s", out);
+    return o.ok && xset(v, "Text", CS_P_ATOM, "%s", out);
 }
 
 /* `"{0}: {1:F2}"` with its arguments, as println's pieces */
@@ -3108,7 +3108,7 @@ static bool composite(SCx *cx, int i, XArg *a, int na, char *o, size_t n) {
             if (!fmtSpec(&x, fs, (size_t)(fe - fs), &y)) return false;
             x = y;
         }
-        if (x.pr == P_TERN) paren(&x, P_ATOM);
+        if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
         bputf(&ob, "%s%s", parts++ ? ", " : "", x.s);
         lit = e + 1;
         c = e;
@@ -3128,7 +3128,7 @@ static bool xAtom(SCx *cx, XV *v) {
     if (atEnd()) return false;
     int i = g_p;
     STok *t = &g_t[i];
-    if (t->k == K_NUM) {
+    if (t->k == CS_K_NUM) {
         g_p++;
         char s[64];
         int n = 0;
@@ -3141,9 +3141,9 @@ static bool xAtom(SCx *cx, XV *v) {
             snprintf(tmp, sizeof(tmp), "0%s", s);
             snprintf(s, sizeof(s), "%s", tmp);
         }
-        return xset(v, t->real ? "Real" : "Int", P_ATOM, "%s", s);
+        return xset(v, t->real ? "Real" : "Int", CS_P_ATOM, "%s", s);
     }
-    if (t->k == K_STR) {
+    if (t->k == CS_K_STR) {
         g_p++;
         if (t->interp) return xInterp(cx, i, v, false);
         return litValue(i, v);
@@ -3174,22 +3174,22 @@ static bool xAtom(SCx *cx, XV *v) {
         }
         if (!b.ok) return false;
         g_p = c + 1;
-        if (!n) return xset(v, "", P_ATOM, "[]");
+        if (!n) return xset(v, "", CS_P_ATOM, "[]");
         char lt[80];
         snprintf(lt, sizeof(lt), "%s[]", et);
-        return xset(v, lt, P_ATOM, "[%s]", s);
+        return xset(v, lt, CS_P_ATOM, "[%s]", s);
     }
     if (tIs(i, "(")) {
         int c = closeOf(i);
         if (c < 0 || c > g_lim) return false;
         /* a cast: `(double)x`, `(int)x` */
         char ct[64];
-        if (c == i + 2 && g_t[i + 1].k == K_ID && c + 1 < g_lim && swType(cx, g_t[i + 1].a, g_t[i + 1].b, ct, sizeof(ct)) &&
-            isNum(ct) && (g_t[c + 1].k != K_OP || tIs(c + 1, "(") || tIs(c + 1, "-"))) {
+        if (c == i + 2 && g_t[i + 1].k == CS_K_ID && c + 1 < g_lim && swType(cx, g_t[i + 1].a, g_t[i + 1].b, ct, sizeof(ct)) &&
+            isNum(ct) && (g_t[c + 1].k != CS_K_OP || tIs(c + 1, "(") || tIs(c + 1, "-"))) {
             g_p = c + 1;
             XV x;
             if (!xUn(cx, &x) || !isNum(x.t) || x.opt || x.pipe) return false;
-            cx->forms |= F_CONV;
+            cx->forms |= CS_F_CONV;
             if (!strcmp(ct, "Real")) {
                 asReal(&x);
                 *v = x;
@@ -3199,10 +3199,10 @@ static bool xAtom(SCx *cx, XV *v) {
                 *v = x;
                 return true;
             }
-            return xset(v, "Int", P_ATOM, "trunc(%s)", x.s);
+            return xset(v, "Int", CS_P_ATOM, "trunc(%s)", x.s);
         }
         if (findTop(i + 1, c, ",") > 0) {
-            xset(v, "", P_ATOM, "tuple");
+            xset(v, "", CS_P_ATOM, "tuple");
             v->tup = true;
             v->tupFrom = i + 1;
             v->tupTo = c;
@@ -3214,7 +3214,7 @@ static bool xAtom(SCx *cx, XV *v) {
         g_p = c + 1;
         *v = in;
         if (v->rng || v->opt || v->pipe || v->srt) return true;
-        paren(v, P_ATOM);
+        paren(v, CS_P_ATOM);
         return true;
     }
     if (g_rust) {
@@ -3223,20 +3223,20 @@ static bool xAtom(SCx *cx, XV *v) {
         if (handled) return ok;
     }
     if (!g_rust && tIs(i, "new")) return xNew(cx, i, v);
-    if (t->k != K_ID) return false;
+    if (t->k != CS_K_ID) return false;
     char nm[64];
     tokText(i, nm, sizeof(nm));
     if (!strcmp(nm, "true") || !strcmp(nm, "false")) {
         g_p++;
-        return xset(v, "Bool", P_ATOM, "%s", nm);
+        return xset(v, "Bool", CS_P_ATOM, "%s", nm);
     }
     if (!strcmp(nm, "null")) {
         g_p++;
-        xset(v, "", P_ATOM, "nil");
+        xset(v, "", CS_P_ATOM, "nil");
         v->nil = true;
         return true;
     }
-    if (i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == K_ID && isStaticClass(nm) && !findVs(cx, nm))
+    if (i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID && isStaticClass(nm) && !findVs(cx, nm))
         return xStatic(cx, i, v);
     if (isKeyword(i) && !tIs(i, "this") && !(g_rust && tIs(i, "self"))) return false;
     g_p++;
@@ -3253,39 +3253,39 @@ static bool xAtom(SCx *cx, XV *v) {
         if (var->kvKey[0]) {
             /* a map's pair: `kv.Key`, `kv.Value` */
             if (!at(".") || g_p + 1 >= g_lim) return false;
-            if (g_rust && g_t[g_p + 1].k == K_NUM && g_t[g_p + 1].b == g_t[g_p + 1].a + 1 && strchr("01", *g_t[g_p + 1].a)) {
+            if (g_rust && g_t[g_p + 1].k == CS_K_NUM && g_t[g_p + 1].b == g_t[g_p + 1].a + 1 && strchr("01", *g_t[g_p + 1].a)) {
                 /* Rust's pair, `(k, v)`: `kv.0`, `kv.1` */
                 bool key = *g_t[g_p + 1].a == '0';
                 g_p += 2;
-                if (key) return xset(v, "Text", P_ATOM, "%s", var->kvKey);
-                xset(v, var->ty, P_ATOM, "%s", var->kvVal);
+                if (key) return xset(v, "Text", CS_P_ATOM, "%s", var->kvKey);
+                xset(v, var->ty, CS_P_ATOM, "%s", var->kvVal);
                 return true;
             }
             if (tIs(g_p + 1, "Key")) {
                 g_p += 2;
-                return xset(v, "Text", P_ATOM, "%s", var->kvKey);
+                return xset(v, "Text", CS_P_ATOM, "%s", var->kvKey);
             }
             if (tIs(g_p + 1, "Value")) {
                 g_p += 2;
-                xset(v, var->ty, P_ATOM, "%s", var->kvVal);
+                xset(v, var->ty, CS_P_ATOM, "%s", var->kvVal);
                 return true;
             }
             /* Java's `e.getKey()`, `e.getValue()` */
             if (g_java && (tIs(g_p + 1, "getKey") || tIs(g_p + 1, "getValue")) && tIs(g_p + 2, "(") && tIs(g_p + 3, ")")) {
                 bool key = tIs(g_p + 1, "getKey");
                 g_p += 4;
-                if (key) return xset(v, "Text", P_ATOM, "%s", var->kvKey);
-                xset(v, var->ty, P_ATOM, "%s", var->kvVal);
+                if (key) return xset(v, "Text", CS_P_ATOM, "%s", var->kvKey);
+                xset(v, var->ty, CS_P_ATOM, "%s", var->kvVal);
                 return true;
             }
             return false;
         }
         if (var->alias[0]) {
-            xset(v, var->ty, strchr(var->alias, ' ') ? P_ADD : P_ATOM, "%s", var->alias);
-            paren(v, P_ATOM);
+            xset(v, var->ty, strchr(var->alias, ' ') ? CS_P_ADD : CS_P_ATOM, "%s", var->alias);
+            paren(v, CS_P_ATOM);
             return true;
         }
-        xset(v, var->ty, P_ATOM, "%s", nm);
+        xset(v, var->ty, CS_P_ATOM, "%s", nm);
         v->tree = var->tree;
         v->ins = var->ins;
         if (var->has[0] && !(g_java && !((at("==") || at("!=")) && tIs(g_p + 1, "null")))) {
@@ -3307,21 +3307,21 @@ static bool xPost(SCx *cx, XV *v) {
             unwrap(v);
             continue;
         }
-        if (g_rust && at(".") && g_p + 1 < g_lim && g_t[g_p + 1].k == K_NUM) {
+        if (g_rust && at(".") && g_p + 1 < g_lim && g_t[g_p + 1].k == CS_K_NUM) {
             /* `pair.1` on a tuple's row: its field */
             STy *R = v->opt || v->pipe ? NULL : findTy(cx, v->t);
             int ix = *g_t[g_p + 1].a - '0';
             if (!R || !R->tup || g_t[g_p + 1].b != g_t[g_p + 1].a + 1 || ix < 0 || ix >= R->nf) return false;
-            paren(v, P_ATOM);
+            paren(v, CS_P_ATOM);
             char s[400];
             if (snprintf(s, sizeof(s), "%s.%s", v->s, R->fn[ix]) >= (int)sizeof(s)) return false;
             char ft[64];
             snprintf(ft, sizeof(ft), "%s", R->ft[ix]);
-            if (!xset(v, ft, P_ATOM, "%s", s)) return false;
+            if (!xset(v, ft, CS_P_ATOM, "%s", s)) return false;
             g_p += 2;
             continue;
         }
-        if ((at(".") || at("?.")) && g_p + 1 < g_lim && g_t[g_p + 1].k == K_ID) {
+        if ((at(".") || at("?.")) && g_p + 1 < g_lim && g_t[g_p + 1].k == CS_K_ID) {
             if (at("?.")) unwrap(v);
             char m[48];
             tokText(g_p + 1, m, sizeof(m));
@@ -3371,7 +3371,7 @@ static bool xPost(SCx *cx, XV *v) {
                 if (strcmp(k.t, "Text")) return false;
                 char m[300];
                 snprintf(m, sizeof(m), "%s", v->s);
-                xset(v, vt, P_ATOM, "%s[%s]", m, k.s);
+                xset(v, vt, CS_P_ATOM, "%s[%s]", m, k.s);
                 continue;
             }
             if (isList(v->t) || !strcmp(v->t, "Text")) {
@@ -3379,11 +3379,11 @@ static bool xPost(SCx *cx, XV *v) {
                 if (isList(v->t)) elemOf(v->t, et, sizeof(et));
                 else snprintf(et, sizeof(et), "Text");
                 if (strcmp(k.t, "Int")) return false;
-                paren(v, P_ATOM);
+                paren(v, CS_P_ATOM);
                 char m[1300], lt[64];
                 snprintf(m, sizeof(m), "%s", v->s);
                 snprintf(lt, sizeof(lt), "%s", v->t);
-                xset(v, k.rng ? lt : et, P_ATOM, "%s[%s]", m, k.s);
+                xset(v, k.rng ? lt : et, CS_P_ATOM, "%s[%s]", m, k.s);
                 continue;
             }
             return false;
@@ -3395,18 +3395,18 @@ static bool xPost(SCx *cx, XV *v) {
 
 /* Rust's `x as f64`, `n as usize` */
 static bool rustCast(SCx *cx, XV *v) {
-    while (at("as") && g_p + 1 < g_lim && g_t[g_p + 1].k == K_ID) {
+    while (at("as") && g_p + 1 < g_lim && g_t[g_p + 1].k == CS_K_ID) {
         char ct[64];
         if (!swType(cx, g_t[g_p + 1].a, g_t[g_p + 1].b, ct, sizeof(ct)) || !isNum(ct) || !isNum(v->t) || v->opt || v->pipe)
             return false;
         g_p += 2;
-        cx->forms |= F_CONV;
+        cx->forms |= CS_F_CONV;
         if (!strcmp(ct, "Real")) asReal(v);
         else if (!strcmp(v->t, "Real")) {
             /* `as i32` drops the fraction, as `int` does */
             char tmp[1300];
             snprintf(tmp, sizeof(tmp), "int(%s)", v->s);
-            xset(v, "Int", P_ATOM, "%s", tmp);
+            xset(v, "Int", CS_P_ATOM, "%s", tmp);
         }
     }
     return true;
@@ -3422,19 +3422,19 @@ static bool xUn(SCx *cx, XV *v) {
     if (at("!")) {
         g_p++;
         if (!xUn(cx, v) || strcmp(v->t, "Bool")) return false;
-        paren(v, P_UN);
+        paren(v, CS_P_UN);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "!%s", v->s);
-        return xset(v, "Bool", P_UN, "%s", tmp);
+        return xset(v, "Bool", CS_P_UN, "%s", tmp);
     }
     if (at("-")) {
         g_p++;
         if (!xUn(cx, v) || !isNum(v->t)) return false;
-        paren(v, P_UN);
+        paren(v, CS_P_UN);
         char tmp[1300], t[16];
         snprintf(tmp, sizeof(tmp), "-%s", v->s);
         snprintf(t, sizeof(t), "%s", v->t);
-        return xset(v, t, P_UN, "%s", tmp);
+        return xset(v, t, CS_P_UN, "%s", tmp);
     }
     if (!xPost(cx, v)) return false;
     return !g_rust || rustCast(cx, v);
@@ -3459,11 +3459,11 @@ static bool xMul(SCx *cx, XV *v) {
             /* C# divides Ints whole; Aether's `/` gives a Real */
             if (op == '/') o = "div";
         }
-        paren(v, P_MUL);
-        paren(&r, P_MUL + 1);
+        paren(v, CS_P_MUL);
+        paren(&r, CS_P_MUL + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, o, r.s);
-        if (!xset(v, t, P_MUL, "%s", tmp)) return false;
+        if (!xset(v, t, CS_P_MUL, "%s", tmp)) return false;
     }
     return true;
 }
@@ -3489,11 +3489,11 @@ static bool xAdd(SCx *cx, XV *v) {
             }
             snprintf(t, sizeof(t), "%s", v->t);
         } else return false;
-        paren(v, P_ADD);
-        paren(&r, P_ADD + 1);
+        paren(v, CS_P_ADD);
+        paren(&r, CS_P_ADD + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %c %s", v->s, op, r.s);
-        if (!xset(v, t, P_ADD, "%s", tmp)) return false;
+        if (!xset(v, t, CS_P_ADD, "%s", tmp)) return false;
     }
     return true;
 }
@@ -3510,11 +3510,11 @@ static bool xRange(SCx *cx, XV *v) {
         snprintf(lo, sizeof(lo), "%s", v->s);
         if (incl) {
             snprintf(hin, sizeof(hin), "%s", r.s);
-            paren(&r, P_ADD);
+            paren(&r, CS_P_ADD);
             snprintf(hi, sizeof(hi), "%s + 1", r.s);
         } else
             snprintf(hi, sizeof(hi), "%s", r.s);
-        xset(v, "Int", P_ATOM, "%s..%s", lo, hi);
+        xset(v, "Int", CS_P_ATOM, "%s..%s", lo, hi);
         v->rng = true;
         snprintf(v->lo, sizeof(v->lo), "%s", lo);
         snprintf(v->hi, sizeof(v->hi), "%s", hi);
@@ -3532,7 +3532,7 @@ static bool xCoal(SCx *cx, XV *v) {
         char tmp[1300], t[64];
         snprintf(t, sizeof(t), "%s", v->t);
         snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->has, v->s, d.s);
-        return xset(v, t, P_TERN, "%s", tmp);
+        return xset(v, t, CS_P_TERN, "%s", tmp);
     }
     return true;
 }
@@ -3552,7 +3552,7 @@ static bool xCmp(SCx *cx, XV *v) {
             char tmp[700];
             snprintf(tmp, sizeof(tmp), "%s %s %s", v->cmpL, ops[i], v->cmpR);
             v->cmp = false;
-            return xset(v, "Bool", P_CMP, "%s", tmp);
+            return xset(v, "Bool", CS_P_CMP, "%s", tmp);
         }
         /* `x == nil` */
         if ((eq || ne) && (r.nil || v->nil)) {
@@ -3561,19 +3561,19 @@ static bool xCmp(SCx *cx, XV *v) {
             char h[300];
             snprintf(h, sizeof(h), "%s", o->has);
             bool simple = wordOnly(h) || (strchr(h, '(') && h[strlen(h) - 1] == ')' && !strchr(h, ' '));
-            if (eq) return xset(v, "Bool", P_UN, simple ? "!%s" : "!(%s)", h);
-            return xset(v, "Bool", wordOnly(h) ? P_ATOM : P_CMP, "%s", h);
+            if (eq) return xset(v, "Bool", CS_P_UN, simple ? "!%s" : "!(%s)", h);
+            return xset(v, "Bool", wordOnly(h) ? CS_P_ATOM : CS_P_CMP, "%s", h);
         }
         if (v->opt || r.opt || v->pipe || r.pipe) return false;
         if (isNum(v->t) && isNum(r.t) && strcmp(v->t, r.t)) {
             asReal(v);
             asReal(&r);
         } else if (strcmp(v->t, r.t)) return false;
-        paren(v, P_CMP + 1);
-        paren(&r, P_CMP + 1);
+        paren(v, CS_P_CMP + 1);
+        paren(&r, CS_P_CMP + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, ops[i], r.s);
-        return xset(v, "Bool", P_CMP, "%s", tmp);
+        return xset(v, "Bool", CS_P_CMP, "%s", tmp);
     }
     return true;
 }
@@ -3584,11 +3584,11 @@ static bool xAnd(SCx *cx, XV *v) {
         g_p++;
         XV r;
         if (!xCmp(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
-        paren(v, P_AND);
-        paren(&r, P_AND + 1);
+        paren(v, CS_P_AND);
+        paren(&r, CS_P_AND + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s && %s", v->s, r.s);
-        if (!xset(v, "Bool", P_AND, "%s", tmp)) return false;
+        if (!xset(v, "Bool", CS_P_AND, "%s", tmp)) return false;
     }
     return true;
 }
@@ -3599,11 +3599,11 @@ static bool xOr(SCx *cx, XV *v) {
         g_p++;
         XV r;
         if (!xAnd(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
-        paren(v, P_OR);
-        paren(&r, P_OR + 1);
+        paren(v, CS_P_OR);
+        paren(&r, CS_P_OR + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s || %s", v->s, r.s);
-        if (!xset(v, "Bool", P_OR, "%s", tmp)) return false;
+        if (!xset(v, "Bool", CS_P_OR, "%s", tmp)) return false;
     }
     return true;
 }
@@ -3627,7 +3627,7 @@ static bool xTern(SCx *cx, XV *v) {
         char tmp[1300], t[64];
         snprintf(t, sizeof(t), "%s", a.t[0] ? a.t : b.t);
         snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->s, a.s, b.s);
-        return xset(v, t, P_TERN, "%s", tmp);
+        return xset(v, t, CS_P_TERN, "%s", tmp);
     }
     return true;
 }
@@ -3763,13 +3763,13 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
                 asReal(&x);
                 snprintf(vx, sizeof(vx), "format_float(%s, %d)", x.s, prec);
             } else if (text || isInt) {
-                paren(&x, P_ATOM);
+                paren(&x, CS_P_ATOM);
                 snprintf(vx, sizeof(vx), isInt ? "int_to_text(%s)" : "%s", x.s);
             } else
                 return false;
-            cx->forms |= F_FMT;
+            cx->forms |= CS_F_FMT;
             if (!width)
-                xset(&x, "Text", P_ATOM, "%s", vx);
+                xset(&x, "Text", CS_P_ATOM, "%s", vx);
             else {
                 if (!align) align = text ? '<' : '>';
                 /* in println's pieces an Int prints as it is */
@@ -3782,7 +3782,7 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
                     snprintf(tmp, sizeof(tmp), pieces ? "repeat(\" \", %d - length(%s)), %s" : "repeat(\" \", %d - length(%s)) + %s",
                              width, vx, shown);
                 if (strlen(tmp) >= sizeof(x.s)) return false;
-                xset(&x, "Text", pieces ? P_ATOM : P_ADD, "%s", tmp);
+                xset(&x, "Text", pieces ? CS_P_ATOM : CS_P_ADD, "%s", tmp);
             }
         } else if (!strcmp(x.t, "Real"))
             /* Rust's `{}` of a float, `2` for 2.0, is not Aether's */
@@ -3795,8 +3795,8 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
             bput(&ob, "\"");
         }
         if (!pieces && !asText(&x)) return false;
-        if (x.pr == P_TERN) paren(&x, P_ATOM);
-        if (!pieces) paren(&x, P_ADD + 1);
+        if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
+        if (!pieces) paren(&x, CS_P_ADD + 1);
         bputf(&ob, "%s%s", parts++ ? (pieces ? ", " : " + ") : "", x.s);
         lit = e + 1;
         c = e;
@@ -3811,7 +3811,7 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
 
 /* `(fmt, args...)` at open, a macro's: the pieces or the text */
 static bool rustFmtCall(SCx *cx, int open, int close, bool pieces, char *out, size_t n) {
-    if (g_t[open + 1].k != K_STR || g_t[open + 1].chr || !(open + 2 == close || tIs(open + 2, ","))) return false;
+    if (g_t[open + 1].k != CS_K_STR || g_t[open + 1].chr || !(open + 2 == close || tIs(open + 2, ","))) return false;
     XArg *a = (XArg *)calloc(16, sizeof(XArg));
     if (!a) return false;
     int na = 0, i = open + 3;
@@ -3855,18 +3855,18 @@ static bool rustMacro(SCx *cx, int i, XV *v) {
         }
         if (!b.ok) return false;
         g_p = c + 1;
-        cx->forms |= F_LIST;
-        if (!n) return xset(v, "", P_ATOM, "[]");
+        cx->forms |= CS_F_LIST;
+        if (!n) return xset(v, "", CS_P_ATOM, "[]");
         char lt[80];
         snprintf(lt, sizeof(lt), "%s[]", et);
-        return xset(v, lt, P_ATOM, "[%s]", s);
+        return xset(v, lt, CS_P_ATOM, "[%s]", s);
     }
     if (tIs(i, "format") && tIs(open, "(")) {
         char s[1300];
         if (!rustFmtCall(cx, open, c, false, s, sizeof(s))) return false;
         g_p = c + 1;
-        cx->forms |= F_FMT;
-        return xset(v, "Text", strchr(s, '+') ? P_ADD : P_ATOM, "%s", s);
+        cx->forms |= CS_F_FMT;
+        return xset(v, "Text", strchr(s, '+') ? CS_P_ADD : CS_P_ATOM, "%s", s);
     }
     return false;
 }
@@ -3910,11 +3910,11 @@ static bool rustCallOf(SFn *F, const char *first, XArg *a, int na, XV *v) {
     }
     bput(&b, ")");
     if (!b.ok) return false;
-    return xset(v, F->ret, P_ATOM, "%s", s);
+    return xset(v, F->ret, CS_P_ATOM, "%s", s);
 }
 
 static bool rustPath(SCx *cx, int i, XV *v) {
-    if (g_t[i + 2].k != K_ID) return false;
+    if (g_t[i + 2].k != CS_K_ID) return false;
     int k = i + 3;
     bool call = tIs(k, "(");
     int c = call ? closeOf(k) : -1;
@@ -3933,12 +3933,12 @@ static bool rustPath(SCx *cx, int i, XV *v) {
         int na = xArgs(cx, k, a, 8);
         bool ok = na >= 0 && rustCallOf(F, NULL, a, na, v);
         free(a);
-        if (ok) cx->forms |= F_PROP;
+        if (ok) cx->forms |= CS_F_PROP;
         return ok;
     }
     if (tIs(i, "String") && tIs(i + 2, "new") && empty) {
         g_p = c + 1;
-        return xset(v, "Text", P_ATOM, "\"\"");
+        return xset(v, "Text", CS_P_ATOM, "\"\"");
     }
     if (tIs(i, "String") && tIs(i + 2, "from") && call) {
         XV x;
@@ -3949,13 +3949,13 @@ static bool rustPath(SCx *cx, int i, XV *v) {
     }
     if ((tIs(i, "Vec") || tIs(i, "VecDeque")) && ((tIs(i + 2, "new") && empty) || (tIs(i + 2, "with_capacity") && call))) {
         g_p = c + 1;
-        cx->forms |= F_LIST;
-        return xset(v, "", P_ATOM, "[]");
+        cx->forms |= CS_F_LIST;
+        return xset(v, "", CS_P_ATOM, "[]");
     }
     if ((tIs(i, "HashMap") || tIs(i, "BTreeMap") || tIs(i, "HashSet") || tIs(i, "BTreeSet")) && tIs(i + 2, "new") && empty) {
         g_p = c + 1;
-        cx->forms |= F_MAP;
-        xset(v, "", P_ATOM, "{}");
+        cx->forms |= CS_F_MAP;
+        xset(v, "", CS_P_ATOM, "{}");
         v->tree = *g_t[i].a == 'B';
         return true;
     }
@@ -3979,7 +3979,7 @@ static bool rustStructLit(SCx *cx, int i, XV *v) {
         int e = findTop(q, cb, ",");
         if (e < 0) e = cb;
         if (e == q) break;
-        if (g_t[q].k != K_ID) return false;
+        if (g_t[q].k != CS_K_ID) return false;
         char fn[48];
         tokText(q, fn, sizeof(fn));
         const char *ft = fieldTy(T, fn);
@@ -3999,8 +3999,8 @@ static bool rustStructLit(SCx *cx, int i, XV *v) {
     bput(&b, " }");
     if (!b.ok) return false;
     g_p = cb + 1;
-    cx->forms |= F_TYPE;
-    return xset(v, nm, P_ATOM, "%s", s);
+    cx->forms |= CS_F_TYPE;
+    return xset(v, nm, CS_P_ATOM, "%s", s);
 }
 
 /* `if c { a } else { b }` as a value, at i */
@@ -4035,23 +4035,23 @@ static bool rustIfExpr(SCx *cx, int i, XV *v) {
     g_p = end;
     char t[64];
     snprintf(t, sizeof(t), "%s", x.t);
-    return xset(v, t, P_TERN, "if %s { %s } else { %s }", c.s, x.s, y.s);
+    return xset(v, t, CS_P_TERN, "if %s { %s } else { %s }", c.s, x.s, y.s);
 }
 
 /* the atoms Rust has and C# has not; handled says the token was Rust's */
 static bool rustAtom(SCx *cx, int i, XV *v, bool *handled) {
     *handled = true;
-    if (g_t[i].k == K_ID && tIs(i + 1, "!") && (tIs(i + 2, "(") || tIs(i + 2, "["))) return rustMacro(cx, i, v);
-    if (g_t[i].k == K_ID && tIs(i + 1, "::")) return rustPath(cx, i, v);
+    if (g_t[i].k == CS_K_ID && tIs(i + 1, "!") && (tIs(i + 2, "(") || tIs(i + 2, "["))) return rustMacro(cx, i, v);
+    if (g_t[i].k == CS_K_ID && tIs(i + 1, "::")) return rustPath(cx, i, v);
     if (tIs(i, "if")) return rustIfExpr(cx, i, v);
-    if (g_t[i].k == K_ID && tIs(i + 1, "{")) {
+    if (g_t[i].k == CS_K_ID && tIs(i + 1, "{")) {
         char nm[48];
         tokText(i, nm, sizeof(nm));
         if (findTy(cx, nm) || (!strcmp(nm, "Self") && cx->selfTy[0])) return rustStructLit(cx, i, v);
     }
     if (tIs(i, "None")) {
         g_p = i + 1;
-        xset(v, "", P_ATOM, "nil");
+        xset(v, "", CS_P_ATOM, "nil");
         v->nil = true;
         return true;
     }
@@ -4073,7 +4073,7 @@ static bool rustAtom(SCx *cx, int i, XV *v, bool *handled) {
 /* a closure, `|x| e`, `|a, b| e`, `|&x| e`, `|| e`, `move |x| { e }` from s to e */
 static bool rustLambda(int s, int e, XV *v) {
     if (tIs(s, "move")) s++;
-    xset(v, "", P_ATOM, "lambda");
+    xset(v, "", CS_P_ATOM, "lambda");
     v->clo = true;
     v->ncp = 0;
     int from;
@@ -4099,7 +4099,7 @@ static bool rustLambda(int s, int e, XV *v) {
                 for (int q = p + 1; q < pe - 1;) {
                     int qe = findTop(q, pe - 1, ",");
                     if (qe < 0) qe = pe - 1;
-                    if (qe != q + 1 || g_t[q].k != K_ID || v->ntp >= 4) return false;
+                    if (qe != q + 1 || g_t[q].k != CS_K_ID || v->ntp >= 4) return false;
                     tokText(q, v->tp[v->ntp], sizeof(v->tp[0]));
                     v->ntp++;
                     q = qe + 1;
@@ -4110,7 +4110,7 @@ static bool rustLambda(int s, int e, XV *v) {
                 k = pe + 1;
                 continue;
             }
-            if (p >= pe || g_t[p].k != K_ID || v->ncp >= 2) return false;
+            if (p >= pe || g_t[p].k != CS_K_ID || v->ncp >= 2) return false;
             /* `x: &T` names its type: the item's own is the same */
             if (!(p + 1 == pe || tIs(p + 1, ":"))) return false;
             tokText(p, v->cp[v->ncp], sizeof(v->cp[0]));
@@ -4162,9 +4162,9 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         /* `(100..=599).contains(&s)` is `s >= 100 && s <= 599` */
         XV x = a[0].v;
         if (strcmp(x.t, "Int") || x.opt || x.pipe) return -1;
-        paren(&x, P_CMP + 1);
-        if (r->hiIn[0]) return xset(v, "Bool", P_AND, "%s >= %s && %s <= %s", x.s, r->lo, x.s, r->hiIn) ? 1 : -1;
-        return xset(v, "Bool", P_AND, "%s >= %s && %s < %s", x.s, r->lo, x.s, r->hi) ? 1 : -1;
+        paren(&x, CS_P_CMP + 1);
+        if (r->hiIn[0]) return xset(v, "Bool", CS_P_AND, "%s >= %s && %s <= %s", x.s, r->lo, x.s, r->hiIn) ? 1 : -1;
+        return xset(v, "Bool", CS_P_AND, "%s >= %s && %s < %s", x.s, r->lo, x.s, r->hi) ? 1 : -1;
     }
     if (call && !na &&
         (!strcmp(m, "clone") || !strcmp(m, "to_owned") || !strcmp(m, "as_str") || !strcmp(m, "into") || !strcmp(m, "copied") ||
@@ -4181,8 +4181,8 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
     }
     if (opt) {
         if ((call && !na && !strcmp(m, "unwrap")) || (call && na == 1 && !strcmp(m, "expect"))) {
-            if (r->mget) return xset(v, t, P_ATOM, "%s[%s]", r->gm, r->gk) ? 1 : -1;
-            if (r->pk) return xset(v, t, P_ATOM, "%s(%s)", !strcmp(t, "Int") ? "parse_int" : "parse_float", r->gk) ? 1 : -1;
+            if (r->mget) return xset(v, t, CS_P_ATOM, "%s[%s]", r->gm, r->gk) ? 1 : -1;
+            if (r->pk) return xset(v, t, CS_P_ATOM, "%s(%s)", !strcmp(t, "Int") ? "parse_int" : "parse_float", r->gk) ? 1 : -1;
             *v = *r;
             unwrap(v);
             return 1;
@@ -4195,14 +4195,14 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                 if (d.opt || d.pipe || d.clo) return -1;
             } else {
                 zeroOf(t, zero, sizeof(zero));
-                xset(&d, t, P_ATOM, "%s", zero);
+                xset(&d, t, CS_P_ATOM, "%s", zero);
             }
             if (!strcmp(t, "Real")) asReal(&d);
             if (strcmp(d.t, t)) return -1;
-            cx->forms |= F_OPT;
+            cx->forms |= CS_F_OPT;
             if (r->mget) {
-                cx->forms |= F_MAP;
-                return xset(v, t, P_ATOM, "get(%s, %s, %s)", r->gm, r->gk, d.s) ? 1 : -1;
+                cx->forms |= CS_F_MAP;
+                return xset(v, t, CS_P_ATOM, "get(%s, %s, %s)", r->gm, r->gk, d.s) ? 1 : -1;
             }
             if (r->pk) {
                 /* `s.parse::<f64>().unwrap_or(0.0)`: the parse before the line */
@@ -4216,40 +4216,40 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                     return -1;
                 addVs(cx, vn, t, scopeEnd(cx, cx->line));
                 addVs(cx, okn, "Bool", scopeEnd(cx, cx->line));
-                cx->forms |= F_TRY;
-                return xset(v, t, P_TERN, "if %s { %s } else { %s }", okn, vn, d.s) ? 1 : -1;
+                cx->forms |= CS_F_TRY;
+                return xset(v, t, CS_P_TERN, "if %s { %s } else { %s }", okn, vn, d.s) ? 1 : -1;
             }
-            return xset(v, t, P_TERN, "if %s { %s } else { %s }", r->has, r->s, d.s) ? 1 : -1;
+            return xset(v, t, CS_P_TERN, "if %s { %s } else { %s }", r->has, r->s, d.s) ? 1 : -1;
         }
         if (call && !na && (!strcmp(m, "is_some") || !strcmp(m, "is_ok") || !strcmp(m, "is_none") || !strcmp(m, "is_err"))) {
             if (r->pk) return -1;
             char h[320];
             if (m[3] == 's' || m[3] == 'o') snprintf(h, sizeof(h), "%s", r->has);
             else notOf(r->has, h, sizeof(h));
-            return xset(v, "Bool", wordOnly(h) || h[0] == '!' ? P_UN : P_CMP, "%s", h) ? 1 : -1;
+            return xset(v, "Bool", wordOnly(h) || h[0] == '!' ? CS_P_UN : CS_P_CMP, "%s", h) ? 1 : -1;
         }
         return -1;
     }
     if (text) {
-        cx->forms |= F_METHOD;
-        if (call && !na && !strcmp(m, "len")) return xset(v, "Int", P_ATOM, "length(%s)", r->s) ? 1 : -1;
+        cx->forms |= CS_F_METHOD;
+        if (call && !na && !strcmp(m, "len")) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "is_empty")) {
-            paren(r, P_CMP + 1);
-            return xset(v, "Bool", P_CMP, "%s == \"\"", r->s) ? 1 : -1;
+            paren(r, CS_P_CMP + 1);
+            return xset(v, "Bool", CS_P_CMP, "%s == \"\"", r->s) ? 1 : -1;
         }
         if (call && !na && (!strcmp(m, "to_lowercase") || !strcmp(m, "to_ascii_lowercase")))
-            return xset(v, "Text", P_ATOM, "lower(%s)", r->s) ? 1 : -1;
+            return xset(v, "Text", CS_P_ATOM, "lower(%s)", r->s) ? 1 : -1;
         if (call && !na && (!strcmp(m, "to_uppercase") || !strcmp(m, "to_ascii_uppercase")))
-            return xset(v, "Text", P_ATOM, "upper(%s)", r->s) ? 1 : -1;
-        if (call && !na && !strcmp(m, "trim")) return xset(v, "Text", P_ATOM, "trim(%s)", r->s) ? 1 : -1;
+            return xset(v, "Text", CS_P_ATOM, "upper(%s)", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "trim")) return xset(v, "Text", CS_P_ATOM, "trim(%s)", r->s) ? 1 : -1;
         if (call && na == 1 && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe) {
-            if (!strcmp(m, "contains")) return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
-            if (!strcmp(m, "starts_with")) return xset(v, "Bool", P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
-            if (!strcmp(m, "ends_with")) return xset(v, "Bool", P_ATOM, "ends_with(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
-            if (!strcmp(m, "split")) return xset(v, "Text[]", P_ATOM, "split(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+            if (!strcmp(m, "contains")) return xset(v, "Bool", CS_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+            if (!strcmp(m, "starts_with")) return xset(v, "Bool", CS_P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+            if (!strcmp(m, "ends_with")) return xset(v, "Bool", CS_P_ATOM, "ends_with(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+            if (!strcmp(m, "split")) return xset(v, "Text[]", CS_P_ATOM, "split(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
         }
         if (call && na == 2 && !strcmp(m, "replace") && !strcmp(a[0].v.t, "Text") && !strcmp(a[1].v.t, "Text"))
-            return xset(v, "Text", P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s) ? 1 : -1;
+            return xset(v, "Text", CS_P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s) ? 1 : -1;
         if (call && !na && !strcmp(m, "parse")) {
             /* a `Result`: `unwrap()` is `parse_float(s)`, `unwrap_or(d)` a `try_parse_real` before the line; the
              * value itself is nothing Aether has */
@@ -4257,11 +4257,11 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             if (!pt || strlen(r->s) >= sizeof(v->gk)) return -1;
             char src[300];
             snprintf(src, sizeof(src), "%s", r->s);
-            xset(v, pt, P_ATOM, "@parse");
+            xset(v, pt, CS_P_ATOM, "@parse");
             v->opt = v->pk = true;
             snprintf(v->gk, sizeof(v->gk), "%s", src);
             snprintf(v->has, sizeof(v->has), "true");
-            cx->forms |= F_CONV;
+            cx->forms |= CS_F_CONV;
             return 1;
         }
         return -1;
@@ -4269,7 +4269,7 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
     if (list) {
         if (call && !na && (!strcmp(m, "iter") || !strcmp(m, "into_iter"))) {
             *v = *r;
-            cx->forms |= F_LINQ;
+            cx->forms |= CS_F_LINQ;
             return 1;
         }
         if (call && !na && !strcmp(m, "collect")) {
@@ -4278,8 +4278,8 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             return 1;
         }
         if (call && !na && (!strcmp(m, "len") || !strcmp(m, "is_empty")) && !r->pipe) {
-            if (m[0] == 'l') return xset(v, "Int", P_ATOM, "length(%s)", r->s) ? 1 : -1;
-            return xset(v, "Bool", P_CMP, "length(%s) == 0", r->s) ? 1 : -1;
+            if (m[0] == 'l') return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
+            return xset(v, "Bool", CS_P_CMP, "length(%s) == 0", r->s) ? 1 : -1;
         }
         XV l = *r;
         l.srt = false;
@@ -4291,17 +4291,17 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             if (l.pipe && !settle(cx, &l, hint)) return -1;
             if (!isList(l.t)) return -1;
             elemOf(l.t, et, sizeof(et));
-            cx->forms |= F_LINQ;
-            if (!strcmp(m, "rev")) return xset(v, l.t, P_ATOM, "reversed(%s)", l.s) ? 1 : -1;
+            cx->forms |= CS_F_LINQ;
+            if (!strcmp(m, "rev")) return xset(v, l.t, CS_P_ATOM, "reversed(%s)", l.s) ? 1 : -1;
             if (m[1] == 'a' || m[1] == 'i') {
                 if (!isNum(et) && strcmp(et, "Text")) return -1;
-                if (!xset(v, et, P_ATOM, "%s_of(%s)", m[1] == 'a' ? "max" : "min", l.s)) return -1;
+                if (!xset(v, et, CS_P_ATOM, "%s_of(%s)", m[1] == 'a' ? "max" : "min", l.s)) return -1;
             } else if (m[0] == 'f') {
-                paren(&l, P_ATOM);
-                if (!xset(v, et, P_ATOM, "%s[0]", l.s)) return -1;
+                paren(&l, CS_P_ATOM);
+                if (!xset(v, et, CS_P_ATOM, "%s[0]", l.s)) return -1;
             } else {
-                paren(&l, P_ATOM);
-                if (!xset(v, et, P_ATOM, "%s[length(%s) - 1]", l.s, l.s)) return -1;
+                paren(&l, CS_P_ATOM);
+                if (!xset(v, et, CS_P_ATOM, "%s[length(%s) - 1]", l.s, l.s)) return -1;
             }
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", l.s);
@@ -4310,17 +4310,17 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (call && na == 1 && !strcmp(m, "join") && !a[0].v.opt && !strcmp(a[0].v.t, "Text")) {
             if (l.pipe && !settle(cx, &l, hint)) return -1;
             if (strcmp(l.t, "Text[]")) return -1;
-            cx->forms |= F_METHOD;
-            return xset(v, "Text", P_ATOM, "join(%s, %s)", l.s, a[0].v.s) ? 1 : -1;
+            cx->forms |= CS_F_METHOD;
+            return xset(v, "Text", CS_P_ATOM, "join(%s, %s)", l.s, a[0].v.s) ? 1 : -1;
         }
         if (call && na == 1 && !strcmp(m, "chain")) {
             XV o2 = a[0].v;
             if (l.pipe && !settle(cx, &l, hint)) return -1;
             if (o2.pipe && !settle(cx, &o2, hint)) return -1;
             if (!isList(l.t) || strcmp(l.t, o2.t)) return -1;
-            paren(&l, P_ADD);
-            paren(&o2, P_ADD + 1);
-            return xset(v, l.t, P_ADD, "%s + %s", l.s, o2.s) ? 1 : -1;
+            paren(&l, CS_P_ADD);
+            paren(&o2, CS_P_ADD + 1);
+            return xset(v, l.t, CS_P_ADD, "%s + %s", l.s, o2.s) ? 1 : -1;
         }
         if (call && na == 1 && !strcmp(m, "contains") && !r->pipe) {
             snprintf(mo, mn, "Contains");
@@ -4335,7 +4335,7 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             if (!strcmp(m, lr[i].rm) && call && na == lr[i].na) {
                 if (lr[i].na && !a[0].v.clo) return -1;
                 snprintf(mo, mn, "%s", lr[i].c);
-                cx->forms |= F_LINQ;
+                cx->forms |= CS_F_LINQ;
                 return 0;
             }
         return -1;
@@ -4343,11 +4343,11 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
     if (map) {
         char vt[64];
         valOf(t, vt, sizeof(vt));
-        cx->forms |= F_MAP;
+        cx->forms |= CS_F_MAP;
         if (call && !na && !strcmp(m, "keys")) {
-            if (r->tree) cx->forms |= F_ORDER;
+            if (r->tree) cx->forms |= CS_F_ORDER;
             /* a `BTreeMap`'s keys come sorted; a `HashMap`'s in no order in particular; TypeScript's in the order they came */
-            return xset(v, "Text[]", P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
+            return xset(v, "Text[]", CS_P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
         }
         if (call && !na && (!strcmp(m, "iter") || !strcmp(m, "into_iter"))) {
             /* `for (k, v) in m.iter()` */
@@ -4357,21 +4357,21 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (call && !na && !strcmp(m, "values") && !r->tree) {
             char lt[64];
             snprintf(lt, sizeof(lt), "%s[]", vt);
-            return xset(v, lt, P_ATOM, "values(%s)", r->s) ? 1 : -1;
+            return xset(v, lt, CS_P_ATOM, "values(%s)", r->s) ? 1 : -1;
         }
-        if (call && !na && !strcmp(m, "len")) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
-        if (call && !na && !strcmp(m, "is_empty")) return xset(v, "Bool", P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "len")) return xset(v, "Int", CS_P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "is_empty")) return xset(v, "Bool", CS_P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
         if (call && na == 1 && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe) {
             if (!strcmp(m, "contains_key") || (!strcmp(m, "contains") && !strcmp(vt, "Bool")))
-                return xset(v, "Bool", P_ATOM, "has(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+                return xset(v, "Bool", CS_P_ATOM, "has(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
             if (!strcmp(m, "get")) {
                 /* an `Option`: `.copied().unwrap_or(d)` is `get(m, k, d)` */
                 char ms[300], ks[300];
-                paren(r, P_ATOM);
+                paren(r, CS_P_ATOM);
                 if (strlen(r->s) >= sizeof(v->gm) || strlen(a[0].v.s) >= sizeof(v->gk)) return -1;
                 snprintf(ms, sizeof(ms), "%s", r->s);
                 snprintf(ks, sizeof(ks), "%s", a[0].v.s);
-                if (!xset(v, vt, P_ATOM, "%s[%s]", ms, ks)) return -1;
+                if (!xset(v, vt, CS_P_ATOM, "%s[%s]", ms, ks)) return -1;
                 v->opt = v->mget = true;
                 snprintf(v->has, sizeof(v->has), "has(%s, %s)", ms, ks);
                 snprintf(v->gm, sizeof(v->gm), "%s", ms);
@@ -4386,8 +4386,8 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         /* `o.total()` is `itemTotal(o)` */
         SFn *F = rustMethodFind(cx, t, m, true);
         if (!F) return -1;
-        paren(r, P_ATOM);
-        cx->forms |= F_PROP;
+        paren(r, CS_P_ATOM);
+        cx->forms |= CS_F_PROP;
         return rustCallOf(F, r->s, a, na, v) ? 1 : -1;
     }
     return -1;
@@ -4431,7 +4431,7 @@ static bool rustPat(SCx *cx, const XV *s, int k, int e, char *o, size_t n) {
         int dd = findTop(q, pe, "..=");
         XV x, y;
         XV sv = *s;
-        paren(&sv, P_CMP + 1);
+        paren(&sv, CS_P_CMP + 1);
         if (dd > q) {
             /* `1..=9` */
             if (!xSub(cx, q, dd, &x) || !xSub(cx, dd + 1, pe, &y) || !isNum(x.t) || strcmp(x.t, y.t) || !isNum(s->t))
@@ -4439,7 +4439,7 @@ static bool rustPat(SCx *cx, const XV *s, int k, int e, char *o, size_t n) {
             bputf(&b, "%s%s >= %s && %s <= %s", alts ? " || " : "", sv.s, x.s, sv.s, y.s);
             if (alts || findTop(pe, e, "|") >= 0) return false;
         } else {
-            if (!xSub(cx, q, pe, &x) || (g_t[q].k != K_STR && g_t[q].k != K_NUM && !tIs(q, "-"))) return false;
+            if (!xSub(cx, q, pe, &x) || (g_t[q].k != CS_K_STR && g_t[q].k != CS_K_NUM && !tIs(q, "-"))) return false;
             if (isNum(x.t) && isNum(s->t) && strcmp(x.t, s->t)) asReal(&x);
             if (strcmp(x.t, s->t)) return false;
             bputf(&b, "%s%s == %s", alts ? " || " : "", sv.s, x.s);
@@ -4472,7 +4472,7 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
         int pe = guard > q ? guard : arrow;
         char test[600];
         if (s.opt) {
-            if (tIs(q, "Some") && tIs(q + 1, "(") && g_t[q + 2].k == K_ID && tIs(q + 3, ")") && q + 4 == pe) {
+            if (tIs(q, "Some") && tIs(q + 1, "(") && g_t[q + 2].k == CS_K_ID && tIs(q + 3, ")") && q + 4 == pe) {
                 char bn[48];
                 tokText(q + 2, bn, sizeof(bn));
                 snprintf(test, sizeof(test), "%s", s.has);
@@ -4483,7 +4483,7 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
                 snprintf(test, sizeof(test), "true");
             else
                 return false;
-            cx->forms |= F_OPT;
+            cx->forms |= CS_F_OPT;
         } else if (!rustPat(cx, &s, q, pe, test, sizeof(test)))
             return false;
         if (guard > q) {
@@ -4542,7 +4542,7 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
     }
     (void)open;
     if (ty) snprintf(ty, tn, "%s", vt);
-    cx->forms |= F_SWITCH;
+    cx->forms |= CS_F_SWITCH;
     return n > 0 && o->ok;
 }
 
@@ -4591,7 +4591,7 @@ static int rustMatchParse(SCx *cx, const char *nm, const char *dty, int ms, int 
             if (be < 0) be = cb;
         }
         if (be <= bs || be > cb) return -1;
-        if (tIs(q, "Ok") && tIs(q + 1, "(") && g_t[q + 2].k == K_ID && tIs(q + 3, ")")) {
+        if (tIs(q, "Ok") && tIs(q + 1, "(") && g_t[q + 2].k == CS_K_ID && tIs(q + 3, ")")) {
             tokText(q + 2, bn, sizeof(bn));
             if (tIs(q + 4, "if")) {
                 gFrom = q + 5;
@@ -4635,7 +4635,7 @@ static int rustMatchParse(SCx *cx, const char *nm, const char *dty, int ms, int 
     /* `let ms: u32 = match p.parse()`: an unsigned type takes no `-5`, which `try_parse_int` reads */
     char lower[64];
     snprintf(lower, sizeof(lower), "%s >", vn);
-    if (tIs(ms - 1, "=") && tIs(ms - 3, ":") && g_t[ms - 2].k == K_ID && *g_t[ms - 2].a == 'u' && !strcmp(pt, "Int") &&
+    if (tIs(ms - 1, "=") && tIs(ms - 3, ":") && g_t[ms - 2].k == CS_K_ID && *g_t[ms - 2].a == 'u' && !strcmp(pt, "Int") &&
         !(strstr(guard, lower) && !strchr(guard, '|'))) {
         /* (a guard's own lower bound, `s >= 100`, is enough) */
         size_t gl = strlen(guard);
@@ -4689,19 +4689,19 @@ static int rustMatchParse(SCx *cx, const char *nm, const char *dty, int ms, int 
         bputf(o, " let %s: %s = if %s { %s } else { %s };", nm, pt, test, okS, el.s);
         addVs(cx, nm, pt, scopeEnd(cx, cx->line));
     }
-    cx->forms |= F_TRY | F_DECL;
+    cx->forms |= CS_F_TRY | CS_F_DECL;
     return o->ok ? 1 : -1;
 }
 
 /* a closure's comparison of its two parameters: which of them comes first and the field it compares */
 static bool rustCmpOf(int k, int e, const char *pa, const char *pb, bool *desc, char *field, size_t fn, int *after) {
     while (k < e && (tIs(k, "*") || tIs(k, "&"))) k++;
-    if (g_t[k].k != K_ID) return false;
+    if (g_t[k].k != CS_K_ID) return false;
     bool a1 = tIs(k, pa), b1 = tIs(k, pb);
     if (!a1 && !b1) return false;
     int q = k + 1;
     field[0] = '\0';
-    if (tIs(q, ".") && (g_t[q + 1].k == K_ID || g_t[q + 1].k == K_NUM) && !tIs(q + 2, "(")) {
+    if (tIs(q, ".") && (g_t[q + 1].k == CS_K_ID || g_t[q + 1].k == CS_K_NUM) && !tIs(q + 2, "(")) {
         snprintf(field, fn, "%.*s", (int)(g_t[q + 1].b - g_t[q + 1].a), g_t[q + 1].a);
         q += 2;
     }
@@ -4786,14 +4786,14 @@ static bool rustSortBy(SCx *cx, const char *xs, const char *lt, int s, int e, SB
         snprintf(acc, sizeof(acc), "%s", tmp);
     }
     bputf(o, "%s = %s;", xs, acc);
-    cx->forms |= F_SORT;
+    cx->forms |= CS_F_SORT;
     return o->ok;
 }
 
 /* `let top = m.iter().max_by(|a, b| a.1.partial_cmp(b.1).unwrap().then_with(|| b.0.cmp(a.0))).unwrap();` */
 static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
     /* m . iter ( ) . max_by ( clo ) . unwrap ( ) */
-    if (g_t[e0].k != K_ID || !tIs(e0 + 1, ".") || !tIs(e0 + 2, "iter") || !tIs(e0 + 3, "(") || !tIs(e0 + 4, ")") ||
+    if (g_t[e0].k != CS_K_ID || !tIs(e0 + 1, ".") || !tIs(e0 + 2, "iter") || !tIs(e0 + 3, "(") || !tIs(e0 + 4, ")") ||
         !tIs(e0 + 5, ".") || !tIs(e0 + 7, "("))
         return 0;
     bool mx = tIs(e0 + 6, "max_by") || tIs(e0 + 6, "max_by_key");
@@ -4817,7 +4817,7 @@ static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
         int s = e0 + 8;
         if (tIs(s, "|")) s++;
         if (tIs(s, "&")) s++;
-        if (!tIs(s, "(") || !tIs(s + 1, "_") || !tIs(s + 2, ",") || g_t[s + 3].k != K_ID || !tIs(s + 4, ")") || !tIs(s + 5, "|"))
+        if (!tIs(s, "(") || !tIs(s + 1, "_") || !tIs(s + 2, ",") || g_t[s + 3].k != CS_K_ID || !tIs(s + 4, ")") || !tIs(s + 5, "|"))
             return -1;
         int b = s + 6;
         while (tIs(b, "*")) b++;
@@ -4853,7 +4853,7 @@ static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
     const char *op = wantBig ? (tie == 1 ? ">" : ">=") : (tie == 1 ? "<" : "<=");
     char top[48], val[48] = "";
     if (nmTo == nmFrom + 1) tokText(nmFrom, top, sizeof(top));
-    else if (tIs(nmFrom, "(") && g_t[nmFrom + 1].k == K_ID && tIs(nmFrom + 2, ",") && g_t[nmFrom + 3].k == K_ID &&
+    else if (tIs(nmFrom, "(") && g_t[nmFrom + 1].k == CS_K_ID && tIs(nmFrom + 2, ",") && g_t[nmFrom + 3].k == CS_K_ID &&
              tIs(nmFrom + 4, ")") && nmTo == nmFrom + 5) {
         tokText(nmFrom + 1, top, sizeof(top));
         tokText(nmFrom + 3, val, sizeof(val));
@@ -4875,7 +4875,7 @@ static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
         SVar *vv = addVs(cx, val, vt, scopeEnd(cx, cx->line));
         if (vv) snprintf(vv->alias, sizeof(vv->alias), "%s", kvv);
     }
-    cx->forms |= F_SORT | F_MAP;
+    cx->forms |= CS_F_SORT | CS_F_MAP;
     return o->ok ? 1 : -1;
 }
 
@@ -4899,7 +4899,7 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
     } else if (colon > 0 && tIs(colon + 1, "Vec") && tIs(colon + 2, "<") && tIs(colon + 3, "(") && tIs(pe - 1, ">") &&
                closeOf(colon + 3) == pe - 2) {
         /* `let mut alerts: Vec<(String, f64)> = Vec::new();`: a list of a row type, `type AlertRow { a: Text; b: Real; }` */
-        if (nmTo != k + 1 || g_t[k].k != K_ID) return false;
+        if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
         char vn[48];
         tokText(k, vn, sizeof(vn));
         if (!rustTupRow(cx, vn, colon + 3, pe - 2, row, sizeof(row), ty, sizeof(ty))) return false;
@@ -4908,7 +4908,7 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         tree = hasText(g_t[colon + 1].a, g_t[pe - 1].b, "BTree");
     }
     if (eq > 0 && tIs(eq + 1, "match")) {
-        if (nmTo != k + 1 || g_t[k].k != K_ID) return false;
+        if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
         char nm[48];
         tokText(k, nm, sizeof(nm));
         snprintf(cx->declName, sizeof(cx->declName), "%s", nm);
@@ -4926,14 +4926,14 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         zeroOf(ty, zero, sizeof(zero));
         bputf(o, "let %s: %s = %s; %s", nm, ty, zero, chain);
         addVs(cx, nm, ty, scopeEnd(cx, cx->line));
-        cx->forms |= F_DECL;
+        cx->forms |= CS_F_DECL;
         return o->ok;
     }
     if (eq > 0) {
         int r = rustMaxBy(cx, k, nmTo, eq + 1, to, o);
         if (r) return r > 0;
     }
-    if (nmTo != k + 1 || g_t[k].k != K_ID) return false;
+    if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
     bool isSet = g_swSet;
     if (row[0]) bput(o, row);
     if (!declOne(cx, k, eq, to, ty, optional, o)) return false;
@@ -4997,7 +4997,7 @@ static bool rustTupRow(SCx *cx, const char *var, int op, int cp, char *decl, siz
     for (int i = 0; i < R.nf; i++) bputf(&d, " %s: %s;", R.fn[i], R.ft[i]);
     bput(&d, " } ");
     snprintf(ty, tn, "%s[]", nm);
-    cx->forms |= F_TYPE;
+    cx->forms |= CS_F_TYPE;
     return d.ok;
 }
 
@@ -5013,7 +5013,7 @@ static bool rustPrint(SCx *cx, int from, int to, SBuf *o) {
     } else if (!rustFmtCall(cx, open, to - 1, true, s, sizeof(s)))
         return false;
     bputf(o, "fx { %s(%s); }", nl ? "println" : "print", s);
-    cx->forms |= F_PRINT;
+    cx->forms |= CS_F_PRINT;
     return o->ok;
 }
 
@@ -5032,14 +5032,14 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
     bool ok = false;
     int dd = findTop(x, ob, "..=");
     if (dd < 0) dd = findTop(x, ob, "..");
-    if (dd > x && pe == p + 1 && g_t[p].k == K_ID) {
+    if (dd > x && pe == p + 1 && g_t[p].k == CS_K_ID) {
         /* `0..n`, `1..=n` */
         XV lo, hi;
         if (xSub(cx, x, dd, &lo) && xSub(cx, dd + 1, ob, &hi) && !strcmp(lo.t, "Int") && !strcmp(hi.t, "Int")) {
             char nm[48];
             tokText(p, nm, sizeof(nm));
             if (tIs(dd, "..=")) {
-                paren(&hi, P_ADD);
+                paren(&hi, CS_P_ADD);
                 bputf(h, "loop %s in %s..%s + 1 {", nm, lo.s, hi.s);
             } else
                 bputf(h, "loop %s in %s..%s {", nm, lo.s, hi.s);
@@ -5047,7 +5047,7 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
             ok = true;
         }
         g_lim = sl;
-        cx->forms |= F_BLOCK | F_RANGE;
+        cx->forms |= CS_F_BLOCK | CS_F_RANGE;
         return ok && h->ok;
     }
     /* `.iter().enumerate()` */
@@ -5065,23 +5065,23 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
     if (pair) {
         int q = p + 1;
         while (tIs(q, "&")) q++;
-        if (g_t[q].k != K_ID || !tIs(q + 1, ",")) return false;
+        if (g_t[q].k != CS_K_ID || !tIs(q + 1, ",")) return false;
         tokText(q, n1, sizeof(n1));
         q += 2;
         while (tIs(q, "&")) q++;
-        if (g_t[q].k != K_ID || q + 1 != pe - 1) return false;
+        if (g_t[q].k != CS_K_ID || q + 1 != pe - 1) return false;
         tokText(q, n2, sizeof(n2));
-    } else if (pe == p + 1 && g_t[p].k == K_ID)
+    } else if (pe == p + 1 && g_t[p].k == CS_K_ID)
         tokText(p, n1, sizeof(n1));
     else
         return false;
-    cx->forms |= F_BLOCK;
+    cx->forms |= CS_F_BLOCK;
     if (en) {
         /* `for (i, x) in xs.iter().enumerate()`: the index, and the item at it */
         if (!pair || !isList(c.t)) return false;
         char et[64], al[400];
         elemOf(c.t, et, sizeof(et));
-        paren(&c, P_ATOM);
+        paren(&c, CS_P_ATOM);
         snprintf(al, sizeof(al), "%s[%s]", c.s, n1);
         if (strlen(al) >= sizeof(((SVar *)0)->alias)) return false;
         if (g_go && strcmp(n2, "_")) {
@@ -5102,8 +5102,8 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
     if (isMap(c.t)) {
         char vt[64];
         valOf(c.t, vt, sizeof(vt));
-        paren(&c, P_ATOM);
-        if (c.tree) cx->forms |= F_ORDER;
+        paren(&c, CS_P_ATOM);
+        if (c.tree) cx->forms |= CS_F_ORDER;
         if (!pair) {
             /* a set's items */
             if (strcmp(vt, "Bool")) return false;
@@ -5120,7 +5120,7 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
                   c.s, n2, vt, al);
             addVs(cx, n1, "Text", scope);
             addVs(cx, n2, vt, scope);
-            cx->forms |= F_MAP;
+            cx->forms |= CS_F_MAP;
             return h->ok;
         }
         bputf(h, c.ins ? "loop %s in keys(%s) {" : "loop %s in sorted(keys(%s)) {", n1, c.s);
@@ -5129,7 +5129,7 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
             SVar *v = addVs(cx, n2, vt, scope);
             if (v) snprintf(v->alias, sizeof(v->alias), "%s", al);
         }
-        cx->forms |= F_MAP;
+        cx->forms |= CS_F_MAP;
         return h->ok;
     }
     if (!isList(c.t) || pair) return false;
@@ -5145,13 +5145,13 @@ static bool rustForHead(SCx *cx, int s, int ob, int scope, SBuf *h) {
 /* the line before l that holds code */
 static int prevCode(SCx *cx, int l) {
     for (int m = l - 1; m >= 1; m--)
-        if (cx->L[m].kind == L_CODE) return cx->L[m].inSpan ? cx->L[m].inSpan : m;
+        if (cx->L[m].kind == CS_L_CODE) return cx->L[m].inSpan ? cx->L[m].inSpan : m;
     return 0;
 }
 
 /* `xs.push(x)`, `xs.sort()`, `xs.sort_by(...)`, `xs.dedup()`, `m.insert(k, v)`, `m.entry(k).or_default().push(x)` */
 static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
-    if (g_t[from].k == K_ID && tIs(from + 1, ".") && g_t[from + 2].k == K_ID && tIs(from + 3, ".") && tIs(from + 4, "push") &&
+    if (g_t[from].k == CS_K_ID && tIs(from + 1, ".") && g_t[from + 2].k == CS_K_ID && tIs(from + 3, ".") && tIs(from + 4, "push") &&
         tIs(from + 5, "(") && closeOf(from + 5) == to - 1 - tIs(to - 1, ";")) {
         /* `self.tags.push(x);`, a field's list: `self.tags = self.tags + [x];` (a model tester's round 1392) */
         XV f, x;
@@ -5163,10 +5163,10 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
         if (!strcmp(et, "Real")) asReal(&x);
         if (strcmp(x.t, et)) return -1;
         bputf(o, "%s = %s + [%s];", f.s, f.s, x.s);
-        cx->forms |= F_LIST;
+        cx->forms |= CS_F_LIST;
         return o->ok ? 1 : -1;
     }
-    if (g_t[from].k == K_ID && tIs(from + 1, ".") && g_t[from + 2].k == K_ID && tIs(from + 3, ".") &&
+    if (g_t[from].k == CS_K_ID && tIs(from + 1, ".") && g_t[from + 2].k == CS_K_ID && tIs(from + 3, ".") &&
         (tIs(from + 4, "insert") || tIs(from + 4, "remove")) && tIs(from + 5, "(") &&
         closeOf(from + 5) == to - 1 - tIs(to - 1, ";")) {
         /* `self.held.insert(x);`, `self.held.remove(&x);` of a field's set or map (JavaScript's `this.held.add(x)`, round
@@ -5178,7 +5178,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
         valOf(f.t, vt, sizeof(vt));
         int ka = tIs(from + 6, "&") ? from + 7 : from + 6;
         if (!xSub(cx, ka, cm > 0 ? cm : c, &k) || strcmp(k.t, "Text") || k.opt || k.pipe) return -1;
-        cx->forms |= F_MAP;
+        cx->forms |= CS_F_MAP;
         if (tIs(from + 4, "remove")) {
             if (cm > 0) return -1;
             bputf(o, "remove(%s, %s);", f.s, k.s);
@@ -5195,7 +5195,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
         bputf(o, "%s[%s] = %s;", f.s, k.s, v.s);
         return o->ok ? 1 : -1;
     }
-    if (g_t[from].k != K_ID || !tIs(from + 1, ".") || g_t[from + 2].k != K_ID || !tIs(from + 3, "(")) return 0;
+    if (g_t[from].k != CS_K_ID || !tIs(from + 1, ".") || g_t[from + 2].k != CS_K_ID || !tIs(from + 3, "(")) return 0;
     int c = closeOf(from + 3);
     if (c < 0 || c >= to) return -1;
     char xs[48], m[48];
@@ -5239,7 +5239,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             }
             if (n != R->nf || !rb.ok) return -1;
             bputf(o, "%s = %s + [%s }];", xs, xs, row);
-            cx->forms |= F_LIST;
+            cx->forms |= CS_F_LIST;
             return o->ok ? 1 : -1;
         }
         if (!strcmp(m, "push") && na == 1) {
@@ -5248,13 +5248,13 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             if (!strcmp(et, "Real")) asReal(&x);
             if (strcmp(x.t, et)) return -1;
             bputf(o, "%s = %s + [%s];", xs, xs, x.s);
-            cx->forms |= F_LIST;
+            cx->forms |= CS_F_LIST;
             return o->ok ? 1 : -1;
         }
         if ((!strcmp(m, "sort") || !strcmp(m, "sort_unstable")) && !na) {
             if (!isNum(et) && strcmp(et, "Text")) return -1;
             bputf(o, "%s = sorted(%s);", xs, xs);
-            cx->forms |= F_SORT;
+            cx->forms |= CS_F_SORT;
             return o->ok ? 1 : -1;
         }
         if ((!strcmp(m, "sort_by") || !strcmp(m, "sort_unstable_by")) && na == 1)
@@ -5279,7 +5279,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             const char *ft = fieldTy(T, fld);
             if (!ft || (!isNum(ft) && strcmp(ft, "Text"))) return -1;
             bputf(o, "%s = %s(%s, \"%s\");", xs, desc ? "sorted_by_desc" : "sorted_by", xs, fld);
-            cx->forms |= F_SORT;
+            cx->forms |= CS_F_SORT;
             return o->ok ? 1 : -1;
         }
         if (!strcmp(m, "dedup") && !na) {
@@ -5289,7 +5289,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             const char *pa = cx->L[pl].a + strlen(xs);
             if (!startsWith(pa, cx->L[pl].b, ".sort")) return -1;
             bputf(o, "%s = unique(%s);", xs, xs);
-            cx->forms |= F_SORT;
+            cx->forms |= CS_F_SORT;
             return o->ok ? 1 : -1;
         }
         if (!strcmp(m, "reverse") && !na) {
@@ -5311,7 +5311,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
     if (isMap(t)) {
         char vt[64];
         valOf(t, vt, sizeof(vt));
-        cx->forms |= F_MAP;
+        cx->forms |= CS_F_MAP;
         if (one && !strcmp(m, "insert") && (na == 2 || (na == 1 && !strcmp(vt, "Bool")))) {
             int cm = na == 2 ? findTop(from + 4, c, ",") : c;
             XV k, v;
@@ -5365,7 +5365,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             if (!strcmp(et, "Real")) asReal(&x);
             if (strcmp(x.t, et)) return -1;
             bputf(o, "%s[%s] = %s[%s] + [%s];", xs, k.s, xs, k.s, x.s);
-            cx->forms |= F_GROUP;
+            cx->forms |= CS_F_GROUP;
             return o->ok ? 1 : -1;
         }
         if (!strcmp(m, "entry") && na == 1) {
@@ -5388,7 +5388,7 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 if (!strcmp(et, "Real")) asReal(&x);
                 if (strcmp(x.t, et)) return -1;
                 bputf(o, "if !has(%s, %s) { %s[%s] = []; } %s[%s] = %s[%s] + [%s];", xs, k.s, xs, k.s, xs, k.s, xs, k.s, x.s);
-                cx->forms |= F_GROUP;
+                cx->forms |= CS_F_GROUP;
                 return o->ok ? 1 : -1;
             }
             if (ins && c2 + 1 == to) {
@@ -5414,7 +5414,7 @@ static int rustDerefAssign(SCx *cx, int from, int to, SBuf *o) {
     for (int i = 0; aops[i] && op < 0; i++) op = findTop(from, to, aops[i]);
     if (op < 0) return -1;
     int k = from + 1;
-    if (g_t[k].k != K_ID || !tIs(k + 1, ".") || !tIs(k + 2, "entry") || !tIs(k + 3, "(")) return -1;
+    if (g_t[k].k != CS_K_ID || !tIs(k + 1, ".") || !tIs(k + 2, "entry") || !tIs(k + 3, "(")) return -1;
     int c = closeOf(k + 3);
     if (c < 0 || !tIs(c + 1, ".") || !tIs(c + 3, "(")) return -1;
     int c2 = closeOf(c + 3);
@@ -5439,12 +5439,12 @@ static int rustDerefAssign(SCx *cx, int from, int to, SBuf *o) {
     if (!xSub(cx, op + 1, to, &r) || r.opt || r.pipe || r.clo) return -1;
     if (!strcmp(vt, "Real")) asReal(&r);
     if (strcmp(r.t, vt) || !isNum(vt)) return -1;
-    paren(&r, P_MUL + 1);
+    paren(&r, CS_P_MUL + 1);
     char ops[4];
     tokText(op, ops, sizeof(ops));
     if (!strcmp(ops, "=")) bputf(o, "%s[%s] = %s;", ms, key.s, r.s);
     else bputf(o, "%s[%s] = get(%s, %s, %s) %c %s;", ms, key.s, ms, key.s, zero, ops[0], r.s);
-    cx->forms |= F_MAP;
+    cx->forms |= CS_F_MAP;
     return o->ok ? 1 : -1;
 }
 
@@ -5468,7 +5468,7 @@ static bool rustOptVal(SCx *cx, int from, int to, SFn *F, char *out, size_t n) {
 /* an `Option` function's last expression: `Some(x)`, `None`, or an `if` whose branches are, as `ret`s */
 static bool rustOptTail(SCx *cx, int from, int to, SFn *F, SBuf *o) {
     char v[900];
-    cx->forms |= F_OPT | F_FUN;
+    cx->forms |= CS_F_OPT | CS_F_FUN;
     if (!tIs(from, "if")) {
         if (!rustOptVal(cx, from, to, F, v, sizeof(v))) return false;
         bputf(o, "ret %s;", v);
@@ -5499,7 +5499,7 @@ static bool rustOptTail(SCx *cx, int from, int to, SFn *F, SBuf *o) {
 /* a Rust statement from from to to: 1 told, -1 not, 0 not Rust's own */
 /* `if let Some(x) = e {`: the test, and x read as e's value until scopeEnd (or bound for the block: mark) */
 static bool rustIfLet(SCx *cx, int s, int ob, int scope, int *mark, char *test, size_t tn) {
-    if (!(tIs(s, "if") && tIs(s + 1, "let") && tIs(s + 2, "Some") && tIs(s + 3, "(") && g_t[s + 4].k == K_ID &&
+    if (!(tIs(s, "if") && tIs(s + 1, "let") && tIs(s + 2, "Some") && tIs(s + 3, "(") && g_t[s + 4].k == CS_K_ID &&
           tIs(s + 5, ")") && tIs(s + 6, "=") && ob > s + 7))
         return false;
     XV x;
@@ -5522,7 +5522,7 @@ static bool rustIfLet(SCx *cx, int s, int ob, int scope, int *mark, char *test, 
         if (!v) return false;
         snprintf(v->alias, sizeof(v->alias), "%s", x.s);
     }
-    cx->forms |= F_OPT;
+    cx->forms |= CS_F_OPT;
     return true;
 }
 
@@ -5546,7 +5546,7 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
             if (!xBlock(cx, k + 1, NULL, o)) return -1;
         } else if (k != to)
             return -1;
-        cx->forms |= F_BLOCK;
+        cx->forms |= CS_F_BLOCK;
         return o->ok ? 1 : -1;
     }
     if (!tIs(to, ";") && rustTail(cx, to)) {
@@ -5562,12 +5562,12 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
         if (!strcmp(rt, "Real")) asReal(&x);
         if (strcmp(x.t, rt)) return -1;
         bputf(o, "ret %s;", x.s);
-        cx->forms |= F_FUN;
+        cx->forms |= CS_F_FUN;
         return o->ok ? 1 : -1;
     }
     if (tIs(from, "let")) return rustLet(cx, from, to, o) ? 1 : -1;
     /* a macro, `println!(...)`; `if !c {` is not one */
-    if (g_t[from].k == K_ID && tIs(from + 1, "!") && !tIs(from, "if") && !tIs(from, "while") && !tIs(from, "return")) {
+    if (g_t[from].k == CS_K_ID && tIs(from + 1, "!") && !tIs(from, "if") && !tIs(from, "while") && !tIs(from, "return")) {
         if (tIs(from, "println") || tIs(from, "print")) return rustPrint(cx, from, to, o) ? 1 : -1;
         return -1;
     }
@@ -5594,7 +5594,7 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
             if (!xBlock(cx, k + 1, NULL, o)) return -1;
         } else if (k != to)
             return -1;
-        cx->forms |= F_BLOCK;
+        cx->forms |= CS_F_BLOCK;
         return o->ok ? 1 : -1;
     }
     if (tIs(from, "for") || tIs(from, "while") || tIs(from, "loop")) {
@@ -5620,7 +5620,7 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
         h.u--;
         h.s[h.u] = '\0';
         bput(o, head);
-        cx->forms |= F_BLOCK;
+        cx->forms |= CS_F_BLOCK;
         return xBlock(cx, ob, NULL, o) ? 1 : -1;
     }
     if (tIs(from, "match")) {
@@ -5642,53 +5642,53 @@ static bool rustAethLine(SLine *L) {
     bool asg = !first && L->b > L->a && L->b[-1] == ';' && isalpha((unsigned char)*L->a);
     if (!first && !asg) return false;
     if (!lexRange(L->a, L->b) || !g_nt) return false;
-    if (asg && !(g_t[0].k == K_ID && (tIs(1, "=") || tIs(1, "+=") || tIs(1, "-=") || tIs(1, "*=")))) return false;
+    if (asg && !(g_t[0].k == CS_K_ID && (tIs(1, "=") || tIs(1, "+=") || tIs(1, "-=") || tIs(1, "*=")))) return false;
     if (tIs(0, "loop") && tIs(1, "{")) return false;
     if (tIs(0, "fn") && findTop(0, g_nt, "->") < 0) return false;
-    if (tIs(0, "let") && g_t[1].k == K_ID && !tIs(2, ":")) return false;
+    if (tIs(0, "let") && g_t[1].k == CS_K_ID && !tIs(2, ":")) return false;
     static const char *const ids[] = { "mut", "match", "impl", "struct", "use", "pub", "Some", "None", "Ok", "Err",
                                        "self", "Self", "as", "for", "move", "f64", "f32", "i32", "i64", "u32", "u64",
                                        "usize", "isize", "u8", "String", "str", "bool", "char", "Vec", "HashMap",
                                        "BTreeMap", "HashSet", "Option", "return", NULL };
     /* `return` too: `if c { return false; }` is Rust's still (a model tester's round 1392) */
     for (int i = 0; i < g_nt; i++) {
-        if (g_t[i].k == K_ID)
+        if (g_t[i].k == CS_K_ID)
             for (int k = 0; ids[k]; k++)
                 if (tIs(i, ids[k])) return false;
-        if (g_t[i].k == K_STR && g_t[i].chr) return false;
+        if (g_t[i].k == CS_K_STR && g_t[i].chr) return false;
         if (tIs(i, "::") || tIs(i, "&") || tIs(i, "|") || tIs(i, "=>") || tIs(i, "?") || tIs(i, "..=")) return false;
-        if (tIs(i, "!") && i > 0 && g_t[i - 1].k == K_ID && !tIs(i - 1, "if") && !tIs(i - 1, "while") &&
+        if (tIs(i, "!") && i > 0 && g_t[i - 1].k == CS_K_ID && !tIs(i - 1, "if") && !tIs(i - 1, "while") &&
             !tIs(i - 1, "ret") && !tIs(i - 1, "return"))
             return false;
         /* a struct literal, `= T { a: 1 }` */
-        if (g_t[i].k == K_ID && isupper((unsigned char)*g_t[i].a) && tIs(i + 1, "{") && i > 0 &&
+        if (g_t[i].k == CS_K_ID && isupper((unsigned char)*g_t[i].a) && tIs(i + 1, "{") && i > 0 &&
             (tIs(i - 1, "=") || tIs(i - 1, "(") || tIs(i - 1, ",") || tIs(i - 1, "[")))
             return false;
-        if (tIs(i, ".") && i + 2 < g_nt && (g_t[i + 1].k == K_NUM || (g_t[i + 1].k == K_ID && tIs(i + 2, "("))))
+        if (tIs(i, ".") && i + 2 < g_nt && (g_t[i + 1].k == CS_K_NUM || (g_t[i + 1].k == CS_K_ID && tIs(i + 2, "("))))
             return false;
         if (tIs(i, "*") && (i == 0 || tIs(i - 1, "{") || tIs(i - 1, ";"))) return false;
     }
     return true;
 }
 
-/* a Rust line of its own: `use`, `#[derive(...)]`; R_DEL, or -1 */
+/* a Rust line of its own: `use`, `#[derive(...)]`; CS_R_DEL, or -1 */
 static int rustLine(SCx *cx, int l, char *why, size_t wn) {
     SLine *L = &cx->L[l];
     if (g_go && (startsWord(L->a, L->b, "package") || startsWord(L->a, L->b, "import"))) {
         bool imp = startsWord(L->a, L->b, "import");
         snprintf(why, wn, "%s", imp ? "Aether's builtins need no `import`" : "a program is one file, with no `package` line");
-        cx->forms |= imp ? F_IMPORT : F_WRAP;
-        return R_DEL;
+        cx->forms |= imp ? CS_F_IMPORT : CS_F_WRAP;
+        return CS_R_DEL;
     }
     if (startsWord(L->a, L->b, "use") && L->b[-1] == ';' && !hasText(L->a, L->b, "\"")) {
         snprintf(why, wn, "Aether's builtins need no `use` (`use \"name\";` is for a module file of your own)");
-        cx->forms |= F_IMPORT;
-        return R_DEL;
+        cx->forms |= CS_F_IMPORT;
+        return CS_R_DEL;
     }
     if (startsWith(L->a, L->b, "#[") || startsWith(L->a, L->b, "#![")) {
         snprintf(why, wn, "Aether's types need no `#[derive(...)]`");
-        cx->forms |= F_TYPE;
-        return R_DEL;
+        cx->forms |= CS_F_TYPE;
+        return CS_R_DEL;
     }
     return -1;
 }
@@ -5697,7 +5697,7 @@ static int rustLine(SCx *cx, int l, char *why, size_t wn) {
 static int rustReadStruct(SCx *cx, int k, int to, STy **out) {
     *out = NULL;
     int q = k + 1;
-    if (!tIs(k, "struct") || q >= to || g_t[q].k != K_ID || !tIs(q + 1, "{")) return 0;
+    if (!tIs(k, "struct") || q >= to || g_t[q].k != CS_K_ID || !tIs(q + 1, "{")) return 0;
     int cb = closeOf(q + 1);
     if (cb < 0 || cb > to) return 0;
     char nm[48];
@@ -5718,7 +5718,7 @@ static int rustReadStruct(SCx *cx, int k, int to, STy **out) {
         if (e == i) break;
         int f = i;
         if (tIs(f, "pub")) f++;
-        if (g_t[f].k != K_ID || !tIs(f + 1, ":") || f + 2 >= e || tmp.nf >= 16) return 0;
+        if (g_t[f].k != CS_K_ID || !tIs(f + 1, ":") || f + 2 >= e || tmp.nf >= 16) return 0;
         tokText(f, tmp.fn[tmp.nf], sizeof(tmp.fn[0]));
         if (!swType(cx, g_t[f + 2].a, g_t[e - 1].b, tmp.ft[tmp.nf], sizeof(tmp.ft[0]))) return 0;
         tmp.nf++;
@@ -5732,7 +5732,7 @@ static int rustReadStruct(SCx *cx, int k, int to, STy **out) {
 
 /* a Rust function's head from k: `fn name(a: &str, b: f64) -> bool {`; its name's token and `)` */
 static bool rustFnHead(int k, int *nmTok, int *cp) {
-    if (!tIs(k, "fn") || g_t[k + 1].k != K_ID || !tIs(k + 2, "(")) return false;
+    if (!tIs(k, "fn") || g_t[k + 1].k != CS_K_ID || !tIs(k + 2, "(")) return false;
     int c = closeOf(k + 2);
     if (c < 0) return false;
     int q = c + 1;
@@ -5767,7 +5767,7 @@ static bool rustReadFn(SCx *cx, SFn *F, int nt, int cp) {
         if (e == i) break;
         int p = i;
         if (tIs(p, "mut")) p++;
-        if (g_t[p].k != K_ID || !tIs(p + 1, ":") || p + 2 >= e || F->np >= 8 || isKeyword(p)) return false;
+        if (g_t[p].k != CS_K_ID || !tIs(p + 1, ":") || p + 2 >= e || F->np >= 8 || isKeyword(p)) return false;
         tokText(p, F->pn[F->np], sizeof(F->pn[0]));
         if (!swType(cx, g_t[p + 2].a, g_t[e - 1].b, F->pt[F->np], sizeof(F->pt[0]))) return false;
         F->np++;
@@ -5796,7 +5796,7 @@ static void rustImplOf(SLine *L, char *o, size_t n) {
     o[0] = '\0';
     const char *a = afterMods(L->a, L->b);
     if (!startsWord(a, L->b, "impl") || !lexRange(a, L->b)) return;
-    if (g_nt == 3 && g_t[1].k == K_ID && tIs(2, "{")) tokText(1, o, n);
+    if (g_nt == 3 && g_t[1].k == CS_K_ID && tIs(2, "{")) tokText(1, o, n);
 }
 
 /* `fn total(&self) -> f64 {` in `impl Item`: `itemTotal`; `fn new(...)` is `newItem` */
@@ -6016,7 +6016,7 @@ static bool xCond(SCx *cx, int from, int to, char *cond, size_t cn) {
         if (!xSub(cx, i, e, &x) || strcmp(x.t, "Bool") || x.opt || x.pipe) return false;
         if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, join[0] == '|')) return false;
         if (n++) bputf(&c, " %s ", join);
-        paren(&x, join[0] == '|' ? P_OR + 1 : P_AND + 1);
+        paren(&x, join[0] == '|' ? CS_P_OR + 1 : CS_P_AND + 1);
         bput(&c, x.s);
         i = e + 1;
     }
@@ -6047,7 +6047,7 @@ static bool xIf(SCx *cx, int from, int to, SBuf *o) {
         if (!xBody(cx, k + 1, to, NULL, o)) return false;
         k = to;
     }
-    cx->forms |= F_BLOCK;
+    cx->forms |= CS_F_BLOCK;
     return k == to && o->ok;
 }
 
@@ -6072,7 +6072,7 @@ static bool xJavaPrint(SCx *cx, int from, int to, SBuf *o) {
     char s[1300];
     if (na >= 1 && a[0].v.s[0] == '"' && !strcmp(a[0].v.t, "Text") && fmtPieces(a[0].v.s, a + 1, na - 1, true, s, sizeof(s), &nl)) {
         bputf(o, "fx { %s(%s); }", nl ? "println" : "print", s);
-        cx->forms |= F_PRINT | F_FMT;
+        cx->forms |= CS_F_PRINT | CS_F_FMT;
         ok = o->ok;
     }
     free(a);
@@ -6088,7 +6088,7 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
     if (open + 1 == close) bput(&b, "\"\"");
     else if (findTop(open + 1, close, ",") > 0) {
         /* a composite format */
-        if (g_t[open + 1].k != K_STR || g_t[open + 1].interp || !tIs(open + 2, ",")) return false;
+        if (g_t[open + 1].k != CS_K_STR || g_t[open + 1].interp || !tIs(open + 2, ",")) return false;
         XArg *a = (XArg *)calloc(8, sizeof(XArg));
         if (!a) return false;
         int na = 0, i = open + 3;
@@ -6104,8 +6104,8 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
         good = good && composite(cx, open + 1, a, na, args, sizeof(args));
         free(a);
         if (!good) return false;
-        cx->forms |= F_FMT;
-    } else if (open + 2 == close && g_t[open + 1].k == K_STR && g_t[open + 1].interp) {
+        cx->forms |= CS_F_FMT;
+    } else if (open + 2 == close && g_t[open + 1].k == CS_K_STR && g_t[open + 1].interp) {
         XV x;
         if (!xInterp(cx, open + 1, &x, true)) return false;
         bput(&b, x.s);
@@ -6129,7 +6129,7 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
                     XV x;
                     if (!xSub(cx, i, e, &x) || x.opt || x.clo || (x.pipe && !settle(cx, &x, "items"))) good = false;
                     else {
-                        if (x.pr == P_TERN) paren(&x, P_ATOM);
+                        if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
                         bputf(&pb, "%s%s", n++ ? ", " : "", x.s);
                     }
                     i = e + 1;
@@ -6148,13 +6148,13 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
             XV x;
             if (!xSub(cx, open + 1, close, &x) || x.opt || x.clo || x.tup || x.rng) return false;
             if (x.pipe && !settle(cx, &x, "items")) return false;
-            if (x.pr == P_TERN) paren(&x, P_ATOM);
+            if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
             bput(&b, x.s);
         }
     }
     if (!b.ok) return false;
     bputf(o, "fx { %s(%s); }", nl ? "println" : "print", args);
-    cx->forms |= F_PRINT;
+    cx->forms |= CS_F_PRINT;
     return o->ok;
 }
 
@@ -6180,7 +6180,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         zeroOf(ty, zero, sizeof(zero));
         bputf(o, "let %s: %s = %s; %s", nm, ty, zero, chain);
         addVs(cx, nm, ty, scopeEnd(cx, cx->line));
-        cx->forms |= F_DECL;
+        cx->forms |= CS_F_DECL;
         return o->ok;
     }
     if (eq > 0 && tIs(eq + 1, "{") && closeOf(eq + 1) == to - 1 && isList(ty)) {
@@ -6193,7 +6193,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         /* a Rust `Result` of a `parse()` is nothing Aether has: only its `unwrap` and `unwrap_or` are told */
         if (x.clo || x.pk) return false;
     }
-    cx->forms |= F_DECL;
+    cx->forms |= CS_F_DECL;
     if (have && x.ins && isMap(x.t))
         /* the order a later draft cannot see in `Map[Text, T]` (round 1375) */
         snprintf(cx->tail, sizeof(cx->tail), "// a %s: keys(%s) keeps the order they came in",
@@ -6224,14 +6224,14 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         if (!strcmp(ty, "Real") && !strcmp(x.t, "Int")) asReal(&x);
         else return false;
     }
-    if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? F_MAP : F_LIST;
+    if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? CS_F_MAP : CS_F_LIST;
     char zero[64];
     zeroOf(ty, zero, sizeof(zero));
     if (optional) {
         char hn[48], hb[64];
         snprintf(hb, sizeof(hb), "has%c%s", toupper((unsigned char)nm[0]), nm + 1);
         freshName(cx, hb, hn, sizeof(hn));
-        cx->forms |= F_OPT;
+        cx->forms |= CS_F_OPT;
         if (!have || x.nil) bputf(o, "let %s: %s = %s; let %s: Bool = false;", nm, ty, zero, hn);
         else if (x.opt) bputf(o, "let %s: Bool = %s; let %s: %s = %s; if %s { %s = %s; }", hn, x.has, nm, ty, zero, hn, nm, x.s);
         else bputf(o, "let %s: %s = %s; let %s: Bool = true;", nm, ty, x.s, hn);
@@ -6245,7 +6245,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         char st[1500];
         if (!pipeInto(cx, &x, nm, true, st, sizeof(st))) return false;
         bput(o, st);
-        cx->forms |= F_CLOSURE;
+        cx->forms |= CS_F_CLOSURE;
     } else bputf(o, "let %s: %s = %s;", nm, ty, x.s);
     SVar *dv = addVs(cx, nm, ty, scopeEnd(cx, cx->line));
     if (dv && have) {
@@ -6268,12 +6268,12 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         for (int q = i; q < to; q++) {
             if (isOpen(q)) d++;
             else if (isClose(q)) d--;
-            if (d == 0 && tIs(q, ",") && g_t[q + 1].k == K_ID && (q + 2 >= to || tIs(q + 2, "=") || tIs(q + 2, ","))) {
+            if (d == 0 && tIs(q, ",") && g_t[q + 1].k == CS_K_ID && (q + 2 >= to || tIs(q + 2, "=") || tIs(q + 2, ","))) {
                 e = q;
                 break;
             }
         }
-        if (g_t[i].k != K_ID) return false;
+        if (g_t[i].k != CS_K_ID) return false;
         int eq = tIs(i + 1, "=") ? i + 1 : -1;
         if (eq < 0 && e != i + 1) return false;
         if (n++) bput(o, " ");
@@ -6323,7 +6323,7 @@ static bool xAssign(SCx *cx, int from, int to, int op, SBuf *o) {
         else return false;
     } else if (r.t[0] && strcmp(l.t, r.t)) return false;
     if (!strcmp(ops, "/=") && !strcmp(l.t, "Int")) {
-        paren(&r, P_MUL + 1);
+        paren(&r, CS_P_MUL + 1);
         bputf(o, "%s = %s div %s;", target, target, r.s);
     } else if (!strcmp(ops, "+=") && isList(l.t)) bputf(o, "%s = %s + %s;", target, target, r.s);
     else bputf(o, "%s %s %s;", target, ops, r.s);
@@ -6340,7 +6340,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
         XV x;
         if (!xSub(cx, a, b, &x) || !isNum(x.t) || x.opt) return false;
         bputf(o, "%s %s 1;", x.s, tIs(post ? to - 1 : from, "++") ? "+=" : "-=");
-        cx->forms |= F_INC;
+        cx->forms |= CS_F_INC;
         return o->ok;
     }
     if (tIs(to - 1, ")")) {
@@ -6352,7 +6352,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 break;
             }
         }
-        if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == K_ID) {
+        if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == CS_K_ID) {
             char m[32];
             tokText(open - 1, m, sizeof(m));
             if (g_java && !strcmp(m, "merge")) {
@@ -6375,9 +6375,9 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 if (!strcmp(vt, "Real")) asReal(&v);
                 else if (strcmp(v.t, vt)) return false;
                 zeroOf(vt, zero, sizeof(zero));
-                paren(&v, P_ADD + 1);
+                paren(&v, CS_P_ADD + 1);
                 bputf(o, "%s[%s] = get(%s, %s, %s) + %s;", r.s, k.s, r.s, k.s, zero, v.s);
-                cx->forms |= F_MAP;
+                cx->forms |= CS_F_MAP;
                 return o->ok;
             }
             if (g_java && !strcmp(m, "sort")) {
@@ -6401,7 +6401,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 if (!by) return sortStmt(cx, r.s, r.t, &c, o);
                 if (findTy(cx, et) || isList(et) || isMap(et)) return false;
                 bputf(o, "%s = %s(%s);", r.s, by, r.s);
-                cx->forms |= F_SORT;
+                cx->forms |= CS_F_SORT;
                 return o->ok;
             }
             static const struct {
@@ -6425,7 +6425,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                         XV x;
                         if (!xSub(cx, open + 1, to - 1, &x) || x.opt || x.pipe || x.clo || strcmp(x.t, "Text")) return false;
                         bputf(o, "%s[%s] = true;", r.s, x.s);
-                        cx->forms |= F_MAP;
+                        cx->forms |= CS_F_MAP;
                         return o->ok;
                     }
                     if (!strcmp(m, "Clear") && empty) bputf(o, "%s = {};", r.s);
@@ -6440,11 +6440,11 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                         if (v.pipe || v.opt || strcmp(v.t, vt)) return false;
                         bputf(o, "%s[%s] = %s;", r.s, k.s, v.s);
                     } else return false;
-                    cx->forms |= F_MAP;
+                    cx->forms |= CS_F_MAP;
                     return o->ok;
                 }
                 if (!isList(r.t)) return false;
-                cx->forms |= F_LIST;
+                cx->forms |= CS_F_LIST;
                 if (!strcmp(m, "Clear") && empty) bputf(o, "%s = [];", r.s);
                 else if (!strcmp(m, "Sort") && empty) bputf(o, "%s = sorted(%s);", r.s, r.s);
                 else if (!strcmp(m, "Reverse") && empty) bputf(o, "%s = reversed(%s);", r.s, r.s);
@@ -6461,7 +6461,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 } else if (!strcmp(m, "Insert")) {
                     int cm = findTop(open + 1, to - 1, ",");
                     XV x;
-                    if (cm != open + 2 || g_t[open + 1].k != K_NUM || !spanIs(g_t[open + 1].a, g_t[open + 1].b, "0") || !xSub(cx, cm + 1, to - 1, &x) || x.opt || x.pipe) return false;
+                    if (cm != open + 2 || g_t[open + 1].k != CS_K_NUM || !spanIs(g_t[open + 1].a, g_t[open + 1].b, "0") || !xSub(cx, cm + 1, to - 1, &x) || x.opt || x.pipe) return false;
                     bputf(o, "%s = [%s] + %s;", r.s, x.s, r.s);
                 } else return false;
                 return o->ok;
@@ -6527,7 +6527,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
     if (cb < 0 || cb != to - 1) return false;
     XV subj;
     if (!xSub(cx, from + 2, cp, &subj) || subj.opt || subj.pipe) return false;
-    paren(&subj, P_CMP + 1);
+    paren(&subj, CS_P_CMP + 1);
     int i = ob + 1, arms = 0;
     bool dflt = false;
     while (i < cb) {
@@ -6585,7 +6585,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
         arms++;
         i = e;
     }
-    cx->forms |= F_SWITCH;
+    cx->forms |= CS_F_SWITCH;
     return arms > 0 && o->ok;
 }
 
@@ -6612,7 +6612,7 @@ static bool armCond(SCx *cx, XV *s, int k, int e, char *cond, size_t cn) {
         if (vs >= pe || !xSub(cx, vs, pe, &x) || x.opt || x.pipe || x.clo) return false;
         if (!strcmp(s->t, "Real")) asReal(&x);
         if (strcmp(x.t, s->t)) return false;
-        paren(&x, P_CMP + 1);
+        paren(&x, CS_P_CMP + 1);
         bputf(&c, "%s %s %s", s->s, op, x.s);
         if (j < 0) break;
         bput(&c, tIs(j, "and") ? " && " : " || ");
@@ -6629,7 +6629,7 @@ static bool javaSwitchExpr(SCx *cx, int from, int to, const char *put, const cha
     if (cp < 0 || cp >= to || !tIs(cp + 1, "{") || closeOf(cp + 1) != to - 1) return false;
     XV s;
     if (!xSub(cx, from + 2, cp, &s) || s.opt || s.pipe || s.clo || !s.t[0]) return false;
-    paren(&s, P_CMP + 1);
+    paren(&s, CS_P_CMP + 1);
     int k = cp + 2, end = to - 1, n = 0;
     bool dflt = false;
     ty[0] = '\0';
@@ -6661,7 +6661,7 @@ static bool javaSwitchExpr(SCx *cx, int from, int to, const char *put, const cha
                 if (ce <= q || !xSub(cx, q, ce, &x) || x.opt || x.pipe || x.clo) return false;
                 if (!strcmp(s.t, "Real")) asReal(&x);
                 if (strcmp(x.t, s.t)) return false;
-                paren(&x, P_CMP + 1);
+                paren(&x, CS_P_CMP + 1);
                 bputf(&c, "%s%s == %s", q > k + 1 ? " || " : "", s.s, x.s);
                 q = ce + 1;
             }
@@ -6673,7 +6673,7 @@ static bool javaSwitchExpr(SCx *cx, int from, int to, const char *put, const cha
     }
     if (!dflt || !ty[0]) return false;
     if (want && want[0] && strcmp(want, ty)) return false;
-    cx->forms |= F_SWITCH;
+    cx->forms |= CS_F_SWITCH;
     return o->ok;
 }
 
@@ -6683,7 +6683,7 @@ static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *
     if (sw <= from || !tIs(sw + 1, "{") || closeOf(sw + 1) != to - 1) return false;
     XV s;
     if (!xSub(cx, from, sw, &s) || s.opt || s.pipe || s.clo || !s.t[0]) return false;
-    paren(&s, P_CMP + 1);
+    paren(&s, CS_P_CMP + 1);
     int k = sw + 2, end = to - 1, n = 0;
     bool dflt = false;
     ty[0] = '\0';
@@ -6713,7 +6713,7 @@ static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *
     }
     if (!dflt || !ty[0]) return false;
     if (want && want[0] && strcmp(want, ty)) return false;
-    cx->forms |= F_SWITCH;
+    cx->forms |= CS_F_SWITCH;
     return o->ok;
 }
 
@@ -6725,7 +6725,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
     if (F && !F->opt && (findTop(from + 1, to, "switch") > from + 1 || (g_java && tIs(from + 1, "switch")))) {
         char ty[64];
-        cx->forms |= F_FUN;
+        cx->forms |= CS_F_FUN;
         return xSwitchExpr(cx, from + 1, to, "ret %s;", F->ret, ty, sizeof(ty), o);
     }
     XV x;
@@ -6734,7 +6734,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
         /* a function that gives `T?` gives a pair */
         char zero[64];
         zeroOf(F->ret, zero, sizeof(zero));
-        cx->forms |= F_OPT | F_FUN;
+        cx->forms |= CS_F_OPT | CS_F_FUN;
         if (x.nil) bputf(o, "ret (%s, false);", zero);
         else if (x.opt) bputf(o, "ret (if %s { %s } else { %s }, %s);", x.has, x.s, zero, x.has);
         else {
@@ -6748,7 +6748,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     if (x.pipe && !settle(cx, &x, "items")) return false;
     if (F && !strcmp(F->ret, "Real")) asReal(&x);
     bputf(o, "ret %s;", x.s);
-    cx->forms |= F_FUN;
+    cx->forms |= CS_F_FUN;
     return o->ok;
 }
 
@@ -6765,13 +6765,13 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
     if (in < 0) return false;
     char p1[48] = "", p2[48] = "";
     bool pair = false;
-    if (in == from + 4 && g_t[from + 3].k == K_ID) tokText(from + 3, p1, sizeof(p1));
+    if (in == from + 4 && g_t[from + 3].k == CS_K_ID) tokText(from + 3, p1, sizeof(p1));
     else if (tIs(from + 2, "var") && tIs(from + 3, "(") && in == from + 8 && tIs(from + 5, ",") && tIs(from + 7, ")")) {
         tokText(from + 4, p1, sizeof(p1));
         tokText(from + 6, p2, sizeof(p2));
         pair = true;
-    } else if (typeEnd(from + 2, in) == in - 1 && g_t[in - 1].k == K_ID) tokText(in - 1, p1, sizeof(p1));
-    else if (g_java && in - 1 > from + 2 && g_t[in - 1].k == K_ID) tokText(in - 1, p1, sizeof(p1));
+    } else if (typeEnd(from + 2, in) == in - 1 && g_t[in - 1].k == CS_K_ID) tokText(in - 1, p1, sizeof(p1));
+    else if (g_java && in - 1 > from + 2 && g_t[in - 1].k == CS_K_ID) tokText(in - 1, p1, sizeof(p1));
     else return false;
     if (g_java && !pair && cp == in + 6 && tIs(in + 2, ".") && tIs(in + 3, "entrySet") && tIs(in + 4, "(") &&
         tIs(in + 5, ")")) {
@@ -6795,7 +6795,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
             snprintf(v->kvKey, sizeof(v->kvKey), "%s", kn);
             snprintf(v->kvVal, sizeof(v->kvVal), "%s[%s]", m.s, kn);
         }
-        cx->forms |= F_BLOCK | F_MAP | (m.tree ? F_ORDER : 0);
+        cx->forms |= CS_F_BLOCK | CS_F_MAP | (m.tree ? CS_F_ORDER : 0);
         return o->ok;
     }
     int sl = g_lim;
@@ -6807,7 +6807,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
     char lh[64];
     snprintf(lh, sizeof(lh), "%ss", p1);
     if (s.pipe && !settle(cx, &s, lh)) return false;
-    cx->forms |= F_BLOCK;
+    cx->forms |= CS_F_BLOCK;
     if (s.rng) {
         if (pair) return false;
         bputf(o, "loop %s in %s {", p1, s.s);
@@ -6818,7 +6818,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
         char vt[64];
         valOf(s.t, vt, sizeof(vt));
         if (!wordOnly(s.s)) return false;
-        cx->forms |= F_MAP;
+        cx->forms |= CS_F_MAP;
         if (pair) {
             bputf(o, "loop %s in keys(%s) {", p1, s.s);
             snprintf(binds, bn, "let %s: %s = %s[%s];", p2, vt, s.s, p1);
@@ -6830,7 +6830,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
             /* a `Set<String>`: its items are the map's keys */
             bputf(o, "loop %s in %s(%s)%s {", p1, s.ins ? "keys" : "sorted(keys", s.s, s.ins ? "" : ")");
             addVs(cx, p1, "Text", scope);
-            cx->forms |= s.tree ? F_ORDER : 0;
+            cx->forms |= s.tree ? CS_F_ORDER : 0;
             return o->ok;
         }
         /* a `KeyValuePair`: `kv.Key` is the key, `kv.Value` the map's value for it */
@@ -6853,7 +6853,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
         addVs(cx, ln, s.t, scopeEnd(cx, cx->line));
         char lt[64];
         snprintf(lt, sizeof(lt), "%s", s.t);
-        xset(&s, lt, P_ATOM, "%s", ln);
+        xset(&s, lt, CS_P_ATOM, "%s", ln);
     }
     if (pair) {
         if (!isEntryTy(cx, et)) return false;
@@ -6879,7 +6879,7 @@ static bool xForHead(SCx *cx, int from, int cp, int scope, SBuf *o) {
     if (s2 < 0) return false;
     int k = from + 2;
     if (tIs(k, "int") || tIs(k, "var") || tIs(k, "long")) k++;
-    if (g_t[k].k != K_ID || !tIs(k + 1, "=")) return false;
+    if (g_t[k].k != CS_K_ID || !tIs(k + 1, "=")) return false;
     char iv[48];
     tokText(k, iv, sizeof(iv));
     int sl = g_lim;
@@ -6896,20 +6896,20 @@ static bool xForHead(SCx *cx, int from, int cp, int scope, SBuf *o) {
     int st = s2 + 1;
     if (ok)
         ok = (cp == st + 2 && tIs(st, iv) && tIs(st + 1, "++")) || (cp == st + 2 && tIs(st, "++") && tIs(st + 1, iv)) ||
-             (cp == st + 3 && tIs(st, iv) && tIs(st + 1, "+=") && g_t[st + 2].k == K_NUM && spanIs(g_t[st + 2].a, g_t[st + 2].b, "1"));
+             (cp == st + 3 && tIs(st, iv) && tIs(st + 1, "+=") && g_t[st + 2].k == CS_K_NUM && spanIs(g_t[st + 2].a, g_t[st + 2].b, "1"));
     g_lim = sl;
     if (!ok) return false;
     if (le) {
         if (isIntLit(hi.s)) snprintf(hi.s, sizeof(hi.s), "%lld", atoll(hi.s) + 1);
         else {
-            paren(&hi, P_ADD);
+            paren(&hi, CS_P_ADD);
             size_t hl = strlen(hi.s);
             snprintf(hi.s + hl, sizeof(hi.s) - hl, " + 1");
         }
     }
     bputf(o, "loop %s in %s..%s {", iv, lo.s, hi.s);
     addVs(cx, iv, "Int", scope);
-    cx->forms |= F_BLOCK;
+    cx->forms |= CS_F_BLOCK;
     return o->ok;
 }
 
@@ -6932,12 +6932,12 @@ static bool xTry(SCx *cx, int from, int to, SBuf *o) {
         int e = csStmtEnd(i, tc);
         if (e <= i) return false;
         int te = typeEnd(i, e);
-        int eq = te > i && g_t[te].k == K_ID && tIs(te + 1, "=") ? te + 1 : -1;
+        int eq = te > i && g_t[te].k == CS_K_ID && tIs(te + 1, "=") ? te + 1 : -1;
         /* `temp = Double.parseDouble(s);` to a name declared before the `try` (round 1375) */
-        bool asg = eq < 0 && g_t[i].k == K_ID && tIs(i + 1, "=");
+        bool asg = eq < 0 && g_t[i].k == CS_K_ID && tIs(i + 1, "=");
         if (asg) eq = i + 1;
         int cl = eq + 1;
-        bool parse = eq > 0 && g_t[cl].k == K_ID && tIs(cl + 1, ".") && tIs(cl + 3, "(") &&
+        bool parse = eq > 0 && g_t[cl].k == CS_K_ID && tIs(cl + 1, ".") && tIs(cl + 3, "(") &&
                      (tIs(cl + 2, "parseInt") || tIs(cl + 2, "parseLong") || tIs(cl + 2, "parseDouble") ||
                       tIs(cl + 2, "parseFloat")) &&
                      closeOf(cl + 3) == e - 2 && tIs(e - 1, ";");
@@ -6976,7 +6976,7 @@ static bool xTry(SCx *cx, int from, int to, SBuf *o) {
     binit(&tb, thn, sizeof(thn));
     binit(&eb, els, sizeof(els));
     if (!xStmts(cx, i, tc, &tb) || !xStmts(cx, cp + 2, to - 1, &eb) || !tb.ok || !eb.ok) return false;
-    cx->forms |= F_TRY;
+    cx->forms |= CS_F_TRY;
     if (asgs[0]) {
         /* the name keeps its value when the text is not a number */
         if (thn[0]) {
@@ -7193,7 +7193,7 @@ static void learnAeth(SCx *cx, int l) {
         else if (tIs(i, "}")) d--;
         /* a name's scope: the block this line opens, or the line's own */
         int scope = d == 0 ? scopeEnd(cx, l) : (braces > 0 && L->blockEnd ? L->blockEnd : l);
-        if (tIs(i, "type") && g_t[i + 1].k == K_ID && tIs(i + 2, "{") && cx->nty < 24) {
+        if (tIs(i, "type") && g_t[i + 1].k == CS_K_ID && tIs(i + 2, "{") && cx->nty < 24) {
             int c = closeOf(i + 2);
             if (c < 0) continue;
             char nm[48];
@@ -7208,7 +7208,7 @@ static void learnAeth(SCx *cx, int l) {
             for (int k = i + 3; k < c && T->nf < 16;) {
                 int e = findTop(k, c, ";");
                 if (e < 0) e = c;
-                if (g_t[k].k == K_ID && tIs(k + 1, ":") && e > k + 2) {
+                if (g_t[k].k == CS_K_ID && tIs(k + 1, ":") && e > k + 2) {
                     tokText(k, T->fn[T->nf], sizeof(T->fn[0]));
                     if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) {
                         T->fd[T->nf][0] = '\0';
@@ -7224,7 +7224,7 @@ static void learnAeth(SCx *cx, int l) {
             i = c;
             continue;
         }
-        if (tIs(i, "fn") && g_t[i + 1].k == K_ID && tIs(i + 2, "(") && cx->nf < 32) {
+        if (tIs(i, "fn") && g_t[i + 1].k == CS_K_ID && tIs(i + 2, "(") && cx->nf < 32) {
             int c = closeOf(i + 2);
             if (c < 0) continue;
             char nm[48];
@@ -7239,7 +7239,7 @@ static void learnAeth(SCx *cx, int l) {
             for (int k = i + 3; k < c && F->np < 8;) {
                 int e = findTop(k, c, ",");
                 if (e < 0) e = c;
-                if (g_t[k].k == K_ID && tIs(k + 1, ":")) {
+                if (g_t[k].k == CS_K_ID && tIs(k + 1, ":")) {
                     tokText(k, F->pn[F->np], sizeof(F->pn[0]));
                     if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, F->pt[F->np], sizeof(F->pt[0]))) F->np++;
                 }
@@ -7270,7 +7270,7 @@ static void learnAeth(SCx *cx, int l) {
             }
             continue;
         }
-        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == K_ID && tIs(i + 3, ",") && g_t[i + 4].k == K_ID &&
+        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == CS_K_ID && tIs(i + 3, ",") && g_t[i + 4].k == CS_K_ID &&
             tIs(i + 5, ")") && tIs(i + 6, "=")) {
             char a[48], b[48];
             tokText(i + 2, a, sizeof(a));
@@ -7283,7 +7283,7 @@ static void learnAeth(SCx *cx, int l) {
             addVs(cx, b, "Bool", scope);
             continue;
         }
-        if (tIs(i, "let") && g_t[i + 1].k == K_ID && tIs(i + 2, ":")) {
+        if (tIs(i, "let") && g_t[i + 1].k == CS_K_ID && tIs(i + 2, ":")) {
             int eq = findTop(i + 3, g_nt, "=");
             int se = findTop(i + 3, g_nt, ";");
             int e = eq > 0 && (se < 0 || eq < se) ? eq : se;
@@ -7303,7 +7303,7 @@ static void learnAeth(SCx *cx, int l) {
             }
             continue;
         }
-        if (tIs(i, "loop") && g_t[i + 1].k == K_ID && tIs(i + 2, "in")) {
+        if (tIs(i, "loop") && g_t[i + 1].k == CS_K_ID && tIs(i + 2, "in")) {
             int ob = findTop(i + 3, g_nt, "{");
             if (ob < 0) continue;
             char nm[48];
@@ -7397,7 +7397,7 @@ static bool litDefault(int d, int e, char *dv, size_t dn, char *dt, size_t tn) {
     dv[0] = dt[0] = '\0';
     bool neg = tIs(d, "-");
     if (neg) d++;
-    if (e == d + 1 && g_t[d].k == K_NUM) {
+    if (e == d + 1 && g_t[d].k == CS_K_NUM) {
         snprintf(dt, tn, "%s", g_t[d].real ? "Real" : "Int");
         char s[40];
         snprintf(s, sizeof(s), "%.*s", (int)(g_t[d].b - g_t[d].a), g_t[d].a);
@@ -7408,7 +7408,7 @@ static bool litDefault(int d, int e, char *dv, size_t dn, char *dt, size_t tn) {
         return true;
     }
     if (neg) return false;
-    if (e == d + 1 && g_t[d].k == K_STR && !g_t[d].interp) {
+    if (e == d + 1 && g_t[d].k == CS_K_STR && !g_t[d].interp) {
         snprintf(dt, tn, "Text");
         if (g_t[d].b > g_t[d].a) {
             XV x;
@@ -7445,7 +7445,7 @@ static bool readCtor(SCx *cx, STy *T, int open, int e) {
         int pe = findTop(i, cp, ",");
         if (pe < 0) pe = cp;
         int te = typeEnd(i, pe);
-        if (te < 0 || te != pe - 1 || g_t[te].k != K_ID || np >= 8) return false;
+        if (te < 0 || te != pe - 1 || g_t[te].k != CS_K_ID || np >= 8) return false;
         tokText(te, pn[np++], sizeof(pn[0]));
         i = pe + 1;
     }
@@ -7467,7 +7467,7 @@ static bool readCtor(SCx *cx, STy *T, int open, int e) {
         }
         int s = i;
         if (tIs(s, "this") && tIs(s + 1, ".")) s += 2;
-        if (g_t[s].k != K_ID || !tIs(s + 1, "=") || g_t[s + 2].k != K_ID || !(s + 3 >= be || tIs(s + 3, ";")))
+        if (g_t[s].k != CS_K_ID || !tIs(s + 1, "=") || g_t[s + 2].k != CS_K_ID || !(s + 3 >= be || tIs(s + 3, ";")))
             return false;
         char f[32], a[32];
         tokText(s, f, sizeof(f));
@@ -7498,7 +7498,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
     bool rec = tIs(k, "record");
     int q = k + 1;
     if (rec && (tIs(q, "class") || tIs(q, "struct"))) q++;
-    if (q >= to || g_t[q].k != K_ID) return 0;
+    if (q >= to || g_t[q].k != CS_K_ID) return 0;
     char nm[48];
     tokText(q, nm, sizeof(nm));
     q++;
@@ -7535,7 +7535,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
                 continue;
             }
             int te = tIs(m, "void") ? m + 1 : typeEnd(m, e);
-            bool meth = te > m && te < e && g_t[te].k == K_ID && tIs(te + 1, "(");
+            bool meth = te > m && te < e && g_t[te].k == CS_K_ID && tIs(te + 1, "(");
             if (meth && (st || tIs(te, "Main"))) any = true;
             i = e;
         }
@@ -7556,7 +7556,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
             int e = findTop(i, cp, ",");
             if (e < 0) e = cp;
             int te = typeEnd(i, e);
-            if (te < 0 || te != e - 1 || g_t[te].k != K_ID || T->nf >= 16 || T->nctor >= 8) return 0;
+            if (te < 0 || te != e - 1 || g_t[te].k != CS_K_ID || T->nf >= 16 || T->nctor >= 8) return 0;
             tokText(te, T->fn[T->nf], sizeof(T->fn[0]));
             if (!swType(cx, g_t[i].a, g_t[te - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) return 0;
             T->fd[T->nf][0] = '\0';
@@ -7581,7 +7581,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
                 continue;
             }
             int te = typeEnd(m, e);
-            if (te < 0 || te >= e || g_t[te].k != K_ID) return 0;
+            if (te < 0 || te >= e || g_t[te].k != CS_K_ID) return 0;
             char ft[64];
             int tl = te - 1;
             bool q2 = tIs(tl, "?");
@@ -7608,7 +7608,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
             if (g_java && tIs(n, ",")) {
                 /* Java's `String customer, item;` */
                 for (int q = te;;) {
-                    if (T->nf >= 16 || g_t[q].k != K_ID) return 0;
+                    if (T->nf >= 16 || g_t[q].k != CS_K_ID) return 0;
                     tokText(q, T->fn[T->nf], sizeof(T->fn[0]));
                     snprintf(T->ft[T->nf], sizeof(T->ft[0]), "%s", ft);
                     T->fd[T->nf][0] = '\0';
@@ -7666,7 +7666,7 @@ static bool xClass(SCx *cx, int k, int to, SBuf *o) {
     bputf(o, "type %s {", T->name);
     for (int f = 0; f < T->nf; f++) bputf(o, " %s: %s;", T->fn[f], T->ft[f]);
     bput(o, " }");
-    cx->forms |= F_TYPE;
+    cx->forms |= CS_F_TYPE;
     if (!T->nc || g_rust) return o->ok;
     char pn[48];
     lowFirst(T->name, pn, sizeof(pn));
@@ -7718,7 +7718,7 @@ static bool xClass(SCx *cx, int k, int to, SBuf *o) {
             if (strcmp(x.t, T->ct[ci])) return false;
             bputf(o, " fn %s(%s: %s) -> %s { ret %s; }", T->cf[ci], pn, T->name, T->ct[ci], x.s);
             ci++;
-            cx->forms |= F_PROP;
+            cx->forms |= CS_F_PROP;
         }
         i = e;
     }
@@ -7731,7 +7731,7 @@ static bool methodHead(int k, int *nmTok, int *cp) {
         tIs(k, "var") || tIs(k, "using") || tIs(k, "case"))
         return false;
     int te = tIs(k, "void") ? k + 1 : typeEnd(k, g_nt);
-    if (te < 0 || te >= g_nt || g_t[te].k != K_ID || isKeyword(te) || !tIs(te + 1, "(")) return false;
+    if (te < 0 || te >= g_nt || g_t[te].k != CS_K_ID || isKeyword(te) || !tIs(te + 1, "(")) return false;
     int c = closeOf(te + 1);
     if (c < 0) return false;
     if (!(c == g_nt - 1 || tIs(c + 1, "{") || tIs(c + 1, "=>"))) return false;
@@ -7800,7 +7800,7 @@ static void readMethod(SCx *cx, int l) {
         int pe = de > 0 ? de : e;
         int te = typeEnd(i, pe);
         if (tIs(i, "out") || tIs(i, "ref") || tIs(i, "params") || tIs(i, "this") || te < 0 || te != pe - 1 ||
-            g_t[te].k != K_ID || F->np >= 8)
+            g_t[te].k != CS_K_ID || F->np >= 8)
             return;
         tokText(te, F->pn[F->np], sizeof(F->pn[0]));
         if (!swType(cx, g_t[i].a, g_t[te - 1].b, F->pt[F->np], sizeof(F->pt[0]))) return;
@@ -7830,7 +7830,7 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
         for (int i = 0; i < cx->nf && !F; i++)
             if (cx->f[i].line == l) F = &cx->f[i];
     }
-    if (!F || F->line != l) return R_FAIL;
+    if (!F || F->line != l) return CS_R_FAIL;
     bputf(o, "fn %s(", F->name);
     char ren[8][48];
     for (int p = 0; p < F->np; p++) {
@@ -7858,16 +7858,16 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
             v->line = l;
             snprintf(v->alias, sizeof(v->alias), "%s", F->pn[0]);
         }
-        cx->forms |= F_PROP;
+        cx->forms |= CS_F_PROP;
     }
-    cx->forms |= F_FUN;
+    cx->forms |= CS_F_FUN;
     if (g_rust) {
         int ob = cp + 1;
         while (ob < g_nt && !tIs(ob, "{")) ob++;
         if (ob < g_nt - 1) {
             /* `fn is_error(&self) -> bool { self.status >= 500 }`: the body on its line, its value the `ret` */
             int e = g_nt - 1;
-            if (!tIs(e, "}") || closeOf(ob) != e || findTop(ob + 1, e, ";") >= 0 || !F->ret[0]) return R_FAIL;
+            if (!tIs(e, "}") || closeOf(ob) != e || findTop(ob + 1, e, ";") >= 0 || !F->ret[0]) return CS_R_FAIL;
             cx->curFn = (int)(F - cx->f);
             char body[1300];
             SBuf b;
@@ -7884,13 +7884,13 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
                 if (ok && strcmp(x.t, F->ret)) ok = false;
                 if (ok) bputf(&b, "ret %s;", x.s);
             }
-            if (!ok || !b.ok) return R_FAIL;
+            if (!ok || !b.ok) return CS_R_FAIL;
             if (cx->pre[0]) {
                 bputf(o, " %s", cx->pre);
                 cx->pre[0] = '\0';
             }
             bputf(o, " %s }", body);
-            return o->ok ? R_OK : R_FAIL;
+            return o->ok ? CS_R_OK : CS_R_FAIL;
         }
     }
     if (tIs(cp + 1, "=>")) {
@@ -7911,7 +7911,7 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
             if (ok && !strcmp(F->ret, "Real")) asReal(&x);
             if (ok) bputf(&b, "ret %s;", x.s);
         } else ok = xStmt(cx, cp + 2, e, &b);
-        if (!ok || !b.ok) return R_FAIL;
+        if (!ok || !b.ok) return CS_R_FAIL;
         if (cx->pre[0]) {
             /* what the value needs goes inside the function */
             bputf(o, " %s", cx->pre);
@@ -7919,7 +7919,7 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
         }
         bputf(o, " %s }", body);
     }
-    return o->ok ? R_OK : R_FAIL;
+    return o->ok ? CS_R_OK : CS_R_FAIL;
 }
 
 static int curFnOf(SCx *cx, int l) {
@@ -7941,13 +7941,13 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     if (g_rust && L->wrap) {
         snprintf(why, wn, "Aether's functions stand alone: `impl T {` and its `}` go, and each method is a function "
                           "that takes the `T`");
-        cx->forms |= F_PROP;
-        return R_DEL;
+        cx->forms |= CS_F_PROP;
+        return CS_R_DEL;
     }
     if (L->wrap) {
         snprintf(why, wn, "%s", kWrapWhy);
-        cx->forms |= F_WRAP;
-        return R_DEL;
+        cx->forms |= CS_F_WRAP;
+        return CS_R_DEL;
     }
     if (g_rust) {
         int rl = rustLine(cx, l, why, wn);
@@ -7956,59 +7956,59 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     if (startsWord(L->a, L->b, "using") && L->b > L->a && L->b[-1] == ';' && !hasText(L->a, L->b, "(") &&
         !hasWord(L->a, L->b, "var")) {
         snprintf(why, wn, "Aether's builtins need no `using`");
-        cx->forms |= F_IMPORT;
-        return R_DEL;
+        cx->forms |= CS_F_IMPORT;
+        return CS_R_DEL;
     }
     if (g_java && (startsWord(L->a, L->b, "import") || startsWord(L->a, L->b, "package")) && L->b[-1] == ';') {
         bool imp = startsWord(L->a, L->b, "import");
         snprintf(why, wn, "%s", imp ? "Aether's builtins need no `import`" : kWrapWhy);
-        cx->forms |= imp ? F_IMPORT : F_WRAP;
-        return R_DEL;
+        cx->forms |= imp ? CS_F_IMPORT : CS_F_WRAP;
+        return CS_R_DEL;
     }
     if (startsWord(L->a, L->b, "namespace") && L->b[-1] == ';') {
         snprintf(why, wn, "%s", kWrapWhy);
-        cx->forms |= F_WRAP;
-        return R_DEL;
+        cx->forms |= CS_F_WRAP;
+        return CS_R_DEL;
     }
     if (startsWord(L->a, L->b, "type") && L->spanEnd > l && !L->aeth && !L->allman) {
         /* a C# class under Aether's word */
-        if (!lexRange(L->a, cx->L[L->spanEnd].b)) return R_FAIL;
-        return xClass(cx, 0, g_nt, o) ? R_OK : R_FAIL;
+        if (!lexRange(L->a, cx->L[L->spanEnd].b)) return CS_R_FAIL;
+        return xClass(cx, 0, g_nt, o) ? CS_R_OK : CS_R_FAIL;
     }
     if (g_rust ? rustAethLine(L) : aethLine(L)) {
         learnAeth(cx, l);
-        return R_SAME;
+        return CS_R_SAME;
     }
     const char *end = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
-    if (!lexRange(L->a, end)) return R_FAIL;
-    if (!g_nt) return R_SAME;
+    if (!lexRange(L->a, end)) return CS_R_FAIL;
+    if (!g_nt) return CS_R_SAME;
     if (g_go && tIs(0, "switch") && tIs(1, "{") && closeOf(1) == g_nt - 1) {
         /* Go's `switch`, its arms rewritten as an `if` chain: the chain */
-        cx->forms |= F_SWITCH;
-        return xStmts(cx, 2, g_nt - 1, o) && o->ok ? R_OK : R_FAIL;
+        cx->forms |= CS_F_SWITCH;
+        return xStmts(cx, 2, g_nt - 1, o) && o->ok ? CS_R_OK : CS_R_FAIL;
     }
-    if (tIs(0, "}") && g_nt == 1) return R_SAME;
-    if (tIs(0, "}") && g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return R_SAME;
+    if (tIs(0, "}") && g_nt == 1) return CS_R_SAME;
+    if (tIs(0, "}") && g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return CS_R_SAME;
     if (tIs(0, "else") && g_nt == 2 && tIs(1, "{")) {
         bput(o, "else {");
-        return R_OK;
+        return CS_R_OK;
     }
     if (tIs(0, "else") && !L->opener) {
         /* `else if (c) x;` under the `if (c) y;` it goes with */
         bput(o, "else ");
         bool ok = tIs(1, "if") ? xIf(cx, 1, g_nt, o) : xBody(cx, 1, g_nt, NULL, o);
         if (ok && cx->pre[0]) ok = false;
-        return ok && o->ok ? R_OK : R_FAIL;
+        return ok && o->ok ? CS_R_OK : CS_R_FAIL;
     }
     int k = skipMods(0);
-    if (tIs(k, "class") || tIs(k, "struct") || tIs(k, "record")) return xClass(cx, k, g_nt, o) ? R_OK : R_FAIL;
-    if (tIs(k, "enum") || tIs(k, "interface")) return R_FAIL;
+    if (tIs(k, "class") || tIs(k, "struct") || tIs(k, "record")) return xClass(cx, k, g_nt, o) ? CS_R_OK : CS_R_FAIL;
+    if (tIs(k, "enum") || tIs(k, "interface")) return CS_R_FAIL;
     int nt, cp;
     if (g_rust ? rustFnHead(k, &nt, &cp) : methodHead(k, &nt, &cp)) return xMethod(cx, l, nt, cp, o);
     if (g_rust && L->opener) {
         /* `if c {`, `} else if c {`, `for x in &xs {`, `while c {`, `loop {` */
         int ob = g_nt - 1;
-        if (!tIs(ob, "{")) return R_FAIL;
+        if (!tIs(ob, "{")) return CS_R_FAIL;
         int s = 0;
         const char *lead = "";
         if (tIs(s, "}") && tIs(s + 1, "else")) {
@@ -8044,16 +8044,16 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             ok = true;
         }
         g_lim = sl;
-        if (!ok || !h.ok) return R_FAIL;
-        if (lead[0] && cx->pre[0]) return R_FAIL;
+        if (!ok || !h.ok) return CS_R_FAIL;
+        if (lead[0] && cx->pre[0]) return CS_R_FAIL;
         bput(o, head);
-        cx->forms |= F_BLOCK;
-        return o->ok ? R_OK : R_FAIL;
+        cx->forms |= CS_F_BLOCK;
+        return o->ok ? CS_R_OK : CS_R_FAIL;
     }
     if (L->opener) {
         /* a block's head: `if (c) {`, `} else if (c) {`, `foreach (var x in xs) {`, `while (c) {` */
         int ob = g_nt - 1;
-        if (!tIs(ob, "{")) return R_FAIL;
+        if (!tIs(ob, "{")) return CS_R_FAIL;
         int s = 0;
         const char *lead = "";
         if (tIs(s, "}") && tIs(s + 1, "else")) {
@@ -8063,7 +8063,7 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             lead = "else ";
             s++;
         }
-        if (!tIs(s + 1, "(") || closeOf(s + 1) != ob - 1) return R_FAIL;
+        if (!tIs(s + 1, "(") || closeOf(s + 1) != ob - 1) return CS_R_FAIL;
         int cpar = ob - 1;
         int scope = L->blockEnd ? L->blockEnd : l;
         char binds[600] = "", head[1500];
@@ -8086,15 +8086,15 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             if (ok) bputf(&h, "while %s {", cond);
         }
         g_lim = sl;
-        if (!ok || !h.ok) return R_FAIL;
-        if (lead[0] && cx->pre[0]) return R_FAIL;
+        if (!ok || !h.ok) return CS_R_FAIL;
+        if (lead[0] && cx->pre[0]) return CS_R_FAIL;
         bput(o, head);
         if (binds[0]) bputf(o, " %s", binds);
-        cx->forms |= F_BLOCK;
-        return o->ok ? R_OK : R_FAIL;
+        cx->forms |= CS_F_BLOCK;
+        return o->ok ? CS_R_OK : CS_R_FAIL;
     }
-    if (!xStmts(cx, k, g_nt, o)) return R_FAIL;
-    return o->ok ? R_OK : R_FAIL;
+    if (!xStmts(cx, k, g_nt, o)) return CS_R_FAIL;
+    return o->ok ? CS_R_OK : CS_R_FAIL;
 }
 
 static bool endsWith(SLine *L, char c) { return L->b > L->a && L->b[-1] == c; }
@@ -8113,7 +8113,7 @@ static int bracelessEnd(SCx *cx, int l) {
 
 static int nextCode(SCx *cx, int l) {
     for (int m = l + 1; m <= cx->n; m++)
-        if (cx->L[m].kind == L_CODE) return m;
+        if (cx->L[m].kind == CS_L_CODE) return m;
     return 0;
 }
 
@@ -8151,31 +8151,31 @@ static SCx *planFor(const char *src) {
         for (const char *p = L->ls; p < L->le && (*p == ' ' || *p == '\t'); p++) L->ind += *p == '\t' ? 4 : 1;
         /* a block comment over lines */
         if (inCmt) {
-            L->kind = L_CMT;
+            L->kind = CS_L_CMT;
             if (hasText(L->ls, L->le, "*/")) inCmt = false;
             continue;
         }
         if (startsWith(L->a, L->b, "/*") && !hasText(L->a, L->b, "*/")) {
             inCmt = true;
-            L->kind = L_CMT;
+            L->kind = CS_L_CMT;
             continue;
         }
         if (startsWith(L->a, L->b, "/*") && L->b - L->a >= 4 && L->b[-1] == '/' && L->b[-2] == '*') {
-            L->kind = L_CMT;
+            L->kind = CS_L_CMT;
             continue;
         }
-        if (L->a < L->b) L->kind = L_CODE;
+        if (L->a < L->b) L->kind = CS_L_CODE;
         else {
             const char *p = L->ls;
             while (p < L->le && isspace((unsigned char)*p)) p++;
-            L->kind = p < L->le ? L_CMT : L_BLANK;
+            L->kind = p < L->le ? CS_L_CMT : CS_L_BLANK;
         }
     }
     /* blocks: each `{` line's `}` line, and the block that holds each line */
     int stack[256], sp = 0;
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE) {
+        if (L->kind != CS_L_CODE) {
             L->parent = sp ? stack[sp - 1] : 0;
             continue;
         }
@@ -8209,7 +8209,7 @@ static SCx *planFor(const char *src) {
     /* Allman: a head whose `{` is alone on the next line holds it */
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || endsWith(L, ';') || endsWith(L, '{') || endsWith(L, '}') || endsWith(L, ',')) continue;
+        if (L->kind != CS_L_CODE || endsWith(L, ';') || endsWith(L, '{') || endsWith(L, '}') || endsWith(L, ',')) continue;
         int m = nextCode(cx, l);
         if (!m || !spanIs(cx->L[m].a, cx->L[m].b, "{")) continue;
         bool head = isHeadLine(cx, L) || isClassLine(L) || startsWord(L->a, L->b, "namespace") || startsWord(L->a, L->b, "type") ||
@@ -8229,7 +8229,7 @@ static SCx *planFor(const char *src) {
     for (int pass = g_ts ? 0 : 1; pass < 2; pass++)
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan) continue;
+        if (L->kind != CS_L_CODE || L->inSpan) continue;
         if (g_ts && (pass == 0) != (isClassLine(L) && !startsWord(L->a, L->b, "type") &&
                                     !startsWord(L->a, L->b, "namespace")))
             continue;
@@ -8258,7 +8258,7 @@ static SCx *planFor(const char *src) {
             for (int k = ob + 1; aeth && k < cb;) {
                 int e = findTop(k, cb, ";");
                 if (e < 0) e = cb;
-                if (g_t[k].k != K_ID || !tIs(k + 1, ":")) aeth = false;
+                if (g_t[k].k != CS_K_ID || !tIs(k + 1, ":")) aeth = false;
                 k = e + 1;
             }
             STy *T;
@@ -8296,7 +8296,7 @@ static SCx *planFor(const char *src) {
     /* statements over several lines */
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan || L->wrap) continue;
+        if (L->kind != CS_L_CODE || L->inSpan || L->wrap) continue;
         if (!L->spanEnd) L->spanEnd = l;
         if (L->spanEnd > l && !L->allman) continue;
         if (g_go && startsWord(L->a, L->b, "import") && endsWith(L, '(')) {
@@ -8381,7 +8381,7 @@ static SCx *planFor(const char *src) {
         while (m < n && m < l + 60) {
             if (d == 0 && endsWith(&cx->L[m], ';')) break;
             m++;
-            if (cx->L[m].kind != L_CODE) continue;
+            if (cx->L[m].kind != CS_L_CODE) continue;
             d += netBrackets(cx->L[m].a, cx->L[m].b, NULL);
             if (d < 0) break;
         }
@@ -8392,7 +8392,7 @@ static SCx *planFor(const char *src) {
     /* the names `Main` (or the program's top) declares */
     for (int l = 1; l <= n && cx->ntop < 48; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan || L->wrap) continue;
+        if (L->kind != CS_L_CODE || L->inSpan || L->wrap) continue;
         int p = L->parent;
         if (p && cx->L[p].inSpan) p = cx->L[p].inSpan;
         if (p && !cx->L[p].wrap) continue;
@@ -8401,23 +8401,23 @@ static SCx *planFor(const char *src) {
         char ty[64];
         bool nb;
         int nm = declAt(cx, k, g_nt, ty, sizeof(ty), &nb);
-        if (nm == -1 && tIs(k, "let") && g_t[k + 1].k == K_ID) nm = k + 1;
-        if (nm == -1 && g_rust && (tIs(k, "const") || tIs(k, "static")) && g_t[k + 1].k == K_ID) nm = k + 1;
-        if (nm == -1 && tIs(k, "let") && tIs(k + 1, "(") && g_t[k + 2].k == K_ID) nm = k + 2;
+        if (nm == -1 && tIs(k, "let") && g_t[k + 1].k == CS_K_ID) nm = k + 1;
+        if (nm == -1 && g_rust && (tIs(k, "const") || tIs(k, "static")) && g_t[k + 1].k == CS_K_ID) nm = k + 1;
+        if (nm == -1 && tIs(k, "let") && tIs(k + 1, "(") && g_t[k + 2].k == CS_K_ID) nm = k + 2;
         if (nm < 0) continue;
         tokText(nm, cx->top[cx->ntop++], sizeof(cx->top[0]));
         /* `int a = 0, b = 0;` */
         for (int q = nm + 1, d = 0; q < g_nt && cx->ntop < 48; q++) {
             if (isOpen(q)) d++;
             else if (isClose(q)) d--;
-            else if (d == 0 && tIs(q, ",") && g_t[q + 1].k == K_ID && (tIs(q + 2, "=") || tIs(q + 2, ",") || tIs(q + 2, ";")))
+            else if (d == 0 && tIs(q, ",") && g_t[q + 1].k == CS_K_ID && (tIs(q + 2, "=") || tIs(q + 2, ",") || tIs(q + 2, ";")))
                 tokText(q + 1, cx->top[cx->ntop++], sizeof(cx->top[0]));
         }
     }
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan) {
-            L->res = R_SAME;
+        if (L->kind != CS_L_CODE || L->inSpan) {
+            L->res = CS_R_SAME;
             continue;
         }
         SBuf o;
@@ -8425,43 +8425,43 @@ static SCx *planFor(const char *src) {
         cx->forms = 0;
         cx->tail[0] = '\0';
         L->res = xLine(cx, l, &o, L->why, sizeof(L->why));
-        if (L->res == R_OK && !o.ok) L->res = R_FAIL;
-        if (L->res == R_OK && cx->pre[0]) {
+        if (L->res == CS_R_OK && !o.ok) L->res = CS_R_FAIL;
+        if (L->res == CS_R_OK && cx->pre[0]) {
             /* statements that go first */
             char tmp[SXL];
             snprintf(tmp, sizeof(tmp), "%s", L->xl);
             int r = snprintf(L->xl, sizeof(L->xl), "%s%s", cx->pre, tmp);
-            if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = R_FAIL;
+            if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = CS_R_FAIL;
         }
         size_t xn = strlen(L->xl);
         while (xn && L->xl[xn - 1] == ' ') L->xl[--xn] = '\0';
-        if (L->res == R_OK && xn && cx->tail[0]) {
+        if (L->res == CS_R_OK && xn && cx->tail[0]) {
             size_t tl = strlen(cx->tail);
             if (xn + 1 + tl < sizeof(L->xl)) {
                 L->xl[xn++] = ' ';
                 memcpy(L->xl + xn, cx->tail, tl + 1);
                 xn += tl;
-            } else L->res = R_FAIL;
+            } else L->res = CS_R_FAIL;
         }
-        if ((g_go || g_ts) && L->res == R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
+        if ((g_go || g_ts) && L->res == CS_R_SAME && L->spanEnd == l && !spanIs(L->oa, L->ob, "") && !spanIs(L->oa, L->ob, "}") &&
             !spanIs(L->a, L->b, "}")) {
             /* Go: a line its rewrite made Aether, `if length(xs) == 0 {`, is told as the rewrite */
             snprintf(L->xl, sizeof(L->xl), "%.*s", (int)(L->b - L->a), L->a);
             xn = strlen(L->xl);
-            L->res = R_OK;
+            L->res = CS_R_OK;
         }
         /* a line that reads the same in both */
-        if (L->res == R_OK && L->spanEnd == l && spanIs(L->oa, L->ob, L->xl)) L->res = R_SAME;
-        if ((g_go || g_ts) && L->res == R_OK && L->spanEnd == l && L->b - L->a == L->ob - L->oa && !memcmp(L->a, L->oa, (size_t)(L->b - L->a)) &&
+        if (L->res == CS_R_OK && L->spanEnd == l && spanIs(L->oa, L->ob, L->xl)) L->res = CS_R_SAME;
+        if ((g_go || g_ts) && L->res == CS_R_OK && L->spanEnd == l && L->b - L->a == L->ob - L->oa && !memcmp(L->a, L->oa, (size_t)(L->b - L->a)) &&
             (startsWord(L->a, L->b, "let") || startsWord(L->a, L->b, "loop") || startsWord(L->a, L->b, "fx") ||
              startsWord(L->a, L->b, "ret")) &&
             (L->b[-1] == ';' || L->b[-1] == '{' || L->b[-1] == '}'))
             /* Go: a draft's own Aether line, `let total = 0;`, is Aether as it is */
-            L->res = R_SAME;
+            L->res = CS_R_SAME;
         if ((g_go || g_ts) && g_goAeth && l < g_goAethN && g_goAeth[l] && L->spanEnd == l && !L->inSpan)
             /* Go: a draft's own Aether line, which the rewrite gave the reader in Rust's words */
-            L->res = R_SAME;
-        if (L->res == R_OK && !xn) L->res = R_FAIL;
+            L->res = CS_R_SAME;
+        if (L->res == CS_R_OK && !xn) L->res = CS_R_FAIL;
         L->forms = cx->forms;
     }
     return cx;
@@ -10482,41 +10482,41 @@ static const struct {
     unsigned bit;
     const char *text;
 } kForms[] = {
-    { F_ORDER, "a `SortedDictionary`'s keys are `sorted(keys(m))`, since Aether's `keys(m)` gives them in the order they "
+    { CS_F_ORDER, "a `SortedDictionary`'s keys are `sorted(keys(m))`, since Aether's `keys(m)` gives them in the order they "
                "came in" },
-    { F_WRAP, "the program's statements run from the top: `class Program {` and `static void Main(string[] args) {` "
+    { CS_F_WRAP, "the program's statements run from the top: `class Program {` and `static void Main(string[] args) {` "
               "go, and so do their `}`" },
-    { F_PRINT, "`Console.WriteLine($\"{a}: {b}\")` is `fx { println(a, \": \", b); }`" },
-    { F_TYPE, "`class T { public int N { get; set; } }` is `type T { N: Int; }` and `new T { N = 1 }` is `new T { N: 1 }`" },
-    { F_TRY, "`decimal.TryParse(s, out var x)` is `let (x, xOk) = try_parse_real(s);` and then `xOk`, and "
+    { CS_F_PRINT, "`Console.WriteLine($\"{a}: {b}\")` is `fx { println(a, \": \", b); }`" },
+    { CS_F_TYPE, "`class T { public int N { get; set; } }` is `type T { N: Int; }` and `new T { N = 1 }` is `new T { N: 1 }`" },
+    { CS_F_TRY, "`decimal.TryParse(s, out var x)` is `let (x, xOk) = try_parse_real(s);` and then `xOk`, and "
              "`m.TryGetValue(k, out var v)` is `let v: T = get(m, k, new T { });` and then `has(m, k)`" },
-    { F_FUN, "`static int F(string s) {` is `fn F(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
+    { CS_F_FUN, "`static int F(string s) {` is `fn F(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
              "`ret`" },
-    { F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; break; }` is an `if` chain: `if s == \"a\" { ... } "
+    { CS_F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; break; }` is an `if` chain: `if s == \"a\" { ... } "
                 "else { ... }`, and so is `s switch { >= 90 => \"A\", _ => \"F\" }`" },
-    { F_LINQ, "a lambda is the loop it stands for: `var ys = xs.Select(x => f(x)).ToList();` is `let ys: T[] = []; loop "
+    { CS_F_LINQ, "a lambda is the loop it stands for: `var ys = xs.Select(x => f(x)).ToList();` is `let ys: T[] = []; loop "
               "x in xs { ys = ys + [f(x)]; }`, and `.Where(x => c)` keeps an item in an `if c { ... }`" },
-    { F_GROUP, "`xs.GroupBy(x => x.K)` is a map of lists filled by a loop, `let byK: Map[Text, X[]] = {}; loop x in xs { "
+    { CS_F_GROUP, "`xs.GroupBy(x => x.K)` is a map of lists filled by a loop, `let byK: Map[Text, X[]] = {}; loop x in xs { "
                "if !has(byK, x.K) { byK[x.K] = []; } byK[x.K] = byK[x.K] + [x]; }`, and a group's `g.Key` and items are "
                "each key `k` of `byK` and `byK[k]`" },
-    { F_SORT, "`xs.OrderByDescending(x => x.A).ThenBy(x => x.B)` is `sorted_by_desc(sorted_by(xs, \"B\"), \"A\")`, "
+    { CS_F_SORT, "`xs.OrderByDescending(x => x.A).ThenBy(x => x.B)` is `sorted_by_desc(sorted_by(xs, \"B\"), \"A\")`, "
               "the last key innermost" },
-    { F_MAP, "`Dictionary<string, T>` is `Map[Text, T]`, `new Dictionary<string, T>()` is `{}`, `m.ContainsKey(k)` "
+    { CS_F_MAP, "`Dictionary<string, T>` is `Map[Text, T]`, `new Dictionary<string, T>()` is `{}`, `m.ContainsKey(k)` "
              "is `has(m, k)` and `m.Values` is `values(m)`" },
-    { F_FMT, "`{x:F2}` and `x.ToString(\"F2\")` are `format_float(x, 2)`" },
-    { F_METHOD, "`s.ToLower()` is `lower(s)`, `s.Trim()` is `trim(s)`, `s.Split(',')` is `split(s, \",\")`, `xs.Length` "
+    { CS_F_FMT, "`{x:F2}` and `x.ToString(\"F2\")` are `format_float(x, 2)`" },
+    { CS_F_METHOD, "`s.ToLower()` is `lower(s)`, `s.Trim()` is `trim(s)`, `s.Split(',')` is `split(s, \",\")`, `xs.Length` "
                 "and `xs.Count` are `length(xs)`, `string.Join(\", \", xs)` is `join(xs, \", \")` and "
                 "`string.IsNullOrEmpty(s)` is `s == \"\"`" },
-    { F_INC, "`n++` is `n += 1;`" },
-    { F_CONV, "`int.Parse(s)` is `parse_int(s)`, `(double)n` is `real(n)`, and `/` on two Ints is `div`" },
-    { F_BLOCK, "`foreach (var x in xs) {` is `loop x in xs {`, `for (int i = 0; i < n; i++) {` is `loop i in 0..n {` "
+    { CS_F_INC, "`n++` is `n += 1;`" },
+    { CS_F_CONV, "`int.Parse(s)` is `parse_int(s)`, `(double)n` is `real(n)`, and `/` on two Ints is `div`" },
+    { CS_F_BLOCK, "`foreach (var x in xs) {` is `loop x in xs {`, `for (int i = 0; i < n; i++) {` is `loop i in 0..n {` "
                "and `if (c) {` is `if c {`" },
-    { F_OPT, "a nullable is a value and a `Bool` that says it is there: `int? best = null;` is `let best: Int = 0; let "
+    { CS_F_OPT, "a nullable is a value and a `Bool` that says it is there: `int? best = null;` is `let best: Int = 0; let "
              "hasBest: Bool = false;`" },
-    { F_DECL, "`var x = 0;` and `int x = 0;` are `let x: Int = 0;`, and `decimal` and `double` are `Real`" },
-    { F_LIST, "`List<string>` and `string[]` are `Text[]`, `new List<string> { \"a\" }` is `[\"a\"]` and `xs.Add(x);` is "
+    { CS_F_DECL, "`var x = 0;` and `int x = 0;` are `let x: Int = 0;`, and `decimal` and `double` are `Real`" },
+    { CS_F_LIST, "`List<string>` and `string[]` are `Text[]`, `new List<string> { \"a\" }` is `[\"a\"]` and `xs.Add(x);` is "
               "`xs = xs + [x];`" },
-    { F_PROP, "a computed property, `public int P => A * 2;`, is a function of its record: `fn P(t: T) -> Int { ret "
+    { CS_F_PROP, "a computed property, `public int P => A * 2;`, is a function of its record: `fn P(t: T) -> Int { ret "
               "t.A * 2; }`" },
 };
 
@@ -10526,53 +10526,53 @@ static const struct {
     const char *text;
 } kJForms[] = {
     /* round 1373: a `TreeMap`'s loop left untold came back as `loop name in keys(counts)`, by first order */
-    { F_ORDER, "a `TreeMap`'s `keySet()` is `sorted(keys(m))`, and its `entrySet()` a loop over them, since Aether's "
+    { CS_F_ORDER, "a `TreeMap`'s `keySet()` is `sorted(keys(m))`, and its `entrySet()` a loop over them, since Aether's "
                "`keys(m)` gives the keys in the order they came in" },
-    { F_WRAP, "the program's statements run from the top: `public class Main {` and `public static void main(String[] "
+    { CS_F_WRAP, "the program's statements run from the top: `public class Main {` and `public static void main(String[] "
               "args) {` go, and so do their `}`" },
-    { F_PRINT, "`System.out.println(\"a: \" + b);` is `fx { println(\"a: \", b); }`, and `System.out.printf(\"%s: "
+    { CS_F_PRINT, "`System.out.println(\"a: \" + b);` is `fx { println(\"a: \", b); }`, and `System.out.printf(\"%s: "
                "%.2f%n\", a, x);` is `fx { println(a, \": \", format_float(round_to(x, 2), 2)); }`" },
-    { F_TYPE, "`record T(String s, int n) {}` and `static class T { String s; int n; T(...) { ... } }` are `type T { s: "
+    { CS_F_TYPE, "`record T(String s, int n) {}` and `static class T { String s; int n; T(...) { ... } }` are `type T { s: "
               "Text; n: Int; }`, `new T(\"a\", 1)` is `new T { s: \"a\", n: 1 }`, and a record's `t.s()` is `t.s`" },
-    { F_TRY, "`try { int q = Integer.parseInt(s); ... } catch (NumberFormatException e) { ... }` is `let (q, qOk) = "
+    { CS_F_TRY, "`try { int q = Integer.parseInt(s); ... } catch (NumberFormatException e) { ... }` is `let (q, qOk) = "
              "try_parse_int(s); if qOk { ... } else { ... }`, and `try { t = Double.parseDouble(s); } catch ...` is `let "
              "(tValue, tOk) = try_parse_real(s); if tOk { t = tValue; } else { ... }`" },
-    { F_FUN, "`static int f(String s) {` is `fn f(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
+    { CS_F_FUN, "`static int f(String s) {` is `fn f(s: Text) -> Int {` (`-> Void` when it gives nothing) and `return` is "
              "`ret`" },
-    { F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; }` is an `if` chain: `if s == \"a\" { ... } else "
+    { CS_F_SWITCH, "`switch (s) { case \"a\": ...; break; default: ...; }` is an `if` chain: `if s == \"a\" { ... } else "
                 "{ ... }`, and `return switch (s) { case \"a\", \"b\" -> x; default -> y; };` is `if s == \"a\" || s == "
                 "\"b\" { ret x; } else { ret y; }`" },
-    { F_LINQ, "a stream is the loop it stands for: `xs.stream().filter(x -> c).map(x -> f(x)).collect(Collectors.toList())` "
+    { CS_F_LINQ, "a stream is the loop it stands for: `xs.stream().filter(x -> c).map(x -> f(x)).collect(Collectors.toList())` "
               "is `let ys: T[] = []; loop x in xs { if c { ys = ys + [f(x)]; } }`, `.distinct()` is `unique(ys)`, "
               "`.sorted()` is `sorted(ys)`, `.average().orElse(0)` is `if length(ys) > 0 { sum(ys) / real(length(ys)) } "
               "else { 0.0 }`, and a `summaryStatistics()` is the list itself: `getMin()`, `getMax()` and `getCount()` are "
               "`min_of(ys)`, `max_of(ys)` and `length(ys)`" },
-    { F_GROUP, "`Collectors.groupingBy(x -> x.k)` is a map of lists filled by a loop, `let byK: Map[Text, X[]] = {}; loop "
+    { CS_F_GROUP, "`Collectors.groupingBy(x -> x.k)` is a map of lists filled by a loop, `let byK: Map[Text, X[]] = {}; loop "
                "x in xs { if !has(byK, x.k) { byK[x.k] = []; } byK[x.k] = byK[x.k] + [x]; }`" },
-    { F_SORT, "`xs.sort(Comparator.comparing(x -> x.a).thenComparing(x -> x.b))` is `xs = sorted_by(sorted_by(xs, "
+    { CS_F_SORT, "`xs.sort(Comparator.comparing(x -> x.a).thenComparing(x -> x.b))` is `xs = sorted_by(sorted_by(xs, "
               "\"b\"), \"a\");`, the last key first since a sort keeps ties in order, a key that is not a field goes in a "
               "row type first, and `Collections.sort(xs);` is `xs = sorted(xs);`" },
-    { F_MAP, "`Map<String, T>` is `Map[Text, T]`, `new HashMap<>()` is `{}`, `m.get(k)` is `m[k]`, `m.put(k, v);` is "
+    { CS_F_MAP, "`Map<String, T>` is `Map[Text, T]`, `new HashMap<>()` is `{}`, `m.get(k)` is `m[k]`, `m.put(k, v);` is "
              "`m[k] = v;`, `m.getOrDefault(k, 0)` is `get(m, k, 0)`, `m.containsKey(k)` is `has(m, k)`, `m.merge(k, 1, "
              "Integer::sum);` is `m[k] = get(m, k, 0) + 1;`, and `m.keySet()` is `sorted(keys(m))` (`keys(m)` keeps the order "
              "the keys came in); a `Set<String>` that `new HashSet<>()` makes is a `Map[Text, Bool]`, `s.add(x);` is "
              "`s[x] = true;` and `s.contains(x)` is `has(s, x)`" },
-    { F_FMT, "`String.format(\"%.2f\", x)` and `printf`'s `%.2f` round a half up, so they are `format_float(round_to(x, "
+    { CS_F_FMT, "`String.format(\"%.2f\", x)` and `printf`'s `%.2f` round a half up, so they are `format_float(round_to(x, "
              "2), 2)`: `format_float(x, 2)` alone rounds the stored value, a half to even" },
-    { F_METHOD, "`s.toLowerCase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(\",\")` is `split(s, \",\")`, "
+    { CS_F_METHOD, "`s.toLowerCase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(\",\")` is `split(s, \",\")`, "
                 "`s.isEmpty()` is `s == \"\"`, `a.equals(b)` is `a == b`, `a.compareTo(b) < 0` is `a < b`, `xs.length` and "
                 "`xs.size()` are `length(xs)`, `xs.get(i)` is `xs[i]` and `String.join(\", \", xs)` is `join(xs, \", \")`" },
-    { F_INC, "`n++` is `n += 1;`" },
-    { F_CONV, "`Integer.parseInt(s)` is `parse_int(s)`, `Double.parseDouble(s)` is `parse_float(s)`, `(double) n` is "
+    { CS_F_INC, "`n++` is `n += 1;`" },
+    { CS_F_CONV, "`Integer.parseInt(s)` is `parse_int(s)`, `Double.parseDouble(s)` is `parse_float(s)`, `(double) n` is "
               "`real(n)`, and `/` on two Ints is `div`" },
-    { F_BLOCK, "`for (String x : xs) {` is `loop x in xs {`, `for (int i = 0; i < n; i++) {` is `loop i in 0..n {` and "
+    { CS_F_BLOCK, "`for (String x : xs) {` is `loop x in xs {`, `for (int i = 0; i < n; i++) {` is `loop i in 0..n {` and "
                "`if (c) {` is `if c {`" },
-    { F_OPT, "a variable that may be `null` is a value and a `Bool` that says it is there: `String top = null;` is `let "
+    { CS_F_OPT, "a variable that may be `null` is a value and a `Bool` that says it is there: `String top = null;` is `let "
              "top: Text = \"\"; let hasTop: Bool = false;`, and `top == null` is `!hasTop`" },
-    { F_DECL, "`int x = 0;` and `var x = 0;` are `let x: Int = 0;`, and `double` is `Real`" },
-    { F_LIST, "`List<String>` and `String[]` are `Text[]`, `new ArrayList<>()` is `[]`, `List.of(\"a\")` and "
+    { CS_F_DECL, "`int x = 0;` and `var x = 0;` are `let x: Int = 0;`, and `double` is `Real`" },
+    { CS_F_LIST, "`List<String>` and `String[]` are `Text[]`, `new ArrayList<>()` is `[]`, `List.of(\"a\")` and "
               "`Set.of(\"a\")` are `[\"a\"]` and `xs.add(x);` is `xs = xs + [x];`" },
-    { F_PROP, "a record's method, `double total() { return qty * price; }` in `class Order`, is a function of it, `fn "
+    { CS_F_PROP, "a record's method, `double total() { return qty * price; }` in `class Order`, is a function of it, `fn "
               "orderTotal(order: Order) -> Real { ret real(order.qty) * order.price; }`, and `o.total()` is `orderTotal(o)`" },
 };
 
@@ -10581,47 +10581,47 @@ static const struct {
     unsigned bit;
     const char *text;
 } kRForms[] = {
-    { F_ORDER, "a `BTreeMap`'s `keys()` and `iter()` go in key order, so they are `sorted(keys(m))`: Aether's `keys(m)` "
+    { CS_F_ORDER, "a `BTreeMap`'s `keys()` and `iter()` go in key order, so they are `sorted(keys(m))`: Aether's `keys(m)` "
                "gives the keys in the order they came in" },
-    { F_WRAP, "`use` lines go, since Aether's builtins need none, and `fn main() {` is `fn main() -> Void {`" },
-    { F_PRINT, "`println!(\"{}: {}\", a, b);` is `fx { println(a, \": \", b); }`, `print!` is `print`, and `{:.2}` is "
+    { CS_F_WRAP, "`use` lines go, since Aether's builtins need none, and `fn main() {` is `fn main() -> Void {`" },
+    { CS_F_PRINT, "`println!(\"{}: {}\", a, b);` is `fx { println(a, \": \", b); }`, `print!` is `print`, and `{:.2}` is "
                "`format_float(x, 2)`" },
-    { F_TYPE, "`struct T { s: String, n: i32 }` is `type T { s: Text; n: Int; }`, `T { s, n: 1 }` is `new T { s: s, n: "
+    { CS_F_TYPE, "`struct T { s: String, n: i32 }` is `type T { s: Text; n: Int; }`, `T { s, n: 1 }` is `new T { s: s, n: "
               "1 }`, and `#[derive(...)]` goes" },
-    { F_TRY, "`let n: i32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = "
+    { CS_F_TRY, "`let n: i32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = "
              "try_parse_int(s); if !nOk { ...; continue; }`, and `try_parse_real` reads an `f64`" },
-    { F_FUN, "`fn f(s: &str, n: i32) -> f64 {` is `fn f(s: Text, n: Int) -> Real {`, and `return x;` and a function's "
+    { CS_F_FUN, "`fn f(s: &str, n: i32) -> f64 {` is `fn f(s: Text, n: Int) -> Real {`, and `return x;` and a function's "
              "last expression `x` are `ret x;`" },
-    { F_SWITCH, "`match s { \"a\" | \"b\" => x, _ => y }` is an `if` chain: `if s == \"a\" || s == \"b\" { ... } else { ... "
+    { CS_F_SWITCH, "`match s { \"a\" | \"b\" => x, _ => y }` is an `if` chain: `if s == \"a\" || s == \"b\" { ... } else { ... "
                 "}`" },
-    { F_LINQ, "an iterator chain is the loop it stands for: `let ys: Vec<T> = xs.iter().filter(|x| c).map(|x| f(x))"
+    { CS_F_LINQ, "an iterator chain is the loop it stands for: `let ys: Vec<T> = xs.iter().filter(|x| c).map(|x| f(x))"
               ".collect();` is `let ys: T[] = []; loop x in xs { if c { ys = ys + [f(x)]; } }`, and `.sum()` of it is "
               "`sum(ys)`" },
-    { F_GROUP, "`m.entry(k).or_default().push(x);` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
-    { F_SORT, "`xs.sort_by(|a, b| b.n.cmp(&a.n).then(a.s.cmp(&b.s)));` is `xs = sorted_by_desc(sorted_by(xs, \"s\"), "
+    { CS_F_GROUP, "`m.entry(k).or_default().push(x);` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
+    { CS_F_SORT, "`xs.sort_by(|a, b| b.n.cmp(&a.n).then(a.s.cmp(&b.s)));` is `xs = sorted_by_desc(sorted_by(xs, \"s\"), "
               "\"n\");`, the last key innermost since a sort keeps ties in order, `xs.sort();` is `xs = sorted(xs);` and "
               "`xs.dedup();` after it is `xs = unique(xs);`" },
-    { F_MAP, "`HashMap<String, T>` and `BTreeMap<String, T>` are `Map[Text, T]`, `HashMap::new()` is `{}`, `*m.entry(k)"
+    { CS_F_MAP, "`HashMap<String, T>` and `BTreeMap<String, T>` are `Map[Text, T]`, `HashMap::new()` is `{}`, `*m.entry(k)"
              ".or_insert(0) += 1;` is `m[k] = get(m, k, 0) + 1;`, `m.get(&k).copied().unwrap_or(0.0)` is `get(m, k, 0.0)`, "
              "`m.contains_key(&k)` is `has(m, k)` and `m.insert(k, v);` is `m[k] = v;`; a `HashSet<String>` is a "
              "`Map[Text, Bool]`" },
-    { F_FMT, "`format!(\"{}-{}\", a, b)` is `a + \"-\" + b`, and its `{:.2}` is `format_float(x, 2)`" },
-    { F_METHOD, "`s.to_lowercase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(',')` is `split(s, \",\")`, "
+    { CS_F_FMT, "`format!(\"{}-{}\", a, b)` is `a + \"-\" + b`, and its `{:.2}` is `format_float(x, 2)`" },
+    { CS_F_METHOD, "`s.to_lowercase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(',')` is `split(s, \",\")`, "
                 "`s.is_empty()` is `s == \"\"`, `xs.len()` is `length(xs)` and `xs.join(\", \")` is `join(xs, \", \")`" },
-    { F_INC, "`n += 1;` is the same in Aether" },
-    { F_CONV, "`s.parse::<i32>().unwrap()` is `parse_int(s)`, `s.parse::<f64>().unwrap()` is `parse_float(s)`, `n as f64` "
+    { CS_F_INC, "`n += 1;` is the same in Aether" },
+    { CS_F_CONV, "`s.parse::<i32>().unwrap()` is `parse_int(s)`, `s.parse::<f64>().unwrap()` is `parse_float(s)`, `n as f64` "
               "is `real(n)`, `x as i32` is `int(x)`, and `/` on two Ints is `div`" },
-    { F_BLOCK, "`for x in &xs {` is `loop x in xs {`, `for i in 0..n {` is `loop i in 0..n {`, `for (k, v) in &m {` is "
+    { CS_F_BLOCK, "`for x in &xs {` is `loop x in xs {`, `for i in 0..n {` is `loop i in 0..n {`, `for (k, v) in &m {` is "
                "`loop k in sorted(keys(m)) {` with `m[k]` for `v`, `if c {` is the same, and `loop {` is `while true {`" },
-    { F_OPT, "an `Option<T>` is a value and a `Bool` that says it is there: `let mut best: Option<i32> = None;` is `let "
+    { CS_F_OPT, "an `Option<T>` is a value and a `Bool` that says it is there: `let mut best: Option<i32> = None;` is `let "
              "best: Int = 0; let hasBest: Bool = false;`, and `if let Some(b) = best {` is `if hasBest {`; a function's "
              "`-> Option<f64>` is `-> (Real, Bool)`, its `Some(x)` is `ret (x, true);` and its `None` `ret (0.0, false);`, "
              "and `if let Some(m) = f(x) {` is `let (m, mOk) = f(x); if mOk {`" },
-    { F_DECL, "`let mut x = 0;` and `let x: i32 = 0;` are `let x: Int = 0;`, `f64` is `Real`, `String` and `&str` are "
+    { CS_F_DECL, "`let mut x = 0;` and `let x: i32 = 0;` are `let x: Int = 0;`, `f64` is `Real`, `String` and `&str` are "
               "`Text`, and Aether has no `mut`" },
-    { F_LIST, "`Vec<String>` and `&[String]` are `Text[]`, `Vec::new()` is `[]`, `vec![\"a\"]` is `[\"a\"]` and "
+    { CS_F_LIST, "`Vec<String>` and `&[String]` are `Text[]`, `Vec::new()` is `[]`, `vec![\"a\"]` is `[\"a\"]` and "
               "`xs.push(x);` is `xs = xs + [x];`" },
-    { F_PROP, "a method in `impl Item`, `fn total(&self) -> f64 { self.qty as f64 * self.price }`, is a function of "
+    { CS_F_PROP, "a method in `impl Item`, `fn total(&self) -> f64 { self.qty as f64 * self.price }`, is a function of "
               "the `Item`, `fn itemTotal(item: Item) -> Real { ret real(item.qty) * item.price; }`, `o.total()` is "
               "`itemTotal(o)`, and `Item::new(a, b)` is `newItem(a, b)`" },
 };
@@ -10630,39 +10630,39 @@ static const struct {
     unsigned bit;
     const char *text;
 } kGForms[] = {
-    { F_ORDER, "a Go map gives its keys in no order, and Aether's `keys(m)` gives them in the order they came in" },
-    { F_WRAP, "`package` and `import` lines go, and `func main() {` is `fn main() -> Void {`" },
-    { F_PRINT, "`fmt.Printf(\"%s: %d\\n\", a, n)` is `fx { println(a, \": \", n); }`, `fmt.Println(a, b)` is `fx { "
+    { CS_F_ORDER, "a Go map gives its keys in no order, and Aether's `keys(m)` gives them in the order they came in" },
+    { CS_F_WRAP, "`package` and `import` lines go, and `func main() {` is `fn main() -> Void {`" },
+    { CS_F_PRINT, "`fmt.Printf(\"%s: %d\\n\", a, n)` is `fx { println(a, \": \", n); }`, `fmt.Println(a, b)` is `fx { "
                "println(a, \" \", b); }`, and `%.2f` is `format_float(x, 2)`" },
-    { F_TYPE, "`type T struct { Name string; N int }` is `type T { Name: Text; N: Int; }`, and `T{Name: s, N: 1}` is "
+    { CS_F_TYPE, "`type T struct { Name string; N int }` is `type T { Name: Text; N: Int; }`, and `T{Name: s, N: 1}` is "
               "`new T { Name: s, N: 1 }`" },
-    { F_TRY, "`n, err := strconv.Atoi(s)` is `let (n, nOk) = try_parse_int(s);`, its `err != nil` is `!nOk`, and "
+    { CS_F_TRY, "`n, err := strconv.Atoi(s)` is `let (n, nOk) = try_parse_int(s);`, its `err != nil` is `!nOk`, and "
              "`strconv.ParseFloat(s, 64)` is `try_parse_real(s)`" },
-    { F_FUN, "`func f(s string, n int) float64 {` is `fn f(s: Text, n: Int) -> Real {` and `return x` is `ret x;`; a "
+    { CS_F_FUN, "`func f(s string, n int) float64 {` is `fn f(s: Text, n: Int) -> Real {` and `return x` is `ret x;`; a "
              "function's `(float64, bool)` is `-> (Real, Bool)`, its `return x, true` `ret (x, true);`" },
-    { F_SWITCH, "`switch s { case \"a\", \"b\": ... default: ... }` is an `if` chain: `if s == \"a\" || s == \"b\" { ... "
+    { CS_F_SWITCH, "`switch s { case \"a\", \"b\": ... default: ... }` is an `if` chain: `if s == \"a\" || s == \"b\" { ... "
                 "} else { ... }`" },
-    { F_LINQ, "a loop over a list is `loop x in xs { ... }`" },
-    { F_GROUP, "`m[k] = append(m[k], x)` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
-    { F_SORT, "`sort.Strings(xs)` is `xs = sorted(xs);`, and `sort.Slice(xs, func(i, j int) bool { return xs[i].N > "
+    { CS_F_LINQ, "a loop over a list is `loop x in xs { ... }`" },
+    { CS_F_GROUP, "`m[k] = append(m[k], x)` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
+    { CS_F_SORT, "`sort.Strings(xs)` is `xs = sorted(xs);`, and `sort.Slice(xs, func(i, j int) bool { return xs[i].N > "
               "xs[j].N })` is `xs = sorted_by_desc(xs, \"N\");`" },
-    { F_MAP, "`map[string]int{}` and `make(map[string]int)` are `{}`, of type `Map[Text, Int]`; a read `m[k]` is `get(m, "
+    { CS_F_MAP, "`map[string]int{}` and `make(map[string]int)` are `{}`, of type `Map[Text, Int]`; a read `m[k]` is `get(m, "
              "k, 0)`, since Aether's `m[k]` of a missing key stops the program where Go's gives 0; `m[k] += n` and "
              "`m[k]++` are `m[k] = get(m, k, 0) + n;`, and `_, ok := m[k]` is `has(m, k)`" },
-    { F_FMT, "`fmt.Sprintf(\"%s-%d\", a, n)` is `a + \"-\" + int_to_text(n)`, and `%.2f` is `format_float(x, 2)`" },
-    { F_METHOD, "`strings.ToLower(s)` is `lower(s)`, `strings.TrimSpace(s)` is `trim(s)`, `strings.Split(s, \",\")` is "
+    { CS_F_FMT, "`fmt.Sprintf(\"%s-%d\", a, n)` is `a + \"-\" + int_to_text(n)`, and `%.2f` is `format_float(x, 2)`" },
+    { CS_F_METHOD, "`strings.ToLower(s)` is `lower(s)`, `strings.TrimSpace(s)` is `trim(s)`, `strings.Split(s, \",\")` is "
                 "`split(s, \",\")`, `strings.Join(xs, \", \")` is `join(xs, \", \")` and `len(xs)` is `length(xs)`" },
-    { F_INC, "`n++` is `n += 1;`" },
-    { F_CONV, "`strconv.Atoi(s)` with no error check is `parse_int(s)`, `float64(n)` is `real(n)`, `int(x)` is `int(x)`, "
+    { CS_F_INC, "`n++` is `n += 1;`" },
+    { CS_F_CONV, "`strconv.Atoi(s)` with no error check is `parse_int(s)`, `float64(n)` is `real(n)`, `int(x)` is `int(x)`, "
               "and `/` on two Ints is `div`" },
-    { F_BLOCK, "`for _, x := range xs {` is `loop x in xs {`, `for i := 0; i < n; i++ {` is `loop i in 0..n {`, `for k := "
+    { CS_F_BLOCK, "`for _, x := range xs {` is `loop x in xs {`, `for i := 0; i < n; i++ {` is `loop i in 0..n {`, `for k := "
                "range m {` is `loop k in keys(m) {`, and `for c {` is `while c {`" },
-    { F_OPT, "Aether has no `nil`: a value that may be missing is the value and a `Bool` that says it is there" },
-    { F_DECL, "`x := 0` and `var x int` are `let x: Int = 0;`, `float64` is `Real`, `string` is `Text`, and `a, b := 0, "
+    { CS_F_OPT, "Aether has no `nil`: a value that may be missing is the value and a `Bool` that says it is there" },
+    { CS_F_DECL, "`x := 0` and `var x int` are `let x: Int = 0;`, `float64` is `Real`, `string` is `Text`, and `a, b := 0, "
               "1` is `let a: Int = 0; let b: Int = 1;`" },
-    { F_LIST, "`[]string` is `Text[]`, `[]string{\"a\"}` is `[\"a\"]`, `var xs []T` and `make([]T, 0)` are `[]`, and `xs = "
+    { CS_F_LIST, "`[]string` is `Text[]`, `[]string{\"a\"}` is `[\"a\"]`, `var xs []T` and `make([]T, 0)` are `[]`, and `xs = "
               "append(xs, x)` is `xs = xs + [x];`" },
-    { F_PROP, "a method, `func (it Item) Total() float64 {`, is a function of the `Item`, `fn itemTotal(it: Item) -> Real "
+    { CS_F_PROP, "a method, `func (it Item) Total() float64 {`, is a function of the `Item`, `fn itemTotal(it: Item) -> Real "
               "{`, and `it.Total()` is `itemTotal(it)`" },
 };
 
@@ -10672,41 +10672,41 @@ static const struct {
     unsigned bit;
     const char *text;
 } kTForms[] = {
-    { F_ORDER, "a `Map` gives its keys in the order they came in, as Aether's `keys(m)` does" },
-    { F_WRAP, "`main();` stays, and `function main(): void {` is `fn main() -> Void {`" },
-    { F_PRINT, "``console.log(`${a}: ${n}`);`` is `fx { println(a, \": \", n); }`, and `${x.toFixed(2)}` is "
+    { CS_F_ORDER, "a `Map` gives its keys in the order they came in, as Aether's `keys(m)` does" },
+    { CS_F_WRAP, "`main();` stays, and `function main(): void {` is `fn main() -> Void {`" },
+    { CS_F_PRINT, "``console.log(`${a}: ${n}`);`` is `fx { println(a, \": \", n); }`, and `${x.toFixed(2)}` is "
                "`format_float(x, 2)`" },
-    { F_TYPE, "`interface T { s: string; n: number; }` is `type T { s: Text; n: Real; }` (`Int` for a whole number), and "
+    { CS_F_TYPE, "`interface T { s: string; n: number; }` is `type T { s: Text; n: Real; }` (`Int` for a whole number), and "
               "`{ s, n: 1 }` is `new T { s: s, n: 1 }`" },
-    { F_TRY, "`const n = parseFloat(s);` is `let (n, nOk) = try_parse_real(trim(s));` and its `isNaN(n)` is `!nOk`; "
+    { CS_F_TRY, "`const n = parseFloat(s);` is `let (n, nOk) = try_parse_real(trim(s));` and its `isNaN(n)` is `!nOk`; "
              "`Number(s)` with `Number.isInteger(n)` and `parseInt(s)` are `try_parse_int`" },
-    { F_FUN, "`function f(s: string, n: number): number {` is `fn f(s: Text, n: Real) -> Real {` and `return x;` is "
+    { CS_F_FUN, "`function f(s: string, n: number): number {` is `fn f(s: Text, n: Real) -> Real {` and `return x;` is "
              "`ret x;`; a function's `T | null` is `-> (T, Bool)`, its `return x;` `ret (x, true);`, its `return null;` "
              "`ret (new T { }, false);`, and `const t = f(a); if (t === null) ...` is `let (t, tOk) = f(a); if !tOk ...`" },
-    { F_SWITCH, "`switch (s) { case \"a\": ... default: ... }` is an `if` chain: `if s == \"a\" { ... } else { ... }`" },
-    { F_LINQ, "`xs.filter((x) => c)` is a loop: `let ys: T[] = []; loop x in xs { if c { ys = ys + [x]; } }`, its "
+    { CS_F_SWITCH, "`switch (s) { case \"a\": ... default: ... }` is an `if` chain: `if s == \"a\" { ... } else { ... }`" },
+    { CS_F_LINQ, "`xs.filter((x) => c)` is a loop: `let ys: T[] = []; loop x in xs { if c { ys = ys + [x]; } }`, its "
               "`.length` is `length(ys)`, `.map((x) => f(x))` the same with `ys + [f(x)]`, and `xs.reduce((a, x) => a + "
               "x.n, 0)` is a sum in a loop" },
-    { F_GROUP, "`if (!m.has(k)) m.set(k, []); m.get(k)!.push(x);` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
-    { F_SORT, "`xs.sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));` is `xs = sorted_by_desc(sorted_by(xs, "
+    { CS_F_GROUP, "`if (!m.has(k)) m.set(k, []); m.get(k)!.push(x);` is `if !has(m, k) { m[k] = []; } m[k] = m[k] + [x];`" },
+    { CS_F_SORT, "`xs.sort((a, b) => b.n - a.n || a.s.localeCompare(b.s));` is `xs = sorted_by_desc(sorted_by(xs, "
               "\"s\"), \"n\");`, the last key innermost since a sort keeps ties in order" },
-    { F_MAP, "`new Map<string, T>()` is `{}`, of type `Map[Text, T]`; `m.has(k)` is `has(m, k)`, `m.get(k)!` is "
+    { CS_F_MAP, "`new Map<string, T>()` is `{}`, of type `Map[Text, T]`; `m.has(k)` is `has(m, k)`, `m.get(k)!` is "
              "`m[k]`, `m.get(k) ?? 0` is `get(m, k, 0)` and `m.set(k, v);` is `m[k] = v;`" },
-    { F_FMT, "a template literal, `` `${a}-${n}` ``, is `a + \"-\" + int_to_text(n)`, `s.padEnd(6)` is `s + repeat(\" \", 6 - "
+    { CS_F_FMT, "a template literal, `` `${a}-${n}` ``, is `a + \"-\" + int_to_text(n)`, `s.padEnd(6)` is `s + repeat(\" \", 6 - "
              "length(s))` (`padStart` puts the spaces first), and `x.toFixed(2)` is "
              "`format_float(x, 2)`" },
-    { F_METHOD, "`s.toLowerCase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(\",\")` is `split(s, \",\")`, "
+    { CS_F_METHOD, "`s.toLowerCase()` is `lower(s)`, `s.trim()` is `trim(s)`, `s.split(\",\")` is `split(s, \",\")`, "
                 "`xs.length` is `length(xs)` and `xs.join(\", \")` is `join(xs, \", \")`" },
-    { F_INC, "`n++` is `n += 1;`" },
-    { F_CONV, "`Math.round(x)` is `round(x)`, an Int `n` in a Real's place is `real(n)`, and `/` on two Ints is `real(a) / "
+    { CS_F_INC, "`n++` is `n += 1;`" },
+    { CS_F_CONV, "`Math.round(x)` is `round(x)`, an Int `n` in a Real's place is `real(n)`, and `/` on two Ints is `real(a) / "
               "real(b)` where TypeScript's gives a fraction" },
-    { F_BLOCK, "`for (const x of xs) {` is `loop x in xs {`, `for (let i = 0; i < n; i++) {` is `loop i in 0..n {`, "
+    { CS_F_BLOCK, "`for (const x of xs) {` is `loop x in xs {`, `for (let i = 0; i < n; i++) {` is `loop i in 0..n {`, "
                "`for (const [k, v] of m) {` is `loop k in keys(m) {` with `m[k]` for `v`, and `if (c) x;` is `if c { x; }`" },
-    { F_OPT, "Aether has no `null`: a value that may be missing is the value and a `Bool` that says it is there" },
-    { F_DECL, "`const x = 0;` and `let x = 0;` are `let x: Int = 0;`, `number` is `Real`, `string` is `Text`, `boolean` "
+    { CS_F_OPT, "Aether has no `null`: a value that may be missing is the value and a `Bool` that says it is there" },
+    { CS_F_DECL, "`const x = 0;` and `let x = 0;` are `let x: Int = 0;`, `number` is `Real`, `string` is `Text`, `boolean` "
               "is `Bool`, and `===` is `==`" },
-    { F_LIST, "`string[]` is `Text[]`, `[]` is `[]` with its type on the `let`, and `xs.push(x);` is `xs = xs + [x];`" },
-    { F_PROP, "a class is a `type` with its fields and methods: `class Item { price = 0.0; constructor(public name: string) {} "
+    { CS_F_LIST, "`string[]` is `Text[]`, `[]` is `[]` with its type on the `let`, and `xs.push(x);` is `xs = xs + [x];`" },
+    { CS_F_PROP, "a class is a `type` with its fields and methods: `class Item { price = 0.0; constructor(public name: string) {} "
               "cost(n: number): number { return this.price * n; } }` is `type Item { price: Real = 0.0; name: Text; fn "
               "cost(n: Real) -> Real { ret self.price * n; } }`, `this.` is `self.`, and `new Item(a)` is `new Item { name: a }`" },
 };
@@ -14949,17 +14949,17 @@ static void tsAfterPlan(SCx *cx) {
     for (int l = n0 + 1; l <= cx->n; l++) {
         SLine *L = &cx->L[l];
         while (t < g_tss.nty && g_tss.ty[t].line <= 0) t++;
-        if (t < g_tss.nty && L->res == R_OK && g_tss.ty[t].line <= n0) {
+        if (t < g_tss.nty && L->res == CS_R_OK && g_tss.ty[t].line <= n0) {
             SLine *T = &cx->L[g_tss.ty[t].line];
-            if (T->res == R_OK) {
+            if (T->res == CS_R_OK) {
                 char tmp[SXL];
                 int r = snprintf(tmp, sizeof(tmp), "%s %s", L->xl, T->xl);
                 if (r > 0 && (size_t)r < sizeof(tmp)) memcpy(T->xl, tmp, (size_t)r + 1);
-                else T->res = R_FAIL;
+                else T->res = CS_R_FAIL;
             }
         }
         t++;
-        L->res = R_SAME;
+        L->res = CS_R_SAME;
     }
     for (int l = 1; l <= n0 && l < g_tsSpanN; l++) {
         int e = g_tsSpan[l];
@@ -14967,7 +14967,7 @@ static void tsAfterPlan(SCx *cx) {
         cx->L[l].spanEnd = e;
         for (int k = l + 1; k <= e; k++) {
             cx->L[k].inSpan = l;
-            cx->L[k].res = R_SAME;
+            cx->L[k].res = CS_R_SAME;
         }
     }
     /* the lines the rewrite told itself: a class's head, fields and constructor */
@@ -14975,16 +14975,16 @@ static void tsAfterPlan(SCx *cx) {
         SLine *L = &cx->L[l];
         if (!g_tsTK[l]) continue;
         if (g_tsTK[l] == 'S') {
-            L->res = R_SAME;
+            L->res = CS_R_SAME;
             continue;
         }
-        L->kind = L_CODE;
+        L->kind = CS_L_CODE;
         L->spanEnd = l < g_tsSpanN && g_tsSpan[l] > l ? g_tsSpan[l] : l;
         if (g_tsTK[l] == 'D') {
-            L->res = R_DEL;
+            L->res = CS_R_DEL;
             snprintf(L->why, sizeof(L->why), "%s", g_tsTold[l] ? g_tsTold[l] : "");
         } else {
-            L->res = R_OK;
+            L->res = CS_R_OK;
             snprintf(L->xl, sizeof(L->xl), "%s", g_tsTold[l] ? g_tsTold[l] : "");
         }
     }
@@ -14994,14 +14994,14 @@ static void tsAfterPlan(SCx *cx) {
         TsCls *C = &g_tss.cls[c];
         for (int l = C->l0; l <= C->l1 && l <= n0; l++) {
             SLine *L = &cx->L[l];
-            if (L->res != R_OK) continue;
+            if (L->res != CS_R_OK) continue;
             for (int x = 0; x < C->nm; x++) {
                 if (C->ml[x] != l) continue;
                 char pre[120], tmp[SXL];
                 snprintf(pre, sizeof(pre), "fn %s__%s(self_: %s", C->name, C->mn[x], C->name);
                 size_t pl = strlen(pre);
                 if (strncmp(L->xl, pre, pl)) {
-                    L->res = R_FAIL;
+                    L->res = CS_R_FAIL;
                     continue;
                 }
                 const char *rest = L->xl + pl;
@@ -15014,16 +15014,16 @@ static void tsAfterPlan(SCx *cx) {
     }
     if (g_tss.ncls)
         for (int l = 1; l <= n0; l++)
-            if (cx->L[l].res == R_OK) tsCallsBack(cx->L[l].xl, sizeof(cx->L[l].xl));
+            if (cx->L[l].res == CS_R_OK) tsCallsBack(cx->L[l].xl, sizeof(cx->L[l].xl));
     /* a line the rewrite left blank: still TypeScript */
     for (int l = 1; l <= n0; l++) {
         SLine *L = &cx->L[l];
-        if ((l < g_tsToldN && g_tsTK[l]) || L->kind == L_CODE || L->inSpan || L->oa >= L->ob || startsWith(L->oa, L->ob, "//") ||
+        if ((l < g_tsToldN && g_tsTK[l]) || L->kind == CS_L_CODE || L->inSpan || L->oa >= L->ob || startsWith(L->oa, L->ob, "//") ||
             startsWith(L->oa, L->ob, "/*") || startsWith(L->oa, L->ob, "*"))
             continue;
-        L->kind = L_CODE;
+        L->kind = CS_L_CODE;
         L->spanEnd = l;
-        L->res = R_FAIL;
+        L->res = CS_R_FAIL;
     }
 }
 
@@ -15082,33 +15082,33 @@ static const char *csHint(int line) {
     if (getenv("AETHER_CS_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
             fprintf(stderr, "cs %3d %c %s\n", l, "SODF"[cx->L[l].res & 3],
-                    cx->L[l].res == R_OK ? cx->L[l].xl : cx->L[l].res == R_DEL ? cx->L[l].why : "");
+                    cx->L[l].res == CS_R_OK ? cx->L[l].xl : cx->L[l].res == CS_R_DEL ? cx->L[l].why : "");
     int target = line;
     int delLead = 0;
     if (cx->L[line].inSpan) {
         target = unitOf(cx, line);
-        if (cx->L[target].res != R_OK) target = 0;
+        if (cx->L[target].res != CS_R_OK) target = 0;
     }
-    if (target && cx->L[target].res == R_DEL) {
+    if (target && cx->L[target].res == CS_R_DEL) {
         delLead = target;
         target = 0;
         for (int k = 1; k <= cx->n && !target; k++)
-            if (cx->L[k].res == R_OK && !cx->L[k].inSpan) target = k;
-    } else if (target && cx->L[target].res != R_OK) {
+            if (cx->L[k].res == CS_R_OK && !cx->L[k].inSpan) target = k;
+    } else if (target && cx->L[target].res != CS_R_OK) {
         int was = target;
         target = 0;
         for (int l = was - 1; l >= 1 && l >= was - 2; l--) {
-            if (cx->L[l].kind == L_BLANK) continue;
-            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+            if (cx->L[l].kind == CS_L_BLANK) continue;
+            if (cx->L[l].res == CS_R_OK && !cx->L[l].inSpan) target = l;
             break;
         }
         if (!target)
             for (int l = 1; l <= cx->n && !target; l++)
-                if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
-        if (!target && cx->L[was].res != R_FAIL) return NULL;
+                if (cx->L[l].res == CS_R_OK && !cx->L[l].inSpan) target = l;
+        if (!target && cx->L[was].res != CS_R_FAIL) return NULL;
     } else if (!target) {
         for (int l = 1; l <= cx->n && !target; l++)
-            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+            if (cx->L[l].res == CS_R_OK && !cx->L[l].inSpan) target = l;
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
@@ -15125,8 +15125,8 @@ static const char *csHint(int line) {
     }
     for (int l = 1; l <= cx->n && ni < 46; l++) {
         SLine *L = &cx->L[l];
-        if (told[l] || L->res == R_SAME || L->res == R_FAIL || L->inSpan) continue;
-        if (L->res == R_DEL) {
+        if (told[l] || L->res == CS_R_SAME || L->res == CS_R_FAIL || L->inSpan) continue;
+        if (L->res == CS_R_DEL) {
             items[ni].line = l;
             items[ni].del = true;
             ni++;
@@ -15231,7 +15231,7 @@ static const char *csHint(int line) {
             toldForms |= L->forms;
             continue;
         }
-        if (L->kind != L_CODE || L->inSpan || (L->res != R_OK && L->res != R_FAIL)) continue;
+        if (L->kind != CS_L_CODE || L->inSpan || (L->res != CS_R_OK && L->res != CS_R_FAIL)) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;
@@ -15253,135 +15253,135 @@ static const char *csHint(int line) {
         /* a line this file cannot tell still has the forms its words name */
         for (int l = 1; l <= cx->n; l++) {
             SLine *L = &cx->L[l];
-            if (told[l] || L->res != R_FAIL || L->inSpan) continue;
+            if (told[l] || L->res != CS_R_FAIL || L->inSpan) continue;
             const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
             if (g_ts) {
                 /* the TypeScript as written */
                 const char *a = L->oa;
                 e = L->spanEnd > l ? cx->L[L->spanEnd].ob : L->ob;
-                if (hasText(a, e, "console.")) pending |= F_PRINT;
-                if (hasText(a, e, "`") || hasText(a, e, "toFixed")) pending |= F_FMT;
-                if (hasText(a, e, "parse") || hasText(a, e, "isNaN") || hasText(a, e, "Number(")) pending |= F_TRY;
-                if (hasText(a, e, "Math.")) pending |= F_CONV;
-                if (hasWord(a, e, "switch") || hasWord(a, e, "case")) pending |= F_SWITCH;
-                if (hasText(a, e, ".sort(")) pending |= F_SORT;
+                if (hasText(a, e, "console.")) pending |= CS_F_PRINT;
+                if (hasText(a, e, "`") || hasText(a, e, "toFixed")) pending |= CS_F_FMT;
+                if (hasText(a, e, "parse") || hasText(a, e, "isNaN") || hasText(a, e, "Number(")) pending |= CS_F_TRY;
+                if (hasText(a, e, "Math.")) pending |= CS_F_CONV;
+                if (hasWord(a, e, "switch") || hasWord(a, e, "case")) pending |= CS_F_SWITCH;
+                if (hasText(a, e, ".sort(")) pending |= CS_F_SORT;
                 if (hasText(a, e, "Map") || hasText(a, e, ".get(") || hasText(a, e, ".set(") || hasText(a, e, ".has("))
-                    pending |= F_MAP;
-                if (hasText(a, e, ".filter(") || hasText(a, e, ".map(") || hasText(a, e, ".reduce(")) pending |= F_LINQ;
-                if (hasText(a, e, ".push(") || hasText(a, e, "[]")) pending |= F_LIST;
-                if (hasWord(a, e, "for") || hasWord(a, e, "if") || hasWord(a, e, "while")) pending |= F_BLOCK;
-                if (hasWord(a, e, "interface") || hasWord(a, e, "type")) pending |= F_TYPE;
-                if (hasWord(a, e, "function") || hasWord(a, e, "return")) pending |= F_FUN;
-                if (hasWord(a, e, "const") || hasWord(a, e, "let") || hasText(a, e, "===")) pending |= F_DECL;
+                    pending |= CS_F_MAP;
+                if (hasText(a, e, ".filter(") || hasText(a, e, ".map(") || hasText(a, e, ".reduce(")) pending |= CS_F_LINQ;
+                if (hasText(a, e, ".push(") || hasText(a, e, "[]")) pending |= CS_F_LIST;
+                if (hasWord(a, e, "for") || hasWord(a, e, "if") || hasWord(a, e, "while")) pending |= CS_F_BLOCK;
+                if (hasWord(a, e, "interface") || hasWord(a, e, "type")) pending |= CS_F_TYPE;
+                if (hasWord(a, e, "function") || hasWord(a, e, "return")) pending |= CS_F_FUN;
+                if (hasWord(a, e, "const") || hasWord(a, e, "let") || hasText(a, e, "===")) pending |= CS_F_DECL;
                 if (hasText(a, e, ".length") || hasText(a, e, ".trim") || hasText(a, e, ".split") ||
                     hasText(a, e, ".toLowerCase"))
-                    pending |= F_METHOD;
-                if (hasText(a, e, "++") || hasText(a, e, "--")) pending |= F_INC;
-                if (hasWord(a, e, "null") || hasWord(a, e, "undefined")) pending |= F_OPT;
-                if (hasWord(a, e, "class") || hasText(a, e, "this.")) pending |= F_PROP;
-                if (hasText(a, e, "Object.") || hasWord(a, e, "in")) pending |= F_MAP;
-                if (hasText(a, e, ".padEnd(") || hasText(a, e, ".padStart(")) pending |= F_FMT;
+                    pending |= CS_F_METHOD;
+                if (hasText(a, e, "++") || hasText(a, e, "--")) pending |= CS_F_INC;
+                if (hasWord(a, e, "null") || hasWord(a, e, "undefined")) pending |= CS_F_OPT;
+                if (hasWord(a, e, "class") || hasText(a, e, "this.")) pending |= CS_F_PROP;
+                if (hasText(a, e, "Object.") || hasWord(a, e, "in")) pending |= CS_F_MAP;
+                if (hasText(a, e, ".padEnd(") || hasText(a, e, ".padStart(")) pending |= CS_F_FMT;
                 continue;
             }
             if (g_go) {
                 /* the Go as written */
                 const char *a = L->oa;
                 e = L->spanEnd > l ? cx->L[L->spanEnd].ob : L->ob;
-                if (hasText(a, e, "fmt.Print")) pending |= F_PRINT;
-                if (hasText(a, e, "Sprintf") || hasText(a, e, "%.")) pending |= F_FMT;
-                if (hasText(a, e, "strconv.")) pending |= hasWord(a, e, "err") ? F_TRY : F_CONV;
-                if (hasText(a, e, "float64(") || hasText(a, e, "int(")) pending |= F_CONV;
-                if (hasWord(a, e, "switch") || hasWord(a, e, "case")) pending |= F_SWITCH;
-                if (hasText(a, e, "sort.")) pending |= F_SORT;
-                if (hasText(a, e, "map[") || hasText(a, e, "make(map")) pending |= F_MAP;
-                if (hasText(a, e, "append(") || hasText(a, e, "[]")) pending |= F_LIST;
-                if (hasWord(a, e, "for")) pending |= F_BLOCK;
-                if (hasWord(a, e, "struct")) pending |= F_TYPE;
-                if (hasWord(a, e, "func") || hasWord(a, e, "return")) pending |= F_FUN;
-                if (hasText(a, e, ":=") || hasWord(a, e, "var")) pending |= F_DECL;
-                if (hasText(a, e, "strings.") || hasText(a, e, "len(")) pending |= F_METHOD;
-                if (hasText(a, e, "++") || hasText(a, e, "--")) pending |= F_INC;
-                if (hasWord(a, e, "nil")) pending |= F_OPT;
+                if (hasText(a, e, "fmt.Print")) pending |= CS_F_PRINT;
+                if (hasText(a, e, "Sprintf") || hasText(a, e, "%.")) pending |= CS_F_FMT;
+                if (hasText(a, e, "strconv.")) pending |= hasWord(a, e, "err") ? CS_F_TRY : CS_F_CONV;
+                if (hasText(a, e, "float64(") || hasText(a, e, "int(")) pending |= CS_F_CONV;
+                if (hasWord(a, e, "switch") || hasWord(a, e, "case")) pending |= CS_F_SWITCH;
+                if (hasText(a, e, "sort.")) pending |= CS_F_SORT;
+                if (hasText(a, e, "map[") || hasText(a, e, "make(map")) pending |= CS_F_MAP;
+                if (hasText(a, e, "append(") || hasText(a, e, "[]")) pending |= CS_F_LIST;
+                if (hasWord(a, e, "for")) pending |= CS_F_BLOCK;
+                if (hasWord(a, e, "struct")) pending |= CS_F_TYPE;
+                if (hasWord(a, e, "func") || hasWord(a, e, "return")) pending |= CS_F_FUN;
+                if (hasText(a, e, ":=") || hasWord(a, e, "var")) pending |= CS_F_DECL;
+                if (hasText(a, e, "strings.") || hasText(a, e, "len(")) pending |= CS_F_METHOD;
+                if (hasText(a, e, "++") || hasText(a, e, "--")) pending |= CS_F_INC;
+                if (hasWord(a, e, "nil")) pending |= CS_F_OPT;
                 continue;
             }
             if (g_rust) {
-                if (hasText(L->a, e, "println!") || hasText(L->a, e, "print!")) pending |= F_PRINT;
-                if (hasText(L->a, e, "format!") || hasText(L->a, e, "{:")) pending |= F_FMT;
-                if (hasText(L->a, e, ".parse")) pending |= hasWord(L->a, e, "match") ? F_TRY : F_CONV;
-                if (hasWord(L->a, e, "as")) pending |= F_CONV;
-                if (hasWord(L->a, e, "match") && !hasText(L->a, e, ".parse")) pending |= F_SWITCH;
+                if (hasText(L->a, e, "println!") || hasText(L->a, e, "print!")) pending |= CS_F_PRINT;
+                if (hasText(L->a, e, "format!") || hasText(L->a, e, "{:")) pending |= CS_F_FMT;
+                if (hasText(L->a, e, ".parse")) pending |= hasWord(L->a, e, "match") ? CS_F_TRY : CS_F_CONV;
+                if (hasWord(L->a, e, "as")) pending |= CS_F_CONV;
+                if (hasWord(L->a, e, "match") && !hasText(L->a, e, ".parse")) pending |= CS_F_SWITCH;
                 if (hasText(L->a, e, ".iter()") || hasText(L->a, e, ".filter(") || hasText(L->a, e, ".map(") ||
                     hasText(L->a, e, ".collect") || hasText(L->a, e, ".sum"))
-                    pending |= F_LINQ;
+                    pending |= CS_F_LINQ;
                 if (hasText(L->a, e, ".sort") || hasText(L->a, e, ".dedup") || hasText(L->a, e, "max_by") ||
                     hasText(L->a, e, "min_by"))
-                    pending |= F_SORT;
+                    pending |= CS_F_SORT;
                 if (hasText(L->a, e, "Map<") || hasText(L->a, e, "Map::") || hasText(L->a, e, ".entry(") ||
                     hasText(L->a, e, ".insert(") || hasText(L->a, e, ".get(") || hasText(L->a, e, "contains_key") ||
                     hasText(L->a, e, "HashSet"))
-                    pending |= F_MAP;
-                if (hasText(L->a, e, "or_default().push") || hasText(L->a, e, "or_insert_with(Vec::new)")) pending |= F_GROUP;
+                    pending |= CS_F_MAP;
+                if (hasText(L->a, e, "or_default().push") || hasText(L->a, e, "or_insert_with(Vec::new)")) pending |= CS_F_GROUP;
                 if ((hasText(L->a, e, ".keys()") || hasText(L->a, e, ".iter()") || hasText(L->a, e, ".values()") ||
                      hasWord(L->a, e, "for")) && strstr(cx->src, "BTreeMap"))
-                    pending |= F_ORDER;
-                if (hasText(L->a, e, "Vec") || hasText(L->a, e, "vec!") || hasText(L->a, e, ".push(")) pending |= F_LIST;
-                if (hasWord(L->a, e, "for") || hasWord(L->a, e, "loop")) pending |= F_BLOCK;
-                if (hasWord(L->a, e, "struct") || hasText(L->a, e, "#[")) pending |= F_TYPE;
-                if (hasWord(L->a, e, "fn") || hasWord(L->a, e, "return")) pending |= F_FUN;
-                if (hasWord(L->a, e, "impl") || hasText(L->a, e, "self.")) pending |= F_PROP;
-                if (hasText(L->a, e, "Option") || hasText(L->a, e, "Some(") || hasWord(L->a, e, "None")) pending |= F_OPT;
+                    pending |= CS_F_ORDER;
+                if (hasText(L->a, e, "Vec") || hasText(L->a, e, "vec!") || hasText(L->a, e, ".push(")) pending |= CS_F_LIST;
+                if (hasWord(L->a, e, "for") || hasWord(L->a, e, "loop")) pending |= CS_F_BLOCK;
+                if (hasWord(L->a, e, "struct") || hasText(L->a, e, "#[")) pending |= CS_F_TYPE;
+                if (hasWord(L->a, e, "fn") || hasWord(L->a, e, "return")) pending |= CS_F_FUN;
+                if (hasWord(L->a, e, "impl") || hasText(L->a, e, "self.")) pending |= CS_F_PROP;
+                if (hasText(L->a, e, "Option") || hasText(L->a, e, "Some(") || hasWord(L->a, e, "None")) pending |= CS_F_OPT;
                 if (hasText(L->a, e, ".to_lowercase") || hasText(L->a, e, ".trim") || hasText(L->a, e, ".len()") ||
                     hasText(L->a, e, ".split") || hasText(L->a, e, ".is_empty") || hasText(L->a, e, ".join("))
-                    pending |= F_METHOD;
+                    pending |= CS_F_METHOD;
                 if (hasWord(L->a, e, "mut") || hasText(L->a, e, ": f64") || hasText(L->a, e, ": i32") ||
                     hasText(L->a, e, ": usize") || hasText(L->a, e, ": String") || hasText(L->a, e, "&str"))
-                    pending |= F_DECL;
+                    pending |= CS_F_DECL;
                 continue;
             }
             if (g_java) {
-                if (hasText(L->a, e, "System.out")) pending |= F_PRINT;
+                if (hasText(L->a, e, "System.out")) pending |= CS_F_PRINT;
                 if ((hasText(L->a, e, ".keySet()") || hasText(L->a, e, ".entrySet()") || hasText(L->a, e, ".values()")) &&
                     (strstr(cx->src, "TreeMap") || strstr(cx->src, "SortedMap")))
-                    pending |= F_ORDER;
-                if (hasWord(L->a, e, "catch")) pending |= F_TRY;
-                if (hasText(L->a, e, ".stream()") || hasText(L->a, e, ".filter(") || hasText(L->a, e, "->")) pending |= F_LINQ;
-                if (hasText(L->a, e, "groupingBy")) pending |= F_GROUP;
-                if (hasText(L->a, e, "Comparator") || hasText(L->a, e, "sort(")) pending |= F_SORT;
-                if (hasWord(L->a, e, "switch")) pending |= F_SWITCH;
-                if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= F_INC;
+                    pending |= CS_F_ORDER;
+                if (hasWord(L->a, e, "catch")) pending |= CS_F_TRY;
+                if (hasText(L->a, e, ".stream()") || hasText(L->a, e, ".filter(") || hasText(L->a, e, "->")) pending |= CS_F_LINQ;
+                if (hasText(L->a, e, "groupingBy")) pending |= CS_F_GROUP;
+                if (hasText(L->a, e, "Comparator") || hasText(L->a, e, "sort(")) pending |= CS_F_SORT;
+                if (hasWord(L->a, e, "switch")) pending |= CS_F_SWITCH;
+                if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= CS_F_INC;
                 if (hasText(L->a, e, "Map<") || hasText(L->a, e, "Map<>") || hasText(L->a, e, ".put(") ||
-                    hasText(L->a, e, ".merge(") || hasText(L->a, e, ".getOrDefault(")) pending |= F_MAP;
-                if (hasText(L->a, e, "List<") || hasText(L->a, e, "[]") || hasText(L->a, e, ".add(")) pending |= F_LIST;
-                if (hasWord(L->a, e, "for")) pending |= F_BLOCK;
-                if (hasWord(L->a, e, "class")) pending |= F_TYPE;
-                if (hasText(L->a, e, "%.") || hasText(L->a, e, "String.format")) pending |= F_FMT;
+                    hasText(L->a, e, ".merge(") || hasText(L->a, e, ".getOrDefault(")) pending |= CS_F_MAP;
+                if (hasText(L->a, e, "List<") || hasText(L->a, e, "[]") || hasText(L->a, e, ".add(")) pending |= CS_F_LIST;
+                if (hasWord(L->a, e, "for")) pending |= CS_F_BLOCK;
+                if (hasWord(L->a, e, "class")) pending |= CS_F_TYPE;
+                if (hasText(L->a, e, "%.") || hasText(L->a, e, "String.format")) pending |= CS_F_FMT;
                 if (hasText(L->a, e, ".toLowerCase") || hasText(L->a, e, ".trim") || hasText(L->a, e, ".length") ||
                     hasText(L->a, e, ".size()") || hasText(L->a, e, ".split") || hasText(L->a, e, ".equals(") ||
                     hasText(L->a, e, ".compareTo(") || hasText(L->a, e, "String.join"))
-                    pending |= F_METHOD;
-                if (hasText(L->a, e, ".parse") || hasText(L->a, e, "(double)") || hasText(L->a, e, "(int)")) pending |= F_CONV;
-                if (hasWord(L->a, e, "var")) pending |= F_DECL;
-                if (hasWord(L->a, e, "null")) pending |= F_OPT;
+                    pending |= CS_F_METHOD;
+                if (hasText(L->a, e, ".parse") || hasText(L->a, e, "(double)") || hasText(L->a, e, "(int)")) pending |= CS_F_CONV;
+                if (hasWord(L->a, e, "var")) pending |= CS_F_DECL;
+                if (hasWord(L->a, e, "null")) pending |= CS_F_OPT;
                 continue;
             }
-            if (hasText(L->a, e, "Console.Write")) pending |= F_PRINT;
-            if (hasText(L->a, e, "TryParse") || hasText(L->a, e, "TryGetValue")) pending |= F_TRY;
-            if (hasText(L->a, e, ".Select(") || hasText(L->a, e, ".Where(")) pending |= F_LINQ;
-            if (hasText(L->a, e, "OrderBy") || hasText(L->a, e, ".Sort(")) pending |= F_SORT;
-            if (hasText(L->a, e, ".GroupBy(")) pending |= F_GROUP;
-            if (hasWord(L->a, e, "switch")) pending |= F_SWITCH;
-            if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= F_INC;
-            if (hasText(L->a, e, "Dictionary")) pending |= F_MAP;
-            if (hasText(L->a, e, "List<") || hasText(L->a, e, "[]")) pending |= F_LIST;
-            if (hasWord(L->a, e, "foreach") || hasWord(L->a, e, "for")) pending |= F_BLOCK;
-            if (hasText(L->a, e, "{ get;")) pending |= F_TYPE;
-            if (hasText(L->a, e, ":F") || hasText(L->a, e, "ToString(\"")) pending |= F_FMT;
+            if (hasText(L->a, e, "Console.Write")) pending |= CS_F_PRINT;
+            if (hasText(L->a, e, "TryParse") || hasText(L->a, e, "TryGetValue")) pending |= CS_F_TRY;
+            if (hasText(L->a, e, ".Select(") || hasText(L->a, e, ".Where(")) pending |= CS_F_LINQ;
+            if (hasText(L->a, e, "OrderBy") || hasText(L->a, e, ".Sort(")) pending |= CS_F_SORT;
+            if (hasText(L->a, e, ".GroupBy(")) pending |= CS_F_GROUP;
+            if (hasWord(L->a, e, "switch")) pending |= CS_F_SWITCH;
+            if (hasText(L->a, e, "++") || hasText(L->a, e, "--")) pending |= CS_F_INC;
+            if (hasText(L->a, e, "Dictionary")) pending |= CS_F_MAP;
+            if (hasText(L->a, e, "List<") || hasText(L->a, e, "[]")) pending |= CS_F_LIST;
+            if (hasWord(L->a, e, "foreach") || hasWord(L->a, e, "for")) pending |= CS_F_BLOCK;
+            if (hasText(L->a, e, "{ get;")) pending |= CS_F_TYPE;
+            if (hasText(L->a, e, ":F") || hasText(L->a, e, "ToString(\"")) pending |= CS_F_FMT;
             if (hasText(L->a, e, ".ToLower") || hasText(L->a, e, ".Trim") || hasText(L->a, e, ".Length") ||
                 hasText(L->a, e, ".Count") || hasText(L->a, e, ".Split") || hasText(L->a, e, "string."))
-                pending |= F_METHOD;
-            if (hasText(L->a, e, ".Parse(") || hasText(L->a, e, "(double)") || hasText(L->a, e, "(int)")) pending |= F_CONV;
-            if (hasWord(L->a, e, "var")) pending |= F_DECL;
-            if (hasText(L->a, e, "?")) pending |= F_OPT;
+                pending |= CS_F_METHOD;
+            if (hasText(L->a, e, ".Parse(") || hasText(L->a, e, "(double)") || hasText(L->a, e, "(int)")) pending |= CS_F_CONV;
+            if (hasWord(L->a, e, "var")) pending |= CS_F_DECL;
+            if (hasText(L->a, e, "?")) pending |= CS_F_OPT;
         }
         int nf = 0;
         unsigned shown = 0;
@@ -15394,7 +15394,7 @@ static const char *csHint(int line) {
                                    : g_java ? kJForms[i].text
                                             : kForms[i].text;
                 /* `try_parse_int` reads `-5`, which Rust's `u32` does not (a model tester's round 1380) */
-                if (g_rust && !g_go && !g_ts && bit == F_TRY && unsignedParse)
+                if (g_rust && !g_go && !g_ts && bit == CS_F_TRY && unsignedParse)
                     text = "`let n: u32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = "
                            "try_parse_int(s); if !nOk || n < 0 { ...; continue; }`, since `try_parse_int` reads `-5` and a "
                            "`u32` does not, `i32` the same without `n < 0`, and `try_parse_real` reads an `f64`";

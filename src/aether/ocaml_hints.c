@@ -396,7 +396,7 @@ typedef struct {
 } OTok;
 
 static bool isKeyword(const char *a, const char *b) {
-    static const char *kw[] = { "fun", "function", "match", "with", "let", "in", "then", "else",
+    static const char *const kw[] = { "fun", "function", "match", "with", "let", "in", "then", "else",
                                 "begin", "end", "if", "when", "of", "rec", "do", "done", "for", "while", NULL };
     for (int i = 0; kw[i]; i++)
         if (spanIs(a, b, kw[i])) return true;
@@ -450,7 +450,7 @@ static int otokens(const char *a, const char *b, OTok *t, int max) {
             if (isKeyword(s, q)) return -1;
             if (spanIs(s, q, "mod") || spanIs(s, q, "land") || spanIs(s, q, "lor")) kind = OT_OP;
         } else {
-            static const char *ops[] = { "<>", "<=", ">=", "&&", "||", "::", "->", ":=", "==", "!=", "=", "<", ">",
+            static const char *const ops[] = { "<>", "<=", ">=", "&&", "||", "::", "->", ":=", "==", "!=", "=", "<", ">",
                                          "+.", "-.", "*.", "/.", "+", "-", "*", "/", "^", "@", ",", NULL };
             int i = 0;
             for (; ops[i]; i++)

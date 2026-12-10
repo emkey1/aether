@@ -237,7 +237,7 @@ static const char *wordEnd(const char *c, const char *b) {
 
 /* ---- tokens ---- */
 
-enum { T_WORD, T_SEMI, T_AND, T_OR, T_PIPE, T_HERE, T_REDIR, T_ARITH, T_DBRACK, T_DSEMI, T_AMP, T_LP, T_RP };
+enum { SH_T_WORD, SH_T_SEMI, SH_T_AND, SH_T_OR, SH_T_PIPE, SH_T_HERE, SH_T_REDIR, SH_T_ARITH, SH_T_DBRACK, SH_T_DSEMI, SH_T_AMP, SH_T_LP, SH_T_RP };
 
 typedef struct {
     int k;
@@ -246,7 +246,7 @@ typedef struct {
 
 #define MAXTOK 200
 
-static bool tokIs(const Tok *t, const char *w) { return t->k == T_WORD && spanIs(t->a, t->b, w); }
+static bool tokIs(const Tok *t, const char *w) { return t->k == SH_T_WORD && spanIs(t->a, t->b, w); }
 
 static int tokenize(const char *a, const char *b, Tok *t, int max) {
     int n = 0;
@@ -259,29 +259,29 @@ static int tokenize(const char *a, const char *b, Tok *t, int max) {
         Tok *k = &t[n];
         k->a = c;
         if (*c == ';') {
-            k->k = c + 1 < b && c[1] == ';' ? T_DSEMI : T_SEMI;
-            c += k->k == T_DSEMI ? 2 : 1;
+            k->k = c + 1 < b && c[1] == ';' ? SH_T_DSEMI : SH_T_SEMI;
+            c += k->k == SH_T_DSEMI ? 2 : 1;
             cmd = true;
         } else if (*c == '&' && c + 1 < b && c[1] == '&') {
-            k->k = T_AND;
+            k->k = SH_T_AND;
             c += 2;
             cmd = true;
         } else if (*c == '|' && c + 1 < b && c[1] == '|') {
-            k->k = T_OR;
+            k->k = SH_T_OR;
             c += 2;
             cmd = true;
         } else if (*c == '|') {
-            k->k = T_PIPE;
+            k->k = SH_T_PIPE;
             c++;
             cmd = true;
         } else if (*c == '&') {
-            k->k = T_AMP;
+            k->k = SH_T_AMP;
             c++;
         } else if (*c == '<' && c + 2 < b && c[1] == '<' && c[2] == '<') {
-            k->k = T_HERE;
+            k->k = SH_T_HERE;
             c += 3;
         } else if (*c == '<' || *c == '>' || (isdigit((unsigned char)*c) && c + 1 < b && c[1] == '>')) {
-            k->k = T_REDIR;
+            k->k = SH_T_REDIR;
             while (c < b && (isdigit((unsigned char)*c) || *c == '<' || *c == '>' || *c == '&')) c++;
         } else if (cmd && *c == '(' && c + 1 < b && c[1] == '(') {
             int d = 0;
@@ -294,7 +294,7 @@ static int tokenize(const char *a, const char *b, Tok *t, int max) {
                 }
             }
             if (!e) return -1;
-            k->k = T_ARITH;
+            k->k = SH_T_ARITH;
             k->a = c + 2;
             k->b = e;
             c = e + 2;
@@ -317,7 +317,7 @@ static int tokenize(const char *a, const char *b, Tok *t, int max) {
                 if (*z == ']' && z[1] == ']' && (z[-1] == ' ' || z[-1] == '\t')) e = z;
             }
             if (!e) return -1;
-            k->k = T_DBRACK;
+            k->k = SH_T_DBRACK;
             k->a = c + 2;
             k->b = e;
             c = e + 2;
@@ -325,15 +325,15 @@ static int tokenize(const char *a, const char *b, Tok *t, int max) {
             cmd = false;
             continue;
         } else if (*c == '(') {
-            k->k = T_LP;
+            k->k = SH_T_LP;
             c++;
         } else if (*c == ')') {
-            k->k = T_RP;
+            k->k = SH_T_RP;
             c++;
         } else {
             const char *e = wordEnd(c, b);
             if (!e || e == c) return -1;
-            k->k = T_WORD;
+            k->k = SH_T_WORD;
             c = e;
             k->b = c;
             n++;
@@ -352,9 +352,9 @@ static int tokenize(const char *a, const char *b, Tok *t, int max) {
 
 /* ---- types ---- */
 
-enum { K_NONE, K_INT, K_REAL, K_TEXT, K_BOOL };
-enum { S_SCALAR, S_LIST, S_MAP };
-enum { A_INT = 1, A_REAL = 2, A_TEXT = 4, A_BOOL = 8 };
+enum { SH_K_NONE, SH_K_INT, SH_K_REAL, SH_K_TEXT, SH_K_BOOL };
+enum { SH_S_SCALAR, SH_S_LIST, SH_S_MAP };
+enum { SH_A_INT = 1, SH_A_REAL = 2, SH_A_TEXT = 4, SH_A_BOOL = 8 };
 
 typedef struct {
     int k, shape;
@@ -362,10 +362,10 @@ typedef struct {
 
 static const char *kName(int k) {
     switch (k) {
-    case K_INT: return "Int";
-    case K_REAL: return "Real";
-    case K_TEXT: return "Text";
-    case K_BOOL: return "Bool";
+    case SH_K_INT: return "Int";
+    case SH_K_REAL: return "Real";
+    case SH_K_TEXT: return "Text";
+    case SH_K_BOOL: return "Bool";
     }
     return NULL;
 }
@@ -373,26 +373,26 @@ static const char *kName(int k) {
 static bool typeText(ST t, char *out, size_t n) {
     const char *k = kName(t.k);
     if (!k) return false;
-    if (t.shape == S_LIST) snprintf(out, n, "%s[]", k);
-    else if (t.shape == S_MAP) snprintf(out, n, "Map[Text, %s]", k);
+    if (t.shape == SH_S_LIST) snprintf(out, n, "%s[]", k);
+    else if (t.shape == SH_S_MAP) snprintf(out, n, "Map[Text, %s]", k);
     else snprintf(out, n, "%s", k);
     return true;
 }
 
 static const char *defaultOf(ST t) {
-    if (t.shape == S_LIST) return "[]";
-    if (t.shape == S_MAP) return "{}";
+    if (t.shape == SH_S_LIST) return "[]";
+    if (t.shape == SH_S_MAP) return "{}";
     switch (t.k) {
-    case K_INT: return "0";
-    case K_REAL: return "0.0";
-    case K_TEXT: return "\"\"";
-    case K_BOOL: return "false";
+    case SH_K_INT: return "0";
+    case SH_K_REAL: return "0.0";
+    case SH_K_TEXT: return "\"\"";
+    case SH_K_BOOL: return "false";
     }
     return NULL;
 }
 
 static unsigned kBit(int k) {
-    return k == K_INT ? A_INT : k == K_REAL ? A_REAL : k == K_TEXT ? A_TEXT : k == K_BOOL ? A_BOOL : 0;
+    return k == SH_K_INT ? SH_A_INT : k == SH_K_REAL ? SH_A_REAL : k == SH_K_TEXT ? SH_A_TEXT : k == SH_K_BOOL ? SH_A_BOOL : 0;
 }
 
 /* a value's text: its type, the places a `Real` is shown with (-1: none),
@@ -402,7 +402,7 @@ typedef struct {
     int places, pr;
 } EV;
 
-enum { P_OR = 1, P_AND, P_CMP, P_ADD, P_MUL, P_UN, P_PRIM };
+enum { SH_P_OR = 1, SH_P_AND, SH_P_CMP, SH_P_ADD, SH_P_MUL, SH_P_UN, SH_P_PRIM };
 
 /* ---- the program's names, functions and lines ---- */
 
@@ -430,15 +430,15 @@ typedef struct {
     int retPlaces;
 } SFn;
 
-enum { L_BLANK, L_COMMENT, L_CODE };
-enum { X_SAME, X_OK, X_DEL, X_FAIL };
+enum { SH_L_BLANK, SH_L_COMMENT, SH_L_CODE };
+enum { SH_X_SAME, SH_X_OK, SH_X_DEL, SH_X_FAIL };
 
 enum {
-    F_ASSIGN = 1u << 0, F_DECL = 1u << 1, F_FOR = 1u << 2, F_IF = 1u << 3, F_CLOSE = 1u << 4, F_ARITH = 1u << 5,
-    F_TEST = 1u << 6, F_ECHO = 1u << 7, F_PRINTF = 1u << 8, F_READ = 1u << 9, F_LEN = 1u << 10, F_DEFAULT = 1u << 11,
-    F_CASE = 1u << 12, F_FN = 1u << 13, F_AWK = 1u << 14, F_SORT = 1u << 15, F_REGEX = 1u << 16, F_COND = 1u << 17,
-    F_CMT = 1u << 18, F_HERE = 1u << 19, F_BC = 1u << 20, F_PAIRS = 1u << 21, F_PATTERN = 1u << 22,
-    F_PRED = 1u << 23, F_DECIMAL = 1u << 24
+    SH_F_ASSIGN = 1u << 0, SH_F_DECL = 1u << 1, SH_F_FOR = 1u << 2, SH_F_IF = 1u << 3, SH_F_CLOSE = 1u << 4, SH_F_ARITH = 1u << 5,
+    SH_F_TEST = 1u << 6, SH_F_ECHO = 1u << 7, SH_F_PRINTF = 1u << 8, SH_F_READ = 1u << 9, SH_F_LEN = 1u << 10, SH_F_DEFAULT = 1u << 11,
+    SH_F_CASE = 1u << 12, SH_F_FN = 1u << 13, SH_F_AWK = 1u << 14, SH_F_SORT = 1u << 15, SH_F_REGEX = 1u << 16, SH_F_COND = 1u << 17,
+    SH_F_CMT = 1u << 18, SH_F_HERE = 1u << 19, SH_F_BC = 1u << 20, SH_F_PAIRS = 1u << 21, SH_F_PATTERN = 1u << 22,
+    SH_F_PRED = 1u << 23, SH_F_DECIMAL = 1u << 24
 };
 
 typedef struct {
@@ -531,31 +531,31 @@ static SFn *findF(SCx *cx, const char *a, const char *b) {
 
 /* a value as text, `Int` or a number for a `Real` */
 static bool asType(SBuf *o, const char *s, EV ev, int k, int places) {
-    if (ev.t.shape != S_SCALAR) return false;
-    if (ev.t.k == k || (k == K_REAL && ev.t.k == K_INT && strchr(s, '.') == NULL && s[0] != '\0' &&
+    if (ev.t.shape != SH_S_SCALAR) return false;
+    if (ev.t.k == k || (k == SH_K_REAL && ev.t.k == SH_K_INT && strchr(s, '.') == NULL && s[0] != '\0' &&
                         strspn(s + (s[0] == '-'), "0123456789") == strlen(s + (s[0] == '-')))) {
         bput(o, s);
         if (ev.t.k != k) bput(o, ".0");
         return o->ok;
     }
-    if (ev.t.k == K_NONE) {
+    if (ev.t.k == SH_K_NONE) {
         bput(o, s);
         return o->ok;
     }
-    if (k == K_TEXT) {
-        if (ev.t.k == K_INT) bputf(o, "int_to_text(%s)", s);
-        else if (ev.t.k == K_REAL) {
+    if (k == SH_K_TEXT) {
+        if (ev.t.k == SH_K_INT) bputf(o, "int_to_text(%s)", s);
+        else if (ev.t.k == SH_K_REAL) {
             int p = places >= 0 ? places : ev.places;
             if (p >= 0) bputf(o, "format_float(%s, %d)", s, p);
             else bputf(o, "real_to_text(%s)", s);
         } else return false;
-    } else if (k == K_INT) {
-        if (ev.t.k == K_TEXT) bputf(o, "parse_int(%s)", s);
-        else if (ev.t.k == K_REAL) bputf(o, "int(%s)", s);
+    } else if (k == SH_K_INT) {
+        if (ev.t.k == SH_K_TEXT) bputf(o, "parse_int(%s)", s);
+        else if (ev.t.k == SH_K_REAL) bputf(o, "int(%s)", s);
         else return false;
-    } else if (k == K_REAL) {
-        if (ev.t.k == K_TEXT) bputf(o, "parse_float(%s)", s);
-        else if (ev.t.k == K_INT) bputf(o, "real(%s)", s);
+    } else if (k == SH_K_REAL) {
+        if (ev.t.k == SH_K_TEXT) bputf(o, "parse_float(%s)", s);
+        else if (ev.t.k == SH_K_INT) bputf(o, "real(%s)", s);
         else return false;
     } else return false;
     return o->ok;
@@ -609,15 +609,15 @@ static bool varRef(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
     if (!v) {
         if (!cx->typesOnly) return false;
         bputn(o, a, (size_t)(b - a));
-        *ev = (EV){ { K_NONE, S_SCALAR }, -1, P_PRIM };
+        *ev = (EV){ { SH_K_NONE, SH_S_SCALAR }, -1, SH_P_PRIM };
         return o->ok;
     }
     noteUse(cx, v);
     if (cx->typesOnly && cx->num) v->arith = true;
     bput(o, v->name);
-    *ev = (EV){ v->t, v->t.k == K_REAL ? v->places : -1, P_PRIM };
+    *ev = (EV){ v->t, v->t.k == SH_K_REAL ? v->places : -1, SH_P_PRIM };
     if (v->shape >= 0) ev->t.shape = v->shape;
-    if (!cx->typesOnly && v->t.k == K_NONE) return false;
+    if (!cx->typesOnly && v->t.k == SH_K_NONE) return false;
     return o->ok;
 }
 
@@ -628,8 +628,8 @@ static bool paramRef(SCx *cx, int n, SBuf *o, EV *ev) {
     if (f->pvar[n - 1] >= 0) {
         SVar *v = &cx->v[f->pvar[n - 1]];
         bput(o, v->name);
-        *ev = (EV){ v->t, v->places, P_PRIM };
-        return o->ok && (cx->typesOnly || v->t.k != K_NONE);
+        *ev = (EV){ v->t, v->places, SH_P_PRIM };
+        return o->ok && (cx->typesOnly || v->t.k != SH_K_NONE);
     }
     return false;
 }
@@ -641,20 +641,20 @@ static bool patternExp(SCx *cx, const char *na, const char *ne, bool indexed, co
     SVar *v = indexed ? NULL : findV(cx, na, ne);
     if (v && v->pairMap[0] && (spanIs(r, b, "% *") || spanIs(r, b, "%% *"))) {
         bput(o, base);
-        *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
-        cx->forms |= F_PAIRS;
+        *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM };
+        cx->forms |= SH_F_PAIRS;
         return o->ok;
     }
     if (v && v->pairMap[0] && (spanIs(r, b, "#* ") || spanIs(r, b, "##* "))) {
         SVar *m = findV(cx, v->pairMap, v->pairMap + strlen(v->pairMap));
-        if (!m || (!cx->typesOnly && m->t.k == K_NONE)) return false;
+        if (!m || (!cx->typesOnly && m->t.k == SH_K_NONE)) return false;
         noteUse(cx, m);
         bputf(o, "%s[%s]", m->name, base);
-        *ev = (EV){ { m->t.k, S_SCALAR }, -1, P_PRIM };
-        cx->forms |= F_PAIRS;
+        *ev = (EV){ { m->t.k, SH_S_SCALAR }, -1, SH_P_PRIM };
+        cx->forms |= SH_F_PAIRS;
         return o->ok;
     }
-    if (ev->t.k != K_TEXT && !(cx->typesOnly && ev->t.k == K_NONE)) return false;
+    if (ev->t.k != SH_K_TEXT && !(cx->typesOnly && ev->t.k == SH_K_NONE)) return false;
     if (spanIs(r, b, ",,") || spanIs(r, b, "^^")) bputf(o, "%s(%s)", r[0] == ',' ? "lower" : "upper", base);
     else {
         int kind = 0;
@@ -684,8 +684,8 @@ static bool patternExp(SCx *cx, const char *na, const char *ne, bool indexed, co
         else if (kind == 2) bputf(o, "%s[index_of(%s, %s) + 1..]", base, base, pat);
         else bputf(o, "split(%s, %s)[length(split(%s, %s)) - 1]", base, pat, base, pat);
     }
-    *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
-    cx->forms |= F_PATTERN;
+    *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM };
+    cx->forms |= SH_F_PATTERN;
     return o->ok;
 }
 
@@ -694,7 +694,7 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
     char ob[EB];
     SBuf o;
     binit(&o, ob, sizeof(ob));
-    EV ev = { { K_NONE, S_SCALAR }, -1, P_PRIM };
+    EV ev = { { SH_K_NONE, SH_S_SCALAR }, -1, SH_P_PRIM };
     bool spread = false;
     if (*a == '#' || *a == '!') {
         bool len = *a == '#';
@@ -705,17 +705,17 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
         SVar *v = findV(cx, na, ne);
         if (!v && !cx->typesOnly) return false;
         if (v) noteUse(cx, v);
-        if (v && len && all && cx->typesOnly && v->shape < 0) v->shape = S_LIST;
+        if (v && len && all && cx->typesOnly && v->shape < 0) v->shape = SH_S_LIST;
         if (len) {
             bputf(&o, "length(%.*s)", (int)(ne - na), na);
-            ev.t = (ST){ K_INT, S_SCALAR };
-            cx->forms |= F_LEN;
+            ev.t = (ST){ SH_K_INT, SH_S_SCALAR };
+            cx->forms |= SH_F_LEN;
         } else {
-            if (v && v->shape != S_MAP && !cx->typesOnly) return false;
-            if (v && cx->typesOnly && v->shape < 0) v->shape = S_MAP;
+            if (v && v->shape != SH_S_MAP && !cx->typesOnly) return false;
+            if (v && cx->typesOnly && v->shape < 0) v->shape = SH_S_MAP;
             bputf(&o, "keys(%.*s)", (int)(ne - na), na);
-            ev.t = (ST){ K_TEXT, S_LIST };
-            cx->forms |= F_LEN;
+            ev.t = (ST){ SH_K_TEXT, SH_S_LIST };
+            cx->forms |= SH_F_LEN;
         }
         return addExpr(P, ob, ev, false) && o.ok;
     }
@@ -738,20 +738,20 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
         SVar *v = findV(cx, na, ne);
         if (!v && !cx->typesOnly) return false;
         if (cl == r + 2 && (r[1] == '@' || r[1] == '*')) {
-            if (v && cx->typesOnly && v->shape < 0) v->shape = S_LIST;
+            if (v && cx->typesOnly && v->shape < 0) v->shape = SH_S_LIST;
             if (!varRef(cx, na, ne, &o, &ev)) return false;
             spread = true;
         } else {
             EV kv;
-            bool map = v && (v->shape == S_MAP || (v->shape < 0 && cx->typesOnly));
+            bool map = v && (v->shape == SH_S_MAP || (v->shape < 0 && cx->typesOnly));
             if (map) {
                 if (!wordVal(cx, r + 1, cl, &io, &kv)) return false;
-                if (cx->typesOnly && v && v->shape < 0 && kv.t.k == K_TEXT) v->shape = S_MAP;
-                if (kv.t.k == K_INT && !cx->typesOnly) {
+                if (cx->typesOnly && v && v->shape < 0 && kv.t.k == SH_K_TEXT) v->shape = SH_S_MAP;
+                if (kv.t.k == SH_K_INT && !cx->typesOnly) {
                     char kb[EB];
                     SBuf ko;
                     binit(&ko, kb, sizeof(kb));
-                    if (!asType(&ko, ib, kv, K_TEXT, -1)) return false;
+                    if (!asType(&ko, ib, kv, SH_K_TEXT, -1)) return false;
                     binit(&io, ib, sizeof(ib));
                     bput(&io, kb);
                 }
@@ -759,13 +759,13 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
             if (v) noteUse(cx, v);
             if (v && cx->typesOnly && cx->num) v->arith = true;
             /* `${parts[0]}`: a number for its index, a list */
-            if (v && cx->typesOnly && v->shape < 0 && kv.t.k == K_INT && io.u && isdigit((unsigned char)ib[0]))
-                v->shape = S_LIST;
+            if (v && cx->typesOnly && v->shape < 0 && kv.t.k == SH_K_INT && io.u && isdigit((unsigned char)ib[0]))
+                v->shape = SH_S_LIST;
             indexed = true;
-            ev.t = v ? v->t : (ST){ K_NONE, S_SCALAR };
-            ev.t.shape = S_SCALAR;
-            ev.places = v && v->t.k == K_REAL ? v->places : -1;
-            if (!cx->typesOnly && ev.t.k == K_NONE) return false;
+            ev.t = v ? v->t : (ST){ SH_K_NONE, SH_S_SCALAR };
+            ev.t.shape = SH_S_SCALAR;
+            ev.places = v && v->t.k == SH_K_REAL ? v->places : -1;
+            if (!cx->typesOnly && ev.t.k == SH_K_NONE) return false;
         }
         r = cl + 1;
     } else if (!varRef(cx, na, ne, &o, &ev)) return false;
@@ -780,9 +780,9 @@ static bool braceExp(SCx *cx, const char *a, const char *b, Parts *P) {
                 char cb[EB];
                 SBuf co;
                 binit(&co, cb, sizeof(cb));
-                if (!asType(&co, db, dv, ev.t.k == K_NONE ? dv.t.k : ev.t.k, -1)) return false;
+                if (!asType(&co, db, dv, ev.t.k == SH_K_NONE ? dv.t.k : ev.t.k, -1)) return false;
                 bputf(&o, "get(%.*s, %s, %s)", (int)(ne - na), na, ib, cb);
-                cx->forms |= F_DEFAULT;
+                cx->forms |= SH_F_DEFAULT;
             }
             /* a plain name with a default: Aether's names always have a value */
         } else {
@@ -818,7 +818,7 @@ static bool expandIn(SCx *cx, const char *c, const char *b, Parts *P, const char
         const char *e = dollarEnd(c, b);
         if (!e || e - c < 5 || e[-2] != ')') return false;
         if (!arith(cx, c + 3, e - 2, &o, &ev, false)) return false;
-        cx->forms |= F_ARITH;
+        cx->forms |= SH_F_ARITH;
         *end = e;
         return addExpr(P, ob, ev, false);
     }
@@ -826,7 +826,7 @@ static bool expandIn(SCx *cx, const char *c, const char *b, Parts *P, const char
         const char *e = dollarEnd(c, b);
         if (!e || !cmdSub(cx, c + 2, e - 1, &o, &ev)) return false;
         *end = e;
-        return addExpr(P, ob, ev, ev.t.shape == S_LIST);
+        return addExpr(P, ob, ev, ev.t.shape == SH_S_LIST);
     }
     if (c + 1 < b && c[1] == '{') {
         const char *e = dollarEnd(c, b);
@@ -921,14 +921,14 @@ static bool wordVal(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
         bool real;
         if (P->n == 0) {
             bput(o, "\"\"");
-            *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
+            *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM };
         } else if (P->n == 1 && P->lit[0]) {
             if (!P->quoted && numLit(P->s[0], &real)) {
                 bput(o, P->s[0]);
-                *ev = (EV){ { real ? K_REAL : K_INT, S_SCALAR }, -1, P->s[0][0] == '-' ? P_UN : P_PRIM };
+                *ev = (EV){ { real ? SH_K_REAL : SH_K_INT, SH_S_SCALAR }, -1, P->s[0][0] == '-' ? SH_P_UN : SH_P_PRIM };
             } else {
                 putStr(o, P->s[0], P->s[0] + strlen(P->s[0]));
-                *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
+                *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM };
             }
         } else if (P->n == 1) {
             bput(o, P->s[0]);
@@ -937,13 +937,13 @@ static bool wordVal(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
             for (int i = 0; i < P->n && ok; i++) {
                 if (i) bput(o, " + ");
                 if (P->lit[i]) putStr(o, P->s[i], P->s[i] + strlen(P->s[i]));
-                else if (P->spread[i] || P->ev[i].t.shape == S_LIST) bputf(o, "join(%s, \" \")", P->s[i]);
-                else if (P->ev[i].t.k == K_TEXT || P->ev[i].t.k == K_NONE) {
-                    if (P->ev[i].pr < P_ADD) bputf(o, "(%s)", P->s[i]);
+                else if (P->spread[i] || P->ev[i].t.shape == SH_S_LIST) bputf(o, "join(%s, \" \")", P->s[i]);
+                else if (P->ev[i].t.k == SH_K_TEXT || P->ev[i].t.k == SH_K_NONE) {
+                    if (P->ev[i].pr < SH_P_ADD) bputf(o, "(%s)", P->s[i]);
                     else bput(o, P->s[i]);
-                } else ok = asType(o, P->s[i], P->ev[i], K_TEXT, -1);
+                } else ok = asType(o, P->s[i], P->ev[i], SH_K_TEXT, -1);
             }
-            *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_ADD };
+            *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_ADD };
         }
     }
     free(P);
@@ -980,9 +980,9 @@ static bool wordPrint(SCx *cx, const char *a, const char *b, SBuf *o, int *na, b
         if (*na) bput(o, ", ");
         (*na)++;
         if (P->lit[i]) putStr(o, P->s[i], P->s[i] + strlen(P->s[i]));
-        else if (P->spread[i] || P->ev[i].t.shape == S_LIST) bputf(o, "join(%s, \" \")", P->s[i]);
-        else if (P->ev[i].t.k == K_REAL && P->ev[i].places >= 0) bputf(o, "format_float(%s, %d)", P->s[i], P->ev[i].places);
-        else if (P->ev[i].t.k == K_BOOL) ok = false;
+        else if (P->spread[i] || P->ev[i].t.shape == SH_S_LIST) bputf(o, "join(%s, \" \")", P->s[i]);
+        else if (P->ev[i].t.k == SH_K_REAL && P->ev[i].places >= 0) bputf(o, "format_float(%s, %d)", P->s[i], P->ev[i].places);
+        else if (P->ev[i].t.k == SH_K_BOOL) ok = false;
         else bput(o, P->s[i]);
     }
     free(P);
@@ -1006,8 +1006,8 @@ static void wrap(SBuf *o, const char *s, int pr, int need) {
 
 /* a value in arithmetic: a number, so a text is read as one */
 static bool numOf(SBuf *o, const char *s, EV ev, bool awk) {
-    if (ev.t.shape != S_SCALAR) return false;
-    if (ev.t.k == K_TEXT) {
+    if (ev.t.shape != SH_S_SCALAR) return false;
+    if (ev.t.k == SH_K_TEXT) {
         bputf(o, awk ? "parse_float(%s)" : "parse_int(%s)", s);
         return o->ok;
     }
@@ -1033,7 +1033,7 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
         if (s->c >= s->b || *s->c != ')') return false;
         s->c++;
         bputf(o, "(%s)", ib);
-        ev->pr = P_PRIM;
+        ev->pr = SH_P_PRIM;
         return o->ok;
     }
     if (isdigit((unsigned char)c) || (c == '.' && s->c + 1 < s->b && isdigit((unsigned char)s->c[1]))) {
@@ -1044,7 +1044,7 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
             e++;
         }
         bputn(o, s->c, (size_t)(e - s->c));
-        *ev = (EV){ { real ? K_REAL : K_INT, S_SCALAR }, -1, P_PRIM };
+        *ev = (EV){ { real ? SH_K_REAL : SH_K_INT, SH_S_SCALAR }, -1, SH_P_PRIM };
         s->c = e;
         return o->ok;
     }
@@ -1065,16 +1065,16 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
         bool ok = expand(cx, s->c, e, P, &ee) && P->n == 1 && !P->lit[0];
         if (ok) {
             EV pv = P->ev[0];
-            if (pv.t.k == K_BOOL) {
+            if (pv.t.k == SH_K_BOOL) {
                 bput(o, P->s[0]);
                 *ev = pv;
             } else {
                 ok = numOf(o, P->s[0], pv, awk);
                 *ev = pv;
-                if (pv.t.k == K_TEXT) ev->t.k = awk ? K_REAL : K_INT;
-                ev->pr = pv.t.k == K_TEXT ? P_PRIM : pv.pr;
+                if (pv.t.k == SH_K_TEXT) ev->t.k = awk ? SH_K_REAL : SH_K_INT;
+                ev->pr = pv.t.k == SH_K_TEXT ? SH_P_PRIM : pv.pr;
             }
-            if (pv.t.k == K_NONE && cx->typesOnly) ev->t.k = K_INT;
+            if (pv.t.k == SH_K_NONE && cx->typesOnly) ev->t.k = SH_K_INT;
         }
         free(P);
         s->c = e;
@@ -1102,29 +1102,29 @@ static bool aPrim(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
             SBuf io;
             binit(&io, ib, sizeof(ib));
             EV kv;
-            bool map = v && (v->shape == S_MAP || (v->shape < 0 && cx->typesOnly));
+            bool map = v && (v->shape == SH_S_MAP || (v->shape < 0 && cx->typesOnly));
             if (map) {
                 if (!wordVal(cx, s->c + 1, cl, &io, &kv)) return false;
-                if (cx->typesOnly && v->shape < 0 && kv.t.k == K_TEXT) v->shape = S_MAP;
+                if (cx->typesOnly && v->shape < 0 && kv.t.k == SH_K_TEXT) v->shape = SH_S_MAP;
                 bputf(o, "get(%.*s, %s, 0)", (int)(ne - na), na, ib);
-                cx->forms |= F_DEFAULT;
+                cx->forms |= SH_F_DEFAULT;
             } else {
                 if (!arith(cx, s->c + 1, cl, &io, &kv, false)) return false;
                 bputf(o, "%.*s[%s]", (int)(ne - na), na, ib);
             }
             s->c = cl + 1;
-            ST et = v ? v->t : (ST){ K_INT, S_SCALAR };
-            *ev = (EV){ { et.k == K_NONE ? K_INT : et.k, S_SCALAR }, -1, P_PRIM };
-            if (!cx->typesOnly && et.k != K_INT && et.k != K_REAL) return false;
+            ST et = v ? v->t : (ST){ SH_K_INT, SH_S_SCALAR };
+            *ev = (EV){ { et.k == SH_K_NONE ? SH_K_INT : et.k, SH_S_SCALAR }, -1, SH_P_PRIM };
+            if (!cx->typesOnly && et.k != SH_K_INT && et.k != SH_K_REAL) return false;
             return o->ok;
         }
-        EV vv = { v ? v->t : (ST){ K_NONE, S_SCALAR }, v ? v->places : -1, P_PRIM };
+        EV vv = { v ? v->t : (ST){ SH_K_NONE, SH_S_SCALAR }, v ? v->places : -1, SH_P_PRIM };
         char nb[64];
         snprintf(nb, sizeof(nb), "%.*s", (int)(ne - na), na);
-        if (vv.t.k == K_BOOL) return false;
+        if (vv.t.k == SH_K_BOOL) return false;
         if (!numOf(o, nb, vv, false)) return false;
         *ev = vv;
-        if (vv.t.k == K_TEXT || vv.t.k == K_NONE) ev->t.k = K_INT;
+        if (vv.t.k == SH_K_TEXT || vv.t.k == SH_K_NONE) ev->t.k = SH_K_INT;
         return o->ok;
     }
     return false;
@@ -1143,9 +1143,9 @@ static bool aUn(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk) {
         cx->deep--;
         if (!ok) return false;
         bputn(o, &op, 1);
-        wrap(o, ib, ev->pr, P_UN);
-        if (op == '!') ev->t = (ST){ K_BOOL, S_SCALAR };
-        ev->pr = P_UN;
+        wrap(o, ib, ev->pr, SH_P_UN);
+        if (op == '!') ev->t = (ST){ SH_K_BOOL, SH_S_SCALAR };
+        ev->pr = SH_P_UN;
         return o->ok;
     }
     return aPrim(cx, s, o, ev, awk);
@@ -1194,12 +1194,12 @@ static bool aBin(SCx *cx, Sc *s, SBuf *o, EV *ev, bool awk, int level) {
         binit(&nx, nb, sizeof(nb));
         wrap(&nx, lb, ev->pr, pr);
         const char *aop = op;
-        if (!awk && op[0] == '/' && ev->t.k == K_INT && rv.t.k == K_INT) aop = "div";
+        if (!awk && op[0] == '/' && ev->t.k == SH_K_INT && rv.t.k == SH_K_INT) aop = "div";
         bputf(&nx, " %s ", aop);
         wrap(&nx, rb, rv.pr, pr + 1);
-        if (level <= 2) ev->t = (ST){ K_BOOL, S_SCALAR };
-        else if (ev->t.k == K_REAL || rv.t.k == K_REAL || (awk && op[0] == '/')) ev->t = (ST){ K_REAL, S_SCALAR };
-        else ev->t = (ST){ K_INT, S_SCALAR };
+        if (level <= 2) ev->t = (ST){ SH_K_BOOL, SH_S_SCALAR };
+        else if (ev->t.k == SH_K_REAL || rv.t.k == SH_K_REAL || (awk && op[0] == '/')) ev->t = (ST){ SH_K_REAL, SH_S_SCALAR };
+        else ev->t = (ST){ SH_K_INT, SH_S_SCALAR };
         ev->pr = pr;
         ev->places = -1;
         binit(&l, lb, sizeof(lb));
@@ -1286,14 +1286,14 @@ static bool awkSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
             memmove(eb, eb + 1, eo.u - 2);
             eb[eo.u - 2] = '\0';
             eo.u -= 2;
-            ev->pr = ev->t.k == K_BOOL ? P_CMP : P_ADD;
+            ev->pr = ev->t.k == SH_K_BOOL ? SH_P_CMP : SH_P_ADD;
         }
     }
-    if (ev->t.k == K_INT) ev->t.k = K_REAL;
-    if (places >= 0 && ev->t.k != K_REAL) return false;
+    if (ev->t.k == SH_K_INT) ev->t.k = SH_K_REAL;
+    if (places >= 0 && ev->t.k != SH_K_REAL) return false;
     ev->places = places;
     bput(o, eb);
-    cx->forms |= F_AWK;
+    cx->forms |= SH_F_AWK;
     return o->ok;
 }
 
@@ -1309,13 +1309,13 @@ static bool bcSub(SCx *cx, const Tok *w, bool lib, SBuf *o, EV *ev) {
             (!lib && (*z == '/' || *z == '%')))
             return false;
     if (!arith(cx, a, b, o, ev, true)) return false;
-    cx->forms |= F_BC;
+    cx->forms |= SH_F_BC;
     return o->ok;
 }
 
 /* `$(printf '%.2f' "$x")`: the text it prints */
 static bool printfSub(SCx *cx, Tok *t, int n, SBuf *o, EV *ev) {
-    if (n != 3 || t[1].k != T_WORD || t[2].k != T_WORD) return false;
+    if (n != 3 || t[1].k != SH_T_WORD || t[2].k != SH_T_WORD) return false;
     const char *fa = t[1].a, *fb = t[1].b;
     if (fb - fa < 4 || (*fa != '\'' && *fa != '"') || fb[-1] != *fa) return false;
     fa++;
@@ -1329,13 +1329,13 @@ static bool printfSub(SCx *cx, Tok *t, int n, SBuf *o, EV *ev) {
     if (fb - fa == 4 && fa[0] == '%' && fa[1] == '.' && isdigit((unsigned char)fa[2]) && fa[3] == 'f') places = fa[2] - '0';
     else if (!(fb - fa == 2 && fa[0] == '%' && (fa[1] == 'd' || fa[1] == 's'))) return false;
     if (places >= 0) {
-        if (v.t.k == K_TEXT) bputf(o, "format_float(parse_float(%s), %d)", vb, places);
-        else if (v.t.k == K_INT) bputf(o, "format_float(real(%s), %d)", vb, places);
-        else if (v.t.k == K_REAL || (cx->typesOnly && v.t.k == K_NONE)) bputf(o, "format_float(%s, %d)", vb, places);
+        if (v.t.k == SH_K_TEXT) bputf(o, "format_float(parse_float(%s), %d)", vb, places);
+        else if (v.t.k == SH_K_INT) bputf(o, "format_float(real(%s), %d)", vb, places);
+        else if (v.t.k == SH_K_REAL || (cx->typesOnly && v.t.k == SH_K_NONE)) bputf(o, "format_float(%s, %d)", vb, places);
         else return false;
-    } else if (!asType(o, vb, v, K_TEXT, -1)) return false;
-    *ev = (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM };
-    cx->forms |= F_PRINTF;
+    } else if (!asType(o, vb, v, SH_K_TEXT, -1)) return false;
+    *ev = (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM };
+    cx->forms |= SH_F_PRINTF;
     return o->ok;
 }
 
@@ -1349,7 +1349,7 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
     /* `printf '%s\n' "${!m[@]}" | sort`, `echo "${xs[@]}" | tr ' ' '\n' | sort` */
     int pipe = -1;
     for (int i = 0; i < n; i++)
-        if (t[i].k == T_PIPE) {
+        if (t[i].k == SH_T_PIPE) {
             pipe = i;
             break;
         }
@@ -1359,7 +1359,7 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
     if (pipe > 0) {
         int last = n;
         for (int i = n - 1; i > pipe; i--)
-            if (t[i].k == T_PIPE) {
+            if (t[i].k == SH_T_PIPE) {
                 last = i;
                 break;
             }
@@ -1377,14 +1377,14 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
         int w = -1;
         if (tokIs(&t[0], "printf") && pipe == 3) w = 2;
         else if (tokIs(&t[0], "echo") && pipe == 2) w = 1;
-        if (w < 0 || t[w].k != T_WORD) return false;
+        if (w < 0 || t[w].k != SH_T_WORD) return false;
         char lb[EB];
         SBuf lo;
         binit(&lo, lb, sizeof(lb));
         EV lv;
         Parts *P = (Parts *)malloc(sizeof(Parts));
         if (!P) return false;
-        bool ok = wordParts(cx, t[w].a, t[w].b, P) && P->n == 1 && !P->lit[0] && P->ev[0].t.shape == S_LIST;
+        bool ok = wordParts(cx, t[w].a, t[w].b, P) && P->n == 1 && !P->lit[0] && P->ev[0].t.shape == SH_S_LIST;
         if (ok) {
             bput(&lo, P->s[0]);
             lv = P->ev[0];
@@ -1393,16 +1393,16 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
         if (!ok) return false;
         bputf(o, "%s(%s)", desc ? "sorted_desc" : "sorted", lb);
         *ev = lv;
-        ev->pr = P_PRIM;
-        cx->forms |= F_SORT;
+        ev->pr = SH_P_PRIM;
+        cx->forms |= SH_F_SORT;
         return o->ok;
     }
-    if (t[0].k != T_WORD) return false;
+    if (t[0].k != SH_T_WORD) return false;
     SFn *f = findF(cx, t[0].a, t[0].b);
     if (f) {
         bputf(o, "%s(", f->name);
         for (int i = 1; i < n; i++) {
-            if (t[i].k != T_WORD) return false;
+            if (t[i].k != SH_T_WORD) return false;
             char ab[EB];
             SBuf ao;
             binit(&ao, ab, sizeof(ab));
@@ -1416,8 +1416,8 @@ static bool cmdSub(SCx *cx, const char *a, const char *b, SBuf *o, EV *ev) {
             } else bput(o, ab);
         }
         bput(o, ")");
-        *ev = (EV){ f->ret, f->retPlaces, P_PRIM };
-        if (!cx->typesOnly && f->ret.k == K_NONE) return false;
+        *ev = (EV){ f->ret, f->retPlaces, SH_P_PRIM };
+        if (!cx->typesOnly && f->ret.k == SH_K_NONE) return false;
         return o->ok;
     }
     return false;
@@ -1446,11 +1446,11 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
         int ip;
         if (!tPrim(cx, s, &io, &ip)) return false;
         bput(o, "!");
-        wrap(o, ib, ip, P_UN);
-        *pr = P_UN;
+        wrap(o, ib, ip, SH_P_UN);
+        *pr = SH_P_UN;
         return o->ok;
     }
-    if (t[s->i].k == T_LP || tokIs(&t[s->i], "(")) {
+    if (t[s->i].k == SH_T_LP || tokIs(&t[s->i], "(")) {
         s->i++;
         char ib[EB];
         SBuf io;
@@ -1461,13 +1461,13 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
         bool ok = tOr(cx, s, &io, &ip);
         cx->deep--;
         if (!ok) return false;
-        if (s->i >= s->n || t[s->i].k != T_RP) return false;
+        if (s->i >= s->n || t[s->i].k != SH_T_RP) return false;
         s->i++;
         bputf(o, "(%s)", ib);
-        *pr = P_PRIM;
+        *pr = SH_P_PRIM;
         return o->ok;
     }
-    if (t[s->i].k != T_WORD) return false;
+    if (t[s->i].k != SH_T_WORD) return false;
     char ab[EB], bb[EB];
     SBuf ao, bo;
     binit(&ao, ab, sizeof(ab));
@@ -1476,37 +1476,37 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
     const Tok *w = &t[s->i];
     if ((spanIs(w->a, w->b, "-z") || spanIs(w->a, w->b, "-n") || spanIs(w->a, w->b, "-f") ||
          spanIs(w->a, w->b, "-e")) &&
-        s->i + 1 < s->n && t[s->i + 1].k == T_WORD) {
+        s->i + 1 < s->n && t[s->i + 1].k == SH_T_WORD) {
         char op = w->a[1];
         s->i++;
         if (!isNumWord(cx, &t[s->i++], &ao, &av)) return false;
-        cx->forms |= F_TEST;
+        cx->forms |= SH_F_TEST;
         if (op == 'z' || op == 'n') {
-            if (av.t.k != K_TEXT && !(cx->typesOnly && av.t.k == K_NONE)) return false;
-            wrap(o, ab, av.pr, P_CMP + 1);
+            if (av.t.k != SH_K_TEXT && !(cx->typesOnly && av.t.k == SH_K_NONE)) return false;
+            wrap(o, ab, av.pr, SH_P_CMP + 1);
             bput(o, op == 'z' ? " == \"\"" : " != \"\"");
-            *pr = P_CMP;
+            *pr = SH_P_CMP;
         } else {
             bputf(o, "file_exists(%s)", ab);
-            *pr = P_PRIM;
+            *pr = SH_P_PRIM;
         }
         return o->ok;
     }
     s->i++;
     bool numOp = false;
-    if (s->i < s->n && t[s->i].k == T_WORD)
+    if (s->i < s->n && t[s->i].k == SH_T_WORD)
         for (const char *const *q = (const char *const[]){ "-eq", "-ne", "-lt", "-le", "-gt", "-ge", NULL }; *q; q++)
             if (spanIs(t[s->i].a, t[s->i].b, *q)) numOp = true;
     cx->num += numOp;
     bool okw = isNumWord(cx, w, &ao, &av);
     cx->num -= numOp;
     if (!okw) return false;
-    if (s->i >= s->n || t[s->i].k != T_WORD) {
+    if (s->i >= s->n || t[s->i].k != SH_T_WORD) {
         /* `[ "$s" ]`: not empty */
-        if (av.t.k != K_TEXT) return false;
-        wrap(o, ab, av.pr, P_CMP + 1);
+        if (av.t.k != SH_K_TEXT) return false;
+        wrap(o, ab, av.pr, SH_P_CMP + 1);
         bput(o, " != \"\"");
-        *pr = P_CMP;
+        *pr = SH_P_CMP;
         return o->ok;
     }
     const Tok *op = &t[s->i];
@@ -1516,7 +1516,7 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
         if (spanIs(op->a, op->b, kNum[k][0])) {
             s->i++;
             cx->num++;
-            bool okb = s->i < s->n && t[s->i].k == T_WORD && isNumWord(cx, &t[s->i++], &bo, &bv);
+            bool okb = s->i < s->n && t[s->i].k == SH_T_WORD && isNumWord(cx, &t[s->i++], &bo, &bv);
             cx->num--;
             if (!okb) return false;
             char na[EB], nb2[EB];
@@ -1524,16 +1524,16 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
             binit(&nao, na, sizeof(na));
             binit(&nbo, nb2, sizeof(nb2));
             if (!numOf(&nao, ab, av, false) || !numOf(&nbo, bb, bv, false)) return false;
-            wrap(o, na, av.t.k == K_TEXT ? P_PRIM : av.pr, P_CMP + 1);
+            wrap(o, na, av.t.k == SH_K_TEXT ? SH_P_PRIM : av.pr, SH_P_CMP + 1);
             bputf(o, " %s ", kNum[k][1]);
-            wrap(o, nb2, bv.t.k == K_TEXT ? P_PRIM : bv.pr, P_CMP + 1);
-            *pr = P_CMP;
-            cx->forms |= F_TEST;
+            wrap(o, nb2, bv.t.k == SH_K_TEXT ? SH_P_PRIM : bv.pr, SH_P_CMP + 1);
+            *pr = SH_P_CMP;
+            cx->forms |= SH_F_TEST;
             return o->ok;
         }
     if (spanIs(op->a, op->b, "=~") && s->dbl) {
         s->i++;
-        if (s->i >= s->n || t[s->i].k != T_WORD) return false;
+        if (s->i >= s->n || t[s->i].k != SH_T_WORD) return false;
         const char *ra = t[s->i].a, *rb;
         if (*ra == '\'' || *ra == '"') {
             rb = t[s->i++].b;
@@ -1547,44 +1547,44 @@ static bool tPrim(SCx *cx, Ts *s, SBuf *o, int *pr) {
             while (rb < lim && *rb != ' ' && *rb != '\t') rb++;
             while (s->i < s->n && t[s->i].a < rb) s->i++;
         }
-        if (av.t.k != K_TEXT && !(cx->typesOnly && av.t.k == K_NONE)) return false;
+        if (av.t.k != SH_K_TEXT && !(cx->typesOnly && av.t.k == SH_K_NONE)) return false;
         if (spanIs(ra, rb, "^[0-9]+$") || spanIs(ra, rb, "^[[:digit:]]+$")) {
             bputf(o, "is_digit(%s)", ab);
-            *pr = P_PRIM;
+            *pr = SH_P_PRIM;
         } else if (spanIs(ra, rb, "^[0-9]+(\\.[0-9]+)?$") || spanIs(ra, rb, "^[0-9]+([.][0-9]+)?$")) {
             bputf(o, "is_digit(%s) || (length(split(%s, \".\")) == 2 && is_digit(split(%s, \".\")[0]) && "
                      "is_digit(split(%s, \".\")[1]))", ab, ab, ab, ab);
-            *pr = P_OR;
-            cx->forms |= F_DECIMAL;
+            *pr = SH_P_OR;
+            cx->forms |= SH_F_DECIMAL;
             return o->ok;
         } else if (spanIs(ra, rb, "^-?[0-9]+$")) {
             bputf(o, "is_digit(%s) || (starts_with(%s, \"-\") && is_digit(%s[1..]))", ab, ab, ab);
-            *pr = P_OR;
+            *pr = SH_P_OR;
         } else return false;
-        cx->forms |= F_REGEX;
+        cx->forms |= SH_F_REGEX;
         return o->ok;
     }
     bool eq = spanIs(op->a, op->b, "=") || spanIs(op->a, op->b, "=="), ne = spanIs(op->a, op->b, "!=");
     bool lt = s->dbl && (spanIs(op->a, op->b, "<") || spanIs(op->a, op->b, ">"));
     if (!(eq || ne || lt)) return false;
     s->i++;
-    if (s->i >= s->n || t[s->i].k != T_WORD || !isNumWord(cx, &t[s->i++], &bo, &bv)) return false;
+    if (s->i >= s->n || t[s->i].k != SH_T_WORD || !isNumWord(cx, &t[s->i++], &bo, &bv)) return false;
     /* a number against a number: a text of digits beside an `Int` */
-    if (av.t.k == K_INT && bv.t.k == K_TEXT && bb[0] == '"') {
+    if (av.t.k == SH_K_INT && bv.t.k == SH_K_TEXT && bb[0] == '"') {
         bool real;
         char raw[64];
         snprintf(raw, sizeof(raw), "%.*s", (int)strlen(bb) - 2, bb + 1);
         if (!numLit(raw, &real)) return false;
         binit(&bo, bb, sizeof(bb));
         bput(&bo, raw);
-        bv.t.k = K_INT;
+        bv.t.k = SH_K_INT;
     }
     if (!cx->typesOnly && av.t.k != bv.t.k) return false;
-    wrap(o, ab, av.pr, P_CMP + 1);
+    wrap(o, ab, av.pr, SH_P_CMP + 1);
     bputf(o, " %s ", eq ? "==" : ne ? "!=" : (op->a[0] == '<' ? "<" : ">"));
-    wrap(o, bb, bv.pr, P_CMP + 1);
-    *pr = P_CMP;
-    cx->forms |= F_TEST;
+    wrap(o, bb, bv.pr, SH_P_CMP + 1);
+    *pr = SH_P_CMP;
+    cx->forms |= SH_F_TEST;
     return o->ok;
 }
 
@@ -1593,7 +1593,7 @@ static bool tAnd(SCx *cx, Ts *s, SBuf *o, int *pr) {
     SBuf l;
     binit(&l, lb, sizeof(lb));
     if (!tPrim(cx, s, &l, pr)) return false;
-    while (s->i < s->n && (s->t[s->i].k == T_AND || tokIs(&s->t[s->i], "-a"))) {
+    while (s->i < s->n && (s->t[s->i].k == SH_T_AND || tokIs(&s->t[s->i], "-a"))) {
         s->i++;
         char rb[EB];
         SBuf r;
@@ -1603,12 +1603,12 @@ static bool tAnd(SCx *cx, Ts *s, SBuf *o, int *pr) {
         char nb[EB * 2];
         SBuf nx;
         binit(&nx, nb, sizeof(nb));
-        wrap(&nx, lb, *pr, P_AND);
+        wrap(&nx, lb, *pr, SH_P_AND);
         bput(&nx, " && ");
-        wrap(&nx, rb, rp, P_AND + 1);
+        wrap(&nx, rb, rp, SH_P_AND + 1);
         binit(&l, lb, sizeof(lb));
         bput(&l, nb);
-        *pr = P_AND;
+        *pr = SH_P_AND;
     }
     bput(o, lb);
     return l.ok && o->ok;
@@ -1619,7 +1619,7 @@ static bool tOr(SCx *cx, Ts *s, SBuf *o, int *pr) {
     SBuf l;
     binit(&l, lb, sizeof(lb));
     if (!tAnd(cx, s, &l, pr)) return false;
-    while (s->i < s->n && (s->t[s->i].k == T_OR || tokIs(&s->t[s->i], "-o"))) {
+    while (s->i < s->n && (s->t[s->i].k == SH_T_OR || tokIs(&s->t[s->i], "-o"))) {
         s->i++;
         char rb[EB];
         SBuf r;
@@ -1629,12 +1629,12 @@ static bool tOr(SCx *cx, Ts *s, SBuf *o, int *pr) {
         char nb[EB * 2];
         SBuf nx;
         binit(&nx, nb, sizeof(nb));
-        wrap(&nx, lb, *pr, P_OR);
+        wrap(&nx, lb, *pr, SH_P_OR);
         bput(&nx, " || ");
-        wrap(&nx, rb, rp, P_OR + 1);
+        wrap(&nx, rb, rp, SH_P_OR + 1);
         binit(&l, lb, sizeof(lb));
         bput(&l, nb);
-        *pr = P_OR;
+        *pr = SH_P_OR;
     }
     bput(o, lb);
     return l.ok && o->ok;
@@ -1660,7 +1660,7 @@ static int compoundEnd(Tok *t, int i, int j);
 static bool predCall(SCx *cx, SFn *f, Tok *t, int i, int j, SBuf *o, int *pr) {
     bputf(o, "%s(", f->name);
     for (int k = i; k < j; k++) {
-        if (t[k].k != T_WORD || k - i >= 9) return false;
+        if (t[k].k != SH_T_WORD || k - i >= 9) return false;
         char ab[EB];
         SBuf ao;
         binit(&ao, ab, sizeof(ab));
@@ -1674,31 +1674,31 @@ static bool predCall(SCx *cx, SFn *f, Tok *t, int i, int j, SBuf *o, int *pr) {
         } else bput(o, ab);
     }
     bput(o, ")");
-    *pr = P_PRIM;
-    cx->forms |= F_PRED;
+    *pr = SH_P_PRIM;
+    cx->forms |= SH_F_PRED;
     return o->ok;
 }
 
 /* a command as a condition: a test, `(( ))`, `! cmd`, `true` */
 static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
-    if (j - i == 1 && t[i].k == T_ARITH) {
+    if (j - i == 1 && t[i].k == SH_T_ARITH) {
         EV ev;
         char ab[EB];
         SBuf ao;
         binit(&ao, ab, sizeof(ab));
         if (!arith(cx, t[i].a, t[i].b, &ao, &ev, false)) return false;
-        cx->forms |= F_ARITH;
-        if (ev.t.k == K_BOOL || (cx->typesOnly && ev.t.k == K_NONE)) {
+        cx->forms |= SH_F_ARITH;
+        if (ev.t.k == SH_K_BOOL || (cx->typesOnly && ev.t.k == SH_K_NONE)) {
             bput(o, ab);
             *pr = ev.pr;
         } else {
-            wrap(o, ab, ev.pr, P_CMP + 1);
+            wrap(o, ab, ev.pr, SH_P_CMP + 1);
             bput(o, " != 0");
-            *pr = P_CMP;
+            *pr = SH_P_CMP;
         }
         return o->ok;
     }
-    if (j - i == 1 && t[i].k == T_DBRACK) return testSpan(cx, t[i].a, t[i].b, true, o, pr);
+    if (j - i == 1 && t[i].k == SH_T_DBRACK) return testSpan(cx, t[i].a, t[i].b, true, o, pr);
     /* `! a || b` is `(! a) || b`, and `a || b && c` is `(a || b) && c`: Bash's
      * `&&` and `||` bind alike, from the left (a model tester's round 1339) */
     {
@@ -1710,7 +1710,7 @@ static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
                 k = e - 1;
                 continue;
             }
-            if (t[k].k == T_AND || t[k].k == T_OR) last = k;
+            if (t[k].k == SH_T_AND || t[k].k == SH_T_OR) last = k;
         }
         if (last > i) {
             char lb[EB], rb[EB];
@@ -1719,9 +1719,9 @@ static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
             binit(&ro, rb, sizeof(rb));
             int lp, rp;
             if (!condOf(cx, t, i, last, &lo, &lp) || !condOf(cx, t, last + 1, j, &ro, &rp)) return false;
-            int need = t[last].k == T_AND ? P_AND : P_OR;
+            int need = t[last].k == SH_T_AND ? SH_P_AND : SH_P_OR;
             wrap(o, lb, lp, need);
-            bput(o, t[last].k == T_AND ? " && " : " || ");
+            bput(o, t[last].k == SH_T_AND ? " && " : " || ");
             wrap(o, rb, rp, need + 1);
             *pr = need;
             return o->ok;
@@ -1738,16 +1738,16 @@ static bool condOf(SCx *cx, Tok *t, int i, int j, SBuf *o, int *pr) {
         int ip;
         if (!condOf(cx, t, i + 1, j, &io, &ip)) return false;
         bput(o, "!");
-        wrap(o, ib, ip, P_UN);
-        *pr = P_UN;
+        wrap(o, ib, ip, SH_P_UN);
+        *pr = SH_P_UN;
         return o->ok;
     }
     if (j - i == 1 && (tokIs(&t[i], "true") || tokIs(&t[i], "false"))) {
         bputn(o, t[i].a, (size_t)(t[i].b - t[i].a));
-        *pr = P_PRIM;
+        *pr = SH_P_PRIM;
         return o->ok;
     }
-    if (t[i].k == T_WORD) {
+    if (t[i].k == SH_T_WORD) {
         SFn *f = findF(cx, t[i].a, t[i].b);
         if (f && f->pred) return predCall(cx, f, t, i + 1, j, o, pr);
     }
@@ -1763,15 +1763,15 @@ static bool assignTo(SCx *cx, SVar *v, const char *val, EV ev, SBuf *o, bool loc
             v->firstDepth = cx->L[cx->line].inDepth;
         }
         v->as |= kBit(ev.t.k);
-        if (ev.t.shape != S_SCALAR) v->shape = ev.t.shape;
-        else if (v->shape < 0) v->shape = S_SCALAR;
-        if (ev.t.k == K_REAL && ev.places >= 0) v->places = ev.places;
+        if (ev.t.shape != SH_S_SCALAR) v->shape = ev.t.shape;
+        else if (v->shape < 0) v->shape = SH_S_SCALAR;
+        if (ev.t.k == SH_K_REAL && ev.places >= 0) v->places = ev.places;
         (void)local;
     }
     char vb[EB];
     SBuf vo;
     binit(&vo, vb, sizeof(vb));
-    if (v->t.shape == S_SCALAR && ev.t.shape == S_SCALAR) {
+    if (v->t.shape == SH_S_SCALAR && ev.t.shape == SH_S_SCALAR) {
         if (!asType(&vo, val, ev, v->t.k, v->places)) return false;
     } else bput(&vo, val);
     bool let = !cx->typesOnly && !v->declared && (!v->loopVar || v->firstLine == cx->line);
@@ -1782,7 +1782,7 @@ static bool assignTo(SCx *cx, SVar *v, const char *val, EV ev, SBuf *o, bool loc
         v->declared = true;
     } else bputf(o, "%s = %s;", v->name, vb);
     noteUse(cx, v);
-    cx->forms |= F_ASSIGN;
+    cx->forms |= SH_F_ASSIGN;
     return o->ok;
 }
 
@@ -1792,7 +1792,7 @@ static int sortPairs(Tok *t, int i, int j, bool *rev) {
     bool num = false, key2 = false;
     *rev = false;
     for (int k = i; k < j; k++) {
-        if (t[k].k != T_WORD || t[k].a[0] != '-') return -1;
+        if (t[k].k != SH_T_WORD || t[k].a[0] != '-') return -1;
         const char *z = t[k].a + 1, *e = t[k].b;
         if (z < e && *z == 'k') {
             z++;
@@ -1837,9 +1837,9 @@ static int sortPairs(Tok *t, int i, int j, bool *rev) {
 static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) {
     Tok t[MAXTOK];
     int n = tokenize(a, b, t, MAXTOK);
-    if (n < 15 || !tokIs(&t[0], "for") || t[1].k != T_WORD || !isIdentSpan(t[1].a, t[1].b) || !tokIs(&t[2], "in") ||
-        t[3].k != T_WORD || t[4].k != T_SEMI || !tokIs(&t[5], "do") || !tokIs(&t[6], "echo") || t[7].k != T_WORD ||
-        t[8].k != T_SEMI || !tokIs(&t[9], "done") || t[10].k != T_PIPE || !tokIs(&t[11], "sort"))
+    if (n < 15 || !tokIs(&t[0], "for") || t[1].k != SH_T_WORD || !isIdentSpan(t[1].a, t[1].b) || !tokIs(&t[2], "in") ||
+        t[3].k != SH_T_WORD || t[4].k != SH_T_SEMI || !tokIs(&t[5], "do") || !tokIs(&t[6], "echo") || t[7].k != SH_T_WORD ||
+        t[8].k != SH_T_SEMI || !tokIs(&t[9], "done") || t[10].k != SH_T_PIPE || !tokIs(&t[11], "sort"))
         return -1;
     char K[48];
     if (t[1].b - t[1].a >= 40) return -1;
@@ -1857,30 +1857,30 @@ static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) 
     snprintf(want2, sizeof(want2), "\"${%s} ${%.*s[$%s]}\"", K, (int)(mb - ma), ma, K);
     if (!spanIs(t[7].a, t[7].b, want) && !spanIs(t[7].a, t[7].b, want2)) return -1;
     int k = 12;
-    while (k < n && t[k].k != T_PIPE) k++;
+    while (k < n && t[k].k != SH_T_PIPE) k++;
     bool rev;
     if (sortPairs(t, 12, k, &rev) < 0 || k >= n) return -1;
     SVar *m = findV(cx, ma, mb);
     if (!m) return cx->typesOnly ? -1 : 0;
     noteUse(cx, m);
-    if (!cx->typesOnly && (m->shape != S_MAP || (m->t.k != K_INT && m->t.k != K_REAL && m->t.k != K_TEXT))) return 0;
+    if (!cx->typesOnly && (m->shape != SH_S_MAP || (m->t.k != SH_K_INT && m->t.k != SH_K_REAL && m->t.k != SH_K_TEXT))) return 0;
     k++;
     const char *cmp = rev ? ">" : "<";
     if (tokIs(&t[k], "head") &&
         ((k + 2 == n && (tokIs(&t[k + 1], "-n1") || tokIs(&t[k + 1], "-1"))) ||
          (k + 3 == n && tokIs(&t[k + 1], "-n") && tokIs(&t[k + 2], "1")))) {
         if (cx->typesOnly) snprintf(v->pairMap, sizeof(v->pairMap), "%s", m->name);
-        if (!assignTo(cx, v, "\"\"", (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return 0;
+        if (!assignTo(cx, v, "\"\"", (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM }, o, false) && !cx->typesOnly) return 0;
         bputf(o, " loop %s in sorted(keys(%s)) { if %s == \"\" || %s[%s] %s %s[%s] { %s = %s; } }", K, m->name, v->name,
               m->name, K, cmp, m->name, v->name, v->name, K);
-        cx->forms |= F_PAIRS;
+        cx->forms |= SH_F_PAIRS;
         return o->ok ? 1 : 0;
     }
     if (!tokIs(&t[k], "paste")) return -1;
     char args[64] = "";
     size_t al = 0;
     int q = k + 1;
-    for (; q < n && t[q].k == T_WORD; q++)
+    for (; q < n && t[q].k == SH_T_WORD; q++)
         for (const char *z = t[q].a; z < t[q].b && al + 2 < sizeof(args); z++)
             if (*z != '\'' && *z != '"') args[al++] = *z;
     args[al] = '\0';
@@ -1890,7 +1890,7 @@ static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) 
     else return -1;
     if (q < n) {
         /* `| sed 's/,/, /g'` */
-        if (t[q].k != T_PIPE || q + 3 != n || !tokIs(&t[q + 1], "sed") || t[q + 2].k != T_WORD) return -1;
+        if (t[q].k != SH_T_PIPE || q + 3 != n || !tokIs(&t[q + 1], "sed") || t[q + 2].k != SH_T_WORD) return -1;
         const char *sa = t[q + 2].a, *sb = t[q + 2].b;
         if (sb - sa < 8 || *sa != '\'' || sb[-1] != '\'') return -1;
         sa++;
@@ -1908,8 +1908,8 @@ static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) 
     if (cx->L[cx->line].inDepth != 0 || cx->fnCur >= 0) return 0;
     if (findVs(cx, "rows") || findVs(cx, "row")) return 0;
     const char *vt = cx->typesOnly ? "T" : kName(m->t.k);
-    if (!vt || (!cx->typesOnly && m->t.k == K_REAL)) return 0;
-    if (!assignTo(cx, v, "\"\"", (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return 0;
+    if (!vt || (!cx->typesOnly && m->t.k == SH_K_REAL)) return 0;
+    if (!assignTo(cx, v, "\"\"", (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM }, o, false) && !cx->typesOnly) return 0;
     char sb2[40];
     SBuf so;
     binit(&so, sb2, sizeof(sb2));
@@ -1918,8 +1918,8 @@ static int pairsAssign(SCx *cx, SVar *v, const char *a, const char *b, SBuf *o) 
              "{ key: %s, value: %s[%s] }]; } loop row in %s(sorted_by(rows, \"key\"), \"value\") { if %s != \"\" { %s = "
              "%s + %s; } %s = %s + row.key + \" \" + %s; }",
           vt, K, m->name, K, m->name, K, rev ? "sorted_by_desc" : "sorted_by", v->name, v->name, v->name, sb2, v->name,
-          v->name, m->t.k == K_TEXT ? "row.value" : "int_to_text(row.value)");
-    cx->forms |= F_PAIRS;
+          v->name, m->t.k == SH_K_TEXT ? "row.value" : "int_to_text(row.value)");
+    cx->forms |= SH_F_PAIRS;
     return o->ok ? 1 : 0;
 }
 
@@ -1958,10 +1958,10 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         Tok t[MAXTOK];
         int n = tokenize(r + 1, w->b - 1, t, MAXTOK);
         if (n < 0) return false;
-        ST et = { v->t.k, S_SCALAR };
+        ST et = { v->t.k, SH_S_SCALAR };
         bput(&vo, "[");
         for (int i = 0; i < n; i++) {
-            if (t[i].k != T_WORD) return false;
+            if (t[i].k != SH_T_WORD) return false;
             char eb[EB];
             SBuf eo;
             binit(&eo, eb, sizeof(eb));
@@ -1976,18 +1976,18 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         bput(&vo, "]");
         if (cx->typesOnly && v->shape < 0 && n == 0) {
             /* `count=()`: its shape comes from its use */
-        } else if (cx->typesOnly && v->shape != S_MAP) v->shape = S_LIST;
+        } else if (cx->typesOnly && v->shape != SH_S_MAP) v->shape = SH_S_LIST;
         if (plus) {
             if (cx->typesOnly) noteUse(cx, v);
             bputf(o, "%s = %s + %s;", v->name, v->name, vb);
-            cx->forms |= F_ASSIGN;
+            cx->forms |= SH_F_ASSIGN;
             return o->ok;
         }
-        if (n == 0 && (v->shape == S_MAP || (cx->typesOnly && v->shape < 0))) {
+        if (n == 0 && (v->shape == SH_S_MAP || (cx->typesOnly && v->shape < 0))) {
             binit(&vo, vb, sizeof(vb));
             bput(&vo, "{}");
         }
-        ev = (EV){ { v->t.k, v->shape < 0 ? S_LIST : v->shape }, -1, P_PRIM };
+        ev = (EV){ { v->t.k, v->shape < 0 ? SH_S_LIST : v->shape }, -1, SH_P_PRIM };
         if (cx->typesOnly) {
             if (!v->seen) {
                 v->seen = true;
@@ -2005,7 +2005,7 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         if (!typeText(v->t, tt, sizeof(tt))) return false;
         bputf(o, "let %s: %s = %s;", v->name, tt, vb);
         v->declared = true;
-        cx->forms |= F_ASSIGN;
+        cx->forms |= SH_F_ASSIGN;
         return o->ok;
     }
     if (!ka && !plus && w->b - r > 3 && r[0] == '$' && r[1] == '(' && r[2] != '(' && dollarEnd(r, w->b) == w->b) {
@@ -2019,14 +2019,14 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         SBuf io;
         binit(&io, ib, sizeof(ib));
         EV kv;
-        bool map = v->shape == S_MAP || (cx->typesOnly && v->shape < 0);
+        bool map = v->shape == SH_S_MAP || (cx->typesOnly && v->shape < 0);
         if (map) {
             if (!wordVal(cx, ka, kb, &io, &kv)) return false;
-            if (cx->typesOnly && v->shape < 0 && kv.t.k == K_TEXT) v->shape = S_MAP;
+            if (cx->typesOnly && v->shape < 0 && kv.t.k == SH_K_TEXT) v->shape = SH_S_MAP;
         } else if (!arith(cx, ka, kb, &io, &kv, false)) return false;
         if (cx->typesOnly) {
             v->as |= kBit(ev.t.k);
-            if (ev.t.k == K_REAL && ev.places >= 0) v->places = ev.places;
+            if (ev.t.k == SH_K_REAL && ev.places >= 0) v->places = ev.places;
             noteUse(cx, v);
             if (!v->seen) {
                 /* `m[$k]=v` with no `declare -A m`: its `let` comes before */
@@ -2044,12 +2044,12 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         } else bput(&eo, vb);
         if (plus) bputf(o, "%s[%s] = %s[%s] + %s;", v->name, ib, v->name, ib, eb);
         else bputf(o, "%s[%s] = %s;", v->name, ib, eb);
-        cx->forms |= F_ASSIGN;
+        cx->forms |= SH_F_ASSIGN;
         return o->ok;
     }
     if (plus) {
         if (cx->typesOnly) {
-            v->as |= kBit(ev.t.k) | A_TEXT;
+            v->as |= kBit(ev.t.k) | SH_A_TEXT;
             noteUse(cx, v);
             if (!v->seen) {
                 v->seen = true;
@@ -2061,9 +2061,9 @@ static bool xlAssign(SCx *cx, const Tok *w, SBuf *o, bool local) {
         char eb[EB];
         SBuf eo;
         binit(&eo, eb, sizeof(eb));
-        if (!cx->typesOnly && !asType(&eo, vb, ev, K_TEXT, -1)) return false;
+        if (!cx->typesOnly && !asType(&eo, vb, ev, SH_K_TEXT, -1)) return false;
         bputf(o, "%s = %s + %s;", v->name, v->name, eb);
-        cx->forms |= F_ASSIGN;
+        cx->forms |= SH_F_ASSIGN;
         return o->ok;
     }
     /* `local x=$1`: the function's parameter */
@@ -2127,39 +2127,39 @@ static bool arithStmt(SCx *cx, const char *a, const char *b, SBuf *o) {
     char rb[EB];
     SBuf ro;
     binit(&ro, rb, sizeof(rb));
-    EV rv = { { K_INT, S_SCALAR }, -1, P_PRIM };
+    EV rv = { { SH_K_INT, SH_S_SCALAR }, -1, SH_P_PRIM };
     if (rhs) {
         if (!arith(cx, rhs, b, &ro, &rv, false)) return false;
     } else bput(&ro, "1");
     if (cx->typesOnly) {
         v->arith = true;
-        if (!ka) v->as |= kBit(rv.t.k == K_BOOL ? K_INT : rv.t.k);
-        else v->as |= A_INT;
+        if (!ka) v->as |= kBit(rv.t.k == SH_K_BOOL ? SH_K_INT : rv.t.k);
+        else v->as |= SH_A_INT;
         if (!v->seen) {
             v->seen = true;
             v->firstLine = cx->line;
             v->firstDepth = cx->L[cx->line].inDepth;
             if (op[0] != '=') v->rmwFirst = true;
-            if (!ka && v->shape < 0) v->shape = S_SCALAR;
+            if (!ka && v->shape < 0) v->shape = SH_S_SCALAR;
         }
         noteUse(cx, v);
     }
-    cx->forms |= F_ARITH;
+    cx->forms |= SH_F_ARITH;
     if (ka) {
         char ib[EB];
         SBuf io;
         binit(&io, ib, sizeof(ib));
         EV kv;
-        bool map = v->shape == S_MAP || (cx->typesOnly && v->shape < 0);
+        bool map = v->shape == SH_S_MAP || (cx->typesOnly && v->shape < 0);
         if (map) {
             if (!wordVal(cx, ka, kb, &io, &kv)) return false;
-            if (cx->typesOnly && v->shape < 0 && kv.t.k == K_TEXT) v->shape = S_MAP;
+            if (cx->typesOnly && v->shape < 0 && kv.t.k == SH_K_TEXT) v->shape = SH_S_MAP;
             if (op[0] == '=') bputf(o, "%s[%s] = %s;", v->name, ib, rb);
             else {
                 bputf(o, "%s[%s] = get(%s, %s, 0) %c ", v->name, ib, v->name, ib, op[0]);
-                wrap(o, rb, rv.pr, P_MUL + (op[0] == '-' || op[0] == '/'));
+                wrap(o, rb, rv.pr, SH_P_MUL + (op[0] == '-' || op[0] == '/'));
                 bput(o, ";");
-                cx->forms |= F_DEFAULT;
+                cx->forms |= SH_F_DEFAULT;
             }
             return o->ok;
         }
@@ -2168,7 +2168,7 @@ static bool arithStmt(SCx *cx, const char *a, const char *b, SBuf *o) {
         return o->ok;
     }
     if (op[0] == '=' && !op[1]) return assignTo(cx, v, rb, rv, o, false);
-    if (!cx->typesOnly && v->t.k != K_INT && v->t.k != K_REAL) return false;
+    if (!cx->typesOnly && v->t.k != SH_K_INT && v->t.k != SH_K_REAL) return false;
     bputf(o, "%s %s %s;", v->name, op, rb);
     return o->ok;
 }
@@ -2179,14 +2179,14 @@ static bool xlRead(SCx *cx, Tok *t, int i, int j, const char *sep, SBuf *o) {
     const char *names[9], *namesE[9];
     int nn = 0;
     int k = i + 1;
-    for (; k < j && t[k].k == T_WORD; k++) {
+    for (; k < j && t[k].k == SH_T_WORD; k++) {
         const Tok *w = &t[k];
         if (w->a[0] == '-') {
             bool takesArr = memchr(w->a, 'a', (size_t)(w->b - w->a)) != NULL;
             for (const char *z = w->a + 1; z < w->b; z++)
                 if (!strchr("ra", *z)) return false;
             if (takesArr && w->b[-1] == 'a') {
-                if (k + 1 >= j || t[k + 1].k != T_WORD) return false;
+                if (k + 1 >= j || t[k + 1].k != SH_T_WORD) return false;
                 k++;
                 arr = t[k].a;
                 arrE = t[k].b;
@@ -2198,22 +2198,22 @@ static bool xlRead(SCx *cx, Tok *t, int i, int j, const char *sep, SBuf *o) {
         namesE[nn] = w->b;
         nn++;
     }
-    if (k + 1 >= j || t[k].k != T_HERE || t[k + 1].k != T_WORD || k + 2 != j) return false;
+    if (k + 1 >= j || t[k].k != SH_T_HERE || t[k + 1].k != SH_T_WORD || k + 2 != j) return false;
     if ((arr && nn) || (!arr && !nn)) return false;
     char sb[EB];
     SBuf so;
     binit(&so, sb, sizeof(sb));
     EV sv;
     if (!wordVal(cx, t[k + 1].a, t[k + 1].b, &so, &sv)) return false;
-    if (!cx->typesOnly && sv.t.k != K_TEXT) return false;
+    if (!cx->typesOnly && sv.t.k != SH_K_TEXT) return false;
     char call[EB + 64];
     snprintf(call, sizeof(call), "split(%s, %s)", sb, sep);
-    cx->forms |= F_READ;
+    cx->forms |= SH_F_READ;
     if (arr) {
         SVar *v = addV(cx, arr, arrE, false);
         if (!v) return false;
-        if (cx->typesOnly) v->shape = S_LIST;
-        return assignTo(cx, v, call, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false);
+        if (cx->typesOnly) v->shape = SH_S_LIST;
+        return assignTo(cx, v, call, (EV){ { SH_K_TEXT, SH_S_LIST }, -1, SH_P_PRIM }, o, false);
     }
     char tmp[48];
     snprintf(tmp, sizeof(tmp), "fields");
@@ -2227,14 +2227,14 @@ static bool xlRead(SCx *cx, Tok *t, int i, int j, const char *sep, SBuf *o) {
         bput(o, " ");
         /* while the types are found, every name gets its `Text`: a pass that
          * stopped at the first untyped one typed only three of them */
-        if (!assignTo(cx, v, el, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return false;
+        if (!assignTo(cx, v, el, (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM }, o, false) && !cx->typesOnly) return false;
     }
     return o->ok;
 }
 
 /* `printf 'fmt' args` */
 static bool xlPrintf(SCx *cx, Tok *t, int i, int j, SBuf *o) {
-    if (i + 1 >= j || t[i + 1].k != T_WORD) return false;
+    if (i + 1 >= j || t[i + 1].k != SH_T_WORD) return false;
     const Tok *fw = &t[i + 1];
     const char *fa = fw->a, *fb = fw->b;
     if (fb - fa < 2 || (*fa != '\'' && *fa != '"') || fb[-1] != *fa) return false;
@@ -2290,7 +2290,7 @@ static bool xlPrintf(SCx *cx, Tok *t, int i, int j, SBuf *o) {
             if (*z != 'f') return false;
         } else if (*z == 'f') places = 6;
         else if (*z != 'd' && *z != 's' && *z != 'i') return false;
-        if (ai >= j || t[ai].k != T_WORD) return false;
+        if (ai >= j || t[ai].k != SH_T_WORD) return false;
         char vb[EB];
         SBuf vo;
         binit(&vo, vb, sizeof(vb));
@@ -2302,11 +2302,11 @@ static bool xlPrintf(SCx *cx, Tok *t, int i, int j, SBuf *o) {
             char nb[EB];
             SBuf no;
             binit(&no, nb, sizeof(nb));
-            if (ev.t.k == K_TEXT) bputf(&no, "parse_float(%s)", vb);
+            if (ev.t.k == SH_K_TEXT) bputf(&no, "parse_float(%s)", vb);
             else bput(&no, vb);
             bputf(&ao, "format_float(%s, %d)", nb, places);
-            cx->forms |= F_PRINTF;
-        } else if (ev.t.k == K_REAL && ev.places >= 0) bputf(&ao, "format_float(%s, %d)", vb, ev.places);
+            cx->forms |= SH_F_PRINTF;
+        } else if (ev.t.k == SH_K_REAL && ev.places >= 0) bputf(&ao, "format_float(%s, %d)", vb, ev.places);
         else bput(&ao, vb);
         c = z;
         lit = c + 1;
@@ -2314,7 +2314,7 @@ static bool xlPrintf(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     (void)lit;
     if (ai != j) return false;
     bputf(o, "fx { %s(%s); }", nl ? "println" : "print", args);
-    cx->forms |= F_ECHO;
+    cx->forms |= SH_F_ECHO;
     return ao.ok && lo.ok && o->ok;
 }
 
@@ -2325,8 +2325,8 @@ static bool valueFnEcho(SCx *cx) {
 /* a simple command, `name=v`, a builtin or a function's call */
 static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     if (i >= j) return false;
-    if (t[i].k == T_ARITH && j - i == 1) return arithStmt(cx, t[i].a, t[i].b, o);
-    if (t[i].k != T_WORD) return false;
+    if (t[i].k == SH_T_ARITH && j - i == 1) return arithStmt(cx, t[i].a, t[i].b, o);
+    if (t[i].k != SH_T_WORD) return false;
     const Tok *w = &t[i];
     /* `IFS=',' read ...` */
     if (w->b - w->a > 4 && strncmp(w->a, "IFS=", 4) == 0 && i + 1 < j && tokIs(&t[i + 1], "read")) {
@@ -2356,26 +2356,26 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     if (tokIs(w, "echo")) {
         int k = i + 1;
         bool nl = true;
-        while (k < j && t[k].k == T_WORD && (tokIs(&t[k], "-n") || tokIs(&t[k], "-e"))) {
+        while (k < j && t[k].k == SH_T_WORD && (tokIs(&t[k], "-n") || tokIs(&t[k], "-e"))) {
             if (tokIs(&t[k], "-n")) nl = false;
             k++;
         }
         if (valueFnEcho(cx)) {
             /* a function's value, for `$(f)` */
-            if (j - k != 1 || t[k].k != T_WORD) return false;
+            if (j - k != 1 || t[k].k != SH_T_WORD) return false;
             char vb[EB];
             SBuf vo;
             binit(&vo, vb, sizeof(vb));
             EV ev;
             if (!wordVal(cx, t[k].a, t[k].b, &vo, &ev)) return false;
             SFn *f = &cx->f[cx->fnCur];
-            if (cx->typesOnly && ev.t.k != K_NONE) {
+            if (cx->typesOnly && ev.t.k != SH_K_NONE) {
                 f->ret = ev.t;
                 f->retPlaces = ev.places;
                 f->retSet = true;
             }
             bputf(o, "ret %s;", vb);
-            cx->forms |= F_FN;
+            cx->forms |= SH_F_FN;
             return o->ok;
         }
         char ab[EB * 2];
@@ -2383,12 +2383,12 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         binit(&ao, ab, sizeof(ab));
         int na = 0;
         for (; k < j; k++) {
-            if (t[k].k != T_WORD) return false;
+            if (t[k].k != SH_T_WORD) return false;
             if (!wordPrint(cx, t[k].a, t[k].b, &ao, &na, true)) return false;
         }
         if (!na) bput(&ao, "\"\"");
         bputf(o, "fx { %s(%s); }", nl ? "println" : "print", ab);
-        cx->forms |= F_ECHO;
+        cx->forms |= SH_F_ECHO;
         return ao.ok && o->ok;
     }
     if (tokIs(w, "printf")) return xlPrintf(cx, t, i, j, o);
@@ -2406,22 +2406,22 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     }
     if (tokIs(w, "local") || tokIs(w, "declare") || tokIs(w, "typeset") || tokIs(w, "readonly")) {
         bool local = tokIs(w, "local") || cx->fnCur >= 0;
-        int shape = -1, kind = K_NONE;
+        int shape = -1, kind = SH_K_NONE;
         int k = i + 1;
-        for (; k < j && t[k].k == T_WORD && t[k].a[0] == '-'; k++) {
+        for (; k < j && t[k].k == SH_T_WORD && t[k].a[0] == '-'; k++) {
             for (const char *z = t[k].a + 1; z < t[k].b; z++) {
-                if (*z == 'A') shape = S_MAP;
-                else if (*z == 'a') shape = S_LIST;
-                else if (*z == 'i') kind = K_INT;
+                if (*z == 'A') shape = SH_S_MAP;
+                else if (*z == 'a') shape = SH_S_LIST;
+                else if (*z == 'i') kind = SH_K_INT;
                 else if (*z != 'r' && *z != 'g') return false;
             }
         }
         if (k >= j) return false;
         /* `local x=v` is told with the function's own form */
-        if (!tokIs(w, "local")) cx->forms |= F_DECL;
+        if (!tokIs(w, "local")) cx->forms |= SH_F_DECL;
         int nout = 0;
         for (; k < j; k++) {
-            if (t[k].k != T_WORD) return false;
+            if (t[k].k != SH_T_WORD) return false;
             const Tok *x = &t[k];
             const char *eq = memchr(x->a, '=', (size_t)(x->b - x->a));
             if (nout++) bput(o, " ");
@@ -2430,7 +2430,7 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
                 SVar *v = findV(cx, x->a, eq[-1] == '+' ? eq - 1 : eq);
                 if (v && cx->typesOnly) {
                     if (shape >= 0) v->shape = shape;
-                    if (kind != K_NONE) v->as |= kBit(kind);
+                    if (kind != SH_K_NONE) v->as |= kBit(kind);
                 }
                 if (o->u && o->s[o->u - 1] == ' ') o->s[--o->u] = '\0';
                 continue;
@@ -2440,7 +2440,7 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
             if (!v) return false;
             if (cx->typesOnly) {
                 if (shape >= 0) v->shape = shape;
-                if (kind != K_NONE) v->as |= kBit(kind);
+                if (kind != SH_K_NONE) v->as |= kBit(kind);
                 v->homeDepth = cx->L[cx->line].inDepth;
                 if (shape >= 0 && !v->seen) {
                     v->seen = true;
@@ -2464,10 +2464,10 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         return o->ok;
     }
     /* `IFS=','; parts = line` (a model tester's round 1331): the split the `IFS` was for */
-    if (cx->ifs[0] && j - i == 3 && tokIs(&t[i + 1], "=") && isIdentSpan(w->a, w->b) && t[i + 2].k == T_WORD) {
+    if (cx->ifs[0] && j - i == 3 && tokIs(&t[i + 1], "=") && isIdentSpan(w->a, w->b) && t[i + 2].k == SH_T_WORD) {
         SVar *v = addV(cx, w->a, w->b, cx->fnCur >= 0);
-        if (v && cx->typesOnly && v->shape < 0) v->shape = S_LIST;
-        if (!v || v->shape != S_LIST) return false;
+        if (v && cx->typesOnly && v->shape < 0) v->shape = SH_S_LIST;
+        if (!v || v->shape != SH_S_LIST) return false;
         char sb[EB];
         SBuf so;
         binit(&so, sb, sizeof(sb));
@@ -2476,13 +2476,13 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         if (src) {
             noteUse(cx, src);
             bput(&so, src->name);
-            sv = (EV){ src->t, -1, P_PRIM };
+            sv = (EV){ src->t, -1, SH_P_PRIM };
         } else if (!wordVal(cx, t[i + 2].a, t[i + 2].b, &so, &sv)) return false;
-        if (!cx->typesOnly && sv.t.k != K_TEXT) return false;
+        if (!cx->typesOnly && sv.t.k != SH_K_TEXT) return false;
         char call[EB + 64];
         snprintf(call, sizeof(call), "split(%s, %s)", sb, cx->ifs);
-        cx->forms |= F_READ;
-        return assignTo(cx, v, call, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false);
+        cx->forms |= SH_F_READ;
+        return assignTo(cx, v, call, (EV){ { SH_K_TEXT, SH_S_LIST }, -1, SH_P_PRIM }, o, false);
     }
     /* assignments */
     if (wordCh(w->a[0]) && j - i == 1) {
@@ -2496,7 +2496,7 @@ static bool xlSimple(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     if (f) {
         bputf(o, "%s(", f->name);
         for (int k = i + 1; k < j; k++) {
-            if (t[k].k != T_WORD) return false;
+            if (t[k].k != SH_T_WORD) return false;
             char ab[EB];
             SBuf ao;
             binit(&ao, ab, sizeof(ab));
@@ -2521,8 +2521,8 @@ static int compoundEnd(Tok *t, int i, int j) {
     int d = 0;
     bool cmd = true;
     for (int k = i; k < j; k++) {
-        if (t[k].k != T_WORD) {
-            cmd = t[k].k == T_SEMI || t[k].k == T_AND || t[k].k == T_OR || t[k].k == T_PIPE;
+        if (t[k].k != SH_T_WORD) {
+            cmd = t[k].k == SH_T_SEMI || t[k].k == SH_T_AND || t[k].k == SH_T_OR || t[k].k == SH_T_PIPE;
             continue;
         }
         if (cmd && (tokIs(&t[k], "if") || tokIs(&t[k], "for") || tokIs(&t[k], "while") || tokIs(&t[k], "until") ||
@@ -2542,8 +2542,8 @@ static int kwAtLevel(Tok *t, int i, int j, const char *w) {
     int d = 0;
     bool cmd = true;
     for (int k = i; k < j; k++) {
-        if (t[k].k != T_WORD) {
-            cmd = t[k].k == T_SEMI || t[k].k == T_AND || t[k].k == T_OR || t[k].k == T_PIPE;
+        if (t[k].k != SH_T_WORD) {
+            cmd = t[k].k == SH_T_SEMI || t[k].k == SH_T_AND || t[k].k == SH_T_OR || t[k].k == SH_T_PIPE;
             continue;
         }
         if (cmd && d == 0 && tokIs(&t[k], w)) return k;
@@ -2567,7 +2567,7 @@ static bool body(SCx *cx, Tok *t, int i, int j, SBuf *o) {
 
 /* `for x in WORDS` and `for ((i = a; i < b; i++))`: its `loop ... {` */
 static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
-    if (i + 1 < j && t[i + 1].k == T_ARITH) {
+    if (i + 1 < j && t[i + 1].k == SH_T_ARITH) {
         /* `for ((i = 0; i < n; i++))` */
         const char *a = t[i + 1].a, *b = t[i + 1].b;
         char nb[48];
@@ -2607,22 +2607,22 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         SVar *v = addV(cx, nb, nb + strlen(nb), false);
         if (!v) return false;
         if (cx->typesOnly) {
-            v->as |= A_INT;
-            v->shape = S_SCALAR;
+            v->as |= SH_A_INT;
+            v->shape = SH_S_SCALAR;
             v->loopVar = true;
         }
         bputf(o, "loop %s in %d..%s {", nb, lo, hi);
-        cx->forms |= F_FOR;
+        cx->forms |= SH_F_FOR;
         return o->ok;
     }
-    if (i + 3 > j || t[i + 1].k != T_WORD || !isIdentSpan(t[i + 1].a, t[i + 1].b) || !tokIs(&t[i + 2], "in"))
+    if (i + 3 > j || t[i + 1].k != SH_T_WORD || !isIdentSpan(t[i + 1].a, t[i + 1].b) || !tokIs(&t[i + 2], "in"))
         return false;
     SVar *v = addV(cx, t[i + 1].a, t[i + 1].b, false);
     if (!v) return false;
     char lb[EB];
     SBuf lo;
     binit(&lo, lb, sizeof(lb));
-    ST et = { K_NONE, S_SCALAR };
+    ST et = { SH_K_NONE, SH_S_SCALAR };
     int nw = j - (i + 3);
     if (nw == 1) {
         const Tok *w = &t[i + 3];
@@ -2631,7 +2631,7 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         char tail;
         if (sscanf(w->a, "{%d..%d}%n", &a1, &b1, &n1) == 2 && w->a + n1 == w->b) {
             bputf(&lo, "%d..%d", a1, b1 + 1);
-            et.k = K_INT;
+            et.k = SH_K_INT;
             (void)tail;
         } else {
             Parts *P = (Parts *)malloc(sizeof(Parts));
@@ -2639,13 +2639,13 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
             bool ok = wordParts(cx, w->a, w->b, P) && P->n == 1 && !P->lit[0];
             if (ok) {
                 EV ev = P->ev[0];
-                if (ev.t.shape == S_LIST || (cx->typesOnly && ev.t.k == K_NONE)) {
+                if (ev.t.shape == SH_S_LIST || (cx->typesOnly && ev.t.k == SH_K_NONE)) {
                     bput(&lo, P->s[0]);
                     et.k = ev.t.k;
-                } else if (ev.t.k == K_TEXT && !P->quoted) {
+                } else if (ev.t.k == SH_K_TEXT && !P->quoted) {
                     /* `for w in $text`: its words */
                     bputf(&lo, "split(%s, \" \")", P->s[0]);
-                    et.k = K_TEXT;
+                    et.k = SH_K_TEXT;
                 } else ok = false;
             }
             free(P);
@@ -2654,7 +2654,7 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     } else {
         bput(&lo, "[");
         for (int k = i + 3; k < j; k++) {
-            if (t[k].k != T_WORD) return false;
+            if (t[k].k != SH_T_WORD) return false;
             char eb[EB];
             SBuf eo;
             binit(&eo, eb, sizeof(eb));
@@ -2662,14 +2662,14 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
             if (!wordVal(cx, t[k].a, t[k].b, &eo, &ev)) return false;
             if (k > i + 3) bput(&lo, ", ");
             bput(&lo, eb);
-            if (et.k == K_NONE) et.k = ev.t.k;
+            if (et.k == SH_K_NONE) et.k = ev.t.k;
             else if (et.k != ev.t.k) return false;
         }
         bput(&lo, "]");
     }
     if (cx->typesOnly) {
         v->as |= kBit(et.k);
-        v->shape = S_SCALAR;
+        v->shape = SH_S_SCALAR;
         v->loopVar = true;
         if (!v->seen) {
             v->seen = true;
@@ -2678,7 +2678,7 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         }
     }
     bputf(o, "loop %s in %s {", v->name, lb);
-    cx->forms |= F_FOR;
+    cx->forms |= SH_F_FOR;
     return o->ok;
 }
 
@@ -2687,7 +2687,7 @@ static bool forHead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
 static bool whileRead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     SLine *L = &cx->L[cx->line];
     char sep[32] = "\" \"";
-    if (i < j && t[i].k == T_WORD && t[i].b - t[i].a > 4 && strncmp(t[i].a, "IFS=", 4) == 0) {
+    if (i < j && t[i].k == SH_T_WORD && t[i].b - t[i].a > 4 && strncmp(t[i].a, "IFS=", 4) == 0) {
         const char *sa = t[i].a + 4, *sb = t[i].b;
         if (sb - sa >= 2 && (*sa == '\'' || *sa == '"') && sb[-1] == *sa) {
             sa++;
@@ -2701,13 +2701,13 @@ static bool whileRead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     const char *names[9], *namesE[9], *arr = NULL, *arrE = NULL;
     int nn = 0;
     for (int k = i + 1; k < j; k++) {
-        if (t[k].k != T_WORD) return false;
+        if (t[k].k != SH_T_WORD) return false;
         const Tok *w = &t[k];
         if (w->a[0] == '-') {
             for (const char *z = w->a + 1; z < w->b; z++)
                 if (!strchr("ra", *z)) return false;
             if (w->b[-1] == 'a') {
-                if (k + 1 >= j || t[k + 1].k != T_WORD) return false;
+                if (k + 1 >= j || t[k + 1].k != SH_T_WORD) return false;
                 k++;
                 arr = t[k].a;
                 arrE = t[k].b;
@@ -2730,24 +2730,24 @@ static bool whileRead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
     for (int q = 0; q < 3 && !lv; q++)
         if (!findV(cx, kLine[q], kLine[q] + strlen(kLine[q]))) lv = kLine[q];
     if (!lv) return false;
-    if (sv.t.shape == S_LIST) bputf(o, "loop %s in %s {", lv, sb);
-    else if (sv.t.k == K_TEXT || (cx->typesOnly && sv.t.k == K_NONE)) bputf(o, "loop %s in split(%s, \"\\n\") {", lv, sb);
+    if (sv.t.shape == SH_S_LIST) bputf(o, "loop %s in %s {", lv, sb);
+    else if (sv.t.k == SH_K_TEXT || (cx->typesOnly && sv.t.k == SH_K_NONE)) bputf(o, "loop %s in split(%s, \"\\n\") {", lv, sb);
     else return false;
-    cx->forms |= F_HERE | F_READ;
+    cx->forms |= SH_F_HERE | SH_F_READ;
     if (arr) {
         SVar *v = addV(cx, arr, arrE, false);
         if (!v) return false;
-        if (cx->typesOnly) v->shape = S_LIST;
+        if (cx->typesOnly) v->shape = SH_S_LIST;
         char call[96];
         snprintf(call, sizeof(call), "split(%s, %s)", lv, sep);
         bput(o, " ");
-        return assignTo(cx, v, call, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false);
+        return assignTo(cx, v, call, (EV){ { SH_K_TEXT, SH_S_LIST }, -1, SH_P_PRIM }, o, false);
     }
     if (nn == 1) {
         SVar *v = addV(cx, names[0], namesE[0], false);
         if (!v) return false;
         bput(o, " ");
-        return assignTo(cx, v, lv, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false);
+        return assignTo(cx, v, lv, (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM }, o, false);
     }
     const char *fl = findVs(cx, "fields") ? "readFields" : "fields";
     bputf(o, " let %s: Text[] = split(%s, %s); loop length(%s) < %d { %s = %s + [\"\"]; }", fl, lv, sep, fl, nn, fl, fl);
@@ -2760,7 +2760,7 @@ static bool whileRead(SCx *cx, Tok *t, int i, int j, SBuf *o) {
         bput(o, " ");
         /* while the types are found, every name gets its `Text`: a pass that
          * stopped at the first untyped one typed only three of them */
-        if (!assignTo(cx, v, el, (EV){ { K_TEXT, S_SCALAR }, -1, P_PRIM }, o, false) && !cx->typesOnly) return false;
+        if (!assignTo(cx, v, el, (EV){ { SH_K_TEXT, SH_S_SCALAR }, -1, SH_P_PRIM }, o, false) && !cx->typesOnly) return false;
     }
     return o->ok;
 }
@@ -2782,14 +2782,14 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
         int then = kwAtLevel(t, i + 1, j, "then");
         if (then < 0) return false;
         int ce = then;
-        if (ce > i + 1 && t[ce - 1].k == T_SEMI) ce--;
+        if (ce > i + 1 && t[ce - 1].k == SH_T_SEMI) ce--;
         char cb[EB];
         SBuf co;
         binit(&co, cb, sizeof(cb));
         int cp;
         if (!condOf(cx, t, i + 1, ce, &co, &cp)) return false;
         bputf(o, "if %s {", cb);
-        cx->forms |= F_IF;
+        cx->forms |= SH_F_IF;
         int end = compoundEnd(t, i, j);
         int stop = end < 0 ? j : end - 1;
         int k = then + 1;
@@ -2807,7 +2807,7 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
                 int th = kwAtLevel(t, el + 1, stop, "then");
                 if (th < 0) return false;
                 int ce2 = th;
-                if (t[ce2 - 1].k == T_SEMI) ce2--;
+                if (t[ce2 - 1].k == SH_T_SEMI) ce2--;
                 char c2[EB];
                 SBuf c2o;
                 binit(&c2o, c2, sizeof(c2));
@@ -2828,12 +2828,12 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
         int doK = kwAtLevel(t, i + 1, j, "do");
         if (doK < 0) return false;
         int he = doK;
-        if (he > i + 1 && t[he - 1].k == T_SEMI) he--;
+        if (he > i + 1 && t[he - 1].k == SH_T_SEMI) he--;
         if (tokIs(&t[i], "for")) {
             if (!forHead(cx, t, i, he, o)) return false;
         } else if (tokIs(&t[i], "while") && cx->L[cx->line].hsA) {
             if (!whileRead(cx, t, i + 1, he, o)) return false;
-            cx->forms |= F_FOR;
+            cx->forms |= SH_F_FOR;
         } else {
             char cb[EB];
             SBuf co;
@@ -2842,7 +2842,7 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
             if (!condOf(cx, t, i + 1, he, &co, &cp)) return false;
             if (tokIs(&t[i], "until")) bputf(o, "loop !(%s) {", cb);
             else bputf(o, "loop %s {", cb);
-            cx->forms |= F_FOR;
+            cx->forms |= SH_F_FOR;
         }
         int end = compoundEnd(t, i, j);
         int stop = end < 0 ? j : end - 1;
@@ -2862,15 +2862,15 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
     }
     /* `c && cmd`, `c || cmd`, `c || { a; b; }` */
     for (int k = i; k < j; k++) {
-        if (t[k].k == T_WORD && tokIs(&t[k], "{")) {
+        if (t[k].k == SH_T_WORD && tokIs(&t[k], "{")) {
             int e = compoundEnd(t, k, j);
             if (e < 0) return false;
             k = e - 1;
             continue;
         }
-        if (t[k].k != T_AND && t[k].k != T_OR) continue;
+        if (t[k].k != SH_T_AND && t[k].k != SH_T_OR) continue;
         for (int q = k + 1; q < j; q++)
-            if (t[q].k == T_AND || t[q].k == T_OR) {
+            if (t[q].k == SH_T_AND || t[q].k == SH_T_OR) {
                 if (tokIs(&t[k + 1], "{")) break;
                 return false;
             }
@@ -2884,13 +2884,13 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
         binit(&bo, bb, sizeof(bb));
         int op2 = 0;
         if (!xlCommand(cx, t, k + 1, j, &bo, &op2) || op2) return false;
-        if (t[k].k == T_AND) bputf(o, "if %s { %s }", cb, bb);
+        if (t[k].k == SH_T_AND) bputf(o, "if %s { %s }", cb, bb);
         else {
             bput(o, "if !");
-            wrap(o, cb, cp, P_UN);
+            wrap(o, cb, cp, SH_P_UN);
             bputf(o, " { %s }", bb);
         }
-        cx->forms |= F_COND;
+        cx->forms |= SH_F_COND;
         return o->ok;
     }
     return xlSimple(cx, t, i, j, o);
@@ -2900,7 +2900,7 @@ static bool xlCommandIn(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
 static bool xlList(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
     int k = i;
     while (k < j) {
-        if (t[k].k == T_SEMI) {
+        if (t[k].k == SH_T_SEMI) {
             k++;
             continue;
         }
@@ -2910,7 +2910,7 @@ static bool xlList(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
             if (e < 0) e = j;
         } else {
             e = k;
-            while (e < j && t[e].k != T_SEMI) {
+            while (e < j && t[e].k != SH_T_SEMI) {
                 if (tokIs(&t[e], "{")) {
                     int ce = compoundEnd(t, e, j);
                     if (ce < 0) return false;
@@ -2926,13 +2926,13 @@ static bool xlList(SCx *cx, Tok *t, int i, int j, SBuf *o, int *opens) {
         /* `read -ra; parts <<< "$line"`: a `;` put inside the command, and
          * `read -ra; parts = "$line"` after it (a model tester's rounds 1329 and 1330) */
         if (tokIs(&t[k], "read") && e - k >= 2 && e < j && t[e - 1].a[0] == '-' && t[e - 1].b[-1] == 'a' &&
-            e + 4 <= j && t[e + 1].k == T_WORD && (t[e + 2].k == T_HERE || tokIs(&t[e + 2], "=")) &&
-            t[e + 3].k == T_WORD && (e + 4 == j || t[e + 4].k == T_SEMI)) {
+            e + 4 <= j && t[e + 1].k == SH_T_WORD && (t[e + 2].k == SH_T_HERE || tokIs(&t[e + 2], "=")) &&
+            t[e + 3].k == SH_T_WORD && (e + 4 == j || t[e + 4].k == SH_T_SEMI)) {
             Tok jt[MAXTOK];
             int n = 0;
             for (int q = k; q < e + 4; q++)
                 if (q != e) jt[n++] = t[q];
-            jt[n - 2].k = T_HERE;
+            jt[n - 2].k = SH_T_HERE;
             if (!xlCommand(cx, jt, 0, n, &so, opens)) return false;
             e += 4;
         } else if (!xlCommand(cx, t, k, e, &so, opens)) return false;
@@ -3004,22 +3004,22 @@ static bool fnHead(const char *a, const char *b, const char **na, const char **n
 /* `Int`, `Text[]`, `Map[Text, Int]` */
 static bool aethType(const char *a, const char *b, ST *t) {
     trimSp(&a, &b);
-    t->shape = S_SCALAR;
+    t->shape = SH_S_SCALAR;
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
-        t->shape = S_LIST;
+        t->shape = SH_S_LIST;
         b -= 2;
     } else if (b - a > 5 && !strncmp(a, "Map[", 4) && b[-1] == ']') {
         const char *c = memchr(a, ',', (size_t)(b - a));
         if (!c) return false;
-        t->shape = S_MAP;
+        t->shape = SH_S_MAP;
         a = c + 1;
         b--;
         trimSp(&a, &b);
     }
-    if (spanIs(a, b, "Int")) t->k = K_INT;
-    else if (spanIs(a, b, "Real")) t->k = K_REAL;
-    else if (spanIs(a, b, "Text")) t->k = K_TEXT;
-    else if (spanIs(a, b, "Bool")) t->k = K_BOOL;
+    if (spanIs(a, b, "Int")) t->k = SH_K_INT;
+    else if (spanIs(a, b, "Real")) t->k = SH_K_REAL;
+    else if (spanIs(a, b, "Text")) t->k = SH_K_TEXT;
+    else if (spanIs(a, b, "Bool")) t->k = SH_K_BOOL;
     else return false;
     return true;
 }
@@ -3089,17 +3089,17 @@ static const char *aethExprEnd(const char *a, const char *b, bool brace) {
 static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *places) {
     trimSp(&a, &b);
     *places = -1;
-    *t = (ST){ K_NONE, S_SCALAR };
+    *t = (ST){ SH_K_NONE, SH_S_SCALAR };
     if (a >= b) return false;
     static const struct {
         const char *call;
         int k, shape;
     } kCalls[] = {
-        { "split(", K_TEXT, S_LIST },        { "keys(", K_TEXT, S_LIST },      { "sorted(keys(", K_TEXT, S_LIST },
-        { "length(", K_INT, S_SCALAR },      { "parse_int(", K_INT, S_SCALAR }, { "int(", K_INT, S_SCALAR },
-        { "parse_float(", K_REAL, S_SCALAR }, { "real(", K_REAL, S_SCALAR },   { "format_float(", K_TEXT, S_SCALAR },
-        { "int_to_text(", K_TEXT, S_SCALAR }, { "join(", K_TEXT, S_SCALAR },   { "trim(", K_TEXT, S_SCALAR },
-        { "is_digit(", K_BOOL, S_SCALAR },   { "has(", K_BOOL, S_SCALAR },
+        { "split(", SH_K_TEXT, SH_S_LIST },        { "keys(", SH_K_TEXT, SH_S_LIST },      { "sorted(keys(", SH_K_TEXT, SH_S_LIST },
+        { "length(", SH_K_INT, SH_S_SCALAR },      { "parse_int(", SH_K_INT, SH_S_SCALAR }, { "int(", SH_K_INT, SH_S_SCALAR },
+        { "parse_float(", SH_K_REAL, SH_S_SCALAR }, { "real(", SH_K_REAL, SH_S_SCALAR },   { "format_float(", SH_K_TEXT, SH_S_SCALAR },
+        { "int_to_text(", SH_K_TEXT, SH_S_SCALAR }, { "join(", SH_K_TEXT, SH_S_SCALAR },   { "trim(", SH_K_TEXT, SH_S_SCALAR },
+        { "is_digit(", SH_K_BOOL, SH_S_SCALAR },   { "has(", SH_K_BOOL, SH_S_SCALAR },
     };
     for (size_t i = 0; i < sizeof(kCalls) / sizeof(kCalls[0]); i++)
         if ((size_t)(b - a) > strlen(kCalls[i].call) && !strncmp(a, kCalls[i].call, strlen(kCalls[i].call))) {
@@ -3107,21 +3107,21 @@ static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *plac
             return true;
         }
     if (*a == '"') {
-        *t = (ST){ K_TEXT, S_SCALAR };
+        *t = (ST){ SH_K_TEXT, SH_S_SCALAR };
         return true;
     }
     if (isdigit((unsigned char)*a) || (*a == '-' && a + 1 < b && isdigit((unsigned char)a[1]))) {
         const char *c = a + 1;
         while (c < b && (isdigit((unsigned char)*c) || *c == '.')) c++;
-        *t = (ST){ memchr(a, '.', (size_t)(c - a)) ? K_REAL : K_INT, S_SCALAR };
+        *t = (ST){ memchr(a, '.', (size_t)(c - a)) ? SH_K_REAL : SH_K_INT, SH_S_SCALAR };
         return true;
     }
     if (spanIs(a, b, "true") || spanIs(a, b, "false")) {
-        *t = (ST){ K_BOOL, S_SCALAR };
+        *t = (ST){ SH_K_BOOL, SH_S_SCALAR };
         return true;
     }
     if (*a == '{') {
-        *t = (ST){ K_NONE, S_MAP };
+        *t = (ST){ SH_K_NONE, SH_S_MAP };
         return true;
     }
     if (*a == '[') {
@@ -3129,8 +3129,8 @@ static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *plac
         ST et;
         int ep;
         if (e > a + 1) aethExprType(cx, a + 1, e, &et, &ep);
-        else et.k = K_NONE;
-        *t = (ST){ et.k, S_LIST };
+        else et.k = SH_K_NONE;
+        *t = (ST){ et.k, SH_S_LIST };
         return true;
     }
     if (!strncmp(a, "get(", 4)) {
@@ -3138,7 +3138,7 @@ static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *plac
         while (ne < b && wordCh(*ne)) ne++;
         SVar *v = findV(cx, a + 4, ne);
         if (!v) return false;
-        *t = (ST){ v->t.k, S_SCALAR };
+        *t = (ST){ v->t.k, SH_S_SCALAR };
         return true;
     }
     if (identStart(*a)) {
@@ -3155,11 +3155,11 @@ static bool aethExprType(SCx *cx, const char *a, const char *b, ST *t, int *plac
         noteUse(cx, v);
         *t = v->t;
         *places = v->places;
-        if (ne < b && *ne == '[') t->shape = S_SCALAR;
+        if (ne < b && *ne == '[') t->shape = SH_S_SCALAR;
         /* `a / b` of `Int`s is a `Real` */
         for (const char *c = ne; c + 2 < b; c++)
-            if (c[0] == ' ' && c[1] == '/' && c[2] == ' ' && t->k == K_INT) t->k = K_REAL;
-        return t->k != K_NONE;
+            if (c[0] == ' ' && c[1] == '/' && c[2] == ' ' && t->k == SH_K_INT) t->k = SH_K_REAL;
+        return t->k != SH_K_NONE;
     }
     return false;
 }
@@ -3170,7 +3170,7 @@ static void aethDeclare(SCx *cx, const char *na, const char *ne, ST t, int place
     if (!v) return;
     if (cx->typesOnly) {
         v->fixed = true;
-        if (t.k != K_NONE || v->t.k == K_NONE) v->t = t;
+        if (t.k != SH_K_NONE || v->t.k == SH_K_NONE) v->t = t;
         v->shape = t.shape;
         if (places >= 0) v->places = places;
         if (loopVar) v->loopVar = true;
@@ -3206,19 +3206,19 @@ static void aethScan(SCx *cx, int l) {
             const char *d = skipSp(ne, b), *eq = memchr(d, '=', (size_t)(b - d));
             if (!eq || ne == na) continue;
             const char *ve = aethExprEnd(eq + 1, b, false);
-            ST t = { K_NONE, S_SCALAR };
+            ST t = { SH_K_NONE, SH_S_SCALAR };
             int places = -1;
             ST et;
             int ep;
             bool known = aethExprType(cx, eq + 1, ve, &et, &ep);
             if (*d == ':') {
                 if (!aethType(d + 1, eq, &t)) continue;
-                if (known && t.k == K_REAL) places = ep;
+                if (known && t.k == SH_K_REAL) places = ep;
             } else if (known) {
                 t = et;
                 places = ep;
             }
-            if (t.shape == S_SCALAR && t.k == K_REAL && places < 0 && known && et.k == K_REAL) places = ep;
+            if (t.shape == SH_S_SCALAR && t.k == SH_K_REAL && places < 0 && known && et.k == SH_K_REAL) places = ep;
             aethDeclare(cx, na, ne, t, places, false);
             c = ve - 1;
             prev = ' ';
@@ -3228,13 +3228,13 @@ static void aethScan(SCx *cx, int l) {
             const char *in = skipSp(ne, b);
             if (ne == na || b - in < 3 || strncmp(in, "in ", 3)) continue;
             const char *ea = in + 3, *ee = aethExprEnd(ea, b, true);
-            ST t = { K_NONE, S_SCALAR }, et;
+            ST t = { SH_K_NONE, SH_S_SCALAR }, et;
             int ep;
             bool range = false;
             for (const char *z = ea; z + 1 < ee; z++)
                 if (z[0] == '.' && z[1] == '.') range = true;
-            if (range) t.k = K_INT;
-            else if (aethExprType(cx, ea, ee, &et, &ep) && et.shape == S_LIST) t.k = et.k;
+            if (range) t.k = SH_K_INT;
+            else if (aethExprType(cx, ea, ee, &et, &ep) && et.shape == SH_S_LIST) t.k = et.k;
             aethDeclare(cx, na, ne, t, -1, true);
         } else if (b - c > 3 && !strncmp(c, "fn ", 3) && cx->fnCur >= 0) {
             SFn *f = &cx->f[cx->fnCur];
@@ -3339,14 +3339,14 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
     const char *c = skipSp(L->a, L->b);
     if (!(L->b - c > 5 && strncmp(c, "case ", 5) == 0)) return -1;
     const char *wa = skipSp(c + 5, L->b), *we = wordEnd(wa, L->b);
-    if (!we) return X_FAIL;
+    if (!we) return SH_X_FAIL;
     const char *in = skipSp(we, L->b);
-    if (!(L->b - in == 2 && strncmp(in, "in", 2) == 0)) return X_FAIL;
+    if (!(L->b - in == 2 && strncmp(in, "in", 2) == 0)) return SH_X_FAIL;
     char sb[EB];
     SBuf so;
     binit(&so, sb, sizeof(sb));
     EV sv;
-    if (!wordVal(cx, wa, we, &so, &sv)) return X_FAIL;
+    if (!wordVal(cx, wa, we, &so, &sv)) return SH_X_FAIL;
     char chain[EB * 2];
     SBuf co;
     binit(&co, chain, sizeof(chain));
@@ -3362,7 +3362,7 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
     binit(&dbo, dbody, sizeof(dbody));
     for (int k = l + 1; k <= cx->n; k++) {
         SLine *A = &cx->L[k];
-        if (A->kind == L_BLANK || A->kind == L_COMMENT) continue;
+        if (A->kind == SH_L_BLANK || A->kind == SH_L_COMMENT) continue;
         const char *p = A->a;
         if (A->b - p == 4 && strncmp(p, "esac", 4) == 0) {
             end = k;
@@ -3374,24 +3374,24 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
                 rp = z;
                 break;
             }
-        if (!rp || A->b - p < 3 || strncmp(A->b - 2, ";;", 2) != 0) return X_FAIL;
+        if (!rp || A->b - p < 3 || strncmp(A->b - 2, ";;", 2) != 0) return SH_X_FAIL;
         cx->line = k;
         const char *ba = rp + 1, *bb2 = A->b - 2;
         Tok t[MAXTOK];
         int n = tokenize(ba, bb2, t, MAXTOK);
-        if (n < 0) return X_FAIL;
+        if (n < 0) return SH_X_FAIL;
         char bodyB[EB];
         SBuf bo;
         binit(&bo, bodyB, sizeof(bodyB));
         int opens = 0;
-        if (!xlList(cx, t, 0, n, &bo, &opens) || opens) return X_FAIL;
+        if (!xlList(cx, t, 0, n, &bo, &opens) || opens) return SH_X_FAIL;
         cx->line = l;
         if (rp - p == 1 && *p == '*') {
             dflt = true;
             bput(&dbo, bodyB);
             continue;
         }
-        if (dflt) return X_FAIL;
+        if (dflt) return SH_X_FAIL;
         char cond[EB];
         SBuf cdo;
         binit(&cdo, cond, sizeof(cond));
@@ -3406,7 +3406,7 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
                 pb--;
             }
             for (const char *q = pa; q < pb; q++)
-                if (*q == '*' || *q == '?' || *q == '[' || *q == '$') return X_FAIL;
+                if (*q == '*' || *q == '?' || *q == '[' || *q == '$') return SH_X_FAIL;
             if (np++) bput(&cdo, " || ");
             bput(&cdo, sb);
             bput(&cdo, " == ");
@@ -3420,7 +3420,7 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
         bputf(&co, "%s%s %s { %s%s}", narms ? " else if" : "if", "", cond, bodyB, bo.u ? " " : "");
         narms++;
     }
-    if (!end || narms == 0) return X_FAIL;
+    if (!end || narms == 0) return SH_X_FAIL;
     if (narms == 1 && firstEmpty && dflt) {
         /* `a|b) ;; *) skip ;;`: the other values do the default */
         char neg[EB];
@@ -3430,7 +3430,7 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
             char *bar = strstr(z, " || ");
             if (bar) *bar = '\0';
             char *eq = strstr(z, " == ");
-            if (!eq) return X_FAIL;
+            if (!eq) return SH_X_FAIL;
             if (no.u) bput(&no, " && ");
             bputf(&no, "%.*s != %s", (int)(eq - z), z, eq + 4);
             if (!bar) break;
@@ -3443,12 +3443,12 @@ static int xlCase(SCx *cx, int l, SBuf *o) {
     }
     L->spanEnd = end;
     for (int k = l + 1; k <= end; k++)
-        if (cx->L[k].kind == L_CODE) {
-            cx->L[k].res = X_DEL;
+        if (cx->L[k].kind == SH_L_CODE) {
+            cx->L[k].res = SH_X_DEL;
             snprintf(cx->L[k].why, sizeof(cx->L[k].why), "line %d holds the whole `case`", l);
         }
-    cx->forms |= F_CASE | F_IF;
-    return o->ok ? X_OK : X_FAIL;
+    cx->forms |= SH_F_CASE | SH_F_IF;
+    return o->ok ? SH_X_OK : SH_X_FAIL;
 }
 
 /* `<<'EOF'`, `<<EOF`, `<<-EOF` in a line: its delimiter */
@@ -3527,9 +3527,9 @@ static bool hereLine(SCx *cx, int l, SBuf *o) {
     bput(&lo, "]");
     if (!lo.ok) return false;
     SVar *v = addV(cx, na, ne, cx->fnCur >= 0);
-    if (!v || !assignTo(cx, v, lb, (EV){ { K_TEXT, S_LIST }, -1, P_PRIM }, o, false)) return false;
+    if (!v || !assignTo(cx, v, lb, (EV){ { SH_K_TEXT, SH_S_LIST }, -1, SH_P_PRIM }, o, false)) return false;
     L->spanEnd = L->hereEnd;
-    cx->forms |= F_HERE;
+    cx->forms |= SH_F_HERE;
     return o->ok;
 }
 
@@ -3562,7 +3562,7 @@ static bool predFn(SCx *cx, SFn *f, const char *a, const char *b, SBuf *o) {
     int n = tokenize(a, b, t, MAXTOK);
     if (n <= 0) return false;
     f->pred = true;
-    f->ret = (ST){ K_BOOL, S_SCALAR };
+    f->ret = (ST){ SH_K_BOOL, SH_S_SCALAR };
     f->retSet = true;
     char cb[EB];
     SBuf co;
@@ -3570,7 +3570,7 @@ static bool predFn(SCx *cx, SFn *f, const char *a, const char *b, SBuf *o) {
     int cp;
     if (!condOf(cx, t, 0, n, &co, &cp)) return false;
     bputf(o, "ret %s;", cb);
-    cx->forms |= F_PRED;
+    cx->forms |= SH_F_PRED;
     return o->ok;
 }
 
@@ -3580,17 +3580,17 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
     cx->forms = 0;
     cx->ntmp = 0;
     cx->ifsLine = false;
-    if (L->kind == L_BLANK) return X_SAME;
-    if (L->kind == L_COMMENT) {
-        if (L->cm[0] != '#') return X_SAME;
-        if (l == 1 && L->cm[1] == '!') return X_SAME;
+    if (L->kind == SH_L_BLANK) return SH_X_SAME;
+    if (L->kind == SH_L_COMMENT) {
+        if (L->cm[0] != '#') return SH_X_SAME;
+        if (l == 1 && L->cm[1] == '!') return SH_X_SAME;
         const char *t = skipSp(L->cm + 1, L->le), *te = L->le;
         trimSp(&t, &te);
         bputf(o, "// %.*s", (int)(te - t), t);
-        L->forms = F_CMT;
-        return o->ok ? X_OK : X_FAIL;
+        L->forms = SH_F_CMT;
+        return o->ok ? SH_X_OK : SH_X_FAIL;
     }
-    if (L->res == X_DEL && L->spanEnd < 0) return X_DEL;
+    if (L->res == SH_X_DEL && L->spanEnd < 0) return SH_X_DEL;
     /* the function this line is in */
     cx->fnCur = -1;
     for (int i = 0; i < cx->nf; i++)
@@ -3603,7 +3603,7 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
     if ((L->b - c >= 4 && strncmp(c, "set ", 4) == 0) || spanIs(c, L->b, "exit 0") || spanIs(c, L->b, "exit")) {
         snprintf(L->why, sizeof(L->why), "%s", c[0] == 's' ? "an Aether program stops at its first error"
                                                            : "an Aether program ends after its last line");
-        return X_DEL;
+        return SH_X_DEL;
     }
     /* the hoisted names' `let`s */
     char hb[EB];
@@ -3615,46 +3615,46 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
             if (v->hoistLine != l || v->declared) continue;
             char tt[48];
             const char *dv = defaultOf(v->t);
-            if (!typeText(v->t, tt, sizeof(tt)) || !dv) return X_FAIL;
+            if (!typeText(v->t, tt, sizeof(tt)) || !dv) return SH_X_FAIL;
             bputf(&ho, "%slet %s: %s = %s;", ho.u ? " " : "", v->name, tt, dv);
             v->declared = true;
         }
     if (L->aeth) {
         /* in Aether already: what it declares, and the `let`s it must carry */
         aethScan(cx, l);
-        if (!ho.u) return X_SAME;
+        if (!ho.u) return SH_X_SAME;
         bputf(o, "%s %.*s", hb, (int)(L->b - L->a), L->a);
-        L->forms = F_DECL;
-        return o->ok ? X_OK : X_FAIL;
+        L->forms = SH_F_DECL;
+        return o->ok ? SH_X_OK : SH_X_FAIL;
     }
     /* a function's head */
     const char *na, *ne, *rest;
     if (L->hereEnd > l) {
-        if (!hereLine(cx, l, &body2)) return X_FAIL;
+        if (!hereLine(cx, l, &body2)) return SH_X_FAIL;
     } else if (fnHead(c, L->b, &na, &ne, &rest)) {
         SFn *f = findF(cx, na, ne);
-        if (!f) return X_FAIL;
+        if (!f) return SH_X_FAIL;
         cx->fnCur = (int)(f - cx->f);
         const char *r1 = skipSp(rest, L->b);
         char pb[EB];
         SBuf po;
         binit(&po, pb, sizeof(pb));
-        if (r1 < L->b && !predFn(cx, f, r1, L->b, &po)) return X_FAIL;
+        if (r1 < L->b && !predFn(cx, f, r1, L->b, &po)) return SH_X_FAIL;
         bputf(&body2, "fn %s(", f->name);
         for (int p = 0; p < f->nparams; p++) {
-            if (f->pvar[p] < 0) return X_FAIL;
+            if (f->pvar[p] < 0) return SH_X_FAIL;
             SVar *v = &cx->v[f->pvar[p]];
             char tt[48];
-            if (!typeText(v->t, tt, sizeof(tt)) && !cx->typesOnly) return X_FAIL;
+            if (!typeText(v->t, tt, sizeof(tt)) && !cx->typesOnly) return SH_X_FAIL;
             bputf(&body2, "%s%s: %s", p ? ", " : "", v->name, cx->typesOnly ? "T" : tt);
             v->declared = true;
         }
         char rt[48] = "Void";
         if (f->pred) snprintf(rt, sizeof(rt), "Bool");
-        else if (f->value && !typeText(f->ret, rt, sizeof(rt)) && !cx->typesOnly) return X_FAIL;
+        else if (f->value && !typeText(f->ret, rt, sizeof(rt)) && !cx->typesOnly) return SH_X_FAIL;
         bputf(&body2, ") -> %s {", rt);
         if (po.u) bputf(&body2, " %s }", pb);
-        else cx->forms |= F_FN;
+        else cx->forms |= SH_F_FN;
     } else if (halfLet(c, L->b)) {
         /* `let level: Type = ${parts[0]}`: the Bash `level=${parts[0]}` it stands for */
         const char *na = skipSp(c + 4, L->b), *ne = na;
@@ -3669,54 +3669,54 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
         while (vb > va && (vb[-1] == ';' || vb[-1] == ' ')) vb--;
         char wb[EB * 2];
         int wn = snprintf(wb, sizeof(wb), "%.*s=%.*s", (int)(ne - na), na, (int)(vb - va), va);
-        if (wn <= 0 || (size_t)wn >= sizeof(wb)) return X_FAIL;
+        if (wn <= 0 || (size_t)wn >= sizeof(wb)) return SH_X_FAIL;
         /* `("a" "b")` with a space after `=`'s `(` and none in its strings */
-        Tok w = { T_WORD, wb, wb + wn };
+        Tok w = { SH_T_WORD, wb, wb + wn };
         ST dt;
         SVar *v = addV(cx, na, ne, cx->fnCur >= 0);
         if (v && cx->typesOnly && ta && aethType(ta, te, &dt)) {
             v->as |= kBit(dt.k);
-            if (dt.shape != S_SCALAR) v->shape = dt.shape;
+            if (dt.shape != SH_S_SCALAR) v->shape = dt.shape;
         }
-        if (!xlAssign(cx, &w, &body2, cx->fnCur >= 0)) return X_FAIL;
+        if (!xlAssign(cx, &w, &body2, cx->fnCur >= 0)) return SH_X_FAIL;
     } else {
         int cr = xlCase(cx, l, &body2);
-        if (cr == X_FAIL) return X_FAIL;
+        if (cr == SH_X_FAIL) return SH_X_FAIL;
         if (cr < 0) {
             Tok t[MAXTOK];
             int n = tokenize(c, L->b, t, MAXTOK);
-            if (n < 0) return X_FAIL;
+            if (n < 0) return SH_X_FAIL;
             int k = 0;
             /* the closers in front */
             while (k < n) {
                 if (tokIs(&t[k], "fi") || tokIs(&t[k], "done") || tokIs(&t[k], "esac") || tokIs(&t[k], "}")) {
                     bput(&body2, body2.u ? " }" : "}");
-                    cx->forms |= F_CLOSE;
+                    cx->forms |= SH_F_CLOSE;
                     k++;
                     /* `done <<< "$data"`: its loop's head reads the lines */
-                    if (k + 1 < n && t[k].k == T_HERE && t[k + 1].k == T_WORD && L->doneHere) k += 2;
-                    if (k < n && t[k].k == T_REDIR) return X_FAIL;
-                    if (k < n && t[k].k == T_SEMI) k++;
+                    if (k + 1 < n && t[k].k == SH_T_HERE && t[k + 1].k == SH_T_WORD && L->doneHere) k += 2;
+                    if (k < n && t[k].k == SH_T_REDIR) return SH_X_FAIL;
+                    if (k < n && t[k].k == SH_T_SEMI) k++;
                     continue;
                 }
                 if (tokIs(&t[k], "else")) {
                     bput(&body2, body2.u ? " } else {" : "} else {");
-                    cx->forms |= F_IF;
+                    cx->forms |= SH_F_IF;
                     k++;
                     continue;
                 }
                 if (tokIs(&t[k], "elif")) {
                     int th = kwAtLevel(t, k + 1, n, "then");
-                    if (th < 0) return X_FAIL;
+                    if (th < 0) return SH_X_FAIL;
                     int ce = th;
-                    if (t[ce - 1].k == T_SEMI) ce--;
+                    if (t[ce - 1].k == SH_T_SEMI) ce--;
                     char cb[EB];
                     SBuf co;
                     binit(&co, cb, sizeof(cb));
                     int cp;
-                    if (!condOf(cx, t, k + 1, ce, &co, &cp)) return X_FAIL;
+                    if (!condOf(cx, t, k + 1, ce, &co, &cp)) return SH_X_FAIL;
                     bputf(&body2, "%s} else if %s {", body2.u ? " " : "", cb);
-                    cx->forms |= F_IF;
+                    cx->forms |= SH_F_IF;
                     k = th + 1;
                     continue;
                 }
@@ -3727,7 +3727,7 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
                 SBuf so;
                 binit(&so, sb, sizeof(sb));
                 int opens = 0;
-                if (!xlList(cx, t, k, n, &so, &opens)) return X_FAIL;
+                if (!xlList(cx, t, k, n, &so, &opens)) return SH_X_FAIL;
                 if (so.u) {
                     if (body2.u) bput(&body2, " ");
                     bput(&body2, sb);
@@ -3744,14 +3744,14 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
         const char *t = skipSp(L->cm + 1, L->le), *te = L->le;
         trimSp(&t, &te);
         bputf(o, " // %.*s", (int)(te - t), t);
-        cx->forms |= F_CMT;
+        cx->forms |= SH_F_CMT;
     }
-    if (!o->ok || !body2.ok || !ho.ok) return X_FAIL;
+    if (!o->ok || !body2.ok || !ho.ok) return SH_X_FAIL;
     L->forms = cx->forms;
     if (o->u == 0) {
         if (cx->ifsLine) snprintf(L->why, sizeof(L->why), "`split(text, \",\")` takes its separator itself");
         else snprintf(L->why, sizeof(L->why), "Aether declares a name where it is first set");
-        return X_DEL;
+        return SH_X_DEL;
     }
     /* the same as the line, but for spaces */
     char x1[3000], x2[3000];
@@ -3761,8 +3761,8 @@ static int xlLine(SCx *cx, int l, SBuf *o) {
     for (const char *z = o->s; *z && k2 + 1 < sizeof(x2); z++)
         if (*z != ' ' && *z != '\t') x2[k2++] = *z;
     x1[k1] = x2[k2] = '\0';
-    if (!strcmp(x1, x2)) return X_SAME;
-    return X_OK;
+    if (!strcmp(x1, x2)) return SH_X_SAME;
+    return SH_X_OK;
 }
 
 /* ---- the program ---- */
@@ -3828,10 +3828,10 @@ static void freePlan(SCx *cx) {
 /* the line that opens the block at depth `d` around line l */
 static int openerAt(SCx *cx, int l, int d) {
     for (int k = l; k >= 1; k--)
-        if (cx->L[k].kind == L_CODE && cx->L[k].inDepth == d && cx->L[k].depth > d - 1 && k < l) {
+        if (cx->L[k].kind == SH_L_CODE && cx->L[k].inDepth == d && cx->L[k].depth > d - 1 && k < l) {
             /* a line at depth d that the next line is deeper than */
             int nx = k + 1;
-            while (nx <= cx->n && cx->L[nx].kind != L_CODE) nx++;
+            while (nx <= cx->n && cx->L[nx].kind != SH_L_CODE) nx++;
             if (nx <= cx->n && cx->L[nx].inDepth > d) return k;
         }
     return 0;
@@ -3839,21 +3839,21 @@ static int openerAt(SCx *cx, int l, int d) {
 
 static void settle(SVar *v) {
     if (v->fixed) return;
-    int k = K_NONE;
-    if (v->shape == S_LIST || v->shape == S_MAP) {
-        if (v->as & A_REAL) k = K_REAL;
-        else if (v->arith || (v->as & A_INT && !(v->as & A_TEXT))) k = K_INT;
-        else if (v->as & A_TEXT) k = K_TEXT;
-        else if (v->as & A_BOOL) k = K_BOOL;
+    int k = SH_K_NONE;
+    if (v->shape == SH_S_LIST || v->shape == SH_S_MAP) {
+        if (v->as & SH_A_REAL) k = SH_K_REAL;
+        else if (v->arith || (v->as & SH_A_INT && !(v->as & SH_A_TEXT))) k = SH_K_INT;
+        else if (v->as & SH_A_TEXT) k = SH_K_TEXT;
+        else if (v->as & SH_A_BOOL) k = SH_K_BOOL;
     } else {
-        if (v->as & A_TEXT) k = K_TEXT;
+        if (v->as & SH_A_TEXT) k = SH_K_TEXT;
         /* awk's `printf "%.1f"` only printed: Bash's text, `format_float(x, 1)` */
-        else if ((v->as & A_REAL) && v->places >= 0 && !v->arith && !(v->as & A_INT)) k = K_TEXT;
-        else if (v->as & A_REAL) k = K_REAL;
-        else if (v->as & A_INT) k = K_INT;
-        else if (v->as & A_BOOL) k = K_BOOL;
+        else if ((v->as & SH_A_REAL) && v->places >= 0 && !v->arith && !(v->as & SH_A_INT)) k = SH_K_TEXT;
+        else if (v->as & SH_A_REAL) k = SH_K_REAL;
+        else if (v->as & SH_A_INT) k = SH_K_INT;
+        else if (v->as & SH_A_BOOL) k = SH_K_BOOL;
     }
-    v->t = (ST){ k, v->shape < 0 ? S_SCALAR : v->shape };
+    v->t = (ST){ k, v->shape < 0 ? SH_S_SCALAR : v->shape };
 }
 
 static SCx *planFor(const char *src) {
@@ -3881,14 +3881,14 @@ static SCx *planFor(const char *src) {
         L->inDepth = depth;
         if (L->hereBody) {
             /* data, not commands */
-            L->kind = L_CODE;
+            L->kind = SH_L_CODE;
             L->a = a;
             L->b = b;
-            L->res = X_DEL;
+            L->res = SH_X_DEL;
             continue;
         }
         if (a == b) {
-            L->kind = L_BLANK;
+            L->kind = SH_L_BLANK;
             continue;
         }
         L->cm = commentAt(a, b);
@@ -3896,8 +3896,8 @@ static SCx *planFor(const char *src) {
         trimSp(&a, &cb);
         L->a = a;
         L->b = cb;
-        L->kind = a == cb ? L_COMMENT : L_CODE;
-        if (L->kind != L_CODE) continue;
+        L->kind = a == cb ? SH_L_COMMENT : SH_L_CODE;
+        if (L->kind != SH_L_CODE) continue;
         if (aethLine(a, cb) && !halfLet(a, cb)) {
             /* a line the tester has put in Aether already: its braces */
             L->aeth = true;
@@ -3985,8 +3985,8 @@ static SCx *planFor(const char *src) {
         if (oneLine) nt = 0;
         bool cmd = true, lead = true;
         for (int k = 0; k < nt; k++) {
-            if (t[k].k != T_WORD) {
-                cmd = t[k].k == T_SEMI || t[k].k == T_AND || t[k].k == T_OR || t[k].k == T_PIPE;
+            if (t[k].k != SH_T_WORD) {
+                cmd = t[k].k == SH_T_SEMI || t[k].k == SH_T_AND || t[k].k == SH_T_OR || t[k].k == SH_T_PIPE;
                 lead = false;
                 continue;
             }
@@ -3997,7 +3997,7 @@ static SCx *planFor(const char *src) {
                 if (lead) L->inDepth = depth;
                 int op = sp > 0 ? stk[--sp] : 0;
                 /* `done <<< "$data"`: the `while read` it closes reads that */
-                if (op && tokIs(&t[k], "done") && k + 2 < nt && t[k + 1].k == T_HERE && t[k + 2].k == T_WORD) {
+                if (op && tokIs(&t[k], "done") && k + 2 < nt && t[k + 1].k == SH_T_HERE && t[k + 2].k == SH_T_WORD) {
                     cx->L[op].hsA = t[k + 2].a;
                     cx->L[op].hsB = t[k + 2].b;
                     L->doneHere = true;
@@ -4033,7 +4033,7 @@ static SCx *planFor(const char *src) {
     for (int i = 0; i < cx->nf; i++) {
         SFn *f = &cx->f[i];
         for (int l = f->line + 1; l <= n && f->endLine != f->line; l++)
-            if (cx->L[l].kind == L_CODE && cx->L[l].inDepth <= f->depth) {
+            if (cx->L[l].kind == SH_L_CODE && cx->L[l].inDepth <= f->depth) {
                 f->endLine = l;
                 break;
             }
@@ -4070,7 +4070,7 @@ static SCx *planFor(const char *src) {
         if (!op) continue;
         int closeL = op;
         for (int l = op + 1; l <= n; l++) {
-            if (cx->L[l].kind != L_CODE) continue;
+            if (cx->L[l].kind != SH_L_CODE) continue;
             if (cx->L[l].inDepth <= home) {
                 closeL = l;
                 break;
@@ -4086,13 +4086,13 @@ static SCx *planFor(const char *src) {
     for (int i = 0; i < cx->nv; i++) cx->v[i].declared = false;
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->res == X_DEL) continue;
+        if (L->res == SH_X_DEL) continue;
         SBuf o;
         binit(&o, tb, sizeof(tb));
         L->res = xlLine(cx, l, &o);
-        if (L->res == X_OK) L->xl = strdup(tb);
-        if (L->res == X_OK && !L->xl) L->res = X_FAIL;
-        if (L->res == X_FAIL) {
+        if (L->res == SH_X_OK) L->xl = strdup(tb);
+        if (L->res == SH_X_OK && !L->xl) L->res = SH_X_FAIL;
+        if (L->res == SH_X_FAIL) {
             /* the names this line would have declared */
             for (int i = 0; i < cx->nv; i++)
                 if (cx->v[i].firstLine == l) cx->v[i].declared = true;
@@ -4107,33 +4107,33 @@ static const struct {
     unsigned bit;
     const char *text;
 } kForms[] = {
-    { F_AWK, "`$(awk \"BEGIN { printf \\\"%.1f\\\", a / b }\")` is `a / b`, printed with `format_float(x, 1)`" },
-    { F_CASE, "a `case` is `if` and `else if` on `==`" },
-    { F_HERE, "a here-document of lines, `data=$(cat <<'EOF' ... EOF)`, is a `Text[]`, and `while IFS=, read -r a b; do ... "
+    { SH_F_AWK, "`$(awk \"BEGIN { printf \\\"%.1f\\\", a / b }\")` is `a / b`, printed with `format_float(x, 1)`" },
+    { SH_F_CASE, "a `case` is `if` and `else if` on `==`" },
+    { SH_F_HERE, "a here-document of lines, `data=$(cat <<'EOF' ... EOF)`, is a `Text[]`, and `while IFS=, read -r a b; do ... "
               "done <<< \"$data\"` is `loop line in data { ... }` with `split(line, \",\")` for the fields" },
-    { F_PAIRS, "`for k in \"${!m[@]}\"; do echo \"$k ${m[$k]}\"; done | sort -k2,2nr` is a loop over `keys(m)`: the largest "
+    { SH_F_PAIRS, "`for k in \"${!m[@]}\"; do echo \"$k ${m[$k]}\"; done | sort -k2,2nr` is a loop over `keys(m)`: the largest "
                "with an `if`, all of them in order with `sorted_by` over records" },
-    { F_BC, "`$(echo \"$a * $b\" | bc)` is `parse_float(a) * parse_float(b)`, a `Real`" },
-    { F_PATTERN, "`${s,,}` is `lower(s)`, `${s%%|*}` is `split(s, \"|\")[0]` and `${s#*|}` is `s[index_of(s, \"|\") + 1..]`" },
-    { F_PRED, "`f() { [[ $1 ... ]]; }` is `fn f(s: Text) -> Bool { ret ...; }`, and `if ! f \"$x\"` is `if !f(x)`" },
-    { F_FN, "`f() {` is `fn f() -> T {`, `local x=v` is `let x: T = v;`, and what `f` `echo`es for `$(f)` is its `ret`" },
-    { F_READ, "`IFS=',' read -ra parts <<< \"$line\"` is `let parts: Text[] = split(line, \",\");`" },
-    { F_SORT, "`$(printf '%s\\n' \"${!m[@]}\" | sort)` is `sorted(keys(m))`" },
-    { F_DEFAULT, "`${m[$k]:-0}` is `get(m, k, 0)`" },
-    { F_REGEX, "`[[ $t =~ ^[0-9]+$ ]]` is `is_digit(t)`" },
-    { F_DECIMAL, "`[[ $p =~ ^[0-9]+(\\.[0-9]+)?$ ]]` is `is_digit(p) || (length(split(p, \".\")) == 2 && "
+    { SH_F_BC, "`$(echo \"$a * $b\" | bc)` is `parse_float(a) * parse_float(b)`, a `Real`" },
+    { SH_F_PATTERN, "`${s,,}` is `lower(s)`, `${s%%|*}` is `split(s, \"|\")[0]` and `${s#*|}` is `s[index_of(s, \"|\") + 1..]`" },
+    { SH_F_PRED, "`f() { [[ $1 ... ]]; }` is `fn f(s: Text) -> Bool { ret ...; }`, and `if ! f \"$x\"` is `if !f(x)`" },
+    { SH_F_FN, "`f() {` is `fn f() -> T {`, `local x=v` is `let x: T = v;`, and what `f` `echo`es for `$(f)` is its `ret`" },
+    { SH_F_READ, "`IFS=',' read -ra parts <<< \"$line\"` is `let parts: Text[] = split(line, \",\");`" },
+    { SH_F_SORT, "`$(printf '%s\\n' \"${!m[@]}\" | sort)` is `sorted(keys(m))`" },
+    { SH_F_DEFAULT, "`${m[$k]:-0}` is `get(m, k, 0)`" },
+    { SH_F_REGEX, "`[[ $t =~ ^[0-9]+$ ]]` is `is_digit(t)`" },
+    { SH_F_DECIMAL, "`[[ $p =~ ^[0-9]+(\\.[0-9]+)?$ ]]` is `is_digit(p) || (length(split(p, \".\")) == 2 && "
                  "is_digit(split(p, \".\")[0]) && is_digit(split(p, \".\")[1]))`" },
-    { F_DECL, "`declare -A m` is `let m: Map[Text, Int] = {};`" },
-    { F_ASSIGN, "a name has no `$`, and `x=v` is `let x: T = v;` the first time and `x = v;` after" },
-    { F_LEN, "`${#xs[@]}` is `length(xs)` and `${!m[@]}` is `keys(m)`" },
-    { F_FOR, "`for x in \"${xs[@]}\"; do` is `loop x in xs {`" },
-    { F_IF, "`if [ c ]; then` is `if c {` and `elif` is `} else if c {`" },
-    { F_CLOSE, "`done` and `fi` are `}`" },
-    { F_ARITH, "`(( n++ ))` is `n += 1;` and `$(( a + b ))` is `a + b`" },
-    { F_TEST, "`-eq`, `-ne`, `-lt` and `-gt` are `==`, `!=`, `<` and `>`, and `-z \"$s\"` is `s == \"\"`" },
-    { F_COND, "`c && cmd` is `if c { cmd; }` and `c || cmd` is `if !c { cmd; }`" },
-    { F_ECHO, "`echo \"$k: $n\"` is `fx { println(k, \": \", n); }`" },
-    { F_PRINTF, "`printf '%.1f' x` is `format_float(x, 1)`" },
+    { SH_F_DECL, "`declare -A m` is `let m: Map[Text, Int] = {};`" },
+    { SH_F_ASSIGN, "a name has no `$`, and `x=v` is `let x: T = v;` the first time and `x = v;` after" },
+    { SH_F_LEN, "`${#xs[@]}` is `length(xs)` and `${!m[@]}` is `keys(m)`" },
+    { SH_F_FOR, "`for x in \"${xs[@]}\"; do` is `loop x in xs {`" },
+    { SH_F_IF, "`if [ c ]; then` is `if c {` and `elif` is `} else if c {`" },
+    { SH_F_CLOSE, "`done` and `fi` are `}`" },
+    { SH_F_ARITH, "`(( n++ ))` is `n += 1;` and `$(( a + b ))` is `a + b`" },
+    { SH_F_TEST, "`-eq`, `-ne`, `-lt` and `-gt` are `==`, `!=`, `<` and `>`, and `-z \"$s\"` is `s == \"\"`" },
+    { SH_F_COND, "`c && cmd` is `if c { cmd; }` and `c || cmd` is `if !c { cmd; }`" },
+    { SH_F_ECHO, "`echo \"$k: $n\"` is `fx { println(k, \": \", n); }`" },
+    { SH_F_PRINTF, "`printf '%.1f' x` is `format_float(x, 1)`" },
 };
 
 typedef struct {
@@ -4154,45 +4154,45 @@ static const char *shHint(int line) {
     if (getenv("AETHER_SH_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
             fprintf(stderr, "sh %3d %c %s\n", l, "?SODF"[cx->L[l].res >= 0 && cx->L[l].res <= 3 ? cx->L[l].res + 1 : 0],
-                    cx->L[l].res == X_OK ? cx->L[l].xl : cx->L[l].res == X_DEL ? cx->L[l].why : "");
+                    cx->L[l].res == SH_X_OK ? cx->L[l].xl : cx->L[l].res == SH_X_DEL ? cx->L[l].why : "");
     int target = line;
     /* `set -euo pipefail` on the error line: deleted first, and the other lines told after it */
     int delLead = 0;
-    if (cx->L[line].res == X_DEL) {
+    if (cx->L[line].res == SH_X_DEL) {
         /* a line of a `case` the hint tells as one: that line */
         int l = line;
         while (l > 1 && !(cx->L[l].spanEnd >= line)) l--;
-        if (cx->L[l].spanEnd >= line && cx->L[l].res == X_OK) target = l;
+        if (cx->L[l].spanEnd >= line && cx->L[l].res == SH_X_OK) target = l;
         else if (cx->L[line].hereBody) {
             /* a here-document's line whose opener the module cannot tell: its first line it can */
             target = 0;
             for (int k = 1; k <= cx->n && !target; k++)
-                if (cx->L[k].res == X_OK) target = k;
+                if (cx->L[k].res == SH_X_OK) target = k;
             if (!target) return NULL;
         } else if (cx->L[line].why[0] && cx->L[line].spanEnd < 0) {
             delLead = line;
             target = 0;
             for (int k = 1; k <= cx->n && !target; k++)
-                if (cx->L[k].res == X_OK) target = k;
+                if (cx->L[k].res == SH_X_OK) target = k;
             if (!target) return NULL;
         } else return NULL;
-    } else if (cx->L[line].res != X_OK) {
+    } else if (cx->L[line].res != SH_X_OK) {
         /* the parser can stop a line late: the code line before it */
         target = 0;
         for (int l = line - 1; l >= 1 && l >= line - 2; l--) {
-            if (cx->L[l].kind == L_BLANK) continue;
-            if (cx->L[l].res == X_OK) target = l;
+            if (cx->L[l].kind == SH_L_BLANK) continue;
+            if (cx->L[l].res == SH_X_OK) target = l;
             break;
         }
         /* a line in Aether already, failing on a name a Bash line above it
          * sets: the first of those (a model tester's round 1326) */
         if (!target && cx->L[line].aeth)
             for (int l = 1; l < line && !target; l++)
-                if (cx->L[l].res == X_OK) target = l;
+                if (cx->L[l].res == SH_X_OK) target = l;
         /* a Bash line the module cannot tell: the program's first one it can */
-        if (!target && cx->L[line].kind == L_CODE && cx->L[line].res == X_FAIL)
+        if (!target && cx->L[line].kind == SH_L_CODE && cx->L[line].res == SH_X_FAIL)
             for (int l = 1; l <= cx->n && !target; l++)
-                if (cx->L[l].res == X_OK) target = l;
+                if (cx->L[l].res == SH_X_OK) target = l;
         if (!target) return NULL;
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
@@ -4208,8 +4208,8 @@ static const char *shHint(int line) {
     for (int k = target + 1; k <= cx->L[target].spanEnd; k++) told[k] = true;
     for (int l = 1; l <= cx->n && ni < 14; l++) {
         SLine *L = &cx->L[l];
-        if (told[l] || L->res == X_SAME || L->res == X_FAIL) continue;
-        if (L->res == X_DEL) {
+        if (told[l] || L->res == SH_X_SAME || L->res == SH_X_FAIL) continue;
+        if (L->res == SH_X_DEL) {
             if (L->why[0] && !strstr(L->why, "holds the whole")) {
                 items[ni].line = l;
                 items[ni].del = true;
@@ -4275,10 +4275,10 @@ static const char *shHint(int line) {
     for (int l = 1; l <= cx->n; l++) {
         SLine *L = &cx->L[l];
         if (told[l]) {
-            if (L->res == X_OK) toldForms |= L->forms;
+            if (L->res == SH_X_OK) toldForms |= L->forms;
             continue;
         }
-        if (L->kind != L_CODE || (L->res != X_OK && L->res != X_FAIL)) continue;
+        if (L->kind != SH_L_CODE || (L->res != SH_X_OK && L->res != SH_X_FAIL)) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;
@@ -4290,13 +4290,13 @@ static const char *shHint(int line) {
          * the lines they are on, the plain ones (`}`, `if`, `x = v;`) after the
          * others, then the rest (in a model tester's round 1341 the table's
          * order left out line 35's `=~`, and the tester invented `is_number`) */
-        const unsigned plain = F_CLOSE | F_IF | F_FOR | F_ASSIGN | F_ARITH | F_TEST | F_ECHO | F_COND | F_CMT;
+        const unsigned plain = SH_F_CLOSE | SH_F_IF | SH_F_FOR | SH_F_ASSIGN | SH_F_ARITH | SH_F_TEST | SH_F_ECHO | SH_F_COND | SH_F_CMT;
         int nf = 0;
         unsigned shown = 0;
         for (int pass = 0; pass < 3 && nf < 5; pass++)
             for (int l = 1; l <= cx->n && nf < 5; l++) {
                 SLine *L = &cx->L[l];
-                if (told[l] || L->kind != L_CODE || (L->res != X_OK && L->res != X_FAIL)) continue;
+                if (told[l] || L->kind != SH_L_CODE || (L->res != SH_X_OK && L->res != SH_X_FAIL)) continue;
                 for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
                     unsigned bit = kForms[i].bit;
                     if (!(L->forms & bit) || (shown & bit) || (pass < 2 && (toldForms & bit)) ||

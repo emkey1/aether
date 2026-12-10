@@ -312,13 +312,13 @@ static bool looksLikeScala(const char *src) {
 
 /* ---- what the program declares ---- */
 
-typedef enum { D_NONE, D_VAL, D_FOR, D_PARAM, D_CASE } DeclKind;
+typedef enum { SC_D_NONE, SC_D_VAL, SC_D_FOR, SC_D_PARAM, SC_D_CASE } DeclKind;
 
 typedef struct {
     DeclKind kind;
     const char *ia, *ib; /* the initializer, the loop's collection, or the mapped map */
     const char *ta, *tb; /* the type written */
-    int line, slot;      /* D_CASE: the slot in `case (k, v)` */
+    int line, slot;      /* SC_D_CASE: the slot in `case (k, v)` */
 } Decl;
 
 static bool nameAt(const char *c, const char *b, const char *w, size_t wl) {
@@ -377,7 +377,7 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
                     q = e;
                 }
                 if (q < sb && *q == '=' && (q + 1 >= sb || q[1] != '=')) {
-                    d.kind = D_VAL;
+                    d.kind = SC_D_VAL;
                     d.ia = skipSp(q + 1, sb);
                     d.ib = sb;
                     d.line = l;
@@ -393,7 +393,7 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
             if (nameAt(q, b, w, wl)) {
                 const char *r = skipSp(q + wl, b);
                 if (startsWith(r, b, "<-") || startsWord(r, b, "in")) {
-                    d.kind = D_FOR;
+                    d.kind = SC_D_FOR;
                     d.ia = skipSp(r + 2, b);
                     d.ib = b;
                     while (d.ib > d.ia && (d.ib[-1] == '{' || d.ib[-1] == ' ' || d.ib[-1] == ')')) d.ib--;
@@ -422,7 +422,7 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
                             while (c0 > a && (wordCh(c0[-1]) || c0[-1] == '.')) c0--;
                             /* `val stats = readings.map`: the name after `=` */
                             ma = c0;
-                            d.kind = D_CASE;
+                            d.kind = SC_D_CASE;
                             d.ia = ma;
                             d.ib = c1;
                             d.slot = i;
@@ -443,7 +443,7 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
                     if (nameAt(ps[i], pz[i], w, wl)) {
                         const char *q = skipSp(ps[i] + wl, pz[i]);
                         if (q < pz[i] && *q == ':') {
-                            d.kind = D_PARAM;
+                            d.kind = SC_D_PARAM;
                             d.ta = skipSp(q + 1, pz[i]);
                             d.tb = pz[i];
                             d.line = l;
@@ -456,7 +456,7 @@ static Decl declOf(const char *src, const char *w, size_t wl) {
     return d;
 }
 
-typedef enum { K_UNKNOWN, K_TEXT, K_INT, K_REAL, K_BOOL, K_TEXTLIST, K_LIST, K_MAP } ValKind;
+typedef enum { SC_K_UNKNOWN, SC_K_TEXT, SC_K_INT, SC_K_REAL, SC_K_BOOL, SC_K_TEXTLIST, SC_K_LIST, SC_K_MAP } ValKind;
 
 static ValKind kindOfExpr(const char *src, const char *a, const char *b, int depth);
 
@@ -465,65 +465,65 @@ static ValKind kindOfType(const char *a, const char *b) {
     while (startsWith(a, b, "scala.") || startsWith(a, b, "collection.") || startsWith(a, b, "mutable.") ||
            startsWith(a, b, "immutable."))
         a = strchr(a, '.') + 1;
-    if (spanIs(a, b, "String") || spanIs(a, b, "Text") || spanIs(a, b, "Char")) return K_TEXT;
-    if (spanIs(a, b, "Int") || spanIs(a, b, "Long")) return K_INT;
-    if (spanIs(a, b, "Double") || spanIs(a, b, "Real") || spanIs(a, b, "Float")) return K_REAL;
-    if (spanIs(a, b, "Boolean") || spanIs(a, b, "Bool")) return K_BOOL;
+    if (spanIs(a, b, "String") || spanIs(a, b, "Text") || spanIs(a, b, "Char")) return SC_K_TEXT;
+    if (spanIs(a, b, "Int") || spanIs(a, b, "Long")) return SC_K_INT;
+    if (spanIs(a, b, "Double") || spanIs(a, b, "Real") || spanIs(a, b, "Float")) return SC_K_REAL;
+    if (spanIs(a, b, "Boolean") || spanIs(a, b, "Bool")) return SC_K_BOOL;
     if (spanIs(a, b, "Text[]") || spanIs(a, b, "List[String]") || spanIs(a, b, "Array[String]") ||
         spanIs(a, b, "Seq[String]") || spanIs(a, b, "Vector[String]"))
-        return K_TEXTLIST;
+        return SC_K_TEXTLIST;
     if (endsWith(a, b, "[]") || startsWith(a, b, "List[") || startsWith(a, b, "Array[") || startsWith(a, b, "Seq[") ||
         startsWith(a, b, "Vector[") || startsWith(a, b, "ListBuffer[") || startsWith(a, b, "ArrayBuffer["))
-        return K_LIST;
-    if (startsWith(a, b, "Map[") || startsWith(a, b, "HashMap[")) return K_MAP;
-    return K_UNKNOWN;
+        return SC_K_LIST;
+    if (startsWith(a, b, "Map[") || startsWith(a, b, "HashMap[")) return SC_K_MAP;
+    return SC_K_UNKNOWN;
 }
 
 static ValKind kindOfName(const char *src, const char *w, size_t wl, int depth) {
-    if (depth > 4) return K_UNKNOWN;
+    if (depth > 4) return SC_K_UNKNOWN;
     Decl d = declOf(src, w, wl);
-    if (d.kind == D_VAL || d.kind == D_PARAM) {
+    if (d.kind == SC_D_VAL || d.kind == SC_D_PARAM) {
         if (d.ta && d.tb > d.ta) return kindOfType(d.ta, d.tb);
-        if (d.kind == D_VAL) return kindOfExpr(src, d.ia, d.ib, depth + 1);
+        if (d.kind == SC_D_VAL) return kindOfExpr(src, d.ia, d.ib, depth + 1);
     }
-    if (d.kind == D_FOR) {
+    if (d.kind == SC_D_FOR) {
         const char *a = d.ia, *b = d.ib;
         for (const char *q = a; q + 6 < b; q++)
             if (strncmp(q, " until ", 7) == 0 || strncmp(q, " to ", 4) == 0 || strncmp(q, "..", 2) == 0)
-                return K_INT;
-        if (kindOfExpr(src, a, b, depth + 1) == K_TEXTLIST) return K_TEXT;
+                return SC_K_INT;
+        if (kindOfExpr(src, a, b, depth + 1) == SC_K_TEXTLIST) return SC_K_TEXT;
     }
-    if (d.kind == D_CASE && d.slot == 0) {
+    if (d.kind == SC_D_CASE && d.slot == 0) {
         /* a map's key */
         const char *a = d.ia, *b = d.ib;
-        if (kindOfExpr(src, a, b, depth + 1) == K_MAP) return K_TEXT;
+        if (kindOfExpr(src, a, b, depth + 1) == SC_K_MAP) return SC_K_TEXT;
     }
-    return K_UNKNOWN;
+    return SC_K_UNKNOWN;
 }
 
 static ValKind kindOfExpr(const char *src, const char *a, const char *b, int depth) {
     trim(&a, &b);
-    if (a >= b || depth > 4) return K_UNKNOWN;
-    if (*a == '"' && skipQuote(a, b) == b - 1) return K_TEXT;
-    if ((*a == 's' || *a == 'f') && a + 1 < b && a[1] == '"') return K_TEXT;
+    if (a >= b || depth > 4) return SC_K_UNKNOWN;
+    if (*a == '"' && skipQuote(a, b) == b - 1) return SC_K_TEXT;
+    if ((*a == 's' || *a == 'f') && a + 1 < b && a[1] == '"') return SC_K_TEXT;
     const char *q = a;
     while (startsWith(q, b, "scala.") || startsWith(q, b, "collection.") || startsWith(q, b, "mutable."))
         q = strchr(q, '.') + 1;
     if (startsWith(q, b, "List(") || startsWith(q, b, "Seq(") || startsWith(q, b, "Array(") ||
         startsWith(q, b, "Vector(")) {
         const char *o = strchr(q, '(');
-        return skipSp(o + 1, b) < b && *skipSp(o + 1, b) == '"' ? K_TEXTLIST : K_LIST;
+        return skipSp(o + 1, b) < b && *skipSp(o + 1, b) == '"' ? SC_K_TEXTLIST : SC_K_LIST;
     }
-    if (startsWith(q, b, "[\"")) return K_TEXTLIST;
+    if (startsWith(q, b, "[\"")) return SC_K_TEXTLIST;
     if (*q == '[' || startsWord(q, b, "Nil") || startsWith(q, b, "ListBuffer") || startsWith(q, b, "List[") ||
         startsWith(q, b, "ArrayBuffer"))
-        return K_LIST;
-    if (startsWith(q, b, "Map") || startsWith(q, b, "HashMap") || *q == '{') return K_MAP;
-    if (startsWith(q, b, "split(")) return K_TEXTLIST;
-    if (spanIs(q, b, "true") || spanIs(q, b, "false")) return K_BOOL;
+        return SC_K_LIST;
+    if (startsWith(q, b, "Map") || startsWith(q, b, "HashMap") || *q == '{') return SC_K_MAP;
+    if (startsWith(q, b, "split(")) return SC_K_TEXTLIST;
+    if (spanIs(q, b, "true") || spanIs(q, b, "false")) return SC_K_BOOL;
     if (isdigit((unsigned char)*q) || (*q == '-' && q + 1 < b && isdigit((unsigned char)q[1]))) {
-        for (const char *d = q; d < b; d++) if (*d == '.') return K_REAL;
-        return K_INT;
+        for (const char *d = q; d < b; d++) if (*d == '.') return SC_K_REAL;
+        return SC_K_INT;
     }
     /* a binary expression: `vs.sum.toDouble / vs.length` is a Real, not the
      * Int its last method gives */
@@ -539,14 +539,14 @@ static ValKind kindOfExpr(const char *src, const char *a, const char *b, int dep
                 else bin = true;
             }
         }
-        if (cmp) return K_BOOL;
+        if (cmp) return SC_K_BOOL;
         if (bin) {
             for (const char *d = a; d + 2 < b; d++) {
-                if (*d == '"') return K_TEXT;
+                if (*d == '"') return SC_K_TEXT;
                 if (startsWith(d, b, "toDouble") || startsWith(d, b, "1.0") || startsWith(d, b, "parse_float"))
-                    return K_REAL;
+                    return SC_K_REAL;
             }
-            return K_UNKNOWN;
+            return SC_K_UNKNOWN;
         }
     }
     /* the last method: `line.split(",")`, `parts(0).trim`, `xs.length` */
@@ -562,16 +562,16 @@ static ValKind kindOfExpr(const char *src, const char *a, const char *b, int dep
     const char *m = e;
     while (m > a && wordCh(m[-1])) m--;
     if (m > a && m[-1] == '.') {
-        if (spanIs(m, e, "split")) return K_TEXTLIST;
+        if (spanIs(m, e, "split")) return SC_K_TEXTLIST;
         if (spanIs(m, e, "trim") || spanIs(m, e, "toLowerCase") || spanIs(m, e, "toUpperCase") ||
             spanIs(m, e, "mkString") || spanIs(m, e, "toString"))
-            return K_TEXT;
+            return SC_K_TEXT;
         if (spanIs(m, e, "length") || spanIs(m, e, "size") || spanIs(m, e, "toInt") || spanIs(m, e, "count"))
-            return K_INT;
-        if (spanIs(m, e, "toDouble")) return K_REAL;
+            return SC_K_INT;
+        if (spanIs(m, e, "toDouble")) return SC_K_REAL;
         if (spanIs(m, e, "toList") || spanIs(m, e, "sorted") || spanIs(m, e, "reverse") || spanIs(m, e, "sortBy") ||
             spanIs(m, e, "filter") || spanIs(m, e, "map") || spanIs(m, e, "keys"))
-            return K_LIST;
+            return SC_K_LIST;
     }
     /* `name`, `name(i)` and `name[i]` */
     const char *we = wordEnd(q, b);
@@ -579,13 +579,13 @@ static ValKind kindOfExpr(const char *src, const char *a, const char *b, int dep
         ValKind k = kindOfName(src, q, (size_t)(we - q), depth + 1);
         if (we == b) return k;
         if ((*we == '(' || *we == '[') && matchClose(we, b) == b - 1) {
-            if (k == K_TEXTLIST || k == K_TEXT) return K_TEXT;
-            if (k == K_MAP) return K_UNKNOWN;
+            if (k == SC_K_TEXTLIST || k == SC_K_TEXT) return SC_K_TEXT;
+            if (k == SC_K_MAP) return SC_K_UNKNOWN;
         }
     }
     for (const char *d = a; d + 4 < b; d++)
-        if (strncmp(d, "* 1.0", 5) == 0 || strncmp(d, ".toDouble", 9) == 0) return K_REAL;
-    return K_UNKNOWN;
+        if (strncmp(d, "* 1.0", 5) == 0 || strncmp(d, ".toDouble", 9) == 0) return SC_K_REAL;
+    return SC_K_UNKNOWN;
 }
 
 static bool isRecordName(const char *src, const char *w, size_t wl) {
@@ -722,7 +722,7 @@ static void findTuple(const char *src, ScTuple *t) {
         Decl md = declOf(src, x, (size_t)(xe - x));
         ScBuf vb;
         binit(&vb, t->valType, sizeof(t->valType));
-        if (md.kind == D_VAL) {
+        if (md.kind == SC_D_VAL) {
             const char *ty = NULL, *tyEnd = NULL;
             if (md.ta && md.tb > md.ta) {
                 ty = md.ta;
@@ -773,8 +773,8 @@ static void findTuple(const char *src, ScTuple *t) {
                         const char *vn = skipSp(va + 3, vb2);
                         if (!nameAt(vn, vb2, fa, (size_t)(fb - fa))) continue;
                         const char *ve = strchr(vn, '=');
-                        ValKind k = ve && ve < vb2 ? kindOfExpr(src, ve + 1, vb2, 0) : K_UNKNOWN;
-                        snprintf(ft, 32, "%s", k == K_REAL ? "Real" : k == K_INT ? "Int" : k == K_TEXT ? "Text" : "");
+                        ValKind k = ve && ve < vb2 ? kindOfExpr(src, ve + 1, vb2, 0) : SC_K_UNKNOWN;
+                        snprintf(ft, 32, "%s", k == SC_K_REAL ? "Real" : k == SC_K_INT ? "Int" : k == SC_K_TEXT ? "Text" : "");
                     }
                     if (!ft[0]) snprintf(ft, 32, "...");
                 }
@@ -878,7 +878,7 @@ static bool fieldsOf(const ScCtx *cx, const char *w, size_t wl, ScFields *f, int
         return true;
     }
     Decl d = declOf(cx->src, w, wl);
-    if ((d.kind == D_VAL || d.kind == D_PARAM) && d.ta && d.tb > d.ta) {
+    if ((d.kind == SC_D_VAL || d.kind == SC_D_PARAM) && d.ta && d.tb > d.ta) {
         const char *ta = d.ta, *tb = d.tb;
         if (endsWith(ta, tb, "[]")) tb -= 2;
         else if ((startsWith(ta, tb, "List[") || startsWith(ta, tb, "Seq[") || startsWith(ta, tb, "Array[")) &&
@@ -889,7 +889,7 @@ static bool fieldsOf(const ScCtx *cx, const char *w, size_t wl, ScFields *f, int
         return wordEnd(ta, tb) == tb && tb > ta && isRecordName(cx->src, ta, (size_t)(tb - ta)) &&
                recordFields(cx->src, ta, (size_t)(tb - ta), f);
     }
-    if (d.kind == D_VAL || d.kind == D_FOR) {
+    if (d.kind == SC_D_VAL || d.kind == SC_D_FOR) {
         const char *q = d.ia, *qe = wordEnd(q, d.ib);
         return qe > q && fieldsOf(cx, q, (size_t)(qe - q), f, depth + 1);
     }
@@ -950,13 +950,13 @@ static bool xlArgs(const char *src, ScBuf *o, const char *a, const char *b, cons
 static ValKind literalsKind(const char *a, const char *b) {
     const char *pa[64], *pb[64];
     int n = splitArgs(a, b, pa, pb, 64);
-    if (n <= 0) return K_UNKNOWN;
-    ValKind k = K_UNKNOWN;
+    if (n <= 0) return SC_K_UNKNOWN;
+    ValKind k = SC_K_UNKNOWN;
     for (int i = 0; i < n; i++) {
-        ValKind ki = *pa[i] == '"' ? K_TEXT : isdigit((unsigned char)*pa[i]) || *pa[i] == '-' ? K_INT : K_UNKNOWN;
-        if (ki == K_INT)
-            for (const char *d = pa[i]; d < pb[i]; d++) if (*d == '.') ki = K_REAL;
-        if (ki == K_UNKNOWN || (i && ki != k)) return K_UNKNOWN;
+        ValKind ki = *pa[i] == '"' ? SC_K_TEXT : isdigit((unsigned char)*pa[i]) || *pa[i] == '-' ? SC_K_INT : SC_K_UNKNOWN;
+        if (ki == SC_K_INT)
+            for (const char *d = pa[i]; d < pb[i]; d++) if (*d == '.') ki = SC_K_REAL;
+        if (ki == SC_K_UNKNOWN || (i && ki != k)) return SC_K_UNKNOWN;
         k = ki;
     }
     return k;
@@ -1041,7 +1041,7 @@ static bool xlOperand(const char *src, ScBuf *o, const char *a, const char *b, b
                     bput(&tb, "]");
                     if (!ty[0]) {
                         ValKind k = literalsKind(q + 1, e);
-                        snprintf(ty, sizeof(ty), "%s", k == K_TEXT ? "Text[]" : k == K_INT ? "Int[]" : k == K_REAL ? "Real[]" : "");
+                        snprintf(ty, sizeof(ty), "%s", k == SC_K_TEXT ? "Text[]" : k == SC_K_INT ? "Int[]" : k == SC_K_REAL ? "Real[]" : "");
                     }
                 } else {
                     /* `Map("a" -> 1)` */
@@ -1077,7 +1077,7 @@ static bool xlOperand(const char *src, ScBuf *o, const char *a, const char *b, b
             const char *pa[12], *pb[12];
             int n = splitArgs(we + 1, e, pa, pb, 12);
             bputn(&tb, w, (size_t)(we - w));
-            if ((k == K_TEXTLIST || k == K_LIST || k == K_MAP || k == K_TEXT) && n == 1) {
+            if ((k == SC_K_TEXTLIST || k == SC_K_LIST || k == SC_K_MAP || k == SC_K_TEXT) && n == 1) {
                 bput(&tb, "[");
                 if (!xlExpr(src, &tb, pa[0], pb[0])) return false;
                 bput(&tb, "]");
@@ -1136,12 +1136,12 @@ static bool xlOperand(const char *src, ScBuf *o, const char *a, const char *b, b
             else if (spanIs(m, me, "max") && n == 0) bfmt(&ub, "max_of(%s)", t);
             else if (spanIs(m, me, "min") && n == 0) bfmt(&ub, "min_of(%s)", t);
             else if ((spanIs(m, me, "toDouble") || spanIs(m, me, "toFloat")) && n == 0) {
-                if (k == K_TEXT) bfmt(&ub, "parse_float(%s)", t);
+                if (k == SC_K_TEXT) bfmt(&ub, "parse_float(%s)", t);
                 else if (first) bfmt(&ub, "%s * 1.0", t);
                 else bfmt(&ub, "(%s * 1.0)", t);
             } else if ((spanIs(m, me, "toInt") || spanIs(m, me, "toLong")) && n == 0) {
-                if (k == K_REAL) bfmt(&ub, "int(%s)", t);
-                else if (k == K_TEXT) bfmt(&ub, "parse_int(%s)", t);
+                if (k == SC_K_REAL) bfmt(&ub, "int(%s)", t);
+                else if (k == SC_K_TEXT) bfmt(&ub, "parse_int(%s)", t);
                 else return false;
             } else if (spanIs(m, me, "getOrElse") && n == 2) {
                 bfmt(&ub, "get(%s, ", t);
@@ -1154,7 +1154,7 @@ static bool xlOperand(const char *src, ScBuf *o, const char *a, const char *b, b
                 if (!xlExpr(src, &ub, pa[0], pb[0])) return false;
                 bput(&ub, ")");
             } else if (spanIs(m, me, "contains") && n == 1) {
-                bfmt(&ub, "%s(%s, ", k == K_MAP ? "has" : "contains", t);
+                bfmt(&ub, "%s(%s, ", k == SC_K_MAP ? "has" : "contains", t);
                 if (!xlExpr(src, &ub, pa[0], pb[0])) return false;
                 bput(&ub, ")");
             } else if (spanIs(m, me, "mkString") && n == 1) {
@@ -1306,7 +1306,7 @@ static unsigned scFormsOf(const char *src, const char *a, const char *b) {
             const char *we = wordEnd(c, b);
             if (we < b && *we == '(') {
                 ValKind k = kindOfName(src, c, (size_t)(we - c), 0);
-                if (k == K_TEXTLIST || k == K_LIST || k == K_MAP) f |= SR_INDEX;
+                if (k == SC_K_TEXTLIST || k == SC_K_LIST || k == SC_K_MAP) f |= SR_INDEX;
             }
             c = we - 1;
         }
@@ -2030,8 +2030,8 @@ static const char *scalaHint(int line) {
             if (!ty[0] && cx.type[0]) snprintf(ty, sizeof(ty), "%s", cx.type);
             if (!ty[0]) {
                 ValKind k = kindOfExpr(src, ia, ib, 0);
-                snprintf(ty, sizeof(ty), "%s", k == K_TEXTLIST ? "Text[]" : k == K_INT ? "Int" : k == K_REAL ? "Real"
-                         : k == K_BOOL ? "Bool" : k == K_TEXT ? "Text" : "");
+                snprintf(ty, sizeof(ty), "%s", k == SC_K_TEXTLIST ? "Text[]" : k == SC_K_INT ? "Int" : k == SC_K_REAL ? "Real"
+                         : k == SC_K_BOOL ? "Bool" : k == SC_K_TEXT ? "Text" : "");
             }
             /* `[]` and `{}` need their type */
             if (!ty[0] && (strcmp(init, "[]") == 0 || strcmp(init, "{}") == 0)) goto generic;
@@ -2052,7 +2052,7 @@ static const char *scalaHint(int line) {
             const char *e = matchClose(we, bb);
             const char *op = e ? skipSp(e + 1, bb) : NULL;
             ValKind k = kindOfName(src, w, (size_t)(we - w), 0);
-            if (op && (k == K_MAP || k == K_LIST || k == K_TEXTLIST) && op < bb &&
+            if (op && (k == SC_K_MAP || k == SC_K_LIST || k == SC_K_TEXTLIST) && op < bb &&
                 ((op[0] == '=' && (op + 1 >= bb || op[1] != '=')) ||
                  (op + 1 < bb && strchr("+-*/", op[0]) && op[1] == '=')) &&
                 (*we == '(' || scFormsOf(src, op + (op[0] == '=' ? 1 : 2), bb))) {

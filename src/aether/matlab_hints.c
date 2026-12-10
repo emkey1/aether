@@ -332,10 +332,10 @@ bool aetherLooksLikeMatlab(const char *src) {
 
 /* ---- the program's names and their types ---- */
 
-typedef enum { K_UNK, K_INT, K_REAL, K_TEXT, K_BOOL, K_LIST, K_MAP } MKind;
+typedef enum { ML_K_UNK, ML_K_INT, ML_K_REAL, ML_K_TEXT, ML_K_BOOL, ML_K_LIST, ML_K_MAP } MKind;
 
 typedef struct {
-    MKind k, e, ee; /* a list of e; a map of e, or of lists of ee when e is K_LIST */
+    MKind k, e, ee; /* a list of e; a map of e, or of lists of ee when e is ML_K_LIST */
 } MT;
 
 typedef struct {
@@ -384,25 +384,25 @@ static MVar *addVar(MCtx *cx, const char *a, const char *b) {
     return v;
 }
 
-static MT mk(MKind k) { MT t = { k, K_UNK, K_UNK }; return t; }
-static MT mkList(MKind e) { MT t = { K_LIST, e, K_UNK }; return t; }
+static MT mk(MKind k) { MT t = { k, ML_K_UNK, ML_K_UNK }; return t; }
+static MT mkList(MKind e) { MT t = { ML_K_LIST, e, ML_K_UNK }; return t; }
 
-static bool numeric(MKind k) { return k == K_INT || k == K_REAL; }
+static bool numeric(MKind k) { return k == ML_K_INT || k == ML_K_REAL; }
 
 static MKind joinScalar(MKind a, MKind b) {
-    if (a == K_UNK) return b;
-    if (b == K_UNK) return a;
-    if (numeric(a) && numeric(b)) return a == K_REAL || b == K_REAL ? K_REAL : K_INT;
+    if (a == ML_K_UNK) return b;
+    if (b == ML_K_UNK) return a;
+    if (numeric(a) && numeric(b)) return a == ML_K_REAL || b == ML_K_REAL ? ML_K_REAL : ML_K_INT;
     return a;
 }
 
 /* A map's slot given t: a list beats a scalar of its element's type. */
 static void joinMapValue(MT *m, MT t) {
-    if (t.k == K_UNK) return;
-    if (t.k == K_LIST) {
-        if (m->e != K_LIST) { m->ee = joinScalar(t.e, m->e); m->e = K_LIST; }
+    if (t.k == ML_K_UNK) return;
+    if (t.k == ML_K_LIST) {
+        if (m->e != ML_K_LIST) { m->ee = joinScalar(t.e, m->e); m->e = ML_K_LIST; }
         else m->ee = joinScalar(m->ee, t.e);
-    } else if (m->e == K_LIST) {
+    } else if (m->e == ML_K_LIST) {
         m->ee = joinScalar(m->ee, t.k);
     } else {
         m->e = joinScalar(m->e, t.k);
@@ -410,24 +410,24 @@ static void joinMapValue(MT *m, MT t) {
 }
 
 static void joinType(MT *d, MT s) {
-    if (s.k == K_UNK) return;
-    if (d->k == K_UNK) { *d = s; return; }
-    if (d->k == K_LIST && s.k == K_LIST) { d->e = joinScalar(d->e, s.e); return; }
-    if (d->k == K_MAP && s.k == K_MAP) {
-        if (s.e == K_LIST) joinMapValue(d, mkList(s.ee));
-        else if (s.e != K_UNK) joinMapValue(d, mk(s.e));
+    if (s.k == ML_K_UNK) return;
+    if (d->k == ML_K_UNK) { *d = s; return; }
+    if (d->k == ML_K_LIST && s.k == ML_K_LIST) { d->e = joinScalar(d->e, s.e); return; }
+    if (d->k == ML_K_MAP && s.k == ML_K_MAP) {
+        if (s.e == ML_K_LIST) joinMapValue(d, mkList(s.ee));
+        else if (s.e != ML_K_UNK) joinMapValue(d, mk(s.e));
         return;
     }
-    if (d->k != K_LIST && d->k != K_MAP && s.k != K_LIST && s.k != K_MAP) d->k = joinScalar(d->k, s.k);
+    if (d->k != ML_K_LIST && d->k != ML_K_MAP && s.k != ML_K_LIST && s.k != ML_K_MAP) d->k = joinScalar(d->k, s.k);
 }
 
 static bool typeName(MT t, char *out, size_t n) {
     static const char *const kScalar[] = { NULL, "Int", "Real", "Text", "Bool" };
-    if (t.k >= K_INT && t.k <= K_BOOL) { snprintf(out, n, "%s", kScalar[t.k]); return true; }
-    if (t.k == K_LIST && t.e >= K_INT && t.e <= K_BOOL) { snprintf(out, n, "%s[]", kScalar[t.e]); return true; }
-    if (t.k == K_MAP) {
-        if (t.e >= K_INT && t.e <= K_BOOL) { snprintf(out, n, "Map[Text, %s]", kScalar[t.e]); return true; }
-        if (t.e == K_LIST && t.ee >= K_INT && t.ee <= K_BOOL) {
+    if (t.k >= ML_K_INT && t.k <= ML_K_BOOL) { snprintf(out, n, "%s", kScalar[t.k]); return true; }
+    if (t.k == ML_K_LIST && t.e >= ML_K_INT && t.e <= ML_K_BOOL) { snprintf(out, n, "%s[]", kScalar[t.e]); return true; }
+    if (t.k == ML_K_MAP) {
+        if (t.e >= ML_K_INT && t.e <= ML_K_BOOL) { snprintf(out, n, "Map[Text, %s]", kScalar[t.e]); return true; }
+        if (t.e == ML_K_LIST && t.ee >= ML_K_INT && t.ee <= ML_K_BOOL) {
             snprintf(out, n, "Map[Text, %s[]]", kScalar[t.ee]);
             return true;
         }
@@ -439,10 +439,10 @@ static MT exprType(MCtx *cx, const char *a, const char *b, int depth);
 
 /* an Aether type written in [a, b): `Int`, `Real[]`, `Map[Text, Real[]]` */
 static bool aetherScalar(const char *a, const char *b, MKind *k) {
-    if (spanIs(a, b, "Int")) *k = K_INT;
-    else if (spanIs(a, b, "Real")) *k = K_REAL;
-    else if (spanIs(a, b, "Text")) *k = K_TEXT;
-    else if (spanIs(a, b, "Bool")) *k = K_BOOL;
+    if (spanIs(a, b, "Int")) *k = ML_K_INT;
+    else if (spanIs(a, b, "Real")) *k = ML_K_REAL;
+    else if (spanIs(a, b, "Text")) *k = ML_K_TEXT;
+    else if (spanIs(a, b, "Bool")) *k = ML_K_BOOL;
     else return false;
     return true;
 }
@@ -455,9 +455,9 @@ static bool aetherTypeText(const char *a, const char *b, MT *t) {
     if (b - a > 11 && strncmp(a, "Map[Text,", 9) == 0 && b[-1] == ']') {
         const char *v0 = a + 9, *v1 = b - 1;
         trimSp(&v0, &v1);
-        MT m = mk(K_MAP);
+        MT m = mk(ML_K_MAP);
         if (aetherScalar(v0, v1, &k)) m.e = k;
-        else if (v1 - v0 > 2 && v1[-1] == ']' && v1[-2] == '[' && aetherScalar(v0, v1 - 2, &k)) { m.e = K_LIST; m.ee = k; }
+        else if (v1 - v0 > 2 && v1[-1] == ']' && v1[-2] == '[' && aetherScalar(v0, v1 - 2, &k)) { m.e = ML_K_LIST; m.ee = k; }
         else return false;
         *t = m;
         return true;
@@ -506,20 +506,20 @@ static int topOp(const char *a, const char *b, const char **at) {
 
 static MT callType(MCtx *cx, const char *n0, const char *n1, const char *ia, const char *ib, bool brace, int depth) {
     MVar *v = findVar(cx, n0, n1);
-    if (v && v->t.k == K_MAP && !brace) return v->t.e == K_LIST ? mkList(v->t.ee) : mk(v->t.e);
-    if (v && v->t.k == K_LIST) return mk(v->t.e);
+    if (v && v->t.k == ML_K_MAP && !brace) return v->t.e == ML_K_LIST ? mkList(v->t.ee) : mk(v->t.e);
+    if (v && v->t.k == ML_K_LIST) return mk(v->t.e);
     const char *pa[8], *pb[8];
     int na = splitTop(ia, ib, ',', pa, pb, 8);
-    if (na < 1) return mk(K_UNK);
+    if (na < 1) return mk(ML_K_UNK);
     MT a0 = exprType(cx, pa[0], pb[0], depth + 1);
-    if (spanIs(n0, n1, "numel") || spanIs(n0, n1, "length") || spanIs(n0, n1, "size")) return mk(K_INT);
+    if (spanIs(n0, n1, "numel") || spanIs(n0, n1, "length") || spanIs(n0, n1, "size")) return mk(ML_K_INT);
     if (spanIs(n0, n1, "mean") || spanIs(n0, n1, "sqrt") || spanIs(n0, n1, "str2double") ||
         spanIs(n0, n1, "median") || spanIs(n0, n1, "std"))
-        return mk(K_REAL);
+        return mk(ML_K_REAL);
     if (spanIs(n0, n1, "sum") || ((spanIs(n0, n1, "min") || spanIs(n0, n1, "max")) && na == 1))
-        return a0.k == K_LIST ? mk(a0.e) : a0;
+        return a0.k == ML_K_LIST ? mk(a0.e) : a0;
     if (spanIs(n0, n1, "min") || spanIs(n0, n1, "max")) {
-        MT a1 = na > 1 ? exprType(cx, pa[1], pb[1], depth + 1) : mk(K_UNK);
+        MT a1 = na > 1 ? exprType(cx, pa[1], pb[1], depth + 1) : mk(ML_K_UNK);
         return mk(joinScalar(a0.k, a1.k));
     }
     if (spanIs(n0, n1, "abs") || spanIs(n0, n1, "floor") || spanIs(n0, n1, "round") || spanIs(n0, n1, "ceil") ||
@@ -529,73 +529,73 @@ static MT callType(MCtx *cx, const char *n0, const char *n1, const char *ia, con
     if (spanIs(n0, n1, "num2str") || spanIs(n0, n1, "sprintf") || spanIs(n0, n1, "strtrim") ||
         spanIs(n0, n1, "upper") || spanIs(n0, n1, "lower") || spanIs(n0, n1, "strjoin") ||
         spanIs(n0, n1, "int2str") || spanIs(n0, n1, "strcat"))
-        return mk(K_TEXT);
+        return mk(ML_K_TEXT);
     if (spanIs(n0, n1, "isKey") || spanIs(n0, n1, "isempty") || spanIs(n0, n1, "isnan") ||
         spanIs(n0, n1, "strcmp") || spanIs(n0, n1, "strcmpi") || spanIs(n0, n1, "any") || spanIs(n0, n1, "all") ||
         spanIs(n0, n1, "ismember"))
-        return mk(K_BOOL);
-    if (spanIs(n0, n1, "strsplit") || spanIs(n0, n1, "keys")) return mkList(K_TEXT);
-    if (spanIs(n0, n1, "values") && a0.k == K_MAP) return a0.e == K_LIST ? mk(K_UNK) : mkList(a0.e);
-    return mk(K_UNK);
+        return mk(ML_K_BOOL);
+    if (spanIs(n0, n1, "strsplit") || spanIs(n0, n1, "keys")) return mkList(ML_K_TEXT);
+    if (spanIs(n0, n1, "values") && a0.k == ML_K_MAP) return a0.e == ML_K_LIST ? mk(ML_K_UNK) : mkList(a0.e);
+    return mk(ML_K_UNK);
 }
 
 static MT exprType(MCtx *cx, const char *a, const char *b, int depth) {
     trimSp(&a, &b);
-    if (a >= b || depth > 10) return mk(K_UNK);
+    if (a >= b || depth > 10) return mk(ML_K_UNK);
     if (*a == '(' && matchClose(a, a, b) == b - 1) return exprType(cx, a + 1, b - 1, depth + 1);
     const char *at;
     int op = topOp(a, b, &at);
-    if (op == 1) return mk(K_BOOL);
+    if (op == 1) return mk(ML_K_BOOL);
     if (op == 2 || op == 3) {
         MT l = exprType(cx, a, at, depth + 1), r = exprType(cx, at + 1, b, depth + 1);
-        if (op == 3 && *at == '/') return numeric(l.k) || numeric(r.k) ? mk(K_REAL) : mk(K_UNK);
+        if (op == 3 && *at == '/') return numeric(l.k) || numeric(r.k) ? mk(ML_K_REAL) : mk(ML_K_UNK);
         if (numeric(l.k) && numeric(r.k)) return mk(joinScalar(l.k, r.k));
         return numeric(l.k) ? l : r;
     }
-    if (quoteAt(a, a) && quoteEnd(a, b) == b - 1) return mk(K_TEXT);
+    if (quoteAt(a, a) && quoteEnd(a, b) == b - 1) return mk(ML_K_TEXT);
     if (isNumLit(a, b)) {
         for (const char *c = a; c < b; c++)
-            if (*c == '.' || *c == 'e' || *c == 'E') return mk(K_REAL);
-        return mk(K_INT);
+            if (*c == '.' || *c == 'e' || *c == 'E') return mk(ML_K_REAL);
+        return mk(ML_K_INT);
     }
-    if (spanIs(a, b, "true") || spanIs(a, b, "false")) return mk(K_BOOL);
-    if (*a == '~') return mk(K_BOOL);
+    if (spanIs(a, b, "true") || spanIs(a, b, "false")) return mk(ML_K_BOOL);
+    if (*a == '~') return mk(ML_K_BOOL);
     if (*a == '-') return exprType(cx, a + 1, b, depth + 1);
     if (*a == '[' && matchClose(a, a, b) == b - 1) {
         const char *pa[16], *pb[16];
         int n = splitTop(a + 1, b - 1, ',', pa, pb, 16);
-        if (n < 1 || (n == 1 && pa[0] == pb[0])) return mkList(K_UNK);
+        if (n < 1 || (n == 1 && pa[0] == pb[0])) return mkList(ML_K_UNK);
         MT t0 = exprType(cx, pa[0], pb[0], depth + 1);
-        if (t0.k == K_TEXT) return t0;
-        if (t0.k == K_LIST) return t0;
-        if (t0.k == K_UNK && n > 1) {
+        if (t0.k == ML_K_TEXT) return t0;
+        if (t0.k == ML_K_LIST) return t0;
+        if (t0.k == ML_K_UNK && n > 1) {
             MT t1 = exprType(cx, pa[n - 1], pb[n - 1], depth + 1);
-            return t1.k == K_UNK ? mk(K_UNK) : mkList(t1.k);
+            return t1.k == ML_K_UNK ? mk(ML_K_UNK) : mkList(t1.k);
         }
         return mkList(t0.k);
     }
     if (*a == '{' && matchClose(a, a, b) == b - 1) {
         const char *pa[16], *pb[16];
         int n = splitTop(a + 1, b - 1, ',', pa, pb, 16);
-        if (n < 1 || (n == 1 && pa[0] == pb[0])) return mkList(K_UNK);
+        if (n < 1 || (n == 1 && pa[0] == pb[0])) return mkList(ML_K_UNK);
         return mkList(exprType(cx, pa[0], pb[0], depth + 1).k);
     }
     const char *n1 = a;
     while (n1 < b && wordCh(*n1)) n1++;
-    if (n1 == a) return mk(K_UNK);
+    if (n1 == a) return mk(ML_K_UNK);
     if (n1 == b) {
         MVar *v = findVar(cx, a, n1);
-        return v ? v->t : mk(K_UNK);
+        return v ? v->t : mk(ML_K_UNK);
     }
     if ((*n1 == '(' || *n1 == '{') && matchClose(a, n1, b) == b - 1)
         return callType(cx, a, n1, n1 + 1, b - 1, *n1 == '{', depth);
-    if (*n1 == '.' && spanIs(n1, b, ".Count")) return mk(K_INT);
+    if (*n1 == '.' && spanIs(n1, b, ".Count")) return mk(ML_K_INT);
     if (*n1 == '[' && matchClose(a, n1, b) == b - 1) {
         MVar *v = findVar(cx, a, n1);
-        if (v && v->t.k == K_MAP) return v->t.e == K_LIST ? mkList(v->t.ee) : mk(v->t.e);
-        if (v && v->t.k == K_LIST) return mk(v->t.e);
+        if (v && v->t.k == ML_K_MAP) return v->t.e == ML_K_LIST ? mkList(v->t.ee) : mk(v->t.e);
+        if (v && v->t.k == ML_K_LIST) return mk(v->t.e);
     }
-    return mk(K_UNK);
+    return mk(ML_K_UNK);
 }
 
 /* `day ~= floor(day)`, `floor(day) ~= day`, `mod(day, 1) ~= 0`,
@@ -682,16 +682,16 @@ static MT rhsType(MCtx *cx, const char *a, const char *b, bool *parsed) {
     trimSp(&a, &b);
     *parsed = false;
     if (strncmp(a, "containers.Map", 14) == 0) {
-        MT t = mk(K_MAP);
-        if (strstr(a, "'double'") && strstr(a, "'double'") < b) t.e = K_REAL;
+        MT t = mk(ML_K_MAP);
+        if (strstr(a, "'double'") && strstr(a, "'double'") < b) t.e = ML_K_REAL;
         else if (strstr(a, "'char'") && strstr(a, "'ValueType'") && strstr(a, "'char'") > strstr(a, "'ValueType'") &&
                  strstr(a, "'char'") < b)
-            t.e = K_TEXT;
+            t.e = ML_K_TEXT;
         return t;
     }
     if (strncmp(a, "str2double(", 11) == 0 || strncmp(a, "str2num(", 8) == 0) {
         *parsed = true;
-        return mk(K_REAL);
+        return mk(ML_K_REAL);
     }
     return exprType(cx, a, b, 0);
 }
@@ -745,7 +745,7 @@ static bool scanAetherStmt(MCtx *cx, const char *a, const char *b) {
             bool isInt = strncmp(r, "try_parse_int(", 14) == 0, isReal = strncmp(r, "try_parse_real(", 15) == 0;
             MVar *v = (isInt || isReal) ? addVar(cx, pa[0], pb[0]) : NULL;
             if (v) {
-                v->t = mk(isInt ? K_INT : K_REAL);
+                v->t = mk(isInt ? ML_K_INT : ML_K_REAL);
                 v->parsed = true;
                 if (isInt) v->whole = true;
             }
@@ -774,7 +774,7 @@ static bool scanAetherStmt(MCtx *cx, const char *a, const char *b) {
             while (r < b && *r == ' ') r++;
             if (strncmp(r, "str2double(", 11) == 0 || strncmp(r, "str2num(", 8) == 0) {
                 v->parsed = true;
-                v->t = mk(v->whole ? K_INT : K_REAL);
+                v->t = mk(v->whole ? ML_K_INT : ML_K_REAL);
                 if (!v->decl) v->decl = cx->curLine;
             }
         } else if (q < b && *q == '=') {
@@ -782,7 +782,7 @@ static bool scanAetherStmt(MCtx *cx, const char *a, const char *b) {
             while (r < b && *r == ' ') r++;
             if (strncmp(r, "str2double(", 11) == 0 || strncmp(r, "str2num(", 8) == 0) {
                 v->parsed = true;
-                v->t = mk(v->whole ? K_INT : K_REAL);
+                v->t = mk(v->whole ? ML_K_INT : ML_K_REAL);
                 if (!v->decl) v->decl = cx->curLine;
             } else {
                 joinType(&v->t, exprType(cx, q + 1, b, 0));
@@ -798,7 +798,7 @@ static bool scanAetherStmt(MCtx *cx, const char *a, const char *b) {
             const char *c = matchClose(a, n1, b), *q = c ? c + 1 : NULL;
             while (q && q < b && *q == ' ') q++;
             MVar *v = q && q < b && *q == '=' && q + 1 < b && q[1] != '=' ? findVar(cx, a, n1) : NULL;
-            if (v && v->t.k == K_MAP) joinMapValue(&v->t, exprType(cx, q + 1, b, 0));
+            if (v && v->t.k == ML_K_MAP) joinMapValue(&v->t, exprType(cx, q + 1, b, 0));
             return q != NULL && q < b && *q == '=';
         }
     }
@@ -817,11 +817,11 @@ static bool scanAetherStmt(MCtx *cx, const char *a, const char *b) {
         const char *e = b;
         if (e > r && e[-1] == '{') e--;
         trimSp(&r, &e);
-        if (strncmp(r, "0..length(", 10) == 0) { v->t = mk(K_INT); v->zero = true; }
-        else if (memchr(r, '.', (size_t)(e - r)) && strstr(r, "..") && strstr(r, "..") < e) v->t = mk(K_INT);
+        if (strncmp(r, "0..length(", 10) == 0) { v->t = mk(ML_K_INT); v->zero = true; }
+        else if (memchr(r, '.', (size_t)(e - r)) && strstr(r, "..") && strstr(r, "..") < e) v->t = mk(ML_K_INT);
         else {
             MT t = exprType(cx, r, e, 0);
-            if (t.k == K_LIST) v->t = mk(t.e);
+            if (t.k == ML_K_LIST) v->t = mk(t.e);
         }
         return true;
     }
@@ -884,7 +884,7 @@ static void scanProgram(MCtx *cx) {
                 while (q < m.b && wordCh(*q)) q++;
                 MVar *v = addVar(cx, p, q);
                 if (v) {
-                    v->t = mk(K_INT);
+                    v->t = mk(ML_K_INT);
                     /* `for i = 1:numel(xs)` or `1:length(xs)`, or a `1:n`
                      * whose name indexes: counted from 0 */
                     const char *r = q;
@@ -914,16 +914,16 @@ static void scanProgram(MCtx *cx) {
                     MT t = rhsType(cx, ra, rb, &parsed);
                     if (parsed) {
                         v->parsed = true;
-                        t = mk(v->whole ? K_INT : K_REAL);
+                        t = mk(v->whole ? ML_K_INT : ML_K_REAL);
                         if (!v->decl) v->decl = l;
                     }
                     /* `x = unique(x)` and `xs = sort(xs)` keep x's type */
                     joinType(&v->t, t);
                 } else if (isEndPlusOne(ia, ib)) {
                     MT e = exprType(cx, ra, rb, 0);
-                    if (v->t.k == K_UNK) v->t = mkList(K_UNK);
-                    if (v->t.k == K_LIST && e.k != K_LIST && e.k != K_MAP) v->t.e = joinScalar(v->t.e, e.k);
-                } else if (v->t.k == K_MAP) {
+                    if (v->t.k == ML_K_UNK) v->t = mkList(ML_K_UNK);
+                    if (v->t.k == ML_K_LIST && e.k != ML_K_LIST && e.k != ML_K_MAP) v->t.e = joinScalar(v->t.e, e.k);
+                } else if (v->t.k == ML_K_MAP) {
                     joinMapValue(&v->t, exprType(cx, ra, rb, 0));
                 }
             }
@@ -1138,15 +1138,15 @@ static bool xlBracket(MCtx *cx, MBuf *o, const char *a, const char *b) {
     bool single = false;
     for (int i = 0; i < n; i++)
         if (*pa[i] == '\'' && quoteEnd(pa[i], pb[i]) == pb[i] - 1) single = true;
-    if (t0.k == K_TEXT && single) {
+    if (t0.k == ML_K_TEXT && single) {
         for (int i = 0; i < n; i++) {
-            if (exprType(cx, pa[i], pb[i], 0).k != K_TEXT) return false;
+            if (exprType(cx, pa[i], pb[i], 0).k != ML_K_TEXT) return false;
             if (i) mput(o, " + ");
             if (!xlExpr(cx, o, pa[i], pb[i])) return false;
         }
         return true;
     }
-    if (t0.k == K_LIST && n > 1) {
+    if (t0.k == ML_K_LIST && n > 1) {
         if (!xlExpr(cx, o, pa[0], pb[0])) return false;
         mput(o, " + [");
         for (int i = 1; i < n; i++) {
@@ -1167,14 +1167,14 @@ static bool xlBracket(MCtx *cx, MBuf *o, const char *a, const char *b) {
 
 static bool xlCall(MCtx *cx, MBuf *o, const char *n0, const char *n1, char br, const char *ia, const char *ib) {
     MVar *v = findVar(cx, n0, n1);
-    if (v && v->t.k == K_MAP && br == '(') {
+    if (v && v->t.k == ML_K_MAP && br == '(') {
         mputn(o, n0, (size_t)(n1 - n0));
         mput(o, "[");
         if (!xlExpr(cx, o, ia, ib)) return false;
         mput(o, "]");
         return true;
     }
-    if (v && v->t.k == K_LIST) return xlIndex(cx, o, n0, n1, br, ia, ib);
+    if (v && v->t.k == ML_K_LIST) return xlIndex(cx, o, n0, n1, br, ia, ib);
     if (br == '{') return false;
     const char *pa[8], *pb[8];
     int na = splitTop(ia, ib, ',', pa, pb, 8);
@@ -1226,10 +1226,10 @@ static bool xlCall(MCtx *cx, MBuf *o, const char *n0, const char *n1, char br, c
     }
     if (FN("mean") && na == 1) {
         MT t = exprType(cx, pa[0], pb[0], 0);
-        if (t.k != K_LIST || !numeric(t.e)) return false;
+        if (t.k != ML_K_LIST || !numeric(t.e)) return false;
         mput(o, "sum(");
         if (!xlExpr(cx, o, pa[0], pb[0])) return false;
-        mput(o, t.e == K_INT ? ") * 1.0 / length(" : ") / length(");
+        mput(o, t.e == ML_K_INT ? ") * 1.0 / length(" : ") / length(");
         if (!xlExpr(cx, o, pa[0], pb[0])) return false;
         mput(o, ")");
         return true;
@@ -1242,8 +1242,8 @@ static bool xlCall(MCtx *cx, MBuf *o, const char *n0, const char *n1, char br, c
     }
     if ((FN("num2str") || FN("int2str")) && na == 1) {
         MT t = exprType(cx, pa[0], pb[0], 0);
-        if (t.k == K_INT || FN("int2str")) mput(o, "int_to_text(");
-        else if (t.k == K_REAL) mput(o, "real_to_text(");
+        if (t.k == ML_K_INT || FN("int2str")) mput(o, "int_to_text(");
+        else if (t.k == ML_K_REAL) mput(o, "real_to_text(");
         else return false;
         if (!xlExpr(cx, o, pa[0], pb[0])) return false;
         mput(o, ")");
@@ -1280,7 +1280,7 @@ static bool xlCall(MCtx *cx, MBuf *o, const char *n0, const char *n1, char br, c
     }
     if (FN("strjoin") && na == 2) {
         MT t = exprType(cx, pa[0], pb[0], 0);
-        if (t.k != K_LIST || t.e != K_TEXT) return false;
+        if (t.k != ML_K_LIST || t.e != ML_K_TEXT) return false;
         mput(o, "join(");
         if (!xlExpr(cx, o, pa[0], pb[0])) return false;
         mput(o, ", ");
@@ -1397,7 +1397,7 @@ static bool xlExpr(MCtx *cx, MBuf *o, const char *a, const char *b) {
             if (n1 < b && *n1 == '.' && n1 + 6 <= b && strncmp(n1, ".Count", 6) == 0 &&
                 (n1 + 6 == b || !wordCh(n1[6]))) {
                 MVar *m = findVar(cx, c, n1);
-                if (!m || m->t.k != K_MAP) return false;
+                if (!m || m->t.k != ML_K_MAP) return false;
                 mputf(o, "length(keys(%s))", m->name);
                 c = n1 + 6;
                 continue;
@@ -1418,7 +1418,7 @@ static bool xlExpr(MCtx *cx, MBuf *o, const char *a, const char *b) {
                 trimSp(&ia, &ib);
                 char br = 0;
                 MVar *lv = findVar(cx, c, n1);
-                if (lv && lv->t.k == K_LIST && ia < ib && isIntLit(ia, ib) && *ia != '-' &&
+                if (lv && lv->t.k == ML_K_LIST && ia < ib && isIntLit(ia, ib) && *ia != '-' &&
                     countKept(cx->src, c, n1, &br)) {
                     long v = strtol(ia, NULL, 10);
                     if (v >= 1) {
@@ -1503,11 +1503,11 @@ static bool xlNumJoin(MCtx *cx, MBuf *pre, MBuf *o, const char *a, const char *b
     }
     if (!isIdent(x0, x1)) return false;
     MVar *v = findVar(cx, x0, x1);
-    if (!v || v->t.k != K_LIST || !numeric(v->t.e)) return false;
+    if (!v || v->t.k != ML_K_LIST || !numeric(v->t.e)) return false;
     const char *e = freeName(cx);
     if (!e) return false;
     mputf(pre, "let %sTexts: Text[] = []; loop %s in %s { %sTexts = %sTexts + [%s(%s)]; } ", v->name, e, v->name,
-          v->name, v->name, v->t.e == K_INT ? "int_to_text" : "real_to_text", e);
+          v->name, v->name, v->t.e == ML_K_INT ? "int_to_text" : "real_to_text", e);
     mputf(o, "join(%sTexts, ", v->name);
     if (!xlExpr(cx, o, pa[1], pb[1])) return false;
     mput(o, ")");
@@ -1580,9 +1580,9 @@ static bool xlPrint(MCtx *cx, MBuf *o, const char *a, const char *b) {
             if (*d == 'f') {
                 mput(&body, "format_float(");
                 if (!xlExpr(cx, &body, pa[arg], pb[arg])) return false;
-                if (t.k == K_INT) mput(&body, " * 1.0");
+                if (t.k == ML_K_INT) mput(&body, " * 1.0");
                 mputf(&body, ", %d)", prec < 0 ? 6 : prec);
-            } else if ((*d == 'd' || *d == 'i') && t.k == K_REAL) {
+            } else if ((*d == 'd' || *d == 'i') && t.k == ML_K_REAL) {
                 mput(&body, "format_float(");
                 if (!xlExpr(cx, &body, pa[arg], pb[arg])) return false;
                 mput(&body, ", 0)");
@@ -1818,7 +1818,7 @@ static bool xlStmt(MCtx *cx, MBuf *o, const char *a, const char *b, int line, in
             mputf(o, " %s 1 step %ld {", s > 0 ? "+" : "-", s);
         } else if (np == 1) {
             MT t = exprType(cx, r0, r1, 0);
-            if (t.k != K_LIST || !numeric(t.e)) return false;
+            if (t.k != ML_K_LIST || !numeric(t.e)) return false;
             mputf(o, "loop %.*s in ", (int)(v1 - v0), v0);
             if (!xlExpr(cx, o, r0, r1)) return false;
             mput(o, " {");
@@ -1878,18 +1878,18 @@ static bool xlStmt(MCtx *cx, MBuf *o, const char *a, const char *b, int line, in
                 mput(o, "];");
                 return true;
             }
-            if (v->t.k == K_MAP && br == '(') {
+            if (v->t.k == ML_K_MAP && br == '(') {
                 mputf(o, "%s[", v->name);
                 if (!xlExpr(cx, o, ia, ib)) return false;
                 mput(o, "] = ");
                 MT t = exprType(cx, ra, rb, 0);
-                bool wrap = v->t.e == K_LIST && t.k != K_LIST;
+                bool wrap = v->t.e == ML_K_LIST && t.k != ML_K_LIST;
                 if (wrap) mput(o, "[");
                 if (!xlExpr(cx, o, ra, rb)) return false;
                 mput(o, wrap ? "];" : ";");
                 return true;
             }
-            if (v->t.k == K_LIST) {
+            if (v->t.k == ML_K_LIST) {
                 if (!xlIndex(cx, o, n0, n1, br, ia, ib)) return false;
                 mput(o, " = ");
                 if (!xlExpr(cx, o, ra, rb)) return false;
@@ -1921,7 +1921,7 @@ static bool xlStmt(MCtx *cx, MBuf *o, const char *a, const char *b, int line, in
             mput(o, "[]");
         } else {
             if (!xlExpr(cx, o, ra, rb)) return false;
-            if (v->t.k == K_REAL && isIntLit(ra, rb)) mput(o, ".0");
+            if (v->t.k == ML_K_REAL && isIntLit(ra, rb)) mput(o, ".0");
         }
         mput(o, ";");
         return true;
@@ -2041,7 +2041,7 @@ static unsigned formsOf(MCtx *cx, int l, const char *xl) {
             while (n1 < b && wordCh(*n1)) n1++;
             if (n1 < b && *n1 == '(') {
                 MVar *v = findVar(cx, c, n1);
-                if (v && (v->t.k == K_MAP || v->t.k == K_LIST)) f |= MF_INDEX;
+                if (v && (v->t.k == ML_K_MAP || v->t.k == ML_K_LIST)) f |= MF_INDEX;
             }
             c = n1 - 1;
         }

@@ -9,7 +9,7 @@
 
 static PSCAL_THREAD_LOCAL char *g_aether_last_source = NULL;
 
-static unsigned g_aether_source_gen;
+static PSCAL_THREAD_LOCAL unsigned g_aether_source_gen;
 
 unsigned aetherLastSourceGen(void) {
     return g_aether_source_gen;

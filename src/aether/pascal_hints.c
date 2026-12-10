@@ -315,66 +315,66 @@ static bool hasBrace(const char *a, const char *b) {
 }
 
 enum {
-    K_BLANK,
-    K_PROGRAM,
-    K_USES,
-    K_TYPE,
-    K_CONST,
-    K_VAR,
-    K_FUNC,
-    K_BEGIN,
-    K_END,
-    K_ENDDOT,
-    K_IF,
-    K_FOR,
-    K_WHILE,
-    K_ELSE,
-    K_REPEAT,
-    K_UNTIL,
-    K_STMT,
-    K_AE
+    PAS_K_BLANK,
+    PAS_K_PROGRAM,
+    PAS_K_USES,
+    PAS_K_TYPE,
+    PAS_K_CONST,
+    PAS_K_VAR,
+    PAS_K_FUNC,
+    PAS_K_BEGIN,
+    PAS_K_END,
+    PAS_K_ENDDOT,
+    PAS_K_IF,
+    PAS_K_FOR,
+    PAS_K_WHILE,
+    PAS_K_ELSE,
+    PAS_K_REPEAT,
+    PAS_K_UNTIL,
+    PAS_K_STMT,
+    PAS_K_AE
 };
 
 static int classify(const char *a, const char *b) {
-    if (a >= b || isComment(a, b)) return K_BLANK;
-    if (hasBrace(a, b)) return K_AE;
+    if (a >= b || isComment(a, b)) return PAS_K_BLANK;
+    if (hasBrace(a, b)) return PAS_K_AE;
     if (startsWord(a, b, "let") || startsWord(a, b, "fn") || startsWord(a, b, "loop") || startsWord(a, b, "fx") ||
         startsWord(a, b, "ret") || startsWord(a, b, "use"))
-        return K_AE;
-    if (ciWordAt(a, b, "program")) return K_PROGRAM;
-    if (ciWordAt(a, b, "uses")) return K_USES;
-    if (ciWordAt(a, b, "type")) return K_TYPE;
-    if (ciWordAt(a, b, "const")) return K_CONST;
-    if (ciWordAt(a, b, "var")) return K_VAR;
-    if (ciWordAt(a, b, "function") || ciWordAt(a, b, "procedure")) return K_FUNC;
-    if (ciSpanIs(a, b, "begin")) return K_BEGIN;
-    if (ciSpanIs(a, b, "end.")) return K_ENDDOT;
-    if (ciWordAt(a, b, "end")) return K_END;
-    if (ciWordAt(a, b, "if")) return K_IF;
-    if (ciWordAt(a, b, "for")) return K_FOR;
-    if (ciWordAt(a, b, "while")) return K_WHILE;
-    if (ciWordAt(a, b, "else")) return K_ELSE;
-    if (ciWordAt(a, b, "repeat")) return K_REPEAT;
-    if (ciWordAt(a, b, "until")) return K_UNTIL;
-    return K_STMT;
+        return PAS_K_AE;
+    if (ciWordAt(a, b, "program")) return PAS_K_PROGRAM;
+    if (ciWordAt(a, b, "uses")) return PAS_K_USES;
+    if (ciWordAt(a, b, "type")) return PAS_K_TYPE;
+    if (ciWordAt(a, b, "const")) return PAS_K_CONST;
+    if (ciWordAt(a, b, "var")) return PAS_K_VAR;
+    if (ciWordAt(a, b, "function") || ciWordAt(a, b, "procedure")) return PAS_K_FUNC;
+    if (ciSpanIs(a, b, "begin")) return PAS_K_BEGIN;
+    if (ciSpanIs(a, b, "end.")) return PAS_K_ENDDOT;
+    if (ciWordAt(a, b, "end")) return PAS_K_END;
+    if (ciWordAt(a, b, "if")) return PAS_K_IF;
+    if (ciWordAt(a, b, "for")) return PAS_K_FOR;
+    if (ciWordAt(a, b, "while")) return PAS_K_WHILE;
+    if (ciWordAt(a, b, "else")) return PAS_K_ELSE;
+    if (ciWordAt(a, b, "repeat")) return PAS_K_REPEAT;
+    if (ciWordAt(a, b, "until")) return PAS_K_UNTIL;
+    return PAS_K_STMT;
 }
 
 static int kindAt(int line) {
     const char *a, *b;
-    if (!lineCode(line, &a, &b)) return K_BLANK;
+    if (!lineCode(line, &a, &b)) return PAS_K_BLANK;
     return classify(a, b);
 }
 
 /* The next line from `line` on with code, or 0. */
 static int nextCode(int line, int last) {
     for (int l = line; l <= last; l++)
-        if (kindAt(l) != K_BLANK) return l;
+        if (kindAt(l) != PAS_K_BLANK) return l;
     return 0;
 }
 
 /* A call to a Pascal routine that Aether has under another name or not at all. */
 static bool pascalCallAt(const char *q, const char *b) {
-    static const char *names[] = {"Inc",     "Dec",      "Val",       "writeln",    "WriteLn",  "Writeln", "write",
+    static const char *const names[] = {"Inc",     "Dec",      "Val",       "writeln",    "WriteLn",  "Writeln", "write",
                                   "Write",   "IntToStr", "StrToInt",  "FloatToStr", "High",     "Low",     "Pos",
                                   "Copy",    "Length",   "UpperCase", "LowerCase",  "Exit",     "Result",  "readln",
                                   "ReadLn",  "Str",      "SetLength", "Ord",        "Chr",      NULL};
@@ -388,8 +388,8 @@ static bool pascalCallAt(const char *q, const char *b) {
 /* The line still has Pascal in it. */
 static bool pasMarks(const char *a, const char *b) {
     int k = classify(a, b);
-    if (k == K_BLANK) return false;
-    if (k != K_STMT && k != K_AE) return true;
+    if (k == PAS_K_BLANK) return false;
+    if (k != PAS_K_STMT && k != PAS_K_AE) return true;
     for (const char *q = a; q < b; q++) {
         if (*q == '\'') return true;
         if (*q == '"') {
@@ -413,7 +413,7 @@ static bool pasMarks(const char *a, const char *b) {
 #define P_MAXA 48
 #define P_MAXN 48
 
-enum { U_SKIP, U_TYPE, U_CONST, U_VAR, U_FHEAD, U_MAIN, U_STMT, U_END, U_REPEAT, U_UNTIL, U_AE, U_AEHEAD, U_AETOP, U_STRAY };
+enum { PAS_U_SKIP, PAS_U_TYPE, PAS_U_CONST, PAS_U_VAR, PAS_U_FHEAD, PAS_U_MAIN, PAS_U_STMT, PAS_U_END, PAS_U_REPEAT, PAS_U_UNTIL, PAS_U_AE, PAS_U_AEHEAD, PAS_U_AETOP, PAS_U_STRAY };
 
 typedef struct {
     int from, to, kind, scope;
@@ -534,7 +534,7 @@ static bool pasType(PProg *pg, const char *a, const char *b, PVar *v) {
             return true;
         }
         /* Aether's own names, in a program mended part way */
-        static const char *ae[] = {"Int", "Text", "Bool", "Real", NULL};
+        static const char *const ae[] = {"Int", "Text", "Bool", "Real", NULL};
         for (int i = 0; ae[i]; i++)
             if (spanIs(a, e, ae[i])) {
                 snprintf(v->type, sizeof(v->type), "%s", ae[i]);
@@ -612,8 +612,8 @@ static bool isHead(int line) {
     const char *a, *b;
     if (!lineCode(line, &a, &b)) return false;
     int k = classify(a, b);
-    if (k == K_IF || k == K_FOR || k == K_WHILE || k == K_ELSE) return true;
-    return k == K_END && kwAt(a, b, "else");
+    if (k == PAS_K_IF || k == PAS_K_FOR || k == PAS_K_WHILE || k == PAS_K_ELSE) return true;
+    return k == PAS_K_END && kwAt(a, b, "else");
 }
 
 /* The last line of the statement that starts at `line`: its `if`, `for`,
@@ -630,18 +630,18 @@ static int chainEnd(int line, int last) {
             if (t >= b) {
                 int m = nextCode(l + 1, last);
                 if (!m) return l;
-                if (kindAt(m) == K_BEGIN) return m;
+                if (kindAt(m) == PAS_K_BEGIN) return m;
                 l = m;
                 continue;
             }
             if (ciEndsWord(t, b, "begin")) return l;
             l = stmtEnd(l, last);
         } else {
-            if (kindAt(l) == K_BEGIN) return l;
+            if (kindAt(l) == PAS_K_BEGIN) return l;
             l = stmtEnd(l, last);
         }
         int m = nextCode(l + 1, last);
-        if (m && kindAt(m) == K_ELSE) {
+        if (m && kindAt(m) == PAS_K_ELSE) {
             l = m;
             continue;
         }
@@ -919,13 +919,13 @@ static void scanAsg(PScope *s, const char *a, const char *b) {
 
 static bool scanProgram(PProg *pg) {
     int n = pg->lines;
-    enum { M_TOP, M_TYPE, M_CONST };
-    int mode = M_TOP, pendKw = 0, scope = -1;
+    enum { PAS_M_TOP, PAS_M_TYPE, PAS_M_CONST };
+    int mode = PAS_M_TOP, pendKw = 0, scope = -1;
     int gs[128], ng = 0; /* the braces each open group holds */
     for (int l = 1; l <= n;) {
         const char *a, *b;
         int k = kindAt(l);
-        if (k == K_BLANK) {
+        if (k == PAS_K_BLANK) {
             l++;
             continue;
         }
@@ -934,26 +934,26 @@ static bool scanProgram(PProg *pg) {
             scope = -1;
             /* a record told as Aether's `type T { ... }` above the `end;` that
              * closed Pascal's: the braces close it now */
-            if (k == K_END && pg->nu > 0 && !kwAt(a, b, "else")) {
+            if (k == PAS_K_END && pg->nu > 0 && !kwAt(a, b, "else")) {
                 PUnit *pu = &pg->u[pg->nu - 1];
                 const char *pa, *pb;
-                if (pu->kind == U_AETOP && pu->from == pu->to && lineCode(pu->from, &pa, &pb) &&
+                if (pu->kind == PAS_U_AETOP && pu->from == pu->to && lineCode(pu->from, &pa, &pb) &&
                     startsWord(pa, pb, "type") && pb > pa && pb[-1] == '}') {
-                    addUnit(pg, l, l, U_STRAY, -1);
-                    mode = M_TOP;
+                    addUnit(pg, l, l, PAS_U_STRAY, -1);
+                    mode = PAS_M_TOP;
                     l++;
                     continue;
                 }
             }
-            if (k == K_PROGRAM || k == K_USES) {
-                addUnit(pg, l, l, U_SKIP, -1);
-                mode = M_TOP;
+            if (k == PAS_K_PROGRAM || k == PAS_K_USES) {
+                addUnit(pg, l, l, PAS_U_SKIP, -1);
+                mode = PAS_M_TOP;
                 l++;
                 continue;
             }
-            if (k == K_TYPE || k == K_CONST) {
-                mode = k == K_TYPE ? M_TYPE : M_CONST;
-                const char *r = skipSp(a + (k == K_TYPE ? 4 : 5), b);
+            if (k == PAS_K_TYPE || k == PAS_K_CONST) {
+                mode = k == PAS_K_TYPE ? PAS_M_TYPE : PAS_M_CONST;
+                const char *r = skipSp(a + (k == PAS_K_TYPE ? 4 : 5), b);
                 if (r >= b) {
                     pendKw = l;
                     l++;
@@ -961,33 +961,33 @@ static bool scanProgram(PProg *pg) {
                 }
                 pendKw = 0;
             }
-            if (k == K_VAR) {
+            if (k == PAS_K_VAR) {
                 int e = l;
-                for (int m = nextCode(l + 1, n); m && kindAt(m) == K_STMT; m = nextCode(m + 1, n)) e = m;
-                addUnit(pg, l, e, U_VAR, -1);
-                mode = M_TOP;
+                for (int m = nextCode(l + 1, n); m && kindAt(m) == PAS_K_STMT; m = nextCode(m + 1, n)) e = m;
+                addUnit(pg, l, e, PAS_U_VAR, -1);
+                mode = PAS_M_TOP;
                 l = e + 1;
                 continue;
             }
-            if (k == K_FUNC) {
+            if (k == PAS_K_FUNC) {
                 int e = l, m;
                 for (m = nextCode(l + 1, n); m; m = nextCode(m + 1, n)) {
                     int km = kindAt(m);
-                    if (km == K_BEGIN) break;
-                    if (km != K_VAR && km != K_CONST && km != K_STMT) {
+                    if (km == PAS_K_BEGIN) break;
+                    if (km != PAS_K_VAR && km != PAS_K_CONST && km != PAS_K_STMT) {
                         m = 0;
                         break;
                     }
                     e = m;
                 }
                 if (!m || pg->ns >= P_MAXS) {
-                    addUnit(pg, l, e, U_SKIP, -1);
+                    addUnit(pg, l, e, PAS_U_SKIP, -1);
                     l = e + 1;
                     continue;
                 }
                 PScope *s = &pg->s[pg->ns];
                 if (!parseHead(pg, a, b, s)) {
-                    addUnit(pg, l, m, U_SKIP, -1);
+                    addUnit(pg, l, m, PAS_U_SKIP, -1);
                     l = m + 1;
                     continue;
                 }
@@ -996,16 +996,16 @@ static bool scanProgram(PProg *pg) {
                     const char *xa, *xb;
                     if (!lineCode(x, &xa, &xb) || xa >= xb) continue;
                     int kx = classify(xa, xb);
-                    if (kx == K_VAR) xa = skipSp(xa + 3, xb);
-                    if (kx == K_VAR || kx == K_STMT) addDecls(pg, xa, xb, scope, x);
+                    if (kx == PAS_K_VAR) xa = skipSp(xa + 3, xb);
+                    if (kx == PAS_K_VAR || kx == PAS_K_STMT) addDecls(pg, xa, xb, scope, x);
                 }
-                addUnit(pg, l, m, U_FHEAD, scope);
+                addUnit(pg, l, m, PAS_U_FHEAD, scope);
                 gs[ng++] = 1;
-                mode = M_TOP;
+                mode = PAS_M_TOP;
                 l = m + 1;
                 continue;
             }
-            if (k == K_BEGIN) {
+            if (k == PAS_K_BEGIN) {
                 if (pg->ns >= P_MAXS) return false;
                 PScope *s = &pg->s[pg->ns];
                 memset(s, 0, sizeof(*s));
@@ -1013,13 +1013,13 @@ static bool scanProgram(PProg *pg) {
                 snprintf(s->ret, sizeof(s->ret), "Void");
                 s->isMain = true;
                 scope = pg->ns++;
-                addUnit(pg, l, l, U_MAIN, scope);
+                addUnit(pg, l, l, PAS_U_MAIN, scope);
                 gs[ng++] = 1;
-                mode = M_TOP;
+                mode = PAS_M_TOP;
                 l++;
                 continue;
             }
-            if (mode == M_TYPE && (k == K_AE || k == K_STMT) && memchr(a, '{', (size_t)(b - a)) &&
+            if (mode == PAS_M_TYPE && (k == PAS_K_AE || k == PAS_K_STMT) && memchr(a, '{', (size_t)(b - a)) &&
                 !kwAt(a, b, "end") && l < n) {
                 /* `TItem { field: Type; }` above Pascal's field lines and
                  * `end;`: a record mended part way */
@@ -1028,28 +1028,28 @@ static bool scanProgram(PProg *pg) {
                 if (lineCode(l + 1, &fa, &fb) && opAt(fa, fb, ":") && fb > fa && fb[-1] == ';' &&
                     !memchr(fa, '{', (size_t)(fb - fa))) {
                     for (int m = l + 1; m <= n && m <= l + P_MAXF + 1; m++)
-                        if (kindAt(m) == K_END) {
+                        if (kindAt(m) == PAS_K_END) {
                             e = m;
                             break;
                         }
                 }
                 if (e) {
-                    addUnit(pg, pendKw ? pendKw : l, e, U_TYPE, -1);
+                    addUnit(pg, pendKw ? pendKw : l, e, PAS_U_TYPE, -1);
                     pendKw = 0;
                     l = e + 1;
                     continue;
                 }
             }
-            if (k == K_AE) {
+            if (k == PAS_K_AE) {
                 int opens, closes;
                 if (startsWord(a, b, "fn") && pg->ns < P_MAXS) {
                     PScope *s = &pg->s[pg->ns];
                     if (parseHead(pg, a, b, s)) {
                         scope = pg->ns++;
-                        addUnit(pg, l, l, U_AEHEAD, scope);
+                        addUnit(pg, l, l, PAS_U_AEHEAD, scope);
                         braceCount(a, b, &opens, &closes);
                         if (opens > 0 && ng < 128) gs[ng++] = opens;
-                        mode = M_TOP;
+                        mode = PAS_M_TOP;
                         l++;
                         continue;
                     }
@@ -1064,31 +1064,31 @@ static bool scanProgram(PProg *pg) {
                     braceCount(ea, eb, &opens, &closes);
                     bal += opens - closes;
                 }
-                addUnit(pg, l, e, U_AETOP, -1);
+                addUnit(pg, l, e, PAS_U_AETOP, -1);
                 l = e + 1;
                 continue;
             }
-            if (mode == M_TYPE && k == K_STMT) {
+            if (mode == PAS_M_TYPE && k == PAS_K_STMT) {
                 int e = l;
                 if (kwAt(a, b, "record") && !kwAt(a, b, "end")) {
                     for (int m = l + 1; m <= n; m++) {
-                        if (kindAt(m) == K_END) {
+                        if (kindAt(m) == PAS_K_END) {
                             e = m;
                             break;
                         }
                     }
                 }
-                addUnit(pg, pendKw ? pendKw : l, e, U_TYPE, -1);
+                addUnit(pg, pendKw ? pendKw : l, e, PAS_U_TYPE, -1);
                 pendKw = 0;
                 l = e + 1;
                 continue;
             }
-            if (mode == M_TYPE && k == K_TYPE) {
-                addUnit(pg, l, l, U_TYPE, -1);
+            if (mode == PAS_M_TYPE && k == PAS_K_TYPE) {
+                addUnit(pg, l, l, PAS_U_TYPE, -1);
                 l++;
                 continue;
             }
-            if (mode == M_CONST && (k == K_STMT || k == K_CONST)) {
+            if (mode == PAS_M_CONST && (k == PAS_K_STMT || k == PAS_K_CONST)) {
                 int e = l, d = 0;
                 for (int m = l; m <= n; m++) {
                     const char *ma, *mb;
@@ -1104,46 +1104,46 @@ static bool scanProgram(PProg *pg) {
                     e = m;
                     if (d <= 0 && mb > ma && mb[-1] == ';') break;
                 }
-                addUnit(pg, pendKw ? pendKw : l, e, U_CONST, -1);
+                addUnit(pg, pendKw ? pendKw : l, e, PAS_U_CONST, -1);
                 pendKw = 0;
                 l = e + 1;
                 continue;
             }
-            addUnit(pg, l, l, U_SKIP, -1);
+            addUnit(pg, l, l, PAS_U_SKIP, -1);
             l++;
             continue;
         }
         /* a body */
         /* a lone `{` below a line that opens its block already: a `begin`
          * told to go and put back as `{` (round 1084) */
-        if (k == K_AE && b - a == 1 && *a == '{' && pg->nu > 0) {
+        if (k == PAS_K_AE && b - a == 1 && *a == '{' && pg->nu > 0) {
             PUnit *pu = &pg->u[pg->nu - 1];
             const char *pa, *pb;
-            if ((pu->kind == U_AE || pu->kind == U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
+            if ((pu->kind == PAS_U_AE || pu->kind == PAS_U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
                 pb[-1] == '{') {
-                addUnit(pg, l, l, U_STRAY, scope);
+                addUnit(pg, l, l, PAS_U_STRAY, scope);
                 l++;
                 continue;
             }
         }
-        if (k == K_AE) {
+        if (k == PAS_K_AE) {
             int opens, closes;
             braceCount(a, b, &opens, &closes);
             for (int c = 0; c < closes && ng > 0; c++)
                 if (--gs[ng - 1] <= 0) ng--;
             if (opens > 0 && ng < 128) gs[ng++] = opens;
-            addUnit(pg, l, l, U_AE, scope);
+            addUnit(pg, l, l, PAS_U_AE, scope);
             l++;
             continue;
         }
-        if (k == K_END || k == K_ENDDOT) {
+        if (k == PAS_K_END || k == PAS_K_ENDDOT) {
             int e = l;
-            if (k == K_END) {
+            if (k == PAS_K_END) {
                 if (kwAt(a, b, "else"))
                     e = chainEnd(l, n);
                 else {
                     int m = nextCode(l + 1, n);
-                    if (m && kindAt(m) == K_ELSE) e = chainEnd(m, n);
+                    if (m && kindAt(m) == PAS_K_ELSE) e = chainEnd(m, n);
                 }
             }
             if (ng > 0) ng--;
@@ -1151,44 +1151,44 @@ static bool scanProgram(PProg *pg) {
                 const char *ea, *eb;
                 if (lineCode(e, &ea, &eb) && ciEndsWord(ea, eb, "begin") && ng < 128) gs[ng++] = 1;
             }
-            addUnit(pg, l, e, U_END, scope);
+            addUnit(pg, l, e, PAS_U_END, scope);
             l = e + 1;
             continue;
         }
-        if (k == K_REPEAT) {
+        if (k == PAS_K_REPEAT) {
             if (ng < 128) gs[ng++] = 1;
-            addUnit(pg, l, l, U_REPEAT, scope);
+            addUnit(pg, l, l, PAS_U_REPEAT, scope);
             l++;
             continue;
         }
-        if (k == K_UNTIL) {
+        if (k == PAS_K_UNTIL) {
             if (ng > 0) ng--;
             int e = stmtEnd(l, n);
-            addUnit(pg, l, e, U_UNTIL, scope);
+            addUnit(pg, l, e, PAS_U_UNTIL, scope);
             l = e + 1;
             continue;
         }
         /* a `begin` left below the line told for its head, which opens the
          * block with `{` now (round 1083: `fn FindItem(...) {` above it) */
-        if (k == K_BEGIN && ciSpanIs(a, b, "begin") && pg->nu > 0) {
+        if (k == PAS_K_BEGIN && ciSpanIs(a, b, "begin") && pg->nu > 0) {
             PUnit *pu = &pg->u[pg->nu - 1];
             const char *pa, *pb;
-            if ((pu->kind == U_AE || pu->kind == U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
+            if ((pu->kind == PAS_U_AE || pu->kind == PAS_U_AEHEAD) && lineCode(pu->to, &pa, &pb) && pb > pa &&
                 pb[-1] == '{') {
-                addUnit(pg, l, l, U_STRAY, scope);
+                addUnit(pg, l, l, PAS_U_STRAY, scope);
                 l++;
                 continue;
             }
         }
-        if (k == K_IF || k == K_FOR || k == K_WHILE || k == K_ELSE || k == K_BEGIN || k == K_STMT) {
+        if (k == PAS_K_IF || k == PAS_K_FOR || k == PAS_K_WHILE || k == PAS_K_ELSE || k == PAS_K_BEGIN || k == PAS_K_STMT) {
             int e = chainEnd(l, n);
             const char *ea, *eb;
             if (lineCode(e, &ea, &eb) && ciEndsWord(ea, eb, "begin") && ng < 128) gs[ng++] = 1;
-            addUnit(pg, l, e, U_STMT, scope);
+            addUnit(pg, l, e, PAS_U_STMT, scope);
             l = e + 1;
             continue;
         }
-        addUnit(pg, l, l, U_SKIP, scope);
+        addUnit(pg, l, l, PAS_U_SKIP, scope);
         l++;
     }
     return true;
@@ -1201,22 +1201,22 @@ static void collectDecls(PProg *pg) {
         PUnit *u = &pg->u[i];
         if (!unitText(u->from, u->to, txt, sizeof(txt))) continue;
         const char *a = txt, *b = txt + strlen(txt);
-        if (u->kind == U_TYPE && pg->nr < P_MAXR) {
+        if (u->kind == PAS_U_TYPE && pg->nr < P_MAXR) {
             if (parseRecord(pg, a, b, &pg->r[pg->nr])) pg->nr++;
-        } else if (u->kind == U_AETOP && startsWord(a, b, "type") && pg->nr < P_MAXR) {
+        } else if (u->kind == PAS_U_AETOP && startsWord(a, b, "type") && pg->nr < P_MAXR) {
             if (parseAeRecord(a, b, &pg->r[pg->nr])) pg->nr++;
         }
     }
     for (int i = 0; i < pg->nu; i++) {
         PUnit *u = &pg->u[i];
-        if (u->kind == U_VAR) {
+        if (u->kind == PAS_U_VAR) {
             for (int l = u->from; l <= u->to; l++) {
                 const char *a, *b;
                 if (!lineCode(l, &a, &b) || a >= b) continue;
                 if (ciWordAt(a, b, "var")) a = skipSp(a + 3, b);
                 addDecls(pg, a, b, -1, l);
             }
-        } else if (u->kind == U_CONST && pg->nv < P_MAXV) {
+        } else if (u->kind == PAS_U_CONST && pg->nv < P_MAXV) {
             if (!unitText(u->from, u->to, txt, sizeof(txt))) continue;
             const char *a = txt, *b = txt + strlen(txt);
             if (ciWordAt(a, b, "const")) a = skipSp(a + 5, b);
@@ -1234,7 +1234,7 @@ static void collectDecls(PProg *pg) {
             }
             v->line = u->from;
             pg->nv++;
-        } else if (u->kind == U_AETOP) {
+        } else if (u->kind == PAS_U_AETOP) {
             if (!unitText(u->from, u->to, txt, sizeof(txt))) continue;
             /* each `let` of the line: `let items: TItem[] = [...]; let n = 0;` */
             const char *sa[32], *sb[32];
@@ -1270,7 +1270,7 @@ static void collectDecls(PProg *pg) {
     }
     for (int i = 0; i < pg->nu; i++) {
         PUnit *u = &pg->u[i];
-        if (u->scope < 0 || u->kind == U_FHEAD) continue;
+        if (u->scope < 0 || u->kind == PAS_U_FHEAD) continue;
         for (int l = u->from; l <= u->to; l++) {
             const char *a, *b;
             if (lineCode(l, &a, &b)) scanAsg(&pg->s[u->scope], a, b);
@@ -1291,7 +1291,7 @@ static void collectDecls(PProg *pg) {
             for (int l = u->from; l <= u->to && !v->fnUsed; l++) {
                 const char *a, *b;
                 if (!lineCode(l, &a, &b)) continue;
-                if (u->kind == U_FHEAD && l == u->from) continue;
+                if (u->kind == PAS_U_FHEAD && l == u->from) continue;
                 size_t nl = strlen(v->name);
                 for (const char *q = a; q + nl <= b; q++) {
                     if (*q == '\'' || *q == '"') {
@@ -1576,7 +1576,7 @@ static bool xCall(PW *w, PBuf *o, const char *n0, const char *n1, const char *op
             bput(o, ")");
             return true;
         }
-    static const char *kNo[] = {"inc",  "dec",    "val",    "writeln", "write", "readln", "read",
+    static const char *const kNo[] = {"inc",  "dec",    "val",    "writeln", "write", "readln", "read",
                                 "exit", "ord",    "chr",    "succ",    "pred",  "round",
                                 "str",  "format", "random", "setlength", NULL};
     for (int i = 0; kNo[i]; i++)
@@ -2248,7 +2248,7 @@ static void aeLine(PW *w, const char *a, const char *b, int line) {
                 continue;
             }
         }
-        static const char *kw[] = {"let", "loop", "in", "if", "else", "ret", "fx", "while", "break", "continue",
+        static const char *const kw[] = {"let", "loop", "in", "if", "else", "ret", "fx", "while", "break", "continue",
                                    "true", "false", "fn", "and", "or", "not", "type", "new", "use", NULL};
         bool key = false;
         for (int i = 0; kw[i]; i++)
@@ -2365,18 +2365,18 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
     w->nalso = 0;
     char txt[6000];
     switch (u->kind) {
-    case U_SKIP:
+    case PAS_U_SKIP:
         return false;
-    case U_STRAY:
+    case PAS_U_STRAY:
         return true;
-    case U_TYPE:
+    case PAS_U_TYPE:
         return xRecordUnit(w, u, o);
-    case U_CONST:
+    case PAS_U_CONST:
         return xConstUnit(w, u, o);
-    case U_VAR:
+    case PAS_U_VAR:
         return xVarUnit(w, u, o);
-    case U_FHEAD:
-    case U_MAIN: {
+    case PAS_U_FHEAD:
+    case PAS_U_MAIN: {
         PScope *s = &pg->s[u->scope];
         w->scope = u->scope;
         w->nd = 0;
@@ -2404,7 +2404,7 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
             }
         return true;
     }
-    case U_AEHEAD: {
+    case PAS_U_AEHEAD: {
         const char *a, *b;
         if (!lineCode(u->from, &a, &b)) return false;
         w->scope = u->scope;
@@ -2415,12 +2415,12 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
         w->scope = u->scope;
         return false;
     }
-    case U_AE:
-    case U_AETOP: {
+    case PAS_U_AE:
+    case PAS_U_AETOP: {
         for (int l = u->from; l <= u->to; l++) {
             const char *a, *b;
             if (!lineCode(l, &a, &b)) continue;
-            if (u->kind == U_AETOP) {
+            if (u->kind == PAS_U_AETOP) {
                 const char *sa[32], *sb[32];
                 int nseg = splitAt(a, b, ';', sa, sb, 32);
                 for (int si = 0; si < nseg; si++) {
@@ -2437,12 +2437,12 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
         }
         return false;
     }
-    case U_REPEAT:
+    case PAS_U_REPEAT:
         w->forms |= PF_REPEAT;
         bput(o, "loop {");
         pushFrame(w, ++w->ngid, u->from);
         return true;
-    case U_UNTIL: {
+    case PAS_U_UNTIL: {
         if (!unitText(u->from, u->to, txt, sizeof(txt))) return false;
         const char *a = txt, *b = txt + strlen(txt);
         if (b > a && b[-1] == ';') b--;
@@ -2453,13 +2453,13 @@ static bool xUnit(PW *w, int ui, PBuf *o) {
         popFrame(w);
         return ok;
     }
-    case U_STMT: {
+    case PAS_U_STMT: {
         if (!unitText(u->from, u->to, txt, sizeof(txt))) return false;
         bool open = false;
         int gid = ++w->ngid;
         return xStmts(w, o, txt, txt + strlen(txt), gid, &open);
     }
-    case U_END: {
+    case PAS_U_END: {
         if (!unitText(u->from, u->to, txt, sizeof(txt))) return false;
         const char *a = txt, *b = txt + strlen(txt);
         w->forms |= PF_BEGIN;
@@ -2520,22 +2520,22 @@ static void unitShape(PW *w, int ui) {
     PUnit *u = &w->pg->u[ui];
     const char *a, *b;
     switch (u->kind) {
-    case U_FHEAD:
-    case U_MAIN:
+    case PAS_U_FHEAD:
+    case PAS_U_MAIN:
         w->scope = u->scope;
         w->nd = 0;
         w->depth = 0;
         pushFrame(w, ++w->ngid, u->from);
         break;
-    case U_STMT:
-    case U_REPEAT:
-        if (lineCode(u->to, &a, &b) && (ciEndsWord(a, b, "begin") || u->kind == U_REPEAT))
+    case PAS_U_STMT:
+    case PAS_U_REPEAT:
+        if (lineCode(u->to, &a, &b) && (ciEndsWord(a, b, "begin") || u->kind == PAS_U_REPEAT))
             pushFrame(w, ++w->ngid, u->from);
         break;
-    case U_UNTIL:
+    case PAS_U_UNTIL:
         popFrame(w);
         break;
-    case U_END: {
+    case PAS_U_END: {
         int gid = w->depth > 0 ? w->fg[w->depth] : 0, k = 0;
         for (int d = w->depth; d > 0 && w->fg[d] == gid; d--) k++;
         int x = k < w->depth ? endsAlso(w, k, u->from, u->to) : 0;
@@ -2568,7 +2568,7 @@ static bool walk(PW *w, int target, PBuf *out) {
         *save = *w;
         int k = w->pg->u[i].kind;
         bool ok = xUnit(w, i, &tb);
-        if (!ok && k != U_AE && k != U_AETOP && k != U_AEHEAD && k != U_SKIP) {
+        if (!ok && k != PAS_U_AE && k != PAS_U_AETOP && k != PAS_U_AEHEAD && k != PAS_U_SKIP) {
             int nl = w->nl;
             int ls[64];
             char ln[64][P_MAXN];
@@ -2604,7 +2604,7 @@ static int looksLikePascal(const char *src, int n) {
         const char *a, *b;
         if (!lineCode(l, &a, &b) || a >= b) continue;
         int k = classify(a, b);
-        if (k == K_BEGIN || k == K_ENDDOT || k == K_PROGRAM || k == K_USES || (k == K_END && b[-1] == ';'))
+        if (k == PAS_K_BEGIN || k == PAS_K_ENDDOT || k == PAS_K_PROGRAM || k == PAS_K_USES || (k == PAS_K_END && b[-1] == ';'))
             blocks++;
         if (startsWord(a, b, "fn") && strstr(a, "main()") && strstr(a, "main()") < b) fnMain = true;
         for (const char *q = a; q < b; q++) {
@@ -2632,11 +2632,11 @@ static int looksLikePascal(const char *src, int n) {
 static unsigned formsOfLine(const char *a, const char *b) {
     unsigned f = 0;
     int k = classify(a, b);
-    if (k == K_BEGIN || k == K_END || k == K_ENDDOT) f |= PF_BEGIN;
-    if (k == K_IF) f |= PF_IF;
-    if (k == K_FOR) f |= PF_FOR;
-    if (k == K_WHILE) f |= PF_WHILE;
-    if (k == K_REPEAT || k == K_UNTIL) f |= PF_REPEAT;
+    if (k == PAS_K_BEGIN || k == PAS_K_END || k == PAS_K_ENDDOT) f |= PF_BEGIN;
+    if (k == PAS_K_IF) f |= PF_IF;
+    if (k == PAS_K_FOR) f |= PF_FOR;
+    if (k == PAS_K_WHILE) f |= PF_WHILE;
+    if (k == PAS_K_REPEAT || k == PAS_K_UNTIL) f |= PF_REPEAT;
     for (const char *q = a; q < b; q++) {
         if (*q == '\'') {
             f |= PF_STR;
@@ -2707,9 +2707,9 @@ static void restNote(PProg *pg, int skip, char *note, size_t n) {
     note[0] = '\0';
     for (int i = 0; i < pg->nu; i++) {
         PUnit *u = &pg->u[i];
-        if (i == skip || u->kind == U_SKIP || (u->kind == U_CONST && !unitIsPascal(u))) continue;
+        if (i == skip || u->kind == PAS_U_SKIP || (u->kind == PAS_U_CONST && !unitIsPascal(u))) continue;
         /* a declaration is Pascal's by its shape, a statement by its marks */
-        bool shape = u->kind == U_TYPE || u->kind == U_CONST || u->kind == U_VAR || u->kind == U_FHEAD;
+        bool shape = u->kind == PAS_U_TYPE || u->kind == PAS_U_CONST || u->kind == PAS_U_VAR || u->kind == PAS_U_FHEAD;
         for (int l = u->from; l <= u->to; l++) {
             const char *a, *b;
             if (!lineCode(l, &a, &b) || a >= b || (!shape && !pasMarks(a, b))) continue;
@@ -2742,11 +2742,11 @@ static void restNote(PProg *pg, int skip, char *note, size_t n) {
 }
 
 static bool unitIsPascal(PUnit *u) {
-    if (u->kind == U_SKIP || u->kind == U_AEHEAD || u->kind == U_AETOP || u->kind == U_AE) return false;
+    if (u->kind == PAS_U_SKIP || u->kind == PAS_U_AEHEAD || u->kind == PAS_U_AETOP || u->kind == PAS_U_AE) return false;
     /* a declaration's unit is Pascal's by its shape (`Scores: array[1..5] of
      * integer = (91, 78);` has no other mark), but for Aether's own `const X = 5;` */
-    if (u->kind != U_STMT && u->kind != U_CONST) return true;
-    if (u->kind == U_CONST) {
+    if (u->kind != PAS_U_STMT && u->kind != PAS_U_CONST) return true;
+    if (u->kind == PAS_U_CONST) {
         /* `const` above `MaxN = 5;` reads as Aether's too */
         char txt[600];
         if (!unitText(u->from, u->to, txt, sizeof(txt))) return true;
@@ -2782,7 +2782,7 @@ static const char *pasHint(int line) {
      * later: that line is told first */
     for (int i = 0; i < ui; i++) {
         const char *sa, *sb;
-        if (pg->u[i].kind == U_STRAY && lineCode(pg->u[i].from, &sa, &sb) && sb - sa == 1 && *sa == '{') {
+        if (pg->u[i].kind == PAS_U_STRAY && lineCode(pg->u[i].from, &sa, &sb) && sb - sa == 1 && *sa == '{') {
             ui = i;
             break;
         }
@@ -2795,7 +2795,7 @@ static const char *pasHint(int line) {
             goto done;
     }
     PUnit *u = &pg->u[ui];
-    if (u->kind == U_SKIP) goto done;
+    if (u->kind == PAS_U_SKIP) goto done;
     /* a program in Aether's shape: only a line with a call no Aether program
      * makes (Go's `n, err := f()` beside `writeln` is not Pascal's, and
      * `writeln` outside `fx` keeps FX-001's own hint) */
@@ -2815,7 +2815,7 @@ static const char *pasHint(int line) {
                     call = true;
             }
         }
-        if (!call || u->kind != U_STMT) goto done;
+        if (!call || u->kind != PAS_U_STMT) goto done;
     }
     /* the first walk finds the names read outside the block that set them */
     w->pg = pg;
@@ -2851,20 +2851,20 @@ static const char *pasHint(int line) {
     if (!walk(w, ui, &tb) || !tb.ok) goto done;
     PBuf o;
     binit(&o, g_pasHint, sizeof(g_pasHint));
-    if (!told[0] && u->kind == U_STRAY && kindAt(u->from) == K_BEGIN && ui > 0) {
+    if (!told[0] && u->kind == PAS_U_STRAY && kindAt(u->from) == PAS_K_BEGIN && ui > 0) {
         bfmt(&o, "in Aether, line %d goes, with nothing in its place: line %d's `{` opens the block already, as "
                  "this `begin` did.",
              u->from, pg->u[ui - 1].to);
-    } else if (!told[0] && u->kind == U_STRAY && kindAt(u->from) == K_AE && ui > 0) {
+    } else if (!told[0] && u->kind == PAS_U_STRAY && kindAt(u->from) == PAS_K_AE && ui > 0) {
         bfmt(&o, "in Aether, line %d goes, with nothing in its place: line %d's `{` opens the block already, and "
                  "a second `{` would need a second `}`.",
              u->from, pg->u[ui - 1].to);
-    } else if (!told[0] && u->kind == U_STRAY) {
+    } else if (!told[0] && u->kind == PAS_U_STRAY) {
         bfmt(&o, "in Aether, line %d goes, with nothing in its place: the record above it is Aether's `type` "
                  "now, which its own `}` closes, so this `end` has nothing to close.",
              u->from);
     } else if (!told[0]) {
-        if (u->kind != U_VAR) goto done;
+        if (u->kind != PAS_U_VAR) goto done;
         if (u->from == u->to)
             bfmt(&o, "in Aether, line %d goes: each of its names is declared with `let` where the program first "
                      "sets it, as that line is told.",
@@ -2888,7 +2888,7 @@ static const char *pasHint(int line) {
             else if (ciSpanIs(la, le, "end"))
                 bfmt(&o, " Line %d's `end` is its `}`.", u->to);
         }
-        if (u->kind == U_VAR) {
+        if (u->kind == PAS_U_VAR) {
             bput(&o, " A function reads these, so they stay at the top; each other name is declared with `let` "
                      "where the program first sets it, as that line is told.");
             for (int i = 0; i < pg->nv; i++) {
@@ -2901,7 +2901,7 @@ static const char *pasHint(int line) {
                     break;
                 }
             }
-        } else if (u->kind == U_CONST && strstr(told, "[") && strstr(told, ": ")) {
+        } else if (u->kind == PAS_U_CONST && strstr(told, "[") && strstr(told, ": ")) {
             for (int i = 0; i < pg->nv; i++) {
                 PVar *v = &pg->v[i];
                 if (v->scope == -2 && v->line == u->from && v->lo == 1) {
@@ -2909,17 +2909,17 @@ static const char *pasHint(int line) {
                     break;
                 }
             }
-        } else if (u->kind == U_FHEAD && pg->s[u->scope].hasResult) {
+        } else if (u->kind == PAS_U_FHEAD && pg->s[u->scope].hasResult) {
             bput(&o, " `Result` is a variable of the function's own, `result`, which it gives back with `ret "
                      "result;` before its closing `}`.");
-        } else if (u->kind == U_MAIN) {
+        } else if (u->kind == PAS_U_MAIN) {
             bput(&o, " The program's `begin ... end.` is its entry, `fn main() -> Void { ... }`.");
-        } else if (u->kind == U_END && w->nalso > 0) {
+        } else if (u->kind == PAS_U_END && w->nalso > 0) {
             bput(&o, w->nalso > 1 ? " Its `end` also closes the blocks of lines " : " Its `end` also closes the block of line ");
             for (int i = 0; i < w->nalso; i++)
                 bfmt(&o, "%s%d", i == 0 ? "" : i == w->nalso - 1 ? " and " : ", ", w->also[i]);
             bfmt(&o, ", as line %d is indented back out of %s.", w->alsoNext, w->nalso > 1 ? "them" : "it");
-        } else if (u->kind == U_END && w->closedCount > 1) {
+        } else if (u->kind == PAS_U_END && w->closedCount > 1) {
             bfmt(&o, " Its `end` closes the %d braces line %d opened.", w->closedCount, w->closedFrom);
         }
     }

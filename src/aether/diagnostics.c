@@ -2395,11 +2395,11 @@ static bool nlIndexSlashToDiv(const char *in, char *out, size_t n) {
 }
 
 static bool aetherNameLineRewrite(const char *ident, const char *a, const char *b, char *out, size_t n) {
-    static const char *boolText[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", NULL};
-    static const char *renames[][2] = {{"int_to_string", "int_to_text"}, {"real_to_string", "real_to_text"},
+    static const char *const boolText[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", NULL};
+    static const char *const renames[][2] = {{"int_to_string", "int_to_text"}, {"real_to_string", "real_to_text"},
                                        {"float64", "real"}, {"float32", "real"}, {NULL, NULL}};
-    static const char *maxNames[] = {"MAX", "MAX_VALUE", "max", "MaxValue", NULL};
-    static const char *minNames[] = {"MIN", "MIN_VALUE", "min", "MinValue", NULL};
+    static const char *const maxNames[] = {"MAX", "MAX_VALUE", "max", "MaxValue", NULL};
+    static const char *const minNames[] = {"MIN", "MIN_VALUE", "min", "MinValue", NULL};
     int kind = 0; /* 1 bool text, 2 rename, 3 Int limit */
     const char *to = NULL;
     for (int i = 0; boolText[i]; i++)
@@ -2531,7 +2531,7 @@ static bool aetherNameLineNotInScope(const char *ident) {
     static PSCAL_THREAD_LOCAL int nSeen;
     const char *src = aetherGetLastSource();
     if (!ident || !*ident || !src || strlen(ident) >= sizeof(seen[0])) return false;
-    static const char *names[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", "int_to_string",
+    static const char *const names[] = {"string_bool", "bool_str", "bool_to_text", "bool_to_string", "int_to_string",
                                   "real_to_string", "float64", "float32", "Int", NULL};
     int which = -1;
     for (int i = 0; names[i]; i++)
@@ -2739,7 +2739,7 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     {
         char owner[96];
         if (aetherAstSoleMethodOwner(ident, owner, sizeof(owner))) {
-            static char methodHint[320];
+            static PSCAL_THREAD_LOCAL char methodHint[320];
             snprintf(methodHint, sizeof(methodHint),
                      "'%s' is a method of %s: inside %s's methods call it through self, "
                      "`self.%s(...)`; elsewhere call it on a %s value, `x.%s(...)`.",
@@ -2773,7 +2773,7 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
                     shown++;
                 }
             }
-            static char typeHint[320];
+            static PSCAL_THREAD_LOCAL char typeHint[320];
             snprintf(typeHint, sizeof(typeHint),
                      "'%.60s' is a type: make one with `new %.60s { %s }`; a method is called on a "
                      "value, `x.method(...)`.", ident, ident, fields[0] ? fields : "field: value");

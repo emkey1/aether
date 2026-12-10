@@ -912,7 +912,7 @@ void aetherAstClearSemanticRegistries(void) {
 /* Each parse error reported, so a later step can tell that one it depends on
  * already failed (`let best = Player{a, b};`: the literal's error, then "cannot
  * infer the type of 'best'" with a `Real` hint). */
-static int g_aetherAstErrorSerial = 0;
+static PSCAL_THREAD_LOCAL int g_aetherAstErrorSerial = 0;
 
 void reportAetherAstError(const char *path, int line, const char *kind,
                           const char *detail, const char *hint) {
@@ -3264,7 +3264,7 @@ static bool aetherRejectForeignMapType(AetherParser *p) {
                     for (const char *q = va; q < ve; q++)
                         if (!(isalnum((unsigned char)*q) || *q == '_')) word = false;
                     if (word) {
-                        static char user[48];
+                        static PSCAL_THREAD_LOCAL char user[48];
                         snprintf(user, sizeof(user), "%.*s", (int)(ve - va), va);
                         vt = user;
                     }
@@ -4041,7 +4041,7 @@ static AST *parseWriteArg(AetherParser *p) {
             while (*v == ' ') v++;
             const char *ve = v;
             if (*ve == '"') { for (ve++; *ve && *ve != '"' && *ve != '\n'; ve++) if (*ve == '\\' && ve[1]) ve++; if (*ve == '"') ve++; }
-            static char termHint[200];
+            static PSCAL_THREAD_LOCAL char termHint[200];
             if (w > src && open > src && open[-1] == '(' && ae - open > 0 && ae - open < 60 && ve > v && ve[-1] == '"' &&
                 ve - v < 20) {
                 if (ve - v == 2)
@@ -9107,7 +9107,7 @@ static AST *parseLogicalOr(AetherParser *p) {
  * the text before the `?` is a map read and a plain value follows (a walk-ahead
  * of a model tester's Kotlin and Swift habits). */
 static const char *aetherCoalesceHint(const char *q, const char *src, char *buf, size_t n) {
-    static const char *generic = "for a map write `get(m, key, default)`; for a record test `p != nil`.";
+    static const char *const generic = "for a map write `get(m, key, default)`; for a record test `p != nil`.";
     if (!q || !src) return generic;
     const char *end = q;
     while (end > src && (end[-1] == ' ' || end[-1] == '\t')) end--;
@@ -9201,7 +9201,7 @@ static const char *aetherCoalesceHint(const char *q, const char *src, char *buf,
 /* The line of the last `??` / `?:` error: a second parse of the same
  * arguments added "Expected ':' in conditional expression." after it (a Swift
  * walk ahead of round 625, `print(counts["the"] ?? 0)`). */
-static int g_aetherCoalesceErrLine = -1;
+static PSCAL_THREAD_LOCAL int g_aetherCoalesceErrLine = -1;
 
 static AST *parseConditional(AetherParser *p) {
     AST *cond = parseLogicalOr(p);
@@ -11780,7 +11780,7 @@ typedef struct {
 static const char *aetherSkipJavaModifiers(const char *c, int *mods, bool *isFinal) {
     /* C++'s `const string& name` and `const int N = 5;` (a model tester's
      * C++ series, walked ahead of round 628): `const` is `final`. */
-    static const char *kMods[] = { "public", "private", "protected", "static", "final", "abstract",
+    static const char *const kMods[] = { "public", "private", "protected", "static", "final", "abstract",
                                    "synchronized", "readonly", "internal", "override", "virtual", "sealed",
                                    "const", "constexpr", "inline" };
     for (bool more = true; more;) {
@@ -13669,7 +13669,7 @@ bool aetherRecordListLiteral(const char *typeName, const char *val, char *out, s
 /* The declaration at `s` names a set type before `name` (`set<int>`,
  * `std::unordered_set<string>`, `Set<String>`, `HashSet<...>`). */
 static bool aetherDeclNamesSet(const char *s, const char *name) {
-    static const char *kSets[] = { "set<", "unordered_set<", "Set<", "HashSet<", "TreeSet<", "LinkedHashSet<",
+    static const char *const kSets[] = { "set<", "unordered_set<", "Set<", "HashSet<", "TreeSet<", "LinkedHashSet<",
                                    "MutableSet<" };
     for (size_t i = 0; i < sizeof(kSets) / sizeof(kSets[0]); i++) {
         const char *at = strstr(s, kSets[i]);
@@ -19660,13 +19660,13 @@ static bool aetherTailRejectDiscarded(AetherParser *p, const AST *expr, int line
     if (p->functionDepth > 0 && p->currentFunctionType != TYPE_VOID) {
         /* the body's last line: that line with its `ret` (the benchmark's
          * own failures, a seventh batch, 2026-12-08) */
-        static char retLine[420];
+        static PSCAL_THREAD_LOCAL char retLine[420];
         const char *rhint = "write `ret <expr>;` (a branch value: `ret if c { a } else { b };`).";
         const char *ls = aetherSourceLine(p->lexer.source, line);
         /* a comparison is a Bool: `ret` it only from a Bool function */
         bool boolish = false;
         if (expr->type == AST_BINARY_OP && expr->token && expr->token->value) {
-            static const char *bops[] = {"==", "!=", "<", "<=", ">", ">=", "&&", "||", "and", "or", NULL};
+            static const char *const bops[] = {"==", "!=", "<", "<=", ">", ">=", "&&", "||", "and", "or", NULL};
             for (int i = 0; bops[i]; i++)
                 if (!strcmp(expr->token->value, bops[i])) boolish = true;
         }
@@ -22161,7 +22161,7 @@ static void aetherTupleRecordHint(const char *ts, const char *then, char *buf, s
     char reads[400] = "";
     bool many = strstr(then, "Pair[]") != NULL;
     if ((many || strstr(then, "`Pair` here")) && count >= 2 && count <= 8) {
-        static const char *nm2[] = { "x", "y", "z", "w" };
+        static const char *const nm2[] = { "x", "y", "z", "w" };
         char tup[80], rec[160], dot[40], dotr[40], des[80], desr[240];
         size_t ut = 0, ur = 0, ud = 0, udr = 0, us = 0, usr = 0;
         for (size_t i = 0; i < count; i++) {
@@ -25182,7 +25182,7 @@ static AST *parseFnDecl(AetherParser *p) {
                 }
                 c = *e ? e + 1 : NULL;
             }
-            static const char *kw[] = {"ret", "let", "if", "loop", "fx", "else", "const", "var", "fn", "break",
+            static const char *const kw[] = {"ret", "let", "if", "loop", "fx", "else", "const", "var", "fn", "break",
                                        "continue", NULL};
             bool tail = ls[0] && ls[1] && le[1] - ls[1] == 1 && *ls[1] == '}' && le[0] - ls[0] < 300 &&
                         !strchr(";{},", le[0][-1]) && *ls[0] != '@' && *ls[0] != '/';
@@ -29140,7 +29140,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
                                   "Top-level `let` and `const` declarations are fine beside main.";
                 /* the line to add, after the file's last (the benchmark's own
                  * failures, a seventh batch, 2026-12-08) */
-                static char endMain[320];
+                static PSCAL_THREAD_LOCAL char endMain[320];
                 const char *src = aetherGetLastSource() ? aetherGetLastSource() : rawSource;
                 int lastLine = 0, ln = 1;
                 for (const char *c = src; c && *c; c++) {
@@ -29165,7 +29165,7 @@ static AST *parseAetherAstFile(const char *rawSource) {
             entryHint = AETHER_ENTRY_NOTHING_HINT;
             /* `type Program { fn Main() -> Void { ... } }`: the entry point
              * inside a type (a model tester's C# series, round 580). */
-            static char mainInType[320];
+            static PSCAL_THREAD_LOCAL char mainInType[320];
             char owner[96];
             const char *mainName = aetherAstSoleMethodOwner("main", owner, sizeof(owner)) ? "main"
                                    : aetherAstSoleMethodOwner("Main", owner, sizeof(owner)) ? "Main" : NULL;

@@ -1822,8 +1822,8 @@ static void reportRealInIntPosition(RuleCtx *c, const AST *at, const char *where
     int quotient = at && at->type == AST_BINARY_OP && at->token && at->token->type == TOKEN_SLASH;
     char fixed[400];
     int line = nodeLine(at);
-    static int lastDivLine = 0;
-    static char lastDivText[400];
+    static PSCAL_THREAD_LOCAL int lastDivLine = 0;
+    static PSCAL_THREAD_LOCAL char lastDivText[400];
     if (!strcmp(where, "an index") && line > 0 && holdsSlash(at) && bracketDivLine(line, fixed, sizeof(fixed))) {
         /* the line once: `sorted[n/2-1]+sorted[n/2]` is two indexes */
         if (line == lastDivLine && !strcmp(fixed, lastDivText)) {

@@ -337,7 +337,7 @@ static bool joinStmt(int s, char *buf, size_t n, int *last) {
 
 /* ---- tokens ---- */
 
-enum { T_END, T_ID, T_CON, T_NUM, T_STR, T_CHR, T_OP, T_BT, T_LP, T_RP, T_LB, T_RB, T_COMMA, T_SEMI };
+enum { HS_T_END, HS_T_ID, HS_T_CON, HS_T_NUM, HS_T_STR, HS_T_CHR, HS_T_OP, HS_T_BT, HS_T_LP, HS_T_RP, HS_T_LB, HS_T_RB, HS_T_COMMA, HS_T_SEMI };
 
 typedef struct {
     unsigned char t;
@@ -363,7 +363,7 @@ static bool lex(const char *a, const char *b) {
         const char *le = litEnd(c, a, b);
         if (le) {
             if (le >= b) return false;
-            t->t = *c == '"' ? T_STR : T_CHR;
+            t->t = *c == '"' ? HS_T_STR : HS_T_CHR;
             t->b = le + 1;
             c = le + 1;
             g_ntk++;
@@ -379,14 +379,14 @@ static bool lex(const char *a, const char *b) {
                 c += 2;
                 while (c < b && isdigit((unsigned char)*c)) c++;
             }
-            t->t = T_NUM;
+            t->t = HS_T_NUM;
             t->b = c;
             g_ntk++;
             continue;
         }
         if (isupper((unsigned char)*c)) {
             const char *e = c;
-            unsigned char kind = T_CON;
+            unsigned char kind = HS_T_CON;
             while (e < b && wordCh(*e)) e++;
             while (e + 1 < b && *e == '.') {
                 if (isupper((unsigned char)e[1])) {
@@ -397,13 +397,13 @@ static bool lex(const char *a, const char *b) {
                 if (islower((unsigned char)e[1]) || e[1] == '_') {
                     e++;
                     while (e < b && wordCh(*e)) e++;
-                    kind = T_ID;
+                    kind = HS_T_ID;
                     break;
                 }
                 if (symCh(e[1]) && e[1] != '.') {
                     e++;
                     while (e < b && symCh(*e)) e++;
-                    kind = T_OP;
+                    kind = HS_T_OP;
                     break;
                 }
                 break;
@@ -416,7 +416,7 @@ static bool lex(const char *a, const char *b) {
         }
         if (islower((unsigned char)*c) || *c == '_') {
             while (c < b && wordCh(*c)) c++;
-            t->t = T_ID;
+            t->t = HS_T_ID;
             t->b = c;
             g_ntk++;
             continue;
@@ -425,15 +425,15 @@ static bool lex(const char *a, const char *b) {
             const char *e = c + 1;
             while (e < b && *e != '`') e++;
             if (e >= b) return false;
-            t->t = T_BT;
+            t->t = HS_T_BT;
             t->a = c + 1;
             t->b = e;
             c = e + 1;
             g_ntk++;
             continue;
         }
-        unsigned char pt = *c == '(' ? T_LP : *c == ')' ? T_RP : *c == '[' ? T_LB : *c == ']' ? T_RB
-                         : *c == ',' ? T_COMMA : *c == ';' ? T_SEMI : 0;
+        unsigned char pt = *c == '(' ? HS_T_LP : *c == ')' ? HS_T_RP : *c == '[' ? HS_T_LB : *c == ']' ? HS_T_RB
+                         : *c == ',' ? HS_T_COMMA : *c == ';' ? HS_T_SEMI : 0;
         if (pt) {
             t->t = pt;
             t->b = c + 1;
@@ -442,7 +442,7 @@ static bool lex(const char *a, const char *b) {
             continue;
         }
         if (*c == '\\') {
-            t->t = T_OP;
+            t->t = HS_T_OP;
             t->b = c + 1;
             c++;
             g_ntk++;
@@ -451,7 +451,7 @@ static bool lex(const char *a, const char *b) {
         if (symCh(*c)) {
             const char *e = c;
             while (e < b && symCh(*e) && *e != '\\') e++;
-            t->t = T_OP;
+            t->t = HS_T_OP;
             t->b = e;
             c = e;
             g_ntk++;
@@ -459,20 +459,20 @@ static bool lex(const char *a, const char *b) {
         }
         return false;
     }
-    g_tk[g_ntk].t = T_END;
+    g_tk[g_ntk].t = HS_T_END;
     g_tk[g_ntk].a = g_tk[g_ntk].b = b;
     return true;
 }
 
 static bool tokIs(int i, const char *s) { return spanIs(g_tk[i].a, g_tk[i].b, s); }
-static bool atOp(const char *s) { return g_tk[g_pos].t == T_OP && tokIs(g_pos, s); }
-static bool atId(const char *s) { return g_tk[g_pos].t == T_ID && tokIs(g_pos, s); }
+static bool atOp(const char *s) { return g_tk[g_pos].t == HS_T_OP && tokIs(g_pos, s); }
+static bool atId(const char *s) { return g_tk[g_pos].t == HS_T_ID && tokIs(g_pos, s); }
 
 /* ---- an expression tree ---- */
 
 enum {
-    N_NAME, N_NUM, N_STR, N_CHR, N_LIST, N_TUPLE, N_APP, N_BIN, N_NEG, N_LAM, N_COMP, N_SECT, N_ANN, N_RANGE,
-    N_IF, N_DO, N_GEN, N_LET, N_GUARD, N_UNIT
+    HS_N_NAME, HS_N_NUM, HS_N_STR, HS_N_CHR, HS_N_LIST, HS_N_TUPLE, HS_N_APP, HS_N_BIN, HS_N_NEG, HS_N_LAM, HS_N_COMP, HS_N_SECT, HS_N_ANN, HS_N_RANGE,
+    HS_N_IF, HS_N_DO, HS_N_GEN, HS_N_LET, HS_N_GUARD, HS_N_UNIT
 };
 
 typedef struct {
@@ -517,14 +517,14 @@ static int kid(int p, int i) {
 }
 
 static bool nodeIs(int n, const char *s) { return n >= 0 && spanIs(g_nd[n].a, g_nd[n].b, s); }
-static bool nameIs(int n, const char *s) { return n >= 0 && g_nd[n].k == N_NAME && nodeIs(n, s); }
+static bool nameIs(int n, const char *s) { return n >= 0 && g_nd[n].k == HS_N_NAME && nodeIs(n, s); }
 
 static int pExpr(int minPrec);
 static int pStmt(void);
 
 static bool keyword(int i) {
-    static const char *kw[] = {"then", "else", "of", "in", "where", "let", "if", "case", "do", NULL};
-    if (g_tk[i].t != T_ID) return false;
+    static const char *const kw[] = {"then", "else", "of", "in", "where", "let", "if", "case", "do", NULL};
+    if (g_tk[i].t != HS_T_ID) return false;
     for (int k = 0; kw[k]; k++)
         if (tokIs(i, kw[k])) return true;
     return false;
@@ -532,16 +532,16 @@ static bool keyword(int i) {
 
 static bool atomStart(int i) {
     int t = g_tk[i].t;
-    if (t == T_ID) return !keyword(i);
-    if (t == T_CON || t == T_NUM || t == T_STR || t == T_CHR || t == T_LP || t == T_LB) return true;
-    return t == T_OP && tokIs(i, "\\");
+    if (t == HS_T_ID) return !keyword(i);
+    if (t == HS_T_CON || t == HS_T_NUM || t == HS_T_STR || t == HS_T_CHR || t == HS_T_LP || t == HS_T_LB) return true;
+    return t == HS_T_OP && tokIs(i, "\\");
 }
 
 static int opPrec(int i, bool *right) {
     HTok *t = &g_tk[i];
     *right = false;
-    if (t->t == T_BT) return spanIs(t->a, t->b, "elem") || spanIs(t->a, t->b, "notElem") ? 4 : 7;
-    if (t->t != T_OP) return -1;
+    if (t->t == HS_T_BT) return spanIs(t->a, t->b, "elem") || spanIs(t->a, t->b, "notElem") ? 4 : 7;
+    if (t->t != HS_T_OP) return -1;
     static const struct {
         const char *op;
         int p;
@@ -565,9 +565,9 @@ static int pAtom(void);
 static int pLam(void) {
     const char *a = g_tk[g_pos].a;
     g_pos++;
-    int n = mk(N_LAM, a, a + 1);
+    int n = mk(HS_N_LAM, a, a + 1);
     while (!atOp("->")) {
-        if (g_tk[g_pos].t == T_END) return -1;
+        if (g_tk[g_pos].t == HS_T_END) return -1;
         int p = pAtom();
         if (p < 0) return -1;
         addKid(n, p);
@@ -582,21 +582,21 @@ static int pLam(void) {
 static int pParen(void) {
     const char *a = g_tk[g_pos].a;
     g_pos++;
-    if (g_tk[g_pos].t == T_RP) {
+    if (g_tk[g_pos].t == HS_T_RP) {
         g_pos++;
-        return mk(N_UNIT, a, a + 2);
+        return mk(HS_N_UNIT, a, a + 2);
     }
     /* `(+)`, `(== d)` */
-    if ((g_tk[g_pos].t == T_OP && !tokIs(g_pos, "\\") && !tokIs(g_pos, "-")) || g_tk[g_pos].t == T_BT) {
+    if ((g_tk[g_pos].t == HS_T_OP && !tokIs(g_pos, "\\") && !tokIs(g_pos, "-")) || g_tk[g_pos].t == HS_T_BT) {
         HTok *o = &g_tk[g_pos];
         g_pos++;
-        int s = mk(N_SECT, o->a, o->b);
-        if (g_tk[g_pos].t == T_RP) {
+        int s = mk(HS_N_SECT, o->a, o->b);
+        if (g_tk[g_pos].t == HS_T_RP) {
             g_pos++;
             return s;
         }
         int e = pExpr(0);
-        if (e < 0 || g_tk[g_pos].t != T_RP) return -1;
+        if (e < 0 || g_tk[g_pos].t != HS_T_RP) return -1;
         g_pos++;
         g_nd[s].side = 1;
         addKid(s, e);
@@ -605,28 +605,28 @@ static int pParen(void) {
     int e = pExpr(0);
     if (e < 0) return -1;
     /* `(x +)` */
-    if ((g_tk[g_pos].t == T_OP || g_tk[g_pos].t == T_BT) && g_tk[g_pos + 1].t == T_RP) {
+    if ((g_tk[g_pos].t == HS_T_OP || g_tk[g_pos].t == HS_T_BT) && g_tk[g_pos + 1].t == HS_T_RP) {
         HTok *o = &g_tk[g_pos];
         g_pos += 2;
-        int s = mk(N_SECT, o->a, o->b);
+        int s = mk(HS_N_SECT, o->a, o->b);
         g_nd[s].side = 2;
         addKid(s, e);
         return s;
     }
-    if (g_tk[g_pos].t == T_COMMA) {
-        int tu = mk(N_TUPLE, a, a + 1);
+    if (g_tk[g_pos].t == HS_T_COMMA) {
+        int tu = mk(HS_N_TUPLE, a, a + 1);
         addKid(tu, e);
-        while (g_tk[g_pos].t == T_COMMA) {
+        while (g_tk[g_pos].t == HS_T_COMMA) {
             g_pos++;
             int x = pExpr(0);
             if (x < 0) return -1;
             addKid(tu, x);
         }
-        if (g_tk[g_pos].t != T_RP) return -1;
+        if (g_tk[g_pos].t != HS_T_RP) return -1;
         g_pos++;
         return tu;
     }
-    if (g_tk[g_pos].t != T_RP) return -1;
+    if (g_tk[g_pos].t != HS_T_RP) return -1;
     g_pos++;
     return e;
 }
@@ -639,7 +639,7 @@ static int pQual(void) {
         g_pos++;
         int e = pExpr(0);
         if (e < 0) return -1;
-        int q = mk(N_LET, NULL, NULL);
+        int q = mk(HS_N_LET, NULL, NULL);
         addKid(q, p);
         addKid(q, e);
         return q;
@@ -650,12 +650,12 @@ static int pQual(void) {
         g_pos++;
         int e = pExpr(0);
         if (e < 0) return -1;
-        int q = mk(N_GEN, NULL, NULL);
+        int q = mk(HS_N_GEN, NULL, NULL);
         addKid(q, p);
         addKid(q, e);
         return q;
     }
-    int q = mk(N_GUARD, NULL, NULL);
+    int q = mk(HS_N_GUARD, NULL, NULL);
     addKid(q, p);
     return q;
 }
@@ -663,43 +663,43 @@ static int pQual(void) {
 static int pBracket(void) {
     const char *a = g_tk[g_pos].a;
     g_pos++;
-    if (g_tk[g_pos].t == T_RB) {
+    if (g_tk[g_pos].t == HS_T_RB) {
         g_pos++;
-        return mk(N_LIST, a, a + 2);
+        return mk(HS_N_LIST, a, a + 2);
     }
     int e = pExpr(0);
     if (e < 0) return -1;
     if (atOp("|")) {
         g_pos++;
-        int c = mk(N_COMP, a, a + 1);
+        int c = mk(HS_N_COMP, a, a + 1);
         addKid(c, e);
         for (;;) {
             int q = pQual();
             if (q < 0) return -1;
             addKid(c, q);
-            if (g_tk[g_pos].t != T_COMMA) break;
+            if (g_tk[g_pos].t != HS_T_COMMA) break;
             g_pos++;
         }
-        if (g_tk[g_pos].t != T_RB) return -1;
+        if (g_tk[g_pos].t != HS_T_RB) return -1;
         g_pos++;
         return c;
     }
     if (atOp("..")) {
         g_pos++;
-        int r = mk(N_RANGE, a, a + 1);
+        int r = mk(HS_N_RANGE, a, a + 1);
         addKid(r, e);
-        if (g_tk[g_pos].t != T_RB) {
+        if (g_tk[g_pos].t != HS_T_RB) {
             int t = pExpr(0);
             if (t < 0) return -1;
             addKid(r, t);
         }
-        if (g_tk[g_pos].t != T_RB) return -1;
+        if (g_tk[g_pos].t != HS_T_RB) return -1;
         g_pos++;
         return r;
     }
-    int l = mk(N_LIST, a, a + 1);
+    int l = mk(HS_N_LIST, a, a + 1);
     addKid(l, e);
-    while (g_tk[g_pos].t == T_COMMA) {
+    while (g_tk[g_pos].t == HS_T_COMMA) {
         g_pos++;
         int x = pExpr(0);
         if (x < 0) return -1;
@@ -710,7 +710,7 @@ static int pBracket(void) {
      * said a list is written with `[ ]`) */
     if (atOp("|") && l >= 0 && g_nd[l].nk >= 2) {
         g_pos++;
-        int tu = mk(N_TUPLE, a, a + 1), c = mk(N_COMP, a, a + 1);
+        int tu = mk(HS_N_TUPLE, a, a + 1), c = mk(HS_N_COMP, a, a + 1);
         if (tu < 0 || c < 0) return -1;
         /* the list's kids, chained already, become the tuple's */
         g_nd[tu].kid = g_nd[l].kid;
@@ -720,14 +720,14 @@ static int pBracket(void) {
             int q = pQual();
             if (q < 0) return -1;
             addKid(c, q);
-            if (g_tk[g_pos].t != T_COMMA) break;
+            if (g_tk[g_pos].t != HS_T_COMMA) break;
             g_pos++;
         }
-        if (g_tk[g_pos].t != T_RB) return -1;
+        if (g_tk[g_pos].t != HS_T_RB) return -1;
         g_pos++;
         return c;
     }
-    if (g_tk[g_pos].t != T_RB) return -1;
+    if (g_tk[g_pos].t != HS_T_RB) return -1;
     g_pos++;
     return l;
 }
@@ -735,14 +735,14 @@ static int pBracket(void) {
 static int pDo(void) {
     const char *a = g_tk[g_pos].a;
     g_pos++;
-    int d = mk(N_DO, a, a + 2);
+    int d = mk(HS_N_DO, a, a + 2);
     for (;;) {
-        while (g_tk[g_pos].t == T_SEMI) g_pos++;
-        if (g_tk[g_pos].t == T_END || g_tk[g_pos].t == T_RP) break;
+        while (g_tk[g_pos].t == HS_T_SEMI) g_pos++;
+        if (g_tk[g_pos].t == HS_T_END || g_tk[g_pos].t == HS_T_RP) break;
         int s = pStmt();
         if (s < 0) return -1;
         addKid(d, s);
-        if (g_tk[g_pos].t != T_SEMI) break;
+        if (g_tk[g_pos].t != HS_T_SEMI) break;
     }
     return g_nd[d].nk ? d : -1;
 }
@@ -750,26 +750,26 @@ static int pDo(void) {
 static int pAtom(void) {
     HTok *t = &g_tk[g_pos];
     switch (t->t) {
-    case T_ID:
+    case HS_T_ID:
         if (keyword(g_pos)) return -1;
         /* fallthrough */
-    case T_CON:
+    case HS_T_CON:
         g_pos++;
-        return mk(N_NAME, t->a, t->b);
-    case T_NUM:
+        return mk(HS_N_NAME, t->a, t->b);
+    case HS_T_NUM:
         g_pos++;
-        return mk(N_NUM, t->a, t->b);
-    case T_STR:
+        return mk(HS_N_NUM, t->a, t->b);
+    case HS_T_STR:
         g_pos++;
-        return mk(N_STR, t->a, t->b);
-    case T_CHR:
+        return mk(HS_N_STR, t->a, t->b);
+    case HS_T_CHR:
         g_pos++;
-        return mk(N_CHR, t->a, t->b);
-    case T_OP:
+        return mk(HS_N_CHR, t->a, t->b);
+    case HS_T_OP:
         return tokIs(g_pos, "\\") ? pLam() : -1;
-    case T_LP:
+    case HS_T_LP:
         return pParen();
-    case T_LB:
+    case HS_T_LB:
         return pBracket();
     default:
         return -1;
@@ -789,7 +789,7 @@ static int pApp(void) {
         g_pos++;
         int e = pExpr(0);
         if (e < 0) return -1;
-        int n = mk(N_IF, a, a + 2);
+        int n = mk(HS_N_IF, a, a + 2);
         addKid(n, c);
         addKid(n, t);
         addKid(n, e);
@@ -798,11 +798,11 @@ static int pApp(void) {
     int f = pAtom();
     if (f < 0) return -1;
     if (!atomStart(g_pos) && !atId("do")) return f;
-    int n = mk(N_APP, g_nd[f].a, g_nd[f].b);
+    int n = mk(HS_N_APP, g_nd[f].a, g_nd[f].b);
     addKid(n, f);
     while (atomStart(g_pos) || atId("do")) {
         /* a bare `\x -> ...` or `do` runs to the end; `(\x -> ...)` does not */
-        bool open = atId("do") || (g_tk[g_pos].t == T_OP && tokIs(g_pos, "\\"));
+        bool open = atId("do") || (g_tk[g_pos].t == HS_T_OP && tokIs(g_pos, "\\"));
         int x = atId("do") ? pDo() : pAtom();
         if (x < 0) return -1;
         addKid(n, x);
@@ -818,7 +818,7 @@ static int pExpr(int minPrec) {
         g_pos++;
         int e = pExpr(7);
         if (e < 0) return -1;
-        lhs = mk(N_NEG, a, a + 1);
+        lhs = mk(HS_N_NEG, a, a + 1);
         addKid(lhs, e);
     } else {
         lhs = pApp();
@@ -827,12 +827,12 @@ static int pExpr(int minPrec) {
     for (;;) {
         bool right;
         int p = opPrec(g_pos, &right);
-        if (p < 0 || p < minPrec || g_tk[g_pos + 1].t == T_RP) break;
+        if (p < 0 || p < minPrec || g_tk[g_pos + 1].t == HS_T_RP) break;
         HTok *t = &g_tk[g_pos];
         g_pos++;
         int rhs = pExpr(right ? p : p + 1);
         if (rhs < 0) return -1;
-        int n = mk(N_BIN, t->a, t->b);
+        int n = mk(HS_N_BIN, t->a, t->b);
         addKid(n, lhs);
         addKid(n, rhs);
         lhs = n;
@@ -841,22 +841,22 @@ static int pExpr(int minPrec) {
         g_pos++;
         const char *ta = g_tk[g_pos].a;
         int d = 0;
-        while (g_tk[g_pos].t != T_END) {
+        while (g_tk[g_pos].t != HS_T_END) {
             int tt = g_tk[g_pos].t;
-            if (tt == T_LP || tt == T_LB) {
+            if (tt == HS_T_LP || tt == HS_T_LB) {
                 d++;
-            } else if (tt == T_RP || tt == T_RB) {
+            } else if (tt == HS_T_RP || tt == HS_T_RB) {
                 if (!d) break;
                 d--;
-            } else if (!d && (tt == T_COMMA || tt == T_SEMI ||
-                              (tt == T_OP && (tokIs(g_pos, "|") || tokIs(g_pos, "=") || tokIs(g_pos, "<-"))))) {
+            } else if (!d && (tt == HS_T_COMMA || tt == HS_T_SEMI ||
+                              (tt == HS_T_OP && (tokIs(g_pos, "|") || tokIs(g_pos, "=") || tokIs(g_pos, "<-"))))) {
                 break;
             }
             g_pos++;
         }
         const char *tb = g_tk[g_pos].a;
         while (tb > ta && isspace((unsigned char)tb[-1])) tb--;
-        int n = mk(N_ANN, ta, tb);
+        int n = mk(HS_N_ANN, ta, tb);
         addKid(n, lhs);
         lhs = n;
     }
@@ -872,23 +872,23 @@ static int pStmt(void) {
         g_pos++;
         int e = pExpr(0);
         if (e < 0) return -1;
-        int q = mk(N_LET, NULL, NULL);
+        int q = mk(HS_N_LET, NULL, NULL);
         addKid(q, p);
         addKid(q, e);
         return q;
     }
     int d = 0;
-    for (int i = g_pos; g_tk[i].t != T_END && g_tk[i].t != T_SEMI; i++) {
+    for (int i = g_pos; g_tk[i].t != HS_T_END && g_tk[i].t != HS_T_SEMI; i++) {
         int tt = g_tk[i].t;
-        if (tt == T_LP || tt == T_LB) d++;
-        else if (tt == T_RP || tt == T_RB) d--;
-        else if (!d && tt == T_OP && tokIs(i, "<-")) {
+        if (tt == HS_T_LP || tt == HS_T_LB) d++;
+        else if (tt == HS_T_RP || tt == HS_T_RB) d--;
+        else if (!d && tt == HS_T_OP && tokIs(i, "<-")) {
             int p = pExpr(0);
             if (p < 0 || !atOp("<-")) return -1;
             g_pos++;
             int e = pExpr(0);
             if (e < 0) return -1;
-            int q = mk(N_GEN, NULL, NULL);
+            int q = mk(HS_N_GEN, NULL, NULL);
             addKid(q, p);
             addKid(q, e);
             return q;
@@ -901,13 +901,13 @@ static int pStmt(void) {
 static int appParts(int n, int *parts, int max) {
     if (n < 0) return 0;
     HNode *x = &g_nd[n];
-    if (x->k == N_BIN && nodeIs(n, "$")) {
+    if (x->k == HS_N_BIN && nodeIs(n, "$")) {
         int k = appParts(kid(n, 0), parts, max);
         if (k <= 0 || k >= max) return 0;
         parts[k] = kid(n, 1);
         return k + 1;
     }
-    if (x->k == N_APP) {
+    if (x->k == HS_N_APP) {
         int k = appParts(kid(n, 0), parts, max);
         if (k <= 0) return 0;
         for (int i = 1; i < x->nk; i++) {
@@ -1085,7 +1085,7 @@ static void normName(int n, char *out, size_t on) {
     const char *a = g_nd[n].a, *b = g_nd[n].b, *d = NULL;
     for (const char *c = a; c < b; c++)
         if (*c == '.' && c + 1 < b && !isupper((unsigned char)c[1])) d = c + 1;
-    static const char *mapFns[] = {"toList", "fromList", "fromListWith", "insertWith", "insert", "empty",
+    static const char *const mapFns[] = {"toList", "fromList", "fromListWith", "insertWith", "insert", "empty",
                                    "findWithDefault", "member", "notMember", "keys", "elems", "size",
                                    "lookup", "adjust", "assocs", "toAscList", "foldrWithKey", NULL};
     if (d) {
@@ -1100,13 +1100,13 @@ static void normName(int n, char *out, size_t on) {
 
 /* two names that are the same */
 static bool sameName(int x, int y) {
-    if (x < 0 || y < 0 || g_nd[x].k != N_NAME || g_nd[y].k != N_NAME) return false;
+    if (x < 0 || y < 0 || g_nd[x].k != HS_N_NAME || g_nd[y].k != HS_N_NAME) return false;
     size_t l = (size_t)(g_nd[x].b - g_nd[x].a);
     return l == (size_t)(g_nd[y].b - g_nd[y].a) && !strncmp(g_nd[x].a, g_nd[y].a, l);
 }
 
 static bool headIs(int n, const char *name) {
-    if (n < 0 || g_nd[n].k != N_NAME) return false;
+    if (n < 0 || g_nd[n].k != HS_N_NAME) return false;
     char h[64];
     normName(n, h, sizeof(h));
     return !strcmp(h, name);
@@ -1170,7 +1170,7 @@ static const HBuiltin g_bi[] = {
 static bool emitApp(int n, HBuf *o, char *ty, size_t tn, int *prec) {
     int parts[16];
     int np = appParts(n, parts, 16);
-    if (np < 2 || g_nd[parts[0]].k != N_NAME) return false;
+    if (np < 2 || g_nd[parts[0]].k != HS_N_NAME) return false;
     int h = parts[0];
     char hn[64];
     normName(h, hn, sizeof(hn));
@@ -1178,11 +1178,11 @@ static bool emitApp(int n, HBuf *o, char *ty, size_t tn, int *prec) {
     /* a split helper: `splitOn ',' l` */
     if (isSplitName(g_nd[h].a, g_nd[h].b)) {
         int sep = -1, s = -1;
-        if (na == 2 && (g_nd[parts[1]].k == N_CHR || g_nd[parts[1]].k == N_STR)) {
+        if (na == 2 && (g_nd[parts[1]].k == HS_N_CHR || g_nd[parts[1]].k == HS_N_STR)) {
             sep = parts[1];
             s = parts[2];
-        } else if (na == 1 && g_nd[parts[1]].k == N_TUPLE && g_nd[parts[1]].nk == 2 &&
-                   (g_nd[kid(parts[1], 1)].k == N_STR || g_nd[kid(parts[1], 1)].k == N_CHR)) {
+        } else if (na == 1 && g_nd[parts[1]].k == HS_N_TUPLE && g_nd[parts[1]].nk == 2 &&
+                   (g_nd[kid(parts[1], 1)].k == HS_N_STR || g_nd[kid(parts[1], 1)].k == HS_N_CHR)) {
             /* Aether's own `split(s, ",")` in a Haskell line: the hint's words
              * taken into the comprehension (the model tester's round 939) */
             s = kid(parts[1], 0);
@@ -1212,12 +1212,12 @@ static bool emitApp(int n, HBuf *o, char *ty, size_t tn, int *prec) {
     /* `words (map (\c -> if c == ',' then ' ' else c) r)`: a split at ',' */
     if (!strcmp(hn, "words") && na == 1) {
         int mp[4];
-        if (appParts(parts[1], mp, 4) != 3 || !nameIs(mp[0], "map") || g_nd[mp[1]].k != N_LAM || g_nd[mp[1]].nk != 2)
+        if (appParts(parts[1], mp, 4) != 3 || !nameIs(mp[0], "map") || g_nd[mp[1]].k != HS_N_LAM || g_nd[mp[1]].nk != 2)
             return false;
         int lam = mp[1], c = kid(lam, 0), body = kid(lam, 1);
-        if (g_nd[c].k != N_NAME || g_nd[body].k != N_IF) return false;
+        if (g_nd[c].k != HS_N_NAME || g_nd[body].k != HS_N_IF) return false;
         int test = kid(body, 0), th = kid(body, 1), el = kid(body, 2);
-        if (g_nd[test].k != N_BIN || !nodeIs(test, "==") || g_nd[kid(test, 1)].k != N_CHR ||
+        if (g_nd[test].k != HS_N_BIN || !nodeIs(test, "==") || g_nd[kid(test, 1)].k != HS_N_CHR ||
             !sameName(kid(test, 0), c) || !nodeIs(th, "' '") || !sameName(el, c))
             return false;
         int ch = kid(test, 1);
@@ -1245,7 +1245,7 @@ static bool emitApp(int n, HBuf *o, char *ty, size_t tn, int *prec) {
     if (!strcmp(hn, "showFFloat") && na == 3) {
         int j = parts[1];
         int jp[4];
-        if (appParts(j, jp, 4) != 2 || !nameIs(jp[0], "Just") || g_nd[jp[1]].k != N_NUM) return false;
+        if (appParts(j, jp, 4) != 2 || !nameIs(jp[0], "Just") || g_nd[jp[1]].k != HS_N_NUM) return false;
         char x[600], xt[64];
         HBuf xb;
         binit(&xb, x, sizeof(x));
@@ -1375,22 +1375,22 @@ static bool emitIn(int n, HBuf *o, char *ty, size_t tn, int *prec) {
     HNode *x = &g_nd[n];
     *prec = 7;
     switch (x->k) {
-    case N_NAME:
+    case HS_N_NAME:
         return emitName(n, o, ty, tn);
-    case N_NUM:
+    case HS_N_NUM:
         bputn(o, x->a, (size_t)(x->b - x->a));
         snprintf(ty, tn, "%s", memchr(x->a, '.', (size_t)(x->b - x->a)) ? "Real" : "Int");
         return true;
-    case N_STR:
+    case HS_N_STR:
         bputn(o, x->a, (size_t)(x->b - x->a));
         snprintf(ty, tn, "Text");
         return true;
-    case N_CHR:
+    case HS_N_CHR:
         if (spanIs(x->a, x->b, "'\"'")) bput(o, "\"\\\"\"");
         else bfmt(o, "\"%.*s\"", (int)(x->b - x->a - 2), x->a + 1);
         snprintf(ty, tn, "Text");
         return true;
-    case N_LIST: {
+    case HS_N_LIST: {
         if (!x->nk) return false;
         char et[64] = "";
         bput(o, "[");
@@ -1403,11 +1403,11 @@ static bool emitIn(int n, HBuf *o, char *ty, size_t tn, int *prec) {
         bput(o, "]");
         return snprintf(ty, tn, "%s[]", et) < (int)tn;
     }
-    case N_NEG:
+    case HS_N_NEG:
         bput(o, "-");
         *prec = 6;
         return emitE(kid(n, 0), o, ty, tn, 7);
-    case N_ANN: {
+    case HS_N_ANN: {
         /* `read s :: Int` */
         int parts[4];
         int k = kid(n, 0);
@@ -1425,9 +1425,9 @@ static bool emitIn(int n, HBuf *o, char *ty, size_t tn, int *prec) {
         }
         return emitE(k, o, ty, tn, 7);
     }
-    case N_BIN:
+    case HS_N_BIN:
         return emitBin(n, o, ty, tn, prec);
-    case N_APP:
+    case HS_N_APP:
         return emitApp(n, o, ty, tn, prec);
     default:
         return false;
@@ -1453,8 +1453,8 @@ static bool emitE(int n, HBuf *o, char *ty, size_t tn, int need) {
 /* a test's opposite, for `if ... { continue; }` */
 static bool emitNot(int n, HBuf *o) {
     char ty[64];
-    if (g_nd[n].k == N_BIN) {
-        static const char *pairs[][2] = {{"==", "!="}, {"/=", "=="}, {"<", ">="}, {"<=", ">"}, {">", "<="}, {">=", "<"}};
+    if (g_nd[n].k == HS_N_BIN) {
+        static const char *const pairs[][2] = {{"==", "!="}, {"/=", "=="}, {"<", ">="}, {"<=", ">"}, {">", "<="}, {">=", "<"}};
         for (size_t k = 0; k < 6; k++)
             if (nodeIs(n, pairs[k][0])) {
                 char lt[64], rt[64];
@@ -1507,7 +1507,7 @@ static bool pExprPiece(HPieces *ps, int n, char *ty, size_t tn) {
 }
 
 static bool fmtPieces(HPieces *ps, int fmt, const int *args, int na) {
-    if (g_nd[fmt].k != N_STR) return false;
+    if (g_nd[fmt].k != HS_N_STR) return false;
     const char *c = g_nd[fmt].a + 1, *e = g_nd[fmt].b - 1, *run = c;
     int ai = 0;
     for (; c < e; c++) {
@@ -1557,12 +1557,12 @@ static bool addPieces(HPieces *ps, int n) {
     if (n < 0 || ps->n > 24) return false;
     HNode *x = &g_nd[n];
     char ty[64];
-    if (x->k == N_BIN && (nodeIs(n, "++") || nodeIs(n, "<>"))) return addPieces(ps, kid(n, 0)) && addPieces(ps, kid(n, 1));
-    if (x->k == N_STR) {
+    if (x->k == HS_N_BIN && (nodeIs(n, "++") || nodeIs(n, "<>"))) return addPieces(ps, kid(n, 0)) && addPieces(ps, kid(n, 1));
+    if (x->k == HS_N_STR) {
         pLit(ps, x->a + 1, (size_t)(x->b - x->a - 2));
         return true;
     }
-    if (x->k == N_CHR) {
+    if (x->k == HS_N_CHR) {
         if (spanIs(x->a, x->b, "'\"'")) pLit(ps, "\\\"", 2);
         else pLit(ps, x->a + 1, (size_t)(x->b - x->a - 2));
         return true;
@@ -1621,7 +1621,7 @@ static bool emitGen(int pat, int src, HBuf *o, int *opens) {
     HBuf sb;
     binit(&sb, sx, sizeof(sx));
     /* `[k1..k2]` */
-    if (g_nd[src].k == N_RANGE && g_nd[pat].k == N_NAME) {
+    if (g_nd[src].k == HS_N_RANGE && g_nd[pat].k == HS_N_NAME) {
         char at[64], bt[64];
         bfmt(o, "loop %.*s in ", (int)(g_nd[pat].b - g_nd[pat].a), g_nd[pat].a);
         if (g_nd[src].nk != 2 || !emitE(kid(src, 0), o, at, sizeof(at), 5)) return false;
@@ -1636,17 +1636,17 @@ static bool emitGen(int pat, int src, HBuf *o, int *opens) {
     int parts[4];
     if (appParts(src, parts, 4) == 2 && (headIs(parts[0], "Map.toList") || headIs(parts[0], "Map.assocs") ||
                                           headIs(parts[0], "Map.toAscList"))) {
-        if (!emitE(parts[1], &sb, st, sizeof(st), 7) || !isMapTy(st) || g_nd[parts[1]].k != N_NAME) return false;
+        if (!emitE(parts[1], &sb, st, sizeof(st), 7) || !isMapTy(st) || g_nd[parts[1]].k != HS_N_NAME) return false;
         char vt[64], k[40];
         mapValOf(st, vt, sizeof(vt));
-        if (g_nd[pat].k != N_TUPLE || g_nd[pat].nk != 2) return false;
+        if (g_nd[pat].k != HS_N_TUPLE || g_nd[pat].nk != 2) return false;
         int pk = kid(pat, 0), pv = kid(pat, 1);
-        if (g_nd[pk].k != N_NAME) return false;
+        if (g_nd[pk].k != HS_N_NAME) return false;
         if (nodeIs(pk, "_")) freshName("k", k, sizeof(k));
         else snprintf(k, sizeof(k), "%.*s", (int)(g_nd[pk].b - g_nd[pk].a), g_nd[pk].a);
         bfmt(o, "loop %s in sorted(keys(%s)) { ", k, sx);
         addName(k, strlen(k), "Text", NULL);
-        if (g_nd[pv].k == N_NAME && !nodeIs(pv, "_")) {
+        if (g_nd[pv].k == HS_N_NAME && !nodeIs(pv, "_")) {
             char sub[120];
             snprintf(sub, sizeof(sub), "%s[%s]", sx, k);
             addName(g_nd[pv].a, (size_t)(g_nd[pv].b - g_nd[pv].a), vt, sub);
@@ -1657,7 +1657,7 @@ static bool emitGen(int pat, int src, HBuf *o, int *opens) {
     if (!emitE(src, &sb, st, sizeof(st), 0) || !isListTy(st)) return false;
     char et[64];
     elemOf(st, et, sizeof(et));
-    if (g_nd[pat].k == N_NAME) {
+    if (g_nd[pat].k == HS_N_NAME) {
         char v[40];
         if (nodeIs(pat, "_")) freshName("x", v, sizeof(v));
         else snprintf(v, sizeof(v), "%.*s", (int)(g_nd[pat].b - g_nd[pat].a), g_nd[pat].a);
@@ -1667,13 +1667,13 @@ static bool emitGen(int pat, int src, HBuf *o, int *opens) {
         return true;
     }
     HRec *r = findRec(et);
-    if (g_nd[pat].k == N_TUPLE && r && g_nd[pat].nk == r->nf) {
+    if (g_nd[pat].k == HS_N_TUPLE && r && g_nd[pat].nk == r->nf) {
         char v[40];
         freshName("x", v, sizeof(v));
         bfmt(o, "loop %s in %s { ", v, sx);
         for (int i = 0; i < r->nf; i++) {
             int pi = kid(pat, i);
-            if (g_nd[pi].k != N_NAME) return false;
+            if (g_nd[pi].k != HS_N_NAME) return false;
             if (nodeIs(pi, "_")) continue;
             char sub[120];
             snprintf(sub, sizeof(sub), "%s.%s", v, r->f[i]);
@@ -1689,7 +1689,7 @@ static bool emitGen(int pat, int src, HBuf *o, int *opens) {
  * to the next item */
 static bool emitPatLet(int pat, int e, HBuf *o, int opens) {
     char ty[64];
-    if (g_nd[pat].k == N_NAME && !nodeIs(pat, "_")) {
+    if (g_nd[pat].k == HS_N_NAME && !nodeIs(pat, "_")) {
         char x[1200];
         HBuf xb;
         binit(&xb, x, sizeof(x));
@@ -1699,12 +1699,12 @@ static bool emitPatLet(int pat, int e, HBuf *o, int opens) {
         return o->ok;
     }
     /* `[m, t, ds] = ps` */
-    if (g_nd[pat].k == N_LIST && g_nd[pat].nk >= 1) {
+    if (g_nd[pat].k == HS_N_LIST && g_nd[pat].nk >= 1) {
         char x[700], ln[40];
         HBuf xb;
         binit(&xb, x, sizeof(x));
         if (!opens || !emitE(e, &xb, ty, sizeof(ty), 7) || !isListTy(ty)) return false;
-        if (g_nd[e].k == N_NAME) {
+        if (g_nd[e].k == HS_N_NAME) {
             snprintf(ln, sizeof(ln), "%s", x);
         } else {
             freshName("parts", ln, sizeof(ln));
@@ -1717,7 +1717,7 @@ static bool emitPatLet(int pat, int e, HBuf *o, int opens) {
         elemOf(ty, et, sizeof(et));
         for (int i = 0; i < k; i++) {
             int pi = kid(pat, i);
-            if (g_nd[pi].k != N_NAME) return false;
+            if (g_nd[pi].k != HS_N_NAME) return false;
             if (nodeIs(pi, "_")) continue;
             bfmt(o, "let %.*s: %s = %s[%d]; ", (int)(g_nd[pi].b - g_nd[pi].a), g_nd[pi].a, et, ln, i);
             addName(g_nd[pi].a, (size_t)(g_nd[pi].b - g_nd[pi].a), et, NULL);
@@ -1726,10 +1726,10 @@ static bool emitPatLet(int pat, int e, HBuf *o, int opens) {
     }
     /* `Just d = readMaybe ds :: Maybe Int` */
     int pp[4];
-    if (appParts(pat, pp, 4) == 2 && nameIs(pp[0], "Just") && g_nd[pp[1]].k == N_NAME && opens) {
+    if (appParts(pat, pp, 4) == 2 && nameIs(pp[0], "Just") && g_nd[pp[1]].k == HS_N_NAME && opens) {
         int r = e;
         const char *ta = NULL, *tb = NULL;
-        if (g_nd[r].k == N_ANN) {
+        if (g_nd[r].k == HS_N_ANN) {
             ta = g_nd[r].a;
             tb = g_nd[r].b;
             r = kid(r, 0);
@@ -1765,16 +1765,16 @@ static bool emitQuals(int comp, int from, HBuf *o, int *opens) {
     for (int i = from; i < g_nd[comp].nk; i++) {
         int q = kid(comp, i);
         int k = g_nd[q].k;
-        if (k == N_GEN) {
+        if (k == HS_N_GEN) {
             int pat = kid(q, 0), src = kid(q, 1);
-            if (g_nd[src].k == N_LIST && g_nd[src].nk == 1) {
+            if (g_nd[src].k == HS_N_LIST && g_nd[src].nk == 1) {
                 if (!emitPatLet(pat, kid(src, 0), o, *opens)) return false;
             } else if (!emitGen(pat, src, o, opens)) {
                 return false;
             }
-        } else if (k == N_LET) {
+        } else if (k == HS_N_LET) {
             if (!emitPatLet(kid(q, 0), kid(q, 1), o, *opens)) return false;
-        } else if (k == N_GUARD) {
+        } else if (k == HS_N_GUARD) {
             int c = kid(q, 0);
             if (!*opens) return false;
             bput(o, "if ");
@@ -1782,8 +1782,8 @@ static bool emitQuals(int comp, int from, HBuf *o, int *opens) {
             bput(o, " { continue; } ");
             /* `length ps == 3` */
             int lp[4];
-            if (g_nd[c].k == N_BIN && nodeIs(c, "==") && appParts(kid(c, 0), lp, 4) == 2 &&
-                nameIs(lp[0], "length") && g_nd[lp[1]].k == N_NAME && g_nd[kid(c, 1)].k == N_NUM) {
+            if (g_nd[c].k == HS_N_BIN && nodeIs(c, "==") && appParts(kid(c, 0), lp, 4) == 2 &&
+                nameIs(lp[0], "length") && g_nd[lp[1]].k == HS_N_NAME && g_nd[kid(c, 1)].k == HS_N_NUM) {
                 snprintf(g_lenName, sizeof(g_lenName), "%.*s", (int)(g_nd[lp[1]].b - g_nd[lp[1]].a), g_nd[lp[1]].a);
                 g_lenK = atoi(g_nd[kid(c, 1)].a);
             }
@@ -1863,7 +1863,7 @@ static bool compLet(const char *name, int comp, HBuf *o) {
     HBuf eb;
     binit(&eb, ex, sizeof(ex));
     char decl[600] = "";
-    if (g_nd[e].k == N_TUPLE) {
+    if (g_nd[e].k == HS_N_TUPLE) {
         char f[8][32], ft[8][40], fx[8][300];
         int nf = g_nd[e].nk;
         if (nf > 8) {
@@ -1878,7 +1878,7 @@ static bool compLet(const char *name, int comp, HBuf *o) {
                 g_nnm = save;
                 return false;
             }
-            if (g_nd[c].k == N_NAME) snprintf(f[i], sizeof(f[i]), "%.*s", (int)(g_nd[c].b - g_nd[c].a), g_nd[c].a);
+            if (g_nd[c].k == HS_N_NAME) snprintf(f[i], sizeof(f[i]), "%.*s", (int)(g_nd[c].b - g_nd[c].a), g_nd[c].a);
             else snprintf(f[i], sizeof(f[i]), "f%d", i + 1);
         }
         bool isNew;
@@ -1920,7 +1920,7 @@ static bool compLet(const char *name, int comp, HBuf *o) {
 static bool mapAccum(const char *name, int op, int comp, int from, int key, int val, HBuf *o, bool assignOnly) {
     bool add = false, cat = false;
     if (op >= 0) {
-        if (g_nd[op].k != N_SECT || g_nd[op].nk) return false;
+        if (g_nd[op].k != HS_N_SECT || g_nd[op].nk) return false;
         add = nodeIs(op, "+");
         cat = nodeIs(op, "++");
         if (!add && !cat) return false;
@@ -1963,30 +1963,30 @@ static bool mapAccum(const char *name, int op, int comp, int from, int key, int 
 static bool keyOf(int f, const char *item, const char *rtype, char keys[4][300], bool down[4], int *nk) {
     HRec *r = findRec(rtype);
     char sub[120];
-    if (g_nd[f].k == N_NAME && r && r->nf == 2 && (nodeIs(f, "fst") || nodeIs(f, "snd"))) {
+    if (g_nd[f].k == HS_N_NAME && r && r->nf == 2 && (nodeIs(f, "fst") || nodeIs(f, "snd"))) {
         snprintf(keys[0], 300, "%s.%s", item, r->f[nodeIs(f, "snd")]);
         down[0] = false;
         *nk = 1;
         return true;
     }
-    if (g_nd[f].k != N_LAM || g_nd[f].nk != 2) return false;
+    if (g_nd[f].k != HS_N_LAM || g_nd[f].nk != 2) return false;
     int pat = kid(f, 0), body = kid(f, 1);
     int save = g_nnm;
-    if (g_nd[pat].k == N_TUPLE && r && g_nd[pat].nk == r->nf) {
+    if (g_nd[pat].k == HS_N_TUPLE && r && g_nd[pat].nk == r->nf) {
         for (int i = 0; i < r->nf; i++) {
             int pi = kid(pat, i);
-            if (g_nd[pi].k != N_NAME) return false;
+            if (g_nd[pi].k != HS_N_NAME) return false;
             if (nodeIs(pi, "_")) continue;
             snprintf(sub, sizeof(sub), "%s.%s", item, r->f[i]);
             addName(g_nd[pi].a, (size_t)(g_nd[pi].b - g_nd[pi].a), r->ft[i], sub);
         }
-    } else if (g_nd[pat].k == N_NAME) {
+    } else if (g_nd[pat].k == HS_N_NAME) {
         addName(g_nd[pat].a, (size_t)(g_nd[pat].b - g_nd[pat].a), rtype, item);
     } else {
         return false;
     }
     int comps[4], nc = 0;
-    if (g_nd[body].k == N_TUPLE) {
+    if (g_nd[body].k == HS_N_TUPLE) {
         if (g_nd[body].nk > 4) {
             g_nnm = save;
             return false;
@@ -2040,26 +2040,26 @@ static bool mapKeys(int f, const char *m, const char *vt, const char *k, char ke
     int save = g_nnm;
     char ty[64];
     bool ok = false;
-    if (g_nd[f].k == N_BIN && nodeIs(f, ".") && (nameIs(kid(f, 1), "snd") || nameIs(kid(f, 1), "fst"))) {
+    if (g_nd[f].k == HS_N_BIN && nodeIs(f, ".") && (nameIs(kid(f, 1), "snd") || nameIs(kid(f, 1), "fst"))) {
         /* `g . snd`: g applied to a name that stands for the value */
         static const char vname[] = "_v";
         bool bySnd = nameIs(kid(f, 1), "snd");
         addName(vname, 2, bySnd ? vt : "Text", bySnd ? sub : k);
-        int v = mk(N_NAME, vname, vname + 2), app = mk(N_APP, NULL, NULL), g = kid(f, 0);
-        if (v >= 0 && app >= 0 && g_nd[g].k == N_NAME) {
-            int gg = mk(N_NAME, g_nd[g].a, g_nd[g].b);
+        int v = mk(HS_N_NAME, vname, vname + 2), app = mk(HS_N_APP, NULL, NULL), g = kid(f, 0);
+        if (v >= 0 && app >= 0 && g_nd[g].k == HS_N_NAME) {
+            int gg = mk(HS_N_NAME, g_nd[g].a, g_nd[g].b);
             addKid(app, gg);
             addKid(app, v);
             HBuf o;
             binit(&o, keys[0], 300);
             ok = gg >= 0 && emitE(app, &o, ty, sizeof(ty), 4);
         }
-    } else if (g_nd[f].k == N_LAM && g_nd[f].nk == 2 && g_nd[kid(f, 0)].k == N_TUPLE && g_nd[kid(f, 0)].nk == 2) {
+    } else if (g_nd[f].k == HS_N_LAM && g_nd[f].nk == 2 && g_nd[kid(f, 0)].k == HS_N_TUPLE && g_nd[kid(f, 0)].nk == 2) {
         int pk = kid(kid(f, 0), 0), pv = kid(kid(f, 0), 1), body = kid(f, 1);
-        if (g_nd[pk].k == N_NAME && !nodeIs(pk, "_")) addName(g_nd[pk].a, (size_t)(g_nd[pk].b - g_nd[pk].a), "Text", k);
-        if (g_nd[pv].k == N_NAME && !nodeIs(pv, "_")) addName(g_nd[pv].a, (size_t)(g_nd[pv].b - g_nd[pv].a), vt, sub);
+        if (g_nd[pk].k == HS_N_NAME && !nodeIs(pk, "_")) addName(g_nd[pk].a, (size_t)(g_nd[pk].b - g_nd[pk].a), "Text", k);
+        if (g_nd[pv].k == HS_N_NAME && !nodeIs(pv, "_")) addName(g_nd[pv].a, (size_t)(g_nd[pv].b - g_nd[pv].a), vt, sub);
         int comps[4], nc = 0;
-        if (g_nd[body].k == N_TUPLE && g_nd[body].nk <= 4) {
+        if (g_nd[body].k == HS_N_TUPLE && g_nd[body].nk <= 4) {
             for (int i = 0; i < g_nd[body].nk; i++) comps[nc++] = kid(body, i);
         } else {
             comps[nc++] = body;
@@ -2090,11 +2090,11 @@ static bool bestLet(int pat, bool isMax, int keyf, int xs, HBuf *o) {
         char mx[200], mt[64], vt[64];
         HBuf mb;
         binit(&mb, mx, sizeof(mx));
-        if (g_nd[parts[1]].k != N_NAME || !emitE(parts[1], &mb, mt, sizeof(mt), 7) || !isMapTy(mt)) return false;
+        if (g_nd[parts[1]].k != HS_N_NAME || !emitE(parts[1], &mb, mt, sizeof(mt), 7) || !isMapTy(mt)) return false;
         mapValOf(mt, vt, sizeof(vt));
-        if (g_nd[pat].k != N_TUPLE || g_nd[pat].nk != 2) return false;
+        if (g_nd[pat].k != HS_N_TUPLE || g_nd[pat].nk != 2) return false;
         int pa = kid(pat, 0), pb = kid(pat, 1);
-        if (g_nd[pa].k != N_NAME || g_nd[pb].k != N_NAME) return false;
+        if (g_nd[pa].k != HS_N_NAME || g_nd[pb].k != HS_N_NAME) return false;
         char a[40], b[40], k[40];
         if (nodeIs(pa, "_")) freshName("best", a, sizeof(a));
         else snprintf(a, sizeof(a), "%.*s", (int)(g_nd[pa].b - g_nd[pa].a), g_nd[pa].a);
@@ -2129,12 +2129,12 @@ static bool bestLet(int pat, bool isMax, int keyf, int xs, HBuf *o) {
     char sx[300], st[64], rt[64];
     HBuf sb;
     binit(&sb, sx, sizeof(sx));
-    if (g_nd[xs].k != N_NAME || !emitE(xs, &sb, st, sizeof(st), 7) || !isListTy(st)) return false;
+    if (g_nd[xs].k != HS_N_NAME || !emitE(xs, &sb, st, sizeof(st), 7) || !isListTy(st)) return false;
     elemOf(st, rt, sizeof(rt));
     HRec *r = findRec(rt);
     if (!r) return false;
     char best[40], x[40];
-    if (g_nd[pat].k == N_NAME) snprintf(best, sizeof(best), "%.*s", (int)(g_nd[pat].b - g_nd[pat].a), g_nd[pat].a);
+    if (g_nd[pat].k == HS_N_NAME) snprintf(best, sizeof(best), "%.*s", (int)(g_nd[pat].b - g_nd[pat].a), g_nd[pat].a);
     else freshName("best", best, sizeof(best));
     freshName("x", x, sizeof(x));
     if (!strcmp(x, best)) freshName("item", x, sizeof(x));
@@ -2148,11 +2148,11 @@ static bool bestLet(int pat, bool isMax, int keyf, int xs, HBuf *o) {
     keyTest(o, kx, kb, down, nk, isMax);
     bfmt(o, " { %s = %s; } } ", best, x);
     bindTop(best, rt);
-    if (g_nd[pat].k == N_TUPLE) {
+    if (g_nd[pat].k == HS_N_TUPLE) {
         if (g_nd[pat].nk != r->nf) return false;
         for (int i = 0; i < r->nf; i++) {
             int pi = kid(pat, i);
-            if (g_nd[pi].k != N_NAME) return false;
+            if (g_nd[pi].k != HS_N_NAME) return false;
             if (nodeIs(pi, "_")) continue;
             char nm[40];
             snprintf(nm, sizeof(nm), "%.*s", (int)(g_nd[pi].b - g_nd[pi].a), g_nd[pi].a);
@@ -2173,7 +2173,7 @@ static int comparingOf(int n) {
 
 static bool emitLet(int pat, int e, HBuf *o) {
     char name[40] = "";
-    if (g_nd[pat].k == N_NAME) {
+    if (g_nd[pat].k == HS_N_NAME) {
         if (nodeIs(pat, "_")) return false;
         snprintf(name, sizeof(name), "%.*s", (int)(g_nd[pat].b - g_nd[pat].a), g_nd[pat].a);
     }
@@ -2187,7 +2187,7 @@ static bool emitLet(int pat, int e, HBuf *o) {
             if (kf < 0) return false;
             /* a pattern of two names, the other one `_` */
             static const char under[] = "_";
-            int tu = mk(N_TUPLE, NULL, NULL), w = mk(N_NAME, under, under + 1), nn = mk(N_NAME, g_nd[pat].a, g_nd[pat].b);
+            int tu = mk(HS_N_TUPLE, NULL, NULL), w = mk(HS_N_NAME, under, under + 1), nn = mk(HS_N_NAME, g_nd[pat].a, g_nd[pat].b);
             if (tu < 0 || w < 0 || nn < 0) return false;
             if (nameIs(parts[0], "fst")) {
                 addKid(tu, nn);
@@ -2204,20 +2204,20 @@ static bool emitLet(int pat, int e, HBuf *o) {
         return kf >= 0 && bestLet(pat, nameIs(parts[0], "maximumBy"), kf, parts[2], o);
     }
     if (!name[0]) return false;
-    if (g_nd[e].k == N_COMP) return compLet(name, e, o);
+    if (g_nd[e].k == HS_N_COMP) return compLet(name, e, o);
     /* `Map.fromListWith (+) [(k, v) | ...]`, `Map.fromList [...]` */
     if (np == 3 && headIs(parts[0], "Map.fromListWith")) {
         int src = parts[2];
-        if (g_nd[src].k == N_COMP) {
+        if (g_nd[src].k == HS_N_COMP) {
             int el = kid(src, 0);
-            if (g_nd[el].k != N_TUPLE || g_nd[el].nk != 2) return false;
+            if (g_nd[el].k != HS_N_TUPLE || g_nd[el].nk != 2) return false;
             return mapAccum(name, parts[1], src, 1, kid(el, 0), kid(el, 1), o, false);
         }
         /* `map (\(m, _, d) -> (m, d)) parsed` */
         int mp[4];
-        if (appParts(src, mp, 4) == 3 && nameIs(mp[0], "map") && g_nd[mp[1]].k == N_LAM && g_nd[mp[1]].nk == 2) {
+        if (appParts(src, mp, 4) == 3 && nameIs(mp[0], "map") && g_nd[mp[1]].k == HS_N_LAM && g_nd[mp[1]].nk == 2) {
             int lam = mp[1], body = kid(lam, 1);
-            if (g_nd[body].k != N_TUPLE || g_nd[body].nk != 2) return false;
+            if (g_nd[body].k != HS_N_TUPLE || g_nd[body].nk != 2) return false;
             char gen[3000];
             HBuf gb;
             binit(&gb, gen, sizeof(gen));
@@ -2245,14 +2245,14 @@ static bool emitLet(int pat, int e, HBuf *o) {
         }
         return false;
     }
-    if (np == 2 && headIs(parts[0], "Map.fromList") && g_nd[parts[1]].k == N_COMP) {
+    if (np == 2 && headIs(parts[0], "Map.fromList") && g_nd[parts[1]].k == HS_N_COMP) {
         int src = parts[1], el = kid(src, 0);
-        if (g_nd[el].k != N_TUPLE || g_nd[el].nk != 2) return false;
+        if (g_nd[el].k != HS_N_TUPLE || g_nd[el].nk != 2) return false;
         return mapAccum(name, -1, src, 1, kid(el, 0), kid(el, 1), o, true);
     }
     /* `foldl' (\acc (m, _, d) -> Map.insertWith (+) m d acc) Map.empty parsed` */
     if (np == 4 && (nameIs(parts[0], "foldl'") || nameIs(parts[0], "foldl") || nameIs(parts[0], "foldr")) &&
-        headIs(parts[2], "Map.empty") && g_nd[parts[1]].k == N_LAM && g_nd[parts[1]].nk == 3) {
+        headIs(parts[2], "Map.empty") && g_nd[parts[1]].k == HS_N_LAM && g_nd[parts[1]].nk == 3) {
         int lam = parts[1];
         bool right = nameIs(parts[0], "foldr");
         int accP = kid(lam, right ? 1 : 0), itemP = kid(lam, right ? 0 : 1), body = kid(lam, 2);
@@ -2266,7 +2266,7 @@ static bool emitLet(int pat, int e, HBuf *o) {
             g_nnm = save;
             return false;
         }
-        if (g_nd[bp[1]].k != N_SECT || g_nd[bp[1]].nk || !(nodeIs(bp[1], "+") || nodeIs(bp[1], "++"))) {
+        if (g_nd[bp[1]].k != HS_N_SECT || g_nd[bp[1]].nk || !(nodeIs(bp[1], "+") || nodeIs(bp[1], "++"))) {
             g_nnm = save;
             return false;
         }
@@ -2301,7 +2301,7 @@ static bool emitLet(int pat, int e, HBuf *o) {
 /* `mapM_ f xs`, `forM_ xs f` */
 static bool emitLoop(int xs, int f, HBuf *o) {
     int save = g_nnm, opens = 0;
-    if (g_nd[f].k == N_LAM && g_nd[f].nk == 2) {
+    if (g_nd[f].k == HS_N_LAM && g_nd[f].nk == 2) {
         if (!emitGen(kid(f, 0), xs, o, &opens) || !emitAction(kid(f, 1), o)) {
             g_nnm = save;
             return false;
@@ -2325,14 +2325,14 @@ static bool emitLoop(int xs, int f, HBuf *o) {
 
 static bool emitAction(int n, HBuf *o) {
     if (n < 0) return false;
-    if (g_nd[n].k == N_DO) {
+    if (g_nd[n].k == HS_N_DO) {
         for (int i = 0; i < g_nd[n].nk; i++)
             if (!emitStmt(kid(n, i), o)) return false;
         return true;
     }
     int parts[16];
     int np = appParts(n, parts, 16);
-    if (np < 1 || g_nd[parts[0]].k != N_NAME) return false;
+    if (np < 1 || g_nd[parts[0]].k != HS_N_NAME) return false;
     int h = parts[0];
     if ((nameIs(h, "putStrLn") || nameIs(h, "putStr")) && np == 2) {
         HPieces ps;
@@ -2374,8 +2374,8 @@ static bool emitAction(int n, HBuf *o) {
 
 static bool emitStmt(int n, HBuf *o) {
     if (n < 0) return false;
-    if (g_nd[n].k == N_LET) return emitLet(kid(n, 0), kid(n, 1), o);
-    if (g_nd[n].k == N_GEN) return false;
+    if (g_nd[n].k == HS_N_LET) return emitLet(kid(n, 0), kid(n, 1), o);
+    if (g_nd[n].k == HS_N_GEN) return false;
     return emitAction(n, o);
 }
 
@@ -2552,7 +2552,7 @@ static bool fnText(int from, int to, int sl, const char *name, HBuf *o) {
     int save = g_nnm;
     bfmt(o, "fn %s(", name);
     int np = 0;
-    while (g_tk[g_pos].t == T_ID) {
+    while (g_tk[g_pos].t == HS_T_ID) {
         if (np >= nt - 1) {
             g_nnm = save;
             return false;
@@ -2575,7 +2575,7 @@ static bool fnText(int from, int to, int sl, const char *name, HBuf *o) {
         g_pos++;
         int e = pExpr(0);
         char ty[64];
-        ok = e >= 0 && g_tk[g_pos].t == T_END;
+        ok = e >= 0 && g_tk[g_pos].t == HS_T_END;
         if (ok) bput(o, "ret ");
         ok = ok && emitE(e, o, ty, sizeof(ty), 0);
         if (ok) bput(o, "; ");
@@ -2608,7 +2608,7 @@ static bool fnText(int from, int to, int sl, const char *name, HBuf *o) {
             ok = ok && emitE(e, o, ty, sizeof(ty), 0);
             bput(o, "; } ");
         }
-        ok = ok && other && g_tk[g_pos].t == T_END;
+        ok = ok && other && g_tk[g_pos].t == HS_T_END;
     }
     g_nnm = save;
     if (!ok) return false;
@@ -2893,7 +2893,7 @@ static bool looksLikeHaskell(const char *src) {
             marks++;
             strong = true;
         }
-        static const char *w[] = {"mapM_", "forM_", "readMaybe", "Map.fromListWith", "Map.insertWith", "foldl'",
+        static const char *const w[] = {"mapM_", "forM_", "readMaybe", "Map.fromListWith", "Map.insertWith", "foldl'",
                                   "maximumBy", "minimumBy", "Map.toList", "M.toList", NULL};
         for (int i = 0; w[i]; i++)
             if (hasWord(a, b, w[i])) marks++;
@@ -3037,7 +3037,7 @@ static const char *hsHint(int line) {
         if (!lex(ja, jb)) continue;
         g_nnd = 0;
         int st = pStmt();
-        if (st < 0 || g_tk[g_pos].t != T_END) continue;
+        if (st < 0 || g_tk[g_pos].t != HS_T_END) continue;
         char scratch[3000];
         HBuf sb;
         binit(&sb, scratch, sizeof(scratch));
@@ -3057,7 +3057,7 @@ static const char *hsHint(int line) {
     g_sa = ja;
     g_sb = jb;
     int st = pStmt();
-    if (st < 0 || g_tk[g_pos].t != T_END) return NULL;
+    if (st < 0 || g_tk[g_pos].t != HS_T_END) return NULL;
     if (!emitStmt(st, &o) || !o.ok) return NULL;
     /* the last space */
     if (o.u && out[o.u - 1] == ' ') out[--o.u] = '\0';

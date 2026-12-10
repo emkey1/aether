@@ -193,6 +193,25 @@ target_compile_definitions(aether PRIVATE
 )
 target_link_libraries(aether PRIVATE pscal_core_static Threads::Threads m)
 
+# ---- iOS build check ------------------------------------------------------------
+# The iOS app force-includes pscal-core's vproc shim, which brings in <unistd.h> and
+# <fcntl.h>, and runs every front end as a thread of one process. aether_ios_check
+# compiles Aether's own sources that way (thread-locals on, unoptimised so a table
+# nothing writes still shows); tools/check_ios_build.sh builds it and, on macOS, lists
+# a writable static. Not part of `all`: the ctest builds it.
+set(AETHER_FRONTEND_SOURCES ${AETHER_SOURCES})
+list(FILTER AETHER_FRONTEND_SOURCES INCLUDE REGEX "/src/aether/")
+add_library(aether_ios_check OBJECT EXCLUDE_FROM_ALL ${AETHER_FRONTEND_SOURCES})
+target_compile_definitions(aether_ios_check PRIVATE
+    $<TARGET_PROPERTY:aether,COMPILE_DEFINITIONS> PSCAL_THREAD_LOCAL=_Thread_local)
+target_link_libraries(aether_ios_check PRIVATE pscal_core_static Threads::Threads)
+target_compile_options(aether_ios_check PRIVATE "SHELL:-include unistd.h" "SHELL:-include fcntl.h" -O0)
+include(CheckCCompilerFlag)
+check_c_compiler_flag(-mno-global-merge AETHER_HAS_NO_GLOBAL_MERGE)
+if(AETHER_HAS_NO_GLOBAL_MERGE)
+    target_compile_options(aether_ios_check PRIVATE -mno-global-merge)
+endif()
+
 # ---- Install ----------------------------------------------------------------
 # `cmake --install build` puts `aether` on PATH and ships the examples and the
 # language docs beside it. The FetchContent deps (rea, pscal-core) guard their
@@ -229,6 +248,11 @@ set_tests_properties(aether_tests PROPERTIES
 add_test(NAME aether_examples COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_examples.sh)
 set_tests_properties(aether_examples PROPERTIES
     ENVIRONMENT "AETHER_BIN=$<TARGET_FILE:aether>")
+
+# Aether's sources compiled as the iOS app compiles them (see aether_ios_check above).
+add_test(NAME aether_ios_check
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ios_build.sh ${CMAKE_BINARY_DIR})
+set_tests_properties(aether_ios_check PROPERTIES LABELS "lint")
 
 # ---- Public hygiene -----------------------------------------------------------
 # This repo is public: no host, fleet, credential or session data in tracked files.

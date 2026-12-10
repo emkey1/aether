@@ -152,7 +152,7 @@ static const char *swStrEnd(const char *q, const char *b) {
 
 /* ---- tokens ---- */
 
-enum { K_ID, K_NUM, K_STR, K_OP, K_END };
+enum { SW_K_ID, SW_K_NUM, SW_K_STR, SW_K_OP, SW_K_END };
 
 typedef struct {
     int k;
@@ -199,7 +199,7 @@ static bool lexCore(const char *a, const char *b) {
             if (c + 2 < b && c[1] == '"' && c[2] == '"') return false;
             const char *e = swStrEnd(c, b);
             if (!e) return false;
-            t->k = K_STR;
+            t->k = SW_K_STR;
             t->a = c + 1;
             t->b = e - 1;
             c = e;
@@ -209,7 +209,7 @@ static bool lexCore(const char *a, const char *b) {
         if (identStart(*c) || (*c == '$' && c + 1 < b && isdigit((unsigned char)c[1]))) {
             const char *s = c++;
             while (c < b && wordCh(*c)) c++;
-            t->k = K_ID;
+            t->k = SW_K_ID;
             t->a = s;
             t->b = c;
             g_nt++;
@@ -229,7 +229,7 @@ static bool lexCore(const char *a, const char *b) {
                 c += 2;
                 while (c < b && isdigit((unsigned char)*c)) c++;
             }
-            t->k = K_NUM;
+            t->k = SW_K_NUM;
             t->a = s;
             t->b = c;
             g_nt++;
@@ -243,13 +243,13 @@ static bool lexCore(const char *a, const char *b) {
                 len = (int)strlen(ops[i]);
                 break;
             }
-        t->k = K_OP;
+        t->k = SW_K_OP;
         t->a = c;
         t->b = c + len;
         c += len;
         g_nt++;
     }
-    g_t[g_nt].k = K_END;
+    g_t[g_nt].k = SW_K_END;
     g_t[g_nt].a = g_t[g_nt].b = b;
     return true;
 }
@@ -263,14 +263,14 @@ static bool lexRange(const char *a, const char *b) {
 }
 
 static bool tIs(int i, const char *w) {
-    return i >= 0 && i < g_end && (g_t[i].k == K_ID || g_t[i].k == K_OP) && spanIs(g_t[i].a, g_t[i].b, w);
+    return i >= 0 && i < g_end && (g_t[i].k == SW_K_ID || g_t[i].k == SW_K_OP) && spanIs(g_t[i].a, g_t[i].b, w);
 }
 static bool at(const char *w) { return g_p < g_lim && tIs(g_p, w); }
 static bool atEnd(void) { return g_p >= g_lim; }
 static void tokText(int i, char *o, size_t n) { snprintf(o, n, "%.*s", (int)(g_t[i].b - g_t[i].a), g_t[i].a); }
 
-static bool isOpen(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr("([{", *g_t[k].a); }
-static bool isClose(int k) { return g_t[k].k == K_OP && g_t[k].b - g_t[k].a == 1 && strchr(")]}", *g_t[k].a); }
+static bool isOpen(int k) { return g_t[k].k == SW_K_OP && g_t[k].b - g_t[k].a == 1 && strchr("([{", *g_t[k].a); }
+static bool isClose(int k) { return g_t[k].k == SW_K_OP && g_t[k].b - g_t[k].a == 1 && strchr(")]}", *g_t[k].a); }
 
 /* the token that closes the bracket at i, or -1 */
 static int closeOf(int i) {
@@ -315,7 +315,7 @@ static const char *const kKeywords[] = { "let", "var", "if", "else", "for", "in"
                                          "throw", "self", "init", "enum", NULL };
 
 static bool isKeyword(int i) {
-    if (i < 0 || i >= g_end || g_t[i].k != K_ID) return false;
+    if (i < 0 || i >= g_end || g_t[i].k != SW_K_ID) return false;
     for (int k = 0; kKeywords[k]; k++)
         if (spanIs(g_t[i].a, g_t[i].b, kKeywords[k])) return true;
     return false;
@@ -326,15 +326,15 @@ static bool isKeyword(int i) {
 #define SMAXL 800
 #define SXL 1500
 
-enum { L_BLANK, L_CMT, L_CODE };
-enum { R_SAME, R_OK, R_DEL, R_FAIL };
+enum { SW_L_BLANK, SW_L_CMT, SW_L_CODE };
+enum { SW_R_SAME, SW_R_OK, SW_R_DEL, SW_R_FAIL };
 
 enum {
-    F_IMPORT = 1u << 0, F_BLOCK = 1u << 1, F_DECL = 1u << 2, F_TYPE = 1u << 3, F_MAP = 1u << 4,
-    F_LIST = 1u << 5, F_OPT = 1u << 6, F_PRINT = 1u << 7, F_SWITCH = 1u << 8, F_PARSE = 1u << 9,
-    F_FUN = 1u << 10, F_METHOD = 1u << 11, F_SORT = 1u << 12, F_SORTKEY = 1u << 13, F_FMT = 1u << 14,
-    F_CONV = 1u << 15, F_GUARD = 1u << 16, F_CLOSURE = 1u << 17, F_PROP = 1u << 18, F_RANGE = 1u << 19,
-    F_STMT = 1u << 20, F_ENUM = 1u << 21, F_GROUP = 1u << 22
+    SW_F_IMPORT = 1u << 0, SW_F_BLOCK = 1u << 1, SW_F_DECL = 1u << 2, SW_F_TYPE = 1u << 3, SW_F_MAP = 1u << 4,
+    SW_F_LIST = 1u << 5, SW_F_OPT = 1u << 6, SW_F_PRINT = 1u << 7, SW_F_SWITCH = 1u << 8, SW_F_PARSE = 1u << 9,
+    SW_F_FUN = 1u << 10, SW_F_METHOD = 1u << 11, SW_F_SORT = 1u << 12, SW_F_SORTKEY = 1u << 13, SW_F_FMT = 1u << 14,
+    SW_F_CONV = 1u << 15, SW_F_GUARD = 1u << 16, SW_F_CLOSURE = 1u << 17, SW_F_PROP = 1u << 18, SW_F_RANGE = 1u << 19,
+    SW_F_STMT = 1u << 20, SW_F_ENUM = 1u << 21, SW_F_GROUP = 1u << 22
 };
 
 typedef struct {
@@ -680,7 +680,7 @@ static bool preAdd(SCx *cx, const char *fmt, ...) {
 
 /* ---- expressions ---- */
 
-enum { P_LOW = 0, P_TERN = 1, P_OR = 2, P_AND = 3, P_CMP = 4, P_ADD = 5, P_MUL = 6, P_UN = 7, P_ATOM = 8 };
+enum { SW_P_LOW = 0, SW_P_TERN = 1, SW_P_OR = 2, SW_P_AND = 3, SW_P_CMP = 4, SW_P_ADD = 5, SW_P_MUL = 6, SW_P_UN = 7, SW_P_ATOM = 8 };
 
 typedef struct {
     char s[1300];
@@ -730,7 +730,7 @@ static void paren(XV *v, int need) {
     char tmp[1300];
     snprintf(tmp, sizeof(tmp), "(%s)", v->s);
     snprintf(v->s, sizeof(v->s), "%s", tmp);
-    v->pr = P_ATOM;
+    v->pr = SW_P_ATOM;
 }
 
 static bool isIntLit(const char *s) {
@@ -750,7 +750,7 @@ static void asReal(XV *v) {
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "real(%s)", v->s);
         snprintf(v->s, sizeof(v->s), "%s", tmp);
-        v->pr = P_ATOM;
+        v->pr = SW_P_ATOM;
     }
     snprintf(v->t, sizeof(v->t), "Real");
 }
@@ -764,7 +764,7 @@ static bool asText(XV *v) {
     else return false;
     snprintf(v->s, sizeof(v->s), "%s", tmp);
     snprintf(v->t, sizeof(v->t), "Text");
-    v->pr = P_ATOM;
+    v->pr = SW_P_ATOM;
     return true;
 }
 
@@ -798,7 +798,7 @@ static bool xText(SCx *cx, const char *a, const char *b, XV *v) {
         ok = xSub(cx, snt, to, v);
     }
     g_nt = snt;
-    g_t[g_nt].k = K_END;
+    g_t[g_nt].k = SW_K_END;
     g_p = sp;
     g_lim = sl;
     g_end = se;
@@ -873,7 +873,7 @@ static bool settle(SCx *cx, XV *v, const char *hint) {
     char t[64];
     snprintf(t, sizeof(t), "%s[]", v->t);
     addVs(cx, nm, t, scopeEnd(cx, cx->line));
-    return xset(v, t, P_ATOM, "%s", nm);
+    return xset(v, t, SW_P_ATOM, "%s", nm);
 }
 
 /* a list as a pipe's source: `loop ev in xs` */
@@ -895,7 +895,7 @@ static bool toPipe(SCx *cx, XV *v, const char *evHint) {
     snprintf(src, sizeof(src), "%s", v->s);
     SVar *iv = addVs(cx, ev, et, cx->line);
     if (iv) iv->line = cx->line;
-    xset(v, et, P_ATOM, "%s", ev);
+    xset(v, et, SW_P_ATOM, "%s", ev);
     v->pipe = true;
     snprintf(v->src, sizeof(v->src), "%s", src);
     snprintf(v->ev, sizeof(v->ev), "%s", ev);
@@ -1095,7 +1095,7 @@ static bool xSortClo(SCx *cx, XV *r, XV *f, XV *v) {
         if (!k[i].plain) plain = false;
     if (!findTy(cx, et)) {
         /* a list of numbers or texts by itself */
-        if (nk == 1 && !strcmp(k[0].expr, ev)) return xset(v, r->t, P_ATOM, "%s(%s)", k[0].desc ? "sorted_desc" : "sorted", r->s);
+        if (nk == 1 && !strcmp(k[0].expr, ev)) return xset(v, r->t, SW_P_ATOM, "%s(%s)", k[0].desc ? "sorted_desc" : "sorted", r->s);
         return false;
     }
     char cur[1300];
@@ -1143,7 +1143,7 @@ static bool xSortClo(SCx *cx, XV *r, XV *f, XV *v) {
         char rlt[64];
         snprintf(rlt, sizeof(rlt), "%s[]", rt);
         addVs(cx, rows, rlt, scopeEnd(cx, cx->line));
-        cx->forms |= F_SORTKEY;
+        cx->forms |= SW_F_SORTKEY;
         snprintf(base, sizeof(base), "%s", rows);
         for (int i = 0; i < nk; i++) k[i].plain = true;
         SBuf c;
@@ -1158,7 +1158,7 @@ static bool xSortClo(SCx *cx, XV *r, XV *f, XV *v) {
         binit(&c, cur, sizeof(cur));
         if (!preAdd(cx, "%s = %s;", rows, srt)) return false;
         /* the list of items in the rows' order */
-        xset(v, et, P_ATOM, "%s.%s", rowv, ev);
+        xset(v, et, SW_P_ATOM, "%s.%s", rowv, ev);
         v->pipe = true;
         snprintf(v->src, sizeof(v->src), "%s", rows);
         snprintf(v->ev, sizeof(v->ev), "%s", rowv);
@@ -1173,8 +1173,8 @@ static bool xSortClo(SCx *cx, XV *r, XV *f, XV *v) {
     bput(&c, base);
     for (int i = nk - 1; i >= 0; i--) bputf(&c, ", \"%s\")", k[i].field);
     if (!c.ok) return false;
-    cx->forms |= F_SORT;
-    return xset(v, r->t, P_ATOM, "%s", cur);
+    cx->forms |= SW_F_SORT;
+    return xset(v, r->t, SW_P_ATOM, "%s", cur);
 }
 
 static const struct {
@@ -1209,18 +1209,18 @@ static bool xBuiltin(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             if (!vt[0]) return false;
             snprintf(t, sizeof(t), "%s[]", vt);
         } else snprintf(t, sizeof(t), "%s", a[0].v.t);
-        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+        return xset(v, t, SW_P_ATOM, "%s(%s)", nm, args);
     }
     if (!strcmp(nm, "abs") || !strcmp(nm, "sum") || !strcmp(nm, "min_of") || !strcmp(nm, "max_of")) {
         if (na < 1) return false;
         char t[64];
         if (isList(a[0].v.t)) elemOf(a[0].v.t, t, sizeof(t));
         else snprintf(t, sizeof(t), "%s", a[0].v.t);
-        return xset(v, t, P_ATOM, "%s(%s)", nm, args);
+        return xset(v, t, SW_P_ATOM, "%s(%s)", nm, args);
     }
     if (!strcmp(nm, "try_parse_int") || !strcmp(nm, "try_parse_real")) return false;
     for (int i = 0; kBuiltins[i].name; i++)
-        if (!strcmp(nm, kBuiltins[i].name)) return xset(v, kBuiltins[i].ret, P_ATOM, "%s(%s)", nm, args);
+        if (!strcmp(nm, kBuiltins[i].name)) return xset(v, kBuiltins[i].ret, SW_P_ATOM, "%s(%s)", nm, args);
     return false;
 }
 
@@ -1234,13 +1234,13 @@ static bool xFormat(SCx *cx, XArg *a, int na, XV *v) {
     else if (!strcmp(f, "%f\"")) prec = 6;
     else if (!strcmp(f, "%d\"")) {
         if (strcmp(a[1].v.t, "Int")) return false;
-        return xset(v, "Text", P_ATOM, "int_to_text(%s)", a[1].v.s);
+        return xset(v, "Text", SW_P_ATOM, "int_to_text(%s)", a[1].v.s);
     }
     if (prec < 0) return false;
     XV x = a[1].v;
     asReal(&x);
     if (strcmp(x.t, "Real")) return false;
-    return xset(v, "Text", P_ATOM, "format_float(%s, %d)", x.s, prec);
+    return xset(v, "Text", SW_P_ATOM, "format_float(%s, %d)", x.s, prec);
 }
 
 /* a call of a type, a function or a conversion: `Team(name: n)`, `record(a, b)`, `Double(x)` */
@@ -1267,7 +1267,7 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         }
         bput(&b, put ? " }" : "}");
         if (!b.ok) return false;
-        return xset(v, nm, P_ATOM, "%s", lit);
+        return xset(v, nm, SW_P_ATOM, "%s", lit);
     }
     if (!strcmp(nm, "Double") || !strcmp(nm, "Float") || !strcmp(nm, "CGFloat")) {
         if (na != 1) return false;
@@ -1279,8 +1279,8 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             freshName(cx, okb, ok, sizeof(ok));
             if (!preAdd(cx, "let (%s, %s) = try_parse_real(%s);", nv, ok, a[0].v.s)) return false;
             addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
-            cx->forms |= F_CONV;
-            xset(v, "Real", P_ATOM, "%s", nv);
+            cx->forms |= SW_F_CONV;
+            xset(v, "Real", SW_P_ATOM, "%s", nv);
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "%s", ok);
             return true;
@@ -1301,13 +1301,13 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             freshName(cx, okb, ok, sizeof(ok));
             if (!preAdd(cx, "let (%s, %s) = try_parse_int(%s);", nv, ok, a[0].v.s)) return false;
             if (cx->declName[0]) addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
-            cx->forms |= F_CONV;
-            xset(v, "Int", P_ATOM, "%s", nv);
+            cx->forms |= SW_F_CONV;
+            xset(v, "Int", SW_P_ATOM, "%s", nv);
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "%s", ok);
             return true;
         }
-        if (!strcmp(a[0].v.t, "Real")) return xset(v, "Int", P_ATOM, "int(%s)", a[0].v.s);
+        if (!strcmp(a[0].v.t, "Real")) return xset(v, "Int", SW_P_ATOM, "int(%s)", a[0].v.s);
         if (!strcmp(a[0].v.t, "Int")) {
             *v = a[0].v;
             return true;
@@ -1335,9 +1335,9 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             bputf(&b, "%s%s", i ? ", " : "", a[i].v.s);
         }
         if (!b.ok) return false;
-        return xset(v, a[0].v.t, P_ATOM, "%s_of([%s])", nm, lst);
+        return xset(v, a[0].v.t, SW_P_ATOM, "%s_of([%s])", nm, lst);
     }
-    if (!strcmp(nm, "abs") && na == 1) return xset(v, a[0].v.t, P_ATOM, "abs(%s)", a[0].v.s);
+    if (!strcmp(nm, "abs") && na == 1) return xset(v, a[0].v.t, SW_P_ATOM, "abs(%s)", a[0].v.s);
     if (!strcmp(nm, "Dictionary") && na == 2 && !strcmp(a[0].lab, "grouping") && !strcmp(a[1].lab, "by") && a[1].v.clo) {
         /* `Dictionary(grouping: xs, by: { $0.k })`: a map of lists, filled by a loop */
         XV s = a[0].v;
@@ -1366,8 +1366,8 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         char mt[64];
         snprintf(mt, sizeof(mt), "Map[Text, %s[]]", et);
         addVs(cx, gn, mt, scopeEnd(cx, cx->line));
-        cx->forms |= F_GROUP;
-        return xset(v, mt, P_ATOM, "%s", gn);
+        cx->forms |= SW_F_GROUP;
+        return xset(v, mt, SW_P_ATOM, "%s", gn);
     }
     SFn *F = findFn(cx, nm);
     if (F && F->opt) {
@@ -1388,10 +1388,10 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         freshName(cx, okb, ok, sizeof(ok));
         if (!preAdd(cx, "let (%s, %s) = %s(%s);", nv, ok, nm, args)) return false;
         addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
-        xset(v, F->ret, P_ATOM, "%s", nv);
+        xset(v, F->ret, SW_P_ATOM, "%s", nv);
         v->opt = true;
         snprintf(v->has, sizeof(v->has), "%s", ok);
-        cx->forms |= F_OPT;
+        cx->forms |= SW_F_OPT;
         return true;
     }
     if (F) {
@@ -1406,7 +1406,7 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
             bputf(&b, "%s%s", i ? ", " : "", x.s);
         }
         if (!b.ok) return false;
-        return xset(v, F->ret[0] ? F->ret : "Void", P_ATOM, "%s(%s)", nm, args);
+        return xset(v, F->ret[0] ? F->ret : "Void", SW_P_ATOM, "%s(%s)", nm, args);
     }
     return xBuiltin(cx, nm, a, na, v);
 }
@@ -1443,8 +1443,8 @@ static bool mapEntries(SCx *cx, XV *r, XV *l) {
     char lt[64];
     snprintf(lt, sizeof(lt), "%s[]", et);
     addVs(cx, lst, lt, scopeEnd(cx, cx->line));
-    xset(l, lt, P_ATOM, "%s", lst);
-    cx->forms |= F_MAP;
+    xset(l, lt, SW_P_ATOM, "%s", lst);
+    cx->forms |= SW_F_MAP;
     return true;
 }
 
@@ -1459,10 +1459,10 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (r->rng) {
         if (strcmp(m, "contains") || !call || na != 1 || strcmp(a[0].v.t, "Int")) return false;
         XV x = a[0].v;
-        paren(&x, P_ADD);
-        cx->forms |= F_RANGE;
-        if (r->hiIn[0]) return xset(v, "Bool", P_AND, "%s >= %s && %s <= %s", x.s, r->lo, x.s, r->hiIn);
-        return xset(v, "Bool", P_AND, "%s >= %s && %s < %s", x.s, r->lo, x.s, r->hi);
+        paren(&x, SW_P_ADD);
+        cx->forms |= SW_F_RANGE;
+        if (r->hiIn[0]) return xset(v, "Bool", SW_P_AND, "%s >= %s && %s <= %s", x.s, r->lo, x.s, r->hiIn);
+        return xset(v, "Bool", SW_P_AND, "%s >= %s && %s < %s", x.s, r->lo, x.s, r->hi);
     }
     /* a pipe goes on, or becomes a list */
     if (r->pipe) {
@@ -1518,28 +1518,28 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             bputf(&ab, "%s%s", i ? ", " : "", x.s);
         }
         if (!ab.ok) return false;
-        paren(r, P_ATOM);
-        cx->forms |= F_METHOD;
-        return xset(v, F->ret[0] ? F->ret : "Void", P_ATOM, "%s.%s(%s)", r->s, m, args);
+        paren(r, SW_P_ATOM);
+        cx->forms |= SW_F_METHOD;
+        return xset(v, F->ret[0] ? F->ret : "Void", SW_P_ATOM, "%s.%s(%s)", r->s, m, args);
     }
     if (g_kt && !strcmp(t, "Text") && call && (na == 1 || na == 2) && (!strcmp(m, "padEnd") || !strcmp(m, "padStart")) &&
         !strcmp(a[0].v.t, "Int") && !a[0].v.opt && (na == 1 || !strcmp(a[1].v.t, "Text"))) {
         /* Kotlin's `s.padEnd(5)`: the text and `repeat(" ", 5 - length(s))` (round 1396) */
         const char *ch = na == 2 ? a[1].v.s : "\" \"";
         XV w = a[0].v;
-        paren(&w, P_ADD);
-        cx->forms |= F_FMT;
-        if (!strcmp(m, "padEnd")) return xset(v, "Text", P_ADD, "%s + repeat(%s, %s - length(%s))", r->s, ch, w.s, r->s);
-        return xset(v, "Text", P_ADD, "repeat(%s, %s - length(%s)) + %s", ch, w.s, r->s, r->s);
+        paren(&w, SW_P_ADD);
+        cx->forms |= SW_F_FMT;
+        if (!strcmp(m, "padEnd")) return xset(v, "Text", SW_P_ADD, "%s + repeat(%s, %s - length(%s))", r->s, ch, w.s, r->s);
+        return xset(v, "Text", SW_P_ADD, "repeat(%s, %s - length(%s)) + %s", ch, w.s, r->s, r->s);
     }
     if (T && !call) {
         const char *ft = fieldTy(T, m);
         if (ft) {
-            paren(r, P_ATOM);
-            return xset(v, ft, P_ATOM, "%s.%s", r->s, m);
+            paren(r, SW_P_ATOM);
+            return xset(v, ft, SW_P_ATOM, "%s.%s", r->s, m);
         }
         for (int i = 0; i < T->nc; i++)
-            if (!strcmp(T->cn[i], m)) return xset(v, T->ct[i], P_ATOM, "%s(%s)", T->cf[i], r->s);
+            if (!strcmp(T->cn[i], m)) return xset(v, T->ct[i], SW_P_ATOM, "%s(%s)", T->cf[i], r->s);
         return false;
     }
     if (isMap(t)) {
@@ -1552,14 +1552,14 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             if (d.pipe && !settle(cx, &d, "value")) return false;
             if (strcmp(d.t, vt) || strcmp(a[0].v.t, "Text")) return false;
             if (!preAdd(cx, "if !has(%s, %s) { %s[%s] = %s; }", r->s, a[0].v.s, r->s, a[0].v.s, d.s)) return false;
-            cx->forms |= F_MAP;
-            return xset(v, vt, P_ATOM, "%s[%s]", r->s, a[0].v.s);
+            cx->forms |= SW_F_MAP;
+            return xset(v, vt, SW_P_ATOM, "%s[%s]", r->s, a[0].v.s);
         }
-        if (!strcmp(m, "keys") && !call) return xset(v, "Text[]", P_ATOM, "keys(%s)", r->s);
+        if (!strcmp(m, "keys") && !call) return xset(v, "Text[]", SW_P_ATOM, "keys(%s)", r->s);
         if (!strcmp(m, "values") && !call) {
             char lt[64];
             snprintf(lt, sizeof(lt), "%s[]", vt);
-            return xset(v, lt, P_ATOM, "values(%s)", r->s);
+            return xset(v, lt, SW_P_ATOM, "values(%s)", r->s);
         }
         if (!strcmp(m, "sorted") && call && na == 1 && a[0].v.clo && (!a[0].lab[0] || !strcmp(a[0].lab, "by"))) {
             /* `m.sorted { $0.value > $1.value }`: the entries as records, then sorted */
@@ -1602,11 +1602,11 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             char mt[64];
             snprintf(mt, sizeof(mt), "Map[Text, %s]", b.t);
             addVs(cx, gn, mt, scopeEnd(cx, cx->line));
-            cx->forms |= F_MAP | F_CLOSURE;
-            return xset(v, mt, P_ATOM, "%s", gn);
+            cx->forms |= SW_F_MAP | SW_F_CLOSURE;
+            return xset(v, mt, SW_P_ATOM, "%s", gn);
         }
-        if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s);
-        if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", P_CMP, "length(keys(%s)) == 0", r->s);
+        if (!strcmp(m, "count") && !call) return xset(v, "Int", SW_P_ATOM, "length(keys(%s))", r->s);
+        if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", SW_P_CMP, "length(keys(%s)) == 0", r->s);
         return false;
     }
     if (!strcmp(t, "Text")) {
@@ -1615,29 +1615,29 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             *v = *r;
             return true;
         }
-        if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
+        if (!strcmp(m, "count") && !call) return xset(v, "Int", SW_P_ATOM, "length(%s)", r->s);
         if (!strcmp(m, "isEmpty") && !call) {
-            paren(r, P_ADD);
-            return xset(v, "Bool", P_CMP, "%s == \"\"", r->s);
+            paren(r, SW_P_ADD);
+            return xset(v, "Bool", SW_P_CMP, "%s == \"\"", r->s);
         }
-        if (!strcmp(m, "lowercased") && call && !na) return xset(v, "Text", P_ATOM, "lower(%s)", r->s);
-        if (!strcmp(m, "uppercased") && call && !na) return xset(v, "Text", P_ATOM, "upper(%s)", r->s);
-        if (!strcmp(m, "trimmingCharacters") && call && na == 1) return xset(v, "Text", P_ATOM, "trim(%s)", r->s);
+        if (!strcmp(m, "lowercased") && call && !na) return xset(v, "Text", SW_P_ATOM, "lower(%s)", r->s);
+        if (!strcmp(m, "uppercased") && call && !na) return xset(v, "Text", SW_P_ATOM, "upper(%s)", r->s);
+        if (!strcmp(m, "trimmingCharacters") && call && na == 1) return xset(v, "Text", SW_P_ATOM, "trim(%s)", r->s);
         if ((!strcmp(m, "hasPrefix") || !strcmp(m, "hasSuffix")) && call && na == 1)
-            return xset(v, "Bool", P_ATOM, "%s(%s, %s)", m[3] == 'P' ? "starts_with" : "ends_with", r->s, a[0].v.s);
+            return xset(v, "Bool", SW_P_ATOM, "%s(%s, %s)", m[3] == 'P' ? "starts_with" : "ends_with", r->s, a[0].v.s);
         if (!strcmp(m, "contains") && call && na == 1 && !strcmp(a[0].v.t, "Text"))
-            return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+            return xset(v, "Bool", SW_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "replacingOccurrences") && call && na == 2)
-            return xset(v, "Text", P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
+            return xset(v, "Text", SW_P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
         if (!strcmp(m, "components") && call && na == 1 && !strcmp(a[0].lab, "separatedBy"))
-            return xset(v, "Text[]", P_ATOM, "split(%s, %s)", r->s, a[0].v.s);
+            return xset(v, "Text[]", SW_P_ATOM, "split(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "split") && call && na >= 1 && !strcmp(a[0].lab, "separator")) {
             bool keepEmpty = false;
             for (int i = 1; i < na; i++) {
                 if (!strcmp(a[i].lab, "omittingEmptySubsequences") && !strcmp(a[i].v.s, "false")) keepEmpty = true;
                 else if (strcmp(a[i].lab, "omittingEmptySubsequences")) return false;
             }
-            if (!xset(v, "Text[]", P_ATOM, "split(%s, %s)", r->s, a[0].v.s)) return false;
+            if (!xset(v, "Text[]", SW_P_ATOM, "split(%s, %s)", r->s, a[0].v.s)) return false;
             if (keepEmpty) return true;
             /* Swift leaves out the empty pieces */
             if (!toPipe(cx, v, NULL)) return false;
@@ -1650,16 +1650,16 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
     if (isList(t)) {
         char et[64];
         elemOf(t, et, sizeof(et));
-        if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
-        if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", P_CMP, "length(%s) == 0", r->s);
+        if (!strcmp(m, "count") && !call) return xset(v, "Int", SW_P_ATOM, "length(%s)", r->s);
+        if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", SW_P_CMP, "length(%s) == 0", r->s);
         if (!strcmp(m, "first") && !call) {
-            if (!xset(v, et, P_ATOM, "%s[0]", r->s)) return false;
+            if (!xset(v, et, SW_P_ATOM, "%s[0]", r->s)) return false;
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
         }
         if (!strcmp(m, "last") && !call) {
-            if (!xset(v, et, P_ATOM, "%s[length(%s) - 1]", r->s, r->s)) return false;
+            if (!xset(v, et, SW_P_ATOM, "%s[length(%s) - 1]", r->s, r->s)) return false;
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
@@ -1684,49 +1684,49 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
                         ev))
                 return false;
             addVs(cx, bn, et, scopeEnd(cx, cx->line));
-            cx->forms |= F_CLOSURE;
-            if (!xset(v, et, P_ATOM, "%s", bn)) return false;
+            cx->forms |= SW_F_CLOSURE;
+            if (!xset(v, et, SW_P_ATOM, "%s", bn)) return false;
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
         }
         if ((!strcmp(m, "min") || !strcmp(m, "max")) && call && !na) {
-            if (!xset(v, et, P_ATOM, "%s_of(%s)", m, r->s)) return false;
+            if (!xset(v, et, SW_P_ATOM, "%s_of(%s)", m, r->s)) return false;
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
         }
         if (!strcmp(m, "sorted") && call) {
-            if (!na) return xset(v, t, P_ATOM, "sorted(%s)", r->s);
-            if (na == 1 && a[0].v.sym && !strcmp(a[0].v.s, ">")) return xset(v, t, P_ATOM, "sorted_desc(%s)", r->s);
-            if (na == 1 && a[0].v.sym && !strcmp(a[0].v.s, "<")) return xset(v, t, P_ATOM, "sorted(%s)", r->s);
+            if (!na) return xset(v, t, SW_P_ATOM, "sorted(%s)", r->s);
+            if (na == 1 && a[0].v.sym && !strcmp(a[0].v.s, ">")) return xset(v, t, SW_P_ATOM, "sorted_desc(%s)", r->s);
+            if (na == 1 && a[0].v.sym && !strcmp(a[0].v.s, "<")) return xset(v, t, SW_P_ATOM, "sorted(%s)", r->s);
             if (na == 1 && a[0].v.clo) return xSortClo(cx, r, &a[0].v, v);
             return false;
         }
-        if (!strcmp(m, "reversed") && call && !na) return xset(v, t, P_ATOM, "reversed(%s)", r->s);
+        if (!strcmp(m, "reversed") && call && !na) return xset(v, t, SW_P_ATOM, "reversed(%s)", r->s);
         if (!strcmp(m, "prefix") && call && na == 1 && !strcmp(a[0].v.t, "Int") && !a[0].lab[0])
-            return xset(v, t, P_ATOM, "%s[0..min_of([%s, length(%s)])]", r->s, a[0].v.s, r->s);
+            return xset(v, t, SW_P_ATOM, "%s[0..min_of([%s, length(%s)])]", r->s, a[0].v.s, r->s);
         if (!strcmp(m, "suffix") && call && na == 1 && !strcmp(a[0].v.t, "Int") && !a[0].lab[0]) {
-            paren(&a[0].v, P_ADD + 1);
-            return xset(v, t, P_ATOM, "%s[max_of([0, length(%s) - %s])..length(%s)]", r->s, r->s, a[0].v.s, r->s);
+            paren(&a[0].v, SW_P_ADD + 1);
+            return xset(v, t, SW_P_ATOM, "%s[max_of([0, length(%s) - %s])..length(%s)]", r->s, r->s, a[0].v.s, r->s);
         }
         if (!strcmp(m, "dropFirst") && call && na <= 1) {
             const char *k = na ? a[0].v.s : "1";
-            return xset(v, t, P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, k, r->s, r->s);
+            return xset(v, t, SW_P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, k, r->s, r->s);
         }
         if (!strcmp(m, "joined") && call) {
             if (strcmp(et, "Text")) return false;
-            if (!na) return xset(v, "Text", P_ATOM, "join(%s, \"\")", r->s);
-            if (na == 1 && !strcmp(a[0].lab, "separator")) return xset(v, "Text", P_ATOM, "join(%s, %s)", r->s, a[0].v.s);
+            if (!na) return xset(v, "Text", SW_P_ATOM, "join(%s, \"\")", r->s);
+            if (na == 1 && !strcmp(a[0].lab, "separator")) return xset(v, "Text", SW_P_ATOM, "join(%s, %s)", r->s, a[0].v.s);
             return false;
         }
         if (!strcmp(m, "contains") && call && na == 1 && !a[0].v.clo)
-            return xset(v, "Bool", P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+            return xset(v, "Bool", SW_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "+"))
-            return xset(v, et, P_ATOM, "sum(%s)", r->s);
+            return xset(v, et, SW_P_ATOM, "sum(%s)", r->s);
         if (g_kt && !strcmp(m, "average") && call && !na && isNum(et))
             /* Kotlin's `xs.average()` (round 1394) */
-            return xset(v, "Real", P_MUL, !strcmp(et, "Real") ? "sum(%s) / real(length(%s))" : "real(sum(%s)) / real(length(%s))",
+            return xset(v, "Real", SW_P_MUL, !strcmp(et, "Real") ? "sum(%s) / real(length(%s))" : "real(sum(%s)) / real(length(%s))",
                         r->s, r->s);
         if (na == 1 && a[0].v.clo && (!strcmp(m, "map") || !strcmp(m, "filter") || !strcmp(m, "compactMap"))) {
             *v = *r;
@@ -1749,12 +1749,12 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
         if (n >= max) return -1;
         a[n].lab[0] = '\0';
         int s = i;
-        if (g_t[s].k == K_ID && tIs(s + 1, ":") && s + 2 < e) {
+        if (g_t[s].k == SW_K_ID && tIs(s + 1, ":") && s + 2 < e) {
             tokText(s, a[n].lab, sizeof(a[n].lab));
             s += 2;
         }
-        if (e - s == 1 && g_t[s].k == K_OP && (tIs(s, ">") || tIs(s, "<") || tIs(s, "+"))) {
-            xset(&a[n].v, "", P_ATOM, "%.*s", (int)(g_t[s].b - g_t[s].a), g_t[s].a);
+        if (e - s == 1 && g_t[s].k == SW_K_OP && (tIs(s, ">") || tIs(s, "<") || tIs(s, "+"))) {
+            xset(&a[n].v, "", SW_P_ATOM, "%.*s", (int)(g_t[s].b - g_t[s].a), g_t[s].a);
             a[n].v.sym = true;
         } else if (!xSub(cx, s, e, &a[n].v)) return -1;
         n++;
@@ -1768,7 +1768,7 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
 static bool xClosure(int open, XV *v) {
     int close = closeOf(open);
     if (close < 0 || close > g_lim) return false;
-    xset(v, "", P_ATOM, "closure");
+    xset(v, "", SW_P_ATOM, "closure");
     v->clo = true;
     v->ncp = 0;
     int in = findTop(open + 1, close, "in");
@@ -1776,7 +1776,7 @@ static bool xClosure(int open, XV *v) {
     if (in > 0) {
         for (int k = open + 1; k < in; k++) {
             if (tIs(k, ",") || tIs(k, "(") || tIs(k, ")")) continue;
-            if (g_t[k].k != K_ID || v->ncp >= 2) return false;
+            if (g_t[k].k != SW_K_ID || v->ncp >= 2) return false;
             tokText(k, v->cp[v->ncp], sizeof(v->cp[0]));
             v->ncp++;
         }
@@ -1828,11 +1828,11 @@ static bool xString(SCx *cx, int i, XV *v) {
         lit = e + 1;
         c = e;
     }
-    if (!any) return xset(v, "Text", P_ATOM, "\"%.*s\"", (int)(b - a), a);
+    if (!any) return xset(v, "Text", SW_P_ATOM, "\"%.*s\"", (int)(b - a), a);
     if (b > lit) bputf(&o, "%s\"%.*s\"", parts++ ? ", " : "", (int)(b - lit), lit);
     if (!o.ok) return false;
     /* `parts` holds the pieces in println's words; as a value they are joined by `+` */
-    xset(v, "Text", P_ATOM, "%s", out);
+    xset(v, "Text", SW_P_ATOM, "%s", out);
     v->sym = true; /* an interpolation: println takes it as is */
     return true;
 }
@@ -1861,14 +1861,14 @@ static bool interpText(SCx *cx, int i, XV *v) {
         if (c > lit) bputf(&o, "%s\"%.*s\"", parts++ ? " + " : "", (int)(c - lit), lit);
         XV x;
         if (!xText(cx, c + 2, e, &x) || x.opt || x.pipe || x.clo || !asText(&x)) return false;
-        paren(&x, P_MUL);
+        paren(&x, SW_P_MUL);
         bputf(&o, "%s%s", parts++ ? " + " : "", x.s);
         lit = e + 1;
         c = e;
     }
     if (b > lit) bputf(&o, "%s\"%.*s\"", parts++ ? " + " : "", (int)(b - lit), lit);
     if (!o.ok) return false;
-    return xset(v, "Text", parts > 1 ? P_ADD : P_ATOM, "%s", out);
+    return xset(v, "Text", parts > 1 ? SW_P_ADD : SW_P_ATOM, "%s", out);
 }
 
 static bool xPost(SCx *cx, XV *v);
@@ -1877,16 +1877,16 @@ static bool xAtom(SCx *cx, XV *v) {
     if (atEnd()) return false;
     int i = g_p;
     STok *t = &g_t[i];
-    if (t->k == K_NUM) {
+    if (t->k == SW_K_NUM) {
         g_p++;
         char s[64];
         int n = 0;
         for (const char *c = t->a; c < t->b && n < 60; c++)
             if (*c != '_') s[n++] = *c;
         s[n] = '\0';
-        return xset(v, t->real ? "Real" : "Int", P_ATOM, "%s", s);
+        return xset(v, t->real ? "Real" : "Int", SW_P_ATOM, "%s", s);
     }
-    if (t->k == K_STR) {
+    if (t->k == SW_K_STR) {
         g_p++;
         size_t pl = strlen(cx->pre);
         int nv0 = cx->nv;
@@ -1905,7 +1905,7 @@ static bool xAtom(SCx *cx, XV *v) {
         int c = closeOf(i);
         if (c < 0 || c > g_lim) return false;
         if (findTop(i + 1, c, ",") > 0) {
-            xset(v, "", P_ATOM, "tuple");
+            xset(v, "", SW_P_ATOM, "tuple");
             v->tup = true;
             v->tupFrom = i + 1;
             v->tupTo = c;
@@ -1917,7 +1917,7 @@ static bool xAtom(SCx *cx, XV *v) {
         g_p = c + 1;
         *v = in;
         if (v->rng || v->opt || v->pipe) return true;
-        paren(v, P_ATOM);
+        paren(v, SW_P_ATOM);
         return true;
     }
     if (tIs(i, "[")) {
@@ -1928,15 +1928,15 @@ static bool xAtom(SCx *cx, XV *v) {
             char ty[64];
             if (!swType(cx, g_t[i].a, g_t[c].b, ty, sizeof(ty))) return false;
             g_p = c + 3;
-            return xset(v, ty, P_ATOM, isMap(ty) ? "{}" : "[]");
+            return xset(v, ty, SW_P_ATOM, isMap(ty) ? "{}" : "[]");
         }
         if (c == i + 1) {
             g_p = c + 1;
-            return xset(v, "", P_ATOM, "[]");
+            return xset(v, "", SW_P_ATOM, "[]");
         }
         if (c == i + 2 && tIs(i + 1, ":")) {
             g_p = c + 1;
-            return xset(v, "", P_ATOM, "{}");
+            return xset(v, "", SW_P_ATOM, "{}");
         }
         /* a dictionary literal, `["a": 1]`, or a list */
         int col = findTop(i + 1, c, ":");
@@ -1970,35 +1970,35 @@ static bool xAtom(SCx *cx, XV *v) {
         char ty[64];
         if (col > 0) snprintf(ty, sizeof(ty), "Map[Text, %s]", et);
         else snprintf(ty, sizeof(ty), "%s[]", et);
-        return xset(v, ty, P_ATOM, "%s", out);
+        return xset(v, ty, SW_P_ATOM, "%s", out);
     }
     if (tIs(i, "{")) return xClosure(i, v);
-    if (tIs(i, ".") && g_t[i + 1].k == K_ID && i + 1 < g_lim) {
+    if (tIs(i, ".") && g_t[i + 1].k == SW_K_ID && i + 1 < g_lim) {
         char cn[48];
         tokText(i + 1, cn, sizeof(cn));
         const char *raw = enumCase(cx, NULL, cn);
         if (raw && !(i + 2 < g_lim && tIs(i + 2, "("))) {
             /* an enum's case is its text */
             g_p = i + 2;
-            cx->forms |= F_ENUM;
-            return xset(v, "Text", P_ATOM, "%s", raw);
+            cx->forms |= SW_F_ENUM;
+            return xset(v, "Text", SW_P_ATOM, "%s", raw);
         }
         /* `.whitespaces` */
         g_p = i + 2;
-        xset(v, "", P_ATOM, "%.*s", (int)(g_t[i + 1].b - g_t[i + 1].a), g_t[i + 1].a);
+        xset(v, "", SW_P_ATOM, "%.*s", (int)(g_t[i + 1].b - g_t[i + 1].a), g_t[i + 1].a);
         v->sym = true;
         return true;
     }
-    if (t->k != K_ID) return false;
+    if (t->k != SW_K_ID) return false;
     char nm[64];
     tokText(i, nm, sizeof(nm));
     if (!strcmp(nm, "true") || !strcmp(nm, "false")) {
         g_p++;
-        return xset(v, "Bool", P_ATOM, "%s", nm);
+        return xset(v, "Bool", SW_P_ATOM, "%s", nm);
     }
     if (!strcmp(nm, "nil")) {
         g_p++;
-        xset(v, "", P_ATOM, "nil");
+        xset(v, "", SW_P_ATOM, "nil");
         v->nil = true;
         return true;
     }
@@ -2007,18 +2007,18 @@ static bool xAtom(SCx *cx, XV *v) {
         SVar *sv = findVs(cx, "self");
         if (!sv || strcmp(sv->alias, "self")) return false;
         g_p++;
-        return xset(v, sv->ty, P_ATOM, "self");
+        return xset(v, sv->ty, SW_P_ATOM, "self");
     }
     if (isKeyword(i)) return false;
     SEnum *En = findEnum(cx, nm);
-    if (En && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == K_ID) {
+    if (En && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == SW_K_ID) {
         char mn[48];
         tokText(i + 2, mn, sizeof(mn));
         const char *raw = enumCase(cx, En, mn);
-        cx->forms |= F_ENUM;
+        cx->forms |= SW_F_ENUM;
         if (raw && !(i + 3 < g_lim && tIs(i + 3, "("))) {
             g_p = i + 3;
-            return xset(v, "Text", P_ATOM, "%s", raw);
+            return xset(v, "Text", SW_P_ATOM, "%s", raw);
         }
         for (int k = 0; k < En->nfn; k++)
             if (!strcmp(En->fs[k], mn) && i + 3 < g_lim && tIs(i + 3, "(")) {
@@ -2050,11 +2050,11 @@ static bool xAtom(SCx *cx, XV *v) {
     SVar *var = findVs(cx, nm);
     if (var) {
         if (var->alias[0]) {
-            xset(v, var->ty, strchr(var->alias, ' ') ? P_ADD : P_ATOM, "%s", var->alias);
-            paren(v, P_ATOM);
+            xset(v, var->ty, strchr(var->alias, ' ') ? SW_P_ADD : SW_P_ATOM, "%s", var->alias);
+            paren(v, SW_P_ATOM);
             return true;
         }
-        xset(v, var->ty, P_ATOM, "%s", nm);
+        xset(v, var->ty, SW_P_ATOM, "%s", nm);
         if (var->has[0]) {
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "%s", var->has);
@@ -2079,7 +2079,7 @@ static bool xPost(SCx *cx, XV *v) {
             unwrap(v);
             continue;
         }
-        if (at(".") && g_p + 1 < g_lim && g_t[g_p + 1].k == K_ID) {
+        if (at(".") && g_p + 1 < g_lim && g_t[g_p + 1].k == SW_K_ID) {
             char m[48];
             tokText(g_p + 1, m, sizeof(m));
             g_p += 2;
@@ -2123,14 +2123,14 @@ static bool xPost(SCx *cx, XV *v) {
                 char m[300];
                 snprintf(m, sizeof(m), "%s", v->s);
                 if (dflt) {
-                    xset(v, vt, P_TERN, "if has(%s, %s) { %s[%s] } else { %s }", m, k.s, m, k.s, d.s);
+                    xset(v, vt, SW_P_TERN, "if has(%s, %s) { %s[%s] } else { %s }", m, k.s, m, k.s, d.s);
                     v->dfl = true;
                     /* as a target: the map's entry, made first */
                     snprintf(v->has, sizeof(v->has), "if !has(%s, %s) { %s[%s] = %s; }", m, k.s, m, k.s, d.s);
                     snprintf(v->src, sizeof(v->src), "%s[%s]", m, k.s);
                     return true;
                 }
-                xset(v, vt, P_ATOM, "%s[%s]", m, k.s);
+                xset(v, vt, SW_P_ATOM, "%s[%s]", m, k.s);
                 v->opt = true;
                 snprintf(v->has, sizeof(v->has), "has(%s, %s)", m, k.s);
                 continue;
@@ -2140,11 +2140,11 @@ static bool xPost(SCx *cx, XV *v) {
                 if (isList(v->t)) elemOf(v->t, et, sizeof(et));
                 else snprintf(et, sizeof(et), "Text");
                 if (strcmp(k.t, "Int")) return false;
-                paren(v, P_ATOM);
+                paren(v, SW_P_ATOM);
                 char m[1300], lt[64];
                 snprintf(m, sizeof(m), "%s", v->s);
                 snprintf(lt, sizeof(lt), "%s", v->t);
-                xset(v, k.rng ? lt : et, P_ATOM, "%s[%s]", m, k.s);
+                xset(v, k.rng ? lt : et, SW_P_ATOM, "%s[%s]", m, k.s);
                 continue;
             }
             return false;
@@ -2158,19 +2158,19 @@ static bool xUn(SCx *cx, XV *v) {
     if (at("!")) {
         g_p++;
         if (!xUn(cx, v) || strcmp(v->t, "Bool")) return false;
-        paren(v, P_UN);
+        paren(v, SW_P_UN);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "!%s", v->s);
-        return xset(v, "Bool", P_UN, "%s", tmp);
+        return xset(v, "Bool", SW_P_UN, "%s", tmp);
     }
     if (at("-")) {
         g_p++;
         if (!xUn(cx, v) || !isNum(v->t)) return false;
-        paren(v, P_UN);
+        paren(v, SW_P_UN);
         char tmp[1300], t[16];
         snprintf(tmp, sizeof(tmp), "-%s", v->s);
         snprintf(t, sizeof(t), "%s", v->t);
-        return xset(v, t, P_UN, "%s", tmp);
+        return xset(v, t, SW_P_UN, "%s", tmp);
     }
     return xPost(cx, v);
 }
@@ -2194,11 +2194,11 @@ static bool xMul(SCx *cx, XV *v) {
             /* Swift divides Ints whole; Aether's `/` gives a Real */
             if (op == '/') o = "div";
         }
-        paren(v, P_MUL);
-        paren(&r, P_MUL + 1);
+        paren(v, SW_P_MUL);
+        paren(&r, SW_P_MUL + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, o, r.s);
-        if (!xset(v, t, P_MUL, "%s", tmp)) return false;
+        if (!xset(v, t, SW_P_MUL, "%s", tmp)) return false;
     }
     return true;
 }
@@ -2220,11 +2220,11 @@ static bool xAdd(SCx *cx, XV *v) {
             }
             snprintf(t, sizeof(t), "%s", v->t);
         } else return false;
-        paren(v, P_ADD);
-        paren(&r, P_ADD + 1);
+        paren(v, SW_P_ADD);
+        paren(&r, SW_P_ADD + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %c %s", v->s, op, r.s);
-        if (!xset(v, t, P_ADD, "%s", tmp)) return false;
+        if (!xset(v, t, SW_P_ADD, "%s", tmp)) return false;
     }
     return true;
 }
@@ -2241,12 +2241,12 @@ static bool xRange(SCx *cx, XV *v) {
         if (incl) {
             if (isIntLit(r.s)) snprintf(hi, sizeof(hi), "%lld", atoll(r.s) + 1);
             else {
-                paren(&r, P_ADD);
+                paren(&r, SW_P_ADD);
                 snprintf(hi, sizeof(hi), "%s + 1", r.s);
             }
         } else snprintf(hi, sizeof(hi), "%s", r.s);
         snprintf(hiIn, sizeof(hiIn), "%s", incl ? r.s : "");
-        xset(v, "Int", P_ATOM, "%s..%s", lo, hi);
+        xset(v, "Int", SW_P_ATOM, "%s..%s", lo, hi);
         v->rng = true;
         snprintf(v->lo, sizeof(v->lo), "%s", lo);
         snprintf(v->hi, sizeof(v->hi), "%s", hi);
@@ -2264,7 +2264,7 @@ static bool xCoal(SCx *cx, XV *v) {
         char tmp[1300], t[64];
         snprintf(t, sizeof(t), "%s", v->t);
         snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->has, v->s, d.s);
-        return xset(v, t, P_TERN, "%s", tmp);
+        return xset(v, t, SW_P_TERN, "%s", tmp);
     }
     return true;
 }
@@ -2280,17 +2280,17 @@ static bool xCmp(SCx *cx, XV *v) {
         char tmp[1300];
         if (r.rng) {
             XV x = *v;
-            paren(&x, P_ADD);
+            paren(&x, SW_P_ADD);
             if (r.hiIn[0]) snprintf(tmp, sizeof(tmp), "%s >= %s && %s <= %s", x.s, r.lo, x.s, r.hiIn);
             else snprintf(tmp, sizeof(tmp), "%s >= %s && %s < %s", x.s, r.lo, x.s, r.hi);
-            cx->forms |= F_RANGE;
-            return neg ? xset(v, "Bool", P_UN, "!(%s)", tmp) : xset(v, "Bool", P_AND, "%s", tmp);
+            cx->forms |= SW_F_RANGE;
+            return neg ? xset(v, "Bool", SW_P_UN, "!(%s)", tmp) : xset(v, "Bool", SW_P_AND, "%s", tmp);
         }
         if (r.pipe && !settle(cx, &r, "items")) return false;
         if (isMap(r.t)) snprintf(tmp, sizeof(tmp), "has(%s, %s)", r.s, v->s);
         else if (isList(r.t) || !strcmp(r.t, "Text")) snprintf(tmp, sizeof(tmp), "contains(%s, %s)", r.s, v->s);
         else return false;
-        return xset(v, "Bool", neg ? P_UN : P_ATOM, neg ? "!%s" : "%s", tmp);
+        return xset(v, "Bool", neg ? SW_P_UN : SW_P_ATOM, neg ? "!%s" : "%s", tmp);
     }
     static const char *const ops[] = { "==", "!=", "<=", ">=", "<", ">", NULL };
     for (int i = 0; ops[i]; i++) {
@@ -2306,19 +2306,19 @@ static bool xCmp(SCx *cx, XV *v) {
             char h[300];
             snprintf(h, sizeof(h), "%s", o->has);
             bool simple = wordOnly(h) || (strchr(h, '(') && h[strlen(h) - 1] == ')' && !strchr(h, ' '));
-            if (eq) return xset(v, "Bool", P_UN, simple ? "!%s" : "!(%s)", h);
-            return xset(v, "Bool", wordOnly(h) ? P_ATOM : P_CMP, "%s", h);
+            if (eq) return xset(v, "Bool", SW_P_UN, simple ? "!%s" : "!(%s)", h);
+            return xset(v, "Bool", wordOnly(h) ? SW_P_ATOM : SW_P_CMP, "%s", h);
         }
         if (v->opt || r.opt || v->pipe || r.pipe) return false;
         if (isNum(v->t) && isNum(r.t) && strcmp(v->t, r.t)) {
             asReal(v);
             asReal(&r);
         } else if (strcmp(v->t, r.t)) return false;
-        paren(v, P_CMP + 1);
-        paren(&r, P_CMP + 1);
+        paren(v, SW_P_CMP + 1);
+        paren(&r, SW_P_CMP + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s %s %s", v->s, ops[i], r.s);
-        return xset(v, "Bool", P_CMP, "%s", tmp);
+        return xset(v, "Bool", SW_P_CMP, "%s", tmp);
     }
     return true;
 }
@@ -2329,11 +2329,11 @@ static bool xAnd(SCx *cx, XV *v) {
         g_p++;
         XV r;
         if (!xCmp(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
-        paren(v, P_AND);
-        paren(&r, P_AND + 1);
+        paren(v, SW_P_AND);
+        paren(&r, SW_P_AND + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s && %s", v->s, r.s);
-        if (!xset(v, "Bool", P_AND, "%s", tmp)) return false;
+        if (!xset(v, "Bool", SW_P_AND, "%s", tmp)) return false;
     }
     return true;
 }
@@ -2344,11 +2344,11 @@ static bool xOr(SCx *cx, XV *v) {
         g_p++;
         XV r;
         if (!xAnd(cx, &r) || strcmp(v->t, "Bool") || strcmp(r.t, "Bool")) return false;
-        paren(v, P_OR);
-        paren(&r, P_OR + 1);
+        paren(v, SW_P_OR);
+        paren(&r, SW_P_OR + 1);
         char tmp[1300];
         snprintf(tmp, sizeof(tmp), "%s || %s", v->s, r.s);
-        if (!xset(v, "Bool", P_OR, "%s", tmp)) return false;
+        if (!xset(v, "Bool", SW_P_OR, "%s", tmp)) return false;
     }
     return true;
 }
@@ -2372,7 +2372,7 @@ static bool xTern(SCx *cx, XV *v) {
         char tmp[1300], t[64];
         snprintf(t, sizeof(t), "%s", a.t[0] ? a.t : b.t);
         snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->s, a.s, b.s);
-        return xset(v, t, P_TERN, "%s", tmp);
+        return xset(v, t, SW_P_TERN, "%s", tmp);
     }
     return true;
 }
@@ -2428,17 +2428,17 @@ static bool xNeg(SCx *cx, int from, int to, XV *v) {
                 XV *op = r.nil ? &l : &r;
                 bool simple = wordOnly(op->has) || (strchr(op->has, '(') && !strchr(op->has, ' '));
                 /* `x == nil` negated is `hasX` */
-                if (!strcmp(ops[i], "==")) return xset(v, "Bool", wordOnly(op->has) ? P_ATOM : P_CMP, "%s", op->has);
-                return xset(v, "Bool", P_UN, simple ? "!%s" : "!(%s)", op->has);
+                if (!strcmp(ops[i], "==")) return xset(v, "Bool", wordOnly(op->has) ? SW_P_ATOM : SW_P_CMP, "%s", op->has);
+                return xset(v, "Bool", SW_P_UN, simple ? "!%s" : "!(%s)", op->has);
             }
             if (l.opt || r.opt || l.pipe || r.pipe) return false;
             if (isNum(l.t) && isNum(r.t) && strcmp(l.t, r.t)) {
                 asReal(&l);
                 asReal(&r);
             } else if (strcmp(l.t, r.t)) return false;
-            paren(&l, P_CMP + 1);
-            paren(&r, P_CMP + 1);
-            return xset(v, "Bool", P_CMP, "%s %s %s", l.s, neg[i], r.s);
+            paren(&l, SW_P_CMP + 1);
+            paren(&r, SW_P_CMP + 1);
+            return xset(v, "Bool", SW_P_CMP, "%s %s %s", l.s, neg[i], r.s);
         }
         if (tIs(from, "!")) {
             XV x;
@@ -2449,8 +2449,8 @@ static bool xNeg(SCx *cx, int from, int to, XV *v) {
     }
     XV x;
     if (!xSub(cx, from, to, &x) || strcmp(x.t, "Bool")) return false;
-    paren(&x, P_UN);
-    return xset(v, "Bool", P_UN, "!%s", x.s);
+    paren(&x, SW_P_UN);
+    return xset(v, "Bool", SW_P_UN, "!%s", x.s);
 }
 
 /* an `if` or `guard` condition: parts joined by `,`, each a test or `let x = e`;
@@ -2518,7 +2518,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
         if (e < 0) e = to;
         XV x;
         if (tIs(i, "let") || tIs(i, "var")) {
-            if (g_t[i + 1].k != K_ID || !tIs(i + 2, "=")) return false;
+            if (g_t[i + 1].k != SW_K_ID || !tIs(i + 2, "=")) return false;
             char nm[48], dn[48];
             tokText(i + 1, nm, sizeof(nm));
             snprintf(dn, sizeof(dn), "%s", cx->declName);
@@ -2535,7 +2535,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
             if (!strcmp(x.s, nm)) {
                 /* `let (n, nOk) = try_parse_int(s);` came first: n is there */
                 addVs(cx, nm, x.t, scopeEnd(cx, cx->line));
-                cx->forms |= F_OPT;
+                cx->forms |= SW_F_OPT;
                 i = e + 1;
                 continue;
             }
@@ -2546,7 +2546,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
                 v->line = cx->line;
                 snprintf(v->alias, sizeof(v->alias), "%s", strlen(x.s) < sizeof(v->alias) ? x.s : nm);
             }
-            cx->forms |= F_OPT;
+            cx->forms |= SW_F_OPT;
         } else {
             size_t pl = strlen(cx->pre);
             if (negate) {
@@ -2555,7 +2555,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
             if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, negate)) return false;
             if (n++) {
                 bput(&c, negate ? " || " : " && ");
-                paren(&x, negate ? P_OR + 1 : P_AND + 1);
+                paren(&x, negate ? SW_P_OR + 1 : SW_P_AND + 1);
             }
             bput(&c, x.s);
         }
@@ -2604,7 +2604,7 @@ static bool xGuard(SCx *cx, int from, int to, SBuf *o) {
     bputf(o, "if %s ", cond);
     if (!xBlock(cx, el + 1, NULL, o)) return false;
     if (binds[0]) bputf(o, " %s", binds);
-    cx->forms |= F_GUARD;
+    cx->forms |= SW_F_GUARD;
     return o->ok;
 }
 
@@ -2620,19 +2620,19 @@ static bool xPrint(SCx *cx, int from, int to, SBuf *o) {
     while (i < close) {
         int e = findTop(i, close, ",");
         if (e < 0) e = close;
-        if (g_t[i].k == K_ID && tIs(i + 1, ":")) {
-            if (tIs(i, "terminator") && e == i + 3 && g_t[i + 2].k == K_STR && g_t[i + 2].a == g_t[i + 2].b) nl = false;
+        if (g_t[i].k == SW_K_ID && tIs(i + 1, ":")) {
+            if (tIs(i, "terminator") && e == i + 3 && g_t[i + 2].k == SW_K_STR && g_t[i + 2].a == g_t[i + 2].b) nl = false;
             else return false;
             i = e + 1;
             continue;
         }
         XV x;
-        if (e == i + 1 && g_t[i].k == K_STR) {
+        if (e == i + 1 && g_t[i].k == SW_K_STR) {
             if (!xString(cx, i, &x)) return false;
         } else {
             if (!xSub(cx, i, e, &x) || x.opt || x.clo || x.tup || x.rng) return false;
             if (x.pipe && !settle(cx, &x, "items")) return false;
-            if (x.pr == P_TERN) paren(&x, P_ATOM);
+            if (x.pr == SW_P_TERN) paren(&x, SW_P_ATOM);
         }
         if (n++) bput(&b, ", \" \", ");
         bput(&b, x.s);
@@ -2641,7 +2641,7 @@ static bool xPrint(SCx *cx, int from, int to, SBuf *o) {
     if (!n) bput(&b, "\"\"");
     if (!b.ok) return false;
     bputf(o, "fx { %s(%s); }", nl ? "println" : "print", args);
-    cx->forms |= F_PRINT;
+    cx->forms |= SW_F_PRINT;
     return o->ok;
 }
 
@@ -2659,7 +2659,7 @@ static bool tupleRecord(SCx *cx, XV *tu, const char *ty, XV *v) {
         if (e < 0) e = tu->tupTo;
         if (f >= T->nf) return false;
         int s = i;
-        if (g_t[s].k == K_ID && tIs(s + 1, ":")) s += 2;
+        if (g_t[s].k == SW_K_ID && tIs(s + 1, ":")) s += 2;
         XV x;
         if (!xSub(cx, s, e, &x) || x.opt || x.pipe) return false;
         if (!strcmp(T->ft[f], "Real")) asReal(&x);
@@ -2669,7 +2669,7 @@ static bool tupleRecord(SCx *cx, XV *tu, const char *ty, XV *v) {
     }
     bput(&b, " }");
     if (f != T->nf || !b.ok) return false;
-    return xset(v, ty, P_ATOM, "%s", lit);
+    return xset(v, ty, SW_P_ATOM, "%s", lit);
 }
 
 /* a Swift type for a declaration, `T?` and `(a: T, b: U)?` too; a tuple
@@ -2698,7 +2698,7 @@ static bool declType(SCx *cx, int from, int to, const char *var, char *ty, size_
         while (i < to - 1) {
             e = findTop(i, to - 1, ",");
             if (e < 0) e = to - 1;
-            if (g_t[i].k != K_ID || !tIs(i + 1, ":") || T->nf >= 16) return false;
+            if (g_t[i].k != SW_K_ID || !tIs(i + 1, ":") || T->nf >= 16) return false;
             tokText(i, T->fn[T->nf], sizeof(T->fn[0]));
             if (!swType(cx, g_t[i + 2].a, g_t[e - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) return false;
             bputf(&d, " %s: %s;", T->fn[T->nf], T->ft[T->nf]);
@@ -2717,7 +2717,7 @@ static bool declType(SCx *cx, int from, int to, const char *var, char *ty, size_
 /* `let x = e`, `var x: T = e`, `var best: (a: T)? = nil` */
 static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
     int i = from + 1;
-    if (g_t[i].k != K_ID || isKeyword(i)) return false;
+    if (g_t[i].k != SW_K_ID || isKeyword(i)) return false;
     char nm[48];
     tokText(i, nm, sizeof(nm));
     int eq = findTop(i + 1, to, "=");
@@ -2733,7 +2733,7 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         if (!xSub(cx, eq + 1, to, &x)) return false;
         have = true;
     }
-    cx->forms |= F_DECL;
+    cx->forms |= SW_F_DECL;
     if (tdecl[0]) bputf(o, "%s ", tdecl);
     if (have && x.tup) {
         XV r;
@@ -2756,7 +2756,7 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         if (!strcmp(ty, "Real") && !strcmp(x.t, "Int")) asReal(&x);
         else return false;
     }
-    if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? F_MAP : F_LIST;
+    if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? SW_F_MAP : SW_F_LIST;
     char zero[64];
     zeroOf(ty, zero, sizeof(zero));
     if (optional && have && x.opt && !strcmp(x.s, nm)) {
@@ -2769,7 +2769,7 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         char hn[48], hb[64];
         snprintf(hb, sizeof(hb), "has%c%s", toupper((unsigned char)nm[0]), nm + 1);
         freshName(cx, hb, hn, sizeof(hn));
-        cx->forms |= F_OPT;
+        cx->forms |= SW_F_OPT;
         if (!have || x.nil) bputf(o, "let %s: %s = %s; let %s: Bool = false;", nm, ty, zero, hn);
         else if (x.opt) bputf(o, "let %s: Bool = %s; let %s: %s = %s; if %s { %s = %s; }", hn, x.has, nm, ty, zero, hn, nm, x.s);
         else bputf(o, "let %s: %s = %s; let %s: Bool = true;", nm, ty, x.s, hn);
@@ -2792,7 +2792,7 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         char st[1500];
         if (!pipeInto(cx, &x, nm, true, st, sizeof(st))) return false;
         bput(o, st);
-        cx->forms |= F_CLOSURE;
+        cx->forms |= SW_F_CLOSURE;
     } else bputf(o, "let %s: %s = %s;", nm, ty, x.s);
     addVs(cx, nm, ty, scopeEnd(cx, cx->line));
     return o->ok;
@@ -2809,7 +2809,7 @@ static bool xAssign(SCx *cx, int from, int to, int op, SBuf *o) {
     if (l.dfl) {
         bputf(o, "%s ", l.has);
         snprintf(target, sizeof(target), "%s", l.src);
-        cx->forms |= F_MAP;
+        cx->forms |= SW_F_MAP;
     } else snprintf(target, sizeof(target), "%s", l.s);
     /* an optional variable */
     SVar *ov = NULL;
@@ -2843,7 +2843,7 @@ static bool xAssign(SCx *cx, int from, int to, int op, SBuf *o) {
         else return false;
     } else if (r.t[0] && strcmp(l.t, r.t)) return false;
     if (!strcmp(ops, "/=") && !strcmp(l.t, "Int")) {
-        paren(&r, P_MUL + 1);
+        paren(&r, SW_P_MUL + 1);
         bputf(o, "%s = %s div %s;", target, target, r.s);
     } else if (!strcmp(ops, "+=") && isList(l.t)) bputf(o, "%s = %s + %s;", target, target, r.s);
     else bputf(o, "%s %s %s;", target, ops, r.s);
@@ -2863,7 +2863,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 break;
             }
         }
-        if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == K_ID) {
+        if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == SW_K_ID) {
             char m[32];
             tokText(open - 1, m, sizeof(m));
             XV r;
@@ -2891,7 +2891,7 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                     elemOf(r.t, et, sizeof(et));
                     if (!many && !strcmp(et, "Real")) asReal(&x);
                     bputf(o, many ? "%s = %s + %s;" : "%s = %s + [%s];", r.s, r.s, x.s);
-                    cx->forms |= F_METHOD;
+                    cx->forms |= SW_F_METHOD;
                     return o->ok;
                 }
                 return false;
@@ -2957,7 +2957,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
                 binit(&a, one, sizeof(one));
                 if (ae == k + 1 && tIs(k, "_")) {
                     /* anything */
-                } else if (tIs(k, "let") && ae == k + 2 && g_t[k + 1].k == K_ID && ns == 1) {
+                } else if (tIs(k, "let") && ae == k + 2 && g_t[k + 1].k == SW_K_ID && ns == 1) {
                     char nm[48];
                     tokText(k + 1, nm, sizeof(nm));
                     bindAlias(cx, nm, subj[0].t, subj[0].s);
@@ -3006,7 +3006,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
                     char tmp[900];
                     snprintf(tmp, sizeof(tmp), "(%s) && ", cond);
                     snprintf(cond, sizeof(cond), "%s", tmp);
-                    paren(&w, P_AND + 1);
+                    paren(&w, SW_P_AND + 1);
                     size_t u = strlen(cond);
                     snprintf(cond + u, sizeof(cond) - u, "%s", w.s);
                 } else snprintf(cond, sizeof(cond), "%s", w.s);
@@ -3043,7 +3043,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
         i = e;
     }
     if (cb + 1 != to) return false;
-    cx->forms |= F_SWITCH;
+    cx->forms |= SW_F_SWITCH;
     return arms > 0 && o->ok;
 }
 
@@ -3060,7 +3060,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
         /* a function that gives `T?` gives a pair */
         char zero[64];
         zeroOf(F->ret, zero, sizeof(zero));
-        cx->forms |= F_OPT | F_FUN;
+        cx->forms |= SW_F_OPT | SW_F_FUN;
         if (x.nil) bputf(o, "ret (%s, false);", zero);
         else if (x.opt) bputf(o, "ret (if %s { %s } else { %s }, %s);", x.has, x.s, zero, x.has);
         else {
@@ -3074,7 +3074,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     if (x.pipe && !settle(cx, &x, "items")) return false;
     if (F && !strcmp(F->ret, "Real")) asReal(&x);
     bputf(o, "ret %s;", x.s);
-    cx->forms |= F_FUN;
+    cx->forms |= SW_F_FUN;
     return o->ok;
 }
 
@@ -3085,7 +3085,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
     binds[0] = '\0';
     char p1[48] = "", p2[48] = "";
     bool pair = false;
-    if (in == from + 2 && g_t[from + 1].k == K_ID) tokText(from + 1, p1, sizeof(p1));
+    if (in == from + 2 && g_t[from + 1].k == SW_K_ID) tokText(from + 1, p1, sizeof(p1));
     else if (tIs(from + 1, "(") && in == from + 6 && tIs(from + 3, ",") && tIs(from + 5, ")")) {
         tokText(from + 2, p1, sizeof(p1));
         tokText(from + 4, p2, sizeof(p2));
@@ -3106,11 +3106,11 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
         snprintf(binds, bn, "let %s: %s = %s[%s];", p2, et, xs.s, p1);
         addVs(cx, p1, "Int", scope);
         addVs(cx, p2, et, scope);
-        cx->forms |= F_BLOCK;
+        cx->forms |= SW_F_BLOCK;
         return o->ok;
     }
     /* `for (k, v) in m.sorted(by: { $0.key < $1.key })`: the keys in order */
-    if (pair && g_t[in + 1].k == K_ID && tIs(in + 2, ".") && tIs(in + 3, "sorted")) {
+    if (pair && g_t[in + 1].k == SW_K_ID && tIs(in + 2, ".") && tIs(in + 3, "sorted")) {
         int cf = tIs(in + 4, "(") && tIs(in + 5, "by") && tIs(in + 6, ":") && tIs(in + 7, "{") ? in + 7
                  : tIs(in + 4, "{") ? in + 4 : -1;
         int cc = cf > 0 ? closeOf(cf) : -1;
@@ -3121,7 +3121,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
             /* the closure: `$0.key < $1.key`, or `a, b in a.key < b.key` */
             char c0[32] = "$0", c1[32] = "$1";
             int b = cf + 1;
-            if (g_t[b].k == K_ID && tIs(b + 1, ",") && g_t[b + 2].k == K_ID && tIs(b + 3, "in")) {
+            if (g_t[b].k == SW_K_ID && tIs(b + 1, ",") && g_t[b + 2].k == SW_K_ID && tIs(b + 3, "in")) {
                 tokText(b, c0, sizeof(c0));
                 tokText(b + 2, c1, sizeof(c1));
                 b += 4;
@@ -3136,7 +3136,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
                 snprintf(binds, bn, "let %s: %s = %s[%s];", p2, vt, mn, p1);
                 addVs(cx, p1, "Text", scope);
                 addVs(cx, p2, vt, scope);
-                cx->forms |= F_BLOCK | F_MAP;
+                cx->forms |= SW_F_BLOCK | SW_F_MAP;
                 return o->ok;
             }
         }
@@ -3148,7 +3148,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
     char lh[64];
     snprintf(lh, sizeof(lh), "%ss", p1);
     if (s.pipe && !settle(cx, &s, lh)) return false;
-    cx->forms |= F_BLOCK;
+    cx->forms |= SW_F_BLOCK;
     if (s.rng) {
         if (pair) return false;
         bputf(o, "loop %s in %s {", p1, s.s);
@@ -3163,7 +3163,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
         snprintf(binds, bn, "let %s: %s = %s[%s];", p2, vt, s.s, p1);
         addVs(cx, p1, "Text", scope);
         addVs(cx, p2, vt, scope);
-        cx->forms |= F_MAP;
+        cx->forms |= SW_F_MAP;
         return o->ok;
     }
     if (!isList(s.t)) return false;
@@ -3178,7 +3178,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
         addVs(cx, ln, s.t, scopeEnd(cx, cx->line));
         char lt[64];
         snprintf(lt, sizeof(lt), "%s", s.t);
-        xset(&s, lt, P_ATOM, "%s", ln);
+        xset(&s, lt, SW_P_ATOM, "%s", ln);
     }
     if (pair) {
         /* a map's entries, sorted: `for (k, v) in m.sorted { ... }` */
@@ -3381,7 +3381,7 @@ static void learnAeth(SCx *cx, int l) {
         else if (tIs(i, "}")) d--;
         /* a name's scope: the block this line opens, or the line's own */
         int scope = d == 0 ? scopeEnd(cx, l) : (braces > 0 && L->blockEnd ? L->blockEnd : l);
-        if (tIs(i, "type") && g_t[i + 1].k == K_ID && tIs(i + 2, "{") && cx->nty < 24) {
+        if (tIs(i, "type") && g_t[i + 1].k == SW_K_ID && tIs(i + 2, "{") && cx->nty < 24) {
             int c = closeOf(i + 2);
             if (c < 0) continue;
             char nm[48];
@@ -3396,7 +3396,7 @@ static void learnAeth(SCx *cx, int l) {
             for (int k = i + 3; k < c && T->nf < 16;) {
                 int e = findTop(k, c, ";");
                 if (e < 0) e = c;
-                if (g_t[k].k == K_ID && tIs(k + 1, ":") && e > k + 2) {
+                if (g_t[k].k == SW_K_ID && tIs(k + 1, ":") && e > k + 2) {
                     tokText(k, T->fn[T->nf], sizeof(T->fn[0]));
                     if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) {
                         T->fd[T->nf][0] = '\0';
@@ -3408,7 +3408,7 @@ static void learnAeth(SCx *cx, int l) {
             i = c;
             continue;
         }
-        if (tIs(i, "fn") && g_t[i + 1].k == K_ID && tIs(i + 2, "(") && cx->nf < 32) {
+        if (tIs(i, "fn") && g_t[i + 1].k == SW_K_ID && tIs(i + 2, "(") && cx->nf < 32) {
             int c = closeOf(i + 2);
             if (c < 0) continue;
             char nm[48];
@@ -3423,7 +3423,7 @@ static void learnAeth(SCx *cx, int l) {
             for (int k = i + 3; k < c && F->np < 8;) {
                 int e = findTop(k, c, ",");
                 if (e < 0) e = c;
-                if (g_t[k].k == K_ID && tIs(k + 1, ":")) {
+                if (g_t[k].k == SW_K_ID && tIs(k + 1, ":")) {
                     tokText(k, F->pn[F->np], sizeof(F->pn[0]));
                     if (aethType(cx, g_t[k + 2].a, g_t[e - 1].b, F->pt[F->np], sizeof(F->pt[0]))) F->np++;
                 }
@@ -3454,7 +3454,7 @@ static void learnAeth(SCx *cx, int l) {
             }
             continue;
         }
-        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == K_ID && tIs(i + 3, ",") && g_t[i + 4].k == K_ID &&
+        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == SW_K_ID && tIs(i + 3, ",") && g_t[i + 4].k == SW_K_ID &&
             tIs(i + 5, ")") && tIs(i + 6, "=")) {
             char a[48], b[48];
             tokText(i + 2, a, sizeof(a));
@@ -3467,7 +3467,7 @@ static void learnAeth(SCx *cx, int l) {
             addVs(cx, b, "Bool", scope);
             continue;
         }
-        if (tIs(i, "let") && g_t[i + 1].k == K_ID && tIs(i + 2, ":")) {
+        if (tIs(i, "let") && g_t[i + 1].k == SW_K_ID && tIs(i + 2, ":")) {
             int eq = findTop(i + 3, g_nt, "=");
             int se = findTop(i + 3, g_nt, ";");
             int e = eq > 0 && (se < 0 || eq < se) ? eq : se;
@@ -3485,7 +3485,7 @@ static void learnAeth(SCx *cx, int l) {
             }
             continue;
         }
-        if (tIs(i, "loop") && g_t[i + 1].k == K_ID && tIs(i + 2, "in")) {
+        if (tIs(i, "loop") && g_t[i + 1].k == SW_K_ID && tIs(i + 2, "in")) {
             int ob = findTop(i + 3, g_nt, "{");
             if (ob < 0) continue;
             char nm[48];
@@ -3510,7 +3510,7 @@ static void learnAeth(SCx *cx, int l) {
 /* a struct: its fields, their defaults and its computed properties */
 static bool readStruct(SCx *cx, int from, int to, STy **out) {
     if (!tIs(from, "struct") && !tIs(from, "class")) return false;
-    if (g_t[from + 1].k != K_ID || cx->nty >= 24) return false;
+    if (g_t[from + 1].k != SW_K_ID || cx->nty >= 24) return false;
     int ob = findTop(from + 2, to, "{");
     if (ob < 0) return false;
     int cb = closeOf(ob);
@@ -3534,7 +3534,7 @@ static bool readStruct(SCx *cx, int from, int to, STy **out) {
         int e = stmtEnd(i, cb);
         int k = i;
         while (tIs(k, "private") || tIs(k, "public") || tIs(k, "fileprivate")) k++;
-        if (!(tIs(k, "let") || tIs(k, "var")) || g_t[k + 1].k != K_ID) return false;
+        if (!(tIs(k, "let") || tIs(k, "var")) || g_t[k + 1].k != SW_K_ID) return false;
         char f[32];
         tokText(k + 1, f, sizeof(f));
         int ob2 = findTop(k + 2, e, "{");
@@ -3563,11 +3563,11 @@ static bool readStruct(SCx *cx, int from, int to, STy **out) {
             if (e != d + 1 && !(tIs(d, "[") && (e == d + 2 || (e == d + 3 && tIs(d + 1, ":"))))) return false;
             const char *dt = NULL;
             char dv[48] = "";
-            if (g_t[d].k == K_NUM) {
+            if (g_t[d].k == SW_K_NUM) {
                 dt = g_t[d].real ? "Real" : "Int";
                 snprintf(dv, sizeof(dv), "%s%.*s", neg ? "-" : "", (int)(g_t[d].b - g_t[d].a), g_t[d].a);
                 if (!strcmp(dv, "0") || !strcmp(dv, "0.0")) dv[0] = '\0';
-            } else if (g_t[d].k == K_STR && !neg) {
+            } else if (g_t[d].k == SW_K_STR && !neg) {
                 dt = "Text";
                 if (g_t[d].b > g_t[d].a) snprintf(dv, sizeof(dv), "\"%.*s\"", (int)(g_t[d].b - g_t[d].a), g_t[d].a);
             } else if (tIs(d, "true") || tIs(d, "false")) {
@@ -3593,7 +3593,7 @@ static PSCAL_THREAD_LOCAL char g_tyBuf[4000];
 
 static void readTyBlock(SCx *cx, int l) {
     SLine *L = &cx->L[l];
-    if (!lexRange(L->a, L->b) || g_nt < 3 || g_t[1].k != K_ID) return;
+    if (!lexRange(L->a, L->b) || g_nt < 3 || g_t[1].k != SW_K_ID) return;
     char nm[48];
     tokText(1, nm, sizeof(nm));
     SBuf b;
@@ -3623,7 +3623,7 @@ static void readTyBlock(SCx *cx, int l) {
     } else if (!tIs(2, "{")) return;
     for (int k = l + 1; k < L->blockEnd; k++) {
         SLine *K = &cx->L[k];
-        if (K->parent != l || K->kind != L_CODE) continue;
+        if (K->parent != l || K->kind != SW_L_CODE) continue;
         if (firstWord(K, "let") || firstWord(K, "var")) {
             bput(&b, " ");
             bputn(&b, K->a, (size_t)(K->b - K->a));
@@ -3681,17 +3681,17 @@ static bool xStruct(SCx *cx, int from, int to, SBuf *o) {
             if (!strcmp(T->ct[ci], "Real")) asReal(&x);
             bputf(o, " fn %s(%s: %s) -> %s { ret %s; }", T->cf[ci], pn, T->name, T->ct[ci], x.s);
             ci++;
-            cx->forms |= F_PROP;
+            cx->forms |= SW_F_PROP;
         }
         i = e;
     }
-    cx->forms |= F_TYPE;
+    cx->forms |= SW_F_TYPE;
     return o->ok;
 }
 
 /* a function's head at token fi (`func`), as readFunc reads one */
 static bool parseSig(SCx *cx, int fi, int lim, const char *name, int line, int end, SFn *F) {
-    if (!tIs(fi, "func") || g_t[fi + 1].k != K_ID || !tIs(fi + 2, "(")) return false;
+    if (!tIs(fi, "func") || g_t[fi + 1].k != SW_K_ID || !tIs(fi + 2, "(")) return false;
     int c = closeOf(fi + 2);
     if (c < 0 || c > lim) return false;
     memset(F, 0, sizeof(*F));
@@ -3702,7 +3702,7 @@ static bool parseSig(SCx *cx, int fi, int lim, const char *name, int line, int e
         int e = findTop(k, c, ",");
         if (e < 0) e = c;
         int col = findTop(k, e, ":");
-        if (col < 0 || F->np >= 8 || g_t[col - 1].k != K_ID) return false;
+        if (col < 0 || F->np >= 8 || g_t[col - 1].k != SW_K_ID) return false;
         int de = findTop(col + 1, e, "=");
         tokText(col - 1, F->pn[F->np], sizeof(F->pn[0]));
         if (tIs(col + 1, "inout") ||
@@ -3728,7 +3728,7 @@ static bool parseSig(SCx *cx, int fi, int lim, const char *name, int line, int e
  * its cases are texts, its static functions top-level functions named for it */
 static void readEnum(SCx *cx, int l) {
     SLine *L = &cx->L[l];
-    if (cx->nen >= 8 || !lexRange(L->a, cx->L[L->spanEnd].b) || !tIs(0, "enum") || g_t[1].k != K_ID) return;
+    if (cx->nen >= 8 || !lexRange(L->a, cx->L[L->spanEnd].b) || !tIs(0, "enum") || g_t[1].k != SW_K_ID) return;
     int ob = findTop(2, g_nt, "{");
     if (ob < 0) return;
     int cb = closeOf(ob);
@@ -3758,19 +3758,19 @@ static void readEnum(SCx *cx, int l) {
             for (int k = i + 1; k < e && ok;) {
                 int ce = findTop(k, e, ",");
                 if (ce < 0) ce = e;
-                if (g_t[k].k != K_ID || P->nc >= 24) {
+                if (g_t[k].k != SW_K_ID || P->nc >= 24) {
                     ok = false;
                     break;
                 }
                 tokText(k, P->cn[P->nc], sizeof(P->cn[0]));
                 if (ce == k + 1) snprintf(P->cr[P->nc], sizeof(P->cr[0]), "\"%s\"", P->cn[P->nc]);
-                else if (ce == k + 3 && tIs(k + 1, "=") && g_t[k + 2].k == K_STR)
+                else if (ce == k + 3 && tIs(k + 1, "=") && g_t[k + 2].k == SW_K_STR)
                     snprintf(P->cr[P->nc], sizeof(P->cr[0]), "\"%.*s\"", (int)(g_t[k + 2].b - g_t[k + 2].a), g_t[k + 2].a);
                 else ok = false;
                 P->nc++;
                 k = ce + 1;
             }
-        } else if (tIs(i, "static") && tIs(i + 1, "func") && g_t[i + 2].k == K_ID && P->nfn < 6 && cx->nf < 32) {
+        } else if (tIs(i, "static") && tIs(i + 1, "func") && g_t[i + 2].k == SW_K_ID && P->nfn < 6 && cx->nf < 32) {
             char fs[32], fa[48], cap[32];
             tokText(i + 2, fs, sizeof(fs));
             capFirst(fs, cap, sizeof(cap));
@@ -3798,11 +3798,11 @@ static int xEnum(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     char nm[48];
     tokText(1, nm, sizeof(nm));
     SEnum *E = findEnum(cx, nm);
-    if (!E) return R_FAIL;
-    cx->forms |= F_ENUM;
+    if (!E) return SW_R_FAIL;
+    cx->forms |= SW_F_ENUM;
     if (!E->nfn) {
         snprintf(why, wn, "Aether has no `enum`: its cases are texts, `.%s` is `%s`", E->cn[0], E->cr[0]);
-        return R_DEL;
+        return SW_R_DEL;
     }
     int ob = findTop(2, g_nt, "{");
     int cb = closeOf(ob);
@@ -3819,11 +3819,11 @@ static int xEnum(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             SFn *F = NULL;
             for (int k = 0; k < E->nfn; k++)
                 if (!strcmp(E->fs[k], fs)) F = findFn(cx, E->fa[k]);
-            if (!F) return R_FAIL;
+            if (!F) return SW_R_FAIL;
             int c = closeOf(i + 3);
             int ob2 = findTop(c + 1, e, "{");
             int cb2 = ob2 > 0 ? closeOf(ob2) : -1;
-            if (cb2 < 0 || cb2 >= e) return R_FAIL;
+            if (cb2 < 0 || cb2 >= e) return SW_R_FAIL;
             if (n++) bput(o, " ");
             bputf(o, "fn %s(", F->name);
             for (int p = 0; p < F->np; p++) bputf(o, "%s%s: %s", p ? ", " : "", F->pn[p], F->pt[p]);
@@ -3836,18 +3836,18 @@ static int xEnum(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             bool ok = xStmts(cx, ob2 + 1, cb2, o);
             cx->curFn = sf;
             cx->nv = mark;
-            if (!ok) return R_FAIL;
+            if (!ok) return SW_R_FAIL;
             bput(o, " }");
-            cx->forms |= F_FUN;
+            cx->forms |= SW_F_FUN;
         }
         i = e;
     }
-    return o->ok ? R_OK : R_FAIL;
+    return o->ok ? SW_R_OK : SW_R_FAIL;
 }
 
 /* `func f(_ a: Int, b: String) -> T {` */
 static bool xFuncHead(SCx *cx, int l, SBuf *o) {
-    if (!tIs(0, "func") || g_t[1].k != K_ID || !tIs(2, "(")) return false;
+    if (!tIs(0, "func") || g_t[1].k != SW_K_ID || !tIs(2, "(")) return false;
     int c = closeOf(2);
     if (c < 0) return false;
     char nm[48];
@@ -3869,20 +3869,20 @@ static bool xFuncHead(SCx *cx, int l, SBuf *o) {
             bindAlias(cx, OT->fn[f], OT->ft[f], al);
             cx->v[cx->nv - 1].end = F->end;
         }
-        cx->forms |= F_TYPE;
+        cx->forms |= SW_F_TYPE;
     }
     for (int p = 0; p < F->np; p++) {
         SVar *v = addVs(cx, F->pn[p], F->pt[p], F->end);
         if (v) v->line = l;
     }
-    cx->forms |= F_FUN;
+    cx->forms |= SW_F_FUN;
     return o->ok;
 }
 
 /* the functions' heads, before the lines are read */
 static void readFunc(SCx *cx, int l) {
     SLine *L = &cx->L[l];
-    if (!lexRange(L->a, L->b) || !tIs(0, "func") || g_t[1].k != K_ID || !tIs(2, "(") || cx->nf >= 32) return;
+    if (!lexRange(L->a, L->b) || !tIs(0, "func") || g_t[1].k != SW_K_ID || !tIs(2, "(") || cx->nf >= 32) return;
     int c = closeOf(2);
     if (c < 0) return;
     char nm[48];
@@ -3897,7 +3897,7 @@ static void readFunc(SCx *cx, int l) {
         int e = findTop(k, c, ",");
         if (e < 0) e = c;
         int col = findTop(k, e, ":");
-        if (col < 0 || F->np >= 8 || g_t[col - 1].k != K_ID) return;
+        if (col < 0 || F->np >= 8 || g_t[col - 1].k != SW_K_ID) return;
         int de = findTop(col + 1, e, "=");
         tokText(col - 1, F->pn[F->np], sizeof(F->pn[0]));
         if (tIs(col + 1, "inout") || !swType(cx, g_t[col + 1].a, g_t[(de > 0 ? de : e) - 1].b, F->pt[F->np], sizeof(F->pt[0])))
@@ -3933,35 +3933,35 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     cx->declName[0] = '\0';
     if (firstWord(L, "import")) {
         snprintf(why, wn, "Aether's builtins need no import");
-        return R_DEL;
+        return SW_R_DEL;
     }
     if (aethLine(L)) {
         learnAeth(cx, l);
-        return R_SAME;
+        return SW_R_SAME;
     }
     const char *end = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
-    if (!lexRange(L->a, end)) return R_FAIL;
-    if (!g_nt) return R_SAME;
+    if (!lexRange(L->a, end)) return SW_R_FAIL;
+    if (!g_nt) return SW_R_SAME;
     /* `}`, `} else {` */
     if (tIs(0, "}")) {
-        if (g_nt == 1) return R_SAME;
-        if (g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return R_SAME;
+        if (g_nt == 1) return SW_R_SAME;
+        if (g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return SW_R_SAME;
         if (tIs(1, "else") && tIs(2, "if") && tIs(g_nt - 1, "{")) {
             char cond[900], binds[600];
             g_lim = g_nt - 1;
             if (!xCond(cx, 3, g_nt - 1, false, cond, sizeof(cond), binds, sizeof(binds), L->blockEnd ? L->blockEnd : l))
-                return R_FAIL;
-            if (cx->pre[0]) return R_FAIL;
+                return SW_R_FAIL;
+            if (cx->pre[0]) return SW_R_FAIL;
             bputf(o, "} else if %s {%s%s", cond, binds[0] ? " " : "", binds);
-            return o->ok ? R_OK : R_FAIL;
+            return o->ok ? SW_R_OK : SW_R_FAIL;
         }
-        return R_FAIL;
+        return SW_R_FAIL;
     }
-    if (tIs(0, "else") && g_nt == 2 && tIs(1, "{")) return R_SAME;
+    if (tIs(0, "else") && g_nt == 2 && tIs(1, "{")) return SW_R_SAME;
     if (L->tyBlk) {
         /* `struct Stock(let sku: String) {`: `type Stock { sku: Text;` (round 1396) */
         STy *T = L->tyName[0] ? findTy(cx, L->tyName) : NULL;
-        if (!T) return R_FAIL;
+        if (!T) return SW_R_FAIL;
         bputf(o, "type %s {", T->name);
         if (tIs(2, "(")) {
             int c = closeOf(2);
@@ -3973,40 +3973,40 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
                 char f[32];
                 tokText(q, f, sizeof(f));
                 const char *ft = fieldTy(T, f);
-                if (!ft || findTop(q, e, "=") > 0) return R_FAIL;
+                if (!ft || findTop(q, e, "=") > 0) return SW_R_FAIL;
                 bputf(o, " %s: %s;", f, ft);
                 k = e + 1;
             }
         }
-        cx->forms |= F_TYPE;
-        return o->ok ? R_OK : R_FAIL;
+        cx->forms |= SW_F_TYPE;
+        return o->ok ? SW_R_OK : SW_R_FAIL;
     }
-    if (L->parent && cx->L[L->parent].tyBlk && (tIs(0, "let") || tIs(0, "var")) && g_t[1].k == K_ID) {
+    if (L->parent && cx->L[L->parent].tyBlk && (tIs(0, "let") || tIs(0, "var")) && g_t[1].k == SW_K_ID) {
         /* a field: `var qty = 0` is `qty: Int = 0;` */
         STy *T = cx->L[L->parent].tyName[0] ? findTy(cx, cx->L[L->parent].tyName) : NULL;
         char f[32];
         tokText(1, f, sizeof(f));
         const char *ft = T ? fieldTy(T, f) : NULL;
-        if (!ft) return R_FAIL;
+        if (!ft) return SW_R_FAIL;
         int eq = findTop(2, g_nt, "=");
         if (eq < 0) bputf(o, "%s: %s;", f, ft);
         else {
             XV d;
-            if (!xSub(cx, eq + 1, g_nt, &d) || d.opt || d.pipe) return R_FAIL;
+            if (!xSub(cx, eq + 1, g_nt, &d) || d.opt || d.pipe) return SW_R_FAIL;
             if (!strcmp(ft, "Real")) asReal(&d);
             bputf(o, "%s: %s = %s;", f, ft, d.s);
         }
-        cx->forms |= F_TYPE;
-        return o->ok ? R_OK : R_FAIL;
+        cx->forms |= SW_F_TYPE;
+        return o->ok ? SW_R_OK : SW_R_FAIL;
     }
     if (tIs(0, "struct") || tIs(0, "class")) {
-        if (!xStruct(cx, 0, g_nt, o)) return R_FAIL;
-        return R_OK;
+        if (!xStruct(cx, 0, g_nt, o)) return SW_R_FAIL;
+        return SW_R_OK;
     }
     if (tIs(0, "enum")) return xEnum(cx, l, o, why, wn);
     if (tIs(0, "func")) {
-        if (L->spanEnd > l || !L->opener) return R_FAIL;
-        return xFuncHead(cx, l, o) ? R_OK : R_FAIL;
+        if (L->spanEnd > l || !L->opener) return SW_R_FAIL;
+        return xFuncHead(cx, l, o) ? SW_R_OK : SW_R_FAIL;
     }
     if (L->opener) {
         /* a block's head: `if c {`, `for x in xs {`, `while c {`, `guard c else {` */
@@ -4034,16 +4034,16 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             ok = xCond(cx, 1, ob - 1, true, cond, sizeof(cond), binds, sizeof(binds), scope);
             if (ok && binds[0]) ok = false;
             if (ok) bputf(o, "if %s {", cond);
-            cx->forms |= F_GUARD;
+            cx->forms |= SW_F_GUARD;
         }
         g_lim = g_nt;
-        if (!ok) return R_FAIL;
+        if (!ok) return SW_R_FAIL;
         if (binds[0]) bputf(o, " %s", binds);
-        cx->forms |= F_BLOCK;
-        return o->ok ? R_OK : R_FAIL;
+        cx->forms |= SW_F_BLOCK;
+        return o->ok ? SW_R_OK : SW_R_FAIL;
     }
-    if (!xStmts(cx, 0, g_nt, o)) return R_FAIL;
-    return o->ok ? R_OK : R_FAIL;
+    if (!xStmts(cx, 0, g_nt, o)) return SW_R_FAIL;
+    return o->ok ? SW_R_OK : SW_R_FAIL;
 }
 
 /* An enum already told is gone from the program: its function, `fn gradeFrom(...) -> Text`, says
@@ -4105,11 +4105,11 @@ static SCx *planFor(const char *src) {
         codeOf(L->ls, L->le, &L->a, &L->b);
         L->ind = 0;
         for (const char *p = L->ls; p < L->le && (*p == ' ' || *p == '\t'); p++) L->ind += *p == '\t' ? 4 : 1;
-        if (L->a < L->b) L->kind = L_CODE;
+        if (L->a < L->b) L->kind = SW_L_CODE;
         else {
             const char *p = L->ls;
             while (p < L->le && isspace((unsigned char)*p)) p++;
-            L->kind = p < L->le ? L_CMT : L_BLANK;
+            L->kind = p < L->le ? SW_L_CMT : SW_L_BLANK;
         }
     }
     /* blocks: each `{` line's `}` line, and the block that holds each line */
@@ -4144,11 +4144,11 @@ static SCx *planFor(const char *src) {
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
         L->spanEnd = l;
-        if (L->kind != L_CODE || L->inSpan) continue;
+        if (L->kind != SW_L_CODE || L->inSpan) continue;
         if ((firstWord(L, "struct") || firstWord(L, "class")) && isOpenerLine(L) && L->blockEnd > l) {
             /* a type with methods: its lines are read one by one, inside `type Name { ... }` (round 1396) */
             for (int k = l + 1; k < L->blockEnd && !L->tyBlk; k++)
-                if (cx->L[k].parent == l && cx->L[k].kind == L_CODE && firstWord(&cx->L[k], "func")) L->tyBlk = true;
+                if (cx->L[k].parent == l && cx->L[k].kind == SW_L_CODE && firstWord(&cx->L[k], "func")) L->tyBlk = true;
             if (L->tyBlk) {
                 L->opener = true;
                 continue;
@@ -4171,14 +4171,14 @@ static SCx *planFor(const char *src) {
      * Swift's the same) */
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan || L->opener) continue;
+        if (L->kind != SW_L_CODE || L->inSpan || L->opener) continue;
         int m = L->spanEnd;
         while (m < n) {
             /* a line the rewrite left empty, `.toList()`, does not end the chain */
             int nx = m + 1;
-            while (nx < n && cx->L[nx].kind == L_BLANK) nx++;
+            while (nx < n && cx->L[nx].kind == SW_L_BLANK) nx++;
             SLine *N = &cx->L[nx];
-            if (N->kind != L_CODE || N->a >= N->b || N->a[0] != '.' || (N->a + 1 < N->b && N->a[1] == '.')) break;
+            if (N->kind != SW_L_CODE || N->a >= N->b || N->a[0] != '.' || (N->a + 1 < N->b && N->a[1] == '.')) break;
             int e = nx, d = netBrackets(N->a, N->b, NULL);
             while (d > 0 && e < n) {
                 e++;
@@ -4197,7 +4197,7 @@ static SCx *planFor(const char *src) {
     /* the types and functions first */
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan) continue;
+        if (L->kind != SW_L_CODE || L->inSpan) continue;
         if (L->tyBlk) readTyBlock(cx, l);
         else if (firstWord(L, "struct") || firstWord(L, "class")) {
             if (lexRange(L->a, cx->L[L->spanEnd].b)) {
@@ -4216,27 +4216,27 @@ static SCx *planFor(const char *src) {
     reviveEnums(cx);
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
-        if (L->kind != L_CODE || L->inSpan) {
-            L->res = R_SAME;
+        if (L->kind != SW_L_CODE || L->inSpan) {
+            L->res = SW_R_SAME;
             continue;
         }
         SBuf o;
         binit(&o, L->xl, sizeof(L->xl));
         cx->forms = 0;
         L->res = xLine(cx, l, &o, L->why, sizeof(L->why));
-        if (L->res == R_OK && !o.ok) L->res = R_FAIL;
-        if (L->res == R_OK && cx->pre[0]) {
+        if (L->res == SW_R_OK && !o.ok) L->res = SW_R_FAIL;
+        if (L->res == SW_R_OK && cx->pre[0]) {
             /* statements that go first */
             char tmp[SXL];
             snprintf(tmp, sizeof(tmp), "%s", L->xl);
             int r = snprintf(L->xl, sizeof(L->xl), "%s%s", cx->pre, tmp);
-            if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = R_FAIL;
+            if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = SW_R_FAIL;
         }
         size_t xn = strlen(L->xl);
         while (xn && L->xl[xn - 1] == ' ') L->xl[--xn] = '\0';
         /* a line that reads the same in both */
-        if (L->res == R_OK && L->spanEnd == l && spanIs(L->a, L->b, L->xl)) L->res = R_SAME;
-        if (L->res == R_OK && !xn) L->res = R_FAIL;
+        if (L->res == SW_R_OK && L->spanEnd == l && spanIs(L->a, L->b, L->xl)) L->res = SW_R_SAME;
+        if (L->res == SW_R_OK && !xn) L->res = SW_R_FAIL;
         L->forms = cx->forms;
     }
     return cx;
@@ -5682,7 +5682,7 @@ bool aetherLooksLikeKotlin(const char *src) {
 static bool sortKeyForm(SBuf *h, SCx *cx, const bool *told, const char *lead) {
     for (int l = 1; l <= cx->n; l++) {
         SLine *L = &cx->L[l];
-        if (told[l] || L->res != R_OK || L->inSpan || !(L->forms & F_SORTKEY)) continue;
+        if (told[l] || L->res != SW_R_OK || L->inSpan || !(L->forms & SW_F_SORTKEY)) continue;
         const char *eq = strstr(L->xl, " = sorted_by");
         if (!eq) continue;
         const char *s = eq;
@@ -5704,37 +5704,37 @@ static const struct {
     unsigned bit;
     const char *text;
 } kForms[] = {
-    { F_PRINT, "`print(\"\\(a): \\(b)\")` is `fx { println(a, \": \", b); }`" },
-    { F_OPT, "an optional is a value and a `Bool` that says it is there: `var best: T? = nil` is `let best: T = "
+    { SW_F_PRINT, "`print(\"\\(a): \\(b)\")` is `fx { println(a, \": \", b); }`" },
+    { SW_F_OPT, "an optional is a value and a `Bool` that says it is there: `var best: T? = nil` is `let best: T = "
              "new T { }; let hasBest: Bool = false;`, `best == nil` is `!hasBest`, `best!.x` is `best.x` and "
              "`if let b = best {` is `if hasBest { let b: T = best;`" },
-    { F_TYPE, "`struct T { var n = 0 }` is `type T { n: Int; }`, `T(n: 1)` is `new T { n: 1 }`, and a computed "
+    { SW_F_TYPE, "`struct T { var n = 0 }` is `type T { n: Int; }`, `T(n: 1)` is `new T { n: 1 }`, and a computed "
               "property is a function: `var p: Int { n * 2 }` is `fn p(t: T) -> Int { ret t.n * 2; }`" },
-    { F_FUN, "`func f(_ a: Int) -> Int {` is `fn f(a: Int) -> Int {` (`-> Void` when it gives nothing) and `return` "
+    { SW_F_FUN, "`func f(_ a: Int) -> Int {` is `fn f(a: Int) -> Int {` (`-> Void` when it gives nothing) and `return` "
              "is `ret`" },
-    { F_MAP, "`[String: Int]` is `Map[Text, Int]`, `[:]` is `{}`, `m[k] ?? d` is `if has(m, k) { m[k] } else { d }` "
+    { SW_F_MAP, "`[String: Int]` is `Map[Text, Int]`, `[:]` is `{}`, `m[k] ?? d` is `if has(m, k) { m[k] } else { d }` "
              "and `m[k]!` is `m[k]`" },
-    { F_GUARD, "`guard a, b else { ...; continue }` is `if !a || !b { ...; continue; }`" },
-    { F_SWITCH, "`switch` is an `if` chain: `case _ where c:` is `if c {` and `default:` is `else {`" },
-    { F_CLOSURE, "a closure is the loop it stands for: `let ys = xs.map { f($0) }` is `let ys: T[] = []; loop x in "
+    { SW_F_GUARD, "`guard a, b else { ...; continue }` is `if !a || !b { ...; continue; }`" },
+    { SW_F_SWITCH, "`switch` is an `if` chain: `case _ where c:` is `if c {` and `default:` is `else {`" },
+    { SW_F_CLOSURE, "a closure is the loop it stands for: `let ys = xs.map { f($0) }` is `let ys: T[] = []; loop x in "
                  "xs { ys = ys + [f(x)]; }`" },
-    { F_SORT, "`xs.sorted { $0.n > $1.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
+    { SW_F_SORT, "`xs.sorted { $0.n > $1.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
               "first" },
-    { F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
+    { SW_F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
                  "closure has `>`: `sorted_by_desc(sorted_by(rows, \"name\"), \"points\")`" },
-    { F_METHOD, "`s.lowercased()` is `lower(s)`, `xs.count` is `length(xs)`, `s.isEmpty` is `s == \"\"`, "
+    { SW_F_METHOD, "`s.lowercased()` is `lower(s)`, `xs.count` is `length(xs)`, `s.isEmpty` is `s == \"\"`, "
                 "`xs.joined(separator: \", \")` is `join(xs, \", \")` and `m.keys.sorted()` is `sorted(keys(m))`" },
-    { F_FMT, "`String(format: \"%.2f\", x)` is `format_float(x, 2)`" },
-    { F_ENUM, "an `enum` with text cases is texts: `.a` and `Grade.a` are `\"A\"`, `g.rawValue` is `g`, and its `static "
+    { SW_F_FMT, "`String(format: \"%.2f\", x)` is `format_float(x, 2)`" },
+    { SW_F_ENUM, "an `enum` with text cases is texts: `.a` and `Grade.a` are `\"A\"`, `g.rawValue` is `g`, and its `static "
               "func from(...)` is `fn gradeFrom(...)`" },
-    { F_GROUP, "`Dictionary(grouping: xs, by: { $0.k })` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, "
+    { SW_F_GROUP, "`Dictionary(grouping: xs, by: { $0.k })` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, "
                "x.k, []) + [x]; }`" },
-    { F_CONV, "`Double(n)` is `real(n)`, `Int(s)` is `let (n, ok) = try_parse_int(s);`, and `/` on two Ints is `div`" },
-    { F_BLOCK, "`for x in xs {` is `loop x in xs {` and `for i in 0..<n {` is `loop i in 0..n {`" },
-    { F_RANGE, "`(0...20).contains(x)` is `x >= 0 && x <= 20`" },
-    { F_DECL, "`let x = 0` and `var x = 0` are `let x: Int = 0;`" },
-    { F_LIST, "`[Int]` is `Int[]`" },
-    { F_PROP, "a computed property is a function of its record" },
+    { SW_F_CONV, "`Double(n)` is `real(n)`, `Int(s)` is `let (n, ok) = try_parse_int(s);`, and `/` on two Ints is `div`" },
+    { SW_F_BLOCK, "`for x in xs {` is `loop x in xs {` and `for i in 0..<n {` is `loop i in 0..n {`" },
+    { SW_F_RANGE, "`(0...20).contains(x)` is `x >= 0 && x <= 20`" },
+    { SW_F_DECL, "`let x = 0` and `var x = 0` are `let x: Int = 0;`" },
+    { SW_F_LIST, "`[Int]` is `Int[]`" },
+    { SW_F_PROP, "a computed property is a function of its record" },
 };
 
 /* the same forms in Kotlin's words */
@@ -5742,35 +5742,35 @@ static const struct {
     unsigned bit;
     const char *text;
 } kFormsKt[] = {
-    { F_PRINT, "`println(\"$a: ${b}\")` is `fx { println(a, \": \", b); }`" },
-    { F_OPT, "a nullable is a value and a `Bool` that says it is there: `fun f(): T?` is `fn f() -> (T, Bool)`, `return "
+    { SW_F_PRINT, "`println(\"$a: ${b}\")` is `fx { println(a, \": \", b); }`" },
+    { SW_F_OPT, "a nullable is a value and a `Bool` that says it is there: `fun f(): T?` is `fn f() -> (T, Bool)`, `return "
              "null` is `ret (new T { }, false);`, `val x = f()` is `let (x, xOk) = f();` and `x == null` is `!xOk`" },
-    { F_TYPE, "`data class T(val n: Int)` is `type T { n: Int; }`, and `T(1)` is `new T { n: 1 }`" },
-    { F_FUN, "`fun f(a: Int): Int {` is `fn f(a: Int) -> Int {` (`-> Void` when it gives nothing) and `return` is "
+    { SW_F_TYPE, "`data class T(val n: Int)` is `type T { n: Int; }`, and `T(1)` is `new T { n: 1 }`" },
+    { SW_F_FUN, "`fun f(a: Int): Int {` is `fn f(a: Int) -> Int {` (`-> Void` when it gives nothing) and `return` is "
              "`ret`" },
-    { F_MAP, "`MutableMap<String, Int>` is `Map[Text, Int]`, `mutableMapOf()` is `{}`, `m[k] ?: d` is `get(m, k, d)` "
+    { SW_F_MAP, "`MutableMap<String, Int>` is `Map[Text, Int]`, `mutableMapOf()` is `{}`, `m[k] ?: d` is `get(m, k, d)` "
              "and `k in m` is `has(m, k)`" },
-    { F_GUARD, "`val n = s.toIntOrNull() ?: continue` is `let (n, ok) = try_parse_int(s); if !ok { continue; }`" },
-    { F_SWITCH, "`when` is an `if` chain: `x > 0 ->` is `if x > 0 {` and `else ->` is `else {`" },
-    { F_CLOSURE, "a lambda is the loop it stands for: `val ys = xs.map { f(it) }` is `let ys: T[] = []; loop x in xs "
+    { SW_F_GUARD, "`val n = s.toIntOrNull() ?: continue` is `let (n, ok) = try_parse_int(s); if !ok { continue; }`" },
+    { SW_F_SWITCH, "`when` is an `if` chain: `x > 0 ->` is `if x > 0 {` and `else ->` is `else {`" },
+    { SW_F_CLOSURE, "a lambda is the loop it stands for: `val ys = xs.map { f(it) }` is `let ys: T[] = []; loop x in xs "
                  "{ ys = ys + [f(x)]; }`" },
-    { F_SORT, "`xs.sortedByDescending { it.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
+    { SW_F_SORT, "`xs.sortedByDescending { it.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
               "first" },
-    { F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` for a key "
+    { SW_F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` for a key "
                  "that goes down: `sorted_by_desc(sorted_by(rows, \"name\"), \"points\")`" },
-    { F_METHOD, "`s.lowercase()` is `lower(s)`, `xs.size` is `length(xs)`, `s.isEmpty()` is `s == \"\"`, "
+    { SW_F_METHOD, "`s.lowercase()` is `lower(s)`, `xs.size` is `length(xs)`, `s.isEmpty()` is `s == \"\"`, "
                 "`xs.joinToString(\", \")` is `join(xs, \", \")` and `m.keys.sorted()` is `sorted(keys(m))`" },
-    { F_FMT, "`\"%.2f\".format(x)` is `format_float(x, 2)`" },
-    { F_ENUM, "an `enum class` of names is texts" },
-    { F_GROUP, "`xs.groupBy { it.k }` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, x.k, []) + "
+    { SW_F_FMT, "`\"%.2f\".format(x)` is `format_float(x, 2)`" },
+    { SW_F_ENUM, "an `enum class` of names is texts" },
+    { SW_F_GROUP, "`xs.groupBy { it.k }` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, x.k, []) + "
                "[x]; }`" },
-    { F_CONV, "`n.toDouble()` is `real(n)`, `s.toIntOrNull()` is `let (n, ok) = try_parse_int(s);`, and `/` on two "
+    { SW_F_CONV, "`n.toDouble()` is `real(n)`, `s.toIntOrNull()` is `let (n, ok) = try_parse_int(s);`, and `/` on two "
               "Ints is `div`" },
-    { F_BLOCK, "`for (x in xs) {` is `loop x in xs {` and `for (i in 0 until n) {` is `loop i in 0..n {`" },
-    { F_RANGE, "`x in 0..20` is `x >= 0 && x <= 20`" },
-    { F_DECL, "`val x = 0` and `var x = 0` are `let x: Int = 0;`" },
-    { F_LIST, "`List<Int>` is `Int[]` and `listOf(1, 2)` is `[1, 2]`" },
-    { F_PROP, "a computed property is a function of its record" },
+    { SW_F_BLOCK, "`for (x in xs) {` is `loop x in xs {` and `for (i in 0 until n) {` is `loop i in 0..n {`" },
+    { SW_F_RANGE, "`x in 0..20` is `x >= 0 && x <= 20`" },
+    { SW_F_DECL, "`val x = 0` and `var x = 0` are `let x: Int = 0;`" },
+    { SW_F_LIST, "`List<Int>` is `Int[]` and `listOf(1, 2)` is `[1, 2]`" },
+    { SW_F_PROP, "a computed property is a function of its record" },
 };
 
 typedef struct {
@@ -5806,33 +5806,33 @@ static const char *swHintIn(int line, const char *src, bool kt) {
     if (getenv("AETHER_SWIFT_DEBUG"))
         for (int l = 1; l <= cx->n; l++)
             fprintf(stderr, "sw %3d %c %s\n", l, "SODF"[cx->L[l].res & 3],
-                    cx->L[l].res == R_OK ? cx->L[l].xl : cx->L[l].res == R_DEL ? cx->L[l].why : "");
+                    cx->L[l].res == SW_R_OK ? cx->L[l].xl : cx->L[l].res == SW_R_DEL ? cx->L[l].why : "");
     int target = line;
     int delLead = 0;
     if (cx->L[line].inSpan) {
         target = unitOf(cx, line);
-        if (cx->L[target].res != R_OK) target = 0;
+        if (cx->L[target].res != SW_R_OK) target = 0;
     }
-    if (target && cx->L[target].res == R_DEL) {
+    if (target && cx->L[target].res == SW_R_DEL) {
         delLead = target;
         target = 0;
         for (int k = 1; k <= cx->n && !target; k++)
-            if (cx->L[k].res == R_OK && !cx->L[k].inSpan) target = k;
-    } else if (target && cx->L[target].res != R_OK) {
+            if (cx->L[k].res == SW_R_OK && !cx->L[k].inSpan) target = k;
+    } else if (target && cx->L[target].res != SW_R_OK) {
         int was = target;
         target = 0;
         for (int l = was - 1; l >= 1 && l >= was - 2; l--) {
-            if (cx->L[l].kind == L_BLANK) continue;
-            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+            if (cx->L[l].kind == SW_L_BLANK) continue;
+            if (cx->L[l].res == SW_R_OK && !cx->L[l].inSpan) target = l;
             break;
         }
         if (!target)
             for (int l = 1; l <= cx->n && !target; l++)
-                if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
-        if (!target && cx->L[was].res != R_FAIL) return NULL;
+                if (cx->L[l].res == SW_R_OK && !cx->L[l].inSpan) target = l;
+        if (!target && cx->L[was].res != SW_R_FAIL) return NULL;
     } else if (!target) {
         for (int l = 1; l <= cx->n && !target; l++)
-            if (cx->L[l].res == R_OK && !cx->L[l].inSpan) target = l;
+            if (cx->L[l].res == SW_R_OK && !cx->L[l].inSpan) target = l;
     }
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
@@ -5849,8 +5849,8 @@ static const char *swHintIn(int line, const char *src, bool kt) {
     }
     for (int l = 1; l <= cx->n && ni < (kt ? 70 : 22); l++) {
         SLine *L = &cx->L[l];
-        if (told[l] || L->res == R_SAME || L->res == R_FAIL || L->inSpan) continue;
-        if (L->res == R_DEL) {
+        if (told[l] || L->res == SW_R_SAME || L->res == SW_R_FAIL || L->inSpan) continue;
+        if (L->res == SW_R_DEL) {
             items[ni].line = l;
             items[ni].del = true;
             ni++;
@@ -5930,7 +5930,7 @@ static const char *swHintIn(int line, const char *src, bool kt) {
             toldForms |= L->forms;
             continue;
         }
-        if (L->kind != L_CODE || L->inSpan || (L->res != R_OK && L->res != R_FAIL)) continue;
+        if (L->kind != SW_L_CODE || L->inSpan || (L->res != SW_R_OK && L->res != SW_R_FAIL)) continue;
         more++;
         if (!firstMore) firstMore = l;
         lastMore = l;
@@ -5947,17 +5947,17 @@ static const char *swHintIn(int line, const char *src, bool kt) {
         /* a line this file cannot tell still has the forms its words name */
         for (int l = 1; l <= cx->n; l++) {
             SLine *L = &cx->L[l];
-            if (told[l] || L->res != R_FAIL || L->inSpan) continue;
+            if (told[l] || L->res != SW_R_FAIL || L->inSpan) continue;
             const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
-            if (hasText(L->a, e, "print(")) pending |= F_PRINT;
-            if (startsWord(L->a, e, "enum")) pending |= F_ENUM;
-            if (hasText(L->a, e, "Dictionary(grouping")) pending |= F_GROUP;
-            if (hasText(L->a, e, "?")) pending |= F_OPT;
-            if (hasText(L->a, e, "sorted")) pending |= F_SORT;
-            if (hasText(L->a, e, "$0") || hasText(L->a, e, " in\n") || hasText(L->a, e, ".map")) pending |= F_CLOSURE;
-            if (hasText(L->a, e, "String(format")) pending |= F_FMT;
-            if (hasText(L->a, e, "Int(") || hasText(L->a, e, "Double(")) pending |= F_CONV;
-            if (hasText(L->a, e, ".count") || hasText(L->a, e, "ed()")) pending |= F_METHOD;
+            if (hasText(L->a, e, "print(")) pending |= SW_F_PRINT;
+            if (startsWord(L->a, e, "enum")) pending |= SW_F_ENUM;
+            if (hasText(L->a, e, "Dictionary(grouping")) pending |= SW_F_GROUP;
+            if (hasText(L->a, e, "?")) pending |= SW_F_OPT;
+            if (hasText(L->a, e, "sorted")) pending |= SW_F_SORT;
+            if (hasText(L->a, e, "$0") || hasText(L->a, e, " in\n") || hasText(L->a, e, ".map")) pending |= SW_F_CLOSURE;
+            if (hasText(L->a, e, "String(format")) pending |= SW_F_FMT;
+            if (hasText(L->a, e, "Int(") || hasText(L->a, e, "Double(")) pending |= SW_F_CONV;
+            if (hasText(L->a, e, ".count") || hasText(L->a, e, "ed()")) pending |= SW_F_METHOD;
         }
         int nf = 0;
         unsigned shown = 0;
@@ -5968,7 +5968,7 @@ static const char *swHintIn(int line, const char *src, bool kt) {
                 const char *ftext = kt ? kFormsKt[i].text : kForms[i].text;
                 if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
                 if (h.u + strlen(ftext) + 60 > (kt ? 8200u : 2400u)) continue;
-                if (bit == F_SORTKEY && sortKeyForm(&h, cx, told, nf == 0 ? ": in Aether, " : "; ")) {
+                if (bit == SW_F_SORTKEY && sortKeyForm(&h, cx, told, nf == 0 ? ": in Aether, " : "; ")) {
                     shown |= bit;
                     nf++;
                     continue;

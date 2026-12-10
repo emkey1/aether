@@ -51,8 +51,8 @@ static void jsPut(JsBuf *b, const char *s, size_t l) {
 
 static void jsPuts(JsBuf *b, const char *s) { jsPut(b, s, strlen(s)); }
 
-static const char *g_jsSrc;
-static bool g_jsRuby;
+static PSCAL_THREAD_LOCAL const char *g_jsSrc;
+static PSCAL_THREAD_LOCAL bool g_jsRuby;
 
 static bool jsIdent(char c) { return isalnum((unsigned char)c) || c == '_' || c == '$'; }
 
@@ -437,7 +437,7 @@ static bool jsSeq(JsBuf *o, const char *a, const char *b, int depth) {
             c += 3;
             continue;
         }
-        static const char *ops[] = {"&&", "||", "==", "!=", "<=", ">=", "+", "-", "*", "/", "%", "<", ">", "!"};
+        static const char *const ops[] = {"&&", "||", "==", "!=", "<=", ">=", "+", "-", "*", "/", "%", "<", ">", "!"};
         bool matched = false;
         for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
             size_t l = strlen(ops[i]);
@@ -1164,14 +1164,14 @@ bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
         while (h < le && *h == ' ') h++;
     }
     /* the statement around the test */
-    enum { K_NEXT, K_BREAK, K_RETURN, K_IF, K_ELSIF, K_UNLESS } kind;
+    enum { JS_K_NEXT, JS_K_BREAK, JS_K_RETURN, JS_K_IF, JS_K_ELSIF, JS_K_UNLESS } kind;
     const char *c0;
     char retVal[80] = "";
-    if (!strncmp(h, "next if ", 8)) { kind = K_NEXT; c0 = h + 8; }
-    else if (!strncmp(h, "break if ", 9)) { kind = K_BREAK; c0 = h + 9; }
-    else if (!strncmp(h, "if ", 3)) { kind = K_IF; c0 = h + 3; }
-    else if (!strncmp(h, "elsif ", 6)) { kind = K_ELSIF; c0 = h + 6; }
-    else if (!strncmp(h, "unless ", 7)) { kind = K_UNLESS; c0 = h + 7; }
+    if (!strncmp(h, "next if ", 8)) { kind = JS_K_NEXT; c0 = h + 8; }
+    else if (!strncmp(h, "break if ", 9)) { kind = JS_K_BREAK; c0 = h + 9; }
+    else if (!strncmp(h, "if ", 3)) { kind = JS_K_IF; c0 = h + 3; }
+    else if (!strncmp(h, "elsif ", 6)) { kind = JS_K_ELSIF; c0 = h + 6; }
+    else if (!strncmp(h, "unless ", 7)) { kind = JS_K_UNLESS; c0 = h + 7; }
     else if (!strncmp(h, "return ", 7)) {
         const char *ri = jsTop(h + 7, le, " if ");
         if (!ri) {
@@ -1182,7 +1182,7 @@ bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
             jsTrim(&v0, &v1);
             if (v1 > v0 && !aetherRbExprText(src, v0, v1, retVal, sizeof(retVal))) return false;
         }
-        kind = K_RETURN;
+        kind = JS_K_RETURN;
         c0 = ri + 4;
     } else {
         return false;
@@ -1336,7 +1336,7 @@ bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
     }
     int w;
     if (!nKept) {
-        bool guards = (kind == K_IF || kind == K_UNLESS || kind == K_ELSIF) && !oneLine;
+        bool guards = (kind == JS_K_IF || kind == JS_K_UNLESS || kind == JS_K_ELSIF) && !oneLine;
         w = snprintf(out, n, "Ruby's %s %s not Aether's, and Aether has no `nil`: a value is always there, so %s is "
                      "never true and %s.", predList, strchr(predList, ' ') ? "are" : "is", dropped,
                      guards ? "what it guards never runs" : "the line can go");
@@ -1344,12 +1344,12 @@ bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
     }
     char stmt[500];
     switch (kind) {
-    case K_NEXT: snprintf(stmt, sizeof(stmt), "if %s { continue; }", kept); break;
-    case K_BREAK: snprintf(stmt, sizeof(stmt), "if %s { break; }", kept); break;
-    case K_RETURN: snprintf(stmt, sizeof(stmt), "if %s { return%s%s; }", kept, retVal[0] ? " " : "", retVal); break;
-    case K_IF: snprintf(stmt, sizeof(stmt), "if %s {", kept); break;
-    case K_ELSIF: snprintf(stmt, sizeof(stmt), "} else if %s {", kept); break;
-    case K_UNLESS: snprintf(stmt, sizeof(stmt), nKept == 1 && !strchr(kept, ' ') ? "if !%s {" : "if !(%s) {", kept);
+    case JS_K_NEXT: snprintf(stmt, sizeof(stmt), "if %s { continue; }", kept); break;
+    case JS_K_BREAK: snprintf(stmt, sizeof(stmt), "if %s { break; }", kept); break;
+    case JS_K_RETURN: snprintf(stmt, sizeof(stmt), "if %s { return%s%s; }", kept, retVal[0] ? " " : "", retVal); break;
+    case JS_K_IF: snprintf(stmt, sizeof(stmt), "if %s {", kept); break;
+    case JS_K_ELSIF: snprintf(stmt, sizeof(stmt), "} else if %s {", kept); break;
+    case JS_K_UNLESS: snprintf(stmt, sizeof(stmt), nKept == 1 && !strchr(kept, ' ') ? "if !%s {" : "if !(%s) {", kept);
         break;
     }
     char notes[800] = "", tail[320] = "";
@@ -1367,7 +1367,7 @@ bool aetherRbCondHint(const char *src, const char *at, char *out, size_t n) {
 }
 
 bool aetherJsTextNeedsWords(const char *s) {
-    static const char *forms[] = {"Object.", "...", "===", "!==", ".sort(", ".join(", ".size", ".toFixed(",
+    static const char *const forms[] = {"Object.", "...", "===", "!==", ".sort(", ".join(", ".size", ".toFixed(",
                                   ".toUpperCase(", ".toLowerCase(", ".includes(", ".startsWith(", ".endsWith(",
                                   " ? ", ".reverse("};
     if (!s) return false;
