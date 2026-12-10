@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-16
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1379, the Rust series' second task.
+
+- The Rust hint tells a function or method whose body is on its head's line: `fn is_error(&self) -> bool { self.status
+  >= 500 }` is `fn requestIsError(request: Request) -> Bool { ret request.status >= 500; }`.
+- A function's `-> Option<T>` is `-> (T, Bool)`: `return None;` and a last `None` are `ret (zero, false);`, `Some(x)` is
+  `ret (x, true);`, and a last `if c { Some(a) } else { Some(b) }` an `if` of `ret`s. `if let Some(m) = f(x) { ... }`
+  is `let (m, mOk) = f(x); if mOk { ... }`, a second such call in the scope taking `m2`; the `Option` form names both.
+- `(a..=b).contains(&s)` is `s >= a && s <= b` (`a..b` with `<`); a parse into a `u32` or another unsigned type adds
+  `n >= 0` to its check, since `try_parse_int` reads `-5`, unless the guard gives its own lower bound; a bare
+  `_ => continue` arm leaves as its block does; `map(str::trim)` and `map(String::from)` are the member they name.
+- `Vec<(String, f64)>` is a list of a row type declared with it, `type AlertRow { a: Text; b: Real; }`: `push((x, y))`
+  is `+ [new AlertRow { a: x, b: y }]`, `.0` and `.1` are `.a` and `.b` (in the drafts after it too), a `sort_by` on
+  them is a stable sort by each field, and a closure's `|(n, _)|` reads `n` as `.a`.
+- `(a + b) as f64` is `real(a + b)`, not `real((a + b))`; an assignment already in Aether
+  (`reqs = reqs + [new Request { ... }];`) is no longer called "still Rust".
+
 ## 2026-12-10-15
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

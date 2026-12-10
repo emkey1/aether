@@ -1,0 +1,32 @@
+type Item { name: Text; size: Int; }
+
+    fn itemBigger(item: Item, n: Int) -> Bool { ret item.size > n; }
+
+fn first_big(items: Item[], n: Int) -> (Text, Bool) {
+    loop it in items {
+        if itemBigger(it, n) {
+            ret (it.name, true);
+        }
+    }
+    ret ("", false);
+}
+
+fn main() -> Void {
+    let raw: Text[] = ["pen 3", "box 12", "cup 7", "bag 15", "pin 1", "hat 250"];
+    let items: Item[] = [];
+    loop line in raw {
+        let parts: Text[] = []; loop part in split(line, " ") { parts = parts + [part]; }
+        let (size, sizeOk) = try_parse_int(parts[1]); if !(sizeOk && size >= 0 && size < 100) { continue; }
+        items = items + [new Item { name: parts[0], size: size }];
+    }
+    type PairRow { a: Text; b: Int; } let pairs: PairRow[] = [];
+    loop it in items {
+        if itemBigger(it, 5) { pairs = pairs + [new PairRow { a: upper(it.name), b: it.size }]; }
+    }
+    pairs = sorted_by_desc(pairs, "b");
+    for p in pairs.iter() { println!("{} {}", p.0, p.1); }
+    let names: Vec<String> = pairs.iter().map(|(n, _)| n.to_lowercase()).collect();
+    println!("{}", names.join("+"));
+    if let Some(name) = first_big(&items, 10) { println!("first over 10: {}", name); }
+    if let Some(name) = first_big(&items, 20) { println!("first over 20: {}", name); } else { println!("none over 20"); }
+}

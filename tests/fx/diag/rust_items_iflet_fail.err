@@ -1,0 +1,5 @@
+[SCOPE-001]
+`loop p in pairs { fx { println(p.a, " ", p.b); } }`
+`let names: Text[] = []; loop pair in pairs { names = names + [lower(pair.a)]; }`
+`let (name, nameOk) = first_big(items, 10); if nameOk { fx { println("first over 10: ", name); } }`
+`let (name2, name2Ok) = first_big(items, 20); if name2Ok { fx { println("first over 20: ", name2); } } else { fx { println("none over 20"); } }`

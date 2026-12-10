@@ -1,0 +1,7 @@
+[SYN-001]
+`let rate: Real = real(errs) * 100.0 / real(length(rs));`
+`if rate > 20.0 { alerts = alerts + [new AlertRow { a: name, b: rate }]; }`
+`let (m, mOk) = median(all); if mOk { fx { println("median ", format_float(m, 1), " ms"); } }`
+`alerts = sorted_by_desc(sorted_by(alerts, "a"), "b");`
+`let alert_names: Text[] = []; loop alert in alerts { alert_names = alert_names + [alert.a]; }`
+!still Rust

@@ -1,0 +1,68 @@
+use std::collections::HashMap;
+
+// requests: service,status,ms
+#[derive(Debug)]
+struct Request { service: String, status: u16, ms: u32 }
+
+impl Request {
+    fn is_error(&self) -> bool { self.status >= 500 }
+}
+
+fn median(xs: &mut Vec<u32>) -> Option<f64> {
+    if xs.is_empty() { return None; }
+    xs.sort();
+    let n = xs.len();
+    if n % 2 == 1 { Some(xs[n / 2] as f64) } else { Some((xs[n / 2 - 1] + xs[n / 2]) as f64 / 2.0) }
+}
+
+fn main() {
+    let lines = [
+        "auth,200,35", "AUTH,500,90", "db,200,120", "db,503,300", "web,200,12",
+        "web,404,8", "bad line", "auth,200,abc", ",200,10", "web,200,-5",
+        "db,200,80,extra", "cache,200,3", "cache,200,5", "web,500,40",
+        "auth,200,40", "db,99,10",
+    ];
+
+    let mut reqs: Vec<Request> = Vec::new();
+    let mut skipped = 0;
+
+    for line in lines.iter() {
+        let p: Vec<&str> = line.split(',').map(str::trim).collect();
+        if p.len() != 3 || p[0].is_empty() { skipped += 1; continue; }
+        let status: u16 = match p[1].parse() {
+            Ok(s) if (100..=599).contains(&s) => s,
+            _ => { skipped += 1; continue; }
+        };
+        let ms: u32 = match p[2].parse() {
+            Ok(m) => m,
+            Err(_) => { skipped += 1; continue; }
+        };
+        reqs.push(Request { service: p[0].to_lowercase(), status, ms });
+    }
+
+    let mut by_service: HashMap<String, Vec<&Request>> = HashMap::new();
+    for r in &reqs { by_service.entry(r.service.clone()).or_default().push(r); }
+
+    let mut names: Vec<&String> = by_service.keys().collect();
+    names.sort();
+
+    let mut alerts: Vec<(String, f64)> = Vec::new();
+    for name in names {
+        let rs = &by_service[name];
+        let total: u32 = rs.iter().map(|r| r.ms).sum();
+        let max = rs.iter().map(|r| r.ms).max().unwrap_or(0);
+        let errs = rs.iter().filter(|r| r.is_error()).count();
+        let rate = errs as f64 * 100.0 / rs.len() as f64;
+        println!("{}: {} requests, avg {:.1} ms, max {} ms, errors {:.1}%", name, rs.len(), total as f64 / rs.len() as f64, max, rate);
+        if rate > 20.0 { alerts.push((name.clone(), rate)); }
+    }
+
+    let mut all: Vec<u32> = reqs.iter().map(|r| r.ms).collect();
+    if let Some(m) = median(&mut all) { println!("median {:.1} ms", m); }
+
+    alerts.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then_with(|| a.0.cmp(&b.0)));
+    let alert_names: Vec<String> = alerts.iter().map(|(n, _)| n.clone()).collect();
+    println!("alert: {}", if alert_names.is_empty() { "none".to_string() } else { alert_names.join(", ") });
+
+    println!("skipped: {}", skipped);
+}

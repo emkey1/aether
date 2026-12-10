@@ -1,0 +1,32 @@
+type Item { name: Text; size: Int; }
+
+    fn itemBigger(item: Item, n: Int) -> Bool { ret item.size > n; }
+
+fn first_big(items: Item[], n: Int) -> (Text, Bool) {
+    loop it in items {
+        if itemBigger(it, n) {
+            ret (it.name, true);
+        }
+    }
+    ret ("", false);
+}
+
+fn main() -> Void {
+    let raw: Text[] = ["pen 3", "box 12", "cup 7", "bag 15", "pin 1", "hat 250"];
+    let mut items: Vec<Item> = Vec::new();
+    for line in raw.iter() {
+        let parts: Vec<String> = line.split(' ').map(String::from).collect();
+        let size: u32 = match parts[1].parse() { Ok(s) if (0..100).contains(&s) => s, _ => continue };
+        items.push(Item { name: parts[0].clone(), size });
+    }
+    let mut pairs: Vec<(String, u32)> = Vec::new();
+    for it in items.iter() {
+        if it.bigger(5) { pairs.push((it.name.to_uppercase(), it.size)); }
+    }
+    pairs.sort_by(|a, b| b.1.cmp(&a.1));
+    for p in pairs.iter() { println!("{} {}", p.0, p.1); }
+    let names: Vec<String> = pairs.iter().map(|(n, _)| n.to_lowercase()).collect();
+    println!("{}", names.join("+"));
+    if let Some(name) = first_big(&items, 10) { println!("first over 10: {}", name); }
+    if let Some(name) = first_big(&items, 20) { println!("first over 20: {}", name); } else { println!("none over 20"); }
+}

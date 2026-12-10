@@ -1,0 +1,5 @@
+[SYN-001]
+`fn itemBigger(item: Item, n: Int) -> Bool { ret item.size > n; }`
+`fn first_big(items: Item[], n: Int) -> (Text, Bool) {`
+`ret (it.name, true);`
+`ret ("", false);`

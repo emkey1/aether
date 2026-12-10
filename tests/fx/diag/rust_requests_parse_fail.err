@@ -1,0 +1,6 @@
+[SYN-001]
+`let p: Text[] = []; loop x in split(line, ",") { p = p + [trim(x)]; }`
+`let (status, statusOk) = try_parse_int(p[1]); if !(statusOk && status >= 100 && status <= 599) { skipped += 1; continue; }`
+`let (ms, msOk) = try_parse_int(p[2]); if !(msOk && ms >= 0) { skipped += 1; continue; }`
+`reqs = reqs + [new Request { service: lower(p[0]), status: status, ms: ms }];`
+!status >= 0

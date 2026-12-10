@@ -1,0 +1,53 @@
+
+// requests: service,status,ms
+type Request { service: Text; status: Int; ms: Int; }
+
+    fn requestIsError(request: Request) -> Bool { ret request.status >= 500; }
+
+fn median(xs: Int[]) -> (Real, Bool) {
+    if length(xs) == 0 { ret (0.0, false); }
+    xs = sorted(xs);
+    let n: Int = length(xs);
+    if n % 2 == 1 { ret (real(xs[n div 2]), true); } else { ret (real(xs[n div 2 - 1] + xs[n div 2]) / 2.0, true); }
+}
+
+fn main() -> Void {
+    let lines: Text[] = ["auth,200,35", "AUTH,500,90", "db,200,120", "db,503,300", "web,200,12", "web,404,8", "bad line", "auth,200,abc", ",200,10", "web,200,-5", "db,200,80,extra", "cache,200,3", "cache,200,5", "web,500,40", "auth,200,40", "db,99,10"];
+
+    let reqs: Request[] = [];
+    let skipped: Int = 0;
+
+    loop line in lines {
+        let p: Text[] = []; loop x in split(line, ",") { p = p + [trim(x)]; }
+        if length(p) != 3 || p[0] == "" { skipped += 1; continue; }
+        let (status, statusOk) = try_parse_int(p[1]); if !(statusOk && status >= 100 && status <= 599) { skipped += 1; continue; }
+        let (ms, msOk) = try_parse_int(p[2]); if !(msOk && ms >= 0) { skipped += 1; continue; }
+        reqs = reqs + [new Request { service: lower(p[0]), status: status, ms: ms }];
+    }
+
+    let by_service: Map[Text, Request[]] = {};
+    loop r in reqs { if !has(by_service, r.service) { by_service[r.service] = []; } by_service[r.service] = by_service[r.service] + [r]; }
+
+    let names: Text[] = sorted(keys(by_service));
+    names = sorted(names);
+
+    type AlertRow { a: Text; b: Real; } let alerts: AlertRow[] = [];
+    loop name in names {
+        let rs: Request[] = by_service[name];
+        let totalItems: Int[] = []; loop request in rs { totalItems = totalItems + [request.ms]; } let total: Int = sum(totalItems);
+        let maxList: Int[] = []; loop request in rs { maxList = maxList + [request.ms]; } let max: Int = if length(maxList) > 0 { max_of(maxList) } else { 0 };
+        let errsItems: Request[] = []; loop request in rs { if requestIsError(request) { errsItems = errsItems + [request]; } } let errs: Int = length(errsItems);
+        let rate = errs as f64 * 100.0 / rs.len() as f64;
+        println!("{}: {} requests, avg {:.1} ms, max {} ms, errors {:.1}%", name, rs.len(), total as f64 / rs.len() as f64, max, rate);
+        if rate > 20.0 { alerts.push((name.clone(), rate)); }
+    }
+
+    let mut all: Vec<u32> = reqs.iter().map(|r| r.ms).collect();
+    if let Some(m) = median(&mut all) { println!("median {:.1} ms", m); }
+
+    alerts.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then_with(|| a.0.cmp(&b.0)));
+    let alert_names: Vec<String> = alerts.iter().map(|(n, _)| n.clone()).collect();
+    println!("alert: {}", if alert_names.is_empty() { "none".to_string() } else { alert_names.join(", ") });
+
+    println!("skipped: {}", skipped);
+}
