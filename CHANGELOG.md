@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-10
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1368, the C# series.
+
+- `sorted_by(keys(m), "f")`, when `f` is a field of the map's record values, is told as `sorted_by(values(m), "f")`,
+  each item the record itself, and `sorted(keys(m))` for the keys, in place of a record of each key with an `Int` value
+  (round 1368 wrote it for C#'s `accounts.Values.OrderBy(a => a.Name)`).
+
 ## 2026-12-10-9
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

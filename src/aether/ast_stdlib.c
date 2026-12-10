@@ -453,7 +453,36 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
                 if (k && (!se || k < se)) snprintf(coll, sizeof(coll), "%s", kc);
             }
         }
-        if (vType[0])
+        /* `sorted_by(keys(accounts), "Name")`, `Name` a field of the map's
+         * record values: the records are `values(accounts)` (a model
+         * tester's C# series, round 1368, from `accounts.Values.OrderBy(a =>
+         * a.Name)`) */
+        char mapName[64] = "", recType[64] = "";
+        if (list && list->type == AST_PROCEDURE_CALL && !list->left && list->token && list->token->value &&
+            (!strcmp(list->token->value, "keys") || !strcmp(list->token->value, "aether_map_keys")) &&
+            list->child_count == 1 && list->children[0] && list->children[0]->type == AST_VARIABLE &&
+            list->children[0]->token && list->children[0]->token->value &&
+            strlen(list->children[0]->token->value) < sizeof(mapName)) {
+            char *mt = aetherMapTypeNameOfExpr(p, list->children[0]);
+            char *vt2 = mt ? aetherMapValueTypeName(mt) : NULL;
+            if (vt2 && strlen(vt2) < sizeof(recType) && p->fieldTypes) {
+                snprintf(key, sizeof(key), "%s.%s", vt2, field);
+                const char *rf = bindingTableGet(p->fieldTypes, key, strlen(key));
+                if (rf && aetherSortKeyTypeName(rf)) {
+                    snprintf(mapName, sizeof(mapName), "%s", list->children[0]->token->value);
+                    snprintf(recType, sizeof(recType), "%s", vt2);
+                }
+            }
+            free(vt2);
+            free(mt);
+        }
+        if (recType[0])
+            snprintf(hint, sizeof(hint),
+                     "`keys(%s)` is the map's keys; `%s(values(%s), \"%s\")` sorts its `%s`s by `%s`, and "
+                     "each item is then the `%s` itself (`loop a in %s(values(%s), \"%s\") { ... a.%s ... }`); "
+                     "`sorted(keys(%s))` sorts the keys themselves",
+                     mapName, fn, mapName, field, recType, field, recType, fn, mapName, field, field, mapName);
+        else if (vType[0])
             snprintf(hint, sizeof(hint),
                      "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by their values in "
                      "`%s`, keep each with its value in a record, `type %sKey { item: %s; %s: %s; }`, fill `let rows: "
