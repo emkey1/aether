@@ -1,9 +1,9 @@
-# qwen38-flash-next-v1: results (2026-12-09)
+# qwen38-flash-next-v1: results (2026-12-09, guided passes 2026-12-10)
 
 **With no guide, the first Aether fine-tune of Qwen3.8-Flash-Next solves as many benchmark tasks after repair as its
 base does writing Python.** On the 126 tasks it solves 107 on the first try and 123 after repair, on the 1.2 grader.
-The base writing Python solves 115 (123), and the base writing Aether with the medium guide 116 (124). With no guide
-the base solves none on the first try. On 196 fresh tasks the fine-tune's Aether and the base's Python are level on
+The base writing Python solves 115 (123), and the base writing Aether with the medium guide 116 (124) on the
+production build and 119 (124) on this run's serve. With no guide the base solves none on the first try. On 196 fresh tasks the fine-tune's Aether and the base's Python are level on
 the first try, 188 against 189.
 
 **It is level with the 27B fine-tune, not ahead of it.** Scored again on the same grader the same day, the 27B
@@ -12,6 +12,11 @@ difference.
 
 **Its weak spot is the first try on held-out tasks:** 37 of 53, where the guided base has 49 and its Python 48. Repair
 closes most of it (50, against 52 and 53). The 27B and MoE fine-tunes sit at 36 to 39 there too.
+
+**With the medium guide the fine-tune is level with its guided base:** 116 (125) against 119 (124) on the same
+serve. The guide lifts the fine-tune's held-out first tries from 37 to 47 of 53 and changes nothing on the main suites.
+Without it, the fine-tune matches the guided base on the main suites, 70 (73) both, and trails it on held-out first
+tries.
 
 **The 4-bit GGUF, the form that runs locally, scores 102 (122).** That is five first tries and one repaired task
 below the adapter serve, and 183 against 188 on the fresh tasks. None of these differences is distinguishable from
@@ -31,7 +36,7 @@ this set of weights, not the recipe.
 | 27B fine-tune (`qwen38-27b-v1`, bf16), re-scored | 1.2 | 70 (73) | 36 (50) | 106 (123) |
 | MoE fine-tune (`qwen36-35b-a3b-e3`, int8), re-scored | 1.2 | 65 (68) | 37 (43) | 102 (111) |
 | base, no guide | 2026-12-07-13 | 0 (12) | 0 (1) | 0 (13) |
-| base with the medium guide | 2026-12-07-13 | 67 (72) | 49 (52) | 116 (124) |
+| base with the medium guide, production build | 2026-12-07-13 | 67 (72) | 49 (52) | 116 (124) |
 | base writing Python, no guide | | 67 (70) | 48 (53) | 115 (123) |
 
 | suite | tasks | last step | 4-bit GGUF |
@@ -61,6 +66,47 @@ this set of weights, not the recipe.
   The lead over the MoE fine-tune after repair clears the bootstrap interval and not the sign test, and that model
   was served at int8 through another stack, not in its released bf16 form. It is a lead on these 73 tasks for these
   two sets of weights.
+
+## With the medium guide (2026-12-10)
+
+The run's last two passes: the base and the fine-tune on the same serve (the base at 4 bits, without and with the
+adapter), the medium guide in every prompt, T=0, first try plus two repairs, grader 1.2. No reading was fixed before
+them: the owner had put them after the unguided passes, as the less important ones for a model trained to write
+Aether without a guide. What follows are reported differences.
+
+| first try (after repair) | main (73) | held-out (53) | all (126) |
+|---|---|---|---|
+| fine-tune, no guide | 70 (73) | 37 (50) | 107 (123) |
+| base with the medium guide | 70 (73) | 49 (51) | 119 (124) |
+| **fine-tune with the medium guide** | **69 (73)** | **47 (52)** | **116 (125)** |
+
+| suite | tasks | base + guide | fine-tune + guide | fine-tune, no guide |
+|---|---:|---|---|---|
+| v2_pos | 35 | 34 (35) | 33 (35) | 33 (35) |
+| hard_v2 | 14 | 13 (14) | 14 (14) | 14 (14) |
+| hard_nontoon | 5 | 5 (5) | 4 (5) | 4 (5) |
+| cs | 19 | 18 (19) | 18 (19) | 19 (19) |
+| frontier | 15 | 15 (15) | 15 (15) | 13 (14) |
+| frontier_algo | 14 | 12 (13) | 14 (14) | 9 (13) |
+| frontier_spec | 12 | 11 (11) | 10 (12) | 8 (11) |
+| sealed_toon | 12 | 11 (12) | 8 (11) | 7 (12) |
+
+- **The fine-tune still uses the guide.** With it, it is level with its guided base: 116 first tries against 119
+  (7 tasks against 10, sign test p = 0.63) and 125 against 124 after repair. On the main suites the paired difference
+  is -1.4 points [-8.2, +5.5] on the first try and nothing after repair.
+- **The guide adds held-out first tries to the fine-tune:** 47 against 37 of 53 (14 gained, 4 lost, sign test
+  p = 0.03), most of them in the algorithmic and specification suites. It adds none on the main suites (69 against 70).
+- **Without the guide the fine-tune matches the guided base on the main suites and trails it on held-out first
+  tries.** Main: 70 (73) both. Held-out first tries: 37 against 49 (3 tasks against 15, sign test p = 0.008). After
+  repair they are level, 50 against 51. The main suites shaped the training data and the held-out suites did not, so
+  this is the distance between what the adapter was taught and what the guide covers.
+- **The base's 119 (124) here sits beside the production build's 116 (124)** in the Results table. They are the same
+  weights at different precision on different serving software, graded a day apart, and are not a paired comparison.
+- **Health.** 135 and 140 requests, no infra failures, empty generations or length caps.
+- **The guide prefix cache** (commit `e5261d7`) ran on the real model for the first time. The first guided request
+  read its 14,833-token prompt in 51.7 s. The next took 14,597 of its 14,828 prompt tokens from the held state and
+  read the rest in 5.9 s, and the serve's own check on it found the same 72 answer tokens with and without the held
+  prefix. The base's pass took 93 minutes, about 43 seconds a request.
 
 ## The checkpoint: the last step
 
@@ -162,8 +208,7 @@ the main suites. The kept steps are the ends of the three epochs.
 
 ## Not done, not known
 
-- **The guided passes** (the base and the fine-tune with the medium guide on this serve) are held: the owner put them
-  after the unguided ones. The base's guided row above is the production build's.
+- **The 4-bit GGUF with the guide** was not scored. The guided passes used the adapter serve.
 - **One seed.** No second seed was trained.
 - **The fresh pool beyond its first 200 tasks** was not scored, and its other 826 tasks have not been checked for
   defects of the kind found in four of the 200.
