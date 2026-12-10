@@ -7,6 +7,7 @@
 #include "aether/sh_hints.h"
 #include "aether/zig_hints.h"
 #include "aether/nim_hints.h"
+#include "aether/fsharp_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
@@ -5514,6 +5515,7 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherShLineHint(line);
             if (!lua) lua = aetherZigLineHint(line);
             if (!lua) lua = aetherNimLineHint(line);
+            if (!lua) lua = aetherFSharpLineHint(line);
             if (!lua) lua = aetherPascalLineHint(line);
             if (!lua) lua = aetherFortranLineHint(line);
             if (!lua) lua = aetherMatlabLineHint(line);

@@ -1,0 +1,42 @@
+
+// station,day,temp
+type Reading { Station: Text; Day: Text; Temp: Real; }
+
+let lines: Text[] = ["oslo,mon,-3.5", "Rome,tue,31.5", "oslo,tue,2.0", "rome,mon,12.5", "paris,wed,8.0", "OSLO,wed,-1.0", "bad line", ",,3", "rome,thu,70", "paris,,-2.0", "", "rome,fri,31.5", "paris,sat,x", "milan,sun,22.0", "milan,mon,-0.5", "milan,tue,22.0"];
+
+let skipped: Int = 0;
+
+fn parse(line: Text) -> (Reading, Bool) {
+  let parts: Text[] = split(line, ",");
+  if length(parts) == 3 { let s: Text = parts[0]; let d: Text = parts[1]; let t: Text = parts[2];
+      if trim(s) == "" || trim(d) == "" { ret (new Reading { }, false);
+      } else {
+        let (v, vOk) = try_parse_real(trim(t));
+        if vOk && v >= -60.0 && v <= 60.0 { ret (new Reading { Station: lower(trim(s)), Day: trim(d), Temp: v }, true);
+        } else { ret (new Reading { }, false); } }
+  | _ -> None
+
+let readings: Reading[] = []; loop l in lines { let (r, rOk) = parse(l); if rOk { readings = readings + [r]; } else { skipped = skipped + 1; } }
+
+let groups: Map[Text, Reading[]] = {}; loop r in readings { if !has(groups, r.Station) { groups[r.Station] = []; } groups[r.Station] = groups[r.Station] + [r]; }
+
+loop station in sorted(keys(groups)) { let rs: Reading[] = groups[station];
+  let temps: Real[] = []; loop r in rs { temps = temps + [r.Temp]; }
+  let lo = List.min temps
+  let hi = List.max temps
+  let mean = List.average temps
+  let frost = if List.exists (fun t -> t < 0.0) temps then " frost" else ""
+  printfn "%s: %d readings, min %.1f, max %.1f, mean %.1f%s" station rs.Length lo hi mean frost
+
+let byMean =
+  groups
+  |> List.sortBy (fun (s, rs) -> (-(rs |> List.averageBy (fun r -> r.Temp)), s))
+  |> List.map fst
+  |> String.concat ", "
+
+printfn "by mean: %s" byMean
+
+let w = readings |> List.maxBy (fun r -> r.Temp)
+printfn "warmest: %s %s %.1f" w.Station w.Day w.Temp
+
+printfn "skipped: %d" skipped

@@ -1,0 +1,46 @@
+open System
+
+// station,day,temp
+type Reading = { Station: string; Day: string; Temp: float }
+
+let lines = [ "oslo,mon,-3.5"; "Rome,tue,31.5"; "oslo,tue,2.0"; "rome,mon,12.5"; "paris,wed,8.0"; "OSLO,wed,-1.0"; "bad line"; ",,3"; "rome,thu,70"; "paris,,-2.0"; ""; "rome,fri,31.5"; "paris,sat,x"; "milan,sun,22.0"; "milan,mon,-0.5"; "milan,tue,22.0" ]
+
+let mutable skipped = 0
+
+let parse (line: string) : Reading option =
+  match line.Split(',') with
+  | [| s; d; t |] ->
+      if s.Trim() = "" || d.Trim() = "" then None
+      else
+        match Double.TryParse(t.Trim()) with
+        | true, v when v >= -60.0 && v <= 60.0 -> Some { Station = s.Trim().ToLower(); Day = d.Trim(); Temp = v }
+        | _ -> None
+  | _ -> None
+
+let readings = lines |> List.choose (fun l -> match parse l with Some r -> Some r | None -> skipped <- skipped + 1; None)
+
+let groups =
+  readings
+  |> List.groupBy (fun r -> r.Station)
+  |> List.sortBy fst
+
+for (station, rs) in groups do
+  let temps = rs |> List.map (fun r -> r.Temp)
+  let lo = List.min temps
+  let hi = List.max temps
+  let mean = List.average temps
+  let frost = if List.exists (fun t -> t < 0.0) temps then " frost" else ""
+  printfn "%s: %d readings, min %.1f, max %.1f, mean %.1f%s" station rs.Length lo hi mean frost
+
+let byMean =
+  groups
+  |> List.sortBy (fun (s, rs) -> (-(rs |> List.averageBy (fun r -> r.Temp)), s))
+  |> List.map fst
+  |> String.concat ", "
+
+printfn "by mean: %s" byMean
+
+let w = readings |> List.maxBy (fun r -> r.Temp)
+printfn "warmest: %s %s %.1f" w.Station w.Day w.Temp
+
+printfn "skipped: %d" skipped

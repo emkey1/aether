@@ -1,0 +1,7 @@
+this is F#: in Aether the line is `let lo: Real = min_of(temps);`.
+`let mean: Real = sum(temps) / length(temps);`
+`let frostAny: Bool = false; loop t in temps { if t < 0.0 { frostAny = true; } } let frost: Text = if frostAny { " frost" } else { "" };`
+format_float(mean, 1), frost); } }`
+`type ByMeanRow { key: Text; mean: Real; } let byMeanRows: ByMeanRow[] = []; loop s in keys(groups) { let rs: Reading[] = groups[s];
+byMeanRows = sorted_by_desc(sorted_by(byMeanRows, "key"), "mean"); let byMeanKeys: Text[] = []; loop row in byMeanRows { byMeanKeys = byMeanKeys + [row.key]; } let byMean: Text = join(byMeanKeys, ", ");`
+`let w: Reading = sorted_by_desc(readings, "Temp")[0];`

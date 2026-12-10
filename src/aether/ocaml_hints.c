@@ -22,6 +22,7 @@
  * aetherOcamlLineHint(line) gives that hint, or NULL when the program is not
  * OCaml or the line is not one this file knows. */
 
+#include "aether/fsharp_hints.h"
 #include "aether/ocaml_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
@@ -1434,6 +1435,8 @@ static const char *ocHint(int line) {
     if (!src) return NULL;
     g_src = src;
     if (!looksLikeOcaml(src)) return NULL;
+    /* an F# program is F#'s (fsharp_hints.c, a model tester's round 1358) */
+    if (aetherLooksLikeFSharp(src)) return NULL;
     findPairNames(src);
     const char *ls = lineAt(src, line), *a, *b;
     if (!ls || !lineCode(src, line, &a, &b) || a >= b) return NULL;

@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-5
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1358, the F# series' first program.
+
+- A new module tells F# in Aether's words (`fsharp_hints.c`), as the Nim and Zig ones tell theirs: `open System`
+  (deleted), `type R = { A: string; B: float }`, lists with `;` between the items, `let mutable n = 0` and `n <- e`,
+  `let f (x: string) : R option =` (a function that gives a pair, `(R, Bool)`, with `Some x` and `None` as its
+  `ret`s), `match` as an `if` chain (on `s.Split(',')` with `[| a; b; c |]`, on `Double.TryParse(s)` with
+  `true, v when ...`, on an option with `Some r`, and on texts), `if c then a else b` as a value, `printfn` with
+  `%s`, `%d` and `%.1f`, .NET's `s.Trim()`, `s.ToLower()` and `xs.Length`, and pipelines: `List.map`,
+  `List.filter`, `List.exists`, `List.choose` and `List.groupBy` become the loops that build the same list or map
+  (under the declared name when the whole value is the pipeline), `List.min`, `List.max`, `List.sum` and
+  `List.average` their builtins, `List.maxBy (fun r -> r.F)` `sorted_by_desc(xs, "F")[0]`, `List.sortBy fst` on a
+  group map the walk of its sorted keys, and `List.sortBy (fun (k, rs) -> (-(mean of rs), k))` a list of records
+  of key and value sorted by both. In a program mended part way it reads the Aether lines too (an `fn` head, the
+  variables of `let` and `loop`, a `let (v, vOk) = try_parse_real(...)` before arms, and a last `| _ -> None` whose
+  first arms are Aether already). The OCaml module now leaves an F# program to it: it told `open(System);`.
+
 ## 2026-12-10-4
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
