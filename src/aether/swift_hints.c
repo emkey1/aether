@@ -330,7 +330,7 @@ enum {
     F_LIST = 1u << 5, F_OPT = 1u << 6, F_PRINT = 1u << 7, F_SWITCH = 1u << 8, F_PARSE = 1u << 9,
     F_FUN = 1u << 10, F_METHOD = 1u << 11, F_SORT = 1u << 12, F_SORTKEY = 1u << 13, F_FMT = 1u << 14,
     F_CONV = 1u << 15, F_GUARD = 1u << 16, F_CLOSURE = 1u << 17, F_PROP = 1u << 18, F_RANGE = 1u << 19,
-    F_STMT = 1u << 20
+    F_STMT = 1u << 20, F_ENUM = 1u << 21, F_GROUP = 1u << 22
 };
 
 typedef struct {
@@ -378,6 +378,18 @@ typedef struct {
     char why[200];
 } SLine;
 
+/* an enum: its cases are texts, its static functions top-level functions */
+typedef struct {
+    char name[48];
+    int nc;
+    char cn[24][32];
+    char cr[24][48]; /* the case's text, quoted */
+    int nfn;
+    char fs[6][32]; /* the Swift name */
+    char fa[6][48]; /* the Aether function */
+    int line;
+} SEnum;
+
 typedef struct {
     const char *src;
     int n;
@@ -388,6 +400,8 @@ typedef struct {
     int nty;
     SFn f[32];
     int nf;
+    SEnum en[8];
+    int nen;
     int line, curFn;
     char pre[1500];     /* statements that go before the line's own */
     char declName[48];  /* a declaration's name, for the loop that builds its value */
@@ -443,6 +457,23 @@ static const char *fieldTy(STy *t, const char *f) {
 static SFn *findFn(SCx *cx, const char *nm) {
     for (int i = 0; i < cx->nf; i++)
         if (!strcmp(cx->f[i].name, nm)) return &cx->f[i];
+    return NULL;
+}
+
+static SEnum *findEnum(SCx *cx, const char *nm) {
+    for (int i = 0; i < cx->nen; i++)
+        if (!strcmp(cx->en[i].name, nm)) return &cx->en[i];
+    return NULL;
+}
+
+/* `.a`: the case's text, from the enum that has it */
+static const char *enumCase(SCx *cx, SEnum *only, const char *c) {
+    for (int i = 0; i < cx->nen; i++) {
+        SEnum *E = &cx->en[i];
+        if (only && E != only) continue;
+        for (int k = 0; k < E->nc; k++)
+            if (!strcmp(E->cn[k], c)) return E->cr[k];
+    }
     return NULL;
 }
 
@@ -504,6 +535,10 @@ static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
     snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
     if (findTy(cx, nm)) {
         snprintf(o, n, "%s", nm);
+        return true;
+    }
+    if (findEnum(cx, nm)) {
+        snprintf(o, n, "Text");
         return true;
     }
     return false;
@@ -574,8 +609,14 @@ static void freshName(SCx *cx, const char *base, char *o, size_t n) {
 static void singular(SCx *cx, const char *plural, char *o, size_t n) {
     size_t k = strlen(plural);
     char base[48];
-    if (k > 2 && k < 40 && plural[k - 1] == 's' && wordOnly(plural)) snprintf(base, sizeof(base), "%.*s", (int)(k - 1), plural);
-    else snprintf(base, sizeof(base), "x");
+    if (k > 2 && k < 40 && plural[k - 1] == 's' && wordOnly(plural)) {
+        /* `entries` is `entry`, `matches` is `match` */
+        if (k > 4 && !strcmp(plural + k - 3, "ies")) snprintf(base, sizeof(base), "%.*sy", (int)(k - 3), plural);
+        else if (k > 4 && (!strcmp(plural + k - 4, "ches") || !strcmp(plural + k - 4, "shes") ||
+                           !strcmp(plural + k - 4, "sses") || !strcmp(plural + k - 3, "xes")))
+            snprintf(base, sizeof(base), "%.*s", (int)(k - 2), plural);
+        else snprintf(base, sizeof(base), "%.*s", (int)(k - 1), plural);
+    } else snprintf(base, sizeof(base), "x");
     if (!strcmp(base, plural)) snprintf(base, sizeof(base), "x");
     freshName(cx, base, o, n);
 }
@@ -754,11 +795,14 @@ static bool xText(SCx *cx, const char *a, const char *b, XV *v) {
 /* a temporary name for a closure's parameter: `$0` or `a` reads as `alias` */
 static int bindAlias(SCx *cx, const char *name, const char *ty, const char *alias) {
     int mark = cx->nv;
-    SVar *v = addVs(cx, name, ty, cx->line);
-    if (v) {
-        v->line = cx->line;
-        snprintf(v->alias, sizeof(v->alias), "%s", alias);
-    }
+    /* a new entry always: an inner closure's `$0` must not take over the outer one's */
+    if (cx->nv >= 600 || strlen(name) >= 48) return mark;
+    SVar *v = &cx->v[cx->nv++];
+    memset(v, 0, sizeof(*v));
+    snprintf(v->name, sizeof(v->name), "%s", name);
+    snprintf(v->ty, sizeof(v->ty), "%s", ty);
+    v->line = v->end = cx->line;
+    snprintf(v->alias, sizeof(v->alias), "%s", alias);
     return mark;
 }
 
@@ -769,6 +813,20 @@ static void dropAliases(SCx *cx, int mark) {
 /* a closure's body as one expression, its parameters read as a1 (and a2) */
 static bool xCloBody(SCx *cx, const XV *f, const char *ty1, const char *a1, const char *ty2, const char *a2, XV *out) {
     int mark = cx->nv;
+    STy *E = findTy(cx, ty1);
+    if (f->ncp == 2 && !a2 && E && E->nf == 2 && !strcmp(E->fn[0], "key") && !strcmp(E->fn[1], "value")) {
+        /* `{ (k, v) in ... }` on a map's entry: its key and its value */
+        char ka[64], va[64];
+        snprintf(ka, sizeof(ka), "%s.key", a1);
+        snprintf(va, sizeof(va), "%s.value", a1);
+        bindAlias(cx, f->cp[0], "Text", ka);
+        bindAlias(cx, f->cp[1], E->ft[1], va);
+        int from = f->cloFrom, to = f->cloTo;
+        if (tIs(from, "return")) from++;
+        bool ok = xSub(cx, from, to, out);
+        dropAliases(cx, mark);
+        return ok;
+    }
     if (f->ncp >= 1) bindAlias(cx, f->cp[0], ty1, a1);
     else bindAlias(cx, "$0", ty1, a1);
     if (f->ncp >= 2) bindAlias(cx, f->cp[1], ty2 ? ty2 : ty1, a2 ? a2 : a1);
@@ -822,6 +880,8 @@ static bool toPipe(SCx *cx, XV *v, const char *evHint) {
     else freshName(cx, "x", ev, sizeof(ev));
     char src[300];
     snprintf(src, sizeof(src), "%s", v->s);
+    SVar *iv = addVs(cx, ev, et, cx->line);
+    if (iv) iv->line = cx->line;
     xset(v, et, P_ATOM, "%s", ev);
     v->pipe = true;
     snprintf(v->src, sizeof(v->src), "%s", src);
@@ -888,14 +948,10 @@ static bool pipeStep(SCx *cx, XV *v, const char *m, XV *f) {
         return true;
     }
     if (b.opt) return false;
-    if (*inner && !pipeWrap(v, inner)) return false;
     if (*inner) {
-        /* pipeWrap put the statements before `@@`; nothing more to keep */
-        char tmp[700];
-        snprintf(tmp, sizeof(tmp), "%s", v->body);
-        char *at = strstr(tmp, "@@");
-        if (!at) return false;
-        snprintf(v->body, sizeof(v->body), "%.*s@@%s", (int)(at - tmp), tmp, at + 2);
+        /* the statements the step needs go before the item is kept */
+        snprintf(st, sizeof(st), "%s@@", inner);
+        if (!pipeWrap(v, st)) return false;
     }
     snprintf(v->cur, sizeof(v->cur), "%s", b.s);
     snprintf(v->t, sizeof(v->t), "%s", b.t);
@@ -1269,6 +1325,32 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         return xset(v, a[0].v.t, P_ATOM, "%s_of([%s])", nm, lst);
     }
     if (!strcmp(nm, "abs") && na == 1) return xset(v, a[0].v.t, P_ATOM, "abs(%s)", a[0].v.s);
+    if (!strcmp(nm, "Dictionary") && na == 2 && !strcmp(a[0].lab, "grouping") && !strcmp(a[1].lab, "by") && a[1].v.clo) {
+        /* `Dictionary(grouping: xs, by: { $0.k })`: a map of lists, filled by a loop */
+        XV s = a[0].v;
+        if (s.pipe && !settle(cx, &s, "items")) return false;
+        if (!isList(s.t) || !wordOnly(s.s)) return false;
+        char et[64], ev[48], gn[48];
+        elemOf(s.t, et, sizeof(et));
+        size_t sl = strlen(s.s);
+        if (sl > 2 && s.s[sl - 1] == 's') singular(cx, s.s, ev, sizeof(ev));
+        else if (findTy(cx, et)) {
+            char b[48];
+            lowFirst(et, b, sizeof(b));
+            freshName(cx, b, ev, sizeof(ev));
+        } else freshName(cx, "x", ev, sizeof(ev));
+        freshName(cx, cx->declName[0] ? cx->declName : "groups", gn, sizeof(gn));
+        XV k;
+        if (!xCloBody(cx, &a[1].v, et, ev, NULL, NULL, &k) || strcmp(k.t, "Text") || k.pipe || k.opt) return false;
+        if (!preAdd(cx, "let %s: Map[Text, %s[]] = {}; loop %s in %s { %s[%s] = get(%s, %s, []) + [%s]; }", gn, et, ev, s.s,
+                    gn, k.s, gn, k.s, ev))
+            return false;
+        char mt[64];
+        snprintf(mt, sizeof(mt), "Map[Text, %s[]]", et);
+        addVs(cx, gn, mt, scopeEnd(cx, cx->line));
+        cx->forms |= F_GROUP;
+        return xset(v, mt, P_ATOM, "%s", gn);
+    }
     SFn *F = findFn(cx, nm);
     if (F && F->opt) {
         char args[1300];
@@ -1311,6 +1393,48 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
     return xBuiltin(cx, nm, a, na, v);
 }
 
+/* a map's entries as a list of `<M>Entry { key; value }` records, made before the line */
+static bool mapEntries(SCx *cx, XV *r, XV *l) {
+    if (!wordOnly(r->s)) return false;
+    char vt[64];
+    valOf(r->t, vt, sizeof(vt));
+    char et[48], eb[48], ev[48], lst[48], lb[64];
+    capFirst(r->s, eb, sizeof(eb));
+    size_t el = strlen(eb);
+    snprintf(eb + el, sizeof(eb) - el, "Entry");
+    snprintf(et, sizeof(et), "%s", eb);
+    STy *E = findTy(cx, et);
+    if (!E) {
+        if (cx->nty >= 24) return false;
+        E = &cx->ty[cx->nty++];
+        memset(E, 0, sizeof(*E));
+        snprintf(E->name, sizeof(E->name), "%s", et);
+        E->nf = 2;
+        snprintf(E->fn[0], sizeof(E->fn[0]), "key");
+        snprintf(E->ft[0], sizeof(E->ft[0]), "Text");
+        snprintf(E->fn[1], sizeof(E->fn[1]), "value");
+        snprintf(E->ft[1], sizeof(E->ft[1]), "%s", vt);
+        if (!preAdd(cx, "type %s { key: Text; value: %s; }", et, vt)) return false;
+    }
+    snprintf(lb, sizeof(lb), "%sEntries", r->s);
+    freshName(cx, lb, lst, sizeof(lst));
+    freshName(cx, "key", ev, sizeof(ev));
+    if (!preAdd(cx, "let %s: %s[] = []; loop %s in keys(%s) { %s = %s + [new %s { key: %s, value: %s[%s] }]; }", lst, et,
+                ev, r->s, lst, lst, et, ev, r->s, ev))
+        return false;
+    char lt[64];
+    snprintf(lt, sizeof(lt), "%s[]", et);
+    addVs(cx, lst, lt, scopeEnd(cx, cx->line));
+    xset(l, lt, P_ATOM, "%s", lst);
+    cx->forms |= F_MAP;
+    return true;
+}
+
+static bool isEntryTy(SCx *cx, const char *t) {
+    STy *E = findTy(cx, t);
+    return E && E->nf == 2 && !strcmp(E->fn[0], "key") && !strcmp(E->fn[1], "value");
+}
+
 /* `.member` or `.member(args)` on r */
 static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v) {
     if (r->opt) return false;
@@ -1328,8 +1452,23 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             *v = *r;
             return pipeStep(cx, v, m, &a[0].v);
         }
+        if (!call && (!strcmp(m, "keys") || !strcmp(m, "values")) && isEntryTy(cx, r->t)) {
+            /* a filtered map's keys: the entries' keys */
+            STy *E = findTy(cx, r->t);
+            *v = *r;
+            char item[48];
+            if (!pipeItem(cx, v, item, sizeof(item))) return false;
+            bool k = m[0] == 'k';
+            snprintf(v->cur, sizeof(v->cur), "%s.%s", item, k ? "key" : "value");
+            snprintf(v->t, sizeof(v->t), "%s", k ? "Text" : E->ft[1]);
+            return true;
+        }
         char hint[48];
         snprintf(hint, sizeof(hint), "%s", cx->declName[0] ? cx->declName : "items");
+        if (cx->declName[0] && strcmp(m, "sorted") && strcmp(m, "reversed") && strcmp(m, "prefix") &&
+            strcmp(m, "suffix") && strcmp(m, "dropFirst"))
+            /* the declared value is not this list: `let line = xs.map { ... }.joined(...)` */
+            snprintf(hint, sizeof(hint), "%s%s", cx->declName, !strcmp(m, "joined") ? "Parts" : "List");
         if (!strcmp(m, "joined") && r->cur[0]) {
             /* `xs.map { $0.name }.joined(...)`: the list of names */
             const char *dot = strrchr(r->cur, '.');
@@ -1364,46 +1503,30 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             snprintf(lt, sizeof(lt), "%s[]", vt);
             return xset(v, lt, P_ATOM, "values(%s)", r->s);
         }
-        if (!strcmp(m, "sorted") && call && na == 1 && a[0].v.clo) {
+        if (!strcmp(m, "sorted") && call && na == 1 && a[0].v.clo && (!a[0].lab[0] || !strcmp(a[0].lab, "by"))) {
             /* `m.sorted { $0.value > $1.value }`: the entries as records, then sorted */
-            if (!wordOnly(r->s)) return false;
-            char et[48], eb[48], ev[48], lst[48], lb[64];
-            capFirst(r->s, eb, sizeof(eb));
-            size_t el = strlen(eb);
-            snprintf(eb + el, sizeof(eb) - el, "Entry");
-            snprintf(et, sizeof(et), "%s", eb);
-            STy *E = findTy(cx, et);
-            if (!E) {
-                if (cx->nty >= 24) return false;
-                E = &cx->ty[cx->nty++];
-                memset(E, 0, sizeof(*E));
-                snprintf(E->name, sizeof(E->name), "%s", et);
-                E->nf = 2;
-                snprintf(E->fn[0], sizeof(E->fn[0]), "key");
-                snprintf(E->ft[0], sizeof(E->ft[0]), "Text");
-                snprintf(E->fn[1], sizeof(E->fn[1]), "value");
-                snprintf(E->ft[1], sizeof(E->ft[1]), "%s", vt);
-                if (!preAdd(cx, "type %s { key: Text; value: %s; }", et, vt)) return false;
-            }
-            snprintf(lb, sizeof(lb), "%sEntries", r->s);
-            freshName(cx, lb, lst, sizeof(lst));
-            freshName(cx, "key", ev, sizeof(ev));
-            if (!preAdd(cx, "let %s: %s[] = []; loop %s in keys(%s) { %s = %s + [new %s { key: %s, value: %s[%s] }]; }", lst,
-                        et, ev, r->s, lst, lst, et, ev, r->s, ev))
-                return false;
-            char lt[64];
-            snprintf(lt, sizeof(lt), "%s[]", et);
-            addVs(cx, lst, lt, scopeEnd(cx, cx->line));
             XV l;
-            xset(&l, lt, P_ATOM, "%s", lst);
-            cx->forms |= F_MAP;
+            if (!mapEntries(cx, r, &l)) return false;
             return xSortClo(cx, &l, &a[0].v, v);
+        }
+        if (!strcmp(m, "filter") && call && na == 1 && a[0].v.clo) {
+            /* `m.filter { $0.value > 1 }`: its entries, kept by the test */
+            XV l;
+            if (!mapEntries(cx, r, &l)) return false;
+            *v = l;
+            if (!toPipe(cx, v, "entry")) return false;
+            return pipeStep(cx, v, m, &a[0].v);
         }
         if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(keys(%s))", r->s);
         if (!strcmp(m, "isEmpty") && !call) return xset(v, "Bool", P_CMP, "length(keys(%s)) == 0", r->s);
         return false;
     }
     if (!strcmp(t, "Text")) {
+        if (!strcmp(m, "rawValue") && !call && cx->nen) {
+            /* an enum's value is its text already */
+            *v = *r;
+            return true;
+        }
         if (!strcmp(m, "count") && !call) return xset(v, "Int", P_ATOM, "length(%s)", r->s);
         if (!strcmp(m, "isEmpty") && !call) {
             paren(r, P_ADD);
@@ -1449,6 +1572,32 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         }
         if (!strcmp(m, "last") && !call) {
             if (!xset(v, et, P_ATOM, "%s[length(%s) - 1]", r->s, r->s)) return false;
+            v->opt = true;
+            snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
+            return true;
+        }
+        if ((!strcmp(m, "min") || !strcmp(m, "max")) && call && na == 1 && a[0].v.clo &&
+            (!a[0].lab[0] || !strcmp(a[0].lab, "by"))) {
+            /* `xs.max { a, b in a.n < b.n }`: the loop Swift runs, from the first item */
+            bool mx = m[1] == 'a';
+            if (!wordOnly(r->s)) return false;
+            char bn[48], ev[48];
+            freshName(cx, cx->declName[0] ? cx->declName : (mx ? "best" : "least"), bn, sizeof(bn));
+            if (findTy(cx, et)) {
+                char b[48];
+                lowFirst(et, b, sizeof(b));
+                freshName(cx, b, ev, sizeof(ev));
+            } else freshName(cx, "x", ev, sizeof(ev));
+            if (!strcmp(ev, bn)) freshName(cx, "item", ev, sizeof(ev));
+            XV c;
+            if (!xCloBody(cx, &a[0].v, et, mx ? bn : ev, et, mx ? ev : bn, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt)
+                return false;
+            if (!preAdd(cx, "let %s: %s = %s[0]; loop %s in %s { if %s { %s = %s; } }", bn, et, r->s, ev, r->s, c.s, bn,
+                        ev))
+                return false;
+            addVs(cx, bn, et, scopeEnd(cx, cx->line));
+            cx->forms |= F_CLOSURE;
+            if (!xset(v, et, P_ATOM, "%s", bn)) return false;
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
@@ -1647,9 +1796,13 @@ static bool xAtom(SCx *cx, XV *v) {
     }
     if (t->k == K_STR) {
         g_p++;
+        size_t pl = strlen(cx->pre);
+        int nv0 = cx->nv;
         if (!xString(cx, i, v)) return false;
         if (v->sym) {
-            /* as a value, the pieces are joined */
+            /* as a value, the pieces are joined: read once more, so once only */
+            cx->pre[pl] = '\0';
+            cx->nv = nv0;
             XV w;
             if (!interpText(cx, i, &w)) return false;
             *v = w;
@@ -1729,6 +1882,15 @@ static bool xAtom(SCx *cx, XV *v) {
     }
     if (tIs(i, "{")) return xClosure(i, v);
     if (tIs(i, ".") && g_t[i + 1].k == K_ID && i + 1 < g_lim) {
+        char cn[48];
+        tokText(i + 1, cn, sizeof(cn));
+        const char *raw = enumCase(cx, NULL, cn);
+        if (raw && !(i + 2 < g_lim && tIs(i + 2, "("))) {
+            /* an enum's case is its text */
+            g_p = i + 2;
+            cx->forms |= F_ENUM;
+            return xset(v, "Text", P_ATOM, "%s", raw);
+        }
         /* `.whitespaces` */
         g_p = i + 2;
         xset(v, "", P_ATOM, "%.*s", (int)(g_t[i + 1].b - g_t[i + 1].a), g_t[i + 1].a);
@@ -1749,6 +1911,28 @@ static bool xAtom(SCx *cx, XV *v) {
         return true;
     }
     if (isKeyword(i)) return false;
+    SEnum *En = findEnum(cx, nm);
+    if (En && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == K_ID) {
+        char mn[48];
+        tokText(i + 2, mn, sizeof(mn));
+        const char *raw = enumCase(cx, En, mn);
+        cx->forms |= F_ENUM;
+        if (raw && !(i + 3 < g_lim && tIs(i + 3, "("))) {
+            g_p = i + 3;
+            return xset(v, "Text", P_ATOM, "%s", raw);
+        }
+        for (int k = 0; k < En->nfn; k++)
+            if (!strcmp(En->fs[k], mn) && i + 3 < g_lim && tIs(i + 3, "(")) {
+                g_p = i + 3;
+                XArg *a = (XArg *)calloc(8, sizeof(XArg));
+                if (!a) return false;
+                int na = xArgs(cx, g_p, a, 8);
+                bool ok = na >= 0 && xCall(cx, En->fa[k], a, na, v);
+                free(a);
+                return ok;
+            }
+        return false;
+    }
     g_p++;
     if (at("(")) {
         XArg *a = (XArg *)calloc(8, sizeof(XArg));
@@ -2151,6 +2335,58 @@ static bool xNeg(SCx *cx, int from, int to, XV *v) {
 
 /* an `if` or `guard` condition: parts joined by `,`, each a test or `let x = e`;
  * binds gets the `let`s the block starts with; scope is the bound names' last line */
+/* A part of a condition made `let (n, nOk) = try_parse_int(parts[2]);` before the line, but the
+ * parts before it come first in Swift (`guard parts.count == 3, let n = Int(parts[2])`): the
+ * parse runs only when they hold. */
+static bool orderPre(SCx *cx, size_t pl, SBuf *c, bool negate) {
+    char added[700];
+    snprintf(added, sizeof(added), "%s", cx->pre + pl);
+    size_t al = strlen(added);
+    while (al && added[al - 1] == ' ') added[--al] = '\0';
+    const char *p = added;
+    while (*p == ' ') p++;
+    if (strncmp(p, "let (", 5)) return false;
+    const char *cm = strchr(p + 5, ',');
+    const char *cp = cm ? strchr(cm, ')') : NULL;
+    if (!cm || !cp || strncmp(cp, ") = ", 4)) return false;
+    const char *rest = cp + 4;
+    size_t rl = strlen(rest);
+    if (rl < 2 || rest[rl - 1] != ';' || memchr(rest, ';', rl - 1)) return false;
+    char A[48], B[48], ty[64];
+    snprintf(A, sizeof(A), "%.*s", (int)(cm - (p + 5)), p + 5);
+    const char *bs = cm + 1;
+    while (*bs == ' ') bs++;
+    snprintf(B, sizeof(B), "%.*s", (int)(cp - bs), bs);
+    if (!strncmp(rest, "try_parse_int(", 14)) snprintf(ty, sizeof(ty), "Int");
+    else if (!strncmp(rest, "try_parse_real(", 15)) snprintf(ty, sizeof(ty), "Real");
+    else {
+        const char *lp = strchr(rest, '(');
+        char fnm[48];
+        if (!lp || lp - rest >= (long)sizeof(fnm)) return false;
+        snprintf(fnm, sizeof(fnm), "%.*s", (int)(lp - rest), rest);
+        SFn *F = findFn(cx, fnm);
+        if (!F || !F->opt) return false;
+        snprintf(ty, sizeof(ty), "%s", F->ret);
+    }
+    char ok[48], a2[48], b2[48], t[64], zero[64];
+    freshName(cx, "fieldsOk", ok, sizeof(ok));
+    snprintf(t, sizeof(t), "%sTry", A);
+    freshName(cx, t, a2, sizeof(a2));
+    snprintf(t, sizeof(t), "%sTryOk", A);
+    freshName(cx, t, b2, sizeof(b2));
+    zeroOf(ty, zero, sizeof(zero));
+    cx->pre[pl] = '\0';
+    bool good = negate ? preAdd(cx, "let %s: Bool = !(%s);", ok, c->s) : preAdd(cx, "let %s: Bool = %s;", ok, c->s);
+    if (!good || !preAdd(cx, "let %s: %s = %s; let %s: Bool = false; if %s { let (%s, %s) = %.*s; %s = %s; %s = %s; }", A,
+                         ty, zero, B, ok, a2, b2, (int)(rl - 1), rest, A, a2, B, b2))
+        return false;
+    addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
+    c->u = 0;
+    c->s[0] = '\0';
+    bputf(c, negate ? "!%s" : "%s", ok);
+    return c->ok;
+}
+
 static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn, char *binds, size_t bn, int scope) {
     SBuf c, b;
     binit(&c, cond, cn);
@@ -2167,9 +2403,11 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
             tokText(i + 1, nm, sizeof(nm));
             snprintf(dn, sizeof(dn), "%s", cx->declName);
             snprintf(cx->declName, sizeof(cx->declName), "%s", nm);
+            size_t pl = strlen(cx->pre);
             bool got = xSub(cx, i + 3, e, &x);
             snprintf(cx->declName, sizeof(cx->declName), "%s", dn);
             if (!got || !x.opt) return false;
+            if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, negate)) return false;
             if (n++) bput(&c, negate ? " || " : " && ");
             bool simple = wordOnly(x.has) || (strchr(x.has, '(') && !strchr(x.has, ' '));
             if (negate) bputf(&c, simple ? "!%s" : "!(%s)", x.has);
@@ -2190,9 +2428,11 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
             }
             cx->forms |= F_OPT;
         } else {
+            size_t pl = strlen(cx->pre);
             if (negate) {
                 if (!xNeg(cx, i, e, &x)) return false;
             } else if (!xSub(cx, i, e, &x) || strcmp(x.t, "Bool") || x.opt) return false;
+            if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, negate)) return false;
             if (n++) {
                 bput(&c, negate ? " || " : " && ");
                 paren(&x, negate ? P_OR + 1 : P_AND + 1);
@@ -2418,6 +2658,15 @@ static bool xDecl(SCx *cx, int from, int to, SBuf *o) {
         if (v) snprintf(v->has, sizeof(v->has), "%s", hn);
         return o->ok;
     }
+    char made[64];
+    snprintf(made, sizeof(made), "let %s: ", nm);
+    const char *mp = have && !x.pipe ? strstr(cx->pre, made) : NULL;
+    if (mp && (mp == cx->pre || mp[-1] == ' ')) {
+        /* `let best = xs.max { ... }!`: the loop before the line made `best` */
+        if (strcmp(x.s, nm)) bputf(o, "%s = %s;", nm, x.s);
+        addVs(cx, nm, ty, scopeEnd(cx, cx->line));
+        return o->ok;
+    }
     if (!have) bputf(o, "let %s: %s = %s;", nm, ty, zero);
     else if (x.pipe) {
         char st[1500];
@@ -2611,7 +2860,7 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
                     XV pv;
                     bool low = tIs(ae - 1, "...");
                     if (low ? !xSub(cx, k, ae - 1, &pv) : !xSub(cx, k + 1, ae, &pv)) return false;
-                    if (strcmp(pv.t, subj[0].t)) return false;
+                    if (strcmp(pv.t, subj[0].t) && !(!strcmp(subj[0].t, "Real") && !strcmp(pv.t, "Int"))) return false;
                     bputf(&a, "%s %s %s", subj[0].s, low ? ">=" : tIs(k, "...") ? "<=" : "<", pv.s);
                 } else if (ns == 1) {
                     XV pv;
@@ -2739,6 +2988,38 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
         addVs(cx, p2, et, scope);
         cx->forms |= F_BLOCK;
         return o->ok;
+    }
+    /* `for (k, v) in m.sorted(by: { $0.key < $1.key })`: the keys in order */
+    if (pair && g_t[in + 1].k == K_ID && tIs(in + 2, ".") && tIs(in + 3, "sorted")) {
+        int cf = tIs(in + 4, "(") && tIs(in + 5, "by") && tIs(in + 6, ":") && tIs(in + 7, "{") ? in + 7
+                 : tIs(in + 4, "{") ? in + 4 : -1;
+        int cc = cf > 0 ? closeOf(cf) : -1;
+        char mn[48];
+        tokText(in + 1, mn, sizeof(mn));
+        SVar *mv = findVs(cx, mn);
+        if (cc > 0 && (cc == ob - 1 || (cc == ob - 2 && tIs(ob - 1, ")"))) && mv && isMap(mv->ty) && !mv->alias[0]) {
+            /* the closure: `$0.key < $1.key`, or `a, b in a.key < b.key` */
+            char c0[32] = "$0", c1[32] = "$1";
+            int b = cf + 1;
+            if (g_t[b].k == K_ID && tIs(b + 1, ",") && g_t[b + 2].k == K_ID && tIs(b + 3, "in")) {
+                tokText(b, c0, sizeof(c0));
+                tokText(b + 2, c1, sizeof(c1));
+                b += 4;
+            }
+            if (tIs(b, "return")) b++;
+            if (cc == b + 7 && tIs(b, c0) && tIs(b + 1, ".") && tIs(b + 2, "key") && (tIs(b + 3, "<") || tIs(b + 3, ">")) &&
+                tIs(b + 4, c1) && tIs(b + 5, ".") && tIs(b + 6, "key")) {
+                g_lim = sl;
+                char vt[64];
+                valOf(mv->ty, vt, sizeof(vt));
+                bputf(o, "loop %s in %s(keys(%s)) {", p1, tIs(b + 3, "<") ? "sorted" : "sorted_desc", mn);
+                snprintf(binds, bn, "let %s: %s = %s[%s];", p2, vt, mn, p1);
+                addVs(cx, p1, "Text", scope);
+                addVs(cx, p2, vt, scope);
+                cx->forms |= F_BLOCK | F_MAP;
+                return o->ok;
+            }
+        }
     }
     XV s;
     bool ok = xSub(cx, in + 1, ob, &s);
@@ -3237,6 +3518,162 @@ static bool xStruct(SCx *cx, int from, int to, SBuf *o) {
     return o->ok;
 }
 
+/* a function's head at token fi (`func`), as readFunc reads one */
+static bool parseSig(SCx *cx, int fi, int lim, const char *name, int line, int end, SFn *F) {
+    if (!tIs(fi, "func") || g_t[fi + 1].k != K_ID || !tIs(fi + 2, "(")) return false;
+    int c = closeOf(fi + 2);
+    if (c < 0 || c > lim) return false;
+    memset(F, 0, sizeof(*F));
+    snprintf(F->name, sizeof(F->name), "%s", name);
+    F->line = line;
+    F->end = end;
+    for (int k = fi + 3; k < c;) {
+        int e = findTop(k, c, ",");
+        if (e < 0) e = c;
+        int col = findTop(k, e, ":");
+        if (col < 0 || F->np >= 8 || g_t[col - 1].k != K_ID) return false;
+        int de = findTop(col + 1, e, "=");
+        tokText(col - 1, F->pn[F->np], sizeof(F->pn[0]));
+        if (tIs(col + 1, "inout") ||
+            !swType(cx, g_t[col + 1].a, g_t[(de > 0 ? de : e) - 1].b, F->pt[F->np], sizeof(F->pt[0])))
+            return false;
+        F->np++;
+        k = e + 1;
+    }
+    int ob = findTop(c + 1, lim, "{");
+    if (ob < 0) return false;
+    if (tIs(c + 1, "->")) {
+        int re = ob - 1;
+        if (tIs(re, "?")) {
+            F->opt = true;
+            re--;
+        }
+        if (re < c + 2 || !swType(cx, g_t[c + 2].a, g_t[re].b, F->ret, sizeof(F->ret))) return false;
+    }
+    return true;
+}
+
+/* `enum Grade: String { case a = "A", b = "B"; static func from(_ x: Double) -> Grade { ... } }`:
+ * its cases are texts, its static functions top-level functions named for it */
+static void readEnum(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    if (cx->nen >= 8 || !lexRange(L->a, cx->L[L->spanEnd].b) || !tIs(0, "enum") || g_t[1].k != K_ID) return;
+    int ob = findTop(2, g_nt, "{");
+    if (ob < 0) return;
+    int cb = closeOf(ob);
+    if (cb < 0) return;
+    if (ob > 2) {
+        /* a raw type: texts only */
+        if (!tIs(2, ":") || ob != 4 || !(tIs(3, "String") || tIs(3, "Character"))) return;
+    }
+    SEnum E;
+    memset(&E, 0, sizeof(E));
+    tokText(1, E.name, sizeof(E.name));
+    E.line = l;
+    /* the names first, so a function may give the enum */
+    if (findEnum(cx, E.name)) return;
+    cx->en[cx->nen] = E;
+    cx->nen++;
+    SEnum *P = &cx->en[cx->nen - 1];
+    int nf0 = cx->nf;
+    bool ok = true;
+    for (int i = ob + 1; i < cb && ok;) {
+        if (tIs(i, ";")) {
+            i++;
+            continue;
+        }
+        int e = stmtEnd(i, cb);
+        if (tIs(i, "case")) {
+            for (int k = i + 1; k < e && ok;) {
+                int ce = findTop(k, e, ",");
+                if (ce < 0) ce = e;
+                if (g_t[k].k != K_ID || P->nc >= 24) {
+                    ok = false;
+                    break;
+                }
+                tokText(k, P->cn[P->nc], sizeof(P->cn[0]));
+                if (ce == k + 1) snprintf(P->cr[P->nc], sizeof(P->cr[0]), "\"%s\"", P->cn[P->nc]);
+                else if (ce == k + 3 && tIs(k + 1, "=") && g_t[k + 2].k == K_STR)
+                    snprintf(P->cr[P->nc], sizeof(P->cr[0]), "\"%.*s\"", (int)(g_t[k + 2].b - g_t[k + 2].a), g_t[k + 2].a);
+                else ok = false;
+                P->nc++;
+                k = ce + 1;
+            }
+        } else if (tIs(i, "static") && tIs(i + 1, "func") && g_t[i + 2].k == K_ID && P->nfn < 6 && cx->nf < 32) {
+            char fs[32], fa[48], cap[32];
+            tokText(i + 2, fs, sizeof(fs));
+            capFirst(fs, cap, sizeof(cap));
+            lowFirst(E.name, fa, sizeof(fa));
+            size_t fl = strlen(fa);
+            snprintf(fa + fl, sizeof(fa) - fl, "%s", cap);
+            if (findFn(cx, fa) || !parseSig(cx, i + 1, e, fa, l, L->spanEnd, &cx->f[cx->nf])) ok = false;
+            else {
+                cx->nf++;
+                snprintf(P->fs[P->nfn], sizeof(P->fs[0]), "%s", fs);
+                snprintf(P->fa[P->nfn], sizeof(P->fa[0]), "%s", fa);
+                P->nfn++;
+            }
+        } else ok = false;
+        i = e;
+    }
+    if (!ok || !P->nc) {
+        cx->nen--;
+        cx->nf = nf0;
+    }
+}
+
+/* the enum in Aether: its static functions; with none, nothing */
+static int xEnum(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
+    char nm[48];
+    tokText(1, nm, sizeof(nm));
+    SEnum *E = findEnum(cx, nm);
+    if (!E) return R_FAIL;
+    cx->forms |= F_ENUM;
+    if (!E->nfn) {
+        snprintf(why, wn, "Aether has no `enum`: its cases are texts, `.%s` is `%s`", E->cn[0], E->cr[0]);
+        return R_DEL;
+    }
+    int ob = findTop(2, g_nt, "{");
+    int cb = closeOf(ob);
+    int n = 0;
+    for (int i = ob + 1; i < cb;) {
+        if (tIs(i, ";")) {
+            i++;
+            continue;
+        }
+        int e = stmtEnd(i, cb);
+        if (tIs(i, "static") && tIs(i + 1, "func")) {
+            char fs[32];
+            tokText(i + 2, fs, sizeof(fs));
+            SFn *F = NULL;
+            for (int k = 0; k < E->nfn; k++)
+                if (!strcmp(E->fs[k], fs)) F = findFn(cx, E->fa[k]);
+            if (!F) return R_FAIL;
+            int c = closeOf(i + 3);
+            int ob2 = findTop(c + 1, e, "{");
+            int cb2 = ob2 > 0 ? closeOf(ob2) : -1;
+            if (cb2 < 0 || cb2 >= e) return R_FAIL;
+            if (n++) bput(o, " ");
+            bputf(o, "fn %s(", F->name);
+            for (int p = 0; p < F->np; p++) bputf(o, "%s%s: %s", p ? ", " : "", F->pn[p], F->pt[p]);
+            if (F->opt) bputf(o, ") -> (%s, Bool) { ", F->ret);
+            else bputf(o, ") -> %s { ", F->ret[0] ? F->ret : "Void");
+            int mark = cx->nv;
+            for (int p = 0; p < F->np; p++) addVs(cx, F->pn[p], F->pt[p], cx->L[l].spanEnd);
+            int sf = cx->curFn;
+            cx->curFn = (int)(F - cx->f);
+            bool ok = xStmts(cx, ob2 + 1, cb2, o);
+            cx->curFn = sf;
+            cx->nv = mark;
+            if (!ok) return R_FAIL;
+            bput(o, " }");
+            cx->forms |= F_FUN;
+        }
+        i = e;
+    }
+    return o->ok ? R_OK : R_FAIL;
+}
+
 /* `func f(_ a: Int, b: String) -> T {` */
 static bool xFuncHead(SCx *cx, int l, SBuf *o) {
     if (!tIs(0, "func") || g_t[1].k != K_ID || !tIs(2, "(")) return false;
@@ -3341,6 +3778,7 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
         if (!xStruct(cx, 0, g_nt, o)) return R_FAIL;
         return R_OK;
     }
+    if (tIs(0, "enum")) return xEnum(cx, l, o, why, wn);
     if (tIs(0, "func")) {
         if (L->spanEnd > l || !L->opener) return R_FAIL;
         return xFuncHead(cx, l, o) ? R_OK : R_FAIL;
@@ -3381,6 +3819,43 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     }
     if (!xStmts(cx, 0, g_nt, o)) return R_FAIL;
     return o->ok ? R_OK : R_FAIL;
+}
+
+/* An enum already told is gone from the program: its function, `fn gradeFrom(...) -> Text`, says
+ * that `Grade.from(x)` is `gradeFrom(x)`, and its `ret "A"` that `.a` is `"A"`. */
+static void reviveEnums(SCx *cx) {
+    for (int i = 0; i < cx->nf && cx->nen < 8; i++) {
+        SFn *F = &cx->f[i];
+        if (F->line < 1 || F->line > cx->n || !aethLine(&cx->L[F->line]) || strcmp(F->ret, "Text")) continue;
+        const char *nm = F->name;
+        int u = 1;
+        while (nm[u] && !isupper((unsigned char)nm[u])) u++;
+        if (!nm[u]) continue;
+        char en[48], fs[48], pat[112];
+        snprintf(en, sizeof(en), "%c%.*s", toupper((unsigned char)nm[0]), u - 1, nm + 1);
+        snprintf(fs, sizeof(fs), "%c%s", tolower((unsigned char)nm[u]), nm + u + 1);
+        snprintf(pat, sizeof(pat), "%s.%s(", en, fs);
+        if (findEnum(cx, en) || !strstr(cx->src, pat)) continue;
+        SEnum *E = &cx->en[cx->nen++];
+        memset(E, 0, sizeof(*E));
+        snprintf(E->name, sizeof(E->name), "%s", en);
+        E->line = F->line;
+        snprintf(E->fs[0], sizeof(E->fs[0]), "%s", fs);
+        snprintf(E->fa[0], sizeof(E->fa[0]), "%s", nm);
+        E->nfn = 1;
+        int last = F->end > F->line ? F->end : F->line;
+        for (int l = F->line; l <= last; l++)
+            for (const char *c = cx->L[l].a; c && c + 5 < cx->L[l].b && E->nc < 24; c++) {
+                if (strncmp(c, "ret \"", 5)) continue;
+                const char *s = c + 5, *e = s;
+                while (e < cx->L[l].b && (isalnum((unsigned char)*e) || *e == '_')) e++;
+                if (e == s || e - s > 30 || *e != '"') continue;
+                snprintf(E->cn[E->nc], sizeof(E->cn[0]), "%.*s", (int)(e - s), s);
+                for (char *q = E->cn[E->nc]; *q; q++) *q = (char)tolower((unsigned char)*q);
+                snprintf(E->cr[E->nc], sizeof(E->cr[0]), "\"%.*s\"", (int)(e - s), s);
+                E->nc++;
+            }
+    }
 }
 
 static SCx *planFor(const char *src) {
@@ -3467,9 +3942,11 @@ static SCx *planFor(const char *src) {
                 STy *T;
                 readStruct(cx, 0, g_nt, &T);
             }
-        } else if (firstWord(L, "func")) readFunc(cx, l);
+        } else if (firstWord(L, "enum")) readEnum(cx, l);
+        else if (firstWord(L, "func")) readFunc(cx, l);
         else if (aethLine(L) && (firstWord(L, "type") || firstWord(L, "fn"))) learnAeth(cx, l);
     }
+    reviveEnums(cx);
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
         if (L->kind != L_CODE || L->inSpan) {
@@ -3568,6 +4045,28 @@ bool aetherLooksLikeSwift(const char *src) {
 
 /* ---- the hint ---- */
 
+/* The program's own sort by computed keys, for the lines the hint does not
+ * tell: a generic example read `"points"` ascending once (round 1363). */
+static bool sortKeyForm(SBuf *h, SCx *cx, const bool *told, const char *lead) {
+    for (int l = 1; l <= cx->n; l++) {
+        SLine *L = &cx->L[l];
+        if (told[l] || L->res != R_OK || L->inSpan || !(L->forms & F_SORTKEY)) continue;
+        const char *eq = strstr(L->xl, " = sorted_by");
+        if (!eq) continue;
+        const char *s = eq;
+        while (s > L->xl && (wordCh(s[-1]))) s--;
+        const char *e = strchr(eq, ';');
+        if (!e || s == eq || e - s > 400) continue;
+        if (h->u + (size_t)(e - s) + 200 > 2400) return false;
+        bputf(h, "%sa sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
+                 "closure has `>`: ", lead);
+        if (L->spanEnd > l) bputf(h, "lines %d to %d are `... %.*s; ...`", l, L->spanEnd, (int)(e - s), s);
+        else bputf(h, "line %d is `... %.*s; ...`", l, (int)(e - s), s);
+        return true;
+    }
+    return false;
+}
+
 /* the forms for lines the hint does not tell, most needed first */
 static const struct {
     unsigned bit;
@@ -3589,11 +4088,15 @@ static const struct {
                  "xs { ys = ys + [f(x)]; }`" },
     { F_SORT, "`xs.sorted { $0.n > $1.n }` is `sorted_by_desc(xs, \"n\")`, and a computed key goes in a row type "
               "first" },
-    { F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first: `sorted_by_desc(sorted_by(rows, "
-                 "\"name\"), \"points\")`" },
+    { F_SORTKEY, "a sort by computed keys sorts rows that hold them, last key first, `sorted_by_desc` where the "
+                 "closure has `>`: `sorted_by_desc(sorted_by(rows, \"name\"), \"points\")`" },
     { F_METHOD, "`s.lowercased()` is `lower(s)`, `xs.count` is `length(xs)`, `s.isEmpty` is `s == \"\"`, "
                 "`xs.joined(separator: \", \")` is `join(xs, \", \")` and `m.keys.sorted()` is `sorted(keys(m))`" },
     { F_FMT, "`String(format: \"%.2f\", x)` is `format_float(x, 2)`" },
+    { F_ENUM, "an `enum` with text cases is texts: `.a` and `Grade.a` are `\"A\"`, `g.rawValue` is `g`, and its `static "
+              "func from(...)` is `fn gradeFrom(...)`" },
+    { F_GROUP, "`Dictionary(grouping: xs, by: { $0.k })` is `let m: Map[Text, T[]] = {}; loop x in xs { m[x.k] = get(m, "
+               "x.k, []) + [x]; }`" },
     { F_CONV, "`Double(n)` is `real(n)`, `Int(s)` is `let (n, ok) = try_parse_int(s);`, and `/` on two Ints is `div`" },
     { F_BLOCK, "`for x in xs {` is `loop x in xs {` and `for i in 0..<n {` is `loop i in 0..n {`" },
     { F_RANGE, "`(0...20).contains(x)` is `x >= 0 && x <= 20`" },
@@ -3772,6 +4275,8 @@ static const char *swHint(int line) {
             if (told[l] || L->res != R_FAIL || L->inSpan) continue;
             const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
             if (hasText(L->a, e, "print(")) pending |= F_PRINT;
+            if (startsWord(L->a, e, "enum")) pending |= F_ENUM;
+            if (hasText(L->a, e, "Dictionary(grouping")) pending |= F_GROUP;
             if (hasText(L->a, e, "?")) pending |= F_OPT;
             if (hasText(L->a, e, "sorted")) pending |= F_SORT;
             if (hasText(L->a, e, "$0") || hasText(L->a, e, " in\n") || hasText(L->a, e, ".map")) pending |= F_CLOSURE;
@@ -3786,6 +4291,11 @@ static const char *swHint(int line) {
                 unsigned bit = kForms[i].bit;
                 if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
                 if (h.u + strlen(kForms[i].text) + 60 > 2400) continue;
+                if (bit == F_SORTKEY && sortKeyForm(&h, cx, told, nf == 0 ? ": in Aether, " : "; ")) {
+                    shown |= bit;
+                    nf++;
+                    continue;
+                }
                 bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", kForms[i].text);
                 shown |= bit;
                 nf++;

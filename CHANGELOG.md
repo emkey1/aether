@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-8
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's rounds 1363 and 1365, the Swift series.
+
+- The Swift module tells an `enum` with text cases (`enum Grade: String { case a = "A", ... }`): its `static func`s
+  as functions named for it (`Grade.from(avg)` is `gradeFrom(avg)`, with its `switch` over ranges as an `if` chain),
+  `.a` and `Grade.a` as `"A"` and `.rawValue` as the value itself, also after the enum's lines are mended away.
+- It also tells `Dictionary(grouping: xs, by: { $0.k })` as a map of lists filled by a loop, `for (k, v) in
+  m.sorted(by: { $0.key < $1.key })` as a loop over `sorted(keys(m))`, `xs.max { a, b in ... }` and `min` as the loop
+  Swift runs, a map's `filter { ... }` and `.keys` after it, and a closure over a map's entries written `{ (k, v) in
+  ... }`.
+- A `guard a, b, let n = Int(parts[2]), ... else` keeps Swift's order: the parse runs only when the checks before it
+  hold, so a short line no longer stops at an index past the end. A closure inside a closure keeps the outer `$0`.
+- The form for a sort by computed keys quotes the program's own sort, with `sorted_by_desc` where the closure has
+  `>` (round 1363 sorted its table by points lowest first from the generic example).
+
 ## 2026-12-10-7
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

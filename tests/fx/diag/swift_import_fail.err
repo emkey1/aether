@@ -3,3 +3,4 @@ this is Swift: delete line 1: Aether's builtins need no import.
 `type Best { home: Text; away: Text; hg: Int; ag: Int; } let best: Best = new Best { }; let hasBest: Bool = false;`
 `let t: Team = if has(table, name) { table[name] } else { new Team { name: name } };`
 are still Swift
+lines 54 to 58 are `... rankedRows = sorted_by_desc(sorted_by_desc(sorted_by(rankedRows, "name"), "diff"), "points"); ...`

@@ -1,0 +1,5 @@
+this is Swift: in Aether the line is `let byStudent: Map[Text, Entry[]] = {}; loop entry in entries { byStudent[entry.student] = get(byStudent, entry.student, []) + [entry]; }`.
+`loop name in sorted(keys(byStudent)) { let list: Entry[] = byStudent[name];`
+`let best: Entry = list[0]; loop entry in list { if best.score < entry.score || (best.score == entry.score && best.subject > entry.subject) { best = entry; } }`
+, best ", best.subject, ", ", gradeFrom(avg)); }`
+subjectParts = subjectParts + [bySubjectEntry.key + " " + format_float(real(sum(items)) / real(length(bySubjectEntry.value)), 1)]; }`

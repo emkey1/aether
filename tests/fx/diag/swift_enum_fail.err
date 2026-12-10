@@ -1,0 +1,4 @@
+this is Swift: delete line 1: Aether's builtins need no import.
+Lines 4 to 14, 16 to 20
+`fn gradeFrom(avg: Real) -> Text { if avg >= 90 { ret "A"; } else if avg >= 80 && avg < 90 { ret "B"; } else if avg >= 70 && avg < 80 { ret "C"; } else { ret "F"; } }`
+`let fieldsOk: Bool = !(length(parts) != 3 || parts[0] == "" || parts[1] == ""); let score: Int = 0; let scoreOk: Bool = false; if fieldsOk { let (scoreTry, scoreTryOk) = try_parse_int(parts[2]); score = scoreTry; scoreOk = scoreTryOk; } if !fieldsOk || !scoreOk || !(score >= 0 && score <= 100) { skipped += 1; continue; }`
