@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-6
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1360, the F# series' second task.
+
+- The F# module tells .NET's maps: `Dictionary<string, T>()` (and `ResizeArray<T>()`) as `{}` (and `[]`),
+  `dict [ "a", 1.5; ... ]` and `Map.ofList` as a map literal, records with `mutable` fields, `match
+  d.TryGetValue(k) with | true, v -> ... | _ -> ...` as `let vOk: Bool = has(d, k);` with its arms as `if vOk { let
+  v: T = d[k];` and `} else {`, the same `match` in parentheses as a value (`if has(d, k) { d[k] } else { 0 }`),
+  `for KeyValue(k, v) in d do` and `for kv in d do` with `kv.Key` and `kv.Value`, a map sorted by its keys
+  (`Seq.sortBy (fun kv -> kv.Key)`) as `sorted(keys(d))`, and a map sorted by a value (`fun kv -> (-kv.Value.F,
+  kv.Key)`) as a declared row type, a loop that fills it and the stable sorts.
+- It also tells `List.iter (fun x -> ...)` as a loop, `sprintf`, and a pipeline that ends in `|> printfn "...%s"` as
+  the print, and names a step's list from the map it came from (`totalsKeys`, not `namesNames`).
+- A body indented under a deleted `let main argv =` no longer joins the `match` arm above it, and a mended
+  `} else {` keeps its block: the hint closes it where its indentation ends.
+
 ## 2026-12-10-5
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

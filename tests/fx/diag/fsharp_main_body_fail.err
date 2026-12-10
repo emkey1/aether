@@ -1,0 +1,2 @@
+this is F#: in Aether the line is `fn fact(n: Int) -> Int { ret if n <= 1 { 1 } else { n * fact(n - 1) }; }`.
+`} else { fx { println("other"); } }` and `fx { println("done"); }`.

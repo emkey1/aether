@@ -1,0 +1,4 @@
+this is F#: in Aether the line is `let itemsNames: Text[] = []; loop i in items { itemsNames = itemsNames + [i.Name]; } let names: Text = join(itemsNames, ", ");`.
+`loop i in items { fx { println(i.Name, " ", i.Qty); } }`
+`fn describe(i: Item) -> Text { ret i.Name + " x" + int_to_text(i.Qty); }`
+!namesNames

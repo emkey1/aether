@@ -1,0 +1,50 @@
+
+// orders: customer,item,qty
+let prices: Map[Text, Real] = {"tea": 2.50, "cake": 3.00, "milk": 1.20, "bread": 2.00};
+
+type Totals { Orders: Int; Units: Int; Spent: Real; Big: Bool; }
+
+let orders: Text[] = ["Ann,tea,2", "bob,cake,3", "ann,milk,3", "cy,bread,10", "bad line", ",tea,1", "dee,coffee,2", "bob,cake,0", "Ann,tea,25", "cy,,4", "BOB,Tea,4", "eve,bread,3", "Eve,bread,2", "fra,milk,x", "ann,cake,8"];
+
+let totals: Map[Text, Totals] = {};
+let units: Map[Text, Int] = {};
+let skipped: Int = 0;
+
+loop line in orders {
+  let parts: Text[] = []; loop p in split(line, ",") { parts = parts + [trim(p)]; }
+  if length(parts) != 3 || parts[0] == "" {
+    skipped = skipped + 1;
+  } else {
+    let key: Text = lower(parts[0]);
+    let item: Text = parts[1];
+    let (q, qOk) = try_parse_int(parts[2]);
+    if qOk && q >= 1 && q <= 20 && has(prices, item) {
+        let cost: Real = real(q) * prices[item];
+        match totals.TryGetValue(key) with
+        | true, t ->
+            t.Orders <- t.Orders + 1
+            t.Units <- t.Units + q
+            t.Spent <- t.Spent + cost
+            if cost > 20.0 then t.Big <- true
+        | _ ->
+            totals.[key] <- { Orders = 1; Units = q; Spent = cost; Big = cost > 20.0 }
+        units.[item] <- (match units.TryGetValue(item) with | true, n -> n | _ -> 0) + q
+    | _ -> skipped <- skipped + 1
+
+for KeyValue(name, t) in totals |> Seq.sortBy (fun kv -> kv.Key) do
+  printfn "%s: %d orders, %d units, %.2f%s" name t.Orders t.Units t.Spent (if t.Big then " big" else "")
+
+totals
+|> Seq.sortBy (fun kv -> (-kv.Value.Spent, kv.Key))
+|> Seq.map (fun kv -> kv.Key)
+|> String.concat ", "
+|> printfn "by spent: %s"
+
+let itemParts =
+  units
+  |> Seq.sortBy (fun kv -> (-kv.Value, kv.Key))
+  |> Seq.map (fun kv -> sprintf "%s %d" kv.Key kv.Value)
+  |> String.concat ", "
+printfn "items: %s" itemParts
+
+printfn "skipped: %d" skipped
