@@ -196,14 +196,15 @@ target_link_libraries(aether PRIVATE pscal_core_static Threads::Threads m)
 # ---- iOS build check ------------------------------------------------------------
 # The iOS app force-includes pscal-core's vproc shim, which brings in <unistd.h> and
 # <fcntl.h>, and runs every front end as a thread of one process. aether_ios_check
-# compiles Aether's own sources that way (thread-locals on, unoptimised so a table
-# nothing writes still shows); tools/check_ios_build.sh builds it and, on macOS, lists
-# a writable static. Not part of `all`: the ctest builds it.
+# compiles Aether's sources and rea's that way (PSCAL_TARGET_IOS, so thread-locals
+# on; unoptimised so a table nothing writes still shows); tools/check_ios_build.sh
+# builds it and, on macOS, lists a writable static. Not part of `all`: the ctest
+# builds it.
 set(AETHER_FRONTEND_SOURCES ${AETHER_SOURCES})
-list(FILTER AETHER_FRONTEND_SOURCES INCLUDE REGEX "/src/aether/")
+list(FILTER AETHER_FRONTEND_SOURCES INCLUDE REGEX "/src/(aether|rea)/")
 add_library(aether_ios_check OBJECT EXCLUDE_FROM_ALL ${AETHER_FRONTEND_SOURCES})
 target_compile_definitions(aether_ios_check PRIVATE
-    $<TARGET_PROPERTY:aether,COMPILE_DEFINITIONS> PSCAL_THREAD_LOCAL=_Thread_local)
+    $<TARGET_PROPERTY:aether,COMPILE_DEFINITIONS> PSCAL_TARGET_IOS)
 target_link_libraries(aether_ios_check PRIVATE pscal_core_static Threads::Threads)
 target_compile_options(aether_ios_check PRIVATE "SHELL:-include unistd.h" "SHELL:-include fcntl.h" -O0)
 include(CheckCCompilerFlag)
