@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// scores: student,subject,score
+record Entry(string Student, string Subject, int Score);
+
+static class Program {
+    static string Grade(double avg) => avg switch {
+        >= 90 => "A",
+        >= 80 => "B",
+        >= 70 => "C",
+        _ => "F"
+    };
+
+    static void Main() {
+        var lines = new[] {
+            "Ann,math,87", "BO,math,95", "bo,art,88", "cy,sci,91", "ann,art,71",
+            "ann,sci,94", "dee,hist,55", "cy,sci,89", "bad line", ",art,62",
+            "dee,,50", "eve,pad,101", "eve,pad,x", "Bo, hist , 92"
+        };
+
+        var entries = new List<Entry>();
+        int skipped = 0;
+
+        foreach (var line in lines) {
+            var parts = line.Split(',').Select(p => p.Trim()).ToArray();
+            if (parts.Length != 3 || parts[0] == "" || parts[1] == "" || !int.TryParse(parts[2], out int score) || score < 0 || score > 100) { skipped++; continue; }
+            entries.Add(new Entry(parts[0].ToLower(), parts[1].ToLower(), score));
+        }
+
+        foreach (var g in entries.GroupBy(e => e.Student).OrderBy(g => g.Key)) {
+            var avg = g.Average(e => e.Score);
+            var best = g.OrderByDescending(e => e.Score).ThenBy(e => e.Subject).First();
+            Console.WriteLine($"{g.Key}: {g.Count()} scores, avg {avg:F1}, best {best.Subject}, {Grade(avg)}");
+        }
+
+        var subjects = entries.GroupBy(e => e.Subject).OrderBy(g => g.Key)
+                              .Select(g => $"{g.Key} {g.Average(e => e.Score):F1}");
+        Console.WriteLine("subjects: " + string.Join(", ", subjects));
+
+        var honors = entries.GroupBy(e => e.Student)
+                            .Where(g => Grade(g.Average(e => e.Score)) == "A")
+                            .Select(g => g.Key).OrderBy(n => n).ToList();
+        Console.WriteLine($"honors: {(honors.Any() ? string.Join(", ", honors) : "none")}");
+
+        Console.WriteLine($"skipped: {skipped}");
+    }
+}

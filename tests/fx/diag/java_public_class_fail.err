@@ -1,3 +1,4 @@
 [SYN-001]
-Aether has no classes: leave out `public class Main {` and its closing `}`
-`main` is `fn main() -> Void { ... }`
+this is Java: delete line 1: Aether runs a program's statements from the top, with no class, `Main` or namespace around them.
+Line 3 is Java as well: in Aether it is `fx { println("hi"); }`.
+Delete lines 2, 4 and 5:

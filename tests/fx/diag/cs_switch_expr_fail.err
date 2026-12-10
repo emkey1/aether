@@ -1,0 +1,4 @@
+[SYN-001]
+this is C#: delete line 1: Aether's builtins need no `using`.
+`fn Grade(avg: Real) -> Text { if avg >= 90.0 { ret "A"; } else if avg >= 80.0 { ret "B"; } else if avg >= 70.0 { ret "C"; } else { ret "F"; } }`
+`xs.GroupBy(x => x.K)` is a map of lists filled by a loop

@@ -1,0 +1,4 @@
+[SCOPE-001]
+this is Java: in Aether lines 28 to 31 are `if !hasTop || units[item] > units[top] || (units[item] == units[top] && item < top) { top = item; hasTop = true; }`.
+`let bulkList: Text[] = []; loop order in orders { if order.qty >= 5 { bulkList = bulkList + [order.item]; } } let bulk: Text[] = sorted(unique(bulkList));`
+!still Java

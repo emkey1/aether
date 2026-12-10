@@ -15,6 +15,47 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-13
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1373, the Java series.
+
+- When a line that reads a Java `TreeMap`'s `keySet()` (or a C# `SortedDictionary`'s keys) is left untold, the forms
+  say first that it is `sorted(keys(m))`, since Aether's `keys(m)` gives the keys in the order they came in (round 1373
+  wrote such a loop as `keys(counts)`, which runs and prints the customers in the order they first appeared).
+
+## 2026-12-10-12
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1372, the first task of a Java series.
+
+- The C# module reads Java too, and says "this is Java": `import` lines and `public class Main {` / `public static void
+  main(String[] args) {` go; a `static class` inside `Main` is a `type` (several fields to a line, a constructor of
+  `this.x = x;`), and a method `double total() { return ...; }` a function of the record, `orderTotal(order: Order)`,
+  so `o.total()` is `orderTotal(o)`.
+- `for (T x : xs)` is a `loop`; a `try` whose block opens with `Integer.parseInt`/`Double.parseDouble` declarations is
+  a `try_parse_int`/`try_parse_real` for each and an `if` of their `Bool`s whose `else` is the `catch`.
+- Maps: `merge(k, v, Integer::sum)` is `m[k] = get(m, k, 0) + v;`, `put` an assignment, `getOrDefault` a `get`,
+  `keySet()` `sorted(keys(m))` (a `LinkedHashMap`'s stays `keys(m)`); `String top = null;` is the value and its
+  `hasTop`; `equals` is `==`, `a.compareTo(b) < 0` is `a < b`; a stream is its loop, `distinct()` is `unique` and
+  `sorted()` `sorted`; `printf` and `String.format` are `println`'s pieces, `%.2f` `format_float(x, 2)`.
+- A draft that is Aether but for a Java line or two is still read as Java, and a line already in Aether's words that
+  calls `get(m, k, d)` is no longer counted among the lines still to mend.
+
+## 2026-12-10-11
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1370, the C# series' second task.
+
+- The C# module tells a switch expression, `avg switch { >= 90 => "A", >= 80 => "B", _ => "F" }`, as an `if` chain of
+  its patterns (relational, constant, `and`, `or`), in an expression-bodied method (`static string Grade(double avg)
+  => ...;`, also over several lines), a `return` or a declaration.
+- `xs.GroupBy(x => x.K)` is a map of lists filled by a loop and a list of `type EntryGroup { Key: Text; Items: Entry[];
+  }` built from it: a group's `Key` is the key, and its `Count()`, `Average(...)`, `OrderBy(...)` and `First()` run on
+  its items; `Where` and `Select` over groups are loops over that list, and `OrderBy(g => g.Key)` sorts it by `"Key"`.
+- A sort after a `Select` keeps the list it builds apart from the declared variable (`let honors: Text[] =
+  sorted(honorsList);`, not `sorted(honors)`).
+
 ## 2026-12-10-10
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

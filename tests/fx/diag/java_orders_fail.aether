@@ -1,0 +1,68 @@
+import java.util.*;
+import java.util.stream.*;
+
+// orders: customer,item,qty,price
+public class Main {
+    static class Order {
+        String customer, item;
+        int qty;
+        double price;
+        Order(String customer, String item, int qty, double price) {
+            this.customer = customer;
+            this.item = item;
+            this.qty = qty;
+            this.price = price;
+        }
+        double total() { return qty * price; }
+    }
+
+    public static void main(String[] args) {
+        String[] lines = {
+            "Ann,pen,3,1.50", "bob,pad,2,4.00", "Ana,pad,1,4.00", "cy,mug,x,6.50",
+            "bob,pen,5,1.25", "cy,mug,2,6.50", "dee,book,4,12.99", "bad line",
+            "ann,,1,2.00", ",pen,2,1.00", "ann,cup,6,3.00", "BOB,PEN,3,1.50",
+            "dee,book,0,12.99", "eve,pen,-2,1.00", "ann,pad,2,-1.00", "cy,mug,1,6.50,extra"
+        };
+
+        List<Order> orders = new ArrayList<>();
+        int skipped = 0;
+
+        for (String line : lines) {
+            String[] parts = line.split(",");
+            if (parts.length != 4 || parts[0].trim().isEmpty() || parts[1].trim().isEmpty()) { skipped++; continue; }
+            try {
+                int qty = Integer.parseInt(parts[2].trim());
+                double price = Double.parseDouble(parts[3].trim());
+                if (qty <= 0 || price < 0) { skipped++; continue; }
+                orders.add(new Order(parts[0].trim().toLowerCase(), parts[1].trim().toLowerCase(), qty, price));
+            } catch (NumberFormatException e) {
+                skipped++;
+            }
+        }
+
+        Map<String, Integer> counts = new TreeMap<>();
+        Map<String, Double> spent = new TreeMap<>();
+        for (Order o : orders) {
+            counts.merge(o.customer, 1, Integer::sum);
+            spent.merge(o.customer, o.total(), Double::sum);
+        }
+        for (String name : counts.keySet())
+            System.out.printf("%s: %d orders, %.2f%n", name, counts.get(name), spent.get(name));
+
+        Map<String, Integer> units = new HashMap<>();
+        for (Order o : orders) units.put(o.item, units.getOrDefault(o.item, 0) + o.qty);
+        String top = null;
+        for (String item : units.keySet()) {
+            if (top == null || units.get(item) > units.get(top)
+                    || (units.get(item).equals(units.get(top)) && item.compareTo(top) < 0)) {
+                top = item;
+            }
+        }
+        System.out.println("top item: " + top + " (" + units.get(top) + ")");
+
+        List<String> bulk = orders.stream().filter(o -> o.qty >= 5).map(o -> o.item).distinct().sorted().collect(Collectors.toList());
+        System.out.println("bulk: " + (bulk.isEmpty() ? "none" : String.join(", ", bulk)));
+
+        System.out.println("skipped: " + skipped);
+    }
+}
