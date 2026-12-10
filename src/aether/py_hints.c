@@ -495,7 +495,7 @@ static PT mk2(int k, int e) {
  * `Int[]` (a model tester's Python series, round 1231's program walked ahead:
  * `for subj in sorted(by_subject):` had only the generic brace hint) */
 static PT valT(PT m) {
-    return m.e == Y_LIST ? mk2(Y_LIST, m.ee) : mk(m.e);
+    return m.e == Y_LIST ? mk2(Y_LIST, m.ee) : m.e == Y_REC ? mk2(Y_REC, m.ee) : mk(m.e);
 }
 
 static const char *scalarName(int k) {
@@ -513,11 +513,21 @@ static const char *scalarName(int k) {
  * `Y_REC` is one of these, its `e` the record's index; a list of them is `Y_LIST` with `e` `Y_REC` and `ee` the
  * index. */
 typedef struct {
-    int fn; /* the `def` line */
+    int fn; /* the `def` line; -1 for a class */
     char tname[40];
     int nf;
     char f[8][32];
     PT ft[8];
+    /* a Python class, `@dataclass class Student:` (a model tester's round 1388): a `type` with its methods */
+    bool cls;
+    int head, end;     /* its `class` line and its block's last line */
+    char fdef[8][48];  /* a field's literal default, `0` */
+    int fl[8];         /* a field's line */
+    int nm;
+    char mn[8][32];
+    int ml[8];         /* a method's `def` line */
+    PT mret[8];        /* its `-> float` */
+    bool mprop[8];     /* `@property` */
 } PRec;
 static PSCAL_THREAD_LOCAL PRec g_rec[4];
 static PSCAL_THREAD_LOCAL int g_nrec;
@@ -525,7 +535,24 @@ static PSCAL_THREAD_LOCAL bool g_recCall; /* a call of one may be told: `let (e,
 
 static int recIdx(int fn) {
     for (int i = 0; i < g_nrec; i++)
-        if (g_rec[i].fn == fn) return i;
+        if (!g_rec[i].cls && g_rec[i].fn == fn) return i;
+    return -1;
+}
+
+static int classIdx(const char *s, int n) {
+    for (int i = 0; i < g_nrec; i++)
+        if (g_rec[i].cls && (int)strlen(g_rec[i].tname) == n && !strncmp(g_rec[i].tname, s, (size_t)n)) return i;
+    return -1;
+}
+
+/* the class and method of a `def` line, or -1 */
+static int methodAt(int s, int *mi) {
+    for (int i = 0; i < g_nrec; i++)
+        for (int j = 0; g_rec[i].cls && j < g_rec[i].nm; j++)
+            if (g_rec[i].ml[j] == s) {
+                *mi = j;
+                return i;
+            }
     return -1;
 }
 
@@ -533,6 +560,10 @@ static const char *typeName(PT t, char *buf, size_t n) {
     if (t.k == Y_REC && t.e >= 0 && t.e < g_nrec) return g_rec[t.e].tname;
     if (t.k == Y_LIST && t.e == Y_REC && t.ee >= 0 && t.ee < g_nrec) {
         snprintf(buf, n, "%s[]", g_rec[t.ee].tname);
+        return buf;
+    }
+    if (t.k == Y_MAP && t.e == Y_REC && t.ee >= 0 && t.ee < g_nrec) {
+        snprintf(buf, n, "Map[Text, %s]", g_rec[t.ee].tname);
         return buf;
     }
     if (t.k == Y_MAP && t.e == Y_LIST && scalarName(t.ee)) {
@@ -588,6 +619,7 @@ typedef struct {
     PT pt[8];
     PT ret;
     bool aether, hasRet;
+    int cls; /* a class's method: the class's index + 1 */
 } PFn;
 
 static PSCAL_THREAD_LOCAL PFn g_fns[32];
@@ -615,6 +647,46 @@ static PT listOf(PT t) {
     PT l = mk2(Y_LIST, t.k);
     if (t.k == Y_REC) l.ee = t.e;
     return l;
+}
+
+/* a Python annotation's type: `str`, `list[int]`, `dict[str, float]`, a class's name */
+static PT pyAnnType(const char *a, const char *b) {
+    while (a < b && (*a == ' ' || *a == '\t')) a++;
+    while (b > a && (b[-1] == ' ' || b[-1] == '\t')) b--;
+    size_t n = (size_t)(b - a);
+    if (n >= 2 && (*a == '"' || *a == '\'') && b[-1] == *a) return pyAnnType(a + 1, b - 1);
+    if (n == 3 && !strncmp(a, "str", 3)) return mk(Y_TEXT);
+    if (n == 3 && !strncmp(a, "int", 3)) return mk(Y_INT);
+    if (n == 5 && !strncmp(a, "float", 5)) return mk(Y_REAL);
+    if (n == 4 && !strncmp(a, "bool", 4)) return mk(Y_BOOL);
+    if (n == 4 && (!strncmp(a, "list", 4) || !strncmp(a, "List", 4))) return mk2(Y_LIST, Y_UNK);
+    if (n == 4 && (!strncmp(a, "dict", 4) || !strncmp(a, "Dict", 4))) return mk2(Y_MAP, Y_UNK);
+    if (n > 6 && (!strncmp(a, "list[", 5) || !strncmp(a, "List[", 5)) && b[-1] == ']') {
+        PT e = pyAnnType(a + 5, b - 1);
+        if (e.k >= Y_INT && e.k <= Y_BOOL) return mk2(Y_LIST, e.k);
+        if (e.k == Y_REC) return listOf(e);
+        return mk2(Y_LIST, Y_UNK);
+    }
+    if (n > 6 && (!strncmp(a, "dict[", 5) || !strncmp(a, "Dict[", 5)) && b[-1] == ']') {
+        const char *c = memchr(a + 5, ',', (size_t)(b - 1 - (a + 5)));
+        if (!c || pyAnnType(a + 5, c).k != Y_TEXT) return mk2(Y_MAP, Y_UNK);
+        PT v = pyAnnType(c + 1, b - 1);
+        if (v.k >= Y_INT && v.k <= Y_BOOL) return mk2(Y_MAP, v.k);
+        if (v.k == Y_LIST && v.e >= Y_INT && v.e <= Y_BOOL) {
+            PT m = mk2(Y_MAP, Y_LIST);
+            m.ee = v.e;
+            return m;
+        }
+        if (v.k == Y_REC) {
+            PT m = mk2(Y_MAP, Y_REC);
+            m.ee = v.e;
+            return m;
+        }
+        return mk2(Y_MAP, Y_UNK);
+    }
+    int ci = classIdx(a, (int)n);
+    if (ci >= 0) return mk2(Y_REC, ci);
+    return mk(Y_UNK);
 }
 
 /* `ok`, the name of a record's `Bool`, or `eOk` when the function has an `ok` already */
@@ -647,7 +719,14 @@ static PVar *varSet(const char *s, int n, PT t, int fn, int decl) {
 
 static PFn *fnFind(const char *s, int n) {
     for (int i = 0; i < g_nfn; i++)
-        if ((int)strlen(g_fns[i].name) == n && !strncmp(g_fns[i].name, s, (size_t)n)) return &g_fns[i];
+        if (!g_fns[i].cls && (int)strlen(g_fns[i].name) == n && !strncmp(g_fns[i].name, s, (size_t)n))
+            return &g_fns[i];
+    return NULL;
+}
+
+static PFn *fnAtLine(int s) {
+    for (int i = 0; i < g_nfn; i++)
+        if (g_fns[i].line == s) return &g_fns[i];
     return NULL;
 }
 
@@ -670,6 +749,57 @@ static bool freshName(const char *base, char *out, size_t n) {
 
 /* ---- expressions ---- */
 
+static PSCAL_THREAD_LOCAL bool g_sTop;        /* a statement told alone: it may need a type of its own */
+static PSCAL_THREAD_LOCAL char g_sExtra[400];  /* that type, `with type Keyed { ... } before line 44` */
+static PSCAL_THREAD_LOCAL bool g_preOn;       /* an `if` head may have statements before it */
+static PSCAL_THREAD_LOCAL char g_pre[1500];   /* those statements */
+static bool genLoop(PBuf *o, int a, int b, const char *acc, int kind, PT *accT);
+
+/* the `for` of a generator in tokens a..b, `x * 2 for x in xs if x > 0`, or -1 */
+static int genFor(int a, int b) {
+    int d = 0;
+    for (int j = a; j < b; j++) {
+        if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d++;
+        else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d--;
+        else if (d == 0 && tIs(j, "for")) return j > a && g_tk[j + 1].k == P_ID && tIs(j + 2, "in") ? j : -1;
+    }
+    return -1;
+}
+
+/* whether a name is free for a new loop's variable at the unit being told: no parameter or variable of the
+ * function, and no loop of it around the unit */
+static bool nameFreeAt(const char *nm, int nl) {
+    int fnl = g_curFn;
+    for (int i = 0; i < g_nfn; i++)
+        if (g_fns[i].line == fnl && fnl)
+            for (int k = 0; k < g_fns[i].np; k++)
+                if ((int)strlen(g_fns[i].pn[k]) == nl && !strncmp(g_fns[i].pn[k], nm, (size_t)nl)) return false;
+    for (int u = 1; u <= g_nl; u++) {
+        if (g_us[u] != u || g_fnOf[u] != fnl || u == fnl) continue;
+        const char *a, *b;
+        lineCode(u, &a, &b);
+        if (startsWord(a, b, "for")) {
+            const char *p = a + 3;
+            while (p < b && *p == ' ') p++;
+            if (b - p > nl && !strncmp(p, nm, (size_t)nl) && !(isalnum((unsigned char)p[nl]) || p[nl] == '_')) {
+                if (g_curUnit >= u && g_curUnit <= blockEnd(u)) return false;
+                continue;
+            }
+        }
+        /* `nm = ...`, `nm, b = ...`, `a, nm = ...` */
+        for (const char *p = a; p + nl <= b; p++) {
+            if (strncmp(p, nm, (size_t)nl) || (p > a && (isalnum((unsigned char)p[-1]) || p[-1] == '_' || p[-1] == '.')))
+                continue;
+            const char *q = p + nl;
+            if (q < b && (isalnum((unsigned char)*q) || *q == '_')) continue;
+            const char *e = memchr(a, '=', (size_t)(b - a));
+            if (!e || p > e || (e + 1 < b && e[1] == '=') || (e > a && strchr("!<>", e[-1]))) continue;
+            return false;
+        }
+    }
+    return true;
+}
+
 /* precedence of a written Aether expression, for parentheses */
 enum { PR_TERN = 10, PR_OR = 30, PR_AND = 40, PR_NOT = 50, PR_CMP = 60, PR_ADD = 70, PR_MUL = 80, PR_UN = 90,
        PR_ATOM = 100 };
@@ -689,7 +819,18 @@ static void negCmp(const char *x, int xp, char *out, size_t n) {
             }
     if (count == 1)
         snprintf(out, n, "%.*s%s%s", (int)(hit - x), x, ops[which][1], hit + strlen(ops[which][0]));
-    else
+    else if (xp == PR_AND && !strchr(x, '"') && !strchr(x, '(') && strstr(x, " && ") &&
+             !strstr(strstr(x, " && ") + 4, " && ") && !strstr(x, " || ")) {
+        /* `0 <= s && s <= 100` fails as `0 > s || s > 100` */
+        const char *mid = strstr(x, " && ");
+        char l[700], r[700], nl[720], nr[720];
+        snprintf(l, sizeof(l), "%.*s", (int)(mid - x), x);
+        snprintf(r, sizeof(r), "%s", mid + 4);
+        negCmp(l, PR_CMP, nl, sizeof(nl));
+        negCmp(r, PR_CMP, nr, sizeof(nr));
+        if (nl[0] == '!' || nr[0] == '!') snprintf(out, n, "!(%s)", x);
+        else snprintf(out, n, "%s || %s", nl, nr);
+    } else
         snprintf(out, n, "!(%s)", x);
 }
 
@@ -857,6 +998,38 @@ static bool xBuiltinCall(const char *name, char *out, size_t n, PT *t, int *pr) 
     PArg pos[8], kwv[4];
     char kw[4][16];
     int np, nk;
+    /* `all(p for s in xs)` in an `if`: a flag set in a loop before it (a model tester's round 1388) */
+    if ((!strcmp(name, "all") || !strcmp(name, "any") || !strcmp(name, "sum")) && at("(")) {
+        int open = g_pos, close = closeOf(open);
+        if (close > open && genFor(open + 1, close) > 0) {
+            if (!g_preOn && !g_quiet) return false;
+            int kind = !strcmp(name, "all") ? 0 : !strcmp(name, "any") ? 1 : 2;
+            char flag[24], loop[1500];
+            if (!freshName(kind == 0 ? "every" : kind == 1 ? "found" : "total", flag, sizeof(flag))) return false;
+            PBuf lb;
+            binit(&lb, loop, sizeof(loop));
+            PT at2;
+            bool on = g_preOn;
+            g_preOn = false;
+            bool ok = genLoop(&lb, open + 1, close, flag, kind, &at2);
+            g_preOn = on;
+            if (!ok || !lb.ok) return false;
+            if (g_preOn) {
+                char tb[48];
+                const char *tn = typeName(at2, tb, sizeof(tb));
+                size_t used = strlen(g_pre);
+                if (!tn) return false;
+                snprintf(g_pre + used, sizeof(g_pre) - used, "let %s: %s = %s; %s ", flag, tn,
+                         kind == 0 ? "true" : kind == 1 ? "false" : at2.k == Y_REAL ? "0.0" : "0", loop);
+                if (strlen(g_pre) >= sizeof(g_pre) - 1) return false;
+            }
+            snprintf(out, n, "%s", flag);
+            *t = at2;
+            *pr = PR_ATOM;
+            g_pos = close + 1;
+            return true;
+        }
+    }
     int close = callArgs(pos, 8, &np, kw, kwv, 4, &nk);
     if (close < 0) return false;
     /* `defaultdict(list)`: a map of lists, each read with `get(m, k, [])` (a model tester's round 1386) */
@@ -924,6 +1097,10 @@ static bool xBuiltinCall(const char *name, char *out, size_t n, PT *t, int *pr) 
             snprintf(out, n, "round_to(%s, %s)", a0, a1);
             *t = mk(Y_REAL);
         }
+    } else if (!strcmp(name, "sorted") && np == 1 && nk >= 1 && g_quiet && t0.k == Y_LIST) {
+        /* `sorted(xs, key=...)`: its type, for what follows (told as a statement) */
+        snprintf(out, n, "%s", a0);
+        *t = t0;
     } else if (!strcmp(name, "sorted") && np == 1 && nk == 0) {
         if (t0.k == Y_MAP) {
             snprintf(out, n, "sorted(keys(%s))", a0);
@@ -1010,6 +1187,88 @@ static bool xCallUser(PFn *f, const char *name, char *out, size_t n, PT *t, int 
     return o.ok;
 }
 
+/* `Student(name)`, a class's call: `new Student { name: name }`, its arguments the fields in order, or by name */
+static bool xNew(int ci, char *out, size_t n, PT *t, int *pr) {
+    PRec *r = &g_rec[ci];
+    PArg pos[8], kwv[8];
+    char kw[8][16];
+    int np, nk;
+    int close = callArgs(pos, 8, &np, kw, kwv, 8, &nk);
+    if (close < 0 || np > r->nf) return false;
+    PBuf o;
+    binit(&o, out, n);
+    bfmt(&o, "new %s { ", r->tname);
+    int k = 0;
+    for (int i = 0; i < np + nk; i++) {
+        PArg a = i < np ? pos[i] : kwv[i - np];
+        int fi = i < np ? i : -1;
+        if (i >= np)
+            for (int j = 0; j < r->nf; j++)
+                if (!strcmp(r->f[j], kw[i - np])) fi = j;
+        if (fi < 0) return false;
+        char v[1400];
+        PT vt;
+        int vp;
+        if (!xRange(a.a, a.b, v, sizeof(v), &vt, &vp)) return false;
+        if (r->ft[fi].k == Y_REAL && vt.k == Y_INT) toReal(v, sizeof(v), &vp);
+        else if (r->ft[fi].k != Y_UNK && vt.k != r->ft[fi].k) return false;
+        bfmt(&o, "%s%s: %s", k++ ? ", " : "", r->f[fi], v);
+    }
+    bput(&o, k ? " }" : "}");
+    g_pos = close + 1;
+    *t = mk2(Y_REC, ci);
+    *pr = PR_ATOM;
+    return o.ok;
+}
+
+/* `s.name`, `s.average()` and the property `s.grade` of a class's record */
+static bool xRecMember(char *recv, PT rt, char *out, size_t n, PT *t, int *pr) {
+    if (rt.e < 0 || rt.e >= g_nrec || !g_rec[rt.e].cls) return false;
+    PRec *r = &g_rec[rt.e];
+    char m[32];
+    tokText(g_pos, m, sizeof(m));
+    g_pos++;
+    *pr = PR_ATOM;
+    for (int i = 0; i < r->nf; i++)
+        if (!strcmp(r->f[i], m)) {
+            if (at("(")) return false;
+            snprintf(out, n, "%s.%s", recv, m);
+            *t = r->ft[i];
+            return true;
+        }
+    for (int i = 0; i < r->nm; i++) {
+        if (strcmp(r->mn[i], m)) continue;
+        PFn *f = fnAtLine(r->ml[i]);
+        *t = f && f->hasRet ? f->ret : r->mret[i];
+        if (r->mprop[i]) {
+            if (at("(")) return false;
+            snprintf(out, n, "%s.%s()", recv, m);
+            return true;
+        }
+        if (!at("(")) return false;
+        PArg pos[6], kwv[1];
+        char kw[1][16];
+        int np, nk;
+        int close = callArgs(pos, 6, &np, kw, kwv, 1, &nk);
+        if (close < 0 || nk) return false;
+        PBuf o;
+        binit(&o, out, n);
+        bfmt(&o, "%s.%s(", recv, m);
+        for (int j = 0; j < np; j++) {
+            char v[1400];
+            PT vt;
+            int vp;
+            if (!xRange(pos[j].a, pos[j].b, v, sizeof(v), &vt, &vp)) return false;
+            if (f && j < f->np && f->pt[j].k == Y_REAL && vt.k == Y_INT) toReal(v, sizeof(v), &vp);
+            bfmt(&o, "%s%s", j ? ", " : "", v);
+        }
+        bput(&o, ")");
+        g_pos = close + 1;
+        return o.ok;
+    }
+    return false;
+}
+
 static bool xMethod(char *recv, PT rt, char *out, size_t n, PT *t, int *pr) {
     char m[32];
     tokText(g_pos, m, sizeof(m));
@@ -1030,6 +1289,9 @@ static bool xMethod(char *recv, PT rt, char *out, size_t n, PT *t, int *pr) {
     bool ok = true;
     if (rt.k == Y_TEXT) {
         if (!strcmp(m, "split") && np == 1) snprintf(out, n, "split(%s, %s)", recv, a[0]), *t = mk2(Y_LIST, Y_TEXT);
+        /* `s.split()` splits on runs of blanks: no one Aether call does, so only its type is known */
+        else if (!strcmp(m, "split") && np == 0 && g_quiet)
+            snprintf(out, n, "split(%s, \" \")", recv), *t = mk2(Y_LIST, Y_TEXT);
         else if (!strcmp(m, "strip") && np == 0) snprintf(out, n, "trim(%s)", recv), *t = mk(Y_TEXT);
         else if (!strcmp(m, "lower") && np == 0) snprintf(out, n, "lower(%s)", recv), *t = mk(Y_TEXT);
         else if (!strcmp(m, "upper") && np == 0) snprintf(out, n, "upper(%s)", recv), *t = mk(Y_TEXT);
@@ -1056,9 +1318,9 @@ static bool xMethod(char *recv, PT rt, char *out, size_t n, PT *t, int *pr) {
         } else if (!strcmp(m, "keys") && np == 0) {
             snprintf(out, n, "keys(%s)", recv);
             *t = mk2(Y_LIST, Y_TEXT);
-        } else if (!strcmp(m, "values") && np == 0 && rt.e != Y_UNK) {
+        } else if (!strcmp(m, "values") && np == 0 && rt.e != Y_UNK && rt.e != Y_LIST) {
             snprintf(out, n, "values(%s)", recv);
-            *t = mk2(Y_LIST, rt.e);
+            *t = listOf(valT(rt));
         } else {
             ok = false;
         }
@@ -1167,6 +1429,8 @@ static bool xAtom(char *out, size_t n, PT *t, int *pr) {
         g_pos++;
         PFn *f = fnFind(name, (int)strlen(name));
         if (f) return xCallUser(f, name, out, n, t, pr);
+        int ci = classIdx(name, (int)strlen(name));
+        if (ci >= 0) return xNew(ci, out, n, t, pr);
         return xBuiltinCall(name, out, n, t, pr);
     }
     PVar *v = varFind(name, (int)strlen(name));
@@ -1184,6 +1448,10 @@ static bool xPostfix(char *out, size_t n, PT *t, int *pr) {
             g_pos++;
             char recv[1400];
             snprintf(recv, sizeof(recv), "%s", out);
+            if (t->k == Y_REC) {
+                if (!xRecMember(recv, *t, out, n, t, pr)) return false;
+                continue;
+            }
             if (!xMethod(recv, *t, out, n, t, pr)) return false;
             continue;
         }
@@ -1221,7 +1489,7 @@ static bool xPostfix(char *out, size_t n, PT *t, int *pr) {
                 if (!xRange(g_pos + 1, close, ix, sizeof(ix), &it, &ip)) return false;
                 if (t->k == Y_REC) {
                     /* `e[0]` of a record: its field */
-                    PRec *r = t->e >= 0 && t->e < g_nrec ? &g_rec[t->e] : NULL;
+                    PRec *r = t->e >= 0 && t->e < g_nrec && !g_rec[t->e].cls ? &g_rec[t->e] : NULL;
                     int fi = isIntText(ix) && ix[0] != '-' ? atoi(ix) : -1;
                     if (!r || fi < 0 || fi >= r->nf) return false;
                     snprintf(out, n, "%s.%s", base, r->f[fi]);
@@ -1320,8 +1588,31 @@ static bool xCmp(char *out, size_t n, PT *t, int *pr) {
         snprintf(out, n, "%s %s %s", l, ops[i], r);
         *t = mk(Y_BOOL);
         *pr = PR_CMP;
-        for (int j = 0; ops[j]; j++)
-            if (at(ops[j])) return false; /* a chained comparison */
+        for (int j = 0; ops[j]; j++) {
+            if (!at(ops[j])) continue;
+            /* `0 <= s <= 100` (a model tester's round 1388): two tests joined, of a middle that is a name or a
+             * number */
+            if (strspn(r, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.") != strlen(r)) return false;
+            g_pos++;
+            char r2[1400];
+            PT r2t;
+            int r2p;
+            if (!xAdd(r2, sizeof(r2), &r2t, &r2p)) return false;
+            if (numeric(rt) && numeric(r2t) && rt.k != r2t.k) {
+                if (r2t.k == Y_INT) toReal(r2, sizeof(r2), &r2p);
+                else return false;
+            } else if (rt.k != r2t.k) {
+                return false;
+            }
+            paren(r2, sizeof(r2), r2p, PR_ADD);
+            char both[1400];
+            snprintf(both, sizeof(both), "%s && %s %s %s", out, r, ops[j], r2);
+            snprintf(out, n, "%s", both);
+            *pr = PR_AND;
+            for (int k = 0; ops[k]; k++)
+                if (at(ops[k])) return false;
+            return true;
+        }
         return true;
     }
     /* `e is None` of a record: its `Bool` */
@@ -1562,19 +1853,55 @@ static bool xFString(int i, char *out, size_t n, PT *t, bool forPrint) {
                 ok = false;
                 break;
             }
-            int prec = -1;
+            int prec = -1, width = 0;
+            char align = 0;
             if (colon) {
-                /* `:.2f` only */
+                /* `:.2f`, and a width, `:<6`, `:>6.1f`, `:5d` (a model tester's round 1388) */
                 const char *f = colon + 1;
-                if (close - f >= 3 && f[0] == '.' && isdigit((unsigned char)f[1]) && close[-1] == 'f' &&
-                    close - f == 3)
-                    prec = f[1] - '0';
-                else {
+                if (f < close && (*f == '<' || *f == '>')) align = *f++;
+                while (f < close && isdigit((unsigned char)*f) && width < 200) width = width * 10 + (*f++ - '0');
+                if (close - f == 3 && f[0] == '.' && isdigit((unsigned char)f[1]) && f[2] == 'f')
+                    prec = f[1] - '0', f += 3;
+                else if (f < close && *f == 'd' && f + 1 == close && vt.k == Y_INT)
+                    f++;
+                if (f != close || (!width && prec < 0) || (width && prec < 0 && vt.k == Y_REAL)) {
                     ok = false;
                     break;
                 }
             }
             const char *sep = parts ? (forPrint ? ", " : " + ") : "";
+            if (width) {
+                /* `repeat(" ", 6 - length(x))` beside the text, a number's on its left */
+                char vx[1500];
+                if (prec >= 0) {
+                    if (!numeric(vt)) {
+                        ok = false;
+                        break;
+                    }
+                    if (vt.k == Y_INT) toReal(v, sizeof(v), &vp);
+                    snprintf(vx, sizeof(vx), "format_float(%s, %d)", v, prec);
+                } else if (vt.k == Y_TEXT) {
+                    snprintf(vx, sizeof(vx), "%s", v);
+                } else if (vt.k == Y_INT) {
+                    snprintf(vx, sizeof(vx), "int_to_text(%s)", v);
+                } else {
+                    ok = false;
+                    break;
+                }
+                if (!align) align = vt.k == Y_TEXT ? '<' : '>';
+                char tx2[1500];
+                snprintf(tx2, sizeof(tx2), "%s", vx);
+                if (!forPrint || vt.k == Y_TEXT) paren(tx2, sizeof(tx2), vt.k == Y_TEXT ? vp : PR_ATOM, PR_ADD + 1);
+                if (align == '<')
+                    bfmt(&o, forPrint ? "%s%s, repeat(\" \", %d - length(%s))" : "%s%s + repeat(\" \", %d - length(%s))",
+                         sep, forPrint && vt.k == Y_INT && prec < 0 ? v : tx2, width, vx);
+                else
+                    bfmt(&o, forPrint ? "%srepeat(\" \", %d - length(%s)), %s" : "%srepeat(\" \", %d - length(%s)) + %s",
+                         sep, width, vx, forPrint && vt.k == Y_INT && prec < 0 ? v : tx2);
+                parts++;
+                p = close + 1;
+                continue;
+            }
             if (prec >= 0) {
                 if (!numeric(vt)) {
                     ok = false;
@@ -1689,6 +2016,11 @@ static PT containerUse(const char *name, int nl, int fn, PT start) {
                     int saveFn = g_curFn;
                     g_curFn = fn;
                     if (xE(v, sizeof(v), &vt, &vp) && vt.k >= Y_INT && vt.k <= Y_BOOL) t.e = vt.k;
+                    else if (vt.k == Y_REC) {
+                        /* `students[name] = Student(name)`: a map of records */
+                        t.e = Y_REC;
+                        t.ee = vt.e;
+                    }
                     g_curFn = saveFn;
                     g_quiet = q;
                     g_pos = save;
@@ -1846,6 +2178,7 @@ static void learnUnit(int s, bool second) {
     unitCode(s, &a, &b);
     int fn = g_fnOf[s];
     g_curFn = fn;
+    g_curUnit = s;
     if (!lexLines(s, g_ue[s])) return;
     /* Aether's own lines */
     if ((aetherLine(a, b) || tIs(0, "let") || tIs(0, "loop")) && !tIs(0, "fn")) {
@@ -1891,25 +2224,49 @@ static void learnUnit(int s, bool second) {
     }
     /* Python's */
     if (tIs(0, "def") && g_tk[1].k == P_ID && tIs(2, "(")) {
-        PFn *f = fnFind(g_tk[1].s, g_tk[1].n);
+        /* a class's method: `self` is its record (a model tester's round 1388) */
+        int mi = -1, ci = methodAt(s, &mi);
+        PFn *f = ci >= 0 ? fnAtLine(s) : fnFind(g_tk[1].s, g_tk[1].n);
         if (!f && g_nfn < 32) {
             f = &g_fns[g_nfn++];
             memset(f, 0, sizeof(*f));
             snprintf(f->name, sizeof(f->name), "%.*s", g_tk[1].n, g_tk[1].s);
             f->line = s;
-            for (int i = 3; i < g_ntk && !tIs(i, ")"); i++) {
+            f->cls = ci + 1;
+            int i = 3;
+            if (ci >= 0 && tIs(3, "self")) i = tIs(4, ",") ? 5 : 4;
+            for (; i < g_ntk && !tIs(i, ")"); i++) {
                 if (g_tk[i].k != P_ID || f->np == 8) continue;
                 snprintf(f->pn[f->np], 32, "%.*s", g_tk[i].n, g_tk[i].s);
                 f->pt[f->np] = mk(Y_UNK);
+                /* a type hint, `xs: list`, `n: int` */
+                if (tIs(i + 1, ":")) {
+                    int j = i + 2, d = 0;
+                    while (j < g_ntk && !(d == 0 && (tIs(j, ",") || tIs(j, ")")))) {
+                        if (tIs(j, "[")) d++;
+                        else if (tIs(j, "]")) d--;
+                        j++;
+                    }
+                    if (j > i + 2) f->pt[f->np] = pyAnnType(g_tk[i + 2].s, g_tk[j - 1].s + g_tk[j - 1].n);
+                    i = j - 1;
+                }
                 f->np++;
-                /* a type hint, `xs: list` */
-                if (tIs(i + 1, ":"))
-                    while (i + 1 < g_ntk && !tIs(i + 1, ",") && !tIs(i + 1, ")")) i++;
+            }
+            /* `-> float` */
+            int rp = closeOf(2);
+            if (rp > 0 && tIs(rp + 1, "->") && tIs(g_ntk - 1, ":") && g_ntk - 2 >= rp + 2) {
+                PT rt = pyAnnType(g_tk[rp + 2].s, g_tk[g_ntk - 2].s + g_tk[g_ntk - 2].n);
+                if (rt.k != Y_UNK) {
+                    f->ret = rt;
+                    f->hasRet = true;
+                }
             }
         }
-        if (f && !f->aether)
+        if (f && !f->aether) {
             for (int i = 0; i < f->np; i++)
                 varSet(f->pn[i], (int)strlen(f->pn[i]), f->pt[i], s, s);
+            if (ci >= 0) varSet("self", 4, mk2(Y_REC, ci), s, s);
+        }
         return;
     }
     if (tIs(0, "for")) {
@@ -1950,7 +2307,8 @@ static void learnUnit(int s, bool second) {
             PT t;
             int p;
             g_pos = 1;
-            if (xE(v, sizeof(v), &t, &p) && t.k != Y_UNK) {
+            /* the whole of it: `return name, scores` is a tuple, not `name` */
+            if (xE(v, sizeof(v), &t, &p) && t.k != Y_UNK && atEnd()) {
                 g_fns[i].ret = t;
                 g_fns[i].hasRet = true;
             }
@@ -1987,6 +2345,36 @@ static void learnUnit(int s, bool second) {
                 }
             }
         }
+        if (!ok && tIs(2, "[") && closeOf(2) == g_ntk - 1) {
+            /* `[int(x) for x in rest.split()]`: a list of the item's type */
+            int fo = -1, d = 0;
+            for (int j = 3; j < g_ntk - 1 && fo < 0; j++) {
+                if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d++;
+                else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d--;
+                else if (d == 0 && tIs(j, "for") && g_tk[j + 1].k == P_ID && tIs(j + 2, "in")) fo = j;
+            }
+            if (fo > 3) {
+                int ie = fo + 3, d2 = 0;
+                for (; ie < g_ntk - 1; ie++) {
+                    if (tIs(ie, "(") || tIs(ie, "[")) d2++;
+                    else if (tIs(ie, ")") || tIs(ie, "]")) d2--;
+                    else if (d2 == 0 && tIs(ie, "if")) break;
+                }
+                int kind;
+                PT it = iterType(fo + 3, ie, &kind);
+                if (it.k != Y_UNK) {
+                    varSet(g_tk[fo + 1].s, g_tk[fo + 1].n, it, fn, s);
+                    char x2[1400];
+                    PT et;
+                    int ep;
+                    if (xRange(3, fo, x2, sizeof(x2), &et, &ep) && et.k != Y_UNK) {
+                        t = listOf(et);
+                        ok = true;
+                        if (!lexLines(s, g_ue[s])) return;
+                    }
+                }
+            }
+        }
         if (!ok) {
             if (!v) varSet(g_tk[0].s, g_tk[0].n, mk(Y_UNK), fn, s);
             return;
@@ -1997,6 +2385,37 @@ static void learnUnit(int s, bool second) {
         if (!v || v->fn != fn) varSet(g_tk[0].s, g_tk[0].n, t, fn, s);
         else varSet(g_tk[0].s, g_tk[0].n, t, fn, 0);
         return;
+    }
+    {
+        /* `name, sep, rest = line.partition(":")`: three texts */
+        if (g_tk[0].k == P_ID && tIs(1, ",") && g_tk[2].k == P_ID && tIs(3, ",") && g_tk[4].k == P_ID && tIs(5, "=") &&
+            tIs(g_ntk - 1, ")")) {
+            int c = g_ntk - 1, d = 0, open = -1;
+            for (int j = c; j > 6; j--) {
+                if (tIs(j, ")")) d++;
+                else if (tIs(j, "(") && --d == 0) {
+                    open = j;
+                    break;
+                }
+            }
+            if (open > 7 && tIs(open - 1, "partition") && tIs(open - 2, ".")) {
+                for (int q = 0; q <= 4; q += 2)
+                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, mk(Y_TEXT), fn, s);
+                return;
+            }
+        }
+        /* `name, scores = parsed`: a function's record, its fields in order */
+        int nn = 0;
+        while (g_tk[nn].k == P_ID && tIs(nn + 1, ",")) nn += 2;
+        if (nn >= 2 && g_tk[nn].k == P_ID && tIs(nn + 1, "=") && g_tk[nn + 2].k == P_ID && nn + 3 == g_ntk) {
+            PVar *rv = varFind(g_tk[nn + 2].s, g_tk[nn + 2].n);
+            if (rv && rv->t.k == Y_REC && rv->t.e >= 0 && rv->t.e < g_nrec && !g_rec[rv->t.e].cls &&
+                g_rec[rv->t.e].nf == nn / 2 + 1) {
+                for (int q = 0; q <= nn; q += 2)
+                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, g_rec[rv->t.e].ft[q / 2], fn, s);
+                return;
+            }
+        }
     }
     {
         /* `name, subject, s = parts`: each name an item of the list */
@@ -2030,8 +2449,11 @@ static void learnUnit(int s, bool second) {
         const char *s1 = g_tk[0].s, *s2 = g_tk[2].s;
         bool ok1 = xRange(4, comma, x, sizeof(x), &t1, &p);
         bool ok2 = xRange(comma + 1, g_ntk, x, sizeof(x), &t2, &p);
-        if (ok1 && !varFind(s1, n1)) varSet(s1, n1, t1, fn, s);
-        if (ok2 && !varFind(s2, n2)) varSet(s2, n2, t2, fn, s);
+        /* `best, n = None, -1`: declared here, its type from a later assignment */
+        if (!ok1 && comma == 5 && tIs(4, "None")) ok1 = true, t1 = mk(Y_UNK);
+        if (!ok2 && comma + 2 == g_ntk && tIs(comma + 1, "None")) ok2 = true, t2 = mk(Y_UNK);
+        if (ok1) varSet(s1, n1, t1, fn, s);
+        if (ok2) varSet(s2, n2, t2, fn, s);
         return;
     }
 }
@@ -2090,12 +2512,138 @@ static void recName(const char *fn, char *out, size_t n) {
     if (!k || !isalpha((unsigned char)out[0])) snprintf(out, n, "Row");
 }
 
+/* each `class X:` of annotated fields and methods, `@dataclass` or not: an Aether `type` (a model tester's round
+ * 1388) */
+static void findClasses(void) {
+    for (int s = 1; s <= g_nl && g_nrec < 4; s++) {
+        if (g_us[s] != s || g_ue[s] != s || !isOpener(s)) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        if (!startsWord(a, b, "class")) continue;
+        const char *c = a + 5;
+        while (c < b && *c == ' ') c++;
+        const char *ne = c;
+        while (ne < b && (isalnum((unsigned char)*ne) || *ne == '_')) ne++;
+        if (ne == c || ne - c >= 40 || !isupper((unsigned char)*c)) continue;
+        const char *r = ne;
+        if (r < b && *r == '(') {
+            const char *q = r + 1;
+            while (q < b && *q != ')') q++;
+            if (q >= b) continue;
+            size_t bl = (size_t)(q - r - 1);
+            if (bl && !(bl == 6 && !strncmp(r + 1, "object", 6))) continue;
+            r = q + 1;
+        }
+        if (r + 1 != b || *r != ':') continue;
+        int body = nextUnit(s);
+        if (!body || g_ind[body] <= g_ind[s]) continue;
+        PRec rc;
+        memset(&rc, 0, sizeof(rc));
+        rc.cls = true;
+        rc.fn = -1;
+        rc.head = s;
+        rc.end = blockEnd(s);
+        snprintf(rc.tname, sizeof(rc.tname), "%.*s", (int)(ne - c), c);
+        bool prop = false;
+        for (int u = body; u && u <= rc.end; u = nextUnit(u)) {
+            if (g_ind[u] != g_ind[body]) continue;
+            const char *ua, *ub;
+            lineCode(u, &ua, &ub);
+            if (ua < ub && *ua == '@') {
+                prop = startsWith(ua, ub, "@property");
+                continue;
+            }
+            if (startsWord(ua, ub, "def")) {
+                const char *m = ua + 3;
+                while (m < ub && *m == ' ') m++;
+                const char *me = m;
+                while (me < ub && (isalnum((unsigned char)*me) || *me == '_')) me++;
+                if (rc.nm < 8 && me > m && me - m < 32) {
+                    snprintf(rc.mn[rc.nm], 32, "%.*s", (int)(me - m), m);
+                    rc.ml[rc.nm] = u;
+                    rc.mprop[rc.nm] = prop;
+                    rc.mret[rc.nm] = mk(Y_UNK);
+                    const char *ar = NULL;
+                    for (const char *q = me; q + 1 < ub; q++)
+                        if (q[0] == '-' && q[1] == '>') ar = q + 2;
+                    if (ar) rc.mret[rc.nm] = pyAnnType(ar, ub[-1] == ':' ? ub - 1 : ub);
+                    rc.nm++;
+                }
+                prop = false;
+                continue;
+            }
+            prop = false;
+            /* a field: `name: str`, `scores: list = field(default_factory=list)`, `count: int = 0` */
+            const char *q = ua;
+            while (q < ub && (isalnum((unsigned char)*q) || *q == '_')) q++;
+            if (q == ua || q >= ub || *q != ':' || q - ua >= 32 || rc.nf == 8) continue;
+            const char *eq = NULL;
+            for (const char *z = q + 1; z < ub; z++)
+                if (*z == '=') {
+                    eq = z;
+                    break;
+                }
+            snprintf(rc.f[rc.nf], 32, "%.*s", (int)(q - ua), ua);
+            rc.fl[rc.nf] = u;
+            rc.ft[rc.nf] = pyAnnType(q + 1, eq ? eq : ub);
+            if (eq) {
+                const char *d = eq + 1, *de = ub;
+                while (d < de && *d == ' ') d++;
+                if (de - d == 4 && !strncmp(d, "True", 4)) snprintf(rc.fdef[rc.nf], 48, "true");
+                else if (de - d == 5 && !strncmp(d, "False", 5)) snprintf(rc.fdef[rc.nf], 48, "false");
+                else if (de > d && de - d < 40 && (isdigit((unsigned char)*d) || *d == '-') &&
+                         strspn(d, "-0123456789.") >= (size_t)(de - d))
+                    snprintf(rc.fdef[rc.nf], 48, "%.*s%s", (int)(de - d), d,
+                             rc.ft[rc.nf].k == Y_REAL && !memchr(d, '.', (size_t)(de - d)) ? ".0" : "");
+                else if (de - d >= 2 && (*d == '"' || *d == '\'') && de[-1] == *d && de - d < 44 &&
+                         !memchr(d + 1, '"', (size_t)(de - d - 2)) && !memchr(d + 1, '\\', (size_t)(de - d - 2)))
+                    snprintf(rc.fdef[rc.nf], 48, "\"%.*s\"", (int)(de - d - 2), d + 1);
+            }
+            rc.nf++;
+        }
+        if (!rc.nf && !rc.nm) continue;
+        g_rec[g_nrec++] = rc;
+    }
+}
+
+/* a class's list field whose item no annotation gives: from `x.scores.extend(xs)` and `x.scores.append(v)` */
+static void classFieldUse(void) {
+    for (int i = 0; i < g_nrec; i++) {
+        PRec *r = &g_rec[i];
+        if (!r->cls) continue;
+        for (int k = 0; k < r->nf; k++) {
+            if (r->ft[k].k != Y_LIST || r->ft[k].e != Y_UNK) continue;
+            for (int s = 1; s <= g_nl && r->ft[k].e == Y_UNK; s++) {
+                if (g_us[s] != s || !lexLines(s, g_ue[s])) continue;
+                for (int j = 1; j + 3 < g_ntk; j++) {
+                    if (!tIs(j - 1, ".") || !tIs(j, r->f[k]) || !tIs(j + 1, ".") || !tIs(j + 3, "(")) continue;
+                    bool ext = tIs(j + 2, "extend"), app = tIs(j + 2, "append");
+                    int close = closeOf(j + 3);
+                    if ((!ext && !app) || close < 0) continue;
+                    char v[1400];
+                    PT vt;
+                    int vp;
+                    int save = g_curFn;
+                    g_curFn = g_fnOf[s];
+                    bool ok = xRange(j + 4, close, v, sizeof(v), &vt, &vp);
+                    g_curFn = save;
+                    if (!ok) continue;
+                    if (ext && vt.k == Y_LIST && vt.e != Y_UNK) r->ft[k] = vt;
+                    else if (app && vt.k >= Y_INT && vt.k <= Y_BOOL) r->ft[k] = mk2(Y_LIST, vt.k);
+                    else if (app && vt.k == Y_REC) r->ft[k] = listOf(vt);
+                    break;
+                }
+            }
+        }
+    }
+}
+
 /* each Python function whose returns are `return None` and `return (a, b, c)` of names whose types are known:
  * a record and a `Bool` in Aether */
 static void findRecs(void) {
     for (int i = 0; i < g_nfn && g_nrec < 4; i++) {
         PFn *f = &g_fns[i];
-        if (f->aether || f->hasRet || recIdx(f->line) >= 0) continue;
+        if (f->aether || f->hasRet || f->cls || recIdx(f->line) >= 0) continue;
         int s = f->line, e = blockEnd(s), none = 0, tup = 0;
         PRec r;
         memset(&r, 0, sizeof(r));
@@ -2147,7 +2695,9 @@ static void findRecs(void) {
         if (bad || !tup || !none) continue;
         for (int k = 0; k < r.nf && !bad; k++) {
             PVar *v = varFindIn(r.f[k], (int)strlen(r.f[k]), s);
-            if (!v || v->fn != s || v->t.k < Y_INT || v->t.k > Y_BOOL) bad = true;
+            if (!v || v->fn != s ||
+            !((v->t.k >= Y_INT && v->t.k <= Y_BOOL) || (v->t.k == Y_LIST && v->t.e >= Y_INT && v->t.e <= Y_BOOL)))
+            bad = true;
             else r.ft[k] = v->t;
         }
         if (bad) continue;
@@ -2163,12 +2713,14 @@ static void learnProgram(void) {
     g_nrec = 0;
     bool q = g_quiet;
     g_quiet = true;
+    findClasses();
     int passes = 3;
     for (int pass = 0; pass < passes; pass++) {
         for (int s = 1; s <= g_nl; s++)
             if (g_us[s] == s) learnUnit(s, pass > 0);
         for (int s = 1; s <= g_nl; s++)
             if (g_us[s] == s) learnCalls(s);
+        classFieldUse();
         int had = g_nrec;
         findRecs();
         /* a record found: two more passes, for its calls' names and the lists they go in */
@@ -2553,7 +3105,12 @@ static bool xHead(PBuf *o, int s, int *kind) {
     PT t;
     int p;
     if (tIs(0, "if") || tIs(0, "elif")) {
-        if (!xRange(1, colon, c, sizeof(c), &t, &p)) return false;
+        g_pre[0] = 0;
+        g_preOn = tIs(0, "if");
+        bool hok = xRange(1, colon, c, sizeof(c), &t, &p);
+        g_preOn = false;
+        if (!hok) return false;
+        if (g_pre[0]) bput(o, g_pre);
         if (t.k == Y_LIST || t.k == Y_MAP || t.k == Y_TEXT) {
             /* `if xs:` tests that it is not empty */
             char tmp[1500];
@@ -2664,6 +3221,87 @@ static bool tupleComma(int r0) {
     return false;
 }
 
+/* whether a function compares the name with `None` anywhere: `x is None`, `x == None`, `x is not None` */
+static bool noneTested(const char *nm, int nl, int fn) {
+    for (int s = 1; s <= g_nl; s++) {
+        if (g_us[s] != s || g_fnOf[s] != fn) continue;
+        const char *a, *b;
+        lineCode(s, &a, &b);
+        for (const char *p = a; p + nl <= b; p++) {
+            if (strncmp(p, nm, (size_t)nl) || (p > a && (isalnum((unsigned char)p[-1]) || p[-1] == '_'))) continue;
+            const char *q = p + nl;
+            if (q < b && (isalnum((unsigned char)*q) || *q == '_')) continue;
+            while (q < b && *q == ' ') q++;
+            if (startsWith(q, b, "is") || startsWith(q, b, "==") || startsWith(q, b, "!=")) {
+                const char *r = q + 2;
+                while (r < b && (*r == ' ' || isalpha((unsigned char)*r))) {
+                    if (startsWith(r, b, "None")) return true;
+                    r++;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+/* a generator's loop, `E for x in X if C` in tokens a..b, adding into acc: `all` (kind 0) clears it when E
+ * fails, `any` (1) sets it when E holds, `sum` (2) adds E */
+static bool genLoop(PBuf *o, int a, int b, const char *acc, int kind, PT *accT) {
+    int fr = genFor(a, b);
+    if (fr < 0) return false;
+    int cond = -1, d = 0;
+    for (int j = fr + 3; j < b; j++) {
+        if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d++;
+        else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d--;
+        else if (d == 0 && (tIs(j, "for") || tIs(j, "lambda"))) return false;
+        else if (d == 0 && tIs(j, "if") && cond < 0) cond = j;
+    }
+    char xn[40], coll[1400];
+    tokText(fr + 1, xn, sizeof(xn));
+    if (!nameFreeAt(xn, (int)strlen(xn))) return false;
+    PT ct, it;
+    int cp;
+    if (!xRange(fr + 3, cond > 0 ? cond : b, coll, sizeof(coll), &ct, &cp)) return false;
+    if (ct.k == Y_LIST && ct.e != Y_UNK) it = itemOf(ct);
+    else if (ct.k == Y_MAP) {
+        char tmp[1500];
+        snprintf(tmp, sizeof(tmp), "keys(%s)", coll);
+        snprintf(coll, sizeof(coll), "%s", tmp);
+        it = mk(Y_TEXT);
+    } else if (ct.k == Y_TEXT) it = mk(Y_TEXT);
+    else return false;
+    PVar *xv = varFind(xn, (int)strlen(xn));
+    PT saved = xv ? xv->t : mk(Y_UNK);
+    int savedN = g_nvar;
+    if (xv) xv->t = it;
+    else varSet(xn, (int)strlen(xn), it, g_curFn, 0);
+    char e[1400], c[1400] = "";
+    PT et, cT = mk(Y_BOOL);
+    int ep, cpp;
+    bool ok = xRange(a, fr, e, sizeof(e), &et, &ep) && (cond < 0 || (xRange(cond + 1, b, c, sizeof(c), &cT, &cpp) &&
+                                                                     cT.k == Y_BOOL));
+    if (xv) xv->t = saved;
+    else g_nvar = savedN;
+    if (!ok) return false;
+    char body[1500];
+    if (kind == 0 || kind == 1) {
+        if (et.k != Y_BOOL) return false;
+        char test[1500];
+        if (kind == 0) negCmp(e, ep, test, sizeof(test));
+        else snprintf(test, sizeof(test), "%s", e);
+        snprintf(body, sizeof(body), "if %s { %s = %s; }", test, acc, kind == 0 ? "false" : "true");
+        *accT = mk(Y_BOOL);
+    } else {
+        if (!numeric(et)) return false;
+        paren(e, sizeof(e), ep, PR_ADD + 1);
+        snprintf(body, sizeof(body), "%s = %s + %s;", acc, acc, e);
+        *accT = et;
+    }
+    if (cond > 0) bfmt(o, "loop %s in %s { if %s { %s } }", xn, coll, c, body);
+    else bfmt(o, "loop %s in %s { %s }", xn, coll, body);
+    return o->ok;
+}
+
 /* a statement of one unit, Python's, in Aether's words */
 static bool xSimple(PBuf *o, int s) {
     if (!lexLines(s, g_ue[s])) return false;
@@ -2728,6 +3366,239 @@ static bool xSimple(PBuf *o, int s) {
     if (tIs(0, "print") && tIs(1, "(")) {
         g_pos = 0;
         return xPrint(o, s) && atEnd();
+    }
+    /* `name, sep, rest = line.partition(":")` (a model tester's round 1388): the three texts by `index_of` */
+    if (g_tk[0].k == P_ID && tIs(1, ",") && g_tk[2].k == P_ID && tIs(3, ",") && g_tk[4].k == P_ID && tIs(5, "=") &&
+        tIs(g_ntk - 1, ")")) {
+        int c = g_ntk - 1, d = 0, open = -1;
+        for (int j = c; j > 6; j--) {
+            if (tIs(j, ")")) d++;
+            else if (tIs(j, "(") && --d == 0) {
+                open = j;
+                break;
+            }
+        }
+        if (open > 7 && tIs(open - 1, "partition") && tIs(open - 2, ".") && g_tk[open + 1].k == P_STR &&
+            open + 2 == c) {
+            char x[1400], sep[200], at[48], nm[3][40];
+            PT xt;
+            int xp;
+            if (!xRange(6, open - 2, x, sizeof(x), &xt, &xp) || xt.k != Y_TEXT || !strLit(open + 1, sep, sizeof(sep)))
+                return false;
+            int sl = (int)strlen(sep) - 2; /* its quotes */
+            if (sl < 1 || strchr(sep + 1, '\\')) return false;
+            paren(x, sizeof(x), xp, PR_ATOM);
+            if (!freshName("sepAt", at, sizeof(at))) return false;
+            bool decl[3];
+            for (int q = 0; q < 3; q++) {
+                tokText(q * 2, nm[q], sizeof(nm[q]));
+                PVar *v = varFind(nm[q], (int)strlen(nm[q]));
+                decl[q] = !v || v->decl == s || v->fn != g_curFn;
+            }
+            bfmt(o, "let %s: Int = index_of(%s, %s); %s%s%s = %s; %s%s%s = \"\"; %s%s%s = \"\"; if %s >= 0 { %s = %s[0..%s]; "
+                    "%s = %s; %s = %s[%s + %d..length(%s)]; }",
+                 at, x, sep, decl[0] ? "let " : "", nm[0], decl[0] ? ": Text" : "", x, decl[1] ? "let " : "", nm[1],
+                 decl[1] ? ": Text" : "", decl[2] ? "let " : "", nm[2], decl[2] ? ": Text" : "", at, nm[0], x, at,
+                 nm[1], sep, nm[2], x, at, sl, x);
+            return true;
+        }
+    }
+    /* `ranked = sorted(xs, key=lambda s: (-s.average(), s.name))` of records (a model tester's round 1388):
+     * `sorted_by` for each key from the last, and a method's value through a record that holds it */
+    bool keyArg = false;
+    for (int j = 5; j + 1 < g_ntk; j++)
+        if (tIs(j - 1, ",") && tIs(j, "key") && tIs(j + 1, "=")) keyArg = true;
+    if (keyArg && g_tk[0].k == P_ID && tIs(1, "=") && tIs(2, "sorted") && tIs(3, "(") && closeOf(3) == g_ntk - 1) {
+        g_pos = 3;
+        PArg pos[2], kwv[2];
+        char kw[2][16];
+        int np, nk;
+        if (callArgs(pos, 2, &np, kw, kwv, 2, &nk) < 0 || np != 1 || nk < 1) return false;
+        int ka = -1, kb = -1;
+        bool rev = false;
+        for (int i = 0; i < nk; i++) {
+            if (!strcmp(kw[i], "key")) ka = kwv[i].a, kb = kwv[i].b;
+            else if (!strcmp(kw[i], "reverse") && kwv[i].b == kwv[i].a + 1 && tIs(kwv[i].a, "True")) rev = true;
+            else return false;
+        }
+        if (ka < 0 || !tIs(ka, "lambda") || g_tk[ka + 1].k != P_ID || !tIs(ka + 2, ":") || kb <= ka + 3) return false;
+        char L[1400], vn[40], nm[40];
+        PT lt;
+        int lp;
+        if (!xRange(pos[0].a, pos[0].b, L, sizeof(L), &lt, &lp) || lt.k != Y_LIST || lt.e != Y_REC || lt.ee < 0 ||
+            lt.ee >= g_nrec)
+            return false;
+        PRec *r = &g_rec[lt.ee];
+        tokText(ka + 1, vn, sizeof(vn));
+        tokText(0, nm, sizeof(nm));
+        if (!nameFreeAt(vn, (int)strlen(vn))) return false;
+        /* the keys: `(k1, k2)` or one */
+        int ks[4], ke[4], nkey = 0;
+        if (tIs(ka + 3, "(") && closeOf(ka + 3) == kb - 1 && tupleComma(ka + 4)) {
+            int st = ka + 4, d = 0;
+            for (int j = ka + 4; j <= kb - 1; j++) {
+                if (j == kb - 1 || (d == 0 && tIs(j, ","))) {
+                    if (nkey == 4 || j == st) return false;
+                    ks[nkey] = st, ke[nkey++] = j;
+                    st = j + 1;
+                    continue;
+                }
+                if (tIs(j, "(") || tIs(j, "[")) d++;
+                else if (tIs(j, ")") || tIs(j, "]")) d--;
+            }
+        } else {
+            ks[0] = ka + 3, ke[0] = kb, nkey = 1;
+        }
+        char kx[4][600];
+        PT kt[4];
+        bool neg[4], plain = true;
+        int pf[4];
+        PVar *xv = varFind(vn, (int)strlen(vn));
+        PT saved = xv ? xv->t : mk(Y_UNK);
+        int savedN = g_nvar;
+        if (xv) xv->t = mk2(Y_REC, lt.ee);
+        else varSet(vn, (int)strlen(vn), mk2(Y_REC, lt.ee), g_curFn, 0);
+        bool ok = true;
+        for (int i = 0; i < nkey && ok; i++) {
+            neg[i] = tIs(ks[i], "-");
+            int a0 = ks[i] + (neg[i] ? 1 : 0);
+            int kp;
+            ok = xRange(a0, ke[i], kx[i], sizeof(kx[i]), &kt[i], &kp) &&
+                 (numeric(kt[i]) || (kt[i].k == Y_TEXT && !neg[i]));
+            pf[i] = -1;
+            if (ok && ke[i] == a0 + 3 && tIs(a0, vn) && tIs(a0 + 1, "."))
+                for (int f = 0; f < r->nf; f++)
+                    if (tIs(a0 + 2, r->f[f])) pf[i] = f;
+            if (pf[i] < 0) plain = false;
+        }
+        if (xv) xv->t = saved;
+        else g_nvar = savedN;
+        if (!ok) return false;
+        PVar *v = varFind(nm, (int)strlen(nm));
+        bool decl = !v || v->decl == s || v->fn != g_curFn;
+        char tb[48], sx[1400];
+        const char *tn = typeName(lt, tb, sizeof(tb));
+        if (!tn) return false;
+        if (plain) {
+            snprintf(sx, sizeof(sx), "%s", L);
+            for (int i = nkey - 1; i >= 0; i--) {
+                char tmp[1500];
+                snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"%s\")", neg[i] != rev ? "_desc" : "", sx, r->f[pf[i]]);
+                snprintf(sx, sizeof(sx), "%s", tmp);
+            }
+            if (decl) bfmt(o, "let %s: %s = %s;", nm, tn, sx);
+            else bfmt(o, "%s = %s;", nm, sx);
+            return true;
+        }
+        if (!g_sTop) return false;
+        char ty[40], ln[40], kd[40];
+        if (!freshName("Keyed", ty, sizeof(ty)) || !freshName("keyed", ln, sizeof(ln)) ||
+            !freshName("kd", kd, sizeof(kd)))
+            return false;
+        snprintf(sx, sizeof(sx), "%s", ln);
+        for (int i = nkey - 1; i >= 0; i--) {
+            char tmp[1500];
+            snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"k%d\")", neg[i] != rev ? "_desc" : "", sx, i + 1);
+            snprintf(sx, sizeof(sx), "%s", tmp);
+        }
+        bfmt(o, "let %s: %s[] = []; loop %s in %s { %s = %s + [new %s { item: %s", ln, ty, vn, L, ln, ln, ty, vn);
+        for (int i = 0; i < nkey; i++) bfmt(o, ", k%d: %s", i + 1, kx[i]);
+        bput(o, " }]; } ");
+        if (decl) bfmt(o, "let %s: %s = []; ", nm, tn);
+        else bfmt(o, "%s = []; ", nm);
+        bfmt(o, "loop %s in %s { %s = %s + [%s.item]; }", kd, sx, nm, nm, kd);
+        PBuf eb;
+        binit(&eb, g_sExtra, sizeof(g_sExtra));
+        bfmt(&eb, ", with `type %s { item: %s; ", ty, r->tname);
+        for (int i = 0; i < nkey; i++) {
+            char kb2[48];
+            const char *kn = typeName(kt[i], kb2, sizeof(kb2));
+            if (!kn) return false;
+            bfmt(&eb, "k%d: %s; ", i + 1, kn);
+        }
+        if (g_curFn) bfmt(&eb, "}` at the top level, before line %d", g_curFn);
+        else bput(&eb, "}` above it");
+        if (!eb.ok) {
+            g_sExtra[0] = '\0';
+            return false;
+        }
+        return true;
+    }
+    /* `a_count = sum(1 for s in xs if s.grade == "A")`, `ok = all(...)`: a loop that adds into it (a model tester's
+     * round 1388) */
+    if (g_tk[0].k == P_ID && tIs(1, "=") && (tIs(2, "sum") || tIs(2, "all") || tIs(2, "any")) && tIs(3, "(") &&
+        closeOf(3) == g_ntk - 1 && genFor(4, g_ntk - 1) > 0) {
+        char nm[40], loop[1500], tb[48];
+        tokText(0, nm, sizeof(nm));
+        int kind = tIs(2, "all") ? 0 : tIs(2, "any") ? 1 : 2;
+        PBuf lb;
+        binit(&lb, loop, sizeof(loop));
+        PT at2;
+        if (!genLoop(&lb, 4, g_ntk - 1, nm, kind, &at2) || !lb.ok) return false;
+        PVar *v = varFind(nm, (int)strlen(nm));
+        bool decl = !v || v->decl == s || v->fn != g_curFn;
+        const char *tn = typeName(at2, tb, sizeof(tb));
+        const char *init = kind == 0 ? "true" : kind == 1 ? "false" : at2.k == Y_REAL ? "0.0" : "0";
+        if (!tn) return false;
+        if (decl) bfmt(o, "let %s: %s = %s; %s", nm, tn, init, loop);
+        else bfmt(o, "%s = %s; %s", nm, init, loop);
+        return true;
+    }
+    /* `name, scores = parsed` of a function's record: its fields */
+    {
+        int nn = 0;
+        while (g_tk[nn].k == P_ID && tIs(nn + 1, ",")) nn += 2;
+        if (nn >= 2 && g_tk[nn].k == P_ID && tIs(nn + 1, "=") && g_tk[nn + 2].k == P_ID && nn + 3 == g_ntk) {
+            PVar *rv = varFind(g_tk[nn + 2].s, g_tk[nn + 2].n);
+            if (rv && rv->t.k == Y_REC && rv->t.e >= 0 && rv->t.e < g_nrec && !g_rec[rv->t.e].cls &&
+                g_rec[rv->t.e].nf == nn / 2 + 1) {
+                PRec *r = &g_rec[rv->t.e];
+                for (int q = 0; q <= nn; q += 2) {
+                    char nm[40], tb[48];
+                    tokText(q, nm, sizeof(nm));
+                    PVar *v = varFind(nm, (int)strlen(nm));
+                    bool decl = !v || v->decl == s || v->fn != g_curFn;
+                    const char *tn = typeName(r->ft[q / 2], tb, sizeof(tb));
+                    if (!tn) return false;
+                    if (decl) bfmt(o, "%slet %s: %s = %.*s.%s;", q ? " " : "", nm, tn, g_tk[nn + 2].n, g_tk[nn + 2].s,
+                                   r->f[q / 2]);
+                    else bfmt(o, "%s%s = %.*s.%s;", q ? " " : "", nm, g_tk[nn + 2].n, g_tk[nn + 2].s, r->f[q / 2]);
+                }
+                return true;
+            }
+        }
+    }
+    /* `students[name].scores.extend(scores)`, `self.items.append(x)`: the list set again */
+    if (g_ntk > 5 && tIs(g_ntk - 1, ")")) {
+        int open = -1, d = 0;
+        for (int j = g_ntk - 1; j > 0; j--) {
+            if (tIs(j, ")")) d++;
+            else if (tIs(j, "(") && --d == 0) {
+                open = j;
+                break;
+            }
+        }
+        /* `xs.extend(ys)`, or a record's field, `s.scores.append(x)`; `m[k].append(v)` has its own form below */
+        if (open > 2 && tIs(open - 2, ".") && (tIs(open - 1, "extend") || tIs(open - 1, "append")) &&
+            ((open == 3 && tIs(open - 1, "extend")) || (open > 4 && g_tk[open - 3].k == P_ID && tIs(open - 4, ".")))) {
+            bool ext = tIs(open - 1, "extend");
+            char lv[1400], x[1400];
+            PT lt, xt;
+            int lp, xp;
+            if (!xRange(0, open - 2, lv, sizeof(lv), &lt, &lp) || lt.k != Y_LIST ||
+                !xRange(open + 1, g_ntk - 1, x, sizeof(x), &xt, &xp))
+                return false;
+            if (ext) {
+                if (xt.k != Y_LIST || (xt.e != lt.e && lt.e != Y_UNK)) return false;
+                paren(x, sizeof(x), xp, PR_ADD + 1);
+                bfmt(o, "%s = %s + %s;", lv, lv, x);
+            } else {
+                if (lt.e == Y_REAL && xt.k == Y_INT) toReal(x, sizeof(x), &xp);
+                else if (xt.k != lt.e) return false;
+                bfmt(o, "%s = %s + [%s];", lv, lv, x);
+            }
+            return true;
+        }
     }
     /* `main()`, a call of a function that gives nothing, as a statement */
     if (g_tk[0].k == P_ID && tIs(1, "(") && closeOf(1) == g_ntk - 1) {
@@ -2877,8 +3748,17 @@ static bool xSimple(PBuf *o, int s) {
                 char x[1400];
                 PT t;
                 int p;
-                if (!xRange(ra[k], rb[k], x, sizeof(x), &t, &p)) return false;
                 PVar *v = varFind(names[k], lens[k]);
+                if (rb[k] == ra[k] + 1 && tIs(ra[k], "None") && v && v->decl == s && v->t.k >= Y_INT &&
+                    v->t.k <= Y_BOOL && !noneTested(names[k], lens[k], g_curFn)) {
+                    /* `best_name, best_score = None, -1` (a model tester's round 1388): a start value of the type
+                     * a later assignment gives it */
+                    snprintf(x, sizeof(x), "%s", v->t.k == Y_TEXT ? "\"\"" : v->t.k == Y_INT ? "0" :
+                                                  v->t.k == Y_REAL ? "0.0" : "false");
+                    t = v->t;
+                } else if (!xRange(ra[k], rb[k], x, sizeof(x), &t, &p)) {
+                    return false;
+                }
                 bool decl = r0 == 7 || !v || v->decl == s;
                 char tb[48];
                 const char *tn = typeName(t, tb, sizeof(tb));
@@ -3117,7 +3997,91 @@ static bool isHead(int s, const char *w) {
 
 /* a `try:` around parses: `let (qty, qtyOk) = try_parse_int(...); if !qtyOk
  * { ... }`; *end is the except body's last line */
+/* `try:` with `scores = [int(x) for x in rest.split()]` and an `except ValueError:` that leaves (a model tester's
+ * round 1388): a loop of `try_parse_int` */
+static bool xTryList(PBuf *o, int s, int *end) {
+    int body = nextUnit(s);
+    if (!body || g_ind[body] <= g_ind[s]) return false;
+    int ex = nextUnit(body);
+    if (!ex || g_ind[ex] != g_ind[s] || !isHead(ex, "except") || !isOpener(ex)) return false;
+    {
+        const char *a, *b;
+        lineCode(ex, &a, &b);
+        if (!(hasText(a, b, "ValueError") || b - a == 7)) return false;
+    }
+    int after = nextUnit(ex);
+    if (!after || g_ind[after] <= g_ind[ex]) return false;
+    int last = blockEnd(ex), lastU = 0;
+    for (int u = after; u && u <= last; u = nextUnit(u)) {
+        if (isHead(u, "except") || isHead(u, "else") || isHead(u, "finally")) return false;
+        if (g_ind[u] == g_ind[after]) lastU = u;
+    }
+    {
+        int fol = 0;
+        for (int l = last + 1; l <= g_nl; l++)
+            if (g_us[l] == l) {
+                fol = l;
+                break;
+            }
+        if (fol && g_ind[fol] == g_ind[s] && (isHead(fol, "except") || isHead(fol, "else") || isHead(fol, "finally")))
+            return false;
+        const char *a, *b;
+        lineCode(lastU, &a, &b);
+        if (!lastU || !(startsWord(a, b, "return") || startsWord(a, b, "continue") || startsWord(a, b, "break")))
+            return false;
+    }
+    if (!lexLines(body, g_ue[body])) return false;
+    g_curFn = g_fnOf[body];
+    if (!(g_ntk > 12 && g_tk[0].k == P_ID && tIs(1, "=") && tIs(2, "[") && closeOf(2) == g_ntk - 1 &&
+          (tIs(3, "int") || tIs(3, "float")) && tIs(4, "(") && g_tk[5].k == P_ID && tIs(6, ")") && tIs(7, "for") &&
+          g_tk[8].k == P_ID && g_tk[8].n == g_tk[5].n && !strncmp(g_tk[8].s, g_tk[5].s, (size_t)g_tk[5].n) &&
+          tIs(9, "in")))
+        return false;
+    for (int j = 10, d = 0; j < g_ntk - 1; j++) {
+        if (tIs(j, "(") || tIs(j, "[")) d++;
+        else if (tIs(j, ")") || tIs(j, "]")) d--;
+        else if (d == 0 && (tIs(j, "if") || tIs(j, "for"))) return false;
+    }
+    bool isInt = tIs(3, "int");
+    bool words = g_ntk - 1 - 10 > 4 && tIs(g_ntk - 2, ")") && tIs(g_ntk - 3, "(") && tIs(g_ntk - 4, "split") &&
+                 tIs(g_ntk - 5, ".");
+    char coll[1400], xn[40], vn[40], nn[40], okn[48];
+    PT ct;
+    int cp;
+    if (words) {
+        char e[1400];
+        if (!xRange(10, g_ntk - 5, e, sizeof(e), &ct, &cp) || ct.k != Y_TEXT) return false;
+        snprintf(coll, sizeof(coll), "split(%s, \" \")", e);
+    } else if (!xRange(10, g_ntk - 1, coll, sizeof(coll), &ct, &cp) || ct.k != Y_LIST || ct.e != Y_TEXT) {
+        return false;
+    }
+    tokText(0, vn, sizeof(vn));
+    tokText(8, xn, sizeof(xn));
+    if (!nameFreeAt(xn, (int)strlen(xn)) || !freshName(isInt ? "n" : "f", nn, sizeof(nn))) return false;
+    snprintf(okn, sizeof(okn), "%sOk", nn);
+    if (wordUsed(okn)) return false;
+    PVar *v = varFind(vn, (int)strlen(vn));
+    bool decl = !v || v->decl == body || v->fn != g_curFn;
+    if (decl) bfmt(o, "let %s: %s = []; ", vn, isInt ? "Int[]" : "Real[]");
+    else bfmt(o, "%s = []; ", vn);
+    bfmt(o, "loop %s in %s { ", xn, coll);
+    /* `split(s, " ")` keeps the empty words between two blanks, where Python's `split()` has none */
+    if (words) bfmt(o, "if length(%s) > 0 { ", xn);
+    bfmt(o, "let (%s, %s) = %s(%s%s%s); if !%s { ", nn, okn, isInt ? "try_parse_int" : "try_parse_real",
+         words ? "" : "trim(", xn, words ? "" : ")", okn);
+    if (!xBlockStmts(o, after, last, 1)) return false;
+    bfmt(o, " } %s = %s + [%s];%s }", vn, vn, nn, words ? " }" : "");
+    *end = last;
+    return o->ok;
+}
+
 static bool xTry(PBuf *o, int s, int *end) {
+    {
+        PBuf save = *o;
+        if (xTryList(o, s, end)) return true;
+        *o = save;
+        if (o->n) o->s[o->u] = '\0';
+    }
     int body = nextUnit(s);
     if (!body || g_ind[body] <= g_ind[s]) return false;
     int ex = 0;
@@ -3471,6 +4435,14 @@ static bool pyUnit(int s) {
     if ((startsWord(a, b, "loop") || startsWord(a, b, "if")) && b[-1] == '{') return true;
     if (startsWord(a, b, "let") || startsWord(a, b, "fn") || startsWord(a, b, "loop")) return false;
     if (isOpener(s)) return true;
+    /* a decorator, `@dataclass` above `class Student:` */
+    if (a < b && *a == '@') {
+        int nx = nextUnit(s);
+        const char *na, *nb;
+        if (!nx) return false;
+        unitCode(nx, &na, &nb);
+        return (startsWord(na, nb, "class") || startsWord(na, nb, "def")) && isOpener(nx);
+    }
     return !aetherLine(a, b);
 }
 
@@ -3641,6 +4613,8 @@ static const char *pyWhole(const char *h, int ef, int et) {
     size_t room = sizeof(g_hint) - 250 - hl, tu = 0, budget = room > 3800 ? 3200 : (room > 600 ? room - 600 : 0);
     int nf[48], nt[48], off[48], k = 0;
     int pend = 0, pmin = 0, pmax = 0, skip = 0, closes = 0;
+    int lvf[4], lvt[4], nlv = 0;
+    char lvw[4][240];
     unsigned forms = 0;
     for (int u = 1; u <= g_nl; u++) {
         if (g_us[u] != u || u <= skip || (u >= ef && u <= et)) continue;
@@ -3654,6 +4628,16 @@ static const char *pyWhole(const char *h, int ef, int et) {
         g_r.from = 0;
         const char *hu = pyLineHint(u);
         if (hu && g_r.from && g_r.from < u) continue; /* told with an earlier line: an `elif` with its `if` */
+        /* an Aether `let` already, `let LINES: Text[] = [...];` */
+        if (!hu && startsWord(ua, ub, "let") && ub > ua && ub[-1] == ';') continue;
+        /* a line to leave out, `@dataclass` (a model tester's round 1388) */
+        if (hu && g_r.from == u && g_r.leave && nlv < 4 && strlen(g_r.text) < sizeof(lvw[0])) {
+            lvf[nlv] = g_r.from;
+            lvt[nlv] = g_r.to;
+            snprintf(lvw[nlv++], sizeof(lvw[0]), "%s", g_r.text);
+            skip = g_r.to;
+            continue;
+        }
         char one[3900];
         bool fits = false;
         /* a line cut short in g_r is not told */
@@ -3662,7 +4646,7 @@ static const char *pyWhole(const char *h, int ef, int et) {
             if (g_r.close)
                 snprintf(one, sizeof(one), "`%s`%s (its `}` on a new line after line %d)", g_r.text, g_r.extra, g_r.close);
             else
-                snprintf(one, sizeof(one), "`%s`", g_r.text);
+                snprintf(one, sizeof(one), "`%s`%s", g_r.text, g_r.extra);
             fits = k < 48 && tu + strlen(one) + 8 < budget && tu + strlen(one) + 8 < sizeof(tx);
         }
         if (!fits) {
@@ -3706,7 +4690,7 @@ static const char *pyWhole(const char *h, int ef, int et) {
         while (*ca == ' ' || *ca == '\t') ca++;
         if (*ca == '#') cl[nc++] = l;
     }
-    if (!k && !pend && !nc) return h;
+    if (!k && !pend && !nc && !nlv) return h;
     char out[sizeof(g_hint)];
     PBuf o;
     binit(&o, out, sizeof(out));
@@ -3724,6 +4708,10 @@ static const char *pyWhole(const char *h, int ef, int et) {
         bput(&o, " are Python as well: in Aether they are ");
         for (int i = 0; i < k; i++) bfmt(&o, "%s%s", i == 0 ? "" : (i == k - 1 ? " and " : ", "), tx + off[i]);
         bput(&o, ".");
+    }
+    for (int i = 0; i < nlv; i++) {
+        if (lvt[i] > lvf[i]) bfmt(&o, " Leave out lines %d to %d as well: %s.", lvf[i], lvt[i], lvw[i]);
+        else bfmt(&o, " Leave out line %d as well: %s.", lvf[i], lvw[i]);
     }
     if (nc == 1) bfmt(&o, " Line %d is a comment: in Aether it starts with `//`, not `#`.", cl[0]);
     else if (nc > 1) {
@@ -3799,6 +4787,56 @@ static const char *pyHint(int line, bool closers) {
     return pyWhole(g_hint, ef, et);
 }
 
+/* `class Student:`: `type Student {`, its `}` after the class's last line */
+static const char *classHint(int ci) {
+    PRec *r = &g_rec[ci];
+    char head[80];
+    snprintf(head, sizeof(head), "type %s {", r->tname);
+    snprintf(g_hint, sizeof(g_hint),
+             "this is Python: a class is a `type` in Aether, with its fields, `name: Text;`, and its methods inside "
+             "it, so the line is `%s`, with a `}` as a new line after line %d.",
+             head, r->end);
+    rClose(r->head, head, "", r->end);
+    return g_hint;
+}
+
+/* `def average(self) -> float:` in a class: `fn average() -> Real {`, inside the `type` */
+static const char *methodHint(int s, int ci, int mi) {
+    PRec *r = &g_rec[ci];
+    PFn *f = fnAtLine(s);
+    if (!f) return NULL;
+    int e = blockEnd(s);
+    char out[600], rb[48];
+    PBuf o;
+    binit(&o, out, sizeof(out));
+    bfmt(&o, "fn %s(", r->mn[mi]);
+    for (int i = 0; i < f->np; i++) {
+        char tb[48];
+        const char *tn = typeName(f->pt[i], tb, sizeof(tb));
+        if (!tn) return NULL;
+        bfmt(&o, "%s%s: %s", i ? ", " : "", f->pn[i], tn);
+    }
+    const char *rn = f->hasRet ? typeName(f->ret, rb, sizeof(rb)) : "Void";
+    if (!rn) return NULL;
+    if (!f->hasRet)
+        for (int u = nextUnit(s); u && u <= e; u = nextUnit(u)) {
+            const char *ra, *re;
+            lineCode(u, &ra, &re);
+            if (g_fnOf[u] == s && startsWord(ra, re, "return") && re - ra > 6) return NULL;
+        }
+    bfmt(&o, ") -> %s {", rn);
+    if (!o.ok) return NULL;
+    char prop[200] = "";
+    if (r->mprop[mi])
+        snprintf(prop, sizeof(prop), " Where it is read, `x.%s` is the call `x.%s()`.", r->mn[mi], r->mn[mi]);
+    snprintf(g_hint, sizeof(g_hint),
+             "this is Python: a method is written inside the `type`, with no `self` parameter (`self.x` stays as it "
+             "is), so in Aether the line is `%s`, with a `}` as a new line after line %d.%s",
+             out, e, prop);
+    rClose(s, out, "", e);
+    return g_hint;
+}
+
 static const char *pyLineHint(int line) {
     int s = g_us[line];
     if (!s || !pyUnit(s)) return NULL;
@@ -3808,6 +4846,41 @@ static const char *pyLineHint(int line) {
     lineCode(s, &a, &b);
     if (startsWord(a, b, "import") || startsWord(a, b, "from"))
         return leaveOut(s, g_ue[s], "Aether's builtins need no import");
+    /* a class, `@dataclass` with `class Student:`, is a `type` (a model tester's round 1388) */
+    if (*a == '@') {
+        int nx = nextUnit(s);
+        const char *na = "", *nb = "";
+        if (nx) lineCode(nx, &na, &nb);
+        if (startsWith(a, b, "@dataclass") && nx && startsWord(na, nb, "class") && classIdx(na + 6, 0) < 0)
+            return leaveOut(s, s, "a `type` is Aether's record, and needs no `@dataclass`");
+        if (startsWith(a, b, "@property") && nx && startsWord(na, nb, "def")) {
+            int mi = -1, ci = methodAt(nx, &mi);
+            if (ci < 0) return NULL;
+            char why[240];
+            snprintf(why, sizeof(why), "Aether has no properties: `%s` is a method, read with `()` as `x.%s()`",
+                     g_rec[ci].mn[mi], g_rec[ci].mn[mi]);
+            return leaveOut(s, s, why);
+        }
+        return NULL;
+    }
+    for (int i = 0; i < g_nrec; i++) {
+        PRec *r = &g_rec[i];
+        if (!r->cls) continue;
+        if (r->head == s) return classHint(i);
+        for (int k = 0; k < r->nf; k++) {
+            if (r->fl[k] != s) continue;
+            char tb[48], fo[200];
+            const char *tn = typeName(r->ft[k], tb, sizeof(tb));
+            if (!tn) return NULL;
+            if (r->fdef[k][0]) snprintf(fo, sizeof(fo), "%s: %s = %s;", r->f[k], tn, r->fdef[k]);
+            else snprintf(fo, sizeof(fo), "%s: %s;", r->f[k], tn);
+            return told(s, s, fo);
+        }
+    }
+    {
+        int mi = -1, ci = startsWord(a, b, "def") ? methodAt(s, &mi) : -1;
+        if (ci >= 0) return methodHint(s, ci, mi);
+    }
     /* `if __name__ == "__main__":` and its `main()` */
     if (startsWord(a, b, "if") && hasText(a, b, "__name__")) {
         int e = isOpener(s) ? blockEnd(s) : g_ue[s];
@@ -3931,7 +5004,11 @@ static const char *pyLineHint(int line) {
     char out[2400];
     PBuf o;
     binit(&o, out, sizeof(out));
-    if (!xSimple(&o, s) || !o.ok) return NULL;
+    g_sExtra[0] = '\0';
+    g_sTop = true;
+    bool sok = xSimple(&o, s);
+    g_sTop = false;
+    if (!sok || !o.ok) return NULL;
     if (!o.u) return leaveOut(s, g_ue[s], "`pass` does nothing");
     {
         /* the line as written already: the error is not its words */
@@ -3946,6 +5023,15 @@ static const char *pyLineHint(int line) {
             y++;
         }
         if (x >= ub && (!*y || !strcmp(y, ";"))) return NULL;
+    }
+    if (g_sExtra[0]) {
+        /* a statement that needs a type of its own, `type Keyed { ... }` */
+        char ex[sizeof(g_sExtra)];
+        snprintf(ex, sizeof(ex), "%s", g_sExtra);
+        told(s, g_ue[s], out);
+        snprintf(g_r.extra, sizeof(g_r.extra), "%s", ex);
+        snprintf(g_hint, sizeof(g_hint), "this is Python: in Aether the line is `%s`%s.", out, ex);
+        return g_hint;
     }
     return told(s, g_ue[s], out);
 }

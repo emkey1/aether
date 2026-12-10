@@ -1,0 +1,17 @@
+leave out line 1
+`type Student {` (its `}` on a new line after line 29)
+`scores: Int[];`
+`fn average() -> Real {` (its `}` on a new line after line 17)
+`fn parse(line: Text) -> (Row, Bool) {` with `type Row { name: Text; scores: Int[]; }` before it
+`let scores: Int[] = []; loop x in split(rest, " ") { if length(x) > 0 { let (n, nOk) = try_parse_int(x); if !nOk { ret (new Row { }, false); } scores = scores + [n]; } }`
+`let every: Bool = true; loop s in scores { if 0 > s || s > 100 { every = false; } } if length(name) == 0 || length(scores) == 0 || !every { ret (new Row { }, false); }`
+`let name: Text = parsed.name; let scores: Int[] = parsed.scores;`
+`students[name].scores = students[name].scores + scores;`
+with `type Keyed { item: Student; k1: Real; k2: Text; }` at the top level, before line 44
+`loop s in ranked { fx { println(s.name, repeat(" ", 6 - length(s.name)), repeat(" ", 6 - length(format_float(s.average(), 1))), format_float(s.average(), 1), "  ", s.grade()); } }`
+`let best_name: Text = ""; let best_score: Int = -1;`
+`let a_count: Int = 0; loop s in values(students) { if s.grade() == "A" { a_count = a_count + 1; } }`
+Leave out line 11 as well: a `type` is Aether's record, and needs no `@dataclass`.
+Leave out line 19 as well: Aether has no properties: `grade` is a method, read with `()` as `x.grade()`.
+!still Python
+!fn parse(line: Text) -> Text

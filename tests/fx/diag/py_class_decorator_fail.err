@@ -1,0 +1,7 @@
+@dataclass must annotate the next function declaration
+needs no `@dataclass`, so leave out line 5
+`type Student {` (its `}` on a new line after line 23)
+with `type Keyed { item: Student; k1: Real; k2: Text; }` at the top level, before line 38
+Leave out line 13 as well
+!@datacla must
+!still Python

@@ -217,7 +217,7 @@ typedef struct {
      * the directive of the first one, and its source line -- so the caller can emit
      * the ANN-001 "detached annotation" diagnostic when no `fn` follows. */
     int pendingAnnotCount;
-    char pendingAnnotName[8];
+    char pendingAnnotName[32]; /* `@dataclass` whole in ANN-001, not `@datacla` */
     bool pendingAnnotEmpty;    /* that annotation is a @pre/@post with no condition */
     int contractPreLine;       /* the lines of the current fn's contracts */
     int contractPostLine;

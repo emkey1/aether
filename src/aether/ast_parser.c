@@ -28769,9 +28769,15 @@ static AST *parseAetherAstFile(const char *rawSource) {
                     p.pendingAnnotName);
             /* `@pure` above a `type` (three real failures of the benchmark,
              * 2026-12-08, with no hint) */
-            if (p.current.type == REA_TOKEN_TYPE || isAetherKeyword(&p.current, "type"))
+            if (p.current.type == REA_TOKEN_TYPE || isAetherKeyword(&p.current, "type")) {
                 aetherDiagf("hint: `@%s` marks a function, and a `type` is not one: delete line %d.\n",
                             p.pendingAnnotName, p.pendingAnnotLine);
+            } else {
+                /* Python's `@dataclass` above `class Student:` (a model
+                 * tester's round 1388, walked ahead) */
+                const char *pyh = aetherPyLineHint(p.pendingAnnotLine);
+                if (pyh) aetherDiagf("hint: %s\n", pyh);
+            }
             aetherDiagf(
                     "help: see ANN-001 in the Aether guide\n");
             p.hadError = true;

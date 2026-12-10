@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-21
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints and one diagnostic's wording only. From a model tester's round 1388, the
+Python series' second task.
+
+- The Python hint tells a class as an Aether `type`: `class Student:` as `type Student {` with its `}` after the class,
+  an annotated field as `name: Text;` (a bare `list` takes its item from the `extend` or `append` that fills it), a
+  method as `fn average() -> Real {` inside the type with no `self` parameter, `@dataclass` and `@property` as lines
+  to leave out (a property is read as the call `s.grade()`), `Student(name)` as `new Student { name: name }`, and a
+  map filled with records as `Map[Text, Student]`.
+- It tells `name, sep, rest = line.partition(":")` with `index_of` and slices; a `try:` round
+  `[int(x) for x in rest.split()]` as a loop of `try_parse_int` that skips empty words; `0 <= s <= 100` as two tests
+  joined; `not all(... for s in xs)` in an `if` as a flag set in a loop before it; `n = sum(1 for ... if ...)` as a
+  counting loop; `best, n = None, -1` with a start value of the type a later assignment gives it, when nothing
+  compares it with `None`; `name, scores = parsed` of a record as its fields; `xs.extend(ys)` and a record field's
+  `extend` or `append` as `xs = xs + ys;`; `sorted(xs, key=lambda s: (-s.average(), s.name))` over records as
+  `sorted_by` from the last key, through a record that holds each key when one is a method's value; and an
+  f-string's widths, `:<6` and `:>6.1f`, with `repeat(" ", 6 - length(...))`. The listing names the lines to leave
+  out, and no longer counts an Aether `let` as Python.
+- A function's return type is learned only from its whole `return` expression: `return name, scores` was read as a
+  `Text`.
+- ANN-001 names an annotation longer than seven letters whole (`@dataclass`, not `@datacla`), and gives the Python
+  hint when the file is Python.
+
 ## 2026-12-10-20
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

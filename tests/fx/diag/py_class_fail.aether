@@ -1,0 +1,70 @@
+from dataclasses import dataclass, field
+
+# score lines: name: s1 s2 s3
+
+LINES = [
+    "ann: 90 85 100", "bob: 70 x 80", "cy: 88 92", " dee : 60 75",
+    "eve: 100 96", "nocolon 50", ": 70 80", "bob: 72 68",
+    "fay:", "gus: 101 90", "ann: 95", "cy: 79", "hal: 60 75",
+]
+
+@dataclass
+class Student:
+    name: str
+    scores: list = field(default_factory=list)
+
+    def average(self) -> float:
+        return sum(self.scores) / len(self.scores)
+
+    @property
+    def grade(self) -> str:
+        avg = self.average()
+        if avg >= 90:
+            return "A"
+        elif avg >= 80:
+            return "B"
+        elif avg >= 70:
+            return "C"
+        else:
+            return "F"
+
+def parse(line):
+    name, sep, rest = line.partition(":")
+    if not sep:
+        return None
+    name = name.strip()
+    try:
+        scores = [int(x) for x in rest.split()]
+    except ValueError:
+        return None
+    if not name or not scores or not all(0 <= s <= 100 for s in scores):
+        return None
+    return name, scores
+
+def main():
+    students = {}
+    skipped = 0
+    for line in LINES:
+        parsed = parse(line)
+        if parsed is None:
+            skipped += 1
+            continue
+        name, scores = parsed
+        if name not in students:
+            students[name] = Student(name)
+        students[name].scores.extend(scores)
+    ranked = sorted(students.values(), key=lambda s: (-s.average(), s.name))
+    for s in ranked:
+        print(f"{s.name:<6}{s.average():>6.1f}  {s.grade}")
+    best_name, best_score = None, -1
+    for s in students.values():
+        for sc in s.scores:
+            if sc > best_score:
+                best_name, best_score = s.name, sc
+    print(f"best: {best_score} by {best_name}")
+    a_count = sum(1 for s in students.values() if s.grade == "A")
+    print(f"A grades: {a_count}")
+    print(f"skipped: {skipped}")
+
+if __name__ == "__main__":
+    main()
