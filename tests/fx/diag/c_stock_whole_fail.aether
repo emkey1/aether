@@ -1,0 +1,106 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+// stock moves: sku|op|qty
+typedef struct {
+    char sku[16];
+    int stock;
+    int moves;
+} Item;
+
+enum { OP_IN, OP_OUT };
+
+static Item *items = NULL;
+static size_t count = 0, cap = 0;
+
+static char *trim(char *s) {
+    while (*s && isspace((unsigned char)*s)) s++;
+    char *end = s + strlen(s);
+    while (end > s && isspace((unsigned char)*(end - 1))) end--;
+    *end = '\0';
+    return s;
+}
+
+static Item *get_item(const char *sku) {
+    for (size_t i = 0; i < count; i++)
+        if (strcmp(items[i].sku, sku) == 0) return &items[i];
+    if (count == cap) {
+        cap = cap ? cap * 2 : 4;
+        items = realloc(items, cap * sizeof(Item));
+    }
+    Item *it = &items[count++];
+    snprintf(it->sku, sizeof(it->sku), "%s", sku);
+    it->stock = 0;
+    it->moves = 0;
+    return it;
+}
+
+static int cmp_sku(const void *a, const void *b) {
+    const Item *x = (const Item *)a, *y = (const Item *)b;
+    return strcmp(x->sku, y->sku);
+}
+
+int main(void) {
+    const char *lines[] = { "A12|in|5", "b7|in|3", "A12|out|2", "c3|out|1", "bad",
+        "b7|out|3", "d9|in|x", "A12|in|-2", " c3 | in | 4 ", "|in|2",
+        "b7|move|1", "A12|out|9", "e5|in|0", "c3|out|4", "A12|in|1|2" };
+    int n = sizeof(lines) / sizeof(lines[0]);
+    int refused = 0, skipped = 0;
+
+    for (int i = 0; i < n; i++) {
+        char buf[64];
+        strcpy(buf, lines[i]);
+        char *parts[4];
+        int np = 0;
+        char *p = buf;
+        while (np < 4) {
+            char *bar = strchr(p, '|');
+            parts[np++] = p;
+            if (!bar) break;
+            *bar = '\0';
+            p = bar + 1;
+        }
+        if (np != 3) { skipped++; continue; }
+        char *sku = trim(parts[0]);
+        char *ops = trim(parts[1]);
+        char *qs = trim(parts[2]);
+        int op;
+        if (strcmp(ops, "in") == 0) op = OP_IN;
+        else if (strcmp(ops, "out") == 0) op = OP_OUT;
+        else { skipped++; continue; }
+        char *end;
+        long q = strtol(qs, &end, 10);
+        if (*sku == '\0' || *end != '\0' || end == qs || q <= 0) { skipped++; continue; }
+        Item *it = get_item(sku);
+        switch (op) {
+            case OP_IN: it->stock += q; break;
+            case OP_OUT: if (q > it->stock) { refused++; continue; } it->stock -= q; break;
+        }
+        it->moves++;
+    }
+
+    qsort(items, count, sizeof(Item), cmp_sku);
+    long total = 0;
+    for (size_t i = 0; i < count; i++) {
+        printf("%s: %d (%d moves)\n", items[i].sku, items[i].stock, items[i].moves);
+        total += items[i].stock;
+    }
+    printf("total: %ld\n", total);
+
+    printf("empty: ");
+    const char *sep = "";
+    for (size_t i = 0; i < count; i++) {
+        if (items[i].stock == 0) {
+            printf("%s%s", sep, items[i].sku);
+            sep = ", ";
+        }
+    }
+    printf("%s\n", *sep ? "" : "none");
+
+    printf("refused: %d\n", refused);
+    printf("skipped: %d\n", skipped);
+    free(items);
+    return 0;
+}

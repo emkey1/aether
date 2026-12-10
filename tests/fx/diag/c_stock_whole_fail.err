@@ -1,0 +1,19 @@
+[SYN-001]
+hint: this is C: delete lines 1 to 4: Aether's builtins need no import.
+`const OP_IN: Int = 0; const OP_OUT: Int = 1;`
+`let items: Item[] = [];`
+`fn get_item(sku: Text) -> Item {`
+`loop i in 0..count { if items[i].sku == sku { ret items[i]; } }`
+`let it: Item = new Item { }; items = items + [it]; count = count + 1;`
+`it.sku = sku;`
+`parts = split(p, "|"); np = length(parts);`
+`else if ops == "out" { op = OP_OUT; }`
+`else { skipped = skipped + 1; continue; }`
+`let it: Item = get_item(sku);`
+`if op == OP_IN { it.stock = it.stock + q; } else if op == OP_OUT { if q > it.stock { refused = refused + 1; continue; } it.stock = it.stock - q; }`
+`fx { printf("%s\n", if sep != "" { "" } else { "none" }); }`
+Delete lines 29 to 32: an Aether array grows as you add to it.
+Delete lines 40 to 43: Aether sorts an array of records by a field
+Delete line 104: Aether frees what a program no longer uses.
+!still C
+!leave out lines 1 to 4

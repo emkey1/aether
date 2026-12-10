@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-29
+
+The front end on `1.21-dev`, over pscal-core `e28954a` and rea `6925e7f`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1404, the C series' second task.
+
+- The C hint reads a record named by its typedef before a `*` (`Item *get_item(...)`, `Item *it = ...`) as the record,
+  `enum { A, B = 4 }` as a `const` per name, and a record pointer the program indexes or `realloc`s as an array, with
+  the `if` that grows it, a bare `realloc` and `free(x);` to delete.
+- It tells a loop that cuts a text with `strchr` and `parts[np++] = p;` as `split`, a `switch` whose cases each end in
+  `break`, `continue` or `return` as an if chain, a line that starts with `else` or `} else if`,
+  `snprintf(d, n, "%s", s)`, `sprintf` and `strncpy` as a copy, a bare `char *p;` as a Text, and `*s` as a truth
+  value, `s != ""`.
+
 ## 2026-12-10-28
 
 The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it
