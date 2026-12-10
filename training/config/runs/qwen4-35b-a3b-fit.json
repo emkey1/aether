@@ -1,0 +1,54 @@
+{
+  "_note": "Fit and speed test of Qwen4-35B-A3B on one GPU host (owner go-ahead 2026-12-10, the model for 24 GB cards), not a model: the 16 longest records of v3e-20261208 first, one record a step, under the trainer's memory floor, with a line every 15 seconds saying where the memory is. It answers whether the released Unsloth trains this model at 4 bits at rank 32 (the rank and precision of qwen36-35b-a3b-e3, the earlier 35B mixture of experts), where the adapter lands, where the n-gram table is kept, and what a step costs.",
+  "tag": "qwen4-35b-a3b-fit",
+  "family": "qwen4_moe",
+  "hf_repo": "Qwen/Qwen4-35B-A3B",
+  "base_model": "/storage/models/Qwen4-35B-A3B",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 60,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 1,
+    "max_steps": 16,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 1,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 4,
+    "eval_steps": 1000,
+    "load_best_model_at_end": false,
+    "order": "longest-first",
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 15
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether"
+  }
+}
