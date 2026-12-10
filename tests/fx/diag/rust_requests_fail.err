@@ -7,3 +7,4 @@ this is Rust: delete line 1
 `if n % 2 == 1 { ret (real(xs[n div 2]), true); } else { ret (real(xs[n div 2 - 1] + xs[n div 2]) / 2.0, true); }`
 Delete lines 7 and 9: Aether's functions stand alone
 !real((
+`let (n, nOk) = try_parse_int(s); if !nOk || n < 0 { ...; continue; }`, since `try_parse_int` reads `-5` and a `u32` does not

@@ -8672,6 +8672,7 @@ static const char *csHint(int line) {
     }
     int more = 0, firstMore = 0, lastMore = 0;
     unsigned toldForms = 0, pending = 0;
+    bool unsignedParse = false; /* Rust: an untold parse into a `u32` or another unsigned type */
     for (int l = 1; l <= cx->n; l++) {
         SLine *L = &cx->L[l];
         if (told[l]) {
@@ -8683,6 +8684,11 @@ static const char *csHint(int line) {
         if (!firstMore) firstMore = l;
         lastMore = l;
         pending |= L->forms;
+        const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
+        if (g_rust && hasText(L->a, e, ".parse") && hasWord(L->a, e, "match") &&
+            (hasWord(L->a, e, "u8") || hasWord(L->a, e, "u16") || hasWord(L->a, e, "u32") || hasWord(L->a, e, "u64") ||
+             hasWord(L->a, e, "usize")))
+            unsignedParse = true;
     }
     if (more) {
         bool only = !target && !delLead && !ni;
@@ -8782,6 +8788,11 @@ static const char *csHint(int line) {
             for (size_t i = 0; i < sizeof(kForms) / sizeof(kForms[0]) && nf < 5; i++) {
                 unsigned bit = g_rust ? kRForms[i].bit : g_java ? kJForms[i].bit : kForms[i].bit;
                 const char *text = g_rust ? kRForms[i].text : g_java ? kJForms[i].text : kForms[i].text;
+                /* `try_parse_int` reads `-5`, which Rust's `u32` does not (a model tester's round 1380) */
+                if (g_rust && bit == F_TRY && unsignedParse)
+                    text = "`let n: u32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = "
+                           "try_parse_int(s); if !nOk || n < 0 { ...; continue; }`, since `try_parse_int` reads `-5` and a "
+                           "`u32` does not, `i32` the same without `n < 0`, and `try_parse_real` reads an `f64`";
                 if (!(pending & bit) || (shown & bit) || (pass == 0 && (toldForms & bit))) continue;
                 if (h.u + strlen(text) + 60 > 2400) continue;
                 bputf(&h, "%s%s", nf == 0 ? ": in Aether, " : "; ", text);
