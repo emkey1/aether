@@ -207,6 +207,22 @@ the main suites. The kept steps are the ends of the three epochs.
   and run by its server. They wrote the same first program for 22 of the 73 main tasks and 34 of the 196 fresh ones.
   The 16-bit merged model does not fit the host and was not served.
 
+## Released on Hugging Face (2026-12-10)
+
+| repository | what | size | Hub revision |
+|---|---|---:|---|
+| `emkey1/Qwen3.8-Flash-Next-Aether-GGUF` | the 4-bit GGUF above, split into three parts of at most 45 GB | 101.7 GB | `aeb9315c` |
+| `emkey1/Qwen3.8-Flash-Next-Aether-LoRA` | the last step's adapter, with the tokenizer and chat template it was trained under | 5.7 GB | `dae6425a` |
+
+- **Checked after the upload.** For each repository the file list, the sizes and the SHA-256 of every weight file
+  were read back from the Hub and match the local files, and the same list reads back with no token.
+- **The cards** are `training/config/hf_release/README.q38fn.gguf.md` and `README.q38fn.lora.md`.
+- **The 16-bit merged model (336 GB) is not published.** The adapter and the base rebuild it, and the GGUF is the
+  form that was scored.
+- **Both repositories were made public before the GGUF's files landed.** As private repositories the two would have
+  held 107.4 GB against the 100 GB a free account may keep private, and the upload commits once, at its end. The GGUF
+  repository was empty until that commit and was checked minutes after it.
+
 ## Not done, not known
 
 - **The 4-bit GGUF with the guide** was not scored. The guided passes used the adapter serve.
