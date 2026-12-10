@@ -1,0 +1,152 @@
+{
+  "_note": "The first Aether fine-tune of Qwen3.8-Flash-Next (owner go-ahead 2026-12-08, on the 1.2 release and v3e-20261208). The schedule is the one qwen36-35b-a3b-e3 and gemma4-12b-v3 used (learning rate 1e-4, 8 records a step, 3 epochs, seed 3407, no early stopping, the last step exported), at rank 8 with alpha 16: the rank one GPU host holds (qwen38-flash-next-fit), with the same alpha to rank ratio as those runs' 32 and 64. The adapters of steps 325 and 650 (the ends of epochs 1 and 2; 2,598 training records make 325 steps an epoch) are kept, to be scored beside the last step's. A stop at an eval loss three times the best guards a run of several hours against the divergence gemma4-12b-c1 showed; 3, not that run's 2, because this model's eval loss over three epochs is not known yet. Adapter only (export.merged_16bit false): the merge and the served forms are their own steps. Release rule, fixed before scoring: the latest of the three checkpoints that does not lose to an earlier one on the main suites. Scored as the 4-bit base with the adapter attached (the family's adapter serve): the last step without a guide first, then the base and the last step with the medium guide, the base being the same serve without the adapter. A request may take an hour, since the serve's speed is not known. Stopped once: at step 275 the trainer's memory guard ended the run (exit 7). Step 268 had taken 514 s and 9.5 GiB more device memory than any step before it (93.3 GiB against 83.8), the allocator kept 95.4 GiB reserved with 75.0 in use, and the checkpoint save at step 275 took the host under the 6 GiB floor. Resumed from the step-250 checkpoint with a trainer that hands unused device memory back to the host (before each eval and save, and under a 12 GiB relief level), gives each step's batches in tokens, and logs recompiles (TORCH_LOGS), so that a repeat can be explained. The replay showed what the step holds: the 3,961-token record, the only one over 2,051 tokens, the length the compiled attention path had been specialized to. On its first appearance it forces a recompile and an autotune of the flex-attention backward kernel (9 choices, about 3.5 minutes). The extra memory is the record's own, not the autotune's: with no recompile it took about 92.5 GiB on the device again in steps 620 and 734, which ran 76 and 37 minutes with the host down to 9.5 GiB available and 12.9 GiB in swap (the fit run's 82.4 GiB for this record did not hold in a real run). The resumed run took all three, handing the reservation back each time, and saved step 275 with 30 GiB available; its losses match the stopped run's step by step (eval at 275: 0.0871 against 0.0868). A rerun on one such host should drop that record or cap train.max_seq_length near 2,048 first. Eval loss up to the stop: 0.1497 at step 25, 0.0972 at 125, 0.0863 at 250, 0.0868 at 275. The kept steps 325 and 650 are scored without a guide on the four development suites only (progress.suites), so that choosing among the checkpoints leaves the held-out suites an untouched estimate. Order on the host, fixed with the owner on 2026-12-09: the last step without a guide, then step 650, then step 325, and only then the two passes with the medium guide, which matter less for a model trained to write Aether without one.",
+  "tag": "qwen38-flash-next-v1",
+  "family": "qwen4_exp",
+  "hf_repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+  "base_model": "$HOME/aether-train/models/Qwen3.8-Flash-Next-FP8",
+  "extra_mounts": [
+    "$HOME/aether-train/models"
+  ],
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 100,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "TORCH_LOGS": "recompiles"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 8,
+    "alpha": 16,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      25,
+      325,
+      650
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned",
+      "base:medium",
+      "tuned:medium"
+    ],
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "seed_base": 42,
+    "port": 8019,
+    "request_timeout_seconds": 3600,
+    "smoke_tasks": 3,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "memory_wait_hours": 24,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "grader_version": "2026-12-08-11",
+    "python_check": false
+  },
+  "family_config": {
+    "description": "Qwen3.8-Flash-Next (model_type qwen4_exp): a 48-layer MoE with a hashed n-gram embedding table, published in FP8. Trained through Unsloth's FastModel, which converts the FP8 weights to 4-bit as it loads and keeps the table in FP8 off the device map",
+    "image": "aether-unsloth-qwen4exp:u202612-tf524",
+    "loader": "fast_model",
+    "instruction_part": "<|im_start|>user\n",
+    "response_part": "<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "target_modules": [],
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "loader_kwargs": {
+      "attn_implementation": null,
+      "device_map": null,
+      "gpu_memory_utilization": null,
+      "full_finetuning": false
+    },
+    "peft_kwargs": {
+      "target_modules": null,
+      "use_rslora": null,
+      "loftq_config": null,
+      "finetune_vision_layers": false,
+      "finetune_language_layers": true,
+      "finetune_attention_modules": true,
+      "finetune_mlp_modules": true,
+      "offload_layers": "auto"
+    },
+    "tokenizer_from_base": false,
+    "serve": {
+      "kind": "adapter",
+      "max_model_len": 32768,
+      "max_batch": 1
+    },
+    "leak_prefixes": [
+      "thinking",
+      "<think",
+      "okay, "
+    ],
+    "_evidence": "2026-12-08 CPU probe of Qwen/Qwen3.8-Flash-Next-FP8 on training/config/images/Dockerfile.qwen4exp (transformers 5.24.0, Unsloth 2026.12.5): Qwen2Tokenizer, no BOS, 248,077 tokens. With enable_thinking=false a finished turn renders as the user turn, `<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n`, the answer and `<|im_end|>\\n`, and the served generation prompt is a token prefix of it for all 2,658 records of v3e-20261208, so render_as_served is not needed and the response part includes the empty think block (the loss then covers the answer only). Without enable_thinking=false the template adds a reasoning-effort system turn. The loader and LoRA arguments are those of Unsloth's Qwen3.8-Flash-Next notebook (unslothai/notebooks#439): modules are picked by FastModel's finetune_* switches, not by name, and the trainer's attn_implementation, device_map and gpu_memory_utilization are dropped. A merged 16-bit export is about 360 GB, so runs of this family set export.merged_16bit false and the driver scores them as the 4-bit base with the adapter attached (serve.kind adapter: tools/serve_adapter_openai.py in the training image, one request at a time, as trained). Fit run qwen38-flash-next-fit, 2026-12-08, on a GPU host whose CPU and GPU share one memory: the 4-bit load takes 2 minutes and holds 68.2 GiB on the device; rank 8 is 1,425,259,520 trainable parameters (228 attention, 144 shared-expert, 96 routed-expert and 292 mlp modules) and 4.1 GiB more; the longest record (3,961 tokens) trains at a device peak of 82.4 GiB (83.4 reserved), and saving a checkpoint leaves the host 14.6 GiB available. Rank 32 is 5,701,038,080 parameters and 20 GiB, and left that host under a 6 GiB floor inside its first step. A step costs about 3.7 ms a token after two kernel-tuning steps (128 s and 52 s). The load needs three things there: the page cache dropped first (run config drop_page_cache: the device's free memory does not count it, and the loader refused the model with 112 GB available), Unsloth's default checkpoint reads (UNSLOTH_SAFETENSORS_PREAD=0 forces mapped reads, which were ten times slower and filled the swap), and the n-gram table left to Unsloth's frozen-table store (51.2 billion FP8 elements, 47.7 GiB, read from the checkpoint's files: UNSLOTH_FROZEN_TABLE=disk)."
+  },
+  "families_version": "2026-12-08-1",
+  "image": "aether-unsloth-qwen4exp:u202612-tf524",
+  "remote_root": "$HOME/aether-train",
+  "weights_root": "/storage/aether-train",
+  "paths": {
+    "remote": "$HOME/aether-train/qwen38-flash-next-v1",
+    "bench": "$HOME/aether-train/qwen38-flash-next-v1/bench",
+    "weights": "/storage/aether-train/qwen38-flash-next-v1",
+    "merged": "/storage/aether-train/qwen38-flash-next-v1/merged_16bit",
+    "adapter": "$HOME/aether-train/qwen38-flash-next-v1/train/final",
+    "dataset_local": "training/datasets/v3e-20261208",
+    "out_local": "training/training_runs/qwen38-flash-next-v1"
+  },
+  "containers": {
+    "train": "aether-train-qwen38-flash-next-v1",
+    "serve": "aether-serve-qwen38-flash-next-v1",
+    "merge": "aether-train-merge-qwen38-flash-next-v1"
+  },
+  "tmux": "aether-score-qwen38-flash-next-v1",
+  "resolved_at": "2026-12-09T07:05:26+00:00",
+  "umbrella_commit": "e5261d79dec899462368d4a69c951908de784da3"
+}

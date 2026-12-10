@@ -5,7 +5,7 @@
 ## Why they are left out and not rescored
 
 - **Every prompt showed both.** A frozen task's prompt shows its expected output under its wording (`hide_expected_stdout` is false on all 1,026 tasks). On these four, each model was asked for two different answers at once.
-- **No key is fair to the answers already given.** The archive holds 140 first attempts at these four tasks across 37 reports. 49 of them printed the shown output and passed; the rest failed, some by following the wording. Scoring the wording's answer instead would fail those 49, and accepting either answer would make these four tasks easier than the others.
+- **No key is fair to the answers already given.** The archive holds 160 first attempts at these four tasks, in 40 reports (the two repair reports re-ask only failed tasks and are not counted here). 51 of them printed the shown output and passed; the rest failed, some by following the wording. Scoring the wording's answer instead would fail those 51, and accepting either answer would make these four tasks easier than the others.
 - **One task's wording does not decide its answer.** It gives grid cells as number pairs without saying which number is the row.
 
 ## What stays as it was
@@ -40,15 +40,16 @@ All intervals are 95%, in points. "Recorded" counts every task; the verdict is t
 
 One reported line that decides nothing crosses 0.05: in `fep-20261118`, two epochs minus e3 at epoch 2 has a sign test of p=0.0515 with every task and p=0.044 without the four. Its interval excluded zero both times.
 
-## Runs not in the archive yet
+## The runs that brought the four tasks to light
 
-Scored on the first 200 tasks of this file on 2026-12-09, first attempts without a guide. These are the runs that brought the four tasks to light:
+Scored on the first 200 tasks of this file on 2026-12-09, first attempts without a guide. Their reports were filed after this page was first written (`training/training_runs/qwen38-flash-next-v1*/score/` and `training/training_runs/base-qwen38-flash-next-python-20261209/score/`) and are rows of the table below:
 
 | run | recorded, of 200 | without the four, of 196 |
 |---|---|---|
 | Qwen3.8-Flash-Next fine-tune, last step, Aether | 188 | 188 |
 | the same run at step 650 | 187 | 186 |
 | the same run at step 325 | 184 | 183 |
+| the last step merged and quantized to a 4-bit GGUF (scored after the four were found) | 183 | 183 |
 | the untrained base model, Python | 189 | 189 |
 
 The untrained base model writing Aether without a guide passed none of them (the last row of the table below). The checkpoint choice those runs were scored for is unchanged: the last step.
@@ -85,6 +86,7 @@ Printed by `python3 training/distill/fv3-20261105/defects_effect.py`; `--check` 
 | `training/distill/fv3-20261105/report__repair_v2_s42.json.gz` | Aether, last attempt | 163 | 66 | 2 | 0 | 161 | 66 |
 | `training/distill/fv3-20261105/report__repair_v3.json.gz` | Aether, first attempt | 134 | 15 | 2 | 0 | 132 | 15 |
 | `training/distill/fv3-20261105/report__repair_v3.json.gz` | Aether, last attempt | 134 | 55 | 2 | 0 | 132 | 55 |
+| `training/training_runs/base-qwen38-flash-next-python-20261209/score/python__fresh200.json.gz` | Python, first attempt | 200 | 189 | 4 | 0 | 196 | 189 |
 | `training/training_runs/gemma4-12b-late/report__filter_v3.json.gz` | Aether, first attempt | 1026 | 890 | 4 | 2 | 1022 | 888 |
 | `training/training_runs/gemma4-12b-late/report__filter_v3_late.json.gz` | Aether, first attempt | 1026 | 857 | 4 | 1 | 1022 | 856 |
 | `training/training_runs/gemma4-12b-late/report__filter_v3_late_s42.json.gz` | Aether, first attempt | 1026 | 874 | 4 | 2 | 1022 | 872 |
@@ -97,6 +99,10 @@ Printed by `python3 training/distill/fv3-20261105/defects_effect.py`; `--check` 
 | `training/training_runs/qwen35-4b-la/report__filter_qwen35-4b-la-base-s42.json.gz` | Aether, first attempt | 2802 | 2050 | 4 | 0 | 2798 | 2050 |
 | `training/training_runs/qwen35-4b-la/report__filter_qwen35-4b-la-la-s3407.json.gz` | Aether, first attempt | 2802 | 2069 | 4 | 0 | 2798 | 2069 |
 | `training/training_runs/qwen35-4b-la/report__filter_qwen35-4b-la-la-s42.json.gz` | Aether, first attempt | 2802 | 2100 | 4 | 1 | 2798 | 2099 |
+| `training/training_runs/qwen38-flash-next-v1/score/tuned__fresh200.json.gz` | Aether, first attempt | 200 | 188 | 4 | 0 | 196 | 188 |
+| `training/training_runs/qwen38-flash-next-v1-gguf-q4-20261209/score/tuned__fresh200.json.gz` | Aether, first attempt | 200 | 183 | 4 | 0 | 196 | 183 |
+| `training/training_runs/qwen38-flash-next-v1-s325/score/tuned__fresh200.json.gz` | Aether, first attempt | 200 | 184 | 4 | 1 | 196 | 183 |
+| `training/training_runs/qwen38-flash-next-v1-s650/score/tuned__fresh200.json.gz` | Aether, first attempt | 200 | 187 | 4 | 1 | 196 | 186 |
 | `bench/results/q38_baseline_20261207/U3_nothink_none__fresh1026.json.gz` | Aether, first attempt | 218 | 0 | 4 | 0 | 214 | 0 |
 
 ## What is not known

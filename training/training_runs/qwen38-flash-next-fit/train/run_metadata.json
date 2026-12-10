@@ -1,0 +1,109 @@
+{
+  "model_id": "~/aether-train/models/Qwen3.8-Flash-Next-FP8",
+  "instruction_jsonl": "/workspace/data/aether_instruction_sft.jsonl",
+  "repair_jsonl": "/workspace/data/aether_repair_sft.jsonl",
+  "corpus_json": null,
+  "reference_json": null,
+  "train_records": 2654,
+  "eval_records": 4,
+  "eval_case_ids": [
+    "dst_f1_20261103_0062",
+    "dst_d5_20261031_0265",
+    "302_inventory_007",
+    "dst_d4_20261021_0166"
+  ],
+  "longest_tokenized_record": 3961,
+  "max_seq_length": 4096,
+  "auto_max_seq_length": 4096,
+  "epochs": 1.0,
+  "batch_size": 1,
+  "grad_accum": 1,
+  "learning_rate": 0.0001,
+  "load_in_4bit": true,
+  "load_in_8bit": false,
+  "lora_target_modules": [],
+  "lora_layers_to_transform": null,
+  "lora_coverage": {
+    "lora_modules": {
+      "attention": 228,
+      "routed experts": 96,
+      "shared expert": 144,
+      "mlp": 292,
+      "routed experts (parameters)": 96
+    },
+    "trainable_params": 1425259520,
+    "total_params": 67219866736,
+    "trainable_pct": 2.1203
+  },
+  "local_files_only": true,
+  "dtype": "auto",
+  "device_map": "cuda:0",
+  "gpu_memory_utilization": 0.92,
+  "target_modules": [],
+  "lora_r": 8,
+  "lora_alpha": 16,
+  "lora_dropout": 0.0,
+  "train_on_responses_only": true,
+  "include_raw_corpus": false,
+  "include_reference": false,
+  "eval_holdout_source": "supervised",
+  "seed": 3407,
+  "random_state": 3407,
+  "early_stopping_patience": 0,
+  "keep_checkpoint_steps": [],
+  "early_stopping_threshold": 0.0,
+  "load_best_model_at_end": false,
+  "divergence_stop_ratio": null,
+  "divergence_stop_min_evals": null,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "loader": "fast_model",
+  "loader_kwargs": {
+    "attn_implementation": null,
+    "device_map": null,
+    "full_finetuning": false,
+    "gpu_memory_utilization": null
+  },
+  "peft_kwargs": {
+    "finetune_attention_modules": true,
+    "finetune_language_layers": true,
+    "finetune_mlp_modules": true,
+    "finetune_vision_layers": false,
+    "loftq_config": null,
+    "offload_layers": "auto",
+    "target_modules": null,
+    "use_rslora": null
+  },
+  "order": "longest-first",
+  "min_available_gb": 6.0,
+  "render_as_served": false,
+  "first_train_text_head": "<|im_start|>user\nWrite canonical Aether source only.\n\nProgram id: 58_magic_latin_squares.aether.\n\nExact stdout must be:\n\n=== Lo Shu Magic Square ===\nLegend: Turtle emerging from the Luo River with numbers on its shell\nOrigin: I Ching / Yijing (ancient Chinese divination text)\n\n[ 8, 1, 6 ]\n[ 3, 5, 7 ]\n[ 4, 9, 2 ]\n\nProperties:\n- 3x3 grid using numbers 1-9 exactly once\n- Magic constant: 15\n- Unique u",
+  "instruction_part": "<|im_start|>user\\n",
+  "response_part": "<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n",
+  "dataset_sha256": {
+    "instruction_jsonl": "3fa19e8c29c4b101caeb623f15c52239257725091cdd14a1425d4e19a13d357f",
+    "repair_jsonl": "56cbe93ea0e7e0e9e52280e6b736f86766008052b1448b601e98159a71209239",
+    "corpus_json": null,
+    "reference_json": null
+  },
+  "libraries": {
+    "torch": "2.12.0a0+5aff3928d8.nv26.5.50603568",
+    "transformers": "5.24.0",
+    "trl": "1.15.0",
+    "peft": "0.19.1",
+    "unsloth": "2026.12.5",
+    "unsloth_zoo": "2026.12.4",
+    "bitsandbytes": "0.49.2",
+    "accelerate": "1.14.0",
+    "datasets": "4.8.5",
+    "flash-linear-attention": "0.5.2"
+  },
+  "export_merged_16bit": false,
+  "merged_output_dir": "/workspace/train/final/merged_16bit",
+  "memory": {
+    "cuda_peak_allocated_gib": 82.43,
+    "cuda_peak_reserved_gib": 83.43,
+    "host_available_low_gib": 14.57
+  }
+}
