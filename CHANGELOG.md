@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-31
+
+The front end on `1.21-dev`, over pscal-core `6a4eeb1` and rea `49cba0b`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1408, the C++ series' second task.
+
+- The whole-program C++ hint tells more of C++: a `trim` or `split` lambda (`auto trim = [](const string &s) {`) as
+  lines to delete; `istringstream ss(s);` with a `while (getline(ss, field, ';'))` loop as a loop over
+  `split(s, ";")`, the stream's line and the loop variable's own declaration to delete; a `try` that sets fields to
+  parsed numbers (`out.qty = stoi(f[2]);`) as `try_parse_int` and `try_parse_real`;
+  `vector<pair<K, V>> rows(m.begin(), m.end());` as a record type of its own (`type Row { name: Text; total: Real; }`,
+  its fields named by the `[name, total]` of the loop over it) filled from the map; `sort` with a comparator lambda of
+  one key or two as `sorted_by` and `sorted_by_desc`, the minor key first, and `sort` without one as `sorted`;
+  `max_element` and `min_element` over a map with such a lambda as a loop that keeps the key, with `top->first` and
+  `top->second`; and a range `for` with its one statement on the same line.
+- Java's reader: a parameter named `out` or `ref` (C#'s words, names in Java); a field as a `try`'s target
+  (`try { o.qty = Integer.parseInt(s); }`); and `split`'s pattern told as the text it cuts at (`"\\|"` is `"|"`),
+  or not told when it is no one text (`"\\s+"`), where it was told as is and cut at nothing.
+
 ## 2026-12-10-30
 
 The front end on `1.21-dev`, over pscal-core `6a4eeb1` and rea `49cba0b`; not a release. No program changes what it

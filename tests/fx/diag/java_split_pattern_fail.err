@@ -1,0 +1,6 @@
+[SYN-001]
+`let p: Text[] = split(line, "|");`
+`let q: Text[] = split("x.y", ".");`
+`let t: Text[] = split("x\ty", "\t");`
+!split(line, "\\|")
+!split("x  y", "\\s+")

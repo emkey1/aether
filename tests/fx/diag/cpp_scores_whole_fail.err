@@ -1,0 +1,10 @@
+[SYN-001]
+`loop part in split(text, ",") {`
+`loop e in entries { fx { println(e.name, " ", e.score); } }`
+`loop name in sorted(keys(byName)) { let score: Int = byName[name]; names = names + [name]; }`
+`entries = sorted_by_desc(sorted_by(entries, "name"), "score");`
+`let low: Text = sorted(keys(byName))[0]; loop k in sorted(keys(byName)) { if byName[k] < byName[low] { low = k; } }`
+`fx { println("lowest: ", low, " ", byName[low]); }`
+`names = sorted(names);`
+Delete line 19: the `loop` below declares `part` itself.
+!still C++

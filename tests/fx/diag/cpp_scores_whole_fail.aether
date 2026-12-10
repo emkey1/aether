@@ -1,0 +1,39 @@
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <map>
+#include <algorithm>
+using namespace std;
+
+struct Entry {
+    string name;
+    int score;
+};
+
+int main() {
+    string text = "cy:4,ann:7,bob:7,dee:2,eve:9";
+    vector<Entry> entries;
+    map<string, int> byName;
+    istringstream in(text);
+    string part;
+    while (getline(in, part, ',')) {
+        auto colon = part.find(':');
+        Entry e;
+        e.name = part.substr(0, colon);
+        e.score = stoi(part.substr(colon + 1));
+        entries.push_back(e);
+        byName[e.name] = e.score;
+    }
+    sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
+        return a.score > b.score || (a.score == b.score && a.name < b.name);
+    });
+    for (const auto &e : entries) cout << e.name << " " << e.score << endl;
+    auto low = min_element(byName.begin(), byName.end(), [](const auto &a, const auto &b) { return a.second < b.second; });
+    cout << "lowest: " << low->first << " " << low->second << endl;
+    vector<string> names;
+    for (const auto &[name, score] : byName) names.push_back(name);
+    sort(names.begin(), names.end());
+    cout << names.size() << " names, first " << names[0] << endl;
+    return 0;
+}

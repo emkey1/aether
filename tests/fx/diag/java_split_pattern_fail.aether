@@ -1,0 +1,11 @@
+import java.util.*;
+public class Main {
+    public static void main(String[] args) {
+        String line = "a|b|c";
+        String[] p = line.split("\\|");
+        String[] q = "x.y".split("\\.");
+        String[] r = "x  y".split("\\s+");
+        String[] t = "x\ty".split("\t");
+        System.out.println(p.length + " " + q.length + " " + r.length + " " + t.length);
+    }
+}

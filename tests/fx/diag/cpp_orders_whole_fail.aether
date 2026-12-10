@@ -1,0 +1,81 @@
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <algorithm>
+#include <iomanip>
+using namespace std;
+
+// order lines: customer;item;qty;price
+struct Order {
+    string customer;
+    string item;
+    int qty;
+    double price;
+};
+
+static bool parse(const string &line, Order &out) {
+    auto trim = [](const string &s) {
+        auto b = s.find_first_not_of(" \t");
+        if (b == string::npos) return string("");
+        auto e = s.find_last_not_of(" \t");
+        return s.substr(b, e - b + 1);
+    };
+    vector<string> f;
+    istringstream ss(line);
+    string field;
+    while (getline(ss, field, ';')) f.push_back(trim(field));
+    if (f.size() != 4) return false;
+    if (f[0].empty() || f[1].empty()) return false;
+    try {
+        out.qty = stoi(f[2]);
+        out.price = stod(f[3]);
+    } catch (const exception &) {
+        return false;
+    }
+    if (out.qty <= 0 || out.price < 0) return false;
+    out.customer = f[0];
+    out.item = f[1];
+    return true;
+}
+
+int main() {
+    vector<string> lines = { "ann;pen;3;1.50", "bob;ink;2;4.25", " cy ; pen ; 4 ; 1.50 ", "ann;pad;1;3.00",
+        "bad line", "dee;pen;x;1.00", "bob;pad;2;3.00", ";ink;1;4.25", "eve;pen;0;1.50",
+        "cy;ink;1;4.25", "fay;pad;2;-1", "ann;ink;1;4.25;9", "eve;pad;5;3.00", "bob;pen;1;abc" };
+
+    vector<Order> orders;
+    int skipped = 0;
+
+    for (const string &line : lines) {
+        Order o;
+        if (!parse(line, o)) { skipped++; continue; }
+        orders.push_back(o);
+    }
+
+    unordered_map<string, double> totals;
+    unordered_map<string, int> qtyByItem;
+    for (const Order &o : orders) {
+        totals[o.customer] += o.qty * o.price;
+        qtyByItem[o.item] += o.qty;
+    }
+
+    vector<pair<string, double>> rows(totals.begin(), totals.end());
+    sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+
+    cout << fixed << setprecision(2);
+    for (const auto &[name, total] : rows)
+        cout << name << ": " << total << "\n";
+
+    auto top = max_element(qtyByItem.begin(), qtyByItem.end(), [](const auto &a, const auto &b) {
+        return a.second < b.second || (a.second == b.second && a.first > b.first);
+    });
+    cout << "top item: " << top->first << " (" << top->second << ")\n";
+
+    cout << "orders: " << orders.size() << ", skipped: " << skipped << endl;
+    return 0;
+}
