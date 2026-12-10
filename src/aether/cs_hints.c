@@ -41,7 +41,10 @@
  * The same reader tells them, with Java's names: the parses a `try` opens
  * with are `try_parse_int`, the `catch` the `else` of their `Bool`s; a
  * record's method is a function of it (`orderTotal`); a `TreeMap`'s keys are
- * sorted; and a `printf` format is `println`'s pieces.
+ * sorted; and a `printf` format is `println`'s pieces. When a line that
+ * reads a `TreeMap`'s `keySet()` is left untold, the forms say first that it
+ * is `sorted(keys(m))`: round 1373 wrote such a loop itself as `keys(counts)`,
+ * which runs and prints the customers in the order they came.
  *
  * aetherCsLineHint(line) gives that hint, or NULL when the program is not C#
  * or Java, or the line is not one this file can tell. AETHER_CS_DEBUG=1 prints the
@@ -408,7 +411,7 @@ enum {
     F_FUN = 1u << 10, F_METHOD = 1u << 11, F_SORT = 1u << 12, F_SORTKEY = 1u << 13, F_FMT = 1u << 14,
     F_CONV = 1u << 15, F_GUARD = 1u << 16, F_CLOSURE = 1u << 17, F_PROP = 1u << 18, F_RANGE = 1u << 19,
     F_STMT = 1u << 20, F_ENUM = 1u << 21, F_GROUP = 1u << 22, F_WRAP = 1u << 23, F_INC = 1u << 24,
-    F_TRY = 1u << 25, F_LINQ = 1u << 26, F_NEW = 1u << 27
+    F_TRY = 1u << 25, F_LINQ = 1u << 26, F_NEW = 1u << 27, F_ORDER = 1u << 28
 };
 
 typedef struct {
@@ -1990,7 +1993,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             return xset(v, vt, P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
         }
         if (call && !na && !strcmp(m, "keySet")) {
-            cx->forms |= F_MAP;
+            cx->forms |= F_MAP | (r->tree ? F_ORDER : 0);
             /* Aether's keys come in the order they were put; a `HashMap`'s order is none in particular */
             return xset(v, "Text[]", P_ATOM, r->ins ? "keys(%s)" : "sorted(keys(%s))", r->s) ? 1 : -1;
         }
@@ -5195,6 +5198,8 @@ static const struct {
     unsigned bit;
     const char *text;
 } kForms[] = {
+    { F_ORDER, "a `SortedDictionary`'s keys are `sorted(keys(m))`, since Aether's `keys(m)` gives them in the order they "
+               "came in" },
     { F_WRAP, "the program's statements run from the top: `class Program {` and `static void Main(string[] args) {` "
               "go, and so do their `}`" },
     { F_PRINT, "`Console.WriteLine($\"{a}: {b}\")` is `fx { println(a, \": \", b); }`" },
@@ -5236,6 +5241,9 @@ static const struct {
     unsigned bit;
     const char *text;
 } kJForms[] = {
+    /* round 1373: a `TreeMap`'s loop left untold came back as `loop name in keys(counts)`, by first order */
+    { F_ORDER, "a `TreeMap`'s `keySet()` is `sorted(keys(m))`, since Aether's `keys(m)` gives the keys in the order they "
+               "came in" },
     { F_WRAP, "the program's statements run from the top: `public class Main {` and `public static void main(String[] "
               "args) {` go, and so do their `}`" },
     { F_PRINT, "`System.out.println(\"a: \" + b);` is `fx { println(\"a: \", b); }`, and `System.out.printf(\"%s: "
@@ -5455,6 +5463,9 @@ static const char *csHint(int line) {
             const char *e = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
             if (g_java) {
                 if (hasText(L->a, e, "System.out")) pending |= F_PRINT;
+                if ((hasText(L->a, e, ".keySet()") || hasText(L->a, e, ".entrySet()") || hasText(L->a, e, ".values()")) &&
+                    (strstr(cx->src, "TreeMap") || strstr(cx->src, "SortedMap")))
+                    pending |= F_ORDER;
                 if (hasWord(L->a, e, "catch")) pending |= F_TRY;
                 if (hasText(L->a, e, ".stream()") || hasText(L->a, e, ".filter(") || hasText(L->a, e, "->")) pending |= F_LINQ;
                 if (hasText(L->a, e, "groupingBy")) pending |= F_GROUP;

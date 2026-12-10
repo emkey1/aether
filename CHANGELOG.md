@@ -15,6 +15,15 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-13
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1373, the Java series.
+
+- When a line that reads a Java `TreeMap`'s `keySet()` (or a C# `SortedDictionary`'s keys) is left untold, the forms
+  say first that it is `sorted(keys(m))`, since Aether's `keys(m)` gives the keys in the order they came in (round 1373
+  wrote such a loop as `keys(counts)`, which runs and prints the customers in the order they first appeared).
+
 ## 2026-12-10-12
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
