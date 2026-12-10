@@ -30,7 +30,8 @@ doc gates: the snippet gates for each guide (compile-only), the builtin appendix
 staged token ceiling (needs tiktoken: configure with
 `-DAETHER_DOCS_PYTHON=<python with tools/requirements-docs.txt>`, otherwise
 Skipped), guide stamps against `docs/guide_stamps.json`, commit references in
-docs, and the reformat-invariance lap (`tests/reformat_invariance.known` may only
+docs, the manual's release prose against `RELEASE` (`aether_release_docs`), and the
+reformat-invariance lap (`tests/reformat_invariance.known` may only
 shrink). `aether_guide_audit` and `aether_diag_codes` are strict since 2026-11-18 (G1 was
 adopted; a code the default compiler cannot print goes in the tool's `SOURCE_ONLY`);
 `aether_guide_contamination` (board stdout, module names and reference lines in

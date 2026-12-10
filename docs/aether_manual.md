@@ -1,6 +1,6 @@
 # The Aether Manual
 
-*For people learning and using Aether 1.0.*
+*For people learning and using Aether 1.2.*
 
 Aether is a small, statically typed programming language designed to be written
 by language models, and read, reviewed and run by people. This manual teaches
@@ -2804,14 +2804,14 @@ program at once, from any function.
 Aether carries two version numbers, and `--version` prints both, for example:
 
 ```text
-Aether Compiler Version: 2026-10-30-1 (1.0)
+Aether Compiler Version: 2026-12-08-11 (1.2)
 ```
 
-- **The date version** (`2026-10-30-1`, from the file `VERSION`) changes with
+- **The date version** (`2026-12-08-11`, from the file `VERSION`) changes with
   every change to what programs compile or print: the date, and a counter for
   that day. Each one has an entry in `CHANGELOG.md`. Tools pin to it; it is the
   first word after `Version:`.
-- **The release label** (`1.0`, from the file `RELEASE`) names releases:
+- **The release label** (`1.2`, from the file `RELEASE`) names releases:
   the betas `1.0-beta1` to `1.0-beta17`, then `1.0`, `1.01`, `1.1` and `1.2`. A
   label reads as a decimal number in hundredths: `1.1` is `1.10`, the owner's
   name for the release after `1.01`, which carried far more than its planned
@@ -2821,7 +2821,7 @@ Aether Compiler Version: 2026-10-30-1 (1.0)
   Each release is a git tag of the same name; dev labels are never tagged.
 
 A program can read both with `aether_version()`, which returns the text inside
-the version line, such as `"2026-10-30-1 (1.0)"`.
+the version line, such as `"2026-12-08-11 (1.2)"`.
 
 ### The compatibility freeze
 

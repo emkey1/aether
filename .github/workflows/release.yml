@@ -64,6 +64,12 @@ jobs:
           grep -q "($TAG)\$" version.txt
       - name: Test
         run: AETHER_BIN="$PWD/build/aether" bash tests/run.sh
+      # The tag's own docs and examples: the manual names this release, and the
+      # manual's, the guides' and the examples' programs print what they show.
+      - name: Docs and examples at the tag
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^(aether_release_docs|aether_manual_snippets|aether_guide_run|aether_examples|aether_examples_run)$'
       - name: License files missing at the tag
         run: |
           for d in . external/rea external/pscal-core; do

@@ -542,12 +542,22 @@ A release label (`1.01`, D75) is the owner's decision. Cutting one:
    when the pins moved since their last gate).
 2. One release commit: `RELEASE` set to the label; a `**Release \`<label>\`**`
    paragraph at the top of the current `CHANGELOG.md` entry, saying what is
-   known at the tag; and the GitHub release notes in `docs/releases/<label>.md`.
+   known at the tag; the GitHub release notes in `docs/releases/<label>.md`;
+   and the manual brought to the label: its subtitle, and in "Release labels
+   and versions" its list of releases, its release-label bullet and its
+   version-line examples, which show the release's own `--version` line.
+   `tools/check_release_docs.py` (ctest `aether_release_docs`) fails until
+   they do. Run the whole ctest on this commit, not only on step 1's tree: the
+   manual's and the examples' programs are run against what they print, and
+   the release commit is what the tag ships.
 3. An annotated tag named after the label, on that commit.
 4. A second commit setting `RELEASE` to the next dev label (`1.02-dev`), then
    push `main` and the tag, and move the umbrella's gitlink to that commit.
 5. The tag starts `.github/workflows/release.yml`. It builds and tests the tag
-   on macOS arm64 and Linux x86_64, packages each `cmake --install` tree with
+   on macOS arm64 and Linux x86_64 (the corpus, then the tag's docs and
+   examples: `aether_release_docs`, the manual's, the guides' and the examples'
+   programs against what they show, so a stale manual stops the release before
+   any draft), packages each `cmake --install` tree with
    the license files, builds a source archive with the submodules filled in
    (GitHub's own tag archives leave `external/` empty), and opens a **draft**
    release with `SHA256SUMS`. The notes come from `docs/releases/<label>.md` on

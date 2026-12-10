@@ -422,6 +422,15 @@ else()
         SKIP_RETURN_CODE 77
         LABELS "guide")
 
+    # The manual names the current release (RELEASE, or on a dev label the
+    # newest release in docs/releases/): its subtitle, and its list of releases
+    # and version-line examples. Its programs run in aether_manual_snippets;
+    # this reads the release prose, which the 1.2 tag shipped still saying 1.0.
+    add_test(NAME aether_release_docs
+             COMMAND ${AETHER_DOCS_PYTHON}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_release_docs.py)
+    set_tests_properties(aether_release_docs PROPERTIES LABELS "guide")
+
     # The "LLM-applicable content only" audit (provenance, build, history and
     # repo-meta terms in medium and small; the copied "yyjson unavailable"
     # literal and benchmark identifiers in all three). Strict since 2026-11-18:
