@@ -1,2 +1,1 @@
-Lines 4 and 6 use `:=` too: each is a `let`.
-!Lines 4, 5
+`let total: Int = 0;`, `loop x in lines {`, `let parts: Text[] = split(x, ":");` and `total += length(parts);`

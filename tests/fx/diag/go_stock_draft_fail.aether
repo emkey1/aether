@@ -1,0 +1,78 @@
+
+
+// stock moves: item,op,qty
+type Move { Item: Text; Op: Text; Qty: Int; }
+
+fn main() -> Void {
+	let lines: Text[] = ["apple,in,10", "Apple,out,3", "pear,in,4", "plum,in,7", "bad line", "pear,out,2", ",in,5", "fig,move,3", "plum,out,x", "APPLE,in,5", "plum,out,4", "fig,in,0", "kiwi,in,2", "apple,out,1", "pear,in,6,extra", "kiwi,out,1"];
+
+	let moves: Move[] = [];
+	let skipped: Int = 0;
+
+	loop line in lines {
+		let parts: Text[] = split(line, ",");
+		if length(parts) != 3 {
+			skipped += 1;
+			continue
+		}
+		item := strings.ToLower(strings.TrimSpace(parts[0]))
+		op := strings.TrimSpace(parts[1])
+		qty, err := strconv.Atoi(strings.TrimSpace(parts[2]))
+		if item == "" || (op != "in" && op != "out") || err != nil || qty <= 0 {
+			skipped++
+			continue
+		}
+		moves = append(moves, Move{Item: item, Op: op, Qty: qty})
+	}
+
+	ins := map[string]int{}
+	outs := map[string]int{}
+	count := make(map[string]int)
+	outTotal, outN := 0, 0
+
+	for _, m := range moves {
+		if m.Op == "in" {
+			ins[m.Item] += m.Qty
+		} else {
+			outs[m.Item] += m.Qty
+			outTotal += m.Qty
+			outN++
+		}
+		count[m.Item]++
+	}
+
+	names := make([]string, 0, len(count))
+	for k := range count {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+
+	low := []string{}
+	for _, n := range names {
+		stock := ins[n] - outs[n]
+		fmt.Printf("%s: in %d, out %d, stock %d\n", n, ins[n], outs[n], stock)
+		if stock < 3 {
+			low = append(low, n)
+		}
+	}
+
+	if len(low) == 0 {
+		fmt.Println("low: none")
+	} else {
+		fmt.Println("low: " + strings.Join(low, ", "))
+	}
+
+	best, bestN := "", 0
+	for _, n := range names {
+		if count[n] > bestN {
+			best, bestN = n, count[n]
+		}
+	}
+	fmt.Printf("busiest: %s (%d moves)\n", best, bestN)
+
+	if outN > 0 {
+		fmt.Printf("avg out: %.1f\n", float64(outTotal)/float64(outN))
+	}
+
+	fmt.Printf("skipped: %d\n", skipped)
+}

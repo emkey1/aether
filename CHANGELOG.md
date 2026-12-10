@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-18
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1382, the first of a Go series.
+
+- The hint module reads Go. It rewrites each line into Rust's words, line for line and with the `;` Go leaves out,
+  reads the result as it reads Rust, and tells each line's Aether against the Go line: `package` and the `import`
+  lines are deleted, `x := e` is a `let` of its type, `type T struct {` a `type`, `for _, x := range xs {` a `loop`,
+  `fmt.Printf` and `fmt.Println` println's pieces, `xs = append(xs, x)` `xs = xs + [x];`, `n, err :=
+  strconv.Atoi(s)` `let (n, nOk) = try_parse_int(s);` with its `err != nil` as `!nOk`, and a map's read `m[k]`
+  `get(m, k, 0)`, since Go gives a missing key's zero value where Aether stops. A `switch` is told whole as its `if`
+  chain, a `sort.Slice` over lines as `sorted_by` or `sorted_by_desc`, a function of `(T, bool)` as one of `(T,
+  Bool)`, and `for i, x := range xs {` as `loop i in 0..length(xs) { let x: T = xs[i];`. A draft's own Aether lines
+  are left as they are, and Go forms of their own cover the lines it does not tell.
+- Where a program reads as Go, that hint takes the place of the parser's line hints for `func`, `:=` and `range`,
+  and names each line's Aether.
+- A deleted span reads "Delete lines 3 to 8", not "Delete line 3 to 8".
+
 ## 2026-12-10-17
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

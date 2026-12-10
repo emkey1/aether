@@ -1,0 +1,3 @@
+`fn parseOrder(line: Text) -> (Order, Bool) {`
+`ret (new Order { }, false);`
+`let (amt, amtOk) = try_parse_real(trim(parts[2]));`

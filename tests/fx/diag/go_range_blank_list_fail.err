@@ -1,1 +1,1 @@
-a loop over a list is `loop line in lines { ... }`
+this is Go: in Aether the line is `loop line in lines {`.

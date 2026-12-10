@@ -1,0 +1,5 @@
+`let (qty, qtyOk) = try_parse_int(trim(parts[2]));`
+`if item == "" || (op != "in" && op != "out") || !qtyOk || qty <= 0 {`
+`moves = moves + [new Move { Item: item, Op: op, Qty: qty }];`
+!;;
+!`type Move

@@ -1,0 +1,65 @@
+
+
+type Order { Customer: Text; Region: Text; Amount: Real; }
+
+fn parseOrder(line: Text) -> (Order, Bool) {
+	let parts: Text[] = split(line, ";");
+	if length(parts) != 3 {
+		ret (new Order { }, false);
+	}
+	let (amt, amtOk) = try_parse_real(trim(parts[2]));
+	if !amtOk || amt <= 0 {
+		ret (new Order { }, false);
+	}
+	ret (new Order { Customer: trim(parts[0]), Region: upper(trim(parts[1])), Amount: amt }, true);
+}
+
+func tier(total float64) string {
+	switch {
+	case total >= 100:
+		return "gold"
+	case total >= 50:
+		return "silver"
+	default:
+		return "bronze"
+	}
+}
+
+func main() {
+	data := []string{"ann; north; 40.5", "bob;south;12", "ann;north;70", "cy;east;x", "dee; south ;55.25", "bad", "bob;south;30"}
+	totals := map[string]float64{}
+	regions := map[string]int{}
+	var orders []Order
+	for _, line := range data {
+		o, ok := parseOrder(line)
+		if !ok {
+			continue
+		}
+		orders = append(orders, o)
+		totals[o.Customer] += o.Amount
+		regions[o.Region]++
+	}
+	sort.Slice(orders, func(i, j int) bool {
+		return orders[i].Amount > orders[j].Amount
+	})
+	fmt.Println("largest:", orders[0].Customer)
+	names := []string{}
+	for name := range totals {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		fmt.Printf("%s %.2f %s\n", name, totals[name], tier(totals[name]))
+	}
+	keys := make([]string, 0)
+	for r, n := range regions {
+		keys = append(keys, r+"="+strconv.Itoa(n))
+	}
+	sort.Strings(keys)
+	fmt.Println(strings.Join(keys, ","))
+	if _, ok := totals["zed"]; !ok {
+		fmt.Println("zed: none")
+	}
+	label := fmt.Sprintf("%d orders", len(orders))
+	fmt.Println(label)
+}
