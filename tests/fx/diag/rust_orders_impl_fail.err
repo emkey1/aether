@@ -1,0 +1,11 @@
+[SYN-001]
+this is Rust: delete line 3: Aether's types need no `#[derive(...)]`.
+`let LIMIT: Real = 50.0;`
+`fn newOrder(id: Int, customer: Text, qty: Int, price: Real) -> Order {`
+`ret new Order { id: id, customer: customer, qty: qty, price: price };`
+`fn orderTotal(order: Order) -> Real {`
+`ret real(order.qty) * order.price;`
+`fn orderIsBig(order: Order, limitArg: Real) -> Bool {`
+`ret orderTotal(order) >= limitArg;`
+Delete lines 11 and 23: Aether's functions stand alone: `impl T {` and its `}` go, and each method is a function that takes the `T`.
+`let mut best: Option<i32> = None;` is `let best: Int = 0; let hasBest: Bool = false;`, and `if let Some(b) = best {` is `if hasBest {`

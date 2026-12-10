@@ -1,0 +1,35 @@
+let LIMIT: Real = 50.0;
+
+type Order { id: Int; customer: Text; qty: Int; price: Real; }
+
+    fn newOrder(id: Int, customer: Text, qty: Int, price: Real) -> Order {
+        ret new Order { id: id, customer: customer, qty: qty, price: price };
+    }
+
+    fn orderTotal(order: Order) -> Real {
+        ret real(order.qty) * order.price;
+    }
+
+    fn orderIsBig(order: Order, limitArg: Real) -> Bool {
+        ret orderTotal(order) >= limitArg;
+    }
+
+fn main() -> Void {
+    let orders: Order[] = [newOrder(1, "ann", 2, 12.5), newOrder(2, "bob", 10, 7.25), newOrder(3, "ann", 1, 99.0), newOrder(4, "cy", 3, 4.0)];
+    let best: Order = new Order { }; let hasBest: Bool = false;
+    let sum: Real = 0.0;
+    loop o in orders {
+        sum += orderTotal(o);
+        if orderIsBig(o, LIMIT) {
+            fx { println("big: #", o.id, " ", o.customer, " ", format_float(orderTotal(o), 2)); }
+        }
+        let better: Bool = false; if hasBest { better = orderTotal(o) > orderTotal(best); } else if !hasBest { better = true; }
+        if better {
+            best = o; hasBest = true;
+        }
+    }
+    if let Some(b) = &best {
+        println!("best: #{} {}", b.id, b.customer);
+    }
+    println!("sum: {:.2}", sum);
+}

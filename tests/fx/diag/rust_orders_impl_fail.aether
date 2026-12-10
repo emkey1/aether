@@ -1,0 +1,51 @@
+const LIMIT: f64 = 50.0;
+
+#[derive(Debug, Clone)]
+struct Order {
+    id: u32,
+    customer: String,
+    qty: i32,
+    price: f64,
+}
+
+impl Order {
+    fn new(id: u32, customer: &str, qty: i32, price: f64) -> Self {
+        Order { id, customer: customer.to_string(), qty, price }
+    }
+
+    fn total(&self) -> f64 {
+        self.qty as f64 * self.price
+    }
+
+    fn is_big(&self, limit: f64) -> bool {
+        self.total() >= limit
+    }
+}
+
+fn main() {
+    let orders = vec![
+        Order::new(1, "ann", 2, 12.5),
+        Order::new(2, "bob", 10, 7.25),
+        Order::new(3, "ann", 1, 99.0),
+        Order::new(4, "cy", 3, 4.0),
+    ];
+    let mut best: Option<Order> = None;
+    let mut sum = 0.0;
+    for o in &orders {
+        sum += o.total();
+        if o.is_big(LIMIT) {
+            println!("big: #{} {} {:.2}", o.id, o.customer, o.total());
+        }
+        let better = match &best {
+            Some(b) => o.total() > b.total(),
+            None => true,
+        };
+        if better {
+            best = Some(o.clone());
+        }
+    }
+    if let Some(b) = &best {
+        println!("best: #{} {}", b.id, b.customer);
+    }
+    println!("sum: {:.2}", sum);
+}

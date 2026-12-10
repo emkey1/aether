@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-15
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1377, the Rust series' first task.
+
+- The C# module reads Rust ("this is Rust"), telling a whole program's lines as it does C#'s and Java's: the `use`
+  lines and `#[derive(...)]` go; a `struct` over several lines is a `type`; `fn main() {` is `fn main() -> Void {`;
+  `let mut xs: Vec<T> = Vec::new();`, `vec![...]` over several lines, `String::new()`, and `HashMap`, `BTreeMap` and
+  `HashSet` `::new()` are Aether declarations (a set a `Map[Text, Bool]`, whose `insert` is `s[x] = true;`); a
+  function's last expression, a `match` too, is its `ret`; `x as f64` is `real(x)`; a `const` is a `let`, and a
+  parameter that differs from a top-level name only by case is renamed (`limitArg`).
+- `for x in &xs`, `0..n` and `0..=n`, `.iter().enumerate()` and `for (k, v) in &m` are loops (a `BTreeMap`'s keys
+  sorted, `m[k]` for `v`); `match s.parse::<f64>() { Ok(v) if g => v, _ => { ...; continue; } }` in a `let` is
+  `try_parse_real` and its check; `s.parse().unwrap()` is `parse_int(s)`; a `match` on a text or number is an `if`
+  chain, and on an `Option` (`Some(b) => ...`, `None => ...`) a test of its flag.
+- `let mut best: Option<T> = None;` is the value and a `Bool` that says it is there, `best = Some(x);` sets both, and
+  `if let Some(b) = &best {` is `if hasBest {` with `best` for `b`.
+- `impl T { ... }` goes, and each method is a function of the `T`: `Order::new(...)` is `newOrder(...)`,
+  `fn total(&self) -> f64` is `fn orderTotal(order: Order) -> Real` with `self.qty` as `order.qty`, and `o.total()` is
+  `orderTotal(o)`, in the draft that tells them and in the drafts after it.
+- `*m.entry(k).or_insert(d) += v;` is `m[k] = get(m, k, d) + v;`, `m.get(&k).copied().unwrap_or(d)` is
+  `get(m, k, d)`, `m.keys()` is `sorted(keys(m))` and `.chain(...)` a `+`; `sort()` is `sorted`, a `dedup()` after it
+  `unique`, and `sort_by(|a, b| b.x.cmp(&a.x).then(a.y.cmp(&b.y)))` stable sorts by each key, the last first;
+  `m.iter().max_by(...).unwrap()` is a loop over the sorted keys that keeps the first highest, `top.0` the key and
+  `top.1` its value; `filter`, `map`, `count`, `sum`, `any` and `all` chains are loops.
+- `println!` and `format!` are `println`'s pieces or a `+` sum, `{name}` the variable and `{:.N}` `format_float(x, N)`.
+
 ## 2026-12-10-14
 
 The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes

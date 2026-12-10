@@ -1,0 +1,5 @@
+[SYN-001]
+`fn category(name: Text) -> Text {`
+`if name == "apple" || name == "pear" { ret "fruit"; } else if name == "milk" { ret "dairy"; } else { ret "other"; }`
+`fn total(items: Item[]) -> Real {`
+`t += real(it.qty) * it.price;`

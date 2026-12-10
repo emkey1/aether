@@ -1,0 +1,48 @@
+use std::collections::HashMap;
+
+struct Item {
+    name: String,
+    qty: i32,
+    price: f64,
+}
+
+fn category(name: &str) -> String {
+    match name {
+        "apple" | "pear" => "fruit".to_string(),
+        "milk" => "dairy".to_string(),
+        _ => "other".to_string(),
+    }
+}
+
+fn total(items: &Vec<Item>) -> f64 {
+    let mut t = 0.0;
+    for it in items {
+        t += it.qty as f64 * it.price;
+    }
+    t
+}
+
+fn main() {
+    let mut items: Vec<Item> = Vec::new();
+    items.push(Item { name: String::from("apple"), qty: 3, price: 0.5 });
+    items.push(Item { name: String::from("milk"), qty: 2, price: 1.25 });
+    items.push(Item { name: String::from("pear"), qty: 4, price: 0.75 });
+    items.push(Item { name: String::from("soap"), qty: 1, price: 2.0 });
+
+    let mut counts: HashMap<String, i32> = HashMap::new();
+    for it in &items {
+        *counts.entry(category(&it.name)).or_insert(0) += it.qty;
+    }
+    let mut cats: Vec<&String> = counts.keys().collect();
+    cats.sort();
+    for c in &cats {
+        println!("{}: {}", c, counts[*c]);
+    }
+    items.sort_by(|a, b| b.qty.cmp(&a.qty));
+    for (i, it) in items.iter().enumerate() {
+        println!("{}. {} x{}", i + 1, it.name, it.qty);
+    }
+    println!("total: {:.2}", total(&items));
+    let n = items.len();
+    println!("items: {}", n);
+}

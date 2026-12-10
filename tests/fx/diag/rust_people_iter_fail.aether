@@ -1,0 +1,13 @@
+struct P {
+    name: String,
+    age: i32,
+}
+
+fn main() {
+    let ps = vec![P { name: "ann".to_string(), age: 30 }, P { name: "bob".to_string(), age: 17 }];
+    let adults = ps.iter().filter(|p| p.age >= 18).count();
+    let total: i32 = ps.iter().map(|p| p.age).sum();
+    let any_minor = ps.iter().any(|p| p.age < 18);
+    let all_named = ps.iter().all(|p| !p.name.is_empty());
+    println!("{} {} {} {}", adults, total, any_minor, all_named);
+}

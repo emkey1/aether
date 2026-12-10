@@ -1,0 +1,4 @@
+[SYN-001]
+this is Rust: in Aether the line is `if hasBest {`.
+`fx { println("best: #", best.id, " ", best.customer); }`
+!hasBest = true; hasBest = true;

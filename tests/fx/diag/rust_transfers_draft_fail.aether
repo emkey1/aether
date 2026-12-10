@@ -1,0 +1,51 @@
+
+// transfers: from,to,amount
+type Transfer { from: Text; to: Text; amount: Real; }
+
+fn main() -> Void {
+    let lines: Text[] = ["Ann,Bob,12.50", "bob,cy,30.00", "cy,ann,5.25", "ann,dee,120.00", "bad line", "dee,bob,45.75", ",bob,3.00", "bob,bob,10.00", "cy,dee,abc", "Dee,Ann,150.00", "ann,cy,-4.00", "eve,ann,0", "bob,ann,100.00", "cy,bob,7.50,extra", "ANN,BOB,8.25", "eve,cy,60.00"];
+
+    let transfers: Transfer[] = [];
+    let skipped: Int = 0;
+
+    loop line in lines {
+        let parts: Text[] = []; loop part in split(line, ",") { parts = parts + [trim(part)]; }
+        if length(parts) != 3 { skipped += 1; continue; }
+        let from: Text = lower(parts[0]);
+        let to: Text = lower(parts[1]);
+        if from == "" || to == "" || from == to { skipped += 1; continue; }
+        let (amount, amountOk) = try_parse_real(parts[2]); if !(amountOk && amount > 0.0) { skipped += 1; continue; }
+        transfers = transfers + [new Transfer { from: from, to: to, amount: amount }];
+    }
+
+    let sent: Map[Text, Real] = {};
+    let received: Map[Text, Real] = {};
+    loop t in transfers {
+        sent[t.from] = get(sent, t.from, 0.0) + t.amount;
+        received[t.to] = get(received, t.to, 0.0) + t.amount;
+    }
+
+    let mut names: Vec<&String> = sent.keys().chain(received.keys()).collect();
+    names.sort();
+    names.dedup();
+
+    for name in &names {
+        let s = sent.get(*name).copied().unwrap_or(0.0);
+        let r = received.get(*name).copied().unwrap_or(0.0);
+        println!("{}: sent {:.2}, received {:.2}, balance {:.2}", name, s, r, r - s);
+    }
+
+    let top = sent.iter().max_by(|a, b| a.1.partial_cmp(b.1).unwrap().then_with(|| b.0.cmp(a.0))).unwrap();
+    println!("top sender: {} ({:.2})", top.0, top.1);
+
+    let mut big: Vec<String> = transfers.iter().filter(|t| t.amount >= 100.0).map(|t| format!("{}->{}", t.from, t.to)).collect();
+    big.sort();
+    big.dedup();
+    if big.is_empty() {
+        println!("big: none");
+    } else {
+        println!("big: {}", big.join(", "));
+    }
+
+    println!("skipped: {}", skipped);
+}

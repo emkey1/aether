@@ -1,0 +1,6 @@
+[SYN-001]
+`let adultsItems: P[] = []; loop p in ps { if p.age >= 18 { adultsItems = adultsItems + [p]; } } let adults: Int = length(adultsItems);`
+`let totalItems: Int[] = []; loop p in ps { totalItems = totalItems + [p.age]; } let total: Int = sum(totalItems);`
+let any_minor: Bool = length(any_minorItems) > 0;`
+`let failing: P[] = []; loop p in ps { if p.name == "" { failing = failing + [p]; } } let all_named: Bool = length(failing) == 0;`
+!!!

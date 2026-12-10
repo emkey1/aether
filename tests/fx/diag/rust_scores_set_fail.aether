@@ -1,0 +1,32 @@
+use std::collections::HashSet;
+
+struct Score {
+    name: String,
+    pts: i32,
+}
+
+fn main() {
+    let raw = vec!["ann:7", "bob:9", "cy:7", "dee:4", "bob:9"];
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut scores: Vec<Score> = Vec::new();
+    for r in raw.iter() {
+        let p: Vec<&str> = r.split(':').collect();
+        let name = p[0].to_string();
+        if seen.contains(&name) {
+            continue;
+        }
+        seen.insert(name.clone());
+        let pts: i32 = p[1].parse().unwrap();
+        scores.push(Score { name, pts });
+    }
+    scores.sort_by(|a, b| b.pts.cmp(&a.pts).then(a.name.cmp(&b.name)));
+    for s in &scores {
+        let name = &s.name;
+        println!("{name} {}", s.pts);
+    }
+    let mut total = 0;
+    for i in 1..=4 {
+        total += i;
+    }
+    println!("sum {total}");
+}

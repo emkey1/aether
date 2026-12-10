@@ -1,1 +1,1 @@
-hint: Aether's builtins need no import: leave out lines 1 to 2 (`std::collections::HashMap` is Rust's library); `use "name";` is for a module file of your own.
+this is Rust: delete lines 1 and 2: Aether's builtins need no `use` (`use "name";` is for a module file of your own).

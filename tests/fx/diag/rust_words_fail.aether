@@ -1,0 +1,33 @@
+use std::collections::HashMap;
+
+fn main() {
+    let text = "the cat and the dog and the bird";
+    let words: Vec<&str> = text.split(' ').collect();
+    let mut freq: HashMap<&str, usize> = HashMap::new();
+    for w in &words {
+        *freq.entry(w).or_insert(0) += 1;
+    }
+    let mut keys: Vec<&str> = freq.keys().cloned().collect();
+    keys.sort();
+    for k in &keys {
+        println!("{} {}", k, freq[k]);
+    }
+    let mut longest = String::new();
+    for w in &words {
+        if w.len() > longest.len() {
+            longest = w.to_string();
+        }
+    }
+    println!("longest: {}", longest);
+    let mut i = 0;
+    let mut total = 0;
+    while i < words.len() {
+        total += words[i].len();
+        i += 1;
+    }
+    println!("letters: {}", total);
+    let avg = total as f64 / words.len() as f64;
+    println!("average: {:.3}", avg);
+    let label = if avg > 3.0 { "long" } else { "short" };
+    println!("{}", label);
+}

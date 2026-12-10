@@ -1,0 +1,65 @@
+use std::collections::{BTreeMap, HashMap};
+
+// transfers: from,to,amount
+#[derive(Debug, Clone)]
+struct Transfer {
+    from: String,
+    to: String,
+    amount: f64,
+}
+
+fn main() {
+    let lines = vec![
+        "Ann,Bob,12.50", "bob,cy,30.00", "cy,ann,5.25", "ann,dee,120.00", "bad line",
+        "dee,bob,45.75", ",bob,3.00", "bob,bob,10.00", "cy,dee,abc", "Dee,Ann,150.00",
+        "ann,cy,-4.00", "eve,ann,0", "bob,ann,100.00", "cy,bob,7.50,extra",
+        "ANN,BOB,8.25", "eve,cy,60.00",
+    ];
+
+    let mut transfers: Vec<Transfer> = Vec::new();
+    let mut skipped = 0;
+
+    for line in &lines {
+        let parts: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
+        if parts.len() != 3 { skipped += 1; continue; }
+        let from = parts[0].to_lowercase();
+        let to = parts[1].to_lowercase();
+        if from.is_empty() || to.is_empty() || from == to { skipped += 1; continue; }
+        let amount: f64 = match parts[2].parse::<f64>() {
+            Ok(v) if v > 0.0 => v,
+            _ => { skipped += 1; continue; }
+        };
+        transfers.push(Transfer { from, to, amount });
+    }
+
+    let mut sent: BTreeMap<String, f64> = BTreeMap::new();
+    let mut received: BTreeMap<String, f64> = BTreeMap::new();
+    for t in &transfers {
+        *sent.entry(t.from.clone()).or_insert(0.0) += t.amount;
+        *received.entry(t.to.clone()).or_insert(0.0) += t.amount;
+    }
+
+    let mut names: Vec<&String> = sent.keys().chain(received.keys()).collect();
+    names.sort();
+    names.dedup();
+
+    for name in &names {
+        let s = sent.get(*name).copied().unwrap_or(0.0);
+        let r = received.get(*name).copied().unwrap_or(0.0);
+        println!("{}: sent {:.2}, received {:.2}, balance {:.2}", name, s, r, r - s);
+    }
+
+    let top = sent.iter().max_by(|a, b| a.1.partial_cmp(b.1).unwrap().then_with(|| b.0.cmp(a.0))).unwrap();
+    println!("top sender: {} ({:.2})", top.0, top.1);
+
+    let mut big: Vec<String> = transfers.iter().filter(|t| t.amount >= 100.0).map(|t| format!("{}->{}", t.from, t.to)).collect();
+    big.sort();
+    big.dedup();
+    if big.is_empty() {
+        println!("big: none");
+    } else {
+        println!("big: {}", big.join(", "));
+    }
+
+    println!("skipped: {}", skipped);
+}

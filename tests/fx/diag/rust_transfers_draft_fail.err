@@ -1,0 +1,6 @@
+[SYN-001]
+this is Rust: in Aether the line is `let names: Text[] = sorted(keys(sent)) + sorted(keys(received));`
+`names = unique(names);`
+`let s: Real = get(sent, name, 0.0);`
+`let top: Text = sorted(keys(sent))[0]; loop k in sorted(keys(sent)) { if sent[k] > sent[top] { top = k; } }`
+`fx { println("top sender: ", top, " (", format_float(sent[top], 2), ")"); }`

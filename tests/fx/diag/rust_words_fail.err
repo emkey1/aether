@@ -1,0 +1,4 @@
+[SYN-001]
+`let words: Text[] = split(text, " ");`
+`freq[w] = get(freq, w, 0) + 1;`
+`let keys: Text[] = sorted(keys(freq));`
