@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-27
+
+The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1400, the JavaScript series' second task.
+
+- A JavaScript class is typed too: its constructor's parameters take the types `new C(...)` passes, a method's those
+  of its calls on a value of the class, and a field set to `new Set()` or `new Map()` the types its methods put in it.
+- The TypeScript hint also tells `let a = 0, b = 0;`, `const [a, b, c] = xs;`, `split(...).map((s) => s.trim())`,
+  `s.add(x)`, `s.delete(x)` and `return s.delete(x);` of a set or map, `[...s]` of a set, a `sort` with a comparator as
+  a value, `text || "none"`, and an empty Set or Map field with no start value.
+- The Rust hint tells `m.remove(&k);` and a field's `self.s.insert(x);`, and gives `sorted(...)` once where it gave
+  `sorted(sorted(...))`.
+
 ## 2026-12-10-26
 
 The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it

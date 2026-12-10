@@ -1,0 +1,60 @@
+// loans: member|action|book
+class Member {
+    constructor(name) {
+        this.name = name;
+        this.held = new Set();
+        this.borrows = 0;
+    }
+    borrow(book) {
+        if (this.held.size >= 2) return false;
+        this.held.add(book);
+        this.borrows++;
+        return true;
+    }
+    giveBack(book) {
+        return this.held.delete(book);
+    }
+}
+
+const lines = [
+    "ann|borrow|Dune", "bob|borrow|Emma", "ann|borrow|Ulysses", "cy|borrow|Dune",
+    "ann|borrow|Hamlet", "bob|return|Dune", "bad line", "bob|return|Emma",
+    " cy |borrow| Emma ", "dee|lend|Dune", "ann|return|Dune", "cy|borrow|Dune",
+    "|borrow|Odyssey", "bob|borrow|Odyssey", "ann|borrow|Hamlet",
+    "cy|borrow|Ulysses", "eve|borrow|Emma"
+];
+
+function main() {
+    const members = new Map();
+    const outTo = new Map();
+    let refused = 0, skipped = 0;
+
+    for (const line of lines) {
+        const parts = line.split("|").map((s) => s.trim());
+        if (parts.length !== 3) { skipped++; continue; }
+        const [who, action, book] = parts;
+        if (!who || !book || !["borrow", "return"].includes(action)) { skipped++; continue; }
+        if (!members.has(who)) members.set(who, new Member(who));
+        const m = members.get(who);
+        switch (action) {
+            case "borrow":
+                if (outTo.has(book) || !m.borrow(book)) refused++;
+                else outTo.set(book, who);
+                break;
+            case "return":
+                if (m.giveBack(book)) outTo.delete(book);
+                else refused++;
+                break;
+        }
+    }
+
+    for (const m of [...members.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+        const held = [...m.held].sort();
+        console.log(`${m.name}: ${held.length ? held.join(", ") : "-"} (${m.borrows} borrows)`);
+    }
+    console.log(`out: ${[...outTo.keys()].sort().join(", ") || "none"}`);
+    console.log(`refused: ${refused}`);
+    console.log(`skipped: ${skipped}`);
+}
+
+main();

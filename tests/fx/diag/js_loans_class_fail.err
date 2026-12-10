@@ -1,0 +1,15 @@
+[SYN-001]
+hint: this is JavaScript: in Aether the line is `type Member {`
+`name: Text; held: Map[Text, Bool]; borrows: Int = 0;`
+`fn borrow(book: Text) -> Bool {`
+`self.held[book] = true;`
+`let had: Bool = has(self.held, book); remove(self.held, book); ret had;`
+`let refused: Int = 0; let skipped: Int = 0;`
+`let who: Text = parts[0]; let action: Text = parts[1]; let book: Text = parts[2];`
+`if !has(members, who) { members[who] = new Member { name: who }; }`
+`if action == "borrow" { if has(outTo, book) || !m.borrow(book) { refused += 1; } else { outTo[book] = who; } } else if action == "return" { if m.giveBack(book) { remove(outTo, book); } else { refused += 1; } }`
+`loop m in sorted_by(values(members), "name") {`
+`let held: Text[] = sorted(keys(m.held));`
+!this is TypeScript
+!held: Map[Text, Bool] = {}
+!sorted(sorted(
