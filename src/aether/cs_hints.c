@@ -251,11 +251,12 @@ static PSCAL_THREAD_LOCAL bool g_rust;
 /* the program is Go (the Go series, round 1382): read as Rust, after a rewrite of its lines into Rust's words */
 static PSCAL_THREAD_LOCAL bool g_go;
 static PSCAL_THREAD_LOCAL bool g_ts; /* TypeScript, read as Go is: after a rewrite into Rust's words */
+static PSCAL_THREAD_LOCAL bool g_jsOn; /* JavaScript, read as TypeScript once its types are written in */
 static PSCAL_THREAD_LOCAL const char *g_goOrig;
 /* a draft's Aether lines (1-based), which the Go hint never tells */
 static PSCAL_THREAD_LOCAL unsigned char *g_goAeth;
 static PSCAL_THREAD_LOCAL int g_goAethN;
-#define LANG (g_ts ? "TypeScript" : g_go ? "Go" : g_rust ? "Rust" : g_java ? "Java" : "C#")
+#define LANG (g_ts ? (g_jsOn ? "JavaScript" : "TypeScript") : g_go ? "Go" : g_rust ? "Rust" : g_java ? "Java" : "C#")
 
 /* tokens of a..b after those there are */
 static bool lexCore(const char *a, const char *b) {
@@ -5283,6 +5284,21 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
             bputf(o, "%s[%s] = %s;", xs, k.s, v.s);
             return o->ok ? 1 : -1;
         }
+        if (!strcmp(m, "get_mut") && na == 1 && isMap(vt)) {
+            /* `m.get_mut(&k).unwrap().insert(x);` of a map of sets (JavaScript's `m.get(k).add(x);`, round 1398) */
+            char vv[64];
+            valOf(vt, vv, sizeof(vv));
+            XV k, x;
+            int ka = tIs(from + 4, "&") ? from + 5 : from + 4;
+            int q = c + 1;
+            if (strcmp(vv, "Bool") || !xSub(cx, ka, c, &k) || strcmp(k.t, "Text") || k.opt || k.pipe) return -1;
+            if (!tIs(q, ".") || !tIs(q + 1, "unwrap") || !tIs(q + 2, "(") || !tIs(q + 3, ")") || !tIs(q + 4, ".") ||
+                !tIs(q + 5, "insert") || !tIs(q + 6, "(") || closeOf(q + 6) != to - 1)
+                return -1;
+            if (!xSub(cx, q + 7, to - 1, &x) || strcmp(x.t, "Text") || x.opt || x.pipe || x.clo) return -1;
+            bputf(o, "%s[%s][%s] = true;", xs, k.s, x.s);
+            return o->ok ? 1 : -1;
+        }
         if (!strcmp(m, "get_mut") && na == 1 && isList(vt)) {
             /* `m.get_mut(&k).unwrap().push(x);` (TypeScript's `m.get(k)!.push(x);`) */
             XV k, x;
@@ -8157,10 +8173,15 @@ static SCx *planFor(const char *src) {
         L->blockEnd = cx->L[m].blockEnd;
         for (int k = l + 1; k <= m; k++) cx->L[k].inSpan = l;
     }
-    /* the classes and methods first */
+    /* the classes and methods first; for TypeScript the classes before the functions, since its rewrite puts the
+       records it makes after the program (round 1398) */
+    for (int pass = g_ts ? 0 : 1; pass < 2; pass++)
     for (int l = 1; l <= n; l++) {
         SLine *L = &cx->L[l];
         if (L->kind != L_CODE || L->inSpan) continue;
+        if (g_ts && (pass == 0) != (isClassLine(L) && !startsWord(L->a, L->b, "type") &&
+                                    !startsWord(L->a, L->b, "namespace")))
+            continue;
         if (!L->spanEnd) L->spanEnd = l;
         if (g_rust) {
             char owner[48];
@@ -10980,6 +11001,7 @@ static bool tsType(int i, int j, bool param, char *out, size_t n) {
         kText(i, nm, sizeof(nm));
         if (!strcmp(nm, "string")) snprintf(out, n, "%s", param ? "&str" : "String");
         else if (!strcmp(nm, "number")) snprintf(out, n, "f64");
+        else if (!strcmp(nm, "int")) snprintf(out, n, "i64"); /* JavaScript's whole numbers, typed by jsTypes */
         else if (!strcmp(nm, "boolean")) snprintf(out, n, "bool");
         else if (tsTyOf(nm)) snprintf(out, n, "%s", nm);
         else return false;
@@ -11770,9 +11792,15 @@ static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn) {
     if (q > i) {
         int cl = kTop(q + 1, j, ":");
         if (cl < 0) return false;
-        char t0[48], t1[48];
+        char t0[48], t1[48], cb[800];
+        SBuf cB;
+        binit(&cB, cb, sizeof(cb));
+        if (!tsX(i, q, &cB, t0, sizeof(t0)) || !cB.ok) return false;
+        bool ca = g_tss.atom;
         bput(o, "if ");
-        if (!tsX(i, q, o, t0, sizeof(t0))) return false;
+        /* `xs.length ? a : b`: a number is true when it is not 0 (round 1398) */
+        if (tsIsInt(t0) || tsIsReal(t0)) bputf(o, ca ? "%s != 0%s" : "(%s) != 0%s", cb, tsIsReal(t0) ? ".0" : "");
+        else bput(o, cb);
         bput(o, " { ");
         if (!tsX(q + 1, cl, o, t1, sizeof(t1))) return false;
         bput(o, " } else { ");
@@ -11885,9 +11913,18 @@ static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn) {
         return o->ok;
     }
     if (kIs(i, "!")) {
+        char mn[32] = "";
+        if (kId(i + 1)) kText(i + 1, mn, sizeof(mn));
+        const char *mt = mn[0] ? tsVarT(mn) : NULL;
         if (j == i + 2 && tsOkOf(i + 1)) {
             /* `!s` of a `T | null` */
             bputf(o, "!%s", tsOkOf(i + 1));
+        } else if (mt && tsIsMapT(mt) && kIs(i + 2, "[") && kCloseOf(i + 2) == j - 1) {
+            /* `!m[k]` of a map: `!m.contains_key(&k)` (round 1398) */
+            char t0[48];
+            bputf(o, "!%s.contains_key(&", mn);
+            if (!tsX(i + 3, j - 1, o, t0, sizeof(t0))) return false;
+            bput(o, ")");
         } else {
             /* `!name` of a string is `name.is_empty()` (a model tester's round 1392) */
             char x[1500], t0[48];
@@ -12003,6 +12040,36 @@ static bool tsDecl(int i, int j, SBuf *o) {
             return o->ok;
         }
     }
+    /* `Object.keys(m).sort((a, b) => m[b] - m[a] || a.localeCompare(b))[0]`: the key with the most, the first by name
+       on a tie, in a loop (round 1398) */
+    if (kIs(r, "Object") && kIs(r + 1, ".") && kIs(r + 2, "keys") && kIs(r + 3, "(") && kId(r + 4) && kIs(r + 5, ")") &&
+        kIs(r + 6, ".") && kIs(r + 7, "sort") && kIs(r + 8, "(")) {
+        int se = kCloseOf(r + 8);
+        char mn[32], an[3][32], vt[48];
+        kText(r + 4, mn, sizeof(mn));
+        const char *mt = tsVarT(mn);
+        int nn, ea, eb;
+        bool pair;
+        if (se < 0 || !kIs(se + 1, "[") || !kIs(se + 2, "0") || !kIs(se + 3, "]") || se + 4 != j || !mt || !tsIsMapT(mt) ||
+            !tsArrow(r + 9, se, an, &nn, &pair, &ea, &eb) || nn != 2 || pair)
+            return false;
+        tsInner(mt, vt, sizeof(vt));
+        int x = ea;
+        if (!(tsIsInt(vt) || tsIsReal(vt)) || !kIs(x, mn) || !kIs(x + 1, "[") || !kId(x + 2) || !kIs(x + 3, "]") ||
+            !kIs(x + 4, "-") || !kIs(x + 5, mn) || !kIs(x + 6, "[") || !kId(x + 7) || !kIs(x + 8, "]"))
+            return false;
+        bool desc = kIs(x + 2, an[1]) && kIs(x + 7, an[0]), asc = kIs(x + 2, an[0]) && kIs(x + 7, an[1]);
+        bool tie = eb == x + 16 && kIs(x + 9, "||") && kIs(x + 10, an[0]) && kIs(x + 11, ".") && kIs(x + 12, "localeCompare") &&
+                   kIs(x + 13, "(") && kIs(x + 14, an[1]) && kIs(x + 15, ")");
+        if ((!desc && !asc) || (!tie && eb != x + 9)) return false;
+        bputf(o, "let mut %sKeys: Vec<String> = %s.keys().cloned().collect(); ", nm, mn);
+        if (tie) bputf(o, "%sKeys.sort(); ", nm);
+        bputf(o, "let mut %s = String::new(); let mut %sCount: %s = 0%s; for %sKey in &%sKeys { if %s.is_empty() || %s[%sKey] %s "
+                 "%sCount { %sCount = %s[%sKey]; %s = %sKey.clone(); } }",
+              nm, nm, vt, tsIsReal(vt) ? ".0" : "", nm, nm, nm, mn, nm, desc ? ">" : "<", nm, nm, mn, nm, nm, nm);
+        tsSetVar(nm, "String");
+        return o->ok;
+    }
     /* `[...m.entries()].map(([k, v]) => ({ a: x, b }))`: a row type, and a loop that makes the rows */
     int mp = -1, mv = -1;
     if (kIs(r, "[") && kIs(r + 1, "...") && kId(r + 2)) {
@@ -12017,6 +12084,11 @@ static bool tsDecl(int i, int j, SBuf *o) {
             mv = r + 4;
             mp = e + 1;
         }
+    } else if (kIs(r, "Object") && kIs(r + 1, ".") && kIs(r + 2, "entries") && kIs(r + 3, "(") && kId(r + 4) &&
+               kIs(r + 5, ")")) {
+        /* `Object.entries(m)` (round 1398) */
+        mv = r + 4;
+        mp = r + 6;
     }
     if (mp > 0 && kIs(mp, ".") && kIs(mp + 1, "map") && kIs(mp + 2, "(") && kCloseOf(mp + 2) == j - 1) {
         char mn[32];
@@ -12026,12 +12098,32 @@ static bool tsDecl(int i, int j, SBuf *o) {
         char vt[48];
         tsInner(mt, vt, sizeof(vt));
         char an[3][32];
-        int nn, ea, eb;
+        int nn, ea, eb, oa, bs = -1, be = -1;
         bool pair;
-        if (!tsArrow(mp + 3, j - 1, an, &nn, &pair, &ea, &eb) || !pair) return false;
-        if (!kIs(ea, "(") || kCloseOf(ea) != eb - 1 || !kIs(ea + 1, "{") || kCloseOf(ea + 1) != eb - 2) return false;
+        if (tsArrow(mp + 3, j - 1, an, &nn, &pair, &ea, &eb)) {
+            if (!pair || !kIs(ea, "(") || kCloseOf(ea) != eb - 1 || !kIs(ea + 1, "{") || kCloseOf(ea + 1) != eb - 2) return false;
+            oa = ea + 1;
+        } else {
+            /* `([k, v]) => { const t = ...; return { k, t }; }`: its statements in the loop (round 1398) */
+            int a0 = mp + 3;
+            if (!kIs(a0, "(") || !kIs(a0 + 1, "[") || !kId(a0 + 2) || !kIs(a0 + 3, ",") || !kId(a0 + 4) || !kIs(a0 + 5, "]") ||
+                !kIs(a0 + 6, ")") || !kIs(a0 + 7, "=>") || !kIs(a0 + 8, "{") || kCloseOf(a0 + 8) != j - 2)
+                return false;
+            int rt = kTop(a0 + 9, j - 2, "return");
+            int oc = rt > 0 && kIs(rt + 1, "{") ? kCloseOf(rt + 1) : -1;
+            if (oc < 0 || !(oc + 1 == j - 2 || (kIs(oc + 1, ";") && oc + 2 == j - 2))) return false;
+            kText(a0 + 2, an[0], sizeof(an[0]));
+            kText(a0 + 4, an[1], sizeof(an[1]));
+            oa = rt + 1;
+            bs = a0 + 9;
+            be = rt;
+        }
         tsSetVar(an[0], "String");
         tsSetVar(an[1], vt);
+        static PSCAL_THREAD_LOCAL char body[4000];
+        SBuf bb;
+        binit(&bb, body, sizeof(body));
+        if (be > bs && (!tsStmts(bs, be, &bb) || !bb.ok)) return false;
         if (g_tss.nty >= 16) return false;
         /* `rows` is `Row` */
         TsTy R;
@@ -12045,7 +12137,7 @@ static bool tsDecl(int i, int j, SBuf *o) {
         char fields[1400];
         SBuf fb;
         binit(&fb, fields, sizeof(fields));
-        int p = ea + 2, e = eb - 2;
+        int p = oa + 1, e = kCloseOf(oa);
         while (p < e) {
             int c = kTop(p, e, ",");
             int fe = c < 0 ? e : c;
@@ -12075,18 +12167,78 @@ static bool tsDecl(int i, int j, SBuf *o) {
         if (!R.nf || !fb.ok) return false;
         R.line = -1; /* set by the caller to its line */
         g_tss.ty[g_tss.nty++] = R;
-        bputf(o, "let mut %s: Vec<%s> = Vec::new(); for (%s, %s) in &%s { %s.push(%s { %s }); }", nm, R.name, an[0],
-              an[1], mn, nm, R.name, fields);
+        bputf(o, "let mut %s: Vec<%s> = Vec::new(); for (%s, %s) in &%s { %s%s%s.push(%s { %s }); }", nm, R.name, an[0],
+              an[1], mn, body, bb.u ? " " : "", nm, R.name, fields);
         char lt[48];
         snprintf(lt, sizeof(lt), "Vec<%s>", R.name);
         tsSetVar(nm, lt);
         return o->ok;
     }
+    if (mp > 0 && kIs(mp, ".") && (kIs(mp + 1, "filter") || kIs(mp + 1, "map")) && kIs(mp + 2, "(")) {
+        /* `[...m.entries()].filter(([k, v]) => c).map(([k]) => k).sort()`: a loop that keeps what passes (round 1398) */
+        char mn[32], vt[48], k1[32] = "", v1[32] = "";
+        kText(mv, mn, sizeof(mn));
+        const char *mt = tsVarT(mn);
+        if (!mt || !tsIsMapT(mt)) return false;
+        tsInner(mt, vt, sizeof(vt));
+        int q = mp, cs = -1, ce = -1;
+        if (kIs(q + 1, "filter")) {
+            int fe = kCloseOf(q + 2);
+            char an[3][32];
+            int nn;
+            bool pair;
+            if (fe < 0 || !tsArrow(q + 3, fe, an, &nn, &pair, &cs, &ce) || !pair) return false;
+            snprintf(k1, sizeof(k1), "%s", an[0]);
+            snprintf(v1, sizeof(v1), "%s", an[1]);
+            q = fe + 1;
+        }
+        if (!kIs(q, ".") || !kIs(q + 1, "map") || !kIs(q + 2, "(")) return false;
+        int me = kCloseOf(q + 2), a0 = q + 3, ab;
+        char m1[32] = "", m2[32] = "";
+        if (me < 0) return false;
+        if (kIs(a0, "(") && kIs(a0 + 1, "[") && kId(a0 + 2) && kIs(a0 + 3, "]") && kIs(a0 + 4, ")") && kIs(a0 + 5, "=>")) {
+            kText(a0 + 2, m1, sizeof(m1));
+            ab = a0 + 6;
+        } else if (kIs(a0, "(") && kIs(a0 + 1, "[") && kId(a0 + 2) && kIs(a0 + 3, ",") && kId(a0 + 4) && kIs(a0 + 5, "]") &&
+                   kIs(a0 + 6, ")") && kIs(a0 + 7, "=>")) {
+            kText(a0 + 2, m1, sizeof(m1));
+            kText(a0 + 4, m2, sizeof(m2));
+            ab = a0 + 8;
+        } else
+            return false;
+        if (ab >= me || kIs(ab, "{") || (kIs(ab, "(") && kIs(ab + 1, "{"))) return false;
+        if ((k1[0] && strcmp(k1, m1)) || (v1[0] && m2[0] && strcmp(v1, m2))) return false;
+        snprintf(k1, sizeof(k1), "%s", m1);
+        if (!v1[0]) snprintf(v1, sizeof(v1), "%s", m2);
+        q = me + 1;
+        bool srt = kIs(q, ".") && kIs(q + 1, "sort") && kIs(q + 2, "(") && kIs(q + 3, ")");
+        if (srt) q += 4;
+        if (q != j) return false;
+        tsSetVar(k1, "String");
+        if (v1[0]) tsSetVar(v1, vt);
+        char cb[800], ct[48], xb[800], xt[48];
+        SBuf cB, xB;
+        binit(&cB, cb, sizeof(cb));
+        binit(&xB, xb, sizeof(xb));
+        if ((cs >= 0 && (!tsX(cs, ce, &cB, ct, sizeof(ct)) || !cB.ok)) || !tsX(ab, me, &xB, xt, sizeof(xt)) || !xB.ok)
+            return false;
+        if (!strcmp(xt, "&str")) snprintf(xt, sizeof(xt), "String");
+        if (v1[0]) bputf(o, "let mut %s: Vec<%s> = Vec::new(); for (%s, %s) in &%s { ", nm, xt, k1, v1, mn);
+        else bputf(o, "let mut %s: Vec<%s> = Vec::new(); for %s in %s.keys() { ", nm, xt, k1, mn);
+        if (cs >= 0) bputf(o, "if %s { %s.push(%s); } }", cb, nm, xb);
+        else bputf(o, "%s.push(%s); }", nm, xb);
+        if (srt) bputf(o, " %s.sort();", nm);
+        char lt[56];
+        snprintf(lt, sizeof(lt), "Vec<%s>", xt);
+        tsSetVar(nm, lt);
+        return o->ok;
+    }
     /* `xs.reduce((best, a) => (a.balance > best.balance ? a : best))`: a loop that keeps the one (round 1392) */
-    int rp = -1;
+    int rp = -1, rs[3], re[3];
     for (int q = r + 2; q < j - 2; q++)
         if (kIs(q, "reduce") && kIs(q - 1, ".") && kIs(q + 1, "(") && kCloseOf(q + 1) == j - 1) rp = q;
-    if (rp > 0 && !at[0]) {
+    /* a sum, `xs.reduce((s, x) => s + x.n, 0)`, is the expression's (round 1398) */
+    if (rp > 0 && !at[0] && tsArgs(rp + 2, j - 1, rs, re, 3) == 1) {
         int as[3], ae[3];
         int na = tsArgs(rp + 2, j - 1, as, ae, 3);
         char an[3][32];
@@ -12423,6 +12575,22 @@ static bool tsStmt(int i, int j, SBuf *o) {
             const char *mt = tsVarT(mn);
             if (mt && tsIsMapT(mt)) {
                 tsInner(mt, in, sizeof(in));
+                int v0 = k + 1;
+                if (kIs(v0, "(") && kIs(v0 + 1, mn) && kIs(v0 + 2, "[")) {
+                    /* `m[k] = (m[k] || 0) + n`: `*m.entry(k).or_insert(0) += n` (round 1398) */
+                    int ie = kCloseOf(v0 + 2), pe = kCloseOf(v0);
+                    if (ie > 0 && pe == ie + 3 && (kIs(ie + 1, "||") || kIs(ie + 1, "??")) && g_tk[ie + 2].k == 'n' &&
+                        kIs(pe + 1, "+") && pe + 2 < j) {
+                        bputf(o, "*%s.entry(", mn);
+                        if (!tsX(i + 2, k - 1, o, t0, sizeof(t0))) return false;
+                        bput(o, tsIsStr(t0) && strcmp(t0, "String") ? ".to_string()).or_insert(" : ").or_insert(");
+                        if (!tsXAs(ie + 2, ie + 3, in, o, t0, sizeof(t0))) return false;
+                        bput(o, ") += ");
+                        if (!tsXAs(pe + 2, j, in, o, t0, sizeof(t0))) return false;
+                        bput(o, ";");
+                        return o->ok;
+                    }
+                }
                 bputf(o, "%s.insert(", mn);
                 if (!tsX(i + 2, k - 1, o, t0, sizeof(t0))) return false;
                 bput(o, ", ");
@@ -12499,15 +12667,20 @@ static bool tsStmt(int i, int j, SBuf *o) {
         char nm[32];
         kText(i, nm, sizeof(nm));
         const char *vt = tsVarT(nm);
-        if (vt && tsIsMapT(vt) && ge > 0 && kIs(ge + 1, "!") && kIs(ge + 2, ".") && kIs(ge + 3, "push") &&
-            kIs(ge + 4, "(") && kCloseOf(ge + 4) == j - 1) {
+        int gq = ge > 0 && kIs(ge + 1, "!") ? ge + 1 : ge;
+        if (vt && tsIsMapT(vt) && ge > 0 && kIs(gq + 1, ".") && (kIs(gq + 2, "push") || kIs(gq + 2, "add")) &&
+            kIs(gq + 3, "(") && kCloseOf(gq + 3) == j - 1) {
+            /* JavaScript's `m.get(k).add(x)` of a map of sets is `insert` (round 1398) */
             char in[48], li[48], t0[48];
             tsInner(vt, in, sizeof(in));
-            tsInner(in, li, sizeof(li));
+            bool set = !strcmp(in, "HashSet<String>");
+            if (set != kIs(gq + 2, "add")) return false;
+            if (set) snprintf(li, sizeof(li), "String");
+            else tsInner(in, li, sizeof(li));
             bputf(o, "%s.get_mut(&", nm);
             if (!tsX(i + 4, ge, o, t0, sizeof(t0))) return false;
-            bput(o, ").unwrap().push(");
-            if (!tsXAs(ge + 5, j - 1, li, o, t0, sizeof(t0))) return false;
+            bputf(o, ").unwrap().%s(", set ? "insert" : "push");
+            if (!tsXAs(gq + 4, j - 1, li, o, t0, sizeof(t0))) return false;
             bput(o, ");");
             return o->ok;
         }
@@ -12521,6 +12694,25 @@ static bool tsStmt(int i, int j, SBuf *o) {
         if (!tsX(i, j, o, t0, sizeof(t0))) return false;
         bput(o, ";");
         return o->ok;
+    }
+    /* `m[k].push(x)` of a map of lists: `m.get_mut(&k).unwrap().push(x)` (round 1398) */
+    if (kId(i) && kIs(i + 1, "[")) {
+        int kc = kCloseOf(i + 1);
+        char nm[32], in[48], li[48], t0[48];
+        kText(i, nm, sizeof(nm));
+        const char *vt = tsVarT(nm);
+        if (vt && tsIsMapT(vt) && kc > 0 && kIs(kc + 1, ".") && kIs(kc + 2, "push") && kIs(kc + 3, "(") &&
+            kCloseOf(kc + 3) == j - 1) {
+            tsInner(vt, in, sizeof(in));
+            if (!tsIsVec(in)) return false;
+            tsInner(in, li, sizeof(li));
+            bputf(o, "%s.get_mut(&", nm);
+            if (!tsX(i + 2, kc, o, t0, sizeof(t0))) return false;
+            bput(o, ").unwrap().push(");
+            if (!tsXAs(kc + 4, j - 1, li, o, t0, sizeof(t0))) return false;
+            bput(o, ");");
+            return o->ok;
+        }
     }
     /* `this.tags.push(x)`: a field's list */
     for (int p = i + 3; p + 2 < j; p++)
@@ -13090,10 +13282,731 @@ static bool tsThisSub(const char *a, const char *b, const char **na, const char 
 }
 
 /* the program in Rust's words, line for line; NULL if it cannot be */
+/* ---- JavaScript: the types its names hold, found from what the program does with them and written in as
+ * TypeScript's, so that the TypeScript reader reads it (a model tester's round 1398). A function's parameters take the
+ * types of the arguments its calls pass; a `return { a, b }` makes a record named for the name its result is given,
+ * `const sale = parse(line)` a `Sale`; an empty `{}`, `new Map()`, `new Set()` or `[]` takes the types of what is put
+ * in it. Types here are in Rust's words, as the TypeScript reader's are; `int` is TypeScript's `number` that holds
+ * whole numbers. ---- */
+
+typedef struct {
+    char name[32];
+    char pn[6][32], pt[6][48]; /* its parameters, and their types once known */
+    int np;
+    bool typed;                /* its head has types already: left as it is */
+    char ret[48];              /* what it gives */
+    bool null;                 /* it gives `null` too */
+    int head;                  /* its head's line */
+    TsTy obj;                  /* the record its `return { ... }` makes */
+    bool hasObj;
+} JsFn;
+
+typedef struct {
+    char name[32];
+    char kind;              /* `{` an object, M a Map, S a Set, [ an array */
+    int line;               /* its declaration's */
+    char key[48], val[48];  /* the key, and the value (an array's or a Set's member) */
+} JsBox;
+
+static PSCAL_THREAD_LOCAL struct {
+    JsFn fn[12];
+    int nfn;
+    JsBox box[24];
+    int nbox;
+    char vn[200][32], vt[200][48];
+    int nv;
+    TsTy ty[4];
+    int nty;
+    bool on; /* the program is JavaScript: its hint says so */
+} g_js;
+
+static PSCAL_THREAD_LOCAL char *g_jsText;
+
+static const char *jsVar(const char *nm) {
+    for (int i = g_js.nv - 1; i >= 0; i--)
+        if (!strcmp(g_js.vn[i], nm)) return g_js.vt[i];
+    return NULL;
+}
+static void jsSet(const char *nm, const char *t) {
+    if (!t || !t[0] || strchr(t, '?') || strlen(nm) >= 32 || strlen(t) >= 48) return;
+    if (g_js.nv >= 200) {
+        memmove(g_js.vn, g_js.vn + 50, sizeof(g_js.vn[0]) * 150);
+        memmove(g_js.vt, g_js.vt + 50, sizeof(g_js.vt[0]) * 150);
+        g_js.nv = 150;
+    }
+    snprintf(g_js.vn[g_js.nv], sizeof(g_js.vn[0]), "%s", nm);
+    snprintf(g_js.vt[g_js.nv], sizeof(g_js.vt[0]), "%s", t);
+    g_js.nv++;
+}
+static JsFn *jsFnOf(const char *nm) {
+    for (int i = 0; i < g_js.nfn; i++)
+        if (!strcmp(g_js.fn[i].name, nm)) return &g_js.fn[i];
+    return NULL;
+}
+static JsBox *jsBoxOf(const char *nm) {
+    for (int i = 0; i < g_js.nbox; i++)
+        if (!strcmp(g_js.box[i].name, nm)) return &g_js.box[i];
+    return NULL;
+}
+static TsTy *jsTyOf(const char *nm) {
+    for (int i = 0; i < g_js.nty; i++)
+        if (!strcmp(g_js.ty[i].name, nm)) return &g_js.ty[i];
+    return NULL;
+}
+/* `Vec<T>` with pre `Vec<` is T */
+static bool jsInner(const char *t, const char *pre, char *o, size_t n) {
+    size_t pl = strlen(pre), tl = strlen(t);
+    if (strncmp(t, pre, pl) || tl <= pl + 1 || t[tl - 1] != '>') return false;
+    snprintf(o, n, "%.*s", (int)(tl - pl - 1), t + pl);
+    return true;
+}
+/* a box's type, once its key and value are known */
+static bool jsBoxT(const JsBox *B, char *o, size_t n) {
+    if (!B->val[0] || strchr(B->val, '?')) return false;
+    int r;
+    if (B->kind == 'S') r = snprintf(o, n, "HashSet<%s>", B->val);
+    else if (B->kind == '[') r = snprintf(o, n, "Vec<%s>", B->val);
+    else r = snprintf(o, n, "HashMap<%s, %s>", B->key[0] ? B->key : "String", B->val);
+    return r > 0 && (size_t)r < n;
+}
+/* a type in TypeScript's words: `Vec<Sale>` is `Sale[]` */
+static bool jsTsWords(const char *t, char *o, size_t n) {
+    char in[48], tw[64];
+    int r = -1;
+    if (!strcmp(t, "String")) r = snprintf(o, n, "string");
+    else if (!strcmp(t, "f64")) r = snprintf(o, n, "number");
+    else if (!strcmp(t, "i64")) r = snprintf(o, n, "int");
+    else if (!strcmp(t, "bool")) r = snprintf(o, n, "boolean");
+    else if (jsInner(t, "Vec<", in, sizeof(in))) {
+        if (!jsTsWords(in, tw, sizeof(tw))) return false;
+        r = snprintf(o, n, "%s[]", tw);
+    } else if (jsInner(t, "HashSet<", in, sizeof(in))) {
+        if (!jsTsWords(in, tw, sizeof(tw))) return false;
+        r = snprintf(o, n, "Set<%s>", tw);
+    } else if (jsInner(t, "HashMap<String, ", in, sizeof(in))) {
+        if (!jsTsWords(in, tw, sizeof(tw))) return false;
+        r = snprintf(o, n, "Map<string, %s>", tw);
+    } else if (jsTyOf(t))
+        r = snprintf(o, n, "%s", t);
+    return r > 0 && (size_t)r < n;
+}
+
+static bool jsT(int i, int j, char *o, size_t n);
+static bool jsNum(const char *t) { return !strcmp(t, "f64") || !strcmp(t, "i64"); }
+
+/* the type of `x.m` or `x.m(...)` on a t */
+static bool jsMember(const char *t, const char *m, bool call, int ai, int aj, char *o, size_t n) {
+    char e[48];
+    (void)ai;
+    (void)aj;
+    if (!strcmp(m, "length") && !call) return snprintf(o, n, "i64") > 0;
+    if (!strcmp(t, "String")) {
+        static const char *const str[] = { "trim", "trimStart", "trimEnd", "toLowerCase", "toUpperCase", "padStart",
+                                           "padEnd", "slice", "substring", "substr", "replace", "replaceAll", "repeat",
+                                           "charAt", "concat", "toString", NULL };
+        for (int k = 0; str[k]; k++)
+            if (!strcmp(m, str[k]) && call) return snprintf(o, n, "String") > 0;
+        if (!strcmp(m, "split") && call) return snprintf(o, n, "Vec<String>") > 0;
+        if ((!strcmp(m, "indexOf") || !strcmp(m, "lastIndexOf") || !strcmp(m, "localeCompare")) && call)
+            return snprintf(o, n, "i64") > 0;
+        if ((!strcmp(m, "includes") || !strcmp(m, "startsWith") || !strcmp(m, "endsWith")) && call)
+            return snprintf(o, n, "bool") > 0;
+        return false;
+    }
+    if (jsInner(t, "Vec<", e, sizeof(e))) {
+        if (!strcmp(m, "join") && call) return snprintf(o, n, "String") > 0;
+        if ((!strcmp(m, "filter") || !strcmp(m, "slice") || !strcmp(m, "sort") || !strcmp(m, "reverse") ||
+             !strcmp(m, "concat")) && call)
+            return snprintf(o, n, "%s", t) > 0;
+        if ((!strcmp(m, "includes") || !strcmp(m, "some") || !strcmp(m, "every")) && call) return snprintf(o, n, "bool") > 0;
+        if ((!strcmp(m, "indexOf") || !strcmp(m, "findIndex") || !strcmp(m, "push")) && call) return snprintf(o, n, "i64") > 0;
+        if ((!strcmp(m, "find") || !strcmp(m, "pop") || !strcmp(m, "shift") || !strcmp(m, "at")) && call)
+            return snprintf(o, n, "%s", e) > 0;
+        return false;
+    }
+    if (jsInner(t, "HashMap<String, ", e, sizeof(e))) {
+        if (!strcmp(m, "get") && call) return snprintf(o, n, "%s", e) > 0;
+        if (!strcmp(m, "has") && call) return snprintf(o, n, "bool") > 0;
+        if (!strcmp(m, "size") && !call) return snprintf(o, n, "i64") > 0;
+        if (!strcmp(m, "keys") && call) return snprintf(o, n, "Vec<String>") > 0;
+        if (!strcmp(m, "values") && call) return snprintf(o, n, "Vec<%s>", e) > 0;
+        return false;
+    }
+    if (jsInner(t, "HashSet<", e, sizeof(e))) {
+        if (!strcmp(m, "has") && call) return snprintf(o, n, "bool") > 0;
+        if (!strcmp(m, "size") && !call) return snprintf(o, n, "i64") > 0;
+        return false;
+    }
+    if (!strcmp(t, "f64") || !strcmp(t, "i64")) {
+        if ((!strcmp(m, "toFixed") || !strcmp(m, "toString")) && call) return snprintf(o, n, "String") > 0;
+        return false;
+    }
+    TsTy *T = jsTyOf(t);
+    if (T && !call)
+        for (int f = 0; f < T->nf; f++)
+            if (!strcmp(T->fn[f], m)) return snprintf(o, n, "%s", T->ft[f]) > 0;
+    return false;
+}
+
+/* a primary and what follows it: calls, members, indexes */
+static bool jsPost(int i, int j, char *o, size_t n) {
+    char t[48] = "";
+    int p = i + 1;
+    if (g_tk[i].k == 's' || g_tk[i].k == 't') snprintf(t, sizeof(t), "String");
+    else if (g_tk[i].k == 'n') snprintf(t, sizeof(t), memchr(g_tk[i].a, '.', (size_t)(g_tk[i].b - g_tk[i].a)) ? "f64" : "i64");
+    else if (kIs(i, "true") || kIs(i, "false")) snprintf(t, sizeof(t), "bool");
+    else if (kIs(i, "(")) {
+        int c = kCloseOf(i);
+        if (c < 0 || c >= j || !jsT(i + 1, c, t, sizeof(t))) return false;
+        p = c + 1;
+    } else if (kIs(i, "[")) {
+        int c = kCloseOf(i);
+        if (c < 0 || c >= j || c == i + 1) return false;
+        if (kIs(i + 1, "...")) {
+            /* `[...m.entries()]`, `[...xs]` */
+            if (!jsT(i + 2, c, t, sizeof(t))) return false;
+        } else {
+            int e = kTop(i + 1, c, ",");
+            char et[40];
+            if (!jsT(i + 1, e < 0 ? c : e, et, sizeof(et))) return false;
+            snprintf(t, sizeof(t), "Vec<%s>", et);
+        }
+        p = c + 1;
+    } else if (kId(i)) {
+        char nm[32];
+        kText(i, nm, sizeof(nm));
+        if (kIs(i + 1, "(")) {
+            int c = kCloseOf(i + 1);
+            if (c < 0 || c >= j) return false;
+            JsFn *F = jsFnOf(nm);
+            if (!strcmp(nm, "Number") || !strcmp(nm, "parseFloat")) snprintf(t, sizeof(t), "f64");
+            else if (!strcmp(nm, "parseInt")) snprintf(t, sizeof(t), "i64");
+            else if (!strcmp(nm, "String")) snprintf(t, sizeof(t), "String");
+            else if (!strcmp(nm, "isNaN") || !strcmp(nm, "Boolean")) snprintf(t, sizeof(t), "bool");
+            else if (F && F->ret[0]) snprintf(t, sizeof(t), "%s", F->ret);
+            else return false;
+            p = c + 1;
+        } else if ((!strcmp(nm, "Object") || !strcmp(nm, "Math")) && kIs(i + 1, ".") && kId(i + 2) && kIs(i + 3, "(")) {
+            int c = kCloseOf(i + 3);
+            if (c < 0 || c >= j) return false;
+            char m[16], at[48], v[48];
+            kText(i + 2, m, sizeof(m));
+            int e = kTop(i + 4, c, ",");
+            if (!jsT(i + 4, e < 0 ? c : e, at, sizeof(at))) return false;
+            if (!strcmp(nm, "Math")) {
+                if (!strcmp(m, "round") || !strcmp(m, "floor") || !strcmp(m, "ceil") || !strcmp(m, "trunc"))
+                    snprintf(t, sizeof(t), "i64");
+                else snprintf(t, sizeof(t), "%s", at);
+            } else if (!jsInner(at, "HashMap<String, ", v, sizeof(v)))
+                return false;
+            else if (!strcmp(m, "keys")) snprintf(t, sizeof(t), "Vec<String>");
+            else if (!strcmp(m, "values")) snprintf(t, sizeof(t), "Vec<%s>", v);
+            else if (!strcmp(m, "entries")) snprintf(t, sizeof(t), "Vec<(String, %s)>", v);
+            else return false;
+            p = c + 1;
+        } else {
+            const char *vt = jsVar(nm);
+            if (!vt) return false;
+            snprintf(t, sizeof(t), "%s", vt);
+        }
+    } else
+        return false;
+    while (p < j) {
+        if (kIs(p, "!")) {
+            p++;
+            continue;
+        }
+        if ((kIs(p, ".") || kIs(p, "?.")) && kId(p + 1)) {
+            char m[32], nt[48], v[48];
+            kText(p + 1, m, sizeof(m));
+            bool call = kIs(p + 2, "(");
+            int c = call ? kCloseOf(p + 2) : p + 1;
+            if (c < 0 || c >= j) return false;
+            if (!strcmp(m, "entries") && call && jsInner(t, "HashMap<String, ", v, sizeof(v)))
+                snprintf(nt, sizeof(nt), "Vec<(String, %s)>", v);
+            else if (!jsMember(t, m, call, p + 3, c, nt, sizeof(nt)))
+                return false;
+            snprintf(t, sizeof(t), "%s", nt);
+            p = c + 1;
+            continue;
+        }
+        if (kIs(p, "[")) {
+            int c = kCloseOf(p);
+            char e[48];
+            if (c < 0 || c >= j) return false;
+            if (jsInner(t, "Vec<", e, sizeof(e)) || jsInner(t, "HashMap<String, ", e, sizeof(e))) snprintf(t, sizeof(t), "%s", e);
+            else if (strcmp(t, "String")) return false;
+            p = c + 1;
+            continue;
+        }
+        return false;
+    }
+    return snprintf(o, n, "%s", t) > 0;
+}
+
+/* the first operator of ops at depth 0 in i..j that has an operand on its left */
+static int jsOpAt(int i, int j, const char *const *ops) {
+    int d = 0;
+    for (int k = i; k < j; k++) {
+        if (kOpenT(k)) d++;
+        else if (kCloseT(k)) d--;
+        else if (d == 0 && k > i && g_tk[k].k == 'p' && !(g_tk[k - 1].k == 'p' && !kCloseT(k - 1)))
+            for (int x = 0; ops[x]; x++)
+                if (kIs(k, ops[x])) return k;
+    }
+    return -1;
+}
+
+static bool jsT(int i, int j, char *o, size_t n) {
+    if (i >= j) return false;
+    int q = kTop(i, j, "?");
+    if (q > i) {
+        int c = kTop(q + 1, j, ":");
+        return c > q && (jsT(q + 1, c, o, n) || jsT(c + 1, j, o, n));
+    }
+    static const char *const orOps[] = { "||", "??", NULL };
+    static const char *const andOps[] = { "&&", NULL };
+    static const char *const cmpOps[] = { "===", "!==", "==", "!=", "<=", ">=", "<", ">", NULL };
+    static const char *const addOps[] = { "+", "-", NULL };
+    static const char *const mulOps[] = { "*", "/", "%", NULL };
+    int k = jsOpAt(i, j, orOps);
+    if (k > 0) {
+        char a[48], b[48];
+        bool ka = jsT(i, k, a, sizeof(a)), kb = jsT(k + 1, j, b, sizeof(b));
+        if (ka && kb && !strcmp(a, "bool") && !strcmp(b, "bool")) return snprintf(o, n, "bool") > 0;
+        if (ka) return snprintf(o, n, "%s", a) > 0;
+        return kb && snprintf(o, n, "%s", b) > 0;
+    }
+    if (jsOpAt(i, j, andOps) > 0 || jsOpAt(i, j, cmpOps) > 0) return snprintf(o, n, "bool") > 0;
+    const char *const *lv[] = { addOps, mulOps };
+    for (int x = 0; x < 2; x++) {
+        k = jsOpAt(i, j, lv[x]);
+        if (k <= 0) continue;
+        char a[48], b[48];
+        bool ka = jsT(i, k, a, sizeof(a)), kb = jsT(k + 1, j, b, sizeof(b));
+        if (kIs(k, "+") && ((ka && !strcmp(a, "String")) || (kb && !strcmp(b, "String")))) return snprintf(o, n, "String") > 0;
+        if (!ka || !kb || !jsNum(a) || !jsNum(b)) return false;
+        bool real = kIs(k, "/") || !strcmp(a, "f64") || !strcmp(b, "f64");
+        return snprintf(o, n, real ? "f64" : "i64") > 0;
+    }
+    if (kIs(i, "!")) return snprintf(o, n, "bool") > 0;
+    if (kIs(i, "-") || kIs(i, "+")) return jsT(i + 1, j, o, n);
+    if (kIs(i, "typeof")) return snprintf(o, n, "String") > 0;
+    return jsPost(i, j, o, n);
+}
+
+/* where an expression from p ends: a `;` or `,` at its depth, or a bracket it did not open */
+static int jsExprEnd(int p, int j) {
+    int d = 0;
+    for (int k = p; k < j; k++) {
+        if (kOpenT(k)) d++;
+        else if (kCloseT(k)) {
+            if (--d < 0) return k;
+        } else if (d == 0 && (kIs(k, ";") || kIs(k, ","))) return k;
+    }
+    return j;
+}
+
+/* a value a box is given: `[]`, `new Set()`, or a value of a type */
+static bool jsBoxVal(int p, int e, char *o, size_t n) {
+    if (e == p + 2 && kIs(p, "[") && kIs(p + 1, "]")) return snprintf(o, n, "Vec<?>") > 0;
+    if (e == p + 4 && kIs(p, "new") && kIs(p + 1, "Set") && kIs(p + 2, "(")) return snprintf(o, n, "HashSet<?>") > 0;
+    if (e == p + 4 && kIs(p, "new") && kIs(p + 1, "Map") && kIs(p + 2, "(")) return snprintf(o, n, "HashMap<String, ?>") > 0;
+    return jsT(p, e, o, n);
+}
+/* a box's value learned: a whole type, or a member put into a `Vec<?>` or `HashSet<?>` */
+static void jsLearn(char *val, size_t vn, const char *t) {
+    if (!t || !t[0]) return;
+    if (!val[0] || (strchr(val, '?') && !strchr(t, '?'))) snprintf(val, vn, "%s", t);
+}
+static void jsLearnMember(char *val, size_t vn, const char *wrap, const char *mt) {
+    char w[48];
+    if (snprintf(w, sizeof(w), "%s<%s>", wrap, mt) >= (int)sizeof(w)) return;
+    if (!val[0] || !strncmp(val, wrap, strlen(wrap))) jsLearn(val, vn, w);
+}
+
+/* what one statement's tokens, 0 to g_tkn, say about the types; F the function it is in */
+static void jsStmt(JsFn *F, int l) {
+    char t[48], nm[32];
+    /* calls of the program's functions: their parameters' types */
+    for (int k = 0; k < g_tkn; k++) {
+        if (!kId(k) || !kIs(k + 1, "(") || (k > 0 && (kIs(k - 1, ".") || kIs(k - 1, "function")))) continue;
+        kText(k, nm, sizeof(nm));
+        JsFn *G = jsFnOf(nm);
+        int c = kCloseOf(k + 1);
+        if (!G || G->typed || c < 0) continue;
+        for (int p = k + 2, a = 0; p < c && a < G->np; a++) {
+            int e = kTop(p, c, ",");
+            if (e < 0) e = c;
+            if (!G->pt[a][0] && jsT(p, e, t, sizeof(t)) && !strchr(t, '?')) snprintf(G->pt[a], sizeof(G->pt[0]), "%s", t);
+            p = e + 1;
+        }
+    }
+    /* what is put in the boxes */
+    for (int k = 0; k < g_tkn; k++) {
+        if (!kId(k) || (k > 0 && (kIs(k - 1, ".") || kIs(k - 1, "?.")))) continue;
+        kText(k, nm, sizeof(nm));
+        JsBox *B = jsBoxOf(nm);
+        if (!B) continue;
+        if (kIs(k + 1, "[") && B->kind == '{') {
+            int c = kCloseOf(k + 1);
+            if (c < 0) continue;
+            if (!B->key[0] && jsT(k + 2, c, t, sizeof(t)) && (!strcmp(t, "String") || !strcmp(t, "i64")))
+                snprintf(B->key, sizeof(B->key), "%s", t);
+            if (kIs(c + 1, "=")) {
+                int e = jsExprEnd(c + 2, g_tkn);
+                if (jsBoxVal(c + 2, e, t, sizeof(t))) jsLearn(B->val, sizeof(B->val), t);
+            } else if (kIs(c + 1, ".") && kIs(c + 2, "push") && kIs(c + 3, "(")) {
+                int e = kCloseOf(c + 3);
+                if (e > 0 && jsT(c + 4, e, t, sizeof(t))) jsLearnMember(B->val, sizeof(B->val), "Vec", t);
+            }
+        } else if (kIs(k + 1, ".") && kId(k + 2) && kIs(k + 3, "(")) {
+            int c = kCloseOf(k + 3);
+            if (c < 0) continue;
+            if (kIs(k + 2, "set") && B->kind == 'M') {
+                int e = kTop(k + 4, c, ",");
+                if (e < 0) continue;
+                if (!B->key[0] && jsT(k + 4, e, t, sizeof(t))) snprintf(B->key, sizeof(B->key), "%s", t);
+                if (jsBoxVal(e + 1, c, t, sizeof(t))) jsLearn(B->val, sizeof(B->val), t);
+            } else if (kIs(k + 2, "get") && B->kind == 'M') {
+                int m = c + 1;
+                if (kIs(m, "!")) m++;
+                if (kIs(m, ".") && kId(m + 1) && kIs(m + 2, "(")) {
+                    int e = kCloseOf(m + 2);
+                    if (e > 0 && jsT(m + 3, e, t, sizeof(t))) {
+                        if (kIs(m + 1, "add")) jsLearnMember(B->val, sizeof(B->val), "HashSet", t);
+                        else if (kIs(m + 1, "push")) jsLearnMember(B->val, sizeof(B->val), "Vec", t);
+                    }
+                }
+            } else if ((kIs(k + 2, "add") && B->kind == 'S') || (kIs(k + 2, "push") && B->kind == '[')) {
+                if (jsT(k + 4, c, t, sizeof(t))) jsLearn(B->val, sizeof(B->val), t);
+            }
+        }
+        if (jsBoxT(B, t, sizeof(t))) jsSet(B->name, t);
+    }
+    int k0 = 0;
+    /* `for (const x of xs)` */
+    if (kIs(0, "for") && kIs(1, "(") && (kIs(2, "const") || kIs(2, "let")) && kId(3) && kIs(4, "of")) {
+        int c = kCloseOf(1);
+        char e[48];
+        if (c > 5 && jsT(5, c, t, sizeof(t)) && jsInner(t, "Vec<", e, sizeof(e))) {
+            kText(3, nm, sizeof(nm));
+            jsSet(nm, e);
+        }
+        return;
+    }
+    if (kIs(0, "if") && kIs(1, "(")) {
+        /* `if (c) return null;` */
+        int c = kCloseOf(1);
+        if (c > 0) k0 = c + 1;
+        if (kIs(k0, "{")) k0++;
+    }
+    /* `return x;` */
+    if (kIs(k0, "return") && F) {
+        int e = jsExprEnd(k0 + 1, g_tkn);
+        if (e == k0 + 2 && (kIs(k0 + 1, "null") || kIs(k0 + 1, "undefined"))) F->null = true;
+        else if (kIs(k0 + 1, "{") && kCloseOf(k0 + 1) == e - 1) {
+            /* `return { region, product, amount };`: its fields' types */
+            TsTy R;
+            memset(&R, 0, sizeof(R));
+            snprintf(R.name, sizeof(R.name), "%s", F->obj.name);
+            bool all = true;
+            for (int p = k0 + 2; p < e - 1 && R.nf < 12;) {
+                int fe = kTop(p, e - 1, ",");
+                if (fe < 0) fe = e - 1;
+                if (!kId(p) || fe == p) {
+                    all = false;
+                    break;
+                }
+                kText(p, R.fn[R.nf], sizeof(R.fn[0]));
+                const char *vt = fe == p + 1 ? jsVar(R.fn[R.nf]) : NULL;
+                if (fe == p + 1 ? !vt : !(kIs(p + 1, ":") && jsT(p + 2, fe, t, sizeof(t)))) all = false;
+                else snprintf(R.ft[R.nf], sizeof(R.ft[0]), "%s", vt ? vt : t);
+                R.nf++;
+                p = fe + 1;
+            }
+            if (all && R.nf) {
+                F->obj = R;
+                F->hasObj = true;
+            }
+        } else if (e > k0 + 1 && jsT(k0 + 1, e, t, sizeof(t)) && !F->ret[0])
+            snprintf(F->ret, sizeof(F->ret), "%s", t);
+        return;
+    }
+    /* `const x = ...;` */
+    if ((kIs(0, "const") || kIs(0, "let") || kIs(0, "var")) && kId(1) && kIs(2, "=")) {
+        kText(1, nm, sizeof(nm));
+        int e = jsExprEnd(3, g_tkn);
+        char kind = 0;
+        if (e == 5 && kIs(3, "{") && kIs(4, "}")) kind = '{';
+        else if (e == 5 && kIs(3, "[") && kIs(4, "]")) kind = '[';
+        else if (e == 7 && kIs(3, "new") && kIs(5, "(") && kIs(6, ")") && kIs(4, "Map")) kind = 'M';
+        else if (e == 7 && kIs(3, "new") && kIs(5, "(") && kIs(6, ")") && kIs(4, "Set")) kind = 'S';
+        if (kind) {
+            JsBox *B = jsBoxOf(nm);
+            if (!B && g_js.nbox < 24) {
+                B = &g_js.box[g_js.nbox++];
+                memset(B, 0, sizeof(*B));
+                snprintf(B->name, sizeof(B->name), "%s", nm);
+                B->kind = kind;
+                B->line = l;
+            }
+            if (B && jsBoxT(B, t, sizeof(t))) jsSet(nm, t);
+            return;
+        }
+        /* `const sale = parse(line);`: what parse's `return { ... }` makes is a `Sale` */
+        if (kId(3) && kIs(4, "(") && kCloseOf(4) == e - 1) {
+            char fnm[32];
+            kText(3, fnm, sizeof(fnm));
+            JsFn *G = jsFnOf(fnm);
+            if (G && G->hasObj && !G->obj.name[0]) {
+                capFirst(nm, G->obj.name, sizeof(G->obj.name));
+                if (jsTyOf(G->obj.name) || tsTyOf(G->obj.name)) G->obj.name[0] = '\0';
+            }
+        }
+        if (jsT(3, e, t, sizeof(t))) jsSet(nm, t);
+    }
+}
+
+/* the program read as TypeScript, line for line; NULL if it has no JavaScript's untyped names to type */
+static const char *jsTypes(const char *src) {
+    memset(&g_js, 0, sizeof(g_js));
+    free(g_jsText);
+    g_jsText = NULL;
+    int nl = 1;
+    for (const char *p = src; *p; p++) nl += *p == '\n';
+    if (nl > SMAXL - 20) return NULL;
+    const char **ls = (const char **)calloc((size_t)nl + 2, sizeof(char *));
+    if (!ls) return NULL;
+    {
+        int l = 1;
+        ls[1] = src;
+        for (const char *p = src; *p; p++)
+            if (*p == '\n' && l < nl) ls[++l] = p + 1;
+        ls[nl + 1] = src + strlen(src) + 1;
+    }
+#define JS_LINE(l, A, B)                                                                                                 \
+    const char *A##_le = strchr(ls[l], '\n');                                                                            \
+    if (!A##_le) A##_le = ls[l] + strlen(ls[l]);                                                                         \
+    const char *A, *B;                                                                                                   \
+    codeOf(ls[l], A##_le, &A, &B)
+    /* the functions, and whether any is untyped */
+    bool untyped = false;
+    for (int l = 1; l <= nl; l++) {
+        JS_LINE(l, a, b);
+        if (a >= b) continue;
+        if (startsWord(a, b, "interface") || hasText(a, b, ": string") || hasText(a, b, ": number") ||
+            hasText(a, b, "): void")) {
+            free(ls);
+            return NULL; /* TypeScript's own */
+        }
+        g_tkn = 0;
+        if (!tsLexAt(a, b) || !kIs(0, "function") || !kId(1) || !kIs(2, "(") || g_js.nfn >= 12) continue;
+        int c = kCloseOf(2);
+        if (c < 0 || !kIs(c + 1, "{")) continue;
+        JsFn *F = &g_js.fn[g_js.nfn++];
+        memset(F, 0, sizeof(*F));
+        kText(1, F->name, sizeof(F->name));
+        F->head = l;
+        for (int p = 3; p < c && F->np < 6;) {
+            int e = kTop(p, c, ",");
+            if (e < 0) e = c;
+            if (e != p + 1 || !kId(p)) F->typed = true;
+            else kText(p, F->pn[F->np++], sizeof(F->pn[0]));
+            p = e + 1;
+        }
+        if (F->np && !F->typed) untyped = true;
+    }
+    for (int l = 1; l <= nl && !untyped; l++) {
+        JS_LINE(l, a, b);
+        if (hasText(a, b, "= {};") || hasText(a, b, "= new Map();") || hasText(a, b, "= new Set();")) untyped = true;
+    }
+    if (!untyped) {
+        free(ls);
+        return NULL;
+    }
+    g_js.on = true;
+    /* three passes: a function's parameters are learned from calls that may come after it */
+    static PSCAL_THREAD_LOCAL char joined[8000];
+    for (int pass = 0; pass < 3; pass++) {
+        g_js.nv = 0;
+        JsFn *stack[16];
+        int depth[16], sp = 0, d = 0;
+        for (int l = 1; l <= nl; l++) {
+            JS_LINE(l, a, b);
+            if (a >= b) continue;
+            g_tkn = 0;
+            if (!tsLexAt(a, b)) continue;
+            int dd = 0;
+            for (int k = 0; k < g_tkn; k++) dd += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
+            if (kIs(0, "function") && kId(1)) {
+                char nm[32];
+                kText(1, nm, sizeof(nm));
+                JsFn *F = jsFnOf(nm);
+                if (F && sp < 16) {
+                    stack[sp] = F;
+                    depth[sp++] = d;
+                    for (int p = 0; p < F->np; p++) jsSet(F->pn[p], F->pt[p]);
+                }
+                d += dd;
+                continue;
+            }
+            int last = l;
+            if (dd > 0 && !kIs(g_tkn - 1, "{")) {
+                /* a statement over several lines: `const lines = [` */
+                SBuf jb;
+                binit(&jb, joined, sizeof(joined));
+                bputn(&jb, a, (size_t)(b - a));
+                int m = l, dj = dd;
+                while (dj > 0 && m < nl && m - l < 40) {
+                    m++;
+                    JS_LINE(m, c, e);
+                    if (c >= e) continue;
+                    bput(&jb, " ");
+                    bputn(&jb, c, (size_t)(e - c));
+                    g_tkn = 0;
+                    if (!tsLexAt(c, e)) break;
+                    for (int k = 0; k < g_tkn; k++) dj += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
+                }
+                g_tkn = 0;
+                if (dj == 0 && jb.ok && tsLexAt(joined, joined + jb.u)) {
+                    last = m;
+                    dd = 0;
+                } else {
+                    g_tkn = 0;
+                    tsLexAt(a, b);
+                }
+            }
+            /* `.map(([region, sales]) => {` over an entries list: its names' types */
+            for (int k = 2; k + 8 < g_tkn; k++) {
+                if (!kIs(k, "(") || !kIs(k + 1, "(") || !kIs(k + 2, "[") || !kId(k + 3) || !kIs(k + 4, ",") || !kId(k + 5) ||
+                    !kIs(k + 6, "]") || !kIs(k + 7, ")") || !kIs(k + 8, "=>") || !kId(k - 1) || !kIs(k - 2, "."))
+                    continue;
+                int s = k - 3;
+                while (s >= 0 && !kIs(s, "=") && !kIs(s, "(") && !kIs(s, "return")) s--;
+                char et[48], kt[48], vt[48];
+                if (jsT(s + 1, k - 2, et, sizeof(et)) && jsInner(et, "Vec<(", kt, sizeof(kt))) {
+                    char *cm = strstr(kt, ", ");
+                    size_t kl = strlen(kt);
+                    if (cm && kl && kt[kl - 1] == ')') {
+                        kt[kl - 1] = '\0';
+                        snprintf(vt, sizeof(vt), "%s", cm + 2);
+                        *cm = '\0';
+                        char an[32];
+                        kText(k + 3, an, sizeof(an));
+                        jsSet(an, kt);
+                        kText(k + 5, an, sizeof(an));
+                        jsSet(an, vt);
+                    }
+                }
+            }
+            jsStmt(sp ? stack[sp - 1] : NULL, l);
+            /* an arrow's block: its `return` is not the function's */
+            bool lam = false;
+            for (int k = 0; k < g_tkn; k++) lam |= kIs(k, "=>");
+            if (lam && dd > 0 && kIs(g_tkn - 1, "{") && sp < 16) {
+                stack[sp] = NULL;
+                depth[sp++] = d;
+            }
+            d += dd;
+            while (sp && d <= depth[sp - 1]) sp--;
+            l = last;
+        }
+        /* the records the functions make: a function that gives one gives its type */
+        for (int f = 0; f < g_js.nfn; f++) {
+            JsFn *F = &g_js.fn[f];
+            if (!F->hasObj || !F->obj.name[0]) continue;
+            TsTy *T = jsTyOf(F->obj.name);
+            if (!T && g_js.nty < 4) T = &g_js.ty[g_js.nty++];
+            if (!T) continue;
+            *T = F->obj;
+            T->line = F->head;
+            snprintf(F->ret, sizeof(F->ret), "%s", T->name);
+        }
+    }
+    /* the program with its types written in */
+    size_t cap = strlen(src) + 4096;
+    char *out = (char *)malloc(cap);
+    if (!out) {
+        free(ls);
+        return NULL;
+    }
+    SBuf o;
+    binit(&o, out, cap);
+    for (int l = 1; l <= nl; l++) {
+        const char *le = strchr(ls[l], '\n');
+        if (!le) le = ls[l] + strlen(ls[l]);
+        if (l > 1) bput(&o, "\n");
+        JS_LINE(l, a, b);
+        g_tkn = 0;
+        bool lexed = a < b && tsLexAt(a, b);
+        char tw[96];
+        JsFn *F = NULL;
+        for (int f = 0; f < g_js.nfn; f++)
+            if (g_js.fn[f].head == l) F = &g_js.fn[f];
+        if (lexed && F && !F->typed) {
+            /* `function parse(line) {` is `function parse(line: string): Sale | null {` */
+            int c = kCloseOf(2);
+            bool all = true;
+            char ps[400];
+            SBuf pb;
+            binit(&pb, ps, sizeof(ps));
+            for (int p = 0; p < F->np; p++) {
+                if (!F->pt[p][0] || !jsTsWords(F->pt[p], tw, sizeof(tw))) all = false;
+                else bputf(&pb, "%s%s: %s", p ? ", " : "", F->pn[p], tw);
+            }
+            char rs[120] = "";
+            if (F->ret[0]) {
+                if (!jsTsWords(F->ret, tw, sizeof(tw))) all = false;
+                else snprintf(rs, sizeof(rs), ": %s%s", tw, F->null ? " | null" : "");
+            } else if (F->null)
+                all = false;
+            if (all && pb.ok && c > 0) {
+                bputn(&o, ls[l], (size_t)(g_tk[2].b - ls[l]));
+                bput(&o, ps);
+                bputn(&o, g_tk[c].a, 1);
+                bput(&o, rs);
+                bputn(&o, g_tk[c].b, (size_t)(le - g_tk[c].b));
+                continue;
+            }
+        }
+        JsBox *B = NULL;
+        for (int x = 0; x < g_js.nbox; x++)
+            if (g_js.box[x].line == l) B = &g_js.box[x];
+        char bt[48];
+        if (lexed && B && jsBoxT(B, bt, sizeof(bt)) && jsTsWords(bt, tw, sizeof(tw))) {
+            /* `const counts = {};` is `const counts: Record<string, int> = {};` */
+            const char *at = B->kind == 'M' || B->kind == 'S' ? g_tk[4].b : g_tk[1].b;
+            bputn(&o, ls[l], (size_t)(at - ls[l]));
+            if (B->kind == '{') {
+                char vw[64];
+                if (!jsTsWords(B->val, vw, sizeof(vw))) vw[0] = '\0';
+                bputf(&o, ": Record<%s, %s>", !strcmp(B->key, "i64") ? "number" : "string", vw);
+            } else if (B->kind == 'M') bput(&o, tw + 3);
+            else if (B->kind == 'S') bput(&o, tw + 3);
+            else bputf(&o, ": %s", tw);
+            bputn(&o, at, (size_t)(le - at));
+            continue;
+        }
+        bputn(&o, ls[l], (size_t)(le - ls[l]));
+    }
+#undef JS_LINE
+    free(ls);
+    if (!o.ok) {
+        free(out);
+        return NULL;
+    }
+    g_jsText = out;
+    return out;
+}
+
 static const char *tsRewrite(const char *src) {
     free(g_tsText);
     g_tsText = NULL;
     memset(&g_tss, 0, sizeof(g_tss));
+    /* JavaScript's records, which jsTypes made: told with the head of the function that makes them */
+    if (g_jsOn)
+        for (int t = 0; t < g_js.nty && g_tss.nty < 16; t++) g_tss.ty[g_tss.nty++] = g_js.ty[t];
     int nl = 1;
     for (const char *p = src; *p; p++) nl += *p == '\n';
     if (nl > SMAXL - 20) return NULL;
@@ -13777,6 +14690,7 @@ static const char *csHint(int line) {
     if (!rust && !java && !aetherLooksLikeCs(src)) return NULL;
     g_go = go;
     g_ts = ts;
+    g_jsOn = false;
     g_rust = rust;
     g_java = java;
     if (src == g_csLastSrc && strlen(src) == g_csLastLen && line == g_csLastLine) {
@@ -13791,8 +14705,11 @@ static const char *csHint(int line) {
         g_goOrig = src;
         if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "go rewrite:\n%s\n", psrc);
     } else if (ts) {
-        /* TypeScript: its statements in Rust's words, line for line */
-        psrc = tsRewrite(src);
+        /* TypeScript: its statements in Rust's words, line for line; JavaScript first has its types written in */
+        const char *js = jsTypes(src);
+        g_jsOn = js != NULL;
+        if (js && getenv("AETHER_CS_DEBUG")) fprintf(stderr, "js types:\n%s\n", js);
+        psrc = tsRewrite(js ? js : src);
         if (!psrc) return NULL;
         g_goOrig = src;
         if (getenv("AETHER_CS_DEBUG")) fprintf(stderr, "ts rewrite:\n%s\n", psrc);

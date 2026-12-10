@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-26
+
+The front end on `1.21-dev`, over pscal-core `3c2de60` and rea `6925e7f`; not a release. No program changes what it
+compiles to or how it runs; hints only. From a model tester's round 1398, the JavaScript series' first task.
+
+- A JavaScript program without types is read as TypeScript once its types are written in, and its hint says "this is
+  JavaScript": a function's parameters take the types its calls pass, a `return { ... }` makes a record named for the
+  name its result is given, told with the function's head, and an empty `{}`, `new Map()`, `new Set()` or `[]` takes
+  the types of what is put in it.
+- The TypeScript hint also tells `!m[k]` of a map, `m[k].push(x)`, `m.get(k).add(x)` into a map of sets, `m[k] = (m[k]
+  || 0) + 1`, a block-bodied `map` over `Object.entries(m)`, `Object.keys(m).sort(...)[0]`, an entries `filter`, `map`
+  and `sort`, a number as a `? :` condition, and a `reduce` sum in a declaration.
+
 ## 2026-12-10-25
 
 The front end on `1.21-dev`, over pscal-core `8c3444e` and rea `6925e7f` as before; not a release. No program changes

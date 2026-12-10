@@ -1,0 +1,14 @@
+[SYN-001]
+hint: this is JavaScript: in Aether lines 2 to 7 are `let lines: Text[] = [
+`type Sale { region: Text; product: Text; amount: Real; } fn parse(line: Text) -> (Sale, Bool) {`
+`let byRegion: Map[Text, Sale[]] = {};`
+`let regionsOf: Map[Text, Map[Text, Bool]] = {};`
+`let sum: Real = 0.0;`
+`if !has(byRegion, sale.region) { byRegion[sale.region] = []; }`
+`regionsOf[sale.product][sale.region] = true;`
+type Row { region: Text; total: Real; count: Int; top: Text; }
+`rows = sorted_by_desc(sorted_by(rows, "region"), "total");`
+`fx { println("shared: ", (if length(shared) != 0 { join(shared, ", ") } else { "none" })); }`
+!this is TypeScript
+!let sum: Int
+!if !sale {

@@ -1,0 +1,54 @@
+// sales: region,product,amount
+const lines = [
+    "north,pens,12.50", "South,ink,8", "north,ink,20.25", "east,pens,5",
+    "bad line", "west,paper,-3", "north,pens,12.5", " South ,pens,7.75",
+    ",ink,4", "east,paper,x", "east,ink,10", "west,paper,30",
+    "south,ink,2.25", "north,paper,1,2", "West,paper,15", "east,pens,0"
+];
+
+function parse(line) {
+    const parts = line.split(",");
+    if (parts.length !== 3) return null;
+    const region = parts[0].trim().toLowerCase();
+    const product = parts[1].trim();
+    const amount = Number(parts[2]);
+    if (!region || isNaN(amount) || amount <= 0) return null;
+    return { region, product, amount };
+}
+
+function main() {
+    const byRegion = {};
+    const regionsOf = new Map();
+    let skipped = 0;
+    let sum = 0;
+    let n = 0;
+
+    for (const line of lines) {
+        const sale = parse(line);
+        if (!sale) { skipped++; continue; }
+        if (!byRegion[sale.region]) byRegion[sale.region] = [];
+        byRegion[sale.region].push(sale);
+        if (!regionsOf.has(sale.product)) regionsOf.set(sale.product, new Set());
+        regionsOf.get(sale.product).add(sale.region);
+        sum += sale.amount;
+        n++;
+    }
+
+    const rows = Object.entries(byRegion).map(([region, sales]) => {
+        const total = sales.reduce((s, x) => s + x.amount, 0);
+        const counts = {};
+        for (const s of sales) counts[s.product] = (counts[s.product] || 0) + 1;
+        const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b))[0];
+        return { region, total, count: sales.length, top };
+    });
+    rows.sort((a, b) => b.total - a.total || a.region.localeCompare(b.region));
+
+    for (const r of rows) console.log(`${r.region}: ${r.total.toFixed(2)} over ${r.count} sales, top ${r.top}`);
+    console.log(`average: ${(sum / n).toFixed(2)}`);
+
+    const shared = [...regionsOf.entries()].filter(([p, rs]) => rs.size > 1).map(([p]) => p).sort();
+    console.log(`shared: ${shared.length ? shared.join(", ") : "none"}`);
+    console.log(`skipped: ${skipped}`);
+}
+
+main();
