@@ -1,0 +1,64 @@
+// readings: city;day;temp
+import Foundation
+
+enum Band: String {
+    case cold = "cold"
+    case mild = "mild"
+    case hot = "hot"
+}
+
+struct Reading {
+    let city: String
+    let day: Int
+    let temp: Double
+}
+
+func band(for t: Double) -> Band {
+    switch t {
+    case ..<10.0: return .cold
+    case 10.0..<25.0: return .mild
+    default: return .hot
+    }
+}
+
+func stats(_ temps: [Double]) -> (lo: Double, hi: Double, avg: Double) {
+    let lo = temps.min() ?? 0
+    let hi = temps.max() ?? 0
+    let avg = temps.reduce(0, +) / Double(temps.count)
+    return (lo, hi, avg)
+}
+
+let raw = [
+    "oslo;1;-3.5", "rome;1;14", " oslo ; 2 ; 1.5 ", "cairo;1;31.2", "rome;9;20",
+    "lima;x;18", "cairo;2;29.8", ";3;10", "rome;2;17.2", "oslo;3;abc",
+    "cairo;3;35", "lima;1;19.5;x"
+]
+
+var readings: [Reading] = []
+var bad = 0
+
+for line in raw {
+    let f = line.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+    guard f.count == 3, !f[0].isEmpty, let day = Int(f[1]), (1...7).contains(day), let temp = Double(f[2]) else {
+        bad += 1
+        continue
+    }
+    readings.append(Reading(city: f[0], day: day, temp: temp))
+}
+
+let byCity = Dictionary(grouping: readings, by: { $0.city })
+
+for city in byCity.keys.sorted() {
+    let temps = byCity[city]!.map { $0.temp }
+    let s = stats(temps)
+    print("\(city): low \(String(format: "%.1f", s.lo)), high \(String(format: "%.1f", s.hi)), avg \(String(format: "%.1f", s.avg)) (\(band(for: s.avg).rawValue))")
+}
+
+let hot = readings.filter { $0.temp >= 30 }.map { "\($0.city) day \($0.day)" }
+print("hot days: \(hot.isEmpty ? "none" : hot.joined(separator: ", "))")
+
+if let coldest = readings.min(by: { $0.temp < $1.temp }) {
+    print("coldest: \(coldest.city) \(String(format: "%.1f", coldest.temp))")
+}
+
+print("bad lines: \(bad)")

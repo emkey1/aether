@@ -366,6 +366,7 @@ typedef struct {
     bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
     int line, end;
     char owner[48]; /* a method's type */
+    char tdecl[400]; /* `-> (lo: Double, hi: Double)`: the record type it gives, declared before it */
 } SFn;
 
 typedef struct {
@@ -1457,7 +1458,8 @@ static bool isEntryTy(SCx *cx, const char *t) {
 static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v) {
     if (r->opt) return false;
     if (r->rng) {
-        if (strcmp(m, "contains") || !call || na != 1 || strcmp(a[0].v.t, "Int")) return false;
+        if (strcmp(m, "contains") || !call || na != 1 || !isNum(a[0].v.t)) return false;
+        if (!strcmp(r->t, "Int") && strcmp(a[0].v.t, "Int")) return false;
         XV x = a[0].v;
         paren(&x, SW_P_ADD);
         cx->forms |= SW_F_RANGE;
@@ -2238,8 +2240,21 @@ static bool xRange(SCx *cx, XV *v) {
         bool incl = at("...");
         g_p++;
         XV r;
-        if (!xAdd(cx, &r) || strcmp(v->t, "Int") || strcmp(r.t, "Int")) return false;
+        if (!xAdd(cx, &r) || !isNum(v->t) || !isNum(r.t)) return false;
         char lo[160], hi[160], hiIn[160];
+        if (strcmp(v->t, "Int") || strcmp(r.t, "Int")) {
+            /* `10.0..<25.0`: a range of reals is a test, never a loop or an index (round 1416) */
+            asReal(v);
+            asReal(&r);
+            snprintf(lo, sizeof(lo), "%s", v->s);
+            snprintf(hi, sizeof(hi), "%s", r.s);
+            if (!xset(v, "Real", SW_P_ATOM, "%s..%s", lo, hi)) return false;
+            v->rng = true;
+            snprintf(v->lo, sizeof(v->lo), "%s", lo);
+            snprintf(v->hi, sizeof(v->hi), "%s", hi);
+            snprintf(v->hiIn, sizeof(v->hiIn), "%s", incl ? hi : "");
+            return true;
+        }
         snprintf(lo, sizeof(lo), "%s", v->s);
         if (incl) {
             if (isIntLit(r.s)) snprintf(hi, sizeof(hi), "%lld", atoll(r.s) + 1);
@@ -2264,6 +2279,9 @@ static bool xCoal(SCx *cx, XV *v) {
         g_p++;
         XV d;
         if (!xCoal(cx, &d) || !v->opt || d.opt || d.pipe) return false;
+        /* `xs.min() ?? 0` of reals: the default is a real (round 1416) */
+        if (!strcmp(v->t, "Real")) asReal(&d);
+        else if (d.t[0] && strcmp(d.t, v->t) && !(isNum(v->t) && isNum(d.t))) return false;
         char tmp[1300], t[64];
         snprintf(t, sizeof(t), "%s", v->t);
         snprintf(tmp, sizeof(tmp), "if %s { %s } else { %s }", v->has, v->s, d.s);
@@ -3067,6 +3085,7 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     if (!xSub(cx, from + 1, to, &x)) return false;
     SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
     if (F && F->opt) {
+        if (x.tup) return false;
         /* a function that gives `T?` gives a pair */
         char zero[64];
         zeroOf(F->ret, zero, sizeof(zero));
@@ -3079,6 +3098,12 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
             bputf(o, "ret (%s, true);", x.s);
         }
         return o->ok;
+    }
+    if (x.tup) {
+        /* `return (lo, hi)` for `-> (lo: Double, hi: Double)`: the record (round 1416); it was `ret tuple;` */
+        XV r;
+        if (!F || !tupleRecord(cx, &x, F->ret, &r)) return false;
+        x = r;
     }
     if (x.opt || x.nil) return false;
     if (x.pipe && !settle(cx, &x, "items")) return false;
@@ -3160,7 +3185,7 @@ static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds,
     if (s.pipe && !settle(cx, &s, lh)) return false;
     cx->forms |= SW_F_BLOCK;
     if (s.rng) {
-        if (pair) return false;
+        if (pair || strcmp(s.t, "Int")) return false;
         bputf(o, "loop %s in %s {", p1, s.s);
         addVs(cx, p1, "Int", scope);
         return o->ok;
@@ -3506,6 +3531,7 @@ static void learnAeth(SCx *cx, int l) {
             bool ok = xSub(cx, i + 3, ob, &s);
             g_lim = sl;
             int lscope = closeOf(ob) > 0 ? l : (L->blockEnd ? L->blockEnd : l);
+            if (ok && s.rng && strcmp(s.t, "Int")) ok = false;
             if (ok && s.rng) addVs(cx, nm, "Int", lscope);
             else if (ok && isList(s.t)) {
                 char et[64];
@@ -3864,6 +3890,10 @@ static bool xFuncHead(SCx *cx, int l, SBuf *o) {
     tokText(1, nm, sizeof(nm));
     SFn *F = findFn(cx, nm);
     if (!F) return false;
+    if (F->tdecl[0]) {
+        bputf(o, "%s ", F->tdecl);
+        cx->forms |= SW_F_TYPE;
+    }
     bputf(o, "fn %s(", nm);
     for (int p = 0; p < F->np; p++) bputf(o, "%s%s: %s", p ? ", " : "", F->pn[p], F->pt[p]);
     if (F->opt) bputf(o, ") -> (%s, Bool) {", F->ret);
@@ -3922,7 +3952,33 @@ static void readFunc(SCx *cx, int l) {
             F->opt = true;
             re--;
         }
-        if (ob < 0 || re < c + 2 || !swType(cx, g_t[c + 2].a, g_t[re].b, F->ret, sizeof(F->ret))) return;
+        if (ob < 0 || re < c + 2) return;
+        if (tIs(c + 2, "(") && closeOf(c + 2) == re && g_t[c + 3].k == SW_K_ID && tIs(c + 4, ":")) {
+            /* a tuple with labels is a record type named after the function: `stats` gives `Stats` (round 1416) */
+            char tn[48];
+            capFirst(nm, tn, sizeof(tn));
+            if (findTy(cx, tn) || cx->nty >= 24) return;
+            STy *T = &cx->ty[cx->nty];
+            memset(T, 0, sizeof(*T));
+            snprintf(T->name, sizeof(T->name), "%s", tn);
+            SBuf d;
+            binit(&d, F->tdecl, sizeof(F->tdecl));
+            bputf(&d, "type %s {", tn);
+            for (int i = c + 3; i < re;) {
+                int e = findTop(i, re, ",");
+                if (e < 0) e = re;
+                if (g_t[i].k != SW_K_ID || !tIs(i + 1, ":") || e < i + 3 || T->nf >= 16) return;
+                tokText(i, T->fn[T->nf], sizeof(T->fn[0]));
+                if (!swType(cx, g_t[i + 2].a, g_t[e - 1].b, T->ft[T->nf], sizeof(T->ft[0]))) return;
+                bputf(&d, " %s: %s;", T->fn[T->nf], T->ft[T->nf]);
+                T->nf++;
+                i = e + 1;
+            }
+            bput(&d, " }");
+            if (!d.ok || F->opt) return;
+            cx->nty++;
+            snprintf(F->ret, sizeof(F->ret), "%s", tn);
+        } else if (!swType(cx, g_t[c + 2].a, g_t[re].b, F->ret, sizeof(F->ret))) return;
     }
     cx->nf++;
 }

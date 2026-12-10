@@ -1,0 +1,7 @@
+this is Swift: delete line 5: Aether's builtins need no import.
+`type Pct { count: Int; share: Real; } fn pct(xs: Int[]) -> Pct {`
+`ret new Pct { count: n, share: real(n) / 10.0 };`
+`let ok: Bool = x >= 0.0 && x <= 100.0;`
+`let low: Int = if length([3, 1, 2]) > 0 { min_of([3, 1, 2]) } else { 0 };`
+2 more lines, 7 to 8, are still Swift
+!ret tuple

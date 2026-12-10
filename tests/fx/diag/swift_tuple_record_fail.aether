@@ -1,0 +1,20 @@
+// A function that gives a tuple with labels gives a record type named
+// after it, and `return (a, b)` is that record; a range of reals is a
+// test (a model tester's round 1416). A tuple without labels is left as
+// Swift: it was told `ret tuple;`.
+import Foundation
+
+func minMax(_ xs: [Int]) -> (Int, Int) {
+    return (xs[0], xs[0])
+}
+
+func pct(_ xs: [Int]) -> (count: Int, share: Double) {
+    let n = xs.count
+    return (count: n, share: Double(n) / 10)
+}
+
+let x = 42.5
+let ok = (0.0...100.0).contains(x)
+let low = [3, 1, 2].min() ?? 0
+let p = pct([1, 2])
+print("\(ok) \(low) \(p.count) \(String(format: "%.2f", p.share))")

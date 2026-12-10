@@ -1,0 +1,8 @@
+this is Swift: delete line 2: Aether's builtins need no import.
+`if t < 10.0 { ret "cold"; } else if t >= 10.0 && t < 25.0 { ret "mild"; } else { ret "hot"; }`
+`type Stats { lo: Real; hi: Real; avg: Real; } fn stats(temps: Real[]) -> Stats {`
+`let lo: Real = if length(temps) > 0 { min_of(temps) } else { 0.0 };`
+`ret new Stats { lo: lo, hi: hi, avg: avg };`
+`let s: Stats = stats(temps);`
+!ret tuple
+!still Swift

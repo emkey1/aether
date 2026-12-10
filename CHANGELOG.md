@@ -15,6 +15,19 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-10-35
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1416, the Swift series' second task.
+
+- The Swift hint reads a range of reals as a test: `case 10.0..<25.0:` in a `switch` is `t >= 10.0 && t < 25.0`, and
+  `(0.0...100.0).contains(x)` is `x >= 0.0 && x <= 100.0`; such a range is never told as a loop or an index.
+- A function that gives a tuple with labels, `func stats(_ xs: [Double]) -> (lo: Double, hi: Double)`, is told as one
+  that gives a record type named after it, `type Stats { lo: Real; hi: Real; } fn stats(xs: Real[]) -> Stats {`, with
+  `return (lo, hi)` as `ret new Stats { lo: lo, hi: hi };`. A `return` of a tuple the hint cannot read is left as
+  Swift; it was told `ret tuple;`, which is not Aether.
+- The default of `xs.min() ?? 0` over reals is told `0.0`.
+
 ## 2026-12-10-34
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
