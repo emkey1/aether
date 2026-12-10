@@ -1,0 +1,49 @@
+
+    // customer,qty,price
+    fn Total(q: Int, p: Real) -> Real {
+        ret q * p;
+    }
+
+    fn main() -> Void {
+        let lines: Text[] = ["ana,3,2.50", "bo,x,1.00", "ana,1,4.00", "cy,2,3.25", "bad"];
+        let spent: Map[Text, Real] = {};
+        let names: Text[] = [];
+        let skipped: Int = 0;
+        let best: Real = 0.0;
+        let report: Text = "";
+        loop i in 0..length(lines) {
+            let parts: Text[] = split(lines[i], ",");
+            if length(parts) != 3 {
+                skipped += 1
+                continue;
+            }
+            let (q, qOk) = try_parse_int(parts[1]); if !qOk {
+                skipped += 1
+                continue;
+            } else if q <= 0 {
+                skipped += 1
+                continue;
+            }
+            let (p, pOk) = try_parse_real(parts[2]); if !pOk {
+                skipped = skipped + 1
+                continue;
+            }
+            let c: Text = trim(parts[0]);
+            if has(spent, c) {
+                spent[c] += Total(q, p);
+            } else {
+                spent.Add(c, Total(q, p))
+                names.Add(c)
+            }
+        }
+        names.Sort()
+        For Each n In names
+            Console.WriteLine($"{n}: {spent(n):F2}")
+            best = Math.Max(best, spent(n))
+            report &= n & " "
+        Next
+        Console.WriteLine("best: {0:F2}", best)
+        Console.WriteLine("names: " & report.Trim())
+        Console.WriteLine("count: " & names.Count.ToString())
+        Console.WriteLine(String.Format("skipped: {0}", skipped))
+    }

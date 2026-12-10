@@ -1,0 +1,3 @@
+a width `:N` belongs in a print argument only.
+line 4 is `ret int_to_text(dollars) + "." + repeat(" ", 2 - length(int_to_text(remainder))) + int_to_text(remainder);`
+!missing operator

@@ -1,0 +1,4 @@
+this is Bash: in Aether the line is `best = s;`.
+`ret best;`
+`let mean: Text = format_float(sum[s] / count[s], 1);`
+`fx { println(s, ": ", count[s], " lines, mean ", mean, " ms, max ", max[s]); }`

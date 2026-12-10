@@ -1,0 +1,3 @@
+`let () =` binds no names, so it destructures nothing.
+a call whose value goes unused is a statement on its own
+!not a known tuple-return function

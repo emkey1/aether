@@ -1,0 +1,8 @@
+fn main() -> Void {
+    let word_count: Map[Text, Int] = {};
+    let rep: Text[] = word_count.iter()
+        .filter(|(_, &c)| c > 1)
+        .map(|(w, _)| w.clone())
+        .collect();
+    fx { println(length(rep)); }
+}

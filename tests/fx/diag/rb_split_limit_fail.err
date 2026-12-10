@@ -1,0 +1,3 @@
+takes no limit
+`let itemEnd: Int = index_of(line, ":"); if itemEnd < 0 { continue; } let item: Text = line[..itemEnd]; let rest: Text = line[itemEnd + 1..];`
+Ruby's `rest.nil?`

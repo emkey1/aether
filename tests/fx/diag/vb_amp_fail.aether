@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let n: Int = 3;
+    let r: Real = 2.5;
+    let names: Text[] = ["a", "b"];
+    let msg: Text = "";
+    loop i in 1 To n {
+        msg = msg & "n=" & n & ", i=" & i & ", r=" & r & " " & names[0];
+    }
+    fx { println(msg); }
+}

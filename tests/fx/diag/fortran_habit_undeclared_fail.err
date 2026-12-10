@@ -1,0 +1,3 @@
+`counts` and `totals` are never declared: `let counts: Int[] = [];` and `let totals: Real[] = [];` go before line 30.
+`totals` is told in the hint above, for `counts`.
+!did you mean 'count'

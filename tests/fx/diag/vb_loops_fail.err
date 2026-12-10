@@ -1,0 +1,4 @@
+`loop k in sorted(keys(loans)) {` (its `Next`, line 38, `}`)
+`fx { println(k, ": ", loans[k], " loans, ", total[k], " days"); }`
+`if !contains(late, m) { late = late + [m]; }`
+`late = sorted(late);`

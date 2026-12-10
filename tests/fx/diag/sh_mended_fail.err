@@ -1,0 +1,5 @@
+this is Bash: in Aether the line is `let parts: Text[] = split(line, ",");`.
+`let lines: Text[] = ["info,api,120", "warn,api,200",
+`let skipped: Int = 0;`
+`let level: Text = parts[0];`
+!two expressions on one line need an operator

@@ -1,0 +1,4 @@
+this is PowerShell: in Aether the line is `// file list: path,size`.
+`fn Get_Kb(bytes: Int) -> Real { ret round_to(bytes / 1024, 2); }`
+`let counts: Map[Text, Int] = {};`
+are still PowerShell: in Aether, a name has no `$`

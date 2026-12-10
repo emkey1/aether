@@ -1612,12 +1612,66 @@ typedef struct {
     int fileLines[32]; /* W4-32: a forward declaration repeats its params */
     int fileLineCount;
     const AST *voidSaid; /* the last call reported as a value that returns nothing */
-    const AST *rowsSaid; /* a Text[][] binding's literal of Text rows, told once */
+    const AST *rowsSaid; /* a literal told once: Text[][] rows, or `[xs, v]` */
 } RuleCtx;
 
 static void compareSourceLine(int line, char *buf, size_t n);
 
 static int nodeLine(const AST *n);
+
+/* JavaScript's `(totals[name] || 0) + pts`, the default for a key that is not
+ * there yet, on line `line`: `get(totals, name, 0)` into `out` and the text as
+ * written into `what`. It drew two TYPE-001s, "`+` needs numbers ... to count a
+ * Bool" and "`||` joins two Bools ... compare it first" (a model tester's
+ * JavaScript series, walked ahead of round 1189). */
+static bool jsKeyDefault(int line, char *out, size_t n, char *what, size_t wn) {
+    const char *s = aetherGetLastSource();
+    if (!s || line < 1) return false;
+    for (int l = 1; l < line && s; l++) {
+        s = strchr(s, '\n');
+        if (s) s++;
+    }
+    if (!s) return false;
+    const char *le = strchr(s, '\n');
+    if (!le) le = s + strlen(s);
+    for (const char *o = s; o + 2 <= le; o++) {
+        if (o[0] != '|' || o[1] != '|') continue;
+        const char *r = o;
+        while (r > s && r[-1] == ' ') r--;
+        if (r <= s || r[-1] != ']') continue;
+        int d = 0;
+        const char *lb = r - 1;
+        for (; lb >= s; lb--) {
+            if (*lb == ']') d++;
+            else if (*lb == '[' && --d == 0) break;
+        }
+        if (lb < s || d != 0) continue;
+        const char *m0 = lb;
+        while (m0 > s && (isalnum((unsigned char)m0[-1]) || m0[-1] == '_')) m0--;
+        if (m0 == lb || lb - m0 > 40 || isdigit((unsigned char)*m0)) continue;
+        const char *d0 = o + 2;
+        while (d0 < le && *d0 == ' ') d0++;
+        const char *d1 = d0;
+        if (d1 < le && *d1 == '"') {
+            d1++;
+            while (d1 < le && *d1 != '"') d1++;
+            if (d1 >= le) continue;
+            d1++;
+        } else if (d1 + 1 < le && (!strncmp(d1, "[]", 2) || !strncmp(d1, "{}", 2))) {
+            d1 += 2;
+        } else {
+            if (d1 < le && *d1 == '-') d1++;
+            while (d1 < le && (isdigit((unsigned char)*d1) || *d1 == '.')) d1++;
+        }
+        if (d1 == d0 || d1 - d0 > 30) continue;
+        int kl = (int)(r - 1 - (lb + 1));
+        if (kl <= 0 || kl > 60) continue;
+        snprintf(out, n, "get(%.*s, %.*s, %.*s)", (int)(lb - m0), m0, kl, lb + 1, (int)(d1 - d0), d0);
+        snprintf(what, wn, "%.*s[%.*s] || %.*s", (int)(lb - m0), m0, kl, lb + 1, (int)(d1 - d0), d0);
+        return true;
+    }
+    return false;
+}
 
 static void ruleReport(RuleCtx *c, const AST *at, const char *detail) {
     int line = nodeLine(at);
@@ -2143,6 +2197,52 @@ static void ruleSinkMismatch(RuleCtx *c, const AST *site, const AST *value, cons
             return;
         }
     }
+    /* `vals[city] = [vals[city], temp];`: MATLAB's `[xs, v]` joins, and
+     * Aether's makes a list whose first item is the list itself (a model
+     * tester's round 1267, MATLAB; it had no hint). */
+    if (value && value->type == AST_ARRAY_LITERAL && value->child_count >= 2 &&
+        use->want.kind == AETHER_T_ARRAY && have.kind == AETHER_T_ARRAY) {
+        size_t wl = strlen(want);
+        int at = nodeLine(value);
+        char text[400] = "";
+        if (strlen(got) == wl + 2 && strncmp(got, want, wl) == 0 && !strcmp(got + wl, "[]") && at > 0)
+            compareSourceLine(at, text, sizeof(text));
+        const char *ls = text;
+        while (*ls == ' ' || *ls == '\t') ls++;
+        const char *eq = text[0] && strncmp(ls, "let ", 4) != 0 ? strstr(ls, " = [") : NULL;
+        const char *end = eq ? ls + strlen(ls) : NULL;
+        while (end && end > ls && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' || end[-1] == '\n')) end--;
+        if (end && end > ls && end[-1] == ';') end--;
+        if (eq && end > eq + 4 && end[-1] == ']') {
+            size_t ll = (size_t)(eq - ls);
+            const char *in = eq + 4, *ie = end - 1;
+            while (in < ie && *in == ' ') in++;
+            if (ll > 0 && ll < 120 && (size_t)(ie - in) > ll && strncmp(in, ls, ll) == 0) {
+                const char *r = in + ll;
+                while (r < ie && *r == ' ') r++;
+                if (r < ie && *r == ',') {
+                    r++;
+                    while (r < ie && *r == ' ') r++;
+                    if (r < ie && ie - r < 160) {
+                        char hint[700];
+                        snprintf(hint, sizeof(hint),
+                                 "`[%.*s]` is a list of %d items, the first of them the list itself: MATLAB's `[xs, v]` "
+                                 "adds `v` to `xs`, and in Aether `+` does: line %d is `%.*s = %.*s + [%.*s];`.",
+                                 (int)(ie - in), in, value->child_count, at, (int)ll, ls, (int)ll, ls, (int)(ie - r), r);
+                        snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s.", where, want, got);
+                        aetherSemanticSetNextHint(hint);
+                        aetherSemanticReportCoded("TYPE-001", "type", at, detail, 1);
+                        c->reported++;
+                        /* and not again for its first item, "the array's
+                         * elements are Real, but this value is Real[]"
+                         * (round 1273) */
+                        c->rowsSaid = value;
+                        return;
+                    }
+                }
+            }
+        }
+    }
     snprintf(detail, sizeof(detail), "type mismatch: %s %s, but this value is %s. %s",
              where, want, tuple ? "a tuple" : emptyList ? "an empty list" : got,
              tuple ? "Take it apart first, `let (a, b) = f();`, and use one part." :
@@ -2292,7 +2392,7 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
     const char *reason = strncmp(label, "map-", 4) ? typedRealReason(value, env, 0)
                                                    : aetherNarrowingRealReason(value);
     if (!reason) return;
-    char detail[384];
+    char detail[640];
     if (!strncmp(label, "map-", 4)) {
         /* A map does not truncate: `m["b"] = 2.9` on a Map[Text, Int] kept 2.9,
          * and `m["a"] + m["b"]` was Real arithmetic (the fifteenth round). */
@@ -2303,10 +2403,48 @@ static void ruleSinkNarrowing(RuleCtx *c, const AST *site, const AST *value,
         ruleReport(c, value, detail);
         return;
     }
+    /* `new TextKey { item: i, revenue: revenue[i] }` with `revenue: Int`
+     * declared: "Write int(...)" only, and the program printed `apple: 7
+     * sold, 3.00` for 3.50 in the wrong order (a model tester's Ruby series,
+     * its round 1219 program walked ahead). The field's declaration is named. */
+    char keep[240] = "";
+    if (!strcmp(label, "field-init") && site && site->type == AST_ASSIGN && site->left && site->left->token &&
+        site->left->token->value) {
+        const char *f = site->left->token->value, *src = aetherGetLastSource();
+        size_t fl = strlen(f);
+        for (const char *ty = src && fl < 48 ? strstr(src, "type ") : NULL; ty && !keep[0]; ty = strstr(ty + 1, "type ")) {
+            if (ty > src && ty[-1] != '\n' && ty[-1] != ' ' && ty[-1] != '\t') continue;
+            const char *n0 = ty + 5;
+            while (*n0 == ' ') n0++;
+            const char *n1 = n0;
+            while (isalnum((unsigned char)*n1) || *n1 == '_') n1++;
+            const char *o = n1;
+            while (*o == ' ') o++;
+            if (n1 == n0 || n1 - n0 > 60 || *o != '{') continue;
+            const char *e = strchr(o, '}');
+            if (!e) break;
+            for (const char *x = o + 1; x + fl < e; x++) {
+                if (strncmp(x, f, fl) != 0 || isalnum((unsigned char)x[-1]) || x[-1] == '_' ||
+                    isalnum((unsigned char)x[fl]) || x[fl] == '_')
+                    continue;
+                const char *c = x + fl;
+                while (*c == ' ') c++;
+                if (*c != ':') continue;
+                c++;
+                while (*c == ' ') c++;
+                if (strncmp(c, "Int", 3) != 0 || isalnum((unsigned char)c[3]) || c[3] == '_') continue;
+                int ln = 1;
+                for (const char *q = src; q < ty; q++) ln += *q == '\n';
+                snprintf(keep, sizeof(keep), " To keep it, declare the field Real, `%s: Real;` in line %d's `type %.*s`.",
+                         f, ln, (int)(n1 - n0), n0);
+                break;
+            }
+        }
+    }
     snprintf(detail, sizeof(detail),
-             "%s is %s; the fractional part is discarded silently. Write int(...) if the "
+             "%s is %s; the fractional part is discarded silently.%s Write int(...) if the "
              "truncation is intended.",
-             target, reason);
+             target, reason, keep);
     int line = nodeLine(value);
     aetherSemanticReportCoded("NARROW-001", "narrowing", line > 0 ? line : 1, detail, 0);
 }
@@ -3494,6 +3632,15 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
                 st = r;
             }
             if (!side) return 0;
+            char jsGet[160], jsWhat[160];
+            if (e->token->type == TOKEN_OR && side == e->left &&
+                jsKeyDefault(nodeLine(e), jsGet, sizeof(jsGet), jsWhat, sizeof(jsWhat))) {
+                snprintf(detail, sizeof(detail),
+                         "`%s` is JavaScript's default for a key that is not there yet, and here `||` joins "
+                         "two Bools: Aether writes it `%s`.", jsWhat, jsGet);
+                ruleReport(c, e, detail);
+                return 1;
+            }
             aetherTypeFormat(st, ty, sizeof(ty));
             snprintf(detail, sizeof(detail),
                      "`%s` joins two Bools, but this side is %s: compare it first, `n != 0` "
@@ -3528,6 +3675,14 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
             return 0;
         }
         if (l.kind != AETHER_T_BOOL && r.kind != AETHER_T_BOOL) return 0;
+        /* `(totals[name] || 0) + pts`: the `||` tells it whole (jsKeyDefault). */
+        {
+            const AST *bo = l.kind == AETHER_T_BOOL ? e->left : e->right;
+            char jsGet[160], jsWhat[160];
+            if (bo && bo->type == AST_BINARY_OP && bo->token && bo->token->type == TOKEN_OR &&
+                jsKeyDefault(nodeLine(e), jsGet, sizeof(jsGet), jsWhat, sizeof(jsWhat)))
+                return 0;
+        }
         snprintf(detail, sizeof(detail),
                  "`%s` needs numbers, but an operand is Bool: to count a Bool, use "
                  "`if b { 1 } else { 0 }`.",
@@ -3568,10 +3723,20 @@ static int ruleBoolOperands(RuleCtx *c, const AST *e, const AetherTypeEnv *env) 
         /* D99: `!n` on an Int asks whether it is zero, as on 1.0. */
         if (t.kind == AETHER_T_INT) return 0;
         aetherTypeFormat(t, ty, sizeof(ty));
-        snprintf(detail, sizeof(detail),
-                 "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "
-                 "`t == \"\"` for a Text.",
-                 ty);
+        /* `if not name {` on a Text (a model tester's Python series, round
+         * 1238): the test in the name's own words */
+        const char *vn = e->left && e->left->type == AST_VARIABLE && e->left->token ? e->left->token->value : NULL;
+        if (vn && strlen(vn) < 64 && isTextual(t))
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but `%s` is %s: write `%s == \"\"` to test that it is empty.", vn, ty, vn);
+        else if (vn && strlen(vn) < 64 && t.kind == AETHER_T_REAL)
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but `%s` is %s: write `%s == 0.0` to test that it is zero.", vn, ty, vn);
+        else
+            snprintf(detail, sizeof(detail),
+                     "`!` negates a Bool, but this value is %s: write `n == 0` for a number or "
+                     "`t == \"\"` for a Text.",
+                     ty);
         ruleReport(c, e, detail);
         return 1;
     }

@@ -1,0 +1,2 @@
+`fx { println(r.item, ": ", format_float(r.revenue, 2)); }`
+!format('%.2f'

@@ -1,0 +1,63 @@
+type TItem { name: Text; qty: Int; low: Bool; }
+
+let moves: Text[] = ["", "bolt,5", "nut,3", "bolt,-7", "washer,2", "oops", "nut,-4", "gear,x", "screw,6", "gear,1,2", "nut,7", "bolt,4", "washer,-3"];
+
+let items: TItem[] = [new TItem { name: "", qty: 0, low: false }]; let n = 0;
+
+fn FindItem(name: Text) -> Int {
+  let result = -1;
+  loop k in 1..n + 1 { if items[k].name == name { result = k; } }
+ret result; }
+
+fn main() -> Void {
+  n = 0;
+  let skipped = 0;
+  loop i in 1..length(moves) {
+    let s = moves[i];
+    let p = index_of(s, ",") + 1;
+    if p == 0 { skipped += 1; } else {
+      let name = s[0..p - 1];
+      let qs = s[p..p + length(s)];
+      if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {
+        let (q, ok) = try_parse_int(qs);
+        if !ok { skipped += 1; } else {
+          let j = FindItem(name);
+          if j < 1 {
+            n += 1; items = items + [new TItem { name: "", qty: 0, low: false }];
+            j = n;
+            items[j].name = name;
+            items[j].qty = 0;
+            items[j].low = false;
+          }
+          items[j].qty = items[j].qty + q;
+          if items[j].qty < 0 { items[j].low = true; }
+        }
+      }
+    }
+  }
+
+  loop i in 1..n { loop j in 1..n - i + 1 { if items[j].name > items[j + 1].name {
+        let tmp = items[j];
+        items[j] = items[j + 1];
+        items[j + 1] = tmp;
+      } } }
+
+  loop i in 1..n + 1 { fx { println(items[i].name, ": ", items[i].qty); } }
+
+  write('below zero:');
+  let found = false;
+  loop i in 1..n + 1 { if items[i].low {
+      write(' ', items[i].name);
+      found = true;
+    } }
+  if !found { fx { print(" none"); } }
+  fx { println(); }
+
+  if n > 0 {
+    let j = 1;
+    loop i in 2..n + 1 { if items[i].qty > items[j].qty { j = i; } }
+    writeln('largest: ', items[j].name, ' ', items[j].qty);
+  end;
+
+  writeln('skipped ', skipped);
+end.

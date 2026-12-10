@@ -1,0 +1,2 @@
+`rest.nil?` and `item.nil?` drop out
+write `if item == "" { continue; }`

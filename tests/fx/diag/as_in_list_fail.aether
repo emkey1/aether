@@ -1,0 +1,15 @@
+// `x as T` inside a list literal: "Expected ']' to close array literal",
+// hint "separate the values with `,`", until the cast hint was given there
+// too (a model tester's PowerShell series, round 1318), with the later
+// lines that have an `as` of their own.
+fn main() -> Void {
+    let scores: Map[Text, Real[]] = {};
+    let score: Int = 87;
+    if has(scores, "ana") {
+        scores["ana"] = scores["ana"] + [score as Real];
+    } else {
+        scores["ana"] = [score as Real];
+    }
+    let total: Real = score as Real;
+    fx { println(length(scores["ana"]), " ", total); }
+}

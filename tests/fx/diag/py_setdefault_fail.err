@@ -1,0 +1,2 @@
+in Aether the line is `scores[name] = get(scores, name, []) + [score];`.
+!write `scores[k] = v;`

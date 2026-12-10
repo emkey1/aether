@@ -1,0 +1,34 @@
+// file list: path,size
+fn Get_Kb(bytes: Int) -> Real { ret round(bytes / 1024 * 100.0) / 100.0; }
+let data: Text[] = ["docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300"];
+let counts: Map[Text, Int] = {};
+let sizes: Map[Text, Int] = {};
+let exts: Map[Text, Int] = {};
+let skipped: Int = 0;
+let best: Text = "";
+let bestSize: Int = -1;
+loop line in data {
+    let parts: Text[] = split(line, ",");
+    if length(parts) != 2 { skipped += 1; continue; }
+    let path: Text = parts[0];
+    if path == "" { skipped += 1; continue; }
+    [int]; $size = 0
+    if (-not [int]::TryParse($parts[1], [ref]$size) -or $size -lt 0) { $skipped++; continue }
+    if ($path.Contains("/")) { $top = $path.Split("/")[0] } else { $top = "." }
+    if (-not $counts.ContainsKey($top)) { $counts[$top] = 0 }
+    if (-not $sizes.ContainsKey($top)) { $sizes[$top] = 0 }
+    $counts[$top]++
+    $sizes[$top] += $size
+    $name = $path.Split("/")[-1]
+    if ($name.Contains(".")) { $ext = [System.IO.Path]::GetExtension($path).TrimStart(".") } else { $ext = "none" }
+    if (-not $exts.ContainsKey($ext)) { $exts[$ext] = 0 }
+    $exts[$ext]++
+    if ($size -gt $bestSize) { $bestSize = $size; $best = $path }
+    if ($size -eq $bestSize -and $path -lt $best) { $best = $path }
+}
+foreach ($k in ($counts.Keys | Sort-Object)) {
+    Write-Output "$($k): $($counts[$k]) files, $("{0:F2}" -f (Get_Kb $sizes[$k])) KB"
+}
+Write-Output "largest: $best ($bestSize)"
+Write-Output "extensions: $((($exts.Keys | Sort-Object | ForEach-Object { "$_ $($exts[$_])" }) -join ", "))"
+Write-Output "skipped: $skipped"

@@ -1,0 +1,24 @@
+fn Total(q As Integer, p As Double) As Double {
+    ret real(q) * p;
+}
+
+fn main() -> Void {
+    let items As New List(Of String);
+    let prices As Dictionary(Of String, Double) = New Dictionary(Of String, Double);
+    let lines: Text[] = ["pen,3,1.5", "ink,x,2.0", "pad,2,4.25"];
+    let best: Real = 0.0;
+    for i As Integer = 0 To length(lines) - 1 {
+        let parts: Text[] = split(lines[i], ",");
+        let n: Int = 0;
+        if Not Integer.TryParse(parts[1], n) Then
+            continue;
+        }
+        let t: Real = Total(n, 2.0);
+        best = Math.Max(best, t);
+        items.Add(parts[0]);
+        prices.Add(parts[0], t);
+        if parts[0] <> "pad" AndAlso n = 3 { Continue For }
+    }
+    fx { println("items: " & String.Join(", ", items)); } ' the names
+    fx { println("best: ", format_float(best, 2)); }
+}

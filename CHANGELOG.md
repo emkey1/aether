@@ -15,6 +15,772 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-09-26
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1339, the Bash series' second task, whose
+first program the Bash module could not tell at all.
+
+- A Bash program whose error line is one the module deletes (`set -euo pipefail`) is told: delete that line, then the
+  lines after it in Aether. The module had given up, and the general SYN-001 hint was shown.
+- The Bash module tells more of Bash: a here-document of lines (`data=$(cat <<'EOF' ... EOF)`, `mapfile -t rows
+  <<'EOF'`) is a `Text[]`; `while IFS=, read -r a b c; do ... done <<< "$data"` is `loop line in data { ... }` with
+  each field from `split(line, ",")` (the last name takes the rest, as in Bash); a one-line test function,
+  `is_whole() { [[ "$1" =~ ^[0-9]+$ ]]; }`, is `fn is_whole(s: Text) -> Bool { ret is_digit(s); }`; `${s,,}` and
+  `${s^^}` are `lower(s)` and `upper(s)`; `${s%%|*}`, `${s#*|}` and `${s##*|}` are `split` and a slice; `=~` with
+  `^[0-9]+(\.[0-9]+)?$` or `^-?[0-9]+$` is told with `is_digit`; `$(echo "$a * $b" | bc)` is a `Real` (not a
+  division without `-l`, which `bc` makes whole); `$(printf '%.2f' "$x")` is `format_float`; and the two report
+  pipelines, `for k in "${!m[@]}"; do echo "$k ${m[$k]}"; done | sort -k2,2nr -k1,1` into `head -n1` or into
+  `paste -sd, -`, are a loop over `keys(m)` for the largest and a `sorted_by` over records for all of them.
+- Bash's `&&` and `||` in a condition bind alike, from the left: `if ! a || b` is `if !a || b`. The module had read
+  `!` over the whole condition.
+- `read` into four or more names now gives each its `Text`; the module had typed only the first three.
+- `AETHER_SH_DEBUG=1` prints the Bash module's reading of each line to stderr, for its tests.
+
+## 2026-12-09-25
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+what it compiles to or how it runs; hints only.
+
+- Bash's `IFS` and `awk(...)` left in a program otherwise written in Aether are told: `IFS` is Bash's separator for
+  `read`, not a name to declare (the scope hint had said `let IFS: Text = ...;`), and `awk("BEGIN { printf
+  \"%.1f\", a / b }")` is `format_float(a / b, 1)` (it had no hint). A model tester's round 1333.
+- The Bash module's readers stop at a nesting depth of 24, so a deeply parenthesized line cannot run them out of
+  stack; such a line is told by the other hints.
+- A map written by key and never declared, `counts[n] = 1` with `n` a loop's variable over a `Text[]`, is told
+  `let counts: Map[Text, Int] = {};`; the hint had said `let counts: Int[] = [];`, taking any declared name for a
+  list's index (a walk after a model tester's round 1335).
+- Fixtures `diag/sh_awk_call_fail`, `diag/sh_deep_fail` and `diag/undeclared_map_loop_var_fail`.
+
+## 2026-12-09-24
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Bash series on 2026-12-09-23 (rounds 1321 to 1330): a Bash script,
+`lines=(...)`, `declare -A count sum max`, `for line in "${lines[@]}"; do`, `IFS=',' read -ra parts <<< "$line"`, a
+`case` on a field, `(( count[$service]++ ))`, `${sum[$service]:-0}`, a function that `echo`es its value for `$(f)` and
+`awk` for a mean, got one general hint a line: `#` was told "write `// ...`", `declare -A` the juxtaposition hint
+twice, `count=()` no hint at all, and `IFS=',' read ...` four rounds of general hints whose "or a `;`" and "assign
+it" split the command further.
+
+- **A Bash program's lines are told in Aether** (`sh_hints.c`, the PowerShell module's counterpart): the line with the
+  error, then up to seven more of the program's Bash lines from its top, then the forms the rest use. Names are typed
+  from what the program puts in them: a field from `read` stays `Text` and is read with `parse_int` in arithmetic; a
+  map counted with `++` holds `Int`s, read with `get(m, k, 0)` where Bash's unset entry is 0; a name first set inside
+  a block and kept past it, or counted up from nothing, is declared on the line that opens the outermost block,
+  `let count: Map[Text, Int] = {}; ...; loop line in lines {`. Told: `x=v`, `xs=(...)`, `declare -A`/`-a`/`-i`,
+  `local`, `for x in "${xs[@]}"`, `for ((i = 0; i < n; i++))`, `{1..5}`, `while`, `if`/`elif`/`else`, `[ ]` and
+  `[[ ]]` tests (`-eq` to `-ge`, `-z`, `-n`, `=~ ^[0-9]+$` as `is_digit`), `(( ))` and `$(( ))`, `${#xs[@]}`,
+  `${!m[@]}`, `${m[$k]:-0}`, `c && cmd` and `c || { ...; }`, a `case` as one `if`, `f() {` with `local x=$1` as
+  `fn f(x: T) -> R {` and its `echo` as `ret` when it is called as `$(f)`, `echo`, `printf` with `%d`, `%s` and
+  `%.Nf`, `$(awk "BEGIN { printf \"%.1f\", a / b }")` (a value only printed is the `Text` of `format_float(x, 1)`)
+  and `$(printf '%s\n' "${!m[@]}" | sort)` as `sorted(keys(m))` (`sh_script_fail`, `sh_case_fail`).
+- **A program mended part way** is read too: its lines in Aether already declare their names, a half-mended `let level:
+  Type = ${parts[0]}` or `let lines = ("a" "b")` is told whole, and `IFS=','; read -ra; parts = "$line"` and `IFS=',';
+  parts = line` are still the one `split` (`sh_mended_fail`, `sh_read_split_fail`, `sh_ifs_assign_fail`,
+  `sh_fn_mended_fail`). A program with PowerShell's `$x = 1` or
+  `Write-Output` is not taken for Bash, and a Bash one no longer for PowerShell.
+
+## 2026-12-09-23
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the PowerShell series on 2026-12-09-22: in round 1314 the tester mended the
+pipeline line `($exts.Keys | Sort-Object | ForEach-Object { "$_ $($exts[$_])" }) -join ", "` by itself and lost its
+counts, the line not being among the eight told; the second task (round 1317) kept each student's scores as
+`,@($subj, $score)` pairs in a hashtable, and its line 3, `$scores = @{}`, got the general "check this line" hint; in
+round 1318 the tester wrote the program in Aether at once and stopped on `[score as Real]`, told "separate the values
+with `,` and end them with `]`".
+
+- **A pipeline's line is told past the cap of eight**, up to two of them, and the rest's forms are named rarer first,
+  `ForEach-Object` among them (`ps_pipe_told_fail`).
+- **A hashtable whose values are pairs** is told as a record: "the `@($subj, $score)` pairs line 11 adds to `$scores`
+  are records, `type Entry { subj: Text; score: Int; }` before the code, so this line is `let scores: Map[Text,
+  Entry[]] = {};`", with the line that adds them and `e.subj` and `e.score` for `$e[0]` and `$e[1]`, then the lines
+  after it in Aether; an index into a value of no known type, `$e[1]`, is not told (`ps_pairs_fail`).
+- **More PowerShell forms told**: `($xs | Measure-Object -Average).Average` is `sum(xs) / length(xs)` (`-Sum`,
+  `-Maximum` and `-Minimum` too), `[ordered]@{ A = 0; B = 0 }` and `@{ A = 0 }` are `{"A": 0, "B": 0}`, `[int]$t` of a
+  Text is `parse_int(t)`, and `$t -notmatch '^\d+$'` is `!is_digit(t)` (`ps_measure_fail`).
+- **`round(x, 2)`** is told as `round_to(x, 2)`, in the PowerShell hint and in BUILT-002's for any program
+  (`round_places_fail`, `ps_script_fail`).
+- **`x as T` inside a list literal**, `[score as Real]`, gets the cast hint, "`as` is not Aether syntax", hint
+  "convert with a call: `real(score)`", where it was "Expected ']' to close array literal"; the cast hint names the
+  later lines with an `as` of their own, "Lines 11 and 13 have an `as` too." (`as_in_list_fail`).
+
+## 2026-12-09-22
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the PowerShell series on 2026-12-09-21: in round 1312 the tester took the
+eight lines the hint told, and the program stopped on line 15, `[int]$size = 0`, the line the hint deletes, which got
+the juxtaposition hint and no PowerShell hint; in round 1313 the tester took that hint's "or a `;`" and wrote `[int];
+$size = 0`, "this expression has no effect". Earlier, round 1305 had mended `[math]::Round($bytes / 1024, 2)` to
+`round(bytes / 1024, 2)`, which is BUILT-002 with no hint at all.
+
+- **An error on the line the PowerShell hint deletes** is told as that: "delete this line, since `let (size, sizeOk)`
+  on line 16 declares `size` in its place", with line 16 in Aether and the lines after it (`ps_deleted_line_fail`);
+  also when line 16 is Aether's already, where the line was told as a second `let size: Int = 0;`
+  (`ps_deleted_half_fail`), and when a bare `[int];` is left in front of it (`ps_bare_type_fail`).
+- **A cmdlet that starts a statement or a pipeline stage** marks a program as PowerShell by itself, so the last line
+  left, `Write-Output "skipped: $skipped"`, is told (`ps_last_line_fail`). An Aether line with a statement after a
+  block's `}`, `loop x in xs { ... } fx { ... }`, reads as Aether's again, and the count of lines still PowerShell
+  looks for `$` within each line only.
+- **`round(x, 2)`** in any program is told in Aether's form: "`round(bytes / 1024, 2)` is `round(bytes / 1024 *
+  100.0) / 100.0` in Aether: `round` takes one argument and rounds to a whole number, and `format_float(x, 2)` gives
+  the text with 2 places." A sum is wrapped, `round((a + b / 2.0) * 10.0) / 10.0` (`round_places_fail`). Walks that
+  take every hint word for word print the PowerShell task's output after three answers from the programs of rounds
+  1312 and 1313.
+
+## 2026-12-09-21
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From a model tester's PowerShell series: in round 1301 the tester wrote the task
+as a 34-line PowerShell script, `function Get-Kb([int]$bytes) { return [math]::Round($bytes / 1024, 2) }`,
+`$counts = @{}`, `foreach ($line in $data) {`, `$parts = $line -split ","`, `[int]::TryParse($parts[1], [ref]$size)`,
+`$path.Split("/")[-1]`, `$counts[$top]++` and `Write-Output "$($k): ..."`. The build told line 1's `#`, line 2's
+`function` with the general `fn` form and `Round` as an unknown name, one per answer, then each `$` line only as
+"unexpected token '$'" with the general hint: rounds 1302 to 1308 mended one line each.
+
+- **A PowerShell program** (its `$` names with two of: `-eq`-style operators, `@(...)` or `@{}`, a cmdlet such as
+  `Write-Output` or `Sort-Object`, `function Verb-Noun`, `[int]::` or `[math]::`, `foreach ($`, `param(`; or three of
+  them) has the line an error stops on told in Aether, with up to seven more lines that are still PowerShell (up to
+  two of them from above it), then the Aether form of each PowerShell form the rest use (`ps_script_fail`,
+  `ps_dollar_fail`). A name's first assignment is its `let`, typed from what the program puts in it (a hashtable's
+  values from its `$m[k] =` and `$m[k]++` lines); one first set inside a branch is declared before the line's `if`.
+- **`[int]::TryParse($t, [ref]$n)`** is told as `let (n, nOk) = try_parse_int(t);` before the line that tests it, and
+  the `[int]$n = 0` line that declared it is named for deletion (`ps_tryparse_fail`). `$xs[-1]` is
+  `xs[length(xs) - 1]`, through a `pathParts` list when `xs` is a call's result; `[math]::Round(x, 2)` (and a
+  two-argument `round`) is `round(x * 100.0) / 100.0`; `"{0:F2}" -f $x` is `format_float(x, 2)`; a pipeline's
+  `Sort-Object` is `sorted(...)` and its `ForEach-Object { ... }` a `loop` that adds to a list; `Write-Output
+  "$($k): $n"` is `fx { println(k, ": ", n); }` (`ps_write_fail`).
+- A program that stops on a `$` line after its first lines were mended in Aether's form is told the same way,
+  `Get_Kb` and `Get-Kb` naming one function. Walks that take every hint word for word run and print the task's
+  output after four answers from round 1301's program, and after four from round 1307's. No other archived round
+  program (507 of them, from the earlier series) is told as PowerShell, and every fixture passes as before.
+
+## 2026-12-09-20
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the second Visual Basic task: in round 1296 the tester wrote all 72 lines in
+Aether's form in one answer and kept Visual Basic in five of them, `loop i in 0 To length(data) - 1 {`, `Math.Min`,
+`Math.Max` and `&` joining texts twice; the build told the loop line alone with the generic loop hint, the tester
+wrote `0..length(data) - 1` from it (round 1297), which leaves out the last reading, and `&` between Texts compiles
+and fails only at run time (round 1298).
+
+- **`loop i in A To B {`** is told as `loop i in A..B + 1 {`, or `A..n` when `B` is `n - 1`, with the rest of the
+  program's Visual Basic (`vb_loop_to_fail`); its `i` is an Int for the lines that use it. `for` or `loop` with `In`
+  and `To` now marks a program as Visual Basic.
+- **`&` joining texts outside `println`** is told with `+`, a number in it wrapped in `int_to_text` or `real_to_text`:
+  `msg & "n=" & n` is `msg + "n=" + int_to_text(n)` (`vb_amp_fail`). `&` beside a text literal now marks a program
+  as Visual Basic.
+- **`0..length(xs) - 1`**, Visual Basic's bound carried into a `..` range, is named in the same message when the
+  loop's body never reads `i + 1`: "Line 12's `0..length(data) - 1` leaves out the last item: `..` already stops
+  before its end, so `0..length(data)` takes every one." (`vb_range_note_fail`; `vb_range_pairs_fail` reads `xs[i +
+  1]` and gets no note). A walk from round 1296's program runs and prints that task's output after one answer, and
+  from round 1297's after one, with `skipped: 6`.
+
+## 2026-12-09-19
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Visual Basic series: in round 1290 the tester took `-18`'s hint for all
+55 lines in one answer and kept Visual Basic inside seven of them (`parts.Length`, `OrElse` on two lines,
+`Integer.TryParse(parts[2], d)` after `let d: Int = 0;`, `Contains(late, m)`, `for k As String In ...` twice,
+`late.Count`); the build tells such lines one per answer, two of them only with the generic "missing operator or `=`
+between `OrElse` and ...", and the program ran at round 1293. Round 1295's second task brought `Select Case` and
+`Double.TryParse`.
+
+- **Visual Basic left on lines that are Aether's in form, told together** (`vb_residue_fail`,
+  `vb_residue_forms_fail`, `vb_residue_loop_fail`, `vb_residue_parse_fail`). An error on such a line, in a program
+  with Visual Basic's marks, tells that line in Aether and up to seven more like it, then how many are left:
+  `OrElse`, `AndAlso`, `Not`, `<>`, `Mod`, `=` in a test and a closing `Then`; `x.Length` and `x.Count` as
+  `length(x)`, `m.ContainsKey(k)` as `has(m, k)`, `xs.Add(v)` and `m.Add(k, v)`, `Contains(...)` as `contains(...)`;
+  `Integer.TryParse(t, d)` as `let (d, dOk) = try_parse_int(t);` before the line, a `let d: Int = 0;` that only the
+  parse sets deleted with it; `Math.Max`, `String.Join`, `As` types in `fn` and `let` lines, `As New List(Of
+  String)` as `: Text[] = []`, `for k As String In E {` and `for i = 0 To n - 1 {` as `loop`, and a `'` comment.
+  `Integer.TryParse(` and `for k As String In` now mark a program as Visual Basic. A walk that takes every hint word
+  for word from round 1290's program runs and prints the task's output after one answer.
+- **`Select Case`** (`vb_select_fail`): `Select Case m` is deleted, its `Case Is < 0`, `Case 1, 2`, `Case 1 To 5`
+  and `Case Else` lines are an `if` chain on `m`, told with it, and `End Select` is `}`.
+- `Double.TryParse` is told with `try_parse_real` in its note as well as its line (`vb_tryparse_real_fail`); a
+  function whose line is already Aether's keeps its parameters' and result's types, so `{Mean(sums(k),
+  counts(k)):F2}` in a `$"..."` is told as `format_float(Mean(sums[k], counts[k]), 2)` (`vb_interp_call_fail`).
+  A walk from round 1295's program runs and prints that task's output after eight answers.
+
+## 2026-12-09-18
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the first rounds of the Visual Basic series: in round 1286 the tester's
+VB.NET program stopped at `Module Loans` with only the generic hint that two expressions on one line need an operator
+between them, and in round 1287, with `Module` gone, at its `'` comment, "unterminated string literal".
+
+- **Visual Basic told as Visual Basic, line by line** (`vb_program_fail`, `vb_function_fail`, `vb_tryparse_fail`,
+  `vb_methods_fail`, `vb_loops_fail`, `vb_format_fail`, `vb_console_fail`). An error in a program with Visual
+  Basic's marks (`Module`, `Sub Main()`, `Dim x As`, `End If`, `End Sub`, `OrElse`, `Continue For`, a
+  `Console.WriteLine` line with no `;`, or `For` with `Next`) now tells its line in Aether, the next few lines that
+  are still Visual Basic, and the forms of the rest, as the Fortran and MATLAB hints do. The program is read whole,
+  so each name's type is known: `Dim loans As New Dictionary(Of String, Integer)` is
+  `let loans: Map[Text, Int] = {};`, `Dim lines() As String = {...}` a `Text[]`, `parts(2)` is `parts[2]` and
+  `loans(m) += 1` is `loans[m] += 1;`; `If Not loans.ContainsKey(m) Then loans.Add(m, 0)` is
+  `if !has(loans, m) { loans[m] = 0; }`, `late.Add(m)` an append and `late.Sort()` is `late = sorted(late);`;
+  `For Each k As String In loans.Keys.OrderBy(Function(x) x)` is `loop k in sorted(keys(loans)) {` and
+  `For i = 0 To n - 1` is `loop i in 0..n {`, each `Next`, `End If` and `End Sub` a `}` told with its opener, and
+  `Module`, `End Module` and `Imports` go; `If Not Integer.TryParse(parts(2), d) OrElse d < 1 Then` is
+  `let (d, dOk) = try_parse_int(parts[2]); if !dOk || d < 1 {`, its bare `Dim d As Integer` deleted with it when
+  every use of `d` comes after the parse; `Function Total(q As Integer, p As Double) As Double` is
+  `fn Total(q: Int, p: Real) -> Real {` and `Return` is `ret`; and `Console.WriteLine(k & ": " & n)` is
+  `fx { println(k, ": ", n); }`, with `$"{x:F2}"` and `"{0:F2}"` taken apart the same way and `&` elsewhere a `+`
+  with `int_to_text`. SCOPE-001 on a name used on a line that is still Visual Basic (`Console`) tells that line. A
+  walk that takes every hint word for word from the tester's program of round 1286 runs and prints the task's output
+  after seven answers of the build; a second program written for the walk with the other forms (`Function`,
+  `For ... To`, `ElseIf`, `Double.TryParse`, `$"..."`, `{0:F2}`, `&=`), after six.
+
+## 2026-12-09-17
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Fortran series on `-16` (rounds 1280 to 1282), where the tester put
+every line in Aether's form at once but kept Fortran's ways in it, and the Fortran hints, finding no Fortran mark,
+said nothing.
+
+- **Fortran's habits on lines that are Aether's in form** (`fortran_habit_index_fail`,
+  `fortran_habit_undeclared_fail`). SCOPE-001 on `index` in `let p1 = index(lines[i], ',');`, or on a list the
+  program sets by index and never declares (`counts[nc] = 0`, which was "did you mean 'count'?"), now tells the
+  lines of the whole program that still follow Fortran: the positions and slices of a line as
+  `let parts: Text[] = split(lines[i], ",");` with a field count and the fields `parts[0]`, `parts[1]`, ...; a
+  search `loop j in 0..nc { if (names[j] == cust) { break; } }` whose `j` is read after the loop as
+  `let j: Int = 0;`, `loop j < nc && names[j] != cust {`, `j = j + 1; }`, with the not-found test `j > nc` as
+  `j >= nc`; `nc = nc + 1;` and then `names[nc] = cust;` as appends with the count after them; the declarations of
+  the lists never declared, and before which line; and `lines[0] = "..."` on an empty list as an append. A second
+  SCOPE-001 for a name the hint told points back to it. A `let` of an unknown function's call passed only the first
+  256 bytes of such a hint on.
+- **NAME-001 on a search loop under an outer `let j`** (`fortran_habit_search_loop_fail`): `loop j in 0..nc {`
+  that searches, with `j` read after it, was told to rename its own variable `j2`, which would leave the outer `j`
+  at 0. It is now told as the search on the outer `j`, `j = 0;`, `loop j < nc && names[j] != cust {`,
+  `j = j + 1; }`, with the other lines above. Walks that take every hint word for word from the tester's programs of
+  rounds 1280, 1281 and 1282 each run and print the task's output after two answers of the build.
+
+## 2026-12-09-16
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the start of the Fortran series on `-14` and `-15` (rounds 1276 to 1279),
+where the build told a Fortran program's `program` line to go, and then only that two expressions on one line need an
+operator or a `;`: the tester deleted `implicit none` unasked, then put a `;` after a `!` comment.
+
+- **Fortran told as Fortran, line by line** (`fortran_program_fail`, `fortran_comment_semi_fail`,
+  `fortran_split_fail`, `fortran_status_fail`, `fortran_search_fail`, `fortran_search_after_fail`,
+  `fortran_write_fail`). A program with Fortran's marks (`implicit none`, a typed `::` declaration, `end do`,
+  `print *,`, `write(*, ...)`, `iostat=`) now gets each parse error's line in Aether's words, the next few lines that
+  are still Fortran with it, and the forms of the rest, as MATLAB does since `-13`. The whole program is planned at
+  once: `program orders` is `fn main() -> Void {` and its `end program`, `}` (with no header, the first line opens
+  `fn main()`); a declaration keeps, as `let`s with first values, only the names that need one at the top, with the
+  arrays the program sets but never declares; `lines(1) = "..."` in turn, and `names(nc) = cust` just after
+  `nc = nc + 1`, are appends; a `do` variable that indexes an array counts from 0 (`do i = 1, 14` over `lines` is
+  `loop i in 0..length(lines) {`); `index` positions and substrings of one line are a `split` with a field count;
+  `read(field, *, iostat=ios) qty` is `let (qty, qtyOk) = try_parse_int(parts[1]);`, and `ios /= 0` is `!qtyOk`, its
+  read mended or not; a search loop that `exit`s, its variable used after it, is `let j: Int = 0;`,
+  `loop j < nc && names[j] != cust {` and `j = j + 1; }`, and `j > nc` after it is `j >= nc`; `write(*, '(A, I0,
+  F0.2)')` is `fx { println(...); }` with `format_float(x, 2)`. A walk that takes every hint word for word from the
+  tester's program of round 1276, and from its round 1279 state, runs and prints the task's output.
+
+## 2026-12-09-15
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the last rounds of the MATLAB series on `-14` (1273 to 1275), whose
+program ran right on round 1275.
+
+- **The `[xs, v]` mismatch is told once** (`matlab_bracket_append_fail`). Its hint (from `-14`) was followed by a
+  second TYPE-001 on the same line, "the array's elements are Real, but this value is Real[]", which told nothing the
+  first had not (round 1273). It is left out.
+- **A MATLAB name on a line already told points back** (`matlab_said_once_fail`). Seven SCOPE-001s on lines 10 to
+  27 (round 1274) repeated two long hints six times, an answer of about 4,500 characters. Each hint still tells its
+  lines; a later error on one of those lines now says "`strsplit` is not Aether's either: line 11 is told above, in
+  the hint for `numel`.", and a name told before says "`numel` is not Aether's: the hint above, at its first use,
+  tells its lines in Aether's words." The same answer is about 2,400 characters. Per compile, MATLAB programs only.
+
+## 2026-12-09-14
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the MATLAB series on `-13` (rounds 1267 and 1268), where a walk that takes
+every hint word for word from the tester's program of round 1268 stopped at a TYPE-001 with no hint; it now runs and
+prints what the MATLAB program prints.
+
+- **A list whose first item is the list itself** (`matlab_bracket_append_fail`, `list_self_first_item_fail`).
+  `vals[city] = [vals[city], temp];` (round 1267), MATLAB's way to add `temp` to a list, is in Aether a list of two
+  items, the first of them the list, and drew "type mismatch: ... declared Real[], but this value is Real[][]" with
+  no hint. It now says "`[vals[city], temp]` is a list of 2 items, the first of them the list itself: MATLAB's `[xs,
+  v]` adds `v` to `xs`, and in Aether `+` does: line 30 is `vals[city] = vals[city] + [temp];`." In any program.
+
+## 2026-12-09-13
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the MATLAB series (rounds 1251 to 1264), whose program Lua's and Julia's
+hints took for theirs: `for i = 1:numel(readings)` was told as Lua's `for i = 1:numel(readings);` (round 1254) and
+then as Julia's `loop i in 1..numel(readings) + 1 {` (round 1255), both taken word for word. A walk that takes every
+new hint word for word, from the tester's program of each round from 1251 on where it changed, now runs and prints
+what the MATLAB program prints, in twelve to fourteen steps.
+
+- **MATLAB told as MATLAB** (`matlab_hints.c`). A program with MATLAB's own marks (`numel(`, `containers.Map`,
+  `fprintf('`, `end+1`, `cellfun(`, `isKey(`, `str2double(`, ...) is told line by line: "this is MATLAB: in Aether
+  the line is `...`", with the still-MATLAB lines above the error line and up to four after it (six to reach it),
+  each opener's `else` and `end` lines named, and a short note on the lines still to come. Each first assignment is
+  a typed `let`, its type found from the program (`highs = containers.Map();` is `let highs: Map[Text, Real] = {};`,
+  a map of lists `Map[Text, Real[]]`); `%` comments are `//` (`matlab_comment_fail`); `for i = 1:numel(xs)` is
+  `loop i in 0..length(xs) {` with a note that Aether counts from 0 and `xs{i}` is `xs[i]`
+  (`matlab_for_numel_fail`); `x = str2double(t)` is `let (x, xOk) = try_parse_real(t);`, with `isnan(x)` as `!xOk`
+  and a whole-number test dropped where `try_parse_int` already says it; `m(k)` is `m[k]`, `isKey` is `has`,
+  `~=` is `!=`, `xs(end+1) = v` is `xs = xs + [v];` (`matlab_if_else_fail`); `unique(xs)` is
+  `sorted(unique(xs))`, with a note that MATLAB's sorts and Aether's keeps the first order; `strjoin(arrayfun(@num2str,
+  xs, ...), sep)` is a loop that fills a Text list and a `join` (`matlab_strjoin_fail`); `fprintf` and `disp` are
+  `fx { println(...); }`, `%.1f` as `format_float(x, 1)` (`matlab_fprintf_fail`). An `end` whose opener is still
+  MATLAB tells the opener (`matlab_end_opener_fail`), and a braceless MATLAB `if` that parses gets the same line in
+  its warning (`matlab_braceless_if_fail`). A line mended part way, such as `if numel(parts) ~= 3 {` (round 1258,
+  which drew no hint at all) or `loop i in 1..numel(xs) + 1 {`, is told whole (`matlab_hybrid_lines_fail`,
+  `matlab_lua_for_taken_fail`).
+- **The last MATLAB line** (`matlab_no_let_fail`). In a program mended but for `highs = containers.Map();`,
+  SCOPE-001 on `highs` said "declare it first with `let`: `let highs: Type = ...;`" and on `containers` "did you mean
+  'contains'?"; they now give the typed line and say what `containers.Map()` is.
+- **A program mended part way.** `city = parts[1];` (round 1260), MATLAB's `parts{1}` in brackets but still counted
+  from 1, where the program still writes `parts{2}` and never `parts[0]`, is told `parts[0]`, with a note that the
+  index still counts from 1; it read the day's field as the city before (`matlab_index_kept_fail`). A name set with no
+  `let` is told at its first assignment in the function, not the nearest (`frost = [];` on line 9, not line 54's
+  `frost = sorted(unique(frost));`), with its typed neighbours (`matlab_first_assign_fail`); SCOPE-001 on a MATLAB
+  function such as `numel` tells the first line that calls it (`matlab_numel_scope_fail`); `let day: Real =
+  str2double(parts[1]);` is `let (day, dayOk) = try_parse_int(parts[1]);` (`matlab_let_str2double_fail`); a told
+  `!tempOk` also tells the line that makes it (`matlab_needs_ok_line_fail`); and `day != floor(day)` is a
+  whole-number test like `day ~= floor(day)`, so `day` is still read with `try_parse_int`: read as Real, it printed
+  `frost days: 2.0 3.0` (`matlab_not_eq_floor_fail`).
+- **`isnan(x)` on a name from `try_parse_real`** (`isnan_parsed_name_fail`), in any program: SCOPE-001 on `isnan` or
+  `isNaN` now says "Aether has no `isnan`: `temp` comes from `try_parse_real` on line 18, and `tempOk` says whether
+  the text was a number, so `isnan(temp)` is `!tempOk`: in Aether line 23 is `if !tempOk {`." It had no hint, and by
+  then nothing else marked the program as MATLAB (round 1263).
+- **Lua and Julia bow out** when the program is MATLAB's; R's `strsplit` with `<-` stays R's
+  (`matlab_r_strsplit_fail`).
+
+## 2026-12-09-12
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the Python series (rounds 1238 to 1241) and the end of the walk ahead of its
+program, which, every hint taken word for word, now runs and prints what the Python program prints.
+
+- **`sorted(...)` of a generator, with an `all(...)` or `any(...)` filter** (`py_sorted_all_fail`). `honors =
+  sorted(n for n in scores if all(x >= 90 for x in scores[n]))` had no hint at all, only "expected ')' to close
+  argument list". It is now an empty list filled by a loop in order, the filter a flag set by an inner loop: `let
+  honors: Text[] = []; loop n in sorted(keys(scores)) { let every: Bool = true; loop x in scores[n] { if x < 90 {
+  every = false; } } if every { honors = honors + [n]; } }`. A list comprehension inside `sorted([...])` is told the
+  same way.
+- **A list, text or map as an `if ... else` value's test** (`py_ternary_join_fail`). `" ".join(honors) if honors else
+  "none"` is `if length(honors) > 0 { join(honors, " ") } else { "none" }`; the line was told "write `join(xs,
+  sep)`" only.
+- **`!` on a named Text or Real** (`not_text_name_fail`). `if not name {` (round 1238) drew TYPE-001 "`!` negates a
+  Bool, but this value is Text: write `n == 0` for a number or `t == ""` for a Text"; when the value is a name, the
+  message now says the test in its words: "`!` negates a Bool, but `name` is Text: write `name == ""` to test that it
+  is empty."
+
+## 2026-12-09-11
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the start of the Python series (rounds 1231 to 1236) and a walk ahead of its
+program.
+
+- **A `split` list is not a tuple** (`py_list_unpack_fail`, `py_tuple_list_fail`). `name, subject, s = parts` was told
+  "to take a tuple apart, write `let (name, subject, s) = ...;`", and that form drew TUP-001, whose hint was about
+  tuple-return functions (rounds 1235 and 1236). When the value is a list (declared `Text[]`, or set from `split(...)`),
+  both stops now read it by position: "`parts` is a list, not a tuple: read it by position, `let name: Text =
+  parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];`."
+- **The other names set with no `let`, typed** (`bare_others_pytyped_fail`). The note of 2026-12-09-9 named four lines
+  and gave a `{}` as `let totals: Type = ...;`: in round 1234 the model wrote `let totals = {}` and spent a run, and the
+  fifth name, `skipped = 0`, was left out. The note now names up to six, and in a Python program gives each the type
+  its uses show: `let scores: Map[Text, Int[]] = {};`, `let parts: Text[] = split(line, ",");`.
+- **More of a Python program told in Aether** (`py_not_text_fail`, `py_untyped_let_block_fail`, `py_next_lines_fail`,
+  `py_setdefault_fail`, `py_dict_comp_fail`, `py_sorted_lambda_fail`, `py_inline_head_fstring_fail`,
+  `py_map_of_lists_fail`, `py_none_assigned_fstring_fail`). `if not name:` on a text or a list is `length(name) == 0`;
+  a name from `let skipped = 0` or `name, subject, s = parts` keeps its type, so its block is told whole; after a
+  one-line answer, the next Python lines of the block are told with it ("Lines 29, 30 and 31 are Python too: ...");
+  `m.setdefault(k, []).append(v)` is `m[k] = get(m, k, []) + [v];`; a dict or list comprehension is an empty map or
+  list filled by a loop; `for n in sorted(avg, key=lambda n: (-avg[n], n)):` is the records sort (as Ruby's `sort_by`
+  is told) with the line its `}` goes after; a `Map[Text, Int[]]` value is an `Int[]`, so `sum(by_subject[subj])`
+  is told; and a line already mended as `loop r in ... { let n: Text = r.item;` or `best = subj;` no longer hides the
+  lines after it.
+
+## 2026-12-09-10
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the end of the Ruby series (rounds 1229 and 1230).
+
+- **The block's other `m[k] += v` lines** (`map_key_next_lines_fail`). `qty[item] += q`, `revenue[item] += q * p`
+  and `count[item] += 1` on three lines stop at run time one at a time, and AETH-RUNTIME-MAP-KEY told the first
+  alone, so each line would cost a run (round 1229's program; in round 1230 the model mended the other two on its
+  own reading). The hint now names the next lines of the block that read a map's key the same way, each with its
+  `get(...)` form: "Lines 27 and 28 read the key first too: `revenue[item] = get(revenue, item, 0.0) + q * p;` and
+  `count[item] = get(count, item, 0) + 1;`." A key the block set or tested with `has(...)` first is not named.
+
+## 2026-12-09-9
+
+The front end on `1.21-dev`, over pscal-core `64d6c23` and rea `6925e7f` as before; not a release. No program changes
+how it compiles or runs; hints only. From the same Ruby series (rounds 1206 to 1228).
+
+- **The other names set with no `let`** (`bare_others_literals_fail`, `bare_others_named_fail`). Where a name set
+  with no `let` stops the parser, as `orders = [...]` does at `loop line in orders`, the SCOPE-001 hint named that
+  line alone, and the program's `skipped = 0` and `total = 0.0` each cost a round of their own (rounds 1206 to
+  1226). The hint now names the program's other lines that set a name with no `let` and declare it nowhere, with
+  each one's `let` when its value is a literal: "Lines 4 and 8 set a name with no `let` too: `let skipped: Int =
+  0;` and `let total: Real = 0.0;`." A parameter, a `let`, a tuple's `let (q, qOk)` or a loop's variable is not
+  named, nor a word inside a string such as `"total: "`. The checks after parsing already list each such name
+  with its own hint, and they are unchanged.
+
+## 2026-12-09-8
+
+The front end and pins pscal-core `64d6c23` and rea `6925e7f`, on `1.21-dev`; not a release. No program changes how
+it compiles or runs; hints only. From the same Ruby series (rounds 1216 to 1219) and its program walked ahead on
+`2026-12-09-7`.
+
+- **`q = Integer(qs)` with `if q == nil`** (`rb_nil_value_fail`). The SCOPE-001 hint on `q` read `q` as Go's `err`:
+  "so `if q == nil` is `if ok`", backwards for a value that is `nil` when the parse failed, and a program that
+  followed it skipped every good line. It is told `let (q, qOk) = try_parse_int(qs);` (`try_parse_real` for
+  `Float`), and `q == nil` as `!qOk`; Go's `err != nil` keeps its reading.
+- **`sorted_by_desc(keys(revenue), "revenue")`** (`sort_keys_by_map_fail`). FIELD-002's record for the keys had
+  `revenue: Int` whatever the map held (round 1218, then round 1219's program). A key that names a map of the
+  program's takes the map's value type, `revenue: Real`, with the loop that fills the rows from it and the sort
+  by `"item"` first for ties.
+- **NARROW-001 on a record field** (`narrow_field_decl_warn_pass`). `new TextKey { item: i, revenue: revenue[i] }` with
+  `revenue: Int` declared said only "Write int(...) if the truncation is intended.", and round 1219's program,
+  walked on, printed `apple: 7 sold, 3.00` for 3.50, in the wrong order. The warning names the declaration to
+  change, `revenue: Real;` in line 1's `type TextKey`.
+- **A record field in a `puts` value** (`rb_puts_record_field_fail`). `#{format('%.2f', r.revenue)}` was copied as
+  written, as the Ruby reading gave up on `r.revenue` (round 1219); a field of a declared `type` stays a field,
+  and the value is `format_float(r.revenue, 2)`.
+- **`line.split(":", 2)` at run time** (`split_limit_runtime_fail`, pscal-core). The method form passes BUILT-002
+  and stopped with AETH-RUNTIME-ARG-COUNT and no hint; the hint shows the cut at the first separator.
+- **The guide pointer in a JSON hint** (`json_hint_sentence_fail`, rea). `--diagnostics-json` joined it with "; "
+  after the hint's own full stop, "...`!qOk`.; see SYN-001 in the Aether guide" (round 1204); after `.`, `!` or `?`
+  it is a sentence of its own, "... See SYN-001 in the Aether guide.". `tests/run.sh` checks the new form.
+
+## 2026-12-09-7
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Ruby series (rounds 1204 to 1215), walked ahead from its program to a run whose output is the Ruby
+program's own. `js_hints.c` gains a Ruby mode for the hints that copy an expression: `x.empty?` as `x == ""` or
+`length(x) == 0`, `xs.include?(v)` as `contains(xs, v)`, `.sort`, `.keys`, `.size`, `.upcase` and `.strip` as calls,
+`format('%.2f', x)` and `'%.2f' % x` as `format_float(x, 2)`, `c ? x : y` as an if-expression.
+
+- **`nil?` and `empty?` in a condition** (`rb_pred_cond_fail`, `rb_nil_ok_fail`, `rb_nil_integer_fail`). `next if
+  rest.nil? || item.nil? || item.empty?` was "expected an expression after '?', found '||'." with no hint (rounds
+  1210 and 1211). A term on a Text that is never `nil` drops out, `q.nil?` after `let (q, qOk) =
+  try_parse_int(qs);` is `!qOk` (a `q = Integer(qs)` still there is told as that `let`), and the line is told
+  whole: `if item == "" { continue; }`, `if !qOk || !pOk || q < 1 || p < 0 {`.
+- **`next if ps.nil?` alone** (`rb_next_eol_fail`). Taken for a sentence, "delete the line" (round 1212). The
+  sentence check knows Ruby's `next`, and a `?` at the line's end says the test is never true.
+- **`item, rest = line.split(":", 2)`** (`rb_split_limit_fail`). The parts hint kept the limit,
+  `line.split(":", 2)`, which stops at run time with AETH-RUNTIME-ARG-COUNT. A split with a limit of 2 is told as a
+  cut at the first separator, `index_of` and two slices, with the `continue` for a line that has none.
+- **`q = Integer(qs, exception: false)`** (`rb_integer_exception_fail`). "Aether has no named values in a call: give
+  them in order, without names." left out the Bool; it is `let (q, qOk) = try_parse_int(qs);`, and `Float(...)` is
+  `try_parse_real`.
+- **`sort_by` with a block over keys or a list** (`rb_sort_by_fail`). `revenue.keys.sort_by { |i| [-revenue[i], i]
+  }.each do |i|` was told `keys(revenue)`, the block lost. It is told as records sorted on their fields, the minor
+  key first, as round 1192's JavaScript sort was; a map's own `sort_by { |k, v| ... }` keeps its hint
+  (`ruby_sort_by_fail`).
+- **`select` and `reject` with a block** (`rb_select_fail`). `count.select { |_, c| c == 1 }.keys.sort` was "a map has
+  no methods"; it is the loop that builds the list.
+- **`puts` with `format(...)` or a ternary** (`rb_puts_format_fail`, `rb_puts_ternary_fail`). The `println` hint
+  copied `format('%.2f', total)` and `single.empty? ? 'none' : single.join(' ')` as written; they are
+  `format_float(total, 2)` and `if length(single) == 0 { "none" } else { join(single, " ") }`.
+- **"and this is Python"** (`rb_bare_not_python_fail`). The SCOPE-001 hint for a bare `skipped = 0` named Python on
+  lines with no `;` alone; it does so now only on a mark of Python's own (a `def` block, `elif`, an f-string,
+  `.strip()`, `d.get(k, 0)`, a bare `print(...)`).
+
+## 2026-12-09-6
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's JavaScript series (rounds 1184 to 1191), walked ahead from its first program to a run with the right
+output. A new `js_hints.c` writes JavaScript's expressions the Aether way for the hints that copy them: `Object.keys(m)`
+as `keys(m)`, `xs.sort()` as `sorted(xs)`, `.join(s)` as `join(xs, s)`, `.size` as `length(...)`, `[...set]` as
+`keys(set)`, `c ? x : y` as an if-expression, `===` as `==`; what it does not know stays as written.
+
+- **`new Set()`, `new Map()` and `new Array()`** (`js_new_set_fail`). The parser took `new Set()` for a record named
+  `Set`, and the const hint wrote `let low: Set = new Set();` (round 1186). They are SYN-001 now, told their literal:
+  a set is `Map[Text, Bool] = {}`, with how to add, test and list. A program's own `type Set` keeps its `new`.
+- **A sort with a compare function** (`js_sort_compare_fail`). `Object.keys(totals).sort((a, b) => totals[b] -
+  totals[a] || a.localeCompare(b))` was told `sorted(Object.keys(totals))`, which keeps `Object.keys` and orders by
+  name (round 1190). It is told as records sorted on their fields, the minor key first.
+- **`Object.keys(m)`** (`js_object_keys_fail`, `js_loop_object_keys_fail`). "identifier 'Object' not in scope." had no
+  hint, and the loop header and the sort hint copied it; it is `keys(m)` in each.
+- **A template literal's values** (`js_template_ternary_fail`). `${low.size == 0 ? "none" : [...low].sort().join(" ")}`
+  was passed on as written; it is `if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }`.
+- **`(totals[name] || 0) + pts`** (`js_key_default_fail`). Two TYPE-001s a line, "to count a Bool" and "compare it
+  first"; now one, naming `get(totals, name, 0)`.
+- **NARROW-001 on `let bestAvg = 0;`** later given a Real. It said only "Write int(...)", and the program printed
+  `chess 13.00` for 13.75; it names the line and its Real form, `let bestAvg: Real = 0.0;`.
+- **`skipped++` inside a line** (`js_increment_lines_fail`). The `++` hint named the later lines that end in `++`, not
+  `if (bad) { skipped++; continue; }`; it names those too.
+
+## 2026-12-09-5
+
+The front end, on `1.21-dev`, with pscal-core `cb8ab4e`; not a release. No program changes how it compiles or runs;
+hints only. From a model tester's Julia series (rounds 1180 to 1182) and its Rust series (round 1160).
+
+- **Julia's `strip(x)` once the blocks are mended** (`julia_strip_mended_fail`). With every `end`, print and
+  `tryparse` mended, nothing the build counted as Julia was left, so `name = strip(parts[1])` was told only "declare
+  it first with `let`", and `strip` had no hint. A free `strip`, `haskey`, `isempty`, `occursin` and the like now
+  keep the Julia pass on, so the line is told `let name: Text = trim(parts[0]);` with the next line's index beside
+  it; `strip`, `lstrip`, `rstrip`, `isempty` and `occursin` get hints of their own; and a line ending `;` that still
+  calls one of them is not taken as mended.
+- **An index one past the end** (pscal-core, `julia_index_one_past_fail`). `parts[3]` of three parts was told "the
+  index is past the end of what has been appended so far", a hint about a row still being built, and the tester
+  fixed that line and left two more indexes counted from 1, which ran to a wrong answer with no error (round 1182).
+  ARR-003 now says the index is one past the last element, that an index counted from 1 is one too high, how a loop
+  over the positions is bounded, and that a table built row by row has no row `i` until it is appended. An empty list
+  and an index further out keep the old hint.
+- **A slice bound of -1** (pscal-core, `slice_index_of_minus_one_fail`). `line[..i]` with `i` from `index_of` for
+  text that is not there was told how to take the last n characters. ARR-003 now says -1 is `index_of`'s answer for
+  text that is not there, and to test the index first.
+
+## 2026-12-09-4
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start
+of a model tester's Julia series (round 1162), walked ahead from its first program to a run with the right output.
+
+- **`Set{String}()`.** `late = Set{String}()` was told only the general rules. It is now told
+  `let late: Map[Text, Bool] = {};`, `push!(late, name)` on it `late[name] = true;`, and `collect(late)` its keys,
+  `keys(late)`.
+- **A list over several lines with no `let`.** `loans = ["ana;Dune;12", ...,` with its values running on was told
+  a `let` line ending `,;`, which does not parse. Its line is now told as it starts, with the type its first value
+  gives: "in Aether, line 3 is `let loans: Text[] = ["ana;Dune;12", ...,`".
+- **`cond && (skipped += 1; continue)`.** Julia's short-circuit statement drew "expected ')' to close parenthesized
+  expression" with no hint. It is now told as the `if` it stands for,
+  `if length(parts) != 3 { skipped += 1; continue; }`, and `cond || (...)` with the test negated.
+- **`@printf` in a body.** `@printf("%s: %d loans\n", m, counts[m])` drew ANN-001, "@printf must annotate the next
+  function declaration", with "put it on the line directly above the `fn`". It is now SYN-001, "`@printf` is a Julia
+  macro, and Aether has no macros", with the line in Aether.
+- **`for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))`.** A loop over a sort with a closure is now told
+  as the record sort the build tells for an assignment, ending `loop r in ... { let t: Text = r.item;`, and its
+  `end` as `}`.
+- **`c ? a : b`** in a Julia line is now translated; it had sent the line to the general rules.
+- **`split(line, ";")`.** The `;` in the text was read as Julia's keyword separator, and the line went to the general
+  rules.
+- **Indexes from 1 after a line is mended.** The test for a mended line (one ending `;`) never held, so once
+  `name = strip(parts[1])` was mended to `let name: Text = trim(parts[0]);`, `parts` was taken to count from 0, and
+  the next line would be told `trim(parts[2])` for Julia's `parts[2]`. It is now told `trim(parts[1])`.
+- **The parse's flag.** Once `ok === nothing` was mended to `if !ok {`, that read of `ok` made the flag `dOk`, and
+  `let (d, dOk) = try_parse_int(...)` would be told beside it; a name only read no longer counts as taken.
+- **Julia's `strip(`, `haskey(`, `isempty(`** and the like now count as Julia once the blocks and prints are mended,
+  and "line 16 sets `parts` with no `let`" names the line it tells, "in Aether line 16 is", where it said "the line
+  is" on another line's error.
+
+## 2026-12-09-3
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Rust series (rounds 1133 to 1143).
+
+- **A `vec![` list over several lines.** `let logs = vec!["ERROR disk full", "WARN low memory",` was told only "a
+  list is written in brackets alone", as the hint read the values on the macro's line alone, and the next stop was
+  the missing type. The `let` line is now told whole, with the type its first value gives: "in Aether, line 2 is
+  `let logs: Text[] = ["ERROR disk full", "WARN low memory",`".
+- **`for line in logs.iter() {`** over a list was told the generic loop, `loop x in logs { ... }`. It is now told
+  the line in its own names: "leave out `.iter()`: in Aether, line 3 is `loop line in logs {`".
+- **A `match` on literal arms.** `match parts[0] { "ERROR" | "WARN" | "INFO" => {}, _ => { skipped += 1; continue; }
+  }` was told only "use an `if ... else if ... else` chain". A `match` whose arms are literals, joined by `|`, with
+  block bodies and a last `_`, is now told the `if` it stands for, its lines as one: an empty first arm before `_`
+  becomes the `!=` test (`if parts[0] != "ERROR" && parts[0] != "WARN" && parts[0] != "INFO" { ... }`), and other
+  arms an `if ... else if ... else` chain with `==` and `||`.
+
+## 2026-12-09-2
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the start
+of a model tester's Rust series (round 1130), walked ahead from its first program to a run with the right output.
+
+- **Rust's `use std::...` lines.** `use std::collections::{HashMap, HashSet};` drew "unexpected token ':'" with the
+  generic hint. A run of `use` lines of Rust's library is now told to go: "Aether's builtins need no import: leave
+  out lines 1 to 2 (`std::collections::HashMap` is Rust's library)", or "leave out this line" for one.
+- **Rust's constructors.** `String::new()`, `String::from("x")`, `Vec::new()`, `HashMap::new()` and `HashSet::new()`
+  were told to call a module's export, `String.new(...)`, which is no Aether either. Each is now told its value:
+  `""`, the text itself, `[]`, `{}`, or a `Map[Text, Bool]` for a set.
+- **A `HashMap<K, V>` or `HashSet<T>` declaration.** The hint's example named `counts` with Int values whatever the
+  line held. It now writes the line's own: "write the line as `let word_count: Map[Text, Int] = {};`", with Int keys
+  kept, and the set's own name in `seen[k] = true;`.
+- **`splitn` and `split_once`.** `line.splitn(2, ' ')` was "only a `type` declares methods". It is now told the
+  `index_of` and slice form with the line's own text and separator; `split_whitespace` is told `split(s, " ")`.
+- **`*counts.entry(level).or_insert(0) += 1;`** was "unexpected token in block" with no hint. It is now told
+  `counts[level] = get(counts, level, 0) + 1;`, and any other statement that starts with `*` is told to leave out
+  the dereference.
+- **`if seen.insert(w)`.** Rust's `insert` is true when the key was new, and the hint `seen[w] = true;` lost the test.
+  In an `if` it is now told `if !has(seen, w) {` with `seen[w] = true;` inside it.
+- **`for lvl in ["ERROR", "WARN"].iter()`** was told the generic `let items: Int[] = ...;`. It is now told to leave
+  out `.iter()`, with the list as written and its own element type.
+- **`counts.get(lvl).unwrap_or(&0)`** is now told `get(counts, lvl, 0)`, the default it wrote, as Swift's `??` was.
+- **A closure chain over a map**, `word_count.iter().filter(|(_, &c)| c > 1).map(|(w, _)| w.clone()).collect()`,
+  was told to loop over the keys. It is now told the loop in the line's own names: `let rep: Text[] = []; loop w in
+  word_count { if word_count[w] > 1 { rep = rep + [w]; } }`.
+- **`println!` with `rep.join(" ")`.** The macro's hint copied the call, the next stop. Its values now write
+  `.join(sep)`, `.to_uppercase()` and `.to_lowercase()` as `join(rep, " ")`, `upper(s)` and `lower(s)`.
+
+## 2026-12-09-1
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **An `end` that also closes loops the model wrote ahead.** The model turned `for i := 1 to n - 1 do`, `for j := 1
+  to n - i do` and `if ... then begin` into three Aether lines, each ending in `{`, ahead of the build (round 1113).
+  The Pascal loops had no `begin`, so the one `end;` below them closes all three blocks, but it was told as a single
+  `}`, and the two loops' braces were left to fail at the program's end. An `end` now also closes the blocks the
+  program's own Aether lines opened above it when the `end` sits deeper than they do and the next line is indented
+  back out of them: "in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47
+  is indented back out of them."
+
+## 2026-12-08-24
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A `begin` told to go and put back as `{`.** Told "line 8 goes: line 7's `{` opens the block, as this `begin`
+  did.", the model wrote `{` in its place (round 1084). That parses as a second block, and the error moved on to
+  line 9, with the extra brace left to break the function's end later. A lone `{` right below a line that ends in
+  `{` is now told to go, ahead of the later error it does not cause: "in Aether, line 8 goes, with nothing in its
+  place: line 7's `{` opens the block already, and a second `{` would need a second `}`." The hints for a stray
+  `begin` or `end` say "with nothing in its place" too.
+
+## 2026-12-08-23
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A function's `begin` left behind.** Told "lines 7 to 9 are `fn FindItem(name: Text) -> Int {`", the model
+  replaced lines 7 and 8 and kept line 9's `begin` (round 1083), which was then told as `{`, a second brace. A lone
+  `begin` right below an Aether line that ends in `{` is now told to go: "in Aether, line 8 goes: line 7's `{`
+  opens the block, as this `begin` did."
+- **A told range names its last line** when that line is a lone `begin` or `end`, the line a model left behind
+  twice (rounds 1079 and 1083): "lines 7 to 9 are `fn FindItem(name: Text) -> Int {`. Line 9's `begin` is its
+  `{`.", and "Line 6's `end` is its `}`." for a record.
+
+## 2026-12-08-22
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A record's `end;` left behind.** Told "lines 1 to 6 are `type TItem { ... }`", the model replaced lines 1 to 5
+  and kept the `end;` (round 1079), which drew only "a block ends with `}`". A top-level `end` just below a
+  one-line Aether `type` is now told to go: "in Aether, line 2 goes: the record above it is Aether's `type` now,
+  which its `}` closes, so this `end` has nothing to close."
+
+## 2026-12-08-21
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **A Pascal program is told line by line in Aether's words**, as Perl, Dart, Lua and the others already were.
+  Its errors spoke of tokens, and the model mended by the token (round 1078 pasted the hint's template,
+  `TItem { field: Type; }`, over its record). Now the line the parser stops at is told whole:
+  - a `type` record, also one mended part way;
+  - a `const` array, whose unused slot at 0 keeps its indexes as written;
+  - the `var` section: names a function reads stay at the top, and the rest become `let` where they are first
+    set. An array of records grows by one where `Inc(n)` counts one more.
+  - a function's head, where `Result` becomes `result`, given back with `ret result;`;
+  - the main `begin ... end.` as `fn main() -> Void {`;
+  - the statements: `if`/`else` chains, `for ... to`, `while`, `repeat ... until`, `Val`, `Inc` and `Dec`,
+    `writeln` and `write` in `fx`, `Pos`, `Copy`, `Length`, `High`, `div` and `mod`;
+  - each `end` as the braces it closes.
+
+  A note counts the lines still Pascal and the forms they need. Following the hints alone, four Pascal programs
+  (three from the series, one written for the test) reach a program that compiles and prints what the Pascal
+  would.
+
+## 2026-12-08-20
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's Pascal series.
+
+- **Pascal's `uses SysUtils;`** was "missing operator or `=` between `uses` and `SysUtils`?", with a hint on two
+  expressions that the model took at its word (`uses; SysUtils;`, then "this expression has no effect."); both
+  forms are now "Aether has no `uses`.", told to delete the line.
+- **A Pascal record**, `TItem = record` under `type`, is no longer taken for Lua ("this is Lua: in Aether the line
+  is `TItem = record;`"): Lua's line hints leave a program with Pascal's `begin`, `end.`, `uses`, `program` or
+  `:=`.
+
+## 2026-12-08-19
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From the
+1.2 board's failing programs, walked along their hints.
+
+- **A width outside a print**, Pascal's `ret int_to_text(c):2;`, was "missing operator or `=` between `)` and
+  `:`?"; it is now "a width `:N` belongs in a print argument only.", and when the operand is a Text the hint
+  tells the line with the padding built, `repeat(" ", 2 - length(int_to_text(c))) + int_to_text(c)`, with `"0"`
+  for zeros.
+- **Swift's array of tuples**, `let edges: [(Int, Int, Int)] = ...`, was "missing operator or `=` between `[`
+  and `(`?"; it is TYPE-002, "`[(Int, Int, Int)]` is not an Aether type: an array is `T[]`, and an array element
+  cannot be a tuple.", with the record, `Pair[]`, and how its tuples and reads are written.
+- **A builtin's signature pasted as a line**, `get(m: Map[Text, T], k: Text, default: T) -> T`, was told "no
+  named values in a call" when a parameter's type held a comma; it gets the signature hint, as the others do.
+- **A bare `@post` or `@pre`**, with its condition on no line, had no hint; it is told to write the condition on
+  the same line, `@post result >= 0` (`result.0 <= result.1` for a tuple) or `@pre n > 0`.
+
+## 2026-12-08-18
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's round 1059, the OCaml program being mended along its hints.
+
+- **`let () =`** had TUP-001's headline for a call that is not a tuple function; it is now "`let () =` binds no
+  names, so it destructures nothing.", and outside an OCaml program the hint says that a call whose value goes
+  unused is a statement on its own and that a program's entry is `fn main() -> Void { ... }` (an OCaml program
+  keeps its own hint, the entry line and the `}` after the last).
+- **The note on an OCaml program's other lines** asked for `type Pair { k: Text; v: Int; }` wherever `fst`,
+  `snd` or a fold was left, even with a `Pair` declared; it now names the declared record's fields: "`fst p` is
+  `p.a` and `snd p` is `p.b`".
+
+## 2026-12-08-17
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. From a model
+tester's rounds 1056 and 1058, the OCaml program being mended along its hints.
+
+- **A parameter of tuples**, `fn max_by(xs: (Text, Int)[], best: (Text, Int))`, was told the record and "`Pair`
+  here", though the parameter is an array of them; it is told `Pair[]` there, and a parameter, field or array
+  of tuples is told how its tuples and reads are written: `new Pair { a: x, b: y }`, `.0` and `.1` as `.a` and
+  `.b`, and `let (x, y) = t;` as typed `let`s.
+- **OCaml's fold into pairs**, told to declare `type Pair { k: Text; v: Int; }`, now takes the field names of a
+  `Pair` the program declares already (round 1058's came from TUP-001's `a` and `b`), and says it is declared,
+  so the program never holds two.
+- **A `match` whose last arm is told `} else { ... }`** no longer adds "and a `}` closes the chain after its last
+  arm": the arm closes it, and round 1056 rightly added none.
+
+## 2026-12-08-16
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only. Each stop
+below is from the 1.2 board's failing programs walked along their hints, where the hint told no line to write.
+
+- **An array of tuples**, `let guests: (Int, Bool, Bool, Bool)[] = [(20, true, false, false), ...]`, was told
+  the record type and `Pair[]` alone; six programs stopped there with their literals and `let (a, b) = xs[i];`
+  lines still tuples. The hint now writes each part: a tuple it holds is `new Pair { a: x, b: y, ... }`, `.0`
+  and `.1` are `.a` and `.b`, and `let (x, y) = t;` is `let x: Int = t.a; let y: Bool = t.b;`. Followed by
+  hand, the first of them compiles and prints its answer.
+- **`let (mut val, mut state) = term(state);`**, Rust's `mut` in a destructuring, was "expected ')' to close
+  tuple destructuring pattern" with no hint (four stops); it is "a name in `let (a, b) = ...` takes no `mut`",
+  with the line without them.
+- **`let (v, ok) = get(memo, n, 0);`** was told only that `get` returns no tuple; the line is told as
+  `let ok = has(memo, n); let v = get(memo, n, 0);`.
+- **`fn line_value -> Real {`**, a method with no parameters written without `()`, was "expected '(' after
+  function name" with no hint; the line is told with its `()`.
+- **`toon_get_int_or(cap_node, 0)`**, the field's node and a fallback, was told to "drop the fallback and use
+  the 2-argument form", which takes a key it does not have (three stops); the hint now names both readings:
+  `toon_get_int_or(root, "cap", 0)`, or `toon_int_value(node)` for a node taken with `toon_key`.
+- **`use` with no module name** (a sentence at the top of the file, four stops) and **`mod` with none** had no
+  hint; each now says what the line takes and to delete it otherwise.
+
+Walked again, 361 of the 542 programs compile after their hints (355 on `2026-12-08-15`).
+
+## 2026-12-08-15
+
+The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.
+
+- **OCaml programs** are told line by line, as Perl's, Dart's, R's, Haskell's, C's, Python's, Lua's, Scala's,
+  Julia's and Elixir's are. A model tester's round 1049 had mended `let counts = Hashtbl.create 16` into
+  `Hashtbl.create; 16;` after the generic "missing operator ... or a `;`" hint, and round 1050 stopped there on
+  "this expression has no effect". A program with three OCaml marks or more (or one `Printf.printf "fmt" a b`) now
+  gets its line in Aether's words: `let () =` as `fn main() -> Void {`, `let [rec] f a b =` as an `fn` head with a
+  note when a parameter is a function the body calls, `ref`, `incr`, `:=` and `!r`, `Hashtbl.create`,
+  `replace`, `find_opt` with a default, and `fold` into a `Pair` record type, `match` on a split or a list as an
+  `if` chain on its length, `int_of_string_opt` pairs as `try_parse_int`, `List.iter (fun x -> ...)` as `loop`,
+  `List.sort` over pairs as `sorted_by_desc(sorted_by(...))`, a `(fun ...)` argument dropped from a call, and
+  `Printf.printf` as `fx { printf(...); }`; the first hint also lists the program's other OCaml forms once.
+  Walked from round 1050's program, with its two-function comparison mended by hand, every line is told and the
+  program compiles and runs.
+- **`let rec f a b =`**, OCaml's recursive function head, was "missing operator or `=` between `rec` and `f`?";
+  it is now "a function is not a `let` in Aether", told as the `fn` line, as `let f a b =` already was.
+
 ## 2026-12-08-14
 
 The front end, on `1.21-dev`; not a release. No program changes how it compiles or runs; hints only.

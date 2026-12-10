@@ -1,0 +1,1 @@
+hint: leave out `.iter()` and bind the list to a typed `let` first: `let items: Text[] = ["ERROR", "WARN", "INFO"];`, then write `loop lvl in items { ... }`.

@@ -1,0 +1,2 @@
+`[xs, 2, 3]` is a list of 3 items, the first of them the list itself
+line 3 is `xs = xs + [2, 3];`.

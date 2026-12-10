@@ -1,0 +1,1 @@
+hint: Rust's `insert` is true when the key was new: write `if !has(seen, w) {`, and `seen[w] = true;` first thing inside it.

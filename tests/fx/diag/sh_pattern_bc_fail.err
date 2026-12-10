@@ -1,0 +1,7 @@
+this is Bash
+`let c: Text = split(key, "|")[0];`
+`let i: Text = key[index_of(key, "|") + 1..];`
+`fx { println(upper(c), " ", i); }`
+`let x: Real = 1.50 * 3;`
+`fx { println(format_float(x, 2)); }`
+!7 / 2

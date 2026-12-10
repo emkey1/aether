@@ -10213,6 +10213,1214 @@ On dev `77d7157` (`2026-12-08-13`, hints only), to which the tool moved after ro
 
 On the same build. Line 5 became `loop j in 1..i {`, the model's own fix (the run-time hint gave none); nothing else changed. **The pasted answer is the build's**: the program runs and prints a wrong answer, "40-49: 2" five times and "60-69: 1" for Go's six buckets, and "median 42.0" for 20.0 (the top three and "skipped 4" are right), from round 1014's lost swap on line 6, `a[j] = a[j-1]; a[j-1] = a[j];`, which under D122 writes the caller's arrays (`keys` and `sorted`). With the swap through a `tmp` and Go's `j > 0 && a[j] < a[j-1]` test as a condition loop, the same program prints Go's output word for word (walked). No language fault: this is the silent wrong answer the lost-swap warning, an owner candidate, would catch.
 
+## The same tester's one thousand and forty-fourth round — 2026-12-08
+
+On the same build. Told that the buckets came out wrong and the median was not the middle value, the model rewrote the insertion sort's inner loop as a shifting one, its own: `let x = a[i]; let j = i;`, `loop j > 0 && a[j-1] > x { a[j] = a[j-1]; j = j - 1; }` and `a[j] = x;` after it; nothing else changed. **The pasted answer is the build's**: the program runs and prints the task's output word for word (six buckets from `0-9: 3`, `median 20.0`, `ivy 61`, `dee 55`, `ann 42`, `skipped 4`). That ends the Go series begun in round 1007, running and right, in 38 rounds.
+
+## The same tester's one thousand and forty-fifth round — 2026-12-08
+
+On the same build, a new series: a hurried model with OCaml habits, a new task (log lines "HH:MM LEVEL message": each level's count, most first, ties by name; the busiest hour; the longest message; the lines skipped). The model wrote 44 lines of OCaml as asked: top-level `let lines = [ "09:15 ERROR disk full"; ... ]` over four lines, `let skipped = ref 0`, `Hashtbl.create 16`, `let is_time t = match String.split_on_char ':' t with | [h; m] -> ...`, a `let rec max_by`, `let () = List.iter (fun line -> match ... with | t :: lvl :: rest when ... -> ... | _ -> incr skipped) lines;`, `Hashtbl.fold`, `List.sort` with two keys and `Printf.printf`. **The pasted answer is the build's**: SYN-001 on line 1, "Expected ']' to close `[v; n]`.", hint "`[v; n]` is n copies of one value; list several values with commas: `[a, b, c]`", no line told. Walked ahead, with commas line 1 gets TYPE-001 ("write the array type: `let lines: Text[] = [...];`").
+
+## The same tester's one thousand and forty-sixth round — 2026-12-08
+
+On the same build. Lines 1 to 4 took `,` for each `;` between the list's items, as the hint said; nothing else changed. **The pasted answer is not the build's**: the reply made no call (the run record says "runs in this turn: 0") and pasted round 1045's answer, the `[v; n]` SYN-001, under the mended program; the build gives TYPE-001 on line 1, "cannot infer the type of 'lines' from its initializer", hint "write the array type: `let lines: Text[] = [...];`". The server's check still passed the reply ("the program output quoted in the reply is a run's result, on the program it shows"): the quoted output was a run's, but of the program before the mend. `2026-12-08-14` tells line 1 of such a list with commas.
+
+## The same tester's one thousand and forty-seventh round — 2026-12-08
+
+On the same build. Line 1 took the hint's type, `let lines: Text[] = [ ...`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `let skipped = ref 0`, "missing operator or `=` between `ref` and `0`?", with the generic hint ("two expressions on one line need an operator between them, ..."); no line told. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. The tool moved to dev `ef3a4c6` (`2026-12-08-14`) after this round, with the same answer for this program; the `ref` line and the other OCaml lines are the next landing's.
+
+## The same tester's one thousand and forty-eighth round — 2026-12-08
+
+On dev `ef3a4c6` (`2026-12-08-14`), to which the tool moved after round 1047. Line 6 became `let skipped = 0`, the model's own (the hint told no line); nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `let counts = Hashtbl.create 16`, "missing operator or `=` between `create` and `16`?", with the generic hint. The rounds paused here while the owner published the 1.2 release, and went on at their word.
+
+## The same tester's one thousand and forty-ninth round — 2026-12-08
+
+On the same build. Line 7 became `let counts = Hashtbl.create; 16;`: the model took the generic hint's "or a `;` if they are separate statements" as the fix. **The pasted answer is the build's**: TYPE-001 on line 7, "cannot infer the type of 'counts' from its initializer", hint "add the value's type, for example `let counts: Real = ...;` (or Int, Text, Bool, Int[])", which names no map. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. Two misleading hints in a row on one OCaml line: the OCaml line hints in the works tell it `let counts: Map[Text, Int] = {};`.
+
+## The same tester's one thousand and fiftieth round — 2026-12-08
+
+On the same build. Line 7 took the TYPE-001 hint's advice and became `let counts: Map[Text, Int] = Hashtbl.create; 16;`, with the `; 16;` of round 1049 still on it; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, "this expression has no effect", hint "assign it (`x = ...;`), print it inside fx, or delete it", the third hint on that line in a row to tell no line. On the OCaml line hints of `2026-12-08-15` the line is told `let counts: Map[Text, Int] = {};`, "with no `Hashtbl.create` and no size", and so is round 1049's; walked from here, with `max_by`'s function parameter mended by hand, every line is told and the program compiles and runs.
+
+## The same tester's one thousand and fifty-first round — 2026-12-08
+
+On dev `0895ac7` (`2026-12-08-15`), to which the tool moved after round 1050: the first build with the OCaml line hints. Line 7 became the hint's `let counts: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `let hours = Hashtbl.create 16`, with the hint "a table is a map, `{}` with its key and value types: line 8 is `let hours: Map[Text, Int] = {};`, with the types the program puts in it. 32 more lines, 9 to 44, are still OCaml, and the build tells them one at a time: in Aether, a function is `fn f(x: T) -> R { ... }`, its value given with `ret`, an", with the note on the 32 other OCaml lines.
+
+## The same tester's one thousand and fifty-second round — 2026-12-08
+
+On the same build. **The reply made no call and sent another program:** in place of round 1051's OCaml program with line 8 mended, a C program for another task (grades counted from "name,grade" lines, the top student by A's), `#include` and all. The run record says "runs in this turn: 0", and the server flagged it ("the reply quotes program output, but no program was run in this turn"). The pasted answer is no run's: it is the build's SYN-001 for `#include` with "this is C:" put before the hint, words the build has no form of. The next round asks again for the OCaml mend.
+
+## The same tester's one thousand and fifty-third round — 2026-12-08
+
+On the same build, back on round 1051's OCaml program after round 1052's C, with one call (the server held back replies that quoted runs they did not get: 35 in its log, 33 after round 1050). Line 8 became the hint's `let hours: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `let longest = ref ""`, with the hint "in Aether, line 9 is `let longest = "";`. 31 more lines, 11 to 44, are still OCaml, and the build tells them one at a time: in Aether, a function is `fn f(x: T) -> R { ... }`, its value given with `ret`, and `let () =` is `fn main() -> Void {`; a variable changes in place: `let n = ref 0` is `let n ", with the note on the 31 other OCaml lines. The server held back 2 replies that quoted a run on other code than the code they showed, and asked again; the last was right.
+
+## The same tester's one thousand and fifty-fourth round — 2026-12-08
+
+On dev `510f9d2` (`2026-12-08-16`), to which the tool moved after round 1053 (its new hints are for other programs, and round 1053's answer was the same on it). Line 9 became the hint's `let longest = "";`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `let is_time t =`, with the hint "a function is `fn`, with typed parameters and its body in braces: line 11 is `fn is_time(t: T) -> R {`, each `T` the type of that parameter and `R` the type it gives back; the body gives its value with `ret`, and a `}` closes it after line 17. 30 more lines, 12 to 44, are still OCaml, and the build ", with the note on the 30 other OCaml lines.
+
+## The same tester's one thousand and fifty-fifth round — 2026-12-08
+
+On the same build. Line 11 became `fn is_time(t: Text) -> Bool {`, the hint's head with its `T` and `R` filled in with the right types, and a `}` went after line 17, where the hint put it; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `match String.split_on_char ':' t with`, told `let parts = split(t, ":");` with the arms as an `if` chain on `length(parts)` (line 13 `if length(parts) == 2 { let h = parts[0]; let m = parts[1];`, line 17 `} else { ret false; }`), and the note on the 29 other OCaml lines.
+
+## The same tester's one thousand and fifty-sixth round — 2026-12-08
+
+On the same build. Lines 12, 13 and 17 became the hint's `let parts = split(t, ":");`, `if length(parts) == 2 { let h = parts[0]; let m = parts[1];` and `} else { ret false; }`, word for word, and nothing else changed; no `}` was added for "a `}` closes the chain after its last arm", rightly, since the told last arm closes it (that clause is dropped when it does, in the next batch). **The pasted answer is the build's**: SYN-001 on line 14, the nested `(match int_of_string_opt h, int_of_string_opt m with`, told `let (a, ok_a) = try_parse_int(h); let (b, ok_b) = try_parse_int(m);` with its arms as `if ok_a && ok_b { ret a >= 0 && a <= 23 && b >= 0 && b <= 59;` and `} else { ret false; }`, and the note on the 26 other OCaml lines.
+
+## The same tester's one thousand and fifty-seventh round — 2026-12-08
+
+On the same build. Lines 14 to 16, the nested `match` on two `int_of_string_opt`s, became the hint's `let (a, ok_a) = try_parse_int(h); let (b, ok_b) = try_parse_int(m);`, `if ok_a && ok_b { ret a >= 0 && a <= 23 && b >= 0 && b <= 59;` and `} else { ret false; }`, word for word, and nothing else changed: `is_time` is Aether from end to end. **The pasted answer is the build's**: SYN-001 on line 20, `let rec max_by cmp xs best =`, "a function is not a `let` in Aether" (the `2026-12-08-15` detail for `let rec`), told `fn max_by(cmp: T, xs: T, best: T) -> R {` with the note that Aether passes no functions and the body calls `cmp`, and the note on the 23 other OCaml lines.
+
+## The same tester's one thousand and fifty-eighth round — 2026-12-08
+
+On the same build. Lines 20 to 23, `let rec max_by cmp xs best =` and its `match`, became the model's own `fn max_by(xs: (Text, Int)[], best: (Text, Int)) -> (Text, Int) { loop x in xs { if x.2 > best.2 { best = x; } } ret best; }` over six lines: `cmp` dropped as the hint said, the comparison written in the body, but tuple types for the parameters and `.2` for a pair's second item (a pair's items are `.0` and `.1`). Nothing else changed. **The pasted answer is the build's**: TUP-001 on line 20, "tuple types are return types only; a parameter cannot have one", hint "use a record: `type Pair { a: Text; b: Int; }`, then `Pair` here". **To mend:** the parameter is an array of them, so `Pair[]` is the type it needs, and the hint says nothing of the reads; and the OCaml hints for the fold at line 41 will ask for a `Pair` with `k` and `v`, a clash with this one's `a` and `b`. Both in the next batch.
+
+## The same tester's one thousand and fifty-ninth round — 2026-12-08
+
+On the same build. Lines 20 to 26 became the hint's `type Pair { a: Text; b: Int; }`, word for word, and `fn max_by(xs: Pair[], best: Pair) -> Pair { loop x in xs { if x.b > best.b { best = x; } } ret best; }`: `Pair` where the hint put it, `Pair[]` for the array on the model's own (the `2026-12-08-17` hint now says it), and `.b` for the second item. `max_by` is Aether from end to end. **The pasted answer is the build's**: TUP-001 on line 29, `let () =`, with the entry hint (`fn main() -> Void {` and a `}` after line 49) and the note on the 19 OCaml lines after it. The headline, "tuple destructuring target is not a known tuple-return function", reads `()` as an empty destructuring; the hint is right, and the headline waits.
+
+## The same tester's one thousand and sixtieth round — 2026-12-08
+
+On dev `2b6445b` (`2026-12-08-17`), to which the tool moved after round 1059. Line 29, `let () =`, became the hint's `fn main() -> Void {`, word for word, with the `}` after line 49, its last. The model ran that program twice, and both runs gave SYN-001 on line 30 with the told `loop line in lines {` for `List.iter (fun line ->` and `}` for line 41's `) lines;`. The program in the reply took both lines, word for word, but was not run: **the pasted answer is run 2's, of the program before** (the run record says so). On the program shown, the tool's binary gives SYN-001 on line 31, "'match' is not Aether syntax", told `let parts = split(line, " ");`, the `if` chain's first arm on line 32 and `} else { skipped += 1; }` for line 40's `| _ ->`.
+
+## The same tester's one thousand and sixty-first round — 2026-12-08
+
+On the same build. The model ran the program it showed this time, one run. Lines 31, 32 and 40, the `match` and its two arms' heads, became the hint's `let parts = split(line, " ");`, `if length(parts) >= 2 && is_time(parts[0]) && length(parts[2..]) > 0 { let t = parts[0]; let lvl = parts[1]; let rest = parts[2..];` and `} else { skipped += 1; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 33, told `let n = get(counts, lvl, 0);`, with the note on the 14 OCaml lines after it, and a second error on the same line, SCOPE-001 "identifier 'value' not in scope", "did you mean 'values'?", which is `Option.value` read after the parse failed: noise under a right first error.
+
+## The same tester's one thousand and sixty-second round — 2026-12-08
+
+On dev `c9c1708` (`2026-12-08-18`), to which the tool moved after round 1061. Line 33 became the hint's `let n = get(counts, lvl, 0);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `Hashtbl.replace counts lvl (n + 1);`, told `counts[lvl] = n + 1;`, with the note on the 13 other OCaml lines, and two more errors after it, on lines 35 and 36 (TYPE-001 and SCOPE-001), each with its line told: `let hh = t[0..2];` and `let h = get(hours, hh, 0);`. The server held back 2 replies that quoted a run on other code than the code they showed, and asked again; the last was right.
+
+## The same tester's one thousand and sixty-third round — 2026-12-08
+
+On the same build. Lines 34, 35 and 36 became the three lines round 1062's answer told, one for each error: `counts[lvl] = n + 1;`, `let hh = t[0..2];` and `let h = get(hours, hh, 0);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 37, told `hours[hh] = h + 1;`, with the note on the 10 other OCaml lines, and TYPE-001 on line 38, told `let msg = join(rest, " ");`. A second error after the first, on an OCaml line, tells that line too, so one answer can carry several.
+
+## The same tester's one thousand and sixty-fourth round — 2026-12-08
+
+On dev `39bcb38` (`2026-12-08-19`), to which the tool moved after round 1063. Line 37 became the hint's `hours[hh] = h + 1;`, word for word, line 38 became `let msg = join(rest, " ");`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 39, `if String.length msg > String.length !longest then longest := msg`, with the hint "in Aether, line 39 is `if length(msg) > length(longest) { longest = msg; }`.", with the note on the 8 other OCaml lines.
+
+## The same tester's one thousand and sixty-fifth round — 2026-12-08
+
+On the same build. Line 39 became the hint's `if length(msg) > length(longest) { longest = msg; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 42, `let pairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) counts [] in`, with the hint "a list holds no pairs, but the `Pair` record declared above does, and line 42 is `let pairs: Pair[] = []; loop a in keys(counts) { pairs = pairs + [new Pair { a: a, b: counts[a] }]; }`.", with the note on the 7 other OCaml lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and sixty-sixth round — 2026-12-08
+
+On the same build. Line 42 became the hint's `let pairs: Pair[] = []; loop a in keys(counts) { pairs = pairs + [new Pair { a: a, b: counts[a] }]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 43, `let sorted = List.sort (fun (a, x) (b, y) -> if x <> y then y - x else String.compare a b) pairs in`, with the hint "records sort by field, the minor key first: line 43 is `let sorted = sorted_by_desc(sorted_by(pairs, "a"), "b");`, with `pairs` the `Pair` records.", with the note on the 6 other OCaml lines.
+
+## The same tester's one thousand and sixty-seventh round — 2026-12-08
+
+On the same build. Line 43 became the hint's `let sorted = sorted_by_desc(sorted_by(pairs, "a"), "b");`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 44, `List.iter (fun (lvl, n) -> Printf.printf "%s: %d\n" lvl n) sorted;`, with the hint "in Aether, line 44 is `loop p in sorted { fx { printf("%s: %d\n", p.a, p.b); } }`.", with the note on the 5 other OCaml lines.
+
+## The same tester's one thousand and sixty-eighth round — 2026-12-08
+
+On the same build. Line 44 became the hint's `loop p in sorted { fx { printf("%s: %d\n", p.a, p.b); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `let hpairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) hours [] in`, with the hint "a list holds no pairs, but the `Pair` record declared above does, and line 45 is `let hpairs: Pair[] = []; loop a in keys(hours) { hpairs = hpairs + [new Pair { a: a, b: hours[a] }]; }`.", with the note on the 4 other OCaml lines.
+
+## The same tester's one thousand and sixty-ninth round — 2026-12-08
+
+On the same build. Line 45 became the hint's `let hpairs: Pair[] = []; loop a in keys(hours) { hpairs = hpairs + [new Pair { a: a, b: hours[a] }]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `let busiest = max_by (fun (a, x) (b, y) -> if x <> y then x - y else String.compare b a) hpairs ("00", -1) in`, with the hint "in Aether, line 46 is `let busiest = max_by(hpairs, new Pair { a: "00", b: -1 });`, without the `fun` argument: Aether passes no functions, so the function called makes that comparison in its own body.", with the note on the 3 other OCaml lines.
+
+## The same tester's one thousand and seventieth round — 2026-12-08
+
+On the same build. Line 46 became the hint's `let busiest = max_by(hpairs, new Pair { a: "00", b: -1 });`, word for word, and the model added `main();` as a new last line on its own: a top-level call of `main`, which the build accepts and which does not run `main` twice, so it changes nothing. **The pasted answer is the build's**: SYN-001 on line 47, told `fx { printf("busiest hour %s\n", busiest.a); }`.
+
+## The same tester's one thousand and seventy-first round — 2026-12-08
+
+On the same build. Line 47 became the hint's `fx { printf("busiest hour %s\n", busiest.a); }`, word for word, and the `main();` added in round 1070 went, as the round said it was not needed; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 48, told `fx { printf("longest: %s\n", longest); }`.
+
+## The same tester's one thousand and seventy-second round — 2026-12-08
+
+On the same build. Line 48 became the hint's `fx { printf("longest: %s\n", longest); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 49, `Printf.printf "skipped %d\n" !skipped`, with the hint "in Aether, line 49 is `fx { printf("skipped %d\n", skipped); }`.".
+
+## The same tester's one thousand and seventy-third round — 2026-12-08
+
+On the same build. Line 49 became the hint's `fx { printf("skipped %d\n", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's, and the output is the task's**: `ERROR: 4`, `INFO: 2`, `WARN: 2`, `DEBUG: 1` (most lines first, ties by name), `busiest hour 09` (09, 10 and 11 have three lines each, and the earliest wins), `longest: too many things in this message`, `skipped 4` (`bad line`, `abc`, `xx:99 ERROR bad hour` and the empty text). **The OCaml series ends here**: 29 rounds from round 1045's first try to a right answer. From round 1051, the first on a build with the OCaml line hints (`2026-12-08-15`), the rounds took the told lines word for word, one error's line or, from round 1063, several at once, but for round 1052 (no call, and a C program for another task), 1058 (its own `max_by` with tuple types and `.2`), 1059 (`Pair[]` on its own beside the told record), 1060 (a paste from the run before) and 1070 (an extra `main();`). Its findings shipped in `2026-12-08-15` to `-18`: OCaml's lines told one at a time with a note on the rest, `let rec` heads, the `match` arms as an `if` chain, the folds into a `Pair` record (a declared one reused), tuple parameters and arrays as `Pair` and `Pair[]` with their reads, and `let () =`'s own headline.
+
+## The same tester's one thousand and seventy-fourth round — 2026-12-08
+
+On the same build. **The Pascal series begins**, on a new task (from stock texts "item,change", skip the lines without exactly two parts or whose change is not a whole number, and count them; each item by name with its final stock; the items whose stock fell below zero at some point, on one line; the item with the largest final stock, ties by name; the lines skipped). The model wrote it as a hurried model with Pascal habits would, 104 lines where about 45 were asked: `program Stock;`, `uses SysUtils;`, a `type` block with `TItem = record ... end;`, a `const` array `array[1..12] of string` of texts in single quotes over three lines, a `var` block of nine names, `function FindItem(const name: string): integer;` with its own `var` and `Result :=`, and a main `begin ... end.` with `:=`, 1-based `for i := 1 to High(moves) do`, `Pos` and `Copy`, `Val(qs, q, code)`, `Inc`, nested `if ... then ... else begin ... end`, a bubble sort through a temporary record, `writeln`, `write` and a bare `writeln;`. Its data gives `bolt: 2`, `nut: 6`, `screw: 6`, `washer: -1`, `below zero: bolt nut washer`, `largest: nut 6`, `skipped 3`. **The pasted answer is the build's**: SYN-001 on line 1, "Aether has no `program` header.", told to delete the line. Checked ahead: `uses SysUtils;` drew "missing operator or `=` between `uses` and `SysUtils`?", and the `type` block was taken for Lua ("this is Lua: in Aether the line is `TItem = record;`"); both are mended for the next build.
+
+## The same tester's one thousand and seventy-fifth round — 2026-12-08
+
+On the same build. Line 1, `program Stock;`, was deleted as told, and nothing else changed. **The pasted answer is the build's**: SYN-001 on the new line 1, "missing operator or `=` between `uses` and `SysUtils`?", with the generic hint on two expressions on one line, as round 1074 found ahead; `uses` has its own headline, "Aether has no `uses`.", and "delete the line" in the next build.
+
+## The same tester's one thousand and seventy-sixth round — 2026-12-08
+
+On the same build. Line 1 became `uses; SysUtils;`, the generic hint's "or a `;` if they are separate statements" taken at its word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 1, "this expression has no effect.", with "assign it (`x = ...;`), print it inside fx, or delete it.". The next build says "Aether has no `uses`." and "delete the line" for this form too (fixture `pascal_uses_split_fail`).
+
+## The same tester's one thousand and seventy-seventh round — 2026-12-08
+
+On the same build. Line 1, `uses; SysUtils;`, was deleted, as "or delete it" said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, "a `type` has no `=` after its name.", with the Lua hint this series found ahead in round 1074 ("this is Lua: in Aether the line is `TItem = record;`", and 21 more lines "still Lua"). `2026-12-08-20` landed after this round (`c0fe77f`): `uses` in both forms told to go, and Pascal no longer read as Lua.
+
+## The same tester's one thousand and seventy-eighth round — 2026-12-08
+
+On `2026-12-08-20` (`c0fe77f`), switched in before this round. For round 1077's program it said "a `type` has no `=` after its name." with the hint "write `type TItem { field: Type; }`.". Line 2 became `TItem { field: Type; }`: the template pasted word for word. The record's field lines and its `end;` stayed, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 3, "missing operator or `=` between `name` and `:`?", with the generic hint about two expressions on one line, which tells no line. `2026-12-08-21` landed after this round (`5e93286`): it tells a Pascal program whole, unit by unit (`pascal_hints.c`). For this program it says "in Aether, lines 1 to 6 are `type TItem { name: Text; qty: Int; low: Bool; }`.", template line or not (fixture `pascal_mended_record_fail`), and following its hints alone the program reaches one that compiles and prints what the Pascal would.
+
+## The same tester's one thousand and seventy-ninth round — 2026-12-08
+
+On `2026-12-08-21` (`5e93286`), switched in before this round. For round 1078's program it said "in Aether, lines 1 to 6 are `type TItem { name: Text; qty: Int; low: Bool; }`.", followed by the note on the 86 lines still Pascal. Lines 1 to 5 became that line, but line 6, the record's `end;`, stayed, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, "`end` is not Aether syntax.", with "a block ends with `}`, as it begins with `{`.", which tells no line. `2026-12-08-22` landed after this round (`bc7e5eb`): it tells a top-level `end` just below a one-line Aether `type` to go: "in Aether, line 2 goes: the record above it is Aether's `type` now, which its `}` closes, so this `end` has nothing to close." (fixture `pascal_stray_end_fail`). Following the hints alone from there, the program reaches one that compiles and prints what the Pascal would.
+
+## The same tester's one thousand and eightieth round — 2026-12-08
+
+On dev `bc7e5eb` (`2026-12-08-22`), to which the tool moved after round 1079. Line 2 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 4, `moves: array[1..12] of string =`, told whole, "lines 3 to 6 are `let moves: Text[] = ["", "bolt,5", "nut,3", "bolt,-7", "washer,2", "oops", "nut,-4", "gear,x", "screw,6", "gear,1,2", "nut,7", "bolt,4", "washer,-3"];`", with the note on the 82 other Pascal lines. The server held back 2 replies that quoted a run on other code than the code they showed, and asked again; the last was right.
+
+## The same tester's one thousand and eighty-first round — 2026-12-08
+
+On the same build. Lines 3 to 6 became the hint's one line, `let moves: Text[] = ["", "bolt,5", "nut,3", "bolt,-7", "washer,2", "oops", "nut,-4", "gear,x", "screw,6", "gear,1,2", "nut,7", "bolt,4", "washer,-3"];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 5, `var`, told whole, "lines 5 to 10 are `let items: TItem[] = [new TItem { name: "", qty: 0, low: false }]; let n = 0;`", with the note on the 76 other Pascal lines.
+
+## The same tester's one thousand and eighty-second round — 2026-12-08
+
+On the same build. Lines 5 to 10 became the hint's one line, `let items: TItem[] = [new TItem { name: "", qty: 0, low: false }]; let n = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `function FindItem(const name: string): integer;`, told whole, "lines 7 to 9 are `fn FindItem(name: Text) -> Int {`", with the note on the 73 other Pascal lines.
+
+## The same tester's one thousand and eighty-third round — 2026-12-08
+
+On the same build. For round 1082's program it said "in Aether, lines 7 to 9 are `fn FindItem(name: Text) -> Int {`." and the note on `Result`. Lines 7 and 8 became that line, but line 9, the function's `begin`, stayed, as the record's `end;` had in round 1079, and nothing else changed. **The pasted answer is the build's**: FLOW-001 on line 8, "value computed and discarded; Aether has no implicit return.", with "in Aether, line 8 is `{`.", a wrong hint: a second brace after the head's. `2026-12-08-23` landed after this round (`b228812`): it tells a lone `begin` right below an Aether line that ends in `{` to go ("in Aether, line 8 goes: line 7's `{` opens the block, as this `begin` did.", fixture `pascal_stray_begin_fail`). A told range whose last line is a lone `begin` or `end` now names it too ("Line 9's `begin` is its `{`."). Following the hints alone from there, the program reaches one that compiles and prints what the Pascal would.
+
+## The same tester's one thousand and eighty-fourth round — 2026-12-08
+
+On dev `b228812` (`2026-12-08-23`), to which the tool moved after round 1083. For round 1083's program it said "in Aether, line 8 goes: line 7's `{` opens the block, as this `begin` did.". Line 8 did not go: it became `{`, the `begin` read as the brace it stood for, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `Result := -1;`, told `let result = -1;`, with the note on the 72 other Pascal lines. The extra `{` parses as a second block and would break the function's end later. `2026-12-08-24` landed after this round (`6456a21`): it tells a lone `{` right below a line that ends in `{` to go, ahead of the later error ("in Aether, line 8 goes, with nothing in its place: line 7's `{` opens the block already, and a second `{` would need a second `}`.", fixture `pascal_stray_brace_fail`), and each stray line's hint says "with nothing in its place". Following the hints alone from there, the program reaches one that compiles and prints what the Pascal would.
+
+## The same tester's one thousand and eighty-fifth round — 2026-12-08
+
+On dev `6456a21` (`2026-12-08-24`), to which the tool moved after round 1084. Line 8 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `Result := -1;`, with the hint "in Aether, line 8 is `let result = -1;`.", with the note on the 72 other Pascal lines.
+
+## The same tester's one thousand and eighty-sixth round — 2026-12-08
+
+On the same build. Line 8 became the hint's `let result = -1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `for k := 1 to n do`, told whole, "lines 9 to 11 are `loop k in 1..n + 1 { if items[k].name == name { result = k; } }`", with the note on the 69 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and eighty-seventh round — 2026-12-08
+
+On the same build. Lines 9 to 11 became the hint's one line, `loop k in 1..n + 1 { if items[k].name == name { result = k; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: FLOW-001 on line 10, `end;`, with the hint "in Aether, line 10 is `ret result; }`.", with the note on the 68 other Pascal lines.
+
+## The same tester's one thousand and eighty-eighth round — 2026-12-08
+
+On the same build. Line 10 became the hint's `ret result; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `begin`, with the hint "in Aether, line 12 is `fn main() -> Void {`. The program's `begin ... end.` is its entry, `fn main() -> Void { ... }`.", with the note on the 67 other Pascal lines.
+
+## The same tester's one thousand and eighty-ninth round — 2026-12-08
+
+On the same build. Line 12 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `n := 0;`, with the hint "in Aether, line 13 is `n = 0;`.", with the note on the 66 other Pascal lines.
+
+## The same tester's one thousand and ninetieth round — 2026-12-08
+
+On the same build. Line 13 became the hint's `n = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 14, `skipped := 0;`, with the hint "in Aether, line 14 is `let skipped = 0;`.", with the note on the 65 other Pascal lines.
+
+## The same tester's one thousand and ninety-first round — 2026-12-08
+
+On the same build. Line 14 became the hint's `let skipped = 0;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 15, `for i := 1 to High(moves) do`, told whole, "lines 15 to 16 are `loop i in 1..length(moves) {`", with the note on the 63 other Pascal lines.
+
+## The same tester's one thousand and ninety-second round — 2026-12-08
+
+On the same build. Lines 15 to 16 became the hint's one line, `loop i in 1..length(moves) {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `s := moves[i];`, with the hint "in Aether, line 16 is `let s = moves[i];`.", with the note on the 62 other Pascal lines.
+
+## The same tester's one thousand and ninety-third round — 2026-12-08
+
+On the same build. Line 16 became the hint's `let s = moves[i];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `p := Pos(',', s);`, with the hint "in Aether, line 17 is `let p = index_of(s, ",") + 1;`.", with the note on the 61 other Pascal lines.
+
+## The same tester's one thousand and ninety-fourth round — 2026-12-08
+
+On the same build. Line 17 became the hint's `let p = index_of(s, ",") + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `if p = 0 then`, told whole, "lines 18 to 21 are `if p == 0 { skipped += 1; } else {`", with the note on the 57 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and ninety-fifth round — 2026-12-08
+
+On the same build. Lines 18 to 21 became the hint's one line, `if p == 0 { skipped += 1; } else {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 19, `name := Copy(s, 1, p - 1);`, with the hint "in Aether, line 19 is `let name = s[0..p - 1];`.", with the note on the 56 other Pascal lines.
+
+## The same tester's one thousand and ninety-sixth round — 2026-12-08
+
+On the same build. Line 19 became the hint's `let name = s[0..p - 1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 20, `qs := Copy(s, p + 1, Length(s));`, with the hint "in Aether, line 20 is `let qs = s[p..p + length(s)];`.", with the note on the 55 other Pascal lines.
+
+## The same tester's one thousand and ninety-seventh round — 2026-12-08
+
+On the same build. Line 20 became the hint's `let qs = s[p..p + length(s)];`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 21, `if Pos(',', qs) > 0 then`, told whole, "lines 21 to 24 are `if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {`", with the note on the 51 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand and ninety-eighth round — 2026-12-08
+
+On the same build. For round 1097's program it said "in Aether, lines 21 to 24 are `if index_of(qs, ",") + 1 > 0 { skipped += 1; } else {`. Line 24's `begin` is its `{`." Lines 21 to 23 became that line, word for word, but line 24, the `begin`, stayed, now as line 22, as the function's `begin` had in round 1083, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 22, with the hint "in Aether, line 22 goes, with nothing in its place: line 21's `{` opens the block already, as this `begin` did.", with the note on the 51 other Pascal lines. The 2026-12-08-24 stray hint caught it in one round. It is the third range whose last line, a `begin` or `end`, was left (1079, 1083, 1098), and the first since 2026-12-08-23 made the hint name that line.
+
+## The same tester's one thousand and ninety-ninth round — 2026-12-09
+
+On the same build. Line 22 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 22, `Val(qs, q, code);`, with the hint "in Aether, line 22 is `let (q, ok) = try_parse_int(qs);`.", with the note on the 50 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundredth round — 2026-12-09
+
+On the same build. Line 22 became the hint's `let (q, ok) = try_parse_int(qs);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 23, `if code <> 0 then`, told whole, "lines 23 to 26 are `if !ok { skipped += 1; } else {`", with the note on the 46 other Pascal lines.
+
+## The same tester's one thousand one hundred and first round — 2026-12-09
+
+On the same build. For round 1100's program it said "in Aether, lines 23 to 26 are `if !ok { skipped += 1; } else {`. Line 26's `begin` is its `{`." Lines 23 to 25 became that line, word for word, but line 26, the `begin`, stayed, now as line 24, as in round 1098, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, with the hint "in Aether, line 24 goes, with nothing in its place: line 23's `{` opens the block already, as this `begin` did.", with the note on the 46 other Pascal lines. The same shape, `if ... then`, one statement, `else`, `begin`, was taken whole in round 1095 and in part in rounds 1098 and 1101, so the hint's wording is left as it is: the stray hint mends the part in one round.
+
+## The same tester's one thousand one hundred and second round — 2026-12-09
+
+On the same build. Line 24 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 24, `j := FindItem(name);`, with the hint "in Aether, line 24 is `let j = FindItem(name);`.", with the note on the 45 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and third round — 2026-12-09
+
+On the same build. Line 24 became the hint's `let j = FindItem(name);`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `if j < 1 then`, told whole, "lines 25 to 26 are `if j < 1 {`", with the note on the 43 other Pascal lines.
+
+## The same tester's one thousand one hundred and fourth round — 2026-12-09
+
+On the same build. Lines 25 to 26 became the hint's one line, `if j < 1 {`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 26, `Inc(n);`, with the hint "in Aether, line 26 is `n += 1; items = items + [new TItem { name: "", qty: 0, low: false }];`.", with the note on the 42 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and fifth round — 2026-12-09
+
+On the same build. Line 26 became the hint's `n += 1; items = items + [new TItem { name: "", qty: 0, low: false }];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `j := n;`, with the hint "in Aether, line 27 is `j = n;`.", with the note on the 41 other Pascal lines.
+
+## The same tester's one thousand one hundred and sixth round — 2026-12-09
+
+On the same build. Line 27 became the hint's `j = n;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 28, `items[j].name := name;`, with the hint "in Aether, line 28 is `items[j].name = name;`.", with the note on the 40 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and seventh round — 2026-12-09
+
+On the same build. Line 28 became the hint's `items[j].name = name;`, word for word, and nothing else changed, but the program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher. **The pasted answer is the build's**: SYN-001 on line 30, `items[j].qty := 0;`, with the hint "in Aether, line 30 is `items[j].qty = 0;`.", with the note on the 39 other Pascal lines. The reply's program with that blank first line has the run record's sha256 `c6e2d54afabe`, and the tool's binary gives it the pasted answer word for word; without the blank line it gives line 29.
+
+## The same tester's one thousand one hundred and eighth round — 2026-12-09
+
+On the same build. Line 29 became the hint's `items[j].qty = 0;`, word for word, and line 30, `items[j].low := false;`, became `items[j].low = false;`, by the note's `x := e` is `x = e;`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `end;`, with the hint "in Aether, line 31 is `}`.", with the note on the 37 other Pascal lines.
+
+## The same tester's one thousand one hundred and ninth round — 2026-12-09
+
+On the same build. Line 31 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 32, `items[j].qty := items[j].qty + q;`, with the hint "in Aether, line 32 is `items[j].qty = items[j].qty + q;`.", with the note on the 36 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and tenth round — 2026-12-09
+
+On the same build. Line 32 became the hint's `items[j].qty = items[j].qty + q;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 33, `if items[j].qty < 0 then`, told whole, "lines 33 to 34 are `if items[j].qty < 0 { items[j].low = true; }`", with the note on the 34 other Pascal lines.
+
+## The same tester's one thousand one hundred and eleventh round — 2026-12-09
+
+On the same build. Lines 33 to 34 became the hint's one line, `if items[j].qty < 0 { items[j].low = true; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `end;`, with the hint "in Aether, line 34 is `}`.", with the note on the 33 other Pascal lines.
+
+## The same tester's one thousand one hundred and twelfth round — 2026-12-09
+
+On the same build. Line 34 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 35, `end;`, with the hint "in Aether, line 35 is `}`.", with the note on the 32 other Pascal lines.
+
+## The same tester's one thousand one hundred and thirteenth round — 2026-12-09
+
+On the same build. Line 35 became the hint's `}`, word for word, and the tester went on to lines 39 to 42, by the note: `for i := 1 to n - 1 do` became `loop i in 1..n {`, `for j := 1 to n - i do` became `loop j in 1..n - i + 1 {`, and `if items[j].name > items[j + 1].name then` with its `begin` became `if items[j].name > items[j + 1].name {`, all three right, and nothing else changed. The two loops' braces have no `end;` to become their `}` yet: the Pascal loops had no `begin`. **The pasted answer is the build's**: SYN-001 on line 36, `end;`, with the hint "in Aether, line 36 is `}`.", with the note on the 27 other Pascal lines.
+
+## The same tester's one thousand one hundred and fourteenth round — 2026-12-09
+
+On the same build. The tool ran round 1113's program with line 36 made the hint's `}`, word for word, and nothing else changed (the run record's sha256 `4f31a188449f`). **The pasted answer is the build's** for that run: SYN-001 on line 37, `end;`, with the hint "in Aether, line 37 is `}`.", with the note on the 26 other Pascal lines. The reply's program goes one step further, with line 37 made `}` by that answer, but it was not run; for it the build gives SYN-001 on line 42, `tmp := items[j];`, told `let tmp = items[j];`. `2026-12-09-1` landed after this round (`eb2cd7b`): an `end` also closes the blocks the program's own Aether lines opened above it when the next line is indented back out of them, for the two loops written ahead in round 1113 ("in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47 is indented back out of them.").
+
+## The same tester's one thousand one hundred and fifteenth round — 2026-12-09
+
+On dev `eb2cd7b` (`2026-12-09-1`), to which the tool moved after round 1114. Line 42 became the hint's `let tmp = items[j];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 43, `items[j] := items[j + 1];`, with the hint "in Aether, line 43 is `items[j] = items[j + 1];`.", with the note on the 24 other Pascal lines. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and sixteenth round — 2026-12-09
+
+On the same build. Line 43 became the hint's `items[j] = items[j + 1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 44, `items[j + 1] := tmp;`, with the hint "in Aether, line 44 is `items[j + 1] = tmp;`.", with the note on the 23 other Pascal lines.
+
+## The same tester's one thousand one hundred and seventeenth round — 2026-12-09
+
+On the same build. Line 44 became the hint's `items[j + 1] = tmp;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 45, `end;`, with the hint "in Aether, line 45 is `} } }`. Its `end` also closes the blocks of lines 40 and 39, as line 47 is indented back out of them.", with the note on the 22 other Pascal lines.
+
+## The same tester's one thousand one hundred and eighteenth round — 2026-12-09
+
+On the same build. Line 45 became the hint's `} } }`, word for word, which closes the two loops the tester had written ahead in round 1113 as well as the `if`, and the tester went on to lines 47 and 48, `for i := 1 to n do` and its `writeln`, which became `loop i in 1..n + 1 { fx { println(items[i].name, ": ", items[i].qty); } }`, the line the build tells for them next, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 50, `found := false;`, told `let found = false;`, with the note on the 19 other Pascal lines. The 2026-12-09-1 hint was taken on the first try.
+
+## The same tester's one thousand one hundred and nineteenth round — 2026-12-09
+
+On the same build. Line 50 became the hint's `let found = false;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 51, `for i := 1 to n do`, told whole, "lines 51 to 53 are `loop i in 1..n + 1 { if items[i].low {`", with the note on the 16 other Pascal lines. The program the tool ran began with a blank line that the reply's code block leaves out, so the pasted answer counts every line one higher; the tool's binary gives that program the pasted answer word for word. The server held back 2 replies that quoted a run on other code than the code they showed, and asked again; the last was right.
+
+## The same tester's one thousand one hundred and twentieth round — 2026-12-09
+
+On the same build. Lines 51 to 53 became the hint's one line, `loop i in 1..n + 1 { if items[i].low {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 53, `found := true;`, with the hint "in Aether, line 53 is `found = true;`.", with the note on the 15 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-first round — 2026-12-09
+
+On the same build. Line 53 became the hint's `found = true;`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 54, `end;`, with the hint "in Aether, line 54 is `} }`. Its `end` closes the 2 braces line 51 opened.", with the note on the 14 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-second round — 2026-12-09
+
+On the same build. Line 54 became the hint's `} }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 55, `if not found then write(' none');`, with the hint "in Aether, line 55 is `if !found { fx { print(" none"); } }`.", with the note on the 13 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-third round — 2026-12-09
+
+On the same build. Line 55 became the hint's `if !found { fx { print(" none"); } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 56, `writeln;`, with the hint "in Aether, line 56 is `fx { println(); }`.", with the note on the 12 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Line 56 became the hint's `fx { println(); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 58, `if n > 0 then`, told whole, "lines 58 to 59 are `if n > 0 {`", with the note on the 10 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-fifth round — 2026-12-09
+
+On the same build. Lines 58 to 59 became the hint's one line, `if n > 0 {`, word for word, and nothing else changed, in the program the tool ran. **The pasted answer is the build's**: SYN-001 on line 59, `j := 1;`, with the hint "in Aether, line 59 is `let j = 1;`.", with the note on the 9 other Pascal lines. The reply's program goes one step further, with line 59 made `let j = 1;` by that answer, but it was not run; for it the build gives SYN-001 on line 60, with the hint "in Aether, lines 60 to 62 are `loop i in 2..n + 1 { if items[i].qty > items[j].qty { j = i; } }`." The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and twenty-sixth round — 2026-12-09
+
+On the same build. Lines 60 to 62 became the hint's one line, `loop i in 2..n + 1 { if items[i].qty > items[j].qty { j = i; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 62, `end;`, with the hint "in Aether, line 62 is `}`.", with the note on the 5 other Pascal lines.
+
+## The same tester's one thousand one hundred and twenty-seventh round — 2026-12-09
+
+On the same build. Line 62 became the hint's `}`, word for word, and nothing else changed, but no program was run in this turn. The server held back the first reply, which quoted a run it had not made, and asked again; the second reply made other tool calls, still no run, and quoted one again, and the run record says "runs in this turn: 0" with its check that the reply quotes program output no program gave. **The pasted answer is not the build's**: SYN-001 on line 61, `writeln('largest: ', ...)`, with the hint "in Aether, line 61 is `fx { println("largest: ", items[j].name, " ", items[j].qty); }`.", from a scratch folder no run made. The build gives the program SYN-001 on line 65, `end.`, told `}`, with the note on the 4 other Pascal lines: `writeln('largest: ', ...)` parses as a call, so its FX-001 comes after the parse errors. It is the third reply since round 1000 to quote a run with none behind it, after rounds 1031 and 1052.
+
+## The same tester's one thousand one hundred and twenty-eighth round — 2026-12-09
+
+On the same build. Line 65 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 49, `write('below zero:');`, with the hint "put it in an `fx { ... }` block in this function's own body: an `fx` block around a call of this function does not count".
+
+## The same tester's one thousand one hundred and twenty-ninth round — 2026-12-09
+
+On the same build. Round 1128's answer was FX-001 on line 49, `write('below zero:');`, with the hint "put it in an `fx { ... }` block in this function's own body", and three more FX-001 errors on lines 52, 61 and 64 with no hint of their own. All four lines went into `fx { ... }` blocks, `fx { write('below zero:'); }` and the like, and nothing else changed. **The program compiles and runs**, and the pasted answer is the build's: exit 0 and the seven lines `bolt: 2`, `nut: 6`, `screw: 6`, `washer: -1`, `below zero: bolt nut washer`, `largest: nut 6`, `skipped 3`, the output of the hand translation of the task word for word. **The Pascal series ends**: begun in round 1074 with 104 lines of Pascal, it reached a running program in 56 rounds, the tester taking the build's told line each round except where this ledger says otherwise, over six landings (`2026-12-08-20` to `2026-12-08-24` and `2026-12-09-1`). The FX-001 hint's second clause, about an `fx` block around a call of this function, says nothing that applies in `main`.
+
+## The same tester's one thousand one hundred and thirtieth round — 2026-12-09
+
+On the same build. **The Rust series begins**, on a new task (from log texts "LEVEL message", skip the lines whose level is not ERROR, WARN or INFO or whose message is empty, and count them; the count of each level in the order ERROR, WARN, INFO; the longest message with its level, ties to the first seen; the words that appear in more than one message, sorted, on one line, or `none`; the lines skipped). The model wrote it as a hurried model with Rust habits would, 57 lines: `use std::collections::{HashMap, HashSet};`, `fn main() {` with no return type, `let logs = vec![...]` over four lines, `let mut counts: HashMap<&str, i32> = HashMap::new();`, two `String::new()`, `for line in logs.iter() {`, `line.splitn(2, ' ').collect()` into a `Vec<&str>`, `match parts[0] { "ERROR" | "WARN" | "INFO" => {}, _ => { skipped += 1; continue; } }`, `msg.is_empty()`, `*counts.entry(level).or_insert(0) += 1;`, `.to_string()`, a `HashSet` per message tested by `if seen.insert(w)` over `msg.split_whitespace()`, `for lvl in ["ERROR", "WARN", "INFO"].iter()` with `counts.get(lvl).unwrap_or(&0)`, a closure chain `word_count.iter().filter(|(_, &c)| c > 1).map(|(w, _)| w.clone()).collect()` over four lines, `rep.sort();`, `rep.is_empty()`, `rep.join(" ")` and five `println!`s. **The pasted answer is the build's**: SYN-001 on line 1, "unexpected token ':'; this construct could not be parsed.", with the generic hint "check this line against the Aether guide (fn/type/let/const/loop/if/fx/par forms)." Walked ahead, taking each told line: ten stops were told too little, the `use` line (the generic hint), `String::new()` (a module's export, `String.new(...)`), the `word_count` declaration (an example named `counts`), `splitn` ("only a `type` declares methods"), the `entry` line (no hint at all), `if seen.insert(w)` (`seen[w] = true;`, the test lost), the `.iter()` over a list literal (`let items: Int[] = ...;`), `.unwrap_or(&0)` (the default left out), the closure chain (only "loop over the keys") and `println!` with `rep.join(" ")` (the call copied as written, the next stop). **Shipped in 2026-12-09-2** (ten `rust_*_fail` fixtures): each is told its line in Aether's words, and the walk reaches a run that prints the task's output, `ERROR: 3`, `WARN: 2`, `INFO: 2`, `longest: ERROR network timeout on node 3`, `repeated: 3 disk full low node on`, `skipped 6`.
+
+## The same tester's one thousand one hundred and thirty-first round — 2026-12-09
+
+On dev `099150f` (`2026-12-09-2`), to which the tool moved after round 1130. Line 1 was left out, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 1, `fn main() {`, with the hint "write `fn main() -> Void { ... }`: every function names its return type, `Void` when it returns nothing.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and thirty-second round — 2026-12-09
+
+On the same build. Line 1 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, `let logs = vec!["ERROR disk full", "WARN low memory on node 3", "INFO user login",`, with the hint "a list is written in brackets alone: `[1, 2, 3]`.".
+
+## The same tester's one thousand one hundred and thirty-third round — 2026-12-09
+
+On the same build. Line 2's `vec![` became `[`, by the hint "a list is written in brackets alone: `[1, 2, 3]`.", and nothing else changed; the hint wrote no line of the program's own, as the `vec!` hint reads its values on the macro's line only and this list runs over four. **The pasted answer is the build's**: TYPE-001 on line 2, "cannot infer the type of 'logs' from its initializer.", with the hint "write the array type: `let logs: Text[] = [...];`."
+
+## The same tester's one thousand one hundred and thirty-fourth round — 2026-12-09
+
+On the same build. Line 2 became `let logs: Text[] = ["ERROR disk full", "WARN low memory on node 3", "INFO user login",`, the hint's `let logs: Text[] = [...];` with the list as it stood, and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 6, `let mut counts: HashMap<&str, i32> = HashMap::new();`, with the hint "write the line as `let counts: Map[Text, Int] = {};`."
+
+## The same tester's one thousand one hundred and thirty-fifth round — 2026-12-09
+
+On the same build. Line 6 became the hint's `let counts: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `let mut best_level = String::new();`, with the hint "an empty Text is `""`: write `""`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and thirty-sixth round — 2026-12-09
+
+On the same build. Line 8 became `let mut best_level = "";`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `let mut best_msg = String::new();`, with the hint "an empty Text is `""`: write `""`.".
+
+## The same tester's one thousand one hundred and thirty-seventh round — 2026-12-09
+
+On the same build. Line 9 became `let mut best_msg = "";`, by the hint, and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 10, `let mut word_count: HashMap<String, i32> = HashMap::new();`, with the hint "write the line as `let word_count: Map[Text, Int] = {};`.".
+
+## The same tester's one thousand one hundred and thirty-eighth round — 2026-12-09
+
+On the same build. The program is round 1137's, unchanged: line 10, `let mut word_count: HashMap<String, i32> = HashMap::new();`, was not mended by that round's hint, "write the line as `let word_count: Map[Text, Int] = {};`." The run record shows one run, on that program, so the slip is in the mend, not in the paste. **The pasted answer is the build's**, round 1137's again: TYPE-002 on line 10, with the same hint. The first stop of its kind in this ledger: round 1139 says so and gives the answer again.
+
+## The same tester's one thousand one hundred and thirty-ninth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `let word_count: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 11, `for line in logs.iter() {`, with the hint "leave out `.iter()`: a list is used as it is, `loop x in logs { ... }`, and `split(s, sep)` already gives a `Text[]`.".
+
+## The same tester's one thousand one hundred and fortieth round — 2026-12-09
+
+On the same build. Line 11 became `loop line in logs {`, the hint's `loop x in logs { ... }` with the line's own name for `x`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `let parts: Vec<&str> = line.splitn(2, ' ').collect();`, "the type of a list is the type of its values and then `[]`.", with the hint "write `Text[]`."
+
+## The same tester's one thousand one hundred and forty-first round — 2026-12-09
+
+On the same build. Line 12 became `let parts: Text[] = line.splitn(2, ' ').collect();`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 12, `let parts: Text[] = line.splitn(2, ' ').collect();`, with the hint "Aether has no `splitn`: with `let i = index_of(line, " ");`, the part before the first " " is `line[..i]` and the rest is `line[i + 1..]`, and `i` is -1 when there is none.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-second round — 2026-12-09
+
+On the same build. Line 12 became two lines, `let i = index_of(line, " ");` and `let parts: Text[] = [line[..i], line[i + 1..]];`, the hint's `index_of` and slices kept in the program's own `parts` list, and nothing else changed. The list is built before the `parts.len() != 2` test below it, so a line with no space (`"TRACE"`, `"INFO"`, `"ERROR"`, `""`) makes `i` -1 and `line[..i]` a run-time ARR-003 when the program gets that far, a stop the hint's "`i` is -1 when there is none" warned of. **The pasted answer is the build's**: SYN-001 on line 18, `match parts[0] {`, "'match' is not Aether syntax.", with the hint "there is no match or switch statement; use an `if ... else if ... else` chain."
+
+## The same tester's one thousand one hundred and forty-third round — 2026-12-09
+
+On the same build. The `match` on lines 18 to 21 became an `if ... else` by the hint's chain, `if parts[0] == "ERROR" || parts[0] == "WARN" || parts[0] == "INFO" {` with an empty first branch and `skipped += 1;` and `continue;` in the `else`, five lines for four, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 25, `if msg.is_empty() {`, "Text has no method 'is_empty'.", with the hint "write `msg == ""`."
+
+## The same tester's one thousand one hundred and forty-fourth round — 2026-12-09
+
+On the same build. Line 25 became `if msg == "" {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `*counts.entry(level).or_insert(0) += 1;`, with the hint "Aether has no `entry`: write `counts[level] = get(counts, level, 0) + 1;`.".
+
+## The same tester's one thousand one hundred and forty-fifth round — 2026-12-09
+
+On the same build. Line 29 became the hint's `counts[level] = get(counts, level, 0) + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 31, `best_msg = msg.to_string();`, with the hint "it is a Text already: leave out `.to_string()`.".
+
+## The same tester's one thousand one hundred and forty-sixth round — 2026-12-09
+
+On the same build. Lines 31 and 32 lost their `.to_string()`, `best_msg = msg;` and `best_level = level;`, as the answer's two errors, one for each line, both said ("it is a Text already: leave out `.to_string()`."), and nothing else changed. **The pasted answer is the build's**: TYPE-002 on line 34, `let mut seen: HashSet<&str> = HashSet::new();`, "there is no set type: a set of Text is `Map[Text, Bool]`.", with the hint "write the line as `let seen: Map[Text, Bool] = {};`, then `seen[k] = true;` and `has(seen, k)`."
+
+## The same tester's one thousand one hundred and forty-seventh round — 2026-12-09
+
+On the same build. Line 34 became the hint's `let seen: Map[Text, Bool] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 35, `for w in msg.split_whitespace() {`, with the hint "write `split(msg, " ")`, and skip the empty pieces that two spaces in a row make.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-eighth round — 2026-12-09
+
+On the same build. Line 35 became `for w in split(msg, " ") {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 36, `if seen.insert(w) {`, with the hint "Rust's `insert` is true when the key was new: write `if !has(seen, w) {`, and `seen[w] = true;` first thing inside it.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and forty-ninth round — 2026-12-09
+
+On the same build. Line 36 became the hint's `if !has(seen, w) {`, word for word, with `seen[w] = true;` as a new line first thing inside it, as the hint said, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `*word_count.entry(w.to_string()).or_insert(0) += 1;`, "unexpected token in block; expected a statement.", with the hint "Aether has no `entry`: write `word_count[w] = get(word_count, w, 0) + 1;`."
+
+## The same tester's one thousand one hundred and fiftieth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `word_count[w] = get(word_count, w, 0) + 1;`, word for word, and nothing else changed. **The pasted answer is the build's**: TYPE-001 on line 42, `for lvl in ["ERROR", "WARN", "INFO"].iter() {`, with the hint "leave out `.iter()` and bind the list to a typed `let` first: `let items: Text[] = ["ERROR", "WARN", "INFO"];`, then write `loop lvl in items { ... }`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and fifty-first round — 2026-12-09
+
+On the same build. Line 42 became `let items: Text[] = ["ERROR", "WARN", "INFO"]; loop lvl in items {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 43, `let n = counts.get(lvl).unwrap_or(&0);`, with the hint "write `get(counts, lvl, 0)`: the default comes third, for `.unwrap_or(0)`.".
+
+## The same tester's one thousand one hundred and fifty-second round — 2026-12-09
+
+On the same build, sent twice: the chat server restarted while the first reply was being written, and it was lost. Line 43 became `let n = get(counts, lvl, 0);`, by the hint, and the tester went on to line 44, which became `fx { println(lvl, ": ", n); }`, the line the build tells for it next (checked), and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `println!("longest: {} {}", best_level, best_msg);`, "`println!` is a Rust macro, and Aether has no macros.", with the hint "write `fx { println("longest: ", best_level, " ", best_msg); }`: Aether has no `{}` placeholders, so the values go between the texts as arguments, printed with no space added."
+
+## The same tester's one thousand one hundred and fifty-third round — 2026-12-09
+
+On the same build. Line 46 became the hint's `fx { println("longest: ", best_level, " ", best_msg); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 47, `let mut rep: Vec<String> = word_count.iter()`, with the hint "write `Text[]`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and fifty-fourth round — 2026-12-09
+
+On the same build. Line 47's `Vec<String>` became `Text[]`, by the hint "write `Text[]`.", and nothing else changed. **The turn made no call**: the server held the first reply back ("it quotes a program run, but no run was made in this turn") and asked once more, and the second made none either, its run record "runs in this turn: 0". The pasted answer, SCOPE-001 on line 48 with "leave out `.iter()`: a list is used as it is, `loop x in logs { ... }`, and `split(s, sep)` already gives a `Text[]`.", is no answer of the build's to this program. For the program the reply shows, the tool's binary in its sandbox gives SCOPE-001 on line 47, `let mut rep: Text[] = word_count.iter()`, "Map[Text, Int] has no method 'iter'.", with the hint "there are no closures: write the loop, `let rep: Text[] = []; loop w in word_count { if word_count[w] > 1 { rep = rep + [w]; } }`." Not counted among the pasted answers that were not the build's, as rounds 653 and 989 were not.
+
+## The same tester's one thousand one hundred and fifty-fifth round — 2026-12-09
+
+On dev `1a6c01d` (`2026-12-09-3`, the ledger commit above `3a50c36`), to which the tool moved after round 1154. The call made this time. Lines 47 to 50, the `.iter().filter(...).map(...).collect()` chain, became the hint's `let rep: Text[] = []; loop w in word_count { if word_count[w] > 1 { rep = rep + [w]; } }`, word for word, as one line, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 48, `rep.sort();`, "Text[] has no method 'sort'.", with the hint "Aether sorts nothing in place: write `rep = sorted(rep);` (or `sorted_desc`, largest first)." The reply's build line, `dev 2026-12-09-3 (3a50c36)`, is the one round 1155's message gave; the tool runs `1a6c01d`, the same compiler.
+
+## The same tester's one thousand one hundred and fifty-sixth round — 2026-12-09
+
+On the same build. The first try ended in a server error, the conversation of rounds 858 to 1155 (596 messages) longer than the model's context; sent again in a fresh conversation, with the task, round 1155's program and the build's answer for it. Line 48 became the hint's `rep = sorted(rep);`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 49, `if rep.is_empty() {`, with the hint "write `length(rep) == 0`.".
+
+## The same tester's one thousand one hundred and fifty-seventh round — 2026-12-09
+
+On the same build. Line 49 became `if length(rep) == 0 {`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 50, `println!("repeated: none");`, with the hint "write `fx { println("repeated: none"); }`: Aether has no `{}` placeholders, so the values go between the texts as arguments, printed with no space added.".
+
+## The same tester's one thousand one hundred and fifty-eighth round — 2026-12-09
+
+On the same build. Line 50 became the hint's `fx { println("repeated: none"); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 52, `println!("repeated: {}", rep.join(" "));`, with the hint "write `fx { println("repeated: ", join(rep, " ")); }`: Aether has no `{}` placeholders, so the values go between the texts as arguments, printed with no space added.".
+
+## The same tester's one thousand one hundred and fifty-ninth round — 2026-12-09
+
+On the same build. Line 52 became the hint's `fx { println("repeated: ", join(rep, " ")); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 54, `println!("skipped {}", skipped);`, with the hint "write `fx { println("skipped ", skipped); }`: Aether has no `{}` placeholders, so the values go between the texts as arguments, printed with no space added.".
+
+## The same tester's one thousand one hundred and sixtieth round — 2026-12-09
+
+On the same build. Line 54 became the hint's `fx { println("skipped ", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's**: ARR-003 on line 13, `let parts: Text[] = [line[..i], line[i + 1..]];`, with the hint "the last n characters are `s[length(s) - n..]`, and all but the last n are `s[..length(s) - n]`.".
+
+## The same tester's one thousand one hundred and sixty-first round — 2026-12-09
+
+On the same build. Round 1160's answer was the run-time stop round 1142's record foresaw: ARR-003 on line 13, `let parts: Text[] = [line[..i], line[i + 1..]];`, "slice bound -1 is negative", `i` being `index_of`'s -1 for `"TRACE"`, with the hint "the last n characters are `s[length(s) - n..]`, and all but the last n are `s[..length(s) - n]`.", which does not fit. A test went in as four new lines after line 12, `if i < 0 { skipped += 1; continue; }`, the model's own, and nothing else changed. **The program compiles and runs**, and the pasted answer is the build's: exit 0 and the six lines `ERROR: 3`, `WARN: 2`, `INFO: 2`, `longest: ERROR network timeout on node 3`, `repeated: 3 disk full low node on`, `skipped 6`, the task's output for the program's thirteen log texts word for word (checked by hand). **The Rust series ends**: begun in round 1130 with 57 lines of Rust, it reached a running program in 32 rounds over two landings (`2026-12-09-2` and `2026-12-09-3`), the tester taking the build's told line each round except where this ledger says otherwise. A finding for the engine: ARR-003 for a bound of -1 should name the usual cause, `index_of` (or `find`) not finding the text, and the test before the slice.
+
+## The same tester's one thousand one hundred and sixty-second round — 2026-12-09
+
+On the same build. **The Julia series begins**, on a new task (from loan texts "member;title;days", skip the lines without exactly three fields or whose days is not a whole number of 0 or more, and count them; each member's loans and total days, by total days, most first, ties by name; the title lent most often, ties by name, with its count; the members with any loan over 14 days, sorted, on one line, or `none`; the lines skipped). The model wrote it as a hurried model with Julia habits would, 41 lines: `using Printf`, `function main()` with no types and `end` closing every block, thirteen loan texts over three lines (among them `"bad line"`, `"eve;Dune;-4"`, `"frank;Dune;abc"`, `";;"` and `""`), untyped first assignments, four `Dict{String,Int}()` and a `Set{String}()`, `length(parts) != 3 && (skipped += 1; continue)` and two more such, 1-based `parts[1]`, `strip`, `tryparse(Int, ...)` with `d === nothing`, `get(days, name, 0) + d`, `push!(late, name)`, `sort(collect(keys(days)), by = m -> (-days[m], m))` twice (the second in a loop that takes the first and breaks), `@printf("%s: %d loans, %d days\n", ...)`, `$(...)` interpolation with a `?:` inside it, `join(sort(collect(late)), " ")`, and `main()` called at the end. **The pasted answer is the build's**: SYN-001 on line 1, "'using' is not Aether syntax.", with the Julia hint "this is Julia: Aether has its lists, maps, text and `format_float` built in, with no import, so leave out this line", and its note on the 28 other Julia lines, 3 to 39. For these texts the task's output is `bob: 2 loans, 36 days`, `ana: 3 loans, 19 days`, `gy: 1 loans, 14 days`, `cy: 1 loans, 7 days`, `dee: 1 loans, 3 days`, `most lent: Dune 4`, `late: bob`, `skipped: 5` (worked by hand; `"gy;Hail Mary;14"` is not over 14).
+
+## The same tester's one thousand one hundred and sixty-third round — 2026-12-09
+
+On the same build. Line 1, `using Printf`, was left out, as the hint said, with the blank line after it, and the tester went on to line 3, `function main()`, which became `fn main() -> Void {`, the line the build tells for it next (checked: "in Aether the line is `fn main() -> Void {`, and its `end`, line 38, is `}`"), though its `end` stayed; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `days = Dict{String,Int}()`, "missing operator or `=` between `Dict` and `{`?", told `let days: Map[Text, Int] = {};` ("a name's first assignment is a `let`"), with the note on the 26 other Julia lines, 2 to 37. Line 2, `loans = [...]` over three lines with no `let`, passes the parser and waits for the scope check.
+
+## The same tester's one thousand one hundred and sixty-fourth round — 2026-12-09
+
+On the same build. **The turn made two calls**: the first with line 6 become the hint's `let days: Map[Text, Int] = {};`, word for word, whose answer told line 7 `let counts: Map[Text, Int] = {};`; the second with line 7 mended so, word for word, and nothing else changed. **The pasted answer is the build's**, the second call's: SYN-001 on line 8, `lent = Dict{String,Int}()`, told `let lent: Map[Text, Int] = {};`, with the note on the 24 other Julia lines, 2 to 37. The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and sixty-fifth round — 2026-12-09
+
+On the same build. Line 8 became the hint's `let lent: Map[Text, Int] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `late = Set{String}()`, with the hint "this is Julia: in Aether, a first assignment is a `let`, typed for a list or a map: `xs = String[]` is `let xs: Text[] = [];`.", with the note on the 23 other Julia lines.
+
+## The same tester's one thousand one hundred and sixty-sixth round — 2026-12-09
+
+On the same build. **The program is round 1165's, unchanged**: that answer told no line for line 9, `late = Set{String}()`, only the general rule for a first assignment. **The pasted answer is the build's**, the same SYN-001 on line 9 with the same hint. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it. The next build tells the line, `let late: Map[Text, Bool] = {};`, and round 1167 waits for it.
+
+## The same tester's one thousand one hundred and sixty-seventh round — 2026-12-09
+
+On dev `6181826` (`2026-12-09-4`), to which the tool moved after round 1166. Line 9 became the hint's `let late: Map[Text, Bool] = {};`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `for line in loans`, told `loop line in loans {`, with the note on the 21 other Julia lines.
+
+## The same tester's one thousand one hundred and sixty-eighth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `loop line in loans {`, word for word, and its `end`, line 24, the hint's `}`; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, `loans` not in scope, with the new hint for a list over several lines: "line 2 sets `loans` with no `let`, and Aether has no declaration by assignment: declare it there: in Aether, line 2 is `let loans: Text[] = ["ana;Dune;12", "bob;Neuromancer;21", "cy;Dune;7", "ana;Project Hail Mary;7",`". The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and sixty-ninth round — 2026-12-09
+
+On the same build. Line 2 became the hint's `let loans: Text[] = ["ana;Dune;12", "bob;Neuromancer;21", "cy;Dune;7", "ana;Project Hail Mary;7",`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `length(parts) != 3 && (skipped += 1; continue)`, told `if length(parts) != 3 { skipped += 1; continue; }`, with the note on the 20 other Julia lines.
+
+## The same tester's one thousand one hundred and seventieth round — 2026-12-09
+
+On the same build. Line 12 became the hint's `if length(parts) != 3 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 16, `d === nothing && (skipped += 1; continue)`, told `if !ok { skipped += 1; continue; }`, with the note on the 20 other Julia lines. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and seventy-first round — 2026-12-09
+
+On the same build. Line 16 became the hint's `if !ok { skipped += 1; continue; }`, word for word. Line 15, which the answer did not tell, became `let (d, ok) = try_parse_int(strip(parts[3]));`, the parse the told line reads, by the general rules' `tryparse` item, keeping Julia's `strip` and its index from 1; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `d < 0 && (skipped += 1; continue)`, told `if d < 0 { skipped += 1; continue; }`, with the note on the 20 other Julia lines. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and seventy-second round — 2026-12-09
+
+On the same build. The turn's one call ran the program with line 17 become the hint's `if d < 0 { skipped += 1; continue; }`, word for word, and nothing else changed. **The pasted answer is that call's, the build's**: SYN-001 on line 22, `push!(late, name)`, told `late[name] = true;`, with the note on the 20 other Julia lines. The program in the reply goes one step past that run: line 22 mended so, word for word, which was not run (the run record says so: the program shown differs from the one run from line 22). For the program shown, the build gives SYN-001 on line 23, an `end` that closes line 21's block, told `if d > 14 {` for line 21 and `}` for the `end`. The server held back the first reply for the same mismatch and asked once more; the second kept it.
+
+## The same tester's one thousand one hundred and seventy-third round — 2026-12-09
+
+On the same build. Line 21 became the hint's `if d > 14 {`, word for word, and its `end`, line 23, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `order = sort(collect(keys(days)), by = m -> (-days[m], m))`, with the hint "this is Julia: Aether has no closures; sort records on their fields, the minor key first: declare `type OrderKey { item: Text; key1: Int; }` before `fn main`, then `let rows: OrderKey[] = []; loop m in keys(days) { rows = rows + [new OrderKey { item: m, key1: days[m] }]; } let order: Text[] = []; loop r in sorted_by_desc(sorted_by(rows, "item"), "key1") { order = order + [r.item]; }`.", with the note on the 17 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-fourth round — 2026-12-09
+
+On the same build. **The turn made seven calls.** The first ran the program with the hint's `type OrderKey { item: Text; key1: Int; }` declared before `fn main` and line 25 become the hint's rows-and-sort line, word for word, and nothing else changed; the second ran the same program again. The other five went on, each with the line the last answer told: `loop m in order {` and its `}`, the `@printf` line as `fx { println(...); }`, the `TKey` sort for the loop over `lent`, and the `late:` print, to SYN-001 on line 40, the last `end`, told `}`. **The reply shows the first program and pastes its answer, the build's**: SYN-001 on line 28, `for m in order`, told `loop m in order {`, and its `end`, line 30, `}`, with the note on the 15 other Julia lines. The server held back the first reply, which quoted a run on other code than the code it showed (from line 28), and asked once more; the second was right.
+
+## The same tester's one thousand one hundred and seventy-fifth round — 2026-12-09
+
+On the same build. Line 28 became the hint's `loop m in order {`, word for word, and its `end`, line 30, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 29, `@printf("%s: %d loans, %d days\n", m, counts[m], days[m])`, told `fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); }`, with the note on the 14 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-sixth round — 2026-12-09
+
+On the same build. **The turn made two calls.** The first ran the program with line 29, `@printf(...)`, become the hint's `fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); }`, word for word, and nothing else changed; the second went on with the loop over `lent` mended by that answer's record sort, to SYN-001 on line 38, the `late:` print. **The reply shows the first program and pastes its answer, the build's**: SYN-001 on line 32, `for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))`, told to declare `type TKey { item: Text; key1: Int; }` before `fn main`, then `let tRows: TKey[] = []; loop t in keys(lent) { ... } loop r in sorted_by_desc(sorted_by(tRows, "item"), "key1") { let t: Text = r.item;`, and its `end`, line 35, `}`, with the note on the 12 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-seventh round — 2026-12-09
+
+On the same build. The hint's `type TKey { item: Text; key1: Int; }` went in before `fn main`, and line 32 became the hint's `let tRows: TKey[] = []; loop t in keys(lent) { tRows = tRows + [new TKey { item: t, key1: lent[t] }]; } loop r in sorted_by_desc(sorted_by(tRows, "item"), "key1") { let t: Text = r.item;`, word for word, and its `end`, line 35, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `println("late: $(isempty(late) ? "none" : join(sort(collect(late)), " "))")`, told `fx { println("late: ", (length(late) == 0) ? "none" : join(sorted(keys(late)), " ")); }`, with the note on the 11 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-eighth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `fx { println("late: ", (length(late) == 0) ? "none" : join(sorted(keys(late)), " ")); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 40, `end`, with the hint "this is Julia: Aether closes a block with `}`, so this `end`, which closes line 4's block, is `}`.", with the note on the 10 other Julia lines.
+
+## The same tester's one thousand one hundred and seventy-ninth round — 2026-12-09
+
+On the same build. Line 40 became the hint's `}`, word for word, and nothing else changed. **The pasted answer is the build's**: FX-001 on line 37, `println("most lent: $(best) $(lent[best])")`, told `fx { println("most lent: ", best, " ", lent[best]); }`, with the note on the 9 other Julia lines.
+
+## The same tester's one thousand one hundred and eightieth round — 2026-12-09
+
+On the same build. Line 37 became the hint's `fx { println("most lent: ", best, " ", lent[best]); }`, word for word, and the tester went on to line 39, which became `fx { println("skipped: ", skipped); }`, the line the build tells for it next, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 8, `skipped = 0`, with the hint "line 8 sets `skipped` with no `let`, and this is Python: in Aether line 8 is `let skipped: Int = 0;`.". The answer goes on to the other names set with no `let`: `parts` and `best` are told their lines, but `name = strip(parts[1])` and `title = strip(parts[2])` only "declare it first with `let`: `let name: Type = ...;`", and `strip`, on lines 16 to 18, has no hint at all. With every `end`, print and `tryparse` mended, nothing the build counts as Julia is left, so the Julia pass is off and Python's hints speak ("this is Python"). Line 18 is `let (d, ok) = try_parse_int(strip(parts[3]));`, ended with `;` but written from the general rules, its index still Julia's. **For the next build:** a free `strip(x)` (and `haskey`, `isempty`, `occursin`, ...) now counts as Julia on its own, so line 16 is told `let name: Text = trim(parts[0]);` with line 17 beside it, and `strip` itself is told `trim(s)`; a line ending `;` that still calls one of them is no longer taken as mended.
+
+## The same tester's one thousand one hundred and eighty-first round — 2026-12-09
+
+On the same build. The answer listed nine errors, and the turn mended all of them in one step. Lines 8, 14 and 32 became the lines the answer told, word for word (`let skipped: Int = 0;`, `let parts: Text[] = split(line, ";");`, `let best: Text = "";`). Lines 16 and 17, told only "declare it first with `let`", became `let name: Text = trim(parts[1]);` and `let title: Text = trim(parts[2]);`, and line 18's `strip` became `trim`: the tester knew Aether's `trim` with no hint for `strip`. The indexes stayed Julia's, counted from 1. **The pasted answer is the build's**: ARR-003 at run time on line 18, `parts[3]` of three parts ("valid indices are 0..2"), with the hint "the index is past the end of what has been appended so far -- check the loop bound, and whether you meant the row currently being built rather than one already stored", which is about a list being filled, not an index counted from 1. The next build tells lines 16 and 17 with their indexes from 0.
+
+## The same tester's one thousand one hundred and eighty-second round — 2026-12-09
+
+On the same build. Line 18 became `let (d, ok) = try_parse_int(trim(parts[2]));`, the model's own fix for round 1181's ARR-003 (its hint named none); nothing else changed. **The pasted answer is the build's**: the program runs and prints a wrong answer with no error. Lines 16 and 17 still index `parts` from 1, `trim(parts[1])` and `trim(parts[2])`, so `name` is the title and `title` the days text: "Dune: 4 loans, 22 days" and four more titles where the task asks for `bob: 2 loans, 36 days`, `ana: 3 loans, 19 days`, `gy`, `cy` and `dee`; "most lent: 7 2" for `Dune 4`; "late: Neuromancer Snow Crash" for `bob`. Only "skipped: 5" is right. Round 1180's answer told those two lines only "declare it first with `let`", with the indexes left to the tester. On the next build they are told `trim(parts[0])` and `trim(parts[1])` (round 1180's record), and an index one past the end is told it may count from 1.
+
+## The same tester's one thousand one hundred and eighty-third round — 2026-12-09
+
+On the same build. Told that the member lines came out as titles, the model counted the two indexes from 0, its own fix: lines 16 and 17 became `let name: Text = trim(parts[0]);` and `let title: Text = trim(parts[1]);`; nothing else changed. **The pasted answer is the build's, and the output is the task's**, word for word: `bob: 2 loans, 36 days`, `ana: 3 loans, 19 days`, `gy`, `cy` and `dee`, `most lent: Dune 4`, `late: bob`, `skipped: 5`. That ends the Julia series (rounds 1162 to 1183), running and right. Its stops are in round 1180 and 1182's records: `strip` with no hint once nothing counted as Julia, and indexes counted from 1 that ran to a wrong answer with no error; the next build (2026-12-09-5) tells both.
+
+## The same tester's one thousand one hundred and eighty-fourth round — 2026-12-09
+
+On the same build. **The JavaScript series begins**, on a new task (from score texts "player,game,points", skip the lines without exactly three fields or whose points is not a whole number of 0 or more, and count them; each player's games and total points, by total points, most first, ties by name; the game with the highest average points, ties by name, with the average to two decimals; the players with any score under 5, sorted, on one line, or `none`; the lines skipped). The model wrote it as a hurried model with JavaScript (Node) habits would, 39 lines: `function main() {` with no types, `const scores = [...]` of thirteen texts over three lines (among them `"bad line"`, `"eve,chess,-2"`, `"frank,poker,x"`, `",,"` and `""`), four `let x = {};` maps and `const low = new Set();`, `for (const line of scores)`, `line.split(",")`, `parts.length !== 3`, `skipped++`, `.trim()`, `parseInt(..., 10)` with `isNaN(pts)`, `(totals[name] || 0) + pts`, `low.add(name)`, `Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b))`, `console.log` with template literals, `.toFixed(2)`, `low.size === 0 ? "none" : [...low].sort().join(" ")`, and `main();` at the end. **The pasted answer is the build's**: SYN-001 on line 1, "'function' is not Aether syntax.", with the hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`". Unlike Julia's first answer (round 1162), it says nothing of the other lines: the build has no JavaScript pass, so they will be told one at a time (with line 1 mended, line 2's `const` list and line 5's untyped `{}` are next, each with its fix).
+
+## The same tester's one thousand one hundred and eighty-fifth round — 2026-12-09
+
+On the same build. Line 1 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, `const scores = ["ana,chess,12", "bob,poker,3", "cy,chess,15", "ana,chess,8",`, with the hint "declare it with a `let`: `let scores: Text[] = ...;`.".
+
+## The same tester's one thousand one hundred and eighty-sixth round — 2026-12-09
+
+On the same build. Line 2 became the hint's `let scores: Text[] = [...]`, and lines 5 to 8 the hint line 5 would be given, each in its own name: `let totals: Map[Text, Int] = {};`, `games`, `gameSum` and `gameCount`, the model's own; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 9, `const low = new Set();`, "a const's value is fixed when the program is compiled", with the hint "a value worked out as the program runs is a `let`: `let low: Set = new Set();`" and the note that lines 12, 14, 15, 16, 24 and 31 are `const`s like it; and SYN-001 on line 11, `for (const line of scores) {`, with the hint "write `loop line in scores {`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`." The first hint's line is not Aether, which has no `Set` and no `new Set()`: a set is a map whose values are `true`, `let low: Map[Text, Bool] = {};`. The parser takes `new Set()` as a record named `Set`, and the const hint copies the value as written, so the line passes the parser (walked: with it, the answer names line 11 alone). For the next build: `new Set()`, `new Map()` and `new Array()` with no type argument are told their literal, as TypeScript's `new Set<string>()` is.
+
+## The same tester's one thousand one hundred and eighty-seventh round — 2026-12-09
+
+On the same build. Line 9 became the hint's `let low: Set = new Set();` and line 11 the hint's `loop line in scores {`, both word for word; lines 12, 14, 15, 16 and 24, which the first hint's note named as `const`s like line 9, became `let`s with no type, as the note said (`let parts = line.split(",");`, `let pts = parseInt(parts[2].trim(), 10);`); line 31's `const`, which the note named too, stayed. The first reply quoted a run where the turn had made none and was held back; the second made one call and quoted it. **The pasted answer is the build's**: SYN-001 on line 13, `if (parts.length !== 3) { skipped++; continue; }`, "expected an expression after '!=', found '='", with the hint "write `==` or `!=`: Aether has one kind of equality. Line 35 has `===` or `!==` too." The parser still takes line 9's `new Set()` as a record (round 1186's record).
+
+## The same tester's one thousand one hundred and eighty-eighth round — 2026-12-09
+
+On dev `c219e1d` (`2026-12-09-5`), to which the tool moved after round 1187; round 1187's program gives the same answer on it. Line 13's `!==` became `!=`, as the hint said, and line 35's `===`, which its note named, became `==`; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 13, `if (parts.length != 3) { skipped++; continue; }`, "`++` is not Aether syntax.", with the hint "write `skipped += 1;`." Line 17 has `skipped++` too, and the hint does not say so, as the equality hint named line 35.
+
+## The same tester's one thousand one hundred and eighty-ninth round — 2026-12-09
+
+On the same build. Line 13 became `if (parts.length != 3) { skipped += 1; continue; }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 16, `let pts = parseInt(parts[2].trim(), 10);`, with the hint "write `parse_int(t)`, which gives 0 for text that is not a number; where the program tests the text, as `isNaN` does, write `let (n, ok) = try_parse_int(t);` and test `!ok`. `parseFloat` is `parse_float` and `try_parse_real` the same way.".
+
+## The same tester's one thousand one hundred and ninetieth round — 2026-12-09
+
+On the same build. Line 16 became the hint's `let (n, ok) = try_parse_int(t);` in the program's own words, `let (pts, ok) = try_parse_int(parts[2].trim());`; line 17's `isNaN(pts)` became `!ok`, as the same hint said, and its `skipped++` became `skipped += 1`, as round 1188's hint for line 13 said; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 24, `let order = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));`, "Text[] has no method 'sort'.", with the hint "write `sorted(Object.keys(totals))` (a new array, ascending) or `sorted_desc(Object.keys(totals))`; records: `sorted_by(Object.keys(totals), "field")`." The hint keeps `Object.keys`, which Aether does not have, and drops the compare function: `sorted(...)` orders by name, not by points. The next build tells the line whole, as records sorted on their fields, with `Object.keys(totals)` as `keys(totals)`.
+
+## The same tester's one thousand one hundred and ninety-first round — 2026-12-09
+
+On the same build. Line 24 became `let order = sorted(Object.keys(totals)).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 24, `let order = sorted(Object.keys(totals)).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));`, with the hint "write `sorted(sorted(Object.keys(totals)))` (a new array, ascending) or `sorted_desc(sorted(Object.keys(totals)))`; records: `sorted_by(sorted(Object.keys(totals)), "field")`.".
+
+## The same tester's one thousand one hundred and ninety-second round — 2026-12-09
+
+On the same build. Line 24 became `let order = sorted(sorted(Object.keys(totals)));`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 25, `for (const p of order) {`, with the hint "write `loop p in order {`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`.". The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more; the second was right. The compare function is gone with it: `sorted(...)` orders the players by name, not by points, so the program heads for a wrong order with no error (with this data the two orders happen to agree). The hint that led here, round 1190's, is replaced in `2026-12-09-6` by one that sorts records on their fields.
+
+## The same tester's one thousand one hundred and ninety-third round — 2026-12-09
+
+On the same build. Line 25 became the hint's `loop p in order {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 26, `console.log(`${p}: ${games[p]} games, ${totals[p]} points`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println(p, ": ", games[p], " games, ", totals[p], " points"); }`.".
+
+## The same tester's one thousand one hundred and ninety-fourth round — 2026-12-09
+
+On the same build. Line 26 became the hint's `fx { println(p, ": ", games[p], " games, ", totals[p], " points"); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 30, `for (const g of Object.keys(gameSum).sort()) {`, with the hint "write `loop g in Object.keys(gameSum).sort() {`: no parentheses, no `const` or `let`, and `in` where JavaScript has `of`.". The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand one hundred and ninety-fifth round — 2026-12-09
+
+On the same build. Line 30 became the hint's `loop g in Object.keys(gameSum).sort() {`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 30, `loop g in Object.keys(gameSum).sort() {`, with the hint "write `sorted(Object.keys(gameSum))` (a new array, ascending) or `sorted_desc(Object.keys(gameSum))`; records: `sorted_by(Object.keys(gameSum), "field")`.".
+
+## The same tester's one thousand one hundred and ninety-sixth round — 2026-12-09
+
+On dev `d9f2426` (`2026-12-09-6`), to which the tool moved after round 1195. Line 9 became the new build's `let low: Map[Text, Bool] = {};`, word for word, and line 30 became `loop g in sorted(Object.keys(gameSum)) {`, by round 1195's hint from the old build; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 22, `if (pts < 5) { low.add(name); }`, with the hint "write `low[name] = true;` (it adds the key; `has(low, k)` tests one).". Line 30 keeps `Object.keys`, which the new build's `Object` hint names as `keys(m)` once the program gets that far.
+
+## The same tester's one thousand one hundred and ninety-seventh round — 2026-12-09
+
+On the same build. The first try ended in a server error, "generation failed": the model reached its output limit while thinking, with no reply, the conversation of rounds 1156 to 1196 (82 messages) out of room. Sent again in a fresh conversation, with the task, round 1196's program and the build's answer for it. Line 22 became `if (pts < 5) { low[name] = true; }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, `const avg = gameSum[g] / gameCount[g];`, with the hint "a value worked out as the program runs is a `let`: `let avg: Real = gameSum[g] / gameCount[g];`.".
+
+## The same tester's one thousand one hundred and ninety-eighth round — 2026-12-09
+
+On the same build. Line 31 became the hint's `let avg: Real = gameSum[g] / gameCount[g];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 34, `console.log(`best game: ${best} ${(bestAvg).toFixed(2)}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("best game: ", best, " ", format_float((bestAvg), 2)); }`.".
+
+## The same tester's one thousand one hundred and ninety-ninth round — 2026-12-09
+
+On the same build. Line 34 became the hint's `fx { println("best game: ", best, " ", format_float((bestAvg), 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 35, `console.log(`low: ${low.size == 0 ? "none" : [...low].sort().join(" ")}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("low: ", if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }); }`.".
+
+## The same tester's one thousand two hundredth round — 2026-12-09
+
+On the same build. Line 35 became the hint's `fx { println("low: ", if length(low) == 0 { "none" } else { join(sorted(keys(low)), " ") }); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 36, `console.log(`skipped: ${skipped}`);`, with the hint "Aether has no `console` and puts no values inside a text: pass them one by one, `fx { println("skipped: ", skipped); }`.".
+
+## The same tester's one thousand two hundred and first round — 2026-12-09
+
+On the same build. Line 36 became the hint's `fx { println("skipped: ", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 24, `let order = sorted(sorted(Object.keys(totals)));`, with the hint "`Object.keys(m)` is `keys(m)` and `Object.values(m)` is `values(m)`, each a list; for `Object.entries(m)`, loop over the keys, `loop k in m { ... m[k] ... }`.".
+
+## The same tester's one thousand two hundred and second round — 2026-12-09
+
+On the same build. Lines 24 and 30 became `let order = sorted(sorted(keys(totals)));` and `loop g in sorted(keys(gameSum)) {`, by the `Object` hint, and line 29 became `let bestAvg: Real = 0.0;`, the form round 1201's NARROW-001 warning named for it (that part of the warning is new in `2026-12-09-6`); nothing else changed. **The pasted answer is the build's**: TYPE-001 on lines 18 to 21, one each, such as "`totals[name] || 0` is JavaScript's default for a key that is not there yet, and here `||` joins two Bools: Aether writes it `get(totals, name, 0)`." for `totals[name] = (totals[name] || 0) + pts;`.
+
+## The same tester's one thousand two hundred and third round — 2026-12-09
+
+On the same build. Lines 18 to 21 became the hints' `totals[name] = get(totals, name, 0) + pts;` and the like, word for word, and nothing else changed. **The pasted answer is the build's**: the program runs, rc 0, and its eight lines are the task's, word for word. That ends the JavaScript series, walked ahead in rounds 1184 to 1191 and released as `2026-12-09-6`. One line is right by luck: line 24, `let order = sorted(sorted(keys(totals)));`, orders the players by name, kept from round 1192 (the hint of `2026-12-09-5`, which dropped the compare function), and with this data the order by name is the order by points. The new build's hint for that line, records sorted on their fields, came after the program had passed it.
+
+## The same tester's one thousand two hundred and fourth round — 2026-12-09
+
+On the same build. A new series: a program written the way a hurried model with Ruby habits would write it on a first try, for a new task (from order texts "item:qty@price", skip the malformed lines and count them; for each item the quantity sold and the revenue, by revenue, most first, ties by name; the total; the items bought in only one order; the lines skipped). With the program's sixteen orders the task's output is `cherry: 3 sold, 6.00`, `banana: 3 sold, 3.60`, `apple: 7 sold, 3.50`, `date: 3 sold, 2.25`, `grape: 6 sold, 1.80`, `lime: 2 sold, 1.80`, `total: 18.95`, `single: date lime`, `skipped: 6` (checked with an Aether program of my own). The program is Ruby throughout: `def main()` and `end`, `Hash.new(0)`, `orders.each do |line|`, `item, rest = line.split(":", 2)`, `Integer(qs, exception: false)`, `sort_by { |i| [-revenue[i], i] }`, `puts "#{i}: ..."`, `count.select { |_, c| c == 1 }.keys.sort`. **The pasted answer is the build's**: the call passed `--diagnostics-json`, and the run record shows the same JSON record, SYN-001 on line 1, "'def' is not Aether syntax.", with the hint "declare functions with `fn`; this one is `fn main() -> Void { ... }`." (the sandbox's text run gives the same). In the JSON record the guide pointer is joined to the hint with "; " after the hint's own full stop, so the field reads "`fn main() -> Void { ... }`.; see SYN-001 in the Aether guide"; the join is Rea's `foldDiagnosticContinuation`, and the fix waits for the next engine batch.
+
+## The same tester's one thousand two hundred and fifth round — 2026-12-09
+
+On the same build. Line 1 became the hint's `fn main() -> Void {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `qty = Hash.new(0)`, with the hint "a map is `let qty: Map[Text, Int] = {};`, its types written; a missing key has no default, so count with `qty[k] = get(qty, k, 0) + 1;`.".
+
+## The same tester's one thousand two hundred and sixth round — 2026-12-09
+
+On the same build. Line 6 became the hint's `let qty: Map[Text, Int] = {};`, and lines 7 and 8 the same form, `let revenue: Map[Text, Real] = {};` and `let count: Map[Text, Int] = {};`; nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, "identifier 'orders' not in scope.", with the hint "line 2 sets `orders` with no `let`, and Aether has no declaration by assignment: declare it there: in Aether, line 2 is `let orders: Text[] = ["apple:3@0.50", "banana:2@1.20", "apple:4@0.50", "cherry:1@2.00",`.". Line 9, `skipped = 0`, has the same fault and the hint does not name it.
+
+## The same tester's one thousand two hundred and seventh round — 2026-12-09
+
+On the same build. Line 2 became the hint's `let orders: Text[] = ["apple:3@0.50", "banana:2@1.20", "apple:4@0.50", "cherry:1@2.00",`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 10, `orders.each do |line|`, with the hint "there are no closures: write `loop line in orders { ... }`.".
+
+## The same tester's one thousand two hundred and eighth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `loop line in orders {`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `item, rest = line.split(":", 2)`, with the hint "a split gives a list, not a tuple: read it by position, `let parts: Text[] = line.split(":", 2); let item: Text = parts[0]; let rest: Text = parts[1];`.".
+
+## The same tester's one thousand two hundred and ninth round — 2026-12-09
+
+On the same build. Line 11 became the hint's `let parts: Text[] = line.split(":", 2); let item: Text = parts[0]; let rest: Text = parts[1];`, word for word, and nothing else changed. The hint carried Ruby's limit, `2`, which `split` does not take (it is AETH-RUNTIME-ARG-COUNT once the parser gets past line 12), and reads `parts[1]` before Ruby's `rest.nil?` test, so `"badline"` would stop the run. **The pasted answer is the build's**: on line 12, `next if rest.nil? || item.nil? || item.empty?`, the SYN-001 warning "`next if c` is written `if c { continue; }`" and then the SYN-001 error "expected an expression after '?', found '||'." with no hint: Ruby's `nil?` and `empty?` are taken for the start of a `? :`.
+
+## The same tester's one thousand two hundred and tenth round — 2026-12-09
+
+On the same build. Line 12 became `if rest.nil? || item.nil? || item.empty? { continue; }`, the form round 1209's warning gave for `next if c`, and nothing else changed. **The pasted answer is the build's**: the same SYN-001 on line 12, "expected an expression after '?', found '||'.", with no hint; the warning has gone, the `?` methods have not.
+
+## The same tester's one thousand two hundred and eleventh round — 2026-12-09
+
+On the same build. With no hint to go by, line 12 became `if rest == nil || item == nil || item == "" { continue; }`, a guess, and nothing else changed. The guess compiles: a Text or an Int compared with `nil` is accepted and always false (`"x" == nil`, `"" == nil` and `0 == nil` all print `false` on `2026-12-09-6`), so the line now tests only `item == ""`. That one is harmless here, since a Text is never `nil`, but nothing tells the program so; a diagnostic for it would be a new one, and is listed for the owner. **The pasted answer is the build's**: SYN-001 on line 13, `qs, ps = rest.split("@", 2)`, with the hint "a split gives a list, not a tuple: read it by position, `let parts: Text[] = rest.split("@", 2); let qs: Text = parts[0]; let ps: Text = parts[1];`.", the limit `2` carried again.
+
+## The same tester's one thousand two hundred and twelfth round — 2026-12-09
+
+On the same build. Line 13 became the hint's `let parts: Text[] = rest.split("@", 2); let qs: Text = parts[0]; let ps: Text = parts[1];`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 14, `next if ps.nil?`, with the hint "delete the line: the source holds only the program, and a note goes in a `//` comment.".
+
+## The same tester's one thousand two hundred and thirteenth round — 2026-12-09
+
+On the same build. Line 14, `next if ps.nil?`, was not deleted as the hint said ("this line is a sentence, not Aether"; the line is code, and the sentence check did not know Ruby's `next`). It became `if ps == nil { continue; }` on the tester's own reading, and nothing else changed. Like round 1211's line 12, the guess compiles and the test is always false, since a Text is never `nil`. **The pasted answer is the build's**: SYN-001 on line 15, `q = Integer(qs, exception: false)`, with the hint "Aether has no named values in a call: give them in order, without names.", which leaves out the Bool the parse needs. The Ruby batch in progress keeps `next` out of the sentence check, tells line 14 that `ps.nil?` is never true, and tells line 15 `let (q, qOk) = try_parse_int(qs);`.
+
+## The same tester's one thousand two hundred and fourteenth round — 2026-12-09
+
+On the same build. Line 15 became `q = Integer(qs)`: the hint's "give them in order, without names" taken at its word, the `exception: false` dropped, and nothing else changed. That keeps Ruby's `Integer`, which Aether does not have, and loses the "nil when it fails" the condition on line 17 tests. **The pasted answer is the build's**: SYN-001 on line 16, `p = Float(ps, exception: false)`, with the same hint. The Ruby batch in progress tells line 16 `let (p, pOk) = try_parse_real(ps);`, and line 17's `q.nil?` as `!qOk` with line 15 as `let (q, qOk) = try_parse_int(qs);` in the same hint.
+
+## The same tester's one thousand two hundred and fifteenth round — 2026-12-09
+
+On the same build. Line 16 became `p = Float(ps)`, as line 15 had in round 1214, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 17, `if q.nil? || p.nil? || q < 1 || p < 0`, "expected an expression after '?', found '||'." with no hint. On the Ruby batch in progress, line 17 is told "`q.nil?` is `!qOk` and `p.nil?` is `!pOk`, each the Bool of its `let (...)`, and line 15's `q = Integer(qs)` is `let (q, qOk) = try_parse_int(qs);`, and line 16's `p = Float(ps)` is `let (p, pOk) = try_parse_real(ps);`; write `if !qOk || !pOk || q < 1 || p < 0 {`."
+
+## The same tester's one thousand two hundred and sixteenth round — 2026-12-09
+
+On the same build. With no hint for line 17, it became `if q == nil || p == nil || q < 1 || p < 0` on the tester's own reading, as line 12 had in round 1211, and nothing else changed. The line now parses, so the build reads on: **the pasted answer is the build's**, a SYN-001 warning on line 17, "the `if` on line 17 has no `{`, so its body is line 18 alone: line 19, indented with it, runs every time.", with the line written with its `{`; SYN-001 on line 19, `next`, told `continue;`; and SCOPE-001 on line 25, `revenue.keys.sort_by { ... }`, told `keys(revenue)`. `q == nil` compiles and is always false; once lines 15 and 16 are parses with a Bool, the line keeps only `q < 1 || p < 0`, and a bad price would no longer be skipped. The Ruby batch tells the `.nil?` form, not this one; it is the next front-end item.
+
+## The same tester's one thousand two hundred and seventeenth round — 2026-12-09
+
+On the same build. Three lines became their hints' text: line 17 took its `{`, line 19's `next` became `continue;`, and line 25's `revenue.keys` became `keys(revenue)`, the `.sort_by { ... }` block left as it was. **The pasted answer is the build's**: SYN-001 on line 20, `end`, told "a block ends with `}`, as it begins with `{`."; and SCOPE-001 on line 25, "Text[] has no field 'sort_by'.", with the generic hint "there are no closures: sort records by a field with `sorted_by(keys(revenue), "field")` ...", which sorts the keys as if they were records. The Ruby batch tells this line as records with the two keys.
+
+## The same tester's one thousand two hundred and eighteenth round — 2026-12-09
+
+On the same build, the last of `2026-12-09-6`. Line 20's `end` became `}` as the hint said, and line 25 followed round 1217's generic sort hint into `loop i in sorted_by_desc(keys(revenue), "revenue") {`, which sorts the keys as if they were records. **The pasted answer is the build's**: SYN-001 on line 24, `end`; and FIELD-002 on line 25, "sorted_by_desc sorts an array of records; this is a Text[].", whose hint keeps each key with its value in a record, `type TextKey { item: Text; revenue: Int; }`, though `revenue` holds Reals, and says nothing of the ties by name. On `2026-12-09-7`, to which the tool moved after this round, line 25 as the tester first wrote it is told records with both keys; this line, as it is now, still gets the FIELD-002 hint, and its field type is the next front-end item.
+
+## The same tester's one thousand two hundred and nineteenth round — 2026-12-09
+
+On dev `43a4792` (`2026-12-09-7`), to which the tool moved after round 1218. Lines 24 and 34, `end`, became `}`, and line 25 followed round 1218's FIELD-002 hint whole: `type TextKey { item: Text; revenue: Int; }` above `fn main`, the rows filled from `keys(revenue)`, and `loop r in sorted_by_desc(rows, "revenue")` with `r.item` and `r.revenue` in the `puts`. It keeps the hint's two faults: `revenue: Int` for a map of Reals, and no sort by name first for the ties. **The pasted answer is the build's**: SYN-001 on the `puts` line, "'puts' is not Aether syntax.", told `fx { println(r.item, ": ", qty[r.item], " sold, ", format('%.2f', r.revenue)); }`, where `format('%.2f', ...)` is copied as written: the new Ruby reading of the `puts` values gives up on a record field such as `r.revenue`, and the whole value is copied then. Both faults are in the next front-end batch.
+
+## The same tester's one thousand two hundred and twentieth round — 2026-12-09
+
+On the same build. Line 32 became the hint's `fx { println(r.item, ": ", qty[r.item], " sold, ", format('%.2f', r.revenue)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 35, `revenue.each_value { |v| total += v }`, with the hint "loop over the values: `loop v in values(revenue) { ... }`.".
+
+## The same tester's one thousand two hundred and twenty-first round — 2026-12-09
+
+On the same build. Line 35 became the hint's `loop v in values(revenue) { ... }` with Ruby's block body inside, `{ total += v }`, the `;` left out, and nothing else changed; the line compiles as it is. **The pasted answer is the build's**: SYN-001 on line 36, `puts "total: #{format('%.2f', total)}"`, told `fx { println("total: ", format_float(total, 2)); }`, the `format` in Aether's words, as the Ruby batch of `2026-12-09-7` gives it.
+
+## The same tester's one thousand two hundred and twenty-second round — 2026-12-09
+
+On the same build. Line 36 became the hint's `fx { println("total: ", format_float(total, 2)); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 37, `single = count.select { |_, c| c == 1 }.keys.sort`, with the hint "Aether has no closures, so `select` takes no block: build the list in a loop, `let single: Text[] = []; loop k in sorted(keys(count)) { if count[k] == 1 { single = single + [k]; } }`.".
+
+## The same tester's one thousand two hundred and twenty-third round — 2026-12-09
+
+On the same build. Line 37 became the hint's `let single: Text[] = []; loop k in sorted(keys(count)) { if count[k] == 1 { single = single + [k]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 38, `puts "single: #{single.empty? ? 'none' : single.join(' ')}"`, with the hint "print a line with `println(...)` inside `fx { ... }`: `fx { println("single: ", if length(single) == 0 { "none" } else { join(single, " ") }); }`.".
+
+## The same tester's one thousand two hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Line 38 became the hint's `fx { println("single: ", if length(single) == 0 { "none" } else { join(single, " ") }); }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 39, `puts "skipped: #{skipped}"`, with the hint "print a line with `println(...)` inside `fx { ... }`: `fx { println("skipped: ", skipped); }`.".
+
+## The same tester's one thousand two hundred and twenty-fifth round — 2026-12-09
+
+On the same build. Line 39 became the hint's `fx { println("skipped: ", skipped); }`, word for word, and nothing else changed. **The pasted answer is the build's**: FUNC-001 on line 42, `main`, with the hint "leave this line out: the program runs `main` by itself.".
+
+## The same tester's one thousand two hundred and twenty-sixth round — 2026-12-09
+
+On the same build. The last line, `main`, went as the hint said, and nothing else changed. With every parse error mended, the build reached the checks: **the pasted answer is the build's**, NAME-001 on line 15, the second `let parts: Text[] = rest.split("@", 2);`, told to assign the first, `parts = rest.split("@", 2);`, or give this one a name of its own. Walked ahead on `2026-12-09-8`, the program meets SCOPE-001 on `skipped`, `q` and `total` next, with `q = Integer(qs)` told `let (q, qOk) = try_parse_int(qs);` and `q == nil` as `!qOk`; then the split's limit at run time, with the cut at the first separator; then a run whose `revenue: Int` record, from round 1218's FIELD-002 hint, prints `apple: 7 sold, 3.00` for 3.50, in the wrong order, under a NARROW-001 warning that now names `revenue: Real;` in line 1's `type TextKey`.
+
+## The same tester's one thousand two hundred and twenty-seventh round — 2026-12-09
+
+On dev `fb6d8f8` (`2026-12-09-8`), to which the tool moved after round 1226. Line 15's second `let parts` took the hint's second way, a name of its own, `let at: Text[] = rest.split("@", 2);` with `at[0]` and `at[1]`, and nothing else changed. **The pasted answer is the build's**: five SCOPE-001s, on `skipped` (line 11, told `let skipped: Int = 0;`), on `q` and `p` (lines 17 and 18, told the new reading, `let (q, qOk) = try_parse_int(qs);` with `q == nil` as `!qOk`, and `try_parse_real` for `p`), on `Integer` (the conversion builtins) and on `total` (line 34, told `let total: Real = 0.0;`).
+
+## The same tester's one thousand two hundred and twenty-eighth round — 2026-12-09
+
+On the same build. The program took all five hints of round 1227 at once, each word for word: `let skipped: Int = 0;`, `let (q, qOk) = try_parse_int(qs);` and `let (p, pOk) = try_parse_real(ps);` with the condition mended to `!qOk || !pOk || q < 1 || p < 0`, which `2026-12-09-7` would have told backwards, and `let total: Real = 0.0;`; nothing else changed. **The pasted answer is the build's**: it compiles, with the new NARROW-001 warning on line 29 naming `revenue: Real;` in line 1's `type TextKey`, and stops at run time on line 13's `line.split(":", 2)` with AETH-RUNTIME-ARG-COUNT and the new hint, the cut at the first separator with `index_of` and two slices.
+
+## The same tester's one thousand two hundred and twenty-ninth round — 2026-12-09
+
+On the same build. The program took both of round 1228's new hints at once. Line 1's record became `revenue: Real`, as the NARROW-001 warning named. Both `split(..., 2)` lines became the cut at the first separator, `let i: Int = index_of(line, ":");` with `line[..i]` and `line[i + 1..]`, then the same for `@`, with each line that has no separator counted in `skipped`. The `== nil` tests on Texts, which are never true, went with the splits. **The pasted answer is the build's**: the run stops on line 26, `qty[item] += q`, with AETH-RUNTIME-MAP-KEY and the hint `qty[item] = get(qty, item, 0) + q;`.
+
+## The same tester's one thousand two hundred and thirtieth round — 2026-12-09
+
+On the same build. Line 26 became the hint's `qty[item] = get(qty, item, 0) + q`, word for word. Lines 27 and 28, which the run had not reached, changed the same way on the model's own reading: `revenue[item] = get(revenue, item, 0.0) + q * p` and `count[item] = get(count, item, 0) + 1`. **The pasted answer is the build's, and the output is the task's**: `cherry: 3 sold, 6.00`, `banana: 3 sold, 3.60`, `apple: 7 sold, 3.50`, `date: 3 sold, 2.25`, `grape: 6 sold, 1.80` and `lime: 2 sold, 1.80` (a tie, by name), `total: 18.95`, `single: date lime`, and `skipped: 6` (`badline`, `:3@1.00`, `lime:x@1.00`, `kiwi:2@`, `apple:0@0.50` and `fig:1@abc`). That ends the Ruby series, 27 rounds from round 1204. The run-time MAP-KEY hint told line 26 alone. A hint that names the block's next lines that read a key the same way is in the next batch.
+
+## The same tester's one thousand two hundred and thirty-first round — 2026-12-09
+
+On dev `87e302d` (`2026-12-09-9`), to which the tool moved after round 1230. **The Python series begins**, on a new task (from grade texts "name,subject,score", skip the lines without three fields, with an empty name or with a score that is not a whole number from 0 to 100, and count them; each student's average to one decimal with the number of scores, by average, most first, ties by name; the subject with the best average; the students whose every score is 90 or more; the number skipped). The model wrote it as a hurried model with Python habits would, in 48 lines: `def main():` and indentation, `totals = {}` and `skipped = 0`, `name, subject, s = parts`, `try: score = int(s)` with `except ValueError:`, `totals.get(name, 0) + score`, `setdefault(name, []).append(score)`, a dict comprehension, `sorted(avg, key=lambda n: (-avg[n], n))`, f-strings with `:.1f`, `all(x >= 90 for x in ...)` and `if __name__ == "__main__": main()`. **The pasted answer is the build's**: SYN-001 on line 1, `def main():`, told that this is Python and that in Aether the line is `fn main() -> Void {`, with a `}` as a new line after line 45.
+
+## The same tester's one thousand two hundred and thirty-second round — 2026-12-09
+
+On the same build. Line 1 became the hint's `fn main() -> Void {`, word for word, and its `}` went in after the blank line that follows line 45, a line later than told, which changes nothing; the `if __name__ == "__main__":` lines stay. **The pasted answer is the build's**: SYN-001 on line 11, `for line in grades:`, told that in Aether the line is `loop line in grades {`, with a `}` as a new line after line 31.
+
+## The same tester's one thousand two hundred and thirty-third round — 2026-12-09
+
+On the same build. Line 11 became the hint's `loop line in grades {`, word for word, with a `}` as a new line after line 31, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 11, `loop line in grades {`, told whole, "lines 2 to 5 are `let grades: Text[] = ["ana,math,91", "bob,art,88", "ana,art,76", "cy,sci,91", "bob,math,88", "dee,hist,55", "cy,math,x", "ana,sci,100", "bob", "dee,hist,101", "cy,sci,70", ",art,62", "dee,math,45", "cy,art,88", "bo,math,95", "bo,sci,92", "", "eve,pad,90"];`". The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand two hundred and thirty-fourth round — 2026-12-09
+
+On the same build. Lines 2 to 5 became the hint's `let grades: Text[] = [...];`, word for word, still on four lines, and lines 6 to 10 got a `let`. The turn's first run had `let totals = {}`, `let counts = {}`, `let scores = {}` and `let by_subject = {}`, from the hint's `let totals: Type = ...;` and the like, with no type: TYPE-001 on line 6 told `let totals: Map[Text, Int] = {};`. The second run had that, and `let counts: Map[Text, Int] = {};`, `let scores: Map[Text, Int[]] = {};` and `let by_subject: Map[Text, Int[]] = {};`, which no hint had given; line 10, `skipped = 0`, which the hint's four names left out, became `let skipped = 0`, with no `;`. **The pasted answer is the build's**, from the second of the two runs: SYN-001 on line 13, `if len(parts) != 3:`, told that this is Python and that in Aether the line is `if length(parts) != 3 {`, with a `}` as a new line after line 15. The server held back the first reply, which quoted the first run's answer with the second run's program, and asked once more. The note's `Type` for `{}` cost a run and its cap of four names left line 10 out: the batch after `2026-12-09-10` names up to six and gives a `{}` the type its uses show, as the walk ahead of round 1231's program had found.
+
+## The same tester's one thousand two hundred and thirty-fifth round — 2026-12-09
+
+On dev `34e505b` (`2026-12-09-10`), to which the tool moved after round 1234. Line 13 became the hint's `if length(parts) != 3 {`, word for word, with a `}` as a new line after line 15, and nothing else changed. The turn made three runs: two of that program, then one with line 17 as the hint's `let (name, subject, s) = parts`, with no `;`, which drew TUP-001 ("tuple destructuring target is not a known tuple-return function", and a hint about tuple-return functions); the reply went back to the first program. **The pasted answer is the build's**: SYN-001 on line 17, `name, subject, s = parts`, told "to take a tuple apart, write `let (name, subject, s) = ...;`". The server held back the first reply, which quoted one run's answer with another run's program, and asked once more. `parts` is the list `split` gives, not a tuple, so the hint led to a form that cannot compile and TUP-001 did not say why: the batch after `2026-12-09-10` reads the list by position at both stops (`let name: Text = parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];`), as the walk ahead of round 1231's program had found.
+
+## The same tester's one thousand two hundred and thirty-sixth round — 2026-12-09
+
+On the same build. Line 17 became the hint's `let (name, subject, s) = ...;`, with `parts` for the `...` and no `;`, the program of round 1235's third run, and nothing else changed. **The pasted answer is the build's**: TUP-001 on line 17, "tuple destructuring target is not a known tuple-return function", with the hint "the callee must be a top-level tuple-return function defined in this module; otherwise return a record/object and read its fields". The model is at the form the tuple hint gave, which cannot compile on a list, and the hint here does not name the list: the batch after `2026-12-09-10` reads `parts` by position at this stop too.
+
+## The same tester's one thousand two hundred and thirty-seventh round — 2026-12-09
+
+On the same build. Line 17 became `let name: Text = parts[0]; let subject: Text = parts[1]; let s: Text = parts[2];`, which no hint had given (round 1236's TUP-001 hint spoke of tuple-return functions and records), and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 18, `if not name:`, with only "an `if` body is written in braces: `if c { ... }`". The model read the list by position on its own, in the words the batch after `2026-12-09-10` gives at both earlier stops; that batch tells this one as "lines 18 to 20 are `if length(name) == 0 { skipped = skipped + 1; continue; }`".
+
+## The same tester's one thousand two hundred and thirty-eighth round — 2026-12-09
+
+On the same build. Line 18 became `if not name {`, from the hint's `if c { ... }`, with a `}` as a new line after line 20, and nothing else changed: the `not` stayed, which the parser takes and the type check later stops on (TYPE-001, "`!` negates a Bool, but this value is Text: write ... `t == ""` for a Text"). **The pasted answer is the build's**: SYN-001 on line 22, `try:`, with "Aether has no exceptions; return a status value and check it at the call site." The batch after `2026-12-09-10` tells the `try` block whole here, "lines 22 to 26 are `let (score, scoreOk) = try_parse_int(s); if !scoreOk { skipped = skipped + 1; continue; }`", as it told line 18 in round 1237's program.
+
+## The same tester's one thousand two hundred and thirty-ninth round — 2026-12-09
+
+On the same build. Lines 22 to 24, `try: score = int(s)` and `except ValueError:`, became `let (score, ok) = try_parse_int(s)` and `if !ok {`, with a `}` as a new line after the block, which the hint ("Aether has no exceptions; return a status value and check it at the call site") had not spelt out, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 27, `if score < 0 or score > 100:`, told that this is Python and that in Aether the line is `if score < 0 || score > 100 {`, with a `}` as a new line after line 29. The server held back the first reply, which quoted a run when the turn had made none, and asked once more. The block was told by its head only because `let skipped = 0` has no type; the batch after `2026-12-09-10` reads the type from the value and tells it whole, "lines 27 to 29 are `if score < 0 || score > 100 { skipped = skipped + 1; continue; }`".
+
+## The same tester's one thousand two hundred and fortieth round — 2026-12-09
+
+On the same build. Line 27 became the hint's `if score < 0 || score > 100 {`, word for word, with a `}` as a new line after line 29, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 31, `totals[name] = totals.get(name, 0) + score`, told `totals[name] = get(totals, name, 0) + score;`. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand two hundred and forty-first round — 2026-12-09
+
+On dev `8d577d8` (`2026-12-09-11`), to which the tool moved after round 1240. Lines 31 to 34 became the four lines the new build told for round 1240's program, word for word: `totals[name] = get(totals, name, 0) + score;`, then "Lines 32, 33 and 34 are Python too": `counts[name] = get(counts, name, 0) + 1;`, `scores[name] = get(scores, name, []) + [score];` and `by_subject[subject] = get(by_subject, subject, []) + [score];`; nothing else changed. Four lines that had been one round each were one round. **The pasted answer is the build's**: SYN-001 on line 36, the dict comprehension `avg = {n: totals[n] / counts[n] for n in totals}`, told that this is Python and that in Aether the line is `let avg: Map[Text, Real] = {}; loop n in keys(totals) { avg[n] = totals[n] / counts[n]; }`.
+
+## The same tester's one thousand two hundred and forty-second round — 2026-12-09
+
+On the same build. Line 36 became the hint's `let avg: Map[Text, Real] = {}; loop n in keys(totals) { avg[n] = totals[n] / counts[n]; }`, word for word, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 37, `for n in sorted(avg, key=lambda n: (-avg[n], n)):`, with the hint "this is Python: Aether has no closures, so `sorted` takes no `key=lambda`: sort records on their fields, the minor key first, as the sort is stable. Declare `type AvgRow { item: Text; avg: Real; }` before `fn main`, then `let rows: AvgRow[] = []; loop n in keys(avg) { rows = rows + [new AvgRow { item: n, avg: avg[n] }]; } loop r in sorted_by_desc(sorted_by(rows, "item"), "avg") { let n: Text = r.item;`, with a `}` as a new line after line 38.".
+
+## The same tester's one thousand two hundred and forty-third round — 2026-12-09
+
+On the same build. The records sort went in as told: `type AvgRow { item: Text; avg: Real; }` on a line of its own before `fn main`, with a blank line after it; line 37 (now 39) became the hint's `let rows: AvgRow[] = []; loop n in keys(avg) { ... } loop r in sorted_by_desc(sorted_by(rows, "item"), "avg") { let n: Text = r.item;`, word for word; and its `}` went as a new line after the f-string line below it, as told. Nothing else changed. **The pasted answer is the build's**: FMT-001 on line 40, `print(f"{n}: {avg[n]:.1f} ({counts[n]})")`, told `fx { println(n, ": ", format_float(avg[n], 1), " (", counts[n], ")"); }`. Before `2026-12-09-11` a mended head with a statement after its `{` hid the line below it from the Python hints, and this f-string had only "pass values as separate arguments".
+
+## The same tester's one thousand two hundred and forty-fourth round — 2026-12-09
+
+On the same build. Line 40 became the hint's `fx { println(n, ": ", format_float(avg[n], 1), " (", counts[n], ")"); }`, word for word, and nothing else changed. The turn made three runs: the first two were the program cut short, at 40 lines and at 12 (each drew a SYN-001 for its missing end), and the third the whole program. **The pasted answer is the build's**, from the third run: SYN-001 on line 44, `for subj in sorted(by_subject):`, told whole, "lines 44 to 48 are `loop subj in sorted(keys(by_subject)) { let a: Real = sum(by_subject[subj]) / length(by_subject[subj]); if a > best_avg { best_avg = a; best = subj; } }`", where a `Map[Text, Int[]]` before `2026-12-09-11` had left it the generic brace hint. The server held back the first reply, which quoted one run's answer with another run's program, and asked once more.
+
+## The same tester's one thousand two hundred and forty-fifth round — 2026-12-09
+
+On dev `725a4c2` (`2026-12-09-12`), to which the tool moved after round 1244. The first two tries ended in a server error, "generation failed": the model reached its output limit, the conversation of rounds 1197 to 1244 (96 messages) out of room. Sent again in a fresh conversation, with the task, round 1244's program and the build's answer for it. Lines 44 to 48 became the hint's one line, `loop subj in sorted(keys(by_subject)) { let a: Real = sum(by_subject[subj]) / length(by_subject[subj]); if a > best_avg { best_avg = a; best = subj; } }`, word for word, and the tester went on to line 45, which became `fx { println("best subject: ", best, " ", format_float(best_avg, 1)); }`, the line the build tells for it next, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `honors = sorted(n for n in scores if all(x >= 90 for x in scores[n]))`, told `let honors: Text[] = []; loop n in sorted(keys(scores)) { let every: Bool = true; loop x in scores[n] { if x < 90 { every = false; } } if every { honors = honors + [n]; } }`.
+
+## The same tester's one thousand two hundred and forty-sixth round — 2026-12-09
+
+On the same build. Line 46 became the hint's `let honors: Text[] = []; loop n in sorted(keys(scores)) { let every: Bool = true; loop x in scores[n] { if x < 90 { every = false; } } if every { honors = honors + [n]; } }`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 47, `print("honors:", " ".join(honors) if honors else "none")`, told `fx { println("honors:", " ", if length(honors) > 0 { join(honors, " ") } else { "none" }); }`.
+
+## The same tester's one thousand two hundred and forty-seventh round — 2026-12-09
+
+On the same build. Lines 47 and 48 became the two lines the build told, word for word: `fx { println("honors:", " ", if length(honors) > 0 { join(honors, " ") } else { "none" }); }` and, "Line 48 is Python too", `fx { println("skipped:", " ", skipped); }`; nothing else changed. **The pasted answer is the build's**: NAME-001 on line 52, `if __name__ == "__main__":`, told that this is Python and that in Aether lines 52 to 53 are `main();`.
+
+## The same tester's one thousand two hundred and forty-eighth round — 2026-12-09
+
+On the same build. Lines 52 to 53 became the hint's one line, `main();`, word for word, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 14, `parts = line.split(",")`, with the hint "line 14 sets `parts` with no `let`: in Aether line 14 is `let parts: Text[] = split(line, ",");`.".
+
+## The same tester's one thousand two hundred and forty-ninth round — 2026-12-09
+
+On the same build. The answer for round 1248's program listed four names with no `let`, and all four were mended by their hints: line 14 became `let parts: Text[] = split(line, ",");`, word for word; `best = None` became `let best: Text = ""; let found: Bool = false;`, from the hint that gives `best` a first value of its type and, where the program tests it for `None`, a Bool beside it (this program never tests it, and `found = true;` went into the loop of line 44 all the same, harmless); and line 43 became `let best_avg: Real = -1.0;`, word for word. **The pasted answer is the build's**: TYPE-001 on line 20, `if not name {`, in the new build's words: "`!` negates a Bool, but `name` is Text: write `name == ""` to test that it is empty."
+
+## The same tester's one thousand two hundred and fiftieth round — 2026-12-09
+
+On the same build. Line 20 became `if name == "" {`, by the TYPE-001's `name == ""`, and nothing else changed. **The pasted answer is the build's**: the program runs and prints the task's nine lines, from `bo: 93.5 (2)` to `skipped: 5`, line for line what round 1231's Python program prints when Python runs it. That ends the Python series: twenty rounds (1231 to 1250) on four builds (`2026-12-09-9` to `-12`). Three batches came of it: `-10`'s rounds saw the tuple form told for a `split` list (`let (name, subject, s) = parts`, TUP-001 after it), which `-11` reads by position; `-11` and `-12` tell much more of a Python program whole (a block's other `get` and `setdefault` lines, comprehensions, the `key=lambda` sort, `sorted(... if all(...))`, `x if xs else y`), and the rounds on them took each told line word for word, four lines a round at best. The walk ahead of the program, every hint taken word for word, had reached the same run.
+
+## The same tester's one thousand two hundred and fifty-first round — 2026-12-09
+
+On the same build. **The MATLAB series begins**, on a new task (from reading texts "city,day,temp", skip the lines without three fields, with a day that is not a whole number from 1 to 31 or a temp that is not a number, and count them; each city's lowest, highest and mean temperature to one decimal, by city name; the city with the widest range, ties by name; the days with a reading below zero, each once, sorted as numbers; the number skipped). The model wrote it as a hurried model with MATLAB (Octave) habits would, in 62 lines: `%` comments, `function main()` closed by `end`, a cell array of single-quoted texts, `containers.Map()`, `for i = 1:numel(readings)`, `strsplit(readings{i}, ',')`, `~=`, `str2double` with `isnan` and `floor`, `isKey(lows, city)`, `lows(city) = min(lows(city), temp)`, `vals(city) = [vals(city), temp]`, `frost(end+1) = day`, `sort(keys(lows))` with `cities{k}`, `fprintf` with `%.1f` and `\n`, `unique`, `isempty`, `strjoin(arrayfun(@num2str, ...))` and `main();`. **The pasted answer is the build's**: SYN-001 on line 1, the `%` comment, "unexpected token '%'; this construct could not be parsed", with the generic hint "check this line against the Aether guide (fn/type/let/const/loop/if/fx/par forms)": nothing says that `%` begins a comment or that Aether's begin with `//`.
+
+## The same tester's one thousand two hundred and fifty-second round — 2026-12-09
+
+On the same build. The first reply quoted a run it had not made, and the server asked again (the seventy-eighth reply held back). Both `%` comments, lines 1 and 3, became `//` comments, though the build's hint named no comment, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 2, `function main()`, told as Lua: "this is Lua: in Aether the line is `fn main() -> Void {`. Its `end`, line 61, becomes `}`", with fifteen more lines "still Lua", `then` and `do` among their forms. The line is right; the language and the forms are not this program's. A walk ahead on this build finds worse: line 4's cell array `{'oslo,3,-2.5', ...}` is told as Julia ("`xs = String[]` is `let xs: Text[] = [];`"), and line 10's `for i = 1:numel(readings)` as Lua with the line itself back, `for i = 1:numel(readings);`, which does not compile.
+
+## The same tester's one thousand two hundred and fifty-third round — 2026-12-09
+
+On the same build. Line 2 became the hint's `fn main() -> Void {`, word for word, and its `end`, line 61, `}`, as told; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 4, the cell array `readings = {'oslo,3,-2.5', ...};`, "expected an expression after '=', found '{'", told as Julia: "a first assignment is a `let`, typed for a list or a map: `xs = String[]` is `let xs: Text[] = [];`", with thirty-six more lines "still Julia". Nothing in it names the cell array or says its `{ }` is a list's `[ ]`.
+
+## The same tester's one thousand two hundred and fifty-fourth round — 2026-12-09
+
+On the same build. Line 4 became `let readings: Text[] = ["oslo,3,-2.5", "rome,1,12.0", "oslo,7,3.5", "rome,2,11.5", "oslo,3,-4.0", "perth,9,25.0", "rome,x,9.0", "oslo", ",5,3.0", "perth,31,26.5", "bogus,32,1.0", "rome,3,13.2", "oslo,2,-1.0", "perth,4,", "rome,1,abc"];`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 10, `for i = 1:numel(readings)`, told `for i = 1:numel(readings);`, with the note on the 14 other Lua lines.
+
+## The same tester's one thousand two hundred and fifty-fifth round — 2026-12-09
+
+On the same build. Line 10 became the Lua hint's `for i = 1:numel(readings);`, word for word, and nothing else changed: the wrong hint was taken as written. The first reply showed a program its quoted answer did not come from (the two differed from line 10), and the server asked again (the seventy-ninth reply held back); the turn made two calls, on the same program. **The pasted answer is the build's**: SYN-001 on line 10 again, now told as Julia, `loop i in 1..numel(readings) + 1 {`, which keeps MATLAB's `numel`, counts from 1 and reads `readings{i}` one past the end.
+
+## The same tester's one thousand two hundred and fifty-sixth round — 2026-12-09
+
+On the same build. Line 10 became the hint's `loop i in 1..numel(readings) + 1 {`, word for word, and its `end`, line 39, the hint's `}`, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 11, `parts = strsplit(readings{i}, ',');`, with the hint "this is Julia: in Aether, a first assignment is a `let`, typed for a list or a map: `xs = String[]` is `let xs: Text[] = [];`.", with the note on the 33 other Julia lines.
+
+## The same tester's one thousand two hundred and fifty-seventh round — 2026-12-09
+
+On the same build. Line 11 became `let parts: Text[] = strsplit(readings[i], ',');`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 12, `if numel(parts) ~= 3`, with the hint "this is Julia: in Aether, a block is `{ ... }`: `function f(x::Int)` is `fn f(x: Int) -> Int {`, `for x in xs` is `loop x in xs {`, `if c` is `if c {`, and each `end` is `}`.", with the note on the 32 other Julia lines. The server held back the first reply, which quoted a run where the turn had made none, and asked once more; the second made one call and quoted it.
+
+## The same tester's one thousand two hundred and fifty-eighth round — 2026-12-09
+
+On the same build. The first reply quoted a run the turn had not made, and the server asked again (the eighty-first reply held back). Line 12 became `if numel(parts) ~= 3 {` and its `end`, line 15, `}`, by the Julia note's "`if c` is `if c {`, and each `end` is `}`", and nothing else changed: `numel` and `~=` stayed. **The pasted answer is the build's**: SYN-001 on line 12, "unexpected token in block; expected a statement", with no hint at all: with its `{`, the line no longer looks like another language's to any of the build's hints. Four rounds (1254 to 1257) went on the loop line's two wrong hints and their aftermath; `2026-12-09-13`, in the works, tells this program as MATLAB, and a walk taking its every hint word for word runs right in fourteen.
+
+## The same tester's one thousand two hundred and fifty-ninth round — 2026-12-09
+
+On the same build. With no hint to go on, the tester changed line 12's `~=` to `!=` on its own, and nothing else: `numel` stayed, and the parser went past the line (`numel` is not Aether's, but the parse error further down comes first). **The pasted answer is the build's**: SYN-001 on line 16, `city = parts{1};`, with the Julia hint "a first assignment is a `let`, typed for a list or a map", with the note on the 30 other Julia lines. The note's `xs = String[]` example fits Julia, not this line: `-13` tells it as MATLAB's `let city: Text = parts[0];`.
+
+## The same tester's one thousand two hundred and sixtieth round — 2026-12-09
+
+On the same build. The Julia hint of round 1259 did not fit line 16, and the tester changed `city = parts{1};` to `city = parts[1];` on its own, and nothing else: the braces became brackets, but the index still counts from 1, as MATLAB's does, so `parts[1]` is the day's field, not the city's, and no message will say so once the line parses. **The pasted answer is the build's**: SYN-001 on line 17, `day = str2double(parts{2});`, "expected ')' to close argument list", with the same Julia hint again. The `-13` build in the works told line 16 as `let city: Text = parts[1];`, keeping the wrong field; it is being fixed before it ships.
+
+## The same tester's one thousand two hundred and sixty-first round — 2026-12-09
+
+On the same build. Lines 16 to 18 became `let city: Text = parts[0];`, `let day: Real = str2double(parts[1]);` and `let temp: Real = str2double(parts[2]);`: the tester counted from 0 on its own, which mends round 1260's wrong field, and put each first assignment in a typed `let`, by the Julia hint, but kept MATLAB's `str2double`, which is not Aether's. **The pasted answer is the build's**: SYN-001 on line 19, the braceless `if isnan(day) || day ~= floor(day) || day < 1 || day > 31`, "unexpected token in block; expected a statement", with the Julia block hint and the note on the 27 other Julia lines.
+
+## The same tester's one thousand two hundred and sixty-second round — 2026-12-09
+
+On the same build. The first reply quoted a run the turn had not made, and the server asked again (the eighty-second reply held back). In the second reply's program, line 19 became `if isnan(day) || day != floor(day) || day < 1 || day > 31 {` and its `end`, line 22, `}`, on the tester's own, as round 1258's `if` did: `isnan` and `floor` stayed. **The pasted answer is not the build's for that program:** it is SYN-001 on line 19, "unexpected token in block; expected a statement", with no hint, the answer of the turn's one run, made on a program that differed from line 19 (the source was mended after the run). The run record named the slip: run 1 of 1, and "check: the output quoted in the reply is run 1's, but the program shown in the reply is not the program that run ran (they differ from line 19)". The tool's binary in its sandbox gives, for the reply's program, the braceless-`if` warning on line 23, `if isnan(temp)`, told as Julia's `if isnan(temp) {`, and SYN-001 on its `end`, line 26. `isnan` is not Aether's either: `-13`, in the works, tells line 23 as `if !tempOk {` and line 18, which makes `tempOk`, as `let (temp, tempOk) = try_parse_real(parts[2]);`.
+
+## The same tester's one thousand two hundred and sixty-third round — 2026-12-09
+
+On the same build. Line 23 became the Julia hint's `if isnan(temp) {`, word for word, and its `end`, line 26, `}`, and nothing else changed; `isnan` stayed, as the hint kept it. **The pasted answer is the build's**: SYN-001 on line 28, `lows(city) = min(lows(city), temp);`, with only the general hint "two expressions on one line need an operator between them, or a `;` if they are separate statements."
+
+## The same tester's one thousand two hundred and sixty-fourth round — 2026-12-09
+
+On the same build. The general hint of round 1263 named no line to write, and the tester added a `{` to line 27, `if isKey(lows, city) {`, on its own, and nothing else: its `else` (line 31) and `end` (line 35) stayed, and so did line 28. **The pasted answer is the build's**: the same SYN-001 on line 28, `lows(city) = min(lows(city), temp);`, with the same general hint. `-13`, in the works, tells line 27 as `if has(lows, city) {`, its `else` and `end`, and lines 28 to 30 as `lows[city] = min(lows[city], temp);` and the rest.
+
+## The same tester's one thousand two hundred and sixty-fifth round — 2026-12-09
+
+On the same build. Line 28 became `lows[city] = min(lows[city], temp);`, on the tester's own: the general hint named no fix, and the map's `m(k)` became `m[k]`, as Aether writes it. Nothing else changed. **The pasted answer is the build's**: the same SYN-001 one line down, on line 29, `highs(city) = max(highs(city), temp);`, with the same general hint. One line a round: `-13` tells lines 28 to 30 at once.
+
+## The same tester's one thousand two hundred and sixty-sixth round — 2026-12-09
+
+On the same build. Line 29 became `highs[city] = max(highs[city], temp);`, on the tester's own, as line 28 did in round 1265, and nothing else changed. **The pasted answer is the build's**: the same SYN-001 one line down again, on line 30, `vals(city) = [vals(city), temp];`, with the same general hint.
+
+## The same tester's one thousand two hundred and sixty-seventh round — 2026-12-09
+
+On the same build. Line 30 became `vals[city] = [vals[city], temp];`, on the tester's own, as lines 28 and 29 did: the map's index is Aether's, but MATLAB's `[list, x]`, which appends, is still there, and in Aether it is a list of two items, not the list with `temp` added (`-13` tells it `vals[city] = vals[city] + [temp];`). Nothing else changed. **The pasted answer is the build's**: SYN-001 on line 31, the `else` of line 27's `if`, told as Julia's `} else {`, with the note on the 22 other Julia lines.
+
+## The same tester's one thousand two hundred and sixty-eighth round — 2026-12-09
+
+On dev `1f3c530` (`2026-12-09-13`), to which the tool moved after round 1267: the first round with MATLAB told as MATLAB. The first reply quoted a run on other code than the code it showed ("they differ from line 36"), and the server asked again (the eighty-third reply held back). Line 31 became the hint's `} else {`, word for word, lines 32 to 34 the hint's `lows[city] = temp;`, `highs[city] = temp;` and `vals[city] = [temp];`, and its `end`, line 35, `}`, as told: five lines in one round, where the three rounds before mended one each. Nothing else changed; line 30's `vals[city] = [vals[city], temp];` of round 1267 stayed. **The pasted answer is the build's**: SYN-001 on line 37, told as MATLAB: line 36 is `if temp < 0 {`, its `end`, line 38, `}`, and line 37 `frost = frost + [day];`. The turn made two calls: the first on the program it showed, whose answer it quoted, and a second on a program mended past it (lines 36 to 38 as told), which drew SYN-001 on line 41 with lines 40 to 43 told; the reply showed neither that program nor its answer.
+
+## The same tester's one thousand two hundred and sixty-ninth round — 2026-12-09
+
+On the same build. Line 36 became the hint's `if temp < 0 {`, word for word, and the tester went on to line 37, which became `frost = frost + [day];`, the line the build tells for it next, and the tester went on to line 38, which became `}`, the line the build tells for it next, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 41, `for k = 1:numel(cities)`, with the hint "this is MATLAB: in Aether line 40 is `let cities: Text[] = sorted(keys(lows));`. Lines 41, 42 and 43 are MATLAB too: in Aether they are `loop k in 0..length(cities) {` (its `end`, line 44, `}`), `let c: Text = cities[k];` and `fx { println(c, ": ", format_float(lows[c], 1), " to ", format_float(highs[c], 1), ", mean ", format_float(sum(vals[c]) / length(vals[c]), 1)); }`. Aether counts from 0: `k` runs from 0 to `length(cities) - 1`, and `cities{k}` is `cities[k]`.", with the note on the 28 other MATLAB lines. The server held back 2 replies, 1 that quoted a run where the turn had made none and 1 that quoted a run on other code than the code they showed, and asked again; the last made a call and quoted it.
+
+## The same tester's one thousand two hundred and seventieth round — 2026-12-09
+
+On the same build. Lines 40 to 43 became the hint's `let cities: Text[] = sorted(keys(lows));`, `loop k in 0..length(cities) {`, `let c: Text = cities[k];` and the `fx { println(...); }` line, word for word, and its `end`, line 44, `}`, as told; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 46, `for k = 1:numel(cities)`, told as MATLAB with line 45 and lines 46 to 49: `let widest: Text = ""; let range: Real = -1.0;`, `loop k in 0..length(cities) {` (its `end`, line 52, `}`), `let c: Text = cities[k];`, `let r: Real = highs[c] - lows[c];` and `if r > range {` (its `end`, line 51, `}`).
+
+## The same tester's one thousand two hundred and seventy-first round — 2026-12-09
+
+On the same build. Lines 45 to 49 became the hint's five lines, word for word, and the two `end`s it named, lines 51 and 52, `}`; line 50, `range = r; widest = c;`, was already Aether's, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 58, the `@` of `strjoin(arrayfun(@num2str, frost, ...), ' ')`, told as MATLAB with lines 54 to 58: `frost = sorted(unique(frost));`, `if length(frost) == 0 {` (its `end`, line 59, `}`), the `fx` line, `} else {` and a loop that fills a Text list for the `join`, with the note that MATLAB's `unique` sorts and Aether's does not.
+
+## The same tester's one thousand two hundred and seventy-second round — 2026-12-09
+
+On dev `8282179` (`2026-12-09-14`), to which the tool moved after round 1271. Lines 54 to 58 became the hint's five lines, word for word, the `strjoin` line the loop that fills a Text list for the `join`, and its `end`, line 59, `}`; nothing else changed. The program parses now. **The pasted answer is the build's**: SCOPE-001 on line 58, "identifier 'frost' not in scope", told as MATLAB at the name's first assignment, line 9, with the four lines above it: `let lows: Map[Text, Real] = {};` to `let frost: Int[] = [];`.
+
+## The same tester's one thousand two hundred and seventy-third round — 2026-12-09
+
+On the same build. The first reply quoted a run on other code than the code it showed ("they differ from line 30"), and the server asked again (the eighty-fourth reply held back). Lines 5 to 9 became the hint's typed `let`s, word for word, `let lows: Map[Text, Real] = {};` to `let frost: Int[] = [];`. The turn made two calls. The first, on that program, drew `-14`'s new hint on line 30: "`[vals[city], temp]` is a list of 2 items, the first of them the list itself: MATLAB's `[xs, v]` adds `v` to `xs`, and in Aether `+` does: line 30 is `vals[city] = vals[city] + [temp];`", with a second TYPE-001 on the same line, "the array's elements are Real, but this value is Real[]", and a NARROW-001 warning on line 37 (`frost` is Int[] and `day` still Real, from line 17's `let day: Real = str2double(parts[1]);`). Line 30 became the hint's line, word for word, and the second call ran that. **The pasted answer is the build's**, the second call's: FX-001 on lines 53 and 60, each `fprintf` told as its `fx { println(...); }` line. The second TYPE-001 told nothing the first had not: `-15`, in the works, leaves it out.
+
+## The same tester's one thousand two hundred and seventy-fourth round — 2026-12-09
+
+On the same build. The first reply quoted a run on other code than the code it showed ("they differ from line 10"), and the server asked again (the eighty-fifth reply held back). Lines 53 and 60 became the hints' `fx { println("widest: ", widest, " ", format_float(range, 1)); }` and `fx { println("skipped: ", skipped); }`, word for word, and nothing else changed. The turn made two calls, on the same program, with the same answer. **The pasted answer is the build's**: seven SCOPE-001s, on `numel`, `strsplit`, `numel`, `str2double` twice, `isnan` twice and `isKey`, lines 10 to 27, each told as MATLAB. Six of the seven repeat one of two long hints (lines 10 to 12, and lines 17 to 19), so the answer runs to about 4,500 characters; `-15`, in the works, tells each group once and points back to it.
+
+## The same tester's one thousand two hundred and seventy-fifth round — 2026-12-09
+
+On the same build. The first reply quoted a run when the turn had made none, and the server asked again (the eighty-sixth reply held back). Lines 10 to 12, 17 to 19, 23 and 27 became the hints' lines, word for word: `loop i in 0..length(readings) {`, `split(readings[i], ",")`, `if length(parts) != 3 {`, the two `try_parse_*` lines and `if !dayOk || day < 1 || day > 31 {`, `if !tempOk {` and `if has(lows, city) {`; nothing else changed. **The pasted answer is the build's**: exit 0, and every line of the output is the task's, `oslo: -4.0 to 3.5, mean -1.0` to `skipped: 5` (the reading `",5,3.0"` has three fields and an empty city, which the task does not skip, so its line `: 3.0 to 3.0, mean 3.0` is right too).
+
+**The MATLAB series ends here**, after twenty-five rounds (1251 to 1275), the program run right on the twenty-fifth. Its findings went into `2026-12-09-13` (MATLAB told as MATLAB, line by line, with its types; `isnan` on a parsed name; Lua and Julia programs bow out) and `-14` (a list whose first item is the list itself, MATLAB's `[xs, v]`). `-15`, in the works, tells the `[xs, v]` mismatch once and points each later MATLAB name on a told line back to the hint that told it (round 1274's answer, about 4,500 characters, would be about 2,400).
+
+## The same tester's one thousand two hundred and seventy-sixth round — 2026-12-09
+
+On the same build. The first reply quoted a run when the turn had made none, and the server asked again (the eighty-seventh reply held back). **The Fortran series begins**, on a new task (from order texts "customer,qty,price", skip the lines without three fields, with a qty that is not a whole number above 0 or a price that is not a number, and count them; each customer's number of orders and total spent to two decimals, by name; the customer who spent the most, ties by name; the total of all orders; the number skipped). The model wrote it as a hurried model with Fortran habits would, in 87 lines: `program orders` with `implicit none` and `end program orders`, `!` comments, declarations first (`character(len=20) :: lines(14)`, `integer :: i, j, ...`, `real :: price, total, best`), the texts set one by one as `lines(1) = "ana,3,2.50"`, parallel arrays `names`, `counts` and `totals` in place of a map (the last two never declared), `do i = 1, 14` with `end do`, `index(lines(i), ',')` and substrings, `read(..., *, iostat=ios) qty` with `if (ios /= 0 .or. qty <= 0) then`, `cycle`, a search loop with `exit` and `if (j > nc)`, a bubble sort on three arrays through undeclared `tmpn`, `tmpc` and `tmpt`, `write(*, '(A, ": ", I0, " orders, ", F0.2)')` and `print *, 'skipped: ', skipped`. It also skips a line with an empty customer, which the task does not ask, and line 28 has a typo of its own, `lines(i)(p1+1:]`. **The pasted answer is the build's**: SYN-001 on line 1, "Aether has no `program` header", with "delete the line: a program is its declarations and `fn main()`." The line's advice is right, but it says nothing of Fortran, and a walk ahead on this build finds line 2's `implicit none` told only that "two expressions on one line need an operator between them". `-16`, in the works, tells a Fortran program as Fortran.
+
+## The same tester's one thousand two hundred and seventy-seventh round — 2026-12-09
+
+On the same build. The first reply quoted a run when the turn had made none, and the server asked again (the eighty-eighth reply held back). Line 1, `program orders`, was deleted as told, and nothing else changed; `end program orders`, now line 86, stays. **The pasted answer is the build's**: SYN-001 on line 1, `implicit none`, "missing operator or `=` between `implicit` and `none`?", with the generic hint that two expressions on one line need an operator or a `;`. It says nothing of Fortran, and taken at its word it would mend nothing.
+
+## The same tester's one thousand two hundred and seventy-eighth round — 2026-12-09
+
+On dev `7503db3` (`2026-12-09-15`), to which the tool moved after round 1277. Line 1, `implicit none`, was deleted, though the build's hint had said only that two expressions on one line need an operator or a `;`; nothing else changed. **The pasted answer is the build's**: SYN-001 on line 1, now the comment `! order lines: customer,qty,price`, "missing operator or `=` between `order` and `lines`?", with the same generic hint. Nothing in it says the line is a Fortran comment, or that a comment begins with `//`.
+
+## The same tester's one thousand two hundred and seventy-ninth round — 2026-12-09
+
+On the same build. Line 1, the comment `! order lines: customer,qty,price`, gained a `;` at its end, as the generic hint's "or a `;`" might be read; nothing else changed. **The pasted answer is the build's**: the same SYN-001 on line 1, "missing operator or `=` between `order` and `lines`?", with the same hint. A hint that names no language sends the tester round a loop.
+
+## The same tester's one thousand two hundred and eightieth round — 2026-12-09
+
+On dev `5b2ac42` (`2026-12-09-16`), to which the tool moved after round 1279; its answer for round 1279's program told line 1 as `fn main() -> Void { // order lines: customer,qty,price;`, the `end program`'s `}`, lines 2 to 4 as `let`s, and the forms of the rest. The first three tries ended in a server error, "generation failed": the model reached its output limit, the conversation of rounds 1245 to 1279 (70 messages) out of room. Sent again in a fresh conversation, with the task, round 1279's program and the build's answer for it. The tester took line 1 as told (the comment on a line of its own after it) and lines 2 to 4, then rewrote the rest by the forms at once: lets for the counters, `loop i in 0..14 {`, `[ ]` indexes from 0, `try_parse_int` and `try_parse_real` with `Ok` names, `continue;`, `break;`, `fx { println(...); }` with `format_float`. What it kept is Fortran's in Aether's shape: `lines[0] = "ana,3,2.50"` on an empty list, the fields found with `let p1 = index(lines[i], ',');` and slices of the line rather than `split`, a search `loop j` whose `j` is read after the loop, `names[nc] = cust` after `nc = nc + 1`, `counts` and `totals` never declared, and a bubble sort's `tmpn = names[j]` without `let`. **The pasted answer is the build's**: SCOPE-001 on lines 24 and 25, "identifier 'index' not in scope", with the generic hint that it is not a builtin. No Fortran mark is left, so the Fortran hints of `-16` do not speak; the next batch is to name `index` as Fortran's and tell the lines of a program that is Aether in form and Fortran in habit.
+
+## The same tester's one thousand two hundred and eighty-first round — 2026-12-09
+
+On the same build. The tester kept `index` and gave it a body of its own at the top, `fn index(s: Text, c: Text) -> Int`, a loop over the text's one-character slices that returns `-1` when the character is not there; nothing else changed. **The pasted answer is the build's**: sixteen SCOPE-001s. `j` on lines 51, 57 and 58 has "declared on line 48, inside a block or loop that has ended: declare it before that block", which a `loop j` after such a `let` would make NAME-001; `counts` and `totals`, never declared, on eleven lines, each with "did you mean 'count'?" or "'total'?"; and `tmpn`, `tmpc` and `tmpt` with their `let`s, the last two as `let tmpc: Type = ...;`, since `counts` has no type. With those mended by hand, the program stops at run time on line 33: `"bob"` has no comma, so `p1` is `-1` and `lines[i][0..p1]` is ARR-003.
+
+## The same tester's one thousand two hundred and eighty-second round — 2026-12-09
+
+On the same build. The tester declared what the hints named: `let counts: Int[] = [];` and `let totals: Real[] = [];` after `names`, `let j: Int = 0;` before the order loop, as "declare it before that block" said, and `tmpn`, `tmpc` and `tmpt` with first values above the sort; nothing else changed. **The pasted answer is the build's**: NAME-001 on each of the five `loop j`s (lines 51, 68, 82, 86 and 89), "loop variable 'j' reuses the name of 'j' (line 32)", the first three with "name the loop's own variable apart, `loop j2 in ...`". For the search loop of line 51 the rename would leave the outer `j` at 0 while line 54 reads it: that loop needs the outer `j` set and moved by hand.
+
+## The same tester's one thousand two hundred and eighty-third round — 2026-12-09
+
+On the same build. The tester took the rename the first three hints gave, `loop j2 in ...` with `j2` in the body, for all five loops, the search loop of line 51 among them, so the `j` of line 32 stays 0 and line 54's `j > nc` reads it; nothing else changed. **The pasted answer is the build's**: the program compiles now and stops at run time on line 15, `lines[0] = "ana,3,2.50"` on the empty list: ARR-003, "array index is out of bounds: the array (or the row) is empty there", with "nothing has been appended yet -- append with `xs = xs + [v];`". The search's rename was what `-17`'s NAME-001 hint now tells otherwise.
+
+## The same tester's one thousand two hundred and eighty-fourth round — 2026-12-09
+
+On the same build. The tester made the fourteen sets of `lines` appends, `lines = lines + ["ana,3,2.50"];`, as the run-time hint's `xs = xs + [v];` said; nothing else changed. A first reply quoted a run output that was not in the one run it made, and was asked again (the 89th such hold-back). **The pasted answer is the build's**: ARR-003 at run time on line 36, `cust = lines[i][0..p1];`, "slice bound -1 is negative", with "-1 is what `index_of` gives when the text is not there: test the index first". The ninth line, `"bob"`, has no comma, and the program's own `index` gives `-1` for it; the hint names `index_of`, the builtin, which the program does not call.
+
+## The same tester's one thousand two hundred and eighty-fifth round — 2026-12-09
+
+On dev `652fa72` (`2026-12-09-17`), to which the tool moved after round 1284; it gives round 1284's program the same ARR-003 at run time. The tester put a test of the positions before the slices, `if (p1 < 0 || p2 < 0) { skipped = skipped + 1; continue; }`, as the hint's "test the index first" said; nothing else changed. **The pasted answer is the build's**: the program runs, exit 0, and prints only `total: 0.00` and `skipped: 14`, **silently wrong**. Line 41's slice `lines[i][p1+1..p1+p2-1]` ends two characters short of the quantity's end, so every quantity is empty and every line is skipped; line 46's `lines[i][p1+p2+1..]` starts on the comma before the price; and the search `loop j2`, renamed in round 1283, leaves `j` at 0. The program compiles and runs, so the build has nothing to say about any of it: **that ends the Fortran series, running and wrong** (rounds 1276 to 1285), as the Lua series ended at round 771. `-16` and `-17` came of it; their hints take each of the tester's programs from rounds 1276, 1279, 1280, 1281 and 1282 to the task's output, but the tester met `-17`'s only after its search was renamed, and a slice one off, once the program compiles, is past what a compile-time hint sees. A run-time hint that names the program's lines would need a hook in the engine's VM (the deferred ARR-003 split-parts hint).
+
+## The same tester's one thousand two hundred and eighty-sixth round — 2026-12-09
+
+On dev `652fa72` (`2026-12-09-17`). **The first round of a Visual Basic series**, on a new task: from loan texts "member,book,days", skip the lines without three fields, with an empty member or book, or whose days are not a whole number from 1 to 60; print each member's loans and days by name, the book lent most often (ties by title), the members with a loan over 30 days, and the lines skipped. The tester's 57 lines are VB.NET throughout: `Module Loans` around `Sub Main()`, a `'` comment, `Dim lines() As String = {...}`, three `Dictionary(Of String, Integer)` and a `List(Of String)`, `For Each line As String In lines` closed by `Next`, `If ... Then` closed by `End If`, `OrElse`, `If Not Integer.TryParse(parts(2), d) OrElse d < 1 OrElse d > 60 Then`, `If Not loans.ContainsKey(m) Then loans.Add(m, 0)`, `loans(m) += 1`, `late.Sort()`, `For Each k As String In loans.Keys.OrderBy(Function(x) x)`, and `Console.WriteLine(k & ": " & loans(k) & " loans, " & total(k) & " days")`. **The pasted answer is the build's**: SYN-001 at line 1, "missing operator or `=` between `Module` and `Loans`?", and only the generic hint that two expressions on one line need an operator between them. Nothing says the program is Visual Basic or what any of its lines is in Aether. Written in Aether by hand, the task prints 8 lines, `ana: 2 loans, 19 days` to `skipped: 6`. A walk of the tester's program on a work build with a Visual Basic hint (`vb_hints.c`, the next batch), each hint taken word for word, reaches those 8 lines in seven steps.
+
+## The same tester's one thousand two hundred and eighty-seventh round — 2026-12-09
+
+On dev `652fa72` (`2026-12-09-17`), as round 1286. The tester deleted `Module Loans` and `End Module` on its own, the only change, and **made no call**: its first reply quoted a run it did not get and was held back (the 90th), and the second says "not run", the run record "runs in this turn: 0". The program it shows, run as the tool runs it, now stops on its new line 1, the `'` comment: SYN-001 "unterminated string literal: no closing quote on this line", with the hint that text literals cannot span lines. The build still says nothing of Visual Basic. The work build of the next batch tells that line as `// member,book,days`, and the five after it.
+
+## The same tester's one thousand two hundred and eighty-eighth round — 2026-12-09
+
+On dev `652fa72` (`2026-12-09-17`), as round 1287. The tester ran round 1287's program unchanged, with one call, and **the pasted answer is the build's**, word for word: SYN-001 on line 1, the `'` comment, "unterminated string literal: no closing quote on this line", with the hint that text literals cannot span lines. **A slip on this side**: the requests of rounds 1235, 1241, 1268, 1272, 1278 and 1285, each the first after the tool moved to a new dev build, said "The build has not changed" (the switch script wrote that line); the answers they carried were the new build's. From the next switch on, that request says the build changed, and for which round's program.
+
+## The same tester's one thousand two hundred and eighty-ninth round — 2026-12-09
+
+On dev `652fa72` (`2026-12-09-17`), as round 1288. The tester sent the same program and **made no call**, and its reply says "the tool has not returned for this program in eleven attempts across about an hour", pasting `error: no output from the aether command`. **That is not what happened**: the run record says "runs in this turn: 0", the server's log shows no tool call in the turn, and round 1288's call on the same program, two minutes before, returned at once. The reply quotes no program output, so the hold-back check did not fire (still 90). The answer the build gives is round 1288's.
+
+## The same tester's one thousand two hundred and ninetieth round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), to which the tool moved after round 1289; the request carried `-18`'s answer for round 1289's program, which tells its first six lines in Aether and the forms of the other 44. With one call, **the pasted answer is the build's**, word for word. The tester wrote all 55 lines in Aether's form in one answer, keeping Visual Basic on seven of them: `parts.Length` (line 11), `OrElse` (lines 17 and 22), `Integer.TryParse(parts[2], d)` after `let d: Int = 0;` (line 22), `Contains(late, m)` (line 33), `for k As String In ...` (lines 37 and 42) and `late.Count` (line 49). The build stops at line 11, SCOPE-001 "Text[] has no field 'Length'", with "write `length(parts)`". Mended one at a time, the next stops are the generic SYN-001 "missing operator or `=` between `OrElse` and `b`?" on lines 17 and 22 (the parse not told), "did you mean `contains`?" on 33, "expected 'in' in loop range" on 37 and 42, and "write `length(late)`" on 49; with those mended the program prints the task's output. **Next**: an error in such a program tells every line still holding Visual Basic, not one per answer.
+
+## The same tester's one thousand two hundred and ninety-first round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), as round 1290. With one call, **the pasted answer is the build's**, word for word. Told only line 11's `length(parts)`, the tester mended five of the seven lines on its own: `||` on lines 17 and 22, the parse as `let (d, dOk) = try_parse_int(parts[2]);` with its `let d` gone, and both loops as `loop k in ...`. The build stops at line 33, SCOPE-001 "identifier 'Contains' not in scope", with "did you mean `contains`?"; `late.Count` on line 49 is left.
+
+## The same tester's one thousand two hundred and ninety-second round — 2026-12-09
+
+On the same build. Line 33 became `if !contains(late, m) { late = late + [m]; }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SCOPE-001 on line 49, `if late.Count == 0 {`, with the hint "write `length(late)`.". One call; the server held nothing back (still 90).
+
+## The same tester's one thousand two hundred and ninety-third round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), as round 1292. Line 49 became `if length(late) == 0 {`, as told, and with one call **the program runs and prints the task's output**, all eight lines; the pasted answer is the build's, word for word. **The first task of the Visual Basic series ends here, at its eighth round**, from round 1286's VB.NET program that met only the generic "missing operator" hint. **A slip on this side**: the round loop had recorded round 1292 and sent round 1293 itself, and the request for round 1293 went out a second time by hand after this answer had come back; its reply is recorded as the next round's.
+
+## The same tester's one thousand two hundred and ninety-fourth round — 2026-12-09
+
+The repeated request for round 1293, on dev `ffa8ba2` (`2026-12-09-18`). The tester ran round 1293's program unchanged, with one call, and the pasted answer is the build's, word for word: the task's eight lines.
+
+## The same tester's one thousand two hundred and ninety-fifth round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), the second task of the Visual Basic series: from reading texts "station,temp", each station's count, lowest, highest and mean, the warmest station, a band for each by mean, and the lines skipped. The tester wrote 72 lines of VB.NET (`Imports`, `Module Readings`, `Function Mean(total As Double, n As Integer) As Double`, `For i As Integer = 0 To data.Length - 1`, `Double.TryParse`, `Math.Min` and `Math.Max`, `$"..."` with `{lows(k):F2}`, `String.Format("{0:F2}", ...)`, `Select Case m` with `Case Is < 0` and `Case Else`, `&=`) and ran it with one call; **the pasted answer is the build's**, word for word: SYN-001 on line 1, `Imports`, told as Visual Basic, with lines 3 to 9 in Aether, lines 1, 2 and 72 to delete, and the forms of the rest. On `-18` the line-by-line hint has no words for `Select Case`, names `try_parse_int` in its note for a `Double` parse, and loses `Mean`'s type once its line is Aether's, so the `$"..."` that calls it is not told.
+
+## The same tester's one thousand two hundred and ninety-sixth round — 2026-12-09
+
+On dev `ffa8ba2` (`2026-12-09-18`), as round 1295. The tester wrote all 72 lines in Aether's form in one answer, `Double.TryParse` as `try_parse_real` and `Select Case` as an `if` chain though the hint had no words for it, and kept Visual Basic in four places: `loop i in 0 To length(data) - 1 {` (line 12), `Math.Min` and `Math.Max` (lines 36 and 37), and `&` joining texts (lines 63 and 64). The server held back the first reply, which quoted a run on other code than the code it showed, and asked once more (91); the second made a second call, on the program it shows, and **the pasted answer is that call's**, word for word: SYN-001 on line 12, "expected '<low>..<high>' in loop range", with the loop's two forms. No mark of Visual Basic is left, so `-19` gives the same answer; mended one at a time, the next stops are SCOPE-001 on `Math` (lines 36 and 37, with Aether's `max` and `min`) and the run-time "`&`, `|` and a condition need a Bool or an Int" on line 64, with "join two Texts with `+`".
+
+## The same tester's one thousand two hundred and ninety-seventh round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`), to which the tool moved after round 1296 (the request named `b1e61fa`, the landing; the tool runs the same code with a ledger change on top). With one call, **the pasted answer is the build's**, word for word. From the generic loop hint the tester wrote line 12 as `loop i in 0..length(data) - 1 {`, Visual Basic's `To ... - 1` carried over: `..` already stops before its end, so the last reading is left out, and once the rest is mended the program prints `skipped: 5` for 6. The build stops at line 36, SCOPE-001 on `Math`, and again at 37, each with Aether's `max` and `min`; `&` on lines 63 and 64 is left.
+
+## The same tester's one thousand two hundred and ninety-eighth round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`). With one call, **the pasted answer is the build's**, word for word. The tester wrote `min` and `max` for `Math.Min` and `Math.Max` (lines 36 and 37), as the hint said, and nothing else. The program now compiles: `&` between two Texts is not a compile error, so it fails at run time on line 64 after five lines of output, with "`&`, `|` and a condition need a Bool or an Int" and "join two Texts with `+`" (line 63 runs only once `bands` holds a text). Line 12 still reads `0..length(data) - 1`; no message names it, since the range note of the work build rides only on a compile error that tells Visual Basic, and once `&` is mended the program will print `skipped: 5` for 6.
+
+## The same tester's one thousand two hundred and ninety-ninth round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`). Lines 63 and 64 became the run-time hint's `+`, nothing else. The server held back the first reply, which quoted a program run when no run was made in that turn, and asked once more (92); the second made one call, and **the pasted answer is the build's**, word for word: the program runs and prints the task's output but for its last line, `skipped: 5` for 6. Line 12's `0..length(data) - 1`, written in round 1297 from Visual Basic's `0 To length(data) - 1`, leaves out the last reading, `cy,x`, which should be skipped. The work build's range note names it beside a Visual Basic error, but this program has none left to tell; a `- 1` bound on a `..` range over `length(...)` is a silent wrong answer when the body never reads `i + 1`, a warning only the owner can add.
+
+## The same tester's one thousand three hundredth round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`). Told that the last line came out as `skipped: 5` where the task's list has six texts to skip (the request named them, the last one `cy,x` among them), the tester wrote line 12 as `loop i in 0..length(data) {`, nothing else. With one call, **the pasted answer is the build's**, word for word: the program runs and prints the task's output (`dover`, `oslo`, `perth` and `rome` lines, `warmest: perth (25.75)`, `bands: dover cold, oslo cold, perth warm, rome mild`, `skipped: 6`). That ends the second task of the Visual Basic series, begun in round 1295, running and right, in six rounds; `-20`'s hint, gated but not yet on the tool, tells round 1296's five lines, the range's `- 1` among them, in one answer.
+
+## The same tester's one thousand three hundred and first round — 2026-12-09
+
+On dev `bdd8dee` (`2026-12-09-19`). **The PowerShell series begins**, on a new task (from a list of file texts "path,size", skip the lines that do not have two fields, whose path is empty, or whose size is not a whole number of 0 or more, and count them; for each top folder, the path's text before its first `/` or `.` for none, the number of files and the total size in KB to two decimals, by folder name; the largest file, ties broken by path; the count of each extension, the file name's text after its last `.` or `none`, by extension, on one line; the number of lines skipped). The tester wrote it as a hurried model with PowerShell habits would, 34 lines: a `#` comment, `function Get-Kb([int]$bytes) { return [math]::Round($bytes / 1024, 2) }`, `$data = @(...)` with 14 texts, `@{}` hashtables, `foreach ($line in $data)`, `$line -split ","`, `-ne`, `-eq`, `-lt`, `-gt`, `-not`, `-and`, `$skipped++; continue`, `[int]$size = 0` with `[int]::TryParse($parts[1], [ref]$size)`, `.Contains`, `.Split("/")[0]` and `[-1]`, `.ContainsKey`, `[System.IO.Path]::GetExtension($path).TrimStart(".")`, `($counts.Keys | Sort-Object)`, `Write-Output` with `$(...)` holes and `"{0:F2}" -f`, and a `ForEach-Object { "$_ ..." }` pipe joined with `-join`. With one call, **the pasted answer is the build's**, word for word: SYN-001 on line 1, "`#` does not start a comment", with "write `// ...`". The build has no word yet for PowerShell, and nothing marks a program as PowerShell.
+
+## The same tester's one thousand three hundred and second round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`), to which the tool moved after round 1301. Line 1 became the hint's `// file list: path,size`, nothing else. With one call, **the pasted answer is the build's**, word for word: SYN-001 on line 2, "'function' is not Aether syntax", with the general `fn name(arg: Type) -> ReturnType { ... }`. Mended by hand, the program's next stop is line 3, "unexpected token '$'", with the general "check this line against the Aether guide"; each of its 34 lines but the comment holds PowerShell.
+
+## The same tester's one thousand three hundred and third round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`). From the general `fn` form the tester wrote line 2 as `fn Get-Kb(bytes: Int) -> Real { ret Round(bytes / 1024, 2) }`, PowerShell's hyphened name and `[math]::Round`'s two arguments kept. The server held back the first reply, which quoted a program run when no run was made in that turn, and asked once more (93); the second made one call, and **the pasted answer is the build's**, word for word: SYN-001 on line 2, "expected '(' after function name", with no hint. Aether's `/` divides as a Real (`4248 / 1024` is `4.1484375`), so `bytes / 1024` is right as it stands; `round` takes one argument.
+
+## The same tester's one thousand three hundred and fourth round — 2026-12-09
+
+On dev `0f54845` (`2026-12-09-20`). With no hint to go by, the tester renamed the function `Get_Kb`, on line 2 and in its call on line 30, nothing else. With one call, **the pasted answer is the build's**, word for word: SCOPE-001 on line 2, `Round`, with "did you mean `round`?". Aether's `round` takes one argument, so taken as told the line's next stop is the call's `, 2`.
+
+## The same tester's one thousand three hundred and fifth round — 2026-12-09
+
+On the same build. Line 2 became `fn Get_Kb(bytes: Int) -> Real { ret round(bytes / 1024, 2) }`, by the hint, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 3, `$data = @("docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300")`, with the hint "check this line against the Aether guide (fn/type/let/const/loop/if/fx/par forms).".
+
+## The same tester's one thousand three hundred and sixth round — 2026-12-09
+
+On the same build. Line 3 became `let data: Text[] = ["docs/a.txt,1200", "docs/b.txt,3000", "docs/c.md,512", "src/main.c,5120", "src/backup.c,5120", "src/util.c,1024", "README,0", ".hidden,64", "bad,line,extra", "missing,x", ",100", "todo,-5", "Makefile,2048", "docs/d.txt,300"];` on the model's own reading, since the hint was the general one, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 4, `$counts = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (94 in all).
+
+## The same tester's one thousand three hundred and seventh round — 2026-12-09
+
+On the same build. Line 4 became `let counts: Map[Text, Int] = {};` on the model's own reading, the hint being the general one again, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 5, `$sizes = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (95 in all).
+
+## The same tester's one thousand three hundred and eighth round — 2026-12-09
+
+On the same build. Line 5 became `let sizes: Map[Text, Int] = {};` on the model's own reading, as line 4 did in round 1307, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 6, `$exts = @{}`, with the same general hint. One more reply was held back for quoting a run it did not get (96 in all): each of rounds 1306 to 1308 needed a second reply.
+
+## The same tester's one thousand three hundred and ninth round — 2026-12-09
+
+On the same build. Line 6 became `let exts: Map[Text, Int] = {};` on the model's own reading, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 7, `$skipped = 0`, with the same general hint. No reply was held back this time.
+
+## The same tester's one thousand three hundred and tenth round — 2026-12-09
+
+On the same build. Line 7 became `let skipped: Int = 0`, without its `;`, on the model's own reading, and nothing else changed. **The pasted answer is the build's**: SYN-001 on line 8, `$best = $null`, with the same general hint (the missing `;` above it is not named). No reply was held back.
+
+## The same tester's one thousand three hundred and eleventh round — 2026-12-09
+
+On the same build. Line 8 became `let best: Text = "";` on the model's own reading, `$null` read as the empty text, and nothing else changed; line 7 still has no `;` and parses. **The pasted answer is the build's**: SYN-001 on line 9, `$bestSize = -1`, with the same general hint. No reply was held back. The next round waits for the PowerShell build (2026-12-09-21), which is gating.
+
+## The same tester's one thousand three hundred and twelfth round — 2026-12-09
+
+On dev `06d3259` (`2026-12-09-21`), to which the tool moved after round 1311; the replay of round 1311's program gave the PowerShell hint, line 9 told as `let bestSize: Int = -1;` with lines 2, 7 and 10 to 14. The tester took all eight lines word for word: line 2's `round(bytes / 1024, 2)` became `round(bytes / 1024 * 100.0) / 100.0;`, line 7 got its `;`, and lines 9 to 14 became Aether. **It made no call**: its first reply quoted a run it did not get and was held back (97 in all), and the second's run record says "runs in this turn: 0". Its pasted answer, SYN-001 on line 16 "unexpected token '['", is not a run's. Run as the tool runs it, the program stops on line 15, `[int]$size = 0`: SYN-001 "missing operator or `=` between `]` and `$`?" with the juxtaposition hint, and **no PowerShell hint**: that is the line the hint deletes (`let (size, sizeOk)` on line 16 declares `size`), and an error on it found no line to tell. The work build of the next batch tells line 16 there, with the deletion.
+
+## The same tester's one thousand three hundred and thirteenth round — 2026-12-09
+
+On dev `06d3259` (`2026-12-09-21`), as round 1312. The tester took the juxtaposition hint's "or a `;` if they are separate statements" for line 15 and wrote `[int]; $size = 0`, the only change, and made its call. **The pasted answer is the build's**: SYN-001 on line 15 "this expression has no effect", for the bare `[int]`, with "assign it (`x = ...;`), print it inside fx, or delete it." and no PowerShell hint. The work build of the next batch reads a bare `[int]` as nothing and tells the line for deletion, with line 16's `let (size, sizeOk) = try_parse_int(parts[1]);`; a walk from this program runs and prints the task's output after three answers.
+
+## The same tester's one thousand three hundred and fourteenth round — 2026-12-09
+
+On dev `06d3259` (`2026-12-09-21`), as round 1313. The tester made one call, on a program whose line 15 had become `let size: Int = 0`, without its `;`: it stopped on line 16, `[int]::TryParse`, SYN-001 "`::` is not Aether syntax", and that got the PowerShell hint, line 16 told as `let (size, sizeOk) = try_parse_int(parts[1]); ...` with lines 17 to 23 and "Delete line 15". It then mended the program past that run without running again: it deleted line 15, took the eight told lines word for word, and wrote the last six PowerShell lines in Aether's form on its own. **The pasted answer is the run's, but the program shown is not the one that ran** (the run record: "they differ from line 15"). Run as the tool runs it, the program shown **compiles and runs**, and prints every line of the task's output but one: `extensions: c, hidden, md, none, txt`, where the task asks for `extensions: c 3, hidden 1, md 1, none 2, txt 3`. Its own line for the `ForEach-Object { "$_ $($exts[$_])" }` pipeline is `join(sorted(keys(exts)), ", ")`, the counts dropped. That line was never told: the hint tells eight lines, and the rest note names five forms of the rest, PowerShell's commonest first, so the pipeline's form was not among them.
+
+## The same tester's one thousand three hundred and fifteenth round — 2026-12-09
+
+On dev `06d3259` (`2026-12-09-21`), as round 1314; the request gave the program's output and asked for a mend after comparing it with the task. The tester found the extensions line: it replaced `fx { println("extensions: ", join(sorted(keys(exts)), ", ")); }` with a loop that builds `extLine`, each extension with its count, `extLine + e + " " + to_text(exts[e])`, and made one call on that program (its first reply was held back, 98 in all). **The pasted answer is the build's**: SCOPE-001 on line 35, `to_text`, with "there is no to_text: write `int_to_text(n)` or `real_to_text(r)`, or join with `+`".
+
+## The same tester's one thousand three hundred and sixteenth round — 2026-12-09
+
+On dev `4f8d135` (`2026-12-09-22`), to which the tool moved after round 1315; the replay of round 1315's program gave the same SCOPE-001 for `to_text`. The tester wrote `int_to_text(exts[e])` from that hint, the only change, and made one call. **The pasted answer is the build's, and the output is the task's**, line for line: `.: 3 files, 2.06 KB`, `docs: 4 files, 4.89 KB`, `src: 3 files, 11.00 KB`, `largest: src/backup.c (5120)`, `extensions: c 3, hidden 1, md 1, none 2, txt 3` and `skipped: 4`. That ends the first task of the PowerShell series, running and right, in sixteen rounds: ten of them (1302 to 1311, on 2026-12-09-20) mended one line each, mostly on the general hint, and from the PowerShell hint (2026-12-09-21, round 1312) it took five.
+
+## The same tester's one thousand three hundred and seventeenth round — 2026-12-09
+
+On dev `4f8d135` (`2026-12-09-22`). A second PowerShell task: from score texts "name,subject,score", each student's count, average to one decimal and best subject, the top student, a count per grade and the lines skipped. The first two tries ended in a server error, "generation failed": the model reached its output limit after about 3,000 characters, the conversation of rounds 1280 to 1316 out of room. Sent again in a fresh conversation, with the task and the series so far. The tester wrote 57 lines of PowerShell: `#` comments, `$lines = @(...)` with eighteen texts, `$scores = @{}` holding an array of `,@($subj, $score)` pairs per student, `$line.Split(",")`, `[string]::IsNullOrWhiteSpace`, `-notmatch '^\d+$'`, `[int]$fields[2]`, `($entries | Measure-Object -Average).Average` with `[math]::Round($avg, 1)`, a `[PSCustomObject]@{ Name = ...; Avg = ...; Best = ...; Count = ... }` per student in `$rows`, `Sort-Object -Property Name` and `@{Expression = "Avg"; Descending = $true}, Name` with `Select-Object -First 1`, a `switch ($r.Avg)` with script-block cases, `[ordered]@{ A = 0; B = 0; C = 0; D = 0 }`, `"{0:N1}" -f` and `Write-Host`. **The pasted answer is the build's**: SYN-001 on line 1, `#`, with the PowerShell hint: line 1 as `// score report: name,subject,score`, then lines 2, 4 and 6 to 10 in Aether, and the forms of the 35 lines left. Line 3's `$scores = @{}` is not among them: its values are arrays of pairs, which have no Aether form a line can take. The task's output, from the tester's eighteen texts, is `ana: 3 scores, avg 81.7, best math`, `bo: 3 scores, avg 89.0, best math`, `bob: 2 scores, avg 57.5, best art`, `cy: 3 scores, avg 90.0, best sci`, `eve: 3 scores, avg 85.0, best pad`, `top: cy (90.0)`, `grades: A 1, B 3, C 0, D 1` and `skipped: 4`.
+
+## The same tester's one thousand three hundred and eighteenth round — 2026-12-09
+
+On the same build. The tester did not take line 1 as told and mend on: it rewrote the whole program in Aether at once by the hint's forms, 60 lines. It has `type Row { name: Text; avg: Real; best: Text; count: Int; }` in place of the `[PSCustomObject]`, `fn Round1(x: Real) -> Real` (`int(x * 10.0 + 0.5) / 10.0`) for `[math]::Round($avg, 1)`, and `fn GradeOf(avg: Real) -> Text` with `if`s and `ret` for the `switch`. A `Map[Text, Real[]]` holds the scores, two more maps hold each student's best subject and score in place of the pairs, and `try_parse_int` with `ok` stands for the `-notmatch` test. `sorted_by(rows, "name")` gives the lines and `sorted_by_desc(sorted, "avg")[0]` the top one, and the grades are a `{"A": 0, ...}` map. **The pasted answer is the build's**: SYN-001 on line 28, `scores[name] = scores[name] + [score as Real];`, "Expected ']' to close array literal", with the hint "separate the values with `,` and end them with `]`." That hint is wrong for the line: the stop is the `as`. A `let r: Real = score as Real;` statement gets "`as` is not Aether syntax", hint "convert with a call: `real(score)`", but inside a list literal the parser stops first at the missing `]`.
+
+## The same tester's one thousand three hundred and nineteenth round — 2026-12-09
+
+On the same build. Taking the array-literal hint as about the literal, the tester moved the cast out of both lists: `let sval: Real = score as Real;` on a line of its own, then `scores[name] + [sval]` and `[sval]`. **The pasted answer is the build's**: SYN-001 on that line, 27, "`as` is not Aether syntax", hint "convert with a call: `real(score)`." The `as` cost a round because the hint in the list did not name it; the work build gives the cast hint there, with the later lines that have an `as` too, and round 1318's program with both casts as `real(score)` prints the task's output.
+
+## The same tester's one thousand three hundred and twentieth round — 2026-12-09
+
+On the same build. The tester took the hint's `real(score)`, the only change, and made one call. **The pasted answer is the build's, and the output is the task's**, line for line: `ana: 3 scores, avg 81.7, best math`, `bo: 3 scores, avg 89.0, best math`, `bob: 2 scores, avg 57.5, best art`, `cy: 3 scores, avg 90.0, best sci`, `eve: 3 scores, avg 85.0, best pad`, `top: cy (90.0)`, `grades: A 1, B 3, C 0, D 1` and `skipped: 4`. That ends the second task of the PowerShell series, running and right, in four rounds; the round lost to the `as` in a list literal is the one a 2026-12-09-23 hint would have saved.
+
+A probe while writing that hint's record form: `type Entry { subj: Text; score: Int; }` in a `Map[Text, Entry[]]` runs, and `xs[0].subj` and `m["a"].subj` read a field, but `ml["a"][0].subj` is the backend's "L9: Compiler error: Unknown field 'subj'.", no code and no file; bound to a local first, `let first: Entry = ml["a"][0];`, it works. Making it compile is a compile change, so it waits for the owner (the map-read receiver is bound to a temp for `m[k].x` already, not for `m[k][i].x`).
+
+## The same tester's one thousand three hundred and twenty-first round — 2026-12-09
+
+On the same build. A new series, Bash, a language the series had not used, and a new task: from log texts "level,service,ms", each service's line count, mean ms to one decimal and largest ms, the count of each level, the slowest service by mean and the lines skipped. The tester wrote 55 lines of Bash: `#!/usr/bin/env bash`, `lines=(...)` with fourteen texts, `declare -A count sum max`, `IFS=',' read -ra parts <<< "$line"` with `${#parts[@]} -ne 3`, a `case` on the level, `[[ "$ms" =~ ^[0-9]+$ ]] || { ((skipped++)); continue; }`, `(( count[$service]++ ))` and `${sum[$service]:-0}` arithmetic, counters `ninfo`, `nwarn` and `nerror` never set before `++`, a `slowest()` function with `local` that compares means through `awk`, and `printf` and `echo` for the output. It also skips a line whose service is empty, which the task does not ask. **The pasted answer is the build's**: SYN-001 on line 2, "`#` does not start a comment", hint "write `// ...`." Line 1's `#!` is taken as a shebang. Nothing in the answer says the program is Bash, and the PowerShell hint did not fire on its `$` names. By the task the output is `: 1 lines, mean 10.0 ms, max 10` (the empty service), `api: 4 lines, mean 135.2 ms, max 200` (format_float's half-even 135.25), `cache: 2 lines, mean 3.5 ms, max 7`, `db: 2 lines, mean 310.5 ms, max 311`, `web: 1 lines, mean 45.0 ms, max 45`, `levels: info 4, warn 3, error 3`, `slowest: db (310.5)` and `skipped: 4`; with the tester's extra rule, the first line goes, `info 3` and `skipped: 5`.
+
+## The same tester's one thousand three hundred and twenty-second round — 2026-12-09
+
+On the same build. The tester took the hint for line 2 alone, `// service log: level,service,ms`, the only change. **The pasted answer is the build's**: SYN-001 on line 6, `declare -A count sum max`, "missing operator or `=` between `A` and `count`?", with the general hint "two expressions on one line need an operator between them, or a `;` if they are separate statements." Line 4, `lines=("info,api,120" "warn,api,200" ...)`, the strings side by side in parentheses, passed the parser. Replayed on dev `ab195ce` (`2026-12-09-23`), to which the tool moved after this round: the same.
+
+## The same tester's one thousand three hundred and twenty-third round — 2026-12-09
+
+On dev `ab195ce` (`2026-12-09-23`), to which the tool moved after round 1322. The tester read "two expressions on one line need an operator between them, or a `;`" as about the three names and split `declare -A count sum max` into `declare -A count`, `declare -A sum` and `declare -A max`, one per line. **The pasted answer is the build's**: the same SYN-001 on line 6, now `declare -A count`, "missing operator or `=` between `A` and `count`?", with the same general hint. Two rounds on one line: nothing in the answer says the line is Bash or what Aether writes for it.
+
+## The same tester's one thousand three hundred and twenty-fourth round — 2026-12-09
+
+On the same build. Told twice that `declare -A` needs an operator, the tester dropped the `declare`s and wrote `count=()`, `sum=()` and `max=()`, Bash's empty arrays, on lines 6 to 8. **The pasted answer is the build's**: SYN-001 on line 6, "expected an expression, found ')'", with no hint at all. The server held back the tester's first reply in this turn, which quoted a run it had not made, and asked again (the ninety-ninth such hold); the reply that came back quotes the run it made.
+
+## The same tester's one thousand three hundred and twenty-fifth round — 2026-12-09
+
+On the same build. With no hint for `count=()`, the tester deleted the three `=()` lines. **The pasted answer is the build's**: SYN-001 on line 8, `for line in "${lines[@]}"; do`, with the general loop-range hint (`loop x in items { ... }`), which says neither that `"${lines[@]}"` is `lines` nor that `do` and `done` are `{` and `}`. Five rounds have each moved the program by one Bash line; a Bash counterpart of the PowerShell hint module, telling a Bash program's lines in Aether, is being written for the next dev build.
+
+## The same tester's one thousand three hundred and twenty-sixth round — 2026-12-09
+
+On the same build. The tester took round 1325's loop hint for line 8 alone and wrote `loop line in lines {`, keeping `done` and the rest. **The pasted answer is the build's**: SCOPE-001 on line 8, `lines` not in scope, whose hint says line 4 sets `lines` with no `let` and lists six more names set without one, among them `let IFS: Type = ...;` for the `IFS=','` of the `read` on line 9, which is not a name of the program's.
+
+## The same tester's one thousand three hundred and twenty-seventh round — 2026-12-09
+
+On the same build. The tester took round 1326's SCOPE-001 hint as written: `let lines = (...)` around Bash's array of strings, `let skipped: Int = 0` with no `;`, `let level: Type = ${parts[0]}` with the hint's own `Type` placeholder on lines 11 to 13 and line 30, and `}` for line 26's `done`. **The pasted answer is the build's**: SYN-001 on line 9, `IFS=',' read -ra parts <<< "$line"`, "missing operator or `=` between `','` and `read`?", with the general juxtaposition hint. The server held back the tester's first reply in this turn and asked again (the hundredth such hold). Seven rounds of the series have each moved one or two lines; the half-mended `let name: Type = ${...}` lines are a form the Bash module in progress now has to read as well.
+
+## The same tester's one thousand three hundred and twenty-eighth round — 2026-12-09
+
+On the same build. Told on line 9 that two expressions need an operator "or a `;` if they are separate statements", the tester wrote `IFS=','; read -ra parts <<< "$line"`. **The pasted answer is the build's**: SYN-001 on line 9 again, now "missing operator or `=` between `ra` and `parts`?", with the same general hint. The `;` the hint offered split Bash's one command, a separator setting for `read`, into two; the Bash module in progress reads the split form as the same `split(line, ",")`.
+
+## The same tester's one thousand three hundred and twenty-ninth round — 2026-12-09
+
+On the same build. Told "missing operator or `=` between `ra` and `parts`?" with the same offer of a `;`, the tester split line 9 again: `IFS=','; read -ra; parts <<< "$line"`. **The pasted answer is the build's**: SYN-001 on line 9, "this expression has no effect", hint "assign it (`x = ...;`), print it inside fx, or delete it.". The server held back the tester's first reply in this turn and asked again (the hundred and first such hold). Three rounds on line 9 have each followed the general hint's `;` into a further split of one Bash command; none of the three answers said the line was Bash.
+
+## The same tester's one thousand three hundred and thirtieth round — 2026-12-09
+
+On the same build. Told "assign it (`x = ...;`)", the tester replaced `<<<` with `=`: `IFS=','; read -ra; parts = "$line"`. **The pasted answer is the build's**: the same SYN-001 on line 9, "this expression has no effect", now for the bare `read -ra`. The fourth round on line 9; the split it needs, `let parts: Text[] = split(line, ",");`, has not been named by any answer.
+
+## The same tester's one thousand three hundred and thirty-first round — 2026-12-09
+
+On the same build. The tester dropped `read -ra;` and wrote `IFS=','; parts = line` on line 9, which the parser takes, `IFS=','` as a lone expression no longer reported first. **The pasted answer is the build's**: SYN-001 on line 10, `if [ ${#parts[@]} -ne 3 ]; then ((skipped++)); continue; fi`, "expected an expression, found '$'", with no hint. The server held back the tester's first reply in this turn and asked again (the hundred and second such hold). Line 9 now holds the whole of `line` in `parts`, a text, where the program reads `parts` as a list of three fields on the lines after it.
+
+## The same tester's one thousand three hundred and thirty-second round — 2026-12-09
+
+On the same build. With no hint for line 10, the tester rewrote lines 9 to 46 in Aether of its own at once: `parts = split(line, ",")`, `if length(parts) != 3 { skipped += 1; continue; }`, the `case` as one `if`, `let (msn, msOk) = try_parse_int(ms)`, the maps renamed `counts`, `sums` and `maxes` and read as `counts[service] + 1` with no declaration, `fn slowest() -> Text` with `awk("BEGIN { printf ... }")` kept as a call and `fx { println(best); }` for its value, `println(s + ": " + counts[s] + ...)`, and no `;` after most statements; lines 4 to 6 keep `let lines = (...)` and `let skipped: Int = 0`, and lines 11 to 13 the hint's `Type`. **The pasted answer is the build's**: FLOW-001 on line 25, `slowest` falls through with no return value, its hint naming line 33 for the final `ret`. The program is now mostly Aether in form, with its Bash commands kept as calls.
+
+## The same tester's one thousand three hundred and thirty-third round — 2026-12-09
+
+On the same build. The tester added `ret best;` at the end of `slowest`, as the FLOW-001 hint said. **The pasted answer is the build's**: the parse now passes and the scope pass lists every name the program never declared, about thirty SCOPE-001 lines: `counts` (with "did you mean 'count'?" and the builtin's signatures), `sums`, `maxes`, `ninfo`, `nwarn`, `nerror`, `mean`, `top` and `topmean`, `IFS` and `parts` on line 9 and four more for `parts`, and `awk` on lines 29 and 37 with no hint. The `IFS` lines say "declare it first with `let`: `let IFS: Text = ...;`", a Bash setting told as a name of the program's.
+
+## The same tester's one thousand three hundred and thirty-fourth round — 2026-12-09
+
+On the same build. The tester declared `counts`, `sums`, `maxes` and the three level counters at the top, wrote `let IFS: Text = ","` as round 1333's hint said, typed lines 18 to 20 `Text`, counted a first entry under `has(counts, service)`, replaced the `awk` calls with `sums[s] / counts[s]` and `format_float(..., 1)`, and joined with `int_to_text`. **The pasted answer is the build's**: the program compiles and runs, prints only `levels: info 0, warn 0, error 0`, and stops on line 56 with AETH-RUNTIME-MAP-KEY, key "" not in `sums`. Line 4 still holds `let lines = ("info,api,120" "warn,api,200" ...)`, Bash's array of fourteen strings, which is the spec's joining of texts side by side: `lines` is one Text of 161 characters, `loop line in lines` runs over its characters, every one is skipped, and `slowest()` returns "". **Open, owner:** texts side by side inside parentheses, a Bash array's form, compile to one joined Text with no warning in a `let` with no type; a warning for it would be a new diagnostic, and a hint has no error to ride on.
+
+## The same tester's one thousand three hundred and thirty-fifth round — 2026-12-09
+
+On `39d21f0` (`2026-12-09-24`), to which the tool moved after round 1334. The tester guarded line 56's division, `let topmean: Text = ""` and `if get(counts, top, 0) != 0 { ... }`. **The pasted answer is the build's**: the program exits 0 and prints `levels: info 0, warn 0, error 0`, `slowest:  ()` and `skipped: 161`, with no diagnostic. Line 4's `("info,api,120" "warn,api,200" ...)` is still one joined Text, so the loop sees 161 characters and skips each; round 1334's open owner item, the silent wrong answer it predicted.
+
+## The same tester's one thousand three hundred and thirty-sixth round — 2026-12-09
+
+On the same build. The tester typed line 4, `let lines: Text[] = ["info,api,120" "warn,api,200" ...]`, square brackets and still no commas. **The pasted answer is the build's**: the program exits 0 and prints `levels: info 0, warn 0, error 0`, `slowest:  ()` and `skipped: 1`, with no diagnostic. The fourteen texts side by side are joined into one, so the list has one element, a line of 161 characters with too many fields. The same open owner item as round 1334, now inside a list literal: texts side by side where a list's items go compile to one item, with no warning.
+
+## The same tester's one thousand three hundred and thirty-seventh round — 2026-12-09
+
+On the same build. The tester put commas between line 4's texts. **The pasted answer is the build's**: the program compiles and runs, exit 0, for the first time in the Bash series, seventeen rounds after it began. Its output differs from the task's in two places, each the tester's translation rather than the build: `loop s in keys(counts)` prints the services in the order they were first seen (api, db, web, cache) where the task asks for them by name, `sorted(keys(counts))`, as Bash's `| sort` did; and `try_parse_int("-3")` takes `info,cache,-3`, which the task's "a whole number of 0 or more" (Bash's `=~ ^[0-9]+$`) skips, so cache has 3 lines and a mean of 1.3, info counts 4 and 4 lines are skipped, not 2, 3.5, 3 and 5. No diagnostic could have told either.
+
+## The same tester's one thousand three hundred and thirty-eighth round — 2026-12-09
+
+On the same build. The tester skipped a negative ms (`!msOk || msn < 0`), broke the slowest service's ties by name and looped over `sorted(keys(counts))`. **The pasted answer is the build's**: the program runs and prints the task's output, which ends the Bash series' first task, running and right, in eighteen rounds (1321 to 1338). Under the general hints of `2026-12-09-23` each round mended about one line (rounds 1321 to 1333); `2026-12-09-24`'s Bash module arrived after round 1334, by which point the program was already mostly Aether, and rounds 1334 to 1336 went to texts side by side, the spec's joining (the open owner item), not to a diagnostic. The tool moved to `be946b0` (`2026-12-09-25`) after this round; round 1338's program gives the same answer on it.
+
+## The same tester's one thousand three hundred and thirty-ninth round — 2026-12-09
+
+The Bash series' second task: an order report (orders per customer, each total to two decimals, the item each bought most, the top spender, the items by quantity, and the lines skipped). The tester's first program is all Bash: `set -euo pipefail`, the orders in a here-document (`data=$(cat <<'EOF' ... EOF)`), `declare -A`, a one-line test function (`is_whole() { [[ "$1" =~ ^[0-9]+$ ]]; }`), `while IFS=, read -r customer item qty price extra; do ... done <<< "$data"`, `${customer,,}`, `if ! is_whole "$qty" || (( qty < 1 ))`, `=~` with a decimal pattern, `$(echo "... + $qty * $price" | bc)`, `${key%%|*}` and `${key#*|}`, and two report pipelines (`for k in "${!m[@]}"; do echo "$k ${m[$k]}"; done | sort -k2,2nr -k1,1`, then `head -n1`, or `paste -sd, - | sed 's/,/, /g'`). **The pasted answer is the build's**: on `2026-12-09-25` the Bash module said nothing, because the error line, `set -euo pipefail`, is one it deletes and it gave up on a deleted error line, so the general SYN-001 hint was shown. As Bash the program prints nothing either: under `set -e` its first `((skipped++))` returns 1 (from 0) and ends it. The next build tells the deleted line first and translates every line of the program; the translation prints what the program prints under Bash without `-e`.
+
+## The same tester's one thousand three hundred and fortieth round — 2026-12-09
+
+On the same build. The tester changed only line 2, `set -euo pipefail` to `set -euo; pipefail;`, following the general hint's "a `;` if they are separate statements". **The pasted answer is the build's**: SYN-001, "this expression has no effect", again with no Bash hint. The tool moved to `53141ae` (`2026-12-09-26`) after this round; on it the program is told as in round 1339: delete line 2, then the lines after it in Aether.
+
+## The same tester's one thousand three hundred and forty-first round — 2026-12-09
+
+On `2026-12-09-26`. The tester took the hint's told lines into Aether as given (the here-document as a `Text[]`, the four maps, the test function, the `while read` loop with its fields, the skip tests) and wrote the rest of the program in Aether by hand: the report loop, the top spender with ties by name, and the items. One line is invented: the decimal `=~` test, which the hint's eight told lines had not reached, became `if !is_number(price)`. **The pasted answer is the build's**: SCOPE-001 at line 25, "did you mean `try_parse_real(t)`?" with its `(value, ok)` form, which compiles and works (it also takes `-1.00`, which the Bash pattern did not). The items line is not yet sorted by quantity, so the program's output will differ there once it runs.
+
+## The same tester's one thousand three hundred and forty-second round — 2026-12-09
+
+On the same build. The tester replaced `is_number(price)` with round 1341's suggestion, `let (p, pOk) = try_parse_real(price);` and `if !pOk`. **The pasted answer is the build's**: the program compiles and runs, exit 0, four rounds after the second task began. Its output differs from the task's in two places, each the tester's translation rather than the build: `try_parse_real("-1.00")` takes `dee,book,2,-1.00`, which the task's "a number of 0 or more" (Bash's `=~ ^[0-9]+(\.[0-9]+)?$`) skips, so dee has 2 orders and 49.96, book 6, and 6 lines are skipped, not 1, 51.96, 4 and 7; and the items are printed in the order first seen (`pen 11, pad 3, mug 2, book 6, cup 2`) where the task asks for them highest first, ties by name, as Bash's `sort -k2,2nr -k1,1` did. No diagnostic could have told either. Round 1341's `is_number` had a cause in the hint: the Bash module lists at most five forms for the lines it does not tell, in its table's order, and for round 1339's program the five went to the new forms of `2026-12-09-26`, leaving out the `=~` form of line 35.
+
+## The same tester's one thousand three hundred and forty-third round — 2026-12-09
+
+On the same build. The tester skipped a negative price (`!pOk || p < 0.0`) and sorted the items through a record type, `sorted_by_desc(sorted_by(entries, "name"), "qty")`. **The pasted answer is the build's**: the program runs and prints the task's output, which is also what the tester's first Bash program prints under Bash without `-e`. That ends the Bash series' second task, running and right, in five rounds (1339 to 1343), against eighteen for the first: on `2026-12-09-26` the Bash module told the first program's lines 2 to 31 in round 1340's answer, and the tester took them as given.
+
+## The same tester's one thousand three hundred and forty-fourth round — 2026-12-09
+
+A new series, Zig, on `53141ae` (`2026-12-09-26`). Its first task: sensor readings (`sensor,day,value`), skipping and counting the lines without three fields, with an empty sensor, a day not from 1 to 7 or a value that is not a number; for each sensor by name its readings, smallest, largest and mean to one decimal; the day with the most readings, ties to the smaller; the sensors whose mean is above the mean of all readings; and the count skipped. The tester's program is all Zig, 75 lines: `const std = @import("std");`, a `struct`, `pub fn main() !void {`, a general purpose allocator, `std.StringHashMap(Stats)` with `getOrPut` and `entry.value_ptr`, `std.mem.splitScalar` read with `it.next() orelse { ... }`, `std.fmt.parseInt` and `parseFloat` with `catch`, `@min`, `@max` and `@as(f64, @floatFromInt(n))`, the keys through `keyIterator` into an `ArrayList`, `std.mem.sort` with a `lessThan` function, `while (d <= 7) : (d += 1)` and `stdout.print` with `{d:.1}`. **The pasted answer is the build's**: SYN-001 at line 1, "expected an expression after '=', found '@'", and no hint, since no module knew Zig. The next build has a Zig module, written at the series' start this time (the Bash module arrived fourteen rounds into its series): it tells this program to delete line 1 and gives its lines 4 to 20 in Aether, and a script that takes each hint's told lines as given reaches, in five drafts, a program that runs and prints the task's output.
+
 ## Another model's 1.2 module probes — 2026-12-06
 
 A model's torture test of 1.2 (four programs) stopped on one: `let (lo, hi) = modOrderedPair(50, 8);` across `use` is TUP-001. That is D53's rule, a tuple does not cross `use`, and the compiler's hint says so; the guides did not. Its fallback, the module's record read straight off the call (`modOrderedPair(50, 8).lo`), was FIELD-002, "bind it first", although the same read off the program's own function has worked since 2026-12-05-25 (D118) and `let r = modOrderedPair(50, 8);` was typed. **Both shipped in 2026-12-06-15** (the owner asked for both): a field or a method reads straight off an imported call, plain or qualified (`OrderedSpan.makeOrdered(50, 8).hi`, `makeOrdered(3, 10).width()`, fixture `imported_call_field_pass`); `orderedTuple(99, 12).0` names the cross-file rule instead of "bind it first", since binding fails too (`imported_call_tuple_index_fail`); and the rule is in the three guides (stamps `2026-12-06-2`), the spec and the manual's chapter 16, where the guides' "do not generate exported `type` blocks" became "export the record `type`s their `fn`s return".

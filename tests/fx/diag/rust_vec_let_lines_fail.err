@@ -1,0 +1,1 @@
+hint: a list is written in brackets alone, and its `let` names the type: in Aether, line 2 is `let logs: Text[] = ["ERROR disk full", "WARN low memory on node 3",`.

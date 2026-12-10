@@ -1,0 +1,6 @@
+# R's strsplit with its arrow: told as R
+main <- function() {
+  parts <- strsplit("a,b", ",")[[1]]
+  cat(length(parts), "\n")
+}
+main()

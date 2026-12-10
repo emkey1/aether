@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let edges: [(Int, Int, Int)] = [(0, 1, 4), (0, 2, 1)];
+    fx { println(length(edges)); }
+}

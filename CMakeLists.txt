@@ -157,9 +157,17 @@ set(AETHER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/experiment.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/types.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/lua_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/matlab_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/fortran_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/vb_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/ps_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/sh_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/scala_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/julia_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/js_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/elixir_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/ocaml_hints.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/pascal_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/perl_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/dart_hints.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/aether/r_hints.c

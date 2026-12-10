@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let line: Text = "apple:3@0.5";
+    let parts: Text[] = line.split(":", 2);
+    fx { println(parts[0]); }
+}

@@ -1,0 +1,3 @@
+are records, `type Entry { subj: Text; score: Int; }` before the code, so this line is `let scores: Map[Text, Entry[]] = {};`, line 11 is `scores[name] = scores[name] + [new Entry { subj: subj, score: score }];`
+`if !is_digit(fields[2]) { continue; }`
+!total += e[1]

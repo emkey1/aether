@@ -1,0 +1,54 @@
+Imports System.Collections.Generic
+
+Module Orders
+    ' customer,qty,price
+    Function Total(q As Integer, p As Double) As Double
+        Return q * p
+    End Function
+
+    Sub Main()
+        Dim lines As String() = {"ana,3,2.50", "bo,x,1.00", "ana,1,4.00", "cy,2,3.25", "bad"}
+        Dim spent As New Dictionary(Of String, Double)()
+        Dim names As New List(Of String)
+        Dim skipped As Integer = 0
+        Dim best As Double = 0
+        Dim report As String = ""
+        For i As Integer = 0 To lines.Length - 1
+            Dim parts() As String = lines(i).Split(","c)
+            If parts.Length <> 3 Then
+                skipped += 1
+                Continue For
+            End If
+            Dim q As Integer
+            Dim p As Double
+            If Not Integer.TryParse(parts(1), q) Then
+                skipped += 1
+                Continue For
+            ElseIf q <= 0 Then
+                skipped += 1
+                Continue For
+            End If
+            If Not Double.TryParse(parts(2), p) Then
+                skipped = skipped + 1
+                Continue For
+            End If
+            Dim c As String = parts(0).Trim()
+            If spent.ContainsKey(c) Then
+                spent(c) += Total(q, p)
+            Else
+                spent.Add(c, Total(q, p))
+                names.Add(c)
+            End If
+        Next
+        names.Sort()
+        For Each n In names
+            Console.WriteLine($"{n}: {spent(n):F2}")
+            best = Math.Max(best, spent(n))
+            report &= n & " "
+        Next
+        Console.WriteLine("best: {0:F2}", best)
+        Console.WriteLine("names: " & report.Trim())
+        Console.WriteLine("count: " & names.Count.ToString())
+        Console.WriteLine(String.Format("skipped: {0}", skipped))
+    End Sub
+End Module

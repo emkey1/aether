@@ -1,0 +1,2 @@
+this is MATLAB: in Aether line 27 is `if has(lows, city) {`. Its `else`, line 31, becomes `} else {`, and its `end`, line 35, `}`.
+`vals[city] = vals[city] + [temp];`

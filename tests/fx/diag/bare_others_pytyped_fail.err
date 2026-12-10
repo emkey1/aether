@@ -1,0 +1,2 @@
+Lines 6, 7, 8, 9, 10 and 12 set a name with no `let` too: `let totals: Map[Text, Int] = {};`, `let counts: Map[Text, Int] = {};`, `let scores: Map[Text, Int[]] = {};`, `let by_subject: Map[Text, Int[]] = {};`, `let skipped: Int = 0;` and `let parts: Text[] = split(line, ",");`.
+!Type = ...;

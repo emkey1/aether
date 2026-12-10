@@ -1,0 +1,1 @@
+Lines 4 and 8 set a name with no `let` too: `let skipped: Int = 0;` and `let total: Real = 0.0;`.

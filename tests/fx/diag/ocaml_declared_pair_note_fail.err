@@ -1,0 +1,3 @@
+line 46 is `let busiest = max_by(hpairs, new Pair { a: "00", b: -1 });`
+`fst p` is `p.a` and `snd p` is `p.b`
+!type Pair { k: Text

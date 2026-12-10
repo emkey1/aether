@@ -1,0 +1,2 @@
+`select` takes no block
+`let single: Text[] = []; loop k in sorted(keys(count)) { if count[k] == 1 { single = single + [k]; } }`

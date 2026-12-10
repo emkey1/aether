@@ -1,8 +1,15 @@
 #include "aether/semantic.h"
 #include "aether/lua_hints.h"
+#include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
+#include "aether/vb_hints.h"
+#include "aether/ps_hints.h"
+#include "aether/sh_hints.h"
 #include "aether/scala_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/elixir_hints.h"
+#include "aether/ocaml_hints.h"
+#include "aether/pascal_hints.h"
 #include "aether/perl_hints.h"
 #include "aether/dart_hints.h"
 #include "aether/r_hints.h"
@@ -1357,6 +1364,10 @@ static void validateContractAnnotations(const char *source) {
 
         if (startsWithWord(body, lineEnd, "@pre")) {
             if (!validateContractExprAnnotation(body, lineEnd, "@pre", detail, sizeof(detail))) {
+                /* a bare `@pre` above its `fn` (a 1.2 board program's `@post`)
+                 * was told nothing */
+                aetherSemanticSetNextHint("write the condition on the same line, over the parameters: "
+                                          "`@pre n > 0`.");
                 reportAetherError("contract", line, detail);
             }
             if (pendingPreLine == 0) {
@@ -1364,6 +1375,9 @@ static void validateContractAnnotations(const char *source) {
             }
         } else if (startsWithWord(body, lineEnd, "@post")) {
             if (!validateContractExprAnnotation(body, lineEnd, "@post", detail, sizeof(detail))) {
+                aetherSemanticSetNextHint("write the condition on the same line, with `result` for the value the "
+                                          "function gives back: `@post result >= 0`, or `@post result.0 <= "
+                                          "result.1` for a tuple.");
                 reportAetherError("contract", line, detail);
             }
             if (pendingPostLine == 0) {
@@ -4218,10 +4232,11 @@ static void validateNoDuplicateLocals(const char *source) {
                                      "loop variable '%s' reuses the name of '%s' (line %d); the "
                                      "loop gets its own '%s', so the outer one is left "
                                      "unchanged.", name, outer->name, outer->line, name);
-                            char rhint[420];
+                            char rhint[2400];
                             reportNameCollision(line, detail,
-                                                aetherLoopRenameHint(source, word, lineEnd, line, name, outer->line,
-                                                                     rhint, sizeof(rhint))
+                                                aetherFortranSearchLoopHint(line, rhint, sizeof(rhint)) ||
+                                                        aetherLoopRenameHint(source, word, lineEnd, line, name,
+                                                                             outer->line, rhint, sizeof(rhint))
                                                     ? rhint
                                                     : "pick a new loop variable name, and assign the "
                                                       "outer variable inside the loop if it must "
@@ -4838,6 +4853,46 @@ static bool aetherIndexOfFromHint(int line, char *out, size_t n) {
     return true;
 }
 
+/* `round(x, 2)`, the places other languages give `round` (Python's,
+ * PowerShell's `[math]::Round`, C#'s `Math.Round`): Aether's `round` takes
+ * one argument, and `round_to(x, digits)` the places. A model tester's
+ * PowerShell series mended `[math]::Round(b / 1024, 2)` to `round(b / 1024,
+ * 2)` (round 1305), and a mended program got BUILT-002 with no hint. The
+ * line's call, in Aether's form. */
+static bool aetherRoundPlacesHint(int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    for (int l = 1; src && l < line && *src; src++)
+        if (*src == '\n') l++;
+    if (!src) return false;
+    const char *at = NULL;
+    for (const char *q = src; *q && *q != '\n'; q++)
+        if (strncmp(q, "round(", 6) == 0 &&
+            (q == src || !(isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == '.'))) {
+            at = q;
+            break;
+        }
+    const char *a = at ? at + 6 : NULL, *close = NULL;
+    int d = 0;
+    for (const char *q = a; q && *q && *q != '\n' && !close; q++) {
+        if (*q == '"') {
+            for (q++; *q && *q != '"' && *q != '\n'; q++)
+                if (*q == '\\' && q[1]) q++;
+            if (*q != '"') return false;
+        } else if (*q == '(' || *q == '[' || *q == '{') d++;
+        else if (*q == ')' || *q == ']' || *q == '}') {
+            if (d-- == 0) close = q;
+        }
+    }
+    if (close && close - a < 200)
+        snprintf(out, n, "`round(%.*s)` is `round_to(%.*s)` in Aether: `round` takes one argument and rounds to a "
+                         "whole number, and `round_to(x, digits)` keeps the places.",
+                 (int)(close - a), a, (int)(close - a), a);
+    else
+        snprintf(out, n, "`round` takes one argument and rounds to a whole number: `round_to(x, 2)` keeps two "
+                         "places.");
+    return true;
+}
+
 /* BUILT-002 for a builtin called with the wrong number of arguments. When the
  * name is also a shorter guess at a function the program declares or imports
  * (`clamp(141)` with `clampScore` exported), the arity was never the point:
@@ -4849,6 +4904,10 @@ static void aetherReportBuiltinArityError(const char *display, int line, const c
     if (!near) near = aetherCLineHint(line);
     if (!near) near = aetherPyLineHint(line);
     if (!near) near = aetherNearFunctionHint(display, 1);
+    static PSCAL_THREAD_LOCAL char roundHint[600];
+    if (!near && detail && strcmp(display, "round") == 0 && strstr(detail, "but 2 were") &&
+        aetherRoundPlacesHint(line, roundHint, sizeof(roundHint)))
+        near = roundHint;
     if (!near && detail && (strcmp(display, "max") == 0 || strcmp(display, "min") == 0)) {
         int isMax = display[1] == 'a';
         if (strstr(detail, "but 1 was"))
@@ -5448,7 +5507,13 @@ static void aetherCheckCallNode(const AST *node,
         } else {
             /* Lua's `print(string.format("%s: %d", name, n))` (a model
              * tester's Lua series, walked ahead of round 759) */
-            const char *lua = aetherPerlLineHint(line);
+            const char *lua = aetherVbLineHint(line);
+            if (!lua) lua = aetherPsLineHint(line);
+            if (!lua) lua = aetherShLineHint(line);
+            if (!lua) lua = aetherPascalLineHint(line);
+            if (!lua) lua = aetherFortranLineHint(line);
+            if (!lua) lua = aetherMatlabLineHint(line);
+            if (!lua) lua = aetherPerlLineHint(line);
             if (!lua) lua = aetherDartLineHint(line);
             if (!lua) lua = aetherRLineHint(line);
             if (!lua) lua = aetherHaskellLineHint(line);
@@ -5458,6 +5523,7 @@ static void aetherCheckCallNode(const AST *node,
             if (!lua) lua = aetherScalaLineHint(line);
             if (!lua) lua = aetherJuliaLineHint(line);
             if (!lua) lua = aetherElixirLineHint(line);
+            if (!lua) lua = aetherOcamlLineHint(line);
             if (lua) snprintf(goLine, sizeof(goLine), "\nhint: %s", lua);
         }
         /* A print on a line of its own inside a function: that line in an
@@ -6076,12 +6142,60 @@ void aetherNarrowingTargetName(const char *name, char *buf, size_t n) {
     }
 }
 
+/* JavaScript's `let bestAvg = 0;` and then `bestAvg = avg;` with a Real `avg`:
+ * told only "Write int(...)", and the program printed `chess 13.00` for 13.75
+ * (a model tester's JavaScript series, walked ahead of round 1189). The line
+ * that made it Int, `let NAME = 0;` (or `: Int`) before `line`, and its Real
+ * form. */
+static bool aetherNarrowDeclNote(const char *name, int line, char *out, size_t n) {
+    const char *src = aetherGetLastSource();
+    if (!src || !name || line < 2 || strlen(name) > 40) return false;
+    size_t nl = strlen(name);
+    const char *s = src;
+    int found = 0;
+    char lit[32] = "";
+    for (int l = 1; l < line && s && *s; l++) {
+        const char *le = strchr(s, '\n');
+        if (!le) le = s + strlen(s);
+        const char *c = s;
+        while (c < le && (*c == ' ' || *c == '\t')) c++;
+        if (le - c > 4 && strncmp(c, "let ", 4) == 0 && (size_t)(le - c) > 4 + nl &&
+            strncmp(c + 4, name, nl) == 0) {
+            const char *d = c + 4 + nl;
+            if (strncmp(d, ": Int", 5) == 0) d += 5;
+            while (d < le && *d == ' ') d++;
+            if (d < le && *d == '=' && d[1] != '=') {
+                d++;
+                while (d < le && *d == ' ') d++;
+                const char *v = d;
+                if (v < le && *v == '-') v++;
+                const char *ve = v;
+                while (ve < le && isdigit((unsigned char)*ve)) ve++;
+                const char *z = ve;
+                while (z < le && *z == ' ') z++;
+                if (ve > v && ve - d < 20 && z < le && *z == ';') {
+                    found = l;
+                    snprintf(lit, sizeof(lit), "%.*s", (int)(ve - d), d);
+                }
+            }
+        }
+        s = *le ? le + 1 : NULL;
+    }
+    if (!found) return false;
+    snprintf(out, n, " To keep the fraction, declare it Real where it is made: line %d is `let %s: Real = %s.0;`.",
+             found, name, lit);
+    return true;
+}
+
 static void aetherReportNarrowing(const AST *site, const char *target, const char *reason) {
-    char detail[288];
+    char detail[480], note[200] = "";
+    if (site && site->type == AST_ASSIGN && site->left && site->left->type == AST_VARIABLE && site->left->token &&
+        site->left->token->value)
+        aetherNarrowDeclNote(site->left->token->value, aetherAstNodeLine(site), note, sizeof(note));
     snprintf(detail, sizeof(detail),
              "%s is Int, but the value assigned is %s; the fractional part is "
-             "discarded silently. Write int(...) if the truncation is intended.",
-             target, reason);
+             "discarded silently.%s Write int(...) if the truncation is intended.",
+             target, reason, note);
     reportAetherWarningCoded("NARROW-001", "narrowing", aetherAstNodeLine(site), detail);
 }
 

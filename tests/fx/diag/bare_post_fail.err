@@ -1,0 +1,2 @@
+@post requires an expression.
+`@post result >= 0`

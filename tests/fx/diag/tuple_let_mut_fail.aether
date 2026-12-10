@@ -1,0 +1,8 @@
+fn term(s: Int) -> (Int, Int) {
+    ret (s, s + 1);
+}
+
+fn main() -> Void {
+    let (mut val, mut state) = term(3);
+    fx { println(val, " ", state); }
+}

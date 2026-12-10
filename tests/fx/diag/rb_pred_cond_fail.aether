@@ -1,0 +1,10 @@
+fn main() -> Void {
+    let lines: Text[] = ["a:1", "b", ":2"];
+    loop line in lines {
+        let parts: Text[] = split(line, ":");
+        let item: Text = parts[0];
+        let rest: Text = "";
+        next if rest.nil? || item.nil? || item.empty?
+        fx { println(item); }
+    }
+}

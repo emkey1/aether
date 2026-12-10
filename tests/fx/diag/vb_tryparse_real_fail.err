@@ -1,0 +1,4 @@
+`let (t, tOk) = try_parse_real(parts[1]); if !tOk || t < -60 || t > 60 {`
+Delete line 23: `let (t, tOk)` on line 24 declares `t`.
+`try_parse_real(t)` gives the number and whether `t` was one: `tOk` is what `TryParse` returned.
+!`try_parse_int(t)` gives

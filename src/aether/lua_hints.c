@@ -17,6 +17,8 @@
  * line an error, and the tester's series took a round a line (round 764). */
 
 #include "aether/lua_hints.h"
+#include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -113,6 +115,10 @@ static bool luaMarkerAt(const char *src, const char *c) {
  * marks it, 0 otherwise. */
 static int luaLevel(const char *src) {
     int ends = 0, luaish = 0, marks = 0;
+    /* MATLAB's `function ... end` and `~=` (matlab_hints.c, a model
+     * tester's round 1252): not Lua's */
+    if (aetherLooksLikeMatlab(src)) return 0;
+    if (aetherLooksLikeFortran(src)) return 0;
     for (const char *ls = src; ls && *ls;) {
         const char *le = lineEnd(ls), *a = ls, *b = le;
         trim(&a, &b);
@@ -129,6 +135,19 @@ static int luaLevel(const char *src) {
             if ((c[0] == '|' && c[1] == '>') || (c[0] == '%' && c[1] == '{') || strncmp(c, "IO.puts(", 8) == 0 ||
                 strncmp(c, "Enum.", 5) == 0)
                 return 0;
+        /* Pascal's `begin`, `end.`, `uses` and `:=` (a walk ahead of a model
+         * tester's Pascal series, round 1074, whose `type ... record` was
+         * told as Lua): not Lua's */
+        if (spanIs(a, b, "begin") || endsWord(a, b, "begin") || spanIs(a, b, "end.") || startsWord(a, b, "uses") ||
+            startsWord(a, b, "program"))
+            return 0;
+        {
+            bool q = false;
+            for (const char *c = a; c + 1 < b; c++) {
+                if (*c == '"' || *c == '\'') q = !q;
+                if (!q && c[0] == ':' && c[1] == '=') return 0;
+            }
+        }
         bool inStr = false;
         for (const char *c = a; c < b && !marks; c++) {
             if (*c == '"') inStr = !inStr;

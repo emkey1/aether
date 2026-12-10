@@ -1,0 +1,5 @@
+this is MATLAB: in Aether line 8 is `let skipped: Int = 0;`.
+`loop i in 0..length(readings) {`
+`let parts: Text[] = split(readings[i], ",");`
+`if length(parts) != 3 {`
+Aether counts from 0: `i` runs from 0 to `length(readings) - 1`

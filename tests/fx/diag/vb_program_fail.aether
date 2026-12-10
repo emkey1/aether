@@ -1,0 +1,57 @@
+Module Loans
+    ' member,book,days
+    Sub Main()
+        Dim lines() As String = {"ana,dune,12", "bob,neuromancer,21", "cy,dune,7", "ana,hail mary,7", "bad line", "dee,dune,3", "bob,snow crash,15", "ana,dune,0", "eve,dune,61", "frank,dune,abc", ",,", "", "bo,project hail mary,45", "cy,dune,14"}
+        Dim loans As New Dictionary(Of String, Integer)
+        Dim total As New Dictionary(Of String, Integer)
+        Dim lent As New Dictionary(Of String, Integer)
+        Dim skipped As Integer = 0
+        Dim late As New List(Of String)
+        For Each line As String In lines
+            Dim parts() As String = line.Split(","c)
+            If parts.Length <> 3 Then
+                skipped += 1
+                Continue For
+            End If
+            Dim m As String = parts(0)
+            Dim b As String = parts(1)
+            If m = "" OrElse b = "" Then
+                skipped += 1
+                Continue For
+            End If
+            Dim d As Integer
+            If Not Integer.TryParse(parts(2), d) OrElse d < 1 OrElse d > 60 Then
+                skipped += 1
+                Continue For
+            End If
+            If Not loans.ContainsKey(m) Then loans.Add(m, 0)
+            If Not total.ContainsKey(m) Then total.Add(m, 0)
+            If Not lent.ContainsKey(b) Then lent.Add(b, 0)
+            loans(m) += 1
+            total(m) += d
+            lent(b) += 1
+            If d > 30 Then
+                If Not late.Contains(m) Then late.Add(m)
+            End If
+        Next
+        late.Sort()
+        For Each k As String In loans.Keys.OrderBy(Function(x) x)
+            Console.WriteLine(k & ": " & loans(k) & " loans, " & total(k) & " days")
+        Next
+        Dim bestBook As String = ""
+        Dim bestCount As Integer = 0
+        For Each b2 As String In lent.Keys.OrderBy(Function(x) x)
+            If lent(b2) > bestCount Then
+                bestCount = lent(b2)
+                bestBook = b2
+            End If
+        Next
+        Console.WriteLine("most lent: " & bestBook & " (" & bestCount & ")")
+        If late.Count = 0 Then
+            Console.WriteLine("late: none")
+        Else
+            Console.WriteLine("late: " & String.Join(" ", late))
+        End If
+        Console.WriteLine("skipped: " & skipped)
+    End Sub
+End Module

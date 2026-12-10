@@ -20,6 +20,7 @@
  * Python or the line is not one this file knows. */
 
 #include "aether/py_hints.h"
+#include "aether/js_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
 #include "core/globals.h"
@@ -206,6 +207,27 @@ static unsigned long srcSum(const char *src) {
     return h;
 }
 
+/* `loop r in sorted_by(rows, "item") { let n: Text = r.item;`: an Aether
+ * block's head mended with its first statement on the line (the records
+ * sort's hint gives it so, a model tester's Python series walked ahead): its
+ * `{` opens a block, not a bracket, as a head's `{` at the line's end does */
+static bool inlineHead(const char *a, const char *b) {
+    if (b - a < 8 || b[-1] != ';') return false;
+    if (!startsWord(a, b, "loop") && !startsWord(a, b, "if") && !startsWord(a, b, "while") &&
+        !startsWord(a, b, "fx") && !(startsWord(a, b, "let") && hasText(a, b, " loop ")))
+        return false;
+    int d = 0;
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"' || *c == '\'') {
+            c = skipLit(c, b) - 1;
+            continue;
+        }
+        if (*c == '{') d++;
+        else if (*c == '}') d--;
+    }
+    return d == 1;
+}
+
 static bool buildUnits(void) {
     int n = 1;
     for (const char *c = g_src; *c; c++)
@@ -241,6 +263,7 @@ static bool buildUnits(void) {
             else if ((*c == ')' || *c == ']' || *c == '}') && depth > 0) depth--;
         }
         bool more = b > a && b[-1] == '\\';
+        if (cur == l && depth == 1 && inlineHead(a, b)) depth = 0;
         if (depth == 0 && !more) {
             g_ue[cur] = (short)l;
             cur = 0;
@@ -444,16 +467,24 @@ static int closeOf(int i) {
 enum { Y_UNK, Y_INT, Y_REAL, Y_TEXT, Y_BOOL, Y_LIST, Y_MAP, Y_NONE };
 typedef struct {
     int k, e; /* e: a list's element, a map's value */
+    int ee;   /* a map's value that is a list, `Map[Text, Int[]]`: its element */
 } PT;
 
 static PT mk(int k) {
-    PT t = {k, Y_UNK};
+    PT t = {k, Y_UNK, Y_UNK};
     return t;
 }
 
 static PT mk2(int k, int e) {
-    PT t = {k, e};
+    PT t = {k, e, Y_UNK};
     return t;
+}
+
+/* the type of a map's value: `by_subject[subj]` of a `Map[Text, Int[]]` is an
+ * `Int[]` (a model tester's Python series, round 1231's program walked ahead:
+ * `for subj in sorted(by_subject):` had only the generic brace hint) */
+static PT valT(PT m) {
+    return m.e == Y_LIST ? mk2(Y_LIST, m.ee) : mk(m.e);
 }
 
 static const char *scalarName(int k) {
@@ -467,6 +498,10 @@ static const char *scalarName(int k) {
 }
 
 static const char *typeName(PT t, char *buf, size_t n) {
+    if (t.k == Y_MAP && t.e == Y_LIST && scalarName(t.ee)) {
+        snprintf(buf, n, "Map[Text, %s[]]", scalarName(t.ee));
+        return buf;
+    }
     if (t.k == Y_LIST || t.k == Y_MAP) {
         const char *e = scalarName(t.e);
         if (!e) return NULL;
@@ -481,6 +516,11 @@ static PT aetherType(const char *a, const char *b) {
     trim(&a, &b);
     if (startsWith(a, b, "Map[Text,")) {
         PT v = aetherType(a + 9, b - 1);
+        if (v.k == Y_LIST && v.e >= Y_INT && v.e <= Y_BOOL) {
+            PT m = mk2(Y_MAP, Y_LIST);
+            m.ee = v.e;
+            return m;
+        }
         return v.k >= Y_INT && v.k <= Y_BOOL ? mk2(Y_MAP, v.k) : mk(Y_UNK);
     }
     if (b - a > 2 && b[-1] == ']' && b[-2] == '[') {
@@ -577,6 +617,26 @@ static bool freshName(const char *base, char *out, size_t n) {
 /* precedence of a written Aether expression, for parentheses */
 enum { PR_TERN = 10, PR_OR = 30, PR_AND = 40, PR_NOT = 50, PR_CMP = 60, PR_ADD = 70, PR_MUL = 80, PR_UN = 90,
        PR_ATOM = 100 };
+
+/* the test that fails a Python `all(p ...)`: `x >= 90` as `x < 90`, else `!(p)` */
+static void negCmp(const char *x, int xp, char *out, size_t n) {
+    static const char *ops[][2] = {{" >= ", " < "}, {" <= ", " > "}, {" == ", " != "},
+                                   {" != ", " == "}, {" > ", " <= "}, {" < ", " >= "}};
+    const char *hit = NULL;
+    int which = -1, count = 0;
+    if (xp == PR_CMP && !strchr(x, '"'))
+        for (int i = 0; i < 6; i++)
+            for (const char *c = strstr(x, ops[i][0]); c; c = strstr(c + 1, ops[i][0])) {
+                hit = c;
+                which = i;
+                count++;
+            }
+    if (count == 1)
+        snprintf(out, n, "%.*s%s%s", (int)(hit - x), x, ops[which][1], hit + strlen(ops[which][0]));
+    else
+        snprintf(out, n, "!(%s)", x);
+}
+
 
 static PSCAL_THREAD_LOCAL bool g_quiet; /* learning: types only */
 
@@ -926,7 +986,7 @@ static bool xMethod(char *recv, PT rt, char *out, size_t n, PT *t, int *pr) {
             int dp = PR_ATOM;
             if (rt.e == Y_REAL && at3[1].k == Y_INT) toReal(d, sizeof(d), &dp);
             snprintf(out, n, "get(%s, %s, %s)", recv, a[0], d);
-            *t = mk(rt.e);
+            *t = valT(rt);
         } else if (!strcmp(m, "keys") && np == 0) {
             snprintf(out, n, "keys(%s)", recv);
             *t = mk2(Y_LIST, Y_TEXT);
@@ -1096,7 +1156,7 @@ static bool xPostfix(char *out, size_t n, PT *t, int *pr) {
                 if (t->k == Y_MAP) {
                     if (it.k != Y_TEXT) return false;
                     snprintf(out, n, "%s[%s]", base, ix);
-                    *t = mk(t->e);
+                    *t = valT(*t);
                 } else if (t->k == Y_LIST || t->k == Y_TEXT) {
                     if (it.k != Y_INT) return false;
                     if (ix[0] == '-' && isIntText(ix))
@@ -1214,7 +1274,18 @@ static bool xNot(char *out, size_t n, PT *t, int *pr) {
     if (eat("not") || eat("!")) {
         char x[1400];
         int xp;
-        if (!xNot(x, sizeof(x), t, &xp) || t->k != Y_BOOL) return false;
+        if (!xNot(x, sizeof(x), t, &xp)) return false;
+        /* `if not name:` on a Text, `not xs` on a list: Python's empty test,
+         * as `if xs:` is `length(xs) > 0` (a model tester's Python series,
+         * round 1231's program walked ahead: the line had only the brace hint) */
+        if (t->k == Y_LIST || t->k == Y_MAP || t->k == Y_TEXT) {
+            paren(x, sizeof(x), xp, PR_ADD);
+            snprintf(out, n, "length(%s) == 0", x);
+            *t = mk(Y_BOOL);
+            *pr = PR_CMP;
+            return true;
+        }
+        if (t->k != Y_BOOL) return false;
         paren(x, sizeof(x), xp, PR_UN);
         snprintf(out, n, "!%s", x);
         *pr = PR_UN;
@@ -1265,7 +1336,16 @@ static bool xE(char *out, size_t n, PT *t, int *pr) {
         PT ct, wt;
         int cp, wp;
         snprintf(v, sizeof(v), "%s", out);
-        if (!xOr(c, sizeof(c), &ct, &cp) || ct.k != Y_BOOL || !eat("else")) return false;
+        if (!xOr(c, sizeof(c), &ct, &cp)) return false;
+        /* `" ".join(xs) if xs else "none"`: Python's empty test */
+        if (ct.k == Y_LIST || ct.k == Y_MAP || ct.k == Y_TEXT) {
+            char tmp[1500];
+            paren(c, sizeof(c), cp, PR_ADD);
+            snprintf(tmp, sizeof(tmp), "length(%s) > 0", c);
+            snprintf(c, sizeof(c), "%s", tmp);
+            ct = mk(Y_BOOL);
+        }
+        if (ct.k != Y_BOOL || !eat("else")) return false;
         if (!xE(w, sizeof(w), &wt, &wp)) return false;
         if (wt.k != t->k) {
             if (numeric(wt) && numeric(*t)) {
@@ -1500,6 +1580,25 @@ static PT containerUse(const char *name, int nl, int fn, PT start) {
                     g_curFn = saveFn;
                 }
             }
+            /* `m.setdefault(k, []).append(v)`: a map of lists */
+            if (t.k == Y_MAP && tIs(i + 1, ".") && tIs(i + 2, "setdefault") && tIs(i + 3, "(") && stmt) {
+                int c1 = closeOf(i + 3);
+                if (c1 > i + 6 && tIs(c1 - 2, "[") && tIs(c1 - 1, "]") && tIs(c1 - 3, ",") && tIs(c1 + 1, ".") &&
+                    tIs(c1 + 2, "append") && tIs(c1 + 3, "(")) {
+                    int close = closeOf(c1 + 3);
+                    char v[1400];
+                    PT vt;
+                    int vp;
+                    int saveFn = g_curFn;
+                    g_curFn = fn;
+                    if (close > c1 + 4 && xRange(c1 + 4, close, v, sizeof(v), &vt, &vp) && vt.k >= Y_INT &&
+                        vt.k <= Y_BOOL) {
+                        t.e = Y_LIST;
+                        t.ee = vt.k;
+                    }
+                    g_curFn = saveFn;
+                }
+            }
         }
     }
     return t;
@@ -1556,6 +1655,25 @@ static void learnAetherLine(int s, int fn) {
                     varSet(g_tk[i + 4].s, g_tk[i + 4].n, t2, fn, s);
                 }
             }
+        } else if (tIs(i, "let") && g_tk[i + 1].k == P_ID && tIs(i + 2, "=") && (i == 0 || tIs(i - 1, ";") ||
+                                                                              tIs(i - 1, "{"))) {
+            /* `let skipped = 0`, a `let` with no type: the value's */
+            int end = i + 3, d = 0;
+            for (; end < g_ntk && !(d == 0 && tIs(end, ";")); end++) {
+                if (tIs(end, "(") || tIs(end, "[") || tIs(end, "{")) d++;
+                else if (tIs(end, ")") || tIs(end, "]") || tIs(end, "}")) d--;
+            }
+            char v[1400];
+            PT vt;
+            int vp;
+            if (end > i + 3 && xRange(i + 3, end, v, sizeof(v), &vt, &vp) && vt.k >= Y_INT && vt.k <= Y_BOOL)
+                varSet(g_tk[i + 1].s, g_tk[i + 1].n, vt, fn, s);
+        } else if (g_tk[i].k == P_ID && tIs(i + 1, "=") && g_tk[i + 2].k == P_ID && tIs(i + 3, ";") &&
+                   (i == 0 || tIs(i - 1, "{") || tIs(i - 1, ";") || tIs(i - 1, "}"))) {
+            /* `best = subj;` in a mended line types Python's `best = None` */
+            PVar *v = varFind(g_tk[i].s, g_tk[i].n);
+            PVar *r = varFind(g_tk[i + 2].s, g_tk[i + 2].n);
+            if (v && v->t.k == Y_UNK && r && r->t.k != Y_UNK && r->t.k != Y_NONE) v->t = r->t;
         } else if (tIs(i, "loop") && g_tk[i + 1].k == P_ID && tIs(i + 2, "in")) {
             int brace = i + 3, d = 0;
             bool range = false;
@@ -1724,6 +1842,19 @@ static void learnUnit(int s, bool second) {
         else varSet(g_tk[0].s, g_tk[0].n, t, fn, 0);
         return;
     }
+    {
+        /* `name, subject, s = parts`: each name an item of the list */
+        int j = 0;
+        while (g_tk[j].k == P_ID && tIs(j + 1, ",")) j += 2;
+        if (j >= 2 && g_tk[j].k == P_ID && tIs(j + 1, "=") && g_tk[j + 2].k == P_ID && j + 3 == g_ntk) {
+            PVar *lv = varFind(g_tk[j + 2].s, g_tk[j + 2].n);
+            if (lv && lv->t.k == Y_LIST && lv->t.e >= Y_INT && lv->t.e <= Y_BOOL) {
+                for (int q = 0; q <= j; q += 2)
+                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, mk(lv->t.e), fn, s);
+                return;
+            }
+        }
+    }
     if (g_tk[0].k == P_ID && tIs(1, ",") && g_tk[2].k == P_ID && tIs(3, "=")) {
         /* `a, b = e1, e2` */
         int d = 0, comma = -1;
@@ -1855,7 +1986,17 @@ static bool inFxText(const char *src, const char *ls) {
     return false;
 }
 
+/* Whether the last `looksLikePython` had a Python mark of its own (a `def`
+ * block, `elif`, an f-string, `.strip()`, `d.get(k, 0)`, a bare `print(...)`),
+ * not only lines with no `;`: a Ruby program mended to its last bare
+ * `skipped = 0` was told "this is Python" (a model tester's Ruby series,
+ * walked ahead of round 1212). */
+static bool g_pySure;
+
+bool aetherPyLanguageSure(void) { return g_pySure; }
+
 static bool looksLikePython(const char *src) {
+    g_pySure = false;
     int strong = 0, weak = 0, dictGet = 0, bare = 0, pyMethod = 0, pyPrint = 0, pyOnly = 0;
     bool foreign = false;
     for (const char *ls = src; ls && *ls;) {
@@ -1924,11 +2065,14 @@ static bool looksLikePython(const char *src) {
         ls = *le ? le + 1 : NULL;
     }
     if (foreign) return false;
+    g_pySure = true;
     if (strong >= 2 && strong + weak >= 3) return true;
     /* a Python program mended part way: its `def` and `:` blocks are braces
      * now, and its dicts and bare assignments are left */
     if (pyOnly >= 1) return true;
-    if ((dictGet >= 1 || pyMethod >= 1 || pyPrint >= 1) && bare >= 1) return true;
+    if ((dictGet >= 1 || pyPrint >= 1) && bare >= 1) return true;
+    g_pySure = false;
+    if (pyMethod >= 1 && bare >= 1) return true;
     /* the last of it: `total = 0` and `grades = {}` with no `let` and no
      * `;`, which no language with marks of its own above writes */
     return bare >= 2;
@@ -2251,6 +2395,27 @@ static bool xSimple(PBuf *o, int s) {
         bfmt(o, "%.*s = %.*s + [%s];", g_tk[0].n, g_tk[0].s, g_tk[0].n, g_tk[0].s, x);
         return true;
     }
+    /* `m.setdefault(k, []).append(v)`: "write `m[k] = v;`" only, which lost
+     * the list (a model tester's Python series, round 1231's program walked
+     * ahead). The list read with an empty default and one more item. */
+    if (g_tk[0].k == P_ID && tIs(1, ".") && tIs(2, "setdefault") && tIs(3, "(")) {
+        int c1 = closeOf(3), comma = -1, d = 0;
+        for (int j = 4; c1 > 4 && j < c1; j++) {
+            if (tIs(j, "(") || tIs(j, "[")) d++;
+            else if (tIs(j, ")") || tIs(j, "]")) d--;
+            else if (d == 0 && tIs(j, ",")) { comma = j; break; }
+        }
+        if (comma > 4 && comma + 3 == c1 && tIs(comma + 1, "[") && tIs(comma + 2, "]") && tIs(c1 + 1, ".") &&
+            tIs(c1 + 2, "append") && tIs(c1 + 3, "(") && closeOf(c1 + 3) == g_ntk - 1 && c1 + 4 < g_ntk - 1) {
+            char k[600], x[1400];
+            PT kt, xt;
+            int kp, xp;
+            if (!xRange(4, comma, k, sizeof(k), &kt, &kp) || !xRange(c1 + 4, g_ntk - 1, x, sizeof(x), &xt, &xp))
+                return false;
+            bfmt(o, "%.*s[%s] = get(%.*s, %s, []) + [%s];", g_tk[0].n, g_tk[0].s, k, g_tk[0].n, g_tk[0].s, k, x);
+            return true;
+        }
+    }
     /* `x op= e`, `m[k] op= e` */
     {
         int op = -1, d = 0;
@@ -2381,6 +2546,124 @@ static bool xSimple(PBuf *o, int s) {
             if ((tIs(2, "max") || tIs(2, "min")) && tIs(3, "(") && tIs(5, ",") && tIs(6, "key")) {
                 g_pos = 2;
                 return xBestKey(o, name, decl);
+            }
+            /* `avg = {n: totals[n] / counts[n] for n in totals}` and `xs = [e for
+             * x in c if f]`: "a map literal is `{"key": value, ...}`" only (a
+             * model tester's Python series, round 1231's program walked ahead).
+             * An empty one filled by a loop. */
+            /* `honors = sorted(n for n in scores if all(x >= 90 for x in
+             * scores[n]))`: no hint at all, "expected ')' to close argument
+             * list" (the same series' program walked ahead) */
+            int lb = 2, rb = g_ntk - 1;
+            bool sortIt = false, bare = false;
+            if (tIs(2, "sorted") && tIs(3, "(") && closeOf(3) == g_ntk - 1) {
+                sortIt = true;
+                if (tIs(4, "[") && closeOf(4) == g_ntk - 2) {
+                    lb = 4;
+                    rb = g_ntk - 2;
+                } else {
+                    lb = 3;
+                    bare = true;
+                }
+            }
+            if ((tIs(lb, "{") || tIs(lb, "[") || bare) && closeOf(lb) == rb && !(sortIt && tIs(lb, "{"))) {
+                bool dict = tIs(lb, "{");
+                int fr = -1, colon = -1, cond = -1, dd = 0;
+                for (int j = lb + 1; j < rb; j++) {
+                    if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) dd++;
+                    else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) dd--;
+                    else if (dd == 0 && fr < 0 && dict && colon < 0 && tIs(j, ":")) colon = j;
+                    else if (dd == 0 && fr < 0 && tIs(j, "for")) fr = j;
+                    else if (dd == 0 && fr > 0 && cond < 0 && tIs(j, "if")) cond = j;
+                }
+                if (fr > lb + 1 && g_tk[fr + 1].k == P_ID && tIs(fr + 2, "in") &&
+                    (!dict || (colon > lb + 1 && colon < fr))) {
+                    int ce = cond > 0 ? cond : rb;
+                    char coll[600];
+                    PT ct;
+                    int cp;
+                    if (!xRange(fr + 3, ce, coll, sizeof(coll), &ct, &cp)) return false;
+                    PT it;
+                    if (ct.k == Y_MAP) it = mk(Y_TEXT);
+                    else if (ct.k == Y_LIST && scalarName(ct.e)) it = mk(ct.e);
+                    else if (ct.k == Y_TEXT) it = mk(Y_TEXT);
+                    else return false;
+                    char xn[40];
+                    tokText(fr + 1, xn, sizeof(xn));
+                    PVar *xv = varFind(xn, (int)strlen(xn));
+                    PT saved = xv ? xv->t : mk(Y_UNK);
+                    int savedN = g_nvar;
+                    if (xv) xv->t = it;
+                    else varSet(xn, (int)strlen(xn), it, g_curFn, s);
+                    char kx[600] = "", vx[1400] = "", fx[600] = "", pre[900] = "";
+                    PT kt = mk(Y_UNK), vt = mk(Y_UNK), ft = mk(Y_BOOL);
+                    int kp, vp, fp;
+                    bool ok = dict ? xRange(lb + 1, colon, kx, sizeof(kx), &kt, &kp) && kt.k == Y_TEXT &&
+                                         xRange(colon + 1, fr, vx, sizeof(vx), &vt, &vp)
+                                   : xRange(lb + 1, fr, vx, sizeof(vx), &vt, &vp);
+                    /* `if all(p for y in ys)` / `if any(...)`: a flag set in a loop */
+                    if (ok && cond > 0 && (tIs(cond + 1, "all") || tIs(cond + 1, "any")) && tIs(cond + 2, "(") &&
+                        closeOf(cond + 2) == rb - 1) {
+                        bool isAll = tIs(cond + 1, "all");
+                        int f2 = -1, d2 = 0;
+                        for (int j = cond + 3; j < rb - 1 && f2 < 0; j++) {
+                            if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d2++;
+                            else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d2--;
+                            else if (d2 == 0 && tIs(j, "for")) f2 = j;
+                        }
+                        ok = f2 > cond + 3 && g_tk[f2 + 1].k == P_ID && tIs(f2 + 2, "in") && f2 + 3 < rb - 1;
+                        char ys[600], yn[40], px[600], flag[24];
+                        PT yt, pt;
+                        int yp, pp;
+                        if (ok) ok = xRange(f2 + 3, rb - 1, ys, sizeof(ys), &yt, &yp) && yt.k == Y_LIST &&
+                                     scalarName(yt.e);
+                        if (ok) {
+                            tokText(f2 + 1, yn, sizeof(yn));
+                            PVar *yv = varFind(yn, (int)strlen(yn));
+                            PT ysaved = yv ? yv->t : mk(Y_UNK);
+                            int ysavedN = g_nvar;
+                            if (yv) yv->t = mk(yt.e);
+                            else varSet(yn, (int)strlen(yn), mk(yt.e), g_curFn, s);
+                            ok = xRange(cond + 3, f2, px, sizeof(px), &pt, &pp) && pt.k == Y_BOOL;
+                            if (yv) yv->t = ysaved;
+                            else g_nvar = ysavedN;
+                        }
+                        if (ok) ok = freshName(isAll ? "every" : "found", flag, sizeof(flag));
+                        if (ok) {
+                            char test[700];
+                            if (isAll) negCmp(px, pp, test, sizeof(test));
+                            else snprintf(test, sizeof(test), "%s", px);
+                            snprintf(pre, sizeof(pre), "let %s: Bool = %s; loop %s in %s { if %s { %s = %s; } } ", flag,
+                                     isAll ? "true" : "false", yn, ys, test, flag, isAll ? "false" : "true");
+                            snprintf(fx, sizeof(fx), "%s", flag);
+                        }
+                    } else if (ok && cond > 0) {
+                        ok = xRange(cond + 1, rb, fx, sizeof(fx), &ft, &fp) && ft.k == Y_BOOL;
+                    }
+                    if (xv) xv->t = saved;
+                    else g_nvar = savedN;
+                    const char *vn = ok ? scalarName(vt.k) : NULL;
+                    if (!vn || (sortIt && vt.k == Y_BOOL)) return false;
+                    char tb[48], lc[640];
+                    snprintf(tb, sizeof(tb), dict ? "Map[Text, %s]" : "%s[]", vn);
+                    snprintf(lc, sizeof(lc), ct.k == Y_MAP ? "keys(%s)" : "%s", coll);
+                    /* sorted items that are the loop's own: the loop goes in order */
+                    bool inOrder = sortIt && !strcmp(vx, xn);
+                    if (inOrder) {
+                        char tmp[700];
+                        snprintf(tmp, sizeof(tmp), "sorted(%s)", lc);
+                        snprintf(lc, sizeof(lc), "%s", tmp);
+                    }
+                    if (decl) bfmt(o, "let %s: %s = %s; ", name, tb, dict ? "{}" : "[]");
+                    else bfmt(o, "%s = %s; ", name, dict ? "{}" : "[]");
+                    bfmt(o, "loop %s in %s { %s", xn, lc, pre);
+                    if (cond > 0) bfmt(o, "if %s { ", fx);
+                    if (dict) bfmt(o, "%s[%s] = %s;", name, kx, vx);
+                    else bfmt(o, "%s = %s + [%s];", name, name, vx);
+                    bput(o, cond > 0 ? " } }" : " }");
+                    if (sortIt && !inOrder) bfmt(o, " %s = sorted(%s);", name, name);
+                    return o->ok;
+                }
             }
             char x[1400];
             PT t;
@@ -2728,7 +3011,7 @@ static bool pyUnit(int s) {
 static bool aetherOpener(int s) {
     const char *a, *b;
     unitCode(s, &a, &b);
-    return b - a >= 2 && b[-1] == '{' && b[-2] == ' ' && !hasText(a, b, " = {");
+    return (b - a >= 2 && b[-1] == '{' && b[-2] == ' ' && !hasText(a, b, " = {")) || inlineHead(a, b);
 }
 
 /* the blocks opened with `{` whose `}` is missing: their indentation ends
@@ -2790,6 +3073,48 @@ static const char *pyLineHint(int line);
 /* the line's hint, and where the `}`s of blocks still open go: a line that
  * Python's indentation puts after a block mended to `{` with no `}` (a model
  * tester's round 981: `if len(parts) != 4 {` and the line after its body) */
+static const char *pyLineHint(int line);
+
+/* `totals[name] = totals.get(name, 0) + score`, then `counts[name] =
+ * counts.get(name, 0) + 1` and two `setdefault(...).append(...)` lines: each
+ * stopped the parser in turn, one round a line (a model tester's Python
+ * series, round 1231's program walked ahead). After a one-line statement told
+ * in Aether, the next statements of its block that are Python are told too. */
+static const char *pyNextLines(int s, const char *h) {
+    static const char kOne[] = "this is Python: in Aether the line is `";
+    if (!h || strncmp(h, kOne, sizeof(kOne) - 1) != 0 || isOpener(s)) return h;
+    char first[sizeof(g_hint)];
+    snprintf(first, sizeof(first), "%s", h);
+    int lines[3], k = 0;
+    char said[3][400];
+    for (int u = nextUnit(s); u && k < 3 && g_ind[u] == g_ind[s] && !isOpener(u); u = nextUnit(u)) {
+        const char *hu = pyLineHint(u);
+        if (!hu) break; /* Aether already, or not read: told no further */
+        if (strncmp(hu, kOne, sizeof(kOne) - 1) != 0) break;
+        const char *a = hu + sizeof(kOne) - 1, *e = strstr(a, "`.");
+        if (!e || e - a >= (long)sizeof(said[0]) || e[2] != '\0') break;
+        snprintf(said[k], sizeof(said[k]), "%.*s", (int)(e - a), a);
+        lines[k++] = u;
+    }
+    snprintf(g_hint, sizeof(g_hint), "%s", first);
+    if (!k) return g_hint;
+    char tail[1400];
+    PBuf o;
+    binit(&o, tail, sizeof(tail));
+    if (k == 1)
+        bfmt(&o, " Line %d is Python too: in Aether it is `%s`.", lines[0], said[0]);
+    else {
+        bput(&o, " Lines ");
+        for (int i = 0; i < k; i++) bfmt(&o, "%s%d", i == 0 ? "" : (i == k - 1 ? " and " : ", "), lines[i]);
+        bput(&o, " are Python too: in Aether they are ");
+        for (int i = 0; i < k; i++) bfmt(&o, "%s`%s`", i == 0 ? "" : (i == k - 1 ? " and " : ", "), said[i]);
+        bput(&o, ".");
+    }
+    if (o.ok && strlen(first) + strlen(tail) < sizeof(g_hint))
+        snprintf(g_hint, sizeof(g_hint), "%s%s", first, tail);
+    return g_hint;
+}
+
 static const char *pyHint(int line, bool closers) {
     const char *src = aetherGetLastSource();
     if (!src || line <= 0 || !looksLikePython(src)) return NULL;
@@ -2809,7 +3134,16 @@ static const char *pyHint(int line, bool closers) {
     }
     learnProgram();
     const char *h = line <= g_nl && g_us[line] ? pyLineHint(line) : NULL;
+    if (!h && line <= g_nl && g_us[line] == line && isOpener(line) &&
+        aetherPySortedLambdaHint(src, line, g_hint, sizeof(g_hint))) {
+        size_t hl = strlen(g_hint);
+        int e = blockEnd(line);
+        if (e > line)
+            snprintf(g_hint + hl, sizeof(g_hint) - hl, ", with a `}` as a new line after line %d.", e);
+        h = g_hint;
+    }
     if (!closers) return h;
+    if (h && line <= g_nl && g_us[line] == line) h = pyNextLines(line, h);
     int opens[12], ends[12];
     int k = missingClosers(s, eof, opens, ends, 12);
     if (!k) return h;

@@ -1,0 +1,5 @@
+`loop i in 0..length(readings) {` (its `end`, line 39, `}`)
+`let parts: Text[] = split(readings[i], ",");`
+Aether counts from 0: `i` runs from 0 to `length(readings) - 1`, and `readings{i}` is `readings[i]`.
+!this is Lua
+!this is Julia

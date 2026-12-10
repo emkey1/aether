@@ -1,0 +1,3 @@
+the `Pair` record declared above does
+line 45 is `let pairs: Pair[] = []; loop a in keys(counts) { pairs = pairs + [new Pair { a: a, b: counts[a] }]; }`
+!declare `type Pair

@@ -1,0 +1,11 @@
+type Row { item: Text; revenue: Int; }
+
+fn main() -> Void {
+    let revenue: Map[Text, Real] = {};
+    revenue["apple"] = 3.5;
+    let rows: Row[] = [];
+    loop k in keys(revenue) {
+        rows = rows + [new Row { item: k, revenue: revenue[k] }];
+    }
+    fx { println(rows[0].revenue); }
+}

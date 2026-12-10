@@ -1,0 +1,6 @@
+fn main() -> Void {
+    let logs: Text[] = ["ERROR disk full", "INFO user login"];
+    for line in logs.iter() {
+        fx { println(line); }
+    }
+}

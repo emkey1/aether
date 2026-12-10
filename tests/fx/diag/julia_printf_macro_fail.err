@@ -1,0 +1,2 @@
+`@printf` is a Julia macro, and Aether has no macros.
+in Aether the line is `fx { println(m, ": ", counts[m], " loans, ", days[m], " days"); }`

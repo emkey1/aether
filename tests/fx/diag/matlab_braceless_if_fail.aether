@@ -1,0 +1,15 @@
+// a braceless MATLAB `if` that parses: told as Aether
+fn main() -> Void {
+    let raw: Text[] = ["2.5", "x"];
+    let skipped: Int = 0;
+    loop i in 0..length(raw) {
+        let (temp, tempOk) = try_parse_real(raw[i]);
+        if isnan(temp)
+            skipped = skipped + 1;
+            continue;
+        end
+        fx { println(temp); }
+    }
+    fprintf('skipped: %d\n', skipped);
+}
+main();

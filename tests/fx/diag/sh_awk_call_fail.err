@@ -1,0 +1,3 @@
+`awk` is a program, not an Aether function: line 29's `awk("BEGIN { printf \"%.1f\", sums[s] / counts[s] }")` is `format_float(sums[s] / counts[s], 1)`
+`IFS` is Bash's separator for `read`, not a name: delete `IFS=...`
+!`let IFS: Text

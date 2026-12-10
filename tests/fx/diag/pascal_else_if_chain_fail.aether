@@ -1,0 +1,63 @@
+
+const
+  MaxN = 5;
+  let Names: Text[] = ["", "ann", "bob", "cy", "dee", "ed"];
+  let Scores: Int[] = [0, 91, 78, 85, 62, 70];
+
+
+fn Grade(s: Int) -> Text { let result = "";
+  if s >= 90 then
+    Grade := 'A'
+  else if s >= 80 then
+    Grade := 'B'
+  else if s >= 70 then
+    Grade := 'C'
+  else
+    Grade := 'F';
+end;
+
+procedure Show(const who: string; s: integer);
+var
+  g: string;
+begin
+  g := Grade(s);
+  writeln(who, ' ', s, ' ', g);
+end;
+
+function CountAbove(limit: integer): integer;
+var
+  k, c: integer;
+begin
+  c := 0;
+  k := 1;
+  while k <= MaxN do
+  begin
+    if (Scores[k] > limit) and (Scores[k] mod 2 = 1) then
+      Inc(c);
+    Inc(k);
+  end;
+  CountAbove := c;
+end;
+
+begin
+  total := 0;
+  best := 1;
+  for i := 1 to MaxN do
+  begin
+    Show(Names[i], Scores[i]);
+    total := total + Scores[i];
+    if Scores[i] > Scores[best] then
+      best := i;
+  end;
+  avg := total / MaxN;
+  writeln('total ', total, ' best ', Names[best]);
+  writeln('avg ', avg:0:1);
+  writeln('odd above 70: ', CountAbove(70));
+  line := '';
+  i := 0;
+  repeat
+    Inc(i);
+    line := line + IntToStr(Scores[i] div 10);
+  until i = 3;
+  writeln(line);
+end.

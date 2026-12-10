@@ -1,0 +1,9 @@
+// the last MATLAB line of a program mended to Aether
+fn main() -> Void {
+    let lows: Map[Text, Real] = {};
+    highs = containers.Map();
+    lows["a"] = 1.5;
+    highs["a"] = 2.5;
+    fx { println(lows["a"], " ", highs["a"]); }
+}
+main();

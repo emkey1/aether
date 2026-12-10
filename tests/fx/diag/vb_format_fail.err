@@ -1,0 +1,3 @@
+in Aether the line is `spent[c] = Total(q, p);`.
+`fx { println(n, ": ", format_float(spent[n], 2)); }`
+`best = max(best, spent[n]);`

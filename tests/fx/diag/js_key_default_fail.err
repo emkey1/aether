@@ -1,0 +1,4 @@
+`totals[name] || 0` is JavaScript's default for a key that is not there yet
+Aether writes it `get(totals, name, 0)`
+!to count a Bool
+!compare it first

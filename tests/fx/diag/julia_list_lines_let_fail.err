@@ -1,0 +1,2 @@
+line 3 sets `loans` with no `let`
+in Aether, line 3 is `let loans: Text[] = ["ana;Dune;12",

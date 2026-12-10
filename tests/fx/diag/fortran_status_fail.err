@@ -1,0 +1,2 @@
+in Aether the line is `if !qtyOk || qty <= 0 {`
+`if !priceOk {`

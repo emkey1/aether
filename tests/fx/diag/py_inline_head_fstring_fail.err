@@ -1,0 +1,2 @@
+in Aether the line is `fx { println(n, ": ", format_float(avg[n], 1), " (", counts[n], ")"); }`.
+!pass values as separate arguments

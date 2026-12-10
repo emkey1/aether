@@ -1,0 +1,2 @@
+`q.nil?` is `!qOk` and `p.nil?` is `!pOk`
+write `if !qOk || !pOk || q < 1 || p < 0 {`

@@ -1,0 +1,1 @@
+line 7 is `let counts: Map[Text, Int] = {};`, with no `Hashtbl.create` and no size

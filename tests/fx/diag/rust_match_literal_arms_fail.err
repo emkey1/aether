@@ -1,0 +1,1 @@
+hint: there is no match statement: in Aether, lines 4 to 7 are `if parts[0] != "ERROR" && parts[0] != "WARN" && parts[0] != "INFO" { skipped += 1; }`.

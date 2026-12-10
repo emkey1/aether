@@ -16,6 +16,8 @@
  * aetherJuliaLineHint(line) gives that hint, or NULL when the program is not
  * Julia or the line is not one this file knows. */
 
+#include "aether/matlab_hints.h"
+#include "aether/fortran_hints.h"
 #include "aether/julia_hints.h"
 #include "aether/hint_lines.h"
 #include "aether/parser.h"
@@ -217,6 +219,39 @@ static int lineCount(const char *src) {
     return n;
 }
 
+/* the line ends with `;` as written: mended already (lineCode's trim drops
+ * the `;`, so `b[-1] == ';'` after it never held) */
+static bool juliaCallIn(const char *a, const char *b);
+static bool lineMended(const char *src, int line) {
+    const char *ls = lineAt(src, line);
+    if (!ls) return false;
+    const char *e = codeEnd(ls, lineEnd(ls));
+    while (e > ls && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+    /* a line ending `;` that still calls Julia's `strip` was not written from a
+     * hint, and its indexes are Julia's still (a model tester's round 1180:
+     * `let (d, ok) = try_parse_int(strip(parts[3]));`) */
+    return e > ls && e[-1] == ';' && !juliaCallIn(ls, e);
+}
+
+/* `strip(`, `haskey(` and the like as free calls: Julia's, in no other language here */
+static bool juliaCallIn(const char *a, const char *b) {
+    static const char *const kCalls[] = { "strip(", "lstrip(", "rstrip(", "haskey(", "isempty(", "occursin(",
+                                          "uppercase(", "lowercase(", "startswith(", "endswith(" };
+    for (const char *c = a; c < b; c++) {
+        if (*c == '"') {
+            for (c++; c < b && *c != '"'; c++)
+                if (*c == '\\') c++;
+            continue;
+        }
+        if (c > a && (isalnum((unsigned char)c[-1]) || c[-1] == '_' || c[-1] == '.')) continue;
+        for (size_t k = 0; k < sizeof(kCalls) / sizeof(kCalls[0]); k++) {
+            size_t n = strlen(kCalls[k]);
+            if ((size_t)(b - c) >= n && strncmp(c, kCalls[k], n) == 0) return true;
+        }
+    }
+    return false;
+}
+
 static PSCAL_THREAD_LOCAL const char *g_src;
 /* the lists whose literal index the hint's line shifted, for the other lines
  * that index them from 1 still */
@@ -245,6 +280,29 @@ static bool wordUsed(const char *w) {
     size_t wl = strlen(w);
     for (const char *c = g_src; (c = strstr(c, w)) != NULL; c += wl)
         if ((c == g_src || !wordCh(c[-1])) && !wordCh(c[wl])) return true;
+    return false;
+}
+
+/* `w` declared or set somewhere: `let w`, `let (x, w) = ...`, `w = ...`. A
+ * mended `if !ok {` only reads it (a walk ahead of a model tester's Julia
+ * series, round 1162, where that read made the parse's flag `dOk`). */
+static bool wordSet(const char *w) {
+    size_t wl = strlen(w);
+    for (const char *c = g_src; (c = strstr(c, w)) != NULL; c += wl) {
+        if ((c != g_src && wordCh(c[-1])) || wordCh(c[wl])) continue;
+        const char *q = c + wl;
+        while (*q == ' ' || *q == '\t') q++;
+        if (*q == '=' && q[1] != '=') return true;
+        const char *p = c;
+        while (p > g_src && (p[-1] == ' ' || p[-1] == '\t')) p--;
+        if (p - g_src >= 3 && strncmp(p - 3, "let", 3) == 0 && (p - 3 == g_src || !wordCh(p[-4]))) return true;
+        if (*q == ')') {
+            const char *ls = c;
+            while (ls > g_src && ls[-1] != '\n') ls--;
+            while (*ls == ' ' || *ls == '\t') ls++;
+            if (strncmp(ls, "let (", 5) == 0 || strncmp(ls, "let(", 4) == 0) return true;
+        }
+    }
     return false;
 }
 
@@ -296,6 +354,10 @@ static bool interpIn(const char *q, const char *e) {
 }
 
 static bool looksLikeJulia(const char *src) {
+    /* MATLAB's `function ... end` and `for i = 1:n` (matlab_hints.c, a
+     * model tester's round 1253): not Julia's */
+    if (aetherLooksLikeMatlab(src)) return false;
+    if (aetherLooksLikeFortran(src)) return false;
     int ends = 0;
     unsigned strong = 0;
     int n = lineCount(src);
@@ -338,6 +400,20 @@ static bool looksLikeJulia(const char *src) {
             }
             else if (startsWith(c, b, "tryparse("))
                 strong |= 1u << 8;
+            /* Julia's functions that Python and the rest spell as methods
+             * (`line.strip()`): still there once the blocks and prints are
+             * mended (a walk ahead of a model tester's Julia series, round
+             * 1162, where only `tryparse` was left and the lines went unhinted) */
+            else if (startsWith(c, b, "strip(") || startsWith(c, b, "lstrip(") || startsWith(c, b, "rstrip(") ||
+                     startsWith(c, b, "haskey(") || startsWith(c, b, "isempty(") || startsWith(c, b, "occursin(") ||
+                     startsWith(c, b, "uppercase(") || startsWith(c, b, "lowercase(") ||
+                     startsWith(c, b, "startswith(") || startsWith(c, b, "endswith(")) {
+                /* not a function the program declares itself */
+                char decl[40];
+                const char *pe = memchr(c, '(', (size_t)(b - c));
+                snprintf(decl, sizeof(decl), "fn %.*s(", (int)(pe - c), c);
+                if (!strstr(src, decl)) strong |= 1u << 13;
+            }
             else if (startsWith(c, b, "@sprintf(") || startsWith(c, b, "@printf("))
                 strong |= 1u << 9;
             else if (startsWith(c, b, "::Int") || startsWith(c, b, "::String") || startsWith(c, b, "::Float64") ||
@@ -351,8 +427,12 @@ static bool looksLikeJulia(const char *src) {
      * `"$x"` with one of Julia's own words once the blocks are mended (Kotlin's `"$x"` comes with
      * `fun`, `val` and `null`, none of which is counted here) */
     bool interp = strong & (1u << 15);
+    /* `strip(x)` and the like as free functions are Julia's alone (Python, Ruby
+     * and the rest spell them as methods): still there once every `end`,
+     * `tryparse` and print is mended (a model tester's round 1180, whose
+     * `name = strip(parts[1])` was told only "declare it first with `let`") */
     return (ends >= 1 && (bits >= 1 || interp)) || bits >= 2 || (bits >= 1 && interp) ||
-           (strong & ((1u << 11) | (1u << 12)));
+           (strong & ((1u << 11) | (1u << 12) | (1u << 13)));
 }
 
 /* ---- types ---- */
@@ -393,6 +473,14 @@ static bool xlType(JlBuf *o, const char *a, const char *b) {
         if (n < 1 || (n == 2 && !spanIs(pa[1], pb[1], "1"))) return false;
         if (!xlType(o, pa[0], pb[0])) return false;
         bput(o, "[]");
+    } else if (startsWith(a, b, "Set{")) {
+        /* `Set{String}()` is a map to `true` (a model tester's Julia series,
+         * round 1162) */
+        const char *q = a + 3, *e = matchClose(q, b);
+        if (!e || e + 1 != b) return false;
+        bput(o, "Map[");
+        if (!xlType(o, q + 1, e)) return false;
+        bput(o, ", Bool]");
     } else if (startsWith(a, b, "Dict{")) {
         const char *q = a + 4, *e = matchClose(q, b);
         const char *pa[2], *pb[2];
@@ -839,6 +927,8 @@ static bool typeOfOperand(const char *a, const char *b, char *out, size_t n, int
             else if (spanIs(w, we, "keys") || spanIs(w, we, "values")) {
                 if (!a0[0] || !mapParts(a0, k, v, sizeof(k))) return false;
                 snprintf(t, sizeof(t), "%s[]", spanIs(w, we, "keys") ? k : v);
+            } else if (spanIs(w, we, "collect") && a0[0] && mapParts(a0, k, v, sizeof(k)) && !strcmp(v, "Bool")) {
+                snprintf(t, sizeof(t), "%s[]", k); /* a set's items */
             } else if (spanIs(w, we, "collect") || spanIs(w, we, "sort") || spanIs(w, we, "reverse") ||
                        spanIs(w, we, "unique") || spanIs(w, we, "sorted") || spanIs(w, we, "abs")) {
                 if (!a0[0]) return false;
@@ -980,7 +1070,7 @@ static void okNameFor(const char *w, size_t wl, char *out, size_t n) {
             }
         }
     }
-    if (tries <= 1 && !wordUsed("ok")) snprintf(out, n, "ok");
+    if (tries <= 1 && !wordSet("ok")) snprintf(out, n, "ok");
     else snprintf(out, n, "%.*sOk", (int)wl, w);
 }
 
@@ -1111,12 +1201,16 @@ static const char *zeroOf(const char *t) {
                                                                                                      : "0";
 }
 
-/* `best[0]` somewhere: the tuple's indexes count from 0, as Aether's do */
+/* `best[0]` somewhere: the tuple's indexes count from 0, as Aether's do. Not
+ * on a line mended already (it ends `;`): `let name: Text = trim(parts[0]);`
+ * was the hint's own shift, and the lines still in Julia count from 1 (a walk
+ * ahead of a model tester's Julia series, round 1162, where the next line was
+ * told `parts[2]` for Julia's `parts[2]`). */
 static bool tupleZeroBased(const char *w, size_t wl) {
     int nl = lineCount(g_src);
     for (int l = 1; l <= nl; l++) {
         const char *a, *b;
-        if (!lineCode(g_src, l, &a, &b)) continue;
+        if (!lineCode(g_src, l, &a, &b) || lineMended(g_src, l)) continue;
         for (const char *c = a; c + wl + 3 <= b; c++)
             if (strncmp(c, w, wl) == 0 && (c == a || !wordCh(c[-1])) && strncmp(c + wl, "[0]", 3) == 0) return true;
     }
@@ -1243,7 +1337,7 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
             if (!f) return false;
             const char *x = e + 2, *y = f;
             trim(&x, &y);
-            if (spanIs(w, we, "Dict")) {
+            if (spanIs(w, we, "Dict") || spanIs(w, we, "Set")) {
                 if (x != y) return false;
                 bput(&tb, "{}");
             } else if (spanIs(w, we, "Vector") || spanIs(w, we, "Array")) {
@@ -1264,8 +1358,16 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
             bool rev = false;
             for (int i = 0; i < np; i++) {
                 const char *sc = NULL;
-                for (const char *q = pa[i]; q < pb[i]; q++)
+                /* not a `;` in a text: `split(line, ";")` (a walk ahead of a
+                 * model tester's Julia series, round 1162) */
+                for (const char *q = pa[i]; q < pb[i]; q++) {
+                    if (*q == '"') {
+                        q = skipQuote(q, pb[i]);
+                        if (q >= pb[i]) break;
+                        continue;
+                    }
                     if (*q == ';') sc = q;
+                }
                 const char *x = sc ? sc + 1 : pa[i];
                 x = skipSp(x, pb[i]);
                 if (startsWith(x, pb[i], "rev")) {
@@ -1297,6 +1399,10 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
             else if (spanIs(w, we, "minimum") && np == 1) bfmt(&tb, "min_of(%s)", a0);
             else if ((spanIs(w, we, "keys") || spanIs(w, we, "values")) && np == 1)
                 bfmt(&tb, "%.*s(%s)", (int)wl, w, a0);
+            /* a `Set{String}()`, a map to `true` here: its items are its keys */
+            else if (spanIs(w, we, "collect") && np == 1 && strncmp(t0, "Map[", 4) == 0 &&
+                     strlen(t0) > 7 && strcmp(t0 + strlen(t0) - 7, ", Bool]") == 0)
+                bfmt(&tb, "keys(%s)", a0);
             else if (spanIs(w, we, "collect") && np == 1) bput(&tb, a0);
             else if (spanIs(w, we, "sort") && np == 1) bfmt(&tb, "%s(%s)", rev ? "sorted_desc" : "sorted", a0);
             else if (spanIs(w, we, "reverse") && np == 1) bfmt(&tb, "reversed(%s)", a0);
@@ -1442,6 +1548,34 @@ static bool xlOperand(JlBuf *o, const char *a, const char *b) {
 /* `expr` as Aether writes it, or false. */
 static bool xlExpr(JlBuf *o, const char *a, const char *b) {
     trim(&a, &b);
+    /* `isempty(late) ? "none" : join(...)`: Aether has `c ? a : b` too (a
+     * walk ahead of a model tester's Julia series, round 1162) */
+    {
+        const char *qm = NULL, *col = NULL;
+        int d = 0;
+        bool inq = false;
+        for (const char *q = a; q < b; q++) {
+            if (inq) {
+                if (*q == '\\' && q + 1 < b) q++;
+                else if (*q == '"') inq = false;
+                continue;
+            }
+            if (*q == '"') inq = true;
+            else if (*q == '(' || *q == '[' || *q == '{') d++;
+            else if (*q == ')' || *q == ']' || *q == '}') d--;
+            else if (d == 0 && q > a && q + 1 < b && q[-1] == ' ' && q[1] == ' ') {
+                if (*q == '?' && !qm) qm = q;
+                else if (*q == ':' && qm && !col) col = q;
+            }
+        }
+        if (qm && col) {
+            if (!xlExpr(o, a, qm)) return false;
+            bput(o, " ? ");
+            if (!xlExpr(o, qm + 1, col)) return false;
+            bput(o, " : ");
+            return xlExpr(o, col + 1, b);
+        }
+    }
     const char *c = a;
     while (c < b) {
         if (*c == ' ' || *c == '\t') {
@@ -1825,7 +1959,8 @@ static void shiftNote(int skipFrom, int skipTo, int skipAlso, int skipAlso2, cha
         if ((l >= skipFrom && l <= skipTo) || l == skipAlso || l == skipAlso2) continue;
         if (!lineCode(g_src, l, &a, &b) || a >= b) continue;
         /* mended lines are Aether's, counted from 0 */
-        if (startsWord(a, b, "let") || startsWith(a, b, "fx {") || b[-1] == ';' || b[-1] == '{' || b[-1] == '}')
+        if (!juliaCallIn(a, b) &&
+            (startsWord(a, b, "let") || startsWith(a, b, "fx {") || lineMended(g_src, l) || b[-1] == '{' || b[-1] == '}'))
             continue;
         for (int i = 0; i < g_nshift && told < 3; i++) {
             size_t wl = strlen(g_shift[i]);
@@ -1874,8 +2009,11 @@ static const char *withRestEnd(char *hint, size_t hn, int line, int end) {
 
 /* `sort(collect(keys(trips)), by = c -> (-sum(trips[c]), c))`: a record per
  * item, sorted on its fields, the minor key first. */
+/* `loop` set: the sort heads a `for` loop whose variable is `name` (a walk
+ * ahead of a model tester's Julia series, round 1162), so the rows are
+ * `<name>Rows` and the told line opens the loop over them. */
 static bool xlSortBy(const char *name, size_t nl, const char *a, const char *b, char *out, size_t on, char *rec,
-                     size_t rn) {
+                     size_t rn, bool loop) {
     if (!startsWith(a, b, "sort(") || b[-1] != ')') return false;
     const char *pa[4], *pb[4];
     int np = splitArgs(a + 5, b - 1, pa, pb, 4);
@@ -1925,8 +2063,10 @@ static bool xlSortBy(const char *name, size_t nl, const char *a, const char *b, 
     binit(&sb, sortX, sizeof(sortX));
     bfmt(&fb, "item: %s;", itemT);
     bfmt(&lb, "item: %.*s", (int)(pwe - pw), pw);
-    char sorted[400];
-    snprintf(sorted, sizeof(sorted), "rows");
+    char rows[64], sorted[400];
+    if (loop) snprintf(rows, sizeof(rows), "%.*sRows", (int)nl, name);
+    else snprintf(rows, sizeof(rows), "rows");
+    snprintf(sorted, sizeof(sorted), "%s", rows);
     /* the minor key first */
     for (int i = nk - 1; i >= 0; i--) {
         const char *x = keys[i], *y = keyEnds[i];
@@ -1964,12 +2104,20 @@ static bool xlSortBy(const char *name, size_t nl, const char *a, const char *b, 
         snprintf(sorted, sizeof(sorted), "%s", next);
     }
     if (!fb.ok || !lb.ok) return false;
-    snprintf(out, on,
-             "Aether has no closures; sort records on their fields, the minor key first: declare `type %s { %s }` "
-             "before `fn main`, then `let rows: %s[] = []; loop %.*s in %s { rows = rows + [new %s { %s }]; } "
-             "let %.*s: %s[] = []; loop r in %s { %.*s = %.*s + [r.item]; }`",
-             rec, fields, rec, (int)(pwe - pw), pw, collX, rec, fill, (int)nl, name, itemT, sorted, (int)nl, name,
-             (int)nl, name);
+    if (loop)
+        snprintf(out, on,
+                 "Aether has no closures; sort records on their fields, the minor key first: declare `type %s { %s }` "
+                 "before `fn main`, then `let %s: %s[] = []; loop %.*s in %s { %s = %s + [new %s { %s }]; } "
+                 "loop r in %s { let %.*s: %s = r.item;`",
+                 rec, fields, rows, rec, (int)(pwe - pw), pw, collX, rows, rows, rec, fill, sorted, (int)nl, name,
+                 itemT);
+    else
+        snprintf(out, on,
+                 "Aether has no closures; sort records on their fields, the minor key first: declare `type %s { %s }` "
+                 "before `fn main`, then `let rows: %s[] = []; loop %.*s in %s { rows = rows + [new %s { %s }]; } "
+                 "let %.*s: %s[] = []; loop r in %s { %.*s = %.*s + [r.item]; }`",
+                 rec, fields, rec, (int)(pwe - pw), pw, collX, rec, fill, (int)nl, name, itemT, sorted, (int)nl, name,
+                 (int)nl, name);
     return true;
 }
 
@@ -2054,7 +2202,7 @@ static const char *jlHint(int line) {
     g_nshift = 0;
     const char *ls = lineAt(src, line), *a, *b;
     if (!ls || !lineCode(src, line, &a, &b) || a >= b) return NULL;
-    g_zero = b[-1] == ';';
+    g_zero = lineMended(src, line);
     int ind = indentOf(ls);
     char *hint = g_jlHint;
     size_t hn = sizeof(g_jlHint);
@@ -2219,6 +2367,15 @@ static const char *jlHint(int line) {
         } else if (startsWith(it, ie, "eachindex(") && ie[-1] == ')') {
             if (!xlExpr(&ib, it + 10, ie - 1)) goto generic;
             bfmt(&o, "loop %.*s in 1..length(%s) + 1 {", (int)(vb - va), va, itX);
+        } else if (startsWith(it, ie, "sort(") && wordEnd(va, vb) == vb) {
+            /* `for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))` */
+            char rec[64];
+            if (!xlSortBy(va, (size_t)(vb - va), it, ie, out, sizeof(out), rec, sizeof(rec), true)) goto generic;
+            if (end)
+                snprintf(hint, hn, "this is Julia: %s, and its `end`, line %d, is `}`.", out, end);
+            else
+                snprintf(hint, hn, "this is Julia: %s.", out);
+            return withRestEnd(hint, hn, line, end);
         } else {
             if (!xlExpr(&ib, it, ie)) goto generic;
             bfmt(&o, "loop %.*s in %s {", (int)(vb - va), va, itX);
@@ -2273,6 +2430,93 @@ static const char *jlHint(int line) {
             snprintf(hint, hn, "this is Julia: Aether closes a block with `}`, so this `end` is `}`.");
         return withRest(hint, hn, line, line);
     }
+    /* `length(parts) != 3 && (skipped += 1; continue)`, `d < 0 && continue`,
+     * `ok || return`: a test and the statements it guards on one line, which
+     * stopped with "expected ')'" and no hint (a model tester's Julia series,
+     * round 1162). In Aether it is an `if`, its test negated for `||`. */
+    {
+        const char *op = NULL;
+        int dp = 0;
+        bool inq = false, assign = false;
+        for (const char *q = a; q + 1 < b; q++) {
+            if (inq) {
+                if (*q == '\\') q++;
+                else if (*q == '"') inq = false;
+                continue;
+            }
+            if (*q == '"') inq = true;
+            else if (*q == '(' || *q == '[' || *q == '{') dp++;
+            else if (*q == ')' || *q == ']' || *q == '}') dp--;
+            else if (dp == 0 && ((q[0] == '&' && q[1] == '&') || (q[0] == '|' && q[1] == '|'))) op = q;
+            else if (dp == 0 && !op && *q == '=' && q[1] != '=' && q > a && !strchr("=!<>", q[-1])) assign = true;
+        }
+        const char *r = op ? skipSp(op + 2, b) : NULL;
+        if (op && !assign && r < b) {
+            const char *s0 = r, *s1 = b;
+            if (*r == '(') {
+                const char *e = matchClose(r, b);
+                if (e && e + 1 == b) { s0 = r + 1; s1 = e; }
+            }
+            char body[300];
+            JlBuf bb;
+            binit(&bb, body, sizeof(body));
+            bool ok = true;
+            int ns = 0;
+            for (const char *x = s0; x < s1 && ok;) {
+                const char *y = x;
+                int d2 = 0;
+                while (y < s1 && !(d2 == 0 && *y == ';')) {
+                    if (*y == '(' || *y == '[') d2++;
+                    else if (*y == ')' || *y == ']') d2--;
+                    y++;
+                }
+                const char *u = x, *v = y;
+                trim(&u, &v);
+                if (u < v) {
+                    if (ns++) bput(&bb, " ");
+                    if (spanIs(u, v, "continue") || spanIs(u, v, "break")) {
+                        bputn(&bb, u, (size_t)(v - u));
+                        bput(&bb, ";");
+                    } else if (startsWord(u, v, "return")) {
+                        const char *w = skipSp(u + 6, v);
+                        if (w == v) bput(&bb, "ret;");
+                        else {
+                            bput(&bb, "ret ");
+                            ok = xlExpr(&bb, w, v);
+                            bput(&bb, ";");
+                        }
+                    } else {
+                        const char *ne = u;
+                        while (ne < v && (wordCh(*ne) || *ne == '.')) ne++;
+                        const char *oe = skipSp(ne, v);
+                        bool aop = oe + 1 < v && ((strchr("+-*/", *oe) && oe[1] == '=') || (*oe == '=' && oe[1] != '='));
+                        if (ne > u && aop) {
+                            const char *w = skipSp(oe + (*oe == '=' ? 1 : 2), v);
+                            bputn(&bb, u, (size_t)(ne - u));
+                            bput(&bb, *oe == '=' ? " = " : " ");
+                            if (*oe != '=') { bputn(&bb, oe, 2); bput(&bb, " "); }
+                            ok = w < v && xlExpr(&bb, w, v);
+                            bput(&bb, ";");
+                        } else
+                            ok = false;
+                    }
+                }
+                x = y < s1 ? y + 1 : y;
+            }
+            if (ok && ns > 0 && bb.ok) {
+                bput(&o, "if ");
+                if (*op == '|') bput(&o, "!(");
+                const char *ca = a, *cb = op;
+                trim(&ca, &cb);
+                if (!xlExpr(&o, ca, cb)) goto generic;
+                if (*op == '|') bput(&o, ")");
+                bfmt(&o, " { %s }", body);
+                if (!o.ok) goto generic;
+                snprintf(hint, hn, "this is Julia: in Aether the line is `%s`.", out);
+                return withRest(hint, hn, line, line);
+            }
+        }
+    }
     /* `return x` */
     if (startsWord(a, b, "return")) {
         const char *v = skipSp(a + 6, b);
@@ -2322,11 +2566,17 @@ static const char *jlHint(int line) {
             else if (!xlExpr(&fb, ga[2], gb[2])) goto generic;
             bfmt(&o, "%s[%s] = get(%s, %s, %s) + %s%s%s;", d, k, d, k, def, app ? "" : "[", v, app ? "" : "]");
         } else {
-            char x[300];
+            char x[300], xt[96] = "";
             JlBuf xb;
             binit(&xb, x, sizeof(x));
             if (!xlExpr(&xb, pa[0], pb[0])) goto generic;
-            bfmt(&o, "%s = %s + %s%s%s;", x, x, app ? "" : "[", v, app ? "" : "]");
+            size_t xtl = typeOfExpr(pa[0], pb[0], xt, sizeof(xt), 0) ? strlen(xt) : 0;
+            /* a `Set{String}()`, now a `Map[Text, Bool]`, takes its key with
+             * `true` (a model tester's Julia series, round 1162) */
+            if (!app && xtl > 10 && strncmp(xt, "Map[", 4) == 0 && strcmp(xt + xtl - 7, ", Bool]") == 0)
+                bfmt(&o, "%s[%s] = true;", x, v);
+            else
+                bfmt(&o, "%s = %s + %s%s%s;", x, x, app ? "" : "[", v, app ? "" : "]");
         }
         if (!o.ok) goto generic;
         snprintf(hint, hn, "this is Julia: in Aether the line is `%s`.", out);
@@ -2559,7 +2809,7 @@ static const char *jlHint(int line) {
             /* `cities = sort(collect(keys(trips)), by = c -> (-sum(trips[c]), c))` */
             if (plain && !op && startsWith(v, b, "sort(")) {
                 char rec[64];
-                if (xlSortBy(s, wl, v, b, out, sizeof(out), rec, sizeof(rec))) {
+                if (xlSortBy(s, wl, v, b, out, sizeof(out), rec, sizeof(rec), false)) {
                     snprintf(hint, hn, "this is Julia: %s.", out);
                     return withRest(hint, hn, line, line);
                 }

@@ -1,0 +1,50 @@
+type Pair { k: Text; v: Int; }
+let lines: Text[] = [ "09:15 ERROR disk full", "09:40 ERROR network down", "10:05 INFO user login",
+              "09:55 WARN low memory", "bad line", "10:20 DEBUG noise here", "11:00 INFO ok",
+              "10:45 ERROR disk full again", "11:05 WARN cache full", "abc",
+              "11:30 ERROR too many things in this message", "xx:99 ERROR bad hour", "" ];
+
+let skipped = 0;
+let counts: Map[Text, Int] = {};
+let hours: Map[Text, Int] = {};
+let longest = "";
+
+fn is_time(t: Text) -> Bool {
+  let parts = split(t, ":");
+  if length(parts) == 2 { let h = parts[0]; let m = parts[1];
+      let (a, ok_a) = try_parse_int(h); let (b, ok_b) = try_parse_int(m);
+      if ok_a && ok_b { ret a >= 0 && a <= 23 && b >= 0 && b <= 59;
+      } else { ret false; }
+  } else { ret false; }
+}
+
+fn max_by(xs: Pair[], best: Pair) -> Pair {
+  let b = best;
+  loop x in xs {
+    if x.v > b.v || (x.v == b.v && x.k < b.k) { b = x; }
+  }
+  ret b;
+}
+
+fn main() -> Void {
+  loop line in lines {
+    let parts = split(line, " ");
+    if length(parts) >= 2 && is_time(parts[0]) && length(parts[2..]) > 0 { let t = parts[0]; let lvl = parts[1]; let rest = parts[2..];
+        let n = get(counts, lvl, 0);
+        counts[lvl] = n + 1;
+        let hh = t[0..2];
+        let h = get(hours, hh, 0);
+        hours[hh] = h + 1;
+        let msg = join(rest, " ");
+        if length(msg) > length(longest) { longest = msg; }
+    } else { skipped += 1; }
+  }
+  let pairs: Pair[] = []; loop k in keys(counts) { pairs = pairs + [new Pair { k: k, v: counts[k] }]; }
+  let sorted = sorted_by_desc(sorted_by(pairs, "k"), "v");
+  List.iter (fun (lvl, n) -> Printf.printf "%s: %d\n" lvl n) sorted;
+  let hpairs = Hashtbl.fold (fun k v acc -> (k, v) :: acc) hours [] in
+  let busiest = max_by (fun (a, x) (b, y) -> if x <> y then x - y else String.compare b a) hpairs ("00", -1) in
+  Printf.printf "busiest hour %s\n" (fst busiest);
+  Printf.printf "longest: %s\n" !longest;
+  Printf.printf "skipped %d\n" !skipped
+}

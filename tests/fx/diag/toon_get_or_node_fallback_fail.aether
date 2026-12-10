@@ -1,0 +1,10 @@
+fn main() -> Void {
+    fx {
+        let doc = toon_parse("{\"cap\": 5, \"name\": \"ann\"}");
+        let root: ToonNode = toon_root(doc);
+        let cap_node: ToonNode = toon_key(root, "cap");
+        let cap: Int = toon_get_int_or(cap_node, 0);
+        println(cap);
+        toon_close(doc);
+    }
+}

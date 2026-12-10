@@ -1,0 +1,3 @@
+`frost = sorted(unique(frost));`
+MATLAB's `unique` sorts as well; Aether's keeps each value where it first comes, so it is `sorted(unique(frost))`.
+`let frostTexts: Text[] = []; loop n in frost { frostTexts = frostTexts + [int_to_text(n)]; } fx { println("frost days: ", join(frostTexts, " ")); }`

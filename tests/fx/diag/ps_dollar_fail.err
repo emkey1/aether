@@ -1,0 +1,4 @@
+this is PowerShell: in Aether the line is `let sizes: Map[Text, Int] = {};`.
+Lines 2, 6, 7
+`sizes` is a `Map[Text, Int]`
+!check this line against the Aether guide

@@ -1,0 +1,8 @@
+type Row { item: Text; revenue: Real; }
+
+fn main() -> Void {
+    let rows: Row[] = [new Row { item: "apple", revenue: 3.5 }];
+    loop r in rows {
+        puts "#{r.item}: #{format('%.2f', r.revenue)}"
+    }
+}

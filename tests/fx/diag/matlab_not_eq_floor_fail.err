@@ -1,0 +1,3 @@
+`str2double` is not Aether's, and this is MATLAB: in Aether line 17 is `let (day, dayOk) = try_parse_int(parts[1]);`.
+`if !dayOk || day < 1 || day > 31 {`
+!try_parse_real(parts[1])

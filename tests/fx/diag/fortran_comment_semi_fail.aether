@@ -1,0 +1,85 @@
+    ! order lines: customer,qty,price;
+    character(len=20) :: lines(14)
+    character(len=20) :: names(50)
+    character(len=20) :: cust
+    integer :: i, j, n, qty, ios, nc, skipped, p1, p2
+    real :: price, total, best
+    lines(1) = "ana,3,2.50"
+    lines(2) = "bob,1,9.99"
+    lines(3) = "ana,2,1.00"
+    lines(4) = "cy,4,0.75"
+    lines(5) = "bob,3,4.00"
+    lines(6) = "dee,x,2.00"
+    lines(7) = "ana,0,5.00"
+    lines(8) = "cy,2,abc"
+    lines(9) = "bob"
+    lines(10) = "dee,2,3.50"
+    lines(11) = ",1,2.00"
+    lines(12) = "bo,1,10.00"
+    lines(13) = "bo,2,2.50"
+    lines(14) = "cy,1,1.25"
+    nc = 0
+    skipped = 0
+    total = 0.0
+    do i = 1, 14
+        p1 = index(lines(i), ',')
+        p2 = index(lines(i)(p1+1:], ',')
+        cust = lines(i)(1:p1-1)
+        read(lines(i)(p1+1:p1+p2-1), *, iostat=ios) qty
+        if (ios /= 0 .or. qty <= 0) then
+            skipped = skipped + 1
+            cycle
+        end if
+        read(lines(i)(p1+p2+1:), *, iostat=ios) price
+        if (ios /= 0) then
+            skipped = skipped + 1
+            cycle
+        end if
+        if (len_trim(cust) == 0) then
+            skipped = skipped + 1
+            cycle
+        end if
+        do j = 1, nc
+            if (trim(names(j)) == trim(cust)) exit
+        end do
+        if (j > nc) then
+            nc = nc + 1
+            names(nc) = cust
+            counts(nc) = 0
+            totals(nc) = 0.0
+        end if
+        counts(j) = counts(j) + 1
+        totals(j) = totals(j) + qty * price
+        total = total + qty * price
+    end do
+    do i = 2, nc
+        do j = 1, nc - 1
+            if (names(j) > names(j+1)) then
+                tmpn = names(j)
+                names(j) = names(j+1)
+                names(j+1) = tmpn
+                tmpc = counts(j)
+                counts(j) = counts(j+1)
+                counts(j+1) = tmpc
+                tmpt = totals(j)
+                totals(j) = totals(j+1)
+                totals(j+1) = tmpt
+            end if
+        end do
+    end do
+    do j = 1, nc
+        write(*, '(A, ": ", I0, " orders, ", F0.2)') trim(names(j)), counts(j), totals(j)
+    end do
+    best = -1.0
+    do j = 1, nc
+        if (totals(j) > best) best = totals(j)
+    end do
+    do j = 1, nc
+        if (totals(j) == best) then
+            write(*, '(A, A, " ", F0.2)') 'top: ', trim(names(j)), best
+            exit
+        end if
+    end do
+    write(*, '(A, F0.2)') 'total: ', total
+    print *, 'skipped: ', skipped
+end program orders

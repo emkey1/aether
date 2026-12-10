@@ -1,0 +1,17 @@
+// scores: name,subject,score
+let lines: Text[] = ["ana,math,87", "bob,art,55", "ana,sci,82"];
+$scores = @{}
+foreach ($line in $lines) {
+    $fields = $line.Split(",")
+    $name = $fields[0]
+    $subj = $fields[1]
+    if ($fields[2] -notmatch '^\d+$') { continue }
+    $score = [int]$fields[2]
+    if (-not $scores.ContainsKey($name)) { $scores[$name] = @() }
+    $scores[$name] += ,@($subj, $score)
+}
+foreach ($name in $scores.Keys) {
+    $total = 0
+    foreach ($e in $scores[$name]) { $total += $e[1] }
+    Write-Output "$($name): $total"
+}

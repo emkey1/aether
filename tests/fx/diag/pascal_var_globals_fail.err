@@ -1,0 +1,3 @@
+are `let items: TItem[] = [new TItem { name: "", qty: 0, low: false }]; let n = 0;`.
+A function reads these, so they stay at the top
+`items` holds an unused record at 0 and grows by one where the program counts one more

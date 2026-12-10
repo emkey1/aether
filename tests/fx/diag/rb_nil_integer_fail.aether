@@ -1,0 +1,9 @@
+fn main() -> Void {
+    let qs: Text = "12";
+    let ps: Text = "0.5";
+    q = Integer(qs)
+    let (p, pOk) = try_parse_real(ps);
+    if q.nil? || p.nil? || q < 1 || p < 0 {
+        fx { println("skip"); }
+    }
+}

@@ -1,0 +1,13 @@
+fn main() -> Void {
+    let words: Text[] = ["a", "b", "a"];
+    let seen: Map[Text, Int] = {};
+    let firsts: Map[Text, Int] = {};
+    let total: Map[Text, Real] = {};
+    loop w in words {
+        if !has(firsts, w) { firsts[w] = 0; }
+        seen[w] += 1;
+        firsts[w] += 1;
+        total[w] -= 0.5;
+    }
+    fx { println(length(seen)); }
+}

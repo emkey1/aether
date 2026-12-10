@@ -1,0 +1,6 @@
+this is MATLAB: a comment begins with `//` in Aether, so the line is `// readings per city: low, high, mean`.
+The `%` of line 3 becomes `//` too.
+`fn main() -> Void {` (its `end`, line 61, `}`)
+`let lows: Map[Text, Real] = {};`
+!this is Lua
+!this is Julia

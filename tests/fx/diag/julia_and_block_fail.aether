@@ -1,0 +1,40 @@
+
+fn main() -> Void {
+    let loans: Text[] = ["ana;Dune;12", "bob;Neuromancer;21", "cy;Dune;7", "ana;Project Hail Mary;7",
+             "bad line", "dee;Dune;3", "bob;Snow Crash;15", "ana;Dune;0",
+             "eve;Dune;-4", "frank;Dune;abc", ";;", "", "gy;Hail Mary;14"]
+    skipped = 0
+    let days: Map[Text, Int] = {};
+    let counts: Map[Text, Int] = {};
+    let lent: Map[Text, Int] = {};
+    let late: Map[Text, Bool] = {};
+    loop line in loans {
+        parts = split(line, ";")
+        length(parts) != 3 && (skipped += 1; continue)
+        name = strip(parts[1])
+        title = strip(parts[2])
+        d = tryparse(Int, strip(parts[3]))
+        d === nothing && (skipped += 1; continue)
+        d < 0 && (skipped += 1; continue)
+        days[name] = get(days, name, 0) + d
+        counts[name] = get(counts, name, 0) + 1
+        lent[title] = get(lent, title, 0) + 1
+        if d > 14
+            push!(late, name)
+        end
+    }
+    order = sort(collect(keys(days)), by = m -> (-days[m], m))
+    for m in order
+        @printf("%s: %d loans, %d days\n", m, counts[m], days[m])
+    end
+    best = ""
+    for t in sort(collect(keys(lent)), by = t -> (-lent[t], t))
+        best = t
+        break
+    end
+    println("most lent: $(best) $(lent[best])")
+    println("late: $(isempty(late) ? "none" : join(sort(collect(late)), " "))")
+    println("skipped: $skipped")
+}
+
+main()

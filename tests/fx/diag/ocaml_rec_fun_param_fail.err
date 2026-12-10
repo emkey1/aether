@@ -1,0 +1,3 @@
+a function is not a `let` in Aether.
+line 20 is `fn max_by(cmp: T, xs: T, best: T) -> R {`
+Aether passes no functions, and the body calls `cmp`

@@ -1,0 +1,1 @@
+Aether has no `isnan`: `temp` comes from `try_parse_real` on line 18, and `tempOk` says whether the text was a number, so `isnan(temp)` is `!tempOk`: in Aether line 23 is `if !tempOk {`.

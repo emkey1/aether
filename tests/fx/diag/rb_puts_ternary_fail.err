@@ -1,0 +1,1 @@
+`fx { println("single: ", if length(single) == 0 { "none" } else { join(single, " ") }); }`

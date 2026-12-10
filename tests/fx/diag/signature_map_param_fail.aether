@@ -1,0 +1,11 @@
+fn fib(n: Int, cache: Map[Text, Int]) -> Int {
+    if has(cache, int_to_text(n)) {
+        get(m: Map[Text, T], k: Text, default: T) -> T
+    }
+    ret 0;
+}
+
+fn main() -> Void {
+    let c: Map[Text, Int] = {};
+    fx { println(fib(3, c)); }
+}

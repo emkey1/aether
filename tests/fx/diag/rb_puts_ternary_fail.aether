@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let single: Text[] = ["date", "lime"];
+    puts "single: #{single.empty? ? 'none' : single.join(' ')}"
+}

@@ -1646,15 +1646,17 @@ fn main() -> Void {
 
 ```text
 prog.aether:3: [ARR-003] array index 3 is out of bounds in dimension 1 of 1: valid indices are 0..2.
-hint: the index is past the end of what has been appended so far -- check the loop bound, and whether you meant the row currently being built rather than one already stored.
+hint: 3 is one past the last element: indices count from 0, so the last of 3 elements is at index 2, and an index counted from 1 is one too high. A loop over the positions is `loop i in 0..length(xs)`; a table built row by row has no row 3 until that row is appended.
 help: see ARR-003 in the Aether guide
 [Error Location] Offset: 36, Line: 3
 ```
 
 The message gives the index, the valid range and a hint. `valid indices are
-0..2` means the array has three elements. When you build a table row by row,
-the usual cause is reading `table[i]` while row `i` is still the local you are
-building and has not been appended yet.
+0..2` means the array has three elements. An index one past the end, as here,
+is most often one counted from 1, the habit of Julia, Lua and R, or a loop
+that runs one step too far. When you build a table row by row, it is also what
+reading `table[i]` gives while row `i` is still the local you are building and
+has not been appended yet.
 
 ---
 

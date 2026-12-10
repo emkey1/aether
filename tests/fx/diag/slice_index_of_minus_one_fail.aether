@@ -1,0 +1,11 @@
+// A model tester's Rust series, round 1160: `index_of` gives -1 for a line
+// with no space, and the slice `line[..i]` stops with ARR-003. The hint names
+// that cause, not the last n characters.
+fn main() -> Void {
+    let lines: Text[] = ["ERROR disk full", "TRACE"];
+    loop line in lines {
+        let i = index_of(line, " ");
+        let parts: Text[] = [line[..i], line[i + 1..]];
+        fx { println(parts[0], "|", parts[1]); }
+    }
+}

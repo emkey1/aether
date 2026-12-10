@@ -1,0 +1,2 @@
+in Aether line 19 is `let title: Text = trim(parts[1]);`
+Line 20 indexes `parts` from 1 too: in Aether it is `let (d, ok) = try_parse_int(trim(parts[2]));`

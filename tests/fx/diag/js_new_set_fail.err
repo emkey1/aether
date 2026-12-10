@@ -1,0 +1,3 @@
+`new Set()`: a set is not made with `new`.
+hint: start it empty with a literal, a set being a map whose values are `true`: `let low: Map[Text, Bool] = {};`
+!let low: Set

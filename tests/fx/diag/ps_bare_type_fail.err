@@ -1,0 +1,2 @@
+this is PowerShell: delete this line, since `let (size, sizeOk)` on line 16 declares `size` in its place.
+!assign it (`x = ...;`), print it inside fx, or delete it.

@@ -1,0 +1,3 @@
+`as` is not Aether syntax.
+hint: convert with a call: `real(score)`. Lines 11 and 13 have an `as` too.
+!Expected ']' to close array literal

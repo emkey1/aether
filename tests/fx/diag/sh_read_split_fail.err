@@ -1,0 +1,3 @@
+this is Bash: in Aether the line is `let parts: Text[] = split(line, ",");`.
+`let ms: Text = parts[2];`
+!hint: assign it

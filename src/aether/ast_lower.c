@@ -12,6 +12,7 @@
 #include "core/globals.h"
 #include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
 #include "aether/hint_lines.h"  /* hintLineAt */
+#include "aether/js_hints.h"
 
 static void buildArrayAppendSteps(const AST *target, AST *item, int line,
                                   AST **outSetlenStmt, AST **outIdxAssign);
@@ -1968,6 +1969,43 @@ static AST *buildTupleReturnFromItems(AetherParser *p, AST **items, size_t idx, 
 static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint, size_t size) {
     if (p->current.type == REA_TOKEN_SEMICOLON &&
         bindingTableGet(p->bindings, name, strlen(name))) {
+        /* `let (name, subject, s) = parts;` on a `Text[]`, Python's unpacking
+         * of a split: "read its parts as `parts.0`" fit a tuple only (a model
+         * tester's Python series, round 1231's program walked ahead). */
+        const char *ty = bindingTableGet(p->bindings, name, strlen(name));
+        size_t tl = ty ? strlen(ty) : 0;
+        if (tl > 2 && tl < 40 && strcmp(ty + tl - 2, "[]") == 0 && strchr(ty, '[') == ty + tl - 2) {
+            char reads[400] = "";
+            const char *ls = p->lexer.source;
+            for (int l = 1; ls && *ls && l < p->current.line; ls++)
+                if (*ls == '\n') l++;
+            const char *lp = ls ? strstr(ls, "let (") : NULL;
+            const char *le = ls ? strchr(ls, '\n') : NULL;
+            if (lp && (!le || lp < le)) {
+                const char *s = lp + 5;
+                int idx = 0;
+                size_t k = 0;
+                while (*s && *s != ')' && *s != '\n' && idx < 6) {
+                    while (*s == ' ' || *s == ',') s++;
+                    const char *ne = s;
+                    while (isalnum((unsigned char)*ne) || *ne == '_') ne++;
+                    if (ne == s) break;
+                    int w = snprintf(reads + k, sizeof(reads) - k, "%slet %.*s: %.*s = %s[%d];", idx ? " " : "",
+                                     (int)(ne - s), s, (int)(tl - 2), ty, name, idx);
+                    if (w < 0 || (size_t)w >= sizeof(reads) - k) { reads[0] = '\0'; break; }
+                    k += (size_t)w;
+                    idx++;
+                    s = ne;
+                }
+                if (idx < 2) reads[0] = '\0';
+            }
+            if (reads[0])
+                snprintf(hint, size, "`%s` is a list, `%s`, not a tuple: read it by position, `%s`.", name, ty, reads);
+            else
+                snprintf(hint, size, "`%s` is a list, `%s`, not a tuple: read it by position, one `let` each, "
+                                     "`%s[0]`, `%s[1]` and so on.", name, ty, name, name);
+            return;
+        }
         snprintf(hint, size, "`%s` is a variable, not a call: if it holds a tuple, read its parts as "
                              "`%s.0` and `%s.1`.", name, name, name);
         return;
@@ -2014,6 +2052,48 @@ static void aetherTupleCalleeHint(AetherParser *p, const char *name, char *hint,
                         : strcasecmp(name, "write") == 0 ? "print"
                         : strncmp(name, "Yyjson", 6) == 0 ? pscalAetherNameForBuiltin(name) : name;
     if (!shown) shown = name;
+    /* `let (v, ok) = get(memo, n, 0);`, a value and whether it was there (a
+     * failure of the 1.2 board): `has` for the second. */
+    if (strcmp(name, "get") == 0) {
+        const char *ls = hintLineAt(aetherGetLastSource(), p->current.line);
+        const char *le = ls ? strchr(ls, '\n') : NULL;
+        if (ls && !le) le = ls + strlen(ls);
+        while (ls && ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+        char a[40], b[40];
+        int at = 0;
+        if (ls && sscanf(ls, "let (%39[A-Za-z0-9_], %39[A-Za-z0-9_]) = get(%n", a, b, &at) == 2 && at > 0) {
+            const char *args = ls + at, *c = args, *comma1 = NULL, *comma2 = NULL, *close = NULL;
+            int d = 0;
+            for (; c < le; c++) {
+                if (*c == '"') {
+                    for (c++; c < le && *c != '"'; c++)
+                        if (*c == '\\') c++;
+                    continue;
+                }
+                if (*c == '(' || *c == '[' || *c == '{') d++;
+                else if ((*c == ')' || *c == ']' || *c == '}') && d > 0) d--;
+                else if (*c == ')') { close = c; break; }
+                else if (*c == ',' && d == 0) {
+                    if (!comma1) comma1 = c;
+                    else if (!comma2) comma2 = c;
+                }
+            }
+            if (close && comma1 && comma2 && close - args < 200) {
+                const char *k0 = comma1 + 1;
+                while (*k0 == ' ') k0++;
+                snprintf(hint, size,
+                         "`get(m, k, d)` gives one value, `d` when `k` is missing, and `has(m, k)` tells whether it "
+                         "is there: line %d is `let %s = has(%.*s, %.*s); let %s = get(%.*s);`.",
+                         p->current.line, b, (int)(comma1 - args), args, (int)(comma2 - k0), k0, a,
+                         (int)(close - args), args);
+                return;
+            }
+        }
+        snprintf(hint, size, "`get(m, k, d)` gives one value, `d` when `k` is missing, and `has(m, k)` tells "
+                             "whether it is there: `let (v, ok) = get(m, k, d);` is `let ok = has(m, k); let v = "
+                             "get(m, k, d);`.");
+        return;
+    }
     ret = aetherBuiltinReturnTypeName(engine ? engine : name);
     if (ret || engine || shown != name || getVmBuiltinID(name) >= 0) {
         char checked[160];
@@ -2080,6 +2160,41 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
                      "each one its type.", names[0], ", ...");
             reportAetherAstErrorWithCode(p->current.line, "SYN-001",
                     "a name in `let (a, b) = ...` takes no type.", hint);
+        } else if (nameCount > 0 && strcmp(names[nameCount - 1], "mut") == 0 &&
+                   aetherTokenIsIdentifierLike(&p->current)) {
+            /* Rust's `let (mut val, mut state) = term(state);` (four failures of
+             * the 1.2 board, told no line): the line without its `mut`s. */
+            char hint[600];
+            const char *ls = hintLineAt(aetherGetLastSource(), p->current.line);
+            char line[420];
+            size_t k = 0;
+            bool told = false;
+            if (ls) {
+                const char *le = strchr(ls, '\n');
+                if (!le) le = ls + strlen(ls);
+                while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+                for (const char *c = ls; c < le && k + 1 < sizeof(line); c++) {
+                    if (strncmp(c, "mut ", 4) == 0 && (c == ls || c[-1] == '(' || c[-1] == ' ')) {
+                        c += 3;
+                        while (c + 1 < le && c[1] == ' ') c++;
+                        continue;
+                    }
+                    line[k++] = *c;
+                }
+                line[k] = '\0';
+                told = k > 0 && (size_t)(le - ls) < sizeof(line);
+            }
+            if (told)
+                snprintf(hint, sizeof(hint),
+                         "a name in `let (a, b) = ...` takes no `mut`: an Aether variable changes in place without "
+                         "it, so line %d is `%s`.",
+                         p->current.line, line);
+            else
+                snprintf(hint, sizeof(hint),
+                         "a name in `let (a, b) = ...` takes no `mut`: an Aether variable changes in place "
+                         "without it.");
+            reportAetherAstErrorWithCode(p->current.line, "SYN-001",
+                    "a name in `let (a, b) = ...` takes no `mut`.", hint);
         } else {
             reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser",
                     "expected ')' to close tuple destructuring pattern.", NULL);
@@ -2172,8 +2287,16 @@ AST *parseLetTupleDestructure(AetherParser *p, int kwLine) {
             }
             if (csv[0]) aetherSplitPartsHint(calleeAt, csv, hint, sizeof(hint));
         }
+        if (nameCount == 0)
+            snprintf(hint, sizeof(hint), "%s",
+                     "a call whose value goes unused is a statement on its own, `f(x);`, and a program's entry "
+                     "is `fn main() -> Void { ... }`.");
+        /* `let () =`, OCaml's entry (a model tester's round 1059): no names,
+         * so no tuple; the hint tells what it is */
         reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "tuple",
-                             "tuple destructuring target is not a known tuple-return function.", hint);
+                             nameCount == 0 ? "`let () =` binds no names, so it destructures nothing."
+                                            : "tuple destructuring target is not a known tuple-return function.",
+                             hint);
         p->hadError = true;
         for (size_t i = 0; i < nameCount; i++) free(names[i]);
         return NULL;
@@ -3175,10 +3298,18 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                          "`loop %s in self.%s { ... }`.", collName, name, collName);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration",
                                      detail, hint);
-            } else if (coll->type == AST_ARRAY_LITERAL) {
+            } else if (coll->type == AST_ARRAY_LITERAL ||
+                       (coll->type == AST_PROCEDURE_CALL && coll->child_count == 1 && coll->children[0] &&
+                        coll->children[0]->type == AST_ARRAY_LITERAL && coll->token && coll->token->value &&
+                        (!strcmp(coll->token->value, "iter") || !strcmp(coll->token->value, "into_iter") ||
+                         !strcmp(coll->token->value, "iter_mut") || !strcmp(coll->token->value, "to_vec")))) {
                 /* An array literal is never inferred (the inference policy),
-                 * here as in `let xs = [1, 2];`: name the binding to write. */
-                char *elem = aetherArrayLiteralElementHint(p, coll);
+                 * here as in `let xs = [1, 2];`: name the binding to write.
+                 * Rust's `for lvl in ["ERROR", "WARN"].iter()` too: it was
+                 * told `let items: Int[] = ...;` (a model tester's Rust
+                 * series, walked ahead of round 1131). */
+                const char *iterCall = coll->type == AST_ARRAY_LITERAL ? NULL : coll->token->value;
+                char *elem = aetherArrayLiteralElementHint(p, iterCall ? coll->children[0] : coll);
                 char hint[520];
                 snprintf(detail, sizeof(detail),
                          "cannot infer the type of the array literal in `loop %s in [...]`.",
@@ -3211,15 +3342,17 @@ static AST *parseForeach(AetherParser *p, const char *name, AST *coll, int line,
                     }
                     if (lit0 && lit1 - lit0 > 240) lit0 = NULL;
                 }
+                char lead[64] = "bind it";
+                if (iterCall) snprintf(lead, sizeof(lead), "leave out `.%s()` and bind the list", iterCall);
                 if (lit0)
                     snprintf(hint, sizeof(hint),
-                             "bind it to a typed `let` first: `let items: %s[] = %.*s;`, then "
-                             "write `loop %s in items { ... }`.", elem ? elem : "Int", (int)(lit1 - lit0), lit0,
+                             "%s to a typed `let` first: `let items: %s[] = %.*s;`, then "
+                             "write `loop %s in items { ... }`.", lead, elem ? elem : "Int", (int)(lit1 - lit0), lit0,
                              name);
                 else
                     snprintf(hint, sizeof(hint),
-                             "bind it to a typed `let` first: `let items: %s[] = [...];`, then "
-                             "write `loop %s in items { ... }`.", elem ? elem : "Int", name);
+                             "%s to a typed `let` first: `let items: %s[] = [...];`, then "
+                             "write `loop %s in items { ... }`.", lead, elem ? elem : "Int", name);
                 free(elem);
                 reportAetherAstError(aetherSemanticGetSourcePath(), line, "declaration", detail,
                                      hint);
@@ -3468,7 +3601,20 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
                     else if (*x1 == ')') { if (depth == 0) break; depth--; }
                 }
                 int nl = (int)(n1 - n0), xl = (int)(x1 - x0);
-                if (*x1 == ')' && nl > 0 && nl < 40 && xl > 0 && xl < 60) {
+                /* `for (const g of Object.keys(gameSum).sort())` was told
+                 * `loop g in Object.keys(gameSum).sort() {` (a model tester's
+                 * JavaScript series, walked ahead of round 1189): the list in
+                 * Aether's words, `sorted(keys(gameSum))`. */
+                char jsList[160];
+                if (*x1 == ')' && xl > 0 && xl < 120 &&
+                    aetherJsExprText(p->lexer.source, x0, x1, jsList, sizeof(jsList)) && strlen(jsList) < 100) {
+                    x0 = jsList;
+                    x1 = jsList + strlen(jsList);
+                    xl = (int)strlen(jsList);
+                    x1 = x0 + xl;
+                }
+                bool closed = x1 > x0 && (*x1 == ')' || x0 == jsList);
+                if (closed && nl > 0 && nl < 40 && xl > 0 && xl < 100) {
                     if (*n0 == '[')
                         snprintf(ofHint, sizeof(ofHint), "a loop names one element, `loop e in %.*s { ... }`, and reads "
                                  "its parts inside: `e.field` for a record, `e[0]` for a list; a loop header has no "

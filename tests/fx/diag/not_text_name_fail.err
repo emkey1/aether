@@ -1,0 +1,2 @@
+`!` negates a Bool, but `name` is Text: write `name == ""` to test that it is empty.
+`!` negates a Bool, but `other` is Text: write `other == ""` to test that it is empty.

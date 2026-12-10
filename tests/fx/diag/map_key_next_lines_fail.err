@@ -1,0 +1,2 @@
+Line 10 reads the key first too: `total[w] = get(total, w, 0.0) - 0.5;`.
+!firsts[w] = get

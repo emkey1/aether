@@ -1,0 +1,8 @@
+// `round(x, 2)`, the places other languages give `round`: a model tester's
+// PowerShell series mended `[math]::Round($bytes / 1024, 2)` to this (round
+// 1305), and it was BUILT-002 with no hint; `round_to(x, 2)` keeps the places.
+fn kb(bytes: Int) -> Real { ret round(bytes / 1024, 2); }
+fn mean(a: Real, b: Real) -> Real { ret round(a + b / 2.0, 1); }
+fn main() -> Void {
+    fx { println(kb(4248), " ", mean(1.0, 2.0)); }
+}

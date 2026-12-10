@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let mut word_count: HashMap<String, i32> = HashMap::new();
+    fx { println(length(word_count)); }
+}

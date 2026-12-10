@@ -420,8 +420,48 @@ static bool aetherLowerSortedBy(AetherParser *p, AST *call, const char *fn, int 
          * (a model tester's Julia series, round 810) */
         bool ident = (isalpha((unsigned char)field[0]) || field[0] == '_') && strlen(field) < 40;
         for (const char *c = field; ident && *c; c++) ident = isalnum((unsigned char)*c) || *c == '_';
-        char hint[600];
-        if (ident && strcmp(field, "item") != 0)
+        char hint[900];
+        /* `sorted_by_desc(keys(revenue), "revenue")`, the key a map of the
+         * program's: its record field has the map's value type, `revenue:
+         * Real`, not `Int`, and is filled from it (a model tester's Ruby
+         * series, round 1218) */
+        char vType[40] = "", coll[96] = "xs";
+        if (ident && strcmp(field, "item") != 0) {
+            Token *ft = newToken(TOKEN_IDENTIFIER, field, line, 0);
+            AST *fv = ft ? newASTNode(AST_VARIABLE, ft) : NULL;
+            if (ft) freeToken(ft);
+            char *mt = fv ? aetherMapTypeNameOfExpr(p, fv) : NULL;
+            if (fv) freeAST(fv);
+            char want[64];
+            snprintf(want, sizeof(want), "Map[%s,", arrType);
+            if (mt && strncmp(mt, want, strlen(want)) == 0) {
+                char *vt2 = aetherMapValueTypeName(mt);
+                if (vt2 && strlen(vt2) < sizeof(vType) && aetherSortKeyTypeName(vt2)) snprintf(vType, sizeof(vType), "%s", vt2);
+                free(vt2);
+            }
+            free(mt);
+            const char *sl = vType[0] ? p->lexer.source : NULL;
+            for (int l = 1; sl && l < line; l++) {
+                sl = strchr(sl, '\n');
+                if (sl) sl++;
+            }
+            char kc[64];
+            snprintf(kc, sizeof(kc), "keys(%s)", field);
+            if (sl) {
+                const char *se = strchr(sl, '\n');
+                const char *k = strstr(sl, kc);
+                if (k && (!se || k < se)) snprintf(coll, sizeof(coll), "%s", kc);
+            }
+        }
+        if (vType[0])
+            snprintf(hint, sizeof(hint),
+                     "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by their values in "
+                     "`%s`, keep each with its value in a record, `type %sKey { item: %s; %s: %s; }`, fill `let rows: "
+                     "%sKey[] = [];` with `loop k in %s { rows = rows + [new %sKey { item: k, %s: %s[k] }]; }`, sort "
+                     "with `%s(rows, \"%s\")`, and read `.item` from each; for ties in `item` order, sort by "
+                     "\"item\" first, as the sort is stable",
+                     arrType, field, arrType, arrType, field, vType, arrType, coll, arrType, field, field, fn, field);
+        else if (ident && strcmp(field, "item") != 0)
             snprintf(hint, sizeof(hint),
                      "`sorted(xs)` or `sorted_desc(xs)` sorts the %ss themselves; to sort them by a value worked out "
                      "from each, here `%s`, keep each with its value in a record, `type %sKey { item: %s; %s: Int; }`, "
@@ -1445,6 +1485,118 @@ static bool aetherCompoundRhsFromLine(AetherParser *p, int line, const char *map
     return true;
 }
 
+/* `qty[item] += q`, then `revenue[item] += q * p` and `count[item] += 1` on the
+ * next lines: the run stops at the first, and a model mended one a run (a
+ * model tester's Ruby series, round 1229's program walked ahead). The next
+ * lines of the block that read a map's key the same way are told with it. */
+static void aetherNextCompoundMapLines(AetherParser *p, int line, char *out, size_t n) {
+    out[0] = '\0';
+    const char *src = p ? p->lexer.source : NULL;
+    if (!src || line < 1 || n < 64) return;
+    const char *c = src;
+    for (int l = 1; *c && l <= line; c++)
+        if (*c == '\n') l++;
+    int lines[4], found = 0;
+    char stmt[4][240];
+    for (int l = line + 1; *c && l <= line + 8 && found < 4; l++) {
+        const char *ls = c, *le = c;
+        while (*le && *le != '\n') le++;
+        c = *le ? le + 1 : le;
+        while (ls < le && (*ls == ' ' || *ls == '\t')) ls++;
+        if (ls < le && *ls == '}') break;
+        const char *n0 = ls, *q = ls;
+        if (!(q < le && (isalpha((unsigned char)*q) || *q == '_'))) continue;
+        while (q < le && (isalnum((unsigned char)*q) || *q == '_')) q++;
+        size_t nl = (size_t)(q - n0);
+        if (q >= le || *q != '[' || nl >= 48) continue;
+        const char *k0 = q + 1;
+        int depth = 1;
+        for (q++; q < le && depth > 0; q++) {
+            if (*q == '"') {
+                for (q++; q < le && *q != '"'; q++)
+                    if (*q == '\\' && q + 1 < le) q++;
+                continue;
+            }
+            if (*q == '[') depth++;
+            else if (*q == ']') depth--;
+        }
+        if (depth != 0) continue;
+        const char *k1 = q - 1;
+        while (q < le && *q == ' ') q++;
+        if (q + 1 >= le || (*q != '+' && *q != '-') || q[1] != '=') continue;
+        char op = *q;
+        q += 2;
+        while (q < le && *q == ' ') q++;
+        const char *r0 = q, *r1 = q;
+        bool bad = false;
+        for (; q < le; q++) {
+            if (*q == '"') {
+                for (q++; q < le && *q != '"'; q++)
+                    if (*q == '\\' && q + 1 < le) q++;
+                r1 = q + 1;
+                continue;
+            }
+            if (*q == '/' && q + 1 < le && q[1] == '/') break;
+            if (*q == ';') {
+                const char *t = q + 1;
+                while (t < le && (*t == ' ' || *t == '\t' || *t == '\r')) t++;
+                if (t < le && !(*t == '/' && t + 1 < le && t[1] == '/')) bad = true;
+                break;
+            }
+            if (*q == '{' || *q == '}') bad = true;
+            if (*q != ' ' && *q != '\t' && *q != '\r') r1 = q + 1;
+        }
+        if (bad || r1 == r0 || r1 - r0 > 60 || k1 - k0 > 40 || k1 <= k0) continue;
+        /* a key the block set or tested first, `if !has(m, k) { m[k] = 0; }`, is not told */
+        {
+            const char *w0 = src;
+            for (int wl = 1; *w0 && wl < line - 10; w0++)
+                if (*w0 == '\n') wl++;
+            char hs[120], as[120];
+            snprintf(hs, sizeof(hs), "has(%.*s, %.*s)", (int)nl, n0, (int)(k1 - k0), k0);
+            snprintf(as, sizeof(as), "%.*s[%.*s] =", (int)nl, n0, (int)(k1 - k0), k0);
+            bool known = false;
+            for (const char *s = strstr(w0, hs); s && s < ls; s = strstr(s + 1, hs)) known = true;
+            for (const char *s = strstr(w0, as); s && s < ls; s = strstr(s + 1, as)) known = true;
+            if (known) continue;
+        }
+        /* the map's value type, from `NAME: Map[K, V]` */
+        char decl[64];
+        snprintf(decl, sizeof(decl), "%.*s: Map[", (int)nl, n0);
+        const char *d = NULL;
+        for (const char *s = strstr(src, decl); s; s = strstr(s + 1, decl))
+            if (s == src || !(isalnum((unsigned char)s[-1]) || s[-1] == '_')) { d = s; break; }
+        if (!d) continue;
+        d += strlen(decl);
+        int dd = 0;
+        while (*d && !(dd == 0 && *d == ',') && *d != '\n') {
+            if (*d == '[') dd++;
+            else if (*d == ']') dd--;
+            d++;
+        }
+        if (*d != ',') continue;
+        d++;
+        while (*d == ' ') d++;
+        const char *zero = !strncmp(d, "Int]", 4) ? "0" : !strncmp(d, "Real]", 5) ? "0.0"
+                         : (!strncmp(d, "Text]", 5) && op == '+') ? "\"\"" : NULL;
+        if (!zero) continue;
+        snprintf(stmt[found], sizeof(stmt[found]), "`%.*s[%.*s] = get(%.*s, %.*s, %s) %c %.*s;`", (int)nl, n0,
+                 (int)(k1 - k0), k0, (int)nl, n0, (int)(k1 - k0), k0, zero, op, (int)(r1 - r0), r0);
+        lines[found++] = l;
+    }
+    if (!found) return;
+    char where[64] = "", what[1000] = "";
+    for (int k = 0; k < found; k++) {
+        char w[24];
+        snprintf(w, sizeof(w), "%s%d", k == 0 ? "" : (k == found - 1 ? " and " : ", "), lines[k]);
+        strncat(where, w, sizeof(where) - strlen(where) - 1);
+        strncat(what, k == 0 ? "" : (k == found - 1 ? " and " : ", "), sizeof(what) - strlen(what) - 1);
+        strncat(what, stmt[k], sizeof(what) - strlen(what) - 1);
+    }
+    snprintf(out, n, " %s %s read%s the key first too: %s.", found == 1 ? "Line" : "Lines", where,
+             found == 1 ? "s" : "", what);
+}
+
 static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, const AST *rhs, int line) {
     if (!aetherIsMapGet(g) || g->child_count < 3 || !g->children[2] || !g->children[2]->token ||
         (op != TOKEN_PLUS && op != TOKEN_MINUS) || !rhs)
@@ -1479,10 +1631,12 @@ static void aetherNoteCompoundMapRead(AetherParser *p, AST *g, TokenType op, con
     free(valueType);
     if (!zero) return;
     const char *o = op == TOKEN_PLUS ? "+" : "-";
-    char text[400];
+    char text[1400], more[1100];
+    aetherNextCompoundMapLines(p, line, more, sizeof(more));
     int w = snprintf(text, sizeof(text),
-                     "%s\x1f`%s[%s] %s= %s` reads the key first: write `%s[%s] = get(%s, %s, %s) %s %s;`.",
-                     mapText, mapText, keyText, o, rhsText, mapText, keyText, mapText, keyText, zero, o, rhsText);
+                     "%s\x1f`%s[%s] %s= %s` reads the key first: write `%s[%s] = get(%s, %s, %s) %s %s;`.%s",
+                     mapText, mapText, keyText, o, rhsText, mapText, keyText, mapText, keyText, zero, o, rhsText,
+                     more);
     if (w < 0 || (size_t)w >= sizeof(text)) return;
     Token *t = g->children[2]->token;
     free(t->value);

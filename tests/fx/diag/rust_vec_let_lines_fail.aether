@@ -1,0 +1,5 @@
+fn main() -> Void {
+    let logs = vec!["ERROR disk full", "WARN low memory on node 3",
+                    "INFO user login", ""];
+    fx { println(length(logs)); }
+}

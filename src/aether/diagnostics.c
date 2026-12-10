@@ -1,3 +1,7 @@
+#include "aether/matlab_hints.h"
+#include "aether/sh_hints.h"
+#include "aether/fortran_hints.h"
+#include "aether/vb_hints.h"
 #include "aether/diagnostics.h"
 #include "core/globals.h"
 #include "core/type_registry.h"
@@ -476,6 +480,14 @@ static const AetherNameHint kAetherNameHints[] = {
     { "delete", "to take a key out of a map, write `remove(m, key);`." },
     { "put", "to store in a map, write `m[key] = value;`." },
     { "haskey", "did you mean 'has(m, k)'?" },
+    /* Julia's text functions, once its blocks and `tryparse` are mended and the
+     * program no longer reads as Julia (a model tester's round 1180: `strip`
+     * had no hint). */
+    { "strip", "did you mean 'trim(s)'? It trims both ends." },
+    { "lstrip", "Aether's 'trim(s)' trims both ends; it has no left-only trim." },
+    { "rstrip", "Aether's 'trim(s)' trims both ends; it has no right-only trim." },
+    { "isempty", "write `length(x) == 0`: 'length' counts a Text's characters, a list's elements or a map's keys." },
+    { "occursin", "did you mean 'contains(s, x)'? Julia's `occursin(x, s)` has the text second." },
     { "get_or", "did you mean 'get(m, k, default)'?" },
     { "get_or_default", "did you mean 'get(m, k, default)'?" },
     { "getordefault", "did you mean 'get(m, k, default)'?" },
@@ -604,6 +616,11 @@ static const AetherNameHint kAetherNameHints[] = {
     { "assert", "check a function's values with `@pre` above it, or write `if !(...) { ... }`." },
     { "panic", "Aether has no exceptions; print a message and call `exit(1)` inside fx, or return a status value." },
     { "console", "print with `println(...)` inside `fx { ... }`." },
+    /* JavaScript's `Object.keys(totals)` was "identifier 'Object' not in
+     * scope." with no hint (a model tester's JavaScript series, walked ahead
+     * of round 1189). */
+    { "Object", "`Object.keys(m)` is `keys(m)` and `Object.values(m)` is `values(m)`, each a list; for "
+                "`Object.entries(m)`, loop over the keys, `loop k in m { ... m[k] ... }`." },
     /* `System.out.printf("%s %.2f%n", ...)` (a model tester's Java series,
      * checked ahead of round 503). `println(a, b)` alone read as Python's
      * print and printed `cy13.50` (checked ahead of round 508). */
@@ -1339,6 +1356,17 @@ static int aetherBareAssignHasNear(const char *ident) {
 
 static const char *aetherBareAssignHint(const char *ident) {
     static PSCAL_THREAD_LOCAL char hint[480];
+    /* MATLAB's `lows = containers.Map();`, whichever list the name is on
+     * (matlab_hints.c, a walk ahead of a model tester's round 1258) */
+    {
+        /* a name on a line that is still Visual Basic (vb_hints.c) */
+        const char *vh = aetherVbNameHint(ident);
+        if (vh) return vh;
+        const char *fh = aetherFortranNameHint(ident);
+        if (fh) return fh;
+        const char *mh = aetherMatlabNoLetHint(ident, 0);
+        if (mh) return mh;
+    }
     for (int i = 0; i < g_bareAssignCount + g_boundAssignCount; i++) {
         if (i >= g_bareAssignCount) {
             int j = i - g_bareAssignCount;
@@ -1364,6 +1392,15 @@ static const char *aetherBareAssignHint(const char *ident) {
             static PSCAL_THREAD_LOCAL char jhint[3200];
             static const char kJl[] = "this is Julia: ";
             const char *jl = aetherJuliaLineHint(g_bareAssignLine[i]);
+            /* "in Aether line 16 is", not "the line is", which read as the
+             * line of the error when that was another one (a walk ahead of a
+             * model tester's Julia series, round 1162) */
+            static const char kJl1[] = "this is Julia: in Aether the line is ";
+            if (jl && strncmp(jl, kJl1, sizeof(kJl1) - 1) == 0) {
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and this is Julia: in Aether line %d is %s",
+                         g_bareAssignLine[i], ident, g_bareAssignLine[i], jl + sizeof(kJl1) - 1);
+                return jhint;
+            }
             if (jl && strncmp(jl, kJl, sizeof(kJl) - 1) == 0) {
                 snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
                          ident, jl);
@@ -1382,13 +1419,18 @@ static const char *aetherBareAssignHint(const char *ident) {
             const char *py = (jl || ex) ? NULL : aetherPyAssignHint(g_bareAssignLine[i]);
             static const char kPy1[] = "this is Python: in Aether the line is ";
             if (py && strncmp(py, kPy1, sizeof(kPy1) - 1) == 0) {
-                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and this is Python: in Aether line %d is %s",
-                         g_bareAssignLine[i], ident, g_bareAssignLine[i], py + sizeof(kPy1) - 1);
+                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`%s: in Aether line %d is %s",
+                         g_bareAssignLine[i], ident, aetherPyLanguageSure() ? ", and this is Python" : "",
+                         g_bareAssignLine[i], py + sizeof(kPy1) - 1);
                 return jhint;
             }
             if (py && strncmp(py, kPy, sizeof(kPy) - 1) == 0) {
-                snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
-                         ident, py);
+                if (aetherPyLanguageSure())
+                    snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`, and %s", g_bareAssignLine[i],
+                             ident, py);
+                else
+                    snprintf(jhint, sizeof(jhint), "line %d sets `%.60s` with no `let`: %s", g_bareAssignLine[i],
+                             ident, py + sizeof(kPy) - 1);
                 return jhint;
             }
         }
@@ -2645,9 +2687,25 @@ const char *aetherUnknownIdentifierHint(const char *ident) {
     if ((hint = aetherGoPackageHint(ident)) != NULL) {
         return hint;
     }
+    /* MATLAB's `m = containers.Map();` (matlab_hints.c) */
+    /* `counts(j)` on a line that is still Fortran (fortran_hints.c) */
+    /* `loans(m)` on a line that is still Visual Basic (vb_hints.c) */
+    if ((hint = aetherVbNameHint(ident)) != NULL) return hint;
+    if ((hint = aetherFortranNameHint(ident)) != NULL) return hint;
+    if ((hint = aetherMatlabNameHint(ident)) != NULL) return hint;
+    /* `let p1 = index(s, ',');`, `counts[nc] = 0` never declared (fortran_hints.c) */
+    if ((hint = aetherFortranHabitNameHint(ident)) != NULL) return hint;
+    if ((hint = aetherParsedNanHint(ident)) != NULL) return hint;
+    if (strcmp(ident, "containers") == 0 && aetherLooksLikeMatlab(aetherGetLastSource()))
+        return "this is MATLAB: `containers.Map()` is an empty map, `{}`, in a `let` that gives its type, "
+               "`let m: Map[Text, Real] = {};`, and `m(k)` is `m[k]`.";
     /* `table.insert(names, k)` (a model tester's Lua series, walked ahead of
      * round 759) */
     if ((hint = aetherLuaLibraryHint(ident)) != NULL) {
+        return hint;
+    }
+    /* Bash's `IFS` and `awk(...)` in a program written in Aether (sh_hints.c, a model tester's round 1333) */
+    if ((hint = aetherShNameHint(ident)) != NULL) {
         return hint;
     }
     /* `if err != nil {` after the tuple became `let (n, ok) = try_...` (a

@@ -1,0 +1,3 @@
+are `fn FindItem(name: Text) -> Int {`.
+`Result` is a variable of the function's own, `result`, which it gives back with `ret result;`
+Line 9's `begin` is its `{`.

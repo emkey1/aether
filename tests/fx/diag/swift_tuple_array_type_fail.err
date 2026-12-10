@@ -1,0 +1,3 @@
+`[(Int, Int, Int)]` is not an Aether type: an array is `T[]`, and an array element cannot be a tuple.
+`type Pair { a: Int; b: Int; c: Int; }`, then `Pair[]` here
+`new Pair { a: x, b: y, c: z }`

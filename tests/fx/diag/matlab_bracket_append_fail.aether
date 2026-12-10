@@ -1,0 +1,62 @@
+// readings per city: low, high, mean
+fn main() -> Void {
+    // city, day, temp
+    let readings: Text[] = ["oslo,3,-2.5", "rome,1,12.0", "oslo,7,3.5", "rome,2,11.5", "oslo,3,-4.0", "perth,9,25.0", "rome,x,9.0", "oslo", ",5,3.0", "perth,31,26.5", "bogus,32,1.0", "rome,3,13.2", "oslo,2,-1.0", "perth,4,", "rome,1,abc"];
+    let lows: Map[Text, Real] = {};
+    let highs: Map[Text, Real] = {};
+    let vals: Map[Text, Real[]] = {};
+    let skipped: Int = 0;
+    let frost: Int[] = [];
+    loop i in 0..length(readings) {
+        let parts: Text[] = split(readings[i], ",");
+        if length(parts) != 3 {
+            skipped = skipped + 1;
+            continue;
+        }
+        let city: Text = parts[0];
+        let (day, dayOk) = try_parse_int(parts[1]);
+        let (temp, tempOk) = try_parse_real(parts[2]);
+        if !dayOk || day < 1 || day > 31 {
+            skipped = skipped + 1;
+            continue;
+        }
+        if !tempOk {
+            skipped = skipped + 1;
+            continue;
+        }
+        if has(lows, city) {
+            lows[city] = min(lows[city], temp);
+            highs[city] = max(highs[city], temp);
+            vals[city] = [vals[city], temp];
+        } else {
+            lows[city] = temp;
+            highs[city] = temp;
+            vals[city] = [temp];
+        }
+        if temp < 0 {
+            frost = frost + [day];
+        }
+    }
+    let cities: Text[] = sorted(keys(lows));
+    loop k in 0..length(cities) {
+        let c: Text = cities[k];
+        fx { println(c, ": ", format_float(lows[c], 1), " to ", format_float(highs[c], 1), ", mean ", format_float(sum(vals[c]) / length(vals[c]), 1)); }
+    }
+    let widest: Text = ""; let range: Real = -1.0;
+    loop k in 0..length(cities) {
+        let c: Text = cities[k];
+        let r: Real = highs[c] - lows[c];
+        if r > range {
+            range = r; widest = c;
+        }
+    }
+    fx { println("widest: ", widest, " ", format_float(range, 1)); }
+    frost = sorted(unique(frost));
+    if length(frost) == 0 {
+        fx { println("frost days: none"); }
+    } else {
+        let frostTexts: Text[] = []; loop n in frost { frostTexts = frostTexts + [int_to_text(n)]; } fx { println("frost days: ", join(frostTexts, " ")); }
+    }
+    fx { println("skipped: ", skipped); }
+}
+main();

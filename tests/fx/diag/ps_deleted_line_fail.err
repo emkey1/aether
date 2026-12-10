@@ -1,0 +1,2 @@
+this is PowerShell: delete this line, since `let (size, sizeOk)` on line 16 declares `size` in its place. In Aether line 16 is `let (size, sizeOk) = try_parse_int(parts[1]); if !sizeOk || size < 0 { skipped += 1; continue; }`.
+!Delete line 15

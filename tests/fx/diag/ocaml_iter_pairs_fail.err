@@ -1,0 +1,1 @@
+line 44 is `loop p in sorted { fx { printf("%s: %d\n", p.k, p.v); } }`
