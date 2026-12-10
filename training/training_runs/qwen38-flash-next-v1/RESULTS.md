@@ -70,7 +70,8 @@ this set of weights, not the recipe.
 ## With the medium guide (2026-12-10)
 
 The run's last two passes: the base and the fine-tune on the same serve (the base at 4 bits, without and with the
-adapter), the medium guide in every prompt, T=0, first try plus two repairs, grader 1.2. No reading was fixed before
+adapter), the medium guide (`docs/aether_for_llms_medium_contexts.md`, version 2026-12-08-1, 14,597 tokens for this
+model) in every prompt, T=0, first try plus two repairs, grader 1.2. No reading was fixed before
 them: the owner had put them after the unguided passes, as the less important ones for a model trained to write
 Aether without a guide. What follows are reported differences.
 
