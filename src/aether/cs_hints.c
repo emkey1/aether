@@ -504,6 +504,8 @@ typedef struct {
     char kvKey[48], kvVal[48]; /* a map's `KeyValuePair`: `kv.Key` and `kv.Value` */
     bool tree; /* a map kept in key order: Java's `TreeMap`, C#'s `SortedDictionary` */
     bool ins;  /* a map kept in the order its keys came: Java's `LinkedHashMap` */
+    char entry[160]; /* a list C# shares with a map's entry, `m.TryGetValue(k, out var list)`: `m[k]`, written back after
+                        each change */
 } SVar;
 
 typedef struct {
@@ -519,6 +521,10 @@ typedef struct {
     int nctor;        /* a constructor's parameters, */
     int ctorField[8]; /* each one's field */
     bool tup;         /* Rust: a tuple's row, fields a, b, ...: `.0` is `.a` */
+    int nk;           /* C#'s `public const int Limit = 14;`: the program's `let Limit: Int = 14;` */
+    char kn[4][32];
+    char kt[4][16];
+    char kv[4][48];
 } STy;
 
 typedef struct {
@@ -2984,6 +2990,19 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         *v = *r;
         return true;
     }
+    if (call && !na && !strcmp(m, "Distinct") && !g_java && !g_rust) {
+        /* `xs.Select(l => l.Book).Distinct()`: `unique`, which keeps each item's first place (a model tester's C#
+           series, walked ahead of round 1466) */
+        XV l = *r;
+        l.srt = false;
+        if (l.pipe && !settle(cx, &l, cx->declName[0] ? cx->declName : "items")) return false;
+        if (!isList(l.t)) return false;
+        char et[64];
+        elemOf(l.t, et, sizeof(et));
+        if (findTy(cx, et) || isList(et) || isMap(et)) return false;
+        cx->forms |= CS_F_LINQ;
+        return xset(v, l.t, CS_P_ATOM, "unique(%s)", l.s);
+    }
     if (!r->pipe && strcmp(m, "Key") && isGroupTy(findTy(cx, r->t))) {
         /* a group's `Count()`, `Average(...)`, `OrderBy(...)` are its items' */
         char s2[1300], t2[64];
@@ -3059,7 +3078,14 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             if (a[1].outNew) {
                 if (a[1].outTy[0] && strcmp(a[1].outTy, vt)) return false;
                 if (!preAdd(cx, "let %s: %s = get(%s, %s, %s);", a[1].outName, vt, r->s, a[0].v.s, zero)) return false;
-                addVs(cx, a[1].outName, vt, scopeEnd(cx, cx->line));
+                SVar *ov = addVs(cx, a[1].outName, vt, scopeEnd(cx, cx->line));
+                if (ov) {
+                    /* C#'s list is the entry's own: `list.Add(x)` changes the map too (a model tester's C# series, walked
+                       ahead of round 1466) */
+                    ov->entry[0] = '\0';
+                    if (isList(vt) && wordOnly(r->s) && !strchr(a[0].v.s, '(') && strlen(r->s) + strlen(a[0].v.s) + 3 < sizeof(ov->entry))
+                        snprintf(ov->entry, sizeof(ov->entry), "%s[%s]", r->s, a[0].v.s);
+                }
             } else if (!preAdd(cx, "%s = get(%s, %s, %s);", a[1].outName, r->s, a[0].v.s, zero))
                 return false;
             cx->forms |= CS_F_MAP | CS_F_TRY;
@@ -3629,7 +3655,7 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
         }
         if (*c != '{') continue;
         /* the hole's end, and its format after a `:` outside brackets */
-        const char *e = c + 1, *colon = NULL;
+        const char *e = c + 1, *colon = NULL, *comma = NULL;
         int d = 0;
         for (; e < b; e++) {
             if (litAt(e, b)) {
@@ -3644,9 +3670,26 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
                 if (d == 0) break;
                 d--;
             } else if (*e == ':' && d == 0 && !colon) colon = e;
-            else if (*e == ',' && d == 0 && !colon) return false; /* an alignment */
+            else if (*e == ',' && d == 0 && !colon) {
+                if (comma) return false;
+                comma = e;
+            }
         }
         if (e >= b) return false;
+        /* `{name,-5}`, `{fee,6:F2}`: the text, spaces after it (or before it) up to the width (a model tester's C# series,
+           walked ahead of round 1466) */
+        int width = 0;
+        if (comma) {
+            const char *w = comma + 1, *we = colon ? colon : e;
+            while (w < we && *w == ' ') w++;
+            bool neg = w < we && *w == '-';
+            if (neg) w++;
+            if (w >= we) return false;
+            for (; w < we && isdigit((unsigned char)*w); w++) width = width * 10 + (*w - '0');
+            while (w < we && *w == ' ') w++;
+            if (w != we || width <= 0 || width > 200) return false;
+            if (neg) width = -width;
+        }
         if (c > lit) {
             bput(&o, parts++ ? (pieces ? ", " : " + ") : "");
             bput(&o, "\"");
@@ -3654,7 +3697,7 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
             bput(&o, "\"");
         }
         XV x;
-        if (!xText(cx, c + 1, colon ? colon : e, &x) || x.opt || x.pipe || x.clo) return false;
+        if (!xText(cx, c + 1, comma ? comma : colon ? colon : e, &x) || x.opt || x.pipe || x.clo) return false;
         if (colon) {
             XV y;
             if (!fmtSpec(&x, colon + 1, (size_t)(e - colon - 1), &y)) return false;
@@ -3662,6 +3705,14 @@ static bool xInterp(SCx *cx, int i, XV *v, bool pieces) {
             cx->forms |= CS_F_FMT;
         }
         if (strcmp(x.t, "Text") && strcmp(x.t, "Int") && strcmp(x.t, "Real") && strcmp(x.t, "Bool")) return false;
+        if (width) {
+            if (!asText(&x)) return false;
+            XV w = x;
+            paren(&w, CS_P_MUL);
+            if (width < 0) xset(&x, "Text", CS_P_ADD, "%s + repeat(\" \", %d - length(%s))", w.s, -width, x.s);
+            else xset(&x, "Text", CS_P_ADD, "repeat(\" \", %d - length(%s)) + %s", width, x.s, w.s);
+            cx->forms |= CS_F_FMT;
+        }
         if (!pieces) {
             if (!asText(&x)) return false;
             paren(&x, CS_P_MUL);
@@ -3796,6 +3847,22 @@ static bool xAtom(SCx *cx, XV *v) {
                 }
             return false;
         }
+    }
+    if (t->k == CS_K_ID && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID && !tIs(i + 3, "(") &&
+        !findV(cx, t->a, t->b)) {
+        /* a class's constant, `Loan.Limit`, is the program's `Limit` */
+        char tn[48], kn[32];
+        tokText(i, tn, sizeof(tn));
+        tokText(i + 2, kn, sizeof(kn));
+        STy *T = findTy(cx, tn);
+        for (int q = 0; T && q < T->nk; q++)
+            if (!strcmp(T->kn[q], kn)) {
+                SVar *kv = findVs(cx, kn);
+                if (!kv || strcmp(kv->ty, T->kt[q])) return false;
+                g_p = i + 3;
+                cx->forms |= CS_F_TYPE;
+                return xset(v, T->kt[q], CS_P_ATOM, "%s", kn);
+            }
     }
     if (tIs(i, "[")) {
         /* a list, `[a, b]`: Aether's own, in a line already mended (round 1375: such a line read as C# had been
@@ -7626,6 +7693,8 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                     if (cm != open + 2 || g_t[open + 1].k != CS_K_NUM || !spanIs(g_t[open + 1].a, g_t[open + 1].b, "0") || !xSub(cx, cm + 1, to - 1, &x) || x.opt || x.pipe) return false;
                     bputf(o, "%s = [%s] + %s;", r.s, x.s, r.s);
                 } else return false;
+                SVar *ev = wordOnly(r.s) ? findVs(cx, r.s) : NULL;
+                if (ev && ev->entry[0]) bputf(o, " %s = %s;", ev->entry, r.s);
                 return o->ok;
             }
         }
@@ -8816,7 +8885,7 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
         memset(T, 0, sizeof(*T));
         snprintf(T->name, sizeof(T->name), "%s", nm);
     }
-    T->nf = T->nc = T->nctor = 0;
+    T->nf = T->nc = T->nctor = T->nk = 0;
     *out = T;
     if (pp >= 0) {
         int cp = closeOf(pp);
@@ -8845,6 +8914,28 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
                 continue;
             }
             if (pass == 1) {
+                i = e;
+                continue;
+            }
+            if (tIs(m, "const") && !g_java && !g_rust) {
+                /* `public const int Limit = 14;`: the program's `let Limit: Int = 14;`, and `Loan.Limit` is `Limit` (a
+                   model tester's C# series, walked ahead of round 1466) */
+                int ct = typeEnd(m + 1, e);
+                if (ct < 0 || ct >= e || g_t[ct].k != CS_K_ID || !tIs(ct + 1, "=") || T->nk >= 4) return 0;
+                char kt[64], dv[48], dt[16];
+                if (!swType(cx, g_t[m + 1].a, g_t[ct - 1].b, kt, sizeof(kt)) || strlen(kt) >= sizeof(T->kt[0])) return 0;
+                int de = tIs(e - 1, ";") ? e - 1 : e;
+                if (!litDefault(ct + 2, de, dv, sizeof(dv), dt, sizeof(dt)) || !dt[0]) return 0;
+                if (strcmp(dt, kt) && !(!strcmp(dt, "Int") && !strcmp(kt, "Real"))) return 0;
+                if (!dv[0]) snprintf(dv, sizeof(dv), "%s", !strcmp(kt, "Int") ? "0" : !strcmp(kt, "Real") ? "0.0" : !strcmp(kt, "Bool") ? "false" : "\"\"");
+                else if (!strcmp(kt, "Real") && !strcmp(dt, "Int")) {
+                    size_t dl = strlen(dv);
+                    snprintf(dv + dl, sizeof(dv) - dl, ".0");
+                }
+                tokText(ct, T->kn[T->nk], sizeof(T->kn[0]));
+                snprintf(T->kt[T->nk], sizeof(T->kt[0]), "%s", kt);
+                snprintf(T->kv[T->nk], sizeof(T->kv[0]), "%s", dv);
+                T->nk++;
                 i = e;
                 continue;
             }
@@ -8931,6 +9022,11 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
 static bool xClass(SCx *cx, int k, int to, SBuf *o) {
     STy *T = NULL;
     if (readClass(cx, k, to, &T) != 1 || !T) return false;
+    for (int q = 0; q < T->nk; q++) {
+        if (findVs(cx, T->kn[q])) return false;
+        bputf(o, "let %s: %s = %s; ", T->kn[q], T->kt[q], T->kv[q]);
+        addVs(cx, T->kn[q], T->kt[q], cx->n);
+    }
     bputf(o, "type %s {", T->name);
     for (int f = 0; f < T->nf; f++) bputf(o, " %s: %s;", T->fn[f], T->ft[f]);
     bput(o, " }");

@@ -1,0 +1,24 @@
+using System;
+using System.Collections.Generic;
+
+class Ticket
+{
+    public const int Free = 2;
+    public const double Rate = 1.5;
+    public string Owner { get; set; }
+    public int Hours { get; set; }
+
+    public double Cost => Hours > Free ? (Hours - Free) * Rate : 0;
+}
+
+class Program
+{
+    static void Main()
+    {
+        var tickets = new List<Ticket> { new Ticket { Owner = "ana", Hours = 1 }, new Ticket { Owner = "ben", Hours = 5 } };
+        foreach (var t in tickets)
+        {
+            Console.WriteLine($"{t.Owner}: {t.Cost:F2} (free {Ticket.Free})");
+        }
+    }
+}

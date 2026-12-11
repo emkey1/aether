@@ -1,0 +1,17 @@
+using System;
+using System.Collections.Generic;
+
+class Program
+{
+    static void Main()
+    {
+        var names = new List<string> { "ana", "bartholomew", "cy" };
+        var amounts = new List<double> { 3.5, 120.25, 7 };
+        for (int i = 0; i < names.Count; i++)
+        {
+            Console.WriteLine($"|{names[i],-6}|{amounts[i],8:F2}|{i + 1,3}|");
+        }
+        string line = $"[{names[2],4}]";
+        Console.WriteLine(line);
+    }
+}

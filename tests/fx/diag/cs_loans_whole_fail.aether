@@ -1,0 +1,69 @@
+// loans: member,book,days
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Loan
+{
+    public const int Limit = 14;
+    public string Member { get; set; }
+    public string Book { get; set; }
+    public int Days { get; set; }
+
+    public double Fee => Days > Limit ? (Days - Limit) * 0.25 : 0;
+}
+
+class Program
+{
+    static void Main()
+    {
+        var input = new List<string> {
+            "ana,Dune,10", "ben,Emma,20", "ana,Ulysses,30", "cy,Dune,x", "dee,,5",
+            "ben,Dune,16", "eve,Emma,15", "cy,Beloved,3,extra", "fay,Ulysses,-2", "gus,Beloved,7"
+        };
+
+        var loans = new List<Loan>();
+        var errors = 0;
+
+        foreach (var raw in input)
+        {
+            var f = raw.Split(',');
+            if (f.Length != 3 || f[1].Length == 0) { errors++; continue; }
+            if (!int.TryParse(f[2], out var days) || days < 0) { errors++; continue; }
+            loans.Add(new Loan { Member = f[0], Book = f[1], Days = days });
+        }
+
+        var byMember = new Dictionary<string, List<Loan>>();
+        foreach (var loan in loans)
+        {
+            if (!byMember.TryGetValue(loan.Member, out var list))
+            {
+                list = new List<Loan>();
+                byMember[loan.Member] = list;
+            }
+            list.Add(loan);
+        }
+
+        foreach (var member in byMember.Keys.OrderBy(m => m))
+        {
+            var mine = byMember[member];
+            var fee = mine.Sum(l => l.Fee);
+            var status = fee switch
+            {
+                0 => "ok",
+                < 2 => "owes a little",
+                _ => "owes"
+            };
+            Console.WriteLine($"{member,-5}{mine.Count,2} {fee,6:F2} {status}");
+        }
+
+        var late = loans.Where(l => l.Days > Loan.Limit).Select(l => l.Book).Distinct().OrderBy(b => b);
+        Console.WriteLine("late books: " + string.Join(", ", late));
+
+        Console.WriteLine($"longest: {loans.Max(l => l.Days)} days");
+
+        Console.WriteLine($"any short: {(loans.Any(l => l.Days < 7) ? "yes" : "no")}");
+
+        Console.WriteLine($"errors: {errors}");
+    }
+}

@@ -1,0 +1,3 @@
+`let Free: Int = 2; let Rate: Real = 1.5; type Ticket { Owner: Text; Hours: Int; } fn Cost(ticket: Ticket) -> Real { ret if ticket.Hours > Free { real(ticket.Hours - Free) * Rate } else { 0.0 }; }`
+`fx { println(t.Owner, ": ", format_float(Cost(t), 2), " (free ", Free, ")"); }`
+!still C#

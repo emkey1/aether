@@ -1,0 +1,3 @@
+`fx { println("|", names[i] + repeat(" ", 6 - length(names[i])), "|", repeat(" ", 8 - length(format_float(amounts[i], 2))) + format_float(amounts[i], 2), "|", repeat(" ", 3 - length(int_to_text(i + 1))) + int_to_text(i + 1), "|"); }`
+`let line: Text = "[" + (repeat(" ", 4 - length(names[2])) + names[2]) + "]";`
+!still C#

@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-25
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1466, the first task of the C# series: a
+69-line library loans report whose hint told 12 items and left 13 lines as C#. Round 1466's first hint, applied line
+for line, now makes a program that prints the task's output (`cs_loans_whole_fail`; `cs_class_const_fail`,
+`cs_interp_width_fail`, `cs_distinct_try_get_list_fail`).
+
+- A class's `public const int Limit = 14;` is the program's `let Limit: Int = 14;`, told before the class's `type`, and
+  `Loan.Limit` (or `Limit` in a computed property) is `Limit`.
+- An interpolation hole with a width, `{member,-5}` or `{fee,6:F2}`, is the text with spaces after it (a negative
+  width) or before it, up to the width: `member + repeat(" ", 5 - length(member))`, `repeat(" ", 6 -
+  length(format_float(fee, 2))) + format_float(fee, 2)`. A longer text is not cut, as in C#.
+- `.Distinct()` is `unique(...)`, which keeps each item's first place: `loans.Where(...).Select(l => l.Book).Distinct()
+  .OrderBy(b => b)` is the books' list and then `sorted(unique(...))`.
+- A list C# shares with a map's entry, `if (!m.TryGetValue(k, out var list)) { list = new List<T>(); m[k] = list; }`
+  then `list.Add(x);`, is written back after each change: `list = list + [x]; m[k] = list;`. Before, the told program
+  added to its own copy and left the map's lists empty.
+
 ## 2026-12-11-24
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes

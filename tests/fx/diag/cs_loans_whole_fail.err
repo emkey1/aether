@@ -1,0 +1,9 @@
+`let Limit: Int = 14; type Loan { Member: Text; Book: Text; Days: Int; } fn Fee(loan: Loan) -> Real { ret if loan.Days > Limit { real(loan.Days - Limit) * 0.25 } else { 0.0 }; }`
+`loans = loans + [new Loan { Member: f[0], Book: f[1], Days: days }];`
+`let list: Loan[] = get(byMember, loan.Member, []); if !has(byMember, loan.Member) {`
+`list = list + [loan]; byMember[loan.Member] = list;`
+`let status: Text = ""; if fee == 0.0 { status = "ok"; } else if fee < 2.0 { status = "owes a little"; } else { status = "owes"; }`
+`fx { println(member + repeat(" ", 5 - length(member)), repeat(" ", 2 - length(int_to_text(length(mine)))) + int_to_text(length(mine)), " ", repeat(" ", 6 - length(format_float(fee, 2))) + format_float(fee, 2), " ", status); }`
+let late: Text[] = sorted(unique(lateList));`
+fx { println("any short: ", (if length(items) > 0 { "yes" } else { "no" })); }`
+!still C#

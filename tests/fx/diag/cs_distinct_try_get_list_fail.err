@@ -1,0 +1,3 @@
+`fruits = fruits + [parts[1]]; byColor[parts[0]] = fruits;`
+`let kindsList: Text[] = []; loop pair in pairs { kindsList = kindsList + [split(pair, ":")[1]]; } let kinds: Text[] = sorted(unique(kindsList));`
+!still C#

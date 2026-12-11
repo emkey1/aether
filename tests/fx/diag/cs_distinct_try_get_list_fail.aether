@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Program
+{
+    static void Main()
+    {
+        var pairs = new List<string> { "red:apple", "yellow:banana", "red:cherry", "green:apple", "red:apple" };
+        var byColor = new Dictionary<string, List<string>>();
+        foreach (var p in pairs)
+        {
+            var parts = p.Split(':');
+            if (!byColor.TryGetValue(parts[0], out var fruits))
+            {
+                fruits = new List<string>();
+                byColor[parts[0]] = fruits;
+            }
+            fruits.Add(parts[1]);
+        }
+        foreach (var color in byColor.Keys.OrderBy(c => c))
+        {
+            Console.WriteLine($"{color}: {string.Join(",", byColor[color])}");
+        }
+        var kinds = pairs.Select(p => p.Split(':')[1]).Distinct().OrderBy(f => f);
+        Console.WriteLine(string.Join(" ", kinds));
+    }
+}
