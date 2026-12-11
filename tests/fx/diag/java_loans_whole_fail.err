@@ -1,0 +1,10 @@
+this is Java: delete line 2: Aether's builtins need no `import`.
+`fn parse(line: Text) -> (Loan, Bool) {`
+if length(p) != 3 { ret (new Loan { }, false); }
+`let (l, lOk) = parse(line);`
+`if lOk { loans = loans + [l]; }`
+`loop l in loans { if !has(byMember, l.member) { byMember[l.member] = []; } byMember[l.member] = byMember[l.member] + [l]; }`
+feesItems = feesItems + [fee(loan)];
+let topItems: CountsEntry[] = sorted_by_desc(sorted_by(countsEntries, "Key"), "Value"); let top: Text = if length(topItems) > 0 { topItems[0].Key } else { "none" };
+Delete lines 5, 31, 71 and 72
+!still Java

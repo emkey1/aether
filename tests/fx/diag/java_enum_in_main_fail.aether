@@ -1,0 +1,10 @@
+// An `enum` inside `class Main` is a line to delete: its cases are texts.
+public class Main {
+    enum Kind { IN, OUT }
+
+    public static void main(String[] args) {
+        Kind k = Kind.IN;
+        String name = k == Kind.IN ? "in" : "out";
+        System.out.println(name);
+    }
+}

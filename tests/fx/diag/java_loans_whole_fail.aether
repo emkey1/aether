@@ -1,0 +1,72 @@
+// loans: member:title:days
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    record Loan(String member, String title, int days) {}
+
+    static final int FREE_DAYS = 14;
+    static final double FEE_PER_DAY = 0.5;
+
+    static Optional<Loan> parse(String line) {
+        String[] p = line.split(":");
+        if (p.length != 3) return Optional.empty();
+        String member = p[0].trim().toLowerCase();
+        String title = p[1].trim();
+        if (member.isEmpty() || title.isEmpty()) return Optional.empty();
+        int days;
+        try {
+            days = Integer.parseInt(p[2].trim());
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+        if (days < 1 || days > 90) return Optional.empty();
+        return Optional.of(new Loan(member, title, days));
+    }
+
+    static double fee(Loan l) {
+        return Math.max(0, l.days() - FREE_DAYS) * FEE_PER_DAY;
+    }
+
+    public static void main(String[] args) {
+        List<String> lines = Arrays.asList(
+            "Ann:Dune:21", "bob:Emma:7", " cy : Dune : 14 ", "ann:Emma:x", "dee:Dune",
+            ":Ulysses:3", "Bob:Dune:30", "cy:Ulysses:9", "fay:Ulysses:91",
+            "eve:Ulysses:10", "eve:Emma:0", "ann:Ulysses:5", "cy:Emma:2:x"
+        );
+
+        List<Loan> loans = new ArrayList<>();
+        int skipped = 0;
+
+        for (String line : lines) {
+            Optional<Loan> l = parse(line);
+            if (l.isPresent()) loans.add(l.get());
+            else skipped++;
+        }
+
+        Map<String, List<Loan>> byMember = new TreeMap<>();
+        for (Loan l : loans) byMember.computeIfAbsent(l.member(), k -> new ArrayList<>()).add(l);
+
+        for (Map.Entry<String, List<Loan>> e : byMember.entrySet()) {
+            int days = e.getValue().stream().mapToInt(Loan::days).sum();
+            double fees = e.getValue().stream().mapToDouble(Main::fee).sum();
+            System.out.printf("%s: %d loans, %d days, fee %.2f%n", e.getKey(), e.getValue().size(), days, fees);
+        }
+
+        Map<String, Integer> counts = new HashMap<>();
+        for (Loan l : loans) counts.merge(l.title(), 1, Integer::sum);
+
+        String top = counts.entrySet().stream()
+            .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+            .findFirst().map(Map.Entry::getKey).orElse("none");
+        System.out.println("most borrowed: " + top + " (" + counts.getOrDefault(top, 0) + ")");
+
+        List<String> onTime = byMember.entrySet().stream()
+            .filter(e -> e.getValue().stream().allMatch(l -> l.days() <= FREE_DAYS))
+            .map(Map.Entry::getKey)
+            .collect(Collectors.toList());
+        System.out.println("on time: " + (onTime.isEmpty() ? "none" : String.join(", ", onTime)));
+
+        System.out.println("skipped: " + skipped);
+    }
+}

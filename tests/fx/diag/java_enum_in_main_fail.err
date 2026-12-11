@@ -1,0 +1,3 @@
+Aether has no `enum`: its cases are texts, `Kind.IN` is `"IN"`
+`let k: Text = "IN";`
+!still Java

@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-3
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1422, the Java series' first task.
+
+- The Java hint tells the whole program, as the C# one does, where it told the error line and up to nine more.
+- A method that gives `Optional<T>` is told as a function that gives `(T, Bool)`: `Optional.empty()` and
+  `Optional.of(x)` are its two returns, `Optional<T> l = f(x);` is `let (l, lOk) = f(x);`, and `l.isPresent()`,
+  `l.isEmpty()` and `l.get()` are `lOk`, `!lOk` and `l`.
+- `m.computeIfAbsent(k, x -> new ArrayList<>()).add(v);` is the list made first, then added to; `Main::fee` is a
+  call of the program's own `fee`.
+- `Map.Entry.comparingByValue()` and `Map.Entry.comparingByKey()` (with or without a type witness, whose comma no
+  longer splits the argument) sort a map's entry rows, with `.reversed()` and `.thenComparing(...)`; a stream's
+  `.sorted(cmp)`, `.findFirst()`, and `.map(Map.Entry::getKey)` on its result are told, so
+  `...findFirst().map(Map.Entry::getKey).orElse("none")` is an `if` expression.
+- An `enum` inside `class Main` is a line to delete, as one outside it is, and no longer keeps the class from being
+  read as the program's wrapper.
+
 ## 2026-12-11-2
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes

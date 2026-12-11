@@ -842,6 +842,12 @@ static int declAt(SCx *cx, int i, int lim, char *ty, size_t tn, bool *nullable) 
         *nullable = true;
         last--;
     }
+    if (g_java && tIs(i, "Optional") && tIs(i + 1, "<") && tIs(last, ">") && last > i + 2) {
+        /* `Optional<Loan> l = parse(line);`: a value and a `Bool` that says it is there (round 1422) */
+        *nullable = true;
+        if (!swType(cx, g_t[i + 2].a, g_t[last - 1].b, ty, tn) || !strcmp(ty, "Text")) return -2;
+        return te;
+    }
     if (!swType(cx, g_t[i].a, g_t[last].b, ty, tn)) return -2;
     return te;
 }
@@ -2479,12 +2485,35 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             for (int k = 0; k < v->nck; k++) v->ck[k].desc = !v->ck[k].desc;
             return 1;
         }
+        if (call && !strcmp(m, "thenComparing") && na == 1 && a[0].v.cmpr) {
+            /* `.thenComparing(Map.Entry.comparingByKey())`: the other comparator's keys after these (round 1422) */
+            *v = *r;
+            for (int k = 0; k < a[0].v.nck; k++) {
+                XV f;
+                ckClo(&a[0].v, k, &f);
+                if (!ckAdd(v, &f, a[0].v.ck[k].desc)) return -1;
+            }
+            return 1;
+        }
         if (call && !strncmp(m, "thenComparing", 13) && na >= 1 && a[0].v.clo &&
             (na == 1 || (na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "reverseOrder")))) {
             *v = *r;
             return ckAdd(v, &a[0].v, na == 2) ? 1 : -1;
         }
         return -1;
+    }
+    if (r->opt && call && na == 1 && !strcmp(m, "map") && a[0].v.clo && r->has[0]) {
+        /* `findFirst().map(Map.Entry::getKey)`: the value's key, there when the value is (round 1422) */
+        XV val = *r, out;
+        unwrap(&val);
+        if (!xCloBody(cx, &a[0].v, val.t, val.s, NULL, NULL, &out) || out.opt || out.pipe || out.clo || !out.t[0])
+            return -1;
+        char has[sizeof(r->has)];
+        snprintf(has, sizeof(has), "%s", r->has);
+        *v = out;
+        v->opt = true;
+        snprintf(v->has, sizeof(v->has), "%s", has);
+        return 1;
     }
     if (r->opt && call && na == 1 && !strcmp(m, "orElse")) {
         /* `average().orElse(0)`: the value when it is there, else the default */
@@ -2494,7 +2523,14 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (strcmp(d.t, t)) return -1;
         return xset(v, t, CS_P_TERN, "if %s { %s } else { %s }", r->has, r->s, d.s) ? 1 : -1;
     }
-    if (r->opt && call && !na && (!strcmp(m, "getAsDouble") || !strcmp(m, "getAsInt") || !strcmp(m, "orElseThrow"))) {
+    if (r->opt && call && !na && (!strcmp(m, "isPresent") || !strcmp(m, "isEmpty"))) {
+        /* an `Optional`'s flag (round 1422) */
+        if (!r->has[0]) return -1;
+        if (m[2] == 'P') return xset(v, "Bool", wordOnly(r->has) ? CS_P_ATOM : CS_P_CMP, "%s", r->has) ? 1 : -1;
+        return xset(v, "Bool", CS_P_UN, wordOnly(r->has) ? "!%s" : "!(%s)", r->has) ? 1 : -1;
+    }
+    if (r->opt && call && !na &&
+        (!strcmp(m, "getAsDouble") || !strcmp(m, "getAsInt") || !strcmp(m, "orElseThrow") || !strcmp(m, "get"))) {
         *v = *r;
         unwrap(v);
         return 1;
@@ -2566,6 +2602,41 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         }
         if (call && na == 1 && !strcmp(m, "collect") && a[0].v.sym && !strcmp(a[0].v.s, "groupingBy"))
             return javaGroup(cx, r, &a[0].v, v) ? 1 : -1;
+        if (call && na == 1 && !strcmp(m, "sorted") && a[0].v.cmpr && a[0].v.nck > 0) {
+            /* `.sorted(cmp)` of a stream: a sort by each key, as `OrderBy(...).ThenBy(...)` (round 1422) */
+            XV l = *r;
+            for (int k = 0; k < a[0].v.nck; k++) {
+                XV f, nv;
+                ckClo(&a[0].v, k, &f);
+                bool d = a[0].v.ck[k].desc;
+                const char *mm = k ? (d ? "ThenByDescending" : "ThenBy") : (d ? "OrderByDescending" : "OrderBy");
+                if (!linqSort(cx, &l, mm, &f, &nv)) return -1;
+                l = nv;
+            }
+            *v = l;
+            return 1;
+        }
+        if (call && !na && (!strcmp(m, "findFirst") || !strcmp(m, "findAny"))) {
+            /* the first item, there when the list has one, as a name of its own (round 1422) */
+            XV l = *r;
+            l.srt = false;
+            char hint[48], et[64], nm[48];
+            javaItemsHint(cx, &l, hint, sizeof(hint));
+            if (l.pipe && !settle(cx, &l, hint)) return -1;
+            if (!isList(l.t)) return -1;
+            elemOf(l.t, et, sizeof(et));
+            if (wordOnly(l.s)) snprintf(nm, sizeof(nm), "%s", l.s);
+            else {
+                freshName(cx, hint, nm, sizeof(nm));
+                if (!preAdd(cx, "let %s: %s = %s;", nm, l.t, l.s)) return -1;
+                addVs(cx, nm, l.t, scopeEnd(cx, cx->line));
+            }
+            if (!xset(v, et, CS_P_ATOM, "%s[0]", nm)) return -1;
+            v->opt = true;
+            snprintf(v->has, sizeof(v->has), "length(%s) > 0", nm);
+            cx->forms |= CS_F_LINQ;
+            return 1;
+        }
         if (call && !na && !strcmp(m, "summaryStatistics")) {
             /* the numbers themselves: `st.getMin()` is `min_of(st)` */
             char et[64];
@@ -2947,6 +3018,16 @@ static bool mrefApply(SCx *cx, const XV *f, const char *ty, const char *a1, XV *
             return asText(out);
         }
         if (strcmp(ty, "Text")) return false;
+    } else if (g_java && !strcmp(T, "Entry") && isEntryTy(cx, ty)) {
+        /* `Map.Entry::getKey` of a map's entry row (round 1422) */
+        STy *E = findTy(cx, ty);
+        bool key = !strcmp(M, "getKey");
+        return xset(out, key ? "Text" : E->ft[1], CS_P_ATOM, "%s.%s", a1, key ? "Key" : "Value");
+    } else if (g_java && !findTy(cx, T)) {
+        /* `Main::fee`, a function of the program's own class: a call of the function (round 1422) */
+        SFn *F = findFn(cx, M);
+        if (!F || F->np != 1 || F->opt || !F->ret[0] || strcmp(F->pt[0], ty)) return false;
+        return xset(out, F->ret, CS_P_ATOM, "%s(%s)", F->name, a1);
     } else if (!findTy(cx, T) || strcmp(T, ty))
         return false;
     return xMember(cx, &r, M, NULL, 0, true, out);
@@ -3085,6 +3166,16 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
             if (bar < 0) return -1;
             e = findTop(bar + 1, close, ",");
         }
+        if (g_java) {
+            /* a type witness, `Map.Entry.<String, Integer>comparingByValue()`: its comma is its own (round 1422) */
+            for (int q = i; q + 1 < close && e > 0; q++)
+                if (tIs(q, ".") && tIs(q + 1, "<")) {
+                    int gt = q + 2;
+                    while (gt < close && !tIs(gt, ">")) gt++;
+                    if (gt < close && q < e && e < gt) e = findTop(gt + 1, close, ",");
+                    q = gt;
+                }
+        }
         if (e < 0) e = close;
         if (n >= max) return -1;
         a[n].lab[0] = '\0';
@@ -3120,6 +3211,14 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
             if (tIs(s + 2, "new")) w->sym = true;
             else if (g_t[s + 2].k == CS_K_ID) w->clo = w->mref = true;
             else return -1;
+        } else if (g_java && e == s + 5 && tIs(s, "Map") && tIs(s + 1, ".") && tIs(s + 2, "Entry") && tIs(s + 3, "::") &&
+                   (tIs(s + 4, "getKey") || tIs(s + 4, "getValue"))) {
+            /* `Map.Entry::getKey`: an entry's key (a model tester's Java series, round 1422) */
+            XV *w = &a[n].v;
+            if (!xset(w, "", CS_P_ATOM, "%.*s", (int)(g_t[s + 4].b - g_t[s].a), g_t[s].a)) return -1;
+            snprintf(w->mrT, sizeof(w->mrT), "Entry");
+            tokText(s + 4, w->mrM, sizeof(w->mrM));
+            w->clo = w->mref = true;
         } else if (!xSub(cx, s, e, &a[n].v)) return -1;
         n++;
         i = e + 1;
@@ -3409,6 +3508,48 @@ static bool xAtom(SCx *cx, XV *v) {
         v->nil = true;
         return true;
     }
+    if (g_java && !strcmp(nm, "Map") && tIs(i + 1, ".") && tIs(i + 2, "Entry") && tIs(i + 3, ".") && !findVs(cx, nm)) {
+        /* `Map.Entry.comparingByValue()`, `Map.Entry.<String, Integer>comparingByKey()`: a comparator of entries
+           (a model tester's Java series, round 1422) */
+        int k = i + 4;
+        if (tIs(k, "<")) {
+            while (k < g_lim && !tIs(k, ">")) k++;
+            k++;
+        }
+        if (k + 2 >= g_lim || !(tIs(k, "comparingByValue") || tIs(k, "comparingByKey")) || !tIs(k + 1, "(") ||
+            !tIs(k + 2, ")"))
+            return false;
+        XV f;
+        memset(&f, 0, sizeof(f));
+        f.clo = f.mref = true;
+        snprintf(f.mrT, sizeof(f.mrT), "Entry");
+        snprintf(f.mrM, sizeof(f.mrM), "%s", tIs(k, "comparingByKey") ? "getKey" : "getValue");
+        g_p = k + 3;
+        xset(v, "", CS_P_ATOM, "comparator");
+        v->cmpr = true;
+        return ckAdd(v, &f, false);
+    }
+    if (g_java && !strcmp(nm, "Optional") && tIs(i + 1, ".") && tIs(i + 3, "(") && !findVs(cx, nm)) {
+        /* `Optional.empty()` is none; `Optional.of(x)` is x, there (a model tester's Java series, round 1422) */
+        int cp = closeOf(i + 3);
+        if (cp < 0 || cp >= g_lim) return false;
+        if (tIs(i + 2, "empty") && cp == i + 4) {
+            g_p = cp + 1;
+            xset(v, "", CS_P_ATOM, "nil");
+            v->nil = true;
+            return true;
+        }
+        if ((tIs(i + 2, "of") || tIs(i + 2, "ofNullable")) && cp > i + 4) {
+            int sl = g_lim;
+            g_lim = cp;
+            bool ok = xSub(cx, i + 4, cp, v) && !v->opt && !v->nil && !v->pipe && !v->clo;
+            g_lim = sl;
+            if (!ok) return false;
+            g_p = cp + 1;
+            return true;
+        }
+        return false;
+    }
     if (i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID && isStaticClass(nm) && !findVs(cx, nm))
         return xStatic(cx, i, v);
     if (isKeyword(i) && !tIs(i, "this") && !(g_rust && tIs(i, "self"))) return false;
@@ -3461,7 +3602,11 @@ static bool xAtom(SCx *cx, XV *v) {
         xset(v, var->ty, CS_P_ATOM, "%s", nm);
         v->tree = var->tree;
         v->ins = var->ins;
-        if (var->has[0] && !(g_java && !((at("==") || at("!=")) && tIs(g_p + 1, "null")))) {
+        if (var->has[0] &&
+            !(g_java && !((at("==") || at("!=")) && tIs(g_p + 1, "null")) &&
+              /* an `Optional`'s `l.isPresent()`, `l.get()` (round 1422) */
+              !(at(".") && tIs(g_p + 2, "(") &&
+                (tIs(g_p + 1, "isPresent") || tIs(g_p + 1, "isEmpty") || tIs(g_p + 1, "get") || tIs(g_p + 1, "orElse"))))) {
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "%s", var->has);
         }
@@ -6587,6 +6732,31 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 cx->forms |= CS_F_MAP;
                 return o->ok;
             }
+            if (g_java && !strcmp(m, "add") && open - 3 > from && tIs(open - 2, ".") && tIs(open - 3, ")")) {
+                /* `m.computeIfAbsent(k, x -> new ArrayList<>()).add(v);`: the list made first, then added to (a model
+                   tester's Java series, round 1422) */
+                int co = -1;
+                for (int q = open - 4; q > from && co < 0; q--)
+                    if (tIs(q, "(") && closeOf(q) == open - 3) co = q;
+                if (co > from + 1 && tIs(co - 1, "computeIfAbsent") && tIs(co - 2, ".")) {
+                    int cm = findTop(co + 1, open - 3, ",");
+                    if (cm < 0 || findTop(cm + 1, open - 3, "->") < 0 || findTop(cm + 1, open - 3, "new") < 0) return false;
+                    XV r, k, x;
+                    if (!xSub(cx, from, co - 2, &r) || !isMap(r.t) || r.pipe || r.opt || !wordOnly(r.s)) return false;
+                    if (!xSub(cx, co + 1, cm, &k) || strcmp(k.t, "Text") || k.opt || k.pipe) return false;
+                    if (!xSub(cx, open + 1, to - 1, &x) || x.opt || x.pipe || x.clo) return false;
+                    char vt[64], et[64];
+                    valOf(r.t, vt, sizeof(vt));
+                    if (!isList(vt)) return false;
+                    elemOf(vt, et, sizeof(et));
+                    if (!strcmp(et, "Real")) asReal(&x);
+                    if (strcmp(x.t, et)) return false;
+                    bputf(o, "if !has(%s, %s) { %s[%s] = []; } %s[%s] = %s[%s] + [%s];", r.s, k.s, r.s, k.s, r.s, k.s, r.s,
+                          k.s, x.s);
+                    cx->forms |= CS_F_MAP;
+                    return o->ok;
+                }
+            }
             if (g_java && !strcmp(m, "sort")) {
                 /* `xs.sort(c)`, `xs.sort(null)`, `Collections.sort(xs)`, `Collections.sort(xs, c)` (round 1375) */
                 bool coll = tIs(from, "Collections") && open == from + 3;
@@ -7782,8 +7952,8 @@ static int readClass(SCx *cx, int k, int to, STy **out) {
                 m++;
             }
             if (tIs(m, "class") || tIs(m, "struct") || tIs(m, "record") || tIs(m, "enum") || tIs(m, "interface")) {
-                /* Java keeps its records inside `class Main` (a `record` since round 1375) */
-                if (!g_java || !(tIs(m, "class") || tIs(m, "record"))) return 0;
+                /* Java keeps its records inside `class Main` (a `record` since round 1375, an `enum` since 1424) */
+                if (!g_java || !(tIs(m, "class") || tIs(m, "record") || tIs(m, "enum"))) return 0;
                 i = e;
                 continue;
             }
@@ -8071,6 +8241,10 @@ static void readMethod(SCx *cx, int l) {
     }
     if (F->outName[0]) {
         if (nt != k + 1) return;
+        F->opt = true;
+    } else if (g_java && tIs(k, "Optional") && tIs(k + 1, "<") && tIs(nt - 1, ">") && nt - 1 > k + 2) {
+        /* `static Optional<Loan> parse(String line)`: a function that gives `(Loan, Bool)` (round 1422) */
+        if (!swType(cx, g_t[k + 2].a, g_t[nt - 2].b, F->ret, sizeof(F->ret)) || !strcmp(F->ret, "Text")) return;
         F->opt = true;
     } else if (!tIs(k, "void")) {
         int re = nt - 1;
@@ -20404,7 +20578,7 @@ static const char *csHint(int line) {
             continue;
         }
         /* TypeScript, C++, Ruby and C# (since round 1418): the whole program, as Python's hint tells it */
-        bool whole = g_ts || g_cpp || g_rb || (!g_go && !g_rust && !g_java);
+        bool whole = g_ts || g_cpp || g_rb || (!g_go && !g_rust);
         if (nk >= (whole ? 44 : 9) || total + strlen(L->xl) > (whole ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
