@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-27
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1470, the first task of the Java series: a
+60-line bank transactions report whose hint told 23 items and left 8 lines as Java. Round 1470's first hint, applied
+line for line, now makes a program that prints the task's output (`java_bank_whole_fail`;
+`java_array_counts_repeat_fail`, `java_list_print_formatted_fail`, `java_stream_max_limit_fail`).
+
+- `new int[2]` is a list of zeros, `[0, 0]`, and `new int[n]` the zeros a loop puts in the name the line declares:
+  `let marks: Int[] = []; loop i in 0..n { marks = marks + [0]; }`.
+- Java prints a list, and `Arrays.toString(xs)`, as `[b, a]`, which Aether's `println` does not do: `"xs: " + xs` is
+  `"[" + join(xs, ", ") + "]"`, a list of numbers made texts first. Before, the told line printed the list itself,
+  which Aether refuses (TYPE-001).
+- `"-".repeat(14)` is `repeat("-", 14)`, and `"%.1f".formatted(x)` is `String.format("%.1f", x)`.
+- A `TreeMap`'s `values()` are its values in its keys' order, each key's value over `sorted(keys(m))`, so
+  `Collections.max(balance.values())` is `max_of` of that list.
+- `stream().max(Comparator.comparingDouble(Tx::amount))` (or `min`) is the first item with the most, there when the
+  list has items: `.ifPresent(t -> ...)` is `if length(done) > 0 { let t: Tx = sorted_by_desc(done, "amount")[0]; ...
+  }`. `xs.forEach(x -> ...)` is a loop over the list.
+- `.limit(n)` and `.skip(n)` are slices of the list, and a sorted list is named once before it is cut, not sorted
+  twice: `let topAll: Tx[] = sorted_by_desc(done, "amount");` and `topAll[0..min_of([3, length(topAll)])]`. C#'s
+  `.Take(n)` and `.Skip(n)` after an `OrderBy` are told the same way.
+
 ## 2026-12-11-26
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes

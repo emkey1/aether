@@ -1736,6 +1736,8 @@ static void ckClo(const XV *c, int k, XV *f) {
     snprintf(f->mrM, sizeof(f->mrM), "%s", c->ck[k].mrM);
 }
 
+static bool javaShow(SCx *cx, XV *x);
+
 static bool xStatic(SCx *cx, int i, XV *v) {
     char cl[32], m[32];
     tokText(i, cl, sizeof(cl));
@@ -1863,10 +1865,17 @@ static bool xStatic(SCx *cx, int i, XV *v) {
             }
             ok = true;
         }
+    } else if (g_java && !g_cpp && !strcmp(cl, "Arrays") && call && !strcmp(m, "toString") && na == 1 &&
+               !a[0].v.opt && !a[0].v.clo && (isList(a[0].v.t) || a[0].v.pipe)) {
+        /* `Arrays.toString(counts)` is `[4, 1]` (a model tester's Java series, walked ahead of round 1470) */
+        *v = a[0].v;
+        ok = javaShow(cx, v);
     } else if (g_java && !strcmp(cl, "Collections") && call && (!strcmp(m, "max") || !strcmp(m, "min")) &&
-               (na == 1 || na == 2) && !a[0].v.opt && !a[0].v.clo && !a[0].v.pipe && isList(a[0].v.t)) {
+               (na == 1 || na == 2) && !a[0].v.opt && !a[0].v.clo && (a[0].v.pipe || isList(a[0].v.t)) &&
+               (!a[0].v.pipe || settle(cx, &a[0].v, cx->declName[0] ? cx->declName : "values"))) {
         /* `Collections.max(xs, Comparator.comparingInt(s -> s.minutes))`: the first item with the most, so a sort
-           that keeps ties in order and its first item (a model tester's Java series, round 1424) */
+           that keeps ties in order and its first item (a model tester's Java series, round 1424); a stream of values,
+           `Collections.max(balance.values())`, as the list it makes (walked ahead of round 1470) */
         bool mx = m[1] == 'a';
         char et[64];
         elemOf(a[0].v.t, et, sizeof(et));
@@ -1987,6 +1996,46 @@ static bool initList(SCx *cx, int init, const char *ty, XV *v);
 static bool xNew(SCx *cx, int i, XV *v) {
     int k = i + 1, te;
     char ty[64] = "";
+    if (!g_rust && !g_go && g_t[k].k == CS_K_ID && tIs(k + 1, "[") && closeOf(k + 1) > k + 2 && closeOf(k + 1) < g_lim &&
+        !tIs(closeOf(k + 1) + 1, "[") && !tIs(closeOf(k + 1) + 1, "{")) {
+        /* `new int[2]`: a list of two zeros, `[0, 0]`; `new int[n]` the zeros a loop puts in the name it declares (a
+           model tester's Java series, walked ahead of round 1470) */
+        char et[64], zero[64], lt[80];
+        int cb = closeOf(k + 1);
+        if (!swType(cx, g_t[k].a, g_t[k].b, et, sizeof(et)) || !(isNum(et) || !strcmp(et, "Bool"))) return false;
+        zeroOf(et, zero, sizeof(zero));
+        snprintf(lt, sizeof(lt), "%s[]", et);
+        XV n;
+        int sl = g_lim;
+        g_lim = cb;
+        bool ok = xSub(cx, k + 2, cb, &n);
+        g_lim = sl;
+        if (!ok || n.opt || n.pipe || strcmp(n.t, "Int")) return false;
+        g_p = cb + 1;
+        cx->forms |= CS_F_LIST;
+        if (g_t[k + 2].k == CS_K_NUM && cb == k + 3) {
+            int cnt = atoi(n.s);
+            if (cnt < 0 || cnt > 12) return false;
+            char s[400];
+            SBuf b;
+            binit(&b, s, sizeof(s));
+            bput(&b, "[");
+            for (int q = 0; q < cnt; q++) bputf(&b, "%s%s", q ? ", " : "", zero);
+            bput(&b, "]");
+            if (!b.ok) return false;
+            if (!cnt) return xset(v, lt, CS_P_ATOM, "[]");
+            return xset(v, lt, CS_P_ATOM, "%s", s);
+        }
+        if (!cx->declName[0] || findVs(cx, cx->declName) || (cx->declTy[0] && strcmp(cx->declTy, lt))) return false;
+        char iv[48];
+        freshName(cx, "i", iv, sizeof(iv));
+        if (!preAdd(cx, "let %s: %s = []; loop %s in 0..%s { %s = %s + [%s]; }", cx->declName, lt, iv, n.s, cx->declName,
+                    cx->declName, zero))
+            return false;
+        if (!xset(v, lt, CS_P_ATOM, "%s", cx->declName)) return false;
+        v->done = true;
+        return true;
+    }
     if (tIs(k, "StringBuilder") && tIs(k + 1, "(")) {
         /* `new StringBuilder()` is `""`, `new StringBuilder(s)` is s (round 1424) */
         int cp = closeOf(k + 1);
@@ -2828,6 +2877,18 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             paren(r, CS_P_CMP + 1);
             return xset(v, "Bool", CS_P_CMP, "%s == \"\"", r->s) ? 1 : -1;
         }
+        if (call && na == 1 && !strcmp(m, "repeat") && !strcmp(a[0].v.t, "Int") && !g_cpp) {
+            /* `"-".repeat(14)` (a model tester's Java series, walked ahead of round 1470) */
+            cx->forms |= CS_F_METHOD;
+            return xset(v, "Text", CS_P_ATOM, "repeat(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
+        }
+        if (call && na >= 1 && na <= 7 && !strcmp(m, "formatted") && r->s[0] == '"' && !g_cpp) {
+            /* `"%.1f".formatted(x)` is `String.format("%.1f", x)` */
+            char s[1300];
+            bool nl;
+            cx->forms |= CS_F_FMT;
+            return fmtPieces(r->s, a, na, false, s, sizeof(s), &nl) && !nl && xset(v, "Text", CS_P_ADD, "%s", s) ? 1 : -1;
+        }
         if (call && na == 1 && !strcmp(m, "charAt") && !strcmp(a[0].v.t, "Int")) {
             paren(r, CS_P_ATOM);
             return xset(v, "Text", CS_P_ATOM, "%s[%s]", r->s, a[0].v.s) ? 1 : -1;
@@ -2881,6 +2942,34 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
                 l = nv;
             }
             *v = l;
+            return 1;
+        }
+        if (call && na == 1 && (!strcmp(m, "max") || !strcmp(m, "min")) && (a[0].v.cmpr && a[0].v.nck > 0)) {
+            /* `stream().max(Comparator.comparingDouble(Tx::amount))`: the first item with the most, so the first of a
+               sort that keeps ties in order, there when the list has items (a model tester's Java series, walked ahead
+               of round 1470) */
+            bool mx = m[1] == 'a';
+            XV l = *r;
+            l.srt = false;
+            char hint[48], et[64];
+            javaItemsHint(cx, &l, hint, sizeof(hint));
+            if (l.pipe && !settle(cx, &l, hint)) return -1;
+            if (!isList(l.t) || !wordOnly(l.s)) return -1;
+            elemOf(l.t, et, sizeof(et));
+            char src[64];
+            snprintf(src, sizeof(src), "%s", l.s);
+            for (int k = 0; k < a[0].v.nck; k++) {
+                XV f, nv;
+                ckClo(&a[0].v, k, &f);
+                bool d = a[0].v.ck[k].desc != mx;
+                const char *mm = k ? (d ? "ThenByDescending" : "ThenBy") : (d ? "OrderByDescending" : "OrderBy");
+                if (!linqSort(cx, &l, mm, &f, &nv)) return -1;
+                l = nv;
+            }
+            if (l.pipe || !xset(v, et, CS_P_ATOM, "%s[0]", l.s)) return -1;
+            v->opt = true;
+            snprintf(v->has, sizeof(v->has), "length(%s) > 0", src);
+            cx->forms |= CS_F_LINQ | CS_F_SORT;
             return 1;
         }
         if (call && !na && (!strcmp(m, "findFirst") || !strcmp(m, "findAny"))) {
@@ -2981,7 +3070,7 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         } lr[] = { { "filter", "Where" }, { "map", "Select" },   { "mapToInt", "Select" }, { "mapToDouble", "Select" },
                    { "mapToObj", "Select" }, { "mapToLong", "Select" }, { "anyMatch", "Any" },  { "allMatch", "All" },
                    { "count", "Count" },  { "sum", "Sum" },     { "toList", "ToList" },   { "contains", "Contains" },
-                   { NULL, NULL } };
+                   { "limit", "Take" },   { "skip", "Skip" },   { NULL, NULL } };
         for (int i = 0; lr[i].j; i++)
             if (!strcmp(m, lr[i].j) && call) {
                 snprintf(mo, mn, "%s", lr[i].c);
@@ -3014,7 +3103,21 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (call && !na && !strcmp(m, "size")) return xset(v, "Int", CS_P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "isEmpty")) return xset(v, "Bool", CS_P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "values")) {
-            if (r->tree) return -1;
+            if (r->tree) {
+                /* a `TreeMap`'s values, in its keys' order: each key's value over `sorted(keys(m))` (a model tester's
+                   Java series, walked ahead of round 1470) */
+                if (!wordOnly(r->s)) return -1;
+                XV kl;
+                if (!xset(&kl, "Text[]", CS_P_ATOM, "sorted(keys(%s))", r->s) || !toPipe(cx, &kl, "key")) return -1;
+                snprintf(kl.cur, sizeof(kl.cur), "%s[%s]", r->s, kl.ev);
+                snprintf(kl.t, sizeof(kl.t), "%s", vt);
+                char hint[64];
+                snprintf(hint, sizeof(hint), "%sValues", r->s);
+                if (!settle(cx, &kl, hint)) return -1;
+                *v = kl;
+                cx->forms |= CS_F_MAP | CS_F_ORDER;
+                return 1;
+            }
             snprintf(mo, mn, "Values");
             *callo = false;
             return 0;
@@ -3264,6 +3367,30 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         if (!sl || s[sl - 1] != '"') return false;
         cx->forms |= CS_F_FMT;
         return fmtSpec(r, s, sl - 1, v);
+    }
+    if ((!strcmp(m, "Take") || !strcmp(m, "Skip")) && call && na == 1 && !strcmp(a[0].v.t, "Int") && !r->opt &&
+        (r->pipe || isList(t)) && (r->pipe || r->srt || !wordOnly(r->s)) && !g_rust) {
+        /* `.sorted(...).limit(3)`, `.OrderBy(...).Take(3)`: the list named first, then cut, not sorted twice (a model
+           tester's Java series, walked ahead of round 1470) */
+        XV l = *r;
+        bool srt = l.srt;
+        l.srt = false;
+        char hint[64], lt[64];
+        if (cx->declName[0]) snprintf(hint, sizeof(hint), "%s%s", cx->declName, srt ? "Sorted" : "All");
+        else snprintf(hint, sizeof(hint), "%s", srt ? "sorted" : "all");
+        if (l.pipe && !settle(cx, &l, hint)) return false;
+        if (!isList(l.t)) return false;
+        snprintf(lt, sizeof(lt), "%s", l.t);
+        if (!wordOnly(l.s)) {
+            char nm[64];
+            freshName(cx, hint, nm, sizeof(nm));
+            if (!preAdd(cx, "let %s: %s = %s;", nm, lt, l.s)) return false;
+            addVs(cx, nm, lt, scopeEnd(cx, cx->line));
+            if (!xset(&l, lt, CS_P_ATOM, "%s", nm)) return false;
+        }
+        paren(&a[0].v, CS_P_ADD);
+        if (m[0] == 'T') return xset(v, lt, CS_P_ATOM, "%s[0..min_of([%s, length(%s)])]", l.s, a[0].v.s, l.s);
+        return xset(v, lt, CS_P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", l.s, a[0].v.s, l.s, l.s);
     }
     if (isList(t)) {
         char et[64];
@@ -4353,6 +4480,23 @@ static bool xMul(SCx *cx, XV *v) {
     return true;
 }
 
+/* Java prints a list as `[b, a]`: `"[" + join(xs, ", ") + "]"`, its numbers as texts first; Aether's `println`
+   takes no list (a model tester's Java series, walked ahead of round 1470) */
+static bool javaShow(SCx *cx, XV *x) {
+    if (!g_java || g_cpp || x->opt || !(isList(x->t) || x->pipe)) return false;
+    char et[64];
+    if (x->pipe) snprintf(et, sizeof(et), "%s", x->t);
+    else elemOf(x->t, et, sizeof(et));
+    if (strcmp(et, "Text") && strcmp(et, "Int") && strcmp(et, "Real")) return false;
+    XV l = *x;
+    char hint[48];
+    if (!x->pipe && wordOnly(x->s) && strlen(x->s) < 40) snprintf(hint, sizeof(hint), "%sTexts", x->s);
+    else snprintf(hint, sizeof(hint), "shown");
+    if (!textItems(cx, &l, hint)) return false;
+    cx->forms |= CS_F_PRINT;
+    return xset(x, "Text", CS_P_ADD, "\"[\" + join(%s, \", \") + \"]\"", l.s);
+}
+
 static bool xAdd(SCx *cx, XV *v) {
     if (!xMul(cx, v)) return false;
     while (at("+") || at("-")) {
@@ -4361,6 +4505,8 @@ static bool xAdd(SCx *cx, XV *v) {
         XV r;
         if (!xMul(cx, &r) || v->opt || r.opt || v->pipe || r.pipe) return false;
         char t[64];
+        if (op == '+' && !strcmp(v->t, "Text") && isList(r.t) && !javaShow(cx, &r)) return false;
+        if (op == '+' && !strcmp(r.t, "Text") && isList(v->t) && !javaShow(cx, v)) return false;
         if (op == '+' && (!strcmp(v->t, "Text") || !strcmp(r.t, "Text"))) {
             /* C# makes the other side a text */
             if (!asText(v) || !asText(&r)) return false;
@@ -7431,7 +7577,9 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
                     int e = findTop(i, close, "+");
                     if (e < 0) e = close;
                     XV x;
-                    if (!xSub(cx, i, e, &x) || x.opt || x.clo || (x.pipe && !settle(cx, &x, "items"))) good = false;
+                    if (!xSub(cx, i, e, &x) || x.opt || x.clo) good = false;
+                    else if (g_java && !g_cpp && (isList(x.t) || x.pipe) && !javaShow(cx, &x)) good = false;
+                    else if (x.pipe && !settle(cx, &x, "items")) good = false;
                     else {
                         if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
                         bputf(&pb, "%s%s", n++ ? ", " : "", x.s);
@@ -7451,7 +7599,9 @@ static bool xPrintAt(SCx *cx, int open, int to, bool nl, SBuf *o) {
         if (!done) {
             XV x;
             if (!xSub(cx, open + 1, close, &x) || x.opt || x.clo || x.tup || x.rng) return false;
-            if (x.pipe && !settle(cx, &x, "items")) return false;
+            if (g_java && !g_cpp && (isList(x.t) || x.pipe)) {
+                if (!javaShow(cx, &x)) return false;
+            } else if (x.pipe && !settle(cx, &x, "items")) return false;
             if (x.pr == CS_P_TERN) paren(&x, CS_P_ATOM);
             bput(&b, x.s);
         }
@@ -7667,6 +7817,56 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
         if (open > from + 1 && tIs(open - 2, ".") && g_t[open - 1].k == CS_K_ID) {
             char m[32];
             tokText(open - 1, m, sizeof(m));
+            if (g_java && !g_cpp && (!strcmp(m, "ifPresent") || !strcmp(m, "forEach"))) {
+                /* `o.ifPresent(t -> stmt);` is `if has { let t: T = o; stmt }`, `xs.forEach(x -> stmt);` is `loop x in
+                   xs { stmt }` (a model tester's Java series, walked ahead of round 1470) */
+                int ps = open + 1, ar = findTop(ps, to - 1, "->"), pn = ps;
+                if (ar < 0) return false;
+                if (tIs(ps, "(") && closeOf(ps) == ar - 1 && ar == ps + 3) pn = ps + 1;
+                else if (ar != ps + 1) return false;
+                if (g_t[pn].k != CS_K_ID || isKeyword(pn)) return false;
+                char p[48];
+                tokText(pn, p, sizeof(p));
+                if (findVs(cx, p)) return false;
+                int bs = ar + 1, be = to - 1;
+                XV r;
+                int sl = g_lim;
+                g_lim = open - 2;
+                bool ok = xSub(cx, from, open - 2, &r);
+                g_lim = sl;
+                if (!ok || r.clo) return false;
+                char head[700], ty[64];
+                if (m[0] == 'i') {
+                    if (!r.opt || !r.has[0] || r.pipe) return false;
+                    XV val = r;
+                    unwrap(&val);
+                    snprintf(ty, sizeof(ty), "%s", val.t);
+                    if (snprintf(head, sizeof(head), "if %s { let %s: %s = %s; ", r.has, p, ty, val.s) >= (int)sizeof(head))
+                        return false;
+                } else {
+                    if (r.opt) return false;
+                    XV l = r;
+                    l.srt = false;
+                    if (l.pipe && !settle(cx, &l, "items")) return false;
+                    if (!isList(l.t)) return false;
+                    elemOf(l.t, ty, sizeof(ty));
+                    if (snprintf(head, sizeof(head), "loop %s in %s { ", p, l.s) >= (int)sizeof(head)) return false;
+                }
+                int mark = cx->nv;
+                size_t pl = strlen(cx->pre);
+                SVar *pv = addVs(cx, p, ty, cx->line);
+                if (pv) pv->line = cx->line;
+                char body[1300];
+                SBuf bb;
+                binit(&bb, body, sizeof(body));
+                bool blk = tIs(bs, "{") && closeOf(bs) == be - 1;
+                ok = blk ? xStmts(cx, bs + 1, be - 1, &bb) : xStmt(cx, bs, be, &bb);
+                cx->nv = mark;
+                if (!ok || !bb.ok || strlen(cx->pre) != pl) return false;
+                bputf(o, "%s%s }", head, body);
+                cx->forms |= CS_F_CLOSURE | CS_F_BLOCK;
+                return o->ok;
+            }
             if (g_java && !strcmp(m, "merge")) {
                 /* `m.merge(k, v, Integer::sum);` is `m[k] = get(m, k, 0) + v;` */
                 int c1 = findTop(open + 1, to - 1, ","), c2 = c1 > 0 ? findTop(c1 + 1, to - 1, ",") : -1;

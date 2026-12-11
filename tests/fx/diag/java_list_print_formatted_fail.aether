@@ -1,0 +1,16 @@
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Map<String, Double> prices = new TreeMap<>();
+        prices.put("pear", 1.25);
+        prices.put("apple", 0.5);
+        prices.put("fig", 2.75);
+        List<String> names = new ArrayList<>(prices.keySet());
+        System.out.println("names: " + names);
+        System.out.println("max: " + "%.2f".formatted(Collections.max(prices.values())));
+        System.out.println("min: " + "%.1f".formatted(Collections.min(prices.values())));
+        List<Integer> sizes = List.of(3, 1, 2);
+        System.out.println(sizes);
+    }
+}

@@ -1,0 +1,20 @@
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    record Job(String name, int hours) {}
+
+    public static void main(String[] args) {
+        List<Job> jobs = new ArrayList<>();
+        jobs.add(new Job("paint", 5));
+        jobs.add(new Job("wire", 8));
+        jobs.add(new Job("tile", 8));
+        jobs.add(new Job("sand", 2));
+        jobs.stream().max(Comparator.comparingInt(Job::hours))
+            .ifPresent(j -> System.out.println("longest: " + j.name()));
+        jobs.stream().min(Comparator.comparingInt(Job::hours)).ifPresent(j -> System.out.println("shortest: " + j.name()));
+        List<String> top = jobs.stream().sorted(Comparator.comparingInt(Job::hours).reversed()).limit(2).map(Job::name).collect(Collectors.toList());
+        System.out.println("top: " + top);
+        jobs.forEach(j -> System.out.println(j.name() + " " + j.hours()));
+    }
+}

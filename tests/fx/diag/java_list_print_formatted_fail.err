@@ -1,0 +1,4 @@
+`fx { println("names: ", "[" + join(names, ", ") + "]"); }`
+`let pricesValues: Real[] = []; loop key in sorted(keys(prices)) { pricesValues = pricesValues + [prices[key]]; } fx { println("max: ", format_float(round_to(max_of(pricesValues), 2), 2)); }`
+min_of(pricesValues2), 1), 1)); }`
+!still Java

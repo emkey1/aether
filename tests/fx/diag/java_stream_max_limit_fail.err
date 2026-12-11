@@ -1,0 +1,5 @@
+`if length(jobs) > 0 { let j: Job = sorted_by_desc(jobs, "hours")[0]; fx { println("longest: ", j.name); } }`
+`let topAll: Job[] = sorted_by_desc(jobs, "hours"); let top: Text[] = []; loop job in topAll[0..min_of([2, length(topAll)])] { top = top + [job.name]; }`
+`fx { println("top: ", "[" + join(top, ", ") + "]"); }`
+`loop j in jobs { fx { println(j.name, " ", j.hours); } }`
+!still Java

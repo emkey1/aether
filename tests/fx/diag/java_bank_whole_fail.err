@@ -1,0 +1,9 @@
+`let kinds: Int[] = [0, 0];`
+`kinds[if t.kind == "in" { 0 } else { 1 }] += 1;`
+`fx { println(repeat("-", 14)); }`
+`fx { println("deposits: ", kinds[0], ", withdrawals: ", kinds[1]); }`
+loop key in sorted(keys(balance)) { balanceValues = balanceValues + [balance[key]]; }
+if length(done) > 0 { let t: Tx = sorted_by_desc(done, "amount")[0];
+`let topAll: Tx[] = sorted_by_desc(done, "amount"); let top: Text[] = [];
+`fx { println("top moves: ", "[" + join(top, ", ") + "]"); }`
+!still Java

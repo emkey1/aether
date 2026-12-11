@@ -1,0 +1,5 @@
+`let counts: Int[] = [0, 0, 0];`
+`let marks: Int[] = []; loop i in 0..n { marks = marks + [0]; }`
+`let countsTexts: Text[] = []; loop count in counts { countsTexts = countsTexts + [int_to_text(count)]; } fx { println("[" + join(countsTexts, ", ") + "]"); }`
+`fx { println(repeat("=", n), " ", length(marks), " ", marks[1]); }`
+!still Java

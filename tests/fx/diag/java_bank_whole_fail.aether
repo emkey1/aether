@@ -1,0 +1,60 @@
+// transactions: account;kind;amount
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    record Tx(String account, String kind, double amount) {}
+
+    static Optional<Tx> parse(String line) {
+        String[] f = line.split(";");
+        if (f.length != 3) return Optional.empty();
+        String kind = f[1].trim().toLowerCase();
+        if (!kind.equals("in") && !kind.equals("out")) return Optional.empty();
+        try {
+            double amount = Double.parseDouble(f[2].trim());
+            if (amount <= 0) return Optional.empty();
+            return Optional.of(new Tx(f[0].trim(), kind, amount));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    public static void main(String[] args) {
+        List<String> lines = List.of(
+            "acc1;in;100", "acc2;in;50.5", "acc1;out;30", "acc3;OUT;10", "acc2;out;80",
+            "acc1;in;x", "acc4;in;-5", "bad", "acc3;in;25", "acc1;out;20"
+        );
+
+        Map<String, Double> balance = new TreeMap<>();
+        int[] kinds = new int[2];
+        int bad = 0, refused = 0;
+        List<Tx> done = new ArrayList<>();
+
+        for (String line : lines) {
+            Optional<Tx> tx = parse(line);
+            if (tx.isEmpty()) { bad++; continue; }
+            Tx t = tx.get();
+            double now = balance.getOrDefault(t.account(), 0.0);
+            if (t.kind().equals("out") && t.amount() > now) { refused++; continue; }
+            balance.put(t.account(), t.kind().equals("in") ? now + t.amount() : now - t.amount());
+            kinds[t.kind().equals("in") ? 0 : 1]++;
+            done.add(t);
+        }
+
+        for (Map.Entry<String, Double> e : balance.entrySet()) {
+            System.out.printf("%-5s %8.2f%n", e.getKey(), e.getValue());
+        }
+
+        System.out.println("-".repeat(14));
+        System.out.println("deposits: " + kinds[0] + ", withdrawals: " + kinds[1]);
+        System.out.println("highest balance: " + "%.1f".formatted(Collections.max(balance.values())));
+
+        done.stream().max(Comparator.comparingDouble(Tx::amount))
+            .ifPresent(t -> System.out.println("largest: " + t.account() + " " + t.amount()));
+
+        List<String> top = done.stream().sorted(Comparator.comparingDouble(Tx::amount).reversed()).limit(3).map(Tx::account).collect(Collectors.toList());
+        System.out.println("top moves: " + top);
+
+        System.out.println("bad: " + bad + ", refused: " + refused);
+    }
+}
