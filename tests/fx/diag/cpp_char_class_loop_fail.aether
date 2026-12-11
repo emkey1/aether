@@ -1,0 +1,17 @@
+#include <cctype>
+#include <iostream>
+#include <string>
+
+int main() {
+    std::string w = "Ab,c!";
+    std::string out;
+    std::string all;
+    for (char c : w) {
+        all += c;
+    }
+    for (char c : w) {
+        if (std::isalpha(static_cast<unsigned char>(c))) out += std::tolower(static_cast<unsigned char>(c));
+    }
+    std::cout << out << " " << all << "\n";
+    return 0;
+}

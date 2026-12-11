@@ -1,0 +1,14 @@
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> scores = {72, 95, 40, 88, 61};
+    int pass = std::count_if(scores.begin(), scores.end(), [](int s) { return s >= 60; });
+    size_t shown = std::min<size_t>(3, scores.size());
+    for (size_t i = 0; i < shown; ++i) {
+        std::cout << i + 1 << ": " << scores[i] << "\n";
+    }
+    std::cout << "pass: " << pass << "\n";
+    return 0;
+}

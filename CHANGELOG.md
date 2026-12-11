@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-20
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1456, the second task of the C++ series.
+
+- `for (char c : w) {` is `loop c in w {`, each character a one-character Text, and on it
+  `std::isalpha(static_cast<unsigned char>(c))` is `is_alpha(c)` (`isdigit`, `isspace`, `isalnum`, `isupper` and
+  `islower` likewise), `std::tolower(...)` `lower(c)` and `std::toupper(...)` `upper(c)`, with or without the cast.
+- `++freq[c];` makes the entry first, as `freq[c]++;` does: `freq[c] = get(freq, c, 0) + 1;`. It was told
+  `freq[c] += 1;`, which stops the program at a word not yet counted.
+- `std::min<size_t>(3, top.size())` is `min_of([3, length(top)])`, and `for (size_t i = 0; i < shown; ++i) {` is
+  `loop i in 0..shown {`.
+- `std::count_if(v.begin(), v.end(), [](const auto& p) { return p.second == 1; })` is the items it holds for,
+  counted: `let onceItems: Row[] = []; loop row in top { if row.second == 1 { onceItems = onceItems + [row]; } } let
+  once: Int = length(onceItems);`.
+
 ## 2026-12-11-19
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

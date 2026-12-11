@@ -1,0 +1,16 @@
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> votes = {"red", "blue", "red", "green", "red"};
+    std::map<std::string, int> tally;
+    std::map<std::string, int> left;
+    for (const auto& v : votes) {
+        ++tally[v];
+        --left[v];
+    }
+    for (const auto& [name, n] : tally) std::cout << name << " " << n << " " << left[name] << "\n";
+    return 0;
+}

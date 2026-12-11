@@ -1378,6 +1378,10 @@ static const struct {
                   { "ends_with", "Bool" },    { "parse_int", "Int" },     { "parse_float", "Real" },
                   { "replace", "Text" },      { "round", "Int" },         { "floor", "Int" },
                   { "ceil", "Int" },          { "trunc", "Int" },         { "sqrt", "Real" },
+                  /* a character's class, which the C++ rewrite gives for `isalpha(c)` and the like (a model tester's
+                     C++ series, walked ahead of round 1456) */
+                  { "is_alpha", "Bool" },     { "is_digit", "Bool" },     { "is_space", "Bool" },
+                  { "is_alnum", "Bool" },     { "is_upper", "Bool" },     { "is_lower", "Bool" },
                   { NULL, NULL } };
 
 /* an Aether builtin left as it is: `length(xs)`, `sorted(keys(m))` */
@@ -8037,6 +8041,13 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
             snprintf(v->kvKey, sizeof(v->kvKey), "%s", p1);
             snprintf(v->kvVal, sizeof(v->kvVal), "%s[%s]", s.s, p1);
         }
+        return o->ok;
+    }
+    if (g_cpp && !pair && !strcmp(s.t, "Text") && wordOnly(s.s)) {
+        /* `for (char c : w)` in C++: each character, a one-character Text (a model tester's C++ series, walked ahead
+           of round 1456) */
+        bputf(o, "loop %s in %s {", p1, s.s);
+        addVs(cx, p1, "Text", scope);
         return o->ok;
     }
     if (!isList(s.t)) return false;
@@ -17947,6 +17958,67 @@ static bool cpExpr(int i, int j, SBuf *o) {
             k += 2;
             continue;
         }
+        {
+            /* `isalpha(static_cast<unsigned char>(c))` is Aether's `is_alpha(c)`, `tolower(...)` its `lower(c)`: on a
+               one-character Text (a model tester's C++ series, walked ahead of round 1456) */
+            static const char *const cc[][2] = { { "isalpha", "is_alpha" }, { "isdigit", "is_digit" },
+                                                 { "isspace", "is_space" }, { "isalnum", "is_alnum" },
+                                                 { "isupper", "is_upper" }, { "islower", "is_lower" },
+                                                 { "tolower", "lower" },    { "toupper", "upper" },
+                                                 { NULL, NULL } };
+            int ci = -1;
+            for (int x = 0; t->k == 'i' && cc[x][0]; x++)
+                if (cpIs(k, cc[x][0])) ci = x;
+            if (ci >= 0 && cpIs(k + 1, "(") && (k == i || !cpIs(k - 1, ".")) && !cpVarTy(t->a, t->n) && !cpFnTy(t->a, t->n)) {
+                int c = cpClose(k + 1), a0 = k + 2;
+                if (cpIs(a0, "static_cast") && cpIs(a0 + 1, "<") && cpIs(a0 + 2, "unsigned") && cpIs(a0 + 3, "char") &&
+                    cpIs(a0 + 4, ">") && cpIs(a0 + 5, "(") && cpClose(a0 + 5) == c - 1)
+                    a0 += 6;
+                else if (cpIs(a0, "(") && cpIs(a0 + 1, "unsigned") && cpIs(a0 + 2, "char") && cpIs(a0 + 3, ")"))
+                    a0 += 4;
+                int a1 = a0 + 1;
+                const char *vt = g_cpt[a0].k == 'i' ? cpVarTy(g_cpt[a0].a, g_cpt[a0].n) : NULL;
+                if (c > 0 && c < j && (a1 == c || a1 == c - 1) && vt && !strcmp(vt, "char")) {
+                    bputf(o, "%s(%.*s)", cc[ci][1], g_cpt[a0].n, g_cpt[a0].a);
+                    k = c + 1;
+                    continue;
+                }
+            }
+        }
+        if ((cpIs(k, "min") || cpIs(k, "max")) && cpIs(k + 1, "<") && (k == i || !cpIs(k - 1, ".")) && !cpVarTy(t->a, t->n)) {
+            /* `min<size_t>(3, v.size())`: the type said, Java's `Math.min` (a model tester's C++ series, walked ahead of round 1456) */
+            char ty[96];
+            int e = cpType(k + 2, ty, sizeof(ty));
+            if (e > 0 && cpIs(e, ">") && cpIs(e + 1, "(") && (cpIntTy(ty) || cpRealTy(ty))) {
+                bputf(o, "Math.%.*s", t->n, t->a);
+                k = e + 1;
+                continue;
+            }
+        }
+        if (cpIs(k, "count_if") && cpIs(k + 1, "(") && (k == i || !cpIs(k - 1, "."))) {
+            /* `count_if(v.begin(), v.end(), [](const auto& p) { return p.second == 1; })`: the items it holds for, in
+               Java's words (a model tester's C++ series, walked ahead of round 1456) */
+            int v = cpRange(k + 2), c = cpClose(k + 1);
+            const char *vt = v > 0 ? cpVarTy(g_cpt[v].a, g_cpt[v].n) : NULL;
+            char el[96] = "";
+            int lb = v + 12;
+            if (!vt || strncmp(vt, "vector<", 7) || !cpElem(vt, 0, el, sizeof(el)) || !cpIs(v + 11, ",") || !cpIs(lb, "[") ||
+                !cpIs(lb + 1, "]") || !cpIs(lb + 2, "(") || c < 0 || c >= j)
+                return false;
+            int pc = cpClose(lb + 2);
+            if (pc < 0 || g_cpt[pc - 1].k != 'i' || !cpIs(pc + 1, "{") || !cpIs(pc + 2, "return") || cpClose(pc + 1) != c - 1 ||
+                !cpIs(c - 2, ";"))
+                return false;
+            for (int x = lb + 3; x < pc - 1; x++)
+                if (cpIs(x, ",")) return false;
+            const CpTok *P = &g_cpt[pc - 1];
+            cpVarSet(P->a, P->n, el);
+            bputf(o, "(int) %.*s.stream().filter(%.*s -> ", g_cpt[v].n, g_cpt[v].a, P->n, P->a);
+            if (!cpExpr(pc + 3, c - 2, o)) return false;
+            bput(o, ").count()");
+            k = c + 1;
+            continue;
+        }
         if (t->k == 'i' && cpHelperCall(k, j, o, &k)) continue;
         /* a minus before a number: `-1` */
         if (cpIs(k, "-") && k + 1 < j && g_cpt[k + 1].k == 'n' &&
@@ -18012,7 +18084,7 @@ static bool cpExpr(int i, int j, SBuf *o) {
             g_cpt[k + 1].k == 'i') {
             int e = k + 2;
             while (e < j && ((cpIs(e, ".") && g_cpt[e + 1].k == 'i') || g_cpt[e].k == 'i')) e++;
-            if (cpIs(e, ";") || e == j) {
+            if (cpIs(e, ";") || e == j || (cpIs(e, ")") && cpIs(k - 1, ";"))) {
                 if (!cpExpr(k + 1, e, o)) return false;
                 cpPutS(o, cpIs(k, "++") ? "++" : "--");
                 k = e;
@@ -18289,6 +18361,19 @@ static void cpPre(int l, const char *s);
    `fixed` and `setprecision` alone */
 static bool cpStmt(int s, int e, int l, SBuf *o, bool *only) {
     *only = false;
+    if ((cpIs(s, "++") || cpIs(s, "--")) && g_cpt[s + 1].k == 'i' && cpIsMapTy(cpVarTy(g_cpt[s + 1].a, g_cpt[s + 1].n)) &&
+        cpIs(s + 2, "[") && cpClose(s + 2) == e - 2 && cpIs(e - 1, ";")) {
+        /* `++freq[w];` makes the entry first, as `freq[w]++;` does: it was told `freq[w] += 1;`, which stops at a
+           word not yet counted (a model tester's C++ series, walked ahead of round 1456) */
+        const CpTok *M = &g_cpt[s + 1];
+        char vt[96] = "", key[200];
+        cpElem(cpVarTy(M->a, M->n), 0, vt, sizeof(vt));
+        SBuf kb;
+        binit(&kb, key, sizeof(key));
+        if (!cpIntTy(vt) || !cpExpr(s + 3, e - 2, &kb) || !kb.ok) return false;
+        bputf(o, "%.*s.put(%s, %.*s.getOrDefault(%s, 0) %c 1);", M->n, M->a, key, M->n, M->a, key, g_cpt[s].a[0]);
+        return o->ok;
+    }
     if (cpIs(s, "cout") || (cpIs(s, "std") && cpIs(s + 2, "cout"))) {
         int c0 = cpIs(s, "std") ? s + 2 : s;
         return cpIs(e - 1, ";") && cpCout(c0, e - 1, o, only);
@@ -19140,10 +19225,15 @@ static const char *cppRewrite(const char *src) {
                     }
                 } else {
                     /* `for (int i = 0; i < n; i++)` */
-                    char it[96];
+                    char it[96], ij[96];
                     int ie = cpType(2, it, sizeof(it));
                     if (ie > 0 && g_cpt[ie].k == 'i') cpVarSet(g_cpt[ie].a, g_cpt[ie].n, it);
-                    if (!cpExpr(0, g_cpn, &lb)) asIs = true;
+                    if (ie > 2 && g_cpt[ie].k == 'i' && cpIntTy(it) && cpJava(it, false, ij, sizeof(ij))) {
+                        /* `for (size_t i = 0; ...)`: Java's `int` (a model tester's C++ series, walked ahead of round 1456) */
+                        bputf(&lb, "for (%s ", ij);
+                        if (!cpExpr(ie, g_cpn, &lb)) asIs = true;
+                    } else if (!cpExpr(0, g_cpn, &lb))
+                        asIs = true;
                     if (!cpIs(g_cpn - 1, "{") && !cpIs(g_cpn - 1, ";") && !cpIs(g_cpn - 1, "}")) {
                         bput(&lb, " {");
                         closeNext = true;

@@ -1,0 +1,4 @@
+`let passItems: Int[] = []; loop score in scores { if score >= 60 { passItems = passItems + [score]; } } let pass: Int = length(passItems);`
+`let shown: Int = min_of([3, length(scores)]);`
+`loop i in 0..shown {`
+!still C++

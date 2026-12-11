@@ -1,0 +1,57 @@
+// words: count them over some sentences
+#include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+static std::string clean(const std::string& w) {
+    std::string out;
+    for (char c : w) {
+        if (std::isalpha(static_cast<unsigned char>(c))) out += std::tolower(static_cast<unsigned char>(c));
+    }
+    return out;
+}
+
+int main() {
+    std::vector<std::string> text = {
+        "The cat sat on the mat.",
+        "A cat, a hat; THE end!",
+        "Mat and hat and cat...",
+    };
+    std::unordered_map<std::string, int> freq;
+    int total = 0;
+    std::string longest;
+
+    for (const auto& line : text) {
+        std::istringstream in(line);
+        std::string w;
+        while (in >> w) {
+            std::string c = clean(w);
+            if (c.empty()) continue;
+            ++freq[c];
+            ++total;
+            if (c.size() > longest.size() || (c.size() == longest.size() && c < longest)) longest = c;
+        }
+    }
+
+    std::vector<std::pair<std::string, int>> top(freq.begin(), freq.end());
+    std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+
+    std::cout << "words: " << total << ", distinct: " << freq.size() << "\n";
+
+    size_t shown = std::min<size_t>(3, top.size());
+    for (size_t i = 0; i < shown; ++i) {
+        std::cout << i + 1 << ". " << top[i].first << " x" << top[i].second << "\n";
+    }
+
+    int once = std::count_if(top.begin(), top.end(), [](const auto& p) { return p.second == 1; });
+    std::cout << "once: " << once << "\n";
+    std::cout << "longest: " << longest << "\n";
+    return 0;
+}

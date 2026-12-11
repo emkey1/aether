@@ -1,0 +1,3 @@
+`loop c in w {`
+`if is_alpha(c) { out += lower(c); }`
+!still C++
