@@ -1,0 +1,6 @@
+Item = Struct.new(:name, :qty, :price)
+ITEMS = [Item.new("tea", 3, 2.5), Item.new("coffee beans", 12, 11.25), Item.new("jam", 1, 4)]
+ITEMS.each do |it|
+  printf("%-8s %4d %7.2f\n", it.name, it.qty, it.price)
+  puts "#{it.name.rjust(6)}|#{format('%03d', it.qty)}"
+end

@@ -1,6 +1,8 @@
-9 more lines, 6 to 18, are still Ruby.
+6 more lines, 8 to 17, are still Ruby.
 `let parts: Text[] = split(s, ",");`
-!let a: Text = parts[0]
+if length(parts) < 2 { ret (new Pt { }, false); } let a: Text = parts[0]; let b: Text = parts[1];
+Delete line 7: the `if` of line 6 leaves when a piece is missing.
+`fx { println(format("%5.1f", 2.5)); }`
 !loop s in SRC
 !let none
 !let good

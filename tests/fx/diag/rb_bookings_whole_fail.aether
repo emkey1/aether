@@ -1,0 +1,50 @@
+# bookings: room start-end
+Booking = Struct.new(:room, :start, :stop)
+
+def minutes(t)
+  parts = t.split(":")
+  return nil unless parts.size == 2
+  h = Integer(parts[0], 10, exception: false)
+  m = Integer(parts[1], 10, exception: false)
+  return nil if h.nil? || m.nil? || m > 59
+  h * 60 + m
+end
+
+def parse(line)
+  room, span = line.split(" ")
+  return nil if room.nil? || span.nil?
+  a, b = span.split("-")
+  return nil if a.nil? || b.nil?
+  s = minutes(a)
+  e = minutes(b)
+  return nil if s.nil? || e.nil? || e <= s
+  Booking.new(room, s, e)
+end
+
+def clock(n)
+  format("%02d:%02d", n / 60, n % 60)
+end
+
+LINES = [
+  "blue 09:30-11:00", "red 10:00-10:45", "blue 10:30-12:00", "green 13:00-12:00",
+  "red 11:00-12:15", "blue", "red 9:x-10:00", "green 08:00-09:30", "blue 13:15-14:00"
+]
+
+parsed = LINES.map { |l| parse(l) }
+skipped = parsed.count(&:nil?)
+bookings = parsed.compact
+
+by_room = bookings.group_by(&:room)
+
+by_room.keys.sort.each do |room|
+  list = by_room[room].sort_by(&:start)
+  total = list.sum { |b| b.stop - b.start }
+  puts "#{room.ljust(6)}#{list.size} booked, #{total} min"
+  list.each_cons(2) do |x, y|
+    puts "  overlap: #{clock(y.start)}-#{clock(x.stop)}" if y.start < x.stop
+  end
+end
+
+busiest = by_room.max_by { |room, list| [list.size, room] }
+puts "busiest: #{busiest[0]}"
+puts "skipped: #{skipped}"

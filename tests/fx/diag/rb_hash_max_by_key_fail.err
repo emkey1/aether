@@ -1,0 +1,6 @@
+`let best: Text = ""; let most: Int = 0; let first: Bool = true; loop k in sorted(keys(h)) { let v: Text[] = h[k]; if first || length(v) >= most { best = k; most = length(v); first = false; } }`
+`fx { println("top: ", best, " ", length(h[best])); }`
+`let letter: Text = ""; let most2: Int = 0; let first2: Bool = true; loop k in sorted(keys(h)) { let v: Text[] = h[k]; if first2 || length(v) > most2 { letter = k; most2 = length(v); first2 = false; } } let ws: Text[] = h[letter];`
+let low: Text = ""; let least: Int = 0;
+!still Ruby
+!best[0]

@@ -1,0 +1,10 @@
+let room: Text = words[0]; let span: Text = words[1];
+Delete line 15: the `if` of line 14 leaves when a piece is missing.
+`let (h, hOk) = try_parse_int(parts[0]);`
+`ret format("%02d:%02d", n div 60, n % 60);`
+`fx { println(room + repeat(" ", 6 - length(room)), length(list), " booked, ", total, " min"); }`
+`loop i in 1..length(list) { let x: Booking = list[i - 1]; let y: Booking = list[i];`
+let busiest: Text = ""; let most: Int = 0; let first: Bool = true;
+`fx { println("busiest: ", busiest); }`
+!still Ruby
+!busiest[0]

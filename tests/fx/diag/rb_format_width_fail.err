@@ -1,0 +1,3 @@
+`fx { println(format("%-8s %4d %7.2f", it.name, it.qty, it.price)); }`
+`fx { println(repeat(" ", 6 - length(it.name)) + it.name, "|", format("%03d", it.qty)); }`
+!still Ruby

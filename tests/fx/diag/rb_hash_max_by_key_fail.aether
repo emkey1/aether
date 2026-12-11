@@ -1,0 +1,12 @@
+WORDS = ["apple", "avocado", "banana", "blueberry", "bean", "cherry"]
+h = WORDS.group_by { |w| w[0] }
+best = h.max_by { |k, v| [v.size, k] }
+puts best[0]
+puts "top: #{best[0]} #{best[1].size}"
+letter, ws = h.min_by { |k, v| [-v.size, k] }
+puts "#{letter} #{ws.size}"
+low = h.min_by { |k, v| v.size }
+puts low[0]
+h.keys.sort.each do |k|
+  puts k
+end

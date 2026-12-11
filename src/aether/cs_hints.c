@@ -19459,6 +19459,7 @@ typedef struct {
     int fn;     /* the def it is in, or -1 */
     int open;   /* an `end`'s opener; an opener's `end` */
     const char *ca, *cb; /* a comment line's text */
+    int guardBy; /* 1 + the statement whose told line checks what this `return nil if a.nil? || b.nil?` checks, or 0 */
 } RbSt;
 
 typedef struct {
@@ -19475,6 +19476,7 @@ typedef struct {
     char keysOf[32]; /* a loop's name over that hash's keys */
     bool fold;   /* a map of a def that gives nil, told as one loop with its `count(&:nil?)` and `compact` */
     bool clash;  /* Aether refuses the name where it is set: a name of the program's top */
+    char pairOf[32]; /* a hash's `max_by` kept as its key: `x[0]` is the name, `x[1]` that hash's value for it */
 } RbVar;
 
 typedef struct {
@@ -20043,12 +20045,89 @@ static int rbArgs(int k, int c, int *as, int *ae, int max) {
     return n;
 }
 
+/* a format with a width or a flag, `format("%02d:%02d", h, m)` or `"%-6s %5.1f"`: Aether's own `format`, each value of
+   its conversion's type (`%d` an Int, `%s` a Text or an Int as text, `%f` a number as a Real), where a mismatch prints
+   nothing or 0; 0 when no conversion has a width or a flag, -1 when it is not told (a model tester's Ruby series,
+   walked ahead of round 1458) */
+static int rbFormatWide(int fk, int *as, int *ae, int na, int trim, RbV *v) {
+    const RbTok *f = &g_rp->tk[fk];
+    int end = f->n - 1 - trim;
+    bool wide = false;
+    for (int i = 1; i < end; i++) {
+        if (f->a[i] != '%') continue;
+        if (i + 1 < end && f->a[i + 1] == '%') {
+            i++;
+            continue;
+        }
+        if (i + 1 < end && (strchr("-0+ ", f->a[i + 1]) || isdigit((unsigned char)f->a[i + 1]))) wide = true;
+    }
+    if (!wide) return 0;
+    SBuf o, a;
+    char fmt[400], args[SXL];
+    binit(&o, fmt, sizeof(fmt));
+    binit(&a, args, sizeof(args));
+    int ai = 0;
+    for (int i = 1; i < end; i++) {
+        char c = f->a[i];
+        if (c == '%' && i + 1 < end && f->a[i + 1] == '%') {
+            bput(&o, "%%");
+            i++;
+            continue;
+        }
+        if (c != '%') {
+            if (c == '\\' && f->k == 'q') bput(&o, "\\\\");
+            else if (c == '\\' && i + 1 < end) bputf(&o, "\\%c", f->a[++i]);
+            else if (c == '"') bput(&o, "\\\"");
+            else bputf(&o, "%c", c);
+            continue;
+        }
+        int q = i + 1, w0 = q;
+        while (q < end && strchr("-0", f->a[q])) q++;
+        while (q < end && isdigit((unsigned char)f->a[q])) q++;
+        if (q < end && f->a[q] == '.')
+            for (q++; q < end && isdigit((unsigned char)f->a[q]); q++) {}
+        char conv = q < end ? f->a[q] : 0;
+        if (!conv || !strchr("sdif", conv) || ai >= na) return -1;
+        RbV *x = rbNew();
+        if (!x || !rbExpr(as[ai], ae[ai], x)) {
+            free(x);
+            return -1;
+        }
+        ai++;
+        bool ok = true;
+        if (conv == 'f') {
+            ok = g_rbInfer || rbNum(x->t);
+            if (ok) rbReal(x);
+        } else if (conv == 'd' || conv == 'i') ok = g_rbInfer || !strcmp(x->t, "Int");
+        else if (!g_rbInfer && !strcmp(x->t, "Int")) {
+            char tmp[SXL];
+            snprintf(tmp, sizeof(tmp), "int_to_text(%s)", x->s);
+            snprintf(x->s, sizeof(x->s), "%s", tmp);
+        } else ok = g_rbInfer || !strcmp(x->t, "Text");
+        if (ok) bputf(&o, "%%%.*s%c", q - w0, f->a + w0, conv == 'i' ? 'd' : conv);
+        if (ok) bputf(&a, ", %s", x->s);
+        free(x);
+        if (!ok) return -1;
+        i = q;
+    }
+    if (ai != na || !o.ok || !a.ok) return -1;
+    SBuf r;
+    binit(&r, v->s, sizeof(v->s));
+    bputf(&r, "format(\"%s\"%s)", fmt, args);
+    snprintf(v->t, sizeof(v->t), "Text");
+    v->p = 9;
+    v->var = NULL;
+    return r.ok ? 1 : -1;
+}
+
 /* `format("%s: %.2f", a, b)`'s pieces, each a text or a value; for println its arguments, else one text; without the
    last `trim` characters of the format (printf's `\n`) */
 static bool rbFormat(int fk, int *as, int *ae, int na, bool args, int trim, RbV *v) {
     const RbTok *f = &g_rp->tk[fk];
     if (f->k != 's' && f->k != 'q') return false;
     if (rbHasInterp(fk)) return false;
+    int wide = rbFormatWide(fk, as, ae, na, trim, v);
+    if (wide) return wide > 0;
     SBuf o;
     binit(&o, v->s, sizeof(v->s));
     int ai = 0, np = 0;
@@ -20523,10 +20602,30 @@ static bool rbMethod(RbV *v, const char *m, int *as, int *ae, int na, const RbBl
         else if (!strcmp(m, "downcase") && !na && !b) rbSet(v, "Text", 9, "lower(%s)", S);
         else if (!strcmp(m, "upcase") && !na && !b) rbSet(v, "Text", 9, "upper(%s)", S);
         else if (!strcmp(m, "to_s") && !na && !b) rbSet(v, "Text", 9, "%s", S);
-        else if (!strcmp(m, "split") && na == 1 && !b && !strcmp(a0->t, "Text") && a0->s[0] == '"' && strcmp(a0->s, "\" \"") &&
+        else if ((!strcmp(m, "ljust") || !strcmp(m, "rjust")) && na == 1 && !b && !strcmp(a0->t, "Int")) {
+            /* `name.ljust(6)`: the text, then spaces up to 6 characters, none when it is longer; `rjust` the spaces
+               first (a model tester's Ruby series, walked ahead of round 1458) */
+            rbParen(a0, 5);
+            if (m[0] == 'l') rbSet(v, "Text", 5, "%s + repeat(\" \", %s - length(%s))", S, a0->s, S);
+            else rbSet(v, "Text", 5, "repeat(\" \", %s - length(%s)) + %s", a0->s, S, S);
+        } else if (!strcmp(m, "split") && na == 1 && !b && !strcmp(a0->t, "Text") && a0->s[0] == '"' && strcmp(a0->s, "\" \"") &&
                  strcmp(a0->s, "\"\""))
             /* Ruby's `split(" ")` splits at runs of white space, Aether's at each space */
             rbSet(v, "Text[]", 9, "split(%s, %s)", S, a0->s);
+        else if (!strcmp(m, "split") && !b && (na == 0 || (na == 1 && !strcmp(a0->s, "\" \"")))) {
+            /* Ruby's `split(" ")` and `split` cut at runs of spaces and keep no empty piece: the pieces between
+               spaces that are not empty, kept before the line (a model tester's Ruby series, walked ahead of round
+               1458) */
+            if (g_rbInfer) RB_DONE((rbSet(v, "Text[]", 9, "%s", S), true));
+            const char *lv = rbLoopName();
+            if (!g_rbPre || !lv) RB_DONE(false);
+            char lvb[16], nm[40];
+            snprintf(lvb, sizeof(lvb), "%s", lv);
+            snprintf(nm, sizeof(nm), "%s", rbGen("words"));
+            bputf(g_rbPre, "let %s: Text[] = []; loop %s in split(%s, \" \") { if %s != \"\" { %s = %s + [%s]; } } ", nm, lvb, S,
+                  lvb, nm, nm, lvb);
+            rbSet(v, "Text[]", 9, "%s", nm);
+        }
         else if ((!strcmp(m, "include?") || !strcmp(m, "start_with?") || !strcmp(m, "end_with?")) && na == 1 && !b &&
                  !strcmp(a0->t, "Text"))
             rbSet(v, "Bool", 9, "%s(%s, %s)", m[0] == 'i' ? "contains" : m[0] == 's' ? "starts_with" : "ends_with", S, a0->s);
@@ -20636,6 +20735,19 @@ static bool rbPostfix(int *k, int j, RbV *v) {
             rbParen(v, 9);
             char S[SXL];
             snprintf(S, sizeof(S), "%s", v->s);
+            if (v->var && v->var->pairOf[0]) {
+                /* `best[0]` of `best = h.max_by { ... }`: the key kept, `best[1]` its value */
+                RbVar *M = rbVar(v->var->pairOf, (int)strlen(v->var->pairOf));
+                char kt[64] = "?", vt[64] = "?";
+                if (M) rbKV(M->t, kt, vt, sizeof(kt));
+                bool zero = !strcmp(ix->s, "0"), one = !strcmp(ix->s, "1");
+                free(ix);
+                if (!M || (!zero && !one)) return false;
+                if (zero) rbSet(v, kt, 9, "%s", S);
+                else rbSet(v, vt, 9, "%s[%s]", M->nm, S);
+                *k = c + 1;
+                continue;
+            }
             if (rbIsList(v->t)) {
                 char et[64];
                 rbElem(v->t, et, sizeof(et));
@@ -20877,9 +20989,9 @@ static bool rbPrimary(int *k, int j, RbV *v) {
     if (var && !(f >= 0 && rbAt(x + 1, j, "("))) {
         /* a name whose own line is left: its `xOk`, or a loop's or a def's name the model may rename there, or one
            Aether refuses there, which as told would read the top's */
-        if (var->untold && (var->maybe || var->local || var->param || var->clash) && !g_rbInfer) return false;
+        if (var->untold && (var->maybe || var->local || var->param || var->clash || var->pairOf[0]) && !g_rbInfer) return false;
         rbSet(v, var->t[0] ? var->t : "?", 9, "%s", var->nm);
-        if (var->maybe) v->var = var;
+        if (var->maybe || var->pairOf[0]) v->var = var;
         *k = x + 1;
         return true;
     }
@@ -21255,6 +21367,86 @@ static bool rbBestPairShape(int i, int j) {
            (rbAt(i + 6, j, "sort_by") || rbAt(i + 6, j, "max_by") || rbAt(i + 6, j, "min_by"));
 }
 
+/* `room, list = h.max_by { |r, l| [l.size, r] }`, or `best = h.max_by { ... }` read only as `best[0]` and `best[1]`:
+   a loop over the keys that keeps the best and its key's value, for any key over the value that Aether orders, a
+   number or a text, `-` before a number, with the hash's key after it to break a tie or without one (a model
+   tester's Ruby series, walked ahead of round 1458) */
+static bool rbBestBy(int i, int j, SBuf *o) {
+    bool two = rbK(i) == 'i' && rbAt(i + 1, j, ",") && rbK(i + 2) == 'i' && rbAt(i + 3, j, "=");
+    int x0 = two ? i + 4 : i + 2;
+    if (!two && !(rbK(i) == 'i' && rbAt(i + 1, j, "="))) return false;
+    if (!(rbK(x0) == 'i' && rbAt(x0 + 1, j, ".") && (rbAt(x0 + 2, j, "max_by") || rbAt(x0 + 2, j, "min_by")))) return false;
+    RbVar *M = rbVar(g_rp->tk[x0].a, g_rp->tk[x0].n);
+    if (!M || !rbIsMap(M->t)) return false;
+    char kt[64], vt[64];
+    rbKV(M->t, kt, vt, sizeof(kt));
+    RbBlk b;
+    if (!rbBlock(x0 + 3, j, &b) || b.np != 2 || b.end != j || b.sym >= 0) return false;
+    const RbTok *K = &g_rp->tk[b.pk[0]], *V = &g_rp->tk[b.pk[1]];
+    int x = b.b0, y = b.b1;
+    bool list = rbAt(x, y, "[") && rbClose(x, y) == y - 1;
+    if (list) x++, y--;
+    /* the first key, to its top-level comma */
+    int ke = y, d = 0;
+    for (int q = x; q < y; q++) {
+        if (rbK(q) == 'p' && (rbIs(q, "(") || rbIs(q, "[") || rbIs(q, "{"))) d++;
+        else if (rbK(q) == 'p' && (rbIs(q, ")") || rbIs(q, "]") || rbIs(q, "}"))) d--;
+        else if (!d && rbIs(q, ",")) {
+            ke = q;
+            break;
+        }
+    }
+    bool tie = false;
+    if (ke < y) {
+        if (!(list && ke + 2 == y && rbSame(ke + 1, K->a, K->n))) return false;
+        tie = true;
+    }
+    bool desc = rbAt(x, ke, "-");
+    if (desc) x++;
+    if (x >= ke) return false;
+    bool usesV = false;
+    for (int q = x; q < ke; q++) usesV = usesV || (rbK(q) == 'i' && rbSame(q, V->a, V->n) && g_rp->tk[q].n == V->n);
+    RbVar *Kb = rbBind(b.pk[0], kt), *Vb = rbBind(b.pk[1], vt);
+    RbV *e = rbNew();
+    bool ok = Kb && Vb && e && rbLoopNameOk(b.pk[0]) && rbLoopNameOk(b.pk[1]) && rbExpr(x, ke, e);
+    ok = ok && (g_rbInfer || ((rbNum(e->t) || (!strcmp(e->t, "Text") && !desc)) && rbKnown(kt) && rbKnown(vt)));
+    bool fresh1 = true, fresh2 = true;
+    RbVar *A = ok ? rbSetName(i, kt, &fresh1) : NULL, *B = ok && two ? rbSetName(i + 2, vt, &fresh2) : NULL;
+    ok = ok && A && (!two || B);
+    if (ok && !two) {
+        /* every other use of the name is `name[0]` or `name[1]` */
+        int n = g_rp->tk[i].n;
+        for (int q = 0; ok && q < g_rp->ntk; q++)
+            if (q != i && rbK(q) == 'i' && g_rp->tk[q].n == n && rbSame(q, A->nm, n))
+                ok = rbIs(q + 1, "[") && (rbIs(q + 2, "0") || rbIs(q + 2, "1")) && rbIs(q + 3, "]");
+        if (ok) snprintf(A->pairOf, sizeof(A->pairOf), "%s", M->nm);
+    }
+    if (!ok || g_rbInfer) {
+        free(e);
+        return ok;
+    }
+    ok = fresh1 && fresh2;
+    char zk[200], ze[200], most[40], first[40];
+    ok = ok && rbZero(kt, zk, sizeof(zk)) && rbZero(e->t, ze, sizeof(ze));
+    if (ok) {
+        bool asc = rbIs(x0 + 2, "min_by");
+        bool largest = asc ? desc : !desc;
+        bool strict = !tie || asc;
+        snprintf(most, sizeof(most), "%s", rbGen(largest ? "most" : "least"));
+        snprintf(first, sizeof(first), "%s", rbGen("first"));
+        char order[200];
+        snprintf(order, sizeof(order), tie ? "sorted(keys(%s))" : "keys(%s)", M->nm);
+        bputf(o, "let %s: %s = %s; let %s: %s = %s; let %s: Bool = true; loop %.*s in %s {", A->nm, kt, zk, most, e->t, ze, first,
+              K->n, K->a, order);
+        if (usesV) bputf(o, " let %.*s: %s = %s[%.*s];", V->n, V->a, vt, M->nm, K->n, K->a);
+        bputf(o, " if %s || %s %s %s { %s = %.*s; %s = %s; %s = false; } }", first, e->s,
+              largest ? (strict ? ">" : ">=") : (strict ? "<" : "<="), most, A->nm, K->n, K->a, most, e->s, first);
+        if (two) bputf(o, " let %s: %s = %s[%s];", B->nm, vt, M->nm, A->nm);
+    }
+    free(e);
+    return ok;
+}
+
 /* whether a statement before s in its block leaves when the list P has fewer than n elements, where Ruby's names
    would be nil and Aether's `P[i]` stops the program: `return nil unless parts.size == 3`, `next if row.length < 2` */
 static bool rbSizeGuarded(int s, const char *P, int n) {
@@ -21280,7 +21472,36 @@ static bool rbSizeGuarded(int s, const char *P, int n) {
     return false;
 }
 
-/* `cat, amt, mon = parts` after a guard of its size: `let cat: Text = parts[0];` and so on */
+/* the statement after s, when it is `return nil if b.nil?` or `next if a.nil? || b.nil?` over the names nk set from a
+   list, the last of them among its names: it leaves when the list was too short; -1 if not */
+static int rbNilGuardAfter(int s, const int *nk, int n) {
+    const RbSt *S0 = &g_rp->st[s];
+    int t = s + 1;
+    while (t < g_rp->ns && g_rp->st[t].kind == 'c') t++;
+    if (t >= g_rp->ns) return -1;
+    const RbSt *G = &g_rp->st[t];
+    if (G->kind != 's' || G->fn != S0->fn || G->depth != S0->depth || !(rbIs(G->t0, "return") || rbIs(G->t0, "next")))
+        return -1;
+    int m = rbModifier(G->t0, G->t1);
+    if (m < 0 || !rbIs(m, "if")) return -1;
+    bool last = false;
+    for (int k = m + 1;; k += 4) {
+        if (k + 2 >= G->t1 || rbK(k) != 'i' || !rbIs(k + 1, ".") || !rbIs(k + 2, "nil?")) return -1;
+        int q = 0;
+        while (q < n && !(g_rp->tk[k].n == g_rp->tk[nk[q]].n && !strncmp(g_rp->tk[k].a, g_rp->tk[nk[q]].a, (size_t)g_rp->tk[k].n)))
+            q++;
+        if (q == n) return -1;
+        last = last || q == n - 1;
+        if (k + 3 == G->t1) break;
+        if (!rbIs(k + 3, "||")) return -1;
+    }
+    return last ? t : -1;
+}
+
+/* `cat, amt, mon = parts` after a guard of its size: `let cat: Text = parts[0];` and so on; `a, b = span.split("-")`
+   with `return nil if a.nil? || b.nil?` after it: `let parts: Text[] = split(span, "-"); if length(parts) < 2 { ret
+   (...); } let a: Text = parts[0]; let b: Text = parts[1];`, that line's check told here (a model tester's Ruby
+   series, walked ahead of round 1458) */
 static bool rbDestructure(int i, int j, SBuf *o) {
     int nk[8], n = 0, x = i;
     for (;;) {
@@ -21296,7 +21517,10 @@ static bool rbDestructure(int i, int j, SBuf *o) {
         }
         return false;
     }
-    if (n < 2 || x + 1 != j || rbK(x) != 'i' || !rbVar(g_rp->tk[x].a, g_rp->tk[x].n)) return false;
+    if (n < 2 || x >= j) return false;
+    bool plain = x + 1 == j && rbK(x) == 'i' && rbVar(g_rp->tk[x].a, g_rp->tk[x].n);
+    int gs = rbNilGuardAfter(g_rbSt, nk, n);
+    if (!plain && gs < 0) return false;
     RbV *v = rbNew();
     bool ok = v && rbExpr(x, j, v);
     char et[64] = "?";
@@ -21308,9 +21532,29 @@ static bool rbDestructure(int i, int j, SBuf *o) {
         vs[q] = rbSetName(nk[q], et, &fresh[q]);
         if (!vs[q] || (!g_rbInfer && !fresh[q])) ok = false;
     }
-    if (ok && !g_rbInfer) {
-        ok = rbKnown(et) && rbSizeGuarded(g_rbSt, v->s, n);
+    if (ok && !g_rbInfer && plain && rbSizeGuarded(g_rbSt, v->s, n)) {
+        ok = rbKnown(et);
         for (int q = 0; ok && q < n; q++) bputf(o, "%slet %s: %s = %s[%d];", q ? " " : "", vs[q]->nm, et, v->s, q);
+    } else if (ok && !g_rbInfer) {
+        ok = rbKnown(et) && gs >= 0;
+        char P[SXL], ex[400];
+        if (ok && wordOnly(v->s)) snprintf(P, sizeof(P), "%s", v->s);
+        else if (ok) {
+            snprintf(P, sizeof(P), "%s", rbGen("parts"));
+            bputf(o, "let %s: %s = %s; ", P, v->t, v->s);
+        }
+        /* what the check after it does, where the list is too short */
+        const RbSt *G = &g_rp->st[gs];
+        SBuf eb;
+        binit(&eb, ex, sizeof(ex));
+        SBuf *pre = g_rbPre;
+        g_rbPre = NULL;
+        ok = ok && rbStmt(G->t0, rbModifier(G->t0, G->t1), &eb) && eb.ok && !g_rbDel;
+        g_rbDel = false;
+        g_rbPre = pre;
+        if (ok) bputf(o, "if length(%s) < %d { %s }", P, n, ex);
+        for (int q = 0; ok && q < n; q++) bputf(o, " let %s: %s = %s[%d];", vs[q]->nm, et, P, q);
+        if (ok) g_rp->st[gs].guardBy = g_rbSt + 1;
     }
     free(v);
     return ok;
@@ -21470,6 +21714,35 @@ static bool rbLoopHead(int i, int j, const int *pk, int np, SBuf *o) {
         if (rbK(x) == 'p' && (rbIs(x, "(") || rbIs(x, "[") || rbIs(x, "{"))) d++;
         else if (rbK(x) == 'p' && (rbIs(x, ")") || rbIs(x, "]") || rbIs(x, "}"))) d--;
         else if (!d && rbIs(x, ".")) dot = x;
+    }
+    if (dot >= 0 && np == 2 && dot + 5 == j && rbIs(dot + 1, "each_cons") && rbIs(dot + 2, "(") && rbIs(dot + 3, "2") &&
+        rbIs(dot + 4, ")")) {
+        /* `xs.each_cons(2) do |a, b|`: each element after the first, with the one before it (a model tester's Ruby
+           series, walked ahead of round 1458) */
+        RbV *r = rbNew();
+        if (!r) return false;
+        bool ok = rbExpr(i, dot, r) && (g_rbInfer || rbIsList(r->t));
+        char et[64] = "?";
+        if (ok) rbElem(r->t, et, sizeof(et));
+        RbVar *A = ok ? rbVarAdd(g_rp->tk[pk[0]].a, g_rp->tk[pk[0]].n, g_rbFn, g_rbSt, g_rp->st[g_rbSt].open) : NULL;
+        RbVar *B = A ? rbVarAdd(g_rp->tk[pk[1]].a, g_rp->tk[pk[1]].n, g_rbFn, g_rbSt, g_rp->st[g_rbSt].open) : NULL;
+        if (A) A->local = true;
+        if (B) B->local = true;
+        ok = ok && A && B && rbLoopNameOk(pk[0]) && rbLoopNameOk(pk[1]);
+        if (ok && g_rbInfer) {
+            rbMerge(A->t, sizeof(A->t), et);
+            rbMerge(B->t, sizeof(B->t), et);
+        } else if (ok) {
+            ok = rbKnown(et) && wordOnly(r->s);
+            char k[40];
+            if (ok) {
+                snprintf(k, sizeof(k), "%s", rbGen("i"));
+                bputf(o, "loop %s in 1..length(%s) { let %s: %s = %s[%s - 1]; let %s: %s = %s[%s];", k, r->s, A->nm, et, r->s, k,
+                      B->nm, et, r->s, k);
+            }
+        }
+        free(r);
+        return ok;
     }
     if (dot < 0 || dot + 2 != j || !(rbIs(dot + 1, "each") || rbIs(dot + 1, "each_pair"))) return false;
     /* `h.sort_by { |t, rs| [-rs.size, t] }.each do |t, rs|`: a record per entry, sorted */
@@ -21684,7 +21957,12 @@ static bool rbStmt1(int i, int j, SBuf *o) {
     }
     if (rbIs(i, "puts") || rbIs(i, "print")) return rbPrintArgs(i + 1, j, o, rbIs(i, "puts"));
     if (rbIs(i, "printf")) return rbPrintf(i + 1, j, o);
-    if (rbAt(i + 1, j, ",")) return rbBestPairShape(i, j) ? rbBestPair(i, j, o) : rbDestructure(i, j, o);
+    if (rbAt(i + 1, j, ",")) return rbBestPairShape(i, j) ? rbBestPair(i, j, o) || rbBestBy(i, j, o) : rbDestructure(i, j, o);
+    if (rbK(i) == 'i' && rbAt(i + 1, j, "=") && rbK(i + 2) == 'i' && rbAt(i + 3, j, ".") &&
+        (rbAt(i + 4, j, "max_by") || rbAt(i + 4, j, "min_by"))) {
+        RbVar *M = rbVar(g_rp->tk[i + 2].a, g_rp->tk[i + 2].n);
+        if (M && rbIsMap(M->t)) return rbBestBy(i, j, o);
+    }
     /* `Rental = Struct.new(:member, :title, :days)` */
     if (rbK(i) == 'C' && rbAt(i + 1, j, "=") && rbAt(i + 2, j, "Struct")) {
         int r = rbRecIdx(g_rp->tk[i].a, g_rp->tk[i].n);
@@ -21721,8 +21999,11 @@ static bool rbStmt1(int i, int j, SBuf *o) {
             int pc = parse ? rbClose(x + 1, j) : -1;
             int pa[3], pe[3];
             int pn = pc > 0 ? rbArgs(x + 1, pc, pa, pe, 3) : -1;
-            bool lenient = pn == 2 && rbIs(pa[1], "exception") && rbAt(pa[1] + 1, pe[1], ":") && rbAt(pa[1] + 2, pe[1], "false") &&
-                           pa[1] + 3 == pe[1];
+            /* `Integer(s, exception: false)`, or `Integer(s, 10, exception: false)` in base 10, which reads "09" as 9
+               as `try_parse_int` does (a model tester's Ruby series, walked ahead of round 1458) */
+            int xa = pn == 3 && rbIs(x, "Integer") && rbIs(pa[1], "10") && pa[1] + 1 == pe[1] ? 2 : 1;
+            bool lenient = pn == xa + 1 && rbIs(pa[xa], "exception") && rbAt(pa[xa] + 1, pe[xa], ":") &&
+                           rbAt(pa[xa] + 2, pe[xa], "false") && pa[xa] + 3 == pe[xa];
             bool rescue = pn == 1 && rbAt(pc + 1, j, "rescue") && rbAt(pc + 2, j, "nil") && pc + 3 == j;
             int fi = rbK(x) == 'i' ? rbFnIdx(g_rp->tk[x].a, g_rp->tk[x].n) : -1;
             bool maybeCall = fi >= 0 && g_rp->f[fi].nilRet && g_rp->f[fi].valRet && rbAt(x + 1, j, "(") && rbClose(x + 1, j) == j - 1;
@@ -22236,6 +22517,11 @@ static bool rbTellSt(int s, SBuf *o) {
     case 'v':
         return rbRet(i, j, o);
     case 's':
+        if (S->guardBy && !g_rbInfer) {
+            bputf(o, "the `if` of line %d leaves when a piece is missing", g_rp->st[S->guardBy - 1].l);
+            g_rbDel = true;
+            return true;
+        }
         return rbStmt(i, j, o);
     default:
         return false;

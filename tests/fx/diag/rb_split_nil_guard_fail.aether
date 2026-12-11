@@ -1,0 +1,28 @@
+Booking = Struct.new(:room, :start, :stop)
+
+def minutes(t)
+  parts = t.split(":")
+  return nil unless parts.size == 2
+  h = Integer(parts[0], 10, exception: false)
+  m = Integer(parts[1], 10, exception: false)
+  return nil if h.nil? || m.nil? || m > 59
+  h * 60 + m
+end
+
+def parse(line)
+  room, span = line.split(" ")
+  return nil if room.nil? || span.nil?
+  a, b = span.split("-")
+  return nil if a.nil? || b.nil?
+  s = minutes(a)
+  e = minutes(b)
+  return nil if s.nil? || e.nil? || e <= s
+  Booking.new(room, s, e)
+end
+
+LINES = ["blue 09:30-11:00", "blue", "red 10:00-10:45"]
+parsed = LINES.map { |l| parse(l) }
+skipped = parsed.count(&:nil?)
+bookings = parsed.compact
+bookings.each { |b| puts "#{b.room} #{b.start} #{b.stop}" }
+puts skipped

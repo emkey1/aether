@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-21
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1458, the first task of a Ruby series: a
+50-line bookings report whose hint told 14 items and left 23 lines as Ruby. Round 1458's first hint, applied line for
+line, now makes a program that prints the task's output (`rb_bookings_whole_fail`; `rb_split_nil_guard_fail`,
+`rb_format_width_fail`, `rb_hash_max_by_key_fail`).
+
+- `room, span = line.split(" ")` with `return nil if room.nil? || span.nil?` after it (or `next if ...`) is one line
+  that checks the pieces' number: `if length(words) < 2 { ret (...); } let room: Text = words[0]; let span: Text =
+  words[1];`, the check's own line deleted. `a, b = parts` with the same check after it is told the same way, over
+  `parts` itself.
+- `line.split(" ")` and `line.split` are the pieces between spaces that are not empty, kept before the line: `let
+  words: Text[] = []; loop x in split(line, " ") { if x != "" { words = words + [x]; } }`, since Ruby splits at runs
+  of spaces.
+- `Integer(s, 10, exception: false)` is `let (n, nOk) = try_parse_int(s);`, as without the base.
+- `format("%02d:%02d", h, m)`, `printf("%-8s %4d\n", ...)` and any format with a width or a flag are Aether's own
+  `format(...)`, each value of its conversion's type (`%d` an Int, `%s` a Text or an Int as text, `%f` a number as a
+  Real); Ruby's Int `/` in them is `div`.
+- `name.ljust(6)` is `name + repeat(" ", 6 - length(name))`, and `rjust` the spaces first.
+- `list.each_cons(2) do |x, y|` is `loop i in 1..length(list) { let x: Booking = list[i - 1]; let y: Booking =
+  list[i];`.
+- `busiest = by_room.max_by { |room, list| [list.size, room] }`, read only as `busiest[0]` and `busiest[1]`, and `a, b =
+  h.min_by { ... }`, with any key worked out from the value that Aether orders, are a loop over the keys that keeps
+  the best (`let busiest: Text = ""; let most: Int = 0; let first: Bool = true; loop room in sorted(keys(by_room)) {
+  ... }`); `busiest[0]` is `busiest` and `busiest[1]` `by_room[busiest]`.
+- `rb_left_ruby_fail` now expects the guarded destructuring and `printf("%5.1f\n", 2.5)` told.
+
 ## 2026-12-11-20
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

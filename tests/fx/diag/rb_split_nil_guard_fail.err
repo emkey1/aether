@@ -1,0 +1,5 @@
+`let words: Text[] = []; loop x in split(line, " ") { if x != "" { words = words + [x]; } } if length(words) < 2 { ret (new Booking { }, false); } let room: Text = words[0]; let span: Text = words[1];`
+`let parts2: Text[] = split(span, "-"); if length(parts2) < 2 { ret (new Booking { }, false); } let a: Text = parts2[0]; let b: Text = parts2[1];`
+the `if` of line 13 leaves when a piece is missing
+`let (h, hOk) = try_parse_int(parts[0]);`
+!still Ruby
