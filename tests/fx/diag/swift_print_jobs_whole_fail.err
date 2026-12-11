@@ -1,0 +1,7 @@
+`let parts: Text[] = []; loop part in split(line, " ") { if part != "" { parts = parts + [part]; } }`
+`if !(parts[2] == "bw" || parts[2] == "color") { ret (new Job { }, false); } let kind: Text = parts[2];`
+`let jobs: Job[] = []; loop line in lines { let (job, jobOk) = parseJob(line); if jobOk { jobs = jobs + [job]; } }`
+`let name: Text = entry.key[0..5] + repeat(" ", 5 - length(entry.key));`
+`let total: Int = 0; loop colorJob in colorJobs { total += colorJob.pages; } fx { println("color jobs: ", length(colorJobs), ", pages ", total); }`
+Delete lines 4 to 7: Aether has no `enum`
+!still Swift

@@ -15,6 +15,30 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-23
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` (pinned in `e25b2cf`: a string literal holding NUL keeps its
+length, for Pascal's `#0`) and rea `1732e67`; not a release. No program changes what it compiles to or how it runs;
+hints only. From a model tester's round 1462, the first task of a new Swift series:
+a 54-line print-jobs report whose hint told 7 items and left 17 lines as Swift. Round 1462's first hint, applied line
+for line, now makes a program that prints the task's output (`swift_print_jobs_whole_fail`; `swift_fn_by_name_fail`,
+`swift_raw_value_padding_fail`, `swift_enum_first_span_fail`).
+
+- A function passed by name is the closure that calls it: `lines.compactMap(parseJob)` is `let jobs: Job[] = []; loop
+  line in lines { let (job, jobOk) = parseJob(line); if jobOk { jobs = jobs + [job]; } }`, and `.map(String.init)` on
+  texts is the texts (on whole numbers `int_to_text`). Only `map`, `filter` and `compactMap` take one.
+- `Kind(rawValue: s)` of an `enum` with text cases is `s`, there when it is one of the cases' texts: `guard let kind =
+  Kind(rawValue: parts[2]) else { return nil }` is `if !(parts[2] == "bw" || parts[2] == "color") { ret (...); } let
+  kind: Text = parts[2];`.
+- `s.padding(toLength: 5, withPad: " ", startingAt: 0)` is `s[0..5] + repeat(" ", 5 - length(s))`: cut to five, or
+  spaces after it to five.
+- `xs.reduce(0) { $0 + $1.pages }` (and `{ acc, x in acc + ... }`, `reduce(0.0)`) is a total kept by a loop before the
+  line: `let total: Int = 0; loop job in xs { total += job.pages; }`.
+- A hint that starts by deleting a statement over several lines, such as an `enum` first in the program, names them
+  all (`delete lines 1 to 4`), where it named only the first.
+- A later deletion over several lines says so: `Delete lines 4 to 7`, where it said `Delete line 4 to 7`.
+- In a `guard let`, a test that is already in parentheses is negated once: `!(a || b)`, where it was `!((a || b))`.
+
 ## 2026-12-11-22
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

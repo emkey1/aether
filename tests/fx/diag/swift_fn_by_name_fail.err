@@ -1,0 +1,5 @@
+`let halves: Int[] = []; loop halve in raw { let (value, valueOk) = half(halve); if valueOk { halves = halves + [value]; } }`
+`let labels: Text[] = []; loop halve in halves { labels = labels + [int_to_text(halve)]; }`
+`let total: Int = 0; loop halve in halves { total += halve * 2; }`
+`let sum: Real = 0.0; loop price in prices { sum += price; }`
+!still Swift

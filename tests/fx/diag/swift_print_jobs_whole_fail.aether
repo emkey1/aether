@@ -1,0 +1,54 @@
+// print jobs: user pages kind
+import Foundation
+
+enum Kind: String {
+    case bw
+    case color
+}
+
+struct Job {
+    let user: String
+    let pages: Int
+    let kind: Kind
+    var cost: Double {
+        Double(pages) * (kind == .color ? 0.5 : 0.1)
+    }
+}
+
+func parseJob(_ line: String) -> Job? {
+    let parts = line.split(separator: " ").map(String.init)
+    guard parts.count == 3 else { return nil }
+    guard let pages = Int(parts[1]), pages > 0 else { return nil }
+    guard let kind = Kind(rawValue: parts[2]) else { return nil }
+    return Job(user: parts[0], pages: pages, kind: kind)
+}
+
+let lines = [
+    "ana 12 bw", "ben 3 color", "ana 4 color", "cy 0 bw", "ben 20 bw",
+    "dee 7 sepia", "cy 9 bw", "ana", "ben x color", "dee 2 color"
+]
+
+let jobs = lines.compactMap(parseJob)
+let skipped = lines.count - jobs.count
+
+var pagesBy: [String: Int] = [:]
+var costBy: [String: Double] = [:]
+for job in jobs {
+    pagesBy[job.user, default: 0] += job.pages
+    costBy[job.user, default: 0] += job.cost
+}
+
+let ranked = costBy.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+for (i, entry) in ranked.enumerated() {
+    let name = entry.key.padding(toLength: 5, withPad: " ", startingAt: 0)
+    print("\(i + 1). \(name)\(pagesBy[entry.key]!) pages  \(String(format: "%.2f", entry.value))")
+}
+
+let colorJobs = jobs.filter { $0.kind == .color }
+print("color jobs: \(colorJobs.count), pages \(colorJobs.reduce(0) { $0 + $1.pages })")
+
+if let biggest = jobs.max(by: { $0.pages < $1.pages }) {
+    print("biggest: \(biggest.user) \(biggest.pages)")
+}
+
+print("skipped: \(skipped)")

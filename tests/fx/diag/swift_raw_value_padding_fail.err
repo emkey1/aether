@@ -1,0 +1,3 @@
+`fx { println("[", n[0..5] + repeat(" ", 5 - length(n)), "]"); }`
+`if !(m == "A" || m == "B") { continue; } let g: Text = m;`
+!still Swift

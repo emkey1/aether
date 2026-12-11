@@ -1,0 +1,18 @@
+import Foundation
+
+func half(_ s: String) -> Int? {
+    guard let n = Int(s), n % 2 == 0 else { return nil }
+    return n / 2
+}
+
+let raw = ["4", "x", "10", "7", "12"]
+let halves = raw.compactMap(half)
+let labels = halves.map(String.init)
+print(labels.joined(separator: ","))
+let total = halves.reduce(0) { acc, n in acc + n * 2 }
+print("total \(total)")
+let prices = [2.5, 4.0, 1.25]
+let sum = prices.reduce(0.0) { $0 + $1 }
+print(String(format: "%.2f", sum))
+let doubled = halves.sorted(by: >)
+print(doubled.count)

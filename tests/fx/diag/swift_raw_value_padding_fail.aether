@@ -1,0 +1,19 @@
+import Foundation
+
+enum Grade: String {
+    case a = "A"
+    case b = "B"
+}
+
+let names = ["alexandra", "bo", "chris"]
+for n in names {
+    print("[\(n.padding(toLength: 5, withPad: " ", startingAt: 0))]")
+}
+let marks = ["A", "C", "B", "a"]
+var good = 0
+for m in marks {
+    guard let g = Grade(rawValue: m) else { continue }
+    good += 1
+    print("grade \(g.rawValue)")
+}
+print("good \(good)")

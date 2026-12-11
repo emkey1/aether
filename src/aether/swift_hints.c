@@ -709,6 +709,8 @@ typedef struct {
     bool sym;
     /* `m[k, default: d]`: has makes the entry, src is the entry */
     bool dfl;
+    /* a function passed by name, `compactMap(parseJob)` or `map(String.init)`: a closure `{ f($0) }` (clo is set) */
+    char fnref[48];
 } XV;
 
 static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
@@ -723,6 +725,7 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     v->pr = pr;
     v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = false;
     v->has[0] = '\0';
+    v->fnref[0] = '\0';
     return true;
 }
 
@@ -825,7 +828,39 @@ static void dropAliases(SCx *cx, int mark) {
 }
 
 /* a closure's body as one expression, its parameters read as a1 (and a2) */
+typedef struct {
+    char lab[32];
+    XV v;
+} XArg;
+
+static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v);
+
 static bool xCloBody(SCx *cx, const XV *f, const char *ty1, const char *a1, const char *ty2, const char *a2, XV *out) {
+    if (f->fnref[0]) {
+        /* `map(String.init)` on texts is the texts; `compactMap(parseJob)` is `parseJob` of each (a model tester's Swift
+           series, walked ahead of round 1462) */
+        if (a2) return false;
+        if (!strcmp(f->fnref, "String.init")) {
+            if (!strcmp(ty1, "Text")) return xset(out, "Text", SW_P_ATOM, "%s", a1);
+            if (!strcmp(ty1, "Int")) return xset(out, "Text", SW_P_ATOM, "int_to_text(%s)", a1);
+            return false;
+        }
+        SFn *F = findFn(cx, f->fnref);
+        if (!F || F->np != 1 || strcmp(F->pt[0], ty1)) return false;
+        XArg *arg = (XArg *)calloc(1, sizeof(XArg));
+        if (!arg) return false;
+        xset(&arg->v, ty1, SW_P_ATOM, "%s", a1);
+        char dn[48], nb[48];
+        snprintf(dn, sizeof(dn), "%s", cx->declName);
+        /* `let (job, jobOk) = parseJob(line);`: named after the program's type it gives */
+        snprintf(nb, sizeof(nb), "%s", findTy(cx, F->ret) ? F->ret : "value");
+        nb[0] = (char)tolower((unsigned char)nb[0]);
+        if (wordOnly(nb)) snprintf(cx->declName, sizeof(cx->declName), "%s", nb);
+        bool ok = xCall(cx, f->fnref, arg, 1, out);
+        snprintf(cx->declName, sizeof(cx->declName), "%s", dn);
+        free(arg);
+        return ok;
+    }
     int mark = cx->nv;
     STy *E = findTy(cx, ty1);
     if (f->ncp == 2 && !a2 && E && E->nf == 2 && !strcmp(E->fn[0], "key") && !strcmp(E->fn[1], "value")) {
@@ -971,11 +1006,6 @@ static bool pipeStep(SCx *cx, XV *v, const char *m, XV *f) {
     snprintf(v->t, sizeof(v->t), "%s", b.t);
     return true;
 }
-
-typedef struct {
-    char lab[32];
-    XV v;
-} XArg;
 
 static int xArgs(SCx *cx, int open, XArg *a, int max);
 
@@ -1246,6 +1276,27 @@ static bool xFormat(SCx *cx, XArg *a, int na, XV *v) {
 
 /* a call of a type, a function or a conversion: `Team(name: n)`, `record(a, b)`, `Double(x)` */
 static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
+    for (int i = 0; i < na; i++)
+        if (a[i].v.fnref[0]) return false;
+    SEnum *En = findEnum(cx, nm);
+    if (En && na == 1 && !strcmp(a[0].lab, "rawValue") && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe &&
+        !strchr(a[0].v.s, '(') && En->nc > 0) {
+        /* `Kind(rawValue: s)`: s, there when it is one of the cases' texts (a model tester's Swift series, walked ahead
+           of round 1462) */
+        char has[300];
+        SBuf b;
+        binit(&b, has, sizeof(has));
+        XV x = a[0].v;
+        paren(&x, SW_P_ADD);
+        bput(&b, "(");
+        for (int k = 0; k < En->nc; k++) bputf(&b, "%s%s == %s", k ? " || " : "", x.s, En->cr[k]);
+        bput(&b, ")");
+        if (!b.ok || !xset(v, "Text", SW_P_ATOM, "%s", a[0].v.s)) return false;
+        v->opt = true;
+        snprintf(v->has, sizeof(v->has), "%s", has);
+        cx->forms |= SW_F_ENUM;
+        return true;
+    }
     STy *T = findTy(cx, nm);
     if (T) {
         char lit[1300];
@@ -1457,6 +1508,8 @@ static bool isEntryTy(SCx *cx, const char *t) {
 /* `.member` or `.member(args)` on r */
 static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, XV *v) {
     if (r->opt) return false;
+    for (int i = 0; i < na; i++)
+        if (a[i].v.fnref[0] && strcmp(m, "map") && strcmp(m, "filter") && strcmp(m, "compactMap")) return false;
     if (r->rng) {
         if (strcmp(m, "contains") || !call || na != 1 || !isNum(a[0].v.t)) return false;
         if (!strcmp(r->t, "Int") && strcmp(a[0].v.t, "Int")) return false;
@@ -1649,6 +1702,17 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             return xset(v, "Bool", SW_P_CMP, "%s == \"\"", r->s);
         }
         if (!strcmp(m, "lowercased") && call && !na) return xset(v, "Text", SW_P_ATOM, "lower(%s)", r->s);
+        if (!strcmp(m, "padding") && call && na == 3 && !strcmp(a[0].lab, "toLength") && !strcmp(a[0].v.t, "Int") &&
+            !strcmp(a[1].lab, "withPad") && !strcmp(a[1].v.s, "\" \"") && !strcmp(a[2].lab, "startingAt") &&
+            !strcmp(a[2].v.s, "0")) {
+            /* `s.padding(toLength: 5, withPad: " ", startingAt: 0)`: cut to 5, or spaces after it to 5 (a model tester's
+               Swift series, walked ahead of round 1462) */
+            XV n = a[0].v;
+            paren(&n, SW_P_ADD);
+            XV w = *r;
+            paren(&w, SW_P_ATOM);
+            return xset(v, "Text", SW_P_ADD, "%s[0..%s] + repeat(\" \", %s - length(%s))", w.s, n.s, n.s, r->s);
+        }
         if (!strcmp(m, "uppercased") && call && !na) return xset(v, "Text", SW_P_ATOM, "upper(%s)", r->s);
         if (!strcmp(m, "trimmingCharacters") && call && na == 1) return xset(v, "Text", SW_P_ATOM, "trim(%s)", r->s);
         if ((!strcmp(m, "hasPrefix") || !strcmp(m, "hasSuffix")) && call && na == 1)
@@ -1795,6 +1859,39 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             return xset(v, "Bool", SW_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
         if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "+"))
             return xset(v, et, SW_P_ATOM, "sum(%s)", r->s);
+        if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.clo && !a[1].v.fnref[0] &&
+            (!strcmp(a[0].v.s, "0") || !strcmp(a[0].v.s, "0.0"))) {
+            /* `xs.reduce(0) { $0 + $1.pages }`: a total kept by a loop (a model tester's Swift series, walked ahead of
+               round 1462) */
+            const XV *f = &a[1].v;
+            int from = f->cloFrom, to = f->cloTo;
+            if (tIs(from, "return")) from++;
+            const char *acc = f->ncp >= 1 ? f->cp[0] : "$0";
+            if (to - from < 3 || !tIs(from, acc) || !tIs(from + 1, "+")) return false;
+            for (int k = from + 2; k < to; k++)
+                if (tIs(k, acc)) return false;
+            XV f2 = *f;
+            f2.cloFrom = from + 2;
+            f2.ncp = 1;
+            snprintf(f2.cp[0], sizeof(f2.cp[0]), "%s", f->ncp >= 2 ? f->cp[1] : "$1");
+            char dn[48];
+            snprintf(dn, sizeof(dn), "%s", cx->declName);
+            *v = *r;
+            if (!toPipe(cx, v, NULL) || !pipeStep(cx, v, "map", &f2) || !isNum(v->t)) return false;
+            if (!strcmp(a[0].v.s, "0.0") && strcmp(v->t, "Real")) return false;
+            char nm[48], keep[400], body[1300], st[1500], t[16];
+            snprintf(t, sizeof(t), "%s", v->t);
+            freshName(cx, dn[0] ? dn : "total", nm, sizeof(nm));
+            snprintf(keep, sizeof(keep), "%s += %s;", nm, v->cur);
+            const char *at = strstr(v->body, "@@");
+            if (!at) return false;
+            snprintf(body, sizeof(body), "%.*s%s%s", (int)(at - v->body), v->body, keep, at + 2);
+            int w = snprintf(st, sizeof(st), "let %s: %s = %s; loop %s in %s { %s }", nm, t, !strcmp(t, "Real") ? "0.0" : "0",
+                             v->ev, v->src, body);
+            if (w < 0 || (size_t)w >= sizeof(st) || !preAdd(cx, "%s", st)) return false;
+            addVs(cx, nm, t, scopeEnd(cx, cx->line));
+            return xset(v, t, SW_P_ATOM, "%s", nm);
+        }
         if (g_kt && !strcmp(m, "average") && call && !na && isNum(et))
             /* Kotlin's `xs.average()` (round 1394) */
             return xset(v, "Real", SW_P_MUL, !strcmp(et, "Real") ? "sum(%s) / real(length(%s))" : "real(sum(%s)) / real(length(%s))",
@@ -1824,9 +1921,23 @@ static int xArgs(SCx *cx, int open, XArg *a, int max) {
             tokText(s, a[n].lab, sizeof(a[n].lab));
             s += 2;
         }
+        char fr[48] = "";
+        if (e - s == 1 && g_t[s].k == SW_K_ID) {
+            tokText(s, fr, sizeof(fr));
+            if (!findFn(cx, fr) || findVs(cx, fr)) fr[0] = '\0';
+        } else if (e - s == 3 && tIs(s, "String") && tIs(s + 1, ".") && tIs(s + 2, "init"))
+            snprintf(fr, sizeof(fr), "String.init");
         if (e - s == 1 && g_t[s].k == SW_K_OP && (tIs(s, ">") || tIs(s, "<") || tIs(s, "+"))) {
             xset(&a[n].v, "", SW_P_ATOM, "%.*s", (int)(g_t[s].b - g_t[s].a), g_t[s].a);
             a[n].v.sym = true;
+        } else if (fr[0]) {
+            /* a function passed by name: read only by `map`, `filter` and `compactMap` */
+            xset(&a[n].v, "", SW_P_ATOM, "closure");
+            a[n].v.clo = true;
+            a[n].v.ncp = 1;
+            a[n].v.cloFrom = a[n].v.cloTo = s;
+            snprintf(a[n].v.cp[0], sizeof(a[n].v.cp[0]), "$0");
+            snprintf(a[n].v.fnref, sizeof(a[n].v.fnref), "%s", fr);
         } else if (!xSub(cx, s, e, &a[n].v)) return -1;
         n++;
         i = e + 1;
@@ -2500,6 +2611,21 @@ static bool xBlock(SCx *cx, int open, const char *binds, SBuf *o) {
     return o->ok;
 }
 
+/* s is one `( ... )` from its first character to its last */
+static bool wrappedWhole(const char *s) {
+    size_t n = strlen(s);
+    if (n < 2 || s[0] != '(' || s[n - 1] != ')') return false;
+    int d = 0;
+    bool q = false;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] == '"' && (i == 0 || s[i - 1] != '\\')) q = !q;
+        if (q) continue;
+        if (s[i] == '(') d++;
+        else if (s[i] == ')' && --d == 0 && i != n - 1) return false;
+    }
+    return d == 0;
+}
+
 /* a condition negated: `a == b` is `a != b`, `!c` is `c`, else `!(c)` */
 static bool xNeg(SCx *cx, int from, int to, XV *v) {
     static const char *const ops[] = { "==", "!=", "<=", ">=", "<", ">", NULL };
@@ -2616,7 +2742,7 @@ static bool xCond(SCx *cx, int from, int to, bool negate, char *cond, size_t cn,
             if (!got || !x.opt) return false;
             if (n && strlen(cx->pre) > pl && !orderPre(cx, pl, &c, negate)) return false;
             if (n++) bput(&c, negate ? " || " : " && ");
-            bool simple = wordOnly(x.has) || (strchr(x.has, '(') && !strchr(x.has, ' '));
+            bool simple = wordOnly(x.has) || (strchr(x.has, '(') && !strchr(x.has, ' ')) || wrappedWhole(x.has);
             if (negate) bputf(&c, simple ? "!%s" : "!(%s)", x.has);
             else bputf(&c, simple || !strchr(x.has, '|') ? "%s" : "(%s)", x.has);
             if (!strcmp(x.s, nm)) {
@@ -6153,7 +6279,13 @@ static const char *swHintIn(int line, const char *src, bool kt) {
     SBuf h;
     binit(&h, g_swHint, sizeof(g_swHint));
     SLine *F = &cx->L[target];
-    if (delLead) bputf(&h, "this is %s: delete line %d: %s.", lang, delLead, cx->L[delLead].why);
+    if (delLead) {
+        /* all of a statement over several lines, `enum Grade: String {` to its `}` (a model tester's Swift series,
+           walked ahead of round 1462) */
+        bputf(&h, "this is %s: delete line%s ", lang, cx->L[delLead].spanEnd > delLead ? "s" : "");
+        putLines(&h, cx, delLead);
+        bputf(&h, ": %s.", cx->L[delLead].why);
+    }
     else if (!target) bputf(&h, "this is %s:", lang);
     else if (target == line && F->spanEnd <= target) bputf(&h, "this is %s: in Aether the line is `%s`.", lang, F->xl);
     else {
@@ -6199,7 +6331,7 @@ static const char *swHintIn(int line, const char *src, bool kt) {
                 grp[ng++] = k;
                 done[k] = true;
             }
-        bput(&h, ng > 1 ? " Delete lines " : " Delete line ");
+        bput(&h, ng > 1 || cx->L[items[grp[0]].line].spanEnd > items[grp[0]].line ? " Delete lines " : " Delete line ");
         for (int k = 0; k < ng; k++) {
             bput(&h, k == 0 ? "" : k == ng - 1 ? " and " : ", ");
             putLines(&h, cx, items[grp[k]].line);
