@@ -1,0 +1,6 @@
+`if stars >= 1 && stars <= 5 { ret (new Rating { user: lower(p[0]), item: p[1], stars: stars }, true); } ret (new Rating { }, false);`
+`let bar: Text = repeat("*", round(avg));`
+`let perUser: Map[Text, Int] = {}; loop rating in ratings { perUser[rating.user] = get(perUser, rating.user, 0) + 1; }`
+`fx { println("busiest: ", busiest.key, " (", busiest.value, ")"); }`
+`let label: Text = (if skipped == 0 { "clean" } else { if skipped < 3 { "few skipped" } else { "many skipped" } });`
+!still Kotlin

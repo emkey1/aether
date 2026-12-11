@@ -1,0 +1,35 @@
+// ratings: user|item|stars
+data class Rating(val user: String, val item: String, val stars: Int)
+
+fun parseRating(s: String): Rating? {
+    val p = s.split("|").map { it.trim() }
+    if (p.size != 3 || p[0].isBlank() || p[1].isBlank()) return null
+    val stars = p[2].toIntOrNull() ?: return null
+    return if (stars in 1..5) Rating(p[0].lowercase(), p[1], stars) else null
+}
+
+fun main() {
+    val input = listOf(
+        "ann|lamp|5", "bob|lamp|5", "ann|desk|2", "cy|chair|5",
+        "bob|desk|3", "dee|lamp|0", "cy|lamp|x", "ann|chair|4",
+        "|desk|3", "bob|chair|4", "Ann|desk|5", "eve|rug",
+    )
+    val ratings = input.mapNotNull { parseRating(it) }
+    val skipped = input.size - ratings.size
+    val byItem = ratings.groupBy { it.item }
+    for (item in byItem.keys.sorted()) {
+        val rs = byItem.getValue(item)
+        val avg = rs.sumOf { it.stars }.toDouble() / rs.size
+        val bar = "*".repeat(Math.round(avg).toInt())
+        println("${item.padEnd(6)}${rs.size}  ${"%.2f".format(avg)}  $bar")
+    }
+    val perUser = ratings.groupingBy { it.user }.eachCount()
+    val busiest = perUser.maxByOrNull { it.value }!!
+    println("busiest: ${busiest.key} (${busiest.value})")
+    val label = when {
+        skipped == 0 -> "clean"
+        skipped < 3 -> "few skipped"
+        else -> "many skipped"
+    }
+    println("$label: $skipped")
+}

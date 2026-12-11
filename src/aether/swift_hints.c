@@ -1534,6 +1534,12 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         if (!strcmp(m, "padEnd")) return xset(v, "Text", SW_P_ADD, "%s + repeat(%s, %s - length(%s))", r->s, ch, w.s, r->s);
         return xset(v, "Text", SW_P_ADD, "repeat(%s, %s - length(%s)) + %s", ch, w.s, r->s, r->s);
     }
+    if (g_kt && !strcmp(t, "Text") && call && na == 1 && !strcmp(m, "repeat") && !strcmp(a[0].v.t, "Int") && !a[0].v.opt &&
+        !a[0].v.pipe && !r->pipe && !r->opt) {
+        /* Kotlin's `"*".repeat(n)` is `repeat("*", n)` (a model tester's Kotlin series, walked ahead of round 1444) */
+        cx->forms |= SW_F_FMT;
+        return xset(v, "Text", SW_P_ATOM, "repeat(%s, %s)", r->s, a[0].v.s);
+    }
     if (g_kt && !strcmp(t, "Text") && call && na == 1 &&
         (!strcmp(m, "substringBefore") || !strcmp(m, "substringAfter")) && !strcmp(a[0].v.t, "Text") && !a[0].v.opt &&
         !a[0].v.pipe && !r->pipe && !r->opt) {
@@ -1580,6 +1586,14 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             XV l;
             if (!mapEntries(cx, r, &l)) return false;
             return xSortClo(cx, &l, &a[0].v, v);
+        }
+        if ((!strcmp(m, "min") || !strcmp(m, "max")) && call && na == 1 && a[0].v.clo &&
+            (!a[0].lab[0] || !strcmp(a[0].lab, "by"))) {
+            /* `m.max(by: { $0.value < $1.value })` (Kotlin's `m.maxByOrNull { it.value }`): over its entries as records,
+               the first of the most kept (a model tester's Kotlin series, walked ahead of round 1444) */
+            XV l;
+            if (!mapEntries(cx, r, &l)) return false;
+            return xMember(cx, &l, m, a, na, call, v);
         }
         if (!strcmp(m, "filter") && call && na == 1 && a[0].v.clo) {
             /* `m.filter { $0.value > 1 }`: its entries, kept by the test */
@@ -1677,6 +1691,28 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             v->opt = true;
             snprintf(v->has, sizeof(v->has), "length(%s) > 0", r->s);
             return true;
+        }
+        if (g_kt && !strcmp(m, "groupingBy") && call && na == 1 && a[0].v.clo && wordOnly(r->s) && g_p + 3 < g_lim &&
+            tIs(g_p, ".") && tIs(g_p + 1, "eachCount") && tIs(g_p + 2, "(") && tIs(g_p + 3, ")")) {
+            /* Kotlin's `xs.groupingBy { it.k }.eachCount()`: a map of counts, filled by a loop (a model tester's Kotlin
+               series, walked ahead of round 1444) */
+            char ev[48], gn[48];
+            if (findTy(cx, et)) {
+                char b[48];
+                lowFirst(et, b, sizeof(b));
+                freshName(cx, b, ev, sizeof(ev));
+            } else freshName(cx, "x", ev, sizeof(ev));
+            XV k;
+            if (!xCloBody(cx, &a[0].v, et, ev, NULL, NULL, &k) || strcmp(k.t, "Text") || k.pipe || k.opt) return false;
+            g_p += 4;
+            bool chained = g_p < g_lim && tIs(g_p, ".");
+            freshName(cx, cx->declName[0] && !chained ? cx->declName : "counts", gn, sizeof(gn));
+            if (!preAdd(cx, "let %s: Map[Text, Int] = {}; loop %s in %s { %s[%s] = get(%s, %s, 0) + 1; }", gn, ev, r->s, gn,
+                        k.s, gn, k.s))
+                return false;
+            addVs(cx, gn, "Map[Text, Int]", scopeEnd(cx, cx->line));
+            cx->forms |= SW_F_MAP | SW_F_CLOSURE;
+            return xset(v, "Map[Text, Int]", SW_P_ATOM, "%s", gn);
         }
         if ((!strcmp(m, "min") || !strcmp(m, "max")) && call && na == 1 && a[0].v.clo &&
             (!a[0].lab[0] || !strcmp(a[0].lab, "by"))) {
@@ -3126,8 +3162,32 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
         return o->ok;
     }
     XV x;
-    if (!xSub(cx, from + 1, to, &x)) return false;
     SFn *F = cx->curFn >= 0 ? &cx->f[cx->curFn] : NULL;
+    if (F && F->opt) {
+        /* `return (c ? Rating(...) : nil)` (Kotlin's `return if (c) Rating(...) else null`): `if c { ret (v, true); }
+           ret (zero, false);` (a model tester's Kotlin series, walked ahead of round 1444) */
+        int s0 = from + 1, s1 = to;
+        if (tIs(s0, "(") && closeOf(s0) == s1 - 1) {
+            s0++;
+            s1--;
+        }
+        int q = findTop(s0, s1, "?");
+        int c = q > s0 ? findTop(q + 1, s1, ":") : -1;
+        if (q > s0 && c > q + 1 && (c + 2 == s1 && tIs(c + 1, "nil"))) {
+            XV cv, xv;
+            if (!xSub(cx, s0, q, &cv) || strcmp(cv.t, "Bool") || cv.opt || cv.pipe) return false;
+            if (!xSub(cx, q + 1, c, &xv) || xv.opt || xv.nil || xv.tup) return false;
+            if (xv.pipe && !settle(cx, &xv, "items")) return false;
+            if (!strcmp(F->ret, "Real")) asReal(&xv);
+            if (strcmp(xv.t, F->ret)) return false;
+            char zero[64];
+            zeroOf(F->ret, zero, sizeof(zero));
+            cx->forms |= SW_F_OPT | SW_F_FUN;
+            bputf(o, "if %s { ret (%s, true); } ret (%s, false);", cv.s, xv.s, zero);
+            return o->ok;
+        }
+    }
+    if (!xSub(cx, from + 1, to, &x)) return false;
     if (F && F->opt) {
         if (x.tup) return false;
         /* a function that gives `T?` gives a pair */
@@ -4667,6 +4727,9 @@ static const char *ktRange(int from, int to, const char *sub, const char *by) {
 }
 
 static void ktPre(int i, const char *s) {
+    /* a token the rewrite dropped, `Math` of `Math.round(x)`, gives its text before to the next (a model tester's Kotlin
+       series, walked ahead of round 1444) */
+    while (i >= 0 && i + 1 < g_kn && g_kk[i].gone) i++;
     if (i < 0 || i >= g_kn) return;
     g_kk[i].pre = g_kk[i].pre ? ktFmt("%s%s", s, g_kk[i].pre) : ktDup(s);
 }
@@ -5366,8 +5429,70 @@ static void ktHeads(void) {
 /* `when (op) {` with `"in" -> ...` arms on their own lines: Swift's `switch op {` and `case "in": ...`; `else ->` is
  * `default:`, an arm's `{ }` goes, and `when {` with conditions is `switch true {` with `case _ where c:` (round 1396).
  * A `when` that gives a value is left as it is. */
+/* `val label = when {` over arms `skipped == 0 -> "clean"` and `else -> "many skipped"`, one to a line: a value, Swift's
+   `(skipped == 0 ? "clean" : ... "many skipped")` over the same lines; with a subject, `when (x) {` and `1 -> "one"`,
+   each arm `x == 1 ?` (a model tester's Kotlin series, walked ahead of round 1444) */
+static bool ktWhenValue(int i) {
+    if (!(ktIs(i - 1, "=") || ktIs(i - 1, "return")) || g_kk[i - 1].line != g_kk[i].line) return false;
+    bool subj = ktIs(i + 1, "(");
+    int sc = subj ? g_kk[i + 1].match : -1;
+    if (subj && sc < i + 3) return false;
+    int ob = subj ? sc + 1 : i + 1;
+    if (!ktIs(ob, "{") || g_kk[ob].match < 0 || g_kk[ob].line != g_kk[i].line) return false;
+    int cb = g_kk[ob].match;
+    int arms[16][3], na = 0; /* the arm's first token, its `->`, and the token after its value */
+    bool hasElse = false;
+    for (int q = ob + 1; q < cb;) {
+        if (g_kk[q].line == g_kk[q - 1].line || na >= 16 || hasElse) return false;
+        int ar = -1, e = q;
+        for (int d = 0; e < cb && g_kk[e].line == g_kk[q].line; e++) {
+            if (ktIs(e, "(") || ktIs(e, "[") || ktIs(e, "{")) d++;
+            else if (ktIs(e, ")") || ktIs(e, "]") || ktIs(e, "}")) d--;
+            else if (!d && ar < 0 && ktIs(e, "->")) ar = e;
+            else if (!d && (ktIs(e, ",") || ktIs(e, ";"))) return false;
+        }
+        if (ar <= q || ar + 1 >= e || ktIs(ar + 1, "{")) return false;
+        if (ktIs(q, "is") || ktIs(q, "!is") || ktIs(q, "in") || ktIs(q, "!in")) return false;
+        if (ktIs(q, "else")) {
+            if (ar != q + 1) return false;
+            hasElse = true;
+        }
+        arms[na][0] = q;
+        arms[na][1] = ar;
+        arms[na][2] = e;
+        na++;
+        q = e;
+    }
+    if (!hasElse || na < 2 || g_kk[cb].line == g_kk[arms[na - 1][0]].line) return false;
+    const char *sv = subj ? ktRange(i + 2, sc, NULL, NULL) : NULL;
+    if (subj && !sv) return false;
+    ktRep(i, "(");
+    if (subj) ktGone(i + 1, sc + 1);
+    g_kk[ob].gone = true;
+    for (int a = 0; a < na; a++) {
+        int q = arms[a][0], ar = arms[a][1], e = arms[a][2];
+        if (a == na - 1) {
+            ktRep(q, "");
+            ktRep(ar, "");
+            continue;
+        }
+        if (subj) {
+            ktPre(q, ktFmt("%s == (", sv));
+            ktPost(ar - 1, ")");
+        }
+        ktRep(ar, "?");
+        ktPost(e - 1, " :");
+    }
+    ktRep(cb, ")");
+    return true;
+}
+
 static void ktWhens(void) {
     for (int i = 0; i + 1 < g_kn && !g_kBad; i++) {
+        if (ktIs(i, "when") && i > 0 && g_kk[i - 1].line == g_kk[i].line) {
+            ktWhenValue(i);
+            continue;
+        }
         if (!ktIs(i, "when") || (i > 0 && g_kk[i - 1].line == g_kk[i].line)) continue;
         bool subj = ktIs(i + 1, "(");
         int ob = subj ? g_kk[i + 1].match + 1 : i + 1;
@@ -5668,8 +5793,31 @@ static void ktSmart(void) {
         }
         char nm[48];
         ktText(xn, nm, sizeof(nm));
+        size_t nl = strlen(nm);
         for (int q = xn + 3; q < end; q++) {
             if (q > pc && q <= be) continue;
+            if (g_kk[q].k == 's' && g_kk[q].rep) {
+                /* in a template, `"${sc.name}"` after the test: `\(sc!.name)` (a model tester's Kotlin series, walked
+                   ahead of round 1444) */
+                const char *rs = g_kk[q].rep;
+                char out[2500];
+                SBuf o;
+                binit(&o, out, sizeof(out));
+                bool any = false;
+                for (const char *p = rs; *p;) {
+                    if (p[0] == '\\' && p[1] == '(' && !strncmp(p + 2, nm, nl) && (p[2 + nl] == ')' || p[2 + nl] == '.')) {
+                        bputn(&o, p, 2 + nl);
+                        bput(&o, "!");
+                        p += 2 + nl;
+                        any = true;
+                        continue;
+                    }
+                    bputn(&o, p, 1);
+                    p++;
+                }
+                if (any && o.ok) g_kk[q].rep = ktDup(out);
+                continue;
+            }
             if (g_kk[q].k != 'i' || !ktIs(q, nm)) continue;
             if ((q > 0 && (ktIs(q - 1, ".") || ktIs(q - 1, "?.") || ktIs(q - 1, "val") || ktIs(q - 1, "var"))) ||
                 ktIs(q + 1, "=") || ktIs(q + 1, "==") || ktIs(q + 1, "!=") || ktIs(q + 1, "!!") || ktIs(q + 1, "?.") ||

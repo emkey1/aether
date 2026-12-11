@@ -1,0 +1,10 @@
+// visits: counts by name and the most
+data class Visit(val name: String, val page: String)
+
+fun main() {
+    val visits = listOf(Visit("bo", "a"), Visit("al", "b"), Visit("bo", "c"), Visit("al", "a"), Visit("cy", "b"))
+    val perName = visits.groupingBy { it.name }.eachCount()
+    for (name in perName.keys.sorted()) println("$name ${perName.getValue(name)}")
+    val top = perName.maxByOrNull { it.value }!!
+    println("top: ${top.key} (${top.value})")
+}

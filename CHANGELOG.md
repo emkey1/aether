@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-14
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1444, the second task of the Kotlin series.
+
+- `val label = when {` over arms `skipped == 0 -> "clean"` and `else -> "many skipped"`, one to a line, is a value:
+  `let label: Text = (if skipped == 0 { "clean" } else { ... });`. With a subject, `when (n) {` and `1 -> "one"`, each
+  arm tests `n == 1`. It was left as Kotlin before.
+- `return if (stars in 1..5) Rating(...) else null` in a function that gives `Rating?` is `if stars >= 1 && stars <= 5 {
+  ret (new Rating { ... }, true); } ret (new Rating { }, false);`.
+- `"*".repeat(Math.round(avg).toInt())` is `repeat("*", round(avg))`; the `Int(` of `.toInt()` was lost on `Math.`
+  before.
+- `xs.groupingBy { it.user }.eachCount()` is a map of counts filled by a loop, `let perUser: Map[Text, Int] = {}; loop
+  rating in ratings { perUser[rating.user] = get(perUser, rating.user, 0) + 1; }`, and `m.maxByOrNull { it.value }!!`
+  on a map goes over its entries as records, keeping the first of the most.
+- After `if (sc == null) { ...; continue }`, a template's `"${sc.name}"` reads `sc` as present, as the lines after it
+  already did.
+
 ## 2026-12-11-13
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

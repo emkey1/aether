@@ -1,0 +1,19 @@
+// scores: a nullable return of if/else
+data class Score(val name: String, val points: Int)
+
+fun parseScore(s: String): Score? {
+    val p = s.split("=")
+    val n = p[1].toIntOrNull() ?: return null
+    return if (n >= 0) Score(p[0], n) else null
+}
+
+fun main() {
+    for (s in listOf("ann=4", "bob=-2", "cy=x", "dee=7")) {
+        val sc = parseScore(s)
+        if (sc == null) {
+            println("bad: $s")
+            continue
+        }
+        println("${sc.name} ${sc.points}")
+    }
+}

@@ -1,0 +1,3 @@
+`let size: Text = (if n == 0 { "none" } else { if n < 3 { "few" } else { "many" } });`
+`let word: Text = (if n == 1 { "one" } else { if n == 2 { "two" } else { "other" } });`
+!still Kotlin

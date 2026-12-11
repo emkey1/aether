@@ -1,0 +1,4 @@
+`let perName: Map[Text, Int] = {}; loop visit in visits { perName[visit.name] = get(perName, visit.name, 0) + 1; }`
+type PerNameEntry { key: Text; value: Int; }
+`fx { println("top: ", top.key, " (", top.value, ")"); }`
+!still Kotlin

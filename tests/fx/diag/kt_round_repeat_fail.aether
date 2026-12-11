@@ -1,0 +1,8 @@
+// bars: a rounded mean as stars
+fun main() {
+    val means = listOf(4.33, 2.5, 0.4, 3.7)
+    for (m in means) {
+        val bar = "*".repeat(Math.round(m).toInt())
+        println("${"%.1f".format(m)} $bar")
+    }
+}

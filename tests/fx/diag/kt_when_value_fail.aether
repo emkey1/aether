@@ -1,0 +1,17 @@
+// sizes: a when as a value
+fun main() {
+    val counts = listOf(0, 2, 5, 1)
+    for (n in counts) {
+        val size = when {
+            n == 0 -> "none"
+            n < 3 -> "few"
+            else -> "many"
+        }
+        val word = when (n) {
+            1 -> "one"
+            2 -> "two"
+            else -> "other"
+        }
+        println("$n: $size $word")
+    }
+}
