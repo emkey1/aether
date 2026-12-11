@@ -48,6 +48,8 @@ jobs:
         run: python3 bench/test_score_driver_offline.py
       - name: Idea-miner offline tests
         run: python3 bench/test_miner_offline.py
+      - name: Open-ended programs (I9) offline tests
+        run: python3 bench/test_open_programs_offline.py
       - name: Wild-eval should-fail generator offline tests
         run: python3 bench/test_wild_eval_negatives.py
       - name: Wild-eval paraphrase offline tests

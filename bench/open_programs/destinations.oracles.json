@@ -1,0 +1,36 @@
+{
+ "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue. Thinking off and a capped budget: a short Python program needs neither.",
+ "destinations": [
+  {
+   "id": "oracle-qwen38-27b",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "qwen3.8-27b-mlx",
+   "temperature": 0.0,
+   "max_output_tokens": 4000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null,
+    "disable_thinking": true
+   }
+  },
+  {
+   "id": "oracle-devstral-small-2",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "mistralai/devstral-small-2-2512",
+   "temperature": 0.0,
+   "max_output_tokens": 4000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null
+   }
+  }
+ ]
+}

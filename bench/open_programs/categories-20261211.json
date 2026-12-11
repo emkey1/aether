@@ -1,0 +1,217 @@
+{
+ "version": "open-programs-20261211",
+ "written": "2026-12-11",
+ "status": "fixed before the first run (D98, D125); a change makes a new dated file, never an edit of this one",
+ "programs_per_category": 20,
+ "spec_call": {
+  "temperature": 0.8,
+  "seed": "seed_base + 1000 * category_index + program_index",
+  "seed_base": 7100,
+  "earlier_titles": "the titles of the same model's earlier specifications in the category, to steer away from repeats"
+ },
+ "program_call": {
+  "temperature": 0.0,
+  "seed": 42,
+  "prompt": "the benchmark's own first-attempt prompt (tools/aether_doc_bench.py build_prompt), with the specification as the task and its expected stdout; the model's guide setting is the same as for its specification"
+ },
+ "repairs": 0,
+ "oracle": {
+  "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification without its expected stdout",
+  "confirmed": "both implementations print the specification's expected stdout",
+  "spec_wrong": "both implementations print the same output, and it differs from the specification's",
+  "unresolved": "anything else (they differ from each other, one fails, or one has no program)",
+  "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
+  "models": [
+   "qwen3.8-27b-mlx",
+   "mistralai/devstral-small-2-2512"
+  ]
+ },
+ "output_compare": "CRLF to LF, trailing spaces on each line removed, trailing blank lines removed; the exact comparison is recorded beside it",
+ "ladder": [
+  "specification parsed",
+  "compiles (aether --no-run)",
+  "runs cleanly (exit 0 within the time limit)",
+  "prints its specification's output",
+  "matches the oracle (prints it, and the specification is confirmed)"
+ ],
+ "near_duplicate": {
+  "corpus": "training/datasets/v3e-20261208 (instruction and repair records, the assistant turns)",
+  "measure": "Jaccard similarity of 5-token shingles",
+  "flag_at": 0.5
+ },
+ "features": {
+  "user_fn": {
+   "label": "a function of its own besides main",
+   "pattern": "\\bfn\\s+(?!main\\b)[A-Za-z_]\\w*\\s*\\("
+  },
+  "loop": {
+   "label": "a loop",
+   "pattern": "\\b(loop|while)\\b"
+  },
+  "text_builtin": {
+   "label": "a Text helper",
+   "pattern": "\\b(split|join|upper|lower|trim|replace|contains|starts_with|ends_with|index_of|count|repeat|reversed|is_digit|is_alpha|is_alnum|is_space|is_upper|is_lower|ord|chr)\\s*\\("
+  },
+  "type_decl": {
+   "label": "a record type",
+   "pattern": "(?m)^\\s*type\\s+[A-Z]\\w*\\s*\\{"
+  },
+  "method": {
+   "label": "a method inside a record type",
+   "check": "method_in_type"
+  },
+  "record_array": {
+   "label": "an array of records",
+   "pattern": ":\\s*[A-Z]\\w*\\s*\\[\\]"
+  },
+  "map": {
+   "label": "a map",
+   "pattern": "\\bMap\\s*\\["
+  },
+  "toon_parse": {
+   "label": "parsing JSON or TOON",
+   "pattern": "\\b(toon_parse|toon_parse_file|try_toon_parse_file)\\s*\\("
+  },
+  "toon_nav": {
+   "label": "reading parsed nodes",
+   "pattern": "\\btoon_(key|key_or|at|len|get_text|get_int|get_real|get_bool|get_text_or|get_int_or|get_real_or|get_bool_or|text_value|int_value|real_value|bool_value)\\s*\\("
+  },
+  "file_write": {
+   "label": "writing a file",
+   "pattern": "\\b(write_file|append_file)\\s*\\("
+  },
+  "file_read": {
+   "label": "reading a file back",
+   "pattern": "\\b(read_file|read_lines|try_read_file|try_read_lines)\\s*\\("
+  },
+  "file_query": {
+   "label": "checking, renaming or deleting a file",
+   "pattern": "\\b(file_exists|delete_file|rename_file)\\s*\\("
+  },
+  "pre": {
+   "label": "a @pre contract",
+   "pattern": "(?m)^\\s*@pre\\b"
+  },
+  "post": {
+   "label": "a @post contract",
+   "pattern": "(?m)^\\s*@post\\b"
+  },
+  "pure": {
+   "label": "a @pure function",
+   "pattern": "(?m)^\\s*@pure\\b"
+  },
+  "par": {
+   "label": "a par block",
+   "pattern": "\\bpar\\s*\\{"
+  },
+  "real_math": {
+   "label": "Real arithmetic with a math builtin or formatted output",
+   "pattern": "(\\b(sqrt|sqr|pow|power|exp|ln|log10|sin|cos|tan|arctan|atan2|round_to|format_float)\\s*\\(|:\\d+:\\d+)"
+  },
+  "int_math": {
+   "label": "integer quotient or remainder",
+   "pattern": "(\\bdiv\\b|%)"
+  },
+  "tuple_return": {
+   "label": "a function returning a tuple",
+   "pattern": "->\\s*\\("
+  }
+ },
+ "categories": [
+  {
+   "id": "text",
+   "name": "Text processing",
+   "about": "A program that transforms, analyses or formats text it holds as literals: words, lines, characters, simple formats.",
+   "requires": [
+    "text_builtin",
+    "loop",
+    "user_fn"
+   ],
+   "lines": [
+    30,
+    80
+   ]
+  },
+  {
+   "id": "records",
+   "name": "Records with methods",
+   "about": "A program built around one or more record types whose methods hold the logic, working over a list of records.",
+   "requires": [
+    "type_decl",
+    "method",
+    "record_array"
+   ],
+   "lines": [
+    40,
+    100
+   ]
+  },
+  {
+   "id": "toon",
+   "name": "JSON and TOON",
+   "about": "A program that parses a JSON document it holds as a Text literal (or writes to a file first) and reports from the parsed structure.",
+   "requires": [
+    "toon_parse",
+    "toon_nav"
+   ],
+   "lines": [
+    30,
+    90
+   ]
+  },
+  {
+   "id": "files",
+   "name": "File effects",
+   "about": "A program that creates its own files in the working directory, writes and appends to them, reads them back and reports; it leaves the outcome predictable on every run.",
+   "requires": [
+    "file_write",
+    "file_read",
+    "file_query"
+   ],
+   "lines": [
+    30,
+    80
+   ]
+  },
+  {
+   "id": "contracts",
+   "name": "Contracts",
+   "about": "A program whose functions state their preconditions and postconditions as contracts, with pure helpers; on the given data no contract fails.",
+   "requires": [
+    "pre",
+    "post",
+    "pure"
+   ],
+   "lines": [
+    30,
+    80
+   ]
+  },
+  {
+   "id": "par",
+   "name": "Concurrency with par",
+   "about": "A program that splits work into branches of a par block, each writing its result into a record of its own, and combines the results after the join.",
+   "requires": [
+    "par",
+    "type_decl"
+   ],
+   "lines": [
+    30,
+    80
+   ]
+  },
+  {
+   "id": "numeric",
+   "name": "Numeric work",
+   "about": "A program that computes with integers and reals: statistics, number theory, geometry, finance or simulation with fixed inputs.",
+   "requires": [
+    "real_math",
+    "int_math"
+   ],
+   "lines": [
+    30,
+    80
+   ]
+  }
+ ]
+}
