@@ -1,0 +1,16 @@
+// counts per word
+const words = [
+  "red", "blue", "red", "green", "red",
+];
+
+function main() {
+  const counts = new Map();
+  for (const w of words) {
+    counts.set(w, (counts.get(w) ?? 0) + 1);
+  }
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  console.log(`total: ${total}`);
+  if (total === 5 && total !== 0) console.log("five");
+}
+
+main();

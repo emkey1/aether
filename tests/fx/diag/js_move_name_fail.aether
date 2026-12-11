@@ -1,0 +1,22 @@
+// moves: "piece square"
+const moves = [
+  "knight f3", "pawn", "bishop c4",
+];
+
+function parseMove(line) {
+  const parts = line.split(" ");
+  if (parts.length !== 2) return null;
+  return { piece: parts[0], square: parts[1] };
+}
+
+let skipped = 0;
+for (const line of moves) {
+  const move = parseMove(line);
+  if (!move) {
+    skipped += 1;
+    continue;
+  }
+  console.log(`${move.piece} to ${move.square}`);
+}
+console.log(`skipped: ${skipped}`);
+if (skipped === 1 && skipped !== 0) console.log("one skipped");

@@ -1,0 +1,36 @@
+// stock moves: "sku +n" or "sku -n"
+const moves = [
+  "A12 +5", "B7 +3", "A12 -2", "C3 +10", "B7 -4",
+  "D1 +x", "C3 -1", "A12 +7", "bad", "E9 +0", "C3 -9",
+];
+
+const parseMove = (line) => {
+  const parts = line.trim().split(" ");
+  if (parts.length !== 2) return null;
+  const n = parseInt(parts[1], 10);
+  return Number.isNaN(n) ? null : { sku: parts[0], n };
+};
+
+const stock = new Map();
+let errors = 0;
+for (const line of moves) {
+  const move = parseMove(line);
+  if (!move) {
+    errors += 1;
+    continue;
+  }
+  stock.set(move.sku, (stock.get(move.sku) ?? 0) + move.n);
+}
+
+const skus = [...stock.keys()].sort();
+for (const sku of skus) {
+  const n = stock.get(sku);
+  const flag = n < 0 ? " SHORT" : n === 0 ? " empty" : "";
+  console.log(`${sku.padEnd(4)}${String(n).padStart(4)}${flag}`);
+}
+
+const total = [...stock.values()].reduce((a, b) => a + b, 0);
+const short = skus.filter((s) => stock.get(s) < 0);
+const anyEmpty = skus.some((s) => stock.get(s) === 0);
+console.log(`total: ${total}, short: ${short.length ? short.join(",") : "none"}`);
+console.log(`errors: ${errors}${anyEmpty ? ", some empty" : ""}`);

@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-16
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1448, the second task of the JavaScript
+series.
+
+- `const parseMove = (line) => {` over lines is a function, told as `function parseMove(...)` is: `type Move { sku:
+  Text; n: Int; } fn parseMove(line: Text) -> (Move, Bool) {`; its `};` is `}`.
+- In a function that gives `null` too, `return Number.isNaN(n) ? null : { sku: parts[0], n };` is `if !nOk { ret (new
+  Move { }, false); } ret (new Move { sku: parts[0], n: n }, true);`, and the record its object makes is learned from
+  it.
+- A value named `move`, `const move = parseMove(line);`, is told: Rust's `move` is a word of its own only before a
+  closure's `|`.
+- `[...stock.values()].reduce((a, b) => a + b, 0)` is `sum(values(stock))`; the type of a `collect::<...>()` in the
+  middle of a chain no longer goes on the `let`.
+- A record a JavaScript function makes, `Reading` from `const reading = parseReading(text);`, was refused when the
+  TypeScript reader's state, left from before the JavaScript layer ran, held a record of that name; that state is
+  cleared first.
+
 ## 2026-12-11-15
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

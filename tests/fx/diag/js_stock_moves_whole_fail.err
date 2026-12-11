@@ -1,0 +1,6 @@
+`type Move { sku: Text; n: Int; } fn parseMove(line: Text) -> (Move, Bool) {`
+`if !nOk { ret (new Move { }, false); } ret (new Move { sku: parts[0], n: n }, true);`
+`let (move, moveOk) = parseMove(line);`
+`stock[move.sku] = get(stock, move.sku, 0) + move.n;`
+`let total: Int = sum(values(stock));`
+!still JavaScript

@@ -1,0 +1,4 @@
+`type Reading { name: Text; value: Int; } fn parseReading(text: Text) -> (Reading, Bool) {`
+`if !valueOk { ret (new Reading { }, false); } ret (new Reading { name: parts[0], value: value }, true);`
+`let (reading, readingOk) = parseReading(text);`
+!still JavaScript

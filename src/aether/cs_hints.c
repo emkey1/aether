@@ -470,6 +470,9 @@ static bool isKeyword(int i) {
     const char *const *kw = g_rust ? rk : kKeywords;
     /* C#'s `out` and `ref` are names in Java and C++, and in Aether (`Order &out`, a model tester's round 1408) */
     if (g_java && (spanIs(g_t[i].a, g_t[i].b, "out") || spanIs(g_t[i].a, g_t[i].b, "ref"))) return false;
+    /* Rust's `move` only before a closure's `|`: JavaScript's `const move = parseMove(line);` names a value (a model
+       tester's JavaScript series, walked ahead of round 1448) */
+    if (g_rust && spanIs(g_t[i].a, g_t[i].b, "move") && !tIs(i + 1, "|") && !tIs(i + 1, "||")) return false;
     for (int k = 0; kw[k]; k++)
         if (spanIs(g_t[i].a, g_t[i].b, kw[k])) return true;
     return false;
@@ -6691,7 +6694,7 @@ static bool rustAethLine(SLine *L) {
     for (int i = 0; i < g_nt; i++) {
         if (g_t[i].k == CS_K_ID)
             for (int k = 0; ids[k]; k++)
-                if (tIs(i, ids[k])) return false;
+                if (tIs(i, ids[k]) && !(!strcmp(ids[k], "move") && !tIs(i + 1, "|") && !tIs(i + 1, "||"))) return false;
         if (g_t[i].k == CS_K_STR && g_t[i].chr) return false;
         if (tIs(i, "::") || tIs(i, "&") || tIs(i, "|") || tIs(i, "=>") || tIs(i, "?") || tIs(i, "..=")) return false;
         if (tIs(i, "!") && i > 0 && g_t[i - 1].k == CS_K_ID && !tIs(i - 1, "if") && !tIs(i - 1, "while") &&
@@ -14322,7 +14325,10 @@ static bool tsDecl0(int i, int j, SBuf *o) {
     size_t rl = strlen(rb);
     const char *tf = NULL; /* the last: `.collect::<Vec<&str>>().iter().map(|s| s.trim()).collect::<...>()` (round 1400) */
     for (const char *s = strstr(rb, ".collect::<"); s; s = strstr(s + 1, ".collect::<")) tf = s;
-    if (tf && !strcmp(tf + strlen(tf) - 3, ">()") && (size_t)(tf - rb) + 11 < rl) {
+    /* only when the `collect` ends the chain: `[...m.values()].reduce(...)` is `...collect::<Vec<i64>>().iter().sum::<i64>()`
+       (a model tester's JavaScript series, walked ahead of round 1448) */
+    if (tf && !strcmp(tf + strlen(tf) - 3, ">()") && (size_t)(tf - rb) + 11 < rl &&
+        !memchr(tf + 11, '(', rl - (size_t)(tf - rb) - 11 - 3)) {
         char lt[48];
         snprintf(lt, sizeof(lt), "%.*s", (int)(rl - (size_t)(tf - rb) - 11 - 3), tf + 11);
         bputf(o, "let mut %s: %s = %.*s.collect();", nm, at[0] ? at : lt, (int)(tf - rb), rb);
@@ -14556,6 +14562,20 @@ static bool tsStmt(int i, int j, SBuf *o) {
             return o->ok;
         }
         char t0[48];
+        if (g_tss.opt) {
+            /* `return Number.isNaN(n) ? null : { sku: parts[0], n };` is `if !nOk { return None; } return Some(...);`
+               (a model tester's JavaScript series, walked ahead of round 1448) */
+            int q = kTop(i + 1, j, "?"), c2 = q > i + 1 ? kTop(q + 1, j, ":") : -1;
+            bool nf = q > i + 1 && c2 == q + 2 && kIs(q + 1, "null"), nl = q > i + 1 && c2 > q + 1 && c2 == j - 2 && kIs(j - 1, "null");
+            if (nf || nl) {
+                bput(o, nl ? "if !(" : "if ");
+                if (!tsX(i + 1, q, o, t0, sizeof(t0))) return false;
+                bput(o, nl ? ") { return None; } return Some(" : " { return None; } return Some(");
+                if (!tsXAs(nf ? c2 + 1 : q + 1, nf ? j : c2, g_tss.ret, o, t0, sizeof(t0))) return false;
+                bput(o, ");");
+                return o->ok;
+            }
+        }
         bput(o, g_tss.opt ? "return Some(" : "return ");
         if (!tsXAs(i + 1, j, g_tss.ret, o, t0, sizeof(t0))) return false;
         bput(o, g_tss.opt ? ");" : ";");
@@ -15526,6 +15546,8 @@ typedef struct {
     TsTy obj;                  /* the record its `return { ... }` makes */
     bool hasObj;
     int po;                    /* its `(`'s token: 2 after `function f`, 1 for a class's method or constructor */
+    bool arrow;                /* `const f = (x) => {` over lines: told as `function f(x) {` */
+    int depth, tail;           /* an arrow's: the depth its head opens at, and the line of its `};` */
 } JsFn;
 
 /* a class (round 1400): its constructor is the function named for it, its methods `Class.method`, and a field that
@@ -16076,16 +16098,27 @@ static void jsStmt(JsFn *F, int l) {
     /* `return x;` */
     if (kIs(k0, "return") && F) {
         int e = jsExprEnd(k0 + 1, g_tkn);
+        /* the object it gives: `return { ... };`, or a branch of `return c ? null : { sku: parts[0], n };`, which gives
+           `null` too (a model tester's JavaScript series, walked ahead of round 1448) */
+        int ob = -1;
+        if (kIs(k0 + 1, "{") && kCloseOf(k0 + 1) == e - 1) ob = k0 + 1;
+        else {
+            int q = kTop(k0 + 1, e, "?"), c2 = q > k0 + 1 ? kTop(q + 1, e, ":") : -1;
+            if (c2 == q + 2 && kIs(q + 1, "null") && kIs(c2 + 1, "{") && kCloseOf(c2 + 1) == e - 1) ob = c2 + 1;
+            else if (c2 > q && kIs(q + 1, "{") && kCloseOf(q + 1) == c2 - 1 && c2 + 2 == e && kIs(c2 + 1, "null")) ob = q + 1;
+            if (ob > 0) F->null = true;
+        }
+        int oc = ob > 0 ? kCloseOf(ob) : -1;
         if (e == k0 + 2 && (kIs(k0 + 1, "null") || kIs(k0 + 1, "undefined"))) F->null = true;
-        else if (kIs(k0 + 1, "{") && kCloseOf(k0 + 1) == e - 1) {
+        else if (ob > 0) {
             /* `return { region, product, amount };`: its fields' types */
             TsTy R;
             memset(&R, 0, sizeof(R));
             snprintf(R.name, sizeof(R.name), "%s", F->obj.name);
             bool all = true;
-            for (int p = k0 + 2; p < e - 1 && R.nf < 12;) {
-                int fe = kTop(p, e - 1, ",");
-                if (fe < 0) fe = e - 1;
+            for (int p = ob + 1; p < oc && R.nf < 12;) {
+                int fe = kTop(p, oc, ",");
+                if (fe < 0) fe = oc;
                 if (!kId(p) || fe == p) {
                     all = false;
                     break;
@@ -16182,6 +16215,10 @@ static void jsStmt(JsFn *F, int l) {
 /* the program read as TypeScript, line for line; NULL if it has no JavaScript's untyped names to type */
 static const char *jsTypes(const char *src) {
     memset(&g_js, 0, sizeof(g_js));
+    /* the TypeScript reader's state is left from before tsRewrite runs on this program: a record named `Reading` here
+       was refused because a stale one of that name was in it (a model tester's JavaScript series, walked ahead of
+       round 1448) */
+    memset(&g_tss, 0, sizeof(g_tss));
     free(g_jsText);
     g_jsText = NULL;
     int nl = 1;
@@ -16218,6 +16255,9 @@ static const char *jsTypes(const char *src) {
         int dd = 0, d0 = cdepth;
         for (int k = 0; k < g_tkn; k++) dd += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
         cdepth += dd;
+        for (int f = 0; f < g_js.nfn; f++)
+            if (g_js.fn[f].arrow && !g_js.fn[f].tail && l > g_js.fn[f].head && cdepth <= g_js.fn[f].depth)
+                g_js.fn[f].tail = l;
         if (clsAt >= 0 && cdepth <= clsD) {
             clsAt = -1;
             continue;
@@ -16233,6 +16273,7 @@ static const char *jsTypes(const char *src) {
         }
         int po = 2;
         char fname[64];
+        bool arrow = false;
         if (clsAt >= 0 && d0 == clsD + 1 && kId(0) && kIs(1, "(")) {
             /* its `constructor(name) {`, the function named for the class, and `borrow(book) {`, `Member.borrow` */
             char mn[32];
@@ -16242,16 +16283,25 @@ static const char *jsTypes(const char *src) {
             po = 1;
         } else if (kIs(0, "function") && kId(1) && kIs(2, "("))
             kText(1, fname, sizeof(fname));
-        else
+        else if ((kIs(0, "const") || kIs(0, "let")) && kId(1) && kIs(2, "=") && kIs(3, "(") && kCloseOf(3) > 3 &&
+                 kIs(kCloseOf(3) + 1, "=>") && kIs(kCloseOf(3) + 2, "{") && kCloseOf(3) + 3 == g_tkn && d0 == 0) {
+            /* `const parseMove = (line) => {` over lines: a function (a model tester's JavaScript series, walked ahead
+               of round 1448) */
+            kText(1, fname, sizeof(fname));
+            po = 3;
+            arrow = true;
+        } else
             continue;
         if (g_js.nfn >= 12 || strlen(fname) >= 32) continue;
         int c = kCloseOf(po);
-        if (c < 0 || !kIs(c + 1, "{")) continue;
+        if (c < 0 || !kIs(c + (arrow ? 2 : 1), "{")) continue;
         JsFn *F = &g_js.fn[g_js.nfn++];
         memset(F, 0, sizeof(*F));
         snprintf(F->name, sizeof(F->name), "%s", fname);
         F->head = l;
         F->po = po;
+        F->arrow = arrow;
+        F->depth = d0;
         for (int p = po + 1; p < c && F->np < 6;) {
             int e = kTop(p, c, ",");
             if (e < 0) e = c;
@@ -16284,10 +16334,13 @@ static const char *jsTypes(const char *src) {
             if (!tsLexAt(a, b)) continue;
             int dd = 0;
             for (int k = 0; k < g_tkn; k++) dd += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
-            if (kIs(0, "function") && kId(1)) {
+            JsFn *AF = NULL;
+            for (int f = 0; f < g_js.nfn; f++)
+                if (g_js.fn[f].arrow && g_js.fn[f].head == l) AF = &g_js.fn[f];
+            if ((kIs(0, "function") && kId(1)) || AF) {
                 char nm[32];
                 kText(1, nm, sizeof(nm));
-                JsFn *F = jsFnOf(nm);
+                JsFn *F = AF ? AF : jsFnOf(nm);
                 if (F && sp < 16) {
                     stack[sp] = F;
                     depth[sp++] = d;
@@ -16431,7 +16484,13 @@ static const char *jsTypes(const char *src) {
                 else snprintf(rs, sizeof(rs), ": %s%s", tw, F->null ? " | null" : "");
             } else if (F->null)
                 all = false;
-            if (all && pb.ok && c > 0) {
+            if (all && pb.ok && c > 0 && F->arrow && kIs(c + 1, "=>")) {
+                /* `const parseMove = (line) => {` is `function parseMove(line: string): Move | null {` */
+                bputn(&o, ls[l], (size_t)(g_tk[0].a - ls[l]));
+                bputf(&o, "function %s(%s)%s {", F->name, ps, rs);
+                continue;
+            }
+            if (all && pb.ok && c > 0 && !F->arrow) {
                 bputn(&o, ls[l], (size_t)(g_tk[F->po].b - ls[l]));
                 bput(&o, ps);
                 bputn(&o, g_tk[c].a, 1);
@@ -16439,6 +16498,15 @@ static const char *jsTypes(const char *src) {
                 bputn(&o, g_tk[c].b, (size_t)(le - g_tk[c].b));
                 continue;
             }
+        }
+        bool tail = false;
+        for (int f = 0; f < g_js.nfn; f++)
+            if (g_js.fn[f].arrow && g_js.fn[f].tail == l && g_js.fn[f].ret[0]) tail = true;
+        if (lexed && tail && g_tkn == 2 && kIs(0, "}") && kIs(1, ";")) {
+            /* its `};` */
+            bputn(&o, ls[l], (size_t)(g_tk[0].a - ls[l]));
+            bput(&o, "}");
+            continue;
         }
         JsBox *B = NULL;
         for (int x = 0; x < g_js.nbox; x++)

@@ -1,0 +1,23 @@
+// readings: "name=value"
+const readings = [
+  "temp=21", "hum=x", "bad", "wind=7",
+];
+
+const parseReading = (text) => {
+  const parts = text.split("=");
+  if (parts.length !== 2) return null;
+  const value = parseInt(parts[1], 10);
+  return Number.isNaN(value) ? null : { name: parts[0], value };
+};
+
+let bad = 0;
+for (const text of readings) {
+  const reading = parseReading(text);
+  if (!reading) {
+    bad += 1;
+    continue;
+  }
+  console.log(`${reading.name}: ${reading.value}`);
+}
+console.log(`bad: ${bad}`);
+if (bad === 0 && bad !== 1) console.log("none bad");
