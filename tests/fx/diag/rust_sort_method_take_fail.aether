@@ -1,0 +1,27 @@
+#[derive(Debug, Clone)]
+struct Parcel {
+    id: String,
+    weight: f64,
+}
+
+impl Parcel {
+    fn cost(&self) -> f64 {
+        self.weight * 2.0
+    }
+}
+
+fn main() {
+    let parcels = vec![
+        Parcel { id: "a".to_string(), weight: 1.0 },
+        Parcel { id: "b".to_string(), weight: 3.0 },
+        Parcel { id: "c".to_string(), weight: 2.0 },
+    ];
+    let mut sorted = parcels.clone();
+    let top: Vec<String> = sorted.iter().take(2).map(|p| p.id.clone()).collect();
+    println!("{}", top.join(" > "));
+    println!("dearest: {}", sorted.iter().take(2).map(|p| p.id.clone()).collect::<Vec<_>>().join(" > "));
+    sorted.sort_by(|a, b| b.cost().partial_cmp(&a.cost()).unwrap());
+    println!("{}", sorted[0].id);
+    sorted.sort_by(|a, b| a.cost().partial_cmp(&b.cost()).unwrap().then(a.id.cmp(&b.id)));
+    println!("{}", sorted[0].id);
+}

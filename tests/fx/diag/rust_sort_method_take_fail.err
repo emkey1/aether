@@ -1,0 +1,4 @@
+`let top: Text[] = []; loop parcel in sorted[0..min_of([2, length(sorted)])] { top = top + [parcel.id]; }`
+`type ParcelRow { parcel: Parcel; cost: Real; } let parcelRows: ParcelRow[] = []; loop parcel in sorted { parcelRows = parcelRows + [new ParcelRow { parcel: parcel, cost: parcelCost(parcel) }]; } parcelRows = sorted_by_desc(parcelRows, "cost"); sorted = []; loop row in parcelRows { sorted = sorted + [row.parcel]; }`
+parcelRows2 = sorted_by(sorted_by(parcelRows2, "id"), "cost");
+!still Rust

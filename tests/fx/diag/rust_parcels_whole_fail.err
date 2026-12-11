@@ -1,0 +1,7 @@
+`fn parse(line: Text) -> (Parcel, Text) {`
+`let (weight, weightOk) = try_parse_real(parts[1]); if !weightOk { ret (new Parcel { }, "bad weight: " + parts[1]); }`
+`ret (new Parcel { id: parts[0], weight: weight, zone: zone }, "");`
+`let (p, pErr) = parse(line); if pErr == "" { parcels = parcels + [p]; } else { errors = errors + [pErr]; }`
+parcelRows = sorted_by_desc(sorted_by(parcelRows, "id"), "cost");
+loop parcel in sorted[0..min_of([2, length(sorted)])]
+!still Rust

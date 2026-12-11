@@ -1,0 +1,31 @@
+#[derive(Debug)]
+struct Item {
+    name: String,
+    price: f64,
+}
+
+fn parse(line: &str) -> Result<Item, String> {
+    let parts: Vec<&str> = line.split('=').collect();
+    if parts.len() != 2 {
+        return Err(format!("no '=' in {}", line));
+    }
+    let price: f64 = parts[1].trim().parse().map_err(|_| format!("bad price for {}", parts[0]))?;
+    Ok(Item { name: parts[0].trim().to_string(), price })
+}
+
+fn main() {
+    let lines = ["tea = 2.5", "cake=x", "jam", "bun = 1.25"];
+    let mut items = Vec::new();
+    let mut problems = Vec::new();
+    for line in lines.iter() {
+        match parse(line) {
+            Ok(item) => items.push(item),
+            Err(e) => problems.push(e),
+        }
+    }
+    let total: f64 = items.iter().map(|i| i.price).sum();
+    println!("{} items, {:.2} in all", items.len(), total);
+    for p in &problems {
+        println!("problem: {}", p);
+    }
+}

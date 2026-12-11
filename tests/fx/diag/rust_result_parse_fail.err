@@ -1,0 +1,8 @@
+`fn parse(line: Text) -> (Item, Text) {`
+`ret (new Item { }, "no '=' in " + line);`
+`let (price, priceOk) = try_parse_real(trim(parts[1])); if !priceOk { ret (new Item { }, "bad price for " + parts[0]); }`
+`ret (new Item { name: trim(parts[0]), price: price }, "");`
+`let items: Item[] = [];`
+`let problems: Text[] = [];`
+`let (item, itemErr) = parse(line); if itemErr == "" { items = items + [item]; } else { problems = problems + [itemErr]; }`
+!still Rust

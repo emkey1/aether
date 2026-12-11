@@ -535,6 +535,7 @@ typedef struct {
     char pt[8][64];
     char ret[64];
     bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
+    bool res; /* Rust's `-> Result<T, String>`: in Aether `(T, Text)`, the text `""` when it is `Ok` */
     char outName[32]; /* `bool TryParse(string s, out T x)`: a pair too, `(T, Bool)`, x a local (round 1420) */
     /* Rust: a method of `impl owner`, `meth` in Rust's words; self says its first parameter is the owner */
     char owner[48], meth[32];
@@ -994,6 +995,9 @@ typedef struct {
     /* an optional: s is the value, has the test that it is there */
     bool opt;
     char has[300];
+    /* a `Result` function's value, an optional too: err names its error text */
+    bool res;
+    char err[48];
     bool nil;
     /* a tuple, `(a, b)`: its tokens */
     bool tup;
@@ -1052,9 +1056,9 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     snprintf(v->t, sizeof(v->t), "%s", t);
     v->pr = pr;
     v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = v->tree = v->ins = v->cmp = v->enm = false;
-    v->mref = v->cmpr = v->done = v->mget = v->pk = v->rnd0 = false;
+    v->mref = v->cmpr = v->done = v->mget = v->pk = v->rnd0 = v->res = false;
     v->nsk = v->nck = v->ntp = 0;
-    v->has[0] = '\0';
+    v->has[0] = v->err[0] = '\0';
     return true;
 }
 
@@ -1533,6 +1537,34 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         xset(v, F->ret, CS_P_ATOM, "%s", nv);
         v->opt = true;
         snprintf(v->has, sizeof(v->has), "%s", ok);
+        cx->forms |= CS_F_OPT;
+        return true;
+    }
+    if (F && F->res) {
+        /* a `Result` function's call: its pair before the line, `let (p, pErr) = parse(line);`; it is `Ok` when the
+           text is `""` (walked ahead of round 1474) */
+        char args[1300];
+        SBuf b;
+        binit(&b, args, sizeof(args));
+        if (na != F->np) return false;
+        for (int i = 0; i < na; i++) {
+            if (a[i].v.pipe || a[i].v.opt || a[i].out) return false;
+            XV x = a[i].v;
+            if (!strcmp(F->pt[i], "Real")) asReal(&x);
+            bputf(&b, "%s%s", i ? ", " : "", x.s);
+        }
+        if (!b.ok) return false;
+        char nv[48], en[48], eb[64];
+        freshName(cx, cx->declName[0] ? cx->declName : "value", nv, sizeof(nv));
+        snprintf(eb, sizeof(eb), "%sErr", nv);
+        freshName(cx, eb, en, sizeof(en));
+        if (!preAdd(cx, "let (%s, %s) = %s(%s);", nv, en, nm, args)) return false;
+        addVs(cx, nv, F->ret, scopeEnd(cx, cx->line));
+        addVs(cx, en, "Text", scopeEnd(cx, cx->line));
+        xset(v, F->ret, CS_P_ATOM, "%s", nv);
+        v->opt = v->res = true;
+        snprintf(v->has, sizeof(v->has), "%s == \"\"", en);
+        snprintf(v->err, sizeof(v->err), "%s", en);
         cx->forms |= CS_F_OPT;
         return true;
     }
@@ -3389,7 +3421,7 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         return fmtSpec(r, s, sl - 1, v);
     }
     if ((!strcmp(m, "Take") || !strcmp(m, "Skip")) && call && na == 1 && !strcmp(a[0].v.t, "Int") && !r->opt &&
-        (r->pipe || isList(t)) && (r->pipe || r->srt || !wordOnly(r->s)) && !g_rust) {
+        (r->pipe || isList(t)) && (r->pipe || r->srt || !wordOnly(r->s))) {
         /* `.sorted(...).limit(3)`, `.OrderBy(...).Take(3)`: the list named first, then cut, not sorted twice (a model
            tester's Java series, walked ahead of round 1470) */
         XV l = *r;
@@ -5529,6 +5561,13 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             XV f = a[0].v;
             return rustBestBy(cx, &l, m, &f, v) ? 1 : -1;
         }
+        if (call && na == 1 && (!strcmp(m, "take") || !strcmp(m, "skip")) && !strcmp(a[0].v.t, "Int") && !a[0].v.clo &&
+            !a[0].v.opt) {
+            /* `.iter().take(2)` (walked ahead of round 1474) */
+            snprintf(mo, mn, "%s", m[0] == 't' ? "Take" : "Skip");
+            cx->forms |= CS_F_LINQ;
+            return 0;
+        }
         static const struct {
             const char *rm, *c;
             int na;
@@ -5673,13 +5712,27 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
     int cb = closeOf(ob);
     if (cb < 0 || cb > me) return false;
     XV s;
-    if (!xSub(cx, ms + 1, ob, &s) || s.pk || s.pipe || s.clo || s.tup) return false;
+    /* a `Result` call's pair takes its `Ok` arm's name: `match parse(line) { Ok(p) => ...` reads `let (p, pErr) =
+       parse(line);` (walked ahead of round 1474) */
+    char dn0[48];
+    snprintf(dn0, sizeof(dn0), "%s", cx->declName);
+    if (!cx->declName[0] && g_t[ms + 1].k == CS_K_ID && tIs(ms + 2, "(") && tIs(ob + 1, "Ok") && tIs(ob + 2, "(") &&
+        g_t[ob + 3].k == CS_K_ID && tIs(ob + 4, ")")) {
+        char fnm[48], bn[48];
+        tokText(ms + 1, fnm, sizeof(fnm));
+        tokText(ob + 3, bn, sizeof(bn));
+        SFn *RF = findFn(cx, fnm);
+        if (RF && RF->res && !findVs(cx, bn)) snprintf(cx->declName, sizeof(cx->declName), "%s", bn);
+    }
+    bool sok = xSub(cx, ms + 1, ob, &s);
+    snprintf(cx->declName, sizeof(cx->declName), "%s", dn0);
+    if (!sok || s.pk || s.pipe || s.clo || s.tup) return false;
     /* an `Option`: `Some(b) => ...` is its test, b its value; `None => ...` the test's negation */
     if (s.opt && (!s.has[0] || strlen(s.s) >= sizeof(((SVar *)0)->alias))) return false;
     if (!s.opt && strcmp(s.t, "Text") && !isNum(s.t)) return false;
     char vt[64] = "";
     if (want) snprintf(vt, sizeof(vt), "%s", want);
-    int n = 0, nEnum = 0;
+    int n = 0, nEnum = 0, resSeen = 0;
     bool open = false;
     SEnum *En = NULL;
     for (int q = ob + 1; q < cb;) {
@@ -5700,7 +5753,30 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
             }
         }
         char test[600];
-        if (s.opt) {
+        if (s.opt && s.res) {
+            /* a `Result`: `Ok(p) => ...` is its test, p its value; `Err(e) => ...` the error's text not `""`, e that
+               text */
+            if (tIs(q, "Ok") && tIs(q + 1, "(") && g_t[q + 2].k == CS_K_ID && tIs(q + 3, ")") && q + 4 == pe) {
+                char bn[48];
+                tokText(q + 2, bn, sizeof(bn));
+                snprintf(test, sizeof(test), "%s", resSeen == 2 && guard < q ? "true" : s.has);
+                bindAlias(cx, bn, s.t, s.s);
+                resSeen |= 1;
+            } else if (tIs(q, "Err") && tIs(q + 1, "(") && (g_t[q + 2].k == CS_K_ID || tIs(q + 2, "_")) && tIs(q + 3, ")") &&
+                       q + 4 == pe) {
+                char bn[48];
+                tokText(q + 2, bn, sizeof(bn));
+                /* after `Ok(p) => ...`, `Err(e) => ...` is the `else` */
+                if (resSeen == 1 && guard < q) snprintf(test, sizeof(test), "true");
+                else snprintf(test, sizeof(test), "%s != \"\"", s.err);
+                if (strcmp(bn, "_")) bindAlias(cx, bn, "Text", s.err);
+                resSeen |= 2;
+            } else if (tIs(q, "_") && q + 1 == pe)
+                snprintf(test, sizeof(test), "true");
+            else
+                return false;
+            cx->forms |= CS_F_OPT;
+        } else if (s.opt) {
             if (tIs(q, "Some") && tIs(q + 1, "(") && g_t[q + 2].k == CS_K_ID && tIs(q + 3, ")") && q + 4 == pe) {
                 char bn[48];
                 tokText(q + 2, bn, sizeof(bn));
@@ -5954,9 +6030,16 @@ static bool rustCmpOf(int k, int e, const char *pa, const char *pb, bool *desc, 
     if (!a1 && !b1) return false;
     int q = k + 1;
     field[0] = '\0';
+    bool meth = false;
     if (tIs(q, ".") && (g_t[q + 1].k == CS_K_ID || g_t[q + 1].k == CS_K_NUM) && !tIs(q + 2, "(")) {
         snprintf(field, fn, "%.*s", (int)(g_t[q + 1].b - g_t[q + 1].a), g_t[q + 1].a);
         q += 2;
+    } else if (tIs(q, ".") && g_t[q + 1].k == CS_K_ID && tIs(q + 2, "(") && tIs(q + 3, ")") && !tIs(q + 1, "cmp") &&
+               !tIs(q + 1, "partial_cmp")) {
+        /* `b.cost().partial_cmp(&a.cost())`: a method's value, the field `cost()` (walked ahead of round 1474) */
+        snprintf(field, fn, "%.*s()", (int)(g_t[q + 1].b - g_t[q + 1].a), g_t[q + 1].a);
+        meth = true;
+        q += 4;
     }
     if (!tIs(q, ".") || !(tIs(q + 1, "cmp") || tIs(q + 1, "partial_cmp")) || !tIs(q + 2, "(")) return false;
     int c = closeOf(q + 2);
@@ -5965,7 +6048,12 @@ static bool rustCmpOf(int k, int e, const char *pa, const char *pb, bool *desc, 
     while (r < c && (tIs(r, "*") || tIs(r, "&"))) r++;
     if (!(tIs(r, a1 ? pb : pa))) return false;
     int r2 = r + 1;
-    if (field[0]) {
+    if (meth) {
+        if (!tIs(r2, ".") || strncmp(g_t[r2 + 1].a, field, (size_t)(g_t[r2 + 1].b - g_t[r2 + 1].a)) ||
+            strlen(field) != (size_t)(g_t[r2 + 1].b - g_t[r2 + 1].a) + 2 || !tIs(r2 + 2, "(") || !tIs(r2 + 3, ")"))
+            return false;
+        r2 += 4;
+    } else if (field[0]) {
         if (!tIs(r2, ".") || !spanIs(g_t[r2 + 1].a, g_t[r2 + 1].b, field)) return false;
         r2 += 2;
     }
@@ -6014,6 +6102,75 @@ static bool rustSortBy(SCx *cx, const char *xs, const char *lt, int s, int e, SB
         nk++;
         f.cloTo = sl;
         break;
+    }
+    bool comp = false;
+    for (int i = 0; i < nk; i++)
+        if (strchr(keys[i], '(')) comp = true;
+    if (comp) {
+        /* a key a method gives, `b.cost()`: a row type that holds the item and its keys, the rows sorted, then the items
+           in their order (a model tester's Rust series, walked ahead of round 1474) */
+        if (!T || T->tup || cx->nty >= 24) return false;
+        char ev[48], lb[48], rt[48], rtb[48], rows[48], rowsb[48], rowv[48], kn[4][48], kt[4][64], kv[4][200];
+        lowFirst(et, lb, sizeof(lb));
+        freshName(cx, lb, ev, sizeof(ev));
+        for (int i = 0; i < nk; i++) {
+            char *op = strchr(keys[i], '(');
+            if (op) {
+                char m[40], fnm[96];
+                snprintf(m, sizeof(m), "%.*s", (int)(op - keys[i]), keys[i]);
+                rustMethodName(et, m, fnm, sizeof(fnm));
+                SFn *F = findFn(cx, fnm);
+                if (!F || F->np != 1 || F->opt || F->res || strcmp(F->pt[0], et) || (!isNum(F->ret) && strcmp(F->ret, "Text")))
+                    return false;
+                snprintf(kn[i], sizeof(kn[i]), "%s", m);
+                snprintf(kt[i], sizeof(kt[i]), "%s", F->ret);
+                snprintf(kv[i], sizeof(kv[i]), "%s(%s)", fnm, ev);
+            } else {
+                const char *ft = fieldTy(T, keys[i]);
+                if (!keys[i][0] || !ft || (!isNum(ft) && strcmp(ft, "Text"))) return false;
+                snprintf(kn[i], sizeof(kn[i]), "%s", keys[i]);
+                snprintf(kt[i], sizeof(kt[i]), "%s", ft);
+                snprintf(kv[i], sizeof(kv[i]), "%s.%s", ev, keys[i]);
+            }
+            if (!strcmp(kn[i], ev)) snprintf(kn[i], sizeof(kn[i]), "key%d", i + 1);
+            for (int j = 0; j < i; j++)
+                if (!strcmp(kn[i], kn[j])) return false;
+        }
+        snprintf(rtb, sizeof(rtb), "%sRow", et);
+        snprintf(rt, sizeof(rt), "%s", rtb);
+        for (int q = 2; q < 9 && findTy(cx, rt); q++) snprintf(rt, sizeof(rt), "%s%d", rtb, q);
+        if (findTy(cx, rt)) return false;
+        snprintf(rowsb, sizeof(rowsb), "%sRows", ev);
+        freshName(cx, rowsb, rows, sizeof(rows));
+        freshName(cx, "row", rowv, sizeof(rowv));
+        bputf(o, "type %s { %s: %s;", rt, ev, et);
+        for (int i = 0; i < nk; i++) bputf(o, " %s: %s;", kn[i], kt[i]);
+        bputf(o, " } let %s: %s[] = []; loop %s in %s { %s = %s + [new %s { %s: %s", rows, rt, ev, xs, rows, rows, rt, ev, ev);
+        for (int i = 0; i < nk; i++) bputf(o, ", %s: %s", kn[i], kv[i]);
+        bput(o, " }]; } ");
+        char acc[1300];
+        snprintf(acc, sizeof(acc), "%s", rows);
+        for (int i = nk - 1; i >= 0; i--) {
+            char tmp[1300];
+            snprintf(tmp, sizeof(tmp), "%s(%s, \"%s\")", desc[i] ? "sorted_by_desc" : "sorted_by", acc, kn[i]);
+            snprintf(acc, sizeof(acc), "%s", tmp);
+        }
+        bputf(o, "%s = %s; %s = []; loop %s in %s { %s = %s + [%s.%s]; }", rows, acc, xs, rowv, rows, xs, xs, rowv, ev);
+        STy *R = &cx->ty[cx->nty++];
+        memset(R, 0, sizeof(*R));
+        snprintf(R->name, sizeof(R->name), "%s", rt);
+        R->nf = nk + 1;
+        snprintf(R->fn[0], sizeof(R->fn[0]), "%s", ev);
+        snprintf(R->ft[0], sizeof(R->ft[0]), "%s", et);
+        for (int i = 0; i < nk && i < 15; i++) {
+            snprintf(R->fn[i + 1], sizeof(R->fn[0]), "%s", kn[i]);
+            snprintf(R->ft[i + 1], sizeof(R->ft[0]), "%s", kt[i]);
+        }
+        char rlt[64];
+        snprintf(rlt, sizeof(rlt), "%s[]", rt);
+        addVs(cx, rows, rlt, scopeEnd(cx, cx->line));
+        cx->forms |= CS_F_SORT | CS_F_TYPE;
+        return o->ok;
     }
     if (T && T->tup)
         for (int i = 0; i < nk; i++)
@@ -6205,6 +6362,92 @@ static bool rustLetPair(SCx *cx, int from, int to, SBuf *o) {
     return o->ok;
 }
 
+/* `let mut parcels = Vec::new();`: the type of what a later `parcels.push(x)` in the function adds, from x's text alone
+   (`Parcel { ... }`, `format!(...)`, a name an `Ok(x)` or `Err(x)` arm binds, a name already typed) (a model tester's
+   Rust series, walked ahead of round 1474) */
+static bool rustPushType(SCx *cx, const char *nm, char *et, size_t en) {
+    int last = cx->curFn >= 0 && cx->curFn < cx->nf ? cx->f[cx->curFn].end : cx->n - 1;
+    size_t nl = strlen(nm);
+    for (int l = cx->line + 1; l <= last && l < cx->n; l++) {
+        const char *a = cx->L[l].a, *b = cx->L[l].b;
+        for (const char *p = a; p + nl + 6 <= b; p++) {
+            if (strncmp(p, nm, nl) || strncmp(p + nl, ".push(", 6)) continue;
+            if (p > a && (isalnum((unsigned char)p[-1]) || p[-1] == '_' || p[-1] == '.')) continue;
+            const char *as = p + nl + 6, *ae = as;
+            int d = 1;
+            bool str = false;
+            for (; ae < b; ae++) {
+                if (str) {
+                    if (*ae == '\\') ae++;
+                    else if (*ae == '"') str = false;
+                    continue;
+                }
+                if (*ae == '"') str = true;
+                else if (*ae == '(') d++;
+                else if (*ae == ')' && --d == 0) break;
+            }
+            if (ae >= b) return false;
+            while (as < ae && *as == ' ') as++;
+            if (as >= ae) return false;
+            size_t al = (size_t)(ae - as);
+            if (!strncmp(as, "format!(", 8) || !strncmp(as, "String::from(", 13) ||
+                (al > 12 && !strncmp(ae - 12, ".to_string()", 12)) || (al > 11 && !strncmp(ae - 11, ".to_owned()", 11)) ||
+                *as == '"') {
+                snprintf(et, en, "Text");
+                return true;
+            }
+            const char *ie = as;
+            while (ie < ae && (isalnum((unsigned char)*ie) || *ie == '_')) ie++;
+            if (ie == as) return false;
+            char id[48];
+            snprintf(id, sizeof(id), "%.*s", (int)(ie - as), as);
+            const char *r = ie;
+            while (r < ae && *r == ' ') r++;
+            if (r < ae && *r == '{' && isupper((unsigned char)id[0])) {
+                if (!findTy(cx, id)) return false;
+                snprintf(et, en, "%s", id);
+                return true;
+            }
+            if (r != ae) return false;
+            SVar *V = findVs(cx, id);
+            if (V) {
+                if (isMap(V->ty) || isList(V->ty)) return false;
+                snprintf(et, en, "%s", V->ty);
+                return true;
+            }
+            /* a name an arm of `match f(x) {` binds: `Ok(p) => parcels.push(p),` */
+            char okp[64], errp[64], somep[64];
+            snprintf(okp, sizeof(okp), "Ok(%s)", id);
+            snprintf(errp, sizeof(errp), "Err(%s)", id);
+            snprintf(somep, sizeof(somep), "Some(%s)", id);
+            int kind = hasText(a, b, okp) ? 1 : hasText(a, b, errp) ? 2 : hasText(a, b, somep) ? 3 : 0;
+            if (!kind) return false;
+            for (int m = l; m > cx->line && m >= l - 4; m--) {
+                const char *ma = cx->L[m].a, *mb = cx->L[m].b, *mt = NULL;
+                for (const char *z = ma; z + 6 <= mb; z++)
+                    if (!strncmp(z, "match ", 6) && (z == ma || !isalnum((unsigned char)z[-1]))) {
+                        mt = z + 6;
+                        break;
+                    }
+                if (!mt) continue;
+                const char *fe = mt;
+                while (fe < mb && (isalnum((unsigned char)*fe) || *fe == '_')) fe++;
+                if (fe == mt || fe >= mb || *fe != '(') return false;
+                char fnm[48];
+                snprintf(fnm, sizeof(fnm), "%.*s", (int)(fe - mt), mt);
+                SFn *F = findFn(cx, fnm);
+                if (!F) return false;
+                if ((kind == 1 && F->res) || (kind == 3 && F->opt)) snprintf(et, en, "%s", F->ret);
+                else if (kind == 2 && F->res) snprintf(et, en, "Text");
+                else return false;
+                return true;
+            }
+            return false;
+        }
+    }
+    return false;
+}
+
 static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
     if (tIs(from + 1, "(")) return rustLetPair(cx, from, to, o);
     int k = from + 1;
@@ -6244,6 +6487,13 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
     } else if (colon > 0) {
         if (colon + 1 >= pe || !swType(cx, g_t[colon + 1].a, g_t[pe - 1].b, ty, sizeof(ty))) return false;
         tree = hasText(g_t[colon + 1].a, g_t[pe - 1].b, "BTree");
+    } else if (eq > 0 && nmTo == k + 1 && g_t[k].k == CS_K_ID && to == eq + 6 && tIs(eq + 1, "Vec") && tIs(eq + 2, "::") &&
+               tIs(eq + 3, "new") && tIs(eq + 4, "(") && tIs(eq + 5, ")")) {
+        /* `let mut parcels = Vec::new();`: a list of what a later `push` adds */
+        char vn[48], et[64];
+        tokText(k, vn, sizeof(vn));
+        if (!rustPushType(cx, vn, et, sizeof(et))) return false;
+        snprintf(ty, sizeof(ty), "%s[]", et);
     }
     if (eq > 0 && tIs(eq + 1, "match")) {
         if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
@@ -6265,6 +6515,63 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         bputf(o, "let %s: %s = %s; %s", nm, ty, zero, chain);
         addVs(cx, nm, ty, scopeEnd(cx, cx->line));
         cx->forms |= CS_F_DECL;
+        return o->ok;
+    }
+    if (eq > 0 && tIs(to - 1, "?") && tIs(to - 2, ")") && cx->curFn >= 0 && cx->curFn < cx->nf && cx->f[cx->curFn].res &&
+        nmTo == k + 1 && g_t[k].k == CS_K_ID) {
+        /* `let w: f64 = s.parse().map_err(|_| format!("bad weight: {}", s))?;` in a `Result` function: the parse, and
+           the function's `Err` when it fails (a model tester's Rust series, walked ahead of round 1474) */
+        int mo = -1;
+        for (int q = to - 3; q > eq; q--)
+            if (tIs(q, "(") && closeOf(q) == to - 2) {
+                mo = q;
+                break;
+            }
+        if (mo < 0 || !tIs(mo - 1, "map_err") || !tIs(mo - 2, ".") || !tIs(mo + 1, "|") || !tIs(mo + 3, "|") ||
+            !(tIs(mo + 2, "_") || g_t[mo + 2].k == CS_K_ID) || mo + 4 >= to - 2)
+            return false;
+        int e = mo - 2;
+        if (!tIs(e - 1, ")") || !tIs(e - 2, "(")) return false;
+        int q = e - 3;
+        char turbo[64] = "", pt[64] = "";
+        if (tIs(q, ">")) {
+            int lt = q;
+            while (lt > eq && !tIs(lt, "<")) lt--;
+            if (!tIs(lt - 1, "::")) return false;
+            snprintf(turbo, sizeof(turbo), "%.*s", (int)(g_t[q - 1].b - g_t[lt + 1].a), g_t[lt + 1].a);
+            q = lt - 2;
+        }
+        if (!tIs(q, "parse") || !tIs(q - 1, ".") || q - 1 <= eq + 1) return false;
+        if (turbo[0] && !swType(cx, turbo, turbo + strlen(turbo), pt, sizeof(pt))) return false;
+        if (!pt[0]) snprintf(pt, sizeof(pt), "%s", ty);
+        if (!isNum(pt) || (ty[0] && strcmp(ty, pt))) return false;
+        XV src, msg;
+        if (!xSub(cx, eq + 1, q - 1, &src) || strcmp(src.t, "Text") || src.opt || src.pipe) return false;
+        if (g_t[mo + 2].k == CS_K_ID && !tIs(mo + 2, "_")) {
+            /* `|e| e.to_string()` reads Rust's own message, which Aether has not */
+            char en[48];
+            tokText(mo + 2, en, sizeof(en));
+            for (int z = mo + 4; z < to - 2; z++)
+                if (tIs(z, en)) return false;
+        }
+        int sl = g_lim;
+        g_lim = to - 2;
+        bool mok = xSub(cx, mo + 4, to - 2, &msg);
+        g_lim = sl;
+        if (!mok || strcmp(msg.t, "Text") || msg.opt || msg.pipe || msg.clo) return false;
+        char nm[48], okn[48], hb[64], zero[80];
+        tokText(k, nm, sizeof(nm));
+        snprintf(hb, sizeof(hb), "%sOk", nm);
+        freshName(cx, hb, okn, sizeof(okn));
+        SFn *F = &cx->f[cx->curFn];
+        zeroOf(F->ret, zero, sizeof(zero));
+        bool uns = colon > 0 && *g_t[colon + 1].a == 'u' && !strcmp(pt, "Int");
+        bputf(o, "let (%s, %s) = try_parse_%s(%s); if !%s", nm, okn, !strcmp(pt, "Int") ? "int" : "real", src.s, okn);
+        if (uns) bputf(o, " || %s < 0", nm);
+        bputf(o, " { ret (%s, %s); }", zero, msg.s);
+        addVs(cx, nm, pt, scopeEnd(cx, cx->line));
+        addVs(cx, okn, "Bool", scopeEnd(cx, cx->line));
+        cx->forms |= CS_F_TRY | CS_F_DECL | CS_F_OPT;
         return o->ok;
     }
     if (eq > 0 && tIs(to - 1, "?") && cx->curFn >= 0 && cx->curFn < cx->nf && cx->f[cx->curFn].opt && nmTo == k + 1 &&
@@ -6869,6 +7176,28 @@ static bool rustOptVal(SCx *cx, int from, int to, SFn *F, char *out, size_t n) {
     return snprintf(out, n, "(%s, true)", x.s) < (int)n;
 }
 
+/* `Ok(e)` or `Err(m)` as a `Result` function's value: its pair, `(e, "")` or `(zero, m)` (walked ahead of round 1474) */
+static bool rustResVal(SCx *cx, int from, int to, SFn *F, char *out, size_t n) {
+    bool ok = tIs(from, "Ok");
+    if (!(ok || tIs(from, "Err")) || !tIs(from + 1, "(") || closeOf(from + 1) != to - 1 || to - 1 == from + 2) return false;
+    XV x;
+    int sl = g_lim;
+    g_lim = to - 1;
+    bool good = xSub(cx, from + 2, to - 1, &x);
+    g_lim = sl;
+    if (!good || x.opt || x.pipe || x.clo || x.nil || x.tup) return false;
+    cx->forms |= CS_F_OPT | CS_F_FUN;
+    if (ok) {
+        if (!strcmp(F->ret, "Real")) asReal(&x);
+        if (strcmp(x.t, F->ret)) return false;
+        return snprintf(out, n, "(%s, \"\")", x.s) < (int)n;
+    }
+    if (strcmp(x.t, "Text")) return false;
+    char zero[64];
+    zeroOf(F->ret, zero, sizeof(zero));
+    return snprintf(out, n, "(%s, %s)", zero, x.s) < (int)n;
+}
+
 /* an `Option` function's last expression: `Some(x)`, `None`, or an `if` whose branches are, as `ret`s */
 static bool rustOptTail(SCx *cx, int from, int to, SFn *F, SBuf *o) {
     char v[900];
@@ -6961,6 +7290,13 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
         /* `t` and `match s { ... }` as the function's value are `ret t;` and a chain of `ret`s */
         const char *rt = cx->f[cx->curFn].ret;
         if (cx->f[cx->curFn].opt) return rustOptTail(cx, from, to, &cx->f[cx->curFn], o) ? 1 : -1;
+        if (cx->f[cx->curFn].res) {
+            /* `Ok(Parcel { ... })` as a `Result` function's value */
+            char rv[1300];
+            if (!rustResVal(cx, from, to, &cx->f[cx->curFn], rv, sizeof(rv))) return -1;
+            bputf(o, "ret %s;", rv);
+            return o->ok ? 1 : -1;
+        }
         if (tIs(from, "match")) return rustMatch(cx, from, to, "ret %s;", rt, NULL, 0, o) ? 1 : -1;
         if (tIs(from, "for") || tIs(from, "while") || tIs(from, "loop") || tIs(from, "let") || tIs(from, "return"))
             return -1;
@@ -7199,6 +7535,12 @@ static bool rustReadFn(SCx *cx, SFn *F, int nt, int cp) {
             /* `-> Option<f64>` gives a pair, `(Real, Bool)`: the value and a `Bool` that says it is there */
             if (!swType(cx, g_t[q + 3].a, g_t[ob - 2].b, F->ret, sizeof(F->ret))) return false;
             F->opt = true;
+        } else if (tIs(q + 1, "Result") && tIs(q + 2, "<") && tIs(ob - 1, ">") && tIs(ob - 2, "String") &&
+                   tIs(ob - 3, ",") && ob - 3 > q + 3 && findTop(q + 3, ob - 3, ",") < 0) {
+            /* `-> Result<Parcel, String>` gives a pair, `(Parcel, Text)`: the value and the error's text, `""` when it
+               is `Ok` (a model tester's Rust series, walked ahead of round 1474) */
+            if (!swType(cx, g_t[q + 3].a, g_t[ob - 4].b, F->ret, sizeof(F->ret)) || !strcmp(F->ret, "Text")) return false;
+            F->res = true;
         } else if (tIs(q + 1, "(") && closeOf(q + 1) == ob - 1) {
             /* `-> (i64, i64)`: Aether's pair, `(Int, Int)` (a model tester's Go series, walked ahead of round 1432) */
             SBuf rb;
@@ -8356,6 +8698,13 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
         cx->forms |= CS_F_FUN;
         return xSwitchExpr(cx, from + 1, to, "ret %s;", F->ret, ty, sizeof(ty), o);
     }
+    if (F && F->res) {
+        /* `return Err(format!("bad line: {}", line));` */
+        char rv[1300];
+        if (!rustResVal(cx, from + 1, to, F, rv, sizeof(rv))) return false;
+        bputf(o, "ret %s;", rv);
+        return o->ok;
+    }
     XV x;
     if (!xSub(cx, from + 1, to, &x)) return false;
     if (x.tup) {
@@ -8973,6 +9322,13 @@ static void learnAeth(SCx *cx, int l) {
                 /* `let (lo, hi) = minMax(xs);`, a function that gives a pair */
                 addVs(cx, a, pt[0], scope);
                 addVs(cx, b, pt[1], scope);
+                continue;
+            }
+            if (F && F->res) {
+                /* `let (s, sErr) = parse(line);` of a `Result` function: the value and its error's text (walked ahead of
+                   round 1474) */
+                addVs(cx, a, F->ret, scope);
+                addVs(cx, b, "Text", scope);
                 continue;
             }
             addVs(cx, a, F && F->opt ? F->ret : real ? "Real" : "Int", scope);
@@ -9635,6 +9991,7 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
         bputf(o, "%s%s: %s", p ? ", " : "", ren[p][0] ? ren[p] : F->pn[p], F->pt[p]);
     }
     if (F->opt) bputf(o, ") -> (%s, Bool) {", F->ret);
+    else if (F->res) bputf(o, ") -> (%s, Text) {", F->ret);
     else bputf(o, ") -> %s {", F->ret[0] ? F->ret : "Void");
     if (F->outName[0]) {
         /* the `out` parameter is the pair's value, a local from the top */
@@ -9682,7 +10039,11 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
             binit(&b, body, sizeof(body));
             bool ok;
             if (F->opt) ok = rustOptTail(cx, bs, be, F, &b);
-            else {
+            else if (F->res) {
+                char rv[1300];
+                ok = rustResVal(cx, bs, be, F, rv, sizeof(rv));
+                if (ok) bputf(&b, "ret %s;", rv);
+            } else {
                 XV x;
                 int sl = g_lim;
                 g_lim = be;

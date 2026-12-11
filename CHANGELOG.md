@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-29
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1474, the first task of the Rust series: a
+77-line parcels report whose hint told 15 items and left 22 lines as Rust. Round 1474's first hint, applied line for
+line, now makes a program that prints the task's output (`rust_parcels_whole_fail`; `rust_result_parse_fail`,
+`rust_sort_method_take_fail`).
+
+- A function `-> Result<Parcel, String>` gives a pair, `-> (Parcel, Text)`: the value and the error's text, `""` when
+  it is `Ok`. `return Err(format!("bad line: {}", line));` is `ret (new Parcel { }, "bad line: " + line);`, and
+  `Ok(Parcel { ... })` as its value is `ret (new Parcel { ... }, "");`.
+- `let w: f64 = s.parse().map_err(|_| format!(...))?;` in such a function is `let (w, wOk) = try_parse_real(s); if !wOk
+  { ret (new Parcel { }, ...); }`. A `map_err` that reads Rust's own error (`|e| e.to_string()`) is not told.
+- `match parse(line) { Ok(p) => ..., Err(e) => ... }` is `let (p, pErr) = parse(line); if pErr == "" { ... } else { ...
+  }`, `e` being `pErr`.
+- `let mut parcels = Vec::new();` with no type takes the type of what a later `parcels.push(x)` in the function adds: a
+  struct literal's type, `Text` for `format!(...)` or `.to_string()`, the value an `Ok(p)` arm binds and the text an
+  `Err(e)` arm binds, or a name already typed. Otherwise it is not told.
+- `sort_by` on a method's value, `b.cost().partial_cmp(&a.cost()).unwrap().then(a.id.cmp(&b.id))`, sorts rows of a type
+  that holds the item and its keys, `type ParcelRow { parcel: Parcel; cost: Real; id: Text; }`, and then takes the items
+  in their order.
+- `.iter().take(2)` and `.skip(n)` are slices of the list, as C#'s `Take` and Java's `limit` are.
+
 ## 2026-12-11-28
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
