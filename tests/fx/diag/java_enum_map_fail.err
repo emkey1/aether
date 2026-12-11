@@ -1,0 +1,4 @@
+`let counts: Map[Text, Int] = {};`
+`counts["BLUE"] = get(counts, "BLUE", 0) + 1;`
+`fx { println(lower(c), "=", get(counts, c, 0)); }`
+3 more lines, 14 to 17, are still Java

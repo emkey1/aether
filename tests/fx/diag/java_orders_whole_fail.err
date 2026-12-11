@@ -1,0 +1,6 @@
+`let sizes: Map[Text, Int] = {};`
+`sizes[sizeOf(qty)] = get(sizes, sizeOf(qty), 0) + 1;`
++ format_float(round_to(spent[key], 2), 2) + "  " + join(itemsBy[key], "+") + "\n");`
+`fx { println(lower(s), ": ", get(sizes, s, 0)); }`
+`let items: Text[] = ["SMALL", "MEDIUM", "LARGE"]; loop s in items {`
+!still Java

@@ -504,6 +504,7 @@ typedef struct {
     char kvKey[48], kvVal[48]; /* a map's `KeyValuePair`: `kv.Key` and `kv.Value` */
     bool tree; /* a map kept in key order: Java's `TreeMap`, C#'s `SortedDictionary` */
     bool ins;  /* a map kept in the order its keys came: Java's `LinkedHashMap` */
+    bool enm;  /* Java's `EnumMap`: its keys come in its enum's order, which no told loop keeps */
     char entry[160]; /* a list C# shares with a map's entry, `m.TryGetValue(k, out var list)`: `m[k]`, written back after
                         each change */
 } SVar;
@@ -1016,7 +1017,7 @@ typedef struct {
     char skf[4][32];
     bool skd[4];
     /* Java: a map kept in key order; `a.compareTo(b)`, told only against 0 */
-    bool tree, ins, cmp;
+    bool tree, ins, cmp, enm;
     char cmpL[300], cmpR[300];
     /* Java: a method reference, `Reading::city` (mrT, mrM), a closure of its own */
     bool mref;
@@ -1050,7 +1051,7 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     memcpy(v->s, tmp, (size_t)r + 1);
     snprintf(v->t, sizeof(v->t), "%s", t);
     v->pr = pr;
-    v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = v->tree = v->ins = v->cmp = false;
+    v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = v->tree = v->ins = v->cmp = v->enm = false;
     v->mref = v->cmpr = v->done = v->mget = v->pk = v->rnd0 = false;
     v->nsk = v->nck = v->ntp = 0;
     v->has[0] = '\0';
@@ -1766,7 +1767,9 @@ static bool xStatic(SCx *cx, int i, XV *v) {
         char s[1300];
         bool nl;
         cx->forms |= CS_F_FMT;
-        ok = fmtPieces(a[0].v.s, a + 1, na - 1, false, s, sizeof(s), &nl) && !nl && xset(v, "Text", CS_P_ADD, "%s", s);
+        /* a format that ends with `%n` is the text and a line break, `+ "\n"` (walked ahead of round 1472) */
+        ok = fmtPieces(a[0].v.s, a + 1, na - 1, false, s, sizeof(s), &nl) &&
+             xset(v, "Text", CS_P_ADD, nl ? "%s + \"\\n\"" : "%s", s);
     } else if (isStr && call) {
         if ((!strcmp(m, "Join") || (g_java && !strcmp(m, "join"))) && na == 2 && !strcmp(a[0].v.t, "Text")) {
             XV l = a[1].v;
@@ -2114,7 +2117,7 @@ static bool xNew(SCx *cx, int i, XV *v) {
         tokText(k, gn, sizeof(gn));
         bool lst = !strcmp(gn, "ArrayList") || !strcmp(gn, "LinkedList") || !strcmp(gn, "List");
         bool mp = !strcmp(gn, "HashMap") || !strcmp(gn, "TreeMap") || !strcmp(gn, "LinkedHashMap") ||
-                  !strcmp(gn, "Dictionary") || !strcmp(gn, "SortedDictionary");
+                  !strcmp(gn, "Dictionary") || !strcmp(gn, "SortedDictionary") || (g_java && !strcmp(gn, "EnumMap"));
         bool set = g_java && (!strcmp(gn, "HashSet") || !strcmp(gn, "LinkedHashSet") || !strcmp(gn, "TreeSet"));
         if (set) {
             /* a `Set<String>` is a map of the items it holds, so `s.add(x)` is `s[x] = true;` in every draft (round
@@ -2127,6 +2130,18 @@ static bool xNew(SCx *cx, int i, XV *v) {
             snprintf(ty, sizeof(ty), "%s", cx->declTy);
         }
         te = k + 3;
+        if (g_java && !strcmp(gn, "EnumMap")) {
+            /* `new EnumMap<>(Size.class)`: an empty map whose keys are the enum's cases, texts; a loop over it is not
+               told, as Java walks it in the enum's order (a model tester's Java series, walked ahead of round 1472) */
+            if (!tIs(te, "(") || g_t[te + 1].k != CS_K_ID || !tIs(te + 2, ".") || !tIs(te + 3, "class") ||
+                !tIs(te + 4, ")") || te + 5 > g_lim)
+                return false;
+            g_p = te + 5;
+            cx->forms |= CS_F_NEW | CS_F_MAP;
+            if (!xset(v, ty, CS_P_ATOM, "{}")) return false;
+            v->enm = true;
+            return true;
+        }
     } else {
         te = typeEnd(k, g_lim);
         if (te < 0 || !swType(cx, g_t[k].a, g_t[te - 1].b, ty, sizeof(ty))) return false;
@@ -2887,7 +2902,9 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             char s[1300];
             bool nl;
             cx->forms |= CS_F_FMT;
-            return fmtPieces(r->s, a, na, false, s, sizeof(s), &nl) && !nl && xset(v, "Text", CS_P_ADD, "%s", s) ? 1 : -1;
+            return fmtPieces(r->s, a, na, false, s, sizeof(s), &nl) && xset(v, "Text", CS_P_ADD, nl ? "%s + \"\\n\"" : "%s", s)
+                       ? 1
+                       : -1;
         }
         if (call && na == 1 && !strcmp(m, "charAt") && !strcmp(a[0].v.t, "Int")) {
             paren(r, CS_P_ATOM);
@@ -3081,6 +3098,9 @@ static int javaMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
     if (map) {
         char vt[64];
         valOf(t, vt, sizeof(vt));
+        if (r->enm && (!strcmp(m, "keySet") || !strcmp(m, "entrySet") || !strcmp(m, "values") || !strcmp(m, "stream") ||
+                       !strcmp(m, "forEach") || !strcmp(m, "toString")))
+            return -1;
         if (!strcmp(vt, "Bool") && call && na == 1 && !strcmp(m, "contains") && !strcmp(a[0].v.t, "Text") &&
             !a[0].v.opt && !a[0].v.pipe) {
             /* a `Set<String>`, a `Map[Text, Bool]`: `s.contains(x)` */
@@ -4280,6 +4300,7 @@ static bool xAtom(SCx *cx, XV *v) {
         xset(v, var->ty, CS_P_ATOM, "%s", nm);
         v->tree = var->tree;
         v->ins = var->ins;
+        v->enm = var->enm;
         if (var->has[0] &&
             !(g_java && !((at("==") || at("!=")) && tIs(g_p + 1, "null")) &&
               /* an `Optional`'s `l.isPresent()`, `l.get()` (round 1422) */
@@ -7659,6 +7680,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
         if (dv) {
             dv->tree = x.tree;
             dv->ins = x.ins || (g_ts && isMap(dv->ty));
+            dv->enm = x.enm;
         }
         return o->ok;
     }
@@ -7713,6 +7735,7 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
     if (dv && have) {
         dv->tree = x.tree;
         dv->ins = x.ins || (g_ts && isMap(dv->ty));
+        dv->enm = x.enm;
     }
     return o->ok;
 }
@@ -8402,7 +8425,14 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
         g_lim = in + 2;
         bool mok = xSub(cx, in + 1, in + 2, &m);
         g_lim = sl0;
-        if (!mok || !isMap(m.t) || !wordOnly(m.s)) return false;
+        if (!mok || !isMap(m.t) || !wordOnly(m.s) || m.enm) return false;
+        for (int q = from + 2; q < in; q++)
+            if (tIs(q, "<")) {
+                /* `Map.Entry<Color, Integer>`: an `EnumMap`'s entries, in its enum's order, even where the map is
+                   Aether's own by now; an Aether map's keys are texts */
+                if (!tIs(q + 1, "String")) return false;
+                break;
+            }
         char vt[64], kb[48], kn[48];
         valOf(m.t, vt, sizeof(vt));
         if (!strncmp(m.s, "by", 2) && isupper((unsigned char)m.s[2])) lowFirst(m.s + 2, kb, sizeof(kb));
@@ -8437,7 +8467,7 @@ static bool xForeachHead(SCx *cx, int from, int cp, int scope, SBuf *o, char *bi
     if (isMap(s.t)) {
         char vt[64];
         valOf(s.t, vt, sizeof(vt));
-        if (!wordOnly(s.s)) return false;
+        if (!wordOnly(s.s) || s.enm) return false;
         cx->forms |= CS_F_MAP;
         if (pair) {
             bputf(o, "loop %s in keys(%s) {", p1, s.s);

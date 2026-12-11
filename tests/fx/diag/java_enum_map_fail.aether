@@ -1,0 +1,19 @@
+import java.util.*;
+
+public class Main {
+    enum Color { RED, GREEN, BLUE }
+
+    public static void main(String[] args) {
+        Map<Color, Integer> counts = new EnumMap<>(Color.class);
+        counts.merge(Color.BLUE, 1, Integer::sum);
+        counts.merge(Color.RED, 2, Integer::sum);
+        counts.merge(Color.BLUE, 4, Integer::sum);
+        for (Color c : Color.values()) {
+            System.out.println(c.name().toLowerCase() + "=" + counts.getOrDefault(c, 0));
+        }
+        for (Map.Entry<Color, Integer> e : counts.entrySet()) {
+            System.out.println(e.getKey() + " " + e.getValue());
+        }
+        System.out.println(counts.keySet());
+    }
+}

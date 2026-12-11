@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-28
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1472, the second task of the Java series: a
+58-line orders report whose hint told 22 items and left 4 lines as Java. Round 1472's first hint, applied line for line,
+now makes a program that prints the task's output (`java_orders_whole_fail`; `java_enum_map_fail`,
+`java_format_newline_builder_fail`).
+
+- `new EnumMap<>(Size.class)` is an empty map whose keys are the enum's cases, texts: `let sizes: Map[Text, Int] = {};`.
+  A loop over its entries, keys or values is not told, as Java walks an `EnumMap` in its enum's order and no told loop
+  keeps it; nor is a `for (Map.Entry<K, V> e : m.entrySet())` whose key type is not `String`.
+- A format that ends with `%n`, `String.format("%-4s%7.2f  %s%n", ...)` or `"...%n".formatted(...)`, is the text and a
+  line break, `... + "\n"`, so `sb.append(String.format(...))` adds a line to the builder's text.
+
 ## 2026-12-11-27
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes

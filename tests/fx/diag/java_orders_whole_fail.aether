@@ -1,0 +1,58 @@
+// orders: customer,item,qty,price
+import java.util.*;
+
+public class Main {
+    enum Size { SMALL, MEDIUM, LARGE }
+
+    static Size sizeOf(int qty) {
+        return switch (qty / 10) {
+            case 0 -> Size.SMALL;
+            case 1, 2 -> Size.MEDIUM;
+            default -> Size.LARGE;
+        };
+    }
+
+    public static void main(String[] args) {
+        String[] data = {
+            "ana,pens,12,0.5", "ben,ink,3,4.25", "ana,paper,40,0.1", "cy,pens,x,0.5",
+            "ben,pens,25,0.5", "dee,glue,2", "cy,ink,1,4.25"
+        };
+
+        Map<String, List<String>> itemsBy = new HashMap<>();
+        Map<String, Double> spent = new TreeMap<>();
+        Map<Size, Integer> sizes = new EnumMap<>(Size.class);
+        List<String> errors = new ArrayList<>();
+
+        for (String line : data) {
+            String[] p = line.split(",");
+            if (p.length != 4) { errors.add("fields: " + line); continue; }
+            int qty;
+            try {
+                qty = Integer.parseInt(p[2]);
+            } catch (NumberFormatException e) {
+                errors.add("qty: " + line);
+                continue;
+            }
+            double price = Double.parseDouble(p[3]);
+            itemsBy.computeIfAbsent(p[0], k -> new ArrayList<>()).add(p[1]);
+            spent.merge(p[0], qty * price, Double::sum);
+            sizes.merge(sizeOf(qty), 1, Integer::sum);
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (var e : spent.entrySet()) {
+            sb.append(String.format("%-4s%7.2f  %s%n", e.getKey(), e.getValue(), String.join("+", itemsBy.get(e.getKey()))));
+        }
+        System.out.print(sb);
+
+        for (Size s : Size.values()) {
+            System.out.println(s.name().toLowerCase() + ": " + sizes.getOrDefault(s, 0));
+        }
+
+        String best = spent.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("none");
+        System.out.println("best: " + best);
+
+        System.out.println("errors (" + errors.size() + "):");
+        errors.forEach(e -> System.out.println("  " + e));
+    }
+}

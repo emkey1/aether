@@ -1,0 +1,4 @@
+`sb = sb + (names[i] + repeat(" ", 5 - length(names[i])) + "|" + repeat(" ", 3 - length(int_to_text(scores[i]))) + int_to_text(scores[i]) + "\n");`
+`sb = sb + ("total: " + int_to_text(scores[0] + scores[1]) + "\n");`
+`fx { print("done" + "\n"); }`
+!still Java
