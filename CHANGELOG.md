@@ -15,6 +15,18 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-2
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1420, the C# series' second task.
+
+- The C# hint reads an `enum`: `enum Kind { In, Out }` is a line to delete, a `Kind` is a `Text`, and `Kind.In` is
+  `"In"` wherever it is read.
+- A `bool` method whose last parameter is `out T x` is told as a function that gives `(T, Bool)`, `x` a variable set
+  at its head; `x = null!;` is a line to delete and `return ok;` is `ret (x, ok);`. A call
+  `TryParseMove(line, out var m)` is `let (m, mOk) = TryParseMove(line);` before the line, and `mOk` where it stood,
+  as `int.TryParse(s, out var n)` already was.
+
 ## 2026-12-11-1
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes

@@ -1,0 +1,76 @@
+// moves: sku|kind|qty
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+enum Kind { In, Out }
+
+class Move
+{
+    public string Sku { get; set; } = "";
+    public Kind Kind { get; set; }
+    public int Qty { get; set; }
+}
+
+class Program
+{
+    static bool TryParseMove(string line, out Move move)
+    {
+        move = null!;
+        var f = line.Split('|');
+        if (f.Length != 3) return false;
+        var sku = f[0].Trim().ToUpper();
+        if (sku.Length == 0) return false;
+        Kind kind;
+        switch (f[1].Trim().ToLower())
+        {
+            case "in": kind = Kind.In; break;
+            case "out": kind = Kind.Out; break;
+            default: return false;
+        }
+        if (!int.TryParse(f[2].Trim(), out var qty) || qty <= 0) return false;
+        move = new Move { Sku = sku, Kind = kind, Qty = qty };
+        return true;
+    }
+
+    static void Main()
+    {
+        var input = new List<string> {
+            "a1|in|10", "b2|in|4", "a1|out|3", "c3|in|x", "b2|sell|1",
+            "|in|5", "c3|in|7", "a1|out|2", "b2|out|1", "d4|in|0",
+            "c3|out|7", "e5|in|2|z"
+        };
+
+        var moves = new List<Move>();
+        var rejected = 0;
+
+        foreach (var line in input)
+        {
+            if (TryParseMove(line, out var m)) moves.Add(m);
+            else rejected++;
+        }
+
+        var stock = new Dictionary<string, int>();
+        foreach (var m in moves)
+        {
+            stock.TryGetValue(m.Sku, out var cur);
+            stock[m.Sku] = m.Kind == Kind.In ? cur + m.Qty : cur - m.Qty;
+        }
+
+        foreach (var kv in stock.OrderBy(kv => kv.Key))
+        {
+            var status = kv.Value switch { 0 => "empty", < 5 => "low", _ => "ok" };
+            Console.WriteLine($"{kv.Key}: {kv.Value} ({status})");
+        }
+
+        var low = stock.Where(kv => kv.Value < 5).Select(kv => kv.Key).OrderBy(k => k).ToList();
+        Console.WriteLine("reorder: " + (low.Any() ? string.Join(", ", low) : "none"));
+
+        var biggest = moves.OrderByDescending(m => m.Qty).ThenBy(m => m.Sku).First();
+        Console.WriteLine($"biggest move: {biggest.Sku} {biggest.Kind.ToString().ToLower()} {biggest.Qty}");
+
+        Console.WriteLine($"total in: {moves.Where(m => m.Kind == Kind.In).Sum(m => m.Qty)}, total out: {moves.Where(m => m.Kind == Kind.Out).Sum(m => m.Qty)}");
+
+        Console.WriteLine($"rejected: {rejected}");
+    }
+}

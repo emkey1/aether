@@ -519,6 +519,7 @@ typedef struct {
     char pt[8][64];
     char ret[64];
     bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
+    char outName[32]; /* `bool TryParse(string s, out T x)`: a pair too, `(T, Bool)`, x a local (round 1420) */
     /* Rust: a method of `impl owner`, `meth` in Rust's words; self says its first parameter is the owner */
     char owner[48], meth[32];
     bool self;
@@ -1432,6 +1433,39 @@ static bool fmtSpec(XV *x, const char *sp, size_t sn, XV *v) {
 /* a call of a function: `Score(a, b)` */
 static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
     SFn *F = findFn(cx, nm);
+    if (F && F->outName[0]) {
+        /* `TryParseMove(line, out var m)`: the pair before the line, and the `Bool` it gives (round 1420) */
+        if (na != F->np + 1 || !a[na - 1].out) return false;
+        char args[1300];
+        SBuf b;
+        binit(&b, args, sizeof(args));
+        for (int i = 0; i < F->np; i++) {
+            if (a[i].v.pipe || a[i].v.opt || a[i].out) return false;
+            XV x = a[i].v;
+            if (!strcmp(F->pt[i], "Real")) asReal(&x);
+            bputf(&b, "%s%s", i ? ", " : "", x.s);
+        }
+        if (!b.ok) return false;
+        XArg *oa = &a[na - 1];
+        char ok[48], okb[64];
+        snprintf(okb, sizeof(okb), "%sOk", oa->outName);
+        freshName(cx, okb, ok, sizeof(ok));
+        if (oa->outNew) {
+            if (oa->outTy[0] && strcmp(oa->outTy, F->ret)) return false;
+            if (!preAdd(cx, "let (%s, %s) = %s(%s);", oa->outName, ok, nm, args)) return false;
+            addVs(cx, oa->outName, F->ret, scopeEnd(cx, cx->line));
+        } else {
+            SVar *ov = findVs(cx, oa->outName);
+            char tn[48], tb[64];
+            if (!ov || strcmp(ov->ty, F->ret)) return false;
+            snprintf(tb, sizeof(tb), "%sTry", oa->outName);
+            freshName(cx, tb, tn, sizeof(tn));
+            if (!preAdd(cx, "let (%s, %s) = %s(%s); %s = %s;", tn, ok, nm, args, oa->outName, tn)) return false;
+        }
+        addVs(cx, ok, "Bool", scopeEnd(cx, cx->line));
+        cx->forms |= CS_F_OPT;
+        return xset(v, "Bool", CS_P_ATOM, "%s", ok);
+    }
     if (F && F->opt) {
         char args[1300];
         SBuf b;
@@ -3270,6 +3304,22 @@ static bool xAtom(SCx *cx, XV *v) {
         g_p++;
         if (t->interp) return xInterp(cx, i, v, false);
         return litValue(i, v);
+    }
+    if (t->k == CS_K_ID && cx->nen && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID) {
+        /* an enum's case, `Kind.In`, is its text (round 1420) */
+        char en[48], cn[32];
+        tokText(i, en, sizeof(en));
+        SEnum *E = findEnum(cx, en);
+        if (E && !findV(cx, t->a, t->b)) {
+            tokText(i + 2, cn, sizeof(cn));
+            for (int c = 0; c < E->nc; c++)
+                if (!strcmp(E->cn[c], cn)) {
+                    g_p = i + 3;
+                    cx->forms |= CS_F_TYPE;
+                    return xset(v, "Text", CS_P_ATOM, "%s", E->cr[c]);
+                }
+            return false;
+        }
     }
     if (tIs(i, "[")) {
         /* a list, `[a, b]`: Aether's own, in a line already mended (round 1375: such a line read as C# had been
@@ -6887,6 +6937,13 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     }
     XV x;
     if (!xSub(cx, from + 1, to, &x)) return false;
+    if (F && F->outName[0]) {
+        /* `return ok;` of a method with an `out` parameter: the pair (round 1420) */
+        if (x.opt || x.nil || x.pipe || x.clo || strcmp(x.t, "Bool")) return false;
+        bputf(o, "ret (%s, %s);", F->outName, x.s);
+        cx->forms |= CS_F_OPT | CS_F_FUN;
+        return o->ok;
+    }
     if (F && F->opt) {
         /* a function that gives `T?` gives a pair */
         char zero[64];
@@ -7539,6 +7596,30 @@ static const char *afterMods(const char *a, const char *b) {
     }
 }
 
+/* `enum Kind { In, Out }`: its cases are texts, `Kind.In` is `"In"` (round 1420) */
+static void readCsEnum(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    int be = L->blockEnd ? L->blockEnd : l;
+    if (g_rust || g_go || cx->nen >= 8 || !lexRange(L->a, cx->L[be].b)) return;
+    int k = skipMods(0);
+    if (!tIs(k, "enum") || g_t[k + 1].k != CS_K_ID || !tIs(k + 2, "{")) return;
+    int cb = closeOf(k + 2);
+    if (cb < 0 || !(cb == g_nt - 1 || (cb == g_nt - 2 && tIs(g_nt - 1, ";")))) return;
+    SEnum E;
+    memset(&E, 0, sizeof(E));
+    tokText(k + 1, E.name, sizeof(E.name));
+    if (findEnum(cx, E.name) || findTy(cx, E.name)) return;
+    for (int i = k + 3; i < cb; i += 2) {
+        if (g_t[i].k != CS_K_ID || E.nc >= 24 || !(i + 1 == cb || tIs(i + 1, ","))) return;
+        tokText(i, E.cn[E.nc], sizeof(E.cn[0]));
+        snprintf(E.cr[E.nc], sizeof(E.cr[0]), "\"%s\"", E.cn[E.nc]);
+        E.nc++;
+    }
+    if (!E.nc) return;
+    E.line = l;
+    cx->en[cx->nen++] = E;
+}
+
 static bool isClassLine(SLine *L) {
     const char *p = afterMods(L->a, L->b);
     return startsWord(p, L->b, "class") || startsWord(p, L->b, "struct") || startsWord(p, L->b, "record") ||
@@ -7970,6 +8051,15 @@ static void readMethod(SCx *cx, int l) {
         if (e < 0) e = cp;
         int de = findTop(i, e, "=");
         int pe = de > 0 ? de : e;
+        if (tIs(i, "out") && !g_java && e == cp && de < 0 && tIs(k, "bool")) {
+            /* the last parameter `out T x` of a `bool` method: the method gives `(T, Bool)` (round 1420) */
+            int ote = typeEnd(i + 1, pe);
+            if (ote != pe - 1 || g_t[ote].k != CS_K_ID ||
+                !swType(cx, g_t[i + 1].a, g_t[ote - 1].b, F->ret, sizeof(F->ret)) || !strcmp(F->ret, "Text"))
+                return;
+            tokText(ote, F->outName, sizeof(F->outName));
+            break;
+        }
         int te = typeEnd(i, pe);
         if (tIs(i, "out") || tIs(i, "ref") || tIs(i, "params") || tIs(i, "this") || te < 0 || te != pe - 1 ||
             g_t[te].k != CS_K_ID || F->np >= 8)
@@ -7979,7 +8069,10 @@ static void readMethod(SCx *cx, int l) {
         F->np++;
         i = e + 1;
     }
-    if (!tIs(k, "void")) {
+    if (F->outName[0]) {
+        if (nt != k + 1) return;
+        F->opt = true;
+    } else if (!tIs(k, "void")) {
         int re = nt - 1;
         if (tIs(re, "?")) {
             F->opt = true;
@@ -8016,6 +8109,15 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
     }
     if (F->opt) bputf(o, ") -> (%s, Bool) {", F->ret);
     else bputf(o, ") -> %s {", F->ret[0] ? F->ret : "Void");
+    if (F->outName[0]) {
+        /* the `out` parameter is the pair's value, a local from the top */
+        char zero[64];
+        zeroOf(F->ret, zero, sizeof(zero));
+        bputf(o, " let %s: %s = %s;", F->outName, F->ret, zero);
+        SVar *ov = addVs(cx, F->outName, F->ret, F->end);
+        if (ov) ov->line = l;
+        cx->forms |= CS_F_OPT;
+    }
     for (int p = 0; p < F->np; p++) {
         SVar *v = addVs(cx, F->pn[p], F->pt[p], F->end);
         if (v) {
@@ -8144,6 +8246,27 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
         cx->forms |= CS_F_WRAP;
         return CS_R_DEL;
     }
+    if (cx->curFn >= 0 && cx->f[cx->curFn].outName[0] && L->b - L->a < 120) {
+        /* `move = null!;` of an `out` parameter: the function's head sets it (round 1420) */
+        SFn *F = &cx->f[cx->curFn];
+        char flat[128], want[160];
+        int n = 0;
+        for (const char *c = L->a; c < L->b; c++)
+            if (*c != ' ' && *c != '\t') flat[n++] = *c;
+        flat[n] = '\0';
+        static const char *const nil[] = { "null!;", "null;", "default;", "default!;" };
+        for (size_t i = 0; i < sizeof(nil) / sizeof(nil[0]); i++) {
+            snprintf(want, sizeof(want), "%s=%s", F->outName, nil[i]);
+            if (!strcmp(flat, want)) {
+                char zero[64];
+                zeroOf(F->ret, zero, sizeof(zero));
+                snprintf(why, wn, "the `out` value is a variable the function sets at its head, `let %s: %s = %s;`",
+                         F->outName, F->ret, zero);
+                cx->forms |= CS_F_OPT;
+                return CS_R_DEL;
+            }
+        }
+    }
     if (startsWord(L->a, L->b, "type") && L->spanEnd > l && !L->aeth && !L->allman) {
         /* a C# class under Aether's word */
         if (!lexRange(L->a, cx->L[L->spanEnd].b)) return CS_R_FAIL;
@@ -8176,6 +8299,16 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     }
     int k = skipMods(0);
     if (tIs(k, "class") || tIs(k, "struct") || tIs(k, "record")) return xClass(cx, k, g_nt, o) ? CS_R_OK : CS_R_FAIL;
+    if (tIs(k, "enum") && g_t[k + 1].k == CS_K_ID) {
+        char en[48];
+        tokText(k + 1, en, sizeof(en));
+        SEnum *E = findEnum(cx, en);
+        if (E && E->line == l) {
+            snprintf(why, wn, "Aether has no `enum`: its cases are texts, `%s.%s` is `%s`", E->name, E->cn[0], E->cr[0]);
+            cx->forms |= CS_F_TYPE;
+            return CS_R_DEL;
+        }
+    }
     if (tIs(k, "enum") || tIs(k, "interface")) return CS_R_FAIL;
     int nt, cp;
     if (g_rust ? rustFnHead(k, &nt, &cp) : methodHead(k, &nt, &cp)) return xMethod(cx, l, nt, cp, o);
@@ -8451,6 +8584,7 @@ static SCx *planFor(const char *src) {
         }
         if (isClassLine(L)) {
             int be = L->blockEnd ? L->blockEnd : l;
+            if (startsWord(afterMods(L->a, L->b), L->b, "enum")) readCsEnum(cx, l);
             if (!lexRange(L->a, cx->L[be].b)) continue;
             STy *T;
             int k = skipMods(0);

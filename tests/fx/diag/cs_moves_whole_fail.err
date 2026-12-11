@@ -1,0 +1,8 @@
+Delete line 6: Aether has no `enum`: its cases are texts, `Kind.In` is `"In"`
+`type Move { Sku: Text; Kind: Text; Qty: Int; }`
+`fn TryParseMove(line: Text) -> (Move, Bool) { let move: Move = new Move { };`
+Delete line 19: the `out` value is a variable the function sets at its head
+if length(f) != 3 { ret (move, false); }
+`let (m, mOk) = TryParseMove(line); if mOk { moves = moves + [m]; }`
+`stock[m.Sku] = if m.Kind == "In" { cur + m.Qty } else { cur - m.Qty };`
+!still C#
