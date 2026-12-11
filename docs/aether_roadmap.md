@@ -293,6 +293,7 @@ Nothing here is required by an accepted row; changes to D11, D37b and the held-o
 | `Map[Int, T]`; sets; a JSON or TOON writer | D68: "Int keys later if measured". D47 rejected a set type and D68 superseded it for maps only (the medium guide teaches a set as `Map[Text, Bool]`); D47 named the read-back-able TOON writer as the route; no row names a JSON writer | A measurement named in a new row |
 | A README evidence block; a results inventory | Promised by the rationale (`docs/aether_architecture_and_rationale.md:265-269`); its numbers do not exist yet | B6 and I1 are recorded; Q31 |
 | An Aether IR | One of D31's three trigger cases on record | Three recorded |
+| A native back end (added 2026-12-11) | Routes, licenses and steps are in `docs/aether_native_backend.md`, not adopted; nobody has measured how much of a program's run time the VM's dispatch takes | Its N0 table is committed, and the owner adopts a route in a decision row |
 | Declared handle types through the type oracle | Four shapes stop at run time uncoded (`docs/ideas_and_todo.md:959-962`); re-probe after D90 | L3 and E3 have landed |
 | A fix for the par alias race | 147,588 of 200,000 increments survived a probe (`docs/ideas_and_todo.md:755-760`); a static fix rejects valid programs | A census of par use and a detection design with measured overhead |
 | Enforced `@cost`; a denser surface | Each breaks valid programs | A ledger row with a count (L5) |
