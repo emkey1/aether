@@ -1,5 +1,5 @@
 {
- "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue. Thinking off and a capped budget: a short Python program needs neither.",
+ "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue. Thinking off and a capped budget: a short Python program needs neither. The queue target is named by ${AETHER_ORACLE_TARGET} (the environment or the private fleet overlay).",
  "destinations": [
   {
    "id": "oracle-qwen38-27b",
@@ -15,7 +15,10 @@
    "extra_body": {
     "stop": null,
     "disable_thinking": true
-   }
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET}"
+   ]
   },
   {
    "id": "oracle-devstral-small-2",
@@ -30,7 +33,10 @@
    "priority": 5,
    "extra_body": {
     "stop": null
-   }
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET}"
+   ]
   }
  ]
 }

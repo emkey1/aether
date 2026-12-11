@@ -75,6 +75,20 @@ def save_json(path: pathlib.Path, payload: Any) -> None:
     adb.write_json_atomic(path, payload)
 
 
+def load_destinations(path: pathlib.Path) -> list[adb.Destination]:
+    """The harness's loader, plus ${VAR} references in preferred_targets resolved
+    from the environment or the private fleet overlay: a queue's target names
+    are fleet facts and stay out of the tracked destination files."""
+    dests = adb.load_destinations(path)
+    for d in dests:
+        if d.preferred_targets:
+            d.preferred_targets = [adb._expand_fleet_refs(t) for t in d.preferred_targets]
+            missing = [t for t in d.preferred_targets if "${" in t]
+            if missing:
+                raise SystemExit(f"{path}: destination {d.destination_id} names an unset target {missing}")
+    return dests
+
+
 # --------------------------------------------------------------------------- text helpers
 
 def normalize_output(text: str) -> str:
@@ -284,7 +298,7 @@ def item_key(cat_id: str, index: int) -> str:
 
 def cmd_generate(args: argparse.Namespace) -> int:
     cats = load_categories(args.categories)
-    dests = adb.load_destinations(args.destinations_config)
+    dests = load_destinations(args.destinations_config)
     if len(dests) != 1:
         raise SystemExit("generate takes a destinations file with exactly one destination (the model under test)")
     dest = dests[0]
@@ -391,7 +405,7 @@ def collect_specs(run_paths: list[pathlib.Path]) -> dict[str, dict[str, Any]]:
 
 def cmd_oracle(args: argparse.Namespace) -> int:
     cats = load_categories(args.categories)
-    dests = adb.load_destinations(args.oracle_destinations)
+    dests = load_destinations(args.oracle_destinations)
     allowed = set(cats["oracle"]["models"])
     if len(dests) != 2 or {d.model for d in dests} != allowed:
         raise SystemExit(f"oracle needs exactly the category file's two models {sorted(allowed)}; "
