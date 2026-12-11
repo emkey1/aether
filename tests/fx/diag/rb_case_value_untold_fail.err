@@ -1,0 +1,6 @@
+14 more lines, 1 to 23, are still Ruby.
+`while i < 3 {`
+!fn kind(n: Int) {
+!if n % 3 == 0
+!== "a"
+!the `when` lines below

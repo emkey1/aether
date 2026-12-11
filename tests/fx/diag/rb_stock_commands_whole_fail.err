@@ -1,0 +1,11 @@
+`loop i in 0..length(COMMANDS) { let cmd: Text = COMMANDS[i];`
+if length(words) < 3 { continue; } let verb: Text = words[0];
+Delete line 12: the `if` of line 11 leaves when a piece is missing.
+Delete line 18: the `when` lines below compare it, each as an `if`.
+`if verb == "add" {`
+`} else if verb == "remove" {`
+`fx { println(repeat("-", 16)); }`
+`if stock[item] == 0 { continue; }`
+let top: StockRow[] = sorted_by_desc(sorted_by(stockRows, "item"), "n"); top = top[0..min_of([2, length(top)])];
+loop i in 0..length(top) { let item: Text = top[i].item; let n: Int = top[i].n;
+!still Ruby

@@ -1,0 +1,41 @@
+# stock: apply "verb item qty" commands in order
+COMMANDS = [
+  "add apple 5", "add pear 3", "remove apple 2", "remove kiwi 1", "sell pear 1",
+  "add fig x", "count", "remove pear 5", "add apple 4", "add kiwi 2", "remove kiwi 2"
+]
+
+stock = Hash.new(0)
+errors = []
+
+COMMANDS.each_with_index do |cmd, i|
+  verb, item, qty = cmd.split(" ")
+  next if verb.nil? || item.nil? || qty.nil?
+  n = Integer(qty, 10, exception: false)
+  if n.nil? || n <= 0
+    errors << "line #{i + 1}: bad quantity"
+    next
+  end
+  case verb
+  when "add"
+    stock[item] += n
+  when "remove"
+    if stock[item] < n
+      errors << "line #{i + 1}: only #{stock[item]} #{item}"
+    else
+      stock[item] -= n
+    end
+  else
+    errors << "line #{i + 1}: unknown #{verb}"
+  end
+end
+
+puts "-" * 16
+stock.keys.sort.each do |item|
+  next if stock[item].zero?
+  puts "#{item.ljust(8)}#{stock[item].to_s.rjust(4)}"
+end
+puts "-" * 16
+top = stock.sort_by { |item, n| [-n, item] }.first(2)
+top.each_with_index { |(item, n), i| puts "#{i + 1}. #{item} (#{n})" }
+puts "errors: #{errors.size}"
+errors.each { |e| puts "  #{e}" }

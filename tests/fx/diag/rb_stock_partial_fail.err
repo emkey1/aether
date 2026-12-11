@@ -2,8 +2,11 @@
 hint: this is Ruby: delete line 1: Aether's builtins need no `require`.
 `let DATA_LINES: Text[] = [
 `let total: Int = sum(values(stock));`
+if length(words) < 2 { ret (new Move { }, false); } let item: Text = words[0]; let qty: Text = words[1];
+Delete line 7: the `if` of line 6 leaves when a piece is missing.
+`let (n, nOk) = try_parse_int(qty);`
+loop i in 0..length(DATA_LINES) { let line: Text = DATA_LINES[i];
 are still Ruby
 !seen = seen
 !length(seen)
-!mOk
-!nOk
+!clean

@@ -1,0 +1,25 @@
+def kind(n)
+  case n % 3
+  when 0
+    "zero"
+  when 1
+    "one"
+  else
+    "two"
+  end
+end
+NUMS = [3, 4, 5]
+NUMS.each do |n|
+  puts kind(n)
+end
+CMDS = ["a", "b", "c"]
+i = 0
+while i < 3
+  case CMDS.sample
+  when "a"
+    puts "A"
+  else
+    puts "other"
+  end
+  i += 1
+end

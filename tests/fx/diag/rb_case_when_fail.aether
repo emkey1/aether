@@ -1,0 +1,17 @@
+NUMS = [3, 8, 0, -4, 7, 12]
+tally = Hash.new(0)
+NUMS.each do |n|
+  case n % 4
+  when 0, 1
+    tally["low"] += 1
+  when 2
+    tally["mid"] += 1
+  end
+  kind = n.even? ? "even" : "odd"
+  puts "#{n}: #{kind}#{n.zero? ? ' zero' : ''}#{n.negative? ? ' neg' : ''}"
+end
+rows = tally.sort_by { |k, v| [-v, k] }
+rows.each do |k, v|
+  puts "#{k}=#{v}"
+end
+puts "=" * 5 + " #{rows.size}"

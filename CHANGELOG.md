@@ -15,6 +15,31 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-22
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1460, the second task of the Ruby series:
+a 41-line stock report whose hint told 12 items and left 23 lines as Ruby. Round 1460's first hint, applied line for
+line, now makes a program that prints the task's output (`rb_stock_commands_whole_fail`; `rb_case_when_fail`,
+`rb_case_value_untold_fail`).
+
+- `case verb` over `when "add"` lines is an `if` chain: the `case` line is deleted, each `when` is `if verb == "add" {`
+  or `} else if ... {` (`when 0, 1` is `n % 4 == 0 || n % 4 == 1`), `else` is `} else {` and `end` is `}`. A `when
+  ... then` line, a subject that may do something each time it is worked out (`case gets.chomp`, `case xs.sample`),
+  a `when` value of another type than the subject, and a `case` that is a def's value stay Ruby.
+- `"-" * 16` is `repeat("-", 16)`.
+- `n.zero?`, `n.positive?` and `n.negative?` are `n == 0`, `n > 0` and `n < 0`; of a whole number `n.even?` and
+  `n.odd?` are `n % 2 == 0` and `n % 2 != 0`.
+- `xs.each_with_index do |x, i|` (or `{ |x, i| ... }` on one line) is `loop i in 0..length(xs) { let x: T = xs[i];`.
+- `top = stock.sort_by { |item, n| [-n, item] }.first(2)` at the top level is the hash's entries as rows of a record
+  type of their own, sorted by the block's keys and cut to two: `type StockRow { item: Text; n: Int; } ... let top:
+  StockRow[] = sorted_by_desc(sorted_by(stockRows, "item"), "n"); top = top[0..min_of([2, length(top)])];`, when
+  `top` is then only looped over or counted. `top.each_with_index { |(item, n), i| ... }` is `loop i in
+  0..length(top) { let item: Text = top[i].item; let n: Int = top[i].n;`, and `top.each do |item, n|` a loop over the
+  rows.
+- `rb_stock_partial_fail` now expects its `parse_move` told, whose parameter's type the reader learns from the call
+  inside the `each_with_index` loop, and its `case ... when ... then` left as Ruby.
+
 ## 2026-12-11-21
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
