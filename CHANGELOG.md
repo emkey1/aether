@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-4
+
+The front end on `1.21-dev`, over pscal-core `269c521` (pinned in `fa04135`: `fcntl` goes by the task's descriptor
+where the iOS shim covers it) and rea `1732e67`; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1424, the Java series' second task.
+
+- A Java method whose body has `return null;` is told as a function that gives `(T, Bool)`, as one that gives
+  `Optional<T>` is, so a `switch` of `case "x": return Y;` lines with `default: return null;` is an `if` chain of
+  `ret (Y, true);` and `ret (zero, false);`.
+- `printf` and `String.format` read a width and the `0` and `-` flags: `%02d` is `repeat("0", 2 - length(t)) + t`
+  and `%-6s` is `s + repeat(" ", 6 - length(s))`.
+- An enum's `values()` is its cases' texts in order and `d.name()` is `d`; `groupingBy(f, summingInt(g))` (and
+  `summingDouble`) is a map of sums filled by a loop.
+- A comparator written as a two-argument lambda (`Integer.compare(x, y)`, `x.compareTo(y)` or `x - y`, and a ternary
+  on whether two keys are equal) is read as its keys, so a list's `.sort(...)` of it is a sort by rows;
+  `new ArrayList<>(xs)` is a copy of `xs`; `Collections.max(xs, cmp)` and `Collections.min` are the first item of a
+  sort by the comparator's keys, which keeps ties in the order read.
+- `computeIfAbsent(k, x -> new HashSet<>()).add(v)` adds `v` only when the list does not hold it.
+- A `StringBuilder` is a `Text`: `new StringBuilder()` is `""` and `sb.append(a).append(b);` is `sb = sb + a + b;`.
+
 ## 2026-12-11-3
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes

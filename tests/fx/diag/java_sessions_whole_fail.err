@@ -1,0 +1,11 @@
+this is Java: delete line 2: Aether's builtins need no `import`.
+`fn toDevice(s: Text) -> (Text, Bool) {`
+ret int_to_text(minutes div 60) + "h " + repeat("0", 2 - length(int_to_text(minutes % 60))) + int_to_text(minutes % 60) + "m";
+`let (device, deviceOk) = toDevice(lower(trim(f[2])));`
+`let items: Text[] = ["MOBILE", "DESKTOP", "TABLET"]; loop d in items {`
+`let totals: Map[Text, Int] = {}; loop session in sessions { totals[session.user] = get(totals, session.user, 0) + session.minutes; }`
+loop row in sorted_by_desc(sorted_by(usersRows, "k2"), "k1")
+`let longest: Session = sorted_by_desc(sessions, "minutes")[0];`
+if !contains(devices[s.user], s.device) { devices[s.user] = devices[s.user] + [s.device]; }
+`if length(sb) > 0 { sb = sb + ", "; }`
+!still Java

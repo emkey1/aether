@@ -1,0 +1,86 @@
+// sessions: user,minutes,device
+import java.util.*;
+import java.util.stream.*;
+
+public class Main {
+    enum Device { MOBILE, DESKTOP, TABLET }
+
+    static class Session {
+        final String user;
+        final int minutes;
+        final Device device;
+        Session(String user, int minutes, Device device) {
+            this.user = user;
+            this.minutes = minutes;
+            this.device = device;
+        }
+    }
+
+    static Device toDevice(String s) {
+        switch (s) {
+            case "mobile": return Device.MOBILE;
+            case "desktop": return Device.DESKTOP;
+            case "tablet": return Device.TABLET;
+            default: return null;
+        }
+    }
+
+    static String hm(int minutes) {
+        return String.format("%dh %02dm", minutes / 60, minutes % 60);
+    }
+
+    public static void main(String[] args) {
+        String[] input = {
+            "Ann,45,mobile", "bob,120,desktop", " cy , 30 , tablet ", "ann,x,mobile", "dee,20",
+            ",15,mobile", "Bob,40,mobile", "cy,700,desktop", "eve,0,tablet", "ann,40,desktop",
+            "eve,25,phone", "cy,55,tablet", "bob,10,desktop,x"
+        };
+
+        List<Session> sessions = new ArrayList<>();
+        int skipped = 0;
+
+        for (String line : input) {
+            String[] f = line.split(",");
+            if (f.length != 3) { skipped++; continue; }
+            String user = f[0].trim().toLowerCase();
+            Device device = toDevice(f[2].trim().toLowerCase());
+            int minutes;
+            try {
+                minutes = Integer.parseInt(f[1].trim());
+            } catch (NumberFormatException e) {
+                skipped++;
+                continue;
+            }
+            if (user.isEmpty() || device == null || minutes < 1 || minutes > 600) { skipped++; continue; }
+            sessions.add(new Session(user, minutes, device));
+        }
+
+        for (Device d : Device.values()) {
+            List<Session> ds = sessions.stream().filter(s -> s.device == d).collect(Collectors.toList());
+            double avg = ds.stream().mapToInt(s -> s.minutes).average().orElse(0);
+            System.out.printf("%s: %d sessions, avg %.1f min%n", d.name().toLowerCase(), ds.size(), avg);
+        }
+
+        Map<String, Integer> totals = sessions.stream()
+            .collect(Collectors.groupingBy(s -> s.user, Collectors.summingInt(s -> s.minutes)));
+        List<String> users = new ArrayList<>(totals.keySet());
+        users.sort((a, b) -> totals.get(b).equals(totals.get(a)) ? a.compareTo(b) : totals.get(b) - totals.get(a));
+        for (String u : users) System.out.println(u + ": " + hm(totals.get(u)));
+
+        Session longest = Collections.max(sessions, Comparator.comparingInt(s -> s.minutes));
+        System.out.println("longest: " + longest.user + " " + hm(longest.minutes) + " on " + longest.device.name().toLowerCase());
+
+        Map<String, Set<Device>> devices = new TreeMap<>();
+        for (Session s : sessions) devices.computeIfAbsent(s.user, k -> new HashSet<>()).add(s.device);
+        StringBuilder sb = new StringBuilder();
+        for (String u : devices.keySet()) {
+            if (devices.get(u).size() > 1) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(u);
+            }
+        }
+        System.out.println("multi-device: " + (sb.length() == 0 ? "none" : sb.toString()));
+
+        System.out.println("skipped: " + skipped);
+    }
+}

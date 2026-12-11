@@ -1,0 +1,7 @@
+this is Java: delete line 1: Aether's builtins need no `import`.
+loop row in sorted_by_desc(sorted_by(usersRows, "k2"), "k1")
+`ps = sorted_by_desc(sorted_by(ps, "name"), "n");`
+p.name + repeat(" ", 3 - length(p.name)), "|", repeat(" ", 3 - length(int_to_text(p.n))) + int_to_text(p.n), "|", repeat("0", 3 - length(int_to_text(p.n))) + int_to_text(p.n)
+`let light: P = sorted_by(ps, "w")[0];`
+`loop p in ps { sb = sb + p.name + int_to_text(p.n); }`
+!still Java

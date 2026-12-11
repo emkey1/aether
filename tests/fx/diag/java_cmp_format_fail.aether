@@ -1,0 +1,26 @@
+import java.util.*;
+
+public class Main {
+    record P(String name, int n, double w) {}
+
+    public static void main(String[] args) {
+        Map<String, Integer> totals = new HashMap<>();
+        totals.put("cy", 85);
+        totals.put("bob", 160);
+        totals.put("ann", 85);
+        List<String> users = new ArrayList<>(totals.keySet());
+        users.sort((a, b) -> totals.get(b).equals(totals.get(a)) ? a.compareTo(b) : totals.get(b) - totals.get(a));
+        System.out.println(String.join(" ", users));
+        List<P> ps = new ArrayList<>();
+        ps.add(new P("x", 2, 1.5));
+        ps.add(new P("a", 2, 12.25));
+        ps.add(new P("m", 5, 0.125));
+        ps.sort((p, q) -> q.n() != p.n() ? Integer.compare(q.n(), p.n()) : p.name().compareTo(q.name()));
+        for (P p : ps) System.out.printf("%-3s|%3d|%03d|%7.2f|%n", p.name(), p.n(), p.n(), p.w());
+        P light = Collections.min(ps, Comparator.comparingDouble(p -> p.w()));
+        System.out.println("light: " + light.name());
+        StringBuilder sb = new StringBuilder();
+        for (P p : ps) sb.append(p.name()).append(p.n());
+        System.out.println(sb.toString());
+    }
+}
