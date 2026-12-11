@@ -1,0 +1,10 @@
+LOW = 6
+
+
+def main():
+    xs = [3, 9, 4]
+    low = [x for x in xs if x < LOW]
+    print(len(low), "low")
+
+
+main()

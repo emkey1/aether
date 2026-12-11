@@ -1,0 +1,36 @@
+from collections import defaultdict
+
+
+def parse(line):
+    parts = line.split(",")
+    if len(parts) != 3:
+        return None
+    sku = parts[0].strip().upper()
+    kind = parts[1].strip()
+    if not sku or kind not in ("in", "out"):
+        return None
+    try:
+        n = int(parts[2].strip())
+    except ValueError:
+        return None
+    if n <= 0:
+        return None
+    return sku, kind, n
+
+
+def main():
+    lines = ["a1,in,10", "b2,out,4"]
+    skipped = 0
+    stock = defaultdict(int)
+    for line in lines:
+        row = parse(line)
+        if row is None:
+            skipped += 1
+            continue
+        sku, kind, n = row
+        stock[sku] += n
+    low = [s for s, n in stock.items() if n < 6]
+    print("low:", ", ".join(sorted(low)) if low else "none")
+
+
+main()

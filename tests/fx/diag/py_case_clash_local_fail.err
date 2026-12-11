@@ -1,0 +1,4 @@
+`let low2: Int[] = []; loop x in xs { if x < LOW { low2 = low2 + [x]; } }`
+`fx { println(length(low2), " ", "low"); }`
+In `main`, `low` is `low2` in those lines: in Aether a local may not differ only by case from the top-level `LOW`.
+!still Python

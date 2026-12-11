@@ -1,0 +1,4 @@
+this is Python: in Aether a function is `fn name(arg: Type) -> Type { ... }`. Lines 2, 3, 8, 9, 10, 11, 17 and 20 are Python as well
+`let moves: Map[Text, Int] = {};`
+`main();`
+!declare functions with

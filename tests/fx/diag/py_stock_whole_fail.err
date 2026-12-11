@@ -1,0 +1,11 @@
+this is Python: in Aether a comment starts with `//`, not `#`, so the line is `// stock moves: sku,kind,qty`.
+`let sku: Text = parts[0]; let kind: Text = parts[1]; let qty: Text = parts[2];`
+`loop i in 1..length(lines) + 1 { let line: Text = lines[i - 1];`
+`if kind == "out" && get(stock, sku, 0) < n {
+`stock[sku] = get(stock, sku, 0) + (if kind == "in" { n } else { -n });`
+`moves[sku] = get(moves, sku, 0) + 1;`
+`let busiest: Text = keys(moves)[0]; loop k in keys(moves) { if moves[k] > moves[busiest] { busiest = k; } }`
+`let low2: Text[] = []; loop s in keys(stock) { let n: Int = stock[s]; if n < LOW { low2 = low2 + [s]; } }`
+In `main`, `low` is `low2` in those lines: in Aether a local may not differ only by case from the top-level `LOW`.
+`let total: Int = sum(values(stock));`
+!still Python

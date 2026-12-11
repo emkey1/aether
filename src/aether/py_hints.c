@@ -479,15 +479,16 @@ enum { PY_Y_UNK, PY_Y_INT, PY_Y_REAL, PY_Y_TEXT, PY_Y_BOOL, PY_Y_LIST, PY_Y_MAP,
 typedef struct {
     int k, e; /* e: a list's element, a map's value */
     int ee;   /* a map's value that is a list, `Map[Text, Int[]]`: its element */
+    int dd;   /* a map whose missing key reads as 0, `defaultdict(int)` or `Counter()`: each read is `get(m, k, 0)` */
 } PT;
 
 static PT mk(int k) {
-    PT t = {k, PY_Y_UNK, PY_Y_UNK};
+    PT t = {k, PY_Y_UNK, PY_Y_UNK, 0};
     return t;
 }
 
 static PT mk2(int k, int e) {
-    PT t = {k, e, PY_Y_UNK};
+    PT t = {k, e, PY_Y_UNK, 0};
     return t;
 }
 
@@ -610,6 +611,8 @@ typedef struct {
 } PVar;
 
 static PSCAL_THREAD_LOCAL PVar g_var[256];
+/* reading the left side of an assignment: `m[k]` of a `defaultdict(int)` stays `m[k]`, not `get(m, k, 0)` */
+static PSCAL_THREAD_LOCAL bool g_lval;
 static PSCAL_THREAD_LOCAL int g_nvar;
 
 typedef struct {
@@ -751,6 +754,7 @@ static bool freshName(const char *base, char *out, size_t n) {
 
 static PSCAL_THREAD_LOCAL bool g_sTop;        /* a statement told alone: it may need a type of its own */
 static PSCAL_THREAD_LOCAL char g_sExtra[400];  /* that type, `with type Keyed { ... } before line 44` */
+static PSCAL_THREAD_LOCAL char g_sWhy[200];    /* why the line is what it is, for the error line's own head */
 static PSCAL_THREAD_LOCAL bool g_preOn;       /* an `if` head may have statements before it */
 static PSCAL_THREAD_LOCAL char g_pre[1500];   /* those statements */
 static bool genLoop(PBuf *o, int a, int b, const char *acc, int kind, PT *accT);
@@ -1036,6 +1040,18 @@ static bool xBuiltinCall(const char *name, char *out, size_t n, PT *t, int *pr) 
     if (!strcmp(name, "defaultdict") && np == 1 && nk == 0 && pos[0].b == pos[0].a + 1 && tIs(pos[0].a, "list")) {
         snprintf(out, n, "{}");
         *t = mk2(PY_Y_MAP, PY_Y_LIST);
+        *pr = PR_ATOM;
+        g_pos = close + 1;
+        return true;
+    }
+    /* `defaultdict(int)`, `defaultdict(float)` and `Counter()`: a map whose missing key reads as 0, so each read is
+       `get(m, k, 0)` (a model tester's Python series, walked ahead of round 1434) */
+    if (nk == 0 && ((!strcmp(name, "Counter") && np == 0) ||
+                    (!strcmp(name, "defaultdict") && np == 1 && pos[0].b == pos[0].a + 1 &&
+                     (tIs(pos[0].a, "int") || tIs(pos[0].a, "float"))))) {
+        snprintf(out, n, "{}");
+        *t = mk2(PY_Y_MAP, np == 1 && tIs(pos[0].a, "float") ? PY_Y_REAL : PY_Y_INT);
+        t->dd = 1;
         *pr = PR_ATOM;
         g_pos = close + 1;
         return true;
@@ -1496,7 +1512,10 @@ static bool xPostfix(char *out, size_t n, PT *t, int *pr) {
                     *t = r->ft[fi];
                 } else if (t->k == PY_Y_MAP) {
                     if (it.k != PY_Y_TEXT) return false;
-                    snprintf(out, n, "%s[%s]", base, ix);
+                    if (t->dd && !g_lval && (t->e == PY_Y_INT || t->e == PY_Y_REAL))
+                        snprintf(out, n, "get(%s, %s, %s)", base, ix, t->e == PY_Y_REAL ? "0.0" : "0");
+                    else
+                        snprintf(out, n, "%s[%s]", base, ix);
                     *t = valT(*t);
                 } else if (t->k == PY_Y_LIST || t->k == PY_Y_TEXT) {
                     if (it.k != PY_Y_INT) return false;
@@ -2281,8 +2300,10 @@ static void learnUnit(int s, bool second) {
         } else if (in == 4 && g_tk[1].k == PY_P_ID && tIs(2, ",") && g_tk[3].k == PY_P_ID) {
             /* `for i, x in enumerate(xs):`, `for k, v in m.items():` */
             if (tIs(5, "enumerate") && tIs(6, "(") && closeOf(6) == colon - 1) {
-                int kind;
-                PT t = iterType(7, colon - 1, &kind);
+                int kind, ie = colon - 1;
+                /* `enumerate(xs, 1)`: its start (walked ahead of round 1434) */
+                if (ie - 2 > 7 && tIs(ie - 2, ",") && g_tk[ie - 1].k == PY_P_NUM) ie -= 2;
+                PT t = iterType(7, ie, &kind);
                 varSet(g_tk[1].s, g_tk[1].n, mk(PY_Y_INT), fn, s);
                 if (t.k != PY_Y_UNK) varSet(g_tk[3].s, g_tk[3].n, t, fn, s);
             } else if (tIs(colon - 1, ")") && tIs(colon - 2, "(") && tIs(colon - 3, "items") &&
@@ -2348,20 +2369,36 @@ static void learnUnit(int s, bool second) {
         if (!ok && tIs(2, "[") && closeOf(2) == g_ntk - 1) {
             /* `[int(x) for x in rest.split()]`: a list of the item's type */
             int fo = -1, d = 0;
+            bool pair = false;
             for (int j = 3; j < g_ntk - 1 && fo < 0; j++) {
                 if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d++;
                 else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d--;
                 else if (d == 0 && tIs(j, "for") && g_tk[j + 1].k == PY_P_ID && tIs(j + 2, "in")) fo = j;
+                else if (d == 0 && tIs(j, "for") && g_tk[j + 1].k == PY_P_ID && tIs(j + 2, ",") &&
+                         g_tk[j + 3].k == PY_P_ID && tIs(j + 4, "in"))
+                    fo = j, pair = true; /* `[s for s, n in m.items() if n < LOW]` (walked ahead of round 1434) */
             }
             if (fo > 3) {
-                int ie = fo + 3, d2 = 0;
+                int ie = fo + (pair ? 5 : 3), d2 = 0;
                 for (; ie < g_ntk - 1; ie++) {
                     if (tIs(ie, "(") || tIs(ie, "[")) d2++;
                     else if (tIs(ie, ")") || tIs(ie, "]")) d2--;
                     else if (d2 == 0 && tIs(ie, "if")) break;
                 }
                 int kind;
-                PT it = iterType(fo + 3, ie, &kind);
+                PT it = mk(PY_Y_UNK);
+                if (pair) {
+                    char mx[1400];
+                    PT mt;
+                    int mp;
+                    if (ie - 4 > fo + 5 && tIs(ie - 1, ")") && tIs(ie - 2, "(") && tIs(ie - 3, "items") && tIs(ie - 4, ".") &&
+                        xRange(fo + 5, ie - 4, mx, sizeof(mx), &mt, &mp) && mt.k == PY_Y_MAP && scalarName(mt.e)) {
+                        it = mk(PY_Y_TEXT);
+                        varSet(g_tk[fo + 3].s, g_tk[fo + 3].n, valT(mt), fn, s);
+                    }
+                } else {
+                    it = iterType(fo + 3, ie, &kind);
+                }
                 if (it.k != PY_Y_UNK) {
                     varSet(g_tk[fo + 1].s, g_tk[fo + 1].n, it, fn, s);
                     char x2[1400];
@@ -2400,7 +2437,7 @@ static void learnUnit(int s, bool second) {
             }
             if (open > 7 && tIs(open - 1, "partition") && tIs(open - 2, ".")) {
                 for (int q = 0; q <= 4; q += 2)
-                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, mk(PY_Y_TEXT), fn, s);
+                    varSet(g_tk[q].s, g_tk[q].n, mk(PY_Y_TEXT), fn, s);
                 return;
             }
         }
@@ -2412,20 +2449,22 @@ static void learnUnit(int s, bool second) {
             if (rv && rv->t.k == PY_Y_REC && rv->t.e >= 0 && rv->t.e < g_nrec && !g_rec[rv->t.e].cls &&
                 g_rec[rv->t.e].nf == nn / 2 + 1) {
                 for (int q = 0; q <= nn; q += 2)
-                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, g_rec[rv->t.e].ft[q / 2], fn, s);
+                    varSet(g_tk[q].s, g_tk[q].n, g_rec[rv->t.e].ft[q / 2], fn, s);
                 return;
             }
         }
     }
     {
-        /* `name, subject, s = parts`: each name an item of the list */
+        /* `name, subject, s = parts`: each name an item of the list; a name a first pass saw with no type, `sku =
+           sku.upper()` before `parts` had one, takes it now (a model tester's Python series, walked ahead of round
+           1434) */
         int j = 0;
         while (g_tk[j].k == PY_P_ID && tIs(j + 1, ",")) j += 2;
         if (j >= 2 && g_tk[j].k == PY_P_ID && tIs(j + 1, "=") && g_tk[j + 2].k == PY_P_ID && j + 3 == g_ntk) {
             PVar *lv = varFind(g_tk[j + 2].s, g_tk[j + 2].n);
             if (lv && lv->t.k == PY_Y_LIST && lv->t.e >= PY_Y_INT && lv->t.e <= PY_Y_BOOL) {
                 for (int q = 0; q <= j; q += 2)
-                    if (!varFind(g_tk[q].s, g_tk[q].n)) varSet(g_tk[q].s, g_tk[q].n, mk(lv->t.e), fn, s);
+                    varSet(g_tk[q].s, g_tk[q].n, mk(lv->t.e), fn, s);
                 return;
             }
         }
@@ -3183,12 +3222,26 @@ static bool xHead(PBuf *o, int s, int *kind) {
             tokText(3, x, sizeof(x));
             int a = in + 1;
             if (tIs(a, "enumerate") && tIs(a + 1, "(") && closeOf(a + 1) == colon - 1) {
-                if (!xRange(a + 2, colon - 1, c, sizeof(c), &t, &p) || t.k != PY_Y_LIST) return false;
+                /* `enumerate(xs, 1)`: i from 1, the item `xs[i - 1]` (a model tester's Python series, walked ahead of
+                   round 1434) */
+                int ie = colon - 1;
+                char k0[24] = "";
+                if (ie - 2 > a + 2 && tIs(ie - 2, ",") && g_tk[ie - 1].k == PY_P_NUM && g_tk[ie - 1].n < 8) {
+                    tokText(ie - 1, k0, sizeof(k0));
+                    for (const char *d = k0; *d; d++)
+                        if (!isdigit((unsigned char)*d)) return false;
+                    ie -= 2;
+                }
+                if (!xRange(a + 2, ie, c, sizeof(c), &t, &p) || t.k != PY_Y_LIST) return false;
                 char tn[40];
                 const char *et = scalarName(t.e);
                 if (!et) return false;
                 snprintf(tn, sizeof(tn), "%s", et);
-                bfmt(o, "loop %s in 0..length(%s) { let %s: %s = %s[%s];", i, c, x, tn, c, i);
+                if (k0[0] && strcmp(k0, "0")) {
+                    if (p < PR_ATOM) return false;
+                    bfmt(o, "loop %s in %s..length(%s) + %s { let %s: %s = %s[%s - %s];", i, k0, c, k0, x, tn, c, i, k0);
+                } else
+                    bfmt(o, "loop %s in 0..length(%s) { let %s: %s = %s[%s];", i, c, x, tn, c, i);
                 return o->ok;
             }
             /* `for k, v in m.items():`, `sorted(m.items())` */
@@ -3568,6 +3621,32 @@ static bool xSimple(PBuf *o, int s) {
             }
         }
     }
+    /* `sku, kind, qty = parts`: each name an item of the list (a model tester's Python series, walked ahead of round
+       1434) */
+    {
+        int nn = 0;
+        while (g_tk[nn].k == PY_P_ID && tIs(nn + 1, ",")) nn += 2;
+        if (nn >= 2 && g_tk[nn].k == PY_P_ID && tIs(nn + 1, "=") && g_tk[nn + 2].k == PY_P_ID && nn + 3 == g_ntk) {
+            PVar *lv = varFind(g_tk[nn + 2].s, g_tk[nn + 2].n);
+            if (lv && lv->t.k == PY_Y_LIST && lv->t.e >= PY_Y_INT && lv->t.e <= PY_Y_BOOL) {
+                for (int q = 0; q <= nn; q += 2)
+                    if (g_tk[q].n == g_tk[nn + 2].n && !strncmp(g_tk[q].s, g_tk[nn + 2].s, (size_t)g_tk[q].n)) return false;
+                snprintf(g_sWhy, sizeof(g_sWhy), "`%.*s` is a list, not a tuple: read it by position", g_tk[nn + 2].n,
+                         g_tk[nn + 2].s);
+                for (int q = 0; q <= nn; q += 2) {
+                    char nm[40], tb[48];
+                    tokText(q, nm, sizeof(nm));
+                    PVar *v = varFind(nm, (int)strlen(nm));
+                    bool decl = !v || v->decl == s || v->fn != g_curFn;
+                    const char *tn = typeName(mk(lv->t.e), tb, sizeof(tb));
+                    if (!tn || (v && v->t.k != lv->t.e)) return false;
+                    if (decl) bfmt(o, "%slet %s: %s = %.*s[%d];", q ? " " : "", nm, tn, g_tk[nn + 2].n, g_tk[nn + 2].s, q / 2);
+                    else bfmt(o, "%s%s = %.*s[%d];", q ? " " : "", nm, g_tk[nn + 2].n, g_tk[nn + 2].s, q / 2);
+                }
+                return true;
+            }
+        }
+    }
     /* `students[name].scores.extend(scores)`, `self.items.append(x)`: the list set again */
     if (g_ntk > 5 && tIs(g_ntk - 1, ")")) {
         int open = -1, d = 0;
@@ -3698,7 +3777,10 @@ static bool xSimple(PBuf *o, int s) {
             char lv[1400], r[1400];
             PT lt, rt;
             int lp, rp;
-            if (!xRange(0, op, lv, sizeof(lv), &lt, &lp)) return false;
+            g_lval = true;
+            bool lok = xRange(0, op, lv, sizeof(lv), &lt, &lp);
+            g_lval = false;
+            if (!lok) return false;
             g_pos = op + 1;
             if (!xE(r, sizeof(r), &rt, &rp) || !atEnd()) return false;
             char o2[4];
@@ -3707,7 +3789,10 @@ static bool xSimple(PBuf *o, int s) {
             PT st;
             int sp;
             char lv2[1400];
-            snprintf(lv2, sizeof(lv2), "%s", lv);
+            PT lt2;
+            int lp2;
+            /* the value read: `get(m, k, 0)` of a `defaultdict(int)` */
+            if (!xRange(0, op, lv2, sizeof(lv2), &lt2, &lp2)) return false;
             if (!combine(o2, lv2, lt, PR_ATOM, r, rt, rp, sum, sizeof(sum), &st, &sp)) return false;
             if (st.k != lt.k) return false;
             bfmt(o, "%s = %s;", lv, sum);
@@ -3851,13 +3936,35 @@ static bool xSimple(PBuf *o, int s) {
                     else if (dd == 0 && fr < 0 && tIs(j, "for")) fr = j;
                     else if (dd == 0 && fr > 0 && cond < 0 && tIs(j, "if")) cond = j;
                 }
-                if (fr > lb + 1 && g_tk[fr + 1].k == PY_P_ID && tIs(fr + 2, "in") &&
+                /* `[s for s, n in stock.items() if n < LOW]`: the key and its value (a model tester's Python
+                   series, walked ahead of round 1434) */
+                bool pair = fr > lb + 1 && g_tk[fr + 1].k == PY_P_ID && tIs(fr + 2, ",") && g_tk[fr + 3].k == PY_P_ID &&
+                            tIs(fr + 4, "in");
+                int ce0 = cond > 0 ? cond : rb;
+                if (pair && !(ce0 - 4 > fr + 5 && tIs(ce0 - 1, ")") && tIs(ce0 - 2, "(") && tIs(ce0 - 3, "items") &&
+                              tIs(ce0 - 4, ".")))
+                    return false;
+                if (fr > lb + 1 && g_tk[fr + 1].k == PY_P_ID && (tIs(fr + 2, "in") || pair) &&
                     (!dict || (colon > lb + 1 && colon < fr))) {
-                    int ce = cond > 0 ? cond : rb;
+                    int ce = pair ? ce0 - 4 : ce0;
                     char coll[600];
                     PT ct;
                     int cp;
-                    if (!xRange(fr + 3, ce, coll, sizeof(coll), &ct, &cp)) return false;
+                    if (!xRange(pair ? fr + 5 : fr + 3, ce, coll, sizeof(coll), &ct, &cp)) return false;
+                    char pn[40] = "";
+                    PT pt0 = mk(PY_Y_UNK);
+                    if (pair) {
+                        if (ct.k != PY_Y_MAP || !scalarName(ct.e) || cp < PR_ATOM) return false;
+                        tokText(fr + 3, pn, sizeof(pn));
+                        pt0 = valT(ct);
+                    }
+                    PVar *pv = pair ? varFind(pn, (int)strlen(pn)) : NULL;
+                    PT psaved = pv ? pv->t : mk(PY_Y_UNK);
+                    int psavedN = g_nvar;
+                    if (pair) {
+                        if (pv) pv->t = pt0;
+                        else varSet(pn, (int)strlen(pn), pt0, g_curFn, s);
+                    }
                     PT it;
                     if (ct.k == PY_Y_MAP) it = mk(PY_Y_TEXT);
                     else if (ct.k == PY_Y_LIST && scalarName(ct.e)) it = mk(ct.e);
@@ -3917,6 +4024,10 @@ static bool xSimple(PBuf *o, int s) {
                     }
                     if (xv) xv->t = saved;
                     else g_nvar = savedN;
+                    if (pair) {
+                        if (pv) pv->t = psaved;
+                        else if (g_nvar > psavedN) g_nvar = psavedN;
+                    }
                     const char *vn = ok ? scalarName(vt.k) : NULL;
                     if (!vn || (sortIt && vt.k == PY_Y_BOOL)) return false;
                     char tb[48], lc[640];
@@ -3932,6 +4043,12 @@ static bool xSimple(PBuf *o, int s) {
                     if (decl) bfmt(o, "let %s: %s = %s; ", name, tb, dict ? "{}" : "[]");
                     else bfmt(o, "%s = %s; ", name, dict ? "{}" : "[]");
                     bfmt(o, "loop %s in %s { %s", xn, lc, pre);
+                    if (pair) {
+                        char tb2[48];
+                        const char *pt = typeName(pt0, tb2, sizeof(tb2));
+                        if (!pt) return false;
+                        bfmt(o, "let %s: %s = %s[%s]; ", pn, pt, coll, xn);
+                    }
                     if (cond > 0) bfmt(o, "if %s { ", fx);
                     if (dict) bfmt(o, "%s[%s] = %s;", name, kx, vx);
                     else bfmt(o, "%s = %s + [%s];", name, name, vx);
@@ -3965,7 +4082,10 @@ static bool xSimple(PBuf *o, int s) {
             char lv[1400], x[1400];
             PT lt, t;
             int lp, p;
-            if (!xRange(0, eq, lv, sizeof(lv), &lt, &lp)) return false;
+            g_lval = true;
+            bool lok = xRange(0, eq, lv, sizeof(lv), &lt, &lp);
+            g_lval = false;
+            if (!lok) return false;
             g_pos = eq + 1;
             if (!xE(x, sizeof(x), &t, &p) || !atEnd()) return false;
             if (lt.k == PY_Y_REAL && t.k == PY_Y_INT) toReal(x, sizeof(x), &p);
@@ -4603,10 +4723,122 @@ static const struct {
 /* The program's other Python lines after the error line's hint: each that this file reads, in Aether, and the
  * forms for the rest. A first hint that said only "leave out line 1" for `from collections import defaultdict`
  * left a 50-line program to a round a line (a model tester's round 1386, the first of a Python series). */
+/* a local that Aether would refuse beside a top-level name, `low` in `main` with `LOW = 6` at the top (NAME-001: a
+ * local may not reuse a top-level name, nor differ from one only by case): the told lines name it apart (a model
+ * tester's Python series, walked ahead of round 1434) */
+typedef struct {
+    int fn;
+    char from[40], to[40], top[40];
+} PRen;
+
+static bool sameNoCase(const char *a, const char *b) {
+    for (; *a && *b; a++, b++)
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
+    return !*a && !*b;
+}
+
+static int findRenames(PRen *r, int max) {
+    int nr = 0;
+    for (int j = 0; j < g_nvar && nr < max; j++) {
+        if (!g_var[j].fn) continue;
+        for (int i = 0; i < g_nvar; i++) {
+            if (g_var[i].fn || !sameNoCase(g_var[i].name, g_var[j].name)) continue;
+            bool dup = false;
+            for (int q = 0; q < nr; q++)
+                if (r[q].fn == g_var[j].fn && !strcmp(r[q].from, g_var[j].name)) dup = true;
+            char base[48];
+            snprintf(base, sizeof(base), "%s2", g_var[j].name);
+            if (dup || strlen(base) >= sizeof(r[nr].to) || !freshName(base, r[nr].to, sizeof(r[nr].to))) break;
+            r[nr].fn = g_var[j].fn;
+            snprintf(r[nr].from, sizeof(r[nr].from), "%s", g_var[j].name);
+            snprintf(r[nr].top, sizeof(r[nr].top), "%s", g_var[i].name);
+            nr++;
+            break;
+        }
+    }
+    return nr;
+}
+
+/* the name `from` as `to` in told Aether: not a string's words, a `.field`, or a field of `new T { f: ... }` or
+ * `type T { f: ...; }`; whether it was there */
+static bool renameIn(char *buf, size_t n, const char *from, const char *to) {
+    char out[4000];
+    size_t u = 0, fl = strlen(from), tl = strlen(to);
+    int recAt[16], nrd = 0, depth = 0;
+    bool pendRec = false, did = false;
+    for (const char *p = buf; *p;) {
+        if (u + tl + 4 >= sizeof(out)) return false;
+        if (*p == '"') {
+            out[u++] = *p++;
+            while (*p && *p != '"' && u + 4 < sizeof(out)) {
+                if (*p == '\\' && p[1]) out[u++] = *p++;
+                out[u++] = *p++;
+            }
+            if (*p) out[u++] = *p++;
+            continue;
+        }
+        if (*p == '{') {
+            depth++;
+            if (pendRec && nrd < 16) recAt[nrd++] = depth;
+            pendRec = false;
+            out[u++] = *p++;
+            continue;
+        }
+        if (*p == '}') {
+            if (nrd && recAt[nrd - 1] == depth) nrd--;
+            depth--;
+            out[u++] = *p++;
+            continue;
+        }
+        if (isalpha((unsigned char)*p) || *p == '_') {
+            const char *q = p;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            size_t len = (size_t)(q - p);
+            if ((len == 3 && !strncmp(p, "new", 3)) || (len == 4 && !strncmp(p, "type", 4))) pendRec = true;
+            const char *r = q;
+            while (*r == ' ') r++;
+            bool field = nrd && recAt[nrd - 1] == depth && *r == ':';
+            bool member = p > buf && p[-1] == '.';
+            if (len == fl && !strncmp(p, from, fl) && !field && !member) {
+                memcpy(out + u, to, tl);
+                u += tl;
+                did = true;
+            } else {
+                if (u + len + 4 >= sizeof(out)) return false;
+                memcpy(out + u, p, len);
+                u += len;
+            }
+            p = q;
+            continue;
+        }
+        out[u++] = *p++;
+    }
+    out[u] = 0;
+    if (u + 1 > n) return false;
+    memcpy(buf, out, u + 1);
+    return did;
+}
+
 static const char *pyWhole(const char *h, int ef, int et) {
-    if (!h) return h;
+    /* the error line has no hint of its own, `def parse(line):` of a function whose record is not known: the
+       program's other lines still have theirs, and it is counted with the lines still Python (a model tester's
+       Python series, walked ahead of round 1434) */
+    bool own = h != NULL;
+    if (!own) {
+        const char *ea = ef > 0 && ef <= g_nl ? lineAt(ef) : NULL;
+        while (ea && (*ea == ' ' || *ea == '\t')) ea++;
+        if (!ea || strncmp(ea, "def ", 4)) return NULL;
+        h = "this is Python: in Aether a function is `fn name(arg: Type) -> Type { ... }`.";
+        ef = et = -1;
+    }
     char head[sizeof(g_hint)];
     snprintf(head, sizeof(head), "%s", h);
+    PRen ren[4];
+    int nren = findRenames(ren, 4);
+    bool renUsed[4] = {false, false, false, false};
+    for (int q = 0; q < nren; q++)
+        if (ef > 0 && (ef == ren[q].fn || g_fnOf[ef] == ren[q].fn) && renameIn(head, sizeof(head), ren[q].from, ren[q].to))
+            renUsed[q] = true;
     size_t hl = strlen(head);
     if (hl > 2400) return h;
     char tx[3400];
@@ -4643,6 +4875,9 @@ static const char *pyWhole(const char *h, int ef, int et) {
         /* a line cut short in g_r is not told */
         if (hu && g_r.from == u && !g_r.leave && strlen(g_r.text) + 1 < sizeof(g_r.text) &&
             strlen(g_r.extra) + 1 < sizeof(g_r.extra)) {
+            for (int q = 0; q < nren; q++)
+                if ((u == ren[q].fn || g_fnOf[u] == ren[q].fn) && renameIn(g_r.text, sizeof(g_r.text), ren[q].from, ren[q].to))
+                    renUsed[q] = true;
             if (g_r.close)
                 snprintf(one, sizeof(one), "`%s`%s (its `}` on a new line after line %d)", g_r.text, g_r.extra, g_r.close);
             else
@@ -4690,7 +4925,8 @@ static const char *pyWhole(const char *h, int ef, int et) {
         while (*ca == ' ' || *ca == '\t') ca++;
         if (*ca == '#') cl[nc++] = l;
     }
-    if (!k && !pend && !nc && !nlv) return h;
+    if (!k && !pend && !nc && !nlv) return own ? h : NULL;
+    if (!own && !k) return NULL;
     char out[sizeof(g_hint)];
     PBuf o;
     binit(&o, out, sizeof(out));
@@ -4708,6 +4944,13 @@ static const char *pyWhole(const char *h, int ef, int et) {
         bput(&o, " are Python as well: in Aether they are ");
         for (int i = 0; i < k; i++) bfmt(&o, "%s%s", i == 0 ? "" : (i == k - 1 ? " and " : ", "), tx + off[i]);
         bput(&o, ".");
+    }
+    for (int q = 0; q < nren; q++) {
+        if (!renUsed[q]) continue;
+        PFn *rf = fnAtLine(ren[q].fn);
+        bfmt(&o, " In `%s`, `%s` is `%s` in those lines: in Aether a local may not %s the top-level `%s`.",
+             rf ? rf->name : "its function", ren[q].from, ren[q].to,
+             strcmp(ren[q].from, ren[q].top) ? "differ only by case from" : "reuse the name of", ren[q].top);
     }
     for (int i = 0; i < nlv; i++) {
         if (lvt[i] > lvf[i]) bfmt(&o, " Leave out lines %d to %d as well: %s.", lvf[i], lvt[i], lvw[i]);
@@ -4732,7 +4975,7 @@ static const char *pyWhole(const char *h, int ef, int et) {
         }
         bput(&o, ".");
     }
-    if (!o.ok) return h;
+    if (!o.ok) return own ? h : NULL;
     snprintf(g_hint, sizeof(g_hint), "%s", out);
     return g_hint;
 }
@@ -4903,6 +5146,18 @@ static const char *pyLineHint(int line) {
         return told(s, e, out);
     }
     if (startsWord(a, b, "def")) return defHint(s);
+    {
+        /* `main()` at the end, with no `if __name__`: a call of the program's own function, `main();` (a model
+           tester's Python series, walked ahead of round 1434) */
+        const char *n = a;
+        while (n < b && (isalnum((unsigned char)*n) || *n == '_')) n++;
+        PFn *mf = n > a && b - n == 2 && n[0] == '(' && n[1] == ')' && g_ind[s] == 0 && !g_fnOf[s] ? fnFind(a, (int)(n - a)) : NULL;
+        if (mf && !mf->aether && !mf->cls && mf->np == 0) {
+            char out[80];
+            snprintf(out, sizeof(out), "%.*s;", (int)(b - a), a);
+            return told(s, s, out);
+        }
+    }
     if (startsWord(a, b, "try")) {
         char out[2400];
         PBuf o;
@@ -5005,6 +5260,7 @@ static const char *pyLineHint(int line) {
     PBuf o;
     binit(&o, out, sizeof(out));
     g_sExtra[0] = '\0';
+    g_sWhy[0] = '\0';
     g_sTop = true;
     bool sok = xSimple(&o, s);
     g_sTop = false;
@@ -5031,6 +5287,13 @@ static const char *pyLineHint(int line) {
         told(s, g_ue[s], out);
         snprintf(g_r.extra, sizeof(g_r.extra), "%s", ex);
         snprintf(g_hint, sizeof(g_hint), "this is Python: in Aether the line is `%s`%s.", out, ex);
+        return g_hint;
+    }
+    if (g_sWhy[0] && g_ue[s] == s) {
+        char why[sizeof(g_sWhy)];
+        snprintf(why, sizeof(why), "%s", g_sWhy);
+        told(s, s, out);
+        snprintf(g_hint, sizeof(g_hint), "this is Python: %s, so in Aether the line is `%s`.", why, out);
         return g_hint;
     }
     return told(s, g_ue[s], out);

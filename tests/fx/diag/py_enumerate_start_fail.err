@@ -1,0 +1,5 @@
+this is Python: in Aether a function that gives a tuple or `None` gives a record and a `Bool`
+`loop i in 1..length(lines) + 1 { let line: Text = lines[i - 1];` (its `}` on a new line after line 27)
+`fx { println(i, " ", sku, " ", kind, " ", n); }`
+!still Python
+!declare functions with

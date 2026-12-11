@@ -1,0 +1,31 @@
+def parse(line):
+    parts = line.split(",")
+    if len(parts) != 3:
+        return None
+    sku, kind, qty = parts
+    sku = sku.upper()
+    if not sku or kind not in ("in", "out"):
+        return None
+    try:
+        n = int(qty)
+    except ValueError:
+        return None
+    if n <= 0:
+        return None
+    return sku, kind, n
+
+
+def main():
+    lines = ["a1,in,10", "b2,out,4"]
+    skipped = 0
+    for line in lines:
+        row = parse(line)
+        if row is None:
+            skipped += 1
+            continue
+        sku, kind, n = row
+        print(sku, kind, n)
+    print(f"skipped: {skipped}")
+
+
+main()

@@ -1,0 +1,6 @@
+this is Python: Aether's builtins need no import, so leave out line 1.
+`let stock: Map[Text, Int] = {};`
+`stock[sku] = get(stock, sku, 0) + n;`
+`let low: Text[] = []; loop s in keys(stock) { let n: Int = stock[s]; if n < 6 { low = low + [s]; } }`
+`fx { println("low:", " ", if length(low) > 0 { join(sorted(low), ", ") } else { "none" }); }`
+!still Python

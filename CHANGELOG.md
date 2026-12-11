@@ -15,6 +15,24 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-9
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1434, the first task of a Python series.
+
+- `sku, kind, qty = parts` of a list is three `let`s by position, also where a name is set again after it, so a
+  function holding it is told again as one that gives a record and a `Bool`. On the error line the hint keeps the
+  reason, "`parts` is a list, not a tuple", and tells the program's other lines after it.
+- `enumerate(xs, 1)` is `loop i in 1..length(xs) + 1 { let x: T = xs[i - 1];`.
+- `defaultdict(int)`, `defaultdict(float)` and `Counter()` are maps each of whose reads is `get(m, k, 0)`; `m[k] += x`
+  on one is `m[k] = get(m, k, 0) + x;`.
+- `[s for s, n in m.items() if n < 6]` is a loop over `keys(m)` with `let n: Int = m[s];`.
+- A bare `main()` at the end is `main();`.
+- A local that Aether refuses beside a top-level name, `low` beside `LOW` (NAME-001), is named apart in the told lines,
+  with a sentence that says why.
+- A `def` line with no hint of its own no longer ends the hint at "declare functions with ...": the program's other
+  lines are told after a plain head.
+
 ## 2026-12-11-8
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

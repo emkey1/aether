@@ -1,0 +1,7 @@
+this is Python: in Aether a function that gives a tuple or `None` gives a record and a `Bool`
+`let sku: Text = parts[0]; let kind: Text = parts[1]; let qty: Text = parts[2];`
+`sku = upper(sku);`
+`let (n, nOk) = try_parse_int(qty); if !nOk { ret (new Row { }, false); }`
+`main();`
+!still Python
+!declare functions with

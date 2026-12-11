@@ -1,0 +1,54 @@
+# stock moves: sku,kind,qty
+from collections import Counter, defaultdict
+
+LOW = 6
+
+def parse(line):
+    parts = [p.strip() for p in line.split(",")]
+    if len(parts) != 3:
+        return None
+    sku, kind, qty = parts
+    sku = sku.upper()
+    if not sku or kind not in ("in", "out"):
+        return None
+    try:
+        n = int(qty)
+    except ValueError:
+        return None
+    if n <= 0:
+        return None
+    return sku, kind, n
+
+def main():
+    lines = [
+        "a1,in,10", "b2,in,4", " A1 , out , 3 ", "c3,in,x", "b2,out,6",
+        "c3,in,8", "d4,sideways,2", "a1,out,2", ",in,5", "c3,out,1",
+        "b2,in,3", "e5,in,0", "a1,in,1,extra", "c3,out,2",
+    ]
+    stock = defaultdict(int)
+    moves = Counter()
+    skipped = 0
+    for i, line in enumerate(lines, 1):
+        row = parse(line)
+        if row is None:
+            skipped += 1
+            continue
+        sku, kind, n = row
+        if kind == "out" and stock[sku] < n:
+            print(f"line {i}: short of {sku} ({stock[sku]} < {n})")
+            skipped += 1
+            continue
+        stock[sku] += n if kind == "in" else -n
+        moves[sku] += 1
+    for sku, n in sorted(stock.items()):
+        flag = " low" if n < LOW else ""
+        print(f"{sku}: {n:>3}{flag}")
+    busiest = max(moves, key=moves.get)
+    print(f"busiest: {busiest} ({moves[busiest]} moves)")
+    low = [s for s, n in stock.items() if n < LOW]
+    print("low:", ", ".join(sorted(low)) if low else "none")
+    total = sum(stock.values())
+    print(f"total: {total}, skipped: {skipped}")
+
+if __name__ == "__main__":
+    main()
