@@ -1,0 +1,58 @@
+// log lines: "HH:MM LEVEL message"
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+#define NLEVELS 3
+
+static const char *LEVELS[NLEVELS] = { "ERROR", "WARN", "INFO" };
+
+static int level_index(const char *s) {
+    for (int i = 0; i < NLEVELS; i++)
+        if (strcmp(s, LEVELS[i]) == 0) return i;
+    return -1;
+}
+
+int main(void) {
+    const char *log[] = {
+        "09:15 WARN disk at 91%", "09:20 info started", "10:02 ERROR db down", "10:05 ERROR db down",
+        "25:00 INFO bad hour", "10:30 DEBUG noise", "11:45 WARN slow", "nonsense", "11:50 INFO ok", "10:59 INFO backup",
+    };
+    int n = sizeof(log) / sizeof(log[0]);
+    int count[NLEVELS] = {0};
+    int perHour[24] = {0};
+    char last[NLEVELS][6];
+    int valid = 0, skipped = 0;
+
+    for (int i = 0; i < n; i++) {
+        int h, m;
+        char lv[16];
+        if (sscanf(log[i], "%d:%d %15s", &h, &m, lv) != 3 || h < 0 || h > 23 || m < 0 || m > 59) {
+            skipped++;
+            continue;
+        }
+        for (char *p = lv; *p; p++) *p = toupper((unsigned char)*p);
+        int k = level_index(lv);
+        if (k < 0) {
+            skipped++;
+            continue;
+        }
+        count[k]++;
+        perHour[h]++;
+        snprintf(last[k], sizeof(last[k]), "%02d:%02d", h, m);
+        valid++;
+    }
+
+    for (int k = 0; k < NLEVELS; k++) {
+        if (count[k] == 0) continue;
+        printf("%-5s %2d  %3d%%  last %s\n", LEVELS[k], count[k], count[k] * 100 / valid, last[k]);
+    }
+
+    int busiest = 0;
+    for (int h = 1; h < 24; h++)
+        if (perHour[h] > perHour[busiest]) busiest = h;
+    printf("busiest hour: %02d (%d)\n", busiest, perHour[busiest]);
+
+    printf("skipped: %d\n", skipped);
+    return 0;
+}

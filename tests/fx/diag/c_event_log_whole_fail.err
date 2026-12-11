@@ -1,0 +1,7 @@
+`let count: Int[] = [0; NLEVELS];`
+`let perHour: Int[] = [0; 24];`
+`let last: Text[] = [""; NLEVELS];`
+if scanned != 3 || h < 0 || h > 23 || m < 0 || m > 59 {`
+`last[k] = format("%02d:%02d", h, m);`
+!let count: Int[] = [0];
+!still C

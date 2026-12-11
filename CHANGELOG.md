@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-18
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1452, the second task of the C series.
+
+- `int count[NLEVELS] = {0};` is every one 0, `let count: Int[] = [0; NLEVELS];`; it was told as `[0]`, a list of
+  one. A shorter list than its size, `{7}` or `{1, 2}` of five, which C fills with zeros, is no longer told.
+- `char last[NLEVELS][6];` is a list of texts, `let last: Text[] = [""; NLEVELS];`.
+- `snprintf(last[k], sizeof(last[k]), "%02d:%02d", h, m);` is `last[k] = format("%02d:%02d", h, m);`, and `"%s"`
+  of one text the text itself.
+- `if (sscanf(log[i], "%d:%d %15s", &h, &m, lv) != 3 || ...) {` works out its count first, from the words of the
+  text and each piece parsed in turn: `let scanWords: Text[] = []; loop scanWord in split(trim(log[i]), " ") { ... }
+  let scanned: Int = 0; if length(scanWords) > 0 { let scanPart1: Text[] = split(scanWords[0], ":"); let (hRead,
+  hOk) = try_parse_int(scanPart1[0]); if hOk { h = hRead; scanned = 1; ... } } if scanned != 3 || ... {`. A format
+  is words apart by spaces, each one conversion, `%d`, `%lf` or `%s`, or several joined by one character.
+
 ## 2026-12-11-17
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

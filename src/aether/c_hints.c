@@ -618,8 +618,19 @@ static int xArgs(char args[][400], CT *types, int max) {
     }
 }
 
+/* `sscanf(...)` in an `if`'s condition: the count it gives, worked out before the `if` (a model tester's C series,
+ * walked ahead of round 1452) */
+static PSCAL_THREAD_LOCAL int g_scanAt = -1, g_scanEnd = -1;
+static PSCAL_THREAD_LOCAL char g_scanN[40];
+
 static bool xPrimary(char *out, size_t n, CT *t) {
     if (atEnd()) return false;
+    if (g_scanAt >= 0 && g_pos == g_scanAt) {
+        snprintf(out, n, "%s", g_scanN);
+        g_pos = g_scanEnd + 1;
+        *t = mk(TI);
+        return true;
+    }
     CTok tk = g_tk[g_pos];
     if (tk.k == C_K_NUM) {
         g_pos++;
@@ -1033,25 +1044,13 @@ static bool xCond(char *out, size_t n) {
 
 /* ---- printf ---- */
 
-static bool xPrintf(CBuf *o, bool isPuts) {
-    char args[12][400];
-    CT types[12];
-    int na = xArgs(args, types, 12);
-    if (na < 1) return false;
-    if (isPuts) {
-        if (na != 1) return false;
-        bfmt(o, "fx { println(%s); }", args[0]);
-        return true;
-    }
-    /* Aether's `printf` takes C's formats as they are (`%-8s`, `%5.2f`,
-     * `%ld`, `%%`): only the arguments change */
+/* a format and its arguments, `"%s: %d", a, n`, as Aether's `printf` and `format` take them: C's formats as they are
+ * (`%-8s`, `%5.2f`, `%ld`, `%%`), only the arguments change */
+static bool fmtArgs(char args[][400], CT *types, int na, CBuf *ob) {
     const char *f = args[0];
     size_t fl = strlen(f);
     if (fl < 2 || f[0] != '"' || f[fl - 1] != '"') return false;
-    char out[1400];
-    CBuf ob;
-    binit(&ob, out, sizeof(out));
-    bput(&ob, f);
+    bput(ob, f);
     int ai = 1;
     for (const char *c = f + 1; c < f + fl - 1; c++) {
         if (*c == '\\' && c[1]) {
@@ -1084,11 +1083,27 @@ static bool xPrintf(CBuf *o, bool isPuts) {
         } else if (at2.k != TI && at2.k != TU) {
             return false;
         }
-        bfmt(&ob, ", %s", rv);
+        bfmt(ob, ", %s", rv);
         ai++;
         c = s;
     }
-    if (ai != na || !ob.ok) return false;
+    return ai == na && ob->ok;
+}
+
+static bool xPrintf(CBuf *o, bool isPuts) {
+    char args[12][400];
+    CT types[12];
+    int na = xArgs(args, types, 12);
+    if (na < 1) return false;
+    if (isPuts) {
+        if (na != 1) return false;
+        bfmt(o, "fx { println(%s); }", args[0]);
+        return true;
+    }
+    char out[1400];
+    CBuf ob;
+    binit(&ob, out, sizeof(out));
+    if (!fmtArgs(args, types, na, &ob)) return false;
     bfmt(o, "fx { printf(%s); }", out);
     return true;
 }
@@ -1277,6 +1292,22 @@ static bool xDecl(CBuf *o) {
         }
         if (!first) bput(o, " ");
         first = false;
+        /* `char last[NLEVELS][6];`: a list of texts (a model tester's C series, walked ahead of round 1452) */
+        if (arr && base.k == TT && ptr == 0 && dim[0] && at("[")) {
+            int d2 = 0;
+            for (; !atEnd(); g_pos++) {
+                if (at("[")) d2++;
+                else if (at("]") && --d2 == 0) break;
+            }
+            if (!eat("]") || !(at(";") || at(","))) return false;
+            CT at2 = mk(TARR);
+            at2.ek = TT;
+            bfmt(o, "let %s: Text[] = [\"\"; %s];", name, dim);
+            varSet(name, (int)strlen(name), at2);
+            if (eat(";")) return true;
+            if (!eat(",")) return false;
+            continue;
+        }
         /* `static Item *items = NULL;` that the program indexes and grows: an
          * Aether array, which grows as it is added to (round 1404) */
         if (base.k == TREC && ptr == 1 && !arr && srcIndexed(name) &&
@@ -1376,7 +1407,14 @@ static bool xDecl(CBuf *o) {
                     if (!eat(",")) break;
                 }
                 if (!eat("}") || !ib.ok || t.k != TARR) return false;
-                bfmt(o, "let %s: %s = [%s];", name, tn, items);
+                /* `int count[NLEVELS] = {0};` is every one 0: `[0; NLEVELS]`, not a list of one (a model tester's C
+                 * series, walked ahead of round 1452) */
+                bool zero = k == 1 && (!strcmp(items, "0") || !strcmp(items, "0.0") || !strcmp(items, "\"\"") ||
+                                       !strcmp(items, "false"));
+                if (zero && dim[0] && strcmp(dim, "1")) bfmt(o, "let %s: %s = [%s; %s];", name, tn, items, dim);
+                else if (k == 1 && dim[0] && strcmp(dim, "1")) return false;
+                else if (dim[0] && isdigit((unsigned char)dim[0]) && atoi(dim) != k) return false; /* the rest 0 */
+                else bfmt(o, "let %s: %s = [%s];", name, tn, items);
             } else if (atK(C_K_ID) && (tIs(g_pos, "strtol") || tIs(g_pos, "strtoll") || tIs(g_pos, "strtod") ||
                                      tIs(g_pos, "strtof"))) {
                 bool real = tIs(g_pos, "strtod") || tIs(g_pos, "strtof");
@@ -1607,6 +1645,113 @@ no:
     return false;
 }
 
+/* `sscanf(log[i], "%d:%d %15s", &h, &m, lv)` at `at`: the words of the text, each piece parsed in turn, and the count
+ * of those read, as statements before the `if` that tests it. A format is words apart by spaces, and a word one
+ * conversion or several joined by one character: `%d:%d`. */
+static bool scanPrelude(int at, CBuf *pre) {
+    int sp = g_pos;
+    char src[400], fmt[120], an[8][40];
+    CT st, ak[8];
+    int na = 0;
+    g_pos = at + 2;
+    if (!xE(src, sizeof(src), &st) || st.k != TT || !eat(",") || !atK(C_K_STR)) goto no;
+    tokText(g_pos, fmt, sizeof(fmt));
+    g_pos++;
+    while (eat(",")) {
+        bool amp = eat("&");
+        if (na == 8 || !atK(C_K_ID)) goto no;
+        tokText(g_pos, an[na], sizeof(an[na]));
+        ak[na] = varGet(g_tk[g_pos].s, g_tk[g_pos].n);
+        if (amp ? !(ak[na].k == TI || ak[na].k == TR) : ak[na].k != TT) goto no;
+        g_pos++;
+        na++;
+    }
+    if (!eat(")")) goto no;
+    g_scanEnd = g_pos - 1;
+    {
+        char conv[8], sep[8] = {0};
+        int word[8], pos[8], per[8] = {0}, nc = 0, w = 0;
+        size_t fl = strlen(fmt);
+        if (fl < 2 || fmt[0] != '"' || fmt[fl - 1] != '"') goto no;
+        for (const char *c = fmt + 1, *fe = fmt + fl - 1; c < fe;) {
+            if (*c == ' ') {
+                while (c < fe && *c == ' ') c++;
+                if (per[w]) {
+                    if (++w == 8) goto no;
+                }
+                continue;
+            }
+            if (*c != '%') {
+                /* a separator: after a conversion, before another, one kind in a word */
+                if (!per[w] || (sep[w] && sep[w] != *c) || *c == '\\' || c + 1 >= fe || c[1] != '%') goto no;
+                sep[w] = *c++;
+                continue;
+            }
+            c++;
+            while (c < fe && isdigit((unsigned char)*c)) c++;
+            bool l = c < fe && *c == 'l';
+            if (l) c++;
+            if (c >= fe || !strchr("difges", *c) || nc == 8) goto no;
+            conv[nc] = *c++;
+            word[nc] = w;
+            pos[nc] = per[w]++;
+            nc++;
+            if (c < fe && *c == '%') goto no;
+        }
+        if (nc != na) goto no;
+        for (int i = 0; i < nc; i++) {
+            bool real = strchr("fge", conv[i]) != NULL;
+            if (conv[i] == 's' ? (ak[i].k != TT || per[word[i]] != 1) : real ? ak[i].k != TR : ak[i].k != TI) goto no;
+        }
+        char ws[48], wv[48], cn[48];
+        if (!freshName("scanWords", ws, sizeof(ws)) || !freshName("scanWord", wv, sizeof(wv)) ||
+            !freshName("scanned", cn, sizeof(cn)))
+            goto no;
+        bfmt(pre, "let %s: Text[] = []; loop %s in split(trim(%s), \" \") { if %s != \"\" { %s = %s + [%s]; } } let %s: Int = 0;",
+             ws, wv, src, wv, ws, ws, wv, cn);
+        int depth = 0;
+        char pv[48] = "";
+        for (int i = 0; i < nc; i++) {
+            char piece[120];
+            if (pos[i] == 0) {
+                bfmt(pre, " if length(%s) > %d {", ws, word[i]);
+                depth++;
+                if (per[word[i]] > 1) {
+                    char pb[48];
+                    snprintf(pb, sizeof(pb), "scanPart%d", word[i] + 1);
+                    if (!freshName(pb, pv, sizeof(pv))) goto no;
+                    bfmt(pre, " let %s: Text[] = split(%s[%d], \"%c\");", pv, ws, word[i], sep[word[i]]);
+                }
+            } else {
+                bfmt(pre, " if length(%s) > %d {", pv, pos[i]);
+                depth++;
+            }
+            if (per[word[i]] > 1) snprintf(piece, sizeof(piece), "%s[%d]", pv, pos[i]);
+            else snprintf(piece, sizeof(piece), "%s[%d]", ws, word[i]);
+            if (conv[i] == 's') {
+                bfmt(pre, " %s = %s; %s = %d;", an[i], piece, cn, i + 1);
+                continue;
+            }
+            char rb[48], rn[48], ob[48], on[48];
+            snprintf(rb, sizeof(rb), "%sRead", an[i]);
+            snprintf(ob, sizeof(ob), "%sOk", an[i]);
+            if (!freshName(rb, rn, sizeof(rn)) || !freshName(ob, on, sizeof(on))) goto no;
+            bfmt(pre, " let (%s, %s) = %s(%s); if %s { %s = %s; %s = %d;", rn, on,
+                 strchr("fge", conv[i]) ? "try_parse_real" : "try_parse_int", piece, on, an[i], rn, cn, i + 1);
+            depth++;
+        }
+        while (depth--) bput(pre, " }");
+        snprintf(g_scanN, sizeof(g_scanN), "%s", cn);
+    }
+    g_scanAt = at;
+    g_pos = sp;
+    return pre->ok;
+no:
+    g_scanAt = g_scanEnd = -1;
+    g_pos = sp;
+    return false;
+}
+
 static bool xStmt(CBuf *o, bool *open) {
     *open = false;
     if (atEnd()) return false;
@@ -1653,8 +1798,24 @@ static bool xStmt(CBuf *o, bool *open) {
         return true;
     }
     if (eat("if")) {
-        char c[700];
-        if (!eat("(") || !xCond(c, sizeof(c)) || !eat(")")) return false;
+        char c[700], pb[2400];
+        CBuf pre;
+        binit(&pre, pb, sizeof(pb));
+        if (at("(")) {
+            /* `if (sscanf(...) != 3 || ...)`: the scan first */
+            for (int q = g_pos + 1, d = 0; q < g_ntk && d >= 0; q++) {
+                if (tIs(q, "(")) d++;
+                else if (tIs(q, ")")) d--;
+                else if (tIs(q, "sscanf") && tIs(q + 1, "(")) {
+                    if (!scanPrelude(q, &pre)) return false;
+                    break;
+                }
+            }
+        }
+        bool ok = eat("(") && xCond(c, sizeof(c)) && eat(")");
+        g_scanAt = g_scanEnd = -1;
+        if (!ok) return false;
+        if (pre.u) bfmt(o, "%s ", pb);
         bfmt(o, "if %s {", c);
         CBuf body;
         char bb[3000];
@@ -1768,6 +1929,44 @@ static bool xStmt(CBuf *o, bool *open) {
         if (!strcmp(fname, "printf") || !strcmp(fname, "puts")) {
             g_pos++;
             return xPrintf(o, fname[0] == 'p' && fname[1] == 'u') && eat(";");
+        }
+        if (!strcmp(fname, "snprintf") || !strcmp(fname, "sprintf")) {
+            /* `snprintf(last[k], sizeof(last[k]), "%02d:%02d", h, m);` is `last[k] = format("%02d:%02d", h, m);` (a
+             * model tester's C series, walked ahead of round 1452) */
+            g_pos += 2;
+            char d[400];
+            CT dt;
+            if (!xE(d, sizeof(d), &dt) || dt.k != TT || !eat(",")) return false;
+            if (fname[0] == 's' && fname[1] == 'n') {
+                /* its size: Aether's texts have none */
+                int dd = 0;
+                for (; !atEnd() && !(dd == 0 && at(",")); g_pos++) {
+                    if (at("(")) dd++;
+                    else if (at(")") && dd-- == 0) return false;
+                }
+                if (!eat(",")) return false;
+            }
+            char args[12][400];
+            CT types[12];
+            int na = 0;
+            for (;;) {
+                if (na == 12 || !xE(args[na], sizeof(args[na]), &types[na])) return false;
+                na++;
+                if (eat(")")) break;
+                if (!eat(",")) return false;
+            }
+            if (na == 2 && !strcmp(args[0], "\"%s\"") && types[1].k == TT) {
+                /* `snprintf(it->sku, sizeof(it->sku), "%s", sku);`: the text itself */
+                if (!eat(";")) return false;
+                bfmt(o, "%s = %s;", d, args[1]);
+                return true;
+            }
+            char out[1400];
+            CBuf ob;
+            binit(&ob, out, sizeof(out));
+            if (!fmtArgs(args, types, na, &ob) || !eat(";")) return false;
+            bfmt(o, "%s = format(%s);", d, out);
+            return true;
         }
         if (!strcmp(fname, "free")) {
             int d = 0;

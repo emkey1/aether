@@ -1,0 +1,2 @@
+`let scanWords: Text[] = []; loop scanWord in split(trim(rows[i]), " ") { if scanWord != "" { scanWords = scanWords + [scanWord]; } } let scanned: Int = 0; if length(scanWords) > 0 { let scanPart1: Text[] = split(scanWords[0], "x"); let (wRead, wOk) = try_parse_int(scanPart1[0]); if wOk { w = wRead; scanned = 1; if length(scanPart1) > 1 { let (hRead, hOk) = try_parse_int(scanPart1[1]); if hOk { h = hRead; scanned = 2; if length(scanWords) > 1 { kind = scanWords[1]; scanned = 3; } } } } } if scanned != 3 {`
+!still C

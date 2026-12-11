@@ -1,0 +1,4 @@
+`let seen: Int[] = [0; SIDES];`
+`let share: Real[] = [0.0; 4];`
+!let seen: Int[] = [0];
+!still C

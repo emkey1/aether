@@ -1,0 +1,19 @@
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    const char *rows[] = { "3x4 box", "10x2 crate", "7 bag", "x9 bad" };
+    int n = sizeof(rows) / sizeof(rows[0]);
+    int bad = 0;
+    for (int i = 0; i < n; i++) {
+        int w, h;
+        char kind[16];
+        if (sscanf(rows[i], "%dx%d %15s", &w, &h, kind) != 3) {
+            bad++;
+            continue;
+        }
+        printf("%s %d\n", kind, w * h);
+    }
+    printf("bad: %d\n", bad);
+    return 0;
+}

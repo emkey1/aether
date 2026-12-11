@@ -1,0 +1,3 @@
+`let labels: Text[] = [""; N];`
+`labels[i] = format("#%02d", i + 1);`
+!still C
