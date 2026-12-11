@@ -374,7 +374,11 @@ def cmd_generate(args: argparse.Namespace) -> int:
                     continue
                 source = adb.sanitize_code(preply["text"] or "", "aether")
                 item["source_code"] = source
-                item["grade"] = grade_program(f"open_{key}".replace("-", "_"), source, spec["expected_stdout"], args)
+                if source.strip():
+                    item["grade"] = grade_program(f"open_{key}".replace("-", "_"), source, spec["expected_stdout"], args)
+                else:  # e.g. the budget went on hidden reasoning: no program, which counts as not compiling
+                    item["grade"] = {"compiled": False, "no_program": True, "runs_cleanly": False, "prints_spec": False,
+                                     "prints_spec_exact": False, "compile_stderr": "", "compile_diagnostics": None}
             item["done"] = True
             items[key] = item
             save_json(args.out, out)
@@ -542,6 +546,7 @@ def summarize_run(run: dict[str, Any], cats: dict[str, Any], oracle: dict[str, A
         rows.append({
             "key": key, "category": item["category"], "done": bool(item.get("done")),
             "spec_ok": spec is not None, "title": (spec or {}).get("title"),
+            "no_program": bool(grade.get("no_program")),
             "compiled": bool(grade.get("compiled")), "runs_cleanly": bool(grade.get("runs_cleanly")),
             "prints_spec": bool(grade.get("prints_spec")), "prints_spec_exact": bool(grade.get("prints_spec_exact")),
             "verdict": verdict,
@@ -562,6 +567,7 @@ def ladder(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "items": n,
         "spec_ok": len(spec),
+        "no_program": sum(r["no_program"] for r in spec),
         "compiled": sum(r["compiled"] for r in spec),
         "runs_cleanly": sum(r["runs_cleanly"] for r in spec),
         "prints_spec": sum(r["prints_spec"] for r in spec),
@@ -589,6 +595,8 @@ def render_markdown(runs: list[tuple[str, dict[str, Any], dict[str, Any]]], cats
         out.append("")
         out.append("**No oracle file was given: the last ladder step and the silent-wrong share are not measured.**")
     out.append("")
+    out.append("A reply with no program (for example a budget spent on hidden reasoning) counts as not compiling; the per-run sections count them.")
+    out.append("")
     out.append("| Run | Items | Spec parsed | Compiles | Runs cleanly | Prints its spec's output | Confirmed specs | Matches the oracle | Silent wrong (of confirmed) | Spec wrong / unresolved | Self-consistent but wrong | Required features used | Near-duplicates |")
     out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name, run, summ in runs:
@@ -604,7 +612,7 @@ def render_markdown(runs: list[tuple[str, dict[str, Any], dict[str, Any]]], cats
         out.append(f"## {name}")
         out.append("")
         out.append(f"Model `{run.get('model')}`, guide `{run.get('docs')}`, grader `{run.get('aether_version')}` "
-                   f"(sha256 {str(run.get('aether_sha256'))[:16]}).")
+                   f"(sha256 {str(run.get('aether_sha256'))[:16]}). Replies with no program: {ladder(summ['rows'])['no_program']}.")
         out.append("")
         out.append("| Category | Spec parsed | Compiles | Runs cleanly | Prints its spec's output | Confirmed | Matches the oracle | Silent wrong | Required features used | Contract stops |")
         out.append("|---|---|---|---|---|---|---|---|---|---|")
@@ -621,7 +629,7 @@ def render_markdown(runs: list[tuple[str, dict[str, Any], dict[str, Any]]], cats
                        f"{pct(L['prints_spec'], s)} | {L['confirmed']} | {pct(L['matches_oracle'], L['confirmed'])} | "
                        f"{pct(L['silent_wrong'], L['confirmed'])} | {pct(L['required_used'], L['required_total'])} | {L['contract_stops']} |")
         out.append("")
-        codes = Counter(r["code"] or ("(no code)" if not r["runs_cleanly"] else "ran, wrong output")
+        codes = Counter(r["code"] or ("no program" if r["no_program"] else "(no code)" if not r["runs_cleanly"] else "ran, wrong output")
                         for r in summ["rows"] if r["spec_ok"] and not r["prints_spec"])
         out.append("Failing programs by first diagnostic: " + (", ".join(f"{c} {n}" for c, n in codes.most_common(15)) or "none") + ".")
         invented = Counter()
@@ -678,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--doc-path", type=pathlib.Path, help="the guide file, when not the checkout's own")
     g.add_argument("--aether-bin", required=True)
     g.add_argument("--aether-bin-sha256")
-    g.add_argument("--sandbox-deny", default="net,proc,thread")
+    g.add_argument("--sandbox-deny", default="net,proc", help="the benchmark's default")
     g.add_argument("--timeout-seconds", type=int, default=20)
     g.add_argument("--max-tokens", type=int, default=None)
     g.add_argument("--limit-per-category", type=int, default=None, help="for a trial only")
