@@ -579,6 +579,19 @@ if(Python3_Interpreter_FOUND)
         ENVIRONMENT "AETHER_BIN=$<TARGET_FILE:aether>"
         TIMEOUT 900
         LABELS "fixtures")
+    # The same corpus on Linux, from a host that is not: glibc and macOS differ
+    # where no sanitizer looks, and main's Linux CI failed for about 50 pushes
+    # that had passed here (2026-12-10). Skipped without Docker and the image;
+    # it never pulls one. A minute or two, label `linux`.
+    if(NOT CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        add_test(NAME aether_linux_fixtures
+                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/linux_fixtures.py
+                         --work ${CMAKE_CURRENT_BINARY_DIR}/linux-fixtures)
+        set_tests_properties(aether_linux_fixtures PROPERTIES
+            TIMEOUT 1800
+            SKIP_RETURN_CODE 77
+            LABELS "linux")
+    endif()
 endif()
 
 # ---- Run gates for guide programs, recipes and examples (W2-25) ----------------

@@ -38,6 +38,10 @@ adopted; a code the default compiler cannot print goes in the tool's `SOURCE_ONL
 the guides and the card) since 2026-11-28. Bump a guide with `python3 tools/bump_guide_version.py <guide>`, which
 prints the changelog row to commit with it; the pre-commit hook only warns.
 `-DAETHER_STRESS_TESTS=ON` adds the par stress lap (minutes, every core).
+`aether_linux_fixtures` (label `linux`, about a minute, not on a Linux host) builds aether in a
+local Docker image and runs `tests/run.sh` there (`tools/linux_fixtures.py`). It downloads
+nothing: without Docker and the image (`AETHER_LINUX_IMAGE`, default `gcc:latest`) it shows as
+Skipped, and then only main's CI run tests Linux, so read that run after the push.
 `aether_ios_check` (label `lint`) builds the front end as the iOS app does, `<unistd.h>` and
 `<fcntl.h>` first and thread-locals on, and on macOS fails on a writable static: an enumerator takes its
 file's prefix (`CS_R_OK`, never `R_OK`), and a static is `static const` or `PSCAL_THREAD_LOCAL`.

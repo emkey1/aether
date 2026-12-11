@@ -525,7 +525,8 @@ no result attributable to either one.
 
 What `pin_gate.sh` runs: aether built from the working tree over scratch clones
 of the candidates; the conformance pack; `tests/run.sh` uncached, then cold and
-warm on a private cache; rea's own `tests/run.sh`; the umbrella suites when
+warm on a private cache; `tests/run.sh` on Linux, in a local Docker image
+(`tools/linux_fixtures.py`, skipped without one); rea's own `tests/run.sh`; the umbrella suites when
 `PSCAL_UMBRELLA` names an umbrella checkout (pascal, clike, rea, aether,
 pscalvm_frontend and json2bc CTests, plus exsh, pscalasm, vm_fx_policy and
 vm_thread_stress, each failure compared against the umbrella on its own pins);

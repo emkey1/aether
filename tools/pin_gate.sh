@@ -15,6 +15,9 @@
 #   runsh        tests/run.sh as written (--no-cache)
 #   runsh-warm   tests/run.sh with --no-cache stripped, twice on one private
 #                cache: a cold run that fills it, then a warm run
+#   linux        tools/linux_fixtures.py: aether built over the candidates in a
+#                local Linux image, then tests/run.sh there. Skipped on a Linux
+#                host and without Docker or the image; nothing is downloaded
 #   rea          rea's own tests/run.sh, rea built standalone at the candidate
 #   umbrella     with --umbrella or PSCAL_UMBRELLA: a scratch umbrella tree with
 #                components/ at the candidates (aether = this working tree),
@@ -48,7 +51,7 @@ Usage: tools/pin_gate.sh [options]
                       checkout, else the .gitmodules URL)
   --rea-repo SRC      the same for rea
   --steps LIST        comma list of steps to run (default: build,conformance,runsh,runsh-warm,
-                      rea,umbrella,d19,corpus-ab)
+                      linux,rea,umbrella,d19,corpus-ab)
   --skip LIST         comma list of steps to leave out
   --asan              add the asan step
   --aether-bin BIN    test this binary instead of building one (smoke runs; the summary says so)
@@ -72,7 +75,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AETHER_SRC="$(cd "$SCRIPT_DIR/.." && pwd)"   # --aether-src overrides
 
 CORE_REF="" REA_REF="" CORE_REPO="" REA_REPO=""
-STEPS="build,conformance,runsh,runsh-warm,rea,umbrella,d19,corpus-ab"
+STEPS="build,conformance,runsh,runsh-warm,linux,rea,umbrella,d19,corpus-ab"
 SKIP="" ASAN=0 GIVEN_BIN="" UMBRELLA="${PSCAL_UMBRELLA:-}" UMB_CMAKE_ARGS=""
 CORPUS="" CORPUS_ARGS="" BASELINE_BIN="" PASCAL_BIN="" CLIKE_BIN=""
 WORK="" KEEP=0 JOBS=""
@@ -287,6 +290,25 @@ EOF
     runsh_status runsh-cache-warm $rc "$ncache cached programs, $nnew recompiled on the warm run"
 elif ! want runsh-warm; then
     record runsh-warm SKIP "not selected"
+fi
+
+# ---- linux ------------------------------------------------------------------------
+if want linux; then
+    if [ "$(uname -s)" = "Linux" ]; then
+        record linux SKIP "this host is Linux: runsh is the same check"
+    else
+        run_logged linux python3 "$AETHER_SRC/tools/linux_fixtures.py" --work "$WORK/linux" \
+            --core "$WORK/src/pscal-core" --rea "$WORK/src/rea" --jobs "$JOBS"
+        rc=$?
+        line="$(grep '^linux fixtures: ' "$WORK/logs/linux.log" | tail -n 1)"
+        case $rc in
+            0)  record linux PASS "${line#linux fixtures: }" ;;
+            77) record linux SKIP "${line#linux fixtures: SKIPPED, }" ;;
+            *)  record linux FAIL "${line#linux fixtures: }" ;;
+        esac
+    fi
+else
+    record linux SKIP "not selected"
 fi
 
 # ---- rea --------------------------------------------------------------------------
