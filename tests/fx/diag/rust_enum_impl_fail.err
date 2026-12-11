@@ -1,0 +1,11 @@
+this is Rust: delete line 1
+Aether has no `enum`: its cases are texts, `Size::Small` is `"Small"`
+`fn sizeOf(n: Int) -> Text {`
+`ret "Medium";`
+`fn sizeLabel(size: Text) -> Text {`
+`if size == "Small" { ret "small"; } else if size == "Medium" { ret "medium"; } else { ret "large"; }`
+`type BySizeRow { a: Text; b: Int; } let by_size: Map[Text, BySizeRow[]] = {};`
+by_size[sizeLabel(s)] = by_size[sizeLabel(s)] + [new BySizeRow { a: "n" + int_to_text(i), b: ns[i] }];
+`let s: Text = sizeOf(ns[i]);`
+type BySizeEntry { Key: Text; Value: BySizeRow[]; }
+!still Rust

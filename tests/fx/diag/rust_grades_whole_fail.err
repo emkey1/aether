@@ -1,0 +1,11 @@
+this is Rust: delete line 2: Aether's builtins need no `use`
+`fn gradeFromAvg(avg: Real) -> Text {`
+`ret "A";`
+`if grade == "A" { ret "A"; } else if grade == "B" { ret "B"; } else if grade == "C" { ret "C"; } else { ret "F"; }`
+`type BySubjectRow { a: Text; b: Int; } let by_subject: Map[Text, BySubjectRow[]] = {};`
+`let (score, scoreOk) = try_parse_int(f[2]); if !(scoreOk && score <= 100 && score >= 0) { skipped += 1; continue; }`
+by_subject[subject] = by_subject[subject] + [new BySubjectRow { a: student, b: score }];
+gradeLetter(gradeFromAvg(avg))
+`entries = sorted_by_desc(sorted_by(entries, "a"), "b");`
+type ByStudentEntry { Key: Text; Value: Int[]; }
+!still Rust

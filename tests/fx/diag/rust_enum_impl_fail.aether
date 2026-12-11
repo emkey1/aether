@@ -1,0 +1,48 @@
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy)]
+enum Size {
+    Small,
+    Medium,
+    Large,
+}
+
+impl Size {
+    fn of(n: u32) -> Size {
+        if n < 10 {
+            Size::Small
+        } else if n < 100 {
+            Size::Medium
+        } else {
+            Size::Large
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Size::Small => "small",
+            Size::Medium => "medium",
+            Size::Large => "large",
+        }
+    }
+}
+
+fn main() {
+    let ns = [3, 42, 7, 250, 99];
+    let mut by_size: HashMap<String, Vec<(String, u32)>> = HashMap::new();
+    for (i, n) in ns.iter().enumerate() {
+        let s = Size::of(*n);
+        by_size.entry(s.label().to_string()).or_default().push((format!("n{}", i), *n));
+    }
+    let mut keys: Vec<&String> = by_size.keys().collect();
+    keys.sort();
+    for k in keys {
+        println!("{}: {}", k, by_size[k].len());
+    }
+    let big: Vec<String> = by_size
+        .iter()
+        .filter(|(_, v)| v.iter().any(|p| p.1 > 50))
+        .map(|(k, _)| k.clone())
+        .collect();
+    println!("big: {}", big.len());
+}

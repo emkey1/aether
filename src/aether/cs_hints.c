@@ -296,6 +296,12 @@ static bool lexCore(const char *a, const char *b) {
             while (c < b && *c != '\n') c++;
             continue;
         }
+        if (g_rust && *c == '\'' && c + 1 < b && (isalpha((unsigned char)c[1]) || c[1] == '_') && !litEnd(c, b)) {
+            /* Rust's lifetime, `&'static str`, `<'a>`: no value of its own (a model tester's Rust series, round 1428) */
+            c++;
+            while (c < b && (isalnum((unsigned char)*c) || *c == '_')) c++;
+            continue;
+        }
         if (g_nt >= SMAXT) return false;
         STok *t = &g_t[g_nt];
         memset(t, 0, sizeof(*t));
@@ -651,6 +657,12 @@ static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
         while (a < b && *a == '&') {
             a++;
             trim(&a, &b);
+            if (a < b && *a == '\'') {
+                /* a lifetime, `&'static str` (round 1428) */
+                a++;
+                while (a < b && (isalnum((unsigned char)*a) || *a == '_')) a++;
+                trim(&a, &b);
+            }
             if (startsWord(a, b, "mut")) {
                 a += 3;
                 trim(&a, &b);
@@ -714,13 +726,14 @@ static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
         char nm[64];
         if (b - a >= (long)sizeof(nm)) return false;
         snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
-        if (!strcmp(nm, "Self") && cx->selfTy[0]) {
-            /* an `impl`'s own type */
-            snprintf(o, n, "%s", cx->selfTy);
-            return true;
-        }
+        if (!strcmp(nm, "Self") && cx->selfTy[0]) snprintf(nm, sizeof(nm), "%s", cx->selfTy); /* an `impl`'s own type */
         if (findTy(cx, nm)) {
             snprintf(o, n, "%s", nm);
+            return true;
+        }
+        if (findEnum(cx, nm)) {
+            /* an enum's value is its case's text (round 1428) */
+            snprintf(o, n, "Text");
             return true;
         }
         return false;
@@ -1173,9 +1186,10 @@ static bool xCloBody(SCx *cx, const XV *f, const char *ty1, const char *a1, cons
     if (f->mref) return !a2 && mrefApply(cx, f, ty1, a1, out);
     int mark = cx->nv;
     if (f->ntp > 0) {
-        /* Rust's `|(n, _)|` on a tuple's row: each name its field */
+        /* Rust's `|(n, _)|` on a tuple's row: each name its field; on a map's entry, its key and value (round 1428) */
         STy *R = findTy(cx, ty1);
-        if (!R || !R->tup || a2 || f->ntp > R->nf) return false;
+        bool ent = R && R->nf == 2 && !strcmp(R->fn[0], "Key") && !strcmp(R->fn[1], "Value") && f->ntp == 2;
+        if (!R || !(R->tup || ent) || a2 || f->ntp > R->nf) return false;
         for (int i = 0; i < f->ntp; i++) {
             if (!strcmp(f->tp[i], "_")) continue;
             char fa[96];
@@ -2216,6 +2230,11 @@ static bool mapEntries(SCx *cx, XV *r, XV *l, bool srt) {
     valOf(r->t, vt, sizeof(vt));
     char et[48], eb[48], ev[48], lst[48], lb[64];
     capFirst(r->s, eb, sizeof(eb));
+    /* `by_student` makes `ByStudentEntry` (round 1428) */
+    for (char *u = strchr(eb, '_'); u && u[1]; u = strchr(u, '_')) {
+        memmove(u, u + 1, strlen(u));
+        *u = (char)toupper((unsigned char)*u);
+    }
     size_t el = strlen(eb);
     snprintf(eb + el, sizeof(eb) - el, "Entry");
     snprintf(et, sizeof(et), "%s", eb);
@@ -4328,7 +4347,26 @@ static bool rustTail(SCx *cx, int to) {
     if (!F->ret[0]) return false;
     SLine *L = &cx->L[cx->line];
     int e = L->spanEnd > cx->line ? L->spanEnd : cx->line;
-    return nextCode(cx, e) == F->end;
+    if (nextCode(cx, e) == F->end) return true;
+    /* the last value of a branch of an `if` chain that is the function's last statement, `Grade::A` on its line in
+       `if avg >= 90.0 {` (a model tester's Rust series, round 1428) */
+    int p = L->parent;
+    for (int depth = 0; depth < 4; depth++) {
+        if (p <= 0 || p == F->line || p > cx->n) return false;
+        SLine *P = &cx->L[p];
+        if (!(startsWord(P->a, P->b, "if") || startsWith(P->a, P->b, "}") || startsWord(P->a, P->b, "else"))) return false;
+        int q = P->blockEnd;
+        if (q <= e || nextCode(cx, e) != q) return false;
+        while (q > 0 && q <= cx->n && startsWith(cx->L[q].a, cx->L[q].b, "}") && cx->L[q].b > cx->L[q].a &&
+               cx->L[q].b[-1] == '{' && cx->L[q].blockEnd > q)
+            q = cx->L[q].blockEnd;
+        if (q <= 0 || q > cx->n || !spanIs(cx->L[q].a, cx->L[q].b, "}")) return false;
+        int pp = P->parent;
+        if (pp == F->line) return nextCode(cx, q) == F->end;
+        e = q;
+        p = pp;
+    }
+    return false;
 }
 
 /* whether the program is Rust: its own words on two lines, or on one in a draft that is otherwise Aether */
@@ -4593,7 +4631,18 @@ static bool rustPath(SCx *cx, int i, XV *v) {
     tokText(i, tn, sizeof(tn));
     if (!strcmp(tn, "Self")) snprintf(tn, sizeof(tn), "%s", cx->selfTy);
     tokText(i + 2, mn, sizeof(mn));
-    if (call && tn[0] && findTy(cx, tn)) {
+    SEnum *E = tn[0] ? findEnum(cx, tn) : NULL;
+    if (E && !call) {
+        /* `Grade::A` is its text, `"A"` (round 1428) */
+        for (int c = 0; c < E->nc; c++)
+            if (!strcmp(E->cn[c], mn)) {
+                g_p = i + 3;
+                cx->forms |= CS_F_TYPE;
+                return xset(v, "Text", CS_P_ATOM, "%s", E->cr[c]);
+            }
+        return false;
+    }
+    if (call && tn[0] && (findTy(cx, tn) || E)) {
         /* `Item::new(a, b)` is `newItem(a, b)` */
         SFn *F = rustMethodFind(cx, tn, mn, false);
         if (!F) return false;
@@ -4901,6 +4950,15 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
     }
     if (text) {
         cx->forms |= CS_F_METHOD;
+        for (int e = 0; call && e < cx->nen; e++) {
+            /* `g.letter()` of an enum's value: the enum's method, `gradeLetter(g)` (round 1428) */
+            SFn *F = rustMethodFind(cx, cx->en[e].name, m, true);
+            if (F) {
+                paren(r, CS_P_ATOM);
+                cx->forms |= CS_F_PROP;
+                return rustCallOf(F, r->s, a, na, v) ? 1 : -1;
+            }
+        }
         if (call && !na && !strcmp(m, "len")) return xset(v, "Int", CS_P_ATOM, "length(%s)", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "is_empty")) {
             paren(r, CS_P_CMP + 1);
@@ -5030,6 +5088,14 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             *v = *r;
             return 1;
         }
+        if (call && na == 1 && a[0].v.clo && a[0].v.ntp == 2 &&
+            (!strcmp(m, "filter") || !strcmp(m, "map") || !strcmp(m, "any") || !strcmp(m, "all") || !strcmp(m, "count"))) {
+            /* `m.iter().filter(|(_, v)| ...)`: the map's entries by key, `Key` and `Value` (round 1428) */
+            XV l;
+            if (!mapEntries(cx, r, &l, true)) return -1;
+            *r = l; /* the caller goes on with the entries */
+            return rustMember(cx, r, m, a, na, call, v, mo, mn, callo);
+        }
         if (call && !na && !strcmp(m, "values") && !r->tree) {
             char lt[64];
             snprintf(lt, sizeof(lt), "%s[]", vt);
@@ -5115,7 +5181,12 @@ static bool rustPat(SCx *cx, const XV *s, int k, int e, char *o, size_t n) {
             bputf(&b, "%s%s >= %s && %s <= %s", alts ? " || " : "", sv.s, x.s, sv.s, y.s);
             if (alts || findTop(pe, e, "|") >= 0) return false;
         } else {
-            if (!xSub(cx, q, pe, &x) || (g_t[q].k != CS_K_STR && g_t[q].k != CS_K_NUM && !tIs(q, "-"))) return false;
+            /* a literal, or an enum's case, `Grade::A` (round 1428) */
+            char en[48] = "";
+            if (g_t[q].k == CS_K_ID && tIs(q + 1, "::")) tokText(q, en, sizeof(en));
+            if (!xSub(cx, q, pe, &x) ||
+                (g_t[q].k != CS_K_STR && g_t[q].k != CS_K_NUM && !tIs(q, "-") && !(en[0] && findEnum(cx, en) && pe == q + 3)))
+                return false;
             if (isNum(x.t) && isNum(s->t) && strcmp(x.t, s->t)) asReal(&x);
             if (strcmp(x.t, s->t)) return false;
             bputf(&b, "%s%s == %s", alts ? " || " : "", sv.s, x.s);
@@ -5139,13 +5210,26 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
     if (!s.opt && strcmp(s.t, "Text") && !isNum(s.t)) return false;
     char vt[64] = "";
     if (want) snprintf(vt, sizeof(vt), "%s", want);
-    int n = 0;
+    int n = 0, nEnum = 0;
     bool open = false;
+    SEnum *En = NULL;
     for (int q = ob + 1; q < cb;) {
         int arrow = findTop(q, cb, "=>");
         if (arrow <= q) return false;
         int guard = findTop(q, arrow, "if");
         int pe = guard > q ? guard : arrow;
+        /* an arm of one case of an enum: when the arms name every case, the last is the `else` (round 1428) */
+        bool enumArm = false;
+        if (!s.opt && guard < q && pe == q + 3 && g_t[q].k == CS_K_ID && tIs(q + 1, "::")) {
+            char en[48];
+            tokText(q, en, sizeof(en));
+            SEnum *E = findEnum(cx, en);
+            if (E && (!En || En == E)) {
+                En = E;
+                enumArm = true;
+                nEnum++;
+            }
+        }
         char test[600];
         if (s.opt) {
             if (tIs(q, "Some") && tIs(q + 1, "(") && g_t[q + 2].k == CS_K_ID && tIs(q + 3, ")") && q + 4 == pe) {
@@ -5204,6 +5288,11 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
         } else if (!xStmt(cx, bs, be, &bb))
             return false;
         bool last = !strcmp(test, "true");
+        {
+            int nq = be;
+            if (nq < cb && tIs(nq, ",")) nq++;
+            if (enumArm && nq >= cb && n > 0 && En && nEnum == n + 1 && nEnum == En->nc) last = true;
+        }
         if (last && n == 0) return false;
         if (n == 0) bputf(o, "if %s { %s }", test, body);
         else if (last) {
@@ -5311,8 +5400,9 @@ static int rustMatchParse(SCx *cx, const char *nm, const char *dty, int ms, int 
     /* `let ms: u32 = match p.parse()`: an unsigned type takes no `-5`, which `try_parse_int` reads */
     char lower[64];
     snprintf(lower, sizeof(lower), "%s >", vn);
-    if (tIs(ms - 1, "=") && tIs(ms - 3, ":") && g_t[ms - 2].k == CS_K_ID && *g_t[ms - 2].a == 'u' && !strcmp(pt, "Int") &&
-        !(strstr(guard, lower) && !strchr(guard, '|'))) {
+    /* (or `.parse::<u32>()`'s, round 1428) */
+    bool unsig = (tIs(ms - 1, "=") && tIs(ms - 3, ":") && g_t[ms - 2].k == CS_K_ID && *g_t[ms - 2].a == 'u') || turbo[0] == 'u';
+    if (unsig && !strcmp(pt, "Int") && !(strstr(guard, lower) && !strchr(guard, '|'))) {
         /* (a guard's own lower bound, `s >= 100`, is enough) */
         size_t gl = strlen(guard);
         if (snprintf(guard + gl, sizeof(guard) - gl, "%s%s >= 0", gl ? " && " : "", vn) >= (int)(sizeof(guard) - gl)) {
@@ -5598,6 +5688,18 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         char vn[48];
         tokText(k, vn, sizeof(vn));
         if (!rustTupRow(cx, vn, colon + 3, pe - 2, row, sizeof(row), ty, sizeof(ty))) return false;
+    } else if (colon > 0 && (tIs(colon + 1, "HashMap") || tIs(colon + 1, "BTreeMap")) && tIs(colon + 2, "<") &&
+               tIs(colon + 4, ",") && tIs(colon + 5, "Vec") && tIs(colon + 6, "<") && tIs(colon + 7, "(") &&
+               ((tIs(pe - 1, ">>") && closeOf(colon + 7) == pe - 2) ||
+                (tIs(pe - 1, ">") && tIs(pe - 2, ">") && closeOf(colon + 7) == pe - 3))) {
+        /* `let mut by_subject: HashMap<String, Vec<(String, u32)>>`: a map of lists of a row type (round 1428) */
+        if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
+        char vn[48], kt[64], lt[64];
+        tokText(k, vn, sizeof(vn));
+        if (!swType(cx, g_t[colon + 3].a, g_t[colon + 3].b, kt, sizeof(kt)) || strcmp(kt, "Text")) return false;
+        if (!rustTupRow(cx, vn, colon + 7, closeOf(colon + 7), row, sizeof(row), lt, sizeof(lt))) return false;
+        snprintf(ty, sizeof(ty), "Map[Text, %s]", lt);
+        tree = tIs(colon + 1, "BTreeMap");
     } else if (colon > 0) {
         if (colon + 1 >= pe || !swType(cx, g_t[colon + 1].a, g_t[pe - 1].b, ty, sizeof(ty))) return false;
         tree = hasText(g_t[colon + 1].a, g_t[pe - 1].b, "BTree");
@@ -5677,6 +5779,27 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
     if (dv && tree) dv->tree = true;
     (void)isSet;
     return true;
+}
+
+/* a tuple `(a, b)` from op to its `)` cp as a new row of R: `new R { a: a, b: b }` (round 1428) */
+static bool rustRowLit(SCx *cx, STy *R, int op, int cp, char *out, size_t on) {
+    SBuf rb;
+    binit(&rb, out, on);
+    bputf(&rb, "new %s {", R->name);
+    int n = 0;
+    for (int i = op + 1; i < cp; n++) {
+        int e = findTop(i, cp, ",");
+        if (e < 0) e = cp;
+        if (e == i || n >= R->nf) return false;
+        XV x;
+        if (!xSub(cx, i, e, &x) || x.opt || x.pipe || x.clo || x.tup) return false;
+        if (!strcmp(R->ft[n], "Real")) asReal(&x);
+        if (strcmp(x.t, R->ft[n])) return false;
+        bputf(&rb, "%s %s: %s", n ? "," : "", R->fn[n], x.s);
+        i = e + 1;
+    }
+    bput(&rb, " }");
+    return n == R->nf && rb.ok;
 }
 
 /* a tuple type's row from op to cp, `(String, f64)`, named for the list var: its declaration and the list's type */
@@ -6118,7 +6241,13 @@ static int rustCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 XV x;
                 char et[64];
                 elemOf(vt, et, sizeof(et));
-                if (!xSub(cx, c2 + 4, to - 1, &x) || x.opt || x.pipe || x.clo) return -1;
+                STy *R = findTy(cx, et);
+                if (R && R->tup && tIs(c2 + 4, "(") && closeOf(c2 + 4) == to - 2) {
+                    /* `.push((student, score))` into a list of rows (round 1428) */
+                    char row[1300];
+                    if (!rustRowLit(cx, R, c2 + 4, to - 2, row, sizeof(row)) || !xset(&x, et, CS_P_ATOM, "%s", row)) return -1;
+                } else if (!xSub(cx, c2 + 4, to - 1, &x) || x.opt || x.pipe || x.clo)
+                    return -1;
                 if (!strcmp(et, "Real")) asReal(&x);
                 if (strcmp(x.t, et)) return -1;
                 bputf(o, "if !has(%s, %s) { %s[%s] = []; } %s[%s] = %s[%s] + [%s];", xs, k.s, xs, k.s, xs, k.s, xs, k.s, x.s);
@@ -6494,7 +6623,8 @@ static bool rustReadFn(SCx *cx, SFn *F, int nt, int cp) {
         if (i0 < cp) i0++;
         F->self = true;
         lowFirst(F->owner, F->pn[0], sizeof(F->pn[0]));
-        snprintf(F->pt[0], sizeof(F->pt[0]), "%s", F->owner);
+        /* an enum's value is its case's text */
+        snprintf(F->pt[0], sizeof(F->pt[0]), "%s", findEnum(cx, F->owner) ? "Text" : F->owner);
         F->np = 1;
     }
     for (int i = i0; i < cp;) {
@@ -8230,7 +8360,8 @@ static const char *afterMods(const char *a, const char *b) {
 static void readCsEnum(SCx *cx, int l) {
     SLine *L = &cx->L[l];
     int be = L->blockEnd ? L->blockEnd : l;
-    if (g_rust || g_go || cx->nen >= 8 || !lexRange(L->a, cx->L[be].b)) return;
+    /* Rust's `enum Grade { A, B }` too, over its lines (a model tester's Rust series, round 1428) */
+    if (g_go || g_ts || cx->nen >= 8 || !lexRange(L->a, cx->L[be].b)) return;
     int k = skipMods(0);
     if (!tIs(k, "enum") || g_t[k + 1].k != CS_K_ID || !tIs(k + 2, "{")) return;
     int cb = closeOf(k + 2);
@@ -8644,7 +8775,7 @@ static void readMethod(SCx *cx, int l) {
         tokText(nt, rn, sizeof(rn));
         if (owner[0]) rustMethodName(owner, rn, an, sizeof(an));
         else snprintf(an, sizeof(an), "%s", rn);
-        if (findFn(cx, an) || cx->nf >= 32 || (owner[0] && !findTy(cx, owner))) return;
+        if (findFn(cx, an) || cx->nf >= 32 || (owner[0] && !findTy(cx, owner) && !findEnum(cx, owner))) return;
         SFn *F = &cx->f[cx->nf];
         memset(F, 0, sizeof(*F));
         snprintf(F->name, sizeof(F->name), "%s", an);
@@ -8765,7 +8896,7 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
     }
     if (g_rust && F->self) {
         /* `self` is the first parameter */
-        SVar *v = addVs(cx, "self", F->owner, F->end);
+        SVar *v = addVs(cx, "self", findEnum(cx, F->owner) ? "Text" : F->owner, F->end);
         if (v) {
             v->line = l;
             snprintf(v->alias, sizeof(v->alias), "%s", F->pn[0]);
@@ -8942,7 +9073,8 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
         tokText(k + 1, en, sizeof(en));
         SEnum *E = findEnum(cx, en);
         if (E && E->line == l) {
-            snprintf(why, wn, "Aether has no `enum`: its cases are texts, `%s.%s` is `%s`", E->name, E->cn[0], E->cr[0]);
+            snprintf(why, wn, "Aether has no `enum`: its cases are texts, `%s%s%s` is `%s`", E->name, g_rust ? "::" : ".",
+                     E->cn[0], E->cr[0]);
             cx->forms |= CS_F_TYPE;
             return CS_R_DEL;
         }
@@ -9130,6 +9262,11 @@ static SCx *planFor(const char *src) {
         for (; p < L->b; p++) {
             if (litAt(p, L->b)) {
                 const char *e = litEnd(p, L->b);
+                if (!e && *p == '\'' && p + 1 < L->b && (isalpha((unsigned char)p[1]) || p[1] == '_')) {
+                    /* Rust's lifetime, `&'static str {` (round 1428) */
+                    while (p + 1 < L->b && (isalnum((unsigned char)p[1]) || p[1] == '_')) p++;
+                    continue;
+                }
                 if (!e) break;
                 if (lead) {
                     L->parent = sp ? stack[sp - 1] : 0;

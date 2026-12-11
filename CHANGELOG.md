@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-6
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1428, the Rust series' second task.
+
+- A Rust `enum` is told as texts, as the C# and Java hints tell theirs: `Grade::A` is `"A"`, an enum's name as a type
+  is `Text`, and an `impl` of an enum gives functions that take and give `Text`, so `Grade::from_avg(avg).letter()`
+  is `gradeLetter(gradeFromAvg(avg))`. A `match` whose arms name every case of an enum is an `if` chain whose last
+  arm is the `else`.
+- The value of each branch of an `if` chain that is a function's last expression is a `ret`.
+- `HashMap<String, Vec<(String, u32)>>` is a map of lists of a row type, and `.push((a, b))` into one of its lists
+  through `entry(k).or_default()` is a new row.
+- `m.iter().filter(|(_, v)| ...)`, and `map`, `any`, `all` and `count`, on a map go over its entries in key order,
+  `Key` and `Value`; an entry type's name is in camel case, `ByStudentEntry`.
+- A lifetime, `&'static str` or `<'a>`, is read as nothing, and `.parse::<u32>()` takes the unsigned bound that
+  `let x: u32 = ...` does.
+
 ## 2026-12-11-5
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

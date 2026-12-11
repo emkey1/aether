@@ -1,0 +1,88 @@
+// scores: student,subject,score
+use std::collections::{BTreeMap, HashMap};
+
+#[derive(Debug)]
+enum Grade {
+    A,
+    B,
+    C,
+    F,
+}
+
+impl Grade {
+    fn from_avg(avg: f64) -> Grade {
+        if avg >= 90.0 {
+            Grade::A
+        } else if avg >= 80.0 {
+            Grade::B
+        } else if avg >= 70.0 {
+            Grade::C
+        } else {
+            Grade::F
+        }
+    }
+
+    fn letter(&self) -> &str {
+        match self {
+            Grade::A => "A",
+            Grade::B => "B",
+            Grade::C => "C",
+            Grade::F => "F",
+        }
+    }
+}
+
+fn main() {
+    let input = [
+        "Ann,math,91", "bob,math,78", " cy , art , 88 ", "ann,art,x", "dee,math",
+        ",math,70", "Bob,art,85", "cy,math,101", "ann,art,95", "eve,math,55",
+        "eve,art,62", "cy,math,91", "bob,,80", "dee,art,59,1",
+    ];
+
+    let mut by_student: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    let mut by_subject: HashMap<String, Vec<(String, u32)>> = HashMap::new();
+    let mut skipped = 0;
+
+    for line in input.iter() {
+        let f: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
+        if f.len() != 3 || f[0].is_empty() || f[1].is_empty() {
+            skipped += 1;
+            continue;
+        }
+        let score = match f[2].parse::<u32>() {
+            Ok(v) if v <= 100 => v,
+            _ => {
+                skipped += 1;
+                continue;
+            }
+        };
+        let student = f[0].to_lowercase();
+        let subject = f[1].to_lowercase();
+        by_student.entry(student.clone()).or_default().push(score);
+        by_subject.entry(subject).or_default().push((student, score));
+    }
+
+    for (name, scores) in &by_student {
+        let total: u32 = scores.iter().sum();
+        let avg = total as f64 / scores.len() as f64;
+        println!("{}: {} scores, avg {:.1}, grade {}", name, scores.len(), avg, Grade::from_avg(avg).letter());
+    }
+
+    let mut subjects: Vec<&String> = by_subject.keys().collect();
+    subjects.sort();
+
+    for s in subjects {
+        let mut entries = by_subject[s].clone();
+        entries.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        println!("top {}: {} ({})", s, entries[0].0, entries[0].1);
+    }
+
+    let passed: Vec<String> = by_student
+        .iter()
+        .filter(|(_, v)| v.iter().all(|&x| x >= 60))
+        .map(|(k, _)| k.clone())
+        .collect();
+    println!("passed all: {}", if passed.is_empty() { "none".to_string() } else { passed.join(", ") });
+
+    println!("skipped: {}", skipped);
+}
