@@ -104,6 +104,11 @@ def test_parse_spec_reply() -> None:
     assert op.parse_spec_reply("TITLE: t\nSPECIFICATION:\nx\nEXPECTED STDOUT:\n```text\n\n```")[1] == "empty expected stdout"
     spec, _ = op.parse_spec_reply("TITLE: t\nSPECIFICATION:\nx\nEXPECTED STDOUT:\n1\n2\n")
     assert spec["expected_stdout"] == "1\n2\n"
+    # Markdown emphasis or heading marks on the headings (a real reply, 2026-12-11 trial)
+    bold = ("Here is one:\n\n**TITLE:** Line stats\n\n**SPECIFICATION:**\nCount lines.\n\n"
+            "## EXPECTED STDOUT:\n```text\nlines: 3\n```\n\nThis keeps it deterministic.")
+    spec, why = op.parse_spec_reply(bold)
+    assert spec == {"title": "Line stats", "specification": "Count lines.", "expected_stdout": "lines: 3\n"}, (spec, why)
 
 
 def test_normalize_output() -> None:

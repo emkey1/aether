@@ -202,9 +202,11 @@ def oracle_prompt(spec: dict[str, Any]) -> str:
 
 # --------------------------------------------------------------------------- parsing replies
 
-_TITLE_RE = re.compile(r"(?mi)^\s*\**\s*TITLE\s*\**\s*:\s*(.+?)\s*$")
-_SPEC_RE = re.compile(r"(?mi)^\s*\**\s*SPECIFICATION\s*\**\s*:\s*$")
-_EXPECTED_RE = re.compile(r"(?mi)^\s*\**\s*EXPECTED\s+STDOUT\s*\**\s*:\s*$")
+# Headings may carry Markdown emphasis or heading marks (`**TITLE:**`, `## SPECIFICATION:`): formatting, not content.
+_DECOR = r"[\s*_#]*"
+_TITLE_RE = re.compile(rf"(?mi)^{_DECOR}TITLE[\s*_]*:[\s*_]*(.+?)\s*$")
+_SPEC_RE = re.compile(rf"(?mi)^{_DECOR}SPECIFICATION[\s*_]*:[\s*_]*$")
+_EXPECTED_RE = re.compile(rf"(?mi)^{_DECOR}EXPECTED\s+STDOUT[\s*_]*:[\s*_]*$")
 _FENCE_RE = re.compile(r"```[^\n]*\n(.*?)\n?```", re.DOTALL)
 
 
@@ -224,7 +226,7 @@ def parse_spec_reply(raw: str) -> tuple[dict[str, Any] | None, str]:
         return None, "empty specification"
     if not normalize_output(out):
         return None, "empty expected stdout"
-    return {"title": title.group(1).strip().strip("*").strip(), "specification": body,
+    return {"title": title.group(1).strip().strip("*_").strip(), "specification": body,
             "expected_stdout": normalize_output(out) + "\n"}, ""
 
 
