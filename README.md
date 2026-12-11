@@ -175,14 +175,21 @@ repository has its scores, its recipe and how to serve it.
 | Model | Base model | Trained on | Repositories |
 |---|---|---|---|
 | Qwen3.8-Flash-Next-Aether | [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next), a mixture of experts | Aether 1.2 | [4-bit GGUF for llama.cpp](https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF) (102 GB) · [adapter](https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-LoRA) |
+| Qwen4-35B-A3B-Aether | [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), a mixture of experts | Aether 1.2 | [4-bit GGUF for llama.cpp](https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-GGUF) (36 GB) · [adapter](https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-LoRA) |
 | Gemma-4-12B-Aether | [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | Aether 1.0 | [8-bit for Ollama](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8) (12.8 GB) · [merged](https://huggingface.co/emkey1/Gemma-4-12B-Aether) (24 GB) · [adapter](https://huggingface.co/emkey1/Gemma-4-12B-Aether-LoRA) |
 | Qwen3.6-35B-A3B-Aether | [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), a mixture of experts | Aether 1.0-beta | [merged](https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether) (72 GB) · [adapter](https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether-LoRA) |
 | Qwen3.8-27B-Aether | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | Aether 1.0-beta | [merged](https://huggingface.co/emkey1/Qwen3.8-27B-Aether) (56 GB) · [adapter](https://huggingface.co/emkey1/Qwen3.8-27B-Aether-LoRA) |
 
 A model knows the language as of the version it was trained on, and nothing
-added since. All four are Aether specialists. The three earlier ones write
-worse Python than their base models, and the Python of the Flash-Next model
-was not measured, so use the base model for anything else.
+added since. All five are Aether specialists. The three trained before Aether
+1.2 write worse Python than their base models, and the Python of the two
+trained on 1.2 was not measured, so use the base model for anything else.
+
+The Qwen4 file is the one sized for a 24 GB graphics card. With a 32K context
+llama.cpp held about 21 GiB of GPU memory and kept another 13 GiB, an n-gram
+table, in system memory. That was measured on a larger GPU; the file has not
+been run on a 24 GB card. The Flash-Next file needs far more: its server held
+about 96 GB.
 
 ### Benchmark and training records
 
