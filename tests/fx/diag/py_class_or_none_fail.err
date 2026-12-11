@@ -1,0 +1,4 @@
+`fn parse(line: Text) -> (Item, Bool) {`
+`ret (new Item { name: trim(parts[0]), qty: qty }, true);`
+`loop row in rows { let (it, ok) = parse(row); if !ok { bad = bad + 1; continue; } total = total + it.qty; }`
+!still Python

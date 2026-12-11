@@ -1,0 +1,6 @@
+`let by_runner: Map[Text, Run[]] = {};`
+`let means: Map[Text, Real] = {}; loop n in keys(by_runner) { let rs: Run[] = by_runner[n]; let total: Int = 0; loop r in rs { total = total + r.mins; } means[n] = total / length(rs); }`
+loop kd in sorted_by(sorted_by(keyed, "k2"), "k1") { orders = orders + [kd.item]; } loop n in orders {`
+`type Keyed { item: Text; k1: Real; k2: Text; }` at the top level, before line 13
+loop r in rs { if !contains(courses, r.course) { courses = courses + [r.course]; } } } courses = sorted(courses);`
+!still Python

@@ -15,6 +15,33 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-33
+
+The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1482, the first task of the Python series:
+a 56-line grade report whose hint told 14 items, two of them wrongly, and left 14 lines as Python. Round 1482's first
+hint, applied line for line, now makes a program that prints the task's output (`py_grades_whole_fail`;
+`py_class_or_none_fail`, `py_dict_comp_keyed_loop_fail`).
+
+- A function whose returns are `return None` and `return Result(...)` of one class gives the class's value and a
+  `Bool`: `fn parse(line: Text) -> (Result, Bool) {`, its `return None` is `ret (new Result { }, false);` and its
+  other returns are `ret (x, true);`; where it is called, `r = parse(line)` with `if r is None:` is
+  `let (r, ok) = parse(line);` with `if !ok {`. Before, the function was told `-> Result` and the call
+  `let r: Result = parse(line);`, which Aether refuses.
+- `by_student[r.student].append(r)` on a `defaultdict(list)` whose items are a class's values is a map of lists of
+  that class, `Map[Text, Result[]]`.
+- A dict comprehension over a map of lists, `{name: sum(r.score for r in rs) / len(rs) for name, rs in m.items()}`,
+  is a loop over the map's keys with the list named, its value's own loop, the `sum`, inside it. A dict
+  comprehension's type is now learned, so the lines that read the map are told: rounds 1231 to 1241's hints each
+  tell two more lines.
+- `for name in sorted(averages, key=lambda n: (-averages[n], n)):` is the list sorted first, as
+  `names = sorted(...)` is told (a keyed list sorted with `sorted_by`, with `type Keyed { ... }` at the top level),
+  then `loop name in names {`; the keyed list's loop may take the loop's own name, `lambda n` under `for n`.
+- `sorted({r.subject for rs in m.values() for r in rs})`, a comprehension with two `for`s, is a loop in a loop,
+  `m.values()` of a map read as each key's value.
+- A name that a block declared, `r = parse(line)` in a loop, may be a later loop's variable once the block has ended,
+  as it may in Aether.
+
 ## 2026-12-11-32
 
 The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes

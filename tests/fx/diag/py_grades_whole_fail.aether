@@ -1,0 +1,56 @@
+# grades: student;subject;score
+from collections import defaultdict
+from dataclasses import dataclass
+
+
+@dataclass
+class Result:
+    student: str
+    subject: str
+    score: int
+
+
+def letter(avg: float) -> str:
+    if avg >= 90:
+        return "A"
+    elif avg >= 75:
+        return "B"
+    elif avg >= 60:
+        return "C"
+    return "F"
+
+
+def parse(line: str):
+    parts = [p.strip() for p in line.split(";")]
+    if len(parts) != 3 or not parts[0]:
+        return None
+    try:
+        score = int(parts[2])
+    except ValueError:
+        return None
+    if not 0 <= score <= 100:
+        return None
+    return Result(parts[0].title(), parts[1].lower(), score)
+
+
+def main():
+    lines = ["ana;math;92", "ben;math;70", "ana; art ;88", "cy;math;x", "ben;art;81", "dee;math;101", "cy;art;55", "bad line", "ana;bio;95"]
+    by_student = defaultdict(list)
+    skipped = 0
+    for line in lines:
+        r = parse(line)
+        if r is None:
+            skipped += 1
+            continue
+        by_student[r.student].append(r)
+    averages = {name: sum(r.score for r in rs) / len(rs) for name, rs in by_student.items()}
+    for name in sorted(averages, key=lambda n: (-averages[n], n)):
+        best = max(by_student[name], key=lambda r: r.score)
+        print(f"{name:<5}{averages[name]:6.1f}  {letter(averages[name])}  best: {best.subject}")
+    subjects = sorted({r.subject for rs in by_student.values() for r in rs})
+    print("subjects:", ", ".join(subjects))
+    print(f"skipped: {skipped}")
+
+
+if __name__ == "__main__":
+    main()

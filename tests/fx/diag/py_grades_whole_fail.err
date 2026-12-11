@@ -1,0 +1,9 @@
+`fn parse(line: Text) -> (Result, Bool) {`
+`let (score, scoreOk) = try_parse_int(parts[2]); if !scoreOk { ret (new Result { }, false); }`
+`let by_student: Map[Text, Result[]] = {};`
+`loop line in lines { let (r, ok) = parse(line); if !ok { skipped = skipped + 1; continue; } by_student[r.student] = get(by_student, r.student, []) + [r]; }`
+`let averages: Map[Text, Real] = {}; loop name in keys(by_student) {
+loop kd in sorted_by_desc(sorted_by(keyed, "k2"), "k1") { names = names + [kd.item]; } loop name in names {`
+subjects = sorted(subjects);`
+!still Python
+!let r: Result = parse(line);

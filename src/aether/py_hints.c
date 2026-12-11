@@ -535,6 +535,9 @@ typedef struct {
     int ml[8];         /* a method's `def` line */
     PT mret[8];        /* its `-> float` */
     bool mprop[8];     /* `@property` */
+    /* a function whose returns are `return None` and `return Result(...)` of a class: the class's index + 1, its value
+       the class's and its `Bool` (a model tester's Python series, walked ahead of round 1482) */
+    int of;
 } PRec;
 static PSCAL_THREAD_LOCAL PRec g_rec[4];
 static PSCAL_THREAD_LOCAL int g_nrec;
@@ -798,6 +801,19 @@ static int genFor(int a, int b) {
     return -1;
 }
 
+/* whether the block around unit u, not its function, ends before unit at: a name it declares is gone there in
+ * Aether, `let (r, ok) = parse(line);` in a loop before `loop r in rs` (walked ahead of round 1482) */
+static bool blockGoneAt(int u, int at) {
+    for (int w = u - 1; w > 0; w--) {
+        if (g_us[w] != w || g_ind[w] >= g_ind[u]) continue;
+        const char *a, *b;
+        lineCode(w, &a, &b);
+        if (a >= b) continue;
+        return w != g_fnOf[u] && isOpener(w) && blockEnd(w) < at;
+    }
+    return false;
+}
+
 /* whether a name is free for a new loop's variable at the unit being told: no parameter or variable of the
  * function, and no loop of it around the unit */
 static bool nameFreeAt(const char *nm, int nl) {
@@ -826,6 +842,7 @@ static bool nameFreeAt(const char *nm, int nl) {
             if (q < b && (isalnum((unsigned char)*q) || *q == '_')) continue;
             const char *e = memchr(a, '=', (size_t)(b - a));
             if (!e || p > e || (e + 1 < b && e[1] == '=') || (e > a && strchr("!<>", e[-1]))) continue;
+            if (blockGoneAt(u, g_curUnit)) continue;
             return false;
         }
     }
@@ -2060,6 +2077,12 @@ static PT containerUse(const char *name, int nl, int fn, PT start) {
             int saveFn = g_curFn;
             g_curFn = fn;
             if (xRange(c1 + 4, g_ntk - 1, v, sizeof(v), &vt, &vp) && vt.k >= PY_Y_INT && vt.k <= PY_Y_BOOL) t.ee = vt.k;
+            else if (vt.k == PY_Y_REC && vt.e >= 0 && vt.e < g_nrec) {
+                /* `by_student[r.student].append(r)` of a class's values (a model tester's Python series, walked ahead
+                   of round 1482) */
+                t.ee = PY_Y_REC;
+                t.ri = vt.e;
+            }
             g_curFn = saveFn;
         }
         return t;
@@ -2455,7 +2478,8 @@ static void learnUnit(int s, bool second) {
             PFn *rf = fnFind(g_tk[2].s, g_tk[2].n);
             int ri = rf && !rf->aether ? recIdx(rf->line) : -1;
             if (ri >= 0) {
-                varSet(g_tk[0].s, g_tk[0].n, mk2(PY_Y_REC, ri), fn, v && v->fn == fn ? 0 : s);
+                /* a class's value or `None`: the name holds the class's (walked ahead of round 1482) */
+                varSet(g_tk[0].s, g_tk[0].n, mk2(PY_Y_REC, g_rec[ri].of ? g_rec[ri].of - 1 : ri), fn, v && v->fn == fn ? 0 : s);
                 return;
             }
         }
@@ -2482,6 +2506,56 @@ static void learnUnit(int s, bool second) {
         if (tIs(2, "sorted") && tIs(3, "(") && closeOf(3) == g_ntk - 1 && (tIs(4, "[") || tIs(4, "{")) &&
             closeOf(4) == g_ntk - 2)
             clb = 4, crb = g_ntk - 2;
+        /* `{n: sum(r.score for r in rs) / len(rs) for n, rs in m.items()}`: a map of the value's type (walked ahead
+           of round 1482) */
+        if (!ok && clb == 2 && tIs(2, "{") && closeOf(2) == crb) {
+            int colon = -1, fo = -1, d = 0;
+            bool pair = false;
+            for (int j = 3; j < crb && fo < 0; j++) {
+                if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d++;
+                else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d--;
+                else if (d == 0 && colon < 0 && tIs(j, ":")) colon = j;
+                else if (d == 0 && colon > 0 && tIs(j, "for") && g_tk[j + 1].k == PY_P_ID) {
+                    if (tIs(j + 2, "in")) fo = j;
+                    else if (tIs(j + 2, ",") && g_tk[j + 3].k == PY_P_ID && tIs(j + 4, "in")) fo = j, pair = true;
+                }
+            }
+            if (colon > 3 && fo > colon + 1) {
+                int ie = fo + (pair ? 5 : 3), d2 = 0;
+                for (; ie < crb; ie++) {
+                    if (tIs(ie, "(") || tIs(ie, "[")) d2++;
+                    else if (tIs(ie, ")") || tIs(ie, "]")) d2--;
+                    else if (d2 == 0 && tIs(ie, "if")) break;
+                }
+                PT it = mk(PY_Y_UNK);
+                if (pair) {
+                    char mx[1400], tb0[48];
+                    PT mt;
+                    int mp;
+                    if (ie - 4 > fo + 5 && tIs(ie - 1, ")") && tIs(ie - 2, "(") && tIs(ie - 3, "items") && tIs(ie - 4, ".") &&
+                        xRange(fo + 5, ie - 4, mx, sizeof(mx), &mt, &mp) && mt.k == PY_Y_MAP &&
+                        (scalarName(mt.e) || typeName(valT(mt), tb0, sizeof(tb0)))) {
+                        it = mk(PY_Y_TEXT);
+                        varSet(g_tk[fo + 3].s, g_tk[fo + 3].n, valT(mt), fn, s);
+                    }
+                } else {
+                    int kind;
+                    it = iterType(fo + 3, ie, &kind);
+                }
+                if (it.k != PY_Y_UNK) {
+                    varSet(g_tk[fo + 1].s, g_tk[fo + 1].n, it, fn, s);
+                    char kx2[600], vx2[1400];
+                    PT kt2, vt2;
+                    int kp2, vp2;
+                    if (xRange(3, colon, kx2, sizeof(kx2), &kt2, &kp2) && kt2.k == PY_Y_TEXT &&
+                        xRange(colon + 1, fo, vx2, sizeof(vx2), &vt2, &vp2) && scalarName(vt2.k)) {
+                        t = mk2(PY_Y_MAP, vt2.k);
+                        ok = true;
+                    }
+                    if (!lexLines(s, g_ue[s])) return;
+                }
+            }
+        }
         if (!ok && (tIs(clb, "[") || tIs(clb, "{")) && closeOf(clb) == crb) {
             /* `[int(x) for x in rest.split()]`: a list of the item's type */
             int fo = -1, d = 0;
@@ -2495,7 +2569,50 @@ static void learnUnit(int s, bool second) {
                          g_tk[j + 3].k == PY_P_ID && tIs(j + 4, "in"))
                     fo = j, pair = true; /* `[s for s, n in m.items() if n < LOW]` (walked ahead of round 1434) */
             }
-            if (fo > clb + 1) {
+            /* `{r.subject for rs in m.values() for r in rs}`: a loop in a loop (walked ahead of round 1482) */
+            int fo2 = -1;
+            if (fo > clb + 1 && !pair) {
+                int d3 = 0;
+                for (int j = fo + 3; j < crb && fo2 < 0; j++) {
+                    if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d3++;
+                    else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d3--;
+                    else if (d3 == 0 && tIs(j, "for") && g_tk[j + 1].k == PY_P_ID && tIs(j + 2, "in")) fo2 = j;
+                }
+            }
+            if (fo2 > 0) {
+                int ie = fo2 + 3, d2 = 0, kind;
+                for (; ie < crb; ie++) {
+                    if (tIs(ie, "(") || tIs(ie, "[")) d2++;
+                    else if (tIs(ie, ")") || tIs(ie, "]")) d2--;
+                    else if (d2 == 0 && tIs(ie, "if")) break;
+                }
+                PT it1 = mk(PY_Y_UNK);
+                char mx[1400];
+                PT mt;
+                int mp;
+                if (fo2 - 4 > fo + 3 && tIs(fo2 - 1, ")") && tIs(fo2 - 2, "(") && tIs(fo2 - 3, "values") &&
+                    tIs(fo2 - 4, ".")) {
+                    if (xRange(fo + 3, fo2 - 4, mx, sizeof(mx), &mt, &mp) && mt.k == PY_Y_MAP && mt.e != PY_Y_UNK)
+                        it1 = valT(mt);
+                } else {
+                    it1 = iterType(fo + 3, fo2, &kind);
+                }
+                if (it1.k != PY_Y_UNK) {
+                    varSet(g_tk[fo + 1].s, g_tk[fo + 1].n, it1, fn, s);
+                    PT it2 = iterType(fo2 + 3, ie, &kind);
+                    if (it2.k != PY_Y_UNK) {
+                        varSet(g_tk[fo2 + 1].s, g_tk[fo2 + 1].n, it2, fn, s);
+                        char x2[1400];
+                        PT et;
+                        int ep;
+                        if (xRange(clb + 1, fo, x2, sizeof(x2), &et, &ep) && et.k != PY_Y_UNK) {
+                            t = listOf(et);
+                            ok = true;
+                        }
+                    }
+                }
+                if (!lexLines(s, g_ue[s])) return;
+            } else if (fo > clb + 1) {
                 int ie = fo + (pair ? 5 : 3), d2 = 0;
                 for (; ie < crb; ie++) {
                     if (tIs(ie, "(") || tIs(ie, "[")) d2++;
@@ -2872,6 +2989,39 @@ static void findRecs(void) {
         if (bad) continue;
         r.fn = s;
         recName(f->name, r.tname, sizeof(r.tname));
+        g_rec[g_nrec++] = r;
+    }
+    /* `return None` and `return Result(...)` of one class: the class's value and a `Bool` (a model tester's Python
+       series, walked ahead of round 1482) */
+    for (int i = 0; i < g_nfn && g_nrec < 4; i++) {
+        PFn *f = &g_fns[i];
+        if (f->aether || f->cls || recIdx(f->line) >= 0) continue;
+        int s = f->line, e = blockEnd(s), none = 0, ci = -1;
+        bool bad = false;
+        for (int u = nextUnit(s); u && u <= e && !bad; u = nextUnit(u)) {
+            if (g_fnOf[u] != s) continue;
+            const char *a, *b;
+            lineCode(u, &a, &b);
+            if (!startsWord(a, b, "return")) continue;
+            const char *c = a + 6;
+            while (c < b && *c == ' ') c++;
+            if (c == b || (b - c == 4 && !strncmp(c, "None", 4))) {
+                none++;
+                continue;
+            }
+            const char *q = c;
+            while (q < b && (isalnum((unsigned char)*q) || *q == '_')) q++;
+            int k = q > c ? classIdx(c, (int)(q - c)) : -1;
+            if (k < 0 || q >= b || *q != '(' || b[-1] != ')' || (ci >= 0 && ci != k)) bad = true;
+            else ci = k;
+        }
+        if (bad || ci < 0 || !none) continue;
+        PRec r = g_rec[ci];
+        r.cls = false;
+        r.fn = s;
+        r.of = ci + 1;
+        r.nm = 0;
+        r.head = r.end = 0;
         g_rec[g_nrec++] = r;
     }
 }
@@ -3305,6 +3455,7 @@ static bool xBestKey(PBuf *o, const char *target, bool decl) {
 }
 
 static bool xSimple(PBuf *o, int s);
+static bool xSortedKey(PBuf *o, int s, int sp, const char *nm, bool forceDecl, const char *loopName);
 
 /* the statements of a block's units, from `from` to `to` (lines), as one
  * line; false when one is not simple */
@@ -3387,6 +3538,21 @@ static bool xHead(PBuf *o, int s, int *kind) {
                 if (!xRange(h.a, h.b, hi, sizeof(hi), &ht, &hp) || ht.k != PY_Y_INT) return false;
                 bfmt(o, "loop %s in %s..%s {", x, lo, hi);
                 return o->ok;
+            }
+            /* `for name in sorted(averages, key=lambda n: (-averages[n], n)):`: the list sorted first, as
+               `names = sorted(...)` is, then a loop over it (walked ahead of round 1482) */
+            if (tIs(a, "sorted") && tIs(a + 1, "(") && closeOf(a + 1) == colon - 1) {
+                bool keyArg = false;
+                for (int j = a + 3; j + 1 < colon - 1; j++)
+                    if (tIs(j - 1, ",") && tIs(j, "key") && tIs(j + 1, "=")) keyArg = true;
+                if (keyArg) {
+                    char nm[40], base[40];
+                    snprintf(base, sizeof(base), "%ss", strlen(x) > 1 ? x : "order");
+                    if (!freshName(base, nm, sizeof(nm)) && !freshName("order", nm, sizeof(nm))) return false;
+                    if (!xSortedKey(o, s, a, nm, true, x)) return false;
+                    bfmt(o, " loop %s in %s {", x, nm);
+                    return o->ok;
+                }
             }
             if (!xRange(a, colon, c, sizeof(c), &t, &p)) return false;
             if (t.k == PY_Y_MAP) {
@@ -3552,6 +3718,197 @@ static bool genLoop(PBuf *o, int a, int b, const char *acc, int kind, PT *accT) 
     return o->ok;
 }
 
+/* `xs = sorted({r.subject for rs in m.values() for r in rs})`, tokens lb..rb the brackets: the list filled in a
+ * loop in a loop, `m.values()` of a map as each key's value (walked ahead of round 1482) */
+static bool xNestedComp(PBuf *o, const char *name, bool decl, int lb, int rb, int fr, int fr2, int cond, bool set,
+                        bool sortIt) {
+    char c1[600], c2[600], xn[40], yn[40], kn[40], vx[1400], fx[600] = "", head[900];
+    PT t1, t2, vt, ft, it1;
+    int p1, p2, vp, fp;
+    tokText(fr + 1, xn, sizeof(xn));
+    tokText(fr2 + 1, yn, sizeof(yn));
+    if (!strcmp(xn, yn) || !nameFreeAt(xn, (int)strlen(xn)) || !nameFreeAt(yn, (int)strlen(yn))) return false;
+    if (fr2 - 4 > fr + 3 && tIs(fr2 - 1, ")") && tIs(fr2 - 2, "(") && tIs(fr2 - 3, "values") && tIs(fr2 - 4, ".")) {
+        char tb[48];
+        if (!xRange(fr + 3, fr2 - 4, c1, sizeof(c1), &t1, &p1) || t1.k != PY_Y_MAP || t1.e == PY_Y_UNK || p1 < PR_ATOM)
+            return false;
+        it1 = valT(t1);
+        const char *tn = typeName(it1, tb, sizeof(tb));
+        if (!tn || !freshName("key", kn, sizeof(kn))) return false;
+        snprintf(head, sizeof(head), "loop %s in keys(%s) { let %s: %s = %s[%s]; ", kn, c1, xn, tn, c1, kn);
+    } else {
+        if (!xRange(fr + 3, fr2, c1, sizeof(c1), &t1, &p1) || t1.k != PY_Y_LIST || t1.e == PY_Y_UNK) return false;
+        it1 = itemOf(t1);
+        snprintf(head, sizeof(head), "loop %s in %s { ", xn, c1);
+    }
+    PVar *xv = varFind(xn, (int)strlen(xn));
+    PT xsaved = xv ? xv->t : mk(PY_Y_UNK);
+    int savedN = g_nvar;
+    if (xv) xv->t = it1;
+    else varSet(xn, (int)strlen(xn), it1, g_curFn, 0);
+    bool ok = xRange(fr2 + 3, cond > 0 ? cond : rb, c2, sizeof(c2), &t2, &p2) && t2.k == PY_Y_LIST && t2.e != PY_Y_UNK;
+    PVar *yv = NULL;
+    PT ysaved = mk(PY_Y_UNK);
+    if (ok) {
+        yv = varFind(yn, (int)strlen(yn));
+        ysaved = yv ? yv->t : mk(PY_Y_UNK);
+        if (yv) yv->t = itemOf(t2);
+        else varSet(yn, (int)strlen(yn), itemOf(t2), g_curFn, 0);
+        ok = xRange(lb + 1, fr, vx, sizeof(vx), &vt, &vp) && scalarName(vt.k) && !(sortIt && vt.k == PY_Y_BOOL);
+        if (ok && cond > 0) ok = xRange(cond + 1, rb, fx, sizeof(fx), &ft, &fp) && ft.k == PY_Y_BOOL;
+    }
+    if (yv) yv->t = ysaved;
+    if (xv) xv->t = xsaved;
+    g_nvar = savedN;
+    if (!ok) return false;
+    if (decl) bfmt(o, "let %s: %s[] = []; ", name, scalarName(vt.k));
+    else bfmt(o, "%s = []; ", name);
+    bfmt(o, "%sloop %s in %s { ", head, yn, c2);
+    if (cond > 0) bfmt(o, "if %s { ", fx);
+    if (set) bfmt(o, "if !contains(%s, %s) { %s = %s + [%s]; }", name, vx, name, name, vx);
+    else bfmt(o, "%s = %s + [%s];", name, name, vx);
+    bput(o, cond > 0 ? " } } }" : " } }");
+    if (sortIt) bfmt(o, " %s = sorted(%s);", name, name);
+    return o->ok;
+}
+
+/* `ranked = sorted(xs, key=lambda s: (-s.average(), s.name))` of records (a model tester's round 1388):
+ * `sorted_by` for each key from the last, and a method's value through a record that holds it */
+static bool xSortedKey(PBuf *o, int s, int sp, const char *nm, bool forceDecl, const char *loopName) {
+    g_pos = sp + 1;
+    PArg pos[2], kwv[2];
+    char kw[2][16];
+    int np, nk;
+    if (callArgs(pos, 2, &np, kw, kwv, 2, &nk) < 0 || np != 1 || nk < 1) return false;
+    int ka = -1, kb = -1;
+    bool rev = false;
+    for (int i = 0; i < nk; i++) {
+        if (!strcmp(kw[i], "key")) ka = kwv[i].a, kb = kwv[i].b;
+        else if (!strcmp(kw[i], "reverse") && kwv[i].b == kwv[i].a + 1 && tIs(kwv[i].a, "True")) rev = true;
+        else return false;
+    }
+    if (ka < 0 || !tIs(ka, "lambda") || g_tk[ka + 1].k != PY_P_ID || !tIs(ka + 2, ":") || kb <= ka + 3) return false;
+    char L[1400], vn[40];
+    PT lt;
+    int lp;
+    if (!xRange(pos[0].a, pos[0].b, L, sizeof(L), &lt, &lp)) return false;
+    /* `sorted(by_name, key=lambda n: (-mean(...), n))`: a map's keys (a model tester's Python series, walked
+       ahead of round 1436) */
+    bool mapKeys = lt.k == PY_Y_MAP && lt.e != PY_Y_UNK && strlen(L) < 300;
+    if (!mapKeys && (lt.k != PY_Y_LIST || lt.e != PY_Y_REC || lt.ee < 0 || lt.ee >= g_nrec)) return false;
+    PRec *r = mapKeys ? NULL : &g_rec[lt.ee];
+    PT itemT = mapKeys ? mk(PY_Y_TEXT) : mk2(PY_Y_REC, lt.ee);
+    tokText(ka + 1, vn, sizeof(vn));
+    /* `for n in sorted(avg, key=lambda n: ...)`: the keyed list's loop comes first and ends, so it may take the
+       loop's own name (walked ahead of round 1482) */
+    if (!(loopName && !strcmp(vn, loopName)) && !nameFreeAt(vn, (int)strlen(vn))) return false;
+    /* the keys: `(k1, k2)` or one */
+    int ks[4], ke[4], nkey = 0;
+    if (tIs(ka + 3, "(") && closeOf(ka + 3) == kb - 1 && tupleComma(ka + 4)) {
+        int st = ka + 4, d = 0;
+        for (int j = ka + 4; j <= kb - 1; j++) {
+            if (j == kb - 1 || (d == 0 && tIs(j, ","))) {
+                if (nkey == 4 || j == st) return false;
+                ks[nkey] = st, ke[nkey++] = j;
+                st = j + 1;
+                continue;
+            }
+            if (tIs(j, "(") || tIs(j, "[")) d++;
+            else if (tIs(j, ")") || tIs(j, "]")) d--;
+        }
+    } else {
+        ks[0] = ka + 3, ke[0] = kb, nkey = 1;
+    }
+    char kx[4][600];
+    PT kt[4];
+    bool neg[4], plain = true;
+    int pf[4];
+    PVar *xv = varFind(vn, (int)strlen(vn));
+    PT saved = xv ? xv->t : mk(PY_Y_UNK);
+    int savedN = g_nvar;
+    if (xv) xv->t = itemT;
+    else varSet(vn, (int)strlen(vn), itemT, g_curFn, 0);
+    bool ok = true;
+    /* a key's own loops, `mean(x.score for x in by_name[n])`, go inside the loop that builds the keyed list */
+    char kpre[sizeof(g_pre)];
+    bool preWas = g_preOn;
+    g_pre[0] = '\0';
+    g_preOn = !g_quiet;
+    for (int i = 0; i < nkey && ok; i++) {
+        neg[i] = tIs(ks[i], "-");
+        int a0 = ks[i] + (neg[i] ? 1 : 0);
+        int kp;
+        ok = xRange(a0, ke[i], kx[i], sizeof(kx[i]), &kt[i], &kp) &&
+             (numeric(kt[i]) || (kt[i].k == PY_Y_TEXT && !neg[i]));
+        pf[i] = -1;
+        if (ok && r && ke[i] == a0 + 3 && tIs(a0, vn) && tIs(a0 + 1, "."))
+            for (int f = 0; f < r->nf; f++)
+                if (tIs(a0 + 2, r->f[f])) pf[i] = f;
+        if (pf[i] < 0) plain = false;
+    }
+    g_preOn = preWas;
+    snprintf(kpre, sizeof(kpre), "%s", g_pre);
+    g_pre[0] = '\0';
+    if (kpre[0]) plain = false;
+    if (xv) xv->t = saved;
+    else g_nvar = savedN;
+    if (!ok) return false;
+    PVar *v = varFind(nm, (int)strlen(nm));
+    bool decl = forceDecl || !v || v->decl == s || v->fn != g_curFn;
+    char tb[48], sx[1400];
+    const char *tn = mapKeys ? "Text[]" : typeName(lt, tb, sizeof(tb));
+    if (!tn) return false;
+    if (mapKeys) {
+        char tmp[1400];
+        snprintf(tmp, sizeof(tmp), "keys(%s)", L);
+        snprintf(L, sizeof(L), "%s", tmp);
+    }
+    if (plain) {
+        snprintf(sx, sizeof(sx), "%s", L);
+        for (int i = nkey - 1; i >= 0; i--) {
+            char tmp[1500];
+            snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"%s\")", neg[i] != rev ? "_desc" : "", sx, r->f[pf[i]]);
+            snprintf(sx, sizeof(sx), "%s", tmp);
+        }
+        if (decl) bfmt(o, "let %s: %s = %s;", nm, tn, sx);
+        else bfmt(o, "%s = %s;", nm, sx);
+        return true;
+    }
+    if (!g_sTop) return false;
+    char ty[40], ln[40], kd[40];
+    if (!freshName("Keyed", ty, sizeof(ty)) || !freshName("keyed", ln, sizeof(ln)) ||
+        !freshName("kd", kd, sizeof(kd)))
+        return false;
+    snprintf(sx, sizeof(sx), "%s", ln);
+    for (int i = nkey - 1; i >= 0; i--) {
+        char tmp[1500];
+        snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"k%d\")", neg[i] != rev ? "_desc" : "", sx, i + 1);
+        snprintf(sx, sizeof(sx), "%s", tmp);
+    }
+    bfmt(o, "let %s: %s[] = []; loop %s in %s { %s%s = %s + [new %s { item: %s", ln, ty, vn, L, kpre, ln, ln, ty, vn);
+    for (int i = 0; i < nkey; i++) bfmt(o, ", k%d: %s", i + 1, kx[i]);
+    bput(o, " }]; } ");
+    if (decl) bfmt(o, "let %s: %s = []; ", nm, tn);
+    else bfmt(o, "%s = []; ", nm);
+    bfmt(o, "loop %s in %s { %s = %s + [%s.item]; }", kd, sx, nm, nm, kd);
+    PBuf eb;
+    binit(&eb, g_sExtra, sizeof(g_sExtra));
+    bfmt(&eb, ", with `type %s { item: %s; ", ty, r ? r->tname : "Text");
+    for (int i = 0; i < nkey; i++) {
+        char kb2[48];
+        const char *kn = typeName(kt[i], kb2, sizeof(kb2));
+        if (!kn) return false;
+        bfmt(&eb, "k%d: %s; ", i + 1, kn);
+    }
+    if (g_curFn) bfmt(&eb, "}` at the top level, before line %d", g_curFn);
+    else bput(&eb, "}` above it");
+    if (!eb.ok) {
+        g_sExtra[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
 /* a statement of one unit, Python's, in Aether's words */
 static bool xSimple(PBuf *o, int s) {
     if (!lexLines(s, g_ue[s])) return false;
@@ -3569,6 +3926,15 @@ static bool xSimple(PBuf *o, int s) {
             PRec *r = &g_rec[ri];
             if (g_ntk == 1 || (g_ntk == 2 && tIs(1, "None"))) {
                 bfmt(o, "ret (new %s { }, false);", r->tname);
+                return true;
+            }
+            if (r->of) {
+                /* `return Result(parts[0], kind, score)`: the class's value, there */
+                char v[1400];
+                PT t;
+                int p;
+                if (!xRange(1, g_ntk, v, sizeof(v), &t, &p) || t.k != PY_Y_REC || t.e != r->of - 1) return false;
+                bfmt(o, "ret (%s, true);", v);
                 return true;
             }
             int a0 = 1, b0 = g_ntk;
@@ -3673,143 +4039,14 @@ static bool xSimple(PBuf *o, int s) {
             return true;
         }
     }
-    /* `ranked = sorted(xs, key=lambda s: (-s.average(), s.name))` of records (a model tester's round 1388):
-     * `sorted_by` for each key from the last, and a method's value through a record that holds it */
+    /* `ranked = sorted(xs, key=lambda ...)`: `xSortedKey` */
     bool keyArg = false;
     for (int j = 5; j + 1 < g_ntk; j++)
         if (tIs(j - 1, ",") && tIs(j, "key") && tIs(j + 1, "=")) keyArg = true;
     if (keyArg && g_tk[0].k == PY_P_ID && tIs(1, "=") && tIs(2, "sorted") && tIs(3, "(") && closeOf(3) == g_ntk - 1) {
-        g_pos = 3;
-        PArg pos[2], kwv[2];
-        char kw[2][16];
-        int np, nk;
-        if (callArgs(pos, 2, &np, kw, kwv, 2, &nk) < 0 || np != 1 || nk < 1) return false;
-        int ka = -1, kb = -1;
-        bool rev = false;
-        for (int i = 0; i < nk; i++) {
-            if (!strcmp(kw[i], "key")) ka = kwv[i].a, kb = kwv[i].b;
-            else if (!strcmp(kw[i], "reverse") && kwv[i].b == kwv[i].a + 1 && tIs(kwv[i].a, "True")) rev = true;
-            else return false;
-        }
-        if (ka < 0 || !tIs(ka, "lambda") || g_tk[ka + 1].k != PY_P_ID || !tIs(ka + 2, ":") || kb <= ka + 3) return false;
-        char L[1400], vn[40], nm[40];
-        PT lt;
-        int lp;
-        if (!xRange(pos[0].a, pos[0].b, L, sizeof(L), &lt, &lp)) return false;
-        /* `sorted(by_name, key=lambda n: (-mean(...), n))`: a map's keys (a model tester's Python series, walked
-           ahead of round 1436) */
-        bool mapKeys = lt.k == PY_Y_MAP && lt.e != PY_Y_UNK && strlen(L) < 300;
-        if (!mapKeys && (lt.k != PY_Y_LIST || lt.e != PY_Y_REC || lt.ee < 0 || lt.ee >= g_nrec)) return false;
-        PRec *r = mapKeys ? NULL : &g_rec[lt.ee];
-        PT itemT = mapKeys ? mk(PY_Y_TEXT) : mk2(PY_Y_REC, lt.ee);
-        tokText(ka + 1, vn, sizeof(vn));
+        char nm[40];
         tokText(0, nm, sizeof(nm));
-        if (!nameFreeAt(vn, (int)strlen(vn))) return false;
-        /* the keys: `(k1, k2)` or one */
-        int ks[4], ke[4], nkey = 0;
-        if (tIs(ka + 3, "(") && closeOf(ka + 3) == kb - 1 && tupleComma(ka + 4)) {
-            int st = ka + 4, d = 0;
-            for (int j = ka + 4; j <= kb - 1; j++) {
-                if (j == kb - 1 || (d == 0 && tIs(j, ","))) {
-                    if (nkey == 4 || j == st) return false;
-                    ks[nkey] = st, ke[nkey++] = j;
-                    st = j + 1;
-                    continue;
-                }
-                if (tIs(j, "(") || tIs(j, "[")) d++;
-                else if (tIs(j, ")") || tIs(j, "]")) d--;
-            }
-        } else {
-            ks[0] = ka + 3, ke[0] = kb, nkey = 1;
-        }
-        char kx[4][600];
-        PT kt[4];
-        bool neg[4], plain = true;
-        int pf[4];
-        PVar *xv = varFind(vn, (int)strlen(vn));
-        PT saved = xv ? xv->t : mk(PY_Y_UNK);
-        int savedN = g_nvar;
-        if (xv) xv->t = itemT;
-        else varSet(vn, (int)strlen(vn), itemT, g_curFn, 0);
-        bool ok = true;
-        /* a key's own loops, `mean(x.score for x in by_name[n])`, go inside the loop that builds the keyed list */
-        char kpre[sizeof(g_pre)];
-        bool preWas = g_preOn;
-        g_pre[0] = '\0';
-        g_preOn = !g_quiet;
-        for (int i = 0; i < nkey && ok; i++) {
-            neg[i] = tIs(ks[i], "-");
-            int a0 = ks[i] + (neg[i] ? 1 : 0);
-            int kp;
-            ok = xRange(a0, ke[i], kx[i], sizeof(kx[i]), &kt[i], &kp) &&
-                 (numeric(kt[i]) || (kt[i].k == PY_Y_TEXT && !neg[i]));
-            pf[i] = -1;
-            if (ok && r && ke[i] == a0 + 3 && tIs(a0, vn) && tIs(a0 + 1, "."))
-                for (int f = 0; f < r->nf; f++)
-                    if (tIs(a0 + 2, r->f[f])) pf[i] = f;
-            if (pf[i] < 0) plain = false;
-        }
-        g_preOn = preWas;
-        snprintf(kpre, sizeof(kpre), "%s", g_pre);
-        g_pre[0] = '\0';
-        if (kpre[0]) plain = false;
-        if (xv) xv->t = saved;
-        else g_nvar = savedN;
-        if (!ok) return false;
-        PVar *v = varFind(nm, (int)strlen(nm));
-        bool decl = !v || v->decl == s || v->fn != g_curFn;
-        char tb[48], sx[1400];
-        const char *tn = mapKeys ? "Text[]" : typeName(lt, tb, sizeof(tb));
-        if (!tn) return false;
-        if (mapKeys) {
-            char tmp[1400];
-            snprintf(tmp, sizeof(tmp), "keys(%s)", L);
-            snprintf(L, sizeof(L), "%s", tmp);
-        }
-        if (plain) {
-            snprintf(sx, sizeof(sx), "%s", L);
-            for (int i = nkey - 1; i >= 0; i--) {
-                char tmp[1500];
-                snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"%s\")", neg[i] != rev ? "_desc" : "", sx, r->f[pf[i]]);
-                snprintf(sx, sizeof(sx), "%s", tmp);
-            }
-            if (decl) bfmt(o, "let %s: %s = %s;", nm, tn, sx);
-            else bfmt(o, "%s = %s;", nm, sx);
-            return true;
-        }
-        if (!g_sTop) return false;
-        char ty[40], ln[40], kd[40];
-        if (!freshName("Keyed", ty, sizeof(ty)) || !freshName("keyed", ln, sizeof(ln)) ||
-            !freshName("kd", kd, sizeof(kd)))
-            return false;
-        snprintf(sx, sizeof(sx), "%s", ln);
-        for (int i = nkey - 1; i >= 0; i--) {
-            char tmp[1500];
-            snprintf(tmp, sizeof(tmp), "sorted_by%s(%s, \"k%d\")", neg[i] != rev ? "_desc" : "", sx, i + 1);
-            snprintf(sx, sizeof(sx), "%s", tmp);
-        }
-        bfmt(o, "let %s: %s[] = []; loop %s in %s { %s%s = %s + [new %s { item: %s", ln, ty, vn, L, kpre, ln, ln, ty, vn);
-        for (int i = 0; i < nkey; i++) bfmt(o, ", k%d: %s", i + 1, kx[i]);
-        bput(o, " }]; } ");
-        if (decl) bfmt(o, "let %s: %s = []; ", nm, tn);
-        else bfmt(o, "%s = []; ", nm);
-        bfmt(o, "loop %s in %s { %s = %s + [%s.item]; }", kd, sx, nm, nm, kd);
-        PBuf eb;
-        binit(&eb, g_sExtra, sizeof(g_sExtra));
-        bfmt(&eb, ", with `type %s { item: %s; ", ty, r ? r->tname : "Text");
-        for (int i = 0; i < nkey; i++) {
-            char kb2[48];
-            const char *kn = typeName(kt[i], kb2, sizeof(kb2));
-            if (!kn) return false;
-            bfmt(&eb, "k%d: %s; ", i + 1, kn);
-        }
-        if (g_curFn) bfmt(&eb, "}` at the top level, before line %d", g_curFn);
-        else bput(&eb, "}` above it");
-        if (!eb.ok) {
-            g_sExtra[0] = '\0';
-            return false;
-        }
-        return true;
+        return xSortedKey(o, s, 2, nm, false, NULL);
     }
     /* `a_count = sum(1 for s in xs if s.grade == "A")`, `ok = all(...)`: a loop that adds into it (a model tester's
      * round 1388) */
@@ -4223,6 +4460,23 @@ static bool xSimple(PBuf *o, int s) {
                 bool set = dict && colon < 0;
                 if (set) dict = false;
                 if (sortIt && dict) return false;
+                /* `sorted({r.subject for rs in by_student.values() for r in rs})`: a loop in a loop, the inner over
+                   each outer item (walked ahead of round 1482) */
+                int fr2 = -1;
+                if (fr > lb + 1 && !dict) {
+                    int d3 = 0;
+                    for (int j = fr + 3; j < rb && fr2 < 0; j++) {
+                        if (tIs(j, "(") || tIs(j, "[") || tIs(j, "{")) d3++;
+                        else if (tIs(j, ")") || tIs(j, "]") || tIs(j, "}")) d3--;
+                        else if (d3 == 0 && tIs(j, "for")) fr2 = j;
+                    }
+                }
+                if (fr2 > 0) {
+                    if (g_tk[fr + 1].k != PY_P_ID || !tIs(fr + 2, "in") || g_tk[fr2 + 1].k != PY_P_ID ||
+                        !tIs(fr2 + 2, "in") || (cond > 0 && cond < fr2))
+                        return false;
+                    return xNestedComp(o, name, decl, lb, rb, fr, fr2, cond, set, sortIt);
+                }
                 /* `[s for s, n in stock.items() if n < LOW]`: the key and its value (a model tester's Python
                    series, walked ahead of round 1434) */
                 bool pair = fr > lb + 1 && g_tk[fr + 1].k == PY_P_ID && tIs(fr + 2, ",") && g_tk[fr + 3].k == PY_P_ID &&
@@ -4241,7 +4495,12 @@ static bool xSimple(PBuf *o, int s) {
                     char pn[40] = "";
                     PT pt0 = mk(PY_Y_UNK);
                     if (pair) {
-                        if (ct.k != PY_Y_MAP || !scalarName(ct.e) || cp < PR_ATOM) return false;
+                        /* `{n: sum(r.score for r in rs) / len(rs) for n, rs in by_name.items()}`: a map of lists too
+                           (walked ahead of round 1482) */
+                        char tb0[48];
+                        if (ct.k != PY_Y_MAP || cp < PR_ATOM ||
+                            !(scalarName(ct.e) || (ct.e == PY_Y_LIST && typeName(valT(ct), tb0, sizeof(tb0)))))
+                            return false;
                         tokText(fr + 3, pn, sizeof(pn));
                         pt0 = valT(ct);
                     }
@@ -4266,12 +4525,20 @@ static bool xSimple(PBuf *o, int s) {
                     int savedN = g_nvar;
                     if (xv) xv->t = it;
                     else varSet(xn, (int)strlen(xn), it, g_curFn, s);
-                    char kx[600] = "", vx[1400] = "", fx[600] = "", pre[900] = "";
+                    char kx[600] = "", vx[1400] = "", fx[600] = "", pre[900] = "", vpre[sizeof(g_pre)] = "";
                     PT kt = mk(PY_Y_UNK), vt = mk(PY_Y_UNK), ft = mk(PY_Y_BOOL);
                     int kp, vp, fp;
+                    /* a value's own loop, `sum(r.score for r in rs)`, goes in the loop before it (walked ahead of
+                       round 1482) */
+                    bool preWas = g_preOn;
+                    g_pre[0] = '\0';
+                    g_preOn = !g_quiet;
                     bool ok = dict ? xRange(lb + 1, colon, kx, sizeof(kx), &kt, &kp) && kt.k == PY_Y_TEXT &&
                                          xRange(colon + 1, fr, vx, sizeof(vx), &vt, &vp)
                                    : xRange(lb + 1, fr, vx, sizeof(vx), &vt, &vp);
+                    g_preOn = preWas;
+                    snprintf(vpre, sizeof(vpre), "%s", g_pre);
+                    g_pre[0] = '\0';
                     /* `if all(p for y in ys)` / `if any(...)`: a flag set in a loop */
                     if (ok && cond > 0 && (tIs(cond + 1, "all") || tIs(cond + 1, "any")) && tIs(cond + 2, "(") &&
                         closeOf(cond + 2) == rb - 1) {
@@ -4338,6 +4605,7 @@ static bool xSimple(PBuf *o, int s) {
                         if (!pt) return false;
                         bfmt(o, "let %s: %s = %s[%s]; ", pn, pt, coll, xn);
                     }
+                    if (vpre[0]) bput(o, vpre);
                     if (cond > 0) bfmt(o, "if %s { ", fx);
                     if (dict) bfmt(o, "%s[%s] = %s;", name, kx, vx);
                     else if (set) bfmt(o, "if !contains(%s, %s) { %s = %s + [%s]; }", name, vx, name, name, vx);
@@ -4633,11 +4901,10 @@ static bool xBlockStmts(PBuf *o, int from, int to, int depth) {
 
 /* the opener's whole block when it is short, or its head with the line its
  * `}` goes after */
+static const char *blockHintIn(int s, const int *heads, int nh, int e, int *kindp);
+
 static const char *blockHint(int s) {
-    char out[2400];
-    PBuf o;
-    binit(&o, out, sizeof(out));
-    int kind;
+    int kind = 0;
     /* a chain's `elif`/`else`: told from its `if` */
     if (isHead(s, "elif") || isHead(s, "else")) {
         for (int l = s - 1; l >= 1; l--) {
@@ -4666,6 +4933,20 @@ static const char *blockHint(int s) {
             if (isHead(nu, "else")) break;
         }
     }
+    /* a head may need a type of its own, `type Keyed { ... }` (walked ahead of round 1482) */
+    g_sExtra[0] = '\0';
+    g_sTop = true;
+    const char *bh = blockHintIn(s, heads, nh, e, &kind);
+    g_sTop = false;
+    g_sExtra[0] = '\0';
+    return bh;
+}
+
+static const char *blockHintIn(int s, const int *heads, int nh, int e, int *kindp) {
+    char out[2400];
+    PBuf o;
+    binit(&o, out, sizeof(out));
+    int kind = *kindp;
     /* whole, when short */
     {
         int units = 0;
@@ -4690,7 +4971,7 @@ static const char *blockHint(int s) {
                 if (!xBlockStmts(&o, nextUnit(heads[h]), be, 1)) ok = false;
                 bput(&o, " } ");
             }
-            if (ok && o.ok && o.u < 360) {
+            if (ok && o.ok && o.u < 360 && !g_sExtra[0]) {
                 while (o.u && o.s[o.u - 1] == ' ') o.s[--o.u] = '\0';
                 return told(s, e, out);
             }
@@ -4709,6 +4990,7 @@ static const char *blockHint(int s) {
         if (h == 0) bput(&o, hb);
         else bfmt(&xb, ", line %d is `%s`", heads[h], hb);
     }
+    if (g_sExtra[0]) bput(&xb, g_sExtra);
     if (!o.ok || !xb.ok) return NULL;
     snprintf(g_hint, sizeof(g_hint),
              "this is Python: Aether's blocks are in braces, not indentation, so in Aether the line is `%s`%s, "
@@ -4743,6 +5025,18 @@ static const char *defHint(int s) {
         PBuf t, x;
         binit(&t, ty, sizeof(ty));
         binit(&x, ex, sizeof(ex));
+        if (r->of) {
+            /* a class's value or `None`: the class's value and a `Bool`, no other type (walked ahead of round 1482) */
+            bfmt(&o, ") -> (%s, Bool) {", r->tname);
+            if (!o.ok) return NULL;
+            snprintf(g_hint, sizeof(g_hint),
+                     "this is Python: in Aether a function that gives a `%s` or `None` gives a `%s` and a `Bool`, and its "
+                     "blocks are in braces, so the line is `%s`, with a `}` as a new line after line %d. Its `return "
+                     "None` is `ret (new %s { }, false);` and its other `return x` is `ret (x, true);`.",
+                     r->tname, r->tname, out, e, r->tname);
+            rClose(s, out, "", e);
+            return g_hint;
+        }
         bfmt(&t, "type %s { ", r->tname);
         for (int k = 0; k < r->nf; k++) {
             char tb[48];
@@ -5307,17 +5601,22 @@ static const char *pyHint(int line, bool closers) {
     learnProgram();
     g_nextK = 0;
     g_r.from = 0;
-    const char *h = line <= g_nl && g_us[line] ? pyLineHint(line) : NULL;
-    /* the lines the error line's own hint tells */
-    int ef = g_r.from ? g_r.from : (line <= g_nl ? g_us[line] : 0), et = g_r.from ? g_r.to : ef;
-    if (!h && line <= g_nl && g_us[line] == line && isOpener(line) &&
+    /* `for n in sorted(avg, key=lambda n: (-avg[n], n)):` over a map the program declares in Aether: one loop over
+       its rows sorted, ahead of the reader's own form, a keyed list and a loop over its names (walked ahead of round
+       1482) */
+    const char *h = NULL;
+    if (line <= g_nl && g_us[line] == line && isOpener(line) &&
         aetherPySortedLambdaHint(src, line, g_hint, sizeof(g_hint))) {
         size_t hl = strlen(g_hint);
         int e = blockEnd(line);
         if (e > line)
             snprintf(g_hint + hl, sizeof(g_hint) - hl, ", with a `}` as a new line after line %d.", e);
         h = g_hint;
+    } else if (line <= g_nl && g_us[line]) {
+        h = pyLineHint(line);
     }
+    /* the lines the error line's own hint tells */
+    int ef = g_r.from ? g_r.from : (line <= g_nl ? g_us[line] : 0), et = g_r.from ? g_r.to : ef;
     if (!closers) return h;
     if (h && line <= g_nl && g_us[line] == line) h = pyNextLines(line, h);
     int opens[12], ends[12];

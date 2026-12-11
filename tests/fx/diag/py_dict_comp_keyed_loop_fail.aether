@@ -1,0 +1,26 @@
+# runs: runner;course;minutes
+from collections import defaultdict
+from dataclasses import dataclass
+
+
+@dataclass
+class Run:
+    runner: str
+    course: str
+    mins: int
+
+
+def main():
+    data = ["kim;park;30", "al;hill;42", "kim;hill;35", "bo;park;28", "al;park;31"]
+    by_runner = defaultdict(list)
+    for line in data:
+        p = line.split(";")
+        by_runner[p[0]].append(Run(p[0], p[1], int(p[2])))
+    means = {n: sum(r.mins for r in rs) / len(rs) for n, rs in by_runner.items()}
+    for n in sorted(means, key=lambda n: (means[n], n)):
+        print(f"{n:<4}{means[n]:6.1f}")
+    courses = sorted({r.course for rs in by_runner.values() for r in rs})
+    print("courses:", ", ".join(courses))
+
+
+main()

@@ -1,0 +1,36 @@
+# stock: name,qty
+from dataclasses import dataclass
+
+
+@dataclass
+class Item:
+    name: str
+    qty: int
+
+
+def parse(line: str):
+    parts = line.split(",")
+    if len(parts) != 2:
+        return None
+    try:
+        qty = int(parts[1])
+    except ValueError:
+        return None
+    return Item(parts[0].strip(), qty)
+
+
+def main():
+    rows = ["tea,3", "cake", "jam,x", "egg,12", "tea,4"]
+    total = 0
+    bad = 0
+    for row in rows:
+        it = parse(row)
+        if it is None:
+            bad += 1
+            continue
+        total += it.qty
+    print("total:", total)
+    print("bad:", bad)
+
+
+main()
