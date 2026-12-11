@@ -1,0 +1,5 @@
+`let (it, itOk) = Parse(line);`
+`if !itOk { bad += 1; }`
+`items = items + [e];`
+Line 28 is still C#
+!let hasIt

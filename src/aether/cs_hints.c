@@ -569,6 +569,8 @@ typedef struct {
     int nen;
     int line, curFn;
     char pre[1500];     /* statements that go before the line's own */
+    char tpre[600];     /* the row types its closures make, `new { A = a }`: before everything (round 1418) */
+    char anon[48];      /* the name the line declares, for such a row type's: `byProject` gives `ByProjectRow` */
     char declName[48];  /* a declaration's name, for the loop that builds its value */
     char declTy[64];    /* its type, for a target-typed `new()` */
     char tail[120]; /* a comment the line's Aether ends with: a `LinkedHashMap`'s order */
@@ -1282,6 +1284,7 @@ static bool pipeStep(SCx *cx, XV *v, const char *m, XV *f) {
     char sp[1500], dn[48];
     snprintf(sp, sizeof(sp), "%s", cx->pre);
     snprintf(dn, sizeof(dn), "%s", cx->declName);
+    if (dn[0] && !cx->anon[0]) snprintf(cx->anon, sizeof(cx->anon), "%s", dn);
     cx->pre[0] = '\0';
     cx->declName[0] = '\0';
     XV b;
@@ -1820,6 +1823,56 @@ static bool initList(SCx *cx, int init, const char *ty, XV *v);
 static bool xNew(SCx *cx, int i, XV *v) {
     int k = i + 1, te;
     char ty[64] = "";
+    if (tIs(k, "{") && !g_java && !g_go) {
+        /* `new { Project = g.Key, Total = g.Sum(...) }`: a row type named for the name the line declares,
+           `ByProjectRow`, declared before the line (round 1418) */
+        int cb = closeOf(k);
+        if (cb < 0 || cb >= g_lim || !cx->anon[0]) return false;
+        char tn[48], cap[40], decl[600];
+        capFirst(cx->anon, cap, sizeof(cap));
+        snprintf(tn, sizeof(tn), "%sRow", cap);
+        STy R;
+        memset(&R, 0, sizeof(R));
+        snprintf(R.name, sizeof(R.name), "%s", tn);
+        char lit[1300];
+        SBuf b, d;
+        binit(&b, lit, sizeof(lit));
+        binit(&d, decl, sizeof(decl));
+        bputf(&b, "new %s { ", tn);
+        bputf(&d, "type %s {", tn);
+        for (int q = k + 1; q < cb;) {
+            int e = findTop(q, cb, ",");
+            if (e < 0) e = cb;
+            if (g_t[q].k != CS_K_ID || !tIs(q + 1, "=") || e <= q + 2 || R.nf >= 16) return false;
+            tokText(q, R.fn[R.nf], sizeof(R.fn[0]));
+            XV x;
+            if (!xSub(cx, q + 2, e, &x) || x.opt || x.clo || x.tup || !x.t[0]) return false;
+            if (x.pipe && !settle(cx, &x, R.fn[R.nf])) return false;
+            snprintf(R.ft[R.nf], sizeof(R.ft[0]), "%s", x.t);
+            bputf(&b, "%s%s: %s", R.nf ? ", " : "", R.fn[R.nf], x.s);
+            bputf(&d, " %s: %s;", R.fn[R.nf], x.t);
+            R.nf++;
+            q = e + 1;
+        }
+        bput(&b, " }");
+        bput(&d, " }");
+        if (!R.nf || !b.ok || !d.ok) return false;
+        STy *T = findTy(cx, tn);
+        if (T) {
+            /* a second row of the same name has the same fields */
+            if (T->nf != R.nf) return false;
+            for (int z = 0; z < R.nf; z++)
+                if (strcmp(T->fn[z], R.fn[z]) || strcmp(T->ft[z], R.ft[z])) return false;
+        } else {
+            size_t u = strlen(cx->tpre);
+            if (cx->nty >= 24 || u + strlen(decl) + 2 >= sizeof(cx->tpre)) return false;
+            snprintf(cx->tpre + u, sizeof(cx->tpre) - u, "%s ", decl);
+            cx->ty[cx->nty++] = R;
+        }
+        g_p = cb + 1;
+        cx->forms |= CS_F_NEW | CS_F_TYPE;
+        return xset(v, tn, CS_P_ATOM, "%s", lit);
+    }
     if (tIs(k, "[") && tIs(k + 1, "]")) te = k + 2;
     else if (tIs(k, "(")) {
         /* `new()`: the declaration's type */
@@ -2147,7 +2200,9 @@ static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
             if (!test && dot && wordOnly(dot + 1)) {
                 char lf[40];
                 lowFirst(dot + 1, lf, sizeof(lf));
-                snprintf(hint, sizeof(hint), "%ss", lf);
+                size_t ll = strlen(lf);
+                /* `Hours` gives `hoursList`, not `hourss` (round 1418) */
+                snprintf(hint, sizeof(hint), ll && lf[ll - 1] == 's' ? "%sList" : "%ss", lf);
             }
         }
     }
@@ -2211,6 +2266,9 @@ static bool linqGroup(SCx *cx, XV *r, XV *f, XV *v) {
     char cap[40], low[40], nb[48], mapNm[48], lst[48], key[48];
     capFirst(base, cap, sizeof(cap));
     snprintf(nb, sizeof(nb), "by%s", cap);
+    /* not the name the line declares, `var byProject = entries.GroupBy(...).Select(...)` (round 1418) */
+    if ((cx->declName[0] && !strcmp(nb, cx->declName)) || (cx->anon[0] && !strcmp(nb, cx->anon)))
+        snprintf(nb, sizeof(nb), "by%sMap", cap);
     freshName(cx, nb, mapNm, sizeof(mapNm));
     lowFirst(base, low, sizeof(low));
     snprintf(nb, sizeof(nb), "%sGroups", low);
@@ -6089,6 +6147,25 @@ static bool xCond(SCx *cx, int from, int to, char *cond, size_t cn) {
 }
 
 /* `if (c) stmt` or `if (c) { ... } else ...` */
+/* the body from k to e leaves the block: its last statement is `continue`, `break` or `return` */
+static bool csLeaves(int k, int e) {
+    if (tIs(k, "{")) {
+        if (closeOf(k) != e - 1) return false;
+        k++;
+        e--;
+    }
+    if (e <= k || !tIs(e - 1, ";")) return false;
+    int s = k;
+    for (int i = k; i < e - 1; i++) {
+        if (isOpen(i)) {
+            int c = closeOf(i);
+            if (c < 0 || c >= e) return false;
+            i = c;
+        } else if (tIs(i, ";")) s = i + 1;
+    }
+    return tIs(s, "continue") || tIs(s, "break") || tIs(s, "return");
+}
+
 static bool xIf(SCx *cx, int from, int to, SBuf *o) {
     if (!tIs(from + 1, "(")) return false;
     int cp = closeOf(from + 1);
@@ -6111,6 +6188,13 @@ static bool xIf(SCx *cx, int from, int to, SBuf *o) {
         if (tIs(k + 1, "if")) return xIf(cx, k + 1, to, o);
         if (!xBody(cx, k + 1, to, NULL, o)) return false;
         k = to;
+    } else if (k == to && !g_rust && !g_go && !g_ts && cp == from + 5 && g_t[from + 2].k == CS_K_ID &&
+               tIs(from + 3, "==") && tIs(from + 4, "null") && csLeaves(cp + 1, bodyEnd)) {
+        /* `if (e == null) { skipped++; continue; }`: after it `e` is there, as C# sees it (round 1418) */
+        char nm[48];
+        tokText(from + 2, nm, sizeof(nm));
+        SVar *nv = findVs(cx, nm);
+        if (nv && nv->has[0] && !nv->alias[0]) nv->has[0] = '\0';
     }
     cx->forms |= CS_F_BLOCK;
     return k == to && o->ok;
@@ -6292,6 +6376,14 @@ static bool declOne(SCx *cx, int nmTok, int eq, int to, const char *declTy, bool
     if (isMap(ty) || (isList(ty) && x.s[0] == '[')) cx->forms |= isMap(ty) ? CS_F_MAP : CS_F_LIST;
     char zero[64];
     zeroOf(ty, zero, sizeof(zero));
+    if (optional && have && x.opt && !strcmp(x.s, nm) && !strcmp(x.t, ty) && wordOnly(x.has)) {
+        /* `var e = Parse(line);`: the pair before the line names it already, `let (e, eOk) = Parse(line);`; it
+           was told a second `let e` after it (round 1418) */
+        SVar *v = addVs(cx, nm, ty, scopeEnd(cx, cx->line));
+        if (v) snprintf(v->has, sizeof(v->has), "%s", x.has);
+        cx->forms |= CS_F_OPT;
+        return o->ok;
+    }
     if (optional) {
         char hn[48], hb[64];
         snprintf(hb, sizeof(hb), "has%c%s", toupper((unsigned char)nm[0]), nm + 1);
@@ -8015,6 +8107,8 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     cx->line = l;
     cx->curFn = curFnOf(cx, l);
     cx->pre[0] = '\0';
+    cx->tpre[0] = '\0';
+    cx->anon[0] = '\0';
     cx->declName[0] = '\0';
     cx->declTy[0] = '\0';
     if (g_rust) snprintf(cx->selfTy, sizeof(cx->selfTy), "%s", cx->curFn >= 0 ? cx->f[cx->curFn].owner : "");
@@ -8506,11 +8600,11 @@ static SCx *planFor(const char *src) {
         cx->tail[0] = '\0';
         L->res = xLine(cx, l, &o, L->why, sizeof(L->why));
         if (L->res == CS_R_OK && !o.ok) L->res = CS_R_FAIL;
-        if (L->res == CS_R_OK && cx->pre[0]) {
+        if (L->res == CS_R_OK && (cx->pre[0] || cx->tpre[0])) {
             /* statements that go first */
             char tmp[SXL];
             snprintf(tmp, sizeof(tmp), "%s", L->xl);
-            int r = snprintf(L->xl, sizeof(L->xl), "%s%s", cx->pre, tmp);
+            int r = snprintf(L->xl, sizeof(L->xl), "%s%s%s", cx->tpre, cx->pre, tmp);
             if (r < 0 || (size_t)r >= sizeof(L->xl)) L->res = CS_R_FAIL;
         }
         size_t xn = strlen(L->xl);
@@ -20175,8 +20269,9 @@ static const char *csHint(int line) {
             told[l] = true;
             continue;
         }
-        /* TypeScript: the whole program, as Python's hint tells it */
-        if (nk >= (g_ts || g_cpp || g_rb ? 44 : 9) || total + strlen(L->xl) > (g_ts || g_cpp || g_rb ? 8000u : 1500u)) continue;
+        /* TypeScript, C++, Ruby and C# (since round 1418): the whole program, as Python's hint tells it */
+        bool whole = g_ts || g_cpp || g_rb || (!g_go && !g_rust && !g_java);
+        if (nk >= (whole ? 44 : 9) || total + strlen(L->xl) > (whole ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;

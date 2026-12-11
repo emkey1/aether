@@ -1,0 +1,38 @@
+// After `if (it == null) bad++;`, which does not leave the loop, `it` may
+// still be null: `items.Add(it)` is left as C#. After `if (e == null) {
+// ...; continue; }` it is there (a model tester's round 1418).
+using System;
+using System.Collections.Generic;
+
+record Item(string Name, int Qty);
+
+class Program
+{
+    static Item? Parse(string line)
+    {
+        var p = line.Split(',');
+        if (p.Length != 2) return null;
+        if (!int.TryParse(p[1], out int q)) return null;
+        return new Item(p[0], q);
+    }
+
+    static void Main()
+    {
+        string[] lines = { "a,1", "b", "c,3" };
+        var items = new List<Item>();
+        int bad = 0;
+        foreach (var line in lines)
+        {
+            var it = Parse(line);
+            if (it == null) bad++;
+            items.Add(it);
+        }
+        foreach (var line in lines)
+        {
+            var e = Parse(line);
+            if (e == null) { continue; }
+            items.Add(e);
+        }
+        Console.WriteLine($"{items.Count} {bad}");
+    }
+}

@@ -1,0 +1,11 @@
+this is C#: delete line 2: Aether's builtins need no `using`.
+`let (e, eOk) = Parse(line);`
+`if !eOk { skipped += 1; continue; }`
+`entries = entries + [e];`
+`type ByProjectRow { Project: Text; Total: Real; Count: Int; } type EntryGroup { Key: Text; Items: Entry[]; } let byProjectMap: Map[Text, Entry[]] = {};
+byProjectList = byProjectList + [new ByProjectRow { Project: projectGroup.Key, Total: sum(hoursList), Count: length(projectGroup.Items) }]; } let byProject: ByProjectRow[] = sorted_by_desc(sorted_by(byProjectList, "Project"), "Total");`
+`loop p in byProject {`
+`fx { println(p.Project, ": ", format_float(p.Total, 1), " hours in ", p.Count, " entries"); }`
+!still C#
+!hourss
+!let hasE

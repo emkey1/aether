@@ -1,0 +1,65 @@
+// timesheets: name;project;hours
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+record Entry(string Name, string Project, double Hours);
+
+class Program
+{
+    static Entry? Parse(string line)
+    {
+        var parts = line.Split(';').Select(p => p.Trim()).ToArray();
+        if (parts.Length != 3) return null;
+        if (string.IsNullOrEmpty(parts[0]) || string.IsNullOrEmpty(parts[1])) return null;
+        if (!double.TryParse(parts[2], out double hours)) return null;
+        if (hours <= 0 || hours > 12) return null;
+        return new Entry(parts[0].ToLower(), parts[1], hours);
+    }
+
+    static void Main()
+    {
+        string[] lines = {
+            "ann;apollo;7.5", "Bob;apollo;8", " cy ; zeus ; 4 ", "ann;zeus;x",
+            "dee;apollo", ";zeus;3", "bob;zeus;2.5", "ann;apollo;13",
+            "cy;apollo;6", "eve;hermes;0", "eve;hermes;5", "ann;zeus;1.5;x"
+        };
+
+        var entries = new List<Entry>();
+        int skipped = 0;
+
+        foreach (var line in lines)
+        {
+            var e = Parse(line);
+            if (e == null) { skipped++; continue; }
+            entries.Add(e);
+        }
+
+        var byProject = entries.GroupBy(e => e.Project)
+            .Select(g => new { Project = g.Key, Total = g.Sum(e => e.Hours), Count = g.Count() })
+            .OrderByDescending(x => x.Total).ThenBy(x => x.Project);
+
+        foreach (var p in byProject)
+        {
+            Console.WriteLine($"{p.Project}: {p.Total:F1} hours in {p.Count} entries");
+        }
+
+        var people = new Dictionary<string, double>();
+        foreach (var e in entries)
+        {
+            if (!people.ContainsKey(e.Name)) people[e.Name] = 0;
+            people[e.Name] += e.Hours;
+        }
+
+        foreach (var name in people.Keys.OrderBy(n => n))
+        {
+            string tag = people[name] >= 10 ? "full" : "part";
+            Console.WriteLine($"{name}: {people[name]:F1} ({tag})");
+        }
+
+        var longest = entries.OrderByDescending(e => e.Hours).First();
+        Console.WriteLine($"longest: {longest.Name} {longest.Hours:F1} on {longest.Project}");
+
+        Console.WriteLine($"skipped: {skipped}");
+    }
+}

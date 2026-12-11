@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-1
+
+The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1418, the C# series' first task.
+
+- The C# hint tells the whole program, as the TypeScript, C++ and Ruby ones do, where it told the error line and up
+  to nine more from the top.
+- `var e = Parse(line);` of a function that gives `T?` is told `let (e, eOk) = Parse(line);` alone; it was followed
+  by a second `let e`. After `if (e == null) { ...; continue; }` (or `break` or `return`) `e` is there for the rest
+  of its block, so `xs.Add(e)` is told; after an `if` that does not leave, a line that reads `e` stays C#.
+- `xs.GroupBy(...).Select(g => new { A = g.Key, B = g.Sum(...) })` gives a row type named for the name the line
+  declares (`byProject` gives `type ByProjectRow { ... }`), declared before the line; the group map no longer takes
+  that name (it was declared twice), and the numbers `g.Sum(x => x.Hours)` collects are `hoursList`, not `hourss`.
+
 ## 2026-12-10-35
 
 The front end on `1.21-dev`, over pscal-core `ba23fa0` and rea `1732e67` as before; not a release. No program changes
