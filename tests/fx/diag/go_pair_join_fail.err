@@ -1,0 +1,7 @@
+this is Go
+`let lo: Int = xs[0];`
+`let slow: Text[] = [];`
+`slow = slow + [r.Route + "/" + int_to_text(r.Stops)];`
+`let (lo, hi) = minMax(minutes);`
+`fx { println("slow runs: ", join(slow, ", ")); }`
+!still Go

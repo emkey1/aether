@@ -1,0 +1,82 @@
+// runs: route driver stops minutes
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type Run struct {
+	Route, Driver  string
+	Stops, Minutes int
+}
+
+func (r Run) PerStop() float64 {
+	return float64(r.Minutes) / float64(r.Stops)
+}
+
+func minMax(xs []int) (int, int) {
+	lo, hi := xs[0], xs[0]
+	for _, x := range xs[1:] {
+		if x < lo {
+			lo = x
+		}
+		if x > hi {
+			hi = x
+		}
+	}
+	return lo, hi
+}
+
+func main() {
+	lines := []string{
+		"r1 Ann 5 42", "r2 bob 8 30", "r3 ann 4 50", "r4 cy 0 20", "r5 bob x 10",
+		"r6 dee 6", "r7 cy 3 33", "r8 bob 10 45", "r9 eve 2 700", "r10 dee 7 49",
+	}
+
+	byDriver := map[string][]Run{}
+	var minutes []int
+	skipped := 0
+
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) != 4 {
+			skipped++
+			continue
+		}
+		stops, err1 := strconv.Atoi(fields[2])
+		mins, err2 := strconv.Atoi(fields[3])
+		if err1 != nil || err2 != nil || stops <= 0 || mins > 600 {
+			skipped++
+			continue
+		}
+		r := Run{Route: fields[0], Driver: strings.ToLower(fields[1]), Stops: stops, Minutes: mins}
+		byDriver[r.Driver] = append(byDriver[r.Driver], r)
+		minutes = append(minutes, mins)
+	}
+
+	drivers := []string{}
+	for d := range byDriver {
+		drivers = append(drivers, d)
+	}
+	sort.Strings(drivers)
+
+	var sb strings.Builder
+	for _, d := range drivers {
+		for _, r := range byDriver[d] {
+			if r.PerStop() >= 10 {
+				if sb.Len() > 0 {
+					sb.WriteString(", ")
+				}
+				sb.WriteString(r.Route + "/" + strconv.Itoa(r.Stops))
+			}
+		}
+	}
+
+	lo, hi := minMax(minutes)
+	fmt.Printf("minutes: %d to %d\n", lo, hi)
+	fmt.Println("slow runs:", sb.String())
+	fmt.Println("skipped:", skipped)
+}

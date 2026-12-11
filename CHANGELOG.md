@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-8
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1432, the second task of a Go series.
+
+- A Go function that gives two values, `func minMax(xs []int) (int, int)`, is told as one that gives Aether's pair,
+  `-> (Int, Int)`: `return lo, hi` is `ret (lo, hi);` and `lo, hi := minMax(xs)` is `let (lo, hi) = minMax(xs);`.
+  Rust's `-> (i64, i64)` the same, with `return (lo, hi);` or `(lo, hi)` as the function's value, `let (lo, hi) =
+  min_max(&xs);`, and `let (mut lo, mut hi) = (a, b);` as two declarations. A Rust tuple of another kind is no longer
+  told as the word `tuple`.
+- `xs[1:]` is `xs[1..]`, and Rust's `&xs[1..]` and `&s[..n]` are `xs[1..]` and `s[..n]`.
+- `strings.Fields(s)` and Rust's `s.split_whitespace()` are `split(s, " ")` without its empty pieces.
+- A `strings.Builder`'s `WriteString(s)` is `sb = sb + s;`, its `Len()` `length(sb)` and its `String()` the text.
+- In a Go map of lists, `m[k] = append(m[k], x)` is told (the reader had always given up on it), and a read `m[k]` is
+  `get(m, k, [])`.
+
 ## 2026-12-11-7
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

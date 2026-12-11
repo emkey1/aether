@@ -4048,6 +4048,22 @@ static bool xPost(SCx *cx, XV *v) {
         if (at("[")) {
             int c = closeOf(g_p);
             if (c < 0 || c > g_lim) return false;
+            if (g_rust && c > g_p + 2 && (tIs(c - 1, "..") || tIs(g_p + 1, "..")) && (isList(v->t) || !strcmp(v->t, "Text"))) {
+                /* `&xs[1..]`, `&s[..n]`: Aether's slice the same (a model tester's Go series, walked ahead of round 1432) */
+                bool lo = !tIs(g_p + 1, ".."), hi = !tIs(c - 1, "..");
+                if (lo == hi) return false;
+                XV k;
+                if (!xSub(cx, lo ? g_p + 1 : g_p + 2, lo ? c - 1 : c, &k) || strcmp(k.t, "Int") || k.opt || k.pipe) return false;
+                g_p = c + 1;
+                if (v->pipe && !settle(cx, v, cx->declName)) return false;
+                v->srt = false;
+                paren(v, CS_P_ATOM);
+                char m[1300], lt[64];
+                snprintf(m, sizeof(m), "%s", v->s);
+                snprintf(lt, sizeof(lt), "%s", v->t);
+                xset(v, lt, CS_P_ATOM, lo ? "%s[%s..]" : "%s[..%s]", m, k.s);
+                continue;
+            }
             XV k;
             if (!xSub(cx, g_p + 1, c, &k)) return false;
             g_p = c + 1;
@@ -4993,6 +5009,14 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (call && !na && (!strcmp(m, "to_uppercase") || !strcmp(m, "to_ascii_uppercase")))
             return xset(v, "Text", CS_P_ATOM, "upper(%s)", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "trim")) return xset(v, "Text", CS_P_ATOM, "trim(%s)", r->s) ? 1 : -1;
+        if (call && !na && !strcmp(m, "split_whitespace")) {
+            /* the words between runs of blanks: `split(s, " ")` without the empty pieces (a model tester's Go series,
+               walked ahead of round 1432) */
+            if (!xset(v, "Text[]", CS_P_ATOM, "split(%s, \" \")", r->s) || !toPipe(cx, v, NULL)) return -1;
+            char st[200];
+            snprintf(st, sizeof(st), "if %s != \"\" { @@ }", v->ev);
+            return pipeWrap(v, st) ? 1 : -1;
+        }
         if (call && na == 1 && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe) {
             if (!strcmp(m, "contains")) return xset(v, "Bool", CS_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
             if (!strcmp(m, "starts_with")) return xset(v, "Bool", CS_P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s) ? 1 : -1;
@@ -5689,7 +5713,79 @@ static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
 }
 
 /* `let [mut] x[: T] [= e];` */
+/* a pair type's parts, `(Int, Real)`: their count, or 0 */
+static int tupParts(const char *t, char p[][64], int max) {
+    size_t l = strlen(t);
+    if (l < 4 || t[0] != '(' || t[l - 1] != ')') return 0;
+    int n = 0, d = 0;
+    const char *s = t + 1, *end = t + l - 1;
+    for (const char *c = t + 1; c <= end; c++) {
+        if (c < end && (*c == '[' || *c == '(')) d++;
+        else if (c < end && (*c == ']' || *c == ')')) d--;
+        else if (c == end || (*c == ',' && d == 0)) {
+            const char *a = s, *b = c;
+            while (a < b && *a == ' ') a++;
+            while (b > a && b[-1] == ' ') b--;
+            if (n >= max || a == b || b - a >= 64) return 0;
+            snprintf(p[n++], 64, "%.*s", (int)(b - a), a);
+            s = c + 1;
+        }
+    }
+    return n;
+}
+
+/* `let (lo, hi) = min_max(&xs);` of a function that gives a pair, and `let (mut lo, mut hi) = (xs[0], xs[0]);`, a
+   declaration each (a model tester's Go series, walked ahead of round 1432) */
+static bool rustLetPair(SCx *cx, int from, int to, SBuf *o) {
+    int cp = closeOf(from + 1);
+    if (cp < 0 || !tIs(cp + 1, "=") || cp + 2 >= to) return false;
+    char nm[4][48];
+    int n = 0;
+    for (int i = from + 2; i < cp; n++) {
+        int e = findTop(i, cp, ",");
+        if (e < 0) e = cp;
+        int p = i;
+        if (tIs(p, "mut")) p++;
+        if (n >= 4 || p + 1 != e || g_t[p].k != CS_K_ID || tIs(p, "_") || isKeyword(p)) return false;
+        tokText(p, nm[n], sizeof(nm[0]));
+        if (findVs(cx, nm[n])) return false;
+        i = e + 1;
+    }
+    if (n < 2) return false;
+    int ea = cp + 2, end = scopeEnd(cx, cx->line);
+    if (tIs(ea, "(") && closeOf(ea) == to - 1) {
+        /* values one by one, when none reads a name the pattern declares */
+        for (int i = ea + 1; i < to - 1; i++)
+            for (int q = 0; q < n; q++)
+                if (g_t[i].k == CS_K_ID && tIs(i, nm[q])) return false;
+        int k = 0;
+        for (int i = ea + 1; i < to - 1; k++) {
+            int e = findTop(i, to - 1, ",");
+            if (e < 0) e = to - 1;
+            XV x;
+            if (e == i || k >= n || !xSub(cx, i, e, &x) || x.opt || x.pipe || x.clo || x.tup || x.rng || !x.t[0])
+                return false;
+            bputf(o, "%slet %s: %s = %s;", k ? " " : "", nm[k], x.t, x.s);
+            addVs(cx, nm[k], x.t, end);
+            i = e + 1;
+        }
+        if (k != n) return false;
+        cx->forms |= CS_F_DECL;
+        return o->ok;
+    }
+    XV x;
+    char pt[4][64];
+    if (!xSub(cx, ea, to, &x) || x.opt || x.pipe || x.clo || x.tup || tupParts(x.t, pt, 4) != n) return false;
+    bput(o, "let (");
+    for (int q = 0; q < n; q++) bputf(o, "%s%s", q ? ", " : "", nm[q]);
+    bputf(o, ") = %s;", x.s);
+    for (int q = 0; q < n; q++) addVs(cx, nm[q], pt[q], end);
+    cx->forms |= CS_F_DECL;
+    return o->ok;
+}
+
 static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
+    if (tIs(from + 1, "(")) return rustLetPair(cx, from, to, o);
     int k = from + 1;
     if (tIs(k, "mut")) k++;
     int eq = findTop(k, to, "=");
@@ -6415,6 +6511,8 @@ static bool rustIfLet(SCx *cx, int s, int ob, int scope, int *mark, char *test, 
     return true;
 }
 
+static bool tupTell(SCx *cx, int from, int to, const char *want, char *out, size_t on);
+
 static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
     if (tIs(from, "const") || tIs(from, "static")) return rustLet(cx, from, to, o) ? 1 : -1;
     if (tIs(from, "if") && tIs(from + 1, "let")) {
@@ -6446,7 +6544,15 @@ static int rustStmt(SCx *cx, int from, int to, SBuf *o) {
         if (tIs(from, "for") || tIs(from, "while") || tIs(from, "loop") || tIs(from, "let") || tIs(from, "return"))
             return -1;
         XV x;
-        if (!xSub(cx, from, to, &x) || x.opt || x.clo || x.tup || x.rng) return -1;
+        if (!xSub(cx, from, to, &x) || x.opt || x.clo || x.rng) return -1;
+        if (x.tup) {
+            /* `(lo, hi)` as the value of a function that gives a pair */
+            char tv[700];
+            if (!tupTell(cx, x.tupFrom, x.tupTo, rt, tv, sizeof(tv))) return -1;
+            bputf(o, "ret %s;", tv);
+            cx->forms |= CS_F_FUN;
+            return o->ok ? 1 : -1;
+        }
         if (x.pipe && !settle(cx, &x, "items")) return -1;
         if (!strcmp(rt, "Real")) asReal(&x);
         if (strcmp(x.t, rt)) return -1;
@@ -6672,6 +6778,22 @@ static bool rustReadFn(SCx *cx, SFn *F, int nt, int cp) {
             /* `-> Option<f64>` gives a pair, `(Real, Bool)`: the value and a `Bool` that says it is there */
             if (!swType(cx, g_t[q + 3].a, g_t[ob - 2].b, F->ret, sizeof(F->ret))) return false;
             F->opt = true;
+        } else if (tIs(q + 1, "(") && closeOf(q + 1) == ob - 1) {
+            /* `-> (i64, i64)`: Aether's pair, `(Int, Int)` (a model tester's Go series, walked ahead of round 1432) */
+            SBuf rb;
+            binit(&rb, F->ret, sizeof(F->ret));
+            bput(&rb, "(");
+            int n = 0;
+            for (int i = q + 2; i < ob - 1; n++) {
+                int e = findTop(i, ob - 1, ",");
+                if (e < 0) e = ob - 1;
+                char pt[64];
+                if (e == i || n >= 4 || !swType(cx, g_t[i].a, g_t[e - 1].b, pt, sizeof(pt)) || isMap(pt)) return false;
+                bputf(&rb, "%s%s", n ? ", " : "", pt);
+                i = e + 1;
+            }
+            bput(&rb, ")");
+            if (n < 2 || !rb.ok) return false;
         } else if (ob == q + 1 || !swType(cx, g_t[q + 1].a, g_t[ob - 1].b, F->ret, sizeof(F->ret)))
             return false;
     }
@@ -7708,6 +7830,30 @@ static bool xSwitchExpr(SCx *cx, int from, int to, const char *put, const char *
     return o->ok;
 }
 
+/* a tuple's parts, tokens from..to inside its parentheses, as Aether's pair of type want, `(Int, Int)`: `(a, b)` (a
+   model tester's Go series, walked ahead of round 1432) */
+static bool tupTell(SCx *cx, int from, int to, const char *want, char *out, size_t on) {
+    char pt[4][64];
+    int n = tupParts(want, pt, 4), k = 0;
+    if (n < 2) return false;
+    SBuf b;
+    binit(&b, out, on);
+    bput(&b, "(");
+    for (int i = from; i < to; k++) {
+        int e = findTop(i, to, ",");
+        if (e < 0) e = to;
+        if (e == i || k >= n) return false;
+        XV x;
+        if (!xSub(cx, i, e, &x) || x.opt || x.pipe || x.clo || x.tup || x.rng) return false;
+        if (!strcmp(pt[k], "Real")) asReal(&x);
+        if (strcmp(x.t, pt[k])) return false;
+        bputf(&b, "%s%s", k ? ", " : "", x.s);
+        i = e + 1;
+    }
+    bput(&b, ")");
+    return k == n && b.ok;
+}
+
 static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     if (from + 1 == to) {
         bput(o, "ret;");
@@ -7721,6 +7867,14 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
     }
     XV x;
     if (!xSub(cx, from + 1, to, &x)) return false;
+    if (x.tup) {
+        /* `return (lo, hi);` of a function that gives a pair; another tuple is nothing Aether has */
+        char tv[700];
+        if (!F || F->opt || F->outName[0] || !tupTell(cx, x.tupFrom, x.tupTo, F->ret, tv, sizeof(tv))) return false;
+        bputf(o, "ret %s;", tv);
+        cx->forms |= CS_F_FUN;
+        return o->ok;
+    }
     if (F && F->outName[0]) {
         /* `return ok;` of a method with an `out` parameter: the pair (round 1420) */
         if (x.opt || x.nil || x.pipe || x.clo || strcmp(x.t, "Bool")) return false;
@@ -8292,6 +8446,13 @@ static void learnAeth(SCx *cx, int l) {
             char fn[48];
             tokText(i + 7, fn, sizeof(fn));
             SFn *F = findFn(cx, fn);
+            char pt[4][64];
+            if (F && !F->opt && tupParts(F->ret, pt, 4) == 2) {
+                /* `let (lo, hi) = minMax(xs);`, a function that gives a pair */
+                addVs(cx, a, pt[0], scope);
+                addVs(cx, b, pt[1], scope);
+                continue;
+            }
             addVs(cx, a, F && F->opt ? F->ret : real ? "Real" : "Int", scope);
             addVs(cx, b, "Bool", scope);
             continue;
@@ -9603,6 +9764,11 @@ typedef struct {
     char errFn[16][48]; /* those of them that give `(T, error)` (round 1430) */
     int nerr;
     bool inErr; /* the function being read gives `(T, error)` */
+    char tupFn[16][48]; /* the functions that give two other values, `(int, int)` (walked ahead of round 1432) */
+    int ntup;
+    bool inTup; /* the function being read is one of them */
+    char sbv[4][32]; /* the `strings.Builder`s */
+    int nsb;
     char stk[128]; /* the braces open at a line's end: B a block, L a list literal, S another literal, T a struct */
     int sp;
     bool inImport, inOpt;
@@ -9721,6 +9887,8 @@ static void goAddMap(GoSt *g, const char *a, const char *b, const char *rt) {
     while (*c == ' ') c++;
     snprintf(m->vt, sizeof(m->vt), "%.*s", (int)(strlen(c) - 1), c);
     goZero(m->vt, m->zero, sizeof(m->zero));
+    /* a map of lists: a missing key's list is empty (walked ahead of round 1432) */
+    if (!m->zero[0] && !strncmp(m->vt, "Vec<", 4)) snprintf(m->zero, sizeof(m->zero), "Vec::new()");
 }
 
 static bool goIsStruct(GoSt *g, const char *a, const char *b) {
@@ -9800,6 +9968,22 @@ static bool goIsErrFn(GoSt *g, const char *a, const char *b) {
 static void goAddOptFn(GoSt *g, const char *a, const char *b, bool err) {
     if (g->nopt < 16 && !goIsOptFn(g, a, b)) snprintf(g->optFn[g->nopt++], sizeof(g->optFn[0]), "%.*s", (int)(b - a), a);
     if (err && g->nerr < 16 && !goIsErrFn(g, a, b)) snprintf(g->errFn[g->nerr++], sizeof(g->errFn[0]), "%.*s", (int)(b - a), a);
+}
+
+static bool goIsTupFn(GoSt *g, const char *a, const char *b) {
+    for (int i = 0; i < g->ntup; i++)
+        if (spanIs(a, b, g->tupFn[i])) return true;
+    return false;
+}
+
+static void goAddTupFn(GoSt *g, const char *a, const char *b) {
+    if (g->ntup < 16 && b - a < 48 && !goIsTupFn(g, a, b)) snprintf(g->tupFn[g->ntup++], sizeof(g->tupFn[0]), "%.*s", (int)(b - a), a);
+}
+
+static bool goIsSb(GoSt *g, const char *a, const char *b) {
+    for (int i = 0; i < g->nsb; i++)
+        if (spanIs(a, b, g->sbv[i])) return true;
+    return false;
 }
 
 /* `err` of a line that gives it stands for the Bool ok: `err != nil` is `!ok` */
@@ -10115,11 +10299,11 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
                 pb[1] = cb;
                 trim(&pa[0], &pb[0]);
                 trim(&pa[1], &pb[1]);
-                if (pa[1] == pb[1]) return false;
                 if (pa[0] == pb[0]) bput(o, "0");
                 else if (!goX(g, pa[0], pb[0], o)) return false;
                 bput(o, "..");
-                if (!goX(g, pa[1], pb[1], o)) return false;
+                /* `xs[1:]`, to the end (walked ahead of round 1432) */
+                if (pa[1] != pb[1] && !goX(g, pa[1], pb[1], o)) return false;
             } else if (!goX(g, c + 1, cb, o))
                 return false;
             bput(o, "]");
@@ -10137,6 +10321,12 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
             char q[64];
             if (e - c >= (long)sizeof(q)) return false;
             snprintf(q, sizeof(q), "%.*s", (int)(e - c), c);
+            if (dot && call && goIsSb(g, c, dot) && p + 1 < b && p[1] == ')' && (spanIs(dot + 1, e, "Len") || spanIs(dot + 1, e, "String"))) {
+                /* a `strings.Builder`'s `Len()` and `String()`: the text's (walked ahead of round 1432) */
+                bputf(o, "%.*s.%s()", (int)(dot - c), c, spanIs(dot + 1, e, "Len") ? "len" : "clone");
+                c = p + 2;
+                continue;
+            }
             if (!dot && p == e && p < b && *p == '{') {
                 /* `T{a, b}`: its fields by name, `T { A: a, B: b }` */
                 int si = goStructIdx(g, c, e);
@@ -10171,6 +10361,16 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
                 if (strcmp(q + 4, "Sprintf")) return false;
                 const char *cp = goClose(p, b);
                 if (!cp || !goPrint(g, q + 4, p, cp + 1, o)) return false;
+                c = cp + 1;
+                continue;
+            }
+            if (call && !strcmp(q, "strings.Fields")) {
+                /* the words between runs of blanks (walked ahead of round 1432) */
+                const char *cp = goClose(p, b);
+                if (!cp) return false;
+                bput(o, "(");
+                if (!goX(g, p + 1, cp, o)) return false;
+                bput(o, ").split_whitespace().collect::<Vec<String>>()");
                 c = cp + 1;
                 continue;
             }
@@ -10458,7 +10658,7 @@ static bool goFunc(GoSt *g, const char *a, const char *b, SBuf *o) {
         else bputf(o, "%s%.*s: %s", i ? ", " : "", (int)(nb - pa[i]), pa[i], !strcmp(ty[i], "String") ? "&str" : ty[i]);
     }
     bput(o, ")");
-    g->inOpt = g->inErr = false;
+    g->inOpt = g->inErr = g->inTup = false;
     /* a function's own `err`s: one of another function's is not this one's (round 1430) */
     g->ne = 0;
     if (ra < rb) {
@@ -10468,9 +10668,21 @@ static bool goFunc(GoSt *g, const char *a, const char *b, SBuf *o) {
                tester's Go series, round 1430) */
             const char *ta[3], *tb[3];
             const char *rc = goClose(ra, rb);
-            if (!rc || rc != rb - 1 || goSplit(ra + 1, rc, ta, tb, 3) != 2 ||
-                !(spanIs(ta[1], tb[1], "bool") || spanIs(ta[1], tb[1], "error")) || !goType(ta[0], tb[0], rt, sizeof(rt)))
-                return false;
+            int nt = rc && rc == rb - 1 ? goSplit(ra + 1, rc, ta, tb, 3) : -1;
+            if (nt == 2 && !spanIs(ta[1], tb[1], "bool") && !spanIs(ta[1], tb[1], "error")) {
+                /* `(int, int)`: Aether's pair (walked ahead of round 1432) */
+                bput(o, " -> (");
+                for (int i = 0; i < nt; i++) {
+                    char pt[64];
+                    if (!goType(ta[i], tb[i], pt, sizeof(pt)) || !strncmp(pt, "HashMap", 7)) return false;
+                    bputf(o, "%s%s", i ? ", " : "", pt);
+                }
+                bput(o, ") {");
+                g->inTup = true;
+                goAddTupFn(g, a, p);
+                return o->ok;
+            }
+            if (nt != 2 || !goType(ta[0], tb[0], rt, sizeof(rt))) return false;
             bputf(o, " -> Option<%s>", rt);
             g->inOpt = true;
             g->inErr = spanIs(ta[1], tb[1], "error");
@@ -10512,6 +10724,16 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
                 return false;
             return o->ok;
         }
+        if (g->inTup && n >= 2) {
+            /* `return lo, hi`: the pair */
+            bput(o, "return (");
+            for (int i = 0; i < n; i++) {
+                if (i) bput(o, ", ");
+                if (!goX(g, pa[i], pb[i], o)) return false;
+            }
+            bput(o, ");");
+            return o->ok;
+        }
         if (n != 1) return false;
         bput(o, "return ");
         if (!goX(g, ea, eb, o)) return false;
@@ -10529,6 +10751,13 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
         const char *eq = memchr(c, '=', (size_t)(b - c));
         const char *ta = c, *tb = eq ? eq : b;
         trim(&ta, &tb);
+        if (!eq && spanIs(ta, tb, "strings.Builder")) {
+            /* `var sb strings.Builder`: a text it adds to (walked ahead of round 1432) */
+            if (g->nsb >= 4 || nb - na >= 32) return false;
+            snprintf(g->sbv[g->nsb++], sizeof(g->sbv[0]), "%.*s", (int)(nb - na), na);
+            bputf(o, "let mut %.*s = String::new();", (int)(nb - na), na);
+            return o->ok;
+        }
         char rt[64] = "";
         if (ta < tb && !goType(ta, tb, rt, sizeof(rt))) return false;
         return goDecl(g, na, nb, rt[0] ? rt : NULL, eq ? eq + 1 : NULL, b, o);
@@ -10548,6 +10777,25 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
         if (!goX(g, ea, eb, o)) return false;
         bput(o, ";");
         return o->ok;
+    }
+    {
+        /* `sb.WriteString(s)` of a `strings.Builder`: `sb.push_str(s)` */
+        const char *d = a;
+        while (d < b && wordCh(*d)) d++;
+        if (d > a && d < b && *d == '.' && goIsSb(g, a, d)) {
+            const char *ap = d + 12;
+            const char *cp = startsWith(d, b, ".WriteString(") ? goClose(ap, b) : NULL;
+            if (!cp || cp != b - 1) return false;
+            const char *xa = ap + 1, *xb = cp;
+            trim(&xa, &xb);
+            bool simple = *xa == '"' || identStart(*xa);
+            for (const char *x = xa + 1; simple && *xa != '"' && x < xb; x++)
+                if (!wordCh(*x)) simple = false;
+            bputf(o, "%.*s.push_str(%s", (int)(d - a), a, simple ? "" : "&(");
+            if (!goX(g, xa, xb, o)) return false;
+            bput(o, simple ? ");" : "));");
+            return o->ok;
+        }
     }
     /* the operator at the top: `:=`, `=`, `+=`, `++` */
     const char *op = NULL;
@@ -10642,6 +10890,14 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
                 if (!spanIs(na[1], nb[1], "_")) goBindErr(g, na[1], nb[1], okn);
                 return o->ok;
             }
+            if (pp < eb[0] && *pp == '(' && goIsTupFn(g, ea[0], pp)) {
+                /* `lo, hi := minMax(xs)`, a function that gives two values (walked ahead of round 1432) */
+                if (spanIs(na[0], nb[0], "_") || spanIs(na[1], nb[1], "_")) return false;
+                bputf(o, "let (%.*s, %.*s) = ", (int)(nb[0] - na[0]), na[0], (int)(nb[1] - na[1]), na[1]);
+                if (!goX(g, ea[0], eb[0], o)) return false;
+                bput(o, ";");
+                return o->ok;
+            }
             if (pp < eb[0] && *pp == '(' && goIsOptFn(g, ea[0], pp)) {
                 /* `v, ok := f(x)`, a function that gives `(T, bool)` */
                 bputf(o, "let (%.*s, %.*s) = ", (int)(nb[0] - na[0]), na[0], (int)(nb[1] - na[1]), na[1]);
@@ -10678,7 +10934,7 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
                 /* `m[k] = append(m[k], x)` */
                 const char *cp = goClose(ra + 6, rb);
                 const char *pa[3], *pb[3];
-                if (!cp || cp != rb - 1 || goSplit(ra + 7, cp, pa, pb, 3) != 2 || !spanIs(pa[0], pb[0], "") ||
+                if (!cp || cp != rb - 1 || goSplit(ra + 7, cp, pa, pb, 3) != 2 || spanIs(pa[0], pb[0], "") ||
                     (size_t)(pb[0] - pa[0]) != (size_t)(lb - la) || memcmp(pa[0], la, (size_t)(lb - la)))
                     return false;
                 bputf(o, "%s.entry(%s).or_default().push(", mv->name, k);
@@ -11450,6 +11706,20 @@ static const char *goRewrite(const char *src) {
             const char *na = c;
             while (c < b && wordCh(*c)) c++;
             if (c > na && *c == '(') goAddOptFn(g, na, c, errF);
+        } else if (startsWord(a, b, "func") && b > a && b[-1] == '{') {
+            /* a function that gives two other values, `func minMax(xs []int) (int, int) {` (walked ahead of round 1432) */
+            const char *c = a + 4;
+            while (c < b && *c == ' ') c++;
+            const char *na = c;
+            while (c < b && wordCh(*c)) c++;
+            const char *pc = c > na && *c == '(' ? goClose(c, b) : NULL;
+            const char *r = pc ? pc + 1 : NULL;
+            while (r && r < b && *r == ' ') r++;
+            const char *rc = r && *r == '(' ? goClose(r, b) : NULL;
+            const char *ta[3], *tb[3];
+            if (rc && goSplit(r + 1, rc, ta, tb, 3) == 2 && !memchr(ta[0], ' ', (size_t)(tb[0] - ta[0])) &&
+                !memchr(ta[1], ' ', (size_t)(tb[1] - ta[1])))
+                goAddTupFn(g, na, c);
         }
         if (cur >= 0) {
             /* a struct's fields, to its `}` */

@@ -1,0 +1,6 @@
+this is Go
+`fn minMax(xs: Int[]) -> (Int, Int) {`
+`let byDriver: Map[Text, Run[]] = {};`
+`sb = sb + (r.Route + "/" + int_to_text(r.Stops));`
+`let slow: Text = sb;`
+!still Go

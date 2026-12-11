@@ -1,0 +1,12 @@
+this is Go: delete line 2: a program is one file, with no `package` line
+`fn minMax(xs: Int[]) -> (Int, Int) {`
+`loop x in xs[1..] {`
+`ret (lo, hi);`
+`let fields: Text[] = []; loop field in split(line, " ") { if field != "" { fields = fields + [field]; } }`
+`if !has(byDriver, r.Driver) { byDriver[r.Driver] = []; } byDriver[r.Driver] = byDriver[r.Driver] + [r];`
+`loop r in get(byDriver, d, []) {`
+`if runPerStop(r) >= 10.0 {`
+`sb = sb + (r.Route + "/" + int_to_text(r.Stops));`
+`let (lo, hi) = minMax(minutes);`
+`fx { println("slow runs: ", sb); }`
+!still Go

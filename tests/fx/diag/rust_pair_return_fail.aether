@@ -1,0 +1,37 @@
+use std::collections::HashMap;
+
+fn min_max(xs: &Vec<i64>) -> (i64, i64) {
+    let (mut lo, mut hi) = (xs[0], xs[0]);
+    for &x in &xs[1..] {
+        if x < lo {
+            lo = x;
+        }
+        if x > hi {
+            hi = x;
+        }
+    }
+    return (lo, hi);
+}
+
+fn spread(xs: &Vec<i64>) -> (i64, f64) {
+    let (lo, hi) = min_max(xs);
+    let total: i64 = xs.iter().sum();
+    (hi - lo, total as f64 / xs.len() as f64)
+}
+
+fn main() {
+    let text = "the cat  sat on the   mat";
+    let mut counts: HashMap<String, i64> = HashMap::new();
+    for w in text.split_whitespace() {
+        *counts.entry(w.to_string()).or_insert(0) += 1;
+    }
+    let words: Vec<&str> = text.split_whitespace().collect();
+    println!("words: {} distinct: {}", words.len(), counts.len());
+    let xs: Vec<i64> = vec![7, 3, 9, 4];
+    let (lo, hi) = min_max(&xs);
+    println!("lo {} hi {}", lo, hi);
+    let (range, mean) = spread(&xs);
+    println!("range {} mean {:.2}", range, mean);
+    let head = &text[..7];
+    println!("head [{}] rest {}", head, xs[1..].len());
+}
