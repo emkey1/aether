@@ -8,4 +8,6 @@ this is Rust: delete line 3: Aether's types need no `#[derive(...)]`.
 `fn orderIsBig(order: Order, limitArg: Real) -> Bool {`
 `ret orderTotal(order) >= limitArg;`
 Delete lines 11 and 23: Aether's functions stand alone: `impl T {` and its `}` go, and each method is a function that takes the `T`.
-`let mut best: Option<i32> = None;` is `let best: Int = 0; let hasBest: Bool = false;`, and `if let Some(b) = best {` is `if hasBest {`
+`let best: Order = new Order { }; let hasBest: Bool = false;`
+`best = o; hasBest = true;`
+!still Rust

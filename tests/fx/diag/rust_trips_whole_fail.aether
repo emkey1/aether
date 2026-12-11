@@ -1,0 +1,73 @@
+// trips: rider:km:minutes
+use std::collections::HashMap;
+
+#[derive(Debug, Clone)]
+struct Trip {
+    rider: String,
+    km: f64,
+    minutes: u32,
+}
+
+fn speed(t: &Trip) -> f64 {
+    t.km / (t.minutes as f64 / 60.0)
+}
+
+fn parse(line: &str) -> Option<Trip> {
+    let parts: Vec<&str> = line.split(':').map(|s| s.trim()).collect();
+    if parts.len() != 3 || parts[0].is_empty() {
+        return None;
+    }
+    let km: f64 = parts[1].parse().ok()?;
+    let minutes: u32 = match parts[2].parse() {
+        Ok(m) if m > 0 => m,
+        _ => return None,
+    };
+    Some(Trip { rider: parts[0].to_lowercase(), km, minutes })
+}
+
+fn main() {
+    let lines = vec![
+        "Ann: 12.5 :30", "bob:8:20", "cy:x:15", " Bob : 20 : 50 ", "dee:5",
+        ":3:10", "ann:4.5:0", "cy:15:45", "eve:2.0:6", "ann:7:-3", "cy:3:9:1",
+        "eve:10.5:30",
+    ];
+
+    let mut trips: Vec<Trip> = Vec::new();
+    let mut skipped = 0;
+
+    for line in &lines {
+        match parse(line) {
+            Some(t) => trips.push(t),
+            None => skipped += 1,
+        }
+    }
+
+    let mut by_rider: HashMap<String, Vec<Trip>> = HashMap::new();
+    for t in &trips {
+        by_rider.entry(t.rider.clone()).or_insert_with(Vec::new).push(t.clone());
+    }
+
+    let mut riders: Vec<&String> = by_rider.keys().collect();
+    riders.sort();
+
+    for r in riders {
+        let ts = &by_rider[r];
+        let km: f64 = ts.iter().map(|t| t.km).sum();
+        let mins: u32 = ts.iter().map(|t| t.minutes).sum();
+        let avg = km / (mins as f64 / 60.0);
+        println!("{}: {} trips, {:.1} km, {:.1} km/h", r, ts.len(), km, avg);
+    }
+
+    if let Some(f) = trips.iter().max_by(|a, b| speed(a).partial_cmp(&speed(b)).unwrap()) {
+        println!("fastest: {} {:.1} km/h", f.rider, speed(f));
+    }
+
+    let long: Vec<String> = trips
+        .iter()
+        .filter(|t| t.km >= 10.0)
+        .map(|t| format!("{}({:.1})", t.rider, t.km))
+        .collect();
+    println!("long: {}", if long.is_empty() { "none".to_string() } else { long.join(", ") });
+
+    println!("skipped: {}", skipped);
+}

@@ -1,0 +1,9 @@
+this is Rust: delete line 2: Aether's builtins need no `use`
+`type Trip { rider: Text; km: Real; minutes: Int; }`
+`let (km, kmOk) = try_parse_real(parts[1]); if !kmOk { ret (new Trip { }, false); }`
+`let (minutes, minutesOk) = try_parse_int(parts[2]); if !(minutesOk && minutes > 0) { ret (new Trip { }, false); }`
+`ret (new Trip { rider: lower(parts[0]), km: km, minutes: minutes }, true);`
+`if !has(by_rider, t.rider) { by_rider[t.rider] = []; } by_rider[t.rider] = by_rider[t.rider] + [t];`
+`let f: Trip = new Trip { }; let fOk: Bool = false; loop trip in trips { if !fOk || speed(trip) >= speed(f) { f = trip; fOk = true; } } if fOk {`
+`let long: Text[] = []; loop trip in trips { if trip.km >= 10.0 { long = long + [trip.rider + "(" + format_float(trip.km, 1) + ")"]; } }`
+!still Rust

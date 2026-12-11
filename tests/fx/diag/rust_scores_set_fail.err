@@ -1,5 +1,6 @@
 [SYN-001]
 `let seen: Map[Text, Bool] = {};`
 `if has(seen, name) {`
-`xs.sort_by(|a, b| b.n.cmp(&a.n).then(a.s.cmp(&b.s)));` is `xs = sorted_by_desc(sorted_by(xs, "s"), "n");`
-`s.parse::<i32>().unwrap()` is `parse_int(s)`
+`scores = sorted_by_desc(sorted_by(scores, "name"), "pts");`
+`let pts: Int = parse_int(p[1]);`
+!still Rust

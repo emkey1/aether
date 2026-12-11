@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-5
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1426, the first task of a Rust series.
+
+- The Rust hint tells the whole program, as the Python, C# and Java hints do; Go's, which goes through the same
+  reader, still stops at its cap.
+- In a function that gives an `Option`, `let x: T = s.parse().ok()?;` is
+  `let (x, xOk) = try_parse_T(s); if !xOk { ret (zero, false); }`, with `|| x < 0` for an unsigned `T`, and a
+  `match` of a parse whose other arm is `_ => return None` gives that `ret` the same way.
+- `xs.iter().max_by(|a, b| K(a).partial_cmp(&K(b)).unwrap())`, and `.cmp`, `min_by`, `max_by_key` and `min_by_key`,
+  is a loop that keeps the best item: `>=` for a max, since Rust's `max_by` gives the last of equals, and `>` for a
+  min, the first. Under `if let Some(f) = ...` the kept item is named `f` and the `if` tests the loop's `fOk`.
+
 ## 2026-12-11-4
 
 The front end on `1.21-dev`, over pscal-core `269c521` (pinned in `fa04135`: `fcntl` goes by the task's descriptor

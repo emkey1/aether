@@ -4,4 +4,5 @@
 `type PairRow { a: Text; b: Int; } let pairs: PairRow[] = [];`
 `if itemBigger(it, 5) { pairs = pairs + [new PairRow { a: upper(it.name), b: it.size }]; }`
 `pairs = sorted_by_desc(pairs, "b");`
-and `if let Some(m) = f(x) {` is `let (m, mOk) = f(x); if mOk {`
+`let (name, nameOk) = first_big(items, 10); if nameOk { fx { println("first over 10: ", name); } }`
+!still Rust

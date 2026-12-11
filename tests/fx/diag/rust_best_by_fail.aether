@@ -1,0 +1,34 @@
+#[derive(Clone)]
+struct Item {
+    name: String,
+    qty: u32,
+    price: f64,
+}
+
+fn parse(line: &str) -> Option<Item> {
+    let p: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
+    if p.len() != 3 {
+        return None;
+    }
+    let qty: u32 = p[1].parse().ok()?;
+    let price: f64 = match p[2].parse() {
+        Ok(v) if v > 0.0 => v,
+        _ => return None,
+    };
+    Some(Item { name: p[0].to_string(), qty, price })
+}
+
+fn main() {
+    let lines = vec!["pen,3,1.5", "ink,-2,4.0", "cap,7,0.5", "box,7,2.0", "bad", "mug,1,x"];
+    let mut items: Vec<Item> = Vec::new();
+    for line in &lines {
+        if let Some(it) = parse(line) {
+            items.push(it);
+        }
+    }
+    if let Some(m) = items.iter().max_by(|a, b| a.qty.cmp(&b.qty)) {
+        println!("most: {} {}", m.name, m.qty);
+    }
+    let cheap = items.iter().min_by(|a, b| a.price.partial_cmp(&b.price).unwrap()).unwrap();
+    println!("cheapest: {} {:.2}", cheap.name, cheap.price);
+}

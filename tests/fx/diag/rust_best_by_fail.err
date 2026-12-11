@@ -1,0 +1,6 @@
+this is Rust
+`let (qty, qtyOk) = try_parse_int(p[1]); if !qtyOk || qty < 0 { ret (new Item { }, false); }`
+`let (price, priceOk) = try_parse_real(p[2]); if !(priceOk && price > 0.0) { ret (new Item { }, false); }`
+`let m: Item = new Item { }; let mOk: Bool = false; loop item in items { if !mOk || item.qty >= m.qty { m = item; mOk = true; } } if mOk {`
+`let least: Item = new Item { }; let leastOk: Bool = false; loop item in items { if !leastOk || item.price < least.price { least = item; leastOk = true; } } let cheap: Item = least;`
+!still Rust

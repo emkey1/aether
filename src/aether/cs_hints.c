@@ -1161,6 +1161,11 @@ static void dropAliases(SCx *cx, int mark) {
 
 static bool mrefApply(SCx *cx, const XV *f, const char *ty, const char *a1, XV *out);
 static bool cmp2(const XV *f, XV *c);
+static bool cmpNames(int from, int to, const char *p);
+static bool cmpSameBut(int xa, int ya, int n, const char *pa, const char *pb);
+static bool rustBestBy(SCx *cx, XV *l, const char *m, XV *f, XV *v);
+static bool rustOptVal(SCx *cx, int from, int to, SFn *F, char *out, size_t n);
+static PSCAL_THREAD_LOCAL bool g_rsIfLet; /* an `if let Some(x) = ...` reads its value: the value may be named x */
 static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v);
 
 /* a closure's body as one expression, its parameters read as a1 (and a2) */
@@ -3204,6 +3209,89 @@ static bool cmpSameBut(int xa, int ya, int n, const char *pa, const char *pb) {
     return true;
 }
 
+/* `xs.iter().max_by(|a, b| K(a).partial_cmp(&K(b)).unwrap())`, `max_by_key(|x| K(x))`, `min_by`, `min_by_key`: the
+   item a loop keeps, there when the list has one; `max_by` keeps the last of equals, `min_by` the first (a model
+   tester's Rust series, round 1426) */
+static bool rustBestBy(SCx *cx, XV *l, const char *m, XV *f, XV *v) {
+    bool mx = m[1] == 'a', key = strstr(m, "_key") != NULL, desc = false;
+    XV k;
+    memset(&k, 0, sizeof(k));
+    if (key) {
+        if (f->ncp != 1) return false;
+        k = *f;
+    } else {
+        if (f->ncp != 2) return false;
+        int s = f->cloFrom, e = f->cloTo;
+        if (e - 4 > s && tIs(e - 4, ".") && tIs(e - 3, "unwrap") && tIs(e - 2, "(") && tIs(e - 1, ")")) e -= 4;
+        int d = -1;
+        for (int q = s; q < e && d < 0; q++) {
+            if (tIs(q, "(") || tIs(q, "[")) {
+                int c = closeOf(q);
+                if (c < 0 || c >= e) return false;
+                q = c;
+                continue;
+            }
+            if (tIs(q, ".") && (tIs(q + 1, "partial_cmp") || tIs(q + 1, "cmp")) && tIs(q + 2, "(") && closeOf(q + 2) == e - 1)
+                d = q;
+        }
+        if (d < 0) return false;
+        int xa = s, xb = d, ya = d + 3, yb = e - 1;
+        while (tIs(xa, "*")) xa++;
+        while (tIs(ya, "&") || tIs(ya, "*")) ya++;
+        const char *pa = f->cp[0], *pb = f->cp[1];
+        bool xA = cmpNames(xa, xb, pa), xB = cmpNames(xa, xb, pb), yA = cmpNames(ya, yb, pa), yB = cmpNames(ya, yb, pb);
+        if (xA == xB || yA == yB || xA == yA || xb - xa != yb - ya || xb <= xa) return false;
+        if (!cmpSameBut(xa, ya, xb - xa, xA ? pa : pb, xA ? pb : pa)) return false;
+        k.clo = true;
+        k.cloFrom = xa;
+        k.cloTo = xb;
+        k.ncp = 1;
+        snprintf(k.cp[0], sizeof(k.cp[0]), "%s", xA ? pa : pb);
+        desc = !xA;
+    }
+    char et[64], ev[48], b[48], bn[48], okn[48], hb[64];
+    elemOf(l->t, et, sizeof(et));
+    size_t sl = strlen(l->s);
+    if (findTy(cx, et)) {
+        lowFirst(et, b, sizeof(b));
+        freshName(cx, b, ev, sizeof(ev));
+    } else if (wordOnly(l->s) && sl > 2 && l->s[sl - 1] == 's') singular(cx, l->s, ev, sizeof(ev));
+    else freshName(cx, "item", ev, sizeof(ev));
+    freshName(cx, g_rsIfLet && cx->declName[0] ? cx->declName : mx ? "best" : "least", bn, sizeof(bn));
+    snprintf(hb, sizeof(hb), "%sOk", bn);
+    freshName(cx, hb, okn, sizeof(okn));
+    /* the key of the item and of the one kept */
+    XV kx, kb;
+    char sp[1500];
+    snprintf(sp, sizeof(sp), "%s", cx->pre);
+    cx->pre[0] = '\0';
+    int mark = cx->nv;
+    addVs(cx, ev, et, cx->line);
+    addVs(cx, bn, et, cx->line);
+    bool ok = xCloBody(cx, &k, et, ev, NULL, NULL, &kx) && xCloBody(cx, &k, et, bn, NULL, NULL, &kb);
+    dropAliases(cx, mark);
+    bool extra = cx->pre[0] != '\0';
+    snprintf(cx->pre, sizeof(cx->pre), "%s", sp);
+    if (!ok || extra || kx.opt || kx.pipe || kx.clo || kb.opt || kb.pipe || kb.clo) return false;
+    if (!isNum(kx.t) && strcmp(kx.t, "Text")) return false;
+    paren(&kx, CS_P_CMP + 1);
+    paren(&kb, CS_P_CMP + 1);
+    bool big = mx != desc;
+    const char *op = mx ? (big ? ">=" : "<=") : (big ? ">" : "<");
+    char zero[80];
+    zeroOf(et, zero, sizeof(zero));
+    if (!preAdd(cx, "let %s: %s = %s; let %s: Bool = false; loop %s in %s { if !%s || %s %s %s { %s = %s; %s = true; } }", bn, et,
+                zero, okn, ev, l->s, okn, kx.s, op, kb.s, bn, ev, okn))
+        return false;
+    addVs(cx, bn, et, scopeEnd(cx, cx->line));
+    addVs(cx, okn, "Bool", scopeEnd(cx, cx->line));
+    cx->forms |= CS_F_LINQ | CS_F_OPT;
+    if (!xset(v, et, CS_P_ATOM, "%s", bn)) return false;
+    v->opt = true;
+    snprintf(v->has, sizeof(v->has), "%s", okn);
+    return true;
+}
+
 /* one comparison from s to e: `X - Y`, `X.compareTo(Y)`, `Integer.compare(X, Y)`; its key added to c */
 static bool cmpOne(const XV *f, int s, int e, XV *c) {
     while (tIs(s, "(") && closeOf(s) == e - 1) {
@@ -4907,6 +4995,13 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             snprintf(mo, mn, "Contains");
             return 0;
         }
+        if (call && na == 1 && a[0].v.clo &&
+            (!strcmp(m, "max_by") || !strcmp(m, "min_by") || !strcmp(m, "max_by_key") || !strcmp(m, "min_by_key"))) {
+            if (l.pipe && !settle(cx, &l, hint)) return -1;
+            if (!isList(l.t)) return -1;
+            XV f = a[0].v;
+            return rustBestBy(cx, &l, m, &f, v) ? 1 : -1;
+        }
         static const struct {
             const char *rm, *c;
             int na;
@@ -5239,14 +5334,32 @@ static int rustMatchParse(SCx *cx, const char *nm, const char *dty, int ms, int 
     /* the other arm: a block that leaves (`continue`, `break`, `return`), or a value */
     /* `_ => continue,` leaves as its block does */
     bool bare = elTo == elFrom + 1 && (tIs(elFrom, "continue") || tIs(elFrom, "break"));
-    bool leaves = bare || (tIs(elFrom, "{") && (tIs(elTo - 2, "continue") || tIs(elTo - 2, "break") || tIs(elTo - 3, "continue") ||
+    /* `_ => return None,`: the function's value (a model tester's Rust series, round 1426) */
+    bool rtn = tIs(elFrom, "return") && cx->curFn >= 0 && cx->curFn < cx->nf;
+    bool leaves = bare || rtn || (tIs(elFrom, "{") && (tIs(elTo - 2, "continue") || tIs(elTo - 2, "break") || tIs(elTo - 3, "continue") ||
                                                 tIs(elTo - 3, "break") || findTop(elFrom + 1, elTo - 1, "return") >= 0));
     char body[1300];
     SBuf bb;
     binit(&bb, body, sizeof(body));
     if (leaves) {
         if (bare) bputf(&bb, "%.*s;", (int)(g_t[elFrom].b - g_t[elFrom].a), g_t[elFrom].a);
-        else if (!xStmts(cx, elFrom + 1, elTo - 1, &bb)) return -1;
+        else if (rtn) {
+            SFn *F = &cx->f[cx->curFn];
+            char rv[900];
+            if (elTo == elFrom + 1) {
+                if (F->ret[0] && strcmp(F->ret, "Void")) return -1;
+                bput(&bb, "ret;");
+            } else if (F->opt) {
+                if (!rustOptVal(cx, elFrom + 1, elTo, F, rv, sizeof(rv))) return -1;
+                bputf(&bb, "ret %s;", rv);
+            } else {
+                XV rx;
+                if (!xSub(cx, elFrom + 1, elTo, &rx) || rx.opt || rx.pipe || rx.clo) return -1;
+                if (!strcmp(F->ret, "Real")) asReal(&rx);
+                if (strcmp(rx.t, F->ret)) return -1;
+                bputf(&bb, "ret %s;", rx.s);
+            }
+        } else if (!xStmts(cx, elFrom + 1, elTo - 1, &bb)) return -1;
         bputf(o, guard[0] ? " if !(%s) { %s }" : " if !%s { %s }", test, body);
         if (!same) {
             if (!strcmp(pt, "Real")) asReal(&okv);
@@ -5386,6 +5499,7 @@ static int rustMaxBy(SCx *cx, int nmFrom, int nmTo, int e0, int to, SBuf *o) {
     char ms[48];
     tokText(e0, ms, sizeof(ms));
     SVar *M = findVs(cx, ms);
+    if (M && isList(M->ty)) return 0; /* a list's: `rustBestBy` */
     if (!M || !isMap(M->ty)) return -1;
     char vt[64];
     valOf(M->ty, vt, sizeof(vt));
@@ -5508,6 +5622,45 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         bputf(o, "let %s: %s = %s; %s", nm, ty, zero, chain);
         addVs(cx, nm, ty, scopeEnd(cx, cx->line));
         cx->forms |= CS_F_DECL;
+        return o->ok;
+    }
+    if (eq > 0 && tIs(to - 1, "?") && cx->curFn >= 0 && cx->curFn < cx->nf && cx->f[cx->curFn].opt && nmTo == k + 1 &&
+        g_t[k].k == CS_K_ID) {
+        /* `let km: f64 = s.parse().ok()?;` in an `Option` function: the parse, and the function's `None` when it fails
+           (a model tester's Rust series, round 1426) */
+        int e = to - 1;
+        if (!(tIs(e - 4, ".") && tIs(e - 3, "ok") && tIs(e - 2, "(") && tIs(e - 1, ")"))) return false;
+        e -= 4;
+        if (!tIs(e - 1, ")") || !tIs(e - 2, "(")) return false;
+        int q = e - 3;
+        char turbo[64] = "", pt[64] = "";
+        if (tIs(q, ">")) {
+            int lt = q;
+            while (lt > eq && !tIs(lt, "<")) lt--;
+            if (!tIs(lt - 1, "::")) return false;
+            snprintf(turbo, sizeof(turbo), "%.*s", (int)(g_t[q - 1].b - g_t[lt + 1].a), g_t[lt + 1].a);
+            q = lt - 2;
+        }
+        if (!tIs(q, "parse") || !tIs(q - 1, ".") || q - 1 <= eq + 1) return false;
+        if (turbo[0] && !swType(cx, turbo, turbo + strlen(turbo), pt, sizeof(pt))) return false;
+        if (!pt[0]) snprintf(pt, sizeof(pt), "%s", ty);
+        if (!isNum(pt) || (ty[0] && strcmp(ty, pt))) return false;
+        XV src;
+        if (!xSub(cx, eq + 1, q - 1, &src) || strcmp(src.t, "Text") || src.opt || src.pipe) return false;
+        char nm[48], okn[48], hb[64], zero[80];
+        tokText(k, nm, sizeof(nm));
+        snprintf(hb, sizeof(hb), "%sOk", nm);
+        freshName(cx, hb, okn, sizeof(okn));
+        SFn *F = &cx->f[cx->curFn];
+        zeroOf(F->ret, zero, sizeof(zero));
+        /* an unsigned type takes no `-5`, which `try_parse_int` reads */
+        bool uns = colon > 0 && *g_t[colon + 1].a == 'u' && !strcmp(pt, "Int");
+        bputf(o, "let (%s, %s) = try_parse_%s(%s); if !%s", nm, okn, !strcmp(pt, "Int") ? "int" : "real", src.s, okn);
+        if (uns) bputf(o, " || %s < 0", nm);
+        bputf(o, " { ret (%s, false); }", zero);
+        addVs(cx, nm, pt, scopeEnd(cx, cx->line));
+        addVs(cx, okn, "Bool", scopeEnd(cx, cx->line));
+        cx->forms |= CS_F_TRY | CS_F_DECL | CS_F_OPT;
         return o->ok;
     }
     if (eq > 0) {
@@ -6092,7 +6245,9 @@ static bool rustIfLet(SCx *cx, int s, int ob, int scope, int *mark, char *test, 
     snprintf(cx->declName, sizeof(cx->declName), "%s", nm);
     int sl = g_lim;
     g_lim = ob;
+    g_rsIfLet = true;
     bool ok = xSub(cx, s + 7, ob, &x);
+    g_rsIfLet = false;
     g_lim = sl;
     snprintf(cx->declName, sizeof(cx->declName), "%s", sd);
     if (!ok || !x.opt || x.pk || !x.has[0] || x.pipe || x.clo || strlen(x.s) >= sizeof(((SVar *)0)->alias)) return false;
@@ -20886,8 +21041,9 @@ static const char *csHint(int line) {
             told[l] = true;
             continue;
         }
-        /* TypeScript, C++, Ruby and C# (since round 1418): the whole program, as Python's hint tells it */
-        bool whole = g_ts || g_cpp || g_rb || (!g_go && !g_rust);
+        /* every language but Go (whose lines go through Rust's reader): the whole program, as Python's hint tells it;
+           C# since round 1418, Java since 1422, Rust since 1426 */
+        bool whole = !g_go;
         if (nk >= (whole ? 44 : 9) || total + strlen(L->xl) > (whole ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;

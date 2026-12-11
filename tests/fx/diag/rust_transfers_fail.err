@@ -3,5 +3,6 @@ this is Rust: delete line 1: Aether's builtins need no `use` (`use "name";` is f
 `type Transfer { from: Text; to: Text; amount: Real; }`
 `let parts: Text[] = []; loop part in split(line, ",") { parts = parts + [trim(part)]; }`
 Delete line 4: Aether's types need no `#[derive(...)]`.
-a `BTreeMap`'s `keys()` and `iter()` go in key order, so they are `sorted(keys(m))`
-`let n: i32 = match s.parse() { Ok(v) => v, Err(_) => { ...; continue; } };` is `let (n, nOk) = try_parse_int(s); if !nOk { ...; continue; }`
+`let names: Text[] = sorted(keys(sent)) + sorted(keys(received));`
+`let (amount, amountOk) = try_parse_real(parts[2]); if !(amountOk && amount > 0.0) { skipped += 1; continue; }`
+!still Rust
