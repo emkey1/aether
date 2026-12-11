@@ -1,0 +1,76 @@
+// readings: "sensor=v v v"
+#include <algorithm>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <numeric>
+#include <sstream>
+#include <string>
+#include <vector>
+
+struct Stats {
+    std::string name;
+    size_t n;
+    double lo, hi, mean;
+};
+
+int main() {
+    std::vector<std::string> lines = {
+        "t1=20.5 21.0 19.5", "t2=30 41.5", "t3=", "t4=12 x 13",
+        "bad line", "t5=18.25", "t1=22.0",
+    };
+    std::map<std::string, std::vector<double>> values;
+    int skipped = 0;
+
+    for (const auto& line : lines) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos || eq == 0) {
+            ++skipped;
+            continue;
+        }
+        std::string name = line.substr(0, eq);
+        std::istringstream in(line.substr(eq + 1));
+        std::vector<double> vs;
+        std::string tok;
+        bool ok = true;
+        while (in >> tok) {
+            try {
+                vs.push_back(std::stod(tok));
+            } catch (const std::exception&) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok || vs.empty()) {
+            ++skipped;
+            continue;
+        }
+        for (double v : vs) values[name].push_back(v);
+    }
+
+    std::vector<Stats> rows;
+    for (const auto& [name, vs] : values) {
+        Stats s;
+        s.name = name;
+        s.n = vs.size();
+        s.lo = *std::min_element(vs.begin(), vs.end());
+        s.hi = *std::max_element(vs.begin(), vs.end());
+        s.mean = std::accumulate(vs.begin(), vs.end(), 0.0) / vs.size();
+        rows.push_back(s);
+    }
+
+    std::sort(rows.begin(), rows.end(), [](const Stats& a, const Stats& b) {
+        return a.mean > b.mean;
+    });
+
+    std::cout << std::fixed << std::setprecision(2);
+    for (const auto& s : rows) {
+        std::cout << std::left << std::setw(4) << s.name << std::right << std::setw(2) << s.n << "  "
+                  << s.lo << ".." << s.hi << "  mean " << s.mean;
+        if (s.hi - s.lo > 10) std::cout << "  WIDE";
+        std::cout << "\n";
+    }
+
+    std::cout << "skipped: " << skipped << "\n";
+    return 0;
+}

@@ -8143,15 +8143,27 @@ static bool xTry(SCx *cx, int from, int to, SBuf *o) {
         }
         bool fld = fe > i;
         int cl = eq + 1;
-        bool parse = eq > 0 && g_t[cl].k == CS_K_ID && tIs(cl + 1, ".") && tIs(cl + 3, "(") &&
+        /* `vs.add(Double.parseDouble(tok));`: the number added to a list made before the `try` (a model tester's
+           C++ series, walked ahead of round 1454) */
+        bool add = eq < 0 && !fld && g_t[i].k == CS_K_ID && tIs(i + 1, ".") && tIs(i + 2, "add") && tIs(i + 3, "(") &&
+                   closeOf(i + 3) == e - 2;
+        if (add) cl = i + 4;
+        int pend = add ? e - 3 : e - 2;
+        bool parse = (eq > 0 || add) && g_t[cl].k == CS_K_ID && tIs(cl + 1, ".") && tIs(cl + 3, "(") &&
                      (tIs(cl + 2, "parseInt") || tIs(cl + 2, "parseLong") || tIs(cl + 2, "parseDouble") ||
                       tIs(cl + 2, "parseFloat")) &&
-                     closeOf(cl + 3) == e - 2 && tIs(e - 1, ";");
+                     closeOf(cl + 3) == pend && tIs(e - 1, ";");
         if (!parse) break;
         char nm[48], okn[64], ty[64], tgt[200];
-        tokText(fld ? fe : asg ? i : te, nm, sizeof(nm));
+        tokText(add ? (cl + 5 == pend && g_t[cl + 4].k == CS_K_ID ? cl + 4 : i) : fld ? fe : asg ? i : te, nm, sizeof(nm));
         snprintf(tgt, sizeof(tgt), "%s", nm);
-        if (fld) {
+        if (add) {
+            XV lv;
+            if (!xSub(cx, i, i + 1, &lv) || !isList(lv.t) || lv.opt || lv.pipe || !wordOnly(lv.s)) return false;
+            elemOf(lv.t, ty, sizeof(ty));
+            if (!isNum(ty)) return false;
+            snprintf(tgt, sizeof(tgt), "%s", lv.s);
+        } else if (fld) {
             XV tv;
             if (!xSub(cx, i, fe + 1, &tv) || !isNum(tv.t) || tv.opt || tv.pipe) return false;
             snprintf(ty, sizeof(ty), "%s", tv.t);
@@ -8165,15 +8177,16 @@ static bool xTry(SCx *cx, int from, int to, SBuf *o) {
         bool whole = tIs(cl + 2, "parseInt") || tIs(cl + 2, "parseLong");
         if (whole != !strcmp(ty, "Int")) return false;
         XV s;
-        if (!xSub(cx, cl + 4, e - 2, &s) || strcmp(s.t, "Text") || s.opt || s.pipe) return false;
+        if (!xSub(cx, cl + 4, pend, &s) || strcmp(s.t, "Text") || s.opt || s.pipe) return false;
         char ob[64], pv[64];
         snprintf(ob, sizeof(ob), "%sOk", nm);
         freshName(cx, ob, okn, sizeof(okn));
         snprintf(pv, sizeof(pv), "%s", nm);
-        if (asg || fld) {
+        if (asg || fld || add) {
             snprintf(ob, sizeof(ob), "%sValue", nm);
             freshName(cx, ob, pv, sizeof(pv));
-            bputf(&ag, "%s%s = %s;", asgs[0] ? " " : "", tgt, pv);
+            if (add) bputf(&ag, "%s%s = %s + [%s];", asgs[0] ? " " : "", tgt, tgt, pv);
+            else bputf(&ag, "%s%s = %s;", asgs[0] ? " " : "", tgt, pv);
         }
         bputf(o, "%slet (%s, %s) = %s(%s);", nparse ? " " : "", pv, okn, whole ? "try_parse_int" : "try_parse_real", s.s);
         bputf(&ok, "%s%s", nparse ? " && " : "", okn);
@@ -17516,6 +17529,9 @@ static int cpClose(int i) {
     return -1;
 }
 
+/* the first token after a leading `std::`: 2, else 0 */
+static int cpStd0(void) { return cpIs(0, "std") && cpIs(1, "::") ? 2 : 0; }
+
 /* what the program declares: its records, names and helpers */
 typedef struct {
     char name[32];
@@ -17551,6 +17567,8 @@ typedef struct {
     /* `while (getline(ss, field, ';'))`: the stream, the name each piece gets and the loop's line */
     char glS[4][32], glV[4][32];
     int glL[4], ngl;
+    bool glW[4]; /* `while (in >> tok)`: the words of the stream's text, not pieces at a separator */
+    bool left;   /* `left` on `cout`: a `setw` pads after, not before */
     /* `istringstream ss(line);`: the stream and the text it reads, in Java */
     char ssN[4][32], ssJ[4][200];
     int nss;
@@ -17891,9 +17909,40 @@ static bool cpHelperCall(int i, int j, SBuf *o, int *next) {
     return true;
 }
 
+static int cpRange(int k);
+
 static bool cpExpr(int i, int j, SBuf *o) {
     for (int k = i; k < j;) {
         const CpTok *t = &g_cpt[k];
+        {
+            /* `*min_element(v.begin(), v.end())` of a list of numbers is Aether's `min_of(v)`, `*max_element` its
+               `max_of(v)`, and `accumulate(v.begin(), v.end(), 0.0)` its `sum(v)`: with a start of 0 of the list's own
+               kind, as C++ sums in the start's (a model tester's C++ series, walked ahead of round 1454) */
+            int q = k;
+            bool deref = cpIs(q, "*") && (q == i || cpIs(q - 1, "return") ||
+                                          (g_cpt[q - 1].k == 'p' && !cpIs(q - 1, ")") && !cpIs(q - 1, "]")));
+            if (deref) q++;
+            if (cpIs(q, "std") && cpIs(q + 1, "::")) q += 2;
+            bool mn = cpIs(q, "min_element"), mx = cpIs(q, "max_element"), ac = cpIs(q, "accumulate");
+            int v = ((mn || mx) == deref) && (mn || mx || ac) && cpIs(q + 1, "(") ? cpRange(q + 2) : -1;
+            const char *vt = v > 0 ? cpVarTy(g_cpt[v].a, g_cpt[v].n) : NULL;
+            char el[96] = "";
+            if (vt && !strncmp(vt, "vector<", 7) && cpElem(vt, 0, el, sizeof(el)) && (cpIntTy(el) || cpRealTy(el))) {
+                int c = -1;
+                if (!ac && cpIs(v + 11, ")")) c = v + 11;
+                else if (ac && cpIs(v + 11, ",") && g_cpt[v + 12].k == 'n' && cpIs(v + 13, ")")) {
+                    const CpTok *z = &g_cpt[v + 12];
+                    bool zr = (z->n == 3 && !strncmp(z->a, "0.0", 3)) || (z->n == 2 && !strncmp(z->a, "0.", 2));
+                    bool zi = z->n == 1 && z->a[0] == '0';
+                    if (cpRealTy(el) ? zr : zi) c = v + 13;
+                }
+                if (c > 0 && c < j) {
+                    bputf(o, "%s(%.*s)", ac ? "sum" : mn ? "min_of" : "max_of", g_cpt[v].n, g_cpt[v].a);
+                    k = c + 1;
+                    continue;
+                }
+            }
+        }
         if (cpIs(k, "std") && cpIs(k + 1, "::")) {
             k += 2;
             continue;
@@ -18167,7 +18216,8 @@ static bool cpCout(int i, int j, SBuf *o, bool *only) {
     SBuf f, a;
     binit(&f, fmt, sizeof(fmt));
     binit(&a, args, sizeof(args));
-    bool fixed = false;
+    bool fixed = false, lay = false;
+    int w = -1; /* `setw(n)`: the next value's width */
     *only = true;
     int k = i + 1;
     while (k < j) {
@@ -18181,12 +18231,21 @@ static bool cpCout(int i, int j, SBuf *o, bool *only) {
         int s = k + 1;
         if (cpIs(s, "std") && cpIs(s + 1, "::")) s += 2;
         if (e == s + 1 && cpIs(s, "fixed")) fixed = true;
-        else if (cpIs(s, "setprecision") && cpIs(s + 1, "(") && e == s + 4 && g_cpt[s + 2].k == 'n') {
+        else if (e == s + 1 && (cpIs(s, "left") || cpIs(s, "right"))) {
+            /* `left << setw(4) << name` is `%-4s`, `right << setw(2) << n` `%2s` (a model tester's C++ series, walked ahead of round 1454) */
+            g_cps.left = cpIs(s, "left");
+            lay = true;
+        } else if (cpIs(s, "setw") && cpIs(s + 1, "(") && e == s + 4 && g_cpt[s + 2].k == 'n' && g_cpt[s + 2].n <= 2) {
+            w = atoi(g_cpt[s + 2].a);
+            lay = true;
+        } else if (cpIs(s, "setprecision") && cpIs(s + 1, "(") && e == s + 4 && g_cpt[s + 2].k == 'n') {
             g_cps.prec = atoi(g_cpt[s + 2].a);
             if (!fixed && g_cps.prec >= 0) fixed = true;
         } else if (e == s + 1 && cpIs(s, "endl")) {
             bput(&f, "%n");
             *only = false;
+        } else if (w >= 0 && e == s + 1 && (g_cpt[s].k == 's' || g_cpt[s].k == 'c')) {
+            return false; /* a padded literal */
         } else if (e == s + 1 && (g_cpt[s].k == 's' || g_cpt[s].k == 'c')) {
             const char *c = g_cpt[s].a + 1, *ce = g_cpt[s].a + g_cpt[s].n - 1;
             for (; c < ce; c++) {
@@ -18205,8 +18264,11 @@ static bool cpCout(int i, int j, SBuf *o, bool *only) {
             /* a value: a Real with `fixed` and `setprecision` is `%.nf` */
             bool real = cpIsReal(s, e);
             if (real && g_cps.prec < 0) return false;
-            bput(&f, real ? "" : "%s");
-            if (real) bputf(&f, "%%.%df", g_cps.prec);
+            char wd[16] = "";
+            if (w >= 0) snprintf(wd, sizeof(wd), "%s%d", g_cps.left ? "-" : "", w);
+            w = -1;
+            if (real) bputf(&f, "%%%s.%df", wd, g_cps.prec);
+            else bputf(&f, "%%%ss", wd);
             bput(&a, ", ");
             if (!cpExpr(s, e, &a)) return false;
             *only = false;
@@ -18214,6 +18276,7 @@ static bool cpCout(int i, int j, SBuf *o, bool *only) {
         k = e;
     }
     if (fixed && g_cps.prec < 0) g_cps.prec = 6;
+    if (*only && lay) return false; /* a layout alone, for the next `cout` */
     if (*only) return true;
     bputf(o, "System.out.printf(\"%s\"%s);", fmt, args);
     return f.ok && a.ok && o->ok;
@@ -18254,6 +18317,15 @@ static bool cpStmt(int s, int e, int l, SBuf *o, bool *only) {
         }
         if ((cpIs(c + 1, "++") || cpIs(c + 1, "--")) && cpIs(c + 2, ";") && c + 3 == e && cpIntTy(vt)) {
             bputf(o, "%.*s.put(%s, %.*s.getOrDefault(%s, 0) %c 1);", M->n, M->a, key, M->n, M->a, key, g_cpt[c + 1].a[0]);
+            return o->ok;
+        }
+        if (cpIs(c + 1, ".") && (cpIs(c + 2, "push_back") || cpIs(c + 2, "emplace_back")) && cpIs(c + 3, "(") &&
+            !strncmp(vt, "vector<", 7) && cpClose(c + 3) == e - 2 && cpIs(e - 1, ";")) {
+            /* `m[k].push_back(x);`: the list C++'s `[]` makes first, then added to, in Java's words
+               (a model tester's C++ series, walked ahead of round 1454) */
+            bputf(o, "%.*s.computeIfAbsent(%s, k -> new ArrayList<>()).add(", M->n, M->a, key);
+            if (!cpExpr(c + 4, e - 2, o)) return false;
+            bput(o, ");");
             return o->ok;
         }
         if (cpIs(c + 1, ".")) {
@@ -18406,6 +18478,15 @@ static void cpLearn(const char **ls, int nl) {
             g_cps.ngl < 4) {
             snprintf(g_cps.glS[g_cps.ngl], 32, "%.*s", g_cpt[4].n, g_cpt[4].a);
             snprintf(g_cps.glV[g_cps.ngl], 32, "%.*s", g_cpt[6].n, g_cpt[6].a);
+            g_cps.glL[g_cps.ngl++] = l;
+            continue;
+        }
+        /* `while (in >> tok)`, `>>` as two `>` tokens side by side (a model tester's C++ series, walked ahead of round 1454) */
+        if (cpIs(0, "while") && cpIs(1, "(") && g_cpt[2].k == 'i' && cpIs(3, ">") && cpIs(4, ">") &&
+            g_cpt[4].a == g_cpt[3].a + 1 && g_cpt[5].k == 'i' && cpIs(6, ")") && g_cps.ngl < 4) {
+            snprintf(g_cps.glS[g_cps.ngl], 32, "%.*s", g_cpt[2].n, g_cpt[2].a);
+            snprintf(g_cps.glV[g_cps.ngl], 32, "%.*s", g_cpt[5].n, g_cpt[5].a);
+            g_cps.glW[g_cps.ngl] = true;
             g_cps.glL[g_cps.ngl++] = l;
             continue;
         }
@@ -18880,17 +18961,29 @@ static const char *cppRewrite(const char *src) {
                 cpTell(l, end, 'D', g_cps.hk[h] == 't' ? kCppTrimWhy : kCppSplitWhy);
                 skipTo = end;
             }
-        } else if ((cpIs(0, "istringstream") || cpIs(0, "stringstream")) && g_cpn > 4 && g_cpt[1].k == 'i' && cpIs(2, "(") &&
-                   cpClose(2) == g_cpn - 2 && cpIs(g_cpn - 1, ";") && cpGetlineStream(g_cpt[1].a, g_cpt[1].n) && g_cps.nss < 4) {
-            /* the stream a `getline` loop below reads: Aether's `split` cuts the text itself */
+        } else if ((cpIs(cpStd0(), "istringstream") || cpIs(cpStd0(), "stringstream")) && g_cpn > cpStd0() + 4 &&
+                   g_cpt[cpStd0() + 1].k == 'i' && cpIs(cpStd0() + 2, "(") && cpClose(cpStd0() + 2) == g_cpn - 2 &&
+                   cpIs(g_cpn - 1, ";") && cpGetlineStream(g_cpt[cpStd0() + 1].a, g_cpt[cpStd0() + 1].n) && g_cps.nss < 4) {
+            /* the stream a `getline` or `>>` loop below reads: Aether's `split` cuts the text itself */
+            int q0 = cpStd0();
             SBuf sb;
             binit(&sb, g_cps.ssJ[g_cps.nss], sizeof(g_cps.ssJ[0]));
-            if (!cpExpr(3, g_cpn - 2, &sb) || !sb.ok) asIs = true;
+            if (!cpExpr(q0 + 3, g_cpn - 2, &sb) || !sb.ok) asIs = true;
             else {
-                snprintf(g_cps.ssN[g_cps.nss++], 32, "%.*s", g_cpt[1].n, g_cpt[1].a);
+                snprintf(g_cps.ssN[g_cps.nss++], 32, "%.*s", g_cpt[q0 + 1].n, g_cpt[q0 + 1].a);
                 cpTell(l, l, 'D', kCppStreamWhy);
             }
-        } else if (cpIs(0, "while") && cpGetlineAt(l) >= 0 && cpStream(g_cpt[4].a, g_cpt[4].n) >= 0) {
+        } else if (cpIs(0, "while") && cpGetlineAt(l) >= 0 && g_cps.glW[cpGetlineAt(l)] &&
+                   cpStream(g_cpt[2].a, g_cpt[2].n) >= 0 && !strcmp(cpVarTy(g_cpt[5].a, g_cpt[5].n) ? cpVarTy(g_cpt[5].a, g_cpt[5].n) : "", "string")) {
+            /* `while (in >> tok) {` is a loop over the text's words: the pieces at its spaces, the empty ones passed
+               over, as `>>` passes over spaces (a model tester's C++ series, walked ahead of round 1454) */
+            int s = cpStream(g_cpt[2].a, g_cpt[2].n);
+            const CpTok *V = &g_cpt[5];
+            bputf(&lb, "for (var %.*s : %s.split(\" \")) { if (%.*s.isEmpty()) { continue; }", V->n, V->a, g_cps.ssJ[s],
+                  V->n, V->a);
+            if (g_cpn == 7) closeNext = true;
+            else if (!(cpIs(7, "{") && g_cpn == 8)) asIs = true;
+        } else if (cpIs(0, "while") && cpGetlineAt(l) >= 0 && !g_cps.glW[cpGetlineAt(l)] && cpStream(g_cpt[4].a, g_cpt[4].n) >= 0) {
             /* `while (getline(ss, field, ';')) ...` is a loop over `split`'s pieces */
             int s = cpStream(g_cpt[4].a, g_cpt[4].n);
             char sep = g_cpt[8].a[1]; /* Java's `split` reads a pattern: a `|` is `"\\|"` there */
@@ -18903,12 +18996,14 @@ static const char *cppRewrite(const char *src) {
                 if (!cpIs(g_cpn - 1, ";") || !cpStmt(11, g_cpn, l, &lb, &only) || only) asIs = true;
                 else bput(&lb, " }");
             }
-        } else if (cpIs(0, "string") && g_cpn == 3 && g_cpt[1].k == 'i' && cpIs(2, ";") &&
-                   cpGetlineVar(g_cpt[1].a, g_cpt[1].n, l)) {
-            /* the name a `getline` loop below fills: Aether's loop declares its own */
+        } else if (cpIs(cpStd0(), "string") && g_cpn == cpStd0() + 3 && g_cpt[cpStd0() + 1].k == 'i' &&
+                   cpIs(cpStd0() + 2, ";") && cpGetlineVar(g_cpt[cpStd0() + 1].a, g_cpt[cpStd0() + 1].n, l)) {
+            /* the name a `getline` or `>>` loop below fills: Aether's loop declares its own */
+            const CpTok *V = &g_cpt[cpStd0() + 1];
             char why[200];
-            snprintf(why, sizeof(why), "the `loop` below declares `%.*s` itself", g_cpt[1].n, g_cpt[1].a);
+            snprintf(why, sizeof(why), "the `loop` below declares `%.*s` itself", V->n, V->a);
             cpTell(l, l, 'D', why);
+            cpVarSet(V->a, V->n, "string");
         } else if (l == g_cps.rowL && g_cps.rowTy[0] && mainOpen && depth == mainDepth) {
             /* the pairs as records of Aether's: the type, then a loop over the map */
             int rs = cpStructIdx(g_cps.rowTy, (int)strlen(g_cps.rowTy));
@@ -19144,6 +19239,17 @@ static const char *cppRewrite(const char *src) {
                         bput(&lb, " {");
                         if (!cpStmt(hd, g_cpn, l, &lb, &only) || only) asIs = true;
                         else bput(&lb, " }");
+                    }
+                } else if (hd < 0 && (cpIs(0, "cout") || (cpIs(0, "std") && cpIs(1, "::") && cpIs(2, "cout"))) &&
+                           !cpIs(g_cpn - 1, ";")) {
+                    /* a `cout` chain over lines: one `printf` on its first, the rest in its span (a model tester's C++ series, walked ahead of round 1454) */
+                    int m2 = cpStmtEndLine(ls, nl, l);
+                    if (m2 <= l || m2 > l + 6 || !cpLexLines(ls, l, m2) || !cpStmt(0, g_cpn, l, &lb, &only) || only) {
+                        asIs = true;
+                        cpLex(a, b);
+                    } else {
+                        if (l < g_tsSpanN) g_tsSpan[l] = m2;
+                        skipTo = m2;
                     }
                 } else if (!cpStmt(0, g_cpn, l, &lb, &only))
                     asIs = true;

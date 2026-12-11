@@ -1,0 +1,7 @@
+`loop tok in split(line[eq + 1..length(line)], " ") { if tok == "" { continue; } let (tokValue, tokOk) = try_parse_real(tok); if tokOk { vs = vs + [tokValue]; } else { ok = false; break; } }`
+`loop v in vs { if !has(values, name) { values[name] = []; } values[name] = values[name] + [v]; }`
+s.lo = min_of(vs); s.hi = max_of(vs); s.mean = sum(vs) / real(length(vs));
+`fx { print(s.name + repeat(" ", 4 - length(s.name)), repeat(" ", 2 - length(int_to_text(s.n))) + int_to_text(s.n), "  ", format_float(s.lo, 2), "..", format_float(s.hi, 2), "  mean ", format_float(s.mean, 2)); }`
+Delete line 32: Aether cuts a text into its pieces with `split`
+Delete line 34: the `loop` below declares `tok` itself.
+!still C++

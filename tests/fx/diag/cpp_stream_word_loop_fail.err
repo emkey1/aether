@@ -1,0 +1,4 @@
+`loop word in split(row, " ") { if word == "" { continue; } let (wordValue, wordOk) = try_parse_real(word); if wordOk { nums = nums + [wordValue]; } else { good = false; break; } }`
+Delete line 9: Aether cuts a text into its pieces with `split`
+Delete line 11: the `loop` below declares `word` itself.
+!still C++

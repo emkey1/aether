@@ -1,0 +1,19 @@
+#include <algorithm>
+#include <iomanip>
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+int main() {
+    std::vector<int> ns = {4, 9, 1, 7};
+    std::vector<double> xs = {2.5, 0.5, 4.0};
+    int lo = *std::min_element(ns.begin(), ns.end());
+    int hi = *std::max_element(ns.begin(), ns.end());
+    int total = std::accumulate(ns.begin(), ns.end(), 0);
+    double sum = std::accumulate(xs.begin(), xs.end(), 0.0);
+    double top = *std::max_element(xs.begin(), xs.end());
+    std::cout << lo << " " << hi << " " << total << "\n";
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << sum << " " << top << "\n";
+    return 0;
+}

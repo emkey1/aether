@@ -1,0 +1,3 @@
+and 26 to 27 are C++
+`fx { println(it.name + repeat(" ", 10 - length(it.name)), repeat(" ", 4 - length(int_to_text(it.qty))) + int_to_text(it.qty), repeat(" ", 8 - length(format_float(it.price * real(it.qty), 2))) + format_float(it.price * real(it.qty), 2)); }`
+!still C++

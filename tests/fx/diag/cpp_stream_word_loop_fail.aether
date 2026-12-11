@@ -1,0 +1,24 @@
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> rows = {"3 4  5", " 7 x", "", "2.5"};
+    for (const auto& row : rows) {
+        std::istringstream in(row);
+        std::vector<double> nums;
+        std::string word;
+        bool good = true;
+        while (in >> word) {
+            try {
+                nums.push_back(std::stod(word));
+            } catch (const std::exception&) {
+                good = false;
+                break;
+            }
+        }
+        std::cout << nums.size() << (good ? " ok" : " bad") << "\n";
+    }
+    return 0;
+}

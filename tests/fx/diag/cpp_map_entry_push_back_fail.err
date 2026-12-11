@@ -1,0 +1,2 @@
+`loop n in names { if !has(byFirst, n[0..1]) { byFirst[n[0..1]] = []; } byFirst[n[0..1]] = byFirst[n[0..1]] + [n]; }`
+!still C++

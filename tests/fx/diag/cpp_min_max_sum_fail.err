@@ -1,0 +1,6 @@
+`let lo: Int = min_of(ns);`
+`let hi: Int = max_of(ns);`
+`let total: Int = sum(ns);`
+`let sum: Real = sum(xs);`
+`let top: Real = max_of(xs);`
+!still C++

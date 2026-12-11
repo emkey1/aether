@@ -15,6 +15,26 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-19
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1454, the first task of a C++ series.
+
+- `std::istringstream in(line.substr(eq + 1));` with `std::string tok;` and `while (in >> tok) {` below is a loop over
+  the text's words: `loop tok in split(line[eq + 1..length(line)], " ") { if tok == "" { continue; }`, the stream and
+  the name deleted, since `>>` passes over spaces and the loop declares its own name. A `>>` into a number is not
+  told.
+- In a C++ or Java `try`, `vs.push_back(std::stod(tok));` (Java's `vs.add(Double.parseDouble(tok));`) is a checked
+  parse whose number is added: `let (tokValue, tokOk) = try_parse_real(tok); if tokOk { vs = vs + [tokValue]; } else
+  { ... }`.
+- `*std::min_element(v.begin(), v.end())` of a list of numbers is `min_of(v)`, `*std::max_element` `max_of(v)`, and
+  `std::accumulate(v.begin(), v.end(), 0.0)` `sum(v)`; with a start of `0` over Reals, which C++ sums as Ints, it is
+  not told.
+- `values[name].push_back(v);` makes the list first, as C++'s `[]` does: `if !has(values, name) { values[name] = []; }
+  values[name] = values[name] + [v];`.
+- `std::left << std::setw(4) << s.name` and `std::right << std::setw(2) << s.n` in a `cout` chain pad the value, after
+  and before it, and a chain over two lines is told whole, on its first.
+
 ## 2026-12-11-18
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

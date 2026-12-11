@@ -1,0 +1,16 @@
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+int main() {
+    std::vector<std::string> names = {"ann", "bob", "amy", "ben", "al"};
+    std::map<std::string, std::vector<std::string>> byFirst;
+    for (const auto& n : names) byFirst[n.substr(0, 1)].push_back(n);
+    for (const auto& [k, vs] : byFirst) {
+        std::cout << k << ":";
+        for (const auto& v : vs) std::cout << " " << v;
+        std::cout << "\n";
+    }
+    return 0;
+}

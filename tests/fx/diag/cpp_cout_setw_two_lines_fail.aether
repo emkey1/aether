@@ -1,0 +1,30 @@
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <vector>
+
+struct Item {
+    std::string name;
+    int qty;
+    double price;
+};
+
+int main() {
+    std::vector<Item> items;
+    Item a;
+    a.name = "pen";
+    a.qty = 3;
+    a.price = 1.5;
+    items.push_back(a);
+    Item b;
+    b.name = "notebook";
+    b.qty = 12;
+    b.price = 2.25;
+    items.push_back(b);
+    std::cout << std::fixed << std::setprecision(2);
+    for (const auto& it : items) {
+        std::cout << std::left << std::setw(10) << it.name << std::right << std::setw(4) << it.qty
+                  << std::setw(8) << it.price * it.qty << "\n";
+    }
+    return 0;
+}
