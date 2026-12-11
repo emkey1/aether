@@ -421,10 +421,11 @@ def cmd_oracle(args: argparse.Namespace) -> int:
         raise SystemExit("resume: the category file changed")
     sandbox = adb.baseline_sandbox_info()
     out["sandbox"] = sandbox
-    todo = 0
-    for sha, spec in specs.items():
-        rec = out["specs"].setdefault(sha, {"title": spec["title"], "impls": {}})
-        for dest in dests:
+    # Model by model, not specification by specification: a queue that serves one model at a time on a
+    # machine would otherwise swap models on every call.
+    for dest in dests:
+        for sha, spec in specs.items():
+            rec = out["specs"].setdefault(sha, {"title": spec["title"], "impls": {}})
             got = rec["impls"].get(dest.model)
             if got and not got.get("error"):
                 continue
@@ -440,13 +441,15 @@ def cmd_oracle(args: argparse.Namespace) -> int:
                 impl["run"] = {k: run.get(k) for k in ("returncode", "stdout", "stderr", "timed_out", "infra_failed")}
                 if run.get("infra_failed"):
                     impl["error"] = "infra: " + (run.get("stderr") or "")[:300]
-            else:
-                todo += 1
             rec["impls"][dest.model] = impl
             save_json(args.out, out)
+            print(f"{dest.model} {sha[:12]}: {impl['error'] or 'returncode ' + str((impl.get('run') or {}).get('returncode'))}",
+                  flush=True)
+    for sha, spec in specs.items():
+        rec = out["specs"][sha]
         rec["verdict"] = oracle_verdict(spec, rec, sorted(allowed))
-        save_json(args.out, out)
         print(f"{sha[:12]} {spec['title'][:50]!r}: {rec['verdict']}", flush=True)
+    save_json(args.out, out)
     left = sum(1 for r in out["specs"].values() for m in allowed if (r["impls"].get(m) or {}).get("error"))
     print(f"done: {len(out['specs'])} specifications, {left} implementations to retry on resume")
     return 0 if not left else 3
