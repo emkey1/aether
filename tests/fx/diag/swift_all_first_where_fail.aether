@@ -1,0 +1,15 @@
+import Foundation
+
+let scores = [72, 55, 90, 48]
+var counts: [String: Int] = [:]
+for s in scores {
+    counts[s >= 60 ? "pass" : "fail", default: 0] += 1
+}
+for label in ["pass", "fail", "none"] where counts[label] != nil {
+    print("\(label) \(String(repeating: "#", count: counts[label]!))")
+}
+print("all passing: \(scores.allSatisfy { $0 >= 60 })")
+print("any perfect: \(scores.contains { $0 == 100 })")
+if let low = scores.first(where: { $0 < 50 }) {
+    print("first below 50: \(low)")
+}

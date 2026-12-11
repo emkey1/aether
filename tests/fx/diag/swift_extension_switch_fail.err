@@ -1,0 +1,6 @@
+`fn band(reading: Reading) -> Text {`
+`let value: Int = int(mean(reading)); if value >= 0 && value < 10 { ret "low"; } else if value >= 10 && value <= 20 { ret "mid"; } else { ret "high"; }`
+`fx { println(r.name, " ", band(r)); }`
+Delete line 9: Aether has no `extension`: its computed property is a function of the record.
+Delete line 17: it closes the `extension` of line 9.
+!still Swift

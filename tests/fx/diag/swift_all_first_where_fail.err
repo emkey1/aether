@@ -1,0 +1,6 @@
+`let labels: Text[] = ["pass", "fail", "none"]; loop label in labels { if !has(counts, label) { continue; }`
+`fx { println(label, " ", repeat("#", counts[label])); }`
+`fx { println("all passing: ", (all x in scores: x >= 60)); }`
+`fx { println("any perfect: ", (any x in scores: x == 100)); }`
+`let low: Int = 0; let lowFound: Bool = false; loop x in scores { if x < 50 { low = x; lowFound = true; break; } } if lowFound {`
+!still Swift

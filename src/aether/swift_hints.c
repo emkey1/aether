@@ -355,6 +355,7 @@ typedef struct {
     char cn[6][32];
     char ct[6][64];
     char cf[6][32]; /* the function's name */
+    bool cext[6];   /* from an `extension`: kept when the struct is read again */
 } STy;
 
 typedef struct {
@@ -380,6 +381,7 @@ typedef struct {
     int parent;   /* the opener whose block holds it */
     bool aeth;
     bool tyBlk;        /* a struct or class whose block holds methods: a type with its fields and methods inside */
+    bool extBlk;       /* `extension Student {`: its computed properties are functions of the record */
     char tyName[48];
     unsigned forms;
     char xl[SXL];
@@ -530,7 +532,9 @@ static bool swType(SCx *cx, const char *a, const char *b, char *o, size_t n) {
     const char *lt = memchr(a, '<', (size_t)(b - a));
     if (lt && b[-1] == '>') {
         const char *ia = lt + 1, *ib = b - 1;
-        if (spanIs(a, lt, "Array")) {
+        if (spanIs(a, lt, "Array") || spanIs(a, lt, "Set")) {
+            /* a `Set<String>` is a list that holds each text once: `insert` adds it when it is not there (a model
+               tester's Swift series, walked ahead of round 1464) */
             if (!swType(cx, ia, ib, e, sizeof(e)) || isMap(e)) return false;
             snprintf(o, n, "%s[]", e);
             return true;
@@ -1367,6 +1371,10 @@ static bool xCall(SCx *cx, const char *nm, XArg *a, int na, XV *v) {
         return false;
     }
     if (!strcmp(nm, "String")) {
+        if (na == 2 && !strcmp(a[0].lab, "repeating") && !strcmp(a[1].lab, "count") && !strcmp(a[0].v.t, "Text") &&
+            !strcmp(a[1].v.t, "Int"))
+            /* `String(repeating: "*", count: n)` (a model tester's Swift series, walked ahead of round 1464) */
+            return xset(v, "Text", SW_P_ATOM, "repeat(%s, %s)", a[0].v.s, a[1].v.s);
         if (na == 2) return xFormat(cx, a, na, v);
         if (na != 1 || a[0].lab[0]) return false;
         XV x = a[0].v;
@@ -1723,6 +1731,20 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             return xset(v, "Text", SW_P_ATOM, "replace(%s, %s, %s)", r->s, a[0].v.s, a[1].v.s);
         if (!strcmp(m, "components") && call && na == 1 && !strcmp(a[0].lab, "separatedBy"))
             return xset(v, "Text[]", SW_P_ATOM, "split(%s, %s)", r->s, a[0].v.s);
+        if (!strcmp(m, "split") && call && na == 3 && !strcmp(a[0].lab, "separator") && !strcmp(a[1].lab, "maxSplits") &&
+            !strcmp(a[1].v.s, "1") && !strcmp(a[2].lab, "omittingEmptySubsequences") && !strcmp(a[2].v.s, "false") &&
+            !strchr(r->s, '(') && a[0].v.s[0] == '"' && strlen(a[0].v.s) == 3) {
+            /* `line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)`: before the first `:` and
+               after it, or the whole line (a model tester's Swift series, walked ahead of round 1464) */
+            char at[48];
+            freshName(cx, "at", at, sizeof(at));
+            if (!preAdd(cx, "let %s: Int = index_of(%s, %s);", at, r->s, a[0].v.s)) return false;
+            addVs(cx, at, "Int", scopeEnd(cx, cx->line));
+            XV w = *r;
+            paren(&w, SW_P_ATOM);
+            return xset(v, "Text[]", SW_P_ATOM, "if %s < 0 { [%s] } else { [%s[0..%s], %s[%s + 1..length(%s)]] }", at, r->s, w.s,
+                        at, w.s, at, r->s);
+        }
         if (!strcmp(m, "split") && call && na >= 1 && !strcmp(a[0].lab, "separator")) {
             bool keepEmpty = false;
             for (int i = 1; i < na; i++) {
@@ -1857,6 +1879,52 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         }
         if (!strcmp(m, "contains") && call && na == 1 && !a[0].v.clo)
             return xset(v, "Bool", SW_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
+        if ((!strcmp(m, "allSatisfy") || !strcmp(m, "contains")) && call && na == 1 && a[0].v.clo && !a[0].v.fnref[0] &&
+            (!a[0].lab[0] || !strcmp(a[0].lab, "where")) && !r->pipe) {
+            /* `xs.allSatisfy { $0.average >= 60 }` is `(all s in xs: ...)`, `xs.contains { ... }` `(any ...)` (a model
+               tester's Swift series, walked ahead of round 1464) */
+            char ev[48];
+            if (findTy(cx, et)) {
+                char b[48];
+                lowFirst(et, b, sizeof(b));
+                freshName(cx, b, ev, sizeof(ev));
+            } else freshName(cx, "x", ev, sizeof(ev));
+            XV c;
+            if (!xCloBody(cx, &a[0].v, et, ev, NULL, NULL, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt || cx->pre[0])
+                return false;
+            cx->forms |= SW_F_CLOSURE;
+            return xset(v, "Bool", SW_P_ATOM, "(%s %s in %s: %s)", m[0] == 'a' ? "all" : "any", ev, r->s, c.s);
+        }
+        if (!strcmp(m, "first") && call && na == 1 && a[0].v.clo && !a[0].v.fnref[0] && !strcmp(a[0].lab, "where") &&
+            wordOnly(r->s)) {
+            /* `xs.first(where: { $0.average < 60 })`: the loop Swift runs, to the first that passes */
+            char bn[48], fn[64], ev[48];
+            freshName(cx, cx->declName[0] ? cx->declName : "found", bn, sizeof(bn));
+            char fb[64];
+            snprintf(fb, sizeof(fb), "%sFound", bn);
+            freshName(cx, fb, fn, sizeof(fn));
+            if (findTy(cx, et)) {
+                char b[48];
+                lowFirst(et, b, sizeof(b));
+                freshName(cx, b, ev, sizeof(ev));
+            } else freshName(cx, "x", ev, sizeof(ev));
+            if (!strcmp(ev, bn)) freshName(cx, "item", ev, sizeof(ev));
+            XV c;
+            if (!xCloBody(cx, &a[0].v, et, ev, NULL, NULL, &c) || strcmp(c.t, "Bool") || c.pipe || c.opt) return false;
+            char z[200];
+            zeroOf(et, z, sizeof(z));
+            if (!z[0]) return false;
+            if (!preAdd(cx, "let %s: %s = %s; let %s: Bool = false; loop %s in %s { if %s { %s = %s; %s = true; break; } }", bn,
+                        et, z, fn, ev, r->s, c.s, bn, ev, fn))
+                return false;
+            addVs(cx, bn, et, scopeEnd(cx, cx->line));
+            addVs(cx, fn, "Bool", scopeEnd(cx, cx->line));
+            cx->forms |= SW_F_CLOSURE;
+            if (!xset(v, et, SW_P_ATOM, "%s", bn)) return false;
+            v->opt = true;
+            snprintf(v->has, sizeof(v->has), "%s", fn);
+            return true;
+        }
         if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.sym && !strcmp(a[1].v.s, "+"))
             return xset(v, et, SW_P_ATOM, "sum(%s)", r->s);
         if (!strcmp(m, "reduce") && call && na == 2 && a[1].v.clo && !a[1].v.fnref[0] &&
@@ -2101,6 +2169,13 @@ static bool xAtom(SCx *cx, XV *v) {
         if (v->rng || v->opt || v->pipe) return true;
         paren(v, SW_P_ATOM);
         return true;
+    }
+    if (tIs(i, "Set") && i + 5 < g_lim && tIs(i + 1, "<") && tIs(i + 3, ">") && tIs(i + 4, "(") && tIs(i + 5, ")")) {
+        /* `Set<String>()` */
+        char ty[64];
+        if (!swType(cx, g_t[i].a, g_t[i + 3].b, ty, sizeof(ty))) return false;
+        g_p = i + 6;
+        return xset(v, ty, SW_P_ATOM, "[]");
     }
     if (tIs(i, "[")) {
         int c = closeOf(i);
@@ -2626,6 +2701,13 @@ static bool wrappedWhole(const char *s) {
     return d == 0;
 }
 
+/* `has(counts, letter)`: one call, its parentheses around all the rest */
+static bool callWhole(const char *s) {
+    const char *p = s;
+    while (*p && (isalnum((unsigned char)*p) || *p == '_')) p++;
+    return p > s && *p == '(' && wrappedWhole(p);
+}
+
 /* a condition negated: `a == b` is `a != b`, `!c` is `c`, else `!(c)` */
 static bool xNeg(SCx *cx, int from, int to, XV *v) {
     static const char *const ops[] = { "==", "!=", "<=", ">=", "<", ">", NULL };
@@ -2639,7 +2721,7 @@ static bool xNeg(SCx *cx, int from, int to, XV *v) {
             if (!xSub(cx, from, k, &l) || !xSub(cx, k + 1, to, &r)) return false;
             if ((r.nil || l.nil) && (l.opt || r.opt)) {
                 XV *op = r.nil ? &l : &r;
-                bool simple = wordOnly(op->has) || (strchr(op->has, '(') && !strchr(op->has, ' '));
+                bool simple = wordOnly(op->has) || (strchr(op->has, '(') && !strchr(op->has, ' ')) || callWhole(op->has);
                 /* `x == nil` negated is `hasX` */
                 if (!strcmp(ops[i], "==")) return xset(v, "Bool", wordOnly(op->has) ? SW_P_ATOM : SW_P_CMP, "%s", op->has);
                 return xset(v, "Bool", SW_P_UN, simple ? "!%s" : "!(%s)", op->has);
@@ -3160,6 +3242,16 @@ static bool xSwitch(SCx *cx, int from, int to, SBuf *o) {
         if (!xSub(cx, from + 1, ob, &subj[0]) || subj[0].opt || subj[0].pipe) return false;
         ns = 1;
     }
+    for (int k = 0; k < ns; k++)
+        if (strchr(subj[k].s, '(') && !subj[k].opt && !subj[k].pipe && subj[k].t[0]) {
+            /* `switch Int(average) {`: worked out once, before the tests (a model tester's Swift series, walked ahead
+               of round 1464) */
+            char nm[48];
+            freshName(cx, "value", nm, sizeof(nm));
+            bputf(o, "let %s: %s = %s; ", nm, subj[k].t, subj[k].s);
+            addVs(cx, nm, subj[k].t, scopeEnd(cx, cx->line));
+            xset(&subj[k], subj[k].t, SW_P_ATOM, "%s", nm);
+        }
     int i = ob + 1, arms = 0;
     bool dflt = false;
     while (i < cb) {
@@ -3347,6 +3439,22 @@ static bool xReturn(SCx *cx, int from, int to, SBuf *o) {
 static bool xForHead(SCx *cx, int from, int ob, int scope, SBuf *o, char *binds, size_t bn) {
     int in = findTop(from + 1, ob, "in");
     if (in < 0) return false;
+    int wh = findTop(in + 1, ob, "where");
+    if (wh > 0) {
+        /* `for x in xs where c {`: the loop, and `if !c { continue; }` first in it (a model tester's Swift series, walked
+           ahead of round 1464) */
+        if (!xForHead(cx, from, wh, scope, o, binds, bn)) return false;
+        int sl = g_lim;
+        g_lim = ob;
+        XV c;
+        size_t pl = strlen(cx->pre);
+        bool ok = xNeg(cx, wh + 1, ob, &c) && !c.opt && !c.pipe && strlen(cx->pre) == pl;
+        g_lim = sl;
+        if (!ok) return false;
+        size_t bl = strlen(binds);
+        int r = snprintf(binds + bl, bn - bl, "%sif %s { continue; }", bl ? " " : "", c.s);
+        return r > 0 && (size_t)r < bn - bl;
+    }
     binds[0] = '\0';
     char p1[48] = "", p2[48] = "";
     bool pair = false;
@@ -3773,6 +3881,8 @@ static void learnAeth(SCx *cx, int l) {
     }
 }
 
+static bool readStructBody(SCx *cx, STy *T, int ob, int cb);
+
 /* a struct: its fields, their defaults and its computed properties */
 static bool readStruct(SCx *cx, int from, int to, STy **out) {
     if (!tIs(from, "struct") && !tIs(from, "class")) return false;
@@ -3789,8 +3899,30 @@ static bool readStruct(SCx *cx, int from, int to, STy **out) {
         memset(T, 0, sizeof(*T));
         snprintf(T->name, sizeof(T->name), "%s", nm);
     }
+    /* an extension's computed properties stay, after the struct's own */
+    STy ext;
+    int ne = 0;
+    for (int c = 0; c < T->nc; c++)
+        if (T->cext[c]) {
+            snprintf(ext.cn[ne], sizeof(ext.cn[0]), "%s", T->cn[c]);
+            snprintf(ext.ct[ne], sizeof(ext.ct[0]), "%s", T->ct[c]);
+            snprintf(ext.cf[ne], sizeof(ext.cf[0]), "%s", T->cf[c]);
+            ne++;
+        }
     T->nf = T->nc = 0;
+    memset(T->cext, 0, sizeof(T->cext));
     *out = T;
+    bool ok = readStructBody(cx, T, ob, cb);
+    for (int c = 0; c < ne && T->nc < 6; c++) {
+        snprintf(T->cn[T->nc], sizeof(T->cn[0]), "%s", ext.cn[c]);
+        snprintf(T->ct[T->nc], sizeof(T->ct[0]), "%s", ext.ct[c]);
+        snprintf(T->cf[T->nc], sizeof(T->cf[0]), "%s", ext.cf[c]);
+        T->cext[T->nc++] = true;
+    }
+    return ok;
+}
+
+static bool readStructBody(SCx *cx, STy *T, int ob, int cb) {
     int i = ob + 1;
     while (i < cb) {
         if (tIs(i, ";")) {
@@ -4149,6 +4281,33 @@ static bool xFuncHead(SCx *cx, int l, SBuf *o) {
     return o->ok;
 }
 
+/* `var letter: String {` in `extension Student {`, a block of its own: `fn letter(student: Student) -> Text {` */
+static void readExtProp(SCx *cx, int l) {
+    SLine *L = &cx->L[l];
+    STy *T = findTy(cx, cx->L[L->parent].tyName);
+    if (!T || L->blockEnd <= l || !lexRange(L->a, L->b) || g_nt < 5 || !tIs(0, "var") || g_t[1].k != SW_K_ID ||
+        !tIs(2, ":") || !tIs(g_nt - 1, "{") || cx->nf >= 32 || T->nc >= 6)
+        return;
+    char nm[48], rt[64];
+    tokText(1, nm, sizeof(nm));
+    if (findFn(cx, nm) || fieldTy(T, nm) || !swType(cx, g_t[3].a, g_t[g_nt - 2].b, rt, sizeof(rt))) return;
+    for (int q = 0; q < T->nc; q++)
+        if (!strcmp(T->cn[q], nm)) return;
+    SFn *F = &cx->f[cx->nf++];
+    memset(F, 0, sizeof(*F));
+    snprintf(F->name, sizeof(F->name), "%s", nm);
+    F->np = 1;
+    lowFirst(T->name, F->pn[0], sizeof(F->pn[0]));
+    snprintf(F->pt[0], sizeof(F->pt[0]), "%s", T->name);
+    snprintf(F->ret, sizeof(F->ret), "%s", rt);
+    F->line = l;
+    F->end = L->blockEnd;
+    snprintf(T->cn[T->nc], sizeof(T->cn[0]), "%s", nm);
+    snprintf(T->ct[T->nc], sizeof(T->ct[0]), "%s", rt);
+    snprintf(T->cf[T->nc], sizeof(T->cf[0]), "%s", nm);
+    T->cext[T->nc++] = true;
+}
+
 /* the functions' heads, before the lines are read */
 static void readFunc(SCx *cx, int l) {
     SLine *L = &cx->L[l];
@@ -4238,8 +4397,18 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     const char *end = L->spanEnd > l ? cx->L[L->spanEnd].b : L->b;
     if (!lexRange(L->a, end)) return SW_R_FAIL;
     if (!g_nt) return SW_R_SAME;
+    if (L->extBlk) {
+        snprintf(why, wn, "Aether has no `extension`: its computed property is a function of the record");
+        return SW_R_DEL;
+    }
     /* `}`, `} else {` */
     if (tIs(0, "}")) {
+        if (g_nt == 1)
+            for (int k = l - 1; k >= 1; k--)
+                if (cx->L[k].extBlk && cx->L[k].blockEnd == l) {
+                    snprintf(why, wn, "it closes the `extension` of line %d", k);
+                    return SW_R_DEL;
+                }
         if (g_nt == 1) return SW_R_SAME;
         if (g_nt == 3 && tIs(1, "else") && tIs(2, "{")) return SW_R_SAME;
         if (tIs(1, "else") && tIs(2, "if") && tIs(g_nt - 1, "{")) {
@@ -4275,6 +4444,31 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
             }
         }
         cx->forms |= SW_F_TYPE;
+        return o->ok ? SW_R_OK : SW_R_FAIL;
+    }
+    if (L->parent && cx->L[L->parent].extBlk) {
+        /* `var letter: String {`: `fn letter(student: Student) -> Text {`, the record's fields and computed properties read
+           through its parameter in the block */
+        SFn *F = NULL;
+        for (int i = 0; i < cx->nf && !F; i++)
+            if (cx->f[i].line == l && cx->f[i].np == 1) F = &cx->f[i];
+        STy *T = F ? findTy(cx, F->pt[0]) : NULL;
+        if (!T || !tIs(0, "var")) return SW_R_FAIL;
+        bputf(o, "fn %s(%s: %s) -> %s {", F->name, F->pn[0], T->name, F->ret);
+        char al[80];
+        for (int f = 0; f < T->nf; f++) {
+            snprintf(al, sizeof(al), "%s.%s", F->pn[0], T->fn[f]);
+            bindAlias(cx, T->fn[f], T->ft[f], al);
+            cx->v[cx->nv - 1].end = F->end;
+        }
+        for (int c = 0; c < T->nc; c++) {
+            snprintf(al, sizeof(al), "%s(%s)", T->cf[c], F->pn[0]);
+            bindAlias(cx, T->cn[c], T->ct[c], al);
+            cx->v[cx->nv - 1].end = F->end;
+        }
+        SVar *v = addVs(cx, F->pn[0], T->name, F->end);
+        if (v) v->line = l;
+        cx->forms |= SW_F_PROP;
         return o->ok ? SW_R_OK : SW_R_FAIL;
     }
     if (L->parent && cx->L[L->parent].tyBlk && (tIs(0, "let") || tIs(0, "var")) && g_t[1].k == SW_K_ID) {
@@ -4450,6 +4644,20 @@ static SCx *planFor(const char *src) {
                 continue;
             }
         }
+        if (firstWord(L, "extension") && isOpenerLine(L) && L->blockEnd > l && lexRange(L->a, L->b) && g_nt == 3 &&
+            g_t[1].k == SW_K_ID && tIs(2, "{")) {
+            /* `extension Student {` over computed properties (a model tester's Swift series, walked ahead of round 1464) */
+            L->extBlk = true;
+            tokText(1, L->tyName, sizeof(L->tyName));
+            L->opener = true;
+            continue;
+        }
+        if (L->parent && cx->L[L->parent].extBlk && firstWord(L, "var") && L->b > L->a && L->b[-1] == '{' &&
+            L->blockEnd > l) {
+            /* an extension's computed property opens the block of its function */
+            L->opener = true;
+            continue;
+        }
         L->opener = isOpenerLine(L) && !firstWord(L, "struct") && !firstWord(L, "class") && !firstWord(L, "switch") &&
                     !firstWord(L, "enum") && !aethLine(L);
         int net = netBrackets(L->a, L->b, NULL);
@@ -4501,6 +4709,7 @@ static SCx *planFor(const char *src) {
                 readStruct(cx, 0, g_nt, &T);
             }
         } else if (firstWord(L, "enum")) readEnum(cx, l);
+        else if (L->parent && cx->L[L->parent].extBlk && firstWord(L, "var")) readExtProp(cx, l);
         else if (firstWord(L, "func")) {
             int before = cx->nf;
             readFunc(cx, l);

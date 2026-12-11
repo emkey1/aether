@@ -1,0 +1,71 @@
+// grades: name: score, score, ...
+import Foundation
+
+struct Student {
+    let name: String
+    let scores: [Int]
+
+    var average: Double {
+        Double(scores.reduce(0, +)) / Double(scores.count)
+    }
+}
+
+extension Student {
+    var letter: String {
+        switch Int(average) {
+        case 90...100: return "A"
+        case 80..<90: return "B"
+        case 70..<80: return "C"
+        case 60..<70: return "D"
+        default: return "F"
+        }
+    }
+}
+
+let input = [
+    "ana: 91, 85, 99", "ben: 72,64,80", "cy: 55, 61", "dee: x, 70", "eve:",
+    "fay: 88, 93, 79", "ben: 90", "gus 70,80", "hal: 100, 97, 140", ": 50"
+]
+
+var students: [Student] = []
+var seen = Set<String>()
+var skipped = 0
+var duplicates = 0
+
+for line in input {
+    let pieces = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+    guard pieces.count == 2 else { skipped += 1; continue }
+    let name = pieces[0].trimmingCharacters(in: .whitespaces)
+    let scores = pieces[1].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.filter { $0 >= 0 && $0 <= 100 }
+    guard !name.isEmpty, !scores.isEmpty else { skipped += 1; continue }
+    if seen.contains(name) {
+        duplicates += 1
+        continue
+    }
+    seen.insert(name)
+    students.append(Student(name: name, scores: scores))
+}
+
+for s in students {
+    print("\(s.name): \(String(format: "%.1f", s.average)) \(s.letter)")
+}
+
+let top = students.sorted { $0.average != $1.average ? $0.average > $1.average : $0.name < $1.name }.prefix(3)
+print("top: \(top.map { $0.name }.joined(separator: ", "))")
+
+var counts: [String: Int] = [:]
+for s in students {
+    counts[s.letter, default: 0] += 1
+}
+
+for letter in ["A", "B", "C", "D", "F"] where counts[letter] != nil {
+    print("\(letter) \(String(repeating: "*", count: counts[letter]!))")
+}
+
+print("all passing: \(students.allSatisfy { $0.average >= 60 })")
+
+if let low = students.first(where: { $0.average < 60 }) {
+    print("first below 60: \(low.name)")
+}
+
+print("skipped: \(skipped), duplicates: \(duplicates)")

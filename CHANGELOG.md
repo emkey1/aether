@@ -15,6 +15,34 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-24
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1464, the second task of the Swift series:
+a 71-line grades report whose hint told 14 items and left 18 lines as Swift. Round 1464's first hint, applied line for
+line, now makes a program that prints the task's output (`swift_grades_whole_fail`; `swift_extension_switch_fail`,
+`swift_set_split_once_fail`, `swift_all_first_where_fail`).
+
+- `extension Student {` over a computed property, `var letter: String {` and its block, is a function of the record:
+  `fn letter(student: Student) -> Text {`, the record's fields and computed properties read through its parameter
+  (`average` is `average(student)`); the `extension` line and its closing `}` are deleted. The struct read again later
+  keeps the extension's properties, so `s.letter` is `letter(s)`.
+- A `switch` whose subject is a call, `switch Int(average) {`, works it out once before the tests: `let value: Int =
+  int(average(student)); if value >= 90 && value <= 100 { ... }`.
+- `Set<String>()` (and a `Set<T>` type) is a list that holds each item once: `seen.contains(x)` is `contains(seen, x)`
+  and `seen.insert(x)` adds it when it is not there.
+- `line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)` is the line before the first `:` and
+  after it, or the whole line: `let at: Int = index_of(line, ":"); let pieces: Text[] = if at < 0 { [line] } else {
+  [line[0..at], line[at + 1..length(line)]] };`.
+- `String(repeating: "*", count: n)` is `repeat("*", n)`.
+- `xs.allSatisfy { ... }` is `(all x in xs: ...)` and `xs.contains { ... }` (or `contains(where:)`) is `(any x in xs:
+  ...)`; `xs.first(where: { ... })` is the loop Swift runs, to the first item that passes, with a `Bool` that says one
+  did: `if let low = students.first(where: { $0.average < 60 }) {` is `let low: Student = new Student { }; let lowFound:
+  Bool = false; loop student in students { if average(student) < 60.0 { low = student; lowFound = true; break; } } if
+  lowFound {`.
+- `for x in xs where c {` is the loop with `if !c { continue; }` first in it, `c` negated as a `guard` is; a negated
+  call is `!has(counts, letter)`, without parentheses around it.
+
 ## 2026-12-11-23
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` (pinned in `e25b2cf`: a string literal holding NUL keeps its

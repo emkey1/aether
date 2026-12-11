@@ -1,0 +1,22 @@
+import Foundation
+
+struct Reading {
+    let name: String
+    let values: [Int]
+    var mean: Double { Double(values.reduce(0, +)) / Double(values.count) }
+}
+
+extension Reading {
+    var band: String {
+        switch Int(mean) {
+        case 0..<10: return "low"
+        case 10...20: return "mid"
+        default: return "high"
+        }
+    }
+}
+
+let readings = [Reading(name: "a", values: [3, 5]), Reading(name: "b", values: [12, 18]), Reading(name: "c", values: [40])]
+for r in readings {
+    print("\(r.name) \(r.band)")
+}

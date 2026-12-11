@@ -1,0 +1,4 @@
+`let seen: Text[] = [];`
+`let at: Int = index_of(line, ":"); let pieces: Text[] = if at < 0 { [line] } else { [line[0..at], line[at + 1..length(line)]] };`
+`if !contains(seen, name) { seen = seen + [name]; }`
+!still Swift

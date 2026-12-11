@@ -1,0 +1,8 @@
+`fn letter(student: Student) -> Text {`
+`let at: Int = index_of(line, ":"); let pieces: Text[] = if at < 0 { [line] } else { [line[0..at], line[at + 1..length(line)]] };`
+`let letters: Text[] = ["A", "B", "C", "D", "F"]; loop letter in letters { if !has(counts, letter) { continue; }`
+`fx { println(letter, " ", repeat("*", counts[letter])); }`
+`fx { println("all passing: ", (all student in students: average(student) >= 60.0)); }`
+`let low: Student = new Student { }; let lowFound: Bool = false; loop student in students { if average(student) < 60.0 { low = student; lowFound = true; break; } } if lowFound {`
+Delete line 13: Aether has no `extension`: its computed property is a function of the record
+!still Swift
