@@ -1,0 +1,9 @@
+`limit: Int;`
+`loans: Int[] = [];`
+`let total: Int = 0; loop d in self.loans { if d > self.limit { total = total + 1; } } ret total;`
+`let total: Real = 0.0; loop d in self.loans { total = total + real(max(0, d - 14)) * 0.25; } ret total;`
+`let m: Member = new Member { name: "ann", limit: 14 };`
+`m.loans = m.loans + [10];`
+so `__init__` goes
+!still Python
+!fn __init__

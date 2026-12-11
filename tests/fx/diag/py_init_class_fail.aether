@@ -1,0 +1,22 @@
+class Member:
+    def __init__(self, name: str, limit: int):
+        self.name = name
+        self.limit = limit
+        self.loans: list[int] = []
+
+    def over(self) -> int:
+        return sum(1 for d in self.loans if d > self.limit)
+
+    def fee(self):
+        return sum(max(0, d - 14) * 0.25 for d in self.loans)
+
+
+def main():
+    m = Member("ann", 14)
+    m.loans.append(10)
+    m.loans.append(30)
+    print(m.name, m.over(), f"{m.fee():.2f}")
+
+
+if __name__ == "__main__":
+    main()

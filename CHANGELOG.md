@@ -15,6 +15,36 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-34
+
+The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1484, the second task of the Python series:
+a 40-line loan report whose hint told 9 items and left 19 lines as Python. Round 1484's first hint, applied line for
+line, now makes a program that prints the task's output (`py_loans_whole_fail`; `py_init_class_fail`,
+`py_most_common_join_fail`, `py_split_unpack_list_print_fail`).
+
+- A class with `def __init__(self, name):` whose lines set fields, `self.name = name` and `self.loans = []` (or
+  `self.loans: list[int] = []`), is a `type` with those fields, a list's with its default, `loans: Int[] = [];`; the
+  `__init__` line is left out and each line under it is told as its field. A field's type comes from the parameter's
+  hint, the literal or the calls, and `Member(name)` is `new Member { name: name }`, an argument for each field set from
+  a parameter, by position or by keyword.
+- `return sum(max(0, d - 14) * 0.25 for d in self.loans)` is the generator's loop before the `ret`.
+- `name, book, days = parts[0], parts[1], int(parts[2])`, three names or more, declares each in turn;
+  `name, book, days = row.split(",")` in a program sure to be Python names the list first,
+  `let fields: Text[] = split(row, ",");`, then each name an item of it. In an Aether program the parser's own hint for
+  such a line stays.
+- `books.most_common(2)` of a `Counter` is a list of records sorted by count, most first and ties in the order the keys
+  came: a loop that fills `pairs` from `keys(books)`, then `sorted_by_desc(pairs, "n")[0..min_of([2, length(pairs)])]`,
+  with `type Pair { key: Text; n: Int; }` at the top level once. `for b, n in top:` and a generator over `b, n` read each
+  record's two fields; a generator over `k, v in m.items()` reads each key and its value.
+- `", ".join(f"{b}={n}" for b, n in top)` is the texts gathered in a loop before the line, then `join(parts, ", ")`; a
+  `print` or an assignment may now have such a loop before it.
+- A list of numbers in an f-string or a `print`, `f"errors on lines {errors}"`, is shown as Python shows it,
+  `"[" + join(errorsTexts, ", ") + "]"`, its texts gathered first.
+- `enumerate(ranked, 1)` and `enumerate(xs, start=1)` over a list of records, and `list(m.values())`, are told.
+- A name that a line only writes in a text or as a keyword argument is still free for a told loop's variable:
+  `f"{b}={n}"` and `enumerate(xs, start=1)` assign nothing.
+
 ## 2026-12-11-33
 
 The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes

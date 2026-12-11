@@ -1,0 +1,17 @@
+def main():
+    rows = ["ann,dune,10", "bob,emma,x", "cy,dune,5"]
+    errors = []
+    days_by = {}
+    for i, row in enumerate(rows, start=1):
+        name, book, days = row.split(",")
+        if not days.isdigit():
+            errors.append(i)
+            continue
+        days_by[name] = int(days)
+    print(f"errors on lines {errors}")
+    print("days", list(days_by.values()))
+    print("errors", errors)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+`loans: Int[] = [];`
+`let total: Real = 0.0; loop d in self.loans { total = total + real(max(0, d - 14)) * 0.25; } ret total;`
+`let members: Map[Text, Member] = {};`
+`let name: Text = parts[0]; let book: Text = parts[1]; let days: Int = parse_int(parts[2]);`
+`if !has(members, name) { members[name] = new Member { name: name }; }`
+let top: Pair[] = sorted_by_desc(pairs, "n")[0..min_of([2, length(pairs)])];`
+`let errorsTexts: Text[] = []; loop num in errors { errorsTexts = errorsTexts + [int_to_text(num)]; } fx { println("errors on lines ", "[" + join(errorsTexts, ", ") + "]"); }`
+so `__init__` goes
+!still Python

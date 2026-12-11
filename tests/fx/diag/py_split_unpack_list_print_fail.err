@@ -1,0 +1,5 @@
+loop i in 1..length(rows) + 1 { let row: Text = rows[i - 1]; let fields: Text[] = split(row, ","); let name: Text = fields[0]; let book: Text = fields[1]; let days: Text = fields[2];
+`let errorsTexts: Text[] = []; loop num in errors { errorsTexts = errorsTexts + [int_to_text(num)]; } fx { println("errors on lines ", "[" + join(errorsTexts, ", ") + "]"); }`
+loop num in values(days_by) { shownTexts = shownTexts + [int_to_text(num)]; }
+`let errorsTexts2: Text[] = [];
+!still Python

@@ -1,0 +1,40 @@
+# loans: member,book,days
+from collections import Counter
+
+
+class Member:
+    def __init__(self, name):
+        self.name = name
+        self.loans = []
+
+    def fee(self):
+        return sum(max(0, d - 14) * 0.25 for d in self.loans)
+
+
+def main():
+    rows = ["ann,dune,10", "bob,emma,20", "ann,emma,30", "cy,dune,x", "bob,dune,15", "dee", "cy,ulysses,14", "dee,dune,16"]
+    members = {}
+    books = Counter()
+    errors = []
+    for i, line in enumerate(rows, 1):
+        parts = line.split(",")
+        if len(parts) != 3 or not parts[2].isdigit():
+            errors.append(i)
+            continue
+        name, book, days = parts[0], parts[1], int(parts[2])
+        if name not in members:
+            members[name] = Member(name)
+        members[name].loans.append(days)
+        books[book] += 1
+    ranked = sorted(members.values(), key=lambda m: m.fee(), reverse=True)
+    for rank, m in enumerate(ranked, 1):
+        print(f"{rank}. {m.name:<4} {len(m.loans)} loans, fee {m.fee():>5.2f}")
+    top = books.most_common(2)
+    print("top:", ", ".join(f"{b}={n}" for b, n in top))
+    late = [m.name for m in members.values() if m.fee() > 0]
+    print("late:", ", ".join(sorted(late)))
+    print(f"errors on lines {errors}")
+
+
+if __name__ == "__main__":
+    main()

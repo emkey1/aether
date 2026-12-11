@@ -1,0 +1,6 @@
+let top: Pair[] = sorted_by_desc(pairs, "n")[0..min_of([2, length(pairs)])];`
+`type Pair { key: Text; n: Int; }`
+`let parts: Text[] = []; loop pair in top { let b: Text = pair.key; let n: Int = pair.n; parts = parts + [b + "=" + int_to_text(n)]; } fx { println("top:", " ", join(parts, ", ")); }`
+loop pair in sorted_by_desc(pairs2, "n") { let title: Text = pair.key; let n: Int = pair.n; fx { println(title, " ", n); } }`
+`let parts2: Text[] = []; loop k in keys(books) { let v: Int = books[k]; parts2 = parts2 + [k + ":" + int_to_text(v)]; } fx { println(join(parts2, ", ")); }`
+!still Python

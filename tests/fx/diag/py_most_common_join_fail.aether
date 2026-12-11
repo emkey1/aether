@@ -1,0 +1,16 @@
+from collections import Counter
+
+
+def main():
+    books = Counter()
+    for b in ["dune", "emma", "dune", "ulysses", "emma", "dune"]:
+        books[b] += 1
+    top = books.most_common(2)
+    print("top:", ", ".join(f"{b}={n}" for b, n in top))
+    for title, n in books.most_common():
+        print(title, n)
+    print(", ".join(f"{k}:{v}" for k, v in books.items()))
+
+
+if __name__ == "__main__":
+    main()
