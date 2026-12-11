@@ -15,6 +15,30 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-31
+
+The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1478, the first task of the Go series: an
+82-line score report whose hint told 37 items and left 4 lines as Go. Round 1478's first hint, applied line for line,
+now makes a program that prints the task's output (`go_scores_whole_fail`; `go_error_text_result_fail`,
+`go_sort_slice_map_value_fail`).
+
+- A Go function that gives `(T, error)`, where a line reads the error as text (`fmt.Sprintf("line %d: %v", n, err)`,
+  `err.Error()`), is Rust's `Result<T, String>` and in Aether `-> (T, Text)`, the text `""` when there is no error:
+  `return Score{}, errors.New("wrong field count")` is `ret (new Score { }, "wrong field count");`, `fmt.Errorf(...)` the
+  text `Sprintf` would make, and `return s, nil` `ret (s, "");`. Its caller's `s, err := parseScore(line)` is `let (s,
+  sErr) = parseScore(line);`, `err != nil` is `sErr != ""`, and `err` itself `sErr`. Where no line reads the text, the
+  function still gives `(T, Bool)`.
+- `sort.Slice(players, func(a, b int) bool { if totals[players[a]] != totals[players[b]] { return totals[players[a]] >
+  totals[players[b]] }; return players[a] < players[b] })` sorts rows of a type that holds each item and the map's value
+  for it, `type PlayerRow { player: Text; total: Int; }`, and then takes the items in their order. Rust's
+  `players.sort_by(|a, b| totals[b].cmp(&totals[a]).then(a.cmp(b)))` is told the same way.
+- `_, err2 := parseItem(...)` of such a function is `let (err2Value, err2) = parseItem(...);`: `_` is an ordinary name in
+  Aether, so two of them in one scope would clash.
+- A Go map literal with entries, `map[string]int{"kim": 3, "al": 5}`, is Aether's `{"kim": 3, "al": 5}`, and Rust's
+  `HashMap::from([("kim", 3), ("al", 5)])` the same. Before, only an empty one was told, and the map's `range` loop was
+  then read as a list's.
+
 ## 2026-12-11-30
 
 The front end on `1.21-dev`, over pscal-core `15a8856`, to which `a3b2cd5` moved the pin for the Pascal front end, and

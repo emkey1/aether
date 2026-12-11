@@ -1,0 +1,23 @@
+package main
+
+import (
+	"fmt"
+	"sort"
+)
+
+func main() {
+	wins := map[string]int{"kim": 3, "al": 5, "bo": 3, "cy": 1}
+	names := []string{}
+	for n := range wins {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if wins[names[i]] != wins[names[j]] {
+			return wins[names[i]] > wins[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	for _, n := range names {
+		fmt.Println(n, wins[n])
+	}
+}

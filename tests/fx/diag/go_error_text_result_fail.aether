@@ -1,0 +1,36 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
+
+type Item struct {
+	Name  string
+	Price int
+}
+
+func parseItem(name, raw string) (Item, error) {
+	if name == "" {
+		return Item{}, errors.New("no name")
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return Item{}, fmt.Errorf("bad price for %s: %s", name, raw)
+	}
+	return Item{Name: name, Price: n}, nil
+}
+
+func main() {
+	it, err := parseItem("tea", "3")
+	if err == nil {
+		fmt.Println(it.Name, it.Price)
+	}
+	_, err2 := parseItem("cake", "x")
+	if err2 != nil {
+		fmt.Println("error:", err2.Error())
+	}
+	_, err3 := parseItem("", "1")
+	fmt.Printf("%v\n", err3)
+}

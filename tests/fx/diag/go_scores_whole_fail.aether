@@ -1,0 +1,82 @@
+// scores: player,game,points
+package main
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type Score struct {
+	Player string
+	Game   string
+	Points int
+}
+
+func parseScore(line string) (Score, error) {
+	parts := strings.Split(line, ",")
+	if len(parts) != 3 {
+		return Score{}, errors.New("wrong field count")
+	}
+	pts, err := strconv.Atoi(strings.TrimSpace(parts[2]))
+	if err != nil {
+		return Score{}, fmt.Errorf("bad points: %s", strings.TrimSpace(parts[2]))
+	}
+	return Score{Player: strings.TrimSpace(parts[0]), Game: strings.TrimSpace(parts[1]), Points: pts}, nil
+}
+
+func main() {
+	lines := []string{
+		"ann, chess, 12", "bob, go, 7", "ann, go, x", "cid, chess, 30",
+		"bob, chess, 5", "dee, go", "cid, go, 18",
+	}
+
+	totals := map[string]int{}
+	games := map[string][]int{}
+	var problems []string
+
+	for i, line := range lines {
+		s, err := parseScore(line)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("line %d: %v", i+1, err))
+			continue
+		}
+		totals[s.Player] += s.Points
+		games[s.Game] = append(games[s.Game], s.Points)
+	}
+
+	players := make([]string, 0, len(totals))
+	for p := range totals {
+		players = append(players, p)
+	}
+	sort.Slice(players, func(a, b int) bool {
+		if totals[players[a]] != totals[players[b]] {
+			return totals[players[a]] > totals[players[b]]
+		}
+		return players[a] < players[b]
+	})
+
+	for rank, p := range players {
+		fmt.Printf("%d. %-4s %3d\n", rank+1, p, totals[p])
+	}
+
+	names := make([]string, 0)
+	for g := range games {
+		names = append(names, g)
+	}
+	sort.Strings(names)
+
+	for _, g := range names {
+		best := 0
+		for _, v := range games[g] {
+			if v > best {
+				best = v
+			}
+		}
+		fmt.Printf("%s: %d plays, best %d\n", g, len(games[g]), best)
+	}
+
+	fmt.Println(strings.Join(problems, "; "))
+}

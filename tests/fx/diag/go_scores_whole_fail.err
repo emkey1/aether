@@ -1,0 +1,10 @@
+`fn parseScore(line: Text) -> (Score, Text) {`
+`ret (new Score { }, "wrong field count");`
+`ret (new Score { }, "bad points: " + trim(parts[2]));`
+`ret (new Score { Player: trim(parts[0]), Game: trim(parts[1]), Points: pts }, "");`
+`let (s, sErr) = parseScore(line);`
+`if sErr != "" {`
+`problems = problems + ["line " + int_to_text(i + 1) + ": " + sErr];`
+`type PlayerRow { player: Text; total: Int; }
+`names = sorted(names);`
+!still Go

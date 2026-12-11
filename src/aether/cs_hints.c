@@ -5168,6 +5168,45 @@ static bool rustPath(SCx *cx, int i, XV *v) {
         cx->forms |= CS_F_LIST;
         return xset(v, "", CS_P_ATOM, "[]");
     }
+    if ((tIs(i, "HashMap") || tIs(i, "BTreeMap")) && tIs(i + 2, "from") && call && tIs(k + 1, "[") && closeOf(k + 1) == c - 1 &&
+        c - 1 > k + 2) {
+        /* `HashMap::from([("kim", 3), ("al", 5)])`: Aether's map literal, `{"kim": 3, "al": 5}` (a model tester's Go series,
+           walked ahead of round 1478) */
+        char s[1300], kt[64] = "", vt[64] = "";
+        SBuf b;
+        binit(&b, s, sizeof(s));
+        bput(&b, "{");
+        int n = 0;
+        for (int q = k + 2; q < c - 1; n++) {
+            int e = findTop(q, c - 1, ",");
+            if (e < 0) e = c - 1;
+            if (!tIs(q, "(") || closeOf(q) != e - 1) return false;
+            int cm = findTop(q + 1, e - 1, ",");
+            XV x, y;
+            if (cm < 0 || !xSub(cx, q + 1, cm, &x) || !xSub(cx, cm + 1, e - 1, &y)) return false;
+            if (x.opt || x.pipe || x.clo || y.opt || y.pipe || y.clo || (strcmp(x.t, "Text") && strcmp(x.t, "Int")) || !y.t[0])
+                return false;
+            if (!n) {
+                snprintf(kt, sizeof(kt), "%s", x.t);
+                snprintf(vt, sizeof(vt), "%s", y.t);
+            } else if (strcmp(kt, x.t)) return false;
+            else if (strcmp(vt, y.t)) {
+                if (!isNum(vt) || !isNum(y.t)) return false;
+                snprintf(vt, sizeof(vt), "Real");
+            }
+            if (!strcmp(vt, "Real")) asReal(&y);
+            bputf(&b, "%s%s: %s", n ? ", " : "", x.s, y.s);
+            q = e + 1;
+        }
+        bput(&b, "}");
+        if (!b.ok || !n) return false;
+        g_p = c + 1;
+        cx->forms |= CS_F_MAP;
+        if (!xset(v, "", CS_P_ATOM, "%s", s)) return false;
+        snprintf(v->t, sizeof(v->t), "Map[%s, %s]", kt, vt);
+        v->tree = *g_t[i].a == 'B';
+        return true;
+    }
     if ((tIs(i, "HashMap") || tIs(i, "BTreeMap") || tIs(i, "HashSet") || tIs(i, "BTreeSet")) && tIs(i + 2, "new") && empty) {
         g_p = c + 1;
         cx->forms |= CS_F_MAP;
@@ -6089,7 +6128,32 @@ static bool rustCmpOf(int k, int e, const char *pa, const char *pb, bool *desc, 
     while (k < e && (tIs(k, "*") || tIs(k, "&"))) k++;
     if (g_t[k].k != CS_K_ID) return false;
     bool a1 = tIs(k, pa), b1 = tIs(k, pb);
-    if (!a1 && !b1) return false;
+    if (!a1 && !b1) {
+        /* `totals[b].cmp(&totals[a])`: a map's value for each item, the key `@totals` (a model tester's Go series, walked
+           ahead of round 1478) */
+        if (!tIs(k + 1, "[") || !(tIs(k + 2, pa) || tIs(k + 2, pb)) || !tIs(k + 3, "]") || !tIs(k + 4, ".") ||
+            !(tIs(k + 5, "cmp") || tIs(k + 5, "partial_cmp")) || !tIs(k + 6, "("))
+            return false;
+        bool ma = tIs(k + 2, pa);
+        char mn[44];
+        tokText(k, mn, sizeof(mn));
+        int c = closeOf(k + 6);
+        if (c < 0 || c >= e) return false;
+        int r = k + 7;
+        while (r < c && (tIs(r, "*") || tIs(r, "&"))) r++;
+        if (r + 4 != c || !tIs(r, mn) || !tIs(r + 1, "[") || !tIs(r + 2, ma ? pb : pa) || !tIs(r + 3, "]")) return false;
+        int q = c + 1;
+        if (tIs(q, ".") && tIs(q + 1, "unwrap") && tIs(q + 2, "(") && tIs(q + 3, ")")) q += 4;
+        bool rev = false;
+        if (tIs(q, ".") && tIs(q + 1, "reverse") && tIs(q + 2, "(") && tIs(q + 3, ")")) {
+            q += 4;
+            rev = true;
+        }
+        snprintf(field, fn, "@%s", mn);
+        *desc = !ma != rev;
+        *after = q;
+        return true;
+    }
     int q = k + 1;
     field[0] = '\0';
     bool meth = false;
@@ -6167,7 +6231,80 @@ static bool rustSortBy(SCx *cx, const char *xs, const char *lt, int s, int e, SB
     }
     bool comp = false;
     for (int i = 0; i < nk; i++)
-        if (strchr(keys[i], '(')) comp = true;
+        if (strchr(keys[i], '(') || keys[i][0] == '@') comp = true;
+    if (comp && !T) {
+        /* texts or numbers by a map's value for each, `players.sort_by(|a, b| totals[b].cmp(&totals[a]).then(a.cmp(&b)))`:
+           a row type that holds the item and its keys, the rows sorted, then the items in their order (a model tester's
+           Go series, walked ahead of round 1478) */
+        if ((!isNum(et) && strcmp(et, "Text")) || !wordOnly(xs) || cx->nty >= 24) return false;
+        char ev[48], rt[48], rtb[48], rows[48], rowsb[48], rowv[48], kn[4][48], kt[4][64], kv[4][200], cap[48];
+        bool own[4] = { false, false, false, false };
+        singular(cx, xs, ev, sizeof(ev));
+        if (!strcmp(ev, "x")) freshName(cx, "item", ev, sizeof(ev));
+        for (int i = 0; i < nk; i++) {
+            if (!keys[i][0]) {
+                own[i] = true;
+                snprintf(kn[i], sizeof(kn[i]), "%s", ev);
+                snprintf(kt[i], sizeof(kt[i]), "%s", et);
+                continue;
+            }
+            if (keys[i][0] != '@') return false;
+            SVar *M = findVs(cx, keys[i] + 1);
+            char kt0[64], mt[80], zero[64];
+            if (!M || !isMap(M->ty)) return false;
+            snprintf(mt, sizeof(mt), "Map[%s, ", et);
+            if (strncmp(M->ty, mt, strlen(mt))) return false;
+            valOf(M->ty, kt0, sizeof(kt0));
+            if (!isNum(kt0) && strcmp(kt0, "Text")) return false;
+            zeroOf(kt0, zero, sizeof(zero));
+            singular(cx, keys[i] + 1, kn[i], sizeof(kn[i]));
+            if (!strcmp(kn[i], ev) || !strcmp(kn[i], "x")) snprintf(kn[i], sizeof(kn[i]), "key%d", i + 1);
+            snprintf(kt[i], sizeof(kt[i]), "%s", kt0);
+            snprintf(kv[i], sizeof(kv[i]), "get(%s, %s, %s)", keys[i] + 1, ev, zero);
+            for (int j = 0; j < i; j++)
+                if (!strcmp(kn[i], kn[j])) return false;
+        }
+        capFirst(ev, cap, sizeof(cap));
+        snprintf(rtb, sizeof(rtb), "%sRow", cap);
+        snprintf(rt, sizeof(rt), "%s", rtb);
+        for (int q = 2; q < 9 && findTy(cx, rt); q++) snprintf(rt, sizeof(rt), "%s%d", rtb, q);
+        if (findTy(cx, rt)) return false;
+        snprintf(rowsb, sizeof(rowsb), "%sRows", ev);
+        freshName(cx, rowsb, rows, sizeof(rows));
+        freshName(cx, "row", rowv, sizeof(rowv));
+        bputf(o, "type %s { %s: %s;", rt, ev, et);
+        for (int i = 0; i < nk; i++)
+            if (!own[i]) bputf(o, " %s: %s;", kn[i], kt[i]);
+        bputf(o, " } let %s: %s[] = []; loop %s in %s { %s = %s + [new %s { %s: %s", rows, rt, ev, xs, rows, rows, rt, ev, ev);
+        for (int i = 0; i < nk; i++)
+            if (!own[i]) bputf(o, ", %s: %s", kn[i], kv[i]);
+        bput(o, " }]; } ");
+        char acc[1300];
+        snprintf(acc, sizeof(acc), "%s", rows);
+        for (int i = nk - 1; i >= 0; i--) {
+            char tmp[1300];
+            snprintf(tmp, sizeof(tmp), "%s(%s, \"%s\")", desc[i] ? "sorted_by_desc" : "sorted_by", acc, kn[i]);
+            snprintf(acc, sizeof(acc), "%s", tmp);
+        }
+        bputf(o, "%s = %s; %s = []; loop %s in %s { %s = %s + [%s.%s]; }", rows, acc, xs, rowv, rows, xs, xs, rowv, ev);
+        STy *R = &cx->ty[cx->nty++];
+        memset(R, 0, sizeof(*R));
+        snprintf(R->name, sizeof(R->name), "%s", rt);
+        snprintf(R->fn[0], sizeof(R->fn[0]), "%s", ev);
+        snprintf(R->ft[0], sizeof(R->ft[0]), "%s", et);
+        R->nf = 1;
+        for (int i = 0; i < nk && R->nf < 16; i++)
+            if (!own[i]) {
+                snprintf(R->fn[R->nf], sizeof(R->fn[0]), "%s", kn[i]);
+                snprintf(R->ft[R->nf], sizeof(R->ft[0]), "%s", kt[i]);
+                R->nf++;
+            }
+        char rlt[64];
+        snprintf(rlt, sizeof(rlt), "%s[]", rt);
+        addVs(cx, rows, rlt, scopeEnd(cx, cx->line));
+        cx->forms |= CS_F_SORT | CS_F_TYPE;
+        return o->ok;
+    }
     if (comp) {
         /* a key a method gives, `b.cost()`: a row type that holds the item and its keys, the rows sorted, then the items
            in their order (a model tester's Rust series, walked ahead of round 1474) */
@@ -6188,7 +6325,7 @@ static bool rustSortBy(SCx *cx, const char *xs, const char *lt, int s, int e, SB
                 snprintf(kt[i], sizeof(kt[i]), "%s", F->ret);
                 snprintf(kv[i], sizeof(kv[i]), "%s(%s)", fnm, ev);
             } else {
-                const char *ft = fieldTy(T, keys[i]);
+                const char *ft = keys[i][0] == '@' ? NULL : fieldTy(T, keys[i]);
                 if (!keys[i][0] || !ft || (!isNum(ft) && strcmp(ft, "Text"))) return false;
                 snprintf(kn[i], sizeof(kn[i]), "%s", keys[i]);
                 snprintf(kt[i], sizeof(kt[i]), "%s", ft);
@@ -6428,6 +6565,34 @@ static bool rustLetPair(SCx *cx, int from, int to, SBuf *o) {
         if (k != n) return false;
         cx->forms |= CS_F_DECL;
         return o->ok;
+    }
+    if (n == 2 && g_t[ea].k == CS_K_ID && tIs(ea + 1, "(") && closeOf(ea + 1) == to - 1) {
+        /* `let (s, sErr) = parse(line);` of a `Result` function (Go's `s, err := parse(line)`): its pair, the text `""`
+           when it is `Ok` (a model tester's Go series, walked ahead of round 1478) */
+        char fnm[48];
+        tokText(ea, fnm, sizeof(fnm));
+        SFn *F = findFn(cx, fnm);
+        if (F && F->res) {
+            char args[1300];
+            SBuf ab;
+            binit(&ab, args, sizeof(args));
+            int k = 0;
+            for (int i = ea + 2; i < to - 1; k++) {
+                int e = findTop(i, to - 1, ",");
+                if (e < 0) e = to - 1;
+                XV y;
+                if (e == i || k >= F->np || !xSub(cx, i, e, &y) || y.opt || y.pipe || y.clo) return false;
+                if (!strcmp(F->pt[k], "Real")) asReal(&y);
+                bputf(&ab, "%s%s", k ? ", " : "", y.s);
+                i = e + 1;
+            }
+            if (k != F->np || !ab.ok) return false;
+            bputf(o, "let (%s, %s) = %s(%s);", nm[0], nm[1], fnm, args);
+            addVs(cx, nm[0], F->ret, end);
+            addVs(cx, nm[1], "Text", end);
+            cx->forms |= CS_F_DECL | CS_F_OPT;
+            return o->ok;
+        }
     }
     XV x;
     char pt[4][64];
@@ -9504,8 +9669,8 @@ static void learnAeth(SCx *cx, int l) {
             }
             continue;
         }
-        if (tIs(i, "let") && tIs(i + 1, "(") && g_t[i + 2].k == CS_K_ID && tIs(i + 3, ",") && g_t[i + 4].k == CS_K_ID &&
-            tIs(i + 5, ")") && tIs(i + 6, "=")) {
+        if (tIs(i, "let") && tIs(i + 1, "(") && (g_t[i + 2].k == CS_K_ID || tIs(i + 2, "_")) && tIs(i + 3, ",") &&
+            g_t[i + 4].k == CS_K_ID && tIs(i + 5, ")") && tIs(i + 6, "=")) {
             char a[48], b[48];
             tokText(i + 2, a, sizeof(a));
             tokText(i + 4, b, sizeof(b));
@@ -10921,6 +11086,11 @@ typedef struct {
     char errFn[16][48]; /* those of them that give `(T, error)` (round 1430) */
     int nerr;
     bool inErr; /* the function being read gives `(T, error)` */
+    char resFn[16][48]; /* those whose error a line reads as text, `%v` of `err`: Rust's `Result<T, String>` */
+    int nres;
+    bool errText; /* a line reads an `err` as text: `fmt.Sprintf("%v", err)`, `err.Error()` */
+    bool inRes;   /* the function being read is one of them */
+    bool eres[8]; /* an `err` that stands for the error's text, `""` when there is none, not a Bool */
     char tupFn[16][48]; /* the functions that give two other values, `(int, int)` (walked ahead of round 1432) */
     int ntup;
     bool inTup; /* the function being read is one of them */
@@ -11127,6 +11297,44 @@ static void goAddOptFn(GoSt *g, const char *a, const char *b, bool err) {
     if (err && g->nerr < 16 && !goIsErrFn(g, a, b)) snprintf(g->errFn[g->nerr++], sizeof(g->errFn[0]), "%.*s", (int)(b - a), a);
 }
 
+static bool goIsResFn(GoSt *g, const char *a, const char *b) {
+    for (int i = 0; i < g->nres; i++)
+        if (spanIs(a, b, g->resFn[i])) return true;
+    return false;
+}
+
+/* whether a Go line reads an error's text: `err` before a `)` or `.Error()`, `fmt.Sprintf("line %d: %v", n, err)` (a model
+   tester's Go series, walked ahead of round 1478) */
+static bool goReadsErrText(const char *a, const char *b) {
+    bool str = false;
+    for (const char *p = a; p < b; p++) {
+        if (str) {
+            if (*p == '\\') p++;
+            else if (*p == '"') str = false;
+            continue;
+        }
+        if (*p == '"') {
+            str = true;
+            continue;
+        }
+        if (!identStart(*p) || (p > a && (wordCh(p[-1]) || p[-1] == '.'))) continue;
+        const char *we = p;
+        while (we < b && wordCh(*we)) we++;
+        /* `err`, `err2`, `parseErr`: not `error`, `errors` */
+        bool en = we - p >= 3 && ((!strncmp(p, "err", 3) && !spanIs(p, we, "error") && !spanIs(p, we, "errors")) ||
+                                  (we - p > 3 && !strncmp(we - 3, "Err", 3)));
+        if (!en) {
+            p = we - 1;
+            continue;
+        }
+        const char *q = we;
+        if (startsWith(q, b, ".Error()")) return true;
+        while (q < b && *q == ' ') q++;
+        if (q < b && *q == ')') return true;
+    }
+    return false;
+}
+
 static bool goIsTupFn(GoSt *g, const char *a, const char *b) {
     for (int i = 0; i < g->ntup; i++)
         if (spanIs(a, b, g->tupFn[i])) return true;
@@ -11151,7 +11359,15 @@ static void goBindErr(GoSt *g, const char *ea, const char *eb, const char *ok) {
     if (slot >= 8) return;
     snprintf(g->ev[slot], sizeof(g->ev[0]), "%.*s", (int)(eb - ea), ea);
     snprintf(g->ok[slot], sizeof(g->ok[0]), "%s", ok);
+    g->eres[slot] = false;
     if (slot == g->ne) g->ne++;
+}
+
+/* `err` of `s, err := parse(line)`, a function that gives `Result<T, String>`: the error's text, `""` when it is `nil` */
+static void goBindErrText(GoSt *g, const char *ea, const char *eb, const char *tx) {
+    goBindErr(g, ea, eb, tx);
+    for (int i = 0; i < g->ne; i++)
+        if (spanIs(ea, eb, g->ev[i])) g->eres[i] = true;
 }
 
 /* the bracket that closes the one at c, within the line; NULL if none */
@@ -11478,6 +11694,18 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
             char q[64];
             if (e - c >= (long)sizeof(q)) return false;
             snprintf(q, sizeof(q), "%.*s", (int)(e - c), c);
+            if (dot && call && spanIs(dot + 1, e, "Error") && p + 1 < b && p[1] == ')') {
+                /* `err.Error()` of an error read as text: the text (walked ahead of round 1478) */
+                bool bound = false;
+                for (int i = 0; i < g->ne && !bound; i++)
+                    if (g->eres[i] && spanIs(c, dot, g->ev[i])) {
+                        bputf(o, "%s", g->ok[i]);
+                        bound = true;
+                    }
+                if (!bound) return false;
+                c = p + 2;
+                continue;
+            }
             if (dot && call && goIsSb(g, c, dot) && p + 1 < b && p[1] == ')' && (spanIs(dot + 1, e, "Len") || spanIs(dot + 1, e, "String"))) {
                 /* a `strings.Builder`'s `Len()` and `String()`: the text's (walked ahead of round 1432) */
                 bputf(o, "%.*s.%s()", (int)(dot - c), c, spanIs(dot + 1, e, "Len") ? "len" : "clone");
@@ -11602,7 +11830,39 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
                 if (!cb) return false;
                 const char *ia = ob + 1, *ib = cb;
                 trim(&ia, &ib);
-                if (ia != ib) return false;
+                if (ia != ib) {
+                    /* `map[string]int{"kim": 3, "al": 5}`: Rust's `HashMap::from([("kim", 3), ("al", 5)])` (a model
+                       tester's Go series, walked ahead of round 1478) */
+                    const char *ka[24], *kb[24];
+                    int ne = goSplit(ia, ib, ka, kb, 24);
+                    if (ne < 1) return false;
+                    bput(o, "HashMap::from([");
+                    for (int i = 0; i < ne; i++) {
+                        const char *col = NULL;
+                        bool str = false;
+                        int d = 0;
+                        for (const char *q2 = ka[i]; q2 < kb[i] && !col; q2++) {
+                            if (str) {
+                                if (*q2 == '\\') q2++;
+                                else if (*q2 == '"') str = false;
+                                continue;
+                            }
+                            if (*q2 == '"') str = true;
+                            else if (*q2 == '(' || *q2 == '[' || *q2 == '{') d++;
+                            else if (*q2 == ')' || *q2 == ']' || *q2 == '}') d--;
+                            else if (*q2 == ':' && d == 0) col = q2;
+                        }
+                        if (!col) return false;
+                        bput(o, i ? ", (" : "(");
+                        if (!goX(g, ka[i], col, o)) return false;
+                        bput(o, ", ");
+                        if (!goX(g, col + 1, kb[i], o)) return false;
+                        bput(o, ")");
+                    }
+                    bput(o, "])");
+                    c = cb + 1;
+                    continue;
+                }
                 bput(o, "HashMap::new()");
                 c = cb + 1;
                 continue;
@@ -11619,10 +11879,21 @@ static bool goX(GoSt *g, const char *a, const char *b, SBuf *o) {
                 continue;
             }
             if (!dot) {
-                /* `err != nil` is `!nOk` */
+                /* `err != nil` is `!nOk`; of an error read as text, `pErr != ""`, and `err` itself `pErr` */
                 for (int i = 0; i < g->ne; i++)
                     if (spanIs(c, e, g->ev[i])) {
                         const char *r = p;
+                        if (g->eres[i]) {
+                            if (startsWith(r, b, "!= nil") || startsWith(r, b, "== nil")) {
+                                bputf(o, "%s %c= \"\"", g->ok[i], *r);
+                                c = r + 6;
+                            } else {
+                                bputf(o, "%s", g->ok[i]);
+                                c = e;
+                            }
+                            done = true;
+                            break;
+                        }
                         if (startsWith(r, b, "!= nil")) {
                             bputf(o, "!%s", g->ok[i]);
                             c = r + 6;
@@ -11815,7 +12086,7 @@ static bool goFunc(GoSt *g, const char *a, const char *b, SBuf *o) {
         else bputf(o, "%s%.*s: %s", i ? ", " : "", (int)(nb - pa[i]), pa[i], !strcmp(ty[i], "String") ? "&str" : ty[i]);
     }
     bput(o, ")");
-    g->inOpt = g->inErr = g->inTup = false;
+    g->inOpt = g->inErr = g->inTup = g->inRes = false;
     /* a function's own `err`s: one of another function's is not this one's (round 1430) */
     g->ne = 0;
     if (ra < rb) {
@@ -11840,6 +12111,15 @@ static bool goFunc(GoSt *g, const char *a, const char *b, SBuf *o) {
                 return o->ok;
             }
             if (nt != 2 || !goType(ta[0], tb[0], rt, sizeof(rt))) return false;
+            if (spanIs(ta[1], tb[1], "error") && goIsResFn(g, a, p)) {
+                /* `(T, error)` whose error a line reads as text, `%v` of `err`: Rust's `Result<T, String>` (a model
+                   tester's Go series, walked ahead of round 1478) */
+                bputf(o, " -> Result<%s, String>", rt);
+                g->inRes = g->inErr = true;
+                goAddOptFn(g, a, p, true);
+                bput(o, " {");
+                return o->ok;
+            }
             bputf(o, " -> Option<%s>", rt);
             g->inOpt = true;
             g->inErr = spanIs(ta[1], tb[1], "error");
@@ -11870,6 +12150,37 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
         }
         const char *pa[3], *pb[3];
         int n = goSplit(ea, eb, pa, pb, 3);
+        if (g->inRes) {
+            /* `return s, nil` is `Ok(s)`, `return Score{}, errors.New("...")` or `fmt.Errorf(...)` `Err(...)` */
+            if (n != 2) return false;
+            if (spanIs(pa[1], pb[1], "nil")) {
+                bput(o, "return Ok(");
+                if (!goX(g, pa[0], pb[0], o)) return false;
+                bput(o, ");");
+                return o->ok;
+            }
+            const char *xa = pa[1], *xb = pb[1];
+            bput(o, "return Err(");
+            if (startsWith(xa, xb, "errors.New(") && xb[-1] == ')' && goClose(xa + 10, xb) == xb - 1) {
+                const char *ia = xa + 11, *ib = xb - 1;
+                trim(&ia, &ib);
+                bput(o, "String::from(");
+                if (!goX(g, ia, ib, o)) return false;
+                bput(o, ")");
+            } else if (startsWith(xa, xb, "fmt.Errorf(") && xb[-1] == ')' && goClose(xa + 10, xb) == xb - 1) {
+                if (!goPrint(g, "Sprintf", xa + 10, xb, o)) return false;
+            } else {
+                bool bound = false;
+                for (int i = 0; i < g->ne; i++)
+                    if (g->eres[i] && spanIs(xa, xb, g->ev[i])) {
+                        bputf(o, "%s", g->ok[i]);
+                        bound = true;
+                    }
+                if (!bound) return false;
+            }
+            bput(o, ");");
+            return o->ok;
+        }
         if (g->inOpt) {
             if (n != 2) return false;
             if (g->inErr ? !spanIs(pa[1], pb[1], "nil") : spanIs(pa[1], pb[1], "false")) bput(o, "return None;");
@@ -12014,6 +12325,7 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
             if (slot < 8) {
                 snprintf(g->ev[slot], sizeof(g->ev[0]), "%.*s", (int)(nb[1] - na[1]), na[1]);
                 snprintf(g->ok[slot], sizeof(g->ok[0]), "%s", okn);
+                g->eres[slot] = false;
                 if (slot == g->ne) g->ne++;
             }
             return o->ok;
@@ -12036,6 +12348,27 @@ static bool goSimple(GoSt *g, const char *a, const char *b, SBuf *o) {
             }
             const char *pp = ea[0];
             while (pp < eb[0] && wordCh(*pp)) pp++;
+            if (pp < eb[0] && *pp == '(' && goIsResFn(g, ea[0], pp)) {
+                /* `s, err := parse(line)`, a function whose error a line reads as text: `err` is the pair's text, `""`
+                   when it is `nil` (a model tester's Go series, walked ahead of round 1478) */
+                if (nb[0] - na[0] > 28 || nb[1] - na[1] > 28 || (spanIs(na[0], nb[0], "_") && spanIs(na[1], nb[1], "_")))
+                    return false;
+                char en[40], vn[48];
+                /* `_, err2 := parse(x)`: the text keeps the error's own name, and the value, which Aether must name
+                   (`_` is a name there), is `err2Value` */
+                if (spanIs(na[0], nb[0], "_")) {
+                    snprintf(en, sizeof(en), "%.*s", (int)(nb[1] - na[1]), na[1]);
+                    snprintf(vn, sizeof(vn), "%sValue", en);
+                } else {
+                    snprintf(en, sizeof(en), "%.*sErr", (int)(nb[0] - na[0]), na[0]);
+                    snprintf(vn, sizeof(vn), "%.*s", (int)(nb[0] - na[0]), na[0]);
+                }
+                bputf(o, "let (%s, %s) = ", vn, en);
+                if (!goX(g, ea[0], eb[0], o)) return false;
+                bput(o, ";");
+                if (!spanIs(na[1], nb[1], "_")) goBindErrText(g, na[1], nb[1], en);
+                return o->ok;
+            }
             if (pp < eb[0] && *pp == '(' && goIsErrFn(g, ea[0], pp)) {
                 /* `b, err := f(x)`, a function that gives `(T, error)`: `err` is the Bool's negation (round 1430) */
                 if (spanIs(na[0], nb[0], "_") || nb[0] - na[0] > 28) return false;
@@ -12208,7 +12541,21 @@ static bool goCmpKey(const char *xs, const char *vi, const char *vj, const char 
     snprintf(pi, sizeof(pi), "%s[%s]", xs, vi);
     snprintf(pj, sizeof(pj), "%s[%s]", xs, vj);
     bool lI = startsWith(la, lb, pi), lJ = startsWith(la, lb, pj);
-    if (!lI && !lJ) return false;
+    if (!lI && !lJ) {
+        /* `m[xs[i]] > m[xs[j]]`: a map's value for each item, `m[b].cmp(&m[a])` (a model tester's Go series, walked ahead
+           of round 1478) */
+        const char *mb = memchr(la, '[', (size_t)(lb - la));
+        if (!mb || mb == la || lb[-1] != ']' || !goMap(&g_gs, la, mb)) return false;
+        size_t ml = (size_t)(mb - la);
+        bool mI = spanIs(mb + 1, lb - 1, pi), mJ = spanIs(mb + 1, lb - 1, pj);
+        if (!mI && !mJ) return false;
+        if ((size_t)(rb - ra) != ml + strlen(mI ? pj : pi) + 2 || memcmp(ra, la, ml) || ra[ml] != '[' ||
+            !spanIs(ra + ml + 1, rb - 1, mI ? pj : pi) || rb[-1] != ']')
+            return false;
+        bool up = mI == (*op == '<');
+        bputf(o, "%.*s[%c].cmp(&%.*s[%c])", (int)ml, la, up ? 'a' : 'b', (int)ml, la, up ? 'b' : 'a');
+        return o->ok;
+    }
     const char *ls = la + strlen(lI ? pi : pj), *rs;
     if (!startsWith(ra, rb, lI ? pj : pi)) return false;
     rs = ra + strlen(lI ? pj : pi);
@@ -12630,6 +12977,7 @@ static bool goAethLine(GoSt *g, const char *a, const char *b) {
                 if (!strcmp(g->ev[i], "err")) slot = i;
             snprintf(g->ev[slot], sizeof(g->ev[0]), "err");
             snprintf(g->ok[slot], sizeof(g->ok[0]), "%.*s", (int)(ob - oa), oa);
+            g->eres[slot] = false;
             if (slot == g->ne) g->ne++;
         }
         return true;
@@ -12863,6 +13211,10 @@ static const char *goRewrite(const char *src) {
             const char *na = c;
             while (c < b && wordCh(*c)) c++;
             if (c > na && *c == '(') goAddOptFn(g, na, c, errF);
+            /* one whose error a line may read as text: Rust's `Result<T, String>`, not of a text (walked ahead of round
+               1478) */
+            if (c > na && *c == '(' && errF && !hasText(a, b, "(string, error)") && g->nres < 16 && c - na < 48)
+                snprintf(g->resFn[g->nres++], sizeof(g->resFn[0]), "%.*s", (int)(c - na), na);
         } else if (startsWord(a, b, "func") && b > a && b[-1] == '{') {
             /* a function that gives two other values, `func minMax(xs []int) (int, int) {` (walked ahead of round 1432) */
             const char *c = a + 4;
@@ -12907,7 +13259,10 @@ static const char *goRewrite(const char *src) {
                     }
             }
         }
+        if (!startsWord(a, b, "func") && goReadsErrText(a, b)) g->errText = true;
     }
+    /* `(T, error)` is Rust's `Result<T, String>` only where a line reads an error as text */
+    if (!g->errText) g->nres = 0;
     SBuf o;
     binit(&o, out, cap);
     bool inCmt = false;

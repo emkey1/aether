@@ -1,0 +1,4 @@
+`let wins: Map[Text, Int] = {"kim": 3, "al": 5, "bo": 3, "cy": 1};`
+`loop n in keys(wins) {`
+`type NameRow { name: Text; win: Int; } let nameRows: NameRow[] = []; loop name in names { nameRows = nameRows + [new NameRow { name: name, win: get(wins, name, 0) }]; } nameRows = sorted_by_desc(sorted_by(nameRows, "name"), "win"); names = []; loop row in nameRows { names = names + [row.name]; }`
+!still Go

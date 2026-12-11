@@ -1,0 +1,10 @@
+`fn parseItem(name: Text, raw: Text) -> (Item, Text) {`
+`ret (new Item { }, "no name");`
+`ret (new Item { }, "bad price for " + name + ": " + raw);`
+`ret (new Item { Name: name, Price: n }, "");`
+`let (it, itErr) = parseItem("tea", "3");`
+`if itErr == "" {`
+`let (err2Value, err2) = parseItem("cake", "x");`
+`fx { println("error: ", err2); }`
+`fx { println(err3); }`
+!still Go
