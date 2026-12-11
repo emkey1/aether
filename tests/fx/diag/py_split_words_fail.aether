@@ -1,0 +1,13 @@
+def main():
+    lines = ["ann  math 91", " bob art 7 ", "cy"]
+    for raw in lines:
+        parts = raw.split()
+        if len(parts) != 3:
+            print("skip:", raw)
+            continue
+        name = parts[0].title()
+        subject = parts[1].capitalize()
+        print(name, subject, int(parts[2]))
+
+
+main()

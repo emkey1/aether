@@ -1,0 +1,4 @@
+so in Aether the line is `fn low_high(xs: Int[]) -> (Int, Int) {`
+`ret (lo, hi);`
+`let (lo, hi) = low_high([4, 9, 2, 7]);`
+!still Python

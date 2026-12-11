@@ -1,0 +1,5 @@
+`let entries: Entry[] = [new Entry { name: "Ann", subject: "math", score: 91 }, new Entry { name: "Bob", subject: "art", score: 52 }, new Entry { name: "Ann", subject: "art", score: 77 }, new Entry { name: "Bob", subject: "math", score: 48 }];`
+`let by_name: Map[Text, Entry[]] = {};`
+let best: Entry = by_name[name][0]; loop x2 in by_name[name] { if x2.score > best.score { best = x2; } } fx { println(name, " ", best.subject); } }
+`fx { println(join(subjects, ", ")); }`
+!still Python

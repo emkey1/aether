@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-10
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1436, the second task of a Python series.
+
+- `def f(xs):` that does `return lo, hi` (and never `return None`) is `fn f(xs: Int[]) -> (Int, Int) {` with
+  `ret (lo, hi);`, and `lo, hi = f(xs)` is `let (lo, hi) = f(xs);`.
+- `raw.split()` with no separator is a loop over `split(raw, " ")` that keeps the words that are not empty;
+  `s.title()` and `s.capitalize()` are `upper(s[0..1]) + lower(s[1..])`.
+- `m.setdefault(k, []).append(e)` of records is a `Map[Text, Entry[]]`, and `[Entry(...), Entry(...)]` a list of them.
+- `mean(xs)` is `real(sum(xs)) / real(length(xs))`, and `mean(x.score for x in xs)` a total and a count in a loop.
+- `sorted(m, key=lambda n: (-mean(...), n))` sorts a map's keys through a record of keys, with the key's own loop
+  inside the loop that fills it; `max(m[k], key=lambda x: x.score)` is a loop that keeps the first largest, over any
+  list of records.
+- `{e.name for e in xs if ...}` and `sorted({...})` are lists filled in a loop with each item once, then `sorted`;
+  `[x.score for x in m[k]]` over a list of records is told as well.
+- The types a program's lines give each other are learned until no more change, so a chain of them (the list a
+  function fills, the pair it gives, the map the pair's list goes in) is told whole.
+
 ## 2026-12-11-9
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

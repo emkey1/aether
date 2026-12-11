@@ -1,0 +1,17 @@
+def low_high(xs):
+    lo = xs[0]
+    hi = xs[0]
+    for x in xs:
+        if x < lo:
+            lo = x
+        if x > hi:
+            hi = x
+    return lo, hi
+
+
+def main():
+    lo, hi = low_high([4, 9, 2, 7])
+    print(lo, hi)
+
+
+main()

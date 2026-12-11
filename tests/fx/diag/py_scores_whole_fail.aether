@@ -1,0 +1,52 @@
+# scores: name subject score
+from dataclasses import dataclass
+from statistics import mean
+
+PASS = 50
+
+@dataclass
+class Entry:
+    name: str
+    subject: str
+    score: int
+
+def read_entries(lines):
+    entries = []
+    bad = 0
+    for raw in lines:
+        parts = raw.split()
+        if len(parts) != 3 or not parts[2].isdigit():
+            bad += 1
+            continue
+        score = int(parts[2])
+        if score > 100:
+            bad += 1
+            continue
+        entries.append(Entry(parts[0].title(), parts[1].lower(), score))
+    return entries, bad
+
+def main():
+    lines = [
+        "ann math 91", "bob Math 48", "ann art 77", "cy math 66",
+        "bob art 52", "dee math x", "cy art", "ann chem 85",
+        "eve math 101", "bob chem 39", "cy chem 70", "  dee  art  88 ",
+    ]
+    entries, bad = read_entries(lines)
+    by_name = {}
+    for e in entries:
+        by_name.setdefault(e.name, []).append(e)
+    ranked = sorted(by_name, key=lambda n: (-mean(x.score for x in by_name[n]), n))
+    for name in ranked:
+        scores = [x.score for x in by_name[name]]
+        best = max(by_name[name], key=lambda x: x.score)
+        print(f"{name:<4} {mean(scores):5.1f}  best {best.subject}")
+    subjects = sorted({e.subject for e in entries})
+    for s in subjects:
+        got = [e.score for e in entries if e.subject == s]
+        print(f"{s}: {len(got)} scores, top {max(got)}")
+    retake = sorted({e.name for e in entries if e.score < PASS})
+    print("retake:", ", ".join(retake) if retake else "none")
+    print(f"bad lines: {bad}")
+
+if __name__ == "__main__":
+    main()

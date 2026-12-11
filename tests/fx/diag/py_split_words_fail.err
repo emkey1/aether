@@ -1,0 +1,4 @@
+`let parts: Text[] = []; loop word in split(raw, " ") { if word != "" { parts = parts + [word]; } }`
+`let name: Text = upper(parts[0][0..1]) + lower(parts[0][1..]);`
+`let subject: Text = upper(parts[1][0..1]) + lower(parts[1][1..]);`
+!still Python

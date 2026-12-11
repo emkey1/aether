@@ -1,0 +1,25 @@
+from dataclasses import dataclass
+from statistics import mean
+
+
+@dataclass
+class Entry:
+    name: str
+    subject: str
+    score: int
+
+
+def main():
+    entries = [Entry("Ann", "math", 91), Entry("Bob", "art", 52), Entry("Ann", "art", 77), Entry("Bob", "math", 48)]
+    by_name = {}
+    for e in entries:
+        by_name.setdefault(e.name, []).append(e)
+    ranked = sorted(by_name, key=lambda n: (-mean(x.score for x in by_name[n]), n))
+    for name in ranked:
+        best = max(by_name[name], key=lambda x: x.score)
+        print(name, best.subject)
+    subjects = sorted({e.subject for e in entries})
+    print(", ".join(subjects))
+
+
+main()

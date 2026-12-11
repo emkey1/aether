@@ -1,0 +1,15 @@
+this is Python: in Aether a comment starts with `//`, not `#`, so the line is `// scores: name subject score`.
+`fn read_entries(lines: Text[]) -> (Entry[], Int) {`
+`let parts: Text[] = []; loop word in split(raw, " ") { if word != "" { parts = parts + [word]; } }`
+`entries = entries + [new Entry { name: upper(parts[0][0..1]) + lower(parts[0][1..]), subject: lower(parts[1]), score: score }];`
+`ret (entries, bad);`
+`let (entries, bad) = read_entries(lines);`
+`let by_name: Map[Text, Entry[]] = {};`
+`loop e in entries { by_name[e.name] = get(by_name, e.name, []) + [e]; }`
+loop n in keys(by_name) { let total: Int = 0; let count: Int = 0; loop x in by_name[n] { total = total + x.score; count = count + 1; } keyed = keyed + [new Keyed { item: n, k1: real(total) / real(count), k2: n }]; }
+with `type Keyed { item: Text; k1: Real; k2: Text; }` at the top level, before line
+`let best: Entry = by_name[name][0]; loop x2 in by_name[name] { if x2.score > best.score { best = x2; } }`
+format_float(real(sum(scores)) / real(length(scores)), 1)
+`let subjects: Text[] = []; loop e in entries { if !contains(subjects, e.subject) { subjects = subjects + [e.subject]; } } subjects = sorted(subjects);`
+`let retake: Text[] = []; loop e in entries { if e.score < PASS { if !contains(retake, e.name) { retake = retake + [e.name]; } } } retake = sorted(retake);`
+!still Python
