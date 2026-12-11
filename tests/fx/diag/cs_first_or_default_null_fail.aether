@@ -1,0 +1,20 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+record Item(string Name, int Size);
+
+class Program
+{
+    static void Main()
+    {
+        var items = new List<Item> { new Item("ash", 3), new Item("oak", 12) };
+        var big = items.FirstOrDefault(i => i.Size > 10);
+        Console.WriteLine(big != null ? $"big: {big.Name}" : "none big");
+        var huge = items.FirstOrDefault(i => i.Size > 99);
+        if (huge == null) Console.WriteLine("none huge");
+        else Console.WriteLine(huge.Name);
+        var n = items.Select(i => i.Size).FirstOrDefault(s => s > 50);
+        Console.WriteLine(n);
+    }
+}

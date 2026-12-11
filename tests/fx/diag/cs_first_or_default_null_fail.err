@@ -1,0 +1,5 @@
+let hasBig: Bool = length(bigItems) > 0; let big: Item = new Item { }; if hasBig { big = bigItems[0]; }`
+`fx { println((if hasBig { "big: " + big.Name } else { "none big" })); }`
+`else { fx { println(huge.Name); } }`
+let n: Int = if length(nItems) > 0 { nItems[0] } else { 0 };`
+!still C#

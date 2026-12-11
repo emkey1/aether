@@ -1,0 +1,6 @@
+`fn Range(xsArg: Real[]) -> (Real, Real) {`
+`ret (min_of(xsArg), max_of(xsArg));`
+`let (lo, hi) = Range(xs);`
+`let n: Int = parse_int(format_float(x, 0));`
+`fx { println(x, " -> ", n, " ", parse_float(format_float(x * 3.0, 1))); }`
+!still C#

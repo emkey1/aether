@@ -1006,6 +1006,7 @@ typedef struct {
     char src[300], ev[32], body[700], cur[300];
     /* `.whitespaces`, `>` as an argument */
     bool sym;
+    bool rnd0; /* `Math.Round(x)`, `parse_float(format_float(x, 0))`: `(int)` of it is `parse_int(...)` */
     /* `m[k, default: d]`: has makes the entry, src is the entry */
     bool dfl;
     /* a LINQ sort: its source and its keys, the first key first */
@@ -1050,7 +1051,7 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     snprintf(v->t, sizeof(v->t), "%s", t);
     v->pr = pr;
     v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = v->tree = v->ins = v->cmp = false;
-    v->mref = v->cmpr = v->done = v->mget = v->pk = false;
+    v->mref = v->cmpr = v->done = v->mget = v->pk = v->rnd0 = false;
     v->nsk = v->nck = v->ntp = 0;
     v->has[0] = '\0';
     return true;
@@ -1934,6 +1935,14 @@ static bool xStatic(SCx *cx, int i, XV *v) {
                 asReal(&a[1].v);
             }
             ok = xset(v, a[0].v.t, CS_P_ATOM, "%s_of([%s, %s])", m[1] == 'a' ? "max" : "min", a[0].v.s, a[1].v.s);
+        } else if (!strcmp(m, "Round") && !g_java && (na == 1 || (na == 2 && !strcmp(a[1].v.t, "Int"))) &&
+                   isNum(a[0].v.t)) {
+            /* `Math.Round(x)` rounds a half to even, as `format_float` does and `round` does not (`round(2.5)` is 3,
+               C#'s 2): `parse_float(format_float(x, 0))`, and `(int)Math.Round(x)` `parse_int(...)` (a model tester's
+               C# series, walked ahead of round 1468) */
+            asReal(&a[0].v);
+            ok = xset(v, "Real", CS_P_ATOM, "parse_float(format_float(%s, %s))", a[0].v.s, na == 2 ? a[1].v.s : "0");
+            if (ok && na == 1) v->rnd0 = true;
         } else if (!strcmp(m, "Abs") && na == 1 && isNum(a[0].v.t)) ok = xset(v, a[0].v.t, CS_P_ATOM, "abs(%s)", a[0].v.s);
         else if (!strcmp(m, "Sqrt") && na == 1 && isNum(a[0].v.t)) {
             asReal(&a[0].v);
@@ -2320,6 +2329,62 @@ static bool linqSort(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
         cx->forms |= CS_F_SORT | CS_F_LINQ;
         return xset(v, r->t, CS_P_ATOM, "%s(%s)", desc ? "sorted_desc" : "sorted", r->s);
     }
+    if (!then && !g_java && !g_rust && findTy(cx, et) && strncmp(k.s, "zzK.", 4) && strstr(k.s, "zzK") &&
+        (isNum(k.t) || !strcmp(k.t, "Text")) && wordOnly(r->s)) {
+        /* a key worked out from the item, `r => r.Mean` of a computed property: a row type that holds the item and
+           its key, the rows sorted, then the items in their order (a model tester's C# series, walked ahead of round
+           1468) */
+        char ev[48], lb[48], rt[48], rtb[48], rows[48], rowsb[48], kf[40] = "key", rowv[48];
+        lowFirst(et, lb, sizeof(lb));
+        freshName(cx, lb, ev, sizeof(ev));
+        XV kx;
+        int mark = cx->nv;
+        SVar *iv = addVs(cx, ev, et, cx->line);
+        if (iv) iv->line = cx->line;
+        bool ok = xCloBody(cx, f, et, ev, NULL, NULL, &kx);
+        cx->nv = mark;
+        if (!ok || kx.opt || kx.pipe || strcmp(kx.t, k.t)) return false;
+        const char *op = strchr(k.s, '(');
+        if (op && op > k.s && !strcmp(op, "(zzK)")) {
+            char fnm[40];
+            snprintf(fnm, sizeof(fnm), "%.*s", (int)(op - k.s), k.s);
+            if (wordOnly(fnm)) lowFirst(fnm, kf, sizeof(kf));
+        }
+        if (!strcmp(kf, ev)) snprintf(kf, sizeof(kf), "key");
+        snprintf(rtb, sizeof(rtb), "%sRow", et);
+        snprintf(rt, sizeof(rt), "%s", rtb);
+        for (int q = 2; q < 9 && findTy(cx, rt); q++) snprintf(rt, sizeof(rt), "%s%d", rtb, q);
+        snprintf(rowsb, sizeof(rowsb), "%sRows", ev);
+        freshName(cx, rowsb, rows, sizeof(rows));
+        if (findTy(cx, rt) || cx->nty >= 24) return false;
+        if (!preAdd(cx, "type %s { %s: %s; %s: %s; } let %s: %s[] = []; loop %s in %s { %s = %s + [new %s { %s: %s, %s: %s }]; } "
+                        "%s = %s(%s, \"%s\");",
+                    rt, ev, et, kf, k.t, rows, rt, ev, r->s, rows, rows, rt, ev, ev, kf, kx.s, rows,
+                    desc ? "sorted_by_desc" : "sorted_by", rows, kf))
+            return false;
+        STy *T = &cx->ty[cx->nty++];
+        memset(T, 0, sizeof(*T));
+        snprintf(T->name, sizeof(T->name), "%s", rt);
+        T->nf = 2;
+        snprintf(T->fn[0], sizeof(T->fn[0]), "%s", ev);
+        snprintf(T->ft[0], sizeof(T->ft[0]), "%s", et);
+        snprintf(T->fn[1], sizeof(T->fn[1]), "%s", kf);
+        snprintf(T->ft[1], sizeof(T->ft[1]), "%s", k.t);
+        char rlt[64];
+        snprintf(rlt, sizeof(rlt), "%s[]", rt);
+        addVs(cx, rows, rlt, scopeEnd(cx, cx->line));
+        freshName(cx, "row", rowv, sizeof(rowv));
+        SVar *rv = addVs(cx, rowv, rt, cx->line);
+        if (rv) rv->line = cx->line;
+        xset(v, et, CS_P_ATOM, "%s.%s", rowv, ev);
+        v->pipe = true;
+        snprintf(v->src, sizeof(v->src), "%s", rows);
+        snprintf(v->ev, sizeof(v->ev), "%s", rowv);
+        snprintf(v->body, sizeof(v->body), "@@");
+        snprintf(v->cur, sizeof(v->cur), "%s.%s", rowv, ev);
+        cx->forms |= CS_F_SORT | CS_F_LINQ | CS_F_TYPE;
+        return true;
+    }
     if (strncmp(k.s, "zzK.", 4) || !wordOnly(k.s + 4) || !findTy(cx, et)) return false;
     snprintf(field, sizeof(field), "%s", k.s + 4);
     char t[64];
@@ -2410,6 +2475,21 @@ static bool linqAgg(SCx *cx, XV *r, const char *m, XV *f, XV *v) {
     if (!strcmp(m, "Count")) return xset(v, "Int", CS_P_ATOM, "length(%s)", l.s);
     if (!strcmp(m, "Any")) return xset(v, "Bool", CS_P_CMP, "length(%s) > 0", l.s);
     if (!strcmp(m, "All")) return xset(v, "Bool", CS_P_CMP, "length(%s) == 0", l.s);
+    if (!strcmp(m, "FirstOrDefault") && !g_java && !g_rust) {
+        /* nothing passes: a number's zero, `false`, and otherwise `null`, a value with a `Bool` that says it is there;
+           it was told `items[0]`, which stops the program on an empty list (a model tester's C# series, walked ahead
+           of round 1468) */
+        if (isNum(et) || !strcmp(et, "Bool")) {
+            char zero[64];
+            zeroOf(et, zero, sizeof(zero));
+            return xset(v, et, CS_P_TERN, "if length(%s) > 0 { %s[0] } else { %s }", l.s, l.s, zero);
+        }
+        if (isList(et) || isMap(et) || !wordOnly(l.s)) return false;
+        if (!xset(v, et, CS_P_ATOM, "%s[0]", l.s)) return false;
+        v->opt = true;
+        snprintf(v->has, sizeof(v->has), "length(%s) > 0", l.s);
+        return true;
+    }
     if (!strcmp(m, "First") || !strcmp(m, "FirstOrDefault")) return xset(v, et, CS_P_ATOM, "%s[0]", l.s);
     if (!strcmp(m, "Last")) return xset(v, et, CS_P_ATOM, "%s[length(%s) - 1]", l.s, l.s);
     return false;
@@ -3137,6 +3217,21 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
             snprintf(st, sizeof(st), "if %s != \"\" { @@ }", v->ev);
             return pipeWrap(v, st);
         }
+        if (call && na == 1 && !strcmp(a[0].v.t, "Text") && !strcmp(m, "IndexOf") && !g_java && !g_rust)
+            /* `line.IndexOf(':')`: the first place, `-1` when it is not there (a model tester's C# series, walked ahead
+               of round 1468) */
+            return xset(v, "Int", CS_P_ATOM, "index_of(%s, %s)", r->s, a[0].v.s);
+        if (call && (na == 1 || (na == 2 && !strcmp(a[1].v.t, "Text"))) && !strcmp(a[0].v.t, "Int") &&
+            (!strcmp(m, "PadRight") || !strcmp(m, "PadLeft")) && !g_java && !g_rust && !r->pipe && !r->opt) {
+            /* `s.PadRight(4)`: the text, then spaces up to 4 characters, none when it is longer; `PadLeft` the spaces
+               first; `PadLeft(3, '0')` zeros */
+            XV w = *r;
+            paren(&w, CS_P_MUL);
+            paren(&a[0].v, CS_P_ADD + 1);
+            const char *pc = na == 2 ? a[1].v.s : "\" \"";
+            if (m[3] == 'R') return xset(v, "Text", CS_P_ADD, "%s + repeat(%s, %s - length(%s))", w.s, pc, a[0].v.s, r->s);
+            return xset(v, "Text", CS_P_ADD, "repeat(%s, %s - length(%s)) + %s", pc, a[0].v.s, r->s, w.s);
+        }
         if (call && na == 1 && !strcmp(a[0].v.t, "Text")) {
             if (!strcmp(m, "Contains")) return xset(v, "Bool", CS_P_ATOM, "contains(%s, %s)", r->s, a[0].v.s);
             if (!strcmp(m, "StartsWith")) return xset(v, "Bool", CS_P_ATOM, "starts_with(%s, %s)", r->s, a[0].v.s);
@@ -3848,6 +3943,15 @@ static bool xAtom(SCx *cx, XV *v) {
             return false;
         }
     }
+    if (tIs(i, "StringSplitOptions") && i + 2 < g_lim && tIs(i + 1, ".") && !g_java && !g_rust &&
+        (tIs(i + 2, "RemoveEmptyEntries") || tIs(i + 2, "None")) && !findV(cx, t->a, t->b)) {
+        /* `Split(';', StringSplitOptions.RemoveEmptyEntries)`: the option Split reads (a model tester's C# series, walked
+           ahead of round 1468) */
+        g_p = i + 3;
+        if (!xset(v, "", CS_P_ATOM, "StringSplitOptions.%.*s", (int)(g_t[i + 2].b - g_t[i + 2].a), g_t[i + 2].a)) return false;
+        v->sym = true;
+        return true;
+    }
     if (t->k == CS_K_ID && i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID && !tIs(i + 3, "(") &&
         !findV(cx, t->a, t->b)) {
         /* a class's constant, `Loan.Limit`, is the program's `Limit` */
@@ -3906,6 +4010,9 @@ static bool xAtom(SCx *cx, XV *v) {
             XV x;
             if (!xUn(cx, &x) || !isNum(x.t) || x.opt || x.pipe) return false;
             cx->forms |= CS_F_CONV;
+            if (x.rnd0 && !strcmp(ct, "Int") && !strncmp(x.s, "parse_float(", 12))
+                /* `(int)Math.Round(x)`: the whole number itself */
+                return xset(v, "Int", CS_P_ATOM, "parse_int(%s", x.s + 12);
             if (!strcmp(ct, "Real")) {
                 asReal(&x);
                 *v = x;
@@ -4386,17 +4493,48 @@ static bool xOr(SCx *cx, XV *v) {
     return true;
 }
 
+/* `x != null` (or `x == null`) from c0 to c1 of an optional variable x: x, and in eq whether the test is `==` */
+static SVar *nullTest(SCx *cx, int c0, int c1, bool *eq) {
+    if (g_java || g_rust || g_go || g_ts || c1 != c0 + 3 || g_t[c0].k != CS_K_ID || !tIs(c0 + 2, "null") ||
+        !(tIs(c0 + 1, "!=") || tIs(c0 + 1, "==")))
+        return NULL;
+    char nm[48];
+    tokText(c0, nm, sizeof(nm));
+    SVar *nv = findVs(cx, nm);
+    if (!nv || !nv->has[0] || nv->alias[0]) return NULL;
+    *eq = tIs(c0 + 1, "==");
+    return nv;
+}
+
 /* `c ? a : b` */
 static bool xTern(SCx *cx, XV *v) {
+    int c0 = g_p;
     if (!xOr(cx, v)) return false;
     if (at("?")) {
+        bool eq = false;
+        SVar *nv = nullTest(cx, c0, g_p, &eq);
+        char saved[sizeof(nv->has)] = "";
         g_p++;
         int colon = findTop(g_p, g_lim, ":");
         if (colon < 0 || strcmp(v->t, "Bool")) return false;
         XV a, b;
-        if (!xSub(cx, g_p, colon, &a)) return false;
+        /* `hot != null ? $"first hot: {hot.Sensor}" : "none hot"`: hot is there in the first (a model tester's C#
+           series, walked ahead of round 1468) */
+        if (nv && !eq) {
+            snprintf(saved, sizeof(saved), "%s", nv->has);
+            nv->has[0] = '\0';
+        }
+        bool ok = xSub(cx, g_p, colon, &a);
+        if (nv && !eq) snprintf(nv->has, sizeof(nv->has), "%s", saved);
+        if (!ok) return false;
         g_p = colon + 1;
-        if (!xTern(cx, &b) || a.opt || b.opt) return false;
+        if (nv && eq) {
+            snprintf(saved, sizeof(saved), "%s", nv->has);
+            nv->has[0] = '\0';
+        }
+        ok = xTern(cx, &b);
+        if (nv && eq) snprintf(nv->has, sizeof(nv->has), "%s", saved);
+        if (!ok || a.opt || b.opt) return false;
         if (isNum(a.t) && isNum(b.t) && strcmp(a.t, b.t)) {
             asReal(&a);
             asReal(&b);
@@ -7186,12 +7324,24 @@ static bool xIf(SCx *cx, int from, int to, SBuf *o) {
     /* the body: a block, or one statement (an inner `if` keeps its own `else`) */
     int bodyEnd = csStmtEnd(k, to);
     if (bodyEnd < 0) return false;
-    if (!xBody(cx, k, bodyEnd, NULL, o)) return false;
+    /* `if (hot != null) ...`: hot is there in the body, and after `== null` in the `else` (a model tester's C#
+       series, walked ahead of round 1468) */
+    bool eq = false;
+    SVar *nv = nullTest(cx, from + 2, cp, &eq);
+    char saved[sizeof(((SVar *)0)->has)] = "";
+    if (nv) snprintf(saved, sizeof(saved), "%s", nv->has);
+    if (nv && !eq) nv->has[0] = '\0';
+    ok = xBody(cx, k, bodyEnd, NULL, o);
+    if (nv && !eq) snprintf(nv->has, sizeof(nv->has), "%s", saved);
+    if (!ok) return false;
     k = bodyEnd;
     if (k < to && tIs(k, "else")) {
         bput(o, " else ");
         if (tIs(k + 1, "if")) return xIf(cx, k + 1, to, o);
-        if (!xBody(cx, k + 1, to, NULL, o)) return false;
+        if (nv && eq) nv->has[0] = '\0';
+        ok = xBody(cx, k + 1, to, NULL, o);
+        if (nv && eq) snprintf(nv->has, sizeof(nv->has), "%s", saved);
+        if (!ok) return false;
         k = to;
     } else if (k == to && !g_rust && !g_go && !g_ts && cp == from + 5 && g_t[from + 2].k == CS_K_ID &&
                tIs(from + 3, "==") && tIs(from + 4, "null") && csLeaves(cp + 1, bodyEnd)) {
@@ -8357,6 +8507,10 @@ static bool xStmt(SCx *cx, int from, int to, SBuf *o) {
             ok = xBody(cx, cp + 1, to, binds, &b);
         }
     } else if (declAt(cx, from, to, ty, sizeof(ty), &nullable) > 0) ok = xDecl(cx, from, to, &b);
+    else if (tIs(from, "var") && tIs(from + 1, "(") && !g_java && !g_rust)
+        /* `var (lo, hi) = Range(r.Values);`: a tuple's parts, a name each (a model tester's C# series, walked ahead of
+           round 1468) */
+        ok = rustLetPair(cx, from, to, &b);
     else {
         int op = -1;
         static const char *const aops[] = { "=", "+=", "-=", "*=", "/=", "%=", NULL };
@@ -9095,6 +9249,11 @@ static bool methodHead(int k, int *nmTok, int *cp) {
         tIs(k, "var") || tIs(k, "using") || tIs(k, "case"))
         return false;
     int te = tIs(k, "void") ? k + 1 : typeEnd(k, g_nt);
+    if (tIs(k, "(") && !g_java && !g_rust) {
+        /* `static (double Min, double Max) Range(List<double> xs)`: a method that gives a tuple */
+        int tc = closeOf(k);
+        te = tc > k ? tc + 1 : -1;
+    }
     if (te < 0 || te >= g_nt || g_t[te].k != CS_K_ID || isKeyword(te) || !tIs(te + 1, "(")) return false;
     int c = closeOf(te + 1);
     if (c < 0) return false;
@@ -9187,6 +9346,25 @@ static void readMethod(SCx *cx, int l) {
         /* `static Optional<Loan> parse(String line)`: a function that gives `(Loan, Bool)` (round 1422) */
         if (!swType(cx, g_t[k + 2].a, g_t[nt - 2].b, F->ret, sizeof(F->ret)) || !strcmp(F->ret, "Text")) return;
         F->opt = true;
+    } else if (tIs(k, "(")) {
+        /* `(double Min, double Max)` (or `(int, int)`): Aether's narrow tuple, `(Real, Real)`, its parts' names dropped
+           (a model tester's C# series, walked ahead of round 1468) */
+        int tc = nt - 1, np = 0;
+        SBuf rb;
+        binit(&rb, F->ret, sizeof(F->ret));
+        bput(&rb, "(");
+        for (int i = k + 1; i < tc; np++) {
+            int e = findTop(i, tc, ",");
+            if (e < 0) e = tc;
+            int pe = typeEnd(i, e);
+            if (pe < 0 || !(pe == e || (pe + 1 == e && g_t[pe].k == CS_K_ID)) || np >= 4) return;
+            char pt[64];
+            if (!swType(cx, g_t[i].a, g_t[pe - 1].b, pt, sizeof(pt)) || strchr(pt, '(')) return;
+            bputf(&rb, "%s%s", np ? ", " : "", pt);
+            i = e + 1;
+        }
+        bput(&rb, ")");
+        if (np < 2 || !rb.ok) return;
     } else if (!tIs(k, "void")) {
         int re = nt - 1;
         if (tIs(re, "?")) {
@@ -9418,8 +9596,28 @@ static int xLine(SCx *cx, int l, SBuf *o, char *why, size_t wn) {
     }
     if (tIs(0, "else") && !L->opener) {
         /* `else if (c) x;` under the `if (c) y;` it goes with */
+        SVar *nv = NULL;
+        if (!tIs(1, "if")) {
+            /* under `if (huge == null) ...;`, huge is there (a model tester's C# series, walked ahead of round 1468) */
+            for (int q = l - 1; q >= 1; q--) {
+                if (!lexRange(cx->L[q].a, cx->L[q].b)) break;
+                if (!g_nt) continue;
+                bool eq = false;
+                int cp = tIs(0, "if") && tIs(1, "(") ? closeOf(1) : -1;
+                if (cp > 0) nv = nullTest(cx, 2, cp, &eq);
+                if (nv && !eq) nv = NULL;
+                break;
+            }
+            if (!lexRange(L->a, end)) return CS_R_FAIL;
+        }
+        char saved[sizeof(((SVar *)0)->has)] = "";
+        if (nv) {
+            snprintf(saved, sizeof(saved), "%s", nv->has);
+            nv->has[0] = '\0';
+        }
         bput(o, "else ");
         bool ok = tIs(1, "if") ? xIf(cx, 1, g_nt, o) : xBody(cx, 1, g_nt, NULL, o);
+        if (nv) snprintf(nv->has, sizeof(nv->has), "%s", saved);
         if (ok && cx->pre[0]) ok = false;
         return ok && o->ok ? CS_R_OK : CS_R_FAIL;
     }

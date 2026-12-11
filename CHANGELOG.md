@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-26
+
+The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1468, the second task of the C# series: a
+63-line sensor readings report whose hint told 12 items and left 16 lines as C#. Round 1468's first hint, applied line
+for line, now makes a program that prints the task's output (`cs_readings_whole_fail`; `cs_tuple_method_round_fail`,
+`cs_first_or_default_null_fail`, `cs_order_by_computed_fail`).
+
+- A method that gives a tuple, `static (double Min, double Max) Range(List<double> xs)`, is `fn Range(xs: Real[]) ->
+  (Real, Real) {`, the parts' names dropped; `return (xs.Min(), xs.Max());` is `ret (min_of(xs), max_of(xs));`, and
+  `var (lo, hi) = Range(r.Values);` is `let (lo, hi) = Range(r.Values);`.
+- `Math.Round(x)` rounds a half to even, as `format_float` does and `round` does not (`round(2.5)` is 3, C#'s 2): it is
+  `parse_float(format_float(x, 0))`, and `(int)Math.Round(x)` is `parse_int(format_float(x, 0))`.
+- `line.IndexOf(':')` is `index_of(line, ":")`, `-1` when it is not there; `s.PadRight(4)` is `s + repeat(" ", 4 -
+  length(s))` and `s.PadLeft(3, '0')` `repeat("0", 3 - length(s)) + s`, none added to a longer text; and
+  `Split(';', StringSplitOptions.RemoveEmptyEntries)` keeps only the parts that are not empty.
+- `FirstOrDefault(pred)` of a list of records gives a value and a `Bool` that says it is there: `let hasHot: Bool =
+  length(hotItems) > 0; let hot: Reading = new Reading { }; if hasHot { hot = hotItems[0]; }`. Its `hot != null ? a :
+  b` is `if hasHot { a } else { b }`, and `if (huge == null) x; else y;` reads `huge` as there in the `else`. Of
+  numbers, `FirstOrDefault` gives 0 when none passes.
+- `OrderByDescending(r => r.Mean)` on a computed property sorts rows of a type that holds the item and its key, `type
+  ReadingRow { reading: Reading; mean: Real; }`, and then takes the items in their order.
+
 ## 2026-12-11-25
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes

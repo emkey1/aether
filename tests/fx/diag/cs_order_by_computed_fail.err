@@ -1,0 +1,5 @@
+`let colon: Int = index_of(line, ":");`
+`let parts: Text[] = []; loop part in split(line[colon + 1..length(line)], ";") { if part != "" { parts = parts + [part]; } }`
+repeat("0", 3 - length("7")) + "7"
+`type BoxRow { box: Box; area: Real; } let boxRows: BoxRow[] = []; loop box in boxes { boxRows = boxRows + [new BoxRow { box: box, area: Area(box) }]; } boxRows = sorted_by_desc(boxRows, "area");
+!still C#

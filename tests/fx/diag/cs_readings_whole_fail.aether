@@ -1,0 +1,63 @@
+// readings: sensor:value;value;...
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+record Reading(string Sensor, List<double> Values)
+{
+    public double Mean => Values.Average();
+}
+
+class Program
+{
+    static (double Min, double Max) Range(List<double> xs)
+    {
+        return (xs.Min(), xs.Max());
+    }
+
+    static string Bar(double mean)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < (int)Math.Round(mean / 10); i++) sb.Append('#');
+        return sb.ToString();
+    }
+
+    static void Main()
+    {
+        string[] raw = {
+            "t1:21.5;22.0;23.5", "t2:18;x;19", "h1:", "t3:30.4", "bad line", "h2:55;65;60;40"
+        };
+
+        var readings = new List<Reading>();
+        var problems = new List<string>();
+
+        foreach (var line in raw)
+        {
+            int colon = line.IndexOf(':');
+            if (colon < 0) { problems.Add($"no sensor in \"{line}\""); continue; }
+            string sensor = line.Substring(0, colon).ToUpper();
+            var values = new List<double>();
+            foreach (var piece in line.Substring(colon + 1).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (double.TryParse(piece, out double v)) values.Add(v);
+                else problems.Add($"{sensor}: bad value {piece}");
+            }
+            if (values.Count == 0) { problems.Add($"{sensor}: no values"); continue; }
+            readings.Add(new Reading(sensor, values));
+        }
+
+        foreach (var r in readings.OrderByDescending(r => r.Mean))
+        {
+            var (lo, hi) = Range(r.Values);
+            Console.WriteLine($"{r.Sensor.PadRight(4)}{r.Mean,7:F2}  [{lo:F1}..{hi:F1}] {Bar(r.Mean)}");
+        }
+
+        var hot = readings.FirstOrDefault(r => r.Mean > 25);
+        Console.WriteLine(hot != null ? $"first hot: {hot.Sensor}" : "none hot");
+
+        Console.WriteLine($"values: {readings.Sum(r => r.Values.Count)}, problems: {problems.Count}");
+
+        foreach (var p in problems) Console.WriteLine("  " + p);
+    }
+}

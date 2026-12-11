@@ -1,0 +1,24 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+record Box(string Label, double W, double H)
+{
+    public double Area => W * H;
+}
+
+class Program
+{
+    static void Main()
+    {
+        string line = "ab:x;;y";
+        int colon = line.IndexOf(':');
+        var parts = line.Substring(colon + 1).Split(';', StringSplitOptions.RemoveEmptyEntries);
+        Console.WriteLine($"{colon} {parts.Length} [{line.Substring(0, colon).ToUpper().PadRight(4)}] [{"7".PadLeft(3, '0')}]");
+        var boxes = new List<Box> { new Box("a", 2, 3), new Box("b", 5, 5), new Box("c", 1, 1) };
+        foreach (var b in boxes.OrderByDescending(b => b.Area))
+        {
+            Console.WriteLine($"{b.Label} {b.Area:F1}");
+        }
+    }
+}

@@ -1,0 +1,23 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Program
+{
+    static (double Min, double Max) Range(List<double> xs)
+    {
+        return (xs.Min(), xs.Max());
+    }
+
+    static void Main()
+    {
+        var xs = new List<double> { 2.5, 0.5, 3.5 };
+        var (lo, hi) = Range(xs);
+        Console.WriteLine($"{lo:F1}..{hi:F1}");
+        foreach (var x in xs)
+        {
+            int n = (int)Math.Round(x);
+            Console.WriteLine($"{x} -> {n} {Math.Round(x * 3, 1)}");
+        }
+    }
+}

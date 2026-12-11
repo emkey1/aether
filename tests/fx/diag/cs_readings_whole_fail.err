@@ -1,0 +1,11 @@
+`fn Range(xs: Real[]) -> (Real, Real) {`
+`ret (min_of(xs), max_of(xs));`
+`loop i in 0..parse_int(format_float(mean / 10.0, 0)) { sb = sb + "#"; }`
+`let colon: Int = index_of(line, ":");`
+`let sensor: Text = upper(line[0..colon]);`
+`let (v, vOk) = try_parse_real(piece); if vOk { values = values + [v]; }`
+`readings = readings + [new Reading { Sensor: sensor, Values: values }];`
+readingRows = sorted_by_desc(readingRows, "mean");
+`let (lo, hi) = Range(r.Values);`
+`fx { println((if hasHot { "first hot: " + hot.Sensor } else { "none hot" })); }`
+!still C#
