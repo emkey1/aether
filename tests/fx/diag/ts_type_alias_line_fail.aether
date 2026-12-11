@@ -1,0 +1,12 @@
+type Item = { name: string; qty: number };
+
+function main(): void {
+  const items: Item[] = [{ name: "pen", qty: 3 }, { name: "ink", qty: 5 }];
+  let total = 0;
+  for (const it of items) {
+    total += it.qty;
+  }
+  console.log(`${items.length} items, ${total.toFixed(1)} in all`);
+}
+
+main();

@@ -1,0 +1,9 @@
+type Pet = { name: string; kind: string };
+
+function main(): void {
+  const pets: Pet[] = [{ name: "Rex", kind: "dog" }, { name: "Tom", kind: "cat" }, { name: "Fido", kind: "dog" }];
+  const kinds = new Set(pets.map((p) => p.kind));
+  console.log(`kinds: ${[...kinds].sort().join(", ")}`);
+}
+
+main();

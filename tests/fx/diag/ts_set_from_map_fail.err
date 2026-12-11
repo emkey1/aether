@@ -1,0 +1,3 @@
+`let kinds: Map[Text, Bool] = {}; loop p in pets { kinds[p.kind] = true; }`
+`fx { println("kinds: ", join(sorted(keys(kinds)), ", ")); }`
+!still TypeScript

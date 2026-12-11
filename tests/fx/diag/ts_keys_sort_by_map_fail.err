@@ -1,0 +1,4 @@
+`type Count { n: Int; } let counts: Map[Text, Count] = {};`
+`type Keyed { item: Text; k1: Int; } let keyed: Keyed[] = []; loop k in keys(counts) { keyed = keyed + [new Keyed { item: k, k1: counts[k].n }]; } let order: Text[] = []; loop kd in sorted_by_desc(sorted_by(keyed, "item"), "k1") { order = order + [kd.item]; }`
+`loop w in order {`
+!still TypeScript

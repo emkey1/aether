@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-11
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1438, the first task of a TypeScript series.
+
+- `type Req = { method: string; ms: number };` on one line is `type Req { method: Text; ms: Int; }`.
+- `new Map<string, { n: number; total: number }>()` is a map of a record of its own, named for the map (`Stat` for
+  `stats`) and told with its line: `type Stat { n: Int; total: Int; } let stats: Map[Text, Stat] = {};`. A number field
+  is `Int` where the program only counts it up or adds whole numbers to it. `m.get(k) ?? { n: 0, total: 0 }` is then
+  `get(m, k, new Stat { n: 0, total: 0 })`.
+- `[...m.keys()].sort((a, b) => m.get(b)!.n - m.get(a)!.n || a.localeCompare(b))` sorts the keys through a record of
+  keys, `type Keyed { item: Text; k1: Int; }`, with `sorted_by_desc` and `sorted_by`.
+- `new Set(xs.map((x) => x.kind))` is a `Map[Text, Bool]` filled in a loop, and `[...set].sort().join(", ")` is
+  `join(sorted(keys(set)), ", ")`.
+- Rust's `xs.iter().sorted()` (itertools) is `sorted(xs)`.
+
 ## 2026-12-11-10
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

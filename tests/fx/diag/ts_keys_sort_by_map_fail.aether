@@ -1,0 +1,15 @@
+function main(): void {
+  const words: string[] = ["kiwi", "fig", "kiwi", "plum", "fig", "date"];
+  const counts = new Map<string, { n: number }>();
+  for (const w of words) {
+    const c = counts.get(w) ?? { n: 0 };
+    c.n++;
+    counts.set(w, c);
+  }
+  const order = [...counts.keys()].sort((a, b) => counts.get(b)!.n - counts.get(a)!.n || a.localeCompare(b));
+  for (const w of order) {
+    console.log(`${w} ${counts.get(w)!.n}`);
+  }
+}
+
+main();

@@ -1,0 +1,7 @@
+`type Tally { n: Int; chars: Int; } let tally: Map[Text, Tally] = {};`
+`let t: Tally = get(tally, w, new Tally { n: 0, chars: 0 });`
+`t.n += 1;`
+`t.chars += length(w);`
+`tally[w] = t;`
+`let t: Tally = tally[w];`
+!still TypeScript

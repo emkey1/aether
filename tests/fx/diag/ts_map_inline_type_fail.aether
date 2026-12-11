@@ -1,0 +1,16 @@
+function main(): void {
+  const words: string[] = ["ant", "bee", "ant", "cat", "bee", "ant"];
+  const tally = new Map<string, { n: number; chars: number }>();
+  for (const w of words) {
+    const t = tally.get(w) ?? { n: 0, chars: 0 };
+    t.n++;
+    t.chars += w.length;
+    tally.set(w, t);
+  }
+  for (const w of tally.keys()) {
+    const t = tally.get(w)!;
+    console.log(`${w}: ${t.n} times, ${t.chars} chars`);
+  }
+}
+
+main();

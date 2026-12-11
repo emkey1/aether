@@ -1,0 +1,12 @@
+this is TypeScript: in Aether the line is `type Req { method: Text; path: Text; status: Int; ms: Int; }`.
+`fn parse(line: Text) -> (Req, Bool) {`
+`type Stat { n: Int; errors: Int; total: Int; } let stats: Map[Text, Stat] = {};`
+`let s: Stat = get(stats, r.path, new Stat { n: 0, errors: 0, total: 0 });`
+`s.n += 1;`
+`stats[r.path] = s;`
+`type Keyed { item: Text; k1: Int; } let keyed: Keyed[] = []; loop k in keys(stats) { keyed = keyed + [new Keyed { item: k, k1: stats[k].n }]; } let paths: Text[] = []; loop kd in sorted_by_desc(sorted_by(keyed, "item"), "k1") { paths = paths + [kd.item]; }`
+`let s: Stat = stats[p];`
+format_float((real(s.total) / real(s.n)), 1)
+`let methods: Map[Text, Bool] = {}; loop r in reqs { methods[r.method] = true; }`
+`fx { println("methods: ", join(sorted(keys(methods)), ", ")); }`
+!still TypeScript

@@ -1,0 +1,57 @@
+// request log: method path status ms
+type Req = { method: string; path: string; status: number; ms: number };
+
+const lines: string[] = [
+  "GET /users 200 35", "post /orders 201 120", "GET /users 500 80",
+  "GET /orders 200 310", "DELETE /users 204 14", "GET /users 200 41",
+  "GET /health 200 2", "PUT /orders", "GET /users 999 10",
+  "post /orders 503 95", "GET /orders x 20", "GET /health 200 -1",
+];
+
+function parse(line: string): Req | null {
+  const parts = line.split(" ");
+  if (parts.length !== 4) return null;
+  const status = Number(parts[2]);
+  const ms = Number(parts[3]);
+  if (!Number.isInteger(status) || status < 100 || status > 599) return null;
+  if (!Number.isInteger(ms) || ms < 0) return null;
+  return { method: parts[0].toUpperCase(), path: parts[1], status, ms };
+}
+
+function main(): void {
+  const reqs: Req[] = [];
+  let skipped = 0;
+  for (const line of lines) {
+    const r = parse(line);
+    if (r === null) {
+      skipped++;
+      continue;
+    }
+    reqs.push(r);
+  }
+
+  const stats = new Map<string, { n: number; errors: number; total: number }>();
+  for (const r of reqs) {
+    const s = stats.get(r.path) ?? { n: 0, errors: 0, total: 0 };
+    s.n++;
+    if (r.status >= 500) s.errors++;
+    s.total += r.ms;
+    stats.set(r.path, s);
+  }
+
+  const paths = [...stats.keys()].sort((a, b) => stats.get(b)!.n - stats.get(a)!.n || a.localeCompare(b));
+  for (const p of paths) {
+    const s = stats.get(p)!;
+    console.log(`${p}: ${s.n} requests, ${s.errors} errors, avg ${(s.total / s.n).toFixed(1)} ms`);
+  }
+
+  const slowest = reqs.reduce((a, b) => (b.ms > a.ms ? b : a));
+  console.log(`slowest: ${slowest.method} ${slowest.path} ${slowest.ms} ms`);
+
+  const methods = new Set(reqs.map((r) => r.method));
+  console.log(`methods: ${[...methods].sort().join(", ")}`);
+
+  console.log(`skipped: ${skipped}`);
+}
+
+main();

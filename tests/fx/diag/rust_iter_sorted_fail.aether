@@ -1,0 +1,6 @@
+use itertools::Itertools;
+
+fn main() {
+    let names: Vec<String> = vec!["kim".to_string(), "al".to_string(), "jo".to_string()];
+    println!("{}", names.iter().sorted().join(", "));
+}

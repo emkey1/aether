@@ -1,0 +1,3 @@
+this is TypeScript: in Aether the line is `type Item { name: Text; qty: Real; }`.
+`fx { println(length(items), " items, ", format_float(total, 1), " in all"); }`
+!still TypeScript
