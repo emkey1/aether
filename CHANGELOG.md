@@ -15,6 +15,20 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-13
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1442, the first task of a Kotlin series.
+
+- `line.substringBefore(":")` is `split(line, ":")[0]`, and `line.substringAfter(":")`, of one letter, is
+  `line[index_of(line, ":") + 1..length(line)]`; both give the whole text when it has no `:`, as Kotlin's do.
+- `val seen = mutableSetOf<Int>()` is a list, `let seen: Int[] = [];`, and its `seen.add(id)` puts only what is not
+  there yet: `if !contains(seen, id) { seen = seen + [id]; }`. Swift's `seen.insert(id)` of one value is told the same.
+- `if (id == null || id in seen)` after `val id = s.toIntOrNull()` is `if !idOk || contains(seen, id)`; it was read as
+  `id !in seen` before.
+- `xs.joinToString(",")` of Ints turns each into text first: `let parts: Text[] = []; loop n in xs { parts = parts +
+  [int_to_text(n)]; }` before the line, then `join(parts, ",")`.
+
 ## 2026-12-11-12
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

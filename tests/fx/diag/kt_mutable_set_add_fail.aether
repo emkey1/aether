@@ -1,0 +1,11 @@
+fun main() {
+    val words = listOf("pear", "fig", "pear", "kiwi", "fig", "pear")
+    val seen = mutableSetOf<String>()
+    var repeats = 0
+    for (w in words) {
+        if (w in seen) repeats++
+        seen.add(w)
+    }
+    println("distinct: ${seen.size}, repeats: $repeats")
+    println(seen.joinToString(" "))
+}

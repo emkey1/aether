@@ -1,0 +1,27 @@
+// posts and their tags: "id: tag, tag"
+val posts = listOf(
+    "101: kotlin, jvm", "102: Kotlin, android", "103:", "104: jvm, Gradle ,kotlin",
+    "x5: misc", "106 kotlin", "107: android", "108: , jvm", "109: rust",
+    "101: dup",
+)
+
+fun main() {
+    val seen = mutableSetOf<Int>()
+    val counts = mutableMapOf<String, Int>()
+    var untagged = 0
+    var skipped = 0
+    for (line in posts) {
+        if (!line.contains(":")) { skipped++; continue }
+        val id = line.substringBefore(":").trim().toIntOrNull()
+        if (id == null || id in seen) { skipped++; continue }
+        seen.add(id)
+        val tags = line.substringAfter(":").split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        if (tags.isEmpty()) { untagged++; continue }
+        for (t in tags) counts[t] = (counts[t] ?: 0) + 1
+    }
+    val top = counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(3)
+    for ((tag, n) in top) println("$tag: $n")
+    val once = counts.filter { it.value == 1 }.keys.sorted()
+    println("once: ${once.joinToString(", ")}")
+    println("posts: ${seen.size}, untagged: $untagged, skipped: $skipped")
+}

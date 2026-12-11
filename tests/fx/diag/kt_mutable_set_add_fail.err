@@ -1,0 +1,5 @@
+`let seen: Text[] = [];`
+`if contains(seen, w) { repeats += 1; }`
+`if !contains(seen, w) { seen = seen + [w]; }`
+`fx { println("distinct: ", length(seen), ", repeats: ", repeats); }`
+!still Kotlin

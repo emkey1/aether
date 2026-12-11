@@ -1,0 +1,3 @@
+`if !nOk || contains(seen, n) { dropped += 1; continue; }`
+`let parts: Text[] = []; loop n in seen { parts = parts + [int_to_text(n)]; } fx { println("kept ", join(parts, ","), " dropped ", dropped); }`
+!still Kotlin

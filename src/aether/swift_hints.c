@@ -1534,6 +1534,18 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         if (!strcmp(m, "padEnd")) return xset(v, "Text", SW_P_ADD, "%s + repeat(%s, %s - length(%s))", r->s, ch, w.s, r->s);
         return xset(v, "Text", SW_P_ADD, "repeat(%s, %s - length(%s)) + %s", ch, w.s, r->s, r->s);
     }
+    if (g_kt && !strcmp(t, "Text") && call && na == 1 &&
+        (!strcmp(m, "substringBefore") || !strcmp(m, "substringAfter")) && !strcmp(a[0].v.t, "Text") && !a[0].v.opt &&
+        !a[0].v.pipe && !r->pipe && !r->opt) {
+        /* Kotlin's `s.substringBefore(":")` is `split(s, ":")[0]`, and `s.substringAfter(":")`, of one letter, is
+           `s[index_of(s, ":") + 1..length(s)]`: both the whole text when it has no `:` (a model tester's Kotlin series,
+           walked ahead of round 1442) */
+        cx->forms |= SW_F_FMT;
+        if (m[9] == 'B') return xset(v, "Text", SW_P_ATOM, "split(%s, %s)[0]", r->s, a[0].v.s);
+        const char *d = a[0].v.s;
+        if (!wordOnly(r->s) || strlen(d) != 3 || d[0] != '"' || d[1] == '\\' || d[1] == '"') return false;
+        return xset(v, "Text", SW_P_ATOM, "%s[index_of(%s, %s) + 1..length(%s)]", r->s, r->s, d, r->s);
+    }
     if (T && !call) {
         const char *ft = fieldTy(T, m);
         if (ft) {
@@ -1718,6 +1730,24 @@ static bool xMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call, X
         if (!strcmp(m, "dropFirst") && call && na <= 1) {
             const char *k = na ? a[0].v.s : "1";
             return xset(v, t, SW_P_ATOM, "%s[min_of([%s, length(%s)])..length(%s)]", r->s, k, r->s, r->s);
+        }
+        if (!strcmp(m, "joined") && call && g_kt && !strcmp(et, "Int") && !r->pipe &&
+            ((na == 1 && !strcmp(a[0].lab, "separator")) || !na)) {
+            /* Kotlin's `xs.joinToString(",")` of Ints: each as text first, in a loop before the line (a model tester's
+               Kotlin series, walked ahead of round 1442) */
+            char pn[48], ev[48];
+            freshName(cx, cx->declName[0] ? cx->declName : "parts", pn, sizeof(pn));
+            if (cx->declName[0]) {
+                char b[48];
+                snprintf(b, sizeof(b), "%sParts", cx->declName);
+                freshName(cx, b, pn, sizeof(pn));
+            }
+            freshName(cx, "n", ev, sizeof(ev));
+            if (!preAdd(cx, "let %s: Text[] = []; loop %s in %s { %s = %s + [int_to_text(%s)]; }", pn, ev, r->s, pn, pn, ev))
+                return false;
+            addVs(cx, pn, "Text[]", scopeEnd(cx, cx->line));
+            cx->forms |= SW_F_FMT;
+            return xset(v, "Text", SW_P_ATOM, "join(%s, %s)", pn, na ? a[0].v.s : "\"\"");
         }
         if (!strcmp(m, "joined") && call) {
             if (strcmp(et, "Text")) return false;
@@ -2888,7 +2918,8 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
             char m[32];
             tokText(open - 1, m, sizeof(m));
             XV r;
-            if (!strcmp(m, "append") || !strcmp(m, "sort") || !strcmp(m, "removeAll")) {
+            if (!strcmp(m, "append") || !strcmp(m, "sort") || !strcmp(m, "removeAll") ||
+                (!strcmp(m, "insert") && findTop(open + 1, to - 1, ",") < 0)) {
                 if (!xSub(cx, from, open - 2, &r) || !isList(r.t)) return false;
                 if (r.dfl) {
                     /* `m[k, default: []].append(x)`: the entry made first, then the entry itself */
@@ -2903,6 +2934,19 @@ static bool xCallStmt(SCx *cx, int from, int to, SBuf *o) {
                 }
                 if (!strcmp(m, "sort") && open + 1 == to - 1) {
                     bputf(o, "%s = sorted(%s);", r.s, r.s);
+                    return o->ok;
+                }
+                if (!strcmp(m, "insert")) {
+                    /* a set's `seen.insert(x)` (Kotlin's `seen.add(x)`): put only when it is not there (a model
+                       tester's Kotlin series, walked ahead of round 1442) */
+                    XV x;
+                    if (r.dfl || !wordOnly(r.s)) return false;
+                    if (!xSub(cx, open + 1, to - 1, &x) || x.opt || x.pipe || x.clo || strchr(x.s, '(')) return false;
+                    char et[64];
+                    elemOf(r.t, et, sizeof(et));
+                    if (strcmp(et, x.t)) return false;
+                    bputf(o, "if !contains(%s, %s) { %s = %s + [%s]; }", r.s, x.s, r.s, r.s, x.s);
+                    cx->forms |= SW_F_METHOD;
                     return o->ok;
                 }
                 if (!strcmp(m, "append")) {
@@ -4405,6 +4449,9 @@ static PSCAL_THREAD_LOCAL bool g_kSub; /* the rewrite is a template's `${...}` *
 static PSCAL_THREAD_LOCAL char g_kCls[16][48];
 static PSCAL_THREAD_LOCAL char g_kClsF[16][12][48];
 static PSCAL_THREAD_LOCAL int g_kClsN[16], g_kNcls;
+/* the names made `mutableSetOf<T>()`: a list in Swift's words, whose `add` is `insert`, put only when it is not there */
+static PSCAL_THREAD_LOCAL char g_kSetN[8][32];
+static PSCAL_THREAD_LOCAL int g_kNset;
 
 static const char *ktDup(const char *s) {
     size_t l = strlen(s);
@@ -4945,7 +4992,14 @@ static void ktWords(void) {
                     const char *s = NULL;
                     if (kind == 1) s = nta == 1 ? ktFmt("[%s]()", ta[0]) : "[]";
                     else if (kind == 2) s = nta == 2 ? ktFmt("[%s: %s]()", ta[0], ta[1]) : "[:]";
-                    else s = nta == 1 ? ktFmt("Set<%s>()", ta[0]) : NULL;
+                    else if (nta == 1 && ktIs(i - 1, "=") && ktName(i - 2) && (ktIs(i - 3, "val") || ktIs(i - 3, "var")) &&
+                             g_kNset < 8) {
+                        /* `val seen = mutableSetOf<Int>()`: a list, `[Int]()`, whose `add` puts what is not there yet
+                           (a model tester's Kotlin series, walked ahead of round 1442) */
+                        ktText(i - 2, g_kSetN[g_kNset++], sizeof(g_kSetN[0]));
+                        s = ktFmt("[%s]()", ta[0]);
+                    } else
+                        s = nta == 1 ? ktFmt("Set<%s>()", ta[0]) : NULL;
                     if (s) ktSet(i, c + 1, s);
                     continue;
                 }
@@ -4967,7 +5021,15 @@ static void ktWords(void) {
         int c = call ? g_kk[i + 1].match : -1;
         if (ktIs(i, "size") || ktIs(i, "length")) {
             if (!call) k->rep = "count";
-        } else if (ktIs(i, "add") && call) k->rep = "append";
+        } else if (ktIs(i, "add") && call) {
+            bool set = false;
+            if (ktIs(i - 1, ".") && ktName(i - 2) && !ktIs(i - 3, ".")) {
+                char rn[32];
+                ktText(i - 2, rn, sizeof(rn));
+                for (int q = 0; q < g_kNset && !set; q++) set = !strcmp(g_kSetN[q], rn);
+            }
+            k->rep = set ? "insert" : "append";
+        }
         else if (ktIs(i, "addAll") && call) {
             k->rep = "append";
             ktPost(i + 1, "contentsOf: ");
@@ -5613,7 +5675,13 @@ static void ktSmart(void) {
                 ktIs(q + 1, "=") || ktIs(q + 1, "==") || ktIs(q + 1, "!=") || ktIs(q + 1, "!!") || ktIs(q + 1, "?.") ||
                 ktIs(q + 1, "?:"))
                 continue;
-            ktPost(q, "!");
+            if (ktIs(q + 1, "in") || (ktIs(q + 1, "!") && ktIs(q + 2, "in"))) {
+                /* `id in seen`: `(id!) in seen`, as `id! in seen` reads as Kotlin's `id !in seen` (a model tester's
+                   Kotlin series, walked ahead of round 1442) */
+                ktPre(q, "(");
+                ktPost(q, "!)");
+            } else
+                ktPost(q, "!");
         }
     }
 }
@@ -5677,6 +5745,7 @@ static const char *ktRewrite(const char *src) {
     g_kPoolU = 0;
     g_kBad = false;
     g_kNcls = 0;
+    g_kNset = 0;
     if (!g_kPool) return NULL;
     bool ok = ktRun(src, src + sl, true);
     free(g_ktOut);

@@ -1,0 +1,7 @@
+`let seen: Int[] = [];`
+`let (id, idOk) = try_parse_int(trim(split(line, ":")[0]));`
+`if !idOk || contains(seen, id) { skipped += 1; continue; }`
+`if !contains(seen, id) { seen = seen + [id]; }`
+line[index_of(line, ":") + 1..length(line)]
+`fx { println("posts: ", length(seen), ", untagged: ", untagged, ", skipped: ", skipped); }`
+!still Kotlin

@@ -1,0 +1,11 @@
+fun main() {
+    val raw = listOf("4", "x", "7", "4", "9", "", "7")
+    val seen = mutableListOf<Int>()
+    var dropped = 0
+    for (s in raw) {
+        val n = s.toIntOrNull()
+        if (n == null || n in seen) { dropped++; continue }
+        seen.add(n)
+    }
+    println("kept ${seen.joinToString(",")} dropped $dropped")
+}
