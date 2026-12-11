@@ -1,0 +1,7 @@
+`line = trim(line);`
+`let head: Text = line[0..1]; let rest: Text = line[1..length(line)];`
+else { ret (new Move { }, false); }
+let partsAt: Int = 0;
+`if partsAt >= length(parts) { ret (new Move { }, false); } partsAt = partsAt + 1; let item: Text = lower(parts[partsAt - 1]);`
+let (qty, qtyOk) = try_parse_int(parts[partsAt - 1]); if !qtyOk || qty < 0 { ret (new Move { }, false); }
+!still Rust

@@ -1,0 +1,41 @@
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    In,
+    Out,
+}
+
+struct Move {
+    kind: Kind,
+    item: String,
+    qty: u32,
+}
+
+fn main() {
+    let mut moves = Vec::new();
+    moves.push(Move { kind: Kind::In, item: String::from("apple"), qty: 5 });
+    moves.push(Move { kind: Kind::Out, item: String::from("apple"), qty: 2 });
+    moves.push(Move { kind: Kind::Out, item: String::from("pear"), qty: 1 });
+    moves.push(Move { kind: Kind::In, item: String::from("plum"), qty: 4 });
+    moves.push(Move { kind: Kind::Out, item: String::from("plum"), qty: 4 });
+    let mut stock: BTreeMap<String, i64> = BTreeMap::new();
+    let mut short: Vec<String> = Vec::new();
+    for m in moves.iter() {
+        let entry = stock.entry(m.item.clone()).or_insert(0);
+        match m.kind {
+            Kind::In => *entry += m.qty as i64,
+            Kind::Out => {
+                if *entry < m.qty as i64 {
+                    short.push(m.item.clone());
+                    continue;
+                }
+                *entry -= m.qty as i64;
+            }
+        }
+    }
+    let total: i64 = stock.values().sum();
+    let in_stock = stock.values().filter(|&&q| q > 0).count();
+    println!("total {} in {} items", total, in_stock);
+    println!("short: {}", short.join(", "));
+}

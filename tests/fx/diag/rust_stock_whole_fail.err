@@ -1,0 +1,9 @@
+`fn moveText(move: Move) -> Text {`
+`let head: Text = line[0..1]; let rest: Text = line[1..length(line)];`
+`let kind: Text = ""; if head == "+" { kind = "In"; } else if head == "-" { kind = "Out"; } else { ret (new Move { }, false); }`
+let partsAt: Int = 0;`
+if !qtyOk || qty < 0 { ret (new Move { }, false); }`
+`if !has(stock, m.item) { stock[m.item] = 0; }`
+short = short + [moveText(m)]; continue; }
+loop key in sorted(keys(stock)) { totalItems = totalItems + [stock[key]]; }
+!still Rust

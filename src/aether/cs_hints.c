@@ -507,6 +507,7 @@ typedef struct {
     bool enm;  /* Java's `EnumMap`: its keys come in its enum's order, which no told loop keeps */
     char entry[160]; /* a list C# shares with a map's entry, `m.TryGetValue(k, out var list)`: `m[k]`, written back after
                         each change */
+    char at[48]; /* Rust: a list read by `next()`, `let mut parts = rest.split_whitespace();`: its index, `partsAt` */
 } SVar;
 
 typedef struct {
@@ -536,6 +537,8 @@ typedef struct {
     char ret[64];
     bool opt; /* it gives `T?`: in Aether a pair, `(T, Bool)` */
     bool res; /* Rust's `-> Result<T, String>`: in Aether `(T, Text)`, the text `""` when it is `Ok` */
+    bool disp;     /* Rust's `fmt` of `impl fmt::Display for T`: in Aether `fn tText(t: T) -> Text` */
+    char fmtv[16]; /* and its `Formatter`'s name, `f` of `write!(f, ...)` */
     char outName[32]; /* `bool TryParse(string s, out T x)`: a pair too, `(T, Bool)`, x a local (round 1420) */
     /* Rust: a method of `impl owner`, `meth` in Rust's words; self says its first parameter is the owner */
     char owner[48], meth[32];
@@ -4837,6 +4840,8 @@ static bool aetherLooksLikeRust(const char *src) {
 }
 
 /* a Rust format string at token i, its arguments a[0..na): println's pieces (pieces), or one text as a sum */
+static SFn *rustMethodOf(SCx *cx, const char *ty, const char *m);
+
 static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, size_t n) {
     const char *s = g_t[i].a, *b = g_t[i].b;
     SBuf ob;
@@ -4875,6 +4880,15 @@ static bool rustFmt(SCx *cx, int i, XArg *a, int na, bool pieces, char *out, siz
             /* `{name}`: the variable itself */
             return false;
         if (x.opt || x.pipe || x.clo || x.tup || x.rng || !x.t[0]) return false;
+        if (g_rust && findTy(cx, x.t) && !(colon && memchr(colon, '?', (size_t)(e - colon)))) {
+            /* a struct's `{}`: its `impl fmt::Display`'s text, `moveText(m)` (walked ahead of round 1476) */
+            SFn *D = rustMethodOf(cx, x.t, "fmt");
+            if (!D || !D->disp) return false;
+            char dt[400];
+            paren(&x, CS_P_ATOM);
+            snprintf(dt, sizeof(dt), "%s(%s)", D->name, x.s);
+            if (!xset(&x, "Text", CS_P_ATOM, "%s", dt)) return false;
+        }
         if (colon) {
             const char *fs = colon + 1;
             /* `{:.2}` is `format_float(x, 2)`; a width, `{:<6}` or `{:>9.2}`, is `repeat(" ", 6 - length(x))` beside
@@ -5024,6 +5038,17 @@ static bool rustMacro(SCx *cx, int i, XV *v) {
         if (!rustFmtCall(cx, open, c, false, s, sizeof(s))) return false;
         g_p = c + 1;
         cx->forms |= CS_F_FMT;
+        return xset(v, "Text", strchr(s, '+') ? CS_P_ADD : CS_P_ATOM, "%s", s);
+    }
+    if ((tIs(i, "write") || tIs(i, "writeln")) && tIs(open, "(") && cx->curFn >= 0 && cx->curFn < cx->nf &&
+        cx->f[cx->curFn].disp && tIs(open + 1, cx->f[cx->curFn].fmtv) && tIs(open + 2, ",")) {
+        /* `write!(f, "{}{} {}", sign, self.item, self.qty)` in a `Display`'s `fmt`: the text `format!` would make (a
+           model tester's Rust series, walked ahead of round 1476) */
+        char s[1300];
+        if (!rustFmtCall(cx, open + 2, c, false, s, sizeof(s))) return false;
+        g_p = c + 1;
+        cx->forms |= CS_F_FMT;
+        if (tIs(i, "writeln")) return xset(v, "Text", CS_P_ADD, "%s + \"\\n\"", s);
         return xset(v, "Text", strchr(s, '+') ? CS_P_ADD : CS_P_ATOM, "%s", s);
     }
     return false;
@@ -5284,7 +5309,8 @@ static bool rustLambda(int s, int e, XV *v) {
             int pe = findTop(k, bar, ",");
             if (pe < 0) pe = bar;
             int p = k;
-            while (p < pe && (tIs(p, "&") || tIs(p, "mut"))) p++;
+            /* `|&&q|` too: `&&` is one token (walked ahead of round 1476) */
+            while (p < pe && (tIs(p, "&") || tIs(p, "&&") || tIs(p, "mut"))) p++;
             if (p < pe && tIs(p, "(") && closeOf(p) == pe - 1 && !v->ncp && pe == bar) {
                 /* `|(n, _)|`, `|&(n, r)|`: a tuple's parts by name */
                 for (int q = p + 1; q < pe - 1;) {
@@ -5375,8 +5401,29 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         }
         return xset(v, x.t, CS_P_ATOM, "%s_of([%s, %s])", m, x.s, y.s) ? 1 : -1;
     }
+    if (call && !na && !strcmp(m, "next") && !strcmp(t, "Text[]") && wordOnly(r->s) && (tIs(g_p, "?") || tIs(g_p, "?."))) {
+        /* `parts.next()?` in an `Option` function: the next word, and the function's `None` when there is none (a model
+           tester's Rust series, walked ahead of round 1476) */
+        SVar *lv = findVs(cx, r->s);
+        if (!lv || !lv->at[0] || cx->curFn < 0 || cx->curFn >= cx->nf || !cx->f[cx->curFn].opt) return -1;
+        char zero[200];
+        zeroOf(cx->f[cx->curFn].ret, zero, sizeof(zero));
+        if (!preAdd(cx, "if %s >= length(%s) { ret (%s, false); } %s = %s + 1;", lv->at, r->s, zero, lv->at, lv->at)) return -1;
+        /* `parts.next()?.to_lowercase()`: `?.` is one token, which the chain reads as `.` */
+        if (tIs(g_p, "?")) g_p++;
+        cx->forms |= CS_F_OPT;
+        return xset(v, "Text", CS_P_ATOM, "%s[%s - 1]", r->s, lv->at) ? 1 : -1;
+    }
     if (call && !na && !strcmp(m, "to_string")) {
         if (opt || r->pipe || !strcmp(t, "Real")) return -1;
+        if (findTy(cx, t)) {
+            /* a struct's, of its `impl fmt::Display`: `moveText(m)` (walked ahead of round 1476) */
+            SFn *D = rustMethodOf(cx, t, "fmt");
+            if (!D || !D->disp) return -1;
+            paren(r, CS_P_ATOM);
+            cx->forms |= CS_F_PROP;
+            return xset(v, "Text", CS_P_ATOM, "%s(%s)", D->name, r->s) ? 1 : -1;
+        }
         *v = *r;
         return asText(v) ? 1 : -1;
     }
@@ -5609,6 +5656,17 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
             snprintf(lt, sizeof(lt), "%s[]", vt);
             return xset(v, lt, CS_P_ATOM, "values(%s)", r->s) ? 1 : -1;
         }
+        if (call && !na && !strcmp(m, "values") && wordOnly(r->s)) {
+            /* a `BTreeMap`'s values, in its keys' order: each key's value over `sorted(keys(m))`, a pipe the chain goes on
+               with, `stock.values().sum()` (a model tester's Rust series, walked ahead of round 1476) */
+            XV kl;
+            if (!xset(&kl, "Text[]", CS_P_ATOM, "sorted(keys(%s))", r->s) || !toPipe(cx, &kl, "key")) return -1;
+            snprintf(kl.cur, sizeof(kl.cur), "%s[%s]", r->s, kl.ev);
+            snprintf(kl.t, sizeof(kl.t), "%s", vt);
+            *v = kl;
+            cx->forms |= CS_F_ORDER;
+            return 1;
+        }
         if (call && !na && !strcmp(m, "len")) return xset(v, "Int", CS_P_ATOM, "length(keys(%s))", r->s) ? 1 : -1;
         if (call && !na && !strcmp(m, "is_empty")) return xset(v, "Bool", CS_P_CMP, "length(keys(%s)) == 0", r->s) ? 1 : -1;
         if (call && na == 1 && !strcmp(a[0].v.t, "Text") && !a[0].v.opt && !a[0].v.pipe) {
@@ -5815,7 +5873,11 @@ static bool rustMatchIn(SCx *cx, int ms, int me, const char *put, const char *wa
         char body[1300];
         SBuf bb;
         binit(&bb, body, sizeof(body));
-        if (put) {
+        if (put && (tIs(bs, "return") || tIs(bs, "continue") || tIs(bs, "break"))) {
+            /* `_ => return None,` in a `let kind = match head { ... };`: the arm leaves, it sets nothing (a model
+               tester's Rust series, walked ahead of round 1476) */
+            if (!xStmt(cx, bs, be, &bb)) return false;
+        } else if (put) {
             XV x;
             int xs = bs, xe = be;
             if (tIs(bs, "{")) {
@@ -6331,6 +6393,22 @@ static bool rustLetPair(SCx *cx, int from, int to, SBuf *o) {
     }
     if (n < 2) return false;
     int ea = cp + 2, end = scopeEnd(cx, cx->line);
+    int sop = -1;
+    for (int q = to - 2; q > ea && sop < 0 && tIs(to - 1, ")"); q--)
+        if (tIs(q, "(") && closeOf(q) == to - 1) sop = q;
+    if (n == 2 && sop > ea + 2 && sop + 1 < to - 1 && tIs(sop - 1, "split_at") && tIs(sop - 2, ".")) {
+        /* `let (head, rest) = line.split_at(1);`: the text's two slices (a model tester's Rust series, walked ahead of
+           round 1476) */
+        XV x, at;
+        if (!xSub(cx, ea, sop - 2, &x) || strcmp(x.t, "Text") || x.opt || x.pipe || !wordOnly(x.s)) return false;
+        if (!xSub(cx, sop + 1, to - 1, &at) || strcmp(at.t, "Int") || at.opt || at.pipe) return false;
+        paren(&at, CS_P_ADD);
+        bputf(o, "let %s: Text = %s[0..%s]; let %s: Text = %s[%s..length(%s)];", nm[0], x.s, at.s, nm[1], x.s, at.s, x.s);
+        addVs(cx, nm[0], "Text", end);
+        addVs(cx, nm[1], "Text", end);
+        cx->forms |= CS_F_DECL;
+        return o->ok;
+    }
     if (tIs(ea, "(") && closeOf(ea) == to - 1) {
         /* values one by one, when none reads a name the pattern declares */
         for (int i = ea + 1; i < to - 1; i++)
@@ -6565,7 +6643,7 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         freshName(cx, hb, okn, sizeof(okn));
         SFn *F = &cx->f[cx->curFn];
         zeroOf(F->ret, zero, sizeof(zero));
-        bool uns = colon > 0 && *g_t[colon + 1].a == 'u' && !strcmp(pt, "Int");
+        bool uns = ((colon > 0 && *g_t[colon + 1].a == 'u') || turbo[0] == 'u') && !strcmp(pt, "Int");
         bputf(o, "let (%s, %s) = try_parse_%s(%s); if !%s", nm, okn, !strcmp(pt, "Int") ? "int" : "real", src.s, okn);
         if (uns) bputf(o, " || %s < 0", nm);
         bputf(o, " { ret (%s, %s); }", zero, msg.s);
@@ -6591,7 +6669,8 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
             snprintf(turbo, sizeof(turbo), "%.*s", (int)(g_t[q - 1].b - g_t[lt + 1].a), g_t[lt + 1].a);
             q = lt - 2;
         }
-        if (!tIs(q, "parse") || !tIs(q - 1, ".") || q - 1 <= eq + 1) return false;
+        /* `parts.next()?.parse::<u32>().ok()?`: `?.` is one token (walked ahead of round 1476) */
+        if (!tIs(q, "parse") || !(tIs(q - 1, ".") || tIs(q - 1, "?.")) || q - 1 <= eq + 1) return false;
         if (turbo[0] && !swType(cx, turbo, turbo + strlen(turbo), pt, sizeof(pt))) return false;
         if (!pt[0]) snprintf(pt, sizeof(pt), "%s", ty);
         if (!isNum(pt) || (ty[0] && strcmp(ty, pt))) return false;
@@ -6604,7 +6683,7 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         SFn *F = &cx->f[cx->curFn];
         zeroOf(F->ret, zero, sizeof(zero));
         /* an unsigned type takes no `-5`, which `try_parse_int` reads */
-        bool uns = colon > 0 && *g_t[colon + 1].a == 'u' && !strcmp(pt, "Int");
+        bool uns = ((colon > 0 && *g_t[colon + 1].a == 'u') || turbo[0] == 'u') && !strcmp(pt, "Int");
         bputf(o, "let (%s, %s) = try_parse_%s(%s); if !%s", nm, okn, !strcmp(pt, "Int") ? "int" : "real", src.s, okn);
         if (uns) bputf(o, " || %s < 0", nm);
         bputf(o, " { ret (%s, false); }", zero);
@@ -6617,7 +6696,77 @@ static bool rustLet(SCx *cx, int from, int to, SBuf *o) {
         int r = rustMaxBy(cx, k, nmTo, eq + 1, to, o);
         if (r) return r > 0;
     }
+    if (eq > 0 && nmTo == k + 1 && g_t[k].k == CS_K_ID && g_t[eq + 1].k == CS_K_ID && tIs(eq + 2, ".") &&
+        tIs(eq + 3, "entry") && tIs(eq + 4, "(")) {
+        /* `let entry = stock.entry(m.item.clone()).or_insert(0);`: the slot put there when it is not, then entry is
+           `stock[m.item]`, `*entry += x` its change (a model tester's Rust series, walked ahead of round 1476) */
+        int c = closeOf(eq + 4);
+        if (c < 0 || !tIs(c + 1, ".") || !tIs(c + 2, "or_insert") || !tIs(c + 3, "(") || closeOf(c + 3) != to - 1) return false;
+        char ms[48], nm[48];
+        tokText(eq + 1, ms, sizeof(ms));
+        tokText(k, nm, sizeof(nm));
+        SVar *M = findVs(cx, ms);
+        if (!M || !isMap(M->ty) || M->alias[0]) return false;
+        char vt[64];
+        valOf(M->ty, vt, sizeof(vt));
+        XV key, d;
+        if (!isNum(vt) || !xSub(cx, eq + 5, c, &key) || strcmp(key.t, "Text") || key.opt || key.pipe) return false;
+        if (!xSub(cx, c + 4, to - 1, &d) || d.opt || d.pipe) return false;
+        if (!strcmp(vt, "Real")) asReal(&d);
+        if (strcmp(d.t, vt)) return false;
+        char slot[64];
+        if (snprintf(slot, sizeof(slot), "%s[%s]", ms, key.s) >= (int)sizeof(slot) || strlen(slot) >= sizeof(M->alias)) return false;
+        bputf(o, "if !has(%s, %s) { %s = %s; }", ms, key.s, slot, d.s);
+        SVar *ev = addVs(cx, nm, vt, scopeEnd(cx, cx->line));
+        if (!ev) return false;
+        snprintf(ev->alias, sizeof(ev->alias), "%s", slot);
+        cx->forms |= CS_F_MAP;
+        return o->ok;
+    }
+    if (eq > 0 && nmTo == k + 1 && g_t[k].k == CS_K_ID && tIs(to - 1, ")") && tIs(to - 2, "(") &&
+        (tIs(to - 3, "split_whitespace") || tIs(to - 3, "lines")) && tIs(to - 4, ".")) {
+        /* `let mut parts = rest.split_whitespace();` read by `parts.next()?`: the words a list, and its index (a model
+           tester's Rust series, walked ahead of round 1476) */
+        char nm[48], use[64];
+        tokText(k, nm, sizeof(nm));
+        snprintf(use, sizeof(use), "%s.next()", nm);
+        bool nx = false;
+        for (int l = cx->line + 1; l < cx->n && l <= scopeEnd(cx, cx->line) && !nx; l++)
+            if (hasText(cx->L[l].a, cx->L[l].b, use)) nx = true;
+        if (nx) {
+            XV w;
+            char st[1500], an[64], at[48];
+            if (!xSub(cx, eq + 1, to, &w) || strcmp(w.t, "Text") || !w.pipe) return false;
+            if (!pipeInto(cx, &w, nm, true, st, sizeof(st))) return false;
+            snprintf(an, sizeof(an), "%sAt", nm);
+            freshName(cx, an, at, sizeof(at));
+            bputf(o, "%s let %s: Int = 0;", st, at);
+            SVar *lv = addVs(cx, nm, "Text[]", scopeEnd(cx, cx->line));
+            if (lv) snprintf(lv->at, sizeof(lv->at), "%s", at);
+            addVs(cx, at, "Int", scopeEnd(cx, cx->line));
+            cx->forms |= CS_F_DECL | CS_F_LIST;
+            return o->ok;
+        }
+    }
     if (nmTo != k + 1 || g_t[k].k != CS_K_ID) return false;
+    if (eq > 0 && cx->curFn >= 0 && cx->curFn < cx->nf) {
+        /* `let line = line.trim();` on a parameter: Rust's shadowing, in Aether the parameter set again when the type
+           stays (a model tester's Rust series, walked ahead of round 1476) */
+        SFn *F = &cx->f[cx->curFn];
+        char nm[48];
+        tokText(k, nm, sizeof(nm));
+        int pi = -1;
+        for (int p = 0; p < F->np && pi < 0; p++)
+            if (!strcmp(F->pn[p], nm) && !(F->self && p == 0)) pi = p;
+        if (pi >= 0) {
+            XV x;
+            if (!xSub(cx, eq + 1, to, &x) || x.opt || x.pipe || x.clo || x.tup) return false;
+            if (!strcmp(F->pt[pi], "Real")) asReal(&x);
+            if (strcmp(x.t, F->pt[pi]) || (ty[0] && strcmp(ty, F->pt[pi]))) return false;
+            bputf(o, "%s = %s;", nm, x.s);
+            return o->ok;
+        }
+    }
     bool isSet = g_swSet;
     if (row[0]) bput(o, row);
     if (!declOne(cx, k, eq, to, ty, optional, o)) return false;
@@ -7125,6 +7274,25 @@ static int rustDerefAssign(SCx *cx, int from, int to, SBuf *o) {
     for (int i = 0; aops[i] && op < 0; i++) op = findTop(from, to, aops[i]);
     if (op < 0) return -1;
     int k = from + 1;
+    if (g_t[k].k == CS_K_ID && op == k + 1) {
+        /* `*entry += m.qty as i64` of `let entry = stock.entry(k).or_insert(0);`: the map's slot (a model tester's Rust
+           series, walked ahead of round 1476) */
+        char en[48];
+        tokText(k, en, sizeof(en));
+        SVar *E = findVs(cx, en);
+        if (!E || !E->alias[0] || !strchr(E->alias, '[') || !isNum(E->ty)) return -1;
+        XV r;
+        if (!xSub(cx, op + 1, to, &r) || r.opt || r.pipe || r.clo) return -1;
+        if (!strcmp(E->ty, "Real")) asReal(&r);
+        if (strcmp(r.t, E->ty)) return -1;
+        paren(&r, CS_P_MUL + 1);
+        char ops[4];
+        tokText(op, ops, sizeof(ops));
+        if (!strcmp(ops, "=")) bputf(o, "%s = %s;", E->alias, r.s);
+        else bputf(o, "%s = %s %c %s;", E->alias, E->alias, ops[0], r.s);
+        cx->forms |= CS_F_MAP;
+        return o->ok ? 1 : -1;
+    }
     if (g_t[k].k != CS_K_ID || !tIs(k + 1, ".") || !tIs(k + 2, "entry") || !tIs(k + 3, "(")) return -1;
     int c = closeOf(k + 3);
     if (c < 0 || !tIs(c + 1, ".") || !tIs(c + 3, "(")) return -1;
@@ -7513,6 +7681,22 @@ static bool rustReadFn(SCx *cx, SFn *F, int nt, int cp) {
         /* an enum's value is its case's text */
         snprintf(F->pt[0], sizeof(F->pt[0]), "%s", findEnum(cx, F->owner) ? "Text" : F->owner);
         F->np = 1;
+        if (!strcmp(F->meth, "fmt") && i0 < cp) {
+            /* `fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result` of `impl fmt::Display for Move`: the value's text,
+               `fn moveText(move: Move) -> Text` (a model tester's Rust series, walked ahead of round 1476) */
+            int p = i0;
+            if (g_t[p].k != CS_K_ID || !tIs(p + 1, ":") || !tIs(p + 2, "&") || !tIs(p + 3, "mut")) return false;
+            bool fm = false;
+            for (int q2 = p + 4; q2 < cp; q2++)
+                if (tIs(q2, "Formatter")) fm = true;
+            int q = cp + 1, ob = cp + 2;
+            while (ob < g_nt && !tIs(ob, "{")) ob++;
+            if (!fm || !tIs(q, "->") || !tIs(ob - 1, "Result")) return false;
+            tokText(p, F->fmtv, sizeof(F->fmtv));
+            snprintf(F->ret, sizeof(F->ret), "Text");
+            F->disp = true;
+            return true;
+        }
     }
     for (int i = i0; i < cp;) {
         int e = findTop(i, cp, ",");
@@ -7572,12 +7756,24 @@ static void rustImplOf(SLine *L, char *o, size_t n) {
     const char *a = afterMods(L->a, L->b);
     if (!startsWord(a, L->b, "impl") || !lexRange(a, L->b)) return;
     if (g_nt == 3 && g_t[1].k == CS_K_ID && tIs(2, "{")) tokText(1, o, n);
+    /* `impl fmt::Display for Move {`, `impl std::fmt::Display for Move {`, `impl Display for Move {`: Move's (a model
+       tester's Rust series, walked ahead of round 1476) */
+    int d = tIs(1, "Display") ? 1 : tIs(1, "fmt") && tIs(2, "::") && tIs(3, "Display") ? 3
+            : tIs(1, "std") && tIs(2, "::") && tIs(3, "fmt") && tIs(4, "::") && tIs(5, "Display") ? 5 : 0;
+    if (d && g_nt == d + 4 && tIs(d + 1, "for") && g_t[d + 2].k == CS_K_ID && tIs(d + 3, "{")) tokText(d + 2, o, n);
 }
 
 /* `fn total(&self) -> f64 {` in `impl Item`: `itemTotal`; `fn new(...)` is `newItem` */
 static void rustMethodName(const char *owner, const char *m, char *o, size_t n) {
     if (!strcmp(m, "new")) {
         snprintf(o, n, "new%s", owner);
+        return;
+    }
+    if (!strcmp(m, "fmt")) {
+        /* `impl fmt::Display for Move`'s `fmt`: `moveText` */
+        char lo[48];
+        lowFirst(owner, lo, sizeof(lo));
+        snprintf(o, n, "%sText", lo);
         return;
     }
     char lo[48];

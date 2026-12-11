@@ -1,0 +1,32 @@
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    In,
+    Out,
+}
+
+struct Move {
+    kind: Kind,
+    item: String,
+    qty: u32,
+}
+
+impl fmt::Display for Move {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let sign = match self.kind {
+            Kind::In => '+',
+            Kind::Out => '-',
+        };
+        write!(f, "{}{} {}", sign, self.item, self.qty)
+    }
+}
+
+fn main() {
+    let m = Move { kind: Kind::Out, item: "pear".to_string(), qty: 9 };
+    let s = m.to_string();
+    println!("{}", s);
+    println!("move: {}", m);
+    let all = vec![m.to_string(), format!("<{}>", m)];
+    println!("{}", all.join(" "));
+}

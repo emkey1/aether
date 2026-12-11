@@ -15,6 +15,28 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-30
+
+The front end on `1.21-dev`, over pscal-core `15a8856`, to which `a3b2cd5` moved the pin for the Pascal front end, and
+rea `1732e67` as before; not a release. No program changes what it compiles to or how it runs; hints only. From a model
+tester's round 1476, the second task of the Rust series: a 77-line stock report whose hint told 15 items and left 15
+lines as Rust. Round 1476's first hint, applied line for line, now makes a program that prints the task's output
+(`rust_stock_whole_fail`; `rust_display_impl_fail`, `rust_entry_slot_values_fail`, `rust_option_split_next_fail`).
+
+- `impl fmt::Display for Move` with `fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result` is a function that gives
+  the value's text, `fn moveText(move: Move) -> Text`, and its `write!(f, "{}{} {}", ...)` is `ret` of the text
+  `format!` would make. `m.to_string()`, and `{}` of such a value in `println!` or `format!`, is `moveText(m)`.
+- `let (head, rest) = line.split_at(1);` is the text's two slices, `line[0..1]` and `line[1..length(line)]`.
+- A `match` that sets a name may leave in an arm: `_ => return None,` is `else { ret (new Move { }, false); }`.
+- `let mut parts = rest.split_whitespace();` read by `parts.next()?` in an `Option` function is a list of the words and
+  an index, `partsAt`: each `parts.next()?` first gives the function's `None` when no word is left, then takes the
+  next, `parts[partsAt - 1]`. A `u32` named by the turbofish, `.parse::<u32>().ok()?`, refuses a value below 0.
+- `let line = line.trim();` on a parameter is Rust's shadowing: `line = trim(line);` when the type stays.
+- `let entry = stock.entry(k).or_insert(0);` is `if !has(stock, k) { stock[k] = 0; }`, and `*entry += x`, `*entry -=
+  x` and `*entry < x` then read and set `stock[k]`.
+- A `BTreeMap`'s `values()` are its values in its keys' order, so `stock.values().sum()` and
+  `stock.values().filter(|&&q| q > 0).count()` are told over `sorted(keys(stock))`; a closure's `|&&q|` is `q`.
+
 ## 2026-12-11-29
 
 The front end on `1.21-dev`, over pscal-core `eb3f71b` and rea `1732e67` as before; not a release. No program changes

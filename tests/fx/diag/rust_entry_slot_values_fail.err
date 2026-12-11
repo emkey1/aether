@@ -1,0 +1,6 @@
+`if !has(stock, m.item) { stock[m.item] = 0; }`
+stock[m.item] = stock[m.item] + m.qty;
+if stock[m.item] < m.qty { short = short + [m.item]; continue; } stock[m.item] = stock[m.item] - m.qty;
+loop key in sorted(keys(stock)) { totalItems = totalItems + [stock[key]]; } let total: Int = sum(totalItems);
+if item > 0 { in_stockItems = in_stockItems + [item]; }
+!still Rust

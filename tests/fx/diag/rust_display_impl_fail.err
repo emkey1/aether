@@ -1,0 +1,7 @@
+`fn moveText(move: Move) -> Text {`
+`let sign: Text = ""; if move.kind == "In" { sign = "+"; } else { sign = "-"; }`
+`ret sign + move.item + " " + int_to_text(move.qty);`
+`let s: Text = moveText(m);`
+`fx { println("move: ", moveText(m)); }`
+`let all: Text[] = [moveText(m), "<" + moveText(m) + ">"];`
+!still Rust

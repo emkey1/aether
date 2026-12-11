@@ -1,0 +1,37 @@
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    In,
+    Out,
+}
+
+struct Move {
+    kind: Kind,
+    item: String,
+    qty: u32,
+}
+
+fn parse(line: &str) -> Option<Move> {
+    let line = line.trim();
+    let (head, rest) = line.split_at(1);
+    let kind = match head {
+        "+" => Kind::In,
+        "-" => Kind::Out,
+        _ => return None,
+    };
+    let mut parts = rest.split_whitespace();
+    let item = parts.next()?.to_lowercase();
+    let qty = parts.next()?.parse::<u32>().ok()?;
+    Some(Move { kind, item, qty })
+}
+
+fn main() {
+    let lines = ["+Apple 5", "?kiwi", "-pear", "+fig x", " -Plum 4 ", "+pear -2"];
+    for line in lines.iter() {
+        if let Some(m) = parse(line) {
+            let sign = if m.kind == Kind::In { "in" } else { "out" };
+            println!("{} {} {}", sign, m.item, m.qty);
+        } else {
+            println!("bad: {}", line.trim());
+        }
+    }
+}

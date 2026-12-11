@@ -1,0 +1,77 @@
+// moves: +item qty or -item qty
+use std::collections::BTreeMap;
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Kind {
+    In,
+    Out,
+}
+
+struct Move {
+    kind: Kind,
+    item: String,
+    qty: u32,
+}
+
+impl fmt::Display for Move {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let sign = match self.kind {
+            Kind::In => '+',
+            Kind::Out => '-',
+        };
+        write!(f, "{}{} {}", sign, self.item, self.qty)
+    }
+}
+
+fn parse(line: &str) -> Option<Move> {
+    let line = line.trim();
+    let (head, rest) = line.split_at(1);
+    let kind = match head {
+        "+" => Kind::In,
+        "-" => Kind::Out,
+        _ => return None,
+    };
+    let mut parts = rest.split_whitespace();
+    let item = parts.next()?.to_lowercase();
+    let qty = parts.next()?.parse::<u32>().ok()?;
+    Some(Move { kind, item, qty })
+}
+
+fn main() {
+    let lines = ["+Apple 5", "-apple 2", "+pear 3", "?kiwi", "-pear 9", "+fig x", "+plum 4", "-plum 4"];
+    let mut stock: BTreeMap<String, i64> = BTreeMap::new();
+    let mut bad = 0;
+    let mut short = Vec::new();
+
+    for line in lines.iter() {
+        if let Some(m) = parse(line) {
+            let entry = stock.entry(m.item.clone()).or_insert(0);
+            match m.kind {
+                Kind::In => *entry += m.qty as i64,
+                Kind::Out => {
+                    if *entry < m.qty as i64 {
+                        short.push(m.to_string());
+                        continue;
+                    }
+                    *entry -= m.qty as i64;
+                }
+            }
+        } else {
+            bad += 1;
+        }
+    }
+
+    for (item, qty) in &stock {
+        let mark = if *qty == 0 { " (empty)" } else { "" };
+        println!("{:<6}{:>3}{}", item, qty, mark);
+    }
+
+    let total: i64 = stock.values().sum();
+    let in_stock = stock.values().filter(|&&q| q > 0).count();
+    println!("total {} in {} items", total, in_stock);
+
+    println!("short: {}", if short.is_empty() { "none".to_string() } else { short.join(", ") });
+
+    println!("bad lines: {}", bad);
+}
