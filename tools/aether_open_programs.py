@@ -429,7 +429,7 @@ def cmd_oracle(args: argparse.Namespace) -> int:
             got = rec["impls"].get(dest.model)
             if got and not got.get("error"):
                 continue
-            prompt = oracle_prompt(spec)
+            prompt = oracle_prompt(spec) + (cats["oracle"].get("prompt_suffix") or {}).get(dest.model, "")
             reply = call_model(prompt, dest, args.temperature, args.seed, args.max_tokens)
             impl: dict[str, Any] = {"reply": reply, "error": reply["error"]}
             if not reply["error"]:

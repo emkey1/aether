@@ -1,11 +1,11 @@
 {
- "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue. Thinking off and a capped budget: a short Python program needs neither. The queue target is named by ${AETHER_ORACLE_TARGET} (the environment or the private fleet overlay).",
+ "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue, at temperature 0 with a capped budget: a short Python program needs no reasoning. The served engine ignores the chat-template switch for Qwen's thinking, so the category file's oracle.prompt_suffix adds Qwen's /no_think tag to its prompt. The queue target is named by ${AETHER_ORACLE_TARGET} (the environment or the private fleet overlay).",
  "destinations": [
   {
-   "id": "oracle-qwen38-27b",
+   "id": "oracle-qwen36-35b-a3b",
    "type": "tra_queue",
    "base_url": "${TRA_QUEUE_URL}",
-   "model": "qwen3.8-27b-mlx",
+   "model": "qwen/qwen3.6-35b-a3b",
    "temperature": 0.0,
    "max_output_tokens": 4000,
    "request_timeout_seconds": 1800,

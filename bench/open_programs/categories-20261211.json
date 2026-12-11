@@ -22,9 +22,13 @@
   "unresolved": "anything else (they differ from each other, one fails, or one has no program)",
   "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
   "models": [
-   "qwen3.8-27b-mlx",
+   "qwen/qwen3.6-35b-a3b",
    "mistralai/devstral-small-2-2512"
-  ]
+  ],
+  "prompt_suffix": {
+   "qwen/qwen3.6-35b-a3b": "\n/no_think"
+  },
+  "prompt_suffix_note": "Qwen's tag that turns thinking off; the served engine ignores the chat-template switch (tried 2026-12-11)"
  },
  "output_compare": "CRLF to LF, trailing spaces on each line removed, trailing blank lines removed; the exact comparison is recorded beside it",
  "ladder": [
