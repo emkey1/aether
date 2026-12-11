@@ -1,0 +1,5 @@
+`let a: Real = max_of([0.0, x - 8.0]);`
+`let b: Int = max_of([0, k - 2]);`
+`let c: Real = min_of([x, 1.0]);`
+`let d: Int = min_of([k, 10]);`
+!still Rust

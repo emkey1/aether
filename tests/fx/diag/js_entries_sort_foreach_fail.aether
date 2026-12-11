@@ -1,0 +1,20 @@
+// scores: entries sorted by a field
+function main() {
+  const teams = {};
+  const games = ["red 3", "blue 5", "red 4", "green 5", "blue 1"];
+  for (const g of games) {
+    const parts = g.split(" ");
+    if (parts.length !== 2) continue;
+    const pts = parseInt(parts[1], 10);
+    if (!teams[parts[0]]) teams[parts[0]] = { points: 0, games: 0 };
+    teams[parts[0]].points += pts;
+    teams[parts[0]].games += 1;
+  }
+  Object.entries(teams)
+    .sort((a, b) => b[1].points - a[1].points)
+    .forEach(([name, t]) => {
+      console.log(`${name}: ${t.points} in ${t.games}`);
+    });
+}
+
+main();

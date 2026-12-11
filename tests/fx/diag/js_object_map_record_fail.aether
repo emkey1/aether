@@ -1,0 +1,18 @@
+// tallies: a map of objects
+function main() {
+  const sales = ["ann,3.5", "bob,2", "ann,1.5", "cy,4"];
+  const people = {};
+  for (const s of sales) {
+    const parts = s.split(",");
+    if (parts.length !== 2) continue;
+    const n = Number(parts[1]);
+    if (!people[parts[0]]) people[parts[0]] = { total: 0, count: 0 };
+    people[parts[0]].total += n;
+    people[parts[0]].count += 1;
+  }
+  for (const who of Object.keys(people)) {
+    console.log(`${who} ${people[who].total.toFixed(1)} ${people[who].count}`);
+  }
+}
+
+main();

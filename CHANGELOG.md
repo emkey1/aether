@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-15
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1446, the first task of a JavaScript series.
+
+- `const people = {};` whose values are object literals, `people[name] = { total: 0, over: 0 };`, holds a record
+  declared with it: `type Person { total: Real; over: Real; } let people: Map[Text, Person] = {};`. A field another
+  line adds a Real to, `people[name].total += hours;`, is Real.
+- `rows.forEach((row) => {` over lines is a loop, `loop row in rows {`, line for line; a bare `return;` in it is
+  `continue;` and its `});` is `}`.
+- `Object.entries(people)` with `.sort((a, b) => b[1].total - a[1].total)` and `.forEach(([name, p]) => {` on the
+  lines after it is the entries as records sorted by the field, then a loop that names the key and the value:
+  `loop entry in sorted_by_desc(peopleEntries, "total") { let name: Text = entry.key; let p: Person = people[name];`.
+- A text's `w[0]` is `w[0..1]` and `w.slice(1)` is `w[1..]`, so `w[0].toUpperCase() + w.slice(1).toLowerCase()` is
+  `upper(w[0..1]) + lower(w[1..])`.
+- `Math.max(0, hours - LIMIT)` is `max_of([0.0, hours - real(LIMIT)])`, a Real when either value is; it was
+  `0.max(...)`, which the reader could not tell. Rust's `x.max(y)`, `x.min(y)`, `f64::max(a, b)` and
+  `std::cmp::max(a, b)` are told as `max_of([...])` and `min_of([...])`.
+
 ## 2026-12-11-14
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

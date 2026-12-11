@@ -1,0 +1,23 @@
+// marks: a forEach with a block
+const marks = ["ann:7", "bob", "cy:9", "dee:x"];
+
+function main() {
+  let total = 0;
+  let bad = 0;
+  marks.forEach((m) => {
+    const parts = m.split(":");
+    if (parts.length !== 2) {
+      bad++;
+      return;
+    }
+    const n = parseInt(parts[1], 10);
+    if (Number.isNaN(n)) {
+      bad++;
+      return;
+    }
+    total += n;
+  });
+  console.log(`total: ${total}, bad: ${bad}`);
+}
+
+main();

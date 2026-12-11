@@ -1,0 +1,12 @@
+// names: first letter up, the rest down
+function main() {
+  const raw = ["aNN", "bob", "CY"];
+  for (const w of raw) {
+    if (w === "") continue;
+    const name = w[0].toUpperCase() + w.slice(1).toLowerCase();
+    const extra = Math.max(0, w.length - 2);
+    console.log(`${name} ${extra}`);
+  }
+}
+
+main();

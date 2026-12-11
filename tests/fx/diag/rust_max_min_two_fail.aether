@@ -1,0 +1,9 @@
+fn main() {
+    let x: f64 = 3.5;
+    let k: i64 = 4;
+    let a = f64::max(0.0, x - 8.0);
+    let b = std::cmp::max(0, k - 2);
+    let c = x.min(1.0);
+    let d = i64::min(k, 10);
+    println!("{:.1} {} {:.1} {}", a, b, c, d);
+}

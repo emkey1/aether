@@ -4662,6 +4662,8 @@ static bool rustCallOf(SFn *F, const char *first, XArg *a, int na, XV *v) {
 
 static bool rustPath(SCx *cx, int i, XV *v) {
     if (g_t[i + 2].k != CS_K_ID) return false;
+    if (tIs(i, "std") && tIs(i + 2, "cmp") && tIs(i + 3, "::") && (tIs(i + 4, "max") || tIs(i + 4, "min")))
+        return rustPath(cx, i + 2, v);
     int k = i + 3;
     bool call = tIs(k, "(");
     int c = call ? closeOf(k) : -1;
@@ -4704,6 +4706,26 @@ static bool rustPath(SCx *cx, int i, XV *v) {
         g_p = c + 1;
         *v = x;
         return true;
+    }
+    if (call && (tIs(i + 2, "max") || tIs(i + 2, "min")) &&
+        (tIs(i, "f64") || tIs(i, "i64") || tIs(i, "i32") || tIs(i, "usize") || tIs(i, "cmp"))) {
+        /* `f64::max(a, b)`, `cmp::max(a, b)`: `max_of([a, b])` (a model tester's JavaScript series, walked ahead of round
+           1446) */
+        XArg *a = (XArg *)calloc(8, sizeof(XArg));
+        if (!a) return false;
+        int na = xArgs(cx, k, a, 8);
+        bool ok = na == 2 && isNum(a[0].v.t) && isNum(a[1].v.t) && !a[0].v.opt && !a[1].v.opt && !a[0].v.pipe &&
+                  !a[1].v.pipe;
+        if (ok) {
+            if (strcmp(a[0].v.t, a[1].v.t) || tIs(i, "f64")) {
+                asReal(&a[0].v);
+                asReal(&a[1].v);
+            }
+            g_p = c + 1;
+            ok = xset(v, a[0].v.t, CS_P_ATOM, "%s_of([%s, %s])", mn, a[0].v.s, a[1].v.s);
+        }
+        free(a);
+        return ok;
     }
     if ((tIs(i, "Vec") || tIs(i, "VecDeque")) && ((tIs(i + 2, "new") && empty) || (tIs(i + 2, "with_capacity") && call))) {
         g_p = c + 1;
@@ -4931,6 +4953,16 @@ static int rustMember(SCx *cx, XV *r, const char *m, XArg *a, int na, bool call,
         if (map && strcmp(m, "clone")) return -1;
         *v = *r;
         return 1;
+    }
+    if (call && na == 1 && (!strcmp(m, "max") || !strcmp(m, "min")) && isNum(t) && !opt && !r->pipe && isNum(a[0].v.t) &&
+        !a[0].v.opt && !a[0].v.pipe) {
+        /* `x.max(0.0)`: `max_of([x, 0.0])` (a model tester's JavaScript series, walked ahead of round 1446) */
+        XV x = *r, y = a[0].v;
+        if (strcmp(x.t, y.t)) {
+            asReal(&x);
+            asReal(&y);
+        }
+        return xset(v, x.t, CS_P_ATOM, "%s_of([%s, %s])", m, x.s, y.s) ? 1 : -1;
     }
     if (call && !na && !strcmp(m, "to_string")) {
         if (opt || r->pipe || !strcmp(t, "Real")) return -1;
@@ -12296,6 +12328,8 @@ static PSCAL_THREAD_LOCAL char g_tsDeclNm[32];   /* the name a `const x = ...` d
 static PSCAL_THREAD_LOCAL int g_tsLine;          /* the line being rewritten, for a form the rewrite tells itself */
 static PSCAL_THREAD_LOCAL char g_tsRedo[8][32];  /* `let widest = -1;` that a Real is put in: a `Real`, in a second pass */
 static PSCAL_THREAD_LOCAL int g_tsNRedo;
+/* the statement is in a `xs.forEach((x) => {` body told as a loop: its bare `return;` is `continue;` */
+static PSCAL_THREAD_LOCAL bool g_tsEach;
 
 /* the parts of a tuple type in Rust's words, `(Vec<Reading>, i64)` */
 static int tsTupleParts(const char *t, char parts[4][48]) {
@@ -13254,11 +13288,21 @@ static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
                 bputf(&c, "*%s.iter().%s().unwrap()", xn, m);
                 snprintf(ct, sizeof(ct), "%s", in);
             } else if ((!strcmp(m, "max") || !strcmp(m, "min")) && na == 2) {
-                if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
-                bputf(&c, ".%s(", m);
-                if (!tsXAs(as[1], ae[1], t0, &c, t1, sizeof(t1))) return false;
+                /* `Math.max(0, hours - LIMIT)`: `f64::max(0.0, hours - LIMIT as f64)`, of the wider type; it was
+                   `0.max(...)` (a model tester's JavaScript series, walked ahead of round 1446) */
+                char x0[800], x1[800];
+                SBuf b0, b1;
+                binit(&b0, x0, sizeof(x0));
+                binit(&b1, x1, sizeof(x1));
+                if (!tsX(as[0], ae[0], &b0, t0, sizeof(t0)) || !tsX(as[1], ae[1], &b1, t1, sizeof(t1))) return false;
+                if (!(tsIsReal(t0) || tsIsInt(t0)) || !(tsIsReal(t1) || tsIsInt(t1))) return false;
+                const char *w = tsIsReal(t0) || tsIsReal(t1) ? "f64" : "i64";
+                bputf(&c, "%s::%s(", w, m);
+                if (!tsXAs(as[0], ae[0], w, &c, t0, sizeof(t0))) return false;
+                bput(&c, ", ");
+                if (!tsXAs(as[1], ae[1], w, &c, t1, sizeof(t1))) return false;
                 bput(&c, ")");
-                snprintf(ct, sizeof(ct), "%s", t0);
+                snprintf(ct, sizeof(ct), "%s", w);
             } else if ((!strcmp(m, "round") || !strcmp(m, "floor") || !strcmp(m, "ceil") || !strcmp(m, "abs") ||
                         !strcmp(m, "sqrt")) && na == 1) {
                 bool at = false;
@@ -13343,6 +13387,16 @@ static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
         if (kIs(k, "!")) {
             /* `m.get(k)!` */
             k++;
+            continue;
+        }
+        if (kIs(k, "[") && tsIsStr(ct) && tsIntLit(k + 1, kCloseOf(k))) {
+            /* `w[0]` of a text is its first letter: `w[0..1].to_string()` (a model tester's JavaScript series, walked
+               ahead of round 1446) */
+            char d[12];
+            kText(k + 1, d, sizeof(d));
+            bputf(&c, "[%s..%d].to_string()", d, atoi(d) + 1);
+            snprintf(ct, sizeof(ct), "String");
+            k = kCloseOf(k) + 1;
             continue;
         }
         if (kIs(k, "[")) {
@@ -13433,6 +13487,14 @@ static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
                 snprintf(ct, sizeof(ct), "String");
                 k = ce + 1;
                 continue;
+            } else if ((!strcmp(m, "slice") || !strcmp(m, "substring")) && (na == 1 || na == 2) &&
+                       tsIntLit(as[0], ae[0]) && (na == 1 || tsIntLit(as[1], ae[1]))) {
+                /* `w.slice(1)`: from the second letter, `w[1..].to_string()`; `w.slice(0, 3)` is `w[0..3]` (a model
+                   tester's JavaScript series, walked ahead of round 1446) */
+                char d0[12], d1[12] = "";
+                kText(as[0], d0, sizeof(d0));
+                if (na == 2) kText(as[1], d1, sizeof(d1));
+                bputf(&c, "[%s..%s].to_string()", d0, d1);
             } else if (!strcmp(m, "repeat") && na == 1) {
                 bput(&c, ".repeat(");
                 if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
@@ -14448,6 +14510,10 @@ static bool tsStmt(int i, int j, SBuf *o) {
         return n > 0 && o->ok;
     }
     if (kIs(i, "return")) {
+        if (i + 1 == j && g_tsEach) {
+            bput(o, "continue;");
+            return o->ok;
+        }
         if (i + 1 == j) {
             bput(o, g_tss.opt ? "return None;" : "return;");
             return o->ok;
@@ -15723,6 +15789,14 @@ static bool jsPost(int i, int j, char *o, size_t n) {
                 if (!strcmp(m, "round") || !strcmp(m, "floor") || !strcmp(m, "ceil") || !strcmp(m, "trunc"))
                     snprintf(t, sizeof(t), "i64");
                 else snprintf(t, sizeof(t), "%s", at);
+                /* `Math.max(0, hours - LIMIT)`: a Real when any argument is (a model tester's JavaScript series, walked
+                   ahead of round 1446) */
+                for (int q = e; (!strcmp(m, "max") || !strcmp(m, "min")) && q > 0 && q < c;) {
+                    int qe = kTop(q + 1, c, ",");
+                    if (qe < 0) qe = c;
+                    if (jsT(q + 1, qe, at, sizeof(at)) && !strcmp(at, "f64")) snprintf(t, sizeof(t), "f64");
+                    q = qe;
+                }
             } else if (!jsInner(at, "HashMap<String, ", v, sizeof(v)))
                 return false;
             else if (!strcmp(m, "keys")) snprintf(t, sizeof(t), "Vec<String>");
@@ -15840,6 +15914,46 @@ static bool jsBoxVal(int p, int e, char *o, size_t n) {
     if (e == p + 4 && kIs(p, "new") && kIs(p + 1, "Map") && kIs(p + 2, "(")) return snprintf(o, n, "HashMap<String, ?>") > 0;
     return jsT(p, e, o, n);
 }
+/* the record a box of objects holds, from the fields of the literal `{ total: 0, over: 0 }` from p to e (its `}`):
+   `people` holds `Person`, `totals` `Total`; its name into o */
+static bool jsBoxRec(const JsBox *B, int p, int e, char *o, size_t n) {
+    char rn[32];
+    if (!strcmp(B->name, "people")) snprintf(rn, sizeof(rn), "Person");
+    else {
+        snprintf(rn, sizeof(rn), "%s", B->name);
+        size_t l = strlen(rn);
+        if (l > 3 && !strcmp(rn + l - 3, "ies")) snprintf(rn + l - 3, sizeof(rn) - (l - 3), "y");
+        else if (l > 1 && rn[l - 1] == 's' && rn[l - 2] != 's') rn[l - 1] = '\0';
+        else if (strlen(rn) + 4 < sizeof(rn)) strcat(rn, "Item");
+    }
+    rn[0] = (char)toupper((unsigned char)rn[0]);
+    TsTy *T = jsTyOf(rn);
+    if (!T) {
+        if (g_js.nty >= 4 || jsClsOf(rn) || jsFnOf(rn)) return false;
+        TsTy R;
+        memset(&R, 0, sizeof(R));
+        snprintf(R.name, sizeof(R.name), "%s", rn);
+        for (int q = p; q < e && R.nf < 12;) {
+            int fe = kTop(q, e, ",");
+            if (fe < 0) fe = e;
+            char t[48];
+            if (fe == q) break; /* a trailing comma */
+            if (!kId(q) || !kIs(q + 1, ":") || !jsT(q + 2, fe, t, sizeof(t)) ||
+                !(jsNum(t) || !strcmp(t, "String") || !strcmp(t, "bool")))
+                return false;
+            kText(q, R.fn[R.nf], sizeof(R.fn[0]));
+            snprintf(R.ft[R.nf], sizeof(R.ft[0]), "%s", t);
+            R.nf++;
+            q = fe + 1;
+        }
+        if (!R.nf) return false;
+        R.line = B->line;
+        T = &g_js.ty[g_js.nty++];
+        *T = R;
+    }
+    return snprintf(o, n, "%s", T->name) > 0;
+}
+
 /* a box's value learned: a whole type, or a member put into a `Vec<?>` or `HashSet<?>` */
 static void jsLearn(char *val, size_t vn, const char *t) {
     if (!t || !t[0]) return;
@@ -15897,9 +16011,23 @@ static void jsStmt(JsFn *F, int l) {
             if (c < 0) continue;
             if (!B->key[0] && jsT(k + 2, c, t, sizeof(t)) && (!strcmp(t, "String") || !strcmp(t, "i64")))
                 snprintf(B->key, sizeof(B->key), "%s", t);
-            if (kIs(c + 1, "=")) {
+            if (kIs(c + 1, "=") && kIs(c + 2, "{") && kCloseOf(c + 2) > 0 && !strchr(B->name, '.')) {
+                /* `people[name] = { total: 0, over: 0 };`: a record, `Person`, declared with the box (a model tester's
+                   JavaScript series, walked ahead of round 1446) */
+                int oc = kCloseOf(c + 2);
+                if (jsBoxRec(B, c + 3, oc, t, sizeof(t))) jsLearn(B->val, sizeof(B->val), t);
+            } else if (kIs(c + 1, "=")) {
                 int e = jsExprEnd(c + 2, g_tkn);
                 if (jsBoxVal(c + 2, e, t, sizeof(t))) jsLearn(B->val, sizeof(B->val), t);
+            } else if (kIs(c + 1, ".") && kId(c + 2) && (kIs(c + 3, "+=") || kIs(c + 3, "-=") || kIs(c + 3, "="))) {
+                /* `people[name].total += hours;` of a record's number field: a Real makes the field Real */
+                TsTy *R = B->val[0] ? jsTyOf(B->val) : NULL;
+                char f[32];
+                kText(c + 2, f, sizeof(f));
+                int e = jsExprEnd(c + 4, g_tkn);
+                for (int x = 0; R && x < R->nf; x++)
+                    if (!strcmp(R->fn[x], f) && !strcmp(R->ft[x], "i64") && jsT(c + 4, e, t, sizeof(t)) && !strcmp(t, "f64"))
+                        snprintf(R->ft[x], sizeof(R->ft[0]), "f64");
             } else if (kIs(c + 1, ".") && kIs(c + 2, "push") && kIs(c + 3, "(")) {
                 int e = kCloseOf(c + 3);
                 if (e > 0 && jsT(c + 4, e, t, sizeof(t))) jsLearnMember(B->val, sizeof(B->val), "Vec", t);
@@ -16362,6 +16490,7 @@ static const char *tsRewrite(const char *src) {
 static const char *tsRewrite1(const char *src) {
     free(g_tsText);
     g_tsText = NULL;
+    g_tsEach = false;
     memset(&g_tss, 0, sizeof(g_tss));
     g_tsSrc = src;
     g_tsDeclNm[0] = '\0';
@@ -16662,6 +16791,14 @@ static const char *tsRewrite1(const char *src) {
             }
             continue;
         }
+        if (top == 'E' && b - a >= 2 && b - a <= 3 && a[0] == '}' && a[1] == ')' && (b - a == 2 || b[-1] == ';')) {
+            /* the `});` of a `xs.forEach((x) => {` told as a loop: `}` */
+            sp--;
+            bputn(&o, a_ls, (size_t)(ind - a_ls));
+            bput(&o, "}");
+            tsTell(l, 'T', "}");
+            continue;
+        }
         if (top != 'I' && *a == '}' && b - a <= 2 && sp && (b - a == 1 || b[-1] == ';')) {
             /* a block's end */
             sp--;
@@ -16699,6 +16836,116 @@ static const char *tsRewrite1(const char *src) {
         }
         int d = 0;
         for (int k = 0; k < g_tkn; k++) d += kOpenT(k) ? 1 : kCloseT(k) ? -1 : 0;
+        {
+            /* `xs.forEach((x) => {` over lines: `for x in &xs {`, line for line, and its `});` is `}` (a model tester's
+               JavaScript series, walked ahead of round 1446) */
+            int pa = -1;
+            if (d == 2 && g_tkn >= 8 && kId(0) && kIs(1, ".") && kIs(2, "forEach") && kIs(3, "(") && kIs(g_tkn - 1, "{") &&
+                kIs(g_tkn - 2, "=>")) {
+                if (g_tkn == 9 && kIs(4, "(") && kId(5) && kIs(6, ")")) pa = 5;
+                else if (g_tkn == 7 && kId(4)) pa = 4;
+            }
+            char xn[32], pn[32], in[48];
+            const char *xt = NULL;
+            if (pa > 0) {
+                kText(0, xn, sizeof(xn));
+                kText(pa, pn, sizeof(pn));
+                xt = tsVarT(xn);
+            }
+            if (xt && tsIsVec(xt) && sp < 128) {
+                tsInner(xt, in, sizeof(in));
+                tsSetVar(pn, in);
+                saveRet[sp][0] = '\0';
+                saveOpt[sp] = false;
+                stk[sp++] = 'E';
+                bputn(&o, a_ls, (size_t)(ind - a_ls));
+                bputf(&o, "for %s in &%s {", pn, xn);
+                continue;
+            }
+        }
+        if (d == 0 && g_tkn == 6 && kIs(0, "Object") && kIs(1, ".") && kIs(2, "entries") && kIs(3, "(") && kId(4) &&
+            kIs(5, ")") && l + 1 <= nl && sp < 128) {
+            /* `Object.entries(people)` with `.sort((a, b) => b[1].total - a[1].total)` and `.forEach(([name, p]) => {` on
+               the lines after it: in Aether the entries as records sorted by the field, then a loop that names the key
+               and the value; the reader gets `for (name, p) in &people {` (a model tester's JavaScript series, walked
+               ahead of round 1446) */
+            char mn[32], kn[32] = "", vn[32] = "", fd[32] = "", vt[48] = "", at[48] = "";
+            kText(4, mn, sizeof(mn));
+            const char *mt = tsVarT(mn);
+            bool desc = false, ok = mt && tsIsMapT(mt) && !strncmp(mt, "HashMap<String", 14);
+            if (ok) tsInner(mt, vt, sizeof(vt));
+            int m = l + 1, fe = -1;
+            for (int step = 0; ok && step < 2 && m <= nl && fe < 0; step++, m++) {
+                TS_LINE(m, c, e);
+                g_tkn = 0;
+                if (!tsLexAt(c, e) || !kIs(0, ".")) {
+                    ok = false;
+                    break;
+                }
+                if (g_tkn == 23 && kIs(1, "sort") && kIs(2, "(") && kIs(3, "(") && kId(4) && kIs(5, ",") && kId(6) &&
+                    kIs(7, ")") && kIs(8, "=>") && kId(9) && kIs(10, "[") && kIs(11, "1") && kIs(12, "]") && kIs(13, ".") &&
+                    kId(14) && kIs(15, "-") && kId(16) && kIs(17, "[") && kIs(18, "1") && kIs(19, "]") && kIs(20, ".") &&
+                    kId(21) && kIs(22, ")") && !fd[0]) {
+                    char a0[32], b0[32], x[32], y[32], f2[32];
+                    kText(4, a0, sizeof(a0));
+                    kText(6, b0, sizeof(b0));
+                    kText(9, x, sizeof(x));
+                    kText(16, y, sizeof(y));
+                    kText(14, fd, sizeof(fd));
+                    kText(21, f2, sizeof(f2));
+                    const char *ft = tsFieldT(vt, fd);
+                    if (strcmp(fd, f2) || !ft || !(tsIsReal(ft) || tsIsInt(ft)) || !tsAethT(ft, at, sizeof(at))) ok = false;
+                    else if (!strcmp(x, b0) && !strcmp(y, a0)) desc = true;
+                    else if (!(!strcmp(x, a0) && !strcmp(y, b0))) ok = false;
+                } else if (g_tkn == 12 && kIs(1, "forEach") && kIs(2, "(") && kIs(3, "(") && kIs(4, "[") && kId(5) &&
+                           kIs(6, ",") && kId(7) && kIs(8, "]") && kIs(9, ")") && kIs(10, "=>") && kIs(11, "{")) {
+                    kText(5, kn, sizeof(kn));
+                    kText(7, vn, sizeof(vn));
+                    fe = m;
+                } else
+                    ok = false;
+            }
+            char vat[48];
+            if (ok && fe > 0 && tsAethT(vt, vat, sizeof(vat))) {
+                char told[1500];
+                SBuf tb;
+                binit(&tb, told, sizeof(told));
+                if (fd[0]) {
+                    char en[48];
+                    snprintf(en, sizeof(en), "%c%sEntry", toupper((unsigned char)mn[0]), mn + 1);
+                    bputf(&tb, "type %s { key: Text; %s: %s; } let %sEntries: %s[] = []; loop key in keys(%s) { %sEntries = %sEntries + "
+                               "[new %s { key: key, %s: %s[key].%s }]; } loop entry in %s(%sEntries, \"%s\") { let %s: Text = "
+                               "entry.key; let %s: %s = %s[%s];",
+                          en, fd, at, mn, en, mn, mn, mn, en, fd, mn, fd, desc ? "sorted_by_desc" : "sorted_by", mn, fd, kn, vn,
+                          vat, mn, kn);
+                } else
+                    bputf(&tb, "loop %s in keys(%s) { let %s: %s = %s[%s];", kn, mn, vn, vat, mn, kn);
+                if (tb.ok) {
+                    tsSetVar(kn, "String");
+                    tsSetVar(vn, vt);
+                    saveRet[sp][0] = '\0';
+                    saveOpt[sp] = false;
+                    stk[sp++] = 'E';
+                    bputn(&o, a_ls, (size_t)(ind - a_ls));
+                    bputf(&o, "for (%s, %s) in &%s {", kn, vn, mn);
+                    tsTell(l, 'T', told);
+                    g_tsSpan[l] = fe;
+                    for (int q = l + 1; q <= fe; q++) bput(&o, "\n");
+                    l = fe;
+                    continue;
+                }
+            }
+            g_tkn = 0;
+            if (!tsLexAt(sa, sb)) {
+                bputn(&o, a_ls, (size_t)(a_le - a_ls));
+                continue;
+            }
+        }
+        g_tsEach = false;
+        for (int q = sp - 1; q >= 0; q--) {
+            if (stk[q] == 'E') g_tsEach = true;
+            if (stk[q] == 'E' || stk[q] == 'F' || stk[q] == 'M') break;
+        }
         bool head = false;
         if (d == 1 && kIs(g_tkn - 1, "{")) {
             /* a block's head, `if (c) {`, or an object literal, `return {` */

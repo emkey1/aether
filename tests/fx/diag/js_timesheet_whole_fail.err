@@ -1,0 +1,6 @@
+`type Person { total: Real; over: Real; } let people: Map[Text, Person] = {};`
+`loop row in rows {`
+`let name: Text = upper(parts[0][0..1]) + lower(parts[0][1..]);`
+`people[name].over += max_of([0.0, hours - real(LIMIT)]);`
+loop entry in sorted_by_desc(peopleEntries, "total") { let name: Text = entry.key; let p: Person = people[name];`
+!still JavaScript

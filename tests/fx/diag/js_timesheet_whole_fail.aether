@@ -1,0 +1,43 @@
+// timesheet: name,day,hours
+const rows = [
+  "Ana,mon,8", "Ben,mon,9.5", "ana,tue,10", "Cy,mon,7",
+  "Ben,wed,x", "Ben,tue,8", ",fri,4", "Cy,tue,12",
+  "ana,wed,6.5", "Dee,sun,25", "Cy,wed", "ben,wed,11",
+];
+
+const LIMIT = 8;
+
+function main() {
+  const people = {};
+  const days = new Set();
+  let rejected = 0;
+
+  rows.forEach((row) => {
+    const parts = row.split(",");
+    if (parts.length !== 3 || parts[0] === "") {
+      rejected++;
+      return;
+    }
+    const hours = Number(parts[2]);
+    if (isNaN(hours) || hours > 24) {
+      rejected++;
+      return;
+    }
+    const name = parts[0][0].toUpperCase() + parts[0].slice(1).toLowerCase();
+    if (!people[name]) people[name] = { total: 0, over: 0 };
+    people[name].total += hours;
+    people[name].over += Math.max(0, hours - LIMIT);
+    days.add(parts[1]);
+  });
+
+  Object.entries(people)
+    .sort((a, b) => b[1].total - a[1].total)
+    .forEach(([name, p]) => {
+      console.log(`${name.padEnd(5)}${p.total.toFixed(1).padStart(5)} h  overtime ${p.over.toFixed(1)}`);
+    });
+
+  console.log(`days: ${[...days].join(" ")}`);
+  console.log(`rejected: ${rejected}`);
+}
+
+main();
