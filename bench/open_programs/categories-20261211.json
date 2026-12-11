@@ -16,10 +16,10 @@
  },
  "repairs": 0,
  "oracle": {
-  "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification without its expected stdout",
+  "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification and its claimed stdout for the layout only, told to compute every value (a blind trial confirmed none of 7 on layout alone, 2026-12-11)",
   "confirmed": "both implementations print the specification's expected stdout",
   "spec_wrong": "both implementations print the same output, and it differs from the specification's",
-  "unresolved": "anything else (they differ from each other, one fails, or one has no program)",
+  "unresolved": "anything else (they differ from each other, one fails, one has no program, or one holds more than half of the claimed output's digit-bearing lines as fixed strings)",
   "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
   "models": [
    "qwen/qwen3.6-35b-a3b",
@@ -28,7 +28,14 @@
   "prompt_suffix": {
    "qwen/qwen3.6-35b-a3b": "\n/no_think"
   },
-  "prompt_suffix_note": "Qwen's tag that turns thinking off; the served engine ignores the chat-template switch (tried 2026-12-11)"
+  "prompt_suffix_note": "Qwen's tag that turns thinking off; the served engine ignores the chat-template switch (tried 2026-12-11)",
+  "order": [
+   "mistralai/devstral-small-2-2512",
+   "qwen/qwen3.6-35b-a3b"
+  ],
+  "second_only_if_first_ran": true,
+  "no_program_retries": 2,
+  "calls_note": "Devstral first; Qwen only where Devstral's program ran cleanly (otherwise the verdict is unresolved whatever Qwen does); a reply that holds no program is retried at seeds 43 and 44. Qwen thinks: in the trial it took 85 to 260 s a specification and ran out of 16,000 tokens on 2 of 7."
  },
  "output_compare": "CRLF to LF, trailing spaces on each line removed, trailing blank lines removed; the exact comparison is recorded beside it",
  "ladder": [

@@ -58,11 +58,11 @@ MOCK = textwrap.dedent(
         print("__AETHER_BENCH_END__")
     else:
         n = int(re.search(r"Print the word hello(\\d+)", prompt).group(1))
-        word = f"hello{n}"
+        expr = f"'hello' + str({n})"            # computed, as an implementation would
         if role == "b" and n == 1:
-            word = "different"                    # the two oracles disagree on item 1
+            expr = "'different'"                  # the two oracles disagree on item 1
         print("```python")
-        print(f"print({word!r})")
+        print(f"print({expr})")
         print("```")
     '''
 )
@@ -164,6 +164,16 @@ def test_oracle_verdict() -> None:
     r = rec("1\n", "1\n")
     r["impls"]["y"]["run"]["returncode"] = 1
     assert op.oracle_verdict(spec, r, ["x", "y"]) == "unresolved"
+    # an implementation that holds the claimed output's digit-bearing lines as fixed strings
+    claim = {"expected_stdout": "total: 12\nmean: 4.00\n"}
+    src = 'print("total: 12")\nprint("mean: 4.00")'
+    assert op.copied_lines(src, claim["expected_stdout"]) == (2, 2)
+    assert op.copied_lines("t = sum(xs)\nprint(f'total: {t}')", claim["expected_stdout"]) == (0, 2)
+    r = rec("total: 12\nmean: 4.00\n", "total: 12\nmean: 4.00\n")
+    r["impls"]["x"]["copied"] = [2, 2]
+    assert op.oracle_verdict(claim, r, ["x", "y"]) == "unresolved"
+    r["impls"]["x"]["copied"] = [0, 2]
+    assert op.oracle_verdict(claim, r, ["x", "y"]) == "confirmed"
 
 
 def test_end_to_end() -> None:

@@ -189,15 +189,33 @@ def oracle_prompt(spec: dict[str, Any]) -> str:
     return textwrap.dedent(
         """\
         Write one complete Python 3 program, standard library only, that does exactly what the
-        specification below describes and prints exactly the output it describes. The program reads
-        no standard input and no arguments; any files it uses, it creates itself in the working directory.
+        specification below describes. The program reads no standard input and no arguments; any files
+        it uses, it creates itself in the working directory.
+
+        The specification's author also wrote down the output they claim the program prints. Use it
+        for the layout only: line order, labels, spacing, number formats. The values in it may be
+        wrong. Compute every value from the specification; never print a line of the claimed output
+        as a fixed string. If the specification and the claimed output disagree, follow the
+        specification.
+
         Return only the program, in one ```python block.
 
         Title: {title}
         Specification:
         {body}
+
+        Claimed output:
+        ```text
+        {claimed}```
         """
-    ).format(title=spec["title"], body=spec["specification"])
+    ).format(title=spec["title"], body=spec["specification"], claimed=spec["expected_stdout"])
+
+
+def copied_lines(source: str, expected_stdout: str) -> tuple[int, int]:
+    """(lines of the claimed output that carry a digit and appear word for word in the source, such lines in all).
+    An oracle program that holds most of them as fixed strings printed the claim instead of computing it."""
+    lines = [ln.strip() for ln in expected_stdout.splitlines() if any(c.isdigit() for c in ln) and len(ln.strip()) >= 4]
+    return sum(1 for ln in lines if ln in source), len(lines)
 
 
 # --------------------------------------------------------------------------- parsing replies
@@ -424,19 +442,47 @@ def cmd_oracle(args: argparse.Namespace) -> int:
     sandbox = adb.baseline_sandbox_info()
     out["sandbox"] = sandbox
     # Model by model, not specification by specification: a queue that serves one model at a time on a
-    # machine would otherwise swap models on every call.
-    for dest in dests:
+    # machine would otherwise swap models on every call. The category file may fix the order, call the second
+    # model only where the first ran cleanly (the verdict is unresolved otherwise), and retry a reply that held
+    # no program at the next seeds.
+    oc = cats["oracle"]
+    order = oc.get("order") or [d.model for d in dests]
+    dests = sorted(dests, key=lambda d: order.index(d.model))
+    gate = bool(oc.get("second_only_if_first_ran"))
+    retries = int(oc.get("no_program_retries", 0))
+    for i, dest in enumerate(dests):
         for sha, spec in specs.items():
             rec = out["specs"].setdefault(sha, {"title": spec["title"], "impls": {}})
+            if gate and i > 0:
+                first = rec["impls"].get(dests[0].model) or {}
+                frun = first.get("run") or {}
+                if not (first.get("source_code") and not first.get("error") and frun.get("returncode") == 0
+                        and not frun.get("timed_out")):
+                    rec["impls"][dest.model] = {"skipped": f"{dests[0].model} has no clean run", "error": None}
+                    save_json(args.out, out)
+                    continue
             got = rec["impls"].get(dest.model)
-            if got and not got.get("error"):
+            if got and not got.get("error") and not got.get("skipped"):
                 continue
-            prompt = oracle_prompt(spec) + (cats["oracle"].get("prompt_suffix") or {}).get(dest.model, "")
-            reply = call_model(prompt, dest, args.temperature, args.seed, args.max_tokens)
-            impl: dict[str, Any] = {"reply": reply, "error": reply["error"]}
-            if not reply["error"]:
-                code = python_from_reply(reply["text"])
+            prompt = oracle_prompt(spec) + (oc.get("prompt_suffix") or {}).get(dest.model, "")
+            temperature = args.temperature if args.temperature is not None else dest.temperature
+            tries: list[dict[str, Any]] = []
+            for attempt in range(retries + 1):
+                reply = call_model(prompt, dest, temperature, args.seed + attempt, args.max_tokens)
+                code = "" if reply["error"] else python_from_reply(reply["text"])
+                no_program = not reply["error"] and not code.strip()  # e.g. a budget spent thinking
+                tries.append({"seed": args.seed + attempt, "elapsed": reply.get("elapsed"),
+                              "finish_reason": reply.get("finish_reason"), "no_program": no_program,
+                              "error": reply["error"]})
+                if not no_program:
+                    break
+            impl: dict[str, Any] = {"reply": reply, "error": reply["error"], "temperature": temperature,
+                                    "seed": args.seed + attempt, "tries": tries}
+            if no_program:  # retried again on resume
+                impl["error"] = f"no program after {len(tries)} tries (finish_reason {reply.get('finish_reason')})"
+            if not impl["error"]:
                 impl["source_code"] = code
+                impl["copied"] = list(copied_lines(code, spec["expected_stdout"]))
                 task = adb.Task(task_id="oracle_" + sha[:12], title=spec["title"], prompt="",
                                 expected_stdout=spec["expected_stdout"], timeout_seconds=args.timeout_seconds)
                 run = adb.run_python_task(task, code)
@@ -463,6 +509,9 @@ def oracle_verdict(spec: dict[str, Any], rec: dict[str, Any], models: list[str])
         impl = rec["impls"].get(m) or {}
         run = impl.get("run") or {}
         if impl.get("error") or not impl.get("source_code") or run.get("returncode") != 0 or run.get("timed_out"):
+            return "unresolved"
+        got, of = impl.get("copied") or (0, 0)
+        if of and got * 2 > of:  # most digit-bearing claimed lines held as fixed strings: not an implementation
             return "unresolved"
         outs.append(normalize_output(run.get("stdout") or ""))
     if all(o == normalize_output(spec["expected_stdout"]) for o in outs):
@@ -702,7 +751,7 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--categories", type=pathlib.Path, default=default_cats)
     o.add_argument("--oracle-destinations", type=pathlib.Path, required=True)
     o.add_argument("--run", type=pathlib.Path, action="append", required=True)
-    o.add_argument("--temperature", type=float, default=0.0)
+    o.add_argument("--temperature", type=float, default=None, help="default: each destination's own")
     o.add_argument("--seed", type=int, default=42)
     o.add_argument("--max-tokens", type=int, default=None)
     o.add_argument("--timeout-seconds", type=int, default=20)
