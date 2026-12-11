@@ -4285,7 +4285,10 @@ static bool xAtom(SCx *cx, XV *v) {
     }
     if (i + 2 < g_lim && tIs(i + 1, ".") && g_t[i + 2].k == CS_K_ID && isStaticClass(nm) && !findVs(cx, nm))
         return xStatic(cx, i, v);
-    if (isKeyword(i) && !tIs(i, "this") && !(g_rust && tIs(i, "self"))) return false;
+    /* Go's `in` and `out` are names, `out - in` (a model tester's Go series, walked ahead of round 1480): `in` names a
+       value where one is declared, which Aether allows */
+    if (isKeyword(i) && !tIs(i, "this") && !(g_rust && tIs(i, "self")) && !(g_go && tIs(i, "in") && findVs(cx, "in")))
+        return false;
     g_p++;
     if (at("(")) {
         XArg *a = (XArg *)calloc(8, sizeof(XArg));
@@ -12009,6 +12012,9 @@ static bool goFor(GoSt *g, const char *a, const char *b, SBuf *o) {
         if (isMap) {
             /* goX read the map's name as itself */
             if (n == 1 || spanIs(na[1], nb[1], "_")) bputf(o, "for %.*s in keys(%s) {", (int)(nb[0] - na[0]), na[0], x);
+            else if (spanIs(na[0], nb[0], "_"))
+                /* `for _, t := range totals`: the values alone, not a key named `_` (walked ahead of round 1480) */
+                bputf(o, "for %.*s in %s.values() {", (int)(nb[1] - na[1]), na[1], x);
             else bputf(o, "for (%.*s, %.*s) in &%s {", (int)(nb[0] - na[0]), na[0], (int)(nb[1] - na[1]), na[1], x);
             return o->ok;
         }
@@ -24578,7 +24584,7 @@ static const char *csHint(int line) {
     bool *told = (bool *)calloc((size_t)cx->n + 2, sizeof(bool));
     if (!told) return NULL;
     if (delLead) told[delLead] = true;
-    STold items[48];
+    STold items[64]; /* 48 until a model tester's Go series, walked ahead of round 1480 */
     int ni = 0, nk = 0;
     size_t total = 0;
     if (target) {
@@ -24588,7 +24594,7 @@ static const char *csHint(int line) {
         total = strlen(cx->L[target].xl);
         told[target] = true;
     }
-    for (int l = 1; l <= cx->n && ni < 46; l++) {
+    for (int l = 1; l <= cx->n && ni < 62; l++) {
         SLine *L = &cx->L[l];
         if (told[l] || L->res == CS_R_SAME || L->res == CS_R_FAIL || L->inSpan) continue;
         if (L->res == CS_R_DEL) {
@@ -24601,7 +24607,7 @@ static const char *csHint(int line) {
         /* the whole program, as Python's hint tells it: C# since round 1418, Java since 1422, Rust since 1426, Go since
            1430 */
         bool whole = true;
-        if (nk >= (whole ? 44 : 9) || total + strlen(L->xl) > (whole ? 8000u : 1500u)) continue;
+        if (nk >= (whole ? 60 : 9) || total + strlen(L->xl) > (whole ? 8000u : 1500u)) continue;
         items[ni].line = l;
         items[ni].del = false;
         ni++;
@@ -24646,7 +24652,7 @@ static const char *csHint(int line) {
         putLines(&h, cx, target);
         bputf(&h, " %s `%s`.", F->spanEnd > target ? "are" : "is", F->xl);
     }
-    int rest[48], nr = 0;
+    int rest[64], nr = 0;
     for (int i = delLead || !target ? 0 : 1; i < ni; i++)
         if (!items[i].del) rest[nr++] = i;
     for (int i = 1; i < nr; i++)
@@ -24672,11 +24678,11 @@ static const char *csHint(int line) {
             bputf(&h, "%s`%s`", i == 0 ? "" : i == nr - 1 ? " and " : ", ", cx->L[items[rest[i]].line].xl);
         bput(&h, ".");
     }
-    bool done[48] = { false };
+    bool done[64] = { false };
     for (int i = 0; i < ni; i++) {
         if (!items[i].del || done[i] || items[i].line == delLead) continue;
         const char *why = cx->L[items[i].line].why;
-        int grp[48], ng = 0;
+        int grp[64], ng = 0;
         for (int k = i; k < ni; k++)
             if (items[k].del && !done[k] && !strcmp(cx->L[items[k].line].why, why)) {
                 grp[ng++] = k;

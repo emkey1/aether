@@ -15,6 +15,21 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-32
+
+The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1480, the second task of the Go series: a
+104-line parking report whose hint told 43 items and left 9 lines as Go. Round 1480's first hint, applied line for line,
+now makes a program that prints the task's output (`go_parking_whole_fail`; `go_in_out_names_fail`).
+
+- Go's `in` and `out` are names, and Aether's too: `stays = append(stays, Stay{Plate: strings.ToUpper(f[0]), Mins: out
+  - in})` is `stays = stays + [new Stay { Plate: upper(f[0]), Mins: out - in }];`. Before, `in` in an expression left
+  the line untold.
+- `for _, t := range totals` over a map is a loop over its values, `loop t in values(totals) {`, not over keys named
+  `_`.
+- A hint tells up to 60 lines of a program, and 62 items with the deletions, where it told 44 and 46: a long Go program
+  of round 1382, whose hint left 2 lines as Go, is now told whole. The told text stays within 8,000 characters.
+
 ## 2026-12-11-31
 
 The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes

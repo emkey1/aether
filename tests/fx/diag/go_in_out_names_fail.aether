@@ -1,0 +1,33 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+type Stay struct {
+	Plate string
+	Mins  int
+}
+
+func main() {
+	var stays []Stay
+	rows := []string{"ab1 10 70", "cd2 5 20", "ef3 9 x"}
+	for _, row := range rows {
+		f := strings.Fields(row)
+		in, err1 := strconv.Atoi(f[1])
+		out, err2 := strconv.Atoi(f[2])
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		stays = append(stays, Stay{Plate: strings.ToUpper(f[0]), Mins: out - in})
+	}
+	totals := map[string]float64{"a": 1.5, "b": 2.25}
+	sum := 0.0
+	for _, t := range totals {
+		sum += t
+	}
+	fmt.Println(len(stays), stays[0].Plate, stays[1].Mins)
+	fmt.Printf("%.2f\n", sum)
+}

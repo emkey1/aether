@@ -1,0 +1,104 @@
+// parking: plate in out (HH:MM)
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type Stay struct {
+	Plate string
+	Mins  int
+}
+
+func (s Stay) Fee() float64 {
+	hours := (s.Mins + 59) / 60
+	switch {
+	case s.Mins <= 15:
+		return 0
+	case hours <= 3:
+		return float64(hours) * 2.5
+	default:
+		return 7.5 + float64(hours-3)*1.5
+	}
+}
+
+func minutes(hm string) (int, bool) {
+	parts := strings.Split(hm, ":")
+	if len(parts) != 2 {
+		return 0, false
+	}
+	h, err1 := strconv.Atoi(parts[0])
+	m, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+		return 0, false
+	}
+	return h*60 + m, true
+}
+
+func main() {
+	lines := []string{"ab12 08:10 09:05", "cd34 07:00 12:30", "ab12 13:00 13:10", "xx 9:00", "ef56 10:00 09:00", "cd34 18:00 18:45", "gh78 25:00 26:00"}
+	var stays []Stay
+	bad := 0
+
+	for _, line := range lines {
+		f := strings.Fields(line)
+		if len(f) != 3 {
+			bad++
+			continue
+		}
+		in, ok1 := minutes(f[1])
+		out, ok2 := minutes(f[2])
+		if !ok1 || !ok2 || out < in {
+			bad++
+			continue
+		}
+		stays = append(stays, Stay{Plate: strings.ToUpper(f[0]), Mins: out - in})
+	}
+
+	totals := make(map[string]float64)
+	visits := map[string]int{}
+
+	for _, s := range stays {
+		totals[s.Plate] += s.Fee()
+		visits[s.Plate]++
+	}
+
+	plates := make([]string, 0, len(totals))
+	for p := range totals {
+		plates = append(plates, p)
+	}
+	sort.Strings(plates)
+
+	for _, p := range plates {
+		fmt.Printf("%-5s %d %6.2f\n", p, visits[p], totals[p])
+	}
+
+	longest := stays[0]
+	for _, s := range stays[1:] {
+		if s.Mins > longest.Mins {
+			longest = s
+		}
+	}
+	fmt.Printf("longest: %s %dh%02d\n", longest.Plate, longest.Mins/60, longest.Mins%60)
+
+	sum := 0.0
+	for _, t := range totals {
+		sum += t
+	}
+
+	fmt.Println("free stays:", countFree(stays))
+	fmt.Printf("takings: %.2f, bad lines: %d\n", sum, bad)
+}
+
+func countFree(stays []Stay) int {
+	n := 0
+	for _, s := range stays {
+		if s.Fee() == 0 {
+			n++
+		}
+	}
+	return n
+}

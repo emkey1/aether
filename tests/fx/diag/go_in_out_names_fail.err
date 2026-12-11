@@ -1,0 +1,4 @@
+`let (in, inOk) = try_parse_int(f[1]);`
+`stays = stays + [new Stay { Plate: upper(f[0]), Mins: out - in }];`
+`loop t in values(totals) {`
+!still Go

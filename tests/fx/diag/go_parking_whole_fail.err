@@ -1,0 +1,7 @@
+`stays = stays + [new Stay { Plate: upper(f[0]), Mins: out - in }];`
+`loop t in values(totals) {`
+`fx { println("free stays: ", countFree(stays)); }`
+`fn countFree(stays: Stay[]) -> Int {`
+`ret n;`
+!still Go
+!more lines
