@@ -1,0 +1,10 @@
+this is Go: delete line 2: a program is one file, with no `package` line
+`fn parseBill(line: Text) -> (Bill, Bool) {`
+`ret (new Bill { Who: who, What: what, Amount: amount }, true);`
+`let (b, bOk) = parseBill(line);`
+`if !bOk {`
+(if get(totals, name, 0.0) - share >= 0.0 { "+" } else { "" }) + format_float(get(totals, name, 0.0) - share, 2)
+`bills = sorted_by_desc(bills, "Amount");`
+`fx { println("skipped: ", skipped); }`
+!still Go
+!if !amountOk { skipped

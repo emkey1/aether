@@ -15,6 +15,23 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-7
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1430, the first task of a Go series.
+
+- The Go hint tells the whole program, as the Python, C#, Java and Rust hints do.
+- A Go function that gives `(T, error)` is told as one that gives `(T, Bool)`, as one that gives `(T, bool)` is:
+  `return x, nil` is `ret (x, true);` and `return T{}, err` (or `errors.New(...)`, `fmt.Errorf(...)`) is
+  `ret (T zero, false);`. `b, err := f(x)` is `let (b, bOk) = f(x);`, and that function's `err != nil` is
+  `!bOk`; an `err` of another function is no longer read as this one's. `if b, err := f(x); err == nil {` (and
+  `if v, ok := f(x); ok {`) is `let (b, bOk) = f(x); if bOk {`.
+- `printf`'s flags and widths are read: `%-6s` is the text and spaces after it, `%5d` and `%5s` spaces before (Go
+  puts a text on the right too), `%03d` zeros before, and `%+.2f` and `%+d` a `+` before a number that is not below
+  0; Rust's `{:+.2}` and `{:05}` the same.
+- A slice literal's items may leave out their struct type, `[]Row{{"ann", 7}, {"bob", 3}}`, on one line or over
+  several; `var m = map[string]int{}` is read as `m := map[string]int{}` is.
+
 ## 2026-12-11-6
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

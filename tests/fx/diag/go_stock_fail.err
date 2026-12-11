@@ -2,4 +2,5 @@ this is Go: delete line 1: a program is one file, with no `package` line.
 Delete lines 3 to 8: Aether's builtins need no `import`.
 `let lines: Text[] = ["apple,in,10", "Apple,out,3",
 `let skipped: Int = 0;`
-a read `m[k]` is `get(m, k, 0)`
+`count[m.Item] = get(count, m.Item, 0) + 1;`
+`if get(count, n, 0) > bestN {`

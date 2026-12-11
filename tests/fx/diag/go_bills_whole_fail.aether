@@ -1,0 +1,86 @@
+// bills: who;what;amount
+package main
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+type Bill struct {
+	Who    string
+	What   string
+	Amount float64
+}
+
+func parseBill(line string) (Bill, error) {
+	parts := strings.Split(line, ";")
+	if len(parts) != 3 {
+		return Bill{}, errors.New("bad field count")
+	}
+	who := strings.ToLower(strings.TrimSpace(parts[0]))
+	what := strings.TrimSpace(parts[1])
+	amount, err := strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+	if err != nil {
+		return Bill{}, err
+	}
+	if who == "" || amount <= 0 {
+		return Bill{}, fmt.Errorf("bad bill: %q", line)
+	}
+	return Bill{Who: who, What: what, Amount: amount}, nil
+}
+
+func main() {
+	lines := []string{
+		"Ann;lunch;12.50", "bob;taxi;30", "cy;coffee;4.25", " Bob ; dinner ; 45.75 ",
+		"dee;snacks", ";tea;3", "ann;museum;x", "cy;lunch;15.00", "eve;gift;-5",
+		"ann;train;22.25", "cy;bus;2.5;extra", "eve;hotel;80",
+	}
+
+	var bills []Bill
+	skipped := 0
+
+	for _, line := range lines {
+		b, err := parseBill(line)
+		if err != nil {
+			skipped++
+			continue
+		}
+		bills = append(bills, b)
+	}
+
+	totals := make(map[string]float64)
+	counts := map[string]int{}
+	sum := 0.0
+
+	for _, b := range bills {
+		totals[b.Who] += b.Amount
+		counts[b.Who]++
+		sum += b.Amount
+	}
+
+	names := make([]string, 0, len(totals))
+	for name := range totals {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	share := sum / float64(len(names))
+
+	for _, name := range names {
+		fmt.Printf("%s: %d bills, %.2f, %+.2f\n", name, counts[name], totals[name], totals[name]-share)
+	}
+
+	fmt.Printf("share: %.2f\n", share)
+
+	sort.SliceStable(bills, func(i, j int) bool {
+		return bills[i].Amount > bills[j].Amount
+	})
+
+	top := bills[0]
+	fmt.Printf("biggest: %s %s %.2f\n", top.Who, top.What, top.Amount)
+
+	fmt.Println("skipped:", skipped)
+}

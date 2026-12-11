@@ -1,0 +1,10 @@
+this is Go
+`type Row { Name: Text; N: Int; X: Real; }`
+new Row { Name: "ann", N: 7, X: 3.14159 }
+new Row { Name: "cy", N: 0, X: 12.0 }
+repeat(" ", 5 - length(r.Name))
+repeat("0", 3 - length(int_to_text((r.N * r.N))))
+(if r.N >= 0 { "+" } else { "" }) + int_to_text(r.N)
+repeat(" ", 7 - length(format_float(r.X, 2)))
+`let label: Text = (repeat(" ", 6 - length("total")) + "total") + ":" + (int_to_text(length(rows)) + repeat(" ", 4 - length(int_to_text(length(rows))))) + "!";`
+!still Go

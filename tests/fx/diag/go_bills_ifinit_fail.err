@@ -1,0 +1,5 @@
+this is Go
+`type Bill { Who: Text; What: Text; Amount: Real; }`
+`let (b, bOk) = parseBill(line); if bOk {`
+`fx { println("share: ", format_float(share, 2)); }`
+!still Go

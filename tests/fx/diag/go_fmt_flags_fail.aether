@@ -1,0 +1,21 @@
+package main
+
+import "fmt"
+
+type Row struct {
+	Name string
+	N    int
+	X    float64
+}
+
+func main() {
+	rows := []Row{
+		{"ann", 7, 3.14159},
+		{"bob", -12, -0.5}, {"cy", 0, 12.0},
+	}
+	for _, r := range rows {
+		fmt.Printf("%-5s|%4d|%03d|%+d|%7.2f|%+.1f\n", r.Name, r.N, r.N*r.N, r.N, r.X, r.X)
+	}
+	label := fmt.Sprintf("%6s:%-4d!", "total", len(rows))
+	fmt.Println(label)
+}

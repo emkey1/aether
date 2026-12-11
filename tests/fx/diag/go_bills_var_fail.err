@@ -1,0 +1,8 @@
+this is Go
+`fn parseBill(line: Text) -> (Bill, Bool) {`
+`ret (new Bill { Who: who, What: what, Amount: amount }, true);`
+`let (b, bOk) = parseBill(line);`
+`let totals: Map[Text, Real] = {};`
+`let diff: Real = get(totals, name, 0.0) - share;`
+(if diff >= 0.0 { "+" } else { "" }) + format_float(diff, 2)
+!still Go
