@@ -102,8 +102,9 @@ the main suites is released.
 | **last step (975), released** | **70 (71)** | **35 (49)** | **105 (120)** |
 
 On the main suites the last step has the most first attempts and is two repaired tasks behind the epoch-2 checkpoint.
-Two tasks either way do not separate them, so the rule keeps the latest. Only the last step has been scored on the
-fresh tasks.
+Two tasks either way do not separate them, so the rule keeps the latest. As a check after the choice, the epoch-2
+checkpoint was scored on the 196 fresh tasks too: it solved 180 against the last step's 183 (six tasks only the last
+step solved, three only the epoch-2 checkpoint). The epoch-1 checkpoint was not scored on them.
 
 Eval loss on a held-out slice of the training data rose after the first epoch (0.089, 0.092, 0.103) while the task
 scores rose. It was not used.
