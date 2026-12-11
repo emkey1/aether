@@ -725,7 +725,7 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     va_end(ap);
     if (r < 0 || (size_t)r >= sizeof(v->s)) return false;
     memcpy(v->s, tmp, (size_t)r + 1);
-    snprintf(v->t, sizeof(v->t), "%s", t);
+    if (t != v->t) snprintf(v->t, sizeof(v->t), "%s", t); /* a caller may keep the type it has */
     v->pr = pr;
     v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = false;
     v->has[0] = '\0';

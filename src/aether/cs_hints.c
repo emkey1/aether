@@ -1056,7 +1056,7 @@ static bool xset(XV *v, const char *t, int pr, const char *fmt, ...) {
     va_end(ap);
     if (r < 0 || (size_t)r >= sizeof(v->s)) return false;
     memcpy(v->s, tmp, (size_t)r + 1);
-    snprintf(v->t, sizeof(v->t), "%s", t);
+    if (t != v->t) snprintf(v->t, sizeof(v->t), "%s", t); /* a caller may keep the type it has */
     v->pr = pr;
     v->clo = v->opt = v->nil = v->tup = v->rng = v->pipe = v->sym = v->dfl = v->srt = v->tree = v->ins = v->cmp = v->enm = false;
     v->mref = v->cmpr = v->done = v->mget = v->pk = v->rnd0 = v->res = false;
@@ -1620,8 +1620,10 @@ static bool xTryParse(SCx *cx, bool whole, XArg *a, int na, XV *v) {
 static bool textItems(SCx *cx, XV *l, const char *hint) {
     if (l->pipe) {
         if (strcmp(l->t, "Text")) {
-            if (!strcmp(l->t, "Int")) snprintf(l->cur, sizeof(l->cur), "int_to_text(%s)", l->cur);
-            else if (!strcmp(l->t, "Real")) snprintf(l->cur, sizeof(l->cur), "real_to_text(%s)", l->cur);
+            char was[sizeof(l->cur)];
+            snprintf(was, sizeof(was), "%s", l->cur);
+            if (!strcmp(l->t, "Int")) snprintf(l->cur, sizeof(l->cur), "int_to_text(%s)", was);
+            else if (!strcmp(l->t, "Real")) snprintf(l->cur, sizeof(l->cur), "real_to_text(%s)", was);
             else return false;
             snprintf(l->t, sizeof(l->t), "Text");
         }
@@ -21358,7 +21360,7 @@ static void rbSet(RbV *v, const char *t, int p, const char *fmt, ...) {
     vsnprintf(tmp, sizeof(tmp), fmt, ap);
     va_end(ap);
     snprintf(v->s, sizeof(v->s), "%s", tmp);
-    snprintf(v->t, sizeof(v->t), "%s", t);
+    if (t != v->t) snprintf(v->t, sizeof(v->t), "%s", t); /* a caller may keep the type it has */
     v->p = p;
     v->var = NULL;
     v->nil = false;
