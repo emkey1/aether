@@ -7,8 +7,12 @@ D125 (started on 2026-12-11, ahead of B5's ledger and I1's pool).
 
 ## Fixed before the first run
 
-`categories-20261211.json` was written before any model answered, and no later
-change touches it. A change makes a new dated file. The file fixes:
+`categories-20261211.json` was written before any measured run. Before the
+first one, trials of the tool (in the ledger below) changed its oracle settings
+and nothing else: the models the queue serves, how Qwen is asked, the order of
+the two oracles and the retries, and what an oracle is shown. The categories,
+features, sizes and seeds are as first written. From the first measured run on,
+a change makes a new dated file. The file fixes:
 
 - **Categories:** seven of them, 20 programs each. Each names the features a
   program must use and a size range: text processing, records with methods, JSON
@@ -18,7 +22,11 @@ change touches it. A change makes a new dated file. The file fixes:
   `7100 + 1000 * category + index`. The program call runs at temperature 0 with
   seed 42.
 - **Oracle:** the two models (`destinations.oracles.json`), the verdict rules and
-  the output comparison.
+  the output comparison. Each oracle sees the specification and its claimed
+  output, for the layout only, and is told to compute every value; one that
+  holds most of the claim's digit-bearing lines as fixed strings counts as
+  unresolved. Devstral runs first; Qwen runs only where Devstral's program ran
+  cleanly, since the verdict is unresolved otherwise.
 - **Near-duplicates:** the threshold for the check against the training corpus.
 
 ## The steps
@@ -87,4 +95,5 @@ on the same categories and seeds.
 
 | Date | Use | Models | Files |
 |---|---|---|---|
-| 2026-12-11 | trial of the tool with an untested 9B model, one program per category (not a result) | `qwen3.5-9b-mlx`, medium guide | not kept |
+| 2026-12-11 | trials of the tool, one program per category, not results: `qwen3.5-9b-mlx` returned no program (its budget went on thinking), `prism-coder-7b` wrote no parseable specification (3 of 3), Devstral wrote 7 and the oracle step ran on them (2 confirmed, 1 specification wrong, 4 unresolved) | `qwen3.5-9b-mlx`, `prism-coder-7b`, `mistralai/devstral-small-2-2512`, medium guide | not kept |
+| 2026-12-12 | first measured run (queued) | the Qwen4-35B-A3B fine-tune with no guide; its base with the medium guide | to come |
