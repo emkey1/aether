@@ -1,0 +1,35 @@
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    char name[16];
+    int games;
+    double points;
+} Player;
+
+static int byMean(const void *a, const void *b) {
+    const Player *x = (const Player *)a;
+    const Player *y = (const Player *)b;
+    double mx = x->points / x->games, my = y->points / y->games;
+    if (mx > my) return -1;
+    if (mx < my) return 1;
+    return strcmp(x->name, y->name);
+}
+
+int main(void) {
+    const char *names[] = { "bo", "al", "cy" };
+    int games[] = { 2, 3, 1 };
+    double points[] = { 30.0, 45.0, 20.0 };
+    Player ps[3];
+    int count = 0;
+    for (int i = 0; i < 3; i++) {
+        Player p;
+        strcpy(p.name, names[i]);
+        p.games = games[i];
+        p.points = points[i];
+        ps[count++] = p;
+    }
+    qsort(ps, count, sizeof(Player), byMean);
+    for (int i = 0; i < count; i++) printf("%s %.1f\n", ps[i].name, ps[i].points / ps[i].games);
+    return 0;
+}

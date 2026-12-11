@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /* ---- text ---- */
 
@@ -351,10 +352,11 @@ static void tokText(int i, char *out, size_t n) {
 
 /* ---- types, records, variables, functions ---- */
 
-enum { TU = 0, TI, TR, TT, TB, TREC, TARR, TIDX, TCMP, TNULL };
+enum { TU = 0, TI, TR, TT, TB, TREC, TARR, TIDX, TCMP, TNULL, TPOS };
 typedef struct {
     int k, ek, rec;
-    char arr[32]; /* TIDX: the array; TREC: the Bool that says a `NULL` pointer was set */
+    char arr[32];  /* TIDX: the array; TREC: the Bool that says a `NULL` pointer was set; TPOS: the text it is in */
+    char rest[32]; /* TPOS: the text after it, kept when `*p = '\0';` cut the text there */
 } CT;
 
 typedef struct {
@@ -380,6 +382,10 @@ typedef struct {
     char key[3][32];
     bool desc[3];
     int nkey; /* FN_CMP */
+    bool comp[3];        /* FN_CMP: a key the comparator works out, `double ax = x->total / x->laps` */
+    char cExpr[3][200];  /* its value in Aether's words, of the first side: `x.total / real(x.laps)` */
+    CT cT[3];
+    char side[32];       /* the first side, `x` of `const Runner *x = (const Runner *)a;` */
     int from, to;
     bool isC;
     bool inPlace; /* FN_TRIM: `void trim(char *s)` */
@@ -430,20 +436,22 @@ static CFn *fnFind(const char *s, int n) {
     return NULL;
 }
 
-static bool wordUsed(const char *w) {
+/* `name2`, `name3`, ...: a name the program does not use */
+/* a word of the program's that is the name but for case: Aether refuses two names that differ only by case,
+ * `tOk` beside a loop's `tok` (a model tester's C series, walked ahead of round 1450) */
+static bool wordUsedAnyCase(const char *w) {
     size_t wl = strlen(w);
     for (const char *c = g_src; *c; c++)
-        if (strncmp(c, w, wl) == 0 && (c == g_src || !wordCh(c[-1])) && !wordCh(c[wl])) return true;
+        if (strncasecmp(c, w, wl) == 0 && (c == g_src || !wordCh(c[-1])) && !wordCh(c[wl])) return true;
     return false;
 }
 
-/* `name2`, `name3`, ...: a name the program does not use */
 static bool freshName(const char *base, char *out, size_t n) {
     snprintf(out, n, "%s", base);
-    if (!wordUsed(out)) return true;
+    if (!wordUsedAnyCase(out)) return true;
     for (int k = 2; k < 10; k++) {
         snprintf(out, n, "%s%d", base, k);
-        if (!wordUsed(out)) return true;
+        if (!wordUsedAnyCase(out)) return true;
     }
     return false;
 }
@@ -856,6 +864,18 @@ static bool xUnary(char *out, size_t n, CT *t) {
         g_pos = save;
         return false;
     }
+    /* `colon[1] == '\0'` of a place in a text: past its end (a model tester's C series, walked ahead of round 1450) */
+    if (g_tk[g_pos].k == C_K_ID && tIs(g_pos + 1, "[") && g_tk[g_pos + 2].k == C_K_NUM && tIs(g_pos + 3, "]") &&
+        (tIs(g_pos + 4, "==") || tIs(g_pos + 4, "!=")) && tIs(g_pos + 5, "'\\0'")) {
+        CT pt = varGet(g_tk[g_pos].s, g_tk[g_pos].n);
+        if (pt.k == TPOS && !pt.rest[0]) {
+            snprintf(out, n, "%.*s + %.*s %s length(%s)", g_tk[g_pos].n, g_tk[g_pos].s, g_tk[g_pos + 2].n,
+                     g_tk[g_pos + 2].s, tIs(g_pos + 4, "==") ? ">=" : "<", pt.arr);
+            g_pos += 6;
+            *t = mk(TB);
+            return true;
+        }
+    }
     /* `*name == '\0'`: the text is empty */
     if (at("*") && g_tk[g_pos + 1].k == C_K_ID && (tIs(g_pos + 2, "==") || tIs(g_pos + 2, "!=")) &&
         tIs(g_pos + 3, "'\\0'") && varGet(g_tk[g_pos + 1].s, g_tk[g_pos + 1].n).k == TT) {
@@ -914,6 +934,22 @@ static bool combine(const char *op, char *l, CT lt, char *r, CT rt, char *out, s
         return true;
     }
     if (rt.k == TCMP) return false;
+    /* a place in a text: `colon == NULL` is `colon < 0`, and `colon + 1` the text after it (a model tester's C
+     * series, walked ahead of round 1450) */
+    if ((lt.k == TPOS && rt.k == TNULL) || (lt.k == TNULL && rt.k == TPOS)) {
+        if (strcmp(op, "==") && strcmp(op, "!=")) return false;
+        snprintf(out, n, "%s %s", lt.k == TPOS ? l : r, strcmp(op, "==") ? ">= 0" : "< 0");
+        *t = mk(TB);
+        return true;
+    }
+    if (lt.k == TPOS && !strcmp(op, "+") && rt.k == TI && isdigit((unsigned char)r[0])) {
+        if (lt.rest[0] && strcmp(r, "1")) return false;
+        if (lt.rest[0]) snprintf(out, n, "%s", lt.rest);
+        else snprintf(out, n, "%s[%s + %s..]", lt.arr, l, r);
+        *t = mk(TT);
+        return true;
+    }
+    if (lt.k == TPOS || rt.k == TPOS) return false;
     if (rt.k == TNULL || lt.k == TNULL) {
         /* `best == NULL`: its Bool */
         CT rec = rt.k == TNULL ? lt : rt;
@@ -1301,6 +1337,21 @@ static bool xDecl(CBuf *o) {
             if (!eat(",")) return false;
             continue;
         }
+        /* `char *colon = strchr(buf, ':');`: a place in a text, `index_of`, which is `-1` for `NULL` (a model
+         * tester's C series, walked ahead of round 1450) */
+        if (base.k == TT && ptr == 1 && !arr && tIs(g_pos, "=") && tIs(g_pos + 1, "strchr") && tIs(g_pos + 2, "(") &&
+            g_tk[g_pos + 3].k == C_K_ID && tIs(g_pos + 4, ",") && g_tk[g_pos + 5].k == C_K_CHR &&
+            g_tk[g_pos + 5].n == 3 && g_tk[g_pos + 5].s[1] != '\\' && g_tk[g_pos + 5].s[1] != '"' &&
+            tIs(g_pos + 6, ")") && varGet(g_tk[g_pos + 3].s, g_tk[g_pos + 3].n).k == TT) {
+            CT pt = mk(TPOS);
+            tokText(g_pos + 3, pt.arr, sizeof(pt.arr));
+            bfmt(o, "let %s: Int = index_of(%s, \"%c\");", name, pt.arr, g_tk[g_pos + 5].s[1]);
+            g_pos += 7;
+            varSet(name, (int)strlen(name), pt);
+            if (eat(";")) return true;
+            if (!eat(",")) return false;
+            continue;
+        }
         CT t;
         if (!declType(base, ptr, arr, &t)) return false;
         char tb[64];
@@ -1385,6 +1436,9 @@ static bool xDecl(CBuf *o) {
             char amp[48];
             snprintf(amp, sizeof(amp), "&%s", name);
             if (!hasText(g_src, g_src + strlen(g_src), amp)) bfmt(o, "let %s: Text = \"\";", name);
+        } else if (t.k == TREC && ptr == 0 && !arr && (at(";") || at(","))) {
+            /* `Runner r;`: a new record (a model tester's C series, walked ahead of round 1450) */
+            bfmt(o, "let %s: %s = new %s { };", name, tn, tn);
         } else {
             const char *z = zeroOf(t);
             if (!z) return false;
@@ -1558,6 +1612,23 @@ static bool xStmt(CBuf *o, bool *open) {
     if (atEnd()) return false;
     if (eat(";")) return true;
     if (at("{")) return false;
+    /* `*colon = '\0';` cuts the text at a place in it: the text after it kept, the text before it the text (a model
+     * tester's C series, walked ahead of round 1450) */
+    if (at("*") && g_tk[g_pos + 1].k == C_K_ID && tIs(g_pos + 2, "=") && tIs(g_pos + 3, "'\\0'") && tIs(g_pos + 4, ";")) {
+        CT pt = varGet(g_tk[g_pos + 1].s, g_tk[g_pos + 1].n);
+        if (pt.k == TPOS && !pt.rest[0]) {
+            char nm[40], rb[44], rn[48];
+            tokText(g_pos + 1, nm, sizeof(nm));
+            snprintf(rb, sizeof(rb), "%sRest", nm);
+            if (!freshName(rb, rn, sizeof(rn))) return false;
+            bfmt(o, "let %s: Text = %s[%s + 1..]; %s = %s[0..%s];", rn, pt.arr, nm, pt.arr, pt.arr, nm);
+            snprintf(pt.rest, sizeof(pt.rest), "%s", rn);
+            varSet(nm, (int)strlen(nm), pt);
+            varSet(rn, (int)strlen(rn), mk(TT));
+            g_pos += 5;
+            return true;
+        }
+    }
     /* a line that starts with `else`, or `} else if`: the `if` before it was
      * told on its own line, and Aether takes the `else` on the next (round
      * 1404) */
@@ -1775,6 +1846,48 @@ static bool xStmt(CBuf *o, bool *open) {
             if (!eat(")") || !eat(";") || lastId < 0) return false;
             CFn *f = fnFind(g_tk[lastId].s, g_tk[lastId].n);
             if (!f || f->kind != FN_CMP || f->nkey < 1) return false;
+            bool comp = false;
+            for (int k = 0; k < f->nkey; k++) comp |= f->comp[k];
+            if (comp) {
+                /* a key it works out: the records with their keys, sorted, then the records in that order:
+                 * `type RunnerKey { average: Real; name: Text; runner: Runner; } ...` (a model tester's C series,
+                 * walked ahead of round 1450) */
+                if (f->rec < 0 || f->rec >= g_nst || !f->side[0]) return false;
+                const char *rn = g_st[f->rec].name;
+                char kty[48], ks[48], kv[48], low[32], tb[48], e[700];
+                snprintf(kty, sizeof(kty), "%sKey", rn);
+                snprintf(ks, sizeof(ks), "%sKeys", arr);
+                snprintf(kv, sizeof(kv), "%sKey", arr);
+                snprintf(low, sizeof(low), "%c%s", tolower((unsigned char)rn[0]), rn + 1);
+                bfmt(o, "type %s {", kty);
+                for (int k = 0; k < f->nkey; k++) {
+                    CT kt = f->cT[k];
+                    if (!f->comp[k]) {
+                        int j = 0;
+                        while (j < g_st[f->rec].nf && strcmp(g_st[f->rec].f[j], f->key[k])) j++;
+                        if (j == g_st[f->rec].nf) return false;
+                        kt = g_st[f->rec].ft[j];
+                    }
+                    const char *tn = typeName(kt, tb, sizeof(tb));
+                    if (!tn || !strcmp(f->key[k], low)) return false;
+                    bfmt(o, " %s: %s;", f->key[k], tn);
+                }
+                bfmt(o, " %s: %s; } let %s: %s[] = []; loop %s in %s { %s = %s + [new %s {", low, rn, ks, kty, f->side, arr,
+                     ks, ks, kty);
+                for (int k = 0; k < f->nkey; k++) {
+                    if (f->comp[k]) bfmt(o, "%s %s: %s", k ? "," : "", f->key[k], f->cExpr[k]);
+                    else bfmt(o, "%s %s: %s.%s", k ? "," : "", f->key[k], f->side, f->key[k]);
+                }
+                snprintf(e, sizeof(e), "%s", ks);
+                for (int k = f->nkey - 1; k >= 0; k--) {
+                    char ne[740];
+                    snprintf(ne, sizeof(ne), "%s(%s, \"%s\")", f->desc[k] ? "sorted_by_desc" : "sorted_by", e, f->key[k]);
+                    snprintf(e, sizeof(e), "%s", ne);
+                }
+                bfmt(o, ", %s: %s }]; } %s = []; loop %s in %s { %s = %s + [%s.%s]; }", low, f->side, arr, kv, e, arr, arr, kv,
+                     low);
+                return true;
+            }
             char e[400];
             snprintf(e, sizeof(e), "%s", arr);
             for (int k = f->nkey - 1; k >= 0; k--) {
@@ -2159,8 +2272,107 @@ static void learnCFn(int s) {
     }
     /* a comparator: `int cmp(const void *x, const void *y)` */
     if (np == 2 && pt[0].k == TU && pt[1].k == TU && pp[0] == 1 && pp[1] == 1 && retPtr == 0 && ret.k == TI) {
-        int nk = 0;
+        int nk = 0, used = 0, nret = 0;
+        bool bad = false;
+        for (int i = body; i < g_ntk; i++) nret += tIs(i, "return");
+        /* its sides, `const Runner *x = (const Runner *)a;`, and the values it works out from them, `double ax =
+         * x->total / x->laps, ay = y->total / y->laps;` (a model tester's C series, walked ahead of round 1450) */
+        char sd[2][32] = {"", ""};
+        struct {
+            char nm[32], ex[200];
+            int side;
+            CT t;
+        } lv[6];
+        int nlv = 0;
+        for (int i = body; i + 9 < g_ntk; i++) {
+            int p = tIs(i, "const") ? i + 1 : i;
+            if (!(i == body || tIs(i - 1, ";") || tIs(i - 1, "{"))) continue;
+            if (g_tk[p].k == C_K_ID && stFind(g_tk[p].s, g_tk[p].n) >= 0 && tIs(p + 1, "*") &&
+                g_tk[p + 2].k == C_K_ID && tIs(p + 3, "=") && tIs(p + 4, "(")) {
+                int q = tIs(p + 5, "const") ? p + 6 : p + 5;
+                if (sameTok(q, p) && tIs(q + 1, "*") && tIs(q + 2, ")") && tIs(q + 4, ";"))
+                    for (int x = 0; x < 2; x++)
+                        if (tIs(q + 3, pn[x])) {
+                            tokText(p + 2, sd[x], sizeof(sd[x]));
+                            f->rec = stFind(g_tk[p].s, g_tk[p].n);
+                        }
+                continue;
+            }
+            if (!sd[0][0] || !sd[1][0] || !(intWord(p) || realWord(p))) continue;
+            int sp = g_pos;
+            g_pos = i;
+            CT bt;
+            bool okb = cBase(&bt);
+            int q = g_pos;
+            g_pos = sp;
+            while (okb && nlv < 6 && g_tk[q].k == C_K_ID && tIs(q + 1, "=")) {
+                int e = q + 2, d = 0;
+                for (; e < g_ntk; e++) {
+                    if (tIs(e, "(")) d++;
+                    else if (tIs(e, ")")) d--;
+                    else if (d == 0 && (tIs(e, ",") || tIs(e, ";"))) break;
+                }
+                int side = -1;
+                for (int z = q + 2; z < e && side < 0; z++)
+                    for (int x = 0; x < 2; x++)
+                        if (tIs(z, sd[x]) && tIs(z + 1, "->")) side = x;
+                tokText(q, lv[nlv].nm, sizeof(lv[nlv].nm));
+                lv[nlv].side = side;
+                lv[nlv].t = bt;
+                lv[nlv].ex[0] = '\0';
+                if (side == 0 && f->rec >= 0) {
+                    /* in Aether's words: the side reads as the record */
+                    CT rt = mk(TREC), et;
+                    rt.rec = f->rec;
+                    varSet(sd[0], (int)strlen(sd[0]), rt);
+                    sp = g_pos;
+                    g_pos = q + 2;
+                    if (!xE(lv[nlv].ex, sizeof(lv[nlv].ex), &et) || g_pos != e) lv[nlv].ex[0] = '\0';
+                    g_pos = sp;
+                }
+                nlv++;
+                if (!tIs(e, ",")) break;
+                q = e + 1;
+            }
+        }
         for (int i = body; i < g_ntk && nk < 3; i++) {
+            /* `if (ax < ay) return -1;` and `if (ax > ay) return 1;` of two values it works out */
+            if (tIs(i, "if") && tIs(i + 1, "(") && g_tk[i + 2].k == C_K_ID && (tIs(i + 3, "<") || tIs(i + 3, ">")) &&
+                g_tk[i + 4].k == C_K_ID && tIs(i + 5, ")") && tIs(i + 6, "return")) {
+                bool minus = tIs(i + 7, "-") && tIs(i + 8, "1");
+                int semi = minus ? i + 9 : i + 8;
+                int L = -1, R = -1;
+                for (int v = 0; v < nlv; v++) {
+                    if (tIs(i + 2, lv[v].nm)) L = v;
+                    if (tIs(i + 4, lv[v].nm)) R = v;
+                }
+                if ((minus || tIs(i + 7, "1")) && tIs(semi, ";") && L >= 0 && R >= 0 && lv[L].side >= 0 &&
+                    lv[R].side == 1 - lv[L].side) {
+                    bool asc = (tIs(i + 3, "<") == minus) == (lv[L].side == 0);
+                    int z = lv[L].side == 0 ? L : R;
+                    int have = -1;
+                    for (int k = 0; k < nk; k++)
+                        if (f->comp[k] && !strcmp(f->cExpr[k], lv[z].ex)) have = k;
+                    if (!lv[z].ex[0]) bad = true;
+                    else if (have >= 0 && f->desc[have] == asc) bad = true;
+                    else if (have < 0) {
+                        /* named for the comparator, `byAverage` an `average`, or else for its value */
+                        if (!strncmp(name, "by", 2) && isupper((unsigned char)name[2]))
+                            snprintf(f->key[nk], sizeof(f->key[nk]), "%c%s", tolower((unsigned char)name[2]), name + 3);
+                        else
+                            snprintf(f->key[nk], sizeof(f->key[nk]), "%s", lv[z].nm);
+                        snprintf(f->cExpr[nk], sizeof(f->cExpr[nk]), "%s", lv[z].ex);
+                        f->cT[nk] = lv[z].t;
+                        f->comp[nk] = true;
+                        f->desc[nk] = !asc;
+                        snprintf(f->side, sizeof(f->side), "%s", sd[0]);
+                        nk++;
+                    }
+                    used++;
+                    i = semi;
+                    continue;
+                }
+            }
             /* `if (a->F != b->F) return a->F > b->F ? -1 : 1;` */
             if (tIs(i, "if") && tIs(i + 1, "(") && tIs(i + 3, "->") && tIs(i + 5, "!=") && tIs(i + 7, "->") &&
                 tIs(i + 9, ")") && tIs(i + 10, "return") && tIs(i + 12, "->") && tIs(i + 16, "->") &&
@@ -2172,8 +2384,35 @@ static void learnCFn(int s) {
                 tokText(i + 4, f->key[nk], sizeof(f->key[nk]));
                 f->desc[nk] = gt == minusFirst;
                 nk++;
+                used++;
                 i += 18;
                 continue;
+            }
+            /* `if (x->laps < y->laps) return -1;` of its two sides */
+            if (sd[0][0] && sd[1][0] && tIs(i, "if") && tIs(i + 1, "(") && tIs(i + 3, "->") &&
+                (tIs(i + 5, "<") || tIs(i + 5, ">")) && tIs(i + 7, "->") && tIs(i + 9, ")") && tIs(i + 10, "return") &&
+                sameTok(i + 4, i + 8) && g_tk[i + 4].k == C_K_ID) {
+                bool minus = tIs(i + 11, "-") && tIs(i + 12, "1");
+                int semi = minus ? i + 13 : i + 12;
+                int ls = tIs(i + 2, sd[0]) ? 0 : tIs(i + 2, sd[1]) ? 1 : -1;
+                int rs = tIs(i + 6, sd[0]) ? 0 : tIs(i + 6, sd[1]) ? 1 : -1;
+                if ((minus || tIs(i + 11, "1")) && tIs(semi, ";") && ls >= 0 && rs == 1 - ls) {
+                    bool asc = (tIs(i + 5, "<") == minus) == (ls == 0);
+                    char fk[32];
+                    tokText(i + 4, fk, sizeof(fk));
+                    int have = -1;
+                    for (int k = 0; k < nk; k++)
+                        if (!f->comp[k] && !strcmp(f->key[k], fk)) have = k;
+                    if (have >= 0 && f->desc[have] == asc) bad = true;
+                    else if (have < 0) {
+                        snprintf(f->key[nk], sizeof(f->key[nk]), "%s", fk);
+                        f->desc[nk] = !asc;
+                        nk++;
+                    }
+                    used++;
+                    i = semi;
+                    continue;
+                }
             }
             /* `return strcmp(((const struct T *)a)->G, ((const struct T *)b)->G);`:
              * each argument's side is the name before its `->`, past a cast's `)` */
@@ -2197,6 +2436,7 @@ static void learnCFn(int s) {
                     snprintf(f->key[nk], sizeof(f->key[nk]), "%s", fld[0]);
                     f->desc[nk] = strcmp(side[0], side[1]) > 0;
                     nk++;
+                    used++;
                     break;
                 }
             }
@@ -2207,8 +2447,13 @@ static void learnCFn(int s) {
                 char a0[32], b0[32];
                 tokText(i + 3, a0, sizeof(a0));
                 tokText(i + 7, b0, sizeof(b0));
-                f->desc[nk] = strcmp(a0, b0) > 0;
+                /* by its sides when it names them, `strcmp(x->name, y->name)` */
+                if (sd[0][0] && sd[1][0] && (!strcmp(a0, sd[0]) || !strcmp(a0, sd[1])))
+                    f->desc[nk] = !strcmp(a0, sd[1]);
+                else
+                    f->desc[nk] = strcmp(a0, b0) > 0;
                 nk++;
+                used++;
                 break;
             }
             /* `return a->G - b->G;` */
@@ -2219,10 +2464,12 @@ static void learnCFn(int s) {
                 tokText(i + 5, b0, sizeof(b0));
                 f->desc[nk] = strcmp(a0, b0) > 0;
                 nk++;
+                used++;
                 break;
             }
         }
-        if (nk) {
+        /* each of its `return`s read: one left over orders by something these keys do not tell */
+        if (nk && !bad && used == nret) {
             f->kind = FN_CMP;
             f->nkey = nk;
         }

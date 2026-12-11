@@ -1,0 +1,2 @@
+`ts = sorted_by_desc(sorted_by(ts, "name"), "wins");`
+!still C

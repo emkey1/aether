@@ -1,0 +1,5 @@
+`let colon: Int = index_of(buf, ":");`
+`if colon < 0 || colon + 1 >= length(buf) {`
+`let colonRest: Text = buf[colon + 1..]; buf = buf[0..colon];`
+`loop tok in split(colonRest, ",") { if tok == "" { continue; }`
+!still C

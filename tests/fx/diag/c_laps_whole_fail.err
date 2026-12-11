@@ -1,0 +1,7 @@
+`let colon: Int = index_of(buf, ":");`
+`let colonRest: Text = buf[colon + 1..]; buf = buf[0..colon];`
+`let r: Runner = new Runner { };`
+`loop tok in split(colonRest, ",") { if tok == "" { continue; }`
+`type RunnerKey { average: Real; name: Text; runner: Runner; } let rsKeys: RunnerKey[] = []; loop x in rs { rsKeys = rsKeys + [new RunnerKey { average: x.total / real(x.laps), name: x.name, runner: x }]; } rs = []; loop rsKey in sorted_by(sorted_by(rsKeys, "name"), "average") { rs = rs + [rsKey.runner]; }`
+!rs = sorted_by(rs, "name");
+!still C

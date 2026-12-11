@@ -1,0 +1,30 @@
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    char name[16];
+    int wins;
+} Team;
+
+static int byWins(const void *a, const void *b) {
+    const Team *x = (const Team *)a;
+    const Team *y = (const Team *)b;
+    if (x->wins * 2 + 1 > y->wins * 2 + 1) return -1;
+    return strcmp(x->name, y->name);
+}
+
+int main(void) {
+    const char *names[] = { "owls", "bats", "ants" };
+    int wins[] = { 2, 5, 2 };
+    Team ts[3];
+    int count = 0;
+    for (int i = 0; i < 3; i++) {
+        Team t;
+        strcpy(t.name, names[i]);
+        t.wins = wins[i];
+        ts[count++] = t;
+    }
+    qsort(ts, count, sizeof(Team), byWins);
+    for (int i = 0; i < count; i++) printf("%s %d\n", ts[i].name, ts[i].wins);
+    return 0;
+}

@@ -15,6 +15,29 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-17
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1450, the first task of a C series.
+
+- A `qsort` comparator that works out its key, `const Runner *x = (const Runner *)a;` with `double ax = x->total /
+  x->laps, ay = ...;`, `if (ax < ay) return -1;` and `if (ax > ay) return 1;`, then `return strcmp(x->name,
+  y->name);`, is told as the records with their keys, sorted, then the records in that order: `type RunnerKey {
+  average: Real; name: Text; runner: Runner; } let rsKeys: RunnerKey[] = []; loop x in rs { rsKeys = rsKeys + [new
+  RunnerKey { average: x.total / real(x.laps), name: x.name, runner: x }]; } rs = []; loop rsKey in
+  sorted_by(sorted_by(rsKeys, "name"), "average") { rs = rs + [rsKey.runner]; }`. The key is named for the
+  comparator, `byAverage` an `average`. Before, only its last `strcmp` was read and the sort was told as
+  `sorted_by(rs, "name")`, a wrong order.
+- `if (x->wins > y->wins) return -1;` of the comparator's two sides is a key of a field, the largest first.
+- A comparator with a `return` none of these reads is no longer told as a sort.
+- `char *colon = strchr(buf, ':');` is a place in the text, `let colon: Int = index_of(buf, ":");`; `colon == NULL`
+  is `colon < 0` and `colon[1] == '\0'` is `colon + 1 >= length(buf)`. `*colon = '\0';` cuts the text there: `let
+  colonRest: Text = buf[colon + 1..]; buf = buf[0..colon];`, and `colon + 1` is then `colonRest`, so
+  `strtok(colon + 1, ",")` is `split(colonRest, ",")`.
+- `Runner r;` is `let r: Runner = new Runner { };`.
+- A name the hint makes up no longer differs only by case from one of the program's: `tOk` beside a loop's `tok`,
+  which Aether refuses, is `tOk2`.
+
 ## 2026-12-11-16
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
