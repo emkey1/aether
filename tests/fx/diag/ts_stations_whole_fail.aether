@@ -1,0 +1,59 @@
+// station readings: code;temp
+interface Reading {
+  station: string;
+  temp: number;
+}
+
+const raw: string[] = [
+  "osl;-4.5", "BER;3.0", "osl;2.0", "ber;-1.5",
+  "rom;12.5", "OSL;-1.0", "xx", "rom;abc",
+  ";4.0", "ber;7.3", "rom;99.0", " Rom ;10.5",
+];
+
+const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+function readAll(lines: string[]): [Reading[], number] {
+  const out: Reading[] = [];
+  let bad = 0;
+  for (const line of lines) {
+    const parts = line.split(";");
+    if (parts.length !== 2) {
+      bad++;
+      continue;
+    }
+    const station = parts[0].trim().toUpperCase();
+    const temp = parseFloat(parts[1]);
+    if (station === "" || isNaN(temp) || temp < -60 || temp > 60) {
+      bad++;
+      continue;
+    }
+    out.push({ station, temp });
+  }
+  return [out, bad];
+}
+
+const [readings, bad] = readAll(raw);
+
+const byStation: Record<string, number[]> = {};
+for (const r of readings) {
+  if (!byStation[r.station]) byStation[r.station] = [];
+  byStation[r.station].push(r.temp);
+}
+
+let widest = "";
+let widestRange = -1;
+
+for (const code of Object.keys(byStation).sort()) {
+  const temps = byStation[code];
+  const lo = Math.min(...temps);
+  const hi = Math.max(...temps);
+  console.log(`${code.padEnd(4)}n=${temps.length}  min ${lo.toFixed(1).padStart(5)}  max ${hi.toFixed(1).padStart(5)}  avg ${avg(temps).toFixed(1)}`);
+  if (hi - lo > widestRange) {
+    widestRange = hi - lo;
+    widest = code;
+  }
+}
+
+console.log(`widest: ${widest} (${widestRange.toFixed(1)})`);
+console.log(`frost: ${readings.filter((r) => r.temp < 0).length}`);
+console.log(`bad: ${bad}`);

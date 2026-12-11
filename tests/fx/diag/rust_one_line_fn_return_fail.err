@@ -1,0 +1,2 @@
+`fn mean(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }`
+!still Rust

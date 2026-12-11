@@ -15,6 +15,25 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-11-12
+
+The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes
+what it compiles to or how it runs; hints only. From a model tester's round 1440, the second task of the TypeScript
+series.
+
+- `function readAll(lines: string[]): [Reading[], number]` is `fn readAll(lines: Text[]) -> (Reading[], Int) {`: a
+  TypeScript tuple is Aether's pair, and a `number` the function returns from a `let bad = 0;` that it only counts up
+  is `Int`. `return [out, bad];` is then `ret (out, bad);`, and `const [readings, bad] = readAll(raw);` is
+  `let (readings, bad) = readAll(raw);`.
+- `const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;` is a function of its own,
+  `fn avg(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }`.
+- `Math.min(...temps)` and `Math.max(...temps)` are `min_of(temps)` and `max_of(temps)`.
+- `let widestRange = -1;` that is later given a Real (`widestRange = hi - lo;`) is `let widestRange: Real = -1.0;`; it
+  was told as `Int` before, in JavaScript too (`let bestAvg = 0;` given an average), which made the told program fail.
+  A negative whole number compared with a Real is a Real literal: `temp < -60.0`, not `temp < real(-60)`.
+- Rust's one-line `fn mean(xs: &[f64]) -> f64 { return xs.iter().sum::<f64>() / xs.len() as f64; }` is told whole, as
+  the same line with an expression body already was.
+
 ## 2026-12-11-11
 
 The front end on `1.21-dev`, over pscal-core `269c521` and rea `1732e67` as before; not a release. No program changes

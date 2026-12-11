@@ -1,0 +1,5 @@
+`fn splitPositive(xs: Real[]) -> (Real[], Int) {`
+`let dropped: Int = 0;`
+`ret (kept, dropped);`
+`let (kept, dropped) = splitPositive(vals);`
+!still TypeScript

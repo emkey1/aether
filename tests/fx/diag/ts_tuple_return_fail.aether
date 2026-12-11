@@ -1,0 +1,16 @@
+function splitPositive(xs: number[]): [number[], number] {
+  const kept: number[] = [];
+  let dropped = 0;
+  for (const x of xs) {
+    if (x > 0) {
+      kept.push(x);
+    } else {
+      dropped++;
+    }
+  }
+  return [kept, dropped];
+}
+
+const vals: number[] = [4.5, -7.0, 10.0, 0.0, 8.25];
+const [kept, dropped] = splitPositive(vals);
+console.log(`kept: ${kept.length}, dropped: ${dropped}`);

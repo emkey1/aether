@@ -1,0 +1,6 @@
+fn mean(xs: &[f64]) -> f64 { return xs.iter().sum::<f64>() / xs.len() as f64; }
+
+fn main() {
+    let xs: Vec<f64> = vec![1.0, 2.0, 4.5];
+    println!("{:.2}", mean(&xs));
+}

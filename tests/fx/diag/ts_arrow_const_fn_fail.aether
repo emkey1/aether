@@ -1,0 +1,5 @@
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+const label = (n: number): string => (n > 0 ? "up" : "down");
+
+const prices: number[] = [2.5, 4.0, 3.5];
+console.log(`mean ${mean(prices).toFixed(2)} ${label(mean(prices) - 3)}`);

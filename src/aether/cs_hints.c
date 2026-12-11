@@ -9103,20 +9103,27 @@ static int xMethod(SCx *cx, int l, int nt, int cp, SBuf *o) {
         int ob = cp + 1;
         while (ob < g_nt && !tIs(ob, "{")) ob++;
         if (ob < g_nt - 1) {
-            /* `fn is_error(&self) -> bool { self.status >= 500 }`: the body on its line, its value the `ret` */
+            /* `fn is_error(&self) -> bool { self.status >= 500 }`: the body on its line, its value the `ret`; or
+               `{ return E; }` (a model tester's TypeScript series, walked ahead of round 1440) */
             int e = g_nt - 1;
-            if (!tIs(e, "}") || closeOf(ob) != e || findTop(ob + 1, e, ";") >= 0 || !F->ret[0]) return CS_R_FAIL;
+            if (!tIs(e, "}") || closeOf(ob) != e) return CS_R_FAIL;
+            int bs = ob + 1, be = e;
+            if (tIs(bs, "return") && tIs(e - 1, ";") && findTop(bs, e - 1, ";") < 0 && bs + 1 < e - 1) {
+                bs++;
+                be = e - 1;
+            }
+            if (findTop(bs, be, ";") >= 0 || !F->ret[0]) return CS_R_FAIL;
             cx->curFn = (int)(F - cx->f);
             char body[1300];
             SBuf b;
             binit(&b, body, sizeof(body));
             bool ok;
-            if (F->opt) ok = rustOptTail(cx, ob + 1, e, F, &b);
+            if (F->opt) ok = rustOptTail(cx, bs, be, F, &b);
             else {
                 XV x;
                 int sl = g_lim;
-                g_lim = e;
-                ok = xSub(cx, ob + 1, e, &x) && !x.opt && !x.clo && !x.pipe && !x.nil;
+                g_lim = be;
+                ok = xSub(cx, bs, be, &x) && !x.opt && !x.clo && !x.pipe && !x.nil;
                 g_lim = sl;
                 if (ok && !strcmp(F->ret, "Real")) asReal(&x);
                 if (ok && strcmp(x.t, F->ret)) ok = false;
@@ -12287,6 +12294,100 @@ static PSCAL_THREAD_LOCAL TsSt g_tss;
 static PSCAL_THREAD_LOCAL const char *g_tsSrc;   /* the program being rewritten */
 static PSCAL_THREAD_LOCAL char g_tsDeclNm[32];   /* the name a `const x = ...` declares, while its value is read */
 static PSCAL_THREAD_LOCAL int g_tsLine;          /* the line being rewritten, for a form the rewrite tells itself */
+static PSCAL_THREAD_LOCAL char g_tsRedo[8][32];  /* `let widest = -1;` that a Real is put in: a `Real`, in a second pass */
+static PSCAL_THREAD_LOCAL int g_tsNRedo;
+
+/* the parts of a tuple type in Rust's words, `(Vec<Reading>, i64)` */
+static int tsTupleParts(const char *t, char parts[4][48]) {
+    size_t n = strlen(t);
+    if (n < 4 || t[0] != '(' || t[n - 1] != ')') return 0;
+    int np = 0, d = 0;
+    const char *s0 = t + 1;
+    for (const char *c = t + 1; c <= t + n - 1; c++) {
+        if (c < t + n - 1 && (*c == '<' || *c == '(' || *c == '[')) d++;
+        else if (c < t + n - 1 && (*c == '>' || *c == ')' || *c == ']')) d--;
+        else if ((c == t + n - 1 || (*c == ',' && !d))) {
+            if (np >= 4) return 0;
+            while (*s0 == ' ') s0++;
+            if (c - s0 <= 0 || c - s0 >= 48) return 0;
+            snprintf(parts[np++], 48, "%.*s", (int)(c - s0), s0);
+            s0 = c + 1;
+        }
+    }
+    return np >= 2 ? np : 0;
+}
+
+/* whether `let bad = 0;` stays a whole number: counted with `++`, or given whole numbers */
+static bool tsWholeLet(const char *nm) {
+    if (!g_tsSrc) return false;
+    size_t nl = strlen(nm);
+    bool decl = false;
+    for (const char *p = strstr(g_tsSrc, nm); p; p = strstr(p + 1, nm)) {
+        if ((p > g_tsSrc && (isalnum((unsigned char)p[-1]) || p[-1] == '_' || p[-1] == '.')) ||
+            isalnum((unsigned char)p[nl]) || p[nl] == '_')
+            continue;
+        const char *q = p + nl;
+        if (p >= g_tsSrc + 4 && !strncmp(p - 4, "let ", 4) && !strncmp(q, " = ", 3)) {
+            const char *v = q + 3;
+            if (*v == '-') v++;
+            if (!isdigit((unsigned char)*v)) return false;
+            while (isdigit((unsigned char)*v)) v++;
+            if (*v != ';') return false;
+            decl = true;
+            continue;
+        }
+        if (!strncmp(q, " = ", 3) || !strncmp(q, " *= ", 4) || !strncmp(q, " /= ", 4)) return false;
+        if (!strncmp(q, " += ", 4) || !strncmp(q, " -= ", 4)) {
+            const char *v = q + 4;
+            if (!isdigit((unsigned char)*v)) return false;
+            while (isdigit((unsigned char)*v)) v++;
+            if (*v != ';') return false;
+        }
+    }
+    return decl;
+}
+
+/* `function readAll(...): [Reading[], number]` that returns `[out, bad]` with `let bad = 0;`: `(Vec<Reading>, i64)` */
+static void tsTupleWhole(const char *fn, char *rt, size_t rn) {
+    char parts[4][48];
+    int np = tsTupleParts(rt, parts);
+    if (!np || !strstr(rt, "f64") || !g_tsSrc) return;
+    char pat[48];
+    snprintf(pat, sizeof(pat), "function %s(", fn);
+    const char *f = strstr(g_tsSrc, pat);
+    if (!f) return;
+    const char *r = strstr(f, "return [");
+    const char *nf = strstr(f + 1, "function ");
+    if (!r || (nf && nf < r)) return;
+    r += 8;
+    const char *e = strchr(r, ']');
+    if (!e) return;
+    int k = 0;
+    for (const char *c = r; c <= e && k < np; c++) {
+        if (c < e && *c != ',') continue;
+        const char *a = r, *b = c;
+        while (a < b && *a == ' ') a++;
+        while (b > a && b[-1] == ' ') b--;
+        char nm[32];
+        bool id = b > a && b - a < 32;
+        for (const char *x = a; id && x < b; x++)
+            if (!(isalnum((unsigned char)*x) || *x == '_')) id = false;
+        if (id && !strcmp(parts[k], "f64")) {
+            snprintf(nm, sizeof(nm), "%.*s", (int)(b - a), a);
+            if (tsWholeLet(nm)) snprintf(parts[k], 48, "i64");
+        }
+        k++;
+        r = c + 1;
+    }
+    if (k != np) return;
+    char out[96];
+    SBuf ob;
+    binit(&ob, out, sizeof(out));
+    bput(&ob, "(");
+    for (int x = 0; x < np; x++) bputf(&ob, "%s%s", x ? ", " : "", parts[x]);
+    bput(&ob, ")");
+    if (ob.ok && strlen(out) < rn) snprintf(rt, rn, "%s", out);
+}
 
 /* a name the program does not use: `base`, `base2`, ... */
 static bool tsFresh(const char *base, char *o, size_t n) {
@@ -12652,6 +12753,27 @@ static bool tsType(int i, int j, bool param, char *out, size_t n) {
         snprintf(out, n, "%s", R.name);
         return true;
     }
+    if (kIs(i, "[") && kCloseOf(i) == j - 1 && j > i + 3) {
+        /* `[Reading[], number]`: a tuple, `(Vec<Reading>, f64)` (a model tester's TypeScript series, walked ahead of
+           round 1440) */
+        char tb0[96];
+        SBuf tb;
+        binit(&tb, tb0, sizeof(tb0));
+        bput(&tb, "(");
+        int np = 0;
+        for (int p = i + 1; p < j - 1;) {
+            int e = kTop(p, j - 1, ",");
+            if (e < 0) e = j - 1;
+            char et[48];
+            if (e == p || !tsType(p, e, false, et, sizeof(et)) || et[0] == '&') return false;
+            bputf(&tb, "%s%s", np++ ? ", " : "", et);
+            p = e + 1;
+        }
+        bput(&tb, ")");
+        if (np < 2 || !tb.ok || strlen(tb0) >= n || strlen(tb0) >= 48) return false;
+        snprintf(out, n, "%s", tb0);
+        return true;
+    }
     if (j - i == 1) {
         char nm[32];
         kText(i, nm, sizeof(nm));
@@ -12866,7 +12988,7 @@ static bool tsXAs(int i, int j, const char *want, SBuf *o, char *ty, size_t tn) 
     snprintf(g_tss.want, sizeof(g_tss.want), "%s", saveWant);
     if (!ok || !b.ok) return false;
     if (want && tsIsReal(want) && tsIsInt(ty)) {
-        if (tsIntLit(i, j)) tsRealLit(buf, o);
+        if (tsIntLit(i, j) || (kIs(i, "-") && tsIntLit(i + 1, j) && buf[0] == '-')) tsRealLit(buf, o);
         else if (g_tss.atom) bputf(o, "%s as f64", buf);
         else bputf(o, "(%s) as f64", buf);
         snprintf(ty, tn, "f64");
@@ -13119,7 +13241,19 @@ static bool tsPost(int i, int j, SBuf *o, char *ty, size_t tn) {
             if (ce < 0 || ce >= j) return false;
             na = tsArgs(k + 4, ce, as, ae, 8);
             char t0[48], t1[48];
-            if ((!strcmp(m, "max") || !strcmp(m, "min")) && na == 2) {
+            if ((!strcmp(m, "max") || !strcmp(m, "min")) && na == 1 && kIs(as[0], "...") && kId(as[0] + 1) &&
+                ae[0] == as[0] + 2) {
+                /* `Math.min(...temps)`: `*temps.iter().min().unwrap()`, which the reader tells as `min_of(temps)` (a
+                   model tester's TypeScript series, walked ahead of round 1440) */
+                char xn[32], in[48];
+                kText(as[0] + 1, xn, sizeof(xn));
+                const char *xt = tsVarT(xn);
+                if (!xt || !tsIsVec(xt)) return false;
+                tsInner(xt, in, sizeof(in));
+                if (!tsIsInt(in) && !tsIsReal(in)) return false;
+                bputf(&c, "*%s.iter().%s().unwrap()", xn, m);
+                snprintf(ct, sizeof(ct), "%s", in);
+            } else if ((!strcmp(m, "max") || !strcmp(m, "min")) && na == 2) {
                 if (!tsX(as[0], ae[0], &c, t0, sizeof(t0))) return false;
                 bputf(&c, ".%s(", m);
                 if (!tsXAs(as[1], ae[1], t0, &c, t1, sizeof(t1))) return false;
@@ -13599,11 +13733,12 @@ static bool tsX(int i, int j, SBuf *o, char *ty, size_t tn) {
             snprintf(nr, sizeof(nr), "%s", rb);
             bool toReal = !strcmp(op, "/") && li && ri;
             if ((lr && ri) || toReal) {
-                if (tsIntLit(k + 1, j)) snprintf(nr, sizeof(nr), "%s.0", rb);
+                if (tsIntLit(k + 1, j) || (kIs(k + 1, "-") && tsIntLit(k + 2, j) && rb[0] == '-'))
+                    snprintf(nr, sizeof(nr), "%s.0", rb);
                 else snprintf(nr, sizeof(nr), ra ? "%s as f64" : "(%s) as f64", rb);
             }
             if ((li && rr) || toReal) {
-                if (tsIntLit(i, k)) snprintf(nl, sizeof(nl), "%s.0", lb);
+                if (tsIntLit(i, k) || (kIs(i, "-") && tsIntLit(i + 1, k) && lb[0] == '-')) snprintf(nl, sizeof(nl), "%s.0", lb);
                 else snprintf(nl, sizeof(nl), la ? "%s as f64" : "(%s) as f64", lb);
             }
             bputf(o, "%s %s %s", nl, eq ? "==" : ne ? "!=" : op, nr);
@@ -13694,9 +13829,13 @@ static bool tsDecl(int i, int j, SBuf *o) {
     return ok;
 }
 
+static bool tsArrowFn(int k, int j, SBuf *o, bool record);
+
 static bool tsDecl0(int i, int j, SBuf *o) {
     int n = i + 1;
     if (!kId(n)) return false;
+    if (kIs(n + 1, "=") && kIs(n + 2, "(") && kCloseOf(n + 2) > 0 && kTop(kCloseOf(n + 2) + 1, j, "=>") > 0)
+        return tsArrowFn(i, j, o, false);
     char nm[32];
     kText(n, nm, sizeof(nm));
     int eq = kTop(n, j, "=");
@@ -14112,7 +14251,7 @@ static bool tsDecl0(int i, int j, SBuf *o) {
     if (!tsXAs(r, j, at, &rB, rt, sizeof(rt)) || !rB.ok) return false;
     const char *ty = at[0] ? at : rt;
     /* `let total = 0;` that a Real is added to */
-    if (!at[0] && tsIntLit(r, j) && tsInList(g_tss.reals, g_tss.nreal, nm)) {
+    if (!at[0] && (tsIntLit(r, j) || (kIs(r, "-") && tsIntLit(r + 1, j))) && tsInList(g_tss.reals, g_tss.nreal, nm)) {
         bputf(o, "let mut %s: f64 = %s.0;", nm, rb);
         tsSetVar(nm, "f64");
         return o->ok;
@@ -14276,7 +14415,26 @@ static bool tsStmt(int i, int j, SBuf *o) {
         char xb[800], xt[48], et[48];
         SBuf xB;
         binit(&xB, xb, sizeof(xb));
-        if (rb + 2 >= j || !tsX(rb + 2, j, &xB, xt, sizeof(xt)) || !xB.ok || !g_tss.atom || !tsIsVec(xt)) return false;
+        if (rb + 2 >= j || !tsX(rb + 2, j, &xB, xt, sizeof(xt)) || !xB.ok) return false;
+        char parts[4][48];
+        int np = tsTupleParts(xt, parts);
+        if (np) {
+            /* `const [readings, bad] = readAll(raw);` of a tuple: `let (readings, bad) = readAll(raw);` (a model
+               tester's TypeScript series, walked ahead of round 1440) */
+            bput(o, "let (");
+            int x = 0;
+            for (int p = i + 2; p < rb; p += 2, x++) {
+                if (x >= np || !kId(p) || !(kIs(p + 1, ",") || p + 1 == rb)) return false;
+                char dn[32];
+                kText(p, dn, sizeof(dn));
+                bputf(o, "%s%s", x ? ", " : "", dn);
+                tsSetVar(dn, parts[x]);
+            }
+            if (x != np) return false;
+            bputf(o, ") = %s;", xb);
+            return o->ok;
+        }
+        if (!g_tss.atom || !tsIsVec(xt)) return false;
         tsInner(xt, et, sizeof(et));
         if (!strcmp(et, "&str")) snprintf(et, sizeof(et), "String");
         int n = 0;
@@ -14309,6 +14467,26 @@ static bool tsStmt(int i, int j, SBuf *o) {
             bool set = !strcmp(lt, "HashSet<String>");
             if ((!set && !tsIsMapT(lt)) || !tsX(p + 3, j - 1, &kB, t1, sizeof(t1)) || !kB.ok) return false;
             bputf(o, "let had = %s.%s(&%s); %s.remove(&%s); return had;", x, set ? "contains" : "contains_key", kb, x, kb);
+            return o->ok;
+        }
+        char parts[4][48];
+        int np = tsTupleParts(g_tss.ret, parts);
+        if (np && !g_tss.opt && kIs(i + 1, "[") && kCloseOf(i + 1) == j - 1) {
+            /* `return [out, bad];` of a tuple: `return (out, bad);` (a model tester's TypeScript series, walked ahead of
+               round 1440) */
+            bput(o, "return (");
+            int x = 0;
+            for (int p = i + 2; p < j - 1; x++) {
+                int e = kTop(p, j - 1, ",");
+                if (e < 0) e = j - 1;
+                char t1[48];
+                if (x >= np || e == p) return false;
+                if (x) bput(o, ", ");
+                if (!tsXAs(p, e, parts[x], o, t1, sizeof(t1))) return false;
+                p = e + 1;
+            }
+            if (x != np) return false;
+            bput(o, ");");
             return o->ok;
         }
         char t0[48];
@@ -14490,6 +14668,15 @@ static bool tsStmt(int i, int j, SBuf *o) {
         if (!tsX(i, k, &lB, lt, sizeof(lt)) || !lB.ok) return false;
         bputf(o, "%s %s ", lb, asg[a]);
         if (!tsXAs(k + 1, j, lt, o, t0, sizeof(t0))) return false;
+        if (k == i + 1 && kId(i) && a <= 2 && tsIsInt(lt) && tsIsReal(t0) && g_tsNRedo < 8) {
+            /* `widestRange = hi - lo;` of `let widestRange = -1;`: a `Real` from the start, in a second pass (a model
+               tester's TypeScript series, walked ahead of round 1440) */
+            char vn[32];
+            kText(i, vn, sizeof(vn));
+            bool seen = false;
+            for (int x = 0; x < g_tsNRedo; x++) seen |= !strcmp(g_tsRedo[x], vn);
+            if (!seen) snprintf(g_tsRedo[g_tsNRedo++], sizeof(g_tsRedo[0]), "%s", vn);
+        }
         bput(o, ";");
         return o->ok;
     }
@@ -14758,6 +14945,7 @@ static bool tsFnHead(int i, int j, SBuf *o, bool record, const char *cls) {
             te = bar;
         }
         if (!(te == pe + 3 && kIs(pe + 2, "void")) && !tsType(pe + 2, te, false, rt, sizeof(rt))) return false;
+        if (rt[0] == '(') tsTupleWhole(nm, rt, sizeof(rt));
     } else if (pe + 1 != j)
         return false;
     if (record) {
@@ -14793,6 +14981,69 @@ static bool tsFnHead(int i, int j, SBuf *o, bool record, const char *cls) {
     bput(o, " {");
     snprintf(g_tss.ret, sizeof(g_tss.ret), "%s", rt);
     g_tss.opt = opt;
+    return o->ok;
+}
+
+/* `const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;`: a function of its own,
+   `fn avg(xs: &[f64]) -> f64 { return ...; }` (a model tester's TypeScript series, walked ahead of round 1440) */
+static bool tsArrowFn(int k, int j, SBuf *o, bool record) {
+    while (j > k && kIs(j - 1, ";")) j--;
+    if (!(kIs(k, "const") || kIs(k, "let")) || !kId(k + 1) || !kIs(k + 2, "=") || !kIs(k + 3, "(")) return false;
+    int pe = kCloseOf(k + 3);
+    if (pe < 0 || pe + 1 >= j) return false;
+    int ar = kTop(pe + 1, j, "=>");
+    if (ar < 0 || ar + 1 >= j || kIs(ar + 1, "{")) return false;
+    char nm[32], rt[48] = "";
+    kText(k + 1, nm, sizeof(nm));
+    if (kIs(pe + 1, ":")) {
+        if (!tsType(pe + 2, ar, false, rt, sizeof(rt))) return false;
+    } else if (pe + 1 != ar)
+        return false;
+    if (record && rt[0]) {
+        int f = tsFn(nm);
+        if (f < 0 && g_tss.nfn < 24) f = g_tss.nfn++;
+        if (f < 0) return false;
+        snprintf(g_tss.fnN[f], sizeof(g_tss.fnN[0]), "%s", nm);
+        snprintf(g_tss.fnR[f], sizeof(g_tss.fnR[0]), "%s", rt);
+        g_tss.fnOpt[f] = false;
+        return true;
+    }
+    char hb[400];
+    SBuf h;
+    binit(&h, hb, sizeof(hb));
+    bputf(&h, "fn %s(", nm);
+    int n = 0;
+    for (int p = k + 4; p < pe;) {
+        int c = kTop(p, pe, ",");
+        int e = c < 0 ? pe : c;
+        if (!kId(p) || !kIs(p + 1, ":")) return false;
+        char pn[32], pt[48], vt[48];
+        kText(p, pn, sizeof(pn));
+        if (!tsType(p + 2, e, true, pt, sizeof(pt)) || !tsType(p + 2, e, false, vt, sizeof(vt))) return false;
+        bputf(&h, "%s%s: %s", n ? ", " : "", pn, pt);
+        tsSetVar(pn, vt);
+        n++;
+        p = e + 1;
+    }
+    char bb[1500], bt[48] = "";
+    SBuf bB;
+    binit(&bB, bb, sizeof(bb));
+    if (!(rt[0] ? tsXAs(ar + 1, j, rt, &bB, bt, sizeof(bt)) : tsX(ar + 1, j, &bB, bt, sizeof(bt))) || !bB.ok || !h.ok)
+        return false;
+    if (!rt[0]) {
+        if (!bt[0] || bt[0] == '@' || bt[0] == '&') return false;
+        snprintf(rt, sizeof(rt), "%s", bt);
+    }
+    if (record) {
+        int f = tsFn(nm);
+        if (f < 0 && g_tss.nfn < 24) f = g_tss.nfn++;
+        if (f < 0) return false;
+        snprintf(g_tss.fnN[f], sizeof(g_tss.fnN[0]), "%s", nm);
+        snprintf(g_tss.fnR[f], sizeof(g_tss.fnR[0]), "%s", rt);
+        g_tss.fnOpt[f] = false;
+        return true;
+    }
+    bputf(o, "%s) -> %s { return %s; }", hb, rt, bb);
     return o->ok;
 }
 
@@ -16097,7 +16348,18 @@ static const char *jsTypes(const char *src) {
     return out;
 }
 
+static const char *tsRewrite1(const char *src);
+
+/* the rewrite, and once more when a name made a whole number is given a Real */
 static const char *tsRewrite(const char *src) {
+    g_tsNRedo = 0;
+    const char *r = tsRewrite1(src);
+    if (r && g_tsNRedo) r = tsRewrite1(src);
+    g_tsNRedo = 0;
+    return r;
+}
+
+static const char *tsRewrite1(const char *src) {
     free(g_tsText);
     g_tsText = NULL;
     memset(&g_tss, 0, sizeof(g_tss));
@@ -16199,6 +16461,8 @@ static const char *tsRewrite(const char *src) {
         if (!tsLexAt(a, b)) continue;
         int k = kIs(0, "export") ? 1 : 0;
         if (kIs(k, "function") && kIs(g_tkn - 1, "{")) tsFnHead(k, g_tkn - 1, NULL, true, NULL);
+        else if ((kIs(k, "const") || kIs(k, "let")) && kIs(k + 3, "(") && kTop(k + 3, g_tkn, "=>") > 0)
+            tsArrowFn(k, g_tkn, NULL, true);
     }
     /* the names that hold a Real: `const amount = Number(parts[2]);`, `amount: number` */
     char rw[24][32];
@@ -16260,6 +16524,9 @@ static const char *tsRewrite(const char *src) {
         }
         if (real && g_tss.nreal < 24) snprintf(g_tss.reals[g_tss.nreal++], sizeof(g_tss.reals[0]), "%s", nm);
     }
+    for (int x = 0; x < g_tsNRedo && g_tss.nreal < 24; x++)
+        if (!tsInList(g_tss.reals, g_tss.nreal, g_tsRedo[x]))
+            snprintf(g_tss.reals[g_tss.nreal++], sizeof(g_tss.reals[0]), "%s", g_tsRedo[x]);
     size_t cap = strlen(src) * 3 + 8192;
     char *out = (char *)malloc(cap);
     if (!out) {

@@ -1,0 +1,13 @@
+function main(): void {
+  const temps: number[] = [3.5, -2.0, 7.4, 1.0];
+  const lo = Math.min(...temps);
+  const hi = Math.max(...temps);
+  let spread = -1;
+  if (hi - lo > spread) {
+    spread = hi - lo;
+  }
+  const cold = temps.filter((t) => t < 0).length;
+  console.log(`lo ${lo.toFixed(1)} hi ${hi.toFixed(1)} spread ${spread.toFixed(2)} cold ${cold}`);
+}
+
+main();

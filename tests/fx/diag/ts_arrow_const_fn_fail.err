@@ -1,0 +1,4 @@
+`fn mean(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }`
+`fn label(n: Real) -> Text { ret (if n > 0.0 { "up" } else { "down" }); }`
+`fx { println("mean ", format_float(mean(prices), 2), " ", label(mean(prices) - 3.0)); }`
+!still TypeScript

@@ -1,0 +1,14 @@
+`fn avg(xs: Real[]) -> Real { ret sum(xs) / real(length(xs)); }`
+`fn readAll(lines: Text[]) -> (Reading[], Int) {`
+`if station == "" || !tempOk || temp < -60.0 || temp > 60.0 {`
+`out = out + [new Reading { station: station, temp: temp }];`
+`ret (out, bad);`
+`let (readings, bad) = readAll(raw);`
+`if !has(byStation, r.station) { byStation[r.station] = []; }`
+`let widestRange: Real = -1.0;`
+`let lo: Real = min_of(temps);`
+`let hi: Real = max_of(temps);`
+`fx { println("widest: ", widest, " (", format_float(widestRange, 1), ")"); }`
+`let items: Reading[] = []; loop reading in readings { if reading.temp < 0.0 { items = items + [reading]; } } fx { println("frost: ", length(items)); }`
+!still TypeScript
+!`let widestRange: Int

@@ -1,0 +1,5 @@
+`let lo: Real = min_of(temps);`
+`let hi: Real = max_of(temps);`
+`let spread: Real = -1.0;`
+`let coldItems: Real[] = []; loop temp in temps { if temp < 0.0 { coldItems = coldItems + [temp]; } } let cold: Int = length(coldItems);`
+!still TypeScript
