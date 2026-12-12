@@ -18,8 +18,12 @@ owner asked for a batch that teaches the forms ("Yes, draft the batch").
   `toon_key_or(..., [])`, MStream bytes, `sorted_by` on a type with methods, and the checked writes. Each task records
   its feature. The usual duplicate and board checks apply; the board check now also covers the feature suite
   (`FUTURE_BOARD_MANIFESTS`), so no statement near one of its tasks is kept.
-- **Python:** MiMo through the open lane, output hidden; its stdout becomes the expected output (`freeze`).
-- **Solve with the guide:** the guided untrained Qwen3.8-27B, then MiMo with the guide on what it misses, two repairs
+- **Which models write.** On 2026-12-12 the open lane's live members are Qwen3.8-Flash-Next and Bonsai 2 27B, both
+  marked `training_use: allowed`; MiMo is parked while the training host runs other jobs. The owner agreed the same
+  day that Flash-Next's output may train ("Yes"), so `provenance` runs with `--allow qwen38-flash-next` beside the
+  defaults (MiMo-V2.6-Flash, Bonsai 2 27B), and every pair names the models that served its requests.
+- **Python:** the open lane, output hidden; its stdout becomes the expected output (`freeze`).
+- **Solve with the guide:** the guided untrained Qwen3.8-27B, then the open lane with the guide on what it misses, two repairs
   each, graded by the 1.2 release binary. The guide is the 1.2 medium guide with `forms_1_2.md` appended: the medium
   guide still writes an Int key as `m[int_to_text(k)]` and lists neither the MStream byte calls nor the checked
   writes, so without the note a solver would answer the 1.0 way. Every example in the note was run on the 1.2 build.
