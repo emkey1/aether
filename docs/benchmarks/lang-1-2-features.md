@@ -38,6 +38,67 @@ will not give an accurate picture." This run is that picture.
   MStream byte calls and the checked writes appear only in the full guide's
   appendix), so a no-guide run tests what training taught.
 
-## Result
+## Result (2026-12-12)
 
-Not yet run.
+All three passes ran on the 124 tasks with no empty answers, no reasoning-trace
+leaks and no infrastructure failures; no task was found defective after
+freezing, so none is left out. First try, no guide, 1.2 grader:
+
+| | v3 | seed 42 | Qwen4 (reference) |
+|---|---|---|---|
+| all (124) | **79** | **74** | 76 |
+| named (66) | 44 | 41 | 40 |
+| natural (58) | 35 | 33 | 36 |
+| 1.1 features (39) | 23 | 23 | 24 |
+| 1.2 features (85) | 56 | 51 | 52 |
+
+- **Gemma pair:** both pass 64, both fail 35, seed 42 alone 10, v3 alone 15.
+  Seed 42 minus v3 is -4.03 points, 95% interval [-12.10, +4.03]; exact sign
+  test p = 0.424. Seed 42 shows no advantage on the newer features either;
+  the difference is within noise, and leans the same way as the 826 fresh
+  tasks (714 against 703).
+- **Features no model has learned:** MStream byte calls (6 tasks: 0, 0, 1),
+  the `sorted_by` methods (4: 0, 0, 2) and the checked writes `try_*` (4: 0,
+  1, 0). These are training-data gaps: 1.2 data did not teach them to seed 42,
+  and the medium guide does not list them either.
+- **By feature** (v3, seed 42, Qwen4; tasks may carry several features):
+
+| feature | n | v3 | s42 | Qwen4 |
+|---|---|---|---|---|
+| array_param_inplace | 18 | 12 | 11 | 13 |
+| int_map | 14 | 11 | 11 | 7 |
+| list_plus_store | 8 | 4 | 3 | 5 |
+| new_list_builtins | 8 | 7 | 7 | 6 |
+| slice_write | 8 | 6 | 6 | 7 |
+| sorted_keys | 8 | 5 | 6 | 3 |
+| toon_encode | 8 | 7 | 5 | 6 |
+| list_plus_eq | 7 | 4 | 5 | 3 |
+| list_semantics | 7 | 5 | 5 | 6 |
+| mstream_bytes | 6 | 0 | 0 | 1 |
+| toon_keys | 6 | 4 | 2 | 2 |
+| unicode_text | 6 | 3 | 4 | 3 |
+| call_chain | 5 | 3 | 3 | 3 |
+| json_escape | 5 | 4 | 4 | 3 |
+| nested_append_host_param | 5 | 2 | 2 | 3 |
+| print_width | 4 | 2 | 1 | 2 |
+| sorted_by_methods | 4 | 0 | 0 | 2 |
+| toon_key_or_empty | 4 | 2 | 2 | 3 |
+| try_write | 4 | 0 | 1 | 0 |
+| decl_below_use | 3 | 3 | 1 | 3 |
+| int_not | 3 | 3 | 3 | 2 |
+| mixed_if_expr | 3 | 3 | 3 | 3 |
+| multiline_call | 3 | 2 | 3 | 2 |
+
+- **First failures by kind:**
+  - v3 (45): wrong output 13, SCOPE-001 10, SYN-001 7, TYPE-001 4, FX-001 4,
+    AETH-RUNTIME-MAP-KEY 2, ARR-003 2, FIELD-002 1, AETH-RUNTIME-TOON-PARSE 1,
+    BUILT-002 1.
+  - seed 42 (50): wrong output 19, TYPE-001 6, SCOPE-001 6, FX-001 5, ARR-003
+    4, BUILT-002 3, SYN-001 2, AETH-RUNTIME-MAP-KEY 1, FUNC-001 1,
+    AETH-RUNTIME-ARG-TYPE 1, TOON-001 1, NAME-001 1.
+  - Qwen4 (48): wrong output 16, SCOPE-001 12, SYN-001 7, AETH-RUNTIME-ARG-TYPE
+    4, TOON-001 2, FX-001 2, BUILT-002 1, FUNC-001 1, ARR-003 1, PREC-001 1,
+    ANN-001 1.
+- **Reading:** on the features it was trained for, seed 42 is level with v3
+  within noise (and 5 behind on the point estimate). Choosing it rests on the
+  owner's preference for the newer training data, not on a measured gain.
