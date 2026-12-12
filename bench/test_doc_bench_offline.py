@@ -1886,10 +1886,11 @@ def test_paired_tool_leaves_known_defects_out_and_the_amendments_hold_those_read
     sys.path.insert(0, str(REPO_ROOT / "tools"))
     import aether_distill
 
-    defects = aether_distill.known_defect_ids()
     distill = REPO_ROOT / "training" / "distill"
     c1, fv3 = distill / "c1-20261118", distill / "fv3-20261105"
-    assert len(defects) == 4 and defects <= set(paired.task_keys([str(fv3 / "tasks_frozen.json")])), defects
+    # Every batch's list is read; these readings are on fv3's tasks, so only its four count (compare() intersects too).
+    defects = aether_distill.known_defect_ids() & set(paired.task_keys([str(fv3 / "tasks_frozen.json")]))
+    assert len(defects) == 4, defects
     load = lambda where, tag: paired.load_run(str(where / f"report__filter_{tag}.json.gz"), "filter")  # noqa: E731
     r1 = paired.compare({"targeted": [load(c1, "v3_c1s"), load(c1, "v3_s42_c1s")],
                          "control": [load(c1, "c1"), load(c1, "c1_s42")]},

@@ -164,10 +164,36 @@ FEATURE_CATEGORIES = {
                  "into a directory that does not exist and reporting that it failed, then printing what the file "
                  "holds and its line count",
 }
-FEATURE_OF = {text: feature for feature, text in FEATURE_CATEGORIES.items()}
-FEATURE_STRUCTURED = {"toon_encode", "json_escape", "toon_keys"}  # JSON is the point, so the avoid list allows it
+# Coverage categories for 1.0 features v3e barely holds (training/PLAN-v3f-coverage.md, owner 2026-12-12: "Yes, go
+# ahead"): of its 2,356 Aether programs 14 have a `par` block, 10 write a file, 56 give a type a method and about 45
+# carry a contract, and the fine-tunes fail I9's programs of those kinds on names and rules they never saw. `tasks
+# --coverage` writes a batch of these alone; harvest keeps a pair only if its program uses the feature, as for
+# FEATURE_CATEGORIES.
+COVERAGE_CATEGORIES = {
+    "par_split": "splitting the work over two to four independent parts of data written out in the statement (one "
+                 "part per region, shift, sensor or team): each part's totals or statistics are computed separately "
+                 "into a result of its own, then the parts' results are combined and printed in a stated order",
+    "file_roundtrip": "keeping a small log or report in files in the program's own working directory: writing a "
+                      "file, appending lines to it, reading the lines back to compute a summary, renaming or deleting "
+                      "a file and checking which named files exist, then printing what was found in a stated layout",
+    "record_methods": "6 to 10 records written out in full in the statement, one per line, whose type carries the "
+                      "operations on it (a derived total, a status label, an update applied by a list of events "
+                      "written out in the statement), printing each record's state in a stated order",
+    "contracts": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a "
+                 "non-empty list, a result no larger than its input), applied to data written out in the "
+                 "statement, printing every result in a stated layout",
+    "toon_nav": "reading values from a small nested JSON document written out in the statement, where some records "
+                "lack some keys or nested objects: each missing value takes a stated default, and the program prints "
+                "one line per record in a stated layout",
+}
+FEATURE_OF = {text: feature for feature, text in {**FEATURE_CATEGORIES, **COVERAGE_CATEGORIES}.items()}
+# JSON is the point, so the avoid list allows it
+FEATURE_STRUCTURED = {"toon_encode", "json_escape", "toon_keys", "toon_nav"}
 FEATURE_LANGUAGE = (" Maps may also be keyed by integers, a program can write files and check whether each write "
                     "succeeded, and a text can be read as bytes.")
+COVERAGE_LANGUAGE = (" A program can also run several of its own functions at the same time and wait for all of "
+                     "them, write, append to, rename and delete files in its working directory, give a record type "
+                     "methods of its own, and state conditions on a function's inputs and result.")
 _BR = r"\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"  # one bracketed index, which may hold one more
 _FORM_RES = {
     "int_map": r"Map\[\s*Int\s*,",
@@ -183,7 +209,14 @@ _FORM_RES = {
     "mstream_bytes": r"\b(?:mstream_byte_at|mstream_bytes|mstream_write_bytes)\(",
     "sorted_by": r"\bsorted_by(?:_desc)?\(",
     "try_write": r"\btry_(?:write_file|append_file|mstream_save)\(",
+    # Coverage categories (the patterns of I9's feature checks, bench/open_programs on the i9 branch)
+    "par_split": r"\bpar\s*(?:\{|\w+\s+in\b)",
+    "contracts": r"(?m)^\s*@(?:pre|post)\b",
 }
+_TYPE_WITH_METHOD = r"\btype\s+\w+\s*\{[^}]*\bfn\b"
+_FILE_WRITE = r"\b(?:try_)?(?:write_file|append_file)\("
+_FILE_READ = r"\b(?:try_)?(?:read_file|read_lines)\("
+_TOON_DEFAULT = r"\btoon_(?:key_or|get_(?:text|int|real|bool)_or)\("
 
 
 def _inplace_array_writes(source: str) -> bool:
@@ -212,8 +245,14 @@ def uses_form(feature: str, source: str) -> bool:
         return _inplace_array_writes(source)
     if feature == "list_builtins" and re.search(r"\bfn\s+(?:binary_search|lower_bound|unique)\b", source):
         return False  # the program's own function of that name, not the builtin
-    if feature == "sorted_by" and not re.search(r"\btype\s+\w+\s*\{[^}]*\bfn\b", source):
+    if feature == "sorted_by" and not re.search(_TYPE_WITH_METHOD, source):
         return False  # 1.0 data sorts plain records already; 1.1 (D102) made it right for a type with methods
+    if feature == "record_methods":  # a method inside the type (a top-level fn taking `self` is not one)
+        return re.search(_TYPE_WITH_METHOD, source) is not None
+    if feature == "file_roundtrip":  # the program writes its own file and reads it back
+        return re.search(_FILE_WRITE, source) is not None and re.search(_FILE_READ, source) is not None
+    if feature == "toon_nav":  # a parsed document read with a default for a missing value
+        return re.search(r"\btoon_parse\(", source) is not None and re.search(_TOON_DEFAULT, source) is not None
     pattern = _FORM_RES.get(feature)
     return True if pattern is None else re.search(pattern, source) is not None
 
@@ -367,6 +406,8 @@ def stage_tasks(args) -> int:
         rotation += MAP_CATEGORIES * 2 if args.with_maps else []
         if args.features:
             rotation = list(FEATURE_CATEGORIES.values())
+        if args.coverage:
+            rotation = list(COVERAGE_CATEGORIES.values()) + (rotation if args.features else [])
         if args.category:
             # Aim a batch at categories where the guided solver's yield (and the fine-tune) was weakest.
             rotation = [c for c in rotation
@@ -382,7 +423,9 @@ def stage_tasks(args) -> int:
             avoid = avoid.replace("binary search; ", "")
         used = "; ".join(t["title"] for t in tasks[-60:]) or "none yet"
         prompt = TASK_PROMPT.format(k=args.per_request, category=category, domains=", ".join(rng.sample(DOMAINS, 5)),
-                                    avoid=avoid, used=used, language=FEATURE_LANGUAGE if feature else "",
+                                    avoid=avoid, used=used,
+                                    language=(COVERAGE_LANGUAGE if feature in COVERAGE_CATEGORIES
+                                              else FEATURE_LANGUAGE if feature else ""),
                                     file_rule=FILE_RULE if files_ok else "", files_key=FILES_KEY if files_ok else "")
         started = time.time()
         try:
@@ -796,6 +839,10 @@ def main() -> int:
     ap.add_argument("--features", action="store_true",
                     help="tasks stage: only the categories for the forms Aether 1.1 and 1.2 added (FEATURE_CATEGORIES); "
                     "--category may name a feature; harvest keeps a pair only if its program uses the form")
+    ap.add_argument("--coverage", action="store_true",
+                    help="tasks stage: only the coverage categories for 1.0 features v3e barely holds "
+                    "(COVERAGE_CATEGORIES: par, files, methods, contracts, JSON defaults); with --features, both sets; "
+                    "--category may name one; harvest keeps a pair only if its program uses the feature")
     ap.add_argument("--category", action="append", default=None,
                     help="tasks stage: only categories containing this text (repeatable)")
     ap.add_argument("--second", action="store_true",

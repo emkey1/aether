@@ -101,6 +101,32 @@ class FormTests(unittest.TestCase):
     def test_an_ordinary_task_needs_no_form(self):
         self.assertTrue(distill.uses_form("no_such_feature", "fn main() {}"))
 
+    def test_every_coverage_category_has_a_form_check(self):
+        special = {"record_methods", "file_roundtrip", "toon_nav"}
+        for feature in distill.COVERAGE_CATEGORIES:
+            self.assertTrue(feature in special or feature in distill._FORM_RES, feature)
+            self.assertEqual(distill.FEATURE_OF[distill.COVERAGE_CATEGORIES[feature]], feature)
+        self.assertFalse(set(distill.COVERAGE_CATEGORIES) & set(distill.FEATURE_CATEGORIES))
+        self.assertFalse(set(distill.COVERAGE_CATEGORIES.values()) & set(distill.CATEGORIES))
+
+    def test_coverage_forms(self):
+        self.assertTrue(distill.uses_form("par_split", "par {\n    tally(a, xs);\n    tally(b, ys);\n}"))
+        self.assertTrue(distill.uses_form("par_split", "par r in 0..3 {\n    work(rows[r]);\n}"))
+        self.assertFalse(distill.uses_form("par_split", "let parts: Int = 2; fn parse(t: Text) -> Int { ret 0; }"))
+        self.assertTrue(distill.uses_form("contracts", "@pre score >= 0\n@post result <= 100\nfn f(score: Int) -> Int {"))
+        self.assertFalse(distill.uses_form("contracts", "// @pre score >= 0\nfn f(score: Int) -> Int {"))
+        self.assertFalse(distill.uses_form("contracts", "@pure\nfn f(score: Int) -> Int {"))
+        inside = "type Shelf {\n    count: Int = 0;\n    fn add(n: Int) -> Void { self.count = self.count + n; ret; }\n}"
+        outside = "type Shelf {\n    count: Int = 0;\n}\nfn add(self: Shelf, n: Int) -> Void { ret; }"
+        self.assertTrue(distill.uses_form("record_methods", inside))
+        self.assertFalse(distill.uses_form("record_methods", outside))
+        self.assertTrue(distill.uses_form("file_roundtrip", "write_file(\"a.txt\", t);\nlet ls: Text[] = read_lines(\"a.txt\");"))
+        self.assertTrue(distill.uses_form("file_roundtrip", "append_file(p, t);\nlet s: Text = try_read_file(p);"))
+        self.assertFalse(distill.uses_form("file_roundtrip", "write_file(\"a.txt\", t);\nprintln(\"done\");"))
+        self.assertTrue(distill.uses_form("toon_nav", "let r: ToonNode = toon_parse(doc);\nlet n: Int = toon_get_int_or(r, \"n\", 0);"))
+        self.assertFalse(distill.uses_form("toon_nav", "let r: ToonNode = toon_parse(doc);\nlet n: Int = toon_get_int(r, \"n\");"))
+        self.assertFalse(distill.uses_form("toon_nav", "let n: Int = toon_get_int_or(r, \"n\", 0);"))
+
 
 class FeatureHarvestTests(unittest.TestCase):
     def setUp(self):
