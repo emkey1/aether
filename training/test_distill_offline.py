@@ -143,6 +143,42 @@ class FormTests(unittest.TestCase):
         self.assertEqual(frozen["tasks"][0]["prompt"], "Split it.\n")  # the frozen file is not changed
 
 
+class ApproveTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+        patcher = mock.patch.object(distill, "DISTILL_DIR", self.root / "distill")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.batch = distill.batch_dir("b")
+        self.args = mock.Mock(batch="b", note="x" * 90, force=False)
+
+    def test_an_approved_batch_lands_in_distilled_with_its_provenance(self):
+        distill.save_json(self.batch / "provenance.json", {"ok": True, "pool": "large-open",
+                                                           "requests_by_model": {"m": 3}, "checked_at": "t"})
+        distill.save_json(self.batch / "pairs.json", {"pairs": [{"id": "a", "prompt": "p", "solution": "s"}]})
+        self.assertEqual(distill.stage_approve(self.args), 0)
+        approved = distill.load_json(self.root / "distilled" / "b.json", None)
+        self.assertEqual(approved["provenance"], {"pool": "large-open", "requests_by_model": {"m": 3}, "checked_at": "t"})
+        self.assertEqual([p["id"] for p in approved["pairs"]], ["a"])
+        with self.assertRaises(SystemExit):  # an approved file is not replaced without --force
+            distill.stage_approve(self.args)
+
+    def test_approve_refuses_without_provenance_pairs_or_a_note(self):
+        distill.save_json(self.batch / "pairs.json", {"pairs": [{"id": "a"}]})
+        with self.assertRaises(SystemExit):
+            distill.stage_approve(self.args)
+        distill.save_json(self.batch / "provenance.json", {"ok": True})
+        distill.save_json(self.batch / "pairs.json", {"pairs": []})
+        with self.assertRaises(SystemExit):
+            distill.stage_approve(self.args)
+        distill.save_json(self.batch / "pairs.json", {"pairs": [{"id": "a"}]})
+        with self.assertRaises(SystemExit):
+            distill.stage_approve(mock.Mock(batch="b", note="short", force=False))
+        self.assertFalse((self.root / "distilled" / "b.json").exists())
+
+
 class FeatureHarvestTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

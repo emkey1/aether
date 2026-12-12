@@ -811,6 +811,31 @@ def stage_harvest(args) -> int:
     return 0
 
 
+def stage_approve(args) -> int:
+    """Write a batch the owner approved to training/distilled/BATCH.json, the folder every dataset build reads by
+    default (aether_specialization_build_dataset.default_instruction_manifests). Needs a passing provenance.json and
+    a non-empty pairs.json (harvest, then aether_specialization_check_pairs.py); --note says what the batch is and
+    names the owner's yes. The build gates every pair again."""
+    out = batch_dir(args.batch)
+    provenance = load_json(out / "provenance.json", None)
+    if not (provenance and provenance.get("ok")):
+        raise SystemExit("no passing provenance.json: run the provenance stage first")
+    pairs = (load_json(out / "pairs.json", None) or {}).get("pairs") or []
+    if not pairs:
+        raise SystemExit("no pairs in pairs.json: run harvest and check_pairs first")
+    if len(args.note or "") < 80:
+        raise SystemExit("--note: what the batch is and the owner's yes (at least 80 characters)")
+    dest = DISTILL_DIR.parent / "distilled" / f"{args.batch}.json"
+    if dest.exists() and not args.force:
+        raise SystemExit(f"{dest} exists (--force replaces it)")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    save_json(dest, {"_note": args.note,
+                     "provenance": {k: provenance.get(k) for k in ("pool", "requests_by_model", "checked_at")},
+                     "pairs": pairs})
+    print(f"approved: {dest.relative_to(REPO_ROOT) if dest.is_relative_to(REPO_ROOT) else dest} with {len(pairs)} pairs")
+    return 0
+
+
 def stage_harvest_python(args) -> int:
     """Python pairs from the batch: the independent Python program for every task whose guided Aether agreed.
 
@@ -864,7 +889,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("batch")
     ap.add_argument("stage", choices=["tasks", "python-cmd", "freeze", "ask", "provenance", "filter-cmd", "filter",
-                                      "aether-cmd", "harvest", "harvest-python"])
+                                      "aether-cmd", "harvest", "harvest-python", "approve"])
     ap.add_argument("--from", dest="split", choices=["frozen", "failed", "passed", "asked"], default="frozen",
                     help="aether-cmd, harvest: which tasks to solve and keep (failed and passed come from the filter; "
                     "asked from the ask stage, whose prompts become the pairs' prompts)")
@@ -910,6 +935,8 @@ def main() -> int:
     ap.add_argument("--since", type=float, default=None, help="provenance window start (epoch s), with --until")
     ap.add_argument("--until", type=float, default=None)
     ap.add_argument("--skip-provenance", action="store_true", help="harvest without a passing provenance check")
+    ap.add_argument("--note", default=None, help="approve: the approved file's _note (what the batch is, the owner's yes)")
+    ap.add_argument("--force", action="store_true", help="approve: replace an existing approved file")
     args = ap.parse_args()
     args.allow = args.allow or ["mimo-v2.6-flash", "bonsai-2-27b"]
     if args.stage == "tasks" and not args.target:
@@ -920,7 +947,7 @@ def main() -> int:
                          f"({fleet_env.path()})")
     return {"harvest-python": stage_harvest_python, "provenance": stage_provenance, "tasks": stage_tasks, "python-cmd": stage_python_cmd, "freeze": stage_freeze, "ask": stage_ask,
             "filter-cmd": stage_filter_cmd, "filter": stage_filter, "aether-cmd": stage_aether_cmd,
-            "harvest": stage_harvest}[args.stage](args)
+            "harvest": stage_harvest, "approve": stage_approve}[args.stage](args)
 
 
 if __name__ == "__main__":
