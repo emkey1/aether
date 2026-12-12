@@ -9,7 +9,9 @@ As in `f3-20261103/merge_solvers.py`, with two changes for a feature batch. A ta
 without its feature's form (`aether_distill.uses_form`) also goes to the second solver, since harvest would drop it.
 And the open lane may have solved every task first (the pilot did, while the scoring Mac was busy): the merge keeps
 the 27B's program wherever harvest would keep it, the open lane's where only that one would be kept, and prints both
-solvers' tallies by feature. Each merged result gains `_solver`, which `harvest` copies to its pair.
+solvers' tallies by feature. The pilot's open lane ran in rounds with a stronger forms note each time
+(`aether_open_v2.json`, `_v3`, on the tasks earlier rounds did not keep); its answer is the first round's that harvest
+would keep. Each merged result gains `_solver`, which `harvest` copies to its pair.
 """
 
 from __future__ import annotations
@@ -92,27 +94,38 @@ def main() -> None:
         print(f"27B kept {len(base_rows) - len(left)} of {len(base_rows)}; left for the open lane: {len(left)} "
               f"({formless} of them exact without the form)")
         return
-    opened = load(batch / "aether_open.json")
-    second = {r["task_id"]: r for r in results(opened)}
-    if set(second) - set(tasks):
-        sys.exit(f"STOP: the open lane answered {len(set(second) - set(tasks))} tasks that are not frozen")
-    merged, from_open, both = [], 0, 0
+    # The pilot's open lane ran in rounds: aether_open.json on every task, then aether_open_v2.json, v3, ... on what
+    # the earlier rounds did not keep, each with a stronger forms note. A task's open-lane answer is the first round's
+    # that harvest would keep, else the first round's.
+    rounds = ["aether_open.json"] + sorted(p.name for p in batch.glob("aether_open_v*.json"))
+    second: dict[str, tuple[dict, str]] = {}
+    for name in rounds:
+        for r in results(load(batch / name)):
+            if r["task_id"] not in tasks:
+                if r["task_id"] not in defects:
+                    sys.exit(f"STOP: {name} answers {r['task_id']}, which is not frozen")
+                continue
+            held = second.get(r["task_id"])
+            if held is None or (not kept(held[0], tasks[r["task_id"]]) and kept(r, tasks[r["task_id"]])):
+                second[r["task_id"]] = (r, name)
+    merged, from_open, both = [], collections.Counter(), 0
     for result in base_rows:
         task = tasks.get(result["task_id"], {})
-        answer = second.get(result["task_id"])
+        answer, name = second.get(result["task_id"], (None, ""))
         if kept(result, task):
             merged.append({**result, "_solver": BASE})
             both += kept(answer, task)
         elif kept(answer, task):
-            merged.append({**answer, "_solver": OPEN})
-            from_open += 1
+            merged.append({**answer, "_solver": f"{OPEN} ({name})"})
+            from_open[name] += 1
         else:
             merged.append({**result, "_solver": BASE})
     print_tally("27B", tally(tasks, base_rows))
-    print_tally("open lane", tally(tasks, results(opened)))
-    base["_merged_from"] = [{"report": "aether_base.json", "results": len(merged), "solver": BASE},
-                            {"report": "aether_open.json", "results": len(second), "solver": OPEN,
-                             "replaced": from_open, "also_kept_where_27b_kept": both}]
+    print_tally("open lane, all rounds", tally(tasks, [a for a, _ in second.values()]))
+    base["_merged_from"] = [{"report": "aether_base.json", "results": len(merged), "solver": BASE}] + [
+        {"report": name, "solver": f"{OPEN} ({name})", "replaced": from_open[name]} for name in rounds]
+    base["_merged_from"][1]["also_kept_where_27b_kept"] = both
+    from_open = sum(from_open.values())
     base["destinations"][0]["variants"][0]["results"] = merged
     (batch / "aether.json").write_text(json.dumps(base, indent=1), encoding="utf-8")
     good = sum(kept(r, tasks.get(r["task_id"], {})) for r in merged)
