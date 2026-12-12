@@ -1,0 +1,17 @@
+13:15:27 'counting, grouping or summing values key': 8 returned, 5 kept, 5 total, 35s, rejected so far {'duplicate': 3, 'board': 0, 'short': 0}
+13:16:24 'two small fixed tables joined on an inte': 8 returned, 6 kept, 11 total, 57s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+13:17:09 'a helper procedure that updates or rearr': 8 returned, 8 kept, 19 total, 45s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+13:17:34 'replacing a run of consecutive elements ': 8 returned, 7 kept, 26 total, 25s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+13:18:23 'queries against a sorted list of numbers': 8 returned, 8 kept, 34 total, 50s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+13:19:06 'collecting items into per-group lists fr': 8 returned, 7 kept, 41 total, 43s, rejected so far {'duplicate': 7, 'board': 0, 'short': 0}
+13:19:54 'turning fixed records or lists into comp': 8 returned, 7 kept, 48 total, 48s, rejected so far {'duplicate': 8, 'board': 0, 'short': 0}
+13:20:37 'writing JSON text by hand for fixed stri': 8 returned, 7 kept, 55 total, 44s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+13:23:29 'processing a small JSON object given inl': 0 returned, 0 kept, 55 total, 171s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+13:24:03 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 63 total, 35s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+13:24:41 'ranking fixed records that also carry a ': 8 returned, 8 kept, 71 total, 38s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+13:28:23 'writing a small report to a named output': 8 returned, 7 kept, 78 total, 222s, rejected so far {'duplicate': 10, 'board': 0, 'short': 0}
+13:30:39 'counting, grouping or summing values key': 8 returned, 8 kept, 86 total, 136s, rejected so far {'duplicate': 10, 'board': 0, 'short': 0}
+13:31:32 'two small fixed tables joined on an inte': 8 returned, 5 kept, 91 total, 53s, rejected so far {'duplicate': 13, 'board': 0, 'short': 0}
+13:33:16 'a helper procedure that updates or rearr': 8 returned, 7 kept, 98 total, 104s, rejected so far {'duplicate': 14, 'board': 0, 'short': 0}
+13:35:28 'replacing a run of consecutive elements ': 8 returned, 8 kept, 106 total, 131s, rejected so far {'duplicate': 14, 'board': 0, 'short': 0}
+13:37:08 'queries against a sorted list of numbers': 8 returned, 7 kept, 113 total, 101s, rejected so far {'duplicate': 15, 'board': 0, 'short': 0}

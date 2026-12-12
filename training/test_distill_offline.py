@@ -362,7 +362,9 @@ class CommittedDefectListTests(unittest.TestCase):
                 self.assertIn(entry["id"], frozen, path)
                 self.assertGreater(len(entry["why"]), 40, entry["id"])
             self.assertIn(distill.KNOWN_DEFECTS, (path.parent / "README.md").read_text(encoding="utf-8"), path)
-            self.assertIn(f"lists {['no', 'one', 'two', 'three', 'four', 'five', 'six'][len(entries)]} of",
+            words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+                     "twelve"]
+            self.assertIn(f"lists {words[len(entries)] if len(entries) < len(words) else len(entries)} of",
                           (path.parent / "known_defects_effect.md").read_text(encoding="utf-8"), path)
 
 

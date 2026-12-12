@@ -28,3 +28,11 @@ training/out_cs_aug2/aether_training_mix.json aa0e7615aecf  # home path in pre-e
 training/out_cs_aug2/aether_training_mix.json ff1c210431df  # home path in pre-existing tooling or notes (line 4 at adoption)
 training/out_cs_aug2/aether_training_mix.json 8330a99b3062  # home path in pre-existing tooling or notes (line 5 at adoption)
 training/training_runs/mistral24b-cs-aug2-builtins.md e96d8d2d72a0  # home path in pre-existing tooling or notes (line 101 at adoption)
+
+# ---- fl12-20261212 pilot (2026-12-12): a hardware word that is also a car part ----
+training/distill/fl12-20261212/pairs.json afdc8a8ce9fe  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/pairs.json 3b6d01af1a23  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/pairs.json 431dd59450bb  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks.json 0d0274b46a77  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks_frozen.json 0d0274b46a77  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks_frozen.json 431dd59450bb  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
