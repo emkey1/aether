@@ -1,8 +1,34 @@
 # Plan: data that covers what v3e leaves out (drafted 2026-12-12)
 
-**Status: draft.** On 2026-12-12 the owner said "we need to figure out how to get better results on the fine tunes",
-then "Yes, draft it" to a plan for the data. Nothing below runs until he says yes to it. As in every earlier batch,
-scaling, the dataset and the training runs each need a yes of their own.
+**Status: running on the fast path (2026-12-12).** On 2026-12-12 the owner said "we need to figure out how to get
+better results on the fine tunes", then "Yes, draft it" to a plan for the data and "Yes, go ahead" to the plan as
+drafted. Later that day he said the published models "need to be replaced ASAP" and chose the fast path ("Yes, fast
+path"). The amendment below replaces the plan where they differ.
+
+## Amendment: the fast path (owner, 2026-12-12)
+
+What the yes covers, as proposed to him:
+
+- **Scaling without a pilot review.** The coverage batch scales to about 320 more tasks (`distill/cv1b-20261212/`).
+  The pilot found the 27B wrote `par_split` and `record_methods` answers without the feature, so the solvers now
+  answer the prompt with one line that asks for it (`COVERAGE_ASK`), kept in the pair.
+- **The dataset yes, by rule.** `v3f` is `v3e-20261208` plus every pair of `fl12-20261212`, `fl12b-20261212`,
+  `cv1-20261212` and `cv1b-20261212` that passes provenance, harvest's form check and `check_pairs`. Each batch is
+  written to `training/distilled/` by the `approve` stage. Pairs are rendered with no guide, as in v3e.
+- **One seed per model, back to back on the training host:** Gemma 4 12B (seed 42, the seed the owner chose for the
+  1.2 release), then Qwen4-35B-A3B, then Qwen3.8-Flash-Next, each at its v3e recipe. This replaces Step 4's two
+  Gemma seeds and the yes for each larger model after Gemma's reading. Each run's baseline is the v3e model of the
+  same family: Gemma v4 and seed 42, the published Qwen4 and Flash-Next fine-tunes.
+- **Scoring on the scoring Mac while the host trains the next model,** as a 4-bit or 6-bit GGUF through llama.cpp.
+- **The guard margin is 3 points** for the board and the fresh tasks (decision 4).
+- **Now, before any retrain:** the published Qwen4 cards recommend serving with the medium guide (done 2026-12-12,
+  with the measured gains). Flash-Next gets the same note only once it is measured with the guide. The Gemma card
+  already says to serve it without one: with either guide seed 42 lost 13 to 15 of 124 feature-suite tasks.
+
+**The reading is Step 5's, per model, with one seed:** the feature suite's paired difference with a 95% bootstrap
+interval above zero, and the board and the fresh tasks within 3 points of the baseline. With one seed per side a
+difference is read against the earlier seed pairs' spread: two seeds of Gemma's recipe differed on 21 of 126 board
+first attempts (v2) and on 125 of 1,026 fresh tasks (v3). A model that passes is a release candidate; publishing it still needs the owner's go.
 
 ## The question
 
