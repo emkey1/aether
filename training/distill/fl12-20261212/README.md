@@ -74,8 +74,8 @@ it was kept: 56 pairs, 54 of them first attempts. The open lane's program fills 
 
 - **The answers are right; the form is what fails.** Both solvers printed the frozen output on 97 or 98 of the 99
   tasks. Every task lost was lost to the form check. In `int_map_join` and `mstream_bytes` the statements did not need
-  the form: they asked for set differences, not joins, and for byte lists, not text. e126701 rewords both categories
-  for the next batch. In `slice_write` and `array_param_inplace` about half the right answers did without the form,
+  the form: they asked for set differences, not joins, and for byte lists, not text. e126701 (joins) and 273e188
+  (bytes of a text) reword both categories for the next batch. In `slice_write` and `array_param_inplace` about half the right answers did without the form,
   even after the note's rules (ba7fe78) asked for it.
 - **Defects.** `known_defects.json` lists twelve tasks whose statements describe their data without writing it out.
   The same model wrote the Python and the solver's answers, so a pair could agree with nothing to check against.
@@ -95,6 +95,9 @@ it was kept: 56 pairs, 54 of them first attempts. The open lane's program fills 
   wording, and `tools/public_hygiene_allowlist.txt` lists those lines.
 
 ## After the pilot (each step needs the owner's yes)
+
+`../../PLAN-v3f-coverage.md` (a draft of 2026-12-12) proposes widening `v3f` with a second batch for `par`, files,
+contracts, methods and JSON navigation. Until the owner decides, the steps below stand.
 
 - **Scale** to about 300 pairs, the size of `f3-20261103`'s targeted batch, weighted toward the features the pilot
   shows the solvers can write.
