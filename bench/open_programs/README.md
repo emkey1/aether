@@ -26,7 +26,11 @@ a change makes a new dated file. The file fixes:
   output, for the layout only, and is told to compute every value; one that
   holds most of the claim's digit-bearing lines as fixed strings counts as
   unresolved. Devstral runs first; Qwen runs only where Devstral's program ran
-  cleanly, since the verdict is unresolved otherwise.
+  cleanly, since the verdict is unresolved otherwise. The first measured run is
+  judged under the dated `oracle-20261212.json` (passed as `--oracle-config`):
+  after its first oracle pass the owner replaced Qwen3.6 with Qwen3.8-Flash-Next,
+  the large pool's model. Devstral's implementations were kept unchanged
+  (`seeded_from` in the oracle file).
 - **Near-duplicates:** the threshold for the check against the training corpus.
 
 ## The steps
@@ -36,8 +40,8 @@ a change makes a new dated file. The file fixes:
 python3 tools/aether_open_programs.py generate --destinations-config DEST.json \
     --docs none --aether-bin build/aether --out run.json     # an untrained base: --docs medium
 # 2. The oracle: two Python implementations of each specification, by models not under test.
-python3 tools/aether_open_programs.py oracle --oracle-destinations bench/open_programs/destinations.oracles.json \
-    --run run.json [--run other.json] --out oracle.json
+python3 tools/aether_open_programs.py oracle --oracle-destinations bench/open_programs/destinations.oracles-20261212.json \
+    --oracle-config bench/open_programs/oracle-20261212.json --run run.json [--run other.json] --out oracle.json
 # 3. The report.
 python3 tools/aether_open_programs.py report --run run.json --names NAME --oracle oracle.json \
     --corpus training/datasets/v3e-20261208/aether_instruction_sft.jsonl \
@@ -96,4 +100,26 @@ on the same categories and seeds.
 | Date | Use | Models | Files |
 |---|---|---|---|
 | 2026-12-11 | trials of the tool, one program per category, not results: `qwen3.5-9b-mlx` returned no program (its budget went on thinking), `prism-coder-7b` wrote no parseable specification (3 of 3), Devstral wrote 7 and the oracle step ran on them (2 confirmed, 1 specification wrong, 4 unresolved) | `qwen3.5-9b-mlx`, `prism-coder-7b`, `mistralai/devstral-small-2-2512`, medium guide | not kept |
-| 2026-12-12 | first measured run (queued) | the Qwen4-35B-A3B fine-tune with no guide; its base with the medium guide | to come |
+| 2026-12-12 | first measured run, 140 specifications per model, judged under `oracle-20261212.json`: of 273 parsed specifications, 76 confirmed, 76 specification wrong, 121 unresolved (the result is below) | the Qwen4-35B-A3B fine-tune with no guide; its untrained base with the medium guide | `runs-20261212/` (gzipped runs, oracle file and report) |
+| 2026-12-12 | the v3f data plan's Step 0, generate step: the same fine-tune with the medium guide (generated); Gemma 4 12B seed 42 with no guide and with the small guide, and v4 with no guide (queued) | as listed | to come, with the oracle step |
+
+## First measured run (2026-12-12)
+
+`runs-20261212/report.md` holds the full tables. The parsed specifications were
+133 for the fine-tune and 140 for its base.
+
+| | fine-tune, no guide | untrained base, medium guide |
+|---|---|---|
+| compiles | 75 of 133 | 109 of 140 |
+| prints its specification's output | 29 | 50 |
+| matches the oracle (of confirmed specifications) | 25 of 39 | 28 of 37 |
+| silent wrong (of confirmed specifications) | 0 | 1 |
+| `par` programs that compile | 0 of 20 | 15 of 20 |
+| file-effect programs that compile | 5 of 19 | 19 of 20 |
+
+The fine-tune's failures are names and rules its training data lacks. It wrote
+`rename` (7 times) and `create_file` for the file builtins, and `json_parse` and
+`json_key`. Its `par` blocks hold statements other than direct calls (PAR-002,
+12 times), and it put annotations on the `fn` line (ANN-001). Under half of all
+specifications are confirmed, so the oracle step grades few programs; the last
+rung's two counts are too small to tell the models apart.
