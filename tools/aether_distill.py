@@ -131,7 +131,8 @@ NO_STRUCTURED = "; JSON or TOON parsing"
 # batch teaches the form and not a 1.0 way around it. `tasks --features` writes a batch of these alone.
 FEATURE_CATEGORIES = {
     "int_map": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, "
-               "product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+               "product numbers) over 8 to 15 records that the statement writes out in full, one per line; the task states "
+               "the output order: first appearance or ascending id",
     "int_map_join": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor "
                     "number), reporting ids missing from either table explicitly, in a stated order",
     "array_param_inplace": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, "
