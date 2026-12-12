@@ -10,7 +10,12 @@ Write the 1.2 way. Where a task does one of these things, use the form named, no
   `json_escape(t)`; never assemble JSON by concatenating pieces, and never print JSON written out as a literal;
 - looking at the bytes of a text: an `MStream` from `mstream_from_text`, read with `mstream_bytes` or
   `mstream_byte_at`;
-- ranking records: `sorted_by` / `sorted_by_desc`, not a hand-written sort.
+- ranking records: `sorted_by` / `sorted_by_desc`, not a hand-written sort;
+- changing a list in a helper: a function that writes into its array parameter and returns nothing
+  (`fn rotate(xs: Int[]) -> Void`), called on the caller's list, not the same code repeated in `main` and not a
+  function that returns a new list;
+- replacing a run of elements or characters at known positions: a slice write (`xs[2..5] = [0, 0, 0];`,
+  `label[0..3] = "NEW";`), not a loop over the elements and not prefix + new + suffix.
 
 Compute every output line from the data; never print a result worked out in advance. The forms:
 
