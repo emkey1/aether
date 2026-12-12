@@ -150,12 +150,12 @@ FEATURE_CATEGORIES = {
     "toon_encode": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, "
                    "object keys in a stated order, numbers as written), one JSON line per record or for the whole "
                    "collection",
-    "json_escape": "writing JSON text by hand for strings given in the statement that contain double quotes, backslashes or line "
-                   "breaks, escaping them correctly in a stated layout",
+    "json_escape": "producing JSON text from strings given in the statement that contain double quotes, "
+                   "backslashes or line breaks, each one escaped as a JSON string value, in a stated layout",
     "toon_keys": "processing a small JSON object given inline whose keys are not known in advance: listing every key "
                  "in document order with its value's type or total, and treating a missing list as empty",
-    "mstream_bytes": "byte-level processing of short ASCII texts or byte lists given in the statement (checksums, byte sums, XOR of "
-                     "bytes, counting byte values, decimal or hex byte dumps)",
+    "mstream_bytes": "byte-level processing of short ASCII texts given in the statement (checksums, byte sums, XOR "
+                     "of a text's bytes, counting byte values, decimal or hex byte dumps of each text)",
     "sorted_by": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a "
                  "method computing a derived value (a total, a label), by "
                  "one field with a second field breaking ties (ascending or descending as stated), printing the ranked "

@@ -1,7 +1,18 @@
 
 ## Forms added in Aether 1.1 and 1.2
 
-Use these where a task fits them; each is shorter than the older way around it.
+Write the 1.2 way. Where a task does one of these things, use the form named, not the older way around it:
+
+- grouping, counting or looking up by an integer id or code: a `Map[Int, V]` keyed by the id itself, not parallel
+  arrays and not Text keys;
+- adding to a list: `xs += [v];`, not `xs = xs + [v];`;
+- printing JSON: build the record, list or map and print `toon_encode(v)`; put a Text into JSON text with
+  `json_escape(t)`; never assemble JSON by concatenating pieces, and never print JSON written out as a literal;
+- looking at the bytes of a text: an `MStream` from `mstream_from_text`, read with `mstream_bytes` or
+  `mstream_byte_at`;
+- ranking records: `sorted_by` / `sorted_by_desc`, not a hand-written sort.
+
+Compute every output line from the data; never print a result worked out in advance. The forms:
 
 - **Int map keys.** A map may be keyed by `Int`: `let owner: Map[Int, Text] = {101: "Ada", 102: "Lin"};`, then
   `owner[103] = "Kim";`, `has(owner, 101)`, `get(owner, 104, "none")`, `remove(owner, 102);` and `loop k in owner { }`
