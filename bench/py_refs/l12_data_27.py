@@ -1,0 +1,7 @@
+p = "Café au lait".encode("utf-8")
+k = "key".encode("utf-8")
+c = bytes(p[i] ^ k[i % 3] for i in range(len(p)))
+print("cipher: " + "".join("%02x" % x for x in c))
+d = bytes(c[i] ^ k[i % 3] for i in range(len(c))).decode("utf-8")
+print("decrypted: " + d)
+print("bytes=%d chars=%d" % (len(c), len(d)))

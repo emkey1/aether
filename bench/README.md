@@ -437,6 +437,65 @@ allow a second reading (unstated 0- vs 1-based numbering, an unnamed token
 kind): the reference follows expected_stdout, and the prompt fix waits for the
 suite's next version, not the running baseline.
 
+### The 1.1/1.2 feature suite (`tasks_lang_1_2.json`)
+
+The correctness suites and the fresh-task sets were written for Aether 1.0
+(the boards' suites by 2026-10-17, the fresh sets of `training/distill/` by
+2026-11-05). Owner, 2026-12-12: "We should never evaluate a newer trained model
+against an older feature set." So a model trained on data of a later release
+is scored on a suite that covers what that release added, and this is the one
+for 1.1 and 1.2. It is not a board suite; it runs as a fresh-task part or with
+`--tasks`.
+
+Its 124 tasks each target a form added in 1.1 or 1.2, tagged in `features` and
+`mechanisms`, with `release` (39 tasks for 1.1, 85 for 1.2) and `kind`: 66
+*named* tasks ask for the form ("store the counts in a `Map[Int, Int]`", "use
+`binary_search`"), and 58 *natural* ones pose a problem whose most direct 1.2
+solution uses it (a helper that reorders the caller's array, counts keyed by an
+integer id). Report the two kinds apart: a named task asks whether a model knows
+a form, a natural one whether it reaches for it.
+
+Every task passed four checks before it was frozen: its `reference_solution`
+prints `expected_stdout` byte-exact with nothing on stderr on the 1.2 release
+grader; the same reference is refused or prints otherwise on 1.0 and on 1.01,
+so it needs a later form; its `py_refs/<id>.py`, written in Python from the
+prompt alone by a checker who never saw the expected output, prints the same
+stdout; and the oracle lap passes both. Nine drafts that also passed on 1.01
+were rewritten, and four prompts that left a separator, a tie rank or a slice
+end open were made explicit. Tasks and references were written by Claude
+subagents and checked by others; see `docs/benchmarks/lang-1-2-features.md` for
+the first comparison run on it.
+
+| feature | release | tasks | named | natural |
+|---|---|---:|---:|---:|
+| `array_param_inplace` | 1.2 | 18 | 8 | 10 |
+| `int_map` | 1.2 | 14 | 7 | 7 |
+| `list_plus_store` | 1.1/1.2 | 8 | 3 | 5 |
+| `new_list_builtins` (`unique`, `binary_search`, `lower_bound`) | 1.2 | 8 | 5 | 3 |
+| `slice_write` | 1.2 | 8 | 4 | 4 |
+| `sorted_keys` | 1.2 | 8 | 5 | 3 |
+| `toon_encode` | 1.2 | 8 | 5 | 3 |
+| `list_plus_eq` | 1.1 | 7 | 4 | 3 |
+| `list_semantics` (D100, D101, D103, D105) | 1.1 | 7 | 4 | 3 |
+| `mstream_bytes` | 1.2 | 6 | 4 | 2 |
+| `toon_keys` | 1.2 | 6 | 3 | 3 |
+| `unicode_text` | 1.1/1.2 | 6 | 2 | 4 |
+| `call_chain` | 1.2 | 5 | 3 | 2 |
+| `json_escape` | 1.2 | 5 | 3 | 2 |
+| `nested_append_host_param` | 1.2 | 5 | 3 | 2 |
+| `print_width` | 1.1 | 4 | 2 | 2 |
+| `sorted_by_methods` | 1.1 | 4 | 2 | 2 |
+| `toon_key_or_empty` | 1.1 | 4 | 2 | 2 |
+| `try_write` | 1.2 | 4 | 2 | 2 |
+| `decl_below_use` | 1.2 | 3 | 3 | 0 |
+| `int_not` | 1.1 | 3 | 2 | 1 |
+| `mixed_if_expr` | 1.1 | 3 | 1 | 2 |
+| `multiline_call` (supporting form only) | 1.1/1.2 | 3 | 1 | 2 |
+
+A task can carry two tags. Left out: `par` over calls (its output order is not
+fixed) and several-file programs. When a later release adds forms, write the
+next suite the same way before scoring models trained on it.
+
 ### The silent-wrong trap suite (`tasks_traps.json`, board B1)
 
 Each task is a natural program shape that compiles, exits 0 and prints the
