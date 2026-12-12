@@ -1,0 +1,84 @@
+{
+  "_note": "The Aether fine-tune for 24 GB cards (owner's choice of model and go-ahead, 2026-12-10): Qwen4-35B-A3B on the 1.2 release and v3e-20261208. The recipe is the one the fit test qwen4-35b-a3b-fit proved on the 16 longest records: 4-bit LoRA at rank 32 with alpha 64 (the rank and precision of qwen36-35b-a3b-e3, the earlier 35B mixture of experts), the n-gram table frozen and left on disk, hub kernels off; then as the other 1.2 runs, learning rate 1e-4, 8 records a step, 3 epochs, seed 3407, no early stopping, the last step exported. The adapters of steps 325 and 650 (the ends of epochs 1 and 2; 2,598 training records make 325 steps an epoch) are kept, and a stop at an eval loss three times the best guards against the divergence gemma4-12b-c1 showed. Adapter only (export.merged_16bit false): the merge into the 16-bit base and the quantized file a 24 GB card holds are their own steps. Release rule, fixed before scoring: the checkpoints are compared in the form that ships, a GGUF of about 20 GB through llama.cpp on the eight suites with no guide; the latest of the three that does not lose to an earlier one on the main suites is released, and the published figure is that file's.",
+  "tag": "qwen4-35b-a3b-v1",
+  "family": "qwen4_moe",
+  "hf_repo": "Qwen/Qwen4-35B-A3B",
+  "base_model": "/storage/models/Qwen4-35B-A3B",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 60,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "USE_HUB_KERNELS": "NO"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      325,
+      650
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned",
+      "base:medium",
+      "tuned:medium"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 3600
+  }
+}

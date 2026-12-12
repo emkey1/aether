@@ -1,0 +1,75 @@
+{
+  "_note": "The Gemma 4 12B fine-tune retrained on the 1.2 release and v3e-20261208 (owner, 2026-12-10: retrain it on the latest harness and update the published model if the results are at least even). Why this model for 12 GB cards: gemma4-12b-v3, trained on Aether 1.0, scores 96 (108) of 126 with no guide under the 1.2 grader as a 9.8 GB Q6_K GGUF through llama.cpp, against 85 (91) for mimo26-9b-v1 at Q8_0. The recipe is v3's with one change, the dataset: 4-bit LoRA at rank 32 with alpha 64, learning rate 1e-4, 8 records a step, 3 epochs, seed 3407, no early stopping, the last step merged and exported. The adapters of steps 325 and 650 (the ends of epochs 1 and 2) are kept, and a stop at an eval loss three times the best guards against the divergence gemma4-12b-c1 showed. Rule for the update, fixed before scoring: both models as Q6_K GGUFs through llama.cpp, the eight suites with no guide under the 1.2 grader plus the first 200 fresh tasks; the retrain replaces v3 in the published repositories if it is at least even on the eight suites, first try and after repair (v3: 96 and 108), and not behind on the fresh tasks; a split result goes back to the owner.",
+  "tag": "gemma4-12b-v4",
+  "family": "gemma4_unified",
+  "hf_repo": "google/gemma-4-12B-it",
+  "base_model": "/storage/models/Gemma-4-12B-it",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 40,
+  "drop_page_cache": true,
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      325,
+      650
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 1800
+  }
+}

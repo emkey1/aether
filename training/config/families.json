@@ -1,6 +1,6 @@
 {
   "_note": "Model-family registry for tools/aether_train_run.py. Everything that differs between model families and has broken a run before lives here, not in a driver script. Sources: the host-b snapshot (rig_snapshot_20261015/), the findings doc sections 'Per-model response-masking markers' and 'Mistral Tekken', training_runs/*.md. A new family is added here after a template probe (rig_snapshot_20261015/rig_dir/tmpl_probe.py) confirms its markers.",
-  "version": "2026-12-08-1",
+  "version": "2026-12-10-1",
   "families": {
     "qwen3_5": {
       "description": "Qwen3.5 / Qwen3.6 / Qwen3.8 (model_type qwen3_5 and qwen3_5_moe): hybrid gated-delta-net attention, needs transformers 5.x and flash-linear-attention",
@@ -122,6 +122,59 @@
       "serve": {"kind": "adapter", "max_model_len": 32768, "max_batch": 1},
       "leak_prefixes": ["thinking", "<think", "okay, "],
       "_evidence": "2026-12-08 CPU probe of Qwen/Qwen3.8-Flash-Next-FP8 on training/config/images/Dockerfile.qwen4exp (transformers 5.24.0, Unsloth 2026.12.5): Qwen2Tokenizer, no BOS, 248,077 tokens. With enable_thinking=false a finished turn renders as the user turn, `<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n`, the answer and `<|im_end|>\\n`, and the served generation prompt is a token prefix of it for all 2,658 records of v3e-20261208, so render_as_served is not needed and the response part includes the empty think block (the loss then covers the answer only). Without enable_thinking=false the template adds a reasoning-effort system turn. The loader and LoRA arguments are those of Unsloth's Qwen3.8-Flash-Next notebook (unslothai/notebooks#439): modules are picked by FastModel's finetune_* switches, not by name, and the trainer's attn_implementation, device_map and gpu_memory_utilization are dropped. A merged 16-bit export is about 360 GB, so runs of this family set export.merged_16bit false and the driver scores them as the 4-bit base with the adapter attached (serve.kind adapter: tools/serve_adapter_openai.py in the training image, one request at a time, as trained). Fit run qwen38-flash-next-fit, 2026-12-08, on a GPU host whose CPU and GPU share one memory: the 4-bit load takes 2 minutes and holds 68.2 GiB on the device; rank 8 is 1,425,259,520 trainable parameters (228 attention, 144 shared-expert, 96 routed-expert and 292 mlp modules) and 4.1 GiB more; the longest record (3,961 tokens) trains at a device peak of 82.4 GiB (83.4 reserved), and saving a checkpoint leaves the host 14.6 GiB available. Rank 32 is 5,701,038,080 parameters and 20 GiB, and left that host under a 6 GiB floor inside its first step. A step costs about 3.7 ms a token after two kernel-tuning steps (128 s and 52 s). The load needs three things there: the page cache dropped first (run config drop_page_cache: the device's free memory does not count it, and the loader refused the model with 112 GB available), Unsloth's default checkpoint reads (UNSLOTH_SAFETENSORS_PREAD=0 forces mapped reads, which were ten times slower and filled the swap), and the n-gram table left to Unsloth's frozen-table store (51.2 billion FP8 elements, 47.7 GiB, read from the checkpoint's files: UNSLOTH_FROZEN_TABLE=disk)."
-    }
+    },
+      "qwen3_5_mimo": {
+        "description": "MiMo-V2.6-Distill-Qwen-9B (model_type qwen3_5, Xiaomi's fine-tune of Qwen3.5-9B): the qwen3_5 architecture under MiMo's own chat template, whose empty think block has no line breaks and whose turns end without one",
+        "image": "aether-unsloth-qwen4exp:u202612-tf524",
+        "instruction_part": "<|im_start|>user\n",
+        "response_part": "<|im_start|>assistant\n<think></think>",
+        "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "tokenizer_from_base": false,
+        "serve": {
+          "kind": "adapter",
+          "max_model_len": 32768,
+          "max_batch": 1
+        },
+        "leak_prefixes": ["thinking", "<think", "okay, "],
+        "_evidence": "2026-12-10 CPU probe of XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B at 4ebd5043 on training/config/images/Dockerfile.qwen4exp (transformers 5.24.0): Qwen3_5Tokenizer, no BOS, eos <|im_end|>, 248,077 tokens; config qwen3_5 with 32 layers, three linear-attention layers to each full-attention one, as Qwen3.5-9B. The model ships its own chat template, not Qwen's: a turn is `<|im_start|>role\\n`, the content and `<|im_end|>` with no line break after it, a finished assistant turn opens with `<think>`, the reasoning (none here) and `</think>` straight before the answer, and with enable_thinking=false the generation prompt ends in `<think></think>`. So the response part includes that empty block (the loss then covers the answer and `<|im_end|>` only), and render_as_served is not needed: for all 2,658 records of v3e-20261208 the served prompt is a text and a token prefix of the full rendering, and the response part's five tokens occur once per record. The records are 2,004,690 tokens under this template, 971,862 of them supervised; the longest is 3,958. Target modules are the qwen3_5 family's list. The image is the qwen4_exp trainer image because it is the one on the training host that knows qwen3_5 with a current Unsloth (2026.12.5). Served for scoring as the 16-bit base with the adapter attached (serve.kind adapter), since the host has no vLLM image; the forms that ship are GGUF quantizations of the merged model, scored on their own."
+      },
+      "qwen4_moe": {
+        "description": "Qwen4-35B-A3B (model_type qwen4_moe): a 40-layer mixture of experts (256 routed experts, 8 a token, and a shared one) with a hashed n-gram embedding table and a multi-token-prediction head; the same network as qwen4_exp to Unsloth, which loads it through FastModel. Its tokenizer and Jinja chat template are in the repository's tokenizer-compat folder",
+        "image": "aether-unsloth-qwen4moe:u202612-tf527",
+        "loader": "fast_model",
+        "instruction_part": "<|im_start|>user\n",
+        "response_part": "<|im_start|>assistant\n<think></think>",
+        "target_modules": [],
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "loader_kwargs": {
+          "attn_implementation": null,
+          "device_map": null,
+          "gpu_memory_utilization": null,
+          "full_finetuning": false
+        },
+        "peft_kwargs": {
+          "target_modules": null,
+          "use_rslora": null,
+          "loftq_config": null,
+          "finetune_vision_layers": false,
+          "finetune_language_layers": true,
+          "finetune_attention_modules": true,
+          "finetune_mlp_modules": true,
+          "offload_layers": "auto"
+        },
+        "tokenizer_from_base": false,
+        "serve": {
+          "kind": "adapter",
+          "max_model_len": 32768,
+          "max_batch": 1
+        },
+        "leak_prefixes": ["thinking", "<think", "okay, "],
+        "_evidence": "2026-12-10 CPU probe of Qwen/Qwen4-35B-A3B at c93e56b8 on training/config/images/Dockerfile.qwen4moe (transformers 5.27.0, tiktoken 0.14.0). The repository's top level has a tiktoken vocabulary and a Python chat encoding that needs trust_remote_code; tokenizer-compat holds a conventional tokenizer.json and a Jinja template, which Unsloth 2026.12.5 uses by itself and llama.cpp's converter embeds. Both tokenizers give the same ids for all 5,316 message texts of v3e-20261208 (248,077 tokens, no BOS, eos <|im_end|>). The template always opens with a system turn, `Reasoning effort is set to off.` when enable_thinking is false; a finished assistant turn is `<|im_start|>assistant\\n<think></think>`, the answer and `<|im_end|>\\n`, and the served generation prompt ends in that empty think block. So the response part includes it (the loss covers the answer only) and render_as_served is not needed: the served prompt is a text and a token prefix of the full rendering for all 2,658 records, and the response part's five tokens occur once per record. The records are 2,043,558 tokens under this template, 973,518 supervised; the longest is 3,972. The loader and LoRA arguments are the qwen4_exp family's. Fit test passed 2026-12-10 (qwen4-35b-a3b-fit, the 16 longest records one a step): the model loads at 4 bits in 19.6 GiB of device memory, 26.0 with the adapters, and the peak was 38.9 GiB; adapters on 190 attention modules, 244 MLP modules, 120 shared-expert modules and 80 routed-expert parameter groups (Unsloth leaves the 10 indexer projections out: their integer top-k gets no gradient), 1,953,060,864 trainable of 20,609,560,432 loaded parameters, a 7.8 GB adapter; the n-gram table stays on disk (UNSLOTH_FROZEN_TABLE=disk; frozen_tables.json beside the adapter names its shards); about 3.9 s a step at 1,800 tokens after two slow first steps; every row has an unmasked label, and the saved tokenizer carries chat_template.jinja. The trainer reads tokenizer-compat for the text it renders before the model loads (load_text_tokenizer). Runs of this family set USE_HUB_KERNELS=NO: transformers 5.27 turns hub kernels on by default at load, and the trainer hides the kernels package (its older workaround), so the load raised 'Kernels are not available' on 2026-12-10."
+      }
   }
 }
