@@ -73,7 +73,10 @@ def print_tally(name: str, rows: dict) -> None:
 def main() -> None:
     stage, batch = sys.argv[1], pathlib.Path(sys.argv[2])
     frozen = load(batch / "tasks_frozen.json")
-    tasks = {t["id"]: t for t in frozen["tasks"]}
+    defects = distill.known_defect_ids()  # harvest makes no pair of these, so the tallies leave them out too
+    tasks = {t["id"]: t for t in frozen["tasks"] if t["id"] not in defects}
+    if defects & {t["id"] for t in frozen["tasks"]}:
+        print(f"left out: {len(defects & {t['id'] for t in frozen['tasks']})} tasks in known_defects.json")
     if stage == "alone":
         print_tally(sys.argv[3], tally(tasks, results(load(batch / sys.argv[3]))))
         return

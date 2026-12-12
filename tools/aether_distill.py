@@ -133,8 +133,9 @@ FEATURE_CATEGORIES = {
     "int_map": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, "
                "product numbers) over 8 to 15 records that the statement writes out in full, one per line; the task states "
                "the output order: first appearance or ascending id",
-    "int_map_join": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor "
-                    "number), reporting ids missing from either table explicitly, in a stated order",
+    "int_map_join": "two small tables of records, written out in the statement, joined on an integer id (orders "
+                    "by customer number, readings by sensor number): each output line combines one id's fields from "
+                    "both tables, and ids missing from either table are reported explicitly, in a stated order",
     "array_param_inplace": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, "
                            "clamp, normalise, swap neighbours), applied several times to the same list, printing the "
                            "list after each step",
@@ -143,19 +144,20 @@ FEATURE_CATEGORIES = {
     "list_builtins": "queries against a sorted list of numbers: whether each query value is present and at which "
                      "position, where a value would be inserted to keep the order, and the distinct values of a list "
                      "with repeats",
-    "list_append_store": "collecting items into per-group lists from a fixed sequence of events (each item appended to "
+    "list_append_store": "collecting items into per-group lists from a sequence of events written out in the statement (each item appended to "
                          "its group's list, the groups held in a list of lists or keyed by name), then printing each "
                          "group's list",
-    "toon_encode": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, "
+    "toon_encode": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, "
                    "object keys in a stated order, numbers as written), one JSON line per record or for the whole "
                    "collection",
-    "json_escape": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line "
+    "json_escape": "writing JSON text by hand for strings given in the statement that contain double quotes, backslashes or line "
                    "breaks, escaping them correctly in a stated layout",
     "toon_keys": "processing a small JSON object given inline whose keys are not known in advance: listing every key "
                  "in document order with its value's type or total, and treating a missing list as empty",
-    "mstream_bytes": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of "
+    "mstream_bytes": "byte-level processing of short ASCII texts or byte lists given in the statement (checksums, byte sums, XOR of "
                      "bytes, counting byte values, decimal or hex byte dumps)",
-    "sorted_by": "ranking fixed records that also carry a method computing a derived value (a total, a label), by "
+    "sorted_by": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a "
+                 "method computing a derived value (a total, a label), by "
                  "one field with a second field breaking ties (ascending or descending as stated), printing the ranked "
                  "list with each record's derived value",
     "try_write": "writing a small report to a named output file, appending more lines to it, attempting one write "
