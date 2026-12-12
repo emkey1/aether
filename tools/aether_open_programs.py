@@ -427,25 +427,42 @@ def collect_specs(run_paths: list[pathlib.Path]) -> dict[str, dict[str, Any]]:
     return specs
 
 
+def load_oracle_config(path: pathlib.Path) -> dict[str, Any]:
+    """A dated oracle file that replaces the category file's `oracle` block for the oracle step, so the oracle can
+    change after the first measured run without a new category file (which would orphan the runs made with it)."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("version", "rule", "models"):
+        if key not in doc:
+            raise SystemExit(f"{path}: missing {key!r}")
+    if len(doc["models"]) != 2:
+        raise SystemExit(f"{path}: the oracle needs exactly two models")
+    doc["_sha256"] = adb.sha256_file(path)
+    doc["_path"] = adb.display_path(path)
+    return doc
+
+
 def cmd_oracle(args: argparse.Namespace) -> int:
     cats = load_categories(args.categories)
+    oc = load_oracle_config(args.oracle_config) if args.oracle_config else cats["oracle"]
+    oc_id = {"path": oc["_path"], "sha256": oc["_sha256"]} if args.oracle_config else None
     dests = load_destinations(args.oracle_destinations)
-    allowed = set(cats["oracle"]["models"])
+    allowed = set(oc["models"])
     if len(dests) != 2 or {d.model for d in dests} != allowed:
-        raise SystemExit(f"oracle needs exactly the category file's two models {sorted(allowed)}; "
+        raise SystemExit(f"oracle needs exactly the oracle file's two models {sorted(allowed)}; "
                          f"the destinations name {[d.model for d in dests]}")
     specs = collect_specs(args.run)
     out = load_json(args.out, None) or {"schema": SCHEMA, "step": "oracle", "categories_sha256": cats["_sha256"],
-                                         "models": sorted(allowed), "specs": {}}
+                                         "oracle_config": oc_id, "models": sorted(allowed), "specs": {}}
     if out.get("categories_sha256") != cats["_sha256"]:
         raise SystemExit("resume: the category file changed")
+    if out.get("oracle_config") != oc_id:
+        raise SystemExit("resume: the oracle file changed")
     sandbox = adb.baseline_sandbox_info()
     out["sandbox"] = sandbox
     # Model by model, not specification by specification: a queue that serves one model at a time on a
     # machine would otherwise swap models on every call. The category file may fix the order, call the second
     # model only where the first ran cleanly (the verdict is unresolved otherwise), and retry a reply that held
     # no program at the next seeds.
-    oc = cats["oracle"]
     order = oc.get("order") or [d.model for d in dests]
     dests = sorted(dests, key=lambda d: order.index(d.model))
     gate = bool(oc.get("second_only_if_first_ran"))
@@ -750,6 +767,8 @@ def main(argv: list[str] | None = None) -> int:
     o = sub.add_parser("oracle", help="Python implementations by the two oracle models")
     o.add_argument("--categories", type=pathlib.Path, default=default_cats)
     o.add_argument("--oracle-destinations", type=pathlib.Path, required=True)
+    o.add_argument("--oracle-config", type=pathlib.Path, default=None,
+                   help="a dated oracle file used in place of the category file's oracle block")
     o.add_argument("--run", type=pathlib.Path, action="append", required=True)
     o.add_argument("--temperature", type=float, default=None, help="default: each destination's own")
     o.add_argument("--seed", type=int, default=42)

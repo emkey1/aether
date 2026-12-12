@@ -215,6 +215,31 @@ def test_end_to_end() -> None:
         verdicts = {v["title"]: v["verdict"] for v in json.loads(orc.read_text())["specs"].values()}
         assert sorted(verdicts.values()) == ["confirmed", "confirmed", "unresolved"], verdicts
 
+        # A dated oracle file replaces the category file's oracle block; the output records it, and a resume
+        # under a changed oracle file is refused.
+        ocfg = tmp / "oracle-cfg.json"
+        block = json.loads(p["cats"].read_text())["oracle"]
+        ocfg.write_text(json.dumps({"version": "t", "rule": block["rule"], "models": block["models"],
+                                    "order": list(reversed(block["order"])), "second_only_if_first_ran": False}))
+        orc2 = tmp / "oracle2.json"
+        adb.run_python_task = plain_python
+        try:
+            rc = op.main(["oracle", "--categories", str(p["cats"]), "--oracle-destinations", str(p["oracles"]),
+                          "--oracle-config", str(ocfg), "--run", str(run), "--out", str(orc2)])
+            assert rc == 0, rc
+            o2 = json.loads(orc2.read_text())
+            assert o2["oracle_config"]["sha256"] == adb.sha256_file(ocfg), o2["oracle_config"]
+            assert {v["title"]: v["verdict"] for v in o2["specs"].values()} == verdicts
+            ocfg.write_text(ocfg.read_text().replace('"version": "t"', '"version": "t2"'))
+            try:
+                op.main(["oracle", "--categories", str(p["cats"]), "--oracle-destinations", str(p["oracles"]),
+                         "--oracle-config", str(ocfg), "--run", str(run), "--out", str(orc2)])
+                raise AssertionError("a changed oracle file was resumed")
+            except SystemExit as stop:
+                assert "oracle file changed" in str(stop), stop
+        finally:
+            adb.run_python_task = saved
+
         corpus = tmp / "corpus.jsonl"
         corpus.write_text(json.dumps({"id": "rec1", "messages": [{"role": "user", "content": "x"},
                                                                  {"role": "assistant", "content": "//! print hello0\n__AETHER_BENCH_END__\n"}]}) + "\n")
