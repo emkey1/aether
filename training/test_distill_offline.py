@@ -53,6 +53,81 @@ class CategoryTests(unittest.TestCase):
             self.assertIn("order", c)
         self.assertFalse(set(distill.MAP_CATEGORIES) & set(distill.CATEGORIES))
 
+    def test_every_feature_category_has_a_form_check(self):
+        for feature in distill.FEATURE_CATEGORIES:
+            self.assertTrue(feature == "array_param_inplace" or feature in distill._FORM_RES, feature)
+        self.assertFalse(set(distill.FEATURE_CATEGORIES.values()) & set(distill.CATEGORIES))
+
+
+class FormTests(unittest.TestCase):
+    """`uses_form`: a feature task's pair must use the 1.1/1.2 form, not a 1.0 way around it."""
+
+    def test_int_map_needs_an_int_keyed_map(self):
+        self.assertTrue(distill.uses_form("int_map", "let rooms: Map[Int, Text] = {101: \"a\"};"))
+        self.assertFalse(distill.uses_form("int_map", "let rooms: Map[Text, Text] = {}; rooms[int_to_text(101)] = \"a\";"))
+
+    def test_in_place_needs_a_write_to_an_array_parameter_that_is_not_returned(self):
+        inplace = "fn bump(xs: Int[]) -> Void { loop i in 0..length(xs) { xs[i] += 1; } }"
+        returned = "fn bump(xs: Int[]) -> Int[] { loop i in 0..length(xs) { xs[i] = xs[i] + 1; } ret xs; }"
+        counted = "fn rev(xs: Int[]) -> Int { let t: Int = xs[0]; xs[0] = xs[1]; xs[1] = t; ret 1; }"
+        grid = "fn mark(g: Int[][], r: Int) -> Void { g[r][0] = 1; }"
+        self.assertTrue(distill.uses_form("array_param_inplace", inplace))
+        self.assertFalse(distill.uses_form("array_param_inplace", returned))
+        self.assertTrue(distill.uses_form("array_param_inplace", counted))
+        self.assertTrue(distill.uses_form("array_param_inplace", grid))
+        self.assertFalse(distill.uses_form("array_param_inplace", "fn total(xs: Int[]) -> Int { ret sum(xs); }"))
+
+    def test_slices_appends_and_builtins(self):
+        self.assertTrue(distill.uses_form("slice_write", "track[1..3] = [21, 22];"))
+        self.assertTrue(distill.uses_form("slice_write", "words[j][0..1] = first;"))
+        self.assertFalse(distill.uses_form("slice_write", "let part: Int[] = track[1..3];"))
+        self.assertTrue(distill.uses_form("list_append_store", "groups[g] += [item];"))
+        self.assertFalse(distill.uses_form("list_append_store", "s.cats = s.cats + [cat];"))  # 1.0 data has it
+        self.assertTrue(distill.uses_form("list_builtins", "let i: Int = binary_search(ids, q);"))
+        own = "fn binary_search(xs: Int[], q: Int) -> Int { ret 0; } fn main() { let i: Int = binary_search(a, 3); }"
+        self.assertFalse(distill.uses_form("list_builtins", own))
+
+    def test_a_form_named_in_a_comment_or_a_string_is_not_used(self):
+        self.assertFalse(distill.uses_form("list_builtins", "// expect: binary_search(70) = 7\nlet i: Int = 0;"))
+        self.assertFalse(distill.uses_form("toon_encode", "println(\"toon_encode(x) prints it\");"))
+        self.assertTrue(distill.uses_form("toon_encode", "println(toon_encode(items));"))
+
+    def test_sorted_by_counts_only_beside_a_type_with_methods(self):
+        plain = "type P { n: Int; } fn main() { let s: P[] = sorted_by(ps, \"n\"); }"
+        methods = "type P { n: Int; fn twice() -> Int { ret self.n * 2; } } fn main() { let s: P[] = sorted_by(ps, \"n\"); }"
+        self.assertFalse(distill.uses_form("sorted_by", plain))
+        self.assertTrue(distill.uses_form("sorted_by", methods))
+
+    def test_an_ordinary_task_needs_no_form(self):
+        self.assertTrue(distill.uses_form("no_such_feature", "fn main() {}"))
+
+
+class FeatureHarvestTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = mock.patch.object(distill, "DISTILL_DIR", pathlib.Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.batch = distill.batch_dir("b")
+        distill.save_json(self.batch / "tasks_frozen.json", {"version": "b", "tasks": [
+            {"id": "new", "title": "new", "prompt": "task new", "expected_stdout": "ok\n", "features": ["int_map"]},
+            {"id": "old", "title": "old", "prompt": "task old", "expected_stdout": "ok\n", "features": ["int_map"]},
+            {"id": "plain", "title": "plain", "prompt": "task plain", "expected_stdout": "ok\n"}]})
+
+    def test_a_feature_task_solved_the_old_way_is_dropped(self):
+        distill.save_json(self.batch / "aether.json", report("solver", [
+            result("new", "let m: Map[Int, Int] = {};", True),
+            result("old", "let m: Map[Text, Int] = {};", True),
+            result("plain", SOLVER_PROGRAM, True)], doc_name="card"))
+        with mock.patch("builtins.print") as printed:
+            distill.stage_harvest(argparse.Namespace(batch="b", split="frozen", skip_provenance=True))
+        pairs = distill.load_json(self.batch / "pairs.json", None)["pairs"]
+        self.assertEqual([p["id"] for p in pairs], ["new", "plain"])
+        self.assertEqual(pairs[0]["_provenance"]["features"], ["int_map"])
+        self.assertNotIn("features", pairs[1]["_provenance"])
+        self.assertIn("{'int_map': 1}", " ".join(str(c.args[0]) for c in printed.call_args_list))
+
 
 def python_report(model, programs):
     """A Python-pass report: programs maps task id -> (source, stdout, returncode)."""

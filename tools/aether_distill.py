@@ -124,11 +124,101 @@ AVOID = ("factorial; Euclidean GCD alone; FizzBuzz; Fibonacci; Sieve of Eratosth
          "years; word wrap; semantic versions; CSV quoting; Roman numerals; percentiles")
 NO_STRUCTURED = "; JSON or TOON parsing"
 
+# Feature categories for the forms Aether 1.1 and 1.2 added. v3e-20261208, the data every 1.2-era fine-tune trained
+# on, holds none of them (training/training_data_recheck_2026-12-08.md; owner, 2026-12-12: teach them). The statements
+# stay language-neutral, so Python answers them too; each names a data shape whose most direct Aether 1.2 program uses
+# the form. `harvest` keeps a pair from one of these tasks only when its program uses the form (`uses_form`), so a
+# batch teaches the form and not a 1.0 way around it. `tasks --features` writes a batch of these alone.
+FEATURE_CATEGORIES = {
+    "int_map": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, "
+               "product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+    "int_map_join": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor "
+                    "number), reporting ids missing from either table explicitly, in a stated order",
+    "array_param_inplace": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, "
+                           "clamp, normalise, swap neighbours), applied several times to the same list, printing the "
+                           "list after each step",
+    "slice_write": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at "
+                   "stated positions, printing the result after each replacement",
+    "list_builtins": "queries against a sorted list of numbers: whether each query value is present and at which "
+                     "position, where a value would be inserted to keep the order, and the distinct values of a list "
+                     "with repeats",
+    "list_append_store": "collecting items into per-group lists from a fixed sequence of events (each item appended to "
+                         "its group's list, the groups held in a list of lists or keyed by name), then printing each "
+                         "group's list",
+    "toon_encode": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, "
+                   "object keys in a stated order, numbers as written), one JSON line per record or for the whole "
+                   "collection",
+    "json_escape": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line "
+                   "breaks, escaping them correctly in a stated layout",
+    "toon_keys": "processing a small JSON object given inline whose keys are not known in advance: listing every key "
+                 "in document order with its value's type or total, and treating a missing list as empty",
+    "mstream_bytes": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of "
+                     "bytes, counting byte values, decimal or hex byte dumps)",
+    "sorted_by": "ranking fixed records that also carry a method computing a derived value (a total, a label), by "
+                 "one field with a second field breaking ties (ascending or descending as stated), printing the ranked "
+                 "list with each record's derived value",
+    "try_write": "writing a small report to a named output file, appending more lines to it, attempting one write "
+                 "into a directory that does not exist and reporting that it failed, then printing what the file "
+                 "holds and its line count",
+}
+FEATURE_OF = {text: feature for feature, text in FEATURE_CATEGORIES.items()}
+FEATURE_STRUCTURED = {"toon_encode", "json_escape", "toon_keys"}  # JSON is the point, so the avoid list allows it
+FEATURE_LANGUAGE = (" Maps may also be keyed by integers, a program can write files and check whether each write "
+                    "succeeded, and a text can be read as bytes.")
+_BR = r"\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"  # one bracketed index, which may hold one more
+_FORM_RES = {
+    "int_map": r"Map\[\s*Int\s*,",
+    "int_map_join": r"Map\[\s*Int\s*,",
+    "slice_write": rf"\w(?:{_BR})*\[[^\]\n]*\.\.[^\]\n]*\]\s*=(?!=)",
+    "list_builtins": r"\b(?:binary_search|lower_bound|unique)\(",
+    # 1.1's `xs += [x]`. A list `+` stored back into a field or element (`s.cats = s.cats + [c]`) is in 1.0 data
+    # already, so it does not count.
+    "list_append_store": r"\+=\s*\[",
+    "toon_encode": r"\btoon_encode\(",
+    "json_escape": r"\bjson_escape\(",
+    "toon_keys": r"\btoon_keys\(",
+    "mstream_bytes": r"\b(?:mstream_byte_at|mstream_bytes|mstream_write_bytes)\(",
+    "sorted_by": r"\bsorted_by(?:_desc)?\(",
+    "try_write": r"\btry_(?:write_file|append_file|mstream_save)\(",
+}
+
+
+def _inplace_array_writes(source: str) -> bool:
+    """A function that writes into an array parameter and never returns it: D122's in-place form (the caller's array
+    changes; one that returns the array, `xs = f(xs)`, still works on a copy)."""
+    for m in re.finditer(r"\bfn\s+\w+\s*\(([^)]*)\)[^{\n]*\{", source):
+        params = re.findall(r"(\w+)\s*:\s*\w+\s*(?:\[\s*\])+", m.group(1))
+        depth, i = 1, m.end()
+        while i < len(source) and depth:
+            depth += {"{": 1, "}": -1}.get(source[i], 0)
+            i += 1
+        body = source[m.end():i]
+        for p in params:
+            q = re.escape(p)
+            if (re.search(rf"\b{q}(?:\s*{_BR})+\s*[-+*/]?=(?!=)", body)
+                    and not re.search(rf"\bret\s+{q}\s*;", body)):
+                return True
+    return False
+
+
+def uses_form(feature: str, source: str) -> bool:
+    """Whether an Aether program uses the form a feature category teaches (an unknown feature passes)."""
+    # A form named in a comment or a string is not used.
+    source = re.sub(r"//[^\n]*", "", re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', source))
+    if feature == "array_param_inplace":
+        return _inplace_array_writes(source)
+    if feature == "list_builtins" and re.search(r"\bfn\s+(?:binary_search|lower_bound|unique)\b", source):
+        return False  # the program's own function of that name, not the builtin
+    if feature == "sorted_by" and not re.search(r"\btype\s+\w+\s*\{[^}]*\bfn\b", source):
+        return False  # 1.0 data sorts plain records already; 1.1 (D102) made it right for a type with methods
+    pattern = _FORM_RES.get(feature)
+    return True if pattern is None else re.search(pattern, source) is not None
+
 TASK_PROMPT = """You write programming exercises for a benchmark of a small, simple, statically typed imperative \
 language. It has functions (including nested helper functions), loops, if/else, Int, Real, Bool and Text values, \
 arrays and 2-D arrays, records with fields, maps keyed by text, a small standard library (string helpers, sums, \
 sorting, searching), JSON document helpers and one-call file reading. It has no regular expressions and no \
-exceptions.
+exceptions.{language}
 
 Write {k} new exercises. Category: {category}. Set each one in a different everyday setting; suggestions: {domains}.
 
@@ -272,17 +362,24 @@ def stage_tasks(args) -> int:
     while len(tasks) < args.count:
         rotation = CATEGORIES + (TOON_FILE_CATEGORIES * 2 if args.with_toon_files else [])
         rotation += MAP_CATEGORIES * 2 if args.with_maps else []
+        if args.features:
+            rotation = list(FEATURE_CATEGORIES.values())
         if args.category:
             # Aim a batch at categories where the guided solver's yield (and the fine-tune) was weakest.
-            rotation = [c for c in rotation if any(k.lower() in c.lower() for k in args.category)]
+            rotation = [c for c in rotation
+                        if any(k.lower() in c.lower() or k == FEATURE_OF.get(c) for k in args.category)]
             if not rotation:
                 raise SystemExit(f"--category {args.category} matches no category")
         category = rotation[len(doc.get("requests", [])) % len(rotation)]
-        structured = category in TOON_FILE_CATEGORIES
-        files_ok = structured and "file" in category
+        feature = FEATURE_OF.get(category)
+        structured = category in TOON_FILE_CATEGORIES or feature in FEATURE_STRUCTURED
+        files_ok = category in TOON_FILE_CATEGORIES and "file" in category
+        avoid = AVOID + ("" if structured else NO_STRUCTURED)
+        if feature == "list_builtins":  # the builtin is the point; the board topic is a hand-written search
+            avoid = avoid.replace("binary search; ", "")
         used = "; ".join(t["title"] for t in tasks[-60:]) or "none yet"
         prompt = TASK_PROMPT.format(k=args.per_request, category=category, domains=", ".join(rng.sample(DOMAINS, 5)),
-                                    avoid=AVOID + ("" if structured else NO_STRUCTURED), used=used,
+                                    avoid=avoid, used=used, language=FEATURE_LANGUAGE if feature else "",
                                     file_rule=FILE_RULE if files_ok else "", files_key=FILES_KEY if files_ok else "")
         started = time.time()
         try:
@@ -319,6 +416,8 @@ def stage_tasks(args) -> int:
             task = {"id": f"dst_{args.batch.replace('-', '_')}_{len(tasks):04d}", "title": item["title"].strip(),
                     "prompt": item["prompt"].strip(), "expected_stdout": "", "hide_expected_stdout": True,
                     "reference_solution": "", "category": category, "achievability": "distill-candidate"}
+            if feature:
+                task["features"] = [feature]
             if files:
                 task["files"] = {k: v if v.endswith("\n") else v + "\n" for k, v in files.items()}
             tasks.append(task)
@@ -588,7 +687,7 @@ def stage_harvest(args) -> int:
     if not args.skip_provenance and not (provenance and provenance.get("ok")):
         raise SystemExit("no passing provenance.json: run the provenance stage (task and Python generation must "
                          "come only from models whose outputs may train), or pass --skip-provenance")
-    pairs, first, repaired = [], 0, 0
+    pairs, first, repaired, formless = [], 0, 0, {}
     for result in report["destinations"][0]["variants"][0]["results"]:
         task = frozen.get(result.get("task_id"))
         attempts = result.get("attempts") or []
@@ -596,6 +695,12 @@ def stage_harvest(args) -> int:
         if task is None or not exact:
             continue
         source = exact[0].get("source_code") or ""
+        # A feature task's pair must use its form: a right answer the 1.0 way teaches nothing the data lacks.
+        missing = [f for f in task.get("features") or [] if not uses_form(f, source)]
+        if missing:
+            for f in missing:
+                formless[f] = formless.get(f, 0) + 1
+            continue
         if attempts[0] is exact[0]:
             first += 1
         else:
@@ -612,12 +717,15 @@ def stage_harvest(args) -> int:
                                       "generator_pool": (provenance or {}).get("pool")}}
         if task.get("filter"):
             pair["_provenance"]["filter"] = task["filter"]
+        if task.get("features"):
+            pair["_provenance"]["features"] = task["features"]
         if task.get("files"):
             pair["files"] = task["files"]
         pairs.append(pair)
     save_json(out / "pairs.json", {"pairs": pairs})
+    dropped = f"; dropped for not using their feature's form: {formless}" if formless else ""
     print(f"harvested {len(pairs)} pairs ({first} first-attempt, {repaired} after repair) of {len(frozen)} frozen "
-          f"tasks; next: tools/aether_specialization_check_pairs.py {out / 'pairs.json'}")
+          f"tasks{dropped}; next: tools/aether_specialization_check_pairs.py {out / 'pairs.json'}")
     return 0
 
 
@@ -682,6 +790,9 @@ def main() -> int:
                     "twice each")
     ap.add_argument("--with-toon-files", action="store_true",
                     help="tasks: add the JSON/TOON and data-file categories (about a third of a batch)")
+    ap.add_argument("--features", action="store_true",
+                    help="tasks stage: only the categories for the forms Aether 1.1 and 1.2 added (FEATURE_CATEGORIES); "
+                    "--category may name a feature; harvest keeps a pair only if its program uses the form")
     ap.add_argument("--category", action="append", default=None,
                     help="tasks stage: only categories containing this text (repeatable)")
     ap.add_argument("--second", action="store_true",

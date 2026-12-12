@@ -1377,9 +1377,9 @@ def test_sliding_window_expected_matches_a_python_reference():
     assert json.loads((BENCH_DIR / "tasks_frontier_algo.json").read_text())["version"] != "2026-08-10-1"
 
 
-def test_list_tasks_works_on_all_15_manifests():
+def test_list_tasks_works_on_all_16_manifests():
     manifests = sorted(BENCH_DIR.glob("*tasks*.json"))
-    assert len(manifests) == 15, [m.name for m in manifests]
+    assert len(manifests) == 16, [m.name for m in manifests]
     for manifest in manifests:
         proc = run_harness(["--tasks", str(manifest), "--list-tasks"])
         assert proc.returncode == 0 and proc.stdout.strip(), (manifest.name, proc.stderr)
@@ -1392,7 +1392,7 @@ def test_list_tasks_works_on_all_15_manifests():
 def test_oracle_lint_only_needs_no_binary():
     proc = run_harness(["--lint-only"], script=REPO_ROOT / "tools" / "aether_oracle_check.py")
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "15 manifests, 0 problem(s)" in proc.stdout
+    assert "16 manifests, 0 problem(s)" in proc.stdout
 
 
 _ORACLE_LAP: dict = {}
