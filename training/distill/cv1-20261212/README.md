@@ -51,6 +51,26 @@ About 75 tasks (15 per category), through every stage to harvested pairs. It rep
 Python frozen, solved by each solver, dropped by the feature check, and pairs kept. The plan then aims at about 60
 pairs per category. Scaling needs the owner's yes, as do the dataset (`v3f`) and the training.
 
+## After the pilot's first solve (2026-12-12)
+
+- **Flash-Next as a writer.** The owner confirmed it may write this batch's tasks ("Flash-Next is fine to write
+  tasks").
+- **The 27B wrote the programs without the feature.** It printed the right output on 70 of 72 frozen tasks. Harvest
+  would keep 26:
+
+  | category | right output | uses the feature |
+  |---|---|---|
+  | `par_split` | 19 | 0 |
+  | `record_methods` | 18 | 0 |
+  | `contracts` | 15 | 8 |
+  | `file_roundtrip` | 11 | 11 |
+  | `toon_nav` | 7 | 7 |
+
+  The open lane's pass was stopped, and both solvers now answer `tasks_asked.json` (`ask` stage, `COVERAGE_ASK`):
+  one line asking for the feature, kept in the pair's prompt.
+- **Fast path.** The owner chose to scale without a pilot review and to train on every pair that passes the checks
+  ("Yes, fast path"). The scaled tasks are `../cv1b-20261212/`.
+
 ## What it does not do
 
 - No model's output becomes training data before the owner's yes on the dataset.

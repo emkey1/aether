@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import collections
 import json
+import os
 import pathlib
 import sys
 
@@ -74,7 +75,8 @@ def print_tally(name: str, rows: dict) -> None:
 
 def main() -> None:
     stage, batch = sys.argv[1], pathlib.Path(sys.argv[2])
-    frozen = load(batch / "tasks_frozen.json")
+    # MERGE_TASKS: the task file both solvers answered (cv1 solves tasks_asked.json, whose prompts carry the ask)
+    frozen = load(batch / os.environ.get("MERGE_TASKS", "tasks_frozen.json"))
     defects = distill.known_defect_ids()  # harvest makes no pair of these, so the tallies leave them out too
     tasks = {t["id"]: t for t in frozen["tasks"] if t["id"] not in defects}
     if defects & {t["id"] for t in frozen["tasks"]}:

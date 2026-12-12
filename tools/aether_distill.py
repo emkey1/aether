@@ -186,6 +186,17 @@ COVERAGE_CATEGORIES = {
                 "lack some keys or nested objects: each missing value takes a stated default, and the program prints "
                 "one line per record in a stated layout",
 }
+# The coverage pilot (2026-12-12) showed the statements alone do not ask for the feature: the guided 27B answered 19
+# of 19 par_split and 18 of 18 record_methods tasks exactly, every one sequentially or with free functions, so harvest
+# kept none. `ask` writes tasks_asked.json, the frozen tasks with this line added to the prompt, for the solvers and
+# for the pair (harvest --from asked), as I9's specifications name the features a program must use. The expected
+# output is unchanged: the ask changes how the program is written, not what it prints.
+COVERAGE_ASK = {
+    "par_split": "Compute each part in a function of its own that writes into a record of its own, call those "
+                 "functions together in one `par` block, and combine the parts' results after the block.",
+    "record_methods": "Give the record type methods of its own for these operations, and call them on each record.",
+    "contracts": "State each function's conditions as `@pre` and `@post` annotations on it.",
+}
 FEATURE_OF = {text: feature for feature, text in {**FEATURE_CATEGORIES, **COVERAGE_CATEGORIES}.items()}
 # JSON is the point, so the avoid list allows it
 FEATURE_STRUCTURED = {"toon_encode", "json_escape", "toon_keys", "toon_nav"}
@@ -589,6 +600,31 @@ def python_first_attempts(report: dict) -> dict[str, dict]:
     return out
 
 
+def asked_tasks(frozen: dict) -> tuple[dict, dict]:
+    """The frozen tasks with COVERAGE_ASK's line added to each coverage task that has one, and the count per feature."""
+    tasks, counts = [], {}
+    for task in frozen["tasks"]:
+        feature = (task.get("features") or [None])[0]
+        ask = COVERAGE_ASK.get(feature)
+        if ask:
+            task = {**task, "prompt": task["prompt"].rstrip() + "\n\n" + ask}
+            counts[feature] = counts.get(feature, 0) + 1
+        tasks.append(task)
+    return {**frozen, "description": "frozen tasks with the coverage asks (COVERAGE_ASK)", "tasks": tasks}, counts
+
+
+def stage_ask(args) -> int:
+    out = batch_dir(args.batch)
+    frozen = load_json(out / "tasks_frozen.json", None)
+    if frozen is None:
+        raise SystemExit("no tasks_frozen.json yet: run the freeze stage first")
+    asked, counts = asked_tasks(frozen)
+    save_json(out / "tasks_asked.json", asked)
+    print(f"tasks_asked.json: {len(asked['tasks'])} tasks, the ask added to {sum(counts.values())} ({counts}); "
+          "solve and harvest with --from asked")
+    return 0
+
+
 def stage_freeze(args) -> int:
     out = batch_dir(args.batch)
     tasks = {t["id"]: t for t in load_json(out / "tasks.json", {"tasks": []})["tasks"]}
@@ -827,10 +863,11 @@ def load_gz(path: pathlib.Path):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("batch")
-    ap.add_argument("stage", choices=["tasks", "python-cmd", "freeze", "provenance", "filter-cmd", "filter",
+    ap.add_argument("stage", choices=["tasks", "python-cmd", "freeze", "ask", "provenance", "filter-cmd", "filter",
                                       "aether-cmd", "harvest", "harvest-python"])
-    ap.add_argument("--from", dest="split", choices=["frozen", "failed", "passed"], default="frozen",
-                    help="aether-cmd, harvest: which tasks to solve and keep (failed and passed come from the filter)")
+    ap.add_argument("--from", dest="split", choices=["frozen", "failed", "passed", "asked"], default="frozen",
+                    help="aether-cmd, harvest: which tasks to solve and keep (failed and passed come from the filter; "
+                    "asked from the ask stage, whose prompts become the pairs' prompts)")
     ap.add_argument("--with-maps", action="store_true",
                     help="tasks stage: add the keyed-data categories (Map[Text, T], language 1.0) to the rotation, "
                     "twice each")
@@ -881,7 +918,7 @@ def main() -> int:
     if args.stage == "provenance" and not args.proxy_host:
         raise SystemExit("set --proxy-host or AETHER_DISTILL_PROXY_HOST in the private fleet overlay "
                          f"({fleet_env.path()})")
-    return {"harvest-python": stage_harvest_python, "provenance": stage_provenance, "tasks": stage_tasks, "python-cmd": stage_python_cmd, "freeze": stage_freeze,
+    return {"harvest-python": stage_harvest_python, "provenance": stage_provenance, "tasks": stage_tasks, "python-cmd": stage_python_cmd, "freeze": stage_freeze, "ask": stage_ask,
             "filter-cmd": stage_filter_cmd, "filter": stage_filter, "aether-cmd": stage_aether_cmd,
             "harvest": stage_harvest}[args.stage](args)
 

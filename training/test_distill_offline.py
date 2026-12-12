@@ -127,6 +127,21 @@ class FormTests(unittest.TestCase):
         self.assertFalse(distill.uses_form("toon_nav", "let r: ToonNode = toon_parse(doc);\nlet n: Int = toon_get_int(r, \"n\");"))
         self.assertFalse(distill.uses_form("toon_nav", "let n: Int = toon_get_int_or(r, \"n\", 0);"))
 
+    def test_the_ask_reaches_only_coverage_tasks_that_have_one(self):
+        self.assertLessEqual(set(distill.COVERAGE_ASK), set(distill.COVERAGE_CATEGORIES))
+        frozen = {"version": "b", "tasks": [
+            {"id": "p", "prompt": "Split it.\n", "expected_stdout": "1\n", "features": ["par_split"]},
+            {"id": "f", "prompt": "Keep a log.", "expected_stdout": "2\n", "features": ["file_roundtrip"]},
+            {"id": "m", "prompt": "Map it.", "expected_stdout": "3\n", "features": ["int_map"]},
+            {"id": "o", "prompt": "Plain.", "expected_stdout": "4\n"}]}
+        asked, counts = distill.asked_tasks(frozen)
+        prompts = {t["id"]: t["prompt"] for t in asked["tasks"]}
+        self.assertEqual(prompts["p"], "Split it.\n\n" + distill.COVERAGE_ASK["par_split"])
+        self.assertEqual([prompts[k] for k in "fmo"], ["Keep a log.", "Map it.", "Plain."])
+        self.assertEqual(counts, {"par_split": 1})
+        self.assertEqual([t["expected_stdout"] for t in asked["tasks"]], ["1\n", "2\n", "3\n", "4\n"])
+        self.assertEqual(frozen["tasks"][0]["prompt"], "Split it.\n")  # the frozen file is not changed
+
 
 class FeatureHarvestTests(unittest.TestCase):
     def setUp(self):

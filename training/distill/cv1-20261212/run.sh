@@ -3,13 +3,15 @@
 # lane on what the 27B did not solve with the task's feature, both with two repairs, graded by the 1.2 release binary.
 # The card is the 1.2 medium guide, fl12's forms_1_2.md (write the 1.2 way) and this batch's coverage_note.md. It
 # stops at aether.json: provenance, harvest and check_pairs follow, and no dataset or training.
+# The solvers answer tasks_asked.json: the frozen tasks with COVERAGE_ASK's line for par_split, record_methods and
+# contracts (the pilot's 27B answered those exactly without the feature). Harvest with --from asked.
 #   bash training/distill/cv1-20261212/run.sh
 #   ONLY=open bash training/distill/cv1-20261212/run.sh   # the open lane on every frozen task, no Ollama
 # DEST_DIR holds the two private destination files (endpoints): dest_base_guided_m5.json and dest_mimo_guided.json.
 # Re-run to continue: each stage has a .done marker.
 set -u
 export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH
-B=cv1-20261212
+B=${BATCH:-cv1-20261212}   # cv1b-20261212/run.sh runs this script with BATCH=cv1b-20261212
 SRC=$(cd "$(dirname "$0")/../../.." && pwd)
 D=$SRC/training/distill/$B
 M=$SRC/training/distill/fl12-20261212/merge_solvers.py   # the pilot's merge script
@@ -28,6 +30,9 @@ cd "$SRC" || finish "FAILED no clone" 2
 GSHA=$(shasum -a 256 "$G" | cut -d' ' -f1)
 [ "$GSHA" = "$GSHA_WANT" ] || finish "FAILED the grader is not the 1.2 macOS release binary" 2
 [ -f "$D/tasks_frozen.json" ] || finish "FAILED no tasks_frozen.json in $D" 2
+$PY tools/aether_distill.py "$B" ask >> "$LOG" 2>&1 || finish "FAILED the ask stage" 2
+TASKS=$D/tasks_asked.json
+export MERGE_TASKS=tasks_asked.json   # merge_solvers.py reads the same task file
 ONLY=${ONLY:-}
 DESTS="dest_base_guided_m5.json dest_mimo_guided.json"
 [ "$ONLY" = open ] && DESTS=dest_mimo_guided.json
@@ -36,7 +41,8 @@ for f in $DESTS; do
 done
 git show 1.2:docs/aether_for_llms_medium_contexts.md > "$D/medium_guide_1.2.md"
 [ "$(shasum -a 256 "$D/medium_guide_1.2.md" | cut -d' ' -f1)" = "$GUIDE_SHA" ] || finish "FAILED the guide is not the 1.2 medium guide" 2
-cat "$D/medium_guide_1.2.md" "$SRC/training/distill/fl12-20261212/forms_1_2.md" "$D/coverage_note.md" > "$CARD"
+cat "$D/medium_guide_1.2.md" "$SRC/training/distill/fl12-20261212/forms_1_2.md" \
+  "$SRC/training/distill/cv1-20261212/coverage_note.md" > "$CARD"
 CARD_SHA=$(shasum -a 256 "$CARD" | cut -d' ' -f1)
 log "clone at $(git rev-parse --short HEAD); card sha256 $CARD_SHA; $(wc -c < "$CARD") bytes"
 bench() {  # destinations tasks report [extra...]
@@ -58,7 +64,7 @@ check() {  # report: the guide is this batch's card and every case was measured
 if [ "$ONLY" = open ]; then
   if [ ! -f "$D/aether_open.done" ]; then
     log "--- aether_open: the open lane with the guide on every frozen task"
-    retry bench "$D/dest_mimo_guided.json" "$D/tasks_frozen.json" "$D/aether_open.json" \
+    retry bench "$D/dest_mimo_guided.json" "$TASKS" "$D/aether_open.json" \
       --doc "card=$CARD" --docs card --repair-attempts 2 >> "$D/aether_open.log" 2>&1 || finish "FAILED aether_open; re-run to resume" 1
     check "$D/aether_open.json" || finish "FAILED aether_open report check" 1
     touch "$D/aether_open.done"
@@ -69,7 +75,7 @@ fi
 if [ ! -f "$D/aether_base.done" ]; then
   log "--- aether_base: guided Qwen3.8-27B"
   ( . "$SRC/tools/ollama_guard.sh" "$BASE_MODEL"
-    retry bench "$D/dest_base_guided_m5.json" "$D/tasks_frozen.json" "$D/aether_base.json" \
+    retry bench "$D/dest_base_guided_m5.json" "$TASKS" "$D/aether_base.json" \
       --doc "card=$CARD" --docs card --repair-attempts 2 >> "$D/aether_base.log" 2>&1
     rc=$?; ollama stop "$BASE_MODEL" >> "$D/aether_base.log" 2>&1; exit $rc ) \
     || finish "FAILED aether_base; re-run to resume" 1
