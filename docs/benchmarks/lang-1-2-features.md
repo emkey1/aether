@@ -59,7 +59,7 @@ freezing, so none is left out. First try, no guide, 1.2 grader:
   tasks (714 against 703).
 - **Features no model has learned:** MStream byte calls (6 tasks: 0, 0, 1),
   the `sorted_by` methods (4: 0, 0, 2) and the checked writes `try_*` (4: 0,
-  1, 0). These are training-data gaps: 1.2 data did not teach them to seed 42,
+  1, 0). These are training-data gaps: no model's training data holds them,
   and the medium guide does not list them either.
 - **By feature** (v3, seed 42, Qwen4; tasks may carry several features):
 
@@ -99,6 +99,16 @@ freezing, so none is left out. First try, no guide, 1.2 grader:
   - Qwen4 (48): wrong output 16, SCOPE-001 12, SYN-001 7, AETH-RUNTIME-ARG-TYPE
     4, TOON-001 2, FX-001 2, BUILT-002 1, FUNC-001 1, ARR-003 1, PREC-001 1,
     ANN-001 1.
-- **Reading:** on the features it was trained for, seed 42 is level with v3
-  within noise (and 5 behind on the point estimate). Choosing it rests on the
-  owner's preference for the newer training data, not on a measured gain.
+- **What seed 42 was trained on.** "Trained on 1.2 data" means dataset
+  `v3e-20261208`: v3's data (`v3-20261104`) re-verified and re-stamped on the
+  1.2 release, less five repair drills D122 made void. 2,655 of its 2,658
+  records have byte-identical answers to v3's, and
+  `training/training_data_recheck_2026-12-08.md` says it holds nothing 1.2
+  added. A scan of the answers finds no `Map[Int`, `sorted_keys`, `toon_encode`,
+  `sorted_by` or `try_*` call in either dataset. So seed 42 is v3's recipe at
+  another seed on the same data; it was never shown the forms this suite tests.
+  The Qwen4 fine-tune was trained on the same `v3e-20261208`.
+- **Reading:** seed 42 is level with v3 within noise (5 behind on the point
+  estimate), as two seeds of one recipe on one dataset would be. Both solve the
+  feature tasks only where a 1.0 form still works on 1.2. Teaching the 1.1/1.2
+  forms needs new training pairs; no run so far has had them.
