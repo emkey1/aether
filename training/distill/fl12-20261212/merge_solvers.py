@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Fold the two solves into aether.json, and write the second solver's task list.
+"""Fold the two solves into aether.json, write the second solver's task list, or tally one solve by feature.
 
-    python3 training/distill/fl12-20261212/merge_solvers.py left DIR    # after the 27B: tasks_left.json
-    python3 training/distill/fl12-20261212/merge_solvers.py merge DIR   # after the open lane: aether.json
+    python3 training/distill/fl12-20261212/merge_solvers.py left DIR          # after the 27B: tasks_left.json
+    python3 training/distill/fl12-20261212/merge_solvers.py merge DIR         # after both: aether.json
+    python3 training/distill/fl12-20261212/merge_solvers.py alone DIR REPORT  # one report's kept tasks by feature
 
-As in `f3-20261103/merge_solvers.py`, with one change for a feature batch: a task the guided 27B answered exactly but
+As in `f3-20261103/merge_solvers.py`, with two changes for a feature batch. A task the guided 27B answered exactly but
 without its feature's form (`aether_distill.uses_form`) also goes to the second solver, since harvest would drop it.
-Each merged result gains `_solver`, which `harvest` copies to its pair.
+And the open lane may have solved every task first (the pilot did, while the scoring Mac was busy): the merge keeps
+the 27B's program wherever harvest would keep it, the open lane's where only that one would be kept, and prints both
+solvers' tallies by feature. Each merged result gains `_solver`, which `harvest` copies to its pair.
 """
 
 from __future__ import annotations
 
+import collections
 import json
 import pathlib
 import sys
@@ -26,9 +30,13 @@ def results(report: dict) -> list[dict]:
     return report["destinations"][0]["variants"][0]["results"]
 
 
-def kept(result: dict, task: dict) -> bool:
+def exact_attempts(result: dict) -> list[dict]:
+    return [a for a in result.get("attempts") or [] if (a.get("run") or {}).get("exact_stdout_match")]
+
+
+def kept(result: dict | None, task: dict) -> bool:
     """Exact, and its first exact program uses every form the task names: what harvest would keep."""
-    exact = [a for a in result.get("attempts") or [] if (a.get("run") or {}).get("exact_stdout_match")]
+    exact = exact_attempts(result or {})
     return bool(exact) and all(distill.uses_form(f, exact[0].get("source_code") or "") for f in task.get("features") or [])
 
 
@@ -36,41 +44,77 @@ def load(path: pathlib.Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def feature(task: dict) -> str:
+    return (task.get("features") or ["-"])[0]
+
+
+def tally(tasks: dict, rows: list[dict]) -> dict:
+    """Per feature: [tasks, exact, kept (exact with the form)]."""
+    out = collections.defaultdict(lambda: [0, 0, 0])
+    for r in rows:
+        task = tasks.get(r["task_id"])
+        if task is None:
+            continue
+        row = out[feature(task)]
+        row[0] += 1
+        row[1] += bool(exact_attempts(r))
+        row[2] += kept(r, task)
+    return dict(out)
+
+
+def print_tally(name: str, rows: dict) -> None:
+    total = [sum(v[i] for v in rows.values()) for i in range(3)]
+    print(f"{name}: kept {total[2]} of {total[0]} (exact {total[1]})")
+    for f in sorted(rows):
+        n, ex, k = rows[f]
+        print(f"   {f:20} {k:3} kept / {ex:3} exact / {n:3}")
+
+
 def main() -> None:
     stage, batch = sys.argv[1], pathlib.Path(sys.argv[2])
     frozen = load(batch / "tasks_frozen.json")
     tasks = {t["id"]: t for t in frozen["tasks"]}
+    if stage == "alone":
+        print_tally(sys.argv[3], tally(tasks, results(load(batch / sys.argv[3]))))
+        return
     base = load(batch / "aether_base.json")
+    base_rows = results(base)
     if stage == "left":
-        left = [tasks[r["task_id"]] for r in results(base) if r["task_id"] in tasks and not kept(r, tasks[r["task_id"]])]
-        formless = sum(1 for r in results(base) if r["task_id"] in tasks and not kept(r, tasks[r["task_id"]])
-                       and any((a.get("run") or {}).get("exact_stdout_match") for a in r.get("attempts") or []))
+        left = [tasks[r["task_id"]] for r in base_rows if r["task_id"] in tasks and not kept(r, tasks[r["task_id"]])]
+        formless = sum(1 for r in base_rows if r["task_id"] in tasks and not kept(r, tasks[r["task_id"]])
+                       and exact_attempts(r))
         (batch / "tasks_left.json").write_text(json.dumps(frozen | {
             "description": "frozen tasks the guided 27B did not solve with the task's form", "tasks": left},
             indent=1, ensure_ascii=False), encoding="utf-8")
-        print(f"27B kept {len(results(base)) - len(left)} of {len(results(base))}; left for the open lane: {len(left)} "
+        print(f"27B kept {len(base_rows) - len(left)} of {len(base_rows)}; left for the open lane: {len(left)} "
               f"({formless} of them exact without the form)")
         return
-    second = {r["task_id"]: r for r in results(load(batch / "aether_open.json"))}
-    left = {t["id"] for t in load(batch / "tasks_left.json")["tasks"]}
-    if set(second) - left:
-        sys.exit(f"STOP: the open lane answered {len(set(second) - left)} tasks that were not left to it")
-    merged, replaced = [], 0
-    for result in results(base):
-        answer = second.get(result["task_id"])
+    opened = load(batch / "aether_open.json")
+    second = {r["task_id"]: r for r in results(opened)}
+    if set(second) - set(tasks):
+        sys.exit(f"STOP: the open lane answered {len(set(second) - set(tasks))} tasks that are not frozen")
+    merged, from_open, both = [], 0, 0
+    for result in base_rows:
         task = tasks.get(result["task_id"], {})
-        if answer is not None and kept(answer, task):
+        answer = second.get(result["task_id"])
+        if kept(result, task):
+            merged.append({**result, "_solver": BASE})
+            both += kept(answer, task)
+        elif kept(answer, task):
             merged.append({**answer, "_solver": OPEN})
-            replaced += 1
+            from_open += 1
         else:
             merged.append({**result, "_solver": BASE})
+    print_tally("27B", tally(tasks, base_rows))
+    print_tally("open lane", tally(tasks, results(opened)))
     base["_merged_from"] = [{"report": "aether_base.json", "results": len(merged), "solver": BASE},
                             {"report": "aether_open.json", "results": len(second), "solver": OPEN,
-                             "replaced": replaced}]
+                             "replaced": from_open, "also_kept_where_27b_kept": both}]
     base["destinations"][0]["variants"][0]["results"] = merged
     (batch / "aether.json").write_text(json.dumps(base, indent=1), encoding="utf-8")
     good = sum(kept(r, tasks.get(r["task_id"], {})) for r in merged)
-    print(f"{batch.name}: {good} of {len(merged)} exact with their form, {replaced} of them the open lane's")
+    print(f"{batch.name}: {good} of {len(merged)} exact with their form, {from_open} of them the open lane's "
+          f"(both kept {both})")
 
 
 if __name__ == "__main__":

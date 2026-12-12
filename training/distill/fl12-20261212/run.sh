@@ -5,6 +5,10 @@
 # (after provenance) and check_pairs follow, and no dataset or training.
 # Run from a clone at this batch's commit, with tasks_frozen.json in the batch folder:
 #   bash training/distill/fl12-20261212/run.sh
+#   ONLY=open bash training/distill/fl12-20261212/run.sh   # the open lane on every frozen task, no Ollama
+# The pilot ran ONLY=open first (on the proxy host, owner 2026-12-12, while the scoring Mac was busy), then this
+# script without ONLY on the scoring Mac with aether_open.json and aether_open.done copied in: the 27B then solves
+# every task, the open-lane stage is skipped, and the merge prefers the 27B's kept program.
 # DEST_DIR holds the two private destination files (endpoints): dest_base_guided_m5.json and dest_mimo_guided.json.
 # Re-run to continue: each stage has a .done marker.
 set -u
@@ -27,7 +31,10 @@ cd "$SRC" || finish "FAILED no clone" 2
 GSHA=$(shasum -a 256 "$G" | cut -d' ' -f1)
 [ "$GSHA" = "$GSHA_WANT" ] || finish "FAILED the grader is not the 1.2 macOS release binary" 2
 [ -f "$D/tasks_frozen.json" ] || finish "FAILED no tasks_frozen.json in $D" 2
-for f in dest_base_guided_m5.json dest_mimo_guided.json; do
+ONLY=${ONLY:-}
+DESTS="dest_base_guided_m5.json dest_mimo_guided.json"
+[ "$ONLY" = open ] && DESTS=dest_mimo_guided.json
+for f in $DESTS; do
   [ -f "$D/$f" ] || cp "$DEST_DIR/$f" "$D/$f" || finish "FAILED no $f in $DEST_DIR" 2
 done
 git show 1.2:docs/aether_for_llms_medium_contexts.md > "$D/medium_guide_1.2.md"
@@ -51,6 +58,17 @@ check() {  # report: the guide is this batch's card and every case was measured
   return "${PIPESTATUS[0]}"
 }
 
+if [ "$ONLY" = open ]; then
+  if [ ! -f "$D/aether_open.done" ]; then
+    log "--- aether_open: the open lane with the guide on every frozen task"
+    retry bench "$D/dest_mimo_guided.json" "$D/tasks_frozen.json" "$D/aether_open.json" \
+      --doc "card=$CARD" --docs card --repair-attempts 2 >> "$D/aether_open.log" 2>&1 || finish "FAILED aether_open; re-run to resume" 1
+    check "$D/aether_open.json" || finish "FAILED aether_open report check" 1
+    touch "$D/aether_open.done"
+  fi
+  $PY "$D/merge_solvers.py" alone "$D" aether_open.json | tee -a "$LOG"
+  finish "OPEN DONE: aether_open.json; next the 27B on the scoring Mac (run.sh without ONLY)" 0
+fi
 if [ ! -f "$D/aether_base.done" ]; then
   log "--- aether_base: guided Qwen3.8-27B"
   ( . "$SRC/tools/ollama_guard.sh" "$BASE_MODEL"

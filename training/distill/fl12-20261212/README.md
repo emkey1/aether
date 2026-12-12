@@ -40,6 +40,13 @@ About 110 tasks (ten per category), through every stage to harvested pairs, stop
 It reports, per feature: tasks kept, Python frozen, solved by each solver, dropped by the form check, pairs kept; and
 the time each stage took. Those numbers size the batch.
 
+The pilot runs the two solvers in the other order (owner, 2026-12-12): the scoring Mac was busy for a day, so the open
+lane solved every frozen task first (`ONLY=open bash run.sh`, from the proxy host), and the 27B then solves every task
+on the scoring Mac. `merge_solvers.py merge` keeps the 27B's program wherever harvest would keep it and the open
+lane's only where the 27B's would be dropped, as the usual order does, and the pilot gets each solver's yield on every
+task. The first pass of task writing gave all five `int_map` tasks without their records (Python and the solvers
+would each invent data, so none can agree); f216413 fixed the category, and those five are dropped.
+
 ## After the pilot (each step needs the owner's yes)
 
 - **Scale** to about 300 pairs, the size of `f3-20261103`'s targeted batch, weighted toward the features the pilot
