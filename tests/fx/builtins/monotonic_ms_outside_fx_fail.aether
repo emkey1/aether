@@ -1,0 +1,6 @@
+// monotonic_ms reads a clock, so like clock_ms it belongs inside fx.
+fn main() -> Void {
+    let t: Int = monotonic_ms();
+    fx { println(t > 0); }
+    ret;
+}

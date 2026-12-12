@@ -1,0 +1,16 @@
+// Free Pascal's routines are Pascal's: an Aether program's own functions keep
+// those names, the compiler-lowered thread ones (beginthread,
+// initcriticalsection) included.
+fn beginthread(x: Int) -> Int { ret x + 1; }
+fn initcriticalsection(x: Int) -> Int { ret x - 1; }
+fn popcnt(x: Int) -> Int { ret 100 + x; }
+fn hexstr(x: Int) -> Int { ret x * 3; }
+fn interlockedincrement(x: Int) -> Int { ret x + 10; }
+
+fn main() -> Void {
+    fx {
+        println(beginthread(41), " ", initcriticalsection(43), " ", popcnt(1), " ",
+                hexstr(2), " ", interlockedincrement(5));
+    }
+    ret;
+}

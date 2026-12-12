@@ -1,0 +1,11 @@
+// Aether 1.2.1: monotonic_ms counts milliseconds on a clock that never steps
+// back, so the difference of two readings is a duration.
+fn main() -> Void {
+    fx {
+        let start: Int = monotonic_ms();
+        sleep(20);
+        let took: Int = monotonic_ms() - start;
+        println(took >= 15, " ", took < 5000);
+    }
+    ret;
+}

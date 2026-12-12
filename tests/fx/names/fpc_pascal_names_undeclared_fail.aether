@@ -1,0 +1,5 @@
+// Pascal's GetTickCount64 is no Aether builtin: write monotonic_ms().
+fn main() -> Void {
+    fx { println(gettickcount64()); }
+    ret;
+}

@@ -171,6 +171,8 @@ static const char *inferBuiltinReturnTypeName(const char *name) {
         { "aether_is_digit", "Bool" }, { "aether_is_alpha", "Bool" }, { "aether_is_alnum", "Bool" },
         { "aether_is_space", "Bool" }, { "aether_is_upper", "Bool" }, { "aether_is_lower", "Bool" },
         { "aether_index_of", "Int" }, { "aether_count", "Int" }, { "aether_clock_ms", "Int" },
+        { "aether_monotonic_ms", "Int" }, { "aether_bit_count", "Int" },
+        { "aether_int_to_hex", "Text" }, { "aether_int_to_bin", "Text" },
         { "aether_mstream_length", "Int" }, { "aether_round_to", "Real" },
         { "split", "Text[]" }, { "aether_read_lines", "Text[]" }, { "aether_args", "Text[]" },
         { "aether_mstream_load", "MStream" },

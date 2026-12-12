@@ -2882,6 +2882,10 @@ static const char *aliasBuiltinName(const char *name) {
         { "rename_file", "aether_rename_file" },
         { "args", "aether_args" },
         { "clock_ms", "aether_clock_ms" },
+        { "monotonic_ms", "aether_monotonic_ms" },
+        { "int_to_hex", "aether_int_to_hex" },
+        { "int_to_bin", "aether_int_to_bin" },
+        { "bit_count", "aether_bit_count" },
         { "now_text", "aether_now_text" },
         /* D66: the surface verb is write; the engine-private name keeps
          * "append" so a build of either age pairs with the other engine. */
