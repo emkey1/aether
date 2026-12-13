@@ -3975,7 +3975,7 @@ static AST *parseStringLiteral(AetherParser *p) {
     buffer[totalLen] = '\0';
     if (totalLen != 1) charCandidate = false;
 
-    Token *tok = (Token *)malloc(sizeof(Token));
+    Token *tok = (Token *)calloc(1, sizeof(Token));
     if (!tok) { free(buffer); return NULL; }
     tok->type = TOKEN_STRING_CONST;
     tok->value = buffer;
@@ -9884,7 +9884,7 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     if (!msg) { freeAST(notNode); p->hadError = true; return NULL; }
     snprintf(msg, mlen, "[CON-001] Aether @%s failed in %s%s%s%s", kind ? kind : "", fnShown,
              condText[0] ? ": " : "", condText, hintText);
-    Token *strTok = (Token *)malloc(sizeof(Token));
+    Token *strTok = (Token *)calloc(1, sizeof(Token));
     if (!strTok) { free(msg); freeAST(notNode); p->hadError = true; return NULL; }
     strTok->type = TOKEN_STRING_CONST;
     strTok->value = msg;
