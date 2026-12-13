@@ -212,6 +212,7 @@ program, where `args()` returns it (§17). Programs conventionally end in
 | `-v`, `--version` | print the version: `Aether Compiler Version: <date version> (<release label>)` |
 | `--no-run` | compile and check only |
 | `--no-cache` | compile fresh; neither read nor write the bytecode cache |
+| `--bundle [-o OUT]` | write the program as one executable (a copy of `aether` with the compiled program appended) instead of running it; OUT defaults to the source name without its extension. Distribution, not protection: strings in the program stay readable. See [bundled executables](https://github.com/emkey1/pscal/blob/main/Docs/bundled_executables.md) |
 | `-O0` | turn off the compiler and VM optimizations (for debugging and timing comparisons); implies `--no-cache`. Output is the same, except bytecode offsets in error and warning locations |
 | `--verbose` | say whether the cache was used |
 | `--diagnostics-json`, `--diagnostics-toon` | print errors and warnings as JSON or TOON records (§15) |

@@ -3740,6 +3740,61 @@ if ! cmp -s $OUT/aether_cache_roundtrip_expected.out $OUT/aether_cache_roundtrip
     exit 1
 fi
 
+# aether --bundle writes the program as one executable: this binary with the
+# program's bytecode after it. The copy runs from another directory with no
+# source, gives every word to args() (options too), keeps an Int parameter an
+# Int when the argument is a division (digitSum(n / 10), as a compiled run
+# does), lays out a type with a method as a compiled run does (its vtable slot
+# comes from the method's PROC entry), and exits with the program's status.
+BUNDLE_DIR="$(mktemp -d)"
+mkdir -p "$BUNDLE_DIR/src" "$BUNDLE_DIR/elsewhere"
+cat > "$BUNDLE_DIR/src/bundled.aether" <<'AE'
+type Counter {
+    count: Int;
+    label: Text;
+    fn bump(by: Int) -> Void { self.count = self.count + by; ret; }
+}
+
+fn digitSum(n: Int) -> Int {
+    if n < 10 {
+        ret n;
+    }
+    ret (n % 10) + digitSum(n / 10);
+}
+
+fn main() -> Void {
+    let a: Text[];
+    fx {
+        a = args();
+        println("params ", length(a));
+        loop s in a {
+            println("[", s, "]");
+        }
+        println(digitSum(12345));
+    }
+    let c: Counter = new Counter {};
+    c.bump(7);
+    fx { println("count ", c.count); }
+    ret;
+}
+AE
+if ! (cd "$BUNDLE_DIR/src" && "$AETHER_BIN" --bundle bundled.aether -o "$BUNDLE_DIR/bundled") >$OUT/aether_bundle_write.err 2>&1; then
+    echo "aether --bundle failed" >&2
+    cat $OUT/aether_bundle_write.err >&2
+    rm -rf "$BUNDLE_DIR"
+    exit 1
+fi
+mv "$BUNDLE_DIR/bundled" "$BUNDLE_DIR/elsewhere/copy"
+rm -rf "$BUNDLE_DIR/src"
+(cd "$BUNDLE_DIR/elsewhere" && ./copy -v "two words") >$OUT/aether_bundle.out 2>&1 || true
+rm -rf "$BUNDLE_DIR"
+printf 'params 2\n[-v]\n[two words]\n15\ncount 7\n' >$OUT/aether_bundle_expected.out
+if ! cmp -s $OUT/aether_bundle_expected.out $OUT/aether_bundle.out; then
+    echo "unexpected output from a bundled program" >&2
+    cat $OUT/aether_bundle.out >&2
+    exit 1
+fi
+
 # Data-driven fixtures (tests/fx/, tools/run_fixtures.py): run here as well so
 # a caller that execs this script by path (the umbrella's
 # Tests/run_aether_tests.sh) covers them too. The runner keeps going and lists
