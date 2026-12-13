@@ -1,0 +1,942 @@
+{
+ "version": "cv1-20261212",
+ "description": "frozen tasks with the coverage asks (COVERAGE_ASK)",
+ "tasks": [
+  {
+   "id": "dst_cv1_20261212_0000",
+   "title": "Warehouse Bin Counts",
+   "prompt": "A warehouse has two storage zones, Zone A and Zone B. Each zone contains bins with a specific number of items. Zone A bin counts: [5, 10, 5, 10]. Zone B bin counts: [3, 7, 3, 7]. For each zone, compute the sum of items and the maximum bin count. Then, combine the results to find the total items across both zones and the overall maximum bin count from both zones. Print the results in this exact format:\nZoneA_Sum: <sum_a>\nZoneA_Max: <max_a>\nZoneB_Sum: <sum_b>\nZoneB_Max: <max_b>\nTotal_Items: <total>\nOverall_Max: <overall_max>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "ZoneA_Sum: 30\nZoneA_Max: 10\nZoneB_Sum: 20\nZoneB_Max: 7\nTotal_Items: 50\nOverall_Max: 10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0001",
+   "title": "Orchard Tree Yields",
+   "prompt": "An orchard has two sections, North and South. The yield (in kilograms) of apple trees in each section is recorded. North section yields: [10.5, 12.0, 9.5]. South section yields: [11.0, 13.5, 8.0]. Calculate the average yield for each section. Then, calculate the average yield of all trees in both sections combined. Print the results with two decimal places for Real values. Format exactly as follows:\nNorth_Avg: <value>\nSouth_Avg: <value>\nCombined_Avg: <value>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "North_Avg: 10.67\nSouth_Avg: 10.83\nCombined_Avg: 10.75\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0002",
+   "title": "Farm Plot Harvests",
+   "prompt": "A farm has two plots, Plot A and Plot B. The harvest weight (in kg) of pumpkins in each plot is recorded. Plot A weights: [5.0, 7.5, 6.0]. Plot B weights: [8.0, 4.5, 7.0]. For each plot, find the minimum and maximum harvest weight. Then, find the overall minimum and maximum weights across both plots. Print the results with one decimal place for Real values. Format exactly:\nPlotA_Min: <value>\nPlotA_Max: <value>\nPlotB_Min: <value>\nPlotB_Max: <value>\nOverall_Min: <value>\nOverall_Max: <value>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "PlotA_Min: 5.0\nPlotA_Max: 7.5\nPlotB_Min: 4.5\nPlotB_Max: 8.0\nOverall_Min: 4.5\nOverall_Max: 8.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0003",
+   "title": "School Club Attendance",
+   "prompt": "A school has two clubs, Chess Club and Art Club. The attendance numbers for the last 4 meetings are given. Chess Club attendance: [10, 12, 8, 14]. Art Club attendance: [15, 11, 13, 9]. Calculate the total attendance for each club. Then, calculate the variance of attendance for each club (using the population variance formula: sum((x - mean)^2) / n). Finally, print the results with two decimal places for Real values and integers as whole numbers. Format exactly:\nChess_Total: <value>\nArt_Total: <value>\nChess_Var: <value>\nArt_Var: <value>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Chess_Total: 44\nArt_Total: 48\nChess_Var: 5.00\nArt_Var: 5.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0004",
+   "title": "Gas Station Sales",
+   "prompt": "A gas station has two pumps, Pump 1 and Pump 2. The sales (in liters) for the morning shift are recorded. Pump 1 sales: [100.5, 200.0, 150.5]. Pump 2 sales: [120.0, 180.5, 190.0]. For each pump, calculate the total sales and the average sales. Then, calculate the total sales for both pumps combined. Print the results with one decimal place for Real values. Format exactly:\nPump1_Total: <value>\nPump1_Avg: <value>\nPump2_Total: <value>\nPump2_Avg: <value>\nCombined_Total: <value>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Pump1_Total: 451.0\nPump1_Avg: 150.3\nPump2_Total: 490.5\nPump2_Avg: 163.5\nCombined_Total: 941.5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0007",
+   "title": "Library Book Renewals",
+   "prompt": "A library tracks book renewals using a record type `BookRecord` with fields: `id` (Int), `title` (Text), `author` (Text), `dueDate` (Int), `renewals` (Int), `status` (Text), and `score` (Real). The `score` is calculated as `10.0 - (renewals * 1.5) - (days_overdue * 0.2)`, where `days_overdue` is `currentDay - dueDate` if positive, else 0. The `status` is 'Overdue' if `days_overdue > 0`, 'Active' if `renewals < 3`, else 'Maxed'.\n\nA list of update events is provided. Each event is a record with fields `bookId` (Int) and `action` (Text). Actions are 'Renew' (increment renewals, extend dueDate by 14 days), 'CheckIn' (set status to 'Returned', set score to 0.0), or 'Fine' (add 5.0 to score penalty, do not change other fields).\n\nProcess the events in the order given. Apply the updates to the corresponding books. Calculate the final `score` and `status` for each book based on the final state.\n\nInput Data:\nBooks:\n1, 'The Great Gatsby', 'F. Scott Fitzgerald', 10, 1, 'Active', 0.0\n2, '1984', 'George Orwell', 5, 0, 'Active', 0.0\n3, 'To Kill a Mockingbird', 'Harper Lee', 12, 4, 'Maxed', 0.0\n4, 'Moby Dick', 'Herman Melville', 8, 2, 'Active', 0.0\n5, 'War and Peace', 'Leo Tolstoy', 15, 0, 'Active', 0.0\n6, 'Jane Eyre', 'Charlotte Bronte', 9, 1, 'Active', 0.0\n\nCurrent Day: 20\n\nEvents:\n1, 'Renew'\n2, 'Fine'\n3, 'CheckIn'\n1, 'Renew'\n5, 'Renew'\n2, 'Renew'\n4, 'Fine'\n6, 'CheckIn'\n\nOutput Format:\nPrint each book on a separate line in the original order (1-6).\nFormat: `ID: [ID], Title: [Title], Status: [Status], Score: [Score]`\nScore must be printed with exactly 2 decimal places.\nExample line: `ID: 1, Title: The Great Gatsby, Status: Active, Score: 8.50`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "ID: 1, Title: The Great Gatsby, Status: Maxed, Score: 5.50\nID: 2, Title: 1984, Status: Overdue, Score: 3.30\nID: 3, Title: To Kill a Mockingbird, Status: Returned, Score: 0.00\nID: 4, Title: Moby Dick, Status: Overdue, Score: -0.40\nID: 5, Title: War and Peace, Status: Active, Score: 8.50\nID: 6, Title: Jane Eyre, Status: Returned, Score: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0008",
+   "title": "Museum Artifact Condition",
+   "prompt": "A museum maintains a record type `Artifact` with fields: `id` (Int), `name` (Text), `condition` (Real), `lastInspection` (Int), `riskLevel` (Text), and `totalDamage` (Real). The `riskLevel` is 'High' if `condition` < 30.0, 'Medium' if `condition` < 70.0, else 'Low'. The `totalDamage` accumulates over time.\n\nA list of inspection events is provided. Each event has fields `artifactId` (Int), `type` (Text), and `value` (Real). If type is 'Inspect', subtract `value` from `condition` (min 0.0) and add `value` to `totalDamage`. If type is 'Restore', add `value` to `condition` (max 100.0) and subtract `value` from `totalDamage` (min 0.0). If type is 'Note', just add `value` to `totalDamage`.\n\nProcess events in order. Update the `condition` and `totalDamage` fields. Recalculate `riskLevel` based on the final `condition`.\n\nInput Data:\nArtifacts:\n1, 'Vase', 80.0, 0, 'Low', 0.0\n2, 'Sword', 40.0, 0, 'Medium', 0.0\n3, 'Scroll', 20.0, 0, 'High', 0.0\n4, 'Coin', 90.0, 0, 'Low', 0.0\n5, 'Mask', 60.0, 0, 'Medium', 0.0\n6, 'Ring', 10.0, 0, 'High', 0.0\n\nEvents:\n1, 'Inspect', 15.0\n2, 'Restore', 20.0\n3, 'Note', 5.0\n1, 'Inspect', 40.0\n4, 'Restore', 10.0\n2, 'Inspect', 15.0\n5, 'Note', 10.0\n6, 'Restore', 50.0\n\nOutput Format:\nPrint each artifact on a separate line in the original order (1-6).\nFormat: `Artifact [ID]: [Name], Condition: [Condition], Risk: [RiskLevel], Damage: [TotalDamage]`\nCondition and Damage must be printed with exactly 1 decimal place.\nExample line: `Artifact 1: Vase, Condition: 25.0, Risk: Medium, Damage: 55.0`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Artifact 1: Vase, Condition: 25.0, Risk: High, Damage: 55.0\nArtifact 2: Sword, Condition: 45.0, Risk: Medium, Damage: 15.0\nArtifact 3: Scroll, Condition: 20.0, Risk: High, Damage: 5.0\nArtifact 4: Coin, Condition: 100.0, Risk: Low, Damage: 0.0\nArtifact 5: Mask, Condition: 60.0, Risk: Medium, Damage: 10.0\nArtifact 6: Ring, Condition: 60.0, Risk: Medium, Damage: 0.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0009",
+   "title": "Train Network Status",
+   "prompt": "A train network uses a record type `Train` with fields: `id` (Int), `name` (Text), `speed` (Real), `delay` (Int), `operational` (Bool), and `efficiency` (Real). The `efficiency` is calculated as `(100.0 - delay) * (speed / 100.0)`. The `operational` status is true if `speed` > 0.0 and `delay` < 120.\n\nA list of control events is provided. Each event has fields `trainId` (Int), `command` (Text), and `value` (Real). If command is 'Accelerate', add `value` to `speed` (max 120.0). If command is 'Brake', subtract `value` from `speed` (min 0.0). If command is 'Delay', add `value` (cast to Int) to `delay`. If command is 'Fix', set `delay` to 0 and `speed` to 80.0.\n\nProcess events in order. Update `speed`, `delay`, and `operational`. Calculate final `efficiency`.\n\nInput Data:\nTrains:\n1, 'Express', 0.0, 0, false, 0.0\n2, 'Local', 0.0, 0, false, 0.0\n3, 'Freight', 0.0, 0, false, 0.0\n4, 'Nightly', 0.0, 0, false, 0.0\n5, 'Commuter', 0.0, 0, false, 0.0\n6, 'HighSpeed', 0.0, 0, false, 0.0\n\nEvents:\n1, 'Accelerate', 50.0\n1, 'Delay', 30.0\n2, 'Accelerate', 30.0\n2, 'Brake', 10.0\n3, 'Fix', 0.0\n3, 'Delay', 150.0\n4, 'Accelerate', 80.0\n4, 'Delay', 10.0\n5, 'Brake', 5.0\n6, 'Accelerate', 110.0\n6, 'Delay', 5.0\n\nOutput Format:\nPrint each train on a separate line in the original order (1-6).\nFormat: `Train [ID]: [Name], Speed: [Speed], Delay: [Delay], Operational: [Operational], Efficiency: [Efficiency]`\nSpeed and Efficiency must be printed with exactly 2 decimal places. Operational should be 'Yes' or 'No'.\nExample line: `Train 1: Express, Speed: 50.00, Delay: 30, Operational: Yes, Efficiency: 35.00`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Train 1: Express, Speed: 50.00, Delay: 30, Operational: Yes, Efficiency: 35.00\nTrain 2: Local, Speed: 20.00, Delay: 0, Operational: Yes, Efficiency: 20.00\nTrain 3: Freight, Speed: 80.00, Delay: 150, Operational: No, Efficiency: -40.00\nTrain 4: Nightly, Speed: 80.00, Delay: 10, Operational: Yes, Efficiency: 72.00\nTrain 5: Commuter, Speed: 0.00, Delay: 0, Operational: No, Efficiency: 0.00\nTrain 6: HighSpeed, Speed: 110.00, Delay: 5, Operational: Yes, Efficiency: 104.50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0010",
+   "title": "Ferry Service Load",
+   "prompt": "A ferry service uses a record type `Ferry` with fields: `id` (Int), `name` (Text), `capacity` (Int), `currentLoad` (Int), `route` (Text), and `utilization` (Real). The `utilization` is `(currentLoad / capacity) * 100.0`. The `route` is determined by `currentLoad`: 'Light' if < 30% of capacity, 'Heavy' if >= 30% and < 70%, 'Full' if >= 70%.\n\nA list of boarding events is provided. Each event has fields `ferryId` (Int), `action` (Text), and `count` (Int). If action is 'Board', add `count` to `currentLoad` (max capacity). If action is 'Disembark', subtract `count` from `currentLoad` (min 0). If action is 'Emergency', set `currentLoad` to 0 and `capacity` to `capacity - 10` (min 10).\n\nProcess events in order. Update `currentLoad` and `capacity`. Calculate final `utilization` and `route`.\n\nInput Data:\nFerries:\n1, 'Vessel A', 100, 0, 'Light', 0.0\n2, 'Vessel B', 100, 0, 'Light', 0.0\n3, 'Vessel C', 50, 0, 'Light', 0.0\n4, 'Vessel D', 50, 0, 'Light', 0.0\n5, 'Vessel E', 200, 0, 'Light', 0.0\n6, 'Vessel F', 200, 0, 'Light', 0.0\n\nEvents:\n1, 'Board', 40\n1, 'Board', 20\n2, 'Board', 80\n2, 'Disembark', 30\n3, 'Board', 10\n3, 'Emergency', 0\n4, 'Board', 50\n5, 'Board', 150\n5, 'Disembark', 20\n6, 'Board', 10\n6, 'Board', 140\n\nOutput Format:\nPrint each ferry on a separate line in the original order (1-6).\nFormat: `Ferry [ID]: [Name], Load: [CurrentLoad]/[Capacity], Route: [Route], Utilization: [Utilization]%`\nUtilization must be printed with exactly 1 decimal place.\nExample line: `Ferry 1: Vessel A, Load: 60/100, Route: Heavy, Utilization: 60.0%`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Ferry 1: Vessel A, Load: 60/100, Route: Heavy, Utilization: 60.0%\nFerry 2: Vessel B, Load: 50/100, Route: Heavy, Utilization: 50.0%\nFerry 3: Vessel C, Load: 0/40, Route: Light, Utilization: 0.0%\nFerry 4: Vessel D, Load: 50/50, Route: Full, Utilization: 100.0%\nFerry 5: Vessel E, Load: 130/200, Route: Heavy, Utilization: 65.0%\nFerry 6: Vessel F, Load: 150/200, Route: Full, Utilization: 75.0%\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0011",
+   "title": "Hotel Room Status",
+   "prompt": "A hotel uses a record type `Room` with fields: `id` (Int), `type` (Text), `price` (Real), `cleanliness` (Int), `occupied` (Bool), and `rating` (Real). The `rating` is calculated as `cleanliness * 0.5 + (occupied ? 2.0 : 0.0)`. The `cleanliness` is an integer 0-100. The `occupied` status is true if `price` > 0.0.\n\nA list of service events is provided. Each event has fields `roomId` (Int), `service` (Text), and `value` (Real). If service is 'Clean', add `value` (cast to Int) to `cleanliness` (max 100). If service is 'Book', set `occupied` to true and `price` to `value`. If service is 'Checkout', set `occupied` to false and `price` to 0.0. If service is 'Repair', subtract `value` (cast to Int) from `cleanliness` (min 0).\n\nProcess events in order. Update fields. Calculate final `rating`.\n\nInput Data:\nRooms:\n1, 'Single', 0.0, 50, false, 0.0\n2, 'Double', 0.0, 80, false, 0.0\n3, 'Suite', 0.0, 30, false, 0.0\n4, 'Family', 0.0, 60, false, 0.0\n5, 'Deluxe', 0.0, 90, false, 0.0\n6, 'Budget', 0.0, 40, false, 0.0\n\nEvents:\n1, 'Book', 100.0\n1, 'Clean', 20.0\n2, 'Repair', 10.0\n2, 'Clean', 5.0\n3, 'Book', 200.0\n3, 'Checkout', 0.0\n4, 'Clean', 10.0\n4, 'Book', 150.0\n5, 'Repair', 20.0\n6, 'Clean', 10.0\n6, 'Book', 50.0\n\nOutput Format:\nPrint each room on a separate line in the original order (1-6).\nFormat: `Room [ID]: [Type], Price: [Price], Clean: [Cleanliness], Occupied: [Occupied], Rating: [Rating]`\nPrice and Rating must be printed with exactly 2 decimal places. Occupied should be 'Yes' or 'No'.\nExample line: `Room 1: Single, Price: 100.00, Clean: 70, Occupied: Yes, Rating: 37.00`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Room 1: Single, Price: 100.00, Clean: 70, Occupied: Yes, Rating: 37.00\nRoom 2: Double, Price: 0.00, Clean: 75, Occupied: No, Rating: 37.50\nRoom 3: Suite, Price: 0.00, Clean: 30, Occupied: No, Rating: 15.00\nRoom 4: Family, Price: 150.00, Clean: 70, Occupied: Yes, Rating: 37.00\nRoom 5: Deluxe, Price: 0.00, Clean: 70, Occupied: No, Rating: 35.00\nRoom 6: Budget, Price: 50.00, Clean: 50, Occupied: Yes, Rating: 27.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0012",
+   "title": "Airport Gate Info",
+   "prompt": "An airport uses a record type `Gate` with fields: `id` (Int), `code` (Text), `passengers` (Int), `flightDelay` (Int), `status` (Text), and `loadFactor` (Real). The `loadFactor` is `passengers / 100.0` (assuming max capacity 100). The `status` is 'Boarding' if `flightDelay` < 10 and `passengers` > 0, 'Delayed' if `flightDelay` >= 30, 'Ready' if `passengers` == 0, else 'Active'.\n\nA list of gate events is provided. Each event has fields `gateId` (Int), `event` (Text), and `value` (Int). If event is 'Board', add `value` to `passengers` (max 100). If event is 'Depart', set `passengers` to 0 and `flightDelay` to 0. If event is 'Delay', add `value` to `flightDelay`. If event is 'Reset', set `passengers` to 0 and `flightDelay` to 0.\n\nProcess events in order. Update fields. Calculate final `loadFactor` and `status`.\n\nInput Data:\nGates:\n1, 'A1', 0, 0, 'Ready', 0.0\n2, 'A2', 0, 0, 'Ready', 0.0\n3, 'B1', 0, 0, 'Ready', 0.0\n4, 'B2', 0, 0, 'Ready', 0.0\n5, 'C1', 0, 0, 'Ready', 0.0\n6, 'C2', 0, 0, 'Ready', 0.0\n\nEvents:\n1, 'Board', 50\n1, 'Delay', 15\n2, 'Board', 90\n2, 'Delay', 40\n3, 'Board', 10\n3, 'Depart', 0\n4, 'Board', 80\n4, 'Delay', 5\n5, 'Board', 100\n5, 'Delay', 60\n6, 'Reset', 0\n\nOutput Format:\nPrint each gate on a separate line in the original order (1-6).\nFormat: `Gate [ID]: [Code], Passengers: [Passengers], Delay: [FlightDelay], Status: [Status], Load: [LoadFactor]`\nLoadFactor must be printed with exactly 2 decimal places.\nExample line: `Gate 1: A1, Passengers: 50, Delay: 15, Status: Active, Load: 0.50`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Gate 1: A1, Passengers: 50, Delay: 15, Status: Active, Load: 0.50\nGate 2: A2, Passengers: 90, Delay: 40, Status: Delayed, Load: 0.90\nGate 3: B1, Passengers: 0, Delay: 0, Status: Ready, Load: 0.00\nGate 4: B2, Passengers: 80, Delay: 5, Status: Boarding, Load: 0.80\nGate 5: C1, Passengers: 100, Delay: 60, Status: Delayed, Load: 1.00\nGate 6: C2, Passengers: 0, Delay: 0, Status: Ready, Load: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0013",
+   "title": "Restaurant Table Wait",
+   "prompt": "A restaurant uses a record type `Table` with fields: `id` (Int), `seats` (Int), `guests` (Int), `waitTime` (Int), `status` (Text), and `turnover` (Real). The `turnover` is `guests / seats` (if seats > 0). The `status` is 'Open' if `guests` == 0, 'Seated' if `guests` > 0 and `waitTime` == 0, 'Waiting' if `guests` == 0 and `waitTime` > 0, else 'Full' if `guests` >= `seats`.\n\nA list of table events is provided. Each event has fields `tableId` (Int), `action` (Text), and `value` (Int). If action is 'Seat', add `value` to `guests` (max `seats`) and set `waitTime` to 0. If action is 'Clear', set `guests` to 0 and add `value` to `waitTime`. If action is 'Wait', add `value` to `waitTime`. If action is 'Open', set `seats` to `seats + value`.\n\nProcess events in order. Update fields. Calculate final `turnover` and `status`.\n\nInput Data:\nTables:\n1, 4, 0, 0, 'Open', 0.0\n2, 4, 0, 0, 'Open', 0.0\n3, 6, 0, 0, 'Open', 0.0\n4, 6, 0, 0, 'Open', 0.0\n5, 2, 0, 0, 'Open', 0.0\n6, 2, 0, 0, 'Open', 0.0\n\nEvents:\n1, 'Seat', 2\n1, 'Wait', 10\n2, 'Seat', 4\n2, 'Clear', 5\n3, 'Seat', 3\n3, 'Seat', 3\n4, 'Wait', 15\n4, 'Open', 2\n4, 'Seat', 5\n5, 'Seat', 2\n6, 'Clear', 10\n6, 'Seat', 1\n\nOutput Format:\nPrint each table on a separate line in the original order (1-6).\nFormat: `Table [ID]: Seats [Seats], Guests [Guests], Wait [WaitTime], Status [Status], Turnover [Turnover]`\nTurnover must be printed with exactly 2 decimal places.\nExample line: `Table 1: Seats 4, Guests 2, Wait 10, Status Seated, Turnover 0.50`\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Table 1: Seats 4, Guests 2, Wait 10, Status Seated, Turnover 0.50\nTable 2: Seats 4, Guests 0, Wait 5, Status Waiting, Turnover 0.00\nTable 3: Seats 6, Guests 6, Wait 0, Status Seated, Turnover 1.00\nTable 4: Seats 8, Guests 5, Wait 0, Status Seated, Turnover 0.62\nTable 5: Seats 2, Guests 2, Wait 0, Status Seated, Turnover 1.00\nTable 6: Seats 2, Guests 1, Wait 0, Status Seated, Turnover 0.50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0014",
+   "title": "Vending Machine Revenue Check",
+   "prompt": "Write a program that calculates revenue for a vending machine based on sales data. The input is a fixed array of sales records. Each record has fields: `item` (Text), `price` (Int), and `quantity` (Int). The price must be between 100 and 500 (cents). The quantity must be between 1 and 20.\n\nDefine a function `calculateRevenue` that takes a record and returns the total revenue (Int). Add a precondition that `price` is >= 100 and <= 500, and `quantity` >= 1 and <= 20. Add a postcondition that the result is >= price (since quantity >= 1) and <= price * 20.\n\nIterate through the array, calculate revenue for each item, and print the results. Print each line in the format: `[Item]: [Revenue]` where [Item] is the item name and [Revenue] is the total cents.\n\nThe sales data is:\n1. { item: \"Cola\", price: 150, quantity: 4 }\n2. { item: \"Chips\", price: 200, quantity: 2 }\n3. { item: \"Candy\", price: 100, quantity: 10 }\n4. { item: \"Water\", price: 120, quantity: 5 }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Cola: 600\nChips: 400\nCandy: 1000\nWater: 600\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0015",
+   "title": "Ferry Ticket Validity",
+   "prompt": "Write a program that validates ferry tickets for a specific route. The input is an array of ticket records. Each record has fields: `passenger` (Text), `age` (Int), and `fare` (Int).\n\nDefine a function `isTicketValid` that takes a ticket record and returns a Bool. Preconditions: `age` must be between 0 and 120, and `fare` must be non-negative. Postcondition: The result is true only if the passenger is an adult (age >= 18) AND the fare is at least 20, OR the passenger is a child (age < 18) AND the fare is at least 10. Otherwise, return false.\n\nFor each ticket in the array, print a line in the format: `[Passenger]: [Status]` where [Status] is \"VALID\" if `isTicketValid` returns true, or \"INVALID\" if false.\n\nThe ticket data is:\n1. { passenger: \"Alice\", age: 30, fare: 25 }\n2. { passenger: \"Bob\", age: 10, fare: 15 }\n3. { passenger: \"Charlie\", age: 17, fare: 20 }\n4. { passenger: \"Diana\", age: 45, fare: 18 }\n5. { passenger: \"Eve\", age: 5, fare: 12 }\n\nPrint exactly these 5 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Alice: VALID\nBob: VALID\nCharlie: VALID\nDiana: INVALID\nEve: VALID\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0016",
+   "title": "Train Seat Availability",
+   "prompt": "Write a program that checks if a specific number of seats can be booked on a train carriage. The input is an array of carriage records. Each record has fields: `carriageId` (Int), `totalSeats` (Int), and `bookedSeats` (Int).\n\nDefine a function `canBookSeats` that takes a carriage record and an `requestedSeats` (Int) and returns a Bool. Preconditions: `totalSeats` is between 50 and 100, `bookedSeats` is between 0 and `totalSeats`, and `requestedSeats` is between 1 and 10. Postcondition: The result is true only if `requestedSeats` is less than or equal to the available seats (`totalSeats` - `bookedSeats`).\n\nThe requested number of seats for all carriages is 5.\n\nFor each carriage, print a line in the format: `Carriage [Id]: [Result]` where [Id] is the carriageId and [Result] is \"Available\" if `canBookSeats` returns true, or \"Full\" if false.\n\nThe carriage data is:\n1. { carriageId: 1, totalSeats: 80, bookedSeats: 70 }\n2. { carriageId: 2, totalSeats: 90, bookedSeats: 80 }\n3. { carriageId: 3, totalSeats: 75, bookedSeats: 60 }\n4. { carriageId: 4, totalSeats: 100, bookedSeats: 96 }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Carriage 1: Available\nCarriage 2: Available\nCarriage 3: Available\nCarriage 4: Full\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0017",
+   "title": "Playlist Duration Limit",
+   "prompt": "Write a program that checks if a playlist meets a duration constraint. The input is an array of song records. Each record has fields: `title` (Text), `artist` (Text), and `durationSec` (Int).\n\nDefine a function `isWithinLimit` that takes a song record and a `maxDuration` (Int) and returns a Bool. Preconditions: `durationSec` is between 60 and 600, and `maxDuration` is between 100 and 500. Postcondition: The result is true only if `durationSec` is less than or equal to `maxDuration`.\n\nThe maximum allowed duration is 300 seconds.\n\nFor each song, print a line in the format: `[Title] by [Artist]: [Status]` where [Status] is \"OK\" if the song is within the limit, or \"TooLong\" if it exceeds the limit.\n\nThe song data is:\n1. { title: \"Summer\", artist: \"Band A\", durationSec: 240 }\n2. { title: \"Winter\", artist: \"Band B\", durationSec: 310 }\n3. { title: \"Spring\", artist: \"Band C\", durationSec: 180 }\n4. { title: \"Autumn\", artist: \"Band D\", durationSec: 290 }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "[Summer] by [Band A]: OK\n[Winter] by [Band B]: TooLong\n[Spring] by [Band C]: OK\n[Autumn] by [Band D]: OK\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0018",
+   "title": "Library Late Fee Cap",
+   "prompt": "Write a program that calculates late fees for library books with a cap. The input is an array of loan records. Each record has fields: `bookTitle` (Text), `daysOverdue` (Int), and `dailyRate` (Int).\n\nDefine a function `calculateFee` that takes a loan record and returns the total fee (Int). Preconditions: `daysOverdue` is between 0 and 30, and `dailyRate` is between 1 and 5. Postcondition: The result must be between 0 and 50 (inclusive). The fee is calculated as `daysOverdue * dailyRate`, but if this exceeds 50, the result must be capped at 50.\n\nFor each loan, print a line in the format: `[BookTitle]: $[Fee]` where [Fee] is the calculated capped fee.\n\nThe loan data is:\n1. { bookTitle: \"Novel 1\", daysOverdue: 5, dailyRate: 2 }\n2. { bookTitle: \"Novel 2\", daysOverdue: 20, dailyRate: 3 }\n3. { bookTitle: \"Novel 3\", daysOverdue: 0, dailyRate: 5 }\n4. { bookTitle: \"Novel 4\", daysOverdue: 15, dailyRate: 4 }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Novel 1: $10\nNovel 2: $50\nNovel 3: $0\nNovel 4: $50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0019",
+   "title": "Airport Baggage Weight",
+   "prompt": "Write a program that checks if baggage weight is within airline limits. The input is an array of passenger records. Each record has fields: `name` (Text), `weightKg` (Int), and `isPriority` (Bool).\n\nDefine a function `checkWeight` that takes a passenger record and returns a Bool. Preconditions: `weightKg` is between 0 and 50. Postcondition: The result is true if the passenger is priority (`isPriority` is true) and `weightKg` <= 30, OR if the passenger is not priority (`isPriority` is false) and `weightKg` <= 20. Otherwise, return false.\n\nFor each passenger, print a line in the format: `[Name]: [Status]` where [Status] is \"Allowed\" if `checkWeight` returns true, or \"Denied\" if false.\n\nThe passenger data is:\n1. { name: \"John\", weightKg: 25, isPriority: true }\n2. { name: \"Jane\", weightKg: 25, isPriority: false }\n3. { name: \"Mike\", weightKg: 18, isPriority: false }\n4. { name: \"Sarah\", weightKg: 32, isPriority: true }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "John: Allowed\nJane: Denied\nMike: Allowed\nSarah: Denied\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0020",
+   "title": "Hotel Room Cleanliness Score",
+   "prompt": "Write a program that evaluates hotel room cleanliness based on inspection scores. The input is an array of room records. Each record has fields: `roomNumber` (Int), `dustScore` (Int), and `stainScore` (Int).\n\nDefine a function `isAcceptable` that takes a room record and returns a Bool. Preconditions: `dustScore` and `stainScore` are integers between 1 and 10. Postcondition: The result is true only if the sum of `dustScore` and `stainScore` is less than or equal to 12.\n\nFor each room, print a line in the format: `Room [Number]: [Result]` where [Number] is the room number and [Result] is \"Pass\" if `isAcceptable` returns true, or \"Fail\" if false.\n\nThe room data is:\n1. { roomNumber: 101, dustScore: 5, stainScore: 5 }\n2. { roomNumber: 102, dustScore: 8, stainScore: 6 }\n3. { roomNumber: 103, dustScore: 2, stainScore: 3 }\n4. { roomNumber: 104, dustScore: 7, stainScore: 7 }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Room 101: Pass\nRoom 102: Fail\nRoom 103: Pass\nRoom 104: Fail\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0021",
+   "title": "Restaurant Order Minimum",
+   "prompt": "Write a program that validates if a food order meets the minimum value requirement for delivery. The input is an array of order records. Each record has fields: `orderId` (Text), `totalValue` (Int), and `isVegetarian` (Bool).\n\nDefine a function `isDeliverable` that takes an order record and returns a Bool. Preconditions: `totalValue` is between 0 and 100. Postcondition: The result is true if `totalValue` is greater than or equal to 30, OR if `isVegetarian` is true and `totalValue` is greater than or equal to 20. Otherwise, return false.\n\nFor each order, print a line in the format: `[OrderId]: [Status]` where [Status] is \"Deliver\" if `isDeliverable` returns true, or \"Pickup\" if false.\n\nThe order data is:\n1. { orderId: \"ORD-01\", totalValue: 25, isVegetarian: true }\n2. { orderId: \"ORD-02\", totalValue: 25, isVegetarian: false }\n3. { orderId: \"ORD-03\", totalValue: 35, isVegetarian: false }\n4. { orderId: \"ORD-04\", totalValue: 15, isVegetarian: true }\n\nPrint exactly these 4 lines.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "ORD-01: Deliver\nORD-02: Pickup\nORD-03: Deliver\nORD-04: Pickup\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0022",
+   "title": "Robot Grid Status",
+   "prompt": "Read the following JSON document representing a robot on a 10x10 grid. The document contains an array of robot records. Each record has fields: 'id' (Text), 'x' (Int), 'y' (Int), 'mode' (Text), and 'battery' (Int). Some records may lack the 'mode' or 'battery' fields. If 'mode' is missing, default to 'idle'. If 'battery' is missing, default to 100. If 'x' or 'y' is missing, default to 0.\n\nJSON Document:\n{\n  \"robots\": [\n    { \"id\": \"R1\", \"x\": 2, \"y\": 3, \"mode\": \"active\", \"battery\": 80 },\n    { \"id\": \"R2\", \"x\": 5, \"y\": 5, \"battery\": 40 },\n    { \"id\": \"R3\", \"mode\": \"charging\", \"battery\": 15 },\n    { \"id\": \"R4\", \"x\": 8, \"y\": 2 },\n    { \"id\": \"R5\", \"x\": 1, \"y\": 9, \"mode\": \"error\" }\n  ]\n}\n\nFor each robot in the order they appear in the array, print one line in the following format:\n<id>|<x>|<y>|<mode>|<battery>\n\nWhere:\n- <id> is the robot's id text.\n- <x> and <y> are the integer coordinates.\n- <mode> is the mode text (or 'idle' if missing).\n- <battery> is the integer battery level (or 100 if missing).\n\nDo not include any extra spaces around the pipes or values.",
+   "expected_stdout": "R1|2|3|active|80\nR2|5|5|idle|40\nR3|0|0|charging|15\nR4|8|2|idle|100\nR5|1|9|error|100\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0023",
+   "title": "Beehive Inspection Log",
+   "prompt": "Read the following JSON document representing a beekeeper's inspection notes. The document contains an array of hive records. Each record has fields: 'hiveId' (Text), 'queenSpotted' (Bool), 'broodFrames' (Int), 'honeyStores' (Real), and 'notes' (Text). Some records may lack 'honeyStores' or 'notes'. If 'honeyStores' is missing, default to 0.0. If 'notes' is missing, default to 'none'. If 'broodFrames' is missing, default to 0. If 'queenSpotted' is missing, default to false.\n\nJSON Document:\n{\n  \"hives\": [\n    { \"hiveId\": \"H1\", \"queenSpotted\": true, \"broodFrames\": 4, \"honeyStores\": 12.5, \"notes\": \"healthy\" },\n    { \"hiveId\": \"H2\", \"broodFrames\": 2, \"honeyStores\": 3.2 },\n    { \"hiveId\": \"H3\", \"queenSpotted\": false, \"notes\": \"swarming risk\" },\n    { \"hiveId\": \"H4\", \"broodFrames\": 6, \"queenSpotted\": true },\n    { \"hiveId\": \"H5\", \"notes\": \"empty\" }\n  ]\n}\n\nFor each hive in the order they appear in the array, print one line in the following format:\n<hiveId>:Q<0/1>:B<frames>:H<honey>:N<notes>\n\nWhere:\n- <hiveId> is the hive id text.\n- Q<0/1> is 'Q1' if queenSpotted is true, otherwise 'Q0'.\n- B<frames> is the integer count of brood frames.\n- H<honey> is the honey stores value printed with exactly 2 decimal places.\n- N<notes> is the notes text.\n\nEnsure no spaces are used in the output lines.",
+   "expected_stdout": "H1:Q1:B4:H12.50:Nhealthy\nH2:Q0:B2:H3.20:Nnone\nH3:Q0:B0:H0.00:Nswarming risk\nH4:Q1:B6:H0.00:Nnone\nH5:Q0:B0:H0.00:Nempty\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0024",
+   "title": "Playlist Track Tags",
+   "prompt": "Read the following JSON document representing a music playlist. The document contains an array of track records. Each record has fields: 'title' (Text), 'artist' (Text), 'durationSec' (Int), and 'genre' (Text). Some records may lack the 'genre' field. If 'genre' is missing, default to 'unknown'. If 'durationSec' is missing, default to 0. If 'artist' is missing, default to 'various'.\n\nJSON Document:\n{\n  \"tracks\": [\n    { \"title\": \"Song A\", \"artist\": \"Band X\", \"durationSec\": 210, \"genre\": \"rock\" },\n    { \"title\": \"Song B\", \"artist\": \"Solo Y\", \"durationSec\": 180 },\n    { \"title\": \"Song C\", \"durationSec\": 240, \"genre\": \"jazz\" },\n    { \"title\": \"Song D\", \"artist\": \"Band Z\", \"genre\": \"pop\" },\n    { \"title\": \"Song E\", \"artist\": \"Solo W\", \"durationSec\": 150, \"genre\": \"classical\" }\n  ]\n}\n\nFor each track in the order they appear in the array, print one line in the following format:\n<title>|<artist>|<min>:<sec>|<genre>\n\nWhere:\n- <title> is the track title text.\n- <artist> is the artist text.\n- <min> is the integer minutes (durationSec divided by 60, integer division).\n- <sec> is the integer seconds (durationSec modulo 60), printed with leading zero if less than 10.\n- <genre> is the genre text.\n\nUse a colon between minutes and seconds, and pipes between fields.",
+   "expected_stdout": "Song A|Band X|3:30|rock\nSong B|Solo Y|3:00|unknown\nSong C|various|4:00|jazz\nSong D|Band Z|0:00|pop\nSong E|Solo W|2:30|classical\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0026",
+   "title": "Library Book Loan Status",
+   "prompt": "Read the following JSON document representing library book loans. The document contains an array of loan records. Each record has fields: 'isbn' (Text), 'title' (Text), 'daysOverdue' (Int), and 'status' (Text). Some records may lack the 'status' field. If 'status' is missing, default to 'active'. If 'daysOverdue' is missing, default to 0. If 'title' is missing, default to 'untitled'.\n\nJSON Document:\n{\n  \"loans\": [\n    { \"isbn\": \"111\", \"title\": \"Guide A\", \"daysOverdue\": 5, \"status\": \"late\" },\n    { \"isbn\": \"222\", \"title\": \"Guide B\", \"status\": \"active\" },\n    { \"isbn\": \"333\", \"daysOverdue\": 12 },\n    { \"isbn\": \"444\", \"title\": \"Guide D\", \"daysOverdue\": 0, \"status\": \"returned\" },\n    { \"isbn\": \"555\", \"title\": \"Guide E\", \"status\": \"lost\" }\n  ]\n}\n\nFor each loan in the order they appear in the array, print one line in the following format:\n<isbn>[<title>]<days>!<status>\n\nWhere:\n- <isbn> is the ISBN text.\n- <title> is the title text enclosed in square brackets.\n- <days> is the integer days overdue.\n- <status> is the status text.\n\nUse the exact punctuation shown in the format string.",
+   "expected_stdout": "111[Guide A]5!late\n222[Guide B]0!active\n333[untitled]12!active\n444[Guide D]0!returned\n555[Guide E]0!lost\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0027",
+   "title": "Museum Exhibit Details",
+   "prompt": "Read the following JSON document representing museum exhibit information. The document contains an array of exhibit records. Each record has fields: 'id' (Text), 'name' (Text), 'value' (Real), and 'accessible' (Bool). Some records may lack the 'value' field. If 'value' is missing, default to 0.0. If 'accessible' is missing, default to true. If 'name' is missing, default to 'unknown'.\n\nJSON Document:\n{\n  \"exhibits\": [\n    { \"id\": \"E1\", \"name\": \"Vase\", \"value\": 100.5, \"accessible\": true },\n    { \"id\": \"E2\", \"name\": \"Sculpture\", \"accessible\": false },\n    { \"id\": \"E3\", \"value\": 50.0, \"accessible\": true },\n    { \"id\": \"E4\", \"name\": \"Painting\", \"value\": 200.75 },\n    { \"id\": \"E5\", \"name\": \"Artifact\", \"value\": 10.25, \"accessible\": false }\n  ]\n}\n\nFor each exhibit in the order they appear in the array, print one line in the following format:\n<id>/<name>/<value>/<acc>\n\nWhere:\n- <id> is the exhibit id text.\n- <name> is the exhibit name text.\n- <value> is the value printed with exactly 2 decimal places.\n- <acc> is 'A' if accessible is true, otherwise 'X'.\n\nUse forward slashes as separators.",
+   "expected_stdout": "E1/Vase/100.50/A\nE2/Sculpture/0.00/X\nE3/unknown/50.00/A\nE4/Painting/200.75/A\nE5/Artifact/10.25/X\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0029",
+   "title": "Airport Gate Assignment",
+   "prompt": "Read the following JSON document representing airport gate assignments. The document contains an array of flight records. Each record has fields: 'flightCode' (Text), 'gate' (Text), 'delayMin' (Int), and 'boarding' (Bool). Some records may lack the 'delayMin' field. If 'delayMin' is missing, default to 0. If 'boarding' is missing, default to false. If 'gate' is missing, default to 'TBD'.\n\nJSON Document:\n{\n  \"flights\": [\n    { \"flightCode\": \"AA1\", \"gate\": \"A1\", \"delayMin\": 15, \"boarding\": true },\n    { \"flightCode\": \"BB2\", \"gate\": \"B2\", \"boarding\": false },\n    { \"flightCode\": \"CC3\", \"delayMin\": 30 },\n    { \"flightCode\": \"DD4\", \"gate\": \"D4\", \"delayMin\": 5, \"boarding\": true },\n    { \"flightCode\": \"EE5\", \"gate\": \"E5\", \"delayMin\": 0 }\n  ]\n}\n\nFor each flight in the order they appear in the array, print one line in the following format:\n<code>@<gate> D<delay> B<status>\n\nWhere:\n- <code> is the flight code text.\n- <gate> is the gate text.\n- <delay> is the integer delay minutes.\n- <status> is 'YES' if boarding is true, otherwise 'NO'.\n\nUse the exact characters shown in the format string.",
+   "expected_stdout": "AA1@A1 D15 BYES\nBB2@B2 D0 BNO\nCC3@TBD D30 BNO\nDD4@D4 D5 BYES\nEE5@E5 D0 BNO\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0030",
+   "title": "Sensor Network Calibration",
+   "prompt": "Write a program that computes the average reading for each of four sensors. The sensor readings are stored in a 2D array where each row represents a sensor (in order: North, South, East, West) and contains three integer readings.\n\nNorth: [10, 20, 30]\nSouth: [5, 15, 25]\nEast: [8, 16, 24]\nWest: [12, 14, 16]\n\nFor each sensor, calculate the average of its readings as a Real. Print the results in the order North, South, East, West. Each line must follow the format 'SensorName: X.X', where X.X is the average rounded to exactly one decimal place.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "North: 20.0\nSouth: 15.0\nEast: 16.0\nWest: 14.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0031",
+   "title": "Orchard Sector Yields",
+   "prompt": "An orchard is divided into four sectors: North, South, East, and West. The number of apples harvested in each sector is given below.\n\nNorth: [10, 20, 30]\nSouth: [5, 15, 25]\nEast: [8, 16, 24]\nWest: [12, 14, 16]\n\nCalculate the total apples harvested for each sector. Print the results in the order North, South, East, West. Each line must follow the format 'SectorName: X', where X is the total integer count.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "North: 60\nSouth: 45\nEast: 48\nWest: 42\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0032",
+   "title": "Library Branch Loans",
+   "prompt": "A library system has four branches: Central, Downtown, Uptown, and Riverside. The number of books loaned from each branch is provided below.\n\nCentral: [10, 20, 30]\nDowntown: [5, 15, 25]\nUptown: [8, 16, 24]\nRiverside: [12, 14, 16]\n\nCalculate the total number of loans for each branch. Print the results in the order Central, Downtown, Uptown, Riverside. Each line must follow the format 'BranchName: X', where X is the total integer count.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Central: 60\nDowntown: 45\nUptown: 48\nRiverside: 42\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0033",
+   "title": "Playlist Genre Stats",
+   "prompt": "A music playlist is categorized into four genres: Rock, Pop, Jazz, and Classical. The duration of tracks in each genre (in minutes) is given below.\n\nRock: [10, 20, 30]\nPop: [5, 15, 25]\nJazz: [8, 16, 24]\nClassical: [12, 14, 16]\n\nFor each genre, calculate the average track duration as a Real. Print the results in the order Rock, Pop, Jazz, Classical. Each line must follow the format 'GenreName: X.X', where X.X is the average rounded to exactly one decimal place.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Rock: 20.0\nPop: 15.0\nJazz: 16.0\nClassical: 14.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0034",
+   "title": "Vending Machine Sales",
+   "prompt": "A vending machine sells four types of drinks: Soda, Juice, Water, and Energy. The number of each drink sold in three shifts is recorded below.\n\nSoda: [10, 20, 30]\nJuice: [5, 15, 25]\nWater: [8, 16, 24]\nEnergy: [12, 14, 16]\n\nCalculate the total sales for each drink type. Print the results in the order Soda, Juice, Water, Energy. Each line must follow the format 'DrinkType: X', where X is the total integer count.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Soda: 60\nJuice: 45\nWater: 48\nEnergy: 42\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0035",
+   "title": "Robot Grid Coverage",
+   "prompt": "A robot explores a grid divided into four quadrants: TopLeft, TopRight, BottomLeft, and BottomRight. The number of cells visited in each quadrant by three different paths is recorded below.\n\nTopLeft: [10, 20, 30]\nTopRight: [5, 15, 25]\nBottomLeft: [8, 16, 24]\nBottomRight: [12, 14, 16]\n\nCalculate the total cells visited for each quadrant. Print the results in the order TopLeft, TopRight, BottomLeft, BottomRight. Each line must follow the format 'QuadrantName: X', where X is the total integer count.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "TopLeft: 60\nTopRight: 45\nBottomLeft: 48\nBottomRight: 42\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0036",
+   "title": "Factory Line Output",
+   "prompt": "A factory has four production lines: Alpha, Beta, Gamma, and Delta. The number of units produced on each line over three hours is recorded below.\n\nAlpha: [10, 20, 30]\nBeta: [5, 15, 25]\nGamma: [8, 16, 24]\nDelta: [12, 14, 16]\n\nCalculate the total units produced for each line. Print the results in the order Alpha, Beta, Gamma, Delta. Each line must follow the format 'LineName: X', where X is the total integer count.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Alpha: 60\nBeta: 45\nGamma: 48\nDelta: 42\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0037",
+   "title": "Weather Station Temps",
+   "prompt": "Four weather stations (StationA, StationB, StationC, StationD) record temperatures at three times of day. The temperature readings (in Celsius) are provided below.\n\nStationA: [10, 20, 30]\nStationB: [5, 15, 25]\nStationC: [8, 16, 24]\nStationD: [12, 14, 16]\n\nFor each station, calculate the average temperature as a Real. Print the results in the order StationA, StationB, StationC, StationD. Each line must follow the format 'StationName: X.X', where X.X is the average rounded to exactly one decimal place.\n\nOutput exactly four lines.\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "StationA: 20.0\nStationB: 15.0\nStationC: 16.0\nStationD: 14.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0038",
+   "title": "Warehouse Stock Audit",
+   "prompt": "Write a program that maintains an inventory log for a warehouse. Define a record type `Item` with fields `name` (Text), `id` (Int), and `quantity` (Int).\n\n1. Create an array of `Item` records with the following data:\n   - { name: \"Widget\", id: 101, quantity: 50 }\n   - { name: \"Gadget\", id: 102, quantity: 30 }\n   - { name: \"Sprocket\", id: 103, quantity: 0 }\n   - { name: \"Bolt\", id: 104, quantity: 120 }\n   - { name: \"Nut\", id: 105, quantity: 0 }\n\n2. Write a function `writeLog` that takes an array of `Item` and writes them to a file named `inventory.log` in the format `id|name|quantity` on separate lines.\n3. Write a function `readLog` that reads `inventory.log`, parses the lines back into an array of `Item`, and returns the total sum of quantities and the count of items where quantity is greater than 0.\n4. Rename `inventory.log` to `inventory_done.log`.\n5. Check if `inventory.log` exists (it should not) and if `inventory_done.log` exists (it should).\n6. Delete `inventory_done.log`.\n\nOutput exactly the following format:\nTotal Quantity: <sum>\nActive Items: <count>\nOriginal Log Exists: <Bool>\nRenamed Log Exists: <Bool>",
+   "expected_stdout": "Total Quantity: 200\nActive Items: 3\nOriginal Log Exists: False\nRenamed Log Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0039",
+   "title": "School Attendance Log",
+   "prompt": "Write a program that tracks student attendance for a small class. Define a record type `Student` with fields `name` (Text) and `present` (Bool).\n\n1. Create an array of `Student` records with the following data:\n   - { name: \"Alice\", present: true }\n   - { name: \"Bob\", present: false }\n   - { name: \"Charlie\", present: true }\n   - { name: \"Diana\", present: true }\n   - { name: \"Edward\", present: false }\n\n2. Write a function `writeAttendance` that writes these records to a file `attendance.txt` as lines of `name:present` (where present is \"Y\" for true and \"N\" for false).\n3. Write a function `summarize` that reads `attendance.txt`, calculates the number of students present and the total number of students.\n4. Rename `attendance.txt` to `attendance_archive.txt`.\n5. Check existence of `attendance.txt` and `attendance_archive.txt`.\n6. Delete `attendance_archive.txt`.\n\nOutput exactly the following format:\nPresent Count: <int>\nTotal Students: <int>\nActive File Exists: <Bool>\nArchived File Exists: <Bool>",
+   "expected_stdout": "Present Count: 3\nTotal Students: 5\nActive File Exists: False\nArchived File Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0040",
+   "title": "Vending Machine Transactions",
+   "prompt": "Write a program that records vending machine sales. Define a record type `Sale` with fields `item` (Text) and `price` (Int).\n\n1. Create an array of `Sale` records with the following data:\n   - { item: \"Cola\", price: 150 }\n   - { item: \"Chips\", price: 100 }\n   - { item: \"Coffee\", price: 200 }\n   - { item: \"Cola\", price: 150 }\n   - { item: \"Water\", price: 50 }\n\n2. Write a function `logSales` that writes to `sales.txt` lines in the format `item:price`.\n3. Write a function `analyzeSales` that reads `sales.txt`, calculates the total sales amount and the number of sales.\n4. Rename `sales.txt` to `sales_backup.txt`.\n5. Check existence of `sales.txt` and `sales_backup.txt`.\n6. Delete `sales_backup.txt`.\n\nOutput exactly the following format:\nTotal Sales: <int>\nNumber of Sales: <int>\nOriginal Exists: <Bool>\nBackup Exists: <Bool>",
+   "expected_stdout": "Total Sales: 650\nNumber of Sales: 5\nOriginal Exists: False\nBackup Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0041",
+   "title": "Garden Planting Log",
+   "prompt": "Write a program that tracks plants in a garden. Define a record type `Plant` with fields `name` (Text) and `heightCm` (Int).\n\n1. Create an array of `Plant` records with the following data:\n   - { name: \"Rose\", heightCm: 45 }\n   - { name: \"Tulip\", heightCm: 30 }\n   - { name: \"Daisy\", heightCm: 20 }\n   - { name: \"Lily\", heightCm: 60 }\n   - { name: \"Fern\", heightCm: 25 }\n\n2. Write a function `writeLog` that writes to `garden.log` lines in the format `name;height`.\n3. Write a function `getStats` that reads `garden.log`, calculates the average height of the plants and the total number of plants.\n4. Rename `garden.log` to `garden_summary.log`.\n5. Check existence of `garden.log` and `garden_summary.log`.\n6. Delete `garden_summary.log`.\n\nOutput exactly the following format:\nAverage Height: <Real with 1 decimal>\nTotal Plants: <int>\nLog Exists: <Bool>\nSummary Exists: <Bool>",
+   "expected_stdout": "Average Height: 36.0\nTotal Plants: 5\nLog Exists: False\nSummary Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0042",
+   "title": "Office Meeting Room Log",
+   "prompt": "Write a program that logs meeting room usage. Define a record type `Meeting` with fields `room` (Text) and `durationMins` (Int).\n\n1. Create an array of `Meeting` records with the following data:\n   - { room: \"A1\", durationMins: 30 }\n   - { room: \"B2\", durationMins: 60 }\n   - { room: \"A1\", durationMins: 45 }\n   - { room: \"C3\", durationMins: 20 }\n   - { room: \"B2\", durationMins: 15 }\n\n2. Write a function `writeLog` that writes to `meetings.txt` lines in the format `room:duration`.\n3. Write a function `summarize` that reads `meetings.txt`, calculates the total duration used and the count of meetings.\n4. Rename `meetings.txt` to `meetings_done.txt`.\n5. Check existence of `meetings.txt` and `meetings_done.txt`.\n6. Delete `meetings_done.txt`.\n\nOutput exactly the following format:\nTotal Minutes: <int>\nMeeting Count: <int>\nActive File Exists: <Bool>\nDone File Exists: <Bool>",
+   "expected_stdout": "Total Minutes: 170\nMeeting Count: 5\nActive File Exists: False\nDone File Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0043",
+   "title": "Laundry Service Log",
+   "prompt": "Write a program that tracks laundry orders. Define a record type `Order` with fields `customer` (Text) and `weightKg` (Real).\n\n1. Create an array of `Order` records with the following data:\n   - { customer: \"Smith\", weightKg: 3.5 }\n   - { customer: \"Jones\", weightKg: 2.0 }\n   - { customer: \"Brown\", weightKg: 4.5 }\n   - { customer: \"Davis\", weightKg: 1.5 }\n   - { customer: \"Wilson\", weightKg: 3.0 }\n\n2. Write a function `writeLog` that writes to `laundry.log` lines in the format `customer,weight` (weight with 1 decimal place).\n3. Write a function `calculateTotal` that reads `laundry.log`, sums the weights and counts the orders.\n4. Rename `laundry.log` to `laundry_processed.log`.\n5. Check existence of `laundry.log` and `laundry_processed.log`.\n6. Delete `laundry_processed.log`.\n\nOutput exactly the following format:\nTotal Weight: <Real with 1 decimal>\nOrder Count: <int>\nOriginal Exists: <Bool>\nProcessed Exists: <Bool>",
+   "expected_stdout": "Total Weight: 14.5\nOrder Count: 5\nOriginal Exists: False\nProcessed Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0044",
+   "title": "Parcel Delivery Log",
+   "prompt": "Write a program that logs parcel deliveries. Define a record type `Parcel` with fields `id` (Int) and `status` (Text).\n\n1. Create an array of `Parcel` records with the following data:\n   - { id: 1001, status: \"Delivered\" }\n   - { id: 1002, status: \"Pending\" }\n   - { id: 1003, status: \"Delivered\" }\n   - { id: 1004, status: \"Lost\" }\n   - { id: 1005, status: \"Delivered\" }\n\n2. Write a function `writeLog` that writes to `parcels.txt` lines in the format `id:status`.\n3. Write a function `countDelivered` that reads `parcels.txt`, counts the number of parcels with status \"Delivered\" and the total number of parcels.\n4. Rename `parcels.txt` to `parcels_archive.txt`.\n5. Check existence of `parcels.txt` and `parcels_archive.txt`.\n6. Delete `parcels_archive.txt`.\n\nOutput exactly the following format:\nDelivered Count: <int>\nTotal Parcels: <int>\nActive File Exists: <Bool>\nArchived File Exists: <Bool>",
+   "expected_stdout": "Delivered Count: 3\nTotal Parcels: 5\nActive File Exists: False\nArchived File Exists: True\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0045",
+   "title": "Marathon Pace Checkpoints",
+   "prompt": "A marathon course has 6 checkpoints located at specific kilometer marks. For each checkpoint, the statement lists the checkpoint name, its kilometer mark (Int), the target completion time in minutes (Real), and the actual completion time in minutes (Real) recorded by the runner. The runner's status is determined by comparing actual time to target time: if actual <= target, status is \"On Pace\"; if actual - target < 1.0, status is \"Slightly Behind\"; otherwise status is \"Significantly Behind\". The runner's efficiency score is calculated as (target / actual) * 100, rounded to 2 decimal places. Write a program that prints a header line \"Checkpoint | Status | Efficiency\", followed by one line per checkpoint in the order given in the statement. Each line should contain the checkpoint name, a pipe separator, the status, another pipe separator, and the efficiency score formatted with 2 decimal places. Ensure no trailing spaces. The data is: Start (0.0, 0.0, 0.0) is not included; use these 6: KM5 (5, 25.0, 24.5), KM10 (10, 50.0, 51.2), KM15 (15, 75.0, 74.8), KM20 (20, 100.0, 102.5), KM25 (25, 125.0, 124.9), KM30 (30, 150.0, 155.0). Note: Start is not a checkpoint. Print exactly 6 data lines after the header.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Checkpoint | Status | Efficiency\nKM5 | On Pace | 102.04\nKM10 | Significantly Behind | 97.66\nKM15 | On Pace | 100.27\nKM20 | Significantly Behind | 97.56\nKM25 | On Pace | 100.08\nKM30 | Significantly Behind | 96.77\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0046",
+   "title": "Chess Club ELO Ratings",
+   "prompt": "A chess club tracks 6 players. Each player record contains: Name (Text), Initial Rating (Int), and a list of 2 game results (Int) where 1 means win, 0 means draw, -1 means loss. The final rating is calculated as: Initial Rating + (Sum of results * 10). The status is \"Active\" if Initial Rating >= 1200 and Final Rating >= 1200; otherwise \"Inactive\". Print a header \"Name | Final | Status\" followed by 6 lines. Each line: Name, pipe, Final Rating, pipe, Status. Order: alphabetically by Name. Data: Alice (1250, [1, 1]), Bob (1180, [1, -1]), Charlie (1300, [0, 0]), Diana (1210, [-1, 1]), Eve (1150, [1, 1]), Frank (1290, [0, -1]).\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Name | Final | Status\nAlice | 1270 | Active\nBob | 1180 | Inactive\nCharlie | 1300 | Active\nDiana | 1210 | Active\nEve | 1170 | Inactive\nFrank | 1280 | Active\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0047",
+   "title": "School Bus Route Stops",
+   "prompt": "A school bus route has 6 stops. Each record: StopName (Text), DistanceFromStart (Real), TimeToNext (Int, minutes). The cumulative time from start is calculated by summing all TimeToNext values up to and including the current stop. The status is \"On Schedule\" if cumulative time <= 15 * (index + 1) where index is 0-based order in statement; else \"Delayed\". Print header \"Stop | Dist | CumTime | Status\". 6 lines in the order given. Format: StopName, pipe, DistanceFromStart formatted to 1 decimal place, pipe, Cumulative Time (Int), pipe, Status. Data: (\"Main St\", 0.0, 2), (\"Oak Ave\", 1.5, 3), (\"Elm Rd\", 3.2, 4), (\"Maple Ln\", 5.1, 2), (\"Pine Dr\", 7.8, 5), (\"School\", 10.0, 1).\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Stop | Dist | CumTime | Status\nMain St | 0.0 | 2 | On Schedule\nOak Ave | 1.5 | 5 | On Schedule\nElm Rd | 3.2 | 9 | On Schedule\nMaple Ln | 5.1 | 11 | On Schedule\nPine Dr | 7.8 | 16 | On Schedule\nSchool | 10.0 | 17 | On Schedule\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0048",
+   "title": "Robot Grid Patrol",
+   "prompt": "A security robot patrols 6 grid locations. Each record: LocationID (Int), XCoord (Int), YCoord (Int), BatteryLevel (Int, 0-100), LastSeen (Int, minutes ago). Status is \"Critical\" if BatteryLevel < 20; \"Low\" if BatteryLevel < 50; else \"Good\". Additionally, if LastSeen > 30, append \" Stale\" to status. Print header \"Loc | X | Y | Battery | Status\". 6 lines sorted by LocationID. Format: LocationID, pipe, XCoord, pipe, YCoord, pipe, BatteryLevel, pipe, Status. Data: (1, 0, 0, 85, 5), (2, 5, 5, 15, 10), (3, 10, 10, 45, 40), (4, 15, 15, 90, 25), (5, 20, 20, 10, 35), (6, 25, 25, 60, 15).\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Loc | X | Y | Battery | Status\n1 | 0 | 0 | 85 | Good\n2 | 5 | 5 | 15 | Critical\n3 | 10 | 10 | 45 | Low Stale\n4 | 15 | 15 | 90 | Good\n5 | 20 | 20 | 10 | Critical Stale\n6 | 25 | 25 | 60 | Good\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0049",
+   "title": "Marathon Split Times",
+   "prompt": "A runner's marathon is divided into 6 segments. Each record: SegmentName (Text), DistanceKm (Real), ExpectedMin (Real), ActualMin (Real). PaceDeviation is (ActualMin - ExpectedMin) / DistanceKm, rounded to 2 decimal places. Status: \"Faster\" if PaceDeviation < 0; \"Slower\" if PaceDeviation > 0.5; \"On Pace\" otherwise. Print header \"Segment | Dist | Dev | Status\". 6 lines in statement order. Format: SegmentName, pipe, DistanceKm to 1 decimal, pipe, PaceDeviation to 2 decimals, pipe, Status. Data: (\"Start\", 10.0, 45.0, 44.0), (\"Mid\", 10.0, 45.0, 46.0), (\"Water\", 10.0, 45.0, 45.5), (\"Hill\", 10.0, 50.0, 52.0), (\"Flat\", 10.0, 45.0, 44.8), (\"Finish\", 10.0, 45.0, 46.2).\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Segment | Dist | Dev | Status\nStart | 10.0 | -0.10 | Faster\nMid | 10.0 | 0.10 | On Pace\nWater | 10.0 | 0.05 | On Pace\nHill | 10.0 | 0.20 | On Pace\nFlat | 10.0 | -0.02 | Faster\nFinish | 10.0 | 0.12 | On Pace\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0050",
+   "title": "Weather Station Accuracy Check",
+   "prompt": "Write a program that validates weather station readings. The input consists of an array of records, each containing a station name (Text), a temperature reading (Real), and a confidence score (Int). The program must filter out any reading where the confidence score is not between 0 and 100 (inclusive) or where the temperature is outside the range -60.0 to 60.0 (exclusive bounds check for invalidity, but let's say valid is -60.0 <= T <= 60.0). For each valid reading, calculate a 'quality metric' defined as (100 - confidence_score) * abs(temperature). If the quality metric is greater than 5000.0, the reading is flagged as 'Anomalous'; otherwise, it is 'Normal'.\n\nInput Data (hardcoded in the program):\nArray of 5 records:\n1. { name: \"Alpha\", temp: 25.5, conf: 90 }\n2. { name: \"Beta\", temp: -10.2, conf: 50 }\n3. { name: \"Gamma\", temp: 100.0, conf: 80 }\n4. { name: \"Delta\", temp: 30.1, conf: 110 }\n5. { name: \"Epsilon\", temp: 5.5, conf: 20 }\n\nOutput Format:\nPrint one line for each valid reading in the order they appear in the input array.\nEach line should be formatted as:\n<Name>: <Status>\n\nWhere <Status> is either \"Normal\" or \"Anomalous\".\nIf no valid readings exist, print \"No Valid Readings\".\n\nEnsure all calculations use Real arithmetic for the metric. The confidence score must be an Int between 0 and 100. The temperature must be a Real between -60.0 and 60.0 inclusive. If a record fails these validity checks, skip it entirely without printing.\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Alpha: Normal\nBeta: Normal\nEpsilon: Normal\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0051",
+   "title": "Robot Battery Health",
+   "prompt": "A fleet of cleaning robots reports their battery status. Each robot is represented by a record with an ID (Text) and a battery level (Int, representing percentage). The program must determine the 'health status' of each robot based on its battery level. The battery level must be between 0 and 100 (inclusive) to be considered valid data. If the level is invalid, skip the robot.\n\nFor valid robots, calculate a 'wear index' as (100 - battery_level). If the wear index is strictly greater than 80, the status is \"Critical\". If the wear index is strictly greater than 50 but less than or equal to 80, the status is \"Warning\". Otherwise, the status is \"Good\".\n\nInput Data (hardcoded):\nArray of 6 records:\n1. { id: \"R1\", level: 10 }\n2. { id: \"R2\", level: 45 }\n3. { id: \"R3\", level: 85 }\n4. { id: \"R4\", level: 105 }\n5. { id: \"R5\", level: 20 }\n6. { id: \"R6\", level: -5 }\n\nOutput Format:\nPrint one line for each valid robot in the order they appear in the input.\nFormat: <ID>: <Status>\n\nIf no valid robots are found, print \"Fleet Empty\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "R1: Critical\nR2: Warning\nR3: Good\nR5: Warning\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0052",
+   "title": "Beehive Honey Quality",
+   "prompt": "A beekeeper inspects hives and records the moisture content and weight of honey samples. Each sample is a record with a Hive ID (Text), Moisture (Real), and Weight (Real). A sample is valid if the Moisture is between 17.0 and 21.0 (inclusive) and the Weight is strictly greater than 0.0. Invalid samples are skipped.\n\nFor valid samples, calculate a 'purity score' using the formula: (21.0 - Moisture) * 10.0. Round the purity score to the nearest integer. If the rounded score is 0, the grade is \"A\". If the rounded score is between 1 and 20 (inclusive), the grade is \"B\". If the rounded score is greater than 20, the grade is \"C\".\n\nInput Data (hardcoded):\nArray of 5 records:\n1. { hive: \"H1\", moist: 17.5, weight: 10.0 }\n2. { hive: \"H2\", moist: 20.5, weight: 5.0 }\n3. { hive: \"H3\", moist: 22.0, weight: 8.0 }\n4. { hive: \"H4\", moist: 18.0, weight: -1.0 }\n5. { hive: \"H5\", moist: 19.0, weight: 12.0 }\n\nOutput Format:\nPrint one line for each valid sample in the order they appear.\nFormat: <Hive ID>: Grade <Grade>\n\nIf no valid samples, print \"No Samples\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "H1: Grade C\nH2: Grade B\nH5: Grade B\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0053",
+   "title": "Board Game Piece Weight",
+   "prompt": "In a custom board game, players submit piece weights for validation. Each entry is a record with a Player Name (Text) and Weight (Real). The weight must be strictly positive (> 0.0) and less than or equal to 100.0 to be valid. Invalid entries are skipped.\n\nFor valid entries, calculate a 'balance factor' as 100.0 - Weight. If the balance factor is less than 20.0, the status is \"Heavy\". If the balance factor is 20.0 or greater but less than 80.0, the status is \"Balanced\". If the balance factor is 80.0 or greater, the status is \"Light\".\n\nInput Data (hardcoded):\nArray of 7 records:\n1. { player: \"Alice\", weight: 95.0 }\n2. { player: \"Bob\", weight: 50.0 }\n3. { player: \"Charlie\", weight: 10.0 }\n4. { player: \"Diana\", weight: 0.0 }\n5. { player: \"Eve\", weight: 101.0 }\n6. { player: \"Frank\", weight: 25.5 }\n7. { player: \"Grace\", weight: 85.0 }\n\nOutput Format:\nPrint one line for each valid entry in the order they appear.\nFormat: <Player>: <Status>\n\nIf no valid entries, print \"No Players\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Alice: Heavy\nBob: Balanced\nCharlie: Light\nFrank: Balanced\nGrace: Heavy\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0054",
+   "title": "Garden Soil pH Check",
+   "prompt": "A gardener tests soil samples from different plots. Each record contains a Plot Name (Text) and a pH level (Real). Valid pH levels are between 3.0 and 9.0 (inclusive). Invalid samples are skipped.\n\nFor valid samples, determine the 'soil category'. If the pH is less than 5.5, the category is \"Acidic\". If the pH is 5.5 or greater but less than 7.0, the category is \"Slightly Acidic\". If the pH is 7.0 or greater but less than or equal to 8.0, the category is \"Neutral/Alkaline\". If the pH is greater than 8.0, the category is \"Very Alkaline\".\n\nInput Data (hardcoded):\nArray of 6 records:\n1. { plot: \"Rose Bed\", ph: 4.5 }\n2. { plot: \"Veg Patch\", ph: 6.0 }\n3. { plot: \"Flower Border\", ph: 7.5 }\n4. { plot: \"Greenhouse\", ph: 2.0 }\n5. { plot: \"Shade Garden\", ph: 8.5 }\n6. { plot: \"Herb Spiral\", ph: 7.0 }\n\nOutput Format:\nPrint one line for each valid sample in the order they appear.\nFormat: <Plot Name>: <Category>\n\nIf no valid samples, print \"No Soil Data\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Rose Bed: Acidic\nVeg Patch: Slightly Acidic\nFlower Border: Neutral/Alkaline\nShade Garden: Very Alkaline\nHerb Spiral: Neutral/Alkaline\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0055",
+   "title": "Delivery Driver Efficiency",
+   "prompt": "A logistics company tracks delivery drivers. Each driver is represented by a record with a Name (Text) and Stops Completed (Int). To be valid, the number of stops must be between 1 and 50 (inclusive). Invalid drivers are skipped.\n\nFor valid drivers, calculate an 'efficiency score' as 100 - (Stops Completed). If the score is greater than 80, the rating is \"Elite\". If the score is between 50 and 80 (inclusive), the rating is \"Standard\". If the score is less than 50, the rating is \"Needs Improvement\".\n\nInput Data (hardcoded):\nArray of 5 records:\n1. { name: \"Driver A\", stops: 10 }\n2. { name: \"Driver B\", stops: 25 }\n3. { name: \"Driver C\", stops: 60 }\n4. { name: \"Driver D\", stops: 0 }\n5. { name: \"Driver E\", stops: 45 }\n\nOutput Format:\nPrint one line for each valid driver in the order they appear.\nFormat: <Name>: <Rating>\n\nIf no valid drivers, print \"No Drivers\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "Driver A: Elite\nDriver B: Standard\nDriver E: Standard\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0056",
+   "title": "Aquarium Water Balance",
+   "prompt": "An aquarium owner tests water parameters. Each test record has a Tank ID (Text) and a Nitrate Level (Real). Valid nitrate levels are between 0.0 and 50.0 (inclusive). Invalid records are skipped.\n\nFor valid records, determine the 'water status'. If the nitrate level is less than 10.0, the status is \"Safe\". If the nitrate level is 10.0 or greater but less than 30.0, the status is \"Monitor\". If the nitrate level is 30.0 or greater, the status is \"Change Water\".\n\nInput Data (hardcoded):\nArray of 6 records:\n1. { tank: \"T1\", nitrate: 5.0 }\n2. { tank: \"T2\", nitrate: 15.0 }\n3. { tank: \"T3\", nitrate: 35.0 }\n4. { tank: \"T4\", nitrate: -1.0 }\n5. { tank: \"T5\", nitrate: 55.0 }\n6. { tank: \"T6\", nitrate: 29.9 }\n\nOutput Format:\nPrint one line for each valid record in the order they appear.\nFormat: <Tank ID>: <Status>\n\nIf no valid records, print \"No Tanks\".\n\nState each function's conditions as `@pre` and `@post` annotations on it.",
+   "expected_stdout": "T1: Safe\nT2: Monitor\nT3: Change Water\nT6: Monitor\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a non-empty list, a result no larger than its input), applied to data written out in the statement, printing every result in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "contracts"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0057",
+   "title": "Train Schedule Check",
+   "prompt": "A train station display reads a JSON document of upcoming arrivals. Some records lack `delayMinutes` or `platform`. Defaults: `delayMinutes` is 0, `platform` is \"TBD\".\n\nThe JSON data is:\n[\n  {\"trainId\": \"T101\", \"destination\": \"North\", \"scheduledTime\": \"08:00\"},\n  {\"trainId\": \"T102\", \"destination\": \"South\", \"delayMinutes\": 15, \"platform\": \"3\"},\n  {\"trainId\": \"T103\", \"destination\": \"East\", \"delayMinutes\": 5},\n  {\"trainId\": \"T104\", \"destination\": \"West\", \"platform\": \"1\"},\n  {\"trainId\": \"T105\", \"destination\": \"Central\", \"delayMinutes\": 0, \"platform\": \"2\"}\n]\n\nDetermine the display status:\n- If `delayMinutes` is 0, status is \"ON TIME\".\n- If `delayMinutes` is greater than 0 and less than 10, status is \"SLIGHT\".\n- If `delayMinutes` is 10 or greater, status is \"DELAYED\".\n\nPrint one line per train in the order they appear. Format each line exactly as:\n`<trainId> to <destination> [Platform <platform>] <status>`\nNote the square brackets around Platform and the single spaces between parts.\n\nExample line format: `T101 to North [Platform TBD] ON TIME`",
+   "expected_stdout": "T101 to North [Platform TBD] ON TIME\nT102 to South [Platform 3] DELAYED\nT103 to East [Platform TBD] SLIGHT\nT104 to West [Platform 1] ON TIME\nT105 to Central [Platform 2] ON TIME\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "reading values from a small nested JSON document written out in the statement, where some records lack some keys or nested objects: each missing value takes a stated default, and the program prints one line per record in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_nav"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0058",
+   "title": "Lighthouse Rotation Log",
+   "prompt": "A lighthouse operates three distinct rotation patterns throughout the night. The data for each pattern is provided as an array of integers representing minutes active.\n\nPattern A: [10, 20, 10, 30, 10]\nPattern B: [5, 5, 15, 5, 5, 20]\nPattern C: [25, 10, 5, 10]\n\nFor each pattern, calculate the total active minutes and the maximum single interval duration. Then, compute the overall average active minutes per pattern (total minutes divided by number of patterns, rounded to two decimal places).\n\nPrint the results in the following exact format:\nA Total: <int>\nA Max: <int>\nB Total: <int>\nB Max: <int>\nC Total: <int>\nC Max: <int>\nAverage: <real with 2 decimal places>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "A Total: 80\nA Max: 30\nB Total: 55\nB Max: 20\nC Total: 50\nC Max: 25\nAverage: 61.67\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0059",
+   "title": "Fitness Zone Tracker",
+   "prompt": "A fitness app records heart rate zones for three different exercise sessions. Each session is an array of integers representing beats per minute.\n\nSession 1: [110, 120, 115, 130, 125]\nSession 2: [140, 145, 150, 145, 140, 135]\nSession 3: [90, 95, 100, 95, 90, 85, 80]\n\nFor each session, calculate the sum of all heart rates and the count of samples that are strictly above 120 bpm. Then, calculate the global average heart rate across all samples in all sessions combined (rounded to two decimal places).\n\nPrint the results in the following exact format:\nS1 Sum: <int>\nS1 High: <int>\nS2 Sum: <int>\nS2 High: <int>\nS3 Sum: <int>\nS3 High: <int>\nGlobal Avg: <real with 2 decimal places>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "S1 Sum: 600\nS1 High: 2\nS2 Sum: 855\nS2 High: 6\nS3 Sum: 635\nS3 High: 0\nGlobal Avg: 116.11\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0060",
+   "title": "Marathon Team Splits",
+   "prompt": "Three relay teams each have a list of individual runner times (in minutes) for a 10k segment. \n\nTeam Red: [42, 45, 41, 48]\nTeam Blue: [39, 40, 38, 41, 40]\nTeam Green: [44, 46, 45, 47, 44]\n\nFor each team, compute the total time and the number of runners who finished in under 45 minutes. Then, compute the fastest total time among the three teams.\n\nPrint the results in the following exact format:\nRed Total: <int>\nRed Fast: <int>\nBlue Total: <int>\nBlue Fast: <int>\nGreen Total: <int>\nGreen Fast: <int>\nBest Team Total: <int>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Red Total: 176\nRed Fast: 2\nBlue Total: 198\nBlue Fast: 5\nGreen Total: 226\nGreen Fast: 2\nBest Team Total: 176\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0061",
+   "title": "Sensor Array Calibration",
+   "prompt": "Three temperature sensors are calibrated using readings from a stable environment. Each sensor has an array of integer readings in Celsius.\n\nSensor 1: [20, 21, 20, 19, 20]\nSensor 2: [22, 22, 23, 22, 21, 22]\nSensor 3: [18, 17, 18, 19, 18, 18]\n\nFor each sensor, calculate the variance of the readings from the mean (sum of squared differences from the mean, divided by the count, rounded to two decimal places). Then, calculate the average of the three means (rounded to two decimal places).\n\nPrint the results in the following exact format:\nS1 Var: <real with 2 decimal places>\nS2 Var: <real with 2 decimal places>\nS3 Var: <real with 2 decimal places>\nAvg Mean: <real with 2 decimal places>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "S1 Var: 0.40\nS2 Var: 0.33\nS3 Var: 0.33\nAvg Mean: 20.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0062",
+   "title": "Library Branch Returns",
+   "prompt": "A library system tracks late returns for three branches over a week. Each branch has an array of integers representing days overdue.\n\nBranch Central: [0, 2, 1, 0, 3]\nBranch North: [1, 1, 2, 4, 1, 0]\nBranch South: [0, 0, 0, 1, 2]\n\nFor each branch, calculate the number of items returned on time (days overdue == 0) and the total days overdue. Then, calculate the overall percentage of items returned on time across all branches combined (rounded to two decimal places).\n\nPrint the results in the following exact format:\nCentral OnTime: <int>\nCentral TotalLate: <int>\nNorth OnTime: <int>\nNorth TotalLate: <int>\nSouth OnTime: <int>\nSouth TotalLate: <int>\nOverall Pct: <real with 2 decimal places>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Central OnTime: 2\nCentral TotalLate: 6\nNorth OnTime: 1\nNorth TotalLate: 9\nSouth OnTime: 3\nSouth TotalLate: 3\nOverall Pct: 37.50\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0063",
+   "title": "Weather Station Rainfall",
+   "prompt": "Three weather stations record daily rainfall in millimeters over several days. Each station has an array of integer rainfall values.\n\nStation Alpha: [0, 5, 10, 0, 15, 2]\nStation Beta: [1, 1, 0, 0, 3, 3, 1]\nStation Gamma: [20, 10, 5, 0, 0, 0]\n\nFor each station, find the maximum rainfall in a single day and the number of dry days (rainfall == 0). Then, find the station name with the highest total rainfall.\n\nPrint the results in the following exact format:\nAlpha Max: <int>\nAlpha Dry: <int>\nBeta Max: <int>\nBeta Dry: <int>\nGamma Max: <int>\nGamma Dry: <int>\nWettest Station: <text>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Alpha Max: 15\nAlpha Dry: 2\nBeta Max: 3\nBeta Dry: 2\nGamma Max: 20\nGamma Dry: 3\nWettest Station: Gamma\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0064",
+   "title": "Restaurant Kitchen Orders",
+   "prompt": "A restaurant kitchen processes orders for three different dishes. Each dish has an array of integer preparation times in minutes.\n\nPasta: [15, 18, 12, 20, 15]\nSalad: [5, 8, 5, 6, 7]\nSteak: [25, 30, 28, 25, 22]\n\nFor each dish, calculate the sum of preparation times and the count of orders that took 15 minutes or more. Then, calculate the total time saved if all orders took the average time of their respective dish (sum of all times minus sum of (count * average for each dish), rounded to two decimal places).\n\nPrint the results in the following exact format:\nPasta Sum: <int>\nPasta Slow: <int>\nSalad Sum: <int>\nSalad Slow: <int>\nSteak Sum: <int>\nSteak Slow: <int>\nTime Saved: <real with 2 decimal places>\n\nCompute each part in a function of its own that writes into a record of its own, call those functions together in one `par` block, and combine the parts' results after the block.",
+   "expected_stdout": "Pasta Sum: 80\nPasta Slow: 4\nSalad Sum: 31\nSalad Slow: 0\nSteak Sum: 130\nSteak Slow: 5\nTime Saved: 47.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "splitting the work over two to four independent parts of data written out in the statement (one part per region, shift, sensor or team): each part's totals or statistics are computed separately into a result of its own, then the parts' results are combined and printed in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "par_split"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0065",
+   "title": "Parking Garage Session Log",
+   "prompt": "A parking garage tracks vehicle sessions using a temporary file 'sessions.txt'. The initial session records are: (Plate: 'A1', Start: 100, End: 120), (Plate: 'B2', Start: 105, End: 125), (Plate: 'A1', Start: 130, End: 140), (Plate: 'C3', Start: 110, End: 110), (Plate: 'B2', Start: 145, End: 155), (Plate: 'A1', Start: 150, End: 160).\n\n1. Write these 6 records to 'sessions.txt' as lines formatted 'Plate:Start:End'.\n2. Append one additional session: ('C3', 160, 170).\n3. Read all lines from 'sessions.txt'. For each unique plate, calculate the total duration (sum of End - Start).\n4. Rename 'sessions.txt' to 'archive_sessions.txt'.\n5. Print the summary. For each unique plate that has a total duration strictly greater than 0, print a line: 'Plate [P] Total Minutes: [T]'. Sort the output lines alphabetically by plate.",
+   "expected_stdout": "Plate A1 Total Minutes: 40\nPlate B2 Total Minutes: 30\nPlate C3 Total Minutes: 10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0066",
+   "title": "Ferry Passenger Count Log",
+   "prompt": "A ferry service records passenger loads in a file 'passengers.txt'. The initial boarding records are: (Trip: 'T1', Count: 50), (Trip: 'T2', Count: 30), (Trip: 'T1', Count: 40), (Trip: 'T3', Count: 10), (Trip: 'T2', Count: 20), (Trip: 'T1', Count: 10).\n\n1. Write these 6 records to 'passengers.txt' as lines formatted 'Trip:Count'.\n2. Append two alighting records (negative counts): ('T1', -5), ('T2', -10).\n3. Read all lines from 'passengers.txt'. Calculate the total passengers per trip (sum of counts).\n4. Delete 'passengers.txt'.\n5. Print the trip summary. For each unique trip, print a line: 'Trip [T] Total Passengers: [P]'. Sort the output lines alphabetically by trip ID.",
+   "expected_stdout": "Trip T1 Total Passengers: 95\nTrip T2 Total Passengers: 40\nTrip T3 Total Passengers: 10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0067",
+   "title": "Coffee Shop Order Tracker",
+   "prompt": "A coffee shop tracks orders in a file 'orders.txt'. The initial orders are: (Type: 'Latte', Qty: 2), (Type: 'Espresso', Qty: 5), (Type: 'Latte', Qty: 3), (Type: 'Tea', Qty: 1), (Type: 'Espresso', Qty: 2), (Type: 'Latte', Qty: 1).\n\n1. Write these 6 records to 'orders.txt' as lines formatted 'Type:Qty'.\n2. Append two returns/cancellations: ('Espresso', -1) and ('Tea', -1).\n3. Read all lines from 'orders.txt'. Calculate the net quantity sold for each drink type.\n4. Delete 'orders.txt'.\n5. Print the sales summary. For each unique drink type, print a line: 'Drink [Name] Sold: [Q]'. Sort the output lines alphabetically by drink name.",
+   "expected_stdout": "Drink Espresso Sold: 6\nDrink Latte Sold: 6\nDrink Tea Sold: 0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0068",
+   "title": "Bakery Batch Production Log",
+   "prompt": "A bakery records production batches in a file 'batches.log'. The initial records are: (Product: 'Bread', Qty: 10), (Product: 'Cake', Qty: 4), (Product: 'Bread', Qty: 10), (Product: 'Cookie', Qty: 20), (Product: 'Cake', Qty: 6), (Product: 'Bread', Qty: 5).\n\n1. Write these 6 records to 'batches.log' as lines formatted 'Product:Qty'.\n2. Append two spoilage records: ('Cookie', -5) and ('Bread', -2).\n3. Read all lines from 'batches.log'. Calculate the net produced quantity for each product.\n4. Rename 'batches.log' to 'daily_output.txt'.\n5. Print the production report. For each unique product, print a line: 'Product [Name] Net Qty: [Q]'. Sort the output lines alphabetically by product name.",
+   "expected_stdout": "Product Bread Net Qty: 23\nProduct Cake Net Qty: 10\nProduct Cookie Net Qty: 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "keeping a small log or report in files in the program's own working directory: writing a file, appending lines to it, reading the lines back to compute a summary, renaming or deleting a file and checking which named files exist, then printing what was found in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "file_roundtrip"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0069",
+   "title": "Drone Flight Log",
+   "prompt": "Define a record type `Drone` with fields `id` (Text), `battery` (Real), `distance` (Real), and `status` (Text).\n\nCreate an array of 5 Drones with the following values:\n1. id: \"D1\", battery: 85.5, distance: 12.3\n2. id: \"D2\", battery: 42.0, distance: 5.5\n3. id: \"D3\", battery: 15.2, distance: 2.1\n4. id: \"D4\", battery: 99.9, distance: 10.0\n5. id: \"D5\", battery: 5.0, distance: 0.5\n\nDefine a helper function `getStatus(battery: Real): Text` that returns:\n- \"CRITICAL\" if battery < 10.0\n- \"LOW\" if battery < 20.0\n- \"OK\" otherwise\n\nFor each Drone, calculate the `status` using the helper function. Then, calculate the `efficiency` as `distance / battery` (if battery is 0, treat as 0.0 to avoid division errors, though none are 0 here).\n\nPrint each drone's data on a single line in the format:\n`[ID] Status: [STATUS] Eff: [EFFICIENCY]`\n\nRules for printing:\n- `[ID]` is the id field.\n- `[STATUS]` is the calculated status string.\n- `[EFFICIENCY]` is the calculated efficiency value printed with exactly 2 decimal places.\n- Lines should appear in the order 1 to 5.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "D1 Status: OK Eff: 0.14\nD2 Status: OK Eff: 0.13\nD3 Status: LOW Eff: 0.14\nD4 Status: OK Eff: 0.10\nD5 Status: CRITICAL Eff: 0.10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0070",
+   "title": "Recipe Card Manager",
+   "prompt": "Define a record type `Recipe` with fields `name` (Text), `prep` (Int), `cook` (Int), and `category` (Text).\n\nCreate an array of 4 Recipes with the following values:\n1. name: \"Soup\", prep: 10, cook: 20\n2. name: \"Salad\", prep: 5, cook: 0\n3. name: \"Cake\", prep: 30, cook: 45\n4. name: \"Toast\", prep: 1, cook: 2\n\nDefine a helper function `getLabel(totalTime: Int): Text` that returns:\n- \"Quick\" if totalTime < 15\n- \"Normal\" if totalTime < 30\n- \"Long\" otherwise\n\nFor each Recipe, calculate `totalTime` as `prep + cook`. Then determine the `label` using the helper function.\n\nPrint each recipe's data on a single line in the format:\n`Name: [NAME] | Time: [TOTAL] min | Type: [LABEL]`\n\nRules for printing:\n- `[NAME]` is the name field.\n- `[TOTAL]` is the integer sum of prep and cook.\n- `[LABEL]` is the calculated label.\n- Lines should appear in the order 1 to 4.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Name: Soup | Time: 30 min | Type: Long\nName: Salad | Time: 5 min | Type: Quick\nName: Cake | Time: 75 min | Type: Long\nName: Toast | Time: 3 min | Type: Quick\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0071",
+   "title": "School Class Roster",
+   "prompt": "Define a record type `Student` with fields `id` (Int), `name` (Text), `grades` (Array of Int), and `active` (Bool).\n\nCreate an array of 3 Students with the following values:\n1. id: 101, name: \"Zoe\", grades: [80, 90, 70], active: true\n2. id: 102, name: \"Yann\", grades: [50, 60, 55], active: true\n3. id: 103, name: \"Xander\", grades: [100, 100, 100], active: false\n\nDefine a helper function `getAverage(grades: Array of Int): Real` that calculates the sum of grades divided by the count of grades. Return 0.0 if the array is empty.\n\nDefine a helper function `getStatus(avg: Real, active: Bool): Text` that returns:\n- \"Passive\" if active is false\n- \"Pass\" if active is true and avg >= 60.0\n- \"Fail\" if active is true and avg < 60.0\n\nFor each Student, calculate the `avg` using the first helper, then the `status` using the second helper.\n\nPrint each student's data on a single line in the format:\n`ID: [ID] Name: [NAME] Avg: [AVG] Status: [STATUS]`\n\nRules for printing:\n- `[ID]` is the integer id.\n- `[NAME]` is the name field.\n- `[AVG]` is the calculated average printed with exactly 1 decimal place.\n- `[STATUS]` is the calculated status string.\n- Lines should appear in the order 1 to 3.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "ID: 101 Name: Zoe Avg: 80.0 Status: Pass\nID: 102 Name: Yann Avg: 55.0 Status: Fail\nID: 103 Name: Xander Avg: 100.0 Status: Passive\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0072",
+   "title": "Music Album Review",
+   "prompt": "Define a record type `Track` with fields `title` (Text), `duration` (Real), `rating` (Int), and `genre` (Text).\n\nCreate an array of 4 Tracks with the following values:\n1. title: \"Intro\", duration: 1.5, rating: 3, genre: \"Ambient\"\n2. title: \"Banger\", duration: 3.2, rating: 5, genre: \"Rock\"\n3. title: \"Ballad\", duration: 4.8, rating: 4, genre: \"Pop\"\n4. title: \"Outro\", duration: 2.0, rating: 2, genre: \"Ambient\"\n\nDefine a helper function `getQuality(rating: Int): Text` that returns:\n- \"High\" if rating >= 4\n- \"Medium\" if rating == 3\n- \"Low\" otherwise\n\nFor each Track, determine the `quality` using the helper function. Then calculate `score` as `duration * rating`.\n\nPrint each track's data on a single line in the format:\n`[TITLE] - [QUALITY] Score: [SCORE]`\n\nRules for printing:\n- `[TITLE]` is the title field.\n- `[QUALITY]` is the calculated quality string.\n- `[SCORE]` is the calculated score printed with exactly 1 decimal place.\n- Lines should appear in the order 1 to 4.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Intro - Medium Score: 4.5\nBanger - High Score: 16.0\nBallad - High Score: 19.2\nOutro - Low Score: 4.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0073",
+   "title": "Book Club Reading List",
+   "prompt": "Define a record type `Book` with fields `title` (Text), `pages` (Int), `days` (Int), and `finished` (Bool).\n\nCreate an array of 3 Books with the following values:\n1. title: \"Novel\", pages: 300, days: 10, finished: true\n2. title: \"Textbook\", pages: 500, days: 5, finished: false\n3. title: \"Comic\", pages: 50, days: 1, finished: true\n\nDefine a helper function `getPace(pages: Int, days: Int): Text` that calculates `pagesPerDay = pages / days` (integer division). Return:\n- \"Fast\" if pagesPerDay >= 50\n- \"Normal\" if pagesPerDay >= 10\n- \"Slow\" otherwise\n\nDefine a helper function `getLabel(finished: Bool, pace: Text): Text` that returns:\n- \"Done\" if finished is true\n- \"Pending\" if finished is false\n\nFor each Book, calculate the `pace` using the first helper, then the `label` using the second helper.\n\nPrint each book's data on a single line in the format:\n`[TITLE] Pages: [PAGES] Pace: [PACE] Label: [LABEL]`\n\nRules for printing:\n- `[TITLE]` is the title field.\n- `[PAGES]` is the integer pages field.\n- `[PACE]` is the calculated pace string.\n- `[LABEL]` is the calculated label string.\n- Lines should appear in the order 1 to 3.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Novel Pages: 300 Pace: Normal Label: Done\nTextbook Pages: 500 Pace: Fast Label: Pending\nComic Pages: 50 Pace: Fast Label: Done\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0074",
+   "title": "Plant Care Tracker",
+   "prompt": "Define a record type `Plant` with fields `name` (Text), `waterCount` (Int), `sunHours` (Real), and `healthy` (Bool).\n\nCreate an array of 4 Plants with the following values:\n1. name: \"Fern\", waterCount: 5, sunHours: 2.5, healthy: true\n2. name: \"Cactus\", waterCount: 1, sunHours: 8.0, healthy: true\n3. name: \"Moss\", waterCount: 10, sunHours: 1.0, healthy: false\n4. name: \"Bamboo\", waterCount: 3, sunHours: 4.0, healthy: true\n\nDefine a helper function `getCare(waterCount: Int, sunHours: Real): Text` that returns:\n- \"Thirsty\" if waterCount < 2\n- \"Too Dry\" if sunHours > 6.0\n- \"Good\" otherwise\n\nFor each Plant, determine the `care` status using the helper function. Then calculate `vitality` as `waterCount * 10 + Int(sunHours)`.\n\nPrint each plant's data on a single line in the format:\n`[NAME] Care: [CARE] Vitality: [VITALITY]`\n\nRules for printing:\n- `[NAME]` is the name field.\n- `[CARE]` is the calculated care string.\n- `[VITALITY]` is the calculated integer vitality.\n- Lines should appear in the order 1 to 4.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Fern Care: Good Vitality: 52\nCactus Care: Thirsty Vitality: 18\nMoss Care: Good Vitality: 101\nBamboo Care: Good Vitality: 34\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  },
+  {
+   "id": "dst_cv1_20261212_0075",
+   "title": "Car Fleet Status",
+   "prompt": "Define a record type `Car` with fields `model` (Text), `year` (Int), `mileage` (Real), and `serviced` (Bool).\n\nCreate an array of 5 Cars with the following values:\n1. model: \"Sedan\", year: 2010, mileage: 120000.0, serviced: true\n2. model: \"Truck\", year: 2020, mileage: 15000.0, serviced: false\n3. model: \"Van\", year: 2015, mileage: 80000.0, serviced: true\n4. model: \"Coupe\", year: 2022, mileage: 5000.0, serviced: true\n5. model: \"SUV\", year: 2018, mileage: 45000.0, serviced: false\n\nDefine a helper function `getAgeLabel(currentYear: Int, year: Int): Text` that calculates `age = currentYear - year`. Return:\n- \"New\" if age < 5\n- \"Mid\" if age < 10\n- \"Old\" otherwise\n(Use 2024 as currentYear)\n\nDefine a helper function `getMaintenance(serviced: Bool, ageLabel: Text): Text` that returns:\n- \"OK\" if serviced is true\n- \"Check\" if serviced is false\n\nFor each Car, determine the `ageLabel` using the first helper, then the `maintenance` using the second helper. Then calculate `wear` as `mileage / (currentYear - year + 1)`.\n\nPrint each car's data on a single line in the format:\n`[MODEL] Age: [AGE_LABEL] Maint: [MAINT] Wear: [WEAR]`\n\nRules for printing:\n- `[MODEL]` is the model field.\n- `[AGE_LABEL]` is the calculated age label string.\n- `[MAINT]` is the calculated maintenance string.\n- `[WEAR]` is the calculated wear value printed with exactly 2 decimal places.\n- Lines should appear in the order 1 to 5.\n- Do not print trailing spaces.\n\nGive the record type methods of its own for these operations, and call them on each record.",
+   "expected_stdout": "Sedan Age: Old Maint: OK Wear: 8000.00\nTruck Age: New Maint: Check Wear: 3000.00\nVan Age: Mid Maint: OK Wear: 8000.00\nCoupe Age: New Maint: OK Wear: 1666.67\nSUV Age: Mid Maint: Check Wear: 6428.57\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "6 to 10 records written out in full in the statement, one per line, whose type carries the operations on it (a derived total, a status label, an update applied by a list of events written out in the statement), printing each record's state in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "record_methods"
+   ]
+  }
+ ]
+}
