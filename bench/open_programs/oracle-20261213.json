@@ -1,0 +1,23 @@
+{
+ "version": "open-programs-oracle-20261213",
+ "written": "2026-12-13",
+ "status": "replaces oracle-20261212.json for the oracle step (tools/aether_open_programs.py oracle --oracle-config); a change makes a new dated file, never an edit of this one. Verdicts under it are compared only with verdicts under it: every arm in a comparison is judged again under this file.",
+ "why": "The owner chose OpenRouter with new judges on 2026-12-13 (to judge gemma4-12b-v5 without waiting for the Mac that served Devstral). Devstral Small 2 is not on OpenRouter; Mistral Large 3 (2512) takes its place, a stronger model of the same family, as the owner asked for stronger judges on 2026-12-12. The second judge stays Qwen3.8-Flash-Next, now as OpenRouter's qwen/qwen3.8-flash (its Hugging Face id is Qwen/Qwen3.8-Flash-Next) on the Alibaba endpoint with reasoning off. Each model is pinned to one endpoint with no fallback, so every arm is judged by the same serving stack.",
+ "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification and its claimed stdout for the layout only, told to compute every value (as categories-20261211.json)",
+ "confirmed": "both implementations print the specification's expected stdout",
+ "spec_wrong": "both implementations print the same output, and it differs from the specification's",
+ "unresolved": "anything else (they differ from each other, one fails, one has no program, or one holds more than half of the claimed output's digit-bearing lines as fixed strings)",
+ "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
+ "models": [
+  "mistralai/mistral-large-2512",
+  "qwen/qwen3.8-flash"
+ ],
+ "models_note": "OpenRouter model ids. mistralai/mistral-large-2512 is pinned to the mistral/zdr endpoint (Mistral, zero data retention); qwen/qwen3.8-flash to alibaba/us-east-1. Neither model is under test.",
+ "order": [
+  "mistralai/mistral-large-2512",
+  "qwen/qwen3.8-flash"
+ ],
+ "second_only_if_first_ran": true,
+ "no_program_retries": 2,
+ "calls_note": "Mistral Large 3 first; Qwen3.8-Flash only where Mistral's program ran cleanly, since the verdict is unresolved otherwise. A reply that holds no program is retried at seeds 43 and 44."
+}

@@ -101,7 +101,9 @@ on the same categories and seeds.
 |---|---|---|---|
 | 2026-12-11 | trials of the tool, one program per category, not results: `qwen3.5-9b-mlx` returned no program (its budget went on thinking), `prism-coder-7b` wrote no parseable specification (3 of 3), Devstral wrote 7 and the oracle step ran on them (2 confirmed, 1 specification wrong, 4 unresolved) | `qwen3.5-9b-mlx`, `prism-coder-7b`, `mistralai/devstral-small-2-2512`, medium guide | not kept |
 | 2026-12-12 | first measured run, 140 specifications per model, judged under `oracle-20261212.json`: of 273 parsed specifications, 76 confirmed, 76 specification wrong, 121 unresolved (the result is below) | the Qwen4-35B-A3B fine-tune with no guide; its untrained base with the medium guide | `runs-20261212/` (gzipped runs, oracle file and report) |
-| 2026-12-12 | the v3f data plan's Step 0, generate step: the same fine-tune with the medium guide (generated); Gemma 4 12B seed 42 with no guide and with the small guide, and v4 with no guide (queued) | as listed | to come, with the oracle step |
+| 2026-12-12 | the v3f data plan's Step 0, generate step: the same fine-tune with the medium guide (generated); Gemma 4 12B seed 42 with no guide and with the small guide, and v4 with no guide (queued) | as listed | generated 2026-12-12 and 13; judged under `oracle-20261213.json` (`runs-20261213/`) |
+| 2026-12-13 | the oracle step moved to OpenRouter under `oracle-20261213.json` (owner: "OpenRouter, new judges"): Mistral Large 3 and Qwen3.8-Flash, each pinned to one endpoint; every arm judged again under it, the first run's two included | Gemma 4 12B seed 42 and v4 with no guide; Gemma v5 (trained on v3f) with no guide; the first run's two | `runs-20261213/` (the first run's runs stay in `runs-20261212/`) |
+| 2026-12-14 | three more arms judged under `oracle-20261213.json`, 904 specifications in that oracle file in all | the Qwen4 fine-tune with the medium guide; Gemma seed 42 with the small guide | `runs-20261213/` |
 
 ## First measured run (2026-12-12)
 
@@ -123,3 +125,25 @@ The fine-tune's failures are names and rules its training data lacks. It wrote
 12 times), and it put annotations on the `fn` line (ANN-001). Under half of all
 specifications are confirmed, so the oracle step grades few programs; the last
 rung's two counts are too small to tell the models apart.
+
+## Seven arms under oracle v3 (2026-12-13 and 14)
+
+`runs-20261213/report.md` holds the full tables; every arm is judged under
+`oracle-20261213.json`.
+
+| Arm | Specifications parsed | Compiles | Confirmed | Matches the oracle | Silent wrong |
+|---|---|---|---|---|---|
+| Gemma seed 42, no guide | 128 | 94 | 66 | 44 (67%) | 2 |
+| Gemma v4, no guide | 127 | 80 | 66 | 39 (59%) | 3 |
+| Gemma v5 (v3f), no guide | 109 | 85 | 55 | 37 (67%) | 6 |
+| Gemma seed 42, small guide | 130 | 79 | 44 | 25 (57%) | 3 |
+| Qwen4 fine-tune, no guide | 133 | 75 | 44 | 27 (61%) | 0 |
+| Qwen4 fine-tune, medium guide | 137 | 118 | 36 | 31 (86%) | 0 |
+| Qwen4 untrained, medium guide | 140 | 109 | 39 | 32 (82%) | 0 |
+
+More than half of every arm's 140 items are lost before a program is graded: the
+specification does not parse, or the judges show its output wrong, or they
+disagree. Gemma v5 writes code where the prompt asks for a prose specification
+(31 of 140 unparsed, 17 of 20 in contracts). Each arm is graded on its own
+specifications, 36 to 66 of them, so these counts compare models only loosely.
+That is why I9-F (below) decides.
