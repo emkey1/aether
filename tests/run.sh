@@ -3795,6 +3795,23 @@ if ! cmp -s $OUT/aether_bundle_expected.out $OUT/aether_bundle.out; then
     exit 1
 fi
 
+# A run-time error from a bundle starts "file:line:" as one from source does,
+# with the source's file name (the bundle keeps the name, not the directories).
+BUNDLE_DIR="$(mktemp -d)"
+if ! "$AETHER_BIN" --bundle "$CONTRACT_FAIL_PRE_FIXTURE" -o "$BUNDLE_DIR/pre" >$OUT/aether_bundle_pre_write.err 2>&1; then
+    echo "aether --bundle of the contract fixture failed" >&2
+    cat $OUT/aether_bundle_pre_write.err >&2
+    rm -rf "$BUNDLE_DIR"
+    exit 1
+fi
+(cd "$BUNDLE_DIR" && ./pre) >/dev/null 2>$OUT/aether_bundle_pre.err || true
+rm -rf "$BUNDLE_DIR"
+if ! grep -q "^$(basename "$CONTRACT_FAIL_PRE_FIXTURE"):[0-9]*: \[CON-001\] Aether @pre failed in inc: " $OUT/aether_bundle_pre.err; then
+    echo "a bundled program's run-time error has no file:line: prefix" >&2
+    cat $OUT/aether_bundle_pre.err >&2
+    exit 1
+fi
+
 # Data-driven fixtures (tests/fx/, tools/run_fixtures.py): run here as well so
 # a caller that execs this script by path (the umbrella's
 # Tests/run_aether_tests.sh) covers them too. The runner keeps going and lists
