@@ -3,7 +3,8 @@
 **Status: running on the fast path (2026-12-12).** On 2026-12-12 the owner said "we need to figure out how to get
 better results on the fine tunes", then "Yes, draft it" to a plan for the data and "Yes, go ahead" to the plan as
 drafted. Later that day he said the published models "need to be replaced ASAP" and chose the fast path ("Yes, fast
-path"). The amendment below replaces the plan where they differ.
+path"). On 2026-12-14 I9-F became the deciding reading. The amendments below replace the plan where they differ,
+and where the two differ, the later one wins.
 
 ## Amendment: the fast path (owner, 2026-12-12)
 
@@ -29,6 +30,24 @@ What the yes covers, as proposed to him:
 interval above zero, and the board and the fresh tasks within 3 points of the baseline. With one seed per side a
 difference is read against the earlier seed pairs' spread: two seeds of Gemma's recipe differed on 21 of 126 board
 first attempts (v2) and on 125 of 1,026 fresh tasks (v3). A model that passes is a release candidate; publishing it still needs the owner's go.
+
+## Amendment: I9-F decides (owner, 2026-12-14)
+
+On 2026-12-14 the owner said I9 "is what we are building these fine tunes to do.  So it is really the most
+important benchmark", and "Yes, build it please" to a fixed-spec I9 that decides (D126). This replaces the reading
+above, for every v3f model not yet read and for those already read:
+
+- **Primary:** I9-F's paired difference in passes against the same baseline as above (Gemma v5 against seed 42;
+  Qwen4 v2 and Flash-Next v2 against the published v1), with a 95% bootstrap interval above zero. The frozen set is
+  `bench/open_programs/fixed-20261214.json` (sha256 9960e97fa8339dc0): 40 specifications for each of I9's seven
+  categories, written by DeepSeek V4.1 Flash with the medium guide and kept only when both judges print the expected
+  stdout (`oracle-20261214.json`). It was frozen before any model under test answered it.
+- **Guards, 3 points each:** the board, the fresh tasks, and the feature suite (the primary reading until now).
+- **Reported:** the open I9, the published Gemma v3, and the untuned Qwen4 with the medium guide (does fine-tuning
+  beat the guide on I9-F?).
+
+Each model runs I9-F on the training host, one job at a time, from its shipped GGUF with no guide. Readings already
+taken stay in the record and no longer decide.
 
 ## The question
 
