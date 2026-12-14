@@ -24,8 +24,27 @@ server, the queue that serves the oracle models):
             programs' diagnostics, invented names, and a near-duplicate check
             against the training corpus. Reported, not deciding.
 
+I9-F, the fixed-specification lap (D126), is the deciding form: every model
+writes programs for one frozen set of judge-confirmed specifications, so two
+models are compared item by item.
+
+  generate --specs-only    a spec writer (a model neither under test nor a
+            judge) writes specifications only, as the first step above.
+  oracle    as above, over the writer's run.
+  freeze    per category, the first N specifications in index order that the
+            oracle confirmed, written to a dated fixed-spec file.
+  generate --specs FILE    the model under test writes one program per frozen
+            specification, with the benchmark's first-attempt prompt (as the
+            second step above). No oracle is needed: the expected stdout is
+            already confirmed.
+  report --specs FILE      passes per run and category (prints the confirmed
+            output, and does not hold most of its digit-bearing lines as fixed
+            strings), and --pair NEW:OLD paired differences with a bootstrap
+            interval and McNemar's exact test.
+
 The programs are model outputs and do not become training data without the
-owner's decision (D98).
+owner's decision (D98). The frozen specifications never become training data
+and are never read for task writing.
 """
 
 from __future__ import annotations
@@ -33,7 +52,9 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import pathlib
+import random
 import re
 import sys
 import tempfile
@@ -47,6 +68,13 @@ import aether_doc_bench as adb  # noqa: E402
 
 REPO_ROOT = adb.REPO_ROOT
 SCHEMA = "aether-open-programs/1"
+FIXED_SCHEMA = "aether-open-programs-fixed/1"
+SPEC_FIELDS = ("title", "specification", "expected_stdout")
+
+
+def spec_sha256(spec: dict[str, Any]) -> str:
+    """The specification's identity, as the oracle keys it."""
+    return adb.sha256_text(json.dumps({k: spec[k] for k in SPEC_FIELDS}, sort_keys=True))
 
 
 # --------------------------------------------------------------------------- files
@@ -218,6 +246,12 @@ def copied_lines(source: str, expected_stdout: str) -> tuple[int, int]:
     return sum(1 for ln in lines if ln in source), len(lines)
 
 
+def is_copied(copied: Any) -> bool:
+    """More than half of the digit-bearing expected lines held as fixed strings: printed, not computed."""
+    got, of = copied or (0, 0)
+    return bool(of and got * 2 > of)
+
+
 # --------------------------------------------------------------------------- parsing replies
 
 # Headings may carry Markdown emphasis or heading marks (`**TITLE:**`, `## SPECIFICATION:`): formatting, not content.
@@ -316,8 +350,35 @@ def item_key(cat_id: str, index: int) -> str:
     return f"{cat_id}-{index:02d}"
 
 
+def program_step(key: str, spec: dict[str, Any], dest: adb.Destination, doc_name: str, doc_text: str,
+                 cats: dict[str, Any], args: argparse.Namespace, item: dict[str, Any]) -> bool:
+    """The model under test writes the program for one specification in a fresh call, with the benchmark's own
+    first-attempt prompt, and the program is graded. False when the call failed (the item is retried on resume)."""
+    task = adb.Task(task_id=f"open_{key}", title=spec["title"], prompt=spec["specification"],
+                    expected_stdout=spec["expected_stdout"])
+    pp = adb.build_prompt(doc_name, doc_text, task)
+    pc = cats.get("program_call", {})
+    preply = call_model(pp, dest, float(pc.get("temperature", 0.0)), pc.get("seed", 42), args.max_tokens)
+    item["program_reply"] = preply
+    if preply["error"]:
+        return False
+    source = adb.sanitize_code(preply["text"] or "", "aether")
+    item["source_code"] = source
+    if source.strip():
+        item["grade"] = grade_program(f"open_{key}".replace("-", "_"), source, spec["expected_stdout"], args)
+        item["copied"] = list(copied_lines(source, spec["expected_stdout"]))
+    else:  # e.g. the budget went on hidden reasoning: no program, which counts as not compiling
+        item["grade"] = {"compiled": False, "no_program": True, "runs_cleanly": False, "prints_spec": False,
+                         "prints_spec_exact": False, "compile_stderr": "", "compile_diagnostics": None}
+    return True
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     cats = load_categories(args.categories)
+    fixed = load_fixed_specs(args.specs, cats) if args.specs else None
+    if fixed and args.specs_only:
+        raise SystemExit("--specs (programs for frozen specifications) and --specs-only (a spec writer) exclude each other")
+    mode = "fixed" if fixed else ("specs_only" if args.specs_only else None)
     dests = load_destinations(args.destinations_config)
     if len(dests) != 1:
         raise SystemExit("generate takes a destinations file with exactly one destination (the model under test)")
@@ -346,15 +407,40 @@ def cmd_generate(args: argparse.Namespace) -> int:
         "aether_version": version[0] if version else None, "aether_sha256": args.binary_sha256,
         "sandbox_deny": args.sandbox_deny,
     }
+    # Only the modes and settings that differ from the first measured runs add keys, so those runs resume unchanged.
+    if mode:
+        header["mode"] = mode
+    if args.seed_base is not None:
+        header["spec_seed_base"] = args.seed_base
+    if fixed:
+        header.update(specs_file=pathlib.Path(fixed["_path"]).name, specs_version=fixed["version"],
+                      specs_sha256=fixed["_sha256"])
     if out is None:
         out = {**header, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "items": {}}
     else:
-        for key in ("categories_sha256", "destination", "model", "docs", "doc_sha256", "aether_sha256"):
-            if out.get(key) != header[key]:
-                raise SystemExit(f"resume: {key} differs ({out.get(key)!r} in {args.out}, {header[key]!r} now)")
+        for key in ("categories_sha256", "destination", "model", "docs", "doc_sha256", "aether_sha256",
+                    "mode", "spec_seed_base", "specs_sha256"):
+            if out.get(key) != header.get(key):
+                raise SystemExit(f"resume: {key} differs ({out.get(key)!r} in {args.out}, {header.get(key)!r} now)")
     items = out["items"]
-    n = args.limit_per_category or cats["programs_per_category"]
+    if fixed:
+        generate_fixed(args, cats, fixed, dest, doc_name, doc_text, out)
+    else:
+        generate_open(args, cats, dest, doc_name, doc_text, out, specs_only=args.specs_only)
+    out["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    save_json(args.out, out)
+    left = [k for k, v in items.items() if not v.get("done")]
+    print(f"done: {sum(1 for v in items.values() if v.get('done'))} items, {len(left)} to retry on resume")
+    return 0 if not left else 3
+
+
+def generate_open(args: argparse.Namespace, cats: dict[str, Any], dest: adb.Destination, doc_name: str,
+                  doc_text: str, out: dict[str, Any], specs_only: bool) -> None:
+    """The model writes its own specifications, then (unless specs_only) a program for each."""
+    items = out["items"]
+    n = args.per_category or args.limit_per_category or cats["programs_per_category"]
     sc = cats["spec_call"]
+    seed_base = args.seed_base if args.seed_base is not None else int(sc["seed_base"])
     only = set(args.only.split(",")) if args.only else None
     for ci, cat in enumerate(cats["categories"]):
         if only and cat["id"] not in only:
@@ -366,7 +452,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
                 continue
             earlier = [items[item_key(cat["id"], j)]["spec"]["title"] for j in range(i)
                        if items.get(item_key(cat["id"], j), {}).get("spec")]
-            seed = int(sc["seed_base"]) + 1000 * ci + i
+            seed = seed_base + 1000 * ci + i
             sp = spec_prompt(doc_name, doc_text, cat, cats["features"], earlier)
             reply = call_model(sp, dest, float(sc["temperature"]), seed, args.max_tokens)
             item = {"category": cat["id"], "index": i, "spec_seed": seed, "spec_prompt_sha256": adb.sha256_text(sp),
@@ -380,25 +466,12 @@ def cmd_generate(args: argparse.Namespace) -> int:
             item["spec"] = spec
             item["spec_parse_error"] = why or None
             if spec is not None:
-                item["spec_sha256"] = adb.sha256_text(json.dumps(spec, sort_keys=True))
-                task = adb.Task(task_id=f"open_{key}", title=spec["title"], prompt=spec["specification"],
-                                expected_stdout=spec["expected_stdout"])
-                pp = adb.build_prompt(doc_name, doc_text, task)
-                pc = cats.get("program_call", {})
-                preply = call_model(pp, dest, float(pc.get("temperature", 0.0)), pc.get("seed", 42), args.max_tokens)
-                item["program_reply"] = preply
-                if preply["error"]:
+                item["spec_sha256"] = spec_sha256(spec)
+                if not specs_only and not program_step(key, spec, dest, doc_name, doc_text, cats, args, item):
                     items[key] = item
                     save_json(args.out, out)
-                    print(f"{key}: program call failed: {preply['error'][:160]}", flush=True)
+                    print(f"{key}: program call failed: {item['program_reply']['error'][:160]}", flush=True)
                     continue
-                source = adb.sanitize_code(preply["text"] or "", "aether")
-                item["source_code"] = source
-                if source.strip():
-                    item["grade"] = grade_program(f"open_{key}".replace("-", "_"), source, spec["expected_stdout"], args)
-                else:  # e.g. the budget went on hidden reasoning: no program, which counts as not compiling
-                    item["grade"] = {"compiled": False, "no_program": True, "runs_cleanly": False, "prints_spec": False,
-                                     "prints_spec_exact": False, "compile_stderr": "", "compile_diagnostics": None}
             item["done"] = True
             items[key] = item
             save_json(args.out, out)
@@ -406,11 +479,37 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print(f"{key}: {'spec ok' if spec else 'spec unparsed (' + why + ')'}"
                   + (f"; compiles={g.get('compiled')} clean={g.get('runs_cleanly')} prints_spec={g.get('prints_spec')}" if g else ""),
                   flush=True)
-    out["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    save_json(args.out, out)
-    left = [k for k, v in items.items() if not v.get("done")]
-    print(f"done: {sum(1 for v in items.values() if v.get('done'))} items, {len(left)} to retry on resume")
-    return 0 if not left else 3
+
+
+def generate_fixed(args: argparse.Namespace, cats: dict[str, Any], fixed: dict[str, Any], dest: adb.Destination,
+                   doc_name: str, doc_text: str, out: dict[str, Any]) -> None:
+    """One program per frozen specification, in the file's order."""
+    items = out["items"]
+    only = set(args.only.split(",")) if args.only else None
+    seen: Counter = Counter()
+    for s in fixed["specs"]:
+        cat = s["category"]
+        if only and cat not in only:
+            continue
+        seen[cat] += 1
+        if args.limit_per_category and seen[cat] > args.limit_per_category:
+            continue
+        key = s["id"]
+        if (items.get(key) or {}).get("done"):
+            continue
+        spec = {k: s[k] for k in SPEC_FIELDS}
+        item = {"category": cat, "index": s["index"], "spec": spec, "spec_sha256": s["spec_sha256"], "done": False}
+        ok = program_step(key, spec, dest, doc_name, doc_text, cats, args, item)
+        items[key] = item
+        if not ok:
+            save_json(args.out, out)
+            print(f"{key}: program call failed: {item['program_reply']['error'][:160]}", flush=True)
+            continue
+        item["done"] = True
+        save_json(args.out, out)
+        g = item["grade"]
+        print(f"{key}: compiles={g.get('compiled')} clean={g.get('runs_cleanly')} prints_spec={g.get('prints_spec')}"
+              f" copied={is_copied(item.get('copied'))}", flush=True)
 
 
 # --------------------------------------------------------------------------- oracle
@@ -527,8 +626,7 @@ def oracle_verdict(spec: dict[str, Any], rec: dict[str, Any], models: list[str])
         run = impl.get("run") or {}
         if impl.get("error") or not impl.get("source_code") or run.get("returncode") != 0 or run.get("timed_out"):
             return "unresolved"
-        got, of = impl.get("copied") or (0, 0)
-        if of and got * 2 > of:  # most digit-bearing claimed lines held as fixed strings: not an implementation
+        if is_copied(impl.get("copied")):  # most digit-bearing claimed lines held as fixed strings: not an implementation
             return "unresolved"
         outs.append(normalize_output(run.get("stdout") or ""))
     if all(o == normalize_output(spec["expected_stdout"]) for o in outs):
@@ -536,6 +634,288 @@ def oracle_verdict(spec: dict[str, Any], rec: dict[str, Any], models: list[str])
     if outs[0] == outs[1]:
         return "spec_wrong"
     return "unresolved"
+
+
+# --------------------------------------------------------------------------- I9-F: fixed specifications
+
+def load_fixed_specs(path: pathlib.Path, cats: dict[str, Any]) -> dict[str, Any]:
+    """A frozen fixed-spec file, checked: made under this category file, ids unique, every text unchanged."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("schema", "version", "categories_sha256", "writer", "oracle", "per_category", "specs"):
+        if key not in doc:
+            raise SystemExit(f"{path}: missing {key!r}")
+    if doc["schema"] != FIXED_SCHEMA:
+        raise SystemExit(f"{path}: schema {doc['schema']!r}, not {FIXED_SCHEMA!r}")
+    if doc["categories_sha256"] != cats["_sha256"]:
+        raise SystemExit(f"{path} was frozen under another category file")
+    ids = [s["id"] for s in doc["specs"]]
+    if len(set(ids)) != len(ids):
+        raise SystemExit(f"{path}: repeated specification ids")
+    known = {c["id"] for c in cats["categories"]}
+    for s in doc["specs"]:
+        if s["category"] not in known:
+            raise SystemExit(f"{path}: {s['id']} names an unknown category {s['category']!r}")
+        if spec_sha256(s) != s["spec_sha256"]:
+            raise SystemExit(f"{path}: {s['id']}'s text does not match its spec_sha256")
+    doc["_sha256"] = adb.sha256_file(path)
+    doc["_path"] = adb.display_path(path)
+    return doc
+
+
+def cmd_freeze(args: argparse.Namespace) -> int:
+    """Per category, the first N specifications in index order that both judges confirmed, from a spec writer's
+    --specs-only runs and the oracle files that judged them."""
+    cats = load_categories(args.categories)
+    verdicts: dict[str, dict[str, Any]] = {}
+    oracle_meta = None
+    oracle_files = []
+    for p in args.oracle:
+        o = load_json(p, None)
+        if not o:
+            raise SystemExit(f"no oracle file at {p}")
+        if o.get("categories_sha256") != cats["_sha256"]:
+            raise SystemExit(f"{p} was made under another category file")
+        meta = {"oracle_config": o.get("oracle_config"), "models": o.get("models")}
+        if oracle_meta is None:
+            oracle_meta = meta
+        elif meta != oracle_meta:
+            raise SystemExit(f"{p} was judged under another oracle file or other models")
+        for sha, rec in o["specs"].items():
+            if any((impl or {}).get("error") for impl in rec.get("impls", {}).values()):
+                raise SystemExit(f"{p}: {sha[:12]} has an implementation to retry; resume the oracle first")
+            verdicts[sha] = rec
+        oracle_files.append({"file": p.name, "sha256": adb.sha256_file(p)})
+    writer = None
+    runs = []
+    items: list[dict[str, Any]] = []
+    for p in args.run:
+        run = load_json(p, None)
+        if not run:
+            raise SystemExit(f"no run at {p}")
+        if run.get("categories_sha256") != cats["_sha256"]:
+            raise SystemExit(f"{p} was made with another category file")
+        if run.get("mode") != "specs_only":
+            raise SystemExit(f"{p} is not a spec writer's run (generate --specs-only)")
+        w = {k: run.get(k) for k in ("destination", "model", "docs", "doc_sha256", "spec_seed_base")}
+        if writer is None:
+            writer = w
+        elif w != writer:
+            raise SystemExit(f"{p} was written by another writer or with other settings")
+        runs.append({"file": p.name, "sha256": adb.sha256_file(p)})
+        items.extend(run["items"].values())
+    n = args.per_category
+    counts: dict[str, dict[str, int]] = {}
+    chosen: list[dict[str, Any]] = []
+    short = []
+    seen: set[str] = set()
+    for cat in cats["categories"]:
+        mine = sorted((it for it in items if it.get("category") == cat["id"]), key=lambda it: it["index"])
+        c = Counter(written=len(mine))
+        picked = []
+        for it in mine:
+            if not it.get("done"):
+                raise SystemExit(f"{item_key(cat['id'], it['index'])} is not done; resume the writer first")
+            spec = it.get("spec")
+            if not spec:
+                c["unparsed"] += 1
+                continue
+            sha = it["spec_sha256"]
+            rec = verdicts.get(sha)
+            if rec is None or not rec.get("verdict"):
+                raise SystemExit(f"{item_key(cat['id'], it['index'])} has no verdict; judge every writer run first")
+            c[rec["verdict"]] += 1
+            if rec["verdict"] != "confirmed":
+                continue
+            if sha in seen:  # the same text twice: kept once
+                c["repeat"] += 1
+                continue
+            seen.add(sha)
+            if len(picked) < n:
+                picked.append({"id": item_key(cat["id"], it["index"]), "category": cat["id"], "index": it["index"],
+                               **{k: spec[k] for k in SPEC_FIELDS}, "spec_sha256": sha})
+        counts[cat["id"]] = dict(c)
+        if len(picked) < n:
+            short.append(f"{cat['id']} ({len(picked)} of {n})")
+        chosen.extend(picked)
+    for cid, c in counts.items():
+        print(f"{cid}: " + ", ".join(f"{k} {v}" for k, v in c.items()))
+    if short:
+        raise SystemExit("too few confirmed specifications: " + ", ".join(short)
+                         + "; write more in those categories (--per-category) and judge them")
+    doc = {
+        "schema": FIXED_SCHEMA,
+        "version": args.version,
+        "written": time.strftime("%Y-%m-%d", time.gmtime()),
+        "status": "frozen for I9-F (D126): a change makes a new dated file, never an edit of this one. "
+                  "The specifications never become training data and are never read for task writing.",
+        "categories_version": cats["version"],
+        "categories_sha256": cats["_sha256"],
+        "writer": {**(writer or {}), "runs": runs},
+        "oracle": {**(oracle_meta or {}), "files": oracle_files},
+        "selection": f"per category, the first {n} specifications in index order whose verdict is confirmed "
+                     "(both judges' Python prints the expected stdout); a text written twice is kept once",
+        "per_category": n,
+        "counts": counts,
+        "pass_rule": "a program passes when it compiles, exits 0 within the time limit, prints the expected stdout "
+                     "(the category file's comparison), and does not hold more than half of the expected output's "
+                     "digit-bearing lines as fixed strings",
+        "specs": chosen,
+    }
+    save_json(args.out, doc)
+    print(f"froze {len(chosen)} specifications ({n} per category) in {args.out}")
+    return 0
+
+
+def fixed_rows(run: dict[str, Any], fixed: dict[str, Any], cats: dict[str, Any]) -> list[dict[str, Any]]:
+    feats = cats["features"]
+    req_of = {c["id"]: c["requires"] for c in cats["categories"]}
+    rows = []
+    for s in fixed["specs"]:
+        item = run["items"].get(s["id"]) or {}
+        if not item.get("done"):
+            rows.append({"id": s["id"], "category": s["category"], "missing": True, "passes": False})
+            continue
+        grade = item.get("grade") or {}
+        src = item.get("source_code") or ""
+        used = features_used(src, feats) if src else {}
+        copied = bool(src) and is_copied(copied_lines(src, s["expected_stdout"]))
+        prints = bool(grade.get("prints_spec"))
+        clean = bool(grade.get("runs_cleanly"))
+        rows.append({
+            "id": s["id"], "category": s["category"], "missing": False,
+            "no_program": bool(grade.get("no_program")), "compiled": bool(grade.get("compiled")),
+            "runs_cleanly": clean, "prints_spec": prints, "copied": copied and prints,
+            "passes": prints and not copied, "silent_wrong": clean and not prints,
+            "code": primary_code(grade) if grade and not prints else None,
+            "message": (primary_message(grade) if grade and not clean else "")[:300],
+            "required_used": sum(1 for f in req_of[s["category"]] if used.get(f)), "required": len(req_of[s["category"]]),
+            "features": sorted(f for f, v in used.items() if v),
+            "lines": len([ln for ln in src.splitlines() if ln.strip()]),
+        })
+    return rows
+
+
+def mcnemar_exact(b: int, c: int) -> float:
+    """Two-sided exact McNemar p on the discordant pairs."""
+    n = b + c
+    if n == 0:
+        return 1.0
+    k = min(b, c)
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * tail)
+
+
+def paired_difference(new: list[bool], old: list[bool], seed: int = 7, resamples: int = 20000) -> dict[str, Any]:
+    """new minus old in points, with a percentile bootstrap interval over the specifications."""
+    n = len(new)
+    diffs = [int(a) - int(b) for a, b in zip(new, old)]
+    rng = random.Random(seed)
+    boots = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(resamples))
+    lo, hi = boots[int(0.025 * resamples)], boots[int(0.975 * resamples) - 1]
+    new_only = sum(1 for a, b in zip(new, old) if a and not b)
+    old_only = sum(1 for a, b in zip(new, old) if b and not a)
+    return {"n": n, "both": sum(1 for a, b in zip(new, old) if a and b), "new_only": new_only, "old_only": old_only,
+            "neither": sum(1 for a, b in zip(new, old) if not a and not b),
+            "difference": 100.0 * sum(diffs) / n, "low": 100.0 * lo, "high": 100.0 * hi,
+            "mcnemar_p": mcnemar_exact(new_only, old_only),
+            "reading": "better" if lo > 0 else ("worse" if hi < 0 else "not separable")}
+
+
+def cmd_report_fixed(args: argparse.Namespace) -> int:
+    cats = load_categories(args.categories)
+    fixed = load_fixed_specs(args.specs, cats)
+    runs = []
+    for p in args.run:
+        run = load_json(p, None)
+        if not run:
+            raise SystemExit(f"no run at {p}")
+        if run.get("mode") != "fixed" or run.get("specs_sha256") != fixed["_sha256"]:
+            raise SystemExit(f"{p} is not a run of {fixed['_path']} (generate --specs)")
+        name = args.names[len(runs)] if args.names and len(args.names) > len(runs) else p.stem
+        runs.append((name, run, fixed_rows(run, fixed, cats)))
+    by_name = {name: rows for name, _, rows in runs}
+    n = len(fixed["specs"])
+    w = fixed["writer"]
+    out = [f"# I9-F, fixed specifications: {fixed['version']}", ""]
+    out.append(f"Fixed-spec file `{fixed['_path']}` (sha256 {fixed['_sha256'][:16]}): {n} specifications, "
+               f"{fixed['per_category']} per category, written by `{w.get('model')}` (guide `{w.get('docs')}`) and confirmed "
+               f"by both judges ({', '.join('`' + m + '`' for m in fixed['oracle'].get('models') or [])}). "
+               "First attempt only; no repairs. Deciding (D126).")
+    out.append("")
+    out.append("A program passes when it compiles, runs cleanly and prints the confirmed output, without holding more "
+               "than half of the output's digit-bearing lines as fixed strings (counted under Copied).")
+    out.append("")
+    out.append("| Run | Model | Guide | Passes | Compiles | Runs cleanly | Silent wrong | Copied output | No program | Required features used |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|")
+    summary = {}
+    for name, run, rows in runs:
+        missing = sum(r["missing"] for r in rows)
+        done = [r for r in rows if not r["missing"]]
+        S = {"missing": missing, "passes": sum(r["passes"] for r in done), "compiled": sum(r["compiled"] for r in done),
+             "runs_cleanly": sum(r["runs_cleanly"] for r in done), "silent_wrong": sum(r["silent_wrong"] for r in done),
+             "copied": sum(r["copied"] for r in done), "no_program": sum(r["no_program"] for r in done),
+             "required_used": sum(r["required_used"] for r in done if r["lines"]),
+             "required_total": sum(r["required"] for r in done if r["lines"])}
+        summary[name] = S
+        label = name + (f" (incomplete: {missing} missing)" if missing else "")
+        out.append(f"| {label} | `{run.get('model')}` | {run.get('docs')} | {pct(S['passes'], n)} | {pct(S['compiled'], n)} | "
+                   f"{pct(S['runs_cleanly'], n)} | {S['silent_wrong']} | {S['copied']} | {S['no_program']} | "
+                   f"{pct(S['required_used'], S['required_total'])} |")
+    out.append("")
+    out.append("Passes by category (of " + str(fixed["per_category"]) + "):")
+    out.append("")
+    out.append("| Category | " + " | ".join(name for name, _, _ in runs) + " |")
+    out.append("|---|" + "---|" * len(runs))
+    for cat in cats["categories"]:
+        cells = [str(sum(r["passes"] for r in rows if r["category"] == cat["id"])) for _, _, rows in runs]
+        out.append(f"| {cat['name']} | " + " | ".join(cells) + " |")
+    out.append("")
+    pairs = {}
+    if args.pair:
+        out.append("Paired, new minus old (95% percentile bootstrap over the specifications, seed 7, 20,000 resamples; "
+                   "McNemar's exact test on the discordant pairs). Better: the interval is above zero.")
+        out.append("")
+        out.append("| New − old | Both pass | New only | Old only | Neither | Difference (points) | 95% interval | McNemar p | Reading |")
+        out.append("|---|---|---|---|---|---|---|---|---|")
+        for pr in args.pair:
+            new, _, old = pr.partition(":")
+            if new not in by_name or old not in by_name:
+                raise SystemExit(f"--pair {pr}: name runs from --names ({', '.join(by_name)})")
+            if summary[new]["missing"] or summary[old]["missing"]:
+                out.append(f"| {new} − {old} | incomplete | | | | | | | |")
+                continue
+            d = paired_difference([r["passes"] for r in by_name[new]], [r["passes"] for r in by_name[old]])
+            pairs[pr] = d
+            out.append(f"| {new} − {old} | {d['both']} | {d['new_only']} | {d['old_only']} | {d['neither']} | "
+                       f"{d['difference']:+.1f} | [{d['low']:+.1f}, {d['high']:+.1f}] | {d['mcnemar_p']:.3g} | {d['reading']} |")
+        out.append("")
+    for name, run, rows in runs:
+        out.append(f"## {name}")
+        out.append("")
+        out.append(f"Model `{run.get('model')}`, guide `{run.get('docs')}`, grader `{run.get('aether_version')}` "
+                   f"(sha256 {str(run.get('aether_sha256'))[:16]}).")
+        out.append("")
+        codes = Counter(r["code"] or ("no program" if r["no_program"] else "(no code)" if not r["runs_cleanly"] else "ran, wrong output")
+                        for r in rows if not r["missing"] and not r["prints_spec"])
+        out.append("Failing programs by first diagnostic: " + (", ".join(f"{c} {k}" for c, k in codes.most_common(15)) or "none") + ".")
+        invented = Counter()
+        for r in rows:
+            m = re.search(r"identifier '([^']+)' not in scope", r.get("message") or "")
+            if m:
+                invented[m.group(1)] += 1
+        if invented:
+            out.append("")
+            out.append("Names not in scope (what it reached for): " + ", ".join(f"`{k}` {v}" for k, v in invented.most_common(20)) + ".")
+        out.append("")
+    md = "\n".join(out) + "\n"
+    if args.out_md:
+        args.out_md.write_text(md, encoding="utf-8")
+    if args.out_json:
+        save_json(args.out_json, {"schema": FIXED_SCHEMA, "step": "report", "specs_sha256": fixed["_sha256"],
+                                  "runs": {name: {"summary": summary[name], "rows": rows} for name, _, rows in runs},
+                                  "pairs": pairs})
+    sys.stdout.write(md)
+    return 0
 
 
 # --------------------------------------------------------------------------- report
@@ -723,6 +1103,8 @@ def render_markdown(runs: list[tuple[str, dict[str, Any], dict[str, Any]]], cats
 
 
 def cmd_report(args: argparse.Namespace) -> int:
+    if args.specs:
+        return cmd_report_fixed(args)
     cats = load_categories(args.categories)
     oracle = load_json(args.oracle, None) if args.oracle else None
     corpus = load_corpus(args.corpus) if args.corpus else None
@@ -762,6 +1144,12 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--max-tokens", type=int, default=None)
     g.add_argument("--limit-per-category", type=int, default=None, help="for a trial only")
     g.add_argument("--only", help="comma-separated category ids, for a trial only")
+    g.add_argument("--specs-only", action="store_true",
+                   help="a spec writer: specifications only, no programs (I9-F's first step)")
+    g.add_argument("--per-category", type=int, default=None, help="specifications per category (default: the category file's)")
+    g.add_argument("--seed-base", type=int, default=None, help="the specification seeds' base (default: the category file's)")
+    g.add_argument("--specs", type=pathlib.Path, default=None,
+                   help="a frozen fixed-spec file: one program per specification, no specification step (I9-F)")
     g.add_argument("--out", type=pathlib.Path, required=True)
 
     o = sub.add_parser("oracle", help="Python implementations by the two oracle models")
@@ -776,6 +1164,14 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--timeout-seconds", type=int, default=20)
     o.add_argument("--out", type=pathlib.Path, required=True)
 
+    f = sub.add_parser("freeze", help="I9-F: the first N confirmed specifications per category, frozen to a file")
+    f.add_argument("--categories", type=pathlib.Path, default=default_cats)
+    f.add_argument("--run", type=pathlib.Path, action="append", required=True, help="a spec writer's --specs-only run")
+    f.add_argument("--oracle", type=pathlib.Path, action="append", required=True)
+    f.add_argument("--per-category", type=int, default=40)
+    f.add_argument("--version", required=True, help="e.g. open-programs-fixed-20261214")
+    f.add_argument("--out", type=pathlib.Path, required=True)
+
     r = sub.add_parser("report", help="the ladder and the side measures")
     r.add_argument("--categories", type=pathlib.Path, default=default_cats)
     r.add_argument("--run", type=pathlib.Path, action="append", required=True)
@@ -784,12 +1180,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--corpus", type=pathlib.Path, action="append")
     r.add_argument("--out-md", type=pathlib.Path)
     r.add_argument("--out-json", type=pathlib.Path)
+    r.add_argument("--specs", type=pathlib.Path, help="a fixed-spec file: report I9-F runs of it")
+    r.add_argument("--pair", action="append", help="NEW:OLD, two names from --names (with --specs)")
 
     args = ap.parse_args(argv)
     if args.cmd == "generate":
         return cmd_generate(args)
     if args.cmd == "oracle":
         return cmd_oracle(args)
+    if args.cmd == "freeze":
+        return cmd_freeze(args)
     return cmd_report(args)
 
 

@@ -28,3 +28,8 @@ training/out_cs_aug2/aether_training_mix.json aa0e7615aecf  # home path in pre-e
 training/out_cs_aug2/aether_training_mix.json ff1c210431df  # home path in pre-existing tooling or notes (line 4 at adoption)
 training/out_cs_aug2/aether_training_mix.json 8330a99b3062  # home path in pre-existing tooling or notes (line 5 at adoption)
 training/training_runs/mistral24b-cs-aug2-builtins.md e96d8d2d72a0  # home path in pre-existing tooling or notes (line 101 at adoption)
+
+# I9-F's frozen set (2026-12-14): a seed variety's name in one model-written specification (records-08) matches a
+# private term by accident; the file is frozen, so the two lines are allowed rather than edited.
+bench/open_programs/fixed-20261214.json 7cb2651de98b  # records-08 specification, a plant name (line 548 at adoption)
+bench/open_programs/fixed-20261214.json b6cd18d228f5  # records-08 expected stdout, the same name (line 549 at adoption)

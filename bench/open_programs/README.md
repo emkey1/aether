@@ -2,8 +2,9 @@
 
 What does a model write when it chooses the program? Every board and pool hands
 the model a task. This one asks the model to design a program of its own in a
-named category, then write it. Roadmap item I9; decisions D98 (the design) and
-D125 (started on 2026-12-11, ahead of B5's ledger and I1's pool).
+named category, then write it. Roadmap item I9; decisions D98 (the design),
+D125 (started on 2026-12-11, ahead of B5's ledger and I1's pool) and D126 (I9-F,
+programs for one frozen set of specifications, decides; 2026-12-14).
 
 ## Fixed before the first run
 
@@ -87,13 +88,87 @@ Output is compared after normalising: CRLF becomes LF, trailing spaces are
 removed from each line, and trailing blank lines are dropped. The exact
 comparison is recorded beside it.
 
-**Rule:** the results are reported, never deciding. Two models are compared only
-on the same categories and seeds.
+**Rule:** the open form's results are reported, never deciding; I9-F decides
+(D126, below). Two models are compared only on the same categories and seeds.
+
+## I9-F: fixed specifications (D126, deciding)
+
+The open I9 asks each model to invent a task and work out its output by hand.
+That is not the use case, and more than half of every arm's 140 items were lost
+there (see the oracle v3 results at the end). Each model was also graded only
+on its own tasks. I9-F keeps the categories and takes that step away from the
+models under test:
+
+1. **Writing.** A third model family, neither under test nor a judge, writes
+   specifications only (`destinations.writer-20261214.json`: DeepSeek V4.1 Flash
+   on one OpenRouter endpoint, reasoning at medium effort, with the medium guide).
+   It uses I9's specification prompt and the category file's temperature, with
+   seeds from 20000.
+2. **Judging.** The oracle step runs under `oracle-20261214.json`: the judges of
+   `oracle-20261213.json`, each also told that Aether prints a Bool as `true` or
+   `false` and that the sandbox runs Python 3.9. Without that paragraph, 44 of
+   60 file-effect specifications were unresolved, 36 of them for those two
+   reasons.
+3. **Freezing.** For each category, the first 40 specifications in index order
+   that both judges confirmed go to `fixed-20261214.json`. Its `counts` record
+   how many were written, parsed, confirmed and kept. The file is frozen: a
+   change makes a new dated file.
+4. **Programs.** Every model under test writes one program per frozen
+   specification, with the benchmark's first-attempt prompt and its usual guide
+   setting: first try, no repairs, temperature 0, seed 42. No oracle is needed.
+5. **The report.** A program passes when it compiles, runs cleanly and prints
+   the confirmed output. It must not hold more than half of the output's
+   digit-bearing lines as fixed strings: the prompt shows the expected output,
+   and such a program prints it without computing it. `--pair NEW:OLD` gives the
+   paired difference with a 95% bootstrap interval (seed 7, 20,000 resamples)
+   and McNemar's exact test.
+
+```sh
+python3 tools/aether_open_programs.py generate --specs-only --per-category 60 --seed-base 20000 \
+    --only CAT --docs medium --destinations-config bench/open_programs/destinations.writer-20261214.json \
+    --aether-bin build/aether --out writer.CAT.json
+python3 tools/aether_open_programs.py oracle --oracle-destinations bench/open_programs/destinations.oracles-20261213.json \
+    --oracle-config bench/open_programs/oracle-20261214.json --run writer.CAT.json --out oracle2.CAT.json
+python3 tools/aether_open_programs.py freeze --run writer.text.json --oracle oracle2.text.json ... \
+    --per-category 40 --version open-programs-fixed-20261214 --out bench/open_programs/fixed-20261214.json
+python3 tools/aether_open_programs.py generate --specs bench/open_programs/fixed-20261214.json \
+    --destinations-config DEST.json --docs none --aether-bin build/aether --out MODEL.json
+python3 tools/aether_open_programs.py report --specs bench/open_programs/fixed-20261214.json \
+    --run new.json --run old.json --names new old --pair new:old --out-md report.md --out-json report.json
+```
+
+**The frozen set** (2026-12-14, sha256 9960e97fa8339dc0): 280 specifications.
+The specifications have a median of 1,315 characters and 7 output lines.
+
+| Category | Written | Confirmed | Spec wrong | Unresolved |
+|---|---|---|---|---|
+| Text processing | 60 | 55 | 0 | 5 |
+| Records with methods | 60 | 49 | 1 | 10 |
+| JSON and TOON | 60 | 54 | 3 | 3 |
+| File effects | 80 | 46 | 0 | 34 |
+| Contracts | 60 | 57 | 0 | 3 |
+| Concurrency with `par` | 60 | 57 | 0 | 3 |
+| Numeric work | 60 | 57 | 1 | 2 |
+
+`fixed-20261214/` holds the provenance, gzipped: the writer's runs
+(`writer.*.json`), the first judging under `oracle-20261213.json`
+(`oracle.*.json`) and the judging the set was frozen from (`oracle2.*.json`,
+whose sha256 the frozen file records). Writing and both judgings cost $1.66.
+
+**Rule (D126):** a new fine-tune is better than the model it would replace
+when the interval is above zero. The board, the 826 fresh tasks and the feature
+suite are guards, 3 points each. Qwen3.8-Flash is a judge, and fine-tunes of
+Qwen3.8-Flash-Next are under test. Keeping only the specifications it confirms
+may favour that family: comparisons within the family are unaffected, and
+comparisons across families are reported, not deciding.
+
+**The I9-F specifications never become training data and are never read for
+task writing.**
 
 ## Policy and ledger
 
 - The programs and specifications are model outputs. They do not become training
-  data without the owner's decision (D98).
+  data without the owner's decision (D98). The I9-F specifications never do (D126).
 - This directory is the specifications' use ledger until B5's exists. They are a
   new pool, used only by I9. List each use here:
 
@@ -104,6 +179,8 @@ on the same categories and seeds.
 | 2026-12-12 | the v3f data plan's Step 0, generate step: the same fine-tune with the medium guide (generated); Gemma 4 12B seed 42 with no guide and with the small guide, and v4 with no guide (queued) | as listed | generated 2026-12-12 and 13; judged under `oracle-20261213.json` (`runs-20261213/`) |
 | 2026-12-13 | the oracle step moved to OpenRouter under `oracle-20261213.json` (owner: "OpenRouter, new judges"): Mistral Large 3 and Qwen3.8-Flash, each pinned to one endpoint; every arm judged again under it, the first run's two included | Gemma 4 12B seed 42 and v4 with no guide; Gemma v5 (trained on v3f) with no guide; the first run's two | `runs-20261213/` (the first run's runs stay in `runs-20261212/`) |
 | 2026-12-14 | three more arms judged under `oracle-20261213.json`, 904 specifications in that oracle file in all | the Qwen4 fine-tune with the medium guide; Gemma seed 42 with the small guide | `runs-20261213/` |
+| 2026-12-14 | I9-F: 440 specifications written, judged under `oracle-20261213.json` and again under `oracle-20261214.json`; 280 frozen (above) | writer `deepseek/deepseek-v4.1-flash` with the medium guide; judges Mistral Large 3 and Qwen3.8-Flash | `fixed-20261214.json`, `fixed-20261214/` |
+| 2026-12-14 | I9-F programs, queued on the training host: Gemma v5, seed 42, v4 and the published v3; Qwen4 v2, the published v1 with no guide and with the medium guide, and the untrained base with the medium guide; Flash-Next v2 and the published v1 | as listed | to come |
 
 ## First measured run (2026-12-12)
 
@@ -146,4 +223,4 @@ specification does not parse, or the judges show its output wrong, or they
 disagree. Gemma v5 writes code where the prompt asks for a prose specification
 (31 of 140 unparsed, 17 of 20 in contracts). Each arm is graded on its own
 specifications, 36 to 66 of them, so these counts compare models only loosely.
-That is why I9-F (below) decides.
+That is why I9-F (above) decides.

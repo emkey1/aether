@@ -5,7 +5,9 @@ No model and no compiler: a command destination answers with a scripted mock,
 bench/fake_aether.py stands in for the grader, and the Python oracle runs
 unsandboxed only inside this test (the tool itself always uses the harness's
 sandbox). Covers the reply parser, output comparison, feature detection, the
-oracle's verdicts, and generate -> oracle -> report end to end, resume included.
+oracle's verdicts, and generate -> oracle -> report end to end, resume included;
+and I9-F: a spec writer's run -> oracle -> freeze -> programs for the frozen
+specifications -> the paired report.
 
 Run standalone:  python3 bench/test_open_programs_offline.py
 """
@@ -50,6 +52,9 @@ MOCK = textwrap.dedent(
         n = int(re.search(r"Print the word hello(\\d+)", prompt).group(1))
         if "Second" in prompt and n == 0:
             print("//! print wrong")              # runs cleanly, wrong output
+        elif "First" in prompt and n == 0:
+            print("//! write hello")              # computed: the line "hello0" is not in the source
+            print("//! print 0")
         elif "First" in prompt and n == 1:
             print('//! diag [{"severity":"error","phase":"compile","code":"SCOPE-001","message":"identifier \\'toon_ok\\' not in scope"}]')
             print("//! exit 1")
@@ -256,6 +261,100 @@ def test_end_to_end() -> None:
         text = md.read_text()
         assert "`toon_ok` 1" in text, text
         assert L["near_dup_flagged"] == 0  # the fake programs are all comments: nothing to compare
+
+
+def test_paired_difference() -> None:
+    new = [True] * 30 + [False] * 10 + [True] * 5 + [False] * 5
+    old = [True] * 30 + [False] * 10 + [False] * 5 + [True] * 5
+    d = op.paired_difference(new, old)
+    assert (d["both"], d["new_only"], d["old_only"], d["neither"]) == (30, 5, 5, 10), d
+    assert d["difference"] == 0.0 and d["reading"] == "not separable", d
+    assert abs(op.mcnemar_exact(5, 5) - 1.0) < 1e-12
+    assert abs(op.mcnemar_exact(0, 6) - 2 / 64) < 1e-12
+    assert op.mcnemar_exact(0, 0) == 1.0
+    d = op.paired_difference([True] * 40 + [False] * 10, [False] * 50)
+    assert d["reading"] == "better" and d["low"] > 0 and d["difference"] == 80.0, d
+    assert op.paired_difference([False] * 50, [True] * 40 + [False] * 10)["reading"] == "worse"
+    assert op.is_copied([2, 3]) and not op.is_copied([1, 2]) and not op.is_copied([0, 0]) and not op.is_copied(None)
+
+
+def test_fixed_end_to_end() -> None:
+    with tempfile.TemporaryDirectory() as d:
+        tmp = pathlib.Path(d)
+        p = write_setup(tmp)
+        fake = tmp / "aether"
+        fake.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE_AETHER} \"$@\"\n")
+        fake.chmod(0o755)
+        common = ["--categories", str(p["cats"]), "--destinations-config", str(p["model"]),
+                  "--aether-bin", str(fake), "--sandbox-deny", ""]
+        writer = tmp / "writer.json"
+        rc = op.main(["generate", *common, "--specs-only", "--seed-base", "500", "--out", str(writer)])
+        assert rc == 0, rc
+        w = json.loads(writer.read_text())
+        assert w["mode"] == "specs_only" and w["spec_seed_base"] == 500, w
+        assert all("grade" not in it and "program_reply" not in it for it in w["items"].values())
+        assert w["items"]["second-01"]["spec_seed"] == 1501 and w["items"]["second-01"]["spec"] is None
+        try:  # a resume with another mode is refused
+            op.main(["generate", *common, "--seed-base", "500", "--out", str(writer)])
+            raise AssertionError("a writer's run was resumed as an open run")
+        except SystemExit as stop:
+            assert "mode differs" in str(stop), stop
+
+        saved = adb.run_python_task
+        adb.run_python_task = plain_python
+        try:
+            orc = tmp / "oracle.json"
+            rc = op.main(["oracle", "--categories", str(p["cats"]), "--oracle-destinations", str(p["oracles"]),
+                          "--run", str(writer), "--out", str(orc)])
+        finally:
+            adb.run_python_task = saved
+        assert rc == 0, rc
+
+        frozen = tmp / "fixed.json"
+        freeze = ["freeze", "--categories", str(p["cats"]), "--run", str(writer), "--oracle", str(orc),
+                  "--version", "t-fixed", "--out", str(frozen)]
+        try:
+            op.main(freeze + ["--per-category", "2"])
+            raise AssertionError("froze with too few confirmed specifications")
+        except SystemExit as stop:
+            assert "too few confirmed" in str(stop) and "first (1 of 2)" in str(stop), stop
+        assert op.main(freeze + ["--per-category", "1"]) == 0
+        fx = json.loads(frozen.read_text())
+        assert [s["id"] for s in fx["specs"]] == ["first-00", "second-00"], fx["specs"]
+        assert fx["counts"]["first"] == {"written": 2, "confirmed": 1, "unresolved": 1}, fx["counts"]
+        assert fx["counts"]["second"] == {"written": 2, "confirmed": 1, "unparsed": 1}, fx["counts"]
+        assert fx["writer"]["model"] == "mock-model" and fx["writer"]["runs"][0]["file"] == "writer.json"
+
+        outs = {}
+        for name in ("a", "b"):
+            outs[name] = tmp / f"{name}.json"
+            rc = op.main(["generate", *common, "--specs", str(frozen), "--out", str(outs[name])])
+            assert rc == 0, rc
+        r = json.loads(outs["a"].read_text())
+        assert r["mode"] == "fixed" and r["specs_sha256"] == adb.sha256_file(frozen), r.get("mode")
+        assert set(r["items"]) == {"first-00", "second-00"} and "spec_reply" not in r["items"]["first-00"]
+        assert r["items"]["first-00"]["grade"]["prints_spec"] and not op.is_copied(r["items"]["first-00"]["copied"])
+
+        js = tmp / "f.json"
+        md = tmp / "f.md"
+        rc = op.main(["report", "--categories", str(p["cats"]), "--specs", str(frozen), "--run", str(outs["a"]),
+                      "--run", str(outs["b"]), "--names", "a", "b", "--pair", "a:b", "--out-json", str(js), "--out-md", str(md)])
+        assert rc == 0, rc
+        rep = json.loads(js.read_text())
+        S = rep["runs"]["a"]["summary"]
+        assert S["passes"] == 1 and S["silent_wrong"] == 1 and S["copied"] == 0 and S["missing"] == 0, S
+        assert rep["pairs"]["a:b"]["difference"] == 0.0 and rep["pairs"]["a:b"]["reading"] == "not separable"
+        assert "| a − b | 1 | 0 | 0 | 1 |" in md.read_text(), md.read_text()
+
+        # a frozen text changed after the freeze is refused
+        fx["specs"][0]["expected_stdout"] = "x\n"
+        tampered = tmp / "tampered.json"
+        tampered.write_text(json.dumps(fx))
+        try:
+            op.main(["generate", *common, "--specs", str(tampered), "--out", str(tmp / "c.json")])
+            raise AssertionError("a changed fixed-spec file was used")
+        except SystemExit as stop:
+            assert "does not match" in str(stop), stop
 
 
 if __name__ == "__main__":
