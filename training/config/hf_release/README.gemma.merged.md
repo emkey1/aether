@@ -15,153 +15,140 @@ pipeline_tag: text-generation
 
 # Gemma-4-12B-Aether
 
-> **Repositories:** 8-bit for Ollama [emkey1/Gemma-4-12B-Aether-int8](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8) · adapter [emkey1/Gemma-4-12B-Aether-LoRA](https://huggingface.co/emkey1/Gemma-4-12B-Aether-LoRA) · merged [emkey1/Gemma-4-12B-Aether](https://huggingface.co/emkey1/Gemma-4-12B-Aether) · larger siblings [emkey1/Qwen3.6-35B-A3B-Aether](https://huggingface.co/emkey1/Qwen3.6-35B-A3B-Aether), [emkey1/Qwen3.8-27B-Aether](https://huggingface.co/emkey1/Qwen3.8-27B-Aether)
+> **Repositories:** merged (this one) [emkey1/Gemma-4-12B-Aether](https://huggingface.co/emkey1/Gemma-4-12B-Aether) · GGUF, 6-bit [emkey1/Gemma-4-12B-Aether-GGUF](https://huggingface.co/emkey1/Gemma-4-12B-Aether-GGUF) · adapter [emkey1/Gemma-4-12B-Aether-LoRA](https://huggingface.co/emkey1/Gemma-4-12B-Aether-LoRA) · 8-bit for Ollama [emkey1/Gemma-4-12B-Aether-int8](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8) · larger siblings [emkey1/Qwen4-35B-A3B-Aether-GGUF](https://huggingface.co/emkey1/Qwen4-35B-A3B-Aether-GGUF), [emkey1/Qwen3.8-Flash-Next-Aether-GGUF](https://huggingface.co/emkey1/Qwen3.8-Flash-Next-Aether-GGUF)
 
-This repository: the **merged** bf16 model (the adapter folded into the base weights).
+This repository: the **merged** bf16 model (the adapter folded into the base weights), 23.9 GB. The 6-bit GGUF in
+[emkey1/Gemma-4-12B-Aether-GGUF](https://huggingface.co/emkey1/Gemma-4-12B-Aether-GGUF) was made from these weights,
+and every score below is for that GGUF; this form was not scored. To run the model locally, the GGUF is the simpler
+path.
 
-A LoRA fine-tune of [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it) that writes **Aether** programs
-with no language guide in the prompt. At 8 bits it is a 12 GB model, the smallest in this family, and [ready to download](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8).
+**This is v5 (2026-12-15),** trained on Aether 1.2. It replaces v3 of 2026-11-08, which was trained on Aether 1.0 and
+stays in this repository at the tag `v3`. Against v3 in this same form it solves 7 more of the
+126 benchmark tasks on the first attempt and 21 more of 280 open-ended program specifications (see Results).
+
+A LoRA fine-tune of [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it) that writes **Aether**
+programs with no language guide in the prompt. It is the smallest model of this family.
 
 [Aether](https://github.com/emkey1/aether) is a small, statically typed language with explicit effects
 (`fx { }` blocks), contracts (`@pre` / `@post`), records with methods, arrays and 2-D arrays, maps
 (`Map[Text, T]`), and a built-in JSON/TOON API. It is new, so general models do not know it. With a ~14K-token guide
 in every prompt, a strong base model does well; this fine-tune puts that knowledge into the weights.
 
-**Pick this model when the larger ones do not fit.** On the same Mac, the 35B mixture-of-experts sibling at 4 bits (20.9 GB)
-scores about the same on the 126 benchmark tasks and generates about 5.6 times faster, and at full size it is clearly better on
-the held-out suites. On 1,776 fresh tasks it failed fewer first attempts than the first release of this model (230 against 322);
-this version has not been compared with it on fresh tasks. It also used more memory over a scoring pass, 29 GB against 21 GB
-for the first release at 8 bits, which has the same architecture.
+**Pick this model when the larger ones do not fit.** The Qwen3.8-Flash-Next fine-tune (about 100 GB) scores higher on
+every test below. The Qwen4-35B-A3B fine-tune (a 24 GB card) is ahead on the benchmark and the fresh tasks, level on
+I9-F (242 of 280) and behind on the 1.1/1.2 forms (76 of 124). Qwen3.8-Flash judges I9-F, which may favour the Qwen
+models there.
 
-## What changed (2026-11-07)
-
-These weights replace the first release, which stays available at revision `733fa66b5713` of this repository. The recipe is the same,
-with 298 more training pairs drawn from fresh tasks the first release got wrong.
-- **On 1,026 new fresh tasks** at int8, two runs of this recipe fail 134 and 141 first attempts, against 188 and 163 for two runs
-  of the first release's recipe: about 3.7 points fewer on average. These weights are the 134 and the first release is the 188, and
-  these weights were chosen on these tasks, so that pair overstates the gap. With two runs a side, the size of the gain is uncertain.
-- **Those tasks are close to the new training pairs:** no version saw them in training, but they come from the same task writer and
-  categories as the pairs. Asked again with two repair rounds, 55 of this model's 134 failures pass: 15 on the fresh first attempt
-  and 40 through repair.
-- **Correction (2026-12-09):** four of those 1,026 tasks are defective. The expected output their prompt shows contradicts the
-  task's own wording, so no answer to them can be scored fairly. Without them the failures are 132 and 139 against 185 and 161
-  on 1,022 tasks, still about 3.7 points fewer on average, and the repair figure is 55 of 132. The four were found among the
-  first 200 tasks; the other 826 have not been checked.
-- **On the 126 benchmark tasks** it is level with the first release: 95 against 93 on first attempts, 102 against 106 after repair,
-  and neither difference is significant. An unpublished second run of the first recipe scores 96 (114) at int8 and is ahead of
-  this model after repair, 14 tasks to 2.
-- **Not yet known:** whether aiming the pairs at failures is what helps, or whether any pairs of this kind would.
-
-**This is an Aether specialist.** The fine-tuned model writes much worse Python, and probably worse code in other
-languages; see below. For anything other than Aether, use the base model.
+**This is an Aether specialist.** Its Python was not measured for this version; v3's fell from 109 (125) to 68 (94)
+of 126 against the untrained base. For anything other than Aether, use the base model.
 
 ## Results
 
-All scores use no guide in the prompt, temperature 0, seed 42, one sample per task, and up to two repair rounds in
-which the model sees the compiler's diagnostic and the observed output.
+All scores use no guide in the prompt, temperature 0, seed 42 and one sample per task. The benchmark allows up to two
+repair rounds in which the model sees the compiler's diagnostic and the observed output; the other tests take the
+first attempt only.
 - "First attempt" counts tasks solved by the first program; "after repair" counts tasks solved within the repairs.
-- Graded with the Aether 1.0 release compiler (language version 2026-10-30-1).
+- Graded with the Aether 1.2 compiler (language 2026-12-08-11).
+- Every column is a `Q6_K` GGUF served by llama.cpp the same way: v5's file, made from these weights; v3 converted the same way; and an
+  unpublished seed-42 run of this recipe on the previous data (Aether 1.2, without the batches new in v5), which the
+  release rule compared against.
 - Columns: first attempt (after repair).
-- One training seed of two scored. A second seed of the same recipe, not published, differs on 15 of 126 first attempts
-  and scores 99 (109) at 16 bits, so a difference of a few tasks between two rows means little.
 
-| suite | tasks | untrained base, no guide | **this model, bf16** | **this model, int8** | untrained base + 14K-token guide |
-|---|---:|---:|---:|---:|---:|
-| core | 35 | 0 (3) | **33 (34)** | **33 (34)** | 29 (35) |
-| hard: TOON data processing | 14 | 0 (0) | **13 (14)** | **12 (14)** | 3 (11) |
-| hard: other | 5 | 0 (0) | **0 (3)** | **0 (2)** | 2 (4) |
-| algorithms | 19 | 0 (1) | **19 (19)** | **18 (18)** | 14 (17) |
-| **main total** | **73** | **0 (4)** | **65 (70), 89%** | **63 (68), 86%** | **48 (67)** |
-| held-out: surface | 15 | 0 (0) | **10 (12)** | **10 (11)** | 10 (13) |
-| held-out: algorithmic | 14 | 0 (0) | **11 (11)** | **10 (11)** | 6 (11) |
-| held-out: specification | 12 | 0 (0) | **8 (9)** | **8 (8)** | 6 (8) |
-| held-out: TOON / memory streams | 12 | 0 (0) | **4 (5)** | **4 (4)** | 4 (9) |
-| **held-out total** | **53** | **0 (0)** | **33 (37), 62%** | **32 (34), 60%** | **26 (41)** |
+| suite | tasks | **v5's GGUF (from these weights)** | v3, same form | previous data, seed 42 |
+|---|---:|---:|---:|---:|
+| core | 35 | **33 (35)** | 33 (34) | 33 (35) |
+| hard: TOON data processing | 14 | **13 (14)** | 11 (13) | 12 (12) |
+| hard: other | 5 | **4 (5)** | 2 (2) | 3 (5) |
+| algorithms | 19 | **19 (19)** | 19 (19) | 19 (19) |
+| **main total** | **73** | **69 (73)** | 65 (68) | 67 (71) |
+| held-out: surface | 15 | **10 (13)** | 10 (14) | 11 (12) |
+| held-out: algorithmic | 14 | **13 (14)** | 12 (13) | 10 (10) |
+| held-out: specification | 12 | **6 (9)** | 6 (8) | 5 (8) |
+| held-out: TOON / memory streams | 12 | **5 (6)** | 3 (5) | 5 (6) |
+| **held-out total** | **53** | **34 (42)** | 31 (40) | 31 (36) |
+| **all** | **126** | **103 (115)** | 96 (108) | 98 (107) |
 
-- **What the training buys is first attempts without a 14K-token prompt.** At int8, it passes 21 of the 27 main tasks where it
-  and the guided base differ on first attempts, and 15 of 24 on held-out. After repair the two are level on main, and the guided
-  base is ahead on held-out, 12 tasks to 5.
-- **Held-out suites:** these were never used to write training data or to mine failures. They measure how far the
-  gains carry beyond the tasks the data was developed against.
-- **Eight bits cost little:** only 5 of 126 first attempts differ from bf16 (1 gained, 4 lost). The two forms also differ in serving
-  stack, so this cannot split the two effects.
-- **Four bits cost much more, so do not go below 8 bits.** Measured on the first release: Ollama's nvfp4 (8.0 GB) scores 58 (65) on main and 21 (26) on held-out, and
-  its mxfp4 (7.7 GB) 55 (59) and 22 (28), even though both keep 41 of the 329 quantized tensors at 8 bits, about a third of the file. Against
-  int8 they take 5 tasks to 19 and 6 tasks to 22 on first attempts. NVFP4 with 4-bit activations on vLLM (8.25 GB) scored 53 (60) and
-  16 (23), at about 3 times the 16-bit speed on one GPU host.
-- **Failures:** on first attempts at bf16, 17 are compiler diagnostics, 1 a wrong return code and 10 wrong output. Wrong output
-  gives a repair round no diagnostic to work from, so use the compiler and your own tests.
-- The base's columns: no guide at int8, with the guide at Ollama's `q8_0`.
+- **Against v3**, paired over the same tasks: after repair +7 tasks, +5.6 points with a 95% interval of [0.0, +11.1];
+  first attempts 103 against 96.
+- **Its weak spot is the held-out suites:** 34 first attempts of 53, and TOON with memory streams 5 of 12 even after
+  repair. Keep the compiler in the loop.
+- **Held-out suites:** these were never used to write training data or to mine failures, and they played no part in
+  choosing the release.
+- **One training run with one seed** stands behind these figures. In this series two seeds of one recipe have written
+  different first programs on 21 of 126 tasks, so small differences describe this set of weights and not the recipe.
 
-### Against the larger siblings
+### Open-ended programs (I9-F): the test that decided this release
 
-First attempt (after repair), no guide. Sizes are on disk.
+The benchmark gives every task with its expected output. I9-F asks for a program from a plain specification, closer
+to how the model is meant to be used.
+- **The set.** 280 specifications, 40 in each of seven categories. They were written once by a third model family
+  (DeepSeek V4.1 Flash, neither under test nor a judge), and kept only where two judge models (Mistral Large 3 and
+  Qwen3.8-Flash) worked out the same expected output. The set was frozen before any model under test saw it.
+- **The run.** One program per specification, first attempt only, no repairs, no guide. A program passes when it
+  compiles, runs cleanly and prints the confirmed output, without holding most of the output's numeric lines as
+  fixed strings.
 
-| | size | main (73) | held-out (53) | generating, same Mac |
-|---|---:|---|---|---:|
-| **this model, int8** | **12 GB** | **63 (68)** | **32 (34)** | **39 tok/s** |
-| Qwen3.6-35B-A3B-Aether, mxfp4 | 20.9 GB | 64 (68) | 33 (40) | 220 tok/s |
-| Qwen3.6-35B-A3B-Aether, int8 | 39.1 GB | 65 (70) | 36 (44) | not measured |
-| Qwen3.6-35B-A3B-Aether, bf16 | 67 GB | 65 (70) | 39 (47) | not measured |
-
-- A sign test cannot separate this model from the mxfp4 sibling: over all 126 tasks, 15 first attempts to 17 and 12 repaired
-  tasks to 18. The bf16 sibling is clearly ahead on held-out after repair, 17 tasks to 4.
-- The speed gap comes from the architecture: this dense model reads all its weights for each token, and the sibling about a
-  quarter of them. The likely cause; not isolated.
-- **Speed:** the two readings were taken back to back with nothing else loaded, 39.4 and 219.7 tok/s, 5.6 times. The first release
-  read 38.8 against 217.
-- **Memory:** Ollama reported 15 GB loaded, and for the first release 21 GB by the end of a full scoring pass, at a 32K context, on a larger Mac. The mxfp4
-  sibling reached 29 GB. Neither has been run on a 32 GB machine.
-
-### Choosing the checkpoint
-
-The last step of three epochs is released, as in the first release, where it beat the end of epoch 2 on all four numbers (main 67
-against 64, held-out 30 against 27, after repair 69 against 68 and 36 against 31). That gap was not significant (16 tasks to 10).
-For this version the end of epoch 2 was not scored.
-
-### Python, same model, same tasks
-
-Both columns were measured at int8 on the same machine, with the same harness and repair rounds.
-
-| suite | tasks | untrained base | **this model** |
+| category | **v5** | v3 | previous data, seed 42 |
 |---|---:|---:|---:|
-| core | 35 | 28 (35) | 17 (26) |
-| hard: TOON data processing | 14 | 10 (13) | 5 (6) |
-| hard: other | 5 | 5 (5) | 5 (5) |
-| algorithms | 19 | 19 (19) | 18 (18) |
-| held-out: surface | 15 | 14 (15) | 6 (12) |
-| held-out: algorithmic | 14 | 13 (14) | 11 (13) |
-| held-out: specification | 12 | 10 (12) | 5 (7) |
-| held-out: TOON / memory streams | 12 | 10 (12) | 1 (7) |
-| **total** | **126** | **109 (125)** | **68 (94)** |
+| text processing | **34** | 35 | 37 |
+| records with methods | **39** | 40 | 39 |
+| JSON and TOON | **35** | 37 | 35 |
+| file effects | **27** | 12 | 16 |
+| contracts | **38** | 31 | 29 |
+| concurrency with `par` | **37** | 32 | 32 |
+| numeric work | **30** | 32 | 34 |
+| **all (of 280)** | **240 (85.7%)** | 219 (78.2%) | 222 (79.3%) |
 
-Many failed first attempts carry Aether into Python: `for i in 0..5:`, or `has_toon()` and `toon_parse()`, which Python does not
-have. This is the forgetting that comes with specialising a model on one language, and Aether looks a lot like Python. The first
-release scored 58 (79).
+- Paired against v3: 36 specifications only v5 solves and 15 only v3 solves, +7.5 points with a 95% interval of
+  [+2.5, +12.5] (McNemar's exact test p = 0.005). Against the seed-42 run: +6.4 points, [+1.1, +11.4] (p = 0.022).
+- The gain is in the categories the new training data covers: file effects (27 against 12), contracts and `par`.
+  It is slightly behind v3 on text processing, JSON/TOON and numeric work.
+- Programs that ran cleanly but printed the wrong output: 11 for v5, 10 for each of the others. That is more than the
+  larger siblings (3 to 6), so a clean run is not proof the program is right. None copied an expected output.
+
+### Aether 1.1 and 1.2 forms
+
+124 tasks that need a form Aether 1.1 or 1.2 added (first attempt): v5 solved 87, v3 79 (+6.5 points, 95% interval
+[-1.6, +14.5]) and the seed-42 run 74 (+10.5 points, [+1.6, +19.4]).
+
+### Fresh tasks
+
+On 826 fresh tasks that no run trained on and that played no part in choosing a checkpoint, first attempt only:
+v5 solved 737 (89.2%), v3 714 (+2.8 points, 95% interval [+0.5, +5.1]) and the seed-42 run 703 (+4.1 points,
+[+1.6, +6.8]). These tasks are close to the training pairs (they share the task-category rotation of the distilled
+pairs, and each prompt shows the expected output), so the benchmark and I9-F are the harder tests.
+
+### How the release was chosen
+
+Two rules, each fixed before the score it reads existed, compared v5 with the seed-42 run on the previous data. The
+first, fixed before training, required a gain on the 1.1/1.2 forms with the benchmark and the fresh tasks as guards;
+v5 passed it on 2026-12-13. The next day I9-F became the deciding test, fixed before any model answered it: a paired
+difference with a 95% interval above zero, and none of the benchmark after repair, the 826 fresh tasks and the
+1.1/1.2 forms falling by more than 3 points. v5 passed that too, and it is ahead of v3 on all four.
+
+The last training step is released, as fixed before training. Eval loss on a held-out slice of the training data
+was lowest near the end of epoch 2 (0.068 at step 800) and 0.073 at the end. It was not used.
 
 ## How to use
 
-The model was trained with thinking **off** and with **no system message**. Serve it the same way:
+The model was trained with thinking **off** and with **no system message**. Serve it the same way.
 
-- **Ollama** (OpenAI-compatible `/v1`): send `"reasoning_effort": "none"`. On native `/api/chat`, send `"think": false`; with
-  neither, thinking turns on and the model has not been trained for that.
-  - The 12 GB model tested for this card is [emkey1/Gemma-4-12B-Aether-int8](https://huggingface.co/emkey1/Gemma-4-12B-Aether-int8), so there is nothing to quantize. It was built by
-    importing the merged safetensors with `ollama create -q int8`.
-  - Set the context in a Modelfile (`PARAMETER num_ctx 32768`); `/v1` ignores per-request context options. The int8 repository's
-    Modelfile already does.
-- **vLLM**: pass `chat_template_kwargs={"enable_thinking": false}` with each request.
-  - This is how the bf16 scores above were measured, on vLLM 0.25.1 with `--max-model-len 32768`.
-- **Prompt:** with thinking off, the template ends the prompt in an empty thought channel,
-  `<|turn>model\n<|channel>thought\n<channel|>`. The model trained on exactly that. A server that renders anything else will
-  not get these results.
+### Serving the merged model
 
-### Loading the merged model
+- **vLLM**: `vllm serve emkey1/Gemma-4-12B-Aether --max-model-len 32768`, and pass
+  `chat_template_kwargs={"enable_thinking": false}` with each request. v3's 16-bit scores were measured this way.
+- **Ollama** (OpenAI-compatible `/v1`): send `"reasoning_effort": "none"`; on native `/api/chat`, send `"think": false`.
+  With neither, thinking turns on and the model has not been trained for that. Set the context in a Modelfile
+  (`PARAMETER num_ctx 32768`).
+- **The prompt.** With thinking off, the template ends the prompt in an empty thought channel,
+  `<|turn>model\n<|channel>thought\n<channel|>`, and the model trained on exactly that. A server that renders anything
+  else will not get these results.
+- The config is the same as v3's (`Gemma4UnifiedForConditionalGeneration`, bf16), so a stack that served v3 serves
+  this.
 
-```
-vllm serve emkey1/Gemma-4-12B-Aether --max-model-len 32768
-```
+### Prompt format
 
-Prompt format used in training and evaluation (a single user message):
+The prompt used in training and evaluation is a single user message:
 
 ```
 You are writing Aether code.
@@ -184,54 +171,60 @@ Aether source:
 ```
 
 Shorter natural-language requests ("Write an Aether program that ...") also work; part of the training data is in
-that form. Keep the Aether compiler in the loop.
+that form, and I9-F above uses specifications without an expected output. Keep the Aether compiler in the loop.
 
 ## Training
 
-- **Method**: LoRA r=32, alpha=64, dropout 0, on the text layers only: the seven attention and MLP projection names, 328 modules,
+- **Method**: LoRA r=32, alpha=64, dropout 0, on the text layers only: the seven attention and MLP projection names,
   131M trainable parameters, about 1% of the model. Vision and audio are untouched.
-- **Loading.** The base model was loaded in Unsloth's 4-bit mode with `FastModel`. Training text is rendered exactly as served,
-  keeping the template's one BOS and the empty thought channel.
+- **Loading.** The base model was loaded in Unsloth's 4-bit mode with `FastModel`. Training text is rendered exactly
+  as served, keeping the template's one BOS and the empty thought channel.
 - **Optimisation.**
-  - lr 1e-4, linear decay over 3 epochs; batch 1 × 8 gradient accumulation; seed 3407.
+  - lr 1e-4, linear decay over 3 epochs (1,212 steps); batch 1 × 8 gradient accumulation; seed 42.
   - Loss on responses only (prompt tokens masked). No system message on any record.
-  - **No early stopping**: the last step of epoch 3 is released (see "Choosing the checkpoint").
-  - Unsloth + TRL + PEFT on one GPU host, about 3.5 hours.
-- **Data**: 2,576 instruction records and 87 repair records on Aether 1.0, 60 of them held for evaluation. Every Aether program
-  compiles and prints its stated output with the compiler, checked on every build. The records are:
+  - **No early stopping**: the last step of epoch 3 is released (see "How the release was chosen").
+  - Unsloth + TRL + PEFT on one GPU host, 4 h 37 min.
+- **Data**: 3,210 instruction records (220 of them Python) and 82 repair records on Aether 1.2; 60 records were held
+  out for the eval loss. Every Aether program compiles and prints its stated output with the 1.2 compiler. The
+  records are:
   - a curated corpus of Aether programs and natural-language task/solution pairs;
   - repair drills: a broken program, the compiler's diagnostic, the fix;
-  - targeted packs for the idioms earlier runs got wrong (file reads inside `fx`, JSON/TOON, memory streams,
-    modules, tuple contracts, array value semantics). They were written from failure classes on the main suites,
-    never from task text;
-  - a standard-library pack covering every builtin family in the official list, and seed pairs for maps;
-  - **distilled pairs**:
-    - task statements and independent Python solutions written by
-      [MiMo-V2.6-Flash-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL) (MIT);
-    - Aether solutions written with the guide, by an untrained base model or, for the tasks it could not solve, by
-      MiMo;
-    - kept only where the Aether program prints exactly what the Python program prints.
-  - **failure-targeted pairs**, new in this version: 298 distilled pairs whose tasks the first release got wrong, made and checked
-    the same way. They were drawn from fresh tasks, never from the benchmark's.
-  - Python pairs (MiMo's programs for the same tasks) to limit the drift away from Python.
+  - targeted packs for the idioms earlier runs got wrong, written from failure classes on the main suites, never
+    from task text;
+  - a standard-library pack covering every builtin family in the official list;
+  - **distilled pairs**: task statements and independent Python solutions written by
+    [MiMo-V2.6-Flash-RL](https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL) (MIT), with Aether solutions written
+    with the guide by an untrained base model or by MiMo, kept only where the Aether program prints exactly what the
+    Python program prints;
+  - Python pairs (MiMo's programs for the same tasks) to limit the drift away from Python;
+  - **new in v5, 634 pairs in four batches**: 222 for the forms Aether 1.1 and 1.2 added, and 412 covering `par`,
+    file round trips, record methods, contracts and JSON/TOON navigation. Their tasks were written by the untrained
+    Qwen3.8-Flash-Next. Their Aether solutions were written with the 1.2 medium guide by the untrained Qwen3.8-27B
+    (593) or by other open-weight models (41), and kept only where the program compiles, prints the expected output
+    and uses the form the task asks for.
 - **Decontamination**:
   - Every training example is checked against every benchmark task: an identical expected output is dropped, and
     5-gram similarity to any reference solution must stay below 0.5.
   - The held-out suites are excluded from data authoring and from failure mining.
+  - The I9-F specifications and the 1.1/1.2 form tasks are never used to write training data.
 
 The language, its compiler, the guides, the benchmark tasks, the training data and every scoring report are at
-[emkey1/aether](https://github.com/emkey1/aether) (`bench/`, `training/`; this model is run `gemma4-12b-v3`).
+[emkey1/aether](https://github.com/emkey1/aether) (`bench/`, `training/`; this model is run `gemma4-12b-v5`).
 
 ## Limitations
 
-- **Aether only.** Python, and probably other languages, are badly degraded; see above.
-- **Language version.** The model knows Aether 1.0, whose language is frozen: valid programs keep compiling with the same output.
+- **Aether only.** v3's Python was badly degraded, and this version was not measured.
+- **Language version.** The model knows Aether 1.2 (2026-12-08). Aether 1.0 froze the language: valid programs keep
+  compiling with the same output, so later releases add to what it knows.
 - **Program size.** It writes small, self-contained programs well. It has not been evaluated on multi-file projects
   or long programs.
-- **Wrong output.** More of its failures compile and print the wrong thing than the larger siblings', so a clean compile is not
-  proof the program is right.
-- **Speed.** It is a dense 12B model, so it is slower per token than its size suggests.
+- **Wrong output.** More of its failures compile and print the wrong thing than the larger siblings', so a clean
+  compile is not proof the program is right.
+- **Not scored in this form.** Every v5 score is for the 6-bit GGUF made from these weights; the int8 model made
+  from them scored 104 (115) on the benchmark under Ollama. For v3, 8 bits cost 5 of 126 first attempts against bf16,
+  so this form is likely at least as good; that was not measured for v5.
 
 ## License and attribution
 
-Apache-2.0, as the base model. Distilled training data was generated with MiMo-V2.6-Flash-RL (MIT, Xiaomi).
+Apache-2.0, as the base model. Distilled training data was generated with MiMo-V2.6-Flash-RL (MIT, Xiaomi),
+Qwen3.8-Flash-Next and Qwen3.8-27B.
