@@ -1,0 +1,82 @@
+{
+  "_note": "The second seed of qwen4-35b-a3b-v2: everything as that run (v3f-20261213 with qwen4-35b-a3b-v1's recipe: 4-bit LoRA at rank 32 with alpha 64, the n-gram table frozen and left on disk) except the seed and the LoRA random state, 42 where v2 used 3407. Owner, 2026-12-15: \"Yes, train one\", the one extra try for the 24 GB tier after v2 passed I9-F (+6.1 points over v1) but missed the feature-suite guard (-5.6 points). Reading, fixed before this run trained (D126): the last step only, as its Q4_K_M GGUF through llama.cpp with no guide, against qwen4-35b-a3b-v1's last step, the published model. Deciding: I9-F on bench/open_programs/fixed-20261214.json (280 frozen specifications, first attempt), the paired difference with a 95% bootstrap interval above zero. Guards, each within 3 percentage points of v1: the board (126 tasks of the eight suites, after two repairs), the 826 fresh tasks of fv3-20261105 (first try) and the feature suite (small12/lang12, 124 tasks, first try). This is the last try on this data: if it does not pass, v1 stays for this tier. A pass makes the run a release candidate; publishing needs the owner's go. The host run directory is v2's generated one with only the tag and the seed changed.",
+  "tag": "qwen4-35b-a3b-v2-s42",
+  "family": "qwen4_moe",
+  "hf_repo": "Qwen/Qwen4-35B-A3B",
+  "base_model": "/storage/models/Qwen4-35B-A3B",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 60,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "USE_HUB_KERNELS": "NO"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 42,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      404,
+      808
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3f-20261213",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 3600
+  }
+}
