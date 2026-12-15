@@ -27,6 +27,7 @@ Run standalone:  python3 bench/test_doc_bench_offline.py
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import hashlib
 import json
 import math
@@ -399,6 +400,141 @@ def test_chat_request_carries_seed_and_clamped_budget():
         adb.http_json_request = original
     assert seen["body"]["seed"] == 43
     assert seen["body"]["max_tokens"] == 7000
+
+
+def _sent_bodies(dest: "adb.Destination") -> dict[str, dict]:
+    """The body each builder that defaults the end-marker stop sends for dest."""
+    seen: list[dict] = []
+
+    def fake_request(url, body, api_key, **kwargs):
+        seen.append(body)
+        return {"choices": [{"message": {"content": "x"}, "text": "x", "finish_reason": "stop"}]}
+
+    original = adb.http_json_request
+    adb.http_json_request = fake_request
+    try:
+        adb.invoke_openai_chat_completions("p", dest)
+        adb.invoke_openai_chat_completions_messages([{"role": "user", "content": "p"}], dest)
+        adb.invoke_openai_completions("p", dataclasses.replace(dest, kind="openai_completions"))
+    finally:
+        adb.http_json_request = original
+    return dict(zip(("chat", "chat_messages", "completions"), seen))
+
+
+def _chat_destination(**extra) -> "adb.Destination":
+    return adb.Destination(destination_id="t", kind="openai_chat_completions", model="m",
+                           base_url="http://h:1/v1", **extra)
+
+
+THINKING_ON_BODIES = (
+    {"chat_template_kwargs": {"enable_thinking": True}},
+    {"chat_template_kwargs": {"thinking": True}},
+    {"reasoning_effort": "high"},
+    {"reasoning_effort": "minimal"},
+    {"reasoning": {"effort": "medium"}},
+    {"reasoning": {"enabled": True}},
+    {"reasoning": {"max_tokens": 4000}},
+    {"thinking": {"type": "enabled", "budget_tokens": 4000}},
+    {"think": True},
+)
+THINKING_OFF_BODIES = (
+    None,
+    {},
+    {"top_p": 0.95},
+    {"chat_template_kwargs": {"enable_thinking": False}},
+    {"reasoning_effort": "none"},
+    {"reasoning_effort": "off"},
+    {"reasoning": {"effort": "none"}},
+    {"reasoning": {"enabled": False}},
+    {"thinking": {"type": "disabled"}},
+    {"think": False},
+)
+
+
+def test_thinking_request_sends_no_end_marker_stop():
+    # 2026-12-14: a looped Qwen3.8-27B adapter planned in numbered steps that
+    # quoted the marker, the default stop fired inside its thinking, and 8 of
+    # its first-try board failures came back with no code at all.
+    for extra_body in THINKING_ON_BODIES:
+        dest = _chat_destination(extra_body=extra_body)
+        assert adb.destination_thinks(dest), extra_body
+        for builder, body in _sent_bodies(dest).items():
+            assert "stop" not in body, (extra_body, builder, body)
+        assert adb.request_stop(dest) is None, extra_body
+    # A model that thinks with nothing in the request saying so: the flag.
+    flagged = _chat_destination(thinking=True)
+    for builder, body in _sent_bodies(flagged).items():
+        assert "stop" not in body, (builder, body)
+    assert adb.request_stop(flagged) is None
+
+
+def test_non_thinking_request_keeps_the_end_marker_stop():
+    for extra_body in THINKING_OFF_BODIES:
+        dest = _chat_destination(extra_body=extra_body)
+        assert not adb.destination_thinks(dest), extra_body
+        for builder, body in _sent_bodies(dest).items():
+            assert body["stop"] == [adb.OUTPUT_END_MARKER], (extra_body, builder, body)
+        assert adb.request_stop(dest) == [adb.OUTPUT_END_MARKER], extra_body
+    # "thinking": false keeps the stop whatever the request asks for.
+    dest = _chat_destination(thinking=False, extra_body={"reasoning_effort": "high"})
+    assert not adb.destination_thinks(dest)
+    for builder, body in _sent_bodies(dest).items():
+        assert body["stop"] == [adb.OUTPUT_END_MARKER], (builder, body)
+    assert adb.request_stop(dest) == [adb.OUTPUT_END_MARKER]
+
+
+def test_explicit_extra_body_stop_wins_with_thinking_on_or_off():
+    thinking = {"chat_template_kwargs": {"enable_thinking": True}}
+    plain = {"chat_template_kwargs": {"enable_thinking": False}}
+    for base in (thinking, plain):
+        for stop, sent in ((["END"], ["END"]), (None, None)):
+            dest = _chat_destination(extra_body={**base, "stop": stop})
+            bodies = _sent_bodies(dest)
+            for builder in ("chat", "chat_messages"):
+                body = bodies[builder]
+                # null removes the key: no server sees "stop": null.
+                assert (body.get("stop", "absent") if sent else "stop" in body) == (sent or False), (
+                    base, stop, builder, body)
+            assert adb.request_stop(dest) == sent, (base, stop)
+    # The flag gives way to an explicit stop too.
+    dest = _chat_destination(thinking=True, extra_body={"stop": ["END"]})
+    assert _sent_bodies(dest)["chat"]["stop"] == ["END"]
+
+
+def test_thinking_flag_loads_and_must_be_a_bool():
+    with workdir() as tmp:
+        path = write_json(tmp / "destinations.json", {"destinations": [
+            {"id": "a", "type": "openai_chat_completions", "model": "m", "thinking": True},
+            {"id": "b", "type": "openai_chat_completions", "model": "m"},
+        ]})
+        loaded = adb.load_destinations(path)
+    assert [d.thinking for d in loaded] == [True, None]
+    assert adb.request_stop(loaded[0]) is None
+    assert adb.request_stop(loaded[1]) == [adb.OUTPUT_END_MARKER]
+    _expect_load_failure(
+        {"destinations": [{"id": "a", "type": "openai_chat_completions", "thinking": "yes"}]}, "thinking"
+    )
+
+
+def test_report_records_the_stop_and_resume_compares_it():
+    plain = _chat_destination()
+    thinking = _chat_destination(extra_body={"reasoning_effort": "high"})
+    assert adb.destination_request_settings(plain, 42)["stop"] == [adb.OUTPUT_END_MARKER]
+    assert adb.destination_request_settings(thinking, 42)["stop"] is None
+    # A tra_queue destination sends a stop only when it sets one.
+    queue = adb.Destination(destination_id="q", kind="tra_queue", base_url="http://h:1",
+                            extra_body={"stop": ["END"]})
+    assert adb.request_stop(queue) == ["END"]
+    assert adb.request_stop(adb.Destination(destination_id="q", kind="tra_queue")) is None
+    assert adb.request_stop(adb.Destination(destination_id="c", kind="command")) is None
+    # Flipping "thinking" leaves extra_body_sha256 alone; the recorded stop catches it.
+    report = {"run_config": {"repair_after_no_answer": True}}
+    prior = {"destinations": [{"destination_id": "t", "stop": [adb.OUTPUT_END_MARKER]}]}
+    settings = {"t": adb.destination_request_settings(_chat_destination(thinking=True), 42)}
+    problems = adb.resume_mismatches(prior, report, {}, settings)
+    assert any("destination t stop" in p for p in problems), problems
+    # A checkpoint written before the stop was recorded still resumes.
+    assert not adb.resume_mismatches({"destinations": [{"destination_id": "t"}]}, report, {}, settings)
 
 
 def test_mock_model_logs_seeds_42_43_44_across_repeats():

@@ -211,6 +211,9 @@ class Destination:
     # Base sampling seed. Repeat r of a case is requested with seed + r, so
     # --repeats N draws N distinct, reproducible samples (D37b: seed 42+r).
     seed: int | None = None
+    # Whether the model thinks before it answers; None reads it from extra_body.
+    # A thinking request carries no default end-marker stop (destination_thinks).
+    thinking: bool | None = None
 
 
 @dataclass
@@ -660,7 +663,7 @@ DESTINATION_KEYS = frozenset({
     "max_output_tokens", "command_template", "after_each_command",
     "after_each_timeout_seconds", "cooldown_seconds", "prompt_context_limit",
     "request_timeout_seconds", "queue_timeout_seconds", "request_max_retries", "retry_backoff_seconds",
-    "extra_body", "extra_headers", "preferred_targets", "priority", "seed",
+    "extra_body", "extra_headers", "preferred_targets", "priority", "seed", "thinking",
 })
 # Read from the raw config by tools/aether_idea_miner.py, not by this harness.
 MINER_DESTINATION_KEYS = frozenset({"guide", "system"})
@@ -695,6 +698,11 @@ def validate_destination_config(raw: Any, path: pathlib.Path) -> None:
             raise SystemExit(
                 f"{path}: destination {label!r}: queue_timeout_seconds applies to tra_queue destinations "
                 f"only (type {item['type']!r} has no queue); remove the key"
+            )
+        thinking = item.get("thinking")
+        if thinking is not None and not isinstance(thinking, bool):
+            raise SystemExit(
+                f"{path}: destination {label!r}: thinking must be true or false, got {thinking!r}"
             )
         seed = item.get("seed")
         if seed is not None:
@@ -745,6 +753,7 @@ def load_destinations(path: pathlib.Path) -> list[Destination]:
                 preferred_targets=item.get("preferred_targets"),
                 priority=int(item.get("priority", 5)),
                 seed=item.get("seed"),
+                thinking=item.get("thinking"),
             )
         )
     return destinations
@@ -1432,9 +1441,9 @@ def strip_reasoning_block(text: str) -> str:
       (reasoning) channel and any trailing harmony control tokens. The channel
       name may be followed by an explicit ``<|message|>`` token (short replies)
       or just a newline before the answer (longer replies); both are handled.
-      (Pair this with ``"extra_body": {"stop": null}`` on the destination so the
-      bench end-marker cannot truncate the reply inside the analysis channel
-      before ``final``.)
+      (Pair this with ``"thinking": true`` on the destination, or a
+      ``reasoning_effort`` it sends, so the bench end-marker stop is not sent and
+      cannot truncate the reply inside the analysis channel before ``final``.)
 
     No-op for models that emit neither.
     """
@@ -1899,6 +1908,91 @@ def record_prompt_token_gap(attempt: dict[str, Any], destination: Destination) -
         )
 
 
+# The end-marker stop and models that think first.
+#
+# The chat-completions and completions adapters send __AETHER_BENCH_END__ as a
+# stop sequence by default: a model that never emits end-of-turn would otherwise
+# run on past the program. A model that reasons first defeats that default the
+# way the comment in invoke_tra_queue describes: it restates its instructions
+# while reasoning, names the marker, and the stop fires before any code is
+# written. It hit DeepSeek-V4-Flash, GLM-4.7-Flash and Ornith-1.0-35B, and on
+# 2026-12-14 a looped-depth Qwen3.8-27B adapter that plans in numbered steps
+# ("6. Add `__AETHER_BENCH_END__`"): all eight of its first-try board failures
+# were the stop firing inside its thinking, and with the stop removed the same
+# ten tasks went from 2/10 to 10/10. Stock Qwen3.8-27B thinks in prose and never
+# quoted the marker, so the bug made the adapter look worse than the base model.
+# Until now each such destination had to remember "extra_body": {"stop": null}.
+#
+# So a request that turns thinking on carries no default stop. Runaway output is
+# then bounded by max_output_tokens alone: size it above the thinking plus the
+# longest legitimate program, as for the tra_queue adapter, rather than putting
+# the stop back. strip_markdown_fences still cuts the answer at the marker. An
+# explicit extra_body "stop" wins either way: a list sends that stop, null sends
+# none. Nothing in the request shows a model that thinks by default (a Qwen3 or
+# GLM template the server leaves thinking on): set "thinking": true on its
+# destination. "thinking": false keeps the default stop whatever the request asks.
+_THINKING_OFF_WORDS = frozenset({"", "none", "off", "disabled", "disable", "false", "no"})
+
+
+def _setting_turns_thinking_on(value: Any) -> bool:
+    """Whether one reasoning setting asks for thinking: enable_thinking, thinking
+    or think as a bool, reasoning_effort as a word, or a reasoning / thinking
+    object ({"effort": ...}, {"enabled": ...}, {"type": "enabled"}, a budget)."""
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value > 0
+    if isinstance(value, str):
+        return value.strip().lower() not in _THINKING_OFF_WORDS
+    if isinstance(value, dict):
+        if value.get("enabled") is False:
+            return False
+        for key in ("effort", "type"):
+            if key in value:
+                return _setting_turns_thinking_on(value[key])
+        return True
+    return False
+
+
+def destination_thinks(destination: Destination) -> bool:
+    """Whether this destination's requests turn thinking on (see the comment above):
+    its own "thinking" flag when set, else any of extra_body's
+    chat_template_kwargs.enable_thinking / .thinking / .reasoning_effort,
+    reasoning_effort, reasoning, thinking or think asking for it."""
+    if destination.thinking is not None:
+        return bool(destination.thinking)
+    eb = destination.extra_body if isinstance(destination.extra_body, dict) else {}
+    kwargs = eb.get("chat_template_kwargs")
+    if isinstance(kwargs, dict) and any(
+        _setting_turns_thinking_on(kwargs.get(key)) for key in ("enable_thinking", "thinking", "reasoning_effort")
+    ):
+        return True
+    return any(_setting_turns_thinking_on(eb.get(key)) for key in ("reasoning_effort", "reasoning", "thinking", "think"))
+
+
+def _default_stop(destination: Destination) -> dict[str, Any]:
+    """The end-marker stop a chat-completions or completions body starts from:
+    none when the request thinks. extra_body, merged after it, may still set one."""
+    return {} if destination_thinks(destination) else {"stop": [OUTPUT_END_MARKER]}
+
+
+def request_stop(destination: Destination) -> list[str] | str | None:
+    """The stop a request to this destination carries, as a report records it."""
+    eb = destination.extra_body if isinstance(destination.extra_body, dict) else {}
+    if destination.kind == "openai_chat_completions":
+        return eb["stop"] if "stop" in eb else _default_stop(destination).get("stop")
+    if destination.kind == "openai_completions":
+        return _default_stop(destination).get("stop")
+    if destination.kind in ("tra_queue", "tra_scheduler"):
+        nested = eb.get("extra_body")
+        if isinstance(nested, dict) and "stop" in nested:
+            return nested["stop"]
+        return eb.get("stop")
+    return None
+
+
 def _max_tokens_for(destination: Destination, options: RequestOptions | None) -> int:
     if options is not None and options.max_tokens is not None:
         return int(options.max_tokens)
@@ -2004,7 +2098,7 @@ def invoke_openai_chat_completions(
             {"role": "user", "content": prompt},
         ],
         "max_tokens": _max_tokens_for(destination, options),
-        "stop": [OUTPUT_END_MARKER],
+        **_default_stop(destination),
     }
     if destination.temperature >= 0:
         body["temperature"] = destination.temperature
@@ -2097,7 +2191,7 @@ def invoke_openai_chat_completions_messages(
         "model": destination.model,
         "messages": messages,
         "max_tokens": _max_tokens_for(destination, options),
-        "stop": [OUTPUT_END_MARKER],
+        **_default_stop(destination),
     }
     if destination.temperature >= 0:
         body["temperature"] = destination.temperature
@@ -2345,11 +2439,13 @@ def invoke_tra_queue(
     # the backend's own default.
     #
     # The end-marker stop is OPT-IN here, unlike the chat-completions adapter which
-    # sends it by default. It is incompatible with thinking models, and that is not
-    # a quirk of one of them -- it is structural. The prompt instructs the model to
-    # print __AETHER_BENCH_END__ after the program; a model that reasons first
-    # restates its own instructions while reasoning, names the marker, and trips the
-    # stop before writing any code. Observed on all three benchmarked so far:
+    # sends it by default unless the request thinks (destination_thinks). It is
+    # incompatible with thinking models, and that is not a quirk of one of them --
+    # it is structural. The prompt instructs the model to print
+    # __AETHER_BENCH_END__ after the program; a model that reasons first restates
+    # its own instructions while reasoning, names the marker, and trips the stop
+    # before writing any code. Observed on all three benchmarked here (and on
+    # 2026-12-14 through the chat adapter, a looped Qwen3.8-27B adapter):
     #   DeepSeek-V4-Flash -- empty replies, every task
     #   GLM-4.7-Flash     -- 559 chars of bulleted analysis, cut at "Constrain..."
     #   Ornith-1.0-35B    -- 269 chars, cut at "end with `"
@@ -2555,7 +2651,7 @@ def invoke_openai_completions(
         "model": destination.model,
         "prompt": prompt,
         "max_tokens": _max_tokens_for(destination, options),
-        "stop": [OUTPUT_END_MARKER],
+        **_default_stop(destination),
     }
     if destination.temperature >= 0:
         body["temperature"] = destination.temperature
@@ -4469,8 +4565,9 @@ RESUME_RUN_CONFIG_KEYS = (
 )
 # What a destination sends with every request, and the flags every program is
 # compiled and run with. A report written before 2026-11-24 has no temperature
-# or extra_body_sha256, so those two are compared only where it records them.
-RESUME_DESTINATION_KEYS = ("temperature", "max_output_tokens", "seed_base", "extra_body_sha256")
+# or extra_body_sha256, and one before 2026-12-28 no stop, so those are compared
+# only where it records them.
+RESUME_DESTINATION_KEYS = ("temperature", "max_output_tokens", "seed_base", "extra_body_sha256", "stop")
 RESUME_TOOLCHAIN_KEYS = ("aether_args", "sandbox_deny")
 CASE_KEYS = ("results", "python_baseline_results", "rust_baseline_results")
 
@@ -4484,6 +4581,9 @@ def destination_request_settings(destination: Destination, seed_base: int | None
         "seed_base": request_seed(destination, 0, seed_base),
         "extra_body_sha256": (sha256_text(json.dumps(destination.extra_body, sort_keys=True))
                               if destination.extra_body else None),
+        # The stop sequence sent (null: none). A thinking request has no default
+        # end-marker stop, and the "thinking" flag is not in extra_body_sha256.
+        "stop": request_stop(destination),
     }
 
 

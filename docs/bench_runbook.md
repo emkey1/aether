@@ -27,7 +27,13 @@ T'Ra); fleet addresses and credential locations in its untracked CLAUDE.local.md
    16000 is a sane floor for the frontier suites.
 4. **Stop tokens off for reasoning models.** The harness stop marker
    (`__AETHER_BENCH_END__`) can fire inside the thinking phase → empty
-   content → bogus 0s. Use `extra_body stop:null` for reasoning models.
+   content → bogus 0s. Since 2026-12-28 the chat-completions adapter sends no
+   marker stop when the request turns thinking on (`enable_thinking`,
+   `reasoning_effort`, `reasoning`, `thinking` or `think` in `extra_body`). A
+   model that thinks by default with none of those set needs `"thinking": true`
+   on its destination (or `extra_body stop:null`); the report's destination
+   record shows the `stop` it sent. Size `max_output_tokens` for the thinking
+   plus the program: with no stop it is the only bound on a runaway reply.
 5. **Tokens/auth.** Locations in the umbrella's CLAUDE.local.md (read-only, never write). GLM
    proxy JWT expires — on 401, re-copy it from the credential file named in `CLAUDE.local.md`. A dummy/expired
    LM Studio key 401s silently and produces 0-case runs.
