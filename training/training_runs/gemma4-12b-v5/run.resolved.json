@@ -1,0 +1,139 @@
+{
+  "_note": "The Gemma 4 12B fine-tune for 12 GB cards, retrained on v3f at seed 42 (the seed the owner picked for the 1.2 release, 2026-12-12). Fast path (owner, 2026-12-12: \"Yes, fast path\"; training/PLAN-v3f-coverage.md, amendment): the v3e recipe unchanged on v3f-20261213, which is v3e-20261208 plus the approved batches fl12-20261212, fl12b-20261212, cv1-20261212 and cv1b-20261212 in training/distilled/ (the 1.1 and 1.2 forms, and coverage of par, file round trips, record methods, contracts and TOON/JSON navigation; every pair passed provenance, harvest's form check and check_pairs under the 1.2 grader). 3232 training records make 404 steps an epoch; the adapters of steps 404 and 808 (the ends of epochs 1 and 2) are kept for inspection only. Reading, fixed before any score of this run exists: the last step only, in the form that ships, through llama.cpp with no guide, against gemma4-12b-v4-s42's last step as a Q6_K GGUF (board 98 (107), fresh 703 of 826, feature suite 74 of 124) in the same form: the feature suite (small12/lang12, 124 tasks, first try; the paired difference with a 95% bootstrap interval must be above zero), and as guards the board (126 tasks of the eight suites, after two repairs) and the 826 fresh tasks of fv3-20261105 that no checkpoint choice used (first try), each within 3 percentage points of the baseline. I9 (bench/open_programs) is reported, not deciding. One seed per side: a difference is read against earlier seed pairs' spread (21 of 126 board first attempts, 125 of 1,026 fresh tasks). A pass makes the run a release candidate; publishing needs the owner's go.",
+  "tag": "gemma4-12b-v5",
+  "family": "gemma4_unified",
+  "hf_repo": "google/gemma-4-12B-it",
+  "base_model": "/storage/models/Gemma-4-12B-it",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 40,
+  "drop_page_cache": true,
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 42,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      404,
+      808
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "id": "v3f-20261213",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "seed_base": 42,
+    "port": 8019,
+    "request_timeout_seconds": 1800,
+    "smoke_tasks": 3,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "memory_wait_hours": 24,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "grader_version": "2026-12-08-11",
+    "python_check": false
+  },
+  "family_config": {
+    "description": "Gemma 4 12B (model_type gemma4_unified): multimodal architecture trained on its text layers, needs transformers with gemma4_unified and a current Unsloth",
+    "image": "aether-unsloth-gemma4:u202610-tf517",
+    "loader": "fast_model",
+    "render_as_served": true,
+    "instruction_part": "<|turn>user\n",
+    "response_part": "<|turn>model\n<|channel>thought\n<channel|>",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "tokenizer_from_base": false,
+    "serve": {
+      "image": "vllm/vllm-openai:latest",
+      "dtype": "bfloat16",
+      "max_model_len": 32768,
+      "gpu_memory_utilization": 0.85,
+      "extra_args": [
+        "--enforce-eager"
+      ]
+    },
+    "leak_prefixes": [
+      "<|channel",
+      "thought\n"
+    ],
+    "_evidence": "2026-11-02 probe of google/gemma-4-12B-it at 43c9d014 on training/config/images/Dockerfile.gemma4 (transformers 5.17.0, Unsloth 2026.10.11). With thinking off the generation prompt ends in an empty thought channel a finished turn lacks, so the trainer renders as served: 40 of 40 sampled records are prompt + content + <turn|>, and the served prompt's tokens are a prefix of the training tokens. The template emits the one <bos> and the tokenizer adds none, so nothing is stripped (Unsloth's Gemma 4 text recipe strips it; here that leaves none). The seven names match 328 Linear modules, all in language_model: the vision and audio parts have none of them. A merge keeps the base's weight names and changes only the seven targets, but transformers 5.17 rewrites config.json in a form vLLM's 5.13 cannot read (TypeError on num_global_key_value_heads), so the trainer restores the base's non-weight files."
+  },
+  "families_version": "2026-12-10-1",
+  "image": "aether-unsloth-gemma4:u202610-tf517",
+  "export": {
+    "merged_16bit": true
+  },
+  "env": {},
+  "remote_root": "$HOME/aether-train",
+  "weights_root": "/storage/aether-train",
+  "paths": {
+    "remote": "$HOME/aether-train/gemma4-12b-v5",
+    "bench": "$HOME/aether-train/gemma4-12b-v5/bench",
+    "weights": "/storage/aether-train/gemma4-12b-v5",
+    "merged": "/storage/aether-train/gemma4-12b-v5/merged_16bit",
+    "adapter": "$HOME/aether-train/gemma4-12b-v5/train/final",
+    "dataset_local": "training/datasets/v3f-20261213",
+    "out_local": "training/training_runs/gemma4-12b-v5"
+  },
+  "containers": {
+    "train": "aether-train-gemma4-12b-v5",
+    "serve": "aether-serve-gemma4-12b-v5",
+    "merge": "aether-train-merge-gemma4-12b-v5"
+  },
+  "tmux": "aether-score-gemma4-12b-v5",
+  "resolved_at": "2026-12-13T07:07:28+00:00",
+  "umbrella_commit": "7d3be4c10641b56c73d8e71aa987dff2031c004b"
+}
