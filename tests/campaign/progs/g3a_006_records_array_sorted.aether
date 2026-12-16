@@ -1,0 +1,29 @@
+// campaign: area=modules oracle=twin doc=manual:2112
+// campaign: doc=full:797
+// An array of a module's records returned by a module fn: a loop straight over
+// the call (full:797, "the field or the method may be one of a type from a
+// use'd module"), sorted_by / sorted_by_desc on its Real and Text fields
+// (stable on the price tie), an empty array from the module, and a record
+// returned from a module fn read off the call.
+use "shop_items";
+
+fn main() -> Void {
+    let items: Item[] = stock();
+    let byPrice: Item[] = sorted_by(items, "price");
+    let byName: Item[] = sorted_by_desc(items, "name");
+    let more: Item[] = restock(items, 2);
+    let total: Real = 0.0;
+    fx {
+        loop it in stock() {
+            println(it.name, " ", it.qty, " ", format_float(it.total(), 2));
+        }
+        loop it in byPrice { print(it.name, ","); }
+        println();
+        loop it in byName { print(it.name, ","); }
+        println();
+        println(items[0].qty, " ", more[0].qty, " ", length(none()), " ", length(sorted_by(none(), "qty")));
+        println(cheapest(items).name, " ", ShopItems.cheapest(more).price);
+    }
+    loop it in more { total = total + it.total(); }
+    fx { println(format_float(total, 3)); }
+}

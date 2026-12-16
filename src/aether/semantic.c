@@ -239,7 +239,8 @@ static char *dupRange(const char *start, const char *end) {
 }
 
 static const char *skipInlineSpaces(const char *cursor, const char *lineEnd) {
-    while (cursor < lineEnd && (*cursor == ' ' || *cursor == '\t')) {
+    /* `\r`: a CRLF line's end, so `@pure\r\n` takes no argument */
+    while (cursor < lineEnd && (*cursor == ' ' || *cursor == '\t' || *cursor == '\r')) {
         cursor++;
     }
     return cursor;

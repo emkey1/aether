@@ -1,0 +1,4 @@
+:8: warning: [TYPE-001]
+:9: warning: [TYPE-001]
+compares a Point with an Int
+records have no order

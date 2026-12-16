@@ -1,0 +1,17 @@
+// campaign: area=par oracle=out expect=trap=CON-001 doc=full:1777,1104
+type Row {
+    v: Int = 0;
+}
+@pre k != 37
+fn work(r: Row, k: Int) -> Void {
+    r.v = k * 2;
+}
+fn main() -> Void {
+    let rows: Row[] = [];
+    loop i in 0..100 { rows = rows + [new Row()]; }
+    fx { println("before"); }
+    par i in 0..100 {
+        work(rows[i], i);
+    }
+    fx { println("after ", rows[99].v); }
+}

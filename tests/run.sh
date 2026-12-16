@@ -2535,7 +2535,7 @@ if "$AETHER_BIN" --no-cache "$WRITE_FORMAT_COLON_FAIL_FIXTURE" >$OUT/aether_writ
     echo "expected write-format colon failure but program succeeded" >&2
     exit 1
 fi
-if ! grep -q "\[SYN-001\].*expected a number after ':' in print format spec" $OUT/aether_write_format_colon_fail.out; then
+if ! grep -q "\[SYN-001\].*a print width is a number written in the call" $OUT/aether_write_format_colon_fail.out; then
     echo "missing write-format colon SYN-001 diagnostic" >&2
     cat $OUT/aether_write_format_colon_fail.out >&2
     exit 1

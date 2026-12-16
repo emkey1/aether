@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let x: Int = 1__000;
+    fx { println(x); }
+}

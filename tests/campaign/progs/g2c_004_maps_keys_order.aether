@@ -1,0 +1,45 @@
+// campaign: area=maps oracle=twin doc=full:1474,1511,1522 spec:650,660 manual:1717
+// note: Map[Int, T] (D121) at MIN/MAX/negative keys and Map[Text, Real] with "" and -0.0:
+// note: insertion order, overwrite keeps place, remove + re-insert moves to the end,
+// note: == ignores order, println quotes every key, Reals print as Python repr (full:913)
+fn main() -> Void {
+    let m: Map[Int, Text] = {};
+    m[-1] = "neg";
+    m[0] = "zero";
+    m[9223372036854775807] = "max";
+    m[-9223372036854775808] = "min";
+    m[42] = "x";
+    m[0] = "zero2";
+    remove(m, -1);
+    m[-1] = "back";
+    remove(m, 12345);
+    let ks: Int[] = keys(m);
+    let total: Int = 0;
+    loop k in m {
+        if k > -100 && k < 100 { total = total + k; }
+    }
+    let r: Map[Text, Real] = {"b": 0.1, "a": 2.0, "": -0.0};
+    r["c"] = 1e20;
+    r["b"] = 0.30000000000000004;
+    remove(r, "a");
+    r["a"] = 2.5;
+    let n: Map[Text, Real] = {"a": 2.5, "c": 1e20, "": 0.0, "b": 0.1 + 0.2};
+    let empty: Map[Text, Real] = {};
+    let e2: Map[Text, Real] = {};
+    let rk: Text = join(keys(r), "|");
+    let none: Map[Int, Text] = {};
+    fx {
+        println(m);
+        println(length(m), " ", ks[0], " ", ks[length(ks) - 1], " ", total);
+        println(has(m, 42), " ", 42 in m, " ", 43 not in m, " ", get(m, 7, "dflt"), " ", m[-9223372036854775808]);
+        println(join(values(m), ","));
+        loop k in sorted(keys(m)) { print(k, "=", m[k], " "); }
+        println("");
+        println(r);
+        println(rk, " ", length(r), " ", r == n, " ", n == r, " ", empty == e2, " ", empty == r);
+        println(has(r, ""), " ", "" in r, " ", get(r, "zz", -1.5), " ", sum(values(r)));
+        loop k in r { print("[", k, "]"); }
+        println("");
+        println(empty, " ", length(keys(empty)), " ", none, " ", length(keys(none)));
+    }
+}

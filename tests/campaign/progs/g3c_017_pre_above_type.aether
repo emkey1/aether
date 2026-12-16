@@ -1,0 +1,14 @@
+// campaign: area=diag oracle=reject expect=reject=ANN-001 doc=full:1060
+// note: an annotation attaches to the next function (full:1060); a blank line
+// and a comment between it and a `type` do not make the type a function.
+@pre n > 0
+
+// a counter
+type Counter {
+    n: Int = 0;
+}
+
+fn main() -> Void {
+    let c: Counter = new Counter { n: 2 };
+    fx { println(c.n); }
+}

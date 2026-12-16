@@ -1,0 +1,11 @@
+// campaign: area=modules oracle=reject doc=spec:2530 expect=reject=SCOPE-001
+// campaign: doc=manual:2036
+// A module's private const read through the module's name. "Names marked export
+// are visible to programs that use it; the rest are private" (manual:2036),
+// and a name the module does not export is SCOPE-001, "qualified or not"
+// (spec:2530). The exported fn that reads the const itself is fine.
+use "vault";
+
+fn main() -> Void {
+    fx { println(reveal(), " ", Vault.Secret); }
+}

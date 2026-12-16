@@ -1,0 +1,41 @@
+// campaign: area=par oracle=out doc=full:432 spec:420
+let hits: Int = 0;
+type Box {
+    v: Int = 0;
+}
+fn bumpGlobal(n: Int) -> Void {
+    hits = hits + n;
+}
+fn put(b: Box, n: Int) -> Void {
+    b.v = n;
+}
+fn main() -> Void {
+    let total: Int = 0;
+    let seen: Int[] = [];
+    let other: Int = 5;
+    fn add(k: Int) -> Void {
+        total = total + k;
+        seen = seen + [k];
+    }
+    fn twiceAdd(k: Int) -> Void {
+        add(k);
+        add(k * 2);
+    }
+    fn readOther(b: Box) -> Void {
+        b.v = other * 10;
+    }
+    let b1: Box = new Box();
+    let b2: Box = new Box();
+    par {
+        twiceAdd(3);
+        readOther(b1);
+        bumpGlobal(4);
+        put(b2, 6);
+    }
+    par { add(100); }
+    par {
+        bumpGlobal(1);
+        twiceAdd(1000);
+    }
+    fx { println(total, " ", length(seen), " ", seen[0], " ", seen[3], " ", b1.v, " ", b2.v, " ", hits); }
+}

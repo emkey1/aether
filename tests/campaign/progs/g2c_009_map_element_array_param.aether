@@ -1,0 +1,33 @@
+// campaign: area=maps oracle=out doc=full:1340,1374 spec:2261 manual:1580
+// note: D122: an array parameter the function writes and never returns is the caller's
+// note: array. A row of an Int[][] and a record's field are; an array stored in a map is
+// note: the caller's array just the same (the copy exceptions are @pure, a module's fn,
+// note: a MAP parameter, a par worker: full:1374-1377).
+type R {
+    items: Int[] = [];
+    m: Map[Text, Int[]];
+}
+fn setFirst(xs: Int[], v: Int) -> Void {
+    xs[0] = v;
+}
+fn push(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+fn main() -> Void {
+    let grid: Int[][] = [[0], [0]];
+    setFirst(grid[1], 7);
+    push(grid[0], 1);
+    let r: R = new R { items: [0] };
+    setFirst(r.items, 5);
+    let m: Map[Text, Int[]] = {"k": [0]};
+    setFirst(m["k"], 3);
+    push(m["k"], 8);
+    let mi: Map[Int, Int[]] = {4: [0]};
+    setFirst(mi[4], 6);
+    r.m["z"] = [0];
+    setFirst(r.m["z"], 2);
+    fx {
+        println(grid[1][0], " ", length(grid[0]), " ", r.items[0]);
+        println(m["k"][0], " ", length(m["k"]), " ", mi[4][0], " ", r.m["z"][0]);
+    }
+}

@@ -1,0 +1,16 @@
+// campaign: area=contracts oracle=out expect=trap=CON-001 doc=full:1084,2294 manual:1786,1792
+type Box {
+    v: Int = 0;
+    @post self.v < 10
+    fn add(k: Int) -> Void {
+        self.v = self.v + k;
+        ret;
+    }
+}
+fn main() -> Void {
+    let b: Box = new Box();
+    b.add(5);
+    fx { println(b.v); }
+    b.add(20);
+    fx { println(b.v, " unreachable"); }
+}

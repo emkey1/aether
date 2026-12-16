@@ -1,0 +1,28 @@
+// campaign: area=json oracle=out doc=full:792,1575,1577,1634,1639
+// note: loop over a TOON array node; a dotted key walks objects (a key holding a dot
+// note: cannot be read as itself); duplicate keys read the first value at any depth;
+// note: integers outside Int's range are reals
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[[1, 2, [3]], [], {\"x.y\": 5, \"x\": {\"y\": 6}, \"o\": {\"k\": 1, \"k\": 2}, \"é\": \"ü\"}, 18446744073709551615, -9223372036854775809, 9223372036854775807, \"\", null]");
+    let root: ToonNode = toon_root(doc);
+    let count: Int = 0;
+    let firstSum: Int = 0;
+    loop el in root {
+        count = count + 1;
+    }
+    loop v in toon_at(root, 0) {
+        if toon_is_int(v) { firstSum = firstSum + toon_int_value(v); }
+        if toon_is_arr(v) { firstSum = firstSum + 100 * toon_len(v); }
+    }
+    let emptyRuns: Int = 0;
+    let empty: ToonNode = toon_at(root, 1);
+    loop v in empty { emptyRuns = emptyRuns + 1; }
+    let obj: ToonNode = toon_at(root, 2);
+    fx {
+        println(count, " ", toon_len(root), " ", firstSum, " ", emptyRuns, " ", toon_is_arr(empty));
+        println(toon_get_int_or(obj, "x.y", -1), " ", toon_has_key(obj, "x.y"), " ", join(toon_keys(obj), ","), " ", toon_get_int(obj, "o.k"), " ", toon_len(toon_key(obj, "o")), " ", toon_get_text(obj, "é"));
+        println(toon_is_real(toon_at(root, 3)), " ", toon_real_value(toon_at(root, 3)), " ", toon_is_int(toon_at(root, 4)), " ", toon_is_real(toon_at(root, 4)), " ", toon_int_value(toon_at(root, 5)), " ", toon_is_text(toon_at(root, 6)), " [", toon_text_value(toon_at(root, 6)), "] ", toon_is_null(toon_at(root, 7)), " ", toon_null_value(toon_at(root, 7)), " ", toon_null_value(toon_at(root, 5)));
+        println(toon_get_int_or(toon_at(root, 3), "k", -2), " ", toon_has_at(root, 7), " ", toon_has_at(root, 8), " ", toon_is_null(toon_at(root, 8)), " ", toon_type(toon_at(root, 8)) == "");
+    }
+    toon_close(doc);
+}

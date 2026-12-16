@@ -1,0 +1,8 @@
+// campaign: area=par oracle=out doc=spec:925 manual:2665
+fn main() -> Void {
+    fx { println("a"); }
+    par { }
+    par i in 0..3 { }
+    par i in 5..5 { }
+    fx { println("b"); }
+}

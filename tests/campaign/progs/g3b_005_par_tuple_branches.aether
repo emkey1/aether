@@ -1,0 +1,50 @@
+// campaign: area=par oracle=twin doc=full:54
+type Out {
+    a: Int = 0;
+    b: Int = 0;
+}
+fn fibPair(n: Int) -> (Int, Int) {
+    if n == 0 { ret (0, 1); }
+    let (x, y) = fibPair(n - 1);
+    ret (y, x + y);
+}
+fn minMax(xs: Int[]) -> (Int, Int) {
+    let lo: Int = xs[0];
+    let hi: Int = xs[0];
+    loop x in xs {
+        if x < lo { lo = x; }
+        if x > hi { hi = x; }
+    }
+    ret (lo, hi);
+}
+fn viaForward(n: Int) -> (Int, Int) {
+    ret fibPair(n);
+}
+fn work(o: Out, n: Int) -> Void {
+    let acc: Int = 0;
+    loop k in 0..200 {
+        let (f, g) = viaForward(n % 60);
+        acc = (acc + f + g) % 1000003;
+    }
+    let t = minMax([n, -n, n * 3, 7]);
+    o.a = acc;
+    o.b = t.1 - t.0 + fibPair(n % 10).0;
+}
+fn main() -> Void {
+    let os: Out[] = [];
+    loop i in 0..64 { os = os + [new Out()]; }
+    par i in 0..64 {
+        work(os[i], i);
+    }
+    let o1: Out = new Out();
+    let o2: Out = new Out();
+    let o3: Out = new Out();
+    par {
+        work(o1, 90);
+        work(o2, 59);
+        work(o3, 0);
+    }
+    let s: Int = 0;
+    loop o in os { s = s + o.a + o.b; }
+    fx { println(s, " ", o1.a, " ", o1.b, " ", o2.a, " ", o2.b, " ", o3.a, " ", o3.b); }
+}

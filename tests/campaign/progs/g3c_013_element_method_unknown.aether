@@ -1,0 +1,16 @@
+// campaign: area=diag oracle=reject expect=reject=SCOPE-001 doc=full:2193
+// note: `method 'fetch' is not defined on type 'Item'` is SCOPE-001 (full:2193);
+// the receiver here is an array element, and the call sits in a branch the run
+// never takes, so only the compiler can catch it.
+type Item {
+    v: Int;
+    fn get() -> Int { ret self.v; }
+}
+
+fn main() -> Void {
+    let items: Item[] = [new Item { v: 7 }];
+    if length(items) > 5 {
+        fx { println(items[0].fetch()); }
+    }
+    fx { println(items[0].get()); }
+}

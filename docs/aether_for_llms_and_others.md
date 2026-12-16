@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-16-1*
+*Guide version: 2026-12-16-2*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -290,9 +290,10 @@ and `use` declarations are fine beside `main`. To stop early with a status from 
   accepted, but generated code should prefer `//`. `//` always starts a
   comment — it is never integer division: `x // 2` is `[DIV-002]`; write
   `x div 2`.
-- **Text literals**: double-quoted. Escapes: `\"`, `\\`, `\n`, `\t`, `\r`,
-  `\xNN` and `\uNNNN`; `\0` ends the string, and an unknown escape stays as
-  written (`\q` prints `\q`). `\xNN` names the character with that code, as
+- **Text literals**: double-quoted. Escapes: `\"`, `\'`, `\\`, `\n`, `\t`, `\r`,
+  `\xNN`, `\uNNNN` and octal `\N` to `\NNN` (`"\100"` is `"@"`); `\0` ends the
+  string, and an unknown escape stays as written (`\q` prints `\q`), so write a
+  path's backslash as `\\`: `"C:\\100"`. `\xNN` names the character with that code, as
   `chr` does: `"\xe9"` is `"\u00e9"`. `chr` of a surrogate (55296 to 57343) is
   `"\ufffd"`, the replacement character.
 - **Statements** end with `;`. Blocks use `{ }`. Two expressions on one line
@@ -332,7 +333,7 @@ guessing conversion helpers or `Text + Int` coercions.
 | Arithmetic | `+ - * /` on `Int`/`Real`; `/` always yields a `Real`; `a div b` is the integer quotient; a zero divisor (`div`, `/`, `%`) stops the program with `[AETH-RUNTIME-DIV-ZERO]`: test it first |
 | Modulo | `%` (example: `7 % 3` = `1`); the result takes the dividend's sign (`-7 % 3` = `-1`), so test odd with `n % 2 != 0` and wrap an index with `(i % n + n) % n` |
 | Comparison | `== != < <= > >=` |
-| Logical | `!` for negation; `&&` and `||` for conjunction/disjunction (short-circuit); the words `not`, `and`, `or` are exact synonyms |
+| Logical | `!` for negation (`!n` on an `Int` is `n == 0`); `&&` and `||` for conjunction/disjunction (short-circuit); the words `not`, `and`, `or` are exact synonyms |
 | Bitwise/shift | `& \| ^`/`xor` and `<< >>` on `Int` (example: `6 & 3` = `2`, `6 << 1` = `12`); there is no `~`: bitwise NOT is `x ^ -1`. `<<` drops bits shifted past bit 63 with no overflow error (`1 << 63` is the minimum `Int`, `1 << 64` is `0`); `>>` keeps the sign (`-16 >> 2` = `-4`); a negative shift amount stops the program with `[AETH-RUNTIME-SHIFT-NEGATIVE]` |
 | Text | `+` concatenation (convert numbers with `int_to_text` / `format_float` first); `==` equality |
 | Array | `xs + [v]` appends (any literal length); `xs + ys` concatenates two array-valued expressions, as the whole value of a `let`, an assignment, a `ret`, a call's argument or a list element (elsewhere it is `TYPE-001`: bind it first); `xs == ys` / `xs != ys` compare element by element |
@@ -430,6 +431,8 @@ fn main() -> Void {
   `@pure` nested fn may read the enclosing locals but not assign them (ANN-001).
 - In `par`, a nested fn that assigns an enclosing local may run in one branch
   only: if another branch also uses that local, it is PAR-001.
+- A nested fn is not called inside a block that declares a local of the same
+  name as one it reads (SCOPE-001): rename the inner local.
 - One level deep, free functions only: a `fn` inside a nested `fn`, inside a
   method (methods do not capture, METH-001) or inside a `mod` block's function
   is FUNC-001; there, put the helper beside it and pass what it needs. One
@@ -922,7 +925,8 @@ width `0` means "precision only". The `value:width:precision` spec works **only
 inside `print`/`println` arguments**. To capture a formatted Real as `Text` (to
 return from a helper or concatenate), use `format_float(value, precision)`.
 With one argument `format_float` uses six decimals (`format_float(3.14159)` is
-`"3.141590"`), and a negative precision counts as 0.
+`"3.141590"`), a negative precision counts as 0, and one past 18 counts as 18
+(`x:0:d` has no such limit).
 
 `println(a, b)` writes its arguments with **nothing between them**, then a
 newline: `println(1, 2)` prints `12`. Put the separators in yourself
@@ -937,6 +941,7 @@ line its own `println`.
 
 To pad Text, build it: `repeat(" ", w - length(s)) + s` right-aligns `s` in `w`
 columns. There is no `pad_left` or `pad_right`. Inside `print`, a width is a
+number written in the call (`x:8`, never `x:w`), at most 65534, and a
 minimum counted in characters: a Text pads on the left (`"hi":5` is `   hi`),
 and a Text or number wider than its width prints whole. A precision on an
 `Int` is ignored (`n:0:2` prints `5` for 5; write `real(n):0:2` for `5.00`).
@@ -972,7 +977,7 @@ point when printed directly: `println(pow(2, 10))` prints `1024`, while
 | integer | `odd(n) -> Bool`, `factorial(n) -> Int`, `fibonacci(n) -> Int` |
 | random | `random() -> Real` in `[0, 1)`; `random(n) -> Int` in `[0, n)`; seed with `randomize()` |
 | decimal rounding | `round_to(x, digits) -> Real`, half away from zero: `round_to(2.675, 2)` is `2.68`, `round_to(-2.5, 0)` is `-3.0` |
-| clock | `clock_ms() -> Int` (milliseconds since 1970-01-01 UTC, for timing), `now_text() -> Text` (`"YYYY-MM-DD HH:MM:SS"`, local), `realtimeclock() -> Int` (epoch seconds) — all effectful |
+| clock | `clock_ms() -> Int` (milliseconds since 1970-01-01 UTC, for timing), `now_text() -> Text` (`"YYYY-MM-DD HH:MM:SS"`, local), `realtimeclock() -> Real` (epoch seconds, with a fraction) — all effectful |
 
 `random` is two functions sharing a name, and they return **different types**.
 Assigning the no-argument form to an `Int` truncates `[0, 1)` to a constant `0`,
@@ -1178,7 +1183,7 @@ instead — see **Checked parsing** below.
 | `parse_int("")` | `0` | same as `"abc"` |
 | `parse_int("99999999999999999999")` | `9223372036854775807` | past `Int`'s range it stops at the limit; `try_parse_int` gives `(0, false)` |
 | `parse_float("zz")` | `0.0` | same rule, as a `Real` |
-| `parse_bool("maybe")` | `false` | anything not `true`/`1`/`yes`/`t` is `false` |
+| `parse_bool("maybe")` | `false` | anything not `true`/`1`/`yes`/`t` (any case, after leading spaces) is `false` |
 
 Two consequences worth internalizing:
 
@@ -1312,7 +1317,8 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   both bounds
 - `xs[a..b] = ys;` replaces those elements: it is `xs = xs[..a] + ys +
   xs[b..];`, with the slice's bound checks (`xs[0..2] = [xs[1], xs[0]];` swaps
-  two). `+=` on a slice changes only a copy (an ARR-001 warning)
+  two). `+=` on a slice, and a slice whose target or bounds hold a call,
+  change only a copy (an ARR-001 warning): bind the call to a `let` first
 - `length(xs)` canonical; `len(xs)` and `xs.len` accepted
 - `[v; n]` is n copies of v: `let counts: Int[] = [0; 26];`, a table
   `let grid: Int[][] = [[0; cols]; rows];` (each row its own copy); v and n are
@@ -1519,8 +1525,9 @@ fn main() -> Void {
   changes a map returns it, `m = add(m, w)`; a write to a map parameter that is
   not returned is ARR-001.
 - `==` compares keys and values, ignoring order. `println(m)` prints
-  `{"ann": 31, "cid": 40}` in insertion order; a map of records does not print
-  (loop and print the fields).
+  `{"ann": 31, "cid": 40}` in insertion order, every key quoted (a
+  `Map[Int, T]` prints `{"7": 31}`); a map of records does not print (loop and
+  print the fields).
 - There are no methods on a map and no set type: a set of Text is
   `Map[Text, Bool]`.
 
@@ -2294,6 +2301,7 @@ does not exist — re-read the message rather than inventing a rule for it.
   `ret ...` on every reachable top-level path in the non-`Void` helper.
 - **[FLOW-002]** an empty `ret;` in a non-`Void` function (a `ret` with no value)
   → give the return a value (`ret <expr>;`), or declare the function `-> Void`.
+  A value after `ret` in a `Void` function is a FLOW-002 warning: it is dropped.
 - **[ANN-001]** a misplaced annotation, or a `@pure` function calling an effect or
   a function that is not `@pure` → move `@pre`/`@post`/`@pure`/`@cost` directly
   above the function; keep effects out of pure code and mark its helpers `@pure`.
@@ -2353,8 +2361,8 @@ does not exist — re-read the message rather than inventing a rule for it.
   In a par loop, a whole array or record passed to its calls → pass `xs[i]`, an
   element indexed by the loop's name, or copy the values into scalars first.
 - **[PAR-002]** a non-call statement inside `par { ... }` (an assignment, `fx`,
-  loop, …) → `par` bodies allow only direct call statements; wrap the work in a
-  `fn` and call that inside `par`.
+  loop, …), or a call of a nested fn from a par loop → `par` bodies allow only
+  direct calls of top-level functions; wrap the work in a top-level `fn`.
 
 The compiler cannot check *output correctness*. If the program compiles but the
 result is wrong, no code is printed — these are authoring rules: integer result

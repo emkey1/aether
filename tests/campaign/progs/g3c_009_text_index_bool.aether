@@ -1,0 +1,8 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=spec:1777
+// note: an index is an Int place (spec:1777, full:2222); a Bool index must not be
+// read as 0 or 1.
+fn main() -> Void {
+    let word: Text = "ab";
+    let second: Bool = true;
+    fx { println(word[second]); }
+}

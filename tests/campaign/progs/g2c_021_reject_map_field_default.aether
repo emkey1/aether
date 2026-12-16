@@ -1,0 +1,11 @@
+// campaign: area=records oracle=reject expect=reject=FIELD-003 doc=full:611,612
+// note: a Map field takes no default; `= {}` is FIELD-003 (here an Int-keyed map, D121)
+type Reg {
+    name: Text = "r";
+    byId: Map[Int, Text] = {};
+}
+fn main() -> Void {
+    let r: Reg = new Reg();
+    r.byId[1] = "a";
+    fx { println(r.name, " ", length(r.byId)); }
+}

@@ -1,0 +1,37 @@
+// campaign: area=flow oracle=out doc=spec:344,2497 manual:632,2777
+const LIMIT: Int = 4;
+let total: Int = 0;
+loop i in 0..LIMIT { total = total + sq(i); }
+fx { println("total ", total); }
+fn sq(n: Int) -> Int { ret n * n; }
+fn bump(amount: Int) -> Void { total = total + amount; }
+fn show() -> Void { fx { println("seen ", total); } }
+bump(100);
+show();
+type P { x: Int = 0; }
+let p: P = new P { x: 3 };
+p.x += total;
+if p.x > 10 { fx { println("big ", p.x); } } else { fx { println("small"); } }
+let words: Text[] = split("a b c", " ");
+let joined: Text = "";
+loop w in words {
+    if w == "b" { continue; }
+    joined = joined + w;
+}
+fx { println(joined); }
+{
+    let inner: Text = "inner";
+    fx { println(inner, " ", total); }
+}
+let k: Int = 0;
+loop {
+    k += 1;
+    if k == 3 { break; }
+}
+while k < 7 { k += 2; }
+fx { println("k ", k); }
+fn late() -> Int { ret later * 2; }
+let later: Int = 21;
+let (q, r) = divmod(17, 5);
+fn divmod(a: Int, b: Int) -> (Int, Int) { ret (a div b, a % b); }
+fx { println(late(), " ", q, " ", r, " ", all x in words: length(x) == 1); }

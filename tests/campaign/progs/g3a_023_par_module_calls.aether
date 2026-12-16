@@ -1,0 +1,25 @@
+// campaign: area=modules oracle=out doc=full:1701 unordered
+// campaign: doc=full:1746
+// `par { }` branches and a `par i in` loop whose calls are a module's exports,
+// one of them qualified, writing fields of records passed in (full:1713-1719,
+// full:1746-1752: "the record is the caller's, so the results are there after
+// the loop"). The workers also print inside their own `fx`, in any order.
+use "workers";
+
+fn main() -> Void {
+    let a: Row = new Row();
+    let b: Row = new Row();
+    par {
+        tally(a, 100);
+        Workers.tally(b, 200);
+    }
+    let rows: Row[] = [new Row(), new Row(), new Row(), new Row(), new Row()];
+    par i in 0..length(rows) {
+        work(rows[i], i, 7);
+    }
+    let sum: Int = 0;
+    loop r in rows {
+        sum = sum + r.total;
+    }
+    fx { println("a=", a.total, " b=", b.total, " sum=", sum, " last=", rows[4].id); }
+}

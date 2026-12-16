@@ -1,0 +1,38 @@
+// campaign: area=modules oracle=out doc=full:683
+// campaign: doc=full:666
+// An imported record type used as the program's own: constructed in the program
+// with `new Pt { ... }` (one field omitted takes the type zero) and `new Counter()`
+// (field defaults declared in the module), held in a field of the program's
+// own type, in an array literal, and changed through a module fn that writes a
+// field of its record parameter ("record values are pointer-backed", full:666).
+use "points";
+
+type Segment {
+    a: Pt;
+    b: Pt;
+    tags: Text[] = [];
+}
+
+fn lengthSq(seg: Segment) -> Int {
+    let dx: Int = seg.b.x - seg.a.x;
+    let dy: Int = seg.b.y - seg.a.y;
+    ret dx * dx + dy * dy;
+}
+
+fn main() -> Void {
+    let s: Segment = new Segment { a: new Pt { x: 1, y: 1 }, b: mk(4, 5) };
+    s.tags = s.tags + ["first"];
+    let before: Int = lengthSq(s);
+    nudge(s.b, 3);
+    let c1: Counter = new Counter();
+    let c2: Counter = new Counter { step: 10 };
+    c1.tick();
+    c2.tick();
+    c2.tick();
+    let pts: Pt[] = [s.a, s.b, new Pt { y: -2 }];
+    fx {
+        println(before, " ", lengthSq(s), " ", s.b.x, " ", length(s.tags));
+        println(c1.n, " ", c1.label, " ", c2.n, " ", c2.step);
+        println(pts[2].x, " ", pts[2].y, " ", sumX(pts));
+    }
+}

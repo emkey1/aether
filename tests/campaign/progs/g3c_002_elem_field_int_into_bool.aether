@@ -1,0 +1,12 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=full:2216
+// note: the field sink reached through an array element: 0 is an Int, not
+// `false`; a Bool field takes only a Bool (compare it, `n != 0`).
+type Flag {
+    on: Bool;
+}
+
+fn main() -> Void {
+    let fs: Flag[] = [new Flag(), new Flag { on: true }];
+    fs[1].on = 0;
+    fx { println(fs[0].on, " ", fs[1].on); }
+}

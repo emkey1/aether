@@ -17,10 +17,16 @@ unchanged, and the runner skips it.
   glue      each top-level declaration starts on the line where the previous
             one closed (`} fn next() ...`): the grammar is free-form
   par       `par { ... }` becomes a plain block and `par i in` a `loop i in`
+  wrap      a line break after every comma inside `( )` and `[ ]`
+  flatten   the whole program on one line (line comments dropped)
+  parens    the value of a `let`, an assignment and a `ret` in parentheses
+  squeeze   no space beside `( ) [ ] { } , ;`
+  crlf      CRLF line endings
 """
 import re
 
-TRANSFORMS = ["rename", "synonyms", "comments", "reindent", "reorder", "glue", "par"]
+TRANSFORMS = ["rename", "synonyms", "comments", "reindent", "reorder", "glue", "par",
+              "wrap", "flatten", "parens", "squeeze", "crlf"]
 
 KEYWORDS = {
     "fn", "let", "const", "ret", "if", "else", "loop", "type", "mod", "use", "export",
@@ -34,7 +40,7 @@ TOKEN = re.compile(r"""
     (?P<ws>[ \t\r\n]+)
   | (?P<lcom>//[^\n]*)
   | (?P<bcom>/\*.*?\*/)
-  | (?P<str>"(?:\\.|[^"\\\n])*")
+  | (?P<str>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
   | (?P<num>0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)
   | (?P<id>[A-Za-z_][A-Za-z0-9_]*)
   | (?P<op>\.\.|->|==|!=|<=|>=|&&|\|\||<<|>>|\+=|-=|\*=|/=|::|.)
@@ -182,6 +188,9 @@ def t_rename(src):
     for i, (k, t) in enumerate(toks):
         if k == "id" and t in names:
             p = prev_code.get(i)
+            if i > 0 and toks[i - 1][0] == "num":
+                out.append((k, t))  # a unit glued to a number: `@cost 5s`
+                continue
             if p is not None and toks[p][1] == ".":
                 out.append((k, t))  # a field or method read keeps its name
                 continue
@@ -358,8 +367,180 @@ def t_par(src):
     return join(out) if changed else src
 
 
+# --- wrap, flatten, parens, squeeze, crlf ---------------------------------------
+
+def line_indent_before(toks, i):
+    """The indentation of the line that holds token i."""
+    for j in range(i - 1, -1, -1):
+        k, t = toks[j]
+        if "\n" in t:
+            tail = t.rsplit("\n", 1)[1]
+            return tail if k == "ws" else ""
+    return ""
+
+
+def t_wrap(src):
+    cut = header_end(src)
+    head, body = src[:cut], src[cut:]
+    toks = lex(body)
+    out = []
+    stack = []
+    at_line_start_annot = False
+    changed = False
+    skip_ws = False
+    for i, (k, t) in enumerate(toks):
+        if skip_ws:
+            skip_ws = False
+            if k == "ws" and "\n" not in t:
+                continue
+        if k == "ws" and "\n" in t:
+            at_line_start_annot = False
+            nxt = toks[i + 1][1] if i + 1 < len(toks) else ""
+            at_line_start_annot = nxt.startswith("@")
+        if k in ("ws", "lcom", "bcom", "str", "num", "id"):
+            out.append((k, t))
+            if k == "op":
+                pass
+            continue
+        if t in ("(", "["):
+            stack.append(t)
+        elif t in (")", "]"):
+            if stack:
+                stack.pop()
+        elif t == "{":
+            stack.append("{")
+        elif t == "}":
+            if stack:
+                stack.pop()
+        if t == "," and stack and stack[-1] in ("(", "[") and not at_line_start_annot:
+            out.append(("op", ",\n" + line_indent_before(toks, i) + "        "))
+            skip_ws = True
+            changed = True
+            continue
+        out.append((k, t))
+    return head + join(out) if changed else src
+
+
+def t_flatten(src):
+    """Annotations keep their own lines (ANN-001: an annotation takes its whole line)."""
+    cut = header_end(src)
+    head, body = src[:cut], src[cut:]
+    toks = lex(body)
+    out = []
+    line_annot = bool(toks) and toks[0][1] == "@"
+    for i, (k, t) in enumerate(toks):
+        if k == "lcom":
+            continue
+        if k == "bcom" or (k == "ws" and "\n" in t):
+            nxt = next((tt for kk, tt in toks[i + 1:] if kk not in ("ws", "lcom", "bcom")), "")
+            if "\n" in t and (line_annot or nxt == "@"):
+                out.append(("ws", "\n"))
+                line_annot = nxt == "@"
+            else:
+                out.append(("ws", " "))
+            continue
+        out.append((k, t))
+    flat = join(out).strip()
+    return head + flat + "\n" if flat != body.strip() else src
+
+
+def t_parens(src):
+    """`let x: T = E;` -> `let x: T = (E);`, `x = E;` and `ret E;` likewise. Skips a value that
+    is a literal list, map, tuple or record (`[`, `{`, `(`, `new`), one with a top-level comma,
+    a tuple annotation or destructure, and every `ret` in a program with tuple returns."""
+    toks = lex(src)
+    ci = code_idx(toks)
+    has_tuple_fn = bool(re.search(r"->\s*\(", src))
+    out = list(toks)
+    changed = False
+    n = 0
+    while n < len(ci):
+        i = ci[n]
+        k, t = toks[i]
+        start = None
+        prev = toks[ci[n - 1]][1] if n else ";"
+        if t == "ret" and not has_tuple_fn:
+            start = n + 1
+        elif t == "=" and k == "op":
+            # the statement this `=` belongs to starts after the last ; { } before it
+            m = n - 1
+            while m >= 0 and toks[ci[m]][1] not in (";", "{", "}"):
+                m -= 1
+            first = toks[ci[m + 1]][1] if m + 1 < n else ""
+            stmt = [toks[ci[x]][1] for x in range(m + 1, n)]
+            if first in ("let", "const") and "(" not in stmt:
+                start = n + 1
+            elif first not in ("let", "const", "type", "fn", "loop", "if", "while", "for", "par", "fx",
+                               "@pre", "@post", "@") and k == "op" and "(" not in stmt and ":" not in stmt:
+                start = n + 1
+        if start is None or start >= len(ci):
+            n += 1
+            continue
+        first_tok = toks[ci[start]][1]
+        if first_tok in ("(", "[", "{", "new", ";"):
+            n += 1
+            continue
+        # find the end: the `;` at depth 0
+        depth = 0
+        e = start
+        bad = False
+        while e < len(ci):
+            tt = toks[ci[e]][1]
+            if tt in ("(", "[", "{"):
+                depth += 1
+            elif tt in (")", "]", "}"):
+                depth -= 1
+                if depth < 0:
+                    bad = True
+                    break
+            elif tt == "," and depth == 0:
+                bad = True
+                break
+            elif tt == ";" and depth == 0:
+                break
+            e += 1
+        if bad or e >= len(ci) or e == start:
+            n += 1
+            continue
+        a, b = ci[start], ci[e - 1]
+        out[a] = (toks[a][0], "(" + toks[a][1])
+        out[b] = (out[b][0], out[b][1] + ")")
+        changed = True
+        n = e + 1
+    return join(out) if changed else src
+
+
+SQUEEZE = set("()[]{},;")
+
+
+def t_squeeze(src):
+    cut = header_end(src)
+    head, body = src[:cut], src[cut:]
+    toks = lex(body)
+    out = []
+    changed = False
+    for i, (k, t) in enumerate(toks):
+        if k == "ws" and "\n" not in t:
+            prev = toks[i - 1][1] if i else ""
+            nxt = toks[i + 1][1] if i + 1 < len(toks) else ""
+            if (prev in SQUEEZE and toks[i - 1][0] == "op") or (nxt in SQUEEZE and toks[i + 1][0] == "op"):
+                if nxt.startswith("//") or nxt.startswith("/*"):
+                    out.append((k, t))
+                    continue
+                changed = True
+                continue
+        out.append((k, t))
+    return head + join(out) if changed else src
+
+
+def t_crlf(src):
+    return src.replace("\r\n", "\n").replace("\n", "\r\n")
+
+
 FUNCS = {"rename": t_rename, "synonyms": t_synonyms, "comments": t_comments,
-         "reindent": t_reindent, "reorder": t_reorder, "glue": t_glue, "par": t_par}
+         "reindent": t_reindent, "reorder": t_reorder, "glue": t_glue, "par": t_par,
+         "wrap": t_wrap, "flatten": t_flatten, "parens": t_parens, "squeeze": t_squeeze,
+         "crlf": t_crlf}
 
 # The reformat-invariance lap's layout transforms (tests/tools/reformat_invariance.py),
 # run over the campaign's programs too, as `lap-<name>`.

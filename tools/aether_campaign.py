@@ -16,6 +16,8 @@ header of `// campaign:` comment lines at the top of the file:
 Oracles, by sidecar and by kind:
 
   twin     NAME.py, a Python program whose stdout is the expected stdout
+           (NAME.in is stdin for both; NAME.args the arguments of both;
+           NAME.flags compiler flags such as `--deny io` for every run)
   out      NAME.out, the expected stdout, derived by hand from the docs
   self     the program checks itself: any stdout line containing `FAIL` fails it
   reject   expect=reject=CODE: --no-run must fail and print CODE
@@ -139,6 +141,9 @@ class Prog:
         self.infile = base + ".in" if os.path.exists(base + ".in") else None
         self.files = base + ".files" if os.path.exists(base + ".files") else None
         self.stdin = open(self.infile, encoding="utf-8").read() if self.infile else ""
+        # NAME.flags: compiler flags for every run (`--deny io`); NAME.args: the program's arguments
+        self.flags = open(base + ".flags", encoding="utf-8").read().split() if os.path.exists(base + ".flags") else []
+        self.args = open(base + ".args", encoding="utf-8").read().split() if os.path.exists(base + ".args") else []
 
 
 def stage(prog, workdir, src=None):
@@ -201,10 +206,19 @@ def hygiene(r, add, failing):
 def json_hygiene(rj, add):
     if rj["hang"] or rj["rc"] == 0:
         return
+    # --diagnostics-json writes the array to stderr (the campaign read stdout
+    # until 2026-12-16, so this check never fired)
+    text = rj["out"] if rj["out"].lstrip().startswith("[") else rj["err"]
+    if text.startswith("["):
+        start = 0
+    else:
+        start = text.find("\n[")
+        start = start + 1 if start >= 0 else -1
+    end = text.rfind("]")
     try:
-        recs = json.loads(rj["out"]) if rj["out"].strip() else []
+        recs = json.loads(text[start:end + 1]) if start >= 0 and end > start else []
     except ValueError:
-        add("json-broken", short(rj["out"], 200))
+        add("json-broken", short(text, 200))
         return
     for rec in recs if isinstance(recs, list) else []:
         if rec.get("code") is None:
@@ -228,7 +242,7 @@ def check_program(prog, args):
         base_dir = os.path.join(tmp, "base")
         target = stage(prog, base_dir)
         fname = os.path.basename(target)
-        aether = [args.aether]
+        aether = [args.aether] + prog.flags
 
         # --- invalid programs: compile only --------------------------------
         if expect.startswith("reject="):
@@ -251,7 +265,7 @@ def check_program(prog, args):
             return findings, r
 
         # --- programs that run -----------------------------------------------
-        r = run(aether + ["--no-cache", fname], base_dir, args.timeout, env, prog.stdin)
+        r = run(aether + ["--no-cache", fname] + prog.args, base_dir, args.timeout, env, prog.stdin)
         failing = r["rc"] != 0
         hygiene(r, add, failing=failing)
         if r["hang"]:
@@ -283,7 +297,7 @@ def check_program(prog, args):
         # --- expected stdout ---------------------------------------------------
         want = None
         if prog.twin:
-            t = run([sys.executable, "-I", prog.twin], os.path.dirname(prog.twin), args.timeout,
+            t = run([sys.executable, "-I", prog.twin] + prog.args, os.path.dirname(prog.twin), args.timeout,
                     stdin_text=prog.stdin)
             if t["rc"] != 0:
                 add("twin-broken", short(t["err"], 300))
@@ -299,12 +313,20 @@ def check_program(prog, args):
                 break
 
         # --- differential runs -------------------------------------------------
+        # Each run starts from the staged files: a program's own writes
+        # (`append_file`) must not leak into the next run.
         if not args.no_diff:
-            r0 = run(aether + ["-O0", fname], base_dir, args.timeout, env, prog.stdin)
+            shutil.rmtree(base_dir, ignore_errors=True)
+            stage(prog, base_dir)
+            r0 = run(aether + ["-O0", fname] + prog.args, base_dir, args.timeout, env, prog.stdin)
             if r0["hang"] or r0["rc"] != r["rc"] or not compare_out(r0["out"], r["out"], unordered):
                 add("diff-O0", "rc %s vs %s; %s" % (r0["rc"], r["rc"], diff_text(r0["out"], r["out"])))
-            c1 = run(aether + [fname], base_dir, args.timeout, env, prog.stdin)
-            c2 = run(aether + [fname], base_dir, args.timeout, env, prog.stdin)
+            shutil.rmtree(base_dir, ignore_errors=True)
+            stage(prog, base_dir)
+            c1 = run(aether + [fname] + prog.args, base_dir, args.timeout, env, prog.stdin)
+            shutil.rmtree(base_dir, ignore_errors=True)
+            stage(prog, base_dir)
+            c2 = run(aether + [fname] + prog.args, base_dir, args.timeout, env, prog.stdin)
             for label, c in (("cache-write", c1), ("cache-read", c2)):
                 if c["hang"] or c["rc"] != r["rc"] or not compare_out(c["out"], r["out"], unordered):
                     add("diff-" + label, "rc %s vs %s; %s" % (
@@ -317,7 +339,7 @@ def check_program(prog, args):
                     continue
                 vdir = os.path.join(tmp, "meta_" + vname)
                 stage(prog, vdir, vsrc)
-                rv = run(aether + ["--no-cache", fname], vdir, args.timeout, env, prog.stdin)
+                rv = run(aether + ["--no-cache", fname] + prog.args, vdir, args.timeout, env, prog.stdin)
                 same_out = compare_out(rv["out"], r["out"], unordered or vname == "par")
                 if rv["hang"]:
                     add("meta-" + vname, "hang")

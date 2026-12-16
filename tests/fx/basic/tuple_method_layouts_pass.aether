@@ -1,0 +1,27 @@
+// D118 tuple-returning methods in every layout: a type on one line, a body at
+// the margin, a type behind another's `}` and a type in a function were each
+// TUP-001 ("only supported on top-level functions").
+fn parts() -> (Text, Bool) { ret ("top", true); }
+type A { n: Int; fn parts() -> (Int, Int) { ret (self.n, self.n * 2); } }
+type B {
+n: Int;
+fn parts() -> (Real, Int) { ret (1.5, self.n); }
+}
+type W { k: Int; } type V {
+    x: Int;
+    fn parts() -> (Int, Int) { ret (self.x, 2); }
+}
+fn main() -> Void {
+    type C { k: Int; fn two() -> (Int, Text) { ret (self.k, "c"); } }
+    let a: A = new A { n: 3 };
+    let b: B = new B { n: 7 };
+    let c: C = new C { k: 5 };
+    let v: V = new V { x: 1 };
+    let (p, q) = a.parts();
+    let (r, s) = b.parts();
+    let (t, u) = parts();
+    let (w, z) = c.two();
+    let (vx, vy) = v.parts();
+    let pr: (Int, Int) = a.parts();
+    fx { println(p, " ", q, " ", r, " ", s, " ", t, " ", u, " ", w, z, " ", vx + vy, " ", pr.1, " ", a.parts().0); }
+}

@@ -1,0 +1,115 @@
+// campaign: area=records oracle=self doc=full:665,1329,1331,1519 spec:645 manual:1057
+// note: records are shared (let, calls, array slots); arrays and maps are values (let,
+// note: calls, fields read out); a map's nested maps and arrays copy with it
+type Bag {
+    items: Int[] = [];
+    label: Text = "";
+}
+type Reg {
+    m: Map[Text, Int];
+}
+type Holder {
+    bag: Bag;
+    rows: Int[][];
+}
+fn check(name: Text, ok: Bool) -> Void {
+    fx { if ok { println(name, " ok"); } else { println("FAIL ", name); } }
+}
+fn fill(b: Bag, n: Int) -> Void {
+    loop i in 0..n { b.items = b.items + [i]; }
+}
+fn readOnly(xs: Int[]) -> Int {
+    ret length(xs);
+}
+fn rename(b: Bag) -> Bag {
+    b.label = "renamed";
+    ret b;
+}
+fn addOne(m: Map[Text, Int], k: Text) -> Map[Text, Int] {
+    m[k] = get(m, k, 0) + 1;
+    ret m;
+}
+fn total(m: Map[Text, Int]) -> Int {
+    let t: Int = 0;
+    loop k in m { t = t + m[k]; }
+    ret t;
+}
+fn bumpReg(r: Reg) -> Void {
+    r.m["x"] = get(r.m, "x", 0) + 10;
+}
+fn main() -> Void {
+    let a: Bag = new Bag { label: "a" };
+    let alias: Bag = a;
+    fill(alias, 3);
+    check("record-param-append-shared", length(a.items) == 3);
+    let copy: Int[] = a.items;
+    copy[0] = 99;
+    check("array-from-field-is-copy", a.items[0] == 0);
+    let r: Bag = rename(a);
+    check("returned-record-same", same(r, a) && a.label == "renamed");
+    let h: Holder = new Holder { bag: a, rows: [[1, 2], [3]] };
+    h.bag.items[1] = 50;
+    check("nested-field-through-holder", a.items[1] == 50);
+    let rowsCopy: Int[][] = h.rows;
+    rowsCopy[1][0] = -3;
+    check("rows-copy-deep", h.rows[1][0] == 3);
+    let src: Int[][] = [[7], [8]];
+    let h2: Holder = new Holder { rows: src };
+    src[0][0] = 70;
+    check("literal-field-copies-array", h2.rows[0][0] == 7);
+    let bags: Bag[] = [a, new Bag()];
+    bags[0].label = "via-array";
+    check("array-of-records-holds-ref", a.label == "via-array");
+    let bags2: Bag[] = bags;
+    bags2[1] = new Bag { label: "fresh" };
+    check("array-slot-replace-independent", bags[1].label == "");
+    check("readonly-param", readOnly(a.items) == 3);
+    let fresh: Bag = new Bag { items: a.items, label: a.label };
+    fresh.items[2] = 7;
+    check("copy-by-fields-independent", a.items[2] == 2 && !same(fresh, a) && fresh != a);
+    fresh.items[2] = 2;
+    check("copy-by-fields-equal", fresh == a);
+    let row: Int[] = h.rows[0];
+    h.rows[0][0] = 11;
+    check("row-read-is-copy", row[0] == 1);
+    let ma: Map[Text, Int] = {"x": 1};
+    let mb: Map[Text, Int] = ma;
+    mb["x"] = 2;
+    mb["y"] = 3;
+    check("let-copies-map", ma["x"] == 1 && length(ma) == 1);
+    let mc: Map[Text, Int] = addOne(ma, "x");
+    check("call-copies-map", ma["x"] == 1 && mc["x"] == 2);
+    ma = addOne(ma, "z");
+    check("reassign-from-call", ma["z"] == 1 && length(ma) == 2);
+    check("read-only-map-param", total(mb) == 5 && mb["x"] == 2);
+    let reg: Reg = new Reg();
+    let reg2: Reg = reg;
+    bumpReg(reg2);
+    check("map-in-shared-record", reg.m["x"] == 10);
+    let snap: Map[Text, Int] = reg.m;
+    snap["x"] = 0;
+    check("map-from-field-copies", reg.m["x"] == 10);
+    let msrc: Map[Text, Int] = {"s": 1};
+    let reg3: Reg = new Reg { m: msrc };
+    msrc["s"] = 5;
+    check("map-literal-field-copies", reg3.m["s"] == 1);
+    let nested: Map[Text, Map[Text, Int]] = {"o": {"i": 1}};
+    let inner: Map[Text, Int] = nested["o"];
+    inner["i"] = 5;
+    check("inner-map-read-copies", nested["o"]["i"] == 1);
+    let nc: Map[Text, Map[Text, Int]] = nested;
+    nc["o"]["i"] = 9;
+    check("nested-map-copy-deep", nested["o"]["i"] == 1 && nc["o"]["i"] == 9);
+    let arrs: Map[Text, Int[]] = {"k": [1, 2]};
+    let ac: Map[Text, Int[]] = arrs;
+    ac["k"][0] = 100;
+    check("map-of-arrays-copy-deep", arrs["k"][0] == 1 && ac["k"][0] == 100);
+    let rows: Map[Text, Int][] = [{"a": 1}, {}];
+    let rows2: Map[Text, Int][] = rows;
+    rows2[0]["a"] = 9;
+    remove(rows2[0], "a");
+    check("array-of-maps-copy-deep", rows[0]["a"] == 1 && length(rows2[0]) == 0);
+    let p: Map[Text, Int] = {"z": 1, "x": 1};
+    check("map-eq-ignores-order", p == ma && ma == p);
+    check("map-ne-after-copy-write", mb != ma);
+}

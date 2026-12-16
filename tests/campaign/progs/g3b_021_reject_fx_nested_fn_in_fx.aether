@@ -1,0 +1,8 @@
+// campaign: area=fx oracle=reject expect=reject=FX-001 doc=manual:1302,1293 full:21
+fn main() -> Void {
+    let n: Int = 3;
+    fx {
+        fn say(s: Text) -> Void { println("say ", s, n); }
+        say("a");
+    }
+}

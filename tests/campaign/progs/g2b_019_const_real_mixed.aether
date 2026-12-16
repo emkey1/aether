@@ -1,0 +1,9 @@
+// campaign: area=flow oracle=out doc=spec:637,1725 full:308,333
+const RATE: Real = 2.5;
+const DOUBLED: Real = RATE * 2;
+const OFFSET: Real = 1 + 0.25;
+const MIXED: Real = 3 * 1.5;
+fn main() -> Void {
+    let r: Real = RATE * 2;
+    fx { println(DOUBLED, " ", OFFSET, " ", MIXED, " ", r, " ", DOUBLED == r); }
+}

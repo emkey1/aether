@@ -1,0 +1,84 @@
+// campaign: area=flow oracle=twin doc=full:820 manual:1230 spec:975
+fn main() -> Void {
+    fx {
+        loop i in 0..4 {
+            loop j in 0..4 {
+                if j > i { break; }
+                print(i, j, " ");
+            }
+        }
+        println("|");
+        let xs: Int[] = [1, 2, 3, 4, 5, 6];
+        let r: Int = 0;
+        loop r < 10 {
+            r = r + 1;
+            if r % 2 == 0 { continue; }
+            if r > 7 { break; }
+            loop x in xs {
+                if x % 3 == 0 { continue; }
+                if x > r { break; }
+                print(x);
+            }
+            print(";");
+        }
+        println("|", r);
+        loop i in 10..0 step -2 {
+            if i == 6 { continue; }
+            loop {
+                if i < 4 { break; }
+                print(i, " ");
+                break;
+            }
+        }
+        println("|");
+        let count: Int = 0;
+        loop a in 0..3 {
+            loop b in 0..3 {
+                if b == 2 { break; }
+                loop c in 0..3 {
+                    if c == 1 { continue; }
+                    count = count + a + 1;
+                }
+            }
+        }
+        println(count);
+        let s: Text = "ab#cd";
+        let got: Text = "";
+        loop ch in s {
+            if ch == "#" { break; } else if ch == "b" { continue; } else { got = got + ch; }
+        }
+        println(got);
+        let k: Int = 0;
+        loop {
+            k = k + 1;
+            { if k == 5 { break; } }
+            continue;
+        }
+        println(k);
+        let m: Map[Text, Int] = {"x": 1, "skip": 2, "y": 3, "stop": 4, "z": 5};
+        let keysSeen: Text = "";
+        loop key in m {
+            if key == "skip" { continue; }
+            if key == "stop" { break; }
+            keysSeen = keysSeen + key;
+            loop t in 0..m[key] {
+                if t == 2 { break; }
+                keysSeen = keysSeen + "+";
+            }
+        }
+        println(keysSeen);
+        let outer: Int = 0;
+        let inner: Int = 0;
+        loop outer < 3 {
+            outer = outer + 1;
+            inner = 0;
+            loop inner < 10 {
+                inner = inner + 1;
+                if inner == outer { continue; }
+                if inner > outer + 1 { break; }
+                print(outer, ":", inner, " ");
+            }
+        }
+        println("|");
+    }
+}

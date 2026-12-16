@@ -1,0 +1,11 @@
+// campaign: area=diag oracle=out doc=full:336
+// D99 (2026-12-02): `!n` on an Int is `n == 0`, allowed again.
+// note: `!` is logical negation (the Logical row, full:336) and a condition must
+// be Bool; an Int operand has no truth value in Aether (`!s` on a Text and `!r`
+// on a Real are TYPE-001 already). Write `n == 0`.
+fn main() -> Void {
+    let pending: Int = 0;
+    if !pending {
+        fx { println("nothing pending"); }
+    }
+}

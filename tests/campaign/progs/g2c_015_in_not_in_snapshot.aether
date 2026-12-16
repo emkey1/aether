@@ -1,0 +1,29 @@
+// campaign: area=maps oracle=out doc=spec:1695,2299 full:1511
+// note: k in m is has(m, k); loop k in m walks a snapshot of the keys, so the body may
+// note: write the map (insert, remove) and still visits every snapshot key once
+type Bag {
+    m: Map[Text, Int];
+}
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 2, "c": 3};
+    let visited: Text = "";
+    loop k in m {
+        visited = visited + k;
+        if k == "a" {
+            remove(m, "b");
+            m["d"] = 4;
+        }
+        m[k + k] = get(m, k, -1);
+    }
+    let ids: Map[Int, Bool] = {3: true, -3: false};
+    let bag: Bag = new Bag();
+    bag.m["x"] = 1;
+    let t: Text = "x";
+    fx {
+        println(visited, " ", join(keys(m), ","), " ", m["bb"]);
+        println("a" in m && !("b" in m), " ", "b" not in m || false, " ", 3 in ids, " ", -3 in ids, " ", 0 not in ids);
+        println(t in bag.m, " ", "y" in bag.m, " ", t + "" in bag.m, " ", "X" in bag.m);
+        if "d" in m { println("d-in"); } else { println("FAIL d"); }
+        if 7 not in ids && "zz" not in m { println("both-out"); }
+    }
+}

@@ -4804,6 +4804,20 @@ static bool rustTail(SCx *cx, int to) {
     return false;
 }
 
+/* `let mut NAME: T` with T an Aether type name (upper case): `let mut` in an Aether program, not Rust's */
+static bool aetherLetMutTyped(const char *a, const char *b) {
+    const char *m = a;
+    while (m + 8 <= b && strncmp(m, "let mut ", 8) != 0) m++;
+    if (m + 8 > b) return false;
+    const char *c = m + 8;
+    while (c < b && (isalnum((unsigned char)*c) || *c == '_')) c++;
+    while (c < b && *c == ' ') c++;
+    if (c >= b || *c != ':') return false;
+    c++;
+    while (c < b && *c == ' ') c++;
+    return c < b && isupper((unsigned char)*c);
+}
+
 /* whether the program is Rust: its own words on two lines, or on one in a draft that is otherwise Aether */
 static bool aetherLooksLikeRust(const char *src) {
     if (!src) return false;
@@ -4836,6 +4850,9 @@ static bool aetherLooksLikeRust(const char *src) {
         /* not `String` (Aether's alias of `Text`) nor `.len()` (Aether's `len`): both are Aether as written */
         for (int i = 0; sm[i]; i++)
             if (hasText(a, b, sm[i])) {
+                /* `let mut n: Int = 0;` is accepted Aether (`mut` is redundant): a `let mut` counts as Rust only
+                 * with no type or a lower-case one (`let mut x = 0;`, `let mut x: i32 = 0;`) */
+                if (!strcmp(sm[i], "let mut ") && aetherLetMutTyped(a, b)) continue;
                 strong++;
                 break;
             }

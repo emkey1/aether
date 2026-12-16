@@ -1,0 +1,23 @@
+// campaign: area=text oracle=out doc=full:1175,1176,1177,1178,1179,1180,1181 manual:1449,1450,1451,1476
+// Since 2026-12-16-1 the docs say parse_bool ignores case and leading spaces.
+// parse_int / parse_float / parse_bool: signs, a lone sign, leading zeros, both
+// Int limits and past them, a hex or underscored prefix, trailing junk.
+fn main() -> Void {
+    let ints: Text[] = ["+5", "-0", "007", "-", "+", "--3", "9223372036854775807", "-9223372036854775808", "99999999999999999999", "-99999999999999999999", "0x10", "1_000", "  12  ", "12 34", "3.99", "-3.99"];
+    let reals: Text[] = ["2.5kg", "-.5", "+1.25", "1e3x", "1e", ".", "-", "  3.25", "7", "1.5.2", "-0.0", "6.02e23"];
+    let bools: Text[] = ["true", "1", "yes", "t", "false", "0", "no", "", "maybe", "TRUE", "Yes"];
+    fx {
+        loop s in ints {
+            print(parse_int(s), " ");
+        }
+        println("");
+        loop s in reals {
+            print(parse_float(s), " ");
+        }
+        println("");
+        loop s in bools {
+            print(parse_bool(s), " ");
+        }
+        println("");
+    }
+}

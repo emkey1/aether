@@ -1,0 +1,37 @@
+// campaign: area=flow oracle=out doc=full:748,750 spec:1443,2566 manual:1157
+fn sign(n: Int) -> Int { ret if n < 0 { -1 } else if n == 0 { 0 } else { 1 }; }
+fn pair(a: Int) -> (Int, Text) { ret (if a > 0 { a } else { -a }, if a > 0 { "p" } else { "n" }); }
+@post result == if x >= 0 { x } else { -x }
+fn myAbs(x: Int) -> Int { ret if x >= 0 { x } else { 0 - x }; }
+fn main() -> Void {
+    let calls: Int = 0;
+    fn costly(v: Int) -> Int {
+        calls = calls + 1;
+        ret v;
+    }
+    let a: Int = if true { costly(1) } else { costly(2) };
+    let xs: Int[] = [if a > 0 { 10 } else { 20 }, if a < 0 { 30 } else { 40 }];
+    let label: Text = if length(xs) == 2 { "two" } else { "other" };
+    let r: Real = if a == 1 { 0.5 } else { 1.5 };
+    let nested: Int = if a > 0 { if xs[0] == 10 { 100 } else { 200 } } else { 300 };
+    let t: Int = a > 0 ? 7 : 8;
+    let s: Text = int_to_text(if a == 1 { 41 } else { 0 } + 1);
+    let viaFn: Int = sign(-9) + sign(0) * 10 + sign(5) * 100;
+    let b: Bool = if xs[1] == 40 { true } else { false };
+    let m: Int = 0;
+    m = if b { m + 5 } else { m - 5 };
+    m += if b { 10 } else { 20 };
+    let cnt: Int = 0;
+    loop i in 0..(if a > 0 { 3 } else { 1 }) { cnt += 1; }
+    let picked: Int = xs[if b { 1 } else { 0 }];
+    let flag: Bool = if (if a > 0 { true } else { false }) { a == 1 } else { false };
+    let mp: Map[Text, Int] = {"k": if b { 1 } else { 2 }};
+    let (pv, pt) = pair(-6);
+    let both: Int = costly(if calls > 100 { costly(5) } else { 6 });
+    let chain: Text = if a > 5 { "big" } else if a > 2 { "mid" } else if a > 0 { "small" } else { "none" };
+    fx {
+        println(a, " ", calls, " ", xs[0], " ", xs[1], " ", label, " ", r, " ", nested);
+        println(t, " ", s, " ", viaFn, " ", b, " ", m, " ", cnt, " ", picked, " ", flag, " ", mp["k"]);
+        println(pv, pt, " ", both, " ", calls, " ", chain, " ", myAbs(-3), myAbs(4), " ", sign(sign(-7) * 9));
+    }
+}

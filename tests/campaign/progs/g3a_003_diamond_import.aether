@@ -1,0 +1,22 @@
+// campaign: area=modules oracle=out doc=manual:2112
+// campaign: doc=full:1884
+// A diamond, not a cycle: Left and Right both use Base, and the program uses
+// all three. Base's record type crosses two module boundaries (made in Base,
+// changed by Left, then by Right, read by the program, method read off a call).
+// Base and Left also hold a top-level statement outside their `mod` block, which
+// runs as module initialisation (CHANGELOG 2026-12-04, "Other top-level
+// statements still run as module initialisation"): once per module, a module's
+// imports first, all before the program's main; Base loads once in the diamond.
+use "left";
+use "right";
+use "base";
+
+fn main() -> Void {
+    let p: Pt = mk(1, 2);
+    let q: Pt = scaleRight(shiftLeft(p), 3);
+    fx {
+        println(p.x, " ", p.y, " ", p.sum());
+        println(q.x, " ", q.y, " ", q.sum());
+        println(Left.shiftLeft(Right.scaleRight(mk(0, 0), -1)).sum(), " ", Bump, " ", Base.Bump);
+    }
+}

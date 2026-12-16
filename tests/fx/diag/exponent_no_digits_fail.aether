@@ -1,0 +1,4 @@
+fn main() -> Void {
+    let r: Real = 2.5e;
+    fx { println(r); }
+}

@@ -1,0 +1,15 @@
+// A tuple type annotation may wrap over lines (it was TUP-001, "not a list of
+// types"); the lines after it keep their numbers.
+fn three() -> (Text, Real, Bool) { ret ("a", 1.5, true); }
+fn main() -> Void {
+    let th: (Text,
+             Real, Bool) = three();
+    let t2: (
+        Text,
+        Real,
+        Bool
+    ) = three();
+    let t3: (Text, /* the rate */ Real, // the flag next
+             Bool) = three();
+    fx { println(th.0, " ", th.1, " ", t2.2, " ", t3.1); }
+}

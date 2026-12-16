@@ -1,0 +1,9 @@
+// `String` is `Text`'s alias: an element's character of a `String[]` is
+// written as a `Text[]`'s is (it was ARR-002, "indexed twice").
+fn main() -> Void {
+    let names: String[] = ["ann", "bob"];
+    names[0][0] = "A";
+    names[1][2] = "x";
+    let c: Text = names[1][0];
+    fx { println(names[0], " ", names[1], " ", c, " ", names[0][1..3]); }
+}

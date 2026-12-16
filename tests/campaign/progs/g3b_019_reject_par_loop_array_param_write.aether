@@ -1,0 +1,14 @@
+// campaign: area=par oracle=reject expect=reject=PAR-001 doc=spec:946 full:1380
+fn grow(row: Int[], v: Int) -> Void {
+    row = row + [v];
+}
+fn outer(row: Int[], v: Int) -> Void {
+    grow(row, v * 10);
+}
+fn main() -> Void {
+    let grid: Int[][] = [[1, 2], [3], []];
+    par i in 0..length(grid) {
+        outer(grid[i], i);
+    }
+    fx { println(length(grid[0]), length(grid[1]), length(grid[2])); }
+}

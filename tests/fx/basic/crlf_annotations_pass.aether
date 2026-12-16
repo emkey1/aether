@@ -1,0 +1,11 @@
+// CRLF line endings: `@pure\r` was ANN-001 "does not take arguments" and
+// `@cost 5\r` "invalid trailing syntax" (the campaign, 2026-12-16).
+@pure
+fn sq(n: Int) -> Int { ret n * n; }
+@pre n >= 0
+@post result >= 0
+@cost 5
+fn cube(n: Int) -> Int { ret n * n * n; }
+fn main() -> Void {
+    fx { println(sq(3), " ", cube(2)); }
+}

@@ -1,0 +1,64 @@
+// campaign: area=records oracle=out meta=all
+type Item { name: Text; qty: Int; price: Real; ok: Bool = false; fn value() -> Real { ret real(self.qty) * self.price; } }
+fn names(xs: Item[]) -> Text {
+    let out: Text = "";
+    loop it in xs { out = out + it.name + ","; }
+    ret out;
+}
+fn main() -> Void {
+    let items: Item[] = [];
+    items = items + [new Item { name: "cy", qty: -3, price: 0.5 }];
+    items = items + [new Item { name: "eve", qty: 23, price: 0.001 }];
+    items = items + [new Item { name: "ann", qty: 22, price: 10.0 }];
+    items = items + [new Item { name: "ann", qty: 4, price: 99.99 }];
+    items = items + [new Item { name: "cy", qty: 15, price: 0.001 }];
+    items = items + [new Item { name: "émile", qty: 5, price: 7.5 }];
+    let s0: Int = 0;
+    loop it in items { s0 += it.qty; }
+    fx { println("r0 ", s0); }
+    let c1: Int = 0;
+    loop i in 0..length(items) { if items[i].ok { c1 = c1 + 1; } }
+    fx { println("r1 ", c1); }
+    fx { println("r2 ", names(sorted_by_desc(items, "price"))); }
+    let cp3: Item[] = items;
+    cp3[5].qty = 26;
+    cp3 = cp3 + [new Item { name: "new", qty: 1, price: 1.0 }];
+    fx { println("r3 ", items[5].qty, " ", length(items), " ", length(cp3)); }
+    fx { println("r4 ", names(sorted_by(items, "qty"))); }
+    fx { println("r5 ", names(sorted_by_desc(items, "price"))); }
+    let s6: Int = 0;
+    loop it in items { s6 += it.qty; }
+    fx { println("r6 ", s6); }
+    items[1].qty = 25;
+    fx { println("r7 ", items[1].qty); }
+    items[4].qty += 5;
+    fx { println("r8 ", items[4].qty); }
+    let best9: Item = items[0];
+    loop it in items { if it.qty > best9.qty { best9 = it; } }
+    fx { println("r9 ", best9.name); }
+    fx { println("r10 ", names(sorted_by(sorted_by_desc(items, "price"), "qty"))); }
+    items[3].ok = !items[3].ok;
+    fx { println("r11 ", items[3].ok); }
+    fx { println("r12 ", items[5].value()); }
+    fx { println("r13 ", names(sorted_by(sorted_by_desc(items, "price"), "qty"))); }
+    items[0].ok = !items[0].ok;
+    fx { println("r14 ", items[0].ok); }
+    fx { println("r15 ", names(sorted_by(items, "name"))); }
+    let a16: Item = items[2];
+    a16.qty = 44;
+    fx { println("r16 ", items[2].qty, " ", a16.qty); }
+    items[3].qty = 0;
+    fx { println("r17 ", items[3].qty); }
+    fx { println("r18 ", names(sorted_by(items, "name"))); }
+    fx { println("r19 ", names(sorted_by(items, "qty"))); }
+    let a20: Item = items[4];
+    a20.qty = 50;
+    fx { println("r20 ", items[4].qty, " ", a20.qty); }
+    fx { println("r21 ", names(sorted_by(sorted_by_desc(items, "price"), "qty"))); }
+    items[5].ok = !items[5].ok;
+    fx { println("r22 ", items[5].ok); }
+    fx { println("r23 ", names(sorted_by_desc(items, "price"))); }
+    items[4].qty = 12;
+    fx { println("r24 ", items[4].qty); }
+    fx { println("r25 ", names(sorted_by(items, "name"))); }
+}

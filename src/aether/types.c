@@ -1352,7 +1352,14 @@ static void walkExprInner(Walker *w, AST *e, AetherUse use) {
                     s.name = use.want.name;
                     el = s;
                 }
-                if (el.kind != AETHER_T_UNKNOWN) child = sinkUse(el, "element");
+                /* `[1, 2, 3.5, 4]` for an Int[]: the literal is a Real[], which
+                 * the binding's TYPE-001 already says; a NARROW-001 for every
+                 * element, at the wrong lines, buried it (the campaign,
+                 * 2026-12-16). */
+                AetherType lit = aetherTypeOf(e, &w->env);
+                bool realLit = lit.kind == AETHER_T_ARRAY && lit.elem == AETHER_T_REAL && lit.rank == use.want.rank &&
+                               use.want.elem == AETHER_T_INT;
+                if (el.kind != AETHER_T_UNKNOWN && !realLit) child = sinkUse(el, "element");
             }
             for (int i = 0; i < e->child_count; i++) walkValue(w, e, e->children[i], child);
             return;
@@ -3520,6 +3527,36 @@ static int ruleScalarCompare(RuleCtx *c, const AST *e, const AetherTypeEnv *env)
     int lt = isTextual(l), rt = isTextual(r);
     int lb = l.kind == AETHER_T_BOOL, rb = r.kind == AETHER_T_BOOL;
     int ln = isNumeric(l), rn = isNumeric(r);
+    /* `p == 0` with a record and `a < b` between records compiled and
+     * stopped with the back end's uncoded "Operands not comparable" /
+     * "Invalid operator for pointer comparison" when they ran (the campaign,
+     * 2026-12-16). Warnings: a branch that never runs them ran (D75). */
+    {
+        int lr = l.kind == AETHER_T_RECORD, rr = r.kind == AETHER_T_RECORD;
+        int eqOp = !strcmp(op, "==") || !strcmp(op, "!=");
+        const char *msg = NULL;
+        char rdetail[300];
+        if ((lr && (rt || rb || rn)) || (rr && (lt || lb || ln))) {
+            char tl[96], tr[96];
+            aetherTypeFormat(l, tl, sizeof(tl));
+            aetherTypeFormat(r, tr, sizeof(tr));
+            snprintf(rdetail, sizeof(rdetail),
+                     "`%s` compares %s %s with %s %s, which never compare: it stops the program when it runs. "
+                     "Compare a field (`p.x == 0`), or the record with `nil`.", op,
+                     strchr("AEIOU", tl[0]) ? "an" : "a", tl, strchr("AEIOU", tr[0]) ? "an" : "a", tr);
+            msg = rdetail;
+        } else if (lr && rr && !eqOp) {
+            snprintf(rdetail, sizeof(rdetail),
+                     "records have no order, so `%s` stops the program when it runs: compare a field "
+                     "(`a.n %s b.n`).", op, op);
+            msg = rdetail;
+        }
+        if (msg) {
+            int at = nodeLine(e);
+            aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1, msg, 0);
+            return 0;
+        }
+    }
     if (!((lt && (rn || rb)) || (rt && (ln || lb)) || (lb && rn) || (rb && ln))) return 0;
     char tl[96], tr[96], detail[768];
     aetherTypeFormat(l, tl, sizeof(tl));
@@ -3987,6 +4024,22 @@ static void ruleExpr(void *vctx, AST *e, const AetherUse *use, const AetherTypeE
         }
         if (use->kind == AETHER_USE_RANGE_BOUND || aetherAstIsRangeBound(e)) {
             reportRealInIntPosition(c, e, "a loop range bound");
+            return;
+        }
+    }
+    /* `word[flag]` with a Bool index ran as 0 or 1 (the campaign,
+     * 2026-12-16): a warning (D75). */
+    if (use->kind == AETHER_USE_INDEX) {
+        /* (a Text range bound is checked where the loop is parsed: the
+         * bound registry here is keyed by address, which a freed node's
+         * successor can reuse.) A Text index keeps its run-time
+         * AETH-RUNTIME-INDEX-KEY (D75). */
+        AetherType bt = aetherTypeOf(e, env);
+        if (bt.kind == AETHER_T_BOOL) {
+            int at = nodeLine(e);
+            aetherSemanticReportCoded("TYPE-001", "type", at > 0 ? at : 1,
+                                      "an index is an Int, but this value is Bool: it indexes 0 for false and 1 "
+                                      "for true; write `if b { 1 } else { 0 }` if that is meant.", 0);
             return;
         }
     }

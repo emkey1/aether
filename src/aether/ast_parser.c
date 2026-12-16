@@ -63,6 +63,7 @@
 #include "backend_ast/builtin.h"   /* getVmBuiltinID: does this builtin exist at all? */
 
 #include <ctype.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -3991,6 +3992,24 @@ static AST *parseStringLiteral(AetherParser *p) {
     return node;
 }
 
+/* An Int map key written as a literal, `10`, `0x10` or `-1`: its value. */
+static bool aetherIntKeyLiteralValue(const AST *k, long long *out) {
+    bool neg = false;
+    if (k && k->type == AST_UNARY_OP && k->token && k->token->value && strcmp(k->token->value, "-") == 0) {
+        neg = true;
+        k = k->left;
+    }
+    if (!k || k->type != AST_NUMBER || !k->token || !k->token->value ||
+        (k->token->type != TOKEN_INTEGER_CONST && k->token->type != TOKEN_HEX_CONST))
+        return false;
+    char *end = NULL;
+    errno = 0;
+    unsigned long long v = strtoull(k->token->value, &end, k->token->type == TOKEN_HEX_CONST ? 16 : 10);
+    if (!end || *end || errno) return false;
+    *out = neg ? (long long)(0ULL - v) : (long long)v;
+    return true;
+}
+
 static bool aetherReportDoubleColon(AetherParser *p);
 static bool aetherReportArrowField(AetherParser *p);
 
@@ -4075,6 +4094,10 @@ static AST *parseWriteArg(AetherParser *p) {
         } else if (nm && p->current.type == REA_TOKEN_STRING) {
             detail = "Aether has no named values in a call.";
             hint = "give the values in order, without names.";
+        } else if (p->current.type == REA_TOKEN_IDENTIFIER || p->current.type == REA_TOKEN_LEFT_PAREN) {
+            /* `println(x:w)`: the spec's grammar said Expr until 2026-12-16 */
+            detail = "a print width is a number written in the call, as in `x:8` or `x:8:2`.";
+            hint = "for a width held in a variable, build the Text: `repeat(\" \", w - length(t)) + t`.";
         }
         reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "parser", detail, hint);
         p->hadError = true;
@@ -4084,7 +4107,8 @@ static AST *parseWriteArg(AetherParser *p) {
     if (!wlex) return expr;
     memcpy(wlex, p->current.start, p->current.length);
     wlex[p->current.length] = '\0';
-    int width = atoi(wlex);
+    long long wll = strtoll(wlex, NULL, 10);
+    int width = wll > 999999 ? 999999 : (int)wll;
     int prec = -1;
     /* D7: `x:.2` means two decimals, as `x:0:2` does. The lexer reads `.2` as
      * one number, which atoi took for a width of 0, and with no precision a
@@ -4106,7 +4130,8 @@ static AST *parseWriteArg(AetherParser *p) {
             if (plex) {
                 memcpy(plex, p->current.start, p->current.length);
                 plex[p->current.length] = '\0';
-                prec = atoi(plex);
+                long long pll = strtoll(plex, NULL, 10);
+                prec = pll > 999999 ? 999999 : (int)pll;
                 free(plex);
             }
             aetherAdvance(p);
@@ -4116,6 +4141,13 @@ static AST *parseWriteArg(AetherParser *p) {
                     "write value:width or value:width:precision (e.g. println(x:8:2)).");
             p->hadError = true;
         }
+    }
+    /* the engine's limit, which it reported uncoded (`code: null`) */
+    if ((width > 65534 || prec > 65534 || width < 0) && !p->hadError) {
+        reportAetherAstError(aetherSemanticGetSourcePath(), expr_line, "parser",
+                             "a print width or precision is at most 65534.",
+                             "for a longer field, build the Text: `repeat(\" \", w - length(t)) + t`.");
+        p->hadError = true;
     }
     char fmtbuf[32];
     snprintf(fmtbuf, sizeof(fmtbuf), "%d,%d", width, prec);
@@ -7493,20 +7525,37 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
             p->hadError = true;
         }
         free(keyType);
-        if ((key->type == AST_STRING || key->type == AST_NUMBER) && key->token && key->token->value &&
+        long long keyValue = 0;
+        bool keyIsNum = aetherIntKeyLiteralValue(key, &keyValue);
+        if (((key->type == AST_STRING && key->token && key->token->value) || keyIsNum) &&
             !p->hadError && !p->forwardScan) {
             for (int i = 1; i < call->child_count; i += 2) {
                 const AST *k = call->children[i];
-                if (k && k->type == key->type && k->token && k->token->value &&
-                    strcmp(k->token->value, key->token->value) == 0) {
+                long long otherValue = 0;
+                /* the same text, `1` twice: NAME-001 (it compared the text only,
+                 * so `10` and `0x10` were "the key 10" twice) */
+                if (k && k->type == key->type && (k->type == AST_STRING || k->type == AST_NUMBER) &&
+                    k->token && k->token->value && key->token && key->token->value &&
+                    k->token->type == key->token->type && strcmp(k->token->value, key->token->value) == 0) {
                     char detail[200];
-                    snprintf(detail, sizeof(detail),
-                             key->type == AST_NUMBER ? "the key %.64s appears twice in this map literal."
-                                                     : "the key \"%.64s\" appears twice in this map literal.",
-                             key->token->value);
+                    if (keyIsNum)
+                        snprintf(detail, sizeof(detail), "the key %lld appears twice in this map literal.", keyValue);
+                    else
+                        snprintf(detail, sizeof(detail), "the key \"%.64s\" appears twice in this map literal.",
+                                 key->token->value);
                     reportAetherAstErrorWithCode(keyLine, "NAME-001", detail,
                                                  "keep one entry per key.");
                     p->hadError = true;
+                    break;
+                }
+                /* the same value written another way, `-1` twice or `0xff` and
+                 * `255`: compiled with the last value winning, so a warning (D75) */
+                if (keyIsNum && aetherIntKeyLiteralValue(k, &otherValue) && otherValue == keyValue) {
+                    char detail[200];
+                    snprintf(detail, sizeof(detail),
+                             "the key %lld appears twice in this map literal, so the first value is lost: "
+                             "keep one entry per key.", keyValue);
+                    aetherSemanticReportCoded("NAME-001", "parser", keyLine, detail, 0);
                     break;
                 }
             }
@@ -7918,7 +7967,14 @@ static AST *parsePrimary(AetherParser *p) {
                                  : p->current.type == REA_TOKEN_IF ? AETHER_IF_VALUE_HINT
                                      : NULL);
             p->hadError = true;
+            return expr;
         }
+        /* `(a + b)[i]`, `(p).x`, `(mk()).x`: a parenthesised expression takes
+         * postfixes as any primary does (spec 2.4, Primary = "(" Expr ")"). */
+        if (expr && !p->hadError &&
+            (p->current.type == REA_TOKEN_DOT || p->current.type == REA_TOKEN_LEFT_BRACKET ||
+             aetherIsTupleIndexToken(&p->current)))
+            return parsePostfix(p, expr);
         return expr;
     }
     /* Map literal `{"k": v, ...}` and the empty `{}` (D68). In statement
@@ -7998,8 +8054,9 @@ static AST *parsePrimary(AetherParser *p) {
                     const char *reaName = NULL;
                     size_t etn = strlen(et);
                     bool isArray = etn >= 2 && strcmp(et + etn - 2, "[]") == 0;
+                    bool isMap = strncmp(et, "Map[", 4) == 0; /* a value, as an array is */
                     bool scalar = mapAetherType(et, etn, &reaName, &vt);
-                    if (!isArray && !scalar && strcmp(et, "TOON") != 0) {
+                    if (!isArray && !isMap && !scalar && strcmp(et, "TOON") != 0) {
                         char detail[256];
                         snprintf(detail, sizeof(detail),
                                  "`[v; n]` would put the same %.64s record in every slot, so a "
@@ -8082,6 +8139,13 @@ static AST *parsePrimary(AetherParser *p) {
     }
     /* Numeric literal */
     if (p->current.type == REA_TOKEN_NUMBER) {
+        /* `0x` with no hex digit after it reads as 0 (spec 1.3 wants digits).
+         * A warning: an error would refuse a program that runs (D75). */
+        if (!p->forwardScan && p->current.length == 2 && p->current.start[0] == '0' &&
+            (p->current.start[1] == 'x' || p->current.start[1] == 'X'))
+            aetherSemanticReportCoded("SYN-001", "parser", p->current.line,
+                                      "`0x` has no hex digits and reads as 0: write the digits, as in `0xFF`, "
+                                      "or `0`.", 0);
         if (aetherRejectIntLiteralOutOfRange(p, &p->current)) {
             /* Reported; a 0 in its place lets the parse go on without a
              * second, derived error. */
@@ -8575,6 +8639,18 @@ static AST *parseMul(AetherParser *p) {
     return node;
 }
 
+static bool aetherAddOperandIsText(AetherParser *p, AST *l, AST *r) {
+    AST *ops[2] = { l, r };
+    for (int i = 0; i < 2; i++) {
+        if (!ops[i] || ops[i]->var_type != TYPE_UNKNOWN) continue;
+        char *tn = inferLetTypeName(p, ops[i]);
+        bool text = tn && (strcmp(tn, "Text") == 0 || strcmp(tn, "String") == 0);
+        free(tn);
+        if (text) return true;
+    }
+    return false;
+}
+
 AST *parseAdd(AetherParser *p) {
     AST *node = parseMul(p);
     if (!node) return NULL;
@@ -8597,6 +8673,14 @@ AST *parseAdd(AetherParser *p) {
             res = inferBinaryOpType(lt, rt);
         } else if (leftReal || rightReal) {
             res = promoteRealBinaryType(lt, rt);
+        } else if (tt == TOKEN_PLUS && (lt == TYPE_UNKNOWN || rt == TYPE_UNKNOWN) &&
+                   aetherAddOperandIsText(p, node, right)) {
+            /* a name is typed by a later pass: `a + b` of two Text names was
+             * fixed as an Int here, and `put(a + b)` was the uncoded "argument
+             * 1 to 'put' expects type UNICODESTRING but got INTEGER" (the
+             * campaign, 2026-12-16). Only for a Text operand: an untyped `+`
+             * turned `v[0] + v[1] & m` into a logical `&`. */
+            res = TYPE_STRING;
         } else {
             res = promoteIntegralBinaryType(lt, rt);
         }
@@ -9429,6 +9513,28 @@ AST *parseExpr(AetherParser *p) {
         else if (op.type == REA_TOKEN_STAR_EQUAL)    { assignType = TOKEN_MUL;   assignLex = "*"; }
         else if (op.type == REA_TOKEN_SLASH_EQUAL)   { assignType = TOKEN_SLASH; assignLex = "/"; }
         else if (op.type == REA_TOKEN_PERCENT_EQUAL) { assignType = TOKEN_MOD;   assignLex = "%"; }
+        /* `n += "a"` on an Int compiled and left Text in the Int (`1a`), and `b
+         * += 1` on a Bool ran, where `n = n + "a"` is TYPE-001 (the campaign,
+         * 2026-12-16). A warning: an error would refuse a program that runs (D75). */
+        if (assignType != TOKEN_ASSIGN && !p->forwardScan && !p->hadError) {
+            char *lt = inferLetTypeName(p, left);
+            char *vt = inferLetTypeName(p, value);
+            if (lt && vt) {
+                bool numTarget = strcmp(lt, "Int") == 0 || strcmp(lt, "Real") == 0;
+                bool textValue = strcmp(vt, "Text") == 0 || strcmp(vt, "String") == 0;
+                if ((numTarget && textValue) || strcmp(lt, "Bool") == 0) {
+                    char detail[300];
+                    snprintf(detail, sizeof(detail),
+                             "`%s=` puts %s %.20s value into %s %.20s: `x = x %s v` is TYPE-001 here, and this "
+                             "form leaves a value of another type in the %.20s; make the types match first.",
+                             assignLex, strchr("AEIOU", vt[0]) ? "an" : "a", vt,
+                             strchr("AEIOU", lt[0]) ? "an" : "a", lt, assignLex, lt);
+                    aetherSemanticReportCoded("TYPE-001", "type", op.line, detail, 0);
+                }
+            }
+            free(lt);
+            free(vt);
+        }
         Token *assignTok = newToken(assignType, assignLex, op.line, 0);
         AST *node = newASTNode(AST_ASSIGN, assignTok);
         setLeft(node, left);
@@ -10270,15 +10376,42 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
             const char *ts = p->current.start;
             const char *te = ts;
             int depth = 0;
-            while (*te && *te != '\n') {
+            /* The list may wrap over lines, `let t: (Text,\n Real) = f();`; it
+             * stops at `=`, `;` or `{`, none of which a type list holds. */
+            int wrapped = 0;
+            /* the list as parsed: its comments left out, `(Int, // note\n Int)` */
+            char annText[512];
+            size_t annLen = 0;
+            bool annFits = true;
+            while (*te && *te != ';' && *te != '=' && *te != '{') {
+                if (te[0] == '/' && te[1] == '/') {
+                    while (*te && *te != '\n') te++;
+                    continue;
+                }
+                if (te[0] == '/' && te[1] == '*') {
+                    te += 2;
+                    while (*te && !(te[0] == '*' && te[1] == '/')) { if (*te == '\n') wrapped++; te++; }
+                    if (*te) te += 2;
+                    if (annLen + 1 < sizeof(annText)) annText[annLen++] = ' ';
+                    continue;
+                }
                 if (*te == '(') depth++;
-                else if (*te == ')' && --depth == 0) { te++; break; }
+                else if (*te == ')' && --depth == 0) {
+                    if (annLen + 1 < sizeof(annText)) annText[annLen++] = ')';
+                    else annFits = false;
+                    te++;
+                    break;
+                }
+                else if (*te == '\n') wrapped++;
+                if (annLen + 1 < sizeof(annText)) annText[annLen++] = *te;
+                else annFits = false;
                 te++;
             }
+            annText[annLen] = '\0';
             const char *after = te;
             while (*after == ' ' || *after == '\t') after++;
-            if (depth != 0 || *after == '[' ||
-                !aetherParseTupleTypeList(ts, te, &tupleAnnItems, &tupleAnnCount)) {
+            if (depth != 0 || *after == '[' || !annFits ||
+                !aetherParseTupleTypeList(annText, annText + annLen, &tupleAnnItems, &tupleAnnCount)) {
                 char tupleHint[720];
                 aetherTupleRecordHint(ts, "`Pair[]`", tupleHint, sizeof(tupleHint));
                 reportAetherAstError(aetherSemanticGetSourcePath(), p->current.line, "tuple",
@@ -10292,6 +10425,7 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                 return NULL;
             }
             p->lexer.pos = (size_t)(te - p->lexer.source);
+            p->lexer.line = p->current.line + wrapped;
             p->queueHead = 0;
             p->queueCount = 0;
             aetherAdvance(p);
@@ -10833,6 +10967,19 @@ static AST *parseLetDeclAfterKeyword(AetherParser *p, int kwLine) {
                                  "'%s' is not a builtin or a function in this program: check the "
                                  "spelling, or define it with `fn`.", shown);
                     }
+                    /* a tuple method of a type another file exports was "method
+                     * 'ends' is not defined on type 'Span'" (the campaign,
+                     * 2026-12-16): the documented limit, as TUP-001 */
+                    char tupKey[200];
+                    if (dot && dot != shown && dot - shown < 80 && p->fieldTypes &&
+                        snprintf(tupKey, sizeof(tupKey), "use:%s()#tuple", shown) < (int)sizeof(tupKey) &&
+                        bindingTableGet(p->fieldTypes, tupKey, strlen(tupKey))) {
+                        snprintf(scopeDetail, sizeof(scopeDetail),
+                                 "'%.80s' returns a tuple from another file, and a tuple does not cross `use`.",
+                                 shown);
+                        reportAetherAstErrorWithCode(kwLine, "TUP-001", scopeDetail,
+                                                     "have the module's method return a record, and read its fields.");
+                    } else
                     reportAetherAstError(aetherSemanticGetSourcePath(), kwLine, "scope",
                             scopeDetail,
                             unknownHint);
@@ -18360,6 +18507,12 @@ bool aetherTailRejectJuxtaposed(AetherParser *p) {
         if (p->current.start == p->prevStart + p->prevLength && p->current.type == REA_TOKEN_IDENTIFIER)
             hint = p->prevLength == 1 && p->prevStart[0] == '0' && strchr("bBoO", *p->current.start)
                        ? "write the number in decimal, or in hexadecimal as `0xFF`."
+                   /* `1__000`, `1000_`: the lexer stops at a `_` with no digit after it */
+                   : p->current.start[0] == '_'
+                       ? "a `_` goes between two digits, one at a time: `1_000`; never two together or at the end."
+                   /* `1e`, `2.5e`: an exponent with no digits */
+                   : p->current.length == 1 && (p->current.start[0] == 'e' || p->current.start[0] == 'E')
+                       ? "an exponent needs its digits: `2.5e3`, `1e-9`."
                        : "a number has no letter at its end: `5` is an Int and `5.0` is a Real.";
         else if (p->current.type == REA_TOKEN_COMMA && isdigit((unsigned char)p->current.start[1]))
             hint = "group a number's digits with `_`: `1_000`.";
@@ -26478,6 +26631,59 @@ static AST *aetherParseNestedFn(AetherParser *p) {
  * let y = X;`. Aether writes the type *after* the name (`const NAME: T = e`),
  * unlike Rea's `const T NAME = e`, so we accept the Aether form and build the
  * same node. The binding is recorded for inferred-let type resolution. */
+/* The line of a `/` between two Int values in a const's value, or 0. */
+static int aetherConstIntSlashLine(AST *e) {
+    if (!e) return 0;
+    if (e->type == AST_BINARY_OP && e->token && e->token->type == TOKEN_SLASH && e->left && e->right) {
+        Value l = evaluateCompileTimeValue(e->left);
+        Value r = evaluateCompileTimeValue(e->right);
+        bool ints = IS_INTLIKE(l) && IS_INTLIKE(r) && VALUE_TYPE(l) != TYPE_BOOLEAN && VALUE_TYPE(r) != TYPE_BOOLEAN &&
+                    VALUE_TYPE(l) != TYPE_CHAR && VALUE_TYPE(r) != TYPE_CHAR;
+        freeValue(&l);
+        freeValue(&r);
+        if (ints) return e->token->line > 0 ? e->token->line : 1;
+    }
+    int at = aetherConstIntSlashLine(e->left);
+    if (!at) at = aetherConstIntSlashLine(e->right);
+    for (int i = 0; !at && i < e->child_count; i++) at = aetherConstIntSlashLine(e->children[i]);
+    return at;
+}
+
+/* Every name the expression reads is an imported const (or a module's name,
+ * `SideBox.Side`), and it calls nothing. */
+static bool aetherReadsOnlyImportedConstsRec(AetherParser *p, const AST *n, int *names) {
+    if (!n) return true;
+    switch (n->type) {
+        case AST_PROCEDURE_CALL: case AST_ARRAY_ACCESS: case AST_ARRAY_LITERAL: return false;
+        case AST_VARIABLE: {
+            if (!n->token || !n->token->value) return false;
+            char key[256];
+            snprintf(key, sizeof(key), "use:const:%s", n->token->value);
+            if (p->bindings && bindingTableGet(p->bindings, n->token->value, strlen(n->token->value)) &&
+                !bindingTableGet(p->bindings, key, strlen(key)))
+                return false;
+            (*names)++;
+            return true;
+        }
+        case AST_FIELD_ACCESS:
+            /* `SideBox.Side`: the module's name, then the const's */
+            return n->left && n->left->type == AST_VARIABLE && n->token && n->token->value &&
+                   aetherReadsOnlyImportedConstsRec(p, n->left, names);
+        default: break;
+    }
+    if (!aetherReadsOnlyImportedConstsRec(p, n->left, names) || !aetherReadsOnlyImportedConstsRec(p, n->right, names) ||
+        !aetherReadsOnlyImportedConstsRec(p, n->extra, names))
+        return false;
+    for (int i = 0; i < n->child_count; i++)
+        if (!aetherReadsOnlyImportedConstsRec(p, n->children[i], names)) return false;
+    return true;
+}
+
+static bool aetherReadsOnlyImportedConsts(AetherParser *p, const AST *n) {
+    int names = 0;
+    return aetherReadsOnlyImportedConstsRec(p, n, &names) && names > 0;
+}
+
 static AST *parseConstDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'const' */
 
@@ -26615,6 +26821,12 @@ static AST *parseConstDecl(AetherParser *p) {
             Value cv = evaluateCompileTimeValue(value);
             notConstant = VALUE_TYPE(cv) == TYPE_VOID || VALUE_TYPE(cv) == TYPE_UNKNOWN;
             freeValue(&cv);
+            /* `const Twice: Int = Side * 2;` with `Side` a const another file
+             * exports: the module is loaded after this parse, so the value
+             * cannot be worked out here (it was SYN-001 "cannot read a
+             * variable"; the campaign, 2026-12-16). The back end folds it. */
+            if (notConstant && g_aetherEntryHasUse && aetherReadsOnlyImportedConsts(p, value))
+                notConstant = false;
         }
         if (collection || notConstant) {
             char hint[480];
@@ -26690,6 +26902,18 @@ static AST *parseConstDecl(AetherParser *p) {
                 hint);
             p->hadError = true;
         }
+    }
+
+    /* `const H: Real = 10 / 4;` folds to 2, where `/` on two Ints is a Real
+     * everywhere else (D4). A warning: an error, or 2.5, would change a program
+     * that runs (D75). */
+    if (!p->forwardScan && !p->hadError) {
+        int slashLine = aetherConstIntSlashLine(value);
+        if (slashLine > 0)
+            aetherSemanticReportCoded("TYPE-001", "type", slashLine,
+                                      "in a const, `/` between two Ints keeps only the Int part (`10 / 4` is 2), "
+                                      "though it gives a Real everywhere else: write `div` for the Int part, or "
+                                      "a Real operand (`10.0 / 4`) for 2.5.", 0);
     }
 
     AST *node = newASTNode(AST_CONST_DECL, nameTok);
@@ -27876,6 +28100,95 @@ static bool aetherRegisterTupleFnAt(const char *source, const char *fnAt, int li
     return true;
 }
 
+/* D118: the `fn`s that are methods, found by their braces rather than their
+ * lines: a type on one line, a body at the margin, `} type V {` behind another
+ * declaration and a type declared in a function each gave the line passes the
+ * wrong owner, so the method's tuple return was TUP-001. */
+typedef struct {
+    const char **at;
+    size_t count, cap;
+} AetherTupleMethodSet;
+
+static bool aetherTupleMethodSetHas(const AetherTupleMethodSet *ms, const char *fnAt) {
+    for (size_t i = 0; ms && i < ms->count; i++)
+        if (ms->at[i] == fnAt) return true;
+    return false;
+}
+
+static bool aetherRegisterTupleMethodsPass(const char *source, AetherTupleTable *tuples, int *nextTupleTypeId,
+                                           AST *decls, AetherTupleMethodSet *ms) {
+    enum { AETHER_TUPLE_METHOD_DEPTH = 64 };
+    const char *ownerAt[AETHER_TUPLE_METHOD_DEPTH];
+    size_t ownerLen[AETHER_TUPLE_METHOD_DEPTH];
+    int depth = 0, lineNumber = 1;
+    const char *pending = NULL;
+    size_t pendingLen = 0;
+    bool afterType = false;
+    for (const char *c = source; *c; c++) {
+        if (*c == '\n') { lineNumber++; continue; }
+        if (c[0] == '/' && c[1] == '/') {
+            while (c[1] && c[1] != '\n') c++;
+            continue;
+        }
+        if (c[0] == '/' && c[1] == '*') {
+            c += 2;
+            while (*c && !(c[0] == '*' && c[1] == '/')) { if (*c == '\n') lineNumber++; c++; }
+            if (!*c) break;
+            c++;
+            continue;
+        }
+        if (*c == '"' || *c == '\'') {
+            char q = *c++;
+            while (*c && *c != q && *c != '\n') { if (*c == '\\' && c[1]) c++; c++; }
+            if (!*c) break;
+            if (*c == '\n') lineNumber++;
+            continue;
+        }
+        if (*c == '{') {
+            if (depth < AETHER_TUPLE_METHOD_DEPTH) {
+                ownerAt[depth] = pending;
+                ownerLen[depth] = pendingLen;
+            }
+            depth++;
+            pending = NULL;
+            afterType = false;
+        } else if (*c == '}') {
+            if (depth > 0) depth--;
+            pending = NULL;
+            afterType = false;
+        } else if (*c == ';') {
+            pending = NULL;
+            afterType = false;
+        } else if (isalpha((unsigned char)*c) || *c == '_') {
+            const char *w = c;
+            while (isalnum((unsigned char)w[1]) || w[1] == '_') w++;
+            size_t wl = (size_t)(w - c) + 1;
+            if (afterType) {
+                pending = c;
+                pendingLen = wl;
+                afterType = false;
+            } else if (wl == 4 && strncmp(c, "type", 4) == 0 && (w[1] == ' ' || w[1] == '\t')) {
+                afterType = true;
+            } else if (wl == 2 && c[0] == 'f' && c[1] == 'n' && (w[1] == ' ' || w[1] == '\t') && depth > 0 &&
+                       depth <= AETHER_TUPLE_METHOD_DEPTH && ownerAt[depth - 1]) {
+                if (ms->count == ms->cap) {
+                    size_t cap = ms->cap ? ms->cap * 2 : 16;
+                    const char **grown = (const char **)realloc((void *)ms->at, cap * sizeof(*grown));
+                    if (!grown) return false;
+                    ms->at = grown;
+                    ms->cap = cap;
+                }
+                ms->at[ms->count++] = c;
+                if (!aetherRegisterTupleFnAt(source, c, lineNumber, tuples, nextTupleTypeId, decls, true,
+                                             ownerAt[depth - 1], ownerLen[depth - 1]))
+                    return false;
+            }
+            c = w;
+        }
+    }
+    return true;
+}
+
 /* `indented`: the second pass, over indented `fn` lines (a nested fn, D62, or
  * a method, which parseFnDecl rejects), for names no top-level fn took. */
 /* D118: the type whose body follows a column-0 line, `type Name ... {` (or
@@ -27904,7 +28217,8 @@ static const char *aetherTupleOwnerOfLine(const char *ls, const char *le, size_t
 }
 
 static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable *tuples,
-                                           int *nextTupleTypeId, AST *decls, bool indented) {
+                                           int *nextTupleTypeId, AST *decls, bool indented,
+                                           const AetherTupleMethodSet *ms) {
     const char *cursor = source;
     int lineNumber = 1;
     const char *owner = NULL;
@@ -27936,7 +28250,7 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
          * pass the indented ones. */
         if (lineStart < lineEnd && (lineStart[0] == 'f' && lineStart[1] == 'n') &&
             (lineStart + 2 < lineEnd) &&
-            (lineStart[2] == ' ' || lineStart[2] == '\t')) {
+            (lineStart[2] == ' ' || lineStart[2] == '\t') && !aetherTupleMethodSetHas(ms, lineStart)) {
             if (!aetherRegisterTupleFnAt(source, lineStart, lineNumber, tuples, nextTupleTypeId, decls,
                                          indented, indented ? owner : NULL, ownerLen)) return false;
         }
@@ -27952,7 +28266,8 @@ static bool aetherRegisterTupleGlobalsPass(const char *source, AetherTupleTable 
  * model tester, 2026-12-03). Text literals and comments are skipped. `topLevel`: those
  * outside every brace; else the ones inside, for names no other fn took. */
 static bool aetherRegisterTupleMidLinePass(const char *source, AetherTupleTable *tuples,
-                                           int *nextTupleTypeId, AST *decls, bool topLevel) {
+                                           int *nextTupleTypeId, AST *decls, bool topLevel,
+                                           const AetherTupleMethodSet *ms) {
     int lineNumber = 1, depth = 0;
     bool lineHasCode = false;
     for (const char *c = source; *c; c++) {
@@ -27984,7 +28299,7 @@ static bool aetherRegisterTupleMidLinePass(const char *source, AetherTupleTable 
             const char *w = c;
             while (isalnum((unsigned char)w[1]) || w[1] == '_') w++;
             if (lineHasCode && w - c == 1 && c[0] == 'f' && c[1] == 'n' && (w[1] == ' ' || w[1] == '\t') &&
-                (depth == 0) == topLevel &&
+                (depth == 0) == topLevel && !aetherTupleMethodSetHas(ms, c) &&
                 !aetherRegisterTupleFnAt(source, c, lineNumber, tuples, nextTupleTypeId, decls, true, NULL, 0)) {
                 return false;
             }
@@ -27997,10 +28312,14 @@ static bool aetherRegisterTupleMidLinePass(const char *source, AetherTupleTable 
 
 static bool aetherRegisterTupleGlobals(const char *source, AetherTupleTable *tuples,
                                        int *nextTupleTypeId, AST *decls) {
-    return aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, false) &&
-           aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, true) &&
-           aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, true) &&
-           aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, false);
+    AetherTupleMethodSet ms = { NULL, 0, 0 };
+    bool ok = aetherRegisterTupleMethodsPass(source, tuples, nextTupleTypeId, decls, &ms) &&
+              aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, false, &ms) &&
+              aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, true, &ms) &&
+              aetherRegisterTupleGlobalsPass(source, tuples, nextTupleTypeId, decls, true, &ms) &&
+              aetherRegisterTupleMidLinePass(source, tuples, nextTupleTypeId, decls, false, &ms);
+    free((void *)ms.at);
+    return ok;
 }
 
 /* Typed top-level `let`s, by name, before any body is parsed. A function
@@ -28211,7 +28530,13 @@ static void aetherImportTypeSink(void *ctxv, const char *name, const char *aethe
     if (isFunction) {
         if (ctx->funcReturns) bindingTableSet(ctx->funcReturns, name, aetherType);
     } else {
-        if (ctx->bindings) bindingTableSet(ctx->bindings, name, aetherType);
+        if (ctx->bindings) {
+            bindingTableSet(ctx->bindings, name, aetherType);
+            /* an imported const, for a const built from it (aetherReadsOnlyImportedConsts) */
+            char key[256];
+            snprintf(key, sizeof(key), "use:const:%s", name);
+            bindingTableSet(ctx->bindings, key, "1");
+        }
     }
 }
 
@@ -28232,6 +28557,12 @@ static void aetherImportFieldSink(void *ctxv, const char *typeName, const char *
     if (!fieldTypes || !typeName) return;
     if (!field) {
         snprintf(key, sizeof(key), "use:%s#methods", typeName);
+        bindingTableSet(fieldTypes, key, "1");
+        return;
+    }
+    if (place < 0) {
+        /* a method that returns a tuple: a tuple does not cross `use` */
+        snprintf(key, sizeof(key), "use:%s.%s()#tuple", typeName, field);
         bindingTableSet(fieldTypes, key, "1");
         return;
     }

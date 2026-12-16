@@ -1,0 +1,13 @@
+// campaign: area=modules oracle=reject doc=manual:1635 expect=reject=ARR-001
+// campaign: doc=full:1378
+// "Three places keep a written parameter a copy, and the write an ARR-001
+// error: ... a function of an imported module" (manual:1635-1637; full:1378).
+// The write here is an append to the parameter (D122 counts an append as a
+// write), in a module function that returns Void.
+use "bag_ops";
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    pushTwice(xs, 9);
+    fx { println(length(xs)); }
+}

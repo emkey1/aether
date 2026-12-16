@@ -1,0 +1,2 @@
+:4: warning: [FLOW-002]
+the value after `ret` is dropped

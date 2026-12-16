@@ -1,0 +1,69 @@
+// campaign: area=pure oracle=twin doc=full:1082,1790 manual:1320 spec:583
+type Vec {
+    x: Int;
+    y: Int;
+    @pure
+    fn dot(o: Vec) -> Int { ret self.x * o.x + self.y * o.y; }
+}
+type Res {
+    n: Int = 0;
+    t: Text = "";
+    ok: Bool = false;
+}
+@pre n >= 0
+@post result >= 1
+@pure
+fn fact(n: Int) -> Int {
+    if n <= 1 { ret 1; }
+    ret n * fact(n - 1);
+}
+@pure
+fn isEven(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOdd(n - 1);
+}
+@pure
+fn isOdd(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEven(n - 1);
+}
+@pure
+fn probe(name: Text) -> Bool {
+    ret has_builtin("core", name) && length(aether_version()) > 0;
+}
+@pure
+fn shape(n: Int) -> Text {
+    ret if isEven(n) { "even" } else { "odd" };
+}
+fn work(r: Res, k: Int) -> Void {
+    let base: Int = k * 2;
+    @pure
+    fn scaled(d: Int) -> Int { ret base * d + fact(d % 6); }
+    let v: Vec = new Vec { x: k, y: -k };
+    r.n = scaled(k) + v.dot(new Vec { x: 3, y: 1 });
+    r.t = shape(k);
+    r.ok = probe("sqrt") && !probe("no_such_helper_xyz");
+}
+fn main() -> Void {
+    let rs: Res[] = [];
+    loop i in 0..25 { rs = rs + [new Res()]; }
+    par i in 0..25 {
+        work(rs[i], i);
+    }
+    let a: Res = new Res();
+    let b: Res = new Res();
+    par {
+        work(a, 100);
+        fact(5);
+        work(b, 7);
+    }
+    let s: Int = 0;
+    let evens: Int = 0;
+    let oks: Int = 0;
+    loop r in rs {
+        s = s + r.n;
+        if r.t == "even" { evens = evens + 1; }
+        if r.ok { oks = oks + 1; }
+    }
+    fx { println(s, " ", evens, " ", oks, " ", a.n, " ", a.t, " ", b.n, " ", b.t, " ", a.ok); }
+}

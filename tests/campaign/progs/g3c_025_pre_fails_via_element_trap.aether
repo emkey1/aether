@@ -1,0 +1,17 @@
+// campaign: area=diag oracle=out expect=trap=CON-001 doc=full:2294
+// note: a method's @pre over self, reached through an array element in a loop;
+// the third element breaks it, so two lines print and the run stops CON-001.
+type Account {
+    bal: Int;
+    @pre self.bal >= amount
+    fn withdraw(amount: Int) -> Int { ret self.bal - amount; }
+}
+
+fn main() -> Void {
+    let accts: Account[] = [new Account { bal: 10 }, new Account { bal: 5 }, new Account { bal: 1 }];
+    loop i in 0..length(accts) {
+        let left: Int = accts[i].withdraw(2);
+        fx { println(i, ": ", left); }
+    }
+    fx { println("unreachable"); }
+}

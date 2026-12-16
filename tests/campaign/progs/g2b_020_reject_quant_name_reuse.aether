@@ -1,0 +1,7 @@
+// campaign: area=flow oracle=reject expect=reject=NAME-001 doc=full:865 spec:1521
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    let x: Int = 5;
+    let ok: Bool = all x in xs: x > 0;
+    fx { println(ok, " ", x); }
+}

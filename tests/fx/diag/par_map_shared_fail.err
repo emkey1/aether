@@ -1,0 +1,4 @@
+:6: [PAR-001]
+map 'm' is passed to more than one par branch
+!slice
+![0..]

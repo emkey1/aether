@@ -1,0 +1,11 @@
+// campaign: area=maps oracle=reject expect=reject=ARR-001 doc=full:1519,1521 spec:647 manual:1716
+// note: a map parameter is a copy; a write to it that is not returned is ARR-001.
+// note: remove() changes the map, so it is such a write
+fn dropKey(m: Map[Text, Int], k: Text) -> Void {
+    remove(m, k);
+}
+fn main() -> Void {
+    let m: Map[Text, Int] = {"a": 1, "b": 2};
+    dropKey(m, "a");
+    fx { println(length(m)); }
+}

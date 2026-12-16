@@ -1,0 +1,35 @@
+// campaign: area=maps oracle=out doc=full:1509,1475,1522 spec:2299
+// note: writes into stored values (m[k][i] = v, m[a][b] = v, m[k].field = v) and += on them
+type Acct {
+    bal: Int = 0;
+    log: Text[] = [];
+}
+fn main() -> Void {
+    let byName: Map[Text, Acct] = {};
+    byName["ann"] = new Acct();
+    byName["bob"] = new Acct { bal: 5 };
+    byName["ann"].bal = 10;
+    byName["ann"].bal += 7;
+    byName["bob"].log = byName["bob"].log + ["open"];
+    byName["bob"].log[0] = "opened";
+    let grid: Map[Int, Int[][]] = {};
+    grid[2] = [[0; 2]; 2];
+    grid[2][1][0] = 8;
+    grid[2][1][0] += 1;
+    grid[2] = grid[2] + [[7]];
+    let mm: Map[Text, Map[Int, Text]] = {"a": {1: "x"}};
+    mm["a"][2] = "y";
+    mm["a"][1] = mm["a"][1] + "z";
+    mm["b"] = {};
+    mm["b"][-5] = "neg";
+    let cnt: Map[Text, Int[]] = {"k": [0, 0, 0]};
+    loop i in 0..7 { cnt["k"][i % 3] += i; }
+    let rows: Int[][] = grid[2];
+    fx {
+        println(byName["ann"].bal, " ", byName["bob"].bal, " ", byName["bob"].log[0], " ", length(byName["ann"].log));
+        loop r in rows { print(length(r), ":"); loop v in r { print(v, ","); } print(" "); }
+        println("");
+        println(mm["a"], " ", mm["b"], " ", length(mm));
+        println(cnt, " ", sum(cnt["k"]));
+    }
+}

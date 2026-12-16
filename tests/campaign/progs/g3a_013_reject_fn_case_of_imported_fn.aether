@@ -1,0 +1,16 @@
+// campaign: area=modules oracle=reject doc=full:2202 expect=reject=NAME-001
+// campaign: doc=full:550
+// The program declares `fn Area` while the module it uses exports `fn area`:
+// "Two names may not differ only by case" (full:550-551, full:2203-2204; the
+// manual's "the engine underneath folds case", manual:664). With both
+// functions in one file this is NAME-001 ("function 'Area' and 'area' differ
+// only by case"); the imported one must not turn into "not in scope".
+use "geo_case";
+
+fn Area(w: Int, h: Int) -> Int {
+    ret w + h;
+}
+
+fn main() -> Void {
+    fx { println(area(3, 4), " ", Area(3, 4)); }
+}

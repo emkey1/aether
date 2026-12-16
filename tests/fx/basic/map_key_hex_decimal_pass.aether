@@ -1,0 +1,6 @@
+// `10` and `0x10` are two keys: the duplicate check compared their text and
+// said "the key 10 appears twice" (the campaign, 2026-12-16).
+fn main() -> Void {
+    let m: Map[Int, Text] = {10: "ten", 0x10: "sixteen", -1: "minus", -2: "minus two"};
+    fx { println(m); }
+}

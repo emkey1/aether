@@ -1,0 +1,11 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=spec:1233
+// note: every part of a range is an Int place (spec:1233); a Text bound, even
+// one that reads as a number, is TYPE-001 at compile time (parse_int it first).
+fn main() -> Void {
+    let upTo: Text = "3";
+    let total: Int = 0;
+    loop i in 0..upTo {
+        total = total + i;
+    }
+    fx { println(total); }
+}

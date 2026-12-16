@@ -1,0 +1,23 @@
+// campaign: area=modules oracle=out doc=spec:2507
+// campaign: doc=full:1894
+// "fx stays local: a function holding its own fx block may be called from
+// anywhere but a @pure function, across a module boundary too" (spec:2507).
+// Module exports and a module method that print inside their own `fx` are
+// called from main outside any `fx`, from a plain program helper, and inside a
+// println's arguments (their line comes first).
+use "logger";
+
+fn helper(n: Int) -> Int {
+    say("helper " + int_to_text(n));
+    ret n + 1;
+}
+
+fn main() -> Void {
+    say("start");
+    let x: Int = helper(4);
+    let y: Int = logAndGet(x);
+    let b: Box = new Box { v: y };
+    b.show();
+    Logger.say("end");
+    fx { println("x=", x, " y=", y, " again=", logAndGet(1)); }
+}

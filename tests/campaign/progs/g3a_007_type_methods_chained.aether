@@ -1,0 +1,20 @@
+// campaign: area=modules oracle=out doc=manual:2112
+// campaign: doc=full:2123
+// A module's record type with methods that take and return records of the same
+// type, chained off variables and straight off module calls (manual:2110-2113:
+// "reads the record's fields and methods as it would its own"), a method that
+// passes `self` to another method, and a Void method writing a field of the
+// caller's record.
+use "vectors";
+
+fn main() -> Void {
+    let a: Vec = vec(1, 2);
+    let b: Vec = vec(-3, 4);
+    let c: Vec = a.add(b).scale(2);
+    a.moveBy(10);
+    fx {
+        println(c.show(), " ", c.len2(), " ", a.dot(b));
+        println(vec(3, 4).len2(), " ", Vectors.vec(0, -1).scale(-5).show());
+        println(a.add(vec(0, 0)).add(b).scale(0).show(), " ", a.show());
+    }
+}

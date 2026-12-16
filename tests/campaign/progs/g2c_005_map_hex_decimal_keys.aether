@@ -1,0 +1,7 @@
+// campaign: area=maps oracle=out doc=spec:174,177 full:1518
+// note: 0x10 is the Int 16 (spec:174), so {10: .., 0x10: ..} holds two distinct keys and
+// note: compiles; only a key written twice in one literal is NAME-001 (full:1518)
+fn main() -> Void {
+    let m: Map[Int, Text] = {10: "ten", 0x10: "sixteen", 255: "ff"};
+    fx { println(length(m), " ", m[10], " ", m[16], " ", m[0xff], " ", m); }
+}

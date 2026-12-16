@@ -464,10 +464,12 @@ true false false
   The braced form that Rust, JavaScript and Swift use, `\u{1F600}`, takes any
   number of hex digits and means the same as `\U0001F600`. A JSON-style
   surrogate pair, `\uD83D\uDE00`, joins into one character; half a pair is a
-  `SYN-001` error, in braces too. An unknown escape keeps its backslash, and so
-  does `\u` with fewer than four hex digits or with braces that hold no hex
-  digits, so `"C:\users"` prints as written. Two literals written side by side
-  join into one.
+  `SYN-001` error, in braces too. `\'` is a quote, and a backslash before one
+  to three octal digits names that code point, as in C: `"\100"` is `@`. An
+  unknown escape keeps its backslash, and so does `\u` with fewer than four
+  hex digits or with braces that hold no hex digits, so `"C:\users"` prints as
+  written, but `"C:\100"` does not: write `"C:\\100"`. Two literals written
+  side by side join into one.
 - A `Real` prints in the shortest form that reads back as the same value, as
   Python prints it: `100.0`, `250.0`, `0.30000000000000004`.
 
@@ -1449,8 +1451,8 @@ arguments instead.
 text was a number. Use them for anything that arrives from outside the
 program. `parse_int` and `parse_float` never fail: they read a leading number
 and return `0` when there is none, so a `0` cannot tell you whether the input
-was valid. `parse_bool` is `true` for `true`, `1`, `yes` or `t`, and `false`
-for anything else:
+was valid. `parse_bool` is `true` for `true`, `1`, `yes` or `t`, in any case
+and after leading spaces, and `false` for anything else:
 
 ```aether
 fn main() -> Void {

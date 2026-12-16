@@ -1,0 +1,29 @@
+// campaign: area=text oracle=twin doc=full:1129,1130 spec:1813
+// Every bound combination of a Text slice: a > b, a == b, b past the end,
+// a past the end, open bounds, over ASCII, Latin-1, emoji and CJK text.
+fn grid(s: Text) -> Void {
+    let n: Int = length(s);
+    let bounds: Int[] = [0, 1, 2, max(n - 1, 0), n, n + 1, n + 7];
+    fx {
+        print(n, ":");
+        loop a in bounds {
+            print(" <", s[a..], "|", s[..a], ">");
+            loop b in bounds {
+                print("[", s[a..b], "]");
+            }
+        }
+        println("");
+    }
+}
+
+fn main() -> Void {
+    let words: Text[] = ["", "a", "héllo", "😀x🎉", "日本語テキスト", "éz"];
+    loop w in words {
+        grid(w);
+    }
+    let s: Text = "abcdef";
+    let k: Int = 2;
+    fx {
+        println(s[1..][1..], "|", s[..4][..2], "|", s[k + 1..k * 2 + 1], "|", s[length(s) - 2..], "|", s[k..k], "|", s[4..k]);
+    }
+}

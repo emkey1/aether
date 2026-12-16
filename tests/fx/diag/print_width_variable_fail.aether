@@ -1,0 +1,5 @@
+// A print width held in a variable: the spec said Expr until 2026-12-16.
+fn main() -> Void {
+    let w: Int = 7;
+    fx { println(42:w); }
+}

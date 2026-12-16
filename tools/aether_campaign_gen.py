@@ -21,6 +21,12 @@ generated program always runs to its end.
           lower_bound, [v; n], ==, nested copies, array parameters written in place.
   maps    Map[Text, Int] and Map[Int, Text]: insert, overwrite, remove,
           re-insert, get, has, in, keys, values, length, ==, println.
+  records an array of records with a default field and a method: field and
+          element writes, `+=` on fields, references through `let` and through an
+          array copy (references, not records), sorted_by / sorted_by_desc
+          (stable), filters, sums, a method's Real.
+  tuples  tuple-returning functions and methods (D118) in random layouts, `let (a, b)`,
+          `t.0`, annotations (wrapped or not), tuples passed on through calls.
 
 Usage:
   python3 tools/aether_campaign_gen.py KIND SEED [--count N] [--out DIR] [--prefix P]
@@ -849,7 +855,241 @@ def vals_fixed(textkeys):
     return 5 if textkeys else "z"
 
 
-GENS = {"ints": gen_ints, "reals": gen_reals, "text": gen_text, "arrays": gen_arrays, "maps": gen_maps}
+NAMES = ["ann", "bo", "cy", "dee", "eve", "fay", "gus", "hal", "ivy", "jo", "zoë", "émile"]
+
+
+def rreal(rng):
+    return rng.choice([0.5, 1.25, 2.0, 3.75, 0.1, 10.0, 7.5, 0.3, 99.99, 1e-3])
+
+
+class Item:
+    def __init__(self, name, qty, price):
+        self.name, self.qty, self.price, self.ok = name, qty, price, False
+
+    def value(self):
+        return float(self.qty) * self.price
+
+
+def gen_records(seed, nops=26):
+    rng = random.Random(seed)
+    oneline = rng.random() < 0.5
+    if oneline:
+        head = ("type Item { name: Text; qty: Int; price: Real; ok: Bool = false; "
+                "fn value() -> Real { ret real(self.qty) * self.price; } }\n")
+    else:
+        head = ("type Item {\n    name: Text;\n    qty: Int;\n    price: Real;\n    ok: Bool = false;\n"
+                "    fn value() -> Real {\n        ret real(self.qty) * self.price;\n    }\n}\n")
+    head += ("fn names(xs: Item[]) -> Text {\n    let out: Text = \"\";\n"
+             "    loop it in xs { out = out + it.name + \",\"; }\n    ret out;\n}\n")
+    body, out = [], []
+    items = []
+    body.append("    let items: Item[] = [];")
+    for _ in range(rng.randint(3, 7)):
+        it = Item(rng.choice(NAMES), rng.randint(-5, 30), rreal(rng))
+        items.append(it)
+        body.append('    items = items + [new Item { name: "%s", qty: %d, price: %r }];' % (it.name, it.qty, it.price))
+    k = 0
+    copies = 0
+    while k < nops:
+        n = len(items)
+        op = rng.choice(["setqty", "addqty", "setok", "sortq", "sortpd", "sortname", "sum", "count",
+                         "alias", "copyarr", "filter", "value", "max", "append", "sortchain"])
+        tag = "r%d" % k
+        if op in ("setqty", "addqty", "setok", "alias", "value") and n == 0:
+            continue
+        if op == "setqty":
+            i, v = rng.randrange(n), rng.randint(-9, 40)
+            body.append("    items[%d].qty = %d;" % (i, v))
+            items[i].qty = v
+            body.append('    fx { println("%s ", items[%d].qty); }' % (tag, i))
+            out.append("%s %d\n" % (tag, v))
+        elif op == "addqty":
+            i, v = rng.randrange(n), rng.randint(-9, 9)
+            body.append("    items[%d].qty += %d;" % (i, v))
+            items[i].qty += v
+            body.append('    fx { println("%s ", items[%d].qty); }' % (tag, i))
+            out.append("%s %d\n" % (tag, items[i].qty))
+        elif op == "setok":
+            i = rng.randrange(n)
+            body.append("    items[%d].ok = !items[%d].ok;" % (i, i))
+            items[i].ok = not items[i].ok
+            body.append('    fx { println("%s ", items[%d].ok); }' % (tag, i))
+            out.append("%s %s\n" % (tag, btext(items[i].ok)))
+        elif op in ("sortq", "sortpd", "sortname"):
+            field, desc = {"sortq": ("qty", False), "sortpd": ("price", True), "sortname": ("name", False)}[op]
+            fn = "sorted_by_desc" if desc else "sorted_by"
+            body.append('    fx { println("%s ", names(%s(items, "%s"))); }' % (tag, fn, field))
+            srt = sorted(items, key=lambda r: getattr(r, field), reverse=desc)
+            out.append("%s %s\n" % (tag, "".join(r.name + "," for r in srt)))
+        elif op == "sortchain":
+            body.append('    fx { println("%s ", names(sorted_by(sorted_by_desc(items, "price"), "qty"))); }' % tag)
+            srt = sorted(sorted(items, key=lambda r: r.price, reverse=True), key=lambda r: r.qty)
+            out.append("%s %s\n" % (tag, "".join(r.name + "," for r in srt)))
+        elif op == "sum":
+            body.append("    let s%d: Int = 0;" % k)
+            body.append("    loop it in items { s%d += it.qty; }" % k)
+            body.append('    fx { println("%s ", s%d); }' % (tag, k))
+            out.append("%s %d\n" % (tag, sum(r.qty for r in items)))
+        elif op == "count":
+            body.append("    let c%d: Int = 0;" % k)
+            body.append("    loop i in 0..length(items) { if items[i].ok { c%d = c%d + 1; } }" % (k, k))
+            body.append('    fx { println("%s ", c%d); }' % (tag, k))
+            out.append("%s %d\n" % (tag, sum(1 for r in items if r.ok)))
+        elif op == "alias":
+            i, v = rng.randrange(n), rng.randint(0, 50)
+            body.append("    let a%d: Item = items[%d];" % (k, i))
+            body.append("    a%d.qty = %d;" % (k, v))
+            items[i].qty = v
+            body.append('    fx { println("%s ", items[%d].qty, " ", a%d.qty); }' % (tag, i, k))
+            out.append("%s %d %d\n" % (tag, v, v))
+        elif op == "copyarr":
+            if n == 0 or copies > 1:
+                continue
+            copies += 1
+            i, v = rng.randrange(n), rng.randint(0, 50)
+            body.append("    let cp%d: Item[] = items;" % k)
+            body.append("    cp%d[%d].qty = %d;" % (k, i, v))
+            body.append('    cp%d = cp%d + [new Item { name: "new", qty: 1, price: 1.0 }];' % (k, k))
+            items[i].qty = v
+            body.append('    fx { println("%s ", items[%d].qty, " ", length(items), " ", length(cp%d)); }' % (tag, i, k))
+            out.append("%s %d %d %d\n" % (tag, v, n, n + 1))
+        elif op == "filter":
+            t = rng.randint(-5, 25)
+            body.append("    let f%d: Item[] = [];" % k)
+            body.append("    loop it in items { if it.qty > %d { f%d = f%d + [it]; } }" % (t, k, k))
+            body.append('    fx { println("%s ", names(f%d)); }' % (tag, k))
+            out.append("%s %s\n" % (tag, "".join(r.name + "," for r in items if r.qty > t)))
+        elif op == "value":
+            i = rng.randrange(n)
+            body.append('    fx { println("%s ", items[%d].value()); }' % (tag, i))
+            out.append("%s %r\n" % (tag, items[i].value()))
+        elif op == "max":
+            if n == 0:
+                continue
+            body.append("    let best%d: Item = items[0];" % k)
+            body.append("    loop it in items { if it.qty > best%d.qty { best%d = it; } }" % (k, k))
+            best = items[0]
+            for r in items:
+                if r.qty > best.qty:
+                    best = r
+            body.append('    fx { println("%s ", best%d.name); }' % (tag, k))
+            out.append("%s %s\n" % (tag, best.name))
+        elif op == "append":
+            it = Item(rng.choice(NAMES), rng.randint(-5, 30), rreal(rng))
+            items.append(it)
+            body.append('    items += [new Item { name: "%s", qty: %d, price: %r }];' % (it.name, it.qty, it.price))
+            body.append('    fx { println("%s ", length(items)); }' % tag)
+            out.append("%s %d\n" % (tag, len(items)))
+        k += 1
+    src = head + "fn main() -> Void {\n" + "\n".join(body) + "\n}\n"
+    return ("// campaign: area=records oracle=out meta=all\n" + src, "".join(out))
+
+
+TUPLE_FNS = [
+    ("divmod", "(a: Int, b: Int) -> (Int, Int)", "ret (a div b, a % b);",
+     lambda a, b: (tdiv(a, b), tmod(a, b)), "ii"),
+    ("minmax", "(a: Int, b: Int) -> (Int, Int)", "ret (min(a, b), max(a, b));",
+     lambda a, b: (min(a, b), max(a, b)), "ii"),
+    ("sgn", "(a: Int, b: Int) -> (Text, Bool)",
+     'if a < b { ret ("lt", true); } if a == b { ret ("eq", false); } ret ("gt", false);',
+     lambda a, b: ("lt", True) if a < b else (("eq", False) if a == b else ("gt", False)), "tb"),
+    ("half", "(a: Int, b: Int) -> (Real, Int)", "ret (real(a) / 2.0, b * 2);",
+     lambda a, b: (a / 2.0, chk(b * 2)), "ri"),
+]
+
+
+def tshow(v, kind):
+    if kind == "i":
+        return str(v)
+    if kind == "b":
+        return btext(v)
+    if kind == "r":
+        return repr(float(v))
+    return v
+
+
+def gen_tuples(seed, ncalls=18):
+    rng = random.Random(seed)
+    fns = []
+    for name, sig, bodytxt, model, kinds in TUPLE_FNS:
+        layout = rng.choice(["one", "multi", "wrapped"])
+        if layout == "one":
+            fns.append("fn %s%s { %s }" % (name, sig, bodytxt))
+        elif layout == "multi":
+            fns.append("fn %s%s {\n    %s\n}" % (name, sig, bodytxt.replace("; ", ";\n    ")))
+        else:
+            params, ret = sig.split(" -> ")
+            fns.append("fn %s%s\n        -> %s {\n    %s\n}" % (name, params.replace(", ", ",\n        "), ret, bodytxt))
+    # a type whose method returns a tuple, in a random layout (D118)
+    tl = rng.choice(["one", "multi", "margin"])
+    if tl == "one":
+        fns.append("type Pt { x: Int; y: Int; fn parts() -> (Int, Int) { ret (self.x + self.y, self.x - self.y); } }")
+    elif tl == "multi":
+        fns.append("type Pt {\n    x: Int;\n    y: Int;\n    fn parts() -> (Int, Int) {\n"
+                   "        ret (self.x + self.y, self.x - self.y);\n    }\n}")
+    else:
+        fns.append("type Pt {\nx: Int;\ny: Int;\nfn parts() -> (Int, Int) { ret (self.x + self.y, self.x - self.y); }\n}")
+    fns.append("fn fib(n: Int) -> (Int, Int) {\n    if n == 0 { ret (0, 1); }\n    let (a, b) = fib(n - 1);\n"
+               "    ret (b, a + b);\n}")
+    rng.shuffle(fns)
+    body, out = [], []
+    k = 0
+    while k < ncalls:
+        form = rng.choice(["destructure", "index", "annot", "annotwrap", "method", "fib", "chain"])
+        tag = "t%d" % k
+        if form in ("destructure", "index", "annot", "annotwrap", "chain"):
+            name, sig, _, model, kinds = rng.choice(TUPLE_FNS)
+            a, b = rng.randint(-40, 40), rng.randint(-9, 9)
+            try:
+                v = model(a, b)
+            except Stop:
+                continue
+            ty = "(%s)" % ", ".join({"i": "Int", "t": "Text", "b": "Bool", "r": "Real"}[c] for c in kinds)
+            if form == "destructure":
+                body.append("    let (p%d, q%d) = %s(%d, %d);" % (k, k, name, a, b))
+            elif form == "index":
+                body.append("    let w%d = %s(%d, %d);" % (k, name, a, b))
+                body.append("    let p%d = w%d.0;" % (k, k))
+                body.append("    let q%d = w%d.1;" % (k, k))
+            elif form == "annot":
+                body.append("    let w%d: %s = %s(%d, %d);" % (k, ty, name, a, b))
+                body.append("    let (p%d, q%d) = w%d;" % (k, k, k) if False else "    let p%d = w%d.0;\n    let q%d = w%d.1;" % (k, k, k, k))
+            elif form == "annotwrap":
+                body.append("    let w%d: %s = %s(%d, %d);" % (k, ty.replace(", ", ",\n            "), name, a, b))
+                body.append("    let p%d = w%d.0;\n    let q%d = w%d.1;" % (k, k, k, k))
+            else:  # chain: the first item fed back in
+                if kinds[0] != "i":
+                    continue
+                try:
+                    v2 = model(v[0], b)
+                except Stop:
+                    continue
+                body.append("    let (x%d, y%d) = %s(%d, %d);" % (k, k, name, a, b))
+                body.append("    let (p%d, q%d) = %s(x%d, %d);" % (k, k, name, k, b))
+                v = v2
+            body.append('    fx { println("%s ", p%d, " ", q%d); }' % (tag, k, k))
+            out.append("%s %s %s\n" % (tag, tshow(v[0], kinds[0]), tshow(v[1], kinds[1])))
+        elif form == "method":
+            x, y = rng.randint(-50, 50), rng.randint(-50, 50)
+            body.append("    let pt%d: Pt = new Pt { x: %d, y: %d };" % (k, x, y))
+            body.append("    let (p%d, q%d) = pt%d.parts();" % (k, k, k))
+            body.append('    fx { println("%s ", p%d, " ", q%d, " ", pt%d.parts().1); }' % (tag, k, k, k))
+            out.append("%s %d %d %d\n" % (tag, x + y, x - y, x - y))
+        else:
+            n = rng.randint(0, 60)
+            a, b = 0, 1
+            for _ in range(n):
+                a, b = b, a + b
+            body.append("    let (p%d, q%d) = fib(%d);" % (k, k, n))
+            body.append('    fx { println("%s ", p%d, " ", q%d); }' % (tag, k, k))
+            out.append("%s %d %d\n" % (tag, a, b))
+        k += 1
+    src = "\n".join(fns) + "\nfn main() -> Void {\n" + "\n".join(body) + "\n}\n"
+    return ("// campaign: area=tuples oracle=out meta=all\n" + src, "".join(out))
+
+
+GENS = {"ints": gen_ints, "reals": gen_reals, "text": gen_text, "arrays": gen_arrays, "maps": gen_maps,
+        "records": gen_records, "tuples": gen_tuples}
 
 
 def main():

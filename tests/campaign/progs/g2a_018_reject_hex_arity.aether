@@ -1,0 +1,9 @@
+// campaign: area=text oracle=reject expect=reject=BUILT-002 doc=full:72,73,74,75,76,77 full:2773
+// int_to_hex is a fixed-arity conversion helper, `int_to_hex(n: Int, digits:
+// Int)`: a third argument (a width slot carried over from printf habits) is
+// a compile-time BUILT-002, as `format_float(r, 0, prec)` is.
+fn main() -> Void {
+    let n: Int = 255;
+    let s: Text = int_to_hex(n, 4, 2);
+    fx { println(s); }
+}

@@ -1,0 +1,32 @@
+// campaign: area=sandbox oracle=out doc=manual:2737,2753 full:1790,1834
+type Part {
+    s: Int = 0;
+}
+fn fill(p: Part, a: Int, b: Int) -> Void {
+    let t: Int = 0;
+    loop i in a..b { t = t + i; }
+    p.s = t;
+}
+fn main() -> Void {
+    let names: Text[] = ["println", "read_file", "get_env", "sqrt", "upper", "random", "randomize", "clock_ms", "monotonic_ms", "now_text", "sleep", "task_spawn", "task_queue", "http_session", "dns_lookup", "socket_create", "no_such_builtin_xyz"];
+    let answers: Bool[] = [];
+    loop n in names { answers = answers + [has_builtin("whatever", n)]; }
+    let net: Bool = has_builtin("network", "dns_lookup");
+    let ai: Bool = has_ai();
+    let lo: Part = new Part();
+    let hi: Part = new Part();
+    par {
+        fill(lo, 0, 100);
+        fill(hi, 100, 200);
+    }
+    let rows: Part[] = [new Part(), new Part(), new Part()];
+    par i in 0..3 {
+        fill(rows[i], 0, i * 10);
+    }
+    fx {
+        loop i in 0..length(names) { println(names[i], " ", answers[i]); }
+        println("network ", net, " ai ", ai);
+        println("par ", lo.s, " ", hi.s, " ", rows[2].s);
+        if has_builtin("core", "random") { println("drew ", random(10)); } else { println("no random in this run"); }
+    }
+}

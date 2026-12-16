@@ -1,0 +1,39 @@
+// campaign: area=par oracle=twin doc=full:1746 spec:939 manual:2659
+type Out {
+    s: Text = "";
+    n: Int = 0;
+    r: Real = 0.0;
+}
+fn rowSum(row: Int[], o: Out) -> Void {
+    let t: Int = 0;
+    loop v in row { t = t + v; }
+    o.n = t + length(row) * 1000;
+}
+fn describe(t: Text, r: Real, b: Bool, k: Int, o: Out) -> Void {
+    o.s = t + "|" + format_float(r * 2.0, 3) + "|" + (if b { "T" } else { "F" }) + "|" + int_to_text(k);
+    o.r = r * r;
+}
+fn main() -> Void {
+    let grid: Int[][] = [[], [1], [2, 3], [-4, 5, -6], [9223372036854774807], [0, 0, 0, 0]];
+    let names: Text[] = ["", "a", "héllo", "x y", "\u{1F600}", "end"];
+    let reals: Real[] = [0.0, -0.5, 1e-9, 2.5, -1e15, 3.25];
+    let flags: Bool[] = [true, false, false, true, true, false];
+    let outs: Out[] = [];
+    let outs2: Out[] = [];
+    loop i in 0..6 {
+        outs = outs + [new Out()];
+        outs2 = outs2 + [new Out()];
+    }
+    let k: Int = -7;
+    let label: Text = "L";
+    let on: Bool = true;
+    par i in 0..length(grid) {
+        rowSum(grid[i], outs[i]);
+        describe(label + "-" + names[i], reals[i], flags[i] == on, i * k, outs2[i]);
+    }
+    fx {
+        loop i in 0..6 {
+            println(outs[i].n, " ", outs2[i].s, " ", format_float(outs2[i].r, 2));
+        }
+    }
+}

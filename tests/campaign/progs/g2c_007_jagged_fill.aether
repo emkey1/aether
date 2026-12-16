@@ -1,0 +1,33 @@
+// campaign: area=arrays oracle=out doc=full:1318,1329 manual:1544
+// note: [v; n]: v and n are evaluated once, n <= 0 gives [], each row its own copy
+type Counter {
+    n: Int = 0;
+}
+fn next(c: Counter) -> Int {
+    c.n = c.n + 1;
+    ret c.n * 10;
+}
+fn main() -> Void {
+    let c: Counter = new Counter();
+    let tens: Int[] = [next(c); 3];
+    let none: Int[] = [5; 0];
+    let neg: Text[] = ["x"; -4];
+    let rows: Text[][] = [["a"]; 3];
+    rows[0][0] = "A";
+    rows[2] = rows[2] + ["b", "c"];
+    let empties: Int[][] = [[]; 2];
+    empties[1] = empties[1] + [1];
+    let cube: Int[][][] = [[[1; 2]; 2]; 2];
+    cube[1][1][1] = 5;
+    let jag: Int[][] = [[], [1], [], [2, 3]];
+    let widths: Text = "";
+    loop r in 0..length(jag) { widths = widths + int_to_text(length(jag[r])); }
+    let tail: Int[][] = jag[2..];
+    let headRow: Int[] = jag[3][..1];
+    fx {
+        println(c.n, " ", tens[0], tens[1], tens[2], " ", length(none), " ", length(neg));
+        loop r in rows { print(join(r, ""), "/"); }
+        println("");
+        println(length(empties[0]), length(empties[1]), " ", cube[0][0][0] + cube[1][1][1], " ", cube[1][0][1], " ", widths, " ", length(tail), " ", tail[1][1], " ", headRow[0]);
+    }
+}

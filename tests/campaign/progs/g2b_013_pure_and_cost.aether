@@ -1,0 +1,77 @@
+// campaign: area=contracts oracle=out warn=COST-001 doc=full:1082,1101 spec:612 manual:1858
+type Vec {
+    x: Int;
+    y: Int;
+    @pure
+    fn dot(o: Vec) -> Int { ret self.x * o.x + self.y * o.y; }
+    @pure
+    @cost 1us
+    fn norm1() -> Int { ret abs(self.x) + abs(self.y); }
+}
+@pure
+fn sq(n: Int) -> Int { ret n * n; }
+@pure
+@cost 5ms
+fn sumSq(xs: Int[]) -> Int {
+    let t: Int = 0;
+    loop x in xs { t = t + sq(x); }
+    ret t;
+}
+@cost 2s
+@pure
+fn fib(n: Int) -> Int {
+    if n < 2 { ret n; }
+    ret fib(n - 1) + fib(n - 2);
+}
+@pure
+@cost 100ns
+fn shout(s: Text) -> Text { ret upper(s) + "!"; }
+@pure
+@cost 7op
+fn classify(n: Int) -> Text {
+    let label: Text = if n < 0 { "neg" } else if n == 0 { "zero" } else { "pos" };
+    ret label;
+}
+@cost 9ops
+@pre n >= 0
+@pure
+fn isEvenP(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOddP(n - 1);
+}
+@pure
+@cost 1step
+fn isOddP(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEvenP(n - 1);
+}
+@pure
+@cost 4steps
+fn dotSelf(v: Vec) -> Int { ret v.dot(v) + v.norm1(); }
+@pure
+@cost 250ms
+fn zeroFirst(xs: Int[]) -> Int[] {
+    let ys: Int[] = xs;
+    ys[0] = 0;
+    ret ys;
+}
+@pure
+fn allSmall(xs: Int[]) -> Bool { ret all x in xs: sq(x) < 100; }
+@pure
+fn words(s: Text) -> Text { ret join(sorted(split(s, " ")), "-"); }
+fn outer(k: Int) -> Int {
+    let base: Int = k * 3;
+    @pure
+    fn peek(d: Int) -> Int { ret base + sq(d); }
+    ret peek(1) + peek(2);
+}
+fn main() -> Void {
+    let v: Vec = new Vec { x: 3, y: -4 };
+    let xs: Int[] = [5, 6, 7];
+    let zs: Int[] = zeroFirst(xs);
+    fx {
+        println(sumSq([1, 2, 3]), " ", fib(20), " ", shout("hey"), " ", classify(-2), classify(0), classify(9));
+        println(isEvenP(10), " ", isOddP(7), " ", dotSelf(v), " ", xs[0], zs[0], " ", allSmall(xs), " ", allSmall([11]));
+        println(words("pear fig apple"), " ", outer(2));
+    }
+}

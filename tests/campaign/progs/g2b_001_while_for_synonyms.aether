@@ -1,0 +1,44 @@
+// campaign: area=flow oracle=twin doc=full:219 spec:936 manual:1232
+fn main() -> Void {
+    let i: Int = 0;
+    let total: Int = 0;
+    while i < 5 { total = total + i; i = i + 1; }
+    fx { println("while ", i, " ", total); }
+    let s: Int = 0;
+    for j in 0..10 step 3 { s = s + j; }
+    fx { println("for-step ", s); }
+    let down: Text = "";
+    for k in 5..0 step -2 { down = down + int_to_text(k); }
+    fx { println("for-down ", down); }
+    let words: Text[] = ["a", "bb", "ccc"];
+    let lens: Int = 0;
+    for w in words { lens = lens + length(w); }
+    fx { println("for-each ", lens); }
+    let chars: Text = "";
+    for c in "héllo" { chars = c + chars; }
+    fx { println("for-text ", chars); }
+    let n: Int = 10;
+    while (n > 0) {
+        n = n - 3;
+        if n == 4 { continue; }
+        total = total + n;
+    }
+    fx { println("while-paren ", n, " ", total); }
+    let w2: Int = 0;
+    while true { w2 = w2 + 1; if w2 >= 3 { break; } }
+    fx { println("while-true ", w2); }
+    let pairs: Int = 0;
+    for a in 0..4 {
+        let b: Int = a;
+        while b < 4 {
+            b = b + 1;
+            if b == 2 { continue; }
+            pairs = pairs + 1;
+        }
+    }
+    fx { println("nested ", pairs); }
+    let empty: Int = 0;
+    for e in 3..3 { empty = empty + 1; }
+    while false { empty = empty + 100; }
+    fx { println("empty ", empty); }
+}

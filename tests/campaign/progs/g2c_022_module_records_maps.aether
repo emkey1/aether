@@ -1,0 +1,19 @@
+// campaign: area=modules oracle=out doc=full:1883,1891,1899 full:665,1406
+// note: an exported record type with defaults and a method, a module fn writing a
+// note: record parameter's fields (shared), fns that take and return maps, sorted_by
+use "inventory";
+
+fn main() -> Void {
+    let items: Item[] = [makeItem("bolt", 3), makeItem("nut", 0), makeItem("bolt", 2), new Item { name: "gear" }];
+    restock(items[1]);
+    let t: Map[Text, Int] = tally(items);
+    t = bump(t, "nut");
+    t = Inventory.bump(t, "cog");
+    let byQty: Item[] = sorted_by_desc(items, "qty");
+    fx {
+        println(t, " ", "cog" in t, " ", length(items[1].tags), " ", items[3].qty, " ", items[0].worth(Restock));
+        loop it in byQty { print(it.name, ":", it.qty, " "); }
+        println("");
+        println(join(items[1].tags, ","), " ", Restock + length(t));
+    }
+}

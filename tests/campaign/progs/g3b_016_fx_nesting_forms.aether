@@ -1,0 +1,38 @@
+// campaign: area=fx oracle=out doc=manual:1297,1302 full:891
+type Logger {
+    prefix: Text = "";
+    fn say(msg: Text) -> Void {
+        fx { println(self.prefix, msg); }
+    }
+}
+fn report(label: Text, v: Int) -> Void {
+    fx { println(label, ": ", v); }
+}
+fn quiet(v: Int) -> Int {
+    ret v * 2;
+}
+fn main() -> Void {
+    report("plain", 1);
+    fx {
+        fx { println("inner fx"); }
+        loop i in 0..3 {
+            if i % 2 == 0 { fx { print(i, ","); } } else { print("odd,"); }
+        }
+        println("");
+        report("inside", quiet(4));
+    }
+    let lg: Logger = new Logger { prefix: "> " };
+    lg.say("method");
+    fn shout(s: Text) -> Void {
+        fx { println(upper(s)); }
+    }
+    shout("nested");
+    fx { shout("nested in fx"); }
+    if quiet(1) == 2 { fx { println("if-branch"); } } else { fx { println("never"); } }
+    let k: Int = 0;
+    loop k < 2 {
+        fx { println("while ", k); }
+        k = k + 1;
+    }
+    fx { if k == 2 { println("end ", k); } }
+}

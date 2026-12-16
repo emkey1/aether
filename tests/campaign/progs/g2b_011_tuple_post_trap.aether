@@ -1,0 +1,20 @@
+// campaign: area=contracts oracle=out expect=trap=CON-001 doc=full:526,2294 manual:1792,1855
+@post result.0 <= result.1
+fn badOrder(a: Int, b: Int) -> (Int, Int) {
+    loop i in 0..3 {
+        if a < 0 && i == 2 { ret (b, a); }
+    }
+    ret (min(a, b), max(a, b));
+}
+@post result.0 <= result.1
+fn relay(a: Int, b: Int) -> (Int, Int) {
+    ret badOrder(a, b);
+}
+fn main() -> Void {
+    let (x, y) = badOrder(5, 2);
+    fx { println(x, " ", y); }
+    let t = relay(1, 9);
+    fx { println(t.0, " ", t.1); }
+    let (u, v) = badOrder(-1, 4);
+    fx { println("unreachable ", u, v); }
+}

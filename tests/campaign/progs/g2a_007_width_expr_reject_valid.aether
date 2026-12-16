@@ -1,0 +1,13 @@
+// campaign: area=text oracle=reject expect=reject=SYN-001 doc=spec:1462,1463,1952
+// Since 2026-12-16-1 the spec says digits (`Arg = Expr [ ":" Digits ... ]`), at most 65534: SYN-001.
+// The spec's grammar reads `Arg = Expr [ ":" Expr [ ":" Expr ] ]`: a print
+// width and precision are expressions, so a variable or a parenthesized sum is
+// a valid width.
+fn main() -> Void {
+    let w: Int = 7;
+    let p: Int = 2;
+    let r: Real = 3.14159;
+    fx {
+        println("[", 42:w, "][", r:w:p, "][", "ab":(w - 2), "][", r:0:(p + 1), "]");
+    }
+}

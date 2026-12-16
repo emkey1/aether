@@ -1,0 +1,60 @@
+// campaign: area=gen-maps oracle=out meta=all
+// campaign: seed=5102 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    let c0: Map[Text, Int] = m;
+    c0[""] = -16;
+    fx { println("q0=", c0 == m, " ", length(c0), " ", length(m)); }
+    m["eve"] = 11;
+    fx { println("q2=", has(m, "été")); }
+    fx { println(m); }
+    m["bob"] = -35;
+    remove(m, "a b");
+    m["a b"] = 17;
+    let n6: Int = 0;
+    loop x in m { n6 = n6 + 1; m["eve"] = 5; }
+    fx { println("q6=", n6, " ", length(m)); }
+    m["eve"] = -43;
+    fx { println("q8=", get(m, "dee", 4)); }
+    let vs9: Int[] = values(m);
+    fx { print("q9="); loop x in vs9 { print("<", x, ">"); } println(""); }
+    fx { println("q10=", length(m)); }
+    let vs11: Int[] = values(m);
+    fx { print("q11="); loop x in vs11 { print("<", x, ">"); } println(""); }
+    remove(m, "été");
+    let n13: Int = 0;
+    loop x in m { n13 = n13 + 1; m["cid"] = 5; }
+    fx { println("q13=", n13, " ", length(m)); }
+    fx { println("q14=", get(m, "dee", -3)); }
+    remove(m, "ann");
+    m["ann"] = -27;
+    let vs16: Int[] = values(m);
+    fx { print("q16="); loop x in vs16 { print("<", x, ">"); } println(""); }
+    fx { println("q17=", "dee" in m, " ", "dee" not in m); }
+    remove(m, "bob");
+    fx { println("q19=", length(m)); }
+    remove(m, "K");
+    m["K"] = 42;
+    remove(m, "dee");
+    let n22: Int = 0;
+    loop x in m { n22 = n22 + 1; m["dee"] = 5; }
+    fx { println("q22=", n22, " ", length(m)); }
+    let n23: Int = 0;
+    loop x in m { n23 = n23 + 1; m["ann"] = 5; }
+    fx { println("q23=", n23, " ", length(m)); }
+    let n24: Int = 0;
+    loop x in m { n24 = n24 + 1; m["K"] = 5; }
+    fx { println("q24=", n24, " ", length(m)); }
+    remove(m, "ann");
+    m["ann"] = -30;
+    fx { println("q26=", length(m)); }
+    let c27: Map[Text, Int] = m;
+    c27["k"] = -39;
+    fx { println("q27=", c27 == m, " ", length(c27), " ", length(m)); }
+    let c28: Map[Text, Int] = m;
+    c28["k"] = 44;
+    fx { println("q28=", c28 == m, " ", length(c28), " ", length(m)); }
+    let ks29: Text[] = keys(m);
+    fx { print("q29="); loop x in ks29 { print("<", x, ">"); } println(""); }
+    fx { println(m); }
+}

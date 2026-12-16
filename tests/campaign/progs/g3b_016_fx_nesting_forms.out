@@ -1,0 +1,11 @@
+plain: 1
+inner fx
+0,odd,2,
+inside: 8
+> method
+NESTED
+NESTED IN FX
+if-branch
+while 0
+while 1
+end 2

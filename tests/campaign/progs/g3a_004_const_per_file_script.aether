@@ -1,0 +1,17 @@
+// campaign: area=modules oracle=out doc=full:1884
+// campaign: doc=spec:637
+// A script-mode program (no main) beside a module whose private consts `K` and
+// `Tag` share names with the program's own: each file keeps its own (decision
+// D107). Exported consts of every scalar type, one defined from another
+// inside the module (ConstDecl takes an Expr, spec:637), and one untyped.
+use "consts_box";
+
+const K: Int = 7;
+const Tag: Text = "prog";
+
+fx {
+    println(K, " ", Tag, " ", modK(), " ", modTag());
+    println(Side, " ", Area, " ", ConstsBox.Area);
+    println(Rate * 4.0, " ", Label, " ", On, " ", !On);
+    println(Greeting, " ", length(Greeting), " ", K + modK());
+}

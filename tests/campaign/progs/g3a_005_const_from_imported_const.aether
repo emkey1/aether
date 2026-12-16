@@ -1,0 +1,16 @@
+// campaign: area=modules oracle=out doc=spec:637
+// campaign: doc=full:1884
+// A top-level const whose value is an expression over an imported const, bare
+// and qualified. ConstDecl takes an Expr (spec:637), a top-level const may read
+// another top-level const (works within one file), and an exported const "may be
+// used directly" after import (full:1884).
+use "side_box";
+
+const Twice: Int = Side * 2;
+const Perim: Int = SideBox.Side * 4;
+
+fn main() -> Void {
+    fx {
+        println(Twice, " ", Perim, " ", Area);
+    }
+}

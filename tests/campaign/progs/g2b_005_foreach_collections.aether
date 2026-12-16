@@ -1,0 +1,63 @@
+// campaign: area=flow oracle=out doc=full:792,815 manual:1223 spec:662
+type Bag {
+    items: Int[] = [];
+    fn total() -> Int {
+        let t: Int = 0;
+        loop x in self.items { t = t + x; }
+        ret t;
+    }
+}
+fn evens(n: Int) -> Int[] {
+    let out: Int[] = [];
+    loop i in 0..n {
+        if i % 2 == 0 { out = out + [i]; }
+    }
+    ret out;
+}
+fn parts(s: Text) -> (Text[], Int) {
+    ret (split(s, ","), length(s));
+}
+fn main() -> Void {
+    let empty: Int[] = [];
+    let none: Text = "";
+    let grid: Int[][] = [[1, 2], [], [3]];
+    let m: Map[Text, Int] = {"b": 2, "a": 1, "c": 3};
+    let b: Bag = new Bag { items: [4, 5, 6] };
+    let bags: Bag[] = [b, new Bag { items: [7] }];
+    let t = parts("x,y,,z");
+    fx {
+        loop x in empty { print("never"); }
+        loop c in none { print("never"); }
+        loop e in evens(0) { print("never"); }
+        println("empty ok");
+        loop row in grid {
+            print(length(row), ":");
+            loop v in row { print(v); }
+            print(" ");
+        }
+        println("");
+        loop row in grid {
+            row = row + [9];
+            print(length(row));
+        }
+        println(" ", length(grid[0]), length(grid[1]), length(grid[2]));
+        loop k in m { m[k + "!"] = m[k] * 10; }
+        loop k in m { print(k, "=", m[k], " "); }
+        println(length(m));
+        loop c in "añ😀z" { print("[", c, "]"); }
+        println("");
+        loop x in b.items[1..] { print(x, " "); }
+        loop e in evens(7) { print(e); }
+        println(" ", b.total());
+        loop w in t.0 { print("<", w, ">"); }
+        println(" ", t.1);
+        loop x in bags[1].items { print(x); }
+        loop bg in bags { print(" ", bg.total()); }
+        println("");
+        let byId: Map[Int, Text] = {3: "c", 1: "a"};
+        loop id in byId { print(id * 2, byId[id]); }
+        println("");
+        loop ch in "abc"[1..] { print(ch, ch); }
+        println("");
+    }
+}

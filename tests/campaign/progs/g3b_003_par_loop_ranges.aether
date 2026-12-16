@@ -1,0 +1,33 @@
+// campaign: area=par oracle=out unordered doc=manual:2665 spec:939
+type Row {
+    id: Int = -1;
+}
+fn show(tag: Text, i: Int) -> Void {
+    fx { println(tag, " ", i); }
+}
+fn mark(r: Row, i: Int) -> Void {
+    r.id = i;
+}
+fn main() -> Void {
+    let calls: Int = 0;
+    fn bound(v: Int) -> Int {
+        calls = calls + 1;
+        ret v;
+    }
+    let rows: Row[] = [];
+    loop i in 0..1000 { rows = rows + [new Row()]; }
+    par i in bound(0)..bound(length(rows)) {
+        mark(rows[i], i);
+    }
+    let ok: Int = 0;
+    loop i in 0..length(rows) {
+        if rows[i].id == i { ok = ok + 1; }
+    }
+    fx { println("marked ", ok, " calls ", calls); }
+    par i in 4..4 { show("empty", i); }
+    par i in 9..3 { show("reversed", i); }
+    par i in -1..0 { show("single", i); }
+    par i in 9223372036854775805..9223372036854775807 { show("max", i); }
+    par i in -9223372036854775808..-9223372036854775806 { show("min", i); }
+    fx { println("done"); }
+}

@@ -1,0 +1,35 @@
+// campaign: area=json oracle=twin doc=full:1580,1575 manual:2500
+// note: toon_encode a record (nested records, record array, map field, jagged Int[][],
+// note: MIN/MAX Int, Reals like -2.0 and 1e-7), parse it back and read every part
+type Pt {
+    x: Int;
+    y: Real;
+}
+type Shape {
+    name: Text;
+    pts: Pt[];
+    tags: Map[Text, Int];
+    on: Bool = true;
+    grid: Int[][];
+    origin: Pt;
+}
+fn main() -> Void {
+    let s: Shape = new Shape { name: "trié\"", pts: [new Pt { x: -9223372036854775808, y: 0.1 }, new Pt { x: 9223372036854775807, y: -2.0 }],
+                               grid: [[], [1, -1]], origin: new Pt { x: 0, y: 1e-7 } };
+    s.tags["b"] = 2;
+    s.tags["a"] = 1;
+    let json: Text = toon_encode(s);
+    let doc: ToonDoc = toon_parse(json);
+    let root: ToonNode = toon_root(doc);
+    let pts: ToonNode = toon_key(root, "pts");
+    let p0: ToonNode = toon_at(pts, 0);
+    let p1: ToonNode = toon_at(pts, 1);
+    let grid: ToonNode = toon_key(root, "grid");
+    fx {
+        println(json);
+        println(join(toon_keys(root), ","), " ", join(toon_keys(toon_key(root, "tags")), ","));
+        println(toon_get_text(root, "name") == s.name, " ", toon_get_int(p0, "x"), " ", toon_get_int(p1, "x"), " ", toon_get_real(p0, "y") == 0.1, " ", toon_get_real(p1, "y"), " ", toon_is_real(toon_key(p1, "y")));
+        println(toon_len(grid), " ", toon_len(toon_at(grid, 0)), " ", toon_int_value(toon_at(toon_at(grid, 1), 1)), " ", toon_get_bool(root, "on"), " ", toon_get_real(root, "origin.y"), " ", toon_get_int_or(root, "tags.b", 0));
+    }
+    toon_close(doc);
+}

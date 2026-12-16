@@ -1,0 +1,4 @@
+:10: warning: [ARR-001]
+:13: warning: [ARR-001]
+an array held in a map goes in as a copy
+!L-Value

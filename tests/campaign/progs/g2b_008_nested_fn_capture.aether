@@ -1,0 +1,97 @@
+// campaign: area=functions oracle=out doc=full:382,423,437 spec:411
+fn tally(words: Text[]) -> Map[Text, Int] {
+    let counts: Map[Text, Int] = {};
+    fn see(w: Text) -> Void {
+        counts[w] = get(counts, w, 0) + 1;
+    }
+    loop w in words { see(w); }
+    ret counts;
+}
+fn grid(n: Int) -> Int[][] {
+    let g: Int[][] = [[0; n]; n];
+    fn mark(r: Int, c: Int) -> Void { g[r][c] = g[r][c] + r * 10 + c; }
+    loop i in 0..n {
+        mark(i, n - 1 - i);
+        mark(i, i);
+    }
+    ret g;
+}
+fn depthSum(d: Int) -> Int {
+    let own: Int = d;
+    fn add(k: Int) -> Void { own = own + k; }
+    if d > 0 {
+        let below: Int = depthSum(d - 1);
+        add(below);
+    }
+    add(1);
+    ret own;
+}
+fn scoped(flag: Bool) -> Int {
+    let base: Int = 5;
+    let out: Int = 0;
+    if flag {
+        fn twice() -> Int { ret base * 2; }
+        out = twice();
+    } else {
+        fn thrice() -> Int { ret base * 3; }
+        out = thrice();
+    }
+    ret out;
+}
+fn params(a: Int, b: Text) -> Text {
+    fn show() -> Text {
+        a = a + 1;
+        ret b + int_to_text(a);
+    }
+    let first: Text = show();
+    let second: Text = show();
+    ret first + "," + second + "," + int_to_text(a);
+}
+fn sib() -> Int {
+    let n: Int = 0;
+    fn inc() -> Void { n = n + 1; }
+    fn incTwice() -> Void {
+        inc();
+        inc();
+    }
+    fn rec(k: Int) -> Void {
+        if k > 0 {
+            incTwice();
+            rec(k - 1);
+        }
+    }
+    rec(4);
+    ret n;
+}
+fn collect(limit: Int) -> Int[] {
+    let found: Int[] = [];
+    let text: Text = "";
+    fn visit(k: Int) -> Void {
+        if k > limit { ret; }
+        found = found + [k];
+        text = text + int_to_text(k);
+        visit(k * 2);
+        visit(k * 2 + 1);
+    }
+    visit(1);
+    found[0] = length(text);
+    ret found;
+}
+fn main() -> Void {
+    let m: Map[Text, Int] = tally(["b", "a", "b", "c", "b"]);
+    let g: Int[][] = grid(3);
+    let c: Int[] = collect(6);
+    let shown: Text = "";
+    loop row in g {
+        loop v in row { shown = shown + int_to_text(v) + " "; }
+        shown = shown + "/ ";
+    }
+    let cs: Text = "";
+    loop v in c { cs = cs + int_to_text(v); }
+    fx {
+        println(m);
+        println(shown);
+        println(depthSum(0), " ", depthSum(3), " ", scoped(true), " ", scoped(false));
+        println(params(1, "x"), " ", sib(), " ", cs);
+    }
+}

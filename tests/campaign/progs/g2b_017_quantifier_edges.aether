@@ -1,0 +1,47 @@
+// campaign: area=flow oracle=twin doc=full:837,865 spec:1518,1474
+type Box { vals: Int[] = []; }
+fn main() -> Void {
+    let xs: Int[] = [4, -2, 7, 0];
+    let empty: Int[] = [];
+    let b: Box = new Box { vals: [2, 4, 6] };
+    let checks: Int = 0;
+    fn probe(v: Int) -> Bool {
+        checks = checks + 1;
+        ret v > 0;
+    }
+    let allPos: Bool = all x in xs: probe(x);
+    let c1: Int = checks;
+    let anyPos: Bool = any x in xs: probe(x);
+    let c2: Int = checks;
+    let anyEmpty: Bool = any x in empty: probe(x);
+    let c3: Int = checks;
+    let e1: Bool = all i in 5..5: false;
+    let e2: Bool = any i in 5..0: true;
+    let e3: Bool = all i in 0..5 step -1: false;
+    let down: Bool = any i in 10..0 step -3: i == 1;
+    let nested: Bool = all i in 0..3: any j in 0..3: i + j == 2;
+    let nested2: Bool = any i in 0..3: all j in 0..3: i * j == 0;
+    let sl: Bool = all v in xs[2..]: v >= 0;
+    let fld: Bool = all v in b.vals: v % 2 == 0;
+    let notAll: Bool = not all x in xs: x > -5;
+    let bangAny: Bool = !any x in xs: x > 100;
+    let withStep: Bool = all i in 0..10 step 3: i % 3 == 0;
+    let txt: Bool = all c in "aaa": c == "a";
+    let txtEmpty: Bool = any c in "": true;
+    let inIf: Int = if any x in xs: x == 0 { 1 } else { 2 };
+    let paren: Bool = (all x in empty: false) && (any x in xs: x == 7);
+    let wordOps: Bool = any x in xs: x < 0 and x > -3 or x == 99;
+    let big: Bool = any i in 0..1000000: i == 999999;
+    let stepVar: Int = -2;
+    let negStep: Bool = all i in 6..-1 step stepVar: i % 2 == 0;
+    let cnt: Int = 0;
+    loop k in 0..4 {
+        if all i in 0..k: xs[i] != 7 { cnt = cnt + 1; }
+    }
+    fx {
+        println(allPos, " ", c1, " ", anyPos, " ", c2, " ", anyEmpty, " ", c3);
+        println(e1, " ", e2, " ", e3, " ", down, " ", nested, " ", nested2, " ", sl, " ", fld);
+        println(notAll, " ", bangAny, " ", withStep, " ", txt, " ", txtEmpty, " ", inIf, " ", paren, " ", wordOps);
+        println(big, " ", negStep, " ", cnt);
+    }
+}

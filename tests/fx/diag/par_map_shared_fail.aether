@@ -1,0 +1,7 @@
+// One map passed to two par branches was called an array, with a slice hint
+// that is itself TYPE-001 (the campaign, 2026-12-16).
+fn add(m: Map[Text, Int], k: Text) -> Void { m[k] = 1; }
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    par { add(m, "a"); add(m, "b"); }
+}

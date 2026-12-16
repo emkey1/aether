@@ -1,0 +1,53 @@
+// campaign: area=par oracle=twin doc=full:1703,1746 manual:2545
+type Half {
+    s: Int = 0;
+}
+type Row {
+    lo: Half;
+    hi: Half;
+    id: Int = 0;
+}
+type Batch {
+    total: Int = 0;
+}
+fn sumRange(h: Half, a: Int, b: Int) -> Void {
+    let t: Int = 0;
+    loop k in a..b { t = t + k; }
+    h.s = t;
+}
+fn work(r: Row, i: Int) -> Void {
+    let lo: Half = r.lo;
+    let hi: Half = r.hi;
+    par {
+        sumRange(lo, 0, i * 10);
+        sumRange(hi, i * 10, i * 20);
+    }
+    r.id = i;
+}
+fn runBatch(rows: Row[], out: Batch) -> Void {
+    par i in 0..length(rows) {
+        work(rows[i], i);
+    }
+    let t: Int = 0;
+    loop r in rows { t = t + r.lo.s * 3 + r.hi.s + r.id; }
+    out.total = t;
+}
+fn makeRows(n: Int) -> Row[] {
+    let rows: Row[] = [];
+    loop i in 0..n { rows = rows + [new Row { lo: new Half(), hi: new Half() }]; }
+    ret rows;
+}
+fn main() -> Void {
+    let a: Row[] = makeRows(40);
+    let b: Row[] = makeRows(7);
+    let c: Row[] = makeRows(0);
+    let ba: Batch = new Batch();
+    let bb: Batch = new Batch();
+    let bc: Batch = new Batch();
+    par {
+        runBatch(a, ba);
+        runBatch(b, bb);
+        runBatch(c, bc);
+    }
+    fx { println(ba.total, " ", bb.total, " ", bc.total, " ", a[39].id, " ", b[6].hi.s); }
+}

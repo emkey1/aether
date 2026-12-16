@@ -1,0 +1,15 @@
+// `a + b` of two Text names as an argument was typed Int at parse time:
+// "argument 1 to 'put' expects type UNICODESTRING but got INTEGER", uncoded (the campaign, 2026-12-16).
+fn put(t: Text, n: Int) -> Void { fx { println(t, " ", n); } }
+fn twice(n: Int) -> Int { ret n * 2; }
+fn main() -> Void {
+    let a: Text = "ab";
+    let b: Text = "cd";
+    let i: Int = 3;
+    let j: Int = 4;
+    put(a + b, i + j);
+    put(a + b + a, twice(i + j));
+    let r: Real = 1.5;
+    fx { println(i + j, " ", r + i, " ", a + b); }
+    par i2 in 0..2 { put(a + b, i2 + j); }
+}

@@ -1,0 +1,32 @@
+// campaign: area=arrays oracle=twin doc=full:1393,1397,1398,1403,1404,1405
+// note: helpers over Int[], Real[], Text[] at the edges: MIN/MAX Int, empty arrays,
+// note: Text by code point, duplicates for binary_search / lower_bound, reversed(Text)
+fn main() -> Void {
+    let xs: Int[] = [3, -1, 3, 9223372036854775807, -9223372036854775808, 0, 3];
+    let ts: Text[] = ["b", "B", "é", "a", "", "ab", "Z", "b"];
+    let rs: Real[] = [2.5, -0.5, 1e-300, 1e300, 0.1];
+    let one: Int[] = [42];
+    let none: Int[] = [];
+    let noneR: Real[] = [];
+    let s: Int[] = sorted(xs);
+    let st: Text[] = sorted(ts);
+    fx {
+        print("sorted:");
+        loop v in s { print(" ", v); }
+        println("");
+        print("desc:");
+        loop v in sorted_desc(ts) { print(" [", v, "]"); }
+        println("");
+        print("rev:");
+        loop v in reversed(rs) { print(" ", v); }
+        println("");
+        print("uniq:");
+        loop v in unique(xs) { print(" ", v); }
+        println("");
+        println(min_of(xs), " ", max_of(xs), " [", min_of(ts), "] ", max_of(ts), " ", min_of(rs), " ", max_of(rs), " ", min_of(one), " ", max_of(one));
+        println(sum(one), " ", sum(none), " ", sum(noneR), " ", sum(rs), " ", length(sorted(none)), " ", length(reversed(none)), " ", length(unique(none)));
+        println(count(xs, 3), " ", index_of(xs, 3), " ", index_of(ts, "é"), " ", contains(ts, ""), " ", count(ts, "b"), " ", index_of(ts, "c"), " ", contains(none, 0));
+        println(binary_search(s, 3), " ", binary_search(s, 2), " ", lower_bound(s, 4), " ", lower_bound(s, -9223372036854775808), " ", lower_bound(s, 9223372036854775807), " ", lower_bound(none, 5), " ", binary_search(none, 1));
+        println(binary_search(st, "b"), " ", lower_bound(st, "aa"), " ", lower_bound(st, "zz"), " ", reversed("héllo"), " [", reversed(""), "] ", xs[0], " ", length(xs));
+    }
+}

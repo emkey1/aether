@@ -1,0 +1,22 @@
+// campaign: area=sandbox oracle=out expect=trap=CON-001 doc=manual:2749 full:1104
+type Part {
+    s: Int = 0;
+}
+fn fill(p: Part, n: Int) -> Void {
+    p.s = n * 10;
+}
+@post result < 50
+fn grow(p: Part) -> Int {
+    ret p.s;
+}
+fn main() -> Int {
+    let a: Part = new Part();
+    let b: Part = new Part();
+    par {
+        fill(a, 3);
+        fill(b, 7);
+    }
+    let x: Int = grow(a);
+    let y: Int = grow(b);
+    ret x + y;
+}

@@ -1,0 +1,30 @@
+// campaign: area=par oracle=twin unordered doc=manual:2611,1297
+type Tag {
+    n: Int = 0;
+}
+fn talk(t: Tag, k: Int) -> Void {
+    loop j in 0..4 {
+        fx { println("branch ", k, " line ", j, " ", k * 1000 + j); }
+    }
+    t.n = k;
+}
+fn tick(i: Int, name: Text) -> Void {
+    fx { println(name, i, " sq ", i * i); }
+}
+fn main() -> Void {
+    let a: Tag = new Tag();
+    let b: Tag = new Tag();
+    let c: Tag = new Tag();
+    fx {
+        println("start");
+        par {
+            talk(a, 1);
+            talk(b, 2);
+            talk(c, 3);
+        }
+        println("joined ", a.n + b.n + c.n);
+    }
+    par i in 0..8 {
+        tick(i, "t");
+    }
+}

@@ -1,0 +1,19 @@
+// campaign: area=text oracle=twin doc=manual:506,507,508,509,511
+// int_to_hex / int_to_bin: upper case, zero-padded to at least `digits`,
+// never cut short, `digits` optional, negatives as 64-bit two's complement.
+fn main() -> Void {
+    let minInt: Int = -9223372036854775807 - 1;
+    let ns: Int[] = [0, 1, 10, 255, 256, 4095, 65535, 1 << 32, -1, -2, -256, minInt, 9223372036854775807, 0x0123456789abcdef];
+    let ds: Int[] = [0, 1, 2, 4, 8, 17, 20, -5];
+    fx {
+        loop n in ns {
+            print(int_to_hex(n), " ", int_to_bin(n), " ", bit_count(n));
+            loop d in ds {
+                print(" ", int_to_hex(n, d), "/", length(int_to_bin(n, d)));
+            }
+            println("");
+        }
+        println(int_to_bin(5, 8), " ", int_to_bin(0, 3), " ", int_to_bin(-1, 70), " ", int_to_hex(-1, 18));
+        println(bit_count(0), " ", bit_count(-1), " ", bit_count(minInt), " ", bit_count(9223372036854775807), " ", bit_count(0xff ^ -1));
+    }
+}

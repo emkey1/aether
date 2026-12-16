@@ -1,0 +1,10 @@
+// A tuple method of a type another file exports was SCOPE-001 "method 'ends' is
+// not defined on type 'Span'", with a hint to define it: TUP-001, the documented
+// limit (a tuple does not cross `use`; the campaign, 2026-12-16).
+use "spans_m";
+
+fn main() -> Void {
+    let s: Span = span(2, 9);
+    let t = s.ends();
+    fx { println(t.0, " ", t.1, " ", s.width()); }
+}

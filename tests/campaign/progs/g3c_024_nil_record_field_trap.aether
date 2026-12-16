@@ -1,0 +1,19 @@
+// campaign: area=diag oracle=out expect=trap=AETH-RUNTIME-NIL-RECORD doc=full:697
+// note: a record-typed field starts empty, not as a new record; writing through
+// it (`o.inner.v = 3`) stops with AETH-RUNTIME-NIL-RECORD (full:697). The line
+// before it runs and prints.
+type Inner {
+    v: Int;
+}
+
+type Outer {
+    name: Text;
+    inner: Inner;
+}
+
+fn main() -> Void {
+    let o: Outer = new Outer { name: "box" };
+    fx { println(o.name, " ", length(o.name)); }
+    o.inner.v = 3;
+    fx { println("unreachable ", o.inner.v); }
+}

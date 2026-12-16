@@ -1,0 +1,22 @@
+// campaign: area=modules oracle=twin doc=manual:2036
+// campaign: doc=full:1884
+// Three modules, each with a private const `Step` and a private `helper`, and a
+// program with its own `helper`: every file calls its own (manual:2036 "the rest
+// are private"; D107 each file keeps its own constants).
+use "alpha";
+use "beta";
+use "gamma";
+
+fn helper(x: Int) -> Int { ret x * 1000; }
+
+fn main() -> Void {
+    let a: Int = alphaScore(5);
+    let b: Int = Beta.betaScore(5);
+    let g: Int = gammaScore(5);
+    fx {
+        println(a, " ", b, " ", g, " ", helper(5));
+        println(AlphaBase + BetaBase + GammaBase);
+        println(Alpha.alphaScore(Gamma.gammaScore(1)), " ", betaScore(alphaScore(0)));
+        println(Gamma.GammaBase - Beta.BetaBase, " ", Alpha.AlphaBase);
+    }
+}

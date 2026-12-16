@@ -1597,8 +1597,23 @@ static const AST *refCallee(const RefCtx *c, const AST *call, unsigned long long
     return NULL;
 }
 
+/* The call an element or field path starts from, `m["a"][1]` (a map read is
+ * the call aether_map_get) or `row()[0]`; NULL for a path from a name. */
+static const AST *refPathCallRoot(const AST *a) {
+    while (a && (a->type == AST_ARRAY_ACCESS || a->type == AST_FIELD_ACCESS)) a = a->left;
+    return a && a->type == AST_PROCEDURE_CALL ? a : NULL;
+}
+
+static int refIsMapGet(const AST *a) {
+    return a && a->type == AST_PROCEDURE_CALL && a->token && a->token->value &&
+           strcmp(a->token->value, "aether_map_get") == 0;
+}
+
 static int refIsLvalue(const RefCtx *c, const AST *a) {
     if (!a) return 0;
+    /* `m["a"][1]` has no address: it reached the back end as the uncoded
+     * "Invalid expression cannot be used as a variable reference" */
+    if ((a->type == AST_ARRAY_ACCESS || a->type == AST_FIELD_ACCESS) && refPathCallRoot(a)) return 0;
     if (a->type == AST_ARRAY_ACCESS || a->type == AST_FIELD_ACCESS) return 1;
     if (a->type != AST_VARIABLE) return 0;
     for (int i = 0; i < c->nconst; i++)
@@ -1663,6 +1678,19 @@ static void refHoistIn(RefCtx *c, AST *n, AST **out, int *nout, int maxOut, int 
                         out[(*nout)++] = decl;
                         if (normalise && *nout < maxOut) out[(*nout)++] = buildArrayUnaliasStmt(ref, line);
                         logRow("arr-ref", line, fn->token->value, idx, NULL, "hoisted");
+                        /* D122 makes the caller's array the parameter, but a map's
+                         * element goes in as a copy and the write is lost (the
+                         * campaign, 2026-12-16). A warning: writing it back would
+                         * change a program that runs (D75). */
+                        if (refIsMapGet(arg) || refIsMapGet(refPathCallRoot(arg))) {
+                            char detail[300];
+                            snprintf(detail, sizeof(detail),
+                                     "`%.60s` writes this array parameter, but an array held in a map goes in as a "
+                                     "copy, so the write is lost: take it out, call, and put it back (`let row = "
+                                     "m[k]; %.60s(row, ...); m[k] = row;`).",
+                                     fn->token->value, fn->token->value);
+                            aetherSemanticReportCoded("ARR-001", "array", line, detail, 0);
+                        }
                     }
                 }
                 pi++;

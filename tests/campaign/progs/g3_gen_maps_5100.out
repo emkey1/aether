@@ -1,0 +1,24 @@
+q1=-13
+q3=false 2 1
+q4=false 2 1
+q5=1 1
+{"ann": 5}
+q7=<5>
+q8=false
+q10=2
+{"ann": 5, "dee": -37}
+q12=false 3 2
+q13=false
+q14=<5><-37>
+q15=false
+q17=2
+q18=45
+q19=2 3
+{"ann": 5, "dee": -37, "": 5}
+q21=false true
+q22=3 3
+{"ann": 5, "dee": -37, "": 5}
+q24=false true
+{"ann": 5, "dee": -37, "": 5}
+q26=false
+{"ann": 5, "dee": 1, "": 22, "bob": -23}

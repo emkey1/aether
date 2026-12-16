@@ -1,0 +1,20 @@
+// campaign: area=sandbox oracle=out expect=trap=AETH-RUNTIME-DENIED doc=manual:2710,2741,2746
+type Box {
+    v: Int = 0;
+}
+fn steady(b: Box) -> Void {
+    b.v = 7;
+}
+fn roll(b: Box) -> Void {
+    fx { b.v = random(10); }
+}
+fn main() -> Void {
+    let a: Box = new Box();
+    let c: Box = new Box();
+    fx { println("start ", has_builtin("core", "random")); }
+    par {
+        steady(a);
+        roll(c);
+    }
+    fx { println("after ", a.v, " ", c.v); }
+}

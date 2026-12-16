@@ -1,0 +1,9 @@
+// campaign: area=flow oracle=reject expect=reject=PREC-001 doc=full:2253 spec:1477
+fn main() -> Void {
+    let a: Int = 1;
+    let b: Int = 2;
+    let flag: Bool = true;
+    if a < b == flag {
+        fx { println("chained"); }
+    }
+}

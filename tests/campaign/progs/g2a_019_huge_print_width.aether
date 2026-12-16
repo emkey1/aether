@@ -1,0 +1,13 @@
+// campaign: area=text oracle=reject expect=reject=SYN-001 doc=full:939,940,941 spec:1952,1953,1954
+// Since 2026-12-16-1 the spec says digits (`Arg = Expr [ ":" Digits ... ]`), at most 65534: SYN-001.
+// A print width is a minimum, counted in characters, with no stated upper
+// bound: a width of 70000 pads a short value to 70000 characters, for an Int,
+// a Text and a Real alike, and a long precision prints every digit.
+fn main() -> Void {
+    let s: Text = "é";
+    fx {
+        println("|", 7:70000, "|");
+        println(length(repeat(" ", 69999) + s), "|", s:70000, "|");
+        println(2.5:70000:1, "|", 1.0:0:400, "|");
+    }
+}

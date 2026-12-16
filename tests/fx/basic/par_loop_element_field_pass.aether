@@ -1,0 +1,13 @@
+// `items[i].name` in a par loop call was PAR-001 "cannot tell the type of
+// 'name'": the field name was scanned as a captured variable (the campaign, 2026-12-16).
+type Item { price: Int = 0; name: Text = ""; }
+type Out { line: Text = ""; }
+fn render(o: Out, name: Text, price: Int) -> Void { o.line = name + "=" + int_to_text(price * 2); }
+fn main() -> Void {
+    let items: Item[] = [new Item { price: 3, name: "ink" }, new Item { price: 10, name: "pen" }];
+    let outs: Out[] = [new Out(), new Out()];
+    par i in 0..length(items) {
+        render(outs[i], items[i].name, items[i].price);
+    }
+    fx { loop o in outs { println(o.line); } }
+}

@@ -1,0 +1,87 @@
+// campaign: area=flow oracle=out doc=full:767,817,822 spec:932,934
+fn main() -> Void {
+    let calls: Int = 0;
+    fn hi(n: Int) -> Int {
+        calls = calls + 1;
+        ret n;
+    }
+    fn st(k: Int) -> Int {
+        calls = calls + 100;
+        ret k;
+    }
+    let trips: Int = 0;
+    loop i in 0..hi(5) { trips = trips + 1; }
+    fx { println(trips, " ", calls); }
+    calls = 0;
+    trips = 0;
+    loop i in hi(10)..hi(0) step st(-3) { trips = trips + 1; }
+    fx { println(trips, " ", calls); }
+    let s: Int = -1;
+    let seen: Text = "";
+    loop i in 3..-3 step s {
+        s = s * 2;
+        seen = seen + int_to_text(i) + ",";
+    }
+    fx { println(seen, " ", s); }
+    let xs: Int[] = [1, 2, 3];
+    loop i in 0..length(xs) { xs = xs + [i]; }
+    fx { println(length(xs)); }
+    calls = 0;
+    let j: Int = 0;
+    loop j < hi(3) { j = j + 1; }
+    fx { println(j, " ", calls); }
+    calls = 0;
+    trips = 0;
+    loop i in 5..0 step st(2) { trips = trips + 1; }
+    loop i in 0..5 step st(-2) { trips = trips + 1; }
+    loop i in 0..5 step st(0) { trips = trips + 1; }
+    fx { println(trips, " ", calls); }
+    let lo: Int = 2;
+    let top: Int = 6;
+    let order: Text = "";
+    loop i in lo..top {
+        lo = lo + 10;
+        top = top - 1;
+        order = order + int_to_text(i);
+    }
+    fx { println(order, " ", lo, " ", top); }
+    calls = 0;
+    trips = 0;
+    while j < hi(6) { j = j + 1; trips = trips + 1; }
+    for q in hi(0)..hi(4) { trips = trips + 1; }
+    fx { println(trips, " ", calls); }
+    let big: Int = 9223372036854775807;
+    let minI: Int = -9223372036854775807 - 1;
+    let hits: Int = 0;
+    fx {
+        loop i in -9223372036854775808..-9223372036854775806 { print(i, " "); }
+        println("|c");
+        loop i in 9223372036854775806..9223372036854775807 { print(i, " "); }
+        println("|d");
+        loop i in 0..big step big { print(i, " "); }
+        println("|e");
+        loop i in 0..1 step 9223372036854775807 { print(i, " "); }
+        println("|h");
+        loop i in 0..-1 step -9223372036854775807 { print(i, " "); }
+        println("|i");
+        loop i in minI..minI + 2 step 1 { print(i, " "); }
+        println("|l");
+        loop i in minI..minI { print(i, " "); }
+        loop i in big..big { print(i, " "); }
+        loop i in big..minI { print(i, " "); }
+        loop i in minI..big step -1 { print(i, " "); }
+        println("|m");
+        loop i in big..0 step -big { print(i, " "); }
+        println("|n");
+        loop i in minI..0 step big { print(i, " "); }
+        println("|o");
+        loop i in big..-1 step -big { print(i, " "); }
+        println("|p");
+        loop i in big - 3..big step 3 { print(i, " "); }
+        println("|q");
+        loop i in minI + 4..minI step -4 { print(i, " "); }
+        println("|r");
+        loop i in minI..minI + 10 step 4 { hits = hits + 1; }
+        println(hits, " ", any i in big - 3..big: i == big - 1, " ", all i in minI..minI + 3: i < minI + 3, "|s");
+    }
+}

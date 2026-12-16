@@ -1,0 +1,16 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=full:1329
+// note: records compare by value with `==`/`!=` only (full:1329); there is no
+// order on records (maps: "maps have no order", TYPE-001). `<` on two records of
+// one type should be refused at compile time, not stop in the engine (D5,
+// spec:2142: every diagnostic carries a code).
+type Score {
+    pts: Int;
+}
+
+fn main() -> Void {
+    let a: Score = new Score { pts: 1 };
+    let b: Score = new Score { pts: 2 };
+    if a < b {
+        fx { println("a first"); }
+    }
+}

@@ -1,0 +1,75 @@
+// campaign: area=functions oracle=twin doc=full:54,375,459 manual:731
+fn isEven(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOdd(n - 1);
+}
+fn isOdd(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEven(n - 1);
+}
+fn female(n: Int) -> Int {
+    if n == 0 { ret 1; }
+    ret n - male(female(n - 1));
+}
+fn male(n: Int) -> Int {
+    if n == 0 { ret 0; }
+    ret n - female(male(n - 1));
+}
+fn parseExpr(s: Text, pos: Int) -> (Int, Int) {
+    let (v, p) = parseTerm(s, pos);
+    loop p < length(s) && (s[p] == "+" || s[p] == "-") {
+        let op: Text = s[p];
+        let (w, q) = parseTerm(s, p + 1);
+        if op == "+" { v = v + w; } else { v = v - w; }
+        p = q;
+    }
+    ret (v, p);
+}
+fn parseTerm(s: Text, pos: Int) -> (Int, Int) {
+    let (v, p) = parseFactor(s, pos);
+    loop p < length(s) && s[p] == "*" {
+        let (w, q) = parseFactor(s, p + 1);
+        v = v * w;
+        p = q;
+    }
+    ret (v, p);
+}
+fn parseFactor(s: Text, pos: Int) -> (Int, Int) {
+    if s[pos] == "(" {
+        let (v, p) = parseExpr(s, pos + 1);
+        ret (v, p + 1);
+    }
+    if s[pos] == "-" {
+        let (v, p) = parseFactor(s, pos + 1);
+        ret (-v, p);
+    }
+    ret (ord(s[pos]) - ord("0"), pos + 1);
+}
+fn eval(s: Text) -> Int {
+    let (v, p) = parseExpr(s, 0);
+    if p != length(s) { ret -999; }
+    ret v;
+}
+fn ping(n: Int, acc: Text) -> Text {
+    if n == 0 { ret acc; }
+    ret pong(n - 1, acc + "i");
+}
+fn pong(n: Int, acc: Text) -> Text {
+    if n == 0 { ret acc; }
+    ret ping(n - 1, acc + "o");
+}
+fn main() -> Void {
+    let fs: Text = "";
+    let ms: Text = "";
+    loop i in 0..15 {
+        fs = fs + int_to_text(female(i)) + " ";
+        ms = ms + int_to_text(male(i)) + " ";
+    }
+    fx {
+        println(isEven(0), " ", isEven(7), " ", isOdd(7), " ", isEven(30000), " ", isOdd(30001));
+        println(fs);
+        println(ms);
+        println(eval("1+2*3"), " ", eval("(1+2)*3"), " ", eval("2*(3+(4-1)*2)-5"), " ", eval("-(2+3)*-2"), " ", eval("((((7))))"), " ", eval("9-8-7"));
+        println(ping(7, ""), " ", length(ping(5001, "")));
+    }
+}

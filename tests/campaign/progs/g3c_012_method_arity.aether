@@ -1,0 +1,17 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001|SYN-001 doc=manual:731
+// note: no default arguments (manual:731). A free fn called with one argument too
+// many is a compile-time TYPE-001; the same mistake on a method must not wait for
+// the run (here the call sits in a branch that does not run).
+type Acc {
+    total: Int = 0;
+    fn add(n: Int) -> Int { ret self.total + n; }
+}
+
+fn main() -> Void {
+    let a: Acc = new Acc { total: 1 };
+    let verbose: Bool = false;
+    if verbose {
+        fx { println(a.add(1, 2)); }
+    }
+    fx { println(a.add(4)); }
+}

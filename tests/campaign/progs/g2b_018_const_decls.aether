@@ -1,0 +1,35 @@
+// campaign: area=flow oracle=out doc=full:542,947 spec:851,1759 manual:629
+const BASE: Int = 10;
+const STEP = -3;
+const SCALE: Real = 2.5;
+const TAG = "t";
+const ON: Bool = true;
+const DOUBLE_BASE: Int = BASE * 2;
+const NEG_MAX: Int = -9223372036854775807 - 1;
+const HALF: Real = BASE / 4;
+const THIRD: Real = 1 / 3;
+type T {
+    n: Int = 0;
+    fn scaled() -> Real { ret self.n * SCALE; }
+}
+fn useConst(k: Int) -> Int { ret k + BASE; }
+fn main() -> Void {
+    const LOCAL: Int = 4;
+    const FROM_TOP: Int = DOUBLE_BASE - BASE;
+    let out: Text = "";
+    loop i in DOUBLE_BASE..BASE step STEP { out = out + int_to_text(i) + " "; }
+    {
+        const INNER: Text = "in";
+        out = out + INNER;
+    }
+    let t: T = new T { n: LOCAL };
+    fn nestedRead() -> Int { ret LOCAL * BASE + FROM_TOP; }
+    let copied: Real = HALF;
+    let r: Real = BASE / 4;
+    fx {
+        println(out);
+        println(useConst(LOCAL), " ", t.scaled(), " ", TAG + TAG, " ", ON, " ", nestedRead(), " ", NEG_MAX);
+        println(DOUBLE_BASE div STEP, " ", DOUBLE_BASE % STEP, " ", STEP * STEP, " ", -STEP);
+        println(r, " ", copied, " ", HALF * 2, " ", THIRD > 0.3, " ", HALF == r);
+    }
+}

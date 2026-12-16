@@ -1,0 +1,13 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 warn=NARROW-001 doc=full:2216
+// note: one Real among Int literals in a declared Int[] literal, wrapped one
+// element to a line. The literal is refused; only the 3.5 on line 9 is a Real,
+// so no diagnostic should name the Int elements on lines 7, 8 and 10.
+fn main() -> Void {
+    let xs: Int[] = [
+        1,
+        2,
+        3.5,
+        4
+    ];
+    fx { println(length(xs)); }
+}

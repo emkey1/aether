@@ -1,0 +1,45 @@
+// campaign: area=io oracle=twin doc=full:2436,2440,2445,2446,2448,2449,2450,2453
+// note: read_lines strips "\n" and "\r\n" only; a final line break adds no empty line;
+// note: a lone "\r" stays in its line. append_file creates; write_file truncates.
+fn show(tag: Text, xs: Text[]) -> Void {
+    fx {
+        print(tag, " ", length(xs), ":");
+        loop x in xs { print("<", length(x), ">"); }
+        println("");
+    }
+}
+fn main() -> Void {
+    fx {
+        write_file("nl.txt", "\n");
+        show("nl", read_lines("nl.txt"));
+        write_file("nl2.txt", "\n\n");
+        show("nl2", read_lines("nl2.txt"));
+        write_file("crlf.txt", "a\r\n\r\nbc\r\n");
+        show("crlf", read_lines("crlf.txt"));
+        write_file("cr.txt", "x\ry\nz\r");
+        show("cr", read_lines("cr.txt"));
+        write_file("sp.txt", "  \t\n end ");
+        show("sp", read_lines("sp.txt"));
+        write_file("mixed.txt", "p\nq\r\nr");
+        let mixed: Text[] = read_lines("mixed.txt");
+        println(join(mixed, "|"));
+        let fresh: Bool = delete_file("new.txt");
+        append_file("new.txt", "");
+        println(file_exists("new.txt"), " ", length(read_file("new.txt")), " ", length(read_lines("new.txt")));
+        append_file("new.txt", "a");
+        append_file("new.txt", "b\n");
+        append_file("new.txt", "\n");
+        show("new", read_lines("new.txt"));
+        write_file("new.txt", "z");
+        println(read_file("new.txt"), " ", length(read_lines("new.txt")));
+        let big: Text = repeat("ab", 50000) + "\n" + repeat("é", 3000);
+        write_file("big.txt", big);
+        let bl: Text[] = read_lines("big.txt");
+        println(length(bl), " ", length(bl[0]), " ", length(bl[1]), " ", read_file("big.txt") == big);
+        println(rename_file("big.txt", "moved.txt"), " ", file_exists("big.txt"), " ", length(read_file("moved.txt")));
+        println(delete_file("missing"), " ", rename_file("missing", "x"), " ", mkdir("d"), " ", try_write_file("d/f.txt", "q"), " ", rmdir("d") != 0, " ", delete_file("d/f.txt"), " ", rmdir("d"), " ", file_exists("d/f.txt"));
+        let (ls, ok) = try_read_lines("nope.txt");
+        let (ls2, ok2) = try_read_lines("crlf.txt");
+        println(length(ls), " ", ok, " ", length(ls2), " ", ok2, " ", ls2[2]);
+    }
+}

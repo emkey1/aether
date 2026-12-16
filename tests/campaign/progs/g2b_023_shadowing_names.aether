@@ -1,0 +1,56 @@
+// campaign: area=flow oracle=out meta=-rename doc=manual:669,690 full:153,556,1084 spec:2285,2683
+fn rename(s: Text) -> Text { ret "<" + s + ">"; }
+@post result == n * 2 + 2
+fn useResult(n: Int) -> Int {
+    let result: Int = n + 1;
+    ret result * 2;
+}
+fn shadowParam(p: Int) -> Int {
+    if p > 0 {
+        let p: Int = 100;
+        ret p;
+    }
+    ret p;
+}
+fn main() -> Void {
+    let total: Int = 1;
+    let log: Text = "";
+    if total > 0 {
+        let total: Int = 50;
+        log = log + int_to_text(total) + ",";
+        total = total + 1;
+        log = log + int_to_text(total) + ",";
+    }
+    log = log + int_to_text(total) + ",";
+    loop i in 0..2 {
+        let total: Text = "s" + int_to_text(i);
+        log = log + total + ",";
+    }
+    loop i in 0..1 { log = log + "again" + int_to_text(i) + ","; }
+    {
+        let total: Real = 2.5;
+        {
+            let total: Bool = true;
+            log = log + (if total { "T" } else { "F" }) + ",";
+        }
+        log = log + real_to_text(total) + ",";
+    }
+    log = log + int_to_text(total);
+    { let later: Int = 1; log = log + int_to_text(later); }
+    let later: Int = 2;
+    loop k in 0..1 { log = log + int_to_text(k); }
+    let k: Int = 9;
+    let _: Int = 3;
+    let match: Int = 4;
+    let word: Text = "w";
+    let class: Int = 5;
+    let text: Text = "x";
+    let int: Int = 6;
+    let join: Text = "j";
+    let mul: Int = 7;
+    let parts: Text[] = ["a", "b"];
+    fx {
+        println(log, " ", later, k);
+        println(_ + match + class + int + mul, " ", word, text, join, " ", join(parts, join), " ", rename("r"), " ", useResult(3), " ", shadowParam(1), shadowParam(-1));
+    }
+}

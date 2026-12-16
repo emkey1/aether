@@ -1,0 +1,79 @@
+// campaign: area=functions oracle=out doc=manual:1229 full:97,744
+fn findFirst(xs: Int[], want: Int) -> Int {
+    loop i in 0..length(xs) {
+        if xs[i] == want { ret i; }
+    }
+    ret -1;
+}
+fn findPair(xs: Int[], target: Int) -> (Int, Int) {
+    loop i in 0..length(xs) {
+        loop j in i + 1..length(xs) {
+            if xs[i] + xs[j] == target { ret (i, j); }
+        }
+    }
+    ret (-1, -1);
+}
+fn firstVowel(s: Text) -> Text {
+    loop c in s {
+        if index_of("aeiou", c) >= 0 { ret c; }
+    }
+    ret "";
+}
+fn countdown(n: Int) -> Int {
+    let k: Int = n;
+    loop {
+        if k <= 0 { ret k; }
+        k = k - 3;
+    }
+}
+fn firstBig(m: Map[Text, Int], min: Int) -> Text {
+    loop k in m {
+        if m[k] >= min { ret k; }
+    }
+    ret "none";
+}
+fn printUntil(xs: Int[], stop: Int) -> Void {
+    fx {
+        loop x in xs {
+            if x == stop {
+                println("stop");
+                ret;
+            }
+            print(x, " ");
+        }
+        println("end");
+    }
+}
+fn whileRet(limit: Int) -> Int {
+    let i: Int = 1;
+    while true {
+        i = i * 2;
+        if i > limit { ret i; }
+    }
+}
+fn deep(n: Int) -> Text {
+    loop a in 0..n {
+        loop b in 0..n {
+            loop c in 0..n {
+                if a * 100 + b * 10 + c == 123 { ret "found " + int_to_text(a) + int_to_text(b) + int_to_text(c); }
+            }
+        }
+    }
+    ret "missing";
+}
+fn main() -> Void {
+    let xs: Int[] = [5, 3, 8, 3, 1];
+    let none: Int[] = [];
+    let m: Map[Text, Int] = {"p": 1, "q": 7, "r": 9};
+    let (i, j) = findPair(xs, 11);
+    let (u, v) = findPair(none, 0);
+    printUntil(xs, 8);
+    printUntil(xs, 99);
+    printUntil(none, 1);
+    fx {
+        println(findFirst(xs, 3), " ", findFirst(xs, 4), " ", findFirst(none, 0));
+        println(i, j, " ", u, v, " ", firstVowel("rhythm"), "|", firstVowel("strength"));
+        println(countdown(10), " ", countdown(0), " ", countdown(-4), " ", firstBig(m, 5), " ", firstBig(m, 50));
+        println(whileRet(100), " ", deep(5), " ", deep(3));
+    }
+}

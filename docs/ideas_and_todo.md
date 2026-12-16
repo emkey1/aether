@@ -775,6 +775,45 @@ Found and reproduced on language `2026-11-24-2`; none is new since `1.0`.
 - **`length()` with no argument** compiles and stops at run time; `length` is
   kept out of the compile-time arity table on purpose (see its comment). Out of roadmap DG2 by D96.
 
+### Silent-wrong behaviours the test campaign of 2026-12-16 found — *waiting on the owner*
+Found by `tests/campaign/` on language `2026-12-16-1`. Each is wrong under the docs and has run so since `1.0`,
+so making it an error or a stop is D75's single exception and needs its own decision row.
+
+- **`0x` with no hex digits reads as 0.** Since `2026-12-16-1` it is a SYN-001 *warning*; the proposed row makes it
+  the error the other malformed literals already are (`0b`, `1e`, `1__0`).
+- **`ret value;` in a `-> Void` function drops the value.** Since `2026-12-16-1` it is a FLOW-002 *warning*, beside
+  FLOW-002's error for the mirror case (`ret;` in a non-Void function); the proposed row makes it an error.
+- **A Void function's `@post` is skipped when it returns through `ret;`.** It is checked only at the closing
+  brace, so `@post self.v < 10` on a method that ends with `ret;` lets any `v` through. A value-returning function
+  checks it at every `ret`. The fix (the guard before each bare `ret;` of such a function, as the closing brace
+  has it) is ready; it turns a run that ends normally into a CON-001 stop. Probe `tests/backlog/void_post_early_ret`.
+- **`/` between two Ints in a `const` keeps the Int part.** `const H: Real = 10 / 4;` is 2, where `/` on two Ints
+  is a Real everywhere else (D4). Since `2026-12-16-1` it is a TYPE-001 *warning*; the proposed row folds it as a
+  Real, as a `let` does.
+- **An array held in a map, passed to a function that writes its array parameter, goes in as a copy.**
+  `setFirst(m["k"], 3)` leaves `m["k"]` as it was (D122 makes the caller's array the parameter for a name, an
+  element or a field). Since `2026-12-16-1` it is an ARR-001 *warning*; the proposed row writes the copy back
+  after the call, `m["k"] = temp`.
+- **A compound assignment skips the operand check.** `n += "a"` on an Int leaves `1a` in it, `b += 1` on a Bool
+  runs, where `n = n + "a"` is TYPE-001. Since `2026-12-16-1` a TYPE-001 *warning* for a name or element target
+  (a field target is not checked yet); the proposed row makes it the error `x = x + v` is.
+- **A Bool index, and records compared with a scalar or ordered.** `word[flag]` indexes 0 or 1; `p == 0` with a
+  record and `a < b` between records stop with an uncoded back-end error when they run. Since `2026-12-16-1`
+  TYPE-001 *warnings*; the proposed row makes them errors.
+- **A method's arity and an element receiver's unknown method are checked only at run time** (`a.add(1, 2)`,
+  `items[0].fetch()`): coded run-time errors (AETH-RUNTIME-ARG-COUNT, SCOPE-001) when reached, silent in a branch
+  that is not. A compile-time error would refuse a program that runs (D75).
+- **A name that differs only by case from an imported fn** (`fn Area` beside an imported `area`) is SCOPE-001 at
+  the call, where one file says NAME-001.
+- **PAR-001's sharing check stops at 64 branches** (`sharedRecs[64]`, `calls[64]`).
+- **The range-bound registry is keyed by node address** (`aetherAstIsRangeBound`): a node freed after it was
+  registered can hand its address to a new one, which the typed pass then checks as a bound. A Text-bound check
+  placed there fired on quantifier programs at random (the campaign, 2026-12-16; it moved to the parser). The
+  Real-bound check of D18 reads the same registry.
+- **A nested fn may be called before its declaration** (the guide says after); it runs correctly.
+- **A literal map key written twice in another form** (`{-1: a, -1: b}`, `{0xff: a, 255: b}`) compiled, the last
+  value winning; the same key written the same way is NAME-001. Since `2026-12-16-1` a NAME-001 *warning*.
+
 ### `@cost` is decorative — *decided 2026-07-01: documented as non-binding*
 `@cost <n><unit>` (units: `ns us ms s op ops step steps`) is syntax-validated
 but **not enforced or tracked** — it carries no codegen and no runtime check.

@@ -1,0 +1,20 @@
+// campaign: area=text oracle=twin doc=full:1209,1210,1211,1212,1213,1214,1215,1216
+// try_parse_int / try_parse_real on signs, doubled signs, both Int limits and
+// one past them, underscores, leading zeros, whitespace-only text, exponents
+// without digits, and Reals at the edge of the range.
+fn main() -> Void {
+    let ints: Text[] = ["+5", "--5", "+-5", "-0", "00042", " 7 ", "   ", "+", "-", "9223372036854775807", "-9223372036854775808", "-9223372036854775809", "9223372036854775808", "1_000", "1 2", "0x10", "12x", "x12"];
+    let reals: Text[] = ["-.5", "+1.5", "1.", "1e", "e5", "1e-3", "1.5.2", "", " 2.5 ", "1e308", "1e309", "-1e309", "4.9e-324", "0x1p3", "Infinity", "-inf", "NaN", "7", "-0.0", "2.5E+2"];
+    fx {
+        loop s in ints {
+            let (n, ok) = try_parse_int(s);
+            print("[", s, "]", n, ":", ok, " ");
+        }
+        println("");
+        loop s in reals {
+            let (r, ok) = try_parse_real(s);
+            print("[", s, "]", r, ":", ok, " ");
+        }
+        println("");
+    }
+}

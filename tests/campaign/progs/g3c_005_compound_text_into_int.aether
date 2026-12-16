@@ -1,0 +1,9 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=manual:634
+// note: `+=` is shorthand for the assignment it spells (manual:634), so
+// `total += "0";` is `total = total + "0";`, which is TYPE-001 (an Int target
+// given a Text). Probes that the compound form is checked like the long form.
+fn main() -> Void {
+    let total: Int = 1;
+    total += "0";
+    fx { println(total + 1); }
+}

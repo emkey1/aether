@@ -1,0 +1,17 @@
+// campaign: area=text oracle=twin doc=full:1133,1134,1156,1157
+// trim strips the whitespace is_space names (space, tab, \n, \r, form feed,
+// vertical tab) at both ends, keeps it inside, empties an all-blank text, and
+// leaves emoji and accents at the edges alone; s.trim() is the same call.
+fn main() -> Void {
+    let ff: Text = chr(12);
+    let vt: Text = chr(11);
+    let texts: Text[] = ["", " ", "\t\n\r", ff + vt + "x" + vt + ff, "  a  b  ", "\r\n😀 \t", "é ", " ́", "x", "\t\tmid\tdle\t\t", ff];
+    fx {
+        loop s in texts {
+            let t: Text = trim(s);
+            print("[", t, "]", length(t), " ", t == s.trim(), " ", is_space(s), " ");
+            println(trim(t) == t);
+        }
+        println(is_space(ff), " ", is_space(vt), " ", is_space(" \t"), " ", is_space(""), " ", is_space(" "), " ", length(trim(repeat(" ", 1000) + "z" + repeat("\n", 1000))));
+    }
+}

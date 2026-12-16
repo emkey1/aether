@@ -1,0 +1,11 @@
+// A Real in an Int[] literal: the binding's TYPE-001 alone (a NARROW-001 for every
+// element, at the wrong lines, buried it; the campaign, 2026-12-16).
+fn main() -> Void {
+    let xs: Int[] = [
+        1,
+        2,
+        3.5,
+        4
+    ];
+    fx { println(length(xs)); }
+}

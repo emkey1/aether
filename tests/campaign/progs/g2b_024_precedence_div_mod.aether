@@ -1,0 +1,71 @@
+// campaign: area=flow oracle=twin doc=full:333,334,337,346 spec:1471 manual:551
+fn main() -> Void {
+    let hits: Int = 0;
+    fn hit(v: Bool) -> Bool {
+        hits = hits + 1;
+        ret v;
+    }
+    let a: Int = 6;
+    let b: Int = 3;
+    let p1: Int = 1 + 2 * 3 - 4 div 2 % 3;
+    let p2: Int = 1 << 2 + 1;
+    let p3: Int = 6 & 3 | 8 ^ 5;
+    let p4: Int = 5 ^ 3 & 6;
+    let p5: Int = 1 | 2 ^ 3;
+    let p6: Int = 12 xor 10 & 7;
+    let p7: Int = -8 >> 1 + 1;
+    let p8: Int = 100 - 2 << 1;
+    let p9: Int = 5 ^ -1;
+    let p10: Int = -3 * -2;
+    let p11: Int = 2 * 3 % 4;
+    let p12: Int = 20 div 3 * 3;
+    let p13: Int = 7 - 3 - 2;
+    let p14: Int = 100 div 10 div 3;
+    let p15: Int = 2 << 1 << 2;
+    let p16: Int = 64 >> 2 >> 1;
+    let p17: Int = 17 mod 5 * 2;
+    let p18: Int = -1 ^ 1;
+    let p19: Int = a & b << 1;
+    let p20: Int = a | b & 1 ^ 2;
+    let q1: Bool = true or false and false;
+    let q2: Bool = not true or true;
+    let q3: Bool = not false and false;
+    let q4: Bool = true xor true;
+    let q5: Bool = true ^ false;
+    let q6: Bool = true & false | true;
+    let q7: Bool = 1 + 2 == 3 and 4 > 3;
+    let q8: Bool = (a & b) != 0 or a < b and b < 0;
+    let q9: Bool = (a > b) == true;
+    let q10: Bool = !(a == b) && not (a < b);
+    let q11: Bool = a < b | b < a;
+    hits = 0;
+    let e1: Bool = hit(false) & hit(true);
+    let e2: Bool = hit(true) | hit(false);
+    let e3: Bool = hit(false) ^ hit(true);
+    let h1: Int = hits;
+    let s1: Bool = hit(false) && hit(true);
+    let s2: Bool = hit(true) || hit(false);
+    let s3: Bool = hit(false) and hit(true);
+    let s4: Bool = hit(true) or hit(false);
+    let h2: Int = hits - h1;
+    let ns: Int[] = [7, -7, 7, -7, 0, 0, 1, -1, 9223372036854775807, -9223372036854775807, -9223372036854775807 - 1, 5, -5, 13, -13];
+    let ds: Int[] = [2, 2, -2, -2, 5, -5, -1, 1, -1, 2, 2, 7, 7, -4, -4];
+    let line: Text = "";
+    loop i in 0..length(ns) {
+        line = line + int_to_text(ns[i] div ds[i]) + "/" + int_to_text(ns[i] % ds[i]) + "/" + int_to_text(ns[i] mod ds[i]) + " ";
+    }
+    let wrapped: Text = "";
+    loop i in -7..8 step 3 { wrapped = wrapped + int_to_text((i % 5 + 5) % 5); }
+    let odd: Int = 0;
+    loop i in -5..6 {
+        if i % 2 != 0 { odd = odd + 1; }
+    }
+    fx {
+        println(p1, " ", p2, " ", p3, " ", p4, " ", p5, " ", p6, " ", p7, " ", p8, " ", p9, " ", p10);
+        println(p11, " ", p12, " ", p13, " ", p14, " ", p15, " ", p16, " ", p17, " ", p18, " ", p19, " ", p20);
+        println(q1, " ", q2, " ", q3, " ", q4, " ", q5, " ", q6, " ", q7, " ", q8, " ", q9, " ", q10, " ", q11);
+        println(e1, e2, e3, " ", h1, " ", s1, s2, s3, s4, " ", h2);
+        println(line);
+        println(wrapped, " ", odd, " ", -7 div 2, " ", -7 % 2, " ", 7 / 2, " ", -7 / 2);
+    }
+}

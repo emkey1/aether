@@ -1,0 +1,36 @@
+// campaign: area=records oracle=out doc=full:604,611,91
+// note: full:91 says an expression of literals (2 * 3) is accepted as a default;
+// note: full:690 says omitted fields keep defaults; full:698 accepts the bare T { } form.
+type Inner {
+    v: Int = 4;
+}
+type Cfg {
+    n: Int = -7;
+    r: Real = -0.5;
+    big: Int = 9223372036854775807;
+    t: Text = "a\"b";
+    on: Bool = true;
+    off: Bool;
+    xs: Int[] = [];
+    names: Text[];
+    m: Map[Text, Int];
+    z: Real;
+    s: Text;
+    k: Int = 2 * 3;
+    inner: Inner;
+    e: Real = 1e3;
+}
+fn main() -> Void {
+    let a: Cfg = new Cfg();
+    let b: Cfg = new Cfg { n: 1, on: false, xs: [5, 6], inner: new Inner() };
+    let c: Cfg = Cfg { t: "", k: 0 };
+    a.xs = a.xs + [1];
+    a.m["q"] = 3;
+    let d: Cfg = new Cfg();
+    fx {
+        println(a.n, " ", a.r, " ", a.big, " ", a.t, " ", a.on, " ", a.off, " ", length(a.xs), " ", length(a.names), " ", length(a.m), " ", a.z, " [", a.s, "] ", a.k, " ", a.e);
+        println(b.n, " ", b.on, " ", length(b.xs), " ", b.xs[1], " ", b.inner.v, " ", length(b.m), " ", b.r);
+        println(c.n, " [", c.t, "] ", c.k, " ", length(c.xs), " ", length(c.m), " ", c.inner == nil);
+        println(length(d.xs), " ", length(d.m), " ", d.n, " ", d.inner == nil);
+    }
+}

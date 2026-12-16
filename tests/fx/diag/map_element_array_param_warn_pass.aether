@@ -1,0 +1,17 @@
+// An array held in a map goes to a writing array parameter (D122) as a copy and
+// the write is lost: a warning (writing it back would change a program that runs,
+// D75). `m["a"][1]` was the uncoded "Invalid expression cannot be used as a
+// variable reference (L-Value)" (the campaign, 2026-12-16).
+fn setFirst(xs: Int[], v: Int) -> Void { xs[0] = v; }
+fn grow(xs: Int[]) -> Void { xs = xs + [9]; }
+type R { m: Map[Text, Int[]]; }
+fn main() -> Void {
+    let m: Map[Text, Int[][]] = {"a": [[0], [1]]};
+    setFirst(m["a"][1], 4);
+    let r: R = new R { m: {"z": [1]} };
+    r.m["z"] = [1];
+    grow(r.m["z"]);
+    let g: Int[][] = [[0], [0]];
+    setFirst(g[1], 5);
+    fx { println(m["a"][1][0], " ", length(r.m["z"]), " ", g[1][0]); }
+}

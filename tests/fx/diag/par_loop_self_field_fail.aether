@@ -1,0 +1,11 @@
+// `self.scale` in a par loop named the internal `myself` with "declare it with
+// its type"; the field is named as written, with a copy-to-a-scalar hint.
+type Out { line: Text = ""; }
+fn render(o: Out, k: Int) -> Void { o.line = int_to_text(k); }
+type Shop {
+    scale: Int = 3;
+    fn run(outs: Out[]) -> Void {
+        par i in 0..length(outs) { render(outs[i], self.scale); }
+    }
+}
+fn main() -> Void { let s: Shop = new Shop(); s.run([new Out()]); }

@@ -1,0 +1,20 @@
+// campaign: area=text oracle=twin doc=full:923,924,925,991,992,993,994,995,996
+// format_float and x:0:p on huge, tiny and subnormal values, long precisions,
+// negative precisions, exact halves and negatives that round to zero.
+fn main() -> Void {
+    let xs: Real[] = [1e300, -1e300, 1.7976931348623157e308, 1e-300, -1e-300, 5e-324, 1e22, -0.0001, 0.125, 0.375, -2.5, 123456789.123456789];
+    let ps: Int[] = [0, 1, 3, 17, 20, 40, -1, -100];
+    fx {
+        loop x in xs {
+            print(format_float(x));
+            loop p in ps {
+                print("|", format_float(x, p));
+            }
+            println("");
+            println(x:0:0, "|", x:0:2, "|", x:0:25, "|", length(format_float(x, 2)));
+        }
+        println(format_float(0.1, 60));
+        println(0.1:0:60);
+        println(format_float(-0.0, 3), " ", format_float(-1e-300, 0), " ", format_float(0.5, 0), " ", format_float(1.5, 0), " ", format_float(-0.5, 0));
+    }
+}

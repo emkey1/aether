@@ -1,5 +1,6 @@
 // `(e).round_to(2)`: a method on a value, "missing operator or `=` between
-// `)` and `.`" until 2026-12-08 (a benchmark first attempt).
+// `)` and `.`" until 2026-12-08 (a benchmark first attempt). Since 2026-12-16-1 a
+// parenthesised expression takes postfixes, so this is any Real's method error.
 fn main() -> Void {
     let total: Int = 10;
     let mean: Real = (real(total) / 3.0).round_to(2);

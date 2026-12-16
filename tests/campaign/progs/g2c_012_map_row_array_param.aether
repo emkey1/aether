@@ -1,0 +1,11 @@
+// campaign: area=maps oracle=out doc=full:1340 spec:2261
+// note: a row of an Int[][] held in a map, passed to a function that writes its array
+// note: parameter: D122 makes it the caller's array, so the write shows in the map
+fn setFirst(xs: Int[], v: Int) -> Void {
+    xs[0] = v;
+}
+fn main() -> Void {
+    let m: Map[Text, Int[][]] = {"a": [[0], [0]]};
+    setFirst(m["a"][1], 4);
+    fx { println(m["a"][1][0], " ", m["a"][0][0]); }
+}

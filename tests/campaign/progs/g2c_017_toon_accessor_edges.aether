@@ -1,0 +1,23 @@
+// campaign: area=json oracle=out doc=full:1558,1559,1562,1564,1575,1639,1648
+// note: _or getters fall back for missing, null or another type (an Int satisfies
+// note: real_or); a missing node is not a null one; dotted paths walk objects only
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"i\": 7, \"r\": 2.5, \"t\": \"7\", \"b\": false, \"n\": null, \"a\": [10, 20], \"o\": {\"p\": {\"q\": true}}, \"neg\": -0.0, \"e\": 1e2}");
+    let root: ToonNode = toon_root(doc);
+    let dflt: ToonNode = toon_null();
+    let viaOr: ToonNode = toon_key_or(root, "missing", dflt);
+    let present: ToonNode = toon_key_or(root, "i", dflt);
+    let miss: ToonNode = toon_key(root, "missing");
+    let arr: ToonNode = toon_key(root, "a");
+    fx {
+        println(toon_get_real_or(root, "i", -1.0), " ", toon_get_int_or(root, "r", -1), " ", toon_get_int_or(root, "t", -1), " ", toon_get_text_or(root, "i", "fb"), " ", toon_get_bool_or(root, "n", true), " ", toon_get_bool_or(root, "b", true));
+        println(toon_is_null(viaOr), " ", toon_int_value(present), " ", toon_is_null(miss), " ", toon_type(miss) == "", " ", toon_is_obj(miss), " ", toon_has_key(root, "n"), " ", toon_is_null(toon_key(root, "n")));
+        println(toon_get_bool_or(root, "o.p.q", false), " ", toon_has_key(root, "o.p"), " ", toon_has_key(root, "o.p.q.z"), " ", toon_get_int_or(root, "a.0", -5), " ", toon_has_key(root, "a"), " ", toon_get_int(root, "o.p.x"), " [", toon_get_text(root, "zz"), "]");
+    }
+    toon_free(present);
+    fx {
+        println(toon_has_at(arr, 1), " ", toon_has_at(arr, 2), " ", toon_has_at(arr, -1), " ", length(toon_keys(arr)), " ", toon_len(toon_key(root, "o")), " ", toon_real_value(toon_key(root, "neg")), " ", toon_get_real(root, "e"), " ", toon_is_int(toon_key(root, "e")), " ", toon_len(miss));
+        println(toon_get_real_or(root, "r", 0.0), " ", toon_get_real_or(root, "t", 9.5), " ", toon_get_text_or(root, "t", "fb"), " ", toon_get_int_or(miss, "x", 3), " ", toon_has_key(miss, "x"), " ", toon_is_arr(arr), " ", toon_is_obj(root));
+    }
+    toon_close(doc);
+}

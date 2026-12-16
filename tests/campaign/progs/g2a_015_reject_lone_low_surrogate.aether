@@ -1,0 +1,8 @@
+// campaign: area=text oracle=reject expect=reject=SYN-001 doc=spec:277,278,280
+// A lone low surrogate names no character: rejected as the spec's lone high
+// surrogate (L.lit.11) is, even when a valid escape comes before it.
+fn main() -> Void {
+    let ok: Text = "\u00e9";
+    let bad: Text = "x\uDC00y";
+    fx { println(ok, bad); }
+}

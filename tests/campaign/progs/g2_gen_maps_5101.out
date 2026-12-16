@@ -1,0 +1,22 @@
+q0=false
+q3=false 3 2
+q4=false
+q6=false
+q7=false true
+q8=<-18><-38>
+q11=<-18><-38><-34><-19>
+q14=<k><a b><><ann><été><cid>
+q15=-18
+q16=false 7 6
+q17=false true
+q18=<k><a b><><ann><été><cid>
+q21=<k><a b><><ann><été><cid><eve>
+q22=-25
+q23=7
+q24=false 8 7
+q25=true
+{"k": -18, "a b": -38, "": -34, "ann": -19, "été": 0, "cid": 35, "eve": 16}
+q27=true
+q28=7 7
+q29=true
+{"k": -18, "a b": -38, "": -34, "ann": -19, "été": 0, "cid": 5, "eve": 16}

@@ -1,0 +1,31 @@
+// campaign: area=text oracle=twin doc=full:1143,1144
+// join(split(s, sep), sep) gives s back for every s and separator, including
+// leading, trailing and doubled separators, a separator longer than s, a
+// multi-character or emoji separator, and the empty separator (at least one
+// piece, and the round trip still holds).
+fn roundTrips(s: Text, sep: Text) -> Bool {
+    ret join(split(s, sep), sep) == s;
+}
+
+fn main() -> Void {
+    let texts: Text[] = ["", ",", ",,", "a,", ",a", ",a,", "a,,b", "abc", "😀,😀", "a, b ,c", "ab--cd----ef", "x😀😀y", "é,é"];
+    let seps: Text[] = [",", "--", "😀", "😀😀", ", ", "abc", "longer than any text"];
+    fx {
+        loop s in texts {
+            print(length(split(s, ",")), ":");
+            loop sep in seps {
+                let parts: Text[] = split(s, sep);
+                print(" ", length(parts), roundTrips(s, sep));
+            }
+            let chars: Text[] = split(s, "");
+            println(" e", length(chars) >= 1, join(chars, "") == s);
+        }
+        let parts: Text[] = split("ab--cd----ef", "--");
+        loop p in parts {
+            print("<", p, ">");
+        }
+        println("");
+        let back: Text[] = split(join(["", "x", "", "y", ""], "|"), "|");
+        println(length(back), " ", join(back, "+"), " ", split("😀,😀", ",")[1], " ", length(split("x😀😀y", "😀")));
+    }
+}

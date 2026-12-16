@@ -1,0 +1,7 @@
+[log] start
+[log] helper 4
+[get] 5
+[box] 10
+[log] end
+[get] 1
+x=5 y=10 again=2

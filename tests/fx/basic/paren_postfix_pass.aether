@@ -1,0 +1,20 @@
+// A parenthesised expression takes postfixes as any primary does (spec 2.4):
+// these were SYN-001, "missing operator or `=` between `)` and `[`".
+type P { x: Int; fn twice() -> Int { ret self.x * 2; } }
+fn mk() -> P { ret new P { x: 9 }; }
+fn pair() -> (Int, Int) { ret (3, 4); }
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 5, 7];
+    let p: P = new P { x: 4 };
+    let t: (Int, Int) = pair();
+    let a: Text = ("ab" + "cd")[1];
+    let c: Int = (xs)[3];
+    let d: Text = ("abcd")[1..3];
+    let e: Int = (p).x + (mk()).x + (p).twice();
+    let f: Int = (if length(xs) > 2 { xs } else { [0] })[1];
+    let g: Int = (t).1;
+    let h: Int[] = xs[(1)..(3)];
+    let k: Int = (xs[1] + xs[2]) * 2;
+    let m: Bool = ("abc")[0] == "a";
+    fx { println(a, " ", c, " ", d, " ", e, " ", f, " ", g, " ", h[0], h[1], " ", k, " ", m, " ", (xs)[1..][0]); }
+}

@@ -1,0 +1,25 @@
+// campaign: area=modules oracle=out doc=full:1893
+// campaign: doc=full:1096
+// `@pure` with stacked `@pre`/`@post` above `export fn` (full:1893, full:1100),
+// a quantifier precondition over an empty and a non-empty array (full:1096),
+// a recursive pure export at the top of the Int range (20! fits), a method
+// contract naming self in a module type, and the program's own `@pure` fn
+// calling the module's `@pure` exports. Every contract holds.
+use "checks";
+
+@pure
+fn combo(xs: Int[]) -> Int {
+    ret total(xs) + fact(first(xs));
+}
+
+fn main() -> Void {
+    let xs: Int[] = [3, 0, 4];
+    let empty: Int[] = [];
+    let g: Gauge = new Gauge { v: 250 };
+    let h: Gauge = new Gauge { v: 0 };
+    fx {
+        println(fact(0), " ", fact(1), " ", fact(10), " ", Checks.fact(20));
+        println(total(xs), " ", total(empty), " ", combo(xs));
+        println(g.pct(), " ", h.pct());
+    }
+}

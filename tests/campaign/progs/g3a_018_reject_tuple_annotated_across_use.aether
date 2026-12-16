@@ -1,0 +1,12 @@
+// campaign: area=modules oracle=reject doc=spec:564 expect=reject=TUP-001
+// campaign: doc=full:52
+// The single-name binding with a matching tuple annotation (D7 class 1, legal
+// for a fn of the same file) of a call to a module's tuple-returning export:
+// "so is a tuple read from another file's function: a tuple does not cross
+// `use`" (spec:557-564; full:52; manual:2108).
+use "span_ends";
+
+fn main() -> Void {
+    let t: (Int, Int) = spanEnds(9, 2);
+    fx { println(t.0, " ", t.1); }
+}

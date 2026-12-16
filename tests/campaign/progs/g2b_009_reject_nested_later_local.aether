@@ -1,0 +1,12 @@
+// campaign: area=functions oracle=reject expect=reject=SCOPE-001 doc=full:382 spec:413
+fn total(xs: Int[]) -> Int {
+    fn scaled(i: Int) -> Int { ret xs[i] * factor; }
+    let factor: Int = 3;
+    let t: Int = 0;
+    loop i in 0..length(xs) { t = t + scaled(i); }
+    ret t;
+}
+fn main() -> Void {
+    let xs: Int[] = [1, 2];
+    fx { println(total(xs)); }
+}

@@ -1,0 +1,36 @@
+// campaign: area=par oracle=twin doc=manual:2659,1057 full:1746
+type Cell {
+    v: Int = 0;
+}
+type Grid {
+    left: Cell;
+    right: Cell;
+    k: Int = 2;
+    rows: Cell[] = [];
+    fn run(n: Int) -> Void {
+        par {
+            fillCell(self.left, n);
+            fillCell(self.right, n * 2);
+        }
+        let rs: Cell[] = self.rows;
+        let k: Int = self.k;
+        par i in 0..length(rs) {
+            fillCell(rs[i], i * k);
+        }
+    }
+}
+fn fillCell(c: Cell, n: Int) -> Void {
+    let t: Int = 0;
+    loop j in 0..n { t = t + j; }
+    c.v = t;
+}
+fn main() -> Void {
+    let g: Grid = new Grid { left: new Cell(), right: new Cell(), k: 3 };
+    loop i in 0..12 { g.rows = g.rows + [new Cell()]; }
+    g.run(100);
+    let s: Int = 0;
+    loop c in g.rows { s = s + c.v; }
+    let h: Grid = new Grid { left: new Cell(), right: new Cell() };
+    h.run(0);
+    fx { println(g.left.v, " ", g.right.v, " ", s, " ", g.rows[11].v, " ", h.left.v, " ", length(h.rows)); }
+}

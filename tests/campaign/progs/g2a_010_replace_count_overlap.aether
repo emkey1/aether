@@ -1,0 +1,19 @@
+// campaign: area=text oracle=twin doc=full:1134,1135,1136,1140,1141,1142
+// replace and count with overlapping needles, a replacement that contains the
+// needle, a needle longer than the text or equal to it, emoji and combining
+// marks, and index_of / contains positions counted in code points.
+fn main() -> Void {
+    let cases: Text[] = ["aaaaa", "ababa", "abab", "a😀b😀", "café café", "line1\nline2\n", "", "x"];
+    let olds: Text[] = ["aa", "aba", "ab", "😀", "é", "\n", "", "xx", "a"];
+    fx {
+        loop s in cases {
+            loop o in olds {
+                print("{", replace(s, o, "<" + o + ">"), "|", count(s, o), "|", index_of(s, o), "}");
+            }
+            println("");
+        }
+        println(replace("aaa", "a", "aa"), " ", replace("abc", "abc", ""), "|", replace("ab", "abc", "Z"), " ", replace(replace("abba", "a", "b"), "b", "a"));
+        println(count("😀😀😀", "😀😀"), " ", count("aaa", "aaaa"), " ", index_of("😀é日x", "x"), " ", index_of("😀é日x", "日x"), " ", index_of("abc", "abc"));
+        println(contains("abc", ""), " ", contains("", ""), " ", contains("", "a"), " ", contains("é", "́"), " ", contains("é", "e"));
+    }
+}

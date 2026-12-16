@@ -1,0 +1,12 @@
+// campaign: area=modules oracle=out doc=full:1891
+// campaign: doc=spec:2568
+// Two files could answer `use geo;`: one named exactly `geo` and one named
+// `geo.aether`, each a `mod Geo` with different values. "the file may be named
+// module_consts or module_consts.aether, and an exact-name file wins"
+// (full:1889-1891; manual:2074). The import is the unquoted leniency
+// `use name;` (spec:2568, LEN.usebare.1).
+use geo;
+
+fn main() -> Void {
+    fx { println(Sides, " ", area(3, 4), " ", Geo.which()); }
+}

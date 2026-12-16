@@ -1,0 +1,6 @@
+worker 0
+worker 1
+worker 2
+worker 3
+worker 4
+a=4950 b=19900 sum=70 last=4

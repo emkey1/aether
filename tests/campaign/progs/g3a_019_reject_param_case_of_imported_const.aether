@@ -1,0 +1,18 @@
+// campaign: area=modules oracle=reject doc=full:2204 expect=reject=NAME-001
+// campaign: doc=full:124
+// A parameter whose name differs only by case from a const the module exports
+// (`limit` beside the imported `Limit`): "Two names may not differ only by case,
+// so this covers let limit beside const LIMIT (top level or imported), a
+// parameter named like a const" (full:2203-2204; full:122-125).
+use "limits";
+
+fn cap(x: Int, limit: Int) -> Int {
+    if x > limit {
+        ret limit;
+    }
+    ret x;
+}
+
+fn main() -> Void {
+    fx { println(cap(50, Limit)); }
+}

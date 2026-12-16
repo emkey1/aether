@@ -1,0 +1,12 @@
+// campaign: area=diag oracle=reject expect=reject=TUP-001 doc=full:478
+// note: a tuple type on a field or an array element is TUP-001 (full:478); here
+// both at once, an array of tuples as a record field.
+type Spans {
+    name: Text;
+    spans: (Int, Int)[];
+}
+
+fn main() -> Void {
+    let s: Spans = new Spans { name: "x" };
+    fx { println(s.name, " ", length(s.spans)); }
+}

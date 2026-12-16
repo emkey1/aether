@@ -1,0 +1,8 @@
+// `let mut` with an Aether type is accepted Aether, not Rust: ARR-002 keeps
+// its own hint (it was the Rust hint, "Aether has no `mut`").
+fn main() -> Void {
+    let mut s: String = "a";
+    let mut xs: Int[] = [1];
+    xs[0][0] = 5;
+    fx { println(s, xs[0]); }
+}

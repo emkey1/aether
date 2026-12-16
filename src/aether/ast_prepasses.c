@@ -3814,6 +3814,7 @@ static void collectMethodReturn(const char *c, const char *typeName, AetherImpor
             while (*te && *te != '{' && *te != '@' && *te != ';' && *te != '\n') te++;
             char *type = *ts == '(' ? NULL : trimmedCopy(ts, te);
             if (name && *name && type && *type) sink(ctx, typeName, name, type, 0);
+            else if (name && *name && *ts == '(') sink(ctx, typeName, name, "()", -1); /* a tuple */
             free(type);
         }
     }

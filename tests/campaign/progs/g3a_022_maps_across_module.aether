@@ -1,0 +1,28 @@
+// campaign: area=modules oracle=twin doc=full:1473
+// campaign: doc=full:666
+// Maps cross `use` as return values: a Map[Text, Int] in insertion order, a
+// Map[Int, Text[]] (D121) walked through sorted(keys(g)), an empty map from a
+// module fn, `in` / has / get on them, and a module fn that appends to an array
+// field of its record parameter (records are pointer-backed, full:666, so this
+// is not the ARR-001 array-parameter case).
+use "word_stats";
+
+fn main() -> Void {
+    let words: Text[] = split("the cat and the hat and the bat sat on a mat", " ");
+    let c: Map[Text, Int] = counts(words);
+    let g: Map[Int, Text[]] = byLength(words);
+    let b: Bag = new Bag();
+    loop w in words {
+        if c[w] > 1 {
+            addTo(b, w);
+        }
+    }
+    let e: Map[Text, Int] = emptyCounts();
+    fx {
+        loop k in c { println(k, "=", c[k]); }
+        loop k in sorted(keys(g)) { println(k, ":", join(g[k], ",")); }
+        println(b.count, " ", join(b.items, "+"));
+        println(length(e), " ", get(e, "x", -1), " ", has(c, "dog"), " ", "cat" in c);
+        println(c);
+    }
+}

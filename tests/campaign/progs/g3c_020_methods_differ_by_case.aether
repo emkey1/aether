@@ -1,0 +1,13 @@
+// campaign: area=diag oracle=reject expect=reject=NAME-001 doc=spec:154
+// note: two methods of one type whose names differ only by case are NAME-001
+// (spec:154): every call would reach only one of them.
+type Box {
+    v: Int;
+    fn get() -> Int { ret self.v; }
+    fn Get() -> Int { ret self.v + 1; }
+}
+
+fn main() -> Void {
+    let b: Box = new Box { v: 1 };
+    fx { println(b.get(), " ", b.Get()); }
+}

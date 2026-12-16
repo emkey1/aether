@@ -1,0 +1,35 @@
+// campaign: area=par oracle=out doc=full:1746 spec:939 manual:2659
+// `self.scale` in a par loop is PAR-001 with a hint since 2026-12-16-1 (spec: scalars and `xs[i]`); copied into a scalar here.
+type Item {
+    price: Int = 0;
+    name: Text = "";
+}
+type Out {
+    line: Text = "";
+}
+type Shop {
+    scale: Int = 3;
+    fn run(outs: Out[]) -> Void {
+        let scale: Int = self.scale;
+        par i in 0..length(outs) {
+            render(outs[i], "s", scale, i);
+        }
+    }
+}
+fn render(o: Out, name: Text, price: Int, i: Int) -> Void {
+    o.line = int_to_text(i) + ":" + name + "=" + int_to_text(price * 2);
+}
+fn main() -> Void {
+    let items: Item[] = [new Item { price: 3, name: "ink" }, new Item { price: 10, name: "pen" }, new Item()];
+    let outs: Out[] = [new Out(), new Out(), new Out()];
+    par i in 0..length(items) {
+        render(outs[i], items[i].name, items[i].price, i);
+    }
+    let more: Out[] = [new Out(), new Out()];
+    let shop: Shop = new Shop();
+    shop.run(more);
+    fx {
+        loop o in outs { println(o.line); }
+        loop o in more { println(o.line); }
+    }
+}

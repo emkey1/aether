@@ -55,8 +55,9 @@ bool aetherCheckArrayRankIndex(AetherParser *p, AST *node, int openLine) {
         const char *declared = bindingTableGet(p->bindings, baseName,
                                                strlen(baseName));
         /* `lines[i][j]` on a `Text[]` is a character of element i, not a
-         * second dimension. */
-        bool textElems = declared && strncasecmp(declared, "Text[", 5) == 0;
+         * second dimension. `String` is `Text`'s accepted alias. */
+        bool textElems = declared && (strncasecmp(declared, "Text[", 5) == 0 ||
+                                      strncmp(declared, "String[", 7) == 0);
         if (declared && !textElems && aetherTypeNameRank(declared) == 1) {
             char detail[256];
             char hint[256];
@@ -1009,6 +1010,16 @@ static bool aetherSourceReceiver(AetherParser *p, int line, const char *method, 
             rs--;
         }
         if (depth != 0 || re - rs <= 0 || (size_t)(re - rs) >= n) return false;
+        /* `(a / b).round_to(2)`: the call form needs no second pair */
+        if (re - rs > 2 && rs[0] == '(' && re[-1] == ')') {
+            int d = 0;
+            const char *k = rs;
+            for (; k < re; k++) {
+                if (*k == '(') d++;
+                else if (*k == ')' && --d == 0) break;
+            }
+            if (k == re - 1) { rs++; re--; }
+        }
         snprintf(out, n, "%.*s", (int)(re - rs), rs);
         return true;
     }
@@ -3244,7 +3255,14 @@ bool aetherCheckParSharedRecords(AetherParser *p, AST *call, int handle, int cal
             /* An array is rejected even when no branch writes it: say "array",
              * and do not claim a write. */
             size_t atyLen = strlen(aty);
-            if (atyLen > 0 && aty[atyLen - 1] == ']') {
+            if (strncmp(aty, "Map[", 4) == 0) {
+                /* a Map type ends in ']' too: it was called an array, with a
+                 * slice hint that is itself TYPE-001 (the campaign, 2026-12-16) */
+                aetherDiagf("[PAR-001] Aether par error: map '%s' is passed to more than one par "
+                            "branch; the branches run at the same time.\n", an);
+                aetherDiagf("hint: give each par branch its own map (`let m2: %s = {};`, filled for it), then "
+                            "combine the results after the `par { ... }` block.\n", aty);
+            } else if (atyLen > 0 && aty[atyLen - 1] == ']') {
                 aetherDiagf("[PAR-001] Aether par error: array '%s' is shared by more than one par "
                             "branch; the branches run at the same time and share its storage, "
                             "which races (heap corruption).\n", an);

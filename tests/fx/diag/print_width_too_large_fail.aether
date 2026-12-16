@@ -1,0 +1,4 @@
+// A width past the engine limit was the uncoded `L1: Compiler error` (code: null).
+fn main() -> Void {
+    fx { println(7:70000); }
+}

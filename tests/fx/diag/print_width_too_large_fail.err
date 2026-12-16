@@ -1,0 +1,3 @@
+:3: [SYN-001]
+a print width or precision is at most 65534
+!Compiler error

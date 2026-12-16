@@ -1,0 +1,8 @@
+// campaign: area=text oracle=reject expect=reject=SYN-001 doc=spec:277,278,302
+// An escape past U+10FFFF names no character. L.lit.13 rejects the braced
+// form; the eight-digit \U form must be rejected the same way.
+fn main() -> Void {
+    let top: Text = "\U0010FFFF";
+    let past: Text = "\U00110000";
+    fx { println(length(top), " ", length(past)); }
+}

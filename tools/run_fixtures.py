@@ -23,6 +23,8 @@ going over all of them:
               is stored as `name.mod`, so the walk does not run it as a fixture,
               and copied as `name.aether` or `name` for the program's `use`
   .cap        needs curl, yyjson, openai or sdl; skipped on a build without it
+  .cached     present: also run it twice through the bytecode cache (a private
+              HOME); the second run must load the cache and print the same
   .abspath    present: run the program by its absolute path, not its basename,
               from the subdirectory the file names (empty: the fixture's own
               directory); `{SRC}` in .err stands for that path
@@ -180,6 +182,17 @@ def check(name, aether, work, update):
                 problems.append(f"stderr has {ln[3:]!r} {seen} times, want once")
         elif ln not in err:
             problems.append(f"stderr lacks {ln!r}")
+    if os.path.exists(base + ".cached") and rc != "timeout":
+        cenv = dict(env or os.environ)
+        cenv["HOME"] = os.path.join(cwd, "cache_home")
+        os.makedirs(cenv["HOME"], exist_ok=True)
+        for lap in ("cache-write", "cache-read"):
+            crc, cout, cerr = run([aether, "--verbose"] + flags + [local], stdin, cwd, cenv)
+            if lap == "cache-read" and "Loaded cached bytecode" not in cerr and \
+                    "is not older than the cache entry" not in cerr:
+                problems.append("the second run did not load the cached bytecode")
+            if crc != rc or cout != out:
+                problems.append(f"{lap} run differs: exit {crc}; " + first_diff(out, cout))
     got_codes, nulls = None, 0
     if want_codes is not None or update:
         got_codes, nulls = diag_codes(aether, flags, local, stdin, cwd, err, env)

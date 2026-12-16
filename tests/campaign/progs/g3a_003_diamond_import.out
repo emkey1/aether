@@ -1,0 +1,5 @@
+init base
+init left 5
+1 2 3
+-12 11 -1
+0 5 5

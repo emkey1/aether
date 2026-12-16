@@ -1,0 +1,20 @@
+println true
+read_file true
+get_env true
+sqrt true
+upper true
+random false
+randomize false
+clock_ms false
+monotonic_ms false
+now_text false
+sleep false
+task_spawn false
+task_queue false
+http_session false
+dns_lookup false
+socket_create false
+no_such_builtin_xyz false
+network false ai false
+par 4950 14950 190
+no random in this run

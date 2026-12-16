@@ -1,0 +1,15 @@
+// campaign: area=text oracle=out expect=trap=ARR-003 doc=full:1124,1127 manual:1390
+// "😀😀" is 2 characters but 8 bytes: index 2 is past the end in code
+// points although it is inside the bytes, so it must stop the program.
+fn charAt(s: Text, i: Int) -> Text {
+    ret s[i];
+}
+
+fn main() -> Void {
+    let s: Text = "😀😀";
+    fx {
+        println(length(s), " ", charAt(s, 0), " ", charAt(s, 1), " ", charAt(s, length(s) - 1) == s[1]);
+        println(charAt(s, 2));
+        println("unreachable");
+    }
+}

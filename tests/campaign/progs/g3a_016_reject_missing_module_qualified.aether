@@ -1,0 +1,15 @@
+// campaign: area=modules oracle=reject doc=manual:2085 expect=reject=SCOPE-001 warn=IMP-001
+// campaign: doc=full:2215
+// A `use` of a module that does not exist sits between two that do, and the
+// program reads one name of it, qualified with the `mod` name it would have:
+// the import is the warning IMP-001, and "a name it does use fails as
+// undeclared" (manual:2085-2087), "its names then fail with SCOPE-001"
+// (full:2213-2215). The two real imports must not be disturbed into another
+// code, and nothing may be uncoded.
+use "unit_a";
+use "no_such_helpers";
+use "unit_b";
+
+fn main() -> Void {
+    fx { println(fromA(2), " ", fromB(3), " ", NoSuchHelpers.helper(1)); }
+}

@@ -1,0 +1,15 @@
+// campaign: area=text oracle=out doc=full:293,294,295 manual:465,466,467,468 spec:181,182,183
+// Since 2026-12-16-1 the docs list octal `\N`..`\NNN` and `\'` (D92): they decode.
+// The escape lists in the guide, manual and spec name \" \\ \n \t \r \xNN \u
+// \U and \0 only, and say an unknown escape keeps its backslash ("C:\users"
+// prints as written). A digit or a single quote after the backslash is not in
+// any list, so these Windows-style paths and the \' must print as written.
+fn main() -> Void {
+    let p: Text = "C:\100\users\7z";
+    let q: Text = "it\'s";
+    fx {
+        println(p, " ", length(p));
+        println(q, " ", length(q));
+        println("\141\142", " ", length("\141\142"));
+    }
+}

@@ -1,0 +1,42 @@
+// campaign: area=text oracle=twin doc=full:1132,1141,1142,1159,1160,1161,938,939 full:222,223,224,233 manual:1402,1403
+// Building Text in loops: repeat with zero, negative and large counts, pad
+// helpers whose width is below the length, `s = s + piece` against join,
+// prepending characters against reversed, and the accepted spellings of the
+// same operations (for/while loops, len, .len, .length, string_len,
+// string_eq, upcase) giving the same answers as the canonical ones.
+fn padLeft(s: Text, w: Int) -> Text {
+    ret repeat(" ", w - length(s)) + s;
+}
+
+fn padRight(s: Text, w: Int) -> Text {
+    ret s + repeat(".", w - length(s));
+}
+
+fn main() -> Void {
+    let src: Text = "aé😀e\u{301}日 z";
+    let built: Text = "";
+    let parts: Text[] = [];
+    loop i in 0..2000 {
+        let piece: Text = src[i % length(src)];
+        built = built + piece;
+        parts = parts + [piece];
+    }
+    let rev: Text = "";
+    for ch in src {
+        rev = ch + rev;
+    }
+    let up: Text = "";
+    let k: Int = 0;
+    while k < len(src) {
+        up = up + upcase(src[k]);
+        k = k + 1;
+    }
+    fx {
+        println(length(built), " ", built == join(parts, ""), " ", string_eq(built, join(parts, "")), " ", built[1995..]);
+        println("[", rev, "] ", rev == reversed(src), " [", up, "] ", up == upper(src));
+        println(len(src), " ", src.len, " ", src.length, " ", string_len(src), " ", length(src));
+        println("[", repeat("ab", 0), "][", repeat("ab", -1), "][", repeat("😀", 3), "][", repeat("", 1000), "] ", length(repeat("é", 10000)));
+        println("[", padLeft("日本", 5), "][", padLeft("abcdef", 3), "][", padRight("é", 4), "][", padRight("", 0), "][", padLeft("😀", 2), "]");
+        println("[", padLeft("x", 4) == "x":4, "]");
+    }
+}

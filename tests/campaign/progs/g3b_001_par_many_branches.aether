@@ -1,0 +1,124 @@
+// campaign: area=par oracle=twin doc=full:1703,1343 manual:2583
+type Acc {
+    total: Int = 0;
+    label: Text = "";
+    hist: Int[] = [];
+}
+fn work(a: Acc, k: Int) -> Void {
+    let t: Int = 0;
+    loop i in 0..k * 500 { t = t + (i * k) % 97; }
+    a.total = t;
+    a.label = "w" + int_to_text(k);
+    loop i in 0..k { a.hist = a.hist + [i * k]; }
+}
+fn fillSq(xs: Int[], n: Int) -> Void {
+    loop i in 0..n { xs = xs + [i * i]; }
+}
+fn setAll(xs: Int[], v: Int) -> Void {
+    loop i in 0..length(xs) { xs[i] = v; }
+}
+fn main() -> Void {
+    let a0: Acc = new Acc();
+    let a1: Acc = new Acc();
+    let a2: Acc = new Acc();
+    let a3: Acc = new Acc();
+    let a4: Acc = new Acc();
+    let a5: Acc = new Acc();
+    let a6: Acc = new Acc();
+    let a7: Acc = new Acc();
+    let a8: Acc = new Acc();
+    let a9: Acc = new Acc();
+    let a10: Acc = new Acc();
+    let a11: Acc = new Acc();
+    let a12: Acc = new Acc();
+    let a13: Acc = new Acc();
+    let a14: Acc = new Acc();
+    let a15: Acc = new Acc();
+    let a16: Acc = new Acc();
+    let a17: Acc = new Acc();
+    let a18: Acc = new Acc();
+    let a19: Acc = new Acc();
+    let a20: Acc = new Acc();
+    let a21: Acc = new Acc();
+    let a22: Acc = new Acc();
+    let a23: Acc = new Acc();
+    let a24: Acc = new Acc();
+    let a25: Acc = new Acc();
+    let a26: Acc = new Acc();
+    let a27: Acc = new Acc();
+    let a28: Acc = new Acc();
+    let a29: Acc = new Acc();
+    let a30: Acc = new Acc();
+    let a31: Acc = new Acc();
+    let a32: Acc = new Acc();
+    let a33: Acc = new Acc();
+    let a34: Acc = new Acc();
+    let a35: Acc = new Acc();
+    let a36: Acc = new Acc();
+    let a37: Acc = new Acc();
+    let a38: Acc = new Acc();
+    let a39: Acc = new Acc();
+    let sq: Int[] = [];
+    let one: Int[] = [5];
+    let sevens: Int[] = [7, 7, 7];
+    par {
+        work(a0, 0);
+        work(a1, 1);
+        work(a2, 2);
+        work(a3, 3);
+        work(a4, 4);
+        work(a5, 5);
+        work(a6, 6);
+        work(a7, 7);
+        work(a8, 8);
+        work(a9, 9);
+        work(a10, 10);
+        work(a11, 11);
+        work(a12, 12);
+        work(a13, 13);
+        work(a14, 14);
+        work(a15, 15);
+        work(a16, 16);
+        work(a17, 17);
+        work(a18, 18);
+        work(a19, 19);
+        work(a20, 20);
+        work(a21, 21);
+        work(a22, 22);
+        work(a23, 23);
+        work(a24, 24);
+        work(a25, 25);
+        work(a26, 26);
+        work(a27, 27);
+        work(a28, 28);
+        work(a29, 29);
+        work(a30, 30);
+        work(a31, 31);
+        work(a32, 32);
+        work(a33, 33);
+        work(a34, 34);
+        work(a35, 35);
+        work(a36, 36);
+        work(a37, 37);
+        work(a38, 38);
+        work(a39, 39);
+        fillSq(sq, 300);
+        fillSq(one, 0);
+        setAll(sevens, -2);
+    }
+    let all: Acc[] = [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23, a24, a25, a26, a27, a28, a29, a30, a31, a32, a33, a34, a35, a36, a37, a38, a39];
+    let tot: Int = 0;
+    let labels: Text = "";
+    let hs: Int = 0;
+    loop a in all {
+        tot = tot + a.total;
+        labels = labels + a.label;
+        hs = hs + length(a.hist) * 1000 + sum(a.hist);
+    }
+    fx {
+        println(tot);
+        println(labels);
+        println(hs, " ", a0.total, " ", a39.total, " ", length(a0.hist));
+        println(length(sq), " ", sq[299], " ", length(one), " ", one[0], " ", sum(sevens));
+    }
+}

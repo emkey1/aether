@@ -1,0 +1,13 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=full:2216
+// note: the argument sink in a call wrapped over four lines; the wrong argument
+// is the Text on line 10 (the build should name that line, not line 8).
+fn add(a: Int, b: Int) -> Int {
+    ret a + b;
+}
+fn main() -> Void {
+    let total: Int = add(
+        1,
+        "2"
+    );
+    fx { println(total); }
+}

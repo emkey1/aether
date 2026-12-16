@@ -1,0 +1,21 @@
+// campaign: area=text oracle=twin doc=full:918,919,920 manual:571,577,578
+// int_to_text at both Int limits; real_to_text and `"x=" + r` give the
+// shortest form that reads back (as Python's repr) at the Real limits, at the
+// switches to exponent form (1e16, 1e-5) and on -0.0; a declared-Text sum
+// converts each number left to right.
+fn main() -> Void {
+    let minInt: Int = -9223372036854775807 - 1;
+    let maxInt: Int = 9223372036854775807;
+    let reals: Real[] = [1.7976931348623157e308, 5e-324, 2.2250738585072014e-308, -0.0, 1e16, 1e15, 9999999999999998.0, 1e-4, 1e-5, 0.1 + 0.2, 123456789012345678.0, 9007199254740993.0, -1.5e-10, 100.0];
+    fx {
+        println(int_to_text(minInt), " ", int_to_text(maxInt), " ", int_to_text(0), " ", int_to_text(-0), " ", length(int_to_text(minInt)));
+        loop r in reals {
+            let s: Text = "x=" + r;
+            println(real_to_text(r), " ", s, " ", r, " ", real_to_text(r) == s[2..]);
+        }
+        let a: Text = "n=" + minInt + "," + maxInt;
+        let b: Text = "a" + 1 + 2;
+        let c: Text = "" + 0.5 + 1;
+        println(a, " ", b, " ", c, " ", length(a));
+    }
+}

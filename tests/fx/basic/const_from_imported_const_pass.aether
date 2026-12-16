@@ -1,0 +1,9 @@
+// A const built from a const another file exports was SYN-001 "cannot read a
+// variable": the value is folded once the module is loaded (the campaign, 2026-12-16).
+use "side_box";
+let k: Int = 2;
+fn main() -> Void {
+    const Local: Int = Side + 1;
+    const Q: Int = SideBox.Side - 1;
+    fx { println(Local, " ", Q); }
+}

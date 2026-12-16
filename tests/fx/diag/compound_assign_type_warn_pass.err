@@ -1,0 +1,5 @@
+:8: warning: [TYPE-001]
+:10: warning: [TYPE-001]
+:14: warning: [TYPE-001]
+puts a Text value into an Int
+puts an Int value into a Bool

@@ -1,0 +1,82 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=5100 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [8, -2, -3];
+    let x1: Int[] = [-18, -6, 4, 8];
+    let x2: Int[] = [];
+    fx { println("k0=", sum(x2)); }
+    fx { println("k1=", x0 == x0, " ", x0 != x0); }
+    let c2: Int[] = sorted(x2);
+    fx { println("k2=", binary_search(c2, -4)); }
+    let c3: Int[] = x0[..0];
+    show("k3", c3);
+    x1[3] = -65;
+    show("k4", x1);
+    let c5: Int[] = sorted(x1);
+    fx { println("k5=", binary_search(c5, 4)); }
+    let c6: Int[] = [-5; 1];
+    show("k6", c6);
+    let g7: Int[][] = [x0, x2];
+    let h7: Int[][] = g7;
+    h7[1] = h7[1] + [5];
+    show("k7a", g7[1]);
+    show("k7b", h7[1]);
+    let c8: Int[] = x1[4..4];
+    show("k8", c8);
+    fx { println("k9=", x1 == x1, " ", x1 != x1); }
+    x0 += [-7, -2];
+    show("k10", x0);
+    let c11: Int[] = sorted(x1);
+    fx { println("k11=", lower_bound(c11, -65)); }
+    let c12: Int[] = sorted(x0);
+    show("k12", c12);
+    x2[0..0] = [7, 5, 2];
+    show("k13", x2);
+    let c14: Int[] = sorted(x2);
+    show("k14", c14);
+    fx { println("k15=", min_of(x0), " ", max_of(x0)); }
+    let c16: Int[] = sorted(x0);
+    show("k16", c16);
+    x2 = x2 + [-21];
+    show("k17", x2);
+    fx { println("k18=", contains(x2, -7)); }
+    x0 = x0 + [-1];
+    show("k19", x0);
+    fx { println("k20=", min_of(x1), " ", max_of(x1)); }
+    x1 += [7];
+    show("k21", x1);
+    let g22: Int[][] = [x2, x0];
+    let h22: Int[][] = g22;
+    h22[1] = h22[1] + [5];
+    show("k22a", g22[1]);
+    show("k22b", h22[1]);
+    x1[2..5] = [9];
+    show("k23", x1);
+    x2 = x2 + [-7, 5];
+    show("k24", x2);
+    let c25: Int[] = sorted(x0);
+    fx { println("k25=", lower_bound(c25, -2)); }
+    grow(x1, 5);
+    show("k26", x1);
+    let c27: Int[] = [-2; 1];
+    show("k27", c27);
+}

@@ -1,0 +1,4 @@
+check 4 -> ok
+check 0 -> zero
+check -2 -> negative
+bail 3

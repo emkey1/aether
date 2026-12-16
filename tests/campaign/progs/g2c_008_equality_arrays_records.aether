@@ -1,0 +1,70 @@
+// campaign: area=records oracle=out doc=full:1324,1326,1331 spec:2287 manual:1057
+// note: == on arrays (lengths, -0.0, nested, arrays of records by value) and on records
+// note: (nested records, record arrays, map fields, Real fields); same() is identity
+type P {
+    x: Int;
+    tags: Text[] = [];
+}
+type Pt {
+    x: Int = 0;
+    y: Int = 0;
+}
+type Seg {
+    a: Pt;
+    b: Pt;
+    w: Real = 1.0;
+    pts: Pt[] = [];
+    m: Map[Text, Int];
+}
+fn mk(x: Int, y: Int) -> Pt {
+    ret new Pt { x: x, y: y };
+}
+fn main() -> Void {
+    let a: Int[] = [1, 2, 3];
+    let b: Int[] = [1, 2];
+    b = b + [3];
+    let r1: Real[] = [0.0, 1.5];
+    let r2: Real[] = [-0.0, 1.5];
+    let t1: Text[][] = [["a"], []];
+    let t2: Text[][] = [["a"], []];
+    t2[1] = t2[1] + ["b"];
+    let p1: P[] = [new P { x: 1, tags: ["q"] }];
+    let p2: P[] = [new P { x: 1, tags: ["q"] }];
+    let p3: P[] = p1;
+    p3[0].tags[0] = "r";
+    let e1: Int[] = [];
+    let e2: Int[] = [];
+    let short: Int[] = a[..2];
+    fx {
+        println(a == b, " ", a != b, " ", a == [1, 2, 3], " ", short == [1, 2], " ", short != a);
+        println(r1 == r2, " ", t1 == t2, " ", t1[0] == t2[0], " ", t1[1] != t2[1]);
+        println(p1 == p2, " ", p1 == p3, " ", same(p1[0], p3[0]), " ", e1 == e2, " ", e1 != a);
+    }
+    p2[0].tags[0] = "r";
+    let s1: Seg = new Seg { a: mk(0, 0), b: mk(1, 2), pts: [mk(5, 5)] };
+    let s2: Seg = new Seg { a: mk(0, 0), b: mk(1, 2), pts: [mk(5, 5)] };
+    s1.m["k"] = 1;
+    s2.m["k"] = 1;
+    let eq1: Bool = s1 == s2;
+    s2.pts[0].y = 6;
+    let eq2: Bool = s1 == s2;
+    s2.pts[0].y = 5;
+    s2.m["j"] = 0;
+    let eq3: Bool = s1 == s2;
+    s2.m = {"k": 1};
+    let eq4: Bool = s1 == s2;
+    s2.w = 1.0000000000000002;
+    let eq5: Bool = s1 == s2;
+    s2.w = 1.0;
+    s2.a = s1.b;
+    let eq6: Bool = s1 == s2;
+    s1.a = s1.b;
+    let eq7: Bool = s1 == s2;
+    let z1: Pt = new Pt();
+    let z2: Pt = mk(0, 0);
+    fx {
+        println(p1 == p2, " ", same(p1[0], p2[0]));
+        println(eq1, " ", eq2, " ", eq3, " ", eq4, " ", eq5, " ", eq6, " ", eq7);
+        println(z1 == z2, " ", same(z1, z2), " ", z1 != z2, " ", same(s1.a, s2.a), " ", same(s1.a, s1.b));
+    }
+}

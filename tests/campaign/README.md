@@ -36,6 +36,8 @@ Sidecars beside it:
 | `NAME.out` | the expected stdout, worked out by hand from the docs |
 | `NAME.in` | stdin for the program and its twin |
 | `NAME.files` | `SOURCE DEST` lines: files staged beside the program (a module, `NAME.mod` as `geo.aether`) |
+| `NAME.args` | the program's arguments (and the twin's), split on whitespace |
+| `NAME.flags` | compiler flags for every run, such as `--deny io` |
 
 A program with neither `.py` nor `.out` checks itself: any stdout line that
 contains `FAIL` fails it.
@@ -46,12 +48,13 @@ Every program also gets the oracles that need no expected output: crash
 rejected, `-O0` against the default build, a cached run against a fresh one,
 and every metamorphic variant (`tools/aether_campaign_meta.py`: rename,
 synonyms, comments, reindent, reorder, glue, par, and the reformat-invariance
-lap's transforms) against the program itself.
+lap's transforms, plus wrap, flatten, parens, squeeze and crlf) against the
+program itself.
 
 ## Generated programs
 
 `gen_<kind>_<seed>` programs come from `tools/aether_campaign_gen.py KIND SEED`
-(kinds `ints`, `reals`, `text`, `arrays`, `maps`); the generator computes each
+(kinds `ints`, `reals`, `text`, `arrays`, `maps`, `records`, `tuples`); the generator computes each
 `.out` in Python as it writes the program. Regenerate rather than edit them:
 
 ```sh

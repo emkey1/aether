@@ -1,0 +1,10 @@
+// campaign: area=maps oracle=reject expect=reject=TYPE-001 doc=spec:662 full:1524
+// note: a map whose values are records has no printed form (TYPE-001)
+type P {
+    x: Int;
+}
+fn main() -> Void {
+    let m: Map[Int, P] = {};
+    m[1] = new P { x: 1 };
+    fx { println(m); }
+}

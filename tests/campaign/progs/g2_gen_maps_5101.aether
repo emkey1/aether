@@ -1,0 +1,53 @@
+// campaign: area=gen-maps oracle=out meta=all
+// campaign: seed=5101 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    fx { println("q0=", has(m, "a b")); }
+    m["k"] = -18;
+    remove(m, "a b");
+    m["a b"] = -38;
+    let c3: Map[Text, Int] = m;
+    c3["cid"] = 8;
+    fx { println("q3=", c3 == m, " ", length(c3), " ", length(m)); }
+    fx { println("q4=", has(m, "dee")); }
+    remove(m, "K");
+    fx { println("q6=", has(m, "été")); }
+    fx { println("q7=", "été" in m, " ", "été" not in m); }
+    let vs8: Int[] = values(m);
+    fx { print("q8="); loop x in vs8 { print("<", x, ">"); } println(""); }
+    m[""] = -34;
+    remove(m, "ann");
+    m["ann"] = -19;
+    let vs11: Int[] = values(m);
+    fx { print("q11="); loop x in vs11 { print("<", x, ">"); } println(""); }
+    remove(m, "été");
+    m["été"] = 0;
+    m["cid"] = 3;
+    let ks14: Text[] = keys(m);
+    fx { print("q14="); loop x in ks14 { print("<", x, ">"); } println(""); }
+    fx { println("q15=", get(m, "k", 10)); }
+    let c16: Map[Text, Int] = m;
+    c16["K"] = 29;
+    fx { println("q16=", c16 == m, " ", length(c16), " ", length(m)); }
+    fx { println("q17=", "bob" in m, " ", "bob" not in m); }
+    let ks18: Text[] = keys(m);
+    fx { print("q18="); loop x in ks18 { print("<", x, ">"); } println(""); }
+    m["cid"] = 35;
+    remove(m, "eve");
+    m["eve"] = 16;
+    let ks21: Text[] = keys(m);
+    fx { print("q21="); loop x in ks21 { print("<", x, ">"); } println(""); }
+    fx { println("q22=", get(m, "K", -25)); }
+    fx { println("q23=", length(m)); }
+    let c24: Map[Text, Int] = m;
+    c24["dee"] = 24;
+    fx { println("q24=", c24 == m, " ", length(c24), " ", length(m)); }
+    fx { println("q25=", has(m, "k")); }
+    fx { println(m); }
+    fx { println("q27=", has(m, "")); }
+    let n28: Int = 0;
+    loop x in m { n28 = n28 + 1; m["cid"] = 5; }
+    fx { println("q28=", n28, " ", length(m)); }
+    fx { println("q29=", has(m, "cid")); }
+    fx { println(m); }
+}

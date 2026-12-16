@@ -1,0 +1,15 @@
+// campaign: area=text oracle=twin doc=full:1137,1138,1139 manual:1395,1396
+// is_digit / is_alpha / is_alnum / is_space / is_upper / is_lower are true
+// only for a non-empty Text whose every character is in the ASCII class:
+// accented letters, other scripts' digits, NBSP, signs and underscores are
+// not; upper / lower map ASCII letters only and leave the rest alone.
+fn main() -> Void {
+    let ts: Text[] = ["", "0123456789", "+1", "\u{663}", "abcXYZ", "é", "ÀB", "a1", "a_1", "AB1", "ab ", " \t", "\u{a0}", "Z", "z", "ß", "😀", "١٢"];
+    fx {
+        loop t in ts {
+            println("[", t, "] ", is_digit(t), is_alpha(t), is_alnum(t), is_space(t), is_upper(t), is_lower(t), " ", upper(t), "|", lower(t), "|", upcase(t) == upper(t));
+        }
+        let s: Text = "straße Ünïcode É ABC xyz";
+        println(upper(s), "|", lower(s), "|", lower(upper(s)) == lower(s));
+    }
+}

@@ -1,4 +1,4 @@
-:5: [SYN-001]
-`.round_to(...)` is a method call, and Aether has none.
-hint: Aether has no methods: pass the value first, `round_to(real(total) / 3.0, 2)`.
+:6: [SCOPE-001]
+Real has no method 'round_to'
+hint: write `round_to(real(total) / 3.0, ...)`
 !missing operator

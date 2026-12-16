@@ -1,0 +1,16 @@
+// campaign: area=par oracle=reject expect=reject=PAR-002 doc=spec:420,939 full:432
+type Row {
+    v: Int = 0;
+}
+fn main() -> Void {
+    let total: Int = 0;
+    fn add(r: Row, k: Int) -> Void {
+        total = total + k;
+        r.v = k;
+    }
+    let rows: Row[] = [new Row(), new Row(), new Row()];
+    par i in 0..3 {
+        add(rows[i], i);
+    }
+    fx { println(total); }
+}

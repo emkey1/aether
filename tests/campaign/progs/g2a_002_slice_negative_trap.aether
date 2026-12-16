@@ -1,0 +1,14 @@
+// campaign: area=text oracle=out expect=trap=ARR-003 doc=full:1130
+// A negative Text slice bound is a run-time ARR-003, not "from the end".
+fn tailOf(s: Text, n: Int) -> Text {
+    ret s[length(s) - n..];
+}
+
+fn main() -> Void {
+    let s: Text = "héllo";
+    fx {
+        println(tailOf(s, 2), " ", tailOf(s, 5), " ", tailOf(s, 0), "|");
+        println(tailOf(s, 6));
+        println("unreachable");
+    }
+}

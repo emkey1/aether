@@ -1,0 +1,81 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=5101 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [3, -11, 8, -4, 2];
+    let x1: Int[] = [20];
+    let x2: Int[] = [-10, 9, 3, -8, -7, 7];
+    let c0: Int[] = sorted(x1);
+    fx { println("k0=", binary_search(c0, 8)); }
+    let c1: Int[] = x2 + x1;
+    show("k1", c1);
+    fx { println("k2=", x2 == x0, " ", x2 != x0); }
+    x2[4..4] = [-9, -4, 4];
+    show("k3", x2);
+    let c4: Int[] = sorted_desc(x1);
+    show("k4", c4);
+    x1 = x1[..length(x1) - 1];
+    show("k5", x1);
+    let c6: Int[] = [1; 5];
+    show("k6", c6);
+    fx { println("k7=", x0 == x1, " ", x0 != x1); }
+    x2[2] = 71;
+    show("k8", x2);
+    fx { println("k9=", count(x1, -17)); }
+    let c10: Int[] = sorted(x1);
+    fx { println("k10=", lower_bound(c10, -17)); }
+    x2[9..9] = [2, 1, -4];
+    show("k11", x2);
+    let g12: Int[][] = [x1, x2];
+    let h12: Int[][] = g12;
+    h12[1] = h12[1] + [5];
+    show("k12a", g12[1]);
+    show("k12b", h12[1]);
+    x2 += [7];
+    show("k13", x2);
+    let c14: Int[] = sorted(x0);
+    fx { println("k14=", lower_bound(c14, -7)); }
+    let c15: Int[] = sorted_desc(x2);
+    show("k15", c15);
+    x2 = x2[..length(x2) - 1];
+    show("k16", x2);
+    let c17: Int[] = reversed(x1);
+    show("k17", c17);
+    bump(x0, 0, 5);
+    show("k18", x0);
+    let c19: Int[] = unique(x2);
+    show("k19", c19);
+    let c20: Int[] = sorted_desc(x1);
+    show("k20", c20);
+    let c21: Int[] = x1[0..];
+    show("k21", c21);
+    let c22: Int[] = sorted_desc(x1);
+    show("k22", c22);
+    let c23: Int[] = x1 + x1;
+    show("k23", c23);
+    x2 += [-4, -1, -4];
+    show("k24", x2);
+    let c25: Int[] = sorted(x1);
+    fx { println("k25=", binary_search(c25, -8)); }
+    let c26: Int[] = sorted(x1);
+    show("k26", c26);
+    fx { println("k27=", count(x1, 7)); }
+}

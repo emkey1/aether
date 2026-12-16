@@ -1,0 +1,3 @@
+[TYPE-001]
+a loop range bound is an Int, but this value is Text
+!UNICODESTRING

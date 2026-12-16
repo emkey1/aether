@@ -1,0 +1,3 @@
+:6: [ARR-002]
+hint: declare it as 'Int[][]'
+!this is Rust

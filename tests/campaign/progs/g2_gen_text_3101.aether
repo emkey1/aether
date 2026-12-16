@@ -1,0 +1,60 @@
+// campaign: area=gen-text oracle=out meta=all
+// campaign: seed=3101 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let s0: Text = "ABC";
+    let s1: Text = "Hello World";
+    let s2: Text = "straße";
+    let s3: Text = "12345";
+    let t0: Int = index_of(s1, "l");
+    fx { println("t0=", t0); }
+    let t1: Text = s1[4..];
+    fx { println("t1=[", t1, "] ", length(t1)); }
+    let t2: Text = s2[8..5];
+    fx { println("t2=[", t2, "] ", length(t2)); }
+    let t3: Bool = is_digit(s2);
+    fx { println("t3=", t3); }
+    let t4: Int = length(s3);
+    fx { println("t4=", t4); }
+    let t5: Text = trim(s3);
+    fx { println("t5=[", t5, "] ", length(t5)); }
+    let t6: Text = upper(t5);
+    fx { println("t6=[", t6, "] ", length(t6)); }
+    let t7: Text = t5 + s2;
+    fx { println("t7=[", t7, "] ", length(t7)); }
+    let t8: Text = trim(s0);
+    fx { println("t8=[", t8, "] ", length(t8)); }
+    let t9: Bool = t5 == s1;
+    fx { println("t9=", t9); }
+    let t10: Text = reversed(t8);
+    fx { println("t10=[", t10, "] ", length(t10)); }
+    let t11: Text = s2[1..3];
+    fx { println("t11=[", t11, "] ", length(t11)); }
+    let t12: Text = repeat(t10, 2);
+    fx { println("t12=[", t12, "] ", length(t12)); }
+    let t13: Bool = is_lower(s2);
+    fx { println("t13=", t13); }
+    let t14: Text = s0 + s2;
+    fx { println("t14=[", t14, "] ", length(t14)); }
+    let t15: Bool = s0 < s0;
+    fx { println("t15=", t15); }
+    let t16: Text = s1[7];
+    fx { println("t16=[", t16, "] ", length(t16)); }
+    let t17: Bool = is_alnum(s2);
+    fx { println("t17=", t17); }
+    let t18: Text = s3[2];
+    fx { println("t18=[", t18, "] ", length(t18)); }
+    let t19: Int = length(s0);
+    fx { println("t19=", t19); }
+    let t20: Text = s0[2..3];
+    fx { println("t20=[", t20, "] ", length(t20)); }
+    let t21: Text = t8 + t8;
+    fx { println("t21=[", t21, "] ", length(t21)); }
+    let t22: Text = s2[5..8];
+    fx { println("t22=[", t22, "] ", length(t22)); }
+    let t23: Text = reversed(t5);
+    fx { println("t23=[", t23, "] ", length(t23)); }
+    let t24: Text = s1[2];
+    fx { println("t24=[", t24, "] ", length(t24)); }
+    let t25: Bool = s0 == s1;
+    fx { println("t25=", t25); }
+}

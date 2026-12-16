@@ -1,0 +1,72 @@
+// campaign: area=tuples oracle=out meta=all
+fn minmax(a: Int, b: Int) -> (Int, Int) { ret (min(a, b), max(a, b)); }
+fn sgn(a: Int, b: Int) -> (Text, Bool) {
+    if a < b { ret ("lt", true);
+    } if a == b { ret ("eq", false);
+    } ret ("gt", false);
+}
+fn divmod(a: Int, b: Int) -> (Int, Int) {
+    ret (a div b, a % b);
+}
+fn half(a: Int, b: Int) -> (Real, Int) { ret (real(a) / 2.0, b * 2); }
+fn fib(n: Int) -> (Int, Int) {
+    if n == 0 { ret (0, 1); }
+    let (a, b) = fib(n - 1);
+    ret (b, a + b);
+}
+type Pt { x: Int; y: Int; fn parts() -> (Int, Int) { ret (self.x + self.y, self.x - self.y); } }
+fn main() -> Void {
+    let w0: (Text, Bool) = sgn(25, 3);
+    let p0 = w0.0;
+    let q0 = w0.1;
+    fx { println("t0 ", p0, " ", q0); }
+    let w1: (Text, Bool) = sgn(18, -3);
+    let p1 = w1.0;
+    let q1 = w1.1;
+    fx { println("t1 ", p1, " ", q1); }
+    let pt2: Pt = new Pt { x: -34, y: 21 };
+    let (p2, q2) = pt2.parts();
+    fx { println("t2 ", p2, " ", q2, " ", pt2.parts().1); }
+    let (p3, q3) = sgn(30, -5);
+    fx { println("t3 ", p3, " ", q3); }
+    let (p4, q4) = half(-38, -3);
+    fx { println("t4 ", p4, " ", q4); }
+    let (p5, q5) = fib(34);
+    fx { println("t5 ", p5, " ", q5); }
+    let pt6: Pt = new Pt { x: 30, y: 7 };
+    let (p6, q6) = pt6.parts();
+    fx { println("t6 ", p6, " ", q6, " ", pt6.parts().1); }
+    let w7: (Int, Int) = divmod(30, -6);
+    let p7 = w7.0;
+    let q7 = w7.1;
+    fx { println("t7 ", p7, " ", q7); }
+    let (x8, y8) = divmod(-32, -2);
+    let (p8, q8) = divmod(x8, -2);
+    fx { println("t8 ", p8, " ", q8); }
+    let (x9, y9) = minmax(39, 4);
+    let (p9, q9) = minmax(x9, 4);
+    fx { println("t9 ", p9, " ", q9); }
+    let pt10: Pt = new Pt { x: 48, y: 14 };
+    let (p10, q10) = pt10.parts();
+    fx { println("t10 ", p10, " ", q10, " ", pt10.parts().1); }
+    let (p11, q11) = minmax(1, 7);
+    fx { println("t11 ", p11, " ", q11); }
+    let pt12: Pt = new Pt { x: 39, y: 30 };
+    let (p12, q12) = pt12.parts();
+    fx { println("t12 ", p12, " ", q12, " ", pt12.parts().1); }
+    let w13: (Text, Bool) = sgn(-20, -5);
+    let p13 = w13.0;
+    let q13 = w13.1;
+    fx { println("t13 ", p13, " ", q13); }
+    let (p14, q14) = minmax(-3, -6);
+    fx { println("t14 ", p14, " ", q14); }
+    let w15: (Int,
+            Int) = divmod(40, -9);
+    let p15 = w15.0;
+    let q15 = w15.1;
+    fx { println("t15 ", p15, " ", q15); }
+    let (p16, q16) = minmax(28, 7);
+    fx { println("t16 ", p16, " ", q16); }
+    let (p17, q17) = fib(34);
+    fx { println("t17 ", p17, " ", q17); }
+}

@@ -1,0 +1,11 @@
+// campaign: area=diag oracle=reject expect=reject=SYN-001 doc=full:820
+// note: `break` exits the nearest loop (full:820); a nested fn declared inside a
+// loop body is its own function, so a `break` in it has no loop to leave.
+fn main() -> Void {
+    let total: Int = 0;
+    loop i in 0..4 {
+        fn stop() -> Void { break; }
+        total = total + i;
+    }
+    fx { println(total); }
+}

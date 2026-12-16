@@ -1,0 +1,17 @@
+// campaign: area=records oracle=trap expect=trap=AETH-RUNTIME-NIL-RECORD doc=full:693,695
+// note: a record field never set starts empty; WRITING through it (here via an array
+// note: element whose record omitted the field in its literal) stops with NIL-RECORD
+type Leaf {
+    v: Int = 1;
+}
+type Node {
+    leaf: Leaf;
+    id: Int;
+}
+fn main() -> Void {
+    let ns: Node[] = [new Node { id: 1, leaf: new Leaf() }, new Node { id: 2 }];
+    ns[0].leaf.v = 10;
+    fx { println(ns[0].leaf.v, " ", ns[1].id); }
+    ns[1].leaf.v = 20;
+    fx { println("unreachable ", ns[1].id); }
+}

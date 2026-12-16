@@ -1,0 +1,37 @@
+// campaign: area=text oracle=twin doc=spec:1816,1817,1818,1819,1820 full:1129,1130,1131
+// A slice on the left of `=` is `X = X[..a] + E + X[b..]` after the bound
+// checks of `X[a..b]` (spec D123). For a Text, `b` past the end is cut and
+// `a` after `b` reads "", so neither is an error: the formula decides.
+type Person {
+    name: Text;
+}
+
+fn main() -> Void {
+    let t: Text = "hello";
+    t[0..1] = "J";
+    let u: Text = "héllo";
+    u[1..2] = "e\u{301}";
+    let v: Text = "abc";
+    v[3..3] = "!";
+    let w: Text = "abc";
+    w[0..0] = "😀";
+    let x: Text = "abcdef";
+    x[2..4] = "";
+    let y: Text = "hello";
+    y[3..99] = "X";
+    let z: Text = "hello";
+    z[3..1] = "X";
+    let e: Text = "";
+    e[0..0] = "new";
+    let names: Text[] = ["ann", "bob"];
+    names[1][0..2] = "Zo";
+    let p: Person = new Person { name: "émile" };
+    p.name[1..] = "MILE";
+    let q: Text = "abc";
+    q[2] = "😀";
+    q[..1] = "";
+    fx {
+        println(t, " ", u, " ", length(u), " ", v, " ", w, " ", x, " ", y, " ", z, " ", e);
+        println(names[0], " ", names[1], " ", p.name, " ", q, " ", length(q));
+    }
+}

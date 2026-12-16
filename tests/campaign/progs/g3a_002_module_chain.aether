@@ -1,0 +1,15 @@
+// campaign: area=modules oracle=twin doc=manual:2036
+// campaign: doc=full:1884
+// A chain of three modules: the program uses Outer only, Outer uses Middle,
+// Middle uses Inner. Middle's exported type has a method that calls Inner's
+// export and writes its own field.
+use "outer";
+
+fn main() -> Void {
+    fx {
+        println(run(0));
+        println(run(3));
+        println(Outer.label(4));
+        println(label(0), ";", label(1));
+    }
+}

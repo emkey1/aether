@@ -15,6 +15,76 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-16-1
+
+The front end on `1.21-dev`, over pscal-core `28b52143` and rea `d25acd75`; not a release. From the first round of the
+bug-hunting campaign (`tests/campaign`, `tools/aether_campaign.py`): programs that were refused now compile, and two
+silent readings now warn. No program that compiled before changes what it prints.
+
+- A parenthesised expression takes postfixes as any primary does (spec 2.4): `("ab" + "cd")[1]`, `(xs)[0]`,
+  `("abcd")[1..3]`, `(p).x`, `(mk()).x`, `(t).1` and `(if c { xs } else { ys })[0]` were SYN-001, "missing operator or
+  `=` between `)` and `[`" (`paren_postfix_pass`).
+- A tuple-returning method (D118) compiles in any layout: a type on one line, a body at the margin, `type V {` behind
+  another declaration's `}` and a type declared in a function were TUP-001, "tuple return types are currently only
+  supported on top-level functions". The pre-pass now finds a method by its braces, not its lines
+  (`tuple_method_layouts_pass`).
+- A tuple type annotation may wrap over lines and hold comments, `let t: (Text, // rate\n Real) = f();` (it was
+  TUP-001, "not a list of types"), and the lines after it keep their numbers (`tuple_annotation_wrapped_pass`).
+- A print width or precision held in a name, `println(x:w)`, is SYN-001 "a print width is a number written in the
+  call" with a hint that builds the Text (it was "expected a number after ':'"); one over 65534 is SYN-001 (it was the
+  uncoded `L1: Compiler error`, `code: null`) (`print_width_variable_fail`, `print_width_too_large_fail`). The
+  spec's grammar said `Arg = Expr [ ":" Expr ... ]`; it says `Digits` now.
+- A map literal's duplicate-key check compared the keys' text: `{10: "ten", 0x10: "sixteen"}` was NAME-001 "the key 10
+  appears twice" and compiles now; one key written in two forms (`-1` twice, `0xff` and `255`) is a NAME-001
+  warning (`map_key_hex_decimal_pass`, `map_key_same_value_warn_pass`).
+- `[m; n]` with a map value was TYPE-001 "the same ... record in every slot"; a map is a value, so each slot is its
+  own copy (`map_fill_copies_pass`).
+- An array held in a map, passed to a function that writes its array parameter (D122), goes in as a copy and the
+  write is lost: an ARR-001 warning with the take-out-and-put-back rewrite. `f(m["a"][1])` was the uncoded
+  "Invalid expression cannot be used as a variable reference (L-Value)" (`map_element_array_param_warn_pass`).
+- `/` between two Ints in a `const` keeps the Int part (`const H: Real = 10 / 4;` is 2): a TYPE-001 warning
+  (`const_int_slash_warn_pass`).
+- `put(a + b)` with two Text names, in a call statement or a par loop, was the uncoded "argument 1 to 'put' expects
+  type UNICODESTRING but got INTEGER": the parser typed `+` of two names as an Int before the names had types
+  (`text_join_argument_pass`).
+- `par i in 0..3 { }` does nothing, as `par { }` does (it was the uncoded "a par loop needs at least one call");
+  a nested fn called from a par loop is PAR-002 (it was `code: null`) (`par_loop_empty_pass`,
+  `par_loop_nested_call_fail`).
+- A compound assignment whose operands `x = x + v` would refuse (`n += "a"` on an Int, `b += 1` on a Bool) is a
+  TYPE-001 warning; it ran and left a value of another type in the place (`compound_assign_type_warn_pass`).
+- A const built from a const another file exports (`const Twice: Int = Side * 2;`) was SYN-001 "cannot read a
+  variable"; it is folded once the module is loaded (`const_from_imported_const_pass`).
+- A tuple method of an imported type was SCOPE-001 "method 'ends' is not defined on type 'Span'": TUP-001, a tuple
+  does not cross `use` (`tuple_method_across_use_fail`).
+- `items[i].name` in a par loop call was PAR-001 "cannot tell the type of 'name'"; `self.scale` named the internal
+  `myself`; one map passed to two par branches was called an array, with a slice hint (`par_loop_element_field_pass`,
+  `par_loop_self_field_fail`, `par_map_shared_fail`).
+- A Text loop range bound was the uncoded "Type mismatch: Cannot assign UNICODESTRING to integer": TYPE-001
+  (`range_bound_text_fail`). A Bool index, and records compared with a scalar or ordered with `<`, are TYPE-001
+  warnings (`index_bool_warn_pass`, `record_compare_warn_pass`).
+- A Real in an `Int[]` literal gives the binding's TYPE-001 alone, not a NARROW-001 for every element
+  (`int_array_real_literal_fail`).
+- `ret;` in a tuple function is FLOW-002, as in any non-Void function (it was TUP-001) (`tuple_ret_empty_fail`).
+- With CRLF line endings, `@pure` was ANN-001 "does not take arguments" and `@cost 5` "invalid trailing syntax": the
+  `\r` before the line's end read as an argument (`crlf_annotations_pass`).
+- An element's character of a `String[]`, `names[0][0] = "A"`, is written as a `Text[]`'s is (it was ARR-002,
+  "indexed twice"; `String` is `Text`'s alias) (`string_alias_index_write_pass`).
+- Warnings (SYN-001, FLOW-002): `0x` with no hex digit reads as 0, and a value after `ret` in a `-> Void` function is
+  dropped. Each still compiles and runs as before; refusing them would need a decision row under D75
+  (`hex_prefix_no_digits_warn_pass`, `void_ret_value_warn_pass`).
+- Docs: `\'` and octal escapes (`"\100"` is `@`, D92) are in the escape lists of the spec, the full guide and the
+  manual, which said an unknown escape keeps its backslash; `format_float` stops at 18 decimals; `parse_bool`
+  ignores case and leading spaces.
+- `(e).round_to(2)` is now SCOPE-001 "Real has no method 'round_to'", the method error of any Real, with the hint
+  `round_to(real(total) / 3.0, ...)` (it was SYN-001 at the `.`; `method_on_value_fail`).
+- Diagnostics: a typed `let mut` (`let mut n: Int = 0;`, accepted Aether) no longer makes a program "Rust", so its own
+  error keeps its own hint (an ARR-002 drew "this is Rust ... Aether has no `mut`"); `1__000` and `1000_` are told
+  where a `_` goes, and `2.5e` that an exponent needs digits, where both were "a number has no letter at its end"
+  (`rust_hint_not_on_typed_let_mut_fail`, `digit_separator_twice_fail`, `exponent_no_digits_fail`).
+- Docs: the spec says how a Real literal out of range reads (`L.lit.14`) and that `println` of a map quotes an Int key
+  too; the full guide says the same of maps, that a slice whose target or bounds hold a call writes a copy, and the
+  FLOW-002 warning.
+
 ## 2026-12-12-1
 
 The front end on `1.21-dev`, over pscal-core `49e5fbb` and rea `b28bf96`; the language for Aether 1.2.1, bundled with PSCAL build

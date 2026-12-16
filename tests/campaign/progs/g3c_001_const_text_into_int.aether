@@ -1,0 +1,9 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=full:2216
+// note: the const sink. A top-level const whose literal has the wrong type
+// (a digit string, not a number) is TYPE-001, not a silent parse.
+const LIMIT: Int = "10";
+
+fn main() -> Void {
+    let n: Int = LIMIT + 1;
+    fx { println(n); }
+}

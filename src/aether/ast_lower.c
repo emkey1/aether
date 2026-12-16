@@ -13,6 +13,7 @@
 #include "vm/vm_fx_policy.h"   /* pscalAetherNameForBuiltin */
 #include "aether/hint_lines.h"  /* hintLineAt */
 #include "aether/js_hints.h"
+#include "aether/types.h"   /* aetherCallIsKnownVoid */
 
 static void buildArrayAppendSteps(const AST *target, AST *item, int line,
                                   AST **outSetlenStmt, AST **outIdxAssign);
@@ -2666,9 +2667,9 @@ static AST *parseTupleForwardReturn(AetherParser *p, int line) {
     if (p->current.type == REA_TOKEN_SEMICOLON || p->current.type == REA_TOKEN_RIGHT_BRACE ||
         p->current.type == REA_TOKEN_EOF) {
         char detail[256];
-        snprintf(detail, sizeof(detail), "a tuple-return function must return a %s value.", want);
-        reportAetherAstError(aetherSemanticGetSourcePath(), line, "tuple", detail,
-                             "return a tuple literal: `ret (a, b);`.");
+        /* FLOW-002, as `ret;` in any non-Void function (it was TUP-001) */
+        snprintf(detail, sizeof(detail), "return requires a value: this function returns %s.", want);
+        reportAetherAstErrorWithCode(line, "FLOW-002", detail, "return a tuple literal: `ret (a, b);`.");
         p->hadError = true;
         return NULL;
     }
@@ -2912,6 +2913,19 @@ AST *parseRet(AetherParser *p) {
         /* `ret x + ;` used to return nil from a `-> Int` function, exit 0. */
         if (!value) aetherReportMissingExpr(p, "after 'ret'");
         else aetherWarnTextTemplateValue(p, value, line);
+        /* `ret n * 2;` in a `-> Void` function: the value is dropped. FLOW-002's
+         * mirror; a warning, since an error would refuse a program that runs (D75). */
+        bool voidCall = false; /* `ret show();` with `show` Void: TYPE-001's already */
+        if (value && value->type == AST_PROCEDURE_CALL && !value->left && value->token && value->token->value) {
+            const char *rt = p->funcReturns ? bindingTableGet(p->funcReturns, value->token->value,
+                                                              strlen(value->token->value))
+                                            : NULL;
+            voidCall = (rt && strcmp(rt, "Void") == 0) || aetherCallIsKnownVoid(value);
+        }
+        if (value && !voidCall && !p->forwardScan && p->functionDepth > 0 && p->currentFunctionType == TYPE_VOID)
+            aetherSemanticReportCoded("FLOW-002", "function", line,
+                                      "this function returns nothing (`-> Void`), so the value after `ret` is "
+                                      "dropped: write `ret;`, or declare the type it returns.", 0);
     } else if (p->currentFunctionType != TYPE_VOID) {
         /* Empty `ret;` in a non-Void function. Route through the coded path so the
          * diagnostic carries a code (FLOW-002) + guide pointer, matching its
@@ -3975,6 +3989,22 @@ AST *parseLoopRangeWith(AetherParser *p, AetherLoopBodyFn bodyFn, void *bodyCtx)
     AST *outer = newASTNode(AST_COMPOUND, NULL);
     addChild(outer, buildIntCounterDecl(nameBuf, low, idLine));
 
+    /* `loop i in 0..upTo` with a Text bound was the back end's uncoded "Type
+     * mismatch: Cannot assign UNICODESTRING to integer" (the campaign,
+     * 2026-12-16). It never compiled, so an error. */
+    if (!p->forwardScan && !p->hadError) {
+        AST *bounds[2] = { low, high };
+        for (int bi = 0; bi < 2 && !p->hadError; bi++) {
+            char *tn = inferLetTypeName(p, bounds[bi]);
+            if (tn && (strcmp(tn, "Text") == 0 || strcmp(tn, "String") == 0)) {
+                reportAetherAstErrorWithCode(idLine, "TYPE-001",
+                                             "a loop range bound is an Int, but this value is Text.",
+                                             "convert it first: `parse_int(t)`.");
+                p->hadError = true;
+            }
+            free(tn);
+        }
+    }
     /* D83: a literal upper bound is inlined; any other is evaluated once,
      * after the low bound and before the step, into a hidden counter that
      * every test reads. */
@@ -4309,6 +4339,37 @@ static void aetherParLoopScan(AetherParLoopScan *s, AST *n) {
             return;
         }
     }
+    /* `items[i].name`: the field's name is a VARIABLE node in `right`, which was
+     * scanned as a captured name ("cannot tell the type of 'name'"; the
+     * campaign, 2026-12-16). Only the record side is a value. */
+    if (n->type == AST_FIELD_ACCESS) {
+        const AST *rec = n->left;
+        bool recordName = false;
+        if (rec && rec->type == AST_VARIABLE && rec->token && rec->token->value && n->token && n->token->value &&
+            strcmp(rec->token->value, s->loopName) != 0) {
+            const char *rty = bindingTableGet(s->p->bindings, rec->token->value, strlen(rec->token->value));
+            VarType rvt = TYPE_UNKNOWN;
+            const char *rrn = NULL;
+            recordName = strcmp(rec->token->value, "myself") == 0 ||
+                         (rty && mapAetherType(rty, strlen(rty), &rrn, &rvt) && rvt == TYPE_RECORD);
+        }
+        if (recordName) {
+            /* `self.scale` / `r.limit`: a field of a record every worker would
+             * share (it named the internal `myself`) */
+            const char *rn = strcmp(rec->token->value, "myself") == 0 ? "self" : rec->token->value;
+            char detail[300], hint[300];
+            snprintf(detail, sizeof(detail),
+                     "`%.40s.%.40s` reads a record the workers of `par %.40s in ...` would share; a par loop "
+                     "passes only scalars and `xs[%.40s]`.", rn, n->token->value, s->loopName, s->loopName);
+            snprintf(hint, sizeof(hint),
+                     "copy the field into a scalar before the loop, `let %.40s = %.40s.%.40s;`, and pass that.",
+                     n->token->value, rn, n->token->value);
+            aetherParLoopFail(s, detail, hint);
+            return;
+        }
+        aetherParLoopScan(s, n->left);
+        return;
+    }
     if (n->type == AST_VARIABLE && n->token && n->token->value) {
         const char *name = n->token->value;
         if (strcmp(name, s->loopName) == 0) return;
@@ -4509,7 +4570,8 @@ static AST *parseParLoop(AetherParser *p, int parLine) {
         if (!call || call->type != AST_PROCEDURE_CALL ||
             (call->token && call->token->value && aetherIsNestedFnName(p, call->token->value))) {
             bool nested = call && call->type == AST_PROCEDURE_CALL;
-            reportAetherAstError(aetherSemanticGetSourcePath(), callLine, "par",
+            /* PAR-002, the par-body form rule (the nested case was `code: null`) */
+            reportAetherAstErrorWithCode(callLine, "PAR-002",
                                  nested ? "a par loop calls top-level functions, not a nested one."
                                         : "only direct call statements are allowed inside par blocks.",
                                  nested ? "move the function out of the one it is declared in, then call it here."
@@ -4529,16 +4591,17 @@ static AST *parseParLoop(AetherParser *p, int parLine) {
                              "expected '}' to close par loop.", NULL);
         p->hadError = true;
     }
-    if (!p->hadError && calls->child_count == 0) {
-        reportAetherAstError(aetherSemanticGetSourcePath(), line, "par",
-                             "a par loop needs at least one call.", NULL);
-        p->hadError = true;
-    }
     if (p->hadError) {
         freeAST(calls); freeAST(low); freeAST(high); free(name);
         return NULL;
     }
     aetherAdvance(p); /* '}' */
+    /* `par i in 0..3 { }` does nothing, as `par { }` does (it was the uncoded
+     * "a par loop needs at least one call") */
+    if (calls->child_count == 0) {
+        freeAST(low); freeAST(high); free(name);
+        return calls;
+    }
 
     AetherParLoopScan scan;
     memset(&scan, 0, sizeof(scan));

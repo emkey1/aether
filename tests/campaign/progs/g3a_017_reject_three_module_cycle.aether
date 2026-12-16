@@ -1,0 +1,12 @@
+// campaign: area=modules oracle=reject doc=manual:2036 expect=reject=IMP-001
+// campaign: doc=full:2213
+// A cycle three modules long: the program uses ring_a, ring_a uses ring_b,
+// ring_b uses ring_c, and ring_c uses ring_a again. A module that uses itself,
+// directly or through others, is IMP-001 (CHANGELOG 2026-12-02: "a module that
+// uses itself ... IMP-001 at the module's file"; fixture use_cycle_qualified_fail
+// for a cycle of two). It must not crash, hang or print an uncoded line.
+use "ring_a";
+
+fn main() -> Void {
+    fx { println(stepA(5)); }
+}

@@ -1,0 +1,27 @@
+// campaign: area=par oracle=out doc=full:1746 spec:939 manual:2659
+type Out {
+    s: Text = "";
+}
+fn put(t: Text, o: Out) -> Void {
+    o.s = t;
+}
+fn show(t: Text) -> Void {
+    fx { println("[", t, "]"); }
+}
+fn main() -> Void {
+    let a: Text = "ab";
+    let b: Text = "cd";
+    show(a + b);
+    let x: Out = new Out();
+    let y: Out = new Out();
+    par {
+        put(a + b, x);
+        put(b + a, y);
+    }
+    let names: Text[] = ["p", "q", "r"];
+    let outs: Out[] = [new Out(), new Out(), new Out()];
+    par i in 0..3 {
+        put(a + names[i], outs[i]);
+    }
+    fx { println(x.s, " ", y.s, " ", outs[0].s, outs[1].s, outs[2].s); }
+}

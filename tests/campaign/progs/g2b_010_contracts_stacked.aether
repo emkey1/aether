@@ -1,0 +1,78 @@
+// campaign: area=contracts oracle=out doc=full:1084,1096,1100 manual:1792,1855 spec:2285
+type Account {
+    balance: Int = 0;
+    history: Int[] = [];
+    @pre amount > 0
+    @pre self.balance + amount <= 1000
+    @post self.balance >= amount
+    @post length(self.history) > 0
+    fn deposit(amount: Int) -> Void {
+        self.balance = self.balance + amount;
+        self.history = self.history + [amount];
+    }
+    @post result == self.balance
+    fn peek() -> Int { ret self.balance; }
+    @pre k >= 0
+    @post result.0 + result.1 == self.balance
+    @post result.0 <= k
+    fn split(k: Int) -> (Int, Int) {
+        let take: Int = min(k, self.balance);
+        ret (take, self.balance - take);
+    }
+}
+@pre lo <= hi
+@post result >= lo
+@post result <= hi
+@post result == x || result == lo || result == hi
+fn clampTo(x: Int, lo: Int, hi: Int) -> Int {
+    if x < lo { ret lo; }
+    if x > hi { ret hi; }
+    ret x;
+}
+@pre length(xs) > 0
+@post all v in result: v >= 0
+@post length(result) == length(xs)
+fn absAll(xs: Int[]) -> Int[] {
+    let out: Int[] = [];
+    loop x in xs { out = out + [abs(x)]; }
+    ret out;
+}
+@post result.0 <= result.1
+@post result.1 - result.0 >= 0
+fn ordered(a: Int, b: Int) -> (Int, Int) {
+    if a <= b { ret (a, b); }
+    ret (b, a);
+}
+@pre s != ""
+@post length(result) == length(s) * 2
+@post starts_with(result, s)
+fn doubled(s: Text) -> Text { ret s + s; }
+@post result
+fn truthy(n: Int) -> Bool { ret n != 0 || true; }
+@post result == n * 2 + 2
+fn useResult(n: Int) -> Int {
+    let result: Int = n + 1;
+    ret result * 2;
+}
+@pre all c in s: c != " "
+@post result >= 0.0
+fn ratio(s: Text, n: Int) -> Real { ret length(s) / (n * 1.0); }
+fn main() -> Void {
+    let a: Account = new Account();
+    a.deposit(300);
+    a.deposit(700);
+    let (x, y) = a.split(250);
+    let (p, q) = ordered(9, -2);
+    let (p2, q2) = ordered(4, 4);
+    let ys: Int[] = absAll([-3, 0, 4]);
+    let rest = a.split(5000);
+    @pre k >= 0
+    @post result >= k
+    fn sq(k: Int) -> Int { ret k * k; }
+    fx {
+        println(a.peek(), " ", length(a.history), " ", x, " ", y, " ", rest.0 - 1000, rest.1);
+        println(clampTo(-5, 0, 10), clampTo(5, 0, 10), clampTo(50, 0, 10), clampTo(3, 3, 3));
+        println(p, " ", q, " ", p2, q2, " ", ys[0], ys[1], ys[2], " ", doubled("ab"), " ", truthy(0), " ", useResult(3));
+        println(sq(0), " ", sq(1), " ", sq(12), " ", ratio("abc", 4));
+    }
+}

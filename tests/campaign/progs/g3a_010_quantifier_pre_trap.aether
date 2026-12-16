@@ -1,0 +1,15 @@
+// campaign: area=modules oracle=out doc=manual:1795 expect=trap=CON-001
+// campaign: doc=full:2294
+// A module export's quantifier precondition (`@pre all x in xs: x >= 0`) holds
+// for the first call and fails for the second, a negative in the middle of the
+// array: the run stops with CON-001 (manual:1793-1812) after the first line,
+// and nothing after the failing call prints.
+use "guarded_sum";
+
+fn main() -> Void {
+    let ok: Int[] = [2, 3];
+    let bad: Int[] = [5, -1, 7];
+    fx { println(sumNonNeg(ok)); }
+    fx { println(GuardedSum.sumNonNeg(bad)); }
+    fx { println("unreachable"); }
+}

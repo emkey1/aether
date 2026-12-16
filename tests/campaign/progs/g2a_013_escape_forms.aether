@@ -1,0 +1,18 @@
+// campaign: area=text oracle=twin doc=full:293,294,295,296,297 manual:459,460,461,462,463,464,465,466,467,468,469 spec:180,181,182,183
+// Escape spellings: \xNN takes exactly two digits, \uXXXX exactly four, upper
+// and lower case hex, \u{...} with any digit count, a surrogate pair joining,
+// the forms that keep their backslash, escaped backslashes, single quotes, and
+// adjacent literals of both quote kinds joining.
+fn main() -> Void {
+    let a: Text = "\x41BC|\xe9\xE9|\u0041BC|\u00e9\u00E9t|\U0001f600\U0001F600|\u{41}\u{0041}\u{e9}\u{1f600}\u{000001F600}";
+    let b: Text = "\uD83D\uDE00|\u00|\u{}|\u{name}|\u{41|\q\a\b|\\u00e9|\\\"|\\x41";
+    let c: Text = 'single "dq" ok' " + " "double 'sq' ok" 'x';
+    let d: Text = "ab" "cd" 'ef'   "";
+    fx {
+        println(a, " ", length(a));
+        println(b, " ", length(b));
+        println(c, " ", length(c));
+        println(d, " ", length(d), " ", "\t" == chr(9), " ", "\r" == chr(13), " ", "\x7f" == chr(127), " ", "\u{10FFFF}" == chr(1114111));
+        println(length("\U0001F600"), " ", length("\uD83D\uDE00"), " ", "\uD83D\uDE00" == "😀", " ", ord("\u{1F600}"), " ", ord("\xff"));
+    }
+}

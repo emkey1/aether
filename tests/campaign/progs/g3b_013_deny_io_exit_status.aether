@@ -1,0 +1,33 @@
+// campaign: area=sandbox oracle=self expect=rc=42 doc=manual:2745,2749,2779
+type Part {
+    s: Int = 0;
+}
+@pre n >= 0
+@post result >= 0
+fn tri(n: Int) -> Int {
+    ret n * (n + 1) div 2;
+}
+fn fill(p: Part, a: Int, b: Int) -> Void {
+    let t: Int = 0;
+    loop i in a..b { t = t + i; }
+    p.s = t;
+}
+fn main() -> Int {
+    let lo: Part = new Part();
+    let hi: Part = new Part();
+    par {
+        fill(lo, 0, 50);
+        fill(hi, 50, 100);
+    }
+    let rows: Part[] = [new Part(), new Part(), new Part()];
+    par i in 0..3 {
+        fill(rows[i], 0, i + 1);
+    }
+    let xs: Int[] = [1, 2, 3, 4, 5];
+    let mid: Int[] = xs[1..4];
+    let total: Int = lo.s + hi.s;
+    if total != tri(99) { ret 3; }
+    if rows[2].s != 3 || rows[1].s != 1 { ret 4; }
+    if sum(mid) != 9 { ret 5; }
+    ret total div 100 - 7;
+}

@@ -1,0 +1,14 @@
+// campaign: area=modules oracle=out doc=manual:2708 expect=trap=AETH-RUNTIME-DENIED
+// campaign: doc=full:1834
+// Under `--deny clock` (NAME.flags) a module's `has_builtin` probe answers false
+// for clock_ms (full:1830-1836; manual:2751), and the module's own call of
+// clock_ms inside its `fx` stops the run with AETH-RUNTIME-DENIED
+// (manual:2708-2737: "stops with an error at the first call the list denies";
+// `clock` refuses clock_ms). Printing is not denied, so the first line shows.
+use "stamp";
+
+fn main() -> Void {
+    fx { println("can time: ", canTime()); }
+    fx { println("elapsed ", elapsedSince(0) >= 0); }
+    fx { println("unreachable"); }
+}

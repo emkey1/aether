@@ -1,0 +1,7 @@
+// One key written twice in another form compiled silently, the last value
+// winning: a warning now (an error would refuse a program that runs, D75).
+fn main() -> Void {
+    let a: Map[Int, Text] = {-1: "a", 2: "b", -1: "c"};
+    let b: Map[Int, Text] = {0xff: "x", 255: "y"};
+    fx { println(a, " ", b); }
+}

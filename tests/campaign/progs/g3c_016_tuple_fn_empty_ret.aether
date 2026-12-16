@@ -1,0 +1,15 @@
+// campaign: area=diag oracle=reject expect=reject=FLOW-002 doc=full:2300
+// note: a `ret;` with no value in a non-Void function is FLOW-002 (full:2300); a
+// tuple-return function is non-Void too.
+fn bounds(xs: Int[]) -> (Int, Int) {
+    if length(xs) == 0 {
+        ret;
+    }
+    ret (min_of(xs), max_of(xs));
+}
+
+fn main() -> Void {
+    let xs: Int[] = [4, 1, 9];
+    let (lo, hi) = bounds(xs);
+    fx { println(lo, " ", hi); }
+}

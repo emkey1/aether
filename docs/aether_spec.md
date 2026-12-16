@@ -178,8 +178,8 @@ fn main() -> Void {
   (`0xffffffffffffffff` is -1).
 - **Real**: digits with a `.` and an optional exponent (`2.5e2`). `.5` and `2.`
   are accepted.
-- **Text**: `"..."` or `'...'`, on one line. Escapes: `\n`, `\t`, `\r`, `\"`,
-  `\\`, `\xNN` (the code point with that code, D92), `\uXXXX`, `\UXXXXXXXX` and `\u{H..H}` (a code point,
+- **Text**: `"..."` or `'...'`, on one line. Escapes: `\n`, `\t`, `\r`, `\"`, `\'`,
+  `\\`, `\xNN` and octal `\N` to `\NNN` (the code point with that code, D92), `\uXXXX`, `\UXXXXXXXX` and `\u{H..H}` (a code point,
   stored as UTF-8). An unknown escape keeps its backslash. Adjacent Text
   literals join.
 - **Bool**: `true`, `false` (lower case). **nil** is the empty record reference.
@@ -303,6 +303,20 @@ café 1 😀 😀 \u{name}
 fn main() -> Void {
     fx { println("\u{110000}"); }
 }
+```
+
+A Real literal is read as the nearest IEEE double: one past the largest Real is
+`inf` and one below the smallest subnormal is `0.0`, with no message (an Int
+literal out of range is SYN-001, `L.lit.7`).
+
+```aether @ok id=L.lit.14
+fn main() -> Void {
+    fx { println(1e400, " ", -1e400, " ", 1e-400, " ", 5e-324); }
+}
+```
+
+```text
+inf -inf 0.0 5e-324
 ```
 
 ---
@@ -647,8 +661,9 @@ inserts or overwrites, and the functions are `has(m, k)`, `get(m, k, default)`,
 `remove(m, k)` (no-op when absent), `keys(m)`, `values(m)` (both in insertion
 order) and `length(m)`. `loop k in m` visits a snapshot of the keys. `==`
 compares key sets and values, ignoring order. `println(m)` prints
-`{"k": v, ...}` in insertion order, Text quoted and Real in its shortest
-round-trip form; a map whose values are records has no printed form (TYPE-001).
+`{"k": v, ...}` in insertion order, each key quoted (an Int key too, `{"7": v}`,
+since the runtime keeps a key's decimal text), Text values quoted and Real in its
+shortest round-trip form; a map whose values are records has no printed form (TYPE-001).
 Every map operation is pure. There are no methods on a map (`m.get(k)` is
 SCOPE-001 naming the function), and `Dict[...]`, `Set[...]` are TYPE-002.
 
@@ -1445,7 +1460,7 @@ MapLit     = "{" [ Expr ":" Expr { "," Expr ":" Expr } [ "," ] ] "}" ;
 Quantifier = ( "all" | "any" ) Ident "in" ( Range | AddExpr ) ":" Expr ;
 Call       = Ident "(" [ Args ] ")" ;
 Args       = Arg { "," Arg } ;
-Arg        = Expr [ ":" Expr [ ":" Expr ] ] ;
+Arg        = Expr [ ":" Digits [ ":" Digits ] ] ;
 ArrayLit   = "[" [ Expr { "," Expr } ] "]" | "[" Expr ";" Expr "]" ;
 RecordLit  = Ident "{" [ Ident ":" Expr { "," Ident ":" Expr } ] "}" ;
 NewExpr    = "new" Ident ( "(" ")" | "{" [ Ident ":" Expr { "," Ident ":" Expr } ] "}" ) ;
@@ -1938,6 +1953,8 @@ An argument's `:width` and `:width:precision` suffixes are allowed only in
 `print`/`println`; they right-align in at least `width` columns and give a Real
 `precision` decimals. Decision D33 makes the width a minimum for every type,
 counted in characters, and prints Bool in lower case with or without a width.
+Both are digits written in the call (`x:8:2`, and `x:.2` for `x:0:2`), at most
+65534; a name or an expression there, or a larger number, is SYN-001.
 
 ```aether @ok id=G.Arg.1
 fn main() -> Void {

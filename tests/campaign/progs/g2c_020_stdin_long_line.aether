@@ -1,0 +1,17 @@
+// campaign: area=io oracle=twin doc=full:2451,2452,2464
+// note: read_line on a 70,001-character line (past any 4K/64K buffer), blank lines and
+// note: tabs kept; read_all_stdin takes the rest; both give "" once input is exhausted
+fn main() -> Void {
+    fx {
+        let a: Text = read_line();
+        let b: Text = read_line();
+        let c: Text = read_line();
+        let d: Text = read_line();
+        let e: Text = read_line();
+        println(length(a), " ", a[length(a) - 1], " ", a[0..3], " [", b, "] [", c, "] ", length(c), " [", d, "] ", parse_int(e) + 1);
+        let rest: Text = read_all_stdin();
+        let parts: Text[] = split(rest, "\n");
+        println(length(rest), " ", length(parts), " [", parts[length(parts) - 1], "] ", join(parts, "|"));
+        println("[", read_line(), "] [", read_all_stdin(), "] [", read_line(), "]");
+    }
+}

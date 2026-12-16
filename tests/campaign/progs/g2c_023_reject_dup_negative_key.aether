@@ -1,0 +1,7 @@
+// campaign: area=maps oracle=reject expect=reject=NAME-001 doc=full:1518
+// note: a key written twice in one literal is NAME-001 ({7: .., 7: ..} is); here the
+// note: repeated key is the negative -1, written the same way both times
+fn main() -> Void {
+    let m: Map[Int, Text] = {-1: "a", 2: "b", -1: "c"};
+    fx { println(length(m), " ", m); }
+}

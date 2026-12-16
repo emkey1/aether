@@ -1,0 +1,8 @@
+// campaign: area=sandbox oracle=out doc=full:978,2964
+// realtimeclock() is a Real (the guide said Int until 2026-12-16-2).
+fn main() -> Void {
+    let secs: Real = 0.0;
+    fx { secs = realtimeclock(); }
+    let later: Bool = secs > 1700000000.0;
+    fx { println(later, " ", has_builtin("system", "realtimeclock")); }
+}

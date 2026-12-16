@@ -1,0 +1,11 @@
+// campaign: area=pure oracle=reject expect=reject=ANN-001 doc=manual:1320 full:871
+@pure
+fn clampDbg(n: Int) -> Int {
+    if n > 1000000 {
+        fx { let seen: Int = n; }
+    }
+    ret min(n, 100);
+}
+fn main() -> Void {
+    fx { println(clampDbg(5)); }
+}

@@ -1,0 +1,11 @@
+// campaign: area=diag oracle=reject expect=reject=FX-001|ANN-001 doc=full:19
+// note: `file_exists` is effectful (full:19, FX-001), and a contract cannot hold
+// an `fx` block, so an effect in a @pre is refused. The @pre is line 4.
+@pre file_exists(path)
+fn load(path: Text) -> Int {
+    ret length(path);
+}
+
+fn main() -> Void {
+    fx { println(load("data.txt")); }
+}

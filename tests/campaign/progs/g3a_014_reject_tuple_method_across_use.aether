@@ -1,0 +1,15 @@
+// campaign: area=modules oracle=reject doc=full:503 expect=reject=TUP-001
+// campaign: doc=spec:564
+// A tuple-returning method of a module's exported type, bound to one name in
+// the program (`let t = s.ends();`, legal for a method of the same file).
+// "When the values do not come from a direct call to a defined top-level
+// tuple-return function or method of the same file (for example ... another
+// module's function ...), the compiler reports TUP-001" (full:503-506); "a
+// tuple does not cross `use`" (spec:564). The method itself exists.
+use "spans_m";
+
+fn main() -> Void {
+    let s: Span = span(2, 9);
+    let t = s.ends();
+    fx { println(t.0, " ", t.1, " ", s.width()); }
+}

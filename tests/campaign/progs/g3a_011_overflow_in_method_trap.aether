@@ -1,0 +1,15 @@
+// campaign: area=modules oracle=out doc=full:307 expect=trap=AETH-RUNTIME-INT-OVERFLOW
+// campaign: doc=full:337
+// Int edges inside a module: `1 << 63` is the minimum Int with no error
+// (full:337), a product just under the maximum is fine, and the next product,
+// made inside a method of the module's type, leaves the 64-bit range and stops
+// with AETH-RUNTIME-INT-OVERFLOW (full:307).
+use "wide_acc";
+
+fn main() -> Void {
+    let a: Acc = start(3037000499);
+    fx { println(minInt()); }
+    fx { println(a.mulBy(3037000499)); }
+    fx { println(a.mulBy(2)); }
+    fx { println("unreachable"); }
+}

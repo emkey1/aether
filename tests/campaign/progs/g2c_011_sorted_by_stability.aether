@@ -1,0 +1,36 @@
+// campaign: area=records oracle=twin doc=full:1406,1423 manual:1126
+// note: sorted_by / sorted_by_desc on Int, Real and Text fields with ties, MIN/MAX keys,
+// note: the empty array, and the documented two-key idiom (minor key first, both stable)
+type Row {
+    id: Int;
+    name: Text;
+    w: Real;
+    k: Int;
+}
+fn mk(id: Int, name: Text, w: Real, k: Int) -> Row {
+    ret new Row { id: id, name: name, w: w, k: k };
+}
+fn show(tag: Text, rs: Row[]) -> Void {
+    fx {
+        print(tag, ":");
+        loop r in rs { print(" ", r.id); }
+        println("");
+    }
+}
+fn main() -> Void {
+    let rs: Row[] = [mk(1, "b", 0.5, 2), mk(2, "a", -1.0, 2), mk(3, "b", 0.5, 1),
+                     mk(4, "", 1e10, 2), mk(5, "a", -1.0, -9223372036854775808),
+                     mk(6, "B", 0.5, 9223372036854775807), mk(7, "é", -0.0, 0), mk(8, "e", 0.0, 0)];
+    show("name", sorted_by(rs, "name"));
+    show("name_desc", sorted_by_desc(rs, "name"));
+    show("w", sorted_by(rs, "w"));
+    show("w_desc", sorted_by_desc(rs, "w"));
+    show("k", sorted_by(rs, "k"));
+    show("k_desc", sorted_by_desc(rs, "k"));
+    show("name_then_w", sorted_by(sorted_by_desc(rs, "w"), "name"));
+    show("k_then_name", sorted_by_desc(sorted_by(rs, "name"), "k"));
+    let none: Row[] = [];
+    show("empty", sorted_by(none, "id"));
+    show("one", sorted_by_desc([rs[3]], "w"));
+    show("orig", rs);
+}

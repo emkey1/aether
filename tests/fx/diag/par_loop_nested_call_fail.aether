@@ -1,0 +1,5 @@
+// A nested fn called from a par loop: coded PAR-002 (it was code: null).
+fn main() -> Void {
+    fn inner(k: Int) -> Void { }
+    par i in 0..3 { inner(i); }
+}

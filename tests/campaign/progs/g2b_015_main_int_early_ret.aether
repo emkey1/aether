@@ -1,0 +1,17 @@
+// campaign: area=flow oracle=out expect=rc=7 doc=full:269 manual:2778 spec:2414
+fn main() -> Int {
+    let grid: Int[][] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+    fn over(v: Int) -> Bool { ret v * 2 > 12; }
+    loop r in 0..length(grid) {
+        loop c in 0..length(grid[r]) {
+            let v: Int = grid[r][c];
+            fx { print(v, " "); }
+            if over(v) {
+                fx { println("stop"); }
+                ret if r == 2 { v } else { 100 + v };
+            }
+        }
+    }
+    fx { println("not reached"); }
+    ret 0;
+}

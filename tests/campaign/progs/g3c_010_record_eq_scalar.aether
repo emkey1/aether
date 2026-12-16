@@ -1,0 +1,15 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=spec:2292
+// note: records compare field by field with a record of their own type; a record
+// against a different type is TYPE-001 (spec:2292, two record types), and so is a
+// Text against an Int (the scalar rule). A record against an Int never compares.
+type Point {
+    x: Int;
+    y: Int;
+}
+
+fn main() -> Void {
+    let p: Point = new Point { x: 0, y: 0 };
+    if p == 0 {
+        fx { println("origin"); }
+    }
+}

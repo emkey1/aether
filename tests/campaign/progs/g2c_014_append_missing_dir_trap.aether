@@ -1,0 +1,11 @@
+// campaign: area=io oracle=trap expect=trap=AETH-RUNTIME-FILE doc=full:2445,2446,2460
+// note: try_append_file returns false where append_file stops with AETH-RUNTIME-FILE
+fn main() -> Void {
+    fx {
+        write_file("ok.txt", "x");
+        append_file("ok.txt", "");
+        println(read_file("ok.txt"), " ", try_append_file("nodir/a.txt", "y"), " ", try_write_file("nodir/a.txt", "y"), " ", file_exists("nodir/a.txt"));
+        append_file("nodir/a.txt", "y");
+        println("unreachable");
+    }
+}

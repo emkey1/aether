@@ -1,0 +1,42 @@
+// campaign: area=text oracle=twin doc=full:1397,1398,1401,1402,1403 manual:1399,1400
+// Text compares by code point. Above U+FFFF that differs from UTF-16 order:
+// U+E000 and U+FFFD sort BELOW U+10000 and emoji by code point, but above them
+// in UTF-16. Checked through <, sorted, sorted_desc, min_of, max_of,
+// binary_search, lower_bound, unique and sorted_by on a Text field.
+type Tag {
+    label: Text;
+    rank: Int;
+}
+
+fn firstCode(w: Text) -> Int {
+    if length(w) == 0 {
+        ret -1;
+    }
+    ret ord(w[0]);
+}
+
+fn main() -> Void {
+    let ws: Text[] = ["\u{FFFD}", "\u{10000}", "\u{E000}", "😀", "\u{FFFF}", "z", "\u{10FFFF}", "", "\u{7FF}", "\u{800}", "a\u{10000}", "a\u{FFFD}", "😀a", "😀"];
+    let s: Text[] = sorted(ws);
+    let d: Text[] = sorted_desc(ws);
+    let u: Text[] = unique(s);
+    fx {
+        loop w in s { print(length(w), ":", firstCode(w), " "); }
+        println("");
+        loop w in d { print(firstCode(w), " "); }
+        println("");
+        loop w in u { print(firstCode(w), " "); }
+        println("");
+        println("\u{E000}" < "\u{10000}", " ", "\u{FFFD}" < "😀", " ", "a\u{FFFD}" < "a\u{10000}", " ", "😀" > "\u{FFFF}", " ", "\u{7FF}" < "\u{800}", " ", "😀" <= "😀a", " ", "😀" != "😀a");
+        println(firstCode(min_of(ws)), " ", ord(max_of(ws)), " ", binary_search(s, "😀"), " ", lower_bound(s, "\u{F000}"), " ", lower_bound(s, "\u{10FFFF}\u{10FFFF}"), " ", binary_search(s, "\u{D7FF}"));
+    }
+    let tags: Tag[] = [new Tag { label: "\u{FFFD}", rank: 1 }, new Tag { label: "😀", rank: 2 }, new Tag { label: "\u{E000}", rank: 3 }, new Tag { label: "\u{1F600}", rank: 4 }, new Tag { label: "\u{10000}", rank: 5 }];
+    let byLabel: Tag[] = sorted_by(tags, "label");
+    let byLabelDesc: Tag[] = sorted_by_desc(tags, "label");
+    fx {
+        loop t in byLabel { print(t.rank); }
+        print(" ");
+        loop t in byLabelDesc { print(t.rank); }
+        println("");
+    }
+}

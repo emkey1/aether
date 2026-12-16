@@ -1,0 +1,18 @@
+// Guards the Text-join argument fix: `+` of untyped element reads stays an Int,
+// so the `&` after it is bitwise (a first version gave `0 1` on the first line).
+fn main() -> Void {
+    let v: Int[] = [134, -107, -9223372036854775807 - 1, 64];
+    let a: Int = 134 + -107 & ((-9223372036854775807 - 1) ^ 64);
+    let b: Int = v[0] + v[1] & (v[2] ^ v[3]);
+    let s: Int = v[0] + v[1];
+    let x: Int = v[2] ^ v[3];
+    fx { println(a, " ", b, " ", s, " ", x, " ", s & x, " ", 27 & x); }
+    main2();
+}
+fn main2() -> Void {
+    let xs: Int[] = [1, 2];
+    let ts: Text[] = ["a", "b"];
+    let t: Text = "z";
+    let n: Int = 5;
+    fx { println(xs[0] + xs[1] & 3, " ", ts[0] + ts[1], " ", t + n, " ", n + t, " ", ts[0] + xs[1]); }
+}

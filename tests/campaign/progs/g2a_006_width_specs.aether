@@ -1,0 +1,22 @@
+// campaign: area=text oracle=twin doc=full:938,939,940,941,942 spec:1952,1953,1954,1955,2400
+// x:w and x:w:p on negatives, zero, Int extremes, huge and tiny Reals, Text of
+// emoji and combining marks, Bool, and widths smaller than the text.
+fn main() -> Void {
+    let ints: Int[] = [0, -7, 42, -9223372036854775807 - 1, 9223372036854775807];
+    let reals: Real[] = [0.0, -0.0, -3.14159, 1e20, 1e-7, 2.5, -1234.5678];
+    let texts: Text[] = ["", "a", "😀", "é", "日本", "abcdefgh"];
+    fx {
+        loop n in ints {
+            println("[", n:1, "][", n:4, "][", n:6, "][", n:0:2, "][", n:8:3, "][", n:18, "]");
+        }
+        loop r in reals {
+            println("[", r:1, "][", r:9, "][", r:0:0, "][", r:9:2, "][", r:2:3, "][", r:6:2, "][", r:.3, "]");
+        }
+        loop t in texts {
+            println("[", t:0, "][", t:1, "][", t:3, "][", t:6, "]");
+        }
+        println("[", true:6, "][", false:1, "][", false:0, "][", true, "]");
+        print(-5:4, "|", 0.5:4:0, "|", 1.5:4:0, "|", -0.4:3:0, "|");
+        println("");
+    }
+}

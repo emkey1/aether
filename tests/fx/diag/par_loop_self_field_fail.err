@@ -1,0 +1,4 @@
+:8: [PAR-001]
+`self.scale` reads a record
+let scale = self.scale;
+!myself

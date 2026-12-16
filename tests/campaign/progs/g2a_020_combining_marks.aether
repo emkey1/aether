@@ -1,0 +1,26 @@
+// campaign: area=text oracle=twin doc=full:1124,1125,1126,1131,1132 manual:1354,1355,1396,1397
+// A combining mark is a character of its own: "cafe" + U+0301 is five long,
+// is not equal to the precomposed "café", reverses with the mark first, and
+// indexes, slices, splits, sorts and pads one code point at a time.
+fn main() -> Void {
+    let mark: Text = chr(769);
+    let s: Text = "cafe\u{301}";
+    let pre: Text = "caf\u{e9}";
+    let ws: Text[] = ["\u{e9}", "e\u{301}", "f", "e", "e\u{301}\u{301}", "E\u{301}"];
+    let n: Int = 0;
+    loop ch in s {
+        n = n + 1;
+    }
+    fx {
+        println(length(s), " ", length(pre), " ", s == pre, " ", s[4] == mark, " ", ord(s[4]), " ", n);
+        println("[", reversed(s), "] [", s[..4], "] [", s[3..], "] [", upper(s), "] [", trim(mark + " x " + mark), "]");
+        println(index_of(s, mark), " ", count(s + s, mark), " ", contains(pre, "e"), " ", starts_with(s, "cafe"), " ", ends_with(s, mark), " ", length(split(s + s, mark)));
+        println("[", replace(s, mark, ""), "] [", replace(pre, "\u{e9}", "e" + mark), "] ", replace(pre, "\u{e9}", "e" + mark) == s);
+        let sw: Text[] = sorted(ws);
+        loop w in sw {
+            print("<", w, ":", length(w), ">");
+        }
+        println("");
+        println("e" + mark < "\u{e9}", " ", min_of(ws), " ", max_of(ws), " [", s:6, "] [", mark:2, "]");
+    }
+}

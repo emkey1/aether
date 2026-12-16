@@ -1,0 +1,58 @@
+// campaign: area=par oracle=self meta=-par doc=manual:2309,2312,2613 full:985
+type R {
+    draws: Int[] = [];
+    reals: Int = 0;
+}
+fn roll(r: R, n: Int) -> Void {
+    loop i in 0..n {
+        let v: Int = 0;
+        let x: Real = 0.0;
+        let one: Int = 0;
+        fx {
+            v = random(100);
+            x = random();
+            one = random(1);
+        }
+        r.draws = r.draws + [v];
+        if x >= 0.0 && x < 1.0 && one == 0 { r.reals = r.reals + 1; }
+    }
+}
+fn joinInts(xs: Int[]) -> Text {
+    let t: Text = "";
+    loop x in xs { t = t + int_to_text(x) + ","; }
+    ret t;
+}
+fn main() -> Void {
+    let a: R = new R();
+    let b: R = new R();
+    let first: Int = 0;
+    fx { first = random(100); }
+    par {
+        roll(a, 40);
+        roll(b, 40);
+    }
+    let second: Int = 0;
+    let third: Int = 0;
+    fx {
+        second = random(100);
+        third = random(6);
+    }
+    let same: Int = 0;
+    let inRange: Bool = true;
+    loop i in 0..40 {
+        if a.draws[i] == b.draws[i] { same = same + 1; }
+        if a.draws[i] < 0 || a.draws[i] >= 100 || b.draws[i] < 0 || b.draws[i] >= 100 { inRange = false; }
+    }
+    fx {
+        if first != 42 || second != 49 || third != 5 {
+            println("FAIL main-thread stream moved by par draws: ", first, " ", second, " ", third, " (manual: 42 49 5)");
+        } else {
+            println("main stream ok");
+        }
+        if same > 8 { println("FAIL branches drew the same stream: ", same, " of 40"); }
+        if !inRange { println("FAIL random(100) out of [0, 100)"); }
+        if a.reals != 40 || b.reals != 40 { println("FAIL random() or random(1) out of range"); }
+        println("a ", joinInts(a.draws));
+        println("b ", joinInts(b.draws));
+    }
+}

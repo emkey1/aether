@@ -1,0 +1,10 @@
+// A Text loop range bound was the back end's uncoded "Type mismatch: Cannot
+// assign UNICODESTRING to integer" (the campaign, 2026-12-16).
+fn main() -> Void {
+    let upTo: Text = "3";
+    let total: Int = 0;
+    loop i in 0..upTo {
+        total = total + i;
+    }
+    fx { println(total); }
+}

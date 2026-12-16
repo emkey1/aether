@@ -1,0 +1,12 @@
+// `[m; n]` with a map was TYPE-001 "the same ... record in every slot"; a map is
+// a value, so each slot is its own copy (the campaign, 2026-12-16).
+fn main() -> Void {
+    let e: Map[Text, Int] = {"a": 1};
+    let fill: Map[Text, Int][] = [e; 3];
+    fill[0]["a"] = 5;
+    fill[2]["b"] = 2;
+    e["a"] = 9;
+    let z: Map[Int, Text][] = [{}; 2];
+    z[1][4] = "x";
+    fx { println(length(fill), " ", fill[0], " ", fill[1], " ", fill[2], " ", e, " ", length(z[0]), " ", z[1]); }
+}

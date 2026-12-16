@@ -1,0 +1,7 @@
+// campaign: area=text oracle=reject expect=reject=SYN-001 doc=spec:286,287,288,289
+// Braces hold a whole code point, so a surrogate in braces is rejected and two
+// braced halves do not join into one character (unlike \uD83D\uDE00).
+fn main() -> Void {
+    let s: Text = "\u{D83D}\u{DE00}";
+    fx { println(s, " ", length(s)); }
+}

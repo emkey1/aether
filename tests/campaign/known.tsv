@@ -1,5 +1,30 @@
 # program	kind	finding (see the campaign report; a row is a triaged finding, not a new one)
-h021_text_index_write	meta-synonyms	F1
+# Engine fixes on pscal-core campaign-fixes wait for the pin; on a build from that branch they pass.
 h022_ord_chr	wrong-output	F8
-h031_tuples	meta-lap-args	F9
-h031_tuples	meta-lap-indent0	F4
+g2a_004_hex_bin_bitcount	wrong-output	F17 int_to_hex/int_to_bin padding stopped at 64 (pin)
+g2b_025_compound_assign	diff-cache-read	F18 cached run lost a record's vtable slot (pin)
+g2b_019_const_real_mixed	uncoded	F19 Real const with an Int operand (pin)
+g2b_019_const_real_mixed	rejects-valid	F19 (pin)
+g2b_019_const_real_mixed	wrong-output	F19 (pin)
+g2b_012_void_post_after_ret	trap-missing	F15 Void @post skipped on `ret;` (backlog probe; owner's row)
+g2b_012_void_post_after_ret	wrong-output	F15
+g2b_018_const_decls	wrong-output	F20 `/` in a const is Int division (warning now; owner's row)
+g2c_009_map_element_array_param	wrong-output	F21 map element to a writing array parameter (warning now; owner's row)
+g2c_019_file_lines_edges	wrong-output	F22 read_lines drops a lone `\r` ending the file (low; doc nuance)
+g2c_023_reject_dup_negative_key	accepts-invalid	F23 same key in another form (warning now; owner's row)
+g3a_013_reject_fn_case_of_imported_fn	wrong-code	F24 a case-only clash with an imported fn is SCOPE-001, NAME-001 in one file (ideas: names differing only by case)
+g3b_017_reject_par_shared_after_64	accepts-invalid	F25 PAR-001's sharing check stops at 64 branches (low)
+g3c_005_compound_text_into_int	accepts-invalid	F26 compound assignment operand check (warning now; owner's row)
+g3c_006_compound_text_into_int_element	accepts-invalid	F26
+g3c_009_text_index_bool	accepts-invalid	F27 Bool index (warning now; owner's row)
+g3c_010_record_eq_scalar	accepts-invalid	F28 record compared with a scalar (warning now; owner's row)
+g3c_011_record_ordering	accepts-invalid	F28 records ordered with `<` (warning now; owner's row)
+g3c_012_method_arity	accepts-invalid	F29 a method's arity is checked at run time (coded AETH-RUNTIME-ARG-COUNT)
+g3c_013_element_method_unknown	accepts-invalid	F29 an element receiver's unknown method is checked at run time
+g2b_018_const_decls	unexpected-diag	F20
+g2c_009_map_element_array_param	unexpected-diag	F21
+g2c_012_map_row_array_param	unexpected-diag	F21
+g2c_012_map_row_array_param	wrong-output	F21
+g2b_004_nested_fn_shadowed_call	rejects-valid	F5 deliberate SCOPE-001 for a call where a block shadows a captured name (guide says so since 2026-12-16-2)
+g2b_004_nested_fn_shadowed_call	wrong-output	F5
+g2b_022_reject_nested_call_before_decl	accepts-invalid	F4 a nested fn called before its declaration runs (guide: after); harmless, owner

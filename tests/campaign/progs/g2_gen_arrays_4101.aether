@@ -1,0 +1,82 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=4101 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [-7, 1];
+    let x1: Int[] = [];
+    let x2: Int[] = [-11, -5];
+    x2[1] = -98;
+    show("k0", x2);
+    let c1: Int[] = [-3; 5];
+    show("k1", c1);
+    fx { println("k2=", contains(x2, -98)); }
+    x0[0] = 16;
+    show("k3", x0);
+    x1 += [5, 2, 3];
+    show("k4", x1);
+    let c5: Int[] = unique(x2);
+    show("k5", c5);
+    let c6: Int[] = reversed(x0);
+    show("k6", c6);
+    let c7: Int[] = [5; 5];
+    show("k7", c7);
+    x2 = x2 + [];
+    show("k8", x2);
+    fx { println("k9=", sum(x0)); }
+    x0[0..1] = [-8, -1];
+    show("k10", x0);
+    let c11: Int[] = x0[0..2];
+    show("k11", c11);
+    let c12: Int[] = reversed(x1);
+    show("k12", c12);
+    let c13: Int[] = x2[2..];
+    show("k13", c13);
+    let c14: Int[] = x2[..1];
+    show("k14", c14);
+    x2 += [-9, -8];
+    show("k15", x2);
+    x2 += [2, -6];
+    show("k16", x2);
+    let c17: Int[] = reversed(x1);
+    show("k17", c17);
+    let c18: Int[] = x0[2..3];
+    show("k18", c18);
+    let c19: Int[] = sorted(x1);
+    fx { println("k19=", lower_bound(c19, 2)); }
+    fx { println("k20=", contains(x1, 2)); }
+    x2[3..4] = [3, 9, -4];
+    show("k21", x2);
+    grow(x2, -2);
+    show("k22", x2);
+    x0[2] = 28;
+    show("k23", x0);
+    x2[3..7] = [5, -9];
+    show("k24", x2);
+    x0[2] = -41;
+    show("k25", x0);
+    let c26: Int[] = x1[0..];
+    show("k26", c26);
+    let g27: Int[][] = [x1, x0];
+    let h27: Int[][] = g27;
+    h27[1] = h27[1] + [5];
+    show("k27a", g27[1]);
+    show("k27b", h27[1]);
+}

@@ -1,0 +1,8 @@
+// An empty par loop does nothing, as `par { }` does (it was the uncoded "a par
+// loop needs at least one call").
+fn work(i: Int) -> Void { }
+fn main() -> Void {
+    par i in 0..3 { }
+    fn inner(k: Int) -> Void { }
+    fx { println("ok"); }
+}

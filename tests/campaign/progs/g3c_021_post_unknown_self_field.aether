@@ -1,0 +1,14 @@
+// campaign: area=diag oracle=reject expect=reject=FIELD-002 doc=full:2240
+// note: a method's @post may name self.field (full:1087), but only a declared
+// one: `self.w` on a type whose field is `v` is FIELD-002. The contract is on
+// line 7; the build should point there.
+type Cell {
+    v: Int;
+    @post result == self.w
+    fn get() -> Int { ret self.v; }
+}
+
+fn main() -> Void {
+    let c: Cell = new Cell { v: 2 };
+    fx { println(c.get()); }
+}

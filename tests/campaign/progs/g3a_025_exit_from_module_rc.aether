@@ -1,0 +1,20 @@
+// campaign: area=modules oracle=out doc=manual:2778 expect=rc=3
+// campaign: doc=manual:2782
+// Exit status set from inside a module: `fn main() -> Int` would return 0, but
+// a module export calls `exit(code)` inside its own `fx` first. The status is
+// the exit's ("n: ... the program called exit(n)", manual:2778), and
+// nothing after the exit runs.
+use "codes";
+
+fn main() -> Int {
+    let vals: Int[] = [4, 0, -2];
+    loop v in vals {
+        fx { println("check ", v, " -> ", classify(v)); }
+    }
+    let w: Int = worst(vals);
+    if w >= 3 {
+        bail(w);
+    }
+    fx { println("not reached"); }
+    ret 0;
+}
