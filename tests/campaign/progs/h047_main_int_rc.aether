@@ -1,0 +1,7 @@
+// campaign: area=control oracle=out expect=rc=42 spec:D.exit.2
+fn main() -> Int {
+    let total: Int = 0;
+    loop i in 0..10 { total = total + i; }
+    fx { println(total); }
+    ret total - 3;
+}

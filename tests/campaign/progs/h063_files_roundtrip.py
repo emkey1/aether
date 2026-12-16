@@ -1,0 +1,8 @@
+print(4, "[one|two||four]")
+print(2, "made", 4)
+print(0, 0)
+print("[] false 0 false false true")
+print("true false true false true")
+print("false false 0 0 true")
+print("é😀", 2, "|7")
+print(3, "true")

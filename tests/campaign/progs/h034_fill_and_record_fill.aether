@@ -1,0 +1,6 @@
+// campaign: area=arrays oracle=reject expect=reject=TYPE-001 doc=full:1317
+type R { v: Int; }
+fn main() -> Void {
+    let rs: R[] = [new R(); 3];
+    fx { println(length(rs)); }
+}

@@ -1,0 +1,18 @@
+// campaign: area=contracts oracle=trap expect=trap=CON-001 doc=full:1081
+type Acct {
+    bal: Int;
+    @pre amt > 0
+    @post self.bal >= 0
+    fn withdraw(amt: Int) -> Int {
+        self.bal = self.bal - amt;
+        ret self.bal;
+    }
+}
+fn main() -> Void {
+    let a: Acct = new Acct { bal: 10 };
+    fx {
+        println(a.withdraw(4));
+        println(a.withdraw(7));
+        println("unreachable");
+    }
+}

@@ -1,0 +1,21 @@
+// campaign: area=control oracle=out doc=full:821,823 spec:D.range.1
+fn main() -> Void {
+    let n: Int = 4;
+    let runs: Int = 0;
+    loop i in 0..n {
+        n = n - 1;
+        runs = runs + 1;
+    }
+    let seen: Text = "";
+    loop p in 0..10 {
+        seen = seen + int_to_text(p) + ",";
+        p = p + 1;
+    }
+    let s: Int = 2;
+    let hits: Int = 0;
+    loop i in 0..20 step s {
+        s = s + 10;
+        hits = hits + 1;
+    }
+    fx { println(runs, " ", n, " ", seen, " ", hits, " ", s); }
+}

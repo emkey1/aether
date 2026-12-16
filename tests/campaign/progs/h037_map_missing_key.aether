@@ -1,0 +1,9 @@
+// campaign: area=maps oracle=trap expect=trap=AETH-RUNTIME-MAP-KEY doc=full:1505
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 1};
+    let ages: Map[Int, Int] = {7: 70};
+    fx {
+        println(counts["a"], " ", ages[7]);
+        println(ages[8]);
+    }
+}

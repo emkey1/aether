@@ -1,0 +1,4 @@
+{"a": 0.1, "b": 2.0, "c": 1e+20, "d": -0.0}
+{"y": true, "n": false} {} {"x": {"y": [1, 2]}}
+true false pq
+{"q": "say \"hi\"", "n": "two\nlines", "e": ""}

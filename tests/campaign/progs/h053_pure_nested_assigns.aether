@@ -1,0 +1,13 @@
+// campaign: area=contracts oracle=reject expect=reject=ANN-001 doc=full:429
+fn outer(n: Int) -> Int {
+    let acc: Int = 0;
+    @pure
+    fn add(v: Int) -> Void {
+        acc = acc + v;
+    }
+    add(n);
+    ret acc;
+}
+fn main() -> Void {
+    fx { println(outer(3)); }
+}

@@ -1,0 +1,14 @@
+// campaign: area=reals oracle=out
+// IEEE specials reached by arithmetic (no division by zero, which stops).
+fn main() -> Void {
+    let big: Real = 1e308;
+    let inf: Real = big * 10.0;
+    let ninf: Real = -inf;
+    let nan: Real = inf - inf;
+    fx {
+        println(inf, " ", ninf, " ", inf == inf, " ", inf > big, " ", ninf < -big);
+        println(nan == nan, " ", nan != nan, " ", nan < 1.0, " ", nan > 1.0);
+        println(inf:0:2, " ", format_float(ninf, 1), " ", real_to_text(inf), " ", 1.0 / inf, " ", -1.0 / inf);
+        println(5e-324 / 2.0, " ", 5e-324 > 0.0, " ", 2.2250738585072014e-308 / 1e10);
+    }
+}

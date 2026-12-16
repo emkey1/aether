@@ -1,0 +1,23 @@
+// campaign: area=json oracle=out doc=full:1531,1574,1637,1645
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\":{\"b\":{\"c\":7}},\"dup\":1,\"dup\":2,\"big\":9223372036854775808,\"neg\":-9223372036854775808,\"s\":\"\\u00e9\\ud83d\\ude00\\n\",\"arr\":[1,\"x\",null,true,2.5,{\"k\":3}],\"e\":{},\"z\":[]}");
+    let root: ToonNode = toon_root(doc);
+    let arr: ToonNode = toon_key(root, "arr");
+    let kinds: Text = "";
+    loop n in arr {
+        kinds = kinds + toon_type(n) + ",";
+    }
+    let ks: Text[] = toon_keys(root);
+    let missing: ToonNode = toon_key(root, "nope");
+    let nul: ToonNode = toon_at(arr, 2);
+    fx {
+        println(toon_get_int_or(root, "a.b.c", -1), " ", toon_get_int_or(root, "a.x.c", -1), " ", toon_get_int(root, "dup"), " ", toon_len(root));
+        println(toon_get_int_or(root, "big", -1), " ", toon_get_real(root, "big"), " ", toon_get_int(root, "neg"), " ", toon_is_real(toon_key(root, "big")));
+        println(toon_get_text(root, "s"), "|", length(toon_get_text(root, "s")));
+        println(toon_len(arr), " ", kinds, " ", toon_get_int_or(toon_at(arr, 5), "k", 0), " ", toon_len(toon_key(root, "e")), " ", toon_len(toon_key(root, "z")));
+        println(join(ks, ","));
+        println(toon_type(missing), "|", toon_is_null(missing), " ", toon_has_key(root, "nope"), " ", toon_len(missing), " ", toon_is_null(nul), " ", toon_null_value(nul));
+        println(toon_get_text_or(root, "a.b.c", "fb"), " ", toon_get_real_or(root, "a.b.c", 0.5), " ", toon_has_at(arr, 5), " ", toon_has_at(arr, 6), " ", toon_get_int_or(toon_at(arr, 9), "k", -9));
+    }
+    toon_close(doc);
+}

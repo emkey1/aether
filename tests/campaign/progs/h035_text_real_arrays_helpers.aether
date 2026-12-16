@@ -1,0 +1,16 @@
+// campaign: area=arrays oracle=twin doc=full:1393
+fn main() -> Void {
+    let rs: Real[] = [2.5, -1.0, 2.5, 0.1, 1e10, -0.0, 0.0];
+    let ts: Text[] = ["b", "a", "b", "c", "a"];
+    fx {
+        println(sum(rs), " ", min_of(rs), " ", max_of(rs), " ", count(rs, 2.5), " ", index_of(rs, 0.1), " ", contains(rs, 0.0));
+        let s: Real[] = sorted(rs);
+        loop x in s { print(x, " "); }
+        println("");
+        let u: Real[] = unique(rs);
+        println(length(u), " ", binary_search(s, 2.5), " ", lower_bound(s, 0.05));
+        let st: Text[] = sorted(unique(ts));
+        println(join(st, ","), " ", binary_search(st, "c"), " ", lower_bound(st, "bb"), " ", join(reversed(ts), ""));
+        println(sum([0.1, 0.2, 0.3]) == 0.6000000000000001);
+    }
+}

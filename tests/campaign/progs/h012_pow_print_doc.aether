@@ -1,0 +1,12 @@
+// campaign: area=reals oracle=out doc=full:960
+// pow and sqr of Int arguments print without a decimal point when printed
+// directly, and with one once bound (the guide's own pair).
+fn main() -> Void {
+    let x = pow(2, 3);
+    let y: Real = sqr(3);
+    fx {
+        println(pow(2, 10));
+        println(x);
+        println(y, " ", sqr(4), " ", pow(2.0, 0.5) * pow(2.0, 0.5) > 1.9999, " ", pow(0, 0), " ", pow(2, -1));
+    }
+}

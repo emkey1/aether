@@ -1,0 +1,2 @@
+print(0xFFFF, 1000000, 0x7FFFFFFFFFFFFFFF, 0x7fffffff, 3.141592, 10.5, 0)
+print(1000.0, 0.0025, 100.0, 17, 120)

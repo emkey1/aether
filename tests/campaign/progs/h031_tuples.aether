@@ -1,0 +1,47 @@
+// campaign: area=tuples oracle=out doc=full:439
+type V {
+    a: Int;
+    b: Int;
+    fn split() -> (Int, Int) {
+        ret (self.a div self.b, self.a % self.b);
+    }
+}
+fn divmod(a: Int, b: Int) -> (Int, Int) {
+    ret (a div b, a % b);
+}
+fn fibPair(n: Int) -> (Int, Int) {
+    if n == 0 {
+        ret (0, 1);
+    }
+    let (x, y) = fibPair(n - 1);
+    ret (y, x + y);
+}
+fn even(n: Int) -> (Bool, Int) {
+    if n == 0 { ret (true, 0); }
+    ret odd2(n - 1);
+}
+fn odd2(n: Int) -> (Bool, Int) {
+    if n == 0 { ret (false, 1); }
+    ret even(n - 1);
+}
+fn three() -> (Text, Real, Bool) {
+    ret ("t", 2.5, true);
+}
+@post result.0 <= result.1
+fn ordered(a: Int, b: Int) -> (Int, Int) {
+    if a <= b { ret (a, b); }
+    ret (b, a);
+}
+fn main() -> Void {
+    let (q, r) = divmod(-17, 5);
+    let t = fibPair(50);
+    let (e1, e2) = even(11);
+    let v: V = new V { a: 23, b: 4 };
+    let (sq, sr) = v.split();
+    let th: (Text, Real, Bool) = three();
+    let (lo, hi) = ordered(9, 2);
+    fx {
+        println(q, " ", r, " ", t.0, " ", t.1, " ", e1, " ", e2, " ", sq, " ", sr);
+        println(th.0, " ", th.1, " ", th.2, " ", divmod(7, 2).1, " ", lo, hi, " ", fibPair(10).0);
+    }
+}

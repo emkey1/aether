@@ -1,0 +1,13 @@
+// campaign: area=records oracle=trap expect=trap=AETH-RUNTIME-NIL-RECORD doc=full:695
+type Inner { v: Int; }
+type Outer {
+    inner: Inner;
+    n: Int;
+}
+fn main() -> Void {
+    let o: Outer = new Outer { n: 3 };
+    fx {
+        println(o.n);
+        println(o.inner.v);
+    }
+}

@@ -1,0 +1,4 @@
+inf -inf true true true
+false true false false
+inf -inf inf 0.0 -0.0
+0.0 true 2.225074e-318

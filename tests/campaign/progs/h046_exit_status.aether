@@ -1,0 +1,15 @@
+// campaign: area=control oracle=out expect=rc=3 doc=full:269 spec:D.exit.1
+fn stop(code: Int) -> Void {
+    fx {
+        println("stopping ", code);
+        halt(code);
+        println("not here");
+    }
+}
+fn main() -> Int {
+    fx { println("start"); }
+    loop i in 0..10 {
+        if i == 3 { stop(i); }
+    }
+    ret 9;
+}

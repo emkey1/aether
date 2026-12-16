@@ -1,0 +1,15 @@
+// campaign: area=text oracle=twin doc=full:296 spec:D.chr.1
+fn main() -> Void {
+    fx {
+        println(ord("A"), " ", ord("é"), " ", ord("日"), " ", ord("😀"), " ", ord("\n"));
+        println(chr(65), chr(233), chr(26085), chr(128512), "|", chr(55296) == "�", " ", chr(57343) == "�", " ", ord(chr(1114111)));
+        let codes: Int[] = [0x41, 0x7f, 0x80, 0x7ff, 0x800, 0xffff, 0x10000, 0x10ffff];
+        loop c in codes {
+            print(ord(chr(c)) == c, " ");
+        }
+        println("");
+        let s: Text = "";
+        loop c in 945..950 { s = s + chr(c); }
+        println(s, " ", length(s));
+    }
+}

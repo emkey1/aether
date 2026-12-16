@@ -1,0 +1,30 @@
+// campaign: area=par oracle=out doc=full:1741
+type Row {
+    total: Int;
+    label: Text;
+    seen: Int[] = [];
+}
+fn work(r: Row, i: Int, scale: Int, name: Text) -> Void {
+    let acc: Int = 0;
+    loop k in 0..i * 10 { acc = acc + k % 7; }
+    r.total = i * scale + acc;
+    r.label = name + int_to_text(i);
+    r.seen = r.seen + [i];
+}
+fn main() -> Void {
+    let rows: Row[] = [];
+    loop i in 0..500 { rows = rows + [new Row()]; }
+    let scale: Int = 10;
+    par i in 0..length(rows) {
+        work(rows[i], i, scale, "r");
+    }
+    let sum: Int = 0;
+    let ok: Bool = true;
+    loop i in 0..length(rows) {
+        sum = sum + rows[i].total;
+        if rows[i].label != "r" + int_to_text(i) || length(rows[i].seen) != 1 { ok = false; }
+    }
+    let empty: Row[] = [];
+    par i in 0..0 { work(empty[i], i, 1, "x"); }
+    fx { println(sum, " ", ok, " ", rows[499].label); }
+}

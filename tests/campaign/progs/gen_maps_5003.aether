@@ -1,0 +1,53 @@
+// campaign: area=gen-maps oracle=out meta=all
+// campaign: seed=5003 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    let c0: Map[Text, Int] = m;
+    c0["eve"] = 18;
+    fx { println("q0=", c0 == m, " ", length(c0), " ", length(m)); }
+    fx { println("q1=", "" in m, " ", "" not in m); }
+    let c2: Map[Text, Int] = m;
+    c2["k"] = 15;
+    fx { println("q2=", c2 == m, " ", length(c2), " ", length(m)); }
+    fx { println("q3=", "été" in m, " ", "été" not in m); }
+    fx { println("q4=", "dee" in m, " ", "dee" not in m); }
+    remove(m, "eve");
+    remove(m, "k");
+    m["k"] = 10;
+    remove(m, "été");
+    let c8: Map[Text, Int] = m;
+    c8["été"] = -12;
+    fx { println("q8=", c8 == m, " ", length(c8), " ", length(m)); }
+    m["k"] = -31;
+    fx { println("q10=", has(m, "K")); }
+    m["dee"] = 26;
+    remove(m, "été");
+    m["dee"] = -6;
+    remove(m, "k");
+    m["k"] = -37;
+    m["été"] = -47;
+    m["cid"] = -50;
+    fx { println("q17=", get(m, "ann", 9)); }
+    let n18: Int = 0;
+    loop x in m { n18 = n18 + 1; m["a b"] = 5; }
+    fx { println("q18=", n18, " ", length(m)); }
+    m["cid"] = -23;
+    fx { println("q20=", has(m, "été")); }
+    let vs21: Int[] = values(m);
+    fx { print("q21="); loop x in vs21 { print("<", x, ">"); } println(""); }
+    fx { println("q22=", "cid" in m, " ", "cid" not in m); }
+    let n23: Int = 0;
+    loop x in m { n23 = n23 + 1; m["ann"] = 5; }
+    fx { println("q23=", n23, " ", length(m)); }
+    fx { println(m); }
+    fx { println("q25=", has(m, "k")); }
+    m["ann"] = -28;
+    fx { println("q27=", get(m, "", -5)); }
+    let c28: Map[Text, Int] = m;
+    c28["eve"] = -16;
+    fx { println("q28=", c28 == m, " ", length(c28), " ", length(m)); }
+    let c29: Map[Text, Int] = m;
+    c29["été"] = 23;
+    fx { println("q29=", c29 == m, " ", length(c29), " ", length(m)); }
+    fx { println(m); }
+}

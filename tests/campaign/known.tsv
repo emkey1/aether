@@ -1,0 +1,5 @@
+# program	kind	finding (see the campaign report; a row is a triaged finding, not a new one)
+h021_text_index_write	meta-synonyms	F1
+h022_ord_chr	wrong-output	F8
+h031_tuples	meta-lap-args	F9
+h031_tuples	meta-lap-indent0	F4

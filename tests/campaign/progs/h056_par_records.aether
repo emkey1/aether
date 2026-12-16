@@ -1,0 +1,35 @@
+// campaign: area=par oracle=out doc=full:1696
+type Box {
+    count: Int;
+    tag: Text;
+    hist: Int[] = [];
+}
+fn tally(out: Box, n: Int) -> Void {
+    let acc: Int = 0;
+    loop i in 0..n { acc = acc + i; }
+    out.count = acc;
+    out.tag = "n" + int_to_text(n);
+    loop i in 0..5 { out.hist = out.hist + [i * n]; }
+}
+fn divmod(a: Int, b: Int) -> (Int, Int) {
+    ret (a div b, a % b);
+}
+fn useTuple(out: Box, a: Int) -> Void {
+    let (q, r) = divmod(a, 7);
+    out.count = q * 100 + r;
+}
+fn main() -> Void {
+    let a: Box = new Box();
+    let b: Box = new Box();
+    let c: Box = new Box();
+    let d: Box = new Box();
+    let e: Box = new Box();
+    par {
+        tally(a, 100000);
+        tally(b, 200000);
+        tally(c, 3);
+        useTuple(d, 1000);
+        useTuple(e, 50);
+    }
+    fx { println(a.count, " ", b.count, " ", c.count, " ", a.tag, b.tag, c.tag, " ", sum(b.hist), " ", d.count, " ", e.count); }
+}

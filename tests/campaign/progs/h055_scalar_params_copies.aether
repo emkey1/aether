@@ -1,0 +1,16 @@
+// campaign: area=functions oracle=out doc=full:1379 spec:D.paramcopy.1 warn=PARAM-001
+fn grow(n: Int, s: Text, r: Real, b: Bool) -> Int {
+    n = n + 1;
+    s = s + "!";
+    r = r * 2.0;
+    b = !b;
+    ret n;
+}
+fn main() -> Void {
+    let n: Int = 1;
+    let s: Text = "hi";
+    let r: Real = 1.5;
+    let b: Bool = true;
+    let got: Int = grow(n, s, r, b);
+    fx { println(n, " ", s, " ", r, " ", b, " ", got); }
+}

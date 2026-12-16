@@ -1,0 +1,78 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=4004 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [2, 11, 12, -17, 5, -19, 8];
+    let x1: Int[] = [];
+    let x2: Int[] = [18, -7, -5, 5, -7, 19];
+    x1 = x1 + [47];
+    show("k0", x1);
+    grow(x0, 8);
+    show("k1", x0);
+    x0[3] = 35;
+    show("k2", x0);
+    let c3: Int[] = sorted_desc(x2);
+    show("k3", c3);
+    let c4: Int[] = sorted(x1);
+    show("k4", c4);
+    let c5: Int[] = x0[..2];
+    show("k5", c5);
+    let c6: Int[] = x2[..3];
+    show("k6", c6);
+    let c7: Int[] = x2[3..];
+    show("k7", c7);
+    x2 = x2[..length(x2) - 1];
+    show("k8", x2);
+    x2 = x2 + [38];
+    show("k9", x2);
+    fx { println("k10=", count(x1, 47)); }
+    let c11: Int[] = reversed(x2);
+    show("k11", c11);
+    let c12: Int[] = unique(x0);
+    show("k12", c12);
+    let c13: Int[] = sorted(x1);
+    fx { println("k13=", binary_search(c13, 47)); }
+    fx { println("k14=", x2 == x2, " ", x2 != x2); }
+    let c15: Int[] = x2[..4];
+    show("k15", c15);
+    fx { println("k16=", index_of(x0, 5)); }
+    let c17: Int[] = x2 + x1;
+    show("k17", c17);
+    let c18: Int[] = sorted(x1);
+    fx { println("k18=", binary_search(c18, 47)); }
+    let c19: Int[] = x0[7..7];
+    show("k19", c19);
+    let c20: Int[] = sorted(x1);
+    fx { println("k20=", binary_search(c20, -10)); }
+    x0 = x0[..length(x0) - 1];
+    show("k21", x0);
+    fx { println("k22=", index_of(x0, 2)); }
+    let c23: Int[] = x0[..6];
+    show("k23", c23);
+    let c24: Int[] = unique(x0);
+    show("k24", c24);
+    let c25: Int[] = sorted(x2);
+    fx { println("k25=", binary_search(c25, 5)); }
+    let c26: Int[] = unique(x1);
+    show("k26", c26);
+    let c27: Int[] = x1 + x2;
+    show("k27", c27);
+}

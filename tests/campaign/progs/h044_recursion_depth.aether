@@ -1,0 +1,21 @@
+// campaign: area=control oracle=out doc=full:374
+fn depth(n: Int) -> Int {
+    if n == 0 { ret 0; }
+    ret 1 + depth(n - 1);
+}
+fn isEven(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOdd(n - 1);
+}
+fn isOdd(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEven(n - 1);
+}
+fn ack(m: Int, n: Int) -> Int {
+    if m == 0 { ret n + 1; }
+    if n == 0 { ret ack(m - 1, 1); }
+    ret ack(m - 1, ack(m, n - 1));
+}
+fn main() -> Void {
+    fx { println(depth(130000), " ", isEven(100001), " ", ack(2, 3), " ", ack(3, 5)); }
+}

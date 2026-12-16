@@ -1,0 +1,18 @@
+// campaign: area=ints oracle=twin doc=full:336
+// << drops bits past bit 63 (1 << 64 is 0), >> keeps the sign; each shift is
+// computed from literals (foldable) and from run-time values.
+fn amt(i: Int) -> Int {
+    ret i;
+}
+fn main() -> Void {
+    let one: Int = amt(1);
+    let m1: Int = amt(-1);
+    let k: Int[] = [0, 1, 31, 32, 33, 62, 63, 64, 65, 100, 127, 128];
+    fx {
+        println(1 << 63, " ", 1 << 64, " ", 1 << 65, " ", 3 << 62, " ", -1 << 63);
+        println(-16 >> 2, " ", -1 >> 63, " ", -1 >> 64, " ", 9223372036854775807 >> 64);
+        loop s in k {
+            println(s, ": ", one << s, " ", m1 << s, " ", m1 >> s, " ", (one << 62) >> s, " ", 255 << s);
+        }
+    }
+}

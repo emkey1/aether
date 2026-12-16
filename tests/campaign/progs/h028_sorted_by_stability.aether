@@ -1,0 +1,32 @@
+// campaign: area=records oracle=twin doc=full:1405,1418
+type Row {
+    name: Text;
+    team: Text;
+    score: Int;
+    ratio: Real;
+}
+fn mk(n: Text, t: Text, s: Int, r: Real) -> Row {
+    ret new Row { name: n, team: t, score: s, ratio: r };
+}
+fn dump(tag: Text, rs: Row[]) -> Void {
+    fx {
+        print(tag, ":");
+        loop r in rs { print(" ", r.name); }
+        println("");
+    }
+}
+fn main() -> Void {
+    let rs: Row[] = [mk("ann", "red", 7, 0.5), mk("bob", "blue", 9, 0.25), mk("cy", "red", 9, 0.5),
+                     mk("dee", "green", 7, -1.0), mk("éva", "blue", 3, 0.25), mk("Al", "red", 9, 2.0),
+                     mk("zed", "", 0, 0.0)];
+    dump("score", sorted_by(rs, "score"));
+    dump("score_desc", sorted_by_desc(rs, "score"));
+    dump("team", sorted_by(rs, "team"));
+    dump("team_desc", sorted_by_desc(rs, "team"));
+    dump("ratio", sorted_by(rs, "ratio"));
+    dump("name", sorted_by(rs, "name"));
+    dump("team_then_score", sorted_by(sorted_by_desc(rs, "score"), "team"));
+    dump("orig", rs);
+    let none: Row[] = [];
+    dump("empty", sorted_by(none, "score"));
+}

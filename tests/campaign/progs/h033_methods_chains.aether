@@ -1,0 +1,39 @@
+// campaign: area=records oracle=out doc=full:583,686
+type Counter {
+    n: Int = 0;
+    step: Int = 1;
+    fn bump() -> Counter {
+        self.n = self.n + self.step;
+        ret self;
+    }
+    fn twice() -> Int {
+        ret self.n * 2;
+    }
+    fn isBig() -> Bool {
+        ret self.twice() > 10;
+    }
+}
+type Pt {
+    x: Int;
+    y: Int;
+    fn sum() -> Int { ret self.x + self.y; }
+}
+fn makePt(v: Int) -> Pt {
+    ret new Pt { x: v, y: v * 10 };
+}
+fn inc(self: Counter) -> Void {
+    self.n = self.n + 100;
+}
+fn main() -> Void {
+    let c: Counter = new Counter { step: 3 };
+    let same: Counter = c.bump().bump();
+    c.inc();
+    let big: Bool = c.isBig();
+    let px: Int = makePt(4).x;
+    let ps: Int = makePt(5).sum();
+    let pts: Pt[] = [makePt(1), makePt(2)];
+    pts[1].x = 50;
+    fx {
+        println(c.n, " ", same.n, " ", big, " ", c.twice(), " ", px, " ", ps, " ", pts[1].sum(), " ", pts[0].sum());
+    }
+}

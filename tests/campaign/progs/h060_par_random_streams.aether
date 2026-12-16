@@ -1,0 +1,23 @@
+// campaign: area=par oracle=self doc=full:982 meta=-par
+type R { draws: Int[] = []; }
+fn roll(r: R, n: Int) -> Void {
+    loop i in 0..n {
+        let v: Int = 0;
+        fx { v = random(1000000); }
+        r.draws = r.draws + [v];
+    }
+}
+fn main() -> Void {
+    let a: R = new R();
+    let b: R = new R();
+    par {
+        roll(a, 50);
+        roll(b, 50);
+    }
+    let same: Int = 0;
+    loop i in 0..50 { if a.draws[i] == b.draws[i] { same = same + 1; } }
+    fx {
+        if same > 5 { println("FAIL par branches drew the same stream: ", same, " of 50"); } else { println("independent ok"); }
+        println(a.draws[0], " ", b.draws[0]);
+    }
+}

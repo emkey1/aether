@@ -1,0 +1,14 @@
+// campaign: area=contracts oracle=trap expect=trap=CON-001 doc=full:2289
+@pre n >= 0
+@pre n < 100
+@post result >= 1
+fn fact(n: Int) -> Int {
+    if n <= 1 { ret 1; }
+    ret n * fact(n - 1);
+}
+fn main() -> Void {
+    fx {
+        println(fact(5), " ", fact(0));
+        println(fact(150));
+    }
+}

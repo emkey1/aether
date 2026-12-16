@@ -1,0 +1,11 @@
+// campaign: area=contracts oracle=reject expect=reject=ANN-001 doc=full:1079
+fn helper(x: Int) -> Int {
+    ret x * 2;
+}
+@pure
+fn calc(x: Int) -> Int {
+    ret helper(x) + 1;
+}
+fn main() -> Void {
+    fx { println(calc(2)); }
+}

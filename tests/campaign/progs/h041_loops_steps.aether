@@ -1,0 +1,42 @@
+// campaign: area=control oracle=twin doc=full:761,817
+fn stepOf(n: Int) -> Int {
+    ret n;
+}
+fn main() -> Void {
+    fx {
+        loop i in 0..10 step 3 { print(i, " "); }
+        println("|");
+        loop i in 10..0 step -3 { print(i, " "); }
+        println("|");
+        loop i in 5..5 { print(i, " "); }
+        loop i in 5..2 { print(i, " "); }
+        println("|");
+        loop i in -3..3 step 2 { print(i, " "); }
+        println("|");
+        loop i in 0..10 step stepOf(4) { print(i, " "); }
+        println("|");
+        loop i in 10..-1 step stepOf(-5) { print(i, " "); }
+        println("|");
+        loop i in 0..10 step stepOf(0) { print(i, " "); }
+        println("|zero");
+        loop i in 0..3 step 100 { print(i, " "); }
+        println("|");
+        loop i in 0..5 {
+            if i == 1 { continue; }
+            if i == 4 { break; }
+            loop j in 0..5 step 2 {
+                if j == 2 { continue; }
+                print(i, j, " ");
+            }
+        }
+        println("|");
+        let n: Int = 0;
+        loop n < 3 { n = n + 1; if n == 2 { continue; } print("c", n, " "); }
+        println("|");
+        let k: Int = 0;
+        loop { k = k + 1; if k > 4 { break; } }
+        println(k);
+        loop i in 9223372036854775805..9223372036854775807 { print(i, " "); }
+        println("|");
+    }
+}

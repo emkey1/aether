@@ -1,0 +1,14 @@
+// campaign: area=modules oracle=out doc=full:1863 spec:D110
+use "score_utils";
+
+fn main() -> Void {
+    let s: Span = makeSpan(9, 2);
+    let w: Int = makeSpan(1, 4).hi;
+    let ls: Text[] = labels(3);
+    let spans: Span[] = [makeSpan(1, 2), makeSpan(5, 1)];
+    let byLo: Span[] = sorted_by(spans, "lo");
+    fx {
+        println(BaseScore, " ", clampScore(141), " ", ScoreUtils.clampScore(-3), " ", clampScore(BaseScore + 7));
+        println(s.lo, " ", s.hi, " ", s.width(), " ", w, " ", upper("x"), " ", join(ls, ","), " ", byLo[1].lo);
+    }
+}

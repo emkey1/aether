@@ -1,0 +1,22 @@
+// campaign: area=text oracle=twin doc=full:1131
+type Person {
+    name: Text;
+}
+fn main() -> Void {
+    let s: Text = "aéb";
+    s[1] = "e";
+    s[0] = "ü";
+    s[2] = "日";
+    let names: Text[] = ["josé", "ann", "zoë"];
+    names[0][3] = "e";
+    names[2][2] = "ë";
+    names[1][0] = "Á";
+    let p: Person = new Person { name: "émile" };
+    p.name[0] = "E";
+    let t: Text = "x";
+    t[0] = "😀";
+    fx {
+        println(s, " ", length(s), " ", names[0], " ", names[1], " ", names[2], " ", p.name, " ", t, " ", length(t));
+        println(length(names[0]), " ", length(names[1]), " ", length(p.name));
+    }
+}

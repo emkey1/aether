@@ -1,0 +1,33 @@
+// campaign: area=reals oracle=self
+fn near(a: Real, b: Real, eps: Real) -> Bool {
+    ret abs(a - b) <= eps;
+}
+fn check(name: Text, ok: Bool) -> Void {
+    fx {
+        if ok { println(name, " ok"); } else { println("FAIL ", name); }
+    }
+}
+fn main() -> Void {
+    let pi: Real = 4.0 * arctan(1.0);
+    check("pi", near(pi, 3.141592653589793, 1e-15));
+    check("machin", near(16.0 * arctan(1.0 / 5.0) - 4.0 * arctan(1.0 / 239.0), pi, 1e-15));
+    check("sin2cos2", near(sqr(sin(0.7)) + sqr(cos(0.7)), 1.0, 1e-15));
+    check("explog", near(exp(ln(42.0)), 42.0, 1e-12));
+    check("log10", log10(1000.0) == 3.0);
+    check("sqrt2", sqrt(2.0) * sqrt(2.0) - 2.0 < 1e-15);
+    check("atan2q2", near(atan2(1.0, -1.0), 3.0 * pi / 4.0, 1e-15));
+    check("atan2q3", near(atan2(-1.0, -1.0), -3.0 * pi / 4.0, 1e-15));
+    check("tan", near(tan(pi / 4.0), 1.0, 1e-15));
+    check("cotan", near(cotan(pi / 4.0), 1.0, 1e-15));
+    check("arcsin", near(arcsin(1.0), pi / 2.0, 1e-15));
+    check("arccos", near(arccos(-1.0), pi, 1e-15));
+    check("sinh", near(sinh(1.0), (exp(1.0) - exp(-1.0)) / 2.0, 1e-15));
+    check("cosh", near(cosh(1.0), (exp(1.0) + exp(-1.0)) / 2.0, 1e-15));
+    check("tanh", near(tanh(0.5), sinh(0.5) / cosh(0.5), 1e-15));
+    check("power", power(3.0, 4.0) == 81.0 && pow(10, 2) == 100.0);
+    check("absreal", abs(-2.5) == 2.5 && abs(-0.0) == 0.0);
+    check("minmixed", min(2, 3.5) == 2.0 && max(2, 3.5) == 3.5);
+    check("roundhalf", round(2.5) == 3 && round(-2.5) == -3 && round(0.49999999999999994) == 0);
+    check("floorceil", floor(-0.5) == -1 && ceil(-0.5) == 0 && floor(3.0) == 3);
+    check("sqrint", sqr(-7) == 49.0);
+}

@@ -1,0 +1,40 @@
+// campaign: area=records oracle=out doc=full:1325 spec:D.receq.1
+type Inner {
+    v: Int;
+    w: Real;
+}
+type Outer {
+    name: Text;
+    inner: Inner;
+    xs: Int[];
+    fn bump() -> Void {
+        self.inner.v = self.inner.v + 1;
+    }
+    fn label() -> Text {
+        ret self.name + "!";
+    }
+}
+fn pair(a: Int) -> (Int, Text) {
+    ret (a, "p" + int_to_text(a));
+}
+fn main() -> Void {
+    let a: Outer = new Outer { name: "n", inner: new Inner { v: 1, w: 0.5 }, xs: [1, 2] };
+    let b: Outer = new Outer { name: "n", inner: new Inner { v: 1, w: 0.5 }, xs: [1, 2] };
+    let r1: Bool = a == b;
+    let s1: Bool = same(a, b);
+    let lbl: Text = a.label();
+    let r2: Bool = a == b;
+    a.bump();
+    let r3: Bool = a == b;
+    b.bump();
+    let r4: Bool = a == b;
+    b.xs = b.xs + [3];
+    let r5: Bool = a == b;
+    let t1 = pair(3);
+    let t2 = pair(3);
+    let t3 = pair(4);
+    fx {
+        println(r1, " ", s1, " ", same(a, a), " ", lbl, " ", r2, " ", r3, " ", r4, " ", r5);
+        println(t1 == t2, " ", t1 == t3, " ", t1 != t3, " ", t1.1, " ", t3.0);
+    }
+}

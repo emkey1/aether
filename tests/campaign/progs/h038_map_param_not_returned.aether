@@ -1,0 +1,9 @@
+// campaign: area=maps oracle=reject expect=reject=ARR-001 doc=full:1518
+fn add(m: Map[Text, Int], k: Text) -> Void {
+    m[k] = 1;
+}
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    add(m, "x");
+    fx { println(length(m)); }
+}

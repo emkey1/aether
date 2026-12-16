@@ -1,0 +1,46 @@
+// campaign: area=records oracle=self doc=full:665,1330
+type P {
+    x: Int;
+    tags: Text[] = [];
+}
+type Box {
+    items: Int[] = [];
+    counts: Map[Text, Int];
+    inner: P;
+}
+fn check(name: Text, ok: Bool) -> Void {
+    fx { if ok { println(name, " ok"); } else { println("FAIL ", name); } }
+}
+fn touch(p: P) -> Void {
+    p.x = p.x + 100;
+    p.tags = p.tags + ["t"];
+}
+fn main() -> Void {
+    let ps: P[] = [new P { x: 1 }, new P { x: 2 }];
+    let qs: P[] = ps;
+    qs[0].x = 5;
+    check("array-of-records-shares", ps[0].x == 5);
+    qs[1] = new P { x: 9 };
+    check("slot-replace-is-own", ps[1].x == 2);
+    touch(ps[0]);
+    check("param-record-writes", qs[0].x == 105 && length(qs[0].tags) == 1);
+    let a: Box = new Box();
+    let b: Box = new Box();
+    a.items = a.items + [1];
+    a.counts["k"] = 1;
+    check("default-array-not-shared", length(b.items) == 0);
+    check("default-map-not-shared", length(b.counts) == 0);
+    let c: P = new P();
+    let d: P = new P();
+    c.tags = c.tags + ["x", "y"];
+    check("default-field-array-own", length(d.tags) == 0);
+    a.inner = c;
+    c.x = 77;
+    check("field-holds-reference", a.inner.x == 77);
+    let e: P = a.inner;
+    e.tags[0] = "changed";
+    check("nested-array-through-ref", c.tags[0] == "changed");
+    let snapshot: Text[] = c.tags;
+    snapshot[1] = "copy";
+    check("array-field-copy-is-copy", c.tags[1] == "y");
+}

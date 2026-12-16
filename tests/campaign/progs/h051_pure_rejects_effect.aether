@@ -1,0 +1,9 @@
+// campaign: area=contracts oracle=reject expect=reject=ANN-001|FX-001 doc=full:1079
+@pure
+fn noisy(x: Int) -> Int {
+    fx { println(x); }
+    ret x;
+}
+fn main() -> Void {
+    fx { println(noisy(1)); }
+}

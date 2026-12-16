@@ -1,0 +1,17 @@
+// campaign: area=ints oracle=out,self doc=full:306
+// Int's documented range includes its minimum; the literal, its text form,
+// and the arithmetic that stays in range must all work.
+fn main() -> Void {
+    let lo: Int = -9223372036854775808;
+    let hi: Int = 9223372036854775807;
+    let lo2: Int = -9223372036854775807 - 1;
+    fx {
+        println(lo, " ", hi, " ", lo == lo2);
+        println(int_to_text(lo), " ", length(int_to_text(lo)));
+        println(lo + hi, " ", hi + lo, " ", lo + 1, " ", hi - 1);
+        println(lo div 2, " ", lo % 2, " ", lo div hi, " ", hi div lo);
+        println(lo < hi, " ", min(lo, hi), " ", max(lo, hi), " ", clamp(0, lo, hi));
+        println(lo & hi, " ", lo | hi, " ", lo ^ hi, " ", lo >> 63, " ", hi >> 62);
+        if lo2 + hi != -1 { println("FAIL lo + hi"); }
+    }
+}

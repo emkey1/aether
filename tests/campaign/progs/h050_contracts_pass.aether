@@ -1,0 +1,42 @@
+// campaign: area=contracts oracle=out doc=full:1055
+type Stack {
+    items: Int[] = [];
+    @post length(self.items) > 0
+    fn push(v: Int) -> Void {
+        self.items = self.items + [v];
+    }
+    @pre length(self.items) > 0
+    fn pop() -> Int {
+        let top: Int = self.items[length(self.items) - 1];
+        self.items = self.items[..length(self.items) - 1];
+        ret top;
+    }
+}
+@pre length(xs) > 0
+@post result >= min_of(xs) && result <= max_of(xs)
+@pure
+fn mid(xs: Int[]) -> Int {
+    let s: Int[] = sorted(xs);
+    ret s[length(s) div 2];
+}
+@pre is_digit(raw)
+@pure
+fn scoreOf(raw: Text) -> Int {
+    ret parse_int(raw);
+}
+@post length(result) == n
+fn ones(n: Int) -> Int[] {
+    ret [1; n];
+}
+@pre b != 0 // a trailing comment on a contract line
+@post result * b <= a || a < 0
+fn quot(a: Int, b: Int) -> Int {
+    ret a div b;
+}
+fn main() -> Void {
+    let s: Stack = new Stack();
+    s.push(3);
+    s.push(4);
+    let top: Int = s.pop();
+    fx { println(top, " ", s.pop(), " ", mid([5, 1, 9, 3]), " ", scoreOf("042"), " ", length(ones(3)), " ", quot(7, 2)); }
+}

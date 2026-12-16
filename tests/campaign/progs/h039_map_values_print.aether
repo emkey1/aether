@@ -1,0 +1,16 @@
+// campaign: area=maps oracle=out doc=full:1521 spec:G.MapType.1
+fn main() -> Void {
+    let r: Map[Text, Real] = {"a": 0.1, "b": 2.0, "c": 1e20, "d": -0.0};
+    let t: Map[Text, Text] = {"q": "say \"hi\"", "n": "two\nlines", "e": ""};
+    let bl: Map[Text, Bool] = {"y": true, "n": false};
+    let em: Map[Text, Int] = {};
+    let nested: Map[Text, Map[Text, Int[]]] = {"x": {"y": [1, 2]}};
+    let a: Map[Text, Int] = {"p": 1, "q": 2};
+    let b2: Map[Text, Int] = {"q": 2, "p": 1};
+    fx {
+        println(r);
+        println(bl, " ", em, " ", nested);
+        println(a == b2, " ", a != b2, " ", keys(a)[0], keys(b2)[0]);
+        println(t);
+    }
+}

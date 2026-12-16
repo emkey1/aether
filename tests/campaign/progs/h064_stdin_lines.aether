@@ -1,0 +1,13 @@
+// campaign: area=io oracle=twin doc=full:2444
+fn main() -> Void {
+    fx {
+        let first: Text = read_line();
+        let second: Text = read_line();
+        let rest: Text = read_all_stdin();
+        let parts: Text[] = split(rest, "\n");
+        println("[", first, "] [", second, "] ", length(parts));
+        loop p in parts { print("<", p, ">"); }
+        println("");
+        println("[", read_line(), "] ", length(read_all_stdin()));
+    }
+}

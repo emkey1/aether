@@ -1,0 +1,22 @@
+// campaign: area=text oracle=out doc=full:1173,1207
+fn main() -> Void {
+    let (a, aok) = try_parse_int("42");
+    let (b, bok) = try_parse_int(" -12 ");
+    let (c, cok) = try_parse_int("12x");
+    let (d, dok) = try_parse_int("");
+    let (e, eok) = try_parse_int("3.5");
+    let (f, fok) = try_parse_int("0x1F");
+    let (g, gok) = try_parse_int("9223372036854775808");
+    let (h, hok) = try_parse_real("3.5");
+    let (i, iok) = try_parse_real(".5");
+    let (j, jok) = try_parse_real("1e3");
+    let (k, kok) = try_parse_real("inf");
+    let (l, lok) = try_parse_real("nan");
+    let (m, mok) = try_parse_real("1e400");
+    fx {
+        println(parse_int("42"), " ", parse_int("abc"), " ", parse_int("12x"), " ", parse_int(""), " ", parse_int("99999999999999999999"));
+        println(parse_float("zz"), " ", parse_bool("maybe"), " ", parse_bool("true"), " ", parse_bool("1"), " ", parse_bool("yes"), " ", parse_bool("t"));
+        println(a, aok, " ", b, bok, " ", c, cok, " ", d, dok, " ", e, eok, " ", f, fok, " ", g, gok);
+        println(h, hok, " ", i, iok, " ", j, jok, " ", k, kok, " ", l, lok, " ", m, mok);
+    }
+}

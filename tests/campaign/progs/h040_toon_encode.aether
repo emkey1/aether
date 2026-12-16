@@ -1,0 +1,27 @@
+// campaign: area=json oracle=twin doc=full:1565,1578
+type Tag {
+    k: Text;
+    w: Real;
+}
+type Item {
+    name: Text;
+    count: Int;
+    ok: Bool;
+    ratio: Real;
+    tags: Text[];
+    nums: Int[][];
+    tag: Tag;
+    list: Tag[];
+}
+fn main() -> Void {
+    let it: Item = new Item { name: "é\t\"q\"\\ \u0001 😀", count: -3, ok: true, ratio: 0.1,
+                              tags: ["a", ""], nums: [[1], []], tag: new Tag { k: "z", w: 2.0 },
+                              list: [new Tag { k: "m", w: 1e20 }] };
+    let m: Map[Text, Int] = {"b": 2, "a": 1};
+    let xs: Real[] = [1.0, 0.5, -0.0];
+    fx {
+        println(toon_encode(it));
+        println(toon_encode(m), " ", toon_encode(xs), " ", toon_encode(42), " ", toon_encode("x\ny"), " ", toon_encode(false), " ", toon_encode(2.5));
+        println(json_escape("a\"b\\c\nd\te\r\u0007é"));
+    }
+}

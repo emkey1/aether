@@ -1,0 +1,11 @@
+// campaign: area=par oracle=reject expect=reject=PAR-001 doc=full:109
+type Box { count: Int; }
+fn add(b: Box, n: Int) -> Void { b.count = b.count + n; }
+fn main() -> Void {
+    let b: Box = new Box();
+    par {
+        add(b, 1);
+        add(b, 2);
+    }
+    fx { println(b.count); }
+}

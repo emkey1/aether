@@ -1,0 +1,45 @@
+// campaign: area=arrays oracle=out doc=full:1339,1359 spec:D.arrparam.1
+// D122: a parameter written and never returned is the caller's array; one
+// that is returned is the function's own copy.
+fn setAll(xs: Int[], v: Int) -> Void {
+    loop i in 0..length(xs) { xs[i] = v; }
+}
+fn viaOther(xs: Int[]) -> Void {
+    setAll(xs, 4);
+    xs = xs + [5];
+}
+fn copyBack(xs: Int[]) -> Int[] {
+    xs[0] = 99;
+    ret xs;
+}
+fn grid(g: Int[][], r: Int, c: Int) -> Void {
+    g[r][c] = g[r][c] + 10;
+    g[r] = g[r] + [1];
+}
+fn hostAppends(seed: Int[]) -> Int {
+    fn add(v: Int) -> Void { seed = seed + [v]; }
+    add(1);
+    add(2);
+    ret length(seed);
+}
+fn reassign(xs: Int[]) -> Void {
+    xs = [7, 7, 7];
+}
+fn main() -> Void {
+    let a: Int[] = [1, 2, 3];
+    setAll(a, 0);
+    let b: Int[] = [1];
+    viaOther(b);
+    let c: Int[] = [1, 2];
+    let d: Int[] = copyBack(c);
+    let g: Int[][] = [[1, 2], [3]];
+    grid(g, 1, 0);
+    let s: Int[] = [5];
+    let n: Int = hostAppends(s);
+    let r: Int[] = [1];
+    reassign(r);
+    fx {
+        println(a[0], a[1], a[2], " ", length(b), " ", b[0], b[1], " ", c[0], " ", d[0]);
+        println(g[1][0], " ", length(g[1]), " ", n, " ", length(s), " ", length(r), " ", r[0]);
+    }
+}

@@ -1,0 +1,5 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 doc=full:158
+fn main() -> Void {
+    let xs = [1, 2, 3];
+    fx { println(length(xs)); }
+}

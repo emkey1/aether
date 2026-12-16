@@ -1,0 +1,17 @@
+// campaign: area=ints oracle=twin doc=full:351
+fn main() -> Void {
+    let a: Int = 0xFF_FF;
+    let b: Int = 1_000_000;
+    let c: Int = 0x7FFFFFFFFFFFFFFF;
+    let d: Int = 0x7fff_ffff;
+    let e: Real = 3.141_592;
+    let f: Real = 1_0.5;
+    let g: Int = 0x0;
+    let h: Real = 1e3;
+    let i: Real = 2.5e-3;
+    let j: Real = 1E2;
+    fx {
+        println(a, " ", b, " ", c, " ", d, " ", e, " ", f, " ", g);
+        println(h, " ", i, " ", j, " ", 0x10 + 0x01, " ", 1_2 * 1_0);
+    }
+}

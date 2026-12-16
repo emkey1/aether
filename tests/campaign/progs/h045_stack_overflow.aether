@@ -1,0 +1,11 @@
+// campaign: area=control oracle=trap expect=trap=AETH-RUNTIME-STACK-OVERFLOW doc=full:374
+fn depth(n: Int, a: Int, b: Real, c: Text) -> Int {
+    if n == 0 { ret 0; }
+    ret 1 + depth(n - 1, a + 1, b * 1.0, c);
+}
+fn main() -> Void {
+    fx {
+        println(depth(1000, 0, 1.0, "x"));
+        println(depth(200000, 0, 1.0, "x"));
+    }
+}

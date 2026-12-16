@@ -1,0 +1,8 @@
+// campaign: area=diag oracle=reject expect=reject=REC-001 spec:D.receq.2
+type Node { v: Int; next: Node; }
+fn main() -> Void {
+    let a: Node = new Node { v: 1 };
+    let b: Node = new Node { v: 1 };
+    let eq: Bool = a != b;
+    fx { println(eq); }
+}

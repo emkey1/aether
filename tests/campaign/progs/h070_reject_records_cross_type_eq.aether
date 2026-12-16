@@ -1,0 +1,8 @@
+// campaign: area=diag oracle=reject expect=reject=TYPE-001 spec:D24
+type A { x: Int; }
+type B { x: Int; }
+fn main() -> Void {
+    let a: A = new A { x: 1 };
+    let b: B = new B { x: 1 };
+    fx { println(a == b); }
+}

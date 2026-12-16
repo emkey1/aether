@@ -1,0 +1,37 @@
+// campaign: area=maps oracle=twin doc=full:1469,1505
+fn main() -> Void {
+    let byDept: Map[Text, Map[Text, Int]] = {};
+    let rows: Text[] = split("eng:ann:3,eng:bob:5,ops:cy:2,eng:ann:4,ops:dee:1,hr:ann:9", ",");
+    loop row in rows {
+        let f: Text[] = split(row, ":");
+        if !has(byDept, f[0]) {
+            byDept[f[0]] = {};
+        }
+        if has(byDept[f[0]], f[1]) {
+            byDept[f[0]][f[1]] += parse_int(f[2]);
+        } else {
+            byDept[f[0]][f[1]] = parse_int(f[2]);
+        }
+    }
+    let lists: Map[Text, Int[]] = {"a": [1]};
+    lists["a"] = lists["a"] + [2, 3];
+    lists["b"] = [];
+    lists["a"][0] = 10;
+    let ids: Map[Int, Text[]] = {};
+    loop i in 0..6 {
+        let k: Int = i % 3 - 1;
+        if !has(ids, k) { ids[k] = []; }
+        ids[k] = ids[k] + [int_to_text(i)];
+    }
+    fx {
+        loop d in byDept {
+            print(d, ":");
+            loop n in byDept[d] { print(" ", n, "=", byDept[d][n]); }
+            println("");
+        }
+        println(byDept, " ", length(byDept["eng"]));
+        println(lists, " ", sum(lists["a"]), " ", length(lists["b"]));
+        loop k in ids { println(k, " -> ", join(ids[k], "/")); }
+        println(get(byDept["ops"], "zz", -1), " ", "eng" in byDept, " ", "xx" not in byDept);
+    }
+}

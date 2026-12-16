@@ -1,0 +1,12 @@
+// campaign: area=ints oracle=trap expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:306
+// 3037000500^2 is just past 2^63; the product of run-time values must stop.
+fn sq(n: Int) -> Int {
+    ret n * n;
+}
+fn main() -> Void {
+    fx {
+        println(sq(3037000499));
+        println(sq(-3037000499));
+        println(sq(3037000500));
+    }
+}

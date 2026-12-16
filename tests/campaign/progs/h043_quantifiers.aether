@@ -1,0 +1,25 @@
+// campaign: area=control oracle=twin doc=full:834
+@pre all x in xs: x >= 0
+@post result >= 0
+fn total(xs: Int[]) -> Int {
+    ret sum(xs);
+}
+@post all v in result: v % 2 == 0
+fn evens(n: Int) -> Int[] {
+    let out: Int[] = [];
+    loop i in 0..n { out = out + [i * 2]; }
+    ret out;
+}
+fn main() -> Void {
+    let xs: Int[] = [3, 8, 1];
+    let none: Int[] = [];
+    let ys: Int[] = [8, 9];
+    let words: Text[] = ["ab", "", "cd"];
+    fx {
+        println(all x in none: x > 100, " ", any x in none: x > 100, " ", total(xs), " ", length(evens(4)));
+        println(all i in 0..length(xs) - 1: xs[i] <= xs[i + 1], " ", any i in 0..10 step 3: i == 9, " ", all i in 0..10 step 3: i != 10);
+        println(all x in xs: any y in ys: y >= x, " ", any x in xs: all y in ys: y > x, " ", any c in "hello": c == "l");
+        println((all x in xs: x > 0) && length(xs) == 3, " ", any w in words: w == "", " ", all c in "": c == "x", " ", any c in "日本": c == "本");
+        println(all x in xs: x > 0 && x < 10, " ", any i in 5..0 step -1: i == 1);
+    }
+}

@@ -1,0 +1,6 @@
+// campaign: area=diag oracle=reject expect=reject=TUP-001 doc=full:494
+fn pair() -> (Int, Int) { ret (1, 2); }
+fn main() -> Void {
+    let t = pair();
+    fx { println(t.2); }
+}

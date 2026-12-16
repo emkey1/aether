@@ -1,0 +1,19 @@
+// campaign: area=json oracle=out doc=full:2439
+fn main() -> Void {
+    fx {
+        write_file("good.json", "[{\"n\": \"a\", \"v\": 1}, {\"n\": \"b\"}]");
+        write_file("bad.json", "{\"n\": ");
+        let (g, gok) = try_toon_parse_file("good.json");
+        let (b, bok) = try_toon_parse_file("bad.json");
+        let (m, mok) = try_toon_parse_file("absent.json");
+        let gr: ToonNode = toon_root(g);
+        let total: Int = 0;
+        loop i in 0..toon_len(gr) {
+            total = total + toon_get_int_or(toon_at(gr, i), "v", 10);
+        }
+        println(gok, " ", bok, " ", mok, " ", total, " ", toon_is_null(toon_root(b)), " ", toon_len(toon_root(m)), " ", toon_get_text_or(toon_root(b), "n", "none"));
+        toon_close(g);
+        toon_close(b);
+        toon_close(m);
+    }
+}

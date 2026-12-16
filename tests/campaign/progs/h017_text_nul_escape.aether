@@ -1,0 +1,8 @@
+// campaign: area=text oracle=out doc=full:295
+// The guide: `\0` ends the string.
+fn main() -> Void {
+    let s: Text = "abc\0def";
+    fx {
+        println(s, "|", length(s));
+    }
+}

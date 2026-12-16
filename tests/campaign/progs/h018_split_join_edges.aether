@@ -1,0 +1,26 @@
+// campaign: area=text oracle=twin doc=full:1143,1144
+fn show(parts: Text[]) -> Void {
+    fx {
+        print(length(parts), ":");
+        loop p in parts { print("[", p, "]"); }
+        println("");
+    }
+}
+fn main() -> Void {
+    show(split("", ","));
+    show(split("a,", ","));
+    show(split(",", ","));
+    show(split(",,a,,", ","));
+    show(split("aaa", "aa"));
+    show(split("aaaa", "aa"));
+    show(split("one  two", " "));
+    show(split("a--b---c", "--"));
+    show(split("no sep here", "|"));
+    show(split("x\ny\r\nz", "\n"));
+    show(split("é,ü,日本", ","));
+    let empty: Text[] = [];
+    fx {
+        println("[", join(empty, ","), "] [", join(split("a b c", " "), ""), "] [", join(["x"], "--"), "]");
+        println(join(split("a,b,,c", ","), "+"), " ", length(join(split("", ","), "/")));
+    }
+}

@@ -1,0 +1,9 @@
+// campaign: area=modules oracle=out doc=full:1863 spec:D107
+use "mod_a";
+use "mod_b";
+
+const LOCAL: Int = 100;
+
+fn main() -> Void {
+    fx { println(fromA(1), " ", fromB(2), " ", ModA.fromA(ModB.fromB(3)), " ", K + K2 + LOCAL); }
+}

@@ -1,0 +1,9 @@
+// campaign: area=diag oracle=reject expect=reject=FIELD-003 doc=full:91
+const MAX_SCORE: Int = 100;
+type Cfg {
+    limit: Int = MAX_SCORE;
+}
+fn main() -> Void {
+    let c: Cfg = new Cfg();
+    fx { println(c.limit); }
+}

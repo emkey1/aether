@@ -1,0 +1,10 @@
+// campaign: area=reals oracle=twin doc=full:974
+// round_to rounds half away from zero; the guide's own examples first.
+fn main() -> Void {
+    fx {
+        println(round_to(2.675, 2), " ", round_to(-2.5, 0), " ", round_to(2.5, 0), " ", round_to(0.125, 2));
+        println(round_to(1.005, 2), " ", round_to(-1.005, 2), " ", round_to(0.5, 0), " ", round_to(1.45, 1));
+        println(round_to(3.14159, 3), " ", round_to(100.0, 2), " ", round_to(0.0, 3), " ", round_to(-0.004, 2));
+        println(round_to(123.456, 1), " ", round_to(9.995, 2), " ", round_to(2.0, 5), " ", round_to(1e10 + 0.5, 0));
+    }
+}

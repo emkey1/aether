@@ -1,0 +1,14 @@
+// campaign: area=ints oracle=out doc=full:333
+// MIN % -1 is 0 mathematically (C's INT64_MIN % -1 is undefined and traps on
+// x86); the doc says % takes the dividend's sign and only a zero divisor stops.
+fn rem(a: Int, b: Int) -> Int {
+    ret a % b;
+}
+fn main() -> Void {
+    let lo: Int = -9223372036854775807 - 1;
+    let neg: Int = -1;
+    fx {
+        println(rem(lo, -1), " ", lo % neg, " ", rem(lo, 1), " ", rem(lo, lo), " ", rem(-7, lo));
+        println(rem(lo, 3), " ", rem(lo, -3), " ", rem(9223372036854775807, -2));
+    }
+}

@@ -1,0 +1,15 @@
+// campaign: area=arrays oracle=trap expect=trap=ARR-003 doc=full:1308,1313 warn=ARR-001
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4];
+    xs[0..0] = [9, 8];
+    xs[length(xs)..length(xs)] = [7];
+    xs[1..3] = [];
+    fx {
+        loop x in xs { print(x, " "); }
+        println("");
+    }
+    let lo: Int = 3;
+    let hi: Int = 2;
+    xs[lo..hi] = [0];
+    fx { println("unreachable"); }
+}

@@ -1,0 +1,15 @@
+// campaign: area=par oracle=trap expect=trap=ARR-003 doc=full:1772
+type Box { v: Int; }
+fn ok(b: Box) -> Void { b.v = 1; }
+fn bad(b: Box, xs: Int[]) -> Void { b.v = xs[5]; }
+fn main() -> Void {
+    let a: Box = new Box();
+    let c: Box = new Box();
+    let xs: Int[] = [1, 2];
+    fx { println("start"); }
+    par {
+        ok(a);
+        bad(c, xs);
+    }
+    fx { println("after ", a.v, c.v); }
+}

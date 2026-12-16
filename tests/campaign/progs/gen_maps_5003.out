@@ -1,0 +1,19 @@
+q0=false 1 0
+q1=false true
+q2=false 1 0
+q3=false true
+q4=false true
+q8=false 2 1
+q10=false
+q17=9
+q18=4 5
+q20=true
+q21=<-6><-37><-47><-23><5>
+q22=true false
+q23=5 6
+{"dee": -6, "k": -37, "été": -47, "cid": -23, "a b": 5, "ann": 5}
+q25=true
+q27=-5
+q28=false 7 6
+q29=false 6 6
+{"dee": -6, "k": -37, "été": -47, "cid": -23, "a b": 5, "ann": -28}

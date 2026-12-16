@@ -1,0 +1,17 @@
+// campaign: area=text oracle=twin doc=full:1396,971
+fn main() -> Void {
+    let ws: Text[] = ["pear", "Apple", "apple", "äpfel", "zebra", "Zebra", "", "app", "日本", "é", "e", "ab", "a"];
+    let s: Text[] = sorted(ws);
+    let d: Text[] = sorted_desc(ws);
+    fx {
+        loop w in s { print("[", w, "]"); }
+        println("");
+        loop w in d { print("[", w, "]"); }
+        println("");
+        println(min_of(ws), "|", max_of(ws), "|", "Z" < "a", " ", "é" > "z", " ", "ab" < "abc", " ", "" < "a", " ", "B" >= "B");
+        println(index_of(ws, "é"), " ", count(ws, "apple"), " ", contains(ws, "日本"), " ", binary_search(s, "zebra"), " ", lower_bound(s, "b"));
+        let u: Text[] = unique(["b", "a", "b", "é", "a", "é"]);
+        loop w in u { print(w, ","); }
+        println("");
+    }
+}

@@ -1,0 +1,11 @@
+// campaign: area=ints oracle=trap expect=trap=AETH-RUNTIME-SHIFT-NEGATIVE doc=full:336
+fn by(n: Int) -> Int {
+    ret n;
+}
+fn main() -> Void {
+    let x: Int = 1024;
+    fx {
+        println(x >> by(3));
+        println(x << by(-1));
+    }
+}

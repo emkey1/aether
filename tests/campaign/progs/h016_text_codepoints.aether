@@ -1,0 +1,16 @@
+// campaign: area=text oracle=twin doc=full:293,1123
+fn main() -> Void {
+    let s: Text = "aé日\U0001F600b";
+    let e: Text = "😀x🎉";
+    let ix: Text = "\xe9\x41A";
+    fx {
+        println(length(s), " ", length(e), " ", length(ix), " ", ix);
+        println(s[0], "|", s[1], "|", s[2], "|", s[3], "|", s[4]);
+        println(e[0], "|", e[1], "|", e[2], "|", e[0..2], "|", e[1..], "|", reversed(e));
+        println(index_of(e, "x"), " ", index_of(e, "🎉"), " ", count(e, "😀"), " ", contains(e, "🎉x"));
+        println(upper(e), " ", ord(e[0]), " ", chr(127881), " ", chr(127881) == e[2]);
+        println(starts_with(e, "😀"), " ", ends_with(e, "🎉"), " ", split(e, "x")[1], " ", replace(e, "😀", "<>"));
+        println("tab[\t] q[\"] bs[\\] q2[\q]");
+        println(length("é"), " ", "é" == "\xe9", " ", "é" == "é", " ", length("é"));
+    }
+}

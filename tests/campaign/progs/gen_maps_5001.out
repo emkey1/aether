@@ -1,0 +1,23 @@
+{}
+q1=false 1 0
+q3=1
+q4=<41>
+q5=<cid>
+q6=false 2 1
+q8=false 3 2
+q9=2
+q10=<41><0>
+q11=true
+q12=false true
+q15=<41><0><3>
+{"cid": 41, "ann": 0, "a b": 3, "eve": 14, "k": -36}
+q20=false
+{"cid": 41, "ann": 0, "a b": 3, "eve": 14, "k": -36}
+q22=5 6
+q23=true
+q24=<cid><ann><a b><eve><k><K>
+q26=true
+q27=true false
+q28=<cid><ann><a b><eve><k><K>
+q29=true false
+{"cid": 30, "ann": 0, "a b": 3, "eve": 14, "k": -36, "K": 5}

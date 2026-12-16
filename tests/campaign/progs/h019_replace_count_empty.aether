@@ -1,0 +1,12 @@
+// campaign: area=text oracle=twin doc=full:1135,1136,1140
+fn main() -> Void {
+    fx {
+        println(replace("aaa", "aa", "b"), " ", replace("aaaa", "aa", "a"), " ", replace("abc", "", "X"), " ", replace("", "a", "b"));
+        println(replace("héllo héllo", "é", "e"), " ", replace("x.y.z", ".", ""), " ", replace("aXbXc", "X", "XX"));
+        println(count("aaaa", "aa"), " ", count("aaa", "a"), " ", count("abc", ""), " ", count("", ""), " ", count("ééé", "é"));
+        println(index_of("abc", "c"), " ", index_of("abc", "abcd"), " ", index_of("", "a"), " ", index_of("ab", "b"), " ", index_of("ééb", "b"));
+        println(contains("abc", "bc"), " ", contains("abc", "ac"), " ", starts_with("abc", ""), " ", ends_with("abc", ""), " ", starts_with("", "a"));
+        println(repeat("ab", 3), "|", repeat("x", 0), "|", repeat("x", -2), "|", repeat("", 5), "|", repeat("é", 2));
+        println(trim("  a b  "), "|", trim("\t\n x \r\n"), "|", trim(""), "|", trim("   "), "|", trim("nochange"));
+    }
+}

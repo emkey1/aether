@@ -1,0 +1,66 @@
+// campaign: area=functions oracle=out doc=full:378
+fn countQueens(n: Int) -> Int {
+    let count = 0;
+    let cols: Int[] = [];
+    fn safe(col: Int) -> Bool {
+        let row = length(cols);
+        loop r in 0..row {
+            if cols[r] == col || abs(cols[r] - col) == row - r { ret false; }
+        }
+        ret true;
+    }
+    fn place(row: Int) -> Void {
+        if row == n {
+            count = count + 1;
+            ret;
+        }
+        loop col in 0..n {
+            if safe(col) {
+                cols = cols + [col];
+                place(row + 1);
+                cols = cols[..row];
+            }
+        }
+    }
+    place(0);
+    ret count;
+}
+fn parseSum(s: Text) -> Int {
+    let pos: Int = 0;
+    fn num() -> Int {
+        let v: Int = 0;
+        loop pos < length(s) && is_digit(s[pos]) {
+            v = v * 10 + ord(s[pos]) - ord("0");
+            pos = pos + 1;
+        }
+        ret v;
+    }
+    let total: Int = num();
+    loop pos < length(s) && s[pos] == "+" {
+        pos = pos + 1;
+        total = total + num();
+    }
+    ret total;
+}
+fn fibMemo(n: Int) -> Int {
+    let memo: Map[Int, Int] = {};
+    fn go(k: Int) -> Int {
+        if k < 2 { ret k; }
+        if has(memo, k) { ret memo[k]; }
+        let v: Int = go(k - 1) + go(k - 2);
+        memo[k] = v;
+        ret v;
+    }
+    ret go(n);
+}
+fn rec(depth: Int) -> Int {
+    let mine: Int = depth * 10;
+    fn bump() -> Void { mine = mine + 1; }
+    bump();
+    if depth == 0 { ret mine; }
+    let below: Int = rec(depth - 1);
+    ret mine + below;
+}
+fn main() -> Void {
+    fx { println(countQueens(6), " ", countQueens(8), " ", parseSum("12+30+0+7"), " ", fibMemo(90), " ", rec(3)); }
+}

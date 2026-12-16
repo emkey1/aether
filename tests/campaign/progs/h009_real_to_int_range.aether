@@ -1,0 +1,11 @@
+// campaign: area=ints oracle=trap expect=trap=AETH-RUNTIME-INT-RANGE doc=full:205
+// real(MAX) is 2^63 exactly, one past Int's range: int() of it has no Int value.
+fn main() -> Void {
+    let hi: Int = 9223372036854775807;
+    let r: Real = real(hi);
+    fx {
+        println(r);
+        println(int(-0.9), " ", int(9.2e18), " ", trunc(-2.7), " ", floor(-2.5), " ", ceil(-2.5));
+        println(int(r));
+    }
+}

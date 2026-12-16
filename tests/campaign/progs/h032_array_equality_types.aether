@@ -1,0 +1,20 @@
+// campaign: area=arrays oracle=out doc=full:1323 spec:D103
+fn main() -> Void {
+    let a: Int[] = [];
+    let b: Int[] = [1];
+    b = b[1..];
+    let c: Int[] = [5, 6];
+    c = c[..0];
+    let z: Real[] = [1, 2];
+    let w: Real[] = [1.0, 2.0];
+    let t: Text[] = ["a", ""];
+    let u: Text[] = ["a"] + [""];
+    let n1: Int[][] = [[1], []];
+    let n2: Int[][] = [[1]];
+    n2 = n2 + [[]];
+    let bs: Bool[] = [true, false];
+    fx {
+        println(a == b, " ", b == c, " ", a != c, " ", z == w, " ", z[0], " ", z[1] + 0.5, " ", t == u, " ", n1 == n2);
+        println(bs[0], " ", bs == [true, false], " ", length(t[1]), " ", [1, 2] == [1, 2], " ", sum(z), " ", max_of(z));
+    }
+}

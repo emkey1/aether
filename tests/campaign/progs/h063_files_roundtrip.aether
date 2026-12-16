@@ -1,0 +1,23 @@
+// campaign: area=io oracle=twin doc=full:2424
+fn main() -> Void {
+    fx {
+        write_file("a.txt", "one\r\ntwo\n\nfour");
+        let ls: Text[] = read_lines("a.txt");
+        println(length(ls), " [", join(ls, "|"), "]");
+        write_file("b.txt", "x\n");
+        append_file("b.txt", "y\n");
+        append_file("c.txt", "made");
+        println(length(read_lines("b.txt")), " ", read_file("c.txt"), " ", length(read_file("b.txt")));
+        write_file("e.txt", "");
+        println(length(read_lines("e.txt")), " ", length(read_file("e.txt")));
+        let (t, ok) = try_read_file("missing.txt");
+        let (ln, lok) = try_read_lines("missing.txt");
+        println("[", t, "] ", ok, " ", length(ln), " ", lok, " ", file_exists("missing.txt"), " ", file_exists("a.txt"));
+        println(delete_file("c.txt"), " ", delete_file("c.txt"), " ", rename_file("b.txt", "d.txt"), " ", file_exists("b.txt"), " ", read_file("d.txt") == "x\ny\n");
+        println(try_write_file("no/such/dir/f.txt", "z"), " ", try_append_file("no/such/dir/f.txt", "z"), " ", mkdir("sub"), " ", mkdir("sub"), " ", try_write_file("sub/f.txt", "é😀"));
+        println(read_file("sub/f.txt"), " ", length(read_file("sub/f.txt")), " ", get_env("CAMPAIGN_SURELY_UNSET"), "|", get_env_int("CAMPAIGN_SURELY_UNSET", 7));
+        write_file("u.txt", "line1\nline2\n");
+        let all: Text = read_file("u.txt");
+        println(length(split(all, "\n")), " ", ends_with(all, "\n"));
+    }
+}

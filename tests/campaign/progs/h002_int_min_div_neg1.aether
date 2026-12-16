@@ -1,0 +1,14 @@
+// campaign: area=ints oracle=trap expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:306
+// MIN div -1 is 2^63, outside Int: the documented overflow stop, not a
+// signal (C's INT64_MIN / -1 traps on x86).
+fn quotient(a: Int, b: Int) -> Int {
+    ret a div b;
+}
+fn main() -> Void {
+    let lo: Int = -9223372036854775807 - 1;
+    fx {
+        println("before");
+        println(quotient(lo, -1));
+        println("after");
+    }
+}

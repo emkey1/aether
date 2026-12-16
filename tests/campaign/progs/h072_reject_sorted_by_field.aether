@@ -1,0 +1,7 @@
+// campaign: area=diag oracle=reject expect=reject=FIELD-002 doc=full:1418
+type P { name: Text; age: Int; }
+fn main() -> Void {
+    let ps: P[] = [new P { name: "a", age: 3 }];
+    let s: P[] = sorted_by(ps, "agee");
+    fx { println(s[0].name); }
+}

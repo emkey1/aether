@@ -1,0 +1,41 @@
+// campaign: area=arrays oracle=twin doc=full:1258,1317,1328
+fn show(tag: Text, g: Int[][]) -> Void {
+    fx {
+        print(tag, ":");
+        loop r in 0..length(g) {
+            print(" [");
+            loop c in 0..length(g[r]) {
+                if c > 0 { print(","); }
+                print(g[r][c]);
+            }
+            print("]");
+        }
+        println("");
+    }
+}
+fn main() -> Void {
+    let grid: Int[][] = [[0; 3]; 2];
+    grid[0][1] = 5;
+    let copy: Int[][] = grid;
+    copy[1][2] = 9;
+    copy[0] = copy[0] + [7];
+    let jag: Int[][] = [[1], [], [2, 3, 4]];
+    jag[1] = jag[1] + [8, 8];
+    jag[2][0] = jag[0][0] + jag[2][2];
+    let lit: Int[][] = [grid[0], copy[1]];
+    lit[0][0] = -1;
+    let row: Int[] = grid[1];
+    row[0] = 42;
+    let deep: Int[][][] = [[[1, 2], [3]], [[4]]];
+    let d2: Int[][][] = deep;
+    d2[0][1][0] = 30;
+    d2[1] = d2[1] + [[5, 6]];
+    show("grid", grid);
+    show("copy", copy);
+    show("jag", jag);
+    show("lit", lit);
+    show("deep0", deep[0]);
+    show("d2_0", d2[0]);
+    show("d2_1", d2[1]);
+    fx { println(row[0], " ", length(deep[1]), " ", length(d2[1]), " ", grid == copy, " ", jag[1] == [8, 8]); }
+}

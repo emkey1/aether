@@ -1,0 +1,22 @@
+// campaign: area=stress oracle=out
+fn collatz(n: Int) -> Int {
+    let steps: Int = 0;
+    let x: Int = n;
+    loop x != 1 {
+        if x % 2 == 0 { x = x div 2; } else { x = 3 * x + 1; }
+        steps = steps + 1;
+    }
+    ret steps;
+}
+fn main() -> Void {
+    let best: Int = 0;
+    let arg: Int = 0;
+    loop n in 1..300000 {
+        let c: Int = collatz(n);
+        if c > best { best = c; arg = n; }
+    }
+    let s: Text = repeat("abc", 100000);
+    let n: Int = count(s, "ca");
+    let r: Text = replace(s, "b", "");
+    fx { println(arg, " ", best, " ", length(s), " ", n, " ", length(r), " ", index_of(s, "cab"), " ", length(split(s, "c"))); }
+}
