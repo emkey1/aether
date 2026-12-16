@@ -180,7 +180,8 @@ task writing.**
 | 2026-12-13 | the oracle step moved to OpenRouter under `oracle-20261213.json` (owner: "OpenRouter, new judges"): Mistral Large 3 and Qwen3.8-Flash, each pinned to one endpoint; every arm judged again under it, the first run's two included | Gemma 4 12B seed 42 and v4 with no guide; Gemma v5 (trained on v3f) with no guide; the first run's two | `runs-20261213/` (the first run's runs stay in `runs-20261212/`) |
 | 2026-12-14 | three more arms judged under `oracle-20261213.json`, 904 specifications in that oracle file in all | the Qwen4 fine-tune with the medium guide; Gemma seed 42 with the small guide | `runs-20261213/` |
 | 2026-12-14 | I9-F: 440 specifications written, judged under `oracle-20261213.json` and again under `oracle-20261214.json`; 280 frozen (above) | writer `deepseek/deepseek-v4.1-flash` with the medium guide; judges Mistral Large 3 and Qwen3.8-Flash | `fixed-20261214.json`, `fixed-20261214/` |
-| 2026-12-14 | I9-F programs, queued on the training host: Gemma v5, seed 42, v4 and the published v3; Qwen4 v2, the published v1 with no guide and with the medium guide, and the untrained base with the medium guide; Flash-Next v2 and the published v1 | as listed | to come |
+| 2026-12-14 | I9-F programs, queued on the training host: Gemma v5, seed 42, v4 and the published v3; Qwen4 v2, the published v1 with no guide and with the medium guide, and the untrained base with the medium guide; Flash-Next v2 and the published v1 | as listed | `runs-fixed-20261214/` (results at the end) |
+| 2026-12-15 | I9-F programs for inspection and one more seed: Gemma v5 at step 800 and Qwen4 v2 at step 375 (the lowest eval loss), and Qwen4 v2 trained again at seed 42 (owner: "Yes, train one") | as listed | `runs-fixed-20261214/` |
 
 ## First measured run (2026-12-12)
 
@@ -224,3 +225,50 @@ disagree. Gemma v5 writes code where the prompt asks for a prose specification
 (31 of 140 unparsed, 17 of 20 in contracts). Each arm is graded on its own
 specifications, 36 to 66 of them, so these counts compare models only loosely.
 That is why I9-F (above) decides.
+
+## I9-F programs (2026-12-14 to 16)
+
+`runs-fixed-20261214/report.md` holds the full tables, with passes by category
+and the failing programs' first diagnostics. Every arm wrote one program for
+each of the 280 frozen specifications: first attempt, temperature 0, graded by
+the 1.2 compiler. No program held the expected output as fixed strings.
+
+| Arm | Guide | Passes | Compiles | Silent wrong |
+|---|---|---|---|---|
+| Flash-Next v2 (v3f) | none | 259 (92%) | 262 | 3 |
+| Flash-Next v1, published | none | 247 (88%) | 251 | 4 |
+| Qwen4 v2 (v3f) | none | 259 (92%) | 262 | 3 |
+| Qwen4 v2, seed 42 | none | 260 (93%) | 266 | 5 |
+| Qwen4 v1, published | none | 242 (86%) | 249 | 6 |
+| Qwen4 v1, published | medium | 264 (94%) | 270 | 5 |
+| Qwen4 untrained | medium | 246 (88%) | 256 | 9 |
+| Gemma v5 (v3f) | none | 240 (86%) | 252 | 11 |
+| Gemma seed 42 (v3e) | none | 222 (79%) | 234 | 10 |
+| Gemma v4 (v3e) | none | 223 (80%) | 235 | 11 |
+| Gemma v3, published | none | 219 (78%) | 231 | 10 |
+| Gemma v5 at step 800 | none | 232 (83%) | 249 | 16 |
+| Qwen4 v2 at step 375 | none | 254 (91%) | 261 | 6 |
+
+**The readings (D126).** Each new fine-tune against the model it would replace,
+paired over the specifications, and the three guards (points; a guard fails
+below −3):
+
+| New against old | I9-F, 95% interval | Board after repair | 826 fresh | 1.1/1.2 forms | Reading |
+|---|---|---|---|---|---|
+| Flash-Next v2 − v1 | +4.3 [+0.7, +8.2] | +1.6 | +0.2 | +4.8 | passes; published 2026-12-16 |
+| Gemma v5 − seed 42 | +6.4 [+1.1, +11.4] | +6.3 | +4.1 | +10.5 | passes; published 2026-12-15 (against v3: +7.5 [+2.5, +12.5]) |
+| Qwen4 v2 − v1 | +6.1 [+2.1, +10.0] | 0.0 | −1.7 | −5.6 | a guard fails; v1 stays |
+| Qwen4 v2 seed 42 − v1 | +6.4 [+2.9, +10.4] | −3.2 | −1.5 | −4.0 | two guards fail; v1 stays |
+
+The seed-42 run of Qwen4 v2 was the one further try, its rule fixed in
+`training/config/runs/qwen4-35b-a3b-v2-s42.json` before it trained. Both Qwen4
+seeds beat v1 on I9-F and are level with each other (+0.4 [−2.9, +3.6]), and both
+lose on the 1.1/1.2 forms, though the v3f data added pairs for them. The two checkpoints with the lowest eval loss are not separable from their
+last steps on I9-F (Gemma −2.9 [−7.1, +1.1], Qwen4 −1.8 [−5.0, +1.1]) and are
+behind them on the board, so the last step stays the one released.
+
+The guide still matters: the published Qwen4 v1 gains 7.9 points with the medium
+guide ([+4.3, +11.8]); with it, its 264 is above the v3f fine-tunes without one
+(259 and 260), a pair not tested. The untrained Qwen4 with the guide is not separable from v1 without it
+(+1.4 [−3.6, +6.4]). File effects separate the Gemma runs most: v5 passes 27 of 40
+where the runs on the older data pass 12 to 16.
