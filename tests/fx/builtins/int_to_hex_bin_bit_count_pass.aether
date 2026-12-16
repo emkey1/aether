@@ -1,0 +1,15 @@
+// Aether 1.2.1: int_to_hex, int_to_bin and bit_count. The digit count pads and
+// never cuts a number short; a negative Int shows its 64-bit two's complement.
+fn main() -> Void {
+    let h: Text = int_to_hex(255, 4);
+    let b: Text = int_to_bin(5, 8);
+    let n: Int = bit_count(255);
+    fx {
+        println(h, " ", int_to_hex(255), " ", int_to_hex(4096, 2), " ", int_to_hex(0));
+        println(int_to_hex(-1));
+        println(b, " ", int_to_bin(0), " ", int_to_bin(6, 1));
+        println(n, " ", bit_count(0), " ", bit_count(-1), " ", bit_count(1 << 40));
+        println(length(int_to_hex(255, 4)) == 4);
+    }
+    ret;
+}

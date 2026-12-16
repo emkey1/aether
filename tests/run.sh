@@ -3740,6 +3740,112 @@ if ! cmp -s $OUT/aether_cache_roundtrip_expected.out $OUT/aether_cache_roundtrip
     exit 1
 fi
 
+# aether --bundle writes the program as one executable: this binary with the
+# program's bytecode after it. The copy runs from another directory with no
+# source, gives every word to args() (options too), keeps an Int parameter an
+# Int when the argument is a division (digitSum(n / 10), as a compiled run
+# does), lays out a type with a method as a compiled run does (its vtable slot
+# comes from the method's PROC entry), and exits with the program's status.
+BUNDLE_DIR="$(mktemp -d)"
+mkdir -p "$BUNDLE_DIR/src" "$BUNDLE_DIR/elsewhere"
+cat > "$BUNDLE_DIR/src/bundled.aether" <<'AE'
+type Counter {
+    count: Int;
+    label: Text;
+    fn bump(by: Int) -> Void { self.count = self.count + by; ret; }
+}
+
+fn digitSum(n: Int) -> Int {
+    if n < 10 {
+        ret n;
+    }
+    ret (n % 10) + digitSum(n / 10);
+}
+
+fn main() -> Void {
+    let a: Text[];
+    fx {
+        a = args();
+        println("params ", length(a));
+        loop s in a {
+            println("[", s, "]");
+        }
+        println(digitSum(12345));
+    }
+    let c: Counter = new Counter {};
+    c.bump(7);
+    fx { println("count ", c.count); }
+    ret;
+}
+AE
+if ! (cd "$BUNDLE_DIR/src" && "$AETHER_BIN" --bundle bundled.aether -o "$BUNDLE_DIR/bundled") >$OUT/aether_bundle_write.err 2>&1; then
+    echo "aether --bundle failed" >&2
+    cat $OUT/aether_bundle_write.err >&2
+    rm -rf "$BUNDLE_DIR"
+    exit 1
+fi
+mv "$BUNDLE_DIR/bundled" "$BUNDLE_DIR/elsewhere/copy"
+rm -rf "$BUNDLE_DIR/src"
+(cd "$BUNDLE_DIR/elsewhere" && ./copy -v "two words") >$OUT/aether_bundle.out 2>&1 || true
+rm -rf "$BUNDLE_DIR"
+printf 'params 2\n[-v]\n[two words]\n15\ncount 7\n' >$OUT/aether_bundle_expected.out
+if ! cmp -s $OUT/aether_bundle_expected.out $OUT/aether_bundle.out; then
+    echo "unexpected output from a bundled program" >&2
+    cat $OUT/aether_bundle.out >&2
+    exit 1
+fi
+
+# A run-time error from a bundle starts "file:line:" as one from source does,
+# with the source's file name (the bundle keeps the name, not the directories).
+BUNDLE_DIR="$(mktemp -d)"
+if ! "$AETHER_BIN" --bundle "$CONTRACT_FAIL_PRE_FIXTURE" -o "$BUNDLE_DIR/pre" >$OUT/aether_bundle_pre_write.err 2>&1; then
+    echo "aether --bundle of the contract fixture failed" >&2
+    cat $OUT/aether_bundle_pre_write.err >&2
+    rm -rf "$BUNDLE_DIR"
+    exit 1
+fi
+(cd "$BUNDLE_DIR" && ./pre) >/dev/null 2>$OUT/aether_bundle_pre.err || true
+rm -rf "$BUNDLE_DIR"
+if ! grep -q "^$(basename "$CONTRACT_FAIL_PRE_FIXTURE"):[0-9]*: \[CON-001\] Aether @pre failed in inc: " $OUT/aether_bundle_pre.err; then
+    echo "a bundled program's run-time error has no file:line: prefix" >&2
+    cat $OUT/aether_bundle_pre.err >&2
+    exit 1
+fi
+
+# Bundled fixtures that once differed from a run from source: a list holding a
+# character of a Text (a list of Texts only by a type node the bytecode left
+# out), a type with methods declared inside a function (a method loaded before
+# the function it is declared in), and a stop inside an imported file (named
+# the main file). Each runs from a directory without its sources.
+FX_DIR="$SCRIPT_DIR/fx"
+for fx in lower/text_list_one_character_pass basic/nested_type_beside_methods_pass; do
+    BUNDLE_DIR="$(mktemp -d)"
+    if ! "$AETHER_BIN" --bundle "$FX_DIR/$fx.aether" -o "$BUNDLE_DIR/b" >$OUT/aether_bundle_fx.err 2>&1 ||
+       ! (cd "$BUNDLE_DIR" && ./b) >$OUT/aether_bundle_fx.out 2>&1 ||
+       ! cmp -s "$FX_DIR/$fx.out" $OUT/aether_bundle_fx.out; then
+        echo "bundled $fx differs from its expected output" >&2
+        cat $OUT/aether_bundle_fx.err $OUT/aether_bundle_fx.out >&2
+        rm -rf "$BUNDLE_DIR"
+        exit 1
+    fi
+    rm -rf "$BUNDLE_DIR"
+done
+BUNDLE_DIR="$(mktemp -d)"
+mkdir -p "$BUNDLE_DIR/src"
+cp "$FX_DIR/imports/module_stop_names_its_file_fail.aether" "$BUNDLE_DIR/src/"
+while read -r fx_src fx_dst; do
+    cp "$FX_DIR/imports/$fx_src" "$BUNDLE_DIR/src/$fx_dst"
+done < "$FX_DIR/imports/module_stop_names_its_file_fail.files"
+(cd "$BUNDLE_DIR/src" && "$AETHER_BIN" --bundle module_stop_names_its_file_fail.aether -o "$BUNDLE_DIR/b") >$OUT/aether_bundle_fx.err 2>&1
+rm -rf "$BUNDLE_DIR/src"
+(cd "$BUNDLE_DIR" && ./b) >/dev/null 2>$OUT/aether_bundle_fx.err || true
+rm -rf "$BUNDLE_DIR"
+if ! grep -q "^stops_inside.aether:8: \[ARR-003\]" $OUT/aether_bundle_fx.err; then
+    echo "a stop inside an imported file of a bundle does not name that file" >&2
+    cat $OUT/aether_bundle_fx.err >&2
+    exit 1
+fi
+
 # Data-driven fixtures (tests/fx/, tools/run_fixtures.py): run here as well so
 # a caller that execs this script by path (the umbrella's
 # Tests/run_aether_tests.sh) covers them too. The runner keeps going and lists

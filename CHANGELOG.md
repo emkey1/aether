@@ -15,6 +15,22 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
+## 2026-12-12-1
+
+The front end on `1.21-dev`, over pscal-core `49e5fbb` and rea `b28bf96`; the language for Aether 1.2.1, bundled with PSCAL build
+35. Four builtins, from the Free Pascal parity work, under Aether's own names (the owner's decision of 2026-12-12; the
+Pascal routines behind the same jobs stay Pascal's, and an Aether program's own function keeps any of their names):
+
+- `monotonic_ms() -> Int`: milliseconds on a monotonic clock, for timing; `clock_ms()` is wall-clock time and can
+  step. An effect of class `clock`, so it belongs in `fx` (FX-001) and `--deny clock` refuses it.
+- `int_to_hex(n, digits) -> Text` and `int_to_bin(n, digits) -> Text`: `n` in base 16 (upper case) or 2, zero-padded
+  to at least `digits` (which may be left out) and never cut short; a negative `n` shows its 64-bit two's complement.
+- `bit_count(n) -> Int`: the 1 bits of `n`.
+
+SCOPE-001 for `gettickcount64`, `gettickcount`, `hexstr`, `binstr`, `popcnt`, `popcount`, `hex`, `to_hex`, `to_bin`
+and `monotonic` now hints at the new names. Fixtures: `int_to_hex_bin_bit_count_pass`, `monotonic_ms_pass`,
+`monotonic_ms_outside_fx_fail`, `fpc_pascal_names_own_fn_pass`, `fpc_pascal_names_undeclared_fail`.
+
 ## 2026-12-11-34
 
 The front end on `1.21-dev`, over pscal-core `15a8856` and rea `1732e67` as before; not a release. No program changes

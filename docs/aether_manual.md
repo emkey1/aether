@@ -212,6 +212,8 @@ program, where `args()` returns it (§17). Programs conventionally end in
 | `-v`, `--version` | print the version: `Aether Compiler Version: <date version> (<release label>)` |
 | `--no-run` | compile and check only |
 | `--no-cache` | compile fresh; neither read nor write the bytecode cache |
+| `--bundle [-o OUT]` | write the program as one executable (a copy of `aether` with the compiled program appended) instead of running it; OUT defaults to the source name without its extension. Distribution, not protection: strings in the program stay readable. See [bundled executables](https://github.com/emkey1/pscal/blob/main/Docs/bundled_executables.md) |
+| `-O0` | turn off the compiler and VM optimizations (for debugging and timing comparisons); implies `--no-cache`. Output is the same, except bytecode offsets in error and warning locations |
 | `--verbose` | say whether the cache was used |
 | `--diagnostics-json`, `--diagnostics-toon` | print errors and warnings as JSON or TOON records (§15) |
 | `--verbose-compat` | also print quiet compatibility warnings |
@@ -501,7 +503,12 @@ fn main() -> Void {
   with `n % 2 != 0`, not `n % 2 == 1`.
 - `int(x)` truncates a `Real` toward zero. `round` rounds half away from zero.
   `round`, `trunc`, `floor` and `ceil` return `Int`.
-- `&`, `|`, `^` (also spelled `xor`), `<<` and `>>` work on `Int` bits.
+- `int_to_hex(n, digits)` and `int_to_bin(n, digits)` write `n` in base 16
+  (upper case) or base 2, zero-padded to at least `digits` digits and never
+  cut short; `digits` may be left out. A negative `n` shows its 64-bit two's
+  complement, so `int_to_hex(-1)` is sixteen `F`s.
+- `&`, `|`, `^` (also spelled `xor`), `<<` and `>>` work on `Int` bits, and
+  `bit_count(n)` counts the 1 bits.
   Shifts do not check overflow: `<<` drops bits shifted past bit 63, so
   `1 << 63` is the minimum `Int` and `1 << 64` is `0`. `>>` keeps the sign,
   and a negative shift amount stops the program with
@@ -561,7 +568,7 @@ result as true when it was not 0, so `6 & 3 != 0` gave false.
 |---|---|---|
 | `Real` | `Int` | `int(x)` (truncates), `round(x)`, `floor(x)`, `ceil(x)` |
 | `Int` | `Real` | `real(n)`, or mix it with a `Real`: `n * 1.0` |
-| `Int` | `Text` | `int_to_text(n)` |
+| `Int` | `Text` | `int_to_text(n)`; in base 16 or 2, `int_to_hex(n, digits)`, `int_to_bin(n, digits)` |
 | `Real` | `Text` | `format_float(x, digits)`, or `real_to_text(x)` for the printed form |
 | `Text` | `Int`, `Real` | `try_parse_int(t)`, `try_parse_real(t)` (checked); `parse_int(t)`, `parse_float(t)` (unchecked) |
 | `Text` | `Bool` | `parse_bool(t)` |
@@ -1263,7 +1270,7 @@ an `fx { ... }` block:
 - files and directories: `read_file`, `write_file`, `file_exists`, `mkdir`, ...
 - standard input: `read_line`, `read_all_stdin`
 - the environment and command line: `get_env`, `args`
-- the clock and sleeping: `clock_ms`, `now_text`, `sleep`
+- the clock and sleeping: `clock_ms`, `monotonic_ms`, `now_text`, `sleep`
 - randomness: `random`, `randomize`
 - the network: `http_*`, `socket_*`, `dns_lookup`
 - tasks and threads, `ai_chat`, and the database (`sqlite_*`)
@@ -2210,7 +2217,8 @@ deleted: true, exists: false
 | `read_line() -> Text`, `read_all_stdin() -> Text` | one line of standard input (`""` at the end), or all that remains |
 | `args() -> Text[]` | the program's command-line arguments |
 | `get_env(name) -> Text`, `get_env_int(name, fallback) -> Int` | an environment variable (`""` or the fallback when unset) |
-| `clock_ms() -> Int`, `now_text() -> Text` | milliseconds since 1970 (for timing); the local time as `YYYY-MM-DD HH:MM:SS` |
+| `clock_ms() -> Int`, `now_text() -> Text` | milliseconds since 1970; the local time as `YYYY-MM-DD HH:MM:SS` |
+| `monotonic_ms() -> Int` | milliseconds on a clock that never steps back, for timing: only the difference of two readings means anything |
 | `sleep(ms)` | pause |
 | `random(n) -> Int`, `random() -> Real`, `randomize()` | `0` to `n - 1`; `[0, 1)`; seed from the clock |
 
@@ -2727,7 +2735,7 @@ separated by commas (`--deny net,proc`), are:
 | `io` | output, files and directories, standard input, environment variables, `args()` |
 | `net` | `http_*`, `socket_*`, `dns_lookup` |
 | `proc` | starting tasks (`task_spawn`, `task_queue`) and threads |
-| `clock` | `clock_ms`, `now_text`, `sleep` |
+| `clock` | `clock_ms`, `monotonic_ms`, `now_text`, `sleep` |
 | `random` | `random`, `randomize` |
 | `ext` | loading native plugin libraries into the VM |
 | `all` | every class above |
