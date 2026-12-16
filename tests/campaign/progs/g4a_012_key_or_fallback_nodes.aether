@@ -1,0 +1,32 @@
+// campaign: area=toon oracle=out doc=full:1561 full:2068 full:1642
+// note: toon_key_or with a fallback that is not toon_null(): a node of another document;
+// note: a present falsy value (0, false, "") is returned, not the fallback; dotted paths;
+// note: the receiver null, missing or an array; a three-deep chain of null fallbacks
+fn main() -> Void {
+    let other: ToonDoc = toon_parse("[10, 20, 30]");
+    let fb: ToonNode = toon_root(other);
+    let doc: ToonDoc = toon_parse("{\"zero\": 0, \"no\": false, \"empty\": \"\", \"a\": {\"b\": {\"c\": 7}}, \"list\": [1]}");
+    let root: ToonNode = toon_root(doc);
+    let nul: ToonNode = toon_null();
+    let miss: ToonNode = toon_key(root, "nope");
+    let m1: ToonNode = toon_key_or(root, "missing", fb);
+    let z: ToonNode = toon_key_or(root, "zero", fb);
+    let no: ToonNode = toon_key_or(root, "no", fb);
+    let em: ToonNode = toon_key_or(root, "empty", fb);
+    let ab: ToonNode = toon_key_or(root, "a.b", fb);
+    let az: ToonNode = toon_key_or(root, "a.zz", fb);
+    let fromNull: ToonNode = toon_key_or(nul, "x", fb);
+    let fromMiss: ToonNode = toon_key_or(miss, "x", fb);
+    let fromArr: ToonNode = toon_key_or(toon_key(root, "list"), "0", fb);
+    let chain: ToonNode = toon_key_or(toon_key_or(toon_key_or(root, "x", toon_null()), "y", toon_null()), "z", toon_null());
+    let n2: ToonNode = toon_null();
+    fx {
+        println(toon_len(m1), " ", toon_int_value(toon_at(m1, 1)), " ", toon_is_arr(m1));
+        println(toon_is_int(z), " ", toon_int_value(z), " ", toon_is_bool(no), " ", toon_bool_value(no), " ", toon_is_text(em), " [", toon_text_value(em), "]");
+        println(toon_get_int_or(ab, "c", -1), " ", toon_len(az), " ", toon_len(fromNull), " ", toon_len(fromMiss), " ", toon_len(fromArr));
+        println(toon_is_null(chain), " ", toon_get_int_or(chain, "w", 9), " ", toon_len(chain), " ", toon_has_key(chain, "w"), " ", toon_get_text_or(chain, "w.v", "deep"));
+        println(toon_is_null(nul), " ", toon_is_null(n2), " ", toon_type(nul) == toon_type(n2), " ", toon_is_obj(nul), " ", toon_len(nul));
+    }
+    toon_close(doc);
+    toon_close(other);
+}

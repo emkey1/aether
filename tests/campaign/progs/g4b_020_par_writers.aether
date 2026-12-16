@@ -1,0 +1,51 @@
+// campaign: area=io oracle=twin doc=full:1703,1716,1744,2449,2450,2451
+// note: par branches and a par loop each write their own file (effects live in the
+// note: called top-level functions, full:1716); after the join, main reads every file
+// note: back in a fixed order. One index writes into a missing directory with
+// note: try_write_file and records false in its own row instead of stopping.
+type Row {
+    ok: Bool = false;
+    lines: Int = 0;
+}
+
+fn writer(path: Text, n: Int, tag: Text) -> Void {
+    fx {
+        write_file(path, "");
+        loop i in 0..n {
+            append_file(path, tag + int_to_text(i * i) + "\n");
+        }
+    }
+    ret;
+}
+
+fn part(r: Row, i: Int) -> Void {
+    let dir: Text = "";
+    if i == 3 { dir = "missing/"; }
+    fx {
+        r.ok = try_write_file(dir + "part_" + int_to_text(i) + ".txt", repeat("é", i) + "\n" + int_to_text(i) + "\n");
+    }
+    ret;
+}
+
+fn main() -> Void {
+    par {
+        writer("a.txt", 40, "a");
+        writer("b.txt", 7, "β");
+    }
+    let rows: Row[] = [];
+    loop i in 0..6 { rows = rows + [new Row()]; }
+    par i in 0..6 {
+        part(rows[i], i);
+    }
+    fx {
+        let a: Text[] = read_lines("a.txt");
+        let b: Text[] = read_lines("b.txt");
+        println("a ", length(a), " ", a[0], " ", a[39], " b ", length(b), " ", join(b, ","));
+        loop i in 0..6 {
+            let (ls, ok) = try_read_lines("part_" + int_to_text(i) + ".txt");
+            let n: Int = 0;
+            if ok { n = length(ls[0]); }
+            println("part ", i, " wrote ", rows[i].ok, " read ", ok, " width ", n);
+        }
+    }
+}

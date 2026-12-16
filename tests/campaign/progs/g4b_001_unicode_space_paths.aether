@@ -1,0 +1,23 @@
+// campaign: area=io oracle=out doc=full:2449,2450,2453,2454,2455,2462 manual:2227
+// note: directory and file names with spaces, accents, an emoji and CJK: mkdir of a
+// note: nested Unicode path, write/append/read/rename/delete through it, rmdir after.
+fn main() -> Void {
+    let top: Text = "dir with space";
+    let sub: Text = top + "/ünï 😀 目录";
+    let f: Text = sub + "/naïve café 😀.txt";
+    let g: Text = top + "/renamed ñ.txt";
+    fx {
+        println("mkdir top ", mkdir(top), " sub ", mkdir(sub), " again ", mkdir(sub));
+        write_file(f, "αβγ\n");
+        append_file(f, "😀 end");
+        println("exists ", file_exists(f), " ", file_exists(sub + "/naive cafe 😀.txt"));
+        let body: Text = read_file(f);
+        println("chars ", length(body), " lines ", length(read_lines(f)), " last ", read_lines(f)[1]);
+        println("rename ", rename_file(f, g), " old ", file_exists(f), " new ", file_exists(g));
+        let (t, ok) = try_read_file(g);
+        println("read back ", ok, " ", t == body);
+        println("rmdir sub ", rmdir(sub), " exists ", file_exists(sub));
+        println("rmdir top busy ", rmdir(top) != 0);
+        println("delete ", delete_file(g), " rmdir top ", rmdir(top), " ", file_exists(top));
+    }
+}

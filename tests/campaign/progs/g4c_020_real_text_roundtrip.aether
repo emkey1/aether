@@ -1,0 +1,49 @@
+// campaign: area=reals oracle=self,out doc=full:921,922,923 full:1220,1221 full:1185 spec:308,309,310
+// real_to_text gives the shortest text that reads back as the same Real, so
+// parse_float and try_parse_real of it return the value itself (-0.0, the
+// subnormal and normal limits, 2^53 + 1 already rounded, exponent forms);
+// shortest texts print back unchanged; decimal input exactly halfway between
+// two doubles, or between the largest double and overflow, reads as IEEE says.
+fn sameText(t: Text, want: Text) -> Int {
+    let got: Text = real_to_text(parse_float(t));
+    if got != want {
+        fx { println("FAIL ", t, " read as ", got, ", want ", want); }
+        ret 1;
+    }
+    ret 0;
+}
+
+fn main() -> Void {
+    let xs: Real[] = [0.1, -0.0, 5e-324, 2.2250738585072014e-308, 2.225073858507201e-308, 1.7976931348623157e308, 1e16, 1e-5, 9007199254740993.0, 1.0 / 3.0, 123456789.123456789, -1.5e-10, 1e22, 1e23, 0.30000000000000004, 100.0];
+    let bad: Int = 0;
+    loop x in xs {
+        let t: Text = real_to_text(x);
+        let back: Real = parse_float(t);
+        let (r2, ok) = try_parse_real(t);
+        if back != x || r2 != x || !ok || real_to_text(back) != t || real_to_text(r2) != t {
+            fx { println("FAIL ", t); }
+            bad += 1;
+        }
+    }
+    bad += sameText("-0.0", "-0.0");
+    bad += sameText("1e+16", "1e+16");
+    bad += sameText("1e-05", "1e-05");
+    bad += sameText("1.7976931348623157e+308", "1.7976931348623157e+308");
+    bad += sameText("1e5", "100000.0");
+    bad += sameText(".5", "0.5");
+    bad += sameText("0.000001", "1e-06");
+    bad += sameText("123456789012345678", "1.2345678901234568e+17");
+    bad += sameText("4.9406564584124654e-324", "5e-324");
+    bad += sameText("2.4703282292062328e-324", "5e-324");
+    bad += sameText("2.4703282292062327e-324", "0.0");
+    bad += sameText("1.7976931348623158e308", "1.7976931348623157e+308");
+    bad += sameText("9007199254740993", "9007199254740992.0");
+    bad += sameText("9007199254740995", "9007199254740996.0");
+    bad += sameText("0.1000000000000000055511151231257827", "0.1");
+    let (v1, ok1) = try_parse_real("1.7976931348623159e308");
+    let (v2, ok2) = try_parse_real("-1e400");
+    fx {
+        println(v1, " ", ok1, " ", v2, " ", ok2);
+        println("checked ", length(xs), " values and 15 texts, ", bad, " bad");
+    }
+}

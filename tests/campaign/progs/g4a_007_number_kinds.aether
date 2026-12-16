@@ -1,0 +1,19 @@
+// campaign: area=toon oracle=twin doc=full:1578 full:1565 full:919
+// note: JSON numbers: -0, exponents in both cases and signs, Int's exact ends and one past
+// note: them (a "real"), 2^53+1 kept exact as an Int, the Real extremes, an underflow to
+// note: 0.0, excess digits; read with toon_is_int/is_real and both _or getters
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"z\": -0, \"zr\": -0.0, \"e1\": 1E2, \"e2\": 1e-2, \"e3\": 0.5e+1, \"e4\": 1.5E+3, \"e5\": 100e-2, \"e6\": 0e0, \"e7\": -0e-0, \"one\": 1.0, \"max\": 9223372036854775807, \"min\": -9223372036854775808, \"over\": 9223372036854775808, \"under\": -9223372036854775809, \"u64\": 18446744073709551616, \"huge\": 12345678901234567890123, \"p53\": 9007199254740993, \"dmax\": 1.7976931348623157e308, \"dmin\": 2.2250738585072014e-308, \"tiny\": 1e-400, \"frac\": 0.1, \"long\": 3.141592653589793238462643383279, \"negint\": -17, \"big_exp\": 1E+300}");
+    let root: ToonNode = toon_root(doc);
+    let ks: Text[] = toon_keys(root);
+    loop k in ks {
+        let n: ToonNode = toon_key(root, k);
+        fx {
+            println(k, " ", toon_is_int(n), " ", toon_is_real(n), " ", toon_get_int_or(root, k, -1), " ", toon_get_real_or(root, k, -0.5));
+        }
+    }
+    fx {
+        println(toon_len(root), " ", toon_get_int(root, "p53") - 9007199254740992, " ", toon_get_int(root, "min") + toon_get_int(root, "max"));
+    }
+    toon_close(doc);
+}

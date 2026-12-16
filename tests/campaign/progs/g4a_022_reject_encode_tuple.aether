@@ -1,0 +1,14 @@
+// campaign: area=json oracle=reject expect=reject=TUP-001|TYPE-001 doc=full:1583 full:1586 full:45
+// note: toon_encode takes a scalar, list, Map[Text, T] or record; a tuple is none of
+// note: them ("Tuples are narrow ... Assume nothing else"), so it should be refused when
+// note: the program compiles, not stop at run time with a hint to give the value a
+// note: declared type, which this binding already has
+fn pair() -> (Int, Text) {
+    ret (1, "a");
+}
+
+fn main() -> Void {
+    let t: (Int, Text) = pair();
+    let text: Text = toon_encode(t);
+    fx { println(t.1, " ", text); }
+}

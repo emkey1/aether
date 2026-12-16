@@ -1,0 +1,12 @@
+// campaign: area=args oracle=reject expect=reject=SCOPE-001 doc=full:2393,2382
+// note: Pascal's paramcount()/paramstr(i) are removed spellings (full:2393): SCOPE-001,
+// note: with args() as the replacement. Used here the way a Pascal habit writes them.
+fn main() -> Void {
+    fx {
+        let i: Int = 1;
+        while i <= paramcount() {
+            println(i, ": ", paramstr(i));
+            i = i + 1;
+        }
+    }
+}

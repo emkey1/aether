@@ -1,0 +1,13 @@
+// campaign: area=toon oracle=out expect=trap=AETH-RUNTIME-LEN doc=full:41 full:2264
+// note: LEN-001 through an array element: a ToonNode[] slot handed to `length` is not
+// note: seen when the program compiles and stops at run time with [AETH-RUNTIME-LEN];
+// note: the toon_len reads before it run normally
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[[1, 2, 3], [4]]");
+    let root: ToonNode = toon_root(doc);
+    let ns: ToonNode[] = [toon_at(root, 0), toon_at(root, 1)];
+    fx { println(length(ns), " ", toon_len(ns[0]), " ", toon_len(ns[1])); }
+    let n: Int = length(ns[1]);
+    fx { println("not reached ", n); }
+    toon_close(doc);
+}

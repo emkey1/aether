@@ -811,6 +811,36 @@ so making it an error or a stop is D75's single exception and needs its own deci
   placed there fired on quantifier programs at random (the campaign, 2026-12-16; it moved to the parser). The
   Real-bound check of D18 reads the same registry.
 - **A nested fn may be called before its declaration** (the guide says after); it runs correctly.
+- **`mkdir` of an existing regular file returns 0** (the guide: 0 for success or a directory that exists):
+  `vmBuiltinDosMkdir` treats any EEXIST as success. The fix changes a result a program reads (D75).
+- **stdin drops the rest of a line after a lone `\r`**: `read_line()` of `10%\r100%\n` gives `10%`, and
+  `read_all_stdin` of `abc\rdef\n` gives `abc\n` (`strcspn(line, "\r")` in `vmReadLineInterruptible`).
+  `read_lines` on a file keeps a lone `\r`. Data loss; the fix changes output (D75).
+- **A const `-0.0` and the literal `0.0` share one constant**: the pool dedups Reals with `==`
+  (pscal-core `compiler/bytecode.c`), so whichever comes first prints for both. The fix changes output (D75).
+- **`min`, `max` and `clamp` of Bools print `1`/`0`** where a `Bool` binding of the result prints `true`.
+- **An array or map holding NaN equals itself only by name**: `xs == xs` is true, `[nan] == [nan]` and
+  `zs == xs` after `let zs = xs` are false.
+- **Wrong arity on the math helpers D96 left out** (`atan2(y)`, `odd(1, 2)`, `sinh`, `factorial()`, ...) is a
+  BUILT-002 *warning* since `2026-12-16-1`; the proposed row extends D96 to them. `int`, `real` and `bool` are
+  not covered.
+- **Domain errors differ by builtin**: `ln(0.0)` stops (LN-DOMAIN), `log10(0.0)` is `-inf`, `log10(-1.0)` and
+  `arcsin(2.0)` are `nan`, `pow(0, -1)` is `inf`; no guide names LN-DOMAIN or SQRT-NEGATIVE.
+- **TOON handles pass as Ints**: `count = root;`, a ToonNode to an `Int` parameter, `[root, 5]` as an `Int[]`,
+  `root == 0` and `println(root)` compile (the last prints the handle's number), while `let n: Int =
+  toon_root(doc)` is TOON-001. `toon_encode(node)` is a TOON-001 *warning* since `2026-12-16-1`.
+- **`toon_encode` of a tuple compiles** and stops at run time with a hint ("give the value a declared type")
+  that a declared tuple already meets.
+- **Empty dotted-path segments are dropped**: `"a..b"`, `".x"` and `"x."` read as `a.b`, `x` and `x`
+  (`strtok_r` in `jsonResolveKeyPath`); the guide says a dot always separates segments. Output change (D75).
+- **A TOON call wrapped over lines inside a quantifier** (`any r in rows: toon_has_key(r,` newline `"q")`) is
+  SYN-001 "this line is a sentence"; unwrapped, or over a Text[], it compiles.
+- **TOON lesser**: `"a\u0000b"` reads as `"a"`; reading a large array without `toon_free` is quadratic (linear
+  slot and document scans); a freed handle's slot is reused, so a read after `toon_free` sees the next node;
+  `toon_encode` writes Reals in another form than `println` (`1e+15`), and inf/NaN as `null`, undocumented;
+  `toon_at(n, "1")` names `YyjsonGetIndex`.
+- **The exit status is kept modulo 256** (the manual says so since `2026-12-16-1`): a status that counts
+  failures reads as success at 256.
 - **A literal map key written twice in another form** (`{-1: a, -1: b}`, `{0xff: a, 255: b}`) compiled, the last
   value winning; the same key written the same way is NAME-001. Since `2026-12-16-1` a NAME-001 *warning*.
 

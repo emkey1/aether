@@ -1,0 +1,16 @@
+// campaign: area=reals oracle=twin doc=full:921,922,923 spec:308,309,310
+// A const holding -0.0 and the literal 0.0 are two values: each prints as
+// Python's repr does (-0.0, 0.0) whichever one the program uses first. The
+// first line uses the -0.0 const, so a later 0.0 must still print 0.0.
+const NZ: Real = -0.0;
+const PZ: Real = 0.0;
+const NZ2: Real = 0.0 * -1.0;
+
+fn main() -> Void {
+    fx {
+        println(NZ);
+        println(0.0);
+        println(PZ, " ", NZ, " ", NZ2, " ", -NZ);
+        println(real_to_text(NZ), " ", real_to_text(PZ), " ", format_float(NZ, 1), " ", format_float(PZ, 1), " ", "z=" + PZ);
+    }
+}

@@ -1,0 +1,16 @@
+// campaign: area=ints oracle=twin doc=full:977 full:308 full:334 full:991 manual:504,505 manual:514,515
+// Int builtins at their edges: odd of MIN, MAX and negatives; factorial and
+// fibonacci at 0, 1 and their last values that fit 64 bits; abs at MAX and
+// MIN + 1; bit_count of -1, MIN and MAX; div and % by -1 and 1 at MIN (MIN %
+// -1 is 0), and the dividend's sign for %.
+fn main() -> Void {
+    let mx: Int = 9223372036854775807;
+    let mn: Int = -9223372036854775807 - 1;
+    fx {
+        println(odd(mn), " ", odd(mx), " ", odd(-1), " ", odd(0), " ", odd(-2), " ", odd(mn + 1));
+        println(factorial(0), " ", factorial(1), " ", factorial(20), " ", fibonacci(0), " ", fibonacci(1), " ", fibonacci(2), " ", fibonacci(92));
+        println(abs(mx), " ", abs(mn + 1), " ", abs(-0), " ", bit_count(-1), " ", bit_count(mn), " ", bit_count(mx), " ", bit_count(0));
+        println(mn % -1, " ", mn div 1, " ", mn % 1, " ", mx % 2, " ", mn % 2, " ", mn % mx, " ", mx % mn, " ", mn div mx);
+        println(-7 div 2, " ", 7 div -2, " ", -7 % -2, " ", 7 % -2, " ", -7 % 2, " ", mn % 10, " ", mn div 10);
+    }
+}

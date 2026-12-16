@@ -1,0 +1,17 @@
+// campaign: area=reals oracle=out expect=trap=AETH-RUNTIME-INT-RANGE warn=NARROW-001 doc=full:201,202,203,204,205 full:950,951
+// A `-> Int` function that returns its Real parameter truncates a value in
+// range (NARROW-001, a warning), -2^63 included; a NaN has no Int value, so
+// returning one stops the program rather than storing 0 or the minimum.
+fn whole(r: Real) -> Int {
+    ret r;
+}
+
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let nan: Real = inf - inf;
+    fx {
+        println(whole(2.9), " ", whole(-2.9), " ", whole(-9223372036854775808.0), " ", whole(-0.0), " ", whole(9.2e18));
+        println(whole(nan));
+        println("unreachable");
+    }
+}

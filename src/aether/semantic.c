@@ -5165,6 +5165,31 @@ static void aetherCheckBuiltinArity(const AST *node,
         aetherReportBuiltinArityError(display, line, detail);
         return;
     }
+    /* The rest of the fixed-arity math helpers, each read off its
+     * `arg_count != N` guard in pscal-core (builtin.c, ext_builtins/math):
+     * `atan2(y)` and `odd(1, 2)` compiled and stopped only when reached (the
+     * campaign, 2026-12-16). Warnings: an error would refuse a program whose
+     * call never runs (D75; D96 made its fourteen errors by a decision row). */
+    {
+        static const AetherBuiltinArity kArityWarn[] = {
+            {"atan2", 5, 2, 2},   {"arctan", 6, 1, 1}, {"arcsin", 6, 1, 1}, {"arccos", 6, 1, 1},
+            {"cotan", 5, 1, 1},   {"sinh", 4, 1, 1},   {"cosh", 4, 1, 1},   {"tanh", 4, 1, 1},
+            {"odd", 3, 1, 1},     {"factorial", 9, 1, 1}, {"fibonacci", 9, 1, 1},
+        };
+        for (i = 0; i < sizeof(kArityWarn) / sizeof(kArityWarn[0]); ++i) {
+            if (len != kArityWarn[i].nameLen || strncmp(canonical, kArityWarn[i].name, len) != 0) continue;
+            int given = node->child_count;
+            if (given != kArityWarn[i].minArgs) {
+                char detail[256];
+                snprintf(detail, sizeof(detail),
+                         "'%s' takes %d argument%s, but %d %s given: the call stops the program when it runs.",
+                         display, kArityWarn[i].minArgs, kArityWarn[i].minArgs == 1 ? "" : "s", given,
+                         given == 1 ? "was" : "were");
+                aetherSemanticReportCoded("BUILT-002", "builtin", line, detail, 0);
+            }
+            return;
+        }
+    }
     /* Not in the table: the signature builtins_json documents, for a call
      * written with the Aether name (an engine name such as threadpoolsubmit
      * takes the engine's own arguments) that the prepass has not already

@@ -1,0 +1,56 @@
+// campaign: area=gen-maps oracle=out meta=all
+// campaign: seed=6102 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let m: Map[Int, Text] = {};
+    fx { println("q0=", get(m, 0, "x y")); }
+    let c1: Map[Int, Text] = m;
+    c1[3] = "ü";
+    fx { println("q1=", c1 == m, " ", length(c1), " ", length(m)); }
+    fx { println(m); }
+    remove(m, 42);
+    m[42] = "ü";
+    fx { println("q4=", has(m, 9223372036854775807)); }
+    fx { println(m); }
+    fx { println("q6=", get(m, 7, "one")); }
+    fx { println("q7=", 1000 in m, " ", 1000 not in m); }
+    m[3] = "one";
+    fx { println(m); }
+    let ks10: Int[] = keys(m);
+    fx { print("q10="); loop x in ks10 { print("<", x, ">"); } println(""); }
+    fx { println("q11=", has(m, -999)); }
+    remove(m, -1);
+    let c13: Map[Int, Text] = m;
+    c13[1] = "";
+    fx { println("q13=", c13 == m, " ", length(c13), " ", length(m)); }
+    m[-1] = "";
+    fx { println("q15=", get(m, 42, "two")); }
+    let ks16: Int[] = keys(m);
+    fx { print("q16="); loop x in ks16 { print("<", x, ">"); } println(""); }
+    remove(m, 3);
+    m[3] = "x y";
+    let n18: Int = 0;
+    loop x in m { n18 = n18 + 1; m[42] = "z"; }
+    fx { println("q18=", n18, " ", length(m)); }
+    let n19: Int = 0;
+    loop x in m { n19 = n19 + 1; m[-1] = "z"; }
+    fx { println("q19=", n19, " ", length(m)); }
+    let ks20: Int[] = keys(m);
+    fx { print("q20="); loop x in ks20 { print("<", x, ">"); } println(""); }
+    m[7] = "x y";
+    m[-1] = "ü";
+    fx { println("q23=", get(m, 3, "x y")); }
+    let c24: Map[Int, Text] = m;
+    c24[3] = "one";
+    fx { println("q24=", c24 == m, " ", length(c24), " ", length(m)); }
+    let vs25: Text[] = values(m);
+    fx { print("q25="); loop x in vs25 { print("<", x, ">"); } println(""); }
+    let c26: Map[Int, Text] = m;
+    c26[0] = "x y";
+    fx { println("q26=", c26 == m, " ", length(c26), " ", length(m)); }
+    remove(m, 42);
+    m[42] = "";
+    m[0] = "";
+    remove(m, 9223372036854775807);
+    m[9223372036854775807] = "";
+    fx { println(m); }
+}

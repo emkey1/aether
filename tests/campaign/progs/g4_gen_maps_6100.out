@@ -1,0 +1,18 @@
+q2=1 2
+q4=45
+q5=false 2 2
+q7=true
+q11=<bob><dee><a b><>
+q12=false
+q15=true false
+q17=false 5 4
+q18=false 5 4
+q20=<-6><43><-40><-14>
+q21=<-6><43><-40><-14>
+q22=<bob><><a b><dee>
+q23=true false
+q24=false true
+q26=-13
+q27=4 5
+q29=true
+{"bob": -6, "": 37, "dee": -14, "eve": 5}

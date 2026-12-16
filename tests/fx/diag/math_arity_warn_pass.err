@@ -1,0 +1,3 @@
+:4: warning: [BUILT-002]
+'atan2' takes 2 arguments, but 1 was given
+'factorial' takes 1 argument, but 0 were given

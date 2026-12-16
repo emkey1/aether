@@ -1,0 +1,6 @@
+dir new 0 dir again 0
+mkdir on a file fails true
+still a file true write inside false
+missing parent fails true empty fails true
+rmdir busy fails true rmdir file fails true rmdir missing fails true
+delete true rmdir 0 gone true

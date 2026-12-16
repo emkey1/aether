@@ -1,0 +1,37 @@
+// campaign: area=json oracle=twin doc=full:1583 manual:2504
+// note: toon_encode of an acyclic record chain 30 nodes deep (JSON nesting 59: an object
+// note: and a "kids" array per node): "nested values included" names no depth limit, and
+// note: the read side walks far deeper; parse the text back and count the levels
+type Node {
+    v: Int;
+    kids: Node[] = [];
+}
+
+fn chain(n: Int) -> Node {
+    let head: Node = new Node { v: 0 };
+    let cur: Node = head;
+    loop i in 1..n {
+        let nx: Node = new Node { v: i };
+        cur.kids = [nx];
+        cur = nx;
+    }
+    ret head;
+}
+
+fn main() -> Void {
+    let shallow: Node = chain(3);
+    fx { println(toon_encode(shallow)); }
+    let deep: Node = chain(30);
+    let text: Text = toon_encode(deep);
+    let doc: ToonDoc = toon_parse(text);
+    let n: ToonNode = toon_root(doc);
+    let levels: Int = 1;
+    let last: Int = 0;
+    loop toon_len(toon_key(n, "kids")) > 0 {
+        n = toon_at(toon_key(n, "kids"), 0);
+        levels = levels + 1;
+        last = toon_get_int(n, "v");
+    }
+    fx { println(levels, " ", last, " ", length(text)); }
+    toon_close(doc);
+}

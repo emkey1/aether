@@ -1,0 +1,16 @@
+// campaign: area=io oracle=reject expect=reject=ANN-001 doc=full:2305,2434,1082
+// note: file builtins are rejected inside @pure functions (full:2434); a @pure function
+// note: calling an effect is ANN-001 (full:2305), even with the call wrapped in fx.
+@pure
+fn lineCount(path: Text) -> Int {
+    let n: Int = 0;
+    fx { n = length(read_lines(path)); }
+    ret n;
+}
+
+fn main() -> Void {
+    fx {
+        write_file("x.txt", "a\nb\n");
+        println(lineCount("x.txt"));
+    }
+}

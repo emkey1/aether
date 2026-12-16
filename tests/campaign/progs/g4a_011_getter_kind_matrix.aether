@@ -1,0 +1,21 @@
+// campaign: area=toon oracle=twin doc=full:1565 full:1579 full:1646 full:1654
+// note: every _or getter against every JSON kind: the fallback for missing, null or
+// note: another type, an Int satisfying real_or, a Real (even 3.0) failing int_or, Text
+// note: "7" and "true" never converting; plain getters give zero values on absent paths
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"i\": 7, \"neg\": -3, \"r\": 2.5, \"rw\": 3.0, \"big\": 18446744073709551616, \"t\": \"7\", \"te\": \"\", \"tt\": \"true\", \"b\": true, \"bf\": false, \"n\": null, \"a\": [1], \"o\": {\"k\": 1}}");
+    let root: ToonNode = toon_root(doc);
+    let paths: Text[] = ["i", "neg", "r", "rw", "big", "t", "te", "tt", "b", "bf", "n", "a", "o", "missing", "o.k", "a.0", "o.k.z", "t.x"];
+    loop p in paths {
+        fx {
+            println(p, " ", toon_get_int_or(root, p, -1), " ", toon_get_real_or(root, p, -0.5), " [", toon_get_text_or(root, p, "fb"), "] ", toon_get_bool_or(root, p, true), " ", toon_get_bool_or(root, p, false), " ", toon_has_key(root, p));
+        }
+    }
+    let absent: Text[] = ["missing", "o.zz", "a.0", "n.x"];
+    loop p in absent {
+        fx {
+            println(p, " ", toon_get_int(root, p), " ", toon_get_real(root, p), " [", toon_get_text(root, p), "] ", toon_get_bool(root, p));
+        }
+    }
+    toon_close(doc);
+}

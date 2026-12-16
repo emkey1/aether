@@ -1,0 +1,33 @@
+// campaign: area=reals oracle=twin doc=full:1403 full:1406 full:1408 full:1411
+// Sorting Reals is stable in both directions: -0.0 and 0.0 are equal, so they
+// keep their input order in sorted, sorted_desc, sorted_by and
+// sorted_by_desc (a descending sort is not the ascending one reversed);
+// unique, index_of and count treat them as one value; infinities sort last
+// and first.
+type Item {
+    name: Text;
+    w: Real;
+}
+
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let xs: Real[] = [0.0, -0.0, 2.5, -inf, 0.0, -1.5, inf, -0.0, 2.5, 1e-300, -1e-300];
+    let items: Item[] = [];
+    let names: Text[] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
+    loop i in 0..length(xs) {
+        items = items + [new Item { name: names[i], w: xs[i] }];
+    }
+    fx {
+        loop x in sorted(xs) { print(x, " "); }
+        println("");
+        loop x in sorted_desc(xs) { print(x, " "); }
+        println("");
+        loop it in sorted_by(items, "w") { print(it.name, "=", it.w, " "); }
+        println("");
+        loop it in sorted_by_desc(items, "w") { print(it.name, "=", it.w, " "); }
+        println("");
+        loop x in unique(xs) { print(x, " "); }
+        println("");
+        println(index_of(xs, -0.0), " ", index_of(xs, 1e-300), " ", count(xs, 0.0), " ", count(xs, 2.5), " ", contains(xs, -inf), " ", index_of(xs, 3.0));
+    }
+}

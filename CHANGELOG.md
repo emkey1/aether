@@ -64,6 +64,16 @@ silent readings now warn. No program that compiled before changes what it prints
   warnings (`index_bool_warn_pass`, `record_compare_warn_pass`).
 - A Real in an `Int[]` literal gives the binding's TYPE-001 alone, not a NARROW-001 for every element
   (`int_array_real_literal_fail`).
+- `toon_encode` of a TOON handle is a TOON-001 warning: it wrote the handle's number
+  (`toon_encode_handle_warn_pass`). A wrong argument count on `atan2`, `arctan`, `arcsin`, `arccos`, `cotan`,
+  `sinh`, `cosh`, `tanh`, `odd`, `factorial` and `fibonacci` is a BUILT-002 warning (`math_arity_warn_pass`).
+- Engine (with the next pin): `exit("3")` and `halt(1.5)` printed the run-time error and exited 0; they end with
+  status 1. `toon_parse_file` of a file that is not JSON stops with AETH-RUNTIME-TOON-PARSE (it had no code).
+  `toon_encode` stopped on a chain of 22 records: its guard counts JSON levels now, up to 256. A failed
+  `write_file` gets a hint that fits the cause (it always said to create the directory).
+- Docs: `sqr` of an Int is an Int; `pow` of two Ints ignores a precision; `clamp` with `lo > hi`; an inferred
+  `let` from `abs` and `clamp`; `a / 2 * 2` up to 2^53; `real_to_text` is the shortest form (spec); the exit
+  status is kept modulo 256 (manual); `toon_encode`'s depth limit.
 - `ret;` in a tuple function is FLOW-002, as in any non-Void function (it was TUP-001) (`tuple_ret_empty_fail`).
 - With CRLF line endings, `@pure` was ANN-001 "does not take arguments" and `@cost 5` "invalid trailing syntax": the
   `\r` before the line's end read as an argument (`crlf_annotations_pass`).

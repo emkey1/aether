@@ -1,0 +1,11 @@
+// campaign: area=args oracle=reject expect=reject=ENTRY-001 doc=full:2347,2458
+// note: a C-style `fn main(argv: Text[]) -> Int` is ENTRY-001 ("main takes parameters",
+// note: full:2347): arguments come from args() inside fx.
+fn main(argv: Text[]) -> Int {
+    fx {
+        loop a in argv {
+            println(a);
+        }
+    }
+    ret length(argv);
+}

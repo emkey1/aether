@@ -1,0 +1,11 @@
+// campaign: area=toon oracle=reject expect=reject=TOON-001 doc=full:36 full:312 full:181
+// note: ToonNode is "not integers": `let n: Int = toon_root(doc)` is TOON-001, so the
+// note: same handle assigned into an existing Int variable must be refused too
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[5, 6]");
+    let root: ToonNode = toon_root(doc);
+    let count: Int = 0;
+    count = root;
+    fx { println(count + 1); }
+    toon_close(doc);
+}

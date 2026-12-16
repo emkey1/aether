@@ -1,0 +1,31 @@
+// campaign: area=io oracle=twin doc=full:2444,2445,2449,2450
+// note: read_lines drops "\n" and "\r\n" only, and a final line break adds no empty line
+// note: (full:2445): "\r\n" alone is one empty line, "a\r\r\n" keeps one "\r", a "\r"
+// note: inside a line stays. read_file is the whole file, "\r" included. A CRLF file
+// note: extended by append_file with LF lines mixes both endings.
+fn show(tag: Text, p: Text) -> Void {
+    fx {
+        let ls: Text[] = read_lines(p);
+        print(tag, " ", length(ls), ":");
+        loop l in ls { print(" <", replace(l, "\r", "^M"), ">"); }
+        println("");
+    }
+}
+
+fn main() -> Void {
+    let cases: Text[] = ["\r\n", "\r\n\r\n", "a\r\r\n", "a\rb\r\nc", "\n\r\n\n", "x\r\ny", "tab\t \r\n  \r\nend  ", "\r\n\n\r\nz"];
+    fx {
+        loop i in 0..length(cases) {
+            write_file("c.txt", cases[i]);
+            show("case" + int_to_text(i), "c.txt");
+        }
+        write_file("m.txt", "a\r\nb\r\n");
+        append_file("m.txt", "c\nd");
+        append_file("m.txt", "\r\ne");
+        show("mixed", "m.txt");
+        let whole: Text = read_file("m.txt");
+        println("whole ", length(whole), " cr ", count(whole, "\r"), " lf ", count(whole, "\n"));
+        let byCrlf: Text[] = split(whole, "\r\n");
+        println("split crlf ", length(byCrlf), " lines ", length(read_lines("m.txt")), " joined ", join(read_lines("m.txt"), "+"));
+    }
+}

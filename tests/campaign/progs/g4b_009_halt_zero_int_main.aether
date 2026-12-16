@@ -1,0 +1,26 @@
+// campaign: area=exit oracle=out doc=full:273 manual:2778,2807
+// note: halt(0) inside a loop over read_lines, in a helper of `fn main() -> Int`
+// note: that would `ret 9`: the status is 0 (halt's), and nothing after it prints.
+fn scan(p: Text) -> Int {
+    let seen: Int = 0;
+    fx {
+        loop line in read_lines(p) {
+            if line == "stop" {
+                println("stop after ", seen);
+                halt(0);
+            }
+            seen = seen + 1;
+            print("[", line, "]");
+        }
+    }
+    ret seen;
+}
+
+fn main() -> Int {
+    fx {
+        write_file("cmds.txt", "a\r\n\r\nb c\r\nstop\r\nlater\r\n");
+        let n: Int = scan("cmds.txt");
+        println("not here ", n);
+    }
+    ret 9;
+}

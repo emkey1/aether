@@ -1,0 +1,36 @@
+// campaign: area=reals oracle=twin warn=NARROW-001 doc=full:201,202,203,204,205 full:949,950,951,952 manual:583,584
+// A Real stored in an Int target truncates toward zero in every position the
+// guide names: an array element, a record field, an assignment of -0.0, a
+// Real literal binding, an Int parameter and a `-> Int` result; an Int array
+// element given `/` keeps only the final value's whole part; the values
+// stay in Int's range, -2^63 included.
+type Box {
+    n: Int;
+}
+
+fn keep(x: Int) -> Int {
+    ret x;
+}
+
+fn give(r: Real) -> Int {
+    ret r;
+}
+
+fn main() -> Void {
+    let xs: Int[] = [0, 0, 0, 0];
+    let b: Box = new Box { n: 0 };
+    let r: Real = -2.9;
+    xs[0] = r;
+    xs[1] = 7 / 2;
+    xs[2] = -7 / 2;
+    xs[3] = 9007199254740993 / 2 * 2;
+    b.n = r * 2.0;
+    let t: Int = 1;
+    t = -0.0;
+    let big: Int = 9.2e18;
+    let neg: Int = -9223372036854775808.0;
+    fx {
+        println(xs[0], " ", xs[1], " ", xs[2], " ", xs[3], " ", b.n, " ", t, " ", big, " ", neg);
+        println(keep(r), " ", give(-1e-300), " ", give(4503599627370495.5), " ", give(0.9999999999999999), " ", keep(1e18 + 0.5), " ", give(-9.5e18 / 2.0));
+    }
+}

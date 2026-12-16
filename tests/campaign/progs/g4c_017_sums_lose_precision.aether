@@ -1,0 +1,44 @@
+// campaign: area=reals oracle=twin doc=full:1401 full:1416 full:921,922,923
+// Sums that lose precision must lose exactly what IEEE doubles lose: a naive
+// left-to-right loop, Kahan's compensated loop, `+=` and `sum` over tenths,
+// cancelling magnitudes, a harmonic series and an empty Real[] (0.0), and a
+// mean written as the guide writes it.
+fn naive(xs: Real[]) -> Real {
+    let s: Real = 0.0;
+    loop x in xs { s = s + x; }
+    ret s;
+}
+
+fn kahan(xs: Real[]) -> Real {
+    let s: Real = 0.0;
+    let c: Real = 0.0;
+    loop x in xs {
+        let y: Real = x - c;
+        let t: Real = s + y;
+        c = (t - s) - y;
+        s = t;
+    }
+    ret s;
+}
+
+fn main() -> Void {
+    let tenths: Real[] = [0.1; 10];
+    let cancel: Real[] = [1e16, 1.0, -1e16, 1.0, 1e100, -1e100, 3.0];
+    let empty: Real[] = [];
+    let harmonic: Real[] = [];
+    loop i in 1..1001 {
+        harmonic = harmonic + [1.0 / real(i)];
+    }
+    let backwards: Real[] = reversed(harmonic);
+    let acc: Real = 0.0;
+    loop x in tenths { acc += x; }
+    let ints: Int[] = [5, 3, 9, 3, 1];
+    let mean: Real = sum(ints) * 1.0 / length(ints);
+    fx {
+        println(naive(tenths), " ", kahan(tenths), " ", acc, " ", sum(tenths), " ", acc == 1.0);
+        println(naive(cancel), " ", kahan(cancel), " ", sum(cancel));
+        println(naive(empty), " ", kahan(empty), " ", sum(empty));
+        println(naive(harmonic), " ", naive(backwards), " ", kahan(harmonic), " ", sum(harmonic));
+        println(mean, " ", 0.1 + 0.2 + 0.3, " ", 0.3 + 0.2 + 0.1, " ", 1e16 + 1.0 + 1.0, " ", 1.0 + 1.0 + 1e16);
+    }
+}

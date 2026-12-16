@@ -1,0 +1,17 @@
+// campaign: area=reals oracle=out doc=full:991,992,993,994 full:563,564,565
+// Since 2026-12-16-2 the guide says an inferred let takes the type of min and max only; abs and clamp are declared.
+// abs, min, max and clamp preserve their operand type (Int in, Int out), and
+// an inferred `let` takes that type when the arguments agree; round gives
+// Int. Each inferred Int is used with `div`, which needs an Int.
+fn main() -> Void {
+    let a: Int = abs(-3);
+    let b: Real = abs(-2.5);
+    let c: Int = clamp(7, 1, 3);
+    let d: Real = clamp(-0.5, 0.0, 1.0);
+    let e = min(4, 9);
+    let f = max(-1.5, -2.5);
+    let g = round(-2.5);
+    fx {
+        println(a div 2, " ", b, " ", c div 2, " ", d, " ", e div 2, " ", f, " ", g div 2);
+    }
+}

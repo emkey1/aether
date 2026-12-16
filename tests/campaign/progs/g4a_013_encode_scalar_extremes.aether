@@ -1,0 +1,21 @@
+// campaign: area=json oracle=twin doc=full:1583 full:1590 full:919 manual:2504
+// note: toon_encode of scalars at their edges: Int's ends, Reals from -0.0 to the largest
+// note: and the smallest normal, the shortest-form switch to exponents, Bools, and Texts
+// note: made only of quotes, backslashes, control characters, DEL, U+2028 and JSON text
+fn main() -> Void {
+    let ints: Int[] = [0, -1, 9223372036854775807, -9223372036854775807 - 1, 1000000];
+    let reals: Real[] = [0.0, -0.0, 0.1, 1.0 / 3.0, 1e21, 1e-7, 123456789.0, 1e16, 9007199254740993.0, 1.7976931348623157e308, 2.2250738585072014e-308, 5e-5, 100.0, 1e22, 1.5, -2.5e-10, 0.1 + 0.2, 0.000001];
+    let texts: Text[] = ["", "\"", "\\", "a\"b\\c", "\n\r\t", "\x01\x1f", "\x7f", "é", "😀", " ", "/", "</script>", "{\"k\":1}", "\\u0041", " lead and trail "];
+    loop n in ints {
+        fx { println(toon_encode(n)); }
+    }
+    loop r in reals {
+        fx { println(toon_encode(r)); }
+    }
+    loop t in texts {
+        fx { println(toon_encode(t)); }
+    }
+    fx {
+        println(toon_encode(true), " ", toon_encode(false), " ", toon_encode(1 == 1), " ", toon_encode(ints[3]), " ", toon_encode(-5), " ", toon_encode(2.0 * 3.0));
+    }
+}

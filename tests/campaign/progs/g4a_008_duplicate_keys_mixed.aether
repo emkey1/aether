@@ -1,0 +1,19 @@
+// campaign: area=toon oracle=out doc=full:1580 full:1565 full:1642
+// note: a key written twice reads as its FIRST value even when the two differ in kind:
+// note: the _or getters fall back on the first value's kind, a dotted path stops at a
+// note: first value that is not an object, and toon_len / toon_keys count both copies
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\": \"x\", \"a\": 5, \"o\": 1, \"o\": {\"k\": 2}, \"n\": null, \"n\": 3, \"arr\": [1], \"arr\": {\"k\": 4}, \"deep\": {\"x\": {\"y\": 1}, \"x\": {\"y\": 2, \"z\": 3}}, \"b\": false, \"b\": true, \"e\": {}, \"e\": {\"q\": 1}, \"p\": {\"q\": 1}, \"p\": 5}");
+    let root: ToonNode = toon_root(doc);
+    fx {
+        println(toon_get_int_or(root, "a", -1), " ", toon_get_text_or(root, "a", "fb"), " ", toon_is_text(toon_key(root, "a")));
+        println(toon_get_int_or(root, "o", -1), " ", toon_get_int_or(root, "o.k", -1), " ", toon_has_key(root, "o.k"), " ", toon_has_key(root, "o"));
+        println(toon_is_null(toon_key(root, "n")), " ", toon_get_int_or(root, "n", -1), " ", toon_has_key(root, "n"));
+        println(toon_is_arr(toon_key(root, "arr")), " ", toon_get_int_or(root, "arr.k", -1), " ", toon_len(toon_key(root, "arr")));
+        println(toon_get_int_or(root, "deep.x.y", -1), " ", toon_get_int_or(root, "deep.x.z", -1), " ", toon_len(toon_key(root, "deep")), " ", join(toon_keys(toon_key(root, "deep")), ","));
+        println(toon_get_bool_or(root, "b", true), " ", toon_get_bool(root, "b"), " ", toon_len(toon_key(root, "e")), " ", toon_has_key(root, "e.q"));
+        println(toon_get_int_or(root, "p.q", -1), " ", toon_is_obj(toon_key(root, "p")), " ", toon_get_int_or(root, "p", -1));
+        println(toon_len(root), " ", join(toon_keys(root), ","));
+    }
+    toon_close(doc);
+}

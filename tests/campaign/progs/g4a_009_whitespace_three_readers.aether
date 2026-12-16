@@ -1,0 +1,41 @@
+// campaign: area=toon oracle=out meta=-par doc=full:1558 full:2446 full:1016
+// note: JSON's four whitespace characters (space, tab, LF, CR) in every legal place,
+// note: CRLF lines, a scalar root inside whitespace; the same file read three documented
+// note: ways (toon_parse of read_file, toon_parse_file, try_toon_parse_file) must agree
+fn summary(root: ToonNode) -> Text {
+    let vals: ToonNode = toon_key(root, "vals");
+    let s: Int = 0;
+    loop v in vals {
+        s = s + toon_int_value(v);
+    }
+    let name: Text = toon_get_text(root, "name");
+    ret json_escape(name) + "/" + int_to_text(length(name)) + "/" + int_to_text(toon_len(vals)) + "/" + int_to_text(s)
+        + "/" + int_to_text(toon_int_value(toon_at(vals, 2))) + "/" + ("" + toon_is_obj(toon_key(root, "nested.k")))
+        + "/" + int_to_text(toon_len(toon_key(root, "nested.k"))) + "/" + join(toon_keys(root), ",");
+}
+
+fn main() -> Void {
+    let crlf: Text = "\r\n";
+    let body: Text = "\t{" + crlf + "\t\t\"name\" :\t\"a b\\tc\" ," + crlf + "\t\t\"vals\"\t: [ 1 ," + crlf + " 2\t,\n-3 ] ," + crlf
+        + "\t\t\"nested\":{\"k\"" + crlf + ":" + crlf + "{ }" + crlf + "}" + crlf + "}" + crlf + crlf;
+    let scalar: ToonDoc = toon_parse(crlf + "\t 7 \t" + crlf);
+    let d0: ToonDoc = toon_parse(body);
+    let s0: Text = summary(toon_root(d0));
+    toon_close(d0);
+    fx {
+        write_file("ws.json", body);
+        let d1: ToonDoc = toon_parse(read_file("ws.json"));
+        let d2: ToonDoc = toon_parse_file("ws.json");
+        let (d3, ok) = try_toon_parse_file("ws.json");
+        let s1: Text = summary(toon_root(d1));
+        let s2: Text = summary(toon_root(d2));
+        let s3: Text = summary(toon_root(d3));
+        println(s0);
+        println(s0 == s1, " ", s1 == s2, " ", s2 == s3, " ", ok);
+        println(toon_int_value(toon_root(scalar)), " ", toon_is_int(toon_root(scalar)));
+        toon_close(d1);
+        toon_close(d2);
+        toon_close(d3);
+    }
+    toon_close(scalar);
+}

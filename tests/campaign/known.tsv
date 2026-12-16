@@ -28,3 +28,14 @@ g2c_012_map_row_array_param	wrong-output	F21
 g2b_004_nested_fn_shadowed_call	rejects-valid	F5 deliberate SCOPE-001 for a call where a block shadows a captured name (guide says so since 2026-12-16-2)
 g2b_004_nested_fn_shadowed_call	wrong-output	F5
 g2b_022_reject_nested_call_before_decl	accepts-invalid	F4 a nested fn called before its declaration runs (guide: after); harmless, owner
+g4a_010_dotted_empty_segments	wrong-output	F30 empty dotted-path segments are dropped (strtok_r); output change, owner
+g4a_018_array_of_uneven_objects	meta-wrap	F31 a TOON call wrapped over lines inside a quantifier is SYN-001 (per-line passes, L3 family)
+g4a_018_array_of_uneven_objects	meta-lap-args	F31
+g4a_020_reject_encode_toon_node	accepts-invalid	F32 toon_encode of a handle (warning now; owner's row)
+g4a_021_reject_node_into_int	accepts-invalid	F33 a ToonNode used as an Int (assignment, Int parameter, compare, println)
+g4a_022_reject_encode_tuple	accepts-invalid	F34 toon_encode of a tuple compiles and stops at run time
+g4b_002_mkdir_existing_file	wrong-output	F35 mkdir of an existing file returns 0 (owner's row)
+g4c_004_const_negative_zero	wrong-output	F36 the constant pool merges -0.0 and 0.0 (owner's row)
+g4c_010_minmax_clamp_mixed	wrong-output	F37 min/max/clamp of Bools print 1/0
+g4c_011_nan_eq_arrays_maps	wrong-output	F38 NaN arrays equal themselves only by name
+g4c_022_reject_atan2_one_arg	accepts-invalid	F39 math helper arity (warning now; owner's row extends D96)

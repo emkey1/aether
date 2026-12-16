@@ -1,0 +1,15 @@
+// campaign: area=reals oracle=out expect=trap=AETH-RUNTIME-DIV-ZERO doc=full:333 full:308 manual:518,519,520,521
+// `/` of two Ints is Real division, so 0 / -5 is -0.0 (as in Python); a
+// subnormal divisor is no zero (the quotient overflows to inf); a -0.0 made at
+// run time is a zero divisor and stops with DIV-ZERO instead of giving -inf.
+fn main() -> Void {
+    let zero: Int = 0;
+    let five: Int = 5;
+    let tiny: Real = 5e-324;
+    let nz: Real = tiny * -0.0;
+    fx {
+        println(zero / -5, " ", -zero / five, " ", 1.0 / tiny, " ", -1.0 / -tiny, " ", nz, " ", nz == 0.0);
+        println(1.0 / nz);
+        println("unreachable");
+    }
+}

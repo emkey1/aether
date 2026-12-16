@@ -1,0 +1,40 @@
+// campaign: area=toon oracle=twin doc=full:1028 full:1569 full:1581
+// note: a 20,000-element array (index loop with toon_free, and loop-over-node must
+// note: agree; the boundary toon_has_at; an element past the end degrades) and a
+// note: 3,000-key object whose toon_keys keeps document order
+fn main() -> Void {
+    let parts: Text[] = [];
+    loop i in 0..20000 {
+        parts = parts + [int_to_text(i * 7919 % 20011 - 10000)];
+    }
+    let doc: ToonDoc = toon_parse("[" + join(parts, ",") + "]");
+    let root: ToonNode = toon_root(doc);
+    let s1: Int = 0;
+    let mx: Int = -1000000;
+    loop i in 0..toon_len(root) {
+        let el: ToonNode = toon_at(root, i);
+        s1 = s1 + toon_int_value(el);
+        if toon_int_value(el) > mx {
+            mx = toon_int_value(el);
+        }
+        toon_free(el);
+    }
+    let s2: Int = 0;
+    loop v in root {
+        s2 = s2 + toon_int_value(v);
+    }
+    let past: ToonNode = toon_at(root, 20000);
+    let keyParts: Text[] = [];
+    loop i in 0..3000 {
+        keyParts = keyParts + ["\"k" + int_to_text((i * 37) % 3000) + "\": " + int_to_text(i)];
+    }
+    let obj: ToonDoc = toon_parse("{" + join(keyParts, ", ") + "}");
+    let o: ToonNode = toon_root(obj);
+    let ks: Text[] = toon_keys(o);
+    fx {
+        println(toon_len(root), " ", s1, " ", s2, " ", mx, " ", toon_has_at(root, 19999), " ", toon_has_at(root, 20000), " ", toon_get_int_or(past, "x", -5));
+        println(toon_len(o), " ", length(ks), " ", ks[0], " ", ks[1], " ", ks[2999], " ", toon_get_int(o, "k37"), " ", toon_get_int(o, "k2999"));
+    }
+    toon_close(doc);
+    toon_close(obj);
+}

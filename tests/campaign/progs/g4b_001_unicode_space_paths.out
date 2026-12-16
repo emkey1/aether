@@ -1,0 +1,8 @@
+mkdir top 0 sub 0 again 0
+exists true false
+chars 9 lines 2 last 😀 end
+rename true old false new true
+read back true true
+rmdir sub 0 exists false
+rmdir top busy true
+delete true rmdir top 0 false

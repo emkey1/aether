@@ -2775,7 +2775,7 @@ no network in this run
 | Status | When |
 |---|---|
 | `0` | `main` returned normally, or a script ran to the end |
-| `n` | `fn main() -> Int` returned `n`, or the program called `exit(n)` or `halt(n)` |
+| `n` | `fn main() -> Int` returned `n`, or the program called `exit(n)` or `halt(n)`; the system keeps `n` modulo 256 (`256` reads as `0`, `-1` as `255`), so keep it from 0 to 255 |
 | `1` | a compile error, a run-time error, a broken contract, or a denied effect |
 | `130` | the program was interrupted (Ctrl-C, SIGINT); it prints nothing more |
 

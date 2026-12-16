@@ -1,0 +1,44 @@
+// campaign: area=toon oracle=twin doc=full:1642 full:1583 full:793
+// note: nesting depth: a 4000-deep array walked with toon_at, a 300-segment dotted path
+// note: through nested objects (and one segment short, and one too many), a deep
+// note: mixed array/object chain, and toon_encode of a nested list read back
+fn main() -> Void {
+    let depth: Int = 4000;
+    let doc: ToonDoc = toon_parse(repeat("[", depth) + "-42" + repeat("]", depth));
+    let n: ToonNode = toon_root(doc);
+    let d: Int = 0;
+    loop toon_is_arr(n) {
+        n = toon_at(n, 0);
+        d = d + 1;
+    }
+    let segs: Text[] = [];
+    loop i in 0..300 {
+        segs = segs + ["k" + int_to_text(i % 7)];
+    }
+    let obj: Text = "";
+    loop i in 0..300 {
+        obj = obj + "{\"" + segs[i] + "\":";
+    }
+    obj = obj + "7" + repeat("}", 300);
+    let doc2: ToonDoc = toon_parse(obj);
+    let r2: ToonNode = toon_root(doc2);
+    let full: Text = join(segs, ".");
+    let short: Text = join(segs[0..299], ".");
+    let mix: ToonDoc = toon_parse("{\"a\":[{\"b\":[[{\"c\":[true]}]]}]}");
+    let m: ToonNode = toon_root(mix);
+    let c: ToonNode = toon_key(toon_at(toon_at(toon_key(toon_at(toon_key(m, "a"), 0), "b"), 0), 0), "c");
+    let nested: Int[][][] = [[[1], []], [], [[2, 3]]];
+    let enc: Text = toon_encode(nested);
+    let doc3: ToonDoc = toon_parse(enc);
+    let r3: ToonNode = toon_root(doc3);
+    fx {
+        println(d, " ", toon_is_int(n), " ", toon_int_value(n));
+        println(toon_get_int_or(r2, full, -1), " ", toon_has_key(r2, full), " ", toon_is_obj(toon_key(r2, short)), " ", toon_get_int_or(r2, full + ".k0", -1), " ", toon_has_key(r2, full + ".k0"));
+        println(toon_bool_value(toon_at(c, 0)), " ", toon_len(c), " ", toon_get_bool_or(m, "a.b", false));
+        println(enc, " ", toon_len(r3), " ", toon_len(toon_at(r3, 1)), " ", toon_int_value(toon_at(toon_at(toon_at(r3, 2), 0), 1)));
+    }
+    toon_close(doc);
+    toon_close(doc2);
+    toon_close(mix);
+    toon_close(doc3);
+}

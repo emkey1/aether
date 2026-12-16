@@ -1,0 +1,14 @@
+// campaign: area=exit oracle=out expect=trap=AETH-RUNTIME-ARG-TYPE doc=manual:2778,2779,2807 spec:2415
+// note: exit(n) takes an Int status (spec:2415, manual:2778). Given a Text, the build
+// note: reports the run-time error AETH-RUNTIME-ARG-TYPE; a run-time error must end the
+// note: program with status 1 (manual:2779), so the trap oracle requires a non-zero
+// note: status and the tag. (Rejecting it when compiling would be better still.)
+fn main() -> Int {
+    let code: Text = "3";
+    fx {
+        println("before");
+        exit(code);
+        println("after");
+    }
+    ret 0;
+}

@@ -1,0 +1,21 @@
+// campaign: area=stdin oracle=twin doc=full:2456,1127,1131,1132,1137,1138,1144
+// note: stdin lines of accented, astral, combining, RTL, CJK, zero-width and NBSP text;
+// note: every position is a code point (full:1127): length, first and last character,
+// note: a slice, reversed, index_of / count of a multi-byte needle, a round trip
+// note: through split and join on an astral separator.
+fn main() -> Void {
+    let n: Int = 0;
+    fx {
+        let line: Text = read_line();
+        while line != "" {
+            let len: Int = length(line);
+            println(n, ": len ", len, " first <", line[0], "> last <", line[len - 1], "> mid <", line[1..4], ">");
+            println("   rev <", reversed(line), "> idx ", index_of(line, "😀"), " ", index_of(line, "é"), " count ", count(line, "😀"), " o ", count(line, "o"));
+            let pieces: Text[] = split(line, "😀");
+            println("   pieces ", length(pieces), " back ", join(pieces, "😀") == line, " swap <", replace(line, "😀", "[e]"), ">");
+            n = n + 1;
+            line = read_line();
+        }
+        println("lines ", n);
+    }
+}

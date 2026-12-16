@@ -1,0 +1,30 @@
+// campaign: area=toon oracle=twin doc=full:1596 full:1565 full:836 full:1028
+// note: an array of objects with uneven rows (a null, a Text where an Int belongs, an
+// note: empty row, Int's max), read with loop-over-node and with index loops that free
+// note: each row handle; quantifiers over the rows; per-row key lists in document order
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"rows\": [{\"name\": \"a\", \"qty\": 2, \"price\": 1.5, \"tags\": [\"x\", \"y\"]}, {\"name\": \"b\", \"qty\": null, \"price\": 2}, {\"name\": \"c\", \"qty\": \"3\", \"tags\": []}, {}, {\"name\": \"e\", \"qty\": -4, \"price\": 0.25, \"tags\": [\"z\"], \"extra\": {\"deep\": [1, 2]}}, {\"qty\": 9223372036854775807, \"name\": \"\"}], \"meta\": {\"count\": 6}}");
+    let root: ToonNode = toon_root(doc);
+    let rows: ToonNode = toon_key(root, "rows");
+    let qtySum: Int = 0;
+    let money: Real = 0.0;
+    let tagCount: Int = 0;
+    loop r in rows {
+        let q: Int = toon_get_int_or(r, "qty", 0);
+        if q < 1000 {
+            qtySum = qtySum + q;
+        }
+        money = money + toon_get_real_or(r, "price", 0.0) * toon_get_int_or(r, "qty", 1);
+        tagCount = tagCount + toon_len(toon_key(r, "tags"));
+    }
+    loop i in 0..toon_len(rows) {
+        let r: ToonNode = toon_at(rows, i);
+        fx { println(i, " [", toon_get_text_or(r, "name", "?"), "] ", join(toon_keys(r), ","), " ", toon_has_key(r, "qty"), " ", toon_is_null(toon_key(r, "qty")), " ", toon_get_int_or(r, "extra.deep", -1), " ", toon_len(toon_key(r, "extra.deep"))); }
+        toon_free(r);
+    }
+    fx {
+        println(qtySum, " ", money, " ", tagCount, " ", toon_get_int(root, "meta.count") == toon_len(rows));
+        println(all r in rows: toon_is_obj(r), " ", any r in rows: toon_len(r) == 0, " ", all r in rows: toon_has_key(r, "name"), " ", any r in rows: toon_is_text(toon_key(r, "qty")));
+    }
+    toon_close(doc);
+}

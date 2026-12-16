@@ -140,7 +140,7 @@ class Prog:
         self.outfile = base + ".out" if os.path.exists(base + ".out") else None
         self.infile = base + ".in" if os.path.exists(base + ".in") else None
         self.files = base + ".files" if os.path.exists(base + ".files") else None
-        self.stdin = open(self.infile, encoding="utf-8").read() if self.infile else ""
+        self.stdin = open(self.infile, encoding="utf-8", newline="").read() if self.infile else ""
         # NAME.flags: compiler flags for every run (`--deny io`); NAME.args: the program's arguments
         self.flags = open(base + ".flags", encoding="utf-8").read().split() if os.path.exists(base + ".flags") else []
         self.args = open(base + ".args", encoding="utf-8").read().split() if os.path.exists(base + ".args") else []

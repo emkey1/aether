@@ -1,0 +1,26 @@
+// campaign: area=exit oracle=out expect=rc=6 doc=manual:2778,2807 spec:2415 full:273
+// note: exit(6) at the bottom of a recursion, after print calls with no line break:
+// note: everything printed so far reaches stdout, nothing after the exit runs, and
+// note: the status is exit's 6, not main's `ret 9`.
+fn dive(n: Int) -> Int {
+    if n == 0 {
+        fx {
+            print("bottom;");
+            exit(6);
+            print("never;");
+        }
+    }
+    fx { print(n, ","); }
+    ret dive(n - 1) + 1;
+}
+
+fn main() -> Int {
+    let r: Int = 0;
+    fx {
+        loop i in 0..3 { print(i); }
+        print(" start:");
+        r = dive(4);
+        println("never ", r);
+    }
+    ret 9;
+}

@@ -1,0 +1,15 @@
+// campaign: area=toon oracle=out expect=trap=AETH-RUNTIME-TOON-PARSE doc=manual:2484
+// note: toon_parse stops the program on text that is not JSON; here the only fault is a
+// note: trailing comma three levels down, after the same text without it parsed fine
+fn main() -> Void {
+    let good: Text = "{\"a\": [1, {\"b\": [2, 3]}], \"c\": {}}";
+    let bad: Text = "{\"a\": [1, {\"b\": [2, 3,]}], \"c\": {}}";
+    let d1: ToonDoc = toon_parse(good);
+    let r1: ToonNode = toon_root(d1);
+    let b: ToonNode = toon_key(toon_at(toon_key(r1, "a"), 1), "b");
+    fx { println("good ", toon_len(b), " ", toon_int_value(toon_at(b, 1))); }
+    toon_close(d1);
+    let d2: ToonDoc = toon_parse(bad);
+    fx { println("not reached ", toon_len(toon_root(d2))); }
+    toon_close(d2);
+}

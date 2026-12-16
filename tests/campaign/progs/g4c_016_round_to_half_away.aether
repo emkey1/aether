@@ -1,0 +1,12 @@
+// campaign: area=reals oracle=twin doc=full:979 full:1000,1001
+// round_to(x, digits) rounds the written decimal half away from zero, also
+// when the stored double sits just below the half (2.675, 1.005, 8.345);
+// whole and huge values come back unchanged; digits 0 gives a whole Real.
+fn main() -> Void {
+    let xs: Real[] = [2.675, 1.005, 0.125, -0.125, 1.45, -1.45, 8.345, 0.285, 1.0049999, 2.5, -2.5, 0.5, -0.5, 1e20, 7000000000000.0, 1.0, 123.456, 0.0, 99.995, -99.995, 1234.5678, 0.045, 1.555, 2.345, 1e-7, 4503599627370495.5];
+    let ds: Int[] = [2, 2, 2, 2, 1, 1, 2, 2, 2, 0, 0, 0, 0, 2, 2, 15, 1, 3, 2, 2, 3, 2, 2, 2, 3, 0];
+    loop i in 0..length(xs) {
+        let r: Real = round_to(xs[i], ds[i]);
+        fx { println(xs[i], " ", ds[i], " ", r, " ", format_float(round_to(xs[i], ds[i]), ds[i])); }
+    }
+}

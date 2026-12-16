@@ -1,0 +1,28 @@
+// campaign: area=args oracle=twin doc=full:2458 manual:2231
+// note: arguments after the program that look like compiler flags (--version, --deny io,
+// note: -O0, --no-cache, --, another .aether file) belong to the program: args() returns
+// note: every one, in order. Each call returns a fresh array: changing one copy does
+// note: not change what the next args() returns, nor what a helper sees.
+fn nth(i: Int) -> Text {
+    let r: Text = "?";
+    fx {
+        let xs: Text[] = args();
+        if i < length(xs) { r = xs[i]; }
+    }
+    ret r;
+}
+
+fn main() -> Void {
+    fx {
+        let a: Text[] = args();
+        println("count ", length(a));
+        loop i in 0..length(a) {
+            println(i, " [", a[i], "] ", length(a[i]), " ", starts_with(a[i], "-"));
+        }
+        a[0] = "changed";
+        a = a + ["extra"];
+        let b: Text[] = args();
+        println(length(a), " ", length(b), " ", b[0], " ", nth(0), " ", nth(length(b) - 1), " ", nth(99));
+        println(join(args(), " ") == join(b, " "));
+    }
+}

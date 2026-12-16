@@ -1,0 +1,38 @@
+// campaign: area=io oracle=out doc=full:2446,2447,2451,2452,446,463,474,498
+// note: the try_ forms on a directory and on "" (cannot be read: ("", false) / ([], false))
+// note: against an empty file (readable: ("", true) / ([], true)); every documented tuple
+// note: shape: destructured, bound and read with .0/.1, a typed binding, off the call
+// note: first in its statement, and handed back unchanged by a tuple-return helper.
+fn load(p: Text) -> (Text, Bool) {
+    fx { ret try_read_file(p); }
+}
+
+fn loadLines(p: Text) -> (Text[], Bool) {
+    fx {
+        ret try_read_lines(p);
+    }
+}
+
+fn main() -> Void {
+    fx {
+        println(mkdir("box"));
+        write_file("empty.txt", "");
+        let (dt, dok) = try_read_file("box");
+        let (dl, dlok) = try_read_lines("box");
+        println("dir: [", dt, "] ", dok, " ", length(dl), " ", dlok, " w ", try_write_file("box", "x"), " a ", try_append_file("box", "x"));
+        let e = try_read_file("empty.txt");
+        let el: (Text[], Bool) = try_read_lines("empty.txt");
+        println("empty: [", e.0, "] ", e.1, " ", length(el.0), " ", el.1, " exists ", file_exists("empty.txt"));
+        let (nt, nok) = try_read_file("");
+        let blankLines: Bool = try_read_lines("").1;
+        println("blank path: [", nt, "] ", nok, " ", file_exists(""), " ", blankLines);
+        println(try_read_file("box").1, " ", e.1);
+        let (a, aok) = load("empty.txt");
+        let (b, bok) = load("box");
+        let (ls, lok) = loadLines("box");
+        let (ms, mok) = loadLines("empty.txt");
+        println("helpers: ", length(a), aok, " ", length(b), bok, " ", length(ls), lok, " ", length(ms), mok);
+        ms = ms + ["added"];
+        println(length(ms), " ", ms[0]);
+    }
+}

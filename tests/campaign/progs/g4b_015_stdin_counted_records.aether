@@ -1,0 +1,33 @@
+// campaign: area=stdin oracle=twin doc=full:2456,2457,2444,2449
+// note: a count line, then exactly that many "name,score" records read with read_line
+// note: (2,500 of them), a file written and read back between two stdin reads (file
+// note: reads must not disturb stdin), then read_all_stdin for a trailer whose last
+// note: line is 20,000 two-byte characters with no final line break.
+fn main() -> Void {
+    let total: Int = 0;
+    let best: Text = "";
+    let bestScore: Int = -1;
+    let kNames: Int = 0;
+    fx {
+        let (n, ok) = try_parse_int(read_line());
+        loop i in 0..n {
+            let parts: Text[] = split(read_line(), ",");
+            let score: Int = parse_int(parts[1]);
+            total = total + score;
+            if score > bestScore {
+                bestScore = score;
+                best = parts[0];
+            }
+            if starts_with(parts[0], "k") { kNames = kNames + 1; }
+            if i == n div 2 {
+                write_file("mid.txt", parts[0] + "\n" + parts[1] + "\n");
+                println("mid ", join(read_lines("mid.txt"), "="), " ", ok);
+            }
+        }
+        println("records ", n, " total ", total, " best ", best, " ", bestScore, " k ", kNames);
+        let marker: Text = read_line();
+        let rest: Text = read_all_stdin();
+        let lines: Text[] = split(rest, "\n");
+        println("marker [", marker, "] rest lines ", length(lines) - 1, " long ", length(lines[length(lines) - 2]), " ", count(rest, "é"));
+    }
+}

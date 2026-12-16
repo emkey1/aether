@@ -1,0 +1,34 @@
+// campaign: area=exit oracle=out expect=rc=4 doc=manual:2778,2807 full:1779
+// note: exit(4) inside one branch of a par block: exit stops the program at once from
+// note: any function (manual:2807), and a branch that stops stops the whole program
+// note: (full:1779), so the statements after the block never run and the status is 4.
+type Box {
+    n: Int = 0;
+}
+
+fn slow(b: Box, k: Int) -> Void {
+    let acc: Int = 0;
+    loop i in 0..20000 { acc = acc + i % 7; }
+    b.n = acc + k;
+    ret;
+}
+
+fn quit(b: Box, code: Int) -> Void {
+    fx {
+        println("quitting ", code);
+        exit(code);
+    }
+    b.n = 1;
+    ret;
+}
+
+fn main() -> Int {
+    let a: Box = new Box();
+    let b: Box = new Box();
+    par {
+        slow(a, 1);
+        quit(b, 4);
+    }
+    fx { println("after par ", a.n, " ", b.n); }
+    ret 0;
+}

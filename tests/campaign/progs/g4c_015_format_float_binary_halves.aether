@@ -1,0 +1,21 @@
+// campaign: area=reals oracle=twin doc=full:996,997,998,999,1000 full:927,928,929
+// format_float and x:0:d on values that are exact binary halves at the digit
+// being rounded (k / 2^n): the half goes to the even digit at every depth,
+// for negatives too, and a precision past 18 counts as 18 for format_float
+// only.
+fn main() -> Void {
+    let xs: Real[] = [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125, 0.00390625, 0.001953125, 0.0009765625, 0.375, 0.625, 0.875, 1.0625, 1.1875, 2.5, 3.5, 4503599627370495.5];
+    loop x in xs {
+        let line: Text = "";
+        let neg: Text = "";
+        loop p in 0..12 {
+            line = line + format_float(x, p) + " ";
+            neg = neg + format_float(-x, p) + " ";
+        }
+        fx {
+            println(line);
+            println(neg);
+            println(x:0:3, " ", (-x):0:5, " ", x:0:20, " ", format_float(x, 20), " ", format_float(-x, 19));
+        }
+    }
+}

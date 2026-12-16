@@ -1,0 +1,13 @@
+// campaign: area=toon oracle=out doc=full:1640 full:1642 full:1647
+// note: "a dot always separates path segments" and a path walks "one object per
+// note: segment", so an empty segment names the key "" (valid JSON): "a..b" is a, "", b;
+// note: ".x" starts at the root's "" key; "x." asks scalar x for a key and is absent
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"a\": {\"\": {\"b\": 1}, \"b\": 2}, \"\": {\"x\": 3}, \"x\": 4, \"y\": {\"\": 5}}");
+    let root: ToonNode = toon_root(doc);
+    fx {
+        println(toon_get_int_or(root, "a..b", -1), " ", toon_get_int_or(root, ".x", -1), " ", toon_get_int_or(root, "x.", -1), " ", toon_get_int_or(root, "y.", -1));
+        println(toon_get_int_or(root, "", -1), " ", toon_has_key(root, ""), " ", toon_get_int_or(root, "a.b", -1), " ", toon_has_key(root, "x."));
+    }
+    toon_close(doc);
+}

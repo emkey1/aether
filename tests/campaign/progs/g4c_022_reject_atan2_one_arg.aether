@@ -1,0 +1,15 @@
+// campaign: area=reals oracle=reject expect=reject=BUILT-002 doc=full:72,73,74,75,76,77,78 full:2315,2316 full:974
+// atan2 is a fixed-arity math helper, atan2(y, x). Called with one argument
+// in a branch that never runs, the wrong count is still a compile-time
+// BUILT-002, as round, pow and format_float are: the guide says the
+// fixed-arity math helpers are checked when the program compiles.
+fn angle(y: Real, x: Real) -> Real {
+    if x == 0.0 && y == 0.0 {
+        ret atan2(y);
+    }
+    ret atan2(y, x);
+}
+
+fn main() -> Void {
+    fx { println(angle(1.0, 1.0)); }
+}

@@ -1,0 +1,15 @@
+// campaign: area=toon oracle=out expect=trap=AETH-RUNTIME-TOON-PARSE doc=manual:2484 full:1016
+// note: toon_parse_file of a file holding text that is not JSON stops the program, as
+// note: toon_parse of the same text does (manual: "Text that is not valid JSON stops the
+// note: program", shown with [AETH-RUNTIME-TOON-PARSE]); the stop must carry a code
+fn main() -> Void {
+    fx {
+        write_file("bad.json", "[1, 2,]");
+        let (d0, ok) = try_toon_parse_file("bad.json");
+        println("checked ", ok);
+        toon_close(d0);
+        let d: ToonDoc = toon_parse_file("bad.json");
+        println("not reached ", toon_len(toon_root(d)));
+        toon_close(d);
+    }
+}

@@ -2567,7 +2567,7 @@ bug. The surface registry (W8-11; `tests/surface/registry.json` since 2026-10-07
 | `T(f: v, ...)` as a `let` initializer | `new T { f: v, ... }` |
 | `use name;` without quotes | `use "name";` |
 | `xs.len`, `xs.len()`, `xs.length()` | `length(xs)` |
-| `real_to_text(r)` | six-decimal Real text |
+| `real_to_text(r)` | the shortest Real text that reads back as `r` (`1.5`) |
 | `upcase(s)`, `toupper(s)` | `upper(s)` (whole-string since 2026-10-17-3, D21) |
 | `file_exists(p)` | `file_exists(p)` |
 

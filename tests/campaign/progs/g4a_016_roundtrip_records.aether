@@ -1,0 +1,70 @@
+// campaign: area=json oracle=out,self doc=full:1583 manual:2539 full:1565
+// note: encode -> parse -> rebuild -> encode: a record array with Int's ends, -0.0, the
+// note: Real extremes, every control character, quotes, backslashes and an emoji in
+// note: Texts, empty and nested lists; the second text must equal the first
+type Kid {
+    k: Text;
+    v: Int;
+}
+
+type Rec {
+    id: Int;
+    name: Text;
+    score: Real;
+    ok: Bool;
+    tags: Text[];
+    kids: Kid[];
+}
+
+fn fromNode(n: ToonNode) -> Rec {
+    let r: Rec = new Rec { id: toon_get_int(n, "id"), name: toon_get_text(n, "name"), score: toon_get_real(n, "score"), ok: toon_get_bool(n, "ok") };
+    let tags: Text[] = [];
+    loop t in toon_key(n, "tags") {
+        tags = tags + [toon_text_value(t)];
+    }
+    let kids: Kid[] = [];
+    loop c in toon_key(n, "kids") {
+        kids = kids + [new Kid { k: toon_get_text(c, "k"), v: toon_get_int(c, "v") }];
+    }
+    r.tags = tags;
+    r.kids = kids;
+    ret r;
+}
+
+fn main() -> Void {
+    let ctl: Text = "";
+    loop i in 1..32 {
+        ctl = ctl + chr(i);
+    }
+    let recs: Rec[] = [
+        new Rec { id: 9223372036854775807, name: ctl + "\"\\/😀é", score: -0.0, ok: true, tags: ["", "\\", "\""], kids: [] },
+        new Rec { id: -9223372036854775807 - 1, name: "", score: 1.7976931348623157e308, ok: false, tags: [], kids: [new Kid { k: "", v: 0 }, new Kid { k: "\n", v: -1 }] },
+        new Rec { id: 0, name: "plain", score: 2.2250738585072014e-308, ok: true, tags: ["a b"], kids: [new Kid { k: "x", v: 1 }] },
+        new Rec { id: 1, name: "tenth", score: 0.1, ok: false, tags: [], kids: [] }
+    ];
+    let first: Text = toon_encode(recs);
+    let doc: ToonDoc = toon_parse(first);
+    let root: ToonNode = toon_root(doc);
+    let back: Rec[] = [];
+    loop n in root {
+        back = back + [fromNode(n)];
+    }
+    toon_close(doc);
+    let second: Text = toon_encode(back);
+    fx {
+        println(length(back), " ", length(first) == length(second));
+        if first != second {
+            println("FAIL second encoding differs");
+            println(first);
+            println(second);
+        }
+        loop i in 0..length(recs) {
+            let a: Rec = recs[i];
+            let b: Rec = back[i];
+            if a.id != b.id || a.name != b.name || a.score != b.score || a.ok != b.ok || length(a.tags) != length(b.tags) || length(a.kids) != length(b.kids) {
+                println("FAIL record ", i);
+            }
+        }
+        println(back[0].name == ctl + "\"\\/😀é", " ", length(back[0].name), " ", back[1].id, " ", back[1].score, " ", back[2].score, " ", back[1].kids[1].k == "\n");
+    }
+}

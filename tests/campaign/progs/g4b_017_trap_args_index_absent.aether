@@ -1,0 +1,17 @@
+// campaign: area=args oracle=out expect=trap=ARR-003 doc=full:2458,2393,2273
+// note: run with no arguments, args() is empty; the guide's replacement for
+// note: paramstr(i) is args()[i - 1] (full:2393), so paramstr(1) of nothing is an
+// note: index outside the array: the run-time ARR-003, after the earlier output.
+fn paramstr(i: Int) -> Text {
+    let r: Text = "";
+    fx { r = args()[i - 1]; }
+    ret r;
+}
+
+fn main() -> Void {
+    fx {
+        println("count ", length(args()));
+        println("first [", paramstr(1), "]");
+        println("unreachable");
+    }
+}

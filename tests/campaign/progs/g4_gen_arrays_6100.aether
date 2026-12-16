@@ -1,0 +1,80 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=6100 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [-11, -13, 2, -20, -16, 16];
+    let x1: Int[] = [-8, -20, -4];
+    let x2: Int[] = [-20, -5, -18, 2, 12, 0];
+    let c0: Int[] = x1[1..3];
+    show("k0", c0);
+    let c1: Int[] = x2 + x0;
+    show("k1", c1);
+    let c2: Int[] = x1[..2];
+    show("k2", c2);
+    let c3: Int[] = x0[..6];
+    show("k3", c3);
+    fx { println("k4=", min_of(x1), " ", max_of(x1)); }
+    let c5: Int[] = x2 + x1;
+    show("k5", c5);
+    x0 = x0[..length(x0) - 1];
+    show("k6", x0);
+    let c7: Int[] = x1[2..2];
+    show("k7", c7);
+    let c8: Int[] = unique(x0);
+    show("k8", c8);
+    let c9: Int[] = x2;
+    c9[0] = 777;
+    show("k9", x2);
+    show("k9c", c9);
+    fx { println("k10=", x2 == x2, " ", x2 != x2); }
+    let c11: Int[] = x0[3..5];
+    show("k11", c11);
+    let c12: Int[] = x1 + x1;
+    show("k12", c12);
+    bump(x2, 2, 3);
+    show("k13", x2);
+    let c14: Int[] = sorted_desc(x1);
+    show("k14", c14);
+    let c15: Int[] = unique(x0);
+    show("k15", c15);
+    x2 += [-6, -3, 0];
+    show("k16", x2);
+    x2 += [5, 5, 1];
+    show("k17", x2);
+    x1 = x1[..length(x1) - 1];
+    show("k18", x1);
+    fx { println("k19=", min_of(x1), " ", max_of(x1)); }
+    let c20: Int[] = unique(x2);
+    show("k20", c20);
+    let c21: Int[] = reversed(x1);
+    show("k21", c21);
+    let c22: Int[] = unique(x0);
+    show("k22", c22);
+    let c23: Int[] = x2[..0];
+    show("k23", c23);
+    let c24: Int[] = x0[2..];
+    show("k24", c24);
+    x1 = x1[..length(x1) - 1];
+    show("k25", x1);
+    fx { println("k26=", contains(x1, -14)); }
+    x2[9..9] = [-7, -6];
+    show("k27", x2);
+}

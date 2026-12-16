@@ -1,0 +1,38 @@
+// campaign: area=json oracle=twin doc=full:1583 full:1514 full:1526
+// note: toon_encode of nested lists and maps: insertion order kept after an overwrite,
+// note: moved to the end by remove then re-insert; keys needing escapes (empty, quote,
+// note: line break, control, emoji); maps of lists of maps; empties at every level
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    m["z"] = 1;
+    m["a"] = 2;
+    m["m"] = 3;
+    m["z"] = 10;
+    remove(m, "a");
+    m["a"] = 20;
+    let odd: Map[Text, Text] = {};
+    odd[""] = "empty";
+    odd["q\"uote"] = "x";
+    odd["line\nbreak"] = "y";
+    odd["back\\slash"] = "z";
+    odd["ctl\x01"] = "w";
+    odd["😀"] = "\t";
+    let nest: Map[Text, Map[Text, Int[]]] = {};
+    let inner: Map[Text, Int[]] = {};
+    inner["xs"] = [1, -2, 3];
+    inner["none"] = [];
+    nest["one"] = inner;
+    nest["zero"] = {};
+    let grid: Text[][] = [[], ["a", ""], ["\"", "\\"]];
+    let flags: Bool[] = [true, false, true];
+    let rr: Real[][] = [[0.5, -0.0], [], [1e100]];
+    let lm: Map[Text, Bool][] = [{"t": true}, {}];
+    fx {
+        println(toon_encode(m));
+        println(toon_encode(keys(m)), " ", toon_encode(values(m)));
+        println(toon_encode(odd));
+        println(toon_encode(nest));
+        println(toon_encode(grid), " ", toon_encode(flags), " ", toon_encode(rr));
+        println(toon_encode(lm));
+    }
+}

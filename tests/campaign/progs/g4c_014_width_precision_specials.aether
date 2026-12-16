@@ -1,0 +1,13 @@
+// campaign: area=reals oracle=twin doc=full:921,922,923,924,925 full:943,944,945,946 full:996,997,998,999,1000
+// `x:w:p` and `x:w` on inf, -inf, nan, -0.0, a subnormal and a large Real: the
+// width is a minimum (a wider value prints whole), precision 0 keeps the sign
+// of a negative that rounds to zero, a width alone pads the shortest form,
+// and widths up to 40 pad on the left.
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let nan: Real = inf - inf;
+    let xs: Real[] = [inf, -inf, nan, -0.0, 0.0, -2.5, -0.4, 1e20, 5e-324, 123.456, -999.95];
+    loop x in xs {
+        fx { println("[", x:12:3, "][", x:1:0, "][", x:12, "][", x:0:0, "][", x:40:1, "][", x:3, "]"); }
+    }
+}

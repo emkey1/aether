@@ -1,0 +1,15 @@
+// campaign: area=reals oracle=twin doc=full:963,964 full:974,975
+// Trig and hyperbolic builtins (radians) at signed zeros and infinities:
+// odd functions keep -0.0, atan2 picks its quadrant from the signs of two
+// zeros and of infinities, tanh saturates, and Int arguments are widened.
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let nz: Real = -0.0;
+    fx {
+        println(sin(nz), " ", cos(nz), " ", tan(nz), " ", arcsin(nz), " ", arctan(nz), " ", arccos(1.0), " ", arcsin(1.0), " ", arccos(-1.0));
+        println(atan2(0.0, nz), " ", atan2(nz, nz), " ", atan2(nz, 0.0), " ", atan2(0.0, 0.0), " ", atan2(1.0, 0.0), " ", atan2(-1.0, nz));
+        println(atan2(nz, -inf), " ", atan2(inf, inf), " ", atan2(-inf, 1.0), " ", atan2(1.0, inf), " ", atan2(-1.0, -inf), " ", atan2(1, -1), " ", atan2(-3, 0));
+        println(arctan(inf), " ", arctan(-inf), " ", arctan(1e300), " ", arctan(1), " ", sin(0), " ", cos(0), " ", sin(1e22), " ", cos(1e22));
+        println(sinh(nz), " ", cosh(nz), " ", tanh(nz), " ", tanh(inf), " ", tanh(-inf), " ", tanh(20.0), " ", sinh(inf), " ", sinh(-inf), " ", cosh(-inf), " ", sinh(1e-300));
+    }
+}

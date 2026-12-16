@@ -1,0 +1,64 @@
+// campaign: area=toon oracle=out doc=full:2446 manual:2484
+// note: RFC 8259 strictness through the checked file parser: every text below that is
+// note: not JSON gives ok=false and a JSON-null document; the valid edge forms give true
+fn probe(name: Text, body: Text) -> Void {
+    fx {
+        write_file("probe.json", body);
+        let (d, ok) = try_toon_parse_file("probe.json");
+        let root: ToonNode = toon_root(d);
+        println(name, " ", ok, " ", toon_is_null(root));
+        toon_close(d);
+    }
+}
+
+fn main() -> Void {
+    probe("trail_arr", "[1,2,]");
+    probe("trail_obj", "{\"a\":1,}");
+    probe("lead_zero", "01");
+    probe("neg_lead_zero", "-01");
+    probe("plus", "+1");
+    probe("dot_lead", ".5");
+    probe("dot_trail", "1.");
+    probe("exp_empty", "1e");
+    probe("exp_sign_only", "1e+");
+    probe("nan", "NaN");
+    probe("infinity", "-Infinity");
+    probe("hex", "0x10");
+    probe("minus", "-");
+    probe("single_quotes", "['a']");
+    probe("block_comment", "[1 /* c */]");
+    probe("line_comment", "[1] // c");
+    probe("two_values", "1 2");
+    probe("empty", "");
+    probe("blank", " \n\t\r ");
+    probe("form_feed", "\x0c[1]");
+    probe("vtab", "[1,\x0b2]");
+    probe("nbsp", "\u00a0[1]");
+    probe("bad_escape", "\"\\x41\"");
+    probe("sq_escape", "\"\\'\"");
+    probe("raw_tab", "\"a\tb\"");
+    probe("raw_nl", "\"a\nb\"");
+    probe("short_u", "\"\\u12\"");
+    probe("bad_u", "\"\\u12G4\"");
+    probe("True", "True");
+    probe("nul", "nul");
+    probe("unclosed_arr", "[1");
+    probe("unclosed_obj", "{\"a\":1");
+    probe("unclosed_str", "\"abc");
+    probe("missing_colon", "{\"a\" 1}");
+    probe("num_key", "{1:2}");
+    probe("missing_comma", "[1 2]");
+    probe("double_comma", "[1,,2]");
+    probe("leading_comma", "[,1]");
+    probe("colon_in_arr", "[1:2]");
+    probe("ok_int", "42");
+    probe("ok_text", "\"x\"");
+    probe("ok_null", "null");
+    probe("ok_false", "false");
+    probe("ok_ws", " \t\n\r[ 1 , 2 ]\r\n ");
+    probe("ok_neg_zero", "-0");
+    probe("ok_obj", "{}");
+    probe("ok_arr", "[]");
+    probe("ok_exp", "[1E+2, 1e-2, -1.5e-3, 0.0]");
+    probe("ok_slash", "\"\\/\"");
+}

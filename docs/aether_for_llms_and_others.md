@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-16-2*
+*Guide version: 2026-12-16-3*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -948,7 +948,8 @@ and a Text or number wider than its width prints whole. A precision on an
 
 Division: `/` on two `Int`s gives a `Real` (`println(7 / 2)` prints
 `3.5`). An `Int` binding, field, array element, parameter or `-> Int`
-`ret` truncates only the final value, so `a / 2 * 2` gives back `a`, and a
+`ret` truncates only the final value, so `a / 2 * 2` gives back `a` (up to
+2^53, the integers a `Real` holds exactly), and a
 quotient used where an `Int` is required — an operand of `%` or `div`, a
 `Text` index, `int_to_text` — is a `TYPE-001` error. Write `div` for an
 integer quotient (`7 div 2` is `3`, `-7 div 2` is `-3`: it truncates toward
@@ -962,9 +963,11 @@ let successRate: Real = successful * 100.0 / total;
 
 Numeric builtins use Pascal naming — note **`arctan`** (not `atan`) and **`ln`**
 (not `log`). Trig is in radians. Unless noted, arguments and results are `Real`.
-`pow` and `sqr` of `Int` arguments are typed `Real` but print without a decimal
-point when printed directly: `println(pow(2, 10))` prints `1024`, while
-`let x = pow(2, 3); println(x);` prints `8.0`.
+`sqr` of an `Int` is an `Int` (it stops with `INT-OVERFLOW` past the `Int`
+range). `pow` of two `Int`s is typed `Real`; with an exponent of 0 or more it
+prints as an `Int` when printed directly, a precision ignored:
+`println(pow(2, 10))` prints `1024` and `pow(2, 3):0:2` prints `8`, while
+`pow(1, -5)` prints `1.0` and `let x = pow(2, 3); println(x);` prints `8.0`.
 
 | Group | Builtins |
 |---|---|
@@ -973,7 +976,7 @@ point when printed directly: `println(pow(2, 10))` prints `1024`, while
 | exp / log | `exp(x)`, `ln(x)` (natural log), `log10(x)` |
 | trig | `sin(x)`, `cos(x)`, `tan(x)`, `arcsin(x)`, `arccos(x)`, `arctan(x)`, `atan2(y, x)`, `cotan(x)` |
 | hyperbolic | `sinh(x)`, `cosh(x)`, `tanh(x)` |
-| compare / clamp | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)`: numbers only; Text compares with `<`. With `lo > hi`, `clamp` returns `lo` |
+| compare / clamp | `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)`: numbers only; Text compares with `<`. With `lo > hi`, `clamp` returns `lo` for `x < lo` and `hi` otherwise |
 | integer | `odd(n) -> Bool`, `factorial(n) -> Int`, `fibonacci(n) -> Int` |
 | random | `random() -> Real` in `[0, 1)`; `random(n) -> Int` in `[0, n)`; seed with `randomize()` |
 | decimal rounding | `round_to(x, digits) -> Real`, half away from zero: `round_to(2.675, 2)` is `2.68`, `round_to(-2.5, 0)` is `-3.0` |
@@ -989,9 +992,10 @@ roll, pass the bound — `random(n)`. This now raises `[NARROW-001]`.
 reproducible, and prints the same numbers on every platform.
 
 `abs`, `min`, `max`, `clamp` preserve their operand type (`Int` in → `Int` out);
-`round`/`trunc`/`floor`/`ceil` always return `Int`. An inferred `let` takes that
-type only when the arguments agree: `let m = min(5, 9.1);` is TYPE-001, so
-write `let m: Real = min(5, 9.1);`.
+`round`/`trunc`/`floor`/`ceil` always return `Int`. An inferred `let` takes the
+type of `min` and `max` only when the arguments agree (`let m = min(5, 9.1);` is
+TYPE-001, so write `let m: Real = min(5, 9.1);`); for `abs` and `clamp` declare
+it: `let a: Int = abs(-3);`.
 
 `format_float(x, d)` and `x:0:d` round the stored binary value, so
 `format_float(2.675, 2)` is `"2.67"` (2.675 is stored as 2.67499...). An exact
@@ -1586,7 +1590,9 @@ To write JSON, `toon_encode(v)` turns an `Int`, `Real`, `Text`, `Bool`, list,
 `Map[Text, T]` or record into JSON text, nested values included, a record's
 fields by name (`json_encode`, `toon_write` and `to_json` do not exist). The
 names come from the value's declared type: a record whose type the compiler
-cannot see stops at run time, so bind it to a typed `let` first. To build JSON
+cannot see stops at run time, so bind it to a typed `let` first. A value that
+nests more than 256 levels of JSON, or a record that holds itself, stops with
+`AETH-RUNTIME-JSON-DEPTH`. To build JSON
 text yourself, `json_escape(t)` escapes a `Text` for use inside a JSON string:
 `\`, `"`, line breaks, tabs and every other character below a space.
 
@@ -2450,7 +2456,7 @@ inside `fx`.
 | `append_file(path, text)` | `(Text, Text) -> Void` — add `text` at the end, creating the file |
 | `try_write_file(path, text)` | `(Text, Text) -> Bool` — checked `write_file`: `false` where it would stop (a missing directory, no permission), never a run-time error |
 | `try_append_file(path, text)` | `(Text, Text) -> Bool` — checked `append_file` |
-| `file_exists(path)` | `(Text) -> Bool` (`file_exists` is accepted) |
+| `file_exists(path)` | `(Text) -> Bool` |
 | `delete_file(path)` | `(Text) -> Bool` — true when it was deleted |
 | `rename_file(from, to)` | `(Text, Text) -> Bool` — true when it was renamed |
 | `read_line()` | `() -> Text` — the next stdin line without its line break, `""` at the end of input |

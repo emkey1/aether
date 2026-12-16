@@ -1,0 +1,16 @@
+// campaign: area=reals oracle=twin doc=full:963,964 full:972,973 full:921,922,923 spec:308,309,310
+// exp, ln, log10 and sqrt at the edges of the Real range, where Python's math
+// module returns a value: underflow to the smallest subnormal and to 0.0,
+// overflow to inf, inf and nan going in, -0.0 (sqrt keeps its sign) and
+// Int arguments, which are widened.
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let nan: Real = inf - inf;
+    fx {
+        println(exp(0.0), " ", exp(-0.0), " ", exp(1.0), " ", exp(-745.0), " ", exp(-746.0), " ", exp(709.0), " ", exp(710.0));
+        println(exp(inf), " ", exp(-inf), " ", exp(nan), " ", exp(1), " ", exp(-1e-300), " ", exp(1e-300));
+        println(ln(1.0), " ", ln(5e-324), " ", ln(1.7976931348623157e308), " ", ln(inf), " ", ln(nan), " ", ln(2), " ", ln(2.2250738585072014e-308));
+        println(log10(1e-300), " ", log10(1e300), " ", log10(5e-324), " ", log10(inf), " ", log10(1000), " ", log10(2.0), " ", log10(1e22));
+        println(sqrt(-0.0), " ", sqrt(0.0), " ", sqrt(5e-324), " ", sqrt(inf), " ", sqrt(nan), " ", sqrt(2), " ", sqrt(1.7976931348623157e308), " ", sqrt(1e-310));
+    }
+}

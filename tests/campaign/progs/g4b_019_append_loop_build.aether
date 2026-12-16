@@ -1,0 +1,40 @@
+// campaign: area=io oracle=twin doc=full:2444,2445,2449,2450,2455,2462
+// note: 300 append_file calls build a file: empty lines, astral text, and pieces with
+// note: no line break that join the next piece (write the "\n" yourself, full:2464);
+// note: read back as it grows; write_file "" truncates but keeps the file; the file
+// note: moves into a directory and back with rename_file.
+fn piece(i: Int) -> Text {
+    if i % 7 == 0 { ret "\n"; }
+    if i % 5 == 0 { ret "part" + int_to_text(i) + "-"; }
+    if i % 3 == 0 { ret repeat("😀", i % 4 + 1) + "\n"; }
+    ret "line " + int_to_text(i) + "\n";
+}
+
+fn main() -> Void {
+    let p: Text = "grow.txt";
+    fx {
+        let gone: Bool = delete_file(p);
+        loop i in 0..300 {
+            append_file(p, piece(i));
+            if i % 60 == 59 {
+                let ls: Text[] = read_lines(p);
+                println(i, ": lines ", length(ls), " chars ", length(read_file(p)), " last <", ls[length(ls) - 1], ">");
+            }
+        }
+        let all: Text[] = read_lines(p);
+        let empties: Int = 0;
+        let joined: Int = 0;
+        loop l in all {
+            if l == "" { empties = empties + 1; }
+            if contains(l, "-") { joined = joined + 1; }
+        }
+        println("total ", length(all), " empty ", empties, " joined ", joined, " first <", all[0], "> ", all[1]);
+        println(mkdir("keep"), " ", rename_file(p, "keep/" + p), " ", file_exists(p), " ", length(read_lines("keep/" + p)));
+        println(rename_file("keep/" + p, p), " ", rmdir("keep"));
+        write_file(p, "");
+        println("truncated ", file_exists(p), " ", length(read_file(p)), " ", length(read_lines(p)));
+        append_file(p, "");
+        append_file(p, "x");
+        println(read_file(p), " ", length(read_lines(p)), " ", delete_file(p), " ", file_exists(p));
+    }
+}

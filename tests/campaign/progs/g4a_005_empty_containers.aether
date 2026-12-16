@@ -1,0 +1,38 @@
+// campaign: area=toon oracle=out doc=full:1569 full:1581 full:836 full:1583
+// note: empty object and array roots, empties nested in each other, an empty key,
+// note: quantifiers and loops over an empty TOON array, and toon_encode of empty values
+type Bag {
+    name: Text = "";
+    xs: Int[] = [];
+    m: Map[Text, Int];
+    rows: Real[][] = [];
+}
+
+fn main() -> Void {
+    let d1: ToonDoc = toon_parse("{}");
+    let d2: ToonDoc = toon_parse("[]");
+    let d3: ToonDoc = toon_parse("[[], {}, \"\", [[]], {\"\": {}}, [{}]]");
+    let o: ToonNode = toon_root(d1);
+    let a: ToonNode = toon_root(d2);
+    let mixed: ToonNode = toon_root(d3);
+    let runs: Int = 0;
+    loop v in a {
+        runs = runs + 1;
+    }
+    let inner: ToonNode = toon_at(mixed, 4);
+    let ks: Text[] = toon_keys(inner);
+    let none: Int[] = [];
+    let noText: Text[] = [];
+    let noMap: Map[Text, Int] = {};
+    let bag: Bag = new Bag {};
+    fx {
+        println(toon_is_obj(o), " ", toon_len(o), " ", length(toon_keys(o)), " ", toon_has_key(o, ""), " ", toon_get_int_or(o, "x", 3), " ", toon_encode(toon_keys(o)));
+        println(toon_is_arr(a), " ", toon_len(a), " ", toon_has_at(a, 0), " ", runs, " ", all v in a: toon_is_int(v), " ", any v in a: toon_is_int(v), " ", length(toon_keys(a)));
+        println(toon_len(mixed), " ", toon_len(toon_at(mixed, 0)), " ", toon_is_obj(toon_at(mixed, 1)), " ", toon_len(toon_at(mixed, 1)), " [", toon_text_value(toon_at(mixed, 2)), "] ", toon_is_text(toon_at(mixed, 2)), " ", toon_len(toon_at(toon_at(mixed, 3), 0)));
+        println(length(ks), " [", ks[0], "] ", toon_has_key(inner, ""), " ", toon_is_obj(toon_key(inner, "")), " ", toon_len(toon_key(inner, "")), " ", toon_is_obj(toon_at(toon_at(mixed, 5), 0)));
+        println(toon_encode(none), " ", toon_encode(noText), " ", toon_encode(noMap), " ", toon_encode(""), " ", toon_encode(bag));
+    }
+    toon_close(d1);
+    toon_close(d2);
+    toon_close(d3);
+}

@@ -1,0 +1,32 @@
+// campaign: area=stdin oracle=twin expect=rc=9 doc=full:2456,2457,1212,1215,1219 manual:2778
+// note: a header read with read_line, the rest with read_all_stdin split on "\n";
+// note: each non-empty line goes through try_parse_int (MIN and MAX Int, one past MAX,
+// note: two signs, underscores, hex, a decimal, fullwidth digits, spaces only); the
+// note: status is the number of rejected lines.
+fn main() -> Int {
+    let header: Text = "";
+    let rest: Text = "";
+    fx {
+        header = read_line();
+        rest = read_all_stdin();
+    }
+    let bad: Int = 0;
+    let sum: Int = 0;
+    let blank: Int = 0;
+    let parts: Text[] = split(rest, "\n");
+    loop line in parts {
+        if line == "" {
+            blank = blank + 1;
+            continue;
+        }
+        let (n, ok) = try_parse_int(line);
+        if ok {
+            sum = sum + n;
+        } else {
+            bad = bad + 1;
+            fx { println("rejected [", line, "] ", length(line)); }
+        }
+    }
+    fx { println(header, ": pieces ", length(parts), " blank ", blank, " sum ", sum, " bad ", bad); }
+    ret bad;
+}

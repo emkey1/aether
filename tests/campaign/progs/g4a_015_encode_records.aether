@@ -1,0 +1,41 @@
+// campaign: area=json oracle=twin doc=full:1583 full:1586 manual:2504
+// note: toon_encode of records: fields in declared order whatever the construction order,
+// note: defaults and unset fields, a Real field holding a whole number, nested records,
+// note: record arrays and maps of records; the value reached as an element, a field, a
+// note: call's result, a map value and a record held by two names
+type Pt {
+    x: Int;
+    y: Real;
+}
+
+type Shape {
+    label: Text = "none";
+    on: Bool = true;
+    origin: Pt;
+    pts: Pt[] = [];
+    named: Map[Text, Pt];
+    weight: Real = 2.0;
+    count: Int;
+}
+
+fn mk(x: Int) -> Pt {
+    ret new Pt { y: 0.5 * x, x: x };
+}
+
+fn main() -> Void {
+    let s: Shape = new Shape { count: -7, origin: mk(0), label: "tab\there \"q\"" };
+    s.pts = [mk(1), mk(-2)];
+    s.named["b"] = mk(3);
+    s.named["a"] = mk(4);
+    let bare: Shape = new Shape { origin: mk(9) };
+    let alias: Shape = s;
+    alias.count = 99;
+    let shapes: Shape[] = [bare, s];
+    fx {
+        println(toon_encode(s));
+        println(toon_encode(bare));
+        println(toon_encode(s.pts[1]), " ", toon_encode(s.origin), " ", toon_encode(mk(5)), " ", toon_encode(s.named["a"]));
+        println(toon_encode(shapes[0].named), " ", toon_encode(s.pts));
+        println(length(toon_encode(shapes)) == length(toon_encode(bare)) + length(toon_encode(s)) + 3);
+    }
+}

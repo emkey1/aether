@@ -1,0 +1,15 @@
+// campaign: area=reals oracle=out expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:965,966,967
+// Since 2026-12-16-2 the full guide says sqr of an Int is an Int that stops past the Int range.
+// `sqr` of an Int is typed Real, as `pow` is (full guide, medium guide): a
+// square stored in a Real is the Real square, so one past Int's range is a
+// large Real rather than an overflow, and an explicit precision prints
+// decimals as it does for any Real.
+fn main() -> Void {
+    let a: Real = sqr(3037000499);
+    let b: Real = sqr(-3037000500);
+    let c: Real = sqr(4294967296);
+    fx {
+        println(a, " ", sqr(3):0:2, " ", sqr(-7):6:1);
+        println(b, " ", c);
+    }
+}

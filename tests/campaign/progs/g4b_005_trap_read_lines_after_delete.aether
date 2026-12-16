@@ -1,0 +1,26 @@
+// campaign: area=io oracle=out expect=trap=AETH-RUNTIME-FILE doc=full:2444,2445,2447,2454 manual:2213
+// note: read_lines of a file that existed and was deleted: try_read_lines says
+// note: ([], false) and read_lines stops the program (manual:2213, "the same, with
+// note: false instead of stopping"); the stop happens inside a helper, mid-loop.
+fn countLines(p: Text) -> Int {
+    let n: Int = 0;
+    fx { n = length(read_lines(p)); }
+    ret n;
+}
+
+fn main() -> Void {
+    let names: Text[] = ["a.txt", "b.txt", "a.txt"];
+    fx {
+        write_file("a.txt", "1\n2\n3");
+        write_file("b.txt", "x\r\ny\r\n");
+        loop name in names {
+            println(name, " ", countLines(name));
+            if name == "b.txt" {
+                let gone: Bool = delete_file("a.txt");
+                let (left, ok) = try_read_lines("a.txt");
+                println("deleted ", gone, " try ", length(left), " ", ok);
+            }
+        }
+        println("unreachable");
+    }
+}

@@ -1,0 +1,17 @@
+// campaign: area=io oracle=out doc=full:2462,2451
+// note: mkdir is 0 on success and for a DIRECTORY that already exists (full:2462);
+// note: a regular file of that name is neither, so it is an errno (EEXIST), and the
+// note: path still cannot hold files. errno values differ by OS: only != 0 is printed.
+fn main() -> Void {
+    fx {
+        write_file("plain.txt", "data\n");
+        println("dir new ", mkdir("d"), " dir again ", mkdir("d"));
+        let onFile: Int = mkdir("plain.txt");
+        println("mkdir on a file fails ", onFile != 0);
+        println("still a file ", read_file("plain.txt") == "data\n", " write inside ", try_write_file("plain.txt/inner.txt", "x"));
+        println("missing parent fails ", mkdir("no/such/child") != 0, " empty fails ", mkdir("") != 0);
+        write_file("d/f.txt", "1");
+        println("rmdir busy fails ", rmdir("d") != 0, " rmdir file fails ", rmdir("plain.txt") != 0, " rmdir missing fails ", rmdir("zz") != 0);
+        println("delete ", delete_file("d/f.txt"), " rmdir ", rmdir("d"), " gone ", !file_exists("d"));
+    }
+}

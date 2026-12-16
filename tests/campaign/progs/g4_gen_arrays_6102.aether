@@ -1,0 +1,78 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=6102 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [-20, 4, 19, -7];
+    let x1: Int[] = [-3, 15, 2, 10, -2, -3, -8];
+    let x2: Int[] = [4];
+    let c0: Int[] = sorted(x1);
+    fx { println("k0=", binary_search(c0, -2)); }
+    let c1: Int[] = reversed(x1);
+    show("k1", c1);
+    let c2: Int[] = x1[1..3];
+    show("k2", c2);
+    let c3: Int[] = x0[2..3];
+    show("k3", c3);
+    fx { println("k4=", count(x1, -2)); }
+    let g5: Int[][] = [x1, x1];
+    let h5: Int[][] = g5;
+    h5[1] = h5[1] + [5];
+    show("k5a", g5[1]);
+    show("k5b", h5[1]);
+    let c6: Int[] = sorted(x0);
+    show("k6", c6);
+    fx { println("k7=", sum(x0)); }
+    fx { println("k8=", contains(x0, -7)); }
+    let c9: Int[] = sorted(x2);
+    fx { println("k9=", binary_search(c9, 4)); }
+    let c10: Int[] = sorted(x0);
+    fx { println("k10=", lower_bound(c10, -3)); }
+    let c11: Int[] = sorted_desc(x0);
+    show("k11", c11);
+    let c12: Int[] = x1[..7];
+    show("k12", c12);
+    let c13: Int[] = x1[6..];
+    show("k13", c13);
+    x1 = x1 + [];
+    show("k14", x1);
+    let c15: Int[] = x0[..0];
+    show("k15", c15);
+    fx { println("k16=", sum(x0)); }
+    let c17: Int[] = x0;
+    c17[0] = 777;
+    show("k17", x0);
+    show("k17c", c17);
+    fx { println("k18=", contains(x2, 4)); }
+    grow(x1, 9);
+    show("k19", x1);
+    fx { println("k20=", contains(x1, 10)); }
+    grow(x1, 9);
+    show("k21", x1);
+    x1 = x1[..length(x1) - 1];
+    show("k22", x1);
+    fx { println("k23=", contains(x1, -8)); }
+    fx { println("k24=", min_of(x1), " ", max_of(x1)); }
+    bump(x2, 0, 8);
+    show("k25", x2);
+    grow(x0, 3);
+    show("k26", x0);
+    fx { println("k27=", min_of(x2), " ", max_of(x2)); }
+}

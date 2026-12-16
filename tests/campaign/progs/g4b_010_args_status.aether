@@ -1,0 +1,24 @@
+// campaign: area=exit oracle=twin expect=rc=4 doc=full:2458,1215,269 manual:2231,2778
+// note: arguments parsed with try_parse_int (one sign, decimal digits only, Int range);
+// note: `fn main() -> Int` returns the number of rejected arguments as the status.
+// note: Arguments include MIN Int, a value one past MAX, an Arabic-Indic digit and 1e3.
+fn main() -> Int {
+    let bad: Int = 0;
+    let sum: Int = 0;
+    let xs: Text[] = [];
+    fx { xs = args(); }
+    loop a in xs {
+        let (n, ok) = try_parse_int(a);
+        if ok {
+            if n < 0 && sum < 0 - 9223372036854775807 - n {
+                sum = 0;
+            }
+            sum = sum + n;
+        } else {
+            bad = bad + 1;
+        }
+        fx { println(a, " -> ", n, " ", ok); }
+    }
+    fx { println("count ", length(xs), " sum ", sum, " bad ", bad); }
+    ret bad;
+}

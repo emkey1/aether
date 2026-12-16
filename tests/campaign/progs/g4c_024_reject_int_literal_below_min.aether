@@ -1,0 +1,9 @@
+// campaign: area=ints oracle=reject expect=reject=SYN-001 doc=spec:236,237,238,239,240,241,242,243 spec:252,253,254,255,256
+// -9223372036854775808 is the smallest Int and reads as one literal, but one
+// below it does not fit 64 bits: rejected, not wrapped, clamped or read as a
+// Real, even when the target is a Real.
+fn main() -> Void {
+    let lo: Int = -9223372036854775808;
+    let below: Real = -9223372036854775809;
+    fx { println(lo, " ", below); }
+}

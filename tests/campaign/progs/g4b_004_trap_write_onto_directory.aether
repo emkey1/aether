@@ -1,0 +1,15 @@
+// campaign: area=io oracle=out expect=trap=AETH-RUNTIME-FILE doc=full:2449,2451,2466
+// note: write_file onto a path that is an existing directory cannot be done: the
+// note: checked forms say false, and write_file itself stops with AETH-RUNTIME-FILE
+// note: (full:2466). stdout before the stop must survive; nothing after it runs.
+fn main() -> Void {
+    fx {
+        println("mkdir ", mkdir("out"));
+        print("checked: ", try_write_file("out", "x"), " ", try_append_file("out", "y"));
+        println(" exists ", file_exists("out"));
+        write_file("out/inside.txt", "fine\n");
+        print("partial line, no newline yet");
+        write_file("out", "data\n");
+        println("unreachable");
+    }
+}

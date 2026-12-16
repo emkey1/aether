@@ -1,0 +1,12 @@
+// campaign: area=reals oracle=reject expect=reject=TYPE-001 doc=full:949,950,951,952,953,954 full:333
+// `/` always gives a Real, even between two Ints that divide evenly, so a
+// quotient handed straight to int_to_text (an Int parameter) is TYPE-001;
+// `div` is the integer quotient. The `let` above it truncates silently by
+// design and is not the error.
+fn main() -> Void {
+    let total: Int = 10;
+    let parts: Int = 2;
+    let each: Int = total / parts;
+    let label: Text = "each=" + int_to_text(total / parts);
+    fx { println(label, " ", each); }
+}

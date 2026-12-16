@@ -1,0 +1,22 @@
+// campaign: area=stdin oracle=out doc=full:2456,2457,2458,1149,1217
+// note: no stdin at all (no NAME.in) and no arguments: read_line is "" at the end of
+// note: input every time, read_all_stdin is "", split("", "\n") is one empty piece
+// note: (at least one, full:1149), args() is empty, and a read_line loop runs 0 times.
+fn main() -> Void {
+    fx {
+        let first: Text = read_line();
+        let all: Text = read_all_stdin();
+        let again: Text = read_line();
+        let parts: Text[] = split(all, "\n");
+        let (n, ok) = try_parse_int(first);
+        println("[", first, "] [", all, "] [", again, "] ", length(first), " ", length(all));
+        println("pieces ", length(parts), " [", parts[0], "] args ", length(args()), " parse ", n, " ", ok);
+        let loops: Int = 0;
+        let line: Text = read_line();
+        while line != "" {
+            loops = loops + 1;
+            line = read_line();
+        }
+        println("loops ", loops, " joined [", join(args(), ","), "] ", length(read_all_stdin()));
+    }
+}

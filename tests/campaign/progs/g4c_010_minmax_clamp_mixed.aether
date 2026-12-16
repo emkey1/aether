@@ -1,0 +1,21 @@
+// campaign: area=reals oracle=twin doc=full:976 full:991,992,993,994 spec:2206,2207,2228,2229
+// min, max and clamp over mixed Int and Real arguments (Real out, so a Real
+// target or a direct print shows `.0`), over Bools, at Int's limits, with an
+// infinity, and clamp with lo > hi (lo for x < lo, hi otherwise, since 2026-12-16-2).
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let mn: Int = -9223372036854775807 - 1;
+    let mx: Int = 9223372036854775807;
+    let a: Real = min(2, 3.5);
+    let b: Real = max(2, 3.5);
+    let c: Real = clamp(5, 0.5, 2);
+    let d: Int = clamp(5, 10, 0);
+    let e: Real = clamp(5.5, 3, 1);
+    let f: Real = min(inf, 1);
+    let g: Real = max(-inf, mn);
+    fx {
+        println(a, " ", b, " ", c, " ", d, " ", e, " ", f, " ", g);
+        println(min(2, 3.5), " ", max(7, -0.5), " ", clamp(-3, 0.0, 1.0), " ", min(mn, mx), " ", max(mn, mx), " ", clamp(mx, mn, 0));
+        println(max(true, false), " ", min(true, false), " ", clamp(2.5, 1.0, 2.0), " ", clamp(0, -5, 5), " ", clamp(-9.5, -1.5, -1.5), " ", clamp(-9, 3, -3));
+    }
+}

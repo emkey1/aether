@@ -1,0 +1,23 @@
+// campaign: area=exit oracle=out expect=rc=1 warn=AETH-RUNTIME-FILE doc=manual:2779,2778 full:2444,269
+// note: a run-time error ends the program with status 1 (manual:2779), not with the
+// note: value `fn main() -> Int` would have returned (7) nor the status the stop's
+// note: file errno suggests. The stop is read_file of a missing file inside a helper.
+fn total(p: Text) -> Int {
+    let s: Int = 0;
+    fx {
+        loop line in split(read_file(p), "\n") {
+            let (n, ok) = try_parse_int(line);
+            if ok { s = s + n; }
+        }
+    }
+    ret s;
+}
+
+fn main() -> Int {
+    fx {
+        write_file("nums.txt", "4\n5\n");
+        println("first ", total("nums.txt"));
+        println("second ", total("numbers.txt"));
+    }
+    ret 7;
+}

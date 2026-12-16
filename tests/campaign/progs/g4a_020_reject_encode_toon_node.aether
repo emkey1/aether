@@ -1,0 +1,11 @@
+// campaign: area=json oracle=reject expect=reject=TOON-001 doc=full:1570 full:36 manual:2504
+// note: toon_encode takes "an Int, Real, Text, Bool, list, Map[Text, T] or record"; a
+// note: ToonNode is an opaque handle, "not integers" (TOON-001), so re-encoding a parsed
+// note: subtree this way must be refused, not print the handle's number
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"cfg\": {\"port\": 8080, \"hosts\": [\"a\", \"b\"]}}");
+    let cfg: ToonNode = toon_key(toon_root(doc), "cfg");
+    let text: Text = toon_encode(cfg);
+    fx { println(text); }
+    toon_close(doc);
+}

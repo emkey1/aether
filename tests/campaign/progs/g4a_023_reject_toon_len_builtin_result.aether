@@ -1,0 +1,12 @@
+// campaign: area=toon oracle=reject expect=reject=TOON-001 doc=full:2264 full:41
+// note: LEN-001 crossed through a builtin's result, which "is checked when the program
+// note: compiles": toon_len of split(...)'s Text[], written across lines inside a call
+fn main() -> Void {
+    let csv: Text = "a,b,c";
+    fx {
+        println("parts: ",
+            toon_len(
+                split(csv, ",")
+            ));
+    }
+}

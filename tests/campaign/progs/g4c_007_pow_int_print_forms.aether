@@ -1,0 +1,15 @@
+// campaign: area=reals oracle=out doc=full:965,966,967 full:996,997
+// Since 2026-12-16-2 the guide: a precision on pow of two Ints is ignored, and a negative exponent prints a Real.
+// pow of two Ints is typed Real and prints without a decimal point when
+// printed directly (negative exponents included when the value is whole);
+// bound by an inferred `let` it prints as a Real; with an explicit precision
+// it prints that many decimals, as any Real does (`x:0:d`).
+fn main() -> Void {
+    let x = pow(2, 3);
+    let y: Real = pow(-3, 3);
+    fx {
+        println(pow(2, 10), " ", pow(2, 0), " ", pow(0, 0), " ", pow(-2, 3), " ", pow(10, 18), " ", pow(1, -5), " ", pow(-1, -3));
+        println(x, " ", y, " ", power(2, 10), " ", pow(2, -2));
+        println(pow(2, 3):0:2, " ", pow(5, 2):8:3, " ", x:0:2, " ", power(3, 2):0:1);
+    }
+}

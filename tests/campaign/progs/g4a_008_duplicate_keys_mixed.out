@@ -1,0 +1,8 @@
+-1 x true
+1 -1 false true
+true -1 true
+true -1 1
+1 -1 2 x,x
+false false 0 false
+1 true -1
+15 a,a,o,o,n,n,arr,arr,deep,b,b,e,e,p,p

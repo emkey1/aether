@@ -1,0 +1,33 @@
+// campaign: area=toon oracle=twin doc=full:1536 full:1570 manual:2425
+// note: JSON string escapes on the read side: \u in both cases, surrogate pairs at the
+// note: ends of the supplementary range, U+FFFF, \/ \b \f, a raw character against its
+// note: escape, then each decoded Text written back with toon_encode and json_escape
+fn codes(t: Text) -> Text {
+    let out: Text = "";
+    loop i in 0..length(t) {
+        if i > 0 {
+            out = out + ",";
+        }
+        out = out + int_to_text(ord(t[i]));
+    }
+    ret out;
+}
+
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("[\"\\u0041\\u00E9\\u00e9\\u20AC\", \"\\uD83D\\uDE00\", \"\\ud83d\\ude00x\", \"\\/\\b\\f\\\"\\\\\", \"\\uFFFF\", \"\\uD800\\uDC00\", \"\\uDBFF\\uDFFF\", \"ü\", \"\\u00fc\", \"\\u0001\\u001F\\u007f\", \"\\uFEFF\", \"\\u2028\\u2029\", \"e\\u0301\", \"\\uD834\\uDD1E\", \"a\\tb\\nc\\r\"]");
+    let root: ToonNode = toon_root(doc);
+    let keyed: ToonDoc = toon_parse("{\"\\u00e9t\\u00E9\": 1, \"\\ud83d\\ude00\": 2}");
+    let k: ToonNode = toon_root(keyed);
+    loop v in root {
+        let t: Text = toon_text_value(v);
+        fx {
+            println(length(t), " ", codes(t));
+            println(toon_encode(t), " ", json_escape(t));
+        }
+    }
+    fx {
+        println(toon_text_value(toon_at(root, 7)) == toon_text_value(toon_at(root, 8)), " ", toon_get_int_or(k, "été", -1), " ", toon_get_int_or(k, "\u00e9t\u00e9", -1), " ", toon_get_int_or(k, "😀", -1), " ", join(toon_keys(k), "|"));
+    }
+    toon_close(doc);
+    toon_close(keyed);
+}

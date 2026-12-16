@@ -1,0 +1,60 @@
+// campaign: area=toon oracle=out doc=full:793 full:836 full:839
+// note: TOON arrays as loop collections and quantifier headers: a call's result, a fn's
+// note: ToonNode result, nested loops with break and continue, nested all/any, and an
+// note: `all` over a ToonNode parameter in a @pre contract
+@pre all v in xs: toon_is_int(v)
+fn total(xs: ToonNode) -> Int {
+    let s: Int = 0;
+    loop v in xs {
+        s = s + toon_int_value(v);
+    }
+    ret s;
+}
+
+fn rowsOf(d: ToonDoc) -> ToonNode {
+    ret toon_key(toon_root(d), "rows");
+}
+
+fn main() -> Void {
+    let doc: ToonDoc = toon_parse("{\"rows\": [[1, 2], [3, -4, 5], [], [6]], \"words\": [\"a\", \"bb\", \"\", \"ccc\"]}");
+    let root: ToonNode = toon_root(doc);
+    let words: ToonNode = toon_key(root, "words");
+    let rows: ToonNode = rowsOf(doc);
+    let sums: Text = "";
+    loop r in rowsOf(doc) {
+        sums = sums + int_to_text(total(r)) + ";";
+    }
+    let beforeEmpty: Int = 0;
+    loop r in toon_key(root, "rows") {
+        if toon_len(r) == 0 {
+            break;
+        }
+        beforeEmpty = beforeEmpty + 1;
+    }
+    let positives: Int = 0;
+    loop r in rows {
+        loop v in r {
+            if toon_int_value(v) < 0 {
+                continue;
+            }
+            positives = positives + toon_int_value(v);
+        }
+    }
+    let allInts: Bool = all r in rows: all v in r: toon_is_int(v);
+    let anyNeg: Bool = any r in rows: any v in r: toon_int_value(v) < 0;
+    let chars: Int = 0;
+    loop i in 0..toon_len(toon_key(root, "absent")) {
+        chars = chars + 100;
+    }
+    loop w in words {
+        chars = chars + length(toon_text_value(w));
+    }
+    fx {
+        println(sums, " ", beforeEmpty, " ", positives, " ", chars);
+        println(allInts, " ", anyNeg, " ", any w in words: toon_text_value(w) == "", " ", all w in words: toon_is_text(w));
+        if all r in rows: toon_len(r) < 4 {
+            println("short rows");
+        }
+    }
+    toon_close(doc);
+}

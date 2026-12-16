@@ -1,0 +1,17 @@
+// campaign: area=exit oracle=reject expect=reject=FX-001 doc=manual:2807 full:21,871
+// note: exit(n) is an effect and goes inside fx (manual:2807). Here the call sits in a
+// note: helper outside any fx block; the helper's caller wraps the call in fx, which
+// note: does not count: the block must be in the function's own body.
+fn stopWith(code: Int) -> Void {
+    if code > 0 {
+        exit(code);
+    }
+    ret;
+}
+
+fn main() -> Void {
+    fx {
+        println("start");
+        stopWith(3);
+    }
+}

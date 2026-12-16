@@ -1,0 +1,29 @@
+// campaign: area=reals oracle=twin doc=spec:663,664,665,666 full:921,922,923
+// A Map[Text, Real] grown by `get` with a Real default and printed whole:
+// insertion order, each value in its shortest round-trip form, specials by
+// name, a sum of tenths that is not 1.0, and a -0.0 default.
+fn main() -> Void {
+    let inf: Real = 1e308 * 10.0;
+    let m: Map[Text, Real] = {};
+    loop i in 0..10 {
+        m["tenth"] = get(m, "tenth", 0.0) + 0.1;
+    }
+    m["neg0"] = -0.0;
+    m["ninf"] = -inf;
+    m["nan"] = inf - inf;
+    m["big"] = 1e16;
+    m["small"] = 1e-5;
+    m["whole"] = real(123456789);
+    m["sub"] = 5e-324 * 3.0;
+    m["tenth"] = m["tenth"] * 3.0;
+    let total: Real = 0.0;
+    loop k in m {
+        if k != "nan" && k != "ninf" {
+            total += m[k];
+        }
+    }
+    fx {
+        println(m);
+        println(length(m), " ", get(m, "missing", -0.0), " ", total, " ", m["tenth"] == 3.0, " ", has(m, "neg0"));
+    }
+}
