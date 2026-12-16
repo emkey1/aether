@@ -1,0 +1,50 @@
+{
+  "_note": "Fit and speed test of MiMo-V2.6-Distill-Qwen-9B on one GPU host (owner go-ahead 2026-12-10, the model for 12 GB cards), not a model: the 16 longest records of v3e-20261208 first, one record a step, under the trainer's memory floor, with a line every 15 seconds saying where the memory is. It answers whether the 16-bit model trains there at rank 32 at the dataset's full length, which modules the adapter lands on, and what a step costs.",
+  "tag": "mimo26-9b-fit",
+  "family": "qwen3_5_mimo",
+  "hf_repo": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+  "base_model": "/storage/models/MiMo-V2.6-Distill-Qwen-9B",
+  "host": "host-a",
+  "precision": "16bit",
+  "min_available_gb": 40,
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 1,
+    "max_steps": 16,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 1,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 4,
+    "eval_steps": 1000,
+    "load_best_model_at_end": false,
+    "order": "longest-first",
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 15
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether"
+  }
+}

@@ -33,3 +33,14 @@ training/training_runs/mistral24b-cs-aug2-builtins.md e96d8d2d72a0  # home path 
 # private term by accident; the file is frozen, so the two lines are allowed rather than edited.
 bench/open_programs/fixed-20261214.json 7cb2651de98b  # records-08 specification, a plant name (line 548 at adoption)
 bench/open_programs/fixed-20261214.json b6cd18d228f5  # records-08 expected stdout, the same name (line 549 at adoption)
+
+# ---- fl12-20261212 pilot (2026-12-12): a hardware word that is also a car part ----
+training/distill/fl12-20261212/pairs.json afdc8a8ce9fe  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/pairs.json 3b6d01af1a23  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/pairs.json 431dd59450bb  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks.json 0d0274b46a77  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks_frozen.json 0d0274b46a77  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distill/fl12-20261212/tasks_frozen.json 431dd59450bb  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distilled/fl12-20261212.json afdc8a8ce9fe  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distilled/fl12-20261212.json 3b6d01af1a23  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data
+training/distilled/fl12-20261212.json 431dd59450bb  # a car part in a task statement (task dst_fl12_20261212_0036), not fleet data

@@ -1,0 +1,64 @@
+22:01:02 'splitting the work over two to four inde': 8 returned, 5 kept, 5 total, 117s, rejected so far {'duplicate': 3, 'board': 0, 'short': 0}
+22:02:27 'keeping a small log or report in files i': 8 returned, 4 kept, 9 total, 85s, rejected so far {'duplicate': 7, 'board': 0, 'short': 0}
+22:05:04 '6 to 10 records written out in full in t': 8 returned, 7 kept, 16 total, 158s, rejected so far {'duplicate': 8, 'board': 0, 'short': 0}
+22:06:08 'functions whose inputs and results must ': 8 returned, 3 kept, 19 total, 64s, rejected so far {'duplicate': 13, 'board': 0, 'short': 0}
+22:06:43 'reading values from a small nested JSON ': 8 returned, 4 kept, 23 total, 35s, rejected so far {'duplicate': 17, 'board': 0, 'short': 0}
+22:07:17 'splitting the work over two to four inde': 8 returned, 2 kept, 25 total, 34s, rejected so far {'duplicate': 23, 'board': 0, 'short': 0}
+22:08:22 'keeping a small log or report in files i': 8 returned, 6 kept, 31 total, 66s, rejected so far {'duplicate': 25, 'board': 0, 'short': 0}
+22:09:51 '6 to 10 records written out in full in t': 8 returned, 6 kept, 37 total, 89s, rejected so far {'duplicate': 27, 'board': 0, 'short': 0}
+22:12:17 'functions whose inputs and results must ': 8 returned, 7 kept, 44 total, 145s, rejected so far {'duplicate': 28, 'board': 0, 'short': 0}
+22:13:59 'reading values from a small nested JSON ': 8 returned, 5 kept, 49 total, 102s, rejected so far {'duplicate': 31, 'board': 0, 'short': 0}
+22:15:33 'splitting the work over two to four inde': 8 returned, 5 kept, 54 total, 94s, rejected so far {'duplicate': 34, 'board': 0, 'short': 0}
+22:17:04 'keeping a small log or report in files i': 8 returned, 5 kept, 59 total, 91s, rejected so far {'duplicate': 37, 'board': 0, 'short': 0}
+22:18:55 '6 to 10 records written out in full in t': 8 returned, 5 kept, 64 total, 111s, rejected so far {'duplicate': 40, 'board': 0, 'short': 0}
+22:20:22 'functions whose inputs and results must ': 8 returned, 7 kept, 71 total, 87s, rejected so far {'duplicate': 41, 'board': 0, 'short': 0}
+22:22:55 'reading values from a small nested JSON ': 8 returned, 8 kept, 79 total, 153s, rejected so far {'duplicate': 41, 'board': 0, 'short': 0}
+22:25:50 'splitting the work over two to four inde': 8 returned, 6 kept, 85 total, 174s, rejected so far {'duplicate': 43, 'board': 0, 'short': 0}
+22:28:45 'keeping a small log or report in files i': 8 returned, 5 kept, 90 total, 175s, rejected so far {'duplicate': 46, 'board': 0, 'short': 0}
+22:33:40 '6 to 10 records written out in full in t': 8 returned, 6 kept, 96 total, 295s, rejected so far {'duplicate': 48, 'board': 0, 'short': 0}
+22:37:31 'functions whose inputs and results must ': 8 returned, 6 kept, 102 total, 231s, rejected so far {'duplicate': 50, 'board': 0, 'short': 0}
+22:40:04 'reading values from a small nested JSON ': 8 returned, 7 kept, 109 total, 154s, rejected so far {'duplicate': 51, 'board': 0, 'short': 0}
+22:44:30 'splitting the work over two to four inde': 8 returned, 5 kept, 114 total, 266s, rejected so far {'duplicate': 54, 'board': 0, 'short': 0}
+22:48:26 'keeping a small log or report in files i': 8 returned, 6 kept, 120 total, 235s, rejected so far {'duplicate': 56, 'board': 0, 'short': 0}
+22:50:07 '6 to 10 records written out in full in t': 8 returned, 5 kept, 125 total, 101s, rejected so far {'duplicate': 59, 'board': 0, 'short': 0}
+22:51:35 'functions whose inputs and results must ': 8 returned, 7 kept, 132 total, 88s, rejected so far {'duplicate': 60, 'board': 0, 'short': 0}
+22:52:16 'reading values from a small nested JSON ': 8 returned, 7 kept, 139 total, 41s, rejected so far {'duplicate': 61, 'board': 0, 'short': 0}
+22:53:14 'splitting the work over two to four inde': 8 returned, 4 kept, 143 total, 59s, rejected so far {'duplicate': 65, 'board': 0, 'short': 0}
+22:54:14 'keeping a small log or report in files i': 8 returned, 7 kept, 150 total, 60s, rejected so far {'duplicate': 66, 'board': 0, 'short': 0}
+22:57:12 '6 to 10 records written out in full in t': 8 returned, 8 kept, 158 total, 178s, rejected so far {'duplicate': 66, 'board': 0, 'short': 0}
+22:58:51 'functions whose inputs and results must ': 8 returned, 5 kept, 163 total, 99s, rejected so far {'duplicate': 69, 'board': 0, 'short': 0}
+23:00:41 'reading values from a small nested JSON ': 8 returned, 4 kept, 167 total, 110s, rejected so far {'duplicate': 73, 'board': 0, 'short': 0}
+23:01:46 'splitting the work over two to four inde': 8 returned, 0 kept, 167 total, 65s, rejected so far {'duplicate': 81, 'board': 0, 'short': 0}
+23:02:26 'keeping a small log or report in files i': 8 returned, 4 kept, 171 total, 41s, rejected so far {'duplicate': 85, 'board': 0, 'short': 0}
+23:03:06 '6 to 10 records written out in full in t': 0 returned, 0 kept, 171 total, 39s, rejected so far {'duplicate': 85, 'board': 0, 'short': 0}
+23:04:06 'functions whose inputs and results must ': 8 returned, 8 kept, 179 total, 60s, rejected so far {'duplicate': 85, 'board': 0, 'short': 0}
+23:05:04 'reading values from a small nested JSON ': 8 returned, 3 kept, 182 total, 59s, rejected so far {'duplicate': 90, 'board': 0, 'short': 0}
+23:05:44 'splitting the work over two to four inde': 8 returned, 8 kept, 190 total, 40s, rejected so far {'duplicate': 90, 'board': 0, 'short': 0}
+23:06:37 'keeping a small log or report in files i': 8 returned, 3 kept, 193 total, 53s, rejected so far {'duplicate': 95, 'board': 0, 'short': 0}
+23:07:42 '6 to 10 records written out in full in t': 8 returned, 6 kept, 199 total, 65s, rejected so far {'duplicate': 97, 'board': 0, 'short': 0}
+23:08:24 'functions whose inputs and results must ': 8 returned, 6 kept, 205 total, 42s, rejected so far {'duplicate': 99, 'board': 0, 'short': 0}
+23:09:22 'reading values from a small nested JSON ': 8 returned, 4 kept, 209 total, 58s, rejected so far {'duplicate': 103, 'board': 0, 'short': 0}
+23:10:04 'splitting the work over two to four inde': 8 returned, 6 kept, 215 total, 43s, rejected so far {'duplicate': 105, 'board': 0, 'short': 0}
+23:11:00 'keeping a small log or report in files i': 8 returned, 5 kept, 220 total, 56s, rejected so far {'duplicate': 108, 'board': 0, 'short': 0}
+23:12:07 '6 to 10 records written out in full in t': 8 returned, 6 kept, 226 total, 67s, rejected so far {'duplicate': 110, 'board': 0, 'short': 0}
+23:13:14 'functions whose inputs and results must ': 8 returned, 4 kept, 230 total, 67s, rejected so far {'duplicate': 114, 'board': 0, 'short': 0}
+23:14:34 'reading values from a small nested JSON ': 8 returned, 5 kept, 235 total, 80s, rejected so far {'duplicate': 117, 'board': 0, 'short': 0}
+23:15:52 'splitting the work over two to four inde': 8 returned, 7 kept, 242 total, 78s, rejected so far {'duplicate': 118, 'board': 0, 'short': 0}
+23:16:32 'keeping a small log or report in files i': 8 returned, 5 kept, 247 total, 40s, rejected so far {'duplicate': 121, 'board': 0, 'short': 0}
+23:19:01 '6 to 10 records written out in full in t': 8 returned, 4 kept, 251 total, 149s, rejected so far {'duplicate': 125, 'board': 0, 'short': 0}
+23:20:47 'functions whose inputs and results must ': 8 returned, 7 kept, 258 total, 106s, rejected so far {'duplicate': 126, 'board': 0, 'short': 0}
+23:23:01 'reading values from a small nested JSON ': 8 returned, 7 kept, 265 total, 133s, rejected so far {'duplicate': 127, 'board': 0, 'short': 0}
+23:25:40 'splitting the work over two to four inde': 8 returned, 7 kept, 272 total, 160s, rejected so far {'duplicate': 128, 'board': 0, 'short': 0}
+23:27:40 'keeping a small log or report in files i': 8 returned, 8 kept, 280 total, 119s, rejected so far {'duplicate': 128, 'board': 0, 'short': 0}
+23:29:55 '6 to 10 records written out in full in t': 8 returned, 0 kept, 280 total, 135s, rejected so far {'duplicate': 136, 'board': 0, 'short': 0}
+23:33:45 'functions whose inputs and results must ': 8 returned, 8 kept, 288 total, 230s, rejected so far {'duplicate': 136, 'board': 0, 'short': 0}
+23:37:08 'reading values from a small nested JSON ': 8 returned, 4 kept, 292 total, 203s, rejected so far {'duplicate': 140, 'board': 0, 'short': 0}
+23:40:05 'splitting the work over two to four inde': 8 returned, 6 kept, 298 total, 177s, rejected so far {'duplicate': 142, 'board': 0, 'short': 0}
+23:44:48 'keeping a small log or report in files i': 8 returned, 5 kept, 303 total, 283s, rejected so far {'duplicate': 145, 'board': 0, 'short': 0}
+23:45:48 '6 to 10 records written out in full in t': 8 returned, 7 kept, 310 total, 60s, rejected so far {'duplicate': 146, 'board': 0, 'short': 0}
+23:46:43 'functions whose inputs and results must ': 8 returned, 6 kept, 316 total, 55s, rejected so far {'duplicate': 148, 'board': 0, 'short': 0}
+23:47:40 'reading values from a small nested JSON ': 8 returned, 4 kept, 320 total, 58s, rejected so far {'duplicate': 152, 'board': 0, 'short': 0}
+23:48:19 'splitting the work over two to four inde': 8 returned, 7 kept, 327 total, 39s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+23:49:07 'keeping a small log or report in files i': 8 returned, 7 kept, 334 total, 48s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+23:50:04 '6 to 10 records written out in full in t': 8 returned, 7 kept, 341 total, 56s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+23:50:54 'reading values from a small nested JSON ': 8 returned, 6 kept, 347 total, 50s, rejected so far {'duplicate': 2, 'board': 0, 'short': 0}

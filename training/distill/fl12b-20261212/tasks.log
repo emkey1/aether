@@ -1,0 +1,57 @@
+18:11:07 'counting, grouping or summing values key': 8 returned, 5 kept, 5 total, 33s, rejected so far {'duplicate': 3, 'board': 0, 'short': 0}
+18:11:54 'two small tables of records, written out': 8 returned, 7 kept, 12 total, 48s, rejected so far {'duplicate': 4, 'board': 0, 'short': 0}
+18:12:39 'a helper procedure that updates or rearr': 8 returned, 6 kept, 18 total, 45s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+18:12:55 'replacing a run of consecutive elements ': 0 returned, 0 kept, 18 total, 16s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+18:13:52 'queries against a sorted list of numbers': 8 returned, 7 kept, 25 total, 57s, rejected so far {'duplicate': 7, 'board': 0, 'short': 0}
+18:14:57 'collecting items into per-group lists fr': 8 returned, 4 kept, 29 total, 65s, rejected so far {'duplicate': 11, 'board': 0, 'short': 0}
+18:16:09 'turning records or lists written out in ': 8 returned, 7 kept, 36 total, 72s, rejected so far {'duplicate': 12, 'board': 0, 'short': 0}
+18:17:01 'producing JSON text from strings given i': 8 returned, 5 kept, 41 total, 52s, rejected so far {'duplicate': 15, 'board': 0, 'short': 0}
+18:17:56 'processing a small JSON object given inl': 8 returned, 8 kept, 49 total, 55s, rejected so far {'duplicate': 15, 'board': 0, 'short': 0}
+18:18:31 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 57 total, 36s, rejected so far {'duplicate': 15, 'board': 0, 'short': 0}
+18:19:18 'ranking 6 to 10 records, written out in ': 8 returned, 8 kept, 65 total, 47s, rejected so far {'duplicate': 15, 'board': 0, 'short': 0}
+18:21:01 'writing a small report to a named output': 8 returned, 4 kept, 69 total, 103s, rejected so far {'duplicate': 19, 'board': 0, 'short': 0}
+18:22:21 'counting, grouping or summing values key': 8 returned, 7 kept, 76 total, 80s, rejected so far {'duplicate': 20, 'board': 0, 'short': 0}
+18:26:13 'two small tables of records, written out': 8 returned, 7 kept, 83 total, 232s, rejected so far {'duplicate': 21, 'board': 0, 'short': 0}
+18:33:01 'a helper procedure that updates or rearr': 8 returned, 7 kept, 90 total, 408s, rejected so far {'duplicate': 22, 'board': 0, 'short': 0}
+18:37:33 'replacing a run of consecutive elements ': 8 returned, 8 kept, 98 total, 272s, rejected so far {'duplicate': 22, 'board': 0, 'short': 0}
+18:46:33 'queries against a sorted list of numbers': 8 returned, 7 kept, 105 total, 540s, rejected so far {'duplicate': 23, 'board': 0, 'short': 0}
+18:51:36 'collecting items into per-group lists fr': 8 returned, 8 kept, 113 total, 303s, rejected so far {'duplicate': 23, 'board': 0, 'short': 0}
+18:56:44 'turning records or lists written out in ': 8 returned, 7 kept, 120 total, 308s, rejected so far {'duplicate': 24, 'board': 0, 'short': 0}
+19:00:16 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 128 total, 211s, rejected so far {'duplicate': 0, 'board': 0, 'short': 0}
+19:02:50 'ranking 6 to 10 records, written out in ': 8 returned, 6 kept, 134 total, 154s, rejected so far {'duplicate': 2, 'board': 0, 'short': 0}
+19:05:40 'writing a small report to a named output': 8 returned, 7 kept, 141 total, 169s, rejected so far {'duplicate': 3, 'board': 0, 'short': 0}
+19:08:58 'counting, grouping or summing values key': 8 returned, 8 kept, 149 total, 198s, rejected so far {'duplicate': 3, 'board': 0, 'short': 0}
+19:11:44 'two small tables of records, written out': 8 returned, 6 kept, 155 total, 166s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+19:13:17 'a helper procedure that updates or rearr': 8 returned, 8 kept, 163 total, 93s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+19:14:56 'replacing a run of consecutive elements ': 8 returned, 8 kept, 171 total, 99s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+19:16:49 'collecting items into per-group lists fr': 8 returned, 6 kept, 177 total, 113s, rejected so far {'duplicate': 7, 'board': 0, 'short': 0}
+19:17:45 'turning records or lists written out in ': 8 returned, 6 kept, 183 total, 56s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+19:18:31 'producing JSON text from strings given i': 8 returned, 8 kept, 191 total, 46s, rejected so far {'duplicate': 9, 'board': 0, 'short': 0}
+19:19:23 'processing a small JSON object given inl': 8 returned, 5 kept, 196 total, 52s, rejected so far {'duplicate': 12, 'board': 0, 'short': 0}
+19:20:12 'byte-level processing of short ASCII tex': 8 returned, 6 kept, 202 total, 50s, rejected so far {'duplicate': 14, 'board': 0, 'short': 0}
+19:21:04 'ranking 6 to 10 records, written out in ': 8 returned, 8 kept, 210 total, 52s, rejected so far {'duplicate': 14, 'board': 0, 'short': 0}
+19:22:04 'producing JSON text from strings given i': 8 returned, 8 kept, 218 total, 60s, rejected so far {'duplicate': 0, 'board': 0, 'short': 0}
+19:25:52 'processing a small JSON object given inl': 8 returned, 6 kept, 224 total, 228s, rejected so far {'duplicate': 2, 'board': 0, 'short': 0}
+19:29:03 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 232 total, 191s, rejected so far {'duplicate': 2, 'board': 0, 'short': 0}
+19:35:25 'ranking 6 to 10 records, written out in ': 8 returned, 5 kept, 237 total, 382s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+19:38:32 'counting, grouping or summing values key': 8 returned, 5 kept, 242 total, 187s, rejected so far {'duplicate': 8, 'board': 0, 'short': 0}
+19:41:43 'two small tables of records, written out': 8 returned, 8 kept, 250 total, 191s, rejected so far {'duplicate': 8, 'board': 0, 'short': 0}
+19:47:15 'a helper procedure that updates or rearr': 8 returned, 8 kept, 258 total, 332s, rejected so far {'duplicate': 8, 'board': 0, 'short': 0}
+19:51:00 'processing a small JSON object given inl': 8 returned, 8 kept, 266 total, 225s, rejected so far {'duplicate': 0, 'board': 0, 'short': 0}
+19:53:29 'byte-level processing of short ASCII tex': 8 returned, 7 kept, 273 total, 149s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+19:55:12 'ranking 6 to 10 records, written out in ': 8 returned, 8 kept, 281 total, 102s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+19:56:24 'two small tables of records, written out': 8 returned, 8 kept, 289 total, 73s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+19:58:11 'replacing a run of consecutive elements ': 8 returned, 8 kept, 297 total, 106s, rejected so far {'duplicate': 1, 'board': 0, 'short': 0}
+19:59:55 'turning records or lists written out in ': 8 returned, 5 kept, 302 total, 104s, rejected so far {'duplicate': 4, 'board': 0, 'short': 0}
+20:01:09 'processing a small JSON object given inl': 8 returned, 7 kept, 309 total, 75s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+20:02:06 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 317 total, 57s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+20:03:11 'ranking 6 to 10 records, written out in ': 8 returned, 8 kept, 325 total, 64s, rejected so far {'duplicate': 5, 'board': 0, 'short': 0}
+20:04:38 'two small tables of records, written out': 8 returned, 7 kept, 332 total, 87s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+20:05:25 'replacing a run of consecutive elements ': 8 returned, 8 kept, 340 total, 48s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+20:08:03 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 348 total, 158s, rejected so far {'duplicate': 0, 'board': 0, 'short': 0}
+20:10:07 'ranking 6 to 10 records, written out in ': 8 returned, 6 kept, 354 total, 124s, rejected so far {'duplicate': 2, 'board': 0, 'short': 0}
+20:12:11 'two small tables of records, written out': 8 returned, 6 kept, 360 total, 123s, rejected so far {'duplicate': 4, 'board': 0, 'short': 0}
+20:13:04 'processing a small JSON object given inl': 8 returned, 6 kept, 366 total, 54s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+20:13:48 'byte-level processing of short ASCII tex': 8 returned, 8 kept, 374 total, 44s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+20:15:16 'ranking 6 to 10 records, written out in ': 8 returned, 8 kept, 382 total, 88s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}
+20:19:02 'two small tables of records, written out': 8 returned, 8 kept, 390 total, 226s, rejected so far {'duplicate': 6, 'board': 0, 'short': 0}

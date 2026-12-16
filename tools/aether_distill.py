@@ -124,11 +124,154 @@ AVOID = ("factorial; Euclidean GCD alone; FizzBuzz; Fibonacci; Sieve of Eratosth
          "years; word wrap; semantic versions; CSV quoting; Roman numerals; percentiles")
 NO_STRUCTURED = "; JSON or TOON parsing"
 
+# Feature categories for the forms Aether 1.1 and 1.2 added. v3e-20261208, the data every 1.2-era fine-tune trained
+# on, holds none of them (training/training_data_recheck_2026-12-08.md; owner, 2026-12-12: teach them). The statements
+# stay language-neutral, so Python answers them too; each names a data shape whose most direct Aether 1.2 program uses
+# the form. `harvest` keeps a pair from one of these tasks only when its program uses the form (`uses_form`), so a
+# batch teaches the form and not a 1.0 way around it. `tasks --features` writes a batch of these alone.
+FEATURE_CATEGORIES = {
+    "int_map": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, "
+               "product numbers) over 8 to 15 records that the statement writes out in full, one per line; the task states "
+               "the output order: first appearance or ascending id",
+    "int_map_join": "two small tables of records, written out in the statement, joined on an integer id (orders "
+                    "by customer number, readings by sensor number): each output line combines one id's fields from "
+                    "both tables, and ids missing from either table are reported explicitly, in a stated order",
+    "array_param_inplace": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, "
+                           "clamp, normalise, swap neighbours), applied several times to the same list, printing the "
+                           "list after each step",
+    "slice_write": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at "
+                   "stated positions, printing the result after each replacement",
+    "list_builtins": "queries against a sorted list of numbers: whether each query value is present and at which "
+                     "position, where a value would be inserted to keep the order, and the distinct values of a list "
+                     "with repeats",
+    "list_append_store": "collecting items into per-group lists from a sequence of events written out in the statement (each item appended to "
+                         "its group's list, the groups held in a list of lists or keyed by name), then printing each "
+                         "group's list",
+    "toon_encode": "turning records or lists written out in the statement into compact one-line JSON text (no spaces after commas or colons, "
+                   "object keys in a stated order, numbers as written), one JSON line per record or for the whole "
+                   "collection",
+    "json_escape": "producing JSON text from strings given in the statement that contain double quotes, "
+                   "backslashes or line breaks, each one escaped as a JSON string value, in a stated layout",
+    "toon_keys": "processing a small JSON object given inline whose keys are not known in advance: listing every key "
+                 "in document order with its value's type or total, and treating a missing list as empty",
+    "mstream_bytes": "byte-level processing of short ASCII texts given in the statement (checksums, byte sums, XOR "
+                     "of a text's bytes, counting byte values, decimal or hex byte dumps of each text)",
+    "sorted_by": "ranking 6 to 10 records, written out in full in the statement, one per line, that also carry a "
+                 "method computing a derived value (a total, a label), by "
+                 "one field with a second field breaking ties (ascending or descending as stated), printing the ranked "
+                 "list with each record's derived value",
+    "try_write": "writing a small report to a named output file, appending more lines to it, attempting one write "
+                 "into a directory that does not exist and reporting that it failed, then printing what the file "
+                 "holds and its line count",
+}
+# Coverage categories for 1.0 features v3e barely holds (training/PLAN-v3f-coverage.md, owner 2026-12-12: "Yes, go
+# ahead"): of its 2,356 Aether programs 14 have a `par` block, 10 write a file, 56 give a type a method and about 45
+# carry a contract, and the fine-tunes fail I9's programs of those kinds on names and rules they never saw. `tasks
+# --coverage` writes a batch of these alone; harvest keeps a pair only if its program uses the feature, as for
+# FEATURE_CATEGORIES.
+COVERAGE_CATEGORIES = {
+    "par_split": "splitting the work over two to four independent parts of data written out in the statement (one "
+                 "part per region, shift, sensor or team): each part's totals or statistics are computed separately "
+                 "into a result of its own, then the parts' results are combined and printed in a stated order",
+    "file_roundtrip": "keeping a small log or report in files in the program's own working directory: writing a "
+                      "file, appending lines to it, reading the lines back to compute a summary, renaming or deleting "
+                      "a file and checking which named files exist, then printing what was found in a stated layout",
+    "record_methods": "6 to 10 records written out in full in the statement, one per line, whose type carries the "
+                      "operations on it (a derived total, a status label, an update applied by a list of events "
+                      "written out in the statement), printing each record's state in a stated order",
+    "contracts": "functions whose inputs and results must satisfy stated conditions (a score between 0 and 100, a "
+                 "non-empty list, a result no larger than its input), applied to data written out in the "
+                 "statement, printing every result in a stated layout",
+    "toon_nav": "reading values from a small nested JSON document written out in the statement, where some records "
+                "lack some keys or nested objects: each missing value takes a stated default, and the program prints "
+                "one line per record in a stated layout",
+}
+# The coverage pilot (2026-12-12) showed the statements alone do not ask for the feature: the guided 27B answered 19
+# of 19 par_split and 18 of 18 record_methods tasks exactly, every one sequentially or with free functions, so harvest
+# kept none. `ask` writes tasks_asked.json, the frozen tasks with this line added to the prompt, for the solvers and
+# for the pair (harvest --from asked), as I9's specifications name the features a program must use. The expected
+# output is unchanged: the ask changes how the program is written, not what it prints.
+COVERAGE_ASK = {
+    "par_split": "Compute each part in a function of its own that writes into a record of its own, call those "
+                 "functions together in one `par` block, and combine the parts' results after the block.",
+    "record_methods": "Give the record type methods of its own for these operations, and call them on each record.",
+    "contracts": "State each function's conditions as `@pre` and `@post` annotations on it.",
+}
+FEATURE_OF = {text: feature for feature, text in {**FEATURE_CATEGORIES, **COVERAGE_CATEGORIES}.items()}
+# JSON is the point, so the avoid list allows it
+FEATURE_STRUCTURED = {"toon_encode", "json_escape", "toon_keys", "toon_nav"}
+FEATURE_LANGUAGE = (" Maps may also be keyed by integers, a program can write files and check whether each write "
+                    "succeeded, and a text can be read as bytes.")
+COVERAGE_LANGUAGE = (" A program can also run several of its own functions at the same time and wait for all of "
+                     "them, write, append to, rename and delete files in its working directory, give a record type "
+                     "methods of its own, and state conditions on a function's inputs and result.")
+_BR = r"\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"  # one bracketed index, which may hold one more
+_FORM_RES = {
+    "int_map": r"Map\[\s*Int\s*,",
+    "int_map_join": r"Map\[\s*Int\s*,",
+    "slice_write": rf"\w(?:{_BR})*\[[^\]\n]*\.\.[^\]\n]*\]\s*=(?!=)",
+    "list_builtins": r"\b(?:binary_search|lower_bound|unique)\(",
+    # 1.1's `xs += [x]`. A list `+` stored back into a field or element (`s.cats = s.cats + [c]`) is in 1.0 data
+    # already, so it does not count.
+    "list_append_store": r"\+=\s*\[",
+    "toon_encode": r"\btoon_encode\(",
+    "json_escape": r"\bjson_escape\(",
+    "toon_keys": r"\btoon_keys\(",
+    "mstream_bytes": r"\b(?:mstream_byte_at|mstream_bytes|mstream_write_bytes)\(",
+    "sorted_by": r"\bsorted_by(?:_desc)?\(",
+    "try_write": r"\btry_(?:write_file|append_file|mstream_save)\(",
+    # Coverage categories (the patterns of I9's feature checks, bench/open_programs on the i9 branch)
+    "par_split": r"\bpar\s*(?:\{|\w+\s+in\b)",
+    "contracts": r"(?m)^\s*@(?:pre|post)\b",
+}
+_TYPE_WITH_METHOD = r"\btype\s+\w+\s*\{[^}]*\bfn\b"
+_FILE_WRITE = r"\b(?:try_)?(?:write_file|append_file)\("
+_FILE_READ = r"\b(?:try_)?(?:read_file|read_lines)\("
+_TOON_DEFAULT = r"\btoon_(?:key_or|get_(?:text|int|real|bool)_or)\("
+
+
+def _inplace_array_writes(source: str) -> bool:
+    """A function that writes into an array parameter and never returns it: D122's in-place form (the caller's array
+    changes; one that returns the array, `xs = f(xs)`, still works on a copy)."""
+    for m in re.finditer(r"\bfn\s+\w+\s*\(([^)]*)\)[^{\n]*\{", source):
+        params = re.findall(r"(\w+)\s*:\s*\w+\s*(?:\[\s*\])+", m.group(1))
+        depth, i = 1, m.end()
+        while i < len(source) and depth:
+            depth += {"{": 1, "}": -1}.get(source[i], 0)
+            i += 1
+        body = source[m.end():i]
+        for p in params:
+            q = re.escape(p)
+            if (re.search(rf"\b{q}(?:\s*{_BR})+\s*[-+*/]?=(?!=)", body)
+                    and not re.search(rf"\bret\s+{q}\s*;", body)):
+                return True
+    return False
+
+
+def uses_form(feature: str, source: str) -> bool:
+    """Whether an Aether program uses the form a feature category teaches (an unknown feature passes)."""
+    # A form named in a comment or a string is not used.
+    source = re.sub(r"//[^\n]*", "", re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', source))
+    if feature == "array_param_inplace":
+        return _inplace_array_writes(source)
+    if feature == "list_builtins" and re.search(r"\bfn\s+(?:binary_search|lower_bound|unique)\b", source):
+        return False  # the program's own function of that name, not the builtin
+    if feature == "sorted_by" and not re.search(_TYPE_WITH_METHOD, source):
+        return False  # 1.0 data sorts plain records already; 1.1 (D102) made it right for a type with methods
+    if feature == "record_methods":  # a method inside the type (a top-level fn taking `self` is not one)
+        return re.search(_TYPE_WITH_METHOD, source) is not None
+    if feature == "file_roundtrip":  # the program writes its own file and reads it back
+        return re.search(_FILE_WRITE, source) is not None and re.search(_FILE_READ, source) is not None
+    if feature == "toon_nav":  # a parsed document read with a default for a missing value
+        return re.search(r"\btoon_parse\(", source) is not None and re.search(_TOON_DEFAULT, source) is not None
+    pattern = _FORM_RES.get(feature)
+    return True if pattern is None else re.search(pattern, source) is not None
+
 TASK_PROMPT = """You write programming exercises for a benchmark of a small, simple, statically typed imperative \
 language. It has functions (including nested helper functions), loops, if/else, Int, Real, Bool and Text values, \
 arrays and 2-D arrays, records with fields, maps keyed by text, a small standard library (string helpers, sums, \
 sorting, searching), JSON document helpers and one-call file reading. It has no regular expressions and no \
-exceptions.
+exceptions.{language}
 
 Write {k} new exercises. Category: {category}. Set each one in a different everyday setting; suggestions: {domains}.
 
@@ -272,17 +415,28 @@ def stage_tasks(args) -> int:
     while len(tasks) < args.count:
         rotation = CATEGORIES + (TOON_FILE_CATEGORIES * 2 if args.with_toon_files else [])
         rotation += MAP_CATEGORIES * 2 if args.with_maps else []
+        if args.features:
+            rotation = list(FEATURE_CATEGORIES.values())
+        if args.coverage:
+            rotation = list(COVERAGE_CATEGORIES.values()) + (rotation if args.features else [])
         if args.category:
             # Aim a batch at categories where the guided solver's yield (and the fine-tune) was weakest.
-            rotation = [c for c in rotation if any(k.lower() in c.lower() for k in args.category)]
+            rotation = [c for c in rotation
+                        if any(k.lower() in c.lower() or k == FEATURE_OF.get(c) for k in args.category)]
             if not rotation:
                 raise SystemExit(f"--category {args.category} matches no category")
         category = rotation[len(doc.get("requests", [])) % len(rotation)]
-        structured = category in TOON_FILE_CATEGORIES
-        files_ok = structured and "file" in category
+        feature = FEATURE_OF.get(category)
+        structured = category in TOON_FILE_CATEGORIES or feature in FEATURE_STRUCTURED
+        files_ok = category in TOON_FILE_CATEGORIES and "file" in category
+        avoid = AVOID + ("" if structured else NO_STRUCTURED)
+        if feature == "list_builtins":  # the builtin is the point; the board topic is a hand-written search
+            avoid = avoid.replace("binary search; ", "")
         used = "; ".join(t["title"] for t in tasks[-60:]) or "none yet"
         prompt = TASK_PROMPT.format(k=args.per_request, category=category, domains=", ".join(rng.sample(DOMAINS, 5)),
-                                    avoid=AVOID + ("" if structured else NO_STRUCTURED), used=used,
+                                    avoid=avoid, used=used,
+                                    language=(COVERAGE_LANGUAGE if feature in COVERAGE_CATEGORIES
+                                              else FEATURE_LANGUAGE if feature else ""),
                                     file_rule=FILE_RULE if files_ok else "", files_key=FILES_KEY if files_ok else "")
         started = time.time()
         try:
@@ -319,6 +473,8 @@ def stage_tasks(args) -> int:
             task = {"id": f"dst_{args.batch.replace('-', '_')}_{len(tasks):04d}", "title": item["title"].strip(),
                     "prompt": item["prompt"].strip(), "expected_stdout": "", "hide_expected_stdout": True,
                     "reference_solution": "", "category": category, "achievability": "distill-candidate"}
+            if feature:
+                task["features"] = [feature]
             if files:
                 task["files"] = {k: v if v.endswith("\n") else v + "\n" for k, v in files.items()}
             tasks.append(task)
@@ -442,6 +598,31 @@ def python_first_attempts(report: dict) -> dict[str, dict]:
         out[result.get("task_id")] = {"source": attempt.get("source_code") or result.get("source_code") or "",
                                       "run": attempt.get("run") or result.get("run") or {}}
     return out
+
+
+def asked_tasks(frozen: dict) -> tuple[dict, dict]:
+    """The frozen tasks with COVERAGE_ASK's line added to each coverage task that has one, and the count per feature."""
+    tasks, counts = [], {}
+    for task in frozen["tasks"]:
+        feature = (task.get("features") or [None])[0]
+        ask = COVERAGE_ASK.get(feature)
+        if ask:
+            task = {**task, "prompt": task["prompt"].rstrip() + "\n\n" + ask}
+            counts[feature] = counts.get(feature, 0) + 1
+        tasks.append(task)
+    return {**frozen, "description": "frozen tasks with the coverage asks (COVERAGE_ASK)", "tasks": tasks}, counts
+
+
+def stage_ask(args) -> int:
+    out = batch_dir(args.batch)
+    frozen = load_json(out / "tasks_frozen.json", None)
+    if frozen is None:
+        raise SystemExit("no tasks_frozen.json yet: run the freeze stage first")
+    asked, counts = asked_tasks(frozen)
+    save_json(out / "tasks_asked.json", asked)
+    print(f"tasks_asked.json: {len(asked['tasks'])} tasks, the ask added to {sum(counts.values())} ({counts}); "
+          "solve and harvest with --from asked")
+    return 0
 
 
 def stage_freeze(args) -> int:
@@ -588,7 +769,7 @@ def stage_harvest(args) -> int:
     if not args.skip_provenance and not (provenance and provenance.get("ok")):
         raise SystemExit("no passing provenance.json: run the provenance stage (task and Python generation must "
                          "come only from models whose outputs may train), or pass --skip-provenance")
-    pairs, first, repaired = [], 0, 0
+    pairs, first, repaired, formless = [], 0, 0, {}
     for result in report["destinations"][0]["variants"][0]["results"]:
         task = frozen.get(result.get("task_id"))
         attempts = result.get("attempts") or []
@@ -596,6 +777,12 @@ def stage_harvest(args) -> int:
         if task is None or not exact:
             continue
         source = exact[0].get("source_code") or ""
+        # A feature task's pair must use its form: a right answer the 1.0 way teaches nothing the data lacks.
+        missing = [f for f in task.get("features") or [] if not uses_form(f, source)]
+        if missing:
+            for f in missing:
+                formless[f] = formless.get(f, 0) + 1
+            continue
         if attempts[0] is exact[0]:
             first += 1
         else:
@@ -612,12 +799,40 @@ def stage_harvest(args) -> int:
                                       "generator_pool": (provenance or {}).get("pool")}}
         if task.get("filter"):
             pair["_provenance"]["filter"] = task["filter"]
+        if task.get("features"):
+            pair["_provenance"]["features"] = task["features"]
         if task.get("files"):
             pair["files"] = task["files"]
         pairs.append(pair)
     save_json(out / "pairs.json", {"pairs": pairs})
+    dropped = f"; dropped for not using their feature's form: {formless}" if formless else ""
     print(f"harvested {len(pairs)} pairs ({first} first-attempt, {repaired} after repair) of {len(frozen)} frozen "
-          f"tasks; next: tools/aether_specialization_check_pairs.py {out / 'pairs.json'}")
+          f"tasks{dropped}; next: tools/aether_specialization_check_pairs.py {out / 'pairs.json'}")
+    return 0
+
+
+def stage_approve(args) -> int:
+    """Write a batch the owner approved to training/distilled/BATCH.json, the folder every dataset build reads by
+    default (aether_specialization_build_dataset.default_instruction_manifests). Needs a passing provenance.json and
+    a non-empty pairs.json (harvest, then aether_specialization_check_pairs.py); --note says what the batch is and
+    names the owner's yes. The build gates every pair again."""
+    out = batch_dir(args.batch)
+    provenance = load_json(out / "provenance.json", None)
+    if not (provenance and provenance.get("ok")):
+        raise SystemExit("no passing provenance.json: run the provenance stage first")
+    pairs = (load_json(out / "pairs.json", None) or {}).get("pairs") or []
+    if not pairs:
+        raise SystemExit("no pairs in pairs.json: run harvest and check_pairs first")
+    if len(args.note or "") < 80:
+        raise SystemExit("--note: what the batch is and the owner's yes (at least 80 characters)")
+    dest = DISTILL_DIR.parent / "distilled" / f"{args.batch}.json"
+    if dest.exists() and not args.force:
+        raise SystemExit(f"{dest} exists (--force replaces it)")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    save_json(dest, {"_note": args.note,
+                     "provenance": {k: provenance.get(k) for k in ("pool", "requests_by_model", "checked_at")},
+                     "pairs": pairs})
+    print(f"approved: {dest.relative_to(REPO_ROOT) if dest.is_relative_to(REPO_ROOT) else dest} with {len(pairs)} pairs")
     return 0
 
 
@@ -673,15 +888,23 @@ def load_gz(path: pathlib.Path):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("batch")
-    ap.add_argument("stage", choices=["tasks", "python-cmd", "freeze", "provenance", "filter-cmd", "filter",
-                                      "aether-cmd", "harvest", "harvest-python"])
-    ap.add_argument("--from", dest="split", choices=["frozen", "failed", "passed"], default="frozen",
-                    help="aether-cmd, harvest: which tasks to solve and keep (failed and passed come from the filter)")
+    ap.add_argument("stage", choices=["tasks", "python-cmd", "freeze", "ask", "provenance", "filter-cmd", "filter",
+                                      "aether-cmd", "harvest", "harvest-python", "approve"])
+    ap.add_argument("--from", dest="split", choices=["frozen", "failed", "passed", "asked"], default="frozen",
+                    help="aether-cmd, harvest: which tasks to solve and keep (failed and passed come from the filter; "
+                    "asked from the ask stage, whose prompts become the pairs' prompts)")
     ap.add_argument("--with-maps", action="store_true",
                     help="tasks stage: add the keyed-data categories (Map[Text, T], language 1.0) to the rotation, "
                     "twice each")
     ap.add_argument("--with-toon-files", action="store_true",
                     help="tasks: add the JSON/TOON and data-file categories (about a third of a batch)")
+    ap.add_argument("--features", action="store_true",
+                    help="tasks stage: only the categories for the forms Aether 1.1 and 1.2 added (FEATURE_CATEGORIES); "
+                    "--category may name a feature; harvest keeps a pair only if its program uses the form")
+    ap.add_argument("--coverage", action="store_true",
+                    help="tasks stage: only the coverage categories for 1.0 features v3e barely holds "
+                    "(COVERAGE_CATEGORIES: par, files, methods, contracts, JSON defaults); with --features, both sets; "
+                    "--category may name one; harvest keeps a pair only if its program uses the feature")
     ap.add_argument("--category", action="append", default=None,
                     help="tasks stage: only categories containing this text (repeatable)")
     ap.add_argument("--second", action="store_true",
@@ -712,6 +935,8 @@ def main() -> int:
     ap.add_argument("--since", type=float, default=None, help="provenance window start (epoch s), with --until")
     ap.add_argument("--until", type=float, default=None)
     ap.add_argument("--skip-provenance", action="store_true", help="harvest without a passing provenance check")
+    ap.add_argument("--note", default=None, help="approve: the approved file's _note (what the batch is, the owner's yes)")
+    ap.add_argument("--force", action="store_true", help="approve: replace an existing approved file")
     args = ap.parse_args()
     args.allow = args.allow or ["mimo-v2.6-flash", "bonsai-2-27b"]
     if args.stage == "tasks" and not args.target:
@@ -720,9 +945,9 @@ def main() -> int:
     if args.stage == "provenance" and not args.proxy_host:
         raise SystemExit("set --proxy-host or AETHER_DISTILL_PROXY_HOST in the private fleet overlay "
                          f"({fleet_env.path()})")
-    return {"harvest-python": stage_harvest_python, "provenance": stage_provenance, "tasks": stage_tasks, "python-cmd": stage_python_cmd, "freeze": stage_freeze,
+    return {"harvest-python": stage_harvest_python, "provenance": stage_provenance, "tasks": stage_tasks, "python-cmd": stage_python_cmd, "freeze": stage_freeze, "ask": stage_ask,
             "filter-cmd": stage_filter_cmd, "filter": stage_filter, "aether-cmd": stage_aether_cmd,
-            "harvest": stage_harvest}[args.stage](args)
+            "harvest": stage_harvest, "approve": stage_approve}[args.stage](args)
 
 
 if __name__ == "__main__":

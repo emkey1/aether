@@ -31,7 +31,8 @@ def passed(attempt: dict) -> bool:
 
 
 def rows() -> list[str]:
-    defects = distill.known_defect_ids()
+    # This batch's own list: later batches list defects of their own, which this table is not about.
+    defects = {e["id"] for e in json.loads((HERE / distill.KNOWN_DEFECTS).read_text(encoding="utf-8"))["defects"]}
     needles = [i.encode() for i in sorted(defects)]
     distill_dir = pathlib.Path("training/distill")
     out = []

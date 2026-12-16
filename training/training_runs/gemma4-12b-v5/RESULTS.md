@@ -34,9 +34,8 @@ for the 6-bit GGUF.
 
 ## Where the rest is
 
-- **The run and its data**, on the pushed branch `feature-tasks-1-2` (not yet on `main`):
-  `training/config/runs/gemma4-12b-v5.json`, the dataset `training/datasets/v3f-20261213/` and the plan
-  `training/PLAN-v3f-coverage.md`.
+- **The run and its data:** `training/config/runs/gemma4-12b-v5.json`, the dataset
+  `training/datasets/v3f-20261213/` and the plan `training/PLAN-v3f-coverage.md`.
 - **The I9-F programs and report:** `bench/open_programs/runs-fixed-20261214/`, with the readings in
   `bench/open_programs/README.md`.
 - **The model cards:** `training/config/hf_release/README.gemma.gguf.md`,

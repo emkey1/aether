@@ -1,0 +1,70 @@
+{
+  "tag": "mimo26-9b-v1-s650",
+  "family": "qwen3_5_mimo",
+  "hf_repo": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+  "base_model": "/storage/models/MiMo-V2.6-Distill-Qwen-9B",
+  "host": "host-a",
+  "precision": "16bit",
+  "min_available_gb": 40,
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      25,
+      325,
+      650
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3e-20261208",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 1800
+  },
+  "_note": "Scoring-only twin of mimo26-9b-v1: its step-650 adapter, merged by the merge stage (or served as it is by a family that serves adapters). Never trained on its own. Written by `aether_train_run.py RUN.json twins`.",
+  "merge_from": {
+    "run": "mimo26-9b-v1",
+    "step": 650
+  }
+}

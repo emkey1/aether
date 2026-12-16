@@ -411,6 +411,19 @@ def merged_kwargs(defaults: dict, overrides_json: str, flag: str) -> dict:
     return out
 
 
+def load_text_tokenizer(model_id: str, local_files_only: bool):
+    """The tokenizer whose chat template renders the training text, before the model loads. A checkpoint that ships a
+    tiktoken vocabulary at its top level and keeps tokenizer.json and the Jinja template in `tokenizer-compat/`
+    (Qwen4-35B-A3B) loads from the top level with no template; the folder is read instead, as Unsloth's loader does.
+    The two give the same ids (probed on every record of v3e-20261208, 2026-12-10)."""
+    tokenizer = AutoTokenizer.from_pretrained(model_id, use_fast=True, local_files_only=local_files_only)
+    compat = Path(str(model_id)) / "tokenizer-compat"
+    if getattr(tokenizer, "chat_template", None) is None and compat.is_dir():
+        tokenizer = AutoTokenizer.from_pretrained(str(compat), use_fast=True, local_files_only=local_files_only)
+        print(f"tokenizer: no chat template at the top level of {model_id}; rendering with {compat}", flush=True)
+    return tokenizer
+
+
 def fast_loader(name: str):
     """The Unsloth entry point a family loads through. FastLanguageModel is the text path; a multimodal architecture
     (Gemma 4) goes through FastModel, which returns a processor where the text path returns a tokenizer."""
@@ -1051,11 +1064,7 @@ def main() -> int:
               f"{args.output_dir} to start this one over", flush=True)
         return EXIT_DIVERGED
 
-    tokenizer = AutoTokenizer.from_pretrained(
-        args.model_id,
-        use_fast=True,
-        local_files_only=args.local_files_only,
-    )
+    tokenizer = load_text_tokenizer(args.model_id, args.local_files_only)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
