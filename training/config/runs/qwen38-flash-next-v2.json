@@ -1,0 +1,85 @@
+{
+  "_note": "The Qwen3.8-Flash-Next fine-tune, retrained on v3f with qwen38-flash-next-v1's recipe (4-bit, rank 8 with alpha 16, seed 3407) and the trainer that hands unused device memory back to the host, which carried v1 through its 3,961-token record. No length cap: under this model's chat template v3f has five records over 2,051 tokens (3,961, 3,162, 2,269, 2,101 and 2,083), four of them v3e's, and the new one (dst_cv1_20261212_0013) is shorter than v3e's 2,269. Fast path (owner, 2026-12-12: \"Yes, fast path\"; training/PLAN-v3f-coverage.md, amendment): the v3e recipe unchanged on v3f-20261213, which is v3e-20261208 plus the approved batches fl12-20261212, fl12b-20261212, cv1-20261212 and cv1b-20261212 in training/distilled/ (the 1.1 and 1.2 forms, and coverage of par, file round trips, record methods, contracts and TOON/JSON navigation; every pair passed provenance, harvest's form check and check_pairs under the 1.2 grader). 3232 training records make 404 steps an epoch; the adapters of steps 404 and 808 (the ends of epochs 1 and 2) are kept for inspection only. Reading, fixed before any score of this run exists: the last step only, in the form that ships, through llama.cpp with no guide, against qwen38-flash-next-v1's last step as its Q4_K_M-q4_0 GGUF (board 102 (122), feature suite 86 of 124 without a guide and 101 with the medium one, the 826 fresh tasks scored on 2026-12-13 after gemma4-12b-v5 trained and before this run started) in the same form: the feature suite (small12/lang12, 124 tasks, first try; the paired difference with a 95% bootstrap interval must be above zero), and as guards the board (126 tasks of the eight suites, after two repairs) and the 826 fresh tasks of fv3-20261105 that no checkpoint choice used (first try), each within 3 percentage points of the baseline. I9 (bench/open_programs) is reported, not deciding. One seed per side: a difference is read against earlier seed pairs' spread (21 of 126 board first attempts, 125 of 1,026 fresh tasks). A pass makes the run a release candidate; publishing needs the owner's go.",
+  "tag": "qwen38-flash-next-v2",
+  "family": "qwen4_exp",
+  "hf_repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+  "base_model": "$HOME/aether-train/models/Qwen3.8-Flash-Next-FP8",
+  "extra_mounts": [
+    "$HOME/aether-train/models"
+  ],
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 100,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "TORCH_LOGS": "recompiles"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 8,
+    "alpha": 16,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      404,
+      808
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3f-20261213",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 3600
+  }
+}

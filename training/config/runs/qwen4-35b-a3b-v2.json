@@ -1,0 +1,82 @@
+{
+  "_note": "The Qwen4-35B-A3B fine-tune for 24 GB cards, retrained on v3f with qwen4-35b-a3b-v1's recipe (4-bit LoRA at rank 32 with alpha 64, the n-gram table frozen and left on disk, seed 3407). Fast path (owner, 2026-12-12: \"Yes, fast path\"; training/PLAN-v3f-coverage.md, amendment): the v3e recipe unchanged on v3f-20261213, which is v3e-20261208 plus the approved batches fl12-20261212, fl12b-20261212, cv1-20261212 and cv1b-20261212 in training/distilled/ (the 1.1 and 1.2 forms, and coverage of par, file round trips, record methods, contracts and TOON/JSON navigation; every pair passed provenance, harvest's form check and check_pairs under the 1.2 grader). 3232 training records make 404 steps an epoch; the adapters of steps 404 and 808 (the ends of epochs 1 and 2) are kept for inspection only. Reading, fixed before any score of this run exists: the last step only, in the form that ships, through llama.cpp with no guide, against qwen4-35b-a3b-v1's last step as its Q4_K_M GGUF (board 105 (120), feature suite 76 of 124, the 826 fresh tasks scored on 2026-12-13 before any v3f model existed); the card's medium-guide figures are scored too and reported in the same form: the feature suite (small12/lang12, 124 tasks, first try; the paired difference with a 95% bootstrap interval must be above zero), and as guards the board (126 tasks of the eight suites, after two repairs) and the 826 fresh tasks of fv3-20261105 that no checkpoint choice used (first try), each within 3 percentage points of the baseline. I9 (bench/open_programs) is reported, not deciding. One seed per side: a difference is read against earlier seed pairs' spread (21 of 126 board first attempts, 125 of 1,026 fresh tasks). A pass makes the run a release candidate; publishing needs the owner's go.",
+  "tag": "qwen4-35b-a3b-v2",
+  "family": "qwen4_moe",
+  "hf_repo": "Qwen/Qwen4-35B-A3B",
+  "base_model": "/storage/models/Qwen4-35B-A3B",
+  "host": "host-a",
+  "precision": "4bit",
+  "min_available_gb": 60,
+  "drop_page_cache": true,
+  "env": {
+    "UNSLOTH_FROZEN_TABLE": "disk",
+    "USE_HUB_KERNELS": "NO"
+  },
+  "export": {
+    "merged_16bit": false
+  },
+  "lora": {
+    "r": 32,
+    "alpha": 64,
+    "dropout": 0.0
+  },
+  "train": {
+    "epochs": 3,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "seed": 3407,
+    "early_stopping_patience": 0,
+    "early_stopping_threshold": 0.0,
+    "eval_cases": 60,
+    "eval_steps": 25,
+    "load_best_model_at_end": false,
+    "keep_checkpoint_steps": [
+      404,
+      808
+    ],
+    "divergence_stop_ratio": 3.0,
+    "memory_floor_gb": 6,
+    "memory_log_seconds": 60
+  },
+  "dataset": {
+    "id": "v3f-20261213",
+    "version": "2026-12-08-11",
+    "aether_version": "2026-12-08-11",
+    "repair_manifest": "training/seed_repair_pairs.json",
+    "max_python_pairs": 220,
+    "system_message": false
+  },
+  "progress": {
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json"
+    }
+  },
+  "score": {
+    "variants": [
+      "tuned"
+    ],
+    "grader_version": "2026-12-08-11",
+    "docs": "none",
+    "repeats": 1,
+    "repair_attempts": 2,
+    "temperature": 0,
+    "max_output_tokens": 8192,
+    "suites": {
+      "v2_pos": "bench/tasks_v2_pos.json",
+      "hard_v2": "bench/tasks_hard_v2.json",
+      "hard_nontoon": "bench/tasks_hard_nontoon.json",
+      "cs": "bench/tasks_cs.json",
+      "frontier": "bench/tasks_frontier.json",
+      "frontier_algo": "bench/tasks_frontier_algo.json",
+      "frontier_spec": "bench/tasks_frontier_spec.json",
+      "sealed_toon": "bench/tasks_sealed_toon.json"
+    },
+    "python_check": false,
+    "grader": "$HOME/aether-1.2/aether-1.2-src/build/aether",
+    "request_timeout_seconds": 3600
+  }
+}

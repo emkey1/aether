@@ -107,6 +107,55 @@ class RecordTests(unittest.TestCase):
         self.assertIn("HF_TOKEN is not set", out.stderr)
 
 
+class FakeApi:
+    """Enough of HfApi for cmd_promote: one upload_folder call is recorded, and main then shows the folder."""
+
+    def __init__(self):
+        self.calls = []
+
+    def upload_folder(self, **kw):
+        self.calls.append(kw)
+
+        class Commit:
+            oid = "d" * 40
+        return Commit()
+
+
+class PromoteTests(unittest.TestCase):
+    def run_promote(self, folder, main_view, delete_stale):
+        api = FakeApi()
+        views = iter([main_view, hub_view(folder)])  # main before the commit, then after it
+        saved = hr.hub, hr.remote_tree, hr.head_of
+        hr.hub, hr.remote_tree, hr.head_of = (lambda: api), (lambda a, r, rev: next(views)), (lambda a, r, rev: "c" * 40)
+        try:
+            args = type("A", (), {"repo": "o/r", "folder": folder, "from_revision": "v1", "message": "m",
+                                  "delete_stale": delete_stale})
+            return hr.cmd_promote(args), api.calls
+        finally:
+            hr.hub, hr.remote_tree, hr.head_of = saved
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = make_folder(self.tmp.name)
+        RecordTests.record(self, self.folder)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_old_files_on_main_need_delete_stale(self):
+        main = hub_view(self.folder) | {"old-00001-of-00001.gguf": {"size": 1, "lfs_sha256": "0" * 64, "blob_id": "p"}}
+        with self.assertRaises(SystemExit):
+            self.run_promote(self.folder, main, delete_stale=False)
+        rc, calls = self.run_promote(self.folder, main, delete_stale=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls[0]["delete_patterns"], ["old-00001-of-00001.gguf"])
+
+    def test_nothing_stale_deletes_nothing(self):
+        rc, calls = self.run_promote(self.folder, hub_view(self.folder), delete_stale=False)
+        self.assertEqual(rc, 0)
+        self.assertIsNone(calls[0]["delete_patterns"])
+
+
 CARDS = REPO_ROOT / "training" / "config" / "hf_release"
 MOE_FRONT = "---\nlicense: apache-2.0\nbase_model: Qwen/Qwen3.6-35B-A3B\n---\n\n# card\n"
 

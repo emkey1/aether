@@ -1,0 +1,28 @@
+{
+ "version": "open-programs-oracle-20261214",
+ "written": "2026-12-14",
+ "status": "the oracle for I9-F's specifications (fixed-20261214.json, D126); the open I9 stays under oracle-20261213.json. A change makes a new dated file, never an edit of this one.",
+ "why": "The first judging of the I9-F writer's 420 specifications under oracle-20261213.json left 44 of 60 file-effect specifications unresolved: in 29 a judge printed Python's True/False where the specification's output (an Aether program's) has true/false, and in 7 a judge wrote an f-string the sandbox's Python 3.9 rejects. Neither is a fault of the specification. Both judges get one paragraph more saying so; the models, endpoints, order and retries are oracle-20261213.json's, and every category is judged again under this file.",
+ "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification and its claimed stdout for the layout only, told to compute every value (as categories-20261211.json)",
+ "confirmed": "both implementations print the specification's expected stdout",
+ "spec_wrong": "both implementations print the same output, and it differs from the specification's",
+ "unresolved": "anything else (they differ from each other, one fails, one has no program, or one holds more than half of the claimed output's digit-bearing lines as fixed strings)",
+ "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
+ "models": [
+  "mistralai/mistral-large-2512",
+  "qwen/qwen3.8-flash"
+ ],
+ "models_note": "OpenRouter model ids. mistralai/mistral-large-2512 is pinned to the mistral/zdr endpoint (Mistral, zero data retention); qwen/qwen3.8-flash to alibaba/us-east-1. Neither model is under test.",
+ "order": [
+  "mistralai/mistral-large-2512",
+  "qwen/qwen3.8-flash"
+ ],
+ "second_only_if_first_ran": true,
+ "no_program_retries": 2,
+ "calls_note": "Mistral Large 3 first; Qwen3.8-Flash only where Mistral's program ran cleanly, since the verdict is unresolved otherwise. A reply that holds no program is retried at seeds 43 and 44.",
+ "prompt_suffix": {
+  "mistralai/mistral-large-2512": "\nTwo details of the setting: print a Bool as `true` or `false` in lower case, the way Aether prints it; and the program runs under Python 3.9, so put no backslash inside the braces of an f-string.\n",
+  "qwen/qwen3.8-flash": "\nTwo details of the setting: print a Bool as `true` or `false` in lower case, the way Aether prints it; and the program runs under Python 3.9, so put no backslash inside the braces of an f-string.\n"
+ },
+ "prompt_suffix_note": "appended to the oracle prompt for both judges (see why)"
+}

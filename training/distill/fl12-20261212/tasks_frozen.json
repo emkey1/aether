@@ -1,0 +1,1449 @@
+{
+ "version": "fl12-20261212",
+ "description": "distillation tasks with the independent Python program's stdout as expected output",
+ "tasks": [
+  {
+   "id": "dst_fl12_20261212_0000",
+   "title": "Warehouse Bin Locations",
+   "prompt": "A warehouse has bins labeled with integers 100 to 104. You have a fixed list of 12 items, each represented by a record with fields: sku (Text), binId (Int), and weight (Real). Calculate the total weight stored in each bin. Print the results for bin IDs 100, 101, 102, 103, 104 in ascending order. Format each line as: 'Bin <id>: <total_weight> kg'. Round the total weight to 1 decimal place. If a bin has no items, print 0.0. Example line: 'Bin 100: 45.2 kg'.",
+   "expected_stdout": "Bin 100: 20.2 kg\nBin 101: 39.8 kg\nBin 102: 21.3 kg\nBin 103: 18.6 kg\nBin 104: 41.2 kg\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0001",
+   "title": "Orchard Tree Count",
+   "prompt": "An orchard is divided into 4 plots (1 to 4). A survey recorded 10 trees. Each tree record has fields: id (Int), plot (Int), and isHealthy (Bool). Count how many healthy trees are in each plot. Print the results for plots 1 through 4 in ascending order. Format each line as: 'Plot <n>: <count> healthy trees'. If a plot has 0 healthy trees, print 0. Example line: 'Plot 1: 3 healthy trees'.",
+   "expected_stdout": "Plot 1: 2 healthy trees\nPlot 2: 2 healthy trees\nPlot 3: 2 healthy trees\nPlot 4: 1 healthy trees\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0002",
+   "title": "School Bus Routes",
+   "prompt": "A school has 4 bus routes (1 to 4). A list of 10 students is provided, each with fields: studentId (Int), route (Int), and hasTicket (Bool). Count how many students on each route do NOT have a ticket. Print the results for routes 1 through 4 in ascending order. Format each line as: 'Route <n>: <count> students without tickets'. If a route has 0 students without tickets, print 0. Example line: 'Route 1: 2 students without tickets'.",
+   "expected_stdout": "Route 1: 2 students without tickets\nRoute 2: 1 students without tickets\nRoute 3: 0 students without tickets\nRoute 4: 2 students without tickets\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0003",
+   "title": "Restaurant Table Turns",
+   "prompt": "A restaurant has 3 tables (1 to 3). A log of 9 dinner services is recorded. Each service record has fields: tableId (Int), partySize (Int), and tipAmount (Real). Calculate the average party size per table. Print the results for tables 1, 2, and 3 in ascending order. Format each line as: 'Table <n>: avg party <size>'. Round the average to 1 decimal place. If a table has no services, print 0.0. Example line: 'Table 1: avg party 4.5'.",
+   "expected_stdout": "Table 1: avg party 4.0\nTable 2: avg party 3.0\nTable 3: avg party 4.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0004",
+   "title": "Gym Locker Assignments",
+   "prompt": "A gym assigns lockers in zones 1 to 5. A list of 12 members is given, each with fields: memberId (Int), zone (Int), and isPremium (Bool). Count the number of premium members in each zone. Print the results for zones 1 through 5 in ascending order. Format each line as: 'Zone <n>: <count> premium members'. If a zone has 0 premium members, print 0. Example line: 'Zone 1: 2 premium members'.",
+   "expected_stdout": "Zone 1: 2 premium members\nZone 2: 2 premium members\nZone 3: 1 premium members\nZone 4: 0 premium members\nZone 5: 2 premium members\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0005",
+   "title": "Train Network Timetable",
+   "prompt": "You are analyzing a train network schedule. You have two lists of integer station IDs: 'stops' representing stations where a train physically stops, and 'scheduled' representing stations that appear in the official timetable.\n\nstops = [101, 103, 104, 107]\nscheduled = [101, 102, 104, 105, 107]\n\nWrite a program to report discrepancies. A station ID is 'missing_from_stops' if it is in 'scheduled' but not in 'stops'. A station ID is 'extra_in_stops' if it is in 'stops' but not in 'scheduled'.\n\nOutput exactly four lines in this order:\n1. 'MISSING:' followed by a space, then the missing station IDs from 'scheduled' sorted in ascending order, separated by single spaces. If none, print 'MISSING: NONE'.\n2. 'EXTRA:' followed by a space, then the extra station IDs from 'stops' sorted in ascending order, separated by single spaces. If none, print 'EXTRA: NONE'.\n3. 'TOTAL_MISMATCH:' followed by a space and the total count of IDs that are in one list but not the other.\n4. 'STATUS:' followed by a space and 'OK' if the lists contain exactly the same IDs (ignoring duplicates and order), otherwise 'ERROR'.",
+   "expected_stdout": "MISSING: 102 105\nEXTRA: 103\nTOTAL_MISMATCH: 3\nSTATUS: ERROR\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0006",
+   "title": "Board Game Piece Audit",
+   "prompt": "A board game has a set of 'active' piece IDs on the board and a set of 'claimed' piece IDs by players. You must find discrepancies.\n\nactive = [10, 20, 30, 40, 50]\nclaimed = [10, 15, 30, 45]\n\nWrite a program to report the state.\n\nOutput exactly five lines in this order:\n1. 'GHOSTS:' followed by a space, then claimed IDs not in active (pieces claimed but not on board), sorted ascending, separated by single spaces. If none, print 'GHOSTS: NONE'.\n2. 'ORPHANS:' followed by a space, then active IDs not in claimed (pieces on board but unclaimed), sorted ascending, separated by single spaces. If none, print 'ORPHANS: NONE'.\n3. 'MATCHES:' followed by a space, then IDs in both lists, sorted ascending, separated by single spaces. If none, print 'MATCHES: NONE'.\n4. 'DISCREPANCY_COUNT:' followed by a space and the total number of IDs in Ghosts plus Orphans.\n5. 'RESULT:' followed by a space and 'SYNCED' if Discrepancy Count is 0, otherwise 'DESYNC'.",
+   "expected_stdout": "GHOSTS: 15 45\nORPHANS: 20 40 50\nMATCHES: 10 30\nDISCREPANCY_COUNT: 5\nRESULT: DESYNC\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0007",
+   "title": "Robot Grid Waypoints",
+   "prompt": "A robot navigates a grid using 'visited' waypoints (integers) and 'target' waypoints. You need to verify if it visited all targets and if it visited extra points.\n\nvisited = [1, 2, 3, 5, 7, 9]\ntargets = [1, 3, 4, 5, 6]\n\nWrite a program to analyze the path.\n\nOutput exactly four lines in this order:\n1. 'MISSED_TARGETS:' followed by a space, then target IDs not in visited, sorted ascending, separated by single spaces. If none, print 'MISSED_TARGETS: NONE'.\n2. 'EXTRA_VISITS:' followed by a space, then visited IDs not in targets, sorted ascending, separated by single spaces. If none, print 'EXTRA_VISITS: NONE'.\n3. 'VALID_PATH:' followed by a space, then target IDs that were visited, sorted ascending, separated by single spaces. If none, print 'VALID_PATH: NONE'.\n4. 'COMPLETION:' followed by a space and the percentage of targets visited, rounded to 1 decimal place. If there are no targets, print 100.0.",
+   "expected_stdout": "MISSED_TARGETS: 4 6\nEXTRA_VISITS: 2 7 9\nVALID_PATH: 1 3 5\nCOMPLETION: 60.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0008",
+   "title": "Library Book Returns",
+   "prompt": "A library system checks 'checked_out' book IDs against 'returned' book IDs.\n\nchecked_out = [101, 102, 103, 104]\nreturned = [101, 103, 105]\n\nWrite a program to generate a late fee report structure.\n\nOutput exactly five lines in this order:\n1. 'OVERDUE:' followed by a space, then checked_out IDs not in returned, sorted ascending, separated by single spaces. If none, print 'OVERDUE: NONE'.\n2. 'UNRECORDED:' followed by a space, then returned IDs not in checked_out, sorted ascending, separated by single spaces. If none, print 'UNRECORDED: NONE'.\n3. 'CLEARED:' followed by a space, then IDs in both lists, sorted ascending, separated by single spaces. If none, print 'CLEARED: NONE'.\n4. 'ERROR_RATE:' followed by a space and the percentage of checked_out books that are overdue, rounded to 1 decimal place. If no books were checked out, print 0.0.\n5. 'AUDIT:' followed by a space and 'PASS' if both Overdue and Unrecorded lists are empty, otherwise 'FAIL'.",
+   "expected_stdout": "OVERDUE: 102 104\nUNRECORDED: 105\nCLEARED: 101 103\nERROR_RATE: 50.0\nAUDIT: FAIL\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0009",
+   "title": "Sensor Calibration Check",
+   "prompt": "An industrial system has 'calibrated' sensor IDs and 'active' sensor IDs. Sensors must be in both lists to be considered 'healthy'.\n\ncalibrated = [20, 21, 22, 23, 24]\nactive = [21, 22, 25, 26]\n\nWrite a program to report system health.\n\nOutput exactly four lines in this order:\n1. 'UNCALIBRATED_ACTIVE:' followed by a space, then active IDs not in calibrated, sorted ascending, separated by single spaces. If none, print 'UNCALIBRATED_ACTIVE: NONE'.\n2. 'IDLE_CALIBRATED:' followed by a space, then calibrated IDs not in active, sorted ascending, separated by single spaces. If none, print 'IDLE_CALIBRATED: NONE'.\n3. 'HEALTHY:' followed by a space, then IDs in both lists, sorted ascending, separated by single spaces. If none, print 'HEALTHY: NONE'.\n4. 'STATUS:' followed by a space and 'OPTIMAL' if the two sets are identical, otherwise 'WARNING'.",
+   "expected_stdout": "UNCALIBRATED_ACTIVE: 25 26\nIDLE_CALIBRATED: 20 23 24\nHEALTHY: 21 22\nSTATUS: WARNING\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0010",
+   "title": "Playlist Sync",
+   "prompt": "A music player has a 'library' of song IDs and a 'playlist' of song IDs. \n\nlibrary = [5, 10, 15, 20, 25]\nplaylist = [10, 20, 30, 40]\n\nWrite a program to identify synchronization issues.\n\nOutput exactly five lines in this order:\n1. 'MISSING_FROM_LIBRARY:' followed by a space, then playlist IDs not in library, sorted ascending, separated by single spaces. If none, print 'MISSING_FROM_LIBRARY: NONE'.\n2. 'UNPLAYED_LIBRARY:' followed by a space, then library IDs not in playlist, sorted ascending, separated by single spaces. If none, print 'UNPLAYED_LIBRARY: NONE'.\n3. 'SYNCED:' followed by a space, then IDs in both lists, sorted ascending, separated by single spaces. If none, print 'SYNCED: NONE'.\n4. 'TOTAL_ISSUES:' followed by a space and the count of IDs in the first two categories.\n5. 'SYNC_STATUS:' followed by a space and 'IN_SYNC' if the two sets are identical, otherwise 'OUT_OF_SYNC'.",
+   "expected_stdout": "MISSING_FROM_LIBRARY: 30 40\nUNPLAYED_LIBRARY: 5 15 25\nSYNCED: 10 20\nTOTAL_ISSUES: 5\nSYNC_STATUS: OUT_OF_SYNC\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0011",
+   "title": "Museum Exhibit Rotation",
+   "prompt": "A museum curator manages a linear display of 8 artifact IDs: [101, 102, 103, 104, 105, 106, 107, 108].\n\nDefine a helper procedure `rotateLeft(arr, start, count)` that rotates a segment of the array to the left by one position. Specifically, for the subarray `arr[start]` to `arr[start + count - 1]`, the element at `start` moves to `start + count - 1`, and all other elements in the segment shift left by one index. The procedure modifies the array in place.\n\nApply `rotateLeft` to the display array with the following sequence of parameters (start, count):\n1. (0, 4)\n2. (2, 5)\n3. (1, 3)\n4. (5, 3)\n\nAfter each application, print the entire current state of the display array.\n\nOutput Format:\nPrint 4 lines. Each line must contain the 8 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "102 103 104 101 105 106 107 108\n102 103 101 105 106 107 104 108\n102 101 105 103 106 107 104 108\n102 101 105 103 106 104 108 107\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0012",
+   "title": "Weather Station Sensor Swap",
+   "prompt": "A weather station records temperatures from 6 sensors in an array: [12.5, 14.0, 11.5, 15.0, 13.0, 12.0].\n\nDefine a helper procedure `swapNeighbors(arr, i)` that swaps the elements at indices `i` and `i+1` in the array. If `i` is out of bounds (i < 0 or i >= length(arr)-1), do nothing. The procedure modifies the array in place.\n\nApply `swapNeighbors` to the temperature array with the following sequence of indices:\n1. 1\n2. 3\n3. 0\n4. 2\n5. 4\n\nAfter each application, print the entire current state of the temperature array.\n\nOutput Format:\nPrint 5 lines. Each line must contain the 6 Real values separated by single spaces. Format each Real value with exactly 1 decimal place. No trailing spaces.",
+   "expected_stdout": "12.5 11.5 14.0 15.0 13.0 12.0\n12.5 11.5 14.0 13.0 15.0 12.0\n11.5 12.5 14.0 13.0 15.0 12.0\n11.5 12.5 13.0 14.0 15.0 12.0\n11.5 12.5 13.0 14.0 12.0 15.0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0013",
+   "title": "Ferry Deck Passenger Shuffle",
+   "prompt": "A ferry operator manages a line of 7 passenger groups represented by their group sizes: [3, 5, 2, 4, 1, 6, 2].\n\nDefine a helper procedure `reverseSegment(arr, start, end)` that reverses the order of elements in the array from index `start` to `end` (inclusive). The procedure modifies the array in place.\n\nApply `reverseSegment` to the passenger array with the following sequence of parameters (start, end):\n1. (0, 3)\n2. (2, 5)\n3. (1, 4)\n4. (3, 6)\n\nAfter each application, print the entire current state of the passenger array.\n\nOutput Format:\nPrint 4 lines. Each line must contain the 7 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "4 2 5 3 1 6 2\n4 2 6 1 3 5 2\n4 3 1 6 2 5 2\n4 3 1 2 5 2 6\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0014",
+   "title": "Train Carriage Reordering",
+   "prompt": "A train station manager has a list of 5 carriage IDs: [90, 80, 70, 60, 50].\n\nDefine a helper procedure `clampValue(arr, i, minVal, maxVal)` that sets the element at index `i` to `minVal` if it is less than `minVal`, or to `maxVal` if it is greater than `maxVal`. If it is within range, it remains unchanged. The procedure modifies the array in place.\n\nApply `clampValue` to the carriage ID array with the following sequence of parameters (i, minVal, maxVal):\n1. (0, 60, 85)\n2. (1, 75, 90)\n3. (2, 50, 75)\n4. (3, 80, 95)\n5. (4, 55, 70)\n\nAfter each application, print the entire current state of the carriage ID array.\n\nOutput Format:\nPrint 5 lines. Each line must contain the 5 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "85 80 70 60 50\n85 80 70 60 50\n85 80 70 60 50\n85 80 70 80 50\n85 80 70 80 55\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0015",
+   "title": "Library Shelf Alignment",
+   "prompt": "A librarian organizes a shelf with 6 book heights (in cm): [15, 22, 18, 25, 20, 17].\n\nDefine a helper procedure `normalizeSegment(arr, start, end, targetAvg)` that calculates the average of the elements from `start` to `end` (inclusive). It then replaces each element in that segment with the integer value of that average (rounded down). The procedure modifies the array in place.\n\nApply `normalizeSegment` to the book height array with the following sequence of parameters (start, end, targetAvg is ignored, calculated internally):\n1. (0, 2)\n2. (1, 4)\n3. (2, 5)\n4. (0, 3)\n\nAfter each application, print the entire current state of the book height array.\n\nOutput Format:\nPrint 4 lines. Each line must contain the 6 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "18 18 18 25 20 17\n18 20 20 20 20 17\n18 20 19 19 19 19\n19 19 19 19 19 19\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0016",
+   "title": "Grocery Store Price Adjustments",
+   "prompt": "A grocery store manager updates prices for 4 items in a list: [10.0, 15.5, 12.0, 18.5].\n\nDefine a helper procedure `applyDiscount(arr, i, discountPercent)` that reduces the price at index `i` by `discountPercent`%. The new price is `oldPrice * (1 - discountPercent/100)`. The procedure modifies the array in place.\n\nApply `applyDiscount` to the price array with the following sequence of parameters (i, discountPercent):\n1. (0, 10)\n2. (1, 20)\n3. (2, 5)\n4. (3, 15)\n5. (0, 5)\n\nAfter each application, print the entire current state of the price array.\n\nOutput Format:\nPrint 5 lines. Each line must contain the 4 Real values separated by single spaces. Format each Real value with exactly 2 decimal places. No trailing spaces.",
+   "expected_stdout": "9.00 15.50 12.00 18.50\n9.00 12.40 12.00 18.50\n9.00 12.40 11.40 18.50\n9.00 12.40 11.40 15.72\n8.55 12.40 11.40 15.72\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0017",
+   "title": "Robot Arm Joint Calibration",
+   "prompt": "A robot arm has 5 joints with current angles in degrees: [0, 90, 180, 270, 360].\n\nDefine a helper procedure `swapPair(arr, i, j)` that swaps the elements at indices `i` and `j`. If either index is out of bounds, do nothing. The procedure modifies the array in place.\n\nApply `swapPair` to the joint angle array with the following sequence of parameters (i, j):\n1. (0, 4)\n2. (1, 3)\n3. (0, 2)\n4. (2, 4)\n5. (1, 4)\n\nAfter each application, print the entire current state of the joint angle array.\n\nOutput Format:\nPrint 5 lines. Each line must contain the 5 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "360 90 180 270 0\n360 270 180 90 0\n180 270 360 90 0\n180 270 0 90 360\n180 360 0 90 270\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0018",
+   "title": "Inventory Stock Level Update",
+   "prompt": "A warehouse system tracks stock levels for 6 products: [100, 50, 200, 75, 150, 30].\n\nDefine a helper procedure `setToMax(arr, start, end)` that finds the maximum value in the segment from `start` to `end` (inclusive) and sets all elements in that segment to that maximum value. The procedure modifies the array in place.\n\nApply `setToMax` to the stock level array with the following sequence of parameters (start, end):\n1. (0, 2)\n2. (1, 3)\n3. (2, 5)\n4. (0, 4)\n5. (3, 5)\n\nAfter each application, print the entire current state of the stock level array.\n\nOutput Format:\nPrint 5 lines. Each line must contain the 6 integers separated by single spaces. No trailing spaces.",
+   "expected_stdout": "200 200 200 75 150 30\n200 200 200 200 150 30\n200 200 200 200 200 200\n200 200 200 200 200 200\n200 200 200 200 200 200\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0019",
+   "title": "Vending Machine Slot Labels",
+   "prompt": "A vending machine has a row of 8 slots with initial labels: [\"Cola\", \"Diet\", \"Sprite\", \"Water\", \"Juice\", \"Tea\", \"Coffee\", \"None\"]. Perform the following replacements in order. After each replacement, print the entire row as a comma-separated list. 1. Replace the run at positions 0 to 1 (inclusive) with \"Soda\", \"Pop\". 2. Replace the run at positions 3 to 4 (inclusive) with \"H2O\", \"Sparkling\". 3. Replace the run at positions 6 to 7 (inclusive) with \"Latte\", \"Mocha\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "Soda,Pop,Sprite,Water,Juice,Tea,Coffee,None\nSoda,Pop,Sprite,H2O,Sparkling,Tea,Coffee,None\nSoda,Pop,Sprite,H2O,Sparkling,Tea,Latte,Mocha\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0020",
+   "title": "Ferry Deck Signage",
+   "prompt": "A ferry sign lists 10 zones: [\"A\", \"B\", \"C\", \"D\", \"E\", \"F\", \"G\", \"H\", \"I\", \"J\"]. Perform these updates in order. Print the full sign after each step. 1. Replace indices 2 to 4 with \"VIP\", \"VIP\", \"VIP\". 2. Replace indices 6 to 7 with \"Exit\", \"Ent\". 3. Replace indices 0 to 1 with \"Bow\", \"Bow\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "A B VIP VIP VIP F G H I J\nA B VIP VIP VIP F Exit Ent I J\nBow Bow VIP VIP VIP F Exit Ent I J\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0021",
+   "title": "Library Shelf Codes",
+   "prompt": "A library shelf has 8 books with codes: [\"01\", \"01\", \"01\", \"02\", \"02\", \"03\", \"03\", \"03\"]. Perform these replacements in order. Print the full shelf after each step. 1. Replace indices 0 to 2 with \"New\", \"New\", \"New\". 2. Replace indices 4 to 5 with \"Old\", \"Old\". 3. Replace indices 6 to 7 with \"Ref\", \"Ref\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "New New New 02 02 03 03 03\nNew New New 02 Old Old 03 03\nNew New New 02 Old Old Ref Ref\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0022",
+   "title": "Train Carriage Status",
+   "prompt": "A train has 5 carriages with status codes: [\"Clean\", \"Clean\", \"Dirty\", \"Dirty\", \"Clean\"]. Perform the following updates in order. Print the full status list after each update. 1. Replace indices 0 to 1 with \"Fresh\", \"Fresh\". 2. Replace indices 2 to 3 with \"Washed\", \"Washed\". 3. Replace indices 4 to 4 with \"Polished\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "['Fresh', 'Fresh', 'Dirty', 'Dirty', 'Clean']\n['Fresh', 'Fresh', 'Washed', 'Washed', 'Clean']\n['Fresh', 'Fresh', 'Washed', 'Washed', 'Polished']\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0023",
+   "title": "Grocery Aisle Signs",
+   "prompt": "An aisle has 6 sections with signs: [\"Produce\", \"Produce\", \"Dairy\", \"Dairy\", \"Bakery\", \"Bakery\"]. Perform these changes in order. Print the full aisle after each change. 1. Replace indices 0 to 1 with \"Veg\", \"Fruit\". 2. Replace indices 2 to 3 with \"Milk\", \"Cheese\". 3. Replace indices 4 to 5 with \"Bread\", \"Cake\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "Veg Fruit Dairy Dairy Bakery Bakery\nVeg Fruit Milk Cheese Bakery Bakery\nVeg Fruit Milk Cheese Bread Cake\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0024",
+   "title": "Robot Arm Joint Labels",
+   "prompt": "A robot arm has 7 joints labeled: [\"J1\", \"J1\", \"J2\", \"J2\", \"J3\", \"J3\", \"J3\"]. Perform these replacements in order. Print the full label list after each step. 1. Replace indices 0 to 1 with \"Base\", \"Shoulder\". 2. Replace indices 2 to 3 with \"Elbow\", \"Wrist\". 3. Replace indices 4 to 6 with \"Grip\", \"Grip\", \"Tip\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "Base Shoulder J2 J2 J3 J3 J3\nBase Shoulder Elbow Wrist J3 J3 J3\nBase Shoulder Elbow Wrist Grip Grip Tip\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0025",
+   "title": "Sensor Grid Calibration",
+   "prompt": "A sensor grid has 8 readings: [\"OK\", \"OK\", \"ERR\", \"ERR\", \"OK\", \"OK\", \"WARN\", \"WARN\"]. Perform the following updates in order. Print the full grid after each update. 1. Replace indices 0 to 1 with \"Calib\", \"Calib\". 2. Replace indices 2 to 3 with \"Fixed\", \"Fixed\". 3. Replace indices 4 to 5 with \"OK\", \"OK\". Output exactly 3 lines. No trailing spaces.",
+   "expected_stdout": "Calib,Calib,ERR,ERR,OK,OK,WARN,WARN\nCalib,Calib,Fixed,Fixed,OK,OK,WARN,WARN\nCalib,Calib,Fixed,Fixed,OK,OK,WARN,WARN\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0026",
+   "title": "Beehive Cell Inspector",
+   "prompt": "You are writing a program for a beekeeper to check honeycomb cells against a master schedule. The master schedule is a sorted list of cell IDs: [10, 10, 25, 25, 25, 40, 60, 60, 80, 90, 90, 90, 90, 100].\n\nThe beekeeper has 4 query cell IDs to check: [25, 30, 90, 105].\n\nFor each query, determine:\n1. Is the cell ID present in the master schedule? (Print \"Present\" or \"Absent\")\n2. If present, at which index (0-based) does the FIRST occurrence appear? If absent, at which index (0-based) would it be inserted to keep the list sorted?\n\nPrint the results for all queries in order. Each query result should be on its own line in the format:\nQuery: <id>, Status: <Present/Absent>, Index: <index>\n\nOutput the distinct cell IDs from the master schedule on the last line in the format:\nDistinct: <id1>, <id2>, ...",
+   "expected_stdout": "Query: 25, Status: Present, Index: 2\nQuery: 30, Status: Absent, Index: 5\nQuery: 90, Status: Present, Index: 9\nQuery: 105, Status: Absent, Index: 14\nDistinct: 10, 25, 40, 60, 80, 90, 100\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0027",
+   "title": "Garden Path Stone Count",
+   "prompt": "A gardener has a sorted list of stone weights (in grams) used for a path: [100, 150, 150, 200, 200, 200, 350, 400, 400, 500].\n\nA landscaping company requests checks for 5 specific weights: [150, 250, 350, 450, 500].\n\nFor each requested weight, determine:\n1. Is the weight present in the stock list? (Print \"In Stock\" or \"Out of Stock\")\n2. If present, print the index (0-based) of the FIRST occurrence. If absent, print the index (0-based) where it would be inserted to maintain sorted order.\n\nPrint each result on a separate line in the format:\nWeight: <weight>, Status: <In Stock/Out of Stock>, Position: <index>\n\nAfter all queries, print the distinct weights available in the stock list, separated by commas, in the format:\nAvailable Weights: <w1>, <w2>, ...",
+   "expected_stdout": "Weight: 150, Status: In Stock, Position: 1\nWeight: 250, Status: Out of Stock, Position: 6\nWeight: 350, Status: In Stock, Position: 6\nWeight: 450, Status: Out of Stock, Position: 9\nWeight: 500, Status: In Stock, Position: 9\nAvailable Weights: 100, 150, 200, 350, 400, 500\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0028",
+   "title": "Playlist Track Duration Check",
+   "prompt": "A music curator has a playlist sorted by track duration (in seconds): [120, 120, 180, 200, 200, 200, 240, 300, 300, 400, 400].\n\nA radio station wants to verify 4 specific durations for a special feature: [180, 220, 300, 350].\n\nFor each duration, determine:\n1. Is the duration present in the playlist? (Print \"Found\" or \"Missing\")\n2. If present, print the index (0-based) of the FIRST occurrence. If missing, print the index (0-based) where it would be inserted to keep the playlist sorted.\n\nPrint each result on a separate line in the format:\nDuration: <dur>, Status: <Found/Missing>, Index: <index>\n\nFinally, print the distinct durations in the playlist, separated by commas, in the format:\nUnique Durations: <d1>, <d2>, ...",
+   "expected_stdout": "Duration: 180, Status: Found, Index: 2\nDuration: 220, Status: Missing, Index: 6\nDuration: 300, Status: Found, Index: 7\nDuration: 350, Status: Missing, Index: 9\nUnique Durations: 120, 180, 200, 240, 300, 400\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0029",
+   "title": "Library Book ISBN Lookup",
+   "prompt": "A library has a sorted list of book ISBN suffixes (integers) for quick reference: [1001, 1001, 2002, 3003, 3003, 3003, 4004, 5005, 5005, 6006, 7007].\n\nA patron queries 5 ISBN suffixes: [2002, 2500, 4004, 5500, 7007].\n\nFor each query, determine:\n1. Is the ISBN suffix present? (Print \"Yes\" or \"No\")\n2. If present, print the index (0-based) of the FIRST occurrence. If not present, print the index (0-based) where it would be inserted to maintain sorted order.\n\nPrint each result on a separate line in the format:\nQuery: <suffix>, Present: <Yes/No>, Position: <index>\n\nOn the last line, print all distinct ISBN suffixes from the list, separated by commas, in the format:\nDistinct ISBNs: <i1>, <i2>, ...",
+   "expected_stdout": "Query: 2002, Present: Yes, Position: 2\nQuery: 2500, Present: No, Position: 3\nQuery: 4004, Present: Yes, Position: 6\nQuery: 5500, Present: No, Position: 9\nQuery: 7007, Present: Yes, Position: 10\nDistinct ISBNs: 1001, 2002, 3003, 4004, 5005, 6006, 7007\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0030",
+   "title": "Robot Sensor Thresholds",
+   "prompt": "A robot has a sorted list of sensor calibration thresholds (integers): [10, 20, 20, 30, 40, 40, 40, 50, 60, 60, 70, 80, 80, 90, 100].\n\nThe control system queries 4 thresholds: [20, 35, 60, 95].\n\nFor each query threshold, determine:\n1. Is the threshold present in the list? (Print \"Active\" or \"Inactive\")\n2. If present, print the index (0-based) of the FIRST occurrence. If inactive, print the index (0-based) where it would be inserted to keep the list sorted.\n\nPrint each result on a separate line in the format:\nThreshold: <val>, Status: <Active/Inactive>, Index: <index>\n\nFinally, print the distinct thresholds from the list, separated by commas, in the format:\nUnique Thresholds: <v1>, <v2>, ...",
+   "expected_stdout": "Threshold: 20, Status: Active, Index: 1\nThreshold: 35, Status: Inactive, Index: 4\nThreshold: 60, Status: Active, Index: 8\nThreshold: 95, Status: Inactive, Index: 14\nUnique Thresholds: 10, 20, 30, 40, 50, 60, 70, 80, 90, 100\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0031",
+   "title": "Warehouse Bin Check",
+   "prompt": "A warehouse has a sorted list of bin codes (integers) that are currently occupied: [101, 101, 102, 103, 103, 103, 104, 105, 105, 106, 107, 107].\n\nA logistics manager queries 4 bin codes: [102, 104, 106, 108].\n\nFor each bin code, determine:\n1. Is the bin code present in the occupied list? (Print \"Occupied\" or \"Empty\")\n2. If present, print the index (0-based) of the FIRST occurrence. If empty, print the index (0-based) where it would be inserted to maintain sorted order.\n\nPrint each result on a separate line in the format:\nBin: <code>, Status: <Occupied/Empty>, Position: <index>\n\nOn the final line, print the distinct bin codes from the occupied list, separated by commas, in the format:\nOccupied Bins: <c1>, <c2>, ...",
+   "expected_stdout": "Bin: 102, Status: Occupied, Position: 2\nBin: 104, Status: Occupied, Position: 6\nBin: 106, Status: Occupied, Position: 9\nBin: 108, Status: Empty, Position: 12\nOccupied Bins: 101, 102, 103, 104, 105, 106, 107\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0032",
+   "title": "Museum Exhibit Ages",
+   "prompt": "A museum has a sorted list of artifact ages (in years) for an exhibit: [100, 150, 150, 200, 250, 250, 250, 300, 350, 400, 400, 450, 500, 500].\n\nA historian queries 5 specific ages: [150, 220, 300, 420, 500].\n\nFor each query, determine:\n1. Is the age present in the exhibit list? (Print \"Present\" or \"Absent\")\n2. If present, print the index (0-based) of the FIRST occurrence. If absent, print the index (0-based) where it would be inserted to keep the list sorted.\n\nPrint each result on a separate line in the format:\nAge: <years>, Status: <Present/Absent>, Index: <index>\n\nFinally, print the distinct ages from the exhibit list, separated by commas, in the format:\nDistinct Ages: <a1>, <a2>, ...",
+   "expected_stdout": "Age: 150, Status: Present, Index: 1\nAge: 220, Status: Absent, Index: 4\nAge: 300, Status: Present, Index: 7\nAge: 420, Status: Absent, Index: 11\nAge: 500, Status: Present, Index: 12\nDistinct Ages: 100, 150, 200, 250, 300, 350, 400, 450, 500\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0033",
+   "title": "Train Station Stops",
+   "prompt": "A train route has a sorted list of station IDs (integers) where it stops: [10, 20, 20, 30, 40, 40, 40, 50, 60, 60, 70, 80, 80, 90, 100].\n\nA passenger app queries 4 station IDs: [20, 35, 60, 85].\n\nFor each query station ID, determine:\n1. Is the station ID present in the route? (Print \"Stop\" or \"Skip\")\n2. If present, print the index (0-based) of the FIRST occurrence. If skipped, print the index (0-based) where it would be inserted to maintain sorted order.\n\nPrint each result on a separate line in the format:\nStation: <id>, Type: <Stop/Skip>, Position: <index>\n\nOn the last line, print the distinct station IDs from the route, separated by commas, in the format:\nRoute Stops: <s1>, <s2>, ...",
+   "expected_stdout": "Station: 20, Type: Stop, Position: 1\nStation: 35, Type: Skip, Position: 4\nStation: 60, Type: Stop, Position: 8\nStation: 85, Type: Skip, Position: 13\nRoute Stops: 10, 20, 30, 40, 50, 60, 70, 80, 90, 100\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0034",
+   "title": "Postman Route Packages",
+   "prompt": "A postman delivers packages to different streets. Given the following list of deliveries (street name, package ID), group the package IDs by street name. Print each street name in alphabetical order, followed by the package IDs for that street in the order they appeared in the input.\n\nInput data:\nMaple St, \"P01\"\nOak Ave, \"P02\"\nMaple St, \"P03\"\nPine Rd, \"P04\"\nOak Ave, \"P05\"\nMaple St, \"P06\"\n\nOutput format:\nEach line contains the street name, a colon, a space, and then the package IDs separated by commas and spaces.\nExample line: Maple St: P01, P03, P06\nPrint only streets that have at least one delivery.\nOrder of streets: Alphabetical.\nOrder of packages: As they appeared in the input.",
+   "expected_stdout": "Maple St: P01, P03, P06\nOak Ave: P02, P05\nPine Rd: P04\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0035",
+   "title": "Zoo Feeding Schedule",
+   "prompt": "A zoo keeper records which animals were fed at which time slots. Given the following list of feeding events (time slot, animal name), group the animal names by time slot. Print each time slot in chronological order (morning, afternoon, evening), followed by the animal names for that slot in the order they appeared in the input.\n\nInput data:\nmorning, \"Lion\"\nafternoon, \"Elephant\"\nmorning, \"Tiger\"\nevening, \"Giraffe\"\nafternoon, \"Monkey\"\nmorning, \"Bear\"\n\nOutput format:\nEach line contains the time slot, a colon, a space, and then the animal names separated by commas and spaces.\nExample line: morning: Lion, Tiger, Bear\nPrint only time slots that have at least one animal.\nOrder of time slots: Chronological (morning, afternoon, evening).\nOrder of animals: As they appeared in the input.",
+   "expected_stdout": "morning: Lion, Tiger, Bear\nafternoon: Elephant, Monkey\nevening: Giraffe\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0036",
+   "title": "Car Repair Log",
+   "prompt": "A mechanic logs repairs by car model. Given the following list of repair jobs (car model, part replaced), group the part names by car model. Print each car model in alphabetical order, followed by the parts for that model in the order they appeared in the input.\n\nInput data:\nSedan, \"Brake Pad\"\nSUV, \"Oil Filter\"\nSedan, \"Spark Plug\"\nTruck, \"Battery\"\nSUV, \"Brake Pad\"\nSedan, \"Oil Filter\"\n\nOutput format:\nEach line contains the car model, a colon, a space, and then the part names separated by commas and spaces.\nExample line: Sedan: Brake Pad, Spark Plug, Oil Filter\nPrint only car models that have at least one repair.\nOrder of car models: Alphabetical.\nOrder of parts: As they appeared in the input.",
+   "expected_stdout": "SUV: Oil Filter, Brake Pad\nSedan: Brake Pad, Spark Plug, Oil Filter\nTruck: Battery\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0037",
+   "title": "School Club Signups",
+   "prompt": "A school tracks student signups for clubs. Given the following list of signups (club name, student name), group the student names by club. Print each club name in alphabetical order, followed by the student names for that club in the order they appeared in the input.\n\nInput data:\nChess, \"Alice\"\nRobotics, \"Bob\"\nChess, \"Charlie\"\nDrama, \"Diana\"\nRobotics, \"Eve\"\nChess, \"Frank\"\n\nOutput format:\nEach line contains the club name, a colon, a space, and then the student names separated by commas and spaces.\nExample line: Chess: Alice, Charlie, Frank\nPrint only clubs that have at least one signup.\nOrder of clubs: Alphabetical.\nOrder of students: As they appeared in the input.",
+   "expected_stdout": "Chess: Alice, Charlie, Frank\nDrama: Diana\nRobotics: Bob, Eve\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0038",
+   "title": "Fishing Trip Catches",
+   "prompt": "A fisherman records his catches by type of fish. Given the following list of catches (fish type, size in cm), group the sizes by fish type. Print each fish type in alphabetical order, followed by the sizes for that type in the order they appeared in the input. Format sizes as integers.\n\nInput data:\nBass, 25\nTrout, 30\nBass, 22\nCatfish, 40\nTrout, 28\nBass, 26\n\nOutput format:\nEach line contains the fish type, a colon, a space, and then the sizes separated by commas and spaces.\nExample line: Bass: 25, 22, 26\nPrint only fish types that have at least one catch.\nOrder of fish types: Alphabetical.\nOrder of sizes: As they appeared in the input.",
+   "expected_stdout": "Bass: 25, 22, 26\nCatfish: 40\nTrout: 30, 28\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0039",
+   "title": "Bookstore Sales",
+   "prompt": "A bookstore records sales by genre. Given the following list of sales (genre, book title), group the book titles by genre. Print each genre in alphabetical order, followed by the book titles for that genre in the order they appeared in the input.\n\nInput data:\nMystery, \"The Hound\"\nSci-Fi, \"Dune\"\nMystery, \"Murder on Orient\"\nFantasy, \"The Hobbit\"\nSci-Fi, \"Neuromancer\"\nMystery, \"Big Sleep\"\n\nOutput format:\nEach line contains the genre, a colon, a space, and then the book titles separated by commas and spaces.\nExample line: Fantasy: The Hobbit\nPrint only genres that have at least one sale.\nOrder of genres: Alphabetical.\nOrder of books: As they appeared in the input.",
+   "expected_stdout": "Fantasy: The Hobbit\nMystery: The Hound, Murder on Orient, Big Sleep\nSci-Fi: Dune, Neuromancer\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0040",
+   "title": "Parking Lot Occupancy",
+   "prompt": "A parking lot attendant records cars by color. Given the following list of cars (color, license plate), group the license plates by color. Print each color in alphabetical order, followed by the license plates for that color in the order they appeared in the input.\n\nInput data:\nRed, \"ABC-123\"\nBlue, \"DEF-456\"\nRed, \"GHI-789\"\nBlack, \"JKL-012\"\nBlue, \"MNO-345\"\nRed, \"PQR-678\"\n\nOutput format:\nEach line contains the color, a colon, a space, and then the license plates separated by commas and spaces.\nExample line: Black: JKL-012\nPrint only colors that have at least one car.\nOrder of colors: Alphabetical.\nOrder of plates: As they appeared in the input.",
+   "expected_stdout": "Black: JKL-012\nBlue: DEF-456, MNO-345\nRed: ABC-123, GHI-789, PQR-678\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "collecting items into per-group lists from a fixed sequence of events (each item appended to its group's list, the groups held in a list of lists or keyed by name), then printing each group's list",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_append_store"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0041",
+   "title": "Cafe Order Ticket",
+   "prompt": "A cafe uses a compact digital ticket system. You have a list of drink orders. Each order is a record with three fields: 'id' (Int), 'drink' (Text), and 'price' (Real).\n\nData:\norders = [\n  {id: 101, drink: \"Latte\", price: 4.50},\n  {id: 102, drink: \"Tea\", price: 3.00},\n  {id: 103, drink: \"Coffee\", price: 3.50}\n]\n\nTask:\nPrint each order as a single JSON object on its own line. The keys must appear in this exact order: \"id\", \"drink\", \"price\". There must be no spaces after colons or commas within the JSON objects. Real numbers must be printed with exactly two decimal places.\n\nExpected Output Format (3 lines):\n{\"id\":101,\"drink\":\"Latte\",\"price\":4.50}\n{\"id\":102,\"drink\":\"Tea\",\"price\":3.00}\n{\"id\":103,\"drink\":\"Coffee\",\"price\":3.50}",
+   "expected_stdout": "{\"id\":101,\"drink\":\"Latte\",\"price\":4.50}\n{\"id\":102,\"drink\":\"Tea\",\"price\":3.00}\n{\"id\":103,\"drink\":\"Coffee\",\"price\":3.50}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0042",
+   "title": "Plant Care Log",
+   "prompt": "A gardener tracks watering schedules for houseplants. You have an array of plant records. Each record has 'name' (Text), 'last_watered' (Text, format YYYY-MM-DD), and 'days_until_next' (Int).\n\nData:\nplants = [\n  {name: \"Fern\", last_watered: \"2023-10-01\", days_until_next: 2},\n  {name: \"Cactus\", last_watered: \"2023-09-15\", days_until_next: 14},\n  {name: \"Basil\", last_watered: \"2023-10-05\", days_until_next: 1}\n]\n\nTask:\nPrint the entire collection as a single JSON array on one line. The keys within each object must be in the order: \"name\", \"last_watered\", \"days_until_next\". There must be no spaces after colons or commas. Do not pretty-print the array; it must be a single continuous line of text.\n\nExpected Output Format (1 line):\n[{\"name\":\"Fern\",\"last_watered\":\"2023-10-01\",\"days_until_next\":2},{\"name\":\"Cactus\",\"last_watered\":\"2023-09-15\",\"days_until_next\":14},{\"name\":\"Basil\",\"last_watered\":\"2023-10-05\",\"days_until_next\":1}]",
+   "expected_stdout": "[{\"name\":\"Fern\",\"last_watered\":\"2023-10-01\",\"days_until_next\":2},{\"name\":\"Cactus\",\"last_watered\":\"2023-09-15\",\"days_until_next\":14},{\"name\":\"Basil\",\"last_watered\":\"2023-10-05\",\"days_until_next\":1}]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0043",
+   "title": "Ferry Ticket Manifest",
+   "prompt": "A ferry captain needs to log passenger tickets for a short trip. You have a list of ticket records. Each record has 'seat' (Text), 'passenger' (Text), and 'fare' (Real).\n\nData:\ntickets = [\n  {seat: \"A1\", passenger: \"Alice\", fare: 15.00},\n  {seat: \"B2\", passenger: \"Bob\", fare: 12.50},\n  {seat: \"C3\", passenger: \"Charlie\", fare: 15.00}\n]\n\nTask:\nPrint each ticket as a JSON object on a separate line. The keys must be ordered: \"fare\", \"passenger\", \"seat\". There must be no spaces after colons or commas. Real numbers must be printed with exactly two decimal places.\n\nExpected Output Format (3 lines):\n{\"fare\":15.00,\"passenger\":\"Alice\",\"seat\":\"A1\"}\n{\"fare\":12.50,\"passenger\":\"Bob\",\"seat\":\"B2\"}\n{\"fare\":15.00,\"passenger\":\"Charlie\",\"seat\":\"C3\"}",
+   "expected_stdout": "{\"fare\":15.00,\"passenger\":\"Alice\",\"seat\":\"A1\"}\n{\"fare\":12.50,\"passenger\":\"Bob\",\"seat\":\"B2\"}\n{\"fare\":15.00,\"passenger\":\"Charlie\",\"seat\":\"C3\"}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0044",
+   "title": "School Locker Assignments",
+   "prompt": "A school administrator is exporting locker assignments to a digital system. You have a list of student records. Each record has 'student_id' (Int), 'locker' (Text), and 'grade' (Int).\n\nData:\nstudents = [\n  {student_id: 1001, locker: \"1A\", grade: 9},\n  {student_id: 1002, locker: \"2B\", grade: 10},\n  {student_id: 1003, locker: \"1C\", grade: 9}\n]\n\nTask:\nPrint each student record as a JSON object on its own line. The keys must appear in this order: \"grade\", \"locker\", \"student_id\". There must be no spaces after colons or commas.\n\nExpected Output Format (3 lines):\n{\"grade\":9,\"locker\":\"1A\",\"student_id\":1001}\n{\"grade\":10,\"locker\":\"2B\",\"student_id\":1002}\n{\"grade\":9,\"locker\":\"1C\",\"student_id\":1003}",
+   "expected_stdout": "{\"grade\":9,\"locker\":\"1A\",\"student_id\":1001}\n{\"grade\":10,\"locker\":\"2B\",\"student_id\":1002}\n{\"grade\":9,\"locker\":\"1C\",\"student_id\":1003}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0045",
+   "title": "Warehouse Pallet Log",
+   "prompt": "A warehouse manager records pallet placements. You have an array of pallet records. Each record has 'pallet_id' (Text), 'zone' (Text), and 'weight' (Real).\n\nData:\npallets = [\n  {pallet_id: \"P01\", zone: \"North\", weight: 120.5},\n  {pallet_id: \"P02\", zone: \"South\", weight: 95.25},\n  {pallet_id: \"P03\", zone: \"North\", weight: 110.0}\n]\n\nTask:\nPrint the entire collection as a single JSON array on one line. The keys within each object must be in the order: \"pallet_id\", \"weight\", \"zone\". There must be no spaces after colons or commas. Real numbers must be printed with exactly two decimal places.\n\nExpected Output Format (1 line):\n[{\"pallet_id\":\"P01\",\"weight\":120.50,\"zone\":\"North\"},{\"pallet_id\":\"P02\",\"weight\":95.25,\"zone\":\"South\"},{\"pallet_id\":\"P03\",\"weight\":110.00,\"zone\":\"North\"}]",
+   "expected_stdout": "[{\"pallet_id\":\"P01\",\"weight\":120.50,\"zone\":\"North\"},{\"pallet_id\":\"P02\",\"weight\":95.25,\"zone\":\"South\"},{\"pallet_id\":\"P03\",\"weight\":110.00,\"zone\":\"North\"}]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0046",
+   "title": "Restaurant Table Setup",
+   "prompt": "A restaurant host logs table configurations for the evening. You have a list of table records. Each record has 'table_number' (Int), 'seats' (Int), and 'status' (Text).\n\nData:\ntables = [\n  {table_number: 5, seats: 4, status: \"Ready\"},\n  {table_number: 6, seats: 2, status: \"Dirty\"},\n  {table_number: 7, seats: 6, status: \"Ready\"}\n]\n\nTask:\nPrint each table record as a JSON object on a separate line. The keys must be ordered: \"seats\", \"status\", \"table_number\". There must be no spaces after colons or commas.\n\nExpected Output Format (3 lines):\n{\"seats\":4,\"status\":\"Ready\",\"table_number\":5}\n{\"seats\":2,\"status\":\"Dirty\",\"table_number\":6}\n{\"seats\":6,\"status\":\"Ready\",\"table_number\":7}",
+   "expected_stdout": "{\"seats\":4,\"status\":\"Ready\",\"table_number\":5}\n{\"seats\":2,\"status\":\"Dirty\",\"table_number\":6}\n{\"seats\":6,\"status\":\"Ready\",\"table_number\":7}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0047",
+   "title": "Garden Bed Inventory",
+   "prompt": "A landscaper records plant counts in garden beds. You have an array of bed records. Each record has 'bed_name' (Text), 'plant_type' (Text), and 'count' (Int).\n\nData:\nbeds = [\n  {bed_name: \"East\", plant_type: \"Roses\", count: 12},\n  {bed_name: \"West\", plant_type: \"Tulips\", count: 25},\n  {bed_name: \"Center\", plant_type: \"Roses\", count: 8}\n]\n\nTask:\nPrint the entire collection as a single JSON array on one line. The keys within each object must be in the order: \"bed_name\", \"count\", \"plant_type\". There must be no spaces after colons or commas. The output must be a single line of text.\n\nExpected Output Format (1 line):\n[{\"bed_name\":\"East\",\"count\":12,\"plant_type\":\"Roses\"},{\"bed_name\":\"West\",\"count\":25,\"plant_type\":\"Tulips\"},{\"bed_name\":\"Center\",\"count\":8,\"plant_type\":\"Roses\"}]",
+   "expected_stdout": "[{\"bed_name\":\"East\",\"count\":12,\"plant_type\":\"Roses\"},{\"bed_name\":\"West\",\"count\":25,\"plant_type\":\"Tulips\"},{\"bed_name\":\"Center\",\"count\":8,\"plant_type\":\"Roses\"}]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "turning fixed records or lists into compact one-line JSON text (no spaces after commas or colons, object keys in a stated order, numbers as written), one JSON line per record or for the whole collection",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "toon_encode"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0048",
+   "title": "Robot Path Log",
+   "prompt": "Write a program that generates a JSON array string representing a robot's movement log. The log contains three objects, each with the keys 'cmd' (Text) and 'val' (Int).\n\nThe data for the three objects is as follows:\n1. Command: \"MOVE\" with value 10\n2. Command: \"TURN\\LEFT\" with value 90 (note the backslash in the text)\n3. Command: \"GRAB\" with value 1\n\nOutput the JSON array exactly as shown below, including all quotes, escapes, commas, and indentation. Use 2 spaces for indentation.\n\n[\n  {\n    \"cmd\": \"MOVE\",\n    \"val\": 10\n  },\n  {\n    \"cmd\": \"TURN\\\\LEFT\",\n    \"val\": 90\n  },\n  {\n    \"cmd\": \"GRAB\",\n    \"val\": 1\n  }\n]",
+   "expected_stdout": "[\n  {\n    \"cmd\": \"MOVE\",\n    \"val\": 10\n  },\n  {\n    \"cmd\": \"TURN\\\\LEFT\",\n    \"val\": 90\n  },\n  {\n    \"cmd\": \"GRAB\",\n    \"val\": 1\n  }\n]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0049",
+   "title": "Chess Move History",
+   "prompt": "Write a program that outputs a JSON object representing a chess player's move history. The object has one key 'moves' which maps to an array of two objects. Each move object has keys 'piece' (Text) and 'notation' (Text).\n\nData:\n1. Piece: \"King\", Notation: \"e1-g1\"\n2. Piece: \"Rook\", Notation: \"a1-a8\"\n\nThe second notation contains a hyphen, but to test escaping, assume the notation for the second move is actually stored as \"a1-a8\\n\" (including a literal newline character at the end). In JSON, newlines must be escaped as \\n.\n\nOutput the JSON exactly as follows (note the escaped newline in the second string):\n{\n  \"moves\": [\n    {\n      \"piece\": \"King\",\n      \"notation\": \"e1-g1\"\n    },\n    {\n      \"piece\": \"Rook\",\n      \"notation\": \"a1-a8\\n\"\n    }\n  ]\n}",
+   "expected_stdout": "{\n  \"moves\": [\n    {\n      \"piece\": \"King\",\n      \"notation\": \"e1-g1\"\n    },\n    {\n      \"piece\": \"Rook\",\n      \"notation\": \"a1-a8\\n\"\n    }\n  ]\n}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0050",
+   "title": "Vending Machine Error Log",
+   "prompt": "Write a program that generates a JSON array of error logs from a vending machine. Each log entry is an object with keys 'code' (Text) and 'msg' (Text).\n\nData:\n1. Code: \"E1\", Message: \"Coin jammed\"\n2. Code: \"E2\", Message: \"Check user\\\"s coin\"\n3. Code: \"E3\", Message: \"Sensor fail\"\n\nNote that the message for E2 contains a double quote character after 'user'. This must be escaped as \\\" in the JSON output.\n\nOutput format:\n[\n  {\n    \"code\": \"E1\",\n    \"msg\": \"Coin jammed\"\n  },\n  {\n    \"code\": \"E2\",\n    \"msg\": \"Check user\\\"s coin\"\n  },\n  {\n    \"code\": \"E3\",\n    \"msg\": \"Sensor fail\"\n  }\n]",
+   "expected_stdout": "[\n  {\n    \"code\": \"E1\",\n    \"msg\": \"Coin jammed\"\n  },\n  {\n    \"code\": \"E2\",\n    \"msg\": \"Check user\\\"s coin\"\n  },\n  {\n    \"code\": \"E3\",\n    \"msg\": \"Sensor fail\"\n  }\n]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0051",
+   "title": "Marathon Checkpoint",
+   "prompt": "Write a program that outputs a JSON object containing race checkpoint data. The object has a key 'checkpoints' mapping to an array of two objects. Each object has 'km' (Real) and 'label' (Text).\n\nData:\n1. km: 5.0, Label: \"Start\\Zone\"\n2. km: 10.0, Label: \"Hydration\"\n\nThe first label contains a backslash followed by 'Zone'. In JSON, backslashes must be escaped as \\\\.\n\nOutput format:\n{\n  \"checkpoints\": [\n    {\n      \"km\": 5.0,\n      \"label\": \"Start\\\\Zone\"\n    },\n    {\n      \"km\": 10.0,\n      \"label\": \"Hydration\"\n    }\n  ]\n}",
+   "expected_stdout": "{\n  \"checkpoints\": [\n    {\n      \"km\": 5.0,\n      \"label\": \"Start\\\\Zone\"\n    },\n    {\n      \"km\": 10.0,\n      \"label\": \"Hydration\"\n    }\n  ]\n}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0052",
+   "title": "School Exam Schedule",
+   "prompt": "Write a program that generates a JSON array for a school exam schedule. Each entry is an object with 'subject' (Text) and 'room' (Text).\n\nData:\n1. Subject: \"Math\", Room: \"101\"\n2. Subject: \"English\", Room: \"2\\\"B\"\n\nThe room name for English contains a double quote after '2'. This must be escaped as \\\" in the JSON output.\n\nOutput format:\n[\n  {\n    \"subject\": \"Math\",\n    \"room\": \"101\"\n  },\n  {\n    \"subject\": \"English\",\n    \"room\": \"2\\\"B\"\n  }\n]",
+   "expected_stdout": "[\n  {\n    \"subject\": \"Math\",\n    \"room\": \"101\"\n  },\n  {\n    \"subject\": \"English\",\n    \"room\": \"2\\\"B\"\n  }\n]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0053",
+   "title": "Chess Club Member",
+   "prompt": "Write a program that outputs a JSON object for a single chess club member. The object has keys 'name' (Text) and 'bio' (Text).\n\nData:\n1. Name: \"Alice\"\n2. Bio: \"Likes \\\"Fool's Mate\\\"\"\n\nThe bio contains double quotes around 'Fool's Mate'. These must be escaped as \\\" in the JSON output.\n\nOutput format:\n{\n  \"name\": \"Alice\",\n  \"bio\": \"Likes \\\"Fool's Mate\\\"\"\n}",
+   "expected_stdout": "{\n  \"name\": \"Alice\",\n  \"bio\": \"Likes \\\"Fool's Mate\\\"\"\n}\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0054",
+   "title": "Marathon Bib Numbers",
+   "prompt": "Write a program that generates a JSON array of runner bib numbers. Each object has 'name' (Text) and 'bib' (Int).\n\nData:\n1. Name: \"Bob\\nSmith\", Bib: 101\n2. Name: \"Jane\", Bib: 102\n\nThe first name contains a newline character between 'Bob' and 'Smith'. In JSON, this must be escaped as \\n.\n\nOutput format:\n[\n  {\n    \"name\": \"Bob\\nSmith\",\n    \"bib\": 101\n  },\n  {\n    \"name\": \"Jane\",\n    \"bib\": 102\n  }\n]",
+   "expected_stdout": "[\n  {\n    \"name\": \"Bob\\nSmith\",\n    \"bib\": 101\n  },\n  {\n    \"name\": \"Jane\",\n    \"bib\": 102\n  }\n]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing JSON text by hand for fixed strings that contain double quotes, backslashes or line breaks, escaping them correctly in a stated layout",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "json_escape"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0055",
+   "title": "Vending Machine Coin Tray Audit",
+   "prompt": "A vending machine has a single coin tray holding 8 coins. Each coin is represented by its weight in grams as an integer. The weights are: 5, 5, 5, 5, 5, 5, 5, 5. The machine expects each coin to weigh exactly 5 grams. Write a program that calculates the checksum of the tray. The checksum is defined as the sum of all byte values (weights) modulo 256. If the checksum equals 40 (which is 8 * 5 mod 256), the tray is valid; otherwise, it is invalid. Additionally, count how many coins have a weight equal to the expected value of 5. Output the results in the following exact format:\nLine 1: Checksum: <integer>\nLine 2: Valid Coins: <integer>\nLine 3: Status: <Valid or Invalid>",
+   "expected_stdout": "Checksum: 40\nValid Coins: 8\nStatus: Valid\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0056",
+   "title": "Print Shop Color Profile",
+   "prompt": "A print shop uses a 3-byte color profile for cyan ink. The profile bytes are stored in an array: [100, 150, 200]. To verify integrity, the shop calculates the XOR of all three bytes. Then, it sums the individual bytes. Write a program that outputs the XOR result and the sum. The output format must be exactly:\nLine 1: XOR: <integer>\nLine 2: Sum: <integer>\nNote: The XOR operation is performed sequentially: (byte[0] XOR byte[1]) XOR byte[2].",
+   "expected_stdout": "XOR: 58\nSum: 450\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0057",
+   "title": "Train Network Signal Code",
+   "prompt": "A train network uses a 4-byte signal code for safety checks. The code bytes are: [255, 0, 255, 0]. A 'balanced' signal is defined as one where the sum of the first two bytes equals the sum of the last two bytes. Write a program that calculates the total sum of all four bytes and checks if the signal is balanced. Output the results in this exact format:\nLine 1: Total Sum: <integer>\nLine 2: Balanced: <true or false>",
+   "expected_stdout": "Total Sum: 510\nBalanced: true\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0058",
+   "title": "Robot Grid Checksum",
+   "prompt": "A robot on a grid reads a 5-byte sensor packet to determine its next move. The packet bytes are: [1, 2, 3, 4, 5]. The robot calculates a 'motion checksum' by summing the bytes and taking the result modulo 10. If the checksum is 5, the robot moves forward; otherwise, it turns. Write a program to compute the checksum and determine the action. Output format:\nLine 1: Checksum: <integer>\nLine 2: Action: <Forward or Turn>",
+   "expected_stdout": "Checksum: 5\nAction: Forward\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0059",
+   "title": "Garden Moisture Byte Dump",
+   "prompt": "A garden sensor records soil moisture levels in 6-byte chunks. The latest chunk contains the values: [10, 20, 30, 40, 50, 60]. The system requires a 'hex dump' string for logging. Generate a string where each byte is represented as a two-digit hexadecimal number (uppercase, no prefix), separated by spaces. Also, calculate the average moisture level as a real number. Output format:\nLine 1: Hex Dump: <string>\nLine 2: Average: <real number with 2 decimal places>\nNote: Use standard integer-to-hex conversion (e.g., 10 becomes 0A).",
+   "expected_stdout": "Hex Dump: 0A 14 1E 28 32 3C\nAverage: 35.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0060",
+   "title": "Vending Machine Snack Code",
+   "prompt": "A vending machine assigns a 3-byte code to each snack slot. For slot A1, the code is [65, 66, 67] (which corresponds to ASCII 'A', 'B', 'C'). Write a program that verifies the code by checking if the bytes are in strictly ascending order. Also, calculate the sum of the bytes. Output format:\nLine 1: Ascending: <true or false>\nLine 2: Sum: <integer>",
+   "expected_stdout": "Ascending: true\nSum: 198\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0061",
+   "title": "Print Shop Paper Weight",
+   "prompt": "A print shop monitors paper batch weights using 4-byte records. The weights for a specific batch are: [500, 500, 500, 500]. The system flags a batch if the standard deviation of the bytes is zero. Since standard deviation is complex, use this simpler check: the batch is 'Uniform' if all bytes are identical. Otherwise, it is 'Varied'. Calculate the total weight (sum of bytes) and the status. Output format:\nLine 1: Total Weight: <integer>\nLine 2: Status: <Uniform or Varied>",
+   "expected_stdout": "Total Weight: 2000\nStatus: Uniform\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0062",
+   "title": "Train Network Wheel Sensor",
+   "prompt": "A train network uses a 6-byte wheel sensor reading to detect anomalies. The reading is: [100, 101, 102, 103, 104, 105]. The system calculates a 'drift' value, which is the difference between the maximum byte and the minimum byte in the array. If the drift is less than 10, the wheels are 'OK'; otherwise, they are 'Warning'. Output the drift and status. Format:\nLine 1: Drift: <integer>\nLine 2: Status: <OK or Warning>",
+   "expected_stdout": "Drift: 5\nStatus: OK\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "byte-level processing of short ASCII texts or fixed byte lists (checksums, byte sums, XOR of bytes, counting byte values, decimal or hex byte dumps)",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "mstream_bytes"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0063",
+   "title": "Lighthouse Keeper Shifts",
+   "prompt": "You are auditing the lighthouse keeper shifts. The data is a fixed array of records, each containing a keeper's name (Text), the number of night shifts worked (Int), and the number of safety checks performed (Int). \n\nDefine a helper function that computes a derived 'reliability score' for each keeper: the number of safety checks divided by the number of night shifts, formatted as a Real with 2 decimal places. If a keeper has 0 night shifts, the score is 0.00.\n\nRank the keepers by their reliability score in descending order. If two keepers have the same score, break the tie by sorting their names in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the keeper's name, a colon, a space, and then the formatted reliability score. Ensure there are no trailing spaces.",
+   "expected_stdout": "Grace: 3.00\nIvy: 3.00\nAlice: 2.50\nDiana: 2.50\nEve: 2.50\nBob: 2.00\nFrank: 2.00\nHenry: 2.00\nJack: 2.00\nCharlie: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0064",
+   "title": "Weather Station Calibration",
+   "prompt": "A weather station has collected data from three sensors. The data is a fixed array of records, each containing a sensor ID (Text), a temperature reading (Real), and a humidity reading (Real). \n\nDefine a helper function that computes a derived 'comfort index' for each sensor: the absolute difference between the temperature and the humidity. Format the result as a Real with 2 decimal places.\n\nRank the sensors by their comfort index in ascending order (lowest first). If two sensors have the same index, break the tie by sorting their sensor IDs in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the sensor ID, a colon, a space, and then the formatted comfort index. Ensure there are no trailing spaces.",
+   "expected_stdout": "C: 0.00\nB: 20.00\nA: 35.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0065",
+   "title": "Fitness Log Effort",
+   "prompt": "An athlete's fitness log contains a fixed array of workout records. Each record includes the workout type (Text), calories burned (Int), and minutes spent (Int). \n\nDefine a helper function that computes a derived 'efficiency rate' for each workout: calories burned divided by minutes spent. Format the result as a Real with 2 decimal places. If minutes spent is 0, the rate is 0.00.\n\nRank the workouts by their efficiency rate in descending order (highest first). If two workouts have the same rate, break the tie by sorting their workout types in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the workout type, a colon, a space, and then the formatted efficiency rate. Ensure there are no trailing spaces.",
+   "expected_stdout": "HIIT: 17.50\nBoxing: 15.00\nRowing: 12.00\nCycling: 10.00\nRunning: 10.00\nSwimming: 10.00\nWalking: 5.00\nWeightlifting: 5.00\nPilates: 2.67\nYoga: 1.67\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0066",
+   "title": "Marathon Bib Analysis",
+   "prompt": "A marathon organizer has a fixed array of participant records. Each record contains the bib number (Int), the name (Text), and the total finish time in minutes (Int). \n\nDefine a helper function that computes a derived 'pace score' for each participant: the total finish time divided by the bib number. Format the result as a Real with 2 decimal places. If the bib number is 0, the score is 0.00.\n\nRank the participants by their pace score in ascending order (lowest first). If two participants have the same score, break the tie by sorting their names in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the participant's name, a colon, a space, and then the formatted pace score. Ensure there are no trailing spaces.",
+   "expected_stdout": "Zoe: 0.00\nAlice: 2.97\nAnna: 2.97\nBob: 3.00\nCharlie: 3.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0067",
+   "title": "Library Book Circulation",
+   "prompt": "A library tracks book circulation with a fixed array of records. Each record includes the book title (Text), the number of times checked out (Int), and the number of days overdue (Int). \n\nDefine a helper function that computes a derived 'demand ratio' for each book: the number of checkouts divided by the number of overdue days. Format the result as a Real with 2 decimal places. If overdue days is 0, the ratio is 0.00.\n\nRank the books by their demand ratio in descending order (highest first). If two books have the same ratio, break the tie by sorting their titles in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the book title, a colon, a space, and then the formatted demand ratio. Ensure there are no trailing spaces.",
+   "expected_stdout": "1984: 5.00\nMoby Dick: 5.00\nThe Great Gatsby: 5.00\nWar and Peace: 5.00\nThe Catcher in the Rye: 4.00\nBrave New World: 2.00\nPride and Prejudice: 2.00\nTo Kill a Mockingbird: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0068",
+   "title": "Warehouse Pallet Weight",
+   "prompt": "A warehouse manager inspects a fixed array of pallet records. Each record contains the pallet ID (Text), the gross weight (Int), and the net weight (Int). \n\nDefine a helper function that computes a derived 'packaging ratio' for each pallet: the gross weight divided by the net weight. Format the result as a Real with 2 decimal places. If net weight is 0, the ratio is 0.00.\n\nRank the pallets by their packaging ratio in ascending order (lowest first). If two pallets have the same ratio, break the tie by sorting their pallet IDs in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the pallet ID, a colon, a space, and then the formatted packaging ratio. Ensure there are no trailing spaces.",
+   "expected_stdout": "P001: 2.00\nP002: 2.00\nP003: 2.00\nP004: 2.00\nP005: 2.00\nP006: 2.00\nP007: 2.00\nP008: 2.00\nP009: 2.00\nP010: 2.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0070",
+   "title": "Postman Route Efficiency",
+   "prompt": "A postman tracks daily routes with a fixed array of records. Each record contains the route name (Text), the number of packages delivered (Int), and the distance walked in steps (Int). \n\nDefine a helper function that computes a derived 'package density' for each route: the number of packages delivered divided by the distance walked. Format the result as a Real with 2 decimal places. If distance walked is 0, the density is 0.00.\n\nRank the routes by their package density in descending order (highest first). If two routes have the same density, break the tie by sorting their route names in ascending alphabetical order.\n\nPrint the ranked list. Each line should contain the route name, a colon, a space, and then the formatted package density. Ensure there are no trailing spaces.",
+   "expected_stdout": "Route G: 0.10\nRoute H: 0.10\nRoute C: 0.05\nRoute A: 0.02\nRoute B: 0.02\nRoute E: 0.02\nRoute F: 0.02\nRoute D: 0.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "ranking fixed records that also carry a method computing a derived value (a total, a label), by one field with a second field breaking ties (ascending or descending as stated), printing the ranked list with each record's derived value",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "sorted_by"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0071",
+   "title": "Ferry Manifest Update",
+   "prompt": "Create a record type 'FerryEntry' with fields 'id' (Int) and 'name' (Text). Create a record type 'AuditLog' with fields 'action' (Text) and 'detail' (Text). Initialize an array 'manifest' containing 5 FerryEntry records: {id: 101, name: \"Alice\"}, {id: 102, name: \"Bob\"}, {id: 103, name: \"Charlie\"}, {id: 104, name: \"David\"}, {id: 105, name: \"Eve\"}. Initialize an array 'logs' containing 3 AuditLog records: {action: \"LOAD\", detail: \"101\"}, {action: \"LOAD\", detail: \"102\"}, {action: \"FAIL\", detail: \"103\"}.\n\nWrite a function 'formatEntry' that takes a FerryEntry and returns a Text formatted as \"ID: [id] Name: [name]\".\n\nWrite a main program that:\n1. Opens a file named \"ferry_report.txt\" for writing. Write the header \"Ferry Manifest Report\" and a separator line \"-----------------\".\n2. Iterates through 'manifest' and writes each formatted entry to the file.\n3. Closes the file.\n4. Opens \"ferry_report.txt\" for appending. Write a new line \"Total Passengers: 5\" and a separator line \"-----------------\".\n5. Iterates through 'logs'. If the action is \"LOAD\", append \"Passenger [detail] loaded successfully.\" to the file. If the action is \"FAIL\", append \"Passenger [detail] loading failed.\" to the file.\n6. Attempts to write to a file named \"/nonexistent_dir/report.txt\" with the content \"Test Write\". Check if the write succeeded. If it failed, print \"Write error: Directory does not exist\".\n7. Reads the entire content of \"ferry_report.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Line Count: [number]\".",
+   "expected_stdout": "Write error: Directory does not exist\nLine Count: 12\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0072",
+   "title": "Mountain Hut Log",
+   "prompt": "Create a record type 'Hiker' with fields 'name' (Text) and 'weight' (Real). Create a record type 'CheckIn' with fields 'hikerName' (Text) and 'status' (Text). Initialize an array 'hikers' containing 4 Hiker records: {name: \"John\", weight: 70.5}, {name: \"Jane\", weight: 65.2}, {name: \"Bob\", weight: 80.0}, {name: \"Alice\", weight: 55.8}. Initialize an array 'checkIns' containing 3 CheckIn records: {hikerName: \"John\", status: \"OK\"}, {hikerName: \"Jane\", status: \"OK\"}, {hikerName: \"Bob\", status: \"WARN\"}.\n\nWrite a function 'formatWeight' that takes a Real and returns a Text with exactly 1 decimal place (e.g., \"70.5\").\n\nWrite a main program that:\n1. Opens a file named \"hut_log.txt\" for writing. Write the header \"Mountain Hut Check-In Log\".\n2. Iterates through 'hikers' and writes each as \"[name]: [weight] kg\" to the file.\n3. Closes the file.\n4. Opens \"hut_log.txt\" for appending. Write a blank line.\n5. Iterates through 'checkIns'. For each check-in, find the corresponding hiker in 'hikers'. If status is \"OK\", append \"[hikerName] check-in complete.\" to the file. If status is \"WARN\", append \"[hikerName] weight warning.\" to the file.\n6. Attempts to write to a file named \"/root/forbidden.txt\" with the content \"Access Denied Test\". Check if the write succeeded. If it failed, print \"Error: Cannot write to restricted path\".\n7. Reads the entire content of \"hut_log.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Total Lines: [number]\".",
+   "expected_stdout": "Error: Cannot write to restricted path\nTotal Lines: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0073",
+   "title": "Parking Garage Tickets",
+   "prompt": "Create a record type 'Ticket' with fields 'plate' (Text) and 'duration' (Int). Create a record type 'Payment' with fields 'plate' (Text) and 'amount' (Real). Initialize an array 'tickets' containing 4 Ticket records: {plate: \"ABC123\", duration: 2}, {plate: \"DEF456\", duration: 5}, {plate: \"GHI789\", duration: 1}, {plate: \"JKL012\", duration: 3}. Initialize an array 'payments' containing 3 Payment records: {plate: \"ABC123\", amount: 10.0}, {plate: \"DEF456\", amount: 25.0}, {plate: \"XYZ999\", amount: 5.0}.\n\nWrite a function 'formatTicket' that takes a Ticket and returns a Text formatted as \"Plate: [plate] Duration: [duration]h\".\n\nWrite a main program that:\n1. Opens a file named \"parking_log.txt\" for writing. Write the header \"Parking Garage Daily Log\".\n2. Iterates through 'tickets' and writes each formatted ticket to the file.\n3. Closes the file.\n4. Opens \"parking_log.txt\" for appending. Write a blank line.\n5. Iterates through 'payments'. Check if the plate exists in 'tickets'. If it exists, append \"Payment received for [plate]: $[amount]\" to the file (print amount with 2 decimal places). If it does not exist, append \"Warning: Payment for unknown plate [plate]\" to the file.\n6. Attempts to write to a file named \"/system/parking.txt\" with the content \"System Override\". Check if the write succeeded. If it failed, print \"Access Denied: System folder protected\".\n7. Reads the entire content of \"parking_log.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Log Entries: [number]\".",
+   "expected_stdout": "Access Denied: System folder protected\nLog Entries: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0074",
+   "title": "Recipe Book Index",
+   "prompt": "Create a record type 'Recipe' with fields 'title' (Text) and 'prepTime' (Int). Create a record type 'Review' with fields 'recipeTitle' (Text) and 'rating' (Int). Initialize an array 'recipes' containing 4 Recipe records: {title: \"Cake\", prepTime: 30}, {title: \"Salad\", prepTime: 10}, {title: \"Soup\", prepTime: 20}, {title: \"Pie\", prepTime: 45}. Initialize an array 'reviews' containing 3 Review records: {recipeTitle: \"Cake\", rating: 5}, {recipeTitle: \"Salad\", rating: 3}, {recipeTitle: \"Bread\", rating: 4}.\n\nWrite a function 'formatRecipe' that takes a Recipe and returns a Text formatted as \"[title] - Prep: [prepTime] min\".\n\nWrite a main program that:\n1. Opens a file named \"recipe_index.txt\" for writing. Write the header \"My Recipe Book\".\n2. Iterates through 'recipes' and writes each formatted recipe to the file.\n3. Closes the file.\n4. Opens \"recipe_index.txt\" for appending. Write a blank line.\n5. Iterates through 'reviews'. Check if the recipeTitle exists in 'recipes'. If it exists, append \"Review for [recipeTitle]: [rating] stars\" to the file. If it does not exist, append \"Note: No recipe found for [recipeTitle]\" to the file.\n6. Attempts to write to a file named \"/etc/recipes.txt\" with the content \"System Recipe\". Check if the write succeeded. If it failed, print \"Permission Error: Cannot write to system directory\".\n7. Reads the entire content of \"recipe_index.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Index Size: [number]\".",
+   "expected_stdout": "Permission Error: Cannot write to system directory\nIndex Size: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0075",
+   "title": "Warehouse Bin Audit",
+   "prompt": "Create a record type 'Bin' with fields 'id' (Int) and 'item' (Text). Create a record type 'Audit' with fields 'binId' (Int) and 'count' (Int). Initialize an array 'bins' containing 4 Bin records: {id: 101, item: \"Screws\"}, {id: 102, item: \"Bolts\"}, {id: 103, item: \"Nuts\"}, {id: 104, item: \"Washers\"}. Initialize an array 'audits' containing 3 Audit records: {binId: 101, count: 50}, {binId: 102, count: 30}, {binId: 105, count: 10}.\n\nWrite a function 'formatBin' that takes a Bin and returns a Text formatted as \"Bin [id]: [item]\".\n\nWrite a main program that:\n1. Opens a file named \"audit_report.txt\" for writing. Write the header \"Warehouse Bin Audit\".\n2. Iterates through 'bins' and writes each formatted bin to the file.\n3. Closes the file.\n4. Opens \"audit_report.txt\" for appending. Write a blank line.\n5. Iterates through 'audits'. Check if the binId exists in 'bins'. If it exists, append \"Audited Bin [binId]: Count [count]\" to the file. If it does not exist, append \"Error: Bin [binId] not found\" to the file.\n6. Attempts to write to a file named \"/tmp/restricted/audit.txt\" with the content \"Temp Audit\". Check if the write succeeded. If it failed, print \"Write Failed: Restricted temp directory\".\n7. Reads the entire content of \"audit_report.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Report Lines: [number]\".",
+   "expected_stdout": "Write Failed: Restricted temp directory\nReport Lines: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0076",
+   "title": "School Club Roster",
+   "prompt": "Create a record type 'Member' with fields 'name' (Text) and 'grade' (Int). Create a record type 'Attendance' with fields 'memberName' (Text) and 'present' (Bool). Initialize an array 'members' containing 4 Member records: {name: \"Alice\", grade: 9}, {name: \"Bob\", grade: 10}, {name: \"Charlie\", grade: 9}, {name: \"Diana\", grade: 11}. Initialize an array 'attendance' containing 3 Attendance records: {memberName: \"Alice\", present: true}, {memberName: \"Bob\", present: false}, {memberName: \"Eve\", present: true}.\n\nWrite a function 'formatMember' that takes a Member and returns a Text formatted as \"[name] (Grade [grade])\".\n\nWrite a main program that:\n1. Opens a file named \"club_roster.txt\" for writing. Write the header \"Chess Club Roster\".\n2. Iterates through 'members' and writes each formatted member to the file.\n3. Closes the file.\n4. Opens \"club_roster.txt\" for appending. Write a blank line.\n5. Iterates through 'attendance'. Check if the memberName exists in 'members'. If it exists, append \"Attendance for [memberName]: [present]\" to the file (print 'true' as 'Yes' and 'false' as 'No'). If it does not exist, append \"Unknown Member: [memberName]\" to the file.\n6. Attempts to write to a file named \"/school/admin/roster.txt\" with the content \"Admin Access\". Check if the write succeeded. If it failed, print \"Error: Admin directory locked\".\n7. Reads the entire content of \"club_roster.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Roster Lines: [number]\".",
+   "expected_stdout": "Error: Admin directory locked\nRoster Lines: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0077",
+   "title": "Garden Plant Tracker",
+   "prompt": "Create a record type 'Plant' with fields 'name' (Text) and 'waterNeeded' (Int). Create a record type 'WaterLog' with fields 'plantName' (Text) and 'amount' (Int). Initialize an array 'plants' containing 4 Plant records: {name: \"Rose\", waterNeeded: 2}, {name: \"Tulip\", waterNeeded: 1}, {name: \"Daisy\", waterNeeded: 2}, {name: \"Lily\", waterNeeded: 3}. Initialize an array 'waterLogs' containing 3 WaterLog records: {plantName: \"Rose\", amount: 2}, {plantName: \"Tulip\", amount: 1}, {plantName: \"Fern\", amount: 2}.\n\nWrite a function 'formatPlant' that takes a Plant and returns a Text formatted as \"[name]: Needs [waterNeeded] cups\".\n\nWrite a main program that:\n1. Opens a file named \"garden_log.txt\" for writing. Write the header \"Garden Watering Log\".\n2. Iterates through 'plants' and writes each formatted plant to the file.\n3. Closes the file.\n4. Opens \"garden_log.txt\" for appending. Write a blank line.\n5. Iterates through 'waterLogs'. Check if the plantName exists in 'plants'. If it exists, append \"Watered [plantName]: [amount] cups\" to the file. If it does not exist, append \"Warning: Unknown plant [plantName]\" to the file.\n6. Attempts to write to a file named \"/var/log/garden.txt\" with the content \"System Log\". Check if the write succeeded. If it failed, print \"Failure: Cannot access system log\".\n7. Reads the entire content of \"garden_log.txt\" as bytes, converts it to Text, and prints the total number of lines in the file.\n\nPrint the final line count as \"Log Size: [number]\".",
+   "expected_stdout": "Failure: Cannot access system log\nLog Size: 9\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "writing a small report to a named output file, appending more lines to it, attempting one write into a directory that does not exist and reporting that it failed, then printing what the file holds and its line count",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "try_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0078",
+   "title": "Robot Patrol Log",
+   "prompt": "A robot patrols a grid and logs its position at each checkpoint. The log contains entries with the checkpoint ID (integer) and the direction the robot was facing (string: 'N', 'S', 'E', 'W'). Process the following log entries in the order they appear. For each checkpoint ID that appears in the log, count how many times the robot visited that checkpoint and record the direction of the *last* visit to that checkpoint. Output the results sorted by checkpoint ID in ascending order. Each line should be formatted as 'ID:Count,Direction'. If a checkpoint ID appears only once, the last visit is that single entry. Use the following log data: [(101, 'N'), (102, 'E'), (101, 'S'), (103, 'W'), (102, 'N'), (101, 'W'), (103, 'S')]",
+   "expected_stdout": "101:3,W\n102:2,N\n103:2,S\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0079",
+   "title": "Recipe Ingredient Tracker",
+   "prompt": "A recipe book lists ingredients by a numeric ID and a category (string: 'Veg', 'Meat', 'Spice', 'Dairy'). Analyze the following list of ingredients used in a specific recipe. For each unique ingredient ID that appears, sum the numeric 'quantity' associated with it. Output the results sorted by ingredient ID in ascending order. Each line should be formatted as 'ID:Quantity'. If an ingredient ID does not appear, do not output it. Use the following data: [(1, 'Veg', 2), (2, 'Meat', 1), (1, 'Veg', 3), (3, 'Spice', 1), (2, 'Meat', 2), (4, 'Dairy', 1), (1, 'Veg', 1)]",
+   "expected_stdout": "1:6\n2:3\n3:1\n4:1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0080",
+   "title": "Board Game Score Summary",
+   "prompt": "In a board game, players earn points for completing objectives identified by an integer ID. The game log contains entries with the player ID (integer), objective ID (integer), and points earned (integer). Aggregate the total points earned by each player across all objectives. Output the results sorted by player ID in ascending order. Each line should be formatted as 'PlayerID:TotalPoints'. Use the following log data: [(1, 101, 5), (2, 101, 3), (1, 102, 10), (3, 101, 2), (2, 103, 4), (1, 101, 5), (3, 102, 8)]",
+   "expected_stdout": "1:20\n2:7\n3:10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0081",
+   "title": "School Attendance Counter",
+   "prompt": "A school records student attendance by class ID (integer) and status (string: 'Present', 'Absent', 'Late'). For each class ID that appears in the records, count the number of 'Present' statuses. Output the results sorted by class ID in ascending order. Each line should be formatted as 'ClassID:PresentCount'. If a class has no 'Present' statuses but appears in the log, output 0. Use the following data: [(10, 'Present'), (11, 'Absent'), (10, 'Present'), (10, 'Late'), (11, 'Present'), (12, 'Absent'), (10, 'Present'), (12, 'Present')]",
+   "expected_stdout": "10:3\n11:1\n12:1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0082",
+   "title": "Music Playlist Duration",
+   "prompt": "A music playlist has tracks identified by an integer track number and a duration in seconds. Group tracks by their genre (string: 'Rock', 'Jazz', 'Pop') and calculate the total duration for each genre. Output the results sorted by the first appearance of the genre in the playlist data. Each line should be formatted as 'Genre:TotalSeconds'. Use the following data: [(1, 'Rock', 180), (2, 'Jazz', 200), (3, 'Rock', 150), (4, 'Pop', 120), (5, 'Jazz', 240), (6, 'Rock', 170), (7, 'Pop', 130)]",
+   "expected_stdout": "Rock:500\nJazz:440\nPop:250\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0083",
+   "title": "Warehouse Item Weight",
+   "prompt": "A warehouse inventory list contains items with an item code (integer), weight (real number), and quantity (integer). Calculate the total weight for each item code by multiplying weight by quantity and summing these products for all entries with the same code. Output the results sorted by item code in ascending order. Each line should be formatted as 'Code:TotalWeight' with TotalWeight printed to 2 decimal places. Use the following data: [(100, 1.5, 2), (101, 2.3, 1), (100, 1.5, 3), (102, 0.8, 10), (101, 2.3, 2), (102, 0.8, 5)]",
+   "expected_stdout": "100:7.50\n101:6.90\n102:12.00\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0084",
+   "title": "Parking Lot Duration",
+   "prompt": "A parking lot records vehicles by an entry ID (integer) and a duration in minutes (integer). For each unique entry ID, find the maximum duration recorded for that ID. Output the results sorted by entry ID in ascending order. Each line should be formatted as 'EntryID:MaxDuration'. Use the following data: [(1, 30), (2, 45), (1, 60), (3, 20), (2, 40), (1, 50), (3, 25), (4, 15)]",
+   "expected_stdout": "1:60\n2:45\n3:25\n4:15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0085",
+   "title": "Fitness Rep Count",
+   "prompt": "A fitness log records exercises by an exercise ID (integer) and a rep count (integer). For each exercise ID, count the total number of sets (entries) performed. Output the results sorted by exercise ID in ascending order. Each line should be formatted as 'ExerciseID:SetCount'. Use the following data: [(1, 10), (2, 12), (1, 10), (3, 8), (1, 10), (2, 12), (3, 8), (4, 15), (1, 10), (2, 12)]",
+   "expected_stdout": "1:4\n2:3\n3:2\n4:1\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "counting, grouping or summing values keyed by integer ids or codes (room numbers, years, bib numbers, product numbers) over a fixed list; the task states the output order: first appearance or ascending id",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0086",
+   "title": "Chess Club Tournament Pairings",
+   "prompt": "A chess club is setting up a tournament. We have two fixed tables of data. The 'Players' table contains pairs of (player_id: Int, name: Text). The 'Matches' table contains pairs of (match_id: Int, player_id: Int).\n\nPlayers Table:\n1: \"Alice\"\n2: \"Bob\"\n3: \"Charlie\"\n4: \"Dana\"\n5: \"Eve\"\n\nMatches Table:\n101: 1\n102: 2\n103: 3\n104: 6\n105: 7\n\nTask:\n1. Identify player_ids that are in the Matches table but NOT in the Players table (orphans).\n2. Identify player_ids that are in the Players table but NOT in the Matches table (unmatched).\n3. Print the orphan IDs in ascending order. Each line should be formatted as: \"Orphan: [id]\"\n4. Print the unmatched IDs in ascending order. Each line should be formatted as: \"Unmatched: [id]\"\n5. If there are no orphans, print \"No orphans\". If there are no unmatched, print \"No unmatched\".\n\nOutput exactly the lines described above, in the order: Orphans first, then Unmatched.",
+   "expected_stdout": "Orphan: 6\nOrphan: 7\nUnmatched: 4\nUnmatched: 5\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0087",
+   "title": "Mountain Hut Supply List",
+   "prompt": "A mountain hut keeper checks supplies against a delivery manifest. We have two fixed tables. The 'Supplies' table contains pairs of (item_id: Int, weight: Real). The 'Manifest' table contains pairs of (item_id: Int, quantity: Int).\n\nSupplies Table:\n1: 1.5\n2: 2.2\n3: 0.5\n4: 3.0\n5: 1.0\n\nManifest Table:\n1: 10\n2: 5\n6: 2\n7: 1\n\nTask:\n1. Identify item_ids in Supplies that are NOT in the Manifest (unshipped items).\n2. Identify item_ids in Manifest that are NOT in Supplies (unknown items).\n3. Print the unshipped item IDs in ascending order. Each line: \"Unshipped: [id]\"\n4. Print the unknown item IDs in ascending order. Each line: \"Unknown: [id]\"\n5. If there are no unshipped items, print \"No unshipped\". If there are no unknown items, print \"No unknown\".\n\nOutput exactly the lines described, in the order: Unshipped first, then Unknown.",
+   "expected_stdout": "Unshipped: 3\nUnshipped: 4\nUnshipped: 5\nUnknown: 6\nUnknown: 7\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0088",
+   "title": "Train Network Station Stops",
+   "prompt": "A train network planner checks which stations are served by a specific line. We have two fixed tables. The 'Line' table contains pairs of (stop_index: Int, station_id: Int). The 'Stations' table contains pairs of (station_id: Int, name: Text).\n\nLine Table:\n1: 5\n2: 10\n3: 15\n4: 20\n5: 25\n6: 10\n\nStations Table:\n5: \"Central\"\n10: \"North\"\n15: \"East\"\n30: \"West\"\n35: \"South\"\n\nTask:\n1. Identify station_ids in the Line that are NOT in the Stations table (ghost stations).\n2. Identify station_ids in the Stations table that are NOT in the Line (unserved stations).\n3. Print the ghost station IDs in ascending order. Each line: \"Ghost: [id]\"\n4. Print the unserved station IDs in ascending order. Each line: \"Unserved: [id]\"\n5. If there are no ghost stations, print \"No ghosts\". If there are no unserved stations, print \"No unserved\".\n\nOutput exactly the lines described, in the order: Ghost first, then Unserved.",
+   "expected_stdout": "Ghost: 20\nGhost: 25\nUnserved: 30\nUnserved: 35\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0089",
+   "title": "Restaurant Table Reservation",
+   "prompt": "A restaurant manager compares reserved tables against available tables. We have two fixed tables. The 'Reservations' table contains pairs of (reservation_id: Int, table_id: Int). The 'Tables' table contains pairs of (table_id: Int, capacity: Int).\n\nReservations Table:\n1: 1\n2: 2\n3: 3\n4: 4\n5: 5\n6: 6\n\nTables Table:\n1: 2\n2: 4\n3: 4\n4: 6\n7: 8\n8: 2\n\nTask:\n1. Identify table_ids in Reservations that are NOT in the Tables list (missing tables).\n2. Identify table_ids in the Tables list that are NOT reserved (free tables).\n3. Print the missing table IDs in ascending order. Each line: \"Missing: [id]\"\n4. Print the free table IDs in ascending order. Each line: \"Free: [id]\"\n5. If there are no missing tables, print \"No missing\". If there are no free tables, print \"No free\".\n\nOutput exactly the lines described, in the order: Missing first, then Free.",
+   "expected_stdout": "Missing: 5\nMissing: 6\nFree: 7\nFree: 8\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0090",
+   "title": "School Club Member Roster",
+   "prompt": "A school club secretary checks attendance against the registered member list. We have two fixed tables. The 'Attendance' table contains pairs of (session_id: Int, student_id: Int). The 'Roster' table contains pairs of (student_id: Int, grade: Int).\n\nAttendance Table:\n1: 101\n2: 102\n3: 103\n4: 104\n5: 105\n6: 106\n\nRoster Table:\n101: 10\n102: 10\n104: 11\n105: 11\n107: 12\n108: 12\n\nTask:\n1. Identify student_ids in Attendance that are NOT in the Roster (unregistered).\n2. Identify student_ids in the Roster that are NOT in Attendance (absent).\n3. Print the unregistered student IDs in ascending order. Each line: \"Unregistered: [id]\"\n4. Print the absent student IDs in ascending order. Each line: \"Absent: [id]\"\n5. If there are no unregistered students, print \"No unregistered\". If there are no absent students, print \"No absent\".\n\nOutput exactly the lines described, in the order: Unregistered first, then Absent.",
+   "expected_stdout": "Unregistered: 103\nUnregistered: 106\nAbsent: 107\nAbsent: 108\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "two small fixed tables joined on an integer id (orders by customer number, readings by sensor number), reporting ids missing from either table explicitly, in a stated order",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "int_map_join"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0091",
+   "title": "Conveyor Belt Items",
+   "prompt": "A conveyor belt carries 8 boxes labeled 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H' in that order. You are to simulate three operations on the belt's state. The state is represented as a list of text values.\n\nOperation 1: Reverse the segment from index 1 to 5 (inclusive).\nOperation 2: Rotate the entire list to the left by 2 positions (the first two elements move to the end).\nOperation 3: Swap the neighbors at indices 2 and 3.\n\nPrint the initial state on the first line. After each operation, print the new state on a new line. Format each line as: 'State N: [item1, item2, ...]' where N is the step number (0 for initial, 1 for after op 1, etc.). Use comma and space as separators within the brackets.",
+   "expected_stdout": "State 0: [A, B, C, D, E, F, G, H]\nState 1: [A, F, E, D, C, B, G, H]\nState 2: [E, D, C, B, G, H, A, F]\nState 3: [E, D, B, C, G, H, A, F]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0092",
+   "title": "Library Shelf Order",
+   "prompt": "A librarian organizes books on a shelf using integer book IDs. The initial order of 6 books is: 10, 20, 30, 40, 50, 60.\n\nPerform the following steps in order:\n1. Reverse the subarray from index 0 to 2 (inclusive).\n2. Swap the elements at index 1 and index 4.\n3. Rotate the entire array to the right by 1 position (the last element moves to the front).\n\nPrint the initial state on the first line, followed by the state after each step. Use the format: 'Step K: v1 v2 v3 v4 v5 v6' where K is the step number (0 for initial, 1, 2, 3). Separate values with a single space.",
+   "expected_stdout": "Step 0: 10 20 30 40 50 60\nStep 1: 30 20 10 40 50 60\nStep 2: 30 50 10 40 20 60\nStep 3: 60 30 50 10 40 20\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0093",
+   "title": "Cafe Drink Queue",
+   "prompt": "A cafe tracks the order of drinks to be prepared. The queue holds 7 drink types as integers: 1 (Coffee), 2 (Tea), 3 (Juice), 4 (Coffee), 5 (Tea), 6 (Juice), 7 (Coffee).\n\nExecute these transformations on the queue list:\n1. Reverse the segment from index 2 to 5 (inclusive).\n2. Swap the neighbors at indices 0 and 1.\n3. Rotate the list to the left by 3 positions.\n\nOutput the initial queue, then the queue after each operation. Each line should start with 'Queue ' followed by the step number (0 to 3), then a colon, a space, and the values separated by commas and spaces: 'v1, v2, ...'.",
+   "expected_stdout": "Queue 0: 1, 2, 3, 4, 5, 6, 7\nQueue 1: 1, 2, 6, 5, 4, 3, 7\nQueue 2: 2, 1, 6, 5, 4, 3, 7\nQueue 3: 5, 4, 3, 7, 2, 1, 6\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0094",
+   "title": "Garden Row Plants",
+   "prompt": "A gardener checks the height of 5 plants in a row. The heights in cm are: 10, 15, 20, 15, 10.\n\nApply these changes to the list of heights:\n1. Swap the elements at index 1 and index 3.\n2. Reverse the entire list.\n3. Clamp the value at index 2 to be at least 12 (if it is less than 12, set it to 12; otherwise leave it). Note: The clamping applies to the current value at that index in the modified list.\n\nPrint the initial state, then the state after each of the three steps. Format: 'Row K: h1 h2 h3 h4 h5' where K is 0 for initial, 1, 2, 3. Separate integers with single spaces.",
+   "expected_stdout": "Row 0: 10 15 20 15 10\nRow 1: 10 15 20 15 10\nRow 2: 10 15 20 15 10\nRow 3: 10 15 20 15 10\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0095",
+   "title": "Parking Lot Spaces",
+   "prompt": "A parking garage has 6 spaces in a row, represented by text codes: 'E' for Empty, 'C' for Car, 'T' for Truck. The initial configuration is: 'C', 'E', 'T', 'E', 'C', 'E'.\n\nPerform the following rearrangements:\n1. Reverse the segment from index 1 to 4 (inclusive).\n2. Swap the neighbors at indices 0 and 1.\n3. Rotate the entire array to the right by 2 positions.\n\nDisplay the initial configuration and the configuration after each step. Use the format: 'Lot K: c1 c2 c3 c4 c5 c6' where K is 0 to 3. Codes are separated by single spaces.",
+   "expected_stdout": "Lot 0: C E T E C E\nLot 1: C C E T E E\nLot 2: C C E T E E\nLot 3: E E C C E T\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0096",
+   "title": "Music Playlist Shuffle",
+   "prompt": "A DJ has a playlist of 8 song IDs (integers): 101, 102, 103, 104, 105, 106, 107, 108.\n\nApply these operations to the playlist array:\n1. Reverse the subarray from index 3 to 6 (inclusive).\n2. Swap the elements at index 0 and index 7.\n3. Rotate the list to the left by 1 position.\n\nPrint the initial playlist, followed by the playlist after each operation. Format each line as 'Playlist K: [v1, v2, ..., v8]' where K is 0, 1, 2, 3. Include the square brackets and comma-space separators inside.",
+   "expected_stdout": "Playlist 0: [101, 102, 103, 104, 105, 106, 107, 108]\nPlaylist 1: [101, 102, 103, 107, 106, 105, 104, 108]\nPlaylist 2: [108, 102, 103, 107, 106, 105, 104, 101]\nPlaylist 3: [102, 103, 107, 106, 105, 104, 101, 108]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0097",
+   "title": "School Bus Stops",
+   "prompt": "A school bus route has 4 stops recorded as integers representing student counts: 12, 18, 6, 24.\n\nPerform these adjustments on the list:\n1. Swap the neighbors at indices 1 and 2.\n2. Reverse the entire list.\n3. Clamp the value at index 3 to a maximum of 20 (if it is greater than 20, set it to 20; otherwise leave it).\n\nOutput the initial state and the state after each step. Use the format: 'Stop K: v1 v2 v3 v4' where K is 0 to 3. Values are separated by single spaces.",
+   "expected_stdout": "Stop 0: 12 18 6 24\nStop 1: 12 6 18 24\nStop 2: 24 18 6 12\nStop 3: 24 18 6 12\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "a helper procedure that updates or rearranges a list in place (reverse a segment, rotate, clamp, normalise, swap neighbours), applied several times to the same list, printing the list after each step",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "array_param_inplace"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0098",
+   "title": "Aquarium Filter Media Swap",
+   "prompt": "You are managing a cylindrical aquarium filter column represented as a list of integers where 1 represents a sponge pad and 0 represents a carbon block. The current state of the filter column is stored in an integer array `filterState` with the values: [1, 1, 1, 0, 0, 0, 1, 1].\n\nYou need to replace specific runs of consecutive identical elements with different values based on a maintenance schedule. Implement a helper function that takes the current array, a start index, an end index (inclusive), and a replacement value. It should print the array state after the replacement in the format: `Step <n>: [<v1>, <v2>, ...]`.\n\nPerform the following replacements in order:\n1. Replace indices 0 to 2 (the first run of sponges) with 0 (carbon).\n2. Replace indices 3 to 5 (the run of carbon) with 1 (sponge).\n3. Replace indices 6 to 7 (the last run of sponges) with 0 (carbon).\n\nPrint the state after each step. Do not print the initial state. Ensure exactly one space after the colon and no spaces inside the brackets other than after commas.",
+   "expected_stdout": "Step 1: [0, 0, 0, 0, 0, 0, 1, 1]\nStep 2: [0, 0, 0, 1, 1, 1, 1, 1]\nStep 3: [0, 0, 0, 1, 1, 1, 0, 0]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0099",
+   "title": "Recipe Book Ingredient Edit",
+   "prompt": "A recipe book label is stored as a text string `recipeLabel` with the value `\"SALT-SUGAR-FLOUR\"`. You need to update the label by replacing specific segments of characters. Implement a helper function that accepts the current text, a start index, an end index (inclusive), and a new text segment to insert. It should print the updated label in the format: `Edit <n>: <text>`.\n\nPerform the following edits in order:\n1. Replace the segment at indices 0 to 3 (`\"SALT\"`) with `\"PEPPER\"`.\n2. Replace the segment at indices 7 to 11 (`\"SUGAR\"`) with `\"HONEY\"`.\n3. Replace the segment at indices 13 to 17 (`\"FLOUR\"`) with `\"RICE\"`.\n\nPrint the state after each edit. Do not print the initial state. Ensure exactly one space after the colon.",
+   "expected_stdout": "Edit 1: PEPPER-SUGAR-FLOUR\nEdit 2: PEPPER-HONEY-FLOUR\nEdit 3: PEPPER-HONEY-RICE\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0100",
+   "title": "School Timetable Block Change",
+   "prompt": "A school timetable for one day is represented as an array of 6 integers representing class periods, where 1 is Math, 2 is Science, and 3 is History. The initial timetable is: [1, 1, 2, 2, 2, 3].\n\nThe administration requires swapping specific blocks of consecutive classes. Implement a helper function that takes the current timetable array, a start index, an end index (inclusive), and a new class type integer. It should print the timetable after each change in the format: `Periods: [<v1>, <v2>, ...]`.\n\nPerform the following changes in order:\n1. Replace the Math block at indices 0 to 1 with Science (2).\n2. Replace the Science block at indices 2 to 4 with History (3).\n3. Replace the History block at indices 3 to 5 with Math (1).\n\nPrint the state after each change. Do not print the initial state. Ensure exactly one space after the colon and standard comma separation in arrays.",
+   "expected_stdout": "Periods: [2, 2, 2, 2, 2, 3]\nPeriods: [2, 2, 3, 3, 3, 3]\nPeriods: [2, 2, 3, 1, 1, 1]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0102",
+   "title": "Train Network Signal Light Sequence",
+   "prompt": "A sequence of traffic signals along a train track is represented as an array of 8 integers: 1 for Green, 2 for Yellow, and 3 for Red. The initial sequence is: [1, 1, 1, 2, 2, 3, 3, 3].\n\nYou are tasked with changing specific runs of lights to ensure safety protocols. Implement a helper function that takes the current array, a start index, an end index (inclusive), and a new light color integer. It should print the sequence after each change in the format: `Sequence: [<v1>, <v2>, ...]`.\n\nPerform the following changes in order:\n1. Replace the Green block at indices 0 to 2 with Yellow (2).\n2. Replace the Yellow block at indices 3 to 4 with Red (3).\n3. Replace the Red block at indices 6 to 7 with Green (1).\n\nPrint the state after each change. Do not print the initial state. Ensure exactly one space after the colon and standard comma separation in arrays.",
+   "expected_stdout": "Sequence: [2, 2, 2, 2, 2, 3, 3, 3]\nSequence: [2, 2, 2, 3, 3, 3, 3, 3]\nSequence: [2, 2, 2, 3, 3, 3, 1, 1]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0103",
+   "title": "Music Playlist Genre Tags",
+   "prompt": "A music playlist is represented as an array of 5 text strings, each being a short genre tag. The initial tags are: `\"Rock\"`, `\"Rock\"`, `\"Jazz\"`, `\"Jazz\"`, `\"Pop\"`.\n\nThe curator wants to update specific consecutive tags. Implement a helper function that takes the current array of strings, a start index, an end index (inclusive), and a new tag string. It should print the playlist after each update in the format: `Tags: \"<t1>\", \"<t2>\", ...`.\n\nPerform the following updates in order:\n1. Replace indices 0 to 1 (`\"Rock\"`, `\"Rock\"`) with `\"Metal\"`.\n2. Replace indices 2 to 3 (`\"Jazz\"`, `\"Jazz\"`) with `\"Blues\"`.\n3. Replace index 4 (`\"Pop\"`) with `\"Funk\"`.\n\nPrint the state after each update. Do not print the initial state. Ensure exactly one space after the colon and each tag is enclosed in double quotes separated by comma and space.",
+   "expected_stdout": "Tags: \"Metal\", \"Metal\", \"Jazz\", \"Jazz\", \"Pop\"\nTags: \"Metal\", \"Metal\", \"Blues\", \"Blues\", \"Pop\"\nTags: \"Metal\", \"Metal\", \"Blues\", \"Blues\", \"Funk\"\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0104",
+   "title": "Warehouse Bin Status Codes",
+   "prompt": "A row of warehouse bins is represented as a text string `binStatus` with the value `\"F-F-F-E-E-O-O-O\"` where F is Full, E is Empty, and O is Out-of-service. \n\nYou need to update the status of specific consecutive bins. Implement a helper function that takes the current string, a start index, an end index (inclusive), and a new status character string (which may be longer than the replaced segment). It should print the status after each update in the format: `Status <n>: <string>`.\n\nPerform the following updates in order:\n1. Replace indices 0 to 2 (`\"F-F\"`) with `\"E\"`.\n2. Replace indices 5 to 7 (`\"E-E\"`) with `\"F-F\"`.\n3. Replace indices 9 to 13 (`\"O-O-O\"`) with `\"F\"`.\n\nPrint the state after each update. Do not print the initial state. Ensure exactly one space after the colon.",
+   "expected_stdout": "Status 1: E-F-E-E-O-O-O\nStatus 2: E-F-EF-FO-O-O\nStatus 3: E-F-EF-FOF\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0105",
+   "title": "Robot Arm Joint Angle Calibration",
+   "prompt": "A robot arm has 4 joints, and their current calibration offsets are stored in an array of Real numbers: [10.0, 10.0, 15.5, 15.5].\n\nYou need to adjust specific runs of joints to new calibration values. Implement a helper function that takes the current array of Reals, a start index, an end index (inclusive), and a new Real value. It should print the array after each adjustment in the format: `Joints: [<v1>, <v2>, ...]`.\n\nPerform the following adjustments in order:\n1. Replace indices 0 to 1 with 12.5.\n2. Replace indices 2 to 3 with 18.0.\n3. Replace indices 1 to 2 with 14.2.\n\nPrint the state after each adjustment. Do not print the initial state. Ensure exactly one space after the colon and print each Real number with exactly 1 decimal place.",
+   "expected_stdout": "Joints: [12.5, 12.5, 15.5, 15.5]\nJoints: [12.5, 12.5, 18.0, 18.0]\nJoints: [12.5, 14.2, 14.2, 18.0]\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "replacing a run of consecutive elements of a list, or of characters in a short code or label, at stated positions, printing the result after each replacement",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "slice_write"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0106",
+   "title": "Garden Seed Packet Sizes",
+   "prompt": "A gardener has a sorted list of seed packet weights (in grams) measured by a digital scale. The weights are: [10, 12, 12, 15, 18, 20, 20, 22, 25, 30, 30, 35, 40, 45, 50]. The gardener wants to answer three queries for each of the following target weights: [12, 27, 40, 5].\n\nFor each query value Q:\n1. Determine if Q is present in the list.\n2. If present, find the index of its first occurrence (0-based).\n3. If not present, find the index where Q would be inserted to maintain sorted order (this is the number of elements strictly less than Q).\n\nPrint the distinct weights from the original list in ascending order, separated by commas.\nThen, for each query, print a line in the format: \"Query [Q]: Present=[Yes/No], Index=[i]\"\nwhere i is the 0-based index found in steps 2 or 3.\n\nOutput format:\nLine 1: Distinct weights comma-separated (e.g., 10,12,15,...)\nLine 2: Query 12: Present=Yes, Index=1\nLine 3: Query 27: Present=No, Index=8\nLine 4: Query 40: Present=Yes, Index=12\nLine 5: Query 5: Present=No, Index=0",
+   "expected_stdout": "10,12,15,18,20,22,25,30,35,40,45,50\nQuery 12: Present=Yes, Index=1\nQuery 27: Present=No, Index=9\nQuery 40: Present=Yes, Index=12\nQuery 5: Present=No, Index=0\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0107",
+   "title": "Museum Artifact Heights",
+   "prompt": "A museum curator has recorded the heights (in centimeters) of a collection of vases in a sorted array: [15, 15, 18, 20, 22, 22, 25, 28, 30, 32, 35, 35, 40, 45, 50]. The curator needs to check availability for specific height requirements for new displays. The query heights are: [22, 33, 15, 48].\n\nFor each query height H:\n1. Check if H exists in the array.\n2. If it exists, report the index of its first occurrence.\n3. If it does not exist, report the index where it would be inserted to keep the list sorted.\n\nAdditionally, list the unique heights present in the collection in ascending order.\n\nOutput format:\nLine 1: Unique heights separated by spaces (e.g., 15 18 20 ...)\nLine 2: Height 22: Found at index 4\nLine 3: Height 33: Insert at index 9\nLine 4: Height 15: Found at index 0\nLine 5: Height 48: Insert at index 14\n\nNote: If found, print \"Found at index i\". If not found, print \"Insert at index i\".",
+   "expected_stdout": "15 18 20 22 25 28 30 32 35 40 45 50\nHeight 22: Found at index 4\nHeight 33: Insert at index 10\nHeight 15: Found at index 0\nHeight 48: Insert at index 14\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0108",
+   "title": "Ferry Ticket Prices",
+   "prompt": "A ferry service maintains a sorted list of standard ticket prices (in dollars) for various routes: [10, 12, 12, 15, 18, 20, 25, 25, 30, 35, 40, 45, 50, 55, 60]. A customer service agent receives inquiries about specific prices. The queried prices are: [25, 33, 10, 70].\n\nFor each queried price P:\n1. Determine if P is in the price list.\n2. If yes, find the 0-based index of the first occurrence.\n3. If no, find the 0-based index where P would be inserted to maintain ascending order.\n\nAlso, extract the distinct prices from the original list.\n\nOutput format:\nLine 1: Distinct prices separated by commas (e.g., 10,12,15,...)\nLine 2: Price 25: Present, Index 6\nLine 3: Price 33: Absent, Insert Index 9\nLine 4: Price 10: Present, Index 0\nLine 5: Price 70: Absent, Insert Index 15",
+   "expected_stdout": "10,12,15,18,20,25,30,35,40,45,50,55,60\nPrice 25: Present, Index 6\nPrice 33: Absent, Insert Index 9\nPrice 10: Present, Index 0\nPrice 70: Absent, Insert Index 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0109",
+   "title": "Chess Club Rating List",
+   "prompt": "A chess club keeps a sorted array of member ratings (integers): [1200, 1350, 1350, 1420, 1500, 1500, 1500, 1650, 1800, 1950, 2000, 2100, 2250, 2400, 2500]. The club secretary needs to verify if certain ratings exist in the database and find their positions for statistical analysis. The ratings to check are: [1500, 1700, 1200, 2600].\n\nFor each rating R:\n1. Check presence in the list.\n2. If present, get the index of the first occurrence.\n3. If absent, get the insertion index to keep the list sorted.\n\nPrint the unique ratings from the club list.\n\nOutput format:\nLine 1: Unique ratings separated by spaces (e.g., 1200 1350 ...)\nLine 2: Rating 1500: Exists at index 4\nLine 3: Rating 1700: Missing, insert at index 8\nLine 4: Rating 1200: Exists at index 0\nLine 5: Rating 2600: Missing, insert at index 15",
+   "expected_stdout": "1200 1350 1420 1500 1650 1800 1950 2000 2100 2250 2400 2500\nRating 1500: Exists at index 4\nRating 1700: Missing, insert at index 8\nRating 1200: Exists at index 0\nRating 2600: Missing, insert at index 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0110",
+   "title": "Mountain Hut Elevations",
+   "prompt": "A mountain hut registry lists the elevations (in meters) of various peaks in a sorted array: [2000, 2100, 2100, 2250, 2300, 2400, 2400, 2550, 2700, 2800, 2900, 3000, 3150, 3300, 3500]. A hiker wants to know about specific elevations: [2400, 2600, 2000, 3600].\n\nFor each elevation E:\n1. Determine if E is in the array.\n2. If yes, report the 0-based index of the first occurrence.\n3. If no, report the 0-based index where E would be inserted.\n\nList the distinct elevations from the original registry.\n\nOutput format:\nLine 1: Distinct elevations separated by commas (e.g., 2000,2100,...)\nLine 2: Elevation 2400: Found, Index 5\nLine 3: Elevation 2600: Not Found, Insert Index 8\nLine 4: Elevation 2000: Found, Index 0\nLine 5: Elevation 3600: Not Found, Insert Index 15",
+   "expected_stdout": "2000,2100,2250,2300,2400,2550,2700,2800,2900,3000,3150,3300,3500\nElevation 2400: Found, Index 5\nElevation 2600: Not Found, Insert Index 8\nElevation 2000: Found, Index 0\nElevation 3600: Not Found, Insert Index 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0111",
+   "title": "Parking Lot Space Numbers",
+   "prompt": "A parking garage has a sorted list of occupied space numbers: [1, 2, 5, 5, 8, 10, 12, 12, 15, 18, 20, 22, 25, 28, 30]. A security guard checks specific space numbers for vehicle registration verification. The numbers to check are: [12, 14, 1, 35].\n\nFor each space number S:\n1. Determine if S is in the list.\n2. If yes, return the index of its first occurrence.\n3. If no, return the index where S would be inserted to keep the list sorted.\n\nList the unique occupied space numbers.\n\nOutput format:\nLine 1: Unique spaces separated by commas (e.g., 1,2,5,...)\nLine 2: Space 12: Found, Index 6\nLine 3: Space 14: Missing, Insert Index 8\nLine 4: Space 1: Found, Index 0\nLine 5: Space 35: Missing, Insert Index 15",
+   "expected_stdout": "1,2,5,8,10,12,15,18,20,22,25,28,30\nSpace 12: Found, Index 6\nSpace 14: Missing, Insert Index 8\nSpace 1: Found, Index 0\nSpace 35: Missing, Insert Index 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  },
+  {
+   "id": "dst_fl12_20261212_0112",
+   "title": "Recipe Ingredient Weights",
+   "prompt": "A baker has a sorted list of ingredient weights (in grams) used in standard recipes: [50, 75, 75, 100, 125, 150, 150, 175, 200, 225, 250, 275, 300, 350, 400]. The baker wants to verify if specific weights are available in the bulk storage. The weights to check are: [150, 180, 50, 450].\n\nFor each weight W:\n1. Check if W is present in the list.\n2. If present, find the index of the first occurrence.\n3. If not present, find the index where W would be inserted to maintain sorted order.\n\nPrint the distinct weights from the original list.\n\nOutput format:\nLine 1: Distinct weights separated by spaces (e.g., 50 75 100 ...)\nLine 2: Weight 150: Present, Index 5\nLine 3: Weight 180: Absent, Insert Index 7\nLine 4: Weight 50: Present, Index 0\nLine 5: Weight 450: Absent, Insert Index 15",
+   "expected_stdout": "50 75 100 125 150 175 200 225 250 275 300 350 400\nWeight 150: Present, Index 5\nWeight 180: Absent, Insert Index 8\nWeight 50: Present, Index 0\nWeight 450: Absent, Insert Index 15\n",
+   "hide_expected_stdout": false,
+   "reference_solution": "",
+   "category": "queries against a sorted list of numbers: whether each query value is present and at which position, where a value would be inserted to keep the order, and the distinct values of a list with repeats",
+   "achievability": "python-agreed-candidate",
+   "features": [
+    "list_builtins"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+ "_note": "I9-F's spec writer (D126): DeepSeek V4.1 Flash through OpenRouter (key from the environment variable OPENROUTER_API_KEY), pinned to one endpoint with fallbacks off, reasoning at medium effort. A third model family: neither under test nor a judge. The category file's spec_call temperature and seeds apply (generate --specs-only).",
+ "destinations": [
+  {
+   "id": "writer-deepseek-v4.1-flash",
+   "type": "openai_chat_completions",
+   "base_url": "https://openrouter.ai/api/v1",
+   "api_key_env": "OPENROUTER_API_KEY",
+   "model": "deepseek/deepseek-v4.1-flash",
+   "temperature": 0.8,
+   "max_output_tokens": 16000,
+   "request_timeout_seconds": 900,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 10,
+   "extra_body": {
+    "provider": {
+     "order": [
+      "deepinfra/fp8"
+     ],
+     "allow_fallbacks": false
+    },
+    "reasoning": {
+     "effort": "medium"
+    }
+   }
+  }
+ ]
+}

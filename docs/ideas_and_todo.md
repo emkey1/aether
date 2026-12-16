@@ -3257,7 +3257,7 @@ Update a row and the roadmap's "Where we are" together.
 | I6 | The 32 GB consumer desktop (I6a, I6b) | I6a done 2026-11-29: does not fit, because the Ollama runner's memory grew in the repeat (`training/training_runs/i6a-desktop32-gemma4-12b-v3-q8/README.md`); I6b not run | Q28 | |
 | I7 | Whether contracts turn silent wrong answers into stops | open | B7, DG2 | |
 | I8 | Format cost | open; step 0 tabulated 2026-11-28 (`results/decisions/i8_format_step0_2026-11-28.md`) | B2 | |
-| I9 | Open-ended programs: what a model writes when it chooses the program | open; proposed and adopted 2026-11-28 (D98), not started | Q33 (decided); Q29's oracle (I1), B5 | |
+| I9 | Open-ended programs: what a model writes when it chooses the program | open; adopted 2026-11-28 (D98); started 2026-12-11 ahead of B5 and I1 (D125): category file `bench/open_programs/categories-20261211.json`, tool `tools/aether_open_programs.py`; I9-F, the fixed-specification form, decides since 2026-12-14 (D126): `bench/open_programs/fixed-20261214.json` | Q33 (decided) | |
 
 Two entries of the review of 2026-11-24 are not items:
 - "PAR-001 reads names, not aliases" is the roadmap's parked row "A fix for the par alias race".

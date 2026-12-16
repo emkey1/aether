@@ -26,13 +26,11 @@ forms (`lang12`) and the 826 fresh tasks. `run.resolved.json` is the run as trai
 
 ## Where the rest is
 
-These are on pushed branches, not yet on `main`:
-
-- **The run and its data** (branch `feature-tasks-1-2`): `training/config/runs/qwen38-flash-next-v2.json`, the
-  dataset `training/datasets/v3f-20261213/` and the plan `training/PLAN-v3f-coverage.md`.
-- **The I9-F programs and report** (branch `i9-open-programs`): `bench/open_programs/runs-fixed-20261214/`, with the
-  readings in `bench/open_programs/README.md`.
-- **The model cards** (branch `i9-open-programs`): `training/config/hf_release/README.q38fn.gguf.md` and
+- **The run and its data:** `training/config/runs/qwen38-flash-next-v2.json`, the dataset
+  `training/datasets/v3f-20261213/` and the plan `training/PLAN-v3f-coverage.md`.
+- **The I9-F programs and report:** `bench/open_programs/runs-fixed-20261214/`, with the readings in
+  `bench/open_programs/README.md`.
+- **The model cards:** `training/config/hf_release/README.q38fn.gguf.md` and
   `README.q38fn.lora.md`.
 
 ## Released on Hugging Face (2026-12-16)

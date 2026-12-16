@@ -1033,6 +1033,57 @@ def load_trainer():
     return module
 
 
+class TrainerTextTokenizerTests(unittest.TestCase):
+    """The tokenizer that renders the training text: Qwen4-35B-A3B loads from its top level with no chat template
+    (a tiktoken vocabulary) and keeps the template in tokenizer-compat/. Its fit test died in 35 s on that, 2026-12-10."""
+
+    def load(self, model_dir: pathlib.Path, top_template):
+        import contextlib
+        import io
+        from unittest import mock
+        seen = []
+
+        class Auto:
+            @classmethod
+            def from_pretrained(cls, path, **kwargs):
+                seen.append((str(path), kwargs))
+                tokenizer = FakeTokenizer()
+                tokenizer.chat_template = "compat template" if str(path).endswith("tokenizer-compat") else top_template
+                return tokenizer
+
+        sft = load_trainer()
+        printed = io.StringIO()
+        with mock.patch.object(sft, "AutoTokenizer", Auto), contextlib.redirect_stdout(printed):
+            tokenizer = sft.load_text_tokenizer(str(model_dir), True)
+        return tokenizer, seen, printed.getvalue()
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.model = pathlib.Path(self._tmp.name) / "model"
+        self.model.mkdir()
+
+    def test_a_template_kept_in_tokenizer_compat_is_read_from_there(self):
+        (self.model / "tokenizer-compat").mkdir()
+        tokenizer, seen, printed = self.load(self.model, None)
+        self.assertEqual(tokenizer.chat_template, "compat template")
+        self.assertEqual([path for path, _ in seen], [str(self.model), str(self.model / "tokenizer-compat")])
+        self.assertTrue(all(kwargs == {"use_fast": True, "local_files_only": True} for _, kwargs in seen))
+        self.assertIn("tokenizer-compat", printed)
+
+    def test_a_top_level_template_wins_over_the_folder(self):
+        (self.model / "tokenizer-compat").mkdir()
+        tokenizer, seen, printed = self.load(self.model, "top template")
+        self.assertEqual(tokenizer.chat_template, "top template")
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(printed, "")
+
+    def test_without_the_folder_the_top_level_tokenizer_is_kept(self):
+        tokenizer, seen, printed = self.load(self.model, None)
+        self.assertIsNone(tokenizer.chat_template)
+        self.assertEqual(len(seen), 1)
+
+
 class TrainerDivergenceStopTests(unittest.TestCase):
     """The trainer's divergence stop (--divergence-stop-ratio): gemma4-12b-c1 diverged at step 54 and trained on to
     step 978, and its export was the diverged model (2026-11-25)."""

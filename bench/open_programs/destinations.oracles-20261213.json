@@ -1,0 +1,48 @@
+{
+ "_note": "I9's oracle models under oracle-20261213.json, through OpenRouter (key from the environment variable OPENROUTER_API_KEY), each pinned to one endpoint with fallbacks off, temperature 0.",
+ "destinations": [
+  {
+   "id": "oracle-mistral-large-3",
+   "type": "openai_chat_completions",
+   "base_url": "https://openrouter.ai/api/v1",
+   "api_key_env": "OPENROUTER_API_KEY",
+   "model": "mistralai/mistral-large-2512",
+   "temperature": 0.0,
+   "max_output_tokens": 4000,
+   "request_timeout_seconds": 600,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 10,
+   "extra_body": {
+    "provider": {
+     "order": [
+      "mistral/zdr"
+     ],
+     "allow_fallbacks": false
+    }
+   }
+  },
+  {
+   "id": "oracle-qwen38-flash",
+   "type": "openai_chat_completions",
+   "base_url": "https://openrouter.ai/api/v1",
+   "api_key_env": "OPENROUTER_API_KEY",
+   "model": "qwen/qwen3.8-flash",
+   "temperature": 0.0,
+   "max_output_tokens": 8000,
+   "request_timeout_seconds": 600,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 10,
+   "extra_body": {
+    "provider": {
+     "order": [
+      "alibaba/us-east-1"
+     ],
+     "allow_fallbacks": false
+    },
+    "reasoning": {
+     "enabled": false
+    }
+   }
+  }
+ ]
+}

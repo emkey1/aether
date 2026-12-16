@@ -1,0 +1,44 @@
+{
+ "_note": "I9's oracle models (bench/open_programs/categories-20261211.json): two models not under test, from two families, served through the T'Ra queue. Devstral does not think and runs at temperature 0. The served engine ignores the chat-template switch for Qwen's thinking and its /no_think tag (oracle.prompt_suffix) holds only some of the time, so Qwen runs with its own recommended sampling for thinking (temperature 0.6, top_p 0.95, top_k 20) at seed 42 and a 16,000-token budget: at temperature 0 its thinking ran to the budget. The queue target is named by ${AETHER_ORACLE_TARGET} (the environment or the private fleet overlay).",
+ "destinations": [
+  {
+   "id": "oracle-qwen36-35b-a3b",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "qwen/qwen3.6-35b-a3b",
+   "temperature": 0.6,
+   "max_output_tokens": 16000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null,
+    "disable_thinking": true,
+    "top_p": 0.95,
+    "top_k": 20
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET}"
+   ]
+  },
+  {
+   "id": "oracle-devstral-small-2",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "mistralai/devstral-small-2-2512",
+   "temperature": 0.0,
+   "max_output_tokens": 4000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET}"
+   ]
+  }
+ ]
+}

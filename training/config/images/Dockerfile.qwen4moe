@@ -1,0 +1,17 @@
+# Trainer image for the qwen4_moe family (Qwen4-35B-A3B): the qwen4_exp trainer image with a transformers that
+# registers qwen4_moe (5.26.0 on; 5.27.0 is what Unsloth's Qwen4 training notebooks install, unslothai/notebooks#462)
+# and the gguf package Unsloth's GGUF loader asks for, and tiktoken: Qwen4 ships its vocabulary as tiktoken.model with
+# no tokenizer.json, and transformers reads that file through tiktoken. Unsloth and unsloth_zoo stay as the base image
+# has them (2026.12.5 and 2026.12.4, the latest releases on 2026-12-10); torch (the GPU hosts' own build) stays too.
+# docker build -t aether-unsloth-qwen4moe:u202612-tf527 -f Dockerfile.qwen4moe .
+FROM aether-unsloth-qwen4exp:u202612-tf524
+RUN pip install --no-input --root-user-action=ignore "transformers==5.27.0" "gguf==0.19.0" "tiktoken==0.14.0"
+RUN python - <<'PY'
+import importlib.metadata as m, importlib.util as u
+assert m.version("torch").startswith("2.12.0a0"), m.version("torch")
+for name in ("qwen4_moe", "qwen4_exp", "qwen3_5"):
+    assert u.find_spec(f"transformers.models.{name}"), f"transformers has no {name}"
+print({p: m.version(p) for p in ("torch", "transformers", "peft", "trl", "unsloth", "unsloth_zoo", "bitsandbytes",
+                                 "torchao", "accelerate", "flash-linear-attention", "gguf", "tiktoken", "tokenizers",
+                                 "huggingface_hub", "safetensors")})
+PY

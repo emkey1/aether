@@ -1,0 +1,42 @@
+{
+ "_note": "I9's oracle models from 2026-12-12 (bench/open_programs/oracle-20261212.json): Devstral as in destinations.oracles.json, and Qwen3.8-Flash-Next in place of Qwen3.6, served through the T'Ra queue with thinking off at temperature 0. The queue targets are named by ${AETHER_ORACLE_TARGET} (Devstral) and ${AETHER_ORACLE_TARGET_FLASH} (Flash-Next), from the environment or the private fleet overlay.",
+ "destinations": [
+  {
+   "id": "oracle-devstral-small-2",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "mistralai/devstral-small-2-2512",
+   "temperature": 0.0,
+   "max_output_tokens": 4000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET}"
+   ]
+  },
+  {
+   "id": "oracle-qwen38-flash-next",
+   "type": "tra_queue",
+   "base_url": "${TRA_QUEUE_URL}",
+   "model": "qwen38",
+   "temperature": 0.0,
+   "max_output_tokens": 8000,
+   "request_timeout_seconds": 1800,
+   "request_max_retries": 2,
+   "retry_backoff_seconds": 5,
+   "priority": 5,
+   "extra_body": {
+    "stop": null,
+    "disable_thinking": true
+   },
+   "preferred_targets": [
+    "${AETHER_ORACLE_TARGET_FLASH}"
+   ]
+  }
+ ]
+}

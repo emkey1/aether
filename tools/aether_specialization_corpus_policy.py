@@ -168,7 +168,8 @@ BOARD_MANIFESTS = (
     "tasks_frontier_spec.json",
     "tasks.json",
 )
-FUTURE_BOARD_MANIFESTS = ("tasks_traps.json", "tasks_scale.json", "tasks_sealed_toon.json")
+# tasks_lang_1_2.json (2026-12-12): the 1.1/1.2 feature suite, held out from every feature batch's training data.
+FUTURE_BOARD_MANIFESTS = ("tasks_traps.json", "tasks_scale.json", "tasks_sealed_toon.json", "tasks_lang_1_2.json")
 
 # Held-out suites (owner, 2026-10-16): never mined for training data, never
 # read when authoring drills or examples; their scores are reported in

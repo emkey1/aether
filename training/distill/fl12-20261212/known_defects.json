@@ -1,0 +1,20 @@
+{
+ "batch": "fl12-20261212",
+ "found": "2026-12-12",
+ "what": "Tasks whose statement describes its input (\"a fixed list of 12 items\", \"a fixed array of participant records\") without writing it out, so no expected output follows from the wording. The open lane wrote both the Python and the Aether at temperature 0 and invented the same data twice, so they pass the agreement gate; a pair of one would teach a model to invent its input. Harvest makes no pair of them, and merge_solvers.py leaves them out of its tallies.",
+ "scope": "Every frozen task of the pilot was screened for this on 2026-12-12 by counting its literal data (numbers, comma-separated lines, bracketed lists, quoted strings), and the twelve the screen flagged were read in full: none gives its data. The screen is a heuristic, so another task of this kind could remain. The cause was the int_map and sorted_by category texts (\"over a fixed list\", \"ranking fixed records\"), fixed the same day, with every other category that said \"fixed\". A thirteenth (0069, sorted_by) was dropped at freeze when its Python printed nothing.",
+ "defects": [
+  {"id": "dst_fl12_20261212_0000", "why": "int_map: \"a fixed list of 12 items\", none listed."},
+  {"id": "dst_fl12_20261212_0001", "why": "int_map: \"a survey recorded 10 trees\", none listed."},
+  {"id": "dst_fl12_20261212_0002", "why": "int_map: \"a list of 10 students is provided\", none listed."},
+  {"id": "dst_fl12_20261212_0003", "why": "int_map: \"a log of 9 dinner services\", none listed."},
+  {"id": "dst_fl12_20261212_0004", "why": "int_map: \"a list of 12 members is given\", none listed."},
+  {"id": "dst_fl12_20261212_0063", "why": "sorted_by: \"a fixed array of records\", none listed."},
+  {"id": "dst_fl12_20261212_0064", "why": "sorted_by: data \"from three sensors\", none listed."},
+  {"id": "dst_fl12_20261212_0065", "why": "sorted_by: \"a fixed array of workout records\", none listed."},
+  {"id": "dst_fl12_20261212_0066", "why": "sorted_by: \"a fixed array of participant records\", none listed."},
+  {"id": "dst_fl12_20261212_0067", "why": "sorted_by: \"a fixed array of records\", none listed."},
+  {"id": "dst_fl12_20261212_0068", "why": "sorted_by: \"a fixed array of pallet records\", none listed."},
+  {"id": "dst_fl12_20261212_0070", "why": "sorted_by: \"a fixed array of records\", none listed."}
+ ]
+}

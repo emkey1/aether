@@ -3,7 +3,7 @@
 
     python3 tools/hf_release.py upload  REPO FOLDER [--revision BRANCH] [--large] [--tag-main TAG] -m MESSAGE
     python3 tools/hf_release.py verify  REPO FOLDER [--revision BRANCH]      # writes FOLDER/../<name>.verified.json
-    python3 tools/hf_release.py promote REPO FOLDER --from-revision BRANCH -m MESSAGE   # an existing repo: main moves
+    python3 tools/hf_release.py promote REPO FOLDER --from-revision BRANCH [--delete-stale] -m MESSAGE   # main moves
     python3 tools/hf_release.py publish REPO FOLDER                          # a new repo: private -> public
     python3 tools/hf_release.py readme  REPO FILE -m MESSAGE                 # replace README.md only, checked
     python3 tools/hf_release.py status  REPO                                 # visibility, refs, downloads, likes
@@ -190,6 +190,8 @@ def cmd_upload(args) -> int:
     public = not api.model_info(args.repo).private
     if public and args.revision == "main":
         raise SystemExit(f"refusing: {args.repo} is public; upload to a branch (--revision), verify, then promote")
+    if args.delete_stale and args.revision == "main":
+        raise SystemExit("refusing: --delete-stale is for a branch; promote --delete-stale moves main")
     if args.tag_main:
         if args.tag_main not in {t.name for t in api.list_repo_refs(args.repo).tags}:
             api.create_tag(args.repo, tag=args.tag_main, revision=head_of(api, args.repo, "main"),
@@ -205,6 +207,16 @@ def cmd_upload(args) -> int:
         api.upload_folder(repo_id=args.repo, folder_path=str(folder), repo_type="model", revision=args.revision,
                           ignore_patterns=[".cache/**"], commit_message=args.message)
     print(f"{args.repo}@{args.revision}: uploaded in {time.time() - started:.0f}s; public={public}", flush=True)
+    if args.delete_stale:
+        # A new branch starts as a copy of main, so a release whose weight files have new names inherits the old
+        # ones; remove them on the branch so that `verify` sees exactly the folder.
+        from huggingface_hub import CommitOperationDelete
+        stale = sorted(set(remote_tree(api, args.repo, args.revision)) - set(local_files(folder)) - SKIP_REMOTE)
+        if stale:
+            api.create_commit(repo_id=args.repo, repo_type="model", revision=args.revision,
+                              operations=[CommitOperationDelete(path_in_repo=name) for name in stale],
+                              commit_message=f"Remove files this release does not hold: {', '.join(stale)}")
+            print(f"{args.repo}@{args.revision}: removed {', '.join(stale)}", flush=True)
     print("UPLOAD DONE", flush=True)
     return 0
 
@@ -230,9 +242,18 @@ def cmd_promote(args) -> int:
     rec = check_record(args.folder, args.repo, args.from_revision)
     if head_of(api, args.repo, args.from_revision) != rec["commit"]:
         raise SystemExit(f"refusing: {args.from_revision} moved since it was verified; run verify again")
+    # Files on main that the folder does not hold (a release whose weight files have new names) are removed in the
+    # same commit only with --delete-stale; the tag made by `upload --tag-main` keeps them downloadable.
+    stale = sorted(set(remote_tree(api, args.repo, "main")) - set(local_files(args.folder)) - SKIP_REMOTE)
+    if stale and not args.delete_stale:
+        raise SystemExit(f"refusing: main holds files the folder does not ({', '.join(stale)}); "
+                         "pass --delete-stale to remove them in the promote commit")
+    for name in stale:
+        print("removing from main:", name, flush=True)
     # The LFS objects are on the Hub already, so only pointers and small files move.
     commit = api.upload_folder(repo_id=args.repo, folder_path=str(args.folder), repo_type="model", revision="main",
-                               ignore_patterns=[".cache/**"], commit_message=args.message)
+                               ignore_patterns=[".cache/**"], commit_message=args.message,
+                               delete_patterns=stale or None)
     problems, _ = compare(args.folder, remote_tree(api, args.repo, "main"))
     for line in problems:
         print("PROBLEM:", line, flush=True)
@@ -294,10 +315,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--large", action="store_true", help="resumable multi-commit upload for weight folders")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--tag-main", help="tag the current main with this name first (once)")
+    p.add_argument("--delete-stale", action="store_true",
+                   help="on a branch, remove files the folder does not hold after the upload")
     p.add_argument("-m", "--message", required=True)
     add("verify", cmd_verify).add_argument("--revision", default="main")
     p = add("promote", cmd_promote)
     p.add_argument("--from-revision", required=True)
+    p.add_argument("--delete-stale", action="store_true",
+                   help="remove files on main that the folder does not hold, in the same commit")
     p.add_argument("-m", "--message", required=True)
     add("publish", cmd_publish)
     p = add("readme", cmd_readme, folder=False)

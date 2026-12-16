@@ -1377,9 +1377,9 @@ def test_sliding_window_expected_matches_a_python_reference():
     assert json.loads((BENCH_DIR / "tasks_frontier_algo.json").read_text())["version"] != "2026-08-10-1"
 
 
-def test_list_tasks_works_on_all_15_manifests():
+def test_list_tasks_works_on_all_16_manifests():
     manifests = sorted(BENCH_DIR.glob("*tasks*.json"))
-    assert len(manifests) == 15, [m.name for m in manifests]
+    assert len(manifests) == 16, [m.name for m in manifests]
     for manifest in manifests:
         proc = run_harness(["--tasks", str(manifest), "--list-tasks"])
         assert proc.returncode == 0 and proc.stdout.strip(), (manifest.name, proc.stderr)
@@ -1392,7 +1392,7 @@ def test_list_tasks_works_on_all_15_manifests():
 def test_oracle_lint_only_needs_no_binary():
     proc = run_harness(["--lint-only"], script=REPO_ROOT / "tools" / "aether_oracle_check.py")
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "15 manifests, 0 problem(s)" in proc.stdout
+    assert "16 manifests, 0 problem(s)" in proc.stdout
 
 
 _ORACLE_LAP: dict = {}
@@ -1886,10 +1886,11 @@ def test_paired_tool_leaves_known_defects_out_and_the_amendments_hold_those_read
     sys.path.insert(0, str(REPO_ROOT / "tools"))
     import aether_distill
 
-    defects = aether_distill.known_defect_ids()
     distill = REPO_ROOT / "training" / "distill"
     c1, fv3 = distill / "c1-20261118", distill / "fv3-20261105"
-    assert len(defects) == 4 and defects <= set(paired.task_keys([str(fv3 / "tasks_frozen.json")])), defects
+    # Every batch's list is read; these readings are on fv3's tasks, so only its four count (compare() intersects too).
+    defects = aether_distill.known_defect_ids() & set(paired.task_keys([str(fv3 / "tasks_frozen.json")]))
+    assert len(defects) == 4, defects
     load = lambda where, tag: paired.load_run(str(where / f"report__filter_{tag}.json.gz"), "filter")  # noqa: E731
     r1 = paired.compare({"targeted": [load(c1, "v3_c1s"), load(c1, "v3_s42_c1s")],
                          "control": [load(c1, "c1"), load(c1, "c1_s42")]},

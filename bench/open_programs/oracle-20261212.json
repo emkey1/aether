@@ -1,0 +1,17 @@
+{
+ "version": "open-programs-oracle-20261212",
+ "written": "2026-12-12",
+ "status": "replaces the oracle block of categories-20261211.json for the oracle step (tools/aether_open_programs.py oracle --oracle-config); a change makes a new dated file, never an edit of this one",
+ "why": "The owner asked on 2026-12-12 for stronger judges than the two small local models. The first oracle run (Devstral, then Qwen3.6-35B-A3B thinking at about 226 s a specification) had Devstral's 273 implementations and Qwen's first 54 when it was stopped: Qwen would have needed about 13 more hours. Qwen3.8-Flash-Next replaces Qwen3.6: larger, served on a GPU host, no thinking. Devstral stays, so the two oracles are still from two families (Mistral and Qwen) as D98 asked; Bonsai 2 27B was considered and not taken, being a 2-bit model of the Qwen family. Devstral's implementations from the first run are reused unchanged (same prompt, seed and settings).",
+ "rule": "Q29: two independent Python implementations of the specification, by two models not under test, each shown the specification and its claimed stdout for the layout only, told to compute every value (as categories-20261211.json)",
+ "confirmed": "both implementations print the specification's expected stdout",
+ "spec_wrong": "both implementations print the same output, and it differs from the specification's",
+ "unresolved": "anything else (they differ from each other, one fails, one has no program, or one holds more than half of the claimed output's digit-bearing lines as fixed strings)",
+ "graded": "only confirmed specifications are graded on the ladder's last step and the silent-wrong share; the rest are counted",
+ "models": ["mistralai/devstral-small-2-2512", "qwen38"],
+ "models_note": "qwen38 is the queue's name for Qwen3.8-Flash-Next; its route serves only that model.",
+ "order": ["mistralai/devstral-small-2-2512", "qwen38"],
+ "second_only_if_first_ran": true,
+ "no_program_retries": 2,
+ "calls_note": "Devstral first (its implementations come from the first run); Flash-Next only where Devstral's program ran cleanly, since the verdict is unresolved otherwise. A reply that holds no program is retried at seeds 43 and 44."
+}
