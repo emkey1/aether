@@ -1,0 +1,23 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:2279
+// note: a method that walks its own array field past the end stops with
+// note: ARR-003 from inside the method (full:2279); the reads before the end
+// note: print, and the caller's next line never runs.
+type Queue {
+    items: Text[] = [];
+    pos: Int = 0;
+
+    fn next() -> Text {
+        let v: Text = self.items[self.pos];
+        self.pos += 1;
+        ret v;
+    }
+}
+
+fn main() -> Void {
+    let q: Queue = new Queue { items: ["x", "y"] };
+    fx {
+        println(q.next(), q.next(), " ", q.pos);
+        println(q.next());
+        println("unreachable");
+    }
+}

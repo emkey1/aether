@@ -3863,9 +3863,23 @@ static bool aetherConstRenameHint(const char *ns, const char *name, int line, in
  * (whose names were not checked at all: `let (v, pos) = pair(pos);` in a fn
  * taking `pos` passed a new, empty `pos` to `pair`, a model's parser,
  * 2026-12-05). `after` is the end of the name, or of the tuple's `)`. */
+/* `not` as a parameter or `let` name compiled, and only reading it failed
+ * ("expected an expression after 'not'"), where `xor`, `div` and `mod` are
+ * SYN-001 (the campaign, 2026-12-16). A warning: a program that never reads
+ * the name ran (D75). */
+static void aetherWarnOperatorWordName(const char *name, int line, const char *what) {
+    if (!name || strcmp(name, "not") != 0) return;
+    char detail[200];
+    snprintf(detail, sizeof(detail),
+             "'not' is an operator word, so a %s named 'not' cannot be read: `not` starts a negation. "
+             "Rename it (e.g. `notValue`).", what);
+    aetherSemanticReportCoded("SYN-001", "declaration", line, detail, 0);
+}
+
 static void checkLetName(const char *name, const char *after, const char *lineEnd, int line,
                          int depth, bool inTuple, AetherDeclList *decls,
                          const AetherDeclList *globalsList) {
+    aetherWarnOperatorWordName(name, line, "variable");
     /* The initializer, up to the statement's `;` on this line. */
     const char *init = NULL;
     const char *initEnd = lineEnd;
@@ -4006,6 +4020,7 @@ static void scanFnParams(const char *open, int bodyDepth, int line,
             while (*after == ' ' || *after == '\t' || *after == '\n' || *after == '\r') after++;
             if (*after == ':' && after[1] != ':') {
                 char *name = dupRange(w, c);
+                if (name) aetherWarnOperatorWordName(name, line, "parameter");
                 if (name) {
                     const AetherLocalDecl *g = findGlobalValue(globals, name, -1);
                     if (g) {
@@ -4220,8 +4235,13 @@ static void validateNoDuplicateLocals(const char *source) {
                 atStmtStart = 0;
                 continue;
             }
-            if (startsWithWord(word, lineEnd, "loop")) {
-                const char *scan = skipInlineSpaces(word + 4, lineEnd);
+            /* `for` is `loop` written another way (spec), but this scan knew
+             * only `loop`: `for Count in 0..3` beside a `count` compiled, and
+             * `count` read the loop's `Count` inside it (the campaign,
+             * 2026-12-16). A warning for `for`, since such programs ran (D75). */
+            bool isFor = startsWithWord(word, lineEnd, "for");
+            if (isFor || startsWithWord(word, lineEnd, "loop")) {
+                const char *scan = skipInlineSpaces(word + (isFor ? 3 : 4), lineEnd);
                 const char *nameStart = scan;
                 while (scan < lineEnd && isIdentChar(*scan)) scan++;
                 const char *inWord = skipInlineSpaces(scan, lineEnd);
@@ -4233,7 +4253,22 @@ static void validateNoDuplicateLocals(const char *source) {
                         const AetherLocalDecl *g = outer ? NULL
                                                          : findGlobalValue(&globals, name, line);
                         char detail[320];
-                        if (outer) {
+                        if (isFor && (outer || g)) {
+                            char what[160];
+                            if (outer)
+                                snprintf(what, sizeof(what), "'%s' (line %d)", outer->name, outer->line);
+                            else
+                                describeGlobal(g, what, sizeof(what));
+                            bool caseOnly = strcmp(outer ? outer->name : g->name, name) != 0;
+                            snprintf(detail, sizeof(detail),
+                                     "loop variable '%s' reuses the name of %s; the loop gets its own "
+                                     "'%s'%s. With `loop` this is an error: pick a new loop variable name.",
+                                     name, what, name,
+                                     caseOnly ? ", and names that differ only in case are one name, so "
+                                                "inside the loop the outer name reads the loop's value"
+                                              : ", so the outer one is left unchanged");
+                            aetherSemanticReportCoded("NAME-001", "redeclaration", line, detail, 0);
+                        } else if (outer) {
                             snprintf(detail, sizeof(detail),
                                      "loop variable '%s' reuses the name of '%s' (line %d); the "
                                      "loop gets its own '%s', so the outer one is left "
@@ -4257,9 +4292,11 @@ static void validateNoDuplicateLocals(const char *source) {
                         }
                         free(name);
                     }
-                    declListPush(&decls, nameStart, scan, depth + 1, line, AETHER_DECL_LOOP);
+                    /* Not for `for`: a `let` of the same name in its body
+                     * would turn into an error (D75). */
+                    if (!isFor) declListPush(&decls, nameStart, scan, depth + 1, line, AETHER_DECL_LOOP);
                 }
-                cursor = scan > word ? scan : word + 4;
+                cursor = scan > word ? scan : word + (isFor ? 3 : 4);
                 atStmtStart = 0;
                 continue;
             }
@@ -4986,6 +5023,13 @@ static void aetherReportArity(const char *display, int minArgs, int maxArgs, int
     if (minArgs == maxArgs) {
         snprintf(detail, sizeof(detail), "'%s' takes %d argument%s, but %d %s given.", display,
                  minArgs, minArgs == 1 ? "" : "s", given, given == 1 ? "was" : "were");
+    } else if (maxArgs >= 255 && given > maxArgs) {
+        /* `println` with 256 values said it "takes at least 0 arguments, but
+         * 256 were given" (the campaign, 2026-12-16): the ceiling is the one
+         * every call has. */
+        snprintf(detail, sizeof(detail),
+                 "a call takes at most %d arguments, and this '%s' has %d: join the pieces into a Text "
+                 "first, or print them in two calls.", maxArgs, display, given);
     } else if (maxArgs >= 255) {
         snprintf(detail, sizeof(detail), "'%s' takes at least %d argument%s, but %d %s given.",
                  display, minArgs, minArgs == 1 ? "" : "s", given, given == 1 ? "was" : "were");

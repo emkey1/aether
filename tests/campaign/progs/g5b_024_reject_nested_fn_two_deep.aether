@@ -1,0 +1,18 @@
+// campaign: area=stress oracle=reject expect=reject=FUNC-001 doc=full:199,436,437,438
+// Nested functions go one level deep: a `fn` inside a nested `fn` is
+// FUNC-001, even when the inner one would only recurse on its own.
+fn outer(n: Int) -> Int {
+    let total: Int = 0;
+    fn middle(k: Int) -> Void {
+        fn inner(j: Int) -> Int {
+            if j == 0 { ret 0; }
+            ret j + inner(j - 1);
+        }
+        total = total + inner(k);
+    }
+    middle(n);
+    ret total;
+}
+fn main() -> Void {
+    fx { println(outer(100)); }
+}

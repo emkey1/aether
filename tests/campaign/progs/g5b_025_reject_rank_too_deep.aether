@@ -1,0 +1,13 @@
+// campaign: area=stress oracle=reject expect=reject=ARR-002 doc=full:1282,1283
+// Declaring a table `Int[]` and indexing it two deep (`dp[i][j]`) is ARR-002:
+// the declaration's rank is wrong. Here a 300 x 300 DP table written that way.
+fn main() -> Void {
+    let n: Int = 300;
+    let dp: Int[] = [0; n * n];
+    loop i in 1..n {
+        loop j in 1..n {
+            dp[i][j] = dp[i - 1][j] + dp[i][j - 1] + 1;
+        }
+    }
+    fx { println(dp[n - 1][n - 1]); }
+}

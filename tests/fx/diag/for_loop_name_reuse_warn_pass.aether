@@ -1,0 +1,9 @@
+// `for` skipped the loop-variable NAME-001 check that `loop` has, and a
+// case-only twin read the loop's value: a warning for `for` (D75; the
+// campaign, 2026-12-16).
+fn main() -> Void {
+    let count: Int = 10;
+    let sum: Int = 0;
+    for Count in 0..3 { sum = sum + Count + count; }
+    fx { println(count, " ", sum); }
+}

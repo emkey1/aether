@@ -1,6 +1,6 @@
 # Aether for LLMs — Full Guide (for large contexts)
 
-*Guide version: 2026-12-16-3*
+*Guide version: 2026-12-16-4*
 
 If you only read one part of this document, read **Highest-Value Rules** and
 **Never Generate These**.
@@ -372,7 +372,11 @@ fn add(a: Int, b: Int) -> Int {
 }
 ```
 
-Recursion is ordinary, but at most 131,072 calls can be active at once: deeper,
+Recursion is ordinary, but at most 131,072 calls can be active at once, `main`
+and the program's start among them (`d(131069)` of a function that calls itself
+down to 0 runs, `d(131070)` does not), and their parameters and locals share
+1,048,576 values (a function with 4 parameters and 3 locals stops near 95,000
+calls deep): deeper,
 the program stops with `[AETH-RUNTIME-STACK-OVERFLOW]`. Recursion as deep as
 the input is long (a 200,000-element list) is written as a loop.
 
@@ -1313,8 +1317,9 @@ let rest: Int[] = ys[1..]; // open end: elements 1 to the end; ys[..2] is ys[0..
   is `TYPE-001`: bind it first, `let next: Int[] = cols + [c];`
 - `xs[a..b]` slices out a **copy** of elements `a` through `b - 1`
   (half-open, same convention as `loop i in a..b`). Either bound may be left
-  out: `xs[a..]` runs to the end (`queue = queue[1..];` drops the head) and
-  `xs[..b]` starts at 0. A negative start, a start after the stop, or a stop
+  out: `xs[a..]` runs to the end (`queue = queue[1..];` drops the head, a copy
+  of the rest each time: for a long queue keep a head index, `let head: Int = 0;`
+  and `queue[head]`, `head += 1`) and `xs[..b]` starts at 0. A negative start, a start after the stop, or a stop
   past `length(xs)` is a run-time `ARR-003` (a `Text` slice is cut at the end
   instead, and one whose start is after its stop is `""`). This is sugar scoped to indexing brackets, not a first-class Range
   value -- `a..b` has no meaning outside `[...]`, and a `loop` range still needs

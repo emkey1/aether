@@ -1,0 +1,13 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-MAP-KEY doc=full:1515,1518
+// note: `m[k] = v` inserts, but `m[k] += 1` needs the key to be there
+// note: (full:1518), like a read (full:1515): a counter that forgets to seed a
+// note: new key stops with MAP-KEY on the first unseen word, after the counts
+// note: of the seeded words print.
+fn main() -> Void {
+    let counts: Map[Text, Int] = {"a": 0, "b": 0};
+    let words: Text[] = ["a", "b", "a"];
+    loop w in words { counts[w] += 1; }
+    fx { println(counts["a"], " ", counts["b"], " ", length(counts)); }
+    counts["c"] += 1;
+    fx { println("unreachable ", length(counts)); }
+}

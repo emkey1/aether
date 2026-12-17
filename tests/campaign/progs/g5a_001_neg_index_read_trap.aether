@@ -1,0 +1,17 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:2279
+// note: a negative array index is not counted from the end: xs[-1] read through
+// note: a helper stops with ARR-003 (full:2279, spec:2366); the line printed
+// note: before it is kept, nothing after it runs.
+fn at(xs: Int[], i: Int) -> Int {
+    ret xs[i];
+}
+
+fn main() -> Void {
+    let xs: Int[] = [10, 20, 30];
+    let back: Int = 0 - 1;
+    fx {
+        println(at(xs, 0), " ", at(xs, length(xs) - 1));
+        println(at(xs, back));
+        println("unreachable");
+    }
+}

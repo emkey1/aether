@@ -1,0 +1,20 @@
+// campaign: area=stress oracle=out expect=trap=ARR-003 doc=full:1313,1314,1315,1316
+// Slices of a 100,000-element array at its exact edges are fine (a stop equal
+// to the length, a start equal to the length gives an empty slice); a stop
+// one past the length is a run-time ARR-003, not a cut as a Text slice is.
+fn main() -> Void {
+    let xs: Int[] = [];
+    loop i in 0..100000 {
+        xs = xs + [i * 3];
+    }
+    let whole: Int[] = xs[0..100000];
+    let last: Int[] = xs[99999..];
+    let none: Int[] = xs[100000..];
+    let head: Int[] = xs[..1];
+    let stop: Int = length(xs) + 1;
+    fx {
+        println(length(whole), " ", sum(whole), " ", last[0], " ", length(none), " ", head[0]);
+        let bad: Int[] = xs[99990..stop];
+        println(length(bad));
+    }
+}

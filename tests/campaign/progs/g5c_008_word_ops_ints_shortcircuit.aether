@@ -1,0 +1,32 @@
+// campaign: area=surface oracle=twin doc=full:333,339 spec:2567
+// `not` on an Int is `n == 0` as `!` is (full:333: the words are exact synonyms);
+// `xor` on Ints is `^` (full:339), `x xor -1` is bitwise NOT, at the Int limits too;
+// `and`/`or` short-circuit exactly as `&&`/`||`: the trace shows which side ran.
+// `xor` binds looser than `==` (full:345), so its comparisons are parenthesized.
+const MAXI: Int = 9223372036854775807;
+const MINI: Int = -9223372036854775807 - 1;
+fn side(tag: Text, v: Bool) -> Bool {
+    fx { print("[", tag, "]"); }
+    ret v;
+}
+@pre not (n < 0) and (n xor n) == 0
+fn halve(n: Int) -> Int { ret n div 2; }
+fn main() -> Void {
+    let ns: Int[] = [0, 1, -1, 7, MAXI, MINI];
+    loop n in ns {
+        fx { println(n, " ", not n, !n, " ", n xor -1, " ", n ^ -1, " ", n xor 5, " ", (n xor MAXI) == (n ^ MAXI)); }
+    }
+    let r1: Bool = false and side("a", true);
+    let r2: Bool = false && side("b", true);
+    let r3: Bool = true or side("c", true);
+    let r4: Bool = true || side("d", true);
+    let r5: Bool = true and side("e", false) or side("f", true);
+    let r6: Bool = side("g", false) || side("h", false) && side("i", true);
+    let r7: Bool = not side("j", true) and side("k", true);
+    fx { println(); println(r1, " ", r2, " ", r3, " ", r4, " ", r5, " ", r6, " ", r7); }
+    let k: Int = 0;
+    while k < 10 and not (k * k > 30) { k += 1; }
+    let m: Int = 0;
+    loop m < 10 && !(m * m > 30) { m += 1; }
+    fx { println(k, " ", m, " ", halve(MAXI), " ", any v in ns: v < 0 and (v xor -1) > 0); }
+}

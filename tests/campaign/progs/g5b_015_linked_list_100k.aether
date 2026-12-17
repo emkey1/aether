@@ -1,0 +1,60 @@
+// campaign: area=stress oracle=twin doc=spec:185,spec:2291,full:668,full:1336
+// A self-referential record type as a linked list of 100,000 nodes: built by
+// prepending, walked with `!= nil`, reversed in place, measured recursively
+// 100,000 deep, spliced in the middle, compared with same().
+type Node {
+    v: Int;
+    next: Node;
+}
+fn lenRec(n: Node) -> Int {
+    if n == nil { ret 0; }
+    ret 1 + lenRec(n.next);
+}
+fn nth(head: Node, k: Int) -> Node {
+    let cur: Node = head;
+    loop i in 0..k {
+        cur = cur.next;
+    }
+    ret cur;
+}
+fn main() -> Void {
+    let head: Node = nil;
+    let empty: Bool = head == nil;
+    loop i in 0..100000 {
+        head = new Node { v: i * 3 % 1000, next: head };
+    }
+    let total: Int = 0;
+    let cnt: Int = 0;
+    let cur: Node = head;
+    loop cur != nil {
+        total = total + cur.v;
+        cnt = cnt + 1;
+        cur = cur.next;
+    }
+    let firstBefore: Int = head.v;
+    let prev: Node = nil;
+    cur = head;
+    loop cur != nil {
+        let nx: Node = cur.next;
+        cur.next = prev;
+        prev = cur;
+        cur = nx;
+    }
+    let oldHead: Node = head;
+    head = prev;
+    let mid: Node = nth(head, 49999);
+    mid.next = new Node { v: -1, next: mid.next };
+    let tail: Node = nth(head, 100000);
+    let at50000: Node = nth(head, 50000);
+    let at50001: Node = nth(head, 50001);
+    let h: Int = 0;
+    cur = head;
+    loop cur != nil {
+        h = (h * 7 + cur.v + 2) % 1000000007;
+        cur = cur.next;
+    }
+    fx {
+        println(empty, " ", cnt, " ", total, " ", firstBefore, " ", head.v, " ", lenRec(head));
+        println(same(tail, oldHead), " ", tail.next == nil, " ", at50000.v, " ", at50001.v, " ", h);
+    }
+}

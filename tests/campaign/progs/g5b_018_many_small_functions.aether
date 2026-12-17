@@ -1,0 +1,1820 @@
+// campaign: area=stress oracle=twin doc=full:357,365,366,1063,743
+// 400 small @pure top-level functions (one-line and multi-line bodies) calling
+// each other in a chain 400 deep, the chain run 2,000 times, and an
+// `else if` dispatcher of 200 branches over them.
+@pure
+fn f0(x: Int) -> Int { ret f1(x + 0); }
+@pure
+fn f1(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f2(y);
+}
+@pure
+fn f2(x: Int) -> Int { ret f3(x - 74); }
+@pure
+fn f3(x: Int) -> Int {
+    let y: Int = x ^ 10;
+    ret f4(y);
+}
+@pure
+fn f4(x: Int) -> Int { ret f5(x + 47); }
+@pure
+fn f5(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f6(y);
+}
+@pure
+fn f6(x: Int) -> Int { ret f7(x - 20); }
+@pure
+fn f7(x: Int) -> Int {
+    let y: Int = x ^ 57;
+    ret f8(y);
+}
+@pure
+fn f8(x: Int) -> Int { ret f9(x + 94); }
+@pure
+fn f9(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f10(y);
+}
+@pure
+fn f10(x: Int) -> Int { ret f11(x - 67); }
+@pure
+fn f11(x: Int) -> Int {
+    let y: Int = x ^ 3;
+    ret f12(y);
+}
+@pure
+fn f12(x: Int) -> Int { ret f13(x + 40); }
+@pure
+fn f13(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f14(y);
+}
+@pure
+fn f14(x: Int) -> Int { ret f15(x - 13); }
+@pure
+fn f15(x: Int) -> Int {
+    let y: Int = x ^ 50;
+    ret f16(y);
+}
+@pure
+fn f16(x: Int) -> Int { ret f17(x + 87); }
+@pure
+fn f17(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f18(y);
+}
+@pure
+fn f18(x: Int) -> Int { ret f19(x - 60); }
+@pure
+fn f19(x: Int) -> Int {
+    let y: Int = x ^ 97;
+    ret f20(y);
+}
+@pure
+fn f20(x: Int) -> Int { ret f21(x + 33); }
+@pure
+fn f21(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f22(y);
+}
+@pure
+fn f22(x: Int) -> Int { ret f23(x - 6); }
+@pure
+fn f23(x: Int) -> Int {
+    let y: Int = x ^ 43;
+    ret f24(y);
+}
+@pure
+fn f24(x: Int) -> Int { ret f25(x + 80); }
+@pure
+fn f25(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f26(y);
+}
+@pure
+fn f26(x: Int) -> Int { ret f27(x - 53); }
+@pure
+fn f27(x: Int) -> Int {
+    let y: Int = x ^ 90;
+    ret f28(y);
+}
+@pure
+fn f28(x: Int) -> Int { ret f29(x + 26); }
+@pure
+fn f29(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f30(y);
+}
+@pure
+fn f30(x: Int) -> Int { ret f31(x - 100); }
+@pure
+fn f31(x: Int) -> Int {
+    let y: Int = x ^ 36;
+    ret f32(y);
+}
+@pure
+fn f32(x: Int) -> Int { ret f33(x + 73); }
+@pure
+fn f33(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f34(y);
+}
+@pure
+fn f34(x: Int) -> Int { ret f35(x - 46); }
+@pure
+fn f35(x: Int) -> Int {
+    let y: Int = x ^ 83;
+    ret f36(y);
+}
+@pure
+fn f36(x: Int) -> Int { ret f37(x + 19); }
+@pure
+fn f37(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f38(y);
+}
+@pure
+fn f38(x: Int) -> Int { ret f39(x - 93); }
+@pure
+fn f39(x: Int) -> Int {
+    let y: Int = x ^ 29;
+    ret f40(y);
+}
+@pure
+fn f40(x: Int) -> Int { ret f41(x + 66); }
+@pure
+fn f41(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f42(y);
+}
+@pure
+fn f42(x: Int) -> Int { ret f43(x - 39); }
+@pure
+fn f43(x: Int) -> Int {
+    let y: Int = x ^ 76;
+    ret f44(y);
+}
+@pure
+fn f44(x: Int) -> Int { ret f45(x + 12); }
+@pure
+fn f45(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f46(y);
+}
+@pure
+fn f46(x: Int) -> Int { ret f47(x - 86); }
+@pure
+fn f47(x: Int) -> Int {
+    let y: Int = x ^ 22;
+    ret f48(y);
+}
+@pure
+fn f48(x: Int) -> Int { ret f49(x + 59); }
+@pure
+fn f49(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f50(y);
+}
+@pure
+fn f50(x: Int) -> Int { ret f51(x - 32); }
+@pure
+fn f51(x: Int) -> Int {
+    let y: Int = x ^ 69;
+    ret f52(y);
+}
+@pure
+fn f52(x: Int) -> Int { ret f53(x + 5); }
+@pure
+fn f53(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f54(y);
+}
+@pure
+fn f54(x: Int) -> Int { ret f55(x - 79); }
+@pure
+fn f55(x: Int) -> Int {
+    let y: Int = x ^ 15;
+    ret f56(y);
+}
+@pure
+fn f56(x: Int) -> Int { ret f57(x + 52); }
+@pure
+fn f57(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f58(y);
+}
+@pure
+fn f58(x: Int) -> Int { ret f59(x - 25); }
+@pure
+fn f59(x: Int) -> Int {
+    let y: Int = x ^ 62;
+    ret f60(y);
+}
+@pure
+fn f60(x: Int) -> Int { ret f61(x + 99); }
+@pure
+fn f61(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f62(y);
+}
+@pure
+fn f62(x: Int) -> Int { ret f63(x - 72); }
+@pure
+fn f63(x: Int) -> Int {
+    let y: Int = x ^ 8;
+    ret f64(y);
+}
+@pure
+fn f64(x: Int) -> Int { ret f65(x + 45); }
+@pure
+fn f65(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f66(y);
+}
+@pure
+fn f66(x: Int) -> Int { ret f67(x - 18); }
+@pure
+fn f67(x: Int) -> Int {
+    let y: Int = x ^ 55;
+    ret f68(y);
+}
+@pure
+fn f68(x: Int) -> Int { ret f69(x + 92); }
+@pure
+fn f69(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f70(y);
+}
+@pure
+fn f70(x: Int) -> Int { ret f71(x - 65); }
+@pure
+fn f71(x: Int) -> Int {
+    let y: Int = x ^ 1;
+    ret f72(y);
+}
+@pure
+fn f72(x: Int) -> Int { ret f73(x + 38); }
+@pure
+fn f73(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f74(y);
+}
+@pure
+fn f74(x: Int) -> Int { ret f75(x - 11); }
+@pure
+fn f75(x: Int) -> Int {
+    let y: Int = x ^ 48;
+    ret f76(y);
+}
+@pure
+fn f76(x: Int) -> Int { ret f77(x + 85); }
+@pure
+fn f77(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f78(y);
+}
+@pure
+fn f78(x: Int) -> Int { ret f79(x - 58); }
+@pure
+fn f79(x: Int) -> Int {
+    let y: Int = x ^ 95;
+    ret f80(y);
+}
+@pure
+fn f80(x: Int) -> Int { ret f81(x + 31); }
+@pure
+fn f81(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f82(y);
+}
+@pure
+fn f82(x: Int) -> Int { ret f83(x - 4); }
+@pure
+fn f83(x: Int) -> Int {
+    let y: Int = x ^ 41;
+    ret f84(y);
+}
+@pure
+fn f84(x: Int) -> Int { ret f85(x + 78); }
+@pure
+fn f85(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f86(y);
+}
+@pure
+fn f86(x: Int) -> Int { ret f87(x - 51); }
+@pure
+fn f87(x: Int) -> Int {
+    let y: Int = x ^ 88;
+    ret f88(y);
+}
+@pure
+fn f88(x: Int) -> Int { ret f89(x + 24); }
+@pure
+fn f89(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f90(y);
+}
+@pure
+fn f90(x: Int) -> Int { ret f91(x - 98); }
+@pure
+fn f91(x: Int) -> Int {
+    let y: Int = x ^ 34;
+    ret f92(y);
+}
+@pure
+fn f92(x: Int) -> Int { ret f93(x + 71); }
+@pure
+fn f93(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f94(y);
+}
+@pure
+fn f94(x: Int) -> Int { ret f95(x - 44); }
+@pure
+fn f95(x: Int) -> Int {
+    let y: Int = x ^ 81;
+    ret f96(y);
+}
+@pure
+fn f96(x: Int) -> Int { ret f97(x + 17); }
+@pure
+fn f97(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f98(y);
+}
+@pure
+fn f98(x: Int) -> Int { ret f99(x - 91); }
+@pure
+fn f99(x: Int) -> Int {
+    let y: Int = x ^ 27;
+    ret f100(y);
+}
+@pure
+fn f100(x: Int) -> Int { ret f101(x + 64); }
+@pure
+fn f101(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f102(y);
+}
+@pure
+fn f102(x: Int) -> Int { ret f103(x - 37); }
+@pure
+fn f103(x: Int) -> Int {
+    let y: Int = x ^ 74;
+    ret f104(y);
+}
+@pure
+fn f104(x: Int) -> Int { ret f105(x + 10); }
+@pure
+fn f105(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f106(y);
+}
+@pure
+fn f106(x: Int) -> Int { ret f107(x - 84); }
+@pure
+fn f107(x: Int) -> Int {
+    let y: Int = x ^ 20;
+    ret f108(y);
+}
+@pure
+fn f108(x: Int) -> Int { ret f109(x + 57); }
+@pure
+fn f109(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f110(y);
+}
+@pure
+fn f110(x: Int) -> Int { ret f111(x - 30); }
+@pure
+fn f111(x: Int) -> Int {
+    let y: Int = x ^ 67;
+    ret f112(y);
+}
+@pure
+fn f112(x: Int) -> Int { ret f113(x + 3); }
+@pure
+fn f113(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f114(y);
+}
+@pure
+fn f114(x: Int) -> Int { ret f115(x - 77); }
+@pure
+fn f115(x: Int) -> Int {
+    let y: Int = x ^ 13;
+    ret f116(y);
+}
+@pure
+fn f116(x: Int) -> Int { ret f117(x + 50); }
+@pure
+fn f117(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f118(y);
+}
+@pure
+fn f118(x: Int) -> Int { ret f119(x - 23); }
+@pure
+fn f119(x: Int) -> Int {
+    let y: Int = x ^ 60;
+    ret f120(y);
+}
+@pure
+fn f120(x: Int) -> Int { ret f121(x + 97); }
+@pure
+fn f121(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f122(y);
+}
+@pure
+fn f122(x: Int) -> Int { ret f123(x - 70); }
+@pure
+fn f123(x: Int) -> Int {
+    let y: Int = x ^ 6;
+    ret f124(y);
+}
+@pure
+fn f124(x: Int) -> Int { ret f125(x + 43); }
+@pure
+fn f125(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f126(y);
+}
+@pure
+fn f126(x: Int) -> Int { ret f127(x - 16); }
+@pure
+fn f127(x: Int) -> Int {
+    let y: Int = x ^ 53;
+    ret f128(y);
+}
+@pure
+fn f128(x: Int) -> Int { ret f129(x + 90); }
+@pure
+fn f129(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f130(y);
+}
+@pure
+fn f130(x: Int) -> Int { ret f131(x - 63); }
+@pure
+fn f131(x: Int) -> Int {
+    let y: Int = x ^ 100;
+    ret f132(y);
+}
+@pure
+fn f132(x: Int) -> Int { ret f133(x + 36); }
+@pure
+fn f133(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f134(y);
+}
+@pure
+fn f134(x: Int) -> Int { ret f135(x - 9); }
+@pure
+fn f135(x: Int) -> Int {
+    let y: Int = x ^ 46;
+    ret f136(y);
+}
+@pure
+fn f136(x: Int) -> Int { ret f137(x + 83); }
+@pure
+fn f137(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f138(y);
+}
+@pure
+fn f138(x: Int) -> Int { ret f139(x - 56); }
+@pure
+fn f139(x: Int) -> Int {
+    let y: Int = x ^ 93;
+    ret f140(y);
+}
+@pure
+fn f140(x: Int) -> Int { ret f141(x + 29); }
+@pure
+fn f141(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f142(y);
+}
+@pure
+fn f142(x: Int) -> Int { ret f143(x - 2); }
+@pure
+fn f143(x: Int) -> Int {
+    let y: Int = x ^ 39;
+    ret f144(y);
+}
+@pure
+fn f144(x: Int) -> Int { ret f145(x + 76); }
+@pure
+fn f145(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f146(y);
+}
+@pure
+fn f146(x: Int) -> Int { ret f147(x - 49); }
+@pure
+fn f147(x: Int) -> Int {
+    let y: Int = x ^ 86;
+    ret f148(y);
+}
+@pure
+fn f148(x: Int) -> Int { ret f149(x + 22); }
+@pure
+fn f149(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f150(y);
+}
+@pure
+fn f150(x: Int) -> Int { ret f151(x - 96); }
+@pure
+fn f151(x: Int) -> Int {
+    let y: Int = x ^ 32;
+    ret f152(y);
+}
+@pure
+fn f152(x: Int) -> Int { ret f153(x + 69); }
+@pure
+fn f153(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f154(y);
+}
+@pure
+fn f154(x: Int) -> Int { ret f155(x - 42); }
+@pure
+fn f155(x: Int) -> Int {
+    let y: Int = x ^ 79;
+    ret f156(y);
+}
+@pure
+fn f156(x: Int) -> Int { ret f157(x + 15); }
+@pure
+fn f157(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f158(y);
+}
+@pure
+fn f158(x: Int) -> Int { ret f159(x - 89); }
+@pure
+fn f159(x: Int) -> Int {
+    let y: Int = x ^ 25;
+    ret f160(y);
+}
+@pure
+fn f160(x: Int) -> Int { ret f161(x + 62); }
+@pure
+fn f161(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f162(y);
+}
+@pure
+fn f162(x: Int) -> Int { ret f163(x - 35); }
+@pure
+fn f163(x: Int) -> Int {
+    let y: Int = x ^ 72;
+    ret f164(y);
+}
+@pure
+fn f164(x: Int) -> Int { ret f165(x + 8); }
+@pure
+fn f165(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f166(y);
+}
+@pure
+fn f166(x: Int) -> Int { ret f167(x - 82); }
+@pure
+fn f167(x: Int) -> Int {
+    let y: Int = x ^ 18;
+    ret f168(y);
+}
+@pure
+fn f168(x: Int) -> Int { ret f169(x + 55); }
+@pure
+fn f169(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f170(y);
+}
+@pure
+fn f170(x: Int) -> Int { ret f171(x - 28); }
+@pure
+fn f171(x: Int) -> Int {
+    let y: Int = x ^ 65;
+    ret f172(y);
+}
+@pure
+fn f172(x: Int) -> Int { ret f173(x + 1); }
+@pure
+fn f173(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f174(y);
+}
+@pure
+fn f174(x: Int) -> Int { ret f175(x - 75); }
+@pure
+fn f175(x: Int) -> Int {
+    let y: Int = x ^ 11;
+    ret f176(y);
+}
+@pure
+fn f176(x: Int) -> Int { ret f177(x + 48); }
+@pure
+fn f177(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f178(y);
+}
+@pure
+fn f178(x: Int) -> Int { ret f179(x - 21); }
+@pure
+fn f179(x: Int) -> Int {
+    let y: Int = x ^ 58;
+    ret f180(y);
+}
+@pure
+fn f180(x: Int) -> Int { ret f181(x + 95); }
+@pure
+fn f181(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f182(y);
+}
+@pure
+fn f182(x: Int) -> Int { ret f183(x - 68); }
+@pure
+fn f183(x: Int) -> Int {
+    let y: Int = x ^ 4;
+    ret f184(y);
+}
+@pure
+fn f184(x: Int) -> Int { ret f185(x + 41); }
+@pure
+fn f185(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f186(y);
+}
+@pure
+fn f186(x: Int) -> Int { ret f187(x - 14); }
+@pure
+fn f187(x: Int) -> Int {
+    let y: Int = x ^ 51;
+    ret f188(y);
+}
+@pure
+fn f188(x: Int) -> Int { ret f189(x + 88); }
+@pure
+fn f189(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f190(y);
+}
+@pure
+fn f190(x: Int) -> Int { ret f191(x - 61); }
+@pure
+fn f191(x: Int) -> Int {
+    let y: Int = x ^ 98;
+    ret f192(y);
+}
+@pure
+fn f192(x: Int) -> Int { ret f193(x + 34); }
+@pure
+fn f193(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f194(y);
+}
+@pure
+fn f194(x: Int) -> Int { ret f195(x - 7); }
+@pure
+fn f195(x: Int) -> Int {
+    let y: Int = x ^ 44;
+    ret f196(y);
+}
+@pure
+fn f196(x: Int) -> Int { ret f197(x + 81); }
+@pure
+fn f197(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f198(y);
+}
+@pure
+fn f198(x: Int) -> Int { ret f199(x - 54); }
+@pure
+fn f199(x: Int) -> Int {
+    let y: Int = x ^ 91;
+    ret f200(y);
+}
+@pure
+fn f200(x: Int) -> Int { ret f201(x + 27); }
+@pure
+fn f201(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f202(y);
+}
+@pure
+fn f202(x: Int) -> Int { ret f203(x - 0); }
+@pure
+fn f203(x: Int) -> Int {
+    let y: Int = x ^ 37;
+    ret f204(y);
+}
+@pure
+fn f204(x: Int) -> Int { ret f205(x + 74); }
+@pure
+fn f205(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f206(y);
+}
+@pure
+fn f206(x: Int) -> Int { ret f207(x - 47); }
+@pure
+fn f207(x: Int) -> Int {
+    let y: Int = x ^ 84;
+    ret f208(y);
+}
+@pure
+fn f208(x: Int) -> Int { ret f209(x + 20); }
+@pure
+fn f209(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f210(y);
+}
+@pure
+fn f210(x: Int) -> Int { ret f211(x - 94); }
+@pure
+fn f211(x: Int) -> Int {
+    let y: Int = x ^ 30;
+    ret f212(y);
+}
+@pure
+fn f212(x: Int) -> Int { ret f213(x + 67); }
+@pure
+fn f213(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f214(y);
+}
+@pure
+fn f214(x: Int) -> Int { ret f215(x - 40); }
+@pure
+fn f215(x: Int) -> Int {
+    let y: Int = x ^ 77;
+    ret f216(y);
+}
+@pure
+fn f216(x: Int) -> Int { ret f217(x + 13); }
+@pure
+fn f217(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f218(y);
+}
+@pure
+fn f218(x: Int) -> Int { ret f219(x - 87); }
+@pure
+fn f219(x: Int) -> Int {
+    let y: Int = x ^ 23;
+    ret f220(y);
+}
+@pure
+fn f220(x: Int) -> Int { ret f221(x + 60); }
+@pure
+fn f221(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f222(y);
+}
+@pure
+fn f222(x: Int) -> Int { ret f223(x - 33); }
+@pure
+fn f223(x: Int) -> Int {
+    let y: Int = x ^ 70;
+    ret f224(y);
+}
+@pure
+fn f224(x: Int) -> Int { ret f225(x + 6); }
+@pure
+fn f225(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f226(y);
+}
+@pure
+fn f226(x: Int) -> Int { ret f227(x - 80); }
+@pure
+fn f227(x: Int) -> Int {
+    let y: Int = x ^ 16;
+    ret f228(y);
+}
+@pure
+fn f228(x: Int) -> Int { ret f229(x + 53); }
+@pure
+fn f229(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f230(y);
+}
+@pure
+fn f230(x: Int) -> Int { ret f231(x - 26); }
+@pure
+fn f231(x: Int) -> Int {
+    let y: Int = x ^ 63;
+    ret f232(y);
+}
+@pure
+fn f232(x: Int) -> Int { ret f233(x + 100); }
+@pure
+fn f233(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f234(y);
+}
+@pure
+fn f234(x: Int) -> Int { ret f235(x - 73); }
+@pure
+fn f235(x: Int) -> Int {
+    let y: Int = x ^ 9;
+    ret f236(y);
+}
+@pure
+fn f236(x: Int) -> Int { ret f237(x + 46); }
+@pure
+fn f237(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f238(y);
+}
+@pure
+fn f238(x: Int) -> Int { ret f239(x - 19); }
+@pure
+fn f239(x: Int) -> Int {
+    let y: Int = x ^ 56;
+    ret f240(y);
+}
+@pure
+fn f240(x: Int) -> Int { ret f241(x + 93); }
+@pure
+fn f241(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f242(y);
+}
+@pure
+fn f242(x: Int) -> Int { ret f243(x - 66); }
+@pure
+fn f243(x: Int) -> Int {
+    let y: Int = x ^ 2;
+    ret f244(y);
+}
+@pure
+fn f244(x: Int) -> Int { ret f245(x + 39); }
+@pure
+fn f245(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f246(y);
+}
+@pure
+fn f246(x: Int) -> Int { ret f247(x - 12); }
+@pure
+fn f247(x: Int) -> Int {
+    let y: Int = x ^ 49;
+    ret f248(y);
+}
+@pure
+fn f248(x: Int) -> Int { ret f249(x + 86); }
+@pure
+fn f249(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f250(y);
+}
+@pure
+fn f250(x: Int) -> Int { ret f251(x - 59); }
+@pure
+fn f251(x: Int) -> Int {
+    let y: Int = x ^ 96;
+    ret f252(y);
+}
+@pure
+fn f252(x: Int) -> Int { ret f253(x + 32); }
+@pure
+fn f253(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f254(y);
+}
+@pure
+fn f254(x: Int) -> Int { ret f255(x - 5); }
+@pure
+fn f255(x: Int) -> Int {
+    let y: Int = x ^ 42;
+    ret f256(y);
+}
+@pure
+fn f256(x: Int) -> Int { ret f257(x + 79); }
+@pure
+fn f257(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f258(y);
+}
+@pure
+fn f258(x: Int) -> Int { ret f259(x - 52); }
+@pure
+fn f259(x: Int) -> Int {
+    let y: Int = x ^ 89;
+    ret f260(y);
+}
+@pure
+fn f260(x: Int) -> Int { ret f261(x + 25); }
+@pure
+fn f261(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f262(y);
+}
+@pure
+fn f262(x: Int) -> Int { ret f263(x - 99); }
+@pure
+fn f263(x: Int) -> Int {
+    let y: Int = x ^ 35;
+    ret f264(y);
+}
+@pure
+fn f264(x: Int) -> Int { ret f265(x + 72); }
+@pure
+fn f265(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f266(y);
+}
+@pure
+fn f266(x: Int) -> Int { ret f267(x - 45); }
+@pure
+fn f267(x: Int) -> Int {
+    let y: Int = x ^ 82;
+    ret f268(y);
+}
+@pure
+fn f268(x: Int) -> Int { ret f269(x + 18); }
+@pure
+fn f269(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f270(y);
+}
+@pure
+fn f270(x: Int) -> Int { ret f271(x - 92); }
+@pure
+fn f271(x: Int) -> Int {
+    let y: Int = x ^ 28;
+    ret f272(y);
+}
+@pure
+fn f272(x: Int) -> Int { ret f273(x + 65); }
+@pure
+fn f273(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f274(y);
+}
+@pure
+fn f274(x: Int) -> Int { ret f275(x - 38); }
+@pure
+fn f275(x: Int) -> Int {
+    let y: Int = x ^ 75;
+    ret f276(y);
+}
+@pure
+fn f276(x: Int) -> Int { ret f277(x + 11); }
+@pure
+fn f277(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f278(y);
+}
+@pure
+fn f278(x: Int) -> Int { ret f279(x - 85); }
+@pure
+fn f279(x: Int) -> Int {
+    let y: Int = x ^ 21;
+    ret f280(y);
+}
+@pure
+fn f280(x: Int) -> Int { ret f281(x + 58); }
+@pure
+fn f281(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f282(y);
+}
+@pure
+fn f282(x: Int) -> Int { ret f283(x - 31); }
+@pure
+fn f283(x: Int) -> Int {
+    let y: Int = x ^ 68;
+    ret f284(y);
+}
+@pure
+fn f284(x: Int) -> Int { ret f285(x + 4); }
+@pure
+fn f285(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f286(y);
+}
+@pure
+fn f286(x: Int) -> Int { ret f287(x - 78); }
+@pure
+fn f287(x: Int) -> Int {
+    let y: Int = x ^ 14;
+    ret f288(y);
+}
+@pure
+fn f288(x: Int) -> Int { ret f289(x + 51); }
+@pure
+fn f289(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f290(y);
+}
+@pure
+fn f290(x: Int) -> Int { ret f291(x - 24); }
+@pure
+fn f291(x: Int) -> Int {
+    let y: Int = x ^ 61;
+    ret f292(y);
+}
+@pure
+fn f292(x: Int) -> Int { ret f293(x + 98); }
+@pure
+fn f293(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f294(y);
+}
+@pure
+fn f294(x: Int) -> Int { ret f295(x - 71); }
+@pure
+fn f295(x: Int) -> Int {
+    let y: Int = x ^ 7;
+    ret f296(y);
+}
+@pure
+fn f296(x: Int) -> Int { ret f297(x + 44); }
+@pure
+fn f297(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f298(y);
+}
+@pure
+fn f298(x: Int) -> Int { ret f299(x - 17); }
+@pure
+fn f299(x: Int) -> Int {
+    let y: Int = x ^ 54;
+    ret f300(y);
+}
+@pure
+fn f300(x: Int) -> Int { ret f301(x + 91); }
+@pure
+fn f301(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f302(y);
+}
+@pure
+fn f302(x: Int) -> Int { ret f303(x - 64); }
+@pure
+fn f303(x: Int) -> Int {
+    let y: Int = x ^ 0;
+    ret f304(y);
+}
+@pure
+fn f304(x: Int) -> Int { ret f305(x + 37); }
+@pure
+fn f305(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f306(y);
+}
+@pure
+fn f306(x: Int) -> Int { ret f307(x - 10); }
+@pure
+fn f307(x: Int) -> Int {
+    let y: Int = x ^ 47;
+    ret f308(y);
+}
+@pure
+fn f308(x: Int) -> Int { ret f309(x + 84); }
+@pure
+fn f309(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f310(y);
+}
+@pure
+fn f310(x: Int) -> Int { ret f311(x - 57); }
+@pure
+fn f311(x: Int) -> Int {
+    let y: Int = x ^ 94;
+    ret f312(y);
+}
+@pure
+fn f312(x: Int) -> Int { ret f313(x + 30); }
+@pure
+fn f313(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f314(y);
+}
+@pure
+fn f314(x: Int) -> Int { ret f315(x - 3); }
+@pure
+fn f315(x: Int) -> Int {
+    let y: Int = x ^ 40;
+    ret f316(y);
+}
+@pure
+fn f316(x: Int) -> Int { ret f317(x + 77); }
+@pure
+fn f317(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f318(y);
+}
+@pure
+fn f318(x: Int) -> Int { ret f319(x - 50); }
+@pure
+fn f319(x: Int) -> Int {
+    let y: Int = x ^ 87;
+    ret f320(y);
+}
+@pure
+fn f320(x: Int) -> Int { ret f321(x + 23); }
+@pure
+fn f321(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f322(y);
+}
+@pure
+fn f322(x: Int) -> Int { ret f323(x - 97); }
+@pure
+fn f323(x: Int) -> Int {
+    let y: Int = x ^ 33;
+    ret f324(y);
+}
+@pure
+fn f324(x: Int) -> Int { ret f325(x + 70); }
+@pure
+fn f325(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f326(y);
+}
+@pure
+fn f326(x: Int) -> Int { ret f327(x - 43); }
+@pure
+fn f327(x: Int) -> Int {
+    let y: Int = x ^ 80;
+    ret f328(y);
+}
+@pure
+fn f328(x: Int) -> Int { ret f329(x + 16); }
+@pure
+fn f329(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f330(y);
+}
+@pure
+fn f330(x: Int) -> Int { ret f331(x - 90); }
+@pure
+fn f331(x: Int) -> Int {
+    let y: Int = x ^ 26;
+    ret f332(y);
+}
+@pure
+fn f332(x: Int) -> Int { ret f333(x + 63); }
+@pure
+fn f333(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f334(y);
+}
+@pure
+fn f334(x: Int) -> Int { ret f335(x - 36); }
+@pure
+fn f335(x: Int) -> Int {
+    let y: Int = x ^ 73;
+    ret f336(y);
+}
+@pure
+fn f336(x: Int) -> Int { ret f337(x + 9); }
+@pure
+fn f337(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f338(y);
+}
+@pure
+fn f338(x: Int) -> Int { ret f339(x - 83); }
+@pure
+fn f339(x: Int) -> Int {
+    let y: Int = x ^ 19;
+    ret f340(y);
+}
+@pure
+fn f340(x: Int) -> Int { ret f341(x + 56); }
+@pure
+fn f341(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f342(y);
+}
+@pure
+fn f342(x: Int) -> Int { ret f343(x - 29); }
+@pure
+fn f343(x: Int) -> Int {
+    let y: Int = x ^ 66;
+    ret f344(y);
+}
+@pure
+fn f344(x: Int) -> Int { ret f345(x + 2); }
+@pure
+fn f345(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f346(y);
+}
+@pure
+fn f346(x: Int) -> Int { ret f347(x - 76); }
+@pure
+fn f347(x: Int) -> Int {
+    let y: Int = x ^ 12;
+    ret f348(y);
+}
+@pure
+fn f348(x: Int) -> Int { ret f349(x + 49); }
+@pure
+fn f349(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f350(y);
+}
+@pure
+fn f350(x: Int) -> Int { ret f351(x - 22); }
+@pure
+fn f351(x: Int) -> Int {
+    let y: Int = x ^ 59;
+    ret f352(y);
+}
+@pure
+fn f352(x: Int) -> Int { ret f353(x + 96); }
+@pure
+fn f353(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f354(y);
+}
+@pure
+fn f354(x: Int) -> Int { ret f355(x - 69); }
+@pure
+fn f355(x: Int) -> Int {
+    let y: Int = x ^ 5;
+    ret f356(y);
+}
+@pure
+fn f356(x: Int) -> Int { ret f357(x + 42); }
+@pure
+fn f357(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f358(y);
+}
+@pure
+fn f358(x: Int) -> Int { ret f359(x - 15); }
+@pure
+fn f359(x: Int) -> Int {
+    let y: Int = x ^ 52;
+    ret f360(y);
+}
+@pure
+fn f360(x: Int) -> Int { ret f361(x + 89); }
+@pure
+fn f361(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f362(y);
+}
+@pure
+fn f362(x: Int) -> Int { ret f363(x - 62); }
+@pure
+fn f363(x: Int) -> Int {
+    let y: Int = x ^ 99;
+    ret f364(y);
+}
+@pure
+fn f364(x: Int) -> Int { ret f365(x + 35); }
+@pure
+fn f365(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f366(y);
+}
+@pure
+fn f366(x: Int) -> Int { ret f367(x - 8); }
+@pure
+fn f367(x: Int) -> Int {
+    let y: Int = x ^ 45;
+    ret f368(y);
+}
+@pure
+fn f368(x: Int) -> Int { ret f369(x + 82); }
+@pure
+fn f369(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f370(y);
+}
+@pure
+fn f370(x: Int) -> Int { ret f371(x - 55); }
+@pure
+fn f371(x: Int) -> Int {
+    let y: Int = x ^ 92;
+    ret f372(y);
+}
+@pure
+fn f372(x: Int) -> Int { ret f373(x + 28); }
+@pure
+fn f373(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f374(y);
+}
+@pure
+fn f374(x: Int) -> Int { ret f375(x - 1); }
+@pure
+fn f375(x: Int) -> Int {
+    let y: Int = x ^ 38;
+    ret f376(y);
+}
+@pure
+fn f376(x: Int) -> Int { ret f377(x + 75); }
+@pure
+fn f377(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f378(y);
+}
+@pure
+fn f378(x: Int) -> Int { ret f379(x - 48); }
+@pure
+fn f379(x: Int) -> Int {
+    let y: Int = x ^ 85;
+    ret f380(y);
+}
+@pure
+fn f380(x: Int) -> Int { ret f381(x + 21); }
+@pure
+fn f381(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f382(y);
+}
+@pure
+fn f382(x: Int) -> Int { ret f383(x - 95); }
+@pure
+fn f383(x: Int) -> Int {
+    let y: Int = x ^ 31;
+    ret f384(y);
+}
+@pure
+fn f384(x: Int) -> Int { ret f385(x + 68); }
+@pure
+fn f385(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f386(y);
+}
+@pure
+fn f386(x: Int) -> Int { ret f387(x - 41); }
+@pure
+fn f387(x: Int) -> Int {
+    let y: Int = x ^ 78;
+    ret f388(y);
+}
+@pure
+fn f388(x: Int) -> Int { ret f389(x + 14); }
+@pure
+fn f389(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f390(y);
+}
+@pure
+fn f390(x: Int) -> Int { ret f391(x - 88); }
+@pure
+fn f391(x: Int) -> Int {
+    let y: Int = x ^ 24;
+    ret f392(y);
+}
+@pure
+fn f392(x: Int) -> Int { ret f393(x + 61); }
+@pure
+fn f393(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f394(y);
+}
+@pure
+fn f394(x: Int) -> Int { ret f395(x - 34); }
+@pure
+fn f395(x: Int) -> Int {
+    let y: Int = x ^ 71;
+    ret f396(y);
+}
+@pure
+fn f396(x: Int) -> Int { ret f397(x + 7); }
+@pure
+fn f397(x: Int) -> Int {
+    let y: Int = x * 3 % 1000003;
+    ret f398(y);
+}
+@pure
+fn f398(x: Int) -> Int { ret f399(x - 81); }
+@pure
+fn f399(x: Int) -> Int {
+    let y: Int = x ^ 17;
+    ret y;
+}
+@pure
+fn pick(k: Int) -> Int {
+    if k == 0 {
+        ret f0(k);
+    } else if k == 1 {
+        ret f2(k);
+    } else if k == 2 {
+        ret f4(k);
+    } else if k == 3 {
+        ret f6(k);
+    } else if k == 4 {
+        ret f8(k);
+    } else if k == 5 {
+        ret f10(k);
+    } else if k == 6 {
+        ret f12(k);
+    } else if k == 7 {
+        ret f14(k);
+    } else if k == 8 {
+        ret f16(k);
+    } else if k == 9 {
+        ret f18(k);
+    } else if k == 10 {
+        ret f20(k);
+    } else if k == 11 {
+        ret f22(k);
+    } else if k == 12 {
+        ret f24(k);
+    } else if k == 13 {
+        ret f26(k);
+    } else if k == 14 {
+        ret f28(k);
+    } else if k == 15 {
+        ret f30(k);
+    } else if k == 16 {
+        ret f32(k);
+    } else if k == 17 {
+        ret f34(k);
+    } else if k == 18 {
+        ret f36(k);
+    } else if k == 19 {
+        ret f38(k);
+    } else if k == 20 {
+        ret f40(k);
+    } else if k == 21 {
+        ret f42(k);
+    } else if k == 22 {
+        ret f44(k);
+    } else if k == 23 {
+        ret f46(k);
+    } else if k == 24 {
+        ret f48(k);
+    } else if k == 25 {
+        ret f50(k);
+    } else if k == 26 {
+        ret f52(k);
+    } else if k == 27 {
+        ret f54(k);
+    } else if k == 28 {
+        ret f56(k);
+    } else if k == 29 {
+        ret f58(k);
+    } else if k == 30 {
+        ret f60(k);
+    } else if k == 31 {
+        ret f62(k);
+    } else if k == 32 {
+        ret f64(k);
+    } else if k == 33 {
+        ret f66(k);
+    } else if k == 34 {
+        ret f68(k);
+    } else if k == 35 {
+        ret f70(k);
+    } else if k == 36 {
+        ret f72(k);
+    } else if k == 37 {
+        ret f74(k);
+    } else if k == 38 {
+        ret f76(k);
+    } else if k == 39 {
+        ret f78(k);
+    } else if k == 40 {
+        ret f80(k);
+    } else if k == 41 {
+        ret f82(k);
+    } else if k == 42 {
+        ret f84(k);
+    } else if k == 43 {
+        ret f86(k);
+    } else if k == 44 {
+        ret f88(k);
+    } else if k == 45 {
+        ret f90(k);
+    } else if k == 46 {
+        ret f92(k);
+    } else if k == 47 {
+        ret f94(k);
+    } else if k == 48 {
+        ret f96(k);
+    } else if k == 49 {
+        ret f98(k);
+    } else if k == 50 {
+        ret f100(k);
+    } else if k == 51 {
+        ret f102(k);
+    } else if k == 52 {
+        ret f104(k);
+    } else if k == 53 {
+        ret f106(k);
+    } else if k == 54 {
+        ret f108(k);
+    } else if k == 55 {
+        ret f110(k);
+    } else if k == 56 {
+        ret f112(k);
+    } else if k == 57 {
+        ret f114(k);
+    } else if k == 58 {
+        ret f116(k);
+    } else if k == 59 {
+        ret f118(k);
+    } else if k == 60 {
+        ret f120(k);
+    } else if k == 61 {
+        ret f122(k);
+    } else if k == 62 {
+        ret f124(k);
+    } else if k == 63 {
+        ret f126(k);
+    } else if k == 64 {
+        ret f128(k);
+    } else if k == 65 {
+        ret f130(k);
+    } else if k == 66 {
+        ret f132(k);
+    } else if k == 67 {
+        ret f134(k);
+    } else if k == 68 {
+        ret f136(k);
+    } else if k == 69 {
+        ret f138(k);
+    } else if k == 70 {
+        ret f140(k);
+    } else if k == 71 {
+        ret f142(k);
+    } else if k == 72 {
+        ret f144(k);
+    } else if k == 73 {
+        ret f146(k);
+    } else if k == 74 {
+        ret f148(k);
+    } else if k == 75 {
+        ret f150(k);
+    } else if k == 76 {
+        ret f152(k);
+    } else if k == 77 {
+        ret f154(k);
+    } else if k == 78 {
+        ret f156(k);
+    } else if k == 79 {
+        ret f158(k);
+    } else if k == 80 {
+        ret f160(k);
+    } else if k == 81 {
+        ret f162(k);
+    } else if k == 82 {
+        ret f164(k);
+    } else if k == 83 {
+        ret f166(k);
+    } else if k == 84 {
+        ret f168(k);
+    } else if k == 85 {
+        ret f170(k);
+    } else if k == 86 {
+        ret f172(k);
+    } else if k == 87 {
+        ret f174(k);
+    } else if k == 88 {
+        ret f176(k);
+    } else if k == 89 {
+        ret f178(k);
+    } else if k == 90 {
+        ret f180(k);
+    } else if k == 91 {
+        ret f182(k);
+    } else if k == 92 {
+        ret f184(k);
+    } else if k == 93 {
+        ret f186(k);
+    } else if k == 94 {
+        ret f188(k);
+    } else if k == 95 {
+        ret f190(k);
+    } else if k == 96 {
+        ret f192(k);
+    } else if k == 97 {
+        ret f194(k);
+    } else if k == 98 {
+        ret f196(k);
+    } else if k == 99 {
+        ret f198(k);
+    } else if k == 100 {
+        ret f200(k);
+    } else if k == 101 {
+        ret f202(k);
+    } else if k == 102 {
+        ret f204(k);
+    } else if k == 103 {
+        ret f206(k);
+    } else if k == 104 {
+        ret f208(k);
+    } else if k == 105 {
+        ret f210(k);
+    } else if k == 106 {
+        ret f212(k);
+    } else if k == 107 {
+        ret f214(k);
+    } else if k == 108 {
+        ret f216(k);
+    } else if k == 109 {
+        ret f218(k);
+    } else if k == 110 {
+        ret f220(k);
+    } else if k == 111 {
+        ret f222(k);
+    } else if k == 112 {
+        ret f224(k);
+    } else if k == 113 {
+        ret f226(k);
+    } else if k == 114 {
+        ret f228(k);
+    } else if k == 115 {
+        ret f230(k);
+    } else if k == 116 {
+        ret f232(k);
+    } else if k == 117 {
+        ret f234(k);
+    } else if k == 118 {
+        ret f236(k);
+    } else if k == 119 {
+        ret f238(k);
+    } else if k == 120 {
+        ret f240(k);
+    } else if k == 121 {
+        ret f242(k);
+    } else if k == 122 {
+        ret f244(k);
+    } else if k == 123 {
+        ret f246(k);
+    } else if k == 124 {
+        ret f248(k);
+    } else if k == 125 {
+        ret f250(k);
+    } else if k == 126 {
+        ret f252(k);
+    } else if k == 127 {
+        ret f254(k);
+    } else if k == 128 {
+        ret f256(k);
+    } else if k == 129 {
+        ret f258(k);
+    } else if k == 130 {
+        ret f260(k);
+    } else if k == 131 {
+        ret f262(k);
+    } else if k == 132 {
+        ret f264(k);
+    } else if k == 133 {
+        ret f266(k);
+    } else if k == 134 {
+        ret f268(k);
+    } else if k == 135 {
+        ret f270(k);
+    } else if k == 136 {
+        ret f272(k);
+    } else if k == 137 {
+        ret f274(k);
+    } else if k == 138 {
+        ret f276(k);
+    } else if k == 139 {
+        ret f278(k);
+    } else if k == 140 {
+        ret f280(k);
+    } else if k == 141 {
+        ret f282(k);
+    } else if k == 142 {
+        ret f284(k);
+    } else if k == 143 {
+        ret f286(k);
+    } else if k == 144 {
+        ret f288(k);
+    } else if k == 145 {
+        ret f290(k);
+    } else if k == 146 {
+        ret f292(k);
+    } else if k == 147 {
+        ret f294(k);
+    } else if k == 148 {
+        ret f296(k);
+    } else if k == 149 {
+        ret f298(k);
+    } else if k == 150 {
+        ret f300(k);
+    } else if k == 151 {
+        ret f302(k);
+    } else if k == 152 {
+        ret f304(k);
+    } else if k == 153 {
+        ret f306(k);
+    } else if k == 154 {
+        ret f308(k);
+    } else if k == 155 {
+        ret f310(k);
+    } else if k == 156 {
+        ret f312(k);
+    } else if k == 157 {
+        ret f314(k);
+    } else if k == 158 {
+        ret f316(k);
+    } else if k == 159 {
+        ret f318(k);
+    } else if k == 160 {
+        ret f320(k);
+    } else if k == 161 {
+        ret f322(k);
+    } else if k == 162 {
+        ret f324(k);
+    } else if k == 163 {
+        ret f326(k);
+    } else if k == 164 {
+        ret f328(k);
+    } else if k == 165 {
+        ret f330(k);
+    } else if k == 166 {
+        ret f332(k);
+    } else if k == 167 {
+        ret f334(k);
+    } else if k == 168 {
+        ret f336(k);
+    } else if k == 169 {
+        ret f338(k);
+    } else if k == 170 {
+        ret f340(k);
+    } else if k == 171 {
+        ret f342(k);
+    } else if k == 172 {
+        ret f344(k);
+    } else if k == 173 {
+        ret f346(k);
+    } else if k == 174 {
+        ret f348(k);
+    } else if k == 175 {
+        ret f350(k);
+    } else if k == 176 {
+        ret f352(k);
+    } else if k == 177 {
+        ret f354(k);
+    } else if k == 178 {
+        ret f356(k);
+    } else if k == 179 {
+        ret f358(k);
+    } else if k == 180 {
+        ret f360(k);
+    } else if k == 181 {
+        ret f362(k);
+    } else if k == 182 {
+        ret f364(k);
+    } else if k == 183 {
+        ret f366(k);
+    } else if k == 184 {
+        ret f368(k);
+    } else if k == 185 {
+        ret f370(k);
+    } else if k == 186 {
+        ret f372(k);
+    } else if k == 187 {
+        ret f374(k);
+    } else if k == 188 {
+        ret f376(k);
+    } else if k == 189 {
+        ret f378(k);
+    } else if k == 190 {
+        ret f380(k);
+    } else if k == 191 {
+        ret f382(k);
+    } else if k == 192 {
+        ret f384(k);
+    } else if k == 193 {
+        ret f386(k);
+    } else if k == 194 {
+        ret f388(k);
+    } else if k == 195 {
+        ret f390(k);
+    } else if k == 196 {
+        ret f392(k);
+    } else if k == 197 {
+        ret f394(k);
+    } else if k == 198 {
+        ret f396(k);
+    } else if k == 199 {
+        ret f398(k);
+    }
+    ret -1;
+}
+fn main() -> Void {
+    let acc: Int = 0;
+    loop r in 0..2000 {
+        acc = (acc + f0(r)) % 1000000007;
+    }
+    let p: Int = 0;
+    loop k in 0..201 {
+        p = (p * 31 + pick(k)) % 1000000007;
+    }
+    fx { println(acc, " ", f0(0), " ", f399(5), " ", p); }
+}

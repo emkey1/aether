@@ -1,0 +1,24 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-STACK-OVERFLOW doc=full:375,376
+// note: at most 131,072 calls can be active at once, main and the program's
+// note: start among them (full:375, corrected after this program found the
+// note: limit two lower than the old text). isEven(131069) is 131,070 frames of
+// note: isEven/isOdd plus main and the start: exactly the limit, so it must fit
+// note: and print, as must isOdd(131069). 140,000 deep does not fit and stops
+// note: with STACK-OVERFLOW (full:376) instead of crashing on the C stack.
+fn isEven(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOdd(n - 1);
+}
+
+fn isOdd(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEven(n - 1);
+}
+
+fn main() -> Void {
+    fx {
+        println(isEven(131069), " ", isOdd(131069), " ", isOdd(7));
+        println(isEven(140000));
+        println("unreachable");
+    }
+}

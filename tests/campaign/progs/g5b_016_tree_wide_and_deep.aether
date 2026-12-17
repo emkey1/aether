@@ -1,0 +1,52 @@
+// campaign: area=stress oracle=twin doc=spec:2387,full:375,full:423,full:699
+// Record trees at size: a balanced binary search tree of 131,071 nodes built
+// recursively and walked in order by a nested fn appending to an enclosing
+// array; a degenerate right spine 100,000 deep measured by recursion.
+type Tree {
+    v: Int;
+    left: Tree;
+    right: Tree;
+}
+fn build(lo: Int, hi: Int) -> Tree {
+    if lo > hi { ret nil; }
+    let mid: Int = (lo + hi) div 2;
+    ret new Tree { v: mid, left: build(lo, mid - 1), right: build(mid + 1, hi) };
+}
+fn height(t: Tree) -> Int {
+    if t == nil { ret 0; }
+    ret 1 + max(height(t.left), height(t.right));
+}
+fn leaves(t: Tree) -> Int {
+    if t == nil { ret 0; }
+    if t.left == nil && t.right == nil { ret 1; }
+    ret leaves(t.left) + leaves(t.right);
+}
+fn inorder(root: Tree) -> Int[] {
+    let out: Int[] = [];
+    fn walk(t: Tree) -> Void {
+        if t == nil { ret; }
+        walk(t.left);
+        out = out + [t.v];
+        walk(t.right);
+    }
+    walk(root);
+    ret out;
+}
+fn main() -> Void {
+    let root: Tree = build(1, 131071);
+    let seq: Int[] = inorder(root);
+    let spine: Tree = nil;
+    loop i in 0..100000 {
+        spine = new Tree { v: i, right: spine };
+    }
+    let cur: Tree = root;
+    let path: Int = 0;
+    loop cur != nil {
+        path = path + 1;
+        if 77777 < cur.v { cur = cur.left; } else { if 77777 == cur.v { cur = nil; } else { cur = cur.right; } }
+    }
+    fx {
+        println(root.v, " ", height(root), " ", leaves(root), " ", length(seq), " ", sum(seq), " ", seq == sorted(seq));
+        println(height(spine), " ", leaves(spine), " ", spine.v, " ", spine.left == nil, " ", path);
+    }
+}

@@ -1,0 +1,17 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:1137,2279
+// note: s[i] is 0-based over code points (full:1137); "é" has one character, so
+// note: index 0 is fine and the empty Text has no index 0 at all: reading it
+// note: stops with ARR-003 (the same stop as an array, g2a_003 / full:2279).
+fn first(s: Text) -> Text {
+    ret s[0];
+}
+
+fn main() -> Void {
+    let words: Text[] = ["é", "ab", ""];
+    fx {
+        loop w in words {
+            println(length(w), " [", first(w), "]");
+        }
+        println("unreachable");
+    }
+}

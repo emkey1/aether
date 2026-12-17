@@ -1,0 +1,40 @@
+// campaign: area=stress oracle=twin doc=full:1481,1482,1483,1517
+// A Map[Int, Int] of 50,000 keys spread over negatives, 0 and both Int
+// extremes; keys(m) is an Int[] in insertion order; `m[k] += 1` on present
+// keys; get / has / remove at the extremes; a memo table filled bottom-up.
+fn main() -> Void {
+    let m: Map[Int, Int] = {};
+    let lo: Int = -9223372036854775807 - 1;
+    let hi: Int = 9223372036854775807;
+    m[hi] = 1;
+    m[lo] = 2;
+    m[0] = 3;
+    loop i in 0..49997 {
+        let k: Int = (i * 104729) % 99991 - 49995;
+        m[k * 92233720368547] = i;
+    }
+    loop i in 0..1000 {
+        let k: Int = ((i * 104729) % 99991 - 49995) * 92233720368547;
+        m[k] += 1;
+    }
+    m[hi] += 10;
+    remove(m, lo);
+    remove(m, lo);
+    let ks: Int[] = keys(m);
+    let sk: Int[] = sorted(ks);
+    let memo: Map[Int, Int] = {};
+    memo[0] = 0;
+    memo[1] = 1;
+    loop n in 2..90 {
+        memo[n] = memo[n - 1] + memo[n - 2];
+    }
+    let total: Int = 0;
+    loop k in m {
+        total = (total + m[k]) % 1000000007;
+    }
+    fx {
+        println(length(m), " ", ks[0], " ", ks[1], " ", ks[2], " ", ks[length(ks) - 1]);
+        println(sk[0], " ", sk[length(sk) - 1], " ", has(m, lo), " ", has(m, hi), " ", m[hi], " ", get(m, lo, -7));
+        println(total, " ", m[0], " ", get(m, 1, -1), " ", memo[89], " ", length(memo));
+    }
+}

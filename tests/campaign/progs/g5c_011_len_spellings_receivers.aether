@@ -1,0 +1,38 @@
+// campaign: area=surface oracle=twin doc=spec:2569 full:239
+// Registry len_spellings and dot_length_property (class 1, tests/surface/registry.json
+// lines 63 and 73): len(xs), xs.len, xs.len(), xs.length(), and xs.length / s.length
+// with no parentheses, "lowered to length(recv) when the receiver is positively an
+// array or Text". Each against length()/string_len() on every receiver kind: a local,
+// an empty one, Unicode Text, a nested row, a call, a literal, a map element, a tuple
+// item, a record field and a field read through self.
+type Box {
+    items: Int[] = [];
+    name: Text = "";
+    fn sizes() -> Text {
+        ret int_to_text(self.items.length) + "/" + int_to_text(self.items.len) + "/" + int_to_text(length(self.items)) + "/" + int_to_text(self.name.length);
+    }
+}
+fn word() -> Text { ret "héllo"; }
+fn nums() -> Int[] { let r: Int[] = [4, 5, 6]; ret r; }
+fn pair() -> (Int[], Text) { let r: Int[] = [1]; ret (r, "xy"); }
+fn main() -> Void {
+    let e: Int[] = [];
+    let xs: Int[] = [1, 2, 3];
+    let s: Text = "";
+    let u: Text = "日本語😀";
+    let grid: Int[][] = [[1], [2, 3], []];
+    let m: Map[Text, Int[]] = {"a": [1, 2, 3, 4]};
+    let t = pair();
+    let b: Box = new Box { items: [7, 8], name: "boxé" };
+    fx {
+        println(len(e), e.len, e.len(), e.length(), e.length, length(e));
+        println(len(xs), xs.len, xs.len(), xs.length(), xs.length, length(xs));
+        println(s.len, s.length, string_len(s), len(s), s.len(), s.length());
+        println(u.len, u.length, string_len(u), len(u), u.len(), u.length());
+        println(grid.len, grid[1].len, grid[2].length, len(grid[1]), grid[1].length(), length(grid[1]));
+        println(word().len, nums().length, len(word()), "abc".len, "abc".length, string_len(word()));
+        println(m["a"].len, m["a"].length, length(m["a"]), t.0.length, t.1.length, t.1.len);
+        println(b.items.len, b.items.length, b.name.len, b.name.length, length(b.items), string_len(b.name));
+        println(b.sizes());
+    }
+}

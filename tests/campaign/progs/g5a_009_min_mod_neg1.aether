@@ -1,0 +1,26 @@
+// campaign: area=traps oracle=twin doc=full:307,334,955
+// note: a result inside Int's range never stops (full:307): MIN % -1 is 0 (C's
+// note: INT64_MIN % -1 traps on x86), and so is every other % and div below whose
+// note: result fits, with run-time operands and with constant ones the compiler
+// note: may fold. `%` takes the dividend's sign (full:334), `div` truncates toward
+// note: zero (full:955).
+fn rem(a: Int, b: Int) -> Int {
+    ret a % b;
+}
+
+fn quo(a: Int, b: Int) -> Int {
+    ret a div b;
+}
+
+fn main() -> Void {
+    let lo: Int = 1 << 63;
+    let hi: Int = 9223372036854775807;
+    let ds: Int[] = [-1, 1, lo, hi, 2, -2, 3, -3];
+    fx {
+        loop d in ds {
+            println(rem(lo, d), " ", rem(hi, d), " ", quo(hi, d));
+        }
+        println(quo(lo, hi), " ", quo(lo, lo), " ", quo(lo, 1), " ", quo(lo, 2), " ", quo(lo, -2));
+        println((1 << 63) % -1, " ", (-9223372036854775807 - 1) % -1, " ", lo % -1);
+    }
+}

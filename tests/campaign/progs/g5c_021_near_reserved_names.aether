@@ -1,0 +1,43 @@
+// campaign: area=names oracle=out doc=full:150,640,241 spec:90,2645,2566
+// campaign: meta=-rename,-parens
+// (meta: rename also renames the builtin int() beside the local `int`, and T(f: v)
+// is a let initializer only, so the parens rewrite may not wrap it.)
+// Other languages' keywords are ordinary names (full:150, full:640): match, class,
+// word, text, int, byte, join, mul as locals, parameters, fields, methods and fns.
+// A local named `int` beside calls of the builtin int() is a value/fn pair, not a
+// collision (spec 1.2). A fn named like an ordinary builtin (join, pow, swap) is
+// reached by its calls (full:2216); `_`, `_1` and `a__b` are ordinary names. The
+// record is also built the three ways full:241 accepts (new T { }, T { }, T(f: v)),
+// which compare equal field by field (registry record_equality).
+type Token {
+    class: Text = "op";
+    text: Text = "";
+    byte: Int = 0;
+    match: Bool = false;
+    fn word() -> Text { ret self.class + ":" + self.text; }
+    fn mul(k: Int) -> Int { ret self.byte * k; }
+}
+fn join(a: Text, b: Text) -> Text { ret a + "+" + b; }
+fn pow(a: Int, b: Int) -> Int { ret a * 100 + b; }
+fn swap(t: Token) -> Token { ret new Token { class: t.text, text: t.class, byte: t.byte }; }
+fn match(text: Text, word: Text) -> Bool { ret text == word; }
+fn main() -> Void {
+    let int: Int = int(7.9);
+    let byte: Int = int * 2;
+    let text: Text = "abc";
+    let word: Text = upper(text);
+    let class: Token = new Token { text: "+", byte: byte };
+    let mul: Int = class.mul(3);
+    let _: Int = 4;
+    let _1: Int = _ + 1;
+    let a__b: Text = "ok";
+    let r1: Token = new Token { text: "=", match: true };
+    let r2: Token = Token { match: true, text: "=" };
+    let r3: Token = Token(text: "=", match: true);
+    fx {
+        println(int, " ", byte, " ", text, " ", word, " ", mul, " ", _, _1, " ", a__b);
+        println(class.word(), " ", class.match, " ", swap(class).word(), " ", match(text, "abc"));
+        println(join("a", "b"), " ", pow(2, 3), " ", int(2.5) + int);
+        println(r1 == r2, " ", r2 == r3, " ", r3.word(), " ", r2.match, " ", r1 == class);
+    }
+}

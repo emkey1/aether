@@ -1,0 +1,31 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-NIL-RECORD doc=full:697,698,699
+// note: a record-typed field starts empty, not as a new record (full:697): `mid`
+// note: is set in the literal, but `mid.inner` never is. Reading
+// note: `b.mid.inner.v` inside a helper, two levels down, stops with NIL-RECORD
+// note: (full:699) after the fields that exist print.
+type Inner {
+    v: Int = 5;
+}
+
+type Mid {
+    w: Int = 2;
+    inner: Inner;
+}
+
+type Box {
+    name: Text;
+    mid: Mid;
+}
+
+fn deep(b: Box) -> Int {
+    ret b.mid.inner.v;
+}
+
+fn main() -> Void {
+    let b: Box = new Box { name: "box", mid: new Mid() };
+    fx {
+        println(b.name, " ", b.mid.w);
+        println(deep(b));
+        println("unreachable");
+    }
+}

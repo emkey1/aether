@@ -1,0 +1,9 @@
+// campaign: area=traps oracle=reject expect=reject=TYPE-001 doc=full:2230,334
+// note: `%` is an Int operator: a Real operand is TYPE-001 (full:2230, "an operand
+// note: of %, div or a shift"), even when the divisor is a whole-valued Real, so
+// note: a Real modulo by zero never reaches the run-time DIV-ZERO stop.
+fn main() -> Void {
+    let r: Real = 7.5;
+    let z: Real = 0.0;
+    fx { println(r % 2.0, " ", r % z); }
+}

@@ -1,0 +1,26 @@
+// campaign: area=lexical oracle=out doc=spec:40,2562 manual:461
+// campaign: meta=-parens
+// (meta: the parens rewrite cannot close a line that leaves out its `;`.)
+// Layout: tab indentation and odd indents, Unicode in comments (CJK, RTL, emoji
+// with joiners, combining marks), `*/` inside a // comment, // and /* inside Text,
+// statements split over lines, the leniencies of spec 6 (a missing `;` at a line
+// end, `if (c) stmt`, trailing commas), \u{...} against \U and \u, and a file that
+// ends with no final newline.
+/* 日本語のコメント — שלום — 👩‍💻 — é */
+fn add(a: Int,
+		b: Int,) -> Int { ret a + b; }   // 中文 */ still a comment
+fn main() -> Void {
+	let s: Text = "// not a comment /* nor this */";
+   let t: Text = "\u{1F600}" + "\U0001F600" + "\u{41}" + "\u0041" + "\u{e9}"
+	  let n: Int =
+			add(
+   2,
+		40,
+  )
+	if (n > 0) fx { println(s); }
+	fx { println(t, " ", length(t), " ", t[0] == t[1], " ", t[2] == t[3], " ", ord(t[4])) }
+					fx { println(n) }
+        let mixed: Text = "tab\there"; /* 🚀
+		   spans 行 */ let u: Text = "Zoë👩‍💻";
+	fx { println(mixed, "|", length(u), "|", u[2], "|", reversed(u)[0] == u[length(u) - 1]); }
+}

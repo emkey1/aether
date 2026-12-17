@@ -1,0 +1,21 @@
+// campaign: area=script oracle=out expect=rc=127 doc=full:269 manual:2778
+// fn main() -> Int: its value is the exit status, kept as is from 0 to 255
+// (manual 21; 127 here: the campaign reads 128 and over as a signal). main
+// returns from inside a loop, through a helper declared after it, with consts
+// and a global `let` beside it (full:273 allows them).
+const LIMIT: Int = 127;
+let seen: Int[] = [];
+fn main() -> Int {
+    let status: Int = 0;
+    loop i in 0..1000 {
+        seen = seen + [i];
+        status = pick(i);
+        if status >= LIMIT {
+            fx { println("stop at ", i, " after ", length(seen)); }
+            ret status;
+        }
+    }
+    fx { println("not reached"); }
+    ret 1;
+}
+fn pick(i: Int) -> Int { ret i * 15 - 8; }

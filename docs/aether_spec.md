@@ -79,7 +79,9 @@ fn main() -> Void {
 
 ### 1.2 Identifiers and keywords
 
-An identifier is a letter or `_` followed by letters, digits and `_`. A name
+An identifier is an ASCII letter or `_` followed by ASCII letters, digits and
+`_` (a letter outside ASCII is SYN-001). A source file may start with a UTF-8
+byte-order mark, which is skipped. A name
 that starts with `__` is reserved for compiler-generated temps and is NAME-001.
 **Identifiers are case-sensitive** (D70): a reference must be spelled exactly
 as its declaration, and `Count` for a `let count` is SCOPE-001 naming

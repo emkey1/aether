@@ -1,0 +1,49 @@
+// campaign: area=surface oracle=twin doc=spec:2569 full:333
+// Registry repeat_literal (class 1: [v; n], v and n evaluated once, nested rows
+// independent) and compound_assign (class 1: += -= *= /= %= are x = x op v), each
+// against its long form: n of 0 and 1, a nested grid with one row written, a call
+// as v counted, and compound forms on a name, an element, a nested element, a
+// field and a map value, with negative operands for %=.
+type Acc { n: Int = 0; r: Real = 1.0; s: Text = ""; }
+let made: Int = 0;
+fn seed() -> Int {
+    made = made + 1;
+    ret 40 + made;
+}
+fn main() -> Void {
+    let z: Int[] = [7; 0];
+    let one: Text[] = ["x"; 1];
+    let grid: Int[][] = [[0; 3]; 2 + 1];
+    grid[1][2] = 5;
+    let loopGrid: Int[][] = [];
+    loop i in 0..3 {
+        let row: Int[] = [];
+        loop j in 0..3 { row = row + [0]; }
+        loopGrid = loopGrid + [row];
+    }
+    loopGrid[1][2] = 5;
+    let seeded: Int[] = [seed(); 4];
+    fx { println(length(z), " ", length(one), one[0], " ", grid == loopGrid, " ", grid[0][2], grid[1][2], grid[2][2], " ", seeded[0], seeded[3], " ", made); }
+    let a: Int = 17;
+    let b: Int = 17;
+    a += 5; a -= 30; a *= -3; a %= 7;
+    b = b + 5; b = b - 30; b = b * -3; b = b % 7;
+    let m: Int = -17;
+    m %= 5;
+    let r: Real = 2.0;
+    let q: Real = 2.0;
+    r /= 8.0; r *= 3.0; r -= 0.125;
+    q = q / 8.0; q = q * 3.0; q = q - 0.125;
+    let s: Text = "a";
+    s += "b"; s += int_to_text(a);
+    let xs: Int[] = [1, 2, 3];
+    xs[0] += 10; xs[2] *= xs[1];
+    let g: Int[][] = [[1, 2], [3, 4]];
+    g[1][0] -= 5;
+    let acc: Acc = new Acc { };
+    acc.n += 3; acc.n *= 4; acc.r /= 4.0; acc.s += "z";
+    let tally: Map[Text, Int] = {"k": 1};
+    tally["k"] += 9;
+    tally["k"] %= 4;
+    fx { println(a, " ", b, " ", m, " ", r, " ", q, " ", s, " ", xs[0], xs[1], xs[2], " ", g[1][0], " ", acc.n, " ", acc.r, " ", acc.s, " ", tally["k"]); }
+}

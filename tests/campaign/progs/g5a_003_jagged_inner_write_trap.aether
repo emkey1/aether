@@ -1,0 +1,12 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:2279,2269
+// note: rows of an Int[][] may be jagged (full:2269); row 0 has 3 slots, row 1
+// note: has 1. Writing grid[1][2] is inside the outer range but past row 1's
+// note: end: ARR-003 for the inner dimension, after the earlier lines print.
+fn main() -> Void {
+    let grid: Int[][] = [[1, 2, 3], [4]];
+    grid[0][2] = 30;
+    grid[1][0] = 40;
+    fx { println(grid[0][2], " ", grid[1][0], " ", length(grid[0]), " ", length(grid[1])); }
+    grid[1][2] = 5;
+    fx { println("unreachable ", grid[1][0]); }
+}

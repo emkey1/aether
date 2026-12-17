@@ -6153,6 +6153,20 @@ static AST *parsePostfix(AetherParser *p, AST *base) {
          * POSITIVE guard (the receiver's own type), never "not a user record":
          * `self.length`, `rs[0].length` and `p.seg.length` stay field reads. */
         char *recvTypeName = (!recvIsUserRecord) ? inferLetTypeName(p, node) : NULL;
+        /* `b.items.length` and `self.name.length`: inferLetTypeName knows no
+         * record field, so the bare `.length` was SCOPE-001 "identifier
+         * 'length' not in scope" where `.len` and `.length()` worked (the
+         * campaign, 2026-12-16). */
+        if (!recvIsUserRecord && !recvTypeName && node->type == AST_FIELD_ACCESS && nameTok->value &&
+            strcmp(nameTok->value, "length") == 0 && p->current.type != REA_TOKEN_LEFT_PAREN) {
+            recvTypeName = aetherInferSliceBaseTypeName(p, node);
+            /* An array, a Text or a map (D68); anything else keeps its old path. */
+            if (recvTypeName && !aetherTypeNameIsArray(recvTypeName) && strcmp(recvTypeName, "Text") != 0 &&
+                strcmp(recvTypeName, "String") != 0 && !aetherTypeNameIsMap(recvTypeName)) {
+                free(recvTypeName);
+                recvTypeName = NULL;
+            }
+        }
         /* `self.len` and `rs[0].len` with a record receiver are field reads too
          * (W6-05 fixes the `.len` misfire the negative guard above missed). */
         if (!recvIsUserRecord && node->type == AST_VARIABLE && node->token &&
@@ -7594,6 +7608,20 @@ static AST *aetherParseMapLiteral(AetherParser *p) {
         return NULL;
     }
     aetherAdvance(p); /* } */
+    /* The builder takes the entries as one call's values (a code, then a key
+     * and a value each), and a call carries at most 255: from 128 entries on,
+     * the count wraps and only the last `n mod 128` entries are kept, with no
+     * message (the campaign, 2026-12-16). A warning: a fix changes what such a
+     * program prints (D75). */
+    if (!p->forwardScan && !p->hadError && (call->child_count - 1) / 2 >= 128) {
+        int entries = (call->child_count - 1) / 2;
+        char detail[300];
+        snprintf(detail, sizeof(detail),
+                 "a map literal keeps at most 127 entries, and this one has %d: only the last %d are kept. "
+                 "Build it in pieces, `m[\"k\"] = v;` after a smaller literal, or read the pairs from a "
+                 "list.", entries, entries % 128);
+        aetherSemanticReportCoded("SYN-001", "parser", line, detail, 0);
+    }
     if (anyReal && (valueVt == TYPE_INT64 || valueVt == TYPE_INT32)) valueVt = TYPE_DOUBLE;
     if (expectedValue) valueVt = aetherVarTypeForTypeName(expectedValue);
     free(expectedValue);
@@ -8733,8 +8761,20 @@ static AST *parseShift(AetherParser *p) {
  * rule); parentheses state the intent and are accepted. */
 static bool aetherCoutHint(const char *src, const char *ls, char *detail, size_t dn, char *hint, size_t hn);
 
+/* The line a precedence error in a detached sub-parse names. A @pre/@post is
+ * parsed again from its text, whose lines count from 1: the report named line
+ * 1 (the campaign, 2026-12-16). The directive's own line while a contract is
+ * parsed, else the line the sub-parse was given. */
+static PSCAL_THREAD_LOCAL int g_aetherContractDiagLine = 0;
+
+static int aetherDetachedDiagLine(const AetherParser *p, int line) {
+    if (g_aetherContractDiagLine > 0) return g_aetherContractDiagLine;
+    return p->detachedLine > 0 ? p->detachedLine : line;
+}
+
 static void aetherReportCmpChain(AetherParser *p, const char *first, const char *second,
                                  bool rightGrouped, int line) {
+    if (p->detachedText) line = aetherDetachedDiagLine(p, line);
     /* C++'s `cout << ... << static_cast<int>(7.9) << ...` and `int n =
      * static_cast<int>(r);`: the `<` and `>` of the cast read as two
      * comparisons (a C++ walk ahead of round 630). */
@@ -8789,7 +8829,19 @@ static void aetherReportCmpChain(AetherParser *p, const char *first, const char 
     p->hadError = true;
 }
 
+/* The last bare-not report: `println(not a == 1)` parses its argument twice,
+ * and the PREC-001 came out twice (the campaign, 2026-12-16). */
+static PSCAL_THREAD_LOCAL const char *g_aetherBareNotSource = NULL;
+static PSCAL_THREAD_LOCAL int g_aetherBareNotLine = 0;
+
 static void aetherReportBareNotCmp(AetherParser *p, const char *op, int line) {
+    if (p->detachedText) line = aetherDetachedDiagLine(p, line);
+    if (p->lexer.source && p->lexer.source == g_aetherBareNotSource && line == g_aetherBareNotLine) {
+        p->hadError = true;
+        return;
+    }
+    g_aetherBareNotSource = p->lexer.source;
+    g_aetherBareNotLine = line;
     char detail[200];
     snprintf(detail, sizeof(detail),
              "`not` and `!` apply only to the operand right after them: `not a %s b` "
@@ -9049,6 +9101,7 @@ static int aetherNodeIsDeclaredInt(AetherParser *p, const AST *node) {
 
 static void aetherReportBitwisePrecedence(AetherParser *p, const char *opText,
                                           const AST *left, const AST *right, int line) {
+    if (p->detachedText) line = aetherDetachedDiagLine(p, line);
     char detail[288];
     char hint[160];
     if (!aetherNodeIsComparison(right) || right == g_aetherParenExpr ||
@@ -9894,7 +9947,9 @@ AST *buildContractGuard(AetherParser *p, const char *exprText,
     if (!exprText || !*exprText) return NULL;
     AST *condHoists = NULL;
     int diagsBefore = g_aetherAstDiagCount;
+    g_aetherContractDiagLine = (kind && strcmp(kind, "pre") == 0) ? p->contractPreLine : p->contractPostLine;
     AST *cond = parseExprFromText(p, exprText, line, p->currentFunctionIsMethod, &condHoists);
+    g_aetherContractDiagLine = 0;
     if (!cond) {
         /* `@pre a === 3`, `@pre: a > 0`: the failed parse said nothing, so the
          * program's last `fn` was "unexpected token 'fn'". */
@@ -26649,6 +26704,64 @@ static int aetherConstIntSlashLine(AST *e) {
     return at;
 }
 
+/* The first `/`, `div` or `%` in a const's value whose divisor folds to 0:
+ * it was the engine's uncoded "Division by zero in constant expression."
+ * twice around a SYN-001 that said the const read a variable (the campaign,
+ * 2026-12-16). */
+static int aetherConstDivZeroLine(AST *e) {
+    if (!e) return 0;
+    if (e->type == AST_BINARY_OP && e->token && e->right &&
+        (e->token->type == TOKEN_SLASH || e->token->type == TOKEN_INT_DIV || e->token->type == TOKEN_MOD)) {
+        Value r = evaluateCompileTimeValue(e->right);
+        bool zero = (isRealType(VALUE_TYPE(r)) && AS_REAL(r) == 0.0) ||
+                    (IS_INTLIKE(r) && VALUE_TYPE(r) != TYPE_BOOLEAN && VALUE_TYPE(r) != TYPE_CHAR && VAL_INT(r) == 0);
+        freeValue(&r);
+        if (zero) return e->token->line > 0 ? e->token->line : 1;
+    }
+    int at = aetherConstDivZeroLine(e->left);
+    if (!at) at = aetherConstDivZeroLine(e->right);
+    for (int i = 0; !at && i < e->child_count; i++) at = aetherConstDivZeroLine(e->children[i]);
+    return at;
+}
+
+/* The first `+`, `-`, `*` or negation in a const's value whose Int result
+ * falls outside the Int range: the fold wraps (`-LO` with LO the minimum is
+ * the minimum again), where the same expression in a `let` stops with
+ * AETH-RUNTIME-INT-OVERFLOW (the campaign, 2026-12-16). */
+static bool aetherConstIsInt(Value v) {
+    return IS_INTLIKE(v) && VALUE_TYPE(v) != TYPE_BOOLEAN && VALUE_TYPE(v) != TYPE_CHAR && !isRealType(VALUE_TYPE(v));
+}
+
+static int aetherConstIntOverflowLine(AST *e) {
+    if (!e) return 0;
+    int at = aetherConstIntOverflowLine(e->left);
+    if (!at) at = aetherConstIntOverflowLine(e->right);
+    for (int i = 0; !at && i < e->child_count; i++) at = aetherConstIntOverflowLine(e->children[i]);
+    if (at) return at;
+    int line = e->token && e->token->line > 0 ? e->token->line : 1;
+    if (e->type == AST_BINARY_OP && e->token && e->left && e->right &&
+        (e->token->type == TOKEN_PLUS || e->token->type == TOKEN_MINUS || e->token->type == TOKEN_MUL)) {
+        Value l = evaluateCompileTimeValue(e->left);
+        Value r = evaluateCompileTimeValue(e->right);
+        bool over = false;
+        if (aetherConstIsInt(l) && aetherConstIsInt(r)) {
+            long long a = VAL_INT(l), b = VAL_INT(r), out;
+            over = e->token->type == TOKEN_PLUS    ? __builtin_add_overflow(a, b, &out)
+                   : e->token->type == TOKEN_MINUS ? __builtin_sub_overflow(a, b, &out)
+                                                   : __builtin_mul_overflow(a, b, &out);
+        }
+        freeValue(&l);
+        freeValue(&r);
+        if (over) return line;
+    } else if (e->type == AST_UNARY_OP && e->token && e->token->type == TOKEN_MINUS && e->left) {
+        Value v = evaluateCompileTimeValue(e->left);
+        bool over = aetherConstIsInt(v) && VAL_INT(v) == LLONG_MIN;
+        freeValue(&v);
+        if (over) return line;
+    }
+    return 0;
+}
+
 /* Every name the expression reads is an imported const (or a module's name,
  * `SideBox.Side`), and it calls nothing. */
 static bool aetherReadsOnlyImportedConstsRec(AetherParser *p, const AST *n, int *names) {
@@ -26828,6 +26941,16 @@ static AST *parseConstDecl(AetherParser *p) {
             if (notConstant && g_aetherEntryHasUse && aetherReadsOnlyImportedConsts(p, value))
                 notConstant = false;
         }
+        int divZeroLine = notConstant ? aetherConstDivZeroLine(value) : 0;
+        if (divZeroLine > 0) {
+            reportAetherAstErrorWithCode(
+                divZeroLine, "SYN-001",
+                "a const's value is worked out when the program is compiled, and this one divides by zero.",
+                "a zero divisor would stop a running program with AETH-RUNTIME-DIV-ZERO: check the value the "
+                "divisor reads, or test it with an `if` in a function.");
+            p->hadError = true;
+            collection = notConstant = false;
+        }
         if (collection || notConstant) {
             char hint[480];
             if (g_aetherParsingModMember)
@@ -26902,6 +27025,16 @@ static AST *parseConstDecl(AetherParser *p) {
                 hint);
             p->hadError = true;
         }
+    }
+
+    if (!p->forwardScan && !p->hadError) {
+        int ovLine = aetherConstIntOverflowLine(value);
+        if (ovLine > 0)
+            aetherSemanticReportCoded("TYPE-001", "type", ovLine,
+                                      "this const's Int arithmetic goes past the Int range, and a const wraps "
+                                      "around instead of stopping (in a `let` it stops with "
+                                      "AETH-RUNTIME-INT-OVERFLOW): keep the value from -9223372036854775808 to "
+                                      "9223372036854775807.", 0);
     }
 
     /* `const H: Real = 10 / 4;` folds to 2, where `/` on two Ints is a Real
@@ -27182,6 +27315,23 @@ static bool aetherReportKeywordField(const char *kw, int kwLen, int line, const 
     return true;
 }
 
+/* A type or field name of 255 characters or more: the engine keeps 254
+ * (MAX_SYMBOL_LENGTH), so a field read was FIELD-002 naming the same field,
+ * a type's field SCOPE-001, and a method an uncoded "defined for unknown
+ * class" (the campaign, 2026-12-16). Locals and functions are not limited. */
+static bool aetherNameTooLong(const AetherParser *p, const Token *t, const char *what) {
+    if (!t || !t->value || p->forwardScan) return false;
+    size_t n = strlen(t->value);
+    if (n < MAX_SYMBOL_LENGTH) return false;
+    char detail[200];
+    snprintf(detail, sizeof(detail),
+             "a %s name keeps only its first %d characters, and '%.24s...' has %zu, so reading it fails: "
+             "give it a shorter name.", what, MAX_SYMBOL_LENGTH - 1, t->value, n);
+    /* A warning: a program that declares such a type and never reads it ran (D75). */
+    aetherSemanticReportCoded("SYN-001", "parser", t->line > 0 ? t->line : 1, detail, 0);
+    return true;
+}
+
 static AST *parseTypeDecl(AetherParser *p) {
     aetherAdvance(p); /* consume 'type' */
 
@@ -27195,6 +27345,7 @@ static AST *parseTypeDecl(AetherParser *p) {
     Token *classNameTok = copyNameToken(p);
     if (!classNameTok) return NULL;
     aetherAdvance(p); /* consume type name */
+    aetherNameTooLong(p, classNameTok, "type");
     if (p->current.type == REA_TOKEN_EQUAL) {
         char hint[120];
         snprintf(hint, sizeof(hint), "write `type %.60s { field: Type; }`.", classNameTok->value);
@@ -27288,6 +27439,7 @@ static AST *parseTypeDecl(AetherParser *p) {
                     p->hadError = true;
                     break;
                 }
+                if (!p->hadError) aetherNameTooLong(p, fieldTok, "field");
                 if (p->hadError) { freeToken(fieldTok); break; }
                 if (fieldTok->value) {
                     fieldNameListAdd(&fields, fieldTok->value, strlen(fieldTok->value));

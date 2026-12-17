@@ -1,0 +1,13 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:307,1518
+// note: `m[k] -= 1` is a compound write into a stored value (full:1518); its
+// note: arithmetic is ordinary Int arithmetic, so stepping the minimum Int down
+// note: by one leaves the 64-bit range and stops (full:307). The steps before it
+// note: (down from -MAX to MIN, and MAX + 0) print first.
+fn main() -> Void {
+    let m: Map[Text, Int] = {"lo": -9223372036854775807, "hi": 9223372036854775807};
+    m["lo"] -= 1;
+    m["hi"] += 0;
+    fx { println(m["lo"], " ", m["hi"]); }
+    m["lo"] -= 1;
+    fx { println("unreachable ", m["lo"]); }
+}

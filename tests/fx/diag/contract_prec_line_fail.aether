@@ -1,0 +1,7 @@
+// A PREC-001 inside a @pre named line 1, the first line of the contract's own
+// text (the campaign, 2026-12-16): it names the @pre line.
+// x
+
+@pre n xor n == 0
+fn f(n: Int) -> Int { ret n; }
+fn main() -> Void { fx { println(f(1)); } }

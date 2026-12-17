@@ -1,0 +1,32 @@
+// campaign: area=surface oracle=twin doc=spec:1695 full:841
+// Registry map_in (class 1): `k in m` is has(m, k), `k not in m` is !has(m, k)
+// (spec G.RelExpr.4), on Text and Int keys, with computed keys, beside `and`/`or`
+// and `not (k in m)`; and registry quantifier (class 1): all/any over empty
+// collections (all true, any false: full:841), a Text, ranges with steps, nested.
+fn main() -> Void {
+    let m: Map[Text, Int] = {"ab": 1, "": 0, "é": 2};
+    let im: Map[Int, Text] = {0: "zero", -3: "neg", 9223372036854775807: "max"};
+    let seen: Map[Text, Bool] = {};
+    let probes: Text[] = ["ab", "a", "", "é", "e", "AB"];
+    loop p in probes {
+        let w1: Bool = p in m;
+        let w2: Bool = p not in m;
+        fx { println("[", p, "] ", w1, " ", has(m, p), " ", w2, " ", !has(m, p), " ", (not (p in m)) == w2); }
+    }
+    let ks: Int[] = [0, -3, 3, 9223372036854775807, -9223372036854775807 - 1];
+    loop k in ks {
+        fx { println(k, " ", k in im, " ", k not in im, " ", has(im, k), " ", k div 1 in im or k + 3 in im); }
+    }
+    seen["a" + "b"] = true;
+    fx { println("ab" in seen and "ba" not in seen, " ", length(seen)); }
+    let e: Int[] = [];
+    let xs: Int[] = [4, 8, 15];
+    let grid: Int[][] = [[1, 2], [0, 3], [5]];
+    let holes: Int[][] = [[1], []];
+    fx {
+        println(all x in e: x > 0, " ", any x in e: x > 0, " ", all c in "": c == "x", " ", any c in "": true);
+        println(all i in 5..5: false, " ", any i in 0..10 step 3: i == 9, " ", all i in 10..0 step -2: i % 2 == 0, " ", any i in 0..10 step 3: i == 10);
+        println(all x in xs: x % 4 == 0 or x == 15, " ", any c in "héllo": c == "é", " ", all c in "aaa": c == "a");
+        println(all r in grid: any v in r: v > 0, " ", all r in holes: any v in r: v > 0, " ", any r in holes: all v in r: v > 100);
+    }
+}

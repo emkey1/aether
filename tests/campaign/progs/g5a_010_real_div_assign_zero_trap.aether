@@ -1,0 +1,13 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-DIV-ZERO doc=full:333 manual:518
+// note: division by zero of a Real stops too (manual:518: "of Int or Real, with
+// note: div, / or %"), rather than producing infinity. Here it is reached
+// note: through the compound `/=` on a Real, after two good `/=` steps print.
+fn main() -> Void {
+    let r: Real = 10.0;
+    let ds: Real[] = [4.0, -0.5, 0.0, 2.0];
+    loop d in ds {
+        r /= d;
+        fx { println(r); }
+    }
+    fx { println("unreachable ", r); }
+}

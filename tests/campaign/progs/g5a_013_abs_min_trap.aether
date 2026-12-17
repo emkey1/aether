@@ -1,0 +1,12 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:994,307
+// note: abs of an Int is an Int (full:994), so abs(MIN) would be 2^63, outside
+// note: Int's range: it must stop with INT-OVERFLOW (full:307), not print MIN back
+// note: (C's llabs) and not 9.22e18 as a Real. abs(-MAX) and abs(MIN + 1) fit.
+fn main() -> Void {
+    let lo: Int = 1 << 63;
+    let a: Int = abs(lo + 1);
+    let b: Int = abs(-9223372036854775807);
+    fx { println(a, " ", b, " ", a == b); }
+    let c: Int = abs(lo);
+    fx { println("unreachable ", c); }
+}

@@ -1,0 +1,57 @@
+// campaign: area=stress oracle=twin doc=full:375,428,429
+// Recursion 100,000 deep, under the 131,072-call limit, in each simple form:
+// a free fn, a method through self, mutual recursion, and nested fns that
+// read a captured 100,000-element array ("passed without a copy") and assign
+// an enclosing local.
+type Walker {
+    hops: Int;
+    fn go(n: Int) -> Int {
+        if n == 0 { ret self.hops; }
+        self.hops = self.hops + 2;
+        ret self.go(n - 1);
+    }
+}
+fn depthSum(n: Int) -> Int {
+    if n == 0 { ret 0; }
+    ret n + depthSum(n - 1);
+}
+fn isEven(n: Int) -> Bool {
+    if n == 0 { ret true; }
+    ret isOdd(n - 1);
+}
+fn isOdd(n: Int) -> Bool {
+    if n == 0 { ret false; }
+    ret isEven(n - 1);
+}
+fn stats(xs: Int[]) -> Int {
+    let lo: Int = xs[0];
+    fn sumFrom(i: Int) -> Int {
+        if i >= length(xs) { ret 0; }
+        if xs[i] < lo { lo = xs[i]; }
+        ret xs[i] + sumFrom(i + 1);
+    }
+    let s: Int = sumFrom(0);
+    ret s * 1000003 + lo;
+}
+fn nestedTotal(n: Int) -> Int {
+    let total: Int = 0;
+    fn rec(k: Int) -> Void {
+        if k == 0 { ret; }
+        total = total + k * k % 1000;
+        rec(k - 1);
+    }
+    rec(n);
+    ret total;
+}
+fn main() -> Void {
+    let xs: Int[] = [];
+    loop i in 0..100000 {
+        xs = xs + [(i * 7919) % 100003 - 50000];
+    }
+    let w: Walker = new Walker { hops: 5 };
+    fx {
+        println(depthSum(100000), " ", w.go(100000), " ", w.hops);
+        println(isEven(100000), " ", isOdd(99999), " ", isEven(99999));
+        println(stats(xs), " ", nestedTotal(100000));
+    }
+}

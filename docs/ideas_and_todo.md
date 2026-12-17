@@ -839,6 +839,37 @@ so making it an error or a stop is D75's single exception and needs its own deci
   slot and document scans); a freed handle's slot is reused, so a read after `toon_free` sees the next node;
   `toon_encode` writes Reals in another form than `println` (`1e+15`), and inf/NaN as `null`, undocumented;
   `toon_at(n, "1")` names `YyjsonGetIndex`.
+- **Const Int arithmetic wraps**: `const NEG: Int = -LO;` with LO the minimum, `4611686018427387904 * 2` and
+  `3037000500 * 3037000500` fold to wrapped values, where the same expression in a `let` stops with
+  AETH-RUNTIME-INT-OVERFLOW. A TYPE-001 warning since `2026-12-16-1`; a stop (an error) needs a row (D75).
+- **ARR-003 wording**: an index into a nested `Int[][]` says "in dimension 1 of 1" (each row is its own 1-D
+  array), and the past-the-end hint speaks of "the row currently being built" after the table is complete; an
+  index outside 32 bits (`xs[2147483648]`) drops the valid range (`vmIndexValueToInt` has no array). The fix is
+  engine wording that the manual quotes, so it lands with a pin.
+- **A range loop's last step can overflow**: `loop i in 0..MAX step 4611686018427387904` visits 0 and 2^62,
+  then stops with INT-OVERFLOW computing the counter past the end instead of ending.
+- **Stacked contract lines are one condition**: two `@pre` lines fail as `(a) && (b)`, not the clause that broke
+  (`appendContractExprText`); the manual says so since 2026-12-16. One guard per clause would name it.
+- **`for` skipped the loop-variable NAME-001 check**: `for Count in 0..3` beside `let count` compiled and
+  `count` read the loop's value; `for i` beside `let i`, a parameter or a const compiled too. `loop` is NAME-001.
+  A NAME-001 *warning* for `for` since `2026-12-16-1`; an error, as for `loop`, needs a row (D75).
+- **`not` is accepted as a parameter or `let` name** (only reading it fails); `xor`, `div` and `mod` are
+  SYN-001. A SYN-001 warning since `2026-12-16-1`; an error needs a row.
+- **Type and field names of 255 characters or more** cannot be read (FIELD-002 naming the same field, SCOPE-001,
+  an uncoded "Method ... defined for unknown class"): the engine's `MAX_SYMBOL_LENGTH` keeps 254. A SYN-001
+  warning at the declaration since `2026-12-16-1`; a longer limit is engine work.
+- **A map literal of 128 or more entries loses entries**: the builder gets the entries as one call's 2n+1
+  values and a call carries 255, so only the last `n mod 128` are kept (an Int-keyed one of 200 also prints an
+  uncoded "makeValueForType called with unhandled type"). A SYN-001 warning since `2026-12-16-1`. The fix (build
+  the map in chunks) changes what such a program prints: a row beside D103 (list literals).
+- **The compiler crashes on long or deep source**: a flat `1 + 2 + ... + N` near N = 3,400, about 2,100 nested
+  parentheses and about 1,800 nested `if` blocks overflow the C stack (no message, also with `--no-run`). A
+  larger stack for the compile thread, or a depth guard with a code, would fix it; no doc states a limit.
+- **Compile time grows quadratically with distinct constants**: a 10k-entry Text literal takes 1 s, 66k over 30
+  s; a 70k-statement `main` did not compile in 120 s. One-line `@pure fn`s in a 400-fn file take 45 s before
+  the ANN-001 appears.
+- **A read-only array parameter is copied on every call**, so a recursion passing a large array is O(depth x
+  length) in memory (5,000 deep with 5,000 elements: 424 MB).
 - **The exit status is kept modulo 256** (the manual says so since `2026-12-16-1`): a status that counts
   failures reads as success at 256.
 - **A literal map key written twice in another form** (`{-1: a, -1: b}`, `{0xff: a, 255: b}`) compiled, the last

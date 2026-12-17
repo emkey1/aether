@@ -1,0 +1,5 @@
+// A const that divides by zero was the engine's uncoded message around a
+// SYN-001 that said the const read a variable (the campaign, 2026-12-16).
+const PARTS: Int = 0;
+const SHARE: Int = 60 div PARTS;
+fn main() -> Void { fx { println(SHARE); } }

@@ -1,0 +1,41 @@
+// campaign: area=stress oracle=twin doc=full:1326,1328
+// `[v; n]` at size: 100,000 copies, n = 0 and n < 0 give [], v and n are each
+// evaluated once, a nested fill gives every row its own copy, and a filled
+// array of a row (an Int[]) copies the row into each slot.
+fn main() -> Void {
+    let calls: Int = 0;
+    fn next() -> Int {
+        calls = calls + 1;
+        ret calls * 10;
+    }
+    let a: Int[] = [7; 100000];
+    let e: Int[] = [5; 0];
+    let neg: Int[] = [5; -3];
+    let b: Int[] = [next(); 1000];
+    let c: Int[] = [3; next()];
+    let ts: Text[] = ["ab"; 50000];
+    let joined: Text = join(ts, "");
+    let rs: Real[] = [0.25; 100000];
+    let grid: Int[][] = [[0; 300]; 300];
+    loop i in 0..300 {
+        grid[i][i] = grid[i][i] + i;
+    }
+    grid[0][299] = 5;
+    let row: Int[] = [1, 2, 3];
+    let g2: Int[][] = [row; 50000];
+    g2[0][0] = 9;
+    row[1] = 8;
+    let gsum: Int = 0;
+    loop r in grid {
+        gsum = gsum + sum(r);
+    }
+    a[0] = 0;
+    a[99999] = -1;
+    fx {
+        println(length(a), " ", sum(a), " ", a[1], " ", a[99998]);
+        println(length(e), " ", length(neg), " ", calls, " ", sum(b), " ", length(c), " ", sum(c));
+        println(length(ts), " ", length(joined), " ", joined[99998..], " ", sum(rs));
+        println(gsum, " ", grid[1][299], " ", grid[299][0], " ", length(grid[150]));
+        println(g2[0][0], " ", g2[1][0], " ", g2[49999][1], " ", row[0], " ", row[1], " ", length(g2));
+    }
+}

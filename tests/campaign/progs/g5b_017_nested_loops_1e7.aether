@@ -1,0 +1,38 @@
+// campaign: area=stress oracle=twin doc=full:769,777,819,823,219
+// 10,000,000 simple steps in three nested range loops, then the same count
+// with the accepted `for` / `while` spellings, a stepped countdown, and
+// continue / break in the innermost loop.
+fn main() -> Void {
+    let acc: Int = 0;
+    loop i in 0..200 {
+        loop j in 0..250 {
+            loop k in 0..200 {
+                acc = acc + (i * j + k) % 7;
+            }
+        }
+    }
+    let steps: Int = 0;
+    for i in 0..100 {
+        let j: Int = 0;
+        while j < 1000 {
+            for k in 0..20 {
+                steps = steps + 1;
+            }
+            j = j + 1;
+        }
+    }
+    let down: Int = 0;
+    loop i in 1000000..0 step -1 {
+        down = down + i % 3;
+    }
+    let skipped: Int = 0;
+    let broke: Int = 0;
+    loop i in 0..1000 {
+        loop k in 0..2000 {
+            if k % 3 == 0 { continue; }
+            if k > 1500 + i % 400 { broke = broke + 1; break; }
+            skipped = skipped + 1;
+        }
+    }
+    fx { println(acc, " ", steps, " ", down, " ", skipped, " ", broke); }
+}

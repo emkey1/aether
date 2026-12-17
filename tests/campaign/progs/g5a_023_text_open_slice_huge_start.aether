@@ -1,0 +1,20 @@
+// campaign: area=traps oracle=twin doc=full:1138,1139
+// note: a Text slice past the end is "" (full:1139, `s[a..]`: "past the end
+// note: gives \"\"") and a stop past the end is cut (full:1138); only a
+// note: negative bound is ARR-003. So `s[a..]` is "" for every a >= length(s),
+// note: up to the largest Int, and never a stop naming a negative bound the
+// note: program did not write.
+fn tail(s: Text, a: Int) -> Text {
+    ret s[a..];
+}
+
+fn main() -> Void {
+    let s: Text = "héllo";
+    let hi: Int = 9223372036854775807;
+    let starts: Int[] = [0, 4, 5, 6, 2147483647, 2147483648, 4294967296, hi - 2147483647, hi - 2147483646, hi - 1, hi];
+    fx {
+        loop a in starts {
+            println(a, " [", tail(s, a), "] [", s[1..a], "]");
+        }
+    }
+}

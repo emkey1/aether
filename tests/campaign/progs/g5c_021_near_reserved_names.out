@@ -1,0 +1,4 @@
+7 14 abc ABC 42 45 ok
+op:+ false +:op true
+a+b 203 9
+true true op:= true false

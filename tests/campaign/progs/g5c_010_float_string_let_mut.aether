@@ -1,0 +1,54 @@
+// campaign: area=surface oracle=twin doc=full:306,318,551 spec:2564
+// Float/String are Real/Text (full:318: they lower identically) and `let mut` is
+// `let` (full:551): each alias in every type position (parameter, return, array,
+// nested array, map, record field, tuple item), mixed with the canonical spelling
+// across a call boundary, and `let mut` with no initializer, inferred, in a loop.
+type Item {
+    label: String = "none";
+    price: Float = 0.5;
+    tags: String[] = [];
+}
+fn mean(xs: Float[]) -> Real {
+    let mut s: Real = 0.0;
+    loop x in xs { s = s + x; }
+    if length(xs) == 0 { ret 0.0; }
+    ret s / real(length(xs));
+}
+fn shout(ws: Text[]) -> String[] {
+    let mut out: String[] = [];
+    loop w in ws { out = out + [upper(w) + "!"]; }
+    ret out;
+}
+fn split2(s: String) -> (String, Float) {
+    let parts: Text[] = split(s, "=");
+    ret (parts[0], parse_float(parts[1]));
+}
+fn main() -> Void {
+    let mut rs: Real[] = [1.5, -0.25, 1e-3];
+    let fs: Float[] = rs;
+    let mut grid: Float[][] = [[0.1, 0.2], [], [3.0]];
+    let prices: Map[String, Float] = {"tea": 2.5, "cake": 4.75};
+    let mut names: String[] = ["ab", "", "çé"];
+    let it: Item = new Item { label: "pen", tags: names };
+    let blank: Item = new Item { };
+    let (k, v) = split2("rate=0.125");
+    let t: (Text, Real) = split2("x=-2.0");
+    let mut later: Float;
+    later = mean(fs) * 2.0;
+    let mut inferred = 7.0 / 2.0;
+    let mut word = "mut";
+    let mut total: Real = 0.0;
+    loop row in grid {
+        let mut rowSum: Float = 0.0;
+        loop x in row { rowSum = rowSum + x; }
+        total = total + rowSum;
+    }
+    let loud: Text[] = shout(names);
+    fx {
+        println(mean(rs), " ", mean(fs) == mean(rs), " ", mean(grid[1]), " ", total);
+        println(prices["tea"] + prices["cake"], " ", get(prices, "milk", -1.0));
+        println(it.label, " ", it.price, " ", length(it.tags), " ", blank.label, " ", length(blank.tags));
+        println(k, " ", v, " ", t.0, " ", t.1, " ", later, " ", inferred, " ", word);
+        println(join(loud, ","), " ", length(loud[2]));
+    }
+}

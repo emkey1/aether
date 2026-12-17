@@ -1,0 +1,45 @@
+// campaign: area=names oracle=out doc=spec:87 full:150 spec:1453
+// Script mode with names that start with (or contain) a keyword Aether matches by
+// text: fn_, type_, use_, fx, par, let_, ret_, main_, self_, in_, step_, and the
+// operator words (android, order, notes, model, divisor, xorval). All are ordinary
+// identifiers (spec 1.2); functions named fx_*/type_*/use_*/par_* are called at
+// the top level before their declarations.
+const constant_a: Int = 3;
+let fn_count: Int = 1;
+let type_name: Text = "t";
+let use_count: Int = 2;
+let fxlog: Text[] = [];
+let par_total: Int = 0;
+let let_it: Int = 5;
+let ret_code: Int = 0;
+let main_count: Int = 0;
+let self_ref: Int = 9;
+let in_range: Int[] = [1, 2, 3];
+let step_by: Int = 2;
+let android: Bool = true;
+let order: Int = 4;
+let notes: Int = 0;
+let model: Int = 17;
+let divisor: Int = 5;
+let xorval: Int = 6;
+fn_count = fn_count + 10;
+type_name = type_name + "x";
+use_count += 1;
+fxlog = fxlog + ["a"];
+par_total = parse_int("41") + 1;
+let_it -= 1;
+ret_code = 7;
+main_count += 1;
+self_ref = self_ref * 2;
+loop v in in_range { par_total = par_total + v; }
+loop k in 0..10 step step_by { main_count = main_count + k; }
+fx { println(constant_a, " ", fn_count, " ", type_name, " ", use_count, " ", length(fxlog), " ", par_total, " ", let_it, " ", ret_code, " ", main_count, " ", self_ref); }
+fx { println(android and order > 3, " ", notes > 0 or model mod divisor == 2, " ", not android, " ", xorval xor 3, " ", model div divisor); }
+fx_report();
+type_check();
+use_it();
+par_it();
+fn fx_report() -> Void { fx { println("report ", use_count); } }
+fn type_check() -> Void { fx { println("type ", type_name); } }
+fn use_it() -> Void { fx { println("use ", let_it); } }
+fn par_it() -> Void { fx { println("par ", par_total); } }

@@ -1,0 +1,12 @@
+// The bare `.length` on a record field (`b.items.length`, `self.items.length`)
+// was SCOPE-001 where `.len` and `.length()` worked; a field named `length`
+// stays a field read (the campaign, 2026-12-16).
+type Seg { length: Int = 0; }
+type Path { seg: Seg; }
+type Bag { items: Int[] = []; name: Text = ""; tally: Map[Text, Int];
+  fn count() -> Int { ret self.items.length; } }
+fn main() -> Void {
+    let b: Bag = new Bag { items: [1, 2, 3], name: "sack", tally: {"a": 1, "b": 2} };
+    let p: Path = new Path { seg: new Seg { length: 7 } };
+    fx { println(b.items.length, " ", b.name.length, " ", b.count(), " ", p.seg.length, " ", b.tally.length); }
+}

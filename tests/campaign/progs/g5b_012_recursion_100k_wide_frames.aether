@@ -1,0 +1,25 @@
+// campaign: area=stress oracle=twin doc=full:375,376,377,378,55,56,57
+// The guide gives 131,072 active calls and, since this program found it,
+// 1,048,576 values for their parameters and locals ("a function with 4
+// parameters and 3 locals stops near 95,000 calls deep"). A 90,000-deep
+// recursion of that shape and a 90,000-deep tuple-returning one both fit.
+fn deep(n: Int, a: Int, b: Int, c: Int) -> Int {
+    let x: Int = a + 1;
+    let y: Int = b + 2;
+    let z: Int = c + 3;
+    if n == 0 { ret x + y + z; }
+    ret deep(n - 1, x, y, z) + 1;
+}
+fn countDown(n: Int) -> (Int, Int) {
+    if n == 0 { ret (0, 0); }
+    let (s, c) = countDown(n - 1);
+    ret (s + n, c + 1);
+}
+fn main() -> Void {
+    let d: Int = deep(90000, 0, 0, 0);
+    let (s, c) = countDown(90000);
+    fx {
+        println(d);
+        println(s, " ", c);
+    }
+}

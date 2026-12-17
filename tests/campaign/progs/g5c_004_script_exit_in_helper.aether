@@ -1,0 +1,22 @@
+// campaign: area=script oracle=out expect=rc=3 doc=manual:2778,2807 full:273
+// A script (no main) stops with exit(n) from a helper called inside a top-level
+// `while` loop (registry exit_status: exit(n) inside fx, class 1). Nothing after
+// it runs, and a `print` without a newline just before it still reaches stdout.
+let total: Int = 0;
+let i: Int = 0;
+while i < 10 {
+    total = total + check(i);
+    i += 1;
+}
+fx { println("never ", total); }
+fn check(v: Int) -> Int {
+    if v * v > 20 {
+        fx {
+            println("total ", total, " at ", v);
+            print("partial");
+            exit(3);
+            println("after exit");
+        }
+    }
+    ret v;
+}

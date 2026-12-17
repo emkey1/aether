@@ -1,0 +1,4 @@
+:4: [SYN-001]
+this one divides by zero
+AETH-RUNTIME-DIV-ZERO
+!cannot call a function

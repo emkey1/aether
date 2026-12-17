@@ -1,0 +1,13 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:1140,1139
+// note: `s[i] = "x"` replaces the character at i (full:1140); a negative position
+// note: is never "from the end" for Text (full:1139), so s[-1] = "!" stops with
+// note: ARR-003 after the first two writes, at 0 and at the last index, print.
+fn main() -> Void {
+    let s: Text = "jäger";
+    s[0] = "J";
+    s[length(s) - 1] = "R";
+    fx { println(s, " ", length(s)); }
+    let k: Int = -1;
+    s[k] = "!";
+    fx { println("unreachable ", s); }
+}

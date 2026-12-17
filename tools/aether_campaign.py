@@ -72,7 +72,17 @@ LONG_STDERR = 1200
 def parse_header(src):
     """The `// campaign:` lines as a dict of key -> value (flags map to True)."""
     h = {"expect": "ok", "meta": "all", "oracle": "", "warn": ""}
-    for line in src.splitlines():
+    lines = src.splitlines()
+    # A leading byte-order mark and a `#!` line come before the header (g5c_019).
+    # The metamorphic rewrites work line by line and would move them, so such a
+    # program has no metamorphic lap.
+    if lines and lines[0].startswith("\ufeff"):
+        lines[0] = lines[0][1:]
+        h["meta"] = "none"
+    if lines and lines[0].startswith("#!"):
+        lines = lines[1:]
+        h["meta"] = "none"
+    for line in lines:
         s = line.strip()
         if not s:
             continue
@@ -186,12 +196,14 @@ def diff_text(got, want):
     return "same lines"
 
 
-def hygiene(r, add, failing):
+def hygiene(r, add, failing, want_rc=None):
     if r["hang"]:
         add("hang", "no exit in time")
         return
     rc = r["rc"]
-    if rc is not None and (rc < 0 or rc >= 128):
+    # A status of 128 or more is a crash, unless the program asks for that
+    # status with `expect=rc=N` (`exit(200)` is valid).
+    if rc is not None and (rc < 0 or rc >= 128) and rc != want_rc:
         add("crash", "exit %s: %s" % (rc, short(r["err"], 300)))
     elif CRASH_TEXT.search(r["err"]):
         add("crash", short(r["err"], 300))
@@ -267,7 +279,8 @@ def check_program(prog, args):
         # --- programs that run -----------------------------------------------
         r = run(aether + ["--no-cache", fname] + prog.args, base_dir, args.timeout, env, prog.stdin)
         failing = r["rc"] != 0
-        hygiene(r, add, failing=failing)
+        hygiene(r, add, failing=failing,
+                want_rc=int(expect.split("=", 1)[1]) if expect.startswith("rc=") else None)
         if r["hang"]:
             return findings, r
         if failing:
@@ -280,7 +293,12 @@ def check_program(prog, args):
             tag = expect.split("=", 1)[1]
             if r["rc"] == 0:
                 add("trap-missing", "ran to the end; wanted " + tag)
-            elif tag not in r["err"]:
+            elif rj["rc"] != 0:
+                # A compile error is not a run-time stop, even when its hint
+                # names the tag (g5a_008 passed that way).
+                add("trap-wrong", "did not compile; wanted a run-time stop with %s: %s" % (
+                    tag, short(r["err"], 300)))
+            elif "[" + tag + "]" not in r["err"]:
                 add("trap-wrong", "wanted %s: %s" % (tag, short(r["err"], 300)))
         if expect.startswith("rc="):
             want_rc = int(expect.split("=", 1)[1])

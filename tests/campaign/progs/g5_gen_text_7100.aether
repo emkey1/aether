@@ -1,0 +1,68 @@
+// campaign: area=gen-text oracle=out meta=all
+// campaign: seed=7100 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    let s0: Text = "abc123";
+    let s1: Text = "--a--b--";
+    let s2: Text = "Hello World";
+    let s3: Text = "  padded  ";
+    let t0: Text = reversed(s2);
+    fx { println("t0=[", t0, "] ", length(t0)); }
+    let t1: Text = s1[..1];
+    fx { println("t1=[", t1, "] ", length(t1)); }
+    let t2: Text = s2[..7];
+    fx { println("t2=[", t2, "] ", length(t2)); }
+    let t3: Bool = s0 == s1;
+    fx { println("t3=", t3); }
+    let p4: Text[] = split(s0, "  ");
+    fx { println("n4=", length(p4)); }
+    let t4: Text = join(split(s0, "  "), "·");
+    fx { println("t4=[", t4, "] ", length(t4)); }
+    let t5: Text = s2[12..0];
+    fx { println("t5=[", t5, "] ", length(t5)); }
+    let t6: Text = s2[6];
+    fx { println("t6=[", t6, "] ", length(t6)); }
+    let w7: Text = s0;
+    w7[3] = "é";
+    let t7: Text = w7;
+    fx { println("t7=[", t7, "] ", length(t7)); }
+    let t8: Text = upper(s3);
+    fx { println("t8=[", t8, "] ", length(t8)); }
+    let p9: Text[] = split(s0, "--");
+    fx { println("n9=", length(p9)); }
+    let t9: Text = join(split(s0, "--"), " | ");
+    fx { println("t9=[", t9, "] ", length(t9)); }
+    let t10: Bool = contains(s3, "é");
+    fx { println("t10=", t10); }
+    let t11: Text = trim(t4);
+    fx { println("t11=[", t11, "] ", length(t11)); }
+    let t12: Text = trim(t4);
+    fx { println("t12=[", t12, "] ", length(t12)); }
+    let t13: Text = trim(t8);
+    fx { println("t13=[", t13, "] ", length(t13)); }
+    let t14: Bool = s2 == t4;
+    fx { println("t14=", t14); }
+    let t15: Bool = starts_with(s3, "  padded");
+    fx { println("t15=", t15); }
+    let t16: Text = replace(t8, "", "");
+    fx { println("t16=[", t16, "] ", length(t16)); }
+    let t17: Text = reversed(s2);
+    fx { println("t17=[", t17, "] ", length(t17)); }
+    let t18: Text = reversed(s0);
+    fx { println("t18=[", t18, "] ", length(t18)); }
+    let t19: Bool = contains(t16, "é");
+    fx { println("t19=", t19); }
+    let w20: Text = t9;
+    w20[3] = "é";
+    let t20: Text = w20;
+    fx { println("t20=[", t20, "] ", length(t20)); }
+    let t21: Bool = ends_with(t8, " PADDED  ");
+    fx { println("t21=", t21); }
+    let t22: Text = s1[0..11];
+    fx { println("t22=[", t22, "] ", length(t22)); }
+    let t23: Text = s2 + t20;
+    fx { println("t23=[", t23, "] ", length(t23)); }
+    let t24: Bool = is_alnum(s0);
+    fx { println("t24=", t24); }
+    let t25: Bool = s3 == t16;
+    fx { println("t25=", t25); }
+}

@@ -1,0 +1,19 @@
+q1=-7
+q2=<ann>
+q3=<-41>
+q5=2
+{"ann": -41, "bob": 36}
+q10=false 5 4
+q11=true
+q13=false
+q15=true false
+q16=3 3
+q17=false 3 3
+q18=false 4 3
+q21=false
+{"ann": 5, "k": -44, "": 43, "a b": 49, "eve": 13}
+q24=<ann><k><><a b><eve>
+q27=15
+q28=false 6 6
+q29=<5><-44><43><49><13><15>
+{"ann": 5, "k": -44, "": 43, "a b": 49, "eve": 13, "dee": 15}

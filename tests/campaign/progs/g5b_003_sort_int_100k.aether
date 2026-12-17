@@ -1,0 +1,35 @@
+// campaign: area=stress oracle=twin doc=full:1406,1411,1412,1413,1332
+// sorted / sorted_desc / reversed / unique over 100,000 Ints holding many
+// duplicates, negatives and both Int extremes; binary_search and lower_bound
+// on the result; whole-array == at that size; the input stays unchanged.
+fn main() -> Void {
+    let xs: Int[] = [];
+    let seed: Int = 99;
+    loop i in 0..100000 {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        xs = xs + [seed % 5001 - 2500];
+    }
+    xs[123] = 9223372036854775807;
+    xs[4567] = -9223372036854775807 - 1;
+    xs[89999] = -9223372036854775807 - 1;
+    let first: Int = xs[0];
+    let s: Int[] = sorted(xs);
+    let d: Int[] = sorted_desc(xs);
+    let r: Int[] = reversed(s);
+    let u: Int[] = unique(xs);
+    let su: Int[] = sorted(u);
+    let asc: Bool = all i in 0..length(s) - 1: s[i] <= s[i + 1];
+    let desc: Bool = all i in 1..length(d): d[i - 1] >= d[i];
+    let h: Int = 0;
+    loop i in 0..length(s) step 997 {
+        h = (h * 131 + s[i] % 1000003 + 1000003) % 998244353;
+    }
+    fx {
+        println(length(s), " ", s[0], " ", s[1], " ", s[2], " ", s[99999], " ", d[0], " ", d[99999]);
+        println(asc, " ", desc, " ", r == d, " ", s == d, " ", xs[0] == first, " ", xs == s);
+        println(length(u), " ", u[0], " ", u[1], " ", su[0], " ", su[length(su) - 1]);
+        println(binary_search(s, 0), " ", binary_search(s, -2500), " ", binary_search(s, 2501), " ", binary_search(s, 9223372036854775807));
+        println(lower_bound(s, -2500), " ", lower_bound(s, 0), " ", lower_bound(s, 2501), " ", lower_bound(s, -9223372036854775807 - 1));
+        println(count(s, 0), " ", h);
+    }
+}

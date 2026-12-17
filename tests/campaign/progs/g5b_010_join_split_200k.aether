@@ -1,0 +1,30 @@
+// campaign: area=stress oracle=twin doc=full:1151,1152,1332
+// join of 200,000 pieces (empty ones included) and split back: the round
+// trip gives the same array (compared with ==), a trailing or leading
+// separator gives an empty piece, split always gives at least one piece.
+fn main() -> Void {
+    let parts: Text[] = [];
+    loop i in 0..200000 {
+        if i % 7 == 3 {
+            parts = parts + [""];
+        } else {
+            parts = parts + [int_to_text(i * 37 % 1000)];
+        }
+    }
+    let line: Text = join(parts, ";;");
+    let back: Text[] = split(line, ";;");
+    let one: Text[] = split(line, "#");
+    let semi: Text[] = split(line, ";");
+    let edge: Text[] = split(";;" + line + ";;", ";;");
+    let empty: Text[] = split("", ";;");
+    let none: Text[] = [];
+    let total: Int = 0;
+    loop p in back {
+        total = total + parse_int(p);
+    }
+    fx {
+        println(length(line), " ", length(back), " ", back == parts, " ", total);
+        println(length(one), " ", length(one[0]), " ", length(semi), " ", length(edge), " [", edge[0], "] [", edge[length(edge) - 1], "]");
+        println(length(empty), " [", empty[0], "] [", join(none, ","), "] ", count(line, ";;"), " ", back[199999], " ", back[3] == "");
+    }
+}

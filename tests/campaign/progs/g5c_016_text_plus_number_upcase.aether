@@ -1,0 +1,31 @@
+// campaign: area=surface oracle=twin doc=full:921,1146 spec:2570
+// Registry text_plus_number (class 1: `let s: Text = "n=" + n;` stringifies left
+// to right, 1 + 2 + "a" is "3a") against int_to_text / real_to_text, at the Int
+// limits and on Reals printed in shortest form (full:921). Registry
+// upcase_single_char and alias_toupper: upcase(s) and toupper(s) are upper(s),
+// whole-string, ASCII letters only (full:1146).
+const MAXI: Int = 9223372036854775807;
+fn main() -> Void {
+    let ns: Int[] = [0, -5, MAXI, -MAXI - 1];
+    loop n in ns {
+        let a: Text = "n=" + n;
+        let b: Text = "n=" + int_to_text(n);
+        fx { println(a, " ", a == b); }
+    }
+    let rs: Real[] = [0.1 + 0.2, 1e20, -0.0, 2.5, 1e-7, 100.0];
+    loop r in rs {
+        let a: Text = "r=" + r;
+        let b: Text = "r=" + real_to_text(r);
+        fx { println(a, " ", a == b); }
+    }
+    let l1: Text = 1 + 2 + "a";
+    let l2: Text = "a" + 1 + 2;
+    let l3: Text = "a" + (1 + 2);
+    let l4: Text = 2.5 + 1 + "x" + 2.5;
+    let l5: Text = "" + 7;
+    fx { println(l1, " ", l2, " ", l3, " ", l4, " ", l5, " ", length(l5)); }
+    let ws: Text[] = ["mixed Case 123", "", "a", "straße", "émile", "ÀB-cd_9"];
+    loop w in ws {
+        fx { println("[", upper(w), "] ", upcase(w) == upper(w), " ", toupper(w) == upper(w)); }
+    }
+}

@@ -1,0 +1,29 @@
+// campaign: area=traps oracle=out expect=rc=100 doc=manual:2778,2807 spec:2415
+// note: exit(n) stops the program at once from any function, inside fx
+// note: (manual:2807), here from a method called in a loop, so main's `ret 7`
+// note: never sets the status; the system keeps n modulo 256, so -156 reads as
+// note: 100 (manual:2778: -1 reads as 255; a status of 128 or more would look
+// note: like a signal to the campaign runner). Lines printed before the exit are kept.
+type Gate {
+    limit: Int;
+
+    fn check(v: Int) -> Int {
+        if v > self.limit {
+            fx {
+                println("over ", v);
+                exit(-156);
+            }
+        }
+        ret v * 2;
+    }
+}
+
+fn main() -> Int {
+    let g: Gate = new Gate { limit: 5 };
+    let xs: Int[] = [1, 5, 6, 2];
+    loop x in xs {
+        fx { println("ok ", g.check(x)); }
+    }
+    fx { println("unreachable"); }
+    ret 7;
+}

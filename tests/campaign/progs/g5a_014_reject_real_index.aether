@@ -1,0 +1,12 @@
+// campaign: area=traps oracle=reject expect=reject=TYPE-001 doc=full:2230,333
+// note: `/` always gives a Real (full:333), so `xs[length(xs) / 2]` indexes with a
+// note: Real: that is TYPE-001 at compile time (full:2230, "an array or Text
+// note: index"), not a run-time truncation or a run-time stop.
+fn middle(xs: Int[]) -> Int {
+    ret xs[length(xs) / 2];
+}
+
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    fx { println(middle(xs)); }
+}

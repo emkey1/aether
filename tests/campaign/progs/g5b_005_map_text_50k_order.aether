@@ -1,0 +1,44 @@
+// campaign: area=stress oracle=twin doc=full:1517,1519,1520,1521
+// A Map[Text, Int] of 50,000 keys: insertion order kept by keys/values/loop,
+// an overwrite keeps its place, remove then re-insert moves a key to the end,
+// and `loop k in m` walks a snapshot while its body adds and removes keys.
+fn main() -> Void {
+    let m: Map[Text, Int] = {};
+    loop i in 0..50000 {
+        m["k" + int_to_text(i * 7919 % 50000)] = i;
+    }
+    loop i in 0..50000 step 5 {
+        m["k" + int_to_text(i)] = -i;
+    }
+    loop i in 0..50000 step 3 {
+        remove(m, "k" + int_to_text(i));
+    }
+    remove(m, "absent");
+    loop i in 0..50000 step 6 {
+        m["k" + int_to_text(i)] = i * 2;
+    }
+    let ks: Text[] = keys(m);
+    let vs: Int[] = values(m);
+    let h: Int = 0;
+    loop k in ks {
+        h = (h * 33 + parse_int(k[1..]) + 1) % 1000000007;
+    }
+    let walked: Int = 0;
+    let added: Int = 0;
+    loop k in m {
+        walked = walked + 1;
+        if walked % 2 == 0 {
+            m["n" + k] = 1;
+            added = added + 1;
+        } else {
+            remove(m, k);
+        }
+    }
+    let ks2: Text[] = keys(m);
+    fx {
+        println(length(ks), " ", length(vs), " ", sum(vs), " ", h);
+        println(ks[0], " ", ks[1], " ", ks[length(ks) - 1], " ", vs[0], " ", vs[length(vs) - 1]);
+        println("k5" in m, " ", "k3" in m, " ", "k6" not in m, " ", get(m, "k5", 77), " ", get(m, "k3", 77));
+        println(walked, " ", added, " ", length(m), " ", ks2[0], " ", ks2[length(ks2) - 1]);
+    }
+}

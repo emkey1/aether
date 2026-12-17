@@ -1,0 +1,22 @@
+// campaign: area=traps oracle=out expect=trap=AETH-RUNTIME-DIV-ZERO doc=full:1785,333
+// note: one index of a par loop divides by zero: the branch's stop ends the
+// note: whole program with that branch's error and line (full:1785), the
+// note: statements after the loop never run, and the line printed before the
+// note: loop is kept.
+type Cell {
+    q: Int;
+}
+
+fn share(c: Cell, total: Int, parts: Int) -> Void {
+    c.q = total div parts;
+}
+
+fn main() -> Void {
+    let cells: Cell[] = [new Cell(), new Cell(), new Cell(), new Cell(), new Cell(), new Cell()];
+    let parts: Int[] = [5, 4, 3, 0, 2, 1];
+    fx { println("start ", length(cells)); }
+    par i in 0..length(cells) {
+        share(cells[i], 60, parts[i]);
+    }
+    fx { println("unreachable ", cells[0].q); }
+}

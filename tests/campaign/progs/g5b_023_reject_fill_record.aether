@@ -1,0 +1,11 @@
+// campaign: area=stress oracle=reject expect=reject=TYPE-001 doc=full:1328,1329
+// `[v; n]` with a record value is TYPE-001 (one record would fill every
+// slot), however large n is: build the records in a loop.
+type Cell {
+    hits: Int = 0;
+}
+fn main() -> Void {
+    let cells: Cell[] = [new Cell(); 100000];
+    cells[0].hits = 1;
+    fx { println(cells[99999].hits); }
+}

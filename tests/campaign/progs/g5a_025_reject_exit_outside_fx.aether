@@ -1,0 +1,12 @@
+// campaign: area=traps oracle=reject expect=reject=FX-001 doc=manual:2807 full:273,21
+// note: exit and halt are effects and go inside fx (manual:2807, full:273); an
+// note: exit(2) in a helper with no fx block around it is FX-001 when compiling,
+// note: not a run-time exit with status 2.
+fn bail(code: Int) -> Void {
+    exit(code);
+}
+
+fn main() -> Void {
+    fx { println("before"); }
+    bail(2);
+}

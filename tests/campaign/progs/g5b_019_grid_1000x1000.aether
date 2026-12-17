@@ -1,0 +1,41 @@
+// campaign: area=stress oracle=twin warn=LOOP-002 doc=full:1266,1278,1279,1327,1337,1338,817,2334
+// A 1000 x 1000 Int[][] (1,000,000 cells) from a nested fill: every cell
+// written, a deep copy changed without touching the original, a foreach row
+// bound by value, rows made jagged by appends and slices, nested == at size.
+fn main() -> Void {
+    let n: Int = 1000;
+    let g: Int[][] = [[0; n]; n];
+    loop r in 0..n {
+        loop c in 0..n {
+            g[r][c] = (r * 1009 + c * 7919) % 10007;
+        }
+    }
+    let copy: Int[][] = g;
+    copy[0][0] = -5;
+    copy[999][999] = -6;
+    let same: Bool = copy == g;
+    copy[0][0] = g[0][0];
+    copy[999][999] = g[999][999];
+    let sameAgain: Bool = copy == g;
+    loop row in g {
+        row[0] = 123456;
+    }
+    let total: Int = 0;
+    let diag: Int = 0;
+    loop r in 0..n {
+        total = total + sum(g[r]);
+        diag = diag + g[r][r];
+    }
+    g[3] = g[3] + [1, 2, 3];
+    g[4] = g[4][..10];
+    g[5] = [];
+    g = g + [[7; 2]];
+    let widths: Int = 0;
+    loop r in 0..length(g) {
+        widths = widths + length(g[r]);
+    }
+    fx {
+        println(total, " ", diag, " ", same, " ", sameAgain, " ", g[0][0], " ", copy[0][0]);
+        println(length(g), " ", widths, " ", g[3][1002], " ", length(g[4]), " ", length(g[5]), " ", g[1000][1]);
+    }
+}

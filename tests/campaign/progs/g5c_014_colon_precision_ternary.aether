@@ -1,0 +1,30 @@
+// campaign: area=surface oracle=twin doc=full:923,947 spec:2565
+// Registry colon_precision (class 1): println(x:.2) is println(x:0:2), against
+// format_float(x, 2) too, on values away from a decimal tie: negatives, -0.0, tiny,
+// huge, an Int (precision ignored, full:947). Registry ternary (class 4, spec
+// leniency): `c ? a : b` is `if c { a } else { b }`, in an initializer, an
+// assignment and an argument, with a parenthesized ternary in the else arm.
+fn sign(n: Int) -> Int {
+    let s: Int = n > 0 ? 1 : (n < 0 ? -1 : 0);
+    ret s;
+}
+fn signIf(n: Int) -> Int {
+    if n > 0 { ret 1; } else if n < 0 { ret -1; }
+    ret 0;
+}
+fn main() -> Void {
+    let rs: Real[] = [3.14159, -2.71828, -0.0, 0.0001, 123456789.987654, 1e20, -0.996, 7.0];
+    loop r in rs {
+        fx { println(r:.2, "|", r:0:2, "|", format_float(r, 2), "|", r:.0, "|", r:0:0, "|", r:.4); }
+    }
+    let n: Int = 5;
+    fx { println(n:.2, " ", n:0:2, " ", real(n):.2); }
+    let ks: Int[] = [-7, 0, 9];
+    let label: Text = "";
+    loop k in ks {
+        label = label + (k % 2 == 0 ? "even" : "odd") + ",";
+        let w: Real = k > 0 ? 1.5 : -0.5;
+        fx { println(k, " ", sign(k), " ", signIf(k), " ", w, " ", int_to_text(k < 0 ? -k : k)); }
+    }
+    fx { println(label); }
+}

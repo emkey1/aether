@@ -1815,7 +1815,9 @@ hint: the call on line 10 passed half an argument its @pre rejects: check it bef
 ```
 
 The message names the function whose contract broke, the condition that failed
-and the line where the check ran. A `@pre` failure means the caller passed a bad argument; a `@post`
+and the line where the check ran. A function with several `@pre` (or `@post`)
+lines checks them as one condition, so the message prints them all, joined
+with `&&`: `(amount > 0) && (amount <= balance)`. A `@pre` failure means the caller passed a bad argument; a `@post`
 failure means the function computed the wrong result. Fix the code, unless it
 is the contract that is wrong.
 
@@ -1978,11 +1980,10 @@ A program that compiles can still stop at run time. Some run-time errors carry
 a code, and often a hint, like compile errors: `ARR-003` for an array index out
 of range, `CON-001` for a broken contract, `AETH-RUNTIME-INT-OVERFLOW` and
 `AETH-RUNTIME-DIV-ZERO` for arithmetic, and `AETH-RUNTIME-...` codes for
-builtins given bad input, such as unparsable JSON ([§19](#19-toon-and-json)).
-Others come from the shared VM and have only a message so far: a missing map
-key, a `Text` index out of range.
-Either way the program stops with exit status 1, and the message names the
-source line (for a contract, the function).
+builtins given bad input, such as unparsable JSON ([§19](#19-toon-and-json)),
+or a missing map key (`AETH-RUNTIME-MAP-KEY`); a `Text` index out of range is
+`ARR-003`, as an array's is. Either way the program stops with exit status 1,
+and the message names the source line (for a contract, the function).
 
 What the compiler cannot catch is a program that runs and prints the wrong
 answer. Contracts ([§14](#14-contracts)) are the tool for that: state what a
@@ -2774,8 +2775,8 @@ no network in this run
 
 | Status | When |
 |---|---|
-| `0` | `main` returned normally, or a script ran to the end |
-| `n` | `fn main() -> Int` returned `n`, or the program called `exit(n)` or `halt(n)`; the system keeps `n` modulo 256 (`256` reads as `0`, `-1` as `255`), so keep it from 0 to 255 |
+| `0` | `main` returned normally, or a script ran to the end (a script that calls `main();` itself ends with 0 whatever `main` returns: use `exit(n)`) |
+| `n` | `fn main() -> Int` returned `n` with no top-level statements, or the program called `exit(n)` or `halt(n)`; the system keeps `n` modulo 256 (`256` reads as `0`, `-1` as `255`), so keep it from 0 to 255 |
 | `1` | a compile error, a run-time error, a broken contract, or a denied effect |
 | `130` | the program was interrupted (Ctrl-C, SIGINT); it prints nothing more |
 

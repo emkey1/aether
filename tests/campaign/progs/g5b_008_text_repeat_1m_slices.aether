@@ -1,0 +1,24 @@
+// campaign: area=stress oracle=twin doc=full:1137,1138,1143,1144,1148,1149
+// A 1,000,000-character Text from repeat, then slices at its edges (an end
+// past the length is cut, a start after the stop is ""), searches near the
+// end, count / replace / contains / ends_with, and repeat with n <= 0.
+fn main() -> Void {
+    let s: Text = repeat("abcde", 200000);
+    let n: Int = length(s);
+    let t: Text = s + "XYZ";
+    let m: Text = repeat("ab", 0) + repeat("ab", -4);
+    fx {
+        println(n, " ", length(t), " ", length(m), " [", m, "]");
+        println(s[..4], " ", s[999995..], " ", s[999998..2000000], " [", s[1000000..], "] [", s[10..5], "] ", s[500001..500004]);
+        println(index_of(t, "XYZ"), " ", index_of(t, "eXY"), " ", index_of(t, "ZZ"), " ", index_of(s, "eab"), " ", index_of(s, "abcdea"));
+        println(count(s, "ab"), " ", count(s, "ea"), " ", count(s, ""), " ", count(t, "dea"), " ", count(repeat("aa", 250000), "aaa"));
+        println(contains(t, "deXYZ"), " ", ends_with(t, "eXYZ"), " ", starts_with(t, "abcdeabcde"), " ", ends_with(s, "XYZ"));
+        let r: Text = replace(s, "cd", "");
+        let r2: Text = replace(s, "e", "<e>");
+        let r3: Text = replace(s, "", "!");
+        println(length(r), " ", length(r2), " ", length(r3), " ", r[..6], " ", r2[999990..1000010], " ", r3 == s);
+        let u: Text = upper(s[999990..]);
+        let rv: Text = reversed(t);
+        println(u, " ", rv[..8], " ", length(rv), " ", s[999999], " ", t[1000002]);
+    }
+}

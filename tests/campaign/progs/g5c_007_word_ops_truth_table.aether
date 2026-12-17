@@ -1,0 +1,39 @@
+// campaign: area=surface oracle=twin doc=full:333,345 spec:2567
+// and/or/not/xor against &&/||/!/^ over all eight Bool triples, each pair printed
+// side by side. Precedence (full:345): || < && < | < ^ < & < comparisons; the word
+// forms sit where their symbols do; `not` binds as tightly as `!`. Some forms are
+// wrapped over lines with the operator word leading the next line.
+fn row(a: Bool, b: Bool, c: Bool) -> Void {
+    let w1: Bool = a or b and c;
+    let s1: Bool = a || b && c;
+    let w2: Bool = not a and b or c;
+    let s2: Bool = !a && b || c;
+    let w3: Bool = a xor b and c;
+    let s3: Bool = a ^ b && c;
+    let w4: Bool = a and b xor c;
+    let s4: Bool = a && b ^ c;
+    let w5: Bool = not a xor b;
+    let s5: Bool = !a ^ b;
+    let w6: Bool = a
+        or not b
+        and not c;
+    let s6: Bool = a || !b && !c;
+    let w7: Bool = (not (a or b)) == (not a and not b);
+    let s7: Bool = (!(a || b)) == (!a && !b);
+    let w8: Bool = a xor b xor c;
+    let s8: Bool = a ^ b ^ c;
+    let w9: Bool = not not a or b and not c;
+    let s9: Bool = !!a || b && !c;
+    let w10: Bool = a and b or c and not a;
+    let s10: Bool = a & b | c & !a;
+    fx {
+        println(a, " ", b, " ", c, ": ", w1, s1, " ", w2, s2, " ", w3, s3, " ", w4, s4, " ", w5, s5);
+        println("  ", w6, s6, " ", w7, s7, " ", w8, s8, " ", w9, s9, " ", w10, s10);
+    }
+}
+let bs: Bool[] = [false, true];
+loop a in bs {
+    loop b in bs {
+        for c in bs { row(a, b, c); }
+    }
+}

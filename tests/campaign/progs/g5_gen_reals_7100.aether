@@ -1,0 +1,50 @@
+// campaign: area=gen-reals oracle=out meta=all
+// campaign: seed=7100 generator=tools/aether_campaign_gen.py
+fn main() -> Void {
+    fx {
+        let r0: Real = 100.0 + min(2.0, 0.1 - 10 + 0.1 * 0.2);
+        println("r0 ", r0, " ", format_float(r0, 2), " ", r0:8:2, " ", floor(r0), " ", ceil(r0), " ", trunc(r0), " ", round(r0));
+        let r1: Real = 0.0;
+        println("r1 ", r1, " ", format_float(r1, 0), " ", r1:12:0);
+        let r2: Real = 0.2 / (0.07 - (0.07 - 10000000000.0 - ((-2.5) - (-98.6))));
+        println("r2 ", r2, " ", format_float(r2, 2), " ", r2:12:2);
+        let r3: Real = 2 + sqr(1.5);
+        println("r3 ", r3, " ", format_float(r3, 6), " ", r3:12:6, " ", floor(r3), " ", ceil(r3), " ", trunc(r3), " ", round(r3));
+        let r4: Real = 3.0 / 0.1 / (1e+16 + 3) * (abs(1000000000000000.0) + 0.07 / 1);
+        println("r4 ", r4, " ", format_float(r4, 6), " ", r4:12:6);
+        let r5: Real = 1 * (-2.5) - 1e+16;
+        println("r5 ", r5, " ", format_float(r5, 6), " ", r5:0:6);
+        let r6: Real = min(0.0, (-2.5) - 10000000000.0);
+        println("r6 ", r6, " ", format_float(r6, 0), " ", r6:12:0);
+        let r7: Real = 10000000000.0;
+        println("r7 ", r7, " ", format_float(r7, 0), " ", r7:12:0);
+        let r8: Real = max(1.5, real(1));
+        println("r8 ", r8, " ", format_float(r8, 3), " ", r8:0:3);
+        let r9: Real = 0.5 * 0.3;
+        println("r9 ", r9, " ", format_float(r9, 2), " ", r9:12:2, " ", floor(r9), " ", ceil(r9), " ", trunc(r9), " ", round(r9));
+        let r10: Real = (3 + (-2.5)) / (2.675 + 1000000000000000.0) + (min(0.0, real(1)) - 10);
+        println("r10 ", r10, " ", format_float(r10, 2), " ", r10:8:2);
+        let r11: Real = 0.5;
+        println("r11 ", r11, " ", format_float(r11, 6), " ", r11:8:6);
+        let r12: Real = 3.0;
+        println("r12 ", r12, " ", format_float(r12, 0), " ", r12:12:0);
+        let r13: Real = (1 - (0.0 + 0.5)) / (0.1 / 1.1 + max(2.5, 2.675)) - 1000000000000000.0;
+        println("r13 ", r13, " ", format_float(r13, 3), " ", r13:0:3, " ", floor(r13), " ", ceil(r13), " ", trunc(r13), " ", round(r13));
+        let r14: Real = 10000000000.0 - 2.5;
+        println("r14 ", r14, " ", format_float(r14, 1), " ", r14:8:1);
+        let r15: Real = 3.25;
+        println("r15 ", r15, " ", format_float(r15, 1), " ", r15:8:1, " ", floor(r15), " ", ceil(r15), " ", trunc(r15), " ", round(r15));
+        let r16: Real = abs(2.0) / (0.5 + 2.675 + min(real(-4), real(2)));
+        println("r16 ", r16, " ", format_float(r16, 3), " ", r16:12:3, " ", floor(r16), " ", ceil(r16), " ", trunc(r16), " ", round(r16));
+        let r17: Real = max(1.1 + 2 + 0.0, 0.5 * max(real(10), 0.3));
+        println("r17 ", r17, " ", format_float(r17, 3), " ", r17:0:3);
+        let r18: Real = 7.0 * 3.0;
+        println("r18 ", r18, " ", format_float(r18, 0), " ", r18:8:0);
+        let r19: Real = 2.675 - 1000000000000000.0;
+        println("r19 ", r19, " ", format_float(r19, 1), " ", r19:0:1, " ", floor(r19), " ", ceil(r19), " ", trunc(r19), " ", round(r19));
+        let r20: Real = 3 / 1.5;
+        println("r20 ", r20, " ", format_float(r20, 6), " ", r20:0:6);
+        let r21: Real = 3.25;
+        println("r21 ", r21, " ", format_float(r21, 0), " ", r21:8:0, " ", floor(r21), " ", ceil(r21), " ", trunc(r21), " ", round(r21));
+    }
+}

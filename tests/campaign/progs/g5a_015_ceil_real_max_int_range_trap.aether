@@ -1,0 +1,17 @@
+// campaign: area=traps oracle=twin expect=trap=AETH-RUNTIME-INT-RANGE doc=full:204,205,974
+// note: floor, ceil, round and int give an Int (full:974); a Real outside Int's
+// note: range has no Int value and stops with INT-RANGE (full:204-205). The
+// note: Real nearest MAX is 2^63, one past MAX, so ceil(real(MAX)) must stop,
+// note: while -2^63 (MIN exactly) and the largest double below 2^63 fit.
+fn main() -> Void {
+    let hi: Int = 9223372036854775807;
+    let big: Real = real(hi);
+    let lo: Real = -9223372036854775808.0;
+    let under: Real = 9223372036854774784.0;
+    fx {
+        println(floor(lo), " ", round(lo), " ", int(lo), " ", ceil(under), " ", trunc(-under));
+        println(floor(-9.2e18), " ", round(-0.5), " ", ceil(-0.5), " ", round(2.5));
+        println(ceil(big));
+        println("unreachable");
+    }
+}

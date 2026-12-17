@@ -1,0 +1,20 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:1322,1317
+// note: `xs[a..b] = ys` is `xs = xs[..a] + ys + xs[b..]` with the slice's bound
+// note: checks (full:1322): replacing up to the length is fine, and so is an
+// note: empty replacement at the end; a stop one past the length stops with
+// note: ARR-003 (full:1317), leaving the last printed line as it was. Bounds
+// note: are `let`s: a bound holding a call changes only a copy (full:1324).
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3, 4];
+    let n: Int = length(xs);
+    xs[2..n] = [8, 9, 10];
+    let m: Int = length(xs);
+    xs[m..m] = [];
+    fx {
+        loop x in xs { print(x, " "); }
+        println(length(xs));
+    }
+    let stop: Int = length(xs) + 1;
+    xs[3..stop] = [0];
+    fx { println("unreachable ", length(xs)); }
+}

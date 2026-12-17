@@ -1,0 +1,77 @@
+// campaign: area=tuples oracle=out meta=all
+type Pt {
+    x: Int;
+    y: Int;
+    fn parts() -> (Int, Int) {
+        ret (self.x + self.y, self.x - self.y);
+    }
+}
+fn half(a: Int, b: Int) -> (Real, Int) { ret (real(a) / 2.0, b * 2); }
+fn divmod(a: Int, b: Int) -> (Int, Int) { ret (a div b, a % b); }
+fn sgn(a: Int, b: Int) -> (Text, Bool) {
+    if a < b { ret ("lt", true);
+    } if a == b { ret ("eq", false);
+    } ret ("gt", false);
+}
+fn fib(n: Int) -> (Int, Int) {
+    if n == 0 { ret (0, 1); }
+    let (a, b) = fib(n - 1);
+    ret (b, a + b);
+}
+fn minmax(a: Int, b: Int) -> (Int, Int) {
+    ret (min(a, b), max(a, b));
+}
+fn main() -> Void {
+    let w0 = divmod(0, 9);
+    let p0 = w0.0;
+    let q0 = w0.1;
+    fx { println("t0 ", p0, " ", q0); }
+    let w1 = sgn(-34, -6);
+    let p1 = w1.0;
+    let q1 = w1.1;
+    fx { println("t1 ", p1, " ", q1); }
+    let (p2, q2) = fib(31);
+    fx { println("t2 ", p2, " ", q2); }
+    let pt3: Pt = new Pt { x: 33, y: 46 };
+    let (p3, q3) = pt3.parts();
+    fx { println("t3 ", p3, " ", q3, " ", pt3.parts().1); }
+    let (p4, q4) = fib(57);
+    fx { println("t4 ", p4, " ", q4); }
+    let (p5, q5) = fib(4);
+    fx { println("t5 ", p5, " ", q5); }
+    let pt6: Pt = new Pt { x: 22, y: 42 };
+    let (p6, q6) = pt6.parts();
+    fx { println("t6 ", p6, " ", q6, " ", pt6.parts().1); }
+    let w7: (Text,
+            Bool) = sgn(-22, -5);
+    let p7 = w7.0;
+    let q7 = w7.1;
+    fx { println("t7 ", p7, " ", q7); }
+    let w8: (Text, Bool) = sgn(-28, 7);
+    let p8 = w8.0;
+    let q8 = w8.1;
+    fx { println("t8 ", p8, " ", q8); }
+    let (p9, q9) = fib(14);
+    fx { println("t9 ", p9, " ", q9); }
+    let w10: (Text, Bool) = sgn(40, 3);
+    let p10 = w10.0;
+    let q10 = w10.1;
+    fx { println("t10 ", p10, " ", q10); }
+    let pt11: Pt = new Pt { x: -7, y: -48 };
+    let (p11, q11) = pt11.parts();
+    fx { println("t11 ", p11, " ", q11, " ", pt11.parts().1); }
+    let (p12, q12) = fib(4);
+    fx { println("t12 ", p12, " ", q12); }
+    let (p13, q13) = fib(22);
+    fx { println("t13 ", p13, " ", q13); }
+    let pt14: Pt = new Pt { x: -24, y: 7 };
+    let (p14, q14) = pt14.parts();
+    fx { println("t14 ", p14, " ", q14, " ", pt14.parts().1); }
+    let pt15: Pt = new Pt { x: -22, y: -5 };
+    let (p15, q15) = pt15.parts();
+    fx { println("t15 ", p15, " ", q15, " ", pt15.parts().1); }
+    let (p16, q16) = fib(1);
+    fx { println("t16 ", p16, " ", q16); }
+    let (p17, q17) = fib(9);
+    fx { println("t17 ", p17, " ", q17); }
+}

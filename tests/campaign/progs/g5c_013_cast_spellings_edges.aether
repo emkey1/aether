@@ -1,0 +1,21 @@
+// campaign: area=surface oracle=twin doc=full:233 spec:2571
+// Registry cast_spellings (class 1): Int(x), Real(x), Bool(x) against int(x),
+// real(x) and x != 0 (full:233: int truncates). Edges: halves, negative halves,
+// -0.0, 2^53 + 1 as a Real, the largest Reals below Int's limits, the Int limits as
+// Reals, Bool of the limits, and the Bool to Int casts both ways.
+fn main() -> Void {
+    let rs: Real[] = [2.7, -2.7, 0.5, -0.5, 0.0, -0.0, 9007199254740993.0, 9.2e18, -9.2e18, 123456.999, -1e-300];
+    loop r in rs {
+        let a: Int = Int(r);
+        let b: Int = int(r);
+        fx { println(a, " ", b, " ", a == b); }
+    }
+    let ns: Int[] = [0, 1, -1, 9223372036854775807, -9223372036854775807 - 1, 9007199254740993];
+    loop n in ns {
+        fx { println(Real(n), " ", real(n), " ", Real(n) == real(n), " ", Bool(n), " ", bool(n), " ", n != 0); }
+    }
+    let bs: Bool[] = [false, true];
+    loop b in bs {
+        fx { println(Int(b), " ", int(b), " ", Real(b), " ", real(b), " ", Bool(Int(b)) == b); }
+    }
+}

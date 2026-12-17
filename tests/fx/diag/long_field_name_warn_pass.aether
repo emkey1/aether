@@ -1,0 +1,7 @@
+// A field name of 255 characters or more cannot be read (the engine keeps 254):
+// a SYN-001 warning at the declaration (the campaign, 2026-12-16).
+type T { fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Int = 0; v: Int = 0; }
+fn main() -> Void {
+    let x: T = new T { v: 4 };
+    fx { println(x.v); }
+}

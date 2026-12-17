@@ -64,6 +64,20 @@ silent readings now warn. No program that compiled before changes what it prints
   warnings (`index_bool_warn_pass`, `record_compare_warn_pass`).
 - A Real in an `Int[]` literal gives the binding's TYPE-001 alone, not a NARROW-001 for every element
   (`int_array_real_literal_fail`).
+- Group 5 of the campaign: a const that divides by zero is SYN-001 naming the zero divisor (it was the
+  engine's uncoded message beside a SYN-001 that said the const read a variable); const Int arithmetic
+  past the Int range is a TYPE-001 warning (it wraps, where a `let` stops); a `for` variable that reuses a
+  name is a NAME-001 warning (`loop` is an error); `not` as a parameter or `let` name is a SYN-001 warning;
+  a type or field name of 255 characters or more is a SYN-001 warning; the bare `.length` on a record
+  field (`b.items.length`) works, as `.len` did; a PREC-001 inside a `@pre` names its line (it named line
+  1), and `println(not a == 1)` prints it once.
+- Engine (with the next pin): `s[a..]` with a start near the Int maximum gives `""` (it stopped with a
+  negative bound); `1 << 3`, `6 & 3` and the other bitwise operators fold in a const; `toon_len` of a
+  single value is AETH-RUNTIME-LEN; `toon_at` and `toon_has_at` with a bad index name themselves; an unknown
+  task target "cannot run as a task".
+- Docs: the recursion limit counts `main` (full guide); stacked contract lines fail as one `&&` condition,
+  a script that calls `main();` exits 0, and the run-time error codes (manual); identifiers are ASCII and a
+  leading byte-order mark is skipped (spec).
 - `toon_encode` of a TOON handle is a TOON-001 warning: it wrote the handle's number
   (`toon_encode_handle_warn_pass`). A wrong argument count on `atan2`, `arctan`, `arcsin`, `arccos`, `cotan`,
   `sinh`, `cosh`, `tanh`, `odd`, `factorial` and `fibonacci` is a BUILT-002 warning (`math_arity_warn_pass`).

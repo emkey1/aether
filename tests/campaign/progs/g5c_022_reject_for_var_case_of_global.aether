@@ -1,0 +1,12 @@
+// campaign: area=names oracle=reject expect=reject=NAME-001 doc=full:122,2208 spec:150,931 manual:676
+// Script mode: the `for` synonym's loop variable `Count` beside the top-level
+// `let count`. Two names may not differ only by case, and a loop variable may not
+// reuse a name already in scope (rule NAME-001; spec 1.2); `for` is an exact
+// synonym of `loop i in a..b` (spec 2.3), whose same program is NAME-001.
+// (Were it accepted and run, the loop body's `count` must still read 10: 33.)
+let count: Int = 10;
+let sum: Int = 0;
+for Count in 0..3 {
+    sum = sum + Count + count;
+}
+fx { println(count, " ", sum); }

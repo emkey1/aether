@@ -1,0 +1,7 @@
+// campaign: area=script oracle=reject expect=reject=ENTRY-001 doc=spec:2494
+// D16: a fn main that takes parameters is ENTRY-001 (spec 5), even when every
+// other line is valid and a top-level const sits beside it.
+const DEFAULT_N: Int = 3;
+fn main(n: Int) -> Void {
+    fx { println("n ", n + DEFAULT_N); }
+}

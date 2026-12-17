@@ -1,0 +1,31 @@
+// campaign: area=stress oracle=twin doc=full:1169,1170,1171,1151
+// A Text grown to 1,000,000 characters by `t = t + piece` in a loop (the
+// guide's slow-but-correct way), another by `+=`, a third by prepending, and
+// the same pieces collected in a Text[] and joined once: all must agree.
+fn piece(i: Int) -> Text {
+    let d: Text = int_to_text(i % 10);
+    ret d + "-" + chr(97 + i % 26) + repeat(d, 7);
+}
+fn main() -> Void {
+    let t: Text = "";
+    let parts: Text[] = [];
+    loop i in 0..100000 {
+        t = t + piece(i);
+        parts = parts + [piece(i)];
+    }
+    let u: Text = "";
+    loop i in 0..100000 {
+        u += piece(i);
+    }
+    let pre: Text = "";
+    loop i in 0..20000 {
+        pre = piece(19999 - i) + pre;
+    }
+    let j: Text = join(parts, "");
+    let jcomma: Text = join(parts, ",");
+    fx {
+        println(length(t), " ", length(u), " ", length(j), " ", length(jcomma), " ", length(pre));
+        println(t == j, " ", u == t, " ", pre == j[..200000], " ", t[..20], " ", t[999990..]);
+        println(count(t, "9-"), " ", index_of(t, "5-z"), " ", count(jcomma, ","), " ", jcomma[1099980..]);
+    }
+}

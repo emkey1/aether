@@ -1,0 +1,11 @@
+// campaign: area=names oracle=reject expect=reject=SYN-001 doc=spec:87,92 full:150
+// `not` is an operator word (spec 1.2's keyword list). Spec 1.2: "only the words the
+// shared lexer reserves are refused as names. The words Aether matches by text
+// (fn let ret loop in step par fx use self, and `and`, `or`) are still accepted"
+// -- `not` is not among those, and `xor`, `div` and `mod` beside it are SYN-001.
+// So a parameter or a local named `not` is SYN-001 even when nothing reads it.
+fn scale(not: Int) -> Int { ret 3; }
+fn main() -> Void {
+    let not: Bool = true;
+    fx { println(scale(2)); }
+}

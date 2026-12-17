@@ -1,0 +1,12 @@
+// campaign: area=surface oracle=out expect=trap=AETH-RUNTIME-INT-RANGE doc=full:204 spec:2571
+// Registry cast_spellings: Int(x) is int(x). Script mode casts Reals that double
+// each pass; 2^62 still fits, 2^63 has no Int value, so the capitalised spelling
+// stops with AETH-RUNTIME-INT-RANGE exactly as int() would (full:204).
+let r: Real = 1.0;
+let i: Int = 0;
+loop {
+    r = r * 2.0;
+    i += 1;
+    let n: Int = Int(r);
+    if i >= 61 { fx { println(i, " ", n, " ", n == int(r)); } }
+}

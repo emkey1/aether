@@ -1,0 +1,24 @@
+q0=0
+{}
+q2=0
+{}
+{}
+q5=false true
+q6=false true
+q7=false 1 0
+q9=1 1
+q12=false 3 2
+q13=false true
+{"ann": 32, "dee": 40, "eve": -37}
+q17=4
+q18=false true
+q19=false 5 4
+q20=true false
+q21=false
+q22=4 5
+q24=40
+q25=false true
+q26=<32><40><-37><4><5><39>
+q27=true
+q29=false 7 7
+{"ann": 32, "dee": 40, "eve": -37, "bob": 4, "k": 5, "K": 39, "a b": -34}

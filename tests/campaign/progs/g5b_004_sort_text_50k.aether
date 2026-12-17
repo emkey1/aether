@@ -1,0 +1,35 @@
+// campaign: area=stress oracle=twin doc=full:1405,1406,1522
+// 50,000 Texts (empty ones, prefixes of each other, ASCII both cases, é, €
+// and an emoji past the BMP) sorted ascending and descending by code point,
+// counted in a Map and its keys sorted; min_of / max_of / binary_search.
+fn main() -> Void {
+    let alphabet: Text[] = ["a", "b", "z", "A", "é", "€", "😀", " ", "~"];
+    let words: Text[] = [];
+    let seed: Int = 4242;
+    loop i in 0..50000 {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        let len: Int = seed % 7;
+        let w: Text = "";
+        loop k in 0..len {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            w = w + alphabet[(seed div 65536) % 9];
+        }
+        words = words + [w];
+    }
+    let s: Text[] = sorted(words);
+    let d: Text[] = sorted_desc(words);
+    let counts: Map[Text, Int] = {};
+    loop w in words {
+        counts[w] = get(counts, w, 0) + 1;
+    }
+    let ks: Text[] = sorted(keys(counts));
+    let empties: Int = count(words, "");
+    fx {
+        println(length(s), " ", empties, " ", length(counts), " ", length(unique(words)));
+        println("[", s[empties], "] [", s[49999], "] [", d[0], "] [", d[49999], "]");
+        println("[", min_of(words), "] [", max_of(words), "] [", ks[1], "] [", ks[length(ks) - 1], "]");
+        println(binary_search(s, "a"), " ", binary_search(s, "aé"), " ", binary_search(s, "zzzzzzz"), " ", lower_bound(s, "b"));
+        println(get(counts, "a", 0), " ", get(counts, "😀", 0), " ", get(counts, "€€€€€€€", 0));
+        println(join(s[20000..20005], "|"), " / ", join(d[100..103], "|"));
+    }
+}

@@ -1,0 +1,21 @@
+// campaign: area=script oracle=out doc=spec:346,2519 manual:323
+// A file with top-level statements and a fn main is legal when the top level calls
+// main() itself (spec P.entry.3). Here it calls main twice, main is declared between
+// the statements, returns early with a bare `ret;` the second time, and writes a
+// global the top level reads afterwards.
+let calls: Int = 0;
+let log: Text = "";
+fx { println("start"); }
+fn main() -> Void {
+    calls = calls + 1;
+    log = log + "m" + int_to_text(calls);
+    if calls > 1 {
+        fx { println("main again ", calls); }
+        ret;
+    }
+    fx { println("main ", calls); }
+}
+main();
+log = log + "|";
+main();
+fx { println("end ", calls, " ", log); }

@@ -1,0 +1,7 @@
+// `not` as a parameter or let name compiled, and only reading it failed;
+// xor, div and mod are SYN-001. A warning (D75; the campaign, 2026-12-16).
+fn scale(not: Int) -> Int { ret 3; }
+fn main() -> Void {
+    let not: Bool = true;
+    fx { println(scale(2)); }
+}

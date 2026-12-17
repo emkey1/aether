@@ -1,0 +1,16 @@
+// campaign: area=traps oracle=out expect=trap=CON-001 doc=full:2302 manual:1795
+// note: a contract on a module's exported function is checked at each call from
+// note: the importing program (manual:1795: a broken @pre stops with CON-001 and
+// note: exit status 1). Withdrawing exactly the balance passes the second @pre;
+// note: one more than the balance breaks it. Lines before the stop print.
+use "ledger";
+
+fn main() -> Void {
+    let b: Int = 100;
+    b = withdraw(b, 30);
+    fx { println(b); }
+    b = withdraw(b, 70);
+    fx { println(b); }
+    b = withdraw(b + 5, 6);
+    fx { println("unreachable ", b); }
+}

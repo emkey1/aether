@@ -1,0 +1,40 @@
+// campaign: area=stress oracle=twin doc=full:1414,1427,1430,1431,1340
+// sorted_by / sorted_by_desc over 50,000 records with heavy ties on Int,
+// Real and Text fields: each sort is stable, so sorting by the minor key and
+// then the major one gives a two-key order; the input array is unchanged and
+// shares its records with the results.
+type Row {
+    id: Int;
+    team: Text;
+    score: Int;
+    ratio: Real;
+}
+fn main() -> Void {
+    let teams: Text[] = ["red", "blue", "Green", "éclair", "", "blue2"];
+    let rows: Row[] = [];
+    let seed: Int = 31337;
+    loop i in 0..50000 {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        let t: Text = teams[seed % 6];
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        rows = rows + [new Row { id: i, team: t, score: seed % 50 - 25, ratio: (seed % 8) / 4.0 }];
+    }
+    let byScore: Row[] = sorted_by(rows, "score");
+    let byScoreDesc: Row[] = sorted_by_desc(rows, "score");
+    let two: Row[] = sorted_by(sorted_by_desc(rows, "score"), "team");
+    let byRatio: Row[] = sorted_by_desc(rows, "ratio");
+    let h: Int = 0;
+    loop i in 0..50000 step 13 {
+        h = (h * 1000003 + two[i].id + byScore[i].id * 3 + byScoreDesc[i].id * 7 + byRatio[i].id * 11) % 998244353;
+    }
+    let stable: Bool = all i in 1..50000: byScore[i - 1].score < byScore[i].score || (byScore[i - 1].score == byScore[i].score && byScore[i - 1].id < byScore[i].id);
+    byScore[0].team = "changed";
+    let first: Row = byScore[0];
+    let orig: Row = rows[first.id];
+    fx {
+        println(byScore[0].id, " ", byScore[49999].id, " ", byScoreDesc[0].id, " ", byScoreDesc[49999].id, " ", stable);
+        println(two[0].team, "/", two[0].score, "/", two[0].id, " ", two[49999].team, "/", two[49999].score, "/", two[49999].id);
+        println(byRatio[0].ratio, " ", byRatio[0].id, " ", byRatio[49999].ratio, " ", byRatio[49999].id, " ", h);
+        println(rows[0].id, " ", orig.team, " ", same(first, orig));
+    }
+}

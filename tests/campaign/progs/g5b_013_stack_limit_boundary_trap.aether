@@ -1,0 +1,15 @@
+// campaign: area=stress oracle=out expect=trap=AETH-RUNTIME-STACK-OVERFLOW doc=full:375,376,377
+// "At most 131,072 calls can be active at once, `main` and the program's
+// start among them": depth(131069) (131,070 calls of depth) returns, and
+// depth(131070), one call more, stops the program.
+fn depth(n: Int) -> Int {
+    if n == 0 { ret 0; }
+    ret depth(n - 1) + 1;
+}
+fn main() -> Void {
+    fx {
+        println(depth(131069));
+        println(depth(131070));
+        println("unreachable");
+    }
+}

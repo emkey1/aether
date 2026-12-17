@@ -1,0 +1,17 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:1138,1317
+// note: the same reversed bounds read two ways: a Text slice whose start is
+// note: after its stop is "" and a stop past the end is cut (full:1138), but an
+// note: array slice with its start after its stop is a run-time ARR-003
+// note: (full:1317). An empty array slice at the end (`xs[3..3]`) is fine.
+fn main() -> Void {
+    let s: Text = "abcd";
+    let xs: Int[] = [1, 2, 3];
+    let lo: Int = 3;
+    let hi: Int = 1;
+    let tail: Int[] = xs[3..3];
+    fx {
+        println("[", s[lo..hi], "] [", s[2..99], "] [", s[4..], "] ", length(tail));
+        println(length(xs[lo..hi]));
+        println("unreachable");
+    }
+}

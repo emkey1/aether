@@ -1,0 +1,14 @@
+// campaign: area=traps oracle=reject expect=reject=SYN-001 doc=full:333 spec:637
+// note: a const's value is an expression (spec:637, ConstDecl = ... "=" Expr)
+// note: and a zero divisor stops the program with DIV-ZERO (full:333). A const
+// note: whose divisor is another const equal to 0 must stop with that code (or,
+// note: if it is refused when compiling, with a coded diagnostic that says
+// note: why), never an uncoded "Compile-time Error" beside a SYN-001 that says
+// note: the const calls a function or reads a variable. Since 2026-12-16 it is
+// note: refused when compiling, with a SYN-001 that names the zero divisor.
+const PARTS: Int = 0;
+const SHARE: Int = 60 div PARTS;
+
+fn main() -> Void {
+    fx { println(SHARE); }
+}

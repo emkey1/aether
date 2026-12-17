@@ -51,6 +51,12 @@ synonyms, comments, reindent, reorder, glue, par, and the reformat-invariance
 lap's transforms, plus wrap, flatten, parens, squeeze and crlf) against the
 program itself.
 
+An exit status of 128 or more counts as a crash unless the header asks for it
+with `expect=rc=N`. A `trap=TAG` program must compile and then stop with
+`[TAG]` on stderr: a compile error whose hint names the tag does not count. A
+program that starts with a byte-order mark or a `#!` line has its header read
+after them and no metamorphic lap.
+
 ## Generated programs
 
 `gen_<kind>_<seed>` programs come from `tools/aether_campaign_gen.py KIND SEED`

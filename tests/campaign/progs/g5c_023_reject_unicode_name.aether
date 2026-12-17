@@ -1,0 +1,6 @@
+// campaign: area=names oracle=reject expect=reject=SYN-001 doc=spec:82 manual:461
+// Unicode belongs in Text and comments, not in names: a parameter `größe` of a fn
+// in script mode. Spec 1.2: an identifier is a letter or `_` followed by letters,
+// digits and `_`; the compiler's own hint says names use ASCII letters.
+fn area(größe: Int) -> Int { ret größe * größe; }   // größe in a comment is fine
+fx { println("größe ", area(3)); }

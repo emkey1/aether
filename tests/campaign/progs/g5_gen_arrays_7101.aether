@@ -1,0 +1,84 @@
+// campaign: area=gen-arrays oracle=out meta=all
+// campaign: seed=7101 generator=tools/aether_campaign_gen.py
+fn show(tag: Text, xs: Int[]) -> Void {
+    fx {
+        print(tag, "=[");
+        loop i in 0..length(xs) {
+            if i > 0 { print(", "); }
+            print(xs[i]);
+        }
+        println("]");
+    }
+}
+
+fn bump(xs: Int[], i: Int, by: Int) -> Void {
+    xs[i] = xs[i] + by;
+}
+
+fn grow(xs: Int[], v: Int) -> Void {
+    xs = xs + [v];
+}
+
+fn main() -> Void {
+    let x0: Int[] = [-19, 16, 11, 0];
+    let x1: Int[] = [];
+    let x2: Int[] = [4, 13, 6, 9, 1, -2, -10];
+    let g0: Int[][] = [x0, x1];
+    let h0: Int[][] = g0;
+    h0[1] = h0[1] + [5];
+    show("k0a", g0[1]);
+    show("k0b", h0[1]);
+    grow(x0, -9);
+    show("k1", x0);
+    fx { println("k2=", x2 == x0, " ", x2 != x0); }
+    grow(x2, -3);
+    show("k3", x2);
+    let c4: Int[] = x1[0..0];
+    show("k4", c4);
+    x2 = x2 + [];
+    show("k5", x2);
+    fx { println("k6=", contains(x0, -10)); }
+    let c7: Int[] = x1[..0];
+    show("k7", c7);
+    let c8: Int[] = x2;
+    c8[0] = 777;
+    show("k8", x2);
+    show("k8c", c8);
+    let c9: Int[] = x2[..6];
+    show("k9", c9);
+    fx { println("k10=", sum(x0)); }
+    let c11: Int[] = x1 + x1;
+    show("k11", c11);
+    let c12: Int[] = x2[8..8];
+    show("k12", c12);
+    let c13: Int[] = sorted(x1);
+    fx { println("k13=", binary_search(c13, -20)); }
+    x0 = x0 + [-43];
+    show("k14", x0);
+    let c15: Int[] = x0 + x2;
+    show("k15", c15);
+    x0 = x0 + [-12];
+    show("k16", x0);
+    x0 = x0 + [-6, 4, 8];
+    show("k17", x0);
+    x2[8..8] = [3, -8, 2];
+    show("k18", x2);
+    x1 = x1 + [-9];
+    show("k19", x1);
+    let c20: Int[] = sorted_desc(x1);
+    show("k20", c20);
+    let c21: Int[] = x2[..1];
+    show("k21", c21);
+    let c22: Int[] = unique(x1);
+    show("k22", c22);
+    let c23: Int[] = sorted(x2);
+    fx { println("k23=", lower_bound(c23, 13)); }
+    let c24: Int[] = x2[0..];
+    show("k24", c24);
+    let c25: Int[] = x0[2..];
+    show("k25", c25);
+    x0[10..10] = [-2, -1];
+    show("k26", x0);
+    x0 = x0[..length(x0) - 1];
+    show("k27", x0);
+}

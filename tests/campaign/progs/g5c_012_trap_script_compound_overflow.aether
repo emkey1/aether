@@ -1,0 +1,13 @@
+// campaign: area=script oracle=twin expect=trap=AETH-RUNTIME-INT-OVERFLOW doc=full:307 spec:2569
+// Script mode: `p *= 7` (registry compound_assign: p = p * 7) inside a `while`
+// whose condition uses the word `and`. 7^23 is past Int's range, so the program
+// stops with AETH-RUNTIME-INT-OVERFLOW (full:307) after printing what came before.
+const FACTOR: Int = 7;
+let p: Int = 1;
+let k: Int = 0;
+while k < 100 and p > 0 {
+    p *= FACTOR;
+    k += 1;
+    if k % 5 == 0 { fx { println(k, " ", p); } }
+}
+fx { println("never ", k); }

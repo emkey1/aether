@@ -1,0 +1,10 @@
+print("000000")
+print("333333")
+print("000000")
+u = "日本語😀"
+print(str(len(u)) * 6)
+print(3, 2, 0, 2, 2, 2, sep="")
+print(5, 3, 5, 3, 3, 5, sep="")
+print(4, 4, 4, 1, 2, 2, sep="")
+print(2, 2, 4, 4, 2, 4, sep="")
+print("2/2/2/4")

@@ -1,0 +1,12 @@
+// campaign: area=traps oracle=out expect=trap=ARR-003 doc=full:2279
+// note: an element write one past the end does not append (full:1303 says
+// note: appending is `xs + [v]`); `xs[length(xs)] = v` stops with ARR-003 and the
+// note: writes before it, at 0 and at length - 1, are kept.
+fn main() -> Void {
+    let xs: Int[] = [1, 2, 3];
+    xs[0] = 7;
+    xs[length(xs) - 1] = 9;
+    fx { println(xs[0], " ", xs[1], " ", xs[2], " ", length(xs)); }
+    xs[length(xs)] = 4;
+    fx { println("unreachable ", length(xs)); }
+}

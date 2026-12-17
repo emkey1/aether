@@ -1,0 +1,47 @@
+// campaign: area=script oracle=twin doc=spec:344 manual:294
+// Script mode: consts at the top, then statements that use a type, functions and
+// a tuple fn declared further down (spec 2.1: declarations may appear in any order).
+const BASE: Int = 7;
+const SCALE: Real = 2.5;
+const NAME: Text = "run";
+let hits: Int = 0;
+let later: Int;
+later = BASE * 3;
+let p: Pt = new Pt { x: BASE, y: -BASE };
+let fl: Pt = p.flip();
+fx { println(NAME, " ", p.sum(), " ", fl.x, " ", later); }
+let (q, r) = qr(BASE * 10 + 3, 4);
+fx { println("qr ", q, " ", r); }
+if later > 100 {
+    fx { println("big"); }
+} else if later > 20 {
+    fx { println("mid ", later); }
+} else {
+    fx { println("small"); }
+}
+let k: Int = 0;
+loop {
+    k = k + 1;
+    bump(k);
+    if k >= 4 { break; }
+}
+fx { println("hits ", hits, " fib ", fib(BASE + 3)); }
+{
+    let inner: Real = SCALE * real(k);
+    fx { println("inner ", inner); }
+}
+let acc: Text = "";
+loop i in 10..0 step -3 { acc = acc + int_to_text(i) + ","; }
+fx { println(acc); }
+fn bump(n: Int) -> Void { hits = hits + n * n; }
+fn fib(n: Int) -> Int {
+    if n < 2 { ret n; }
+    ret fib(n - 1) + fib(n - 2);
+}
+fn qr(a: Int, b: Int) -> (Int, Int) { ret (a div b, a % b); }
+type Pt {
+    x: Int;
+    y: Int;
+    fn sum() -> Int { ret self.x + self.y + BASE; }
+    fn flip() -> Pt { ret new Pt { x: self.y, y: self.x }; }
+}

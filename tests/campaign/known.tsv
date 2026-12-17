@@ -39,3 +39,17 @@ g4c_004_const_negative_zero	wrong-output	F36 the constant pool merges -0.0 and 0
 g4c_010_minmax_clamp_mixed	wrong-output	F37 min/max/clamp of Bools print 1/0
 g4c_011_nan_eq_arrays_maps	wrong-output	F38 NaN arrays equal themselves only by name
 g4c_022_reject_atan2_one_arg	accepts-invalid	F39 math helper arity (warning now; owner's row extends D96)
+g5a_012_const_negate_min_trap	trap-missing	F40 const Int arithmetic wraps past the range (TYPE-001 warning now; a stop needs an owner row)
+g5a_012_const_negate_min_trap	unexpected-diag	F40
+g5a_012_const_negate_min_trap	wrong-output	F40
+g5c_020_long_identifiers	long-stderr	F41 type and field names of 255+ characters cannot be read (engine MAX_SYMBOL_LENGTH; SYN-001 warning now)
+g5c_020_long_identifiers	uncoded-json	F41
+g5c_020_long_identifiers	rejects-valid	F41
+g5c_020_long_identifiers	wrong-output	F41
+g5c_022_reject_for_var_case_of_global	accepts-invalid	F42 a `for` variable reusing a name (NAME-001 warning now; `loop` is an error; owner row)
+g5c_024_reject_not_as_name	accepts-invalid	F43 `not` as a parameter or let name (SYN-001 warning now; owner row)
+g5b_007_map_literal_many_entries	wrong-output	F44 a map literal of 128+ entries keeps only n mod 128 (SYN-001 warning now; owner row beside D103)
+g5b_021_long_flat_expression	crash	F45 the compiler overflows the C stack near 3,400 flat terms (ledger)
+g5b_007_map_literal_many_entries	unexpected-diag	F44
+g5b_021_long_flat_expression	rejects-valid	F45
+g5b_021_long_flat_expression	wrong-output	F45

@@ -1,0 +1,8 @@
+﻿#!/usr/bin/env aether
+// campaign: area=lexical oracle=out doc=spec:40,42 manual:224
+// A UTF-8 byte-order mark, then a #! line (spec 1.1: ignored at the very start),
+// then a script. U+FEFF inside a comment ﻿ is a comment, and inside a Text it
+// is one character like any other (manual:461: a literal may hold any character).
+const WORD: Text = "a﻿b";
+let n: Int = length(WORD);
+fx { println(n, " ", ord(WORD[1]), " ", WORD[0], WORD[2], " ", index_of(WORD, "b")); }

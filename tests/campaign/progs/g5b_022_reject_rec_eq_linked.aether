@@ -1,0 +1,20 @@
+// campaign: area=stress oracle=reject expect=reject=REC-001 doc=spec:2291,full:2312,manual:1087
+// `==` between two values of a self-referential record type (a 1,000-node
+// linked list each) is REC-001: same() or a field-by-field walk instead.
+type Node {
+    v: Int;
+    next: Node;
+}
+fn build(n: Int) -> Node {
+    let head: Node = nil;
+    loop i in 0..n {
+        head = new Node { v: i, next: head };
+    }
+    ret head;
+}
+fn main() -> Void {
+    let a: Node = build(1000);
+    let b: Node = build(1000);
+    let eq: Bool = a == b;
+    fx { println(eq, " ", same(a, b)); }
+}
