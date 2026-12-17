@@ -330,7 +330,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--repair-feedback-limit", type=int, default=adb.REPAIR_FEEDBACK_LIMIT_DEFAULT)
     parser.add_argument("--repair-source-limit", type=int, default=adb.REPAIR_SOURCE_LIMIT_DEFAULT)
     parser.add_argument("--aether-bin", type=pathlib.Path, default=adb.DEFAULT_AETHER_BIN)
-    parser.add_argument("--sandbox-deny", default="net,proc")
+    parser.add_argument("--sandbox-deny", default="net,proc,sys")
     parser.add_argument("--output-json", type=pathlib.Path, default=None)
     parser.add_argument("--text-summary", action="store_true")
     parser.add_argument("--progress", action="store_true")

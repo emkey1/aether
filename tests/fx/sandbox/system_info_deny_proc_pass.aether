@@ -1,0 +1,8 @@
+// --deny proc stops tasks and threads, not system_info, which has its own class
+// (sys) since 2026-12-17-2.
+fn main() -> Void {
+    fx {
+        println(has_builtin("system", "system_info"), " ", parse_int(system_info("cpu.logical")) >= 1);
+    }
+    ret;
+}

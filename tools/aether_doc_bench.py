@@ -3002,14 +3002,38 @@ def materialize_task_files(task: Task, work_dir: pathlib.Path) -> None:
         target.write_text(content, encoding="utf-8")
 
 
+# Whether an aether binary knows the `sys` class (system_info, 2026-12-17). An
+# older binary refuses the whole --deny list for an unknown class, so the default
+# list's `sys` would fail every program it runs; for such a binary it is dropped
+# (that binary has no system_info to deny).
+_DENY_SYS_KNOWN: dict[str, bool] = {}
+
+
+def binary_knows_deny_sys(binary: Any) -> bool:
+    if not binary:
+        return True
+    key = str(binary)
+    if key not in _DENY_SYS_KNOWN:
+        try:
+            probe = subprocess.run([key, "--deny", "sys", "--version"], capture_output=True,
+                                   text=True, timeout=30)
+            _DENY_SYS_KNOWN[key] = "unrecognized token" not in (probe.stderr or "")
+        except (OSError, subprocess.SubprocessError):
+            # Leave the list alone: the real run reports what is wrong.
+            _DENY_SYS_KNOWN[key] = True
+    return _DENY_SYS_KNOWN[key]
+
+
 def task_sandbox_deny(args: Any, task: Task | None = None) -> str:
     """The --deny list for one task's runs: the run's list minus whatever the
-    task's sandbox_allow names."""
+    task's sandbox_allow names, and minus `sys` for a binary older than that
+    class."""
     deny = getattr(args, "sandbox_deny", "") or ""
     allow = set(getattr(task, "sandbox_allow", None) or ())
-    if not allow:
-        return deny
-    return ",".join(part for part in deny.split(",") if part.strip() and part.strip() not in allow)
+    parts = [part.strip() for part in deny.split(",") if part.strip() and part.strip() not in allow]
+    if "sys" in parts and not binary_knows_deny_sys(getattr(args, "aether_bin", None)):
+        parts.remove("sys")
+    return ",".join(parts)
 
 
 def aether_flags(args: Any, task: Task | None = None) -> list[str]:
@@ -3250,7 +3274,7 @@ def _run_record(cmd: list[str], run: dict[str, Any], task: Task) -> dict[str, An
 
 
 # ---- Baseline sandbox (2026-10-09) ------------------------------------------
-# Aether programs run under the compiler's --deny net,proc; the Python and Rust
+# Aether programs run under the compiler's --deny net,proc,sys; the Python and Rust
 # baselines ran model-written code as plain processes on the harness host, which
 # also serves T'Ra and live bots. On macOS each baseline program now runs under
 # sandbox-exec with this profile: no network, no fork, exec of the program's own
@@ -5389,12 +5413,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--sandbox-deny",
-        default="net,proc",
+        default="net,proc,sys",
         help="VM 2.0 Phase 6 --deny classes applied to every generated program run (compile_and_run); "
         "this harness runs model-generated code unattended and every task in bench "
-        "is a pure-compute/deterministic-stdout task (no task legitimately needs network or process "
-        "spawning), so denying net,proc by default costs nothing and closes a real unattended-execution "
-        "risk. Pass an empty string to disable.",
+        "is a pure-compute/deterministic-stdout task (no task legitimately needs network, process "
+        "spawning or the host's hardware), so denying net,proc,sys by default costs nothing and closes "
+        "a real unattended-execution risk. `sys` is dropped for a binary that predates it. "
+        "Pass an empty string to disable.",
     )
     parser.add_argument(
         "--python-baseline",

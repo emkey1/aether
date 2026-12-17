@@ -1,0 +1,9 @@
+// --deny sys refuses system_info, which reads the machine's hardware: the class an
+// agent's or a web page's runner denies by default (2026-12-17-2).
+fn main() -> Void {
+    fx {
+        println("before");
+        println(length(system_info("cpu.logical")) > 0);
+    }
+    ret;
+}

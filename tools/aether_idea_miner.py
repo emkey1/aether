@@ -396,7 +396,7 @@ def generate(prompt: str, destination: adb.Destination) -> dict[str, Any]:
 # Compile + run (reuse adb.compile_and_run via a synthetic, oracle-free Task)
 # --------------------------------------------------------------------------- #
 def compile_program(source_code: str, aether_bin: pathlib.Path, timeout_seconds: int,
-                     sandbox_deny: str = "net,proc", toolchain: dict[str, Any] | None = None) -> dict[str, Any]:
+                     sandbox_deny: str = "net,proc,sys", toolchain: dict[str, Any] | None = None) -> dict[str, Any]:
     task = adb.Task(
         task_id="idea",
         title="generative",
@@ -1306,9 +1306,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout-seconds", type=int, default=20, help="per-program compile+run timeout")
     p.add_argument(
         "--sandbox-deny",
-        default="net,proc",
+        default="net,proc,sys",
         help="VM 2.0 Phase 6 --deny classes applied to every generated program run; this harness is "
-        "the no-oracle, generative, model-code-execution case, so denying net,proc by default is the "
+        "the no-oracle, generative, model-code-execution case, so denying net,proc,sys by default is the "
         "conservative choice. Pass an empty string to disable.",
     )
     p.add_argument("--max-parallel-systems", type=int, default=8,

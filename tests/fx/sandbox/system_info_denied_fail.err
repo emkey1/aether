@@ -1,0 +1,3 @@
+[AETH-RUNTIME-DENIED] system_info is denied by --deny sys in this run: reading the machine's hardware is not allowed.
+hint: `has_builtin("system", "system_info")` is false in such a run
+!systeminfo

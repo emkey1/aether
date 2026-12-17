@@ -1638,7 +1638,7 @@ error: a `@pure` function (its caller's array may not change), a function of
 an imported module, and a map parameter. An array held in a map is written
 back after the call: `setFirst(m["k"], 3)` changes `m["k"]`, as
 `let row = m["k"]; setFirst(row, 3); m["k"] = row;` does (decision D141, in
-`2026-12-17-2`; before it the map kept its old array). A deeper path,
+`2026-12-17-3`; before it the map kept its old array). A deeper path,
 `setFirst(m["k"][1], 3)`, still passes a copy, with an `ARR-001` warning that
 gives that rewrite. A `par` loop gives each worker its
 own copy of the `xs[i]` it passes, so a call there that writes an array
@@ -1793,7 +1793,7 @@ Three annotations go directly above a function:
   as `result`. Only the clause gives `result` that meaning: in the body, and
   in every other function, `result` is an ordinary name. A `Void` function's
   `@post` is checked at each `ret;` as at its closing brace (decision D139;
-  before `2026-12-17-2` an early `ret;` skipped it).
+  before `2026-12-17-3` an early `ret;` skipped it).
 - `@pure`: checked at compile time. The function has no effects and calls only
   pure functions ([§10](#10-effects-and-fx)).
 
@@ -2481,7 +2481,7 @@ true true array
   field. The `_or` forms take a fallback, used when the key is missing, null,
   or of another type. A key may be a dotted path through objects:
   `"service.port"`. Every dot separates two segments, so `"a..b"` reads the
-  empty key between them (decision D146; before `2026-12-17-2` it read
+  empty key between them (decision D146; before `2026-12-17-3` it read
   `"a.b"`).
 - A missing key never crashes: it gives a missing node, on which every `_or`
   getter returns its fallback and `toon_len` is 0. `toon_has_key` tells a
@@ -2751,7 +2751,13 @@ separated by commas (`--deny net,proc`), are:
 | `clock` | `clock_ms`, `monotonic_ms`, `now_text`, `sleep` |
 | `random` | `random`, `randomize` |
 | `ext` | loading native plugin libraries into the VM |
+| `sys` | `system_info`, which reads the machine's CPUs, memory and GPUs |
 | `all` | every class above |
+
+A runner of code that an agent or a web page sends should deny at least `net`,
+`ext` and `sys`: such a program has no business reaching the network, loading
+native code, or learning what hardware it runs on. The benchmark harness denies
+`net,proc,sys`.
 
 `--deny io` refuses printing too, so a program under it can report only through
 its exit status. `par` blocks are not affected by any class. The environment

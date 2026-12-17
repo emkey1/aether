@@ -15,11 +15,11 @@ plain rebuild. Because the stamp is checked in, every node that builds a given
 commit reports the same version, so a real mismatch between nodes means one is
 genuinely behind. Each bump should add an entry below.
 
-## 2026-12-17-2
+## 2026-12-17-3
 
 This version and `2026-12-16-1` below were built on the campaign branch, whose commits print
-`2026-12-17-1` for this one (`2bf3ef5`); `main`'s `2026-12-17-1` (`system_info`) came between them, and `main`
-gains both with this version.
+`2026-12-17-1` (`2bf3ef5`) or `2026-12-17-2` (`3fef3b2` to `a730f95`) for this one; `main`'s `2026-12-17-1` and
+`2026-12-17-2` (`system_info`) came between them, and `main` gains both with this version.
 
 The front end on `1.21-dev`, with the next pscal-core and rea pins; not a release. The owner's decisions D127 to D150
 of 2026-12-17 on what the bug-hunting campaign found. **Freeze breaks** (D97, Q7, as D96 was): the warnings of
@@ -82,6 +82,25 @@ and D140, D141, D144, D145 and D147 change what a program that compiled prints.
   and the muted pre-pass tells no other language's line, its text being thrown away. No diagnostic changes (all
   fixtures as before); the six attempts take under 0.4 s (`prose_page_quick_fail`, 28,000 lines: 0.6 s).
 
+## 2026-12-17-2
+
+`system_info` gets its own `--deny` class, `sys`. It was class `proc`, so
+`--deny proc` refused it with a hint about `par`, and a runner that allows tasks
+(`--deny net,ext`) let a program read the hardware it runs on. Now:
+
+- `--deny sys` refuses `system_info` with `[AETH-RUNTIME-DENIED] system_info is
+  denied by --deny sys in this run: reading the machine's hardware is not
+  allowed.` and a hint to check `has_builtin("system", "system_info")`, which
+  answers false in such a run;
+- `--deny proc` no longer refuses it; `--deny all` still does;
+- the benchmark harness, the idea miner and the oracle check deny
+  `net,proc,sys` by default, as should any runner of code an agent or a web page
+  sends. The harness drops `sys` for a binary older than this version, which
+  would refuse the whole list.
+
+Engine change: pscal-core `FX_SYS`. `examples/base/system_info` plans workers,
+memory, the GPU and NUMA placement from it, and falls back when it is denied.
+
 ## 2026-12-17-1
 
 One builtin, over pscal-core's new `SystemInfo`:
@@ -89,7 +108,7 @@ One builtin, over pscal-core's new `SystemInfo`:
 - `system_info() -> Text` and `system_info(key: Text) -> Text`: the machine's CPUs, memory, NUMA nodes and
   GPUs as `key=value` lines (`cpu.logical`, `cpu.physical`, `cpu.performance`, `cpu.efficiency`, each kind of
   core, `memory.mb`, `memory.available.mb`, each NUMA node's CPUs and memory, and each GPU's name, vendor,
-  cores, memory and node), or with a key that value alone and `""` for an unknown key. For sizing work, such as one `par` worker per performance core. An effect of class `proc`, so it
+  cores, memory and node), or with a key that value alone and `""` for an unknown key. For sizing work, such as one `par` worker per performance core. An effect (class `proc`; `sys` since 2026-12-17-2), so it
   belongs in `fx` (FX-001). The run-together `systeminfo` is refused with SCOPE-001 naming it (D72).
   pscal-core's `docs/pscal_vm_builtins.md` lists the keys.
 
